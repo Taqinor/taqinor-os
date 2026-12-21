@@ -434,12 +434,102 @@ def _verrou(relu):
     return gestionnaire
 
 
+def _instant(iso):
+    """Un instant UTC conscient (``iso`` sans fuseau)."""
+    from datetime import datetime, timezone as fuseau
+
+    return datetime.fromisoformat(iso).replace(tzinfo=fuseau.utc)
+
+
+class EcretageFenetreNaissanceTests(SimpleTestCase):
+    """Lot 69 (ecretage-envoi, réserve du vérificateur) — le drapeau ``{"naissance": true}`` restait À JAMAIS quand
+    le job échouait ou ne tournait pas (``retry=False``) : une re-simulation des semaines plus tard faisait naître un
+    bloc neuf sur un devis envoyé ou accepté. Le drapeau n'ouvre plus l'écriture que 30 min après sa pose, et le job
+    en échec le retire."""
+
+    POSE = '2026-12-21T10:00:00+00:00'
+
+    def _engage(self, demandee_le=POSE):
+        drapeau = {'naissance': True}
+        if demandee_le is not None:
+            drapeau['demandee_le'] = demandee_le
+        return mock.Mock(pk=7, company=None, statut=Devis.Statut.ACCEPTE,
+                         etude_params={ecretage_onduleur.CLE: drapeau})
+
+    def _a(self, iso):
+        return mock.patch.object(ecretage_onduleur, '_maintenant', return_value=_instant(iso))
+
+    def _ranger_deux_fois(self, relu):
+        with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(Devis, 'objects', _verrou(relu)):
+            ecretage_onduleur.ranger(7, {'empreinte': 'N', 'options': {}})
+            ecretage_onduleur.ranger(7, {'empreinte': 'Z', 'options': {}})
+
+    def test_drapeau_recent_permet_une_seule_ecriture(self):
+        relu = self._engage()
+        with self._a('2026-12-21T10:25:00'):
+            self.assertTrue(ecretage_onduleur.naissance_attendue(relu))
+            self._ranger_deux_fois(relu)
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], {'empreinte': 'N', 'options': {}})
+        relu.save.assert_called_once_with(update_fields=['etude_params'])
+
+    def test_drapeau_de_plus_de_trente_minutes_est_refuse(self):
+        relu = self._engage()
+        with self._a('2026-12-21T10:31:00'):
+            self.assertFalse(ecretage_onduleur.naissance_attendue(relu))
+            with mock.patch.object(ecretage_onduleur, '_calculer_bloc') as calcul:
+                self.assertIsNone(ecretage_onduleur.calculer_et_ranger(relu))
+            calcul.assert_not_called()
+            self._ranger_deux_fois(relu)
+        relu.save.assert_not_called()
+        self.assertIsNone(ecretage_onduleur.bloc_frais(relu))  # et rien n'est servi au client
+
+    def test_drapeau_sans_date_lisible_n_ouvre_rien(self):
+        with self._a('2026-12-21T10:01:00'):
+            self.assertFalse(ecretage_onduleur.naissance_attendue(self._engage(demandee_le=None)))
+            self.assertFalse(ecretage_onduleur.naissance_attendue(self._engage(demandee_le='hier')))
+
+    def _executer_en_echec(self, relu):
+        gestionnaire = _verrou(relu)
+        gestionnaire.filter.return_value.first.return_value = relu
+        with self._a('2026-12-21T10:10:00'), \
+                mock.patch('django.core.cache.cache'), \
+                mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(Devis, 'objects', gestionnaire), \
+                mock.patch.object(ecretage_onduleur, '_calculer_bloc', side_effect=RuntimeError('soft time limit')), \
+                self.assertLogs('apps.ventes.domain.ecretage_onduleur', level='WARNING') as journal, \
+                self.assertRaises(RuntimeError):
+            ecretage_onduleur.executer(7, 3)
+        return journal
+
+    def test_echec_de_la_tache_retire_le_drapeau(self):
+        relu = self._engage()
+        journal = self._executer_en_echec(relu)
+        self.assertNotIn(ecretage_onduleur.CLE, relu.etude_params)  # le devis reste sans bloc
+        relu.save.assert_called_once_with(update_fields=['etude_params'])
+        self.assertIn('drapeau de naissance retiré', '\n'.join(journal.output))
+
+    def test_echec_de_la_tache_ne_touche_pas_un_bloc_ne(self):
+        relu = self._engage()
+        relu.statut = Devis.Statut.BROUILLON
+        relu.etude_params = {ecretage_onduleur.CLE: {'empreinte': 'A', 'options': {}}}
+        self._executer_en_echec(relu)
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], {'empreinte': 'A', 'options': {}})
+        relu.save.assert_not_called()
+
+
 class EcretageNaissanceTests(SimpleTestCase):
     """Lot 69 (ecretage-reserves, réserve 1) — l'avenant négocié révise, met le calcul en file et ACCEPTE la
     version 2 dans la même transaction : le calcul tournait au commit sur un devis déjà accepté, et le gel
     rendait None. Le bloc d'un devis qui sort du brouillon sans bloc frais NAÎT une fois, jamais réécrit ensuite."""
 
-    MARQUE = {ecretage_onduleur.CLE: {'naissance': True, 'demandee_le': '2026-12-21T10:00:00'}}
+    MARQUE = {ecretage_onduleur.CLE: {'naissance': True, 'demandee_le': '2026-12-21T10:00:00+00:00'}}
+
+    def setUp(self):
+        # Lot 69 (ecretage-envoi) : le drapeau n'ouvre l'écriture que 30 min — horloge figée 5 min après la pose.
+        horloge = mock.patch.object(ecretage_onduleur, '_maintenant', return_value=_instant('2026-12-21T10:05:00'))
+        horloge.start()
+        self.addCleanup(horloge.stop)
 
     def _brouillon(self, params=None):
         return SimpleNamespace(pk=7, company_id=3, company=None, reference='DEV-T',

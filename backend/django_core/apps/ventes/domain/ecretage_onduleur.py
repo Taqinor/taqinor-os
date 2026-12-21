@@ -315,12 +315,53 @@ def est_brouillon(devis):
 #: Clé du drapeau « calcul de naissance » posé à la place du bloc.
 CLE_NAISSANCE = 'naissance'
 
+#: Fenêtre (s) pendant laquelle le drapeau ouvre l'écriture sur un devis
+#: engagé : le job plafonne à 600 s (``time_limit`` 660 s), plus l'attente en
+#: file, avec marge. Passé ce délai, le drapeau n'ouvre plus rien : une
+#: re-simulation des semaines plus tard ne fait pas naître un bloc neuf sur un
+#: devis envoyé ou accepté (seule ``--reparer-engage`` le peut, voulue et relue).
+FENETRE_NAISSANCE_S = 30 * 60
+
+#: Tolérance (s) d'un ``demandee_le`` légèrement dans le futur (horloges).
+_AVANCE_TOLEREE_S = 60
+
+
+def _maintenant():
+    from django.utils import timezone
+
+    return timezone.now()
+
+
+def _age_du_drapeau_s(bloc):
+    """L'âge (s) du drapeau, ou ``None`` quand ``demandee_le`` manque ou est illisible."""
+    from datetime import datetime
+
+    from django.utils import timezone
+
+    try:
+        pose = datetime.fromisoformat(str(bloc.get('demandee_le') or ''))
+    except ValueError:
+        return None
+    if timezone.is_naive(pose):
+        pose = timezone.make_aware(pose, timezone.get_default_timezone())
+    return (_maintenant() - pose).total_seconds()
+
+
+def _est_drapeau(bloc):
+    return isinstance(bloc, dict) and bloc.get(CLE_NAISSANCE) is True and not bloc.get('empreinte')
+
 
 def naissance_attendue(devis):
     """Vrai quand le bloc rangé est le drapeau de :func:`preparer_naissance`
-    (pas encore de bloc né)."""
+    (pas encore de bloc né) ET qu'il a été posé il y a au plus
+    :data:`FENETRE_NAISSANCE_S` : un drapeau sans date lisible ou plus vieux
+    n'ouvre plus aucune écriture (lot 69, ecretage-envoi). Sans empreinte, le
+    drapeau n'est jamais servi, récent ou non (:func:`bloc_frais`)."""
     bloc = (getattr(devis, 'etude_params', None) or {}).get(CLE)
-    return isinstance(bloc, dict) and bloc.get(CLE_NAISSANCE) is True and not bloc.get('empreinte')
+    if not _est_drapeau(bloc):
+        return False
+    age = _age_du_drapeau_s(bloc)
+    return age is not None and -_AVANCE_TOLEREE_S <= age <= FENETRE_NAISSANCE_S
 
 
 def preparer_naissance(devis):
@@ -517,4 +558,34 @@ def executer(devis_id, company_id):
     devis = Devis.objects.filter(pk=devis_id, company_id=company_id).first()
     if devis is None:
         return None
-    return calculer_et_ranger(devis)
+    try:
+        return calculer_et_ranger(devis)
+    except Exception:  # noqa: BLE001 — drapeau retiré puis erreur re-levée (D-ENF22-BLE001)
+        logger.warning('écrêtage onduleur : calcul en échec pour le devis %s, drapeau de naissance retiré',
+                       devis_id, exc_info=True)
+        retirer_naissance(devis_id)
+        raise
+
+
+def retirer_naissance(devis_id):
+    """Après un job en échec (y compris ``SoftTimeLimitExceeded``) : retire,
+    sous verrou, le drapeau de naissance s'il est toujours là. Le devis reste
+    sans bloc (rien de servi) ; la voie voulue reste ``--reparer-engage``. Un
+    bloc né entre-temps n'est pas touché. Ne lève jamais : l'erreur du job
+    reste celle qui remonte."""
+    from django.db import transaction
+
+    from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, appliquer
+    from apps.ventes.models import Devis
+
+    try:
+        with transaction.atomic():
+            devis = Devis.objects.select_for_update().filter(pk=devis_id).first()
+            if devis is None or not _est_drapeau((devis.etude_params or {}).get(CLE)):
+                return False
+            appliquer(devis, proprietaire=MOTEUR_ECRETAGE, **{CLE: None})
+            devis.save(update_fields=['etude_params'])
+        return True
+    except Exception:  # noqa: BLE001 — l'erreur du job prime (D-ENF22-BLE001)
+        logger.warning('écrêtage onduleur : drapeau de naissance non retiré (devis %s)', devis_id, exc_info=True)
+        return False
