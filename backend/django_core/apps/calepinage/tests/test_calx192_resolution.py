@@ -158,7 +158,7 @@ class NoteDeResolutionTest(unittest.TestCase):
     def test_la_note_dit_l_escalier_quand_la_charge_est_plus_fine(self):
         resultat, _, _ = simuler(charge=charge_au_quart_d_heure())
         note = resultat['meteo']['note_resolution']
-        self.assertIn('ESCALIER', note)
+        self.assertIn('escalier', note)
         self.assertIn('15 min', note)
         self.assertIn('60 min', note)
 
@@ -181,7 +181,7 @@ class NoteDeResolutionTest(unittest.TestCase):
         note = resultat['meteo']['note_resolution']
         self.assertNotIn('PVGIS', note)
         self.assertIn('le fichier météo déposé', note)
-        self.assertIn('ESCALIER', note)
+        self.assertIn('escalier', note)
         self.assertIn(note, resultat['avertissements'])
 
     def test_acal376_une_etude_pvgis_garde_sa_note_inchangee(self):

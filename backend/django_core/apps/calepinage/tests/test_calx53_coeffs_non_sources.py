@@ -113,7 +113,7 @@ class AvertissementTest(SimpleTestCase):
         self.assertIn('temp_coeff_voc_pct_c', message)
         self.assertIn('temp_coeff_pmax_pct_c', message)
         self.assertIn('Module d essai 710 Wc', message)
-        self.assertIn('NON SOURCÉS', message)
+        self.assertIn('non sourcés', message)
         # Le défaut RÉELLEMENT utilisé est dit, en français (virgule).
         self.assertIn('-0,270', message)
         self.assertIn('-0,350', message)

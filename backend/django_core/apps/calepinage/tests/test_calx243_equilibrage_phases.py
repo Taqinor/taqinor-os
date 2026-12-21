@@ -171,7 +171,7 @@ class OmissionsTest(SimpleTestCase):
              {'repere': 'ONDU2', 'ac_kw': 5.0, 'phases': 1}], 3)
 
         self.assertIsNone(bloc['desequilibre_pct'])
-        self.assertTrue(any('MÊME nature' in motif
+        self.assertTrue(any('même nature' in motif
                             for motif in bloc['omissions']))
 
 

@@ -110,7 +110,7 @@ class SourcesTest(unittest.TestCase):
         sans.pop('bat_kwh_usable')
         specs = specs_batterie(batterie(**sans))
         self.assertEqual(specs['capacite_utile_kwh'], 9.0)
-        self.assertTrue(any('UTILE' in avis
+        self.assertTrue(any('Capacité utile déduite' in avis
                             for avis in specs['avertissements']))
 
 
@@ -135,7 +135,7 @@ class DeuxPacksTest(unittest.TestCase):
         self.assertEqual(specs['puissance_decharge_kw'], 6.0)
         # …et la capacité, elle, double bien (le port borne la PUISSANCE).
         self.assertEqual(specs['capacite_utile_kwh'], 18.0)
-        self.assertTrue(any('BORNÉE' in avis
+        self.assertTrue(any('bornée par le port batterie' in avis
                             for avis in specs['avertissements']))
 
     def test_un_port_plus_large_que_le_parc_ne_borne_rien(self):
@@ -144,7 +144,7 @@ class DeuxPacksTest(unittest.TestCase):
             produit_onduleur=onduleur(ond_bat_max_charge_kw=20.0,
                                       ond_bat_max_decharge_kw=20.0))
         self.assertEqual(specs['puissance_charge_kw'], 10.0)
-        self.assertFalse(any('BORNÉE' in avis
+        self.assertFalse(any('bornée par le port batterie' in avis
                              for avis in specs['avertissements']))
 
     def test_un_onduleur_muet_sur_son_port_ne_borne_rien(self):

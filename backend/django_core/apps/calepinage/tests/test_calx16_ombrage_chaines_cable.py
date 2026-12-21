@@ -115,7 +115,7 @@ class AccesPresentTest(SimpleTestCase):
         bloc = _servi(self.LAYOUT)['electrique'][CLE_CHAINE_FAIBLE]
 
         self.assertEqual(bloc['methode'], METHODE_CHAINE_FAIBLE)
-        self.assertIn('CÂBLAGE', bloc['methode'])
+        self.assertIn('signal de câblage', bloc['methode'])
         self.assertTrue(bloc['reference'])
 
     def test_les_cles_sont_celles_du_contrat_partage(self):

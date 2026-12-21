@@ -137,7 +137,7 @@ class CourbeJournaliereTest(unittest.TestCase):
     def test_sans_energie_la_courbe_est_une_FORME(self):
         courbe, diagnostic = courbe_journaliere(self.profil, saison='annuel')
         self.assertAlmostEqual(sum(courbe), 1.0, places=9)
-        self.assertIn('FRACTIONS', diagnostic['motif'])
+        self.assertIn('fractions', diagnostic['motif'])
 
     def test_avec_energie_la_courbe_est_calee_au_kwh_pres(self):
         courbe, _ = courbe_journaliere(self.profil, saison='ete',

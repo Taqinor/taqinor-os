@@ -505,7 +505,7 @@ describe('VariantesCompare (ACAL109)', () => {
   })
 
   it('Supprimer la retenue affiche le refus serveur', async () => {
-    const refus = `« ${RETENUE.nom} » est la variante RETENUE : retenez-en une autre avant de la supprimer.`
+    const refus = `« ${RETENUE.nom} » est la variante retenue : retenez-en une autre avant de la supprimer.`
     mocks.supprimerVariante.mockRejectedValue({ response: { status: 400, data: { retenue: refus } } })
     rendre()
     await screen.findByTestId('cal-tableau-variantes')

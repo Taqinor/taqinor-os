@@ -47,7 +47,7 @@ class BanqueTest(unittest.TestCase):
             _banque_pour_autonomie(consommation_journaliere_kwh=24.0,
                                    dod_pct=80.0)
         self.assertEqual(refus.exception.champ, 'jours_autonomie')
-        self.assertIn('SAISI', str(refus.exception))
+        self.assertIn('est saisi, jamais supposé', str(refus.exception))
 
     def test_la_dod_est_obligatoire(self):
         with self.assertRaises(HorsReseauInvalide) as refus:
@@ -60,7 +60,7 @@ class BanqueTest(unittest.TestCase):
         banque = _banque_pour_autonomie(consommation_journaliere_kwh=24.0,
                                         jours_autonomie=2, dod_pct=90.0,
                                         source_dod='hypothese')
-        self.assertTrue(any('HYPOTHÈSE' in m for m in banque['mentions']))
+        self.assertTrue(any('hypothèse' in m for m in banque['mentions']))
 
     def test_le_rendement_publie_majore_la_banque(self):
         sans = _banque_pour_autonomie(consommation_journaliere_kwh=24.0,
@@ -110,7 +110,7 @@ class DefaillanceTest(unittest.TestCase):
 
     def test_la_banque_pleine_par_defaut_est_ANNONCEE(self):
         resultat = _simuler_hors_reseau(CONSO, PROD, capacite_utile_kwh=5.0)
-        self.assertTrue(any('PLEINE' in m for m in resultat['mentions']))
+        self.assertTrue(any('pleine' in m for m in resultat['mentions']))
 
     def test_sans_capacite_aucune_simulation(self):
         with self.assertRaises(HorsReseauInvalide) as refus:

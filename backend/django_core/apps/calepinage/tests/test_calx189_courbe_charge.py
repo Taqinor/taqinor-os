@@ -347,7 +347,7 @@ class DecisionsFondateurTests(unittest.TestCase):
 
         self.assertTrue(charge['plafonnee'])
         self.assertAlmostEqual(charge['kwh_an'], 7.0 * 2 * 365, delta=0.05)
-        self.assertTrue(any('PLAFONNÉE' in hypothese
+        self.assertTrue(any('plafonnée' in hypothese
                             for hypothese in charge['hypotheses']))
 
     def test_q4_sans_puissance_de_borne_rien_nest_plafonne(self):

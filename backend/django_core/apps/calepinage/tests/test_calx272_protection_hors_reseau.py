@@ -271,9 +271,9 @@ class ChaineDeSimulationTest(SimpleTestCase):
         _suite, sans = self._bloc()
         _suite, avec = self._bloc(seuils=SEUILS)
         self.assertEqual(avec['motif_absence'], '')
-        self.assertTrue(any('Seuils de protection SAISIS' in texte
+        self.assertTrue(any('Seuils de protection saisis' in texte
                             for texte in avec['mentions']))
-        self.assertFalse(any('Seuils de protection SAISIS' in texte
+        self.assertFalse(any('Seuils de protection saisis' in texte
                              for texte in sans['mentions']))
         self.assertGreaterEqual(avec['soc_minimal_pct'],
                                 SEUILS['arret_pct'] - 0.01)
