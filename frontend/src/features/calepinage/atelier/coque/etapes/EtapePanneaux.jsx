@@ -442,7 +442,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   // Tant qu'une source peut encore répondre (`resultat/`, ou le calcul de l'outil de pose), la carte dit « calcul en cours » :
   // la phrase de repli ne s'affiche que lorsque toutes ont répondu sans chiffre.
-  const maxEnCalcul = !ligneMax && chiffreMaxEnAttente({ besoin, figures, resultatEnAttente: servi.resultatEnAttente })
+  const maxEnCalcul = !ligneMax && chiffreMaxEnAttente({ besoin, figures, resultatEnAttente: servi.resultatEnAttente, panFerme: etat.panFerme })
   const motifMaxSansChiffre = ligneMax || maxEnCalcul ? null
     : !besoin ? 'Le constructeur du toit ne donne pas encore ce chiffre.'
       : (besoin.tiennent === 0 || (max && !(figures.panneaux > 0)))
