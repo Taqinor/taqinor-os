@@ -15,7 +15,9 @@ Lecture PURE : rien n'est écrit, aucun statut touché ; une conception
 def bilan_batterie_servi(devis_id, company):
     """``resultat['batterie']['total']`` du calepinage qui porte ``devis_id``
     (même calepinage lisible que la production posée), augmenté de
-    ``perime`` (la simulation servie est-elle périmée ?) ; ``None`` sans
+    ``perime`` (la simulation servie est-elle périmée ?) et, quand la série
+    servie est celle d'après la batterie, de ``autoconsommation`` (``energie``
+    et les douze lignes ``par_mois``) ; ``None`` sans
     calepinage, sans simulation de batterie ou sans société."""
     if company is None or not devis_id:
         return None
@@ -34,4 +36,12 @@ def bilan_batterie_servi(devis_id, company):
     total = (resultat.get('batterie') or {}).get('total')
     if not isinstance(total, dict):
         return None
-    return dict(total, perime=bool(resultat.get('simulation_perimee')))
+    servi = dict(total, perime=bool(resultat.get('simulation_perimee')))
+    # Reprise lot 69 — le BILAN ENTIER, mois par mois (ACAL445) : autoconsommé (direct +
+    # restitué), injecté, soutiré, sur la série APRÈS batterie seulement (``apres_batterie``).
+    autoconso = resultat.get('autoconsommation') or {}
+    energie = autoconso.get('energie') if isinstance(autoconso.get('energie'), dict) else {}
+    if energie.get('apres_batterie') and isinstance(autoconso.get('par_mois'), list):
+        servi['autoconsommation'] = {'energie': dict(energie),
+                                     'par_mois': [dict(ligne) for ligne in autoconso['par_mois']]}
+    return servi
