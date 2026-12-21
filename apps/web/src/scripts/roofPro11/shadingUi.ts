@@ -1378,6 +1378,9 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!el) return;
     const s = solarAccess();
     publierOmbrePourEcran(el, s);
+    // Lot 69 (ACAL1296 b) — la VRAIE source du seuil, publiée pour l'écran (alerte de Panneaux, carte de chaîne de l'Électrique).
+    const origine = seuilEffectif()?.origine;
+    if (origine) el.dataset.ombreOrigine = origine; else delete el.dataset.ombreOrigine;
     delete el.dataset.ombreModules; delete el.dataset.ombreTous; // ACAL1296 — reposés plus bas, avec la proposition
     if (!s) {
       // Lane 50-i — `solarAccess()` est nul aussi quand des modules SONT posés mais qu'aucune obstruction saisie n'est

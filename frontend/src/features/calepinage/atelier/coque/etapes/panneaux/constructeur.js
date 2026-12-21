@@ -182,6 +182,15 @@ export const ombreGardee = (calepinageId, ombre) => !!ombre && ombresGardees.get
 export const garderOmbre = (calepinageId, ombre) => { ombresGardees.set(calepinageId ?? '', signatureOmbre(ombre)) }
 export const oublierOmbresGardees = () => { ombresGardees.clear() }
 
+/** Lot 69 (ACAL1296 b) — la source du seuil d'accès solaire (`seuilEffectifAccesSolaire`), PUBLIÉE par le script
+    (`data-ombre-origine`) : 'dossier' ou 'societe' ; sans publication, le texte de la zone. UNE lecture, partagée par
+    l'alerte de l'étape Panneaux et la carte « chaîne touchée par l'ombre » de l'Électrique. */
+export function lireOrigineSeuil() {
+  const publiee = $('rp9-solar-access')?.dataset?.ombreOrigine
+  if (publiee === 'dossier' || publiee === 'societe') return publiee
+  return texteDe('rp9-solar-access').includes('seuil de ce dossier') ? 'dossier' : 'societe'
+}
+
 function lireOmbre() {
   const zone = $('rp9-solar-access')
   // ACAL1532 — l'obstacle (`data-ombre-de`) et, SANS seuil réglé, la perte annuelle (`data-ombre-perte`) sont PUBLIÉS par
@@ -197,7 +206,7 @@ function lireOmbre() {
   // Rejeu 18 — le seuil de la proposition (% , `data-ombre-seuil`) PUBLIÉ par le script : l'alerte dit « passent sous le seuil de X % ».
   const seuilBrut = zone?.dataset?.ombreSeuil
   const seuil = seuilBrut != null && seuilBrut !== '' && Number(seuilBrut) > 0 && Number(seuilBrut) <= 100 ? Number(seuilBrut) : null
-  const origine = texte.includes('seuil de ce dossier') ? 'dossier' : 'societe'
+  const origine = lireOrigineSeuil()
   if (retirer) {
     // ACAL2051 — la perte de production DU RETRAIT, sa saison et son heure : PUBLIÉES par le script (`data-ombre-retrait`,
     // `-saison`, `-heure`), jamais parsées ; absentes ⇒ aucune clé, l'alerte garde son texte actuel.
