@@ -67,7 +67,13 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     (``prochaine_action.preparations_chantiers``, LA définition : acompte,
     matériel, dossier 82-21, date de pose) ; les raisons nomment ses points
     manquants, le matériel détaillé par la nomenclature de cet écran
-    (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot."""
+    (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot.
+
+    Critique C1 — un seul verdict, cohérent avec ses raisons : toute raison
+    bloque, sauf « Nomenclature vide », simple mention (la fiche tient un
+    chantier sans matériel pour complet, ACHT1425). Un manque compté ici
+    (chantier « Installé » compris, que la fiche dit « posé ») n'est donc
+    jamais « prêt »."""
     if preparation is None:
         from .prochaine_action import preparation_chantier
         preparation = preparation_chantier(installation, None)
@@ -86,7 +92,8 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     if 'dossier_82_21' in manquants:
         detail = manquants['dossier_82_21']['valeur'] or ''
         raisons.append(f'Loi 82-21 : {detail}'.rstrip())
-    return pret['ok'], raisons
+    bloquantes = [r for r in raisons if r != 'Nomenclature vide']
+    return pret['ok'] and not bloquantes, raisons
 
 
 def references_chantiers_par_devis(devis_ids, company):
