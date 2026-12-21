@@ -389,11 +389,16 @@ def _publier_echec_du_calcul(job, calepinage, champ, motif):
     """Lot 69 — l'échec d'une simulation ou d'une relance du moteur, publié comme tout échec ET rangé
     (``simulation_auto.noter_dernier_echec``) : ``GET resultat/`` en redit la cause après un
     rechargement de page, tant que l'entrée du calcul n'a pas changé. Le balayage et le recalcul de
-    la pose gardent ``_publier_echec`` seul."""
+    la pose gardent ``_publier_echec`` seul.
+
+    L'ordre compte : l'échec est publié D'ABORD (l'état du job devient terminé), puis rangé. Après la
+    limite douce (170 s) il ne reste que 10 s avant l'arrêt forcé ; le rangement reconstruit tout le
+    contexte d'entrée, et s'il passait avant, un dépassement laisserait le job « en cours » pour toujours.
+    ``noter_dernier_echec`` ne lève jamais : un rangement raté est journalisé, l'état publié ne bouge pas."""
     from .services import simulation_auto
 
-    simulation_auto.noter_dernier_echec(calepinage, champ, motif)
     _publier_echec(job, calepinage, champ, motif)
+    simulation_auto.noter_dernier_echec(calepinage, champ, motif)
 
 
 @shared_task(name='calepinage.simuler',

@@ -492,6 +492,30 @@ class DernierEchecServiSansBaseTest(SimpleTestCase):
         tasks._publier_succes(job, self.calepinage, tasks.NATURE_SIMULATION, {}, {'hash_entree': 'd' * 64})
         self.assertIsNone(self._etat()['dernier_echec'])
 
+    def test_l_echec_est_publie_avant_d_etre_range(self):
+        # Après la limite douce il reste 10 s : si le rangement (qui reconstruit tout le contexte)
+        # passait avant et dépassait, le job resterait « en cours ». Publié d'abord, rangé ensuite.
+        from apps.calepinage import tasks
+        from apps.calepinage.services import simulation_auto
+
+        ordre = mock.Mock()
+        with mock.patch.object(tasks, '_publier_echec', ordre.publie), \
+                mock.patch.object(simulation_auto, 'noter_dernier_echec', ordre.range):
+            tasks._publier_echec_du_calcul(mock.Mock(pk=11), self.calepinage, 'simulation', 'Refus.')
+        self.assertEqual([appel[0] for appel in ordre.mock_calls], ['publie', 'range'])
+
+    def test_un_rangement_qui_leve_ne_change_pas_l_etat_publie(self):
+        from apps.calepinage import tasks
+
+        job = mock.Mock(pk=11, company_id=3)
+        with mock.patch('apps.calepinage.services.simulation.construire_contexte',
+                        side_effect=TimeoutError('trop long')), \
+                mock.patch('apps.calepinage.services.simulation_auto.logger'), \
+                mock.patch.object(tasks, '_publier_echec') as publie:
+            tasks._publier_echec_du_calcul(job, self.calepinage, 'simulation', 'Refus.')
+        publie.assert_called_once_with(job, self.calepinage, 'simulation', 'Refus.')
+        self.assertEqual(self.cache, {})
+
     def test_empreinte_illisible_rien_n_est_range(self):
         from apps.calepinage.services import simulation_auto
 
@@ -499,6 +523,62 @@ class DernierEchecServiSansBaseTest(SimpleTestCase):
                 self.assertLogs('apps.calepinage.services.simulation_auto', level='ERROR'):
             simulation_auto.noter_dernier_echec(self.calepinage, 'simulation', 'Refus.')
         self.assertEqual(self.cache, {})
+
+
+class EmpreinteOnduleurProposeTest(TestCase):
+    """Lot 69 (cœur de la correction de ``pose_pour_moteur.simuler_pose``) — onduleur seulement PROPOSÉ
+    (2 dans la conception du moteur, 7 pris par le devis) : la simulation du moteur range l'empreinte
+    d'entrée de l'onduleur 7, celle que ``GET resultat/`` recalcule (``construire_contexte``)."""
+
+    def setUp(self):
+        from authentication.models import Company
+
+        from apps.calepinage.models import Calepinage
+        from apps.crm.models import Lead
+
+        societe = Company.objects.create(nom='Lot69 empreinte', slug='lot69-empreinte')
+        lead = Lead.objects.create(company=societe, nom='Toiture empreinte')
+        self.calepinage = Calepinage.objects.create(company=societe, lead_id=lead.pk, titre='Pose empreinte',
+                                                    roof_layout=calx5.LAYOUT, layout_hash='e' * 64)
+
+    def test_l_empreinte_rangee_est_celle_de_get_resultat(self):
+        """Résolution RÉELLE du matériel (``electrique.resoudre_materiel``, ``equipements.materiel_retenu``) ;
+        seuls le catalogue, la conception rangée et ``onduleur_du_devis`` sont des doublures."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import electrique
+        from apps.calepinage.services.pose_pour_moteur import simuler_pose
+
+        from .acal_livrables_helpers import _reglages_du_cas
+
+        lus = []
+
+        def produit(_societe, identifiant):
+            lus.append(identifiant)
+            return SimpleNamespace(pk=identifiant, sku=None)
+
+        def fiche(produit_lu):
+            return dict(calx5.MODULE if produit_lu.pk == 1 else calx5.ONDULEUR)
+
+        conception = {'produits': {'module': 1, 'onduleur': 2}, 'nombre_onduleurs': None, 'longueur': None,
+                      'avertissements': (), 'sans_fiche': ()}
+        with mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=_reglages_du_cas), \
+                mock.patch('apps.stock.selectors.get_produit_scoped', side_effect=produit), \
+                mock.patch('apps.stock.selectors.specs_for_produit', side_effect=fiche), \
+                mock.patch.object(electrique, '_designation', side_effect=lambda p: 'Produit %s' % p.pk), \
+                mock.patch.object(electrique, 'famille_de_l_onduleur', return_value=''), \
+                mock.patch('apps.calepinage.services.equipements.materiel_de_la_conception',
+                           return_value=conception), \
+                mock.patch('apps.calepinage.services.devis_apercu.onduleur_du_devis', return_value=7), \
+                mock.patch('apps.calepinage.services.pose_pour_moteur.onduleur_du_devis', return_value=7):
+            sortie = simuler_pose(self.calepinage, materiel={'module': 1, 'onduleur': 2},
+                                  client=calx5._ClientRejoue())
+            relu = calx5.service.construire_contexte(self.calepinage)[1]['hash_entree']
+        self.assertTrue(sortie['complete'])
+        self.assertIn(7, lus)
+        self.assertNotIn(2, lus)
+        self.assertTrue(sortie['hash_entree'])
+        self.assertEqual(sortie['hash_entree'], relu)
 
 
 class PoseServieKwcTest(BaseApiCalepinage):
