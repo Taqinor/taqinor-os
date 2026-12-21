@@ -270,6 +270,48 @@ export function matriceOmbrageDesSources(
   return { factors: mats[0].map((row, m) => row.map((_v, h) => moyenne(m, h))), entries: enu.length };
 }
 
+/**
+ * Lot 69 (voir-propre) — la matrice du DOCUMENT n'est pas celle qu'on regarde. `ctx.shadeFactors` suit le pan AFFICHÉ (sources et modules
+ * de CE pan) et sert à l'écran ; `ctx.matriceDocument` est ce qu'on écrit sous `shading12x24` et ce que la simulation lit : elle ne se
+ * réécrit que lorsque les ENTRÉES du pan regardé (sources d'ombrage, modules posés) ont changé depuis la dernière fois qu'on les a vues,
+ * ou au tout premier calcul. Regarder un autre pan (« Voir ») ne change donc aucun chiffre du document. PURE (hors `ctx`).
+ * `vues` : pan -> entrées vues pour la dernière fois ; `entree` : l'empreinte des entrées du pan actif.
+ */
+export function suivreMatriceDocument(
+  ctx: Pick<Ctx, 'shadeFactors' | 'matriceDocument' | 'matriceDocumentAuteur'>,
+  vues: Map<string, string>,
+  pan: string,
+  entree: string,
+  site?: SiteMatriceDocument,
+): void {
+  const premier = vues.size === 0 || (site !== undefined && matriceDocumentPerimee(ctx, site));
+  const connu = vues.get(pan);
+  vues.set(pan, entree);
+  if (premier || (connu !== undefined && connu !== entree)) {
+    ctx.matriceDocument = ctx.shadeFactors ? ctx.shadeFactors.map((r) => r.slice()) : null;
+    ctx.matriceDocumentAuteur = { pan, site: site?.signature ?? ctx.matriceDocumentAuteur?.site ?? '' };
+  }
+}
+
+/** Lot 69 (reprise, C2) — ce qui, hors du pan, rend périmée la matrice écrite au document : la signature du SITE (profil
+ *  d'horizon) et la liste des pans existants (le pan qui l'a écrite peut avoir été supprimé). */
+export interface SiteMatriceDocument { signature: string; pans: readonly string[] }
+
+/** Lot 69 (reprise, C2) — la signature du site pour la matrice du document : le profil d'horizon (les sources d'ombrage
+ *  et le centroïde du pan sont, eux, dans l'entrée de chaque pan). PURE. */
+export function signatureSiteMatrice(ctx: Pick<Ctx, 'horizonProfile'>): string {
+  return JSON.stringify({ h: ctx.horizonProfile ?? null });
+}
+
+/** Lot 69 (reprise, C2) — vrai quand la matrice du document ne peut plus être gardée : le pan qui l'a écrite n'existe
+ *  plus, ou le site (horizon) a changé depuis qu'elle a été écrite. Sans auteur connu (document rouvert, rien recalculé) :
+ *  faux, la matrice relue reste. PURE. */
+export function matriceDocumentPerimee(ctx: Pick<Ctx, 'matriceDocumentAuteur'>, site: SiteMatriceDocument): boolean {
+  const auteur = ctx.matriceDocumentAuteur;
+  if (!auteur) return false;
+  return (auteur.pan !== '' && !site.pans.includes(auteur.pan)) || auteur.site !== site.signature;
+}
+
 /** ACAL1407 — points d'une grille du pan (ENU autour de `origin`, ≈ 10 par côté, pas ≥ 1 m), hors des empreintes d'obstacle. */
 function grilleDuPan(vertices: readonly LngLat[], origin: LngLat, exclus: readonly ShadeObstructionENU[]): { x: number; y: number }[] {
   const cosLat = Math.cos(origin[1] * DEG2RAD);
@@ -737,6 +779,17 @@ export function designationModuleVise(
   return (numerosAffiches ? etiquette(numerote, convention) : '') || `nº${rang + 1}`;
 }
 
+/** Lot 69 (garder-cle) — la CLÉ de l'ensemble de modules visé par l'avis d'ombrage (`data-ombre-cle`), à côté du texte
+ *  (`data-ombre-modules`, inchangé) : le pan, le nombre de modules posés et les centres des modules visés, arrondis au
+ *  décimètre et triés. Les libellés seuls (« nº3, nº5 ») se répètent d'un pan à l'autre et après une re-pose repartie à nº1 ;
+ *  cette clé, elle, change dès que l'ensemble réel change, et l'écran redemande « Garder ». Le seuil n'y entre pas : changer
+ *  le seuil sans changer les modules visés ne ramène pas l'alerte (ACAL1296 a) ; s'il change les modules, la clé change. */
+export function cleOmbreVisee(panId: string | null | undefined, posesDuPan: number, centres: ({ x: number; y: number } | undefined)[]): string {
+  const dm = (v: number) => Math.round(v * 10);
+  const places = centres.filter((p): p is { x: number; y: number } => !!p).map((p) => `${dm(p.x)},${dm(p.y)}`).sort();
+  return `${panId ?? ''}|${posesDuPan}|${places.join(';')}`;
+}
+
 /** ACAL714 — le bloc « proposition de retrait » (CAL235) ; sans seuil réglé il dit où le régler, sans bouton. */
 export function htmlProposition(
   proposal: ShadeRemovalProposal | null,
@@ -1058,7 +1111,25 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
 
   /** (Re)calcule la matrice de dérate + le facteur annuel depuis la source unifiée.
    *  Horizon évalué au CENTROÏDE du tracé (documenté) ; hauteur de champ = toit 3D. */
+  /** Lot 69 — les entrées vues de chaque pan (voir `suivreMatriceDocument`). */
+  const entreesVues = new Map<string, string>();
+  const siteMatrice = (): SiteMatriceDocument => ({ signature: signatureSiteMatrice(ctx), pans: (ctx.areas ?? []).map((a) => a.id) });
   function recomputeFactors() {
+    if (ctx.matriceDocument === undefined) ctx.matriceDocument = ctx.shadeFactors ? ctx.shadeFactors.map((r) => r.slice()) : null; // la matrice relue, avant tout recalcul d'affichage
+    recomputeFactorsAffichees();
+    // Lot 69 (reprise, C2) — l'entrée du pan porte aussi son centroïde (l'ombre se calcule autour de lui, à sa latitude).
+    const entree = JSON.stringify([signatureSourcesOmbrage(ctx), empreinteDesPoses(pointsPosesDuPan(ctx)), ctx.centroid ?? null]);
+    suivreMatriceDocument(ctx, entreesVues, String(ctx.activeAreaId ?? ''), entree, siteMatrice());
+  }
+  /** Lot 69 (reprise, C2) — hors recalcul (horizon changé, latitude recalée) : une matrice du document périmée n'est jamais
+   *  gardée. Elle est retirée (le document écrit alors la matrice vivante, comme avant) et le prochain calcul la réécrit. */
+  function verifierMatriceDocument() {
+    if (!matriceDocumentPerimee(ctx, siteMatrice())) return;
+    ctx.matriceDocument = undefined;
+    ctx.matriceDocumentAuteur = null;
+    entreesVues.clear();
+  }
+  function recomputeFactorsAffichees() {
     // ACAL26 — la matrice ENREGISTRÉE du document rouvert est conservée tant qu'aucune
     // source d'ombrage n'a été modifiée dans la session ; la première modification la
     // retire pour de bon (le recalcul reprend la main). ACAL1407 — déplacer les panneaux
@@ -1157,6 +1228,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** CAL93 — fixe (ou efface) le profil d'horizon et recalcule SON dérate propre. */
   function setHorizonProfile(profile: HorizonProfile | null) {
     ctx.horizonProfile = profile;
+    verifierMatriceDocument(); // Lot 69 (reprise, C2)
     recomputeHorizonFactors();
     renderHorizonNote();
     recalcDisplays();
@@ -1381,7 +1453,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // Lot 69 (ACAL1296 b) — la VRAIE source du seuil, publiée pour l'écran (alerte de Panneaux, carte de chaîne de l'Électrique).
     const origine = seuilEffectif()?.origine;
     if (origine) el.dataset.ombreOrigine = origine; else delete el.dataset.ombreOrigine;
-    delete el.dataset.ombreModules; delete el.dataset.ombreTous; // ACAL1296 — reposés plus bas, avec la proposition
+    delete el.dataset.ombreModules; delete el.dataset.ombreTous; delete el.dataset.ombreCle; // ACAL1296 — reposés plus bas, avec la proposition
     if (!s) {
       // Lane 50-i — `solarAccess()` est nul aussi quand des modules SONT posés mais qu'aucune obstruction saisie n'est
       // retenue (plus basse que le toit, sans emprise) : la phrase dit alors cette raison, jamais « aucun module posé ».
@@ -1415,6 +1487,11 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // ACAL1296 (a) — l'ENSEMBLE des modules visés, pour que l'écran garde « Garder » tant qu'il ne change pas.
     if (proposalBrute) el.dataset.ombreModules = modulesVises; else delete el.dataset.ombreModules;
     if (tousSous != null) el.dataset.ombreTous = String(tousSous); else delete el.dataset.ombreTous;
+    // Lot 69 (garder-cle) — la clé STABLE de l'ensemble visé (pan, modules posés, centres) : c'est elle que « Garder » compare.
+    const posesDuPan = pointsPosesDuPan(ctx);
+    const visesPourCle = proposalBrute ? proposalBrute.indices : tousSous != null ? posesDuPan.map((_, i) => i) : null;
+    if (visesPourCle) el.dataset.ombreCle = cleOmbreVisee(ctx.activeAreaId, posesDuPan.length, visesPourCle.map((i) => posesDuPan[i]));
+    else delete el.dataset.ombreCle;
     const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels, modulesVises, origineSeuil, tousSous);
     el.innerHTML =
       `<div><span class="font-semibold text-white">Accès solaire (${esc(periode)})</span> — ` +
@@ -1697,6 +1774,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     ctx.shadeObstructions.length = 0;
     ctx.ombrageEnregistre = null; // ACAL26 — effacer l'ombrage est une modification
     ctx.shadeObstructionsNonLues = []; // ACAL27 — « Effacer » vide aussi les ombres relues
+    entreesVues.clear(); ctx.matriceDocumentAuteur = null; // « Effacer » est un geste : la matrice du document suit le recalcul
     recomputeFactors(); // ACAL1407 — les obstacles et l'environnement restants gardent leur ombre
     setTracing(false);
     renderList();
@@ -1869,6 +1947,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // ACAL378 — la matrice dépend de la latitude : recalculée quand le centroïde change
     // (sinon un document rouvert garde celle de la latitude par défaut, 33,5°).
     recomputeHorizon: () => {
+      verifierMatriceDocument(); // Lot 69 (reprise, C2) — un pan supprimé, un horizon changé : la matrice du document ne reste pas
       recomputeHorizonFactors();
       // ACAL381 — le facteur annuel de l'ombrage proche lit lui aussi la latitude du toit.
       pondererOmbrage();

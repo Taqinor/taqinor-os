@@ -220,6 +220,63 @@ class TestMarkDevisSentService(TestCase):
         devis.refresh_from_db()
         self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
 
+    def test_ombrage_perime_refuse_l_envoi_d_un_brouillon_par_chaque_geste(self):
+        """Lot 69 (ombrage-envoi) — un pan de la conception porte une table
+        d'ombre d'une autre pose (2 valeurs pour 3 panneaux) : chaque geste
+        d'envoi rend 409 ``ombrage_a_recalculer`` qui nomme le calepinage, le
+        pan et le geste ; brouillon, 0 mail, 0 lien ; ombrage refait : envoyé ;
+        un devis déjà envoyé n'est jamais touché."""
+        from django.core import mail
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.models import ShareLink
+        from core.conflit_etat import ConflitEtat
+
+        def toit(valeurs):
+            return {'zones': [{'id': 'z1', 'label': 'Pan sud', 'geometry': {
+                'panels': [{'u': i, 'v': 0} for i in range(3)],
+                'solarAccess': {'values': [0.9] * valeurs}}}]}
+
+        self.client_obj.email = 'alaoui@example.com'
+        self.client_obj.save(update_fields=['email'])
+        devis = self._devis(lead=self.lead)
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_obj, devis=devis,
+            titre='Toit ombre', roof_layout=toit(2))
+        Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash='')
+        with self.assertRaises(ConflitEtat) as refus:
+            mark_devis_sent(devis=devis, user=None)
+        self.assertEqual(refus.exception.detail['code'], 'ombrage_a_recalculer')
+        api = make_api(User.objects.create_user(
+            username='ombrage-envoi-resp', password='x', company=self.company,
+            role_legacy='responsable'))
+        base = f'/api/django/ventes/devis/{devis.id}/'
+        for chemin, corps in (('share-link/', {'envoi': True}), ('envoyer-email/', {}),
+                              ('whatsapp/', {}), ('pdf-partage/', {})):
+            with self.subTest(chemin=chemin):
+                resp = api.post(base + chemin, corps, format='json')
+                self.assertEqual(resp.status_code, 409, resp.content)
+                self.assertEqual(str(resp.data['code']), 'ombrage_a_recalculer')
+                self.assertEqual(resp.data['pans'], ['Pan sud'])
+                self.assertEqual(str(resp.data['calepinage']), str(calepinage.pk))
+                detail = str(resp.data['detail'])
+                self.assertIn('« Toit ombre »', detail)
+                self.assertIn('« Pan sud »', detail)
+                self.assertIn("relancez le calcul d'ombrage", detail)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.BROUILLON)
+        self.assertIsNone(devis.date_envoi)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(ShareLink.objects.filter(devis=devis).exists())
+        Calepinage.objects.filter(pk=calepinage.pk).update(roof_layout=toit(3))
+        mark_devis_sent(devis=devis, user=None)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+        # Déjà envoyé : sa base est gelée, une table redevenue périmée ne l'arrête pas.
+        Calepinage.objects.filter(pk=calepinage.pk).update(roof_layout=toit(2))
+        mark_devis_sent(devis=devis, user=None)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+
     def test_ligne_a_prix_zero_refuse_l_envoi_en_nommant_les_lignes(self):
         """T4-U3-007 — une ligne de quantité > 0 au prix 0 ne part au client
         par aucun geste : 409 qui nomme les lignes et dit quoi faire ; le

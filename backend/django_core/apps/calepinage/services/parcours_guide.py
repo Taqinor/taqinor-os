@@ -34,6 +34,12 @@ MOTIFS = (
      'resultats', 'reglages', '', 'info'),
     ('ratio_dc_ac', r'ratio DC/AC',
      'electrique', 'verdict-electrique', 'ratio_dc_ac', 'a_regler'),
+    # Lot 69 — une table d'ombre d'une autre pose (non lue) et des panneaux câblés absents de la simulation : à
+    # régler, jamais une simple information (la production servie ne porte pas sur ce qui est posé et câblé).
+    ('acces_solaire_perime', r'ombrage à recalculer',
+     'panneaux', '', '', 'a_regler'),
+    ('panneaux_absents_simulation', r'absents? de la simulation',
+     'resultats', 'production', '', 'a_regler'),
     ('acces_solaire_absent', r"accès solaire|ombre sur chaque panneau n'est pas encore calculée",
      'resultats', 'production', '', 'info'),
     # ACAL1623 — la phrase du rendement hors plage a SON code : l'étape Résultats la lit, jamais noyée dans « divers ».

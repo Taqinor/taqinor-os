@@ -9,6 +9,7 @@ import { lireConflit } from '../conflitEcriture'
 import { cleDuCorps, oublierCle } from '../cleIdempotence'
 import { Icone } from '../atelier/coque/primitives'
 import { RefusDeDroit } from '../../../ui/Forbidden'
+import { toast } from '../../../ui/confirm'
 import { PlanDessus } from '../client/partiesClient'
 import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../client/vueClient.helpers'
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
@@ -113,6 +114,15 @@ function PastilleEnvoi() {
       En attente d’envoi
     </span>
   )
+}
+
+/** 6g — la confirmation de « Terminer », SANS compte de mesures : la note du téléphone (`compterMesures`) compte aussi la
+    pente et l'orientation tapées, qui partent sur le PAN et jamais dans le relevé ; un compte lu dans la réponse du relevé
+    dirait donc moins que la note (« 2 mesures gardées » puis « 1 mesure enregistrée »). Seules les photos que le serveur
+    a rattachées au relevé (`releve.photos`) sont dites, et seulement s'il y en a. */
+function phraseRelevePris(releve) {
+  const photos = Array.isArray(releve?.photos) ? releve.photos.length : 0
+  return photos > 0 ? `Relevé terminé et enregistré, avec ${photos} photo${photos > 1 ? 's' : ''}.` : 'Relevé terminé et enregistré.'
 }
 
 export default function ReleveVisite() {
@@ -416,7 +426,12 @@ export default function ReleveVisite() {
       /* ACAL1319 / D-ACAL-68 — « Terminer » enregistre puis REVIENT à la fiche d'où le relevé a été ouvert (la même que la
          flèche « Retour » : `retour`), sans statut neuf. Une réserve dite à l'écran (orientation non écrite, mesures non parties)
          reste en vue : on ne quitte pas l'écran sur elle. */
-      if (!sansPanPourAzimut && !nonEnvoyees && !phrasePhoto) navigate(retour)
+      if (!sansPanPourAzimut && !nonEnvoyees && !phrasePhoto) {
+        /* 6g — le message posé plus haut meurt avec cet écran : la confirmation part en toast (il survit à la navigation) et
+           dit que le relevé est enregistré, avec les photos que le SERVEUR a rattachées ; aucun compte de mesures (lot 69). */
+        toast.success(phraseRelevePris(res?.data?.releve))
+        navigate(retour)
+      }
     } catch (err) {
       const refus = (texte, champ = null) => setMessage({ texte, ton: 'refus', champ })
       if (!err?.response) {

@@ -72,7 +72,7 @@ function monterConstructeur(o = {}) {
     <button data-sun-season="summer" aria-pressed="${c.saison === 'summer'}">s</button>
     <button id="rp9-sun-play-day" aria-pressed="false">play</button>
     <button id="rp9-heatmap-toggle" aria-pressed="${c.carte ? 'true' : 'false'}">carte</button>
-    <div id="rp9-solar-access">${c.ombre ? `<div>Proposition — retirer les <span class="fig">${c.ombre}</span> module(s) dont l’accès solaire est sous 80 % (seuil de votre société)</div><button id="rp9-solar-access-apply">Retirer ces modules</button>` : ''}</div>`
+    <div id="rp9-solar-access"${c.ombre ? ` data-ombre-cle="z1|12|${c.ombre}"` : ''}>${c.ombre ? `<div>Proposition — retirer les <span class="fig">${c.ombre}</span> module(s) dont l’accès solaire est sous 80 % (seuil de votre société)</div><button id="rp9-solar-access-apply">Retirer ces modules</button>` : ''}</div>`
   document.body.appendChild(racine)
   const espion = (sel, evt = 'click') => {
     const fn = vi.fn()
@@ -1124,7 +1124,8 @@ describe('étape Panneaux — panneau de droite', () => {
     const proposition = (count, seuil, vises) => htmlProposition({ count, threshold: seuil, kwcLost: 0.58 * count, remaining: 6 - count, averageBefore: 0.9, averageAfter: 0.97 }, seuil, true, vises, 'dossier')
     monterConstructeur()
     const zone = document.getElementById('rp9-solar-access')
-    act(() => { zone.innerHTML = proposition(2, 0.9, 'nº5, nº6'); Object.assign(zone.dataset, { ombreModules: 'nº5, nº6', ombreSeuil: '90' }) })
+    // Lot 69 (garder-cle) — la clé publiée par le script (pan | modules posés | centres visés) : c'est elle que « Garder » compare.
+    act(() => { zone.innerHTML = proposition(2, 0.9, 'nº5, nº6'); Object.assign(zone.dataset, { ombreModules: 'nº5, nº6', ombreCle: 'z1|6|40,0;50,0', ombreSeuil: '90' }) })
     const premier = rendre({ calepinageId: 'acal1296' })
     fireEvent.click(within(await screen.findByTestId('cal-panneaux-ombre')).getByRole('button', { name: 'Garder' }))
     await waitFor(() => expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull())
@@ -1132,7 +1133,7 @@ describe('étape Panneaux — panneau de droite', () => {
     act(() => { zone.innerHTML = proposition(2, 0.92, 'nº5, nº6'); zone.dataset.ombreSeuil = '92' }) // seuil changé, mêmes modules
     await waitFor(() => expect(lireConstructeur().ombre?.seuil).toBe(92))
     expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull()
-    act(() => { zone.innerHTML = proposition(3, 0.95, 'nº4, nº5, nº6'); Object.assign(zone.dataset, { ombreModules: 'nº4, nº5, nº6', ombreSeuil: '95' }) })
+    act(() => { zone.innerHTML = proposition(3, 0.95, 'nº4, nº5, nº6'); Object.assign(zone.dataset, { ombreModules: 'nº4, nº5, nº6', ombreCle: 'z1|6|30,0;40,0;50,0', ombreSeuil: '95' }) })
     const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 })
     expect(alerte).toHaveTextContent('3 panneaux passent sous 95 % d’accès solaire, le seuil de ce dossier.')
   })

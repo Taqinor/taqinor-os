@@ -492,7 +492,10 @@ class HypotheseOrientation(SimpleTestCase):
         return mismatch_ombrage.appliquer(SERIE, contexte)[1]['entree']
 
     def test_paysage_sans_angle_propre(self):
-        entree = self._entree([{'cx': 0, 'cy': 0, 'face': 0, 'n': 1}])
+        # Lot 69 — trois panneaux posés pour les trois valeurs d'accès : une
+        # table d'une autre longueur que la pose est périmée, donc non lue.
+        entree = self._entree([{'cx': n, 'cy': 0, 'face': 0, 'n': n + 1}
+                               for n in range(3)])
         self.assertEqual(entree['hypothese_orientation']['orientation'],
                          'paysage')
         self.assertIn('Hypothèse non mesurée',
@@ -502,7 +505,8 @@ class HypotheseOrientation(SimpleTestCase):
     def test_placement_libre_des_un_angle_deg(self):
         # Mutant « ignorer angleDeg » : rendrait « paysage ».
         entree = self._entree([{'cx': 0, 'cy': 0},
-                               {'cx': 1, 'cy': 0, 'angleDeg': 30}])
+                               {'cx': 1, 'cy': 0, 'angleDeg': 30},
+                               {'cx': 2, 'cy': 0}])
         self.assertEqual(entree['hypothese_orientation'],
                          {'orientation': 'libre',
                           'texte': mismatch_ombrage.HYPOTHESE_LIBRE})
@@ -576,3 +580,27 @@ class DansLaCascade(SimpleTestCase):
         self.assertIsNone(notre['kwh_apres'])
         self.assertIsNone(notre['perte_pct'])
         self.assertIsNone(notre['entree'])
+
+    def test_lot69_table_a_jour_production_du_pan_identique(self):
+        # Une table de la longueur des panneaux posés se lit comme avant la
+        # garde de péremption : même série (total du pan), même cascade.
+        acces = [1.0] * 9 + [0.2]
+
+        def avec_panels(nombre):
+            contexte = contexte_de(acces)
+            geometrie = contexte['ombrage']['layout']['zones'][0]['geometry']
+            geometrie['panels'] = [{'id': i} for i in range(nombre)]
+            return contexte
+
+        def total(serie):
+            return sum(point['p_w'] for point in serie['points'])
+
+        serie_ancienne, cascade_ancienne = appliquer_chaine(SERIE, contexte_de(acces))
+        serie_a_jour, cascade_a_jour = appliquer_chaine(SERIE, avec_panels(len(acces)))
+        self.assertEqual(total(serie_a_jour), total(serie_ancienne))
+        self.assertEqual(cascade_a_jour, cascade_ancienne)
+        self.assertLess(total(serie_a_jour), total(SERIE))
+        # Mutant : une garde qui ignorerait ``panels`` rendrait aussi la même
+        # production pour une table périmée ; elle ne doit plus être comptée.
+        serie_perimee, _ = appliquer_chaine(SERIE, avec_panels(len(acces) + 2))
+        self.assertNotEqual(total(serie_perimee), total(serie_a_jour))

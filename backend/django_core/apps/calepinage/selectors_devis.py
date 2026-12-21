@@ -377,6 +377,22 @@ def _p50_nul(resultat):
 _PRODUCTION_NULLE_EN_COURS = contextvars.ContextVar('production_nulle_en_cours', default=frozenset())
 
 
+def _servi_de_la_production_nulle(calepinage):
+    """``resultat_servi`` — ou, sous :func:`productible_seul` (la liste des devis), la MÊME publication sans ses
+    lectures croisées (``publication_croisee=False``) : l'état de la simulation automatique, que la publication
+    entière lit, peut mettre une relance du lead en file, ce qu'une commande en lecture ne fait jamais. Le P50 et
+    les verdicts électriques lus ici sont ceux de la publication entière (ACAL2149, lot 69)."""
+    if not _PRODUCTIBLE_SEUL.get():
+        return resultat_servi(calepinage)
+    from .services.electrique import TemperaturesInvalides, resultat_calepinage
+
+    with lignes_lues_une_fois():
+        try:
+            return resultat_calepinage(calepinage, publication_croisee=False)
+        except TemperaturesInvalides:  # même repli que ``resultat_servi`` : aucune production servie
+            return {}
+
+
 def production_nulle_du_calepinage(calepinage):
     """Lot 59 (rejeu 25) — ``None``, ou ``{'raisons': [...]}`` quand la pose simulée ne produit rien :
     les raisons MÊMES que l'étape Résultats dit (``GET resultat/``, ``electrique.verdicts[].raison``
@@ -393,7 +409,7 @@ def production_nulle_du_calepinage(calepinage):
         return {'raisons': []}
     jeton = _PRODUCTION_NULLE_EN_COURS.set(en_cours | {cle})
     try:
-        servi = resultat_servi(calepinage) or {}
+        servi = _servi_de_la_production_nulle(calepinage) or {}
     finally:
         _PRODUCTION_NULLE_EN_COURS.reset(jeton)
     if not _p50_nul(servi):

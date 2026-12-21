@@ -23,6 +23,9 @@ import {
   phraseOmbrageParModule, // item 14 (T4-U1-023)
   type ModuleShadeReading,
   matriceOmbrageDesSources, // ACAL27
+  suivreMatriceDocument, // Lot 69 (voir-propre)
+  matriceDocumentPerimee, // Lot 69 (reprise, C2)
+  signatureSiteMatrice, // Lot 69 (reprise, C2)
   htmlProposition, // ACAL714
   designationModuleVise, // ACAL1296 (c)
   seuilRetraitDesReglages, // ACAL714
@@ -2230,5 +2233,118 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
       expect(r.verdict).toContain('aucune perte');
       expect(r.publie).toBeNull();
     });
+  });
+});
+
+describe('Lot 69 — la matrice 12×24 du DOCUMENT ne suit pas le pan regardé', () => {
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.5998, 33.5], [-7.5998, 33.5002], [-7.6, 33.5002]];
+  const ombre = { id: 'shade-1', base: [-7.5999, 33.49985] as [number, number], tip: [-7.5999, 33.50005] as [number, number], heightM: 40, halfWidthM: 6 };
+  const pleinSoleil = (): number[][] => Array.from({ length: 12 }, () => Array.from({ length: 24 }, () => 1));
+  function ctxDeuxPans(): Ctx {
+    const pan = (id: string) => ({ id, label: id, vertices: RING, obstacles: [], roofType: 'flat' as const, pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null });
+    return {
+      areas: [pan('z1'), pan('z2')], activeAreaId: 'z1', vertices: RING, obstacles: [], roofType: 'flat', pitchDeg: 10,
+      facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, layoutPlan: null, layoutOptimalCount: 0,
+      shadeObstructions: [{ ...ombre }], environment: [], shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null,
+      sunDay: Number.NaN, sunHour: Number.NaN, centroid: [-7.5999, 33.5001], centroidLat: 33.5001,
+    } as unknown as Ctx;
+  }
+
+  it('« Voir » un autre pan change la matrice affichée, jamais celle que le document écrit ; un vrai geste la réécrit', () => {
+    const ctx = ctxDeuxPans();
+    const ombree = matriceOmbrageDesSources(ctx, 6).factors!;
+    expect(ombree.flat().some((v) => v < 1)).toBe(true); // sinon le test ne prouve rien
+    const vues = new Map<string, string>();
+    // Ouverture sur le pan 1 : la matrice du document est celle de ce pan.
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'entrees-z1');
+    const ecrite = serializeLayout(ctx).shading12x24;
+    expect(ecrite).toEqual(serializeShading(ombree));
+    // « Voir » le pan 2 : l'écran recalcule pour lui (plein soleil), le document garde la matrice écrite.
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil();
+    suivreMatriceDocument(ctx, vues, 'z2', 'entrees-z2');
+    expect(serializeLayout(ctx).shading12x24).toEqual(ecrite);
+    // Même entrée revue (arrivée du rendement, re-sérialisation) : rien ne bouge non plus.
+    suivreMatriceDocument(ctx, vues, 'z2', 'entrees-z2');
+    expect(serializeLayout(ctx).shading12x24).toEqual(ecrite);
+    // Un geste sur le pan 2 (ses entrées changent) : la matrice du document est réécrite pour de bon.
+    suivreMatriceDocument(ctx, vues, 'z2', 'entrees-z2-apres-geste');
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+    // Retour sur le pan 1, entrées inchangées : le document garde sa matrice.
+    ctx.activeAreaId = 'z1';
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'entrees-z1');
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+  });
+
+  it('sans matrice du document posée, l\'écriture suit `shadeFactors` comme avant', () => {
+    const ctx = ctxDeuxPans();
+    ctx.shadeFactors = pleinSoleil();
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+  });
+
+  it('un document rouvert garde sa matrice enregistrée tant qu\'on ne fait que regarder d\'autres pans', () => {
+    const source = ctxDeuxPans();
+    source.shadeFactors = matriceOmbrageDesSources(source, 6).factors;
+    const doc = serializeLayout(source);
+    const h = hydrateFromDevis({ id: 4, geometrie: { roof_layout: doc }, cibleVendue: false });
+    const ctx = ctxDeuxPans();
+    appliquerHydratationAuCtx(ctx, h);
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil(); // l'affichage du pan 2
+    const vues = new Map<string, string>([['z1', 'e1']]);
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2');
+    expect(serializeLayout(ctx).shading12x24).toEqual(doc.shading12x24);
+  });
+
+  // Lot 69 (reprise, C2) — Q2 du vérificateur : la matrice écrite par z1 ne survit pas à la suppression de z1.
+  const site = (ctx: Ctx) => ({ signature: signatureSiteMatrice(ctx), pans: ctx.areas.map((a) => a.id) });
+
+  it('C2 : le pan qui a écrit la matrice est supprimé → le document ne garde pas sa matrice, il prend celle du pan restant', () => {
+    const ctx = ctxDeuxPans();
+    const ombree = matriceOmbrageDesSources(ctx, 6).factors!;
+    expect(ombree.flat().some((v) => v < 1)).toBe(true);
+    const vues = new Map<string, string>();
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'e1', site(ctx));
+    expect(ctx.matriceDocumentAuteur?.pan).toBe('z1');
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil();
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2', site(ctx));
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(ombree)); // « Voir » seul : gardée
+    // Suppression de z1 : à l'écriture, la matrice de z1 n'est plus celle du document.
+    Object.assign(ctx, { areas: ctx.areas.filter((a) => a.id !== 'z1') });
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+    // Et au prochain recalcul (même entrée de z2), la matrice du document est réécrite par z2.
+    expect(matriceDocumentPerimee(ctx, site(ctx))).toBe(true);
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2', site(ctx));
+    expect(ctx.matriceDocumentAuteur?.pan).toBe('z2');
+    expect(ctx.matriceDocument).toEqual(pleinSoleil());
+  });
+
+  it('C2 : un horizon changé rend la matrice du document périmée → réécrite au recalcul suivant', () => {
+    const ctx = ctxDeuxPans();
+    const ombree = matriceOmbrageDesSources(ctx, 6).factors!;
+    const vues = new Map<string, string>();
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'e1', site(ctx));
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil();
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2', site(ctx));
+    expect(ctx.matriceDocument).toEqual(ombree);
+    expect(matriceDocumentPerimee(ctx, site(ctx))).toBe(false);
+    (ctx as { horizonProfile?: unknown }).horizonProfile = { azimuthsDeg: [0, 180], elevationsDeg: [5, 12] };
+    expect(matriceDocumentPerimee(ctx, site(ctx))).toBe(true);
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2', site(ctx));
+    expect(ctx.matriceDocument).toEqual(pleinSoleil());
+    expect(matriceDocumentPerimee(ctx, site(ctx))).toBe(false); // réancrée : plus de réécriture tant que rien ne change
+  });
+
+  it('C2 : une matrice relue d\'un document (auteur inconnu) n\'est jamais déclarée périmée par la seule liste des pans', () => {
+    const ctx = ctxDeuxPans();
+    ctx.matriceDocument = pleinSoleil();
+    ctx.matriceDocumentAuteur = null;
+    expect(matriceDocumentPerimee(ctx, { signature: 'x', pans: [] })).toBe(false);
   });
 });

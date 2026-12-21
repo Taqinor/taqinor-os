@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { renderHook, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
-import { accorderNote, lireConstructeur, phraseTaillesDeLaBande, usePoseVivante } from './constructeur'
+import { accorderNote, garderOmbre, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
@@ -62,6 +62,47 @@ describe('ACAL2051 — lireConstructeur().ombre : la perte du retrait publiée',
     expect(lireConstructeur().ombre).toMatchObject({ n: 2, modules: 'nº5, nº6' })
     poserAvis()
     expect(lireConstructeur().ombre).not.toHaveProperty('modules')
+  })
+
+  // Lot 69 (garder-cle) — « Garder » compare la CLÉ publiée (`data-ombre-cle` : pan | modules posés | centres visés), jamais
+  // les libellés ; sans clé, il ne tient pas (redemander plutôt que taire des modules à l'ombre).
+  describe('garder-cle — la mémoire de « Garder »', () => {
+    beforeEach(() => { oublierOmbresGardees() })
+    const avis = (data) => { poserAvis({ data }); return lireConstructeur().ombre }
+
+    it('clé publiée : lue avec la proposition et avec « tous sous le seuil »', () => {
+      expect(avis({ ombreModules: 'nº3, nº5', ombreCle: 'A|8|10,0;30,0' })).toMatchObject({ modules: 'nº3, nº5', cle: 'A|8|10,0;30,0' })
+      poserAvis({ bouton: false, data: { ombreTous: '6', ombreSeuil: '98', ombreCle: 'A|6|0,0;10,0' } })
+      expect(lireConstructeur().ombre).toMatchObject({ tous: 6, cle: 'A|6|0,0;10,0' })
+    })
+
+    it('pan A gardé : le pan B aux mêmes libellés ramène l’alerte ; l’ensemble inchangé reste gardé', () => {
+      const panA = avis({ ombreModules: 'nº3, nº5', ombreCle: 'A|8|10,0;30,0' })
+      garderOmbre('c1', panA)
+      expect(ombreGardee('c1', avis({ ombreModules: 'nº3, nº5', ombreCle: 'A|8|10,0;30,0' }))).toBe(true)
+      expect(ombreGardee('c1', avis({ ombreModules: 'nº3, nº5', ombreCle: 'B|8|10,0;30,0' }))).toBe(false)
+      expect(ombreGardee('c2', panA)).toBe(false) // un autre dossier n'hérite de rien
+    })
+
+    it('re-pose repartie à nº1, mêmes libellés à d’autres places : l’alerte revient', () => {
+      garderOmbre('c1', avis({ ombreModules: 'nº3, nº5', ombreCle: 'A|8|10,0;30,0' }))
+      expect(ombreGardee('c1', avis({ ombreModules: 'nº3, nº5', ombreCle: 'A|8|-20,15;-40,15' }))).toBe(false)
+      expect(ombreGardee('c1', avis({ ombreModules: 'nº3, nº5', ombreCle: 'A|9|10,0;30,0' }))).toBe(false) // un module posé de plus
+    })
+
+    it('deux pans gardés dans le même dossier : chacun reste gardé', () => {
+      const a = avis({ ombreModules: 'nº3', ombreCle: 'A|8|10,0' })
+      const b = avis({ ombreModules: 'nº3', ombreCle: 'B|8|10,0' })
+      garderOmbre('c1', a); garderOmbre('c1', b)
+      expect([ombreGardee('c1', a), ombreGardee('c1', b)]).toEqual([true, true])
+    })
+
+    it('sans clé publiée : « Garder » ne tient pas, même aux mêmes libellés', () => {
+      const sansCle = avis({ ombreModules: 'nº3, nº5' })
+      expect(signatureOmbre(sansCle)).toBeNull()
+      garderOmbre('c1', sansCle)
+      expect(ombreGardee('c1', avis({ ombreModules: 'nº3, nº5' }))).toBe(false)
+    })
   })
 
   it('ACAL1296 — tous les modules sous le seuil (`data-ombre-tous`) : aucune proposition, mais un avis lu avec le seuil et sa source', () => {

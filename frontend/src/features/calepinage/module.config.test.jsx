@@ -189,7 +189,9 @@ describe('calepinage — visibilité par droit de lecture (R2-20)', () => {
   it('items et routes portent perm=calepinage_voir avec repli palier', async () => {
     const { default: config } = await import('./module.config.jsx')
     for (const e of [...config.nav.items, ...config.routes]) {
-      expect(e.perm, e.to || e.path).toBe('calepinage_voir')
+      // La création exige `calepinage_gerer` côté serveur : sa seule entrée et sa seule route le portent.
+      const creation = (e.to || e.path) === '/calepinage/nouveau'
+      expect(e.perm, e.to || e.path).toBe(creation ? 'calepinage_gerer' : 'calepinage_voir')
       expect(e.permRepliPalier, e.to || e.path).toBe(true)
     }
   })
@@ -198,13 +200,28 @@ describe('calepinage — visibilité par droit de lecture (R2-20)', () => {
     const { default: config } = await import('./module.config.jsx')
     const { estAutoriseEntree } = await import('../../router/moduleGating')
     const technicien = ['installation_voir', 'sav_voir', 'stock_voir']
-    const commercial = ['ventes_voir', 'calepinage_voir']
+    const commercial = ['ventes_voir', 'calepinage_voir', 'calepinage_gerer']
     for (const item of config.nav.items) {
       expect(estAutoriseEntree(item, 'normal', technicien), item.to).toBe(false)
       expect(estAutoriseEntree(item, 'normal', commercial), item.to).toBe(true)
       // compte légacy (aucune permission servie) : repli sur le palier responsable/admin.
       expect(estAutoriseEntree(item, 'responsable', []), item.to).toBe(true)
     }
+  })
+
+  it('un Technicien (calepinage_voir + calepinage_releve) ne se voit pas proposer « Nouveau calepinage », ni sa route', async () => {
+    const { default: config } = await import('./module.config.jsx')
+    const { estAutoriseEntree } = await import('../../router/moduleGating')
+    const technicien = ['calepinage_voir', 'calepinage_releve']
+    const gerant = ['calepinage_voir', 'calepinage_gerer']
+    const entree = config.nav.items.find((i) => i.to === '/calepinage/nouveau')
+    const route = config.routes.find((r) => r.path === '/calepinage/nouveau')
+    for (const e of [entree, route]) {
+      expect(estAutoriseEntree(e, 'normal', technicien)).toBe(false)
+      expect(estAutoriseEntree(e, 'normal', gerant)).toBe(true)
+    }
+    const liste = config.nav.items.find((i) => i.to === '/calepinage')
+    expect(estAutoriseEntree(liste, 'normal', technicien)).toBe(true)
   })
 })
 
