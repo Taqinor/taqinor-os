@@ -2353,6 +2353,32 @@ class BatterieCalculUniqueTest(SimpleTestCase):
             with mock.patch(self.PATCH_SERVI, return_value=servi):
                 self.assertFalse(_bloc_horaire_deja_a_jour(brouillon, 6.0))
 
+    def test_taux_d_autoconsommation_avec_egal_a_celui_du_calepinage(self):
+        """C3 (lot 69) : le taux « avec » du devis = autoconsommé ÷ production LIVRÉE au compteur
+        (autoconsommé + injecté), la définition du calepinage — à 0,01 point sur les trois cas
+        (rapport : 58,40 / 78,21 / 66,67 % contre 60,33 / 81,08 / 69,23 %)."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.horaire import batterie_servie as BS
+        for nom in ('ete_sature', 'hiver_court', 'surdimensionnee'):
+            with self.subTest(nom):
+                bloc, servi, _ = self._cas(nom)
+                devis = SimpleNamespace(pk=21, statut='brouillon', mode_installation='residentiel', company=None,
+                                        etude_params={})
+                with mock.patch(self.PATCH_SERVI, return_value=servi), \
+                        mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+                    aligne = BS.batterie_unique(devis, bloc)
+                lignes = servi['autoconsommation']['par_mois']
+                auto = sum(m['autoconsomme_kwh'] for m in lignes)
+                livree = auto + sum(m['export_reseau_kwh'] for m in lignes)
+                self.assertAlmostEqual(aligne['annuel']['taux_autoconso_avec'] * 100, auto / livree * 100,
+                                       delta=0.01)
+                for m, ligne in zip(aligne['mois'], lignes):
+                    livree_mois = ligne['autoconsomme_kwh'] + ligne['export_reseau_kwh']
+                    self.assertAlmostEqual(m['taux_autoconso_avec'], ligne['autoconsomme_kwh'] / livree_mois,
+                                           delta=0.0001)
+
     def test_page_client_taille_du_devis_lue_au_calepinage_autres_tailles_au_moteur(self):
         """K1 (lot 69) : à la taille du devis, le curseur et le palier retenu lisent le bilan
         du calepinage ; les autres tailles restent servies (sélecteur gardé), sans recalage."""

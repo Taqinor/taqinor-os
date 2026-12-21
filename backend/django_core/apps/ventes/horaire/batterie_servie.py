@@ -161,6 +161,7 @@ def bilan_depuis_servi(servi, *, capacite_utile_kwh, mois_devis):
                 or auto + injection > production * (1 + TOLERANCE_PRODUCTION) + ECART_KWH:
             return None, f'le bilan du mois {numero} au calepinage est physiquement impossible : {_A_FAIRE}'
         par_mois.append({'mois': numero, 'autoconsomme_kwh': round(max(0.0, min(auto, conso, production)), 2),
+                         'production_livree_kwh': round(max(0.0, auto) + max(0.0, injection), 2),
                          'injection_kwh': round(max(0.0, injection), 2),
                          'soutirage_kwh': round(max(0.0, soutirage), 2)})
     somme = sum(m['autoconsomme_kwh'] for m in par_mois)
@@ -186,8 +187,17 @@ def _taux(numerateur, denominateur):
     return 0.0 if denominateur <= 0 else min(1.0, max(0.0, numerateur / denominateur))
 
 
+#: C3 (lot 69) — la production LIVRÉE au compteur (autoconsommé + injecté) du calepinage,
+#: dénominateur de son taux d'autoconsommation (``DEFINITION_TAUX`` du calepinage).
+CLE_PRODUCTION_LIVREE = 'production_livree_avec_kwh'
+
+
 def _taux_avec(bloc):
-    bloc['taux_autoconso_avec'] = round(_taux(bloc['autoconsomme_avec_kwh'], bloc['production_kwh']), 4)
+    # C3 (lot 69) : le taux d'autoconsommation « avec » est CELUI du calepinage — autoconsommé
+    # ÷ production livrée au compteur, pas ÷ production brute (pertes et écrêtage exclus).
+    livree = bloc.get(CLE_PRODUCTION_LIVREE)
+    production = livree if isinstance(livree, (int, float)) and livree > 0 else bloc['production_kwh']
+    bloc['taux_autoconso_avec'] = round(_taux(bloc['autoconsomme_avec_kwh'], production), 4)
     bloc['couverture_avec'] = round(_taux(bloc['autoconsomme_avec_kwh'], bloc['consommation_kwh']), 4)
 
 
@@ -225,17 +235,24 @@ def aligner_bloc(bloc, bilan, *, tranches, charges_fixes_mad):
                       f'{_A_FAIRE}')
     sortie = dict(bloc, mois=[], annuel=dict(annuel),
                   saisons={s: dict(v) for s, v in (bloc.get('saisons') or {}).items()})
+    for cumul in (sortie['annuel'], *sortie['saisons'].values()):
+        cumul[CLE_PRODUCTION_LIVREE] = 0.0
     for m, ligne in zip(mois, par_mois):
         auto = ligne['autoconsomme_kwh']
         eco = factures(m, auto)
+        livree = ligne.get('production_livree_kwh')
+        if not isinstance(livree, (int, float)) or livree <= 0:
+            livree = ligne['autoconsomme_kwh'] + ligne.get('injection_kwh', 0.0)
         neuf = dict(m, autoconsomme_avec_kwh=round(auto, 2), economie_avec_mad=round(eco['economie_mad'], 2),
-                    facture_apres_avec_mad=round(eco['facture_apres_mad'], 2))
+                    facture_apres_avec_mad=round(eco['facture_apres_mad'], 2),
+                    **{CLE_PRODUCTION_LIVREE: round(livree, 2)})
         _taux_avec(neuf)
         sortie['mois'].append(neuf)
         for cumul in (sortie['annuel'], sortie['saisons'].get(m.get('saison'))):
             if cumul is not None:
                 for cle in _CLES_AVEC:
                     cumul[cle] = round(cumul[cle] + neuf[cle] - m[cle], 2)
+                cumul[CLE_PRODUCTION_LIVREE] = round(cumul[CLE_PRODUCTION_LIVREE] + neuf[CLE_PRODUCTION_LIVREE], 2)
     for cumul in (sortie['annuel'], *sortie['saisons'].values()):
         _taux_avec(cumul)
     sortie[CLE_BLOC] = dict(
