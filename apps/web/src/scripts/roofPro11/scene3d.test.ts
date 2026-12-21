@@ -46,6 +46,7 @@ import {
   ouverturesDesMurs, geometrieOuvertures, materiauxOuvertures, OUVERTURES, GROUPE_OUVERTURES, type Ouverture, // ACAL1839 (suite)
 } from './scene3d';
 import { couleurAccesActive } from '../../lib/shadingEngine'; // ACAL1408
+import { TEINTE_OMBRAGE_NON_CALCULE } from './legendeAcces'; // ACAL1984
 import { buildAreasFromShape } from './zones';
 import { coinLePlusProche, positionsPoignees, projeterPoignees } from './poigneesSommets3d'; // ACAL1185
 import { DEG2M } from './constants'; // ACAL1185
@@ -724,6 +725,18 @@ describe('ACAL1408 — la teinte d’accès modifie la couleur effective du pann
     const servie = buf.rgb[0].map((v) => Math.round(versSrgb(v / GAIN_TEINTE_PANNEAU) * 255));
     expect(servie).toEqual([30, 144, 255]);
     expect(Math.max(...effective(buf.rgb[0]))).toBeGreaterThan(0.3);
+  });
+
+  // ACAL1984 — carte allumée, la couleur RENDUE d'un panneau non ombré (accès 1) n'est pas noire, et un panneau dont l'accès
+  // est inconnu prend la teinte neutre « ombrage non calculé » (shadingUi.ts::buildHeatmapColorFn), lisible elle aussi.
+  it('la couleur rendue d’un panneau non ombré n’est pas noire ; l’accès inconnu prend la teinte neutre, lisible', () => {
+    const buf = tampon(2);
+    ecrireTeintesPanneaux(buf, [0, 1], (cell) => (cell === 0 ? couleurAccesActive(1, 'atelier') : { ...TEINTE_OMBRAGE_NON_CALCULE }), true);
+    const [soleil, neutre] = [effective(buf.rgb[0]), effective(buf.rgb[1])];
+    expect(Math.max(...soleil)).toBeGreaterThan(0.3);
+    expect(Math.min(...neutre)).toBeGreaterThan(0.2); // gris moyen (≈ 0,24 linéaire) : aucun canal éteint
+    const vue = buf.rgb[1].map((v) => Math.round(versSrgb(v / GAIN_TEINTE_PANNEAU) * 255));
+    expect(vue).toEqual([TEINTE_OMBRAGE_NON_CALCULE.r, TEINTE_OMBRAGE_NON_CALCULE.g, TEINTE_OMBRAGE_NON_CALCULE.b].map((v) => Math.round(v * 255)));
   });
 
   // ACAL1515 / ACAL1408 — la rampe (D-ACAL-193) donne des couleurs sRGB (celles de la légende) ; elles étaient écrites

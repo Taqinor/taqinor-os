@@ -9,7 +9,7 @@ import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED 
 import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue, signerSources } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { describe, expect, it } from 'vitest';
-import { composerAvecLegende, hauteurBandeauLegende, htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces, type Toile2d } from './legendeAcces'; // ACAL441, ACAL1821
+import { LIBELLE_OMBRAGE_NON_CALCULE, TEINTE_OMBRAGE_NON_CALCULE, composerAvecLegende, hauteurBandeauLegende, htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces, type Toile2d } from './legendeAcces'; // ACAL441, ACAL1821, ACAL1984
 import { choisirPaletteAcces, couleurAccesActive, solarAccessColorRGB } from '../../lib/shadingEngine'; // ACAL441, ACAL1821
 import {
   effectiveBuildingHeightM,
@@ -577,6 +577,18 @@ describe('ACAL441 : la légende reprend les couleurs de solarAccessColorRGB', ()
     expect(html).toContain('plein soleil (100 %)');
     expect(html).toContain('Période évaluée : décembre');
   });
+  // ACAL1984 — la teinte neutre d'un module sans accès calculé est nommée par la légende, seulement quand un module la porte.
+  it('« ombrage non calculé » : nommé avec sa teinte quand un module la porte, absent sinon', () => {
+    expect(htmlLegendeAcces('décembre')).not.toContain(LIBELLE_OMBRAGE_NON_CALCULE);
+    const html = htmlLegendeAcces('décembre', true);
+    const n = TEINTE_OMBRAGE_NON_CALCULE;
+    expect(html).toContain(`background:rgb(${Math.round(n.r * 255)},${Math.round(n.g * 255)},${Math.round(n.b * 255)})`);
+    expect(html).toContain('ombrage non calculé');
+    const rangee = document.createElement('div');
+    rangee.innerHTML = '<p id="note"></p>';
+    poserLegendeAcces(rangee.querySelector('#note') as HTMLElement, 'année entière', true);
+    expect(rangee.querySelector('[data-legende="ombrage-non-calcule"]')?.textContent).toContain('ombrage non calculé');
+  });
   it('sans note dans la page, rien n’est créé', () => {
     expect(() => poserLegendeAcces(null, 'année entière')).not.toThrow();
   });
@@ -918,7 +930,10 @@ describe('ACAL1515 — buildHeatmapColorFn : une couleur par module, celle de la
     expect(fn!(0), 'R26-4 — le module au soleil prend SA couleur, pas celle de la cellule d’avant (table figée)').toEqual(soleil);
     expect(fn!(1), 'R26-4 — le module à l’ombre prend la sienne').toEqual(ombre);
     (ctx as unknown as { layoutPlan: unknown }).layoutPlan = { grid: { panels: [{ cx: 0, cy: 0 }], kwc: 0.5 } };
-    expect(fn!(1), 'R26-4 — hors table : aucune teinte, jamais un accès 1 fabriqué').toBeNull();
+    // ACAL1984 — hors table : jamais un accès 1 fabriqué, ni le verre nu (sombre) : la teinte neutre « ombrage non calculé ».
+    expect(fn!(1), 'R26-4 / ACAL1984 — hors table : la teinte neutre nommée').toEqual(TEINTE_OMBRAGE_NON_CALCULE);
+    expect(fn!(1)).not.toEqual(couleurAccesActive(1));
+    expect(fn!(1)).not.toEqual(couleurAccesActive(0));
   });
 });
 

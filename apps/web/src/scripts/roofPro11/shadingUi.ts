@@ -66,7 +66,7 @@ import {
 import { OBSTACLE_TYPES } from './types'; // ACAL1532 — la seule définition des types d'obstacle
 import { etiquette, registreAtelier, saisieCourante } from './numerotation'; // CALX111 câblage ; ACAL1296 (c)
 import { $, esc } from './dom';
-import { phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821
+import { TEINTE_OMBRAGE_NON_CALCULE, phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821, ACAL1984
 import { signerSources, tableOmbrage, type TableOmbrage } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, type FacteurVueCiel } from './vueCiel'; // ACAL460
 import { type Ctx } from './context';
@@ -1216,7 +1216,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       const cells = ctx.vertices.length >= 3 ? cellulesRendues() : [];
       const empreinte = cells.reduce((s, p, i) => s + p.cx * (i + 1) + p.cy * (i + 7), 0);
       if (!cle || cle[0] !== cells || cle[1] !== cells.length || cle[2] !== empreinte) { cle = [cells, cells.length, empreinte]; access = heatmapAccessValues(ctx.centroidLat, enu, prod, cells, heatmapMonth); }
-      if (!(cellIndex >= 0 && cellIndex < access.length)) return null; // hors table : aucune valeur, aucune teinte (jamais un 1 fabriqué)
+      // hors table : aucune valeur (jamais un 1 fabriqué) ; ACAL1984 — la teinte neutre « ombrage non calculé », nommée par la légende
+      if (!(cellIndex >= 0 && cellIndex < access.length)) return { ...TEINTE_OMBRAGE_NON_CALCULE };
       if (heatmapOn) publierTeintePosee(true);
       return couleurAccesActive(access[cellIndex]);
     };
@@ -1263,6 +1264,12 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     rafraichirAccesPublie(); // ACAL1620
     if (!heatmapOn) return;
     applyHeatmap(buildHeatmapColorFn());
+    syncHeatmapNote(); // ACAL1984 — la légende nomme « ombrage non calculé » selon les modules rendus après ce re-rendu
+  }
+  /** ACAL1984 — un module RENDU est-il hors de la table d'accès (`buildHeatmapColorFn` lui donne la teinte neutre) ? */
+  function modulesNonCalcules(): boolean {
+    const n = ctx.vertices.length >= 3 ? cellulesRendues().length : 0;
+    return (ctx.activePanelCellIndex ?? []).some((i) => !(i >= 0 && i < n));
   }
 
   /**
@@ -1558,7 +1565,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       poserLegendeAcces(heatmapNoteEl, null); // ACAL441
       return;
     }
-    poserLegendeAcces(heatmapNoteEl, heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth]); // ACAL441
+    poserLegendeAcces(heatmapNoteEl, heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth], modulesNonCalcules()); // ACAL441, ACAL1984
     const periode = heatmapMonth == null ? 'toute l’année' : `en ${HEATMAP_MONTH_LABELS[heatmapMonth]}`;
     heatmapNoteEl.textContent =
       `Carte d’accès solaire (${heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth]}) : ` +

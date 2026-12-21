@@ -25,6 +25,7 @@ import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, 
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le cadre de confirmation de l'application
 import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
+import { useCarteSoleilALEntree } from '../../carteSoleilALEntree' // ACAL1981 / ACAL1984
 
 /* ============================================================================
    COQUE — L'ÉCRAN DE L'ÉTAPE « PANNEAUX » (maquettes Panneaux et Tablette).
@@ -976,17 +977,6 @@ export function CarteSoleil({ children }) {
   )
 }
 
-/** ACAL1981 — l'étape montre l'ensoleillement de chaque panneau (maquette Panneaux) : la carte d'accès est allumée à
-    l'entrée et éteinte à la sortie (l'Électrique teint par chaîne, ACAL1621) ; la bascule reste dans « Avancé ». */
-function useEnsoleillementALEntree(carteLue, rafraichir) {
-  useEffect(() => {
-    const allumee = () => document.getElementById('rp9-heatmap-toggle')?.getAttribute('aria-pressed') === 'true'
-    if (!carteLue || allumee()) return undefined
-    gestes.carteSoleil(); rafraichir()
-    return () => { if (allumee()) gestes.carteSoleil() }
-  }, [carteLue, rafraichir])
-}
-
 export default function EtapePanneaux({
   calepinageId, lectureSeule = false, enregistreLe = null, contexte = null, contexteEnCours = false, parcours = null,
   builderApi = null,
@@ -1004,7 +994,7 @@ export default function EtapePanneaux({
   const luePart = useCouvertureALaTaille(calepinageId, kwcSansPart)
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
   const poseModifiee = usePoseModifiee(calepinageId)
-  useEnsoleillementALEntree(etat.soleil.carte != null, rafraichir)
+  useCarteSoleilALEntree(etat.soleil.carte != null, rafraichir) // ACAL1981 — partagé avec la coque en Expert (ACAL1984)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
   const [avant, setAvant] = useState(null)
   // Le sens POSÉ : le sens retenu par le moteur quand le choix est « Au mieux », sinon le sens choisi.
