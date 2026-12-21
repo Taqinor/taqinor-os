@@ -270,7 +270,13 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
    brouillon n'est dit, à part, que quand il existe. */
 describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque étape, le brouillon dit à part', () => {
   const SERVI = '12 panneaux · 8,64 kWc · 1 onduleur 10 kW'
+  // Lot 69 (toit-vide) — le calepinage de ces parcours a un toit tracé (le bouton « Ajouter un pan » du constructeur est actif) :
+  // sans lui, les étapes après le Toit ne s'ouvrent pas.
+  afterEach(() => { document.getElementById('rp9-add-area')?.remove() })
   const parcourir = async (modifiee) => {
+    const toitTrace = document.createElement('button')
+    toitTrace.id = 'rp9-add-area'
+    document.body.appendChild(toitTrace)
     const servi = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
     expect([servi.pose.total_modules, servi.pose.kwc, servi.electrique.onduleurs.map((o) => [o.nombre, o.taille_kw])])
       .toEqual([12, 8.64, [[1, 10]]]) // la ligne attendue est celle du serveur

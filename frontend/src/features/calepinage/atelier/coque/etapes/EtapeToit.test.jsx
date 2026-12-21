@@ -458,6 +458,19 @@ describe('Critique ACAL1428 × ACAL1429 — toit PLAT tracé, pas encore enregis
   })
 })
 
+describe('Lot 69 (toit-vide) — aucun toit tracé : rien à confirmer', () => {
+  it('un pan par défaut du document servi, sans contour fermé dans l’outil : pas de « Toit plat à confirmer », la phrase de départ', async () => {
+    const PLAT = { id: 'area-1', label: 'Pan 1', roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180 }
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [PLAT] }, empreinte_document: 'jeton-1' } })
+    rendre({}, (hote) => { hote.querySelector('#rp9-add-area').disabled = true })
+    const carte = screen.getByTestId('cal-toit-pente-carte')
+    await waitFor(() => expect(layout).toHaveBeenCalled())
+    expect(within(carte).getByText(/Tracez d’abord le contour du toit/)).toBeInTheDocument()
+    expect(within(carte).queryByText('Toit plat')).toBeNull()
+    expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
+  })
+})
+
 describe('ACAL1429 — toit plat jamais confirmé', () => {
   const PLAT = { id: 'area-1', label: 'Pan 1', roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180 }
 

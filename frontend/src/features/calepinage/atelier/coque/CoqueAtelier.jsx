@@ -80,6 +80,10 @@ function useTiroir() {
 
 const TOTAL = ETAPES.length
 
+/** Lot 69 (toit-vide) — le refus d'ouvrir une étape après le Toit quand aucun toit n'est tracé : ce qui manque, et où. */
+export const REFUS_SANS_TOIT = 'Tracez d’abord le toit : à l’étape Toit, saisissez les dimensions puis cliquez sur « Créer le toit » '
+  + '(ou ajoutez un pan). Les panneaux se posent ensuite.'
+
 // H7 — la feuille « Avancé » ne reste jamais par-dessus ce qu'elle n'a pas ouvert. Elle se referme : sur Échap, sur un
 // changement d'adresse (lien ou onglet suivi depuis elle — CAL221 : « Comparer les variantes » laissait la feuille sur
 // « Retenir »), sur un clic hors d'elle, et quand un geste fait DEPUIS elle ouvre un autre dialogue (posé hors d'elle).
@@ -318,9 +322,31 @@ export default function CoqueAtelier({
     if (lieu.state?.etapeChoisie !== true && !presentation && tiroir && expert && cleActive) setDeplie(true)
   }
 
+  // Lot 69 (toit-vide) — tant qu'aucun toit n'est tracé dans l'outil (surface nulle), les étapes après le Toit ne s'ouvrent
+  // pas : ni le rail, ni le bouton du pied, ni l'adresse. Le refus dit quoi faire et où. Jamais avant l'hydratation du
+  // document (un toit enregistré n'est pas encore dans l'outil) ; ni en Expert, ni en pompage, ni dans la vue client.
+  const [toitTrace, setToitTrace] = useState(null)
+  const surToitDansOutil = ecranProps.onToitDansOutil ?? null
+  const signalerToit = useCallback((ferme) => { setToitTrace(ferme); surToitDansOutil?.(ferme) }, [surToitDansOutil])
+  useToitDansOutil(signalerToit) // lot 64 (rejeu b) — Guidé comme Expert : jamais par l'étape Toit seule
+  const sansToit = !presentation && !expert && !estAtelierPompage(ecranProps.contexte)
+    && Boolean(ecranProps.builderApi) && enregistrement?.hydratee === true && toitTrace === false
+  const [refusSansToit, setRefusSansToit] = useState(false)
+  if (refusSansToit && toitTrace === true) setRefusSansToit(false) // le toit est tracé : le refus tombe
+  const rangDeLEtape = ETAPES.findIndex((e) => e.cle === cleEtape)
+  const horsToit = sansToit && rangDeLEtape > 0
+  if (horsToit && !refusSansToit) setRefusSansToit(true) // arrivée par l'adresse : le refus se dit aussi
+  useEffect(() => {
+    if (!horsToit) return
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, premierOngletEtape('toit', false))
+    setParametres(suivants, { replace: true, state: { etapeChoisie: true } })
+  }, [horsToit, parametres, setParametres])
+
   const choisirEtape = (cle) => {
     const premier = premierOngletEtape(cle, expert)
     setAvanceOuvert(false) // une étape choisie referme la feuille « Avancé »
+    if (sansToit && ETAPES.findIndex((e) => e.cle === cle) > 0) { setRefusSansToit(true); return }
     if (!premier || premier === cleActive) return
     const suivants = new URLSearchParams(parametres)
     suivants.set(PARAM_ONGLET, premier)
@@ -367,7 +393,6 @@ export default function CoqueAtelier({
 
   // La carte réapparaît (retour d'une étape pleine) : elle se recale sur sa boîte (resize).
   const builderApiCoque = ecranProps.builderApi ?? null
-  useToitDansOutil(ecranProps.onToitDansOutil ?? null) // lot 64 (rejeu b) — Guidé comme Expert : jamais par l'étape Toit seule
   const builderRef = useRef(builderApiCoque)
   useEffect(() => { builderRef.current = builderApiCoque })
   const carteAvant = useRef(carteVisible)
@@ -478,6 +503,12 @@ export default function CoqueAtelier({
             derniereVersionLe={derniereVersionLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>
           <VersionCreee creee={lieu.state?.versionCreee} />
+          {refusSansToit && sansToit && (
+            <div className="cal-alerte-entiere" data-testid="cal-refus-sans-toit" data-ton="a-regler" role="alert">
+              <p><strong>À régler</strong></p>
+              <p>{REFUS_SANS_TOIT}</p>
+            </div>
+          )}
           {alertes}
         </BandeauAlertes>
         <div id="rp9-studio" className="cal-coque-corps">

@@ -1080,3 +1080,51 @@ describe('Lot 69 — la marge basse garde la place de la barre de connexion', ()
     expect(monterBarre(false).bas).toBe(0)
   })
 })
+
+/* Lot 69 (toit-vide) — un calepinage neuf, sans aucun toit tracé : les étapes après le Toit ne s'ouvrent pas (rail, bouton du pied,
+   adresse) et le refus dit quoi faire et où. Le script du constructeur ne tourne pas : « un toit tracé » est son bouton
+   `#rp9-add-area` actif, posé à la main comme il l'écrit. */
+describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit tracé', () => {
+  const ENREGISTREMENT = { libelle: 'Enregistrer le calepinage', hydratee: true, modifiee: false, onEnregistrer: () => {} }
+  const monterNeuf = (recherche, { toit = false, hydratee = true } = {}) => {
+    if (toit) {
+      const bouton = document.createElement('button')
+      bouton.id = 'rp9-add-area'
+      document.body.appendChild(bouton)
+    }
+    return render(
+      <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
+        <CoqueAtelier calepinageId={null} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistrement={{ ...ENREGISTREMENT, hydratee }} ecranProps={{ builderApi: {} }} />
+      </MemoryRouter>)
+  }
+  afterEach(() => { document.getElementById('rp9-add-area')?.remove() })
+
+  it('arrivée directe par l’adresse sur Panneaux : retour à l’étape Toit avec la phrase', async () => {
+    monterNeuf('?onglet=fiches')
+    const refus = await screen.findByTestId('cal-refus-sans-toit')
+    expect(refus).toHaveTextContent('Tracez d’abord le toit')
+    expect(refus).toHaveTextContent('Créer le toit')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+  })
+
+  it('le rail et le bouton du pied refusent d’ouvrir Panneaux : l’étape reste Toit et la phrase paraît', async () => {
+    monterNeuf('?onglet=plan')
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+    fireEvent.click(screen.getByTestId('cal-etape-panneaux'))
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+  })
+
+  it('un toit tracé : aucune retenue, l’adresse de Panneaux est suivie', () => {
+    monterNeuf('?onglet=fiches', { toit: true })
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+  })
+
+  it('document pas encore lu : rien n’est refusé (un toit enregistré n’est pas encore dans l’outil)', () => {
+    monterNeuf('?onglet=fiches', { hydratee: false })
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+  })
+})

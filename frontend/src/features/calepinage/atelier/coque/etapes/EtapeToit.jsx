@@ -108,7 +108,9 @@ function Dimensions({ cotes, relire, pans = null }) {
 
 /** La pente du pan ACTIF : celle du document servi quand le pan y est, sinon celle que le script affiche. */
 function penteAffichee(zone, pente, ferme) {
-  if (zone) {
+  // Lot 69 (toit-vide) — un pan du document servi sans contour fermé dans l'outil (calepinage neuf, pan par défaut) n'est pas
+  // un toit tracé : ni sa pente ni « Toit plat à confirmer » ne s'affichent, rien ne se confirme sur un toit absent.
+  if (zone && ferme) {
     return {
       plat: zone.roofType ? zone.roofType === 'flat' : pente.plat,
       deg: Number.isFinite(Number(zone.pitchDeg)) ? Number(zone.pitchDeg) : null,
