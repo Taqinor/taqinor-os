@@ -80,6 +80,12 @@ SOURCES_A_MONTANTS_VENTE = ('documents.acte_',)
 #: Suffixe ``source_type`` du PDF de la version SANS MONTANT d'un acte
 #: (D-CHL5-18, ``documents.contrats.types.SUFFIXE_SANS_MONTANT``) : visible.
 SUFFIXE_SANS_MONTANT = '_sans_montant'
+#: ACHT1433 — sources de routage ZGED6 (``core.events.document_produit``) dont
+#: le PDF porte des montants de vente (``apps/ventes/utils/pdf.py``). Un document
+#: routé AVANT la pose de ``routage_source`` (clé absente) est traité comme tel :
+#: jusque-là, seul ventes émettait ``document_produit``.
+SOURCES_ROUTAGE_A_MONTANTS_VENTE = (
+    'ventes_facture', 'ventes_avoir', 'ventes_note_debit')
 
 
 def _voit_montants_vente(user):
@@ -133,12 +139,19 @@ def documents_visible_to_user(user):
     # D-CHL5-18 : le PDF d'un acte émis ou signé dans sa version SANS
     # MONTANT (source suffixée, document à part dont aucune version n'a
     # porté de montant) reste visible.
+    # ACHT1433 — même borne pour le PDF d'une facture, d'un avoir ou d'une
+    # note de débit routé en GED (``routage_reference`` sans ``source_type``).
     if not _voit_montants_vente(user):
         qs = qs.exclude(pk__in=Document.objects.filter(
             Q(*[('custom_data__source_type__startswith', prefixe)
                 for prefixe in SOURCES_A_MONTANTS_VENTE], _connector=Q.OR)
         ).exclude(custom_data__source_type__endswith=SUFFIXE_SANS_MONTANT)
             .values('pk'))
+        qs = qs.exclude(pk__in=Document.objects.filter(
+            custom_data__has_key='routage_reference').filter(
+            ~Q(custom_data__has_key='routage_source')
+            | Q(custom_data__routage_source__in=SOURCES_ROUTAGE_A_MONTANTS_VENTE)
+        ).values('pk'))
     # Couche 2 — ACL GED19 (SOFT, backward-compatible). Si AUCUNE entrée ACL
     # n'existe dans la société, on n'a rien à filtrer : comportement existant
     # préservé sans le moindre travail supplémentaire (court-circuit).
