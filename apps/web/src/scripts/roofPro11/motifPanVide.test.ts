@@ -10,6 +10,7 @@ import { packConfig } from '../../lib/estimatorBrainV2';
 import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
 import type { LngLat } from '../../lib/roof';
+import { phraseBesoinRefuse, texteSurDevis } from './affichageErp';
 import { STATUT_PAN_TROP_PETIT, statutSurfaceTropPetite } from './statutPanVide';
 import { autreSensDe, causeDuPanVide, estTraceTropGrand, noteSansBesoin, contourPanENU, ecrireMotifsDansDocument, mesurerPanVide, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument } from './motifPanVide';
 
@@ -318,5 +319,24 @@ describe('ACAL2167 — un tracé de plus de 10 hectares est refusé, jamais chif
     const m = causeDuPanVide({ ...mesures, aireM2: 6, surfacePosableM2: 4 });
     expect(estTraceTropGrand(m)).toBe(false);
     expect(m.message).toContain('surface posable (4,0 m²)');
+  });
+});
+
+// Besoin 1 et 2 (lot 69) — le champ « Panneaux nécessaires » : 0 dit en clair, la note qui suit le nombre saisi.
+describe('lot 69 — champ du besoin', () => {
+  it('phraseBesoinRefuse : 0 et 501 sont dits avec ce qui est admis et ce qui reste ; une saisie admise ne dit rien', () => {
+    expect(phraseBesoinRefuse(0, 8)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, 8 restent posés.');
+    expect(phraseBesoinRefuse(0, 1)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, 1 reste posé.');
+    expect(phraseBesoinRefuse(0, 0)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, aucun panneau n’est posé pour l’instant.');
+    expect(phraseBesoinRefuse(501, 400)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 501 » dépasse le maximum, 400 sont retenus.');
+    for (const ok of [1, 4, 400]) expect(phraseBesoinRefuse(ok, 8)).toBeNull();
+    expect(phraseBesoinRefuse(Number.NaN, 8)).toBeNull(); // champ vidé en cours de frappe : rien à refuser
+  });
+  it('un nombre saisi à la main (4) ≠ cible servie (8) : « 4 saisis à la main » puis la cible ; égal à la cible ou sans geste : la phrase d’avant', () => {
+    const cible = { panneaux: 8, origine: 'Factures du lead' };
+    expect(texteSurDevis(4, 4, true, false, null, '', cible, true)).toBe('4 posés / 4 saisis à la main · cible 8 (Factures du lead)');
+    expect(texteSurDevis(4, 4, true, false, null, '', cible)).toBe('4 posés / 8 cible (Factures du lead) · 4 de moins que la cible');
+    expect(texteSurDevis(8, 8, true, false, null, '', cible, true)).toBe('8 posés / 8 cible (Factures du lead)');
+    expect(texteSurDevis(4, 4, true, true, 14, ' X', cible, true)).toBe('4 posés / 4 saisis à la main · cible 8 (Factures du lead) · 14 au devis X');
   });
 });
