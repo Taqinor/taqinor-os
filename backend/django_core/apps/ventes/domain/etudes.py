@@ -425,6 +425,41 @@ def rafraichir_etude_horaire_devis(devis, *, force=False):
         return None
 
 
+def _devis_verrouille(devis_id, company_id):
+    """Le devis ``devis_id`` de la société ``company_id``, verrouillé pour l'écriture (ou ``None``)."""
+    from apps.ventes.models import Devis
+    return (Devis.objects.select_for_update()
+            .filter(company_id=company_id, pk=devis_id).first())
+
+
+def rafraichir_batterie_des_brouillons(devis_ids, company_id):
+    """D-ACAL-311 (lot 69, C2) — une simulation du calepinage vient d'être rangée :
+    chaque BROUILLON lié recalcule son étude horaire si le bilan batterie qu'elle
+    porte n'est plus celui du calepinage. Un PDF de brouillon (``cle_pdf_a_jour``)
+    reconstruit ses données depuis cette étude : il ne peut donc plus imprimer
+    l'ancien bilan.
+
+    Un devis envoyé, accepté, refusé (tout statut autre que ``brouillon``) n'est
+    JAMAIS touché : son étude est celle du document parti chez le client. Le
+    filtre société est toujours posé ; le critère de fraîcheur est celui de
+    ``rafraichir_etude_horaire_devis`` (aucun recalcul si le bloc est à jour).
+    Ne lève jamais. Renvoie les identifiants des brouillons passés au rafraîchissement.
+    """
+    from django.db import transaction
+    vus = []
+    for devis_id in devis_ids or ():
+        try:
+            with transaction.atomic():
+                devis = _devis_verrouille(devis_id, company_id)
+                if devis is None or getattr(devis, 'statut', None) != 'brouillon':
+                    continue
+                rafraichir_etude_horaire_devis(devis)
+                vus.append(devis_id)
+        except Exception:  # noqa: BLE001 — une simulation rangée ne casse jamais (D-ENF22-BLE001)
+            logger.warning('batterie du brouillon %s non rafraîchie', devis_id, exc_info=True)
+    return vus
+
+
 def rafraichir_dimensionnement_devis(devis, *, force=False):
     """T5 (24/08/2026) — pose ``etude_params['dimensionnement']`` sur un devis
     RÉSIDENTIEL, même point d'entrée-esprit que

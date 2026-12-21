@@ -57,6 +57,27 @@ def _sur_calepinage_simule(sender, calepinage=None, company_id=None, **kwargs):
 calepinage_simule.connect(_sur_calepinage_simule, dispatch_uid='ventes_ecretage_onduleur_simule')
 
 
+def _sur_calepinage_simule_batterie(sender, calepinage=None, company_id=None, **kwargs):
+    """D-ACAL-311 (lot 69, C2) — une simulation rangée rafraîchit, après validation de
+    la transaction, l'étude des BROUILLONS que porte ce calepinage : un PDF de
+    brouillon n'imprime jamais l'ancien bilan batterie. Les devis envoyés ou signés
+    ne sont jamais touchés. Ne lève jamais."""
+    try:
+        from django.db import transaction
+
+        from apps.calepinage.selectors_devis import devis_ids_du_calepinage
+        from .domain.etudes import rafraichir_batterie_des_brouillons
+        ids = list(devis_ids_du_calepinage(calepinage) or ())
+        if ids and company_id:
+            transaction.on_commit(lambda: rafraichir_batterie_des_brouillons(ids, company_id))
+    except Exception:  # noqa: BLE001 — un abonné ne casse jamais la simulation (D-ENF22-BLE001)
+        logging.getLogger(__name__).warning(
+            'batterie des brouillons : rafraîchissement raté', exc_info=True)
+
+
+calepinage_simule.connect(_sur_calepinage_simule_batterie, dispatch_uid='ventes_batterie_brouillons_simule')
+
+
 def _vider_catalogue_ci_pret(sender, instance, **kwargs):
     """CAD177 (nocturne e2e CIQ127) — « catalogue C&I prêt » (ALEA50, cache
     5 min par société) : un article ou des forfaits C&I enregistrés le rendent
