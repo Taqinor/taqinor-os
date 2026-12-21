@@ -539,7 +539,7 @@ describe('Étape Toit — sur la carte', () => {
     expect(H.texteBesoin({ panneaux: 10, kwc: 7.2 })).toBe('≈ 7,20 kWc')
   })
 
-  it('H2 — lecture de la facture en cours : la puce dit « calcul… », aucun chiffre ; en échec : « Lecture impossible — réessayer »', async () => {
+  it('H2 — lecture de la facture en cours : la puce dit « calcul… », aucun chiffre ; un délai relu une fois de lui-même, puis l’échec dit ce qui manque (793)', async () => {
     let finir
     cibleFactures.mockImplementation(() => new Promise((ok, ko) => { finir = { ok, ko } }))
     rendre()
@@ -547,13 +547,12 @@ describe('Étape Toit — sur la carte', () => {
     const blocs = () => [...puce.querySelectorAll('.cal-indicateur')].map((n) => n.textContent)
     await waitFor(() => expect(cibleFactures).toHaveBeenCalledTimes(1))
     expect(blocs()).toEqual(['Surface du toit107 m²', 'Pans2', "Besoin d'après la facturecalcul…"]) // lot 70 : jamais un chiffre provisoire
-    await act(async () => { finir.ko(new Error('timeout of 20000ms exceeded')) })
-    const reessayer = await within(surCarte).findByRole('button', { name: 'Lecture impossible — réessayer' })
-    expect(blocs()[2]).toBe("Besoin d'après la factureLecture impossible — réessayer")
-    cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 4, kwc: 2.84, module_wc: 710 } } })
-    fireEvent.click(reessayer)
+    const delai = () => act(async () => { finir.ko(Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })) })
+    await delai(); await waitFor(() => expect(cibleFactures).toHaveBeenCalledTimes(2)); expect(blocs()[2]).toBe("Besoin d'après la facturecalcul…"); await delai()
+    const reessayer = await within(surCarte).findByRole('button', { name: "La taille d'après la facture met trop de temps à répondre — réessayer" })
+    cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 4, kwc: 2.84, module_wc: 710 } } }); fireEvent.click(reessayer)
     await waitFor(() => expect(blocs()).toEqual(['Surface du toit107 m²', 'Pans2', "Besoin d'après la facture≈ 2,84 kWc"]))
-    expect(cibleFactures).toHaveBeenCalledTimes(2)
+    expect(cibleFactures).toHaveBeenCalledTimes(3)
   })
 
   it('H2/H3 — le design-context de l’atelier (`contexte`) prime, la taille lue à part ; lot 70 : calcul en file ⇒ « calcul… », conception recalculée ⇒ dit', async () => {
