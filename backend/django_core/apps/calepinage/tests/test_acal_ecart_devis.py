@@ -18,6 +18,7 @@ CALX70) ; sélecteur ventes RÉEL sur un devis en base.
 Run :
     python manage.py test apps.calepinage.tests.test_acal_ecart_devis -v2
 """
+import ast
 import copy
 import csv
 import io
@@ -1139,3 +1140,75 @@ class TablesOmbragePerimeesVarianteTest(SimpleTestCase):
                          ('calepinages touchés : 1', 'variantes touchées : 1',
                           'liés à un devis envoyé : 1 ; liés à un devis accepté : 1'))
         self.assertIn('non lus : 1', total['simulation'])
+
+
+class CommandesListerSansRelanceTest(SimpleTestCase):
+    """Lot 69 (ecretage-fige, point 4) — garde STRUCTURELLE (arbre syntaxique, aucune exécution, aucune base) :
+    dans une commande ``lister_*`` (lecture seule), chaque appel d'un lecteur qui peut mettre une relance de la
+    conception en file est fait sous ``devis_retenu.lecture_de_liste``, directement ou dans une fonction du module
+    que l'on n'appelle que sous ce bloc. Un nouvel appel nu fait rougir ce test."""
+
+    #: Les lecteurs dont la lecture peut aboutir à ``conception_ou_calcul`` sans ``en_liste`` (relance en file).
+    RELANCENT = frozenset({
+        'resultat_servi', 'resultat_calepinage', 'production_servie_seule', 'productible_pose_servi',
+        'production_annoncee_du_devis', 'productible_pose_du_calepinage', 'conception_du_calepinage',
+        'materiel_de_la_conception', 'resoudre_materiel', 'conception_ou_calcul', 'conception_courante'})
+    GARDE = 'lecture_de_liste'
+
+    @staticmethod
+    def _nom(noeud):
+        return noeud.id if isinstance(noeud, ast.Name) else noeud.attr if isinstance(noeud, ast.Attribute) else None
+
+    def _sites(self, arbre):
+        """``[(nom appelé ou référencé, fonction englobante, sous la garde)]`` de tout le module."""
+        sites = []
+
+        def visiter(noeud, fonction, garde):
+            if isinstance(noeud, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                fonction, garde = noeud.name, False
+            elif isinstance(noeud, ast.With) and any(
+                    isinstance(i.context_expr, ast.Call) and self._nom(i.context_expr.func) == self.GARDE
+                    for i in noeud.items):
+                garde = True
+            if isinstance(noeud, ast.Call) and self._nom(noeud.func):
+                sites.append((self._nom(noeud.func), fonction, garde))
+            elif isinstance(noeud, ast.Name) and isinstance(noeud.ctx, ast.Load):
+                sites.append((noeud.id, fonction, garde))  # une fonction passée en valeur : un appel à venir
+            for enfant in ast.iter_child_nodes(noeud):
+                if not (isinstance(noeud, ast.Call) and enfant is noeud.func):
+                    visiter(enfant, fonction, garde)
+
+        visiter(arbre, None, False)
+        return sites
+
+    def _appels_nus(self, source):
+        arbre = ast.parse(source)
+        fonctions = {n.name for n in ast.walk(arbre) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        sites = self._sites(arbre)
+        gardees, change = set(), True
+        while change:  # point fixe : une fonction n'est appelée que sous la garde ou par une fonction gardée
+            change = False
+            for nom in fonctions - gardees:
+                appels = [(f, g) for n, f, g in sites if n == nom and f != nom]
+                if appels and all(g or f in gardees for f, g in appels):
+                    gardees.add(nom)
+                    change = True
+        return sorted({'%s() dans %s' % (n, f) for n, f, g in sites
+                       if n in self.RELANCENT and not g and f not in gardees})
+
+    def test_chaque_commande_lister_lit_sous_lecture_de_liste(self):
+        dossier = pathlib.Path(__file__).resolve().parents[1] / 'management' / 'commands'
+        commandes = sorted(dossier.glob('lister_*.py'))
+        self.assertTrue(commandes)
+        for chemin in commandes:
+            with self.subTest(commande=chemin.name):
+                self.assertEqual(self._appels_nus(chemin.read_text(encoding='utf-8')), [])
+
+    def test_la_garde_voit_un_appel_nu_et_suit_les_fonctions_appelees_sous_le_bloc(self):
+        nu = 'def ligne(c):\n    return resoudre_materiel(c.company, {}, calepinage=c)\n'
+        self.assertEqual(self._appels_nus(nu), ['resoudre_materiel() dans ligne'])
+        couvert = ('def _lire(c):\n    return production_servie_seule(c)\n\n'
+                   'def ligne(c):\n    with lecture_de_liste():\n        return _lire(c)\n')
+        self.assertEqual(self._appels_nus(couvert), [])
+        en_valeur = couvert + '\ndef handle(c):\n    return list(map(_lire, [c]))\n'
+        self.assertEqual(self._appels_nus(en_valeur), ['production_servie_seule() dans _lire'])
