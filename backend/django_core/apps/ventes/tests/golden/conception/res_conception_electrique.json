@@ -141,7 +141,7 @@
   ],
   "conformite": {
    "alertes": [
-    "entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 26,3 A > courant d'entrée admissible 16,0 A (Isc cumulé 28,0 A) — ÉCRÊTAGE permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
+    "entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 26,3 A > courant d'entrée admissible 16,0 A (Isc cumulé 28,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
     "ratio DC/AC de 1,65 au-dessus du seuil d'alerte 1,50 — surdimensionnement DC important, écrêtage probable aux heures pleines",
     "ratio AC/DC de 0,61 hors fourchette 0,75-1,00 — 1 onduleur(s) de 5 kW pour 8,2 kWc crête",
     "quantités de fixation non sourcées : renseignez la règle de bordereau de votre système de pose"
@@ -195,7 +195,7 @@
    "RÈGLE EXAMINÉE, SANS OBJET — fusibles de chaîne NON exigés : 2 chaîne(s) en parallèle au maximum, le seuil est de 3 (IEC 62548 §7.3.3)",
    "RÈGLE EXAMINÉE, SANS OBJET — prise de terre non fournie par défaut (réputée déjà en place chez le client) — continuité de terre existante à vérifier, ≤ 100 Ω (NF C 15-100 §542) ; piquet et barrette de coupure en service en sus si absente",
    "bordereau : 12 ligne(s) de fournitures et quantités",
-   "ALERTE — entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 26,3 A > courant d'entrée admissible 16,0 A (Isc cumulé 28,0 A) — ÉCRÊTAGE permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
+   "ALERTE — entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 26,3 A > courant d'entrée admissible 16,0 A (Isc cumulé 28,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
    "ALERTE — ratio DC/AC de 1,65 au-dessus du seuil d'alerte 1,50 — surdimensionnement DC important, écrêtage probable aux heures pleines",
    "ALERTE — ratio AC/DC de 0,61 hors fourchette 0,75-1,00 — 1 onduleur(s) de 5 kW pour 8,2 kWc crête"
   ],

@@ -193,7 +193,7 @@ def verdict_bloquant(avertissement):
 
     Distingue les trois natures de message que la composition émet :
       · réparation réussie (« Panneau remplacé… ») → PAS bloquant ;
-      · réserve (« à vérifier… ÉCRÊTAGE permanent ») → PAS bloquant, le kit se
+      · réserve (« à vérifier… écrêtage permanent ») → PAS bloquant, le kit se
         vend, l'installateur répartit les chaînes ;
       · INCOMPATIBLE / HORS SPÉCIFICATION → bloquant, le couple sort des
         bornes publiées de la fiche constructeur (règle L1 : on refuse

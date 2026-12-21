@@ -1140,15 +1140,15 @@ def _verdicts_courant(chaines, onduleur, alertes, verdicts=None):
                 and courant_imp > onduleur.i_max_mppt_a + 1e-9:
             # ACAL1537 — UNE chaîne seule : c'est le courant d'UN module qui
             # dépasse, « répartir » serait un faux conseil. Le marqueur
-            # « ÉCRÊTAGE permanent » (lu par ``ventes``) reste dans les deux.
+            # « écrêtage permanent » (lu par ``ventes``) reste dans les deux.
             texte = (
                 "%s : Imp %s > courant d'entrée admissible %s : ce "
-                "panneau ne convient pas à cet onduleur — ÉCRÊTAGE permanent, "
+                "panneau ne convient pas à cet onduleur — écrêtage permanent, "
                 "prendre un onduleur à entrées plus larges"
                 % (nom, fr_a(courant_imp), fr_a(onduleur.i_max_mppt_a))
                 if len(lot) == 1 else
                 "%s : %d chaînes en parallèle → Imp cumulé %s > "
-                "courant d'entrée admissible %s (Isc cumulé %s) — ÉCRÊTAGE "
+                "courant d'entrée admissible %s (Isc cumulé %s) — écrêtage "
                 "permanent, répartir une chaîne par entrée MPPT ou prendre un "
                 "onduleur à entrées plus larges"
                 % (nom, len(lot), fr_a(courant_imp),
