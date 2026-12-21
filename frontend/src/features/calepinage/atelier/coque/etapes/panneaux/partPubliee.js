@@ -44,5 +44,7 @@ export function partSimuleeALaTaille(resultat, chiffrage, kwc, carte = {}) {
   const { valeur, court, motif } = partDeLaPosePubliee(resultat, chiffrage)
   // F28-3 — omise : aucun tiret vide dans la ligne, UNE phrase sous la carte (celle des deux tailles telle quelle).
   if (valeur === '—') return { texte: null, motif: court === 'autre taille' ? motif : phrasePartOmise(motif) }
-  return { pct: Math.round(partDeLaSimulation(resultat.autoconsommation) * 100), texte: `${valeur} de la consommation` }
+  // ACAL1917 (rejeu) — la même forme que l'autre carte (`partServie`, « ≈ ») : deux cartes côte à côte ne disent jamais leur
+  // part de deux façons ; le chiffre reste celui de Résultats.
+  return { pct: Math.round(partDeLaSimulation(resultat.autoconsommation) * 100), texte: `≈ ${valeur} de la consommation` }
 }

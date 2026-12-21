@@ -893,20 +893,21 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
   // le serveur tous les pans au watt de la fiche du stock (`chaines.bloc_pose`, que `mesures` reprend). Sa part et ses chiffres
   // sont donc ceux de la pose SIMULÉE (`resultat.pose`, la taille de Résultats), jamais le produit du DOM.
   // Lot 60 (41 % / 45 %) — une carte à la taille de la pose simulée À JOUR dit LA part de Résultats (`taux_couverture`, même
-  // arrondi, sans « ≈ ») et ne demande pas `couverture/?kwc=` (série ramenée : un autre calcul) ; la bande, hors production
+  // arrondi) et ne demande pas `couverture/?kwc=` (série ramenée : un autre calcul) ; la bande, hors production
   // publiée, garde l'estimation du constructeur, DITE. Réponse : le contrat `calepinage_resultat.json › exemple` (8,64 kWc).
+  // ACAL1917 (rejeu) — la carte porte « ≈ » comme l'autre carte : deux cartes côte à côte disent leur part de la même façon.
   it.each([
     ['« Le plus de panneaux »', { besoin: '14', lePlus: true, panneaux: '20 × 720 W', kwc: '14,40 kWc', cover: '40 %' }, {}, 'max',
-      '12 panneaux · 8,64 kWc · 71 % de la consommation', '≈ 40 % · estimation'],
+      '12 panneaux · 8,64 kWc · ≈ 71 % de la consommation', '≈ 40 % · estimation'],
     ['« Couvrir la facture »', { besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc', cover: '40 %' }, { kwc: 6.96 }, 'facture',
-      '12 panneaux · 6,96 kWc · Factures du lead · 71 % de la consommation', 'De la consommation71 %'],
+      '12 panneaux · 6,96 kWc · Factures du lead · ≈ 71 % de la consommation', 'De la consommation71 %'],
   ])('Lot 60 — carte %s posée, simulation à jour à sa taille : la part de Résultats, une seule', async (_c, dom, pose, carte, attendu, bande) => {
     constructeur(dom)
     const resultat = contrat('calepinage_resultat', 'exemple')
     Object.assign(resultat.pose, pose)
     const cartes = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture', 8.64) }), resultat)
     await waitFor(() => expect(cartes[carte]).toHaveTextContent(attendu))
-    expect(cartes[carte]).not.toHaveTextContent('≈')
+    expect(cartes[carte].textContent.match(/≈/g)).toHaveLength(1) // une seule part, à la forme de l'autre carte
     expect(calepinageApi.calepinages.couverture).not.toHaveBeenCalledWith(7, resultat.pose.kwc)
     expect(screen.getByTestId('cal-sur-carte-resume')).toHaveTextContent(bande)
   })
@@ -918,7 +919,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     constructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '40 %', tiennent: 12 })
     const resultat = contrat('calepinage_resultat', 'exemple')
     const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture_omise', 8.52) }), resultat)
-    await waitFor(() => expect(max).toHaveTextContent(`${resultat.pose.total_modules} panneaux · 8,52 kWc · 71 % de la consommation`))
+    await waitFor(() => expect(max).toHaveTextContent(`${resultat.pose.total_modules} panneaux · 8,52 kWc · ≈ 71 % de la consommation`))
     expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
   })
 
@@ -954,6 +955,26 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(max.nextElementSibling).toBe(commune)
     expect(screen.queryByTestId('cal-panneaux-part-omise-facture')).toBeNull()
     expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
+  })
+
+  // ACAL1917 (rejeu) — rechargée pendant la simulation, ou simulation en attente d'un matériel : le serveur omet la part
+  // (« aucune simulation à jour : lancez la simulation »). Les cartes disent l'état réel : la simulation tourne, ou ce
+  // qu'elle attend (phrase servie `simulation_automatique.manquants[].motif`) ; jamais « lancez » pendant qu'elle tourne.
+  it.each([
+    ['simulation en cours', { en_cours: true, manquants: [] },
+      'Les deux cartes : part de la consommation en attente de la simulation en cours : elle s’affiche à sa fin.'],
+    ['simulation en attente d’un matériel', { en_cours: false, manquants: [{ motif: 'Aucun onduleur désigné : désignez-le à l’étape Électrique.' }] },
+      'Les deux cartes : part de la consommation non calculée : la simulation attend ceci — Aucun onduleur désigné : désignez-le à l’étape Électrique.'],
+  ])('ACAL1917 — sans simulation à jour (%s), les deux cartes disent pourquoi la part manque', async (_cas, auto, phrase) => {
+    constructeur()
+    const cible = cibleServie('exemple_cible_couverture_omise')
+    const motif = 'Aucune simulation à jour : lancez la simulation.'
+    cible.cible_factures.couverture_pct = { ...cible.cible_factures.couverture_pct, motif }
+    const resultat = { simule: false, simulation_perimee: true, simulation_automatique: auto }
+    const { facture, max } = ouvrir(cible, Promise.resolve({ data: { ...couvertureServie('exemple_couverture_omise'), motif } }), resultat)
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-part-omise-commune')).toHaveTextContent(phrase))
+    expect(screen.getByTestId('cal-panneaux-part-omise-commune')).not.toHaveTextContent('lancez')
+    for (const carte of [facture, max]) expect(carte).not.toHaveTextContent('%')
   })
 
   // ACAL1613 — la carte recommandée (≈ 62 %) dit le pourcentage du devis (`couverture_devis`, servi au premier niveau) quand
