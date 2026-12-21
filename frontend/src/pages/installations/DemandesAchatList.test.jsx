@@ -431,3 +431,21 @@ describe('DemandesAchatList — AERR85 refus serveur sous le champ', () => {
     expect(champ).toHaveValue(2)
   })
 })
+
+describe('DemandesAchatList — ACHT1421 (prix d\'achat réservé)', () => {
+  it('sans prix_achat_voir : le champ « Prix estimé » n\'est pas affiché', async () => {
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ role: 'normal', roleNom: 'Technicien', permissions: ['achats_commander'] }) })
+    await screen.findAllByText('DA-202607-0007')
+    fireEvent.click(screen.getByRole('button', { name: /Nouvelle demande/i }))
+    await screen.findByLabelText('Objet')
+    expect(screen.queryByLabelText('Prix estimé')).toBeNull()
+  })
+
+  it('avec prix_achat_voir : le champ « Prix estimé » est affiché', async () => {
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ permissions: ['prix_achat_voir'] }) })
+    await screen.findAllByText('DA-202607-0007')
+    fireEvent.click(screen.getByRole('button', { name: /Nouvelle demande/i }))
+    await screen.findByLabelText('Objet')
+    expect(screen.getByLabelText('Prix estimé')).toBeInTheDocument()
+  })
+})
