@@ -371,9 +371,15 @@ MOTIF_CARTE_PERIMEE = ('Carte de chaleur à rejoindre (conception modifiée '
                        'depuis le {date})')
 LEGENDE_CARTE = 'Carte de chaleur déposée le {date} pour cette conception'
 
-#: ACAL727 — les trois stops (accès 0-1, RVB 0-1) de ``solarAccessColorRGB``
-#: (apps/web/src/lib/shadingEngine.ts) : deux tests les comparent à la fonction.
-STOPS_LEGENDE = ((0, (1, 0, 0)), (0.5, (1, 1, 0)), (1, (0, 1, 0)))
+#: ACAL727 / ACAL726 c2b — UNE seule échelle sur la page : celle de l'image
+#: déposée (palette « atelier », bleu nuit → or, ``RAMPE_ATELIER`` de
+#: apps/web/src/lib/shadingEngine.ts, lue par ``couleurAccesActive``). Les
+#: stops (accès 0-1, RVB 0-255) sont ceux de ``exemple.stops_atelier`` du
+#: contrat partagé ; l'ancienne rampe rouge → jaune → vert (palette « site »,
+#: ``solarAccessColorRGB``) n'est plus imprimée sous cette image.
+STOPS_LEGENDE = ((0, (0x1f, 0x3b, 0x73)), (0.3, (0x2f, 0x8f, 0xa8)),
+                 (0.5, (0x5e, 0xc4, 0xb6)), (0.72, (0xf3, 0xd3, 0x6a)),
+                 (1, (0xf5, 0x9e, 0x0b)))
 LEGENDE_ECHELLE_BAS = '0 % — à l’ombre'
 LEGENDE_ECHELLE_HAUT = '100 % — plein soleil'
 LEGENDE_ECHELLE_PHRASE = ('Échelle fixe : la couleur se lit en valeur '
@@ -383,7 +389,7 @@ LEGENDE_ECHELLE_PHRASE = ('Échelle fixe : la couleur se lit en valeur '
 def _html_legende_acces():
     """ACAL727 — la rampe fixe 0-100 % sous la carte (bornes du DOMAINE)."""
     arrets = ', '.join(
-        'rgb(%d, %d, %d) %g%%' % (*(round(c * 255) for c in rgb), acces * 100)
+        'rgb(%d, %d, %d) %g%%' % (*rgb, acces * 100)
         for acces, rgb in STOPS_LEGENDE)
     return (
         '<div class="ombrage-legende" style="height:10px;margin:6px 0 2px;'
