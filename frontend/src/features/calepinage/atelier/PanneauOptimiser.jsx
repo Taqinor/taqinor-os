@@ -288,8 +288,8 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
       // Lot 67 (e2-F1) — dire en clair CE qui manque et OÙ le saisir.
       const manque = ceQuiManque(saisie, contourM)
       setMessage(manque
-        ? `L’optimum n’est pas appliqué : pour ${nom}, il manque ${manque}. Renseignez ces champs dans l’étape Toit, onglet Terrain (mode Expert).`
-        : `L’optimum n’est pas appliqué : les valeurs saisies pour ${nom} (« Largeur du terrain (m) », « Profondeur du terrain (m) », « Module — grand côté (m) », « Module — petit côté (m) », « Module — puissance (Wc) ») ne sont pas lisibles. Corrigez-les dans l’étape Toit, onglet Terrain (mode Expert).`)
+        ? `L’optimum n’est pas appliqué : pour ${nom}, il manque ${manque}. Renseignez ces champs : activez le bouton « Expert » du sélecteur « Mode » en haut de l’écran (le mode Guidé ne montre pas l’onglet Terrain), puis ouvrez l’étape Toit, onglet Terrain.`
+        : `L’optimum n’est pas appliqué : les valeurs saisies pour ${nom} (« Largeur du terrain (m) », « Profondeur du terrain (m) », « Module — grand côté (m) », « Module — petit côté (m) », « Module — puissance (Wc) ») ne sont pas lisibles. Corrigez-les : activez le bouton « Expert » du sélecteur « Mode » en haut de l’écran (le mode Guidé ne montre pas l’onglet Terrain), puis ouvrez l’étape Toit, onglet Terrain.`)
       return
     }
     const lat = latitudeLisible(builderApi.serializeLayout()?.pin?.lat, detail?.contexte_geographique?.pin?.lat)
