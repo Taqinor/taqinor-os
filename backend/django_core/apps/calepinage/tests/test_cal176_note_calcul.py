@@ -213,3 +213,11 @@ class MiseEnPageTest(SimpleTestCase):
         self.assertIn('consommation par saison', html)
         self.assertIn('×1,2', html)
         self.assertIn('coordonnées GPS du lead', html)
+
+    def test_le_pied_de_page_est_a_l_heure_du_maroc_et_les_milliers_espaces(self):
+        from ..services import note_calcul
+
+        pied = note_calcul._pied_de_page({'calcule_le': '2026-07-01T10:05:00Z'})
+        self.assertIn('calculé le 01/07/2026 à 11 h 05', pied)
+        self.assertNotIn('Z', pied)
+        self.assertEqual(note_calcul._nombre_fr(9609.16, 0, 'kWh'), '9 609 kWh')

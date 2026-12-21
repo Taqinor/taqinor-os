@@ -501,7 +501,8 @@ def _nombre_fr(valeur, decimales=2, unite=''):
     if valeur is None or isinstance(valeur, bool):
         return '—'
     try:
-        texte = ('%.*f' % (decimales, float(valeur))).replace('.', ',')
+        texte = ('{:,.{d}f}'.format(float(valeur), d=decimales)
+                 .replace(',', ' ').replace('.', ','))
     except (TypeError, ValueError):
         return escape(str(valeur))
     if not unite:
@@ -534,6 +535,23 @@ def _ligne_mention(mention):
             '</tr>' % escape(str(mention)))
 
 
+def instant_du_maroc(texte):
+    """Un instant ISO (souvent en UTC, « …Z ») écrit à l'heure du Maroc :
+    « 21/12/2026 à 14 h 05 ». Illisible : le texte tel quel, jamais inventé."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    brut = str(texte or '').strip()
+    try:
+        instant = datetime.fromisoformat(brut.replace('Z', '+00:00'))
+    except ValueError:
+        return brut
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=timezone.utc)
+    local = instant.astimezone(ZoneInfo('Africa/Casablanca'))
+    return local.strftime('%d/%m/%Y à %H h %M')
+
+
 def _pied_de_page(provenance):
     """La mention de provenance, posée dans la marge de CHAQUE page."""
     termes = []
@@ -546,7 +564,7 @@ def _pied_de_page(provenance):
         # ``resultat.simulation``), quand le livrable la porte.
         termes.append('simulation %s' % provenance['version_simulation'])
     if provenance.get('calcule_le'):
-        termes.append('calculé le %s' % provenance['calcule_le'])
+        termes.append('calculé le %s' % instant_du_maroc(provenance['calcule_le']))
     return ' · '.join(termes)
 
 
