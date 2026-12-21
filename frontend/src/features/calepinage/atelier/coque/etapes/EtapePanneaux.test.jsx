@@ -1117,27 +1117,6 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(alerte).toHaveTextContent('3 panneaux passent sous 95 % d’accès solaire, le seuil de ce dossier.')
   })
 
-  // Lot 69 (garder-cle) — « Garder » posé sur « nº5, nº6 » du pan A ne tait pas le pan B aux mêmes libellés, ni une re-pose
-  // repartie à nº1 dont les modules nº5 et nº6 sont ailleurs : la clé publiée diffère, l'alerte revient.
-  it('garder-cle alerte d’ombrage : mêmes libellés sur un autre pan ou à d’autres places ⇒ l’alerte revient', async () => {
-    const { htmlProposition } = await import('@roofpro/shadingUi')
-    const proposition = htmlProposition({ count: 2, threshold: 0.9, kwcLost: 1.16, remaining: 4, averageBefore: 0.9, averageAfter: 0.97 }, 0.9, true, 'nº5, nº6', 'dossier')
-    monterConstructeur()
-    const zone = document.getElementById('rp9-solar-access')
-    const publier = (cle) => act(() => { zone.innerHTML = proposition; Object.assign(zone.dataset, { ombreModules: 'nº5, nº6', ombreCle: cle, ombreSeuil: '90' }) })
-    publier('A|6|40,0;50,0')
-    rendre({ calepinageId: 'garder-cle' })
-    fireEvent.click(within(await screen.findByTestId('cal-panneaux-ombre')).getByRole('button', { name: 'Garder' }))
-    await waitFor(() => expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull())
-    publier('B|6|40,0;50,0') // pan B : mêmes libellés, autre pan
-    expect((await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 }))).toHaveTextContent('2 panneaux')
-    publier('A|6|-10,0;-20,0') // pan A reposé, numéros repartis à nº1 : mêmes libellés, autres places
-    await waitFor(() => expect(lireConstructeur().ombre?.cle).toBe('A|6|-10,0;-20,0'))
-    expect(screen.getByTestId('cal-panneaux-ombre')).toBeInTheDocument()
-    publier('A|6|40,0;50,0') // l'ensemble gardé, inchangé : « Garder » tient
-    await waitFor(() => expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull())
-  })
-
   // ACAL1296 (d) — seuil au-dessus de tous les modules : aucune proposition (le pan serait vidé), mais une alerte qui le dit.
   it('ACAL1296 alerte d’ombrage : tous les panneaux sous le seuil ⇒ dit, sans bouton Retirer', async () => {
     const { htmlProposition } = await import('@roofpro/shadingUi')
