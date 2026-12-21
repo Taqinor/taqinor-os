@@ -1123,11 +1123,15 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux, avec_batterie, 
     return ajoutees
 
 
-def _refus_sur_la_pose_du_devis(devis, panneau, onduleur, compte):
+def _refus_sur_la_pose_du_devis(devis, panneau, onduleur, compte=None):
     """Lot 41 (ACAL2095) — les refus bloquants du couple sur les chaînes RÉELLES de la pose du
     calepinage lié au devis (``[]`` : la pose passe) ; ``None`` quand la pose ne peut pas le
     juger — aucun calepinage lié, pose incomplète ou d'un autre compte que celui resynchronisé,
-    autre module ou autre onduleur : le contrôle d'avant (câblage supposé) juge alors."""
+    autre module ou autre onduleur : le contrôle d'avant (câblage supposé) juge alors.
+
+    Lot 69 (couple-suite) — ``compte`` ``None`` : le compte de la pose elle-même (la carte « Prêt à
+    envoyer ? » lit par ``selectors_calepinage.compatibilite_du_materiel`` le refus que cette garde
+    opposera, sans resynchronisation en cours)."""
     from apps.ventes.conception import porte_calepinage as porte
 
     company, devis_id = getattr(devis, 'company', None), getattr(devis, 'pk', None)
@@ -1135,7 +1139,7 @@ def _refus_sur_la_pose_du_devis(devis, panneau, onduleur, compte):
     if calepinage is None:
         return None
     pose = porte.pose_du_calepinage(company, calepinage.pk)
-    if not pose or not pose.get('complete') or pose.get('nb_panneaux') != compte:
+    if not pose or not pose.get('complete') or (compte is not None and pose.get('nb_panneaux') != compte):
         return None
     return porte.refus_du_couple_sur_la_pose(company, calepinage.pk, getattr(panneau, 'pk', None),
                                              getattr(onduleur, 'pk', None))

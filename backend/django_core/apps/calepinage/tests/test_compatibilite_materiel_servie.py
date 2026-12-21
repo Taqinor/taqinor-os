@@ -16,6 +16,7 @@ from apps.ventes.selectors_calepinage import compatibilite_du_materiel
 from authentication.models import Company
 
 VERDICTS = 'apps.ventes.compatibilites.'
+PORTE = 'apps.ventes.conception.porte_calepinage.'
 
 
 class CompatibiliteDuMaterielTest(TestCase):
@@ -92,6 +93,7 @@ class CompatibiliteDuMaterielTest(TestCase):
         lecture.objects.filter.return_value.first.return_value = devis
         refus = {'statut': 'incompatible', 'raisons': ['courant d’entrée dépassé']}
         with mock.patch('apps.ventes.models.Devis', lecture), \
+                mock.patch(PORTE + 'calepinage_lie_au_devis', return_value=None), \
                 mock.patch(VERDICTS + 'froid_du_lead', return_value=4.2) as froid, \
                 mock.patch(VERDICTS + 'verdict_panneau_onduleur',
                            return_value=refus) as verdict:
@@ -102,6 +104,7 @@ class CompatibiliteDuMaterielTest(TestCase):
         self.assertEqual(verdict.call_args.kwargs, {'froid': 4.2})
         self.assertEqual(r['refus_au_devis'], 'courant d’entrée dépassé')
         with mock.patch('apps.ventes.models.Devis', lecture), \
+                mock.patch(PORTE + 'calepinage_lie_au_devis', return_value=None), \
                 mock.patch(VERDICTS + 'froid_du_lead', return_value=None), \
                 mock.patch(VERDICTS + 'verdict_panneau_onduleur', return_value={
                     'statut': 'reserve', 'raisons': ['écrêtage']}):
@@ -110,3 +113,30 @@ class CompatibiliteDuMaterielTest(TestCase):
         self.assertIsNone(r['refus_au_devis'])
         r = compatibilite_du_materiel(self.panneau.pk, self.onduleur.pk, self.co)
         self.assertNotIn('refus_au_devis', r)
+
+    def test_lot69_refus_au_devis_juge_la_pose_comme_la_garde(self):
+        """Lot 69 (couple-suite) — ``refus_au_devis`` lit LA fonction de la garde
+        (``composition._refus_sur_la_pose_du_devis``) : une pose refusée que la configuration
+        supposée accepte ⇒ le refus de la pose est annoncé ; une pose qui passe alors que la
+        configuration supposée refuse ⇒ aucun refus annoncé. Mutant « configuration supposée
+        d'abord » ⇒ rouge dans les deux sens."""
+        devis = mock.Mock(lead=None, company=self.co, pk=41)
+        lecture = mock.Mock()
+        lecture.objects.filter.return_value.first.return_value = devis
+        refus_pose = ['pose relue — tension à vide par grand froid 51,3 V au-dessus de 40,0 V']
+        cas = ((refus_pose, 'compatible', refus_pose[0]),
+               ([], 'incompatible', None))
+        for refus, statut_suppose, attendu in cas:
+            with self.subTest(statut_suppose=statut_suppose), \
+                    mock.patch('apps.ventes.models.Devis', lecture), \
+                    mock.patch(PORTE + 'calepinage_lie_au_devis', return_value=mock.Mock(pk=7)), \
+                    mock.patch(PORTE + 'pose_du_calepinage',
+                               return_value={'complete': True, 'nb_panneaux': 12}), \
+                    mock.patch(PORTE + 'refus_du_couple_sur_la_pose', return_value=refus) as juge, \
+                    mock.patch(VERDICTS + 'froid_du_lead', return_value=None), \
+                    mock.patch(VERDICTS + 'verdict_panneau_onduleur', return_value={
+                        'statut': statut_suppose, 'raisons': ['configuration supposée']}):
+                r = compatibilite_du_materiel(self.panneau.pk, self.onduleur.pk,
+                                              self.co, devis_id=41)
+            self.assertEqual(r['refus_au_devis'], attendu)
+            juge.assert_called_once_with(self.co, 7, self.panneau.pk, self.onduleur.pk)
