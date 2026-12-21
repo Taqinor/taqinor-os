@@ -79,10 +79,21 @@ const CHAMPS_TRI = [
 /* Les filtres, tels qu'ils partent au serveur. Une valeur vide n'est pas
    envoyée du tout : `?statut=` (vide) serait un filtre, pas une absence de
    filtre. */
-function paramsServeur({ q, statut, depuis, lead, client, page, ordering, etiquettes, responsable }) {
+/* Lot 69 — les pastilles de la maquette « Liste » v2 : l'étape commerciale servie (`etape_commerciale`).
+   « Périmé » et « Refusé » (statut du calepinage) restent atteignables par le filtre « Statut » de « Filtres ». */
+const ETAPES_PUCES = [
+  ['brouillon', 'Brouillon'],
+  ['pret_a_envoyer', 'Prêt à envoyer'],
+  ['devis_envoye', 'Devis envoyé'],
+  ['signe', 'Signé'],
+]
+
+function paramsServeur({ q, statut, etape, depuis, lead, client, page, ordering, etiquettes, responsable }) {
   const params = {}
   if (q) params.q = q
   if (statut) params.statut = statut
+  // Lot 69 — la pastille d'étape commerciale (maquette v2), servie par `?etape_commerciale=`.
+  if (etape) params.etape_commerciale = etape
   if (depuis) params.depuis = depuis
   if (lead) params.lead = lead
   if (client) params.client = client
@@ -290,6 +301,7 @@ export default function CalepinageList() {
   const [searchParams, setSearchParams] = useSearchParams()
   const q = searchParams.get('q') || ''
   const statut = searchParams.get('statut') || ''
+  const etape = searchParams.get('etape') || ''
   const depuis = searchParams.get('depuis') || ''
   const responsable = searchParams.get('responsable') || ''
   const poserParam = (cle, valeur, remplacer = false) => {
@@ -300,6 +312,7 @@ export default function CalepinageList() {
   }
   const setQ = (v) => poserParam('q', v, true)
   const setStatut = (v) => poserParam('statut', v)
+  const setEtape = (v) => poserParam('etape', v)
   const setDepuis = (v) => poserParam('depuis', v, true)
   const setResponsable = (v) => poserParam('responsable', v)
   const [lead, setLead] = useState(null)
@@ -336,8 +349,8 @@ export default function CalepinageList() {
   }
 
   const params = useMemo(
-    () => paramsServeur({ q, statut, depuis, lead, client, page, ordering, etiquettes, responsable }),
-    [q, statut, depuis, lead, client, page, ordering, etiquettes, responsable],
+    () => paramsServeur({ q, statut, etape, depuis, lead, client, page, ordering, etiquettes, responsable }),
+    [q, statut, etape, depuis, lead, client, page, ordering, etiquettes, responsable],
   )
 
   // T4-B4-002 — une lecture restée sans réponse (délai dépassé) est relancée une fois ; un échec qui dure garde « Réessayer ».
@@ -353,7 +366,7 @@ export default function CalepinageList() {
 
   const lignes = useMemo(() => unwrapList({ data }), [data])
   // Effectifs par statut servis avec la liste (une requête groupée côté serveur) : sans eux, aucun nombre.
-  const compteurs = Array.isArray(data) ? null : (data?.compteurs_statut ?? null)
+  const compteurs = Array.isArray(data) ? null : (data?.compteurs_etape ?? null)
   const total = Array.isArray(data) ? data.length : (data?.count ?? lignes.length)
   const pageSuivante = Array.isArray(data) ? null : data?.next
   const pagePrecedente = Array.isArray(data) ? null : data?.previous
@@ -374,11 +387,11 @@ export default function CalepinageList() {
 
   const reinitialiser = () => {
     const suivants = new URLSearchParams(searchParams)
-    for (const cle of ['q', 'statut', 'depuis', 'responsable']) suivants.delete(cle)
+    for (const cle of ['q', 'statut', 'etape', 'depuis', 'responsable']) suivants.delete(cle)
     setSearchParams(suivants)
     setLead(null); setClient(null); setPage(1); setEtiquettes([])
   }
-  const filtreActif = Boolean(q || statut || depuis || lead || client || etiquettes.length
+  const filtreActif = Boolean(q || statut || etape || depuis || lead || client || etiquettes.length
     || responsable)
     const surFiltre = (poser) => (valeur) => { poser(valeur); setPage(1) }
   // Les filtres avancés (hors recherche et puces d'état) : l'un d'eux actif garde la barre ouverte.
@@ -405,7 +418,7 @@ export default function CalepinageList() {
     setPage(1)
   }
 
-  const puces = [['', 'Tous'], ...optionsStatut]
+  const puces = [['', 'Tous'], ...ETAPES_PUCES]
   const nombreDe = (valeur) => (compteurs ? compteurs[valeur === '' ? 'tous' : valeur] : null)
   const estMoi = idMoi !== undefined && idMoi !== null && String(responsable) === String(idMoi)
 
@@ -444,11 +457,11 @@ export default function CalepinageList() {
       <div className="flex flex-wrap items-center gap-2">
       <div role="group" aria-label="Filtrer par état" data-testid="cal-liste-filtres-etat"
         className="cliste-puces flex flex-wrap items-center gap-2"
-        data-replie={String(!filtresVisibles && !statut && !estMoi)}>
+        data-replie={String(!filtresVisibles && !statut && !etape && !estMoi)}>
         {puces.map(([valeur, libelle]) => (
-          <button key={valeur || 'tous'} type="button" aria-pressed={statut === valeur}
+          <button key={valeur || 'tous'} type="button" aria-pressed={etape === valeur}
             className="cliste-puce"
-            onClick={() => surFiltre(setStatut)(valeur)}>
+            onClick={() => surFiltre(setEtape)(valeur)}>
             {libelle}
             {nombreDe(valeur) !== null && nombreDe(valeur) !== undefined ? (
               <span className="cliste-puce-n">
