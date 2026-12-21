@@ -124,12 +124,14 @@ MUTATIONS = (
          pin={'lat': 33.6, 'lng': -7.6})), None, None),
     ('cheminement',
      lambda p: _entree(p, cheminement='chemin de câbles'), None, None),
+    # Lot 69 (5d6554aae9) — une liste VIDE vaut une clé absente (« Raccorder automatiquement ») : la mutation
+    # est donc une saisie RÉELLE, non vide (la liste vide est prouvée fraîche par le test lot69 ci-dessous).
     ('affectation manuelle',
-     lambda p: _entree(p, affectation_manuelle=[]), None, None),
+     lambda p: _entree(p, affectation_manuelle=[{'module': 'a#1', 'chaine': 1}]), None, None),
     ('optimiseur désigné',
      lambda p: _entree(p, optimiseur_produit=9), None, None),
     ('polystring',
-     lambda p: _entree(p, polystring=[]), None, None),
+     lambda p: _entree(p, polystring=[{'mppt': 1, 'pans': ['PAN-A']}]), None, None),
     ('raccordement',
      lambda p: p.resultat.update(raccordement_saisie={'cos_phi': 0.95}),
      None, None),
@@ -182,6 +184,28 @@ class EmpreinteSimulationTest(SimpleTestCase):
                 self.assertNotEqual(servi['hash_entree'], avant)
                 rendu = _simuler(pivot, materiel=materiel, reglages=reglages)
                 self.assertFalse(rendu['deja_calcule'], nom)
+
+    def test_lot69_raccorder_automatiquement_sans_changement_ne_perime_rien(self):
+        """Lot 69 (couple-suite) — « Simulation : Périmée » à l'Électrique sans aucun changement : « Raccorder
+        automatiquement » enregistre ``affectation_manuelle: []`` (l'automatique, celle que la simulation a
+        déjà comptée) ; la liste vide entrait dans l'empreinte et périmait la simulation. Rejoué deux fois : frais."""
+        pivot = _pivot_simule()
+        avant = pivot.resultat['simulation']['hash_entree']
+        for fois in (1, 2):
+            with self.subTest(fois=fois):
+                _entree(pivot, affectation_manuelle=[])
+                servi = _servi(pivot)
+                self.assertFalse(servi['simulation_perimee'], servi.get('motif'))
+                self.assertEqual(servi['hash_entree'], avant)
+                self.assertIsNotNone(servi['production'])
+                # Le polystring suit la même règle : une liste vide ne périme rien.
+                _entree(pivot, polystring=[])
+                self.assertFalse(_servi(pivot)['simulation_perimee'])
+        # Une affectation SAISIE (non vide) reste une entrée de la simulation.
+        commun = dict(document=LAYOUT, materiel=MATERIEL, reglages=REGLAGES)
+        self.assertNotEqual(
+            empreinte_simulation(pivot, donnees={}, **commun),
+            empreinte_simulation(pivot, donnees={'affectation_manuelle': [{'module': 'p1#1', 'chaine': 1}]}, **commun))
 
     def test_document_inchange_reste_frais(self):
         pivot = _pivot_simule()

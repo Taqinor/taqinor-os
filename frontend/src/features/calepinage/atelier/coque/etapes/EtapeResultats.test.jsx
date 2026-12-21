@@ -865,8 +865,12 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     expect(document.body.textContent).not.toMatch(/périmée|Calcul à refaire|depuis le calcul/i)
     expect(within(haut.children[0]).getByRole('button', { name: 'Lancer la simulation' })).toBeInTheDocument()
     expect(haut.children[1]).toHaveTextContent('Pour un résultat complet')
-    const ordre = [haut, screen.getByTestId('acal700-sur')]
-    expect(ordre[0].compareDocumentPosition(ordre[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Maquette v2 : « Ce qui est déjà sûr » est dans la colonne de gauche (540 px), sous la carte sombre, en 2 × 2 tuiles.
+    const gauche = haut.children[0]
+    const sur = within(gauche).getByTestId('acal700-sur')
+    const carteSombre = gauche.querySelector('.cal-resinc-plafond')
+    expect(carteSombre.compareDocumentPosition(sur) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(sur).getAllByText(/^(Panneaux|Puissance|Raccordement|Ombres proches)$/)).toHaveLength(4)
     expect(within(screen.getByTestId('acal700-sur')).getByText('12')).toBeInTheDocument() // pose.total_modules
     expect(screen.getByTestId('acal700-sur')).toHaveTextContent('8,64 kWc') // pose.kwc : chiffre et unité sont deux nœuds
     expect(bloc).not.toHaveTextContent(JARGON)

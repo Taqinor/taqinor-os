@@ -1559,3 +1559,89 @@
     right: 74px; width: auto; max-width: none;
   }
 }
+
+/* Lot 69 (tablette-telephone, verdict resultats-16) — au doigt, les champs « Longueur » / « Largeur » de l'étape Toit mesuraient 24 px de
+   haut : la boîte dessinée (.cal-toit-saisie, 44 px) n'est pas le champ, un toucher dans sa marge ne le focalisait pas. Le champ prend toute
+   la hauteur de la boîte (44 px, ses 2 px de bordure sont rattrapés par la marge négative) ; il est transparent et sans bordure : rien ne
+   change au dessin. La poignée « Replier le panneau de l'étape » (28 × 64) a déjà sa zone de 44 × 64 px (::after, `inset: 0 0 0 -16px`). */
+@media (pointer: coarse) {
+  .cal-coque .cal-toit-saisie input { min-height: 44px; margin-block: -1px; }
+}
+
+/* ACAL1311 (retour d'écran à 390 px) — « Démarrage rapide » (réglages) : sous 640 px le tableau à cinq colonnes (760 px de large)
+   était coupé à droite et rien ne défilait. Chaque ligne devient une CARTE empilée : réglage, puis Valeur (+ sous-texte), Source, État,
+   puis la case « Remplir » (ou « Saisir ») sur 44 px de haut. L'en-tête de colonnes disparaît : chaque cellule porte son étiquette
+   (`data-etiquette`). Au-dessus de 640 px rien ne change. */
+@media (max-width: 639px) {
+  .cal-reglages .cal-dr-entete { display: none; }
+  .cal-reglages .cal-dr-ligne {
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding: 14px 16px;
+  }
+  .cal-reglages .cal-dr-ligne > * { min-width: 0; padding-right: 0; overflow-wrap: anywhere; }
+  .cal-reglages .cal-dr-nom { order: 1; }
+  .cal-reglages .cal-dr-valeur { order: 2; }
+  .cal-reglages .cal-dr-source { order: 3; }
+  .cal-reglages .cal-dr-etat { order: 4; flex-wrap: wrap; }
+  .cal-reglages .cal-dr-case { order: 5; margin: 0; width: auto; min-height: 44px; justify-content: flex-start; gap: 10px; align-self: flex-start; }
+  .cal-reglages .cal-dr-case::after { content: attr(data-etiquette); font-size: 14px; font-weight: 600; }
+  .cal-reglages .cal-dr-valeur::before,
+  .cal-reglages .cal-dr-source::before,
+  .cal-reglages .cal-dr-etat::before {
+    content: attr(data-etiquette); flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--cal-texte-2);
+  }
+}
+
+/* Réglages › Systèmes de fixation (retour d'écran à 390 px) — « Composants et règle de quantité » : les champs Rôle, Libellé, Unité,
+   Grandeur de base mesuraient 538 px dans un écran de 390 (le fieldset ne cède pas sous sa largeur minimale) : coupés à droite. Sous 640 px
+   chaque composant devient une carte empilée : un champ par ligne, pleine largeur, zone tactile de 44 px. Au-dessus de 640 px rien ne change. */
+@media (max-width: 639px) {
+  .cal-fx-composants { min-width: 0; }
+  .cal-fx-composants .cal-fx-composant.grid {
+    display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; padding: 12px 0 0;
+  }
+  .cal-fx-composants .cal-fx-composant > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .cal-fx-composants .cal-fx-composant .cal-fx-vide { display: none; }
+  .cal-fx-composants .cal-fx-composant label { width: 100%; }
+  .cal-fx-composants .cal-fx-composant :is(input, select) { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; }
+  .cal-fx-composants .cal-fx-composant button { width: 100%; min-height: 44px; }
+}
+
+/* Lot 69 (recouvrements, tablette 1 180 × 820) — chaque bloc ci-dessous a son en-tête propre (un test le lit). */
+
+/* Électrique : la barre de connexion flotte sur la carte (la carte la réserve, cadrageZoneLibre.js) ; le corps du panneau garde en fin de
+   défilement la hauteur du pied collé (12 + 56 + 18 + 1 de filet + 12 d'air) : « Comparer avec 1 autre onduleur » n'y reste jamais dessous. */
+@media (min-width: 1024px) and (max-width: 1279px) and (min-height: 600px) {
+  .cal-coque .cal-panneau-etape-corps { padding-bottom: 99px; }
+  /* Panneaux : la puce rend la place du zoom (16 + 74 + 16) ; en sombre « 9 609 kWh » l'allongeait sous lui — elle revient à la ligne. */
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce { max-width: calc(100% - 106px); height: auto; min-height: 62px; white-space: normal; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce > * { flex: 0 1 auto; min-width: 0; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur { padding: 0 12px; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur-valeur { white-space: nowrap; }
+  /* Résultats : « Mois par mois » et « Du soleil au réseau » prennent la hauteur de leur contenu (« Poussière – 3,0 % » n'est plus coupé). */
+  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 auto; min-height: 448px; max-height: none; grid-template-rows: none; }
+  .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow: visible; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 220px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 40px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste[data-poste='soleil'],
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste-arrivee { min-height: 44px; }
+}
+
+/* Zones tactiles de 44 px (doigt, 640 px et plus) sans agrandir le dessin : le cadre visible ne bouge pas, une zone invisible l'entoure. */
+@media (pointer: coarse) and (min-width: 640px) {
+  .cal-coque .cal-etat-bandeau .cal-etat-resync,
+  .cal-coque .cal-etat-reference,
+  .cal-coque .cdoc-ligne-plus,
+  .cal-coque .cal-res-lien[data-tuile='pourquoi'],
+  .cal-coque .cal-cible-tactile { position: relative; }
+  .cal-coque .cal-etat-bandeau .cal-etat-resync::after,
+  .cal-coque .cal-etat-reference::after,
+  .cal-coque .cdoc-ligne-plus::after,
+  .cal-coque .cal-res-lien[data-tuile='pourquoi']::after,
+  .cal-coque .cal-cible-tactile::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 44px; height: 44px; transform: translate(-50%, -50%);
+  }
+  .cal-coque .cal-barre-projet .cal-devis-a-jour-corps { overflow: visible; }
+}
+
+/* Panneaux : « Ensoleillement de chaque panneau » est un texte plein (maquette v2), plus un lien souligné ; éteint, il garde son pointillé. */
+.cal-coque .cal-pan-legende-titre[aria-pressed='true'] { text-decoration: none; }

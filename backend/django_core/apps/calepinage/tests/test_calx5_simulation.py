@@ -2399,6 +2399,34 @@ class PosePourMoteurTest(TestCase):
         self.assertNotIn(False, en_liste)
         self.assertFalse(devis_retenu._EN_LISTE.get())  # rendu après le bloc
 
+    def test_lot69_onduleur_propose_sans_devis_n_est_pas_remplace_par_celui_du_moteur(self):
+        """Lot 69 — calepinage neuf, ni devis lié ni onduleur désigné : il lit l'onduleur PROPOSÉ (celui
+        que « Générer le devis » prendrait). La pose se simule avec lui, pas avec celui de la conception
+        du moteur (sinon simulation périmée dès son écriture et refus « matériel divergent »). Sans
+        onduleur proposé, le moteur impose toujours le sien (non-régression : mêmes chiffres)."""
+        from apps.calepinage.services.pose_pour_moteur import noter_materiel_simule, simuler_pose
+
+        from .acal_livrables_helpers import patch_materiel
+
+        for propose, onduleur_impose in ((7, None), (None, 2)):
+            with self.subTest(propose=propose):
+                entrees = []
+
+                def resoudre(_societe, entree, **_kwargs):
+                    entrees.append(dict(entree))
+                    return MATERIEL
+
+                with patch_materiel(), \
+                        mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=resoudre), \
+                        mock.patch('apps.calepinage.services.pose_pour_moteur.onduleur_du_devis',
+                                   return_value=propose), noter_materiel_simule() as note:
+                    sortie = simuler_pose(self.calepinage, materiel={'module': 1, 'onduleur': 2},
+                                          client=_ClientRejoue())
+                self.assertTrue(sortie['complete'])
+                self.assertEqual(entrees[0].get('module_produit'), 1)
+                self.assertEqual(entrees[0].get('onduleur_produit') or None, onduleur_impose)
+                self.assertEqual(set(note), {'module', 'onduleur'})
+
     def test_pose_incomplete_manque_nomme_aucune_simulation(self):
         from apps.calepinage.services import pose_pour_moteur
 
@@ -2471,3 +2499,62 @@ class PosePourMoteurTest(TestCase):
         self.assertEqual(ecritures(vide.captured_queries), [])
         self.assertEqual(ligne(), incomplete_avant)
         self.assertEqual(avant['resultat'], incomplete_avant['resultat'])
+
+
+class AnnonceDeLaVarianteTest(SimpleTestCase):
+    """R3 (lot 69) — une simulation de VARIANTE s'annonce aussi quand un devis y est lié,
+    avec le pivot en ``calepinage`` et la variante pour expéditeur (le webhook public,
+    branché sur le seul modèle du calepinage, ne part pas)."""
+
+    def test_r3_lot69_variante_annoncee_seulement_avec_un_devis(self):
+        from types import SimpleNamespace
+
+        from core import events
+        pivot = SimpleNamespace(pk=3, company_id=7)
+
+        class _Variante(SimpleNamespace):
+            pass
+        avec_devis = _Variante(pk=9, devis_id=41)
+        with mock.patch.object(service, '_ecrire_resultat_variante') as ecrire, \
+                mock.patch.object(events.calepinage_simule, 'send') as envoi:
+            service._ecrire_les_blocs(pivot, avec_devis, {'simulation': {}})
+            ecrire.assert_called_once_with(avec_devis, {'simulation': {}})
+            envoi.assert_called_once_with(sender=_Variante, calepinage=pivot, company_id=7)
+            envoi.reset_mock()
+            # Sans devis lié, ou variante jamais enregistrée : rien à annoncer.
+            service._ecrire_les_blocs(pivot, _Variante(pk=9, devis_id=None), {})
+            service._ecrire_les_blocs(pivot, _Variante(pk=None, devis_id=41), {})
+            envoi.assert_not_called()
+
+
+class SuppositionOnduleurProposeTest(SimpleTestCase):
+    """Lot 69 — la production calculée avec un onduleur seulement PROPOSÉ (rien de désigné à l'étape Électrique)
+    le DIT dans ``suppose[]``, avec l'étape où le fixer ; absente dès qu'un onduleur est désigné. La forme est celle
+    du contrat (``calepinage_resultat.json`` › ``lot69_onduleur_propose``)."""
+
+    CONTRAT = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                          / 'calepinage_resultat.json').read_text(encoding='utf-8'))['lot69_onduleur_propose']
+
+    def _suppose(self, provenance, produit=7):
+        from apps.calepinage.services.suppositions import _supposition_onduleur_propose
+
+        designation = self.CONTRAT['suppose'][0]['valeur']
+        return _supposition_onduleur_propose({'produits': {'onduleur': produit},
+                                              'designations': {'onduleur': designation},
+                                              'provenances': {'onduleur': provenance}})
+
+    def test_onduleur_propose_par_le_calcul_est_dit_avec_l_etape_ou_le_fixer(self):
+        from apps.calepinage.services.equipements import PROVENANCE_MOTEUR
+
+        self.assertEqual(self._suppose(PROVENANCE_MOTEUR), self.CONTRAT['suppose'])
+        self.assertEqual(self.CONTRAT['suppose'][0]['libelle'],
+                         "Onduleur proposé par le calcul : Huawei SUN2000-6KTL-M1 — désignez-le à l'étape "
+                         "Électrique pour le fixer")
+
+    def test_onduleur_designe_ou_absent_aucune_supposition(self):
+        from apps.calepinage.services.electrique import PROVENANCE_EXPLICITE
+        from apps.calepinage.services.equipements import PROVENANCE_MOTEUR
+
+        self.assertEqual(self._suppose(PROVENANCE_EXPLICITE), [])
+        self.assertEqual(self._suppose(None, produit=None), [])  # micro-onduleurs, pompage : aucun onduleur
+        self.assertEqual(self._suppose(PROVENANCE_MOTEUR, produit=None), [])

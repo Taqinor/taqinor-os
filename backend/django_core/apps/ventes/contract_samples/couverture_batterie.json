@@ -9,7 +9,8 @@
     "honnetete": "``se_remplit_tous_les_jours`` dit si cette banque se rechargerait VRAIMENT chaque jour avec ce toit (regle fondateur : le surplus quotidien du mois le plus faible, ``capacite_remplissable_max_kwh``). L'autonomie complete peut la DEPASSER : le bloc le DIT (``false`` + ``nb_packs_remplissables``) au lieu de cacher le chiffre ou de le vendre. La page affiche alors le nombre en le marquant hors de la plage recommandee, jamais comme une configuration vendable.",
     "gardes": "Residentiel seulement (meme discriminant ``is_residential`` que ``dimensionnement_options``/``paliers_batterie``) ; ``avec_ok`` seulement (un devis qui ne vend pas l'option batterie n'a rien a couvrir avec une batterie) ; une LIGNE batterie lisible sur le devis (sans elle la capacite utile d'un pack est inconnue — on omet) ; et un profil horaire pose (kWc du bloc ``etude_horaire``). Meme section que le jour type (``sections.jour_type`` decochee => ni le graphe ni ce bloc). Cle ABSENTE des que l'une manque, jamais un objet vide qui mentirait sur un calcul non fait.",
     "niveaux": "Servie IDENTIQUE aux deux niveaux de partage (standard/confiance) : ce bloc ne porte que des kWh et des pourcentages de couverture.",
-    "argent": "AUCUN prix dans ce bloc — donc a fortiori aucun prix d'achat et aucune marge (RULE #4). Les prix du curseur restent ceux, reels, de ``balayage_stockage``/``totaux_avec``. Deplacer le curseur reste une EXPLORATION : ni le prix officiel du devis ni la signature ne bougent."
+    "argent": "AUCUN prix dans ce bloc — donc a fortiori aucun prix d'achat et aucune marge (RULE #4). Les prix du curseur restent ceux, reels, de ``balayage_stockage``/``totaux_avec``. Deplacer le curseur reste une EXPLORATION : ni le prix officiel du devis ni la signature ne bougent.",
+    "taille_du_devis_calepinage": "D-ACAL-311 (lot 69, K1) — quand l'étude rangée du devis lit le bilan batterie du calepinage, le cran ``nb_packs`` = packs du devis est REMPLACÉ par les chiffres de ce bilan (simulation heure par heure de l'année) : ``source='calepinage'``, ``couverture_pct`` = autoconsommé ÷ consommation (année), ``autoconsommation_pct`` = autoconsommé ÷ (autoconsommé + injecté), la production livrée au compteur (définition du calepinage), ``direct/batterie/reseau_annuel_kwh`` du bilan, ``jour_moyen_kwh`` = ces trois ÷ 365, ``se_remplit_tous_les_jours: null``, ``jours_types: {}`` (aucun jour type à la taille du devis). Les autres crans restent ceux du moteur du devis (``source`` absent = jour type), jamais recalés. Bilan illisible ⇒ le cran du devis est retiré (la page omet le bloc à cette taille)."
   },
   "exemple": {
     "fiche_batterie": {
@@ -562,5 +563,6 @@
         "dans_le_curseur": true
       }
     }
-  }
+  },
+  "exemple_cran_calepinage": {"nb_packs": 9, "capacite_kwh": 45.0, "source": "calepinage", "couverture_pct": 71.3, "autoconsommation_pct": 64.2, "direct_annuel_kwh": 2410.0, "batterie_annuel_kwh": 1630.0, "reseau_annuel_kwh": 1625.0, "jour_moyen_kwh": {"direct": 6.6, "batterie": 4.5, "reseau": 4.5}, "se_remplit_tous_les_jours": null, "jours_types": {}}
 }

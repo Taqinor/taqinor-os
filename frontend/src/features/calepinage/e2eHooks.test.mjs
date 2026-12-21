@@ -862,6 +862,7 @@ export const ALL_HOOKS = [
   'cal-doc-remise-retour',
   // ── commun/PretAEnvoyer.jsx (ACAL865) ──
   'cal-pret-a-envoyer',
+  'cal-pret-autres',
   'cal-pret-bons',
   'cal-pret-erreur',
   'cal-pret-ligne',
@@ -947,6 +948,9 @@ export const ALL_HOOKS = [
   'cal-resultats-pied',
   'cal-res-squelette',
   'cal-calcul-lent',
+  'cal-calcul-stagne',
+  'cal-calcul-stagne-relancer',
+  'cal-devis-creation-version',
   'cal-reessayer-lecture',
   'cal-reviser-devis-ecart',
   'cal-res-minibarres',

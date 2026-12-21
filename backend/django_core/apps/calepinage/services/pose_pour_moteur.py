@@ -19,7 +19,38 @@ passe par ces deux fonctions, porte ``services`` du calepinage.
 """
 from __future__ import annotations
 
-from .devis_apercu import sans_onduleur_du_devis
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+from .devis_apercu import onduleur_du_devis, sans_onduleur_du_devis
+
+#: Lot 69 — le matériel IMPOSÉ par le moteur à la dernière simulation de la pose (``{module, onduleur}`` :
+#: désignations), noté pour la tâche qui relance le moteur : son refus « matériel divergent » nomme les deux.
+_MATERIEL_SIMULE = ContextVar('materiel_simule_par_le_moteur', default=None)
+
+
+@contextmanager
+def noter_materiel_simule():
+    """Lot 69 — le temps du bloc, :func:`simuler_pose` note dans le dictionnaire rendu les désignations du
+    matériel que le moteur lui a imposé (clés ``module`` / ``onduleur``) ; vide quand rien n'a été imposé
+    (la pose a été simulée avec le matériel que lit le calepinage). Hors du bloc, rien n'est noté."""
+    note = {}
+    jeton = _MATERIEL_SIMULE.set(note)
+    try:
+        yield note
+    finally:
+        _MATERIEL_SIMULE.reset(jeton)
+
+
+def _noter_materiel_simule(resolu):
+    note = _MATERIEL_SIMULE.get()
+    if note is None:
+        return
+    note.clear()
+    if resolu is None:  # rien d'imposé : la pose est simulée avec le matériel que lit le calepinage
+        return
+    designations = resolu.get('designations') or {}
+    note.update({role: str(designations.get(role) or '').strip() for role in ('module', 'onduleur')})
 
 
 def _calepinage(company, calepinage_id):
@@ -117,8 +148,16 @@ def simuler_pose(calepinage, *, materiel=None, client=None):
     # rôle non imposé se lit par la conception du lead), le contrôle et la simulation lisent la
     # conception rangée telle quelle (ni péremption, ni relance remise en file pendant la relance).
     with lecture_de_liste():
+        if imposes.get('onduleur_produit') and onduleur_du_devis(calepinage) is not None:
+            # Lot 69 (rejeu 33 : UN onduleur par calepinage, celui que le devis prendra, PARTOUT) —
+            # sans désignation ni devis lié, le calepinage lit l'onduleur que « Générer le devis »
+            # prendrait (« proposé par le calcul ») : l'imposer ici simulait la pose avec celui de la
+            # conception, périmée dès son écriture (« le matériel retenu par le moteur n'est pas celui
+            # que lit le calepinage » sur une pose neuve). La simulation lit celui que l'écran montre.
+            del imposes['onduleur_produit']
         resolu = (resoudre_materiel(calepinage.company, {**entree, **imposes}, calepinage=calepinage)
                   if imposes else None)
+        _noter_materiel_simule(resolu)
         _contexte, _meta, manquants = _manquants(calepinage, materiel=resolu)
         if manquants:
             return {'complete': False, 'manquants': manquants}

@@ -77,7 +77,7 @@ const nombre = (v, decimales = 0) => ou(v, (x) => formatNumber(x, { decimals: de
 const ecart = (v, decimales = 0) => ou(v, (x) => {
   const n = Number(x)
   const texte = formatNumber(Math.abs(n), { decimals: decimales })
-  if (n === 0) return '0'
+  if (!/[1-9]/.test(texte)) return '0'
   return `${n > 0 ? '+' : '−'}${texte}`
 })
 

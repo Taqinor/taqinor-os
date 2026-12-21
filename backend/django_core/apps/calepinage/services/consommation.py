@@ -1075,8 +1075,13 @@ AVIS_FORME_DU_DEVIS = (
     '{etat}).')
 ETAT_OCCUPATION_SUPPOSEE = 'non renseigné, présence supposée — à confirmer'
 AVIS_SAISONS_DES_FACTURES = (
-    'Saisons lues sur les factures : été (juin–septembre) ×{ete}, hiver '
-    '×{hiver} par rapport au jour moyen de l’année.')
+    'Saisons lues sur les factures : été (juin–septembre) × {ete}, hiver '
+    '× {hiver} par rapport au jour moyen de l’année.')
+
+
+def facteur_fr(valeur):
+    """Un facteur de saison à la française : « 1,2 », jamais « 1.2 » (documents imprimés)."""
+    return ('%g' % round(float(valeur), 3)).replace('.', ',')
 
 
 class LeadIntrouvable(LookupError):
@@ -1158,7 +1163,8 @@ def _depuis_profil_mensuel(profil, company, classe):
     saisons = _saisons_des_mois(kwh) or {}
     avertissements.append(AVIS_FORME_UNIFORME)
     if saisons:
-        avertissements.append(AVIS_SAISONS_DES_FACTURES.format(**saisons))
+        avertissements.append(AVIS_SAISONS_DES_FACTURES.format(
+            ete=facteur_fr(saisons['ete']), hiver=facteur_fr(saisons['hiver'])))
     return courbe24, annuel, saisons, avertissements
 
 
@@ -1251,7 +1257,8 @@ def _depuis_factures_mois(corps, company, factures):
     saisons = _saisons_des_mois(valeurs) or {}
     avertissements.append(AVIS_FORME_UNIFORME)
     if saisons:
-        avertissements.append(AVIS_SAISONS_DES_FACTURES.format(**saisons))
+        avertissements.append(AVIS_SAISONS_DES_FACTURES.format(
+            ete=facteur_fr(saisons['ete']), hiver=facteur_fr(saisons['hiver'])))
     return courbe24, annuel, saisons, avertissements, 'facture', mois
 
 
@@ -1394,7 +1401,8 @@ def _depuis_la_conception(lu, lead):
     saisons = _saisons_des_mois(kwh) or {}
     avertissements = [(AVIS_CONSO_DU_RELEVE if releve else AVIS_CONSO_DE_LA_CONCEPTION).format(version=version)]
     if saisons:
-        avertissements.append(AVIS_SAISONS_DES_FACTURES.format(**saisons))
+        avertissements.append(AVIS_SAISONS_DES_FACTURES.format(
+            ete=facteur_fr(saisons['ete']), hiver=facteur_fr(saisons['hiver'])))
     if parts is not None:
         courbe24 = [round(jour_moyen * part, 4) for part in parts]
     else:

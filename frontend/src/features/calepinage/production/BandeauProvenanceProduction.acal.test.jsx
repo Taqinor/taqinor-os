@@ -52,6 +52,16 @@ describe('BandeauProvenanceProduction — écart devis (ACAL105)', () => {
     expect(ecart).toHaveTextContent('écart +3,2 %')
   })
 
+  it('ACAL2150 — un écart à 0,0 % servi sans mention dit « identique », jamais « écart 0,0 % »', async () => {
+    const servi = reponseContrat('calepinage', 'calepinage_resultat', 'exemple_ecart_devis')
+    Object.assign(servi.data.ecart_devis, { ecart_pct: 0, mention: '' })
+    calepinageApi.calepinages.resultat.mockResolvedValue(servi)
+    render(<MemoryRouter><BandeauProvenanceProduction calepinageId={1} /></MemoryRouter>)
+    const ecart = await screen.findByTestId('acal-ecart-devis')
+    expect(ecart).toHaveTextContent('identique à l’étude technique')
+    expect(ecart).not.toHaveTextContent(/écart\s*0,0/)
+  })
+
   it('rien sans ecart_devis', async () => {
     afficherAvec('exemple')
 

@@ -174,7 +174,7 @@ def svg_de_cascade(cascade, *, largeur_mm=LARGEUR_DEFAUT_MM, langue='fr'):
     Lève ``DiagrammeRefuse`` (champ ``cascade``) quand la cascade est absente
     ou vide : un diagramme vide se lirait « aucune perte ».
     """
-    from .rapport import nombre_tel_que_servi
+    from .rapport import pourcentage_fr
 
     etapes = _etapes(cascade)
     if not etapes:
@@ -254,7 +254,7 @@ def svg_de_cascade(cascade, *, largeur_mm=LARGEUR_DEFAUT_MM, langue='fr'):
         pct = etape.get('perte_pct')
         if _est_nombre(pct):
             haut = round(abs(pct) * echelle, 2)
-            texte_pct = '%s %%' % nombre_tel_que_servi(pct, langue)
+            texte_pct = '%s %%' % pourcentage_fr(pct, langue)
             if etape.get('gain'):
                 texte_pct += ' (%s)' % textes['gain']
             morceaux.append(

@@ -1172,7 +1172,32 @@ SIGNE_GARDE_LA_VILLE = ('Ce devis est signé : il garde la production standard '
 
 def controle_un_seul_chiffre(calepinage):
     """ACAL1171 — ``un_seul_chiffre`` : le devis lié imprimera-t-il la
-    production de cette pose ? Jamais bloquant, ne lève pas."""
+    production de cette pose ? Jamais bloquant, ne lève pas.
+
+    Lot 69 (D-ACAL-311) — un seul calcul de batterie : production servie mais
+    brouillon qui n'a pas pu lire la batterie du calepinage → « à régler » (non
+    bloquant) avec la cause servie par ventes. Une production à régler passe
+    d'abord : la batterie se relit à la simulation suivante."""
+    controle = _un_seul_chiffre_production(calepinage)
+    if not isinstance(controle, dict) or controle['etat'] != 'ok':
+        return controle
+    from apps.ventes.selectors_calepinage import refus_batterie_du_devis
+
+    refus = refus_batterie_du_devis(
+        getattr(calepinage.devis, 'pk', None),
+        getattr(calepinage, 'company', None))
+    if not refus:
+        return controle
+    return _controle(
+        'un_seul_chiffre', controle['libelle'], 'a_regler',
+        'Le devis imprimera la production de cette pose, mais pas la '
+        'batterie du calepinage',
+        cause=refus.get('cause') or '',
+        geste='Régler ce qui est indiqué puis relancer la simulation',
+        cible=CIBLE_PRODUCTION)
+
+
+def _un_seul_chiffre_production(calepinage):
     from apps.ventes.selectors_calepinage import production_annoncee_du_devis
 
     if _pompage(calepinage):
@@ -1299,11 +1324,13 @@ def _compatibilite_de_la_pose(calepinage):
     propres = [v for v in refus if v['code'] not in LIGNE_DU_VERDICT]
     noms = list(dict.fromkeys(LIGNE_DU_VERDICT[v['code']] for v in detailles))
     renvoi = ' et '.join('« %s »' % nom for nom in noms)
-    if propres:
-        # Rejeu du 21/12 (ACAL2145 bis) — un refus BLOQUANT porté par une ligne de détail (tension par grand
-        # froid, courant d'entrée) rend le couple incompatible aussi : une seule source du verdict, celle qui
-        # refuse le devis ; jamais « Compatible sous réserve » parce que le seul refus propre est une alerte.
-        bloquants = [v for v in propres if v.get('bloquant')] + [v for v in detailles if v.get('bloquant')]
+    # Rejeu du 21/12 (ACAL2145 bis) — un refus BLOQUANT porté par une ligne de détail (tension par grand
+    # froid, courant d'entrée) rend le couple incompatible aussi : une seule source du verdict, celle qui
+    # refuse le devis ; jamais « Compatible sous réserve » parce que le seul refus propre est une alerte.
+    # Lot 70 (R5, B1) — même quand AUCUN refus propre n'existe : le prédicat est celui de la garde du devis
+    # (``refus_du_couple_sur_la_pose`` : tout refus bloquant de ces verdicts), jamais « Voir … » en information.
+    bloquants = [v for v in propres if v.get('bloquant')] + [v for v in detailles if v.get('bloquant')]
+    if propres or bloquants:
         retenus = bloquants or propres
         raisons = ['Pose relue : ' + ' ; '.join(phrase(v) for v in retenus)]
         if renvoi:

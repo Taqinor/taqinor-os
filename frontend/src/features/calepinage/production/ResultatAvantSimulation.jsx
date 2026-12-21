@@ -218,6 +218,7 @@ export default function ResultatAvantSimulation({
   return (
     <div className="cal-resinc" data-testid="cal-avant-simulation" data-etat={perime ? 'perime' : 'jamais'}>
       <div className="cal-resinc-haut">
+        <div className="cal-resinc-colonne">
         <section className="cal-res-tuile cal-resinc-plafond">
           <h1 className="cal-res-titre cal-resavant-titre" title={perime ? data?.motif || undefined : undefined}
             data-testid="cal-avant-titre">
@@ -232,6 +233,9 @@ export default function ResultatAvantSimulation({
             intervalleMs={intervalleMs} onTermine={onTermine} variante="carte"
             enregistrerAvant={enregistrerAvant} aDesRetouches={aDesRetouches} />
         </section>
+        {/* Maquette v2 : « Ce qui est déjà sûr » en 2 × 2 tuiles sous la carte sombre, dans la colonne de 540 px. */}
+        <CeQuiEstSur data={data} parcours={parcours} calepinageId={calepinageId} />
+        </div>
         <section className="cal-res-carte" data-testid="cal-avant-liste">
           <h2 className="cal-res-titre">Pour un résultat complet</h2>
           {manque.length === 0
@@ -259,7 +263,6 @@ export default function ResultatAvantSimulation({
             )}
         </section>
       </div>
-      <CeQuiEstSur data={data} parcours={parcours} calepinageId={calepinageId} />
     </div>
   )
 }

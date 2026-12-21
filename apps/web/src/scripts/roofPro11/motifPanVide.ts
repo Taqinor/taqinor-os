@@ -5,7 +5,7 @@
 // une mesure absente (`null`) rend sa cause intestable, jamais vraie.
 import { resolveSetbacks, type Panel2Module, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { type PackResult, type PanelGrid } from '../../lib/estimatorBrainV2';
-import { projectRingENU } from '../../lib/roofGrid'; import type { LngLat } from '../../lib/roof'; // ACAL1966 — le contour du pan en mètres
+import { projectRingENU } from '../../lib/roofGrid'; import { SURFACE_TOIT_MAX_M2, surfaceToitRefusee, type LngLat } from '../../lib/roof'; // ACAL1966, ACAL2167 — le contour du pan en mètres
 import { nomDeFace } from './hypotheses'; // ACAL1970 — le nom de la face, vocabulaire partagé
 
 export type CodeMotifPanVide = 'retrait_rive' | 'obstacles' | 'seuil_acces_solaire' | 'module_trop_grand' | 'orientation_nord' | 'inconnue';
@@ -20,6 +20,10 @@ export interface MesuresPanVide {
 export const CLE_MOTIFS_PANS_VIDES = 'motifsPansVides';
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const fr = (v: number, d = 2): string => v.toFixed(d).replace('.', ',');
+
+/** ACAL2167 — un tracé de plus de 10 hectares est REFUSÉ : jamais une surface posable chiffrée, jamais rangé au document. */
+export const MESSAGE_TRACE_TROP_GRAND = `Tracé trop grand : plus de ${SURFACE_TOIT_MAX_M2 / 10_000} hectares — zoomez sur le toit et retracez-le`;
+export const estTraceTropGrand = (m: MotifPanVide | null | undefined): boolean => m?.message === MESSAGE_TRACE_TROP_GRAND;
 
 /** Plus petite largeur (m) d'un contour en mètres : étendue minimale perpendiculaire à ses arêtes. */
 export function largeurMinimaleM(ringENU: readonly [number, number][]): number {
@@ -79,6 +83,7 @@ export function autreSensDe(pack: { portrait: PanelGrid; landscape: PanelGrid },
 /** `autreSens` (lot 13) — lu seulement quand le seuil vide le pan : le sens est choisi AVANT le seuil, la cause dit
  *  donc ce que l'autre sens poserait sous ce même seuil (le choix automatique du sens, lui, ne change pas). */
 export function causeDuPanVide(m: MesuresPanVide, autreSens?: () => AutreSens | undefined): MotifPanVide {
+  if (surfaceToitRefusee(m.aireM2)) return { code: 'inconnue', message: MESSAGE_TRACE_TROP_GRAND, mesures: {} }; // ACAL2167 : aucun chiffre absurde
   const utile = Math.max(0, m.largeurPanM - 2 * (m.retraitM ?? 0));
   const aretes = m.anneauVide ? m.retraitsAretesM ?? [] : [];
   if (aretes.length > 0) {

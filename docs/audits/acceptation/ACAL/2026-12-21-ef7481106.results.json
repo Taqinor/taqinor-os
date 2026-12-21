@@ -13,7 +13,9 @@
   "ACAL1754",
   "ACAL1733",
   "ACAL821",
-  "ACAL2157"
+  "ACAL2157",
+  "ACAL521",
+  "ACAL1272"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -114,6 +116,29 @@
    "taches": [
     "ACAL821",
     "ACAL2157"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-21-ef7481106.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L72.TELEPHONE-TABLETTE",
+   "taches": [
+    "ACAL521",
+    "ACAL1272"
    ],
    "verdict": "PASS",
    "base_verdict": null,

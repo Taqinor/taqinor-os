@@ -5,6 +5,7 @@
   "exemple": {
     "kwc": null,
     "production_kwh_an": null,
+    "production_nature": null,
     "points_a_regler": null,
     "points_a_regler_lu_le": null,
     "points_a_regler_perime": null,

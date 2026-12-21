@@ -91,6 +91,19 @@ describe('EcartMesures (ACAL847)', () => {
     expect(screen.queryByText('Eau')).toBeNull()
   })
 
+  it('un écart qui s’arrondit à zéro s’écrit « 0 % », sans signe plus', async () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_asbuilt_mesures')
+    const consommation = { ...reponse.data.consommation, total_ecart_pct: 0.03,
+      lignes: reponse.data.consommation.lignes.map((l, i) => (i === 0 ? { ...l, ecart_pct: 0.02 } : l)) }
+    calepinageApi.calepinages.ecartMesures.mockResolvedValue({ ...reponse, data: { ...reponse.data, consommation } })
+    rendre()
+    saisirTout(contrat().corps.kwh)
+    fireEvent.click(screen.getByTestId('acal847-comparer'))
+
+    expect((await screen.findByTestId('acal847-total')).textContent).toBe('Écart sur la période : 0 %')
+    expect(screen.getByTestId('acal847-ecart-1').textContent).toBe('0 %')
+  })
+
   it('sans le droit : la mention seule, aucune requête', () => {
     mocks.hasPermission.mockReturnValue(false)
     rendre()

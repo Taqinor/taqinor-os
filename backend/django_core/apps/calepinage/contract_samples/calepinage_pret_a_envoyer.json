@@ -25,7 +25,7 @@
     "kwc_coherent": "ACAL862",
     "obstacle_hors_pan": "ACAL863",
     "pans_vides": "ACAL864",
-    "un_seul_chiffre": "ACAL1171 (lit apps/ventes/selectors_calepinage.py::production_annoncee_du_devis)",
+    "un_seul_chiffre": "ACAL1171 (lit apps/ventes/selectors_calepinage.py::production_annoncee_du_devis ; lot 69 : refus_batterie_du_devis, à régler non bloquant)",
     "compatibilite_equipements": "ACAL906 (panneau ↔ onduleur : verdicts de chaîne de la pose, resultat.electrique.verdicts — un refus porté par une ligne de détail (courant_entree, tension_froid, tension_chaud) y renvoie en information ; pose sans refus propre et devis lié : refus_au_devis de apps/ventes/selectors_calepinage.py::compatibilite_du_materiel ; sans pose chaînée, en micro-onduleurs, et batterie ↔ onduleur : lit apps/ventes/selectors_calepinage.py::compatibilite_du_materiel)"
   },
   "codes_reserves": {

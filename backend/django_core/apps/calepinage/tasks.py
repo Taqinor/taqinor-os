@@ -385,6 +385,22 @@ def _publier_echec(job, calepinage, champ, motif):
     job.marquer_echec(motif or '')
 
 
+def _publier_echec_du_calcul(job, calepinage, champ, motif):
+    """Lot 69 — l'échec d'une simulation ou d'une relance du moteur, publié comme tout échec ET rangé
+    (``simulation_auto.noter_dernier_echec``) : ``GET resultat/`` en redit la cause après un
+    rechargement de page, tant que l'entrée du calcul n'a pas changé. Le balayage et le recalcul de
+    la pose gardent ``_publier_echec`` seul.
+
+    L'ordre compte : l'échec est publié D'ABORD (l'état du job devient terminé), puis rangé. Après la
+    limite douce (170 s) il ne reste que 10 s avant l'arrêt forcé ; le rangement reconstruit tout le
+    contexte d'entrée, et s'il passait avant, un dépassement laisserait le job « en cours » pour toujours.
+    ``noter_dernier_echec`` ne lève jamais : un rangement raté est journalisé, l'état publié ne bouge pas."""
+    from .services import simulation_auto
+
+    _publier_echec(job, calepinage, champ, motif)
+    simulation_auto.noter_dernier_echec(calepinage, champ, motif)
+
+
 @shared_task(name='calepinage.simuler',
              soft_time_limit=LIMITE_DOUCE_SIMULATION_S,
              time_limit=LIMITE_DURE_SIMULATION_S)
@@ -431,7 +447,7 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
 
     motif_livraison = _livraison_de_trop(job)
     if motif_livraison:
-        _publier_echec(job, calepinage, '', motif_livraison)
+        _publier_echec_du_calcul(job, calepinage, '', motif_livraison)
         return {'statut': 'failed', 'motif': motif_livraison}
     job.marquer_progression(5)
     try:
@@ -444,14 +460,13 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
         # ACAL126 — l'échec est STRUCTURÉ comme un succès : la charge du
         # cache porte ``elements[0] = {statut, champ, motif}`` que
         # ``GET moteur/resultat/<job>/`` sert, et l'écran pointe le champ.
-        _publier_echec(job, calepinage, refus.champ or 'simulation',
-                       refus.motif)
+        _publier_echec_du_calcul(job, calepinage, refus.champ or 'simulation', refus.motif)
         return {'statut': 'failed', 'champ': refus.champ}
     except Exception as erreur:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.simuler : calepinage #%s en échec',
                          calepinage_id)
         champ, motif = _echec_inattendu(erreur)  # T4-V1-012
-        _publier_echec(job, calepinage, champ, motif)
+        _publier_echec_du_calcul(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
 
     resume = {
@@ -470,6 +485,8 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
     cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge,
                      timeout=DUREE_CACHE_S)
     job.marquer_termine(cle_job(job.pk, calepinage.pk))
+    from .services.simulation_auto import oublier_dernier_echec
+    oublier_dernier_echec(job.company_id, calepinage.pk)  # lot 69 : un calcul réussi efface la cause d'avant
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
@@ -504,6 +521,19 @@ MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'a pas pu être mise à jou
 #: Lot 66 / relance — champ À LUI (jamais ``simulation``, partagé par d'autres refus) : l'écran y met le geste
 #: « Reprendre le matériel du devis et relancer » (``PanneauProduction.jsx::BoutonCalculer``).
 CHAMP_POSE_NON_SIMULEE = 'simulation.materiel'
+#: Lot 69 — le même refus SANS devis lié : il n'y a pas de matériel du devis à reprendre, l'écran n'offre donc
+#: pas « Reprendre le matériel du devis et relancer » ; le champ ``plans`` y met « Ouvrir le matériel électrique »
+#: (``suiviSimulation.js::CIBLES_HORS_REGLAGES``), le geste qui fixe le matériel, sans « Réessayer » qui boucle.
+CHAMP_MATERIEL_SANS_DEVIS = 'plans'
+#: Lot 69 (D-ACAL-228) — le refus « matériel divergent » nomme les DEUX matériels comparés : celui avec lequel
+#: le moteur a simulé la pose, et celui que le calepinage lit à l'étape Électrique ; puis le geste.
+MOTIF_MATERIEL_DIVERGENT = ("La simulation de la pose n'a pas pu être mise à jour : le moteur l'a simulée avec "
+                            "%s, alors que le calepinage lit %s à l'étape Électrique (matériel électrique). "
+                            "La simulation affichée reste celle d'avant. %s")
+GESTE_MATERIEL_AVEC_DEVIS = ("Reprenez le matériel du devis et relancez, ou désignez le module et l'onduleur "
+                             "à l'étape Électrique puis relancez la simulation.")
+GESTE_MATERIEL_SANS_DEVIS = ("Désignez le module et l'onduleur à l'étape Électrique pour les fixer, "
+                             "puis relancez la simulation.")
 #: Lot 22 (simulation 534, R1) — la relance a fini sans qu'AUCUNE simulation soit rangée, sans
 #: manque ni refus nommé : jamais « terminé / déjà calculé » sur une simulation qui n'existe pas.
 MOTIF_POSE_JAMAIS_SIMULEE = ("La pose n'a pas été simulée : le moteur a recalculé la conception sans lire "
@@ -578,7 +608,36 @@ def _echec_passager(etat):
     return True
 
 
-def _refus_de_la_pose(calepinage, relance, etat, entete):
+def _materiel_en_mots(designations, a_defaut):
+    """« le module « A » et l'onduleur « B » » (les rôles nommés seulement), ``a_defaut`` sans aucun."""
+    designations = designations or {}
+    morceaux = [('le module « %s »' % designations['module']) if designations.get('module') else '',
+                ("l'onduleur « %s »" % designations['onduleur']) if designations.get('onduleur') else '']
+    return ' et '.join(m for m in morceaux if m) or a_defaut
+
+
+def _designations_lues(calepinage):
+    """Les désignations du matériel que lit le calepinage (celles que sert ``GET resultat/``)."""
+    from .services.devis_retenu import lecture_de_liste
+    from .services.electrique import entree_stockee, resoudre_materiel
+
+    with lecture_de_liste():
+        resolu = resoudre_materiel(calepinage.company, entree_stockee(calepinage) or {}, calepinage=calepinage)
+    return (resolu or {}).get('designations') or {}
+
+
+def _refus_materiel_divergent(calepinage, materiel_moteur):
+    """Lot 69 (D-ACAL-228) — ``(champ, motif)`` du refus « matériel divergent » : la phrase nomme le matériel
+    simulé par le moteur et celui que lit le calepinage ; avec un devis lié, le champ à lui (l'écran offre
+    « Reprendre le matériel du devis et relancer ») ; sans devis, :data:`CHAMP_MATERIEL_SANS_DEVIS`."""
+    simule = _materiel_en_mots(materiel_moteur, "un matériel qu'il n'a pas nommé")
+    lu = _materiel_en_mots(_designations_lues(calepinage), 'aucun matériel désigné')
+    if getattr(calepinage, 'devis_id', None):
+        return CHAMP_POSE_NON_SIMULEE, MOTIF_MATERIEL_DIVERGENT % (simule, lu, GESTE_MATERIEL_AVEC_DEVIS)
+    return CHAMP_MATERIEL_SANS_DEVIS, MOTIF_MATERIEL_DIVERGENT % (simule, lu, GESTE_MATERIEL_SANS_DEVIS)
+
+
+def _refus_de_la_pose(calepinage, relance, etat, entete, materiel_moteur=None):
     """Lot 22 (simulation 534) — ``(champ, motif)`` NOMMÉ quand la relance n'a pas laissé une
     simulation à jour, ``None`` sinon. Le moteur (``moteur._base_de_la_pose``) garde la
     production de la ville sur un refus de la pose : la tâche lit ce refus dans l'``etat`` du
@@ -622,7 +681,7 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
     refus_moteur = _refus_du_moteur(relance)
     if refus_moteur is not None:
         return refus_moteur['champ'], refus_moteur['motif']
-    return ((CHAMP_POSE_NON_SIMULEE, MOTIF_POSE_NON_SIMULEE) if simulee
+    return (_refus_materiel_divergent(calepinage, materiel_moteur) if simulee
             else ('simulation', MOTIF_POSE_JAMAIS_SIMULEE))
 
 
@@ -641,6 +700,7 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     from .models import Calepinage
     from .services.chaine_pertes import MeteoIndecise
     from .services.layout import porte_de_la_tache_qui_simule, relancer_le_moteur
+    from .services.pose_pour_moteur import noter_materiel_simule
     from .services.simulation import CLE_SIMULATION, SimulationRefusee
 
     if job_id is None and reprise:  # R27-1 — la reprise automatique : aucun job, aucun auteur
@@ -657,7 +717,7 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         return {'statut': 'failed', 'motif': 'calepinage introuvable'}
     motif_livraison = _livraison_de_trop(job)
     if motif_livraison:
-        _publier_echec(job, calepinage, '', motif_livraison)
+        _publier_echec_du_calcul(job, calepinage, '', motif_livraison)
         return {'statut': 'failed', 'motif': motif_livraison}
     job.marquer_progression(5)
     entete_avant = _entete_de_simulation(calepinage, CLE_SIMULATION)
@@ -665,7 +725,7 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         # Lot 22 (simulation 534) — comme son jumeau ``receivers.executer_relance`` : la tâche
         # SIMULE la pose (porte de la vente) ; sans ce contexte la porte de la pose levait
         # ``SimulationEnCours`` et le bouton finissait sur « erreur inattendue ».
-        with transaction.atomic(), porte.contexte() as etat:
+        with transaction.atomic(), porte.contexte() as etat, noter_materiel_simule() as materiel_moteur:
             relance = relancer_le_moteur(calepinage, user=job.user)
             if _simulee_avant_la_conception(calepinage, relance, etat):
                 relance = relancer_le_moteur(calepinage, user=job.user)
@@ -682,28 +742,36 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         return {'statut': 'failed', 'champ': '', 'motif': porte.message_en_cours}
     except (SimulationRefusee, MeteoIndecise) as refus_nomme:  # jumeau de simuler_calepinage
         champ = refus_nomme.champ or 'simulation'
-        _publier_echec(job, calepinage, champ, refus_nomme.motif)
+        _publier_echec_du_calcul(job, calepinage, champ, refus_nomme.motif)
         return {'statut': 'failed', 'champ': champ, 'motif': refus_nomme.motif}
     except Exception as erreur:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.relancer_moteur : calepinage #%s en échec', calepinage_id)
         champ, motif = _echec_inattendu(erreur)
-        _publier_echec(job, calepinage, champ, motif)
+        _publier_echec_du_calcul(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
-    refus = getattr(relance, 'refus', None)
-    if refus:
-        # Lot 22 — la phrase du refus, jamais son ``code`` technique à l'écran.
-        motif = MOTIF_RELANCE_REFUSEE % (refus.get('message') or MOTIF_REFUS_SANS_PHRASE)
-        _publier_echec(job, calepinage, refus.get('champ') or 'conception', motif)
-        return {'statut': 'failed', 'motif': motif}
-    calepinage.refresh_from_db(fields=['resultat'])
-    entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
-    echec_de_la_pose = _refus_de_la_pose(calepinage, relance, etat, entete)
-    if echec_de_la_pose is not None:
-        champ, motif = echec_de_la_pose
-        _publier_echec(job, calepinage, champ, motif)
+    try:
+        # Lot 69 — le verdict lit encore la pose et le matériel (lecture lourde, limite douce possible) :
+        # une erreur ICI laissait le job « en cours » à 5 % pour toujours. Elle finit en échec, motif dit.
+        refus = getattr(relance, 'refus', None)
+        if refus:
+            # Lot 22 — la phrase du refus, jamais son ``code`` technique à l'écran.
+            motif = MOTIF_RELANCE_REFUSEE % (refus.get('message') or MOTIF_REFUS_SANS_PHRASE)
+            _publier_echec_du_calcul(job, calepinage, refus.get('champ') or 'conception', motif)
+            return {'statut': 'failed', 'motif': motif}
+        calepinage.refresh_from_db(fields=['resultat'])
+        entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
+        echec_de_la_pose = _refus_de_la_pose(calepinage, relance, etat, entete, materiel_moteur=materiel_moteur)
+        if echec_de_la_pose is not None:
+            champ, motif = echec_de_la_pose
+            _publier_echec_du_calcul(job, calepinage, champ, motif)
+            return {'statut': 'failed', 'champ': champ, 'motif': motif}
+        _publier_succes(job, calepinage, nature, entete_avant, entete,
+                        conception_refusee=_refus_du_moteur(relance, sans_lead=not calepinage.lead_id))
+    except Exception as erreur:  # l'issue est publiée, pas avalée
+        logger.exception('calepinage.relancer_moteur : verdict du calepinage #%s en échec', calepinage_id)
+        champ, motif = _echec_inattendu(erreur)
+        _publier_echec_du_calcul(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
-    _publier_succes(job, calepinage, nature, entete_avant, entete,
-                    conception_refusee=_refus_du_moteur(relance, sans_lead=not calepinage.lead_id))
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
@@ -770,6 +838,8 @@ def _publier_succes(job, calepinage, nature, entete_avant, entete, conception_re
               'resultat': resume}
     cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge, timeout=DUREE_CACHE_S)
     job.marquer_termine(cle_job(job.pk, calepinage.pk))
+    from .services.simulation_auto import oublier_dernier_echec
+    oublier_dernier_echec(job.company_id, calepinage.pk)  # lot 69 : un calcul réussi efface la cause d'avant
     return recalcule
 
 

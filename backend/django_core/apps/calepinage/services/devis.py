@@ -587,15 +587,22 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
     choix = _choix_de_generation(confirmer_taille, rattacher_devis,
                                  creer_autre_devis)
     _attendre_la_pose_simulee(calepinage, user)  # ACAL1239
-    devis, cree = _generer(calepinage, layout, company, lead, client,
-                           montants, user=user, journal=journal, choix=choix)
-    if couple is not None:
-        from core import passe_outre
+    from django.db import transaction
 
-        passe_outre.tracer(devis, GESTE_COUPLE_PASSE_OUTRE % couple, user=user)
-    if cree or choix.get('rattache'):
-        _annoncer_conception(devis, user)
-    servi = _consigner_et_servir(calepinage, garde, user=user)
+    # Lot 69 (version2-fin) — ordre des écritures : (1) verrou du calepinage (borné, sinon 409 sans rien
+    # écrire), (2) devis, lignes et lien, (3) trace du passe-outre, (4) dérogation électrique consignée ;
+    # l'annonce de la conception part au COMMIT (``on_commit``). UNE transaction : un échec à n'importe quelle
+    # étape défait tout, jamais un devis à moitié créé (devis sans lien, lien sans trace).
+    with transaction.atomic():
+        devis, cree = _generer(calepinage, layout, company, lead, client,
+                               montants, user=user, journal=journal, choix=choix)
+        if couple is not None:
+            from core import passe_outre
+
+            passe_outre.tracer(devis, GESTE_COUPLE_PASSE_OUTRE % couple, user=user)
+        if cree or choix.get('rattache'):
+            _annoncer_conception(devis, user)
+        servi = _consigner_et_servir(calepinage, garde, user=user)
     if journal is not None:
         journal['electrique'] = servi
         # ACON28 — une conception REFUSÉE à l'approbation se DIT au devis.
@@ -999,13 +1006,84 @@ def _generer(calepinage, layout, company, lead, client, montants, *, user,
     # générations concurrentes se sérialisent ; la seconde relit le lien posé
     # par la première (dédup) au lieu de créer un second devis.
     with transaction.atomic():
-        from ..models import Calepinage
-
-        Calepinage.objects.select_for_update().filter(pk=calepinage.pk).exists()
+        # Lot 69 (version2-fin) — attente BORNÉE : une simulation qui tient le calepinage ⇒ 409 en clair.
+        _prendre_le_calepinage_pour_generer(calepinage)
         calepinage.refresh_from_db(fields=['devis'])
         return _generer_sous_verrou(calepinage, layout, company, lead, client,
                                     montants, empreinte, user=user,
                                     journal=journal, choix=choix)
+
+
+#: Lot 69 (version2-fin) — ``generer-devis`` rendait un 500 (request 618feb…) : l'instruction attendait le
+#: verrou du calepinage, tenu par une simulation, jusqu'au délai de 30 s (``core/db_guards.py``). L'attente
+#: est BORNÉE : assez pour qu'une seconde génération concurrente (double clic, ACON46) attende la première
+#: et rende la dédup, jamais jusqu'au délai de l'instruction. Au-delà : 409 ``calepinage_occupe``, rien écrit.
+CODE_CALEPINAGE_OCCUPE = 'calepinage_occupe'
+MESSAGE_GENERATION_OCCUPEE = ("Une simulation est en cours sur ce calepinage : le devis n'a pas été créé et rien "
+                              "n'a été écrit. Réessayez dans un instant.")
+ATTENTE_VERROU_GENERATION = '10s'
+#: Codes PostgreSQL d'une attente de verrou : verrou non obtenu, interblocage, instruction annulée par son délai.
+CODES_ATTENTE_DE_VERROU = frozenset({'55P03', '40P01', '57014'})
+
+
+def _attente_de_verrou(erreur):
+    """Vrai quand l'``OperationalError`` est une attente de verrou (code PostgreSQL du pilote, ``__cause__``)."""
+    return getattr(getattr(erreur, '__cause__', None), 'pgcode', None) in CODES_ATTENTE_DE_VERROU
+
+
+def _verrouiller_le_calepinage(calepinage):
+    """La ligne du calepinage prise ``FOR UPDATE`` (PostgreSQL : attente bornée à ``ATTENTE_VERROU_GENERATION``,
+    puis le délai d'avant rétabli pour la suite de la transaction)."""
+    from django.db import connection
+
+    from ..models import Calepinage
+
+    postgres = connection.vendor == 'postgresql'
+    avant = None
+    if postgres:
+        with connection.cursor() as curseur:
+            curseur.execute("SELECT current_setting('lock_timeout')")
+            avant = curseur.fetchone()[0]
+            curseur.execute("SELECT set_config('lock_timeout', %s, true)", [ATTENTE_VERROU_GENERATION])
+    list(Calepinage.objects.select_for_update().filter(pk=calepinage.pk).values_list('pk', flat=True))
+    if postgres:
+        with connection.cursor() as curseur:
+            curseur.execute("SELECT set_config('lock_timeout', %s, true)", [avant])
+
+
+def _prendre_le_calepinage_pour_generer(calepinage):
+    """ACON46 + lot 69 — le verrou de ligne de la génération, dans un point de sauvegarde : occupé au-delà de
+    l'attente bornée ⇒ ``DevisRefuse`` 409 ``calepinage_occupe`` (rien n'est écrit) ; toute autre erreur remonte.
+    À appeler DANS la transaction de la génération (le verrou tient jusqu'à son commit)."""
+    from django.db import OperationalError, transaction
+
+    try:
+        with transaction.atomic():  # point de sauvegarde : le refus du verrou ne casse pas la transaction
+            _verrouiller_le_calepinage(calepinage)
+    except OperationalError as erreur:
+        if not _attente_de_verrou(erreur):
+            raise
+        logger.warning('generer-devis : calepinage %s occupé (%s), 409 calepinage_occupe',
+                       calepinage.pk, type(erreur.__cause__).__name__)
+        raise DevisRefuse(MESSAGE_GENERATION_OCCUPEE, champ='calepinage', statut=409,
+                          donnees={'detail': MESSAGE_GENERATION_OCCUPEE,
+                                   'code': CODE_CALEPINAGE_OCCUPE}) from None
+
+
+#: Lot 69 (version2-fin, tâche 3) — la phrase d'une attente de verrou qui remonte jusqu'à la vue (``sync-devis``,
+#: ``generer-devis``) : l'opération n'a pas abouti, on réessaie ; rien n'est affirmé de plus.
+MESSAGE_CALEPINAGE_OCCUPE = ("Une simulation est en cours sur ce calepinage : l'opération n'a pas abouti. "
+                             "Réessayez dans un instant.")
+
+
+def refus_calepinage_occupe(erreur, *, geste):
+    """Le refus 409 ``calepinage_occupe`` d'une ``OperationalError`` d'attente de verrou ou d'interblocage reçue par
+    la vue ; toute autre erreur de base est RELEVÉE telle quelle (jamais avalée, jamais déguisée en « occupé »)."""
+    if not _attente_de_verrou(erreur):
+        raise erreur
+    logger.warning('%s : calepinage occupé (%s), 409 calepinage_occupe', geste, type(erreur.__cause__).__name__)
+    return DevisRefuse(MESSAGE_CALEPINAGE_OCCUPE, champ='calepinage', statut=409,
+                       donnees={'detail': MESSAGE_CALEPINAGE_OCCUPE, 'code': CODE_CALEPINAGE_OCCUPE})
 
 
 def _generer_sous_verrou(calepinage, layout, company, lead, client, montants,
@@ -1255,7 +1333,8 @@ def _couple_incompatible(calepinage):
     Critique lot 69, point 5 — le couple est jugé sur la pose RÉELLE : aucun panneau posé lu ⇒ aucun
     refus ; chaînes conçues qui jugent ce couple (``refus_du_couple_sur_la_pose``) sans refus bloquant ⇒
     aucun refus (une petite pose sur un grand onduleur compatible passe). Le verdict de ventes ne refuse
-    seul que quand la pose ne juge pas encore le couple (chaînes non conçues)."""
+    seul que quand la pose ne juge pas encore le couple (chaînes non conçues) ; un refus bloquant de la pose
+    refuse quel que soit ce verdict (lot 70, R5)."""
     from apps.stock.selectors import get_produit_scoped
 
     from .electrique import entree_stockee, resoudre_materiel
@@ -1269,21 +1348,32 @@ def _couple_incompatible(calepinage):
     try:
         module = resoudre_materiel(company, entree_stockee(calepinage),
                                    calepinage=calepinage)['produits'].get('module')
-        if module in (None, ''):
-            return None
-        verdict = compatibilite_du_materiel(module, designe['produit_id'], company)['panneau_onduleur']
-    except Exception:  # noqa: BLE001 — un verdict illisible ne fabrique pas de refus
-        logger.warning('Lot 69 : verdict du couple illisible (calepinage %s).',
+    except Exception:  # noqa: BLE001 — un matériel illisible ne fabrique pas de refus
+        logger.warning('Lot 69 : panneau du couple illisible (calepinage %s).',
                        getattr(calepinage, 'pk', None), exc_info=True)
         return None
-    if (verdict or {}).get('statut') != 'incompatible':
+    if module in (None, ''):
         return None
     pose = cablage_de_la_pose(company, calepinage.pk)
     if not (pose or {}).get('nb_panneaux'):
         return None
+    # Lot 70 (R5, cohérence des trois juges) — la pose juge D'ABORD, comme « Prêt à envoyer ? » et la remise à
+    # jour du devis : un refus bloquant de la pose refuse le couple même quand le balayage de ventes le dit
+    # « sous réserve » (sinon il ne restait que la dérogation électrique, ouverte à tout rôle) ; aucun refus
+    # de la pose ⇒ aucun refus. Le verdict de ventes ne décide seul que quand la pose ne juge pas (``None``).
     refus_pose = refus_du_couple_sur_la_pose(company, calepinage.pk, module, designe['produit_id'])
     if refus_pose == []:
         return None
+    verdict = None
+    if not refus_pose:
+        try:
+            verdict = compatibilite_du_materiel(module, designe['produit_id'], company)['panneau_onduleur']
+        except Exception:  # noqa: BLE001 — un verdict illisible ne fabrique pas de refus
+            logger.warning('Lot 69 : verdict du couple illisible (calepinage %s).',
+                           getattr(calepinage, 'pk', None), exc_info=True)
+            return None
+        if (verdict or {}).get('statut') != 'incompatible':
+            return None
 
     def nom(identifiant):
         produit = get_produit_scoped(company, identifiant)
@@ -1291,7 +1381,7 @@ def _couple_incompatible(calepinage):
 
     # Rejeu du 21/12 (ACAL2145) — la pose juge le couple : ses chiffres (ceux de l'étape Électrique), jamais ceux
     # de la configuration supposée par le balayage de ventes.
-    raisons = [str(r).rstrip(' .') for r in (refus_pose or verdict.get('raisons') or ()) if r]
+    raisons = [str(r).rstrip(' .') for r in (refus_pose or (verdict or {}).get('raisons') or ()) if r]
     return {'panneau': nom(module), 'onduleur': nom(designe['produit_id']),
             'raison': ' ; '.join(raisons) or 'aucune configuration de chaînes ne passe'}
 
@@ -1682,7 +1772,8 @@ def resynchroniser_devis(calepinage, *, user=None,
         try:
             with transaction.atomic():
                 v2 = _version_suivante(calepinage, variante, devis, user)
-                resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations)
+                resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations,
+                                               forcer_etudes=True)
                 if resultat.get('inchange'):
                     transaction.set_rollback(True)
         except DevisRefuse:
@@ -1824,8 +1915,12 @@ def annonce_de_version(v1, version, lit, geste):
         "le devis envoyé ne change pas.")}
 
 
-def _resynchroniser_sur(calepinage, variante, devis, layout, user, designations):
-    """La resynchronisation de ventes jouée sur ``devis`` ; son refus traduit en 409 du pont."""
+def _resynchroniser_sur(calepinage, variante, devis, layout, user, designations, forcer_etudes=False):
+    """La resynchronisation de ventes jouée sur ``devis`` ; son refus traduit en 409 du pont.
+
+    Lot 69 (version2-duree) — ``forcer_etudes`` : la V+1 d'un devis envoyé reçoit ses études UNE fois,
+    forcées, dans la transaction de la création (plus de second calcul au commit de la révision).
+    """
     from apps.ventes.services import SyncLayoutError, resynchroniser_conception
 
     try:
@@ -1843,7 +1938,8 @@ def _resynchroniser_sur(calepinage, variante, devis, layout, user, designations)
             roof_image=None if variante is not None else (
                 getattr(calepinage, 'roof_image', None) or None),
             # D-ACAL-148 / 159 — la MÊME décision que « Générer le devis » (ventes la juge).
-            designations=designations)
+            designations=designations,
+            **({'forcer_etudes': True} if forcer_etudes else {}))
     except SyncLayoutError as refus:
         raise _refus_de_resynchro(calepinage, devis, refus) from refus
     return dict(resultat or {})

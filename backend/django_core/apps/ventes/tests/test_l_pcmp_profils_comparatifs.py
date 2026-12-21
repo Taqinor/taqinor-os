@@ -14,7 +14,7 @@ import copy
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
@@ -293,3 +293,38 @@ class PayloadPublicTests(_PcmpBase):
         self.assertNotEqual(confiance['note'], standard['note'])
         self.assertNotIn('heure par heure', standard['note'])
         self.assertEqual(confiance['profils'], standard['profils'])
+
+
+class TauxAuCompteurDesProfilsTest(SimpleTestCase):
+    """R1 (lot 69, D-ACAL-311) — le profil réel lit le calepinage (production livrée) ; les
+    autres profils prennent la même définition du taux « avec », sans rien changer d'autre."""
+
+    def test_r1_autres_profils_au_compteur_profil_reel_intact(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes import profils_comparatifs as pc
+        from apps.ventes.horaire.batterie_servie import CLE_BLOC, aligner_bloc, taux_au_compteur
+        from apps.ventes.tests.test_etude_horaire import BatterieCalculUniqueTest as Cas
+
+        moteur, servi, _ = Cas._cas('hiver_court')
+        moteur = dict(moteur, rendement_batterie=0.9)
+        bilan, _ = Cas()._bilan(servi, moteur)
+        aligne, _ = aligner_bloc(moteur, bilan, tranches=None, charges_fixes_mad=None)
+        self.assertIn(CLE_BLOC, aligne)
+        reel = OCCUPATIONS_COMPAREES[0]
+        devis = SimpleNamespace(mode_installation='residentiel', company=object(), reference='x',
+                                etude_params={'etude_horaire': aligne, 'dimensionnement': {}})
+        with mock.patch.object(pc, '_kwc_du_devis', return_value=5.0), \
+                mock.patch('apps.ventes.horaire.batterie_lignes.capacite_batterie_du_devis', return_value=9.0), \
+                mock.patch.object(pc, 'occupation_du_devis', return_value=(reel, 'test')), \
+                mock.patch('apps.ventes.etude_horaire.etude_horaire_pour_devis', return_value=moteur), \
+                mock.patch.object(pc, '_dimensionnement_variante', return_value=None), \
+                mock.patch.object(pc, '_optimal_du_dimensionnement', return_value=None):
+            profils = {p['occupation']: p for p in pc._calculer_profils_comparatifs(devis)['profils']}
+        self.assertEqual(profils[reel]['taux_autoconso_avec'], aligne['annuel']['taux_autoconso_avec'])
+        attendu = taux_au_compteur(moteur['annuel'], 0.9)
+        for occupation in OCCUPATIONS_COMPAREES[1:]:
+            self.assertEqual(profils[occupation]['taux_autoconso_avec'], attendu['taux_autoconso_avec'])
+            self.assertEqual(profils[occupation]['economie_avec_mad'], moteur['annuel']['economie_avec_mad'])
+            self.assertEqual(profils[occupation]['couverture_avec'], moteur['annuel']['couverture_avec'])

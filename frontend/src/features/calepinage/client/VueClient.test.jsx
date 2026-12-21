@@ -841,9 +841,55 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
     const conception = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
     expect(couverture({ ...SIMULE, conception }).valeur).toBe(PART_SIMULEE)
     expect(couverture({ ...SIMULE, conception: { ...conception, puissance_kwc: 21.6 } })).toBeUndefined()
-    // sans simulation à jour, le même état que l'étape Panneaux : la part de la conception, tue quand la simulation la dit non calculée
-    expect(couverture(PERIME).valeur).toBe(`${CONCEPTION.couverture_pct.valeur} %`)
+    // Lot 69 (D-ACAL-310) — sans simulation à jour : jamais simulée ⇒ la part de la conception (devis SANS batterie : la grandeur
+    // que la simulation sert), tue quand la simulation la dit non calculée ; périmée ⇒ aucune part, jamais celle d'avant.
+    expect(CONCEPTION.economie_annee1_mad.option).toBe('sans_batterie')
+    expect(couverture(JAMAIS).valeur).toBe(`${CONCEPTION.couverture_pct.valeur} %`)
+    expect(couverture({ ...JAMAIS, autoconsommation: SANS_COURBE.autoconsommation })).toBeUndefined()
+    expect(couverture(PERIME)).toBeUndefined()
     expect(couverture({ ...SANS_COURBE, simulation_perimee: true })).toBeUndefined()
+  })
+
+  /* Lot 69 (D-ACAL-310) — UNE règle d'ordre, deux écrans : la page hôte relaie à l'outil ce que `partDeLaConsommation` dit (même
+     chaîne que `ToitureDesign.jsx`), l'outil le peint (`couvertureServie`, arrondi de la carte), la vue client le lit. Même jeu
+     (exemples du contrat ; la part simulée de 53 % et la conception à 100 % avec batterie dérivées en ne changeant que ces clés). */
+  it('lot 69 — conception 100 % avec batterie + simulation 53 % ⇒ partout 53 % ; sans simulation : « — » et « simulation à lancer »', async () => {
+    const helpers = await import('./vueClient.helpers')
+    const moteur = await helpers.chargerMoteur()
+    const { chiffrageAvecSimulation, consommationFraiche, p50Frais } = await import('../atelier/simulationFraiche')
+    const { couvertureServie } = await import('@roofpro/affichageErp')
+    const document = { zones: [ZONE_POSE] }
+    const AVEC = { ...CONCEPTION, couverture_pct: { ...CONCEPTION.couverture_pct, valeur: 100 },
+      economie_annee1_mad: { ...CONCEPTION.economie_annee1_mad, option: 'avec_batterie' } }
+    const SIM53 = { ...SIMULE, autoconsommation: { ...SIMULE.autoconsommation, taux_couverture: 0.53 } }
+    const relais = (resultat, chiffrage) => {
+      const kwc = resultat?.pose?.kwc ?? null
+      const part = helpers.partDeLaConsommation(resultat, chiffrage, moteur, kwc)
+      return chiffrageAvecSimulation(chiffrage, p50Frais(resultat), null, kwc, null, {
+        couverture: part.source === 'simulation' ? part.taux : null, consommation: consommationFraiche(resultat),
+        conceptionDite: part.source === 'conception' && part.taux != null, repondu: resultat != null })
+    }
+    const outil = (resultat, chiffrage) => {
+      const pct = couvertureServie(relais(resultat, chiffrage), SIMULE.pose.kwc)
+      return pct == null ? '—' : `${Math.round(pct)} %`
+    }
+    const vue = (resultat, chiffrage) => helpers.tuilesClient(document, resultat, chiffrage, moteur).find((t) => t.cle === 'couverture')
+    expect(outil(SIM53, AVEC)).toBe('53 %')
+    expect(vue(SIM53, AVEC).valeur).toBe('53 %')
+    for (const c of [CONCEPTION, AVEC]) {
+      expect(outil(SIMULE, c)).toBe(PART_SIMULEE)
+      expect(vue(SIMULE, c).valeur).toBe(PART_SIMULEE)
+    }
+    // jamais simulée, devis sans batterie : la part de la conception des deux côtés
+    expect(outil(JAMAIS, CONCEPTION)).toBe(`${CONCEPTION.couverture_pct.valeur} %`)
+    expect(vue(JAMAIS, CONCEPTION).valeur).toBe(`${CONCEPTION.couverture_pct.valeur} %`)
+    // jamais simulée, devis avec batterie : autre grandeur ⇒ « — » à l'outil, « — » et « simulation à lancer » devant le client
+    expect(outil(JAMAIS, AVEC)).toBe('—')
+    expect(vue(JAMAIS, AVEC)).toEqual(expect.objectContaining({ valeur: '—', libelle: helpers.PART_A_SIMULER }))
+    // périmée ⇒ aucune part ; `resultat/` sans réponse ⇒ « — » à l'outil
+    expect(outil(PERIME, CONCEPTION)).toBe('—')
+    expect(vue(PERIME, CONCEPTION)).toBeUndefined()
+    expect(outil(null, CONCEPTION)).toBe('—')
   })
 
   it('à l’écran : la part de la simulation ; le cas du rejeu (aucune courbe horaire) n’affiche aucune part', async () => {
@@ -1314,5 +1360,26 @@ describe('R5D-N1 — vue client en paysage court', () => {
       expect(valeur('.cal-client-corps', 'grid-column')).toBe('2')
       expect(valeur('.cal-tel-pied', 'grid-row')).toBe('2')
     } finally { source.remove(); hote.remove() }
+  })
+})
+
+describe('lot 69 : le décor de la vue client n\u2019est jamais masqué en ligne', () => {
+  it('le décor est rendu sans attribut hidden ni display en ligne, avec ses quatre pièces (la règle de feuille est jugée par themeAtelier.test.mjs)', async () => {
+    const { default: DecorClient } = await import('./DecorClient')
+    render(<div className="cal-coque-scene"><DecorClient /></div>)
+    const ciel = screen.getByTestId('client-ciel')
+    expect(ciel).not.toHaveAttribute('hidden')
+    expect(ciel.style.display).toBe('')
+    expect(within(ciel).getByTestId('client-decor-soleil')).toBeInTheDocument()
+  })
+})
+
+describe('lot 69 : la grande valeur de la vue client garde son séparateur de milliers', () => {
+  it('11531 s\u2019écrit « 11 531 » (espace insécable), 950 reste 950, la valeur ne perd aucun chiffre', async () => {
+    const { nombreGrand } = await import('./vueClient.helpers')
+    expect(nombreGrand(11531)).toBe('11\u00a0531')
+    expect(nombreGrand(950)).toBe('950')
+    expect(nombreGrand(1234567)).toBe('1\u00a0234\u00a0567')
+    expect(nombreGrand(11531)).not.toBe('11531')
   })
 })

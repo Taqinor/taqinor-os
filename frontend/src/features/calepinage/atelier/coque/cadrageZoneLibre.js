@@ -32,7 +32,7 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
   }
   // ACAL1824 / R42-16 — au téléphone (rail en barre du bas) la pastille s'empile sur la barre d'outils (56-coque-responsive.css).
   const pastilleSurBarre = Boolean(rail && rail.width > rail.height && barreOutils?.height > 0)
-  if (rail) piecesSurCarte(racine, carte, marges, pastilleSurBarre)
+  if (rail) piecesSurCarte(racine, carte, marges, pastilleSurBarre, rail.height > rail.width)
   marges.droite = Math.max(marges.droite, colonneDeLaPile(racine, carte))
   garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
   garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
@@ -107,19 +107,26 @@ function garderUneZoneLibre(marges, a, b, taille, minimum = ZONE_LIBRE_MIN_PX) {
 const PIECES_SUR_CARTE = '.cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille), .cal-coque-statut, '
   + '.cal-carte-soleil .cal-pan-legende, .cal-carte-soleil .cal-pan-lecteur, .cal-carte-soleil .cal-soleil-puce, .cal-coque-sur-carte .cal-toit-bulle'
 const ECART_PIECE_PX = 8
+/* Lot 69 (recouvrements, 1 180 × 820) — au bureau et à la tablette la barre de connexion (« Raccorder automatiquement · Modifier une
+   chaîne · Placer l'onduleur · Annuler ») est posée SUR le bas de la carte : le toit cadré passait dessous. Elle compte dans la marge
+   basse, comme les autres pièces (même mécanisme que la pastille de chaîne). Au téléphone le placement des pièces s'en charge. */
+const BARRE_SUR_CARTE = '.cal-coque-sur-carte .cel-barre'
+/* ACAL1830 — les pastilles « Chaîne n » (sprites posés au nord du champ) montent sous le bandeau « Chaînes | Onduleur | Câble » : quand la
+   légende des chaînes est là, la marge haute garde la place d'une pastille (≈ 43 px + écart) sous le bandeau. */
+export const RESERVE_PASTILLE_CHAINE_PX = 56
 /* ACAL1824 (rejeu P14, 390 × 664, calepinage 1980) — au téléphone, à l'étape Toit, la pastille est posée SUR la barre d'outils :
    elle appartient au bas (marge basse = tiroir + barre + pastille + écarts), même quand une carte courte (bandeau d'alerte) met
    son milieu dans la moitié haute — comptée en haut, elle laissait le toit se cadrer sous elle et sous la barre (y 455-471). */
-function piecesSurCarte(racine, carte, marges, pastilleSurBarre = false) {
+function piecesSurCarte(racine, carte, marges, pastilleSurBarre = false, barreCouvre = false) {
   const milieu = (carte.top + carte.bottom) / 2
-  for (const el of racine.querySelectorAll(PIECES_SUR_CARTE)) {
+  for (const el of racine.querySelectorAll(barreCouvre ? `${PIECES_SUR_CARTE}, ${BARRE_SUR_CARTE}` : PIECES_SUR_CARTE)) {
     const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
     if (!r || !(r.width > 0 && r.height > 0)) continue
     if (r.bottom <= carte.top || r.top >= carte.bottom) continue // ACAL2114 — hors de la carte (bande de la pastille au téléphone) : ne la couvre pas
     // La légende et le lecteur du soleil sont ancrés au BAS de la carte (52-etape-panneaux.css : `bottom`) : jamais comptés en haut,
     // même quand une carte courte met leur milieu dans la moitié haute (ACAL1982).
-    const enBas = (pastilleSurBarre && el.classList.contains('cal-coque-statut')) || Boolean(el.closest('.cal-carte-soleil'))
-    if (!enBas && (r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))
+    const enBas = (pastilleSurBarre && el.classList.contains('cal-coque-statut')) || el.classList.contains('cel-barre') || Boolean(el.closest('.cal-carte-soleil'))
+    if (!enBas && (r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX + (el.classList.contains('cel-pastille') && racine.querySelector('.cel-legende') ? RESERVE_PASTILLE_CHAINE_PX : 0)))
     else marges.bas = Math.max(marges.bas, pixels(carte.bottom - r.top + ECART_PIECE_PX))
   }
 }

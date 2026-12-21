@@ -245,7 +245,9 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
      ou plus : l'optimum est celui des cases calculées (règle du motif servi, `balayage.py::_manque`). */
   const comparable = grille.length >= 2
   const casesDemandees = grille.length + (Array.isArray(resultat?.manque?.cases) ? resultat.manque.cases.length : 0)
-  const optimum = comparable ? (resultat?.optimum ?? null) : null
+  /* ACAL813 (lot 69) — une conclusion ne se dit que sur un balayage ACHEVÉ : tant qu'il court, l'avancement seul (cases
+     faites, phrase servie) est affiché, ni optimum, ni phrase du mois. */
+  const optimum = comparable && !enCours ? (resultat?.optimum ?? null) : null
   const rendements = grille.map((l) => l.rendement_specifique_kwh_kwc)
   const bas = Math.min(...rendements)
   const haut = Math.max(...rendements)
@@ -514,7 +516,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
           {optimum.reference === true ? ' (pose actuelle)' : ''}
         </p>
       )}
-      <OptimumDuMois resultat={comparable ? resultat : null} mois={moisAffiche} onAppliquer={appliquable ? appliquer : null} />
+      <OptimumDuMois resultat={comparable && !enCours ? resultat : null} mois={moisAffiche} onAppliquer={appliquable ? appliquer : null} />
       {appliquable && (
         <Button onClick={() => appliquer()} data-testid="acal469-appliquer">Appliquer l’optimum</Button>
       )}

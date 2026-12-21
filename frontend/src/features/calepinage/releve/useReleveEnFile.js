@@ -27,8 +27,8 @@ export default function useReleveEnFile(calepinageId, { onEnvoye, onRefus }) {
     return () => { vivant = false; window.removeEventListener('online', auRetour) }
   }, [calepinageId, renvoyer])
 
-  const garder = async (corps, releveId) => {
-    await mettreReleveEnFile(calepinageId, { corps, releveId })
+  const garder = async (corps, releveId, cle = null) => {
+    await mettreReleveEnFile(calepinageId, { corps, releveId, cle })
     setEnAttente(true)
   }
   const oublier = async () => {

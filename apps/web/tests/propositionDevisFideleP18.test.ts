@@ -100,7 +100,9 @@ describe('P18 — le simulateur de batterie suit la ligne du devis', () => {
 
   it('la page conditionne showBatterySim à la présence RÉELLE de la batterie', () => {
     // Le simulateur ne peut plus exister sur la seule foi du mode d'installation.
-    expect(CODE).toMatch(/const showBatterySim = batterySimEligible && offerBattery\.present/);
+    expect(CODE).toMatch(/const batterySimPossible = batterySimEligible && offerBattery\.present/);
+    // D-ACAL-311 — et seulement avec une couverture SERVIE (jamais un repli du navigateur).
+    expect(CODE).toContain('const showBatterySim = batterySimPossible && batteryCoverage !== null;');
     // La ligne est cherchée dans les DEUX options du devis, jamais inventée.
     expect(CODE).toContain('resolveOfferBattery(ok ? (q?.avec_items ?? null) : null)');
     expect(CODE).toContain('resolveOfferBattery(ok ? (q?.sans_items ?? null) : null)');

@@ -311,6 +311,35 @@ describe('PanneauOptimiser (ACAL469)', () => {
     }
   })
 
+  /* ACAL813 (lot 69) — pendant le balayage, deux cases faites sur l'exemple du contrat suffisent à comparer : aucune
+     conclusion (optimum, « X° pour juillet… ») ne s'affiche avant la fin. Mutant : retirer `!enCours` ⇒ échec. */
+  it('ACAL813 — la conclusion du mois n’apparaît qu’une fois le balayage achevé, pas pendant', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const base = resultat()
+      const motif = '2 cases sur 3 calculées : le balayage se poursuit, elles s’affichent ici à mesure.'
+      const partiel = { ...base, grille: base.grille.slice(0, 2), etat: 'partiel',
+        manque: { cases: base.grille.slice(2, 3), raison: 'temps', motif } }
+      calepinageApi.calepinages.balayer.mockResolvedValue({ data: accuse() })
+      calepinageApi.moteur.resultat.mockResolvedValueOnce({ data: { ...accuse(), statut: 'running', progress_pct: 50, resultat: partiel } })
+      calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...accuse(), statut: 'done', progress_pct: 100, resultat: base } })
+      render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+      fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
+      const lancer = await lancerPret()
+      await act(async () => { fireEvent.click(lancer) })
+      expect(await screen.findByTestId('acal2115-partiel')).toHaveTextContent(motif)
+      expect(screen.getAllByTestId('acal469-case')).toHaveLength(2)
+      expect(screen.queryByTestId('acal469-optimum')).toBeNull()
+      expect(screen.queryByTestId('acal813-mois')).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(2000))
+      expect(screen.getByTestId('acal469-optimum')).toBeInTheDocument()
+      expect(screen.getByTestId('acal813-mois')).toHaveTextContent('pour juillet')
+    } finally {
+      vi.useRealTimers()
+      calepinageApi.moteur.resultat.mockReset()
+    }
+  })
+
   it('ACAL2115 — résultat complet (`manque: null` du contrat) : aucune phrase de cases manquantes', async () => {
     servir(resultat())
     render(<PanneauOptimiser calepinageId={7} />)

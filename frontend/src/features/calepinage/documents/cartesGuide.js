@@ -6,7 +6,10 @@
 
 const CARTES = [
   { cle: 'plan_pose', vignette: 'plan_pose', source: 'sortie', code: 'plan_pose_pdf', titre: 'Plan de pose pour l’équipe',
-    description: 'Place de chaque panneau, distances aux bords du toit, chaînes en couleur. PDF.' },
+    description: 'Place de chaque panneau, distances aux bords du toit, chaînes en couleur. PDF.',
+    // ACAL1726 — le PDF ne peint les chaînes en couleur que si l'affectation publiée en donne (`planche_chaines`) ;
+    // sans câblage, les modules restent en vert : la carte ne promet pas de couleurs.
+    descriptionSansChaine: 'Place de chaque panneau et distances aux bords du toit. PDF.' },
   // ACAL1723 — l'ÉTAT de la carte (prête / il manque) est celui de la pièce `plan_cablage` servie ; ce qu'elle LIVRE est
   // le schéma unifilaire dessiné (`schema-unifilaire.pdf/`, ACAL1507), plus le plan de câblage (modules teintés).
   { cle: 'schema', vignette: 'schema', source: 'document', code: 'plan_cablage', livre: 'schema_unifilaire', titre: 'Schéma électrique',
@@ -28,6 +31,9 @@ const CARTES = [
     avisSansChaine: 'Enregistrez le calepinage pour que le plan porte les chaînes.',
     avisSansChaineEnRecalcul: 'La conception se recalcule : le plan portera les chaînes une fois le calcul terminé.' },
 ]
+
+/** La carte ouverte dans la colonne d'aperçu à l'arrivée sur l'écran : celle de la maquette v2 (Plan de pose). */
+export const CARTE_PAR_DEFAUT = 'plan_pose'
 
 /** Lot 69 — la mention que le serveur écrit sur les pièces tant que la conception est en recalcul
     (`services/equipements.py::MENTION_EN_RECALCUL`) ; l'écran la répète sur les cartes concernées. */
@@ -71,7 +77,8 @@ export function cartesGuide(documents, sorties, {
       carte = {
         ...carte,
         description: carte.descriptionSansChaine,
-        avis: enRecalcul ? carte.avisSansChaineEnRecalcul : carte.avisSansChaine,
+        // ACAL1726 — l'avis (« enregistrez… ») est celui du DXF ; le plan de pose se contente d'un texte juste.
+        ...(carte.avisSansChaine ? { avis: enRecalcul ? carte.avisSansChaineEnRecalcul : carte.avisSansChaine } : {}),
       }
     }
     if (enRecalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }

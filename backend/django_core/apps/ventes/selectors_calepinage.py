@@ -13,6 +13,28 @@ aucun import de ``.selectors`` en tête (cycle).
 import logging
 
 
+def bilan_batterie_du_calepinage(devis_id, company):
+    """ACAL2148 (D-ACAL-311) — le bilan batterie ENTIER du calepinage qui porte le devis
+    (``calepinage.services.batterie_devis``), en lecture seule : la porte unique du
+    devis vers le calcul de batterie du calepinage (plafond des imports croisés)."""
+    from apps.calepinage.services.batterie_devis import bilan_batterie_servi
+    return bilan_batterie_servi(devis_id, company)
+
+
+def refus_batterie_du_devis(devis_id, company):
+    """C1 (lot 69, D-ACAL-311) — pour le contrôle avant envoi du calepinage, à côté de
+    « un seul chiffre » : ``{cause, geste}`` quand le BROUILLON n'a pas pu lire la batterie
+    du calepinage (ligne à régler, non bloquante), ``None`` sinon ou devis d'une autre
+    société. Lecture seule de l'étude rangée, rien n'est recalculé."""
+    from .horaire.batterie_servie import refus_a_regler
+    from .models import Devis
+
+    if company is None or not devis_id:
+        return None
+    devis = Devis.objects.filter(company=company, pk=devis_id).first()
+    return refus_a_regler(devis) if devis is not None else None
+
+
 def conception_pour_lead(lead, company):
     """PV78 — la conception 3D la plus RÉCENTE d'un lead, en lecture seule.
 
@@ -930,7 +952,9 @@ def compatibilite_du_materiel(panneau_id, onduleur_id, company, batterie_id=None
     ``refus_au_devis``, la raison que la génération du devis opposera à ce
     couple (``composition._refuser_couple_panneau_onduleur_impossible`` : même
     ``verdict_panneau_onduleur``, au même froid ``froid_du_lead``), ou
-    ``None`` si elle le laisse passer. Sans ``devis_id``, sortie inchangée."""
+    ``None`` si elle le laisse passer. Sans ``devis_id``, sortie inchangée.
+    Lot 69 (couple-suite) — la pose du calepinage lié juge d'abord
+    (``composition._refus_sur_la_pose_du_devis``, la fonction de la garde)."""
     from apps.stock.selectors import get_produit_scoped
 
     from .compatibilites import (
@@ -969,8 +993,17 @@ def compatibilite_du_materiel(panneau_id, onduleur_id, company, batterie_id=None
         if panneau is not None and onduleur is not None and company is not None:
             from .models import Devis
 
+            from .domain.composition import _refus_sur_la_pose_du_devis
+
             devis = Devis.objects.filter(company=company, pk=devis_id).first()
-            if devis is not None:
+            # Lot 69 (couple-suite) — LA fonction de la garde du devis : la pose du calepinage lié juge
+            # d'abord ses chaînes réelles (``[]`` : elle passe, aucun refus annoncé) ; la configuration
+            # supposée ne décide que quand la pose ne juge pas (``None``), comme à la resynchronisation.
+            sur_la_pose = (_refus_sur_la_pose_du_devis(devis, panneau, onduleur)
+                           if devis is not None else None)
+            if sur_la_pose is not None:
+                sortie['refus_au_devis'] = sur_la_pose[0] if sur_la_pose else None
+            elif devis is not None:
                 verdict = verdict_panneau_onduleur(
                     panneau, onduleur,
                     froid=froid_du_lead(getattr(devis, 'lead', None), devis))

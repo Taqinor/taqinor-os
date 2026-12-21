@@ -162,6 +162,7 @@ import {
   // COUVBAT (ordre fondateur, 26/08/2026) — la couverture RÉELLE de la
   // consommation, cran par cran, et le repère « autonomie complète ».
   batteryCoverageInfo,
+  batteryReadingAt,
   batteryDisplayCapacity,
   palierCapaciteAffichee,
   explicationPanneauxAjoutes,
@@ -198,6 +199,8 @@ import {
   resolveConditions,
   resolveNoteClient,
   promptConfirmationEmail,
+  batteryBlockState,
+  BATTERY_SIM_INDISPONIBLE,
 } from '../../lib/proposition';
 import {
   renderYearCurve,
@@ -239,6 +242,7 @@ import {
   HOURS_PER_DAY,
   readFicheBatterie,
   batterySimParamsFromFiche,
+  sliderSelfConsumptionPct,
 } from '../../lib/batterySim';
 import { renderProposalChart, resolveSeries } from '../../lib/proposalChart';
 // PV80 — logique PURE de la refonte : route catch-all (token = dernier segment)
@@ -1179,9 +1183,14 @@ const avecTtc = ok && offerBatteryAvec.present && hasRealPrice(data!, 'avec_batt
 // calque batterie, aucune commande, aucune config sérialisée — pas seulement une
 // case masquée. Clé absente ⇒ comportement historique inchangé.
 const batteryOptionsServed = dailyCurves?.options ?? [];
-const showBatterySim = batterySimEligible && offerBattery.present
+const batterySimPossible = batterySimEligible && offerBattery.present
   && dailyConsKwh > 0 && dailyProdKwh > 0
   && (batteryOptionsServed.length === 0 || batteryOptionsServed.includes('avec'));
+// D-ACAL-311 — sans couverture SERVIE, pas de bloc : le simulateur du
+// navigateur n'est jamais un repli silencieux.
+const showBatterySim = batterySimPossible && batteryCoverage !== null;
+// R4 (lot 69) — bloc attendu mais couverture absente (bilan du calepinage
+// illisible) : une phrase simple à la place, jamais un trou silencieux.
 // Silhouettes horaires (mode courant, variante NORMALE) — passées au client pour un
 // recalcul 100 % local au curseur (aucun re-fetch). Rendu serveur INCHANGÉ : toujours
 // la variante 'normal' ; l'hydratation (script client) prend le relais pour recalculer
@@ -1212,19 +1221,6 @@ const ficheBatterie = ok ? readFicheBatterie(data) : null;
 const batterySimParams = batterySimParamsFromFiche(ficheBatterie);
 const batterySimOmissionMotif =
   showBatterySim && !batterySimParams.ok ? batterySimParams.motif : null;
-// Rendu SERVEUR initial (au N de départ) : le bloc n'est jamais vide avant hydratation.
-const batteryInitial = showBatterySim && batterySimParams.ok
-  ? simulateBattery({
-      consumptionShape: batteryConsShape,
-      productionShape: batterySolarShape,
-      dailyConsumptionKwh: dailyConsKwh,
-      dailyProductionKwh: dailyProdKwh,
-      capacityKwhPerUnit: batteryUnitCapacityKwh,
-      units: batterySimInitialN,
-      oneWayEfficiency: batterySimParams.oneWayEfficiency,
-      depthOfDischarge: batterySimParams.depthOfDischarge,
-    })
-  : null;
 // COUVBAT — LE MOIS QUE LE GRAPHE MONTRE. Le moteur sert quatre jours types
 // (janvier / avril / juillet / novembre, un par saison PVGIS) ; la saison
 // affichée dit lequel. Même découpage que `etude_horaire.saison_du_mois`
@@ -1236,14 +1232,43 @@ const COVERAGE_MONTH_BY_SEASON: Record<SeasonId, string> = {
 const coverageMonthInitial = curveSeasonDefault
   ? COVERAGE_MONTH_BY_SEASON[curveSeasonDefault]
   : '7';
-/** Les bandes SERVIES pour un cran + un mois, ou `null` (⇒ repli client). */
-function coverageBandsAt(n: number, mois: string) {
-  const step = batteryCoverage?.pas.find((p) => p.nbPacks === n) ?? null;
-  return step?.joursTypes[mois] ?? null;
-}
-const coverageBandsInitial = coverageBandsAt(batterySimInitialN, coverageMonthInitial);
-const sum24 = (v: number[] | undefined): number =>
-  (v ?? []).reduce((a, b) => a + b, 0);
+// D-ACAL-311 — LA lecture servie au N de départ : jour type du moteur, ou, à la
+// taille du devis quand l'étude lit le calepinage, l'année du calepinage.
+// `null` ⇒ aucun bloc (jamais le simulateur en repli).
+const batteryReadingInitial = showBatterySim
+  ? batteryReadingAt(batteryCoverage, batterySimInitialN, coverageMonthInitial)
+  : null;
+// Rendu SERVEUR initial (au N de départ). Le simulateur ne fournit plus ici que
+// les heures de secours (capacité × rendement de la fiche) et, hors cran du
+// calepinage, l'autoconsommation du jour type.
+const batteryInitial = showBatterySim && batterySimParams.ok && batteryReadingInitial
+  ? simulateBattery({
+      consumptionShape: batteryConsShape,
+      productionShape: batterySolarShape,
+      dailyConsumptionKwh: dailyConsKwh,
+      dailyProductionKwh: dailyProdKwh,
+      capacityKwhPerUnit: batteryUnitCapacityKwh,
+      units: batterySimInitialN,
+      oneWayEfficiency: batterySimParams.oneWayEfficiency,
+      depthOfDischarge: batterySimParams.depthOfDischarge,
+    })
+  : null;
+const coverageBandsInitial = batteryReadingInitial?.bands ?? null;
+// D-ACAL-311 — « Autoconsommation » du curseur : au compteur quand l'étude lit le
+// calepinage (un cran du calepinage est servi), définition du moteur sinon.
+const batteryAuCompteur = !!batteryCoverage?.pas.some((p) => p.source === 'calepinage');
+const batterySliderAutoconsoInitial = batteryInitial && batterySimParams.ok
+  ? sliderSelfConsumptionPct(batteryInitial, batterySimParams.oneWayEfficiency, batteryAuCompteur)
+  : null;
+// R4 — le bloc est ATTENDU quand le devis porte une batterie simulable ; il est
+// AFFICHABLE quand sa couverture est lue. Attendu sans être affichable : la phrase
+// (#battery-sim-indisponible) le dit, jamais un bloc qui disparaît en silence. Elle
+// n'est pas un calque : elle ne porte pas data-prod-layer, apply() ne la cache pas.
+const batteryBlocState = batteryBlockState({
+  attendu: batterySimPossible,
+  affichable: showBatterySim && !!batteryInitial,
+  omissionNommee: !!batterySimOmissionMotif,
+});
 // UNE SEULE SOURCE POUR TOUTE LA LIGNE (correction du 26/08/2026). Le dessin,
 // les trois kWh de la journée type ET le taux de couverture viennent TOUS du
 // moteur, ou TOUS du simulateur client — jamais un mélange : un graphe servi
@@ -1251,16 +1276,15 @@ const sum24 = (v: number[] | undefined): number =>
 // affiché ici est celui du JOUR dessiné (`couverturePct` du mois servi), pas
 // celui de l'année : le taux annuel n'apparaît que sur le repère d'autonomie,
 // qui le nomme explicitement.
+// Cran du calepinage : aucune bande horaire servie ⇒ aucun dessin (jamais celui du simulateur).
 const batterySplitSvgInitial = coverageBandsInitial
   ? renderBatterySplitSvg(coverageBandsInitial, undefined, 'fr')
-  : (batteryInitial ? renderBatterySplitSvg(batteryInitial.hourly, undefined, 'fr') : '');
-const batteryDayDirectKwh = coverageBandsInitial
-  ? sum24(coverageBandsInitial.direct) : (batteryInitial?.directKwh ?? 0);
-const batteryDayBatteryKwh = coverageBandsInitial
-  ? sum24(coverageBandsInitial.battery) : (batteryInitial?.fromBatteryKwh ?? 0);
-const batteryDayGridKwh = coverageBandsInitial
-  ? sum24(coverageBandsInitial.grid) : (batteryInitial?.fromGridKwh ?? 0);
-const batteryCoveragePctInitial = coverageBandsInitial?.couverturePct ?? null;
+  : '';
+const batteryDayDirectKwh = batteryReadingInitial?.directKwh ?? 0;
+const batteryDayBatteryKwh = batteryReadingInitial?.batteryKwh ?? 0;
+const batteryDayGridKwh = batteryReadingInitial?.gridKwh ?? 0;
+const batteryCoveragePctInitial = batteryReadingInitial?.couverturePct ?? null;
+const batteryAnnualInitial = batteryReadingInitial?.source === 'calepinage';
 // ORDRE FONDATEUR — un palier du balayage RÉEL dont nb_packs == N a un prix
 // TTC RÉEL (cout_ttc), qu'il coïncide ou non avec l'option « avec batterie »
 // du devis (deux sources concordantes quand N == offeredUnits : le moteur ET
@@ -1288,9 +1312,13 @@ const batteryInitialPrice = batterySimInitialN === offeredUnits && avecTtc !== n
 // avertissement, jusqu'à l'hydratation. Les deux disent désormais la même
 // chose. Le pourcentage entre parenthèses reste réservé au palier refusé du
 // balayage : c'est le seul pour lequel un chiffre RÉEL est servi.
+// R4 (lot 69) — `null` = le bilan ne sait pas dire : ni avertissement, ni
+// promesse ; seul un `false` servi (ou un cran absent) avertit.
 const batteryInitialCranNonRemplissable = batteryCoverage
-  ? !(batteryCoverage.pas.find((p) => p.nbPacks === batterySimInitialN)
-      ?.seRemplitTousLesJours ?? false)
+  ? (() => {
+      const cran = batteryCoverage.pas.find((p) => p.nbPacks === batterySimInitialN);
+      return !cran || cran.seRemplitTousLesJours === false;
+    })()
   : false;
 const batteryInitialOverStorageRefuse =
   storageSweep?.refuse != null && batterySimInitialN === storageSweep.refuse.nbPacks
@@ -1363,6 +1391,16 @@ const batterySimConfig = showBatterySim
               // rien ne le lit ici, et il n'habille que le repère d'autonomie,
               // rendu côté serveur.
               jours: p.joursTypes,
+              // D-ACAL-311 — cran du calepinage : ses chiffres de l'année.
+              annee: p.source === 'calepinage' && p.jourMoyen
+                ? {
+                    autoconsoPct: p.autoconsommationPct,
+                    couverturePct: p.couverturePct,
+                    direct: p.jourMoyen.direct,
+                    battery: p.jourMoyen.battery,
+                    grid: p.jourMoyen.grid,
+                  }
+                : null,
             })),
             autonomie: batteryCoverage.autonomie,
           }
@@ -1428,12 +1466,12 @@ const prodLayers = productionLayers(prodState0, productionAvailability);
 // donc se contredire au premier rendu, jusqu'à ce qu'une interaction rejoue le
 // pont inter-îles (optionnel, donc non garanti à l'init). Les deux partent
 // désormais de la même série servie quand elle existe.
-if (ok && prodLayers.battery && batteryInitial) {
+// D-ACAL-311 — cran du calepinage : aucune série horaire servie, la couche
+// batterie de la courbe n'est pas dessinée (jamais la série du simulateur).
+if (ok && prodLayers.battery && batteryInitial && coverageBandsInitial) {
   const servedAvecBatterie = {
     ...(servedScaleFor(curveSeasonDefault) ?? {}),
-    batterieHoraireKwh: coverageBandsInitial
-      ? coverageBandsInitial.battery
-      : batteryInitial.hourly.battery,
+    batterieHoraireKwh: coverageBandsInitial.battery,
   };
   for (const lang of ['fr', 'en', 'ar'] as const) {
     for (const variant of CURVE_VARIANTS) {
@@ -3892,6 +3930,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             {batterySimOmissionMotif && (
               <p class="v2-body text-sm text-lune-soft" id="battery-sim-omission">{batterySimOmissionMotif}</p>
             )}
+            {batteryBlocState === 'indisponible' && (
+              <p class="v2-body text-sm text-lune-soft" id="battery-sim-indisponible" data-i18n data-fr={BATTERY_SIM_INDISPONIBLE.fr} data-en={BATTERY_SIM_INDISPONIBLE.en} data-ar={BATTERY_SIM_INDISPONIBLE.ar}>{BATTERY_SIM_INDISPONIBLE.fr}</p>
+            )}
             {showBatterySim && batteryInitial && (
               <details class="prop-fold" data-prod-layer="battery" hidden={!prodLayers.battery}>
                 <summary class="prop-fold-summary cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden" data-i18n
@@ -3959,8 +4000,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                     // Bloc servi mais AUCUN cran pour ce n ⇒ non remplissable,
                     // jamais « supposé bon » : un `?? true` faisait passer les
                     // crans sans données pour recommandés (revue du 26/08).
+                    // R4 (lot 69) — cran servi au remplissage inconnu (`null`) : pas grisé.
+                    const cranTick = batteryCoverage?.pas.find((p) => p.nbPacks === n);
                     const remplit = batteryCoverage
-                      ? (batteryCoverage.pas.find((p) => p.nbPacks === n)?.seRemplitTousLesJours ?? false)
+                      ? (cranTick ? cranTick.seRemplitTousLesJours !== false : false)
                       : true;
                     return (
                       <span data-batt-tick={n} class={remplit ? undefined : 'opacity-40'}>{n}</span>
@@ -4040,7 +4083,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               {/* 3 chiffres live : autoconsommation %, autosuffisance %, heures de secours */}
               <div class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <div>
-                  <p class="text-2xl font-bold text-brass-300" id="battery-sim-selfconso" dir="ltr">{formatPercent(batteryInitial.selfConsumptionPct, 0)}</p>
+                  <p class="text-2xl font-bold text-brass-300" id="battery-sim-selfconso" dir="ltr">{batteryAnnualInitial
+                    ? (batteryReadingInitial?.autoconsommationPct != null ? formatPercent(batteryReadingInitial.autoconsommationPct, 0) : '—')
+                    : (batterySliderAutoconsoInitial !== null ? formatPercent(batterySliderAutoconsoInitial, 0) : '—')}</p>
                   <p class="text-xs text-lune-soft" data-i18n data-fr="Autoconsommation" data-en="Self-consumption" data-ar="الاستهلاك الذاتي">Autoconsommation</p>
                   <p class="text-[11px] text-lune-faint" data-i18n data-fr="du solaire produit, gardé chez vous" data-en="of the solar you produce, kept at home" data-ar="من الطاقة الشمسية المنتَجة، تبقى في منزلك">du solaire produit, gardé chez vous</p>
                 </div>
@@ -4052,7 +4097,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                     sujet que le graphe et que les trois kWh en dessous. Le
                     sous-libellé n'a donc pas à changer de sens. */}
                 <div>
-                  <p class="text-2xl font-bold text-brass-300" id="battery-sim-selfsuff" dir="ltr">{formatPercent(batteryCoveragePctInitial ?? batteryInitial.selfSufficiencyPct, 0)}</p>
+                  <p class="text-2xl font-bold text-brass-300" id="battery-sim-selfsuff" dir="ltr">{batteryCoveragePctInitial != null ? formatPercent(batteryCoveragePctInitial, 0) : '—'}</p>
                   <p class="text-xs text-lune-soft" data-i18n data-fr="Autosuffisance" data-en="Self-sufficiency" data-ar="الاكتفاء الذاتي">Autosuffisance</p>
                   <p class="text-[11px] text-lune-faint" data-i18n data-fr="de votre consommation couverte par le solaire" data-en="of your consumption covered by solar" data-ar="من استهلاككم مغطى بالطاقة الشمسية">de votre consommation couverte par le solaire</p>
                 </div>
@@ -4081,7 +4126,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                   </span>
                 </div>
                 <p class="mt-3 text-sm text-lune-soft">
-                  <span data-i18n data-fr="Sur une journée type :" data-en="On a typical day:" data-ar="في يوم نموذجي:">Sur une journée type :</span>
+                  <span id="battery-sim-day-typical" hidden={batteryAnnualInitial} data-i18n data-fr="Sur une journée type :" data-en="On a typical day:" data-ar="في يوم نموذجي:">Sur une journée type :</span>
+                  <span id="battery-sim-day-annual" hidden={!batteryAnnualInitial} data-i18n data-fr="Avec la batterie du devis, une journée moyenne de l’année (étude heure par heure du calepinage) :" data-en="With the quoted battery, an average day of the year (hour-by-hour layout study):" data-ar="مع بطارية العرض، يوم متوسط من السنة (دراسة ساعة بساعة للتصميم):">Avec la batterie du devis, une journée moyenne de l’année (étude heure par heure du calepinage) :</span>
                   <span class="font-semibold text-brass-300" dir="ltr"><span id="battery-sim-direct">{formatNumber(batteryDayDirectKwh, 1)}</span> kWh</span> <span data-i18n data-fr="en direct" data-en="direct" data-ar="مباشرة">en direct</span>,
                   <span class="font-semibold" style="color: var(--color-azur-300, #7fb4e8)" dir="ltr"><span id="battery-sim-battery">{formatNumber(batteryDayBatteryKwh, 1)}</span> kWh</span> <span data-i18n data-fr="via batterie" data-en="via battery" data-ar="عبر البطارية">via batterie</span>,
                   <span class="font-semibold text-lune-faint" dir="ltr"><span id="battery-sim-grid">{formatNumber(batteryDayGridKwh, 1)}</span> kWh</span> <span data-i18n data-fr="du réseau" data-en="from the grid" data-ar="من الشبكة">du réseau</span>.
@@ -9304,7 +9350,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   // WJ120 — moteur du simulateur batterie (PUR) importé ES pour un recalcul 100 %
   // local au curseur (aucun re-fetch). Regroupé dans CE script (cf. note WJ34/WJ53
   // ci-dessous) ; batterySim n'a aucune dépendance runtime lourde.
-  import { simulateBattery, renderBatterySplitSvg, HOURS_PER_DAY } from '../../lib/batterySim';
+  import { simulateBattery, renderBatterySplitSvg, HOURS_PER_DAY, sliderSelfConsumptionPct } from '../../lib/batterySim';
   // PACT-battery (2026-08-15) — MÊME fonction pure que le rendu serveur initial
   // (voir l'astro plus haut, `batteryConsShape`) : reconstruit la silhouette de
   // consommation pour la variante active des onglets Standard/Été/Ramadan, sans
@@ -10319,11 +10365,15 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         moisParSaison: Record<string, string>;
         moisDefaut: string;
         pas: Array<{
-          n: number; remplit: boolean;
+          n: number; remplit: boolean | null;
           jours: Record<string, {
             direct: number[]; battery: number[]; grid: number[];
             couverturePct: number;
           }>;
+          annee: {
+            autoconsoPct: number | null; couverturePct: number;
+            direct: number; battery: number; grid: number;
+          } | null;
         }>;
         autonomie: {
           nbPacks: number; capaciteKwh: number;
@@ -10482,7 +10532,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       // Bloc servi mais aucun cran pour ce n : on AVERTIT (le moteur ne l'a pas
       // retenu), on ne se tait pas — même correction que les graduations.
       const hit = (!!refuse && refuse.n === n)
-        || (cfg.couverture ? (!cran || !cran.remplit) : false);
+        || (cfg.couverture ? (!cran || cran.remplit === false) : false);
       el.hidden = !hit;
       if (!hit) return;
       if (!refuse || refuse.n !== n) {
@@ -10542,6 +10592,19 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
     const somme = (v: number[] | undefined): number =>
       (v ?? []).reduce((a, b) => a + b, 0);
 
+    // D-ACAL-311 — le cran du devis quand l'étude lit le calepinage : ses
+    // chiffres de l'ANNÉE, quels que soient l'onglet et l'occupation (le
+    // calepinage simule l'année réelle, pas un jour type).
+    function servedYearAt(n: number) {
+      return cfg.couverture?.pas.find((p) => p.n === n)?.annee ?? null;
+    }
+    function showDayLabel(annual: boolean): void {
+      const typ = document.getElementById('battery-sim-day-typical');
+      const an = document.getElementById('battery-sim-day-annual');
+      if (typ) typ.hidden = annual;
+      if (an) an.hidden = !annual;
+    }
+
     function update(n: number): void {
       currentN = n;
       const res = simulateBattery({
@@ -10559,21 +10622,40 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       // décrit bien ce qui est affiché, simulateur client sinon. Les mélanger
       // ferait dire à la légende autre chose qu'au graphique juste au-dessus
       // d'elle. Le taux est celui du JOUR dessiné, comme les trois kWh.
-      const bandes = servedBandsAt(n);
-      const pct = bandes ? bandes.couverturePct : null;
-      lastHourly = bandes ?? res.hourly;
+      //
+      // D-ACAL-311 — trois cas, jamais un repli silencieux :
+      // * cran du calepinage (taille du devis) → l'année du calepinage, sans dessin ;
+      // * bandes servies du jour type affiché → elles ;
+      // * hypothèse EXPLICITE du client (autre variante / occupation) que le
+      //   moteur ne sert pas → le simulateur, comme avant (note du 26/08) ;
+      // * sinon (cran non servi) → « — » et aucun dessin.
+      const annee = servedYearAt(n);
+      const bandes = annee ? null : servedBandsAt(n);
+      const hypothese = !annee && !bandes && !selectionServieParLeMoteur();
+      const simule = hypothese ? res : null;
+      lastHourly = bandes ?? (simule ? simule.hourly : null);
+      const dash = '—';
+      // D-ACAL-311 — « Autoconsommation » au COMPTEUR (÷ solaire livré), comme
+      // les cartes, profils, PDF et ERP ; jamais le taux ÷ production brute.
+      const meterAutoconso = sliderSelfConsumptionPct(
+        res, etaFiche, !!cfg.couverture?.pas.some((p) => p.annee));
+      showDayLabel(!!annee);
       setText('battery-sim-units', String(n));
-      setText('battery-sim-selfconso', fmtPct(res.selfConsumptionPct));
-      setText('battery-sim-selfsuff', fmtPct(pct ?? res.selfSufficiencyPct));
+      setText('battery-sim-selfconso', annee
+        ? (annee.autoconsoPct != null ? fmtPct(annee.autoconsoPct) : dash)
+        : (bandes || simule ? (meterAutoconso != null ? fmtPct(meterAutoconso) : dash) : dash));
+      setText('battery-sim-selfsuff', annee ? fmtPct(annee.couverturePct)
+        : bandes ? fmtPct(bandes.couverturePct)
+          : simule ? fmtPct(simule.selfSufficiencyPct) : dash);
       setText('battery-sim-backup', fmtNum(res.backupHours, 0));
-      setText('battery-sim-direct',
-        fmtNum(bandes ? somme(bandes.direct) : res.directKwh, 1));
-      setText('battery-sim-battery',
-        fmtNum(bandes ? somme(bandes.battery) : res.fromBatteryKwh, 1));
-      setText('battery-sim-grid',
-        fmtNum(bandes ? somme(bandes.grid) : res.fromGridKwh, 1));
+      setText('battery-sim-direct', annee ? fmtNum(annee.direct, 1)
+        : bandes ? fmtNum(somme(bandes.direct), 1) : simule ? fmtNum(simule.directKwh, 1) : dash);
+      setText('battery-sim-battery', annee ? fmtNum(annee.battery, 1)
+        : bandes ? fmtNum(somme(bandes.battery), 1) : simule ? fmtNum(simule.fromBatteryKwh, 1) : dash);
+      setText('battery-sim-grid', annee ? fmtNum(annee.grid, 1)
+        : bandes ? fmtNum(somme(bandes.grid), 1) : simule ? fmtNum(simule.fromGridKwh, 1) : dash);
       const chart = document.getElementById('battery-sim-chart');
-      if (chart) chart.innerHTML = renderBatterySplitSvg(lastHourly, undefined, curLang());
+      if (chart) chart.innerHTML = lastHourly ? renderBatterySplitSvg(lastHourly, undefined, curLang()) : '';
       renderPrice(n);
       renderPayback(n);
       renderFill(n);

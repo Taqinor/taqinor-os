@@ -53,6 +53,16 @@ describe('ODY34 — CompanySwitcher', () => {
     window.localStorage.removeItem(LANDING_KEY)
   })
 
+  it('l’infobulle porte le nom complet de la société active, le nom accessible reste « Changer de société active »', () => {
+    renderSwitcher({
+      active_company_id: 2,
+      societes_operables: [{ id: 1, nom: 'Société A' }, { id: 2, nom: 'Société B — nom très long coupé au téléphone' }],
+    })
+    const liste = screen.getByRole('combobox', { name: 'Changer de société active' })
+    expect(liste).toHaveAttribute('title', 'Société B — nom très long coupé au téléphone')
+    expect(liste.closest('label')).toHaveAttribute('title', 'Société B — nom très long coupé au téléphone')
+  })
+
   it('un compte mono-société ne rend rien (comportement inchangé)', () => {
     const { container } = renderSwitcher({
       active_company_id: 1, societes_operables: [{ id: 1, nom: 'A' }],

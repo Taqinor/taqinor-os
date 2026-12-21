@@ -11,6 +11,9 @@ export const CALQUES_EDITION = [
   'rp9-setback-lateral', 'rp9-setback-extremity', 'rp9-setback-parapet', 'rp9-setback-joint',
   'rp9-cotes', // ACAL1328 — cotes d'arêtes
   'rp9-contour-choisi', // ACAL2042 — contour or du toit choisi
+  // ACAL1838/1839 — le « fond neutre sans photo » (calque `background` opaque) recouvrait le ciel dégradé et le soleil que la vue
+  // client pose DERRIÈRE la carte : en présentation il se tait (la carte est transparente), à la sortie il revient tel quel.
+  'fond-sans-imagerie',
 ] as const;
 
 /** Degrés de cap par pixel glissé d'un doigt. */

@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
-import { cotesDuToit, JOUR_JOINTIF_MAX_M } from './releveTelephone'
+import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet } from './releveTelephone'
+import { identiteCarte } from '../CalepinageList.helpers'
 import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 
@@ -97,6 +98,17 @@ describe('Lot 67 (point C) — le refus d’une chaîne à deux cotes manquantes
     const motif = validerAvantEnvoi([CHAINE_VIDE()], '', '')['chaines[0]']
     expect(motif).toContain('peut en déduire qu’une seule par fermeture')
     expect(motsEnCapitales(motif)).toEqual([])
+  })
+})
+
+describe('Relevé de visite — une seule règle de titre avec la liste', () => {
+  it('la ligne du projet porte le titre de la liste (client, sinon lead, sinon nom propre), puis la ville', () => {
+    const detail = { nom: 'p04-A-complet', lead: { nom: 'Maquettes Casablanca', ville: 'Casablanca' } }
+    expect(identiteCarte(detail).titre).toBe('Maquettes Casablanca')
+    expect(ligneProjet(detail)).toBe('Maquettes Casablanca')
+    expect(ligneProjet({ ...detail, lead: { nom: 'Villa Bennani', ville: 'Fès' } })).toBe('Villa Bennani — Fès')
+    expect(ligneProjet({ ...detail, client_apercu: { nom: 'Société Atlas' } })).toBe('Société Atlas — Casablanca')
+    expect(ligneProjet({ nom: 'p04-A-complet' })).toBe('p04-A-complet')
   })
 })
 
@@ -511,6 +523,29 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé sur ce téléphone'))
     expect(api.corrigerReleve).toHaveBeenCalledTimes(1)
     expect(await releveEnAttente('1')).toBe(true)
+  })
+
+  it('un relevé NEUF dont la réponse se perd est gardé avec la clé du premier envoi : le rejeu repart avec CETTE clé', async () => {
+    api.releve.mockResolvedValue({ data: { releves: [], releve_courant_id: null } })
+    // Le serveur a créé le relevé, mais la réponse n'arrive pas : pour l'écran, c'est une coupure.
+    api.enregistrerReleve.mockRejectedValueOnce({ code: 'ERR_NETWORK', message: 'Network Error' })
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+    remplir()
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    expect(await releveEnAttente('1')).toBe(true)
+
+    api.enregistrerReleve.mockResolvedValueOnce({ data: { releve: { id: 12 } } }) // la réponse mémorisée du serveur
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé envoyé.'))
+    expect(api.enregistrerReleve).toHaveBeenCalledTimes(2)
+    const [premier, rejeu] = api.enregistrerReleve.mock.calls
+    expect(premier[2].idempotencyKey).toEqual(expect.any(String))
+    expect(rejeu[2].idempotencyKey).toBe(premier[2].idempotencyKey)
+    expect(rejeu[1]).toEqual(premier[1])
+    expect(await releveEnAttente('1')).toBe(false)
   })
 
   it('un relevé terminé en ligne n’est jamais renvoyé : la copie gardée est retirée', async () => {
@@ -1095,6 +1130,20 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     await act(async () => { servir({ data: { photos: [{ id: 5, genre: 'drone', url: '/a/5/' }, { id: 6, genre: 'oblique', url: '/a/6/' }] } }) })
     await waitFor(() => expect(screen.getByTestId('releve-photo-oblique').querySelector('img')).not.toBeNull())
     expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('2 sur 3')
+  })
+
+  it('ACAL1313 : sans pan dessiné, la zone de la carte le dit au lieu de rester un rectangle vide ; avec un pan, le message disparaît', async () => {
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'emp-0' } })
+    rendre()
+    const vide = await screen.findByTestId('releve-carte-vide')
+    expect(vide).toHaveTextContent('Aucun toit dessiné pour l’instant')
+    expect(within(screen.getByTestId('releve-carte-toit')).queryByTestId('client-plan')).toBeNull()
+    cleanup()
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE] }, empreinte_document: 'emp-1' } })
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(within(screen.getByTestId('releve-carte-toit')).getByTestId('client-plan')).toBeInTheDocument())
+    expect(screen.queryByTestId('releve-carte-vide')).toBeNull()
   })
 
   it('ACAL1836 : une photo gardée hors ligne montre sa vignette (l’image locale) et la marque « à envoyer »', async () => {

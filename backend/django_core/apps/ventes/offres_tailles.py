@@ -1021,7 +1021,7 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
                                else None))
         if paye is not None:
             carte['payback_annees'] = paye
-        _ajouter_taux(carte, annuel, variante)
+        _ajouter_taux(carte, _annuel_au_compteur(contexte, etude), variante)
         if production is not None:
             carte['production_annuelle_kwh'] = round(production, 2)
         serie = {} if sortie_profonde is not None else None
@@ -1049,6 +1049,21 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
         _ajouter_toit(carte, contexte, nb_panneaux)
         cartes[variante] = carte
     return cartes
+
+
+def _annuel_au_compteur(contexte, etude):
+    """R1 (lot 69, D-ACAL-311) — le cumul annuel dont les cartes comparées lisent leurs TAUX.
+
+    Quand l'étude du devis lit la batterie du calepinage, la carte « Recommandé » divise
+    par la production livrée au compteur : les autres tailles prennent la même
+    définition (même mot, même formule sur la page). Sinon le cumul du moteur tel quel.
+    Seuls les taux le lisent : économies et production restent ceux du moteur."""
+    from apps.ventes.horaire.batterie_servie import devis_lit_le_calepinage, taux_au_compteur
+
+    annuel = (etude or {}).get('annuel')
+    if not isinstance(annuel, dict) or not devis_lit_le_calepinage(getattr(contexte, 'devis', None)):
+        return annuel or {}
+    return taux_au_compteur(annuel, (etude or {}).get('rendement_batterie'))
 
 
 def _ajouter_taux(carte, annuel, variante):

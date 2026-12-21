@@ -15,7 +15,10 @@ import {
 import { totalARegler } from './atelier/parcoursGuide'
 import { useRefusPublie } from './production/refusPublie'
 import calepinageApi from '../../api/calepinageApi'
-import { direSansReponse, genererSansDoublon } from './delaiReseau'
+import { direSansReponse, genererSansDoublon, relireApresEcriture } from './delaiReseau'
+import {
+  DELAI_CREATION_VERSION_MS, libelleCreationVersion, relireCreationVersion, versionCreeeRelue,
+} from './useVersion2AConfirmer'
 import { formatMAD, formatNumber } from '../../lib/format'
 import { toastWarning } from '../../lib/toast'
 import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
@@ -207,6 +210,15 @@ export const MESSAGE_APERCU_RELU = 'La conception ou le devis a changé depuis l
 const CONSIGNE_FACTURE = /renseignez la facture/i
 export const MESSAGE_APERCU_FERME ='La conception a été retouchée : l’aperçu est fermé, rien n’a été écrit. '
   + '« Resynchroniser le devis » montre ce qui changera maintenant.'
+/* Lot 69 (version2-fin) — la confirmation dont la réponse n'est pas revenue (délai dépassé, réseau) a pu aboutir :
+   l'écran RELIT l'aperçu avant de dire quoi que ce soit. Relu sans trace de l'écriture : ce message, jamais
+   « Réessayez » à l'aveugle (un second envoi pourrait créer une version de trop). */
+export const MESSAGE_SYNC_NON_CONFIRMEE = 'Le serveur n’a pas répondu à temps et la mise à jour du devis n’apparaît '
+  + 'pas encore. Patientez un instant, puis cliquez de nouveau sur « Resynchroniser le devis » : l’écran dira ce qui '
+  + 'reste à changer.'
+/* Lot 69 (version2-fin) — 409 `calepinage_occupe` sans phrase du serveur : la même chose, en clair. */
+export const MESSAGE_CALEPINAGE_OCCUPE = 'Une simulation est en cours sur ce calepinage : rien n’a été écrit. '
+  + 'Réessayez dans un instant.'
 const DELAI_SURVEILLANCE_RETOUCHES_MS = 500
 // D-ACAL-276 (ACAL1239) — le 409 `simulation_en_cours` : la pose se simule d'abord, l'écran relance la génération seul
 // (toutes les 15 s, 3 minutes au plus) ; au-delà, il rend la main, en clair.
@@ -328,6 +340,8 @@ function lignesApercu(apercu) {
 
 export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) {
   const lignes = lignesApercu(apercu)
+  // Lot 69 (version2-duree) — la création en vol se DIT sur le bouton, qui ne se reclique pas.
+  const creation = enCours && apercu?.statut === 'envoye'
   const totaux = apercu?.totaux
   const avertissements = (apercu?.avertissements ?? []).filter((m) => typeof m === 'string' && m.trim())
   return (
@@ -354,7 +368,8 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) 
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={onConfirmer} disabled={enCours} data-testid="cal-devis-resync-confirmer"
           className="inline-flex min-h-[44px] items-center border border-brass-400 px-4 py-2 text-sm font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
-          {apercu?.statut === 'envoye' ? 'Créer la version 2' : 'Confirmer et resynchroniser'}
+          {creation ? libelleCreationVersion(apercu?.version_creee?.version)
+            : apercu?.statut === 'envoye' ? 'Créer la version 2' : 'Confirmer et resynchroniser'}
         </button>
         <button type="button" onClick={onAnnuler} disabled={enCours} data-testid="cal-devis-resync-annuler"
           className="inline-flex min-h-[44px] items-center border border-border px-4 py-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60">
@@ -443,6 +458,8 @@ function BoutonDevisCalepinageRendu({
   // calepinage_approuver), jamais deviné côté écran.
   const peutDeroger = !!detail?.permissions?.peut_deroger
   const [enCours, setEnCours] = useState(false)
+  // Lot 69 (version2-duree) — le numéro de la version en cours de création (devis envoyé), sinon null.
+  const [versionEnCreation, setVersionEnCreation] = useState(null)
   // ACAL171 — le refus électrique : `{geste, detail, bloquants, derogationPossible}`.
   // ACAL1946 — les issues d'un geste survivent au remontage du portail pendant la requête (`useIssueRetenue`) ;
   // revue : le refus électrique (`bloquage`) et le refus du motif aussi, par calepinage ET par utilisateur.
@@ -474,6 +491,7 @@ function BoutonDevisCalepinageRendu({
   const dernierCorps = useRef({})
   // Revue du 26/11 — le corps de la dernière resynchro CONFIRMÉE (sans dérogation), rejoué par « Passer outre ».
   const dernierCorpsSync = useRef({})
+  const annonceSync = useRef(null) // Lot 69 — l'annonce de version de l'aperçu confirmé (relecture après un délai)
   // ACAL95 — le retour du serveur à LIRE avant de poursuivre :
   // `{messages, lignes, inchange, devisId, suite: 'recharger' | 'ouvrir' | null}`.
   const [retour, setRetour] = useIssueRetenue(calepinageId, 'retour', utilisateurId)
@@ -603,7 +621,7 @@ function BoutonDevisCalepinageRendu({
   const refusConnu = (!sceneRetoucheeVue && detail.devis_refus_connu) || null
   const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null
 
-  const executer = async (appel, { messageServeur, attente = false } = {}) => {
+  const executer = async (appel, { messageServeur, attente = false, geste = 'generer' } = {}) => {
     if (enCours) return
     setRefus(null)
     setConflit(null)
@@ -668,6 +686,12 @@ function BoutonDevisCalepinageRendu({
       // Recette R2-22 — le lead a déjà un brouillon libre : rattacher, ou créer un autre devis.
       if (statut === 409 && data?.code === 'devis_existant') {
         setDevisExistant({ detail: data.detail, devis: data.devis, reference: data.reference })
+        return null
+      }
+      // Lot 69 (version2-fin) — calepinage occupé (une simulation le tient) : rien n'a été écrit ; la phrase du serveur
+      // et « Réessayer », qui relance le même geste (générer ou mettre à jour), jamais une révision proposée.
+      if (statut === 409 && data?.code === 'calepinage_occupe') {
+        setRefus({ champ: 'devis', message: phraseLisible(data.detail || MESSAGE_CALEPINAGE_OCCUPE), reessayer: true, geste })
         return null
       }
       // Le pré-vol de composition (`errors`) et le refus par champ se lisent
@@ -878,7 +902,28 @@ function BoutonDevisCalepinageRendu({
   // Revue du 26/11 (D-ACAL-73) — `apercu_confirme` + `jeton_apercu` (le jeton de L'aperçu montré) ne partent QUE
   // de la carte : sans eux, le serveur n'applique pas les désignations à un envoyé ; jeton périmé ⇒ 409
   // `apercu_perime`, rien n'est écrit et l'aperçu est relu. « Passer outre » rejoue le même corps.
+  // Lot 69 (version2-fin) — après une confirmation sans réponse : l'aperçu relu dit-il l'écriture faite ? Devis envoyé
+  // (annonce de la version suivante) : le calepinage suit la version créée, relue avec sa référence et son id ;
+  // brouillon : plus rien à changer. Sinon `null` (rien n'est affirmé).
+  // Lot 69 (version2-duree) — une version 2 se relit 3 minutes (toutes les 10 s) avant tout message d'échec.
+  const relireSyncSansReponse = (annonce) => (annonce?.remplace ? relireCreationVersion : relireApresEcriture)(async () => {
+    const params = selection.surfaces_chiffrees ? { surfaces: selection.surfaces_chiffrees.join(',') } : null
+    try {
+      const res = await calepinageApi.calepinages.apercuResync(calepinageId,
+        params ? { params, suppressErrorToast: true } : { suppressErrorToast: true })
+      const apercu = res?.data
+      if (annonce?.remplace) {
+        const creee = versionCreeeRelue(apercu, annonce)
+        return creee ? { version_creee: creee } : null
+      }
+      return apercu?.inchange === true ? {} : null
+    } catch {
+      return null // la relecture échoue aussi : rien n'est affirmé
+    }
+  }, (relu) => relu != null)
+
   const syncConfirmee = async (corps = {}) => {
+    if (apercuResync) annonceSync.current = apercuResync.version_creee ?? null
     setApercuResync(null)
     const { derogation_electrique: _derogation, ...confirmation } = corps
     dernierCorpsSync.current = confirmation
@@ -887,9 +932,23 @@ function BoutonDevisCalepinageRendu({
     // Vague 2 — la confirmation d'un aperçu passé outre porte l'en-tête (la question a déjà été posée dans ce geste).
     const config = corps.apercu_confirme && passeOutreGeste.current
       ? avecPasseOutre({ suppressErrorToast: true }) : { suppressErrorToast: true }
+    const annonce = annonceSync.current
+    // Lot 69 (version2-duree) — créer la version 2 a son propre délai (celui du serveur) et sa phrase d'attente ; une
+    // réponse qui manque est relue avant d'être dite (pas de toast « La réponse n'est pas arrivée » pendant la relecture).
+    const creationVersion = corps.apercu_confirme && annonce?.remplace ? (annonce.version ?? 2) : null
+    if (creationVersion) config.timeout = DELAI_CREATION_VERSION_MS
+    setVersionEnCreation(creationVersion)
     const res = await executer(
       () => calepinageApi.calepinages.syncDevis(calepinageId, { ...selection, ...corps }, config)
-        .catch((err) => { direSansReponse(err); throw err })) // ACAL1439 : sans réponse, le toast réseau reste
+        .catch(async (err) => {
+          // ACAL1439 : une coupure du réseau garde son toast ; le délai dépassé d'une création de version est relu, pas dit.
+          if (!creationVersion || err?.code !== 'ECONNABORTED') direSansReponse(err)
+          if (err?.response || err?.code === 'ERR_CANCELED' || !corps.apercu_confirme) throw err
+          const relu = await relireSyncSansReponse(annonce)
+          if (relu) return { data: { inchange: false, avertissements: [], ...relu } }
+          throw Object.assign(new Error(MESSAGE_SYNC_NON_CONFIRMEE),
+            { response: { status: 0, data: { detail: MESSAGE_SYNC_NON_CONFIRMEE } } })
+        }), { geste: 'sync' }).finally(() => setVersionEnCreation(null))
     if (!res && apercuPerime.current) {
       const avis = typeof apercuPerime.current === 'string' ? apercuPerime.current : MESSAGE_APERCU_RELU
       apercuPerime.current = false
@@ -1068,7 +1127,8 @@ function BoutonDevisCalepinageRendu({
           aria-busy={occupe || undefined}
           className={classeDuBouton}
         >
-          {occupe ? libelleDevisOccupe(phaseDevis, { resynchro: true }) : passeOutreFige ?? 'Resynchroniser le devis'}
+          {occupe ? (versionEnCreation ? libelleCreationVersion(versionEnCreation)
+            : libelleDevisOccupe(phaseDevis, { resynchro: true })) : passeOutreFige ?? 'Resynchroniser le devis'}
           {pictoFleche}
         </button>
       ) : (
@@ -1144,7 +1204,9 @@ function BoutonDevisCalepinageRendu({
           </p>
           <RefusReplie texte={refus.message} classe="mt-1 text-sm text-destructive" role="alert" testId="cal-devis-refus-plus" />
           {refus.reessayer && (
-            <button type="button" onClick={() => generer(dernierCorps.current ?? {})} disabled={enCours}
+            <button type="button" disabled={enCours}
+              onClick={() => (refus.geste === 'sync'
+                ? resynchroniser(dernierCorpsSync.current ?? {}) : generer(dernierCorps.current ?? {}))}
               className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
               Réessayer
             </button>
@@ -1218,6 +1280,12 @@ function BoutonDevisCalepinageRendu({
       {apercuResync && (
         <ApercuResync apercu={apercuResync} avis={avisApercu} enCours={enCours}
           onConfirmer={() => confirmerApercu()} onAnnuler={() => setApercuResync(null)} />
+      )}
+      {versionEnCreation && (
+        <p className="text-sm text-foreground" role="status" data-testid="cal-devis-creation-version">
+          {`${libelleCreationVersion(versionEnCreation)} Cela peut prendre quelques minutes : l’écran dira la référence `
+            + 'de la version créée. Le devis envoyé ne change pas.'}
+        </p>
       )}
       {apercuFerme && !apercuResync && (
         <p className="text-xs text-primary-text" role="status" data-testid="cal-devis-resync-ferme">{MESSAGE_APERCU_FERME}</p>

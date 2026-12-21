@@ -12,11 +12,29 @@ import { refusServeur } from './commun/refusServeur'
 
 export const CODE_VERSION_A_CONFIRMER = 'version_a_confirmer'
 const CODE_APERCU_PERIME = 'apercu_perime'
+export const CODE_CALEPINAGE_OCCUPE = 'calepinage_occupe'
+export const MESSAGE_CALEPINAGE_OCCUPE_VERSION = 'Une simulation est en cours sur ce calepinage : la version 2 n’a pas '
+  + 'été créée et rien n’a été écrit. Réessayez dans un instant avec « Créer la version 2 ».'
 export const MESSAGE_APERCU_RELU_VERSION = 'La conception ou le devis a changé depuis l’aperçu : voici ce que la '
   + 'mise à jour changera maintenant.'
 const MESSAGE_APERCU_ILLISIBLE = 'Le détail de la mise à jour n’a pas pu être lu. Rien n’a été écrit : réessayez.'
 export const MESSAGE_VERSION_NON_CONFIRMEE = 'Le serveur n’a pas répondu à temps et la nouvelle version du devis '
   + 'n’apparaît pas encore. Patientez un instant, puis cliquez de nouveau sur « Créer la version 2 ».'
+
+/* Lot 69 (version2-duree) — créer une version 2 recompose le devis et recalcule ses études : la requête peut durer une
+   minute et plus. Le délai de CE geste est celui du serveur (gunicorn et nginx coupent à 120 s), jamais les 60 s des
+   écritures ordinaires. Sans réponse, l'écran relit l'aperçu toutes les 10 s pendant 3 minutes avant de rien affirmer :
+   jamais « le serveur n'a pas répondu » si la version existe. */
+export const DELAI_CREATION_VERSION_MS = 120000
+export const INTERVALLE_RELECTURE_VERSION_MS = 10000
+export const DUREE_RELECTURE_VERSION_MS = 180000
+export const libelleCreationVersion = (version) => `Création de la version ${version ?? 2}…`
+const attendreRelectureVersion = () => new Promise((resolve) => {
+  globalThis.setTimeout(resolve, INTERVALLE_RELECTURE_VERSION_MS)
+})
+/** La relecture d'une création de version restée sans réponse : 3 minutes au plus, une lecture toutes les 10 s. */
+export const relireCreationVersion = (lire, estFaite) => relireApresEcriture(lire, estFaite, {
+  essais: 1 + DUREE_RELECTURE_VERSION_MS / INTERVALLE_RELECTURE_VERSION_MS, attendre: attendreRelectureVersion })
 
 /* Lot 69 (A3) — la création d'une version dont la réponse n'est pas revenue (délai dépassé, réseau) a pu aboutir : le
    serveur va au bout. L'écran RELIT l'aperçu servi avant de proposer de réessayer. Le calepinage suit la version créée :
@@ -26,7 +44,8 @@ export function versionCreeeRelue(apercu, annonce) {
   if (!apercu || apercu.statut !== 'brouillon' || !apercu.reference || !remplace) return null
   if (apercu.reference === remplace) return null
   const version = annonce?.version ?? null
-  return { version, reference: apercu.reference,
+  // Lot 69 (version2-fin) — `devis_id` de l'aperçu relu : l'id de la version créée, pour son lien.
+  return { id: apercu.devis_id ?? null, version, reference: apercu.reference,
     message: `La version ${version ?? 'suivante'} du devis (${apercu.reference}) a été créée ; `
       + `le devis envoyé ${remplace} ne change pas.` }
 }
@@ -74,7 +93,7 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
     return true
   }
 
-  const relireVersionCreee = async (annonce) => relireApresEcriture(async () => {
+  const relireVersionCreee = async (annonce) => relireCreationVersion(async () => {
     try {
       const res = await calepinageApi.calepinages.apercuResync(calepinageId,
         { params: paramsApercu(corpsRef.current), suppressErrorToast: true })
@@ -88,10 +107,11 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
     const jeton = etat?.apercu?.jeton
     if (enVol.current || !jeton) return
     enVol.current = true // un seul envoi, même au double clic
-    setEtat((avant) => ({ ...avant, enCours: true, refus: null }))
+    setEtat((avant) => ({ ...avant, enCours: true, refus: null, reessayer: false }))
     try {
       const res = await calepinageApi.calepinages.syncDevis(calepinageId,
-        { ...corpsRef.current, apercu_confirme: true, jeton_apercu: jeton }, ECRITURE_LENTE)
+        { ...corpsRef.current, apercu_confirme: true, jeton_apercu: jeton },
+        { ...ECRITURE_LENTE, timeout: DELAI_CREATION_VERSION_MS })
       const donnees = res?.data ?? {}
       setEtat({ creee: donnees.version_creee ?? null, inchange: donnees.inchange === true,
         annonce: etat.annonce, apercu: null, refus: null, enCours: false })
@@ -102,6 +122,11 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
         await lireApercu(etat.annonce, MESSAGE_APERCU_RELU_VERSION)
       } else if (donneesVersionAConfirmer(err)) {
         await lireApercu(donnees.version_annoncee ?? etat.annonce, MESSAGE_APERCU_RELU_VERSION)
+      } else if (err?.response?.status === 409 && donnees?.code === CODE_CALEPINAGE_OCCUPE) {
+        // Lot 69 (version2-fin) — une simulation tient le calepinage : rien n'a été écrit. L'aperçu (et son jeton) reste :
+        // « Créer la version 2 » est le « Réessayer » du même geste.
+        setEtat((avant) => ({ ...avant, enCours: false, reessayer: true,
+          refus: (typeof donnees.detail === 'string' && donnees.detail.trim()) || MESSAGE_CALEPINAGE_OCCUPE_VERSION }))
       } else if (!err?.response) {
         const creee = await relireVersionCreee(etat.annonce)
         if (creee) {

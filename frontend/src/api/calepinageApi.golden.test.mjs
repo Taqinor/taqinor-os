@@ -229,6 +229,19 @@ test("ACAL2047 — depuisModele pose l'en-tête `Idempotency-Key` (et le drapeau
   assert.equal(APPELS[0].config, undefined)
 })
 
+test("ajouterPhoto pose l'en-tête `Idempotency-Key` quand une clé est donnée ; sans clé, la config reste celle d'avant", async () => {
+  APPELS.length = 0
+  await calepinageApi.calepinages.ajouterPhoto(7, formulaire(), { idempotencyKey: 'cle-photo-1' })
+  const [avec] = APPELS
+  assert.equal(avec.url, '/calepinage/calepinages/7/photos/')
+  assert.equal(avec.config.headers['Idempotency-Key'], 'cle-photo-1')
+  assert.equal(avec.config.suppressErrorToast, true)
+
+  APPELS.length = 0
+  await calepinageApi.calepinages.ajouterPhoto(7, formulaire())
+  assert.deepEqual(APPELS[0].config, { suppressErrorToast: true })
+})
+
 /* ACAL767 — l'option `suppressErrorToast` d'`exportCsv` est COPIÉE dans la config axios : c'est ce maillon qui coupe le
    toast (l'intercepteur lit `config.suppressErrorToast`). Le golden ci-dessus n'appelle `exportCsv` que sans `options`. */
 test('ACAL767 — exportCsv copie { suppressErrorToast: true } dans la config axios, et seulement alors', async () => {

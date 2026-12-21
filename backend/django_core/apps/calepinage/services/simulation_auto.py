@@ -48,7 +48,8 @@ __all__ = ['ETAT_A_JOUR', 'ETAT_EN_FILE', 'ETAT_IGNOREE', 'ETAT_INCOMPLETE',
            'lancer_simulation_automatique', 'par_le_moteur', 'relancer_pour_tout_recalculer',
            'relancer_sur_designation',
            'simulation_automatique_en_cours', 'soumettre_relance_du_moteur',
-           'coupure_pvgis', 'oublier_reprise_pvgis', 'programmer_reprise_pvgis', 'reprise_pvgis']
+           'coupure_pvgis', 'oublier_reprise_pvgis', 'programmer_reprise_pvgis', 'reprise_pvgis',
+           'noter_dernier_echec', 'oublier_dernier_echec']
 
 ETAT_LANCEE = 'lancee'
 ETAT_A_JOUR = 'a_jour'
@@ -137,8 +138,11 @@ def etat_simulation_automatique(calepinage, empreinte, motif=''):
     R28-1 — ``motif`` (celui de la simulation servie périmée) dit que la consommation de la
     conception du lead a changé : ``en_cours`` vrai et ``raison`` le dit tant que la relance du
     lead (qui re-simule la pose) est vivante ; aucune ⇒ UNE est remise en file, une fois par motif.
-    Lecture (trois caches, au plus une requête ; au plus une mise en file) ; ne lève jamais."""
-    rendu = {'en_cours': False, 'job_id': None, 'manquants': [], 'raison': None}
+    Lot 69 — ``dernier_echec`` (``{champ, motif}`` ou ``None``) : la cause du dernier calcul refusé
+    (simulation ou relance du moteur), servie tant que rien ne tourne, que la simulation rangée reste
+    périmée et que l'empreinte d'entrée est celle du calcul refusé : un rechargement de page la redit.
+    Lecture (quatre caches, au plus une requête ; au plus une mise en file) ; ne lève jamais."""
+    rendu = {'en_cours': False, 'job_id': None, 'manquants': [], 'raison': None, 'dernier_echec': None}
     if (calepinage is None or not getattr(calepinage, 'pk', None)
             or getattr(calepinage, 'company_id', None) is None):
         return rendu
@@ -151,6 +155,7 @@ def etat_simulation_automatique(calepinage, empreinte, motif=''):
         en_cours = job_id is not None or _travail_du_moteur_en_cours(
             calepinage, marqueur, empreinte)
         reprise = _reprise_de_cette_pose(calepinage, empreinte)
+        echec = _dernier_echec_de_cette_entree(calepinage, empreinte)
     except Exception:  # noqa: BLE001 — une lecture d'état ne fait jamais tomber GET resultat/ (D-ENF22-BLE001)
         logger.exception('ACAL1987 : état de la simulation automatique '
                          'illisible (calepinage %s)', calepinage.pk)
@@ -169,7 +174,8 @@ def etat_simulation_automatique(calepinage, empreinte, motif=''):
         elif reprise.get('etat') == REPRISE_ABANDONNEE and not en_cours:
             manquants = manquants + [{'champ': 'simulation', 'motif': MOTIF_PVGIS_MUET, 'cible': None}]
     return dict(rendu, en_cours=en_cours, job_id=job_id,
-                manquants=manquants, raison=raison)
+                manquants=manquants, raison=raison,
+                dernier_echec=None if en_cours or job_id is not None else echec)
 
 
 #: R28-1 — la facture du lead corrigée : la pose se re-simule seule (dit à l'écran, sans un chiffre).
@@ -540,6 +546,55 @@ def oublier_reprise_pvgis(company_id, calepinage_id):
     from core import cache as cache_tenant
 
     cache_tenant.invalidate(company_id, [_cle_reprise(calepinage_id)])
+
+
+def _cle_dernier_echec(calepinage_id):
+    return 'calepinage:dernier_echec:%s' % calepinage_id
+
+
+def noter_dernier_echec(calepinage, champ, motif):
+    """Lot 69 — le calcul de ce calepinage vient d'être refusé : sa cause ``{champ, motif}`` est
+    rangée avec l'empreinte d'entrée qu'il a lue, pour que ``GET resultat/`` la redise après un
+    rechargement. Empreinte illisible ⇒ rien n'est rangé (jamais une cause qui ne décrit plus ce
+    dossier). Ne lève jamais : l'échec, lui, est déjà publié par le job."""
+    from core import cache as cache_tenant
+
+    from .simulation import construire_contexte
+
+    try:
+        empreinte = construire_contexte(calepinage)[1]['hash_entree']
+        if not empreinte or not motif:
+            return
+        cache_tenant.set(calepinage.company_id, _cle_dernier_echec(calepinage.pk),
+                         {'champ': champ or '', 'motif': motif, 'hash_entree': empreinte},
+                         timeout=DUREE_MARQUEUR_S)
+    except Exception:  # noqa: BLE001 — l'échec est déjà publié ; sa mémoire ne le fait pas tomber (D-ENF22-BLE001)
+        logger.exception('Lot 69 : cause du dernier échec non rangée (calepinage %s)', calepinage.pk)
+
+
+def oublier_dernier_echec(company_id, calepinage_id):
+    """Lot 69 — un calcul a réussi : la cause du dernier échec part."""
+    from core import cache as cache_tenant
+
+    cache_tenant.invalidate(company_id, [_cle_dernier_echec(calepinage_id)])
+
+
+def _dernier_echec_de_cette_entree(calepinage, empreinte):
+    """``{champ, motif}`` du dernier calcul refusé s'il décrit ENCORE ce dossier (même empreinte
+    d'entrée, simulation rangée d'une autre empreinte), sinon ``None``."""
+    from core import cache as cache_tenant
+
+    from .simulation import CLE_SIMULATION
+
+    if not empreinte:
+        return None
+    note = cache_tenant.get(calepinage.company_id, _cle_dernier_echec(calepinage.pk))
+    if not isinstance(note, dict) or note.get('hash_entree') != empreinte or not note.get('motif'):
+        return None
+    rangee = (getattr(calepinage, 'resultat', None) or {}).get(CLE_SIMULATION)
+    if isinstance(rangee, dict) and rangee.get('hash_entree') == empreinte:
+        return None
+    return {'champ': note.get('champ') or '', 'motif': note['motif']}
 
 
 def programmer_reprise_pvgis(calepinage, hash_entree, *, essai=1):

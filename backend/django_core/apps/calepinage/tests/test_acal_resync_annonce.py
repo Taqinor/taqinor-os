@@ -242,6 +242,55 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(Devis.objects.get(pk=v1).superseded_by_id, v2)
         self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v2)
 
+    def test_version2_fin_apercu_relu_apres_creation_sert_l_id_de_la_version_2(self):
+        """Lot 69 (version2-fin) — « Mettre à jour le devis » est resté sans réponse mais la version 2 a été
+        créée : l'écran relit l'aperçu, qui sert l'identifiant du devis qu'il lit (``devis_id``). Avant : celui
+        de la V1 envoyée ; après : celui de la V2 (brouillon, autre référence), pour que l'écran en montre la
+        référence et le lien. Mutant « devis_id absent ou toujours celui de la V1 » ⇒ rouge."""
+        from apps.ventes.models import Devis
+
+        api, v1, apercu = self._commercial_sur_devis_envoye()
+        self.assertEqual(self._apercu_resync().data['devis_id'], v1)  # lu par un lecteur des devis
+        cree = api.post(f'{self.base}sync-devis/', {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']},
+                        format='json')
+        self.assertEqual(cree.status_code, 200, cree.data)
+        v2 = cree.data['version_creee']['id']
+        relu = self._apercu_resync()
+        self.assertEqual(relu.status_code, 200, relu.data)
+        self.assertEqual(relu.data['devis_id'], v2)
+        self.assertEqual(relu.data['statut'], 'brouillon')
+        self.assertEqual(relu.data['reference'], Devis.objects.get(pk=v2).reference)
+        self.assertNotEqual(relu.data['reference'], apercu['reference'])
+
+    def test_version2_duree_etudes_de_la_v2_calculees_une_fois_forcees(self):
+        """Lot 69 (version2-duree) — « Créer la version 2 » prenait deux minutes : la même requête calculait les
+        études de la V2 deux fois (dans la resynchro, puis de nouveau, forcées, au commit de la révision), chacune
+        avec l'étude horaire et le plan PVGIS. Désormais UN calcul, forcé, dans la transaction de la création.
+        Mêmes chiffres : un calcul forcé rejoué sur la V2 écrite (l'ancien calcul du commit) ne change rien.
+        Mutant « le commit recalcule encore » ou « calcul non forcé » ⇒ rouge."""
+        from apps.ventes.domain import etudes
+        from apps.ventes.models import Devis
+
+        api, v1, apercu = self._commercial_sur_devis_envoye()
+        vrai = etudes._quatre_etudes
+        appels = []
+
+        def espion(devis, force, *args, **kwargs):
+            appels.append((devis.pk, force))
+            return vrai(devis, force, *args, **kwargs)
+
+        with mock.patch.object(etudes, '_quatre_etudes', side_effect=espion), \
+                self.captureOnCommitCallbacks(execute=True):
+            cree = api.post(f'{self.base}sync-devis/', {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']},
+                            format='json')
+        self.assertEqual(cree.status_code, 200, cree.data)
+        v2 = cree.data['version_creee']['id']
+        self.assertEqual([appel for appel in appels if appel[0] == v2], [(v2, True)])
+        ecrit = Devis.objects.get(pk=v2)
+        avant = copy.deepcopy(ecrit.etude_params)
+        etudes.rafraichir_etudes_du_devis(ecrit, force=True)
+        self.assertEqual(Devis.objects.get(pk=v2).etude_params, avant)
+
     def test_acal1320_rien_a_changer_ne_dit_rien_et_n_ecrit_rien(self):
         avant = self._etat_ecrit()
         reponse = self._apercu_resync()

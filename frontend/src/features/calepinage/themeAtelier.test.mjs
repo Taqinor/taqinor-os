@@ -564,7 +564,7 @@ test('lot 54 (1980) : à 900 px un refus long reste borné et la liste « Prêt 
   const docs = feuille('calepinage/55-etape-documents.css')
   const rangee = px(valeursFeuille(docs, '.cdoc-ligne')['min-height'])
   const replie = valeursFeuille(docs, '.cdoc-refus-detail')
-  assert.deepEqual([replie['-webkit-line-clamp'], replie['line-clamp'], replie.overflow], ['2', '2', 'hidden'])
+  assert.deepEqual([replie['-webkit-line-clamp'], replie['line-clamp'], replie.overflow], ['3', '3', 'hidden'])
   const deplie = valeursFeuille(docs, ".cdoc-refus-detail[data-ouvert='oui']")
   assert.deepEqual([deplie['line-clamp'], deplie['overflow-y']], ['unset', 'auto'])
   const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
@@ -1812,4 +1812,123 @@ test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bo
   assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'normal')
   const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
   assert.equal(tete.gap, '8px')
+})
+
+/* ACAL2155 — la mention « Provisoire » d'une carte de Documents passe à la ligne ; le motif d'indisponibilité reste sur une ligne.
+   Calcul 1440 × 900 : colonne des cartes 580 px, moins 2 px de marge, 6 + 13 de rembourrage, vignette 66, deux écarts de 14, bouton de
+   téléchargement ≈ 44 : ≈ 400 px de texte pour 35 caractères à 12 px (≈ 215 px) : une ligne, la carte garde ses 109 px.
+   Les rangées restent bornées à minmax(min-content, 148px) sous cinq cartes. Mutant : retirer la règle .cdoc-carte-mention. */
+test('ACAL2155 : la mention provisoire d’une carte de documents passe à la ligne, le motif reste tronqué', () => {
+  const src = feuille('calepinage/55-etape-documents.css')
+  const mention = valeursFeuille(src, '.cdoc-carte-motif.cdoc-carte-mention')
+  assert.equal(mention['white-space'], 'normal')
+  assert.equal(mention['text-overflow'], 'clip')
+  assert.equal(valeursFeuille(src, '.cdoc-carte-motif')['white-space'], 'nowrap')
+  const texte = 580 - 2 - (6 + 13) - 66 - 2 * 14 - 44
+  assert.ok(texte >= 35 * 6.2, `texte disponible ${texte} px pour la mention`)
+  assert.equal(valeursFeuille(src, '.cdoc-cartes:not(:has(> :nth-child(5)))')['grid-auto-rows'], 'minmax(min-content, 148px)')
+})
+
+/* Lot 69 (tablette-telephone) — au doigt, le champ Longueur / Largeur remplit sa boîte de 44 px. Mutant : retirer la règle. */
+test('Lot 69 : au doigt, les champs Longueur / Largeur de l’étape Toit mesurent 44 px de haut', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const i = src.indexOf('@media (pointer: coarse) {\n  .cal-coque .cal-toit-saisie input')
+  assert.ok(i >= 0, 'bloc au doigt absent')
+  const r = regles(src.slice(src.indexOf('{', i) + 1)).find((x) => x.sel === '.cal-coque .cal-toit-saisie input')
+  assert.equal(declarations(r.corps)['min-height'], '44px')
+})
+
+test('ACAL1311 : à 390 px chaque ligne de Démarrage rapide (réglages) est une carte empilée, l’en-tête de colonnes est masqué', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)', src.indexOf('ACAL1311 (retour d')))
+  const ligne = valeursFeuille(tel, '.cal-reglages .cal-dr-ligne')
+  assert.equal(ligne.display, 'flex')
+  assert.equal(ligne['flex-direction'], 'column')
+  assert.equal(valeursFeuille(tel, '.cal-reglages .cal-dr-entete').display, 'none')
+  assert.equal(valeursFeuille(tel, '.cal-reglages .cal-dr-case')['min-height'], '44px')
+  const ordres = ['nom', 'valeur', 'source', 'etat', 'case'].map((c) => valeursFeuille(tel, `.cal-reglages .cal-dr-${c}`).order)
+  assert.deepEqual(ordres, ['1', '2', '3', '4', '5'])
+})
+
+test('Réglages › Systèmes de fixation : à 390 px chaque composant est une carte empilée, champs pleine largeur de 44 px', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = src.slice(src.lastIndexOf('@media (max-width: 639px)'))
+  const carte = valeursFeuille(tel, '.cal-fx-composants .cal-fx-composant.grid')
+  assert.equal(carte.display, 'flex')
+  assert.equal(carte['flex-direction'], 'column')
+  assert.equal(valeursFeuille(tel, '.cal-fx-composants')['min-width'], '0')
+  const champ = valeursFeuille(tel, '.cal-fx-composants .cal-fx-composant :is(input, select)')
+  assert.equal(champ.width, '100%')
+  assert.equal(champ['min-height'], '44px')
+  assert.equal(valeursFeuille(tel, '.cal-fx-composants .cal-fx-composant .cal-fx-vide').display, 'none')
+})
+
+// Lot 69 (recouvrements, tablette 1 180 × 820) — la règle de chaque bloc, lue dans la feuille.
+const blocTablette69 = () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const entete = '@media (min-width: 1024px) and (max-width: 1279px) and (min-height: 600px) {'
+  const debut = src.lastIndexOf(entete)
+  assert.ok(debut >= 0, 'bloc tablette du lot 69 absent')
+  return src.slice(debut + entete.length, src.indexOf('\n}\n', debut))
+}
+
+test('lot 69 : à la tablette, le corps du panneau garde en fin de défilement la hauteur du pied collé (87 px + air)', () => {
+  const d = valeursFeuille(blocTablette69(), '.cal-coque .cal-panneau-etape-corps')
+  assert.ok(px(d['padding-bottom']) >= 87, 'fin de défilement ≥ hauteur du pied')
+})
+
+test('lot 69 : à la tablette, la puce Panneaux rend la place du zoom et revient à la ligne (rien ne passe dessous)', () => {
+  const bloc = blocTablette69()
+  const puce = valeursFeuille(bloc, '.cal-coque .cal-coque-sur-carte .cal-pan-puce')
+  assert.equal(puce['max-width'], 'calc(100% - 106px)')
+  assert.equal(puce['white-space'], 'normal')
+  assert.equal(puce['flex-wrap'], 'wrap')
+  assert.equal(valeursFeuille(bloc, '.cal-coque .cal-coque-sur-carte .cal-pan-puce > *')['min-width'], '0')
+})
+
+test('lot 69 : à la tablette, les cartes « Mois par mois » et « Du soleil au réseau » prennent la hauteur de leur contenu', () => {
+  const bloc = blocTablette69()
+  const milieu = valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu")
+  assert.equal(milieu['max-height'], 'none')
+  assert.equal(milieu['grid-template-rows'], 'none')
+  assert.equal(valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte").overflow, 'visible')
+})
+
+test('lot 69 : au doigt (640 px et plus) chaque petite cible a une zone de 44 px en ::after, sans agrandir le dessin', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const entete = '@media (pointer: coarse) and (min-width: 640px) {'
+  const debut = src.lastIndexOf(entete)
+  assert.ok(debut >= 0, 'bloc au doigt absent')
+  const bloc = src.slice(debut + entete.length, src.indexOf('\n}\n', debut))
+  const cibles = ['.cal-coque .cal-etat-bandeau .cal-etat-resync', '.cal-coque .cal-etat-reference', '.cal-coque .cdoc-ligne-plus',
+    ".cal-coque .cal-res-lien[data-tuile='pourquoi']", '.cal-coque .cal-cible-tactile']
+  const zone = regles(bloc).find((r) => r.sel.split(',').map((x) => x.trim()).includes(`${cibles[0]}::after`))
+  assert.ok(zone, 'zone ::after')
+  const sels = zone.sel.split(',').map((x) => x.trim())
+  for (const c of cibles) assert.ok(sels.includes(`${c}::after`), `${c}::after`)
+  const d = declarations(zone.corps)
+  assert.equal(d.height, '44px')
+  assert.equal(d['min-width'], '44px')
+  assert.equal(d.position, 'absolute')
+})
+
+test('lot 69 : « Ensoleillement de chaque panneau » allumé est un texte plein (maquette v2), éteint il garde son pointillé', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const fin = src.slice(src.lastIndexOf(".cal-coque .cal-pan-legende-titre[aria-pressed='true']"))
+  assert.equal(valeursFeuille(fin, ".cal-coque .cal-pan-legende-titre[aria-pressed='true']")['text-decoration'], 'none')
+  const eteint = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), ".cal-coque .cal-pan-legende-titre[aria-pressed='false']")['text-decoration']
+  assert.ok(eteint.includes('dotted'), `soulignement attendu pointillé, lu : ${eteint}`)
+})
+
+test('lot 69 : en mode guidé, la règle qui masque les rangées du constructeur épargne le décor de la vue client', () => {
+  const src = feuille('calepinage/50-coque-atelier.css')
+  const masquante = regles(src).find((r) => /data-avance='0'\]\s+\.cal-coque-scene\s*>\s*:not\(#rp9-search\)/.test(r.sel))
+  assert.ok(masquante, 'la règle des rangées masquées de la scène est introuvable')
+  assert.equal(valeursFeuille(`${masquante.sel} {${masquante.corps}}`, masquante.sel).display, 'none')
+  // Le décor (`.cal-client-decor`, enfant de la scène) ne doit PAS être masqué : sinon fond beige, sans ciel ni soleil.
+  assert.ok(masquante.sel.includes(':not(.cal-client-decor)'), 'le décor client est masqué par la règle des rangées du constructeur')
+  const decor = valeursFeuille(feuille('calepinage/58-telephone.css'), '.cal-client-decor')
+  assert.equal(decor.position, 'absolute')
+  assert.equal(decor['z-index'], 'var(--z-derriere)')
+  assert.notEqual(decor.display, 'none')
 })

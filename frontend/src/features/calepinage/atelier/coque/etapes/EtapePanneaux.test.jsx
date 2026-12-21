@@ -27,6 +27,7 @@ import { ConfirmProvider } from '../../../../../providers/ConfirmProvider'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
+import { partSelonLaSimulation } from './panneaux/sources'
 import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, publierPoseModifiee, useSimulationEtDuree } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { kwh } from '../../../production/ResultatHeros.helpers'
 
@@ -1271,6 +1272,35 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('Calcul en cours')
   })
 
+  it('lot 69 (tablette) — la lecture de resultat/ échoue : « Calcul en cours » retombe, la puce dit l’échec et « Réessayer » relit', async () => {
+    monterConstructeur()
+    const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    calepinageApi.calepinages.resultat.mockReset()
+    calepinageApi.calepinages.resultat.mockRejectedValueOnce(new Error('réseau'))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: frais })
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('La production simulée n’a pas pu être lue'))
+    expect(puce).not.toHaveTextContent('Calcul en cours')
+    fireEvent.click(within(puce).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    expect(puce).not.toHaveTextContent('n’a pas pu être lue')
+    expect(puce).not.toHaveTextContent('Calcul en cours')
+  })
+
+  it('légende : des panneaux tous à 98–100 % d’accès gardent la rampe entière bleu → or (jamais une barre unie)', () => {
+    choisirPaletteAcces('atelier')
+    monterConstructeur({ carte: true })
+    const acces = [0.98, 0.99, 1]
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: acces.map(() => ({})), solarAccess: { values: acces } } }] }) }
+    rendre({ builderApi })
+    const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
+    const fond = bloc.querySelector('.cal-pan-degrade').style.background
+    expect(fond).toContain('rgb(31, 59, 115) 0%')
+    expect(fond).toContain('rgb(245, 158, 11) 100%')
+    expect(bloc).toHaveTextContent('OmbragéPlein soleil')
+  })
+
   it('puce : les quatre chiffres lus ; un chiffre absent est omis', async () => {
     monterConstructeur()
     rendre()
@@ -2175,5 +2205,20 @@ describe('cartes « Combien de panneaux ? » — hauteur plancher de la maquette
     const bloc = /\.cal-coque \.cal-pan-option-pose \{([^}]*)\}/.exec(css)?.[1] ?? ''
     expect(bloc).toMatch(/min-height:\s*78px/)
     expect(bloc).toMatch(/box-sizing:\s*border-box/)
+  })
+})
+
+describe('ACAL1917 — rechargement juste après l’enregistrement, simulation pas finie', () => {
+  it('une carte sans part lue dit que la simulation n’est pas terminée, sans pourcentage ; une part dite ou un état servi passent avant', () => {
+    const pasFinie = { simule: false, simulation_perimee: true }
+    const dite = partSelonLaSimulation(null, pasFinie)
+    expect(dite.texte).toBeNull()
+    expect(dite.pct).toBeUndefined()
+    expect(dite.court).toBe('simulation non terminée')
+    expect(dite.motif).toMatch(/pas encore calculée/)
+    expect(partSelonLaSimulation({ pct: 63, texte: '63 %' }, pasFinie).pct).toBe(63)
+    expect(partSelonLaSimulation(null, { ...pasFinie, simulation_automatique: { en_cours: true } }).court).toBe('simulation en cours')
+    expect(partSelonLaSimulation(null, { simule: true, simulation_perimee: false })).toBeNull()
+    expect(partSelonLaSimulation(null, null)).toBeNull()
   })
 })

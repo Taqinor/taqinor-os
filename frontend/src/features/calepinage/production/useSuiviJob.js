@@ -8,6 +8,9 @@ import { useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { issueDuJob } from './suiviSimulation'
 
+/** Au-delà de ce délai sans le moindre changement publié (avancement ni statut), l'écran dit que le calcul n'avance plus. */
+export const DELAI_STAGNATION_MS = 3 * 60 * 1000
+
 /**
  * @param {object} o
  * @param {number} o.intervalleMs           pas de relecture du job
@@ -17,7 +20,10 @@ import { issueDuJob } from './suiviSimulation'
 export default function useSuiviJob({ intervalleMs, surIssue, surInterruption }) {
   const [enCours, setEnCours] = useState(false)
   const [job, setJob] = useState(null)
+  const [stagne, setStagne] = useState(false)
   const minuterie = useRef(null)
+  // Dernier état publié (avancement + statut) et l'instant où il a CHANGÉ pour la dernière fois.
+  const dernierEtat = useRef({ cle: null, depuis: 0 })
 
   // Un suivi de travail de fond ne doit jamais survivre au démontage.
   useEffect(() => () => {
@@ -29,6 +35,10 @@ export default function useSuiviJob({ intervalleMs, surIssue, surInterruption })
       .then((res) => {
         const suivi = res?.data ?? null
         setJob(suivi)
+        const cle = `${suivi?.statut ?? ''}|${suivi?.progress_pct ?? ''}`
+        const maintenant = Date.now()
+        if (dernierEtat.current.cle !== cle) dernierEtat.current = { cle, depuis: maintenant }
+        setStagne(maintenant - dernierEtat.current.depuis >= DELAI_STAGNATION_MS)
         // ACAL125 — statuts RÉELS du job partagé (queued/running/done/failed).
         const issue = issueDuJob(suivi)
         if (issue.etat === 'attente') {
@@ -36,6 +46,7 @@ export default function useSuiviJob({ intervalleMs, surIssue, surInterruption })
           return
         }
         setEnCours(false)
+        setStagne(false)
         surIssue(issue, suivi)
       })
       .catch(() => {
@@ -50,6 +61,8 @@ export default function useSuiviJob({ intervalleMs, surIssue, surInterruption })
    */
   const lancer = (appel, { surSynchrone, surErreur }) => {
     setJob(null)
+    setStagne(false)
+    dernierEtat.current = { cle: null, depuis: 0 }
     setEnCours(true)
     Promise.resolve(appel)
       .then((res) => {
@@ -71,9 +84,11 @@ export default function useSuiviJob({ intervalleMs, surIssue, surInterruption })
   /** ACAL398 — reprend un job déjà parti (simulation automatique). */
   const reprendre = (jobId) => {
     setJob({ job_id: jobId })
+    setStagne(false)
+    dernierEtat.current = { cle: null, depuis: 0 }
     setEnCours(true)
     suivre(jobId)
   }
 
-  return { enCours, job, lancer, reprendre }
+  return { enCours, job, stagne, lancer, reprendre }
 }

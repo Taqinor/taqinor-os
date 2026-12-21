@@ -2021,8 +2021,9 @@ Things this map could not fully verify from source — do not over-trust:
 - `VNT109` — `reporting/insights.py` (rentabilité chantier) : « facturé » = factures ÉMISES de la…
 - `VTAG1` — [GATED: décision fondateur]
 
-**Open — to build (115)**
+**Open — to build (116)**
 
+- `ERR125` — [adminops/authentication/parametres]
 - `AGR135` — [GATED: founder data] Nom et diamètre réels des pompes OSP 30
 - `AGRM1` — QXG3 étendu : prix des 11 OSP, courbes des pompes réellement vendues, une famille…
 - `AGRM2` — kW de plaque et prix d'achat des 8 pompes génériques

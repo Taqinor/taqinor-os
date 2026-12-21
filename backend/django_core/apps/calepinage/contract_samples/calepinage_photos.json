@@ -130,5 +130,20 @@
   },
   "refus_calage_400": {
     "calage": "Les coins du calage sont confondus ou croisés : tracez un quadrilatère simple."
+  },
+  "depot_idempotent": {
+    "endpoint": "POST /api/django/calepinage/calepinages/<int:pk>/photos/",
+    "en_tetes": {
+      "Idempotency-Key": "5f0c2a9e-3b7d-4c1e-9a52-7d1f0b6e8c34"
+    },
+    "note": "En-tête facultatif. L'écran choisit la clé AVANT le premier envoi et la garde si la photo passe en file : un renvoi après une réponse perdue rend la MÊME photo (même identifiant, réponse mémorisée), jamais une seconde. L'empreinte compare les champs texte, le nom, la taille et le contenu du fichier. La clé est retenue au moins 24 h.",
+    "rejeu_201": "la réponse mémorisée du premier envoi, telle quelle (forme de exemple_post_201 : même photo.id)",
+    "en_cours_409": {
+      "detail": "Une requête identique est déjà en cours de traitement — réessayez dans quelques secondes.",
+      "code": "idempotency_en_cours"
+    },
+    "conflit_409": {
+      "detail": "Cette « Idempotency-Key » a déjà été utilisée avec un corps de requête différent."
+    }
   }
 }

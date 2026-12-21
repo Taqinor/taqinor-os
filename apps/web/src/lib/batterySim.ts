@@ -327,6 +327,40 @@ export function simulateBattery(input: BatterySimInput): BatterySimResult {
 }
 
 /**
+ * D-ACAL-311 (lot 69) — LE taux d'autoconsommation « au compteur », la définition
+ * UNIQUE de toutes les surfaces (cartes, profils, PDF, ERP) : autoconsommé ÷ solaire
+ * LIVRÉ au compteur. Copie exacte de `ventes/horaire/batterie_servie.py::taux_au_compteur` :
+ * restitué = batterie → maison ; pertes = restitué × (1 − η) / η (η = rendement
+ * aller-retour de la fiche = rendement aller² ) ; livré = production − pertes ;
+ * taux = (direct + restitué) / livré. `null` quand la production livrée n'est pas
+ * positive (jamais un chiffre inventé). Le taux de `selfConsumptionPct` (÷ production
+ * brute) reste celui du simulateur, il ne s'affiche plus sous « Autoconsommation ».
+ */
+export function meterSelfConsumptionPct(
+  res: Pick<BatterySimResult, 'directKwh' | 'fromBatteryKwh' | 'productionKwh'>,
+  oneWayEfficiency: number,
+): number | null {
+  const roundTrip = oneWayEfficiency * oneWayEfficiency;
+  if (!Number.isFinite(roundTrip) || roundTrip <= 0 || roundTrip > 1) return null;
+  const restitue = Math.max(0, res.fromBatteryKwh);
+  const livree = res.productionKwh - (restitue * (1 - roundTrip)) / roundTrip;
+  if (!Number.isFinite(livree) || livree <= 0) return null;
+  return ((res.directKwh + restitue) / livree) * 100;
+}
+
+/**
+ * Le taux affiché sous « Autoconsommation » au curseur. Un devis dont l'étude lit le
+ * calepinage (`auCompteur`) : définition « au compteur », celle de toutes les autres
+ * surfaces. Un devis qui ne la lit pas (envoyé ou signé avant le lot 69) : ses cartes
+ * gardent la définition du moteur (÷ production), le curseur aussi — rien ne change.
+ */
+export function sliderSelfConsumptionPct(
+  res: BatterySimResult, oneWayEfficiency: number, auCompteur: boolean,
+): number | null {
+  return auCompteur ? meterSelfConsumptionPct(res, oneWayEfficiency) : res.selfConsumptionPct;
+}
+
+/**
  * WJ129 (finding 5, NIT) — borne `v` dans [lo, hi] ; sur entrée NON-FINIE
  * (NaN — le `??` des deux appels de `simulateBattery` ne rattrape que
  * null/undefined, jamais un NaN explicite), retombe sur `fallback` plutôt que

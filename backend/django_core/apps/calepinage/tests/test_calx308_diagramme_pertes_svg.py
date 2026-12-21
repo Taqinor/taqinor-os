@@ -98,7 +98,7 @@ class HauteursTest(unittest.TestCase):
         donnees = cascade()
         donnees['etapes'][2]['perte_pct'] = 8.04
         svg = svg_de_cascade(donnees)
-        self.assertIn('8,04 %', svg)
+        self.assertIn('8,0 %', svg)
         self.assertIn('%s %% (gain)' % nombre_tel_que_servi(-3.0), svg)
 
     def test_une_etape_omise_n_a_pas_de_barre_proportionnelle(self):

@@ -1211,6 +1211,7 @@ def _ctrl(code, etat):
 
 
 ANNONCEE = 'apps.ventes.selectors_calepinage.production_annoncee_du_devis'
+REFUS_BATTERIE = 'apps.ventes.selectors_calepinage.refus_batterie_du_devis'
 
 
 class _DevisPose:
@@ -1220,11 +1221,12 @@ class _DevisPose:
 class UnSeulChiffreTest(SimpleTestCase):
     """ACAL1171 — le chiffre que le PDF du devis imprimera : la pose ou la ville."""
 
-    def _controle(self, lu, *, devis=_DevisPose()):
+    def _controle(self, lu, *, devis=_DevisPose(), refus=None):
         from apps.calepinage.services.pret_a_envoyer import (
             controle_un_seul_chiffre)
 
-        with mock.patch(ANNONCEE, return_value=lu) as lecture:
+        with mock.patch(ANNONCEE, return_value=lu) as lecture, \
+                mock.patch(REFUS_BATTERIE, return_value=refus):
             controle = controle_un_seul_chiffre(_Calepinage(devis=devis))
         _forme_du_contrat(self, [controle])
         self.assertNotEqual(controle['etat'], 'bloquant')
@@ -1244,6 +1246,29 @@ class UnSeulChiffreTest(SimpleTestCase):
         lecture.assert_called_once()
         self.assertEqual(lecture.call_args.args[0], 41)
         self.assertEqual(lecture.call_args.args[1].id, 7)
+
+    def test_lot69_batterie_non_lue_a_regler_non_bloquant_avec_la_cause(self):
+        # D-ACAL-311 : production servie, mais le brouillon n'a pas lu la batterie
+        # du calepinage → à régler, la cause de ventes est rendue telle quelle.
+        refus = {'cause': 'le devis n’a pas pu lire la batterie du calepinage : '
+                          'relancer la simulation du calepinage du devis',
+                 'geste': 'x'}
+        with mock.patch(REFUS_BATTERIE, return_value=refus) as lu_refus:
+            from apps.calepinage.services.pret_a_envoyer import (
+                controle_un_seul_chiffre)
+            with mock.patch(ANNONCEE, return_value=self._lu(servie=True)):
+                controle = controle_un_seul_chiffre(_Calepinage(devis=_DevisPose()))
+        _forme_du_contrat(self, [controle])
+        self.assertEqual(controle['code'], 'un_seul_chiffre')
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['cause'], refus['cause'])
+        self.assertTrue(controle['geste'])
+        self.assertEqual(lu_refus.call_args.args[0], 41)
+        self.assertEqual(lu_refus.call_args.args[1].id, 7)
+        # Sans refus : la ligne reste « ok ». Production à régler : elle passe d'abord.
+        self.assertEqual(self._controle(self._lu(servie=True))[0]['etat'], 'ok')
+        lu = self._lu('simulation absente')
+        self.assertEqual(self._controle(lu, refus=refus)[0]['cause'], 'simulation absente')
 
     def test_base_servie_mais_incomplete_reste_a_regler(self):
         # D-ACAL-310 : le motif « incomplète » (féminin) ne contient pas « incomplet » :
@@ -1521,7 +1546,7 @@ class CompatibiliteTest(SimpleTestCase):
                          'compté sur la ligne « Courant des panneaux face à '
                          'l’entrée de l’onduleur »')
         self.assertNotIn('supposée', controle['cause'])
-        voc = self._ligne('voc_cold_under_vmax', False, bloquant=True,
+        voc = self._ligne('voc_cold_under_vmax', False,
                           raison='la tension des panneaux par grand froid '
                                  'dépasse ce que l’onduleur admet',
                           temperature_c=4.2)
@@ -1538,6 +1563,25 @@ class CompatibiliteTest(SimpleTestCase):
         self.assertIn('à 4,2 °C', controle['cause'])
         self.assertIn('sur les lignes « Tension des chaînes par grand froid »',
                       controle['cause'])
+
+    def test_lot70_refus_bloquants_de_ligne_seuls_incompatible_comme_le_devis(self):
+        """Lot 70 (R5, B1) — tension par grand froid et courant d'entrée BLOQUANTS, portés par leurs lignes, et
+        AUCUN autre refus : la carte dit « Incompatible » (à régler), cite les chiffres de la pose et renvoie aux
+        lignes — le même prédicat que la garde du devis (``refus_du_couple_sur_la_pose`` : tout refus bloquant),
+        jamais « Voir … » en information. Mutant « seuls les refus propres font Incompatible » ⇒ rouge."""
+        voc = self._ligne('voc_cold_under_vmax', False, bloquant=True,
+                          raison='la tension à vide des chaînes, 51,3 V, dépasse les 40,0 V admis',
+                          temperature_c=-5.0)
+        courant = self._ligne('courant_par_entree_mppt', False, bloquant=True,
+                              raison='le courant des panneaux, 111,5 A, dépasse les 22,0 A d’une entrée')
+        controle, _ = self._controle(
+            self._servi('reserve', ['configuration supposée']),
+            verdicts=self._pose_saine(voc_cold_under_vmax=voc, courant_par_entree_mppt=courant))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['valeur_texte'], 'Incompatible')
+        for chiffre in ('51,3 V', '40,0 V', '111,5 A', '22,0 A'):
+            self.assertIn(chiffre, controle['cause'])
+        self.assertNotIn('configuration supposée', controle['cause'])
 
     def test_pose_reelle_conforme_mais_le_devis_refusera_le_couple(self):
         """Critique lot22 (F2) — la carte ne dit JAMAIS « Compatible » quand la

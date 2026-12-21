@@ -31,7 +31,7 @@ from html import escape
 from types import SimpleNamespace
 
 from apps.calepinage.services.rapport import (
-    construire_rapport, html_de_rapport, nombre_tel_que_servi,
+    construire_rapport, energie_kwh_fr, html_de_rapport, nombre_tel_que_servi,
 )
 from apps.calepinage.services.rapport.pertes import (
     MENTION_CASCADE_ABSENTE, _energie_livree, html_de_section,
@@ -75,8 +75,9 @@ class AucuneArithmetiqueTest(unittest.TestCase):
         imprimees = [c for c in cellules(html, 'kwh-apres') if c != '—']
         attendue = [e['kwh_apres'] for e in cascade['etapes']
                     if e['kwh_apres'] is not None][-1]
-        self.assertEqual(imprimees[-1], nombre_tel_que_servi(attendue))
-        self.assertEqual(imprimees[-1], '15 792,3')  # R3-18
+        # D5 : c'est le FORMAT qui change (entier), jamais la valeur : l'imprimé est la valeur servie arrondie.
+        self.assertEqual(imprimees[-1], energie_kwh_fr(attendue))
+        self.assertEqual(imprimees[-1], '15 792')
         self.assertEqual(_energie_livree(cascade), attendue)
 
     def test_aucun_arrondi(self):
@@ -86,7 +87,7 @@ class AucuneArithmetiqueTest(unittest.TestCase):
          if e['kwh_apres'] is not None][-1]['kwh_apres'] = 15792.34
         html = html_de_section(contexte({'cascade': cascade}))
         self.assertEqual([c for c in cellules(html, 'kwh-apres')
-                          if c != '—'][-1], '15 792,34')
+                          if c != '—'][-1], '15 792')  # D5 : kWh en entier ; la valeur servie reste 15792.34
 
     def test_le_total_imprime_est_celui_servi_jamais_recalcule(self):
         cascade = cascade_du_contrat()
@@ -98,7 +99,7 @@ class AucuneArithmetiqueTest(unittest.TestCase):
     def test_l_irradiance_incidente_est_le_premier_kwh_avant(self):
         html = html_de_section(contexte({'cascade': cascade_du_contrat()}))
         total = re.search(r'<tr class="total">.*?</tr>', html).group(0)
-        self.assertIn('16 800,0', total)  # R3-18 : milliers groupés
+        self.assertIn('16 800', total)  # R3-18 : milliers groupés ; D5 : entier
         self.assertIn('Irradiance incidente', total)
         self.assertIn('Énergie livrée', total)
 
