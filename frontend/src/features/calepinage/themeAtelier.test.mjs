@@ -564,7 +564,7 @@ test('lot 54 (1980) : à 900 px un refus long reste borné et la liste « Prêt 
   const docs = feuille('calepinage/55-etape-documents.css')
   const rangee = px(valeursFeuille(docs, '.cdoc-ligne')['min-height'])
   const replie = valeursFeuille(docs, '.cdoc-refus-detail')
-  assert.deepEqual([replie['-webkit-line-clamp'], replie['line-clamp'], replie.overflow], ['2', '2', 'hidden'])
+  assert.deepEqual([replie['-webkit-line-clamp'], replie['line-clamp'], replie.overflow], ['3', '3', 'hidden'])
   const deplie = valeursFeuille(docs, ".cdoc-refus-detail[data-ouvert='oui']")
   assert.deepEqual([deplie['line-clamp'], deplie['overflow-y']], ['unset', 'auto'])
   const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
