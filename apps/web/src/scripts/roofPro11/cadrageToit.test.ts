@@ -105,6 +105,21 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     expect(v.y0).toBeGreaterThan(76); expect(v.y1).toBeLessThan(385);
     expect(v.x0).toBeGreaterThan(0); expect(v.x1).toBeLessThan(390);
   });
+  it('lot 69 — téléphone en portrait (390 × 844, part demandée 0,8) : la maison remplit la bande libre (au moins 45 % de la largeur), entière', () => {
+    const { map, boite } = carteInclinee(390, 844);
+    cadrerToit(map, avecHauteur(9.4), { zoomMax: 22, part: 0.8, cielPx: 0, margesPx: { haut: 76, gauche: 0, droite: 0, bas: 459 } });
+    const v = boite(maison, 9.4);
+    expect(v.y0).toBeGreaterThan(76); expect(v.y1).toBeLessThan(385);
+    expect(v.x0).toBeGreaterThan(0); expect(v.x1).toBeLessThan(390);
+    expect((v.x1 - v.x0) / 390).toBeGreaterThanOrEqual(0.45);
+    expect(v.y1 - v.y0).toBeGreaterThan(0.8 * (385 - 76)); // plus que la part 0,8 d'avant sur écran étroit
+  });
+  it('lot 69 — bureau inchangé : la part reste plafonnée à 0,8', () => {
+    const { map, boite } = carteInclinee(1440, 900);
+    cadrerToit(map, avecHauteur(9.4), { zoomMax: 22, part: 0.95, cielPx: 0, margesPx: { haut: 0, gauche: 0, droite: 0, bas: 0 } });
+    const v = boite(maison, 9.4);
+    expect(Math.max((v.x1 - v.x0) / 1440, (v.y1 - v.y0) / 900)).toBeLessThanOrEqual(0.801);
+  });
   it('changer de vue (Plan → 3D) recadre avec le dernier cadrage de l’hôte ; sans cadrage demandé, la vue seule', () => {
     const { map } = carte();
     const api = apiCamera(map, sources(), true);

@@ -205,12 +205,12 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
     {
       id: 'eastwest',
       row: pick((r) => r.family === 'eastwest', (r) => r.annualKwh),
-      reason: (r) => `Tente Est-Ouest à ${r.tiltDeg}° : ${r.placedCount} panneaux, la densité sans rangées espacées.`,
+      reason: (r) => `Tente Est-Ouest à ${r.tiltDeg}° : ${r.fitCount} panneaux, la densité sans rangées espacées.`, // lot 69 (ACAL547) — la carte dit ce qui TIENT, et c'est ce que son clic pose
     },
     {
       id: 'aligned',
       row: pick((r) => r.azimuthAxis === 'aligned', (r) => r.annualKwh),
-      reason: (r) => `Rangées alignées sur les arêtes du toit (${Math.round(r.azimuthDeg)}°) : ${r.placedCount} panneaux.`,
+      reason: (r) => `Rangées alignées sur les arêtes du toit (${Math.round(r.azimuthDeg)}°) : ${r.fitCount} panneaux.`,
     },
   ];
   const seen = new Set<string>();
@@ -220,7 +220,7 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
     const key = variantRowKey(c.row);
     if (seen.has(key)) continue;
     seen.add(key);
-    const n = c.id === 'couvre-besoin' ? (couvre(c.row) as number) : c.id === 'south-max' ? c.row.fitCount : c.row.placedCount, k = c.row.placedCount > 0 ? n / c.row.placedCount : 0; // ACAL547 — son nombre, au rendement de la ligne ; lot 64 — ligne vide : 0, jamais 0 ÷ 0 (« NaN kWc »)
+    const n = c.id === 'couvre-besoin' ? (couvre(c.row) as number) : c.row.fitCount, k = c.row.placedCount > 0 ? n / c.row.placedCount : 0; // ACAL547 — son nombre, au rendement de la ligne ; lot 64 — ligne vide : 0, jamais 0 ÷ 0 (« NaN kWc »)
     cards.push({ id: c.id, title: VARIANT_TITLES[c.id], reason: c.reason(c.row), count: n, kwc: c.row.kwc * k, annualKwh: c.row.annualKwh * k, row: c.row });
   }
   return cards;
@@ -1300,7 +1300,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       margin: c.row.margin,
     };
     for (const axe of ['family', 'tilt', 'orient', 'azimuth', 'margin'] as const) ctx.pinned.add(axe);
-    if (c.id === 'couvre-besoin' || c.id === 'south-max') { ctx.neededPanels = c.count; ctx.neededAuto = false; } // lot 17 (ACAL547), lot 66 — la carte pose SON nombre (Densité : ce qui tient), comme « Panneaux nécessaires »
+    ctx.neededPanels = c.count; ctx.neededAuto = false; // lot 17 (ACAL547), lot 66 — la carte pose SON nombre (Densité : ce qui tient), comme « Panneaux nécessaires » ; lot 69 — Est-Ouest et Alignée aussi : le nombre de la carte est le nombre posé
     ctx.useRecommended = false;
     liveResolveFlat();
     renderVariantCards(); // reflète la carte désormais sélectionnée

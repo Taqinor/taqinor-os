@@ -78,7 +78,7 @@ import {
   type ModulePose,
 } from './zones';
 import { obstacleRing } from '../../lib/obstacles';
-import { viderObstaclesAnnulable, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
+import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
 import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32
@@ -777,6 +777,14 @@ describe('ACAL413 — un filet pour les effacements de masse', () => {
     expect(ctx.obstacles).toEqual([]);
     // annuler = ré-appliquer la dernière photo : les 6 obstacles, identiques
     expect(piles.at(-1)).toEqual(obstacles);
+  });
+  it('lot 69 — le bouton dit qu’il ne vide que le pan actif : les obstacles d’un autre pan restent', () => {
+    expect(LIBELLE_EFFACER_OBSTACLES_DU_PAN).toBe('Effacer les obstacles de ce pan');
+    const autrePan = [{ id: 'b' }];
+    const ctx = { obstacles: [{ id: 'a' }] as unknown[], pushWorkshopHistory: () => undefined };
+    viderObstaclesAnnulable(ctx);
+    expect(ctx.obstacles).toEqual([]);
+    expect(autrePan).toHaveLength(1);
   });
   it('sans obstacle : rien n’est photographié ni vidé', () => {
     const piles: number[] = [];
