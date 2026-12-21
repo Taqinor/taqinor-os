@@ -1379,6 +1379,70 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(await screen.findByText(/n'a pas fini de préparer ce document en 2 minutes/)).toBeTruthy()
   })
 
+  it('« Télécharger » de la colonne reste occupé pendant l’Aperçu en vol, puis livre le fichier au nom du serveur (jamais un UUID)', async () => {
+    servir()
+    vi.spyOn(window, 'open').mockImplementation(() => null)
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:uuid')
+    let finApercu
+    calepinageApi.calepinages.telechargerSortie
+      .mockResolvedValueOnce({ data: new Blob(['%PDF']), headers: {} }) // la première page de la colonne
+      .mockImplementationOnce(() => new Promise((resoudre) => { finApercu = resoudre })) // l'Aperçu, en vol
+      .mockResolvedValueOnce({
+        data: new Blob(['%PDF']), headers: { 'content-disposition': 'attachment; filename="calepinage-1-plan.pose.pdf"' } })
+    const utilisateur = userEvent.setup()
+    monter()
+    const telecharger = await screen.findByTestId('cal-docs-colonne-telecharger-plan_pose')
+    await waitFor(() => expect(telecharger).not.toBeDisabled())
+    await utilisateur.click(screen.getByTestId('cal-docs-apercu-plan_pose'))
+    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(2))
+    expect(telecharger).toBeDisabled()
+    expect(telecharger).toHaveAttribute('aria-busy', 'true')
+    await act(async () => { finApercu({ data: new Blob(['%PDF']), headers: {} }) })
+    await waitFor(() => expect(telecharger).not.toBeDisabled())
+    await utilisateur.click(telecharger)
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'calepinage-1-plan.pose.pdf'))
+  })
+
+  it('sans en-tête lisible, le nom de repli est « <document>-<identifiant>.pdf », jamais le code nu ni un UUID', async () => {
+    servir()
+    calepinageApi.calepinages.telechargerDocument.mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    const utilisateur = userEvent.setup()
+    monter()
+    await utilisateur.click(await screen.findByTestId('cal-docs-telecharger-rapport_etude'))
+    await waitFor(() => expect(filenameFromResponse).toHaveBeenCalled())
+    expect(filenameFromResponse.mock.calls[0][1]).toBe('rapport-etude-1.pdf')
+  })
+
+  it('une préparation de plus d’une minute et demie le dit, propose « Relancer » ; seule la réponse du dernier appel livre le fichier', async () => {
+    servir()
+    const reponse = (nom) => ({
+      data: new Blob(['%PDF']), headers: { 'content-disposition': `attachment; filename="${nom}"` } })
+    let finPremier
+    let finSecond
+    calepinageApi.calepinages.telechargerDocument
+      .mockImplementationOnce(() => new Promise((resoudre) => { finPremier = resoudre }))
+      .mockImplementationOnce(() => new Promise((resoudre) => { finSecond = resoudre }))
+    monter()
+    const icone = await screen.findByTestId('cal-docs-telecharger-rapport_etude')
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(icone)
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent(/Préparation en cours/)
+      expect(screen.queryByTestId('cal-docs-attente-relancer')).toBeNull()
+      await act(async () => { vi.advanceTimersByTime(90000) })
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('La préparation dure plus longtemps que prévu.')
+      fireEvent.click(screen.getByTestId('cal-docs-attente-relancer'))
+      expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
+      await act(async () => { finPremier(reponse('ancien.pdf')) })
+      expect(downloadBlob).not.toHaveBeenCalled()
+      await act(async () => { finSecond(reponse('nouveau.pdf')) })
+      expect(downloadBlob).toHaveBeenCalledTimes(1)
+      expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'nouveau.pdf')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('une pièce indisponible est grisée avec son motif servi, jamais un bouton mort', async () => {
     servir()
     const sorties = reponseContrat(APP, 'calepinage_sorties', 'exemple')

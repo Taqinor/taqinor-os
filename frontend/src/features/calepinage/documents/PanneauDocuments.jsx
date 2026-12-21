@@ -696,6 +696,10 @@ function PanneauDocumentsDuCalepinage({
 
   // `code` en téléchargement -> vrai. `code` -> `[{champ,message}]` en refus.
   const [enCours, setEnCours] = useState(null)
+  // Lot 69 — l'Aperçu d'une pièce en vol (code) : « Télécharger » reste occupé tant qu'il n'a pas répondu, et le
+  // téléchargement relancé depuis la carte invalide celui qui tardait (`jetonTelechargement`).
+  const [apercuEnVol, setApercuEnVol] = useState(null)
+  const jetonTelechargement = useRef(0)
   const [erreurs, setErreurs] = useState({})
   // CALX28 — export/import du document de conception : 'export' | 'import' |
   // null, sa liste d'erreurs (`{champ,message}`, `champ` = chemin JSON du
@@ -738,9 +742,23 @@ function PanneauDocumentsDuCalepinage({
     return (entree.langues || []).length > 1 ? { langue: langueDe(entree) } : undefined
   }
 
+  /** Le nom de repli d'un fichier sans en-tête lisible : jamais un UUID de blob, jamais un nom sans extension. */
+  const nomDeRepli = (code, extension = 'pdf') => `${String(code).replace(/_/g, '-')}-${id}.${extension}`
+
+  /** Lance `geste` (l'appel de l'Aperçu) en marquant la pièce occupée, pour que « Télécharger » attende sa réponse. */
+  async function pendantApercu(code, geste) {
+    setApercuEnVol(code)
+    try {
+      return await geste()
+    } finally {
+      setApercuEnVol((courant) => (courant === code ? null : courant))
+    }
+  }
+
   async function telecharger(code) {
     const entree = parCode.get(code)
     if (!entree) return
+    const jeton = ++jetonTelechargement.current
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
     setEnCours(code)
     try {
@@ -757,14 +775,17 @@ function PanneauDocumentsDuCalepinage({
             entree.endpoint, params, OPTIONS_TELECHARGEMENT)
           : await calepinageApi.calepinages.telechargerDocument(
             entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-        downloadBlob(reponse.data, filenameFromResponse(reponse, code))
+        // Relancé depuis la carte pendant que celui-ci tardait : seule la réponse du dernier appel livre un fichier.
+        if (jeton !== jetonTelechargement.current) return
+        downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code)))
       }
       await refetch()
     } catch (erreur) {
+      if (jeton !== jetonTelechargement.current) return
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
-      setEnCours(null)
+      if (jeton === jetonTelechargement.current) setEnCours(null)
     }
   }
 
@@ -775,7 +796,7 @@ function PanneauDocumentsDuCalepinage({
     try {
       const reponse = await calepinageApi.calepinages.telechargerDocument(
         format.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-      downloadBlob(reponse.data, filenameFromResponse(reponse, `${code}.${format.format}`))
+      downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code, format.format)))
     } catch (erreur) {
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
@@ -786,6 +807,10 @@ function PanneauDocumentsDuCalepinage({
   async function apercu(code) {
     const entree = parCode.get(code)
     if (!entree) return
+    return pendantApercu(code, () => lireApercu(code, entree))
+  }
+
+  async function lireApercu(code, entree) {
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
     try {
       const reponse = await calepinageApi.calepinages.apercuDocument(
@@ -865,7 +890,7 @@ function PanneauDocumentsDuCalepinage({
         setResultatPack(reponse.data)
       } else if (code === 'kml') {
         const reponse = await calepinageApi.calepinages.exportKml(id, OPTIONS_TELECHARGEMENT)
-        downloadBlob(reponse.data, filenameFromResponse(reponse, code))
+        downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code, 'kml')))
       } else if (code === 'planche_png') {
         const reponse = await calepinageApi.calepinages.telechargerSortie(
           sortie.endpoint, undefined, OPTIONS_TELECHARGEMENT)
@@ -874,7 +899,7 @@ function PanneauDocumentsDuCalepinage({
       } else {
         const reponse = await calepinageApi.calepinages.telechargerSortie(
           sortie.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-        downloadBlob(reponse.data, filenameFromResponse(reponse, code))
+        downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code, sortie.format || 'pdf')))
       }
     } catch (erreur) {
       // R3-20 : plus jamais `erreur.message` brut (« timeout of 20000ms exceeded »).
@@ -889,6 +914,10 @@ function PanneauDocumentsDuCalepinage({
 
   // ACAL1193 — « Aperçu » d'une pièce PDF de `sorties/` : le MÊME téléchargement, ouvert dans un onglet.
   async function apercuSortie(sortie) {
+    return pendantApercu(sortie.code, () => lireApercuSortie(sortie))
+  }
+
+  async function lireApercuSortie(sortie) {
     const code = sortie.code
     setErreursSorties((precedent) => ({ ...precedent, [code]: null }))
     try {
@@ -1107,6 +1136,7 @@ function PanneauDocumentsDuCalepinage({
         cartes={cartes}
         enregistreLe={enregistreLe}
         enCoursDe={(c) => (estDocument(c) ? enCours === c.code : enCoursSortie === c.code)}
+        apercuEnVolDe={(c) => apercuEnVol === c.code}
         erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
         onTelecharger={(c) => {
           if (c.livre === 'schema_unifilaire') return schemaPdf(c, false) // ACAL1723

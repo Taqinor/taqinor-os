@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download, Info } from 'lucide-react'
 import { formaterHeureBrouillon } from '../atelier/contexteAtelier'
 import usePeutGenererDevis from '../usePeutGenererDevis'
-import { MINUTES_DE_DELAI } from './telechargement'
+import { DELAI_PREPARATION_LONGUE_MS, MINUTES_DE_DELAI } from './telechargement'
 import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
 import { CARTE_PAR_DEFAUT } from './cartesGuide'
@@ -56,6 +56,14 @@ export function AvisDeCarte({ carte }) {
 
 function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
   const { disponible } = carte
+  // Lot 69 — une préparation qui dure : au-delà du délai, la carte le dit et propose de relancer (pièces `documents/` seulement).
+  const [longue, setLongue] = useState(false)
+  const preparation = enCours && carte.entree?.methode !== 'POST'
+  useEffect(() => {
+    if (!preparation) return undefined
+    const minuterie = setTimeout(() => setLongue(true), DELAI_PREPARATION_LONGUE_MS)
+    return () => { clearTimeout(minuterie); setLongue(false) }
+  }, [preparation])
   const etat = etatDeLaCarte(carte)
   return (
     <article data-testid="cal-docs-carte" data-document={carte.cle} data-disponible={disponible ? 'oui' : 'non'}
@@ -80,9 +88,17 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
         {!disponible && carte.motif ? (
           <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}>{carte.motif}</p>
         ) : null}
-        {enCours && carte.entree?.methode !== 'POST' ? (
+        {preparation ? (
           <p className="cdoc-carte-motif" role="status" data-testid="cal-docs-attente">
-            {`Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`}
+            {longue
+              ? 'La préparation dure plus longtemps que prévu. '
+              : `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`}
+            {longue && carte.source === 'document' && !carte.livre ? (
+              <button type="button" className="cdoc-carte-lien" data-testid="cal-docs-attente-relancer"
+                onClick={() => onTelecharger(carte)}>
+                Relancer
+              </button>
+            ) : null}
           </p>
         ) : null}
         <Erreurs erreurs={erreurs} />
@@ -97,7 +113,7 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
 }
 
 export default function ColonneDocuments({
-  cartes, enregistreLe = null, enCoursDe, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null,
+  cartes, enregistreLe = null, enCoursDe, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null,
 }) {
   const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
@@ -129,7 +145,7 @@ export default function ColonneDocuments({
         </>
       ) : (
         <div className="cdoc-docs-corps">
-          <ApercuDocument key={choisie.cle} carte={choisie} enCours={enCoursDe(choisie)} onApercu={onApercu}
+          <ApercuDocument key={choisie.cle} carte={choisie} enCours={enCoursDe(choisie) || apercuEnVolDe(choisie)} onApercu={onApercu}
             onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (
