@@ -11,6 +11,7 @@ import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
+import { usePermissionAchats } from '../../features/stock/useVoitPrixAchat'
 import crmApi from '../../api/crmApi'
 import documentsApi from '../../api/documentsApi'
 import ventesApi from '../../api/ventesApi'
@@ -488,14 +489,19 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     installationsApi.getHistorique(id)
       .then(r => setHistorique(r.data)).catch(() => {})
   }
+  // ACHT1447 — lectures SAV : le droit exigé par le serveur (equipement_voir, sav_voir) ; sans lui, pas de requête (plus de 403).
+  const voitEquipements = usePermissionAchats('equipement_voir')
+  const voitSav = usePermissionAchats('sav_voir')
   const loadEquipements = () => {
+    if (!voitEquipements) return
     lireToutesLesPages((p) => savApi.getEquipements({ installation: id, ...p })).then(setEquipements).catch(() => {})
   }
   const loadTickets = () => {
+    if (!voitSav) return
     lireToutesLesPages((p) => savApi.getTickets({ installation: id, ouvert: 'tous', ...p })).then(setTickets).catch(() => {})
   }
   const loadContrats = () => {
-    if (!installation.client) return
+    if (!installation.client || !voitSav) return
     lireToutesLesPages((p) => savApi.getContrats({ client: installation.client, ...p })).then(setContrats).catch(() => {})
   }
   // CHT20 — lecture légère best-effort, endpoint EXISTANT (RegulatoryDossier,
