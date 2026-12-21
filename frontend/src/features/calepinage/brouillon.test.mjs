@@ -987,3 +987,27 @@ test('Lot 69 — un brouillon serveur du même compte ne dit jamais « autre pos
   assert.equal(nomCompletUtilisateur({ first_name: 'Amal', last_name: 'Idrissi' }), 'Amal Idrissi')
   assert.equal(nomCompletUtilisateur(null), '')
 })
+
+test('ACAL400 — un PUT brouillon refusé (400, pan de plus de 10 hectares) est DIT avec la phrase du serveur, puis levé au PUT suivant qui passe', async () => {
+  const phrase = 'Le pan « Zone 3 » n’est pas enregistré : son tracé dépasse 10 hectares. Zoomez sur le toit, effacez ce pan et retracez-le.'
+  const dits = []
+  let refuser = true
+  const local = stockageFactice()
+  const miroir = creerStockageMiroir({
+    base: local, calepinageId: 41, signaler: (m) => dits.push(m),
+    envoyer: () => (refuser
+      ? Promise.reject({ response: { status: 400, data: { 'layout.zones.2.vertices': phrase } } })
+      : Promise.resolve()),
+  })
+  const cle = construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: 'abc' })
+  const corps = JSON.stringify({ layout: { zones: [] }, horodatage: '2026-12-21T10:00:00.000Z' })
+  miroir.setItem(cle, corps)
+  miroir.setItem(cle, corps)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(dits, [phrase], 'dit une fois, avec la phrase du serveur, jamais un numéro')
+  assert.ok(lireBrouillon(local, cle), 'la copie locale reste intacte')
+  refuser = false
+  miroir.setItem(cle, corps)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(dits, [phrase, null])
+})
