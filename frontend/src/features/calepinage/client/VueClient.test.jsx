@@ -1363,8 +1363,8 @@ describe('R5D-N1 â€” vue client en paysage court', () => {
   })
 })
 
-describe('lot 69 : le décor de la vue client n\u2019est jamais masqué en ligne', () => {
-  it('le décor est rendu sans attribut hidden ni display en ligne, avec ses quatre pièces (la règle de feuille est jugée par themeAtelier.test.mjs)', async () => {
+describe('lot 69 : le dÃ©cor de la vue client n\u2019est jamais masquÃ© en ligne', () => {
+  it('le dÃ©cor est rendu sans attribut hidden ni display en ligne, avec ses quatre piÃ¨ces (la rÃ¨gle de feuille est jugÃ©e par themeAtelier.test.mjs)', async () => {
     const { default: DecorClient } = await import('./DecorClient')
     render(<div className="cal-coque-scene"><DecorClient /></div>)
     const ciel = screen.getByTestId('client-ciel')
@@ -1374,8 +1374,8 @@ describe('lot 69 : le décor de la vue client n\u2019est jamais masqué en ligne',
   })
 })
 
-describe('lot 69 : la grande valeur de la vue client garde son séparateur de milliers', () => {
-  it('11531 s\u2019écrit « 11 531 » (espace insécable), 950 reste 950, la valeur ne perd aucun chiffre', async () => {
+describe('lot 69 : la grande valeur de la vue client garde son sÃ©parateur de milliers', () => {
+  it('11531 s\u2019Ã©crit Â« 11 531 Â» (espace insÃ©cable), 950 reste 950, la valeur ne perd aucun chiffre', async () => {
     const { nombreGrand } = await import('./vueClient.helpers')
     expect(nombreGrand(11531)).toBe('11\u00a0531')
     expect(nombreGrand(950)).toBe('950')

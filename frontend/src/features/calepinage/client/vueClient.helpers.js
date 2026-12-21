@@ -196,9 +196,9 @@ export const PART_A_SIMULER = 'de votre consommation : simulation Ã  lancer'
  * conception en cours de calcul â‡’ la tuile Â« calcul en cours Â», sans chiffre. Sans production : restent les faits du document
  * enregistrÃ© (panneaux posÃ©s, puissance de la pose).
  */
-/** Lot 69 — la grande valeur de la carte (« 11 531 kWh ») : le formateur de la maison (`formatNumber`, fr), dont l'espace fine insécable
-    des milliers (U+202F) est ramenée à l'espace insécable (U+00A0) : la police d'affichage du grand chiffre n'a pas toujours la
-    première et le séparateur disparaissait (« 11531 »). Jamais un nombre composé à la main. */
+/** Lot 69 â€” la grande valeur de la carte (Â« 11 531 kWh Â») : le formateur de la maison (`formatNumber`, fr), dont l'espace fine insÃ©cable
+    des milliers (U+202F) est ramenÃ©e Ã  l'espace insÃ©cable (U+00A0) : la police d'affichage du grand chiffre n'a pas toujours la
+    premiÃ¨re et le sÃ©parateur disparaissait (Â« 11531 Â»). Jamais un nombre composÃ© Ã  la main. */
 export function nombreGrand(n) {
   return formatNumber(n, { locale: 'fr' }).replace(/\u202f/g, '\u00a0')
 }
