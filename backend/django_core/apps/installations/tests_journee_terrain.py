@@ -76,9 +76,9 @@ class JourneeTerrainTests(TestCase):
     def _iv(self, inst=None, jour=None, **kw):
         return Intervention.objects.create(
             company=self.company, installation=inst or self.inst,
-            type_intervention=Intervention.Type.POSE,
             statut=Intervention.Statut.PRETE, technicien=self.user,
-            date_prevue=jour or self.jour, **kw)
+            date_prevue=jour or self.jour,
+            **{'type_intervention': Intervention.Type.POSE, **kw})
 
     def _photo(self, cible, nom='x.jpg'):
         Attachment.objects.create(

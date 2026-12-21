@@ -165,7 +165,7 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--ch-texte-1);
-  /* ACHT1402 (T1-7) — maquette : sans soulignement. Le bleu de lien (#1f4fd8) n'a
+  /* ACHT1402 (T1-7) — maquette : sans soulignement. Le bleu de lien de la maquette n'a
      pas de jeton --ch-* : la couleur reste celle du texte (jeton manquant, rapport). */
   text-decoration: none;
 }
