@@ -220,6 +220,28 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(Devis.objects.get(pk=v1).statut, 'envoye')  # le devis envoyé ne change pas
         self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v2)
 
+    def test_a3_second_envoi_du_meme_jeton_ne_cree_jamais_une_version_3(self):
+        """Lot 69, A3 — la réponse de « Créer la version 2 » n'est pas revenue (délai dépassé) et l'écran renvoie la
+        MÊME confirmation (même jeton d'aperçu) : la V2 existe déjà, le second envoi ne crée JAMAIS une version 3
+        (refus « aperçu périmé » ou rien à changer) ; la V2 reste la version courante. Mutant « le jeton n'est pas
+        lié à l'état du devis » ⇒ la V2 serait révisée en V3 ⇒ rouge."""
+        from apps.ventes.models import Devis
+
+        api, v1, apercu = self._commercial_sur_devis_envoye()
+        corps = {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']}
+        nombre = Devis.objects.filter(company=self.company).count()
+        premier = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertEqual(premier.status_code, 200, premier.data)
+        v2 = premier.data['version_creee']['id']
+
+        second = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertIn(second.status_code, (200, 409), second.data)
+        self.assertIsNone((second.data or {}).get('version_creee'), second.data)
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), nombre + 1)  # V1 + V2, jamais V3
+        self.assertIsNone(Devis.objects.get(pk=v2).superseded_by_id)
+        self.assertEqual(Devis.objects.get(pk=v1).superseded_by_id, v2)
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v2)
+
     def test_acal1320_rien_a_changer_ne_dit_rien_et_n_ecrit_rien(self):
         avant = self._etat_ecrit()
         reponse = self._apercu_resync()

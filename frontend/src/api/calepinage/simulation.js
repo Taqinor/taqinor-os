@@ -91,7 +91,8 @@ export const simulation = {
     apercuDevis: (id, config) => api.get(`${pivot(id)}apercu-devis/`, config), // E9b : `config.params.surfaces`
     // ACAL1320 (D-ACAL-73) — AVANT « Resynchroniser le devis » : ce que la resynchronisation changera au devis lié,
     // rien d'écrit (contrat `calepinage_apercu_resync.json`) ; `config.params` : `surfaces`, `devis` (variante).
-    apercuResync: (id, config) => api.get(`${pivot(id)}apercu-resync/`, config),
+    // Lot 69 (A7) — l'aperçu JOUE la resynchronisation (annulée) : délai long par défaut, comme la mise à jour elle-même.
+    apercuResync: (id, config) => api.get(`${pivot(id)}apercu-resync/`, { timeout: LECTURE_LENTE.timeout, ...config }),
 
     // CALX229 — le métré et la chute, TRONÇON PAR TRONÇON (contrat
     // `contract_samples/calepinage_troncons.json`, CALX203). ÉTAT DU SERVEUR

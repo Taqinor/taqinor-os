@@ -720,7 +720,7 @@ export default function EtapeResultats({
             <AnnonceDuDevis calepinageId={id} data={data} contexte={contexteAtelier ?? (contexte.etat === 'ok' ? contexte.donnees : null)} />
           )}
           <section className="cal-res-milieu">
-            <MoisParMois data={data} />
+            <MoisParMois data={data} calepinageId={id} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
           </section>
           {expert && <CeQueCeResultatSuppose cascade={data?.cascade} />}
