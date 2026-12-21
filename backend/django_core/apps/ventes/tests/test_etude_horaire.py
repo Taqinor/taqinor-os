@@ -2388,8 +2388,12 @@ class BatterieCalculUniqueTest(SimpleTestCase):
         ecart_pt = abs(apres['annuel']['taux_autoconso_avec'] - bloc['annuel']['taux_autoconso_avec']) * 100
         ecart_mad = apres['annuel']['economie_avec_mad'] - bloc['annuel']['economie_avec_mad']
         sortie = StringIO()
-        with mock.patch('apps.ventes.management.commands.lister_devis_batterie_unique.devis_a_lister',
-                        return_value=[devis, sans_reglage]), \
+        commande = 'apps.ventes.management.commands.lister_devis_batterie_unique'
+        # R1 (lot 69) — les cartes Éco / Max : taux du moteur (avant) → au compteur (après).
+        cartes = [('Éco', 0.50, 0.55), ('Max', 0.40, 0.47)]
+        with mock.patch(f'{commande}.devis_a_lister', return_value=[devis, sans_reglage]), \
+                mock.patch(f'{commande}.taux_des_cartes_comparees',
+                           side_effect=lambda d: cartes if d.pk == 9 else []), \
                 mock.patch(self.PATCH_SERVI, return_value=servi), \
                 mock.patch.object(BS, '_tarifs', side_effect=lambda d, **k: (None, None) if d.pk == 9 else None):
             call_command('lister_devis_batterie_unique', stdout=sortie)
@@ -2403,9 +2407,46 @@ class BatterieCalculUniqueTest(SimpleTestCase):
         self.assertIn(f"autoconso sans batterie {bloc['annuel']['taux_autoconso_sans'] * 100:.1f} %", texte)
         self.assertIn(f"(sans batterie {bloc['annuel']['economie_sans_mad']:.0f} MAD/an)", texte)
         self.assertTrue(texte.strip().splitlines()[-1].startswith('Plus grand écart : '))
-        self.assertIn(f'Plus grand écart : {ecart_pt:.2f} pt (DEV-TEST-1) ; {ecart_mad:+.0f} MAD/an (DEV-TEST-1).',
-                      texte)
+        self.assertIn('cartes Éco 50.0 % → 55.0 %, Max 40.0 % → 47.0 %', texte)
+        self.assertEqual(texte.strip().splitlines()[-1],
+                         f'Plus grand écart : {ecart_pt:.2f} pt (DEV-TEST-1) ; {ecart_mad:+.0f} MAD/an (DEV-TEST-1)'
+                         ' ; cartes Éco / Max 7.00 pt (DEV-TEST-1, Max).')
         self.assertNotIn(BS.CLE_BLOC, devis.etude_params['etude_horaire'])
+
+    def test_commande_r1_cartes_eco_max_lecture_seule(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes import offres_tailles as ot
+        from apps.ventes.horaire import batterie_servie as BS
+        from apps.ventes.management.commands.lister_devis_batterie_unique import taux_des_cartes_comparees
+
+        devis = SimpleNamespace(pk=9, reference='DEV-TEST-1', company=SimpleNamespace(pk=4))
+
+        def moteur(contexte, nb, config=None, *, avec_servable=True, sortie_profonde=None):
+            sortie_profonde['etude'] = {'annuel': {'taux_autoconso_avec': nb / 100}}
+            return {}
+        with mock.patch.object(BS, '_tarifs', return_value=None), \
+                mock.patch.object(ot, '_contexte') as contexte:
+            # Société sans réglage tarifaire : rien n'est calculé (le moteur en créerait un).
+            self.assertEqual(taux_des_cartes_comparees(devis), [])
+            contexte.assert_not_called()
+        with mock.patch.object(BS, '_tarifs', return_value=(None, None)), \
+                mock.patch.object(ot, '_contexte', return_value=object()), \
+                mock.patch.object(ot, '_compter_panneaux_du_devis', return_value=10), \
+                mock.patch.object(ot, '_champs_des_tailles', return_value={'eco': 8, 'recommande': 10, 'max': 14}), \
+                mock.patch.object(ot, 'lire_config_stockee', return_value={'max': {'config': {'nb_panneaux': 16}}}), \
+                mock.patch('apps.ventes.domain.composition_imposee.cles_tailles_servies',
+                           return_value=('recommande', 'eco', 'max')), \
+                mock.patch.object(ot, '_carte_moteur', side_effect=moteur), \
+                mock.patch.object(ot, '_annuel_au_compteur', side_effect=lambda c, e: {
+                    'taux_autoconso_avec': e['annuel']['taux_autoconso_avec'] + 0.1}):
+            cartes = taux_des_cartes_comparees(devis)
+        # La configuration stockée de Max (16 panneaux) l'emporte sur le champ dérivé.
+        self.assertEqual([(t, round(a, 2), round(b, 2)) for t, a, b in cartes],
+                         [('Éco', 0.08, 0.18), ('Max', 0.16, 0.26)])
+        with mock.patch.object(BS, '_tarifs', side_effect=RuntimeError('illisible')):
+            self.assertEqual(taux_des_cartes_comparees(devis), [])
 
     def test_bloc_perime_quand_le_bilan_du_calepinage_bouge(self):
         from types import SimpleNamespace
