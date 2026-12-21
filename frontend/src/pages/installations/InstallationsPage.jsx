@@ -36,6 +36,11 @@ import CelluleCalendrier from '../../ui/CelluleCalendrier'
 import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
 import { useCadrePlein, useCoqueChantiers } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
+import useDocumentTitle from '../../hooks/useDocumentTitle'
+
+// ACHT1400 — « Tout est à jour · HH:MM » de la maquette : heure RÉELLE de la fin
+// du dernier chargement réussi, jamais une heure inventée ; rien avant.
+const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
 const VIEW_KEY = 'taqinor.chantiers.view'
 const VALID_VIEWS = ['etape', 'liste', 'kanban', 'calendrier']
@@ -268,6 +273,8 @@ export default function InstallationsPage() {
   useStatutConfig('chantier')
   const dispatch = useDispatch()
   const { items, loading, error, vue, vueLue } = useSelector(s => s.installations)
+  useDocumentTitle('Chantiers')
+  const [chargeA, setChargeA] = useState(null)
   // ACHT1427 — vue SERVIE (`vue: "etat"`) : lecture de l'état seulement. L'écran
   // lit ce drapeau, jamais le rôle ; la coque retire alors le rail des vues.
   const vueEtat = vue === 'etat'
@@ -343,7 +350,8 @@ export default function InstallationsPage() {
 
   // Les filtres « annulés » et « Mes chantiers » sont des dimensions SERVEUR :
   // on refait l'appel quand ils changent (les autres filtres restent côté client).
-  const refetch = () => dispatch(fetchInstallations(serverParams(filters)))
+  const refetch = () => Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
+    .then((a) => { if (a && !a.error) setChargeA(new Date()) })
   const { confirm } = useConfirmDialog()
 
   // N2 — glisser une carte change le statut ; un select réassigne l'installateur.
@@ -408,7 +416,8 @@ export default function InstallationsPage() {
     })).catch(() => { toast.error('Replanification impossible.'); refetch() })
   }
   useEffect(() => {
-    dispatch(fetchInstallations(serverParams(filters)))
+    Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
+      .then((a) => { if (a && !a.error) setChargeA(new Date()) })
     // intentionally narrow: only `annule`/`mine` are server-side dimensions
     // (see comment above); the other filter fields are applied client-side
     // and must NOT retrigger a server refetch.
@@ -599,8 +608,11 @@ export default function InstallationsPage() {
           (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
       {enEtape && (
         <DansEnteteModule>
-          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Rechercher référence, client, ville…"
+          {/* ACHT1400 — maquette « Client, ville, référence ou numéro de série » : le filtre
+              `q` ne lit pas le numéro de série, la phrase ne le promet donc pas. */}
+          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Client, ville ou référence"
             valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
+          {chargeA && <span className="cte-ajour">Tout est à jour · {heureFr(chargeA)}</span>}
         </DansEnteteModule>
       )}
 
@@ -666,6 +678,7 @@ export default function InstallationsPage() {
         {!showSkeleton && enEtape && (
           <VueParEtape items={filtered} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
             mine={filters.mine === 'only'} onVue={setView}
+            restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('liste') }}
             onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
         )}

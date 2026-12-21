@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import KanbanView, { StatusMover, VueParEtape } from './KanbanView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -116,6 +116,42 @@ describe('Vue par étape (ACHT1301)', () => {
     expect(bouton).toHaveTextContent('Commerce · 37 kWc')
     fireEvent.click(bouton)
     expect(onOpen).toHaveBeenCalledWith(enRetard)
+  })
+
+  // ACHT1400 (N1) — filtre actif : titre et colonnes comptent les cartes affichées,
+  // le montant servi « à encaisser » (tous chantiers) n'est plus montré.
+  it('les compteurs suivent le filtre En retard', () => {
+    const items = [carte(1, 'planifie', 'exemple', 'Villa Bennani'),
+      carte(4, 'en_cours', 'exemple_en_retard', 'Hôtel Al Kasbah')]
+    render(<VueParEtape items={items} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /^En retard/ }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`1 chantier affiché sur ${synthese.en_cours} en cours`)
+    expect(screen.getByRole('region', { name: /^En cours, 1 chantier$/ })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /^Planifié, 0 chantier$/ })).toBeInTheDocument()
+    expect(screen.queryByText(/DH à encaisser/)).toBeNull()
+  })
+
+  it('recherche ou « Mes chantiers » (restreint) : mêmes comptes affichés', () => {
+    render(<VueParEtape items={[carte(1, 'planifie', 'exemple', 'Villa Bennani')]} synthese={synthese} restreint
+      onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`1 chantier affiché sur ${synthese.en_cours} en cours`)
+    expect(screen.getByRole('region', { name: /^Planifié, 1 chantier$/ })).toBeInTheDocument()
+  })
+
+  // ACHT1400 — sélecteur de la maquette : Par étape / Liste (Carte omise : aucune coordonnée servie).
+  it('le sélecteur de vue propose Par étape et Liste, ni Kanban ni Calendrier', () => {
+    render(<VueParEtape items={[]} synthese={synthese} onVue={vi.fn()} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const groupe = screen.getByRole('group', { name: 'Choisir la vue' })
+    expect(within(groupe).getAllByRole('button').map((b) => b.textContent)).toEqual(['Par étape', 'Liste'])
+  })
+
+  // ACHT1400 — « Prêts à poser » : la forme porte la clé servie `tout_va_bien`, que le CSS colore.
+  it('point vert : la clé `tout_va_bien` a sa règle de couleur', () => {
+    const { container } = render(<VueParEtape items={[]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(container.querySelector('.cte-pilule .cte-forme--tout_va_bien')).not.toBeNull()
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/63-tous-les-chantiers.css`, 'utf8')
+    expect(css).toMatch(/\.cte-forme--tout_va_bien \{ fill: var\(--ch-ok\)/)
+    expect(css).not.toMatch(/--ok \{/)
   })
 
   it('kanban : lit `retard` servi, plus la date de pose dépassée', () => {
