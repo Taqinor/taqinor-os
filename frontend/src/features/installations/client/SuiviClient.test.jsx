@@ -79,6 +79,22 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByText('Bonjour')).toBeInTheDocument()
   })
 
+  it('ACHT1406 — titre d’onglet : la page publique se nomme ; l’aperçu interne ne touche pas l’onglet', () => {
+    document.title = 'Onglet ERP'
+    const { unmount } = render(<SuiviClient suivi={SUIVI} />)
+    const attendu = SUIVI.societe?.nom ? `Suivi de votre installation · ${SUIVI.societe.nom}` : 'Suivi de votre installation'
+    expect(document.title).toBe(attendu)
+    unmount()
+    expect(document.title).toBe('Onglet ERP')
+    render(<SuiviClient suivi={SUIVI} niveauTitre={3} />)
+    expect(document.title).toBe('Onglet ERP')
+  })
+
+  it('ACHT1406 — aucune promesse d’envoi non tenue (« Nous vous écrivons à chaque étape » absente)', () => {
+    const { container } = render(<SuiviClient suivi={SUIVI} />)
+    expect(container.textContent).not.toMatch(/Nous vous écrivons|le jour même|remises le jour de la réception/)
+  })
+
   it('documents : seulement ceux servis', () => {
     render(<SuiviClient suivi={SUIVI} />)
     const docs = screen.getByRole('region', { name: 'Vos documents' })

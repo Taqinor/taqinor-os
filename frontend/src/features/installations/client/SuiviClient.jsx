@@ -1,4 +1,5 @@
 import { normalizePhoneE164 } from '../../../lib/format'
+import useDocumentTitle from '../../../hooks/useDocumentTitle'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
    Composant de PRÉSENTATION pur : `suivi` = réponse du contrat
@@ -94,6 +95,13 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const avantPose = rang != null && rang <= 4
   const Titre = `h${niveauTitre}`
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
+  // ACHT1406 — onglet nommé sur la page publique seulement (niveau 1) ; l'aperçu
+  // interne (niveau 3, fiche) laisse l'onglet de l'ERP tel quel. Marque = nom servi.
+  // Phrase « Nous vous écrivons à chaque étape… » et ligne des garanties de la
+  // maquette OMISES : aucun envoi WhatsApp automatique ni avis de date changée
+  // n'existe (services.py::_notifier_client_jalon_atteint), aucune garantie servie.
+  useDocumentTitle(niveauTitre === 1
+    ? `Suivi de votre installation${s.societe?.nom ? ` · ${s.societe.nom}` : ''}` : null)
 
   let titre
   if (arrivee) {
