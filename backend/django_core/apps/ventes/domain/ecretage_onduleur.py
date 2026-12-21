@@ -276,14 +276,30 @@ def _ecretage_option(devis, conception, option, *, client=None, simuler=None):
     return bloc
 
 
+def est_brouillon(devis):
+    """Seul un devis BROUILLON reçoit un rangement automatique ; même
+    prédicat que ``brouillons.py`` (``Devis.Statut.BROUILLON``). Un objet
+    sans statut (fixture) compte comme brouillon, comme ``productible_pose``."""
+    from apps.ventes.models import Devis
+
+    return getattr(devis, 'statut', Devis.Statut.BROUILLON) == Devis.Statut.BROUILLON
+
+
 def calculer_et_ranger(devis, *, client=None, simuler=None):
     """Calcule le bloc et le range (``etude_schema``, propriétaire
     ``MOTEUR_ECRETAGE``). Sans conception simulée, la clé est RETIRÉE (Z2).
-    Rend le bloc rangé, ou ``None``."""
+    Rend le bloc rangé, ou ``None``.
+
+    Lot 69 (ecretage-fige) — règle fondateur : un devis envoyé garde ce que
+    le client a reçu. Hors BROUILLON, rien n'est calculé ni écrit (rend
+    ``None``) ; seul un geste voulu (version 2, réparation relue) change le
+    bloc d'un devis engagé."""
     from django.utils import timezone
 
     from apps.calepinage.selectors_devis import empreinte_simulation_du_devis
 
+    if not est_brouillon(devis):
+        return None
     conception = empreinte_simulation_du_devis(devis.pk, devis.company)
     bloc = None
     if conception is not None:
@@ -298,7 +314,9 @@ def calculer_et_ranger(devis, *, client=None, simuler=None):
 
 def ranger(devis_id, bloc):
     """Range ``bloc`` sous :data:`CLE`, relu sous verrou ; ``update_fields``
-    limité à ``etude_params`` : ni statut ni jeton d'édition (règle #4)."""
+    limité à ``etude_params`` : ni statut ni jeton d'édition (règle #4).
+    Le statut est relu SOUS le verrou : un devis passé hors BROUILLON entre
+    le calcul et l'écriture n'est pas réécrit (lot 69, ecretage-fige)."""
     from django.db import transaction
 
     from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, appliquer
@@ -308,6 +326,8 @@ def ranger(devis_id, bloc):
         devis = Devis.objects.select_for_update().filter(pk=devis_id).first()
         if devis is None:
             return None
+        if not est_brouillon(devis):
+            return devis
         if bloc is None and CLE not in (devis.etude_params or {}):
             return devis
         appliquer(devis, proprietaire=MOTEUR_ECRETAGE, **{CLE: bloc})

@@ -12,6 +12,7 @@ Fixtures calquées sur ``test_payload_dimensionnement_options.py`` /
 ``test_cj2b_economies_publiques.py`` : Casablanca est dans la table de
 référence PVGIS, aucun accès réseau n'est nécessaire.
 """
+import contextlib
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
@@ -354,6 +355,42 @@ class FraicheurTests(SimpleTestCase):
         agrandi = ecretage_onduleur.ecretage_au_champ(option, 11.44 * 1.3)
         self.assertGreater(agrandi['pct'], ecretage_onduleur.ecretage_au_champ(option, 11.5)['pct'])
         self.assertIsNone(ecretage_onduleur.ecretage_au_champ({}, 11.44))
+
+
+class EcretageFigeHorsBrouillonTests(SimpleTestCase):
+    """Lot 69 (ecretage-fige) — prod 21/12 : une relance automatique a réécrit le bloc d'un devis ENVOYÉ.
+    Un devis engagé garde ce que le client a reçu : ni calcul ni écriture hors BROUILLON."""
+
+    def _ranger(self, statut, bloc):
+        relu = mock.Mock(statut=statut, etude_params={ecretage_onduleur.CLE: {'empreinte': 'reçu'}})
+        gestionnaire = mock.Mock()
+        gestionnaire.select_for_update.return_value.filter.return_value.first.return_value = relu
+        with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(Devis, 'objects', gestionnaire), \
+                mock.patch('apps.ventes.domain.etude_schema.appliquer') as appliquer:
+            rendu = ecretage_onduleur.ranger(5, bloc)
+        return relu, appliquer, rendu
+
+    def test_calcul_automatique_d_un_devis_envoye_ne_simule_ni_ne_range(self):
+        for statut in (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE, Devis.Statut.REFUSE, Devis.Statut.EXPIRE):
+            devis = SimpleNamespace(pk=5, company=None, statut=statut)
+            with mock.patch('apps.calepinage.selectors_devis.empreinte_simulation_du_devis') as lu, \
+                    mock.patch.object(ecretage_onduleur, 'ranger') as range_:
+                self.assertIsNone(ecretage_onduleur.calculer_et_ranger(devis))
+            lu.assert_not_called()
+            range_.assert_not_called()
+
+    def test_ranger_relit_le_statut_sous_verrou_et_ne_reecrit_pas_un_devis_envoye(self):
+        relu, appliquer, rendu = self._ranger(Devis.Statut.ENVOYE, {'empreinte': 'recalcule'})
+        self.assertIs(rendu, relu)
+        appliquer.assert_not_called()
+        relu.save.assert_not_called()
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], {'empreinte': 'reçu'})
+
+    def test_un_brouillon_continue_d_etre_range(self):
+        relu, appliquer, _ = self._ranger(Devis.Statut.BROUILLON, {'empreinte': 'recalcule'})
+        appliquer.assert_called_once()
+        relu.save.assert_called_once_with(update_fields=['etude_params'])
 
 
 class ComparaisonPoseTests(SimpleTestCase):
