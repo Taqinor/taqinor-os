@@ -783,6 +783,14 @@ describe('ACAL405 — Démarrage rapide', () => {
 
   const profilA = (etat) => ({ ...PROFIL, valeurs: [{ ...PROFIL.valeurs[0], etat }] })
 
+  // La page entière (66 lignes de registre, ~1650 nœuds jsdom) se monte dans le rendu qui suit la lecture des réglages :
+  // sous charge, ce montage seul dépasse la fenêtre d'une requête `findBy`. On attend d'abord la carte montée, puis on
+  // interroge son contenu dans une fenêtre à elle — aucun délai allongé, aucune minuterie.
+  const rendrePage = async () => {
+    rendre()
+    await screen.findByTestId('acal405-demarrage')
+  }
+
   // ACAL1737 — `/calepinage/reglages#site` : le défilement vers l'ancre attend que Démarrage rapide (au-dessus) ait fini
   // de charger son profil, sinon il grandit après le défilement et repousse la section hors écran.
   it('ACAL1737 — l’ancre #site ne défile qu’APRÈS la lecture du profil de départ', async () => {
@@ -794,7 +802,7 @@ describe('ACAL405 — Démarrage rapide', () => {
       let livrer
       mocks.profilDepart.mockReturnValueOnce(new Promise((ok) => { livrer = ok }))
       servirReglages({})
-      rendre()
+      await rendrePage()
       await screen.findAllByTestId('acal405-ligne-en-lecture')
       await new Promise((r) => { setTimeout(r, 350) })
       expect(defile).not.toHaveBeenCalled()
@@ -822,7 +830,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     try {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL })
       servirReglages({})
-      rendre()
+      await rendrePage()
       await screen.findByTestId(`acal405-etat-${CLE}`)
       await waitFor(() => expect(defile).toHaveBeenCalled())
       expect(defile.mock.contexts[0].id).toBe('calx69-section-simulation')
@@ -841,7 +849,7 @@ describe('ACAL405 — Démarrage rapide', () => {
   it('l’état affiché est celui que le serveur sert, ligne par ligne', async () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     servirReglages({})
-    rendre()
+    await rendrePage()
     expect(await screen.findByTestId(`acal405-etat-${CLE}`)).toHaveTextContent('Vide')
     expect(screen.getByTestId(`acal405-valeur-${CLE}`)).toHaveTextContent(PROFIL.valeurs[0].url)
     expect(screen.getByTestId('acal405-sans-source')).toHaveTextContent(PROFIL.sans_source[0].motif.replace('(D-CALX 7, ', '('))
@@ -850,7 +858,7 @@ describe('ACAL405 — Démarrage rapide', () => {
       cleanup()
       mocks.profilDepart.mockResolvedValue({ data: profilA(etat) })
       servirReglages({})
-      rendre()
+      await rendrePage()
       expect(await screen.findByTestId(`acal405-etat-${CLE}`)).toHaveTextContent(libelle)
     }
   })
@@ -858,7 +866,7 @@ describe('ACAL405 — Démarrage rapide', () => {
   it('sans `etat` servi, une clé saisie se lit « déjà saisie » sur les réglages', async () => {
     mocks.profilDepart.mockResolvedValue({ data: profilA(undefined) })
     servirReglages({ [CLE]: { valeur: 0.07, source: 'texte', reference: 'saisie' } })
-    rendre()
+    await rendrePage()
     expect(await screen.findByTestId(`acal405-etat-${CLE}`))
       .toHaveTextContent('Déjà renseigné par vous (0,07) — conservé')
   })
@@ -885,7 +893,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('le tableau : cinq colonnes, un nom français par réglage, sa valeur avec son unité', async () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL_RICHE })
       servirReglages({})
-      rendre()
+      await rendrePage()
       await screen.findByTestId('acal405-valeur-b0_iam')
       const tableau = screen.getByRole('region', { name: 'Réglages proposés' })
       for (const colonne of ['Remplir', 'Réglage', 'Valeur proposée', 'Source', 'État']) {
@@ -905,7 +913,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('ACAL1968 — « Qualité des panneaux » dit qu’elle lit la tolérance de la fiche du module et que, sans tolérance, le tri usuel 0 % à +3 % est supposé (D-ACAL-98)', async () => {
       mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [LIGNE('regle_qualite_module', 'quart_pvsyst')] } })
       servirReglages({})
-      rendre()
+      await rendrePage()
       const ligne = await screen.findByTestId('acal405-valeur-regle_qualite_module')
       expect(ligne).toHaveTextContent('Qualité des panneaux à la sortie d’usine')
       expect(ligne).toHaveTextContent('Un quart de l’écart, comme PVsyst')
@@ -916,7 +924,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('jamais de JSON ni de clé technique à l’écran', async () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL_RICHE })
       servirReglages({})
-      rendre()
+      await rendrePage()
       await screen.findByTestId('acal405-valeur-b0_iam')
       const carte = screen.getByTestId('acal405-demarrage')
       // Les lignes de valeur ne montrent ni accolade, ni clé du registre.
@@ -945,7 +953,7 @@ describe('ACAL405 — Démarrage rapide', () => {
       const sansSource = Object.entries(motifs).map(([cle, motif]) => ({ cle, section: 'simulation', motif }))
       mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL_RICHE, sans_source: sansSource } })
       servirReglages({})
-      rendre()
+      await rendrePage()
       const liste = (await screen.findByTestId('acal405-sans-source')).textContent
       expect(liste).not.toMatch(/`|indisponibilite_forfait_pct|\b(?:ACAL|CALX)\d+|D-(?:ACAL|CALX)/)
       expect(liste).toContain('Le forfait de 2 % tient la place tant qu\'aucune fenêtre datée n\'est saisie.')
@@ -989,7 +997,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('la source : l’éditeur en clair + « ouvrir » vers la MÊME adresse ; la citation complète reste dans la ligne', async () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL })
       servirReglages({})
-      rendre()
+      await rendrePage()
       const ligne = await screen.findByTestId(`acal405-valeur-${CLE}`)
       expect(ligne).toHaveTextContent('PVsyst')
       const lien = within(ligne).getByRole('link', { name: /Ouvrir la source/ })
@@ -1008,7 +1016,7 @@ describe('ACAL405 — Démarrage rapide', () => {
         reference: 'Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur' }
       mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [publiee, supposee] } })
       servirReglages({})
-      rendre()
+      await rendrePage()
       const pastille = (ligne) => ligne.querySelector('.rounded-full.bg-\\[var\\(--cal-action\\)\\]')
       const lignePubliee = await screen.findByTestId('acal405-valeur-b0_iam')
       expect(lignePubliee).toHaveTextContent('0,05')
@@ -1025,7 +1033,7 @@ describe('ACAL405 — Démarrage rapide', () => {
         reference: 'Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur' }
       mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [supposee] } })
       servirReglages({})
-      rendre()
+      await rendrePage()
       const ligne = await screen.findByTestId('acal405-valeur-salissure_mensuelle_pct', {}, { timeout: 5000 })
       const lien = within(ligne).getByRole('link', { name: /Ouvrir la source/ })
       const groupe = lien.parentElement
@@ -1045,7 +1053,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('« Remplir les N réglages vides » : N = les lignes vides réellement servies', async () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL_RICHE })
       servirReglages({})
-      rendre()
+      await rendrePage()
       // 6 lignes dont 1 déjà renseignée : 5 vides.
       await waitFor(() => expect(screen.getByTestId('acal405-appliquer')).toHaveTextContent('Remplir les 5 réglages vides'))
       expect(screen.getByRole('link', { name: 'Tout saisir à la main' })).toHaveAttribute(
@@ -1062,7 +1070,7 @@ describe('ACAL405 — Démarrage rapide', () => {
       try {
         mocks.profilDepart.mockResolvedValue({ data: PROFIL_RICHE })
         servirReglages({})
-        rendre()
+        await rendrePage()
         const bouton = await screen.findByTestId('acal405-appliquer')
         await waitFor(() => expect(bouton).toBeEnabled())
         expect(bouton).toHaveClass('cal-bouton-or', 'cal-bouton-or-grand')
@@ -1078,7 +1086,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('rien à remplir : le bouton le dit et se désactive', async () => {
       mocks.profilDepart.mockResolvedValue({ data: profilA('deja_saisie') })
       servirReglages({})
-      rendre()
+      await rendrePage()
       const bouton = await screen.findByTestId('acal405-appliquer')
       // Le profil est lu d'abord (le bouton n'annonce rien pendant la lecture), puis il le dit.
       await waitFor(() => expect(bouton).toHaveTextContent('Aucun réglage à remplir'))
@@ -1088,7 +1096,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('les cases « Remplir » : cochées d’office sur un réglage vide, décochables ; une valeur en place n’a pas de case active', async () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL_RICHE })
       servirReglages({})
-      rendre()
+      await rendrePage()
       await screen.findByTestId('acal405-valeur-b0_iam')
       const a = within(screen.getByTestId('acal405-valeur-b0_iam')).getByRole('checkbox')
       const b = within(screen.getByTestId('acal405-valeur-albedo_mensuel')).getByRole('checkbox')
@@ -1111,7 +1119,7 @@ describe('ACAL405 — Démarrage rapide', () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL_RICHE })
       mocks.appliquerProfilDepart.mockResolvedValue({ data: APPLICATION })
       servirReglages({})
-      rendre()
+      await rendrePage()
       await screen.findByTestId('acal405-valeur-b0_iam')
       fireEvent.click(within(screen.getByTestId('acal405-valeur-b0_iam')).getByRole('checkbox'))
       fireEvent.click(screen.getByTestId('acal405-appliquer'))
@@ -1126,7 +1134,7 @@ describe('ACAL405 — Démarrage rapide', () => {
       let rejeter
       mocks.profilDepart.mockReturnValueOnce(new Promise((_, ko) => { rejeter = ko }))
       servirReglages({})
-      rendre()
+      await rendrePage()
       expect((await screen.findAllByTestId('acal405-ligne-en-lecture')).length).toBeGreaterThan(0)
       const bouton = screen.getByTestId('acal405-appliquer')
       expect(bouton).toBeDisabled()
@@ -1143,7 +1151,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('une valeur déjà en place : case éteinte mais visible, jamais remplacée (D-ACAL-31) ; « ouvrir » souligné', async () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL_RICHE })
       servirReglages({})
-      rendre()
+      await rendrePage()
       const ligne = await screen.findByTestId('acal405-valeur-albedo_mensuel')
       expect(within(ligne).getByRole('checkbox', { name: /Déjà en place, non remplacé/ })).toBeDisabled()
       expect(within(ligne).getByRole('link', { name: /Ouvrir la source/ }).className).toMatch(/(^| )underline( |$)/)
@@ -1152,7 +1160,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('la ligne « Saisir » : les réglages sans valeur publiée mènent à leur saisie', async () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL })
       servirReglages({})
-      rendre()
+      await rendrePage()
       const lien = await screen.findByTestId('acal405-saisir')
       expect(lien).toHaveTextContent('Saisir')
       expect(lien).toHaveAttribute('href', '/calepinage/reglages#calx69-section-simulation')
@@ -1296,7 +1304,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     mocks.appliquerProfilDepart.mockResolvedValue({ data: APPLICATION })
     servirReglages({})
-    rendre()
+    await rendrePage()
     // Le bouton reste éteint tant que le profil n'est pas lu (aucun N à annoncer).
     await waitFor(() => expect(screen.getByTestId('acal405-appliquer')).toBeEnabled())
     fireEvent.click(screen.getByTestId('acal405-appliquer'))
@@ -1313,7 +1321,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     mocks.appliquerProfilDepart.mockResolvedValue({ data: APPLICATION })
     servirReglages({})
-    rendre()
+    await rendrePage()
     await waitFor(() => expect(screen.getByTestId('acal405-appliquer')).toBeEnabled(), { timeout: 5000 })
     fireEvent.click(screen.getByTestId('acal405-appliquer'))
     const message = await screen.findByTestId('acal405-message')
@@ -1328,7 +1336,7 @@ describe('ACAL405 — Démarrage rapide', () => {
   it('ACAL1311 — le pied porte « Tout saisir à la main » puis « Remplir les N réglages vides », sans « Retirer le profil »', async () => {
     mocks.profilDepart.mockResolvedValue({ data: profilA('posee_par_profil') })
     servirReglages({})
-    rendre()
+    await rendrePage()
     await screen.findByTestId(`acal405-etat-${CLE}`)
     const pied = screen.getByTestId('acal405-pied')
     const commandes = within(pied).getAllByRole('button').concat(within(pied).getAllByRole('link'))
@@ -1344,7 +1352,7 @@ describe('ACAL405 — Démarrage rapide', () => {
   it('ACAL1311 — le pied annonce le N réel de réglages vides ; sans valeur posée, pas de « Retirer le profil »', async () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     servirReglages({})
-    rendre()
+    await rendrePage()
     await screen.findByTestId(`acal405-etat-${CLE}`)
     const pied = screen.getByTestId('acal405-pied')
     const vides = PROFIL.valeurs.length
@@ -1357,7 +1365,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     mocks.profilDepart.mockResolvedValue({ data: profilA('posee_par_profil') })
     mocks.retirerProfilDepart.mockResolvedValue({ data: { retirees: [{ cle: CLE }], gardees: [] } })
     servirReglages({})
-    rendre()
+    await rendrePage()
     // Éteint pendant la lecture du profil : le geste n'est offert qu'une fois les réglages lus.
     const retirer = await screen.findByTestId('acal405-retirer')
     await waitFor(() => expect(retirer).toBeEnabled())
@@ -1370,7 +1378,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     mocks.hasPermission.mockReturnValue(false)
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     servirReglages({})
-    rendre()
+    await rendrePage()
     await screen.findByTestId(`acal405-etat-${CLE}`)
     expect(screen.queryByTestId('acal405-appliquer')).toBeNull()
     expect(screen.queryByTestId('acal405-retirer')).toBeNull()
@@ -1386,12 +1394,20 @@ describe('ACAL405 — Démarrage rapide', () => {
 
 describe('ACAL397 — « ce qui manque » → /calepinage/reglages#norme : le champ de la norme existe et prend le focus', () => {
   afterEach(() => { window.history.replaceState(null, '', '/') })
+  // Le focus attend la fin de la lecture du profil de départ (ACAL1737) : ce bloc sert ce profil lui-même au lieu
+  // d'hériter de l'implémentation laissée par un test précédent (`clearAllMocks` ne la remet pas à zéro).
+  beforeEach(() => {
+    mocks.profilDepart.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_profil_depart') })
+  })
+  // Le libellé se cherche DANS la carte de la norme : `findByLabelText` sur la page entière relit les `labels` de
+  // chaque champ (~1650 nœuds) à chaque mutation, ce qui bloque le fil plusieurs secondes sous charge.
+  const champNorme = async () => within(await screen.findByTestId('acal397-norme')).getByLabelText('Norme applicable')
 
   it('#norme : le sélecteur de la norme est montré, rempli de la section servie, et focalisé', async () => {
     window.history.replaceState(null, '', '/calepinage/reglages#norme')
     mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
     rendre()
-    const champ = await screen.findByLabelText('Norme applicable')
+    const champ = await champNorme()
     expect(champ.id).toBe('norme')
     expect(champ).toHaveValue(REGLAGES.norme_electrique.norme)
     await waitFor(() => expect(document.activeElement).toBe(champ))
@@ -1402,7 +1418,7 @@ describe('ACAL397 — « ce qui manque » → /calepinage/reglages#norme : le ch
     mocks.getParametres.mockResolvedValue(servi)
     mocks.putParametres.mockResolvedValue({ data: {} })
     rendre()
-    fireEvent.change(await screen.findByLabelText('Norme applicable'), { target: { value: '' } })
+    fireEvent.change(await champNorme(), { target: { value: '' } })
     fireEvent.click(screen.getByTestId('acal397-norme-enregistrer'))
     await screen.findByTestId('acal397-norme-message')
     const corps = mocks.putParametres.mock.calls[0][0]
