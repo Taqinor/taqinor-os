@@ -439,6 +439,13 @@ describe('ACAL811 — le verdict des modules en série contre la fenêtre du var
     expect(groupe).toHaveTextContent(`Modules posés : ${CHAINES.modules_poses}`)
   })
 
+  it('champ au sol seul (surfaces de pose, aucun pan tracé) : « Modules posés » compte les 420 modules, comme la barre du projet', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [{ id: 'PAN-A', vertices: [] }],
+      poseSurfaces: [{ kind: 'sol', id: 'sol-1', moduleWc: 550, engine: { modules: 420 } }] } } })
+    rendre()
+    expect(await screen.findByText('Modules posés : 420')).toBeInTheDocument()
+  })
+
   it('ACAL1669 — les modules posés sont lus du document avant tout calcul ; le bandeau nomme le mois bas en clair', async () => {
     layout.mockResolvedValue({ data: { roof_layout: { zones: [{ geometry: { panels: Array.from({ length: 13 }, () => ({})) } }] } } })
     pompage.mockResolvedValue({ data: { ...RESULTAT, chaines_variateur: null, erreurs: { mois_niveau_bas: ['À renseigner.'] } } })
