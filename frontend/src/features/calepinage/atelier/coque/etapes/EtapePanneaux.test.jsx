@@ -561,6 +561,19 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(max).toHaveTextContent('Aucun panneau ne tient sur ce toit : le retrait de rive'))
   })
 
+  it('lot 69 — besoin à la cible (12) mais 2 panneaux posés : « Couvrir la facture » n’est pas choisie, son clic repose 12', async () => {
+    const { espion } = monterConstructeur({ besoin: '12', panneaux: '2 × 580 W', kwc: '1,16 kWc', cover: '14 %' })
+    const surInput = espion('#rp9-need-input', 'input')
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc'))
+    expect(facture).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText(/Pose actuelle : 2 panneaux/)).toBeInTheDocument()
+    fireEvent.click(facture)
+    expect(surInput).toHaveBeenCalledTimes(1)
+    expect(document.getElementById('rp9-need-input').value).toBe('12')
+  })
+
   it('tiennent < cible : la carte dit ce qui tient, jamais la taille irréalisable', async () => {
     const { espion } = monterConstructeur({
       besoin: '6', panneaux: '1 × 710 W', kwc: '0,71 kWc', cover: '14 %',

@@ -306,7 +306,11 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
-  const factureChoisie = !!cible && besoin?.valeur === cible.panneaux
+  // Lot 69 — la carte n'est choisie que si la POSE suit la facture (sa taille, ou tout ce qui tient) : besoin resté à 12 mais
+  // 2 panneaux posés (pose libre, retraits) ⇒ carte non choisie, et son clic repose la taille de la facture.
+  const poseALaFacture = !(figures.panneaux > 0) || !cible
+    || figures.panneaux === Math.min(cible.panneaux, besoin?.tiennent ?? Infinity)
+  const factureChoisie = !!cible && besoin?.valeur === cible.panneaux && poseALaFacture
   const max = etat.max && !factureChoisie
   // La taille des factures n'est promise que si elle tient sur le toit : « seuls N tiennent » (note du constructeur).
   const tient = cible && besoin?.tiennent != null && besoin.tiennent < cible.panneaux ? besoin.tiennent : null
