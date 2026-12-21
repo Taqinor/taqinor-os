@@ -51,6 +51,12 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
         <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
           <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
         </span>
+        {carte.avis ? (
+          <p className="cdoc-carte-motif" data-testid={`cal-docs-avis-${carte.cle}`}>{carte.avis}</p>
+        ) : null}
+        {carte.mention ? (
+          <p className="cdoc-carte-motif" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
+        ) : null}
         {carte.livre ? (
           // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
           <button type="button" className="cdoc-carte-lien" disabled={!disponible || enCours}
@@ -90,7 +96,7 @@ export default function ColonneDocuments({
       <Info size={18} aria-hidden="true" />
       <span>
         {peutDevis
-          ? 'Le devis remis au client ne se fait pas ici : il est créé à partir du devis, avec ses prix. « Générer le devis » prépare ce devis avec ce calepinage.'
+          ? 'Le devis remis au client ne se fait pas ici : il est créé à part, avec ses prix.'
           : 'Le devis remis au client ne se fait pas ici.'}
       </span>
     </div>
