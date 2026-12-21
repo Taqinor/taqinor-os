@@ -140,6 +140,7 @@ function ARegler({ lignes, cible, onFait }) {
 function etatEquipe(t) {
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
   if (t.statut === 'pas_parti') return 'Pas encore parti'
+  if (t.statut === 'rentre') return 'Rentré au dépôt'
   return `En route${t.arrivee_prevue ? ` · arrivée vers ${t.arrivee_prevue}` : ''}`
 }
 

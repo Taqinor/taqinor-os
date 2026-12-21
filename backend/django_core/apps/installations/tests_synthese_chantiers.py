@@ -252,10 +252,34 @@ class SyntheseChantiersTests(TestCase):
             statut='sur_site', retour_depot_le=timezone.now())
         data = self._get('aujourdhui')
         self.assertEqual(data['equipes_sorties']['sorties'], 0)
-        self.assertEqual(data['sur_le_terrain'], [])
+        # ACHT1444 : arrivée puis retour = ligne « rentre », pas « rien ».
+        self.assertEqual([t['statut'] for t in data['sur_le_terrain']], ['rentre'])
+        self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'dispo')
         self.assertEqual(data['jours'][0]['date'], self.jour.isoformat())
         ligne = data['jours'][0]['lignes'][0]
         self.assertEqual((ligne['installation_id'], ligne['equipe']), (inst.pk, 'Hamza Alaoui'))
+
+    def test_intervention_arrivee_puis_rentree_est_rentre(self):
+        """ACHT1444 — arrivée puis retour au dépôt sans changement de statut :
+        ligne « rentre », pas comptée dans les sorties, équipe « dispo »."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.installations.models import Equipe, Intervention
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Omar')
+        inst = self._chantier(site_ville='Fès', date_pose_prevue=self.jour)
+        arrivee = timezone.now() - timedelta(hours=2)
+        Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=self.jour, equipe_ref=equipe, statut='prete',
+            arrivee_site_le=arrivee, retour_depot_le=arrivee + timedelta(minutes=5))
+        data = self._get('aujourdhui')
+        self.assertEqual([(t['installation_id'], t['statut']) for t in data['sur_le_terrain']],
+                         [(inst.pk, 'rentre')])
+        self.assertIsNone(data['sur_le_terrain'][0]['depuis'])
+        self.assertEqual(data['equipes_sorties']['sorties'], 0)
+        self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'dispo')
 
     def test_intervention_du_jour_pas_encore_partie_montree_avec_son_chantier(self):
         """Rejeu direct 4 F1 — un technicien avec une pose du jour à préparer
