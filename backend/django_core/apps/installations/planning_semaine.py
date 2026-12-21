@@ -10,11 +10,13 @@ from collections import defaultdict
 from django.db.models import Exists, OuterRef, Q
 
 from . import selectors
-from .models import Equipe, Installation, Intervention
+from .models import Equipe, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe
 from .permissions import peut_modifier_la_fiche
-from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
+from .selectors_lot import (
+    jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
+)
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
@@ -29,15 +31,6 @@ def _kwc(inst):
     return float(inst.puissance_installee_kwc) if inst.puissance_installee_kwc is not None else None
 
 
-def _statuts_avant_pose():
-    """Valeurs STOCKÉES (anciens statuts rabattus compris) dont la colonne
-    canonique précède « En cours »."""
-    ordre = list(Installation.STATUT_ORDER)
-    avant = set(ordre[:ordre.index(Installation.Statut.EN_COURS)])
-    valeurs = [s.value for s in ordre] + list(Installation.LEGACY_STATUT_MAP)
-    return [v for v in valeurs if Installation.canonical_statut(v) in avant]
-
-
 def _a_placer(installations, user, peut=True):
     """Chantiers avant « En cours », non annulés, sans date de pose au sens
     de ``date_de_pose`` (règle unique, rejeu C1) : ni ``date_pose_prevue`` ni
@@ -50,7 +43,7 @@ def _a_placer(installations, user, peut=True):
         type_intervention=Intervention.Type.POSE, annulee=False, date_prevue__isnull=False)
     lignes = (installations.prefetch_related(None)
               .filter(annule=False, date_pose_prevue__isnull=True,
-                      statut__in=_statuts_avant_pose())
+                      statut__in=statuts_avant_pose())
               .exclude(Exists(datee))
               .select_related('client', 'devis', 'technicien_responsable')
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])

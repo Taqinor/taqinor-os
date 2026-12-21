@@ -102,6 +102,18 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
 POINTS_AVANT_DATE = ('acompte', 'materiel', 'dossier_82_21')
 
 
+def statuts_avant_pose():
+    """Valeurs STOCKÉES (anciens statuts rabattus compris) dont la colonne
+    canonique précède « En cours » : un chantier « prêt à poser » n'est pas
+    encore commencé (lot 2, cohérence 2 — « À placer » du planning et
+    compteur « Prêts à poser » de la synthèse lisent la même liste)."""
+    from .models import Installation
+    ordre = list(Installation.STATUT_ORDER)
+    avant = set(ordre[:ordre.index(Installation.Statut.EN_COURS)])
+    valeurs = [s.value for s in ordre] + list(Installation.LEGACY_STATUT_MAP)
+    return [v for v in valeurs if Installation.canonical_statut(v) in avant]
+
+
 def manques_avant_pose(preparation):
     """Lot 2, cohérence 1 — clés des points NON en règle parmi
     ``POINTS_AVANT_DATE``, lues dans la préparation de la fiche

@@ -332,6 +332,24 @@ class SyntheseChantiersTests(TestCase):
         terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
         self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
+    def test_prets_a_poser_jamais_un_chantier_deja_en_cours(self):
+        """Lot 2, cohérence 2 — Usine et Al Kasbah, déjà sur le toit, étaient
+        comptés « prêts à poser » : seuls les chantiers pas encore commencés
+        (``selectors_lot.statuts_avant_pose``, la liste de « À placer »)
+        entrent, même préparation complète."""
+        from unittest import mock
+        planifie = self._chantier(date_pose_prevue=self.jour)
+        self._chantier(statut=Installation.Statut.EN_COURS, date_pose_prevue=self.jour)
+
+        def toutes_pretes(chantiers, _user):
+            return {c.pk: {'pret_a_poser': {'ok': True}} for c in chantiers}
+        with mock.patch('apps.installations.prochaine_action.preparations_chantiers',
+                        side_effect=toutes_pretes):
+            data = self._get('synthese')
+        self.assertEqual([c['installation_id'] for c in data['prets_a_poser']['chantiers']],
+                         [planifie.pk])
+        self.assertEqual(data['filtres']['prets_a_poser'], 1)
+
 
 class AEncaisserParTrancheTests(TestCase):
     """CRITIQUE I1 — le montant d'une tranche due est celui de SON échéance

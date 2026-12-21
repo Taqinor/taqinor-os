@@ -34,7 +34,7 @@ from .date_de_pose import FENETRE_JOURS
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
-from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, statuts_avant_pose
 
 _JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 _MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
@@ -136,7 +136,10 @@ def synthese(queryset, user, company, aujourd_hui=None):
     avant = [c for c in actifs if Installation.canonical_statut(c.statut) in _AVANT_INSTALLE]
     materiel = resumes_materiel(avant)
     manquants = [c for c in avant if (materiel.get(c.pk) or {}).get('etat') == 'a_commander']
-    prets = _prets_a_poser(avant, user)
+    # Lot 2, cohérence 2 : « prêt à poser » = pas encore commencé (Usine et
+    # Al Kasbah, déjà en cours, n'y entrent plus), comme « À placer ».
+    pas_commences = set(statuts_avant_pose())
+    prets = _prets_a_poser([c for c in avant if c.statut in pas_commences], user)
 
     droit_ventes = a_le_droit(user, 'ventes_voir')
     voit_montants = voit_montants_vente(user)
