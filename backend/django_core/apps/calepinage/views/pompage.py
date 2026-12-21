@@ -289,6 +289,12 @@ def _cause_sans_production(volumes, kwc, choix, erreurs):
     return 'aucune pompe à courbe ne délivre le débit demandé à cette HMT'
 
 
+def _fr(valeur, chiffres=None):
+    """Un nombre servi dans une phrase, à la française : virgule décimale, jamais un point."""
+    texte = '%.*f' % (chiffres, valeur) if chiffres is not None else '%g' % valeur
+    return texte.replace('.', ',')
+
+
 def _pompes_sur_variateur(corps, variateur_servi):
     """ACAL821 — plusieurs pompes sur le variateur SERVI (``None`` sans liste saisie)."""
     if not corps.get('pompes_variateur'):
@@ -298,6 +304,9 @@ def _pompes_sur_variateur(corps, variateur_servi):
     if variateur_servi is None and pompes_variateur['verdict'] == 'non_verifiable' \
             and pompes_variateur['motif'] == 'plaque du variateur (kW) non publiée':
         pompes_variateur['motif'] = 'aucun variateur retenu'
+    if pompes_variateur['verdict'] == 'depasse':  # la phrase du noyau écrit des points : on la redit en français
+        pompes_variateur['motif'] = '%s kW de pompes au-dessus des %s kW du variateur' % (
+            _fr(pompes_variateur['kw_demande']), _fr(pompes_variateur['kw_variateur']))
     return pompes_variateur
 
 
@@ -567,7 +576,7 @@ def pompage(self, request, pk=None):
         if volumes['plafond_atteint']:  # ACAL1114 — fabriquée du seul `plafond_atteint`
             alertes.append({'code': 'plafond_forage', 'champ': 'debit_exploitation_m3h', 'message': (
                 'Le forage ne donne que %s m³/h : le débit de la pompe est plafonné à cette valeur, '
-                'le volume pompé est réduit d’autant.' % ('%.1f' % volumes['plafond_forage_m3h']).replace('.', ','))})
+                'le volume pompé est réduit d’autant.' % _fr(volumes['plafond_forage_m3h'], 1))})
 
     # ACAL1114 — bilan du réservoir jour par jour (besoin déclaré, production PVGIS ÷ jours du mois).
     besoin_jour_mois = [besoin_jour] * 12 if besoin_jour is not None else (

@@ -62,7 +62,9 @@ from __future__ import annotations
 import datetime
 import hashlib
 
+from .chaine_decalage import annees_couvertes
 from .chaine_pertes import PLAFOND_FENETRE_ANNEES
+from .periode_annees import periode_annees
 from .pvgis_serie import (
     BASE_HEURE_UTC,
     COLONNES_COMPOSANTES,
@@ -333,7 +335,8 @@ def _verifier_calendrier(moments):
 
 
 def _bloc_meteo_fichier(*, fournisseur, nom_fichier, contenu, lignes_lues,
-                        annees, decalages, obtenue_le):
+                        annees, decalages, obtenue_le,
+                        annees_couvertes_du_fichier=None):
     """Le bloc ``meteo`` du contrat CALX143, vu d'un FICHIER.
 
     Les clés que seul PVGIS pourrait renseigner (base de rayonnement, base
@@ -347,8 +350,7 @@ def _bloc_meteo_fichier(*, fournisseur, nom_fichier, contenu, lignes_lues,
         'base_demandee': None,
         'base_meteo': None,
         'mode': None,
-        'fenetre_annees': ('{0}-{1}'.format(annees[0], annees[-1])
-                           if annees else None),
+        'fenetre_annees': periode_annees(annees_couvertes_du_fichier or annees),
         'annees': list(annees),
         'point': {'lat': None, 'lon': None, 'altitude_m': None},
         'horizon': {'origine': 'aucun', 'hauteur_max_deg': None,
@@ -489,7 +491,9 @@ def lire_serie_meteo(fichier, *, fournisseur='', nom_fichier='',
         'meteo': _bloc_meteo_fichier(
             fournisseur=fournisseur, nom_fichier=nom_fichier,
             contenu=contenu, lignes_lues=len(points), annees=annees,
-            decalages=sorted(decalages), obtenue_le=horodatage),
+            decalages=sorted(decalages), obtenue_le=horodatage,
+            annees_couvertes_du_fichier=sorted(annees_couvertes(
+                dict.fromkeys(annees, 0.0), points, 1.0))),
         'annees': annees,
         # Aucune requête n'a été faite : il n'y a ni URL ni cache à publier.
         'url': None,

@@ -29,6 +29,8 @@ from collections import defaultdict
 
 from core.calepinage.soleil import position_solaire
 
+from .periode_annees import periode_annees
+
 __all__ = ['MOTIF_SANS_EPINGLE', 'rapport_de_qualite']
 
 MOTIF_SANS_EPINGLE = 'épingle du site absente'
@@ -55,6 +57,8 @@ def _couverture(points):
     return {
         'heures_lues': len(points),
         'annees': annees,
+        # ACAL764 — la période écrite par la MÊME fonction que la provenance.
+        'periode': periode_annees(annees),
         'mois_absents': {str(a): [m for m in range(1, 13) if m not in mois_par_annee[a]]
                          for a in annees},
     }

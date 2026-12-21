@@ -1200,6 +1200,18 @@ class QualiteTest(SimpleTestCase):
         self.assertEqual(qualite['couverture']['heures_lues'], 8760)
         self.assertEqual(qualite['couverture']['annees'], [2021])
         self.assertEqual(qualite['couverture']['mois_absents'], {'2021': []})
+        # ACAL764 — la couverture et la provenance disent la MÊME période : « 2021 ».
+        self.assertEqual(qualite['couverture']['periode'], '2021')
+        serie = _lire(_csv(_instants(8760, depart=depart, decalage_minutes=60)))
+        self.assertEqual(serie['meteo']['fenetre_annees'], '2021')
+
+    def test_periode_annees_une_annee_ou_plusieurs(self):
+        from apps.calepinage.services.periode_annees import periode_annees
+
+        self.assertEqual(periode_annees([2021]), '2021')
+        self.assertEqual(periode_annees([2021, 2021]), '2021')
+        self.assertEqual(periode_annees([2022, 2021]), '2021-2022')
+        self.assertIsNone(periode_annees([]))
 
     def test_valeurs_negatives_comptees_par_colonne(self):
         texte = _jours_a_soleil_decale(1, retard_minutes=0).replace(';0;0;0;12;', ';-3.5;0;0;12;', 2)
