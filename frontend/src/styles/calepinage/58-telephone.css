@@ -43,6 +43,7 @@
 }
 /* Le plan servi du toit (celui de « Montrer au client »), ici entre l'en-tête et la feuille : contour doré. */
 .cal-tel-carte-toit .cal-client-plan { position: absolute; inset: 76px auto auto 20px; width: calc(100% - 40px); height: calc(100% - 124px); }
+.cal-tel-carte-vide { position: absolute; inset: 96px 24px auto 24px; margin: 0; text-align: center; font: 500 0.875rem/1.4 var(--font-brand); color: var(--cal-texte-2); }
 .cal-tel-cote {
   position: absolute;
   height: 26px;

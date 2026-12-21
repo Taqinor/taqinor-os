@@ -1109,6 +1109,20 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('2 sur 3')
   })
 
+  it('ACAL1313 : sans pan dessiné, la zone de la carte le dit au lieu de rester un rectangle vide ; avec un pan, le message disparaît', async () => {
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'emp-0' } })
+    rendre()
+    const vide = await screen.findByTestId('releve-carte-vide')
+    expect(vide).toHaveTextContent('Aucun toit dessiné pour l’instant')
+    expect(within(screen.getByTestId('releve-carte-toit')).queryByTestId('client-plan')).toBeNull()
+    cleanup()
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE] }, empreinte_document: 'emp-1' } })
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(within(screen.getByTestId('releve-carte-toit')).getByTestId('client-plan')).toBeInTheDocument())
+    expect(screen.queryByTestId('releve-carte-vide')).toBeNull()
+  })
+
   it('ACAL1836 : une photo gardée hors ligne montre sa vignette (l’image locale) et la marque « à envoyer »', async () => {
     const avant = { c: URL.createObjectURL, r: URL.revokeObjectURL }
     URL.createObjectURL = vi.fn(() => 'blob:vignette-oblique')
