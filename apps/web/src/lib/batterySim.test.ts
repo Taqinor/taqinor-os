@@ -127,3 +127,51 @@ describe('ACAL173 — lecture du contrat ACAL10', () => {
     }
   });
 });
+
+describe('D-ACAL-311 — l’autoconsommation du curseur est « au compteur »', () => {
+  it('même définition que taux_au_compteur du serveur (exemple chiffré commun)', () => {
+    // production 100, autoconsommé sans = 50, avec = 70 (restitué 20), η aller-retour 0,9.
+    // livré = 100 − 20 × 0,1 / 0,9 = 97,7778 ; taux = 70 / 97,7778 = 71,5909 %.
+    const eta = Math.sqrt(0.9);
+    const taux = batterySim.meterSelfConsumptionPct(
+      { directKwh: 50, fromBatteryKwh: 20, productionKwh: 100 }, eta);
+    expect(taux).toBeCloseTo(71.5909, 3);
+  });
+  it('sans batterie, c’est direct ÷ production, comme le serveur', () => {
+    expect(batterySim.meterSelfConsumptionPct(
+      { directKwh: 40, fromBatteryKwh: 0, productionKwh: 100 }, 0.95)).toBeCloseTo(40, 9);
+  });
+  it('rendement illisible ou production livrée nulle : null, jamais un chiffre inventé', () => {
+    expect(batterySim.meterSelfConsumptionPct(
+      { directKwh: 1, fromBatteryKwh: 1, productionKwh: 10 }, 0)).toBeNull();
+    expect(batterySim.meterSelfConsumptionPct(
+      { directKwh: 0, fromBatteryKwh: 5, productionKwh: 0 }, 0.9)).toBeNull();
+  });
+  it('sur une vraie simulation : un taux positif, borné à 100 %', () => {
+    const shape = Array.from({ length: 24 }, (_, h) => (h >= 8 && h <= 17 ? 1 : 0));
+    const res = batterySim.simulateBattery({
+      consumptionShape: Array(24).fill(1), productionShape: shape,
+      dailyConsumptionKwh: 20, dailyProductionKwh: 25, capacityKwhPerUnit: 5, units: 2,
+      oneWayEfficiency: 0.95,
+    });
+    const meter = batterySim.meterSelfConsumptionPct(res, 0.95) as number;
+    expect(meter).toBeGreaterThan(0);
+    expect(meter).toBeLessThanOrEqual(100 + 1e-9);
+  });
+});
+
+describe('D-ACAL-311 — le curseur ne change rien pour un devis qui ne lit pas le calepinage', () => {
+  const shape = Array.from({ length: 24 }, (_, h) => (h >= 8 && h <= 17 ? 1 : 0));
+  const res = batterySim.simulateBattery({
+    consumptionShape: Array(24).fill(1), productionShape: shape,
+    dailyConsumptionKwh: 20, dailyProductionKwh: 25, capacityKwhPerUnit: 5, units: 2,
+    oneWayEfficiency: 0.95,
+  });
+  it('devis envoyé ou signé (sans cran du calepinage) : taux du simulateur, inchangé', () => {
+    expect(batterySim.sliderSelfConsumptionPct(res, 0.95, false)).toBe(res.selfConsumptionPct);
+  });
+  it('devis qui lit le calepinage : taux au compteur', () => {
+    expect(batterySim.sliderSelfConsumptionPct(res, 0.95, true))
+      .toBe(batterySim.meterSelfConsumptionPct(res, 0.95));
+  });
+});
