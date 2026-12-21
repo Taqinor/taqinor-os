@@ -266,7 +266,7 @@ class ContratDesTiroirs(unittest.TestCase):
         conformite = resultat.tiroirs["electrique"]["conformite"]
         self.assertFalse(conformite["conforme"])
         self.assertTrue(conformite["bloquant"])
-        self.assertIn("REFUSÉE", conformite["alerte"])
+        self.assertIn("refusée", conformite["alerte"])
         proposition = conformite["repartition_proposee"]
         self.assertIsNotNone(proposition)
         self.assertEqual(proposition["patch"], {"taille_chaine": 8})
@@ -348,4 +348,4 @@ class LaNoteNeContientAucunNombreEnDur(unittest.TestCase):
             groupes=(GroupePan("Sud", 8, 180.0, 20.0),),
             dc_m=12.0, ac_m=8.0, phases=1, longueur_chaine_forcee=30)
         note = concevoir(entree).note
-        self.assertTrue(any(ligne.startswith("REFUSÉ — ") for ligne in note))
+        self.assertTrue(any(ligne.startswith("Refusé — ") for ligne in note))

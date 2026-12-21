@@ -122,7 +122,7 @@ class LaBorneSMaxKvaAlerte(SimpleTestCase):
     def test_borne_publiee_franchie_est_une_alerte_nommee(self):
         evaluation = dimensionner_onduleurs(
             _entree(20, onduleur=_onduleur(ac_kw=10.0, s_max_kva=9.9)))
-        bridage = [a for a in evaluation.alertes if 'BRIDÉ' in a]
+        bridage = [a for a in evaluation.alertes if 'bridé' in a]
         self.assertEqual(len(bridage), 1)
         self.assertIn('9,90 kVA', bridage[0])
         self.assertIn('10,00 kW', bridage[0])
@@ -132,12 +132,12 @@ class LaBorneSMaxKvaAlerte(SimpleTestCase):
     def test_borne_publiee_respectee_ne_dit_rien(self):
         evaluation = dimensionner_onduleurs(
             _entree(20, onduleur=_onduleur(ac_kw=10.0, s_max_kva=10.0)))
-        self.assertEqual([a for a in evaluation.alertes if 'BRIDÉ' in a], [])
+        self.assertEqual([a for a in evaluation.alertes if 'bridé' in a], [])
 
     def test_borne_absente_ne_controle_rien(self):
         evaluation = dimensionner_onduleurs(
             _entree(20, onduleur=_onduleur(ac_kw=10.0, s_max_kva=None)))
-        self.assertEqual([a for a in evaluation.alertes if 'BRIDÉ' in a], [])
+        self.assertEqual([a for a in evaluation.alertes if 'bridé' in a], [])
 
 
 class UneFicheMuetteSurLesDeuxNeProduitAucunVerdict(SimpleTestCase):
@@ -146,7 +146,7 @@ class UneFicheMuetteSurLesDeuxNeProduitAucunVerdict(SimpleTestCase):
             _entree(20, onduleur=_onduleur(s_max_kva=None, dc_max_kwc=None)))
         self.assertEqual(evaluation.bloquants, ())
         for alerte in evaluation.alertes:
-            self.assertNotIn('BRIDÉ', alerte)
+            self.assertNotIn('bridé', alerte)
             self.assertNotIn('hors spécification', alerte)
 
 

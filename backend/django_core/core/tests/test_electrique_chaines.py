@@ -210,7 +210,7 @@ class LongueurImposee(unittest.TestCase):
         res = concevoir_chaines(_entree(24, longueur_chaine_forcee=30))
         self.assertIs(res.longueur_forcee_acceptee, False)
         motif = "\n".join(res.bloquants)
-        self.assertIn("REFUSÉE", motif)
+        self.assertIn("refusée", motif)
         self.assertIn("modules par chaîne", motif)   # la plage est citée
         # Le calcul retombe sur la longueur PHYSIQUE, il ne s'arrête pas.
         self.assertEqual(sum(c.nb_modules for c in res.chaines), 24)
@@ -226,7 +226,7 @@ class LongueurImposee(unittest.TestCase):
         """Sous la borne basse, le MPPT ne démarre pas — même refus motivé."""
         res = concevoir_chaines(_entree(24, longueur_chaine_forcee=2))
         self.assertIs(res.longueur_forcee_acceptee, False)
-        self.assertTrue(any("REFUSÉE" in b for b in res.bloquants))
+        self.assertTrue(any("refusée" in b for b in res.bloquants))
 
 
 # ── UNE chaîne tant que la physique l'admet (règle fondateur 24/08/2026) ─────
@@ -301,12 +301,12 @@ class AucuneBorneFABRIQUEEQuandLaFicheEstMuette(unittest.TestCase):
         self.assertTrue(fenetre.plafond_non_verifiable)
         self.assertFalse(fenetre.trop_etroite)
         self.assertEqual(len(fenetre.bornes_non_verifiables), 2)
-        self.assertIn("NON VÉRIFIABLE", fenetre.texte)
+        self.assertIn("non vérifiable", fenetre.texte)
 
     def test_l_alerte_dit_ce_qui_manque_et_ne_bloque_pas(self):
         res = concevoir_chaines(_entree(8, onduleur=self._muet()))
         self.assertEqual(res.bloquants, ())
-        alerte = [a for a in res.alertes if "NON VÉRIFIABLE" in a]
+        alerte = [a for a in res.alertes if "non vérifiable" in a]
         self.assertEqual(len(alerte), 1, res.alertes)
         self.assertIn("fiche technique", alerte[0])
 
@@ -324,8 +324,8 @@ class AucuneBorneFABRIQUEEQuandLaFicheEstMuette(unittest.TestCase):
         from core.electrique.note import note_de_calcul
         entree = _entree(8, onduleur=self._muet())
         note = "\n".join(note_de_calcul(entree, concevoir_chaines(entree)))
-        self.assertIn("NON VÉRIFIABLE", note)
-        self.assertIn("ALERTE —", note)
+        self.assertIn("non vérifiable", note)
+        self.assertIn("Alerte —", note)
 
 
 # ── Un groupe par PAN, jamais mélangé sur une entrée MPPT ─────────────────────
