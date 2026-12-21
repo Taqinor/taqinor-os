@@ -1594,7 +1594,7 @@ def _motif_perimee(simulation, reglages, parties):
     if changees:
         noms = (changees[0] if len(changees) == 1
                 else ', '.join(changees[:-1]) + ' et ' + changees[-1])
-        verbe = 'a changé ' if len(changees) == 1 else 'ont changé '
+        verbe = 'ont changé ' if len(changees) > 1 or changees[0].startswith('les ') else 'a changé '
         return 'simulation périmée : ' + noms + ' ' + verbe + suite
     # ACAL1647 — la cause DÉMONTRÉE seulement : les réglages société FIGÉS
     # au calcul (``reglages_utilises``, D-ACAL-8 : sections ``simulation``
