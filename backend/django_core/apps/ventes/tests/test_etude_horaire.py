@@ -2091,3 +2091,347 @@ class JourReferenceTousLesAppelantsTests(SimpleTestCase):
         self.assertIsNotNone(a)
         self.assertIsNotNone(b)
         self.assertNotEqual(a, b)
+
+
+class BatterieCalculUniqueTest(SimpleTestCase):
+    """ACAL2148 (D-ACAL-311), reprise lot 69 — UN calcul de batterie : l'option « avec »
+    de l'étude du devis lit le BILAN ENTIER du calepinage, mois par mois. Trois cas
+    du vérificateur (été saturé, hiver court, batterie surdimensionnée), chacun un
+    calepinage physiquement cohérent et un moteur de devis qui dit autre chose ;
+    économies issues du barème réel (aucun chiffre inventé)."""
+
+    RENDEMENT = 0.9
+    JOURS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+    #: (production, consommation, autoconsommation directe) par mois, capacité utile.
+    CAS = {
+        'ete_sature': ((350.0,) * 4 + (900.0,) * 6 + (350.0,) * 2, (400.0,) * 12,
+                       (150.0,) * 4 + (220.0,) * 6 + (150.0,) * 2, 9.0),
+        'hiver_court': ((250.0,) * 3 + (700.0,) * 6 + (250.0,) * 3, (500.0,) * 12,
+                        (180.0,) * 3 + (260.0,) * 6 + (180.0,) * 3, 9.0),
+        'surdimensionnee': ((600.0,) * 12, (400.0,) * 12, (200.0,) * 12, 30.0),
+    }
+    PATCH_SERVI = 'apps.ventes.selectors_calepinage.bilan_batterie_du_calepinage'
+
+    @classmethod
+    def _cas(cls, nom):
+        """``(bloc du moteur du devis, bilan servi par le calepinage, capacité)``."""
+        from apps.ventes.etude_horaire import _bloc_vide, _cumuler, _finaliser
+        prods, consos, directs, capacite = cls.CAS[nom]
+        r = cls.RENDEMENT
+        mois, annuel, saisons = [], _bloc_vide(), {'ete': _bloc_vide(), 'hiver': _bloc_vide()}
+        par_mois, tot = [], dict.fromkeys(('stocke', 'restitue', 'export', 'import', 'auto'), 0.0)
+        for i, (j, prod, conso, direct) in enumerate(zip(cls.JOURS, prods, consos, directs)):
+            # Calepinage : la batterie charge le surplus, rend au plus sa capacité par jour et le besoin restant.
+            restitue = min((prod - direct) * r, capacite * j, conso - direct)
+            stocke = restitue / r
+            export, imp = prod - direct - stocke, conso - direct - restitue
+            par_mois.append({'mois': i + 1, 'consommation_kwh': conso, 'production_kwh': prod - (stocke - restitue),
+                             'autoconsomme_kwh': direct + restitue, 'import_reseau_kwh': imp,
+                             'export_reseau_kwh': export})
+            for cle, val in (('stocke', stocke), ('restitue', restitue), ('export', export), ('import', imp),
+                             ('auto', direct + restitue)):
+                tot[cle] += val
+            # Moteur du devis (jour type) : une autre autoconsommation, avec et sans batterie.
+            sans = min(direct * 1.1, conso)
+            avec = min(conso, sans + min((prod - sans) * r, capacite * j))
+            f_sans = B.economie_deux_factures_mad(conso, conso - sans, jours=j)
+            f_avec = B.economie_deux_factures_mad(conso, conso - avec, jours=j)
+            cumul = dict(_bloc_vide(), production_kwh=prod, consommation_kwh=conso, autoconsomme_sans_kwh=sans,
+                         autoconsomme_avec_kwh=avec, surplus_sans_kwh=prod - sans, import_sans_kwh=conso - sans,
+                         economie_sans_mad=f_sans['economie_mad'], economie_avec_mad=f_avec['economie_mad'],
+                         facture_avant_mad=f_sans['facture_avant_mad'],
+                         facture_apres_sans_mad=f_sans['facture_apres_mad'],
+                         facture_apres_avec_mad=f_avec['facture_apres_mad'])
+            saison = 'ete' if 4 <= i <= 9 else 'hiver'
+            _cumuler(annuel, cumul)
+            _cumuler(saisons[saison], cumul)
+            mois.append(dict(_finaliser(cumul), mois=i + 1, saison=saison, jours=j))
+        bloc = {'batterie_kwh_utile': capacite, 'mois': mois, 'annuel': _finaliser(annuel),
+                'saisons': {s: _finaliser(c) for s, c in saisons.items()}}
+        servi = {'strategie': 'autoconso', 'capacite_utile_kwh': capacite, 'perime': False,
+                 'energie_restituee_kwh': tot['restitue'], 'energie_stockee_kwh': tot['stocke'],
+                 'energie': {'production_kwh': sum(prods), 'consommation_kwh': sum(consos),
+                             'autoconsomme_kwh': tot['auto'], 'export_kwh': tot['export'],
+                             'import_reseau_kwh': tot['import'],
+                             'pertes_batterie_kwh': tot['stocke'] - tot['restitue'], 'variation_stock_kwh': 0.0,
+                             'ecretage_recupere_kwh': 0.0, 'charge_reseau_kwh': 0.0},
+                 'autoconsommation': {'energie': {'apres_batterie': True}, 'par_mois': par_mois}}
+        return bloc, servi, capacite
+
+    def _bilan(self, servi, bloc, capacite=None):
+        from apps.ventes.horaire.batterie_servie import bilan_depuis_servi
+        return bilan_depuis_servi(servi, capacite_utile_kwh=capacite or bloc['batterie_kwh_utile'],
+                                  mois_devis=bloc['mois'])
+
+    def test_trois_cas_le_devis_lit_le_bilan_entier_du_calepinage(self):
+        from apps.ventes.horaire.batterie_servie import CLE_BLOC, aligner_bloc
+        for nom in self.CAS:
+            with self.subTest(cas=nom):
+                bloc, servi, capacite = self._cas(nom)
+                intact = repr(bloc)
+                bilan, motif = self._bilan(servi, bloc)
+                self.assertEqual(motif, '')
+                aligne, motif = aligner_bloc(bloc, bilan, tranches=None, charges_fixes_mad=None)
+                self.assertEqual(motif, '')
+                self.assertEqual(repr(bloc), intact)  # l'entrée n'est jamais modifiée
+                energie = servi['energie']
+                # Année du devis = année du calepinage, au kWh.
+                self.assertAlmostEqual(aligne['annuel']['autoconsomme_avec_kwh'], energie['autoconsomme_kwh'],
+                                       delta=1.0)
+                trace = aligne[CLE_BLOC]
+                # Autoconsommé + injecté (+ pertes et variation de la batterie) = production.
+                self.assertAlmostEqual(trace['autoconsomme_kwh_an'] + trace['injection_kwh_an']
+                                       + trace['pertes_kwh_an'] + trace['variation_stock_kwh_an'],
+                                       trace['production_kwh'], delta=1.0)
+                # Énergie restituée ≤ énergie chargée × rendement.
+                self.assertLessEqual(trace['restitue_kwh_an'], trace['stocke_kwh_an'] * self.RENDEMENT + 0.1)
+                self.assertAlmostEqual(trace['direct_kwh_an'], sum(self.CAS[nom][2]), delta=0.2)
+                for m, b in zip(aligne['mois'], servi['autoconsommation']['par_mois']):
+                    self.assertAlmostEqual(m['autoconsomme_avec_kwh'], b['autoconsomme_kwh'], delta=0.01)
+                    self.assertLessEqual(m['autoconsomme_avec_kwh'], m['consommation_kwh'])
+                    self.assertLessEqual(m['autoconsomme_avec_kwh'] + b['export_reseau_kwh'],
+                                         m['production_kwh'] + 0.01)
+                    self.assertLessEqual(m['taux_autoconso_avec'], 1.0)
+                    self.assertLessEqual(m['couverture_avec'], 1.0)
+                    self.assertGreaterEqual(m['autoconsomme_avec_kwh'], 0.0)
+                attendu = sum(B.economie_deux_factures_mad(
+                    m['consommation_kwh'], m['consommation_kwh'] - b['autoconsomme_kwh'],
+                    jours=m["jours"])["economie_mad"]
+                    for m, b in zip(bloc["mois"], servi["autoconsommation"]["par_mois"]))
+                self.assertAlmostEqual(aligne['annuel']['economie_avec_mad'], attendu, delta=0.12)
+                self.assertEqual(aligne['annuel']['economie_sans_mad'], bloc['annuel']['economie_sans_mad'])
+                self.assertEqual(aligne['annuel']['autoconsomme_sans_kwh'], bloc['annuel']['autoconsomme_sans_kwh'])
+
+    def test_un_bilan_impossible_ou_different_est_refuse_avec_son_motif(self):
+        import copy
+
+        from apps.ventes.horaire.batterie_servie import aligner_bloc
+        bloc, servi, capacite = self._cas('ete_sature')
+
+        def muter(chemin, valeur):
+            neuf = copy.deepcopy(servi)
+            cible = neuf
+            for cle in chemin[:-1]:
+                cible = cible[cle]
+            cible[chemin[-1]] = valeur(cible[chemin[-1]]) if callable(valeur) else valeur
+            return neuf
+        refus = {
+            'périmée': muter(('perime',), True),
+            'stratégie': muter(('strategie',), 'peak_shaving'),
+            'réseau': muter(('energie', 'charge_reseau_kwh'), 40.0),
+            'capacité': muter(('capacite_utile_kwh',), 12.0),
+            'mensuel': muter(('autoconsommation', 'energie', 'apres_batterie'), False),
+            'mois 1 manque': muter(('autoconsommation', 'par_mois', 0, 'autoconsomme_kwh'), None),
+            'production': muter(('energie', 'production_kwh'), lambda v: v * 1.02),
+            'consommation du mois 7': muter(('autoconsommation', 'par_mois', 6, 'consommation_kwh'), 450.0),
+            'physiquement impossible': muter(('autoconsommation', 'par_mois', 6, 'autoconsomme_kwh'),
+                                             lambda v: v + 50.0),
+            'ne se referme pas': muter(('energie_restituee_kwh',), lambda v: v * 2),
+        }
+        for attendu, total in refus.items():
+            with self.subTest(motif=attendu):
+                bilan, motif = self._bilan(total, bloc)
+                self.assertIsNone(bilan)
+                self.assertIn(attendu, motif)
+        self.assertIsNone(self._bilan(None, bloc)[0])
+        # Avec batterie, moins que le devis sans batterie : pricing plancherait (troisième chiffre).
+        bilan = self._bilan(servi, bloc)[0]
+        moins = dict(bilan, par_mois=[dict(m, autoconsomme_kwh=0.0) for m in bilan['par_mois']])
+        aligne, motif = aligner_bloc(bloc, moins, tranches=None, charges_fixes_mad=None)
+        self.assertIsNone(aligne)
+        self.assertIn('moins que l’étude sans batterie', motif)
+        # Double contrôle : un mois dont le barème ne se rejoue pas ⇒ aucun alignement.
+        bloc['mois'][3]['economie_avec_mad'] += 50
+        self.assertIsNone(aligner_bloc(bloc, bilan, tranches=None, charges_fixes_mad=None)[0])
+
+    def test_portes_brouillon_vivant_envoye_range_signe_fige(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain.etudes import CLES_DERIVEES_NON_COPIEES
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc, servi, _ = self._cas('hiver_court')
+        auto_b = servi['energie']['autoconsomme_kwh']
+        interdit = AssertionError('un devis sorti du brouillon ne relit jamais le calepinage')
+
+        def devis(statut, **params):
+            return SimpleNamespace(pk=7, statut=statut, mode_installation='residentiel', company=None,
+                                   etude_params=dict(etude_horaire=bloc, **params))
+        with mock.patch(self.PATCH_SERVI, side_effect=interdit), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            # Envoyé avant le lot (aucun bilan rangé) : rendu identique à l'octet.
+            avant = repr(bloc)
+            self.assertIs(BS.batterie_unique(devis('envoye'), bloc), bloc)
+            self.assertEqual(repr(bloc), avant)
+            # Bilan rangé d'un ancien format (sans ses mois) : jamais lu.
+            self.assertIs(BS.batterie_unique(devis('accepte', batterie_servie_envoi={'restitue_kwh_an': 600.0}),
+                                             bloc), bloc)
+            range_ = self._bilan(servi, bloc)[0]
+            signe = BS.batterie_unique(devis('accepte', batterie_servie_envoi=range_), bloc)
+            self.assertAlmostEqual(signe['annuel']['autoconsomme_avec_kwh'], auto_b, delta=1.0)
+        brouillon = devis('brouillon')
+        with mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            aligne = BS.batterie_unique(brouillon, bloc)
+            self.assertAlmostEqual(aligne['annuel']['autoconsomme_avec_kwh'], auto_b, delta=1.0)
+            self.assertEqual(aligne[BS.CLE_BLOC]['empreinte'], BS.empreinte_servi(servi))
+            brouillon.etude_params = {'etude_horaire': aligne}
+            self.assertTrue(BS.batterie_servie_a_jour(brouillon, aligne))
+            range_envoi = BS.bilan_a_ranger_a_l_envoi(brouillon)
+            self.assertEqual(range_envoi['par_mois'], aligne[BS.CLE_BLOC]['par_mois'])
+        bouge = dict(servi, energie_restituee_kwh=servi['energie_restituee_kwh'] - 5)
+        with mock.patch(self.PATCH_SERVI, return_value=bouge):
+            # Le calepinage a bougé : le bloc est périmé et rien n'est rangé à l'envoi.
+            self.assertFalse(BS.batterie_servie_a_jour(brouillon, aligne))
+            self.assertIsNone(BS.bilan_a_ranger_a_l_envoi(brouillon))
+        with mock.patch(self.PATCH_SERVI, return_value=dict(servi, perime=True)), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            # Refus d'un brouillon : le motif est gardé, l'étude garde son moteur.
+            refuse = BS.batterie_unique(devis('brouillon'), bloc)
+            self.assertIn('périmée', refuse[BS.CLE_REFUS]['motif'])
+            self.assertEqual(refuse['annuel'], bloc['annuel'])
+            self.assertIn('périmée', BS.motif_refus(SimpleNamespace(etude_params={'etude_horaire': refuse})))
+        # Une copie (V2, duplication) ne reprend jamais le bilan rangé à l'envoi.
+        self.assertIn(BS.CLE_BATTERIE_ENVOI, CLES_DERIVEES_NON_COPIEES)
+
+    def test_commande_de_controle_lecture_seule(self):
+        from io import StringIO
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        from apps.ventes.horaire import batterie_servie as BS
+
+        def interdit(*a, **k):
+            raise AssertionError('la commande n’écrit rien')
+        bloc, servi, _ = self._cas('ete_sature')
+        devis = SimpleNamespace(pk=9, reference='DEV-TEST-1', statut='brouillon', mode_installation='residentiel',
+                                company=None, etude_params={'etude_horaire': bloc}, save=interdit)
+        sans_reglage = SimpleNamespace(pk=10, reference='DEV-TEST-2', statut='brouillon',
+                                       mode_installation='residentiel', company=None,
+                                       etude_params={'etude_horaire': bloc}, save=interdit)
+        apres = BS.aligner_bloc(bloc, self._bilan(servi, bloc)[0], tranches=None, charges_fixes_mad=None)[0]
+        ecart_pt = abs(apres['annuel']['taux_autoconso_avec'] - bloc['annuel']['taux_autoconso_avec']) * 100
+        ecart_mad = apres['annuel']['economie_avec_mad'] - bloc['annuel']['economie_avec_mad']
+        sortie = StringIO()
+        with mock.patch('apps.ventes.management.commands.lister_devis_batterie_unique.devis_a_lister',
+                        return_value=[devis, sans_reglage]), \
+                mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', side_effect=lambda d, **k: (None, None) if d.pk == 9 else None):
+            call_command('lister_devis_batterie_unique', stdout=sortie)
+        texte = sortie.getvalue()
+        self.assertIn(f'écart {ecart_pt:.2f} pt, {ecart_mad:+.0f} MAD/an', texte)
+        self.assertIn(f"économies {bloc['annuel']['economie_avec_mad']:.0f} MAD/an", texte)
+        self.assertIn('DEV-TEST-2', texte)
+        self.assertIn('rien n’est créé', texte)
+        self.assertIn(f'Plus grand écart : {ecart_pt:.2f} pt (DEV-TEST-1) ; {ecart_mad:+.0f} MAD/an (DEV-TEST-1).',
+                      texte)
+        self.assertNotIn(BS.CLE_BLOC, devis.etude_params['etude_horaire'])
+
+    def test_bloc_perime_quand_le_bilan_du_calepinage_bouge(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain.etudes import _bloc_horaire_deja_a_jour
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc, servi, _ = self._cas('surdimensionnee')
+        brouillon = SimpleNamespace(pk=11, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={})
+        with mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            aligne = dict(BS.batterie_unique(brouillon, bloc), kwc=6.0, _empreinte_entrees='E')
+        brouillon.etude_params = {'etude_horaire': aligne}
+        with mock.patch('apps.ventes.domain.entrees.empreinte_entrees_du_devis', return_value='E'), \
+                mock.patch('apps.ventes.horaire.batterie_lignes.capacite_batterie_du_devis', return_value=30.0):
+            with mock.patch(self.PATCH_SERVI, return_value=servi):
+                self.assertTrue(_bloc_horaire_deja_a_jour(brouillon, 6.0))
+            with mock.patch(self.PATCH_SERVI, return_value=dict(servi, perime=True)):
+                self.assertFalse(_bloc_horaire_deja_a_jour(brouillon, 6.0))
+            # Un brouillon d'avant la reprise (ni trace ni refus) : recalculé une fois.
+            brouillon.etude_params = {'etude_horaire': dict(bloc, kwc=6.0, _empreinte_entrees='E')}
+            with mock.patch(self.PATCH_SERVI, return_value=servi):
+                self.assertFalse(_bloc_horaire_deja_a_jour(brouillon, 6.0))
+
+    def test_page_client_masque_les_blocs_du_jour_type_quand_l_etude_lit_le_calepinage(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.horaire import batterie_servie as BS
+        from apps.ventes.public import payload_batterie as P
+        bloc, servi, _ = self._cas('ete_sature')
+        brouillon = SimpleNamespace(pk=12, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={})
+        with mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            aligne = BS.batterie_unique(brouillon, bloc)
+        dimensionnement = {'recommandation_avec': {'remplissage': {'moyen': 0.8}}}
+        # Témoin : étude du jour type, le remplissage moyen est servi.
+        self.assertEqual(P._batterie_regime_publique(dimensionnement, bloc)['remplissage_moyen_pct'], 80.0)
+        devis = SimpleNamespace(etude_params={'etude_horaire': aligne})
+        self.assertIsNone(P._batterie_regime_publique(dimensionnement, aligne))
+        self.assertFalse(P._remplissage_batterie_publiable(dimensionnement, devis))
+        self.assertIsNone(P._balayage_stockage_publique(dimensionnement, devis))
+        self.assertIsNone(P._echelle_paliers_batterie_publique(devis, {'avec_ok': True}, True))
+        self.assertIsNone(P._couverture_batterie_publique(devis, {'avec_ok': True}, True, None))
+
+    def test_cablage_reel_de_blocs_au_plan(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.conception.etudes_lignes import _blocs_au_plan
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc, servi, capacite = self._cas('hiver_court')
+        brouillon = SimpleNamespace(pk=13, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={})
+        with mock.patch('apps.ventes.domain.entrees.entrees_depuis_devis', return_value=None), \
+                mock.patch('apps.ventes.domain.inclinaison_residentielle.series_du_plan', return_value=None), \
+                mock.patch('apps.ventes.etude_horaire.etude_horaire_pour_devis', return_value=bloc), \
+                mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            principal, sans = _blocs_au_plan(brouillon, {'angle_deg': 30, 'source': 'fiche'}, kwc=6.0,
+                                             batterie_kwh_utile=capacite, kwc_sans=None)
+        self.assertIsNone(sans)
+        self.assertAlmostEqual(principal['annuel']['autoconsomme_avec_kwh'], servi['energie']['autoconsomme_kwh'],
+                               delta=1.0)
+        self.assertEqual(principal[BS.CLE_BLOC]['empreinte'], BS.empreinte_servi(servi))
+        self.assertEqual(principal['inclinaison_deg'], 30)
+
+    def test_rangement_a_l_envoi_frais_ou_recalcule(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain import envoi
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc, servi, _ = self._cas('ete_sature')
+        with mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            aligne = BS.batterie_unique(SimpleNamespace(pk=14, statut='brouillon', mode_installation='residentiel',
+                                                        company=None, etude_params={}), bloc)
+
+        def envoyer(servi_au_moment):
+            devis = SimpleNamespace(pk=14, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={'etude_horaire': aligne}, save=lambda **k: None)
+            ecrire, rafraichir = mock.Mock(), mock.Mock()
+            noms = ('refresh_marge_snapshot', 'figer_clauses_devis', 'figer_baremes_forfaits', 'figer_reglages_rendu')
+            fige = dict.fromkeys(noms, mock.DEFAULT)
+            with mock.patch('apps.ventes.domain.tarification.exiger_approbation_remise'), \
+                    mock.patch('apps.ventes.electrical_service.synchroniser_batterie_avant_gel'), \
+                    mock.patch('apps.ventes.horaire.productible_pose.base_a_ranger_a_l_envoi', return_value=None), \
+                    mock.patch('apps.ventes.domain.etude_schema.ecrire', ecrire), \
+                    mock.patch('apps.ventes.domain.etudes.rafraichir_etude_horaire_devis', rafraichir), \
+                    mock.patch('apps.ventes.conceptions_options.figer_conceptions_des_options'), \
+                    mock.patch.multiple(envoi, **fige), mock.patch(self.PATCH_SERVI, return_value=servi_au_moment):
+                envoi.geler_document_engage(devis, None)
+            ranges = [c.kwargs[BS.CLE_BATTERIE_ENVOI] for c in ecrire.call_args_list
+                      if BS.CLE_BATTERIE_ENVOI in c.kwargs]
+            return ranges, rafraichir
+        ranges, rafraichir = envoyer(servi)
+        rafraichir.assert_not_called()
+        self.assertEqual(ranges[0]['par_mois'], aligne[BS.CLE_BLOC]['par_mois'])
+        self.assertEqual(ranges[0]['empreinte'], BS.empreinte_servi(servi))
+        # Calepinage modifié depuis : l'étude est recalculée et le bilan périmé n'est pas rangé.
+        ranges, rafraichir = envoyer(dict(servi, energie_stockee_kwh=servi['energie_stockee_kwh'] + 3))
+        rafraichir.assert_called_once()
+        self.assertEqual(rafraichir.call_args.kwargs, {'force': True})
+        self.assertEqual(ranges, [])

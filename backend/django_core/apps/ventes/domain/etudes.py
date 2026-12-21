@@ -178,6 +178,12 @@ def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
         empreinte = empreinte_entrees_du_devis(devis)
         if not empreinte or bloc.get('_empreinte_entrees') != empreinte:
             return False
+        # ACAL2148 (reprise lot 69, point 4) — la batterie du calepinage fait partie des
+        # entrées : un brouillon dont le bilan lu (ou refusé) n'est plus celui du
+        # calepinage est périmé, jamais imprimé tel quel.
+        from apps.ventes.horaire.batterie_servie import batterie_servie_a_jour
+        if not batterie_servie_a_jour(devis, bloc):
+            return False
         return True
     except Exception:  # noqa: BLE001 — au moindre doute, on recalcule (D-ENF22-BLE001)
         logger.warning("etudes._bloc_horaire_deja_a_jour : erreur ignorée (mode dégradé)", exc_info=True)
@@ -638,6 +644,8 @@ CLES_DERIVEES_NON_COPIEES = (
     # envoyé : une V+1, un clone/variante ou une gamme sœur est un brouillon
     # qui relit la pose servie, jamais la base figée de sa source.
     'base_production_envoi',
+    # ACAL2148 (D-ACAL-311) — même règle pour le bilan batterie figé à l'envoi.
+    'batterie_servie_envoi',
     # Fondateur 04/12/2026 (D1) — l'écrêtage simulé appartient au devis qui
     # l'a calculé : une copie le recalcule sur sa propre conception.
     'onduleur_ecretage',
