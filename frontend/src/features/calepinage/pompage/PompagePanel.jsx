@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
@@ -260,7 +260,11 @@ function CourbePompe({ pompe }) {
 }
 
 /** Les 12 volumes mensuels — ou la phrase qui dit pourquoi il n'y en a pas. */
-function VolumesMensuels({ volumes, besoin, motif, heures = null }) {
+/* Lot 69 (ACAL2158) — le repère de la cause servie « aucune variante du champ n’est retenue » (`views/pompage.py::SANS_VARIANTE`,
+   le même repère que la réserve du rapport) : le geste existe, dans l'onglet « Comparer les variantes » ; la phrase y mène. */
+const REPERE_SANS_VARIANTE = 'aucune variante du champ n’est retenue'
+
+function VolumesMensuels({ volumes, besoin, motif, heures = null, calepinageId = null }) {
   if (!volumes) {
     // Lot 66 — la cause SERVIE (`motif_volumes` : pompe sans prix, saisie incomplète…), jamais une cause supposée.
     return (
@@ -276,6 +280,14 @@ function VolumesMensuels({ volumes, besoin, motif, heures = null }) {
     return (
       <p className="mt-2 text-sm text-foreground" data-testid="lot66-volumes-non-calcules">
         {`Volumes mensuels : non calculés — ${volumes.motif_mensuel ?? 'la production mois par mois n’est pas servie'}`}
+        {calepinageId != null && (volumes.motif_mensuel ?? '').includes(REPERE_SANS_VARIANTE) && (
+          <>
+            {' '}
+            <Link to={`/calepinage/${calepinageId}/variantes`} className="underline" data-testid="cal-pompage-lien-variantes">
+              Retenir une variante
+            </Link>
+          </>
+        )}
       </p>
     )
   }
@@ -757,7 +769,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
 
           <h3 className="text-xs font-semibold uppercase tracking-wide mt-5 text-muted-foreground">Volumes mensuels</h3>
           <VolumesMensuels volumes={resultat.volumes} besoin={resultat.besoin} motif={resultat.motif_volumes}
-            heures={resultat.entrees?.heures_pompage} />
+            heures={resultat.entrees?.heures_pompage} calepinageId={calepinageId} />
 
           <h3 className="text-xs font-semibold uppercase tracking-wide mt-5 text-muted-foreground">
             Réservoir jour par jour
