@@ -96,6 +96,11 @@ export async function motifDuRefusDxf(erreur) {
   return motifDuRefusBlob(erreur, 'Le DXF n’a pas pu être produit par le serveur.')
 }
 
+/** ACAL1301 — même lecture pour le PDF du schéma (`schema-unifilaire.pdf/`) : le motif du serveur, mot pour mot. */
+export async function motifDuRefusPdf(erreur) {
+  return motifDuRefusBlob(erreur, 'Le PDF n’a pas pu être produit par le serveur.')
+}
+
 /**
  * ACAL161 — l'ÉDITEUR du schéma : renommer le libellé ou le repère d'un bloc DESSINÉ. L'écran
  * ne crée ni ne supprime aucun organe et ne change aucune grandeur : il poste
