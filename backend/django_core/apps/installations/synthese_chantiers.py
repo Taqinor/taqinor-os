@@ -236,6 +236,8 @@ def _equipes_sorties(interventions, du_jour, company, user):
     statut_equipe, seuls = {}, {}
     for i in du_jour:
         st = _statut_terrain(i)
+        if st == 'rentre':
+            st = None  # rentrée : ni sortie ni « sur site », l'équipe reste « dispo »
         if i.equipe_ref_id is None and i.technicien_id is not None:
             avant = seuls.get(i.technicien_id, (None, 'dispo'))[1]
             st = max(avant, st or 'dispo', key=_RANG_TERRAIN.get)
@@ -300,7 +302,8 @@ def _sur_le_terrain(du_jour, jour):
         statut = _statut_terrain(i) or _pas_parti(i)
         if statut is None:
             continue
-        sur_le_terrain_ids.add(i.pk)
+        if statut != 'rentre':  # une rentrée reste aussi listée dans « jours »
+            sur_le_terrain_ids.add(i.pk)
         e = i.equipe_ref
         nom = e.nom if e else _nom_technicien(i.technicien)
         pose = i.type_intervention == 'pose' and i.installation.duree_pose_jours
@@ -345,13 +348,17 @@ _RANG_TERRAIN = {'dispo': 0, 'en_route': 1, 'sur_site': 2}
 
 
 def _statut_terrain(intervention):
-    """``sur_site`` / ``en_route`` / ``None`` : le statut, à défaut les
+    """``sur_site`` / ``en_route`` / ``rentre`` / ``None`` : le statut, à défaut les
     horodatages réels (le check-in en ligne pose ``arrivee_site_le`` sans
     changer le statut ; le départ dépôt pose ``depart_depot_le``).
     Rejeu N5 — un retour au dépôt noté après l'arrivée (ou sans arrivée)
-    clôt la journée de terrain : l'équipe n'est plus sortie."""
+    clôt la journée de terrain : l'équipe n'est plus sortie. ACHT1444 —
+    arrivée puis retour sur une intervention non terminée : ``rentre``
+    (« Rentré au dépôt »), jamais « Pas de chantier aujourd'hui »."""
     retour, arrivee = intervention.retour_depot_le, intervention.arrivee_site_le
     if retour and (arrivee is None or retour >= arrivee):
+        if arrivee and intervention.statut not in _TERMINEES:
+            return 'rentre'
         return None
     if intervention.statut in ('sur_site', 'en_route'):
         return intervention.statut

@@ -9,6 +9,8 @@ template Jinja2 + WeasyPrint). Non stocké : généré et streamé à la demande
 CLIENT-FACING : AUCUN coût de transport interne ni prix d'achat — jamais."""
 from apps.ventes.utils.pdf import _company_context, _html_to_pdf, _render_html
 
+from .nom_client import nom_affiche_client
+
 
 def _lignes_payload(livraison):
     """Articles de la livraison — désignation + quantité SEULEMENT, jamais un
@@ -34,7 +36,7 @@ def bon_livraison_pdf(livraison):
         'livraison': livraison,
         'reference': livraison.reference,
         'chantier_reference': inst.reference if inst else '',
-        'client_nom': (f"{client.nom} {client.prenom or ''}".strip()
+        'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else ''),
         'site_ville': getattr(inst, 'site_ville', '') or '' if inst else '',
         # ACHT22 — l'adresse de livraison SAISIE sur la livraison prime ;

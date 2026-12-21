@@ -27,6 +27,8 @@ import datetime
 from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.functions import Coalesce
 
+from .nom_client import nom_affiche_client
+
 #: Ensemble FERMÉ des « à faire » (fiche ET lignes ; une ligne de liste ne
 #: rend jamais ``commander_materiel`` : le matériel n'y est pas calculé).
 A_FAIRE = ('commander_materiel', 'encaisser_acompte', 'planifier_pose',
@@ -75,7 +77,7 @@ def _nom(user):
 
 def _client_nom(inst):
     client = inst.client if inst.client_id else None
-    return f"{client.nom} {client.prenom or ''}".strip() if client else ''
+    return nom_affiche_client(client.prenom, client.nom) if client else ''
 
 
 def poses_par_chantier(company_id, ids):

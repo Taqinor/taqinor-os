@@ -101,6 +101,15 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('En route')
   })
 
+  it('ACHT1444 — arrivée puis retour au dépôt : « Rentré au dépôt », jamais « Pas de chantier aujourd\'hui »', () => {
+    const d = exemple()
+    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'rentre', depuis: null, arrivee_prevue: null }]
+    const { container } = rendre(d)
+    const etat = container.querySelector('.ch-auj__etat[data-statut="rentre"]')
+    expect(etat.textContent).toBe('Rentré au dépôt')
+    expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('Pas de chantier')
+  })
+
   it('technicien sans droit ventes : pas de carte à encaisser servie, pas de bouton de facturation', () => {
     const d = exemple()
     delete d.synthese.a_encaisser

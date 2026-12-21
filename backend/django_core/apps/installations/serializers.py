@@ -21,6 +21,7 @@ from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerM
 from core.unicite import UniciteEn409Mixin
 
 from .listes_prechargees import totaux_temps_memo
+from .nom_client import nom_affiche_client
 from .serializers_blocs import (
     MasqueBudgetProjet, MasqueCoutPrevu, MasqueCoutTransport, MasqueLandedCost, MasqueMontant, MasqueMontantApprouve,
     MasquePrixConvenu, MasquePrixNegocie, SansJetonsPublicsMixin, bloc_avertissements_cloture, bloc_calepinage,
@@ -408,7 +409,7 @@ class InterventionSerializer(SansJetonsPublicsMixin,  # ALEC37
         c = getattr(obj.installation, 'client', None)
         if not c:
             return None
-        return f"{c.nom} {c.prenom or ''}".strip()
+        return nom_affiche_client(c.prenom, c.nom)
 
     @extend_schema_field(serializers.FloatField(allow_null=True))
     def get_distance_site_km(self, obj):
@@ -950,7 +951,7 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
         c = obj.client
         if not c:
             return None
-        return f"{c.nom} {c.prenom or ''}".strip()
+        return nom_affiche_client(c.prenom, c.nom)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_technicien_nom(self, obj):
