@@ -834,7 +834,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   background: var(--card);
   border-bottom: 1px solid var(--border);
 }
-.cal-coque .cal-coque-feuille-tete h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; }
+.cal-coque .cal-coque-feuille-tete h2 { margin: 0; font-family: var(--cal-police-titre, var(--font-display)); font-weight: 600; font-size: 1.25rem; }
 .cal-coque .cal-coque-feuille-fermer {
   min-height: 44px;
   padding: 0 14px;

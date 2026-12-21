@@ -1994,7 +1994,8 @@ describe('ACAL1829 — l’étape Panneaux à sa maquette v2', () => {
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc'))
     expect([...facture.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['12', '6,96', '82 %'])
-    expect(cs(facture.querySelector('.cal-pan-option-nom')).fontFamily).toBe('var(--font-display)')
+    // Lot 69 (ACAL1829) — la police titre de l'atelier (Archivo d'abord) ; la pile globale n'est plus qu'un repli.
+    expect(cs(facture.querySelector('.cal-pan-option-nom')).fontFamily).toBe('var(--cal-police-titre, var(--font-display))')
     expect(cs(facture).borderRadius).toBe('14px')
     expect(facture).toHaveAttribute('aria-pressed', 'true')
     expect(cs(facture).background).toContain('--cal-choisi-fond')
