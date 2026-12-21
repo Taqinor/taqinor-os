@@ -996,11 +996,22 @@ def cartouche_du_calepinage(calepinage):
     (D-CALX 5). La date est celle de CRÉATION telle qu'elle est stockée,
     jamais une date de rendu : deux impressions du même dossier portent le
     même cartouche.
+
+    Lot 69 — tant que la conception est en recalcul
+    (``equipements.conception_en_recalcul``, la seule source), la référence
+    porte la mention « Provisoire — conception en recalcul » : les chaînes
+    dessinées vont changer sans geste, le schéma ne les présente pas à jour.
     """
+    from .equipements import MENTION_EN_RECALCUL, conception_en_recalcul
+
     cree_le = getattr(calepinage, 'created_at', None)
+    reference = getattr(calepinage, 'titre', '') or ''
+    if conception_en_recalcul(calepinage):
+        reference = ('%s — %s' % (reference, MENTION_EN_RECALCUL)
+                     if reference else MENTION_EN_RECALCUL)
     return {
         'client': _nom_du_client_ou_du_lead(calepinage),
-        'reference': getattr(calepinage, 'titre', '') or '',
+        'reference': reference,
         'date': cree_le.strftime('%d/%m/%Y') if cree_le else '',
     }
 

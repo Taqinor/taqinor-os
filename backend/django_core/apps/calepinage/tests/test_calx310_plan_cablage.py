@@ -488,6 +488,19 @@ class RenduPartageTest(unittest.TestCase):
         self.assertIn('calepinage abababababab', svg)
         self.assertIn('23/09/2026', svg)
 
+    def test_conception_en_recalcul_le_plan_porte_la_mention_provisoire(self):
+        """Lot 69 — tant que la conception est en recalcul, le plan ne
+        présente pas ses chaînes comme à jour ; sinon, aucune mention."""
+        mention = 'Provisoire — conception en recalcul'
+        svg = _rendre_plan_cablage_svg(NU, moment=MOMENT,
+                                       affectation=AFFECTATION)
+        self.assertNotIn(mention, svg)
+        with mock.patch('apps.calepinage.services.equipements.'
+                        'conception_en_recalcul', return_value=True):
+            svg = _rendre_plan_cablage_svg(NU, moment=MOMENT,
+                                           affectation=AFFECTATION)
+        self.assertIn(mention, svg)
+
     def test_le_pdf_passe_par_la_plomberie_partagee(self):
         with mock.patch('core.pdf.render_pdf',
                         return_value=b'%PDF-simule') as rendu:

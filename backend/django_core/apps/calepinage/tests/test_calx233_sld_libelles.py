@@ -356,6 +356,21 @@ class CartoucheClientDuLeadTest(SimpleTestCase):
         self.assertEqual(cartouche['client'], 'Société Atlas')
         lecture.assert_not_called()
 
+    def test_conception_en_recalcul_la_reference_dit_provisoire(self):
+        """Lot 69 — le cartouche du schéma (écran et PDF) dit « provisoire »
+        tant que la conception est en recalcul ; sinon, le titre seul."""
+        from unittest import mock
+
+        from apps.calepinage.services.sld import cartouche_du_calepinage
+
+        self.assertEqual(
+            cartouche_du_calepinage(self._calepinage())['reference'], 'Villa')
+        with mock.patch('apps.calepinage.services.equipements.'
+                        'conception_en_recalcul', return_value=True):
+            cartouche = cartouche_du_calepinage(self._calepinage())
+        self.assertEqual(cartouche['reference'],
+                         'Villa — Provisoire — conception en recalcul')
+
     def test_ni_client_ni_lead_laisse_le_champ_vide(self):
         from apps.calepinage.services.sld import cartouche_du_calepinage
 
