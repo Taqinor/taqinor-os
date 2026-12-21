@@ -574,7 +574,16 @@ export default function PompagePanel({ calepinageId: idPropose }) {
   const [refus, setRefus] = useState(null)
   const [enCours, setEnCours] = useState(false)
 
-  const majChamp = (cle, brut) => setSaisie((s) => ({ ...s, [cle]: brut }))
+  // Corriger un champ retire SON erreur (et elle seule) : le message du dernier calcul ne reste pas affiché sous un
+  // champ désormais rempli ; le prochain calcul dira s'il manque encore quelque chose.
+  const majChamp = (cle, brut) => {
+    setSaisie((s) => ({ ...s, [cle]: brut }))
+    setResultat((r) => {
+      if (!r?.erreurs || !(cle in r.erreurs)) return r
+      const { [cle]: _corrigee, ...restantes } = r.erreurs
+      return { ...r, erreurs: restantes }
+    })
+  }
   // T4-U3-012 — le panneau PART des valeurs du lead ; une valeur tapée (même effacée) l'emporte toujours.
   const { donnees: contexte } = useLectureServie('contexte', calepinageId)
   const prefill = prefillPompage(contexte?.prefill_lead)
