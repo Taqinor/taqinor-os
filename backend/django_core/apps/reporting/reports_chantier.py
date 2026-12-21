@@ -20,7 +20,7 @@ chargement du module — aucune arête d'import statique cross-app depuis
     `sav.Ticket.est_recidive` (signal PAR-TICKET, réservé au module SAV) :
     ceci est un indicateur CHANTIER agrégé, ne duplique aucune logique SAV.
   * `chantiers_en_retard` — chantiers en retard selon la règle unique du
-    module (ACHT1992 : `installations.selectors.chantiers_en_retard_qs`).
+    module (ACHT1992 : `installations.selectors_lot.chantiers_en_retard_qs`).
 
 AUCUN prix d'achat / marge d'achat n'entre dans ce module (règle fondateur).
 Adjacence : NTDATA4 (dataset BI chantiers, `core.data_explorer`) reste au plan
@@ -287,11 +287,11 @@ def chantiers_en_retard(company, user=None):
     """CHT27 / ACHT1992 — chantiers en retard selon la RÈGLE UNIQUE du module
     (``installations.retard_chantier.retard_du_chantier`` : fin de pose
     prévue, à défaut date de pose prévue, passée ; statut avant Installé ; non
-    annulé), lue par ``installations.selectors.chantiers_en_retard_qs`` : le
+    annulé), lue par ``installations.selectors_lot.chantiers_en_retard_qs`` : le
     cockpit et la liste des chantiers comptent les mêmes. ``jours_retard`` =
     jours depuis la fin prévue (comme la règle) ; « Pose prévue » = la date de
     pose, à défaut la fin."""
-    from apps.installations.selectors import chantiers_en_retard_qs
+    from apps.installations.selectors_lot import chantiers_en_retard_qs
 
     aujourd_hui = aujourd_hui_local()
     qs = borner_portee(chantiers_en_retard_qs(company, aujourd_hui),

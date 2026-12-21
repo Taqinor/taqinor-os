@@ -3757,6 +3757,3 @@ def chantiers_visibles(user):
     from .models import Installation
     return scoper_chantiers(
         Installation.objects.filter(company=user.company), user)
-
-
-from .selectors_lot import chantiers_en_retard_qs  # noqa: E402,F401
