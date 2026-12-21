@@ -34,6 +34,7 @@ S = Installation.Statut
 STATUTS_A_VENIR = (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE, S.A_PLANIFIER)
 STATUTS_EN_POSE = (S.EN_COURS, S.POSE_EN_COURS)
 BCF_ENVOYE = 'envoye'
+TYPE_SERVICE = 'service'  # stock.Categorie.TypeEquipement.SERVICE
 #: Point avant date manquant → fin de la ligne d'état d'un chantier complet.
 _ATTENTES = {'acompte': "attend l'acompte",
              'dossier_82_21': 'attend le dossier réseau (loi 82-21)'}
@@ -142,6 +143,11 @@ def _a_charger(company, jour, qs_ids):
              .filter(preparation__intervention__company=company,
                      preparation__intervention__date_prevue=jour,
                      preparation__intervention__installation_id__in=qs_ids)
+             # Lot 2, cohérence 8 : une prestation (« installation et mise en
+             # service ») ne se charge pas dans un camion ; même règle de nature
+             # que ``services._nature_ligne_bom`` (type de catégorie « service »).
+             # Une ligne libre (sans produit) reste servie.
+             .exclude(produit__categorie__type_equipement=TYPE_SERVICE)
              .select_related('preparation__intervention__equipe_ref',
                              'preparation__intervention__installation__client', 'produit')
              .order_by('preparation__intervention_id', 'ordre', 'id'))

@@ -167,6 +167,35 @@ class MaterielChantiersTests(TestCase):
         pose = self._get()['deja_sur_chantier'][0]
         self.assertEqual((pose['jour'], pose['jours_total']), (2, 3))
 
+    def test_a_charger_sans_ligne_de_service(self):
+        """Lot 2, cohérence 8 — « installation et mise en service » (catégorie
+        de type ``service``) ne figure pas dans « À charger demain matin » ;
+        le câble et une ligne libre (sans produit) y restent."""
+        from django.utils import timezone
+
+        from apps.installations.models import (
+            InterventionPreparation, Intervention, PreparationMaterielLigne,
+        )
+        from apps.stock.models import Categorie
+        cat = Categorie.objects.create(company=self.company, nom='Prestations',
+                                       type_equipement='service')
+        pose = Produit.objects.create(
+            company=self.company, nom='Installation et mise en service', sku='SRV-1320',
+            prix_vente=Decimal('3000'), quantite_stock=0, categorie=cat)
+        inst = self._chantier('CH-M-C8', self._bom())
+        iv = Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=timezone.localdate() + timedelta(days=1))
+        prep = InterventionPreparation.objects.create(company=self.company, intervention=iv)
+        for i, (produit, designation) in enumerate(
+                ((self.cable, 'Câble'), (pose, 'Installation et mise en service'),
+                 (None, 'Collier libre'))):
+            PreparationMaterielLigne.objects.create(
+                company=self.company, preparation=prep, produit=produit,
+                designation=designation, quantite_requise=1, ordre=i)
+        lignes = self._get()['a_charger']['equipes'][0]['lignes']
+        self.assertEqual([li['designation'] for li in lignes], ['Câble', 'Collier libre'])
+
     def test_complet_lit_les_manques_du_planning(self):
         """Lot 2, cohérence 1 — El Amrani / Boulangerie : le Matériel disait
         « prêt à poser dès qu'une date est fixée » quand « À placer » disait
