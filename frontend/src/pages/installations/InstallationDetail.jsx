@@ -11,7 +11,8 @@ import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
-import { usePermissionAchats } from '../../features/stock/useVoitPrixAchat'
+import useDroitsLecturesSav from '../../features/installations/useDroitsLecturesSav'
+import PosePrevueField from '../../features/installations/PosePrevueField'
 import crmApi from '../../api/crmApi'
 import documentsApi from '../../api/documentsApi'
 import ventesApi from '../../api/ventesApi'
@@ -489,9 +490,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     installationsApi.getHistorique(id)
       .then(r => setHistorique(r.data)).catch(() => {})
   }
-  // ACHT1447 — lectures SAV : le droit exigé par le serveur (equipement_voir, sav_voir) ; sans lui, pas de requête (plus de 403).
-  const voitEquipements = usePermissionAchats('equipement_voir')
-  const voitSav = usePermissionAchats('sav_voir')
+  const { voitEquipements, voitSav } = useDroitsLecturesSav()
   const loadEquipements = () => {
     if (!voitEquipements) return
     lireToutesLesPages((p) => savApi.getEquipements({ installation: id, ...p })).then(setEquipements).catch(() => {})
@@ -1359,26 +1358,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Ville" htmlFor="ch-ville">
                   <Input id="ch-ville" value={fields.site_ville ?? ''} onChange={(e) => set('site_ville', e.target.value)} />
                 </FormField>
-                {/* ACHT1431 — une seule date de pose : quand une intervention de
-                    pose est planifiée (date_de_pose.py), le champ la MONTRE en
-                    lecture et l'enregistrement ne réécrit jamais l'autre date. */}
-                {(() => {
-                  const datePoseIntervention = current.equipe_pose?.date_debut
-                    ? String(current.equipe_pose.date_debut).slice(0, 10) : null
-                  return (
-                    <FormField label="Pose prévue le" htmlFor="ch-pp"
-                               hint={datePoseIntervention
-                                 ? "Date de l'intervention de pose : elle fait foi, à modifier dans l'onglet Interventions"
-                                 : undefined}>
-                      {datePoseIntervention ? (
-                        <Input id="ch-pp" type="date" value={datePoseIntervention} readOnly />
-                      ) : (
-                        <Input id="ch-pp" type="date" value={fields.date_pose_prevue ?? ''}
-                               onChange={(e) => set('date_pose_prevue', e.target.value)} />
-                      )}
-                    </FormField>
-                  )
-                })()}
+                <PosePrevueField current={current} fields={fields} set={set} />
                 <FormField label="Pose réelle le" htmlFor="ch-pr">
                   <Input id="ch-pr" type="date" value={fields.date_pose_reelle ?? ''}
                          onChange={(e) => set('date_pose_reelle', e.target.value)} />
