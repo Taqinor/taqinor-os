@@ -325,6 +325,67 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
             cfg = extract_roof_config(avec_modules, toit_plat_corrige=True)
             self.assertEqual((cfg['inclinaison_deg'], len(cfg['suppositions'])), (20, 1))
 
+    def test_acal2159_champ_au_sol_l_inclinaison_saisie_n_est_pas_supposee(self):
+        # ACAL2159 — un calepinage SANS toit (``zones`` vide), un seul champ au sol
+        # de 420 modules, inclinaison et azimut 180° SAISIS : l'étude prend l'angle
+        # saisi et le dit (« calepinage »), jamais « supposée » ; la fiche (toit à
+        # 10°) ne s'applique pas aux modules posés au sol.
+        from unittest import mock
+
+        from apps.ventes.domain import inclinaison_residentielle as IR
+
+        def champ(**saisie):
+            return {'kind': 'sol', 'id': 'TERRAIN', 'label': 'Champ au sol',
+                    'contourM': [[0, 0], [40, 0], [40, 30], [0, 30]], 'areaM2': 1200, 'terrainSlopeDeg': None,
+                    'moduleLongM': 2.3, 'moduleCourtM': 1.1, 'moduleWc': 715, 'modulesParTable': 4,
+                    'alleeM': None, 'engine': {'modules': 420}, **saisie}
+
+        def plan(layout, pvgis=True):
+            devis = SimpleNamespace(regles_calcul=14, date_creation=None, statut='brouillon', date_envoi=None,
+                                    mode_installation='residentiel', etude_params={}, roof_layout=layout)
+            toit = {'inclinaison_deg': 10, 'type_toiture': 'tuiles', 'ville': 'Bouskoura',
+                    'gps_lat': None, 'gps_lng': None}
+            with mock.patch('apps.crm.selectors.toiture_pour_devis', return_value=toit), \
+                    mock.patch.object(IR, '_pvgis_repond', side_effect=lambda angle, *a: pvgis or angle == 20), \
+                    mock.patch.object(IR, '_base_sert', return_value=False):
+                return IR.plan_du_devis(devis)
+
+        def document(*surfaces, zones=()):
+            return {'version': 2, 'zones': list(zones), 'result': {'panels': 0, 'kwc': 0}, 'panelWatt': 720,
+                    'poseSurfaces': list(surfaces)}
+        saisi = plan(document(champ(tiltDeg=25, rowAzimuthDeg=180)))
+        self.assertEqual(saisi, {'angle_deg': 25, 'source': 'calepinage'})
+        self.assertNotIn('suppos', IR.LIBELLES_SOURCE[saisi['source']])
+        # Le journal (panneau du lead) dit ce qui est vraiment supposé : l'orientation, pas l'angle saisi
+        from apps.ventes.domain.creation_auto_residentiel import alerte_inclinaison
+        ligne = alerte_inclinaison(saisi)
+        self.assertEqual(ligne['champ_lead'], 'orientation')
+        self.assertTrue(ligne['message'].startswith(
+            'Production calculée à 25° (inclinaison saisie au calepinage), orientation supposée plein sud'))
+        self.assertNotIn('fiche', ligne['message'])
+        self.assertEqual(plan(document(champ(tiltDeg=20, rowAzimuthDeg=180))),  # le cas du relecteur
+                         {'angle_deg': 20, 'source': 'calepinage'})
+        # PVGIS muet à l'angle saisi : la supposée sert, et c'est dit (jamais 20° présentés comme saisis),
+        # en parlant du calepinage, pas de la fiche — relu aussi depuis le bloc rangé
+        repli = plan(document(champ(tiltDeg=25, rowAzimuthDeg=180)), pvgis=False)
+        self.assertEqual(repli, {'angle_deg': 20, 'source': 'supposee_pvgis_indisponible_calepinage',
+                                 'inclinaison_fiche_deg': 25})
+        self.assertIn('suppos', IR.LIBELLES_SOURCE[repli['source']])
+        relu = IR.plan_du_bloc({'inclinaison_deg': 20, 'inclinaison_source': repli['source'],
+                                'inclinaison_fiche_deg': 25})
+        for message in (alerte_inclinaison(repli)['message'], alerte_inclinaison(relu)['message']):
+            self.assertTrue(message.startswith('Inclinaison saisie au calepinage (25°) non appliquée'))
+            self.assertNotIn('fiche', message)
+        # Inclinaison ABSENTE : rien n'est saisi, la supposée sert et le dit (la fiche parle du toit)
+        sans = plan(document(champ(rowAzimuthDeg=180)))
+        self.assertEqual(sans, {'angle_deg': 20, 'source': 'supposee'})
+        self.assertIn('supposée', IR.LIBELLES_SOURCE[sans['source']])
+        # Un TOIT qui porte des modules : chemin d'aujourd'hui (la fiche), inchangé
+        toit = {'id': 'z1', 'label': 'Pan sud', 'geometry': {'count': 12}, 'tiltDeg': 30, 'azimuthDeg': 180}
+        self.assertEqual(plan(document(champ(tiltDeg=25, rowAzimuthDeg=180), zones=[toit])),
+                         {'angle_deg': 10, 'source': 'fiche'})
+        self.assertEqual(plan({'zones': [toit]}), {'angle_deg': 10, 'source': 'fiche'})
+
 
 class ZonesEtudeDuDevisTest(TestCase):
     def setUp(self):
