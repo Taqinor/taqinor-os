@@ -364,8 +364,11 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
             RepartitionPan(pan='Parking', nb_modules=8, longueur_chaine=8, nb_chaines=1, reste=0, mppt=(1,)),))
         self.assertIn("pan « Parking » (azimut 200°, inclinaison 25°) : 8 modules → 1 chaîne(s) de 8 modules "
                       "sur l'entrée MPPT 1", note_de_calcul(entree, chaines))
+        # D1 — hors brouillon, la décision suit l'étude RANGÉE : sans la marque (envoyé d'avant), « Toiture ».
         self.assertEqual(groupes(au_sol, statut='envoye'), toiture)
-        self.assertEqual(groupes(au_sol, date_envoi='2026-12-01'), toiture)
+        self.assertEqual(groupes(au_sol, date_envoi='2026-12-01', electrical_design={'source_entree': {}}), toiture)
+        marque = {'source_entree': {'groupes': 'surfaces'}}
+        self.assertEqual(groupes(au_sol, statut='envoye', electrical_design=marque), groupes(au_sol))
         self.assertEqual(groupes(au_sol, panneaux=10)[0].label, 'Toiture')
         sans_pente = {'zones': [], 'poseSurfaces': [{k: v for k, v in sol.items() if k != 'tiltDeg'}]}
         self.assertEqual(groupes(sans_pente, panneaux=8)[0].label, 'Toiture')
@@ -374,6 +377,47 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         attendu = (GroupePan(label='Pan 1', nb_modules=12, azimut_deg=180.0, inclinaison_deg=30.0),)
         self.assertEqual(groupes({'_pans_geometry': pans}), attendu)
         self.assertEqual(groupes(dict(au_sol, _pans_geometry=pans)), attendu)
+
+    def _au_sol_deux_options(self):
+        from apps.ventes.tests.test_l_choix_avec_sld import _devis_deux_options_servables
+
+        devis = _devis_deux_options_servables(n_panneaux=30)
+        parking = {'id': 's1', 'kind': 'sol', 'label': 'Parking', 'moduleWc': 710, 'tiltDeg': 20,
+                   'rowAzimuthDeg': 180, 'engine': {'modules': 20}}
+        devis.roof_layout = {'zones': [], 'poseSurfaces': [parking, dict(parking, id='s2', label='Verger',
+                                                                          engine={'modules': 10})]}
+        devis.statut, devis.date_envoi, devis.clauses_appliquees = 'brouillon', None, []
+        return devis
+
+    def test_champ_au_sol_l_etude_rangee_decide_apres_l_envoi(self):
+        """ACAL2159 (D1) — brouillon calculé sur les surfaces, puis envoyé : l'étude rangée ne bouge
+        pas au rafraîchissement et l'autre option est figée sur les MÊMES groupes. Un envoyé d'avant
+        (étude « Toiture », sans marque) garde son étude et son empreinte."""
+        from apps.ventes import conceptions_options as co
+        from apps.ventes import electrical_service as es
+
+        phrase = 'pan « Parking + Verger » (azimut 180°, inclinaison 20°)'
+        devis = self._au_sol_deux_options()
+        es.build_electrical_design(devis)
+        design, empreinte = copy.deepcopy(devis.electrical_design), devis.electrical_design_hash
+        self.assertIn(phrase, ' '.join(design['note']))
+        devis.statut, devis.date_envoi = 'envoye', '2026-12-21'
+        sans = co.figer_conceptions_des_options(devis)['sans_batterie']['design']
+        self.assertIn(phrase, ' '.join(sans['note']))
+        es.rafraichir_conception_electrique_devis(devis)
+        es.build_electrical_design(devis)
+        self.assertEqual((devis.electrical_design, devis.electrical_design_hash), (design, empreinte))
+        # Envoyé d'avant le lot : étude « Toiture » rangée sans marque — inchangée, empreinte comprise.
+        avant = self._au_sol_deux_options()
+        avant.statut, avant.date_envoi = 'envoye', '2026-12-01'
+        es.build_electrical_design(avant)
+        rangee, hash_avant = copy.deepcopy(avant.electrical_design), avant.electrical_design_hash
+        self.assertNotIn('groupes', rangee['source_entree'])
+        self.assertIn('pan « Toiture »', ' '.join(rangee['note']))
+        es.rafraichir_conception_electrique_devis(avant)
+        self.assertEqual((avant.electrical_design, avant.electrical_design_hash), (rangee, hash_avant))
+        toiture = co.figer_conceptions_des_options(avant)['sans_batterie']['design']
+        self.assertIn('pan « Toiture »', ' '.join(toiture['note']))
 
 
 class ZonesEtudeDuDevisTest(TestCase):
