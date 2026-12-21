@@ -294,7 +294,7 @@ class Command(BaseCommand):
                    [('PAN-550M', '10'), ('CAB-6MM', '1')], validite_days=-15)
 
         # ── Bons de commande ───────────────────────────────────────────
-        bc_confirme = BonCommande.objects.create(
+        BonCommande.objects.create(
             company=company, reference='BC-DEMO-0001',
             devis=devis_accepte, client=devis_accepte.client,
             statut=BonCommande.Statut.CONFIRME,
@@ -326,10 +326,13 @@ class Command(BaseCommand):
                 )
             return facture
 
+        # ACHT1434 — facture autonome du client, HORS de la vente de
+        # DEV-DEMO-0003 : rattachée au BC du devis, elle entrait dans la vente
+        # comme facture hors échéancier et rognait l'acompte (« prochaine
+        # échéance » qui ne découlait pas de l'échéancier du devis).
         make_facture('FAC-DEMO-0001', devis_accepte.client,
                      Facture.Statut.EMISE,
-                     [('PAN-450M', '8'), ('OND-5KH', '1'), ('FIX-KIT', '2')],
-                     bc=bc_confirme)
+                     [('PAN-450M', '8'), ('OND-5KH', '1'), ('FIX-KIT', '2')])
         # AFAC106 — « payée » par un vrai paiement de son TTC (LE chemin de
         # l'encaissement, bascule comprise) : l'oracle 10 reste muet sur la démo.
         facture_payee = make_facture(

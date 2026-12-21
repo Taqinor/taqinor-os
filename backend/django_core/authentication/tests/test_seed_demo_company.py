@@ -237,6 +237,28 @@ class SeedDemoFacturesCoherenceTest(TestCase):
         call_command('seed_demo', verbosity=0)
         self.assertEqual(Paiement.objects.filter(facture=payee).count(), 1)
 
+    def test_prochaine_echeance_decoule_de_l_echeancier(self):
+        # ACHT1434 — FAC-DEMO-0001 (hors échéancier) rognait l'acompte de
+        # DEV-DEMO-0003 : la « prochaine échéance » du chantier ne découlait
+        # plus de l'échéancier du devis.
+        from decimal import Decimal
+
+        from apps.ventes.models import Devis, Facture
+        from apps.ventes.vente_facturation import etat_vente, plan_facturation
+        call_command('seed_demo', verbosity=0)
+        company = Company.objects.get(slug='taqinor-demo')
+        self.assertIsNone(Facture.objects.get(
+            company=company, reference='FAC-DEMO-0001').bon_commande_id)
+        devis = Devis.objects.get(company=company, reference='DEV-DEMO-0003')
+        plan = plan_facturation(devis)
+        self.assertEqual(plan['hors_tranche'], [])
+        premiere = plan['tranches'][0]
+        self.assertEqual(premiere['statut'], 'a_faire')
+        self.assertEqual(premiere['montant_ttc'], premiere['cible_cumul_ttc'])
+        echeance = etat_vente(devis)['prochaines_echeances'][0]
+        self.assertEqual(Decimal(echeance['montant_ttc']),
+                         premiere['montant_ttc'])
+
 
 @override_settings(DEBUG=True)
 class SeedDemoPortailSavQAH12Test(TestCase):

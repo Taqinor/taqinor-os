@@ -6691,7 +6691,7 @@ def router_document_module(source, *, company, file, filename='',
     document = Document.objects.create(
         company=company, folder=folder,
         nom=filename or meta.get('filename', ''),
-        custom_data={'routage_reference': reference} if reference else {},
+        custom_data={'routage_reference': reference, 'routage_source': source} if reference else {},  # ACHT1433
         created_by=uploaded_by,
     )
     add_version(
