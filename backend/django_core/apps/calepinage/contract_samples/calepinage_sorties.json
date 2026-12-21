@@ -7,6 +7,7 @@
     "layout_hash": "0000000000000000000000000000000000000000000000000000000000000041",
     "version_moteur": "calepinage-1.0.0",
     "dxf_porte_les_chaines": false,
+    "dxf_sans_chaines_cause": "sans_affectation",
     "sorties": [
       {
         "code": "planche_pdf",
@@ -133,6 +134,7 @@
     "layout_hash": null,
     "version_moteur": null,
     "dxf_porte_les_chaines": false,
+    "dxf_sans_chaines_cause": "non_enregistre",
     "sorties": [
       {
         "code": "planche_pdf",

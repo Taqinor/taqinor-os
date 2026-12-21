@@ -1909,6 +1909,17 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(avecChaine.avis).toBeUndefined()
   })
 
+  it('ACAL2154 — enregistré sans chaîne affectée : l’avis dit d’affecter les chaînes ; non enregistré : d’enregistrer', () => {
+    const avis = (cause, enRecalcul = false) => cartesGuide([], sorties, { chainesDansLeDxf: false, causeSansChaine: cause, enRecalcul })
+      .find((c) => c.cle === 'dxf').avis
+    expect(avis('sans_affectation')).toBe('Affectez les chaînes à l’étape Électrique pour que le plan les porte.')
+    expect(avis('non_enregistre')).toBe('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    expect(avis(null)).toBe('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    expect(avis('sans_affectation', true)).toMatch(/se recalcule/)
+    expect(avis('en_recalcul')).toMatch(/se recalcule/)
+    expect(avis('planche_refusee')).toBe('Le plan ne peut pas être produit : la raison est donnée plus bas.')
+  })
+
   it('ACAL1726 — la carte du plan de pose ne promet « chaînes en couleur » que si un câblage existe', () => {
     const plan = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }]
     const carte = (chaines) => cartesGuide([], plan, { chainesDansLeDxf: chaines }).find((c) => c.cle === 'plan_pose')

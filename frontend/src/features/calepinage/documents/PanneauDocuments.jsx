@@ -1149,6 +1149,19 @@ function PanneauDocumentsDuCalepinage({
   )
   if (!guide) return vueExpert
 
+<<<<<<< HEAD
+=======
+  const cartes = cartesGuide(documents, inventaireSorties?.sorties,
+    {
+      sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
+      // Lot 69 — le serveur dit lui-même si le DXF porte les chaînes (`sorties/` › `dxf_porte_les_chaines`) ; sans la clé,
+      // la lecture de l'affectation publiée (`resultat/`) reste le repli.
+      chainesDansLeDxf: typeof inventaireSorties?.dxf_porte_les_chaines === 'boolean'
+        ? inventaireSorties.dxf_porte_les_chaines : chainesDansLeDxf(resultatServi),
+      enRecalcul: resultatServi?.conception?.en_recalcul === true,
+      causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
+    })
+>>>>>>> origin/lot69/pose-cotes
   const estDocument = (carte) => carte.source === 'document'
   return (
     <>
