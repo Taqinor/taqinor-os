@@ -47,7 +47,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi, valeur_imprimable
+from . import nombre_tel_que_servi, pourcentage_fr, valeur_imprimable
 from .champs_lisibles import motif_lisible
 from ..note_calcul import _source_lisible
 from ..site import SOURCE_PVGIS, fuseau_du_site
@@ -279,7 +279,7 @@ def html_de_section(contexte):
                   if base.get('commentaire') else '')
         lignes.append(_ligne('Perte déclarée passée au calcul',
                              '%s %%%s' % (
-                                 nombre_tel_que_servi(base['loss_passee_pct']),
+                                 pourcentage_fr(base['loss_passee_pct']),
                                  detail)))
 
     surfaces = _surfaces_retirees((resultat.get('pose') or {}).get('zones'))

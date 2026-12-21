@@ -77,6 +77,14 @@ class SourceDIrradianceTest(unittest.TestCase):
         self.assertNotIn('PVGIS', ligne)
         self.assertNotIn('pvgis', ligne)
 
+    def test_la_perte_declaree_passee_au_calcul_prend_le_format_commun_des_pourcentages(self):
+        """Lot 69 D5 : « 7,3 % », jamais trois décimales ; la valeur servie ne change pas."""
+        resultat = resultat_de_base()
+        resultat['production']['base']['loss_passee_pct'] = 10.304
+        html = html_de_section(contexte(resultat))
+        self.assertIn('10,3 %', html)
+        self.assertNotIn('10,304', html)
+
     def test_une_source_connue_est_traduite(self):
         html = html_de_section(contexte(resultat_de_base()))
         self.assertIn('PVGIS', html)

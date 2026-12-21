@@ -860,7 +860,8 @@ class FeuilleCoteeTest(SimpleTestCase):
         for cote, valeur in (('N', '0,50 m'), ('S', '0,60 m'),
                              ('E', '0,40 m'), ('O', '0,30 m')):
             self.assertIn('data-cote="%s"' % cote, svg)
-            self.assertIn('>%s</text>' % valeur, svg)
+            # Lot 69 D6 : la valeur est dessinée si une place existe, et toujours lue dans la légende des mesures.
+            self.assertIn('%s : %s' % (cote, valeur), texte_de_svg(svg))
         self.assertIn('Distances mesurées en plan, projection horizontale '
                       'du pan', texte_de_svg(svg))
         self.assertIn('Cheminee', svg)
@@ -974,7 +975,9 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def verifier(self, svg):
         groupes = re.findall(r'<g data-cote="\w">.*?</g>', svg)
         boites = [b for g in groupes for b in boites_de_textes(g)]
-        self.assertEqual(len(boites), 8)
+        # Lot 69 D6 : quatre lettres toujours ; une valeur sans place est reportée dans la légende des mesures.
+        self.assertEqual(len([b for b in boites if len(b[4]) == 1]), 4)
+        self.assertGreaterEqual(len(boites), 4)
         for x0, y0, x1, y1, texte in boites_de_textes(svg):
             self.assertGreaterEqual(x0, 0.0, texte)
             self.assertGreaterEqual(y0, 0.0, texte)
@@ -1035,7 +1038,7 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         svg = self.feuille([(0.55, 0.85), (9.34, 3.36)])
         groupes = re.findall(r'<g data-cote="\w">.*?</g>', svg)
         boites = [b for g in groupes for b in boites_de_textes(g)]
-        self.assertEqual(len(boites), 8)
+        self.assertEqual(len([b for b in boites if len(b[4]) == 1]), 4)  # lot 69 D6 : les valeurs sans place : légende
         for i, a in enumerate(boites):
             for b in boites[i + 1:]:
                 self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
@@ -1127,7 +1130,7 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                  for k, x in ((1, 0.0), (2, largeur - zone))]
         svg = _feuille_de_pan(pan, modules, [], [pan], '', zones)
         self.assertIn('>4,07 m</text>', svg)
-        self.assertEqual(svg.count('>0,08 m</text>'), 2)
+        self.assertIn(svg.count('>0,08 m</text>'), (1, 2))  # lot 69 D6 : une valeur sans place va dans la légende
         self.verifier_valeurs_hors_des_traits(svg)
 
     def test_acal1935_valeur_deplacee_jamais_en_travers_d_une_rive_pan_etroit(self):
@@ -1179,19 +1182,20 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                 for m in modules:
                     self.assertFalse(boite[0] < m[2] and m[0] < boite[2] and boite[1] < m[3] and m[1] < boite[3],
                                      (boite, m))
-        self.assertEqual(len(valeurs), 4)
+        self.assertGreaterEqual(len(valeurs), 3)  # lot 69 D6 : une valeur sans place est lue dans la légende
         for i, a in enumerate(valeurs):
             for b in valeurs[i + 1:]:
                 self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
 
-    def pan_plein(self, rng):
+    def pan_plein(self, rng, azimut=180.0):
         """Lot 69 — un pan de taille tirée dont les modules (grille) touchent les rives : ``(svg, modules)``."""
         from apps.calepinage.services.planche_pan import _feuille_de_pan
 
         pose = rng.choice(['portrait', 'landscape'])
         demi = (0.55, 0.85) if pose == 'portrait' else (0.85, 0.55)
         largeur, hauteur = round(rng.uniform(1.3, 16), 2), round(rng.uniform(3, 12), 2)
-        pan = dict(pan_de_10_sur_6(pose), points=[(0, 0), (largeur, 0), (largeur, hauteur), (0, hauteur)])
+        pan = dict(pan_de_10_sur_6(pose), azimut_deg=azimut,
+                   points=[(0, 0), (largeur, 0), (largeur, hauteur), (0, hauteur)])
         colonnes = min(max(1, int(largeur // (2 * demi[0]))), rng.randint(1, 6))
         rangees = min(max(1, int(hauteur // (2 * demi[1]))), rng.randint(1, 5))
         ox = rng.choice([0, 0, largeur - colonnes * 2 * demi[0]])
@@ -1255,6 +1259,26 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                 restes.append((k, reste))
         self.assertEqual(restes, [])
         self.assertGreater(avec_rappel, 0)
+
+    def test_lot69_d6_pan_plein_aucune_lettre_ni_cote_sur_le_trait_du_cadre_quatre_orientations(self):
+        """Lot 69 D6 — géométrie pure sur pan réel : pour quatre orientations de pan, aucune boîte de lettre (N, E, S,
+        O) ni de valeur de cote ne recoupe un trait du cadre du dessin (les modules : voir le test des pans pleins)."""
+        import random
+
+        from apps.calepinage.services.planche_pan import CADRE_DESSIN_MM
+
+        x0, y0, x1, y1 = CADRE_DESSIN_MM
+        traits = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+        fautes = []
+        for azimut in (0.0, 90.0, 180.0, 270.0):
+            rng = random.Random(7)
+            for k in range(40):
+                svg, _nombre = self.pan_plein(rng, azimut)
+                for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
+                    for boite in boites_de_textes(groupe):
+                        if any(le_trait_croise_la_boite(a, b, boite[:4], 0.0) for a, b in traits):
+                            fautes.append((azimut, k, boite[4], boite[:4]))
+        self.assertEqual(fautes, [])
 
     def test_lot69_la_valeur_sortie_du_cadre_garde_son_trait_de_rappel_et_sa_cote(self):
         """Lot 69 — la valeur posée hors du dessin reste dans le groupe de SA cote et le trait de rappel part du

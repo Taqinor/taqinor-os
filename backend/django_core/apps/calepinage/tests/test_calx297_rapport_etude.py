@@ -1084,7 +1084,8 @@ class AutoconsommationTest(unittest.TestCase):
     def test_un_taux_n_est_pas_arrondi_a_l_entier(self):
         res = resultat()
         res['autoconsommation']['taux_couverture'] = 0.7123
-        self.assertIn('71,23 %', self.section(res))
+        self.assertIn('71,2 %', self.section(res))  # lot 69 D5 : une décimale
+        self.assertNotIn('71,23', self.section(res))
 
 
 class SyntheseTest(unittest.TestCase):
