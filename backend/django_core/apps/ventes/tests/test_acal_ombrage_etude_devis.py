@@ -515,11 +515,27 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
         self.assertEqual(base, {
             'kwh_kwc_annuel': 1388.4,
             'kwh_kwc_mensuel': exemple['exemple']['kwh_kwc_mensuel'],
-            'pertes_incluses': True, 'source': 'calepinage_enregistre'})
+            'pertes_incluses': True, 'source': 'calepinage_enregistre',
+            'meteo_source': 'pvgis'})
         self.assertEqual(motif, '')
         incomplet = base_depuis_servi(exemple['exemple_incomplet'])
         self.assertEqual(incomplet, (None, exemple['exemple_incomplet']['motif']))
         self.assertIsNone(base_depuis_servi(exemple['exemple_perime'])[0])
+
+    def test_l67_source_meteo_de_la_pose_rangee_avec_la_base(self):
+        """L67-METEO — la source météo du contrat de la pose suit la base jusqu'au bloc horaire RANGÉ
+        (``etude_horaire.base_production``) ; un contrat qui ne la dit pas ne l'invente pas.
+        Mutant : ``meteo_source`` hors des clés gardées par ``bloc_base_production`` ⇒ rouge."""
+        from apps.ventes.horaire.base import bloc_base_production, publier_base_production
+        from apps.ventes.horaire.productible_pose import base_depuis_servi
+        base, motif = base_depuis_servi(dict(_SERVI_POSE, meteo_source='fichier'), kwc=71.0)
+        self.assertEqual((base['meteo_source'], motif), ('fichier', ''))
+        self.assertEqual(bloc_base_production(base)['meteo_source'], 'fichier')
+        resultat = publier_base_production({'avertissements': []}, base)
+        self.assertEqual(resultat['base_production']['meteo_source'], 'fichier')
+        sans = base_depuis_servi(_SERVI_POSE, kwc=71.0)[0]
+        self.assertNotIn('meteo_source', sans)
+        self.assertNotIn('meteo_source', bloc_base_production(sans))  # bloc d'hier, à l'octet
 
     def test_brouillon_niveau_15_lit_le_servi(self):
         (base, motif), lu = self._diag(self._devis())

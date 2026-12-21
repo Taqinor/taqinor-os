@@ -26,3 +26,21 @@ export function documentPorteUnePose(doc: unknown): boolean {
   });
   return surfacePosee || panPose;
 }
+
+/**
+ * Lot 67 (e1-F1) — LA ZONE VIDE PAR DÉFAUT N'EST PAS ÉCRITE SUR UNE POSE. L'outil ouvre toujours une « Zone 1 » de toit
+ * (aucun sommet) ; sur un document qui porte déjà une pose (le champ au sol de l'exemple), l'enregistrement l'écrivait
+ * quand même par-dessus. Un pan sans aucun sommet, sans obstacle et sans géométrie n'est donc pas écrit quand le
+ * document porte par ailleurs une pose. Un tracé en cours (≥ 1 sommet) reste écrit ; sans pose, rien ne change.
+ */
+export function sansZoneVideSurUnePose<Z extends { vertices?: unknown; obstacles?: unknown; geometry?: unknown }>(
+  zones: Z[],
+  poseSurfaces: unknown,
+): Z[] {
+  const compte = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+  const vide = (z: Z) => compte(z.vertices) === 0 && compte(z.obstacles) === 0 && !z.geometry;
+  const pleines = zones.filter((z) => !vide(z));
+  // Seulement quand AUCUN pan n'est tracé (le champ au sol de l'exemple) : une zone ajoutée à la main sur un toit
+  // déjà posé reste écrite (« + Ajouter une zone », userJourneyPro11).
+  return pleines.length === 0 && zones.length > 0 && documentPorteUnePose({ poseSurfaces, zones: [] }) ? pleines : zones;
+}

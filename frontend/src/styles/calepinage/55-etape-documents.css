@@ -53,7 +53,8 @@
 }
 .cdoc-badge[data-ton='ok'] { background: color-mix(in srgb, var(--cal-ok) 14%, var(--cal-surface)); color: var(--cal-ok); }
 .cdoc-groupes {
-  display: flex; overflow-y: visible; flex-direction: column; gap: 10px;
+  /* Lot 67 — la liste ne rétrécit jamais (tous les points restent lisibles) : c'est la colonne qui défile. */
+  display: flex; flex: none; overflow-y: visible; flex-direction: column; gap: 10px;
 }
 .cdoc-groupe { display: flex; flex-direction: column; gap: 5px; }
 .cdoc-groupe-titre { margin: 0; font-size: 12px; font-weight: 600; color: var(--cal-texte-3); }

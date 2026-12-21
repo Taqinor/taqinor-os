@@ -12,7 +12,7 @@ import { decisionGesteTiroir } from './gesteTiroir'
    contrôle principal (`refControle`, portail `<EnTeteEtape>`) · bouton d'action », les cartes de
    l'étape dessous. Les mêmes enfants, aux mêmes places de l'arbre : rien n'est remonté au passage.
    TABLETTE (ACAL2093, maquette v2 Tablette) — hors tiroir, la même poignée (`cal-tiroir-poignee`) se pose sur le BORD
-   GAUCHE du panneau flottant (28 × 64 px, visible à la seule taille tablette : 56-coque-responsive.css) : un toucher
+   GAUCHE du panneau flottant (28 × 64 px, visible à la tablette et en Expert au bureau : 56-coque-responsive.css) : un toucher
    replie le panneau (`replie`, tenu par la coque, qui recadre la carte), un second le rouvre. */
 /** ACAL1803 — les cinq traits de progression de la tête d'étape (maquettes v2) : un par étape du parcours, `fait`
     (lu sur `etats` servis par parcours/), `actif` (l'étape affichée), sinon `a-venir`. Décoratif : « Étape N sur 5 »

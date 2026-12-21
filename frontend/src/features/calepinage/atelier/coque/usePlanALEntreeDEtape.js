@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { cadrerDansZoneLibre } from './cadrageZoneLibre'
+import { cadrerDansZoneLibre, defilerVersLaCarte } from './cadrageZoneLibre'
 
 // Les gestes qui CHOISISSENT une vue (segment Plan/3D de la carte, vues de la feuille « Avancé », boussole) : après
 // l'un d'eux, la coque ne repose plus « Plan » d'office pour la séance. Le cadrage reste reposé à chaque étape.
@@ -24,6 +24,7 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
   useEffect(() => {
     if (!actif || !builderApiCoque) return undefined
     let touchee = false
+    let defile = false // lot 67 — la carte cachée sous le tiroir (Expert, téléphone) est amenée en vue une fois par entrée
     const carte = document.getElementById('rp9-map')
     const toucher = () => { touchee = true }
     carte?.addEventListener('pointerdown', toucher, true)
@@ -32,6 +33,7 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
       const b = builderRef.current
       if (!b || touchee) return
       if (!vueChoisie.current) b.appliquerVue?.('dessus')
+      if (!defile) defile = defilerVersLaCarte(document)
       cadrerDansZoneLibre(b)
     }
     const minuteurs = ESSAIS_PLAN_MS.map((ms) => window.setTimeout(() => window.requestAnimationFrame(poser), ms))

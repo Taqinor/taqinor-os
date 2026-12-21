@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import logging
 
+from .devis_apercu import sans_onduleur_du_devis
+
 logger = logging.getLogger(__name__)
 
 
@@ -383,6 +385,7 @@ RAISON_REPRIS_NON_EVALUE = ('sa conformité à cette pose n’est pas établie :
                             'conception ne le dimensionne pas')
 
 
+@sans_onduleur_du_devis()  # rejeu 33 : le repris est jugé LUI, jamais l'onduleur du devis
 def raison_onduleur_repris_inadapte(calepinage):
     """D-ACAL-205 — ``None`` quand l'entrée ne porte pas d'onduleur repris valide
     (``variantes.onduleur_repris_valide``) ou quand il CONVIENT à la pose de la copie ; sinon la raison.
@@ -414,7 +417,7 @@ def raison_onduleur_repris_inadapte(calepinage):
     from .electrique import _reglages_electrique_societe, conception_du_calepinage
 
     try:
-        conception, materiel, donnees = conception_du_calepinage(calepinage)[:3]
+        conception, materiel, donnees = conception_du_calepinage(calepinage, entree={})[:3]  # hors mémoire de lecture
         reglages = _reglages_electrique_societe(calepinage)
         evaluation = evaluer_onduleurs(conception, reglages=reglages)
         if evaluation is None or not getattr(evaluation, 'nombre', None):

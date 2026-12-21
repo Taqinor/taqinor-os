@@ -6,7 +6,9 @@
    objet écrit à la main. Mutant visé : ne pas épingler l'azimut ⇒ échec. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { exempleContrat, fichierContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: { calepinages: { balayer: vi.fn(), get: vi.fn() }, moteur: { resultat: vi.fn(), pose: vi.fn() } },
@@ -166,6 +168,36 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(surfaces[0]).toMatchObject({ kind: 'sol', id: 's1', tiltDeg: 15, rowAzimuthDeg: 150 })
     expect(surfaces[0].engine.modules).toBe(pose.plans[0].modules)
     expect(screen.getByTestId('acal469-message')).toHaveTextContent('Inclinaison 15° et azimut 150° posés sur « Champ au sol 1 »')
+  })
+
+  /* Lot 67 (e2-F1) — « Appliquer pour ce mois » sur la copie de « Exemple — champ au sol » : le champ SEMÉ (lu tel quel
+     dans `exemples/champ_sol_sud.json`) part au moteur ; un champ sans dimensions du module est refusé en NOMMANT la
+     surface par son nom affiché (jamais son identifiant) et en disant quoi remplir et où (D-ACAL-228). */
+  const champSeme = () => JSON.parse(readFileSync(join(dirname(dirname(fichierContrat('calepinage', 'x'))), 'exemples', 'champ_sol_sud.json'), 'utf8')).poseSurfaces[0]
+  it.each([
+    ['le champ de l’exemple semé part au moteur', () => champSeme(), null],
+    ['un champ sans module ni nom : refus qui dit quoi remplir et où', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', 'le grand côté et le petit côté du module', 'onglet Terrain']],
+  ])('Lot 67 — Appliquer pour ce mois : %s', async (_cas, surface, refus) => {
+    const champ = surface()
+    servirDetail([{ numero: 1, cle: champ.id, libelle: champ.label, optimisable: true, motif: null }])
+    const point = { inclinaison_deg: 15, azimut_deg: 150, p50_kwh: 1100, rendement_specifique_kwh_kwc: 1100 }
+    servir({ grille: [point, { ...point, azimut_deg: 180, rendement_specifique_kwh_kwc: 1000 }], optimum: point,
+      optimum_mois: point, ecart_mois_kwh: 0, complete: true, socle_manquant: [] })
+    calepinageApi.moteur.pose.mockResolvedValue({ data: exempleContrat('calepinage', 'pose', 'exemple_sol') })
+    const serializeLayout = () => ({ poseSurfaces: [champ] })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn(), serializeLayout }} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
+    fireEvent.click(await lancerPret())
+    fireEvent.click(await screen.findByTestId('acal813-appliquer'))
+    const message = screen.getByTestId('acal469-message')
+    if (!refus) {
+      await waitFor(() => expect(calepinageApi.moteur.pose).toHaveBeenCalledTimes(1))
+      expect(message).not.toHaveTextContent('n’est pas appliqué')
+      return
+    }
+    expect(calepinageApi.moteur.pose).not.toHaveBeenCalled()
+    for (const morceau of refus) expect(message).toHaveTextContent(morceau)
+    expect(message).not.toHaveTextContent(champ.id)
   })
 
   it('un résultat incomplet est signalé avec le socle manquant', async () => {

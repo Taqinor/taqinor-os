@@ -13,8 +13,12 @@
     {
       "id": "champ-1",
       "kind": "sol",
-      "label": "CHAMP-SOL",
+      "label": "Champ au sol",
       "vertices": [[0, 0], [40, 0], [40, 25], [0, 25]],
+      "contourM": [[0, 0], [40, 0], [40, 25], [0, 25]],
+      "areaM2": 1000,
+      "moduleLongM": 2.384,
+      "moduleCourtM": 1.303,
       "moduleWc": 710,
       "tiltDeg": 20.0,
       "rowAzimuthDeg": 180.0,

@@ -191,29 +191,12 @@
      bas du cadre : sans bandeau 796 px comme avant, avec bandeau 728 px. */
   .cdoc-ecran { flex: 1 0 auto; grid-template-columns: minmax(0, 700px) minmax(0, 1fr); }
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: stretch; height: auto; contain: size; }
-  /* Lot 52 (téléphone court, ACAL1725) — au-delà de six points (≈ 46 px par point déplié), la carte ne grandit plus : l'écran
-     garde la hauteur du cadre, la liste des groupes défile DANS la carte et le pied (devis) reste en vue sous elle. La hauteur de
-     la liste est arrondie à un nombre entier de rangées (`GroupesPretAEnvoyer.jsx::useRangeesEntieres`) et chaque titre de groupe et chaque
-     rangée après la première est un point d'accroche : aucune rangée n'est coupée à moitié au bord bas en haut de liste, la dernière s'atteint en défilant. */
+  /* Lot 67 (point 2) — « 5 points à régler » annoncés, une seule ligne visible et coupée : la liste RÉTRÉCISSAIT dans sa carte
+     (lots 52 et 54 : `flex: 0 1 auto`, `overflow-y: auto`, carte bornée, avec ou sans bandeau d'alerte). L'écran garde la hauteur
+     du cadre (moins le bandeau s'il y en a un), mais ni la carte ni sa liste ne rétrécissent : c'est la COLONNE des contrôles qui
+     défile, et le pied collé (devis, `position: sticky` au-dessus de 900 px) reste en vue au bas de la colonne. */
   .cdoc-ecran { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-  .cdoc-ecran > .cdoc-colonne:first-child { min-height: 0; }
-  .cdoc-ecran .cdoc-colonne > .cdoc-pret { flex: 0 1 auto; min-height: 0; }
-  /* Lot 54 (calepinage 1980) — la liste prend le reste sous la zone fixe (en-tête, pied, refus du devis) mais jamais moins de trois
-     rangées entières : 3 × 46 px (`.cdoc-ligne { min-height }`, 55) + 22 px de titre de groupe (12 px × 1,5 + écart 3 + filet 1). */
-  .cdoc-ecran .cdoc-groupes { flex: 0 1 auto; min-height: calc(22px + 3 * 46px); overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; margin-inline: -2px; padding-inline: 2px; }
-  .cdoc-ecran .cdoc-groupes :is(.cdoc-groupe-titre, .cdoc-ligne + .cdoc-ligne, .cdoc-groupe-replie > summary) { scroll-snap-align: start; }
-}
-
-/* ACAL1725 (lot 52, dossier 1969) — un bandeau d'alerte (« Site non localisé », `--cal-alertes-h`, BandeauxCoque.jsx) ôte 68 px au
-   cadre (728 au lieu de 796) : la carte gardait sa hauteur et son pied collé coupait la dernière ligne de son filet. Avec un bandeau
-   SEULEMENT, la carte prend la hauteur du cadre moins le bandeau et sa liste défile jusqu'au dernier point (marge basse). */
-@media (min-width: 1301px) {
-  .cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran .cdoc-pret {
-    max-height: calc(100dvh - 104px - var(--cal-alertes-h, 0px));
-  }
-  .cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran .cdoc-pret > .cdoc-groupes {
-    min-height: calc(22px + 3 * 46px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px;
-  }
+  .cdoc-ecran > .cdoc-colonne:first-child { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-inline: -2px; padding-inline: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -759,6 +742,26 @@
   .cal-coque .cal-panneau-etape[data-replie='1'] .cal-tiroir-poignee svg { transform: rotate(180deg); }
   .rp9-host.cal-coque:not([data-presentation='1']):has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-libre-droite: 44px; }
   body[data-cal-atelier]:has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-toast-droite: 44px; }
+}
+
+/* Lot 67 (point 3) — en Expert au bureau (dès 1 280 px) rien ne repliait le panneau d'étape : la poignée de son bord gauche
+   n'existait qu'à la tablette. Expert seulement (la maquette Main du Guidé ne la montre pas) : la même poignée (28 × 64 px,
+   zone de toucher de 44 px), replié il ne reste qu'elle au bord droit et la zone libre de la carte retrouve la largeur. */
+@media (min-width: 1280px) {
+  .cal-coque[data-expert='1'] .cal-panneau-etape:not([data-tiroir='1']) { overflow: visible; }
+  .cal-coque[data-expert='1'] .cal-tiroir-poignee[data-bord='gauche'] {
+    position: absolute; left: -28px; top: 280px; width: 28px; height: 64px; padding: 0; border: 0; border-radius: 14px 0 0 14px;
+    background: var(--cal-surface); color: var(--cal-texte-2); box-shadow: var(--cal-ombre-posee);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .cal-coque[data-expert='1'] .cal-tiroir-poignee[data-bord='gauche']::after { content: ''; position: absolute; inset: 0 0 0 -16px; }
+  .cal-coque[data-expert='1'] .cal-panneau-etape[data-replie='1']:not([hidden]) {
+    width: 0; min-width: 0; flex: none; margin: 0 -16px; background: transparent; box-shadow: none; border: 0;
+  }
+  .cal-coque[data-expert='1'] .cal-panneau-etape[data-replie='1'] > :not(.cal-tiroir-poignee) { display: none; }
+  .cal-coque[data-expert='1'] .cal-panneau-etape[data-replie='1'] .cal-tiroir-poignee svg { transform: rotate(180deg); }
+  .rp9-host.cal-coque[data-expert='1']:not([data-presentation='1']):has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-libre-droite: 44px; }
+  body[data-cal-atelier]:has(.cal-coque[data-expert='1'] .cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-toast-droite: 44px; }
 }
 
 /* ACAL1904 (suite au rejeu) — 1 024 à 1 279 px, guidé : à côté de la bulle « Contour tracé » (296 px) il ne reste à la bande

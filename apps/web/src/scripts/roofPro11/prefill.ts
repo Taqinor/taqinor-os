@@ -55,7 +55,7 @@ import {
 import { underlayPourDocument } from './underlay'; // CALX107
 import { emettrePourDocument } from './parcelle'; // ACAL233
 import { emettreSurfacesPose, lireSurfacesPose, type SurfacePose } from './poseSurfaces'; // CALX123 ; ACAL26 — relecture
-import { documentPorteUnePose } from './documentPose'; export { documentPorteUnePose }; // Lot 66 — une seule règle, trois entrées
+import { documentPorteUnePose, sansZoneVideSurUnePose } from './documentPose'; export { documentPorteUnePose }; // Lot 66 — une seule règle, trois entrées
 
 import {
   ecrireOptimisationDansDocument,
@@ -1153,7 +1153,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     pin: epingleDuSite(centroidOf(activeVerts), ctx.documentRelu, centroidOf(ctx.areas.find((a) => a.vertices.length >= 3)?.vertices ?? [])),
     outline,
     billKwh: Number.isFinite(billKwh as number) ? billKwh : null,
-    zones,
+    zones: sansZoneVideSurUnePose(zones, ctx.surfacesPose), // Lot 67 — la « Zone 1 » vide par défaut jamais écrite sur une pose
     activeAreaId: ctx.activeAreaId,
     // — ajouts v2 (aucun champ v1 déplacé ni modifié) —
     result: { panels: panelsTotal, kwc: kwcTotal, annualKwh: annualKwhTotal, savings },

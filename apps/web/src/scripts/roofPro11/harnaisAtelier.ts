@@ -103,6 +103,7 @@ export function methodesCarteInertes() {
     setLayoutProperty: vi.fn(),
     setPaintProperty: vi.fn(),
     on: vi.fn(),
+    fitBounds: vi.fn(), // Rejeu 33 — « Localiser » avec un toit tracé cadre le toit et le point
   };
 }
 

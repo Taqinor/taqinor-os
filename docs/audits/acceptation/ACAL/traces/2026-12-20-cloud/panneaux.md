@@ -224,3 +224,15 @@ Données fabriquées : aperçu construit depuis lot64/panneaux-corrections ; ban
 - **ACAL1820** : remplacer « vue 3D » par « scène éclairée de l'étape Panneaux », et le « 20 décembre » par le préréglage « 21 décembre ».
 - **ACAL1663 C1** : remplacer « F2-RESU-b 700 W » par un module du catalogue servi (710 W sur la démonstration). Le banc de test `calepinage-maquettes.banc.js` garde `pmaxWc` 720 sur un module 710 W : c'est à corriger dans le banc, pas dans le produit.
 
+
+## Reste ouvert à l'arrêt de la campagne (lot 68, 20/12/2026)
+
+Rien de ce qui suit n'a été joué en deux passes par cette session :
+
+- ACAL1296 / ACAL1829 — l'alerte d'ombre ne tient pas entière au-dessus du pli à 1440 × 900 (bas à 859 px pour 801 visibles, il manque 58 px). La mise en page suit déjà la v2 ; la place tient aux textes que la v2 n'a pas (« Pose actuelle », phrase « Les deux cartes : … », titre et texte plus longs de l'alerte). Décision de texte attendue.
+- ACAL1830 — seulement mesurée en une passe (pas de pictogramme sur « Raccorder automatiquement », « En stock » absent du sous-titre de l'onduleur, carte crème non mesurée) ; planche non jugée.
+- ACAL1516 — WebKit non joué ; étiquette « Chaîne 3 » absente de la capture (ACAL1944).
+- ACAL1299 — « Placer l'onduleur » présent dans la barre alors que la ligne le dit bloqué (D-ACAL-70) : à confirmer.
+- Non joués : ACAL437, ACAL700, ACAL815, ACAL1280, ACAL1301, ACAL1302, ACAL1501, ACAL1833, ACAL1835 (tablette), ACAL1984, ACAL2019, ACAL2024.
+- Jugements de planche par un relecteur neuf non faits pour ACAL1299, 1301, 1302, 1516, 1830, 1833, 1835.
+- Confiées à la session 43-H (rien poussé ici) : ACAL1188, 1543, 1606, 1611, 1612, 1617, 1905. ACAL792 se joue sur le poste de l'orchestrateur.

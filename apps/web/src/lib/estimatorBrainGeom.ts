@@ -4,7 +4,7 @@
  * « la cellule tient dans le toit ». Comportement strictement identique aux
  * fermetures qui étaient recopiées dans chaque moteur de pose.
  */
-import { distToBoundary, pointInPolygon } from './roof';
+import { distToBoundary, distToSegment, pointInPolygon } from './roof';
 
 type Pt = [number, number];
 
@@ -42,10 +42,44 @@ function boiteDePortee(o: Pt[], cl: number): [number, number, number, number] {
   return [minX - portee, minY - portee, maxX + portee, maxY + portee];
 }
 
+/** Orientation du triangle (a, b, c) : > 0 à gauche, < 0 à droite, 0 alignés. */
+const orient = (a: Pt, b: Pt, c: Pt): number => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+
+/** Lot 67 (d8) — distance exacte entre les segments [a, b] et [c, d] : 0 s'ils se coupent (ou se touchent). */
+function distSegments(a: Pt, b: Pt, c: Pt, d: Pt): number {
+  const o1 = orient(a, b, c);
+  const o2 = orient(a, b, d);
+  const o3 = orient(c, d, a);
+  const o4 = orient(c, d, b);
+  if (((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))) return 0;
+  return Math.min(distToSegment(a, c, d), distToSegment(b, c, d), distToSegment(c, a, b), distToSegment(d, a, b));
+}
+
+/** Lot 67 (d8) — l'empreinte `rect` (4 coins dans l'ordre du contour) coupe-t-elle l'obstacle `o` élargi de `cl` ?
+ *  Exact : un sommet de l'obstacle dans l'empreinte (obstacle contenu), ou deux arêtes qui se coupent ou passent à
+ *  moins de `cl` l'une de l'autre. L'empreinte contenue dans l'obstacle est prise par le test des coins. */
+function empreinteTouche(rect: Pt[], o: Pt[], cl: number): boolean {
+  if (o.some((v) => pointInPolygon(v, rect))) return true;
+  for (let i = 0; i < rect.length; i++) {
+    const a = rect[i];
+    const b = rect[(i + 1) % rect.length];
+    for (let j = 0; j < o.length; j++) if (distSegments(a, b, o[j], o[(j + 1) % o.length]) <= Math.max(cl, 0)) return true;
+  }
+  return false;
+}
+
+/** Lot 67 (d8) — le test EXACT d'une sonde contre UN obstacle, sans pré-test : l'étalon du pré-test par boîte. */
+export function sondeTouche(probe: Pt[], o: Pt[], cl: number): boolean {
+  return probe.some((c) => pointInPolygon(c, o) || distToBoundary(c, o) <= cl) || (probe.length >= 4 && empreinteTouche(probe.slice(0, 4), o, cl));
+}
+
 /** Un jeu de points sondés touche-t-il une obstruction (dedans ou à moins de son dégagement) ?
  *  Lot 65 — pré-test conservatif par boîte de portée AVANT le test exact (dedans, puis distance aux
  *  arêtes) : à 30 obstacles, la plupart des couples sonde × obstacle sont loin l'un de l'autre. Les
- *  comparaisons sont écrites pour qu'un NaN ne les rende jamais vraies (aucun point écarté). */
+ *  comparaisons sont écrites pour qu'un NaN ne les rende jamais vraies (aucun point écarté).
+ *  Lot 67 (d8) — une sonde d'au moins 4 points porte en tête les 4 COINS de l'empreinte du module : elle touche aussi
+ *  quand ce RECTANGLE coupe l'obstacle élargi (obstacle contenu dans le module ou à cheval sur deux, loin des coins
+ *  et du centre), après le même pré-test sur la boîte de l'empreinte. */
 export function makeHitsObstruction(
   obstructionsENU: Pt[][],
   clearanceAt: (i: number) => number,
@@ -55,9 +89,12 @@ export function makeHitsObstruction(
     obstructionsENU.some((o, i) => {
       const cl = clearanceAt(i);
       const [x0, y0, x1, y1] = boites[i];
-      return probe.some(
-        (c) => !(c[0] < x0 || c[0] > x1 || c[1] < y0 || c[1] > y1) && (pointInPolygon(c, o) || distToBoundary(c, o) <= cl),
-      );
+      if (probe.some((c) => !(c[0] < x0 || c[0] > x1 || c[1] < y0 || c[1] > y1) && (pointInPolygon(c, o) || distToBoundary(c, o) <= cl))) return true;
+      if (probe.length < 4) return false;
+      const rect = probe.slice(0, 4);
+      const xs = rect.map((c) => c[0]);
+      const ys = rect.map((c) => c[1]);
+      return !(Math.max(...xs) < x0 || Math.min(...xs) > x1 || Math.max(...ys) < y0 || Math.min(...ys) > y1) && empreinteTouche(rect, o, cl);
     });
 }
 

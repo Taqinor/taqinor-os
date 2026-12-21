@@ -125,6 +125,19 @@ def _facture_avec_affichee(roi, avec, economie_unique=None):
     return max(0, facture_sans - economie_unique)
 
 
+def _source_meteo(etude):
+    """L67-METEO — la source météo de la phrase de méthode horaire, celle SERVIE : « fichier météo
+    déposé » quand la production vient de la pose enregistrée simulée sur un fichier déposé
+    (``etude_horaire.base_production``, ``meteo_source`` du contrat de la pose), sinon « données
+    PVGIS ». Le libellé est celui du catalogue (``res_src_*``) que l'anglais et l'arabe lisent."""
+    from .i18n_labels import libelle
+    bloc = (etude or {}).get("etude_horaire") if isinstance(etude, dict) else None
+    base = bloc.get("base_production") if isinstance(bloc, dict) else None
+    fichier = (isinstance(base, dict) and base.get("source") == "calepinage_enregistre"
+               and base.get("meteo_source") == "fichier")
+    return libelle("res_src_fichier" if fichier else "res_src_pvgis", "fr")
+
+
 def restituer_etude(*, _client_city, _co_productible, _corrige, _utility,
                     _bareme_horaire=False,
                     etude, puissance_kwc, roi, savings_model,
@@ -187,7 +200,7 @@ def restituer_etude(*, _client_city, _co_productible, _corrige, _utility,
             "approximatif": False,
             "ligne_methode": (
                 "Économies intégrées heure par heure : la production solaire "
-                "de votre site (données PVGIS) confrontée à votre courbe de "
+                f"de votre site ({_source_meteo(etude)}) confrontée à votre courbe de "
                 "consommation, mois par mois, chaque mois valorisé au barème "
                 "réel du distributeur. Le point de départ est VOTRE facture — "
                 "c'est la méthode la plus fine de ce document."),

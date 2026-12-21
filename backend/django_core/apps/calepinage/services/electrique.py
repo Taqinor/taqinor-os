@@ -52,9 +52,8 @@ from .chaine_la_plus_faible import _chaine_la_plus_faible  # ACAL646 — extrait
 # REP-alias — appelées par leur MODULE (un alias masque l'appelant à la garde
 # ``check_services_appeles``).
 from . import bordereau_calepinage as _module_bordereau, devis_apercu as _devis_apercu  # ACAL632, ACAL2052
-from . import validation_transformateur as _validation_transformateur  # ACAL642
-from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (revue lot 6)
-               validation_batterie as _validation_batterie,  # ACAL633
+from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (revue lot 6) ; ACAL633, ACAL642
+               validation_batterie as _validation_batterie, validation_transformateur as _validation_transformateur,
                batterie_declaration as _batterie_declaration,  # ACAL786
                hors_reseau_declaration as _hors_reseau_declaration,  # ACAL790
                pret_a_envoyer as _pret_a_envoyer,  # H5 — une_fois_par_lecture
@@ -66,7 +65,8 @@ from .valeurs import nombre as _nombre
 from .avertissements import _avertissements_uniques  # ACAL1540 : extrait (mur, bascule 15)
 from .ecart_devis import cles_ecart_devis  # ACAL1915 : extrait
 from .devis_retenu import bloc_conception, bloc_devis_retenu, bloc_production_devis  # ACAL1952-1956, 2015
-from .equipements import PROVENANCE_MOTEUR, materiel_de_la_conception, options_de_la_conception  # ACAL2013
+from .equipements import (PROVENANCE_MOTEUR, designation_retenue, materiel_de_la_conception, materiel_retenu,  # R33
+                          options_de_la_conception)  # ACAL2013
 
 __all__ = [
     'SOURCE_SAISIE', 'SOURCE_TMY', 'MENTION_NON_SOURCEE',
@@ -1096,11 +1096,11 @@ def resoudre_materiel(company, entree, *, calepinage=None):
     skus = {role: None for role in ROLES_MATERIEL}  # ACAL662
     absents, du_moteur = [], None
     for role in ROLES_MATERIEL:
-        identifiant = (entree or {}).get('%s_produit' % role)
+        identifiant = designation_retenue(calepinage, entree, role)  # rejeu 33 : un repris que le devis ne prend pas
         provenance = PROVENANCE_EXPLICITE
         if identifiant in (None, ''):
             if du_moteur is None:  # relecture E5 m4 : un produit de la conception perdu est DIT
-                lu = materiel_de_la_conception(calepinage)
+                lu = materiel_retenu(calepinage, materiel_de_la_conception)  # rejeu 33 : l'onduleur du devis
                 du_moteur = lu.get('produits') or {}
                 absents += lu.get('avertissements') or ()
             identifiant, provenance = repli_materiel(role, du_moteur, calepinage)
@@ -1941,11 +1941,11 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # quand il n'a rien à tracer, et elle doit NOMMER la péremption.
         messages.insert(0, motif)
     production_servie = blocs['production']
-    p50 = periode_kwh = None
+    p50 = periode_kwh = complet = None
     if isinstance(production_servie, dict):
         total_servi = production_servie.get('total')
         if isinstance(total_servi, dict):
-            p50 = total_servi.get('p50_kwh')
+            p50, complet = total_servi.get('p50_kwh'), total_servi.get('complete')  # lot 67 : borne haute
             # Lot 22 (R62) — une période partielle (fichier de moins de
             # douze mois) est SIMULÉE : son énergie est celle de la période ;
             # le P50 annuel reste absent (jamais comparé au devis).
@@ -2028,7 +2028,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # client (moteur du devis) et le P50 de l'étude technique ; ``null``
         # sans devis lié, sans simulation fraîche ou sans production devis ;
         # ACAL1915 — ``ecart_devis_motif`` dit alors la garde en cause.
-        **(cles_ecart_devis(calepinage, p50 if simule else None) if publication_croisee else {}),
+        **(cles_ecart_devis(calepinage, p50 if simule else None, complet) if publication_croisee else {}),
         # ACAL1956 — le chiffre du devis envoyé
         'production_devis': bloc_production_devis(calepinage) if publication_croisee else None,
         # ACAL2015 — LE chiffre de la conception (+ devis reçu nommé)

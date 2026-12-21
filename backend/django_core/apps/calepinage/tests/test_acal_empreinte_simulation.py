@@ -38,7 +38,7 @@ from apps.calepinage.services.electrique import (
     enregistrer_fournisseur_temperatures, resultat_calepinage,
 )
 from apps.calepinage.services.pvgis_serie import (
-    CACHE_LIGNES_MAX, ClientPvgis, _Cache,
+    CACHE_OCTETS_MAX, ClientPvgis, _Cache,
 )
 from apps.calepinage.services.simulation import (
     VERSION_SIMULATION, empreinte_simulation, simuler_calepinage,
@@ -526,23 +526,26 @@ class MemoireVingtSimulationsTest(SimpleTestCase):
             maintenant=datetime.datetime(2026, 11, 25, 10,
                                          tzinfo=datetime.timezone.utc))['blocs']
 
+    def _octets_d_une_simulation(self):
+        sonde = _Cache()
+        self._simuler(0, sonde)
+        return sonde.octets_gardes(), len(sonde._entrees)
+
     def test_vingt_simulations_le_cache_reste_borne(self):
         """Vingt plans à vingt points dans UN cache partagé : la borne en
-        lignes (mise à l'échelle de la série courte : 5 réponses, comme
-        ``CACHE_LIGNES_MAX`` = 5 réponses à la fenêtre plafond) évince, le
-        cache ne garde jamais plus de 5 réponses (80 sans la borne)."""
-        lignes_par_reponse = 2 * HEURES_COURTES
-        cache = _Cache(lignes_max=5 * lignes_par_reponse)
+        octets (mise à l'échelle de la série courte : ≈ 2,5 simulations)
+        évince, le cache ne dépasse jamais sa borne ni ≈ 5 réponses (80 sans)."""
+        octets, reponses = self._octets_d_une_simulation()
+        cache = _Cache(octets_max=octets * 5 // 2)
         for rang in range(20):
             self._simuler(rang, cache)
-            self.assertLessEqual(cache.lignes_gardees(), cache.lignes_max)
-            self.assertLessEqual(len(cache._entrees), 5)
-        self.assertEqual(cache.lignes_gardees(), 5 * lignes_par_reponse)
-        self.assertEqual(CACHE_LIGNES_MAX, 5 * 10 * 8784)
+            self.assertLessEqual(cache.octets_gardes(), cache.octets_max)
+            self.assertLessEqual(len(cache._entrees), reponses * 3)
+        self.assertLessEqual(CACHE_OCTETS_MAX, 64 * 2 ** 20)
 
     def test_acal2044_le_cache_reel_du_processus_porte_la_borne_apres_vingt_simulations(self):
         """ACAL2044 — le cache RÉEL (``pvgis_serie._CACHE_PARTAGE``, celui qu'un ``ClientPvgis``
-        sans cache injecté utilise) porte la borne en lignes ; les tests au ``_Cache()`` fabriqué
+        sans cache injecté utilise) porte la borne (en octets depuis le lot 67) ; les tests au ``_Cache()`` fabriqué
         ne voyaient pas un plafond relevé sur l'instance du processus. Ce que le test PROUVE : la
         borne et son câblage. La MESURE de mémoire résidente d'un processus qui simule 60 leads
         (``remplir_conceptions --ecarts-sans-toit`` sous 1 500 Mo) reste à prendre en direct."""
@@ -551,19 +554,18 @@ class MemoireVingtSimulationsTest(SimpleTestCase):
         from apps.calepinage.services import pvgis_serie
 
         partage = pvgis_serie._CACHE_PARTAGE
-        self.assertEqual(partage.lignes_max, CACHE_LIGNES_MAX)  # mutant « lignes_max=10**12 » : rouge
-        self.assertEqual(CACHE_LIGNES_MAX, 5 * 10 * 8784)
+        self.assertEqual(partage.octets_max, CACHE_OCTETS_MAX)  # mutant « octets_max=10**12 » : rouge
+        self.assertLessEqual(CACHE_OCTETS_MAX, 64 * 2 ** 20)
         self.assertIs(ClientPvgis(self.transport).cache, partage)  # sans injection : le cache du processus
+        octets, reponses = self._octets_d_une_simulation()
         partage.vider()
         self.addCleanup(partage.vider)
-        lignes_par_reponse = 2 * HEURES_COURTES
-        # Borne mise à l'échelle des séries courtes (5 réponses) SUR l'instance réelle.
-        with mock.patch.object(partage, 'lignes_max', 5 * lignes_par_reponse):
+        # Borne mise à l'échelle des séries courtes (≈ 5 réponses) SUR l'instance réelle.
+        with mock.patch.object(partage, 'octets_max', octets * 5 // 2):
             for rang in range(20):
                 self._simuler(rang, None)  # ``cache=None`` : le client prend le cache partagé
-                self.assertLessEqual(partage.lignes_gardees(), partage.lignes_max)
-                self.assertLessEqual(len(partage._entrees), 5)
-        self.assertEqual(partage.lignes_gardees(), 5 * lignes_par_reponse)
+                self.assertLessEqual(partage.octets_gardes(), partage.octets_max)
+                self.assertLessEqual(len(partage._entrees), reponses * 3)
 
     @tag('slow')
     def test_vingt_simulations_la_memoire_ne_grossit_pas_au_dela_du_plafond(
@@ -572,8 +574,8 @@ class MemoireVingtSimulationsTest(SimpleTestCase):
         hors porte). Série de 2 ans (17 568 lignes par réponse), cache neuf
         partagé par les vingt simulations comme celui du processus, mesuré
         sur l'hôte Windows le 25/11/2026 : +170 Mo de mémoire résidente entre
-        la 1re et la 20e avec la borne (palier ≈ ``CACHE_LIGNES_MAX`` lignes ≈
-        225 Mo de réponses) ; +659 Mo sans elle (1 403 520 lignes, 80
+        la 1re et la 20e avec la borne d'alors (palier ≈ 225 Mo de réponses
+        décodées ; lot 67 : ≤ ``CACHE_OCTETS_MAX`` compressés) ; +659 Mo sans elle (1 403 520 lignes, 80
         entrées). Plafond 300 Mo : la mesure + 130 Mo de marge (allocateur,
         ordre des tests), toujours 2,2 fois sous la croissance non bornée."""
         # Une mesure qui ne peut pas être prise n'est ni un succès ni un saut.
@@ -589,19 +591,19 @@ class MemoireVingtSimulationsTest(SimpleTestCase):
             if rang == 0:
                 apres_la_premiere = _octets_residents()
         ecart = _octets_residents() - apres_la_premiere
-        self.assertLessEqual(cache.lignes_gardees(), CACHE_LIGNES_MAX)
+        self.assertLessEqual(cache.octets_gardes(), CACHE_OCTETS_MAX)
         self.assertLess(ecart, 300 * 10 ** 6,
                         f'+{ecart / 1e6:.0f} Mo en vingt simulations')
 
     def test_le_cache_partage_par_des_fils_reste_coherent(self):
         """gunicorn ``--threads 4`` : les fils d'un worker partagent le cache.
         Huit fils posent et relisent des clés distinctes sous une petite borne
-        (évictions en continu) : aucune exception, et après eux le compte de
-        lignes est EXACTEMENT celui des entrées gardées, jamais au-dessus de
+        (évictions en continu) : aucune exception, et après eux le compte
+        d'octets est EXACTEMENT celui des entrées gardées, jamais au-dessus de
         la borne."""
         import threading
 
-        cache = _Cache(lignes_max=50)
+        cache = _Cache(octets_max=200)
         erreurs = []
 
         def fil(rang):
@@ -611,7 +613,7 @@ class MemoireVingtSimulationsTest(SimpleTestCase):
                     cle = f'{rang}-{tour % 25}'
                     cache.poser(cle, {'outputs': {'hourly': lignes}})
                     cache.lire(f'{(rang + 1) % 8}-{tour % 25}')
-                    self.assertLessEqual(cache.lignes_gardees(), 50)
+                    self.assertLessEqual(cache.octets_gardes(), 200)
             except Exception as erreur:  # noqa: BLE001 — l'erreur EST le constat
                 erreurs.append(erreur)
 
@@ -621,24 +623,26 @@ class MemoireVingtSimulationsTest(SimpleTestCase):
         for un_fil in fils:
             un_fil.join()
         self.assertEqual(erreurs, [])
-        gardees = sum(len(valeur['outputs']['hourly'])
-                      for _pose, valeur in cache._entrees.values())
-        self.assertEqual(cache.lignes_gardees(), gardees)
-        self.assertEqual(set(cache._lignes), set(cache._entrees))
-        self.assertLessEqual(gardees, 50)
+        gardes = sum(len(octets) for _pose, octets, _marques in cache._entrees.values())
+        self.assertEqual(cache.octets_gardes(), gardes)
+        self.assertLessEqual(gardes, 200)
+        for cle in cache._entrees:
+            self.assertIn('hourly', cache.lire(cle)['outputs'])
 
     def test_la_borne_pese_aussi_les_series_nasa_power(self):
         """Les réponses horaires de NASA POWER (``properties.parameter``)
         passent par le MÊME cache : elles comptent dans la borne."""
-        cache = _Cache(lignes_max=10)
         heures = {f'20200101{h:02d}': 1.0 for h in range(6)}
+        sonde = _Cache()
+        sonde.poser('a', {'properties': {'parameter': {'T2M': heures}}})
+        cache = _Cache(octets_max=sonde.octets_gardes() * 3 // 2)
         cache.poser('a', {'properties': {'parameter': {'T2M': heures}}})
         cache.poser('b', {'properties': {'parameter': {'T2M': heures}}})
-        cache.poser('c', {'ok': 1})
-        self.assertEqual((cache.lire('a'), cache.lignes_gardees()), (None, 6))
+        self.assertEqual((cache.lire('a'), cache.lire('b')['properties']['parameter']['T2M']),
+                         (None, heures))
 
     def test_la_borne_ne_change_aucun_resultat(self):
-        """Le cache n'est qu'un accélérateur : sous une borne d'UNE ligne
+        """Le cache n'est qu'un accélérateur : sous une borne d'UN octet
         (chaque réponse évince la précédente), la simulation rend les MÊMES
         blocs que sur un cache neuf à la borne de production — seuls le
         compte d'appels réseau, les drapeaux « servi par le cache » (ce que
@@ -655,7 +659,7 @@ class MemoireVingtSimulationsTest(SimpleTestCase):
         with mock.patch('apps.calepinage.services.pvgis_serie._maintenant_iso',
                         return_value='2026-11-25T10:00:00Z'):
             neuve = self._simuler(3, _Cache())
-            evincee = self._simuler(3, _Cache(lignes_max=1))
+            evincee = self._simuler(3, _Cache(octets_max=1))
         self.assertEqual(
             json.dumps(sans_compteurs(neuve), sort_keys=True, default=str),
             json.dumps(sans_compteurs(evincee), sort_keys=True, default=str))

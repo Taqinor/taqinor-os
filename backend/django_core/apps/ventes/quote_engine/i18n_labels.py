@@ -1982,20 +1982,20 @@ LIBELLES = {
                'الفاتورة الحالية ناقص الفاتورة المتبقية بعد الاستهلاك الذاتي — '
                'لا سعر متوسط مختلق أبداً.')},
     'res_methode_horaire': {
-        'fr': ('Économies intégrées heure par heure : la production solaire de '
-               'votre site (données PVGIS) confrontée à votre courbe de '
-               'consommation, mois par mois, chaque mois valorisé au barème '
-               'réel du distributeur. Le point de départ est VOTRE facture — '
-               "c'est la méthode la plus fine de ce document."),
-        'en': ('Savings integrated hour by hour: the solar production of your '
-               'site (PVGIS data) set against your consumption curve, month '
-               "by month, each month valued at the distributor's actual "
-               'tariff. The starting point is YOUR bill — the finest method '
-               'in this document.'),
-        'ar': ('وفورات محسوبة ساعة بساعة: الإنتاج الشمسي لموقعكم (بيانات '
-               'PVGIS) مقابل منحنى استهلاككم، شهراً بشهر، وكل شهر مقيّم وفق '
+        'fr': ('Économies intégrées heure par heure : la production solaire de votre site ({src}) '
+               'confrontée à votre courbe de consommation, mois par mois, chaque mois valorisé au barème '
+               "réel du distributeur. Le point de départ est VOTRE facture — c'est la méthode la plus fine "
+               'de ce document.'),
+        'en': ('Savings integrated hour by hour: the solar production of your site ({src}) set against '
+               "your consumption curve, month by month, each month valued at the distributor's actual "
+               'tariff. The starting point is YOUR bill — the finest method in this document.'),
+        'ar': ('وفورات محسوبة ساعة بساعة: الإنتاج الشمسي لموقعكم ({src}) '
+               'مقابل منحنى استهلاككم، شهراً بشهر، وكل شهر مقيّم وفق '
                'التعريفة الفعلية للموزع. نقطة الانطلاق هي فاتورتكم — وهي أدق '
                'طريقة في هذه الوثيقة.')},
+    # L67-METEO — la source météo SERVIE de ``res_methode_horaire`` (``etude_restitution._source_meteo``).
+    'res_src_pvgis': {'fr': 'données PVGIS', 'en': 'PVGIS data', 'ar': 'بيانات PVGIS'},
+    'res_src_fichier': {'fr': 'fichier météo déposé', 'en': 'uploaded weather file', 'ar': 'ملف الطقس المرفوع'},
     'res_methode_etude_corrige': {
         'fr': ("Économies saisies dans l'étude de consommation enregistrée "
                'avec ce devis ; le retour sur investissement et le gain net '

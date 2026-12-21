@@ -55,8 +55,9 @@ def _produits_du_devis(devis):
 def base_depuis_servi(servi, *, kwc=None, produits=None):
     """``(base, motif)`` depuis le productible posé servi — pure (ACAL992).
 
-    ``base`` = ``{kwh_kwc_annuel, kwh_kwc_mensuel, pertes_incluses,
-    source}`` ; ``None`` quand rien n'est servi, périmé, incomplet, que
+    ``base`` = ``{kwh_kwc_annuel, kwh_kwc_mensuel, pertes_incluses, source}``,
+    plus ``meteo_source`` quand le contrat la dit (L67-METEO) ;
+    ``None`` quand rien n'est servi, périmé, incomplet, que
     ``kwc`` s'écarte du kWc simulé au-delà de la tolérance du registre, ou
     (lot 12) que le matériel simulé n'est pas sur les lignes ``produits``."""
     if not isinstance(servi, dict):
@@ -75,8 +76,11 @@ def base_depuis_servi(servi, *, kwc=None, produits=None):
     if _materiel_etranger(servi, produits):
         return None, MOTIF_MATERIEL
     # ADEV155 — la source servie (le contrat de la pose dit toujours ``SOURCE_POSE``).
-    return {'kwh_kwc_annuel': annuel, 'kwh_kwc_mensuel': list(mensuel),
-            'pertes_incluses': True, 'source': servi.get('source') or SOURCE_POSE}, ''
+    base = {'kwh_kwc_annuel': annuel, 'kwh_kwc_mensuel': list(mensuel),
+            'pertes_incluses': True, 'source': servi.get('source') or SOURCE_POSE}
+    if servi.get('meteo_source'):  # L67-METEO — la base d'irradiance lue par la pose, dite au PDF
+        base['meteo_source'] = servi['meteo_source']
+    return base, ''
 
 
 def _base_rangee(devis):

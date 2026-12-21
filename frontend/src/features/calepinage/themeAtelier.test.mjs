@@ -479,6 +479,38 @@ test('ACAL1725 : la liste des contrôles ne défile pas en interne et le détail
   assert.equal(valeursFeuille(src, ".cdoc-ligne-detail[data-ouvert='oui']").overflow, 'visible')
 })
 
+/** Règles des feuilles données qui s'appliquent à une fenêtre `largeur` × `hauteur` (ordre de la cascade, blocs @media évalués). */
+const reglesALaTaille = (chemins, largeur, hauteur) => regles(chemins.map(feuille).join('\n').replace(/@media([^{]+)\{([\s\S]*?)\n\}\n/g,
+  (_, entete, corps) => (entete.split(',').some((alt) => [...alt.matchAll(/\(([\w-]+)\s*:\s*([\w.-]+)\)/g)].every(([, f, v]) => ({
+    'min-width': largeur >= parseFloat(v), 'max-width': largeur <= parseFloat(v), 'min-height': hauteur >= parseFloat(v),
+    'max-height': hauteur <= parseFloat(v), pointer: (v === 'coarse') === (largeur < 640), hover: (v === 'hover') === (largeur >= 640),
+  })[f] ?? false)) ? `${corps}\n` : '\n')))
+
+// Lot 67 (point 2) — « Prêt à envoyer ? » annonçait « 5 points à régler » et n'en montrait qu'une ligne, coupée : sous 960 px de
+// haut (et avec un bandeau d'alerte) la liste RÉTRÉCISSAIT dans une carte bornée (`flex: 0 1 auto`, `overflow-y: auto`, carte
+// `min-height: 0` ou `max-height`). La liste et sa carte ne rétrécissent plus et ne coupent rien, aux quatre largeurs ; dans le
+// cadre de 1440 × 900 c'est la colonne qui défile. Mutant : rendre `flex: 0 1 auto; overflow-y: auto` à la liste du bloc dense ⇒ échec.
+test('lot 67 : « Prêt à envoyer ? » montre tous ses points, la liste ne rétrécit ni ne se coupe, la colonne défile', () => {
+  const feuilles = ['calepinage/55-etape-documents.css', 'calepinage/56-coque-responsive.css']
+  for (const [largeur, hauteur] of [[1440, 900], [1280, 800], [1024, 768], [390, 844]]) {
+    const toutes = reglesALaTaille(feuilles, largeur, hauteur)
+    const vise = (classe) => toutes.filter((r) => r.sel.split(',').some((s) => new RegExp(`(^|[\\s>])\\${classe}$`).test(s.trim())))
+    for (const classe of ['.cdoc-groupes', '.cdoc-pret']) {
+      for (const r of vise(classe)) {
+        const d = declarations(r.corps)
+        const ou = `${largeur} px › ${r.sel.trim()}`
+        assert.ok([undefined, 'none'].includes(d.flex) && [undefined, '0'].includes(d['flex-shrink']), `${ou} : rétrécit (${d.flex})`)
+        assert.ok([undefined, 'visible'].includes(d['overflow-y']) && [undefined, 'visible'].includes(d.overflow), `${ou} : coupe`)
+        assert.ok([undefined, 'none'].includes(d['max-height']) && d.height === undefined, `${ou} : hauteur bornée`)
+      }
+      assert.equal(Object.assign({}, ...vise(classe).map((r) => declarations(r.corps))).flex, 'none', `${largeur} px › ${classe}`)
+    }
+  }
+  const colonne = Object.assign({}, ...reglesALaTaille(feuilles, 1440, 900)
+    .filter((r) => r.sel.trim() === '.cdoc-ecran > .cdoc-colonne:first-child').map((r) => declarations(r.corps)))
+  assert.equal(colonne['overflow-y'], 'auto', 'à 1440 × 900 la colonne des contrôles défile')
+})
+
 // ACAL1725 (lot 50, rejeu 17, dossier 2291) — à 1440 × 900 la colonne des contrôles faisait 928 px dans un cadre de 796 px
 // (`.cal-coque-plein`, seul à défiler) : le cadre coupait « Ombrage proche chiffré » au milieu du bouton. Cause : l'écran
 // ne se compactait pas à cette hauteur (carte à 22/20 px de marge, lignes à régler à 52 px mini, pied à 14 px). Les
@@ -517,31 +549,9 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
     const d = declarations(r.corps)
     assert.ok([undefined, 'auto'].includes(d.height), r.sel) // `auto` : rend la colonne de droite à la hauteur de la rangée (jamais un nombre de px)
     assert.equal(d['max-height'], undefined, r.sel)
-    // Lot 52 : au-delà de six points la LISTE (jamais la page) défile dans la carte ; aucune autre règle du bloc ne défile.
-    assert.ok([undefined, ...(r.sel === '.cdoc-ecran .cdoc-groupes' ? ['auto'] : [])].includes(d['overflow-y']), r.sel)
+    // Lot 67 : seule la COLONNE des contrôles défile (jamais la liste dans sa carte, test « lot 67 » ci-dessus).
+    assert.ok([undefined, ...(r.sel === '.cdoc-ecran > .cdoc-colonne:first-child' ? ['auto'] : [])].includes(d['overflow-y']), r.sel)
   }
-  assert.equal(decl('.cdoc-ecran .cdoc-groupes')['overflow-y'], undefined) // (la 1re règle du sélecteur n'est que la densité)
-  assert.ok(dense.some((r) => r.sel === '.cdoc-ecran .cdoc-groupes' && declarations(r.corps)['overflow-y'] === 'auto'), 'la liste défile dans la carte')
-})
-
-// ACAL1725 (lot 52, dossier 1969) — avec le bandeau « Site non localisé » (52 + 16 px, `--cal-alertes-h`) le cadre n'a que
-// 728 px à 1440 × 900 : la carte en gardait 796, son pied collé (et son filet) coupait la dernière ligne. Avec un bandeau
-// SEULEMENT, la carte prend la hauteur du cadre moins le bandeau et sa liste défile jusqu'au bout, marge basse comprise ;
-// sans bandeau rien ne change. Prouve la règle (sélecteur, hauteur calculée), pas les pixels (spec e2e).
-// Mutant : retirer `- var(--cal-alertes-h…)` ou le défilement de la liste ⇒ échec.
-test('ACAL1725 (lot 52) : avec un bandeau d’alerte, « Prêt à envoyer ? » tient dans le cadre et sa liste défile jusqu’au bout', () => {
-  const src = feuille('calepinage/56-coque-responsive.css')
-  const avecBandeau = regles(src).filter((r) => r.sel.startsWith('.cal-coque:has(.cal-coque-alertes:not([hidden]) > .cal-coque-alertes-contenu > :not(.sr-only)) .cdoc-ecran'))
-  const decl = (fin) => declarations(avecBandeau.find((r) => r.sel.endsWith(fin))?.corps ?? '')
-  for (const r of avecBandeau) assert.ok(src.slice(src.lastIndexOf('@media', src.indexOf(r.sel))).startsWith('@media (min-width: 1301px) {'), r.sel)
-  const hauteur = (alertes) => Number(Function(`return (${String(decl(' .cdoc-pret')['max-height'])
-    .replace(/^calc/, '').replace('100dvh', '900').replace(/var\(--cal-alertes-h, 0px\)/, alertes).replace(/px/g, '')})`)())
-  assert.equal(hauteur(68), 728)
-  assert.equal(hauteur(120), 676)
-  const liste = decl(' .cdoc-pret > .cdoc-groupes')
-  assert.equal(liste['overflow-y'], 'auto')
-  assert.equal(liste['min-height'], 'calc(22px + 3 * 46px)') // lot 54 : trois rangées entières, comme sans bandeau
-  assert.ok(px(liste['padding-bottom']) >= 8, 'marge basse sous le dernier point')
 })
 
 // Lot 54 (calepinage 1980) — à 1440 × 900 un refus LONG du devis (409 « onduleur », texte du serveur) est dans le pied de la carte,
@@ -552,7 +562,6 @@ test('ACAL1725 (lot 52) : avec un bandeau d’alerte, « Prêt à envoyer ? » t
 // Mutant : retirer la borne du refus déplié ou la hauteur mini de la liste ⇒ échec.
 test('lot 54 (1980) : à 900 px un refus long reste borné et la liste « Prêt à envoyer ? » garde trois rangées entières', () => {
   const docs = feuille('calepinage/55-etape-documents.css')
-  const calcPx = (v) => Number(Function(`return (${String(v).replace(/^calc/, '').replace(/px/g, '')})`)())
   const rangee = px(valeursFeuille(docs, '.cdoc-ligne')['min-height'])
   const replie = valeursFeuille(docs, '.cdoc-refus-detail')
   assert.deepEqual([replie['-webkit-line-clamp'], replie['line-clamp'], replie.overflow], ['2', '2', 'hidden'])
@@ -560,7 +569,7 @@ test('lot 54 (1980) : à 900 px un refus long reste borné et la liste « Prêt 
   assert.deepEqual([deplie['line-clamp'], deplie['overflow-y']], ['unset', 'auto'])
   const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
   const d = (sel) => Object.assign({}, ...dense.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
-  const mini = calcPx(d('.cdoc-ecran .cdoc-groupes')['min-height'])
+  const mini = 22 + 3 * rangee // lot 67 : trois rangées entières visibles dans la colonne au-dessus du pied collé (22 px de titre)
   assert.ok(mini >= 3 * rangee, `liste ${mini} px < trois rangées de ${rangee} px`)
   // Zone fixe au pire, refus DÉPLIÉ : en-tête (titre 30 + 3 + sous-titre ≈ 53), filet + marge du pied, bouton doré (52), encadré
   // (filet 2 + p-3 24 + libellé 16 + mt-1 4 + texte borné + « Réduire » + « Réessayer » 8 + 44). Constantes Tailwind nommées.
@@ -1015,7 +1024,7 @@ test('ACAL1312 : aucune règle @media dans les feuilles 50 à 55, toutes dans 56
 
 /* ACAL2093 — Tablette.dc.html : poignée de 28 × 64 px sur le bord gauche du panneau flottant, dans le bloc 640 à 1 279 px
    seulement (masquée ailleurs) ; replié, le panneau ne garde que sa poignée. Mutant : retirer la poignée du bloc. */
-test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette et n’existe pas ailleurs', () => {
+test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette, masquée ailleurs (sauf Expert au bureau, lot 67)', () => {
   const src = feuille('calepinage/56-coque-responsive.css')
   const sel = ".cal-coque .cal-tiroir-poignee[data-bord='gauche']"
   const tab = blocMedia(src, '@media (min-width: 640px) and (max-width: 1279px)')
@@ -1026,6 +1035,26 @@ test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette et n
   assert.deepEqual([poignee.width, poignee.height, poignee.left, poignee.display], ['28px', '64px', '-28px', 'flex'])
   const replie = declarations(tab.find((r) => r.sel === ".cal-coque .cal-panneau-etape[data-replie='1']:not([hidden])").corps)
   assert.equal(replie.width, '0')
+})
+
+/* Lot 67 (point 3) — en Expert au bureau (1 440 et 1 280 px) rien ne repliait le panneau d'étape : sa poignée du bord gauche
+   (PanneauEtape.jsx) restait `display: none` hors tablette. Expert : visible (≥ 24 px, zone de 44 px au doigt), le panneau se
+   replie sur elle ; Guidé : rien ne change (Main.dc.html ne la montre pas). Mutant : retirer le bloc Expert du bureau ⇒ échec. */
+test('lot 67 : en Expert au bureau la poignée du bord gauche replie et rouvre le panneau d’étape ; le Guidé ne la montre pas', () => {
+  const feuilles = ['calepinage/56-coque-responsive.css']
+  const pour = (largeur, mode, cible) => Object.assign({}, ...reglesALaTaille(feuilles, largeur, 900)
+    .filter((r) => r.sel.split(',').some((s) => [`.cal-coque ${cible}`, `.cal-coque[data-expert='${mode}'] ${cible}`].includes(s.trim())))
+    .map((r) => declarations(r.corps)))
+  for (const largeur of [1440, 1280]) {
+    const poignee = pour(largeur, '1', ".cal-tiroir-poignee[data-bord='gauche']")
+    assert.equal(poignee.display, 'flex', `${largeur} px : poignée Expert visible`)
+    assert.ok(px(poignee.width) >= 24 && px(poignee.height) >= 24, `${largeur} px : cible ${poignee.width} × ${poignee.height}`)
+    const zone = pour(largeur, '1', ".cal-tiroir-poignee[data-bord='gauche']::after").inset?.split(' ').map((v) => -parseFloat(v))
+    assert.ok(px(poignee.width) + (zone?.[3] ?? 0) >= 44, `${largeur} px : zone de toucher de 44 px`)
+    assert.equal(pour(largeur, '1', ".cal-panneau-etape[data-replie='1']:not([hidden])").width, '0', `${largeur} px : replié`)
+    assert.equal(pour(largeur, '1', ".cal-panneau-etape[data-replie='1'] > :not(.cal-tiroir-poignee)").display, 'none')
+    assert.equal(pour(largeur, '0', ".cal-tiroir-poignee[data-bord='gauche']").display, 'none', `${largeur} px : Guidé inchangé`)
+  }
 })
 
 /* ACAL1831 (lot 41) — les cotes restantes de l'écran Schéma, lues sur `docs/audits/l5-calepinage/maquettes-v2/Schema.dc.html`

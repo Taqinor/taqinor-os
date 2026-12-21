@@ -26,8 +26,8 @@ from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
 from .planche import (
-    GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE, TRAIT_MODULE,
-    TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
+    GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
+    TRAIT_MODULE, TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
     _cote_verticale, _fleche_nord_svg, _n, _polygone, _transformation,
     _verifier_absence_d_argent, pied_du_calepinage, texte_de_longueur,
 )
@@ -432,25 +432,68 @@ def _numeros_de_modules(modules_du_pan, vers_feuille, positions=None):
     return boites
 
 
-def _cote_hors_des_numeros(trace, lx, ly, milieu, demi, numeros):
+def _segment_dans_la_boite(a, b, boite):
+    x0, y0, x1, y1 = boite
+    if any(x0 < p[0] < x1 and y0 < p[1] < y1 for p in (a, b)):
+        return True
+    coins = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return any(_segments_se_croisent(a, b, coins[i], coins[(i + 1) % 4]) for i in range(4))
+
+
+def _libre(boite, boites=(), segments=(), polygones=()):
+    """L68 — vrai si la boîte d'un texte ne recoupe ni une boîte, ni un segment tracé, ni un polygone (module)."""
+    rectangle = [(boite[0], boite[1]), (boite[2], boite[1]), (boite[2], boite[3]), (boite[0], boite[3])]
+    return not (any(_boites_se_recoupent(boite, n) for n in boites)
+                or any(_segment_dans_la_boite(a, b, boite) for a, b in segments)
+                or any(_polygones_se_recoupent(rectangle, p) for p in polygones))
+
+
+#: L68 — au plus 30 mm de côté : une valeur déplacée reste lisible comme celle de SA cote.
+_FENETRE_LATERALE_MM = 30.0
+
+
+def _poses_essayees(vx, vy, demi, segments, polygones):
+    """L68 — les poses ``(cx, y)`` essayées pour la valeur d'une cote est/ouest, de la plus proche à la plus lointaine :
+    ``_DECALAGES_ESSAYES`` (plus haut / plus bas), puis, à chaque hauteur, juste à côté de chaque trait ou module de la
+    bande du texte, à ``_FENETRE_LATERALE_MM`` au plus (« 0,08 m » barré par le trait vertical de « 4,07 m »)."""
+    poses = [(vx, vy + dy) for dy in _DECALAGES_ESSAYES]
+    for dy in _DECALAGES_ESSAYES:
+        y0, y1 = vy + dy - 3.2, vy + dy
+        for forme in list(segments) + list(polygones):
+            xs, ys = [p[0] for p in forme], [p[1] for p in forme]
+            if min(ys) < y1 and y0 < max(ys):
+                poses += [(cx, vy + dy) for cx in (max(xs) + demi + 0.5, min(xs) - demi - 0.5)
+                          if 0.0 < abs(cx - vx) <= _FENETRE_LATERALE_MM]
+    return sorted(poses, key=lambda p: math.hypot(p[0] - vx, p[1] - vy))
+
+
+def _cote_hors_des_numeros(trace, lx, ly, milieu, demi, numeros, segments=(), polygones=(), traits=()):
     """Lot 11 — la valeur d'une cote est/ouest (centrée sur la cote, plus large qu'elle quand la marge est faible) et sa
-    lettre se posent hors des numéros de module : on essaie ``_DECALAGES_ESSAYES`` (même décalage pour les deux), la
-    lettre à droite puis à gauche de la valeur ; sans place libre, la pose d'origine est gardée."""
+    lettre se posent hors des numéros de module : on essaie ``_poses_essayees`` (même décalage vertical pour les deux),
+    la lettre à droite puis à gauche de la valeur ; sans place libre, la pose d'origine est gardée. L68 — la valeur ne
+    recoupe aucun trait tracé (``segments`` : rives, contours de zone, traits des autres cotes) ni un module
+    (``polygones``) ; la lettre, aucun trait d'une autre cote (``traits``)."""
     texte = re.search(r'<text x="([^"]*)" y="([^"]*)"([^>]*)>([^<]*)</text>', trace)
     vx, vy = float(texte.group(1)), float(texte.group(2))
     nombre = len(texte.group(4))
     largeur_lettre = 0.6 * 3.2
-    for dy in _DECALAGES_ESSAYES:
-        valeur = _boite_de_texte(vx, vy + dy, 3.2, nombre, 'middle')
-        for lettre_x in (lx, milieu - demi - 1.0 - largeur_lettre):
+    for cx, y in _poses_essayees(vx, vy, demi, segments, polygones):
+        valeur = _boite_de_texte(cx, y, 3.2, nombre, 'middle')
+        bord = FORMAT_A4_MM[0] if cx == vx else COLONNE_X_MM - 1.0  # L68 — jamais déplacée dans la légende
+        if valeur[0] < 1.0 or valeur[2] > bord or valeur[1] < 4.0 - 3.2 \
+                or not _libre(valeur, numeros, segments, polygones):
+            continue
+        premiere = lx if cx == vx else cx + demi + 1.0
+        for lettre_x in (premiere, cx - (milieu - vx) - demi - 1.0 - largeur_lettre):
             lettre_x = min(max(lettre_x, 1.0), FORMAT_A4_MM[0] - 4.0)
-            lettre = _boite_de_texte(lettre_x, ly + dy, 3.2, 1)
-            cadre = (valeur[0] >= 1.0 and valeur[1] >= 4.0 - 3.2 and lettre[1] >= 0.0 and lettre[3] <= FORMAT_A4_MM[1])
-            if cadre and not any(_boites_se_recoupent(b, n) for n in numeros for b in (valeur, lettre)):
-                if dy:
-                    trace = trace.replace('<text x="%s" y="%s"' % (texte.group(1), texte.group(2)),
-                                          '<text x="%s" y="%s"' % (texte.group(1), _n(vy + dy)), 1)
-                return trace, lettre_x, ly + dy
+            lettre = _boite_de_texte(lettre_x, ly + y - vy, 3.2, 1)
+            cadre = lettre[1] >= 0.0 and lettre[3] <= FORMAT_A4_MM[1]
+            if cadre and _libre(lettre, numeros, traits):
+                if (cx, y) != (vx, vy):
+                    trace = trace.replace(
+                        '<text x="%s" y="%s"' % (texte.group(1), texte.group(2)),
+                        '<text x="%s" y="%s"' % (texte.group(1) if cx == vx else _n(cx), _n(y)), 1)
+                return trace, lettre_x, ly + y - vy
     return trace, lx, ly
 
 
@@ -458,10 +501,10 @@ def _cote_hors_des_numeros(trace, lx, ly, milieu, demi, numeros):
 _DECALAGES_LATERAUX = (0.0, -5.0, 5.0, -10.0, 10.0, -15.0, 15.0)
 
 
-def _cote_verticale_hors_des_numeros(trace, lx, ly, numeros):
+def _cote_verticale_hors_des_numeros(trace, lx, ly, numeros, segments=(), polygones=(), traits=()):
     """Lot 11 — le texte tourné d'une cote nord / sud, plus long que la cote quand la marge est faible, passait sur le
     numéro d'un module : on essaie ``_DECALAGES_LATERAUX`` (même décalage pour le texte et la lettre) ; sans place
-    libre, la pose d'origine est gardée."""
+    libre, la pose d'origine est gardée. L68 — mêmes obstacles que ``_cote_hors_des_numeros``."""
     texte = re.search(
         r'<text x="([^"]*)" y="([^"]*)"([^>]*)transform="rotate\(-90 ([^ ]*) ([^)]*)\)">([^<]*)</text>',
         trace)
@@ -472,7 +515,7 @@ def _cote_verticale_hors_des_numeros(trace, lx, ly, numeros):
     for dx in _DECALAGES_LATERAUX:
         valeur = (vx + dx - 3.2, vy - demi_long, vx + dx, vy + demi_long)
         lettre = _boite_de_texte(min(max(lx + dx, 1.0), FORMAT_A4_MM[0] - 4.0), ly, 3.2, 1)
-        if valeur[0] >= 1.0 and not any(_boites_se_recoupent(b, n) for n in numeros for b in (valeur, lettre)):
+        if valeur[0] >= 1.0 and _libre(valeur, numeros, segments, polygones) and _libre(lettre, numeros, traits):
             if dx:
                 trace = trace.replace('<text x="%s" y="%s"' % (texte.group(1), texte.group(2)),
                                       '<text x="%s" y="%s"' % (_n(vx + dx), texte.group(2)), 1)
@@ -516,9 +559,30 @@ def _boites_des_textes(trace):
     return boites
 
 
-def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
+def _traits_de_cote(trace):
+    """L68 — les segments ``((x1, y1), (x2, y2))`` des lignes d'une cote ; une ligne de longueur nulle n'en a pas."""
+    segments = []
+    for m in re.finditer(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"', trace):
+        x1, y1, x2, y2 = (float(v) for v in m.groups())
+        if (x1, y1) != (x2, y2):
+            segments.append(((x1, y1), (x2, y2)))
+    return segments
+
+
+def _cotes_dessinees(distances, zones, vers_feuille, numeros=(), rives=(), modules=()):
     """Les cotes de rive (lettre + valeur) et les cotes d'emprise des zones. ``numeros`` : les boîtes des numéros de
-    module, que ni la valeur d'une cote est/ouest ni sa lettre ne recouvrent."""
+    module, que ni la valeur d'une cote est/ouest ni sa lettre ne recouvrent ; ``rives`` : les rives du pan
+    (segments) ; ``modules`` : les polygones des modules (feuille). L68 — une valeur ne recoupe aucun trait tracé."""
+    contours = []
+    for zone in zones:
+        coins = [vers_feuille(p) for p in zone['points']]
+        contours += list(zip(coins, coins[1:] + coins[:1]))
+    return _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, list(rives) + contours, list(modules))
+
+
+def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, modules):
+    """Le corps de ``_cotes_dessinees`` : ``fixes`` (rives et contours de zone) et ``modules`` sont des obstacles
+    pour les valeurs."""
     morceaux, des_zones = [], []
     for zone in zones:
         xs = [p[0] for p in zone['points']]
@@ -529,10 +593,17 @@ def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
     # ACAL1935 — les boîtes des textes déjà posés (cotes des zones, puis valeurs et lettres de rive) : des obstacles
     # pour la cote suivante (la lettre « S » recoupait le « m » de « 1,49 m », cote d'une zone collée aux rives).
     posees = [b for trace in des_zones for b in _boites_des_textes(trace)]
+    # L68 — les traits de toutes les cotes (posés avant tout texte, jamais déplacés) : la valeur d'une cote ne se pose
+    # pas sur le trait d'une AUTRE (« 0,08 m » barré par le trait vertical de « 4,07 m »).
+    traces = {cote: (_cote_horizontale(m['depart'][0], m['arrivee'][0], m['depart'][1], vers_feuille) if cote in 'EO'
+                     else _cote_verticale(m['depart'][1], m['arrivee'][1], m['depart'][0], vers_feuille))
+              for cote, m in distances.items()}
+    traits = {cote: _traits_de_cote(trace) for cote, trace in traces.items()}
+    traits[None] = [b for trace in des_zones for b in _traits_de_cote(trace)]
     for cote, mesure in distances.items():
         (x0, y0), (x1, y1) = mesure['depart'], mesure['arrivee']
-        trace = (_cote_horizontale(x0, x1, y0, vers_feuille) if cote in 'EO'
-                 else _cote_verticale(y0, y1, x0, vers_feuille))
+        trace = traces[cote]
+        autres = [t for autre, segments in traits.items() if autre != cote for t in segments]
         # ACAL1712 — la lettre se pose au bout de SA cote (côté rive), décalée
         # vers l'extérieur, et reste dans la feuille : quatre cotes nulles au même
         # sommet ne s'empilent plus au coin haut-gauche (x = −2 mesuré).
@@ -562,10 +633,11 @@ def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
         lx = min(max(lx, 1.0), FORMAT_A4_MM[0] - 4.0)
         ly = min(max(ly, 4.0), FORMAT_A4_MM[1] - 1.0)
         obstacles = list(numeros) + posees
-        if cote in 'EO' and obstacles:
-            trace, lx, ly = _cote_hors_des_numeros(trace, lx, ly, milieu, demi, obstacles)
-        elif obstacles:
-            trace, lx = _cote_verticale_hors_des_numeros(trace, lx, ly, obstacles)
+        if cote in 'EO':
+            trace, lx, ly = _cote_hors_des_numeros(trace, lx, ly, milieu, demi, obstacles, fixes + autres, modules,
+                                                   autres)
+        else:
+            trace, lx = _cote_verticale_hors_des_numeros(trace, lx, ly, obstacles, fixes + autres, modules, autres)
         posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
         morceaux.append('<g data-cote="%s">%s<text x="%s" y="%s" '
                         'font-size="3.2" font-weight="bold" fill="%s">%s'
@@ -772,8 +844,11 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
     ]
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
     corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
+    contour = [vers_feuille(p) for p in pan['points']]
     corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
-                              _numeros_de_modules(modules_du_pan, vers_feuille, positions))
+                              _numeros_de_modules(modules_du_pan, vers_feuille, positions),
+                              list(zip(contour, contour[1:] + contour[:1])),
+                              [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']])
     for chaine in chaines:
         corps += _reperes_de_chaine(chaine, vers_feuille)
     # ACAL1719 — les numéros APRÈS les flèches (et leur fond) : aucune flèche, la leur ou celle d'une autre chaîne,

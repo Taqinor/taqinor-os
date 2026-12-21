@@ -21,6 +21,9 @@ le dit (``ecarts`` champ ``rattacher_devis``) au lieu d'annoncer la composition 
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 #: Les deux rôles désignables à l'étape Électrique (clés de l'entrée stockée).
 ROLES_DESIGNES = (('module_produit', 'module', 'Le module'), ('onduleur_produit', 'onduleur', "L'onduleur"))
 #: Les codes de supposition de la conception qui écartent une désignation (relecture E6 B2).
@@ -307,6 +310,52 @@ def _apercu_de_l_etape(calepinage, stockee):
     return _caviarder(*_apercu_complet(calepinage, None))
 
 
+#: Rejeu 33 — posé pendant que la composition du devis DÉCIDE son onduleur (pose câblée, onduleur repris jugé,
+#: génération, aperçu) : ce calcul ne lit jamais l'onduleur du devis qu'il est en train de choisir.
+_ONDULEUR_EN_DECISION = ContextVar('onduleur_en_decision', default=False)
+
+
+@contextmanager
+def sans_onduleur_du_devis():
+    """Rejeu 33 — le calcul qui décide l'onduleur du devis (décorateur ou ``with``) lit le matériel comme
+    avant : :func:`onduleur_du_devis` y rend ``None``."""
+    jeton = _ONDULEUR_EN_DECISION.set(True)
+    try:
+        yield
+    finally:
+        _ONDULEUR_EN_DECISION.reset(jeton)
+
+
+def onduleur_du_devis(calepinage):
+    """Rejeu 33 (fondateur : UN onduleur par calepinage, celui que le devis prendra, PARTOUT) — l'identifiant
+    de l'onduleur que « Générer le devis » prendrait, lu sur la composition à blanc de l'aperçu
+    (:func:`_apercu_complet`, ``source: composition``) quand elle n'en prend qu'UN ; sinon ``None`` (le calcul
+    garde la conception) : onduleur désigné à la main (il garde la main, le devis le prend), brouillon déjà
+    rendu (ses lignes, R29 f), devis lié, refus, deux options aux onduleurs différents, ou pendant la décision
+    elle-même (:func:`sans_onduleur_du_devis`), calepinage sans société (copie en mémoire). Lecture seule ;
+    gardé sur l'instance tant que la pose, l'entrée et le lead ne changent pas."""
+    import json
+
+    from .electrique import entree_stockee
+    from .variantes import onduleur_designe_a_la_main
+
+    if _ONDULEUR_EN_DECISION.get() or getattr(calepinage, 'pk', None) is None \
+            or getattr(calepinage, 'company_id', None) is None or onduleur_designe_a_la_main(calepinage) \
+            or getattr(calepinage, 'devis_id', None):  # lié : rendu ou refusé, jamais composé (_ordre_de_generation)
+        return None
+    cle = json.dumps([getattr(calepinage, 'roof_layout', None), entree_stockee(calepinage),
+                      getattr(calepinage, 'lead_id', None)], sort_keys=True, default=str)
+    garde = calepinage.__dict__.get('_onduleur_du_devis')
+    if garde is not None and garde[0] == cle:
+        return garde[1]
+    reponse, _issue = _apercu_complet(calepinage, None, ids=True)
+    pris = ({o.get('onduleur_produit') for o in reponse['options']}
+            if reponse.get('source') == 'composition' else set())
+    pris = pris.pop() if len(pris) == 1 and None not in pris else None
+    calepinage.__dict__['_onduleur_du_devis'] = (cle, pris)
+    return pris
+
+
 def _onduleur_non_repris_servi(calepinage, stockee, reponse=False):
     """ACAL2052 — la clé ``onduleur_non_repris`` de ``GET entree-electrique/`` : ``[{option, libelle, note,
     refuse}]``, les notes de :func:`_noter_onduleurs` que l'aperçu du devis sert, relues à chaque GET (jamais un
@@ -322,7 +371,8 @@ def _onduleur_provenance(calepinage, materiel, reponse):
     """Rejeu 31 — d'où vient l'onduleur de la carte, dit comme le devis le dit : ``{produit_id, designation, mot}``
     ou ``None``. Repris de l'original et servi ⇒ :data:`MOT_ONDULEUR_REPRIS` (jamais « choisi à la main ») ;
     repris écarté, rien de désigné, et l'aperçu ne prend QU'UN onduleur ⇒ celui-là, :data:`MOT_ONDULEUR_CATALOGUE`
-    (deux options aux onduleurs différents : ``None``). Lecture seule : rien n'est désigné."""
+    (deux options aux onduleurs différents : ``None``) — rejeu 33 : la carte le sert alors aussi
+    (``equipements.materiel_retenu``), le mot reste. Lecture seule : rien n'est désigné."""
     from .variantes import onduleur_non_repris_valide, onduleur_repris_valide
 
     resultat, servi = getattr(calepinage, 'resultat', None), (materiel or {}).get('onduleur') or {}
@@ -331,9 +381,11 @@ def _onduleur_provenance(calepinage, materiel, reponse):
         if repris and str(repris.get('onduleur_produit')) == str(servi['produit_id']):
             return {'produit_id': servi['produit_id'], 'designation': servi.get('designation'),
                     'mot': MOT_ONDULEUR_REPRIS}
-        return None
+        if servi.get('provenance') == 'explicite':
+            return None
     pris = {o['onduleur'] for o in (reponse or {}).get('options') or () if o.get('onduleur')}
-    if onduleur_non_repris_valide(resultat) is None or len(pris) != 1:
+    if onduleur_non_repris_valide(resultat) is None or len(pris) != 1 or (
+            servi and servi.get('designation') not in pris):
         return None
     return {'produit_id': None, 'designation': pris.pop(), 'mot': MOT_ONDULEUR_CATALOGUE}
 
@@ -455,7 +507,8 @@ def apercu_materiel_du_devis(calepinage, surfaces=None, *, lit_les_devis=True):
     return reponse if lit_les_devis else _caviarder(reponse, issue)
 
 
-def _apercu_complet(calepinage, surfaces):
+@sans_onduleur_du_devis()  # rejeu 33 : la composition décide l'onduleur, elle ne le relit pas
+def _apercu_complet(calepinage, surfaces, *, ids=False):
     """``({options, ecarts, refus, source, reference}, issue)`` : par option, le module et l'onduleur que
     « Générer le devis » porterait, les désignations électriques qu'il ne portera pas (phrase et
     raison) ; ``refus`` = la phrase de la composition (ou de l'absence de toit, ou de la sélection
@@ -503,6 +556,8 @@ def _apercu_complet(calepinage, surfaces):
         return {'options': [], 'ecarts': [], 'refus': getattr(refus, 'message', None) or str(refus),
                 'source': None, 'reference': None}, issue
     options = _materiel_par_option(specs)
+    if ids:  # rejeu 33 : :func:`onduleur_du_devis` ne lit que l'onduleur pris (ni écarts, ni notes, ni raisons)
+        return {'options': options, 'source': source}, issue
     sous_la_regle = source == 'brouillon_existant' and _suit_les_designations(retenu)
     ecarts = (_ecarts(calepinage, options, journal.get('onduleur_designe'), brouillon=source == 'brouillon_existant',
                       sous_la_regle=sous_la_regle, layout=layout)

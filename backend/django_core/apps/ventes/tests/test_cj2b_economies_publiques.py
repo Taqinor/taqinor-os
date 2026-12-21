@@ -20,6 +20,7 @@ PhysiqueDuMoteurTest`` : Casablanca est dans la table de référence PVGIS,
 aucun accès réseau n'est nécessaire.
 """
 import json
+import re
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -452,5 +453,9 @@ class LBackQuatreClesPubliquesTests(_CJ2bBase):
 
         payload = self._payload(link)
         blob = json.dumps(payload)
-        for interdit in ('prix_achat', 'marge', 'revendeur', '8888'):
+        for interdit in ('prix_achat', 'marge', 'revendeur'):
             self.assertNotIn(interdit, blob, interdit)
+        # Le prix d'achat comme NOMBRE (jamais une suite de chiffres d'une
+        # empreinte hexadécimale datée, qui peut contenir « 8888 »).
+        self.assertIsNone(re.search(r'(?<![0-9a-f])8888(?![0-9a-f])', blob),
+                          '8888')
