@@ -199,6 +199,8 @@ import {
   resolveConditions,
   resolveNoteClient,
   promptConfirmationEmail,
+  batteryBlockState,
+  BATTERY_SIM_INDISPONIBLE,
 } from '../../lib/proposition';
 import {
   renderYearCurve,
@@ -240,6 +242,7 @@ import {
   HOURS_PER_DAY,
   readFicheBatterie,
   batterySimParamsFromFiche,
+  sliderSelfConsumptionPct,
 } from '../../lib/batterySim';
 import { renderProposalChart, resolveSeries } from '../../lib/proposalChart';
 // PV80 — logique PURE de la refonte : route catch-all (token = dernier segment)
@@ -1188,7 +1191,6 @@ const batterySimPossible = batterySimEligible && offerBattery.present
 const showBatterySim = batterySimPossible && batteryCoverage !== null;
 // R4 (lot 69) — bloc attendu mais couverture absente (bilan du calepinage
 // illisible) : une phrase simple à la place, jamais un trou silencieux.
-const batteryCoverageAbsente = batterySimPossible && batteryCoverage === null;
 // Silhouettes horaires (mode courant, variante NORMALE) — passées au client pour un
 // recalcul 100 % local au curseur (aucun re-fetch). Rendu serveur INCHANGÉ : toujours
 // la variante 'normal' ; l'hydratation (script client) prend le relais pour recalculer
@@ -1252,6 +1254,21 @@ const batteryInitial = showBatterySim && batterySimParams.ok && batteryReadingIn
     })
   : null;
 const coverageBandsInitial = batteryReadingInitial?.bands ?? null;
+// D-ACAL-311 — « Autoconsommation » du curseur : au compteur quand l'étude lit le
+// calepinage (un cran du calepinage est servi), définition du moteur sinon.
+const batteryAuCompteur = !!batteryCoverage?.pas.some((p) => p.source === 'calepinage');
+const batterySliderAutoconsoInitial = batteryInitial && batterySimParams.ok
+  ? sliderSelfConsumptionPct(batteryInitial, batterySimParams.oneWayEfficiency, batteryAuCompteur)
+  : null;
+// R4 — le bloc est ATTENDU quand le devis porte une batterie simulable ; il est
+// AFFICHABLE quand sa couverture est lue. Attendu sans être affichable : la phrase
+// (#battery-sim-indisponible) le dit, jamais un bloc qui disparaît en silence. Elle
+// n'est pas un calque : elle ne porte pas data-prod-layer, apply() ne la cache pas.
+const batteryBlocState = batteryBlockState({
+  attendu: batterySimPossible,
+  affichable: showBatterySim && !!batteryInitial,
+  omissionNommee: !!batterySimOmissionMotif,
+});
 // UNE SEULE SOURCE POUR TOUTE LA LIGNE (correction du 26/08/2026). Le dessin,
 // les trois kWh de la journée type ET le taux de couverture viennent TOUS du
 // moteur, ou TOUS du simulateur client — jamais un mélange : un graphe servi
@@ -3913,8 +3930,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             {batterySimOmissionMotif && (
               <p class="v2-body text-sm text-lune-soft" id="battery-sim-omission">{batterySimOmissionMotif}</p>
             )}
-            {batteryCoverageAbsente && (
-              <p class="v2-body text-sm text-lune-soft" id="battery-sim-indisponible" data-prod-layer="battery" hidden={!prodLayers.battery} data-i18n data-fr="Le détail heure par heure de la batterie n’est pas disponible pour ce devis." data-en="The hour-by-hour battery detail is not available for this quote." data-ar="تفاصيل البطارية ساعة بساعة غير متوفرة لهذا العرض.">Le détail heure par heure de la batterie n’est pas disponible pour ce devis.</p>
+            {batteryBlocState === 'indisponible' && (
+              <p class="v2-body text-sm text-lune-soft" id="battery-sim-indisponible" data-i18n data-fr={BATTERY_SIM_INDISPONIBLE.fr} data-en={BATTERY_SIM_INDISPONIBLE.en} data-ar={BATTERY_SIM_INDISPONIBLE.ar}>{BATTERY_SIM_INDISPONIBLE.fr}</p>
             )}
             {showBatterySim && batteryInitial && (
               <details class="prop-fold" data-prod-layer="battery" hidden={!prodLayers.battery}>
@@ -4068,7 +4085,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                 <div>
                   <p class="text-2xl font-bold text-brass-300" id="battery-sim-selfconso" dir="ltr">{batteryAnnualInitial
                     ? (batteryReadingInitial?.autoconsommationPct != null ? formatPercent(batteryReadingInitial.autoconsommationPct, 0) : '—')
-                    : formatPercent(batteryInitial.selfConsumptionPct, 0)}</p>
+                    : (batterySliderAutoconsoInitial !== null ? formatPercent(batterySliderAutoconsoInitial, 0) : '—')}</p>
                   <p class="text-xs text-lune-soft" data-i18n data-fr="Autoconsommation" data-en="Self-consumption" data-ar="الاستهلاك الذاتي">Autoconsommation</p>
                   <p class="text-[11px] text-lune-faint" data-i18n data-fr="du solaire produit, gardé chez vous" data-en="of the solar you produce, kept at home" data-ar="من الطاقة الشمسية المنتَجة، تبقى في منزلك">du solaire produit, gardé chez vous</p>
                 </div>
@@ -9333,7 +9350,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   // WJ120 — moteur du simulateur batterie (PUR) importé ES pour un recalcul 100 %
   // local au curseur (aucun re-fetch). Regroupé dans CE script (cf. note WJ34/WJ53
   // ci-dessous) ; batterySim n'a aucune dépendance runtime lourde.
-  import { simulateBattery, renderBatterySplitSvg, HOURS_PER_DAY } from '../../lib/batterySim';
+  import { simulateBattery, renderBatterySplitSvg, HOURS_PER_DAY, sliderSelfConsumptionPct } from '../../lib/batterySim';
   // PACT-battery (2026-08-15) — MÊME fonction pure que le rendu serveur initial
   // (voir l'astro plus haut, `batteryConsShape`) : reconstruit la silhouette de
   // consommation pour la variante active des onglets Standard/Été/Ramadan, sans
@@ -10618,11 +10635,15 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       const simule = hypothese ? res : null;
       lastHourly = bandes ?? (simule ? simule.hourly : null);
       const dash = '—';
+      // D-ACAL-311 — « Autoconsommation » au COMPTEUR (÷ solaire livré), comme
+      // les cartes, profils, PDF et ERP ; jamais le taux ÷ production brute.
+      const meterAutoconso = sliderSelfConsumptionPct(
+        res, etaFiche, !!cfg.couverture?.pas.some((p) => p.annee));
       showDayLabel(!!annee);
       setText('battery-sim-units', String(n));
       setText('battery-sim-selfconso', annee
         ? (annee.autoconsoPct != null ? fmtPct(annee.autoconsoPct) : dash)
-        : (bandes || simule ? fmtPct(res.selfConsumptionPct) : dash));
+        : (bandes || simule ? (meterAutoconso != null ? fmtPct(meterAutoconso) : dash) : dash));
       setText('battery-sim-selfsuff', annee ? fmtPct(annee.couverturePct)
         : bandes ? fmtPct(bandes.couverturePct)
           : simule ? fmtPct(simule.selfSufficiencyPct) : dash);

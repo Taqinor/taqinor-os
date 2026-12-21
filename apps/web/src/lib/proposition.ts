@@ -4871,6 +4871,31 @@ export function batteryReadingAt(
   };
 }
 
+/**
+ * R4 (lot 69, D-ACAL-311) — « bloc attendu » ≠ « bloc affichable ».
+ * * `aucun`      : le devis ne porte pas de batterie (ou la fiche omet déjà son
+ *                 rendement, phrase propre) : rien à dire ;
+ * * `indisponible` : le devis A une batterie mais sa simulation ne peut pas être lue
+ *                 (couverture absente, cran du devis illisible) : UNE phrase simple ;
+ * * `bloc`       : la simulation est lue, le bloc s'affiche, pas de phrase.
+ * Aucun chiffre n'est inventé : la phrase ne promet rien.
+ */
+export type BatteryBlockState = 'aucun' | 'indisponible' | 'bloc';
+
+export function batteryBlockState(input: {
+  attendu: boolean; affichable: boolean; omissionNommee?: boolean;
+}): BatteryBlockState {
+  if (!input.attendu) return 'aucun';
+  if (input.affichable) return 'bloc';
+  return input.omissionNommee ? 'aucun' : 'indisponible';
+}
+
+export const BATTERY_SIM_INDISPONIBLE: Readonly<Record<'fr' | 'en' | 'ar', string>> = {
+  fr: 'La simulation de la batterie n’est pas disponible pour ce devis.',
+  en: 'The battery simulation is not available for this quote.',
+  ar: 'محاكاة البطارية غير متوفرة لهذا العرض.',
+};
+
 /** Le repère « autonomie complète » : jour + nuit, et son honnêteté. */
 export interface BatteryFullAutonomy {
   nbPacks: number;

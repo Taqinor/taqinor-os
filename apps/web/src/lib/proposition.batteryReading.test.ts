@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { batteryCoverageInfo, batteryReadingAt } from './proposition';
+import {
+  batteryCoverageInfo, batteryReadingAt, batteryBlockState, BATTERY_SIM_INDISPONIBLE,
+} from './proposition';
 
 const jour = (pct: number) => ({
   direct_kwh: Array(24).fill(0.5), batterie_kwh: Array(24).fill(0.25), reseau_kwh: Array(24).fill(0.25),
@@ -56,5 +58,33 @@ describe('D-ACAL-311 — lecture servie du curseur batterie', () => {
     expect(batteryReadingAt(sansJourMoyen, 2, '7')).toBeNull();
     expect(batteryReadingAt(sansJourMoyen, 1, '1')).toBeNull();
     expect(batteryReadingAt(null, 1, '7')).toBeNull();
+  });
+});
+
+describe('R4 — la phrase « simulation indisponible » (bloc attendu ≠ bloc affichable)', () => {
+  it('devis avec batterie, couverture nulle : phrase, pas de bloc', () => {
+    expect(batteryBlockState({ attendu: true, affichable: false })).toBe('indisponible');
+  });
+  it('devis avec batterie, couverture lue : bloc, pas de phrase', () => {
+    expect(batteryBlockState({ attendu: true, affichable: true })).toBe('bloc');
+  });
+  it('devis sans batterie : ni bloc ni phrase', () => {
+    expect(batteryBlockState({ attendu: false, affichable: false })).toBe('aucun');
+    expect(batteryBlockState({ attendu: false, affichable: true })).toBe('aucun');
+  });
+  it('fiche muette : son omission nommée suffit, pas de seconde phrase', () => {
+    expect(batteryBlockState({ attendu: true, affichable: false, omissionNommee: true })).toBe('aucun');
+  });
+  it('cran du devis illisible : la couverture existe mais pas la lecture, la phrase le dit', () => {
+    const sansJourMoyen = info({ source: 'calepinage', couverture_pct: 71.3, jours_types: {} });
+    const lecture = sansJourMoyen ? batteryReadingAt(sansJourMoyen, 2, '7') : null;
+    expect(lecture).toBeNull();
+    expect(batteryBlockState({ attendu: true, affichable: lecture !== null })).toBe('indisponible');
+  });
+  it('la phrase existe dans les trois langues, sans chiffre ni promesse', () => {
+    for (const l of ['fr', 'en', 'ar'] as const) {
+      expect(BATTERY_SIM_INDISPONIBLE[l].length).toBeGreaterThan(10);
+      expect(BATTERY_SIM_INDISPONIBLE[l]).not.toMatch(/\d/);
+    }
   });
 });
