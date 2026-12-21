@@ -6,6 +6,7 @@ import { panParDefaut, zonesDuDocument } from '../SaisiePente.helpers'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from '../capteursTelephone'
 import { messageRefus, refusServeur } from '../commun/refusServeur'
 import { lireConflit } from '../conflitEcriture'
+import { makeOpId } from '../../../lib/offlineOutbox'
 import { Icone } from '../atelier/coque/primitives'
 import { RefusDeDroit } from '../../../ui/Forbidden'
 import { PlanDessus } from '../client/partiesClient'
@@ -339,6 +340,7 @@ export default function ReleveVisite() {
 
   /* Au retour du réseau, un document illisible (écran ouvert hors ligne) est relu : le pan en attente pourra partir. */
   const etaitEnLigne = useRef(enLigne)
+  const cleReleve = useRef(null) // { cle, empreinte } : la clé d'idempotence du relevé à créer, voir `terminer`
   useEffect(() => {
     if (enLigne && !etaitEnLigne.current && doc.etat === 'erreur') doc.recharger()
     etaitEnLigne.current = enLigne
@@ -371,8 +373,14 @@ export default function ReleveVisite() {
     const sansPanPourAzimut = azimutTape !== null && !zone
     /* Sans réseau (ou coupure en route) : le relevé reste sur le téléphone, dans la file, et le DIT en vue ; la pente et
        l'orientation tapées sont gardées AVEC lui et repartent au retour du réseau (T4-U4-020). */
+    /* La clé d'idempotence du relevé à CRÉER est choisie AVANT le premier envoi en ligne et gardée tant que le corps ne
+       change pas : si la réponse se perd, le relevé passe en file avec CETTE clé (son `client_op_id`), et le rejeu — ou un
+       second « Terminer » — rend le relevé déjà créé au lieu d'en créer un second. Un corps modifié prend une clé neuve. */
+    const empreinte = JSON.stringify(corps)
+    if (!releve.id && cleReleve.current?.empreinte !== empreinte) cleReleve.current = { cle: makeOpId(), empreinte }
+    const cle = releve.id ? null : cleReleve.current.cle
     const garderSurLeTelephone = async () => {
-      await fileReleve.garder(corps, releve.id)
+      await fileReleve.garder(corps, releve.id, cle)
       const champsPan = champsDuPan(pente && !pente.enregistree ? pente : null, azimutTape)
       const aGarder = Object.keys(champsPan).length > 0
       if (aGarder) { brouillons.garderPan({ zoneId: zone?.id ?? null, champs: champsPan }); setPanRefuse(false); conflitsPan.current = 0 }
@@ -387,7 +395,8 @@ export default function ReleveVisite() {
       if (panAEcrire) await enregistrerPan(penteAEcrire, azimutAEcrire ? azimutTape : null)
       const res = await (releve.id
         ? calepinageApi.calepinages.corrigerReleve(id, releve.id, corps)
-        : calepinageApi.calepinages.enregistrerReleve(id, corps))
+        : calepinageApi.calepinages.enregistrerReleve(id, corps, { idempotencyKey: cle }))
+      cleReleve.current = null // relevé pris : le suivant aura sa propre clé
       if (fileReleve.enAttente) await fileReleve.oublier() // l'envoi en ligne a réussi : la copie gardée ne repart pas
       if (!sansPanPourAzimut) brouillons.oublier() // le serveur a tout pris : le brouillon est rendu
       else brouillons.oublier([LONGUEUR, LARGEUR, 'pente', 'boussole', 'notes'])
