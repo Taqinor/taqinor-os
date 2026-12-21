@@ -513,7 +513,14 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     from apps.ventes.horaire.productible_pose import CLE_BASE_ENVOI, base_a_ranger_a_l_envoi
     base_envoi = base_a_ranger_a_l_envoi(devis)
     # ACAL2148 (D-ACAL-311) — le bilan batterie du calepinage que le brouillon imprime.
-    from apps.ventes.horaire.batterie_servie import CLE_BATTERIE_ENVOI, bilan_a_ranger_a_l_envoi
+    # Reprise lot 69 (point 4) : un bilan périmé n'est ni imprimé ni rangé — l'étude est
+    # d'abord recalculée sur le calepinage d'aujourd'hui, puis relue (re-contrôlée au rangement).
+    from apps.ventes.horaire.batterie_servie import (
+        CLE_BATTERIE_ENVOI, batterie_servie_a_jour, bilan_a_ranger_a_l_envoi)
+    bloc_etude = (devis.etude_params or {}).get('etude_horaire')
+    if isinstance(bloc_etude, dict) and not batterie_servie_a_jour(devis, bloc_etude):
+        from apps.ventes.domain.etudes import rafraichir_etude_horaire_devis
+        rafraichir_etude_horaire_devis(devis, force=True)
     batterie_envoi = bilan_a_ranger_a_l_envoi(devis)
     champs = ['date_envoi']
     if statut is not None:

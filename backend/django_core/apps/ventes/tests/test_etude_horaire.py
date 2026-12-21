@@ -2328,3 +2328,27 @@ class BatterieCalculUniqueTest(SimpleTestCase):
         self.assertIn(f'Plus grand écart : {ecart_pt:.2f} pt (DEV-TEST-1) ; {ecart_mad:+.0f} MAD/an (DEV-TEST-1).',
                       texte)
         self.assertNotIn(BS.CLE_BLOC, devis.etude_params['etude_horaire'])
+
+    def test_bloc_perime_quand_le_bilan_du_calepinage_bouge(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain.etudes import _bloc_horaire_deja_a_jour
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc, servi, _ = self._cas('surdimensionnee')
+        brouillon = SimpleNamespace(pk=11, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={})
+        with mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            aligne = dict(BS.batterie_unique(brouillon, bloc), kwc=6.0, _empreinte_entrees='E')
+        brouillon.etude_params = {'etude_horaire': aligne}
+        with mock.patch('apps.ventes.domain.entrees.empreinte_entrees_du_devis', return_value='E'), \
+                mock.patch('apps.ventes.horaire.batterie_lignes.capacite_batterie_du_devis', return_value=30.0):
+            with mock.patch(self.PATCH_SERVI, return_value=servi):
+                self.assertTrue(_bloc_horaire_deja_a_jour(brouillon, 6.0))
+            with mock.patch(self.PATCH_SERVI, return_value=dict(servi, perime=True)):
+                self.assertFalse(_bloc_horaire_deja_a_jour(brouillon, 6.0))
+            # Un brouillon d'avant la reprise (ni trace ni refus) : recalculé une fois.
+            brouillon.etude_params = {'etude_horaire': dict(bloc, kwc=6.0, _empreinte_entrees='E')}
+            with mock.patch(self.PATCH_SERVI, return_value=servi):
+                self.assertFalse(_bloc_horaire_deja_a_jour(brouillon, 6.0))

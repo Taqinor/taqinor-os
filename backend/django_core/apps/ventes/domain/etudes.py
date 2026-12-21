@@ -178,6 +178,12 @@ def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
         empreinte = empreinte_entrees_du_devis(devis)
         if not empreinte or bloc.get('_empreinte_entrees') != empreinte:
             return False
+        # ACAL2148 (reprise lot 69, point 4) — la batterie du calepinage fait partie des
+        # entrées : un brouillon dont le bilan lu (ou refusé) n'est plus celui du
+        # calepinage est périmé, jamais imprimé tel quel.
+        from apps.ventes.horaire.batterie_servie import batterie_servie_a_jour
+        if not batterie_servie_a_jour(devis, bloc):
+            return False
         return True
     except Exception:  # noqa: BLE001 — au moindre doute, on recalcule (D-ENF22-BLE001)
         logger.warning("etudes._bloc_horaire_deja_a_jour : erreur ignorée (mode dégradé)", exc_info=True)
