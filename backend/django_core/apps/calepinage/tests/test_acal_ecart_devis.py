@@ -864,3 +864,84 @@ class ListeDesDevisCasCTest(SimpleTestCase):
                   'result': {'panels': 22, 'kwc': 12.1}}
         ligne = ligne_c({'devis': 7}, layout)
         self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste']), ('C', 12.1, 6.6))
+
+
+class GardeProductionNulleTest(SimpleTestCase):
+    """Lot 70 (garde de récursion de ``selectors_devis.production_nulle_du_calepinage``) — servir le résultat relit la
+    conception, qui relit la production nulle (``ventes/selectors_conception.py:139`` → ``:121`` →
+    ``ventes/conception/porte_calepinage.py:501-503``). La boucle est montée ici : ``resultat_servi`` rappelle
+    ``production_nulle_du_calepinage`` du MÊME calepinage. Sans la garde : RecursionError. Pur : aucune base."""
+
+    RAISON = 'Onduleur trop petit pour le champ'
+    SERVI = {'production': {'total': {'p50_kwh': 0}},
+             'electrique': {'verdicts': [{'conforme': False, 'raison': 'Onduleur trop petit pour le champ'}]}}
+
+    def _calepinage(self, pk=7):
+        return SimpleNamespace(pk=pk, company_id=1, company=SimpleNamespace(pk=1),
+                               resultat={'production': {'total': {'p50_kwh': 0}}}, roof_layout=None)
+
+    def _servi_qui_relit_la_production_nulle(self, appels, relus):
+        from apps.calepinage.selectors_devis import production_nulle_du_calepinage
+
+        def servi(calepinage, variante=None):
+            appels.append(calepinage.pk)
+            relus.append(production_nulle_du_calepinage(calepinage))  # la lecture de la conception
+            return copy.deepcopy(self.SERVI)
+        return servi
+
+    def test_la_boucle_ne_recurse_pas_et_la_valeur_rendue_est_coherente(self):
+        from apps.calepinage.selectors_devis import _PRODUCTION_NULLE_EN_COURS, production_nulle_du_calepinage
+
+        calepinage, appels, relus = self._calepinage(), [], []
+        with mock.patch('apps.calepinage.selectors_devis.resultat_servi',
+                        side_effect=self._servi_qui_relit_la_production_nulle(appels, relus)):
+            rendu = production_nulle_du_calepinage(calepinage)
+            rendu_encore = production_nulle_du_calepinage(calepinage)  # la garde est relâchée après la lecture
+        self.assertEqual(rendu, {'raisons': [self.RAISON]})
+        self.assertEqual(rendu_encore, rendu)
+        self.assertEqual(appels, [7, 7])  # le résultat n'est servi qu'une fois par appel extérieur
+        self.assertEqual(relus, [{'raisons': []}, {'raisons': []}])  # relue : pose nulle, sans raisons
+        self.assertEqual(_PRODUCTION_NULLE_EN_COURS.get(), frozenset())
+
+    def test_une_pose_qui_produit_ne_sert_rien(self):
+        from apps.calepinage.selectors_devis import production_nulle_du_calepinage
+
+        calepinage = self._calepinage()
+        calepinage.resultat = {'production': {'total': {'p50_kwh': 9000}}}
+        with mock.patch('apps.calepinage.selectors_devis.resultat_servi') as servi:
+            self.assertIsNone(production_nulle_du_calepinage(calepinage))
+        servi.assert_not_called()
+
+    def test_la_commande_liste_le_devis_au_lieu_de_tomber(self):
+        """``lignes_du_devis`` (corps de ``lister_devis_deux_productions``) lit la conception retenue puis le
+        productible servi : les deux relisent la production nulle de la même pose. Le devis est LISTÉ (cas A),
+        pas remplacé par une ligne ``erreur`` « RecursionError »."""
+        from apps.calepinage.management.commands.lister_devis_deux_productions import lignes_du_devis
+        from apps.calepinage.selectors_devis import production_nulle_du_calepinage
+
+        calepinage, appels, relus = self._calepinage(), [], []
+        servi = self._servi_qui_relit_la_production_nulle(appels, relus)
+
+        def conception_retenue(devis_id, company):
+            production_nulle_du_calepinage(calepinage)
+            return {'option': 'sans', 'production_annuelle_kwh': 10000.0}
+
+        def productible(devis_id, company, **kw):
+            production_nulle_du_calepinage(calepinage)
+            return {'p50_kwh': 12000.0, 'complete': False, 'motif': 'pertes incomplètes'}
+
+        devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'brouillon', 'date_envoi': None,
+                 'onduleur_du_moteur': None}
+        base = 'apps.calepinage.selectors_devis.'
+        with mock.patch(base + 'resultat_servi', side_effect=servi), \
+                mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
+                mock.patch(base + 'conception_retenue_du_devis_id', side_effect=conception_retenue), \
+                mock.patch(base + 'productible_pose_servi', side_effect=productible), \
+                mock.patch(base + 'tolerance_kwc_calepinage', return_value=0.1), \
+                mock.patch(base + 'production_annoncee_du_devis', return_value={'servie': True, 'signe': False}), \
+                mock.patch(base + 'devis_lu_par_pk', return_value=None):
+            lignes = lignes_du_devis(5, calepinage)
+        self.assertEqual([(ligne['devis'], ligne['cas']) for ligne in lignes], [(5, 'A')])
+        self.assertEqual(float(lignes[0]['valeur_actuelle_kwh']), 10000.0)
+        self.assertEqual(float(lignes[0]['valeur_future_kwh']), 12000.0)
+        self.assertEqual(len(appels), 2)
