@@ -124,6 +124,22 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual(data['complets']['nombre'], 0)
         self.assertEqual(data['poses_7_jours']['prets'], 0)
 
+    def test_complet_sans_acompte_n_est_pas_dit_pret_a_poser(self):
+        """ACHT1425 — rejeu C6 : matériel complet et date fixée, mais la fiche
+        dit « pas prêt » (aucun acompte) : l'écran Matériel ne dit pas « prêt
+        à poser » et l'onglet Matériel du chantier rend le même verdict."""
+        inst = self._chantier('CH-M-P', [{'produit_id': self.cable.id,
+                                          'designation': 'Câble', 'quantite': 10.0}],
+                              pose=self.demain)
+        ligne = self._get()['chantiers'][0]
+        fiche = self.api.get(f'/api/django/installations/chantiers/{inst.pk}/').data
+        appro = self.api.get(
+            f'/api/django/installations/chantiers/{inst.pk}/approvisionnement/').data
+        self.assertEqual(ligne['etat'], 'complet')
+        self.assertFalse(fiche['pret_a_poser']['ok'])
+        self.assertEqual(appro['resume']['pret_a_poser'], fiche['pret_a_poser']['ok'])
+        self.assertNotIn('prêt à poser', ligne['ligne_etat'])
+
     def test_inconnus_sont_null(self):
         self._chantier('CH-M-4', self._bom(coffret=0), statut=Installation.Statut.SIGNE)
         ch = self._get()['chantiers'][0]

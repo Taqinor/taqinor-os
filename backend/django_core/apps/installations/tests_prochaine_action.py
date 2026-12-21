@@ -136,6 +136,21 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(par_id[a_placer_non.pk]['manques'], ['acompte'])
         self.assertTrue(par_id[a_placer_pret.pk]['prete'])
 
+    def test_onglet_materiel_et_fiche_meme_verdict(self):
+        """ACHT1425 — l'onglet Matériel (``approvisionnement_chantier``) rend
+        le verdict de la fiche : sans acompte, pas prêt des deux côtés (même
+        avec un matériel sans manque) ; acompte reçu, prêt des deux côtés."""
+        sans_acompte, _, _ = _chantier(self.company, self.user)
+        _acompte_paye(self.company, self.devis, self.client_)
+        for inst, attendu in ((self.inst, True), (sans_acompte, False)):
+            fiche = self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']
+            r = self.api.get(f'{BASE}{inst.pk}/approvisionnement/')
+            self.assertEqual(r.status_code, 200, r.data)
+            resume = r.data['resume']
+            self.assertEqual(fiche['ok'], attendu, inst.pk)
+            self.assertEqual(resume['pret_a_poser'], fiche['ok'], inst.pk)
+            self.assertEqual('Acompte non reçu' in resume['raisons'], not attendu)
+
     def test_acompte_absent_prochaine_action_demander_acompte(self):
         data = self._detail()
         pret = data['pret_a_poser']
@@ -389,3 +404,43 @@ class ComplementsDetailTests(TestCase):
         rows = rows['results'] if isinstance(rows, dict) else rows
         self.assertTrue(rows)
         self.assertEqual({r['peut_modifier'] for r in rows}, {False})
+
+
+class AcompteEnLotTests(TestCase):
+    """ACHT1991 — l'« acompte attendu » lu une fois pour toute la liste :
+    même verdict que la lecture par devis, requêtes CONSTANTES."""
+
+    def setUp(self):
+        self.company = _company()
+        self.user = User.objects.create_user(
+            username=f'acht1991-{next(_seq)}', password='x',
+            role_legacy='responsable', company=self.company)
+
+    def _requetes(self, devis):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.ventes.selectors import acomptes_payes_par_devis
+        frais = list(Devis.objects.filter(pk__in=[d.pk for d in devis]))
+        with CaptureQueriesContext(connection) as ctx:
+            out = acomptes_payes_par_devis(frais)
+        return out, len(ctx.captured_queries)
+
+    def test_meme_verdict_que_par_devis_et_requetes_constantes(self):
+        from apps.ventes.selectors import acompte_paye_pour_devis
+        lots = [_chantier(self.company, self.user) for _ in range(3)]
+        _acompte_paye(self.company, lots[0][1], lots[0][2])
+        devis = [d for _, d, _ in lots]
+        out, n_trois = self._requetes(devis)
+        for d in devis:
+            self.assertEqual(out[d.pk], acompte_paye_pour_devis(d.pk, self.company.pk))
+        self.assertEqual([out[d.pk] for d in devis], [True, False, False])
+        _, n_un = self._requetes(devis[:1])
+        self.assertEqual(n_trois, n_un)
+
+    def test_echeances_servent_le_type_de_facture(self):
+        from apps.ventes.selectors import etat_vente
+        _, devis, _ = _chantier(self.company, self.user)
+        types = {str(v) for v in Facture.TypeFacture.values}
+        for e in etat_vente(devis, self.user)['prochaines_echeances']:
+            self.assertIn('type', e)
+            self.assertIn(e['type'], types)

@@ -20,7 +20,7 @@ from datetime import date, timedelta
 from django.utils import timezone
 
 from .models import Installation, Intervention, PreparationMaterielLigne
-from .prochaine_action import _jour
+from .prochaine_action import _jour, preparations_chantiers
 from .carte_chantier import initiale_equipe
 from .date_de_pose import dans_les_7_jours, dates_de_pose
 from .selectors import (
@@ -115,7 +115,10 @@ def _evaluer(inst, appro, equipe, unite, date_pose):
         if not date_pose:
             ligne, geste = "Complet, prêt à poser dès qu'une date est fixée", 'fixer_date_pose'
         else:
-            ligne = f'Complet, rangé pour {equipe}' if equipe else 'Complet, prêt à poser'
+            # ACHT1425 : « prêt à poser » n'est dit que si la fiche le dit.
+            ligne = ((f'Complet, rangé pour {equipe}' if equipe else 'Complet, prêt à poser')
+                     if appro['resume']['pret_a_poser']
+                     else 'Matériel complet, pose pas encore prête')
             geste = 'imprimer_chargement'
     return dict(base, articles_ok=ok, articles_total=total, manque=nommes,
                 etat=etat, ligne_etat=ligne, livraison_prevue=livraison,
@@ -214,8 +217,9 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     a_venir.sort(key=lambda i: (dates[i.pk] is None, dates[i.pk] or today, i.pk))
     lignes_ch, manques_par, regroupe = [], [], OrderedDict()
     par_jour = OrderedDict()
+    preparations = preparations_chantiers(a_venir, user)  # LA définition, en lot
     for inst in a_venir:
-        appro = approvisionnement_chantier(inst)
+        appro = approvisionnement_chantier(inst, preparations[inst.pk])
         ligne, manques = _evaluer(inst, appro, equipes.get(inst.pk), unite, dates[inst.pk])
         lignes_ch.append(ligne)
         if manques:

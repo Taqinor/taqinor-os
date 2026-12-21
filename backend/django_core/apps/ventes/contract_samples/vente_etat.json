@@ -40,16 +40,19 @@
         {
           "cle": "acompte",
           "libelle": "Acompte",
+          "type": "acompte",
           "montant_ttc": "15000.00"
         },
         {
           "cle": "intermediaire_1",
           "libelle": "Livraison du matériel",
+          "type": "intermediaire",
           "montant_ttc": "29400.00"
         },
         {
           "cle": "solde",
           "libelle": "Solde",
+          "type": "solde",
           "montant_ttc": "4600.00"
         }
       ],
@@ -113,11 +116,13 @@
         {
           "cle": "intermediaire_1",
           "libelle": "Livraison du matériel",
+          "type": "intermediaire",
           "montant_ttc": "29400.00"
         },
         {
           "cle": "solde",
           "libelle": "Solde",
+          "type": "solde",
           "montant_ttc": "4600.00"
         }
       ],
@@ -192,11 +197,13 @@
         {
           "cle": "intermediaire_1",
           "libelle": "Livraison du matériel",
+          "type": "intermediaire",
           "montant_ttc": "29400.00"
         },
         {
           "cle": "solde",
           "libelle": "Solde",
+          "type": "solde",
           "montant_ttc": "4600.00"
         }
       ],
@@ -415,16 +422,19 @@
         {
           "cle": "acompte",
           "libelle": "Acompte",
+          "type": "acompte",
           "montant_ttc": "15000.00"
         },
         {
           "cle": "intermediaire_1",
           "libelle": "Livraison du matériel",
+          "type": "intermediaire",
           "montant_ttc": "29400.00"
         },
         {
           "cle": "solde",
           "libelle": "Solde",
+          "type": "solde",
           "montant_ttc": "4600.00"
         }
       ],

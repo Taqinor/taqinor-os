@@ -86,7 +86,7 @@ def _series(company, interventions):
 def _attendus(company, interventions):
     """``{installation_id: séries attendues | None}`` (ACHT1414) — la règle de
     ``selectors.serials_attendus_intervention`` lue en lot, pas par arrêt."""
-    from .selectors import nb_series_attendues_chantiers
+    from .selectors_lot import nb_series_attendues_chantiers
     chantiers = {i.installation_id: i.installation for i in interventions}
     return nb_series_attendues_chantiers(company, list(chantiers.values()))
 

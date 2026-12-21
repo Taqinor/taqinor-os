@@ -1,0 +1,62 @@
+"""Lectures EN LOT du module Chantiers ajoutées au lot 2 (ACHT1414, ACHT1992).
+
+Hors de ``selectors.py`` (fichier de plus de 2 000 lignes, qui ne grossit
+plus) ; ``selectors.py`` ré-exporte ce que d'autres apps lisent."""
+
+
+def nb_series_attendues_chantiers(company, installations):
+    """ACHT1414 — ``{installation_id: nombre de séries attendues | None}`` en
+    LOT (``installations`` : objets avec ``bom`` et ``pk``) : même règle que
+    ``serials_attendus_intervention`` (``nb_attendus`` = somme des quantités
+    de la nomenclature gelée des produits porteurs de série, via
+    ``_quantites_bom``), sans une requête par chantier.
+
+    Requêtes : une pour les produits existants de la société, une par type
+    d'équipement « hors parc » (nombre fixe). ``None`` sans nomenclature gelée
+    sur le chantier (le repli sur le gel du devis demanderait une requête par
+    chantier : le chiffre reste « à renseigner ») ou sans produit porteur.
+    Écart connu : un produit ARCHIVÉ d'un type hors parc compte ici comme
+    porteur (la lecture par produit le sait hors parc)."""
+    from apps.sav.selectors import types_equipement_hors_parc
+    from .selectors import _quantites_bom
+    from apps.stock.selectors import (produits_par_type_equipement,
+                                      valid_produit_ids)
+    quantites = {i.pk: _quantites_bom(i.bom or []) for i in installations
+                 if i.bom}
+    ids = {pid for q in quantites.values() for pid in q}
+    existants = valid_produit_ids(company, ids) if ids else set()
+    hors_parc = set()
+    if existants:
+        for type_equipement in types_equipement_hors_parc():
+            hors_parc.update(
+                p.pk for p in produits_par_type_equipement(
+                    company, type_equipement, avec_prix=False))
+    porteurs = existants - hors_parc
+    out = {i.pk: None for i in installations}
+    for inst_id, q in quantites.items():
+        total = sum(int(n) for pid, n in q.items()
+                    if pid in porteurs and n > 0)
+        out[inst_id] = total or None
+    return out
+
+
+def chantiers_en_retard_qs(company, aujourd_hui):
+    """ACHT1992 — chantiers EN RETARD de ``company`` au jour ``aujourd_hui``,
+    selon la règle unique ``retard_chantier.retard_du_chantier`` traduite en
+    requête : fin prévue (``date_pose_fin_prevue``, à défaut
+    ``date_pose_prevue``) strictement passée, statut canonique avant
+    « Installé », non annulé. Le cockpit (``reporting``) la lit ici au lieu
+    de recopier la règle ; ordre : la plus ancienne fin prévue d'abord."""
+    from django.db.models.functions import Coalesce
+    from .models import Installation
+    ordre = list(Installation.STATUT_ORDER)
+    seuil = ordre.index(Installation.Statut.INSTALLE)
+    avant = [v for v, _ in Installation.Statut.choices
+             if Installation.canonical_statut(v) in ordre
+             and ordre.index(Installation.canonical_statut(v)) < seuil]
+    return (Installation.objects
+            .filter(company=company, annule=False, statut__in=avant)
+            .annotate(fin_prevue_retard=Coalesce('date_pose_fin_prevue',
+                                                 'date_pose_prevue'))
+            .filter(fin_prevue_retard__lt=aujourd_hui)
+            .order_by('fin_prevue_retard', 'pk'))

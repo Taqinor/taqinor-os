@@ -18,7 +18,7 @@ import logging
 
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
 __all__ = [
-    'DECLENCHEUR_PEREMPTION_JOURS', '_absorber_arrondi', 'acompte_paye_pour_devis',
+    'DECLENCHEUR_PEREMPTION_JOURS', '_absorber_arrondi', 'acompte_paye_pour_devis', 'acomptes_payes_par_devis',
     'analyse_facturation', 'annotations_engagement_proposition', 'ca_devis_factures_par_clients',
     'calepinage_du_devis', 'carnet_commande_par_mois', 'classer_produit_nom',
     'comparaison_calepinage_devis', 'compatibilite_du_materiel', 'compatibilites_du_produit', 'comportement_paiement',
@@ -1757,7 +1757,7 @@ from .selectors_facturation import (  # noqa: E402 — ré-export (SPL143) (D-EN
     encours_clients_par_tiers,
     encours_ouvert_par_tiers,
     ca_devis_factures_par_clients,
-    acompte_paye_pour_devis,
+    acompte_paye_pour_devis, acomptes_payes_par_devis,
     etat_recouvrement_client,
     analyse_facturation,
     devis_a_facturer,

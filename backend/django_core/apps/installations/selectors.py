@@ -3397,31 +3397,34 @@ def quantites_deja_sorties_chantier(installation, produit_ids):
         for pid in produit_ids if pid}
 
 
-def _raisons_pret_a_poser(installation, lignes, nb_manques, besoins):
-    """Raisons (phrases FR courtes) qui empêchent la pose ; vide = prêt.
-
-    Matériel : un manque NET (seul un BCF envoyé le sécurise) ; planning :
-    date de pose et technicien responsable ; dossier loi 82-21 : le verdict
-    de ``compute_chantier_readiness`` (FG77/CIQ617 — non concerné = ok)."""
-    from .services import compute_chantier_readiness
-    raisons = []
+def _raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
+    """ACHT1425 — ``(prêt, raisons)``. Le verdict est CELUI DE LA FICHE
+    (``prochaine_action.preparations_chantiers``, LA définition : acompte,
+    matériel, dossier 82-21, date de pose) ; les raisons nomment ses points
+    manquants, le matériel détaillé par la nomenclature de cet écran
+    (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot."""
+    if preparation is None:
+        from .prochaine_action import preparation_chantier
+        preparation = preparation_chantier(installation, None)
+    pret = preparation['pret_a_poser']
+    manquants = {p['cle']: p for p in pret['points'] if not p['ok']}
+    raisons = ['Acompte non reçu'] if 'acompte' in manquants else []
     if not lignes:
         raisons.append('Nomenclature vide')
     if nb_manques:
         raisons.append(f'{nb_manques} article{"s" if nb_manques > 1 else ""} '
                        'en manque')
-    if installation.date_pose_prevue is None:
+    elif 'materiel' in manquants:
+        raisons.append('Matériel incomplet')
+    if 'date_equipe' in manquants:
         raisons.append('Date de pose non fixée')
-    if getattr(installation, 'technicien_responsable_id', None) is None:
-        raisons.append('Aucun technicien responsable')
-    readiness = compute_chantier_readiness(installation, besoins=besoins)
-    for check in readiness.get('checks', []):
-        if check.get('cle') == 'dossier' and check.get('statut') == 'bloquant':
-            raisons.append(f"Loi 82-21 : {check.get('detail', '')}".rstrip())
-    return raisons
+    if 'dossier_82_21' in manquants:
+        detail = manquants['dossier_82_21']['valeur'] or ''
+        raisons.append(f'Loi 82-21 : {detail}'.rstrip())
+    return pret['ok'], raisons
 
 
-def approvisionnement_chantier(installation):
+def approvisionnement_chantier(installation, preparation=None):
     """Revue chantier 26/10/2026 — UNE réponse par chantier : ce qui manque,
     ce qui est commandé, ce qui est arrivé (contrat
     ``contract_samples/chantier_approvisionnement.json``, clé par clé).
@@ -3512,7 +3515,8 @@ def approvisionnement_chantier(installation):
     ]
 
     nb_manques = sum(1 for li in lignes if li['manque'] > 0)
-    raisons = _raisons_pret_a_poser(installation, lignes, nb_manques, besoins)
+    pret, raisons = _raisons_pret_a_poser(installation, lignes, nb_manques,
+                                          preparation)
     return {
         'installation': installation.pk,
         'reference': installation.reference,
@@ -3523,7 +3527,7 @@ def approvisionnement_chantier(installation):
             'nb_en_commande': sum(
                 1 for li in lignes if li['en_commande_envoye'] > 0),
             'nb_recues': sum(1 for li in lignes if li['recu'] > 0),
-            'pret_a_poser': not raisons,
+            'pret_a_poser': pret,
             'raisons': raisons,
         },
         'lignes': lignes,
@@ -3755,36 +3759,4 @@ def chantiers_visibles(user):
         Installation.objects.filter(company=user.company), user)
 
 
-def nb_series_attendues_chantiers(company, installations):
-    """ACHT1414 — ``{installation_id: nombre de séries attendues | None}`` en
-    LOT (``installations`` : objets avec ``bom`` et ``pk``) : même règle que
-    ``serials_attendus_intervention`` (``nb_attendus`` = somme des quantités
-    de la nomenclature gelée des produits porteurs de série, via
-    ``_quantites_bom``), sans une requête par chantier.
-
-    Requêtes : une pour les produits existants de la société, une par type
-    d'équipement « hors parc » (nombre fixe). ``None`` sans nomenclature gelée
-    sur le chantier (le repli sur le gel du devis demanderait une requête par
-    chantier : le chiffre reste « à renseigner ») ou sans produit porteur.
-    Écart connu : un produit ARCHIVÉ d'un type hors parc compte ici comme
-    porteur (la lecture par produit le sait hors parc)."""
-    from apps.sav.selectors import types_equipement_hors_parc
-    from apps.stock.selectors import (produits_par_type_equipement,
-                                      valid_produit_ids)
-    quantites = {i.pk: _quantites_bom(i.bom or []) for i in installations
-                 if i.bom}
-    ids = {pid for q in quantites.values() for pid in q}
-    existants = valid_produit_ids(company, ids) if ids else set()
-    hors_parc = set()
-    if existants:
-        for type_equipement in types_equipement_hors_parc():
-            hors_parc.update(
-                p.pk for p in produits_par_type_equipement(
-                    company, type_equipement, avec_prix=False))
-    porteurs = existants - hors_parc
-    out = {i.pk: None for i in installations}
-    for inst_id, q in quantites.items():
-        total = sum(int(n) for pid, n in q.items()
-                    if pid in porteurs and n > 0)
-        out[inst_id] = total or None
-    return out
+from .selectors_lot import chantiers_en_retard_qs  # noqa: E402,F401
