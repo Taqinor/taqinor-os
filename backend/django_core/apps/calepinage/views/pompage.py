@@ -304,9 +304,6 @@ def _pompes_sur_variateur(corps, variateur_servi):
     if variateur_servi is None and pompes_variateur['verdict'] == 'non_verifiable' \
             and pompes_variateur['motif'] == 'plaque du variateur (kW) non publiée':
         pompes_variateur['motif'] = 'aucun variateur retenu'
-    if pompes_variateur['verdict'] == 'depasse':  # la phrase du noyau écrit des points : on la redit en français
-        pompes_variateur['motif'] = '%s kW de pompes au-dessus des %s kW du variateur' % (
-            _fr(pompes_variateur['kw_demande']), _fr(pompes_variateur['kw_variateur']))
     return pompes_variateur
 
 

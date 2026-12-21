@@ -100,13 +100,13 @@ class PansDuDocument(SimpleTestCase):
         self.assertNotIn('moduleWc', message)
         self.assertIn('Module — puissance (Wc)', message)
         self.assertIn('Ombrière « Carport »', message)
-        self.assertIn('onglet Ombrière', message)
+        self.assertIn('dans l’étape Toit, onglet Ombrière (mode Expert)', message)
         sol = copy.deepcopy(sans)
         sol['poseSurfaces'][0]['kind'] = 'sol'
         with self.assertRaises(AutoDevisError) as leve_sol:
             validate_composition_for_layout(sol, None)
         self.assertIn('Champ au sol « Carport »', leve_sol.exception.message)
-        self.assertIn('onglet Terrain', leve_sol.exception.message)
+        self.assertIn('dans l’étape Toit, onglet Terrain (mode Expert)', leve_sol.exception.message)
 
     def test_pan_au_module_introuvable_refus_en_clair(self):
         """Reprise ACAL935 (jumeau de ``poseSurfaces.N.moduleWc``) — un pan

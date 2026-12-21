@@ -8,7 +8,7 @@
       "base_rayonnement": "PVGIS-SARAH3",
       "base_meteo": "ERA5",
       "mode": "pluriannuel",
-      "fenetre_annees": "2020-2020",
+      "fenetre_annees": "2020",
       "annees": [
         2020
       ],

@@ -26,7 +26,7 @@
     "production": {
       "base": {
         "source": "pvgis",
-        "fenetre_annees": "2020-2020",
+        "fenetre_annees": "2020",
         "loss_passee_pct": 20.1,
         "commentaire": "CAL238 — « loss » est une ENTRÉE d'appel PVGIS : la valeur passée est la somme explicite des postes de `pertes`, jamais un défaut caché. D-CALX 4 : avec `pvcalculation=0`, la chaîne de pertes est ENTIÈREMENT la nôtre."
       },
@@ -1558,7 +1558,7 @@
     "production": {
       "base": {
         "source": "pvgis",
-        "fenetre_annees": "2020-2020",
+        "fenetre_annees": "2020",
         "loss_passee_pct": 20.1,
         "commentaire": "CAL238 — « loss » est une ENTRÉE d'appel PVGIS : la valeur passée est la somme explicite des postes de `pertes`, jamais un défaut caché. D-CALX 4 : avec `pvcalculation=0`, la chaîne de pertes est ENTIÈREMENT la nôtre."
       },
@@ -2806,7 +2806,7 @@
     "production": {
       "base": {
         "source": "pvgis",
-        "fenetre_annees": "2020-2020",
+        "fenetre_annees": "2020",
         "loss_passee_pct": 20.1,
         "commentaire": "CAL238 — « loss » est une ENTRÉE d'appel PVGIS : la valeur passée est la somme explicite des postes de `pertes`, jamais un défaut caché. D-CALX 4 : avec `pvcalculation=0`, la chaîne de pertes est ENTIÈREMENT la nôtre."
       },

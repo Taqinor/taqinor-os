@@ -538,7 +538,8 @@ function QualiteFichier({ qualite }) {
   const plusPetite = Math.min(...colonnes.map((c) => c.plus_petite).filter((v) => v != null))
   const ecart = decalage?.ecart_median_min
   const lignes = [
-    ['couverture', `Couverture : ${heures(couverture.heures_lues)} sur ${couverture.annees.join(', ')} ; `
+    // Lot 69 — la période écrite par le SERVEUR (`periode_annees` : « 2021 », « 2021-2022 »), jamais recomposée ici.
+    ['couverture', `Couverture : ${heures(couverture.heures_lues)} sur ${couverture.periode ?? 'période non servie'} ; `
       + `mois sans mesure : ${absents.length ? absents.join(' ; ') : 'aucun'}`],
     ['decalage', decalage
       ? `Décalage horaire : le milieu des journées mesurées tombe ${formatNumber(Math.abs(ecart))} minutes `

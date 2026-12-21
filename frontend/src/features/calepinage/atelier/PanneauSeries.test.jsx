@@ -356,6 +356,17 @@ describe('CALX62 — déposer une série météo de la société', () => {
         .toContain(`Couverture : ${attenduFormate} sur`)
     })
 
+  it('Lot 69 — la couverture dit la période SERVIE (« 2021-2022 »), jamais les années jointes', async () => {
+    const q = CONTRAT_METEO.exemple.qualite
+    await deposerAvec({
+      ...CONTRAT_METEO.exemple,
+      qualite: { ...q, couverture: { ...q.couverture, annees: [2021, 2022], periode: '2021-2022' } },
+    })
+    const ligne = screen.getByTestId('acal764-couverture').textContent
+    expect(ligne).toContain(' sur 2021-2022 ; ')
+    expect(ligne).not.toContain('2021, 2022')
+  })
+
   it('ACAL764 — « avant » si l’écart est négatif ; une ligne null dit « non calculé » et son motif', async () => {
     const q = CONTRAT_METEO.exemple.qualite
     await deposerAvec({

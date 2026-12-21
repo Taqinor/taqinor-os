@@ -65,6 +65,7 @@ import urllib.parse
 import urllib.request
 import zlib
 from .valeurs import nombre as _flottant
+from .periode_annees import periode_annees
 
 import logging
 
@@ -969,7 +970,8 @@ class ClientPvgis:
             'base': meteo.get('radiation_db') or base,
             'base_demandee': base,
             'base_meteo': meteo.get('meteo_db'),
-            'fenetre_annees': (f'{an_min}-{an_max}'
+            # Lot 69 (ACAL764) — une année seule s'écrit « 2020 », jamais « 2020-2020 ».
+            'fenetre_annees': (periode_annees([an_min, an_max])
                                if an_min is not None and an_max is not None
                                else None),
             # Revue lot 6 (ACAL1715) — l'INSTANT des valeurs, tel que PVGIS le
@@ -1191,7 +1193,8 @@ def _bloc_meteo(charge, base_demandee, params, *, url, depuis_cache, annees,
         'base_demandee': base_demandee,
         'base_meteo': meteo.get('meteo_db'),
         'mode': None,
-        'fenetre_annees': (f'{an_min}-{an_max}'
+        # Lot 69 (ACAL764) — une année seule s'écrit « 2020 », jamais « 2020-2020 ».
+        'fenetre_annees': (periode_annees([an_min, an_max])
                            if an_min is not None and an_max is not None
                            else None),
         'annees': list(annees),
