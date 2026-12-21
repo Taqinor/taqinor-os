@@ -1026,11 +1026,17 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(sorted(li.designation for li in devis.lignes.all() if 'nduleur' in li.designation),
                          ['Onduleur réseau Growatt 8kW Monophasé'])
         self.assertIn(phrase, rendu['avertissements'])
-        # Avec la carte confirmée (son jeton) : appliquée, et la correction tracée.
+        # Avec la carte confirmée (son jeton) : appliquée sur la version 2 (lot 69, réponse du fondateur
+        # du 21/12/2026) ; le devis envoyé ne change pas et ne reçoit aucune trace de correction.
         jeton = self._apercu_resync().data['jeton']
         data, onduleurs, _b = self._resynchroniser({'apercu_confirme': True, 'jeton_apercu': jeton})
         self.assertEqual(onduleurs, [('Onduleur réseau Huawei 5kW Monophasé', 1)])
-        self.assertTrue(Devis.objects.get(pk=devis.pk).activites.filter(field='correction_apres_envoi').exists())
+        self.assertEqual(data['version_creee']['version'], 2)
+        v1 = Devis.objects.get(pk=devis.pk)
+        self.assertEqual(v1.statut, 'envoye')
+        self.assertEqual(sorted(li.designation for li in v1.lignes.all() if 'nduleur' in li.designation),
+                         ['Onduleur réseau Growatt 8kW Monophasé'])
+        self.assertFalse(v1.activites.filter(field='correction_apres_envoi').exists())
 
     def test_revue_confirmation_liee_a_l_apercu_409_si_les_entrees_ont_change(self):
         """Revue du 26/11 — la confirmation renvoie le jeton de l'aperçu : sans jeton ⇒ 400 nommant
