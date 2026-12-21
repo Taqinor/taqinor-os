@@ -186,3 +186,48 @@ def ecarter_du_cadre(trace, cadre, libre, ecart=ECART_CADRE_MM):
         fin, neuf = remplacements[debut]
         trace = trace[:debut] + neuf + trace[fin:]
     return trace
+
+
+def _croise_le_cadre(boite, cadre):
+    """Vrai si ``boite`` recoupe un des quatre traits du ``cadre`` (elle touche le cadre sans être tout entière dedans
+    ni tout entière dehors)."""
+    if not _se_recoupent(boite, cadre):
+        return False
+    return not (boite[0] > cadre[0] and boite[2] < cadre[2] and boite[1] > cadre[1] and boite[3] < cadre[3])
+
+
+def _poses_de_lettre_dans_la_marge(boite, cote, cadre, ecart):
+    """Les boîtes de la lettre ``cote`` posées HORS du cadre, dans la marge de la feuille du même côté, la plus proche
+    de la position d'origine d'abord (glissement le long du côté par pas de 4 mm)."""
+    largeur, hauteur = boite[2] - boite[0], boite[3] - boite[1]
+    for pas in (0.0, 4.0, -4.0, 8.0, -8.0, 12.0, -12.0, 16.0, -16.0, 24.0, -24.0):
+        if cote in 'EO':
+            x = cadre[2] + ecart if cote == 'E' else cadre[0] - ecart - largeur
+            y = min(max(boite[1] + pas, cadre[1]), cadre[3] - hauteur)
+        else:
+            y = cadre[1] - ecart - hauteur if cote == 'N' else cadre[3] + ecart
+            x = min(max(boite[0] + pas, cadre[0]), cadre[2] - largeur)
+        yield (x, y, x + largeur, y + hauteur)
+
+
+def reporter_hors_du_cadre(trace, cadre, cote, libre, ecart=ECART_CADRE_MM):
+    """Lot 69 (D6) — ce que ``ecarter_du_cadre`` n'a pu écarter : un texte qui recoupe encore un trait du ``cadre``.
+    La lettre d'orientation passe HORS du cadre, dans la marge de la feuille du même côté ; la valeur d'une cote sans
+    place n'est pas dessinée sur le trait : elle reste lue dans la légende des mesures (« N : 0,50 m »). Seule la
+    position change, jamais la valeur écrite ailleurs."""
+    textes = list(re.finditer(r'<text ([^>]*)>([^<]*)</text>', trace))
+    for m in reversed(textes):
+        attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1)))
+        boite = _boite_du_texte(attrs, m.group(2))
+        if not _croise_le_cadre(boite, cadre):
+            continue
+        neuf = ''
+        if m.group(2) == cote and len(m.group(2)) == 1:
+            pose = next((p for p in _poses_de_lettre_dans_la_marge(boite, cote, cadre, ecart) if libre(p)), None)
+            if pose is None:
+                pose = next(_poses_de_lettre_dans_la_marge(boite, cote, cadre, ecart))
+            corps = re.sub(r'\bx="([^"]*)"', 'x="%s"' % round(pose[0], 3), m.group(1), 1)
+            corps = re.sub(r'\by="([^"]*)"', 'y="%s"' % round(pose[3], 3), corps, 1)
+            neuf = '<text %s>%s</text>' % (corps, m.group(2))
+        trace = trace[:m.start()] + neuf + trace[m.end():]
+    return trace

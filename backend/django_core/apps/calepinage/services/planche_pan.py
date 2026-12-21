@@ -25,7 +25,7 @@ from html import escape
 from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
-from .planche_chaines import ecarter_du_cadre
+from .planche_chaines import ecarter_du_cadre, reporter_hors_du_cadre
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
     TRAIT_COTE, TRAIT_MODULE, TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
@@ -725,11 +725,17 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
             trace, lx, ly = _cote_verticale_hors_des_numeros(trace, lx, ly, obstacles, fixes + autres, modules, autres)
         posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
         traits[cote] = _traits_de_cote(trace)  # Lot 69 — y compris le trait de rappel d'une valeur sortie du cadre
-        morceaux.append(ecarter_du_cadre(
+        groupe = ecarter_du_cadre(
             '<g data-cote="%s">%s<text x="%s" y="%s" font-size="3.2" font-weight="bold" fill="%s">%s'
             '</text></g>' % (cote, trace, _n(lx), _n(ly), NOIR, cote), CADRE_DESSIN_MM,
             lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
-            and boite[3] <= FORMAT_A4_MM[1] and _libre(boite, obstacles, fixes + autres, modules)))
+            and boite[3] <= FORMAT_A4_MM[1] and _libre(boite, obstacles, fixes + autres, modules))
+        # Lot 69 (D6) — sans place libre à la taille normale : la lettre passe dans la marge de la feuille, la valeur
+        # est lue dans la légende des mesures.
+        morceaux.append(reporter_hors_du_cadre(
+            groupe, CADRE_DESSIN_MM, cote,
+            lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
+            and boite[3] <= FORMAT_A4_MM[1]))
     return morceaux + des_zones
 
 
