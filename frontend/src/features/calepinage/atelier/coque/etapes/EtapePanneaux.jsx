@@ -508,7 +508,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       )}
       {servi.facture.etat === 'echec' && (
         <p className="cal-pan-note" data-zone="facture-echec" role="alert">
-          {'Lecture impossible — '}
+          {`${servi.facture.motifEchec || 'Lecture impossible'} — `}
           <button type="button" className="cal-pan-lien" onClick={servi.facture.reessayer}>réessayer</button>
         </p>
       )}

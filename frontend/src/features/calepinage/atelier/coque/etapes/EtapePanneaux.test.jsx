@@ -959,7 +959,7 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(lien).toHaveAttribute('href', '/crm/leads/42')
   })
 
-  it('H2 — facture en cours de lecture : jamais « Aucune taille… » ; en échec : « Lecture impossible — réessayer »', async () => {
+  it('H2 — facture en cours de lecture : jamais « Aucune taille… » ; en échec : le motif de l’échec — réessayer', async () => {
     let finir
     calepinageApi.calepinages.cibleFactures.mockImplementation(() => new Promise((ok, ko) => { finir = { ok, ko } }))
     monterConstructeur()
@@ -968,9 +968,10 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(calepinageApi.calepinages.cibleFactures).toHaveBeenCalledTimes(1))
     expect(section.querySelector('[data-zone="facture-lecture"]')).toHaveTextContent('Lecture de la facture du lead…')
     expect(section).not.toHaveTextContent(/Aucune taille|Renseigner la facture/)
-    await act(async () => { finir.ko(new Error('timeout of 20000ms exceeded')) })
+    await act(async () => { finir.ko(Object.assign(new Error('Network Error'), { response: { status: 502 } })) })
     const reessayer = await within(section).findByRole('button', { name: 'réessayer' })
-    expect(section.querySelector('[data-zone="facture-echec"]')).toHaveTextContent('Lecture impossible — réessayer')
+    // le motif servi par la lecture dit CE qui n'a pas pu être lu et pourquoi, à la place du « Lecture impossible » générique
+    expect(section.querySelector('[data-zone="facture-echec"]')).toHaveTextContent("La taille d'après la facture n'a pas pu être lue : erreur du serveur — réessayer")
     expect(section).not.toHaveTextContent(/Aucune taille|Renseigner la facture/)
     calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 4, kwc: 2.84, module_wc: 710 } } })
     fireEvent.click(reessayer)

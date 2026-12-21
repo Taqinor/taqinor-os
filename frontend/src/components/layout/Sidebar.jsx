@@ -119,7 +119,11 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
   const role        = useSelector((s) => s.auth.role) || 'normal'
   const peutLireParc = useCanLireParcMonitoring()
   const companyName = useSelector((s) => s.parametres.profile?.nom) || 'TAQINOR ERP'
-  const roleMeta    = ROLE_META[role] ?? ROLE_META.normal
+  const roleNom     = useSelector((s) => s.auth.role_nom)
+  // Le nom du rôle est celui que le serveur donne (« Directeur », « Admin Ventes »…) ; le libellé du palier ne sert que
+  // de repli quand le serveur n'en donne pas (compte sans rôle nommé).
+  const palier      = ROLE_META[role] ?? ROLE_META.normal
+  const roleMeta    = { ...palier, label: roleNom || palier.label }
   const t           = useT()
   // ODY4 — l'app active (null hors app ⇒ coquille neutre).
   const activeApp   = useActiveApp()

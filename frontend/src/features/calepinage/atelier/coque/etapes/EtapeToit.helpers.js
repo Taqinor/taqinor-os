@@ -209,6 +209,9 @@ export function lireEtatToit(racine) {
     surface: lireSurface(racine),
     horsEchelle: traceHorsEchelle(racine, lireSurface(racine)),
     pans: lirePans(racine),
+    // Lot 70 — le script a listé ses zones et AUCUNE n'est tracée (« Plat » choisi sans « Créer le toit ») : aucun toit.
+    // Liste vide (script pas encore rendu) : rien n'est affirmé.
+    sansToit: lireZones(racine).length > 0 && !lirePans(racine),
     cotes: lireCotes(racine),
     obstacles: lireObstacles(racine),
     pente: lirePente(racine),
