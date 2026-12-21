@@ -715,7 +715,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
         </button>
         {/* Le calcul ÉCRIT dans le calepinage (`_enregistrer_dernier`) : l'écran le dit avant le clic, puis dit ce qui a été fait. */}
         <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-pompage-aide-calcul">
-          Vos saisies sont enregistrées dans le calepinage ; les documents déjà produits passent alors en « simulation périmée ».
+          Le calcul enregistre son résultat dans le calepinage.
         </p>
       </form>
 
@@ -723,7 +723,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
         <div className="mt-6 border-t border-border pt-5">
           {resultat.enregistre === true && (
             <p className="mb-4 text-sm text-foreground" role="status" data-testid="cal-pompage-enregistrement">
-              Enregistré dans le calepinage : vos saisies et ce dimensionnement.
+              Enregistré dans le calepinage : ce dimensionnement.
             </p>
           )}
           {resultat.enregistre === false && (

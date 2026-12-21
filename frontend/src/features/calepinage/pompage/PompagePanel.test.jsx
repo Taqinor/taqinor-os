@@ -937,9 +937,9 @@ describe('ACAL877 — le « ? » des grandeurs du pompage', () => {
 })
 
 describe('Lot 69 — le calcul ÉCRIT dans le calepinage : l\u2019écran le dit avant et après', () => {
-  it('une ligne sous le bouton dit que les saisies sont enregistrées', () => {
+  it('une ligne sous le bouton dit que le calcul enregistre son résultat', () => {
     rendre()
-    expect(screen.getByTestId('cal-pompage-aide-calcul')).toHaveTextContent('Vos saisies sont enregistrées dans le calepinage')
+    expect(screen.getByTestId('cal-pompage-aide-calcul')).toHaveTextContent('Le calcul enregistre son résultat dans le calepinage.')
   })
 
   it('enregistre vrai (forme du contrat) : une confirmation dit ce qui a été enregistré', async () => {
@@ -947,7 +947,7 @@ describe('Lot 69 — le calcul ÉCRIT dans le calepinage : l\u2019écran le dit 
     rendre()
     calculer()
     expect(await screen.findByTestId('cal-pompage-enregistrement'))
-      .toHaveTextContent('Enregistré dans le calepinage : vos saisies et ce dimensionnement.')
+      .toHaveTextContent('Enregistré dans le calepinage : ce dimensionnement.')
   })
 
   it('enregistre faux (forme du contrat) : la phrase dit que rien n\u2019a été enregistré, avec le motif servi', async () => {
