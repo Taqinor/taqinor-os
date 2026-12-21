@@ -242,6 +242,26 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(Devis.objects.get(pk=v1).superseded_by_id, v2)
         self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v2)
 
+    def test_version2_fin_apercu_relu_apres_creation_sert_l_id_de_la_version_2(self):
+        """Lot 69 (version2-fin) — « Mettre à jour le devis » est resté sans réponse mais la version 2 a été
+        créée : l'écran relit l'aperçu, qui sert l'identifiant du devis qu'il lit (``devis_id``). Avant : celui
+        de la V1 envoyée ; après : celui de la V2 (brouillon, autre référence), pour que l'écran en montre la
+        référence et le lien. Mutant « devis_id absent ou toujours celui de la V1 » ⇒ rouge."""
+        from apps.ventes.models import Devis
+
+        api, v1, apercu = self._commercial_sur_devis_envoye()
+        self.assertEqual(self._apercu_resync().data['devis_id'], v1)  # lu par un lecteur des devis
+        cree = api.post(f'{self.base}sync-devis/', {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']},
+                        format='json')
+        self.assertEqual(cree.status_code, 200, cree.data)
+        v2 = cree.data['version_creee']['id']
+        relu = self._apercu_resync()
+        self.assertEqual(relu.status_code, 200, relu.data)
+        self.assertEqual(relu.data['devis_id'], v2)
+        self.assertEqual(relu.data['statut'], 'brouillon')
+        self.assertEqual(relu.data['reference'], Devis.objects.get(pk=v2).reference)
+        self.assertNotEqual(relu.data['reference'], apercu['reference'])
+
     def test_acal1320_rien_a_changer_ne_dit_rien_et_n_ecrit_rien(self):
         avant = self._etat_ecrit()
         reponse = self._apercu_resync()

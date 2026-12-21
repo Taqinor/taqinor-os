@@ -32,6 +32,7 @@ import BoutonDevis, {
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
   DELAI_RELANCE_SIMULATION_MS, RELANCES_SIMULATION_MAX, SIMULATION_TOUJOURS_EN_COURS, PHRASE_ATTENTE_SIMULATION,
   MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_ENVOYE_VERSION_2, marquerClicDevisHaut, libelleDevisOccupe, usePhaseDevis,
+  MESSAGE_SYNC_NON_CONFIRMEE,
 } from './BoutonDevis'
 import {
   MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire,
@@ -384,6 +385,38 @@ describe('BoutonDevis (CAL38)', () => {
     // Le champ est NOMMÉ en français ; le message n'est pas réécrit.
     expect(bloc).toHaveTextContent('Devis')
     expect(navigateMock).not.toHaveBeenCalled()
+  })
+
+  /* Lot 69 (version2-fin) — 409 `calepinage_occupe` : le corps servi par `services/devis.py` (`{detail, code}`). */
+  const OCCUPE = { detail: 'Une simulation est en cours sur ce calepinage : le devis n\'a pas été créé et rien '
+    + 'n\'a été écrit. Réessayez dans un instant.', code: 'calepinage_occupe' }
+
+  it('version2-fin — générer sur un calepinage occupé : la phrase en clair et « Réessayer », qui relance la génération', async () => {
+    calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({ response: { status: 409, data: OCCUPE }, config: {} })
+      .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication') })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+
+    const bloc = await screen.findByTestId('cal-devis-refus')
+    expect(bloc).toHaveTextContent('Une simulation est en cours sur ce calepinage')
+    expect(screen.queryByTestId('cal-devis-conflit')).toBeNull() // jamais une révision proposée
+    await userEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+  })
+
+  it('version2-fin — mettre à jour sur un calepinage occupé : « Réessayer » relance la MISE À JOUR confirmée', async () => {
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: OCCUPE }, config: {} })
+      .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication', 'sync_devis') })
+    rendre()
+    await resynchroniserEtConfirmer()
+
+    const bloc = await screen.findByTestId('cal-devis-refus')
+    expect(bloc).toHaveTextContent('Réessayez dans un instant')
+    await userEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(2))
+    expect(calepinageApi.calepinages.syncDevis.mock.calls[1][1]).toMatchObject({ apercu_confirme: true })
+    expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
   })
 
   it('ACAL1239 / R41-10 — 409 « simulation_en_cours » : UNE phrase d’attente, le bouton reste occupé et désactivé jusqu’au 201', async () => {
@@ -1015,6 +1048,40 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
     expect(carte).toHaveTextContent(message)
     expect(within(carte).queryByTestId('cal-devis-version-creee')).toBeNull()
   })
+
+  it('lot 69 (version2-fin) — « Créer la version 2 » sans réponse : l’aperçu est relu, la version créée est montrée avec son lien', async () => {
+    // Contrat : `exemple` annonce la version 2 d'un envoyé ; relu après la création, `exemple_inchange` (brouillon) porte
+    // la référence et l'id (`devis_id`) de la version créée.
+    const inchange = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_inchange')
+    const relu = { ...inchange, reference: 'DEV-202611-0002', devis_id: 2 }
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: APERCU_RESYNC })
+      .mockResolvedValueOnce({ data: relu })
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(
+      Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }))
+    const onRecharger = vi.fn()
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger })
+    await resynchroniserEtConfirmer()
+    const lien = await screen.findByTestId('cal-devis-version-creee')
+    expect(lien).toHaveTextContent('Ouvrir la version 2 (DEV-202611-0002)')
+    expect(lien).toHaveAttribute('href', '/ventes/devis/2')
+    expect(screen.getByTestId('cal-devis-avertissements')).toHaveTextContent(
+      `La version 2 du devis (DEV-202611-0002) a été créée ; le devis envoyé ${APERCU_RESYNC.reference} ne change pas.`)
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1) // jamais renvoyée à l'aveugle
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
+  it('lot 69 (version2-fin) — sans réponse et relu sans trace de la version : patienter, jamais « Réessayez » à l’aveugle', async () => {
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(
+      Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }))
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
+    await resynchroniserEtConfirmer()
+    const refus = await screen.findByTestId('cal-devis-refus', {}, { timeout: 6000 })
+    expect(refus).toHaveTextContent(MESSAGE_SYNC_NON_CONFIRMEE)
+    expect(within(refus).queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(4) // l'aperçu, puis 3 relectures
+  }, 10000)
 
   it('enregistrement passé outre : l’aperçu puis sa confirmation portent l’en-tête', async () => {
     const enregistrerAvant = vi.fn(async () => ({ enregistre: true, passeOutre: true }))

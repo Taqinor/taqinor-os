@@ -30,7 +30,7 @@ def _caviarder(reponse):
     def _sans_montants(ligne):
         return {cle: (None if cle in CHAMPS_MONTANTS else valeur) for cle, valeur in ligne.items()}
 
-    return dict(reponse, reference=None, totaux=None,
+    return dict(reponse, reference=None, totaux=None, devis_id=None,
                 avertissements=avertissements_sans_montant(reponse.get('avertissements')),
                 **{cle: [_sans_montants(li) for li in reponse.get(cle) or ()]
                    for cle in ('ajouts', 'retraits', 'changements')})
@@ -63,4 +63,7 @@ def apercu_resynchronisation(calepinage, *, user=None, devis_id=None, surfaces_c
     reponse['version_creee'] = (
         annonce_de_version(devis, (getattr(devis, 'version', None) or 1) + 1, lit_les_devis, 'la mise à jour')
         if not reponse.get('inchange') and cree_une_version(calepinage, variante, devis) else None)
+    # Lot 69 (version2-fin) — l'identifiant du devis lu : après une confirmation restée sans réponse,
+    # l'écran relit l'aperçu et, si la version suivante existe, ouvre CE devis (référence + lien).
+    reponse['devis_id'] = devis.pk
     return reponse if lit_les_devis else _caviarder(reponse)
