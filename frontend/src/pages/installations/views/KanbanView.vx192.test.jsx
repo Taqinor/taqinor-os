@@ -137,6 +137,40 @@ describe('Vue par étape (ACHT1301)', () => {
     expect(screen.getByRole('region', { name: /^Planifié, 1 chantier$/ })).toBeInTheDocument()
   })
 
+  // lot 2 (G1) — « Tous » après « Mes chantiers » retire TOUT (via la page) et
+  // n'est pressé que si rien ne restreint ; un résultat vide le dit.
+  it('« Tous » retire « Mes chantiers » et la recherche ; zéro carte affichée : une phrase', () => {
+    const onTous = vi.fn()
+    const items = [carte(1, 'planifie', 'exemple', 'Villa Bennani')]
+    const { rerender } = render(<VueParEtape items={[]} synthese={synthese} mine restreint onMine={vi.fn()} onTous={onTous}
+      onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const groupe = screen.getByRole('group', { name: 'Filtrer les chantiers' })
+    expect(within(groupe).getByRole('button', { name: /^Tous/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(groupe).getByRole('button', { name: 'Mes chantiers' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Aucun chantier en cours ne correspond à ces filtres ou à cette recherche. « Tous » les retire.')).toHaveAttribute('role', 'status')
+    fireEvent.click(within(groupe).getByRole('button', { name: /^Tous/ }))
+    expect(onTous).toHaveBeenCalledTimes(1)
+    rerender(<VueParEtape items={items} synthese={synthese} onMine={vi.fn()} onTous={onTous} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(within(groupe).getByRole('button', { name: /^Tous/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(groupe).getByRole('button', { name: 'Mes chantiers' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByText(/ne correspond à ces filtres/)).toBeNull()
+  })
+
+  // lot 2 — téléphone : le tableau défile de côté ; un raccourci nomme les colonnes
+  // qui ont des cartes, et aucune colonne vide ne disparaît.
+  it('« Aller à une étape » nomme les colonnes non vides ; les vides restent', () => {
+    const items = [carte(4, 'en_cours', 'exemple_en_retard', 'Usine Atlas Plast')]
+    render(<VueParEtape items={items} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const saut = screen.getByRole('navigation', { name: 'Aller à une étape' })
+    expect(within(saut).getAllByRole('button').map((b) => b.textContent)).toEqual(['En cours · 1'])
+    const colonne = screen.getByRole('region', { name: /^En cours/ })
+    colonne.scrollIntoView = vi.fn()
+    fireEvent.click(within(saut).getByRole('button'))
+    expect(colonne.scrollIntoView).toHaveBeenCalled()
+    expect(screen.getByRole('region', { name: /^Planifié/ })).toHaveClass('cte-col--sans-carte')
+    expect(colonne).not.toHaveClass('cte-col--sans-carte')
+  })
+
   // ACHT1400 — sélecteur de la maquette : Par étape / Liste (Carte omise : aucune coordonnée servie).
   it('le sélecteur de vue propose Par étape et Liste, ni Kanban ni Calendrier', () => {
     render(<VueParEtape items={[]} synthese={synthese} onVue={vi.fn()} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)

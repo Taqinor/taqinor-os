@@ -37,6 +37,7 @@ import { DansEnteteModule, ChampRechercheModule } from '../../features/installat
 import { useCadrePlein, useCoqueChantiers } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
+import useEstTelephone from '../../hooks/useEstTelephone'
 
 // ACHT1400 — « Tout est à jour · HH:MM » de la maquette : heure RÉELLE de la fin
 // du dernier chargement réussi, jamais une heure inventée ; rien avant.
@@ -295,7 +296,10 @@ export default function InstallationsPage() {
       return null
     }
   })
-  const view = vueChoisie ?? (plein ? 'etape' : 'liste')
+  // lot 2 — sur téléphone aussi, « Par étape » d'abord : la Liste (ancien écran)
+  // y montrait les filtres avant le chantier du technicien.
+  const telephone = useEstTelephone()
+  const view = vueChoisie ?? (plein || telephone ? 'etape' : 'liste')
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
@@ -677,7 +681,7 @@ export default function InstallationsPage() {
         )}
         {!showSkeleton && enEtape && (
           <VueParEtape items={filtered} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
-            mine={filters.mine === 'only'} onVue={setView}
+            mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('liste') }}
             onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />

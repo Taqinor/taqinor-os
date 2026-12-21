@@ -315,7 +315,17 @@
 }
 
 /* ACHT1440 — sous 768 px le tableau défile en travers (.cte-board : overflow-x) au lieu d'écraser les sept colonnes */
+/* lot 2 — « Chantiers dans : … » (raccourci vers les colonnes qui ont des cartes) :
+   utile seulement quand le tableau défile de côté, donc sous 768 px. */
+.chantiers-v2 .cte-saut { display: none; }
+.chantiers-v2 .cte-vide--filtre { margin: 0 4px; }
 @media (max-width: 767px) {
   .chantiers-v2 .cte-col { flex: 0 0 auto; min-width: 240px; }
   .chantiers-v2 .cte-col--repliee { min-width: 0; }
+  /* lot 2 — une colonne sans carte reste (rien ne disparaît), plus étroite. */
+  .chantiers-v2 .cte-col--sans-carte:not(.cte-col--repliee) { min-width: 132px; }
+  .chantiers-v2 .cte-saut {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+    margin: 0 4px; font-size: 13px; color: var(--ch-texte-2);
+  }
 }
