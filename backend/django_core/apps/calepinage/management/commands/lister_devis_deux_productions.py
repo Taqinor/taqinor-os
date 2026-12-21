@@ -78,9 +78,10 @@ _ECRITURES = ('INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE
 MOTIF_ECRITURE_REFUSEE = 'écriture en base refusée pendant la lecture (%s)'
 MOTIF_B_NON_SIMULE = ("simulation de la pose à refaire avec l'onduleur que lit le calepinage, non lancée "
                       '(lecture seule)')
-MOTIF_C = ("câbles DC et de terre dimensionnés à la resynchronisation sur le kWc du toit seul, surfaces "
-           "au sol non comptées ; l'onduleur proposé et le complément de kit lisent aussi ce kWc ; un devis "
-           "créé depuis le calepinage et jamais resynchronisé a déjà les bonnes lignes")
+MOTIF_C = ("câbles DC et de terre dimensionnés à la resynchronisation sur le kWc du toit seul (surfaces "
+           "au sol non comptées, ou modules des pans existants comptés) ; l'onduleur proposé et le complément "
+           "de kit lisent aussi ce kWc ; un devis créé depuis le calepinage et jamais resynchronisé a déjà "
+           "les bonnes lignes")
 MOTIF_C_SANS_PRIX = ("écart de prix TTC non calculé : aucune fonction ne chiffre le devis corrigé sans "
                      "écrire en base")
 MOTIF_C_KWC_INCONNU = "kWc installé inconnu : une surface au sol pavée n'a pas de puissance module"
@@ -180,18 +181,16 @@ def _kwc(valeur):
 
 
 def ligne_c(entete, layout):
-    """(C) La ligne du devis dont le document ``layout`` porte des surfaces hors toit et dont le kWc
-    lu par la resynchronisation diffère du kWc installé ; ``None`` sinon. Pure : aucune requête."""
-    from apps.ventes.selectors_calepinage import kwc_lu_du_layout
+    """(C) La ligne du devis dont le kWc que lisait la resynchronisation (``result`` racine, sinon le
+    toit : surfaces au sol oubliées, ou modules des pans « existant » comptés) diffère du kWc des
+    panneaux VENDUS qu'elle lit aujourd'hui (lot 69, critique point 7) ; ``None`` sinon (un toit seul
+    sans pan existant : la même lecture). Pure : aucune requête."""
+    from apps.calepinage.selectors_devis import kwc_de_la_resynchro
 
-    if not isinstance(layout, dict) or not layout.get('poseSurfaces'):
+    if not isinstance(layout, dict):
         return None
-    try:
-        racine = _kwc((layout.get('result') or {}).get('kwc'))
-    except (TypeError, ValueError, AttributeError):
-        racine = None
-    actuel = racine or _kwc(kwc_lu_du_layout(dict(layout, poseSurfaces=[]))) or None
-    juste = _kwc(kwc_lu_du_layout(layout)) or None
+    lu = kwc_de_la_resynchro(layout)  # illisible : levé, la commande liste le devis avec son motif
+    actuel, juste = _kwc(lu['avant']) or None, _kwc(lu['vendu']) or None
     if actuel == juste:
         return None
     motif = '; '.join(m for m in (MOTIF_C, MOTIF_C_SANS_PRIX, '' if juste else MOTIF_C_KWC_INCONNU) if m)
@@ -202,12 +201,13 @@ def ligne_c(entete, layout):
 
 def lignes_du_devis(devis_id, calepinage):
     """Les lignes (A, B, C) du devis ``devis_id`` porté par ``calepinage`` ; ``[]`` s'il n'est pas touché."""
-    from apps.calepinage.selectors_devis import productible_pose_servi
+    # Lot 69 (critique, point 4) — aucune lecture directe de ``apps.ventes`` : la porte du calepinage.
+    from apps.calepinage.selectors_devis import (
+        conception_retenue_du_devis_id, devis_et_onduleur_du_moteur, devis_lu_par_pk, productible_pose_servi,
+        tolerance_kwc_calepinage,
+    )
     from apps.calepinage.services.rapport.production import _meme_chiffre
-    from apps.ventes.coherence.registre import TOLERANCES
-    from apps.ventes.selectors import devis_et_onduleur_du_moteur
-    from apps.ventes.selectors_calepinage import (
-        conception_retenue_du_devis_id, devis_lu_par_pk, production_annoncee_du_devis)
+    from apps.ventes.selectors_calepinage import production_annoncee_du_devis
 
     company = calepinage.company
     devis = devis_et_onduleur_du_moteur(devis_id, company)
@@ -219,7 +219,7 @@ def lignes_du_devis(devis_id, calepinage):
               'option': retenue.get('option') or ''}
     actuelle = _kwh(retenue.get('production_annuelle_kwh'))
     servi = productible_pose_servi(devis_id, company,
-                                   tolerance_kwc_ratio=TOLERANCES['kwc_calepinage_ratio']) or {}
+                                   tolerance_kwc_ratio=tolerance_kwc_calepinage()) or {}
     p50 = _kwh(servi.get('p50_kwh'))
     lignes = []
     if servi.get('complete') is False and p50 is not None and not _meme_chiffre(actuelle, p50):

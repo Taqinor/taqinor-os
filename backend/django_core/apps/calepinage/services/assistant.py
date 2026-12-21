@@ -548,7 +548,8 @@ def _publier(calepinage, user, confirmer_taille=False, choix_devis=None):
             'avertissements': list(journal.get('avertissements') or ()),
             'marques_manquantes': list(journal.get('marques_manquantes') or ()),
             'electrique': journal.get('electrique') or {}, 'version_creee': None}
-    resultat = resynchroniser_devis(calepinage, user=user)
+    # Critique lot 69, point 2 — l'aperçu de la publication annonce la version (``annonce_de_version``).
+    resultat = resynchroniser_devis(calepinage, user=user, version_annoncee=True)
     # Lot 69 (D-ACAL-73) — un devis ENVOYÉ ne bouge plus : la version suivante est créée et le
     # calepinage (cette copie) y est relié ; c'est elle que la publication rend et chiffre.
     return 'resynchronise', get_devis_by_pk(calepinage.devis_id or lie.pk), {

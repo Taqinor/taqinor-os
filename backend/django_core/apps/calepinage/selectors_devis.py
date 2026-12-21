@@ -409,3 +409,42 @@ def puissance_et_modules_du_servi(servi):
     kwc = kwc if kwc is not None else reel(total.get('kwc'))
     return {'kwc': None if kwc is None else float(kwc),
             'modules': reel(pose.get('total_modules'))}
+
+
+# ── Lot 69 (critique, point 4) — les lectures ventes de ``lister_devis_deux_productions`` ─────────
+# La commande n'importe rien de ``apps.ventes`` (cliquet ``tests/test_imports_croises_ventes``) :
+# elle lit par ces relais, chacun la porte selectors de ventes, jamais un second calcul.
+def tolerance_kwc_calepinage():
+    """L'écart de kWc devis / calepinage toléré (``ventes.selectors.tolerance_kwc_calepinage_ratio``)."""
+    from apps.ventes.selectors import tolerance_kwc_calepinage_ratio
+    return tolerance_kwc_calepinage_ratio()
+
+
+def devis_et_onduleur_du_moteur(devis_id, company):
+    """Relais de ``ventes.selectors.devis_et_onduleur_du_moteur``."""
+    from apps.ventes.selectors import devis_et_onduleur_du_moteur as lire
+    return lire(devis_id, company)
+
+
+def conception_retenue_du_devis_id(devis_id, company):
+    """Relais de ``ventes.selectors_calepinage.conception_retenue_du_devis_id``."""
+    from apps.ventes.selectors_calepinage import conception_retenue_du_devis_id as lire
+    return lire(devis_id, company)
+
+
+def devis_lu_par_pk(devis_id):
+    """Relais de ``ventes.selectors_calepinage.devis_lu_par_pk``."""
+    from apps.ventes.selectors_calepinage import devis_lu_par_pk as lire
+    return lire(devis_id)
+
+
+def kwc_lu_du_layout(layout):
+    """Relais de ``ventes.selectors_calepinage.kwc_lu_du_layout`` (le kWc installé du document)."""
+    from apps.ventes.selectors_calepinage import kwc_lu_du_layout as lire
+    return lire(layout)
+
+
+def kwc_de_la_resynchro(layout):
+    """Relais de ``ventes.selectors.kwc_de_la_resynchro`` (kWc lu avant ACAL968 / kWc vendu)."""
+    from apps.ventes.selectors import kwc_de_la_resynchro as lire
+    return lire(layout)

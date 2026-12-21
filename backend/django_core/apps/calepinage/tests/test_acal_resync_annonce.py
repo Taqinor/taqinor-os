@@ -1157,6 +1157,20 @@ class ResyncAnnonceTest(BaseApiCalepinage):
                 'batteries': sorted((li.designation, int(li.quantite)) for li in lignes if li.role_devis == 'batterie'),
                 'panneaux': sum(int(li.quantite) for li in lignes if _is_panel(li.designation or ''))}
 
+    def _resynchroniser_confirme(self):
+        """Critique lot 69, point 2 — un devis ENVOYÉ se met à jour par l'aperçu confirmé : la V2."""
+        lu = self._apercu_resync()
+        self.assertEqual(lu.status_code, 200, lu.data)
+        return self._resynchroniser({'apercu_confirme': True, 'jeton_apercu': lu.data['jeton']})
+
+    def _version_2_de(self, devis):
+        from apps.ventes.models import Devis
+
+        self.calepinage.refresh_from_db()
+        v2 = Devis.objects.get(pk=self.calepinage.devis_id)
+        self.assertEqual((v2.superseded_by_id, Devis.objects.get(pk=devis.pk).superseded_by_id), (None, v2.pk))
+        return v2
+
     def _toit_de(self, panneaux):
         modifie = copy.deepcopy(TOIT)
         modifie['result']['panels'] = panneaux
@@ -1165,21 +1179,23 @@ class ResyncAnnonceTest(BaseApiCalepinage):
 
     def test_relecture_finale_devis_envoye_ne_d_acal_159_garde_hybride_et_batterie(self):
         """Pose « sans », hybride désigné → devis « avec batterie » → ENVOYÉ → le toit gagne un panneau →
-        « Resynchroniser le devis » : le panneau suit le toit, l'hybride et la batterie (même quantité)
-        restent, et la phrase dit ce qui s'est passé. Mutant « sans option_batterie_gardee » ⇒ la batterie
-        est retirée et l'hybride permuté en réseau ⇒ rouge."""
-        from apps.ventes.domain.creation_calepinage import MSG_RESYNC_ENVOYE_SANS_APERCU, MSG_RESYNC_OPTION_GARDEE
+        « Resynchroniser le devis » : sans la carte, rien n'est écrit et la version 2 est annoncée (lot 69,
+        règle b) ; carte confirmée, la V2 porte le panneau du toit, l'hybride et la batterie (même quantité),
+        la V1 envoyée ne bouge pas. Mutant « sans option_batterie_gardee » ⇒ la batterie est retirée et
+        l'hybride permuté en réseau ⇒ rouge."""
         from apps.ventes.models import Devis
 
         devis, avant = self._ne_d_acal_159()
         Devis.objects.filter(pk=devis.pk).update(statut='envoye')
         self._toit_de(11)
-        data, _o, _b = self._resynchroniser()
-        apres = self._etat(devis)
-        self.assertEqual(apres, dict(avant, panneaux=11))
+        sans_carte = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        self.assertEqual(sans_carte.status_code, 409, sans_carte.data)
+        self.assertEqual(sans_carte.data['code'], 'version_a_confirmer')
+        self.assertEqual(self._etat(devis), avant)
+        data, _o, _b = self._resynchroniser_confirme()
+        self.assertEqual(self._etat(self._version_2_de(devis)), dict(avant, panneaux=11))
+        self.assertEqual(self._etat(devis), avant)
         self.assertEqual((data['scenario'], data['batterie']), ('avec_batterie', True), data)
-        self.assertIn(MSG_RESYNC_OPTION_GARDEE % self.HYBRIDE, data['avertissements'])
-        self.assertIn(MSG_RESYNC_ENVOYE_SANS_APERCU % 'un onduleur', data['avertissements'])  # sans la carte
 
     def test_revue_envoye_ne_d_acal_159_carte_confirmee_garde_l_option_et_l_apercu_le_montre(self):
         """Cas 4 de la règle combinée — le même devis envoyé né « avec batterie » par l'hybride désigné ;
@@ -1200,7 +1216,8 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertFalse([c for c in apercu['changements'] if 'nduleur' in c['designation_apres']
                           or 'atterie' in c['designation_apres']], apercu)
         data, _o, _b = self._resynchroniser({'apercu_confirme': True, 'jeton_apercu': apercu['jeton']})
-        self.assertEqual(self._etat(devis), dict(avant, panneaux=11))
+        self.assertEqual(self._etat(self._version_2_de(devis)), dict(avant, panneaux=11))
+        self.assertEqual(self._etat(devis), avant)  # lot 69, règle b : la V1 envoyée ne bouge pas
         self.assertEqual((data['scenario'], data['batterie']), ('avec_batterie', True), data)
         self.assertEqual(data['avertissements'], apercu['avertissements'])  # la carte a dit ce qui est écrit
 
@@ -1234,7 +1251,7 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         Devis.objects.filter(pk=devis.pk).update(statut='envoye', roof_layout={
             k: v for k, v in devis.roof_layout.items() if k != CLE_DESIGNATIONS})
         self._toit_de(11)
-        data, _o, batteries = self._resynchroniser()
+        data, _o, batteries = self._resynchroniser_confirme()  # lot 69 : la V2, par l'aperçu confirmé
         self.assertEqual(batteries, [])
         self.assertFalse(any(m == MSG_RESYNC_OPTION_GARDEE % self.HYBRIDE for m in data['avertissements']), data)
 
@@ -1265,8 +1282,9 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertIn('hybride', avant['onduleurs'][0].lower())
         Devis.objects.filter(pk=devis.pk).update(statut='envoye')
         pose_avec(11)
-        self._resynchroniser()
-        self.assertEqual(self._etat(devis), dict(avant, panneaux=11))
+        self._resynchroniser_confirme()  # lot 69 : la V2, par l'aperçu confirmé ; la V1 envoyée ne bouge pas
+        self.assertEqual(self._etat(self._version_2_de(devis)), dict(avant, panneaux=11))
+        self.assertEqual(self._etat(devis), avant)
 
     def test_6_b_batterie_sur_devis_redevenu_sans_une_seule_phrase_vraie(self):
         from apps.stock.models import Produit

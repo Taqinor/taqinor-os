@@ -139,7 +139,7 @@ class PvgisIndisponibleTest(unittest.TestCase):
     def test_reponse_sans_profil_est_refusee_en_le_disant(self):
         with self.assertRaises(PvgisIndisponible) as refus:
             _lire_profil({'outputs': {}})
-        self.assertIn('VIDE', str(refus.exception))
+        self.assertIn('vide', str(refus.exception))
         self.assertIn('plat', str(refus.exception))
 
     def test_coordonnee_illisible_refusee_en_nommant_le_champ(self):

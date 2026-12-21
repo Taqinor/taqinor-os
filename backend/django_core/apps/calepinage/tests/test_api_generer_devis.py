@@ -762,3 +762,30 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
         self.assertFalse(Devis.objects.filter(company=self.company, lead_id=self.lead.pk).exists())
         self.assertFalse(self._journal_passe_outre().exists())
         # Le couple compatible (le Grand désigné) est inchangé : ``test_l49_onduleur_designe_…`` le génère.
+
+    def test_lot69_couple_juge_sur_la_pose_reelle(self):
+        """Critique lot 69, point 5 — le verdict de ventes dit « incompatible » (balayage des
+        configurations : sous le seuil bas) ; la pose RÉELLE décide. Aucun panneau posé lu ⇒ aucun refus ;
+        petite pose câblée sur un grand onduleur, sans refus bloquant ⇒ aucun refus ; la pose refuse, ou ne
+        juge pas encore (chaînes non conçues) ⇒ le refus. Mutant « verdict sans la pose » ⇒ rouge."""
+        from apps.calepinage.services.devis import _couple_incompatible
+
+        calepinage = mock.Mock(company=self.company, pk=0)
+        verdict = {'panneau_onduleur': {'statut': 'incompatible', 'raisons': ['sous le seuil bas de 1,00']}}
+        cas = (({'nb_panneaux': 0}, [], False), (None, None, False), ({'nb_panneaux': 4}, [], False),
+               ({'nb_panneaux': 4}, ['la chaîne dépasse'], True), ({'nb_panneaux': 4}, None, True))
+        for pose, refus, refuse in cas:
+            with self.subTest(pose=pose, refus=refus), \
+                    mock.patch('apps.calepinage.services.devis._onduleur_designe', return_value={'produit_id': 0}), \
+                    mock.patch('apps.calepinage.services.electrique.entree_stockee', return_value={}), \
+                    mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                               return_value={'produits': {'module': 0}}), \
+                    mock.patch('apps.calepinage.services.equipements.compatibilite_du_materiel',
+                               return_value=verdict), \
+                    mock.patch('apps.calepinage.services.pose_pour_moteur.cablage_de_la_pose', return_value=pose), \
+                    mock.patch('apps.calepinage.services.pose_pour_moteur.refus_du_couple_sur_la_pose',
+                               return_value=refus):
+                couple = _couple_incompatible(calepinage)
+                self.assertEqual(couple is not None, refuse, couple)
+                if refuse:
+                    self.assertEqual(couple['raison'], 'sous le seuil bas de 1,00')

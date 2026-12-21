@@ -1236,11 +1236,17 @@ GESTE_COUPLE_PASSE_OUTRE = ('devis généré avec le panneau « %(panneau)s » e
 def _couple_incompatible(calepinage):
     """Lot 69 — ``{panneau, onduleur, raison}`` quand le panneau de la pose et l'onduleur DÉSIGNÉ à l'étape
     Électrique sont incompatibles au verdict de ventes (``compatibilite_du_materiel``, aucun seuil ici) ;
-    ``None`` sans onduleur désigné, sans panneau, ou pour tout autre verdict (réserve, inconnu)."""
+    ``None`` sans onduleur désigné, sans panneau, ou pour tout autre verdict (réserve, inconnu).
+
+    Critique lot 69, point 5 — le couple est jugé sur la pose RÉELLE : aucun panneau posé lu ⇒ aucun
+    refus ; chaînes conçues qui jugent ce couple (``refus_du_couple_sur_la_pose``) sans refus bloquant ⇒
+    aucun refus (une petite pose sur un grand onduleur compatible passe). Le verdict de ventes ne refuse
+    seul que quand la pose ne juge pas encore le couple (chaînes non conçues)."""
     from apps.stock.selectors import get_produit_scoped
 
     from .electrique import entree_stockee, resoudre_materiel
     from .equipements import compatibilite_du_materiel
+    from .pose_pour_moteur import cablage_de_la_pose, refus_du_couple_sur_la_pose
 
     designe = _onduleur_designe(calepinage)
     if not designe:
@@ -1257,6 +1263,11 @@ def _couple_incompatible(calepinage):
                        getattr(calepinage, 'pk', None), exc_info=True)
         return None
     if (verdict or {}).get('statut') != 'incompatible':
+        return None
+    pose = cablage_de_la_pose(company, calepinage.pk)
+    if not (pose or {}).get('nb_panneaux'):
+        return None
+    if refus_du_couple_sur_la_pose(company, calepinage.pk, module, designe['produit_id']) == []:
         return None
 
     def nom(identifiant):
@@ -1570,7 +1581,7 @@ def _refus_de_resynchro(calepinage, devis, refus):
 def resynchroniser_devis(calepinage, *, user=None,
                          derogation_electrique=None, devis_id=None,
                          surfaces_chiffrees=None, apercu_confirme=False, jeton_apercu=None,
-                         version_si_envoye=True):
+                         version_si_envoye=True, version_annoncee=False):
     """CAL25 — resynchronise le devis lié sur la conception COURANTE.
 
     Revue du 26/11 (D-ACAL-73) — ``apercu_confirme`` : vrai SEULEMENT quand le vendeur confirme la
@@ -1609,6 +1620,10 @@ def resynchroniser_devis(calepinage, *, user=None,
     faux pour l'écriture de la conception DEPUIS le devis dans Ventes (``sync-layout`` / ``layout``,
     ``ventes.domain.resynchronisation.ecrire_conception_du_devis``) : la décision du 21/12/2026 ne vise
     que « Mettre à jour le devis », ce chemin garde la correction sur place tracée (QJR557, ACAL41).
+
+    Critique lot 69, point 2 (D-ACAL-73 : on le dit AVANT de le faire) — la V+1 ne naît que d'un geste
+    qui l'a annoncée : l'aperçu confirmé (``apercu_confirme``) ou la publication de l'assistant, dont
+    l'aperçu annonce la version (``version_annoncee``). Sinon :func:`_envoye_sans_apercu`.
     """
     variante, layout = _avant_resynchro(calepinage, devis_id)
     # Passe-outre du directeur (vague 2) — la resynchro RÉELLE d'un devis figé est franchie à son entrée
@@ -1621,27 +1636,33 @@ def resynchroniser_devis(calepinage, *, user=None,
     garde = _garde_electrique(calepinage, derogation_electrique, user,
                               geste='resynchronisé')
     devis, layout = _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees)
-    _refuser_envoye_signe(devis)
+    if version_si_envoye:  # critique lot 69, point 6 : la route Ventes garde son comportement d'avant le lot
+        _refuser_envoye_signe(devis)
     designations = _designations_de(variante or calepinage, apercu_confirme=apercu_confirme)
     _exiger_apercu_a_jour(devis, layout, designations, apercu_confirme, jeton_apercu)
 
-    if version_si_envoye and cree_une_version(calepinage, variante, devis):
+    envoye = version_si_envoye and cree_une_version(calepinage, variante, devis)
+    if envoye and not (apercu_confirme or version_annoncee):
+        resultat = _envoye_sans_apercu(calepinage, variante, devis, layout, user, designations)
+    elif envoye:
         # Lot 69 (D-ACAL-73, fondateur 21/12/2026) — un devis ENVOYÉ ne bouge plus : la V+1 naît par la
         # révision de ventes, le calepinage y est re-lié, la mise à jour s'y applique. Une seule
         # transaction : un refus (ou rien à changer) défait la V+1 et le lien, la V1 reste active.
         from django.db import transaction
 
-        with transaction.atomic():
-            v2 = _version_suivante(calepinage, variante, devis, user)
-            resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations)
-            if resultat.get('inchange'):
-                transaction.set_rollback(True)
+        try:
+            with transaction.atomic():
+                v2 = _version_suivante(calepinage, variante, devis, user)
+                resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations)
+                if resultat.get('inchange'):
+                    transaction.set_rollback(True)
+        except DevisRefuse:
+            # Critique lot 69, point 8 — le refus a défait la V+1 en base : le lien en mémoire suit.
+            _relier_en_memoire(calepinage, variante, devis)
+            raise
         if resultat.get('inchange'):
             # Rien n'a été écrit : le lien en mémoire revient à la V1.
-            if variante is not None:
-                variante.devis_id = devis.pk
-            else:
-                calepinage.devis_id = devis.pk
+            _relier_en_memoire(calepinage, variante, devis)
         else:
             resultat['version_creee'] = _version_creee(devis, v2, user)
     else:
@@ -1649,6 +1670,37 @@ def resynchroniser_devis(calepinage, *, user=None,
     resultat['electrique'] = _consigner_et_servir(calepinage, garde,
                                                   user=user)
     return resultat
+
+
+def _relier_en_memoire(calepinage, variante, devis):
+    """Le lien EN MÉMOIRE revient à ``devis`` (la V1) quand la transaction de la V+1 est défaite."""
+    if variante is not None:
+        variante.devis_id = devis.pk
+    else:
+        calepinage.devis_id = devis.pk
+
+
+CODE_VERSION_A_CONFIRMER = 'version_a_confirmer'
+
+
+def _envoye_sans_apercu(calepinage, variante, devis, layout, user, designations):
+    """Critique lot 69, point 2 — devis ENVOYÉ, geste sans aperçu confirmé : aucune version n'est créée.
+    La resynchronisation est jouée sur la V1 dans une transaction : rien à changer ⇒ la réponse d'avant
+    le lot (200, désignations retenues et dites) ; sinon tout est défait et un 409
+    ``version_a_confirmer`` annonce la version que l'aperçu confirmé créera."""
+    from django.db import transaction
+
+    with transaction.atomic():
+        resultat = _resynchroniser_sur(calepinage, variante, devis, layout, user, designations)
+        if resultat.get('inchange'):
+            return resultat
+        transaction.set_rollback(True)
+    annonce = annonce_de_version(devis, (getattr(devis, 'version', None) or 1) + 1, lit_les_devis(user),
+                                 'la mise à jour')
+    message = (f"{annonce['message']} Rien n'a été écrit : ouvrez l'aperçu de la mise à jour dans "
+               "l'atelier pour voir le changement et le confirmer.")
+    raise DevisRefuse(message, champ='devis', statut=409, donnees={
+        'detail': message, 'code': CODE_VERSION_A_CONFIRMER, 'version_annoncee': annonce})
 
 
 def cree_une_version(calepinage, variante, devis):
