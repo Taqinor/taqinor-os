@@ -750,6 +750,34 @@ describe('CalepinageList — maquette Liste', () => {
     expect(screen.queryByTestId('cal-vignette-image')).toBeNull()
   })
 
+  it('sans `calepinage_gerer` (Technicien) : aucun « Nouveau calepinage », et la liste vide ne propose pas « Créer un calepinage »', async () => {
+    const magasin = configureStore({ reducer: { auth: () => ({ role: 'normal', permissions: ['calepinage_voir', 'calepinage_releve'] }) } })
+    const monter = () => render(
+      <Provider store={magasin}>
+        <MemoryRouter><ThemeProvider><CalepinageList /></ThemeProvider></MemoryRouter>
+      </Provider>,
+    )
+    const { unmount } = monter()
+    await screen.findByTestId('cal-liste-filtres-etat')
+    expect(screen.queryByRole('button', { name: /Nouveau calepinage/ })).toBeNull()
+    unmount()
+    mocks.list.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } })
+    monter()
+    expect(await screen.findByText(/Aucun calepinage pour l’instant/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Créer un calepinage/ })).toBeNull()
+    expect(screen.queryByText(/choisissez-en un/)).toBeNull()
+  })
+
+  it('avec `calepinage_gerer` : le bouton « Nouveau calepinage » est proposé', async () => {
+    const magasin = configureStore({ reducer: { auth: () => ({ role: 'normal', permissions: ['calepinage_voir', 'calepinage_gerer'] }) } })
+    render(
+      <Provider store={magasin}>
+        <MemoryRouter><ThemeProvider><CalepinageList /></ThemeProvider></MemoryRouter>
+      </Provider>,
+    )
+    expect(await screen.findByRole('button', { name: /Nouveau calepinage/ })).toBeInTheDocument()
+  })
+
   it('« Mes calepinages » : absent sans personne connectée', async () => {
     rendre()
     await screen.findByTestId('cal-liste-filtres-etat')
