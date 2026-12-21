@@ -855,7 +855,9 @@ def _ombrage_chiffre(cascade, layout=None):
 
     libelle = "Ombrage proche chiffré"
     # Lot 69 — une table d'accès d'une autre pose n'est pas comptée : la
-    # production servie l'ignore. Rien ne part tant qu'elle n'est pas refaite.
+    # production servie l'ignore. Rien ne part tant qu'elle n'est pas refaite : un
+    # brouillon de cette conception est refusé à l'envoi par tous les gestes
+    # (``ventes.domain.envoi.exiger_ombrage_a_jour``, 409 ``ombrage_a_recalculer``).
     perimes = [pan for pan, _valeurs, _panneaux in pans_a_acces_perime(layout)]
     if perimes:
         return _controle('ombrage_chiffre', libelle, 'bloquant', 'À recalculer',
