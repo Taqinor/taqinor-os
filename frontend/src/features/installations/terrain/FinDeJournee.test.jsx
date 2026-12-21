@@ -184,11 +184,34 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.getByLabelText("Note pour l'équipe de demain")).toHaveValue('Rangée nord')
   })
 
-  it('ACHT1414 — total servi : « 148 sur 216 numéros relevés »', () => {
+  it('ACHT1414 / ACHT1408 C — total servi : « Au total : 148 sur 216 numéros relevés », un constat coché', () => {
     const stop = arret('exemple')
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} sur ${stop.series.total} numéros relevés`)
+    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} sur ${stop.series.total} numéros relevés`)
+    // Maquette TelPhotos : la ligne du total est un relevé fait (coche), pas un rond vide.
+    const ligne = within(auj).getByText(/numéros relevés/).closest('li')
+    expect(ligne).toHaveAttribute('data-fait', 'true')
+    expect(within(ligne).getByRole('img', { name: 'fait' })).toBeInTheDocument()
+  })
+
+  it('ACHT1408 A — après « Terminer », le constat a le rôle status, aucun bouton ne dit « envoyée »', async () => {
+    etatFile.courant = { online: true, pending: 0, pendingPhotos: 0, failed: [], flushing: false }
+    render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
+    const constat = await screen.findByText('Journée terminée, envoyée.')
+    expect(constat).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('button', { name: /envoyée/ })).not.toBeInTheDocument()
+  })
+
+  it('ACHT1408 — rouverte une fois terminée (retour servi, statut « terminee ») : bouton éteint, aucun second retour', async () => {
+    const stop = { ...arret('exemple'), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00' }
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
+    const bouton = screen.getByRole('button', { name: /Journée terminée/ })
+    expect(bouton).toBeDisabled()
+    await userEvent.click(bouton)
+    expect(installationsApi.retourDepot).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Terminer la journée/ })).not.toBeInTheDocument()
   })
 
   it('fix-tel S2 — « 148 numéros relevés · total à renseigner » (total null)', () => {
