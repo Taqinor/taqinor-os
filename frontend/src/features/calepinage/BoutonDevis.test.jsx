@@ -1862,7 +1862,7 @@ describe('Revue ACAL1946 — l’issue retenue : remontage oui, autre utilisateu
 })
 
 describe('ACAL935 — le refus d’une surface sans module : aucun nom de code à l’écran', () => {
-  const PHRASE = 'Champ au sol « Parking » : renseignez « Module — puissance (Wc) » dans l’onglet Terrain — '
+  const PHRASE = 'Champ au sol « Parking » : renseignez « Module — puissance (Wc) » dans l’étape Toit, onglet Terrain (mode Expert) — '
     + 'sans elle, ses 8 modules ne peuvent pas être chiffrés. Puis relancez « Générer le devis ».'
 
   async function refuserAvec(champ) {
