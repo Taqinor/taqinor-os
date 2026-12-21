@@ -1236,11 +1236,17 @@ GESTE_COUPLE_PASSE_OUTRE = ('devis généré avec le panneau « %(panneau)s » e
 def _couple_incompatible(calepinage):
     """Lot 69 — ``{panneau, onduleur, raison}`` quand le panneau de la pose et l'onduleur DÉSIGNÉ à l'étape
     Électrique sont incompatibles au verdict de ventes (``compatibilite_du_materiel``, aucun seuil ici) ;
-    ``None`` sans onduleur désigné, sans panneau, ou pour tout autre verdict (réserve, inconnu)."""
+    ``None`` sans onduleur désigné, sans panneau, ou pour tout autre verdict (réserve, inconnu).
+
+    Critique lot 69, point 5 — le couple est jugé sur la pose RÉELLE : aucun panneau posé lu ⇒ aucun
+    refus ; chaînes conçues qui jugent ce couple (``refus_du_couple_sur_la_pose``) sans refus bloquant ⇒
+    aucun refus (une petite pose sur un grand onduleur compatible passe). Le verdict de ventes ne refuse
+    seul que quand la pose ne juge pas encore le couple (chaînes non conçues)."""
     from apps.stock.selectors import get_produit_scoped
 
     from .electrique import entree_stockee, resoudre_materiel
     from .equipements import compatibilite_du_materiel
+    from .pose_pour_moteur import cablage_de_la_pose, refus_du_couple_sur_la_pose
 
     designe = _onduleur_designe(calepinage)
     if not designe:
@@ -1257,6 +1263,11 @@ def _couple_incompatible(calepinage):
                        getattr(calepinage, 'pk', None), exc_info=True)
         return None
     if (verdict or {}).get('statut') != 'incompatible':
+        return None
+    pose = cablage_de_la_pose(company, calepinage.pk)
+    if not (pose or {}).get('nb_panneaux'):
+        return None
+    if refus_du_couple_sur_la_pose(company, calepinage.pk, module, designe['produit_id']) == []:
         return None
 
     def nom(identifiant):
