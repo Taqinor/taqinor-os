@@ -1639,17 +1639,19 @@ def resynchroniser_devis(calepinage, *, user=None,
         # transaction : un refus (ou rien à changer) défait la V+1 et le lien, la V1 reste active.
         from django.db import transaction
 
-        with transaction.atomic():
-            v2 = _version_suivante(calepinage, variante, devis, user)
-            resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations)
-            if resultat.get('inchange'):
-                transaction.set_rollback(True)
+        try:
+            with transaction.atomic():
+                v2 = _version_suivante(calepinage, variante, devis, user)
+                resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations)
+                if resultat.get('inchange'):
+                    transaction.set_rollback(True)
+        except DevisRefuse:
+            # Critique lot 69, point 8 — le refus a défait la V+1 en base : le lien en mémoire suit.
+            _relier_en_memoire(calepinage, variante, devis)
+            raise
         if resultat.get('inchange'):
             # Rien n'a été écrit : le lien en mémoire revient à la V1.
-            if variante is not None:
-                variante.devis_id = devis.pk
-            else:
-                calepinage.devis_id = devis.pk
+            _relier_en_memoire(calepinage, variante, devis)
         else:
             resultat['version_creee'] = _version_creee(devis, v2, user)
     else:
@@ -1657,6 +1659,14 @@ def resynchroniser_devis(calepinage, *, user=None,
     resultat['electrique'] = _consigner_et_servir(calepinage, garde,
                                                   user=user)
     return resultat
+
+
+def _relier_en_memoire(calepinage, variante, devis):
+    """Le lien EN MÉMOIRE revient à ``devis`` (la V1) quand la transaction de la V+1 est défaite."""
+    if variante is not None:
+        variante.devis_id = devis.pk
+    else:
+        calepinage.devis_id = devis.pk
 
 
 CODE_VERSION_A_CONFIRMER = 'version_a_confirmer'

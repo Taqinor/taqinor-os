@@ -263,6 +263,20 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
         self.assertEqual(sur.call_args.args[2].pk, self.devis.pk)
         self.assertIsNone(Devis.objects.get(pk=self.devis.pk).superseded_by_id)
 
+    def test_refus_dans_la_version_laisse_le_lien_en_memoire_sur_la_v1(self):
+        """Critique lot 69, point 8 — un refus dans la transaction de la V2 la défait en base ; l'objet
+        calepinage EN MÉMOIRE revient aussi à la V1 (un appelant qui le sauve ensuite ne re-lie pas une V2
+        disparue). Mutant « sans retour du lien sur refus » ⇒ ``devis_id`` pointe la V2 défaite ⇒ rouge."""
+        from apps.calepinage.services.devis import DevisRefuse, resynchroniser_devis
+
+        with mock.patch('apps.calepinage.services.devis._resynchroniser_sur',
+                        side_effect=DevisRefuse('Refus du test.', champ='devis', statut=409)):
+            with self.assertRaises(DevisRefuse):
+                resynchroniser_devis(self.calepinage, user=self.user, version_annoncee=True)
+        self.assertEqual(self.calepinage.devis_id, self.devis.pk)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+        self.assertIsNone(Devis.objects.get(pk=self.devis.pk).superseded_by_id)
+
     def _envoye_porte_par_une_variante(self):
         """Un second devis ENVOYÉ du lead, porté par une variante de ce calepinage (ACON6)."""
         from apps.calepinage.models import CalepinageVariante
