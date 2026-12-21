@@ -393,6 +393,40 @@ class EcretageFigeHorsBrouillonTests(SimpleTestCase):
         relu.save.assert_called_once_with(update_fields=['etude_params'])
 
 
+class EcretageServiTelQuelHorsBrouillonTests(SimpleTestCase):
+    """Lot 69 (ecretage-servi) — prod 21/12 : calepinage re-simulé APRÈS l'envoi. Le bloc figé porte
+    l'empreinte A, la simulation du moment donne B : la page du client garde le bloc qu'il a reçu."""
+
+    def _devis(self, statut, bloc=True):
+        params = {ecretage_onduleur.CLE: {'empreinte': 'A', 'options': {
+            'avec': _option(3.4), 'sans': {'motif': 'aucun'}}}} if bloc else {}
+        return SimpleNamespace(reference='DEV-T', statut=statut, etude_params=params)
+
+    def _servi(self, devis):
+        with mock.patch.object(ecretage_onduleur, 'empreinte', return_value='B') as du_moment:
+            return payload_onduleur.onduleur_ecretage_public(devis, {'roi_a': 6.2}), du_moment
+
+    def test_devis_envoye_resimule_sert_le_bloc_range_tel_quel(self):
+        attendu = payload_onduleur.option_publique('avec', _option(3.4), 6.2)
+        for statut in (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE):
+            servi, du_moment = self._servi(self._devis(statut))
+            self.assertEqual(servi, {'avec': attendu})
+            self.assertEqual(servi['avec']['perte_pct'], 3.4)
+            du_moment.assert_not_called()  # aucune empreinte relue en direct hors brouillon
+
+    def test_brouillon_resimule_ne_sert_rien(self):
+        servi, du_moment = self._servi(self._devis(Devis.Statut.BROUILLON))
+        self.assertIsNone(servi)
+        du_moment.assert_called_once()
+
+    def test_devis_envoye_sans_bloc_ne_sert_ni_ne_calcule_rien(self):
+        with mock.patch.object(ecretage_onduleur, 'calculer_et_ranger') as calcul:
+            servi, du_moment = self._servi(self._devis(Devis.Statut.ENVOYE, bloc=False))
+        self.assertIsNone(servi)
+        du_moment.assert_not_called()
+        calcul.assert_not_called()
+
+
 class ComparaisonPoseTests(SimpleTestCase):
     """Fondateur 05/12/2026 — panneaux × inclinaison : la ligne du devis reprend EXACTEMENT le haut de
     page ; les autres poses suivent leur rendement simulé et le TTC d'un panneau posé."""

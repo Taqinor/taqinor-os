@@ -154,10 +154,17 @@ def empreinte(devis, conception=None):
 
 
 def bloc_frais(devis):
-    """Le bloc rangé SEULEMENT si son empreinte est celle d'aujourd'hui."""
+    """BROUILLON : le bloc rangé SEULEMENT si son empreinte est celle
+    d'aujourd'hui. Hors brouillon (lot 69, ecretage-servi) : le bloc figé
+    (:func:`calculer_et_ranger` n'y écrit plus) est servi TEL QUEL, sans
+    relire l'empreinte du moment — une re-simulation du calepinage après
+    l'envoi ne retire pas au client ce qu'il a reçu. Sans bloc : ``None``,
+    rien n'est calculé à la volée."""
     bloc = (getattr(devis, 'etude_params', None) or {}).get(CLE)
     if not isinstance(bloc, dict) or not bloc.get('empreinte'):
         return None
+    if not est_brouillon(devis):
+        return bloc
     try:
         return bloc if bloc['empreinte'] == empreinte(devis) else None
     except Exception:  # noqa: BLE001 — une lecture ne casse jamais une page (D-ENF22-BLE001)
