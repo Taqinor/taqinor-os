@@ -190,6 +190,11 @@ def demain(company, technicien, jour):
                        if client else None),
         'jour_chantier': _jour_chantier(
             iv, _jours_pose(company, {iv.installation_id})),
+        # ACHT1342 — AUCUNE heure de départ PRÉVUE n'est stockée : ``depart_depot_le``
+        # est le départ DÉCLARÉ (réel), ``fenetre_debut`` l'arrivée promise au
+        # client. Rien à servir, donc ``None`` (jamais une heure par défaut) ;
+        # l'écran n'affiche alors pas « Départ du dépôt à ».
+        'heure_depart_depot': None,
         'a_charger': None if prep is None else [
             {'designation': m.designation, 'quantite': m.quantite_requise}
             for m in prep.materiel.all() if not m.charge],

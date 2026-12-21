@@ -274,6 +274,8 @@ class JourneeTerrainTests(TestCase):
                 company=self.company, preparation=prep, designation=nom,
                 quantite_requise=qte, charge=charge)
         demain = self._lire()['demain']
+        # ACHT1342 — aucune heure de départ prévue n'est stockée : null.
+        self.assertIsNone(demain['heure_depart_depot'])
         self.assertEqual(demain['installation'], self.inst.pk)
         self.assertEqual(demain['date'], str(self.jour + timedelta(days=1)))
         self.assertEqual(demain['a_charger'], [

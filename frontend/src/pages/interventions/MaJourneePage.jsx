@@ -337,6 +337,8 @@ function Ensuite({ demain }) {
           <span className="ch-journee__libelle">
             {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
               : `Demain ${jourLong(demain.date).replace(/ \S+$/, '')} · ${[demain.client_nom || demain.installation_reference, libelleJour(demain.jour_chantier)].filter(Boolean).join(', ')}`}
+            {demain?.heure_depart_depot && (
+              <span className="ch-journee__petit">Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></span>)}
           </span>
         </div>
         {demain && (
