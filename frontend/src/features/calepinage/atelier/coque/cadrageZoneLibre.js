@@ -217,16 +217,24 @@ function disposer(H, pieces, etats) {
   return { pieces: sortie, libre }
 }
 
-function placer(H, pieces, toit, verrousDonnes) {
+function placer(H, pieces, toit, verrousDonnes, replieSoleil = false) {
   // Sans toit, la rangée d'adresse EST le geste de l'étape (localiser le site) : elle ne se replie pas (CI 50498196658).
   const verrous = toit ? verrousDonnes : new Set([...verrousDonnes, 'adresse'])
   const etats = {}
   for (const nom of [...PIECES_HAUT, ...PIECES_BAS]) etats[nom] = pieces[nom]?.present ? 'posee' : 'absente'
   const puceUtile = () => etats.soleil === 'puce' || etats.lecteur === 'puce' || verrous.has('puce')
   const majPuce = () => { if (etats.puce !== 'masquee') etats.puce = puceUtile() ? 'posee' : 'absente' }
+  const replis = []
+  // ACAL1807 — fenêtre courte (≤ 700 px, 390 × 664) : le lecteur et la légende du soleil se replient d'emblée en PUCE, même
+  // quand la zone du toit suffirait : posés, ils couvraient ~110 px du bas d'une carte de 307 px (29,5 % de la hauteur visible).
+  // Un toucher sur la puce les rouvre (soleilOuvert) ; carte ouverte (verrous), rien ne se replie ici.
+  if (replieSoleil) {
+    for (const nom of ['soleil', 'lecteur']) {
+      if (etats[nom] === 'posee' && !verrousDonnes.has(nom)) { etats[nom] = 'puce'; replis.push(`${nom}:puce`) }
+    }
+  }
   majPuce()
   const besoin = toit ? ZONE_TOIT_MIN_PX : 0
-  const replis = []
   let d = disposer(H, pieces, etats)
   for (const [nom, cible] of ORDRE_DE_REPLI) {
     if (d.libre.hauteur >= besoin) break
@@ -260,9 +268,9 @@ function placer(H, pieces, toit, verrousDonnes) {
     se pose par-dessus le toit : `soleilDessus`). Rend `{ pieces: { nom: { etat, bande, rang, haut | bas, hauteur } },
     libre: { haut, bas, hauteur }, replis, toitMinimal, deborde, tropPetit, soleilDessus? }`,
     `etat` ∈ posee | compacte | puce | masquee | absente ; `haut` depuis le haut de la scène, `bas` depuis le bas de la boîte. */
-export function placementTelephone({ hauteur, pieces = {}, toit = true, soleilOuvert = false } = {}) {
+export function placementTelephone({ hauteur, pieces = {}, toit = true, soleilOuvert = false, replieSoleil = false } = {}) {
   const H = Math.max(0, Math.round(Number.isFinite(hauteur) ? hauteur : 0))
-  const premier = placer(H, pieces, toit, new Set())
+  const premier = placer(H, pieces, toit, new Set(), replieSoleil)
   const replie = premier.pieces.soleil.etat === 'puce' || premier.pieces.lecteur.etat === 'puce'
   if (!soleilOuvert || !replie) return premier
   const ouvert = placer(H, pieces, toit, new Set(['soleil', 'lecteur', 'puce']))
