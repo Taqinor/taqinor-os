@@ -356,6 +356,23 @@ describe('BoutonDevis (CAL38)', () => {
     }
   })
 
+  it('ACAL2145 — passe-outre du couple accordé, un AUTRE bloquant reste : il est dit en clair, avec son point à régler', async () => {
+    const DETAIL = 'Le passe-outre du couple panneau / onduleur est accordé, mais un autre contrôle électrique bloque : le devis n’est pas généré. Réglez le point ci-dessous.'
+    const data = {
+      detail: DETAIL,
+      electrique: { verdict: 'bloquant', derogation_possible: true,
+        bloquants: [{ code: 'TERRE_JUSTIFICATION_MANQUANTE', libelle: 'Prise de terre non justifiée.' }] },
+    }
+    // Le rejeu du Directeur (`_passeOutre`) : le refus restant n'est plus franchissable, il s'affiche.
+    calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data }, config: { _passeOutre: true } })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const cadre = await screen.findByTestId('cal-devis-bloquants')
+    expect(cadre).toHaveTextContent('Le passe-outre du couple panneau / onduleur est accordé')
+    expect(cadre).toHaveTextContent('Prise de terre non justifiée.')
+    expect(cadre).not.toHaveTextContent('TERRE_JUSTIFICATION_MANQUANTE')
+  })
+
   it('refus 409 de pré-vol : le message du SERVEUR s’affiche, sous le champ qu’il nomme', async () => {
     const MESSAGE = 'Le catalogue ne porte aucun panneau avec un prix : complétez-le avant de chiffrer.'
     calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data: { detail: MESSAGE, errors: [MESSAGE] } } })

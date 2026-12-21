@@ -727,20 +727,23 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
 
     def test_lot69_couple_incompatible_refus_409_dit_les_valeurs_et_le_champ(self):
         """Onduleur DÉSIGNÉ (le Petit, 17,0 A admis) que le 710 W (18,59 A) dépasse : 409 ``couple_incompatible``
-        nommant ``onduleur_produit``, la raison du verdict de ventes (ses valeurs) dite mot pour mot, aucun devis
-        écrit ; marqué ``passe_outre`` pour le Directeur seulement. Une dérogation électrique ne le lève pas."""
-        from apps.ventes.selectors import compatibilite_du_materiel
+        nommant ``onduleur_produit``, la raison dite mot pour mot, aucun devis écrit ; marqué ``passe_outre`` pour
+        le Directeur seulement. Une dérogation électrique ne le lève pas. Rejeu du 21/12 (ACAL2145) : la raison est
+        celle de la POSE relue (ses chiffres, ceux de l'étape Électrique), jamais la « configuration supposée » du
+        balayage de ventes. Mutant « raisons du verdict de ventes » ⇒ rouge."""
+        from apps.calepinage.services.pose_pour_moteur import refus_du_couple_sur_la_pose
 
         self._poser(entree={'onduleur_produit': self.petit.pk, 'nombre_onduleurs': 1})
-        raison = compatibilite_du_materiel(self.p710.pk, self.petit.pk, self.company)['panneau_onduleur']
-        self.assertEqual(raison['statut'], 'incompatible', raison)
+        refus_pose = refus_du_couple_sur_la_pose(self.company, self.calepinage.pk, self.p710.pk, self.petit.pk)
+        self.assertTrue(refus_pose, refus_pose)
         refus, _ = self._generer({'derogation_electrique': {'motif': 'Vu sur site.'}}, statut=409)
         self.assertEqual(refus.data['code'], 'couple_incompatible', refus.data)
         self.assertEqual(refus.data['champ'], 'onduleur_produit')
         self.assertEqual(refus.data['passe_outre'], 'directeur')
         detail = refus.data['detail']
-        for attendu in (self.p710.nom, self.petit.nom, raison['raisons'][0].rstrip(' .'), 'étape Électrique'):
+        for attendu in (self.p710.nom, self.petit.nom, str(refus_pose[0]).rstrip(' .'), 'étape Électrique'):
             self.assertIn(attendu, detail)
+        self.assertNotIn('configuration supposée', detail)
         self.assertFalse(Devis.objects.filter(company=self.company, lead_id=self.lead.pk).exists())
         refus, _ = self._generer(statut=409, api=self._commercial())
         self.assertEqual(refus.data['code'], 'couple_incompatible', refus.data)
@@ -787,5 +790,50 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
                                return_value=refus):
                 couple = _couple_incompatible(calepinage)
                 self.assertEqual(couple is not None, refuse, couple)
-                if refuse:
-                    self.assertEqual(couple['raison'], 'sous le seuil bas de 1,00')
+                if refuse:  # ACAL2145 : la phrase de la pose quand elle juge, sinon celle de ventes
+                    self.assertEqual(couple['raison'], 'la chaîne dépasse' if refus else 'sous le seuil bas de 1,00')
+
+    # ── Rejeu du 21/12 (ACAL2145) — le passe-outre du couple couvre ses bloquants de chaîne, rien d'autre ──
+    def _verdict_reduit(self, ajout=None):
+        """``verdict_de_conception`` RÉEL, réduit à ses bloquants de chaîne (ceux qui jugent le couple), plus
+        ``ajout`` : le cas de la pose réelle sans dépendre des autres contrôles de cette fixture."""
+        from apps.calepinage.services import electrique
+        from apps.calepinage.services.devis import CODES_BLOQUANTS_DU_COUPLE
+
+        reel = electrique.verdict_de_conception
+        vus = []
+
+        def lire(calepinage):
+            verdict = reel(calepinage)
+            du_couple = [b for b in verdict['bloquants'] if b.get('code') in CODES_BLOQUANTS_DU_COUPLE]
+            vus.extend(du_couple)
+            return dict(verdict, bloquants=du_couple + list(ajout or ()))
+        return mock.patch.object(electrique, 'verdict_de_conception', side_effect=lire), vus
+
+    def test_acal2145_directeur_sans_derogation_le_devis_est_cree_et_le_journal_le_dit(self):
+        """Le Directeur passe outre le couple SANS saisir de dérogation : les bloquants de chaîne du couple
+        (courant au-dessus de l'entrée) sont le même fait ⇒ devis créé, ligne « Passe-outre du directeur » au
+        journal. Mutant « la garde électrique ignore le passe-outre » ⇒ 409 « verdict électrique bloquant », rouge."""
+        self._poser(entree={'onduleur_produit': self.petit.pk, 'nombre_onduleurs': 1})
+        patch, vus = self._verdict_reduit()
+        with patch:
+            reponse, devis = self._generer(HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertTrue(vus, 'la pose de ce test doit porter un bloquant de chaîne du couple')
+        self.assertTrue(reponse.data['devis'])
+        ligne = self._journal_passe_outre().get(object_id=str(devis.pk))
+        self.assertIn(self.petit.nom, ligne.detail)
+
+    def test_acal2145_autre_bloquant_reste_refuse_et_nomme(self):
+        """Passe-outre du couple accordé, mais un AUTRE contrôle bloque (terre non justifiée) : 409 qui ne liste
+        QUE ce bloquant restant, dit que le passe-outre est accordé ; aucun devis, aucune ligne au journal."""
+        autre = {'code': 'TERRE_JUSTIFICATION_MANQUANTE', 'libelle': 'Prise de terre non justifiée.',
+                 'detail': 'terre'}
+        self._poser(entree={'onduleur_produit': self.petit.pk, 'nombre_onduleurs': 1})
+        patch, _ = self._verdict_reduit([autre])
+        with patch:
+            refus, _ = self._generer(statut=409, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual([b['code'] for b in refus.data['electrique']['bloquants']],
+                         ['TERRE_JUSTIFICATION_MANQUANTE'], refus.data)
+        self.assertIn('passe-outre', refus.data['detail'])
+        self.assertFalse(Devis.objects.filter(company=self.company, lead_id=self.lead.pk).exists())
+        self.assertFalse(self._journal_passe_outre().exists())
