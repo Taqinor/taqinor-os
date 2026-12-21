@@ -95,7 +95,7 @@ describe('Lot 61 — un couple sous réserve est « à vérifier », un couple r
     const resultat = servi({ code: 'courant_par_entree_mppt', libelle: 'Courant par entrée', conforme: false, bloquant: true, raison })
     carte(resultat)
     expect(screen.getByText(/ne convient pas pour 8 panneaux/)).toBeTruthy()
-    expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW ne convient pas')
+    expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW ne convient pas : voir la raison à l’étape Électrique')
   })
 
   it('couple conforme : rien n’est ajouté (« proposé pour », en-tête inchangé)', () => {
