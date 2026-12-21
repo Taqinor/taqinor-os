@@ -870,6 +870,25 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(rouverte.max).not.toHaveTextContent('105')
   })
 
+  // Lot 69 (parcours, point 14) — la part de « Le plus de panneaux » pas encore lue : sous la carte, une phrase le dit (en vol
+  // « lecture en cours… », en échec la lecture ratée et « réessayer ») ; jamais une carte sans part et sans raison.
+  it('Lot 69 — part de « Le plus de panneaux » en vol puis en échec : la carte dit pourquoi, réessayer la sert', async () => {
+    let refuser
+    constructeur()
+    const { max } = ouvrir(cibleServie('exemple'), new Promise((_r, rej) => { refuser = rej }))
+    const enVol = await screen.findByTestId('cal-panneaux-part-non-lue-max')
+    expect(enVol.textContent).toBe('Part de la consommation : lecture en cours…')
+    expect(max).not.toHaveTextContent('%')
+    refuser(new Error('délai dépassé'))
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-part-non-lue-max'))
+      .toHaveTextContent('Part de la consommation non lue à cette taille : la lecture a échoué. réessayer'))
+    expect(max).not.toHaveTextContent('%')
+    calepinageApi.calepinages.couverture.mockReturnValue(Promise.resolve({ data: couvertureServie('exemple_couverture') }))
+    fireEvent.click(screen.getByRole('button', { name: 'réessayer' }))
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
+    expect(screen.queryByTestId('cal-panneaux-part-non-lue-max')).toBeNull()
+  })
+
   // Lot 59 (44 % / 48 %) — la carte EST la pose : le constructeur compte le pan ACTIF au watt du DOCUMENT (`chiffresDeLaPose`),
   // le serveur tous les pans au watt de la fiche du stock (`chaines.bloc_pose`, que `mesures` reprend). Sa part et ses chiffres
   // sont donc ceux de la pose SIMULÉE (`resultat.pose`, la taille de Résultats), jamais le produit du DOM.

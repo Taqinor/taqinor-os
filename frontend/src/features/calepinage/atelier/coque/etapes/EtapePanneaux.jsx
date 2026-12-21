@@ -18,7 +18,7 @@ import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
-import { fmtKwc, modulesServis, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
+import { fmtKwc, modulesServis, partNonLue, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle' // Lot 59 (rejeu 25)
@@ -337,7 +337,9 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   const convertie = Boolean(cible && servi.cible && cible.kwc !== servi.cible.kwc)
   const simuleeFacture = simuleeA(cible?.kwc, { panneaux: cible?.panneaux, watt: cible?.watt ?? cible?.moduleWc })
   const lueFacture = useCouvertureALaTaille(calepinageId, convertie && !simuleeFacture ? cible.kwc : null)
-  const partFacture = simuleeFacture ?? (convertie ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif)
+  // Lot 69 (parcours, point 14) — demandée et pas encore lue (en vol, en échec) : la carte le dit (`partNonLue`), jamais muette.
+  const partFacture = simuleeFacture ?? (convertie
+    ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif) ?? partNonLue(lueFacture, cible.kwc)
     : partServie(cible?.couverture, cible?.couverture?.motif))
   // ACAL1613 — le devis (méthode du devis, servie) annonce un autre pourcentage que la part dite par la carte : à plus d'un
   // point d'écart, la carte le dit à côté ; à 1 point ou moins, sans devis ou sans part dite : rien.
@@ -410,7 +412,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
     : figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
   const simuleeMax = simuleeA(kwcMax, { panneaux: kwcMax == null ? null : figuresMax?.panneaux })
   const lueMax = useCouvertureALaTaille(calepinageId, simuleeMax ? null : kwcMax)
-  const partMax = simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
+  const partMax = simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif) ?? partNonLue(lueMax, kwcMax)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, partMax?.texte]
     .filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
@@ -465,6 +467,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         )}
       </button>
       {ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" />}
+      {ligneFacture && <PartNonLue part={partFacture} cote="facture" />}
       {/* Lane E9 — la conception a été recalculée depuis l'ouverture : la carte le DIT, jamais en silence. */}
       {servi.facture.recalculee && (
         <p className="cal-pan-note" data-zone="conception-recalculee" role="status">
@@ -518,6 +521,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
       {ligneMax && <PartOmise part={partMax} cote={partCommune ? 'commune' : 'max'} commune={partCommune} />}
+      {ligneMax && <PartNonLue part={partMax} cote="max" />}
     </section>
   )
 }
@@ -641,6 +645,20 @@ function PartOmise({ part, cote, commune = false }) {
   if (!part?.motif) return null
   const phrase = commune ? `Les deux cartes : ${part.motif.charAt(0).toLowerCase()}${part.motif.slice(1)}` : part.motif
   return <p className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">{phrase}</p>
+}
+
+/** Lot 69 (parcours, point 14) — la part d'une carte demandée et pas encore lue : en vol « lecture en cours… », en échec
+    la lecture ratée et « réessayer ». Sous la carte, comme la part omise. */
+function PartNonLue({ part, cote }) {
+  if (!part?.nonLue) return null
+  return (
+    <p className="cal-pan-part-omise" data-testid={`cal-panneaux-part-non-lue-${cote}`} data-zone="part-non-lue" aria-live="polite">
+      {part.phrase}
+      {part.reessayer && (
+        <>{' '}<button type="button" className="cal-pan-lien" onClick={part.reessayer}>réessayer</button></>
+      )}
+    </p>
+  )
 }
 
 function AlerteOmbre({ ombre, g }) {
