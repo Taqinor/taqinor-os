@@ -587,6 +587,12 @@ def groupes_du_devis(devis, variante=None):
     panneaux = _entier(cible.get("panneaux"), 0)
     if panneaux <= 0:
         return ()
+    # ACAL2159 — champ au sol d'un brouillon : la surface, son azimut et son inclinaison saisis.
+    from apps.ventes.domain.geometrie import surfaces_de_pose_orientees
+    surfaces = surfaces_de_pose_orientees(layout) if _brouillon_jamais_envoye(devis) else []
+    if surfaces and sum(s["modules"] for s in surfaces) == panneaux:
+        return tuple(GroupePan(label=s["libelle"], nb_modules=s["modules"], azimut_deg=s["azimut_deg"],
+                               inclinaison_deg=s["inclinaison_deg"]) for s in surfaces)
     return (GroupePan(label="Toiture", nb_modules=panneaux,
                       azimut_deg=0.0, inclinaison_deg=0.0),)
 
