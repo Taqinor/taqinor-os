@@ -84,7 +84,7 @@ def parties_changees_dites(rangees, parties, stocke=None):
     avec le module d'AVANT le suivi : si la partie électrique redevient celle du calcul, c'est la pose
     (« le module de la pose ») et non une saisie ; sinon les deux sont dites. Sans suivi valable, rien
     ne change (aucune empreinte n'est recalculée autrement)."""
-    from .simulation import PARTIES_EMPREINTE, parties_changees
+    from .simulation import parties_changees
 
     if not rangees or not callable(parties):
         return []
@@ -100,15 +100,43 @@ def parties_changees_dites(rangees, parties, stocke=None):
             donnees.update(marque['avant'])
         return donnees
 
-    partie = next(nom for nom, _cles, libelle in PARTIES_EMPREINTE if libelle == _LIBELLE_SAISIES)
     if not inspect.signature(parties).parameters:  # un appelant qui ne sait pas recalculer : la phrase d'avant
         return changees
-    sans_suivi = parties(_avant)  # perimee-variantes : une erreur du recalcul remonte, jamais avalée
-    remplace = [LIBELLE_MODULE_SUIVI] if (isinstance(sans_suivi, dict) and isinstance(rangees, dict)
-                                          and sans_suivi.get(partie) == rangees.get(partie)) \
-        else [LIBELLE_MODULE_SUIVI, _LIBELLE_SAISIES]
-    position = changees.index(_LIBELLE_SAISIES)
-    return changees[:position] + remplace + changees[position + 1:]
+    # perimee-variantes : une erreur du recalcul remonte, jamais avalée. Une partie qui redevient celle du
+    # calcul sans le suivi (les saisies, le matériel RÉSOLU depuis le module) ne changeait que par lui.
+    restent = parties_changees(rangees, parties(_avant))
+    dues = [libelle for libelle in changees if libelle not in restent]
+    position = changees.index(dues[0] if dues else _LIBELLE_SAISIES)
+    return ([libelle for libelle in changees[:position] if libelle in restent] + [LIBELLE_MODULE_SUIVI]
+            + [libelle for libelle in changees[position:] if libelle in restent])
+
+
+class PartiesDuJour:
+    """ACAL447 / lot 69 — les parties d'empreinte d'AUJOURD'HUI (``simulation.empreinte_et_parties``),
+    calculées seulement à l'appel (simulation périmée). ``changer`` (défaut ``dict``) s'applique aux saisies
+    électriques ; quand il les change et que l'appelant n'a pas injecté de matériel, le matériel est RÉSOLU à
+    nouveau sur les saisies changées (``electrique._entrees_de_simulation``, la lecture de production) : le
+    matériel qui suit ``module_produit`` suit le module d'avant le suivi. ``calepinage`` porte l'entrée et la
+    trace du suivi — une variante lit l'entrée de son calepinage. Aucune empreinte n'est calculée autrement."""
+
+    def __init__(self, calepinage, *, document, donnees, materiel, reglages, materiel_injecte=None):
+        self.calepinage = calepinage
+        self._lecture = {'document': document, 'donnees': donnees, 'materiel': materiel, 'reglages': reglages}
+        self._resoudre = materiel_injecte is None
+
+    def __call__(self, changer=dict):
+        from .simulation import empreinte_et_parties
+
+        lecture = dict(self._lecture, donnees=changer(self._lecture['donnees']))
+        if changer is not dict and self._resoudre:
+            from .electrique import _entrees_de_simulation
+
+            donnees = lecture['donnees']
+            # ``None`` efface la désignation stockée : une clé absente la laisserait revenir à la fusion.
+            lecture['materiel'] = _entrees_de_simulation(
+                self.calepinage, entree=dict(donnees, module_produit=donnees.get('module_produit')),
+                layout=lecture['document'])[2]
+        return empreinte_et_parties(self.calepinage, **lecture)[1]
 
 
 def _module_a_suivre(document, entree, conception=None):

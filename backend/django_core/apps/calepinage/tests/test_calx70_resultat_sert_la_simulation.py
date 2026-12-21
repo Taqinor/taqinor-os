@@ -822,6 +822,37 @@ class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
                 self.assertEqual(relu['motif'], 'simulation périmée : le module de la pose et les saisies '
                                                 'électriques ont changé depuis le calcul du 21/12/2026')
 
+    def test_le_materiel_qui_suit_le_module_n_est_pas_blame(self):
+        """Lot 69 (perimee-variantes) — en production le matériel est RÉSOLU depuis ``module_produit``
+        (``_entrees_de_simulation`` → ``resoudre_materiel``, aucun ``materiel=`` injecté) : après un suivi,
+        la partie « le matériel » change AUSSI, du seul fait du module suivi. Le motif ne la blâme pas ;
+        une vraie saisie après le suivi reste dite."""
+        from unittest import mock
+
+        def _resoudre(company, entree, *, calepinage=None):
+            materiel = copy.deepcopy(MATERIEL)
+            if str((entree or {}).get('module_produit')) != '710':
+                materiel['module'] = dict(MODULE, pmax_wc=715.0)
+                materiel['designations']['module'] = 'Module 715'
+            return materiel
+
+        for nom, layout in POSES_ACAL447:
+            for cas, saisie, attendu in (
+                    ('suivi seul', {}, 'le module de la pose a changé'),
+                    ('saisie après le suivi', {'dc_m': 20},
+                     'le module de la pose et les saisies électriques ont changé')):
+                with self.subTest(pose=nom, cas=cas):
+                    pivot = self._pivot_simule(layout)
+                    self._suivre(pivot, layout)
+                    if saisie:
+                        self._saisir(pivot, **saisie)
+                    with mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                                    side_effect=_resoudre):
+                        relu = _relire(layout, _aller_retour_base(pivot.resultat), materiel=None)
+                    self.assertIs(relu['simulation_perimee'], True)
+                    self.assertEqual(relu['motif'], 'simulation périmée : %s depuis le calcul du 21/12/2026'
+                                     % attendu)
+
     def test_une_saisie_du_module_eteint_le_suivi(self):
         """Lot 69 (perimee-variantes) — après un suivi, l'utilisateur tape un autre module puis RETAPE celui
         du suivi, sans nouvelle simulation : c'est SA saisie, le motif ne la prête jamais à la pose."""
