@@ -382,6 +382,9 @@ export interface Ctx {
   ombrageEnregistre?: { matrice: number[][]; signature: string | null } | null;
   /** Lot 69 — la matrice 12×24 écrite au DOCUMENT (`shading12x24`) : distincte de `shadeFactors` (qui suit le pan affiché), elle ne change que si les entrées du pan regardé changent (`suivreMatriceDocument`). Absente (undefined) : `shadeFactors` fait foi, comme avant. */
   matriceDocument?: number[][] | null;
+  /** Lot 69 (reprise, C2) — qui a écrit `matriceDocument` : le pan actif d'alors et la signature du site (horizon). Le pan
+   *  supprimé ou le site changé la rendent périmée (`shadingUi.matriceDocumentPerimee`). Absent / null : document relu. */
+  matriceDocumentAuteur?: { pan: string; site: string } | null;
   /** Lot 69 (reprise) — l'EMPREINTE de la pose vivante du pan actif prise à la FIN du rejeu de sa pose enregistrée
    *  (`rejouerPoseEnregistree`), et seulement là. Remise à null par tout chemin qui peut changer des panneaux (recalc,
    *  rendu actif, optimum, écriture du plan, annuler / geste). « Voir » ne garde le document que si elle est encore

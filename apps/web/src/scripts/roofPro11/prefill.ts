@@ -934,6 +934,15 @@ function wattDuDocument(ctx: Ctx, meta?: SerializeMeta): number {
   return PANEL2_WATT;
 }
 
+/** Lot 69 (reprise, C2) — la matrice 12×24 que le document écrit : celle du document (`matriceDocument`), sauf si le pan qui
+ *  l'a écrite n'existe plus — jamais une matrice périmée : la matrice vivante (`shadeFactors`) la remplace alors. */
+function matriceAEcrire(ctx: Ctx): number[][] | null | undefined {
+  if (ctx.matriceDocument === undefined) return ctx.shadeFactors;
+  const auteur = ctx.matriceDocumentAuteur?.pan;
+  if (auteur && !ctx.areas.some((a) => a.id === auteur)) return ctx.shadeFactors;
+  return ctx.matriceDocument;
+}
+
 export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: SerializeMeta): SerializedLayout {
   // ACAL64 — deux pans de même identifiant : refus nommé, jamais un document émis (le second
   // pan écraserait le premier côté serveur, et le compte publié serait faux).
@@ -1166,7 +1175,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     devisId: meta && 'devisId' in meta ? meta.devisId ?? null : ((relu?.devisId as string | number | null | undefined) ?? null),
     // PV71 — les ombres tracées voyagent avec le design (sinon la production remonte
     // artificiellement au ré-import).
-    shading12x24: serializeShading(ctx.matriceDocument !== undefined ? ctx.matriceDocument : ctx.shadeFactors), // Lot 69 — la matrice du DOCUMENT, jamais celle du pan regardé
+    shading12x24: serializeShading(matriceAEcrire(ctx)), // Lot 69 — la matrice du DOCUMENT, jamais celle du pan regardé
     // ACAL27 — les ombres tracées voyagent avec la matrice qu'elles produisent : relues par
     // `appliquerHydratationAuCtx`, elles redonnent la MÊME matrice au recalcul.
     ...serializeShadeObstructions(ctx.shadeObstructions, ctx.shadeObstructionsNonLues),
