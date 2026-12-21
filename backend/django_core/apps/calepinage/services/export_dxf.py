@@ -363,6 +363,32 @@ def _chaine_ecrite(module):
     return None if chaine in (None, '') else chaine
 
 
+def _inserer_point_module(document, espace, centre, blocs, attributs,
+                          valeurs):
+    """Lot 69 (ACAL1721) — un module SANS emprise sourcée (pas de pose
+    déclarée, de cotes, d'azimut ou de pente : ``coins_du_module``) est
+    aussi un bloc ``MODULE_POSE`` avec ``PAN``, ``N`` et ``CHAINE`` : un CAO
+    compte et filtre alors TOUS les modules. Le bloc n'est qu'un point au
+    centre (l'emprise n'est jamais devinée) ; ses attributs sont ceux du
+    bloc dessiné, vides quand la valeur n'est pas publiée."""
+    cle = ('point',)
+    if cle not in blocs:
+        nom = (BLOC_MODULE_POSE if not blocs
+               else '%s_%d' % (BLOC_MODULE_POSE, len(blocs) + 1))
+        bloc = document.blocks.new(name=nom)
+        bloc.add_point((0.0, 0.0))
+        for rang, balise in enumerate(ATTRIBUTS_MODULE_POSE):
+            bloc.add_attdef(
+                balise, (0.0, -HAUTEUR_REPERE_CHAINE_M * (rang + 1)),
+                dxfattribs={'height': HAUTEUR_REPERE_CHAINE_M, 'flags': 1})
+        blocs[cle] = nom
+    insert = espace.add_blockref(blocs[cle], (centre[0], centre[1]),
+                                 dxfattribs=dict(attributs))
+    insert.add_auto_attribs({
+        balise: '' if valeurs.get(balise) is None else str(valeurs[balise])
+        for balise in ATTRIBUTS_MODULE_POSE})
+
+
 def _calque_numeros(document, espace, modules):
     """ACAL1721 — un bloc ``MODULE_POSE`` par module dessiné : ``PAN``, ``N``
     (le numéro STABLE du document), ``CHAINE`` (vide si non affecté, jamais
@@ -383,6 +409,8 @@ def _calque_numeros(document, espace, modules):
                 + ('' if chaine is None else ' C%s' % chaine),
                 height=HAUTEUR_REPERE_CHAINE_M,
                 dxfattribs=attributs).set_placement((centre[0], centre[1]))
+            _inserer_point_module(document, espace, centre, blocs, attributs,
+                                  valeurs)
             continue
         _inserer_module(document, espace, module, blocs, attributs,
                         balises=ATTRIBUTS_MODULE_POSE, valeurs=valeurs,
