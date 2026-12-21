@@ -106,7 +106,7 @@ import {
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
 import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode';
-import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; // ACAL1966
+import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
   type InitOptions,
@@ -3131,7 +3131,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
 
   // — Plafond « panneaux nécessaires » : +/− et saisie directe (Change A) —
   function setNeeded(n: number) {
-    neededPanels = clampNeeded(n); freeMode = false; freeState = null; // rejeu 24 — un besoin est un geste RÉSEAU : la pose libre tenue cède la place à la pose que la carte annonce (sens figé gardé), enregistrée telle qu'affichée
+    neededPanels = clampNeeded(n); if (needInputEl) needInputEl.dataset.saisi = String(neededPanels); freeMode = false; freeState = null; // rejeu 24 — un besoin est un geste RÉSEAU : la pose libre tenue cède la place à la pose que la carte annonce (sens figé gardé), enregistrée telle qu'affichée
     neededAuto = false; // figé sur le choix de l'utilisateur jusqu'au prochain changement de facture/tracé
     renderActive();
   }
@@ -3141,7 +3141,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   needPlusEl?.addEventListener('click', () => setNeeded(neededPanels + 1));
   needInputEl?.addEventListener('input', () => {
     const v = parseInt((needInputEl.value || '').replace(/\D/g, ''), 10);
-    if (Number.isFinite(v) && v > 0) setNeeded(v);
+    if (Number.isFinite(v) && v > 0) setNeeded(v); const refus = phraseBesoinRefuse(v, neededPanels); if (refus && needNoteEl) needNoteEl.textContent = refus; // lot 69 — jamais remis en silence : « 0 » ou « 500 » est dit sous le champ, qui garde ce qui est tapé jusqu'à la sortie
   });
   $<HTMLInputElement>('rp9-cible-kwh')?.addEventListener('input', (ev) => { // ACAL470
     const x = parseInt(((ev.target as HTMLInputElement).value || '').replace(/\D/g, ''), 10);

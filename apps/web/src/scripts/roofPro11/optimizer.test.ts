@@ -26,7 +26,7 @@ import type { LayoutPlan } from './types'; // ACAL2032
 import { DEG2M as DEG2M_TEST } from './constants'; // ACAL2032
 import { fmt, fmtKwc, fmtMad } from './dom'; // ACAL994 + R2-09
 import { suiteCouverture } from './tailleConception'; // T4-X5-005
-import { phraseSurplus, phraseTiennent, texteSurDevis } from './affichageErp'; // R2-17, T4-X8-012 (une cible)
+import { phraseBesoinRefuse, phraseSurplus, phraseTiennent, texteSurDevis } from './affichageErp'; // R2-17, T4-X8-012 (une cible)
 import { createZones } from './zones'; // ACAL1418
 import { factureCarteDe, lireFactureSaisie } from './factureCarte'; // ACAL777
 import { createShadingUi, seuilEffectifAccesSolaire } from './shadingUi'; // ACAL548, ACAL1900
@@ -1191,7 +1191,7 @@ describe('ACAL549 — causeDuPanVide', () => {
     expect(pack.best.count).toBe(0);
     const m = causeDuPanVide(mesurerPanVide(pack, pack.best, retraitApplique(undefined, 0.8), MODULE, null));
     expect(m.code).toBe('retrait_rive');
-    expect(m.message).toBe('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large');
+    expect(m.message).toBe('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large, et le panneau en demande au moins 1,30 m (son petit côté) ; sur cette largeur le retrait ne doit pas dépasser 0,09 m, ou il faut un panneau plus étroit');
     expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
   });
 
@@ -1806,6 +1806,34 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       document.body.innerHTML = '<p id="rp9-need-note">intact</p>';
       direEcartALaPose(7, ctx as never, watt, fmt, true, ''); // pose = cible : rien à dire
       expect(document.getElementById('rp9-need-note')!.textContent).toBe('intact');
+    });
+
+    // Besoin 2 (lot 69) — un nombre tapé dans le champ : la note le suit et dit son origine, puis rappelle la cible servie.
+    it('un nombre saisi à la main (4) ≠ cible servie (8) : la note dit « 4 saisis à la main » puis la cible ; égal à la cible : la phrase d’avant', () => {
+      expect(texteSurDevis(4, 4, true, false, null, '', { panneaux: 8, origine: 'Factures du lead' }, true)).toBe('4 posés / 4 saisis à la main · cible 8 (Factures du lead)');
+      expect(texteSurDevis(4, 4, true, false, null, '', { panneaux: 8, origine: 'Factures du lead' })).toBe('4 posés / 8 cible (Factures du lead) · 4 de moins que la cible');
+      expect(texteSurDevis(8, 8, true, false, null, '', { panneaux: 8, origine: 'Factures du lead' }, true)).toBe('8 posés / 8 cible (Factures du lead)');
+      expect(texteSurDevis(4, 4, true, true, 14, ' X', { panneaux: 8, origine: 'Factures du lead' }, true)).toBe('4 posés / 4 saisis à la main · cible 8 (Factures du lead) · 14 au devis X');
+      const x = monter({ chiffrage: null, hydrate: SERVIE(8) }, { devisMode: true, cibleVendue: false, neededPanels: 4 });
+      try {
+        expect(x.t('rp9-need-note')).toContain('4 posés / 8 cible (Factures du lead)'); // aucun geste : la cible servie
+        (x.doc.getElementById('rp9-need-input') as HTMLInputElement).dataset.saisi = '4'; // le geste de saisie (setNeeded) range le nombre tapé
+        x.opt.majChiffrage(null);
+        expect(x.t('rp9-need-note')).toContain('4 posés / 4 saisis à la main · cible 8 (Factures du lead)');
+        (x.ctx as unknown as { neededPanels: number }).neededPanels = 6; // le besoin change par un autre chemin (facture, devis) : la saisie ne vaut plus
+        x.opt.majChiffrage(null);
+        expect(x.t('rp9-need-note')).not.toContain('saisis à la main');
+      } finally { x.fin(); }
+    });
+
+    // Besoin 1 (lot 69) — 0 (ou plus de 400) n'est pas admis : dit en clair, jamais remis en silence.
+    it('phraseBesoinRefuse : 0 et 501 sont dits avec ce qui est admis et ce qui reste ; une saisie admise ne dit rien', () => {
+      expect(phraseBesoinRefuse(0, 8)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, 8 restent posés.');
+      expect(phraseBesoinRefuse(0, 1)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, 1 reste posé.');
+      expect(phraseBesoinRefuse(0, 0)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, aucun panneau n’est posé pour l’instant.');
+      expect(phraseBesoinRefuse(501, 400)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 501 » dépasse le maximum, 400 sont retenus.');
+      for (const ok of [1, 4, 400]) expect(phraseBesoinRefuse(ok, 8)).toBeNull();
+      expect(phraseBesoinRefuse(Number.NaN, 8)).toBeNull(); // champ vidé en cours de frappe : rien à refuser
     });
   });
 
