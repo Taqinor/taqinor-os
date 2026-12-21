@@ -501,6 +501,26 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         with mock.patch.object(rc, 'instant_pdf_lot10', return_value=None):
             self.assertEqual(self._html_par_le_builder('Agadir, Agadir', signe=instant + timedelta(hours=2)), ancien)
 
+    def test_acal2059_double_controle_non_signe_aucun_nombre_lu_ne_change(self):
+        """ACAL2059, double contrôle (D-ACAL-299 : retrait sans liste remontrée si « texte seul ») — marqué
+        et NON signé : entre l'ancien texte (celui d'un signé, à l'octet) et la mise en page actuelle, les
+        nombres lus par la liste à blanc (``acal_dryrun_pdf_lot10.nombres_lus``, hors adresse, ville et
+        téléphone du client) sont les mêmes : verdict « texte seul ». Le relevé n'est pas aveugle : un
+        nombre de plus dans le rendu neuf donne « chiffre changé ». Mutant : la marque ignorée change
+        un nombre imprimé ⇒ rouge."""
+        from apps.ventes.management.commands import acal_dryrun_pdf_lot10 as liste
+        ancien = self._html_par_le_builder('Agadir, Agadir', signe=True)
+        temoin = self._html_par_le_builder('Agadir, Agadir', signe=True)
+        neuf = self._html_par_le_builder('Agadir, Agadir', signe=False)
+        self.assertEqual(ancien, self._html('Agadir, Agadir', historique=True))  # signé : à l'octet
+        self.assertNotEqual(ancien, neuf)  # non signé : le texte bouge bien
+        client = liste.textes_du_client({'client_addr': 'Agadir, Agadir', 'client_city': 'Agadir',
+                                         'client_phone': '0612345678', 'mode_installation': 'residentiel'})
+        self.assertTrue(liste.nombres_lus(neuf, client))  # des nombres sont bien relevés
+        self.assertEqual(liste.verdict(*liste.chiffres_changes(ancien, temoin, neuf, client)), 'texte seul')
+        bouge = liste.verdict(*liste.chiffres_changes(ancien, temoin, neuf + '<p>9 999 kWh</p>', client))
+        self.assertTrue(bouge.startswith('chiffre changé'), bouge)
+
     def test_acal2059_non_marque_inchange_et_signature_jamais_lue(self):
         """ACAL2059 — non marqué, signé ou non : charge utile inchangée (aucun drapeau) et rendu
         identique ; la signature n'est lue que pour un devis marqué (aucune requête de plus)."""
