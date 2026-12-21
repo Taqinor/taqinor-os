@@ -707,7 +707,7 @@ describe('CALX42 — créer un calepinage depuis un modèle', () => {
     await userEvent.click(screen.getByTestId('cal-biblio-modele-creer'))
 
     await waitFor(() => expect(mocks.depuisModele)
-      .toHaveBeenCalledWith({ modele_id: 5, client_id: 12 }))
+      .toHaveBeenCalledWith({ modele_id: 5, client_id: 12 }, { idempotencyKey: expect.any(String) }))
     // Le champ laissé vide n'est PAS envoyé : rien n'est deviné.
     expect(mocks.depuisModele.mock.calls[0][0].lead_id).toBeUndefined()
     // Le calepinage créé s'ouvre depuis ici.
@@ -732,9 +732,24 @@ describe('CALX42 — créer un calepinage depuis un modèle', () => {
     await userEvent.click(screen.getByTestId('cal-biblio-modele-creer'))
 
     await waitFor(() => expect(mocks.depuisModele)
-      .toHaveBeenCalledWith({ modele_id: 5, lead_id: 41 }))
+      .toHaveBeenCalledWith({ modele_id: 5, lead_id: 41 }, { idempotencyKey: expect.any(String) }))
     expect(await screen.findByTestId('cal-biblio-modele-ouvrir'))
       .toHaveAttribute('href', `/calepinage/${DETAIL.id}`)
+  })
+
+  it('lot 70 — réponse perdue puis nouvel appui : la MÊME clé d’idempotence repart ; après un succès, une clé neuve', async () => {
+    mocks.depuisModele
+      .mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout' })
+      .mockResolvedValue({ data: DETAIL })
+    await rendreModeles()
+
+    await userEvent.click(screen.getByTestId('cal-biblio-modele-partir-5'))
+    await userEvent.click(screen.getByTestId('cal-biblio-modele-creer'))
+    await waitFor(() => expect(mocks.depuisModele).toHaveBeenCalledTimes(1))
+    await userEvent.click(await screen.findByTestId('cal-biblio-modele-creer'))
+    await waitFor(() => expect(mocks.depuisModele).toHaveBeenCalledTimes(2))
+    const cle = (i) => mocks.depuisModele.mock.calls[i][1].idempotencyKey
+    expect(cle(1)).toBe(cle(0))
   })
 
   it('409 lead déjà ouvert : « Ouvrir l’existant »', async () => {

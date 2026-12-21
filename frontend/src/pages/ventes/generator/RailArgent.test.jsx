@@ -179,6 +179,62 @@ describe('V3-02 — ChampDecimal : un champ vidé pendant la frappe n’est pas 
   })
 })
 
+// Lot 69 (vitest groupe 3, PoseReelle « 1,5 ») — le parent re-rend APRÈS la frappe avec une prop
+// vide (chargement tardif, effet de montage resté en attente) puis avec l'écho 1.5 : le texte tapé
+// n'est jamais réécrit (règle fondateur : un champ nombre ne réécrit jamais la saisie).
+describe('Lot 69 — ChampDecimal : une prop transitoire ne réécrit jamais le texte tapé', () => {
+  const monter = (value, onValeur = vi.fn()) => {
+    const vue = render(<ChampDecimal data-testid="champ" value={value} onValeur={onValeur} />)
+    const reRendre = (v) => vue.rerender(<ChampDecimal data-testid="champ" value={v} onValeur={onValeur} />)
+    return { champ: screen.getByTestId('champ'), reRendre, onValeur }
+  }
+
+  it('« 1,5 » tapé, puis prop « » transitoire, puis 1.5 : le champ montre toujours « 1,5 »', () => {
+    const { champ, reRendre, onValeur } = monter('')
+    fireEvent.focus(champ)
+    fireEvent.change(champ, { target: { value: '1,5' } })
+    expect(onValeur).toHaveBeenLastCalledWith('1.5')
+    reRendre('1.5')
+    expect(champ.value).toBe('1,5')
+    reRendre('')
+    expect(champ.value).toBe('1,5')
+    reRendre('1.5')
+    expect(champ.value).toBe('1,5')
+  })
+
+  it('au focus, une prop différente attend la sortie ; elle s’applique si rien n’a été tapé depuis', () => {
+    const { champ, reRendre } = monter('')
+    fireEvent.focus(champ)
+    fireEvent.change(champ, { target: { value: '1,5' } })
+    reRendre('1.5')
+    reRendre('7')
+    expect(champ.value).toBe('1,5')
+    fireEvent.blur(champ)
+    expect(champ.value).toBe('7')
+  })
+
+  it('au focus, une prop différente puis une nouvelle frappe : la frappe gagne à la sortie', () => {
+    const { champ, reRendre } = monter('2')
+    fireEvent.focus(champ)
+    reRendre('7')
+    expect(champ.value).toBe('2')
+    fireEvent.change(champ, { target: { value: '2,5' } })
+    reRendre('2.5')
+    fireEvent.blur(champ)
+    expect(champ.value).toBe('2,5')
+  })
+
+  it('hors saisie, une valeur venue d’ailleurs remplace le texte (devis rouvert, bouton qui vide)', () => {
+    const { champ, reRendre } = monter('3')
+    reRendre('4.5')
+    expect(champ.value).toBe('4.5')
+    fireEvent.change(champ, { target: { value: '0,6' } })
+    reRendre('0.6')
+    reRendre('')
+    expect(champ.value).toBe('')
+  })
+})
+
 // T4-V2-018 — « Recommandé sans batterie : 6 panneaux · 3,30 kWc » (conseil du
 // moteur) et, sur le même écran, la taille « Recommandé · Devis officiel ·
 // 10 panneaux » (LE devis, définition fondateur des tailles) : deux choses

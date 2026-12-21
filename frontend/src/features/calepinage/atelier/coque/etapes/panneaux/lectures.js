@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { suiteDeRelectures } from '../../../../commun/lecturePretAEnvoyer'
+import { estDelaiDepasse } from '../../../../delaiReseau'
 import { cibleFactures } from './sources'
 
 const DUREE_MS = 15000
@@ -25,6 +26,20 @@ const LECTEURS = {
   couverture: (id, kwc) => calepinageApi.calepinages.couverture(id, kwc),
 }
 
+/** Lot 70 (relevé 793) — ces lectures, restées sans réponse dans le délai (pile lente), sont relancées UNE fois d'elles-mêmes
+    avant que l'écran ne dise l'échec ; un refus servi (réponse HTTP) ne l'est jamais. */
+const RELUES_SUR_DELAI = new Set(['contexte', 'cible'])
+
+/** Lot 70 (D-ACAL-228) — CE QUI n'a pas pu être lu pour la puce « Besoin d'après la facture » (la fiche du lead ou la
+    taille), et pourquoi ; le geste (« réessayer ») suit. Un délai dépassé n'accuse pas la connexion. */
+export function motifLectureFacture(quoi, err) {
+  const sujet = quoi === 'contexte' ? 'La fiche du lead' : "La taille d'après la facture"
+  if (estDelaiDepasse(err)) return `${sujet} met trop de temps à répondre`
+  if (err?.response?.status >= 500) return `${sujet} n'a pas pu être lue : erreur du serveur`
+  if (err?.response) return `${sujet} n'a pas pu être lue`
+  return `${sujet} n'a pas pu être lue : vérifiez la connexion`
+}
+
 const memoire = new Map()
 
 /** La lecture servie `nature` du calepinage `id` (promesse des données), partagée tant qu'elle est en vol ou fraîche. */
@@ -35,6 +50,10 @@ export function lireServi(nature, id, param = null) {
   const entree = { enVol: true, le: 0, promesse: null }
   entree.promesse = Promise.resolve()
     .then(() => LECTEURS[nature](id, param))
+    .catch((err) => {
+      if (!RELUES_SUR_DELAI.has(nature) || !estDelaiDepasse(err)) throw err
+      return LECTEURS[nature](id, param)
+    })
     .then((res) => {
       entree.enVol = false
       entree.le = Date.now()
@@ -68,7 +87,7 @@ export function useLectureServie(nature, id, { servi = null, actif = true, param
     let vivant = true
     lireServi(nature, id, param).then(
       (donnees) => { if (vivant) setLecture({ cle, base, etat: 'ok', donnees }) },
-      () => { if (vivant) setLecture({ cle, base, etat: 'echec', donnees: null }) },
+      (erreur) => { if (vivant) setLecture({ cle, base, etat: 'echec', donnees: null, erreur }) },
     )
     return () => { vivant = false }
   }, [lire, nature, id, param, cle, base])
@@ -81,7 +100,7 @@ export function useLectureServie(nature, id, { servi = null, actif = true, param
   // lecture, jamais affirmée (`donnees` reste nul) ; seulement pour savoir ce qui était connu avant.
   const precedentes = lecture.base === base && lecture.etat === 'ok' ? lecture.donnees : null
   if (lecture.cle !== cle) return { etat: 'chargement', donnees: null, precedentes, reessayer }
-  return { etat: lecture.etat, donnees: lecture.donnees, reessayer }
+  return { etat: lecture.etat, donnees: lecture.donnees, erreur: lecture.erreur ?? null, reessayer }
 }
 
 /** ACAL1917 — LA part de la consommation couverte à `kwc` (`couverture/?kwc=`, la fonction serveur de
@@ -193,6 +212,9 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
     motif: contexte.etat === 'ok' && contexte.donnees?.calepinage?.lead ? (contexte.donnees?.consommation_lead?.motif || '') : '',
     // ACAL1517 — le refus servi par `cible-factures/` (`refus`, ex. lead industriel) : dit tel quel, jamais réécrit.
     refus: etat === 'ok' && contexte.donnees?.calepinage?.lead ? (taille.donnees?.refus || '') : '',
+    // Lot 69 (parcours-suite) — le CODE servi du refus (`refus_code`, ex. `prix_a_renseigner`) : la carte choisit sa ligne
+    // courte par ce code, jamais en lisant la phrase.
+    refusCode: etat === 'ok' && contexte.donnees?.calepinage?.lead ? (taille.donnees?.refus_code || '') : '',
     leadId: contexte.donnees?.calepinage?.lead ?? null,
     // R6-N4 — la taille vient de la taille SOUHAITÉE sur la fiche du lead (cible du design-context `source: 'lead'`) : il ne
     // manque alors aucune facture, la carte ne renvoie pas vers la saisie d'une facture.
@@ -200,6 +222,9 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
     // Critique ACAL1517 — une facture est-elle saisie sur le lead ? (`consommation_lead.facture_mensuelle_mad` du design-context) :
     // un refus servi AVEC une facture saisie (C&I, agricole) ne renvoie pas vers la fiche ; faute de facture, le lien reste.
     factureSaisie: Number(contexte.donnees?.consommation_lead?.facture_mensuelle_mad) > 0,
+    // Lot 70 (relevé 793) — l'échec dit ce qui n'a pas pu être lu (la fiche du lead ou la taille) et pourquoi.
+    motifEchec: etat !== 'echec' ? ''
+      : (contexte.etat === 'echec' ? motifLectureFacture('contexte', contexte.erreur) : motifLectureFacture('cible', taille.erreur)),
     reessayer,
   }
 }

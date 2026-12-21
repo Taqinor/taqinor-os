@@ -331,9 +331,10 @@ class SortiesMixin:
         except PlancheRefusee as refus:
             return Response({refus.champ or 'roof_layout': str(refus)},
                             status=status.HTTP_409_CONFLICT)
-        return reponse_de_fichier(
-            octets, mime=MIME_PDF,
-            nom_fichier=nom_de_fichier(calepinage, '%s.pdf' % contenu))
+        nom = (nom_de_livrable(calepinage, 'plan-de-pose')
+               if contenu == CONTENU_POSE
+               else nom_de_fichier(calepinage, '%s.pdf' % contenu))
+        return reponse_de_fichier(octets, mime=MIME_PDF, nom_fichier=nom)
 
     @extend_schema(responses={(200, MIME_PDF): OpenApiTypes.BINARY,
                               409: REPONSE_REFUS_ETAT})
@@ -382,7 +383,6 @@ class SortiesMixin:
     def note_calcul_pdf(self, request, pk=None):
         """La note de calcul — hypothèses sourcées, verdict de preuve."""
         from ..services.note_calcul import NoteRefusee, rendre_note_calcul
-        from ..services.planche import nom_de_fichier
 
         calepinage = self.get_object()  # borné société par get_queryset
         try:
@@ -393,7 +393,7 @@ class SortiesMixin:
                             status=status.HTTP_409_CONFLICT)
         return reponse_de_fichier(
             octets, mime=MIME_PDF,
-            nom_fichier=nom_de_fichier(calepinage, 'note.pdf'))
+            nom_fichier=nom_de_livrable(calepinage, 'note-de-calcul'))
 
     # ── CAL178/CAL179 — les exports réutilisables ──────────────────────────
     @extend_schema(responses={(200, MIME_DXF): OpenApiTypes.BINARY,
@@ -647,3 +647,18 @@ def inventaire_des_sorties(calepinage):
 
     with une_publication_par_lecture():
         return _inventaire_des_sorties(calepinage)
+
+
+def nom_de_livrable(calepinage, quoi, extension='pdf'):
+    """Lot 69 — ``<quoi>-<nom du calepinage>.<ext>`` (ex. ``plan-de-pose-villa-anfa.pdf``).
+
+    Lettres, chiffres et tirets seulement ; un nom vide se replie sur
+    l'identifiant du calepinage (``plan-de-pose-12.pdf``). Même en-tête RFC 6266
+    que les autres pièces (``en_tete_de_telechargement``).
+    """
+    texte = (getattr(calepinage, 'titre', '') or '').strip().lower()
+    assaini = ''.join(c if c.isalnum() else '-' for c in texte)
+    while '--' in assaini:
+        assaini = assaini.replace('--', '-')
+    assaini = assaini.strip('-')[:60].strip('-')
+    return '%s-%s.%s' % (quoi, assaini or getattr(calepinage, 'pk', None) or 'sans-numero', extension)

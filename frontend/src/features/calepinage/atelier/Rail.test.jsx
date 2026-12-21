@@ -1412,8 +1412,8 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
       )
       const poignee = screen.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })
       expect(poignee).toHaveAttribute('aria-expanded', 'false')
-      await waitFor(() => expect(within(poignee).getByText('12 panneaux · 6,96 kWc · 11 480 kWh / an')).toBeVisible(), { timeout: DELAI_PANNEAU })
-      expect(poignee).toHaveAccessibleDescription('Panneaux : 12 ; Puissance : 6,96 kWc ; Production · conception : 11 480 kWh / an')
+      await waitFor(() => expect(within(poignee).getByText('12 panneaux · 6,96 kWc · 11 480 kWh / an · estimation')).toBeVisible(), { timeout: DELAI_PANNEAU })
+      expect(poignee).toHaveAccessibleDescription('Panneaux : 12 ; Puissance : 6,96 kWc ; Production · estimation : 11 480 kWh / an · hors ombres proches')
     } finally {
       reco.remove()
       window.matchMedia = avant
@@ -1440,18 +1440,18 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
         </MemoryRouter>,
       )
       const poignee = screen.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })
-      await waitFor(() => expect(within(poignee).getByText('12 panneaux · 6,96 kWc · 11 480 kWh / an')).toBeVisible(), { timeout: DELAI_PANNEAU })
+      await waitFor(() => expect(within(poignee).getByText('12 panneaux · 6,96 kWc · 11 480 kWh / an · estimation')).toBeVisible(), { timeout: DELAI_PANNEAU })
       // La pose change, le recalcul ne répond pas : le constructeur garde ses derniers chiffres et le dit.
       reco.querySelector('#rp9-reco-panels').textContent = '14 × 580 W'
       reco.querySelector('#rp9-reco-kwc').textContent = '8,12 kWc'
       ligne.textContent = phrase
       const carte = screen.getByTestId('cal-sur-carte-resume')
       expect(await within(carte).findByText(phrase, {}, { timeout: DELAI_PANNEAU })).toBeInTheDocument()
-      expect(within(poignee).getByText(`14 panneaux · 8,12 kWc · 11 480 kWh / an · ${court}`)).toBeVisible()
+      expect(within(poignee).getByText(`14 panneaux · 8,12 kWc · 11 480 kWh / an · estimation · ${court}`)).toBeVisible()
       expect(poignee).toHaveAccessibleDescription(new RegExp(`Calcul : ${phrase}$`))
       // Le recalcul revient : la ligne du constructeur ne dit plus « hors ligne », la phrase s'en va partout.
       ligne.textContent = 'au dernier enregistrement'
-      await waitFor(() => expect(within(poignee).getByText('14 panneaux · 8,12 kWc · 11 480 kWh / an')).toBeVisible(), { timeout: DELAI_PANNEAU })
+      await waitFor(() => expect(within(poignee).getByText('14 panneaux · 8,12 kWc · 11 480 kWh / an · estimation')).toBeVisible(), { timeout: DELAI_PANNEAU })
       expect(within(screen.getByTestId('cal-sur-carte-resume')).queryByText(phrase)).toBeNull()
       expect(poignee).not.toHaveTextContent(court)
     } finally {

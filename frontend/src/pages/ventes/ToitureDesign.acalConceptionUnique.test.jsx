@@ -50,7 +50,7 @@ describe('ACAL37 — la conception d’un devis EST son calepinage', () => {
 
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
     expect(calepinageApi.calepinages.depuisModele)
-      .toHaveBeenCalledWith({ devis_id: DEVIS_ID })
+      .toHaveBeenCalledWith({ devis_id: DEVIS_ID }, { idempotencyKey: expect.any(String) })
     expect(calepinageApi.calepinages.designContext)
       .toHaveBeenCalledWith(String(CTX.calepinage.id))
     // D-ACAL-10 — le catalogue de modules est chargé, comme en mode calepinage.

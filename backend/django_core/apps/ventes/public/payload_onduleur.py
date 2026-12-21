@@ -2,8 +2,9 @@
 
 Contrat : ``apps/ventes/contract_samples/onduleur_ecretage.json``. LECTURE
 seule du bloc rangé par le job (``domain/ecretage_onduleur``) — rien n'est
-simulé dans la requête. Bloc absent ou empreinte périmée ⇒ ``None`` (clé
-absente). Jamais un prix d'achat, jamais un identifiant produit.
+simulé dans la requête. Bloc absent, ou empreinte périmée d'un BROUILLON ⇒
+``None`` (clé absente) ; hors brouillon le bloc figé est servi tel quel
+(``bloc_frais``, lot 69). Jamais un prix d'achat, jamais un identifiant produit.
 """
 from __future__ import annotations
 

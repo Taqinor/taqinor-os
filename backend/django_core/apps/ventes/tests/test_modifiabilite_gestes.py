@@ -271,6 +271,22 @@ class CalepinageSurUnEnvoye(_Base):
         self.assertEqual(int(devis.lignes.get(produit=self.produit).quantite),
                          10)
 
+    def test_lot69_accepte_garde_sa_production_annuelle(self):
+        """Lot 69 (ACAL853) — la production que l'atelier range dans le
+        document (``result.annualKwh`` : le P50 du rapport quand la simulation
+        est complète et de la taille de la pose) n'entre jamais dans l'étude
+        d'un devis ACCEPTÉ par la resynchronisation : 409, ``etude_params``
+        inchangé (``cles_etude_du_layout`` n'est pas atteint). Mutant « garde
+        de statut retirée » ⇒ ``production_annuelle`` 14000 ⇒ rouge."""
+        devis = self._devis('accepte')
+        etude = {'production_annuelle': 9000,
+                 'production_source': 'calepinage'}
+        Devis.objects.filter(pk=devis.pk).update(etude_params=etude)
+        r = self._sync(devis, 14)
+        self.assertEqual(r.status_code, 409, r.content)
+        devis.refresh_from_db()
+        self.assertEqual(devis.etude_params, etude)
+
 
 class UneLigneNeChangePasDeDevis(_Base):
 

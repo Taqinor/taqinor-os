@@ -41,8 +41,9 @@ import numpy as np
 from django.test import SimpleTestCase
 
 from apps.calepinage.services import (chaine_colonnes, chaine_pertes,
-                                      chaine_reprise, etapes, simulation,
-                                      simulation_modules)
+                                      chaine_reprise, etapes, ombrage_chaines,
+                                      simulation, simulation_modules)
+from apps.calepinage.services.agregation_electrique import agregation_production
 from apps.calepinage.services.chaine_pertes import appliquer_chaine
 from apps.calepinage.services import thermique as thermique_modele
 from apps.calepinage.services.etapes import salissure as etapes_salissure
@@ -310,6 +311,88 @@ class RienNestSuppose(SimpleTestCase):
         lignes = {ligne['module']: ligne for ligne in bloc['par_module']}
         self.assertIsNone(lignes['PAN-A#2']['acces_solaire_pct'])
         self.assertEqual(bloc['entree']['modules_sans_acces'], ['PAN-A#2'])
+
+
+def pose_de(valeurs, *, panneaux=12):
+    """Lot 69 (acces-solaire) — une pose ENREGISTRÉE de ``panneaux`` panneaux
+    numérotés (``geometry.panels``), câblés en deux chaînes de six, dont le
+    document porte la table d'accès ``valeurs`` (peut-être d'une autre pose)."""
+    contexte = contexte_de(
+        [('PAN-A', valeurs)],
+        affectation=(affectation_de('PAN-A', 6, chaine=1)
+                     + affectation_de('PAN-A', 6, chaine=2, premier=7)))
+    geometrie = contexte['ombrage']['layout']['zones'][0]['geometry']
+    geometrie['panels'] = [{'n': n, 'cx': float(n), 'cy': 0.0}
+                           for n in range(1, panneaux + 1)]
+    contexte['plans'][0].update(modules=panneaux, geometry=geometrie)
+    contexte['fiche_module'] = {'pmax_w': 500}
+    return contexte
+
+
+class TableDAccesPerimee(SimpleTestCase):
+    """Lot 69 (acces-solaire) — une table ``solarAccess.values`` dont la
+    longueur ne correspond pas aux panneaux posés est PÉRIMÉE.
+
+    Constat d'avant : 2 valeurs pour 12 panneaux ⇒ 2 modules simulés,
+    1,0 kWc au lieu de 6,0, la chaîne 1 portait toute l'énergie du pan et
+    l'écran disait « 10 panneaux … absents de la simulation ». 14 valeurs ⇒
+    14 modules et 7,0 kWc. Attendu : TOUS les panneaux de la pose simulés,
+    sans ombre par panneau, et la phrase qui dit de recalculer l'ombrage.
+
+    Une table de même longueur venue d'un ancien pavage n'est pas
+    détectable côté serveur (le document ne signe pas la pose de sa table)."""
+
+    def test_une_table_perimee_n_ampute_plus_la_pose(self):
+        reference = simulation_modules.production_module_par_module(
+            pose_de([None] * 12))
+        for valeurs in ([0.9, 0.8], [0.9] * 14):
+            with self.subTest(valeurs=len(valeurs)):
+                contexte = pose_de(valeurs)
+                bloc = simulation_modules.production_module_par_module(contexte)
+                self.assertEqual(bloc['entree']['modules_simules'], 12)
+                self.assertEqual(bloc['total']['modules'], 12)
+                self.assertEqual(bloc['total']['kwc'], 6.0)
+                self.assertEqual(sorted(c['modules'] for c in bloc['par_chaine']),
+                                 [6, 6])
+                # La table jetée : ni ombre par panneau, ni facteur du pan.
+                self.assertEqual(len(bloc['entree']['modules_sans_acces']), 12)
+                self.assertEqual(bloc['total']['p50_kwh'],
+                                 reference['total']['p50_kwh'])
+                layout = contexte['ombrage']['layout']
+                self.assertNotIn('PAN-A', ombrage_chaines.acces_par_module(layout))
+                self.assertEqual(ombrage_chaines.acces_des_modules(layout), {})
+                # Dit, avec le geste — jamais « absents de la simulation ».
+                self.assertEqual(bloc['entree']['pans_acces_perime'], ['PAN-A'])
+                motif = bloc['entree']['motif_acces_perime']
+                self.assertIn('ombrage à recalculer : ouvrez l’étape panneaux et enregistrez', motif.lower())
+                self.assertIn('« PAN-A »', motif)
+                self.assertIn('%d valeurs pour 12 panneaux' % len(valeurs), motif)
+                omissions = agregation_production(bloc, contexte['affectation'])['omissions']
+                self.assertFalse([o for o in omissions if 'absent' in o])
+
+    def test_lot69_sortie_precoce_dit_aussi_ombrage_a_recalculer(self):
+        # Sans plan (ou sans météo), le calcul s'arrête tôt : la table périmée est dite quand même.
+        contexte = dict(pose_de([0.9, 0.8]), plans=[])
+        bloc = simulation_modules.production_module_par_module(contexte)
+        self.assertEqual(bloc['entree']['pans_acces_perime'], ['PAN-A'])
+        self.assertIn('Ombrage à recalculer', bloc['entree']['motif_acces_perime'])
+        a_jour = simulation_modules.production_module_par_module(dict(pose_de([0.9] * 12), plans=[]))
+        self.assertEqual((a_jour['entree']['pans_acces_perime'], a_jour['entree']['motif_acces_perime']), ([], ''))
+
+    def test_une_table_a_jour_ne_change_rien(self):
+        """Non-régression : 12 valeurs pour 12 panneaux, les chiffres relevés
+        AVANT le correctif (sonde du lot 69) — à l'identique."""
+        contexte = pose_de([0.9] * 12)
+        bloc = simulation_modules.production_module_par_module(contexte)
+        self.assertEqual(bloc['total'], {'modules': 12, 'kwc': 6.0, 'p50_kwh': 5.52})
+        self.assertEqual([(c['chaine'], c['modules'], c['p50_kwh']) for c in bloc['par_chaine']],
+                         [(1, 6, 2.76), (2, 6, 2.76)])
+        self.assertEqual(bloc['entree']['modules_sans_acces'], [])
+        self.assertEqual(bloc['entree']['pans_acces_perime'], [])
+        self.assertEqual(bloc['entree']['motif_acces_perime'], '')
+        self.assertEqual(ombrage_chaines.acces_par_module(contexte['ombrage']['layout'])['PAN-A'],
+                         [0.9] * 12)
+        self.assertEqual(agregation_production(bloc, contexte['affectation'])['omissions'], [])
 
 
 class PureteEtDeterminisme(SimpleTestCase):

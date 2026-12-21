@@ -85,7 +85,9 @@ from apps.calepinage.services import annee_moyenne as _annee_moyenne
 from apps.calepinage.services import (chaine_colonnes, chaine_pertes,
                                       chaine_reprise, etapes)
 from apps.calepinage.services.etapes.acces_module import CLE_ACCES_REDUIT
-from apps.calepinage.services.ombrage_chaines import acces_par_module
+from apps.calepinage.services.ombrage_chaines import (acces_par_module,
+                                                      motifs_acces_perime,
+                                                      pans_a_acces_perime)
 from .valeurs import nombre as _nombre
 
 #: Lot 61 — la reprise de chaque groupe calcule en colonnes (mêmes chiffres
@@ -183,11 +185,11 @@ def production_module_par_module(contexte, *, chaine=None):
     plans = [plan for plan in (contexte.get('plans') or ())
              if isinstance(plan, dict)]
     if not plans:
-        return _vide(MOTIF_SANS_PLAN)
+        return _vide(MOTIF_SANS_PLAN, contexte)
 
     meteo, demandes = _acces_meteo(contexte)
     if meteo is None:
-        return _vide(MOTIF_SANS_METEO)
+        return _vide(MOTIF_SANS_METEO, contexte)
 
     acces_par_pan = _acces_par_pan(contexte)
     # R3-01 — l'énergie d'un module sur l'ANNÉE MOYENNE de la fenêtre (N posé
@@ -293,6 +295,12 @@ def production_module_par_module(contexte, *, chaine=None):
         'motif_serie_agregee': motif_agregee,
         'motif_energie': (MOTIF_ENERGIE_ILLISIBLE.format(modules=sans_energie)
                           if sans_energie else ''),
+        # Lot 69 — les pans dont la table d'accès est d'une autre pose : la
+        # table n'est pas lue, tous les panneaux posés sont simulés sans ombre
+        # par panneau, et la phrase le dit avec le geste.
+        'pans_acces_perime': [pan for pan, _v, _p in
+                              pans_a_acces_perime(_layout(contexte))],
+        'motif_acces_perime': ' '.join(motifs_acces_perime(_layout(contexte))),
     }
     entree.update(_ce_que_la_chaine_a_pose(premiere_copie))
     return {
@@ -346,13 +354,20 @@ def _repere(plan):
 
 # ── les modules d'un pan, et leur accès ─────────────────────────────────
 
-def _acces_par_pan(contexte):
-    """``{repère du pan: [accès ou None, …]}`` lu dans le document."""
+def _layout(contexte):
+    """Le document de toiture du contexte, ou ``None``."""
     ombrage = contexte.get('ombrage')
     ombrage = ombrage if isinstance(ombrage, dict) else {}
     # ACAL137 — le document seul (``zones[].geometry.solarAccess``).
     layout = ombrage.get('layout') or contexte.get('layout')
-    return acces_par_module(layout) if isinstance(layout, dict) else {}
+    return layout if isinstance(layout, dict) else None
+
+
+def _acces_par_pan(contexte):
+    """``{repère du pan: [accès ou None, …]}`` lu dans le document (lot 69 :
+    sans les pans dont la table est d'une autre pose)."""
+    layout = _layout(contexte)
+    return acces_par_module(layout) if layout is not None else {}
 
 
 def _acces_du_plan(plan, repere, acces_par_pan):
@@ -592,8 +607,10 @@ def _source(contexte):
     return meteo.get('base_rayonnement') or meteo.get('service') or None
 
 
-def _vide(motif):
-    """Le bloc PUBLIÉ quand rien n'a pu être simulé — nommé, jamais nul."""
+def _vide(motif, contexte=None):
+    """Le bloc PUBLIÉ quand rien n'a pu être simulé — nommé, jamais nul. Lot 69 : une table d'accès
+    périmée du ``contexte`` est dite aussi (« Ombrage à recalculer ») : la sortie précoce ne la tait pas."""
+    layout = _layout(contexte) if isinstance(contexte, dict) else None
     return {
         'par_module': [], 'par_chaine': [],
         'total': {'modules': 0, 'kwc': None, 'p50_kwh': None},
@@ -601,7 +618,9 @@ def _vide(motif):
         'entree': {'methode': METHODE, 'reference': REFERENCE,
                    'modules_simules': 0, 'chaines_executees': 0,
                    'series_demandees': 0, 'croisement_horaire': None,
-                   'meteo_heure': None},
+                   'meteo_heure': None,
+                   'pans_acces_perime': [pan for pan, _v, _p in pans_a_acces_perime(layout)],
+                   'motif_acces_perime': ' '.join(motifs_acces_perime(layout))},
         'motif': motif,
     }
 

@@ -171,6 +171,17 @@ describe('Lot 66 — série mensuelle non calculée, débit plafonné, barres da
       .toHaveTextContent(`Volumes mensuels : non calculés — ${motif}`)
     expect(screen.queryByTestId('cal-pompage-volumes')).toBeNull()
     expect(screen.queryByText(formatNumber(RESULTAT.volumes.m3_mois_plat[0]))).toBeNull()
+    // Lot 69 (ACAL2158) — le geste demandé existe : la phrase mène à l'onglet « Comparer les variantes » de ce calepinage.
+    expect(screen.getByTestId('lot69-pompage-lien-variantes')).toHaveAttribute('href', '/calepinage/1/variantes')
+  })
+
+  it('ACAL2158 — une autre cause servie : la phrase seule, aucun lien vers les variantes', async () => {
+    pompage.mockResolvedValue({ data: { ...RESULTAT,
+      volumes: { ...RESULTAT.volumes, m3_mois_pvgis: null, motif_mensuel: 'la production mois par mois n’est pas servie' } } })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('lot66-volumes-non-calcules')).toBeInTheDocument()
+    expect(screen.queryByTestId('lot69-pompage-lien-variantes')).toBeNull()
   })
 
   it('mois à 0 m³ : la phrase servie sous la table ; aucun mois à zéro : rien', async () => {

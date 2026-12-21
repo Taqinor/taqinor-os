@@ -1688,9 +1688,24 @@ MESSAGES_ARRET = {
     'puissance_souscrite': ('Puissance souscrite déclarée inférieure à la première '
                             'tranche de 5 kWc : aucune taille C&I.', 'compteur_puissance_kva'),
 }
+#: Lot 69 (parcours-suite) — le CODE du refus « prix à renseigner », servi à côté de la phrase (jamais lu dedans) :
+#: ``decider_ci`` le porte sur ``AutoDevisError.code``, le moteur de conception le range en ``refus.refus_code``.
+CODE_PRIX_A_RENSEIGNER = 'prix_a_renseigner'
+
+
+class RefusCI(tuple):
+    """``(message, champ)`` d'un refus C&I, qui porte en plus son ``code`` (``None`` : aucun code servi). Un tuple :
+    tout appelant qui déballe ``message, champ = refus`` reste inchangé."""
+
+    def __new__(cls, message, champ, code=None):
+        refus = super().__new__(cls, (message, champ))
+        refus.code = code
+        return refus
+
+
 MESSAGE_PRIX_A_RENSEIGNER = (
     "Prix à renseigner avant un devis automatique C&I : %s. À régler par "
-    "l'administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.")
+    "un administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.")
 #: CORC6 (27/10/2026, constat CCAT) — une prestation chiffrée (forfait réglé)
 #: SANS article au catalogue comptait dans l'étude et disparaissait du devis.
 MESSAGE_PRESTATION_SANS_ARTICLE = (
@@ -1757,8 +1772,8 @@ def refus_devis_auto_ci(etude):
     # refuser en nommant les postes et le chemin où les régler (jamais un 0).
     manquants = (etude.get('composition') or {}).get('prix_a_renseigner') or []
     if taille.get('raison_arret') == 'prix_manquants' or manquants:
-        return (MESSAGE_PRIX_A_RENSEIGNER % ', '.join(str(m) for m in manquants),
-                'composition')
+        return RefusCI(MESSAGE_PRIX_A_RENSEIGNER % ', '.join(str(m) for m in manquants),
+                       'composition', CODE_PRIX_A_RENSEIGNER)
     # CORC6 — une ligne chiffrée sans article ne s'écrit pas au devis (et le
     # regroupement « Installation clé en main » ne la reconnaîtrait pas) :
     # refus nommé, jamais un total d'étude qui diverge du total du devis.

@@ -75,6 +75,9 @@ const versLaRose = (az) => ROSE_DES_VENTS[Math.round((((Number(az) % 360) + 360)
 const poseDite = (p) => (p.azimut_deg === undefined || p.azimut_deg === null || !Number.isFinite(Number(p.azimut_deg))
   ? degres(p.inclinaison_deg)
   : `${degres(p.inclinaison_deg)} orienté ${versLaRose(p.azimut_deg)} (${degres(p.azimut_deg)})`)
+// Une case non calculée (`manque.cases[]`) dite par ses seuls axes servis : jamais « undefined° ».
+const caseDite = (c) => (c?.inclinaison_deg == null
+  ? `azimut ${degres(c?.azimut_deg)}` : poseDite(c))
 
 function OptimumDuMois({ resultat, mois, onAppliquer }) {
   const duMois = resultat?.optimum_mois
@@ -82,11 +85,21 @@ function OptimumDuMois({ resultat, mois, onAppliquer }) {
   if (!mois || !duMois || !annee) return null
   const ecart = Number(resultat.ecart_mois_kwh)
   const nom = nomDuMois(mois)
+  /* ACAL813 (lot 69) — balayage achevé avec des cases non calculées : la conclusion dit sur combien de cases elle
+     repose et lesquelles manquent (`manque.cases` servi), jamais une conclusion muette sur sa base. */
+  const manquantes = Array.isArray(resultat.manque?.cases) ? resultat.manque.cases : []
+  const faites = Array.isArray(resultat.grille) ? resultat.grille.length : 0
+  /* Lot 69 (point 4a) — un écart qui s'affiche nul (arrondi au kWh) n'a pas de signe : « 0 kWh », jamais « + 0 kWh ». */
+  const arrondi = Math.round(Math.abs(ecart))
+  const signe = arrondi === 0 ? '' : `${ecart >= 0 ? '+' : '−'} `
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="text-sm" data-testid="acal813-mois">
         {poseDite(duMois)} pour {nom}, {poseDite(annee)} pour l’année
-        {Number.isFinite(ecart) ? ` : ${ecart >= 0 ? '+' : '−'} ${formatNumber(Math.abs(ecart), { decimals: 0 })} kWh en ${nom}` : ''}
+        {Number.isFinite(ecart) ? ` : ${signe}${formatNumber(Math.abs(ecart), { decimals: 0 })} kWh en ${nom}` : ''}
+        {manquantes.length > 0
+          ? ` — sur ${faites} cases calculées sur ${faites + manquantes.length} ; non calculée${manquantes.length > 1 ? 's' : ''} : ${manquantes.map(caseDite).join(', ')}`
+          : ''}
       </p>
       {onAppliquer && (
         <Button variant="outline" className="min-h-11" onClick={() => onAppliquer(duMois)} data-testid="acal813-appliquer">

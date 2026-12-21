@@ -1045,7 +1045,7 @@ test('ACAL1824: K-COUCHE-FIXE — 390 × 664 avec bandeau (carte de 40 et de 128
   const fautes = []
   const noter = noteur(fautes)
   for (const { ecran, id, bandeau } of [
-    { ecran: 'bandeau « Brouillon d’un autre poste » (carte de 40 px)', id: brouillon, bandeau: '[data-testid="cal-brouillon-reprendre"], [data-testid="cal-brouillon-ignorer"]' },
+    { ecran: 'bandeau « Brouillon non enregistré du » (carte de 40 px)', id: brouillon, bandeau: '[data-testid="cal-brouillon-reprendre"], [data-testid="cal-brouillon-ignorer"]' },
     { ecran: 'bandeau « Site non localisé » (carte de 128 px)', id: sansSite, bandeau: '[data-testid="pv-sans-gps"]' },
   ]) {
     await ouvrirAtelier(page, id, taille)
@@ -1196,7 +1196,7 @@ test('Lot 48: scène courte — Toit, Panneaux et Électrique à 390 × 844, 664
   expect(fautes, 'pièces qui se recouvrent, toit à moitié caché sans placement déclaré trop petit, ou déclaré trop petit à 664 / 844').toEqual([])
 })
 
-// Lot 48 — « Brouillon d'un autre poste » : un brouillon SERVEUR du même compte (contrat calepinage_brouillon.json : `PUT
+// Lot 48 — « Brouillon non enregistré du » : un brouillon SERVEUR du même compte (contrat calepinage_brouillon.json : `PUT
 // calepinages/<id>/brouillon/` avec l'empreinte « document » sur laquelle l'atelier ouvre), jamais écrit par ce navigateur
 // (stockage vide) ; l'atelier ouvre alors avec le bandeau de reprise au-dessus de la carte.
 async function brouillonDunAutrePoste(request, id) {
@@ -1208,7 +1208,7 @@ async function brouillonDunAutrePoste(request, id) {
   }), 'brouillon serveur')
 }
 
-test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 664 et 390 × 500, et avec un toit cadré à 664 — aucune pièce ne se recouvre, la rangée d’adresse ne recouvre ni la barre d’outils ni le bandeau', { tag: '@webkit' }, async ({ page }) => {
+test('Lot 48: bandeau « Brouillon non enregistré du », étape Toit à 390 × 664 et 390 × 500, et avec un toit cadré à 664 — aucune pièce ne se recouvre, la rangée d’adresse ne recouvre ni la barre d’outils ni le bandeau', { tag: '@webkit' }, async ({ page }) => {
   test.setTimeout(1_200_000)
   await carteRefusee(page.context())
   await page.context().addInitScript(sondeCarte)
@@ -1220,8 +1220,8 @@ test('Lot 48: bandeau « Brouillon d’un autre poste », étape Toit à 390 × 
   for (const [id, taille] of [[vide, TAILLES_LOT48[1]], [vide, TAILLES_LOT48[2]], [avecToit, TAILLES_LOT48[1]]]) {
     await ouvrirAtelier(page, id, taille)
     const bandeau = page.getByTestId('cal-brouillon-bandeau')
-    await expect(bandeau, 'le bandeau « Brouillon d’un autre poste » est posé').toBeVisible({ timeout: 60_000 })
-    await expect(bandeau).toContainText('Brouillon d’un autre poste')
+    await expect(bandeau, 'le bandeau « Brouillon non enregistré du » est posé').toBeVisible({ timeout: 60_000 })
+    await expect(bandeau).toContainText('Brouillon non enregistré du')
     await page.getByTestId('cal-etape-toit').click()
     await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
     if (id === avecToit) { fautes.push(...await mesurerScene(page, 'Toit cadré avec bandeau', taille, { toit: false })); continue }
@@ -1359,7 +1359,7 @@ test('ACAL2111: D-ACAL-290 — la carte Soleil est cachée au téléphone pendan
 // ════════════════════════════════════════════════════════════════════════════
 // Lot 49 « téléphone » — UN placement (cadrageZoneLibre.js::placementTelephone, publié par BandeauxCoque.jsx) : à 390 × 664 et
 // 390 × 844, étapes Toit / Panneaux / Électrique, simulation fraîche, périmée, en cours et absente, avec le bandeau
-// « Brouillon d'un autre poste », et une adresse longue sans toit (étape Toit) : 0 px² entre deux pièces de l'atelier,
+// « Brouillon non enregistré du », et une adresse longue sans toit (étape Toit) : 0 px² entre deux pièces de l'atelier,
 // entre une pièce et le toit cadré, entre une pièce et une étiquette de la scène (`window.__rp9EtiquettesEcran()`, rouge si
 // elle manque) ; le toit cadré fait au moins TOIT_MIN_PX sur son plus grand côté, sinon le placement a tout replié
 // (`data-pl-toit-min="0"` et aucune pièce repliable encore posée). Chromium, puis WebKit lancé dans la spec s'il est installé.
@@ -1533,7 +1533,7 @@ async function jouerLot49(page, taille, ids) {
   }
   etat.simulation = 'fraiche'
   await ouvrirAtelier(page, ids.brouillon, taille)
-  await expect(page.getByTestId('cal-brouillon-bandeau'), 'le bandeau « Brouillon d’un autre poste » est posé').toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('cal-brouillon-bandeau'), 'le bandeau « Brouillon non enregistré du » est posé').toBeVisible({ timeout: 60_000 })
   fautes.push(...await bandeauBrouillonLot49(page, `${taille.cle}, brouillon`))
   fautes.push(...await parcourirLot49(page, `${taille.cle}, brouillon`, { toit: true, etapes: ['toit', 'panneaux', 'electrique'] }))
   await ouvrirAtelier(page, ids.adresse, taille)

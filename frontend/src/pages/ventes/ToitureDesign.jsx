@@ -37,6 +37,7 @@ import crmApi from '../../api/crmApi'
 // `apps/calepinage`), c'est-à-dire sans devis exigé. Voir le bloc de
 // commentaire de `bootCalepinage` plus bas.
 import calepinageApi from '../../api/calepinageApi'
+import { cleDuCorps, oublierCle } from '../../features/calepinage/cleIdempotence'
 // Lot 2 critique #27 — lecture du calepinage d'un devis (fiche devis) quand la
 // porte de résolution est refusée (403, droit de VOIR seulement).
 import ventesApi from '../../api/ventesApi'
@@ -65,8 +66,9 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // CALX68 — brouillon LOCAL de l'atelier (mode calepinage) : minuterie/repli +
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { construireCle, creerGestionnaireBrouillon, effacerBrouillon, estPanneReseau, memoriserReprise } from '../../features/calepinage/brouillon'
+import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
 import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
-import { creerStockageMiroir, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
+import { creerStockageMiroir, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
 import { toastInfo } from '../../lib/toast'
@@ -75,6 +77,7 @@ import { toastInfo } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
 import ResumeAtelier from '../../features/calepinage/atelier/ResumeAtelier'
 import { chiffrageAvecSimulation, consommationFraiche, useSimulationEtDuree } from '../../features/calepinage/atelier/simulationFraiche' // T4-X2-006 ; lot 69 (D-ACAL-310)
+import { etatSimulation } from '../../features/calepinage/production/chiffresServis' // lot 69 (ACAL853) — simulation complète
 import { partDeLaConsommation } from '../../features/calepinage/client/vueClient.helpers' // lot 69 — une règle d'ordre de la part
 import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
@@ -96,7 +99,7 @@ import { normaliserTextureToit } from '../../features/crm/workspace/photoToit'
 // mécanique que celle de `Vue2DPlan.jsx` (CAL104) — voir l'en-tête du module.
 import {
   dataUrlToBlob, repereDuLead, contourUtilisableDuLead, httpMessage,
-  stockageBrouillonLocal, stockageSessionLocal, formaterHeureBrouillon,
+  stockageBrouillonLocal, stockageSessionLocal,
   messageRefusRepere, libelleEcartRepere, libelleCibleEstimee, phraseToitureLead,
   cibleActiveDuContexte, phraseSiteNonLocalise, estAtelierPompage, avertissementsDuContexte,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
@@ -286,6 +289,9 @@ function AtelierToiture({
   // exception.
   const utilisateurCourantId = useMemo(() => {
     try { return store.getState()?.auth?.user?.id ?? null } catch { return null }
+  }, [])
+  const nomUtilisateurCourant = useMemo(() => {
+    try { return nomCompletUtilisateur(store.getState()?.auth?.user) } catch { return '' }
   }, [])
   // CALX68 — intervalle d'autosauvegarde du brouillon, lu sur les réglages de
   // l'utilisateur connecté (MÊME patron `store.getState()` que
@@ -658,7 +664,9 @@ function AtelierToiture({
       const part = partDeLaConsommation(resultatSimulation, contexte.chiffrage ?? null, PREDICATS_TAILLE, resultatSimulation?.pose?.kwc ?? null)
       const bloc = chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation, dureeSimulation, kwcSimulation, ombresSimulation, {
         couverture: part.source === 'simulation' ? part.taux : null, consommation: consommationFraiche(resultatSimulation),
-        conceptionDite: part.source === 'conception' && part.taux != null, repondu: resultatSimulation != null })
+        conceptionDite: part.source === 'conception' && part.taux != null, repondu: resultatSimulation != null,
+        // Lot 69 (ACAL853) — la production du RAPPORT (P50) remplace celle de la conception seulement si la simulation est complète.
+        productionDuRapport: etatSimulation(resultatSimulation).complet })
       // Lot 55 — « recalcul en cours » n'est dit par l'outil que si une relecture est VRAIMENT en cours (`relectureEnCours`).
       builderApi.current?.majChiffrage?.(bloc && relectureEnCours ? { ...bloc, relecture: 'en_cours' } : bloc,
         cibleActive.source === 'devis' ? (cibleActive.panneaux ?? null) : null)
@@ -907,6 +915,21 @@ function AtelierToiture({
     setGenStatus('Enregistrement du calepinage…')
     try {
       const layout = apiTool.serializeLayout(null, { engagerNumeros: true }) // suite ACAL1720 — seul l'enregistrement engage les numéros
+      // Lot 70 — un toit VIDE ne s'écrit pas par-dessus un toit existant sans que l'on y consente
+      // (document rechargé sans son toit : l'enregistrer effaçait l'état).
+      const zonesServies = contexte?.geometrie?.roof_layout?.zones?.length ?? 0
+      if (!varianteId && zonesServies > 0 && !(layout?.zones?.length > 0)) {
+        const ok = await confirm({
+          title: 'Enregistrer un toit vide ?',
+          description: 'Vous allez enregistrer un toit vide à la place du toit existant.',
+          confirmLabel: 'Enregistrer quand même',
+        })
+        if (!ok) {
+          setSending(false)
+          setGenStatus('')
+          return false
+        }
+      }
       let resultat
       let heureReponse = null
       let passeOutre = false // vague 2 — l'écriture a été rejouée après « Passer outre »
@@ -963,8 +986,12 @@ function AtelierToiture({
         // Le 400 de CAL18 NOMME son champ (`roof_layout`) : on affiche le
         // message du serveur tel quel plutôt qu'un « non enregistré » générique.
         const champ = data && typeof data === 'object' ? data.roof_layout : null
+        // ACAL2167 (b) — le 400 d'un pan refusé nomme le CHAMP FAUTIF (`{'zones.0.vertices': 'Le pan « … » n’est pas
+        // enregistré : …'}`), pas `roof_layout` : le premier message servi s'affiche en clair (D-ACAL-228), jamais le
+        // texte générique « données du tracé invalides ».
+        const motifServi = code === 400 ? messageRefus(err) : ''
         setGenError(typeof champ === 'string' && champ.trim()
-          ? champ : (estDelaiDepasse(err) ? MESSAGE_ENREGISTREMENT_EXPIRE : httpMessage(code ?? 0, data)))
+          ? champ : motifServi || (estDelaiDepasse(err) ? MESSAGE_ENREGISTREMENT_EXPIRE : httpMessage(code ?? 0, data)))
         return false
       }
 
@@ -1408,15 +1435,13 @@ function AtelierToiture({
           <div className="cal-brouillon-bandeau rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
             data-testid="cal-brouillon-bandeau">
             <p className="cal-brouillon-titre text-xs font-semibold uppercase tracking-wide text-primary-text">
-              {brouillonPropose.serveur && !brouillonPropose.cePoste ? 'Brouillon d’un autre poste' : 'Brouillon local'}
+              {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).titre}
             </p>
             <p className={`mt-1 text-sm text-foreground ${brouillonDetailOuvert ? '' : 'hidden'} sm:block`} role="status"
               data-testid="cal-brouillon-detail">
               Un brouillon non enregistré du{' '}
-              {formaterHeureBrouillon(brouillonPropose.horodatage)} a été
-              trouvé {brouillonPropose.serveur && !brouillonPropose.cePoste
-                ? 'sur le serveur (enregistré par votre compte depuis un autre poste)'
-                : (brouillonPropose.cePoste ? 'sur le serveur (copie de celui de cet appareil)' : 'sur cet appareil')} — reprendre où vous en étiez, ou
+              {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).quand} a été
+              trouvé {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).lieu} — reprendre où vous en étiez, ou
               l’effacer et garder la dernière conception enregistrée.
             </p>
             <button type="button" className="mt-1 text-xs font-semibold text-primary-text underline sm:hidden"
@@ -1431,7 +1456,7 @@ function AtelierToiture({
                 data-testid="cal-brouillon-reprendre"
                 className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
               >
-                {`Reprendre le brouillon du ${formaterHeureBrouillon(brouillonPropose.horodatage)}`}
+                {`Reprendre le brouillon du ${libelleBrouillonPropose(brouillonPropose).quand}`}
               </button>
               <button
                 type="button"
@@ -1846,6 +1871,10 @@ const noticeDevisRevise = (reference) => (
 const RAISON_LECTURE_SEULE_DROIT = 'Lecture seule : vous pouvez consulter cette conception, pas la modifier.'
 const AUCUNE_CONCEPTION_LECTURE = 'Aucune conception pour ce devis — un utilisateur habilité doit la créer.'
 
+/* Lot 70 — clé d'idempotence de la résolution « depuis-modele » d'un devis : au niveau du MODULE (et non du composant) pour survivre
+   au démontage / remontage d'un écran dont la réponse s'est perdue ; une clé neuve dès que le devis change ou qu'une réponse arrive. */
+const cleConception = { current: null }
+
 function ConceptionDuDevis() {
   const { id: devisId } = useParams()
   const navigate = useNavigate()
@@ -1856,8 +1885,10 @@ function ConceptionDuDevis() {
   useEffect(() => {
     if (!devisId) return undefined
     let annule = false
-    Promise.resolve(calepinageApi.calepinages.depuisModele({ devis_id: Number(devisId) }))
+    const corps = { devis_id: Number(devisId) }
+    Promise.resolve(calepinageApi.calepinages.depuisModele(corps, { idempotencyKey: cleDuCorps(cleConception, corps) }))
       .then((res) => {
+        oublierCle(cleConception)
         if (annule) return
         const calepinageId = res?.data?.id ?? null
         // Lot 2 critique #22 (ACAL92) — le calepinage résolu est lié à une
@@ -1885,6 +1916,7 @@ function ConceptionDuDevis() {
           : { calepinageId: null, erreur: 'Impossible d’ouvrir la conception de ce devis — réessayez.' })
       })
       .catch((err) => {
+        if (err?.response) oublierCle(cleConception)
         if (annule) return
         if (err?.response?.status !== 403) {
           setResolution({ calepinageId: null, erreur: messageResolution(err) })

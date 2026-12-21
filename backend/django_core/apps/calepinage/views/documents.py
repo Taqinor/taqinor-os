@@ -59,9 +59,8 @@ def rapport_etude_pdf(self, request, pk=None):
     * **400** — aucun résultat de moteur, ou une donnée refusée (clé de coût,
       températures illisibles) : le motif français et le champ NOMMÉ.
     """
-    from ..services.planche import nom_de_fichier
     from ..services.rapport import RapportRefuse, rendre_rapport
-    from .sorties import MIME_PDF, reponse_de_fichier
+    from .sorties import MIME_PDF, nom_de_livrable, reponse_de_fichier
 
     calepinage = self.get_object()  # borné société par get_queryset
     langue = request.query_params.get('langue')
@@ -83,7 +82,7 @@ def rapport_etude_pdf(self, request, pk=None):
     # explicite (``POST remettre-document``, ``views/remise_document.py``).
     return reponse_de_fichier(
         octets, mime=MIME_PDF,
-        nom_fichier=nom_de_fichier(calepinage, 'rapport-etude.pdf'))
+        nom_fichier=nom_de_livrable(calepinage, 'rapport-etude'))
 
 
 CalepinageViewSet.rapport_etude_pdf = rapport_etude_pdf

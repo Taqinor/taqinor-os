@@ -16,6 +16,7 @@
       }
     },
     "refus": "",
+    "refus_code": "",
     "calcul_en_cours": false,
     "couverture_devis": {
       "valeur": 68,
@@ -27,21 +28,32 @@
   "exemple_vide": {
     "cible_factures": null,
     "refus": "",
+    "refus_code": "",
     "calcul_en_cours": false,
     "couverture_devis": null
   },
   "exemple_refus": {
     "cible_factures": null,
     "refus": "Lead commercial/industriel : la taille se décide par l'étude C&I de l'écran devis.",
+    "refus_code": "",
     "calcul_en_cours": false,
     "couverture_devis": null
   },
   "exemple_en_cours": {
     "cible_factures": null,
     "refus": "Calcul de la conception du lead en cours.",
+    "refus_code": "",
     "calcul_en_cours": true,
     "couverture_devis": null
   },
+  "exemple_refus_prix": {
+    "cible_factures": null,
+    "refus": "Prix à renseigner avant un devis automatique C&I : Structure. À régler par un administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.",
+    "refus_code": "prix_a_renseigner",
+    "calcul_en_cours": false,
+    "couverture_devis": null
+  },
+  "parcours_suite_note": "Lot 69 (parcours-suite) — `refus_code` (chaîne, toujours présente) : le CODE du refus servi à côté de la phrase `refus`, `\"\"` sans code. `prix_a_renseigner` (`exemple_refus_prix`) : la conception C&I est refusée parce qu'un prix de prestation manque (`apps/ventes/domain/etude_ci.py::CODE_PRIX_A_RENSEIGNER`, porté par `AutoDevisError.code` puis `refus.refus_code` de la conception, `services/devis_retenu.py`). La phrase est inchangée ; l'étape Panneaux choisit sa ligne courte (« Chiffrage indisponible… ») par ce code, jamais en lisant la phrase. Valeurs de l'exemple : des PLACEHOLDERS de forme.",
   "e5_b1_note": "Relecture E5 B1 (25/11) — `calcul_en_cours` (bool, toujours présent) : le lead n'a encore aucune conception rangée et son premier calcul vient d'être mis en file (`exemple_en_cours`) ; l'étape relit et ne dit jamais zéro panneau. `false` partout ailleurs. Depuis ACAL2012 la taille est celle de la CONCEPTION courante du lead (C&I compris) : `exemple_refus` ne sert plus qu'aux refus du moteur.",
   "e9_version_note": "Lane E9 (25/11) — `cible_factures.version` (entier) et `cible_factures.raison` (la phrase de l’utilisateur, `declencheur.raison` de la conception, contrat `apps/ventes/contract_samples/conception_lead.json`) : la version de la conception qui fait CES chiffres et pourquoi elle a été calculée (`services/devis_retenu.py::cible_de_la_conception`, aucune lecture de plus). L’étape Panneaux la compare à `cible.version` du design-context (la conception que l’atelier a ouverte) : différentes ⇒ la carte « Couvrir la facture » dit « Conception recalculée : <raison> ».",
   "exemple_cible_couverture_omise": {
@@ -59,6 +71,7 @@
       }
     },
     "refus": "",
+    "refus_code": "",
     "calcul_en_cours": false,
     "couverture_devis": null
   },

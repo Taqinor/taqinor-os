@@ -174,7 +174,12 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertIsNone(donnees['volumes']['m3_mois_pvgis'])
         self.assertIsNotNone(donnees['volumes']['m3_mois_plat'])
         # Lot 66 — la cause corrigeable est nommée (retenir une variante), au volume ET au bilan du réservoir.
-        self.assertIn('retenez-en une', donnees['volumes']['motif_mensuel'])
+        self.assertIn('retenez-en une', donnees['volumes']['motif_mensuel'].lower())
+        # Lot 69 (ACAL2158) — la vraie cause, puis l'onglet du geste ; aucun champ kWc proposé (l'écran n'en a pas).
+        self.assertTrue(donnees['volumes']['motif_mensuel'].startswith(
+            'la puissance du champ solaire n’est pas encore arrêtée'), donnees['volumes']['motif_mensuel'])
+        self.assertIn('« Comparer les variantes »', donnees['volumes']['motif_mensuel'])
+        self.assertNotIn('saisissez la puissance', donnees['volumes']['motif_mensuel'])
         self.assertEqual(donnees['motif_volumes'], donnees['volumes']['motif_mensuel'])
         reservoir = self._calepinage({'hmt_saisie': devis['hmt']['valeur_m'], 'debit_souhaite_m3h': 1,
                                       'volume_reservoir_m3': 30, 'besoin_m3_jour': 40})

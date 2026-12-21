@@ -4,6 +4,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { Card } from '../../../ui'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { useModeExpert } from '../atelier/modeExpert'
+import { lireOrigineSeuil } from '../atelier/coque/etapes/panneaux/constructeur' // lot 69 — la source du seuil, lue comme à Panneaux
 import { PARADES, chainesTouchees, phraseChaine } from './CarteChaineOmbragee.helpers'
 
 /* ACAL712 — « Chaîne N touchée par l'ombre » : une carte par chaîne dont les
@@ -25,6 +26,7 @@ export default function CarteChaineOmbragee({ calepinageId }) {
   }, [calepinageId, expert])
   const { chaines, hypothese } = chainesTouchees(cascade)
   if (!expert || chaines.length === 0) return null
+  const origine = lireOrigineSeuil()
   return (
     <div className="flex flex-col gap-3" data-testid="acal712-cartes">
       {chaines.map((c) => (
@@ -32,7 +34,7 @@ export default function CarteChaineOmbragee({ calepinageId }) {
           <h3 className="text-sm font-semibold">
             Chaîne {c.chaine} touchée par l'ombre{c.pan ? ` (pan ${c.pan})` : ''}
           </h3>
-          <p className="text-sm">{phraseChaine(c)}</p>
+          <p className="text-sm">{phraseChaine(c, origine)}</p>
           {hypothese && <p className="text-xs text-muted-foreground">{hypothese}</p>}
           <p className="text-sm">Parades possibles :</p>
           <ul className="list-disc pl-5 text-sm" data-testid="acal712-parades">

@@ -13,7 +13,7 @@ export default function useReleveEnFile(calepinageId, { onEnvoye, onRefus }) {
     if (!calepinageId || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
     const r = await rejouerReleve(calepinageId)
     setEnAttente(r.restantes > 0)
-    if (r.envoye) rappels.current.onEnvoye?.(r.releve)
+    if (r.envoye) rappels.current.onEnvoye?.(r.releve, { ancien: !!r.ancien })
     if (r.refus) rappels.current.onRefus?.(r.refus)
   }, [calepinageId])
 

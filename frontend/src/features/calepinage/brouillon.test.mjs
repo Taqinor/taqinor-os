@@ -19,7 +19,7 @@ import {
   brouillonPertinent, creerGestionnaireBrouillon,
   purgerBrouillonsOrphelins, memoriserReprise, consommerReprise, estPanneReseau,
 } from './brouillon.js'
-import { baseServeur, brouillonEcritParCePoste, brouillonLocalAProposer, creerStockageMiroir, empreinteSansVue, lireBrouillonServeur, sansVue, suivreGestes } from './brouillonServeur.js'
+import { baseServeur, brouillonEcritParCePoste, brouillonLocalAProposer, creerStockageMiroir, empreinteSansVue, lireBrouillonServeur, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, suivreGestes } from './brouillonServeur.js'
 import { documentContrat } from '../../test/fixtures/contractSamples.js'
 
 /** Stockage en mémoire — MÊME contrat que `localStorage` (getItem/setItem/removeItem). */
@@ -974,4 +974,16 @@ test('Lot 21 — le brouillon que CE poste a écrit sur le serveur n’est jamai
   // Sans stockage (hors ligne, navigation privée) : comportement d'avant.
   const sans = await lireBrouillonServeur({ lire, calepinageId: 41, hashBase: 'E1' })
   assert.notEqual(sans.cePoste, true)
+})
+
+test('Lot 69 — un brouillon serveur du même compte ne dit jamais « autre poste » : qui et quand (date + heure)', () => {
+  const b = { serveur: true, horodatage: '2026-12-05T14:10:00Z', layout: {} }
+  const l = libelleBrouillonPropose(b, { nom: 'Amal Idrissi' })
+  assert.match(l.titre, /^Brouillon non enregistré du \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}$/)
+  assert.doesNotMatch(JSON.stringify(l), /autre poste/i)
+  assert.match(l.lieu, /Amal Idrissi/)
+  assert.match(libelleBrouillonPropose({ ...b, cePoste: true }).lieu, /cet appareil/)
+  assert.equal(libelleBrouillonPropose({ horodatage: 'illisible' }).titre, 'Brouillon non enregistré')
+  assert.equal(nomCompletUtilisateur({ first_name: 'Amal', last_name: 'Idrissi' }), 'Amal Idrissi')
+  assert.equal(nomCompletUtilisateur(null), '')
 })

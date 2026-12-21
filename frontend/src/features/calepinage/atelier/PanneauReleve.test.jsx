@@ -563,3 +563,24 @@ describe('ACAL206 — appliquer l’azimut du relevé à un pan', () => {
       .toHaveTextContent('a changé ailleurs')
   })
 })
+
+describe('Lot 69 — la création du relevé porte une clé d’idempotence', () => {
+  it('réponse perdue puis nouvel envoi du même relevé : la MÊME clé ; un relevé pris libère la clé', async () => {
+    releve.mockResolvedValue({ data: { releves: [], releve_courant_id: null } }) // aucun relevé courant : « Envoyer » CRÉE
+    enregistrerReleve.mockRejectedValueOnce({ message: 'Network Error' })
+    enregistrerReleve.mockResolvedValue(reponseContrat('calepinage', 'calepinage_releve'))
+    rendre()
+    for (const [i, v] of [[0, '5.2'], [1, '7.2']]) {
+      fireEvent.change(screen.getByTestId(`cal-releve-chaine-0-cote-${i}-valeur`).querySelector('input'), { target: { value: v } })
+    }
+    fireEvent.click(screen.getByTestId('cal-releve-envoyer'))
+    await waitFor(() => expect(enregistrerReleve).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByTestId('cal-releve-envoyer')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('cal-releve-envoyer'))
+    await waitFor(() => expect(enregistrerReleve).toHaveBeenCalledTimes(2))
+    const [premier, rejeu] = enregistrerReleve.mock.calls
+    expect(premier[2].idempotencyKey).toEqual(expect.any(String))
+    expect(rejeu[2].idempotencyKey).toBe(premier[2].idempotencyKey)
+    expect(rejeu[1]).toEqual(premier[1])
+  })
+})

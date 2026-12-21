@@ -840,10 +840,30 @@ def _lisible(motif):
     return motif_lisible(motif)
 
 
-def _ombrage_chiffre(cascade):
+def _cause_ombrage_perime(pans):
+    """Lot 69 — la phrase du refus : le ou les pans, puis le geste."""
+    noms = ', '.join('« %s »' % pan for pan in pans)
+    sujet = ("L'ombrage du pan %s date" if len(pans) == 1
+             else "L'ombrage des pans %s date") % noms
+    return (sujet + " d'avant un changement de panneaux : rouvrez le toit et "
+            "relancez le calcul d'ombrage avant d'envoyer")
+
+
+def _ombrage_chiffre(cascade, layout=None):
     from .etapes.ombrage_proche import POSTE
+    from .ombrage_chaines import pans_a_acces_perime
 
     libelle = "Ombrage proche chiffré"
+    # Lot 69 — une table d'accès d'une autre pose n'est pas comptée : la
+    # production servie l'ignore. Rien ne part tant qu'elle n'est pas refaite : un
+    # brouillon de cette conception est refusé à l'envoi par tous les gestes
+    # (``ventes.domain.envoi.exiger_ombrage_a_jour``, 409 ``ombrage_a_recalculer``).
+    perimes = [pan for pan, _valeurs, _panneaux in pans_a_acces_perime(layout)]
+    if perimes:
+        return _controle('ombrage_chiffre', libelle, 'bloquant', 'À recalculer',
+                         cause=_cause_ombrage_perime(perimes),
+                         geste="Relancer le calcul d'ombrage",
+                         cible=CIBLE_PANNEAUX)
     etape = next((e for e in (cascade or {}).get('etapes') or ()
                   if isinstance(e, dict) and e.get('etape') == POSTE), None)
     if etape is None:
@@ -897,7 +917,8 @@ def controles_du_resultat(calepinage):
         return [_dossier_pieces(calepinage)]
     resultat = _resultat(calepinage)
     return [_ecart_pvgis(resultat.get('validation')),
-            _ombrage_chiffre(resultat.get('cascade')),
+            _ombrage_chiffre(resultat.get('cascade'),
+                             getattr(calepinage, 'roof_layout', None)),
             _dossier_pieces(calepinage),
             _hypotheses_conso(resultat.get('consommation'))]
 

@@ -16,6 +16,15 @@ import { refusServeur } from './commun/refusServeur'
 export const OP_PHOTO_CALEPINAGE = 'calepinage.photo'
 export const OP_RELEVE_CALEPINAGE = 'calepinage.releve'
 
+/* Lot 69 — le serveur garde une clé d'idempotence 24 à 48 h : un élément resté en file plus de 20 h au rejeu peut, dans de
+   rares cas (réponse perdue puis clé expirée), être pris deux fois. L'écran le DIT, sans rien bloquer. */
+export const SEUIL_ELEMENT_ANCIEN_MS = 20 * 3600 * 1000
+export const MENTION_ELEMENT_ANCIEN = 'ajouté il y a plus de 20 heures — vérifiez après l’envoi qu’il n’apparaît pas deux fois'
+const estAncien = (o) => {
+  const depuis = Date.parse(o?.queuedAt)
+  return Number.isFinite(depuis) && Date.now() - depuis > SEUIL_ELEMENT_ANCIEN_MS
+}
+
 let magasin = null
 const file = () => { magasin ??= createBinaryOutboxStore().store; return magasin }
 const miennes = (ops, id, type = OP_PHOTO_CALEPINAGE) => ops.filter((o) => o.op_type === type && (id == null || String(o.meta?.calepinageId) === String(id)))
@@ -159,19 +168,21 @@ export function rejouerFile(calepinageId) {
 async function viderLaFile(calepinageId) {
   let envoyees = 0
   const refusees = []
+  const anciennes = [] // les genres des photos envoyées après plus de 20 h en file (mention à l'écran)
   for (const op of photosDuCompte(await file().load(), calepinageId)) {
     try {
       const fichier = new File([op.bytes], op.name, { type: op.type })
       await calepinageApi.calepinages.ajouterPhoto(op.meta.calepinageId, corpsPhoto(fichier, op.meta),
         { idempotencyKey: op.client_op_id })
       envoyees += 1
+      if (estAncien(op) && op.meta?.genre) anciennes.push(op.meta.genre)
     } catch (err) {
       if (!err?.response || reponsePassagere(err.response)) break
       refusees.push({ ...refusServeur(err), genre: op.meta?.genre ?? null }) // ACAL1974 — la tuile du genre dit le refus
     }
     await majAtomique(file(), (cur) => cur.filter((o) => o.client_op_id !== op.client_op_id))
   }
-  return { envoyees, refusees, restantes: await compterEnAttente(calepinageId) }
+  return { envoyees, refusees, anciennes, restantes: await compterEnAttente(calepinageId) }
 }
 
 const releveDuCompte = (o, id) => miennes([o], id, OP_RELEVE_CALEPINAGE).length > 0 && duCompte(o)
@@ -252,6 +263,7 @@ export function rejouerReleve(calepinageId) {
     let envoye = false
     let releve = null
     let refus = null
+    let ancien = false
     for (const op of relevesDuCompte(await file().load(), calepinageId)) {
       try {
         const { calepinageId: id, releveId, corps } = op.meta
@@ -259,6 +271,7 @@ export function rejouerReleve(calepinageId) {
           ? calepinageApi.calepinages.corrigerReleve(id, releveId, corps)
           : calepinageApi.calepinages.enregistrerReleve(id, corps, { idempotencyKey: op.client_op_id }))
         envoye = true
+        if (estAncien(op)) ancien = true
         releve = res?.data?.releve ?? null
       } catch (err) {
         // Sans réponse (réseau coupé) ou sur une réponse PASSAGÈRE (session expirée, serveur en cours de
@@ -269,7 +282,7 @@ export function rejouerReleve(calepinageId) {
       }
       await majAtomique(file(), (cur) => cur.filter((o) => o.client_op_id !== op.client_op_id))
     }
-    return { envoye, releve, refus, restantes: relevesDuCompte(await file().load(), calepinageId).length }
+    return { envoye, releve, refus, ancien, restantes: relevesDuCompte(await file().load(), calepinageId).length }
   })().finally(() => { rejeuxReleve.delete(cle) })
   rejeuxReleve.set(cle, rejeu)
   return rejeu

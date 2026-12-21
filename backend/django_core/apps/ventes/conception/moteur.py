@@ -289,7 +289,9 @@ def _calcul_et_repli(resultat, calcul, porteur, toit, imposes, designes):
     except AutoDevisError as exc:
         # Rejeu 24 — le matériel du moteur est refusé AUSSI : la conception est refusée de toute façon, et
         # c'est le matériel DÉSIGNÉ (l'onduleur retenu) qu'elle juge, jamais celui qu'elle aurait pris à sa place.
-        return refus_du_designe or {'code': CODE_REFUS_MOTEUR, 'champ': exc.field or '', 'message': exc.message}
+        # Lot 69 (parcours-suite) — le code servi du refus (``refus_code``, ex. ``prix_a_renseigner``) suit la phrase.
+        return refus_du_designe or {'code': CODE_REFUS_MOTEUR, 'champ': exc.field or '', 'message': exc.message,
+                                    **({'refus_code': exc.code} if getattr(exc, 'code', None) else {})}
     resultat.imposes_retenus = dict(imposes or {})
     return None
 

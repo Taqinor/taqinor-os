@@ -58,6 +58,8 @@ const RETENUE = CONTRAT.lignes.find((l) => l.est_retenue)
 // ACAL978 — la conception courante (`courante: true`) n'est pas une variante.
 const AUTRE = CONTRAT.lignes.find((l) => !l.est_retenue && l.simulee && !l.courante)
 const NON_SIMULEE = CONTRAT.lignes.find((l) => !l.simulee)
+// Lot 70 — « Retenir » porte une clé d'idempotence en en-tête (le serveur la lit).
+const AVEC_CLE = { suppressErrorToast: true, headers: { 'Idempotency-Key': expect.any(String) } }
 
 const rendre = (props = {}) => render(
   <MemoryRouter initialEntries={['/calepinage/1/variantes']}>
@@ -154,7 +156,7 @@ describe('VariantesCompare (CAL42)', () => {
     const boutons = within(cellule).getAllByRole('button', { name: 'Retenir' })
     fireEvent.click(boutons[0])
 
-    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledWith('1', AUTRE.id, { suppressErrorToast: true }))
+    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledWith('1', AUTRE.id, AVEC_CLE))
     await waitFor(() => expect(screen.getByTestId(`cal-retenue-${AUTRE.id}`)).toBeInTheDocument())
     expect(screen.queryByTestId(`cal-retenue-${RETENUE.id}`)).not.toBeInTheDocument()
   })
@@ -213,7 +215,7 @@ describe('VariantesCompare (CAL42)', () => {
     expect(lien.getAttribute('href')).toContain('onglet=decisions-electriques')
     expect(screen.getAllByRole('alert')).toHaveLength(1) // plus de copie en haut de l'onglet
     // T4-X9-010 — le toast global répétait la clé interne : l'appel le coupe, le refus n'est dit qu'une fois.
-    expect(mocks.retenirVariante).toHaveBeenCalledWith('1', AUTRE.id, { suppressErrorToast: true })
+    expect(mocks.retenirVariante).toHaveBeenCalledWith('1', AUTRE.id, AVEC_CLE)
   })
 
   // R6-N2 — « Retenir » sur une variante JAMAIS simulée : permis, mais dit avant le geste et après (la conception passait de
@@ -256,7 +258,7 @@ describe('VariantesCompare (CAL42)', () => {
     expect(apres).toHaveTextContent('estimation de l’atelier')
     expect(apres).toHaveTextContent('la simulation de la conception précédente ne s’applique plus')
     expect(apres).not.toHaveTextContent('ancienne retenue')
-    expect(mocks.retenirVariante).toHaveBeenCalledWith('1', NON_SIMULEE.id, { suppressErrorToast: true })
+    expect(mocks.retenirVariante).toHaveBeenCalledWith('1', NON_SIMULEE.id, AVEC_CLE)
   })
 
   // Cas (a) aucune variante retenue avant / (b) variante dupliquée de la conception, jamais modifiée : le serveur sert la
@@ -288,7 +290,7 @@ describe('VariantesCompare (CAL42)', () => {
     const cellule = screen.getByTestId(`cal-ecart_modules-${AUTRE.id}`).closest('table')
     const rangee = within(cellule).getByTestId(`cal-variante-dupliquer-${AUTRE.id}`).closest('td')
     fireEvent.click(within(rangee).getByRole('button', { name: 'Retenir' }))
-    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledWith('1', AUTRE.id, { suppressErrorToast: true }))
+    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledWith('1', AUTRE.id, AVEC_CLE))
     expect(screen.queryByTestId('cal-variante-retenue-sans-simulation')).not.toBeInTheDocument()
   })
 
@@ -461,7 +463,7 @@ describe('VariantesCompare (CALX37) — créer et dupliquer', () => {
     const ligneNeuve = screen.getByTestId('cal-variante-dupliquer-301').closest('td')
     fireEvent.click(within(ligneNeuve).getByRole('button', { name: 'Retenir' }))
 
-    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledWith('1', 301, { suppressErrorToast: true }))
+    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledWith('1', 301, AVEC_CLE))
     await waitFor(() => expect(screen.getByTestId('cal-retenue-301')).toBeInTheDocument())
     expect(screen.queryByTestId(`cal-retenue-${RETENUE.id}`)).not.toBeInTheDocument()
   })
@@ -683,5 +685,31 @@ describe('VariantesCompare — « ? » du comparatif (ACAL878)', () => {
     await utilisateur.keyboard('{Escape}')
     await utilisateur.click(await bouton('comparatif.ecart'))
     expect(await screen.findByText(/La différence avec la variante retenue/)).toBeInTheDocument()
+  })
+})
+
+describe('VariantesCompare — clé d’idempotence de « Retenir » (lot 70)', () => {
+  const cleDe = (appel) => mocks.retenirVariante.mock.calls[appel][2].headers['Idempotency-Key']
+  const appuyer = () => {
+    const tableau = screen.getByTestId(`cal-ecart_modules-${AUTRE.id}`).closest('table')
+    fireEvent.click(within(tableau).getAllByRole('button', { name: 'Retenir' })[0])
+  }
+
+  it('réponse perdue puis nouvel appui : la MÊME clé repart ; après un succès, une clé neuve', async () => {
+    mocks.retenirVariante
+      .mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout' })
+      .mockResolvedValue({ data: {} })
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    appuyer()
+    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retenir' })[0]).not.toBeDisabled())
+    appuyer()
+    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledTimes(2))
+    expect(cleDe(1)).toBe(cleDe(0))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retenir' })[0]).not.toBeDisabled())
+    appuyer()
+    await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledTimes(3))
+    expect(cleDe(2)).not.toBe(cleDe(1))
   })
 })

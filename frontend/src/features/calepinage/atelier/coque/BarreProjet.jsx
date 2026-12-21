@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
+import useDroitMetier from '../../../sav/useDroitMetier'
+import { usePointsBloquants } from '../../commun/lecturePretAEnvoyer'
 import {
   EtatDevisAJour, PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
 } from '../../BoutonDevis'
@@ -161,6 +163,14 @@ export default function BarreProjet({
   const libelleOccupe = libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
     { attente: attenteSimulation, resynchro: libelleAuRepos === 'Resynchroniser le devis' })
   const attenteDiteEnHaut = useAttenteDiteEnHaut()
+  // Lot 69 (parcours-suite) — la règle du bouton du pied (BoutonDevis, `bloqueAvant`) : un point que « Prêt à envoyer ? » sert
+  // BLOQUANT refuserait le devis (409) ; sans droit de dérogation (`calepinage_approuver`, le droit que le serveur sert en
+  // `permissions.peut_deroger`), le bouton du haut se désactive et dit le même motif court. Lecture absente ou périmée : rien.
+  const peutDeroger = useDroitMetier('calepinage_approuver')
+  const bloquants = usePointsBloquants(calepinageId)
+  const motifBloque = !peutDeroger && bloquants?.length > 0
+    ? `Devis bloqué : ${[...new Set(bloquants.map((p) => p.libelle).filter(Boolean))].join(', ') || 'un point à régler'}.`
+    : null
   // R26-6 — ce qui ne tient pas passe dans « Plus », dans cet ordre : Guidé | Expert, puis l'entrée de visite (ACAL1809 : elle
   // reste à un toucher tant qu'elle tient). Le titre, le retour, l'enregistrement et le devis restent toujours dans le bandeau.
   const refBandeau = useRef(null)
@@ -224,6 +234,9 @@ export default function BarreProjet({
       {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
         <p className="cal-barre-attente" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
       )}
+      {onDevis && peutDevis && motifBloque && !refusDevis && !occupe && !devisAJour && (
+        <p className="cal-barre-attente" role="status" title={motifBloque} data-testid="cal-devis-bloque-avant-haut">{motifBloque}</p>
+      )}
       {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
       {onDevis && peutDevis && devisAJour && !occupe ? (
@@ -232,7 +245,8 @@ export default function BarreProjet({
           calepinageId={calepinageId} />
       ) : onDevis && peutDevis && (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
-          data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null} aria-busy={occupe || undefined}>
+          data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null || motifBloque != null}
+          aria-busy={occupe || undefined}>
           {occupe ? libelleOccupe : libelleDevis}
         </BoutonMarine>
       )}

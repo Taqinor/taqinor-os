@@ -1533,10 +1533,8 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
   }, 60000);
 
   it('« + Ajouter une zone » garde les ombres et la matrice du document', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { resolve } = await import('node:path');
-    const chemin = resolve(process.cwd(), '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json');
-    const exemple = (JSON.parse(readFileSync(chemin, 'utf8')) as { exemple: Record<string, unknown> }).exemple;
+    // ACAL2167 — l'exemple du contrat, pans à l'échelle d'un toit (le harnais partagé : sinon, des mètres lus comme des degrés, écartés).
+    const exemple = (await import('../src/scripts/roofPro11/harnaisDocument')).exempleRoofLayoutV2();
     const matrice = Array.from({ length: 12 }, () => Array(24).fill(0.8));
     const ouvrir = async (doc: unknown) => {
       const enCours = rouvrir(doc, 3);
@@ -1552,9 +1550,11 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     const heureSaisie = document.getElementById('rp9-shade-hour') as HTMLInputElement;
     heureSaisie.value = '10.5';
     heureSaisie.dispatchEvent(new Event('input'));
-    // Une ombre tracée sur le pan actif (pied puis bout).
+    // Une ombre tracée sur le pan actif (pied puis bout), autour du centre de son contour LU au document (ACAL2167 : jamais retapé).
+    const sommets = (enregistrer().zones[0] as { vertices: [number, number][] }).vertices;
+    const centre = (k: 0 | 1): number => sommets.reduce((s, v) => s + v[k], 0) / sommets.length;
     (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
-    for (const lat of [2.9999, 3.0001]) fakeMaps[0].fire('click', { lngLat: { lng: 5, lat }, point: { x: 0, y: 0 } });
+    for (const lat of [centre(1) - 1e-4, centre(1) + 1e-4]) fakeMaps[0].fire('click', { lngLat: { lng: centre(0), lat }, point: { x: 0, y: 0 } });
     const avant = enregistrer();
     expect(avant.shadeObstructions?.map((o) => o.id)).toEqual(['shade-1', 'sh-1', 'sh-2']);
     (document.getElementById('rp9-add-area') as HTMLButtonElement).click();

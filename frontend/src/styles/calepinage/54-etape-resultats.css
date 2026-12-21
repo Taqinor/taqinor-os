@@ -9,7 +9,7 @@
 /* ── Cartes (blanches, ombre teintée bleu nuit, rayon 22, aucun cadre gris) ─────────────────────────────── */
 .cal-res-carte { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 22px 24px;
   background: var(--cal-surface); border: 0; border-radius: var(--cal-rayon-carte); box-shadow: var(--cal-ombre-posee); }
-.cal-res-titre { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.2;
+.cal-res-titre { margin: 0; font-family: var(--cal-police-titre, var(--font-display)); font-weight: 600; font-size: 18px; line-height: 1.2;
   letter-spacing: -0.01em; }
 .cal-res-entete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 /* ACAL1912 — « à surveiller » : des panneaux posés ne sont raccordés à aucun onduleur, donc pas comptés (crème, sombre : or à 14 %). */
@@ -180,7 +180,7 @@
   flex-wrap: wrap; padding: 12px 22px; border-radius: var(--cal-rayon-carte); background: var(--cal-surface);
   box-shadow: var(--cal-ombre-posee); }
 .cal-res-pied-suppose-titres { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.cal-res-pied-suppose-titre { font: 600 16px var(--font-display); color: var(--cal-texte-1); }
+.cal-res-pied-suppose-titre { font: 600 16px var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
 .cal-res-pied-suppose-sous { font-size: 13px; color: var(--cal-texte-2); }
 .cal-res-pied-pastilles { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cal-res-pied-pastille { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 18px;
@@ -277,7 +277,7 @@
 .cal-resinc-ligne:first-child { border-top: 0; }
 .cal-resinc-rang { width: 32px; height: 32px; flex: none; box-sizing: border-box; display: flex; align-items: center;
   justify-content: center; border-radius: 16px; border: 1.5px dashed var(--cal-or-trait);
-  font: 700 14px var(--font-display); color: var(--cal-or-texte); }
+  font: 700 14px var(--cal-police-titre, var(--font-display)); color: var(--cal-or-texte); }
 /* Le texte garde au moins 240 px (flex-basis) : le bouton voisin, large d'environ 440 px, passe sous lui au lieu de l'écraser. */
 .cal-resinc-texte { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cal-resinc-nom { font: 600 15px var(--font-brand); }
@@ -295,7 +295,7 @@
 .cal-resinc-eclair-fond { fill: var(--cal-surface); stroke: var(--cal-surveiller-filet); }
 .cal-resinc-eclair-trait { fill: var(--cal-action); stroke: var(--cal-or-texte); }
 .cal-resinc-demarrage-texte { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.5; }
-.cal-resinc-demarrage-texte strong { font: 600 15px var(--font-display); color: var(--cal-texte-1); }
+.cal-resinc-demarrage-texte strong { font: 600 15px var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
 @container (max-width: 860px) {
   .cal-res-milieu, .cal-resinc-haut { grid-template-columns: 1fr; }
   .cal-res-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

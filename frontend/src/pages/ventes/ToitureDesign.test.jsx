@@ -77,7 +77,7 @@ describe('ToitureDesign — mode devis (PV20)', () => {
 
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
     expect(calepinageApi.calepinages.depuisModele)
-      .toHaveBeenCalledWith({ devis_id: DEVIS_ID })
+      .toHaveBeenCalledWith({ devis_id: DEVIS_ID }, { idempotencyKey: expect.any(String) })
     expect(calepinageApi.calepinages.designContext)
       .toHaveBeenCalledWith(String(CTX_CAL.calepinage.id))
     // Le contexte DEVIS n'est plus lu : le calepinage est la conception.

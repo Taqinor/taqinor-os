@@ -280,8 +280,11 @@ describe('CalepinageList (CAL35)', () => {
     await waitFor(() => expect(mocks.list).toHaveBeenCalled())
     expect(screen.queryByText('0 projet')).toBeNull()
     expect(screen.getByRole('heading', { name: 'Calepinages' }).parentElement).toHaveTextContent('Chargement…')
+    // Le squelette des vignettes tient la place de la liste pendant l'attente : pas d'écran vide.
+    expect(screen.getByRole('status', { name: 'Chargement des calepinages' })).toBeInTheDocument()
     servir({ data: { count: 2, next: null, previous: null, results: [AVEC_IMAGE, SANS_IMAGE] } })
     expect(await screen.findByText('2 projets')).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Chargement des calepinages' })).toBeNull()
   })
 
   // ACAL1747 — le compteur est posé sur le jeton de texte secondaire de l'écran (pas sur le gris pâle du thème).
@@ -745,6 +748,34 @@ describe('CalepinageList — maquette Liste', () => {
     fireEvent.error(img)
     expect(await screen.findByTestId('cal-vignette-sans-image')).toHaveTextContent('Aucun aperçu')
     expect(screen.queryByTestId('cal-vignette-image')).toBeNull()
+  })
+
+  it('sans `calepinage_gerer` (Technicien) : aucun « Nouveau calepinage », et la liste vide ne propose pas « Créer un calepinage »', async () => {
+    const magasin = configureStore({ reducer: { auth: () => ({ role: 'normal', permissions: ['calepinage_voir', 'calepinage_releve'] }) } })
+    const monter = () => render(
+      <Provider store={magasin}>
+        <MemoryRouter><ThemeProvider><CalepinageList /></ThemeProvider></MemoryRouter>
+      </Provider>,
+    )
+    const { unmount } = monter()
+    await screen.findByTestId('cal-liste-filtres-etat')
+    expect(screen.queryByRole('button', { name: /Nouveau calepinage/ })).toBeNull()
+    unmount()
+    mocks.list.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } })
+    monter()
+    expect(await screen.findByText(/Aucun calepinage pour l’instant/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Créer un calepinage/ })).toBeNull()
+    expect(screen.queryByText(/choisissez-en un/)).toBeNull()
+  })
+
+  it('avec `calepinage_gerer` : le bouton « Nouveau calepinage » est proposé', async () => {
+    const magasin = configureStore({ reducer: { auth: () => ({ role: 'normal', permissions: ['calepinage_voir', 'calepinage_gerer'] }) } })
+    render(
+      <Provider store={magasin}>
+        <MemoryRouter><ThemeProvider><CalepinageList /></ThemeProvider></MemoryRouter>
+      </Provider>,
+    )
+    expect(await screen.findByRole('button', { name: /Nouveau calepinage/ })).toBeInTheDocument()
   })
 
   it('« Mes calepinages » : absent sans personne connectée', async () => {

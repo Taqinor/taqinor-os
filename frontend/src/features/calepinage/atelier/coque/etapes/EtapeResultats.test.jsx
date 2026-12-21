@@ -2407,7 +2407,7 @@ describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enre
   it('ACAL2079 — la même scène MODIFIÉE : le brouillon est dit à part, « non enregistré : 14 panneaux »', async () => {
     monterEnTete(true)
     await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent('non enregistré : 14 panneaux'))
-    expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent(/^12 panneaux/)
+    expect(screen.getByTestId('cal-projet-sous-titre').textContent).toBe('non enregistré : 14 panneaux · enregistré : 12 panneaux · 8,64 kWc · 1 onduleur 10 kW') // 4ff3e22ef9
   })
 })
 

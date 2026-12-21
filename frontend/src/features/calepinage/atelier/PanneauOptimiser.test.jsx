@@ -246,6 +246,22 @@ describe('PanneauOptimiser (ACAL469)', () => {
     else expect(screen.queryByTestId('lot52-cases')).toBeNull()
   })
 
+  /* ACAL813 (lot 69) — balayage ACHEVÉ avec des cases non calculées : la phrase du mois dit sur combien de cases elle
+     repose et lesquelles manquent. Mutant : taire `manque.cases` dans la phrase ⇒ échec. */
+  it('ACAL813 — cases en échec à la fin : la phrase du mois dit sa base et les cases manquantes', async () => {
+    const base = resultat()
+    const grille = [0, 1].map((i) => ({ ...base.grille[1], inclinaison_deg: 10 * i }))
+    servir({ ...base, grille, optimum: grille[0], optimum_mois: grille[1], ecart_mois_kwh: 12, etat: 'partiel',
+      manque: { cases: [{ inclinaison_deg: 50 }, { inclinaison_deg: 60 }], raison: 'temps',
+        motif: '2 cases sur 4 calculées : le temps permis est atteint.' } })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
+    fireEvent.click(await lancerPret())
+    const phrase = await screen.findByTestId('acal813-mois')
+    expect(phrase).toHaveTextContent('pour juillet')
+    expect(phrase).toHaveTextContent('sur 2 cases calculées sur 4 ; non calculées : 50°, 60°')
+  })
+
   /* Lot 52 (point 5, dossier 2100) — une relecture du job qui expire (20 s d'axios) faisait dire « Le suivi du
      balayage a été interrompu. » sans plus jamais relire le job, dont les cases faites étaient publiées ensuite.
      Mutant : `surInterruption` qui conclut au premier échec ⇒ échec. */
@@ -367,6 +383,20 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(screen.getByTestId('acal813-appliquer')).toHaveClass('min-h-11')
     fireEvent.click(screen.getByTestId('acal813-appliquer'))
     expect(appliquerSection).toHaveBeenCalledWith('choixConception', { tilt: mois.inclinaison_deg, epingles: ['tilt'] })
+  })
+
+  /* Lot 69 (point 4a) — un écart nul, ou qui s'arrondit à zéro, s'écrit « 0 kWh » sans signe. Mutant : signe toujours
+     écrit ⇒ « + 0 kWh » ou « − 0 kWh » ⇒ échec. */
+  it.each([0, 0.4, -0.3])('Lot 69 — écart du mois de %s kWh : « 0 kWh en juillet », sans signe', async (ecart) => {
+    const res = resultat()
+    const mois = { ...res.optimum_mois, inclinaison_deg: res.optimum.inclinaison_deg + 10 }
+    servir({ ...res, optimum_mois: mois, ecart_mois_kwh: ecart })
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
+    fireEvent.click(await lancerPret())
+    const phrase = await screen.findByTestId('acal813-mois')
+    expect(phrase.textContent).toMatch(/l’année : 0 kWh en juillet$/)
+    expect(phrase.textContent).not.toMatch(/[+−] 0 kWh/)
   })
 
   /* Lot 66 (point 3) — la grille balaie aussi l'azimut : la phrase du mois dit l'inclinaison ET l'azimut de chaque

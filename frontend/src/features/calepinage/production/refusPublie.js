@@ -83,10 +83,16 @@ export function champOuRegler(champ) {
    de `resultat.conception_refusee`. C'est toujours un refus de la conception : il est dit par la MÊME alerte et son lien
    (`AlerteConceptionRefusee`), jamais en texte rouge de panne. Tout autre champ (manque de la pose, réglage) : `null`. */
 const CHAMPS_DU_MOTEUR = ['conception', ...ALIAS_MATERIEL]
+/* Lot 70 (parcours commerciale, calepinage 798) — le refus du moteur garde le champ de SA cause (`composition` pour un
+   prix C&I à renseigner, un champ du lead…) : hors de la liste ci-dessus, il s'affichait DEUX fois (encadré rouge du
+   bouton + alerte servie par `GET resultat/`). Sa phrase porte le préfixe de `tasks.py::MOTIF_RELANCE_REFUSEE`. */
+const RE_REFUS_DU_MOTEUR = /^Le moteur n['’]a pas pu recalculer cette conception/
 
 /** `{champ, motif}` d'un job en échec qui refuse la CONCEPTION, sinon `null`. */
 export function conceptionRefuseeDeLEchec(refus) {
-  if (!refus || !CHAMPS_DU_MOTEUR.includes(refus.champ) || refus.manquants?.length > 1) return null
+  const duMoteur = CHAMPS_DU_MOTEUR.includes(refus?.champ)
+    || (typeof refus?.motif === 'string' && RE_REFUS_DU_MOTEUR.test(refus.motif))
+  if (!refus || !duMoteur || refus.manquants?.length > 1) return null
   return conceptionRefuseeDuJob({ resultat: { conception_refusee: refus } })
 }
 
