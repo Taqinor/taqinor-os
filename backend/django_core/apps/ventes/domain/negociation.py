@@ -80,7 +80,14 @@ def preparer_acceptation(devis, *, user):
     avant la bascule (rien n'est encore écrit) : la garde « une vente en
     vigueur par lead » puis, pour un BROUILLON, LA règle de gel du document
     engagé (``envoi.geler_document_engage`` : approbation T17 — 400
-    ``approbation_requise`` —, ``date_envoi``, marge, CGV, barème)."""
+    ``approbation_requise`` —, ``date_envoi``, marge, CGV, barème).
+
+    Lot 69 (ecretage-reserves, ecretage-envoi F1) — le gel fait aussi naître
+    le bloc d'écrêtage (décision en brouillon, drapeau posé en fin de gel sur
+    l'état accepté projeté, point de sauvegarde : une erreur de l'écrêtage ne
+    fait jamais tomber l'ACCEPTATION) ; il rangera UNE fois après le commit.
+    Couvre l'avenant négocié (V2 révisée, mise en file et acceptée dans la
+    même transaction) et l'acceptation interne d'un brouillon."""
     from apps.ventes.domain.envoi import geler_document_engage
     from apps.ventes.models import Devis
     garde_vente_unique(devis, user=user)

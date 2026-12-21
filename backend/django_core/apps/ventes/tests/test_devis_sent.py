@@ -13,8 +13,12 @@ statut, règle #4) et l'endpoint ``whatsapp-devis`` qui l'appelle :
 Les noms d'étapes viennent de ``apps.crm.stages`` (STAGES.py — jamais codés en
 dur, règle #2).
 """
+import contextlib
+from types import SimpleNamespace
+from unittest import mock
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -521,3 +525,99 @@ class TestCrossTenantIsolation(TestCase):
         self.foreign_devis.refresh_from_db()
         self.assertEqual(self.foreign_devis.statut, Devis.Statut.BROUILLON)
         self.assertIsNone(self.foreign_devis.date_envoi)
+
+
+class GelEnvoiNaissanceEcretageTests(SimpleTestCase):
+    """Lot 69 (ecretage-envoi) — le gel de l'envoi (``envoi.geler_document_engage``, appelé par
+    ``mark_devis_sent`` pour TOUT chemin d'envoi) demande la naissance du bloc d'écrêtage de l'onduleur
+    pendant que le devis est ENCORE brouillon, avant la bascule ; une erreur de ce calcul ne bloque
+    jamais l'envoi (journalisée).
+
+    Lot 69 (ecretage-envoi, F1) — la DÉCISION est prise en brouillon, la POSE du drapeau (et de son
+    ``empreinte_engagee``) se fait EN DERNIER, après la bascule, la base et la batterie rangées : sur
+    l'état que le job relira. L'acceptation d'un brouillon suit le même gel (statut accepté projeté)."""
+
+    def _geler(self, *, statut=Devis.Statut.ENVOYE, acceptation=False, decision=True,
+               decision_leve=None, pose_leve=None):
+        from apps.ventes.domain import envoi
+        from apps.ventes.horaire.batterie_servie import CLE_BATTERIE_ENVOI
+        from apps.ventes.horaire.productible_pose import CLE_BASE_ENVOI
+        ordre = []
+        devis = SimpleNamespace(pk=5, company_id=2, company=None, reference='DEV-GEL',
+                                statut=Devis.Statut.BROUILLON, etude_params={})
+        devis.save = mock.Mock(side_effect=lambda **k: ordre.append(('save', devis.statut)))
+
+        def decider(d):
+            ordre.append(('decision', d.statut, getattr(d, 'date_envoi', None)))
+            if decision_leve is not None:
+                raise decision_leve
+            return decision
+
+        def poser(d, *, statut_engage=None):
+            ordre.append(('pose', d.statut, statut_engage))
+            if pose_leve is not None:
+                d.etude_params = dict(d.etude_params, ecrit_a_moitie=1)
+                raise pose_leve
+            return True
+
+        def ecrire(cible, *, proprietaire=None, **cles):
+            ordre.append(('ecrire',) + tuple(sorted(cles)))
+            cible.etude_params = dict(cible.etude_params, **cles)
+
+        noms = ('refresh_marge_snapshot', 'figer_clauses_devis', 'figer_baremes_forfaits',
+                'figer_reglages_rendu', 'date_validite_credit')
+        with contextlib.ExitStack() as pile:
+            for nom in noms:
+                pile.enter_context(mock.patch.object(envoi, nom))
+            pile.enter_context(mock.patch.object(
+                envoi, 'poser_validite_devis', side_effect=lambda *a: ordre.append(('validite',))))
+            for cible in ('apps.ventes.domain.tarification.exiger_approbation_remise',
+                          'apps.ventes.electrical_service.synchroniser_batterie_avant_gel',
+                          'apps.ventes.conceptions_options.figer_conceptions_des_options',
+                          'apps.ventes.utils.echeancier.figer_echeancier'):
+                pile.enter_context(mock.patch(cible))
+            pile.enter_context(mock.patch('apps.ventes.horaire.productible_pose.base_a_ranger_a_l_envoi',
+                                          return_value={'base': 1}))
+            pile.enter_context(mock.patch('apps.ventes.horaire.batterie_servie.bilan_a_ranger_a_l_envoi',
+                                          return_value={'bilan': 1}))
+            pile.enter_context(mock.patch('apps.ventes.domain.etude_schema.ecrire', side_effect=ecrire))
+            pile.enter_context(mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()))
+            pile.enter_context(mock.patch('apps.ventes.domain.ecretage_onduleur.naissance_a_demander',
+                                          side_effect=decider))
+            pile.enter_context(mock.patch('apps.ventes.domain.ecretage_onduleur.poser_naissance',
+                                          side_effect=poser))
+            envoi.geler_document_engage(devis, None, statut=statut, acceptation=acceptation)
+        return devis, ordre, (('ecrire', CLE_BASE_ENVOI), ('ecrire', CLE_BATTERIE_ENVOI))
+
+    def test_l_envoi_decide_en_brouillon_et_pose_en_dernier_sur_l_etat_envoye(self):
+        devis, ordre, base_batterie = self._geler()
+        envoye = Devis.Statut.ENVOYE
+        self.assertEqual(ordre, [('decision', Devis.Statut.BROUILLON, None), ('save', envoye),
+                                 *base_batterie, ('validite',), ('pose', envoye, envoye)])
+        self.assertEqual(devis.statut, envoye)
+
+    def test_l_acceptation_d_un_brouillon_pose_sur_l_etat_accepte_projete(self):
+        _, ordre, base_batterie = self._geler(statut=None, acceptation=True)
+        brouillon = Devis.Statut.BROUILLON
+        self.assertEqual(ordre, [('decision', brouillon, None), ('save', brouillon), *base_batterie,
+                                 ('pose', brouillon, Devis.Statut.ACCEPTE)])  # bascule : ``accept_devis``
+
+    def test_sans_naissance_decidee_rien_n_est_pose(self):
+        _, ordre, _ = self._geler(decision=False)
+        self.assertNotIn('pose', [etape[0] for etape in ordre])
+
+    def test_une_erreur_de_la_pose_ne_bloque_pas_l_envoi(self):
+        with self.assertLogs('apps.ventes.services', level='WARNING') as journal:
+            devis, ordre, _ = self._geler(pose_leve=RuntimeError('file indisponible'))
+        self.assertEqual(ordre[-1], ('pose', Devis.Statut.ENVOYE, Devis.Statut.ENVOYE))
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+        devis.save.assert_called_once_with(update_fields=['statut', 'date_envoi'])
+        self.assertNotIn('ecrit_a_moitie', devis.etude_params)  # la mémoire est rendue telle qu'avant
+        self.assertIn('DEV-GEL', journal.output[0])
+
+    def test_une_erreur_de_la_decision_ne_bloque_pas_l_envoi(self):
+        with self.assertLogs('apps.ventes.services', level='WARNING') as journal:
+            devis, ordre, _ = self._geler(decision_leve=RuntimeError('base indisponible'))
+        self.assertNotIn('pose', [etape[0] for etape in ordre])
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+        self.assertIn('DEV-GEL', journal.output[0])
