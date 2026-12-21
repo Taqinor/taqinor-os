@@ -21,6 +21,21 @@ const MESSAGE_APERCU_ILLISIBLE = 'Le détail de la mise à jour n’a pas pu êt
 export const MESSAGE_VERSION_NON_CONFIRMEE = 'Le serveur n’a pas répondu à temps et la nouvelle version du devis '
   + 'n’apparaît pas encore. Patientez un instant, puis cliquez de nouveau sur « Créer la version 2 ».'
 
+/* Lot 69 (version2-duree) — créer une version 2 recompose le devis et recalcule ses études : la requête peut durer une
+   minute et plus. Le délai de CE geste est celui du serveur (gunicorn et nginx coupent à 120 s), jamais les 60 s des
+   écritures ordinaires. Sans réponse, l'écran relit l'aperçu toutes les 10 s pendant 3 minutes avant de rien affirmer :
+   jamais « le serveur n'a pas répondu » si la version existe. */
+export const DELAI_CREATION_VERSION_MS = 120000
+export const INTERVALLE_RELECTURE_VERSION_MS = 10000
+export const DUREE_RELECTURE_VERSION_MS = 180000
+export const libelleCreationVersion = (version) => `Création de la version ${version ?? 2}…`
+const attendreRelectureVersion = () => new Promise((resolve) => {
+  globalThis.setTimeout(resolve, INTERVALLE_RELECTURE_VERSION_MS)
+})
+/** La relecture d'une création de version restée sans réponse : 3 minutes au plus, une lecture toutes les 10 s. */
+export const relireCreationVersion = (lire, estFaite) => relireApresEcriture(lire, estFaite, {
+  essais: 1 + DUREE_RELECTURE_VERSION_MS / INTERVALLE_RELECTURE_VERSION_MS, attendre: attendreRelectureVersion })
+
 /* Lot 69 (A3) — la création d'une version dont la réponse n'est pas revenue (délai dépassé, réseau) a pu aboutir : le
    serveur va au bout. L'écran RELIT l'aperçu servi avant de proposer de réessayer. Le calepinage suit la version créée :
    l'aperçu relu dit un BROUILLON dont la référence n'est plus celle du devis envoyé remplacé ⇒ la version existe. */
@@ -78,7 +93,7 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
     return true
   }
 
-  const relireVersionCreee = async (annonce) => relireApresEcriture(async () => {
+  const relireVersionCreee = async (annonce) => relireCreationVersion(async () => {
     try {
       const res = await calepinageApi.calepinages.apercuResync(calepinageId,
         { params: paramsApercu(corpsRef.current), suppressErrorToast: true })
@@ -95,7 +110,8 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
     setEtat((avant) => ({ ...avant, enCours: true, refus: null, reessayer: false }))
     try {
       const res = await calepinageApi.calepinages.syncDevis(calepinageId,
-        { ...corpsRef.current, apercu_confirme: true, jeton_apercu: jeton }, ECRITURE_LENTE)
+        { ...corpsRef.current, apercu_confirme: true, jeton_apercu: jeton },
+        { ...ECRITURE_LENTE, timeout: DELAI_CREATION_VERSION_MS })
       const donnees = res?.data ?? {}
       setEtat({ creee: donnees.version_creee ?? null, inchange: donnees.inchange === true,
         annonce: etat.annonce, apercu: null, refus: null, enCours: false })
