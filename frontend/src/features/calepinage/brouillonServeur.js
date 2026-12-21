@@ -217,5 +217,36 @@ export async function lireBrouillonServeur({ lire, calepinageId, hashBase, layou
   }
 }
 
+/* Lot 69 — la date ET l'heure locales d'un brouillon (jamais une heure seule : un brouillon de la veille se lirait comme
+   celui d'aujourd'hui). Horodatage illisible : rien plutôt qu'une date fabriquée. */
+export function formaterDateHeureBrouillon(horodatageIso) {
+  const t = Date.parse(horodatageIso)
+  if (!Number.isFinite(t)) return ''
+  const d = new Date(t)
+  const jour = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return `${jour} à ${heure}`
+}
+
+/** Le nom complet d'un utilisateur du store d'authentification, ou '' s'il n'est pas connu (jamais inventé). */
+export function nomCompletUtilisateur(utilisateur) {
+  if (!utilisateur || typeof utilisateur !== 'object') return ''
+  const direct = utilisateur.nom_complet || utilisateur.full_name
+  if (typeof direct === 'string' && direct.trim()) return direct.trim()
+  return [utilisateur.first_name, utilisateur.last_name].filter((x) => typeof x === 'string' && x.trim()).join(' ').trim()
+}
+
+/* Lot 69 — ce que le bandeau de reprise DIT. Le serveur ne rend aucun identifiant d'appareil durable : rien ne prouve
+   qu'un brouillon de MÊME compte vienne d'un autre poste (onglet neuf, navigation privée, stockage vidé = même
+   personne). Le titre est donc « Brouillon non enregistré du <date heure> » ; « autre poste » n'est plus jamais dit. */
+export function libelleBrouillonPropose(brouillon, { nom = '' } = {}) {
+  const quand = formaterDateHeureBrouillon(brouillon?.horodatage)
+  const titre = quand ? `Brouillon non enregistré du ${quand}` : 'Brouillon non enregistré'
+  const qui = nom ? ` par ${nom}` : ''
+  let lieu = 'sur cet appareil'
+  if (brouillon?.serveur) lieu = brouillon.cePoste ? 'sur le serveur (copie de celui de cet appareil)' : `sur le serveur (enregistré${qui} avec votre compte)`
+  return { titre, lieu, quand }
+}
+
 // ACAL1661 / R5A-N5 — le suivi du premier geste de l'utilisateur est partagé avec le générateur de devis : `ui/suivreGestes.js`.
 export { suivreGestes, EVENEMENTS_DE_GESTE } from '../../ui/suivreGestes.js'
