@@ -1598,10 +1598,12 @@ def resynchroniser_devis(calepinage, *, user=None,
     Raises:
         DevisRefuse: aucun devis lié (400, le message NOMME le geste
             « Générer le devis »), ou refus 409 du serveur ventes propagé.
-    """
-    from apps.ventes.services import (
-        SyncLayoutError, resynchroniser_conception)
 
+    Lot 69 (D-ACAL-73, fondateur 21/12/2026) — un devis ENVOYÉ lié directement (:func:`cree_une_version`)
+    n'est plus corrigé sur place : la V+1 est créée par la révision de ventes, le calepinage y est
+    re-lié et la mise à jour s'y applique ; la réponse porte ``version_creee``. La V1 garde lignes,
+    totaux, statut, PDF et lien public. Une seconde mise à jour trouve la V+1 brouillon : sur place.
+    """
     variante, layout = _avant_resynchro(calepinage, devis_id)
     # Passe-outre du directeur (vague 2) — la resynchro RÉELLE d'un devis figé est franchie à son entrée
     # (en-tête + Directeur ; jamais un devis inactif, agricole ou multi-villa) ; sans lui : no-op.
@@ -1613,8 +1615,95 @@ def resynchroniser_devis(calepinage, *, user=None,
     garde = _garde_electrique(calepinage, derogation_electrique, user,
                               geste='resynchronisé')
     devis, layout = _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees)
+    _refuser_envoye_signe(devis)
     designations = _designations_de(variante or calepinage, apercu_confirme=apercu_confirme)
     _exiger_apercu_a_jour(devis, layout, designations, apercu_confirme, jeton_apercu)
+
+    if cree_une_version(calepinage, variante, devis):
+        # Lot 69 (D-ACAL-73, fondateur 21/12/2026) — un devis ENVOYÉ ne bouge plus : la V+1 naît par la
+        # révision de ventes, le calepinage y est re-lié, la mise à jour s'y applique. Une seule
+        # transaction : un refus (ou rien à changer) défait la V+1 et le lien, la V1 reste active.
+        from django.db import transaction
+
+        with transaction.atomic():
+            v2 = _version_suivante(calepinage, devis, user)
+            resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations)
+            if resultat.get('inchange'):
+                transaction.set_rollback(True)
+        if resultat.get('inchange'):
+            calepinage.devis_id = devis.pk  # rien n'a été écrit : le lien en mémoire revient à la V1
+        else:
+            resultat['version_creee'] = _version_creee(devis, v2, user)
+    else:
+        resultat = _resynchroniser_sur(calepinage, variante, devis, layout, user, designations)
+    resultat['electrique'] = _consigner_et_servir(calepinage, garde,
+                                                  user=user)
+    return resultat
+
+
+def cree_une_version(calepinage, variante, devis):
+    """Lot 69 (D-ACAL-73) — vrai quand « Mettre à jour le devis » crée une version suivante au lieu
+    d'écrire sur ``devis`` : un devis ENVOYÉ, actif, NON signé électroniquement, lié DIRECTEMENT à ce
+    calepinage (la re-liaison de la révision, ``liens.relier_au_devis_revise``, ne suit que ce lien).
+    Un brouillon se met à jour sur place ; accepté / refusé / expiré gardent le refus de ventes (409
+    ``revision_possible``) ; un devis porté par une variante garde la correction sur place. Lecture."""
+    from apps.ventes.selectors_calepinage import devis_est_signe
+
+    return (variante is None and getattr(devis, 'statut', None) == 'envoye'
+            and getattr(devis, 'is_active', True) and calepinage.devis_id == devis.pk
+            and not devis_est_signe(devis))
+
+
+def _refuser_envoye_signe(devis):
+    """Lot 69 (D-ACAL-73) — un devis ENVOYÉ déjà signé électroniquement n'est jamais écrit par la
+    mise à jour (ni corrigé sur place, ni révisé d'ici) : 409, rien n'est écrit. Lecture."""
+    from apps.ventes.selectors_calepinage import devis_est_signe
+
+    if getattr(devis, 'statut', None) == 'envoye' and devis_est_signe(devis):
+        message = ("Ce devis est déjà signé par le client : la mise à jour ne peut pas le modifier. "
+                   "Rien n'a été écrit.")
+        raise DevisRefuse(message, champ='devis', statut=409, donnees={'detail': message, 'code': 'signe'})
+
+
+def _version_suivante(calepinage, devis, user):
+    """La V+1 de ``devis`` (révision de ventes) et le calepinage re-lié à elle (version figée
+    « Version envoyée — <réf.> » comprise). Refus de la révision ⇒ 409 nommé ; re-liaison impossible
+    ⇒ 409 (l'appelant défait tout). À appeler DANS une transaction."""
+    from apps.ventes.services import RevisionError, reviser_pour_la_conception
+
+    from .liens import relier_au_devis_revise
+
+    try:
+        v2 = reviser_pour_la_conception(devis, user=user)
+    except RevisionError as refus:
+        donnees = {'detail': refus.message, 'code': refus.code or ''}
+        if refus.successeur:
+            donnees['successeur'] = refus.successeur
+        raise DevisRefuse(refus.message, champ='devis', statut=409, donnees=donnees) from None
+    if relier_au_devis_revise(devis, v2, user=user) is None:
+        message = (f"La nouvelle version du devis {devis.reference} n'a pas pu être reliée à ce "
+                   "calepinage : rien n'a été écrit.")
+        raise DevisRefuse(message, champ='devis', statut=409, donnees={'detail': message})
+    calepinage.devis_id = v2.pk  # l'instance de la vue suit le lien écrit (jamais une sauvegarde périmée)
+    return v2
+
+
+def _version_creee(v1, v2, user):
+    """La clé ``version_creee`` de la réponse : la V+1 créée, la version envoyée qu'elle remplace, et la
+    phrase qui le dit. D-ACAL-106 — sans le droit de lire les devis, ni référence ni identifiant."""
+    if not lit_les_devis(user):
+        return {'version': v2.version, 'message': (
+            f"Ce devis avait déjà été envoyé : la version {v2.version} a été créée et porte la "
+            "mise à jour ; le devis envoyé ne change pas.")}
+    return {'id': v2.pk, 'reference': v2.reference, 'version': v2.version,
+            'remplace': {'id': v1.pk, 'reference': v1.reference},
+            'message': (f"Ce devis avait déjà été envoyé : la version {v2.version} ({v2.reference}) a "
+                        f"été créée et porte la mise à jour ; le devis envoyé {v1.reference} ne change pas.")}
+
+
+def _resynchroniser_sur(calepinage, variante, devis, layout, user, designations):
+    """La resynchronisation de ventes jouée sur ``devis`` ; son refus traduit en 409 du pont."""
+    from apps.ventes.services import SyncLayoutError, resynchroniser_conception
 
     try:
         # ACAL34 — l'enveloppe ventes UNIQUE : resynchro + quatre études
@@ -1634,7 +1723,4 @@ def resynchroniser_devis(calepinage, *, user=None,
             designations=designations)
     except SyncLayoutError as refus:
         raise _refus_de_resynchro(calepinage, devis, refus) from refus
-    resultat = dict(resultat or {})
-    resultat['electrique'] = _consigner_et_servir(calepinage, garde,
-                                                  user=user)
-    return resultat
+    return dict(resultat or {})
