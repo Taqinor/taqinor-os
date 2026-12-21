@@ -292,6 +292,81 @@ def est_brouillon(devis):
     return getattr(devis, 'statut', Devis.Statut.BROUILLON) == Devis.Statut.BROUILLON
 
 
+# ── LA NAISSANCE DU BLOC (lot 69, ecretage-reserves) ────────────────────────
+#
+# Un devis peut sortir du brouillon AVANT que son calcul en file n'ait tourné :
+# l'avenant négocié révise, met le calcul en file et ACCEPTE la version 2 dans
+# la même transaction (``negociation.appliquer_prix_negocie``) ; un brouillon
+# accepté ou envoyé pendant les 5 s d'attente et la simulation (jusqu'à 600 s).
+# Le gel rendait alors ``None`` et le devis n'avait JAMAIS de bloc.
+#
+# Calcul synchrone écarté : jusqu'à quatre simulations complètes du calepinage
+# (``simuler_calepinage(forcer=True)`` par option, onduleur vendu puis
+# supérieur), « jamais dans une requête » (``calepinage.services.ecretage_devis``),
+# 600 s de plafond pour le job (``tasks.task_calculer_ecretage_onduleur``) —
+# dans la transaction verrouillée de l'acceptation.
+#
+# À la place, un drapeau EXPLICITE posé par le geste d'engagement sur le
+# brouillon (:func:`preparer_naissance`) : ``{"naissance": true}`` sous la
+# clé, sans empreinte (donc rien n'est servi). Le calcul en file, qui tourne
+# après le commit, peut alors ranger UNE fois sur ce devis engagé ; le bloc né
+# remplace le drapeau et le gel reprend. Aucun autre devis engagé n'est touché.
+
+#: Clé du drapeau « calcul de naissance » posé à la place du bloc.
+CLE_NAISSANCE = 'naissance'
+
+
+def naissance_attendue(devis):
+    """Vrai quand le bloc rangé est le drapeau de :func:`preparer_naissance`
+    (pas encore de bloc né)."""
+    bloc = (getattr(devis, 'etude_params', None) or {}).get(CLE)
+    return isinstance(bloc, dict) and bloc.get(CLE_NAISSANCE) is True and not bloc.get('empreinte')
+
+
+def preparer_naissance(devis):
+    """Au geste qui ENGAGE un brouillon (acceptation : ``negociation.
+    preparer_acceptation``, sous le verrou de ``accept_devis``, avant la
+    bascule), sur l'instance verrouillée : si le bloc manque ou n'est plus
+    frais, pose le drapeau de naissance et met le calcul en file (après le
+    commit). Rend ``True`` quand le drapeau est posé. Un devis déjà engagé,
+    un bloc frais ou un devis sans calepinage simulé : rien."""
+    if getattr(devis, 'pk', None) is None or not est_brouillon(devis):
+        return False
+    if bloc_frais(devis) is not None:
+        return False
+    if not isinstance((devis.etude_params or {}).get(CLE), dict):
+        try:
+            if empreinte(devis) is None:
+                return False  # aucun calepinage simulé : rien à faire naître
+        except Exception:  # noqa: BLE001 — le job tranchera (D-ENF22-BLE001)
+            logger.warning('écrêtage : empreinte illisible avant engagement de %s',
+                           getattr(devis, 'reference', '?'), exc_info=True)
+    from django.utils import timezone
+
+    from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, ecrire
+
+    ecrire(devis, proprietaire=MOTEUR_ECRETAGE,
+           **{CLE: {CLE_NAISSANCE: True, 'demandee_le': timezone.now().isoformat()}})
+    mettre_en_file(devis.pk, getattr(devis, 'company_id', None))
+    return True
+
+
+def _calculer_bloc(devis, *, client=None, simuler=None):
+    """Le bloc calculé (sans rien écrire), ou ``None`` sans conception simulée."""
+    from django.utils import timezone
+
+    from apps.calepinage.selectors_devis import empreinte_simulation_du_devis
+
+    conception = empreinte_simulation_du_devis(devis.pk, devis.company)
+    if conception is None:
+        return None
+    return {'version': VERSION, 'empreinte': empreinte(devis, conception),
+            'calcule_le': timezone.now().isoformat(),
+            'options': {option: _ecretage_option(devis, conception, option,
+                                                 client=client, simuler=simuler)
+                        for option in _options_du_devis(devis)}}
+
+
 def calculer_et_ranger(devis, *, client=None, simuler=None):
     """Calcule le bloc et le range (``etude_schema``, propriétaire
     ``MOTEUR_ECRETAGE``). Sans conception simulée, la clé est RETIRÉE (Z2).
@@ -299,22 +374,12 @@ def calculer_et_ranger(devis, *, client=None, simuler=None):
 
     Lot 69 (ecretage-fige) — règle fondateur : un devis envoyé garde ce que
     le client a reçu. Hors BROUILLON, rien n'est calculé ni écrit (rend
-    ``None``) ; seul un geste voulu (version 2, réparation relue) change le
-    bloc d'un devis engagé."""
-    from django.utils import timezone
-
-    from apps.calepinage.selectors_devis import empreinte_simulation_du_devis
-
-    if not est_brouillon(devis):
+    ``None``), sauf la NAISSANCE attendue (:func:`preparer_naissance`) ; la
+    réparation d'un devis engagé est un geste voulu et relu
+    (:func:`reparer_engage`, commande ``--reparer-engage``)."""
+    if not est_brouillon(devis) and not naissance_attendue(devis):
         return None
-    conception = empreinte_simulation_du_devis(devis.pk, devis.company)
-    bloc = None
-    if conception is not None:
-        bloc = {'version': VERSION, 'empreinte': empreinte(devis, conception),
-                'calcule_le': timezone.now().isoformat(),
-                'options': {option: _ecretage_option(devis, conception, option,
-                                                     client=client, simuler=simuler)
-                            for option in _options_du_devis(devis)}}
+    bloc = _calculer_bloc(devis, client=client, simuler=simuler)
     ranger(devis.pk, bloc)
     return bloc
 
@@ -323,7 +388,8 @@ def ranger(devis_id, bloc):
     """Range ``bloc`` sous :data:`CLE`, relu sous verrou ; ``update_fields``
     limité à ``etude_params`` : ni statut ni jeton d'édition (règle #4).
     Le statut est relu SOUS le verrou : un devis passé hors BROUILLON entre
-    le calcul et l'écriture n'est pas réécrit (lot 69, ecretage-fige)."""
+    le calcul et l'écriture n'est pas réécrit (lot 69, ecretage-fige), sauf
+    s'il attend encore la naissance de son bloc (ecretage-reserves)."""
     from django.db import transaction
 
     from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, appliquer
@@ -333,7 +399,7 @@ def ranger(devis_id, bloc):
         devis = Devis.objects.select_for_update().filter(pk=devis_id).first()
         if devis is None:
             return None
-        if not est_brouillon(devis):
+        if not est_brouillon(devis) and not naissance_attendue(devis):
             return devis
         if bloc is None and CLE not in (devis.etude_params or {}):
             return devis

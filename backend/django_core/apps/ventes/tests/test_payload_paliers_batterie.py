@@ -427,6 +427,85 @@ class EcretageServiTelQuelHorsBrouillonTests(SimpleTestCase):
         calcul.assert_not_called()
 
 
+def _verrou(relu):
+    """Le gestionnaire ``Devis.objects`` dont ``select_for_update().filter().first()`` rend ``relu``."""
+    gestionnaire = mock.Mock()
+    gestionnaire.select_for_update.return_value.filter.return_value.first.return_value = relu
+    return gestionnaire
+
+
+class EcretageNaissanceTests(SimpleTestCase):
+    """Lot 69 (ecretage-reserves, réserve 1) — l'avenant négocié révise, met le calcul en file et ACCEPTE la
+    version 2 dans la même transaction : le calcul tournait au commit sur un devis déjà accepté, et le gel
+    rendait None. Le bloc d'un devis qui sort du brouillon sans bloc frais NAÎT une fois, jamais réécrit ensuite."""
+
+    MARQUE = {ecretage_onduleur.CLE: {'naissance': True, 'demandee_le': '2026-12-21T10:00:00'}}
+
+    def _brouillon(self, params=None):
+        return SimpleNamespace(pk=7, company_id=3, company=None, reference='DEV-T',
+                               statut=Devis.Statut.BROUILLON, etude_params=dict(params or {}))
+
+    def _preparer(self, devis, empreinte_du_moment='E'):
+        from apps.ventes.domain import negociation
+        with mock.patch.object(negociation, 'garde_vente_unique'), \
+                mock.patch('apps.ventes.domain.envoi.geler_document_engage') as gel, \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value=empreinte_du_moment), \
+                mock.patch('apps.ventes.domain.etude_schema.ecrire') as ecrire, \
+                mock.patch.object(ecretage_onduleur, 'mettre_en_file') as en_file:
+            negociation.preparer_acceptation(devis, user=None)
+        gel.assert_called_once()
+        return ecrire, en_file
+
+    def test_acceptation_d_un_brouillon_sans_bloc_demande_la_naissance_du_bloc(self):
+        ecrire, en_file = self._preparer(self._brouillon())
+        ecrire.assert_called_once()
+        marque = ecrire.call_args.kwargs[ecretage_onduleur.CLE]
+        self.assertIs(marque['naissance'], True)
+        self.assertNotIn('empreinte', marque)  # rien de servi tant que le bloc n'est pas né
+        en_file.assert_called_once_with(7, 3)
+
+    def test_acceptation_d_un_brouillon_au_bloc_perime_demande_aussi_la_naissance(self):
+        ecrire, en_file = self._preparer(self._brouillon({ecretage_onduleur.CLE: {'empreinte': 'A'}}))
+        ecrire.assert_called_once()
+        en_file.assert_called_once_with(7, 3)
+
+    def test_acceptation_d_un_brouillon_au_bloc_frais_ne_recalcule_rien(self):
+        ecrire, en_file = self._preparer(self._brouillon({ecretage_onduleur.CLE: {'empreinte': 'E'}}))
+        ecrire.assert_not_called()
+        en_file.assert_not_called()
+
+    def test_acceptation_d_un_devis_envoye_ne_touche_pas_au_bloc(self):
+        devis = self._brouillon()
+        devis.statut = Devis.Statut.ENVOYE
+        from apps.ventes.domain import negociation
+        with mock.patch.object(negociation, 'garde_vente_unique'), \
+                mock.patch('apps.ventes.domain.etude_schema.ecrire') as ecrire, \
+                mock.patch.object(ecretage_onduleur, 'mettre_en_file') as en_file:
+            negociation.preparer_acceptation(devis, user=None)
+        ecrire.assert_not_called()
+        en_file.assert_not_called()
+
+    def test_le_calcul_en_file_fait_naitre_le_bloc_d_un_devis_deja_accepte(self):
+        devis = SimpleNamespace(pk=7, company=None, statut=Devis.Statut.ACCEPTE, etude_params=dict(self.MARQUE))
+        with mock.patch.object(ecretage_onduleur, '_calculer_bloc', return_value={'empreinte': 'N'}), \
+                mock.patch.object(ecretage_onduleur, 'ranger') as range_:
+            self.assertEqual(ecretage_onduleur.calculer_et_ranger(devis), {'empreinte': 'N'})
+        range_.assert_called_once_with(7, {'empreinte': 'N'})
+
+    def test_ranger_ecrit_sous_verrou_la_naissance_attendue_puis_plus_jamais(self):
+        relu = mock.Mock(statut=Devis.Statut.ACCEPTE, etude_params=dict(self.MARQUE))
+        with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(Devis, 'objects', _verrou(relu)):
+            ecretage_onduleur.ranger(7, {'empreinte': 'N', 'options': {}})
+            ecretage_onduleur.ranger(7, {'empreinte': 'Z', 'options': {}})  # né : figé
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], {'empreinte': 'N', 'options': {}})
+        relu.save.assert_called_once_with(update_fields=['etude_params'])
+
+    def test_la_marque_de_naissance_n_est_jamais_servie(self):
+        devis = SimpleNamespace(statut=Devis.Statut.ACCEPTE, etude_params=dict(self.MARQUE))
+        self.assertIsNone(ecretage_onduleur.bloc_frais(devis))
+
+
 class ComparaisonPoseTests(SimpleTestCase):
     """Fondateur 05/12/2026 — panneaux × inclinaison : la ligne du devis reprend EXACTEMENT le haut de
     page ; les autres poses suivent leur rendement simulé et le TTC d'un panneau posé."""
