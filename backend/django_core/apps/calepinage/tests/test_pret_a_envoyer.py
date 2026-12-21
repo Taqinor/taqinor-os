@@ -1211,6 +1211,7 @@ def _ctrl(code, etat):
 
 
 ANNONCEE = 'apps.ventes.selectors_calepinage.production_annoncee_du_devis'
+REFUS_BATTERIE = 'apps.ventes.selectors_calepinage.refus_batterie_du_devis'
 
 
 class _DevisPose:
@@ -1220,11 +1221,12 @@ class _DevisPose:
 class UnSeulChiffreTest(SimpleTestCase):
     """ACAL1171 — le chiffre que le PDF du devis imprimera : la pose ou la ville."""
 
-    def _controle(self, lu, *, devis=_DevisPose()):
+    def _controle(self, lu, *, devis=_DevisPose(), refus=None):
         from apps.calepinage.services.pret_a_envoyer import (
             controle_un_seul_chiffre)
 
-        with mock.patch(ANNONCEE, return_value=lu) as lecture:
+        with mock.patch(ANNONCEE, return_value=lu) as lecture, \
+                mock.patch(REFUS_BATTERIE, return_value=refus):
             controle = controle_un_seul_chiffre(_Calepinage(devis=devis))
         _forme_du_contrat(self, [controle])
         self.assertNotEqual(controle['etat'], 'bloquant')
@@ -1244,6 +1246,29 @@ class UnSeulChiffreTest(SimpleTestCase):
         lecture.assert_called_once()
         self.assertEqual(lecture.call_args.args[0], 41)
         self.assertEqual(lecture.call_args.args[1].id, 7)
+
+    def test_lot69_batterie_non_lue_a_regler_non_bloquant_avec_la_cause(self):
+        # D-ACAL-311 : production servie, mais le brouillon n'a pas lu la batterie
+        # du calepinage → à régler, la cause de ventes est rendue telle quelle.
+        refus = {'cause': 'le devis n’a pas pu lire la batterie du calepinage : '
+                          'relancer la simulation du calepinage du devis',
+                 'geste': 'x'}
+        with mock.patch(REFUS_BATTERIE, return_value=refus) as lu_refus:
+            from apps.calepinage.services.pret_a_envoyer import (
+                controle_un_seul_chiffre)
+            with mock.patch(ANNONCEE, return_value=self._lu(servie=True)):
+                controle = controle_un_seul_chiffre(_Calepinage(devis=_DevisPose()))
+        _forme_du_contrat(self, [controle])
+        self.assertEqual(controle['code'], 'un_seul_chiffre')
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['cause'], refus['cause'])
+        self.assertTrue(controle['geste'])
+        self.assertEqual(lu_refus.call_args.args[0], 41)
+        self.assertEqual(lu_refus.call_args.args[1].id, 7)
+        # Sans refus : la ligne reste « ok ». Production à régler : elle passe d'abord.
+        self.assertEqual(self._controle(self._lu(servie=True))[0]['etat'], 'ok')
+        lu = self._lu('simulation absente')
+        self.assertEqual(self._controle(lu, refus=refus)[0]['cause'], 'simulation absente')
 
     def test_base_servie_mais_incomplete_reste_a_regler(self):
         # D-ACAL-310 : le motif « incomplète » (féminin) ne contient pas « incomplet » :
