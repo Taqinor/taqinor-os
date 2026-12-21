@@ -176,7 +176,7 @@ describe('PanneauOptimiser (ACAL469)', () => {
   const champSeme = () => JSON.parse(readFileSync(join(dirname(dirname(fichierContrat('calepinage', 'x'))), 'exemples', 'champ_sol_sud.json'), 'utf8')).poseSurfaces[0]
   it.each([
     ['le champ de l’exemple semé part au moteur', () => champSeme(), null],
-    ['un champ sans module ni nom : refus qui dit quoi remplir et où', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', 'le grand côté et le petit côté du module', 'onglet Terrain']],
+    ['un champ sans module ni nom : refus qui dit quoi remplir et où', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', '« Module — grand côté (m) » et « Module — petit côté (m) »', 'onglet Terrain']],
   ])('Lot 67 — Appliquer pour ce mois : %s', async (_cas, surface, refus) => {
     const champ = surface()
     servirDetail([{ numero: 1, cle: champ.id, libelle: champ.label, optimisable: true, motif: null }])

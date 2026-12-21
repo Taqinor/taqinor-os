@@ -141,14 +141,14 @@ const motifLectureDesPans = (err) => {
 
 const renseigne = (v) => v !== undefined && v !== null && String(v).trim() !== ''
 
-/** Lot 67 — les grandeurs absentes d'un champ au sol, en mots (jamais un nom de champ). */
+/** Lot 67 — les champs absents d'un champ au sol, cités par leur libellé d'écran (ModeTerrain.jsx). */
 function ceQuiManque(saisie, contourM) {
   const manques = [
-    !contourM && !(renseigne(saisie.largeurM) && renseigne(saisie.profondeurM)) && 'la largeur et la profondeur du terrain',
-    !(renseigne(saisie.moduleLongM) && renseigne(saisie.moduleCourtM)) && 'le grand côté et le petit côté du module',
-    !renseigne(saisie.puissanceWc) && 'la puissance du module',
+    !contourM && !(renseigne(saisie.largeurM) && renseigne(saisie.profondeurM)) && '« Largeur du terrain (m) » et « Profondeur du terrain (m) »',
+    !(renseigne(saisie.moduleLongM) && renseigne(saisie.moduleCourtM)) && '« Module — grand côté (m) » et « Module — petit côté (m) »',
+    !renseigne(saisie.puissanceWc) && '« Module — puissance (Wc) »',
   ].filter(Boolean)
-  return manques.length ? manques.join(', ').replace(/, ([^,]*)$/, ' et $1') : null
+  return manques.length ? manques.join(', ') : null
 }
 
 export default function PanneauOptimiser({ calepinageId, builderApi = null, lectureSeule = false }) {
@@ -283,8 +283,8 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
       // Lot 67 (e2-F1) — dire en clair CE qui manque et OÙ le saisir.
       const manque = ceQuiManque(saisie, contourM)
       setMessage(manque
-        ? `L’optimum n’est pas appliqué : pour ${nom}, il manque ${manque}. Renseignez-les dans l’étape Toit, onglet Terrain (mode Expert).`
-        : `L’optimum n’est pas appliqué : les dimensions saisies pour ${nom} ne sont pas lisibles. Corrigez-les dans l’étape Toit, onglet Terrain (mode Expert).`)
+        ? `L’optimum n’est pas appliqué : pour ${nom}, il manque ${manque}. Renseignez ces champs dans l’étape Toit, onglet Terrain (mode Expert).`
+        : `L’optimum n’est pas appliqué : les valeurs saisies pour ${nom} (« Largeur du terrain (m) », « Profondeur du terrain (m) », « Module — grand côté (m) », « Module — petit côté (m) », « Module — puissance (Wc) ») ne sont pas lisibles. Corrigez-les dans l’étape Toit, onglet Terrain (mode Expert).`)
       return
     }
     const lat = latitudeLisible(builderApi.serializeLayout()?.pin?.lat, detail?.contexte_geographique?.pin?.lat)
