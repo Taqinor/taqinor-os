@@ -472,6 +472,8 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(ensuite).toHaveTextContent('Usine Atlas Plast, jour 3 sur 4')
     // ACHT1342 — heure de départ servie => affichée ; null (cas réel) => pas de ligne.
     expect(ensuite).toHaveTextContent('Départ du dépôt à 07:30')
+    // ACHT1342 — « Voir la liste » mène à la route Matériel déjà ouverte au technicien.
+    expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
     // ACHT1342 — « 60 panneaux 550 Wc, 4 rails de fixation » (pluriel français).
     const [a, b] = data.demain.a_charger
     expect([a.designation, b.designation]).toEqual(['Panneau 550 Wc', 'Rail de fixation'])

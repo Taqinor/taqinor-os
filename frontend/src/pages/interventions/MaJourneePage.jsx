@@ -351,6 +351,10 @@ function Ensuite({ demain }) {
                   : charge.map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')}
               </span>
             </span>
+            {/* ACHT1342 — « Voir la liste » : l'écran Matériel (liste à charger), route
+                déjà ouverte au technicien ; rien à ouvrir sans préparation. */}
+            {charge != null && (
+              <Link to="/chantiers/materiel" className="ch-journee__voir">Voir la liste</Link>)}
           </div>)}
       </div>
     </section>
