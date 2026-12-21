@@ -9,6 +9,7 @@ import { lireConflit } from '../conflitEcriture'
 import { makeOpId } from '../../../lib/offlineOutbox'
 import { Icone } from '../atelier/coque/primitives'
 import { RefusDeDroit } from '../../../ui/Forbidden'
+import { toast } from '../../../ui/confirm'
 import { PlanDessus } from '../client/partiesClient'
 import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../client/vueClient.helpers'
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
@@ -112,6 +113,18 @@ function PastilleEnvoi() {
       En attente d’envoi
     </span>
   )
+}
+
+/** 6g — « Relevé terminé : N mesures et M photos enregistrées. » lu de la réponse du serveur ; sans les listes dans la
+    réponse, la phrase ne dit aucun chiffre. */
+function phraseRelevePris(releve) {
+  if (!Array.isArray(releve?.chaines) || !Array.isArray(releve?.photos)) return 'Relevé terminé et enregistré.'
+  const mesures = releve.chaines.reduce((n, c) => n + (Array.isArray(c?.cotes)
+    ? c.cotes.filter((k) => k && k.valeur !== null && k.valeur !== undefined && k.valeur !== '').length : 0), 0)
+    + (releve.azimut !== null && releve.azimut !== undefined ? 1 : 0)
+  const photos = releve.photos.length
+  const accord = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+  return `Relevé terminé : ${accord(mesures, 'mesure')} et ${accord(photos, 'photo')} enregistrée${mesures > 1 || photos > 1 ? 's' : ''}.`
 }
 
 export default function ReleveVisite() {
@@ -417,7 +430,12 @@ export default function ReleveVisite() {
       /* ACAL1319 / D-ACAL-68 — « Terminer » enregistre puis REVIENT à la fiche d'où le relevé a été ouvert (la même que la
          flèche « Retour » : `retour`), sans statut neuf. Une réserve dite à l'écran (orientation non écrite, mesures non parties)
          reste en vue : on ne quitte pas l'écran sur elle. */
-      if (!sansPanPourAzimut && !nonEnvoyees && !phrasePhoto) navigate(retour)
+      if (!sansPanPourAzimut && !nonEnvoyees && !phrasePhoto) {
+        /* 6g — le message posé plus haut meurt avec cet écran : la confirmation part en toast (il survit à la navigation) et
+           dit ce que le SERVEUR a gardé (cotes valorisées, photos), jamais un compte fait à la main. */
+        toast.success(phraseRelevePris(res?.data?.releve))
+        navigate(retour)
+      }
     } catch (err) {
       const refus = (texte, champ = null) => setMessage({ texte, ton: 'refus', champ })
       if (!err?.response) {

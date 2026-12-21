@@ -8,6 +8,7 @@ import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet } from './releveTelephone'
 import { identiteCarte } from '../CalepinageList.helpers'
 import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
+import { toast } from '../../../ui/confirm'
 
 /* Écran neuf « Relevé de visite » au téléphone (maquette Telephone) : structure, ordre et
    libellés de la maquette ; replis honnêtes (pastille « Hors ligne » seulement hors ligne ou
@@ -1338,6 +1339,23 @@ describe('ACAL1319 / D-ACAL-68 — « Terminer le relevé » enregistre puis rev
     await waitFor(() => expect(allerA).toHaveBeenCalledWith('/calepinage/1'))
     expect(api.corrigerReleve).toHaveBeenCalledTimes(1)
     expect(allerA).toHaveBeenCalledTimes(1)
+  })
+
+  it('6g — « Terminer » confirme à l’arrivée : les chiffres sont ceux de la réponse du serveur', async () => {
+    const succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    api.corrigerReleve.mockResolvedValueOnce({ data: { releve: {
+      ...RELEVE_COURANT,
+      chaines: [{ nom: 'A', cotes: [{ nom: 'x', valeur: 12.7 }, { nom: 'y', valeur: 8.2 }, { nom: 'z', valeur: null }] }],
+      azimut: null,
+      photos: [{ id: 1 }],
+    } } })
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(allerA).toHaveBeenCalledWith('/calepinage/1'))
+    expect(succes).toHaveBeenCalledWith('Relevé terminé : 2 mesures et 1 photo enregistrées.')
+    succes.mockRestore()
   })
 
   it('relevé gardé sur le téléphone (hors ligne) : on reste sur l’écran qui le dit', async () => {
