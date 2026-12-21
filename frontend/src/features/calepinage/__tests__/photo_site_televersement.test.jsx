@@ -205,6 +205,35 @@ describe('ACAL892 — photo déposée hors ligne : gardée sur l’appareil, env
     expect(ajouterPhoto).toHaveBeenCalledTimes(1)
   })
 
+  it('réponse perdue après le dépôt ⇒ la photo en file porte la clé du premier envoi, et son rejeu repart avec CETTE clé', async () => {
+    enLigne.mockReturnValue(true)
+    // Le serveur a rangé la photo, mais la réponse n'arrive pas : pour l'écran, c'est une coupure.
+    ajouterPhoto.mockRejectedValueOnce(new Error('Network Error'))
+    const champs = { genre: 'drone', prise_le: '2026-09-20', legende: 'Vol du matin' }
+    expect(await deposerOuMettreEnFile(9, fichierPNG(), champs)).toEqual({ enFile: true })
+    expect(await compterEnAttente(9)).toBe(1)
+
+    ajouterPhoto.mockResolvedValueOnce({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } }) // la réponse mémorisée
+    expect(await rejouerFile(9)).toMatchObject({ envoyees: 1, refusees: [], restantes: 0 })
+    expect(ajouterPhoto).toHaveBeenCalledTimes(2)
+    const [premier, rejeu] = ajouterPhoto.mock.calls
+    expect(premier[2].idempotencyKey).toEqual(expect.any(String))
+    expect(rejeu[2].idempotencyKey).toBe(premier[2].idempotencyKey)
+    // Même corps aux deux envois (l'empreinte serveur porte les champs, le nom, la taille et le contenu).
+    for (const nom of ['genre', 'prise_le', 'legende']) expect(rejeu[1].get(nom)).toBe(premier[1].get(nom))
+    expect(rejeu[1].get('photo').name).toBe(premier[1].get('photo').name)
+    expect(rejeu[1].get('photo').size).toBe(premier[1].get('photo').size)
+  })
+
+  it('deux dépôts distincts ⇒ deux clés distinctes (une clé ne sert qu’à UNE photo)', async () => {
+    enLigne.mockReturnValue(true)
+    ajouterPhoto.mockResolvedValue({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } })
+    await deposerOuMettreEnFile(9, fichierPNG(), { genre: 'drone', prise_le: '2026-09-20' })
+    await deposerOuMettreEnFile(9, fichierPNG(), { genre: 'sol', prise_le: '2026-09-20' })
+    const [a, b] = ajouterPhoto.mock.calls.map((appel) => appel[2].idempotencyKey)
+    expect(a).not.toBe(b)
+  })
+
   describe('revue ACAL1949 (point 4) — une photo gardée appartient à SON utilisateur', () => {
     const viderLaFile = async () => { await createBinaryOutboxStore().store.save([]) }
     afterEach(viderLaFile)
