@@ -62,6 +62,15 @@ const monter = (auth = null) => {
 describe('ACHT1380 — Réception avec le client', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
+  it('ACHT1405 · bandeau sans référence interne ; plus de lien « Tout le détail du chantier »', async () => {
+    preparer()
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-bandeau').textContent).not.toMatch(/CHT-\d/)
+    expect(screen.getByRole('link', { name: 'Retour aux chantiers' })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(screen.queryByRole('link', { name: 'Tout le détail du chantier' })).toBeNull()
+  })
+
   it('rejeu 5 — profil sans droit de lire les ventes : argent jamais demandé', async () => {
     preparer()
     monter({ role: 'user', role_nom: 'Technicien', permissions: ['installation_voir'] })
