@@ -11,7 +11,7 @@ import crmApi from '../../api/crmApi'
 import useResource from '../../hooks/useResource'
 import { unwrapList } from '../../api/resource'
 import {
-  Button, Card, Checkbox, Combobox, EmptyState, Input, Label, Spinner,
+  Button, Card, Checkbox, Combobox, EmptyState, Input, Label, Skeleton,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '../../ui'
 import { urlImage } from './urlImage'
@@ -633,7 +633,16 @@ export default function CalepinageList() {
       ) : null}
 
       {loading ? (
-        <div className="flex justify-center py-10"><Spinner /></div>
+        /* Squelette de la forme des vignettes (image + titre + ligne) : la liste met 4 à 6 s à arriver, l'écran ne reste pas vide. */
+        <div role="status" aria-label="Chargement des calepinages" className="cliste-grille grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} aria-hidden="true" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+              <Skeleton className="h-[168px] w-full" />
+              <Skeleton className="h-3.5 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          ))}
+        </div>
       ) : null}
 
       {!loading && !error && lignes.length === 0 ? (
