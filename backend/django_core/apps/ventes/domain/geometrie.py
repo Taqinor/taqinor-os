@@ -548,33 +548,6 @@ def pans_vendus(pans):
     return [p for p in pans or () if not p.get('existant')]
 
 
-def surfaces_de_pose_orientees(layout):
-    """ACAL2159 — les surfaces de pose vendues qui portent des modules (champ au sol, ombrière,
-    façade), chacune avec le libellé du calepinage, son compte, son azimut (boussole, 180 = sud)
-    et son inclinaison saisis : ``[{libelle, modules, azimut_deg, inclinaison_deg}]``.
-    ``[]`` dès qu'un pan de toit porte des modules ou qu'une surface posée n'a pas son azimut
-    ou son inclinaison : rien n'est supposé, l'appelant garde sa lecture.
-    Les surfaces de même (azimut, inclinaison) font UN groupe (modules additionnés, libellés
-    distincts joints par « + » dans l'ordre du document) : une même orientation partage son MPPT."""
-    surfaces = {}
-    for pan in pans_vendus(pans_du_document(layout)):
-        modules = int(pan.get('modules') or 0)
-        if modules <= 0:
-            continue
-        try:
-            angles = [float(pan.get('azimut_deg')), float(pan.get('inclinaison_deg'))]
-        except (TypeError, ValueError):
-            return []
-        if pan.get('kind') == 'toit' or not all(math.isfinite(a) for a in angles):
-            return []
-        groupe = surfaces.setdefault(tuple(angles), {'libelles': [], 'modules': 0, 'azimut_deg': angles[0],
-                                                     'inclinaison_deg': angles[1]})
-        groupe['modules'] += modules
-        if pan['libelle'] not in groupe['libelles']:
-            groupe['libelles'].append(pan['libelle'])
-    return [dict(g, libelle=' + '.join(g.pop('libelles'))) for g in surfaces.values()]
-
-
 _catalogue_modules = _noyau_pans.catalogue_modules
 
 
