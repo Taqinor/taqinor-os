@@ -1148,7 +1148,7 @@ export function PlanningSemaine() {
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>
           ))}
           {equipes.map((eq) => [
-            <div key={`e${eq.equipe_id}`} className="pl-equipe">
+            <div key={`e${eq.equipe_id}t${eq.technicien_id ?? ''}`} className="pl-equipe">
               <span className="pl-equipe__initiale" aria-hidden="true">{eq.initiale}</span>
               <span className="pl-equipe__nom">{eq.nom}</span>
               {Number.isInteger(eq.nb_membres) && <span className="pl-equipe__membres">{`${eq.nb_membres} ${pluriel(eq.nb_membres, 'poseur')}`}</span>}
@@ -1156,7 +1156,7 @@ export function PlanningSemaine() {
             ...eq.jours.map((j) => {
               const double = enConflit.has(`${eq.equipe_id}|${j.date}`)
               return (
-                <div key={`${eq.equipe_id}${j.date}`} className="pl-case" data-conflit={double ? 'oui' : undefined}>
+                <div key={`${eq.equipe_id}t${eq.technicien_id ?? ''}${j.date}`} className="pl-case" data-conflit={double ? 'oui' : undefined}>
                   {j.cartes.map((c) => <CartePlanning key={c.intervention_id} c={c} />)}
                   {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
                   {j.cartes.length === 0 && <span className="pl-case__vide">Aucun chantier</span>}
@@ -1208,12 +1208,12 @@ export function PlanningSemaine() {
         <section className="pl-charge" aria-label="Charge de la semaine">
           <h2 className="pl-cote__titre">Charge de la semaine</h2>
           {(data.charge ?? []).map((ch) => {
-            const eq = equipes.find((e) => e.equipe_id === ch.equipe_id)
+            const eq = equipes.find((e) => e.equipe_id === ch.equipe_id && (e.technicien_id ?? null) === (ch.technicien_id ?? null))
             const occupes = new Set((eq?.jours ?? []).filter((j) => j.cartes.length).map((j) => j.date))
             const doubles = new Set(ch.jours_en_double ?? [])
             const enDouble = [...doubles].map((d) => `${jourFr(d)} ${quantieme(d)}`).join(', ')
             return (
-              <div key={ch.equipe_id ?? 'sans'} className="pl-charge__equipe" role="img"
+              <div key={ch.equipe_id ?? (ch.technicien_id ? `t${ch.technicien_id}` : 'sans')} className="pl-charge__equipe" role="img"
                 aria-label={`${ch.nom} : ${ch.jours_occupes} ${pluriel(ch.jours_occupes, 'jour')} occupé${ch.jours_occupes > 1 ? 's' : ''}${enDouble ? `, ${enDouble} en double` : ''}`}>
                 <div className="pl-charge__ligne"><span>{ch.nom}</span><strong>{ch.jours_occupes}</strong>
                   <em>{`${pluriel(ch.jours_occupes, 'jour')} · ${ch.nb_cartes} ${pluriel(ch.nb_cartes, 'intervention')}`}</em></div>

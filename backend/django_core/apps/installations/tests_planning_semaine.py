@@ -171,6 +171,34 @@ class PlanningSemaineTests(TestCase):
         ligne = next(x for x in r.data['equipes'] if x['equipe_id'] is None)
         self.assertFalse(any(c['conflit'] for c in ligne['jours'][0]['cartes']))
 
+    def test_pose_d_un_technicien_sans_equipe_rangee_sous_son_nom(self):
+        """ACHT1430 — ni « Sans équipe » ni l'identifiant de connexion : le
+        nom (à défaut le courriel) du technicien."""
+        youssef = User.objects.create_user(
+            username=f'acht1430-{next(_seq)}', password='x',
+            company=self.company, first_name='Youssef', last_name='Alami',
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        sans_nom = User.objects.create_user(
+            username=f'acht1430-b-{next(_seq)}', password='x',
+            company=self.company, email='zed@example.invalid',
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        for u, ch in ((youssef, 'Usine'), (sans_nom, 'Riad')):
+            iv = self._interv(self._chantier(ch), LUNDI, equipe=False)
+            iv.technicien = u
+            iv.save(update_fields=['technicien'])
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        lignes = {e['nom']: e for e in r.data['equipes']}
+        self.assertEqual(lignes['Youssef Alami']['technicien_id'], youssef.id)
+        self.assertIsNone(lignes['Youssef Alami']['equipe_id'])
+        self.assertEqual(len(lignes['Youssef Alami']['jours'][0]['cartes']), 1)
+        self.assertIn('zed@example.invalid', lignes)
+        self.assertNotIn('Sans équipe', lignes)
+        self.assertEqual(r.data['conflits'], [])
+        self.assertEqual(
+            {c['nom'] for c in r.data['charge'] if c['technicien_id']},
+            {'Youssef Alami', 'zed@example.invalid'})
+
     def test_equipe_au_nom_blanc_sans_initiale(self):
         """CRITIQUE (facultatif) — un nom d'équipe blanc ne lève plus
         d'IndexError (500) : ``initiale`` = ``None``."""

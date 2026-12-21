@@ -157,6 +157,75 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual((bilan['series_jour'], bilan['series_total']), (3, 2))
         self.assertIsNone(bilan['panneaux_poses'])
 
+    def test_checklist_du_jour_distincte_de_celle_du_chantier(self):
+        """ACHT1416 : 5 points faits hier + 2 aujourd'hui sur 9 -> 2 le jour,
+        7 pour le chantier ; la clé ``checklist`` garde son sens."""
+        from django.utils import timezone
+        iv = self._iv()
+        maintenant = timezone.now()
+        for n in range(9):
+            ChantierChecklistItem.objects.create(
+                company=self.company, installation=self.inst, cle=f'k{n}',
+                libelle=f'K{n}', fait=n < 7,
+                fait_le=(maintenant if n < 2 else maintenant - timedelta(days=1)
+                         ) if n < 7 else None)
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        bilan = stop['bilan_du_jour']
+        self.assertEqual(stop['checklist'], {'faits': 7, 'total': 9})
+        self.assertEqual(bilan['checklist'], {'faits': 7, 'total': 9})
+        self.assertEqual(bilan['checklist_jour'], {'faits': 2, 'total': 9})
+
+    def _nomenclature(self, inst, lignes):
+        from apps.stock.models import Categorie, Produit
+        bom = []
+        for nom, type_eq, qte in lignes:
+            cat, _ = Categorie.objects.get_or_create(
+                company=self.company, nom=f'Cat {type_eq}',
+                defaults={'type_equipement': type_eq})
+            p = Produit.objects.create(
+                company=self.company, nom=nom, sku=f'S-{next(_seq)}',
+                categorie=cat)
+            bom.append({'produit_id': p.pk, 'designation': nom,
+                        'quantite': qte})
+        inst.bom = bom
+        inst.save(update_fields=['bom'])
+
+    def test_total_des_series_attendues_par_arret_comme_l_endpoint(self):
+        """ACHT1414 — 12 panneaux + 1 onduleur attendus (la structure ne porte
+        pas de série) : même chiffre que ``serials-attendus``, null sans
+        nomenclature."""
+        from apps.installations.selectors import serials_attendus_intervention
+        iv = self._iv()
+        self._nomenclature(self.inst, [
+            ('Panneau', 'panneau', 12), ('Onduleur', 'onduleur', 1),
+            ('Rail', 'structure', 30)])
+        sans = self._iv(inst=self._chantier('JT-vide'))
+        stops = {s['id']: s for s in self._lire()['stops']}
+        self.assertEqual(stops[iv.pk]['series']['total'], 13)
+        self.assertEqual(stops[iv.pk]['series']['total'],
+                         serials_attendus_intervention(iv)['nb_attendus'])
+        self.assertIsNone(stops[sans.pk]['series']['total'])
+        self.assertIsNone(stops[sans.pk]['bilan_du_jour']['panneaux_poses'])
+
+    def test_requetes_du_total_independantes_du_nombre_d_arrets(self):
+        """ACHT1414 — les lectures de produits du total ne dépendent pas du
+        nombre d'arrêts (une pour les produits, une par type hors parc)."""
+        def requetes_produits():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self.api.get(URL, {'date': str(self.jour)}
+                                              ).status_code, 200)
+            return sum(1 for q in ctx.captured_queries
+                       if 'stock_produit' in q['sql'])
+        self._iv()
+        self._nomenclature(self.inst, [('Panneau', 'panneau', 4)])
+        requetes_produits()
+        avec_1 = requetes_produits()
+        for k in range(5):
+            inst = self._chantier(f'JT-t{k}')
+            self._nomenclature(inst, [(f'Pan{k}', 'panneau', 2)])
+            self._iv(inst=inst)
+        self.assertEqual(requetes_produits(), avec_1)
+
     def test_sans_source_le_compteur_est_null_jamais_zero(self):
         ShotListSlot.objects.filter(company=self.company).delete()
         self._iv()
@@ -164,6 +233,7 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stop['photos_demandees'])
         self.assertIsNone(stop['checklist'])
         self.assertIsNone(stop['bilan_du_jour']['checklist'])
+        self.assertIsNone(stop['bilan_du_jour']['checklist_jour'])
         self.assertIsNone(stop['bilan_du_jour']['panneaux_poses'])
 
     def test_duree_sur_site_null_sans_arrivee_declaree(self):
