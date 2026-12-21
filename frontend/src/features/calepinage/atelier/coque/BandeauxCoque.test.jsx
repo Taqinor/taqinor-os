@@ -357,6 +357,20 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
     expect(pl.pieces.outils).toMatchObject({ etat: 'posee', bande: 'bas', rang: 0, bas: 8 })
   })
 
+  // ACAL1807 — fenêtre courte : lecteur et légende du soleil en puce d'emblée (la zone du toit suffirait), un toucher les rouvre.
+  it('fenêtre courte (replieSoleil) : lecteur et légende repliés en puce même avec la place, la carte ouverte les rend', () => {
+    const libre = placementTelephone({ hauteur: 390, pieces: PANNEAUX, toit: true })
+    expect(libre.pieces.lecteur.etat).toBe('posee')
+    const court = placementTelephone({ hauteur: 390, pieces: PANNEAUX, toit: true, replieSoleil: true })
+    expect(court.pieces.soleil.etat).toBe('puce')
+    expect(court.pieces.lecteur.etat).toBe('puce')
+    expect(court.pieces.puce).toMatchObject({ etat: 'posee', bande: 'bas', hauteur: 44 })
+    expect(sansRecouvrement(court, 390)).toBe('')
+    const ouvert = placementTelephone({ hauteur: 390, pieces: PANNEAUX, toit: true, replieSoleil: true, soleilOuvert: true })
+    expect(ouvert.pieces.lecteur.etat).toBe('posee')
+    expect(ouvert.pieces.soleil.etat).toBe('posee')
+  })
+
   it('390 × 664 avec le bandeau du brouillon (128 px) : l’information se replie avant le geste, la barre d’outils reste', () => {
     const pl = placementTelephone({ hauteur: 128, pieces: TOIT, toit: true })
     expect(pl.pieces.outils.etat).toBe('posee')
