@@ -261,3 +261,18 @@ describe('ACAL853 — la production du rapport : un mot de source, jamais l’é
     expect(bande(CONCEPTION)).toContain(`Année 1 ~${fr(5000)} kWh/an (${fmtMad(8123)}/an).`);
   });
 });
+
+describe('ACAL2150 — l’écart arrondi à 0 % ne porte aucune mention', () => {
+  const fr = (n: number) => n.toLocaleString('fr-FR');
+  const SERVI = { kwc: { valeur: 3.6, etat: 'servi' }, production_annuelle_kwh: { valeur: 5000, etat: 'servi' } } as object;
+  const avec = (p50: number) => texteTotalProduction(4362, 3.6, true, { ...SERVI, simulation: { p50_kwh: p50, a_jour: true } } as never);
+  it('écart nul : ni parenthèse, ni « + 0 % », ni « − 0 % »', () => {
+    expect(avec(5000)).toBe(`${fr(5000)} kWh/an · simulation : ${fr(5000)} kWh/an`);
+    expect(avec(5010)).toBe(`${fr(5000)} kWh/an · simulation : ${fr(5010)} kWh/an`);
+    expect(avec(5010)).not.toMatch(/écart/);
+  });
+  it('+1 % et −1 % gardent leur mention', () => {
+    expect(avec(4950)).toBe(`${fr(5000)} kWh/an · simulation : ${fr(4950)} kWh/an (écart + 1 %)`);
+    expect(avec(5050)).toBe(`${fr(5000)} kWh/an · simulation : ${fr(5050)} kWh/an (écart − 1 %)`);
+  });
+});
