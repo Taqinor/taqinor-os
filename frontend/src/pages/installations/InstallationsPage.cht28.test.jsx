@@ -331,7 +331,7 @@ describe('InstallationsPage (CHT28)', () => {
       renderPage('/chantiers', undefined, { plein: true, emplacementRecherche: emplacement })
       expect(await within(emplacement).findByText(/^Tout est à jour · \d{2}:\d{2}$/)).toBeInTheDocument()
       expect(within(emplacement).getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville ou référence')
-      expect(document.title).toBe('Chantiers')
+      expect(document.title).toBe('Chantiers — Tous les chantiers')
     } finally { emplacement.remove() }
   })
 

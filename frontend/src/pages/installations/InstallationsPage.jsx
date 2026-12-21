@@ -273,7 +273,7 @@ export default function InstallationsPage() {
   useStatutConfig('chantier')
   const dispatch = useDispatch()
   const { items, loading, error, vue, vueLue } = useSelector(s => s.installations)
-  useDocumentTitle('Chantiers')
+  useDocumentTitle('Chantiers — Tous les chantiers') // titre d'onglet de la maquette Chantiers
   const [chargeA, setChargeA] = useState(null)
   // ACHT1427 — vue SERVIE (`vue: "etat"`) : lecture de l'état seulement. L'écran
   // lit ce drapeau, jamais le rôle ; la coque retire alors le rail des vues.
