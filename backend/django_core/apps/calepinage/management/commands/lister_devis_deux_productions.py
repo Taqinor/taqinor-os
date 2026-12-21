@@ -145,9 +145,26 @@ def _pct(valeur):
         return None
 
 
+def motif_d_erreur(exc):
+    """Le type de l'erreur et sa première ligne utile (la première non vide du message ; sans message, l'endroit
+    du dernier appel de la trace), sur une seule ligne et bornée : jamais la trace entière dans une cellule CSV."""
+    premiere = next((ligne.strip() for ligne in str(exc).splitlines() if ligne.strip()), '')
+    if not premiere and exc.__traceback__ is not None:
+        trace = exc.__traceback__
+        while trace.tb_next is not None:
+            trace = trace.tb_next
+        premiere = 'à %s:%s' % (trace.tb_frame.f_code.co_filename.replace('\\', '/').rsplit('/', 1)[-1],
+                                trace.tb_lineno)
+    premiere = premiere if len(premiere) <= 200 else premiere[:199] + '…'
+    return '%s : %s' % (type(exc).__name__, premiere) if premiere else type(exc).__name__
+
+
 def resume(lignes):
     """ACAL2147 — les lignes de fin de sortie : total par cas, devis qui changent au rendu, plus grand
     écart en % (en valeur absolue). Pure : lit les lignes déjà écrites."""
+    # Lot 69 — un devis en erreur (cas « erreur ») est compté À PART : la liste est alors incomplète.
+    non_lus = sorted({str(li.get('devis')) for li in lignes if li.get('cas') == 'erreur'})
+    lignes = [li for li in lignes if li.get('cas') != 'erreur']
     par_cas = {}
     for ligne in lignes:
         par_cas[ligne.get('cas') or '?'] = par_cas.get(ligne.get('cas') or '?', 0) + 1
@@ -157,6 +174,8 @@ def resume(lignes):
     sortie = ['total : %d ligne(s) (%s)' % (len(lignes), detail),
               'devis dont la production change au prochain rendu : %d%s' % (
                   len(changent), (' (%s)' % ', '.join(changent)) if changent else '')]
+    if non_lus:
+        sortie.insert(0, '%d devis non lus (%s) : la liste est incomplète' % (len(non_lus), ', '.join(non_lus)))
     if ecarts:
         _abs, li = max(ecarts, key=lambda paire: paire[0])
         sortie.append('plus grand écart : %s %% (devis %s, %s, cas %s, %s -> %s kWh)' % (
@@ -274,7 +293,7 @@ class Command(BaseCommand):
                         # Lot 69 — l'erreur est aussi journalisée (trace complète), jamais seulement réduite au CSV.
                         logger.warning('lister_devis_deux_productions : devis %s non lu', devis_id, exc_info=True)
                         lignes = [_ligne({'devis': devis_id}, 'erreur', None, None,
-                                         '%s : %s' % (type(exc).__name__, exc))]
+                                         motif_d_erreur(exc))]
                     if len(garde.refusees) > avant:  # une écriture avalée par un chemin est DITE
                         refus = MOTIF_ECRITURE_REFUSEE % ', '.join(garde.refusees[avant:])
                         lignes = [dict(li, motif='; '.join(m for m in (li['motif'], refus) if m))

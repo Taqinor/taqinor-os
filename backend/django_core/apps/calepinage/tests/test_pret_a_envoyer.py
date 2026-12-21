@@ -253,6 +253,22 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(materiel['etat'], 'info')
         self.assertEqual(materiel['valeur_texte'], 'Désigné, conception en recalcul')
 
+    def test_acal858_onduleur_du_calcul_est_propose_pas_designe(self):
+        """ACAL858 — même parole que l'étape Électrique (« Onduleur à désigner ») : un onduleur qui ne vient pas d'un
+        choix explicite est « Proposé par le calcul » (information, geste donné) ;
+        explicite, ou sans onduleur : « Désigné »."""
+        propose = self._controles(materiel={'absents': (), 'provenances': {'onduleur': 'moteur'}})
+        materiel = propose['materiel_designe']
+        self.assertEqual((materiel['etat'], materiel['valeur_texte']), ('info', 'Proposé par le calcul'))
+        self.assertEqual(materiel['geste'], 'Désignez-le à l’étape Électrique pour le fixer')
+        explicite = self._controles(materiel={'absents': (), 'provenances': {'onduleur': 'explicite'}})
+        self.assertEqual((explicite['materiel_designe']['etat'], explicite['materiel_designe']['valeur_texte']),
+                         ('ok', 'Désigné'))
+        micro = self._controles(materiel={'absents': (), 'provenances': {'onduleur': None}})
+        self.assertEqual(micro['materiel_designe']['etat'], 'ok')
+        # Aucun niveau de blocage de plus : la synthèse électrique est celle d'un onduleur désigné.
+        self.assertEqual(propose['verdict_electrique']['etat'], explicite['verdict_electrique']['etat'])
+
     def test_acal858_deux_orientations_sur_une_entree_a_regler(self):
         """C4 — un motif POLYSTRING (ou pans partageant une entrée) ⇒ « Une seule
         orientation par entrée » à régler, jamais ok ; le libellé est la cause."""

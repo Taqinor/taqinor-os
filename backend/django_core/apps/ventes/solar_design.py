@@ -636,7 +636,7 @@ def string_design(n_panels, module=None, inverter=None,
     if not checks["voc_cold_under_vmax"]:
         warnings.append(
             f"Voc à froid {string_voc_cold} V > V_max onduleur {v_max} V — "
-            "chaîne trop longue, RISQUE matériel (réduire le nombre de modules "
+            "chaîne trop longue, risque matériel (réduire le nombre de modules "
             "par chaîne)")
     if not checks["vmp_cold_under_mppt_max"]:
         warnings.append(
