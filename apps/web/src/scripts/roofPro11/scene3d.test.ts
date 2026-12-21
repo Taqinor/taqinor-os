@@ -43,6 +43,7 @@ import {
   clePanAffectation, // ACAL1516
   materiauVerre, // ACAL1984
   srgbVersLineaire, teinteDalleSelonTheme, creerTeintesDalle, suivreThemeDalles, OPACITE_VOILE_NUIT, // ACAL1828
+  ouverturesDesMurs, geometrieOuvertures, materiauxOuvertures, OUVERTURES, GROUPE_OUVERTURES, type Ouverture, // ACAL1839 (suite)
 } from './scene3d';
 import { couleurAccesActive } from '../../lib/shadingEngine'; // ACAL1408
 import { buildAreasFromShape } from './zones';
@@ -1993,5 +1994,140 @@ describe('ACAL579 — la scène tient compte de la portée entre pieds', () => {
     expect(triangles(null, false)).toBe(13);
     expect(triangles({ valeurM: 2.7, source: 'notice' }, false)).toBe(7);
     expect(triangles({ valeurM: 2.7, source: 'notice' }, true)).toBe(13);
+  });
+});
+
+// ACAL1839 (suite) — fenêtres et porte DESSINÉES sur les murs réels de la maison montrée au client.
+describe('ACAL1839 — ouvertures des murs : déduites de la longueur de chaque mur, jamais sur un mur trop court ni qui dépasse', () => {
+  const rectangle = (l: number, h: number): [number, number][] => [[0, 0], [l, 0], [l, h], [0, h]]; // mur 0 : sud, 1 : est, 2 : nord, 3 : ouest
+  const parMur = (o: Ouverture[], mur: number) => o.filter((x) => x.mur === mur);
+
+  it('une fenêtre par tranche de mur utile : un mur de L mètres porte N ouvertures (N croît avec L)', () => {
+    const attendu = (L: number) => Math.max(1, Math.floor((L - 2 * OUVERTURES.margeCoinM) / OUVERTURES.trancheM));
+    // Le mur sud (mur 0) est tourné vers le regard (azimut 180) : il porte la porte ; les autres murs que des fenêtres.
+    for (const L of [3, 5, 8, 12, 18]) {
+      const o = ouverturesDesMurs(rectangle(L, 6), 3, 180);
+      expect(parMur(o, 0)).toHaveLength(attendu(L));
+      expect(parMur(o, 2)).toHaveLength(attendu(L)); // même longueur, même nombre
+      expect(parMur(o, 1)).toHaveLength(attendu(6));
+    }
+    expect(attendu(5)).toBe(1); expect(attendu(8)).toBe(2); expect(attendu(12)).toBe(3);
+  });
+
+  it('jamais sur un mur trop court : mur de moins de 2,3 m = rien ; sous 3 m = aucune porte ; mur trop bas = rien', () => {
+    const court = ouverturesDesMurs(rectangle(12, 2), 3, 180);
+    expect(parMur(court, 1)).toHaveLength(0); expect(parMur(court, 3)).toHaveLength(0); // murs de 2 m
+    expect(parMur(court, 0).length).toBeGreaterThan(0);
+    expect(ouverturesDesMurs(rectangle(2.5, 2.5), 3, 180).filter((x) => x.type === 'porte')).toHaveLength(0); // aucun mur de 3 m
+    expect(ouverturesDesMurs(rectangle(2, 2), 3)).toEqual([]);
+    expect(ouverturesDesMurs(rectangle(12, 8), OUVERTURES.hauteurMurMinM - 0.1)).toEqual([]);
+    expect(ouverturesDesMurs([[0, 0], [1, 1]], 3)).toEqual([]); // pas un contour
+  });
+
+  it('une seule porte, sur le plus long mur tourné vers le regard ; sinon le plus long mur', () => {
+    const porte = (azimut: number | null) => ouverturesDesMurs(rectangle(12, 8), 3, azimut).filter((x) => x.type === 'porte').map((x) => x.mur);
+    expect(porte(180)).toEqual([0]); // regard depuis le sud : mur sud (12 m)
+    expect(porte(0)).toEqual([2]); // depuis le nord : mur nord
+    expect(porte(90)).toEqual([1]); // depuis l'est : seuls les murs est (8 m) sont tournés vers le regard
+    expect(porte(null)).toEqual([0]); // sans regard : le plus long (premier à égalité)
+    // Un mur de 2,5 m tourné vers le regard ne porte pas la porte : le plus long mur visible assez long la prend.
+    expect(ouverturesDesMurs(rectangle(12, 2.5), 3, 90).filter((x) => x.type === 'porte').map((x) => x.mur)).toEqual([0]);
+  });
+
+  it('chaque ouverture tient dans son mur (marges de coin), sous la hauteur du mur, sans recouvrement, contour horaire ou non', () => {
+    for (const anneau of [rectangle(13.7, 7.3), [...rectangle(13.7, 7.3)].reverse(), [[0, 0], [9, 0], [9, 4], [5, 4], [5, 8], [0, 8]] as [number, number][]]) {
+      for (const hauteur of [2.4, 3, 6]) {
+        const o = ouverturesDesMurs(anneau, hauteur, 225);
+        expect(o.length).toBeGreaterThan(0);
+        for (const x of o) {
+          const [a, b] = [anneau[x.mur], anneau[(x.mur + 1) % anneau.length]];
+          const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          expect(x.centreM - x.largeurM / 2).toBeGreaterThanOrEqual(OUVERTURES.margeCoinM - 1e-9);
+          expect(x.centreM + x.largeurM / 2).toBeLessThanOrEqual(L - OUVERTURES.margeCoinM + 1e-9);
+          expect(x.zBasM).toBeGreaterThanOrEqual(0);
+          expect(x.zBasM + x.hauteurM).toBeLessThanOrEqual(hauteur);
+        }
+        for (let m = 0; m < anneau.length; m++) {
+          const l = parMur(o, m).sort((p, q) => p.centreM - q.centreM);
+          for (let i = 1; i < l.length; i++) expect(l[i].centreM - l[i].largeurM / 2).toBeGreaterThan(l[i - 1].centreM + l[i - 1].largeurM / 2);
+        }
+        expect(o.filter((x) => x.type === 'porte')).toHaveLength(1);
+      }
+    }
+  });
+
+  it('la géométrie : rectangles posés sur la face EXTÉRIEURE du mur, dans le mur, sans texture ; trois groupes', () => {
+    for (const anneau of [rectangle(12, 8), [...rectangle(12, 8)].reverse()]) {
+      const geo = geometrieOuvertures(anneau, ouverturesDesMurs(anneau, 3, 180))!;
+      const pos = geo.getAttribute('position');
+      expect(geo.getAttribute('uv')).toBeUndefined(); // aucune texture à télécharger
+      expect(geo.groups.map((g) => g.materialIndex)).toEqual([GROUPE_OUVERTURES.verre, GROUPE_OUVERTURES.porte, GROUPE_OUVERTURES.cadre]);
+      expect(geo.groups[GROUPE_OUVERTURES.porte].count / 6).toBe(1); // une porte
+      const sommets = Array.from({ length: pos.count }, (_, i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]);
+      for (const [x, y, z] of sommets) {
+        expect(z).toBeGreaterThanOrEqual(0); expect(z).toBeLessThanOrEqual(3);
+        // dehors ou sur le mur, jamais à l'intérieur de l'emprise ni à plus de 5 cm du mur
+        const dehors = Math.max(-x, x - 12, -y, y - 8);
+        expect(dehors).toBeGreaterThan(0); expect(dehors).toBeLessThan(0.05);
+        expect(x).toBeGreaterThanOrEqual(-0.05); expect(x).toBeLessThanOrEqual(12.05);
+        expect(y).toBeGreaterThanOrEqual(-0.05); expect(y).toBeLessThanOrEqual(8.05);
+      }
+    }
+    expect(geometrieOuvertures(rectangle(12, 8), [])).toBeNull();
+  });
+
+  it('matériaux : trois, de couleur distincte, sans texture (jamais téléchargée)', () => {
+    const m = materiauxOuvertures();
+    expect(m).toHaveLength(3);
+    expect(new Set(m.map((x) => x.color.getHex())).size).toBe(3);
+    for (const x of m) expect(x.map).toBeNull();
+  });
+});
+
+describe('ACAL1839 — la scène montre les ouvertures en présentation seulement, l’atelier garde ses murs', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const o: [number, number] = [-7.6, 33.5];
+  const d = 1e-4;
+  const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
+  /** Le pan actif rendu (aucun GL) ; `client` : le lien de confiance (jeu « présentation »), sinon l'atelier ERP. */
+  function rendre(client: boolean, anneau: [number, number][] = [[0, 0], [12, 0], [12, 8], [0, 8]]) {
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: new JSDOM('<!doctype html><html></html>').window.document.documentElement, getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = { id: 'A', roofType: 'flat', vertices: sommets };
+    const ctx = {
+      opts: client ? { presentationClient: true } : { productionAtelier: {} }, activeAreaId: 'A', areas: [zone], activeArea: () => zone, vertices: sommets,
+      obstacles: [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
+    const pack = { origin: o, ringENU: anneau, azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 96, usableAreaM2: 96, portrait: grille, landscape: grille, best: grille };
+    scene.renderScene(pack as never, grille as never, 0, 'south', 0, false);
+    const meshes = groupe.parent!.children.filter((m): m is THREE.Mesh => (m as THREE.Mesh).isMesh === true);
+    return { meshes, mur: meshes.find((m) => m.geometry.type === 'ExtrudeGeometry')!, ouvertures: meshes.filter((m) => m.name === 'ouvertures-murs') };
+  }
+
+  it('présentation : murs crème ET ouvertures déduites des quatre murs de 12 m et 8 m (3 + 3 + 2 + 2, dont une porte)', () => {
+    const { mur, ouvertures } = rendre(true);
+    expect((mur.material as THREE.MeshStandardMaterial).color.getHex()).toBe(TEINTES_PRESENTATION.mur);
+    expect(ouvertures).toHaveLength(1);
+    const g = ouvertures[0].geometry;
+    expect(g.groups[GROUPE_OUVERTURES.porte].count / 6).toBe(1);
+    expect(g.groups[GROUPE_OUVERTURES.verre].count / 6).toBe(3 + 3 + 2 + 2 - 1);
+    expect(g.groups[GROUPE_OUVERTURES.cadre].count / 6).toBe(10); // un cadre par ouverture
+  });
+
+  it('un mur plus long porte plus d’ouvertures : 18 m au lieu de 12 m', () => {
+    const compte = (l: number) => rendre(true, [[0, 0], [l, 0], [l, 8], [0, 8]]).ouvertures[0].geometry.groups[GROUPE_OUVERTURES.cadre].count / 6;
+    expect(compte(18)).toBeGreaterThan(compte(12));
+  });
+
+  it('atelier : aucune ouverture, murs de travail inchangés (pas la teinte crème)', () => {
+    const { mur, ouvertures } = rendre(false);
+    expect(ouvertures).toHaveLength(0);
+    expect((mur.material as THREE.MeshStandardMaterial).color.getHex()).not.toBe(TEINTES_PRESENTATION.mur);
   });
 });
