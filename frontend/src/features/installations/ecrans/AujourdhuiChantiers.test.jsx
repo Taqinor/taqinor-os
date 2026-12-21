@@ -132,6 +132,8 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(await screen.findByRole('heading', { name: 'À régler maintenant' })).toBeInTheDocument()
     const rail = screen.getByRole('navigation', { name: 'Vues du module' })
     expect(within(rail).getByRole('link', { name: /Aujourd'hui/ })).toHaveAttribute('aria-current', 'page')
+    // ACHT1402 (T1-8) — onglet nommé comme la maquette, plus le titre générique de l'ERP.
+    expect(document.title).toBe('Chantiers — Aujourd\'hui')
   })
 
   it('« Replanifier et prévenir » ouvre le geste du planning, pas un simple lien ; « Commander les manques » ouvre « Préparer la commande »', async () => {
@@ -189,5 +191,15 @@ describe('ACHT1443 · feuille 64-aujourdhui.css', () => {
     expect(bloc).toMatch(/\.ch-auj__entete-outils \{[^}]*flex-wrap:\s*wrap/)
     expect(bloc).toMatch(/\.ch-auj__recherche \{[^}]*min-width:\s*0/)
     expect(bloc).toMatch(/\.ch-auj__touche \{[^}]*display:\s*none/)
+  })
+
+  // ACHT1402 (N4, T1-7) — maquette : bloc navy aussi large que « À régler », frise d'un
+  // seul tenant (libellés jamais coupés), « Voir le planning » sans soulignement.
+  it('bloc navy à la part de « À régler », frise sans libellé coupé, lien sans soulignement', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/64-aujourdhui.css`, 'utf8')
+    const part = (sel) => css.match(new RegExp(`\\.${sel} \\{[^}]*flex: ([\\d.]+) 1 0`))?.[1]
+    expect(part('ch-auj__encours')).toBe(part('ch-auj__regler'))
+    expect(css).toMatch(/\.ch-auj__etape \{[^}]*flex: 1 1 auto;[^}]*white-space: nowrap/)
+    expect(css).toMatch(/\.ch-auj__lien-action \{[^}]*text-decoration: none/)
   })
 })

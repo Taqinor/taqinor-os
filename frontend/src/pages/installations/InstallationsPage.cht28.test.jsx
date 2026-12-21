@@ -321,6 +321,20 @@ describe('InstallationsPage (CHT28)', () => {
     expect(hors.container.querySelector('.cte-ecran')).toBeNull()
   })
 
+  // ACHT1400 — en-tête du module (maquette Chantiers) : phrase de recherche honnête
+  // (le numéro de série n'est pas cherché), « Tout est à jour » à l'heure réelle, onglet.
+  it('Par étape : en-tête « Tout est à jour · HH:MM », recherche sans numéro de série, onglet « Chantiers »', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })
+    const emplacement = document.createElement('div')
+    document.body.appendChild(emplacement)
+    try {
+      renderPage('/chantiers', undefined, { plein: true, emplacementRecherche: emplacement })
+      expect(await within(emplacement).findByText(/^Tout est à jour · \d{2}:\d{2}$/)).toBeInTheDocument()
+      expect(within(emplacement).getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville ou référence')
+      expect(document.title).toBe('Chantiers — Tous les chantiers')
+    } finally { emplacement.remove() }
+  })
+
   // L5 coque-cadre — la Liste lit la synthèse SERVIE (même chiffre que Par étape) :
   // la page chargée n'a aucun clôturé, le serveur en compte 23 → la Liste dit 23.
   it('Liste : compteurs par étape et retard lus dans la synthèse servie, pas recomptés', async () => {

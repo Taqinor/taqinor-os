@@ -5,7 +5,7 @@
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
 import { useMemo, useState } from 'react'
-import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft, Columns3, List, SquareKanban } from 'lucide-react'
+import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft, List } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
   INSTALLATION_STATUSES,
@@ -299,10 +299,16 @@ const FILTRES = [
   { cle: 'materiel_manquant', libelle: 'Matériel manquant', forme: 'a_regler', garde: (it) => (it.materiel_resume?.manques ?? 0) > 0 },
   { cle: 'prets_a_poser', libelle: 'Prêts à poser', forme: 'tout_va_bien', garde: (it, prets) => prets.has(it.id) },
 ]
-const VUES = [
-  { value: 'etape', label: 'Par étape', Icone: Columns3 }, { value: 'liste', label: 'Liste', Icone: List },
-  { value: 'kanban', label: 'Kanban', Icone: SquareKanban }, { value: 'calendrier', label: 'Calendrier', Icone: CalendarDays },
-]
+// ACHT1400 — pictogramme « Par étape » de la maquette (trois colonnes de hauteurs inégales, celui du rail).
+const IconeEtape = (props) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <rect x="3.5" y="4.5" width="5" height="15" rx="1.5" /><rect x="10" y="4.5" width="5" height="10" rx="1.5" /><rect x="16.5" y="4.5" width="4" height="7" rx="1.5" />
+  </svg>
+)
+// ACHT1400 — la maquette propose « Par étape / Liste / Carte ». « Carte » n'est pas
+// construite : aucune coordonnée servie par chantier (contrat chantiers_liste_carte).
+// Kanban et Calendrier restent servis depuis la Liste (son sélecteur), rien n'est retiré.
+const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: List }]
 const nombreFr = (n) => formatNumber(n, { maxDecimals: 2 })
 const jourCourt = (iso) => {
   const [y, m, d] = String(iso).split('-').map(Number)
@@ -392,7 +398,15 @@ function ColonneEtape({ cle, ligne, replie, onBasculer, vide, children }) {
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onVue, onListeStatut }) {
+// ACHT1400 (N1) — un filtre, une recherche ou « Mes chantiers » actif : le titre et
+// les en-têtes de colonne comptent les cartes AFFICHÉES (la synthèse servie porte
+// sur tous les chantiers) ; le montant « à encaisser » servi, qui ne suit pas le
+// filtre, cède la place au sous-titre de l'étape.
+const comptesAffiches = (colonnes) => Object.fromEntries(
+  Object.entries(colonnes).map(([cle, liste]) => [cle, { cle, nombre: liste.length, a_encaisser_ttc: null }]))
+const pluriel = (n) => `${n} chantier${n > 1 ? 's' : ''}`
+
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onVue, onListeStatut, restreint = false }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
   const [filtre, setFiltre] = useState('tous')
@@ -407,12 +421,15 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
     return par
   }, [items, synthese, filtre])
   const enCours = synthese?.en_cours
+  const actif = filtre !== 'tous' || restreint
+  const comptes = actif ? comptesAffiches(colonnes) : null
+  const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
+  let titre = 'Tous les chantiers'
+  if (Number.isInteger(enCours)) titre = actif ? `${pluriel(affiches)} affiché${affiches > 1 ? 's' : ''} sur ${enCours} en cours` : `${pluriel(enCours)} en cours`
   return (
     <div className="cte-ecran">
       <div className="cte-rangee">
-        <h1 className="cte-titre">
-          {Number.isInteger(enCours) ? `${enCours} chantier${enCours > 1 ? 's' : ''} en cours` : 'Tous les chantiers'}
-        </h1>
+        <h1 className="cte-titre">{titre}</h1>
         <div role="group" aria-label="Filtrer les chantiers" className="cte-filtres">
           {FILTRES.map(({ cle, libelle, forme }) => (
             <button key={cle} type="button" className="cte-pilule" aria-pressed={filtre === cle} onClick={() => setFiltre(cle)}>
@@ -441,7 +458,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
       <DndContext {...dndProps}>
         <div className="cte-board">
           {INSTALLATION_STATUSES.map((cle) => (
-            <ColonneEtape key={cle} cle={cle} ligne={synthese?.par_etape?.find((l) => l.cle === cle)}
+            <ColonneEtape key={cle} cle={cle} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
               replie={cle === 'cloture' && !clotureOuverte}
               onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
               vide={cle === 'cloture' && colonnes[cle].length === 0 ? (

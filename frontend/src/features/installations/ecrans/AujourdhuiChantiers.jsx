@@ -9,6 +9,7 @@ import { formatNumber, toNumber } from '../../../lib/format'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { GesteCommander } from './MaterielChantiers'
+import useDocumentTitle from '../../../hooks/useDocumentTitle'
 
 /* ACHT1311 — vue « Aujourd'hui » (maquette Main.dc.html), l'écran du matin du
    gérant. Rend la réponse de `chantiers/aujourdhui/` (contrat
@@ -329,6 +330,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
 }
 
 export default function AujourdhuiChantiers({ config = null }) {
+  useDocumentTitle('Chantiers — Aujourd\'hui') // ACHT1402 (T1-8) — titre d'onglet de la maquette
   const [etat, setEtat] = useState({ etape: 'chargement', donnees: null, a: null })
   const charger = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getChantiersAujourdhui())
