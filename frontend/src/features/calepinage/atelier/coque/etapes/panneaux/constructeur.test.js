@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { renderHook, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
-import { accorderNote, garderOmbre, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, usePoseVivante } from './constructeur'
+import { accorderNote, chiffreMaxEnAttente, garderOmbre, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
@@ -286,5 +286,34 @@ describe('Lot 69 — accorderNote : le singulier s\'accorde dans la note de tail
   it('ne touche ni le pluriel ni un nombre dont le 1 n\'est qu\'un chiffre', () => {
     const note = 'Pour 11 panneaux, seuls 11 tiennent ; 21 panneaux ; 1,5 panneaux ; seuls 12 tiennent.'
     expect(accorderNote(note)).toBe(note)
+  })
+})
+
+describe('chiffreMaxEnAttente — « Le plus de panneaux » attend tant qu’une source peut répondre', () => {
+  const pret = { tiennent: null, valeur: 12 }
+  const ferme = { panFerme: true, resultatEnAttente: false }
+  it('attend tant que l’outil n’affiche rien et que rien ne tient n’est dit : jamais la phrase de repli', () => {
+    expect(chiffreMaxEnAttente({ besoin: pret, figures: { panneaux: null }, ...ferme })).toBe(true)
+  })
+  it('attend tant que resultat/ se lit, même sans outil de pose', () => {
+    expect(chiffreMaxEnAttente({ besoin: null, figures: { panneaux: null }, resultatEnAttente: true })).toBe(true)
+  })
+  it('cesse d’attendre quand toutes les sources ont répondu sans chiffre : la phrase de repli peut s’afficher', () => {
+    expect(chiffreMaxEnAttente({ besoin: pret, figures: { panneaux: 12 }, ...ferme })).toBe(false)
+    expect(chiffreMaxEnAttente({ besoin: null, figures: { panneaux: null }, resultatEnAttente: false })).toBe(false)
+  })
+  it('n’attend pas l’outil sans pan fermé (champ au sol, calepinage neuf) : rien ne viendra, la phrase de fait s’affiche', () => {
+    expect(chiffreMaxEnAttente({ besoin: pret, figures: { panneaux: null }, resultatEnAttente: false, panFerme: false })).toBe(false)
+  })
+  it('lireConstructeur dit si un pan est fermé (#rp9-add-area actif)', () => {
+    document.body.innerHTML = '<input id="rp9-need-input" value="12"><p id="rp9-need-note"></p><button id="rp9-add-area"></button>'
+    expect(lireConstructeur().panFerme).toBe(true)
+    document.getElementById('rp9-add-area').disabled = true
+    expect(lireConstructeur().panFerme).toBe(false)
+    document.body.innerHTML = ''
+    expect(lireConstructeur().panFerme).toBe(false)
+  })
+  it('n’attend pas quand rien ne tient : c’est une réponse', () => {
+    expect(chiffreMaxEnAttente({ besoin: { tiennent: 0 }, figures: { panneaux: null }, resultatEnAttente: true })).toBe(false)
   })
 })

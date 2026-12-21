@@ -122,6 +122,19 @@ export function usePoseVivante(actif, builderApi = null) {
   return actif ? pose : null
 }
 
+/**
+ * La carte « Le plus de panneaux » n'a pas encore de chiffre, et une source peut encore en servir un : `resultat/` en cours de
+ * lecture, ou l'outil de pose, s'il a un pan fermé, dont la carte « Recommandation » n'affiche encore rien (« — »). Alors la carte dit « calcul en
+ * cours » ; la phrase de repli ne vaut que quand toutes les sources ont répondu sans chiffre. Rien ne tient (`tiennent === 0`) :
+ * c'est une réponse, pas une attente.
+ */
+export function chiffreMaxEnAttente({ besoin, figures, resultatEnAttente, panFerme }) {
+  if (besoin?.tiennent === 0) return false
+  if (resultatEnAttente) return true
+  // L'outil ne calcule qu'avec un pan FERMÉ (`#rp9-add-area` actif) : sans pan (champ au sol, calepinage neuf), rien ne viendra.
+  return !!besoin && panFerme === true && besoin.tiennent == null && figures?.panneaux == null
+}
+
 // Lot 69 — accord au singulier d'une note composée par le script (« 1 panneaux … seuls 1 tiennent » →
 // « 1 panneau … seul 1 tient »). La source est dans apps/web ; ici on n'accorde que ce qu'on affiche.
 export function accorderNote(note) {
@@ -301,6 +314,7 @@ export function lireConstructeur(avant = null) {
   const memoire = { max: max ? figures : (memoireValable ? (avant?.memoire?.max ?? null) : null) }
   return {
     besoin, figures, max, memoire,
+    panFerme: Boolean($('rp9-add-area')) && !$('rp9-add-area').disabled,
     module,
     orientation: lireOrientation(),
     sensRetenu: lireSensRetenu(),
