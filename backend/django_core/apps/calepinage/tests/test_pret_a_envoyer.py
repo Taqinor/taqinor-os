@@ -1282,6 +1282,13 @@ class UnSeulChiffreTest(SimpleTestCase):
             'résultat du calepinage incomplet'))
         self.assertEqual(controle['geste'], 'Renseigner les pertes manquantes')
 
+    def test_motif_incomplete_au_feminin_non_servi_renseigne_les_pertes(self):
+        controle, _ = self._controle(self._lu(
+            'simulation incompl\u00e8te : 2 pertes non renseign\u00e9es'))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['geste'], 'Renseigner les 2 pertes manquantes')
+        self.assertEqual(controle['cible']['onglet'], 'reglages')
+
     def test_kwc_du_devis_different_a_resynchroniser(self):
         for motif in ('lignes du devis différentes du calepinage',
                       'Conception modifiée depuis le devis : '
