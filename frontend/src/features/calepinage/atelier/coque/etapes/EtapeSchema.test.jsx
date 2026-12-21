@@ -907,7 +907,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     Object.assign(resultat.pose, pose)
     const cartes = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture', 8.64) }), resultat)
     await waitFor(() => expect(cartes[carte]).toHaveTextContent(attendu))
-    expect(cartes[carte].textContent.match(/≈/g)).toHaveLength(1) // une seule part, à la forme de l'autre carte
+    expect(cartes[carte].textContent.split('≈')).toHaveLength(2) // une seule part, à la forme de l'autre carte
     expect(calepinageApi.calepinages.couverture).not.toHaveBeenCalledWith(7, resultat.pose.kwc)
     expect(screen.getByTestId('cal-sur-carte-resume')).toHaveTextContent(bande)
   })
