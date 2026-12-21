@@ -269,3 +269,19 @@ def renvois_de_visite_par_lead(company, lead_ids):
     ).values_list('lead_id', 'created_at'):
         par_lead.setdefault(lead_id, []).append(quand)
     return par_lead
+
+
+def commercial_du_lead(company, lead_id):
+    """ACHT1410 — nom du commercial (``Lead.owner``) du lead ``lead_id`` de
+    ``company`` : nom complet, à défaut l'identifiant du compte ; ``None``
+    sans lead, lead d'une autre société ou lead sans commercial (jamais un
+    nom inventé). Lecture seule, une requête."""
+    from .models import Lead
+    if not lead_id or company is None:
+        return None
+    proprietaire = (Lead.objects.filter(company=company, pk=lead_id)
+                    .select_related('owner').first())
+    owner = getattr(proprietaire, 'owner', None)
+    if owner is None:
+        return None
+    return (owner.get_full_name() or '').strip() or owner.get_username() or None

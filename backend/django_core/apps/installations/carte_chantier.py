@@ -10,9 +10,9 @@ préchargées. Aucun prix : ni vente, ni achat.
 Règle du matériel (mêmes SOURCES que ``besoin_materiel``, calcul groupé) :
 lignes = nomenclature gelée du chantier (``Installation.bom``, quantités au
 plafond) ; disponible = stock − réservations antérieures (AAPV70) ; seul un
-BCF ENVOYÉ non reçu sécurise un manque. Écart connu : la quantité déjà sortie
-du chantier (vente soldée, consommation terrain) n'est pas retranchée, elle
-exige une lecture par chantier.
+BCF ENVOYÉ non reçu sécurise un manque. ACHT1424 — le déjà sorti du chantier
+(vente soldée, consommation terrain) est retranché comme l'écran Matériel
+(``besoin − déjà sorti − disponible``), lu en lot (``_deja_sorties_en_lot``).
 """
 from django.apps import apps as django_apps
 
@@ -41,16 +41,13 @@ def initiale_equipe(nom):
 
 
 def _equipe_du_chantier(chantier):
-    """Équipe de l'intervention la plus récente (``date_prevue``) qui en a
-    une ; ``(None, None)`` sans équipe affectée (le front écrit « équipe à
+    """``(nom, initiale)`` de l'équipe de pose du chantier : ACHT1423, la même
+    règle que l'entête de la fiche (``entete_chantier.equipe_du_chantier``) ;
+    ``(None, None)`` sans équipe affectée (le front écrit « équipe à
     choisir »)."""
-    avec = [i for i in chantier.interventions.all()
-            if i.equipe_ref_id and not getattr(i, 'annulee', False)]
-    if not avec:
-        return None, None
-    derniere = max(avec, key=lambda i: (i.date_prevue is not None,
-                                        i.date_prevue or 0, i.pk))
-    nom = (derniere.equipe_ref.nom or '').strip()
+    from .entete_chantier import equipe_du_chantier
+    equipe = equipe_du_chantier(chantier)
+    nom = (equipe.nom or '').strip() if equipe is not None else ''
     return (nom or None), initiale_equipe(nom)
 
 
@@ -93,6 +90,61 @@ def _lectures_groupees(chantiers, produit_ids):
     return stock, reservations, assemblage, en_commande
 
 
+def _deja_sorties_en_lot(chantiers, quantites):
+    """ACHT1424 — ``{pk: {produit_id: int}}`` : la MÊME règle que
+    ``selectors.quantites_deja_sorties_chantier`` (écran Matériel), lue en lot
+    pour les chantiers dont on calcule le besoin. Chantier sans devis :
+    consommation terrain F11 validée + ventes soldées (marqueurs nets), une
+    requête chacune quel que soit le nombre de chantiers (la sortie N14 de
+    l'état « Installé » ne concerne pas ces chantiers : « posé » n'est pas
+    calculé). Chantier né d'un devis : ``sorties_de_la_vente`` (une lecture
+    par chantier, jamais par ligne), plancher le solde-vente. Arrondi HALF_UP
+    à l'entier comme la nomenclature."""
+    from decimal import ROUND_HALF_UP, Decimal
+    from django.db.models import Sum
+    from apps.ventes.selectors import sorties_de_la_vente
+    from .models import ConsommationLigne, InstallationActivity
+    from .services import _MARQUEUR_SOLDE_VENTE
+    cibles = [c for c in chantiers if quantites.get(c.pk)]
+    if not cibles:
+        return {}
+    ids = [c.pk for c in cibles]
+    solde = {}
+    for iid, valeur in InstallationActivity.objects.filter(
+            installation_id__in=ids, field=_MARQUEUR_SOLDE_VENTE,
+    ).values_list('installation_id', 'new_value'):
+        try:
+            pid, qte = valeur.split(':', 1)
+            cle = (iid, int(pid))
+            solde[cle] = solde.get(cle, Decimal('0')) + Decimal(qte)
+        except (ValueError, ArithmeticError):
+            continue
+    sans_devis = [c.pk for c in cibles if not c.devis_id]
+    f11 = {}
+    if sans_devis:
+        for iid, pid, total in ConsommationLigne.objects.filter(
+                consommation__intervention__installation_id__in=sans_devis,
+                stock_applique=True,
+        ).values_list('consommation__intervention__installation_id',
+                      'produit_id').annotate(t=Sum('quantite_utilisee')):
+            f11[(iid, pid)] = Decimal(str(total or 0))
+    out = {}
+    for c in cibles:
+        sorties = (sorties_de_la_vente(c.devis_id, c.company)
+                   if c.devis_id else None)
+        par_produit = {}
+        for pid in quantites[c.pk]:
+            marque = solde.get((c.pk, pid), Decimal('0'))
+            if sorties is not None:
+                total = max(Decimal(str(sorties.get(pid, 0))), marque)
+            else:
+                total = f11.get((c.pk, pid), Decimal('0')) + marque
+            par_produit[pid] = int(total.quantize(
+                Decimal('1'), rounding=ROUND_HALF_UP))
+        out[c.pk] = par_produit
+    return out
+
+
 def _anterieures(chantier_id, pid, reservations, assemblage):
     propre = next(((dc, rid) for p, ch, _q, dc, rid in reservations
                    if p == pid and ch == chantier_id), None)
@@ -127,9 +179,13 @@ def resumes_materiel(chantiers):
     if produit_ids:
         stock, reservations, assemblage, en_commande = _lectures_groupees(
             chantiers, produit_ids)
+    sorties = _deja_sorties_en_lot(
+        [c for c in chantiers if Installation.canonical_statut(c.statut)
+         in avant], quantites) if produit_ids else {}
     out = {}
     for chantier in chantiers:
         requis = quantites[chantier.pk]
+        sorti = sorties.get(chantier.pk, {})
         resume = None
         if requis:
             if Installation.canonical_statut(chantier.statut) not in avant:
@@ -146,7 +202,7 @@ def resumes_materiel(chantiers):
                     lignes += 1
                     dispo = max(stock[pid] - _anterieures(
                         chantier.pk, pid, reservations, assemblage), 0)
-                    brut = max(besoin - dispo, 0)
+                    brut = max(besoin - sorti.get(pid, 0) - dispo, 0)
                     if brut > max(en_commande.get((chantier.pk, pid), 0), 0):
                         manques += 1
                     elif brut:
