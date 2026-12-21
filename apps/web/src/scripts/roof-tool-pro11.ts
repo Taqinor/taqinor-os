@@ -420,7 +420,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   const areasTotalSavingsEl = $('rp9-areas-total-savings');
   if (!mapEl) return;
 
-  const etatVide = creerEtatVide(mapEl); // ACAL420 — carte d'aide avant tout tracé
+  const etatVide = creerEtatVide(mapEl, () => (ctx.surfacesPose?.length ?? 0) > 0); // ACAL420 — carte d'aide avant tout tracé
   const setStatus = (msg: string) => {
     if (statusEl) statusEl.textContent = msg;
     etatVide.maj(vertices.length, closed);

@@ -1379,6 +1379,12 @@ export const EXCLUSION_NATURES: readonly { id: ExclusionNature; label: string; n
   { id: 'PREFEREE', label: 'Préférée', note: 'ne change jamais le compte' },
 ];
 
+/** ACAL2152 — le titre d'une zone à l'écran : son repère puis sa nature en minuscules (« Bande technique — interdite »). */
+export function titreZone(z: { label?: string; nature: ExclusionNature }): string {
+  const nature = (EXCLUSION_NATURES.find((n) => n.id === z.nature)?.label ?? z.nature).toLowerCase();
+  return z.label ? `${z.label} — ${nature}` : nature;
+}
+
 /** Code couleur DISTINCT de celui des obstacles (`#ff6b6b`) : une zone n'est pas un
  *  obstacle physique, on ne doit pas les confondre à l'œil. */
 export const EXCLUSION_COLORS: Record<ExclusionNature, string> = {

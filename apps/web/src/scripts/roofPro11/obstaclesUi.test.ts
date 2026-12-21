@@ -75,6 +75,7 @@ import {
   modulesSurAllee,
   motifLargeurAllee,
   serializeExclusionZones,
+  titreZone, // ACAL2152
   type ModulePose,
 } from './zones';
 import { obstacleRing } from '../../lib/obstacles';
@@ -1805,5 +1806,13 @@ describe('Rejeu 32 — un clic sur un autre pan le choisit', () => {
   });
   it('un pan verrouillé se choisit aussi (il se regarde ; ses gestes restent refusés)', () => {
     expect(panDuClic([2.5, 0.5], atelier, false)).toBe('z3');
+  });
+});
+
+describe('ACAL2152 — le titre d’une zone sur la carte n’emploie aucun mot en majuscules', () => {
+  it('repère + nature en minuscules ; sans repère, la nature seule', () => {
+    expect(titreZone({ label: 'Bande technique', nature: 'INTERDITE' })).toBe('Bande technique — interdite');
+    expect(titreZone({ label: 'Local', nature: 'RESERVEE' })).toBe('Local — réservée');
+    expect(titreZone({ nature: 'PREFEREE' })).toBe('préférée');
   });
 });
