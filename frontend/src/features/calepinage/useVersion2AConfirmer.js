@@ -26,7 +26,8 @@ export function versionCreeeRelue(apercu, annonce) {
   if (!apercu || apercu.statut !== 'brouillon' || !apercu.reference || !remplace) return null
   if (apercu.reference === remplace) return null
   const version = annonce?.version ?? null
-  return { version, reference: apercu.reference,
+  // Lot 69 (version2-fin) — `devis_id` de l'aperçu relu : l'id de la version créée, pour son lien.
+  return { id: apercu.devis_id ?? null, version, reference: apercu.reference,
     message: `La version ${version ?? 'suivante'} du devis (${apercu.reference}) a été créée ; `
       + `le devis envoyé ${remplace} ne change pas.` }
 }
