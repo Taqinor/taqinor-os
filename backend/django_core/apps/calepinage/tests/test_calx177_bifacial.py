@@ -187,7 +187,7 @@ class MismatchArriereTest(unittest.TestCase):
     def test_sans_saisie_le_gain_sort_brut_et_le_dit(self):
         _, etape = bifacial.appliquer(SERIE, contexte_de(0.3))
         self.assertIsNone(etape['entree']['mismatch_arriere_pct'])
-        self.assertTrue(any('BRUT' in hypothese
+        self.assertTrue(any('le gain est publié brut' in hypothese
                             for hypothese in etape['entree']['hypotheses']))
 
     def test_une_saisie_reduit_le_gain(self):

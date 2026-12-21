@@ -199,7 +199,7 @@ class PlafondInjectionTest(unittest.TestCase):
         resultat = simuler_batterie(
             CONSO, PROD_PLAFOND, strategie='backup',
             reserve_backup_kwh=2.5, **PARC)
-        self.assertIn('réserve SAISIE de 2,5 kWh',
+        self.assertIn('réserve saisie de 2,5 kWh',
                       resultat['objectif_dimensionnant'])
         self.assertNotIn('2.5', resultat['objectif_dimensionnant'])
 

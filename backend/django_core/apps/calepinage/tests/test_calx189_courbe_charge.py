@@ -729,9 +729,9 @@ class CourbeNulleRangeeTests(unittest.TestCase):
             trouve = construire_courbe_charge(serie_de_test(), consommation={
                 'layout': layout,
                 'facture_lead': dict(self.PROPOSITION)})
-            self.assertFalse(any("l'atelier" in t and 'VIDE' in t or 'ignorée' in t
+            self.assertFalse(any("l'atelier" in t and 'vide' in t or 'ignorée' in t
                                  for t in trouve['avertissements']))
             rien = construire_courbe_charge(serie_de_test(), consommation={
                 'layout': layout})
-            self.assertTrue(any("l'atelier" in t and 'VIDE' in t or 'ignorée' in t
+            self.assertTrue(any("l'atelier" in t and 'vide' in t or 'ignorée' in t
                                 for t in rien['avertissements']))

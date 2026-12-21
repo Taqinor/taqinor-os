@@ -120,7 +120,7 @@ class RefusTest(SimpleTestCase):
         sans_source.pop('source')
         erreur = self._refus({'coupe_feu': sans_source},
                              'zones_types.coupe_feu.source')
-        self.assertIn('SOURCE', str(erreur))
+        self.assertIn('sans source', str(erreur))
         # D-ACAL-228 — le message nomme le gabarit comme l'écran (libellé) ;
         # la CLÉ du champ, elle, reste technique (erreur.champ, vérifiée
         # ci-dessus) : c'est sous elle que l'écran range le refus.
