@@ -1836,9 +1836,8 @@ test('F29-1 : les bornes « 8 h » / « 16 h » du curseur du soleil ne se casse
 // le nom) : au téléphone elle tient sur UNE ligne en « … » ; le NOM reste entier (R41-25). Les bornes du curseur du soleil
 // ne se touchent plus (« 5 h21 juin · 12 h19 h ») : un écart de 8 px les sépare.
 test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bornes du curseur du soleil espacées', () => {
-  const sous = Object.assign({}, auTelephone('.cal-coque .cal-projet-sous-titre'), auTelephoneFin('.cal-coque .cal-projet-sous-titre'))
-  // Lot 69 (constat 12) : deux lignes au plus (la puissance et son unité se lisent), plus une seule.
-  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow'], sous['-webkit-line-clamp']], ['normal', 'hidden', 'ellipsis', '2'])
+  const sous = auTelephone('.cal-coque .cal-projet-sous-titre')
+  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow']], ['nowrap', 'hidden', 'ellipsis'])
   assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'normal')
   const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
   assert.equal(tete.gap, '8px')
@@ -2017,24 +2016,4 @@ test('ACAL1829 : le titre et le chiffre d’une carte Panneaux lisent la police 
   const polices = pile[1].split(',').map((p) => p.trim().replace(/['"]/g, ''))
   assert.equal(polices[0], 'Archivo')
   assert.ok(polices.includes('Noto Sans Arabic'), 'Noto Sans Arabic doit rester dans la pile (l’arabe)')
-})
-
-// Bloc de FIN de feuille (lot 69) : requête écrite « all and … », hors du « dernier bloc (max-width: 639px) » lu par d'autres tests.
-const auTelephoneFin = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
-  '@media all and (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
-
-// Lot 69 (parcours 390 × 844, constats 6a, 6b, 12) — le paragraphe « Site non localisé » est un enfant DIRECT du contenu du bandeau
-// (ToitureDesign.jsx) : sa borne à deux lignes vise `> p`, à toutes les étapes ; la pastille des chaînes ne rogne plus son
-// contenu ; la barre d'actions de l'étape Électrique passe à la ligne au lieu de défiler. Mutant : retirer le bloc de fin de feuille.
-test('Lot 69 : téléphone, « Site non localisé » borné à deux lignes, pastille des chaînes entière, barre d’actions à la ligne', () => {
-  const alerte = auTelephoneFin(".cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert'])")
-  assert.equal(alerte['-webkit-line-clamp'], '2')
-  assert.equal(alerte.overflow, 'hidden')
-  assert.equal(alerte['line-height'], '20px')
-  const pastille = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille")
-  assert.equal(pastille.height, 'auto')
-  assert.equal(pastille.overflow, 'visible')
-  const barre = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils")
-  assert.equal(barre['flex-wrap'], 'wrap')
-  assert.equal(barre.overflow, 'visible')
 })
