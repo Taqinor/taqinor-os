@@ -1216,8 +1216,9 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // ou pan sans pose relue) sont numérotés d'office ; un pan dont la pose est celle du
   // document n'est jamais renuméroté par un simple enregistrement.
   // Suite ACAL1720 — seule la sérialisation ENREGISTRÉE engage des numéros (`meta.engagerNumeros`).
-  // Lot 69 — un pan repavé entièrement et qu'aucune chaîne servie ne référence repart du premier numéro.
-  numeroterDocument(layout, undefined, undefined, { pansPaves: pansPavesDansLaSession(layout, ctx), engager: meta?.engagerNumeros === true, pansCables: pansCablesDesModules(ctx.affectationColoration?.labelByModule.keys()) });
+  // Lot 69 — un pan repavé entièrement et qu'aucune chaîne servie ne référence repart du premier numéro. Revue : table
+  // d'affectation non servie (chargement, échec, recalcul — `affectationServie` faux) ⇒ `pansCables` indéfini ⇒ rien ne repart.
+  numeroterDocument(layout, undefined, undefined, { pansPaves: pansPavesDansLaSession(layout, ctx), engager: meta?.engagerNumeros === true, pansCables: ctx.affectationServie === true ? pansCablesDesModules(ctx.affectationColoration?.labelByModule.keys()) : undefined });
   // CALX110 — le catalogue `modules[]` + le `moduleId` de chaque pan (contrat CALX82) :
   // le kWc de chaque pan est recalculé depuis SON module, le total du site en devient la
   // somme, et `panelWatt` racine reste servi (watt du module MAJORITAIRE). Sans catalogue

@@ -398,6 +398,14 @@ function ctxPave(cellules: ModulePose[], documentRelu?: Record<string, unknown>)
 function ctxCable(cellules: ModulePose[], documentRelu?: Record<string, unknown>): Ctx {
   const ctx = ctxPave(cellules, documentRelu);
   ctx.affectationColoration = { colorByModule: new Map(), labelByModule: new Map([['z1#1', 'chaîne 1']]), legend: [] };
+  ctx.affectationServie = true;
+  return ctx;
+}
+/** Revue lot 69 — le même pan, table d'affectation SERVIE et VIDE (aucun module raccordé) : pan connu sans chaîne. */
+function ctxServiVide(cellules: ModulePose[], documentRelu?: Record<string, unknown>): Ctx {
+  const ctx = ctxPave(cellules, documentRelu);
+  ctx.affectationServie = true;
+  ctx.affectationColoration = null;
   return ctx;
 }
 
@@ -514,14 +522,25 @@ describe('Lot 69 — re-pose entière : la numérotation repart de 1 tant qu’a
     return doc;
   }
 
-  it('re-pose sans chaîne : l’écran puis l’enregistrement montrent 1…12, jamais 13…24', () => {
+  it('re-pose, table servie et vide : l’écran puis l’enregistrement montrent 1…12, jamais 13…24', () => {
     const relu = rouvrir();
-    expect(numeros(serializeLayout(ctxPave(douze(0.3), relu)))).toEqual(plage(1)); // sondage : ce que l'écran montre
-    const doc = enregistrer(ctxPave(douze(0.3), relu));
+    expect(numeros(serializeLayout(ctxServiVide(douze(0.3), relu)))).toEqual(plage(1)); // sondage : ce que l'écran montre
+    const doc = enregistrer(ctxServiVide(douze(0.3), relu));
     expect(numeros(doc)).toEqual(plage(1));
     expect('plafondsNumerotation' in doc).toBe(false);
     expect(registreAtelier.historique('z1').plafond).toBe(12);
-    expect(numeros(serializeLayout(ctxPave(douze(0.3), relu)))).toEqual(plage(1)); // le sondage suivant ne bouge pas
+    expect(numeros(serializeLayout(ctxServiVide(douze(0.3), relu)))).toEqual(plage(1)); // le sondage suivant ne bouge pas
+  });
+
+  it('revue — table d’affectation INCONNUE (chargement, échec, recalcul) : rien ne repart, la re-pose suit le plafond', () => {
+    const relu = rouvrir(12);
+    const inconnue = ctxPave(douze(0.3), relu); // `affectationServie` absent, comme pendant le chargement du résultat
+    const recalcul = ctxPave(douze(0.3), relu);
+    recalcul.affectationServie = false; // `setAffectationChaines(null)` pendant un recalcul (EtapeElectrique)
+    recalcul.affectationColoration = null;
+    expect(numeros(serializeLayout(inconnue))).toEqual(plage(25));
+    expect(numeros(enregistrer(recalcul))).toEqual(plage(25));
+    expect(registreAtelier.historique('z1').numeros.get(cleEmplacement(0, 0))).toBe(13); // les places 13…24 restent à elles
   });
 
   it('re-pose avec une chaîne : les numéros câblés ne bougent pas, la pose neuve part au-delà du plafond', () => {
@@ -534,7 +553,7 @@ describe('Lot 69 — re-pose entière : la numérotation repart de 1 tant qu’a
   it('ajout d’un module à une pose gardée : il prend le numéro qui suit le plafond, sans doublon', () => {
     const relu = rouvrir();
     const ajoute = { cx: 7.2, cy: 0 };
-    for (const ctx of [ctxPave([...douze(), ajoute], relu), ctxCable([...douze(), ajoute], relu)]) {
+    for (const ctx of [ctxServiVide([...douze(), ajoute], relu), ctxCable([...douze(), ajoute], relu)]) {
       const n = numeros(enregistrer(ctx));
       expect(n).toEqual([...plage(1), 13]);
       expect(new Set(n).size).toBe(13);
@@ -544,7 +563,7 @@ describe('Lot 69 — re-pose entière : la numérotation repart de 1 tant qu’a
   it('calepinage stocké à 13…24 sans chaîne : rouvert et enregistré sans geste, identique ; le remplissage suivant repart de 1', () => {
     const relu = rouvrir(12);
     expect(numeros(enregistrer(ctxPave(douze(), relu)))).toEqual(plage(13));
-    const repave = enregistrer(ctxPave(douze(0.3), relu));
+    const repave = enregistrer(ctxServiVide(douze(0.3), relu));
     expect(numeros(repave)).toEqual(plage(1));
     expect(new Set(numeros(repave)).size).toBe(12);
     expect('plafondsNumerotation' in repave).toBe(false);

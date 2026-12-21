@@ -752,7 +752,8 @@ function assainirNumerosPortes(
   return paves;
 }
 
-/** Lot 69 — les pans dont au moins un module est référencé par une chaîne servie (clés `<pan>#<n>`, ACAL265). */
+/** Lot 69 — les pans dont au moins un module est référencé par une chaîne servie (clés `<pan>#<n>`, ACAL265).
+ *  N'appeler que sur une table SERVIE : une table inconnue se passe `undefined` (aucun pan ne repart). */
 export function pansCablesDesModules(ids: Iterable<string> | null | undefined): Set<string> {
   const pans = new Set<string>();
   for (const id of ids ?? []) {
@@ -774,7 +775,8 @@ function repartirSiReposeSansChaine(
   panneaux: readonly ModulePose[],
   pansCables: ReadonlySet<string> | undefined,
 ): void {
-  if (pansCables?.has(panId)) return;
+  // Revue lot 69 — `pansCables` indéfini = table d'affectation INCONNUE (chargement, échec, recalcul) : jamais repartir.
+  if (!pansCables || pansCables.has(panId)) return;
   const engage = registre.historique(panId);
   if (engage.plafond < 1 || panneaux.some((m) => engage.numeros.has(cleEmplacement(m.cx, m.cy)))) return;
   registre.repartir(panId);
