@@ -165,6 +165,83 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(v1.statut, 'envoye')  # le devis envoyé ne change pas, statut lu jamais écrit (règle #4)
         self.assertFalse(v1.activites.filter(field='correction_apres_envoi').exists())
 
+    def _commercial_sur_devis_envoye(self, panneaux=14):
+        """Un compte au rôle Commercial (permissions du registre) qui voit le lead, et le devis lié
+        ENVOYÉ avec un toit changé : l'aperçu annonce la version 2. Rend (client API, pk de la V1, aperçu)."""
+        from django.contrib.auth import get_user_model
+
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+        from apps.ventes.models import Devis
+        from apps.visites.models import VisiteTerrain
+
+        role = Role.objects.create(company=self.company, nom='A8 Commercial', permissions=list(COMMERCIAL_PERMISSIONS))
+        compte = get_user_model().objects.create_user(username='a8-commercial', password='x',
+                                                      company=self.company, role=role)
+        VisiteTerrain.objects.create(company=self.company, lead=self.lead, commercial=compte)  # portée du lead
+        api = self._client(compte)
+        modifie = copy.deepcopy(TOIT)
+        modifie['result']['panels'] = panneaux
+        enregistrer_layout(self.calepinage, modifie, user=self.user)
+        self.calepinage.refresh_from_db()
+        v1 = self.calepinage.devis_id
+        Devis.objects.filter(pk=v1).update(statut='envoye')
+        lu = self._apercu_resync(api)
+        self.assertEqual(lu.status_code, 200, lu.data)
+        self.assertEqual(lu.data['version_creee']['version'], 2, lu.data)
+        return api, v1, lu.data
+
+    def test_a8_commercial_cree_la_version_2_calepinage_occupe_refuse_en_clair(self):
+        """Lot 69, A8 — compte Commercial, devis envoyé : « Créer la version 2 » rendait un 500 (interblocage
+        entre la révision, qui verrouillait la V1 puis ré-écrivait le calepinage, et une écriture de
+        conception en arrière-plan qui tenait le calepinage). Le calepinage est pris AVANT la V1 : occupé ⇒
+        409 ``calepinage_occupe`` qui dit quoi faire, rien n'est écrit ; libre ⇒ la V2 est créée pour le
+        Commercial comme pour l'administrateur. Mutant « sans le verrou d'abord » ⇒ le 409 disparaît ⇒ rouge."""
+        from apps.ventes.models import Devis
+
+        api, v1, apercu = self._commercial_sur_devis_envoye()
+        corps = {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']}
+        nombre = Devis.objects.filter(company=self.company).count()
+        with mock.patch('apps.calepinage.services.liens.verrouiller_calepinage_du_devis', return_value=False):
+            occupe = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertEqual(occupe.status_code, 409, occupe.data)
+        self.assertEqual(occupe.data['code'], 'calepinage_occupe')
+        self.assertIn('Réessayez dans un instant', occupe.data['detail'])
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), nombre)  # aucune version créée
+        lu_v1 = Devis.objects.get(pk=v1)
+        self.assertEqual((lu_v1.statut, lu_v1.is_active, lu_v1.superseded_by_id), ('envoye', True, None))
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v1)
+
+        cree = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertEqual(cree.status_code, 200, cree.data)
+        self.assertEqual(cree.data['version_creee']['version'], 2, cree.data)
+        v2 = cree.data['version_creee']['id']
+        self.assertEqual(Devis.objects.get(pk=v1).superseded_by_id, v2)
+        self.assertEqual(Devis.objects.get(pk=v1).statut, 'envoye')  # le devis envoyé ne change pas
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v2)
+
+    def test_a3_second_envoi_du_meme_jeton_ne_cree_jamais_une_version_3(self):
+        """Lot 69, A3 — la réponse de « Créer la version 2 » n'est pas revenue (délai dépassé) et l'écran renvoie la
+        MÊME confirmation (même jeton d'aperçu) : la V2 existe déjà, le second envoi ne crée JAMAIS une version 3
+        (refus « aperçu périmé » ou rien à changer) ; la V2 reste la version courante. Mutant « le jeton n'est pas
+        lié à l'état du devis » ⇒ la V2 serait révisée en V3 ⇒ rouge."""
+        from apps.ventes.models import Devis
+
+        api, v1, apercu = self._commercial_sur_devis_envoye()
+        corps = {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']}
+        nombre = Devis.objects.filter(company=self.company).count()
+        premier = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertEqual(premier.status_code, 200, premier.data)
+        v2 = premier.data['version_creee']['id']
+
+        second = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertIn(second.status_code, (200, 409), second.data)
+        self.assertIsNone((second.data or {}).get('version_creee'), second.data)
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), nombre + 1)  # V1 + V2, jamais V3
+        self.assertIsNone(Devis.objects.get(pk=v2).superseded_by_id)
+        self.assertEqual(Devis.objects.get(pk=v1).superseded_by_id, v2)
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v2)
+
     def test_acal1320_rien_a_changer_ne_dit_rien_et_n_ecrit_rien(self):
         avant = self._etat_ecrit()
         reponse = self._apercu_resync()

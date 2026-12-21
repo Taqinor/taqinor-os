@@ -374,6 +374,9 @@ def _p50_nul(resultat):
     return p50 is not None and p50 <= 0
 
 
+_PRODUCTION_NULLE_EN_COURS = contextvars.ContextVar('production_nulle_en_cours', default=frozenset())
+
+
 def production_nulle_du_calepinage(calepinage):
     """Lot 59 (rejeu 25) — ``None``, ou ``{'raisons': [...]}`` quand la pose simulée ne produit rien :
     les raisons MÊMES que l'étape Résultats dit (``GET resultat/``, ``electrique.verdicts[].raison``
@@ -381,7 +384,18 @@ def production_nulle_du_calepinage(calepinage):
     résultat servi n'est relu que si le P50 rangé est nul : une pose qui produit ne coûte rien."""
     if not _p50_nul(getattr(calepinage, 'resultat', None)):
         return None
-    servi = resultat_servi(calepinage) or {}
+    # ACAL2149 — servir le résultat relit la conception, dont la forme relit... cette production nulle : sans garde,
+    # le cycle resultat_servi → conception → production_nulle → resultat_servi va jusqu'au RecursionError (liste des
+    # devis, PDF). Rentré pour le MÊME calepinage pendant qu'on le sert : la pose rangée est nulle, raisons non relues.
+    cle = (getattr(calepinage, 'company_id', None), getattr(calepinage, 'pk', None))
+    en_cours = _PRODUCTION_NULLE_EN_COURS.get()
+    if cle in en_cours:
+        return {'raisons': []}
+    jeton = _PRODUCTION_NULLE_EN_COURS.set(en_cours | {cle})
+    try:
+        servi = resultat_servi(calepinage) or {}
+    finally:
+        _PRODUCTION_NULLE_EN_COURS.reset(jeton)
     if not _p50_nul(servi):
         return None
     electrique = servi.get('electrique') if isinstance(servi.get('electrique'), dict) else {}

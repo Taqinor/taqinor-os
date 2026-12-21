@@ -312,8 +312,22 @@ def reviser_pour_la_conception(devis, *, user=None):
     re-liant le calepinage et recomposant la V+1 dans SA transaction
     (:data:`ETUDES_APRES_RECOMPOSITION` : le clonage ne calcule rien, un calcul forcé au commit après
     la re-liaison). La V1 ne perd que ``is_active`` / ``superseded_by`` ; aucun statut écrit (règle #4).
-    :class:`RevisionError` remonte telle quelle."""
+    :class:`RevisionError` remonte telle quelle.
+
+    Lot 69, A8 — le calepinage lié est verrouillé AVANT le devis (même ordre que la génération) : une
+    écriture de conception en cours le tient ⇒ :class:`RevisionError` ``calepinage_occupe`` (409 nommé
+    par l'appelant), jamais l'interblocage qui rendait un 500."""
+    from apps.calepinage.services.liens import verrouiller_calepinage_du_devis
+
+    if not verrouiller_calepinage_du_devis(devis):
+        raise RevisionError(MESSAGE_CALEPINAGE_OCCUPE, code=CODE_CALEPINAGE_OCCUPE)
     return reviser_devis(devis, user=user, etudes=ETUDES_APRES_RECOMPOSITION)
+
+
+CODE_CALEPINAGE_OCCUPE = 'calepinage_occupe'
+MESSAGE_CALEPINAGE_OCCUPE = (
+    "La conception de ce calepinage est en train d'être enregistrée par un calcul en arrière-plan : "
+    "la version suivante du devis n'a pas été créée et rien n'a été écrit. Réessayez dans un instant.")
 
 
 def _hors_transaction():

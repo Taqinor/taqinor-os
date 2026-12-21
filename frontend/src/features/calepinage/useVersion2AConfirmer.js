@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import calepinageApi from '../../api/calepinageApi'
-import { ECRITURE_LENTE } from './delaiReseau'
+import { ECRITURE_LENTE, relireApresEcriture } from './delaiReseau'
 import { refusServeur } from './commun/refusServeur'
 
 /* Lot 69 (fondateur 21/12/2026, D-ACAL-73) — « Mettre à jour le devis » sur un devis ENVOYÉ crée une version 2 ; le devis
@@ -15,6 +15,21 @@ const CODE_APERCU_PERIME = 'apercu_perime'
 export const MESSAGE_APERCU_RELU_VERSION = 'La conception ou le devis a changé depuis l’aperçu : voici ce que la '
   + 'mise à jour changera maintenant.'
 const MESSAGE_APERCU_ILLISIBLE = 'Le détail de la mise à jour n’a pas pu être lu. Rien n’a été écrit : réessayez.'
+export const MESSAGE_VERSION_NON_CONFIRMEE = 'Le serveur n’a pas répondu à temps et la nouvelle version du devis '
+  + 'n’apparaît pas encore. Patientez un instant, puis cliquez de nouveau sur « Créer la version 2 ».'
+
+/* Lot 69 (A3) — la création d'une version dont la réponse n'est pas revenue (délai dépassé, réseau) a pu aboutir : le
+   serveur va au bout. L'écran RELIT l'aperçu servi avant de proposer de réessayer. Le calepinage suit la version créée :
+   l'aperçu relu dit un BROUILLON dont la référence n'est plus celle du devis envoyé remplacé ⇒ la version existe. */
+export function versionCreeeRelue(apercu, annonce) {
+  const remplace = annonce?.remplace?.reference
+  if (!apercu || apercu.statut !== 'brouillon' || !apercu.reference || !remplace) return null
+  if (apercu.reference === remplace) return null
+  const version = annonce?.version ?? null
+  return { version, reference: apercu.reference,
+    message: `La version ${version ?? 'suivante'} du devis (${apercu.reference}) a été créée ; `
+      + `le devis envoyé ${remplace} ne change pas.` }
+}
 
 /** Le corps servi d'un 409 `version_a_confirmer`, ou null quand l'erreur est autre chose. */
 export function donneesVersionAConfirmer(err) {
@@ -59,6 +74,16 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
     return true
   }
 
+  const relireVersionCreee = async (annonce) => relireApresEcriture(async () => {
+    try {
+      const res = await calepinageApi.calepinages.apercuResync(calepinageId,
+        { params: paramsApercu(corpsRef.current), suppressErrorToast: true })
+      return versionCreeeRelue(res?.data, annonce)
+    } catch {
+      return null // la relecture échoue aussi : rien n'est affirmé, le message dit de patienter
+    }
+  }, (creee) => creee != null)
+
   const confirmer = async () => {
     const jeton = etat?.apercu?.jeton
     if (enVol.current || !jeton) return
@@ -77,6 +102,14 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
         await lireApercu(etat.annonce, MESSAGE_APERCU_RELU_VERSION)
       } else if (donneesVersionAConfirmer(err)) {
         await lireApercu(donnees.version_annoncee ?? etat.annonce, MESSAGE_APERCU_RELU_VERSION)
+      } else if (!err?.response) {
+        const creee = await relireVersionCreee(etat.annonce)
+        if (creee) {
+          setEtat({ creee, inchange: false, annonce: etat.annonce, apercu: null, refus: null, enCours: false })
+          onCreee?.({ version_creee: creee })
+        } else {
+          setEtat((avant) => ({ ...avant, enCours: false, refus: MESSAGE_VERSION_NON_CONFIRMEE }))
+        }
       } else {
         // « Déjà remplacé » et tout autre refus : le texte du serveur, en clair, rien d'écrit.
         const lu = err?.response ? refusServeur(err).message : null
