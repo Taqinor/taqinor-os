@@ -421,7 +421,14 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     vi.spyOn(screen.getByTestId('client-aide-geste'), 'getBoundingClientRect').mockReturnValue(boite(80, 16, 241, 32))
     expect(cadrage.margesPx).toEqual({ haut: 112, gauche: 0, droite: 0, bas: 459 })
     expect(screen.queryByTestId('client-repli-2d')).toBeNull()
-    expect(screen.getByTestId('client-ciel').style.background).toContain('var(--cal-lien)') // ACAL1839 — le ciel, aux jetons
+    // Le décor de la maquette (ciel, soleil et halo, collines, arbres) est DERRIÈRE la carte, dans la scène même — pas sur les pièces.
+    const ciel = screen.getByTestId('client-ciel')
+    expect(ciel.parentElement).toBe(document.getElementById('rp9-studio-scene'))
+    expect(ciel.parentElement).not.toBe(screen.getByTestId('client-projet').parentElement)
+    expect(ciel).toHaveAttribute('aria-hidden', 'true')
+    for (const t of ['client-decor-soleil', 'client-decor-sol', 'client-decor-arbre-gauche', 'client-decor-arbre-droit']) {
+      expect(within(ciel).getByTestId(t)).toBeInTheDocument()
+    }
     unmount()
     expect(modePresentation).toHaveBeenLastCalledWith(false)
   })
@@ -959,6 +966,19 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
     rendre({ webgl: false })
     expect(await screen.findByTestId('client-plan')).toBeInTheDocument()
     expect(screen.queryByTestId('client-attente')).toBeNull()
+  })
+
+  it('sans WebGL : le repli 2D garde le ciel et le soleil de la maquette, DERRIÈRE le plan dessus, sans chiffre ni image', async () => {
+    rendre({ webgl: false })
+    const plan = await screen.findByTestId('client-plan')
+    const scene = screen.getByTestId('client-scene')
+    const decor = within(scene).getByTestId('client-ciel')
+    expect(within(decor).getByTestId('client-decor-soleil')).toBeInTheDocument()
+    expect(within(decor).getByTestId('client-decor-arbre-droit')).toBeInTheDocument()
+    expect(scene.firstElementChild).toBe(decor) // premier de la scène (z-index -1 en CSS) : jamais par-dessus le toit
+    expect(decor.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(decor.textContent).toBe('') // du dessin seulement : aucun texte, aucun chiffre
+    expect(decor.querySelector('img, image, [src], [href]')).toBeNull() // SVG en ligne, aucune ressource à charger
   })
 
   it('la carte bleu nuit groupe les chiffres : production en grand + pilule (le mot de l’atelier), panneaux, couverture ; la mention est SOUS la carte', async () => {

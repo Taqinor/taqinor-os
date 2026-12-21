@@ -488,6 +488,55 @@
 .cal-client-attente-colline { fill: color-mix(in srgb, var(--cal-ok) 24%, var(--cal-papier)); }
 .cal-client-attente-maison { fill: color-mix(in srgb, var(--cal-texte-3) 30%, var(--cal-papier)); }
 .cal-client-attente-toit { fill: color-mix(in srgb, var(--cal-refus) 42%, var(--cal-papier)); }
+/* « Montrer au client » — le DÉCOR de la maquette TelephoneClient (client/DecorClient.jsx) derrière le toit : ciel en dégradé,
+   soleil et son halo, collines, arbres. Peint DERRIÈRE la carte 3D (rendue transparente en présentation) et derrière le plan
+   dessus du repli : les scènes qui le portent sont isolées, le décor est à z-index -1. Aucune animation : rien à couper en
+   `prefers-reduced-motion`. Couleurs : jetons `--cal-ciel-*`, `--cal-soleil-*`, `--cal-sol-*`, `--cal-arbre-*` (49-jetons-v2.css). */
+.cal-client-scene,
+.cal-coque[data-presentation='1'] .cal-coque-scene { isolation: isolate; }
+.cal-coque[data-presentation='1'] .cal-coque-scene,
+.cal-coque[data-presentation='1'] .cal-coque-scene .rp9-map-wrap,
+.cal-coque[data-presentation='1'] #rp9-map { background: transparent; }
+.cal-client-decor {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--cal-ciel-haut), var(--cal-ciel-milieu) 62%, var(--cal-ciel-bas));
+}
+/* Le soleil : halo de 164 px sur 390 (jusqu'à 300 px au bureau), disque au centre ; en haut à droite comme sur la maquette. */
+.cal-client-decor-soleil {
+  position: absolute;
+  left: 78%;
+  top: 21%;
+  width: clamp(164px, 42%, 300px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--cal-soleil-coeur) 0, var(--cal-soleil-corps) 28%, var(--cal-soleil-halo) 50%, var(--cal-soleil-halo-fin) 100%);
+}
+.cal-client-decor-soleil i {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 27%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--cal-soleil-disque);
+}
+.cal-client-decor-sol { position: absolute; left: 0; bottom: 0; width: 100%; height: 36%; display: block; }
+.cal-client-decor-colline { fill: var(--cal-colline); }
+.cal-client-decor-sol-haut { stop-color: var(--cal-sol-haut); }
+.cal-client-decor-sol-bas { stop-color: var(--cal-sol-bas); }
+.cal-client-decor-arbre { position: absolute; bottom: 9%; display: block; height: auto; }
+.cal-client-decor-arbre-gauche { left: 3%; width: clamp(76px, 13.7%, 200px); }
+.cal-client-decor-arbre-droit { right: 2%; width: clamp(60px, 9.6%, 140px); }
+.cal-client-decor-arbre-clair { stop-color: var(--cal-arbre-clair); }
+.cal-client-decor-arbre-moyen { stop-color: var(--cal-arbre-moyen); }
+.cal-client-decor-arbre-sombre { stop-color: var(--cal-arbre-sombre); }
+.cal-client-decor-tronc { fill: var(--cal-tronc); }
+.cal-client-decor-ombre { fill: var(--cal-ombre-arbre); }
 .cal-client-puce {
   position: absolute;
   top: 16px;
