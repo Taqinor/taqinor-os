@@ -136,6 +136,21 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(par_id[a_placer_non.pk]['manques'], ['acompte'])
         self.assertTrue(par_id[a_placer_pret.pk]['prete'])
 
+    def test_onglet_materiel_et_fiche_meme_verdict(self):
+        """ACHT1425 — l'onglet Matériel (``approvisionnement_chantier``) rend
+        le verdict de la fiche : sans acompte, pas prêt des deux côtés (même
+        avec un matériel sans manque) ; acompte reçu, prêt des deux côtés."""
+        sans_acompte, _, _ = _chantier(self.company, self.user)
+        _acompte_paye(self.company, self.devis, self.client_)
+        for inst, attendu in ((self.inst, True), (sans_acompte, False)):
+            fiche = self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']
+            r = self.api.get(f'{BASE}{inst.pk}/approvisionnement/')
+            self.assertEqual(r.status_code, 200, r.data)
+            resume = r.data['resume']
+            self.assertEqual(fiche['ok'], attendu, inst.pk)
+            self.assertEqual(resume['pret_a_poser'], fiche['ok'], inst.pk)
+            self.assertEqual('Acompte non reçu' in resume['raisons'], not attendu)
+
     def test_acompte_absent_prochaine_action_demander_acompte(self):
         data = self._detail()
         pret = data['pret_a_poser']
