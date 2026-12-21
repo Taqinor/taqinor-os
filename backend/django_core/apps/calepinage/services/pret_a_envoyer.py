@@ -1158,7 +1158,8 @@ _MOTIFS_UN_SEUL_CHIFFRE = (
     ('marché non', 'info', '', None),
     ('aucune simulation', 'a_regler', 'Lancer la simulation', CIBLE_PRODUCTION),
     ('aucun calepinage', 'a_regler', 'Lancer la simulation', CIBLE_PRODUCTION),
-    ('incomplet', 'a_regler', 'Renseigner les pertes manquantes', CIBLE_PERTES),
+    # « incompl » : le masculin (« résultat incomplet ») ET le féminin (« simulation incomplète »).
+    ('incompl', 'a_regler', 'Renseigner les pertes manquantes', CIBLE_PERTES),
     ('resynchronis', 'a_regler', 'Resynchroniser le devis', CIBLE_DOCUMENTS),
     ('différentes', 'a_regler', 'Resynchroniser le devis', CIBLE_DOCUMENTS),
 )
