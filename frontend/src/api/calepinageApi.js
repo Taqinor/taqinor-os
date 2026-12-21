@@ -225,6 +225,7 @@ const calepinageApi = {
       ...(idempotencyKey ? { headers: { ...config.headers, 'Idempotency-Key': idempotencyKey } } : {}) }),
     // Lot 69 (A3/A7) — créer la version suivante d'un devis dure plus que les 20 s globaux sur une pile chargée : délai
     // long des lectures lourdes (60 s) par défaut, pour CHAQUE écran qui met à jour le devis ; l'appelant peut le surcharger.
+    // parametres-requete: (aucun — `config` est la config axios : délai, toast coupé ; jamais des paramètres de requête)
     syncDevis: (id, corps, config) => api.post(`${pivot(id)}sync-devis/`, corps, { timeout: 60000, ...config }),
 
     ...sorties,
