@@ -113,6 +113,17 @@ describe('ACAL981 — libellé du bâtiment et motif du contour', () => {
     expect(html).toContain('Total Bâtiment 1');
   });
 
+  it('tableau Site : un pan démesuré déjà rangé (gardé) dit qu’il est conservé, jamais « redessinez » ; sa surface reste hors du total', () => {
+    const pans = computePanStats([zone('fou', { vertices: [[0, 0], [10, 0], [10, 6], [0, 6]] })], () => RESULT_OK);
+    const neuf = computeSiteStats(pans, []);
+    expect(neuf.lignes[0].motif).toContain('redessinez');
+    const garde = computeSiteStats(pans, [], undefined, new Set(['fou']));
+    expect(garde.lignes[0].areaM2).toBeNull();
+    expect(garde.lignes[0].motif).toContain('hectares déjà enregistré : conservé tel quel');
+    expect(garde.lignes[0].motif).toContain('toute modification sera refusée');
+    expect(garde.lignes[0].motif).not.toContain('redessinez');
+  });
+
   // Reprise R68 (4ea55a5bd, D-ACAL-232) — un pan dont les sommets sont des mètres lus comme des degrés
   // (≈ 7,4 × 10¹¹ m²) : le tableau Site refuse sa surface en clair, son occupation n'est pas calculée,
   // et le total n'additionne pas l'aire absurde ; un vrai grand toit (≈ 4 800 m²) s'affiche comme avant.

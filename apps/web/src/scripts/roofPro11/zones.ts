@@ -35,6 +35,7 @@ import {
   redimensionnerRectangle,
 } from './snap';
 import { memoriserSensDuPan } from './orientationDocument'; // lot 21
+import { panDejaRange } from './epingleSite'; // lot 69 — un pan démesuré déjà rangé est gardé
 import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
 // CHAQUE pan. `moduleSelect.ts` est PUR (aucun DOM) : c'est ici, dans le panneau du pan, que
@@ -704,7 +705,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // est réellement posé (le module par défaut tant que rien n'est choisi, « plusieurs
     // modèles » dès que les pans divergent).
     syncModulePicker(stats.modules);
-    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose))); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
+    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose, undefined, new Set(ctx.areas.filter((a) => panDejaRange(ctx.documentRelu, a.id === ctx.activeAreaId ? { id: a.id, vertices: ctx.vertices } : a)).map((a) => a.id))))); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
   }
 
   /** Rend le tableau CAL84 : une ligne par pan, colonnes toutes calculées. */
@@ -1378,6 +1379,12 @@ export const EXCLUSION_NATURES: readonly { id: ExclusionNature; label: string; n
   { id: 'RESERVEE', label: 'Réservée', note: 'retirée du posable, chiffrée à part' },
   { id: 'PREFEREE', label: 'Préférée', note: 'ne change jamais le compte' },
 ];
+
+/** ACAL2152 — le titre d'une zone à l'écran : son repère puis sa nature en minuscules (« Bande technique — interdite »). */
+export function titreZone(z: { label?: string; nature: ExclusionNature }): string {
+  const nature = (EXCLUSION_NATURES.find((n) => n.id === z.nature)?.label ?? z.nature).toLowerCase();
+  return z.label ? `${z.label} — ${nature}` : nature;
+}
 
 /** Code couleur DISTINCT de celui des obstacles (`#ff6b6b`) : une zone n'est pas un
  *  obstacle physique, on ne doit pas les confondre à l'œil. */

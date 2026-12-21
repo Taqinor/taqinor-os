@@ -73,7 +73,7 @@ import {
   alleeCirculation,
   couloirDepuisAxe,
   deplacerAllee,
-  exclusionColor,
+  exclusionColor, titreZone,
   exclusionZoneFromDrag,
   exclusionZoneRing,
   largeurAlleeDepuisReglages,
@@ -966,7 +966,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
             properties: {
               id: z.id,
               color: exclusionColor(z.nature),
-              title: z.label ? `${z.label} — ${z.nature}` : z.nature,
+              title: titreZone(z),
             },
           };
         })
