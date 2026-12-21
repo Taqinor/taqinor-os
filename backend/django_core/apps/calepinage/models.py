@@ -571,7 +571,7 @@ class PhotoSite(TenantModel):
         erreurs = {}
         if self.prise_le is None:
             erreurs['prise_le'] = (
-                "La date de prise de vue est obligatoire : elle est SAISIE, "
+                "La date de prise de vue est obligatoire : elle est saisie, "
                 "jamais déduite de la date d'import."
             )
         elif self.prise_le > timezone.localdate():
@@ -690,7 +690,7 @@ class ReleveTerrain(TenantModel):
         erreurs = {}
         if self.releve_le is None:
             erreurs['releve_le'] = (
-                "La date du relevé est obligatoire : elle est SAISIE, jamais "
+                "La date du relevé est obligatoire : elle est saisie, jamais "
                 "déduite de la date d'envoi."
             )
         elif self.releve_le > timezone.localdate():
@@ -1216,7 +1216,7 @@ class GabaritDossierReglementaire(TenantModel):
             self.pays = pays
         if not (self.intitule or '').strip():
             erreurs['intitule'] = (
-                "L'intitulé du dossier est obligatoire : il est PORTÉ par le "
+                "L'intitulé du dossier est obligatoire : il est porté par le "
                 "gabarit de la société, jamais inventé par l'ERP."
             )
         erreur_pieces = self._erreur_pieces()
@@ -1267,7 +1267,7 @@ class GabaritDossierReglementaire(TenantModel):
                         "que le gabarit déposé le nomme.")
             if not self._texte_plein(piece.get('source_reference')):
                 return (
-                    f"La pièce « {code} » doit porter sa SOURCE (référence "
+                    f"La pièce « {code} » doit porter sa source (référence "
                     "CERFA, notice Consuel, documentation Enedis, texte "
                     "marocain…) : aucune liste de pièces n'est reproduite de "
                     "mémoire."
@@ -1510,12 +1510,12 @@ class PoseReelle(TenantModel):
         erreurs = {}
         if not (self.pan or '').strip():
             erreurs['pan'] = (
-                "Le pan est obligatoire : un compte posé qui ne dit pas SUR "
-                "QUEL PAN il porte ne se compare à rien."
+                "Le pan est obligatoire : un compte posé qui ne dit pas sur "
+                "quel pan il porte ne se compare à rien."
             )
         if self.releve_le is None:
             erreurs['releve_le'] = (
-                "La date du relevé est obligatoire : elle est SAISIE, jamais "
+                "La date du relevé est obligatoire : elle est saisie, jamais "
                 "déduite de la date de synchronisation."
             )
         elif self.releve_le > timezone.localdate():
