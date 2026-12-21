@@ -176,12 +176,34 @@ def frise(inst):
     return etapes, ici + 1
 
 
+def _plus_recente(interventions):
+    return max(interventions, key=lambda i: (i.date_prevue is not None,
+                                             i.date_prevue or 0, i.pk))
+
+
+def equipe_du_chantier(inst):
+    """ACHT1423 — LA définition de l'équipe de pose d'un chantier (carte de la
+    liste et entête de la fiche la lisent toutes deux) : l'équipe de
+    l'intervention de pose retenue par ``date_de_pose`` ; à défaut, de la
+    dernière intervention de pose portant une équipe ; à défaut, de la
+    dernière intervention (tout type) portant une équipe. Objet ``Equipe`` ou
+    ``None``. Lit les interventions préchargées (aucune requête de plus)."""
+    pose = intervention_de_pose(inst)
+    if pose is not None and pose.equipe_ref_id:
+        return pose.equipe_ref
+    avec = [i for i in inst.interventions.all()
+            if i.equipe_ref_id and not getattr(i, 'annulee', False)]
+    poses = [i for i in avec if i.type_intervention == 'pose']
+    retenues = poses or avec
+    return _plus_recente(retenues).equipe_ref if retenues else None
+
+
 def equipe_pose(inst):
     """``{equipe_nom, date_debut, date_fin}`` de la pose planifiée, ``None``
     tant que ni intervention de pose ni date de pose n'existe."""
-    pose = intervention_de_pose(inst)
     debut = date_de_pose(inst)
-    nom = _texte(pose.equipe_ref.nom) if pose and pose.equipe_ref_id else None
+    equipe = equipe_du_chantier(inst)
+    nom = _texte(equipe.nom) if equipe is not None else None
     if debut is None and nom is None:
         return None
     fin = inst.date_pose_fin_prevue

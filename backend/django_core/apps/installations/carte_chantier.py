@@ -41,16 +41,13 @@ def initiale_equipe(nom):
 
 
 def _equipe_du_chantier(chantier):
-    """Équipe de l'intervention la plus récente (``date_prevue``) qui en a
-    une ; ``(None, None)`` sans équipe affectée (le front écrit « équipe à
+    """``(nom, initiale)`` de l'équipe de pose du chantier : ACHT1423, la même
+    règle que l'entête de la fiche (``entete_chantier.equipe_du_chantier``) ;
+    ``(None, None)`` sans équipe affectée (le front écrit « équipe à
     choisir »)."""
-    avec = [i for i in chantier.interventions.all()
-            if i.equipe_ref_id and not getattr(i, 'annulee', False)]
-    if not avec:
-        return None, None
-    derniere = max(avec, key=lambda i: (i.date_prevue is not None,
-                                        i.date_prevue or 0, i.pk))
-    nom = (derniere.equipe_ref.nom or '').strip()
+    from .entete_chantier import equipe_du_chantier
+    equipe = equipe_du_chantier(chantier)
+    nom = (equipe.nom or '').strip() if equipe is not None else ''
     return (nom or None), initiale_equipe(nom)
 
 
