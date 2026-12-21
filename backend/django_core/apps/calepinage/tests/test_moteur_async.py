@@ -577,6 +577,33 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
         self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], par_l_enregistrement)
         self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)
 
+    def test_lot70_prix_manquant_ne_bloque_pas_la_production(self):
+        """Lot 70 (parcours commerciale) — le marché refuse AVANT de simuler la pose (prix C&I à renseigner) :
+        la simulation aboutit quand même, même hash et même production que le chemin sain, et le prix
+        manquant est dit à part (``conception_refusee``), jamais en échec du calcul."""
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        self._enregistrer_puis_executer_la_file()
+        self.calepinage.refresh_from_db()
+        sain = self.calepinage.resultat[CLE_SIMULATION]['hash_entree']
+        production = self.calepinage.resultat['production']['total']['p50_kwh']
+
+        def prix_a_renseigner(*_args, **_options):  # sans ``_base_de_la_pose`` : la pose n'est jamais lue
+            raise AutoDevisError('Prix à renseigner avant un devis automatique C&I : Pose des modules.')
+
+        self.calepinage.resultat = {}
+        self.calepinage.save(update_fields=['resultat'])
+        job, charge = self._cliquer_simuler(mock.patch.object(moteur, '_residentiel', prix_a_renseigner),
+                                            mock.patch.object(moteur, '_ci', prix_a_renseigner))
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        self.assertIn('Prix à renseigner', charge['resultat']['conception_refusee']['motif'])
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], sain)
+        self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)
+        self.assertEqual(sain, self._hash_servi())
+
     def test_lot42_reenregistrer_la_meme_pose_ne_perime_pas_la_simulation(self):
         """Lot 42 (R42-6) — « Générer le devis » enregistre la pose avant sa demande : renvoyer la MÊME
         pose (jusqu'à l'état d'écran volatil : pan actif, heure du soleil affichée) ne périme pas la
