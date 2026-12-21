@@ -332,6 +332,88 @@ class SyntheseChantiersTests(TestCase):
         terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
         self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
+    def test_manque_dit_sans_droit_de_commander_avec_le_conflit(self):
+        """Lot 2, cohérence 4 — Riad Fassi (2 articles manquent, Équipe Hamza
+        prise ailleurs le même jour) n'était pas dans « À régler maintenant »
+        pour qui n'a pas ``achats_commander`` : la ligne est dite, sans
+        bouton, et le conflit d'équipe (règle du planning) est dans le détail."""
+        from types import SimpleNamespace as NS
+
+        from apps.installations import synthese_chantiers as sc
+        fassi = NS(pk=81, reference='CH-FASSI', client=None, site_ville='Fès',
+                   statut=Installation.Statut.PLANIFIE)
+        jour_pose = self.jour + timedelta(days=2)
+        hamza = NS(nom='Équipe Hamza')
+        poses = [NS(installation_id=pk, equipe_ref_id=7, equipe_ref=hamza,
+                    type_intervention='pose', date_prevue=jour_pose) for pk in (81, 90)]
+        donnees = {'retards': [], '_manquants': [fassi]}
+        for peut in (False, True):
+            lignes = sc._a_regler(donnees, [fassi], {81: {'manques': 2}}, peut, self.jour, poses)
+            self.assertEqual(len(lignes), 1)
+            self.assertEqual(lignes[0]['genre'], 'manque')
+            self.assertEqual(lignes[0]['detail'],
+                             "2 articles manquent, et l'Équipe Hamza est déjà prise "
+                             f"{sc._JOURS[jour_pose.weekday()].lower()}.")
+            self.assertEqual(lignes[0]['geste'], 'commander_manques' if peut else None)
+            self.assertEqual(bool(lignes[0]['bouton']), peut)
+        # Une seule pose de l'équipe ce jour-là : pas de conflit inventé.
+        seule = sc._a_regler(donnees, [fassi], {81: {'manques': 1}}, False, self.jour, poses[:1])
+        self.assertEqual(seule[0]['detail'], '1 article manque.')
+
+    def test_carte_terrain_memes_chiffres_que_ma_journee(self):
+        """Lot 2, cohérence 5 — la carte « sur le terrain » servait
+        ``checklist``/``photos``/``series`` à ``null`` quand « Ma journée »
+        les donne pour la même intervention : une seule fonction
+        (``journee_terrain.calculer_arrets``), en lot, requêtes constantes."""
+        from apps.installations.journee_terrain import calculer_arrets
+        from apps.installations.models import ChantierChecklistItem, Equipe, Intervention
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Usine')
+
+        def pose_du_jour():
+            inst = self._chantier(statut=Installation.Statut.EN_COURS,
+                                  date_pose_prevue=self.jour)
+            for n, fait in enumerate((True, False, False)):
+                ChantierChecklistItem.objects.create(
+                    company=self.company, installation=inst, cle=f'c{n}',
+                    libelle=f'Point {n}', ordre=n, fait=fait)
+            return Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=self.jour, equipe_ref=equipe, statut='sur_site')
+        iv = pose_du_jour()
+        self._get('aujourdhui')  # caches (type de contenu) chauds avant la mesure
+        with CaptureQueriesContext(connection) as un:
+            terrain = self._get('aujourdhui')['sur_le_terrain'][0]
+        arret = calculer_arrets(self.company, [Intervention.objects.select_related(
+            'installation').get(pk=iv.pk)])[iv.pk]
+        self.assertEqual(terrain['checklist'], {'faits': 1, 'total': 3})
+        self.assertEqual(terrain['checklist'], arret['checklist'])
+        self.assertEqual(terrain['photos'], arret['bilan_du_jour']['photos'])
+        self.assertEqual(terrain['photos'], 0)
+        self.assertIsNone(terrain['series'])  # aucune série attendue : non mesuré
+        for _ in range(4):
+            pose_du_jour()
+        with CaptureQueriesContext(connection) as cinq:
+            self.assertEqual(len(self._get('aujourdhui')['sur_le_terrain']), 5)
+        self.assertEqual(len(cinq), len(un))
+
+    def test_prets_a_poser_jamais_un_chantier_deja_en_cours(self):
+        """Lot 2, cohérence 2 — Usine et Al Kasbah, déjà sur le toit, étaient
+        comptés « prêts à poser » : seuls les chantiers pas encore commencés
+        (``selectors_lot.statuts_avant_pose``, la liste de « À placer »)
+        entrent, même préparation complète."""
+        from unittest import mock
+        planifie = self._chantier(date_pose_prevue=self.jour)
+        self._chantier(statut=Installation.Statut.EN_COURS, date_pose_prevue=self.jour)
+
+        def toutes_pretes(chantiers, _user):
+            return {c.pk: {'pret_a_poser': {'ok': True}} for c in chantiers}
+        with mock.patch('apps.installations.prochaine_action.preparations_chantiers',
+                        side_effect=toutes_pretes):
+            data = self._get('synthese')
+        self.assertEqual([c['installation_id'] for c in data['prets_a_poser']['chantiers']],
+                         [planifie.pk])
+        self.assertEqual(data['filtres']['prets_a_poser'], 1)
+
 
 class AEncaisserParTrancheTests(TestCase):
     """CRITIQUE I1 — le montant d'une tranche due est celui de SON échéance

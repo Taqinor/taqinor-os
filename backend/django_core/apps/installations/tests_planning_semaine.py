@@ -193,6 +193,31 @@ class PlanningSemaineTests(TestCase):
         ligne = next(x for x in r.data['equipes'] if x['equipe_id'] is None)
         self.assertFalse(any(c['conflit'] for c in ligne['jours'][0]['cartes']))
 
+    def test_chantier_date_sans_intervention_dans_la_grille(self):
+        """Lot 2, cohérence 3 — Villa Idrissi (Planifié, ``date_pose_prevue``
+        posée par le passage à « Planifié », aucune intervention de pose)
+        n'était ni dans la grille ni dans « À placer ». Il est servi dans la
+        ligne « Sans équipe », sans intervention ni « jour N sur M » inventés."""
+        jour = LUNDI + datetime.timedelta(days=2)
+        idrissi = self._chantier('Idrissi', statut=Installation.Statut.PLANIFIE, date_pose_prevue=jour)
+        self._chantier('Plus tard', statut=Installation.Statut.PLANIFIE,
+                       date_pose_prevue=LUNDI + datetime.timedelta(days=9))
+        # La pose datée par une intervention garde sa seule carte (pas de doublon).
+        couvert = self._chantier('Couvert', statut=Installation.Statut.PLANIFIE, date_pose_prevue=LUNDI)
+        self._interv(couvert, LUNDI + datetime.timedelta(days=1))
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne = next(x for x in r.data['equipes'] if x['equipe_id'] is None and x['technicien_id'] is None)
+        cartes = [(j['date'], c['installation_id'], c['intervention_id'], c['jour_rang'], c['conflit'])
+                  for j in ligne['jours'] for c in j['cartes']]
+        self.assertEqual(cartes, [(jour.isoformat(), idrissi.id, None, None, False)])
+        self.assertNotIn(idrissi.id, [x['installation_id'] for x in r.data['a_placer']])
+        sans = next(x for x in r.data['charge'] if x['equipe_id'] is None and x['technicien_id'] is None)
+        self.assertEqual((sans['nb_cartes'], sans['jours_occupes'], sans['jours_en_double']), (1, 1, []))
+        hamza = [c['installation_id'] for x in r.data['equipes'] if x['equipe_id'] == self.equipe.id
+                 for j in x['jours'] for c in j['cartes']]
+        self.assertEqual(hamza, [couvert.id])
+
     def test_pose_d_un_technicien_sans_equipe_rangee_sous_son_nom(self):
         """ACHT1430 — ni « Sans équipe » ni l'identifiant de connexion : le
         nom (à défaut le courriel) du technicien."""
