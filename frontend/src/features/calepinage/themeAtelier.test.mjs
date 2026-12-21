@@ -2057,3 +2057,15 @@ test('ACAL1286 : la mention du jeu de réglages est à 12 px (la taille de la li
   assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-jeu-reglages')['font-size'], '0.75rem')
   assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-status')['font-size'], '0.75rem')
 })
+
+// ACAL1833 — « Années basses » de l'état incomplet : à la hauteur de son contenu et centré (plus de vide de 130 px) ; la place
+// restante va à la carte « Pour un résultat complet ». L'état complet n'est pas touché : aucune règle `.cal-res-carte` ne prend `flex: 1`.
+test('ACAL1833 : le bloc « Années basses » incomplet prend la hauteur de son contenu, centré', () => {
+  const regle = (sel) => regles(feuille('calepinage/54-etape-resultats.css')).find((r) => r.sel === sel)?.corps ?? ''
+  const bloc = regle('.cal-resinc-absent-annees')
+  assert.match(bloc, /flex: none;/)
+  assert.match(bloc, /align-items: center;/)
+  assert.doesNotMatch(bloc, /stretch/)
+  assert.match(regle(".cal-resinc-colonne > [data-testid='acal700-liste']"), /flex: 1;/)
+  assert.doesNotMatch(regle('.cal-res-carte'), /flex: 1/)
+})

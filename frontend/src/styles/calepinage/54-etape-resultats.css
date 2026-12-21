@@ -257,8 +257,9 @@
 .cal-resinc-jauge-piste { stroke: var(--cal-surface-2); }
 .cal-resinc-jauge-trait { stroke: var(--cal-filet-fort); }
 .cal-resinc-jauge-tiret { fill: var(--cal-texte-3); font-family: var(--cal-police-chiffres); }
-.cal-resinc-absent-annees { flex-direction: row-reverse; align-items: stretch; gap: 28px; padding: 22px 26px; }
+.cal-resinc-absent-annees { flex: none; flex-direction: row-reverse; align-items: center; gap: 28px; padding: 22px 26px; }
 .cal-resinc-absent-annees .cal-resinc-absent-texte { flex: none; width: 270px; justify-content: center; gap: 8px; }
+.cal-resinc-colonne > [data-testid='acal700-liste'] { flex: 1; }
 .cal-resinc-absent-annees .cal-resinc-absent-tete { justify-content: flex-start; }
 .cal-resinc-hachures { flex: 1; display: flex; align-items: flex-end; align-self: center; gap: 10px; padding: 0 4px; height: 170px; }
 .cal-resinc-hachures > span { flex: 1; border-radius: 6px;
