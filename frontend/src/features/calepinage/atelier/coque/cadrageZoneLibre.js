@@ -132,13 +132,21 @@ function piecesSurCarte(racine, carte, marges, pastilleSurBarre = false, barreCo
 }
 
 /** Cadre le toit au-dessus des pièces du bas (`basPx`, lu par le moteur) ; les quatre marges partent aussi en
-    `margesPx` pour centrer dans la zone libre (demande croisée au moteur de dessin, `cadrageToit.ts`). */
+    `margesPx` pour centrer dans la zone libre (demande croisée au moteur de dessin, `cadrageToit.ts`).
+    Rejeu 52 (390 × 664, retour de « Montrer au client », « Invalid LngLat object: (NaN, NaN) ») — le moteur re-pose le cadrage
+    au `idle` suivant : avec des marges FIGÉES, mesurées sur une carte plus haute puis bornées à 60 % chacune de la carte
+    raccourcie, la zone libre du volume (caméra inclinée) devenait négative et le zoom NaN. `margesPx` est donc LUE (comme
+    celle de la vue client, HabillageClient.jsx::cadrageClient) : chaque pose relit les pièces à son instant, et la zone libre
+    y est celle de `margesCouvertes` (au moins ZONE_LIBRE_MIN_PX). */
 export function cadrerDansZoneLibre(builder) {
   if (typeof builder?.cadrerToit !== 'function') return false
   builder.fournirMesureMarges?.(() => margesCouvertes()) // ACAL2068 — la fermeture du contour re-mesure les pièces posées sur la carte à CET instant
   const marges = margesCouvertes()
   const couvre = marges.haut + marges.gauche + marges.droite + marges.bas > 0
-  return builder.cadrerToit({ zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: marges.bas, ...(couvre ? { margesPx: marges } : {}) })
+  const options = { zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: marges.bas }
+  // Un accesseur, pas une valeur : un `...{ get margesPx() }` le figerait à l'appel (la décomposition lit l'accesseur).
+  if (couvre) Object.defineProperty(options, 'margesPx', { get: () => margesCouvertes(), enumerable: true })
+  return builder.cadrerToit(options)
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
