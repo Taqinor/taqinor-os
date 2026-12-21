@@ -650,7 +650,7 @@ describe('CalepinageNouveau — carte « déjà un calepinage » et pied d’act
     expect(suit(champLead, carte)).toBe(true)
     expect(suit(carte, screen.getByLabelText(/Nom du calepinage/))).toBe(true)
     expect(suit(carte, screen.getByLabelText(/Partir d’un modèle/))).toBe(true)
-    const pied = screen.getByTestId('cal-nouveau-actions')
+    const pied = document.querySelector('.cal-nouveau-actions')
     expect(suit(screen.getByLabelText(/Jeu de réglages société/), pied)).toBe(true)
     expect(pied.lastElementChild).toBe(screen.getByRole('button', { name: 'Annuler' }))
     // « Ouvrir l’existant » est dans le pied (collé en bas sur téléphone), la carte ne porte que le message.
@@ -662,6 +662,6 @@ describe('CalepinageNouveau — carte « déjà un calepinage » et pied d’act
     rendre()
     await choisirDansCombobox('Lead rattaché au calepinage', 'Lead d’essai')
     expect(screen.queryByTestId('cal-nouveau-existant')).toBeNull()
-    expect(screen.getByTestId('cal-nouveau-actions')).toContainElement(screen.getByRole('button', { name: /Créer le calepinage/ }))
+    expect(document.querySelector('.cal-nouveau-actions')).toContainElement(screen.getByRole('button', { name: /Créer le calepinage/ }))
   })
 })

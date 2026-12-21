@@ -584,7 +584,7 @@ export default function CalepinageNouveau() {
 
       {/* Lot 70 — pied d'action : sous 640 px il reste collé au bas de la zone qui défile (règle en fin de
           56-coque-responsive.css) ; le contenu défile au-dessus sans être masqué. */}
-      <div className="cal-nouveau-actions flex gap-2" data-testid="cal-nouveau-actions">
+      <div className="cal-nouveau-actions flex gap-2">
         {existant && surLead ? (
           <Button type="button" onClick={() => navigate(`/calepinage/${existant.id}`)}
             data-testid="cal-nouveau-ouvrir-existant">
