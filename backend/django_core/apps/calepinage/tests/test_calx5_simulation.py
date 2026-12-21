@@ -2427,6 +2427,47 @@ class PosePourMoteurTest(TestCase):
                 self.assertEqual(entrees[0].get('onduleur_produit') or None, onduleur_impose)
                 self.assertEqual(set(note), {'module', 'onduleur'})
 
+    def test_lot69_onduleur_propose_l_empreinte_rangee_est_celle_de_get_resultat(self):
+        """Lot 69 (cœur de la correction) — onduleur seulement PROPOSÉ (2 dans la conception du moteur, 7
+        pris par le devis) : la simulation du moteur range l'empreinte d'entrée de l'onduleur 7, celle
+        que ``GET resultat/`` recalcule (``construire_contexte``). Résolution RÉELLE du matériel
+        (``electrique.resoudre_materiel``, ``equipements.materiel_retenu``) ; seuls le catalogue, la
+        conception rangée et ``onduleur_du_devis`` sont des doublures."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import electrique
+        from apps.calepinage.services.pose_pour_moteur import simuler_pose
+
+        from .acal_livrables_helpers import _reglages_du_cas
+
+        lus = []
+
+        def produit(_societe, identifiant):
+            lus.append(identifiant)
+            return SimpleNamespace(pk=identifiant, sku=None)
+
+        def fiche(produit_lu):
+            return dict(MODULE if produit_lu.pk == 1 else ONDULEUR)
+
+        conception = {'produits': {'module': 1, 'onduleur': 2}, 'nombre_onduleurs': None, 'longueur': None,
+                      'avertissements': (), 'sans_fiche': ()}
+        with mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=_reglages_du_cas), \
+                mock.patch('apps.stock.selectors.get_produit_scoped', side_effect=produit), \
+                mock.patch('apps.stock.selectors.specs_for_produit', side_effect=fiche), \
+                mock.patch.object(electrique, '_designation', side_effect=lambda p: 'Produit %s' % p.pk), \
+                mock.patch.object(electrique, 'famille_de_l_onduleur', return_value=''), \
+                mock.patch('apps.calepinage.services.equipements.materiel_de_la_conception',
+                           return_value=conception), \
+                mock.patch('apps.calepinage.services.devis_apercu.onduleur_du_devis', return_value=7), \
+                mock.patch('apps.calepinage.services.pose_pour_moteur.onduleur_du_devis', return_value=7):
+            sortie = simuler_pose(self.calepinage, materiel={'module': 1, 'onduleur': 2}, client=_ClientRejoue())
+            relu = service.construire_contexte(self.calepinage)[1]['hash_entree']
+        self.assertTrue(sortie['complete'])
+        self.assertIn(7, lus)
+        self.assertNotIn(2, lus)
+        self.assertTrue(sortie['hash_entree'])
+        self.assertEqual(sortie['hash_entree'], relu)
+
     def test_pose_incomplete_manque_nomme_aucune_simulation(self):
         from apps.calepinage.services import pose_pour_moteur
 
