@@ -512,6 +512,9 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     # ACAL1237 — la base de production que le BROUILLON imprime, lue AVANT la bascule.
     from apps.ventes.horaire.productible_pose import CLE_BASE_ENVOI, base_a_ranger_a_l_envoi
     base_envoi = base_a_ranger_a_l_envoi(devis)
+    # ACAL2148 (D-ACAL-311) — le bilan batterie du calepinage que le brouillon imprime.
+    from apps.ventes.horaire.batterie_servie import CLE_BATTERIE_ENVOI, bilan_a_ranger_a_l_envoi
+    batterie_envoi = bilan_a_ranger_a_l_envoi(devis)
     champs = ['date_envoi']
     if statut is not None:
         devis.statut = statut
@@ -521,6 +524,9 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     if base_envoi or CLE_BASE_ENVOI in (devis.etude_params or {}):  # une clé héritée sans base : retirée
         from apps.ventes.domain.etude_schema import ENVOI, ecrire
         ecrire(devis, proprietaire=ENVOI, **{CLE_BASE_ENVOI: base_envoi})
+    if batterie_envoi or CLE_BATTERIE_ENVOI in (devis.etude_params or {}):
+        from apps.ventes.domain.etude_schema import ENVOI, ecrire
+        ecrire(devis, proprietaire=ENVOI, **{CLE_BATTERIE_ENVOI: batterie_envoi})
     # QX23be — fige la marge interne au moment de l'envoi (manager-only).
     refresh_marge_snapshot(devis)
     # QJR668 — fige les clauses/CGV de l'affaire au moment de l'envoi.
