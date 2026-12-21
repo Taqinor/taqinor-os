@@ -183,3 +183,12 @@ Aucune n'a été dite par le fondateur ; détail et options : `docs/audits/decis
 - D-ACAL-306 : la limite passe à 7 tailles de texte à l'étape Toit (valeur de la maquette v2).
 - D-ACAL-307 : niveau 15 FAIT en production le 20/12 : 147 devis montés (142 expirés, 5 envoyés) ; 15 écartés (14 signés, 1 sans onduleur) ; retour possible par `acal_dryrun_niveau_15_seul --retour-arriere`.
 - D-ACAL-308 : « Réviser » ne coupe plus le lien du client : devis envoyé lisible, sans signature, jusqu'à l'envoi de la version 2.
+
+## 21/12/2026 : campagne L5 ARRÊTÉE au lot 68 (Reda, 20/12) ; six réponses de Reda (à construire, rien n'est construit)
+- État : lots 28 à 68 fusionnés (lot 68 = PR #1713) ; 1 497 tâches cochées sur 1 624 ; ce qui reste ouvert (≈ 80 points) est listé par les sessions dans `docs/audits/acceptation/ACAL/traces/2026-12-20-cloud*/` (RESTE-OUVERT.md, restes-ouverts-session-cloud.md, devis.md, courtes.md, panneaux.md, toit.md).
+- Coefficient de chaleur : sans coefficient de température sur la fiche du panneau, la simulation se dit INCOMPLÈTE (aucun coefficient supposé). Le code existe (commit cfcb0828b6, branche lot67/chaleur), retiré du lot 68 parce qu'il change les références calx196 et build_quote_data : le remettre et recapturer ces références.
+- Deux productions vues par le client (pertes de la société incomplètes) : on garde CELLE DU RAPPORT D'ÉTUDE partout, le devis la reprend. Change des chiffres : liste des devis touchés montrée à Reda d'abord.
+- Option « avec batterie » : UN SEUL calcul, la simulation que lit le calepinage ; le moteur du devis ne simule plus de son côté. Change des chiffres : liste des devis touchés montrée d'abord.
+- Panneau et onduleur incompatibles : la génération du devis est REFUSÉE, l'écran dit pourquoi et quel champ ; le Directeur passe outre (`core/passe_outre.py`, ligne au journal).
+- Colonne de l'étape Documents : elle GARDE 700 px (écart à la maquette accepté).
+- « Mettre à jour le devis » depuis le calepinage sur un devis déjà envoyé (D-ACAL-73) : CRÉE UNE VERSION 2, le devis envoyé ne bouge pas.
