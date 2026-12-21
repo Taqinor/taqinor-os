@@ -604,10 +604,11 @@ describe('CalepinageList — maquette Liste', () => {
     document.head.appendChild(feuille)
     try {
       const pied = carte.querySelector('.cliste-pied')
-      expect(getComputedStyle(pied).flexWrap).toBe('nowrap')
+      // Lot 69 — la date ne se coupe jamais (« … ») : le pied passe à la ligne, la date garde sa largeur entière.
+      expect(getComputedStyle(pied).flexWrap).toBe('wrap')
       const [date] = pied.children
-      expect(getComputedStyle(date).minWidth).toBe('0px')
-      expect(getComputedStyle(date).textOverflow).toBe('ellipsis')
+      expect(getComputedStyle(date).flexShrink).toBe('0')
+      expect(getComputedStyle(date).textOverflow).not.toBe('ellipsis')
       expect(getComputedStyle(date).whiteSpace).toBe('nowrap')
       expect(getComputedStyle(within(pied).getByTestId('cal-signal-321')).flexShrink).toBe('0')
       expect(pied.lastElementChild).toBe(screen.getByTestId('cal-responsable-321'))

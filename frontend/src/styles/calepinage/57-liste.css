@@ -83,8 +83,9 @@
 /* L62A-G3-01 — une seule ligne de pied (maquette v2 Liste) : la date cède sa place (points de suspension), jamais le signal
    ni les initiales, qui restent à droite. La grille aligne toutes ses rangées sur la plus haute carte. */
 .cliste-grille { grid-auto-rows: 1fr; }
-.cliste-pied { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; margin-top: auto; padding-top: 10px; font-size: 12px; color: var(--cal-texte-3); }
-.cliste-modifie { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cliste-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: auto; padding-top: 10px; font-size: 12px; color: var(--cal-texte-3); }
+/* Lot 69 — la date se lit en entier (jamais « … ») : c'est le pied qui passe à la ligne (le signal descend sous la date), la date garde sa largeur. */
+.cliste-modifie { flex: none; white-space: nowrap; }
 .cliste-signal {
   display: flex; align-items: center; gap: 5px;
   min-height: 24px; padding: 0 9px; border-radius: 12px; flex: none; white-space: nowrap;
