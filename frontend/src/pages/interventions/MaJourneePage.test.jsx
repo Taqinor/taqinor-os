@@ -467,6 +467,13 @@ describe('MaJourneePage (ACHT1341)', () => {
       .toHaveTextContent(`${ckJour.faits} / ${ckJour.total}`)
     const ensuite = screen.getByRole('region', { name: 'Ensuite' })
     expect(within(ensuite).getByText(new RegExp(data.demain.client_nom))).toBeInTheDocument()
+    // ACHT1342 — « jour 2 sur 4 » (arrêt) et « jour 3 sur 4 » (demain) : rang servi.
+    expect(maintenant).toHaveTextContent('pose, jour 2 sur 4')
+    expect(ensuite).toHaveTextContent('Usine Atlas Plast, jour 3 sur 4')
+    // ACHT1342 — heure de départ servie => affichée ; null (cas réel) => pas de ligne.
+    expect(ensuite).toHaveTextContent('Départ du dépôt à 07:30')
+    // ACHT1342 — « Voir la liste » mène à la route Matériel déjà ouverte au technicien.
+    expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
     // ACHT1342 — « 60 panneaux 550 Wc, 4 rails de fixation » (pluriel français).
     const [a, b] = data.demain.a_charger
     expect([a.designation, b.designation]).toEqual(['Panneau 550 Wc', 'Rail de fixation'])
@@ -629,6 +636,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     const maintenant = screen.getByRole('region', { name: 'Maintenant' })
     expect(within(maintenant).getByText('à renseigner')).toBeInTheDocument()
     expect(within(maintenant).queryByText(/0 \/ 0/)).not.toBeInTheDocument()
+    expect(maintenant).not.toHaveTextContent(/jour \d/) // jour_chantier null : rien d'inventé
     expect(within(screen.getByRole('region', { name: 'Ensuite' }))
       .getByText('Aucune intervention prévue demain')).toBeInTheDocument()
   })

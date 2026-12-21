@@ -127,6 +127,12 @@
   font-family: inherit; font-size: 14px; font-weight: 500; font-style: italic; color: var(--ch-texte-2);
 }
 .chantiers-v2 .ch-journee__petit { display: block; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__ligne--demain .ch-journee__petit { font-size: 14px; font-weight: 400; }
+.chantiers-v2 .ch-journee__ligne--demain .ch-journee__petit strong { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-journee__voir {
+  flex: none; min-height: 44px; display: flex; align-items: center; padding: 0 10px; border-radius: 10px;
+  font-size: 14px; font-weight: 600; color: var(--ch-or-texte); text-decoration: none;
+}
 .chantiers-v2 .ch-journee__charge { display: block; font-size: 15px; font-weight: 600; }
 
 /* « Il me manque du matériel » — bouton secondaire, jamais or. */
