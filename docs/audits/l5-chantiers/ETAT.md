@@ -132,3 +132,15 @@ Session cloud ; quota hebdomadaire illisible. 38 fusions « Pli de la lane » ; 
   signée après régénération puis signature sur place : à vérifier ; test instable
   `frontend/src/features/calepinage/atelier/PoseReelle.test.jsx` (« 1,5 » lu « 1.5 », tombé une fois en file).
 - Pile locale du conteneur : le stockage de fichiers se remplace par `moto_server` (S3 en mémoire, port 9000).
+
+## Lot 2 : reprendre ici (écrit le 21/12/2026 au soir, poste DESKTOP-APTAHF6, branche `dev-l5-chantiers-lot2`)
+- Repères faits : `main` = `5ecbed9cb1` ; les cinq PR du lot 1 fusionnées ; aucune PR ni branche récente d'une autre
+  session sur `apps/installations` ou `frontend/src/features/installations` ; le lot 1 EST en production (serveur sur
+  `5ecbed9cb1`, déployé le 21/12 à 21:16 UTC, journal « OK »).
+- Claims pris : `file:docs/plans/PLAN_AUDIT_CHANTIERS.md`, `app:installations` (bail de 6 h, à renouveler ou reprendre).
+- Poste : 8 cœurs, 15,9 Go dont 6,7 libres, 29 Go de disque libres, Docker Desktop arrêté (à lancer pour la pile).
+- Quota hebdomadaire lu : 96 % (« Weekly · all models »), remise à zéro le 26/12/2026 à 11:00 UTC. La règle d'arrêt est
+  90 % : aucun tour n'a été lancé, aucun code écrit. Rien n'est construit sur cette branche hors cette note.
+- Tâches ouvertes comptées : 53 dans `PLAN_AUDIT_CHANTIERS.md` (dont 10 GATED), plus ACHT1990-1993, 1433, 1434 ailleurs.
+- Prochaine action : tri des tâches ouvertes clause par clause contre le code (un `verificateur-leger`, sonnet), pile de
+  revue, puis l'ordre de `PROMPT-SESSION-SUIVANTE.md` (données, fidélité « Ma journée » d'abord, restes, transverse, final).
