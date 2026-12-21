@@ -135,7 +135,7 @@ def chaines_ecrites_dans(octets):
 class IndicateurAccordeAuFichierTest(SimpleTestCase):
     """Lot 70 (ACAL2154) — ``dxf_porte_les_chaines`` dit ce que le FICHIER contient, avec et sans chaînes,
     pour un module à emprise (attribut) comme pour un module sans emprise (texte). Une seule règle,
-    ``chaine_ecrite``, sert l'écriture du calque et l'indicateur."""
+    ``_chaine_ecrite``, sert l'écriture du calque et l'indicateur."""
 
     def verifier(self, layout):
         calepinage = SimpleNamespace(roof_layout=layout)
