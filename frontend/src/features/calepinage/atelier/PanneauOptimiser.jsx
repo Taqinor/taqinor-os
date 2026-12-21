@@ -82,11 +82,14 @@ function OptimumDuMois({ resultat, mois, onAppliquer }) {
   if (!mois || !duMois || !annee) return null
   const ecart = Number(resultat.ecart_mois_kwh)
   const nom = nomDuMois(mois)
+  /* Lot 69 (point 4a) — un écart qui s'affiche nul (arrondi au kWh) n'a pas de signe : « 0 kWh », jamais « + 0 kWh ». */
+  const arrondi = Math.round(Math.abs(ecart))
+  const signe = arrondi === 0 ? '' : `${ecart >= 0 ? '+' : '−'} `
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="text-sm" data-testid="acal813-mois">
         {poseDite(duMois)} pour {nom}, {poseDite(annee)} pour l’année
-        {Number.isFinite(ecart) ? ` : ${ecart >= 0 ? '+' : '−'} ${formatNumber(Math.abs(ecart), { decimals: 0 })} kWh en ${nom}` : ''}
+        {Number.isFinite(ecart) ? ` : ${signe}${formatNumber(Math.abs(ecart), { decimals: 0 })} kWh en ${nom}` : ''}
       </p>
       {onAppliquer && (
         <Button variant="outline" className="min-h-11" onClick={() => onAppliquer(duMois)} data-testid="acal813-appliquer">
