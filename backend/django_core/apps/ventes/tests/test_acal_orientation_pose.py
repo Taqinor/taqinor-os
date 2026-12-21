@@ -386,6 +386,56 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
                          {'angle_deg': 10, 'source': 'fiche'})
         self.assertEqual(plan({'zones': [toit]}), {'angle_deg': 10, 'source': 'fiche'})
 
+    def test_champ_au_sol_l_etude_electrique_nomme_la_surface_et_son_orientation(self):
+        """ACAL2159 — un champ au sol (``zones=[]``) : l'étude électrique d'un brouillon porte la surface
+        telle que le calepinage la nomme, son azimut et son inclinaison réels, plus « Toiture » 0°/0°.
+        Un devis envoyé, un compte qui diffère des lignes, une surface sans inclinaison : comme avant."""
+        from unittest import mock
+
+        from apps.ventes.electrical_service import groupes_du_devis
+        from core.electrique.types import GroupePan
+
+        sol = {'id': 's1', 'kind': 'sol', 'label': 'Parking', 'moduleWc': 600, 'tiltDeg': 25,
+               'rowAzimuthDeg': 200, 'engine': {'modules': 8}}
+        nord = dict(sol, id='s2', label='Verger', tiltDeg=0, rowAzimuthDeg=0, engine={'modules': 4})
+        toiture = (GroupePan(label='Toiture', nb_modules=12, azimut_deg=0.0, inclinaison_deg=0.0),)
+
+        def groupes(layout, panneaux=12, **devis):
+            devis = dict({'statut': 'brouillon', 'date_envoi': None}, **devis)
+            with mock.patch('apps.ventes.services.cible_depuis_lignes', return_value={'panneaux': panneaux}):
+                return groupes_du_devis(SimpleNamespace(roof_layout=layout, **devis))
+
+        au_sol = {'version': 2, 'zones': [], 'poseSurfaces': [sol, nord]}
+        self.assertEqual(groupes(au_sol), (
+            GroupePan(label='Parking', nb_modules=8, azimut_deg=200.0, inclinaison_deg=25.0),
+            GroupePan(label='Verger', nb_modules=4, azimut_deg=0.0, inclinaison_deg=0.0)))
+        # Même orientation : UN groupe (une seule entrée MPPT), libellés distincts joints dans l'ordre.
+        meme = dict(nord, tiltDeg=25, rowAzimuthDeg=200)
+        self.assertEqual(groupes({'zones': [], 'poseSurfaces': [sol, meme]}), (
+            GroupePan(label='Parking + Verger', nb_modules=12, azimut_deg=200.0, inclinaison_deg=25.0),))
+        self.assertEqual(groupes({'zones': [], 'poseSurfaces': [sol, dict(meme, label='Parking')]})[0].label,
+                         'Parking')
+        # La phrase de la note de calcul nomme la surface et son orientation réelle.
+        from core.electrique.chaines import RepartitionPan
+        from core.electrique.note import note_de_calcul
+        un = groupes({'zones': [], 'poseSurfaces': [sol]}, panneaux=8)
+        entree = SimpleNamespace(module=SimpleNamespace(pmax_wc=600), onduleur=None, nb_modules=8,
+                                 puissance_kwc=4.8, groupes=un)
+        chaines = SimpleNamespace(fenetre=None, longueur_forcee=None, chaines=(), repartitions=(
+            RepartitionPan(pan='Parking', nb_modules=8, longueur_chaine=8, nb_chaines=1, reste=0, mppt=(1,)),))
+        self.assertIn("pan « Parking » (azimut 200°, inclinaison 25°) : 8 modules → 1 chaîne(s) de 8 modules "
+                      "sur l'entrée MPPT 1", note_de_calcul(entree, chaines))
+        self.assertEqual(groupes(au_sol, statut='envoye'), toiture)
+        self.assertEqual(groupes(au_sol, date_envoi='2026-12-01'), toiture)
+        self.assertEqual(groupes(au_sol, panneaux=10)[0].label, 'Toiture')
+        sans_pente = {'zones': [], 'poseSurfaces': [{k: v for k, v in sol.items() if k != 'tiltDeg'}]}
+        self.assertEqual(groupes(sans_pente, panneaux=8)[0].label, 'Toiture')
+        # Un devis de toiture (``_pans_geometry``) ne change pas, surfaces de pose ou non.
+        pans = [{'label': 'Pan 1', 'nb_panneaux': 12, 'azimut_deg': 180, 'inclinaison_deg': 30}]
+        attendu = (GroupePan(label='Pan 1', nb_modules=12, azimut_deg=180.0, inclinaison_deg=30.0),)
+        self.assertEqual(groupes({'_pans_geometry': pans}), attendu)
+        self.assertEqual(groupes(dict(au_sol, _pans_geometry=pans)), attendu)
+
 
 class ZonesEtudeDuDevisTest(TestCase):
     def setUp(self):
