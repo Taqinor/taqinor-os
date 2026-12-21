@@ -260,7 +260,7 @@ class ContratDeLaCarteTest(SimpleTestCase):
 
     def test_chaque_ligne_porte_les_cles_de_la_carte(self):
         for cle, ligne in self._lignes().items():
-            for nom in ('kwc', 'production_kwh_an', 'points_a_regler',
+            for nom in ('kwc', 'production_kwh_an', 'production_nature', 'points_a_regler',
                         'points_a_regler_lu_le', 'points_a_regler_perime',
                         'client_apercu', 'lead'):
                 self.assertIn(nom, ligne, cle)
@@ -449,6 +449,28 @@ class LectureDeLaCarteSansBaseTest(SimpleTestCase):
         self.assertIsNone(lecture_liste.production_annuelle(modifiee))
         self.assertIsNone(lecture_liste.production_annuelle(modifiee))  # relire : identique
 
+    def test_lot69_materiel_change_la_nature_est_dite_et_le_p50_n_est_pas_servi(self):
+        """Lot 69 — sans base : l'en-tête rangé nomme l'empreinte du calcul ; l'empreinte du jour
+        (matériel changé) diffère ⇒ ni P50 ni silence : « simulation_perimee »."""
+        from unittest import mock
+
+        from apps.calepinage.services.lecture_liste import production_annuelle, production_nature
+
+        def ligne():
+            return SimpleNamespace(_liste_p50_texte='10106.4', _liste_modules_simules_texte='8',
+                                   _liste_mesures={'modules': 8}, _liste_hash_simulation='a' * 64)
+
+        cible = 'apps.calepinage.services.electrique.empreinte_simulation_du_jour'
+        with mock.patch(cible, return_value='b' * 64):
+            perimee = ligne()
+            self.assertIsNone(production_annuelle(perimee))
+            self.assertEqual(production_nature(perimee), 'simulation_perimee')
+        with mock.patch(cible, return_value='a' * 64) as jour:
+            fraiche = ligne()
+            self.assertEqual(production_annuelle(fraiche), 10106)
+            self.assertEqual(production_nature(fraiche), 'simulation')
+            self.assertEqual(jour.call_count, 1)  # jugée UNE fois par ligne
+
 
 class CompteursEtCarteDeLaListeTest(BaseApiCalepinage):
     """D07-L6 — « compteurs_statut » et les deux chiffres de la carte (test à base : non lancé)."""
@@ -489,7 +511,12 @@ class PoseModifieeApresSimulationTest(BaseApiCalepinage):
     """ACAL2070 — la liste ne sert jamais le P50 d'une pose modifiée après la simulation."""
 
     def _production(self, calepinage):
-        reponse = self.api.get(URL, {'page_size': 50})
+        from unittest import mock
+
+        # Ces essais jugent la POSE : le jugement du matériel (lot 69) a ses propres essais
+        # (``test_api_liste.py::ProductionPerimeeParLeMaterielTest``), il est tenu pour frais ici.
+        with mock.patch('apps.calepinage.services.lecture_liste._simulation_a_jour', return_value=True):
+            reponse = self.api.get(URL, {'page_size': 50})
         self.assertEqual(reponse.status_code, 200, reponse.data)
         return next(ligne for ligne in self._lignes(reponse)
                     if ligne['id'] == calepinage.pk)['production_kwh_an']

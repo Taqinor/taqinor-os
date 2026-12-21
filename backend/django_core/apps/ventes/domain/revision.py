@@ -195,6 +195,11 @@ ETUDES_APRES_RECOMPOSITION = 'apres_recomposition'
 #: lui-même les études, forcées, après son commit ; le clonage calcule comme
 #: hier. Aucun calcul au commit ici quand un calepinage est à re-lier.
 ETUDES_PAR_L_APPELANT = 'par_l_appelant'
+#: Lot 69 (version2-duree) — « Mettre à jour le devis » du calepinage sur un devis ENVOYÉ : l'appelant
+#: re-lie le calepinage, recompose la V+1 et calcule ses études, FORCÉES, dans SA transaction (la V+1
+#: n'est jamais visible sans elles). Le clonage ne calcule rien, le commit ne refait rien : avant,
+#: la même requête calculait les études de la V+1 deux fois (resynchro, puis calcul forcé au commit).
+ETUDES_PAR_LA_MISE_A_JOUR = 'par_la_mise_a_jour'
 
 
 def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
@@ -258,7 +263,7 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
         # ``au_commit`` dit le calcul qui reste à faire au commit (None :
         # aucun), ``au_clonage`` si le clonage calcule.
         a_relier = etudes != ETUDES_REVISION and _calepinage_a_relier(old)
-        au_clonage = (not differees and etudes != ETUDES_AVANT_ACCEPTATION
+        au_clonage = (not differees and etudes not in (ETUDES_AVANT_ACCEPTATION, ETUDES_PAR_LA_MISE_A_JOUR)
                       and not (a_relier and etudes == ETUDES_APRES_RECOMPOSITION))
         # QJR558 — ``revision=True`` : la V+1 garde le travail manuel
         # (toiture 3D, registre D12, tailles explorées, rendu toiture).
@@ -309,9 +314,10 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
 def reviser_pour_la_conception(devis, *, user=None):
     """Lot 69 (D-ACAL-73, fondateur 21/12/2026) — « Mettre à jour le devis » du calepinage sur un devis
     ENVOYÉ : :func:`reviser_devis` (V+1 unique, numérotée par ``create_numbered``), l'appelant
-    re-liant le calepinage et recomposant la V+1 dans SA transaction
-    (:data:`ETUDES_APRES_RECOMPOSITION` : le clonage ne calcule rien, un calcul forcé au commit après
-    la re-liaison). La V1 ne perd que ``is_active`` / ``superseded_by`` ; aucun statut écrit (règle #4).
+    re-liant le calepinage, recomposant la V+1 et calculant ses études forcées dans SA transaction
+    (:data:`ETUDES_PAR_LA_MISE_A_JOUR` : ni le clonage ni le commit ne calculent ; lot 69, version2-duree :
+    un seul calcul des études par création de version au lieu de deux). La V1 ne perd que
+    ``is_active`` / ``superseded_by`` ; aucun statut écrit (règle #4).
     :class:`RevisionError` remonte telle quelle.
 
     Lot 69, A8 — le calepinage lié est verrouillé AVANT le devis (même ordre que la génération) : une
@@ -321,7 +327,7 @@ def reviser_pour_la_conception(devis, *, user=None):
 
     if not verrouiller_calepinage_du_devis(devis):
         raise RevisionError(MESSAGE_CALEPINAGE_OCCUPE, code=CODE_CALEPINAGE_OCCUPE)
-    return reviser_devis(devis, user=user, etudes=ETUDES_APRES_RECOMPOSITION)
+    return reviser_devis(devis, user=user, etudes=ETUDES_PAR_LA_MISE_A_JOUR)
 
 
 CODE_CALEPINAGE_OCCUPE = 'calepinage_occupe'
@@ -353,7 +359,7 @@ def _calcul_au_commit(etudes, a_relier, differees):
     V+1. Sinon : hier."""
     if differees:
         return _AU_COMMIT_TOUJOURS
-    if etudes == ETUDES_AVANT_ACCEPTATION:
+    if etudes in (ETUDES_AVANT_ACCEPTATION, ETUDES_PAR_LA_MISE_A_JOUR):
         return None
     if a_relier and etudes == ETUDES_PAR_L_APPELANT:
         return None

@@ -218,6 +218,22 @@ class NomenclatureLitLeMetreTest(unittest.TestCase):
         self.assertAlmostEqual(lignes[0].quantite, 60.8, places=1)
         self.assertIn('ch1, ch2', lignes[0].spec)
 
+    def test_un_cheminement_sans_longueur_lit_celle_du_cable_du_schema(self):
+        # Lot 69 D4 : la nomenclature ne dit jamais « 0,0 m » quand le schéma
+        # imprime la longueur du câble dimensionné (W1, W2) : même source.
+        entree, chaines, protections, cables = _pieces()
+        metre = metre_de_cable([_troncon('ch1', COTE_DC, 0.0, 6.0),
+                                _troncon('ch2', COTE_AC, 0.0, 10.0)])
+        resultat = nomenclature(entree, chaines, protections, cables,
+                                metre_cable=metre)
+        lignes = [ligne for ligne in resultat.lignes
+                  if ligne.categorie in ('Câblage DC', 'Câblage AC')]
+        self.assertEqual(len(lignes), 2)
+        # Longueur du câble dimensionné (30 m et 12 m) × 2 conducteurs du tronçon.
+        for ligne, cable in zip(lignes, cables.cables):
+            self.assertGreater(cable.longueur_m, 0)
+            self.assertAlmostEqual(ligne.quantite, cable.longueur_m * 2, places=1)
+
     def test_un_couple_sans_conducteurs_homogenes_publie_le_cheminement(self):
         metre = metre_de_cable([
             _troncon('ch1', COTE_AC, 10.0, 10.0, conducteurs=3),

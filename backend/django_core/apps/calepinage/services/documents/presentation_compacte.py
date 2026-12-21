@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from html import escape
 
-from ..rapport import nombre_tel_que_servi, verifier_etancheite
+from ..rapport import energie_kwh_fr, nombre_tel_que_servi, puissance_kwc_fr, verifier_etancheite
 from ..rapport.production import mention_borne_haute, texte_non_publie
 from ..rapport.synthese import phrase_production_comptee
 
@@ -181,7 +181,7 @@ def _table_pans(pans):
         '<tr><td>%s</td><td class="num">%s</td><td class="num">%s</td></tr>'
         % (escape(str(p.get('pan') or '')),
            nombre_tel_que_servi(p.get('modules')),
-           nombre_tel_que_servi(p.get('kwc')))
+           puissance_kwc_fr(p.get('kwc')))
         for p in pans)
     return ('<table class="presentation-pans"><tr><th>Pan</th>'
             '<th class="num">Modules</th><th class="num">kWc</th></tr>%s'
@@ -192,7 +192,7 @@ def _page1_html(document):
     totaux = document['totaux']
     resume = ('<p class="grandeur">%s module(s) — %s kWc — %s pan(s)</p>'
               % (nombre_tel_que_servi(totaux['total_modules']),
-                 nombre_tel_que_servi(totaux['total_kwc']),
+                 puissance_kwc_fr(totaux['total_kwc']),
                  nombre_tel_que_servi(totaux['nombre_pans'])))
     plan = ('<div class="plan-embarque">%s</div>' % document['svg_planche']
             if document['svg_planche'] else '')
@@ -208,7 +208,7 @@ def _table_mensuelle(mensuel):
         '<tr><td>%s</td><td class="num">%s</td></tr>'
         % (escape(_LIBELLE_MOIS.get(m.get('mois'),
                                     nombre_tel_que_servi(m.get('mois')))),
-           nombre_tel_que_servi(m.get('p50_kwh')))
+           energie_kwh_fr(m.get('p50_kwh')))
         for m in mensuel if isinstance(m, dict))
     return ('<table class="presentation-mensuelle"><tr><th>Mois</th>'
             '<th class="num">Production P50 (kWh)</th></tr>%s</table>'
@@ -268,7 +268,7 @@ def _production_du_devis_lie(calepinage):
 
 def _taille(modules, kwc):
     """« 6 module(s) — 4,26 kWc » (le kWc omis quand il n'est pas connu)."""
-    return '%s module(s)%s' % (modules, ' — %s kWc' % nombre_tel_que_servi(kwc) if kwc is not None else '')
+    return '%s module(s)%s' % (modules, ' — %s kWc' % puissance_kwc_fr(kwc) if kwc is not None else '')
 
 
 def _production_du_devis_html(production_devis, totaux):
@@ -278,9 +278,9 @@ def _production_du_devis_html(production_devis, totaux):
     kwh, modules = production_devis.get('kwh'), production_devis.get('modules')
     par_option = production_devis.get('kwh_par_option') or {}
     if kwh is not None:
-        production = '%s kWh/an' % nombre_tel_que_servi(kwh)
+        production = '%s kWh/an' % energie_kwh_fr(kwh)
     else:  # options divergentes sans option retenue : les deux, chacune sous son nom
-        production = ' · '.join('%s : %s kWh/an' % (_LIBELLE_OPTION[opt], nombre_tel_que_servi(par_option[opt]))
+        production = ' · '.join('%s : %s kWh/an' % (_LIBELLE_OPTION[opt], energie_kwh_fr(par_option[opt]))
                                 for opt in ('sans', 'avec') if par_option.get(opt) is not None)
     details = [production, _taille(modules, None) if modules else '']
     details = ', '.join(d for d in details if d)

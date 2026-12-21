@@ -60,7 +60,7 @@ import functools
 import importlib
 import json
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from html import escape
 
 #: Le code du document, la déclaration des sections (CALX292) et le refus
@@ -85,7 +85,8 @@ __all__ = [
     'sections_declarees', 'valeur_au_chemin', 'entrees_manquantes',
     'verifier_etancheite', 'resultat_du_rapport', 'redacteur_de_section',
     'feuille_de_section',
-    'nombre_tel_que_servi', 'valeur_imprimable', 'construire_rapport',
+    'nombre_tel_que_servi', 'energie_kwh_fr', 'pourcentage_fr', 'puissance_kwc_fr',
+    'valeur_imprimable', 'construire_rapport',
     'contexte_de_section', 'html_de_rapport', 'html_du_rapport',
     'rendre_rapport', 'CSS_RAPPORT',
 ]
@@ -389,6 +390,43 @@ def nombre_tel_que_servi(valeur, langue='fr'):
     return escape(str(valeur))
 
 
+def _arrondi_groupe(valeur, decimales, langue, minimum=_CHIFFRES_FLOTTANT_MIN):
+    """Le nombre ARRONDI à ``decimales`` (``Decimal``, demi vers le haut : jamais deux arrondis différents d'une
+    même valeur), milliers groupés dès ``minimum`` chiffres, virgule en français."""
+    quantum = Decimal(1).scaleb(-decimales)
+    arrondi = Decimal(repr(float(valeur))).quantize(quantum, rounding=ROUND_HALF_UP)
+    texte = _grouper_milliers(format(arrondi, 'f'), langue, minimum)
+    return texte if langue == 'en' else texte.replace('.', ',')
+
+
+def _est_nombre(valeur):
+    return isinstance(valeur, (int, float, Decimal)) and not isinstance(valeur, bool)
+
+
+def energie_kwh_fr(valeur, langue='fr'):
+    """D5 — une ÉNERGIE (kWh) s'écrit en entier, milliers groupés : « 9 609 » à toutes les pages d'un document.
+    Mise en forme : la valeur servie reste celle qui est arrondie. ``None`` s'imprime « — »."""
+    if not _est_nombre(valeur):
+        return nombre_tel_que_servi(valeur, langue)
+    return _arrondi_groupe(valeur, 0, langue)
+
+
+def pourcentage_fr(valeur, langue='fr'):
+    """D5 — un pourcentage à UNE décimale (« 10,3 »), deux sous 1 % (« 0,45 ») : jamais « 10,304 »."""
+    if not _est_nombre(valeur):
+        return nombre_tel_que_servi(valeur, langue)
+    return _arrondi_groupe(valeur, 2 if 0 < abs(float(valeur)) < 1 else 1, langue)
+
+
+def puissance_kwc_fr(valeur, langue='fr'):
+    """D5 — une puissance (kWc) à deux décimales au plus, sans zéro inutile (« 5,4 », « 6 », « 5,39 »)."""
+    if not _est_nombre(valeur):
+        return nombre_tel_que_servi(valeur, langue)
+    texte = _arrondi_groupe(valeur, 2, langue)
+    separateur = '.' if langue == 'en' else ','
+    return texte.rstrip('0').rstrip(separateur) if separateur in texte else texte
+
+
 def nombre_entier_si_rond(valeur, langue='fr'):
     """Un nombre de JOURS (ou toute grandeur qui se compte) : un flottant
     rond s'imprime en entier (« 2 », jamais « 2,0 »), les autres comme
@@ -486,8 +524,9 @@ def _section_generique(contexte):
                              langue)
              for chemin in section.get('entrees_exigees') or ()]
     if not blocs:
-        avertissements = [str(a) for a in resultat.get('avertissements') or ()
-                          if str(a).strip()]
+        from .champs_lisibles import motif_lisible
+        avertissements = [texte_aux_nombres_lisibles(motif_lisible(str(a)))
+                          for a in resultat.get('avertissements') or () if str(a).strip()]
         if avertissements:
             blocs.append('<ul>%s</ul>' % ''.join(
                 '<li>%s</li>' % escape(a) for a in avertissements))

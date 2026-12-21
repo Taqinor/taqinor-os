@@ -1027,6 +1027,11 @@ class SaisonsLuesParLaSimulationTest(SimpleTestCase):
         self.assertAlmostEqual(juillet[0], 0.5 * 1.5)
         self.assertTrue(any('saisonnalité saisie' in texte
                             for texte in avec['avertissements']))
+        # Lot 69 D3 : les facteurs s'écrivent à la française, avec espace après « × ».
+        texte = next(t for t in avec['avertissements'] if 'saisonnalité saisie' in t)
+        self.assertIn('été × 1,5', texte)
+        self.assertIn('hiver × 0,8', texte)
+        self.assertNotIn('.', texte.split('hiver')[1].rstrip('.'))
 
 
 class FacturesMoisTest(SimpleTestCase):

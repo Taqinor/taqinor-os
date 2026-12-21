@@ -206,6 +206,23 @@ class SiteGeographiqueTest(unittest.TestCase):
                            html).group(1)
         self.assertEqual(repere, escape('Casablanca (ville de référence)'))
 
+    def test_aucune_provenance_connue_ne_sort_sans_libelle(self):
+        # Lot 69 D2 — garde de classe : toute provenance du repère que le code sait produire a
+        # un libellé français, et l'imprimé ne laisse jamais passer la clé brute.
+        from apps.calepinage import selectors
+        from apps.calepinage.services.repere import _SOURCE_CONTRAT
+        from apps.calepinage.services.rapport.site import LIBELLE_SOURCE_REPERE
+
+        connues = {selectors.SOURCE_ROOF_POINT, selectors.SOURCE_GPS_LEAD}
+        connues |= set(_SOURCE_CONTRAT) | set(_SOURCE_CONTRAT.values())
+        for cle in sorted(connues):
+            libelle = LIBELLE_SOURCE_REPERE.get(cle)
+            self.assertTrue(libelle, 'provenance sans libellé : %s' % cle)
+            self.assertNotIn('_', libelle)
+            html = html_de_section(contexte(resultat_de_base(), site={'source': cle}))
+            self.assertNotIn(cle if '_' in cle else '«%s»' % cle, html)
+            self.assertIn(escape(libelle), html)
+
     def test_site_vide_imprime_des_tirets_jamais_une_valeur_inventee(self):
         html = html_de_section(contexte(resultat_de_base(), site={}))
         self.assertIn('<tr><th>Ville</th><td>—</td></tr>', html)
