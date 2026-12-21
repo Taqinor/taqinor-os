@@ -1506,8 +1506,19 @@
    ACAL2139 — le nom n'est JAMAIS coupé : il passe à la ligne (deux lignes au plus, comme ACAL2131), BarreProjet.jsx lui réserve
    la place qui le tient sur deux lignes avant tout repli ; il ne tombe plus à 0 px avec la phrase d'attente. Le téléphone
    (< 640 px) garde son bandeau sur plusieurs rangées et le nom entier (R41-25). */
+/* Lot 69 (parcours, point 17) — cette règle valait aussi au bureau et, plus spécifique que la règle du lot 69 (50-coque-atelier),
+   laissait le nom passer à la ligne SANS limite à 1 280 et 1 440 : au bureau une ligne coupée par « … » ; de 640 à 1 279 px deux
+   lignes au plus, la seconde coupée par « … ». Le nom entier reste lu au survol (`title`). */
+@media (min-width: 640px) and (max-width: 1279px) {
+  .cal-coque .cal-barre-projet .cal-projet-titre {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 1280px) {
+  .cal-coque .cal-barre-projet .cal-projet-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
 @media (min-width: 640px) {
-  .cal-coque .cal-barre-projet .cal-projet-titre { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
   /* Le nom réclame 6rem avant de céder (il tombait à 0 px, base 0, dès que la phrase d'attente était là) : la phrase
      (facteur 8, R41-12) cède d'abord, et le repli dans « Plus » rend la place aux deux. */
   .cal-coque .cal-barre-projet .cal-projet { flex: 1 1 6rem; min-width: 0; }
