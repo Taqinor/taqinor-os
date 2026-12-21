@@ -283,7 +283,7 @@ function VolumesMensuels({ volumes, besoin, motif, heures = null, calepinageId =
         {calepinageId != null && (volumes.motif_mensuel ?? '').includes(REPERE_SANS_VARIANTE) && (
           <>
             {' '}
-            <Link to={`/calepinage/${calepinageId}/variantes`} className="underline" data-testid="cal-pompage-lien-variantes">
+            <Link to={`/calepinage/${calepinageId}/variantes`} className="underline" data-testid="lot69-pompage-lien-variantes">
               Retenir une variante
             </Link>
           </>
