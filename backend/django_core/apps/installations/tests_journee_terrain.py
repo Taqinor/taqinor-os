@@ -220,9 +220,24 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stops[sans.pk]['series']['total'])
         self.assertIsNone(stops[sans.pk]['bilan_du_jour']['panneaux_poses'])
 
+    def test_cable_archive_hors_parc_jamais_compte(self):
+        """Critique C3 — un câble ARCHIVÉ (type hors parc) ne porte pas de
+        série : 12 panneaux seulement, le chiffre de ``serials-attendus``."""
+        from apps.installations.selectors import serials_attendus_intervention
+        from apps.stock.models import Produit
+        iv = self._iv()
+        self._nomenclature(self.inst, [
+            ('Panneau', 'panneau', 12), ('Câble', 'cable', 40)])
+        Produit.objects.filter(
+            pk=self.inst.bom[1]['produit_id']).update(is_archived=True)
+        stop = {s['id']: s for s in self._lire()['stops']}[iv.pk]
+        self.assertEqual(stop['series']['total'], 12)
+        self.assertEqual(stop['series']['total'],
+                         serials_attendus_intervention(iv)['nb_attendus'])
+
     def test_requetes_du_total_independantes_du_nombre_d_arrets(self):
         """ACHT1414 — les lectures de produits du total ne dépendent pas du
-        nombre d'arrêts (une pour les produits, une par type hors parc)."""
+        nombre d'arrêts (une seule : produits et type de leur catégorie)."""
         def requetes_produits():
             with CaptureQueriesContext(connection) as ctx:
                 self.assertEqual(self.api.get(URL, {'date': str(self.jour)}

@@ -11,27 +11,26 @@ def nb_series_attendues_chantiers(company, installations):
     de la nomenclature gelée des produits porteurs de série, via
     ``_quantites_bom``), sans une requête par chantier.
 
-    Requêtes : une pour les produits existants de la société, une par type
-    d'équipement « hors parc » (nombre fixe). ``None`` sans nomenclature gelée
-    sur le chantier (le repli sur le gel du devis demanderait une requête par
-    chantier : le chiffre reste « à renseigner ») ou sans produit porteur.
-    Écart connu : un produit ARCHIVÉ d'un type hors parc compte ici comme
-    porteur (la lecture par produit le sait hors parc)."""
+    Porteur = produit de la société (archivé compris, comme
+    ``get_produit_scoped``) dont le type de catégorie n'est pas « hors parc »
+    (``sav.selectors.types_equipement_hors_parc`` ; catégorie absente ou non
+    typée : porteur), la règle de ``produits_porteurs_de_serie``. Critique
+    C3 : un câble ARCHIVÉ n'est donc plus compté.
+
+    Requêtes : une seule (produits de la société et type de leur catégorie).
+    ``None`` sans nomenclature gelée sur le chantier (le repli sur le gel du
+    devis demanderait une requête par chantier : le chiffre reste « à
+    renseigner ») ou sans produit porteur."""
     from apps.sav.selectors import types_equipement_hors_parc
+    from apps.stock.selectors import produits_qs
     from .selectors import _quantites_bom
-    from apps.stock.selectors import (produits_par_type_equipement,
-                                      valid_produit_ids)
     quantites = {i.pk: _quantites_bom(i.bom or []) for i in installations
                  if i.bom}
     ids = {pid for q in quantites.values() for pid in q}
-    existants = valid_produit_ids(company, ids) if ids else set()
-    hors_parc = set()
-    if existants:
-        for type_equipement in types_equipement_hors_parc():
-            hors_parc.update(
-                p.pk for p in produits_par_type_equipement(
-                    company, type_equipement, avec_prix=False))
-    porteurs = existants - hors_parc
+    hors_parc = set(types_equipement_hors_parc())
+    porteurs = {pid for pid, type_equipement in produits_qs(company).filter(
+        id__in=list(ids)).values_list('id', 'categorie__type_equipement')
+        if type_equipement not in hors_parc} if ids else set()
     out = {i.pk: None for i in installations}
     for inst_id, q in quantites.items():
         total = sum(int(n) for pid, n in q.items()
