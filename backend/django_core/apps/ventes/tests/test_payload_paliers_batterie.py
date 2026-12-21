@@ -506,6 +506,80 @@ class EcretageNaissanceTests(SimpleTestCase):
         self.assertIsNone(ecretage_onduleur.bloc_frais(devis))
 
 
+class EcretageReparationEngageTests(SimpleTestCase):
+    """Lot 69 (ecretage-reserves, réserve 2) — règle fondateur du 03/12 : le gel par statut n'est jamais une
+    impasse. ``calculer_ecretage_onduleur --reparer-engage <id>`` montre l'ancien et le nouveau bloc, n'écrit
+    qu'avec ``--appliquer``, refuse un devis signé électroniquement et laisse une ligne au journal."""
+
+    ANCIEN = {'empreinte': 'A', 'calcule_le': '2026-12-01', 'options': {'avec': _option(3.4)}}
+    NOUVEAU = {'empreinte': 'B', 'calcule_le': '2026-12-21', 'options': {'avec': _option(1.2, surcout=900.0)}}
+
+    def _engage(self, statut=Devis.Statut.ENVOYE):
+        return SimpleNamespace(pk=9, company_id=3, reference='DEV-E', statut=statut,
+                               etude_params={ecretage_onduleur.CLE: dict(self.ANCIEN)})
+
+    def _reparer(self, devis, *, signe=False, appliquer=False, relu=None):
+        with mock.patch.object(ecretage_onduleur, '_calculer_bloc', return_value=dict(self.NOUVEAU)) as calcul, \
+                mock.patch.object(ecretage_onduleur, '_signe_electroniquement', return_value=signe), \
+                mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()) as atomic, \
+                mock.patch.object(Devis, 'objects', _verrou(relu)), \
+                mock.patch('apps.ventes.activity.log_devis_note') as note, \
+                mock.patch('core.passe_outre.tracer') as trace:
+            rendu = ecretage_onduleur.reparer_engage(devis, appliquer=appliquer)
+        return rendu, calcul, atomic, note, trace
+
+    def test_sans_appliquer_rien_n_est_ecrit(self):
+        (ancien, nouveau, ecrit), _, atomic, note, trace = self._reparer(self._engage())
+        self.assertEqual((ancien['empreinte'], nouveau['empreinte'], ecrit), ('A', 'B', False))
+        atomic.assert_not_called()
+        note.assert_not_called()
+        trace.assert_not_called()
+
+    def test_appliquer_range_le_nouveau_bloc_et_l_inscrit_au_journal(self):
+        relu = mock.Mock(statut=Devis.Statut.ACCEPTE, etude_params={ecretage_onduleur.CLE: dict(self.ANCIEN)})
+        (_, _, ecrit), _, _, note, trace = self._reparer(self._engage(), appliquer=True, relu=relu)
+        self.assertTrue(ecrit)
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE]['empreinte'], 'B')
+        relu.save.assert_called_once_with(update_fields=['etude_params'])
+        note.assert_called_once()
+        self.assertIn('DEV-E', note.call_args.args[2])
+        trace.assert_called_once()
+
+    def test_un_devis_signe_electroniquement_est_refuse_sans_calcul(self):
+        with mock.patch.object(ecretage_onduleur, '_calculer_bloc') as calcul, \
+                mock.patch.object(ecretage_onduleur, '_signe_electroniquement', return_value=True), \
+                mock.patch('django.db.transaction.atomic') as atomic, \
+                self.assertRaises(ecretage_onduleur.ReparationRefusee):
+            ecretage_onduleur.reparer_engage(self._engage(), appliquer=True)
+        calcul.assert_not_called()
+        atomic.assert_not_called()
+
+    def test_un_brouillon_n_est_pas_une_reparation(self):
+        with self.assertRaises(ecretage_onduleur.ReparationRefusee):
+            self._reparer(self._engage(Devis.Statut.BROUILLON))
+
+    def test_la_commande_montre_l_ancien_et_le_nouveau_bloc_sans_rien_ecrire(self):
+        import io
+
+        from django.core.management import call_command
+        gestionnaire = mock.Mock()
+        gestionnaire.filter.return_value.first.return_value = self._engage()
+        sortie = io.StringIO()
+        with mock.patch.object(Devis, 'objects', gestionnaire), \
+                mock.patch.object(ecretage_onduleur, 'reparer_engage',
+                                  return_value=(self.ANCIEN, self.NOUVEAU, False)) as reparer:
+            call_command('calculer_ecretage_onduleur', '--reparer-engage', '9', stdout=sortie)
+        self.assertFalse(reparer.call_args.kwargs['appliquer'])
+        texte = sortie.getvalue()
+        for attendu in ('3.4', '1.2', '680.0', 'Onduleur hybride Deye 12kW', '4200.0', '900.0', 'Rien écrit'):
+            self.assertIn(attendu, texte)
+
+    def test_la_commande_n_accepte_appliquer_qu_avec_une_reparation(self):
+        from django.core.management import CommandError, call_command
+        with self.assertRaises(CommandError):
+            call_command('calculer_ecretage_onduleur', 'DEV-E', '--appliquer')
+
+
 class ComparaisonPoseTests(SimpleTestCase):
     """Fondateur 05/12/2026 — panneaux × inclinaison : la ligne du devis reprend EXACTEMENT le haut de
     page ; les autres poses suivent leur rendement simulé et le TTC d'un panneau posé."""

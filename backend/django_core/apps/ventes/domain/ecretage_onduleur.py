@@ -408,6 +408,75 @@ def ranger(devis_id, bloc):
     return devis
 
 
+# ── LA RÉPARATION VOLONTAIRE D'UN DEVIS ENGAGÉ (lot 69, ecretage-reserves) ──
+#
+# Règle fondateur du 03/12/2026 (``core/passe_outre.py``) : un gel par statut
+# est la règle de l'équipe, jamais une impasse pour le Directeur. Ici la porte
+# est la commande ``calculer_ecretage_onduleur --reparer-engage <id>`` (accès
+# serveur) : un devis à la fois, l'ancien et le nouveau bloc montrés côte à
+# côte, rien d'écrit sans ``--appliquer``, une ligne au journal quand elle écrit.
+
+class ReparationRefusee(Exception):
+    """Refus nommé de :func:`reparer_engage` (le message dit pourquoi)."""
+
+
+def _signe_electroniquement(devis):
+    """Une ``DevisSignature`` existe (même lecture que ``negociation.avenant_a_signer``)."""
+    from apps.ventes.models import DevisSignature
+
+    return DevisSignature.objects.filter(devis_id=devis.pk).exists()
+
+
+def reparer_engage(devis, *, appliquer=False, client=None, simuler=None):
+    """Recalcule le bloc d'un devis ENGAGÉ (hors brouillon) : rend
+    ``(ancien, nouveau, ecrit)``. Sans ``appliquer``, RIEN n'est écrit (aperçu).
+    Avec ``appliquer`` : le nouveau bloc est rangé sous verrou (statut et
+    signature relus), une note au journal du devis et une ligne de passe-outre
+    au journal d'activité (``core.passe_outre.tracer``). Lève
+    :class:`ReparationRefusee` pour un brouillon (la voie ordinaire le calcule)
+    ou un devis signé électroniquement (sa preuve porte le contenu signé)."""
+    reference = getattr(devis, 'reference', '?')
+    if est_brouillon(devis):
+        raise ReparationRefusee(
+            'Le devis %s est un brouillon : la commande sans --reparer-engage le calcule.' % reference)
+    if _signe_electroniquement(devis):
+        raise ReparationRefusee(
+            'Le devis %s est signé électroniquement : son bloc ne se répare pas, révisez-le.' % reference)
+    ancien = (getattr(devis, 'etude_params', None) or {}).get(CLE)
+    nouveau = _calculer_bloc(devis, client=client, simuler=simuler)
+    if not appliquer:
+        return ancien, nouveau, False
+
+    from django.db import transaction
+
+    from apps.ventes import activity
+    from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, appliquer as fusionner_cles
+    from apps.ventes.models import Devis
+    from core import passe_outre
+
+    with transaction.atomic():
+        verrou = (Devis.objects.select_for_update()
+                  .filter(pk=devis.pk, company_id=devis.company_id).first())
+        if verrou is None:
+            raise ReparationRefusee('Le devis %s est introuvable.' % reference)
+        if est_brouillon(verrou) or _signe_electroniquement(verrou):
+            raise ReparationRefusee(
+                'Le devis %s a changé pendant le calcul : relancez la réparation.' % reference)
+        ancien = (verrou.etude_params or {}).get(CLE)
+        fusionner_cles(verrou, proprietaire=MOTEUR_ECRETAGE, **{CLE: nouveau})
+        verrou.save(update_fields=['etude_params'])
+        texte = ("Écrêtage de l'onduleur recalculé sur le devis %s engagé (réparation volontaire, "
+                 'commande calculer_ecretage_onduleur) : empreinte %s remplacée par %s.'
+                 % (reference, (ancien or {}).get('empreinte') or 'aucune',
+                    (nouveau or {}).get('empreinte') or 'aucune (bloc retiré)'))
+        activity.log_devis_note(verrou, None, texte)
+        passe_outre.tracer(verrou, texte, changes=[{
+            'field': 'etude_params.%s' % CLE, 'old': (ancien or {}).get('empreinte'),
+            'new': (nouveau or {}).get('empreinte')}])
+    logger.info('écrêtage : bloc du devis engagé %s réparé', reference)
+    return ancien, nouveau, True
+
+
 #: Le marqueur de cache qui regroupe les demandes rapprochées (s).
 DUREE_MARQUEUR_S = 120
 
