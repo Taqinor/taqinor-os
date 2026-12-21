@@ -157,7 +157,7 @@ export interface LayoutEditor {
   occupiedCenters: () => { cx: number; cy: number }[];
   /** W79 — après un recalc (nouvelle lattice), re-entre la disposition personnalisée en
    *  re-snappant les centres fournis vers les cellules valides les plus proches. */
-  reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number]) => void;
+  reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], ramener?: boolean) => void; // Lot 69 (reprise, Q5)
   /** Lot 22 (reprise pose libre) — retire de l'éditeur un placement libre qui n'est pas celui du pan actif (à appeler
    *  dès que le pan actif change : « Voir », ajout, suppression d'un pan). */
   poseLibreAuPanActif: () => void;
@@ -1644,8 +1644,12 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  centre précédemment posé vers la cellule VIDE valide la plus proche (nearestEmptyCell) —
    *  les panneaux survivent (re-snappés, jamais effacés). Si un centre n'a plus de cellule
    *  valide proche (toit rétréci), le panneau est simplement perdu (honnête : moins de place).
-   *  Puis on re-rend panneaux/grille/note. No-op hors mode disposition ou sans plan. */
-  function reenterCustomLayout(prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number]) {
+   *  Puis on re-rend panneaux/grille/note. No-op hors mode disposition ou sans plan.
+   *  Lot 69 (reprise, Q5) — `ramener` : le recalcul n'est PAS un geste de pose (saisie de la facture, section appliquée
+   *  par le Rail) ; la pose est alors rejouée telle quelle, comme `hydrateLayout` (Lot 67 d7) : chaque case reprise loin
+   *  de son centre y est ramenée, au lieu de reposer une rangée 12 cm plus loin quand le pas entre rangées a bougé.
+   *  Seulement quand l'origine du plan n'a pas bougé (les centres sont alors dans le même repère). */
+  function reenterCustomLayout(prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], ramener = false) {
     poseLibreAuPanActif(); // lot 22 — ni panneaux ni géométrie figée d'un pan quitté
     if (!ctx.layoutPlan || (!ctx.layoutMode && !freeActive())) return;
     // PV30 + ACAL2032 — en placement LIBRE, chaque panneau qui tient encore (contour, obstacles, module) garde sa place
@@ -1667,7 +1671,11 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!st) return;
     st.occupied.clear();
     // CAL106 — re-snap en masse INDEXÉ (équivalence stricte testée).
-    for (const idx of resnapEnMasse(st.cells, prevCenters)) st.occupied.add(idx);
+    const reposes = resnapEnMasse(st.cells, prevCenters);
+    const origine = ctx.layoutPlan.pack?.origin;
+    const memeOrigine = !!origineAvant && !!origine && origineAvant[0] === origine[0] && origineAvant[1] === origine[1];
+    if (ramener && memeOrigine) ctx.layoutPlan = ramenerAuxCentres(ctx.layoutPlan, st.cells, prevCenters, reposes); // Lot 69 (reprise, Q5)
+    for (const idx of reposes) st.occupied.add(idx);
     ctx.layoutSel = null;
     if (layoutNoteEl) {
       layoutNoteEl.textContent = `Disposition personnalisée conservée — ${occupiedCount(st)} panneaux re-positionnés après la modification.`;

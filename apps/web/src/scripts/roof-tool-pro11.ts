@@ -2248,7 +2248,10 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // ── V6 — MATRICE de comparaison (toit plat) : voir aussi roofPro11/matrix.ts ──
 
   /** Recalcul/rendu selon le type de toit actif (plat = pipeline pro-5 inchangé). */
-  function recalc() {
+  function recalc(gestePose = true) {
+    // Lot 69 (reprise, Q5) — `gestePose` faux : recalcul qui n'est pas un geste de pose (facture, section du Rail) ; la
+    // pose en cours est rejouée telle quelle, et si elle est restée EXACTEMENT celle rejouée, « Voir » le sait encore.
+    const rejoueeAvant = ctx.poseRejouee ?? null;
     // W79 — si l'éditeur de disposition est ouvert, on CAPTURE les centres ENU des panneaux
     // posés à la main AVANT le recalc : recompute()/pitchedRecompute() re-pavent le toit
     // (nouvelle lattice via renderScene → layoutState nullé), ce qui sinon ferait retomber
@@ -2261,7 +2264,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // W79 — après le re-pavage, on RE-ENTRE la disposition personnalisée : re-snap de chaque
     // centre capturé vers la cellule valide la plus proche de la NOUVELLE lattice (les
     // panneaux survivent, re-snappés), puis re-rendu panneaux/grille/note (readouts à jour).
-    if (prevCenters) reenterCustomLayout(prevCenters, origineAvant);
+    if (prevCenters) reenterCustomLayout(prevCenters, origineAvant, !gestePose);
+    if (!gestePose && rejoueeAvant != null && empreintePoseVivante(geometrieZoneActive(ctx)) === rejoueeAvant) ctx.poseRejouee = rejoueeAvant;
   }
   function renderActive() {
     ctx.poseRejouee = null; // Lot 69 (reprise) — goulot : le rendu actif re-résout la pose
@@ -3132,7 +3136,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (billTimer != null) clearTimeout(billTimer);
     billTimer = setTimeout(() => {
       billTimer = null;
-      recalc();
+      recalc(false); // Lot 69 (reprise, Q5) — la facture n'est pas un geste de pose
     }, 320);
   });
   updateBillKwh();
@@ -4331,7 +4335,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       if (cle === 'underlay') return void semerFondDepuisDocument({ underlay: valeur });
       appliquerHydratation(hydratationDeSection(cle, valeur));
       if (cle === 'zones') [syncPitchChips, syncFacingChips, syncFacingSlider].forEach((f) => f()); // ACAL366
-      recalc();
+      recalc(false); // Lot 69 (reprise, Q5) — une section appliquée n'est pas un geste de pose
     },
     // ACAL286 — la table d'affectation SERVIE (électrique.affectation[], couleurs de chaîne /
     // MPPT) teinte les modules du pan actif ; table vide ou non servie ⇒ teinte éteinte.
