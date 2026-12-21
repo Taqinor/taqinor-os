@@ -31,6 +31,8 @@ Sorti de ``electrique.py`` et ``layout.py`` (le premier est un fichier mur).
 """
 from __future__ import annotations
 
+import inspect
+
 #: La phrase du chatter — celle de la décision D-ACAL-169, mot pour mot.
 PHRASE_SUIVI = ("Le module de l'étape Électrique suivait « %s » ; il suit "
                 "maintenant « %s », posé sur le toit.")
@@ -90,10 +92,9 @@ def parties_changees_dites(rangees, parties, stocke=None):
         return donnees
 
     partie = next(nom for nom, _cles, libelle in PARTIES_EMPREINTE if libelle == _LIBELLE_SAISIES)
-    try:
-        sans_suivi = parties(_avant)
-    except TypeError:  # un appelant qui ne sait pas recalculer : la phrase d'avant, inchangée
+    if not inspect.signature(parties).parameters:  # un appelant qui ne sait pas recalculer : la phrase d'avant
         return changees
+    sans_suivi = parties(_avant)  # perimee-variantes : une erreur du recalcul remonte, jamais avalée
     remplace = [LIBELLE_MODULE_SUIVI] if (isinstance(sans_suivi, dict) and isinstance(rangees, dict)
                                           and sans_suivi.get(partie) == rangees.get(partie)) \
         else [LIBELLE_MODULE_SUIVI, _LIBELLE_SAISIES]
