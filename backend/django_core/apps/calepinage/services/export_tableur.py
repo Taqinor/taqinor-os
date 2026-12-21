@@ -189,6 +189,17 @@ def _designation_bordereau(ligne):
     return cellule
 
 
+#: La quantité d'un câble dont la longueur n'est pas connue (jamais « 0,0 m »).
+A_MESURER_A_LA_VISITE = 'à mesurer à la visite'
+
+
+def _puissance_imprimee(puissance):
+    """« 710 » pour 710.0 ; une puissance à décimales garde sa virgule (« 712,5 »)."""
+    if isinstance(puissance, float) and puissance.is_integer():
+        return str(int(puissance))
+    return str(puissance).replace('.', ',')
+
+
 def _lignes_bordereau_electrique(resultat):
     """CALX304 — structure (``services/kits.py``), câble par section et
     longueur (``services/cables.py``), protections retenues et terre
@@ -209,6 +220,10 @@ def _lignes_bordereau_electrique(resultat):
         quantite = entree.get('quantite')
         if quantite is None:
             continue
+        if (entree.get('unite') == 'm' and str(entree.get('categorie') or '').startswith('Câblage')
+                and not quantite):
+            # Lot 69 D4 : une longueur inconnue ne s'imprime jamais « 0,0 m ».
+            quantite = A_MESURER_A_LA_VISITE
         lignes.append([_designation_bordereau(entree), quantite,
                        entree.get('unite') or ''])
     return lignes
@@ -226,7 +241,7 @@ def table_nomenclature(resultat):
     lignes = []
     if pose.get('total_modules') is not None:
         puissance = pose.get('puissance_module_wc')
-        designation = ('Module photovoltaïque %s Wc' % puissance) \
+        designation = ('Module photovoltaïque %s Wc' % _puissance_imprimee(puissance)) \
             if puissance is not None else 'Module photovoltaïque'
         lignes.append([designation, pose['total_modules'], 'u'])
     for onduleur in ((resultat or {}).get('electrique') or {}) \

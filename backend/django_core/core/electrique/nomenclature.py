@@ -204,6 +204,17 @@ def _lignes_structure(nb_modules, regle_bom_structure, references=None):
     ), ""
 
 
+def _cable_du_cote(cables, cote):
+    """Le câble DIMENSIONNÉ de ce côté (celui que le schéma imprime), ou ``None``."""
+    for cable in cables or ():
+        repere = str(cable.repere or "")
+        cote_du_cable = "dc" if repere == "W1" else (
+            "ac" if repere.startswith("W2") else "")
+        if cote_du_cable == cote:
+            return cable
+    return None
+
+
 def _designation_de_cote(cables, cote):
     """La désignation du câble DIMENSIONNÉ de ce côté, ou un libellé neutre.
 
@@ -230,6 +241,13 @@ def _ligne_de_metre(ajouter, ligne, cables):
                if repere]
     detail = ("tronçon(s) %s" % ", ".join(reperes)) if reperes else \
         "cheminement relevé"
+    cable = _cable_du_cote(cables, cote)
+    if longueur <= 0 and cable is not None and (cable.longueur_m or 0) > 0:
+        # Un cheminement sans longueur ne s'imprime pas « 0 m » : la longueur
+        # est celle du câble dimensionné, la MÊME que le schéma imprime.
+        longueur = float(cable.longueur_m)
+        conducteurs = conducteurs or cable.nb_conducteurs
+        detail = "liaison dimensionnée %s" % (cable.repere or "")
     if conducteurs:
         quantite = round(longueur * int(conducteurs), 1)
         spec = ("%s ; %s m de cheminement × %d conducteur(s)"

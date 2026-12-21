@@ -55,6 +55,7 @@ INTITULES_CHEMINS = {
     'cables': 'câbles du projet',
     'cables.section_mm2': 'section du câble (mm²)',
     'affectation': 'affectation des modules aux optimiseurs',
+    'consumption.saisons': 'consommation par saison',
     'simulation.resolution_minutes': 'pas de temps de la simulation (minutes)',
     # Champs de fiche technique cités par leur nom de base de données.
     'degradation_annuelle_pct': 'dégradation annuelle du module (%/an)',

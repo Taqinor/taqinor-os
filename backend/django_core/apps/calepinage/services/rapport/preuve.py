@@ -47,6 +47,7 @@ from html import escape
 
 from ..etapes.vieillissement import phrase_du_motif_duree
 from .champs_lisibles import motif_lisible
+from . import texte_aux_nombres_lisibles
 from ..note_calcul import (
     CLES_MARGES, CLES_VERDICT, LIBELLE_MARGE, LIBELLE_VERDICT,
     _valeur_verdict, verdict_de_preuve,
@@ -137,7 +138,7 @@ def html_de_section(contexte):
     # Reprise d'ACAL1634 : « sans dégradation » se dit de la même phrase qu'au tableau pluriannuel.
     duree = (resultat.get('production') or {}).get('duree_de_vie') or {}
     avertissements = [
-        motif_lisible(phrase_du_motif_duree(a, duree.get('horizon_annees')))
+        texte_aux_nombres_lisibles(motif_lisible(phrase_du_motif_duree(a, duree.get('horizon_annees'))))
         for a in resultat.get('avertissements') or () if str(a).strip()]
     if avertissements:
         blocs.append('<p class="grandeur">Avertissements du moteur</p>'
