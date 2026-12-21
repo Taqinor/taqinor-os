@@ -269,7 +269,6 @@
 }
 /* ACHT1342 — puce de suivi GPS (figé 14 : visible) à 13 px, « Pourquoi ? »
    cible de 48 px sans épaissir la ligne. */
-.chantiers-v2 .ch-journee__gps [data-testid='gps-tracking-toggle'] p { font-size: 13px; }
 .chantiers-v2 .ch-journee__gps [data-testid='gps-tracking-toggle'] button { min-height: 48px; margin: -15px 0; }
 /* ACHT1342 (écart B) — saisie des séries dans la feuille : champs de 48 px,
    texte ≥ 13 px, bouton de fichier à la taille d'une cible. */

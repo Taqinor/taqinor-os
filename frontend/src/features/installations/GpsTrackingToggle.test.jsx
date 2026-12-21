@@ -85,6 +85,8 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     expect(puce.textContent).toContain('Suivi actif')
     expect(puce.getAttribute('title')).toContain('intervention CH-2026-007')
     expect(puce.querySelector('.bg-success')).not.toBeNull()
+    // lot 2 (fid-tel) — texte du téléphone à 13 px à la source (plus de surcharge CSS).
+    expect(puce).toHaveClass('text-[13px]')
     expect(screen.queryByText(/Position partagée avec votre responsable/)).not.toBeInTheDocument()
     // Aucun interrupteur : le technicien n'a rien à faire.
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
