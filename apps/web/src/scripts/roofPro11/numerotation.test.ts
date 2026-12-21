@@ -394,6 +394,13 @@ function ctxPave(cellules: ModulePose[], documentRelu?: Record<string, unknown>)
   } as unknown as Ctx;
 }
 
+/** Lot 69 — le même pan, dont un module est référencé par une chaîne SERVIE (`<pan>#<n>`, ACAL265) : pan câblé. */
+function ctxCable(cellules: ModulePose[], documentRelu?: Record<string, unknown>): Ctx {
+  const ctx = ctxPave(cellules, documentRelu);
+  ctx.affectationColoration = { colorByModule: new Map(), labelByModule: new Map([['z1#1', 'chaîne 1']]), legend: [] };
+  return ctx;
+}
+
 describe('ACAL307 — numérotation d’office', () => {
   it('pavage d’un pan neuf : numéros attribués sans geste', () => {
     const doc = serializeLayout(ctxPave(QUATRE));
@@ -441,7 +448,7 @@ describe('Numérotation stable — seul l’enregistrement engage des numéros',
   const plage = (debut: number, compte = 40) => Array.from({ length: compte }, (_, i) => debut + i);
   /** Le document stocké (n = 1…40), relu au boot comme le fait la page. */
   function rouvrir(): Record<string, unknown> {
-    const stocke = JSON.parse(JSON.stringify(serializeLayout(ctxPave(grille()), null, { engagerNumeros: true })));
+    const stocke = JSON.parse(JSON.stringify(serializeLayout(ctxCable(grille()), null, { engagerNumeros: true })));
     reinitialiserNumerotation();
     hydrateFromDevis({ id: 1, geometrie: { roof_layout: stocke }, cibleVendue: false });
     return stocke;
@@ -449,45 +456,98 @@ describe('Numérotation stable — seul l’enregistrement engage des numéros',
 
   it('défaut (1) — sondages à 0, 0, 5, 10, 15 cm puis 0 : aucun numéro dépensé, plafond engagé inchangé', () => {
     const relu = rouvrir();
-    const vus = [0, 0, 0.05, 0.1, 0.15, 0].map((dx) => numeros(serializeLayout(ctxPave(grille(dx), relu))));
+    const vus = [0, 0, 0.05, 0.1, 0.15, 0].map((dx) => numeros(serializeLayout(ctxCable(grille(dx), relu))));
     expect(vus).toEqual([plage(1), plage(1), plage(41), plage(41), plage(41), plage(1)]);
     expect(registreAtelier.historique('z1').plafond).toBe(40);
   });
 
   it('rien ne bouge : deux sondages successifs rendent le MÊME document (l’empreinte ne bat pas)', () => {
     const relu = rouvrir();
-    const a = serializeLayout(ctxPave(grille(0.05), relu));
-    const b = serializeLayout(ctxPave(grille(0.05), relu));
+    const a = serializeLayout(ctxCable(grille(0.05), relu));
+    const b = serializeLayout(ctxCable(grille(0.05), relu));
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
   });
 
   it('l’enregistrement engage ce que l’écran montrait ; le sondage suivant rend le document enregistré', () => {
     const relu = rouvrir();
-    const montre = serializeLayout(ctxPave(grille(0.1), relu));
-    const enregistre = serializeLayout(ctxPave(grille(0.1), relu), null, { engagerNumeros: true });
+    const montre = serializeLayout(ctxCable(grille(0.1), relu));
+    const enregistre = serializeLayout(ctxCable(grille(0.1), relu), null, { engagerNumeros: true });
     expect(numeros(enregistre)).toEqual(numeros(montre));
     expect(registreAtelier.historique('z1').plafond).toBe(80);
-    expect(JSON.stringify(serializeLayout(ctxPave(grille(0.1), relu)))).toBe(JSON.stringify(enregistre));
+    expect(JSON.stringify(serializeLayout(ctxCable(grille(0.1), relu)))).toBe(JSON.stringify(enregistre));
     // Engagés, 41…80 ne sont plus jamais redonnés : une autre pose neuve part au-delà.
-    expect(numeros(serializeLayout(ctxPave(grille(0.05), relu)))).toEqual(plage(81));
-    expect(numeros(serializeLayout(ctxPave(grille(0.1), relu)))).toEqual(plage(41));
-    expect(numeros(serializeLayout(ctxPave(grille(), relu)))).toEqual(plage(1));
+    expect(numeros(serializeLayout(ctxCable(grille(0.05), relu)))).toEqual(plage(81));
+    expect(numeros(serializeLayout(ctxCable(grille(0.1), relu)))).toEqual(plage(41));
+    expect(numeros(serializeLayout(ctxCable(grille(), relu)))).toEqual(plage(1));
   });
 
   it('CALX111 tenu AVANT tout enregistrement : retirer un module neuf ne renumérote pas ses voisins', () => {
-    expect(numeros(serializeLayout(ctxPave(QUATRE)))).toEqual([1, 2, 3, 4]);
-    expect(numeros(serializeLayout(ctxPave([QUATRE[0], QUATRE[1], QUATRE[3]])))).toEqual([1, 2, 4]);
-    expect(numeros(serializeLayout(ctxPave([QUATRE[0], QUATRE[1], QUATRE[3], { cx: 2.4, cy: 0 }])))).toEqual([1, 2, 4, 5]);
-    expect(numeros(serializeLayout(ctxPave(QUATRE)))).toEqual([1, 2, 3, 4]);
+    expect(numeros(serializeLayout(ctxCable(QUATRE)))).toEqual([1, 2, 3, 4]);
+    expect(numeros(serializeLayout(ctxCable([QUATRE[0], QUATRE[1], QUATRE[3]])))).toEqual([1, 2, 4]);
+    expect(numeros(serializeLayout(ctxCable([QUATRE[0], QUATRE[1], QUATRE[3], { cx: 2.4, cy: 0 }])))).toEqual([1, 2, 4, 5]);
+    expect(numeros(serializeLayout(ctxCable(QUATRE)))).toEqual([1, 2, 3, 4]);
     expect(registreAtelier.historique('z1').plafond).toBe(0); // rien d'engagé : aucun enregistrement
   });
 
   it('les étiquettes montrent les numéros provisoires, sans les engager', () => {
     const relu = rouvrir();
-    serializeLayout(ctxPave(grille(0.05), relu));
+    serializeLayout(ctxCable(grille(0.05), relu));
     expect(registreAtelier.modules('z1').map((m) => m.n)).toEqual(plage(41));
     expect(registreAtelier.numerosAffiches('z1').get(cleEmplacement(0.05, 0))).toBe(41);
     expect(registreAtelier.historique('z1').numeros.has(cleEmplacement(0.05, 0))).toBe(false);
+  });
+});
+
+// Lot 69 (calepinage interne 744 : 12 modules, aucune chaîne, numérotés 13 à 24) — une pose refaite ENTIÈREMENT sur
+// un pan qu'aucune chaîne ne référence repart du premier numéro ; un pan câblé garde ses numéros (CALX111).
+describe('Lot 69 — re-pose entière : la numérotation repart de 1 tant qu’aucune chaîne ne référence le pan', () => {
+  const douze = (dx = 0): ModulePose[] => Array.from({ length: 12 }, (_, i) => ({ cx: (i % 6) * 1.2 + dx, cy: Math.floor(i / 6) * 2.1 }));
+  const numeros = (doc: ReturnType<typeof serializeLayout>) => (doc.zones[0].geometry!.panels as ModuleNumerote[]).map((m) => m.n);
+  const plage = (debut: number, compte = 12) => Array.from({ length: compte }, (_, i) => debut + i);
+  const enregistrer = (ctx: Ctx) => serializeLayout(ctx, null, { engagerNumeros: true });
+  /** Le document stocké (n = 1…12, ou décalé de `decalage`), relu au boot comme le fait la page. */
+  function rouvrir(decalage = 0): Record<string, unknown> {
+    const doc = JSON.parse(JSON.stringify(enregistrer(ctxPave(douze()))));
+    (doc.zones[0].geometry.panels as ModuleNumerote[]).forEach((p, i) => { p.n = 1 + decalage + i; });
+    reinitialiserNumerotation();
+    hydrateFromDevis({ id: 1, geometrie: { roof_layout: JSON.parse(JSON.stringify(doc)) }, cibleVendue: false });
+    return doc;
+  }
+
+  it('re-pose sans chaîne : l’écran puis l’enregistrement montrent 1…12, jamais 13…24', () => {
+    const relu = rouvrir();
+    expect(numeros(serializeLayout(ctxPave(douze(0.3), relu)))).toEqual(plage(1)); // sondage : ce que l'écran montre
+    const doc = enregistrer(ctxPave(douze(0.3), relu));
+    expect(numeros(doc)).toEqual(plage(1));
+    expect('plafondsNumerotation' in doc).toBe(false);
+    expect(registreAtelier.historique('z1').plafond).toBe(12);
+    expect(numeros(serializeLayout(ctxPave(douze(0.3), relu)))).toEqual(plage(1)); // le sondage suivant ne bouge pas
+  });
+
+  it('re-pose avec une chaîne : les numéros câblés ne bougent pas, la pose neuve part au-delà du plafond', () => {
+    const relu = rouvrir();
+    expect(numeros(enregistrer(ctxCable(douze(), relu)))).toEqual(plage(1));
+    expect(numeros(enregistrer(ctxCable(douze(0.3), relu)))).toEqual(plage(13));
+    expect(registreAtelier.historique('z1').numeros.get(cleEmplacement(0, 0))).toBe(1); // la place câblée garde son nº1
+  });
+
+  it('ajout d’un module à une pose gardée : il prend le numéro qui suit le plafond, sans doublon', () => {
+    const relu = rouvrir();
+    const ajoute = { cx: 7.2, cy: 0 };
+    for (const ctx of [ctxPave([...douze(), ajoute], relu), ctxCable([...douze(), ajoute], relu)]) {
+      const n = numeros(enregistrer(ctx));
+      expect(n).toEqual([...plage(1), 13]);
+      expect(new Set(n).size).toBe(13);
+    }
+  });
+
+  it('calepinage stocké à 13…24 sans chaîne : rouvert et enregistré sans geste, identique ; le remplissage suivant repart de 1', () => {
+    const relu = rouvrir(12);
+    expect(numeros(enregistrer(ctxPave(douze(), relu)))).toEqual(plage(13));
+    const repave = enregistrer(ctxPave(douze(0.3), relu));
+    expect(numeros(repave)).toEqual(plage(1));
+    expect(new Set(numeros(repave)).size).toBe(12);
+    expect('plafondsNumerotation' in repave).toBe(false);
   });
 });
 

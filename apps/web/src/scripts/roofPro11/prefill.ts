@@ -34,7 +34,7 @@ import { resolveSetbacks, PERIMETER_SETBACK_M, type PerimeterSetbacks } from '..
 import { serializeHorizonProfile, type HorizonProfile } from '../../lib/horizonEngine';
 export { serializeHorizonProfile, deserializeHorizonProfileFromLayout } from '../../lib/horizonEngine'; // ACAL517 : déplacées, ré-exportées
 import { lireCoucheElectrique, type CoucheElectrique, type DocumentElectrique } from './electrique3d';
-import { numeroterDocument, registreAtelier } from './numerotation'; // CALX111
+import { numeroterDocument, pansCablesDesModules, registreAtelier } from './numerotation'; // CALX111
 
 import { emettreBatiments, type Batiment } from './batiment'; // CALX100
 // CALX110 — le catalogue de modules et le module de chaque pan (CALX82). `prefill.ts`
@@ -1216,7 +1216,8 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // ou pan sans pose relue) sont numérotés d'office ; un pan dont la pose est celle du
   // document n'est jamais renuméroté par un simple enregistrement.
   // Suite ACAL1720 — seule la sérialisation ENREGISTRÉE engage des numéros (`meta.engagerNumeros`).
-  numeroterDocument(layout, undefined, undefined, { pansPaves: pansPavesDansLaSession(layout, ctx), engager: meta?.engagerNumeros === true });
+  // Lot 69 — un pan repavé entièrement et qu'aucune chaîne servie ne référence repart du premier numéro.
+  numeroterDocument(layout, undefined, undefined, { pansPaves: pansPavesDansLaSession(layout, ctx), engager: meta?.engagerNumeros === true, pansCables: pansCablesDesModules(ctx.affectationColoration?.labelByModule.keys()) });
   // CALX110 — le catalogue `modules[]` + le `moduleId` de chaque pan (contrat CALX82) :
   // le kWc de chaque pan est recalculé depuis SON module, le total du site en devient la
   // somme, et `panelWatt` racine reste servi (watt du module MAJORITAIRE). Sans catalogue
