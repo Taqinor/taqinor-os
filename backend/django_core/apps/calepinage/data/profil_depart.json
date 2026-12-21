@@ -6,7 +6,7 @@
       "valeur": 0.05,
       "unite": "",
       "source": "texte",
-      "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : « measurements on real crystalline modules indicate a value of bo = 0.05 »",
+      "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : des mesures sur des modules cristallins réels indiquent un coefficient bo de 0,05",
       "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html",
       "date_lecture": "2026-11-20"
     },
@@ -16,7 +16,7 @@
       "valeur": "fresnel",
       "unite": "",
       "source": "texte",
-      "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : « Fresnel model (recommended with default coefficients) »",
+      "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : modèle de Fresnel, recommandé avec ses coefficients par défaut",
       "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html",
       "date_lecture": "2026-11-20"
     },
@@ -26,7 +26,7 @@
       "valeur": "quart_pvsyst",
       "unite": "",
       "source": "texte",
-      "reference": "Profil de départ — PVsyst, Module quality losses : « PVsyst uses one-quarter of the difference between these values »",
+      "reference": "Profil de départ — PVsyst, Module quality losses : PVsyst retient le quart de l'écart entre ces deux valeurs",
       "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/module-quality-losses.html",
       "date_lecture": "2026-11-20"
     },
@@ -36,7 +36,7 @@
       "valeur": 2,
       "unite": "%",
       "source": "texte",
-      "reference": "Profil de départ — PVsyst, Array mismatch losses : « PVsyst considers a maximum default value of 2%, for classic strings length »",
+      "reference": "Profil de départ — PVsyst, Array mismatch losses : PVsyst retient par défaut un maximum de 2 % pour des chaînes de longueur classique",
       "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-mismatch-losses/index.html",
       "date_lecture": "2026-11-20"
     },
@@ -48,18 +48,18 @@
           "uc_w_m2k": 29,
           "uv_w_m3sk": 0,
           "source": "texte",
-          "reference": "PVsyst, U-value (thermal losses) : free-standing (open-rack), « with air circulation all around the collectors » : Uc = 29 W/m²K, Uv = 0"
+          "reference": "PVsyst, U-value (thermal losses) : pose libre (sur châssis ouvert), avec circulation d'air tout autour des modules : Uc = 29 W/m²K, Uv = 0"
         },
         "dos_isole": {
           "uc_w_m2k": 15,
           "uv_w_m3sk": 0,
           "source": "texte",
-          "reference": "PVsyst, U-value (thermal losses) : « for fully insulated backside » : Uc = 15 W/m²K, Uv = 0"
+          "reference": "PVsyst, U-value (thermal losses) : dos entièrement isolé : Uc = 15 W/m²K, Uv = 0"
         }
       },
       "unite": "W/m²K et W·s/m³K",
       "source": "texte",
-      "reference": "Profil de départ — PVsyst, U-value (thermal losses) : deux lignes nommées par les cas chiffrés de la page (pose libre, dos isolé) ; la semi-intégration n'y a pas de valeur (« between these 2 limits »), relu le 20/11/2026 ; aucune correspondance vers les types de pose du document n'est supposée",
+      "reference": "Profil de départ — PVsyst, U-value (thermal losses) : deux lignes nommées par les cas chiffrés de la page (pose libre, dos isolé) ; la semi-intégration n'y a pas de valeur (la page ne la place qu'entre ces deux bornes), relu le 20/11/2026 ; aucune correspondance vers les types de pose du document n'est supposée",
       "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-thermal-losses/u-value-measurement.html",
       "date_lecture": "2026-11-20"
     },
@@ -80,7 +80,7 @@
         "perc": {
           "pct": 1.5,
           "source": "texte",
-          "reference": "Valeur supposée de départ (D-ACAL-82) — PVsyst, LID loss : fourchette « typically ranges from 1% to 3% », défaut suggéré de 2 % ; médiane PVEL/Kiwa 2026 de 0,6 % pour le PERC (https://taiyangnews.info/technology/kiwa-pvel-2026-module-reliability-testing-scorecard) — 1,5 % retenu pour le PERC de type p"
+          "reference": "Valeur supposée de départ (D-ACAL-82) — PVsyst, LID loss : fourchette habituelle de 1 % à 3 %, défaut suggéré de 2 % ; médiane PVEL/Kiwa 2026 de 0,6 % pour le PERC (https://taiyangnews.info/technology/kiwa-pvel-2026-module-reliability-testing-scorecard) — 1,5 % retenu pour le PERC de type p"
         },
         "topcon": {
           "pct": 1.0,
@@ -140,7 +140,7 @@
       "valeur": 0.2,
       "unite": "",
       "source": "texte",
-      "reference": "Profil de départ — PVsyst, Albedo usual coefficients : « The usual value is 0.2 (default in PVsyst). » (une seule valeur pour les douze mois)",
+      "reference": "Profil de départ — PVsyst, Albedo usual coefficients : la valeur usuelle est 0,2, défaut de PVsyst (une seule valeur pour les douze mois)",
       "url": "https://www.pvsyst.com/help/physical-models-used/irradiation-models/albedo-usual-coefficients.html",
       "date_lecture": "2026-11-20"
     },
@@ -150,7 +150,7 @@
       "valeur": 10,
       "unite": "%",
       "source": "texte",
-      "reference": "Profil de départ — PVsyst, Bifacial systems : « it is set to 10% by default and can be changed by the user »",
+      "reference": "Profil de départ — PVsyst, Bifacial systems : PVsyst le fixe à 10 % par défaut, modifiable par l'utilisateur",
       "url": "https://www.pvsyst.com/help/project-design/bifacial-systems/index.html",
       "date_lecture": "2026-11-20"
     },
@@ -160,7 +160,7 @@
       "valeur": 60,
       "unite": "minutes",
       "source": "texte",
-      "reference": "Profil de départ — PVGIS, API non-interactive service, seriescalc (« Hourly radiation ») : « First year of the output of hourly averages » — pas horaire = 60 minutes",
+      "reference": "Profil de départ — PVGIS, API non-interactive service, seriescalc (« Hourly radiation ») : première année de la sortie en moyennes horaires — pas horaire = 60 minutes",
       "url": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
       "date_lecture": "2026-11-20"
     },
@@ -170,7 +170,7 @@
       "valeur": 4,
       "unite": "%",
       "source": "texte",
-      "reference": "Profil de départ — PV*SOL, Polystring connection : « If the MPP voltages between the strings differ by more than 4%, the wiring is within the tolerance range » (écart de tension MPP entre chaînes)",
+      "reference": "Profil de départ — PV*SOL, Polystring connection : si les tensions MPP des chaînes diffèrent de plus de 4 %, le câblage est dans la plage de tolérance (écart de tension MPP entre chaînes)",
       "url": "https://help.valentin-software.com/pvsol/en/pages/inverters/polystring-connection/",
       "date_lecture": "2026-11-20"
     },
@@ -180,7 +180,7 @@
       "valeur": 10,
       "unite": "%",
       "source": "texte",
-      "reference": "Profil de départ — PV*SOL, Polystring connection : « if the MPP voltages between the strings differ by more than 10%, the wiring is in the blocking range » (écart de tension MPP entre chaînes)",
+      "reference": "Profil de départ — PV*SOL, Polystring connection : si les tensions MPP des chaînes diffèrent de plus de 10 %, le câblage est dans la plage bloquante (écart de tension MPP entre chaînes)",
       "url": "https://help.valentin-software.com/pvsol/en/pages/inverters/polystring-connection/",
       "date_lecture": "2026-11-20"
     },
@@ -190,7 +190,7 @@
       "valeur": 1.0,
       "unite": "",
       "source": "texte",
-      "reference": "Profil de départ — PV*SOL, Configuration check : facteur de dimensionnement (puissance DC / puissance AC) — « As a rule, it should not be smaller than 100%. » (100 % = 1,0)",
+      "reference": "Profil de départ — PV*SOL, Configuration check : facteur de dimensionnement (puissance DC / puissance AC) — en règle générale, il ne doit pas être inférieur à 100 % (100 % = 1,0)",
       "url": "https://help.valentin-software.com/pvsol/en/pages/inverters/configuration-check/",
       "date_lecture": "2026-11-20"
     }
