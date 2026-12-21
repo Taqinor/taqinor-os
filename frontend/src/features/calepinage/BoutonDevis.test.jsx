@@ -1755,6 +1755,18 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
     expect(screen.queryByTestId('cal-devis-conflit')).toBeNull()
   })
 
+  it('lot 69 — 409 version_a_confirmer à la confirmation : pas une erreur, l’aperçu est relu avec l’annonce du serveur', async () => {
+    const ANNONCE = exempleContrat('calepinage', 'calepinage_publication', 'sync_devis').exemple_409_version_a_confirmer
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: ANNONCE } })
+    rendre()
+    await resynchroniserEtConfirmer()
+    expect(await screen.findByTestId('cal-devis-resync-avis')).toHaveTextContent(ANNONCE.version_annoncee.message)
+    expect(screen.getByTestId('cal-devis-resync-confirmer')).toBeInTheDocument()
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(2)
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('cal-devis-conflit')).toBeNull()
+  })
+
   it('revue — une retouche de la scène ferme la carte : rien n’est envoyé, l’écran dit de relancer', async () => {
     let retouchee = false
     rendre({ enregistrerAvant: vi.fn(async () => true), aDesRetouches: () => retouchee })

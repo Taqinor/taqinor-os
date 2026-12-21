@@ -23,7 +23,7 @@ vi.mock('../../api/ventesApi', () => ({
   default: { getDevisById: vi.fn() },
 }))
 vi.mock('../../api/calepinageApi', () => ({
-  default: { calepinages: { syncDevis: vi.fn() } },
+  default: { calepinages: { syncDevis: vi.fn(), apercuResync: vi.fn() } },
 }))
 
 import ventesApi from '../../api/ventesApi'
@@ -216,5 +216,85 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
         expect(await screen.findByTestId('cal-bloc-calepinage-devis')).toBeInTheDocument()
         expect(screen.queryByTestId('devis-bandeau-conception-changee')).toBeNull()
       })
+  })
+
+  // Lot 69 (fondateur 21/12/2026, D-ACAL-73) — un devis devenu ENVOYÉ depuis la lecture : le serveur n'écrit rien et
+  // annonce la version 2 (409 `version_a_confirmer`, contrat `calepinage_publication.json` › `sync_devis`). L'écran
+  // l'annonce (jamais « n'a pas abouti »), confirme avec le jeton de l'aperçu, et dit la V2 créée.
+  describe('devis envoyé : la version 2 se dit avant de se créer (lot 69)', () => {
+    const SYNC = exempleContrat(APP, 'calepinage_publication', 'sync_devis')
+    const A_CONFIRMER = { response: { status: 409, data: SYNC.exemple_409_version_a_confirmer } }
+    const APERCU = exempleContrat(APP, 'calepinage_apercu_resync')
+    const JETON = APERCU.jeton
+
+    const preparer = () => {
+      servirContrat('exemple_a_rejouer')
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU })
+      render(<MemoryRouter><BlocCalepinageDevis devisId={7} statut="brouillon" onResynchronise={vi.fn()} /></MemoryRouter>)
+    }
+    const resynchroniser = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Resynchroniser' }))
+      return screen.findByTestId('cal-devis-resync-apercu')
+    }
+
+    it('409 version_a_confirmer : l\u2019annonce, pas une erreur ; rien n\u2019est confirmé tant qu\u2019on ne clique pas', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+      preparer()
+      await resynchroniser()
+      expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent('le devis envoyé ne change pas')
+      expect(screen.getByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer la version 2')
+      expect(screen.queryByText(/n’a pas abouti/)).toBeNull()
+      expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1)
+      expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+    })
+
+    it('« Créer la version 2 » renvoie la confirmation avec le jeton de l\u2019aperçu, puis dit la version créée', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+        .mockResolvedValueOnce({ data: SYNC.exemple_version_creee })
+      preparer()
+      await resynchroniser()
+      fireEvent.click(screen.getByTestId('cal-devis-resync-confirmer'))
+      const lien = await screen.findByTestId('cal-devis-version-creee')
+      expect(calepinageApi.calepinages.syncDevis).toHaveBeenLastCalledWith(
+        bloc('exemple_a_rejouer').id, { apercu_confirme: true, jeton_apercu: JETON }, ECRITURE_LENTE)
+      const creee = SYNC.exemple_version_creee.version_creee
+      expect(lien).toHaveAttribute('href', `/ventes/devis/${creee.id}`)
+      expect(screen.getByTestId('cal-devis-version-resultat')).toHaveTextContent(creee.message)
+    })
+
+    it('double clic sur « Créer la version 2 » : un seul envoi', async () => {
+      let rendre
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+        .mockReturnValueOnce(new Promise((ok) => { rendre = ok }))
+      preparer()
+      await resynchroniser()
+      const bouton = screen.getByTestId('cal-devis-resync-confirmer')
+      fireEvent.click(bouton)
+      fireEvent.click(bouton)
+      expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(2)
+      rendre({ data: SYNC.exemple_version_creee })
+      await screen.findByTestId('cal-devis-version-creee')
+      expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(2)
+    })
+
+    it('un second refus (déjà remplacé) se lit en clair sous l\u2019annonce, rien n\u2019est créé', async () => {
+      const DEJA = 'Ce devis a déjà été remplacé par une version 2 : rechargez la page.'
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+        .mockRejectedValueOnce({ response: { status: 409, data: { detail: DEJA } } })
+      preparer()
+      await resynchroniser()
+      fireEvent.click(screen.getByTestId('cal-devis-resync-confirmer'))
+      expect(await screen.findByTestId('cal-devis-version-refus')).toHaveTextContent(DEJA)
+      expect(screen.queryByTestId('cal-devis-version-creee')).toBeNull()
+    })
+
+    it('« Annuler » : l\u2019annonce se ferme, aucune confirmation n\u2019est envoyée', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+      preparer()
+      await resynchroniser()
+      fireEvent.click(screen.getByTestId('cal-devis-resync-annuler'))
+      expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
+      expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+    })
   })
 })
