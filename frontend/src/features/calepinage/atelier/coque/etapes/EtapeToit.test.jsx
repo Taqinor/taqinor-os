@@ -471,6 +471,33 @@ describe('Lot 69 (toit-vide) — aucun toit tracé : rien à confirmer', () => {
   })
 })
 
+describe('Lot 69 (toit-vide) — de quoi poser : un pan d’au moins 3 sommets ou une surface de pose', () => {
+  const PAN = { id: 'area-1', vertices: [[0, 0], [10, 0], [10, 6]] }
+  it('documentADeQuoiPoser : pans (zones ou areas), surfaces de pose seules, et les documents vides', () => {
+    expect(H.documentADeQuoiPoser({ zones: [PAN] })).toBe(true)
+    expect(H.documentADeQuoiPoser({ areas: [PAN] })).toBe(true)
+    expect(H.documentADeQuoiPoser({ zones: [], poseSurfaces: [{ id: 'sol-1' }] })).toBe(true)
+    expect(H.documentADeQuoiPoser({ zones: [{ id: 'area-1', vertices: [[0, 0], [1, 1]] }] })).toBe(false)
+    expect(H.documentADeQuoiPoser({ zones: [{ id: 'area-1', vertices: [] }], poseSurfaces: [] })).toBe(false)
+    for (const vide of [null, undefined, {}, [], 'x', { result: { panels: 12 } }]) expect(H.documentADeQuoiPoser(vide)).toBe(false)
+  })
+
+  it('useDocumentADeQuoiPoser : inconnu sans outil ou sans serializeLayout, lu tout de suite à la réception de l’outil', () => {
+    const vide = { serializeLayout: () => ({ zones: [{ vertices: [] }] }) }
+    const plein = { serializeLayout: () => ({ zones: [PAN] }) }
+    const { result, rerender } = renderHook(({ api }) => H.useDocumentADeQuoiPoser(api), { initialProps: { api: null } })
+    expect(result.current).toBeNull()
+    rerender({ api: {} })
+    expect(result.current).toBeNull()
+    rerender({ api: vide })
+    expect(result.current).toBe(false)
+    rerender({ api: plein })
+    expect(result.current).toBe(true)
+    rerender({ api: null })
+    expect(result.current).toBeNull()
+  })
+})
+
 describe('ACAL1429 — toit plat jamais confirmé', () => {
   const PLAT = { id: 'area-1', label: 'Pan 1', roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180 }
 

@@ -21,7 +21,7 @@ import { useRefusPublie } from '../../production/refusPublie'
 import { BandeauAlertes } from './BandeauxCoque'
 import BarreProjet from './BarreProjet'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
-import { useToitDansOutil } from './etapes/EtapeToit.helpers'
+import { documentADeQuoiPoser, estObjet, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { sousTitrePose } from './projet'
 import { ContexteCoque, ContextePresentation } from './contexteCoque'
 import PanneauEtape from './PanneauEtape'
@@ -81,8 +81,8 @@ function useTiroir() {
 const TOTAL = ETAPES.length
 
 /** Lot 69 (toit-vide) — le refus d'ouvrir une étape après le Toit quand aucun toit n'est tracé : ce qui manque, et où. */
-export const REFUS_SANS_TOIT = 'Tracez d’abord le toit : à l’étape Toit, saisissez les dimensions puis cliquez sur « Créer le toit » '
-  + '(ou ajoutez un pan). Les panneaux se posent ensuite.'
+export const REFUS_SANS_TOIT = 'Tracez d’abord le toit ou la surface de pose : à l’étape Toit, saisissez les dimensions puis '
+  + 'cliquez sur « Créer le toit » (ou ajoutez un pan). Les panneaux se posent ensuite.'
 
 // H7 — la feuille « Avancé » ne reste jamais par-dessus ce qu'elle n'a pas ouvert. Elle se referme : sur Échap, sur un
 // changement d'adresse (lien ou onglet suivi depuis elle — CAL221 : « Comparer les variantes » laissait la feuille sur
@@ -322,17 +322,19 @@ export default function CoqueAtelier({
     if (lieu.state?.etapeChoisie !== true && !presentation && tiroir && expert && cleActive) setDeplie(true)
   }
 
-  // Lot 69 (toit-vide) — tant qu'aucun toit n'est tracé dans l'outil (surface nulle), les étapes après le Toit ne s'ouvrent
-  // pas : ni le rail, ni le bouton du pied, ni l'adresse. Le refus dit quoi faire et où. Jamais avant l'hydratation du
-  // document (un toit enregistré n'est pas encore dans l'outil) ; ni en Expert, ni en pompage, ni dans la vue client.
-  const [toitTrace, setToitTrace] = useState(null)
-  const surToitDansOutil = ecranProps.onToitDansOutil ?? null
-  const signalerToit = useCallback((ferme) => { setToitTrace(ferme); surToitDansOutil?.(ferme) }, [surToitDansOutil])
-  useToitDansOutil(signalerToit) // lot 64 (rejeu b) — Guidé comme Expert : jamais par l'étape Toit seule
-  const sansToit = !presentation && !expert && !estAtelierPompage(ecranProps.contexte)
-    && Boolean(ecranProps.builderApi) && enregistrement?.hydratee === true && toitTrace === false
+  // Lot 69 (toit-vide) — un calepinage réellement neuf (rien à poser ni dans le document servi, ni dans l'outil) n'ouvre pas
+  // les étapes après le Toit : ni le rail, ni le bouton du pied, ni l'adresse. Le refus dit quoi faire et où. Dans le doute
+  // la garde laisse passer : elle ne s'arme qu'en Guidé (ni Expert, ni pompage, ni vue client), sur un calepinage dont le
+  // document SERVI (design-context, déjà en mémoire : aucune lecture de plus) est lu et vide, après l'hydratation de l'outil,
+  // et quand l'outil lui-même dit n'avoir ni pan fermé ni surface de pose (`false`, jamais `null` = inconnu). Un dossier
+  // dont le serveur sert un dessin (pans, relevé, modèle, champ au sol) n'est donc jamais retenu ni renvoyé au Toit.
+  const geometrieServie = ecranProps.contexte?.geometrie
+  const gardeArmable = !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
+    && enregistrement?.hydratee === true && estObjet(geometrieServie) && !documentADeQuoiPoser(geometrieServie.roof_layout)
+  const outilADeQuoiPoser = useDocumentADeQuoiPoser(gardeArmable ? (ecranProps.builderApi ?? null) : null)
+  const sansToit = gardeArmable && outilADeQuoiPoser === false
   const [refusSansToit, setRefusSansToit] = useState(false)
-  if (refusSansToit && toitTrace === true) setRefusSansToit(false) // le toit est tracé : le refus tombe
+  if (refusSansToit && !sansToit) setRefusSansToit(false) // de quoi poser (ou garde inerte) : le refus tombe
   const rangDeLEtape = ETAPES.findIndex((e) => e.cle === cleEtape)
   const horsToit = sansToit && rangDeLEtape > 0
   if (horsToit && !refusSansToit) setRefusSansToit(true) // arrivée par l'adresse : le refus se dit aussi
@@ -393,6 +395,7 @@ export default function CoqueAtelier({
 
   // La carte réapparaît (retour d'une étape pleine) : elle se recale sur sa boîte (resize).
   const builderApiCoque = ecranProps.builderApi ?? null
+  useToitDansOutil(ecranProps.onToitDansOutil ?? null) // lot 64 (rejeu b) — Guidé comme Expert : jamais par l'étape Toit seule
   const builderRef = useRef(builderApiCoque)
   useEffect(() => { builderRef.current = builderApiCoque })
   const carteAvant = useRef(carteVisible)
