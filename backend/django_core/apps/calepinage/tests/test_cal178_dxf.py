@@ -119,17 +119,22 @@ class DxfPorteLesChainesTest(SimpleTestCase):
 
 
 def chaines_ecrites_dans(octets):
-    """Les chaînes que le fichier porte RÉELLEMENT sur le calque NUMEROS : valeur non vide de l'attribut
-    ``CHAINE`` d'un bloc, ou « C<chaîne> » d'un texte (module sans emprise)."""
+    """Les chaînes que le fichier porte RÉELLEMENT sur le calque NUMEROS, avec leur support :
+    ``('attribut', c)`` pour la valeur non vide de l'attribut ``CHAINE`` d'un bloc ``MODULE_POSE``,
+    ``('texte', c)`` pour le « C<chaîne> » du texte visible d'un module sans emprise.
+
+    Lot 69 (ACAL1721, 55b35d849e) — un module sans emprise est AUSSI un bloc point ``MODULE_POSE``
+    (attributs invisibles, pour la CAO) et garde son texte (L66R-G1-01) : une étiquette visible, deux
+    supports. Le support est donc rendu, pour qu'un doublon sur un MÊME support reste rouge."""
     ecrites = []
     for entite in relire(octets).modelspace():
         if entite.dxf.layer != CALQUE_NUMEROS:
             continue
         if entite.dxftype() == 'INSERT':
-            ecrites += [a.dxf.text for a in entite.attribs if a.dxf.tag == 'CHAINE' and a.dxf.text]
+            ecrites += [('attribut', a.dxf.text) for a in entite.attribs if a.dxf.tag == 'CHAINE' and a.dxf.text]
         elif entite.dxftype() == 'TEXT':
-            ecrites += [mot[1:] for mot in entite.dxf.text.split() if mot.startswith('C') and len(mot) > 1]
-    return ecrites
+            ecrites += [('texte', mot[1:]) for mot in entite.dxf.text.split() if mot.startswith('C') and len(mot) > 1]
+    return sorted(ecrites)
 
 
 class IndicateurAccordeAuFichierTest(SimpleTestCase):
@@ -137,7 +142,7 @@ class IndicateurAccordeAuFichierTest(SimpleTestCase):
     pour un module à emprise (attribut) comme pour un module sans emprise (texte). Une seule règle,
     ``_chaine_ecrite``, sert l'écriture du calque et l'indicateur."""
 
-    def verifier(self, layout):
+    def verifier(self, layout, supports):
         calepinage = SimpleNamespace(roof_layout=layout)
         modules = _geometrie_et_modules(calepinage, ())[1]
         self.assertTrue(modules)
@@ -150,16 +155,18 @@ class IndicateurAccordeAuFichierTest(SimpleTestCase):
         self.assertFalse(dxf_porte_les_chaines(calepinage, vide))
         # Une chaîne : écrite dans le fichier, annoncée.
         une = [{'module': modules[0]['module'], 'chaine': 'CHZZ9'}]
-        self.assertEqual(chaines_ecrites_dans(exporter_dxf(calepinage, affectation=une)), ['CHZZ9'])
+        self.assertEqual(chaines_ecrites_dans(exporter_dxf(calepinage, affectation=une)),
+                         [(support, 'CHZZ9') for support in supports])
         self.assertTrue(dxf_porte_les_chaines(calepinage, une))
 
     def test_module_a_emprise_attribut_chaine(self):
-        self.verifier(LAYOUT)
+        self.verifier(LAYOUT, ('attribut',))
 
     def test_module_sans_emprise_texte_chaine(self):
         layout = dict(LAYOUT)
         layout.pop('panelWatt', None)
-        self.verifier(layout)
+        # Le texte visible ET l'attribut (invisible) du bloc point, une fois chacun.
+        self.verifier(layout, ('attribut', 'texte'))
 
 
 class ModuleSansEmpriseTest(SimpleTestCase):
