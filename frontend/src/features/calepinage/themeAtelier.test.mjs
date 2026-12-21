@@ -1813,3 +1813,15 @@ test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bo
   const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
   assert.equal(tete.gap, '8px')
 })
+
+test('ACAL1311 : à 390 px chaque ligne de Démarrage rapide (réglages) est une carte empilée, l’en-tête de colonnes est masqué', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = src.slice(src.lastIndexOf('@media (max-width: 639px)'))
+  const ligne = valeursFeuille(tel, '.cal-reglages .cal-dr-ligne')
+  assert.equal(ligne.display, 'flex')
+  assert.equal(ligne['flex-direction'], 'column')
+  assert.equal(valeursFeuille(tel, '.cal-reglages .cal-dr-entete').display, 'none')
+  assert.equal(valeursFeuille(tel, '.cal-reglages .cal-dr-case')['min-height'], '44px')
+  const ordres = ['nom', 'valeur', 'source', 'etat', 'case'].map((c) => valeursFeuille(tel, `.cal-reglages .cal-dr-${c}`).order)
+  assert.deepEqual(ordres, ['1', '2', '3', '4', '5'])
+})
