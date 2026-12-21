@@ -1182,6 +1182,8 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
       expect(lignes[i]).toHaveTextContent(b.detail)
     })
     expect(bloc).toHaveTextContent(REFUS.detail)
+    // Lot 69 (devis-bloque, point 2) — le texte servi passe par le refus replié du pied (même composant que les autres refus).
+    expect(bloc.querySelector('p.cdoc-refus-detail')?.textContent).toContain(REFUS.detail)
     expect(screen.getByTestId('cal-devis-motif')).toBeInTheDocument()
     expect(screen.getByTestId('cal-devis-passer-outre'))
       .toHaveTextContent('Passer outre et générer')

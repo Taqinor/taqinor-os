@@ -145,6 +145,11 @@
 /* « Générer le devis » (BoutonDevis, reçu tel quel) : le bouton doré v2 (`.cal-bouton-or.cal-bouton-or-grand`, posé par
    `actionEtape`, 52 px rayon 14) — aucune règle ici ne le redessine ; sa flèche est le pictogramme passé par `fleche`. */
 .cdoc-devis { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 0; }
+/* Lot 69 (devis-bloque, point 2) — l'encadré d'un devis refusé prend la largeur du pied et coupe ses mots longs : jamais
+   un cadre rouge qui déborde de la carte. */
+.cdoc-devis [data-testid='cal-devis-bloquants'], .cdoc-devis [data-testid='cal-devis-bloque-avant'] {
+  align-self: stretch; min-width: 0; overflow-wrap: anywhere;
+}
 /* Rejeu 31 (4) — « Le devis portera » : pleine largeur de la carte, sous les contrôles, au-dessus du pied du bouton ;
    aucun aperçu servi ⇒ aucune place prise. */
 .cdoc-apercu-devis { flex: none; min-width: 0; }

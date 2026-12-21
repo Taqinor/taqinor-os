@@ -1247,9 +1247,11 @@ function BoutonDevisCalepinageRendu({
       {/* ACAL171 — refus ÉLECTRIQUE : les bloquants du serveur, mot pour mot ;
           la dérogation n'est offerte qu'à un approbateur. */}
       {bloquage?.bloquants && (
-        <div ref={cadreBloquants} role="alert" className="border border-alert-300/40 p-3" data-testid="cal-devis-bloquants">
+        <div ref={cadreBloquants} role="alert" className="min-w-0 max-w-full break-words border border-alert-300/40 p-3"
+          data-testid="cal-devis-bloquants">
+          {/* Lot 69 (devis-bloque, point 2) — le texte du serveur peut être long : replié comme tout refus du pied. */}
           {bloquage.detail && (
-            <p className="text-sm text-destructive">{bloquage.detail}</p>
+            <RefusReplie texte={bloquage.detail} classe="text-sm text-destructive" testId="cal-devis-bloquants-plus" />
           )}
           <ul className="mt-1 space-y-1 text-sm text-destructive">
             {bloquage.bloquants.map((b, i) => (
