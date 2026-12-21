@@ -31,6 +31,10 @@ CLE_BASE_ENVOI = 'base_production_envoi'
 #: Lot 12 (devis 620 de la copie) — la simulation a lu un onduleur ou un module absent des lignes.
 MOTIF_MATERIEL = ('onduleur ou module simulé absent des lignes du devis : '
                   'relancez la simulation avec le matériel du devis')
+#: ACAL2147 (D-ACAL-310) — le motif rendu AVEC la base d'une simulation incomplète : la production
+#: retenue est celle du rapport d'étude, et ce qui manque est dit (``%s`` : le motif du contrat).
+MOTIF_INCOMPLET_RETENU = ("production du rapport d'étude retenue, simulation incomplète "
+                          "(borne haute) : %s")
 
 
 def _materiel_etranger(servi, produits):
@@ -52,20 +56,41 @@ def _produits_du_devis(devis):
             if getattr(li, 'type_ligne', None) == 'produit' and li.produit_id}
 
 
+def incomplete_seulement(servi):
+    """ACAL2147 (D-ACAL-310) — vrai quand le SEUL défaut du productible servi est d'être incomplet
+    (pertes de la société non renseignées : ``complete`` faux, toutes les surfaces simulées, un P50
+    annuel et ses 12 mois publiés). C'est le chiffre que le rapport d'étude imprime (P50 dit « borne
+    haute », ``calepinage/services/rapport/production._bloc_totaux``). Une simulation périmée pour une
+    autre raison (conception changée, surface non simulée, période météo partielle) n'en est pas une :
+    elle ne publie aucun chiffre annuel. Pure."""
+    if not isinstance(servi, dict):
+        return False
+    mensuel = servi.get('kwh_kwc_mensuel')
+    return (servi.get('complete') is False and servi.get('couvre_toutes_les_surfaces') is True
+            and bool(servi.get('kwh_kwc_annuel')) and isinstance(mensuel, list) and len(mensuel) == 12)
+
+
 def base_depuis_servi(servi, *, kwc=None, produits=None):
     """``(base, motif)`` depuis le productible posé servi — pure (ACAL992).
 
     ``base`` = ``{kwh_kwc_annuel, kwh_kwc_mensuel, pertes_incluses, source}``,
     plus ``meteo_source`` quand le contrat la dit (L67-METEO) ;
-    ``None`` quand rien n'est servi, périmé, incomplet, que
+    ``None`` quand rien n'est servi, périmé, que
     ``kwc`` s'écarte du kWc simulé au-delà de la tolérance du registre, ou
-    (lot 12) que le matériel simulé n'est pas sur les lignes ``produits``."""
+    (lot 12) que le matériel simulé n'est pas sur les lignes ``produits``.
+
+    ACAL2147 (D-ACAL-310, fondateur 21/12/2026 : « la production du rapport d'étude partout, le devis
+    la reprend ») — un résultat INCOMPLET seulement (:func:`incomplete_seulement`) est servi : la base
+    porte alors ``complete: False`` et le ``motif`` rendu le DIT (jamais un retour silencieux à la
+    ville). Aucun abattement du devis par-dessus (``pertes_incluses``) : un seul chiffre, celui du
+    rapport. Périmé pour une autre raison : ``None`` et son motif, comme avant."""
     if not isinstance(servi, dict):
         return None, 'aucune simulation du calepinage'
-    if servi.get('perime'):
+    incomplet = incomplete_seulement(servi)
+    if servi.get('perime') and not incomplet:
         return None, servi.get('motif') or 'simulation périmée'
     annuel, mensuel = servi.get('kwh_kwc_annuel'), servi.get('kwh_kwc_mensuel')
-    if (not servi.get('pertes_et_ombrage_inclus') or not annuel
+    if (not (servi.get('pertes_et_ombrage_inclus') or incomplet) or not annuel
             or not isinstance(mensuel, list) or len(mensuel) != 12):
         return None, 'résultat du calepinage incomplet'
     simule = servi.get('kwc_simule')
@@ -80,6 +105,9 @@ def base_depuis_servi(servi, *, kwc=None, produits=None):
             'pertes_incluses': True, 'source': servi.get('source') or SOURCE_POSE}
     if servi.get('meteo_source'):  # L67-METEO — la base d'irradiance lue par la pose, dite au PDF
         base['meteo_source'] = servi['meteo_source']
+    if incomplet:  # ACAL2147 — la production du rapport d'étude, dite incomplète
+        base['complete'] = False
+        return base, MOTIF_INCOMPLET_RETENU % (servi.get('motif') or 'résultat incomplet')
     return base, ''
 
 
@@ -228,9 +256,10 @@ def diagnostic_base_de_production(devis, *, kwc=None, marches=('residentiel',)):
             # garde la base du plan par défaut rangée (aucune simulation au rendu) tant
             # qu'aucune pose n'est servie.
             return rangee, ''
-        if not isinstance(servi, dict) or servi.get('perime'):
+        if not isinstance(servi, dict) or (servi.get('perime') and not incomplete_seulement(servi)):
             # Bascule 15 (budget de requêtes) : verdict rendu avant le kWc et les lignes, que
             # ``base_depuis_servi`` ne lit pas ici — un brouillon sans pose ne les relit plus.
+            # ACAL2147 : une simulation seulement incomplète passe, elle, les gardes du kWc et des lignes.
             return base_depuis_servi(servi)
         return base_depuis_servi(
             servi, kwc=_kwc_du_devis(devis) if kwc is None else kwc,
