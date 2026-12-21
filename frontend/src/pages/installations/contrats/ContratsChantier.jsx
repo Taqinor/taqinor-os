@@ -344,7 +344,12 @@ export default function ContratsChantier({
                 <div
                   className={variantes ? 'contrats-parcours__variantes' : 'contrats-parcours__seul'}
                 >
-                  {etape.actes.map((acte) => (
+                  {etape.actes.filter((acte) => !(
+                    // ACHT1446 — sans montants (technicien, D-CHL5-18), la variante
+                    // écartée de même titre et même référence qu'un frère n'est pas rendue.
+                    !montantsServis && acte.ecarte && etape.actes.some((f) => f !== acte
+                      && f.titre === acte.titre && f.reference === acte.reference)
+                  )).map((acte) => (
                     <ActeEtape
                       key={acte.id}
                       acte={acte}
