@@ -818,7 +818,7 @@ def _batterie_du_document(calepinage, donnees, materiel):
 
     from .chaines import batterie_du_calepinage
     from .devis_retenu import conception_du_calepinage as conception_retenue
-    from .devis_retenu import lecture_de_liste
+    from .devis_retenu import lecture_de_liste, option_retenue
 
     declaree = isinstance((donnees or {}).get('batterie'), dict) and bool(donnees['batterie'])
     option = None
@@ -826,7 +826,7 @@ def _batterie_du_document(calepinage, donnees, materiel):
         # Lecture de LISTE : la version rangée telle quelle, sans relance en file ni
         # péremption — ce dessin ne déclenche jamais de calcul.
         with lecture_de_liste():
-            option = (conception_retenue(calepinage) or {}).get('option_retenue')
+            option, _valeurs = option_retenue(conception_retenue(calepinage))
         if option != 'avec':
             return None, option
     trouvee = batterie_du_calepinage(calepinage, donnees, materiel)
