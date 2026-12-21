@@ -346,7 +346,7 @@ def bareme_pour(bareme, courant_ib_a, calibre_in_a=None):
 def _bloquant_hors_bareme(nom, proposee, ib_a, in_a):
     """Le verdict NON CONFORME nommé d'une exigence thermique hors barème."""
     exigence = max(float(ib_a or 0.0), float(in_a or 0.0))
-    return ("%s : NON CONFORME — exigence thermique %s au-delà de la dernière "
+    return ("%s : non conforme — exigence thermique %s au-delà de la dernière "
             "ligne relevée du barème (%s mm², Iz %s) : aucune section ne la "
             "tient, aucune valeur extrapolée"
             % (nom, fr_a(exigence), fr(proposee.section_mm2, 1),
@@ -390,7 +390,7 @@ def dimensionner_branches_ac(branches, phases=1, tension_reseau_v=0.0,
         ib_ac = courant_de_branche_ac(branche)
         if ib_ac is None:
             omissions.append(
-                "branche AC %s : section OMISE — le courant d'emploi "
+                "branche AC %s : section omise — le courant d'emploi "
                 "« i_branche_a » n'est pas publié par la branche" % nom)
             continue
         try:
@@ -399,7 +399,7 @@ def dimensionner_branches_ac(branches, phases=1, tension_reseau_v=0.0,
             longueur = None
         if longueur is None or longueur < 0:
             omissions.append(
-                "branche AC %s : section OMISE — la longueur « longueur_m » "
+                "branche AC %s : section omise — la longueur « longueur_m » "
                 "de la branche n'est pas publiée (ni relevée sur le plan, ni "
                 "saisie)" % nom)
             continue
@@ -407,7 +407,7 @@ def dimensionner_branches_ac(branches, phases=1, tension_reseau_v=0.0,
         tension = float(branche.get("tension_v") or tension_reseau_v or 0.0)
         if tension <= 0:
             omissions.append(
-                "branche AC %s : section OMISE — la tension de service "
+                "branche AC %s : section omise — la tension de service "
                 "« tension_v » n'est publiée ni par la branche ni par "
                 "l'installation" % nom)
             continue

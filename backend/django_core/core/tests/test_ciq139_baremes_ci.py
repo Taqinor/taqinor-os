@@ -115,7 +115,7 @@ class OnduleurCI(unittest.TestCase):
         resultat = _cables_ac(ib, calibre)
         w2 = [c for c in resultat.cables if c.repere == 'W2'][0]
         self.assertFalse(w2.conforme)
-        self.assertTrue(any('NON CONFORME' in b and 'dernière ligne relevée'
+        self.assertTrue(any('non conforme' in b and 'dernière ligne relevée'
                             in b for b in resultat.bloquants),
                         resultat.bloquants)
         # Jamais une section extrapolée au-delà du barème relevé.
