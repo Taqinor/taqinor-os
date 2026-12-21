@@ -31,7 +31,7 @@ import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
   DELAI_RELANCE_SIMULATION_MS, RELANCES_SIMULATION_MAX, SIMULATION_TOUJOURS_EN_COURS, PHRASE_ATTENTE_SIMULATION,
-  MESSAGE_ENREGISTREMENT_ECHOUE, marquerClicDevisHaut, libelleDevisOccupe, usePhaseDevis,
+  MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_ENVOYE_VERSION_2, marquerClicDevisHaut, libelleDevisOccupe, usePhaseDevis,
 } from './BoutonDevis'
 import {
   MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire,
@@ -961,6 +961,44 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
     expect(enTete(config)).toBe('directeur') // une seule question par geste
   })
 
+  it('lot 69 — devis envoyé : la carte dit la version 2 avant le geste, puis nomme la version 2 et l’ouvre', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...APERCU_RESYNC, statut: 'envoye' } })
+    const message = 'Ce devis avait déjà été envoyé : la version 2 (DEV-202612-0102) a été créée et porte la mise à '
+      + 'jour ; le devis envoyé DEV-202612-0101 ne change pas.'
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, lignes_ajoutees: 0, avertissements: [],
+      version_creee: { id: 102, reference: 'DEV-202612-0102', version: 2,
+        remplace: { id: 101, reference: 'DEV-202612-0101' }, message } } })
+    const onRecharger = vi.fn()
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    expect(await screen.findByTestId('cal-devis-resync-statut')).toHaveTextContent(MESSAGE_ENVOYE_VERSION_2)
+    expect(MESSAGE_ENVOYE_VERSION_2).toBe(
+      'Ce devis a déjà été envoyé : la mise à jour crée une version 2, le devis envoyé ne change pas.')
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    const confirmer = screen.getByTestId('cal-devis-resync-confirmer')
+    expect(confirmer).toHaveTextContent('Créer la version 2')
+    await userEvent.click(confirmer)
+    const carte = await screen.findByTestId('cal-devis-avertissements')
+    expect(carte).toHaveTextContent(message)
+    expect(within(carte).getByTestId('cal-devis-version-creee')).toHaveTextContent('Ouvrir la version 2 (DEV-202612-0102)')
+    expect(within(carte).getByTestId('cal-devis-version-creee')).toHaveAttribute('href', '/ventes/devis/102')
+    // Rien ne se recharge avant « J’ai lu » : la version 2 reste lisible.
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
+  it('lot 69 — version 2 créée sans le droit de lire les devis : la phrase seule, aucun lien deviné', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...APERCU_RESYNC, statut: 'envoye' } })
+    const message = 'Ce devis avait déjà été envoyé : la version 2 a été créée et porte la mise à jour ; le devis '
+      + 'envoyé ne change pas.'
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [],
+      version_creee: { version: 2, message } } })
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
+    await resynchroniserEtConfirmer()
+    const carte = await screen.findByTestId('cal-devis-avertissements')
+    expect(carte).toHaveTextContent(message)
+    expect(within(carte).queryByTestId('cal-devis-version-creee')).toBeNull()
+  })
+
   it('enregistrement passé outre : l’aperçu puis sa confirmation portent l’en-tête', async () => {
     const enregistrerAvant = vi.fn(async () => ({ enregistre: true, passeOutre: true }))
     calepinageApi.calepinages.syncDevis.mockResolvedValue(SYNC_OK)
@@ -1643,7 +1681,8 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
   const INCHANGE = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_inchange')
   const CAVIARDE = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_sans_lecture_devis')
 
-  it('devis envoyé : la correction est dite, les lignes et totaux servis ; sync-devis seulement après « Corriger »', async () => {
+  // Lot 69 (fondateur 21/12/2026) — un devis envoyé n'est plus corrigé sur place : la version 2 est annoncée.
+  it('devis envoyé : la version 2 est dite, les lignes et totaux servis ; sync-devis seulement après « Créer la version 2 »', async () => {
     const onRecharger = vi.fn()
     calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
     rendre({ onRecharger })
@@ -1651,8 +1690,7 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
 
     const carte = await screen.findByTestId('cal-devis-resync-apercu')
     expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent(
-      `Devis ${APERCU_RESYNC.reference} — Ce devis a déjà été envoyé au client : il sera corrigé sur place. Sa page `
-      + 'et son PDF montreront la version corrigée, et la correction sera notée sur le devis.')
+      `Devis ${APERCU_RESYNC.reference} — ${MESSAGE_ENVOYE_VERSION_2}`)
     const onduleur = APERCU_RESYNC.changements[1]
     expect(carte).toHaveTextContent(`${onduleur.designation_avant} → ${onduleur.designation_apres}`)
     expect(carte).toHaveTextContent('Total TTC :')

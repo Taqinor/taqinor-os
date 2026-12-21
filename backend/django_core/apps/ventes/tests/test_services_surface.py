@@ -100,6 +100,7 @@ SURFACE_PUBLIQUE = (
     "RELANCE_AUTO_NOTE",
     "RELANCE_AUTO_NOTE_RESOLUE",
     "RemiseNonApprouvee",
+    "RevisionError",  # lot 69 — la révision d'un envoyé depuis le calepinage
     "SCENARIOS_DEMANDABLES",
     "SCENARIO_AVEC_BATTERIE",
     "SCENARIO_LES_DEUX",
@@ -312,6 +313,7 @@ SURFACE_PUBLIQUE = (
     "resynchroniser_conception",
     "resynchroniser_devis_pour_produit",
     "reverifier_remise_apres_correction",
+    "reviser_pour_la_conception",  # lot 69 (D-ACAL-73) — lu par calepinage, services/devis.py
     "revoquer_lien_paiement",
     "save_devis_as_preset",
     "scenario_effectif",

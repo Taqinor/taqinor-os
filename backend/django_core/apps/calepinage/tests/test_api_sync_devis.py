@@ -13,11 +13,12 @@ Ce qui est prouvé ici :
 Run :
     python manage.py test apps.calepinage.tests.test_api_sync_devis -v2
 """
+from decimal import Decimal
 from unittest import mock
 
 from apps.calepinage.models import Calepinage
 from apps.crm.models import Client, Lead
-from apps.ventes.models import Devis
+from apps.ventes.models import Devis, LigneDevis
 
 from .test_api_liste import BaseApiCalepinage, url_detail
 
@@ -102,3 +103,129 @@ class SyncDevisTest(BaseApiCalepinage):
         reponse = self.api_sans.post(url_sync(self.calepinage.pk), {},
                                      format='json')
         self.assertEqual(reponse.status_code, 403)
+
+
+class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
+    """Lot 69 (D-ACAL-73, fondateur 21/12/2026) — « Mettre à jour le devis » sur un devis ENVOYÉ crée
+    la version suivante par la révision de ventes ; le devis envoyé ne bouge pas. La resynchronisation
+    de ventes est simulée : elle porte le panneau de 10 à 14 sur le devis QU'ELLE REÇOIT."""
+
+    def setUp(self):
+        super().setUp()
+        LigneDevis.objects.create(devis=self.devis, designation='Panneau 500 W',
+                                  quantite=Decimal('10'), prix_unitaire=Decimal('1500'))
+        Devis.objects.filter(pk=self.devis.pk).update(statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'))
+        self.devis.refresh_from_db()
+
+    @staticmethod
+    def _porter_a_14(devis, layout, user, designations=None):
+        LigneDevis.objects.filter(devis_id=devis.pk, designation='Panneau 500 W').update(quantite=Decimal('14'))
+        return {'inchange': False, 'lignes_modifiees': 1, 'avertissements': []}
+
+    @staticmethod
+    def _instantane(pk):
+        devis = Devis.objects.get(pk=pk)
+        return {'statut': devis.statut, 'reference': devis.reference, 'note': devis.note,
+                'taux_tva': devis.taux_tva, 'total_ht': devis.total_ht, 'total_ttc': devis.total_ttc,
+                'lignes': list(devis.lignes.order_by('pk').values_list(
+                    'designation', 'quantite', 'prix_unitaire'))}
+
+    def _mettre_a_jour(self, **patch):
+        with mock.patch('apps.ventes.domain.resynchronisation.sync_devis_from_layout',
+                        **(patch or {'side_effect': self._porter_a_14})) as sync:
+            reponse = self.api.post(url_sync(self.calepinage.pk), {}, format='json')
+        return reponse, sync
+
+    def test_envoye_v1_inchangee_v2_brouillon_porte_la_mise_a_jour_et_le_calepinage_la_suit(self):
+        from apps.ventes.utils import company_settings
+
+        avant = self._instantane(self.devis.pk)
+        with mock.patch('apps.ventes.utils.company_settings.create_numbered',
+                        wraps=company_settings.create_numbered) as numerotation:
+            reponse, sync = self._mettre_a_jour()
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        v1 = Devis.objects.get(pk=self.devis.pk)
+        v2 = v1.superseded_by
+        self.assertIsNotNone(v2)
+        # La V1 envoyée : lignes, totaux, statut, référence intacts, champ par champ.
+        self.assertEqual(self._instantane(v1.pk), avant)
+        self.assertEqual(avant['statut'], Devis.Statut.ENVOYE)
+        self.assertEqual(avant['lignes'], [('Panneau 500 W', Decimal('10'), Decimal('1500'))])
+        # La V2 : brouillon, même société, numérotée par l'utilitaire, porte la mise à jour.
+        self.assertEqual(v2.statut, Devis.Statut.BROUILLON)
+        self.assertEqual(v2.company_id, self.company.pk)
+        self.assertEqual(v2.version, v1.version + 1)
+        self.assertTrue(numerotation.called)
+        self.assertNotEqual(v2.reference, v1.reference)
+        self.assertEqual(list(v2.lignes.values_list('designation', 'quantite')),
+                         [('Panneau 500 W', Decimal('14'))])
+        self.assertEqual(sync.call_count, 1)
+        self.assertEqual(sync.call_args.args[0].pk, v2.pk)
+        # Le calepinage est relié à la V2 ; la réponse le dit, avec la référence.
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, v2.pk)
+        creee = reponse.data['version_creee']
+        self.assertEqual((creee['id'], creee['reference'], creee['version']),
+                         (v2.pk, v2.reference, v2.version))
+        self.assertEqual(creee['remplace'], {'id': v1.pk, 'reference': v1.reference})
+        self.assertIn(v2.reference, creee['message'])
+        self.assertIn('le devis envoyé DEV-202609-2525 ne change pas', creee['message'])
+
+    def test_seconde_mise_a_jour_ecrit_sur_la_v2_brouillon_sans_v3(self):
+        premiere, _sync = self._mettre_a_jour()
+        self.assertEqual(premiere.status_code, 200, premiere.data)
+        v2_id = premiere.data['version_creee']['id']
+        seconde, sync = self._mettre_a_jour(return_value={'inchange': False, 'avertissements': []})
+        self.assertEqual(seconde.status_code, 200, seconde.data)
+        self.assertNotIn('version_creee', seconde.data)
+        self.assertEqual(sync.call_args.args[0].pk, v2_id)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 2)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, v2_id)
+
+    def test_envoye_rien_a_changer_aucune_version_creee(self):
+        avant = self._instantane(self.devis.pk)
+        with mock.patch('apps.ventes.domain.resynchronisation._relever_regles_du_brouillon',
+                        return_value=False), \
+                mock.patch('apps.ventes.domain.resynchronisation.brouillon_production_a_reprendre',
+                           return_value=False):
+            reponse, _sync = self._mettre_a_jour(return_value={'inchange': True, 'avertissements': []})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertNotIn('version_creee', reponse.data)
+        v1 = Devis.objects.get(pk=self.devis.pk)
+        self.assertTrue(v1.is_active)
+        self.assertIsNone(v1.superseded_by_id)
+        self.assertEqual(self._instantane(v1.pk), avant)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, self.devis.pk)
+
+    def test_envoye_refus_de_ventes_defait_la_v2_et_le_lien(self):
+        from apps.ventes.services import SyncLayoutError
+
+        reponse, _sync = self._mettre_a_jour(side_effect=SyncLayoutError('Catalogue incomplet.'))
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        v1 = Devis.objects.get(pk=self.devis.pk)
+        self.assertTrue(v1.is_active)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, self.devis.pk)
+
+    def test_envoye_signe_refuse_rien_n_est_ecrit(self):
+        avant = self._instantane(self.devis.pk)
+        with mock.patch('apps.ventes.selectors_calepinage.devis_est_signe', return_value=True):
+            reponse, sync = self._mettre_a_jour()
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertFalse(sync.called)
+        v1 = Devis.objects.get(pk=self.devis.pk)
+        self.assertTrue(v1.is_active)
+        self.assertIsNone(v1.superseded_by_id)
+        self.assertEqual(self._instantane(v1.pk), avant)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+
+    # Les tests hérités de ``SyncDevisTest`` qui supposent un brouillon ne rejouent pas ici ; la société
+    # (404) et le droit d'écriture (403) rejouent tels quels sur le devis envoyé.
+    test_brouillon_resynchronise = None
+    test_devis_envoye_rend_409_revision_possible_vrai = None
+    test_devis_accepte_rend_409_revision_possible_faux = None
+    test_sans_devis_lie_le_refus_nomme_le_geste = None

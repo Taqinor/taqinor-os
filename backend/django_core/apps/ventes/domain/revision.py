@@ -306,6 +306,16 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
     return nd
 
 
+def reviser_pour_la_conception(devis, *, user=None):
+    """Lot 69 (D-ACAL-73, fondateur 21/12/2026) — « Mettre à jour le devis » du calepinage sur un devis
+    ENVOYÉ : :func:`reviser_devis` (V+1 unique, numérotée par ``create_numbered``), l'appelant
+    re-liant le calepinage et recomposant la V+1 dans SA transaction
+    (:data:`ETUDES_APRES_RECOMPOSITION` : le clonage ne calcule rien, un calcul forcé au commit après
+    la re-liaison). La V1 ne perd que ``is_active`` / ``superseded_by`` ; aucun statut écrit (règle #4).
+    :class:`RevisionError` remonte telle quelle."""
+    return reviser_devis(devis, user=user, etudes=ETUDES_APRES_RECOMPOSITION)
+
+
 def _hors_transaction():
     """R6-N1 — vrai quand ``reviser_devis`` est appelé HORS de toute
     transaction (la vue « Réviser », en autocommit) : son ``on_commit`` part
