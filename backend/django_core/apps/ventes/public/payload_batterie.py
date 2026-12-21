@@ -38,8 +38,8 @@ def _batterie_regime_publique(dimensionnement, bloc_horaire):
 
     Chaque sous-champ manque INDÉPENDAMMENT ; ``None`` (⇒ clé absente) quand
     les DEUX sont illisibles — rien à montrer. Ne lève jamais."""
-    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
-    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
+    # D-ACAL-311 : ce chiffre décrit la configuration DU DEVIS selon le jour type ; quand
+    # l'étude lit la batterie du calepinage, la taille du devis ne se lit que là : omis.
     if _bloc_lit_le_calepinage(bloc_horaire):
         return None
     remplissage_pct = None
@@ -154,8 +154,8 @@ def _remplissage_batterie_publiable(dimensionnement, devis) -> bool:
     ``False`` dès qu'un des deux côtés est illisible (devis sans batterie,
     compte de panneaux inconnu) : il n'y a rien à décrire, donc rien à
     publier — la clé est OMISE, jamais un zéro."""
-    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
-    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
+    # D-ACAL-311 : ce chiffre décrit la configuration DU DEVIS selon le jour type ; quand
+    # l'étude lit la batterie du calepinage, la taille du devis ne se lit que là : omis.
     if _etude_lit_le_calepinage(devis):
         return False
     if not isinstance(dimensionnement, dict):
@@ -202,10 +202,6 @@ def _balayage_stockage_publique(dimensionnement, devis=None, ttc_offert=None,
     remplissage ») ne fuite côté client. Ne lève jamais ; ``None`` quand rien
     n'est lisible (devis non résidentiel, dimensionnement pas encore
     rafraîchi, ou aucun palier composable)."""
-    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
-    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
-    if _etude_lit_le_calepinage(devis):
-        return None
     reco = (dimensionnement or {}).get('recommandation_avec')
     if not isinstance(reco, dict):
         return None
@@ -419,10 +415,6 @@ def _echelle_paliers_batterie_publique(devis, data, est_residentiel):
     bloc ne porte que des tailles/prix déjà publics ailleurs sur la page —
     jamais de prix d'achat/marge (RULE #4), best-effort (un bloc additif ne
     fait jamais tomber la page client)."""
-    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
-    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
-    if _etude_lit_le_calepinage(devis):
-        return None
     if not est_residentiel or not bool(data.get('avec_ok')):
         return None
     # BAT-DIFF (17/09/2026) — option « avec » servie SANS batterie chiffrée
@@ -444,7 +436,7 @@ def _echelle_paliers_batterie_publique(devis, data, est_residentiel):
         paliers = fonction(
             devis, plancher_vendu=True,
             ttc_offert=(data.get('totaux_avec') or {}).get('ttc'))
-        return list(paliers) if paliers else []
+        return _palier_retenu_du_calepinage(devis, list(paliers)) if paliers else []
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning('paliers_batterie indisponible', exc_info=True)
         return None
@@ -533,10 +525,6 @@ def _couverture_batterie_publique(devis, data, est_residentiel, balayage):
     kWh et des pourcentages de couverture — aucun prix, donc a fortiori aucun
     prix d'achat ni marge (RULE #4). ``None`` best-effort : un bloc d'affichage
     additif ne fait jamais tomber la page client."""
-    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
-    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
-    if _etude_lit_le_calepinage(devis):
-        return None
     if not est_residentiel or not bool(data.get('avec_ok')):
         return None
     try:
@@ -554,7 +542,7 @@ def _couverture_batterie_publique(devis, data, est_residentiel, balayage):
             _profil_horaire_pour_devis(devis))
         if not kwc:
             return None
-        return couverture_batterie_publique(
+        couverture = couverture_batterie_publique(
             kwc=kwc, conso_kwh_mensuelles=conso,
             capacite_utile_pack_kwh=banque['capacite_utile_pack_kwh'],
             # Fondateur 05/12/2026 : le curseur monte au moins à 8 batteries.
@@ -574,9 +562,85 @@ def _couverture_batterie_publique(devis, data, est_residentiel, balayage):
             perte_ombrage_pct=perte_ombrage_du_devis(devis),
             base_production=base_de_production(devis),  # ACAL999
             angle_deg=angle_de_l_etude(devis))  # 03/12/2026 : l'angle rangé de l'étude
+        return _cran_du_calepinage(devis, couverture, banque['nb_packs'])
     except Exception:  # noqa: BLE001 — voir _economies_mensuelles_publiques (D-ENF22-BLE001)
         logger.warning('couverture_batterie indisponible', exc_info=True)
         return None
+
+
+def _bilan_du_calepinage(devis):
+    """D-ACAL-311 — ``(bilan, annuel)`` de l'étude RANGÉE quand elle lit la batterie
+    du calepinage, sinon ``(None, None)``. Lecture seule de ``etude_params``."""
+    if not _etude_lit_le_calepinage(devis):
+        return None, None
+    from ..horaire.batterie_servie import CLE_BLOC
+    bloc = devis.etude_params['etude_horaire']
+    annuel = bloc.get('annuel')
+    return bloc[CLE_BLOC], (annuel if isinstance(annuel, dict) else {})
+
+
+def _nombre_fini(valeur):
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or not math.isfinite(valeur):
+        return None
+    return float(valeur)
+
+
+def _cran_du_calepinage(devis, couverture, nb_packs_devis):
+    """D-ACAL-311 (lot 69, K1) — UN calcul de batterie à la taille du devis.
+
+    Quand l'étude rangée lit le bilan batterie du calepinage, le cran du curseur
+    à la taille du devis porte les chiffres de CE bilan (simulation heure par heure
+    de l'année), jamais ceux du jour type : ``source='calepinage'``, part de la
+    consommation couverte, autoconsommation (÷ production livrée au compteur, la
+    définition du calepinage), kWh de l'année et leur journée moyenne (÷ 365),
+    aucun jour type. Les AUTRES crans restent ceux du moteur du devis : le
+    calepinage ne simule que la batterie du devis, rien n'y est recalé. Bilan
+    illisible ⇒ le cran du devis est RETIRÉ (la page omet), jamais complété."""
+    bilan, _annuel = _bilan_du_calepinage(devis)
+    if bilan is None or not isinstance(couverture, dict):
+        return couverture
+    pas = [p for p in (couverture.get('pas') or []) if isinstance(p, dict)]
+    autres = [p for p in pas if p.get('nb_packs') != nb_packs_devis]
+    cran = next((p for p in pas if p.get('nb_packs') == nb_packs_devis), None)
+    valeurs = {cle: _nombre_fini(bilan.get(cle)) for cle in (
+        'consommation_kwh', 'autoconsomme_kwh_an', 'direct_kwh_an', 'restitue_kwh_an',
+        'soutirage_kwh_an', 'injection_kwh_an')}
+    if cran is None or None in valeurs.values() or valeurs['consommation_kwh'] <= 0:
+        return dict(couverture, pas=autres)
+    auto, livree = valeurs['autoconsomme_kwh_an'], valeurs['autoconsomme_kwh_an'] + valeurs['injection_kwh_an']
+    neuf = {
+        'nb_packs': cran['nb_packs'], 'capacite_kwh': cran.get('capacite_kwh'),
+        'source': 'calepinage',
+        'couverture_pct': round(min(1.0, auto / valeurs['consommation_kwh']) * 100, 1),
+        'autoconsommation_pct': round(min(1.0, auto / livree) * 100, 1) if livree > 0 else None,
+        'direct_annuel_kwh': round(valeurs['direct_kwh_an'], 1),
+        'batterie_annuel_kwh': round(valeurs['restitue_kwh_an'], 1),
+        'reseau_annuel_kwh': round(valeurs['soutirage_kwh_an'], 1),
+        'jour_moyen_kwh': {
+            'direct': round(valeurs['direct_kwh_an'] / 365, 1),
+            'batterie': round(valeurs['restitue_kwh_an'] / 365, 1),
+            'reseau': round(valeurs['soutirage_kwh_an'] / 365, 1)},
+        'se_remplit_tous_les_jours': None,
+        'jours_types': {},
+    }
+    return dict(couverture, pas=sorted(autres + [neuf], key=lambda p: p.get('nb_packs') or 0))
+
+
+def _palier_retenu_du_calepinage(devis, paliers):
+    """D-ACAL-311 — le palier RETENU (taille du devis) porte l'économie annuelle de
+    l'étude rangée (alignée sur le calepinage) ; son payback, tiré du jour type, est
+    omis plutôt que contredit. Les autres paliers restent ceux du moteur du devis."""
+    bilan, annuel = _bilan_du_calepinage(devis)
+    if bilan is None:
+        return paliers
+    economie = _nombre_fini((annuel or {}).get('economie_avec_mad'))
+    sortie = []
+    for palier in paliers:
+        if isinstance(palier, dict) and palier.get('retenu'):
+            palier = dict(palier, economies_annuelles=round(economie, 2) if economie is not None else None,
+                          payback_annees=None, source_energie='calepinage')
+        sortie.append(palier)
+    return sortie
 
 
 #: ACAL173 (contrat ACAL10, ``couverture_batterie.json`` → ``fiche_batterie``) —

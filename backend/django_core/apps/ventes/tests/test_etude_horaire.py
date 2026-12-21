@@ -2353,7 +2353,9 @@ class BatterieCalculUniqueTest(SimpleTestCase):
             with mock.patch(self.PATCH_SERVI, return_value=servi):
                 self.assertFalse(_bloc_horaire_deja_a_jour(brouillon, 6.0))
 
-    def test_page_client_masque_les_blocs_du_jour_type_quand_l_etude_lit_le_calepinage(self):
+    def test_page_client_taille_du_devis_lue_au_calepinage_autres_tailles_au_moteur(self):
+        """K1 (lot 69) : à la taille du devis, le curseur et le palier retenu lisent le bilan
+        du calepinage ; les autres tailles restent servies (sélecteur gardé), sans recalage."""
         from types import SimpleNamespace
         from unittest import mock
 
@@ -2365,15 +2367,46 @@ class BatterieCalculUniqueTest(SimpleTestCase):
         with mock.patch(self.PATCH_SERVI, return_value=servi), \
                 mock.patch.object(BS, '_tarifs', return_value=(None, None)):
             aligne = BS.batterie_unique(brouillon, bloc)
-        dimensionnement = {'recommandation_avec': {'remplissage': {'moyen': 0.8}}}
-        # Témoin : étude du jour type, le remplissage moyen est servi.
-        self.assertEqual(P._batterie_regime_publique(dimensionnement, bloc)['remplissage_moyen_pct'], 80.0)
+        bilan = aligne[BS.CLE_BLOC]
         devis = SimpleNamespace(etude_params={'etude_horaire': aligne})
+        dimensionnement = {'recommandation_avec': {'remplissage': {'moyen': 0.8}}}
+        # Chiffres du jour type À LA TAILLE DU DEVIS : omis.
         self.assertIsNone(P._batterie_regime_publique(dimensionnement, aligne))
         self.assertFalse(P._remplissage_batterie_publiable(dimensionnement, devis))
-        self.assertIsNone(P._balayage_stockage_publique(dimensionnement, devis))
-        self.assertIsNone(P._echelle_paliers_batterie_publique(devis, {'avec_ok': True}, True))
-        self.assertIsNone(P._couverture_batterie_publique(devis, {'avec_ok': True}, True, None))
+        jour = {'1': {'direct_kwh': [0.0] * 24, 'batterie_kwh': [0.0] * 24, 'reseau_kwh': [1.0] * 24,
+                      'couverture_pct': 0.0}}
+        crans = [{'nb_packs': n, 'capacite_kwh': 4.5 * n, 'couverture_pct': 40.0 + n, 'direct_annuel_kwh': 1.0,
+                  'batterie_annuel_kwh': 2.0, 'reseau_annuel_kwh': 3.0, 'se_remplit_tous_les_jours': True,
+                  'jours_types': jour} for n in (0, 1, 2, 3)]
+        sortie = P._cran_du_calepinage(devis, {'pas': crans, 'nb_packs_max': 3}, 2)
+        self.assertEqual([p['nb_packs'] for p in sortie['pas']], [0, 1, 2, 3])
+        autres = [p for p in sortie['pas'] if p['nb_packs'] != 2]
+        self.assertEqual(autres, [c for c in crans if c['nb_packs'] != 2])  # rien recalé
+        cran = sortie['pas'][2]
+        self.assertEqual(cran['source'], 'calepinage')
+        self.assertEqual(cran['jours_types'], {})
+        self.assertAlmostEqual(cran['couverture_pct'],
+                               100 * bilan['autoconsomme_kwh_an'] / bilan['consommation_kwh'], delta=0.05)
+        self.assertAlmostEqual(
+            cran['autoconsommation_pct'],
+            100 * bilan['autoconsomme_kwh_an'] / (bilan['autoconsomme_kwh_an'] + bilan['injection_kwh_an']),
+            delta=0.05)
+        self.assertEqual(cran['batterie_annuel_kwh'], bilan['restitue_kwh_an'])
+        self.assertAlmostEqual(cran['jour_moyen_kwh']['batterie'], bilan['restitue_kwh_an'] / 365, delta=0.05)
+        # Bilan illisible : le cran du devis est retiré, jamais complété par le jour type.
+        casse = dict(aligne, **{BS.CLE_BLOC: dict(bilan, restitue_kwh_an=None)})
+        vide = P._cran_du_calepinage(SimpleNamespace(etude_params={'etude_horaire': casse}), {'pas': crans}, 2)
+        self.assertEqual([p['nb_packs'] for p in vide['pas']], [0, 1, 3])
+        # Étude du jour type : la couverture passe telle quelle.
+        self.assertIs(P._cran_du_calepinage(SimpleNamespace(etude_params={'etude_horaire': bloc}),
+                                            sortie, 2), sortie)
+        # Sélecteur de paliers : gardé ; le retenu porte l'économie de l'étude, payback omis.
+        paliers = [{'capacite_kwh': 9.0, 'retenu': True, 'economies_annuelles': 1.0, 'payback_annees': 4.0},
+                   {'capacite_kwh': 18.0, 'retenu': False, 'economies_annuelles': 2.0, 'payback_annees': 6.0}]
+        servis = P._palier_retenu_du_calepinage(devis, paliers)
+        self.assertEqual(servis[0]['economies_annuelles'], round(aligne['annuel']['economie_avec_mad'], 2))
+        self.assertIsNone(servis[0]['payback_annees'])
+        self.assertEqual(servis[1], paliers[1])
 
     def test_cablage_reel_de_blocs_au_plan(self):
         from types import SimpleNamespace
