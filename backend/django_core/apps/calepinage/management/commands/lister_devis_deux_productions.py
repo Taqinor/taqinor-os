@@ -53,12 +53,15 @@ sans refaire l'étude horaire du devis (un rendu).
 from __future__ import annotations
 
 import csv
+import logging
 from numbers import Real
 
 from django.apps import apps as registre
 from django.core.management.base import BaseCommand
 from django.db import connection
 from django.utils.timezone import localtime
+
+logger = logging.getLogger(__name__)
 
 COLONNES = ('devis', 'reference', 'statut', 'date_envoi', 'cas', 'option', 'valeur_actuelle_kwh',
             'valeur_future_kwh', 'ecart_kwh', 'ecart_pct', 'effet_economies', 'motif',
@@ -213,6 +216,8 @@ class Command(BaseCommand):
                     try:
                         lignes = lignes_du_devis(devis_id, calepinage)
                     except Exception as exc:  # noqa: BLE001 — un devis en erreur est listé, la liste continue
+                        # Lot 69 — l'erreur est aussi journalisée (trace complète), jamais seulement réduite au CSV.
+                        logger.warning('lister_devis_deux_productions : devis %s non lu', devis_id, exc_info=True)
                         lignes = [_ligne({'devis': devis_id}, 'erreur', None, None,
                                          '%s : %s' % (type(exc).__name__, exc))]
                     if len(garde.refusees) > avant:  # une écriture avalée par un chemin est DITE
