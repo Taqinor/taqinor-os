@@ -228,6 +228,29 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     await waitFor(() => expect(toastInfo).toHaveBeenCalledWith('Aucun changement'))
   })
 
+  it('Lot 70 — un toit vide ne s’enregistre pas par-dessus un toit existant sans consentement', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: {
+      ...CTX, geometrie: { ...CTX.geometrie, roof_layout: { version: 2, zones: [{ id: 'z1' }] } },
+    } })
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+      { data: { inchange: true, version: null } })
+    serializeLayout.mockReturnValue({ version: 2, zones: [] })
+    const confirmeNatif = vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+    rendreCalepinage(CTX.calepinage.id)
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 15_000 }))
+
+    await waitFor(() => expect(confirmeNatif).toHaveBeenCalledWith(
+      'Vous allez enregistrer un toit vide à la place du toit existant.'))
+    expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).not.toHaveBeenCalled()
+
+    confirmeNatif.mockReturnValue(true) // consentement donné : l'écriture part
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1))
+    confirmeNatif.mockRestore()
+  })
+
   it('ACAL1437 — à Documents, le clic de la barre déclenche la génération (même route que le bloc)', async () => {
     calepinageApi.calepinages.designContext.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_design_context'))
@@ -987,7 +1010,7 @@ describe('ToitureDesign — la route devis ouvre le calepinage lié (ACAL37, D-A
 
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
     expect(calepinageApi.calepinages.depuisModele)
-      .toHaveBeenCalledWith({ devis_id: CTX.calepinage.devis_lie.id })
+      .toHaveBeenCalledWith({ devis_id: CTX.calepinage.devis_lie.id }, { idempotencyKey: expect.any(String) })
     expect(ventesApi.getDevisDesignContext).not.toHaveBeenCalled()
     // Les panneaux du module ET son bouton d'enregistrement sont là.
     expect(await screen.findByTestId('cal-atelier-panneaux')).toBeInTheDocument()

@@ -908,6 +908,21 @@ function AtelierToiture({
     setGenStatus('Enregistrement du calepinage…')
     try {
       const layout = apiTool.serializeLayout(null, { engagerNumeros: true }) // suite ACAL1720 — seul l'enregistrement engage les numéros
+      // Lot 70 — un toit VIDE ne s'écrit pas par-dessus un toit existant sans que l'on y consente
+      // (document rechargé sans son toit : l'enregistrer effaçait l'état).
+      const zonesServies = contexte?.geometrie?.roof_layout?.zones?.length ?? 0
+      if (!varianteId && zonesServies > 0 && !(layout?.zones?.length > 0)) {
+        const ok = await confirm({
+          title: 'Enregistrer un toit vide ?',
+          description: 'Vous allez enregistrer un toit vide à la place du toit existant.',
+          confirmLabel: 'Enregistrer quand même',
+        })
+        if (!ok) {
+          setSending(false)
+          setGenStatus('')
+          return false
+        }
+      }
       let resultat
       let heureReponse = null
       let passeOutre = false // vague 2 — l'écriture a été rejouée après « Passer outre »
@@ -1847,6 +1862,10 @@ const noticeDevisRevise = (reference) => (
 const RAISON_LECTURE_SEULE_DROIT = 'Lecture seule : vous pouvez consulter cette conception, pas la modifier.'
 const AUCUNE_CONCEPTION_LECTURE = 'Aucune conception pour ce devis — un utilisateur habilité doit la créer.'
 
+/* Lot 70 — clé d'idempotence de la résolution « depuis-modele » d'un devis : au niveau du MODULE (et non du composant) pour survivre
+   au démontage / remontage d'un écran dont la réponse s'est perdue ; une clé neuve dès que le devis change ou qu'une réponse arrive. */
+const cleConception = { current: null }
+
 function ConceptionDuDevis() {
   const { id: devisId } = useParams()
   const navigate = useNavigate()
@@ -1860,13 +1879,10 @@ function ConceptionDuDevis() {
     const corps = { devis_id: Number(devisId) }
     Promise.resolve(calepinageApi.calepinages.depuisModele(corps, { idempotencyKey: cleDuCorps(cleConception, corps) }))
       .then((res) => {
+        oublierCle(cleConception)
         if (annule) return
         const calepinageId = res?.data?.id ?? null
         // Lot 2 critique #22 (ACAL92) — le calepinage résolu est lié à une
-/* Lot 70 — clé d'idempotence de la résolution « depuis-modele » d'un devis : au niveau du MODULE (et non du composant) pour survivre
-   au démontage / remontage d'un écran dont la réponse s'est perdue ; une clé neuve dès que le devis change ou qu'une réponse arrive. */
-const cleConception = { current: null }
-
         // AUTRE version (ce devis a été révisé, la conception suit la V2) :
         // jamais l'atelier éditable sous l'URL de la version remplacée.
         const lie = res?.data?.devis
@@ -1879,7 +1895,6 @@ const cleConception = { current: null }
               if (annule) return
               if (ctx?.data?.variante) {
                 setResolution({ calepinageId, erreur: null, varianteDuDevis: true })
-        oublierCle(cleConception)
                 return
               }
               toastInfo(noticeDevisRevise(lie.reference))
@@ -1892,6 +1907,7 @@ const cleConception = { current: null }
           : { calepinageId: null, erreur: 'Impossible d’ouvrir la conception de ce devis — réessayez.' })
       })
       .catch((err) => {
+        if (err?.response) oublierCle(cleConception)
         if (annule) return
         if (err?.response?.status !== 403) {
           setResolution({ calepinageId: null, erreur: messageResolution(err) })
@@ -1907,7 +1923,6 @@ const cleConception = { current: null }
             const lu = res?.data?.calepinage?.id ?? null
             setResolution(lu
               ? { calepinageId: lu, erreur: null, lectureSeule: true }
-        if (err?.response) oublierCle(cleConception)
               : { calepinageId: null, erreur: AUCUNE_CONCEPTION_LECTURE })
           })
           .catch((errLecture) => {
