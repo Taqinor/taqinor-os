@@ -280,8 +280,11 @@ describe('CalepinageList (CAL35)', () => {
     await waitFor(() => expect(mocks.list).toHaveBeenCalled())
     expect(screen.queryByText('0 projet')).toBeNull()
     expect(screen.getByRole('heading', { name: 'Calepinages' }).parentElement).toHaveTextContent('Chargement…')
+    // Le squelette des vignettes tient la place de la liste pendant l'attente : pas d'écran vide.
+    expect(screen.getByRole('status', { name: 'Chargement des calepinages' })).toBeInTheDocument()
     servir({ data: { count: 2, next: null, previous: null, results: [AVEC_IMAGE, SANS_IMAGE] } })
     expect(await screen.findByText('2 projets')).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Chargement des calepinages' })).toBeNull()
   })
 
   // ACAL1747 — le compteur est posé sur le jeton de texte secondaire de l'écran (pas sur le gris pâle du thème).

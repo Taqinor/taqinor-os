@@ -23,7 +23,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.planche import nom_de_fichier
 from apps.calepinage.views.sorties import (
-    MIME_PDF, en_tete_de_telechargement, reponse_de_fichier,
+    MIME_PDF, en_tete_de_telechargement, nom_de_livrable, reponse_de_fichier,
 )
 from apps.crm.models import Lead
 from apps.roles.models import Role
@@ -78,6 +78,22 @@ class EnTeteTest(SimpleTestCase):
     def test_titre_ascii_inchange(self):
         self.assertEqual(_en_tete('Villa Anfa'),
                          'attachment; filename="calepinage-5-villa-anfa.pdf"')
+
+
+class NomDeLivrableTest(SimpleTestCase):
+    """Lot 69 — le plan de pose se télécharge sous « plan-de-pose-<nom>.pdf », jamais un identifiant opaque."""
+
+    def test_nom_du_calepinage_en_caracteres_sures(self):
+        self.assertEqual(nom_de_livrable(_Pivot('Villa Anfa / Lot 3'), 'plan-de-pose'),
+                         'plan-de-pose-villa-anfa-lot-3.pdf')
+
+    def test_nom_vide_se_replie_sur_l_identifiant(self):
+        self.assertEqual(nom_de_livrable(_Pivot('  ', pk=12), 'plan-de-pose'), 'plan-de-pose-12.pdf')
+        self.assertEqual(nom_de_livrable(_Pivot('', pk=7), 'note-de-calcul'), 'note-de-calcul-7.pdf')
+
+    def test_l_en_tete_annonce_ce_nom(self):
+        en_tete = en_tete_de_telechargement(nom_de_livrable(_Pivot('Villa Anfa'), 'rapport-etude'))
+        self.assertEqual(en_tete, 'attachment; filename="rapport-etude-villa-anfa.pdf"')
 
 
 class MemeFonctionPourLesExportsTest(TestCase):

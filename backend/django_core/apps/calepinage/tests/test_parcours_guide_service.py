@@ -83,6 +83,22 @@ class ManqueSansNomTechniqueTest(unittest.TestCase):
         self.assertNotIn('FicheTechnique', ligne['message'])
         self.assertIn('tension de sortie nominale', ligne['message'])
 
+    def test_terre_a_cocher_dite_une_seule_fois_quand_le_controle_bloque(self):
+        # Même demande, deux sources : le contrôle bloquant et l'avertissement d'information — une seule ligne.
+        info = ('prise de terre non fournie au marché : la justification de continuité de la terre existante '
+                '(NF C 15-100 §542) reste à cocher avant publication')
+        autre = 'quelque chose de neuf'
+        controle = {'code': 'terre_protections', 'etat': 'bloquant', 'libelle': 'Terre et protections',
+                    'cible': {'onglet': 'electrique', 'champ': ''}, 'valeur_texte': 'à régler',
+                    'cause': 'Prise de terre non fournie au marché : la justification de continuité de la terre '
+                             'existante reste à cocher'}
+        avec = regrouper_manque([autre, info], controles_electriques=[controle])
+        self.assertEqual([ligne['code'] for ligne in avec], ['terre_protections', 'divers'])
+        self.assertEqual(avec[1]['message'], autre)
+        # Sans le contrôle bloquant, l'information reste dite.
+        sans = regrouper_manque([info], controles_electriques=[])
+        self.assertEqual(len(sans), 1)
+
     def test_champ_inconnu_tombe_sur_un_libelle_generique(self):
         ligne, = regrouper_manque(['Non renseigné : « FicheTechnique.champ_inconnu_pct ».'])
         self.assertNotIn('FicheTechnique', ligne['message'])
