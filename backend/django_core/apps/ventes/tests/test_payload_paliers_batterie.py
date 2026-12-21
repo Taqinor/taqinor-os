@@ -1292,3 +1292,104 @@ class ComparaisonPoseTests(SimpleTestCase):
         self.assertEqual(bloc['scenarios'], [{'panneaux': 17, 'inclinaison_deg': 15.0},
                                              {'panneaux': 15, 'inclinaison_deg': 20.0}])
         self.assertEqual(bloc['rendements'][0], {'inclinaison_deg': 15.0, 'kwh_kwc_an': 1700.0})
+
+
+# ── Lot 69 (ecretage-liste) — commande ``lister_devis_ecretage_bouge`` : lecture seule, double contrôle.
+
+class ListeDevisEcretageBougeTests(_PayloadBase):
+    """La liste dit quel devis envoyé a vu son bloc recalculé après l'envoi (calepinage modifié depuis) et
+    lequel est intact ; un accepté est listé à part ; aucune écriture, aucune tâche en file, aucun nom."""
+
+    ENVOI = '2026-12-10T10:00:00+00:00'
+
+    def _engage(self, company, client_obj, suffixe, *, statut='envoye', calcule_le):
+        from django.utils.dateparse import parse_datetime
+        bloc = {'version': 2, 'empreinte': 'E-%s' % suffixe, 'calcule_le': calcule_le, 'options': {'sans': {
+            'au_champ': {'pct': 2.4, 'kwh_an': 410.0}, 'onduleur': {'kw': 5.0},
+            'superieur': {'designation': 'Onduleur 6kW', 'kw': 6.0, 'surcout_ttc': 3000.0}}}}
+        devis = Devis.objects.create(company=company, client=client_obj, reference='DEV-ECL-%s' % suffixe,
+                                     statut=statut, taux_tva=Decimal('20'), mode_installation='residentiel',
+                                     etude_params={ecretage_onduleur.CLE: bloc})
+        Devis.objects.filter(pk=devis.pk).update(date_envoi=parse_datetime(self.ENVOI))
+        return devis
+
+    def test_modifie_apres_envoi_et_intact_sans_ecriture(self):
+        import io
+
+        from django.core.management import call_command
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from django.utils.dateparse import parse_datetime
+
+        company = self._company('ecl-liste')
+        client_obj = Client.objects.create(company=company, nom='Nom Confidentiel')
+        intact = self._engage(company, client_obj, 'INTACT', calcule_le='2026-12-09T09:00:00+00:00')
+        bouge = self._engage(company, client_obj, 'BOUGE', calcule_le='2026-12-15T08:00:00+00:00')
+        signe = self._engage(company, client_obj, 'SIGNE', statut='accepte', calcule_le='2026-12-15T08:00:00+00:00')
+        refuse = self._engage(company, client_obj, 'REFUSE', statut='refuse', calcule_le='2026-12-15T08:00:00+00:00')
+        modifie = {intact.pk: '2026-12-08T10:00:00+00:00', bouge.pk: '2026-12-15T07:00:00+00:00',
+                   signe.pk: '2026-12-15T07:00:00+00:00', refuse.pk: '2026-12-15T07:00:00+00:00'}
+
+        def conception(devis_id, _company):
+            return {'calepinage': SimpleNamespace(pk=100 + devis_id, updated_at=parse_datetime(modifie[devis_id])),
+                    'variante': None}
+
+        sortie = io.StringIO()
+        with mock.patch('apps.calepinage.selectors.conception_du_devis', side_effect=conception), \
+                mock.patch('apps.ventes.tasks.task_calculer_ecretage_onduleur.apply_async') as en_file, \
+                CaptureQueriesContext(connection) as requetes, \
+                self.captureOnCommitCallbacks(execute=True) as rappels:
+            call_command('lister_devis_ecretage_bouge', '--company-id', str(company.pk), stdout=sortie)
+
+        ecritures = [q['sql'] for q in requetes.captured_queries
+                     if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')]
+        self.assertEqual(ecritures, [])
+        self.assertEqual(rappels, [])  # rien de mis en file après commit (une TestCase ne les jouerait pas)
+        en_file.assert_not_called()
+        texte = sortie.getvalue()
+        self.assertNotIn('Nom Confidentiel', texte)
+        lignes = texte.strip().splitlines()
+        import csv
+        rangees = {r['reference']: r for r in csv.DictReader(lignes[:-1])}
+        # signé puis refusé à part, en fin
+        self.assertEqual(list(rangees), ['DEV-ECL-INTACT', 'DEV-ECL-BOUGE', 'DEV-ECL-SIGNE', 'DEV-ECL-REFUSE'])
+        self.assertEqual(rangees['DEV-ECL-REFUSE']['portee'], 'refusé ou expiré, à part')
+        self.assertEqual((rangees['DEV-ECL-INTACT']['recalcule_apres_envoi'],
+                          rangees['DEV-ECL-INTACT']['calepinage_modifie_apres_envoi']), ('non', 'non'))
+        self.assertTrue(rangees['DEV-ECL-INTACT']['etat_a_l_envoi'].startswith('bloc calculé avant'))
+        self.assertEqual((rangees['DEV-ECL-BOUGE']['recalcule_apres_envoi'],
+                          rangees['DEV-ECL-BOUGE']['calepinage_modifie_apres_envoi']), ('oui', 'oui'))
+        self.assertTrue(rangees['DEV-ECL-BOUGE']['etat_a_l_envoi'].startswith("état à l'envoi inconnu"))
+        self.assertIn('sans : 2.4 % (410.0 kWh/an), montré', rangees['DEV-ECL-BOUGE']['chiffres_aujourdhui'])
+        self.assertEqual(rangees['DEV-ECL-SIGNE']['portee'], 'signé, hors de portée')
+        self.assertEqual(lignes[-1], (
+            "total : 2 devis envoyé(s) listé(s), dont 1 calepinage modifié après l'envoi, 1 bloc recalculé "
+            "après l'envoi, 1 état à l'envoi inconnu ; 1 devis signé(s) ou accepté(s) listé(s) à part, "
+            "hors de portée ; 1 devis refusé(s) ou expiré(s) listé(s) à part"))
+
+    def test_vraie_lecture_du_calepinage_sans_ecriture(self):
+        """``conception_du_devis`` NON simulé : les vraies requêtes du calepinage (devis sans calepinage
+        lié) passent sous la même garde ; aucune écriture, aucun rappel après commit."""
+        import csv
+        import io
+
+        from django.core.management import call_command
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        company = self._company('ecl-reel')
+        client_obj = Client.objects.create(company=company, nom='Nom Confidentiel')
+        self._engage(company, client_obj, 'SEUL', calcule_le='2026-12-15T08:00:00+00:00')
+        sortie = io.StringIO()
+        with CaptureQueriesContext(connection) as requetes, \
+                self.captureOnCommitCallbacks(execute=True) as rappels:
+            call_command('lister_devis_ecretage_bouge', '--company-id', str(company.pk), stdout=sortie)
+        ecritures = [q['sql'] for q in requetes.captured_queries
+                     if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')]
+        self.assertEqual((ecritures, rappels), ([], []))
+        lignes = sortie.getvalue().strip().splitlines()
+        (rangee,) = list(csv.DictReader(lignes[:-1]))
+        self.assertEqual((rangee['reference'], rangee['portee'], rangee['calepinage']),
+                         ('DEV-ECL-SEUL', 'à vérifier', ''))
+        self.assertEqual(rangee['motif'], "aucune conception liée aujourd'hui")
+        self.assertEqual(rangee['calepinage_modifie_apres_envoi'], '')
