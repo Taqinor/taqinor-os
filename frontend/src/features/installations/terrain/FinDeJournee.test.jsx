@@ -53,8 +53,8 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(within(auj).getByText(`${String(b.duree_sur_site_min % 60).padStart(2, '0')}`)).toBeInTheDocument()
     // ACHT1416 : la check-list du jour (points cochés ce jour) à côté de celle du chantier.
     expect(within(auj).getByText(`${b.checklist_jour.faits} sur ${b.checklist_jour.total}`)).toBeInTheDocument()
-    // panneaux_poses et series.total : null servis → « à renseigner », jamais 0.
-    expect(within(auj).getAllByText('à renseigner')).toHaveLength(2)
+    // panneaux_poses : null servi → « à renseigner », jamais 0 ; series.total est servi (ACHT1414).
+    expect(within(auj).getAllByText('à renseigner')).toHaveLength(1)
     expect(within(auj).getByText(`${b.checklist.faits} sur ${b.checklist.total}`)).toBeInTheDocument()
     expect(within(auj).getByText(String(b.series_jour))).toBeInTheDocument()
     expect(within(auj).getByText(String(b.series_total))).toBeInTheDocument()
@@ -184,8 +184,16 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.getByLabelText("Note pour l'équipe de demain")).toHaveValue('Rangée nord')
   })
 
-  it('fix-tel S2 — « 148 numéros relevés · total à renseigner »', () => {
+  it('ACHT1414 — total servi : « 148 sur 216 numéros relevés »', () => {
     const stop = arret('exemple')
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    const auj = screen.getByRole('region', { name: "Aujourd'hui" })
+    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} sur ${stop.series.total} numéros relevés`)
+  })
+
+  it('fix-tel S2 — « 148 numéros relevés · total à renseigner » (total null)', () => {
+    const base = arret('exemple')
+    const stop = { ...base, series: { ...base.series, total: null } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
     expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} numéros relevés · total à renseigner`)

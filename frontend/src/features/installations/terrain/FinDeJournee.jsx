@@ -189,7 +189,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             </Ligne>
             <Ligne fait={b.series_jour > 0}>Numéros de série relevés aujourd'hui : <strong>{b.series_jour ?? A_RENSEIGNER}</strong></Ligne>
             <Ligne fait={false}>
-              <strong>{b.series_total ?? A_RENSEIGNER}</strong> numéros relevés · total <strong>{stop.series?.total ?? A_RENSEIGNER}</strong>
+              {stop.series?.total != null
+                ? <><strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> numéros relevés</>
+                : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> numéros relevés · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
           </ul>
         </section>

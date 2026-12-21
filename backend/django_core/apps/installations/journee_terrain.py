@@ -81,6 +81,14 @@ def _series(company, interventions):
     return jour, distincts
 
 
+def _attendus(company, interventions):
+    """``{installation_id: séries attendues | None}`` (ACHT1414) — la règle de
+    ``selectors.serials_attendus_intervention`` lue en lot, pas par arrêt."""
+    from .selectors import nb_series_attendues_chantiers
+    chantiers = {i.installation_id: i.installation for i in interventions}
+    return nb_series_attendues_chantiers(company, list(chantiers.values()))
+
+
 def _duree_sur_site(iv):
     """Minutes arrivée -> retour déclarés (check-in, retour dépôt) ; ``None``
     sans les deux heures. Jamais déduite d'une position GPS."""
@@ -98,6 +106,7 @@ def calculer_arrets(company, interventions):
         company, {i.installation_id for i in interventions})
     nb_photos, creneaux = _photos(company, interventions)
     series_jour, series_cumul = _series(company, interventions)
+    attendus = _attendus(company, interventions)
     out = {}
     for iv in interventions:
         couverts = sum(1 for c in obligatoires if c in creneaux[iv.pk])
@@ -112,7 +121,7 @@ def calculer_arrets(company, interventions):
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,
-                       'total': None},
+                       'total': attendus.get(iv.installation_id)},
             'bilan_du_jour': {
                 'panneaux_poses': None,
                 'photos': nb_photos[iv.pk],
