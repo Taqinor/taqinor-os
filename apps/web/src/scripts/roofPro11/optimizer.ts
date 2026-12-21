@@ -107,7 +107,7 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } from './dom';
-import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
@@ -1168,7 +1168,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const prodAffichee = modeErp() ? pServie ?? p50ADate(etatEco(ctx).chiffrage, kwc) : null;
     partPeinte = prodAffichee != null && consoServie != null ? (prodAffichee / consoServie) * 100 : null;
     for (const p of Array.from(document.querySelectorAll<HTMLElement>('[data-couverture-max]'))) p.hidden = modeErp() && partPeinte != null && partPeinte >= 100; // R3-04
-    const caseProd = $('rp9-reco-prod'); if (caseProd) peindreTotalProduction(caseProd, modeErp() ? (pServie != null ? `${fmt(Math.round(pServie))} kWh/an` : productionSansServie(etatEco(ctx).chiffrage, kwc)) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—'); // lot 64 (ACAL547) — comme le Total : une phrase en petit sous un tiret
+    const caseProd = $('rp9-reco-prod'); if (caseProd) peindreTotalProduction(caseProd, modeErp() ? (pServie != null ? texteProductionServie(pServie, etatEco(ctx).chiffrage) : productionSansServie(etatEco(ctx).chiffrage, kwc)) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—'); // lot 64 (ACAL547) — comme le Total : une phrase en petit sous un tiret
     renommerDt($('rp9-reco-cover'), modeErp() ? 'De la consommation' : null, true); // R2-05 — l'ERP : jamais « couverture » (mot du PDF) ; T4-X7-002 — la part servie (`couverture_pct`) est l'énergie autoconsommée ÷ consommation : le nom des Résultats
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
     // R2-08 — l'ERP donne UNE estimation (la borne prudente) : la fourchette 75-100 % n'encadrait rien du calcul du serveur.

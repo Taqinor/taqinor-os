@@ -182,7 +182,7 @@
 .cdoc-feuille-image > img { height: auto; }
 .cdoc-apercu-pied { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
 .cdoc-apercu-titres { display: flex; flex-direction: column; gap: 2px; }
-.cdoc-apercu-titre { font-family: var(--font-display); font-weight: 600; font-size: 15px; }
+.cdoc-apercu-titre { font-family: var(--cal-police-titre, var(--font-display)); font-weight: 600; font-size: 15px; }
 .cdoc-apercu-sous { font-size: 12px; color: var(--cal-texte-2); }
 .cdoc-apercu-actions { display: flex; gap: 8px; }
 .cdoc-apercu-actions > .cdoc-bouton { flex: 1; justify-content: center; }

@@ -203,6 +203,8 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
   const affiche = moduleAffiche(module, fiches, servis)
   // La mention du script qui répète le module par défaut n'est pas redite ; « à confirmer » et la synthèse le sont.
   // Lot 64 (ACAL1829) — « Module posé : X. » quand X est le nom de la carte ne redit rien (maquette v2 : aucune ligne).
+  // Lot 69 (ACAL2159) — aucun pan sélectionné sur la carte : la carte reste visible, désactivée, et dit le geste.
+  const sansPan = module.present && module.panActif === false
   const redite = module.mention === `Module posé : ${affiche.nom}.`
   const mention = module.mention && !redite && !module.mention.startsWith(MODULE_PAR_DEFAUT_ATELIER.libelle) ? module.mention : ''
   const choisir = (valeur) => {
@@ -214,7 +216,7 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
       <span id="cal-pan-module-etiquette" className="cal-pan-titre">Panneau</span>
       <div className="cal-pan-liste-hote">
         <button id="cal-pan-module" type="button" className="cal-pan-module" aria-haspopup="listbox" aria-labelledby="cal-pan-module-etiquette cal-pan-module"
-          aria-expanded={ouvert} disabled={lectureSeule || !module.present} title={affiche.nom}
+          aria-expanded={ouvert} disabled={lectureSeule || !module.present || sansPan} title={affiche.nom}
           onClick={() => setOuvert((o) => !o)}
           onKeyDown={(e) => { if (e.key === 'Escape') setOuvert(false) }}>
           <Vignette />
@@ -250,7 +252,10 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
       </div>
       {affiche.noteEtude && <p className="cal-pan-note" data-zone="module-etude">{affiche.noteEtude}</p>}
       {departExplication && <p className="cal-pan-note" data-zone="depart-hors-defaut">{departExplication}</p>}
-      {affiche.aucun && !lectureSeule && (
+      {sansPan && !lectureSeule && (
+        <p className="cal-pan-note" data-zone="module-sans-pan">Sélectionnez un pan sur la carte pour choisir son module.</p>
+      )}
+      {affiche.aucun && !lectureSeule && !sansPan && (
         <p className="cal-pan-note" data-zone="aucun-module">Choisissez le panneau de ce toit dans la liste.</p>
       )}
       {mention && <p className="cal-pan-note">{mention}</p>}

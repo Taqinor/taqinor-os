@@ -161,6 +161,9 @@ function lireModule() {
   const erreur = $('rp9-pan-module-erreur')
   return {
     present: !!liste,
+    // Lot 69 (ACAL2159) — le sélecteur du script n'est montré qu'avec un pan actif (`zones.ts::syncModulePicker` cache
+    // `#rp9-pan-module` sans pan sélectionné) : sans pan, un choix ne s'appliquerait à aucun toit.
+    panActif: !!liste && $('rp9-pan-module')?.hidden !== true,
     options: liste ? Array.from(liste.options).map((o) => ({
       valeur: o.value, libelle: (o.textContent ?? '').trim(), grise: o.disabled,
     })) : [],

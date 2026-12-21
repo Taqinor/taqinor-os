@@ -169,7 +169,7 @@
 .cal-coque .cal-toit-pente-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cal-coque .cal-toit-pente-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .cal-coque .cal-toit-pente-valeur {
-  font-family: var(--font-display);
+  font-family: var(--cal-police-titre, var(--font-display));
   font-weight: 600;
   font-size: 1.25rem;
   letter-spacing: -0.01em;

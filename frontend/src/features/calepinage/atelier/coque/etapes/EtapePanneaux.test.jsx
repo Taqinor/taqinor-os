@@ -197,6 +197,21 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-module')).toHaveTextContent('580 Wc · 2,28 × 1,13 m'))
   })
 
+  it('ACAL2159 — aucun pan sélectionné : le sélecteur reste visible, désactivé, et dit de sélectionner un pan', async () => {
+    monterConstructeur()
+    // `zones.ts::syncModulePicker` cache le sélecteur du script tant qu'aucun pan n'est actif.
+    document.getElementById('faux-constructeur').insertAdjacentHTML('beforeend', '<div id="rp9-pan-module" hidden></div>')
+    rendre()
+    const carte = screen.getByTestId('cal-panneaux-module')
+    expect(within(carte).getByRole('button', { name: /Module par défaut/ })).toBeDisabled()
+    expect(within(carte).getByText('Sélectionnez un pan sur la carte pour choisir son module.')).toBeInTheDocument()
+    expect(carte.querySelector('[data-zone="aucun-module"]')).toBeNull()
+    // Un pan sélectionné : à la relecture suivante du constructeur, le sélecteur s'ouvre, la phrase s'éteint.
+    document.getElementById('rp9-pan-module').hidden = false
+    await waitFor(() => expect(within(carte).getByRole('button', { name: /Module par défaut/ })).toBeEnabled())
+    expect(within(carte).queryByText('Sélectionnez un pan sur la carte pour choisir son module.')).toBeNull()
+  })
+
   it('carte du modèle : le choix part au vrai sélecteur (comme le sélecteur du pan)', async () => {
     const { espion } = monterConstructeur()
     const surChange = espion('#rp9-pan-module-select', 'change')
@@ -1994,7 +2009,8 @@ describe('ACAL1829 — l’étape Panneaux à sa maquette v2', () => {
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc'))
     expect([...facture.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['12', '6,96', '82 %'])
-    expect(cs(facture.querySelector('.cal-pan-option-nom')).fontFamily).toBe('var(--font-display)')
+    // Lot 69 (ACAL1829) — la police titre de l'atelier (Archivo d'abord) ; la pile globale n'est plus qu'un repli.
+    expect(cs(facture.querySelector('.cal-pan-option-nom')).fontFamily).toBe('var(--cal-police-titre, var(--font-display))')
     expect(cs(facture).borderRadius).toBe('14px')
     expect(facture).toHaveAttribute('aria-pressed', 'true')
     expect(cs(facture).background).toContain('--cal-choisi-fond')

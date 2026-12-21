@@ -1932,3 +1932,38 @@ test('lot 69 : en mode guidé, la règle qui masque les rangées du constructeur
   assert.equal(decor['z-index'], 'var(--z-derriere)')
   assert.notEqual(decor.display, 'none')
 })
+
+/* Lot 69 (ACAL1829, police) — le titre d'une carte de l'étape Panneaux (« Couvrir la facture ») se rendait en « Noto Sans
+   Arabic » 16 px : les règles du calepinage lisaient la pile GLOBALE `--font-display` (`design/tokens.css`, Noto Sans Arabic
+   en tête pour l'arabe, NTI18N7) au lieu de la police titre de l'atelier (`--cal-police-titre`, Archivo en tête puis Noto
+   Sans Arabic, ACAL1941). La source corrigée : chaque police de titre du module lit `--cal-police-…`, `--font-display` n'y
+   est plus qu'un repli ; l'arabe reste servi, en deuxième, par la pile du jeton. */
+const FEUILLES_POLICE = ['50-coque-atelier.css', '51-etape-toit.css', '52-etape-panneaux.css', '53-etape-electrique.css',
+  '54-etape-resultats.css', '55-etape-documents.css', '56-coque-responsive.css', '57-liste.css', '58-telephone.css']
+const REPLI_POLICE = /var\(--cal-police-[a-z-]+,\s*var\(--font-display(?:,\s*[a-z]+)?\)\)/g
+
+test('ACAL1829 : aucune police du calepinage ne lit --font-display en tête (Noto Sans Arabic passait devant Archivo)', () => {
+  const fautives = []
+  for (const nom of FEUILLES_POLICE) {
+    for (const { sel, corps } of regles(feuille(`calepinage/${nom}`))) {
+      for (const [prop, val] of Object.entries(declarations(corps))) {
+        if ((prop === 'font' || prop === 'font-family') && val.replace(REPLI_POLICE, '').includes('--font-display')) {
+          fautives.push(`${nom} › ${sel.trim()} › ${prop}: ${val}`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(fautives, [])
+})
+
+test('ACAL1829 : le titre et le chiffre d’une carte Panneaux lisent la police titre (Archivo d’abord, l’arabe en repli)', () => {
+  const src = feuille('calepinage/52-etape-panneaux.css')
+  for (const sel of ['.cal-coque .cal-pan-option-nom', '.cal-coque .cal-pan-option-ligne b']) {
+    assert.equal(valeursFeuille(src, sel)['font-family'], 'var(--cal-police-titre, var(--font-display))', sel)
+  }
+  const pile = /--cal-police-titre:\s*([^;]+);/.exec(feuille(`calepinage/${FEUILLE_JETONS}`))
+  assert.ok(pile, '--cal-police-titre absent de la feuille des jetons')
+  const polices = pile[1].split(',').map((p) => p.trim().replace(/['"]/g, ''))
+  assert.equal(polices[0], 'Archivo')
+  assert.ok(polices.includes('Noto Sans Arabic'), 'Noto Sans Arabic doit rester dans la pile (l’arabe)')
+})
