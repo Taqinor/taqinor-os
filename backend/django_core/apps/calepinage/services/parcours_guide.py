@@ -58,7 +58,7 @@ _CIBLE_FICHE = ('resultats', 'materiel-electrique', '', 'info')
 #: « module : tension à vide (Voc) », « module « X » : … », « onduleur : … » (``chaines.concevoir_par_pan``).
 _VALEUR_ABSENTE = re.compile(r'^(module|onduleur)(?: « ([^»]*) »)? : (?!aucun )(.+)$', re.IGNORECASE)
 #: ``chaines._avertissement_coefficients_non_sources`` : « … sur la fiche de <nom> (« clé » — libellé : valeur, …). »
-_COEFFICIENTS = re.compile(r'^Coefficients de température NON SOURCÉS sur la fiche de (.+?) \((« .+?)\)\. ')
+_COEFFICIENTS = re.compile(r'^Coefficients de température non sourcés sur la fiche de (.+?) \((« .+?)\)\. ')
 _COEFFICIENT = re.compile(r'« ([^»]+) » — (.+?) : (.+?)(?=, « |$)')
 #: ``ventes.electrical_service.motifs_fiche_incomplete`` (lu par le contrôle du ratio) : un geste et un chemin
 #: RÉPÉTÉS par valeur ; la ligne les dit une fois, valeurs nommées, matériel par matériel.

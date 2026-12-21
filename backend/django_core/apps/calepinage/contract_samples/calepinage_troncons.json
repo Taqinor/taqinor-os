@@ -155,7 +155,7 @@
       {
         "troncon": null,
         "champ": "electrical.cheminements",
-        "motif": "aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a PAS de chute calculable."
+        "motif": "aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable."
       }
     ],
     "verdicts": []

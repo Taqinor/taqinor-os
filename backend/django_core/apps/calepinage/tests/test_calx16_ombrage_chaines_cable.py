@@ -169,7 +169,7 @@ class AccesAbsentTest(SimpleTestCase):
 
 
 class ChaineReelleTest(SimpleTestCase):
-    """La chaîne désignée est une chaîne RÉELLEMENT dimensionnée."""
+    """La chaîne désignée est une chaîne réellement dimensionnée."""
 
     LAYOUT = _layout(acces_a=[0.98] * 6, acces_b=[0.97, 0.62] + [0.96] * 4)
 

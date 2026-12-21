@@ -233,7 +233,7 @@ def _exiger(source, chemin, libelle):
         raise NoteRefusee(
             motif_lisible(
                 "Note de calcul : la grandeur « %s » est absente du résultat "
-                "du moteur. Elle doit être CALCULÉE, jamais saisie dans la "
+                "du moteur. Elle doit être calculée, jamais saisie dans la "
                 "pièce : relancez le calcul avant de demander la note." % nom),
             champ=chemin)
     return valeur
@@ -540,7 +540,7 @@ def _section_verdict(verdict):
     if not lignes:
         return ''
     blocs = ['<h2>Verdict de preuve</h2>',
-             '<p class="note">Régime REPORTÉ du résultat du moteur, clé par '
+             '<p class="note">Régime reporté du résultat du moteur, clé par '
              'clé : il est identique à celui qu\'affiche la comparaison des '
              'variantes pour ce même résultat.</p>',
              '<table>%s</table>' % ''.join(lignes)]
@@ -669,7 +669,7 @@ def _html_de_note_calcul(note, *, garde=True):
             for mention in note.get('mentions_etat') or ()),
         'pied': escape(_pied_de_page(provenance), quote=True).replace('"', ''),
         'mention_simulee': escape(
-            'Grandeurs LUES du résultat du moteur — aucune n\'est saisie dans '
+            'Grandeurs lues du résultat du moteur — aucune n\'est saisie dans '
             'cette pièce. Chaque hypothèse paraît avec sa source.'),
         'site': ''.join(lignes_site),
         'totaux': ''.join([

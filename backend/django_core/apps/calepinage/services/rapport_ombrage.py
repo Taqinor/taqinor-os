@@ -79,11 +79,11 @@ MOTIF_SANS_MATRICE = (
 #: troisième devinée. Utilisé pour le motif de refus ET l'en-tête de chaque
 #: bloc (« méthode qui a produit ce chiffre »).
 LIBELLE_METHODE_ACCES = {
-    'mesure': 'accès solaire par module MESURÉ (valeurs mesurées de chaque module)',
-    'calcule': 'accès solaire moyen CALCULÉ (résultat de simulation)',
+    'mesure': 'accès solaire par module mesuré (valeurs mesurées de chaque module)',
+    'calcule': 'accès solaire moyen calculé (résultat de simulation)',
 }
-LIBELLE_METHODE_MATRICE = 'matrice d’ombrage horaire SAISIE (12 mois × 24 heures)'
-LIBELLE_METHODE_HORIZON = 'profil d’horizon PVGIS ENREGISTRÉ'
+LIBELLE_METHODE_MATRICE = 'matrice d’ombrage horaire saisie (12 mois × 24 heures)'
+LIBELLE_METHODE_HORIZON = 'profil d’horizon PVGIS enregistré'
 
 #: Le diagramme de course du soleil n'est pas encore livré — omis EN LE
 #: DISANT, jamais une image inventée.
@@ -249,7 +249,7 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
     methodes = {b['methode_acces'] for b in blocs if b['methode_acces']}
     if len(methodes) > 1:
         raise RapportOmbrageRefuse(
-            "Les pans de ce toit publient leur accès solaire par DEUX "
+            "Les pans de ce toit publient leur accès solaire par deux "
             'méthodes qui ne se comparent pas (%s) : le rapport refuse de '
             'les imprimer côte à côte plutôt que de laisser croire à une '
             'mesure homogène.'

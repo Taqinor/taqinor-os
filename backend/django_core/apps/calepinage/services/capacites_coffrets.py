@@ -39,7 +39,7 @@ def capacites_des_coffrets(company, equipements):
             alertes.append(
                 "coffret DC « %s » : le produit « %s » désigné "
                 "pour cet équipement est introuvable dans le "
-                "catalogue de la société — capacité d'entrées NON lue sur "
+                "catalogue de la société — capacité d'entrées non lue sur "
                 "une fiche."
                 % (equipement.get('label') or equipement.get('id') or '?',
                    identifiant))

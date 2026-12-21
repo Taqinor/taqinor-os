@@ -223,7 +223,7 @@
      "kwh_apres": null,
      "perte_kwh": null,
      "perte_pct": null,
-     "motif_omission_non_compare": "Le gain bifacial n’est PAS calculé : il manque la bifacialité du module (fiche produit), l'albédo du sol (saisi), la hauteur de pose (m), le taux d'occupation du sol (GCR), le pas entre rangées (m). Aucun gain n’est supposé — une face arrière dont on ne connaît ni le sol ni la hauteur de pose ne produit pas un chiffre, elle produit un silence. Aucun albédo saisi (« simulation.albedo_mensuel »). Champ manquant : « simulation.albedo_mensuel »."
+     "motif_omission_non_compare": "Le gain bifacial n’est pas calculé : il manque la bifacialité du module (fiche produit), l'albédo du sol (saisi), la hauteur de pose (m), le taux d'occupation du sol (GCR), le pas entre rangées (m). Aucun gain n’est supposé — une face arrière dont on ne connaît ni le sol ni la hauteur de pose ne produit pas un chiffre, elle produit un silence. Aucun albédo saisi (« simulation.albedo_mensuel »). Champ manquant : « simulation.albedo_mensuel »."
     },
     {
      "omise": true,

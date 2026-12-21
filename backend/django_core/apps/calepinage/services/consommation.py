@@ -164,7 +164,7 @@ def _profil_mensuel(*, facture_hiver, facture_ete=None, ete_differente=False,
     if hiver is None and not saisies:
         avertissements.append(
             "Aucune facture n'est renseignée sur ce lead : le profil de "
-            'consommation reste VIDE et attend une saisie — aucune facture '
+            'consommation reste vide et attend une saisie — aucune facture '
             "moyenne n'est inventée.")
     avertissements.append(AVIS_KWH_NON_CONVERTIS)
 
@@ -434,7 +434,7 @@ def profil_depuis_layout(layout, *, saisies=None):
             'avertissements': [
                 "Aucune courbe de consommation saisie dans l'atelier "
                 "(aucune courbe horaire dans le document) : le profil "
-                'reste VIDE — aucun repli sur une autre source ni aucune '
+                'reste vide — aucun repli sur une autre source ni aucune '
                 'moyenne inventée.'],
         }
 
@@ -1068,7 +1068,7 @@ CLASSE_DU_TYPE_INSTALLATION = {'residentiel': 'residentiel',
 ALIAS_CLASSES = {'domestique': 'residentiel'}
 
 AVIS_FORME_UNIFORME = (
-    'Forme horaire UNIFORME : des factures mensuelles ne disent rien de la '
+    'Forme horaire uniforme : des factures mensuelles ne disent rien de la '
     'journée — affinez la courbe dans l’atelier (appareils ou relevé).')
 AVIS_FORME_DU_DEVIS = (
     'Forme horaire du devis : {libelle} (présence en journée indiquée sur le lead : '
@@ -1192,7 +1192,7 @@ def _mois_entres(factures):
                 champ=f'{base}.mad')
         if mad is not None and kwh is not None:
             raise ProfilInvalide(
-                f'La facture du mois {mois} donne les DEUX (dirhams et kWh) : '
+                f'La facture du mois {mois} donne les deux (dirhams et kWh) : '
                 'saisissez l’un ou l’autre.', champ=f'{base}.kwh')
         connus[mois] = ('mad', mad) if mad is not None else ('kwh', kwh)
     return connus

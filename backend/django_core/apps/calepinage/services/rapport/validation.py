@@ -27,7 +27,7 @@ BANC = (pathlib.Path(__file__).resolve().parents[2] / 'donnees'
         / 'banc_validation.json')
 
 MENTION_ECART_INFORMATIF = (
-    "Ces écarts sont INFORMATIFS : ils mesurent la distance entre notre "
+    "Ces écarts sont informatifs : ils mesurent la distance entre notre "
     "chaîne de calcul et un outil de référence sur des sites types, ils ne "
     "garantissent pas la production d'une installation donnée. Aucune "
     "validation indépendante n'est revendiquée.")

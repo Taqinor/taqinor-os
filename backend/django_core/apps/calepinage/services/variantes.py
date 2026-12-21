@@ -236,7 +236,7 @@ def supprimer_variante(variante, *, user=None):
     verifier_ecriture_autorisee(variante.calepinage, champ='variante')
     if variante.retenue:
         raise VarianteRefusee(
-            f"« {variante.nom} » est la variante RETENUE : retenez-en une "
+            f"« {variante.nom} » est la variante retenue : retenez-en une "
             "autre avant de la supprimer.", champ='retenue')
     calepinage, nom = variante.calepinage, variante.nom
     variante.delete()

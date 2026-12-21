@@ -114,7 +114,7 @@ CSS_SECTION = (
 #: PVsyst : P50/P75/P90 sont des quantiles ANNUELS (valeurs de dépassement),
 #: jamais une garantie sur la durée de vie de l'installation.
 MENTION_QUANTILES_ANNUELS = (
-    "Les valeurs P50, P75 et P90 ci-dessus sont des quantiles ANNUELS : "
+    "Les valeurs P50, P75 et P90 ci-dessus sont des quantiles annuels : "
     "elles décrivent la variabilité d'une année d'exploitation, pas une "
     "garantie sur la durée de vie de l'installation.")
 

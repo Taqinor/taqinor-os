@@ -143,9 +143,9 @@ def colonne_en_mots_maj(colonne):
 
 
 MOTIF_HORIZONTAL_SEUL = (
-    "Cette colonne (« {colonne} ») porte une irradiance HORIZONTALE sous un nom "
+    "Cette colonne (« {colonne} ») porte une irradiance horizontale sous un nom "
     "que le dépôt ne lit pas : la chaîne de pertes a besoin de l'irradiance sur "
-    "le PLAN des modules (colonne « {attendue} ») ou, à l'horizontale, de la "
+    "le plan des modules (colonne « {attendue} ») ou, à l'horizontale, de la "
     'colonne « ghi_w_m2 » (avec le rayonnement direct normal, colonne « dni_w_m2 », et le rayonnement diffus '
     'horizontal, colonne « dhi_w_m2 », ou seule : ses composantes '
     "sont alors déduites par le modèle saisi). Aucune irradiance de plan n'est "
@@ -235,7 +235,7 @@ def _entete(lignes):
                 return separateur, titres, rang
     raise MeteoFichierRefuse(
         'Aucune colonne « {0} » dans ce fichier : la première ligne doit '
-        'NOMMER ses colonnes (séparateur « ; » ou « , »), et porter au '
+        'nommer ses colonnes (séparateur « ; » ou « , »), et porter au '
         'minimum « {0} » et « {1} ».'.format(
             COLONNE_HORODATAGE, COLONNE_IRRADIANCE_PLAN),
         champ=COLONNE_HORODATAGE)

@@ -199,7 +199,7 @@ def _plan_de_cablage(roof_layout, affectation):
         raise PlanCablageRefuse(
             "Plan de câblage impossible : aucune chaîne n'est publiée pour "
             "cette conception. Le plan teinte les modules par la chaîne "
-            "RÉELLEMENT dimensionnée — chaînez l'électrique (onglet "
+            "réellement dimensionnée — chaînez l'électrique (onglet "
             "Électrique), puis redemandez le plan.",
             champ=CHAMP_CHAINAGE)
 

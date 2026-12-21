@@ -64,7 +64,7 @@ def normaliser_zones_de_pose(valeur):
         source = brut.get('source')
         if not isinstance(source, str) or not source.strip():
             raise _refus(
-                f"« {libelle} » doit porter la RÉFÉRENCE du texte d'où elle "
+                f"« {libelle} » doit porter la référence du texte d'où elle "
                 "vient : aucune valeur n'est admise sans sa source.", champ)
         nombre = brut.get('valeur')
         if isinstance(nombre, bool) or not isinstance(nombre, (int, float)):

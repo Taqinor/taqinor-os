@@ -100,12 +100,12 @@ def _commentaire_compose(bloc):
     """La phrase française qui dit DE QUOI σ est fait, sans jargon de code."""
     meteo = _composante(bloc, COMPOSANTE_METEO)
     if meteo is not None and meteo['source'] == SOURCE_PVGIS:
-        tete = ('σ MESURÉ sur les productions annuelles réellement observées '
+        tete = ('σ mesuré sur les productions annuelles réellement observées '
                 f"({meteo['annees']} années de la fenêtre PVGIS)")
     elif meteo is not None:
-        tete = f"σ SAISI par la société et sourcé ({meteo['reference']})"
+        tete = f"σ saisi par la société et sourcé ({meteo['reference']})"
     else:
-        tete = 'σ SAISI par la société et sourcé'
+        tete = 'σ saisi par la société et sourcé'
     autres = [ligne['nom'] for ligne in bloc['composantes']
               if ligne['nom'] != COMPOSANTE_METEO]
     if autres:

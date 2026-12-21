@@ -46,7 +46,7 @@ CODE_DOCUMENT = 'presentation_compacte'
 #: La mention imprimée EN TOUTES LETTRES sur les deux pages — cette pièce
 #: n'est PAS le PDF de devis client (règle #4, ``/proposal`` seul chemin).
 MENTION_PAS_UN_DEVIS = (
-    "Présentation technique INTERNE : ce document ne vaut pas offre de prix "
+    "Présentation technique interne : ce document ne vaut pas offre de prix "
     "et ne remplace pas le devis officiel."
 )
 

@@ -253,7 +253,7 @@
     },
     "avertissements": [
       "9 mois estimés par interpolation entre les mois connus.",
-      "Forme horaire UNIFORME : des factures mensuelles ne disent rien de la journée — affinez la courbe dans l’atelier (appareils ou relevé).",
+      "Forme horaire uniforme : des factures mensuelles ne disent rien de la journée — affinez la courbe dans l’atelier (appareils ou relevé).",
       "Saisons lues sur les factures : été (juin–septembre) ×1.163, hiver ×0.918 par rapport au jour moyen de l’année."
     ],
     "mois": [

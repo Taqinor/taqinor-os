@@ -89,11 +89,11 @@ PERIODE_ANNEE_TYPE = 'annuelle (année type)'
 REFERENCE_IEC = (
     'IEC 61724-1 — Performance des systèmes photovoltaïques, partie 1 : '
     'surveillance. Le ratio de performance y est le rapport du rendement '
-    'FINAL (énergie livrée rapportée à la puissance crête, en kWh/kWc) au '
-    'rendement de RÉFÉRENCE (irradiation reçue dans le plan des modules '
+    'final (énergie livrée rapportée à la puissance crête, en kWh/kWc) au '
+    'rendement de référence (irradiation reçue dans le plan des modules '
     "rapportée à l'irradiance de référence STC, 1 000 W/m²). PVsyst rappelle "
     'que le PR est défini par cette norme pour les systèmes raccordés au '
-    'réseau SANS stockage, et publie depuis une variante corrigée en '
+    'réseau sans stockage, et publie depuis une variante corrigée en '
     'température (https://www.pvsyst.com/help/project-design/results/'
     'performance-ratio-pr.html).')
 
@@ -121,7 +121,7 @@ MOTIF_ENERGIE = (
 
 MOTIF_IRRADIATION = (
     "La série ne porte pas l'irradiance reçue dans le plan des modules : "
-    'le rendement de RÉFÉRENCE de la norme est inconnu, et aucun ratio ne se '
+    'le rendement de référence de la norme est inconnu, et aucun ratio ne se '
     'calcule sans son dénominateur.')
 
 MOTIF_KWC = (
@@ -130,13 +130,13 @@ MOTIF_KWC = (
     'veut rien dire.')
 
 MOTIF_GAMMA = (
-    'Le PR corrigé en température n\'est PAS publié : la fiche du module ne '
+    'Le PR corrigé en température n\'est pas publié : la fiche du module ne '
     'porte pas son coefficient de puissance en température (« '
     f'{NOM_CHAMP_GAMMA} »), sans lequel aucune correction thermique n\'est '
     'calculable. Renseignez-le sur la fiche du module.')
 
 MOTIF_TEMPERATURE = (
-    'Le PR corrigé en température n\'est PAS publié : {heures} heure(s) '
+    'Le PR corrigé en température n\'est pas publié : {heures} heure(s) '
     'recevant de la lumière ne portent pas de température de cellule — '
     'l\'étape thermique n\'a pas tourné sur toute la série. Aucune heure '
     'n\'est corrigée à 25 °C par défaut.')

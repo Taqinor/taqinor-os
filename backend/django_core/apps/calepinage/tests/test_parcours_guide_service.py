@@ -449,7 +449,7 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
         self.assertEqual(ligne['code'], 'divers')
 
     def test_coefficients_non_sources_une_ligne_par_coefficient_sans_cle_technique(self):
-        texte = ("Coefficients de température NON SOURCÉS sur la fiche de Panneau A (« temp_coeff_voc_pct_c » — "
+        texte = ("Coefficients de température non sourcés sur la fiche de Panneau A (« temp_coeff_voc_pct_c » — "
                  "coefficient de la tension à vide (β Voc) : -0,290 %/°C, « temp_coeff_pmax_pct_c » — coefficient "
                  "de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des "
                  "données constructeur.")

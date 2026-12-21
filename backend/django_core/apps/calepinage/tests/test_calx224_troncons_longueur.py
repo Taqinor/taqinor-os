@@ -153,7 +153,7 @@ class AucuneLongueurParDefautTest(SimpleTestCase):
         omission = paquet['omissions'][0]
         self.assertIsNone(omission['troncon'])
         self.assertEqual(omission['champ'], 'electrical.cheminements')
-        self.assertIn('PAS de chute calculable', omission['motif'])
+        self.assertIn('pas de chute calculable', omission['motif'])
 
 
 class DeniveleTest(SimpleTestCase):

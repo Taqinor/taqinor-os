@@ -361,7 +361,7 @@
           "cle": "salissure_mensuelle_pct",
           "libelle": "Salissure, mois par mois (12 valeurs, ou une seule pour les douze)",
           "unite": "%",
-          "reference": "PVsyst — Soiling loss (facteurs MENSUELS, aucune valeur universelle par défaut)",
+          "reference": "PVsyst — Soiling loss (facteurs mensuels, aucune valeur universelle par défaut)",
           "type": "table_mensuelle",
           "minimum": 0,
           "maximum": 100
@@ -426,7 +426,7 @@
           "cle": "bifacial_mismatch_arriere_pct",
           "libelle": "Mismatch de face arrière",
           "unite": "%",
-          "reference": "PVsyst — Bifacial systems (les 10 % du logiciel sont CITÉS en aide à la saisie, jamais préremplis)",
+          "reference": "PVsyst — Bifacial systems (les 10 % du logiciel sont cités en aide à la saisie, jamais préremplis)",
           "type": "pourcentage",
           "minimum": 0,
           "maximum": 100
@@ -1170,7 +1170,7 @@
           "cle": "salissure_mensuelle_pct",
           "libelle": "Salissure, mois par mois (12 valeurs, ou une seule pour les douze)",
           "unite": "%",
-          "reference": "PVsyst — Soiling loss (facteurs MENSUELS, aucune valeur universelle par défaut)",
+          "reference": "PVsyst — Soiling loss (facteurs mensuels, aucune valeur universelle par défaut)",
           "type": "table_mensuelle",
           "minimum": 0,
           "maximum": 100
@@ -1235,7 +1235,7 @@
           "cle": "bifacial_mismatch_arriere_pct",
           "libelle": "Mismatch de face arrière",
           "unite": "%",
-          "reference": "PVsyst — Bifacial systems (les 10 % du logiciel sont CITÉS en aide à la saisie, jamais préremplis)",
+          "reference": "PVsyst — Bifacial systems (les 10 % du logiciel sont cités en aide à la saisie, jamais préremplis)",
           "type": "pourcentage",
           "minimum": 0,
           "maximum": 100

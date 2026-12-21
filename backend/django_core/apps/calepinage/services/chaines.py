@@ -67,7 +67,7 @@ __all__ = [
 
 #: La règle de physique, citée telle quelle dans les verdicts publiés.
 REGLE_UNE_ORIENTATION_PAR_CHAINE = (
-    "une CHAÎNE ne porte qu'une seule orientation : deux azimuts en série "
+    "une chaîne ne porte qu'une seule orientation : deux azimuts en série "
     "suivraient le plus faible des deux toute la journée (règle PVsyst d'une "
     "orientation par sous-champ)")
 
@@ -722,13 +722,13 @@ def _verdict_mppt(pans, onduleur, specs_onduleur_brut):
     maxi = _chaines_max_par_mppt(specs_onduleur_brut)
     if maxi and maxi > 1:
         return (
-            "partage d'entrée MPPT AUTORISÉ par la fiche de %s (%d chaîne(s) "
+            "partage d'entrée MPPT autorisé par la fiche de %s (%d chaîne(s) "
             "par entrée) : %d pan(s) pour %d entrée(s) — %s"
             % (nom, maxi, len(pans), n_mppt,
                REGLE_UNE_ORIENTATION_PAR_CHAINE),
             True, ())
     return (
-        "partage d'entrée MPPT NON autorisé : la fiche de %s ne publie aucune "
+        "partage d'entrée MPPT non autorisé : la fiche de %s ne publie aucune "
         "capacité polystring (%s) — %s"
         % (nom,
            'nombre de chaînes par entrée non publié' if maxi is None
@@ -760,7 +760,7 @@ def _avertissement_coefficients_non_sources(module):
            fr(getattr(module, nom, 0.0), 3))
         for nom in non_sources)
     return (
-        "Coefficients de température NON SOURCÉS sur la fiche de %s (%s). Ces "
+        "Coefficients de température non sourcés sur la fiche de %s (%s). Ces "
         "valeurs sont les défauts du noyau, pas des données constructeur : "
         "les bornes de tension de chaîne restent calculées, mais elles sont "
         "marquées tant que la fiche produit ne publie pas ces coefficients."
@@ -983,7 +983,7 @@ def _ecarts_de_module(pans, fiches_par_pan, module_designation):
     """ACAL264 — l'écart désignation devis ↔ document, PUBLIÉ par pan."""
     return tuple(
         "Pan « %s » : module posé « %s », différent du module par défaut "
-        "« %s » — le pan est chaîné et chiffré avec SON module"
+        "« %s » — le pan est chaîné et chiffré avec son module"
         % (pan.label, fiches_par_pan[pan.label][1] or '?',
            module_designation or 'non désigné')
         for pan in pans if pan.label in fiches_par_pan)
@@ -1587,7 +1587,7 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
             avertissements.append(
                 "%d onduleurs retenus : l'affectation nomme la chaîne et "
                 "l'entrée MPPT, jamais l'exemplaire d'onduleur (le noyau "
-                "dimensionne un MODÈLE) — l'onduleur n'est pas précisé par ligne"
+                "dimensionne un modèle) — l'onduleur n'est pas précisé par ligne"
                 % evaluation.nombre)
     # CALX53 — le même avertissement remonte dans le résultat publié
     # (``resultat['avertissements']``) : l'atelier le lit à côté des bornes
@@ -1613,7 +1613,7 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
     obsoletes = _affectation_obsolete(conception, imposee, table=table)
     for ligne in obsoletes:
         avertissements.append(
-            "Affectation manuelle obsolète : %s — %s. Elle est GARDÉE (jamais effacée en silence) : "
+            "Affectation manuelle obsolète : %s — %s. Elle est gardée (jamais effacée en silence) : "
             "retirez-la dans l'onglet Affectation."
             % (panneau_en_clair(ligne['module'], conception.pans), ligne['motif']))
     return ({
