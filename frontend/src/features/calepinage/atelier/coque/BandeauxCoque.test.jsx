@@ -665,6 +665,35 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     }
   })
 
+  // ACAL1272 (Expert, téléphone) — avant le premier coin la barre du tracé n'est pas affichée : sa place est quand même
+  // réservée, la consigne ne descend plus sur la zone de tracé quand la barre arrive après la première touche.
+  it('Expert : la place de la barre du tracé est réservée avant le premier coin, la consigne ne bouge pas à son arrivée', () => {
+    telephone(true)
+    const poser = (barreVisible) => {
+      const r = render(<div className="cal-coque" data-etape="toit" data-expert="1" data-sans-toit="1"><BandeauAlertes /><div className="cal-coque-corps">
+        <div id="rp9-studio-scene"><div className="rp9-map-wrap"><div id="rp9-map"><div id="rp9-etat-vide">2 · Touchez la carte</div></div>
+          <div data-testid="barre-trace" style={barreVisible ? undefined : { display: 'none' }}><button type="button" id="rp9-finish">Terminer le tracé</button></div></div>
+          <div className="cal-coque-sur-carte"><div className="cal-barre-outils-carte" /></div></div>
+        <aside className="cal-panneau-etape" data-tiroir="1" /></div></div>)
+      const q = (s) => r.container.querySelector(s)
+      boite(q('#rp9-studio-scene'), [0, 100, 390, 100 + 390 + 96])
+      boite(q('.cal-coque-corps'), [0, 100, 390, 100 + 390 + 96])
+      boite(q('.cal-panneau-etape'), [0, 100 + 390, 390, 100 + 390 + 96])
+      boite(q('#rp9-etat-vide'), [98, 108, 293, 204])
+      boite(q('[data-testid="barre-trace"]'), [31, 300, 359, 344])
+      boite(q('.cal-barre-outils-carte'), [12, 0, 378, 56])
+      act(() => { window.dispatchEvent(new Event('resize')) })
+      const consigne = q('#rp9-studio-scene').style.getPropertyValue('--cal-pl-consigne')
+      const trace = q('.cal-coque').getAttribute('data-pl-trace')
+      r.unmount()
+      return { consigne, trace }
+    }
+    const avant = poser(false)
+    const apres = poser(true)
+    expect(avant.trace).toBe('posee')
+    expect(avant.consigne).toBe(apres.consigne)
+  })
+
   // CI 50508888148 (390 × 664, brouillon) — le bandeau poussait le haut de la scène SOUS le haut du tiroir : le tiroir était
   // alors ignoré (boîte = scène entière) et la puce du soleil se posait sous lui (le titre « Les panneaux » captait le toucher).
   // Un tiroir qui couvre le haut de la scène laisse une boîte de 0 px : tout se replie, rien n'est posé sous lui.

@@ -489,7 +489,7 @@ export default function ReleveVisite() {
 
         <div className="cal-tel-corps">
           <TuilesPhotos photos={photos.photos} genresEnFile={photos.genresEnFile} genresEnvoyes={photos.genresEnvoyes}
-            genresRefuses={photos.genresRefuses} enCours={photos.enCours}
+            genresRefuses={photos.genresRefuses} apercus={photos.apercus} enCours={photos.enCours}
             message={photos.message} onDeposer={deposer} />
 
           <section className="cal-tel-section cal-tel-mesures" data-testid="releve-mesures">

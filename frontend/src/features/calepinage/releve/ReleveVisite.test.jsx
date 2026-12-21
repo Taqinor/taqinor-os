@@ -24,12 +24,13 @@ const api = {
 vi.mock('../../../api/calepinageApi', () => ({
   default: { calepinages: new Proxy({}, { get: (_, nom) => (...a) => api[nom](...a) }) },
 }))
-const file = { compterEnAttente: vi.fn(), genresEnAttente: vi.fn(), deposerOuMettreEnFile: vi.fn(), rejouerFile: vi.fn() }
+const file = { compterEnAttente: vi.fn(), genresEnAttente: vi.fn(), apercusEnAttente: vi.fn(), deposerOuMettreEnFile: vi.fn(), rejouerFile: vi.fn() }
 // Les photos sont simulées ; la file du RELEVÉ (ACAL1810) est la vraie (magasin en mémoire sous jsdom, comme sans IndexedDB).
 vi.mock('../fileEnvoiPhotos', async (importOriginal) => ({
   ...(await importOriginal()),
   compterEnAttente: (...a) => file.compterEnAttente(...a),
   genresEnAttente: (...a) => file.genresEnAttente(...a),
+  apercusEnAttente: (...a) => file.apercusEnAttente(...a),
   deposerOuMettreEnFile: (...a) => file.deposerOuMettreEnFile(...a),
   rejouerFile: (...a) => file.rejouerFile(...a),
 }))
@@ -81,6 +82,7 @@ beforeEach(async () => {
   api.enregistrerSectionLayout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE] }, empreinte_document: 'emp-2' } })
   file.compterEnAttente.mockResolvedValue(0)
   file.genresEnAttente.mockResolvedValue([])
+  file.apercusEnAttente.mockResolvedValue({})
   file.rejouerFile.mockResolvedValue({ envoyees: 0, refusees: [], restantes: 0 })
   capteurs.demarrerCapteurs.mockResolvedValue({ indisponible: true, motif: 'Capteurs absents : saisissez l’azimut et la hauteur à la main.' })
 })
@@ -1080,7 +1082,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     const entree = screen.getByTestId('releve-photo-oblique').querySelector('input[type="file"]')
     await act(async () => { fireEvent.change(entree, { target: { files: [new File(['x'], 'o.jpg', { type: 'image/jpeg' })] } }) })
     await waitFor(() => expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('2 sur 3'))
-    expect(screen.getByTestId('releve-photo-oblique-etat')).toHaveTextContent('en attente')
+    expect(screen.getByTestId('releve-photo-oblique-etat')).toHaveTextContent('à envoyer')
     expect(screen.getByTestId('releve-photo-oblique')).toHaveTextContent('Oblique (aérienne)')
 
     let servir
@@ -1093,6 +1095,29 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     await act(async () => { servir({ data: { photos: [{ id: 5, genre: 'drone', url: '/a/5/' }, { id: 6, genre: 'oblique', url: '/a/6/' }] } }) })
     await waitFor(() => expect(screen.getByTestId('releve-photo-oblique').querySelector('img')).not.toBeNull())
     expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('2 sur 3')
+  })
+
+  it('ACAL1836 : une photo gardée hors ligne montre sa vignette (l’image locale) et la marque « à envoyer »', async () => {
+    const avant = { c: URL.createObjectURL, r: URL.revokeObjectURL }
+    URL.createObjectURL = vi.fn(() => 'blob:vignette-oblique')
+    URL.revokeObjectURL = vi.fn()
+    try {
+      file.deposerOuMettreEnFile.mockResolvedValue({ enFile: true })
+      rendre()
+      expect(await screen.findByTestId('releve-photos-compte')).toHaveTextContent('1 sur 3')
+      enLigne = false
+      file.compterEnAttente.mockResolvedValue(1)
+      const entree = screen.getByTestId('releve-photo-oblique').querySelector('input[type="file"]')
+      await act(async () => { fireEvent.change(entree, { target: { files: [new File(['x'], 'o.jpg', { type: 'image/jpeg' })] } }) })
+      const vignette = await screen.findByTestId('releve-photo-oblique-vignette')
+      expect(vignette).toHaveAttribute('src', 'blob:vignette-oblique')
+      expect(screen.getByTestId('releve-photo-oblique-etat')).toHaveTextContent('à envoyer')
+      expect(screen.getByTestId('releve-photo-oblique')).toHaveTextContent('Oblique (aérienne)')
+      expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('2 sur 3')
+    } finally {
+      URL.createObjectURL = avant.c
+      URL.revokeObjectURL = avant.r
+    }
   })
 
   it('X8-003 : 3 photos gardées, rechargement hors ligne puis retour du réseau : « 3 sur 3 », tuiles « en attente d’envoi », pastille juste', async () => {
