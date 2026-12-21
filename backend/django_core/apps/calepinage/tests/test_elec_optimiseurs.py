@@ -67,7 +67,7 @@ class RegleDeChaineTest(SimpleTestCase):
         regle = _regle_de_chaine(MODULE, ONDULEUR, None)
 
         self.assertEqual(regle['regle'], REGLE_CHAINE_MODULE)
-        self.assertIn('Voc À FROID du module', regle['libelle'])
+        self.assertIn('Voc à froid du module', regle['libelle'])
         self.assertEqual(regle['verdicts_entree'], [])
         self.assertEqual(regle['bornes_non_verifiables'], [])
 
@@ -76,7 +76,7 @@ class RegleDeChaineTest(SimpleTestCase):
                                  designation='Optimiseur d essai')
 
         self.assertEqual(regle['regle'], REGLE_CHAINE_OPTIMISEUR)
-        self.assertIn('RÉGULÉE', regle['libelle'])
+        self.assertIn('régulée', regle['libelle'])
         # La FICHE qui autorise la substitution est nommée.
         self.assertIn('Optimiseur d essai', regle['source'])
 

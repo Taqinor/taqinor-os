@@ -21,7 +21,7 @@
     "regle_mppt": "chaînes réparties sur les entrées MPPT de l'onduleur",
     "regle_chaine": {
       "regle": "voc_module",
-      "libelle": "longueur de chaîne fermée par le Voc À FROID du module sous la tension maximale absolue de l'onduleur",
+      "libelle": "longueur de chaîne fermée par le Voc à froid du module sous la tension maximale absolue de l'onduleur",
       "source": "fiches module et onduleur",
       "verdicts_entree": [],
       "bornes_non_verifiables": [],
@@ -82,7 +82,7 @@
     "regle_mppt": "chaînes réparties sur les entrées MPPT de l'onduleur",
     "regle_chaine": {
       "regle": "voc_module",
-      "libelle": "longueur de chaîne fermée par le Voc À FROID du module sous la tension maximale absolue de l'onduleur",
+      "libelle": "longueur de chaîne fermée par le Voc à froid du module sous la tension maximale absolue de l'onduleur",
       "source": "fiches module et onduleur",
       "verdicts_entree": [],
       "bornes_non_verifiables": [],
@@ -118,7 +118,7 @@
     "regle_mppt": "chaînes réparties sur les entrées MPPT de l'onduleur",
     "regle_chaine": {
       "regle": "voc_module",
-      "libelle": "longueur de chaîne fermée par le Voc À FROID du module sous la tension maximale absolue de l'onduleur",
+      "libelle": "longueur de chaîne fermée par le Voc à froid du module sous la tension maximale absolue de l'onduleur",
       "source": "fiches module et onduleur",
       "verdicts_entree": [],
       "bornes_non_verifiables": [],

@@ -2215,7 +2215,7 @@ def bloquants_nommes(conception):
             messages.append(
                 "V_max : chaîne %s (pan « %s ») — Voc à froid %s au-dessus de "
                 "la tension maximale absolue %s de %s : l'onduleur serait "
-                "DÉTRUIT. Retirer des modules de cette chaîne."
+                "détruit. Retirer des modules de cette chaîne."
                 % (chaine.repere, chaine.pan, fr_v(chaine.voc_froid_v),
                    fr_v(onduleur.v_max_abs),
                    onduleur.designation or "l'onduleur retenu"))
@@ -3021,7 +3021,7 @@ def _longueur_chaine_retenue(conception, longueur_devis=None):
     return {
         'longueur': longueur,
         'origine': ORIGINE_LONGUEUR_FICHE,
-        'detail': "longueur CALCULÉE sur les fiches par le noyau de calcul électrique "
+        'detail': "longueur calculée sur les fiches par le noyau de calcul électrique "
                   "(Voc à froid, plage MPPT, démarrage)",
         'longueur_dossier': longueur_devis or None,
         'ecart': ecart,
@@ -3281,7 +3281,7 @@ GRANDEURS_RECOUPEMENT = (
 MOTIF_RATIO_NON_PUBLIE = (
     "ratio module/optimiseur non publié : la fiche « %s » ne renseigne pas "
     "le nombre de modules par optimiseur. La quantité "
-    "d'optimiseurs n'est PAS déduite — aucun 1:1 n'est supposé.")
+    "d'optimiseurs n'est pas déduite — aucun 1:1 n'est supposé.")
 
 MENTION_RATIO_NON_RECOUPE = 'ratio publié par la fiche, non recoupé'
 
@@ -3462,7 +3462,7 @@ def _references_nomenclature(company, correspondances, source):
             alertes.append(
                 "correspondance de nomenclature « %s » : le produit « %s » "
                 "est introuvable dans le catalogue de la société — la ligne "
-                "reste publiée SANS référence (« %s », %s)."
+                "reste publiée sans référence (« %s », %s)."
                 % (clef, identifiant, CLE_CORRESPONDANCES, source))
             continue
         references[str(clef)] = {
@@ -3564,7 +3564,7 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
     if not optimiseur_specs:
         return {
             'regle': REGLE_CHAINE_MODULE,
-            'libelle': "longueur de chaîne fermée par le Voc À FROID du "
+            'libelle': "longueur de chaîne fermée par le Voc à froid du "
                        "module sous la tension maximale absolue de "
                        "l'onduleur",
             'source': 'fiches module et onduleur',
@@ -3597,7 +3597,7 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
                 'code': 'optimiseur_%s' % cle_optimiseur,
                 'libelle': libelle, 'conforme': None, 'bloquant': True,
                 'source': None,
-                'detail': "borne non publiée sur la fiche — contrôle NON "
+                'detail': "borne non publiée sur la fiche — contrôle non "
                           "vérifiable",
                 # CALX214 — un contrôle d'ENTRÉE d'optimiseur compare deux
                 # chiffres de fiche aux conditions STC : aucune température de
@@ -3645,9 +3645,9 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
     verdicts.append({**ligne, **_bloc_temperature(None)})
     return {
         'regle': REGLE_CHAINE_OPTIMISEUR,
-        'libelle': "tension de chaîne RÉGULÉE par l'optimiseur : la borne Voc "
-                   "à froid du MODULE ne ferme plus la chaîne — ce sont les "
-                   "bornes d'ENTRÉE de l'optimiseur qui s'appliquent, module "
+        'libelle': "tension de chaîne régulée par l'optimiseur : la borne Voc "
+                   "à froid du module ne ferme plus la chaîne — ce sont les "
+                   "bornes d'entrée de l'optimiseur qui s'appliquent, module "
                    "par module",
         'source': "fiche « %s » (type optimiseur)" % nom,
         'verdicts_entree': verdicts,
@@ -3655,7 +3655,7 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
             "longueur de chaîne admissible du système à optimiseurs : la "
             "fiche ne publie ni tension de sortie régulée ni nombre maximal "
             "de modules par chaîne — la longueur retenue reste celle du repli "
-            "PRUDENT (fenêtre module/onduleur), aucune borne n'est supposée à "
+            "prudent (fenêtre module/onduleur), aucune borne n'est supposée à "
             "sa place"]) + ([borne_compat] if borne_compat else []),
         'longueur_max_modules': int(modules_max) if fermee else None,
         'longueur_source': (
@@ -3761,7 +3761,7 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
             'conforme': None,
             'bloquant': False,
             'source': 'fiche',
-            'detail': "règle SUBSTITUÉE — %s (%s)" % (regle['libelle'],
+            'detail': "règle substituée — %s (%s)" % (regle['libelle'],
                                                       regle['source']),
             # CALX214 — la règle change, la température de contrôle reste
             # celle du site : les trois clés ne disparaissent jamais.
@@ -4036,7 +4036,7 @@ def _verdict(code, libelle, valeur, borne, sens, *, bloquant, unite,
     borne_publiee = _nombre(borne)
     if borne_publiee is None or borne_publiee <= 0:
         return {'code': code, 'libelle': libelle, 'conforme': None, 'bloquant': bloquant, 'source': None,
-                'detail': "borne non publiée sur la fiche — contrôle NON vérifiable, aucune limite "
+                'detail': "borne non publiée sur la fiche — contrôle non vérifiable, aucune limite "
                           "n'est supposée à sa place", 'raison': None, **temperature}
     conforme = (valeur <= borne_publiee + 1e-9 if sens == 'sous'
                 else valeur >= borne_publiee - 1e-9)
