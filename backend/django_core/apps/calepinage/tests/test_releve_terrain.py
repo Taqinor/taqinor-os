@@ -365,6 +365,23 @@ class EndpointTest(BaseReleve):
         self.assertEqual(
             ReleveTerrain.objects.filter(calepinage=self.calepinage).count(), 2)
 
+    def test_meme_cle_corps_different_conflit_409_rien_de_cree(self):
+        """Le premier envoi EN LIGNE porte déjà la clé que le rejeu reprendra :
+        la même clé avec un autre relevé est un conflit, jamais un second
+        relevé (même règle que les autres écritures du pivot)."""
+        entetes = {'HTTP_IDEMPOTENCY_KEY': 'releve-en-ligne-2'}
+        premier = self.api.post(
+            self.url, {'releve_le': HIER.isoformat(), 'chaines': []},
+            format='json', **entetes)
+        self.assertEqual(premier.status_code, 201, premier.data)
+        autre = self.api.post(
+            self.url, {'releve_le': HIER.isoformat(), 'chaines': [],
+                       'notes': 'autre relevé'},
+            format='json', **entetes)
+        self.assertEqual(autre.status_code, 409, autre.data)
+        self.assertEqual(
+            ReleveTerrain.objects.filter(calepinage=self.calepinage).count(), 1)
+
     def test_date_du_releve_obligatoire_400_nomme(self):
         # ENF11 — la date est SAISIE : le schéma la déclare obligatoire
         # (``format: date``), le serveur la refuse sinon (400 nommé).

@@ -725,6 +725,12 @@ test('ACAL987: calepinage enregistré non simulé — aucun onglet ne produit d�
   // La conception est ENREGISTRÉE (document du contrat roof_layout_v2), aucune simulation lancée.
   const document = JSON.parse(lireSource('..', '..', 'backend', 'django_core', 'apps', 'calepinage',
     'contract_samples', 'roof_layout_v2.schema.json')).exemple
+  // ACAL2167 — le serveur refuse un tracé de plus de 10 hectares : les sommets de l'exemple du contrat sont en MÈTRES
+  // ([0, 0] … [10, 6]), lus comme des degrés ils font un « toit » de la taille d'un pays. Ils sont posés ici en lon/lat
+  // sur un vrai toit de Casablanca : 10 m x 6 m = 60 m² par pan (m -> degrés : 1 m = 9e-6 deg de latitude, 1,08e-5 de longitude).
+  document.zones = document.zones.map((zone) => ({
+    ...zone, vertices: zone.vertices.map(([x, y]) => [-7.5899 + x * 1.08e-5, 33.5732 + y * 9e-6]),
+  }))
   const lu = await (await page.request.get(`${API}/calepinages/${calepinageId}/layout/`)).json()
   const ecrit = await page.request.post(`${API}/calepinages/${calepinageId}/layout/`, {
     headers: { 'If-Match': `"${lu.empreinte_document || ''}"` }, data: { roof_layout: document },

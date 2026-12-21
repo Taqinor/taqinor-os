@@ -535,7 +535,7 @@ def _ligne_mention(mention):
             '</tr>' % escape(str(mention)))
 
 
-def instant_du_maroc(texte):
+def _instant_du_maroc(texte):
     """Un instant ISO (souvent en UTC, « …Z ») écrit à l'heure du Maroc :
     « 21/12/2026 à 14 h 05 ». Illisible : le texte tel quel, jamais inventé."""
     from datetime import datetime, timezone
@@ -564,7 +564,7 @@ def _pied_de_page(provenance):
         # ``resultat.simulation``), quand le livrable la porte.
         termes.append('simulation %s' % provenance['version_simulation'])
     if provenance.get('calcule_le'):
-        termes.append('calculé le %s' % instant_du_maroc(provenance['calcule_le']))
+        termes.append('calculé le %s' % _instant_du_maroc(provenance['calcule_le']))
     return ' · '.join(termes)
 
 

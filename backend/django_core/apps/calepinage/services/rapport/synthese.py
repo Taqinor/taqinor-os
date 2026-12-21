@@ -16,7 +16,8 @@ from __future__ import annotations
 from decimal import Decimal
 from html import escape
 
-from . import nombre_tel_que_servi, valeur_au_chemin
+from . import (energie_kwh_fr, nombre_tel_que_servi, pourcentage_fr, puissance_kwc_fr,
+               valeur_au_chemin)
 from ..documents.libelles_document import LIBELLES, libelle, non_calcule
 from .champs_lisibles import motif_lisible
 from .production import mention_borne_haute, texte_non_publie
@@ -57,7 +58,10 @@ def _valeur(valeur, motif=None, *, unite='', langue='fr', code=None):
         if motif:
             texte += ' — %s' % escape(motif_lisible(str(motif)))  # ACAL1928
         return texte
-    return nombre_tel_que_servi(valeur, langue) + unite
+    # D5 — un seul format par grandeur dans tout le document : kWh entier, % à une décimale, kWc à deux au plus.
+    formateurs = {'kWh': energie_kwh_fr, '%': pourcentage_fr, 'kWc': puissance_kwc_fr}
+    formateur = formateurs.get(unite.strip(), nombre_tel_que_servi)
+    return formateur(valeur, langue) + unite
 
 
 def _ligne(code, cellule, langue='fr'):
@@ -208,7 +212,7 @@ def _ecart(resultat, langue='fr'):
         return _valeur(None, validation.get('motif')
                        or validation.get('avertissement'), langue=langue,
                        code='syn_ecart')
-    texte = '%s %%' % nombre_tel_que_servi(ecart, langue)
+    texte = '%s %%' % pourcentage_fr(ecart, langue)
     verdict = validation.get('verdict')
     if verdict:
         code = 'syn_verdict_%s' % verdict
@@ -327,8 +331,8 @@ def phrase_production_comptee(resultat, pose, langue='fr'):
     return libelle('syn_production_comptee', langue) % (
         nombre_tel_que_servi(poses - servis['modules'], langue),
         nombre_tel_que_servi(poses, langue),
-        nombre_tel_que_servi(kwc_compte, langue),
-        nombre_tel_que_servi(kwc_pose, langue))
+        puissance_kwc_fr(kwc_compte, langue),
+        puissance_kwc_fr(kwc_pose, langue))
 
 
 def _kwc_pose(resultat, pose, langue='fr'):

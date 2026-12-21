@@ -2525,3 +2525,36 @@ class AnnonceDeLaVarianteTest(SimpleTestCase):
             service._ecrire_les_blocs(pivot, _Variante(pk=9, devis_id=None), {})
             service._ecrire_les_blocs(pivot, _Variante(pk=None, devis_id=41), {})
             envoi.assert_not_called()
+
+
+class SuppositionOnduleurProposeTest(SimpleTestCase):
+    """Lot 69 — la production calculée avec un onduleur seulement PROPOSÉ (rien de désigné à l'étape Électrique)
+    le DIT dans ``suppose[]``, avec l'étape où le fixer ; absente dès qu'un onduleur est désigné. La forme est celle
+    du contrat (``calepinage_resultat.json`` › ``lot69_onduleur_propose``)."""
+
+    CONTRAT = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                          / 'calepinage_resultat.json').read_text(encoding='utf-8'))['lot69_onduleur_propose']
+
+    def _suppose(self, provenance, produit=7):
+        from apps.calepinage.services.suppositions import _supposition_onduleur_propose
+
+        designation = self.CONTRAT['suppose'][0]['valeur']
+        return _supposition_onduleur_propose({'produits': {'onduleur': produit},
+                                              'designations': {'onduleur': designation},
+                                              'provenances': {'onduleur': provenance}})
+
+    def test_onduleur_propose_par_le_calcul_est_dit_avec_l_etape_ou_le_fixer(self):
+        from apps.calepinage.services.equipements import PROVENANCE_MOTEUR
+
+        self.assertEqual(self._suppose(PROVENANCE_MOTEUR), self.CONTRAT['suppose'])
+        self.assertEqual(self.CONTRAT['suppose'][0]['libelle'],
+                         "Onduleur proposé par le calcul : Huawei SUN2000-6KTL-M1 — désignez-le à l'étape "
+                         "Électrique pour le fixer")
+
+    def test_onduleur_designe_ou_absent_aucune_supposition(self):
+        from apps.calepinage.services.electrique import PROVENANCE_EXPLICITE
+        from apps.calepinage.services.equipements import PROVENANCE_MOTEUR
+
+        self.assertEqual(self._suppose(PROVENANCE_EXPLICITE), [])
+        self.assertEqual(self._suppose(None, produit=None), [])  # micro-onduleurs, pompage : aucun onduleur
+        self.assertEqual(self._suppose(PROVENANCE_MOTEUR, produit=None), [])

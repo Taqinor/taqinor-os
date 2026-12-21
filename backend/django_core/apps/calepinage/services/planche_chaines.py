@@ -120,3 +120,69 @@ def entrees_de_legende(geometrie, teinte_neuve, au_centre, libelle_sans_pose):
                         '%s — %d' % (LIBELLE_NON_RACCORDE, legende['non_raccordes']),
                         TIRETS_NON_RACCORDE))
     return entrees + [neuf] if au_centre else entrees
+
+
+#: Lot 69 (D6) — l'écart minimal, en mm, entre un texte de cote (valeur ou lettre d'orientation) et le cadre du dessin.
+ECART_CADRE_MM = 3.0
+
+
+def _boite_du_texte(attrs, texte):
+    """La boîte ``(x0, y0, x1, y1)`` d'un ``<text>`` : largeur ≈ 0,6 × le corps par caractère, ancre et rotation de −90°
+    comprises."""
+    corps = float(attrs.get('font-size', 3.2))
+    x, y = float(attrs['x']), float(attrs['y'])
+    largeur = 0.6 * corps * len(texte)
+    debut = {'start': 0.0, 'middle': -largeur / 2.0, 'end': -largeur}[attrs.get('text-anchor', 'start')]
+    if 'rotate(-90' in attrs.get('transform', ''):
+        return (x - corps, y - debut - largeur, x, y - debut)
+    return (x + debut, y - corps, x + debut + largeur, y)
+
+
+def _decalages_hors_du_cadre(boite, cadre, ecart):
+    """Les décalages ``(dx, dy)`` qui mettent ``boite`` à ``ecart`` mm au moins de chaque trait du ``cadre``, le plus
+    court d'abord : le texte s'écarte du côté de son centre, puis de l'autre. ``[]`` quand il est déjà à l'écart."""
+    x0, y0, x1, y1 = boite
+    fx0, fy0, fx1, fy1 = cadre
+    par_axe = {0: [0.0], 1: [0.0]}
+    verticaux = y1 > fy0 - ecart and y0 < fy1 + ecart  # à la hauteur des traits verticaux
+    horizontaux = x1 > fx0 - ecart and x0 < fx1 + ecart  # à l'aplomb des traits horizontaux
+    for axe, actif, bords, (b0, b1) in ((0, verticaux, (fx0, fx1), (x0, x1)), (1, horizontaux, (fy0, fy1), (y0, y1))):
+        for bord in bords if actif else ():
+            if b0 < bord + ecart and b1 > bord - ecart:
+                sorties = sorted((bord - ecart - b1, bord + ecart - b0), key=abs)
+                if (b0 + b1) / 2.0 >= bord:
+                    sorties = sorted(sorties, key=lambda v: -v)
+                par_axe[axe] = sorties
+    options = [(dx, dy) for dx in par_axe[0] for dy in par_axe[1] if dx or dy]
+    return sorted(options, key=lambda d: abs(d[0]) + abs(d[1]))
+
+
+def _se_recoupent(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def ecarter_du_cadre(trace, cadre, libre, ecart=ECART_CADRE_MM):
+    """Lot 69 (D6) — chaque ``<text>`` de ``trace`` (une cote, ou une lettre d'orientation) est poussé hors de la bande
+    de ``ecart`` mm de part et d'autre du ``cadre`` ``(x0, y0, x1, y1)`` : ni la lettre « O » ni « 2,66 m » ne
+    reposent plus sur le trait. ``libre(boite)`` dit si une boîte ne recoupe ni module, ni numéro, ni trait ; un texte
+    qui ne trouve aucune pose libre garde la sienne. Seule la position change, jamais la valeur écrite."""
+    textes = list(re.finditer(r'<text ([^>]*)>([^<]*)</text>', trace))
+    boites = [_boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1))), m.group(2)) for m in textes]
+    remplacements = {}
+    for rang, m in enumerate(textes):
+        autres = [b for i, b in enumerate(boites) if i != rang]
+        for dx, dy in _decalages_hors_du_cadre(boites[rang], cadre, ecart):
+            neuve = (boites[rang][0] + dx, boites[rang][1] + dy, boites[rang][2] + dx, boites[rang][3] + dy)
+            if libre(neuve) and not any(_se_recoupent(neuve, b) for b in autres):
+                boites[rang] = neuve
+                corps = re.sub(r'\bx="([^"]*)"', lambda v: 'x="%s"' % round(float(v.group(1)) + dx, 3), m.group(1), 1)
+                corps = re.sub(r'\by="([^"]*)"', lambda v: 'y="%s"' % round(float(v.group(1)) + dy, 3), corps, 1)
+                corps = re.sub(r'rotate\(-90 ([^ ]*) ([^)]*)\)',
+                               lambda v: 'rotate(-90 %s %s)' % (round(float(v.group(1)) + dx, 3),
+                                                                round(float(v.group(2)) + dy, 3)), corps, 1)
+                remplacements[m.start()] = (m.end(), '<text %s>%s</text>' % (corps, m.group(2)))
+                break
+    for debut in sorted(remplacements, reverse=True):
+        fin, neuf = remplacements[debut]
+        trace = trace[:debut] + neuf + trace[fin:]
+    return trace

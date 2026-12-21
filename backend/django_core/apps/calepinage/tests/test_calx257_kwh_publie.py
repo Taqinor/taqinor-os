@@ -298,13 +298,13 @@ class SupposeTest(SimpleTestCase):
         from types import SimpleNamespace
         from unittest import mock
 
-        from apps.calepinage.services.suppositions import supposition_onduleur_de_l_atelier
+        from apps.calepinage.services.suppositions import _supposition_onduleur_de_l_atelier
 
         materiel = {'produits': {'onduleur': produit}, 'designations': {'onduleur': designation},
                     'provenances': {'onduleur': provenance}}
         with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
                         return_value=conception or self.CONCEPTION_DEUX_ONDULEURS):
-            return supposition_onduleur_de_l_atelier(materiel, SimpleNamespace(company=None, lead_id=3))
+            return _supposition_onduleur_de_l_atelier(materiel, SimpleNamespace(company=None, lead_id=3))
 
     def test_onduleur_choisi_dans_l_atelier_nomme_et_l_autre_option_signalee(self):
         """Décision du 15/12/2026 — la production unique se calcule avec l'onduleur CHOISI

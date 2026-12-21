@@ -844,6 +844,38 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
     expect(calepinageApi.moteur.resultat).not.toHaveBeenCalled()
   })
 
+  /* Lot 69 — un calcul refusé que l'écran n'a jamais suivi (page rechargée, onglet fermé) : `GET resultat/` en sert la
+     cause (`simulation_automatique.dernier_echec`, contrat `lot69_dernier_echec`) et aucun job ne tourne. L'onglet redit
+     le motif et le bon bouton, jamais « Calcul en cours ». */
+  it('Lot 69 — dernier échec servi, aucun job ⇒ le motif et « Reprendre le matériel du devis », pas « en cours »', async () => {
+    viderSimulationsAuto()
+    servir('exemple_perime')
+    const auto = exempleContrat('calepinage', 'calepinage_resultat', 'lot69_dernier_echec')
+    calepinageApi.calepinages.resultat.mockResolvedValue(servieAvecSimulationAuto('exemple_perime', auto))
+    await suivreSimulationDuServeur(1)
+    rendre()
+
+    const refus = await screen.findByTestId('calx48-refus')
+    expect(refus).toHaveTextContent(auto.dernier_echec.motif)
+    expect(within(refus).getByTestId('cal-reprendre-materiel')).toHaveTextContent('Reprendre le matériel du devis et relancer')
+    expect(screen.queryByTestId('calx48-simulation-en-cours')).toBeNull()
+    expect(screen.queryByText(/calcul en cours/i)).toBeNull()
+    expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
+    expect(calepinageApi.moteur.resultat).not.toHaveBeenCalled()
+  })
+
+  it('Lot 69 — sans dernier échec servi (calcul réussi ou entrée changée), aucun refus n’est redit', async () => {
+    viderSimulationsAuto()
+    servir('exemple_perime')
+    const auto = { ...exempleContrat('calepinage', 'calepinage_resultat', 'lot69_dernier_echec'), dernier_echec: null }
+    calepinageApi.calepinages.resultat.mockResolvedValue(servieAvecSimulationAuto('exemple_perime', auto))
+    await suivreSimulationDuServeur(1)
+    rendre()
+
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('calx48-refus')).toBeNull()
+  })
+
   /* Lot 24 / O-7 — la simulation partie seule par le chemin du moteur est servie `en_cours: true, job_id: null` : l'onglet
      disait « périmé » + « Relancer la simulation » (un SECOND calcul) pendant tout le calcul, sans se relire. */
   describe('Lot 24 / O-7 — en cours SANS job_id', () => {

@@ -525,6 +525,29 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     expect(await releveEnAttente('1')).toBe(true)
   })
 
+  it('un relevé NEUF dont la réponse se perd est gardé avec la clé du premier envoi : le rejeu repart avec CETTE clé', async () => {
+    api.releve.mockResolvedValue({ data: { releves: [], releve_courant_id: null } })
+    // Le serveur a créé le relevé, mais la réponse n'arrive pas : pour l'écran, c'est une coupure.
+    api.enregistrerReleve.mockRejectedValueOnce({ code: 'ERR_NETWORK', message: 'Network Error' })
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+    remplir()
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    expect(await releveEnAttente('1')).toBe(true)
+
+    api.enregistrerReleve.mockResolvedValueOnce({ data: { releve: { id: 12 } } }) // la réponse mémorisée du serveur
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé envoyé.'))
+    expect(api.enregistrerReleve).toHaveBeenCalledTimes(2)
+    const [premier, rejeu] = api.enregistrerReleve.mock.calls
+    expect(premier[2].idempotencyKey).toEqual(expect.any(String))
+    expect(rejeu[2].idempotencyKey).toBe(premier[2].idempotencyKey)
+    expect(rejeu[1]).toEqual(premier[1])
+    expect(await releveEnAttente('1')).toBe(false)
+  })
+
   it('un relevé terminé en ligne n’est jamais renvoyé : la copie gardée est retirée', async () => {
     rendre()
     await screen.findByTestId('releve-projet')

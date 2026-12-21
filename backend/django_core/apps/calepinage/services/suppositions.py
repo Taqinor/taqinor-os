@@ -12,7 +12,9 @@ tirée de la facture du lead, faute de saisie dans l'atelier, y est dite avec le
 champ de la fiche d'où elle vient (:func:`supposition_conso_du_lead`). Décision
 du 15/12/2026 : l'onduleur CHOISI dans l'atelier, avec lequel la production est
 calculée, y est nommé quand une option du devis en porte un autre
-(:func:`supposition_onduleur_de_l_atelier`).
+(:func:`_supposition_onduleur_de_l_atelier`). Lot 69 : l'onduleur seulement PROPOSÉ par le calcul
+(rien n'est désigné à l'étape Électrique) y est nommé avec l'étape où le fixer
+(:func:`_supposition_onduleur_propose`).
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ from core.calepinage.types import Parametres
 from .degagements import SECTION, allee_technique
 
 __all__ = ['liste_des_suppositions', 'reference_de_longueur', 'repli_longueur_dossier',
-           'supposition_conso_du_lead', 'supposition_onduleur_de_l_atelier']
+           'supposition_conso_du_lead', 'suppositions_de_l_onduleur']
 
 CHAMP_FICHES = 'fiche technique du module et de l\'onduleur'
 CHAMP_ALLEE = ("panneau Allées de l'atelier (largeur de l'allée technique)")
@@ -150,7 +152,7 @@ def supposition_conso_du_lead(consommation, calepinage):
 CHAMP_ONDULEUR_ATELIER = "étape Électrique de l'atelier (onduleur)"
 
 
-def supposition_onduleur_de_l_atelier(materiel, calepinage):
+def _supposition_onduleur_de_l_atelier(materiel, calepinage):
     """Décision du fondateur du 15/12/2026 — ``[entrée]`` quand l'onduleur de la production est
     CELUI CHOISI dans l'atelier (``electrique.resoudre_materiel`` : provenance ``explicite``, la
     désignation de l'étape Électrique passe avant l'option du moteur) ET qu'une option de la
@@ -188,3 +190,37 @@ def supposition_onduleur_de_l_atelier(materiel, calepinage):
         'valeur': designation or None,
         'champ': CHAMP_ONDULEUR_ATELIER,
         'cible': dict(CIBLE_ONDULEUR_ATELIER)}]
+
+
+#: Lot 69 — la phrase de l'onduleur PROPOSÉ par le calcul (contrat ``lot69_onduleur_propose``).
+LIBELLE_ONDULEUR_PROPOSE = ("Onduleur proposé par le calcul : %s — désignez-le à l'étape Électrique "
+                            "pour le fixer")
+
+
+def _supposition_onduleur_propose(materiel):
+    """Lot 69 (règle du fondateur : ce qu'un calcul suppose est dit, avec le champ où le fixer) — ``[entrée]``
+    quand la production est calculée avec un onduleur que personne n'a désigné : ``resoudre_materiel`` le
+    sert avec une provenance ni nulle ni ``explicite`` (le même prédicat que le contrôle « Proposé par le
+    calcul » de « Prêt à envoyer ? ») ; sinon ``[]`` (onduleur désigné, ou aucun onduleur : micro-onduleurs,
+    pompage, rien de lu). ``valeur`` : sa désignation (marque et modèle)."""
+    from .electrique import PROVENANCE_EXPLICITE
+
+    materiel = materiel or {}
+    provenance = (materiel.get('provenances') or {}).get('onduleur')
+    if provenance in (None, PROVENANCE_EXPLICITE) or (materiel.get('produits') or {}).get('onduleur') is None:
+        return []
+    designation = str((materiel.get('designations') or {}).get('onduleur') or '').strip()
+    if not designation:
+        return []
+    return [{
+        'code': 'onduleur_propose',
+        'libelle': LIBELLE_ONDULEUR_PROPOSE % designation,
+        'valeur': designation,
+        'champ': CHAMP_ONDULEUR_ATELIER,
+        'cible': dict(CIBLE_ONDULEUR_ATELIER)}]
+
+
+def suppositions_de_l_onduleur(materiel, calepinage):
+    """Ce que le calcul suppose de l'onduleur : celui de l'atelier (décision du 15/12/2026) puis,
+    lot 69, celui que le calcul a seulement proposé (:func:`_supposition_onduleur_propose`)."""
+    return _supposition_onduleur_de_l_atelier(materiel, calepinage) + _supposition_onduleur_propose(materiel)

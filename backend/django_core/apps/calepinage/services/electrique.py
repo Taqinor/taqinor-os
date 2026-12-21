@@ -1342,7 +1342,6 @@ def _fiches_modules_du_document(company, document, materiel):
     return fiches
 
 
-@_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
 def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=None):
     """``(donnees, document, materiel, sans_fiche)`` : ce que la conception ET l'empreinte de
     simulation lisent du dossier — l'entrée enregistrée, le document, le matériel résolu par
@@ -1384,6 +1383,7 @@ def empreinte_simulation_du_jour(calepinage):
                                 materiel=materiel, reglages=parametres_societe(calepinage))
 
 
+@_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
 def conception_du_calepinage(calepinage, *, entree=None, layout=None,
                              materiel=None, reglages=None):
     """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.
@@ -1725,6 +1725,18 @@ def _avertissements_hors_reseau(declaration):
         return []
 
 
+def _affectation_imposee_enregistree(donnees):
+    """CAL234 — l'affectation MANUELLE enregistrée (si elle existe) écrase l'automatique et est
+    marquée comme telle dans la table CAL125. Illisible, elle ne fait pas tomber le résultat :
+    la table repart de l'automatique (et l'évaluation, elle, NOMME le refus)."""
+    from .chaines import AffectationInvalide, normaliser_affectation_imposee
+
+    try:
+        return normaliser_affectation_imposee(donnees.get('affectation_manuelle'))
+    except AffectationInvalide:
+        return ()
+
+
 def resultat_calepinage(calepinage, *, entree=None, layout=None,
                         materiel=None, reglages=None, porteur_simulation=None,
                         publication_croisee=True):
@@ -1753,10 +1765,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     étapes tournent : une donnée qui fait lever la publication complète fait
     lever ce chemin aussi.
     """
-    from .chaines import (
-        AffectationInvalide, bloc_electrique, bloc_pose,
-        normaliser_affectation_imposee,
-    )
+    from .chaines import bloc_electrique, bloc_pose
     from .simulation import empreinte_et_parties, empreinte_simulation
     from .tensions_chaines import conception_cablee
 
@@ -1780,16 +1789,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         parametres_societe=_parametres_electriques(calepinage,
                                                    parametres=societe),
         reglages=electrique_societe)
-    try:
-        # CAL234 — l'affectation MANUELLE enregistrée (si elle existe) écrase
-        # l'automatique et est marquée comme telle dans la table CAL125.
-        imposee = normaliser_affectation_imposee(
-            donnees.get('affectation_manuelle'))
-    except AffectationInvalide:
-        # Une affectation enregistrée devenue illisible ne fait pas tomber le
-        # résultat : la table repart de l'automatique (et l'évaluation, elle,
-        # NOMME le refus).
-        imposee = ()
+    imposee = _affectation_imposee_enregistree(donnees)
     # ACAL1299 / ACAL1912 — le ratio DC/AC se juge sur le câblage EFFECTIF : les
     # modules décâblés à la main ne sont raccordés à aucun onduleur, ils ne
     # comptent pas dans la puissance DC (même base que la simulation).
@@ -2050,7 +2050,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         'suppose': _suppositions.liste_des_suppositions(  # ACAL980
             reconciliation, societe, ORIGINE_LONGUEUR_DOSSIER, conception.manquantes)
         + _suppositions.supposition_conso_du_lead(blocs['consommation'], calepinage)  # ACAL1608
-        + _suppositions.supposition_onduleur_de_l_atelier(materiel, calepinage),  # décision du 15/12/2026
+        + _suppositions.suppositions_de_l_onduleur(materiel, calepinage),  # 15/12/2026 et lot 69
         'temperatures': (conception.temperatures.en_dict()
                          if conception.temperatures is not None else None),
         # CALX70 — les blocs de la simulation persistée (CALX4), servis tels

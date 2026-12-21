@@ -1284,6 +1284,22 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                 for x0, _y0, x1, _y1, texte in boites_de_textes(groupe):
                     self.assertLessEqual(x1, 214.0, texte)
 
+    def test_lot69_un_texte_sur_le_trait_du_cadre_s_ecarte_d_au_moins_3_mm(self):
+        """Lot 69 — D6 : la lettre « O » posée sur le trait gauche du cadre, et « 2,66 m » collé au trait droit, sont
+        poussées à 3 mm au moins du cadre ; la valeur écrite ne change pas ; sans pose libre le texte reste en place."""
+        from apps.calepinage.services.planche_chaines import ecarter_du_cadre
+
+        cadre = (10.0, 24.0, 196.0, 148.0)
+        trace = ('<text x="9.5" y="60" font-size="3.2">O</text>'
+                 '<text x="190" y="80" font-size="3.2" text-anchor="middle">2,66 m</text>')
+        sortie = ecarter_du_cadre(trace, cadre, lambda boite: True)
+        boites = boites_de_textes(sortie)
+        self.assertEqual([b[4] for b in boites], ['O', '2,66 m'])
+        lettre, valeur = boites
+        self.assertTrue(lettre[2] <= 10.0 - 3.0 + 1e-6 or lettre[0] >= 10.0 + 3.0, lettre)
+        self.assertTrue(valeur[0] >= 196.0 + 3.0 or valeur[2] <= 196.0 - 3.0 + 1e-6, valeur)
+        self.assertEqual(ecarter_du_cadre(trace, cadre, lambda boite: False), trace)
+
     def feuille_large(self, largeur, hauteur, pose, centres):
         """Un grand pan (échelle de feuille réduite) : mêmes modules que ``feuille``,
         pan de ``largeur`` × ``hauteur`` m."""

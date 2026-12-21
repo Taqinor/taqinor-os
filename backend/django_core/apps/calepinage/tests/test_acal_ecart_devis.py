@@ -302,9 +302,9 @@ class EcartDevisTest(BaseApiCalepinage):
                          ('DEV-202610-0648', PRODUCTION_DEVIS, 8800.0))
         html = html_de_section({'resultat': servi}).replace('&#x27;', "'")
         self.assertIn('Production de la conception (kWh/an)', html)
-        self.assertIn('8\u202f800,0', html)
+        self.assertIn('8\u202f800', html)
         self.assertIn('Devis DEV-202610-0648 envoyé le 14/12/2026 (kWh/an)', html)
-        self.assertIn('10\u202f340,0', html)
+        self.assertIn('10\u202f340', html)
         self.assertNotIn('resynchronis', html)
         self.assertIn("Le devis envoyé a été chiffré sur une autre conception que cette pose", html)
         html_en = html_de_section({'resultat': servi, 'langue': 'en'})
@@ -334,7 +334,7 @@ class EcartDevisTest(BaseApiCalepinage):
         servi = resultat_calepinage(calepinage, materiel=MATERIEL)
         html = html_de_section({'resultat': servi}).replace('&#x27;', "'")
         self.assertIn('Devis DEV-202610-0648 envoyé le 14/12/2026 (kWh/an)', html)
-        self.assertIn('10\u202f340,0', html)
+        self.assertIn('10\u202f340', html)
         self.assertIn('Une version plus récente de ce devis existe déjà : %s.' % v2.reference, html)
         self.assertNotIn('resynchronis', html)
 
@@ -344,8 +344,8 @@ class EcartDevisTest(BaseApiCalepinage):
         ecart = exemple['ecart_devis']
         self.assertIn('production-ecart-devis', html)
         self.assertIn(ecart['reference'], html)
-        self.assertIn('12\u202f600,0', html)   # production du devis, telle quelle
-        self.assertIn('13\u202f000,0', html)   # P50 de l'étude
+        self.assertIn('12\u202f600', html)   # production du devis, telle quelle
+        self.assertIn('13\u202f000', html)   # P50 de l'étude
         self.assertIn('+3,2 %', html)
         # ACAL1755 (D-ACAL-86, D-ACAL-96) — deux chiffres différents : chacun
         # NOMMÉ, et le devis envoyé n'est pas modifié (révision proposée).
@@ -369,8 +369,8 @@ class EcartDevisTest(BaseApiCalepinage):
         # Les MÊMES valeurs que le JSON servi, sur un vrai calepinage.
         servi = resultat_calepinage(self._calepinage(), materiel=MATERIEL)
         html = html_de_section({'resultat': servi})
-        self.assertIn('10\u202f340,0', html)
-        self.assertIn('15\u202f606,0', html)
+        self.assertIn('10\u202f340', html)
+        self.assertIn('15\u202f606', html)
         self.assertIn('+50,9 %', html)
         self.assertEqual(Decimal('50.9'),
                          Decimal(str(servi['ecart_devis']['ecart_pct'])))
@@ -382,10 +382,10 @@ class EcartDevisTest(BaseApiCalepinage):
         total = dict(exemple['production']['total'], complete=False, mention=mention)
         incomplet = dict(exemple, production=dict(exemple['production'], total=total))
         html = html_de_section({'resultat': incomplet})
-        self.assertIn('<th>Production la première année (kWh/an)</th><td>13\u202f000,0 '
+        self.assertIn('<th>Production la première année (kWh/an)</th><td>13\u202f000 '
                       '<span class="detail mention-borne-haute">%s</span></td>' % mention, html)
         html_en = html_de_section({'resultat': incomplet, 'langue': 'en'})
-        self.assertIn('<th>First-year production (kWh/year)</th><td>13,000.0 '
+        self.assertIn('<th>First-year production (kWh/year)</th><td>13,000 '
                       '<span class="detail mention-borne-haute">', html_en)
         self.assertIn('Production retenue par le devis', html)
 
@@ -450,7 +450,7 @@ class EcartDevisSansRenduTest(SimpleTestCase):
         ecart = self._ecart(Decimal('3628'))
         self.assertEqual(ecart['production_devis_kwh'], 3628.0)
         self.assertEqual(ecart['ecart_pct'], round((4808 - 3628) / 3628 * 100, 1))
-        self.assertIn('3\u202f628,0', html_de_section({'resultat': {'ecart_devis': ecart}}))
+        self.assertIn('3\u202f628', html_de_section({'resultat': {'ecart_devis': ecart}}))
 
     def test_acal1755_un_seul_chiffre_quand_devis_et_simulation_sont_egaux(self):
         """ACAL1755 (D-ACAL-86) — même chiffre au kWh près : le rapport n'en
@@ -492,9 +492,9 @@ class EcartDevisSansRenduTest(SimpleTestCase):
         incomplet = copy.deepcopy(exemple)
         incomplet['production']['total'].update(complete=False, mention='borne haute — 2 pertes non renseignées')
         attendus = {
-            'fr': ('Production la première année (kWh/an)', '13 000,0', '+3,2 %',
+            'fr': ('Production la première année (kWh/an)', '13 000', '+3,2 %',
                    'Production retenue par le devis DEV-202610-0042, déjà remise au client (kWh/an)'),
-            'en': ('First-year production (kWh/year)', '13,000.0', '+3.2 %',
+            'en': ('First-year production (kWh/year)', '13,000', '+3.2 %',
                    'Yield used by quote DEV-202610-0042, already given to the client (kWh/year)')}
         for langue, (titre, p50, ecart, titre_devis) in attendus.items():
             with self.subTest(langue=langue):
@@ -589,7 +589,7 @@ class EcartDevisMotifTest(SimpleTestCase):
                 self.assertEqual((ecart['production_devis_kwh'], ecart['p50_calepinage_kwh']), (3628.0, 4808.0))
         ecart['recu'], ecart['mention'] = True, MENTION_ECART_DEVIS
         html = html_de_section({'resultat': {'ecart_devis': ecart, 'production': {'total': {'p50_kwh': 4808.0}}}})
-        for attendu in ('DEV-202611-0071', '3\u202f628,0', '4\u202f808,0', '+32,5', escape(MENTION_ECART_DEVIS)):
+        for attendu in ('DEV-202611-0071', '3\u202f628', '4\u202f808', '+32,5', escape(MENTION_ECART_DEVIS)):
             self.assertIn(attendu, html)
         self.assertNotIn('note-ecart-devis-motif', html)
         self.assertEqual(self._lu(imprimee=False, origine='production_annuelle')[1],

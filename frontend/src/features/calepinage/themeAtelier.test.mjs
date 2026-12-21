@@ -1945,7 +1945,8 @@ test('lot 69 : « Ensoleillement de chaque panneau » allumé est un texte plein
   const src = feuille('calepinage/56-coque-responsive.css')
   const fin = src.slice(src.lastIndexOf(".cal-coque .cal-pan-legende-titre[aria-pressed='true']"))
   assert.equal(valeursFeuille(fin, ".cal-coque .cal-pan-legende-titre[aria-pressed='true']")['text-decoration'], 'none')
-  assert.match(valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), ".cal-coque .cal-pan-legende-titre[aria-pressed='false']")['text-decoration'], /dotted/)
+  const eteint = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), ".cal-coque .cal-pan-legende-titre[aria-pressed='false']")['text-decoration']
+  assert.ok(eteint.includes('dotted'), `soulignement attendu pointillé, lu : ${eteint}`)
 })
 
 test('lot 69 : en mode guidé, la règle qui masque les rangées du constructeur épargne le décor de la vue client', () => {

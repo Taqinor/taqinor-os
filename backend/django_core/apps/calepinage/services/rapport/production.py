@@ -34,7 +34,7 @@ from __future__ import annotations
 from decimal import Decimal
 from html import escape
 
-from . import nombre_tel_que_servi
+from . import energie_kwh_fr, nombre_tel_que_servi, pourcentage_fr, puissance_kwc_fr
 from ..documents.libelles_document import libelle
 from ..ecart_devis import MOTIFS_ECART_DEVIS
 from .champs_lisibles import motif_lisible
@@ -87,14 +87,14 @@ def _valeur_ou_non_publie(total, cle, langue='fr'):
     texte = texte_non_publie(total, cle, langue)
     if texte is not None:
         return '<span class="non-publie">%s</span>' % escape(texte)
-    return nombre_tel_que_servi(total.get(cle), langue)
+    return (energie_kwh_fr if cle.endswith('_kwh') else nombre_tel_que_servi)(total.get(cle), langue)
 
 
 def _p50_et_mention(total, cle='p50_kwh', langue='fr'):
     """La valeur ``cle`` servie et, sur un résultat incomplet, la mention
     « borne haute » (ACAL1701 : le productible spécifique est le P50 divisé
     par les kWc — la même borne haute, jamais imprimée comme une mesure)."""
-    p50 = nombre_tel_que_servi(total.get(cle), langue)
+    p50 = (energie_kwh_fr if cle.endswith('_kwh') else nombre_tel_que_servi)(total.get(cle), langue)
     mention = mention_borne_haute(total)
     if not mention:
         return p50
@@ -177,6 +177,7 @@ def _table_mensuelle(mensuel, irradiation=None, bilan=None, ghi=None,
     par_mois = _par_mois(irradiation, 'irradiation_plan_kwh_m2')
     colonnes = [('prod_p50_mensuel', {m.get('mois'): m.get('p50_kwh')
                                       for m in mensuel})]
+    energies = {'prod_p50_mensuel'}  # D5 — l'énergie mensuelle s'imprime en entier
     if par_mois is not None:
         colonnes.append(('prod_irradiation_plan', par_mois))
     for titre, blocs, cle in (
@@ -190,8 +191,8 @@ def _table_mensuelle(mensuel, irradiation=None, bilan=None, ghi=None,
         '<tr><td>%s</td>%s</tr>'
         % (escape(_mois_libelle(m.get('mois'), langue)),
            ''.join('<td class="valeur">%s</td>'
-                   % nombre_tel_que_servi(valeurs.get(m.get('mois')), langue)
-                   for _, valeurs in colonnes))
+                   % (energie_kwh_fr if titre in energies else nombre_tel_que_servi)(valeurs.get(m.get('mois')), langue)
+                   for titre, valeurs in colonnes))
         for m in mensuel)
     entete = '<th>%s</th>' % libelle('prod_mois', langue) + ''.join(
         '<th>%s</th>' % escape(libelle(titre, langue))
@@ -211,8 +212,8 @@ def _table_par_pan(par_pan, langue='fr'):
         '<td class="valeur">%s</td><td class="valeur">%s</td></tr>'
         % (escape(str(p.get('pan') or '')),
            nombre_tel_que_servi(p.get('modules'), langue),
-           nombre_tel_que_servi(p.get('kwc'), langue),
-           nombre_tel_que_servi(p.get('p50_kwh'), langue),
+           puissance_kwc_fr(p.get('kwc'), langue),
+           energie_kwh_fr(p.get('p50_kwh'), langue),
            nombre_tel_que_servi(p.get('performance_ratio'), langue),
            nombre_tel_que_servi(p.get('specific_yield_kwh_kwc'), langue))
         for p in par_pan)
@@ -249,7 +250,7 @@ def _table_pluriannuelle(projection, duree, langue='fr'):
         corps += ('<tr><td>%s</td><td class="valeur">%s</td>'
                   '<td class="valeur">%s</td><td class="valeur">%s</td></tr>'
                   % (nombre_tel_que_servi(annee, langue),
-                     nombre_tel_que_servi(ligne.get('p50_kwh'), langue),
+                     energie_kwh_fr(ligne.get('p50_kwh'), langue),
                      nombre_tel_que_servi(ligne.get('facteur'), langue),
                      nombre_tel_que_servi(servi, langue)))
     entete = ''.join('<th>%s</th>' % libelle(code, langue) for code in (
@@ -292,7 +293,7 @@ def _variabilite_en_pourcent(fraction, langue='fr'):
         return nombre_tel_que_servi(fraction, langue)
     pourcent = format(Decimal(repr(float(fraction))).scaleb(2).normalize(),
                       'f')
-    return '%s %%' % nombre_tel_que_servi(float(pourcent), langue)
+    return '%s %%' % pourcentage_fr(float(pourcent), langue)
 
 
 def _bloc_quantiles(total, incertitude, langue='fr'):
@@ -350,13 +351,13 @@ def _bloc_ecart_devis(ecart, total, langue='fr'):
                 % _ligne_devis(libelle('prod_devis_et_simulation', langue)
                                % reference, simulation))
     pct = ecart.get('ecart_pct')
-    texte_pct = ('%s%s %%' % (_signe(pct), nombre_tel_que_servi(pct, langue))
+    texte_pct = ('%s%s %%' % (_signe(pct), pourcentage_fr(pct, langue))
                  if isinstance(pct, (int, float)) else
                  nombre_tel_que_servi(pct, langue))
     lignes = [
         _ligne_devis(libelle('prod_devis_remis' if ecart.get('recu') is True else 'prod_devis_brouillon',
                              langue) % reference,
-                     nombre_tel_que_servi(devis_kwh, langue)),
+                     energie_kwh_fr(devis_kwh, langue)),
         _ligne('prod_simulee', simulation, langue),
         _ligne('prod_ecart_devis', escape(texte_pct), langue),
     ]
@@ -448,9 +449,9 @@ def _bloc_devis_envoye(resultat, total, langue='fr'):
     titre = (libelle('prod_devis_envoye_le', langue) % (reference, date, suffixe) if date
              else libelle('prod_devis_envoye', langue) % (reference, suffixe))
     return ('<table class="production-devis-envoye generique">%s%s</table>'
-            % (_ligne('prod_de_la_conception', nombre_tel_que_servi(
+            % (_ligne('prod_de_la_conception', energie_kwh_fr(
                 conception.get('production_annuelle_kwh'), langue), langue),
-               _ligne_devis(titre, nombre_tel_que_servi(envoye['production_annuelle_kwh'], langue))))
+               _ligne_devis(titre, energie_kwh_fr(envoye['production_annuelle_kwh'], langue))))
 
 
 def html_de_section(contexte):
