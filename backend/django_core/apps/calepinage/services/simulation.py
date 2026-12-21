@@ -726,9 +726,11 @@ def empreinte_et_parties(calepinage, *, document, donnees, materiel,
                 in materiel['fiches_modules'].items()}}
                if materiel.get('fiches_modules') else {}),
         },
+        # Lot 69 (couple-suite) — une LISTE vide dit « rien de saisi », comme une clé absente : « Raccorder
+        # automatiquement » pose ``affectation_manuelle: []`` (l'automatique, déjà simulé) ; il ne périme plus rien.
         'entree': {cle: donnees.get(cle)
                    for cle in ENTREES_ELECTRIQUES_SIMULEES
-                   if donnees.get(cle) is not None},
+                   if donnees.get(cle) is not None and donnees.get(cle) != []},
         'options': _options_entree(donnees),
         'raccordement': _limites.saisie_pour_simulation(
             saisie_du_calepinage(calepinage)),
