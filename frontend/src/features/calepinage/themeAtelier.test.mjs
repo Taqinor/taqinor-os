@@ -1862,3 +1862,59 @@ test('Réglages › Systèmes de fixation : à 390 px chaque composant est une c
   assert.equal(champ['min-height'], '44px')
   assert.equal(valeursFeuille(tel, '.cal-fx-composants .cal-fx-composant .cal-fx-vide').display, 'none')
 })
+
+// Lot 69 (recouvrements, tablette 1 180 × 820) — la règle de chaque bloc, lue dans la feuille.
+const blocTablette69 = () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const entete = '@media (min-width: 1024px) and (max-width: 1279px) and (min-height: 600px) {'
+  const debut = src.lastIndexOf(entete)
+  assert.ok(debut >= 0, 'bloc tablette du lot 69 absent')
+  return src.slice(debut + entete.length, src.indexOf('\n}\n', debut))
+}
+
+test('lot 69 : à la tablette, le corps du panneau garde en fin de défilement la hauteur du pied collé (87 px + air)', () => {
+  const d = valeursFeuille(blocTablette69(), '.cal-coque .cal-panneau-etape-corps')
+  assert.ok(px(d['padding-bottom']) >= 87, 'fin de défilement ≥ hauteur du pied')
+})
+
+test('lot 69 : à la tablette, la puce Panneaux rend la place du zoom et revient à la ligne (rien ne passe dessous)', () => {
+  const bloc = blocTablette69()
+  const puce = valeursFeuille(bloc, '.cal-coque .cal-coque-sur-carte .cal-pan-puce')
+  assert.equal(puce['max-width'], 'calc(100% - 106px)')
+  assert.equal(puce['white-space'], 'normal')
+  assert.equal(puce['flex-wrap'], 'wrap')
+  assert.equal(valeursFeuille(bloc, '.cal-coque .cal-coque-sur-carte .cal-pan-puce > *')['min-width'], '0')
+})
+
+test('lot 69 : à la tablette, les cartes « Mois par mois » et « Du soleil au réseau » prennent la hauteur de leur contenu', () => {
+  const bloc = blocTablette69()
+  const milieu = valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu")
+  assert.equal(milieu['max-height'], 'none')
+  assert.equal(milieu['grid-template-rows'], 'none')
+  assert.equal(valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte").overflow, 'visible')
+})
+
+test('lot 69 : au doigt (640 px et plus) chaque petite cible a une zone de 44 px en ::after, sans agrandir le dessin', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const entete = '@media (pointer: coarse) and (min-width: 640px) {'
+  const debut = src.lastIndexOf(entete)
+  assert.ok(debut >= 0, 'bloc au doigt absent')
+  const bloc = src.slice(debut + entete.length, src.indexOf('\n}\n', debut))
+  const cibles = ['.cal-coque .cal-etat-bandeau .cal-etat-resync', '.cal-coque .cal-etat-reference', '.cal-coque .cdoc-ligne-plus',
+    ".cal-coque .cal-res-lien[data-tuile='pourquoi']", '.cal-coque .cal-cible-tactile']
+  const zone = regles(bloc).find((r) => r.sel.split(',').map((x) => x.trim()).includes(`${cibles[0]}::after`))
+  assert.ok(zone, 'zone ::after')
+  const sels = zone.sel.split(',').map((x) => x.trim())
+  for (const c of cibles) assert.ok(sels.includes(`${c}::after`), `${c}::after`)
+  const d = declarations(zone.corps)
+  assert.equal(d.height, '44px')
+  assert.equal(d['min-width'], '44px')
+  assert.equal(d.position, 'absolute')
+})
+
+test('lot 69 : « Ensoleillement de chaque panneau » allumé est un texte plein (maquette v2), éteint il garde son pointillé', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const fin = src.slice(src.lastIndexOf(".cal-coque .cal-pan-legende-titre[aria-pressed='true']"))
+  assert.equal(valeursFeuille(fin, ".cal-coque .cal-pan-legende-titre[aria-pressed='true']")['text-decoration'], 'none')
+  assert.match(valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), ".cal-coque .cal-pan-legende-titre[aria-pressed='false']")['text-decoration'], /dotted/)
+})
