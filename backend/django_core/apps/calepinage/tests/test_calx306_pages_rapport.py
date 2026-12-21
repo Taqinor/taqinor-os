@@ -82,6 +82,8 @@ class CompteSansEcritureDePdfTest(unittest.TestCase):
             return 2
 
         rap = 'apps.calepinage.services.rapport.'
+        mise_en_page_module._vider_memoire_des_pages()
+        self.addCleanup(mise_en_page_module._vider_memoire_des_pages)
         with contextlib.ExitStack() as pile:
             pile.enter_context(mock.patch(
                 'core.pdf.compter_pages_html', side_effect=compter))
@@ -268,6 +270,92 @@ class TotalApresJonctionTest(unittest.TestCase):
                         side_effect=AssertionError('re-rendu inutile')):
             self.assertIs(_total_apres_jonction('<x/>', corps, corps,
                                                 company=None), corps)
+
+
+class MisesEnPageDuRapportTest(unittest.TestCase):
+    """ACAL1307 — le rapport joint (corps + schéma) ne met son corps en page
+    qu'UNE fois, et chaque bloc au plus une fois. Rendus simulés (aucun
+    WeasyPrint) : un nombre de rendus qui remonte se voit ici."""
+
+    def setUp(self):
+        # ``services.electrique`` d'abord : ``devis_retenu`` importé seul
+        # (``est_pompage``) tourne en rond avec lui quand ce module est lancé
+        # isolément (cycle antérieur à ce test).
+        importlib.import_module('apps.calepinage.services.electrique')
+        mise_en_page_module._vider_memoire_des_pages()
+        self.addCleanup(mise_en_page_module._vider_memoire_des_pages)
+        self.rendus, self.comptes = [], []
+        self.pages_du_corps = None  # None : le corps a les pages prévues
+
+    def _options(self):
+        resultat = _charger('calepinage_resultat.json')['exemple']
+        return dict(resultat=copy.deepcopy(resultat), site={}, identite={},
+                    styles={}, photos=[])
+
+    def _faux_rendu(self, *, html, company=None):
+        self.rendus.append(html)
+        total = re.search(r'" / " "(\d+)"', html)
+        pages = self.pages_du_corps or (int(total.group(1)) - 1 if total
+                                        else 2)
+        return _pdf_de(pages, 'corps')
+
+    def _faux_compte(self, html):
+        self.comptes.append(html)
+        return 1
+
+    def _rendre(self):
+        from apps.calepinage.services.rapport import rendre_rapport
+
+        nu = SimpleNamespace(company=None, client_id=None, lead_id=None,
+                             titre='Villa Anfa', resultat=None, pk=None)
+        rap = 'apps.calepinage.services.rapport.'
+        with contextlib.ExitStack() as pile:
+            pile.enter_context(mock.patch('core.pdf.render_pdf',
+                                          self._faux_rendu))
+            pile.enter_context(mock.patch('core.pdf.compter_pages_html',
+                                          self._faux_compte))
+            pile.enter_context(mock.patch(
+                rap + '_schema_du_calepinage', return_value={'svg': '<svg/>'}))
+            pile.enter_context(mock.patch(
+                rap + 'electrique.bloc_schema_unifilaire',
+                lambda calepinage, company=None, schema=None:
+                    (_pdf_de(1, 'schema'), None)))
+            return _textes(rendre_rapport(nu, **self._options()))
+
+    def _sections(self):
+        from apps.calepinage.services.rapport import construire_rapport
+
+        nu = SimpleNamespace(company=None, client_id=None, lead_id=None,
+                             titre='Villa Anfa', resultat=None, pk=None)
+        return construire_rapport(nu, **self._options())['sections']
+
+    def test_le_corps_joint_n_est_mis_en_page_qu_une_fois(self):
+        textes = self._rendre()
+        # Un seul rendu du corps (avant : un rendu natif, puis un second rendu
+        # complet pour corriger « page X / N » après la jonction du schéma).
+        self.assertEqual(len(self.rendus), 1)
+        self.assertNotIn('counter(pages)', self.rendus[0])
+        total = int(re.search(r'" / " "(\d+)"', self.rendus[0]).group(1))
+        self.assertEqual(len(textes), total)  # le total compte le schéma
+        self.assertIn('schema 0', textes[-1])
+        # Chaque bloc (garde, sommaire, sections) au plus une fois.
+        self.assertLessEqual(len(self.comptes), len(self._sections()) + 1)
+
+    def test_un_second_rendu_ne_recompte_aucun_bloc(self):
+        premier = self._rendre()
+        comptes = len(self.comptes)
+        self.assertEqual(self._rendre(), premier)
+        self.assertEqual(len(self.comptes), comptes)  # mémoire par empreinte
+        self.assertEqual(len(self.rendus), 2)
+
+    def test_un_corps_plus_long_que_prevu_reprend_le_total_reel(self):
+        self.pages_du_corps = 5  # ≠ la somme publiée par le sommaire
+        textes = self._rendre()
+        # rendu prévu (écarté), rendu natif, rendu au vrai total : 5 + schéma.
+        self.assertEqual(len(self.rendus), 3)
+        self.assertIn('counter(pages)', self.rendus[1])
+        self.assertIn('" / " "6"', self.rendus[2])
+        self.assertEqual(len(textes), 6)
 
 
 @tag('pdf')

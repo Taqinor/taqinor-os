@@ -89,11 +89,26 @@ def _html_autonome(rapport, corps, *, css_extra=''):
         etat=rapport.get('etat'))
 
 
+#: ACAL1307 — mémoire des comptes de pages PAR PROCESSUS, indexée par
+#: l'empreinte de l'HTML autonome d'un bloc (feuilles comprises) : un même HTML
+#: se met en page en un même nombre de pages, donc l'aperçu puis le PDF (ou
+#: deux téléchargements) ne remettent pas en page des blocs inchangés. Elle ne
+#: garde qu'un entier par empreinte (aucune donnée de société) et reste bornée.
+_PAGES_PAR_EMPREINTE = {}
+_TAILLE_MEMOIRE = 512
+
+
+def _vider_memoire_des_pages():
+    """Oublie les comptes mémorisés (essais)."""
+    _PAGES_PAR_EMPREINTE.clear()
+
+
 def _pages_du_bloc(rapport, corps, *, css_extra='', cache=None):
     """Pages d'UN bloc : mise en page seule (``core.pdf.compter_pages_html``),
     jamais d'écriture de PDF. ``cache`` (dict local à l'appel de
     ``_pages_attendues``, empreinte de l'HTML -> pages) évite de mettre deux
-    fois en page un bloc identique."""
+    fois en page un bloc identique ; ``_PAGES_PAR_EMPREINTE`` fait de même
+    d'une requête à l'autre."""
     from hashlib import sha256
 
     from core.pdf import compter_pages_html
@@ -102,9 +117,14 @@ def _pages_du_bloc(rapport, corps, *, css_extra='', cache=None):
     cle = sha256(html.encode('utf-8')).hexdigest()
     if cache is not None and cle in cache:
         return cache[cle]
-    # Un bloc imprimé occupe TOUJOURS au moins une page — un compte à 0 se
-    # lirait « absent du document », jamais un bloc simplement court.
-    pages = max(compter_pages_html(html), 1)
+    pages = _PAGES_PAR_EMPREINTE.get(cle)
+    if pages is None:
+        # Un bloc imprimé occupe TOUJOURS au moins une page — un compte à 0
+        # se lirait « absent du document », jamais un bloc simplement court.
+        pages = max(compter_pages_html(html), 1)
+        if len(_PAGES_PAR_EMPREINTE) >= _TAILLE_MEMOIRE:
+            _PAGES_PAR_EMPREINTE.pop(next(iter(_PAGES_PAR_EMPREINTE)))
+        _PAGES_PAR_EMPREINTE[cle] = pages
     if cache is not None:
         cache[cle] = pages
     return pages
@@ -186,14 +206,25 @@ def _html_du_sommaire(rapport, pages):
             '</tr>%s</table></section>' % ''.join(lignes))
 
 
-def html_de_rapport_pagine(rapport):
+def html_de_rapport_pagine(rapport, *, avec_pages=False):
     """Le rapport complet — garde, sommaire EN PAGE 2, puis chaque section
     RETENUE sur sa propre page (``CSS_MISE_EN_PAGE``).
 
     Assemblage SUPPLÉMENTAIRE : ``html_de_rapport`` (CALX297) reste la mise
     en page de référence sans sommaire ; celle-ci y ajoute la pagination
     attendue par ce lot.
+
+    ``avec_pages=True`` rend ``(html, pages_du_corps)`` : le nombre de pages
+    qu'imprime cet HTML (la somme publiée par ``_pages_attendues``), ou
+    ``None`` quand le sommaire est omis (aucun compte n'a été fait).
+    ACAL1307 — ce total, connu AVANT le rendu, permet à ``rendre_rapport``
+    d'imprimer « page X / N » du document joint en UNE mise en page du corps.
     """
+    html, pages = _rapport_pagine(rapport)
+    return (html, pages) if avec_pages else html
+
+
+def _rapport_pagine(rapport):
     from . import (
         CSS_RAPPORT, _html_section, feuille_de_section, html_de_rapport,
     )
@@ -203,7 +234,7 @@ def html_de_rapport_pagine(rapport):
     if len([s for s in rapport['sections'] if s['code'] != 'garde']) <= 1:
         # Le sommaire est OMIS quand une seule section hors garde est retenue
         # (la pièce « nomenclature » du dossier de fin de chantier).
-        return html_de_rapport(rapport)
+        return html_de_rapport(rapport), None
 
     langue = rapport['langue']
     pages = _pages_attendues(rapport)
@@ -218,4 +249,4 @@ def html_de_rapport_pagine(rapport):
         ''.join(corps), titre=libelle('rapport_etude', langue),
         styles=rapport['styles'], provenance=rapport['provenance'],
         mentions=rapport['mentions'], langue=langue, css=''.join(feuilles),
-        etat=rapport.get('etat'))
+        etat=rapport.get('etat')), sum(pages.values())

@@ -740,6 +740,14 @@ def html_du_rapport(calepinage, *, paginer=True, **options):
     rendu PDF) rend l'assemblage brut : ``_pages_attendues`` rend chaque
     section pour compter ses pages.
     """
+    return _html_et_pages_du_rapport(calepinage, paginer=paginer,
+                                     **options)[0]
+
+
+def _html_et_pages_du_rapport(calepinage, *, paginer=True, **options):
+    """``(html, pages_du_corps)`` — l'HTML de ``html_du_rapport`` et le nombre
+    de pages qu'il imprime quand il a été compté (``html_de_rapport_pagine``), sinon
+    ``None``."""
     from .mise_en_page import html_de_rapport_pagine
 
     if 'photos' not in options:  # ACAL759 : lues UNE fois
@@ -752,8 +760,8 @@ def html_du_rapport(calepinage, *, paginer=True, **options):
         options['motif_schema'] = _motif_schema(
             _schema_du_calepinage(calepinage))
     rapport = construire_rapport(calepinage, **options)
-    return (html_de_rapport_pagine(rapport) if paginer
-            else html_de_rapport(rapport))
+    return (html_de_rapport_pagine(rapport, avec_pages=True) if paginer
+            else (html_de_rapport(rapport), None))
 
 
 def _annexes_du_calepinage(calepinage):
@@ -850,6 +858,65 @@ def _total_apres_jonction(html, octets_corps, octets_joints, *, company):
     return _remplacer_pages_de_tete(octets_joints, corps, nouveau)
 
 
+def _corps_au_total(html, attendues, ajout, *, company):
+    """ACAL1307 — les octets du CORPS, rendus UNE fois quand c'est possible.
+
+    ``ajout`` — les pages que la jonction (schéma, fiches) ajoutera, connues
+    AVANT le rendu ; ``attendues`` — les pages du corps publiées par le
+    sommaire (``html_de_rapport_pagine``). Le « page X / N » imprime alors
+    ``attendues + ajout`` dès la première mise en page. Si le corps rendu n'a
+    pas le nombre de pages prévu (ou s'il n'a pas été compté), le chemin
+    R3-18 d'origine reprend : rendu natif, puis second rendu au vrai total,
+    gardé seulement s'il ne change pas de longueur."""
+    from core.pdf import render_pdf
+
+    from ..pack_technique import compter_pages
+
+    if not ajout:
+        return render_pdf(html=html, company=company)
+    if attendues:
+        corps = render_pdf(
+            html=_html_avec_total_de_pages(html, attendues + ajout),
+            company=company)
+        if compter_pages(corps) == attendues:
+            return corps
+    natif = render_pdf(html=html, company=company)
+    pages = compter_pages(natif)
+    if not pages:
+        return natif
+    nouveau = render_pdf(html=_html_avec_total_de_pages(html, pages + ajout),
+                         company=company)
+    return nouveau if compter_pages(nouveau) == pages else natif
+
+
+def _suite_du_rapport(calepinage, schema, *, company):
+    """ACAL1307 — ce qui suit le corps (schéma unifilaire puis fiches
+    constructeur), assemblé SANS le corps pour en compter les pages avant de
+    le rendre ; ``b''`` quand rien ne suit. ``None`` quand des fiches existent
+    mais aucun schéma ne les précède : la jonction se fait alors sur le corps
+    (``rendre_rapport_avec_annexes`` ne fusionne jamais un document vide)."""
+    suite = b''
+    if schema is not None:
+        # ACAL227 — le schéma unifilaire suit le corps du rapport, AVANT les
+        # fiches constructeur ; absent, aucune page n'est ajoutée (le motif
+        # est dit dans la section électrique).
+        from .electrique import (
+            bloc_schema_unifilaire, rendre_rapport_avec_schema,
+        )
+
+        suite, _motif = rendre_rapport_avec_schema(
+            calepinage, b'', company=company,
+            construire_bloc=functools.partial(bloc_schema_unifilaire,
+                                              schema=schema))
+    if any(a['pdf_key'] for a in _annexes_du_calepinage(calepinage)):
+        if not suite:
+            return None
+        from .systeme import rendre_rapport_avec_annexes
+
+        suite, _manques = rendre_rapport_avec_annexes(calepinage, suite)
+    return suite
+
+
 def rendre_rapport(calepinage, *, company=None, **options):
     """Octets PDF du rapport, via ``core.pdf.render_pdf`` (ARC11).
 
@@ -862,32 +929,33 @@ def rendre_rapport(calepinage, *, company=None, **options):
     séparatrice et de ce PDF (``systeme.rendre_rapport_avec_annexes``). Une
     fiche sans PDF n'ajoute AUCUNE page et est dite dans la section système.
 
+    ACAL1307 — la suite (schéma, fiches) est assemblée AVANT le corps : ses
+    pages s'ajoutent au total publié par le sommaire, et le corps est mis en
+    page UNE seule fois avec le vrai « page X / N » (avant : un premier rendu,
+    puis un second rendu complet pour corriger le total).
+
     La société est celle du calepinage quand l'appelant ne la fournit pas —
     jamais lue d'une requête.
     """
-    from core.pdf import render_pdf
+    from ..pack_technique import compter_pages
+    from .systeme import fusionner_octets_pdf
 
     company = company or getattr(calepinage, 'company', None)
     schema = _schema_du_calepinage(calepinage)
     options.setdefault('motif_schema', _motif_schema(schema))
-    html = html_du_rapport(calepinage, **options)
-    octets = corps = render_pdf(html=html, company=company)
-    if schema is not None:
-        # ACAL227 — le schéma unifilaire suit le corps du rapport, AVANT les
-        # fiches constructeur ; absent, aucune page n'est ajoutée (le motif
-        # est dit dans la section électrique).
-        from .electrique import (
-            bloc_schema_unifilaire, rendre_rapport_avec_schema,
-        )
-
-        octets, _motif = rendre_rapport_avec_schema(
-            calepinage, octets, company=company,
-            construire_bloc=functools.partial(bloc_schema_unifilaire,
-                                              schema=schema))
-    if any(a['pdf_key'] for a in _annexes_du_calepinage(calepinage)):
+    html, attendues = _html_et_pages_du_rapport(calepinage, **options)
+    suite = _suite_du_rapport(calepinage, schema, company=company)
+    if suite is None:  # fiches sans schéma : jonction sur le corps (R3-18)
+        from core.pdf import render_pdf
         from .systeme import rendre_rapport_avec_annexes
 
-        octets, _manques = rendre_rapport_avec_annexes(calepinage, octets)
-    if octets is not corps:
-        octets = _total_apres_jonction(html, corps, octets, company=company)
-    return octets
+        corps = render_pdf(html=html, company=company)
+        octets, _manques = rendre_rapport_avec_annexes(calepinage, corps)
+        if octets is not corps:
+            octets = _total_apres_jonction(html, corps, octets,
+                                           company=company)
+        return octets
+    corps = _corps_au_total(html, attendues,
+                            compter_pages(suite) if suite else 0,
+                            company=company)
+    return fusionner_octets_pdf([corps, suite]) if suite else corps
