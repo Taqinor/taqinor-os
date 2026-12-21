@@ -2465,6 +2465,30 @@ class BatterieCalculUniqueTest(SimpleTestCase):
         abonnes = [r[1]() for r in calepinage_simule.receivers]
         self.assertIn(receivers._sur_calepinage_simule_batterie, abonnes)
 
+    def test_r3_lot69_simulation_de_variante_brouillon_seul(self):
+        """R3 (lot 69) : l'annonce d'une VARIANTE (expéditeur = la variante, pivot en
+        ``calepinage``) passe par le même bus ; seul le brouillon est relu, l'envoyé et le
+        signé ne sont jamais touchés."""
+        import contextlib
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain import etudes
+        from core.events import calepinage_simule
+
+        class _Variante:
+            pass
+        parc = {1: SimpleNamespace(pk=1, statut='brouillon'), 2: SimpleNamespace(pk=2, statut='envoye'),
+                3: SimpleNamespace(pk=3, statut='accepte')}
+        with mock.patch('apps.calepinage.selectors_devis.devis_ids_du_calepinage', return_value=[1, 2, 3]), \
+                mock.patch('django.db.transaction.on_commit', side_effect=lambda f, *a, **k: f()), \
+                mock.patch('django.db.transaction.atomic', side_effect=lambda *a, **k: contextlib.nullcontext()), \
+                mock.patch.object(etudes, '_devis_verrouille', side_effect=lambda i, c: parc.get(i)), \
+                mock.patch.object(etudes, 'rafraichir_etude_horaire_devis') as rafraichir, \
+                mock.patch('apps.ventes.domain.ecretage_onduleur.mettre_en_file'):
+            calepinage_simule.send(sender=_Variante, calepinage=SimpleNamespace(pk=3), company_id=7)
+        self.assertEqual([c.args[0] for c in rafraichir.call_args_list], [parc[1]])
+
     def test_taux_d_autoconsommation_avec_egal_a_celui_du_calepinage(self):
         """C3 (lot 69) : le taux « avec » du devis = autoconsommé ÷ production LIVRÉE au compteur
         (autoconsommé + injecté), la définition du calepinage — à 0,01 point sur les trois cas

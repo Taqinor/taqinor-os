@@ -1419,8 +1419,15 @@ def _agregation_electrique(blocs, par_module, contexte, rattachement):
         _ajouter_avertissement(blocs, texte)
 
 
-def _annoncer_simulation(calepinage):
+def _annoncer_simulation(calepinage, variante=None):
     """CALX368 — annonce sur le bus ``core.events`` qu'une simulation a abouti.
+
+    R3 (lot 69) — une simulation de VARIANTE s'annonce aussi, mais seulement si
+    un devis est lié à cette variante (sinon personne n'a rien à relire). Elle
+    part avec ``sender=type(variante)`` et le pivot en ``calepinage`` : les
+    abonnés de ventes (batterie des brouillons, écrêtage) relisent les devis du
+    calepinage ; le webhook public, branché sur le seul modèle du calepinage,
+    n'est pas émis pour une variante (le pivot n'a pas changé).
 
     Appelée UNIQUEMENT après la fusion réelle du résultat : un « déjà
     calculé », un refus ou un calcul à blanc (``enregistrer=False``)
@@ -1434,11 +1441,14 @@ def _annoncer_simulation(calepinage):
     """
     if getattr(calepinage, 'pk', None) is None:
         return
+    if variante is not None and (getattr(variante, 'pk', None) is None
+                                 or not getattr(variante, 'devis_id', None)):
+        return
     from core import events
 
     try:
         events.calepinage_simule.send(
-            sender=type(calepinage), calepinage=calepinage,
+            sender=type(variante if variante is not None else calepinage), calepinage=calepinage,
             company_id=getattr(calepinage, 'company_id', None))
     except Exception:  # un abonné ne casse jamais le calcul
         logger.exception('calepinage_simule : un abonné a échoué '
@@ -1529,6 +1539,7 @@ def _ecrire_les_blocs(calepinage, variante, blocs):
         # ACAL112 — la fusion PROPRE à la variante (jamais celle du
         # calepinage) : relue sous verrou de ligne, clés fusionnées.
         _ecrire_resultat_variante(variante, blocs)
+        _annoncer_simulation(calepinage, variante)  # R3 (lot 69) — seulement si un devis y est lié
     else:
         # ACAL57 — l'écrivain unique : les blocs de la simulation sont posés
         # PAR FUSION DE CLÉS sur le resultat RELU sous verrou au moment
