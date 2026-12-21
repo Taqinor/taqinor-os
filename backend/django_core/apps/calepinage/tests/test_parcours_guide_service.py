@@ -90,6 +90,18 @@ class ManqueSansNomTechniqueTest(unittest.TestCase):
 
 
 class ManqueRegroupeTest(unittest.TestCase):
+    def test_lot69_aucune_ligne_en_double_et_l_ordre_est_garde(self):
+        from apps.calepinage.services.parcours_guide import _sans_doublon
+
+        def ligne(code, message, nombre=1, champ='x'):
+            return {'code': code, 'message': message, 'etape': 'electrique',
+                    'cible': {'onglet': 'reglages', 'champ': champ}, 'gravite': 'a_regler', 'nombre': nombre}
+
+        lignes = [ligne('b', 'deux'), ligne('a', 'un'), ligne('b', 'deux', 2), ligne('a', 'un', champ='y')]
+        uniques = _sans_doublon(lignes)
+        self.assertEqual([(u['code'], u['message'], u['cible']['champ'], u['nombre']) for u in uniques],
+                         [('b', 'deux', 'x', 3), ('a', 'un', 'x', 1), ('a', 'un', 'y', 1)])
+
     def test_norme_absente_trois_fois_donne_une_ligne_nombre_3(self):
         lignes = regrouper_manque([NORME, NORME, NORME])
         self.assertEqual(len(lignes), 1)
