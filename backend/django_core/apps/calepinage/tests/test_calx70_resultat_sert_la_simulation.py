@@ -668,3 +668,50 @@ class PeremptionDitCeQuiAChangeTest(SimpleTestCase):
         self.assertIs(relu['simulation_perimee'], True)
         self.assertEqual(relu['motif'], 'simulation périmée : un réglage de la '
                          'société a changé depuis le calcul du 21/12/2026')
+
+
+class AccordDuVerbeDeLaPeremptionTest(SimpleTestCase):
+    """Lot 69 (perimee-cause) — le verbe s'accorde au libellé : « les saisies électriques ONT changé »,
+    jamais « a changé » parce qu'une seule partie a bougé. Chaque libellé de la table est écrit ici."""
+
+    ATTENDU = {
+        'pose': 'le plan de pose a changé',
+        'materiel': 'le matériel a changé',
+        'electrique': 'les saisies électriques ont changé',
+        'pertes': 'les pertes saisies ont changé',
+        'reglages': 'un réglage de la société a changé',
+        'site': 'le site ou la météo a changé',
+        'consommation': 'la facture du lead a changé',
+        'version': 'la version du calcul a changé',
+        'autre': 'une autre donnée du calcul a changé',
+    }
+
+    def _motif(self, changees):
+        from apps.calepinage.services.electrique import _motif_perimee
+
+        rangees = {partie: 'avant' for partie in self.ATTENDU}
+        actuelles = {partie: 'apres' if partie in changees else 'avant' for partie in self.ATTENDU}
+        return _motif_perimee({'calcule_le': CALCULE_ACAL447, 'parties': rangees}, None, lambda: actuelles)
+
+    def test_la_table_entiere_est_couverte(self):
+        from apps.calepinage.services.simulation import PARTIE_AUTRE, PARTIES_EMPREINTE
+
+        self.assertEqual(set(self.ATTENDU), {partie for partie, _cles, _libelle in PARTIES_EMPREINTE}
+                         | {PARTIE_AUTRE[0]})
+
+    def test_une_partie_seule_accorde_son_verbe(self):
+        for partie, debut in self.ATTENDU.items():
+            with self.subTest(partie=partie):
+                self.assertEqual(self._motif({partie}),
+                                 'simulation périmée : ' + debut + ' depuis le calcul du 21/12/2026')
+
+    def test_plusieurs_parties_sont_au_pluriel(self):
+        for changees, noms in (
+                ({'pose', 'materiel'}, 'le plan de pose et le matériel'),
+                ({'materiel', 'electrique'}, 'le matériel et les saisies électriques'),
+                ({'electrique', 'pertes', 'site'},
+                 'les saisies électriques, les pertes saisies et le site ou la météo')):
+            with self.subTest(changees=sorted(changees)):
+                self.assertEqual(self._motif(changees), 'simulation périmée : ' + noms
+                                 + ' ont changé depuis le calcul du 21/12/2026')
+
