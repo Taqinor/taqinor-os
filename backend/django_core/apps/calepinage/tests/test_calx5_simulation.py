@@ -2540,9 +2540,9 @@ class SuppositionOnduleurProposeTest(SimpleTestCase):
 
         designation = self.CONTRAT['suppose'][0]['valeur']
         return _supposition_onduleur_propose({'produits': {'onduleur': produit},
-                                             'designations': {'onduleur': designation},
+                                              'designations': {'onduleur': designation},
                                               'provenances': {'onduleur': provenance}})
- 
+
     def test_onduleur_propose_par_le_calcul_est_dit_avec_l_etape_ou_le_fixer(self):
         from apps.calepinage.services.equipements import PROVENANCE_MOTEUR
 
