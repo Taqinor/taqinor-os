@@ -409,7 +409,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
 
   return (
     <Card className="mt-2 p-3" data-testid="cal-series-depot">
-      <p className="text-sm text-foreground">Série météo de la société</p>
+      <p className="text-sm text-foreground">Série météo de ce calepinage</p>
       <p className="mt-1 text-xs text-muted-foreground">
         Un CSV à colonnes nommées : « horodatage » (ISO, avec son fuseau) et
         « gi_w_m2 » (irradiance dans le plan des modules) sont obligatoires ;
