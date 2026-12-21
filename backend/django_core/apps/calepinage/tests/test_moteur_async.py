@@ -688,24 +688,38 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
 
     def test_lot66_materiel_divergent_a_son_propre_champ(self):
         """Lot 66 / relance (calepinage 2366) — la simulation rangée reste périmée sans manque ni refus
-        nommé : le matériel du moteur n'est pas celui que lit le calepinage. Ce refus porte un champ À
-        LUI (l'écran y met « Reprendre le matériel du devis et relancer ») ; la pose jamais simulée
-        garde ``simulation``."""
+        nommé : le matériel du moteur n'est pas celui que lit le calepinage. Lot 69 (D-ACAL-228) — la
+        phrase nomme les DEUX matériels comparés et le geste ; avec un devis lié, champ À LUI (l'écran y
+        met « Reprendre le matériel du devis et relancer ») ; sans devis, ``plans`` (« Ouvrir le matériel
+        électrique », pas de bouton du devis) ; la pose jamais simulée garde ``simulation``."""
         from types import SimpleNamespace
 
         from apps.calepinage import tasks
 
-        calepinage, relance = SimpleNamespace(pk=1, company=None), SimpleNamespace(resultat=None)
+        relance = SimpleNamespace(resultat=None)
+        moteur = {'module': 'Module A 550 W', 'onduleur': 'Onduleur hybride 5 kW'}
         for cible, retour in (('apps.calepinage.services.comparaison.simulation_perimee_du_calepinage', True),
                               ('apps.calepinage.services.pose_pour_moteur.pose_servie', {}),
-                              ('apps.calepinage.tasks._refus_du_moteur', None)):
+                              ('apps.calepinage.tasks._refus_du_moteur', None),
+                              ('apps.calepinage.tasks._designations_lues',
+                               {'module': 'Module A 550 W', 'onduleur': 'Onduleur réseau 5 kW'})):
             patch = mock.patch(cible, return_value=retour)
             patch.start()
             self.addCleanup(patch.stop)
-        self.assertEqual(tasks._refus_de_la_pose(calepinage, relance, {}, {'hash_entree': 'h'}),
-                         ('simulation.materiel', tasks.MOTIF_POSE_NON_SIMULEE))
-        self.assertEqual(tasks._refus_de_la_pose(calepinage, relance, {}, {}),
-                         ('simulation', tasks.MOTIF_POSE_JAMAIS_SIMULEE))
+        for devis_id, champ, geste in ((12, 'simulation.materiel', tasks.GESTE_MATERIEL_AVEC_DEVIS),
+                                       (None, 'plans', tasks.GESTE_MATERIEL_SANS_DEVIS)):
+            with self.subTest(devis_id=devis_id):
+                calepinage = SimpleNamespace(pk=1, company=None, devis_id=devis_id)
+                champ_lu, motif = tasks._refus_de_la_pose(calepinage, relance, {}, {'hash_entree': 'h'},
+                                                          materiel_moteur=moteur)
+                self.assertEqual(champ_lu, champ)
+                self.assertIn("le moteur l'a simulée avec le module « Module A 550 W » et l'onduleur "
+                              "« Onduleur hybride 5 kW »", motif)
+                self.assertIn("le calepinage lit le module « Module A 550 W » et l'onduleur "
+                              "« Onduleur réseau 5 kW » à l'étape Électrique", motif)
+                self.assertTrue(motif.endswith(geste))
+                self.assertEqual(tasks._refus_de_la_pose(calepinage, relance, {}, {}),
+                                 ('simulation', tasks.MOTIF_POSE_JAMAIS_SIMULEE))
 
     def test_acal2109_materiel_designe_le_premier_simuler_finit_termine(self):
         """ACAL2109 — module ET onduleur désignés à l'étape Électrique, le moteur compose d'autres
