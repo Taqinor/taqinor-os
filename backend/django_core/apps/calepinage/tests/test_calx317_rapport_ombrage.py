@@ -351,15 +351,21 @@ class LegendeAccesSolaireTest(unittest.TestCase):
                         FauxCalepinage())
 
     def test_stops_du_serveur_egaux_au_contrat(self):
-        stops = [{'acces': acces, 'rgb': list(rgb)}
+        stops = [{'acces': acces, 'rgb255': list(rgb)}
                  for acces, rgb in rapport_ombrage.STOPS_LEGENDE]
-        self.assertEqual(stops, self._contrat()['exemple']['stops'])
+        self.assertEqual(stops, self._contrat()['exemple']['stops_atelier'])
 
-    def test_legende_imprimee_avec_les_trois_stops(self):
+    def test_legende_imprimee_avec_les_stops_de_l_image(self):
+        """ACAL726 c2b : une seule échelle (celle de l'image, bleu nuit → or),
+        dans le sens de l'image : l'ombre à gauche (sombre), le soleil à
+        droite (or) ; plus aucune trace de la rampe rouge → vert."""
         html = self._rendu(piece=object(), fraiche=True)
         for acces, rgb in rapport_ombrage.STOPS_LEGENDE:
-            rgb255 = ', '.join(str(round(c * 255)) for c in rgb)
-            self.assertIn('rgb(%s) %g%%' % (rgb255, acces * 100), html)
+            self.assertIn('rgb(%d, %d, %d) %g%%' % (*rgb, acces * 100), html)
+        self.assertLess(html.index('rgb(31, 59, 115) 0%'),
+                        html.index('rgb(245, 158, 11) 100%'))
+        for ancien in ('rgb(255, 0, 0)', 'rgb(255, 255, 0)', 'rgb(0, 255, 0)'):
+            self.assertNotIn(ancien, html)
         for texte in (rapport_ombrage.LEGENDE_ECHELLE_BAS,
                       rapport_ombrage.LEGENDE_ECHELLE_HAUT,
                       rapport_ombrage.LEGENDE_ECHELLE_PHRASE):
