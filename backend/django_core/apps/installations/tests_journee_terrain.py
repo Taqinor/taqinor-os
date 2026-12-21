@@ -220,9 +220,24 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stops[sans.pk]['series']['total'])
         self.assertIsNone(stops[sans.pk]['bilan_du_jour']['panneaux_poses'])
 
+    def test_cable_archive_hors_parc_jamais_compte(self):
+        """Critique C3 — un câble ARCHIVÉ (type hors parc) ne porte pas de
+        série : 12 panneaux seulement, le chiffre de ``serials-attendus``."""
+        from apps.installations.selectors import serials_attendus_intervention
+        from apps.stock.models import Produit
+        iv = self._iv()
+        self._nomenclature(self.inst, [
+            ('Panneau', 'panneau', 12), ('Câble', 'cable', 40)])
+        Produit.objects.filter(
+            pk=self.inst.bom[1]['produit_id']).update(is_archived=True)
+        stop = {s['id']: s for s in self._lire()['stops']}[iv.pk]
+        self.assertEqual(stop['series']['total'], 12)
+        self.assertEqual(stop['series']['total'],
+                         serials_attendus_intervention(iv)['nb_attendus'])
+
     def test_requetes_du_total_independantes_du_nombre_d_arrets(self):
         """ACHT1414 — les lectures de produits du total ne dépendent pas du
-        nombre d'arrêts (une pour les produits, une par type hors parc)."""
+        nombre d'arrêts (une seule : produits et type de leur catégorie)."""
         def requetes_produits():
             with CaptureQueriesContext(connection) as ctx:
                 self.assertEqual(self.api.get(URL, {'date': str(self.jour)}
@@ -295,6 +310,15 @@ class JourneeTerrainTests(TestCase):
         data = self._lire()
         self.assertEqual(data['stops'][0]['jour_chantier'], {'n': 2, 'total': 3})
         self.assertEqual(data['demain']['jour_chantier'], {'n': 3, 'total': 3})
+
+    def test_jour_chantier_regle_unique_duree_prevue_et_jour_sans_pose(self):
+        """Critique C4 — même scénario que planning et « Aujourd'hui » : pose
+        prévue sur 3 jours dès J-2, poses J-2 et J (J-1 sans pose) → 2 sur 3."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            duree_pose_jours=3, date_pose_prevue=self.jour - timedelta(days=2))
+        self._iv(jour=self.jour - timedelta(days=2))
+        self._iv()
+        self.assertEqual(self._lire()['stops'][0]['jour_chantier'], {'n': 2, 'total': 3})
 
     def test_jour_chantier_null_hors_pose(self):
         Intervention.objects.create(

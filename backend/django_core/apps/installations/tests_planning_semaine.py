@@ -85,6 +85,28 @@ class PlanningSemaineTests(TestCase):
                 self.assertIs(item['peut_modifier'], attendu)
             self.assertEqual(set(cartes[0]), set(CONTRAT['equipes'][0]['jours'][0]['cartes'][0]))
 
+    def test_jour_n_sur_m_regle_unique(self):
+        """Critique C4 — même scénario que « Ma journée » et « Aujourd'hui » :
+        pose prévue sur 3 jours dès lundi, poses lundi et mercredi → mercredi
+        2 sur 3 ; deux poses le même jour sans durée → 1 sur 1 ; hors pose → null."""
+        mercredi = LUNDI + datetime.timedelta(days=2)
+        a = self._chantier('Usine', duree_pose_jours=3, date_pose_prevue=LUNDI)
+        lundi_a, mercredi_a = self._interv(a, LUNDI), self._interv(a, mercredi)
+        b = self._chantier('Riad')
+        b1, b2 = self._interv(b, LUNDI + datetime.timedelta(days=1)), \
+            self._interv(b, LUNDI + datetime.timedelta(days=1))
+        controle = Intervention.objects.create(
+            company=self.company, installation=b, type_intervention='controle',
+            date_prevue=LUNDI + datetime.timedelta(days=3), equipe_ref=self.equipe)
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        cartes = {c['intervention_id']: (c['jour_rang'], c['jour_total'])
+                  for e in r.data['equipes'] for j in e['jours'] for c in j['cartes']}
+        self.assertEqual(cartes[lundi_a.id], (1, 3))
+        self.assertEqual(cartes[mercredi_a.id], (2, 3))
+        self.assertEqual((cartes[b1.id], cartes[b2.id]), ((1, 1), (1, 1)))
+        self.assertEqual(cartes[controle.id], (None, None))
+
     def test_conflit_d_une_equipe_sur_deux_chantiers_le_meme_jour_servi(self):
         a, b = self._chantier('Usine'), self._chantier('Riad')
         ia, ib = self._interv(a, LUNDI), self._interv(b, LUNDI)

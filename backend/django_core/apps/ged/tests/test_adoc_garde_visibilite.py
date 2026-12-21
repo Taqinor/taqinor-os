@@ -230,8 +230,10 @@ class GardePrixVenteDocumentsRoutes(TestCase):
     profil sans ``prix_vente_voir``/``ventes_voir`` ne le lit par AUCUN chemin
     (liste, détail, recherche, versions, aperçu, téléchargement en lot). Le
     Directeur n'est jamais bloqué ; Admin Ventes garde tout (D-CHL5-20).
-    Oracle de non-vacuité : un bordereau de remise routé (sans montant de
-    vente) écrit par le même technicien reste lisible par lui."""
+    Critique C2 (lot 2) : le bordereau de remise routé porte aussi des
+    montants (``bordereau_remise.html``) et est gardé de même. Oracle de
+    non-vacuité : un document non routé écrit par le même technicien reste
+    lisible par lui."""
 
     def setUp(self):
         self.co = Company.objects.get_or_create(
@@ -263,6 +265,7 @@ class GardePrixVenteDocumentsRoutes(TestCase):
         self.remise = self._doc('Remise ACHT1433', {
             'routage_reference': 'REM-ACHT1433-1',
             'routage_source': 'ventes_remise'}, self.tech)
+        self.libre = self._doc('Plan ACHT1433', {}, self.tech)
         self.facture_adv = self._doc('Facture ADV ACHT1433', {
             'routage_reference': 'FAC-ACHT1433-2',
             'routage_source': 'ventes_facture'}, self.admin_ventes)
@@ -283,15 +286,16 @@ class GardePrixVenteDocumentsRoutes(TestCase):
     def test_liste(self):
         ids = [d['id'] for d in _lignes(
             auth(self.tech).get(f'{BASE}documents/'))]
-        self.assertIn(self.remise.pk, ids)
+        self.assertIn(self.libre.pk, ids)
         self.assertNotIn(self.facture.pk, ids)
         self.assertNotIn(self.historique.pk, ids)
+        self.assertNotIn(self.remise.pk, ids)
 
     def test_detail(self):
         api = auth(self.tech)
         self.assertEqual(
-            api.get(f'{BASE}documents/{self.remise.pk}/').status_code, 200)
-        for doc in (self.facture, self.historique):
+            api.get(f'{BASE}documents/{self.libre.pk}/').status_code, 200)
+        for doc in (self.facture, self.historique, self.remise):
             self.assertEqual(
                 api.get(f'{BASE}documents/{doc.pk}/').status_code, 404)
 
@@ -305,9 +309,9 @@ class GardePrixVenteDocumentsRoutes(TestCase):
     def test_versions(self):
         api = auth(self.tech)
         vues = [v['id'] for v in _lignes(
-            api.get(f'{BASE}versions/?document={self.remise.pk}'))]
-        self.assertIn(self._version(self.remise).pk, vues)
-        for doc in (self.facture, self.historique):
+            api.get(f'{BASE}versions/?document={self.libre.pk}'))]
+        self.assertIn(self._version(self.libre).pk, vues)
+        for doc in (self.facture, self.historique, self.remise):
             vues = [v['id'] for v in _lignes(
                 api.get(f'{BASE}versions/?document={doc.pk}'))]
             self.assertEqual(vues, [])
@@ -329,11 +333,11 @@ class GardePrixVenteDocumentsRoutes(TestCase):
             resp = auth(self.tech).post(
                 f'{BASE}documents/operations-lot/',
                 {'documents': [self.facture.pk, self.historique.pk,
-                               self.remise.pk],
+                               self.remise.pk, self.libre.pk],
                  'operation': 'telecharger_zip'}, format='json')
         self.assertEqual(resp.status_code, 200)
         servis = [d.pk for d in zipper.call_args[0][0]]
-        self.assertEqual(servis, [self.remise.pk])
+        self.assertEqual(servis, [self.libre.pk])
 
     def test_admin_ventes_et_directeur_ne_sont_pas_bloques(self):
         from apps.ged import selectors

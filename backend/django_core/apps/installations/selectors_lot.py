@@ -1,7 +1,9 @@
 """Lectures EN LOT du module Chantiers ajoutées au lot 2 (ACHT1414, ACHT1992).
 
 Hors de ``selectors.py`` (fichier de plus de 2 000 lignes, qui ne grossit
-plus) ; ``selectors.py`` ré-exporte ce que d'autres apps lisent."""
+plus). ``selectors.py`` ne ré-exporte rien d'ici : les appelants, y compris
+d'autres apps (``reporting.reports_chantier``,
+``ventes.selectors_sorties_vente``), importent ce module directement."""
 
 
 def nb_series_attendues_chantiers(company, installations):
@@ -11,27 +13,26 @@ def nb_series_attendues_chantiers(company, installations):
     de la nomenclature gelée des produits porteurs de série, via
     ``_quantites_bom``), sans une requête par chantier.
 
-    Requêtes : une pour les produits existants de la société, une par type
-    d'équipement « hors parc » (nombre fixe). ``None`` sans nomenclature gelée
-    sur le chantier (le repli sur le gel du devis demanderait une requête par
-    chantier : le chiffre reste « à renseigner ») ou sans produit porteur.
-    Écart connu : un produit ARCHIVÉ d'un type hors parc compte ici comme
-    porteur (la lecture par produit le sait hors parc)."""
+    Porteur = produit de la société (archivé compris, comme
+    ``get_produit_scoped``) dont le type de catégorie n'est pas « hors parc »
+    (``sav.selectors.types_equipement_hors_parc`` ; catégorie absente ou non
+    typée : porteur), la règle de ``produits_porteurs_de_serie``. Critique
+    C3 : un câble ARCHIVÉ n'est donc plus compté.
+
+    Requêtes : une seule (produits de la société et type de leur catégorie).
+    ``None`` sans nomenclature gelée sur le chantier (le repli sur le gel du
+    devis demanderait une requête par chantier : le chiffre reste « à
+    renseigner ») ou sans produit porteur."""
     from apps.sav.selectors import types_equipement_hors_parc
+    from apps.stock.selectors import produits_qs
     from .selectors import _quantites_bom
-    from apps.stock.selectors import (produits_par_type_equipement,
-                                      valid_produit_ids)
     quantites = {i.pk: _quantites_bom(i.bom or []) for i in installations
                  if i.bom}
     ids = {pid for q in quantites.values() for pid in q}
-    existants = valid_produit_ids(company, ids) if ids else set()
-    hors_parc = set()
-    if existants:
-        for type_equipement in types_equipement_hors_parc():
-            hors_parc.update(
-                p.pk for p in produits_par_type_equipement(
-                    company, type_equipement, avec_prix=False))
-    porteurs = existants - hors_parc
+    hors_parc = set(types_equipement_hors_parc())
+    porteurs = {pid for pid, type_equipement in produits_qs(company).filter(
+        id__in=list(ids)).values_list('id', 'categorie__type_equipement')
+        if type_equipement not in hors_parc} if ids else set()
     out = {i.pk: None for i in installations}
     for inst_id, q in quantites.items():
         total = sum(int(n) for pid, n in q.items()
@@ -67,7 +68,13 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     (``prochaine_action.preparations_chantiers``, LA définition : acompte,
     matériel, dossier 82-21, date de pose) ; les raisons nomment ses points
     manquants, le matériel détaillé par la nomenclature de cet écran
-    (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot."""
+    (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot.
+
+    Critique C1 — un seul verdict, cohérent avec ses raisons : toute raison
+    bloque, sauf « Nomenclature vide », simple mention (la fiche tient un
+    chantier sans matériel pour complet, ACHT1425). Un manque compté ici
+    (chantier « Installé » compris, que la fiche dit « posé ») n'est donc
+    jamais « prêt »."""
     if preparation is None:
         from .prochaine_action import preparation_chantier
         preparation = preparation_chantier(installation, None)
@@ -86,7 +93,50 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     if 'dossier_82_21' in manquants:
         detail = manquants['dossier_82_21']['valeur'] or ''
         raisons.append(f'Loi 82-21 : {detail}'.rstrip())
-    return pret['ok'], raisons
+    bloquantes = [r for r in raisons if r != 'Nomenclature vide']
+    return pret['ok'] and not bloquantes, raisons
+
+
+def jours_de_pose_par_chantier(company, installation_ids):
+    """ACHT1342 / critique C4 — ``{installation_id: (jours, duree)}`` en UNE
+    requête : ``jours`` = dates de pose prévues du chantier, triées et
+    distinctes (interventions de pose non annulées datées, plus la
+    ``date_pose_prevue`` du chantier, les deux sources de ``date_de_pose``) ;
+    ``duree`` = ``duree_pose_jours`` (``None`` si non renseignée). Seuls les
+    chantiers qui ont une pose datée y figurent ; aucune requête sans id."""
+    from .models import Intervention
+    ids = list(installation_ids)
+    if not ids:
+        return {}
+    lus = {}
+    for inst_id, jour, debut, duree in (
+            Intervention.objects.actives()
+            .filter(company=company, installation_id__in=ids,
+                    type_intervention=Intervention.Type.POSE,
+                    date_prevue__isnull=False)
+            .values_list('installation_id', 'date_prevue',
+                         'installation__date_pose_prevue',
+                         'installation__duree_pose_jours')):
+        jours = lus.setdefault(inst_id, (set(), duree))[0]
+        jours.update(d for d in (jour, debut) if d)
+    return {i: (sorted(jours), duree) for i, (jours, duree) in lus.items()}
+
+
+def jour_sur_total(intervention, jours_pose):
+    """Critique C4 — LA règle « jour N sur M » (tournée, planning, « sur le
+    terrain » de la synthèse) : ``{'n', 'total'}``, ou ``None`` hors pose,
+    sans date ou hors des jours lus (jamais un rang inventé). N = rang de la
+    date de l'intervention parmi les jours de pose du chantier
+    (``jours_de_pose_par_chantier``) ; M = durée de pose prévue quand elle est
+    renseignée, sinon le nombre de jours de pose, jamais moins que ce nombre
+    (pas de « jour 4 sur 3 »). Deux poses le même jour = un seul jour."""
+    if intervention.type_intervention != 'pose' or intervention.date_prevue is None:
+        return None
+    jours, duree = jours_pose.get(intervention.installation_id, ([], None))
+    if intervention.date_prevue not in jours:
+        return None
+    return {'n': jours.index(intervention.date_prevue) + 1,
+            'total': max(duree or 0, len(jours))}
 
 
 def references_chantiers_par_devis(devis_ids, company):

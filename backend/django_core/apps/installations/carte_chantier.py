@@ -8,10 +8,11 @@ que soit le nombre de chantiers) ; l'équipe se lit sur les interventions déjà
 préchargées. Aucun prix : ni vente, ni achat.
 
 Règle du matériel (mêmes SOURCES que ``besoin_materiel``, calcul groupé) :
-lignes = nomenclature gelée du chantier (``Installation.bom``, quantités au
-plafond) ; disponible = stock − réservations antérieures (AAPV70) ; seul un
-BCF ENVOYÉ non reçu sécurise un manque. ACHT1424 — le déjà sorti du chantier
-(vente soldée, consommation terrain) est retranché comme l'écran Matériel
+lignes = nomenclature gelée du chantier (``Installation.bom``, repli sur le
+gel du devis quand elle est vide, quantités au plafond : ``_quantites``) ;
+disponible = stock − réservations antérieures (AAPV70) ; seul un BCF ENVOYÉ
+non reçu sécurise un manque. ACHT1424 — le déjà sorti du chantier (vente
+soldée, consommation terrain) est retranché comme l'écran Matériel
 (``besoin − déjà sorti − disponible``), lu en lot (``_deja_sorties_en_lot``).
 """
 from django.apps import apps as django_apps
@@ -52,8 +53,13 @@ def _equipe_du_chantier(chantier):
 
 
 def _quantites(chantier):
-    from .selectors import _quantites_bom
-    return _quantites_bom(chantier.bom or [], plafond=True)
+    """Critique C1 — LA source de ``besoin_materiel`` (et des raisons de
+    l'écran Matériel) : ``quantites_nomenclature_chantier``, nomenclature
+    gelée au plafond, REPLI sur le gel du devis quand elle est vide. Ce repli
+    lit le devis : une lecture par chantier sans nomenclature gelée ET lié à
+    un devis (rare : le gel se fait à la création du chantier)."""
+    from .selectors import quantites_nomenclature_chantier
+    return quantites_nomenclature_chantier(chantier, plafond=True)
 
 
 def _lectures_groupees(chantiers, produit_ids):

@@ -20,7 +20,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.installations.models import Installation
 from apps.installations.services import create_installation_from_devis
-from apps.ventes.models import Devis, Facture, Paiement
+from apps.stock.models import Produit
+from apps.ventes.models import Devis, Facture, LigneDevis, Paiement
 
 User = get_user_model()
 _seq = itertools.count(1)
@@ -150,6 +151,49 @@ class ProchaineActionTests(TestCase):
             self.assertEqual(fiche['ok'], attendu, inst.pk)
             self.assertEqual(resume['pret_a_poser'], fiche['ok'], inst.pk)
             self.assertEqual('Acompte non reçu' in resume['raisons'], not attendu)
+
+    def _produit_en_rupture(self, nom):
+        return Produit.objects.create(
+            company=self.company, nom=nom, sku=f'C1-{next(_seq)}',
+            prix_vente=Decimal('100'), quantite_stock=0)
+
+    def test_nomenclature_vide_repli_devis_manques_jamais_pret(self):
+        """Critique C1 — nomenclature gelée vide, devis lié dont deux
+        articles manquent : la fiche lit le même repli que l'onglet Matériel,
+        les deux disent « pas prêt », les manques pour raison."""
+        _acompte_paye(self.company, self.devis, self.client_)
+        for nom in ('Panneau C1', 'Onduleur C1'):
+            LigneDevis.objects.create(
+                devis=self.devis, produit=self._produit_en_rupture(nom),
+                designation=nom, quantite=Decimal('2'),
+                prix_unitaire=Decimal('100'))
+        Installation.objects.filter(pk=self.inst.pk).update(bom=[])
+        fiche = self._detail()['pret_a_poser']
+        r = self.api.get(f'{BASE}{self.inst.pk}/approvisionnement/')
+        self.assertEqual(r.status_code, 200, r.data)
+        resume = r.data['resume']
+        self.assertEqual(resume['nb_manques'], 2)
+        self.assertIn('2 articles en manque', resume['raisons'])
+        self.assertFalse(resume['pret_a_poser'])
+        self.assertFalse(fiche['ok'])
+        self.assertFalse(_point(fiche, 'materiel')['ok'])
+
+    def test_installe_avec_manque_jamais_pret_a_l_onglet_materiel(self):
+        """Critique C1 — chantier « Installé » (la fiche le dit « posé ») dont
+        une ligne manque encore à l'onglet Matériel : jamais « prêt » avec une
+        raison."""
+        _acompte_paye(self.company, self.devis, self.client_)
+        produit = self._produit_en_rupture('Batterie C1')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.INSTALLE,
+            bom=[{'produit_id': produit.id, 'designation': 'Batterie C1',
+                  'quantite': 3}])
+        r = self.api.get(f'{BASE}{self.inst.pk}/approvisionnement/')
+        self.assertEqual(r.status_code, 200, r.data)
+        resume = r.data['resume']
+        self.assertGreater(resume['nb_manques'], 0)
+        self.assertTrue(resume['raisons'])
+        self.assertFalse(resume['pret_a_poser'])
 
     def test_acompte_absent_prochaine_action_demander_acompte(self):
         data = self._detail()
