@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { renderHook, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
-import { accorderNote, chiffreMaxEnAttente, garderOmbre, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, usePoseVivante } from './constructeur'
+import { DELAI_ATTENTE_CHIFFRE_MS, accorderNote, chiffreMaxEnAttente, garderOmbre, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, useAttenteBornee, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
@@ -315,5 +315,36 @@ describe('chiffreMaxEnAttente — « Le plus de panneaux » attend tant qu’une
   })
   it('n’attend pas quand rien ne tient : c’est une réponse', () => {
     expect(chiffreMaxEnAttente({ besoin: { tiennent: 0 }, figures: { panneaux: null }, resultatEnAttente: true })).toBe(false)
+  })
+})
+
+describe('useAttenteBornee — l’attente du chiffre se termine sur un fait ou sur sa borne', () => {
+  afterEach(() => { vi.useRealTimers() })
+  it('un pan fermé qui ne calcule jamais : après la borne, l’attente cesse (la phrase de repli s’affiche)', () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useAttenteBornee(true))
+    expect(result.current).toBe(true)
+    act(() => { vi.advanceTimersByTime(DELAI_ATTENTE_CHIFFRE_MS - 1) })
+    expect(result.current).toBe(true)
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(result.current).toBe(false)
+  })
+  it('le chiffre arrive avant la borne : plus d’attente, et le minuteur est nettoyé', () => {
+    vi.useFakeTimers()
+    const { result, rerender } = renderHook(({ attente }) => useAttenteBornee(attente), { initialProps: { attente: true } })
+    act(() => { vi.advanceTimersByTime(3000) })
+    expect(result.current).toBe(true)
+    rerender({ attente: false })
+    expect(result.current).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+  it('une nouvelle attente repart d’une borne entière', () => {
+    vi.useFakeTimers()
+    const { result, rerender } = renderHook(({ attente }) => useAttenteBornee(attente), { initialProps: { attente: true } })
+    act(() => { vi.advanceTimersByTime(DELAI_ATTENTE_CHIFFRE_MS) })
+    expect(result.current).toBe(false)
+    rerender({ attente: false })
+    rerender({ attente: true })
+    expect(result.current).toBe(true)
   })
 })
