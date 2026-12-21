@@ -53,7 +53,7 @@ def _a_placer(installations, user, peut=True):
               .filter(annule=False, date_pose_prevue__isnull=True,
                       statut__in=_statuts_avant_pose())
               .exclude(Exists(datee))
-              .select_related('client', 'devis')
+              .select_related('client', 'devis', 'technicien_responsable')
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])
     lignes = list(lignes)
     preparations = preparations_chantiers(lignes, user)
