@@ -614,6 +614,21 @@ describe('modePresentation — vue client sans marqueur d\'édition (H6)', () =>
   });
 });
 
+describe('ACAL1838/1839 — le fond neutre opaque ne cache pas le ciel de la vue client', () => {
+  it('le calque de fond se tait en présentation (ciel et soleil derrière la carte visibles) et revient à la sortie', () => {
+    const vis: Record<string, string> = { 'fond-sans-imagerie': 'visible' };
+    const carte = {
+      getLayer: (id: string) => (id in vis ? {} : undefined),
+      getLayoutProperty: (id: string) => vis[id],
+      setLayoutProperty: (id: string, _n: string, v: string) => { vis[id] = v; },
+    };
+    poserPresentation(carte as never, true);
+    expect(vis['fond-sans-imagerie']).toBe('none');
+    poserPresentation(carte as never, false);
+    expect(vis['fond-sans-imagerie']).toBe('visible');
+  });
+});
+
 // J1 (tour 4) — la vue client TENUE de trois quarts : posée à l'entrée, reposée après tout mouvement qui n'est pas un
 // geste de l'utilisateur (atterrissage de l'hydratation, recalage), jusqu'au premier geste.
 function carteCamera() {
