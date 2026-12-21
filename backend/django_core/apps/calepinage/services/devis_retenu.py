@@ -469,7 +469,7 @@ def bloc_conception(calepinage):
     option = conception.get('option_retenue')
     table = (conception.get('valeurs') or {}).get(option) or {}
     production = table.get('production_annuelle') or {}
-    from .equipements import devis_lie_et_pose
+    from .equipements import conception_en_recalcul, devis_lie_et_pose
 
     # T4-X7-013 — la production et LA taille pour laquelle elle est calculée, lues sur la même
     # option de la même version : l'écran ne les prend plus à deux lectures différentes.
@@ -482,19 +482,7 @@ def bloc_conception(calepinage):
             'designations': _phrases_des_designations(conception),
             'devis_envoye': _devis_envoye_lie(calepinage),
             'devis_lie': devis_lie_et_pose(calepinage),
-            'en_recalcul': _en_recalcul(calepinage, conception)}
-
-
-def _en_recalcul(calepinage, conception):
-    """Lot 67 — vrai quand la conception servie est PÉRIMÉE (``perimee``, le filet ADEV140 : la pose
-    enregistrée a changé) ET que sa relance est en file ou en cours : le matériel « moteur » servi
-    (l'onduleur de l'en-tête) est celui de l'ancienne version et va changer sans autre enregistrement.
-    Même règle que ``chiffrage.recalcul_en_cours`` (lot 58) ; lecture, ne lève jamais."""
-    if not conception.get('perimee'):
-        return False
-    from .layout import jeton_de_la_relance_du_moteur
-
-    return jeton_de_la_relance_du_moteur(calepinage) is not None
+            'en_recalcul': conception_en_recalcul(calepinage, conception)}
 
 
 #: D-ACAL-109 / D-ACAL-110 — les champs des suppositions qui parlent du matériel DÉSIGNÉ à
