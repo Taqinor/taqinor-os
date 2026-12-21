@@ -1573,7 +1573,7 @@ def _ecretage_de_la_cascade(cascade):
     return None
 
 
-def _motif_perimee(simulation, reglages, parties):
+def _motif_perimee(simulation, reglages, parties, stocke=None):
     """CALX70 / ACAL1647 / ACAL447 — la phrase d'une simulation périmée.
 
     ACAL447 — quand l'en-tête rangé porte l'empreinte de chaque partie
@@ -1582,15 +1582,15 @@ def _motif_perimee(simulation, reglages, parties):
     a changé depuis le calcul du … »). Sinon (simulation rangée avant ACAL447),
     la phrase d'avant, inchangée.
     """
-    from .simulation import _reglages_utilises, parties_changees
+    from .simulation import _reglages_utilises
+    from .suivi_module_pose import parties_changees_dites  # lot 69 : le module suivi par la pose est nommé
 
     date = _date_de_calcul(simulation)
     suite = ('depuis le calcul '
              + ('du %s' % date if date
                 else "précédent, dont la date n'a pas été enregistrée"))
     rangees = simulation.get('parties')
-    changees = (parties_changees(rangees, parties())
-                if rangees and callable(parties) else [])
+    changees = parties_changees_dites(rangees, parties, stocke)
     if changees:
         noms = (changees[0] if len(changees) == 1
                 else ', '.join(changees[:-1]) + ' et ' + changees[-1])
@@ -1648,7 +1648,7 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
                 False, '', None)
 
     if hash_calcule != empreinte:
-        motif = _motif_perimee(simulation, reglages, parties)
+        motif = _motif_perimee(simulation, reglages, parties, stocke)
         return ({cle: ([] if cle in BLOCS_LISTE else None)
                  for cle in BLOCS_SIMULATION},
                 True, motif, None)
@@ -1849,8 +1849,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages,
         # ACAL447 — les parties d'aujourd'hui, calculées SEULEMENT si la simulation rangée
         # est périmée et porte les siennes : le motif dit alors ce qui a changé.
-        parties=lambda: empreinte_et_parties(
-            calepinage, document=document, donnees=donnees, materiel=materiel,
+        parties=lambda changer=dict: empreinte_et_parties(
+            calepinage, document=document, donnees=changer(donnees), materiel=materiel,
             reglages=reglages)[1])
     if not perimee and publication_croisee:
         # R95 n° 2 — l'empreinte de simulation ne compte pas la conception du lead : recalculée
