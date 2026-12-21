@@ -5,7 +5,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, act, fireEvent, within } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
-import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
+import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, RESERVE_PASTILLE_CHAINE_PX, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
   PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, hauteurSuffisante, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
   PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX } from './cadrageZoneLibre'
 import { PART_VOLUME_ATELIER } from '@roofpro/cadrageToit'
@@ -1037,5 +1037,26 @@ describe('ACAL2035 — la coque dit la version créée par la révision', () => 
   it('arrivée ordinaire (aucune révision) : rien n’est dit', () => {
     monterApres(null)
     expect(document.querySelector('[data-zone="version-creee"]')).toBeNull()
+  })
+})
+
+/* ACAL1830 — la pastille « Chaîne n » posée sur la carte ne passe jamais sous le bandeau « Chaînes | Onduleur | Câble ». */
+describe('ACAL1830 — la marge haute garde la place des pastilles de chaîne sous le bandeau', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const monterCarte = (avecLegende) => {
+    document.body.innerHTML = `<div class="cal-coque"><nav data-testid="cal-rail-etapes"></nav>
+      <div id="rp9-studio-scene"><div id="rp9-map"></div><div class="cal-coque-sur-carte"><div class="cal-sur-carte-resume cel-pastille"></div>${avecLegende ? '<div class="cel-legende"></div>' : ''}</div></div></div>`
+    boite(document.querySelector('[data-testid="cal-rail-etapes"]'), [0, 156, 76, 884])
+    boite(document.getElementById('rp9-studio-scene'), [0, 156, 1000, 884])
+    boite(document.getElementById('rp9-map'), [0, 156, 1000, 884])
+    boite(document.querySelector('.cel-pastille'), [16, 172, 393, 234])
+    boite(document.querySelector('.cel-legende') ?? document.body, [16, 700, 160, 740])
+    return margesCouvertes(document)
+  }
+  it('avec des chaînes colorées : le toit se cadre sous le bandeau ET sous la pastille de chaîne', () => {
+    expect(monterCarte(true).haut).toBe(234 - 156 + 8 + RESERVE_PASTILLE_CHAINE_PX)
+  })
+  it('sans chaîne colorée : seulement sous le bandeau', () => {
+    expect(monterCarte(false).haut).toBe(234 - 156 + 8)
   })
 })
