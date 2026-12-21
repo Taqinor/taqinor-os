@@ -7,8 +7,8 @@ import { render, screen, cleanup, act, fireEvent, within } from '@testing-librar
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, RESERVE_PASTILLE_CHAINE_PX, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
   PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, hauteurSuffisante, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
-  PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX } from './cadrageZoneLibre'
-import { PART_VOLUME_ATELIER } from '@roofpro/cadrageToit'
+  PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX, cadrerDansZoneLibre } from './cadrageZoneLibre'
+import { PART_VOLUME_ATELIER, apiCamera } from '@roofpro/cadrageToit'
 import { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
@@ -1092,6 +1092,53 @@ describe('Lot 69 — la marge basse garde la place de la barre de connexion', ()
   })
   it('rail en barre du bas (téléphone) : le placement des pièces s’en charge, rien n’est compté ici', () => {
     expect(monterBarre(false).bas).toBe(0)
+  })
+})
+
+/* Rejeu 52 (390 × 664, « Montrer au client » puis retour) — « Invalid LngLat object: (NaN, NaN) ». La vue client laisse la
+   caméra inclinée : le cadrage passe par le VOLUME (cadrageToit.ts::cadrerVolume). Il est re-posé au `idle` suivant ; avec les
+   marges FIGÉES de l'appel, mesurées sur une carte plus haute, chacune bornée à 60 % de la carte devenue courte, la zone libre
+   devenait négative : zoom NaN, puis la carte rejetait le centre. La re-pose mesure les pièces à son instant. */
+describe('Rejeu 52 — la re-pose du cadrage ne donne jamais une coordonnée non finie à la carte', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const poser = ([carte, haut, bas]) => {
+    boite(document.getElementById('rp9-map'), carte)
+    boite(document.querySelector('[data-testid="cal-barre-projet"]'), haut)
+    boite(document.querySelector('[data-testid="cal-barre-outils-carte"]'), bas)
+  }
+  it('carte raccourcie entre l’appel et le `idle` : centre et zoom restent finis, le toit reste cadré', () => {
+    document.body.innerHTML = `<div class="cal-coque"><div data-testid="cal-barre-projet"></div>
+      <div id="rp9-map"></div><div data-testid="cal-barre-outils-carte"></div></div>`
+    poser([[0, 0, 390, 600], [0, 0, 390, 250], [0, 320, 390, 600]])
+    const auIdle = []
+    const cam = { c: [-7.6, 33.5], z: 18 }
+    const ppd = () => (512 * 2 ** cam.z) / 360
+    const taille = () => { const r = document.getElementById('rp9-map').getBoundingClientRect(); return { clientWidth: r.width, clientHeight: r.height } }
+    const carte = {
+      resize() {}, easeTo() {}, isMoving: () => false, on() {}, off() {}, getPitch: () => 45, getZoom: () => cam.z,
+      once: (type, fn) => { if (type === 'idle') auIdle.push(fn) },
+      getContainer: taille,
+      project: ([lng, lat]) => ({ x: taille().clientWidth / 2 + (lng - cam.c[0]) * ppd(), y: taille().clientHeight / 2 - (lat - cam.c[1]) * ppd() }),
+      unproject: ([x, y]) => {
+        const ll = { lng: cam.c[0] + (x - taille().clientWidth / 2) / ppd(), lat: cam.c[1] - (y - taille().clientHeight / 2) / ppd() }
+        if (!Number.isFinite(ll.lng) || !Number.isFinite(ll.lat)) throw new Error(`Invalid LngLat object: (${ll.lng}, ${ll.lat})`) // comme MapLibre
+        return ll
+      },
+      jumpTo: ({ center, zoom }) => {
+        if (center && !(Number.isFinite(center[0]) && Number.isFinite(center[1]))) throw new Error(`Invalid LngLat object: (${center[0]}, ${center[1]})`)
+        if (center) cam.c = center
+        if (zoom !== undefined) cam.z = zoom // MapLibre garde un zoom NaN : la projection suivante devient NaN
+      },
+    }
+    const anneau = [[-7.6001, 33.4999], [-7.5999, 33.4999], [-7.5999, 33.5001], [-7.6001, 33.5001]]
+    const builder = apiCamera(carte, { anneaux: () => [anneau], azimut: () => 0, trace: () => false, volume: () => anneau.map(([x, y]) => [x, y, 6]) }, true)
+    expect(cadrerDansZoneLibre(builder)).toBe(true)
+    poser([[0, 0, 390, 400], [0, 0, 390, 150], [0, 260, 390, 400]]) // la carte raccourcit, les pièces aussi
+    expect(() => auIdle.forEach((fn) => fn())).not.toThrow()
+    expect(Number.isFinite(cam.z) && Number.isFinite(cam.c[0]) && Number.isFinite(cam.c[1])).toBe(true)
+    const y = anneau.map((p) => carte.project(p).y)
+    expect(Math.min(...y)).toBeGreaterThanOrEqual(150) // sous la barre du projet mesurée au `idle`
+    expect(Math.max(...y)).toBeLessThanOrEqual(260) // au-dessus de la barre d'outils
   })
 })
 
