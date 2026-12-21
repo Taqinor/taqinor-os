@@ -109,6 +109,19 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(set(stop['series']),
                          set(exemple['stops'][0]['series']))
 
+    def test_client_nom_prenom_puis_nom(self):
+        """ACHT1445 — « Omar Tazi », jamais « Tazi Omar » ; sans prénom, le
+        seul nom, sans espace parasite."""
+        from apps.crm.models import Client
+        client = Client.objects.create(
+            company=self.company, nom='Tazi', prenom='Omar',
+            email=f'jt-{next(_seq)}@example.invalid')
+        Installation.objects.filter(pk=self.inst.pk).update(client=client)
+        self._iv()
+        self.assertEqual(self._lire()['stops'][0]['client_nom'], 'Omar Tazi')
+        Client.objects.filter(pk=client.pk).update(prenom='')
+        self.assertEqual(self._lire()['stops'][0]['client_nom'], 'Tazi')
+
     def test_aucune_cle_de_prix_dans_la_reponse_entiere(self):
         iv = self._iv()
         veille = self._iv(jour=self.jour + timedelta(days=1))

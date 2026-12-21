@@ -15,6 +15,8 @@ from datetime import date, timedelta
 
 from django.db.models import Count, Q
 
+from .nom_client import nom_affiche_client
+
 
 def _paire(faits, total):
     return {'faits': faits, 'total': total} if total else None
@@ -154,7 +156,7 @@ def demain(company, technicien, jour):
         'date': str(lendemain),
         'installation': iv.installation_id,
         'installation_reference': iv.installation.reference,
-        'client_nom': (f"{client.nom} {client.prenom or ''}".strip()
+        'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else None),
         'a_charger': None if prep is None else [
             {'designation': m.designation, 'quantite': m.quantite_requise}
