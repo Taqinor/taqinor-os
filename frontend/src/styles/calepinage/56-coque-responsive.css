@@ -1559,3 +1559,11 @@
     right: 74px; width: auto; max-width: none;
   }
 }
+
+/* Lot 69 (tablette-telephone, verdict resultats-16) — au doigt, les champs « Longueur » / « Largeur » de l'étape Toit mesuraient 24 px de
+   haut : la boîte dessinée (.cal-toit-saisie, 44 px) n'est pas le champ, un toucher dans sa marge ne le focalisait pas. Le champ prend toute
+   la hauteur de la boîte (44 px, ses 2 px de bordure sont rattrapés par la marge négative) ; il est transparent et sans bordure : rien ne
+   change au dessin. La poignée « Replier le panneau de l'étape » (28 × 64) a déjà sa zone de 44 × 64 px (::after, `inset: 0 0 0 -16px`). */
+@media (pointer: coarse) {
+  .cal-coque .cal-toit-saisie input { min-height: 44px; margin-block: -1px; }
+}
