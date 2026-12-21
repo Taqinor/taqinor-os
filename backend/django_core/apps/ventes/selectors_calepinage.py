@@ -13,6 +13,14 @@ aucun import de ``.selectors`` en tête (cycle).
 import logging
 
 
+def bilan_batterie_du_calepinage(devis_id, company):
+    """ACAL2148 (D-ACAL-311) — le bilan batterie ENTIER du calepinage qui porte le devis
+    (``calepinage.services.batterie_devis``), en lecture seule : la porte unique du
+    devis vers le calcul de batterie du calepinage (plafond des imports croisés)."""
+    from apps.calepinage.services.batterie_devis import bilan_batterie_servi
+    return bilan_batterie_servi(devis_id, company)
+
+
 def conception_pour_lead(lead, company):
     """PV78 — la conception 3D la plus RÉCENTE d'un lead, en lecture seule.
 
