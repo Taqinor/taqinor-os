@@ -83,6 +83,10 @@ import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexte
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 import { brancherDemandePasseOutre, demanderPasseOutre } from '../../lib/passeOutre'
 
+/* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module, chargé paresseusement (l'étape Documents en vient). Sa
+   première transformation sous vitest dure plus que le délai d'un test : on la paie ici, une fois, pour tout le fichier. */
+await import('./atelier/panneauxAtelier')
+
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
   'exemple_vide')
