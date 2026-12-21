@@ -911,6 +911,10 @@ retiré plus un hook ajouté.
 | `cal-devis-ce-qui-est-chiffre` | devis : ce que le devis chiffre (conception courante, variante retenue incluse). |
 | `cal-devis-bloquants` | devis : bloc des bloquants électriques nommés. |
 | `cal-devis-bloquant` | devis : un bloquant électrique. |
+| `cal-devis-bloque-avant` | devis : bloqué avant tout clic (point bloquant connu, utilisateur sans droit de dérogation). |
+| `cal-devis-bloque-plus` | devis : détail replié du point qui bloque le devis. |
+| `cal-devis-bloque-regler` | devis : lien vers le champ à régler du point qui bloque. |
+| `cal-devis-bloque-derogation` | devis : « Un approbateur peut déroger. » sous le blocage. |
 | `cal-devis-motif` | devis : motif de dérogation saisi. |
 | `cal-devis-motif-erreur` | devis : erreur sous le motif de dérogation. |
 | `cal-devis-passer-outre` | devis : passer outre les bloquants (approbateur). |

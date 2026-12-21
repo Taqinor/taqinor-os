@@ -1549,6 +1549,29 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
       .toHaveTextContent('Dérogation réservée aux approbateurs')
   })
 
+  it('Lot 69 (devis-bloque) — un point bloquant servi par « Prêt à envoyer ? » désactive le bouton avant l’envoi, sauf pour un approbateur', async () => {
+    const controle = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'exemple_points').controle
+    publierLecturePret(DETAIL_VIDE.id, null, [controle])
+    try {
+      rendre({ calepinageId: DETAIL_VIDE.id, detail: avecDroit(false) })
+      const bouton = await screen.findByTestId('cal-generer-devis')
+      expect(bouton.disabled).toBe(true)
+      expect(screen.getByTestId('cal-devis-bloque-avant').querySelector('p').textContent).toBe(`Devis bloqué : ${controle.libelle}.`)
+      const regler = screen.getByTestId('cal-devis-bloque-regler')
+      expect([regler.textContent, regler.getAttribute('href')])
+        .toEqual(['Régler dans Électrique', `/calepinage/${DETAIL_VIDE.id}?onglet=${controle.points[0].cible.onglet}`])
+      expect(screen.getByTestId('cal-devis-bloque-derogation').textContent).toBe('Un approbateur peut déroger.')
+      await userEvent.click(bouton)
+      expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
+      cleanup()
+      rendre({ calepinageId: DETAIL_VIDE.id, detail: avecDroit(true) })
+      expect((await screen.findByTestId('cal-generer-devis')).disabled).toBe(false)
+      expect(screen.queryByTestId('cal-devis-bloque-avant')).toBeNull()
+    } finally {
+      perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
+    }
+  })
+
   it('403 serveur sur la dérogation : le message du serveur, mot pour mot', async () => {
     await refuser()
     // La phrase servie par views/calepinages.py::_refus_derogation_sans_droit, lue de l'exemple du contrat :
