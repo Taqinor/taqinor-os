@@ -191,6 +191,7 @@ describe('Lot 69 — ChampDecimal : une prop transitoire ne réécrit jamais le 
 
   it('« 1,5 » tapé, puis prop « » transitoire, puis 1.5 : le champ montre toujours « 1,5 »', () => {
     const { champ, reRendre, onValeur } = monter('')
+    fireEvent.focus(champ)
     fireEvent.change(champ, { target: { value: '1,5' } })
     expect(onValeur).toHaveBeenLastCalledWith('1.5')
     reRendre('1.5')
@@ -223,10 +224,12 @@ describe('Lot 69 — ChampDecimal : une prop transitoire ne réécrit jamais le 
     expect(champ.value).toBe('2,5')
   })
 
-  it('hors saisie, une valeur venue d’ailleurs remplace le texte (devis rouvert)', () => {
+  it('hors saisie, une valeur venue d’ailleurs remplace le texte (devis rouvert, bouton qui vide)', () => {
     const { champ, reRendre } = monter('3')
     reRendre('4.5')
     expect(champ.value).toBe('4.5')
+    fireEvent.change(champ, { target: { value: '0,6' } })
+    reRendre('0.6')
     reRendre('')
     expect(champ.value).toBe('')
   })

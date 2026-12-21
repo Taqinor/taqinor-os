@@ -38,7 +38,6 @@ export default function ChampDecimal({ value, onValeur, natif = false, className
   const texteCourant = useRef(texte)
   const echo = useRef(undefined) // le dernier nombre transmis par la frappe
   const enFrappe = useRef(false) // le champ a le focus
-  const tapeDepuisSortie = useRef(false) // l'utilisateur a tapé depuis la dernière sortie
   const enAttente = useRef(false) // une prop différente attend la sortie du champ
   const ecrire = (t) => { texteCourant.current = t; setTexte(t) }
 
@@ -47,8 +46,9 @@ export default function ChampDecimal({ value, onValeur, natif = false, className
   // - l'écho de la frappe (même nombre : « 1,5 » ≡ 1.5) ne réécrit jamais le texte ;
   // - champ au focus : une prop différente attend la sortie (V3-02 : une cible
   //   kWc recalculée n'est jamais écrite sous le curseur) et ne s'applique que
-  //   si l'utilisateur n'a rien tapé depuis ;
-  // - une prop vide transitoire ne vide jamais un texte tapé et pas encore quitté.
+  //   si l'utilisateur n'a rien tapé depuis ; une prop vide transitoire ne vide
+  //   donc jamais un champ en cours de saisie.
+  // Hors focus, une valeur différente (devis rouvert, bouton « vider ») s'applique.
   useEffect(() => {
     if (Object.is(propVue.current, value)) return
     propVue.current = value
@@ -57,7 +57,7 @@ export default function ChampDecimal({ value, onValeur, natif = false, className
       enAttente.current = false
       return
     }
-    if (enFrappe.current || (tapeDepuisSortie.current && enTexte(value) === '')) {
+    if (enFrappe.current) {
       enAttente.current = true
       return
     }
@@ -69,7 +69,6 @@ export default function ChampDecimal({ value, onValeur, natif = false, className
   const surEntree = (e) => { enFrappe.current = true; onFocus?.(e) }
   const surSortie = (e) => {
     enFrappe.current = false
-    tapeDepuisSortie.current = false
     if (enAttente.current || texteCourant.current === '') {
       enAttente.current = false
       echo.current = undefined
@@ -82,7 +81,6 @@ export default function ChampDecimal({ value, onValeur, natif = false, className
   const surFrappe = (e) => {
     const brut = e.target.value
     ecrire(brut)
-    tapeDepuisSortie.current = true
     enAttente.current = false
     const lu = lireSaisieDecimale(brut)
     setIllisible(lu.etat === 'illisible')
