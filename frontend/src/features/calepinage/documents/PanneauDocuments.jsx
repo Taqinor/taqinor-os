@@ -18,7 +18,7 @@ import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
 import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
-import ColonneDocuments from './ColonneDocuments'
+import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 /* ============================================================================
@@ -541,7 +541,7 @@ const SORTIES_REMETTABLES = new Set([
     servie est affichée telle quelle (libellé, format, motif) ; l'`endpoint`
     vient de l'entrée, jamais reconstruit. */
 function SectionSorties({
-  sorties, enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise,
+  sorties, enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise, carteDxf = null,
 }) {
   const [expert] = useModeExpert()
   if (!sorties?.length) return null
@@ -563,6 +563,14 @@ function SectionSorties({
                 <div>
                   <p className="text-sm text-foreground">{sortie.libelle}</p>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{sortie.format}</p>
+                  {/* Lot 69 (ACAL1721) — la ligne DXF dit ce que dit la carte guidée : même description, même avis
+                      (`cartesGuide`, `AvisDeCarte`), au lieu de l'ancienne carte qui taisait « Enregistrez le calepinage… ». */}
+                  {sortie.code === 'dxf' && carteDxf ? (
+                    <>
+                      <p className="cdoc-carte-description">{carteDxf.description}</p>
+                      <AvisDeCarte carte={carteDxf} />
+                    </>
+                  ) : null}
                 </div>
                 {!rendu3d && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -686,8 +694,25 @@ function PanneauDocumentsDuCalepinage({
   const [erreursSorties, setErreursSorties] = useState({})
   const [resultatPack, setResultatPack] = useState(null)
 
-  // `code` en téléchargement -> vrai. `code` -> `[{champ,message}]` en refus.
-  const [enCours, setEnCours] = useState(null)
+  // `code` -> vrai pendant son téléchargement (plusieurs pièces peuvent attendre en même temps).
+  const [enCours, setEnCours] = useState({})
+  const marquerEnCours = (code, vrai) => setEnCours((precedent) => {
+    if (Boolean(precedent[code]) === vrai) return precedent
+    const suivant = { ...precedent }
+    if (vrai) suivant[code] = true
+    else delete suivant[code]
+    return suivant
+  })
+  // Lot 69 — l'Aperçu d'une pièce en vol (code) : « Télécharger » reste occupé tant qu'il n'a pas répondu, et le
+  // téléchargement relancé depuis la carte invalide celui qui tardait, POUR LA MÊME PIÈCE (`jetons`, un par code).
+  const [apercuEnVol, setApercuEnVol] = useState(null)
+  const jetons = useRef({})
+  // Les adresses d'aperçu à révoquer : leurs minuteries sont annulées au démontage (l'adresse est alors révoquée tout de suite).
+  const revocations = useRef(new Set())
+  useEffect(() => () => {
+    for (const { minuterie, url } of revocations.current) { clearTimeout(minuterie); URL.revokeObjectURL(url) }
+    revocations.current.clear()
+  }, [])
   const [erreurs, setErreurs] = useState({})
   // CALX28 — export/import du document de conception : 'export' | 'import' |
   // null, sa liste d'erreurs (`{champ,message}`, `champ` = chemin JSON du
@@ -730,11 +755,27 @@ function PanneauDocumentsDuCalepinage({
     return (entree.langues || []).length > 1 ? { langue: langueDe(entree) } : undefined
   }
 
+  /** Le nom de repli d'un fichier sans en-tête lisible : jamais un UUID de blob, jamais un nom sans extension. */
+  const nomDeRepli = (code, extension = 'pdf') => `${String(code).replace(/_/g, '-')}-${id}.${extension}`
+
+  /** Lance `geste` (l'appel de l'Aperçu) en marquant la pièce occupée, pour que « Télécharger » attende sa réponse. */
+  async function pendantApercu(code, geste) {
+    setApercuEnVol(code)
+    try {
+      return await geste()
+    } finally {
+      setApercuEnVol((courant) => (courant === code ? null : courant))
+    }
+  }
+
   async function telecharger(code) {
     const entree = parCode.get(code)
     if (!entree) return
+    const jeton = (jetons.current[code] ?? 0) + 1
+    jetons.current[code] = jeton
+    const courant = () => jeton === jetons.current[code]
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
-    setEnCours(code)
+    marquerEnCours(code, true)
     try {
       const params = paramsDe(entree)
       if (entree.methode === 'POST') {
@@ -749,14 +790,17 @@ function PanneauDocumentsDuCalepinage({
             entree.endpoint, params, OPTIONS_TELECHARGEMENT)
           : await calepinageApi.calepinages.telechargerDocument(
             entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-        downloadBlob(reponse.data, filenameFromResponse(reponse, code))
+        // Cette même pièce relancée pendant que celui-ci tardait : seule la réponse du dernier appel livre un fichier.
+        if (!courant()) return
+        downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code)))
       }
       await refetch()
     } catch (erreur) {
+      if (!courant()) return
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
-      setEnCours(null)
+      if (courant()) marquerEnCours(code, false)
     }
   }
 
@@ -767,7 +811,7 @@ function PanneauDocumentsDuCalepinage({
     try {
       const reponse = await calepinageApi.calepinages.telechargerDocument(
         format.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-      downloadBlob(reponse.data, filenameFromResponse(reponse, `${code}.${format.format}`))
+      downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code, format.format)))
     } catch (erreur) {
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
@@ -778,6 +822,10 @@ function PanneauDocumentsDuCalepinage({
   async function apercu(code) {
     const entree = parCode.get(code)
     if (!entree) return
+    return pendantApercu(code, () => lireApercu(code, entree))
+  }
+
+  async function lireApercu(code, entree) {
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
     try {
       const reponse = await calepinageApi.calepinages.apercuDocument(
@@ -795,7 +843,7 @@ function PanneauDocumentsDuCalepinage({
   async function schemaPdf(carte, ouvrir) {
     const code = carte.code
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
-    setEnCours(code)
+    marquerEnCours(code, true)
     // L'onglet s'ouvre TOUT DE SUITE, dans le geste du clic : après l'`await`, un bloqueur de fenêtres le refuserait.
     const onglet = ouvrir ? window.open('', '_blank') : null
     if (onglet) onglet.opener = null
@@ -808,7 +856,12 @@ function PanneauDocumentsDuCalepinage({
         else window.open(url, '_blank', 'noopener') // bloqueur actif : dernier essai, jamais un échec muet
         const aRevoquer = url
         url = null
-        setTimeout(() => URL.revokeObjectURL(aRevoquer), 60000) // le temps que l'onglet lise le PDF
+        const entreeRevocation = { url: aRevoquer, minuterie: null }
+        entreeRevocation.minuterie = setTimeout(() => { // le temps que l'onglet lise le PDF
+          revocations.current.delete(entreeRevocation)
+          URL.revokeObjectURL(aRevoquer)
+        }, 60000)
+        revocations.current.add(entreeRevocation)
       } else {
         downloadBlob(reponse.data, filenameFromResponse(reponse, `calepinage-${id}-schema-unifilaire.pdf`))
       }
@@ -818,7 +871,7 @@ function PanneauDocumentsDuCalepinage({
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
-      setEnCours(null)
+      marquerEnCours(code, false)
     }
   }
 
@@ -857,7 +910,7 @@ function PanneauDocumentsDuCalepinage({
         setResultatPack(reponse.data)
       } else if (code === 'kml') {
         const reponse = await calepinageApi.calepinages.exportKml(id, OPTIONS_TELECHARGEMENT)
-        downloadBlob(reponse.data, filenameFromResponse(reponse, code))
+        downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code, 'kml')))
       } else if (code === 'planche_png') {
         const reponse = await calepinageApi.calepinages.telechargerSortie(
           sortie.endpoint, undefined, OPTIONS_TELECHARGEMENT)
@@ -866,7 +919,7 @@ function PanneauDocumentsDuCalepinage({
       } else {
         const reponse = await calepinageApi.calepinages.telechargerSortie(
           sortie.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-        downloadBlob(reponse.data, filenameFromResponse(reponse, code))
+        downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code, sortie.format || 'pdf')))
       }
     } catch (erreur) {
       // R3-20 : plus jamais `erreur.message` brut (« timeout of 20000ms exceeded »).
@@ -881,6 +934,10 @@ function PanneauDocumentsDuCalepinage({
 
   // ACAL1193 — « Aperçu » d'une pièce PDF de `sorties/` : le MÊME téléchargement, ouvert dans un onglet.
   async function apercuSortie(sortie) {
+    return pendantApercu(sortie.code, () => lireApercuSortie(sortie))
+  }
+
+  async function lireApercuSortie(sortie) {
     const code = sortie.code
     setErreursSorties((precedent) => ({ ...precedent, [code]: null }))
     try {
@@ -1008,6 +1065,18 @@ function PanneauDocumentsDuCalepinage({
   if (error && !data) return <ErreurInventaire message={error} onReessayer={refetch} />
 
   const documents = data?.documents || []
+  // Lot 69 — le serveur dit lui-même si le DXF porte les chaînes (`sorties/` › `dxf_porte_les_chaines`) ; sans la clé,
+  // la lecture de l'affectation publiée (`resultat/`, lue à l'écran guidé seulement) reste le repli. Inconnu (`null`) :
+  // la vue Expert ne dit rien de plus que la pièce servie.
+  const chainesServies = typeof inventaireSorties?.dxf_porte_les_chaines === 'boolean'
+    ? inventaireSorties.dxf_porte_les_chaines : (guide ? chainesDansLeDxf(resultatServi) : null)
+  const cartes = cartesGuide(documents, inventaireSorties?.sorties,
+    {
+      sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
+      chainesDansLeDxf: chainesServies === true,
+      enRecalcul: resultatServi?.conception?.en_recalcul === true,
+    })
+  const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 
   const vueExpert = (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-doc-panneau">
@@ -1028,7 +1097,7 @@ function PanneauDocumentsDuCalepinage({
           key={entree.code}
           entree={entree}
           calepinageId={id}
-          enCours={enCours === entree.code}
+          enCours={Boolean(enCours[entree.code])}
           onTelecharger={() => telecharger(entree.code)}
           erreurs={erreurs[entree.code]}
           langue={langueDe(entree)}
@@ -1052,6 +1121,7 @@ function PanneauDocumentsDuCalepinage({
         onTelecharger={telechargerSortie}
         onRemettre={remettreSortie}
         onApercu={apercuSortie}
+        carteDxf={carteDxf}
       />
       {/* CALX28 — HORS inventaire (aucun document ne le déclare) : toujours
           visible, jamais gouverné par `disponible`. */}
@@ -1079,22 +1149,14 @@ function PanneauDocumentsDuCalepinage({
   )
   if (!guide) return vueExpert
 
-  const cartes = cartesGuide(documents, inventaireSorties?.sorties,
-    {
-      sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
-      // Lot 69 — le serveur dit lui-même si le DXF porte les chaînes (`sorties/` › `dxf_porte_les_chaines`) ; sans la clé,
-      // la lecture de l'affectation publiée (`resultat/`) reste le repli.
-      chainesDansLeDxf: typeof inventaireSorties?.dxf_porte_les_chaines === 'boolean'
-        ? inventaireSorties.dxf_porte_les_chaines : chainesDansLeDxf(resultatServi),
-      enRecalcul: resultatServi?.conception?.en_recalcul === true,
-    })
   const estDocument = (carte) => carte.source === 'document'
   return (
     <>
       <ColonneDocuments
         cartes={cartes}
         enregistreLe={enregistreLe}
-        enCoursDe={(c) => (estDocument(c) ? enCours === c.code : enCoursSortie === c.code)}
+        enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}
+        apercuEnVolDe={(c) => apercuEnVol === c.code}
         erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
         onTelecharger={(c) => {
           if (c.livre === 'schema_unifilaire') return schemaPdf(c, false) // ACAL1723

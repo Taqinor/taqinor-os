@@ -230,6 +230,9 @@
    (elle n'est pas un motif d'indisponibilité). 35 caractères à 12 px ≈ 215 px : sur une ligne dans les ≈ 400 px de texte d'une carte de 580 px
    (1440 × 900), donc la hauteur de la carte ne change pas ; seules deux cartes sur cinq la portent. */
 .cdoc-carte-motif.cdoc-carte-mention { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* Lot 69 (ACAL1721) — l'avis de la carte DXF (« Enregistrez le calepinage pour que le plan porte les chaînes. ») dit quoi
+   faire : il se lit en entier, à la ligne, jamais coupé « Enregistrez le cal… » (1440, 1024 et 390 px de large). */
+.cdoc-carte-motif.cdoc-carte-avis { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .cdoc-carte-lien {
   align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px;
   color: var(--cal-texte-2); text-decoration: underline;

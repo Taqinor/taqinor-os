@@ -811,6 +811,7 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
         manquant est dit à part (``conception_refusee``), jamais en échec du calcul."""
         from apps.calepinage.services.simulation import CLE_SIMULATION
         from apps.ventes.conception import moteur
+        from apps.ventes.domain.etude_ci import CODE_PRIX_A_RENSEIGNER
         from apps.ventes.domain.taille import AutoDevisError
 
         self._enregistrer_puis_executer_la_file()
@@ -819,7 +820,10 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
         production = self.calepinage.resultat['production']['total']['p50_kwh']
 
         def prix_a_renseigner(*_args, **_options):  # sans ``_base_de_la_pose`` : la pose n'est jamais lue
-            raise AutoDevisError('Prix à renseigner avant un devis automatique C&I : Pose des modules.')
+            # Lot 69 (parcours-refus) : le VRAI refus porte son code (``etude_ci.refus_devis_auto_ci``) ;
+            # seul ce code laisse simuler la pose.
+            raise AutoDevisError('Prix à renseigner avant un devis automatique C&I : Pose des modules.',
+                                 code=CODE_PRIX_A_RENSEIGNER)
 
         self.calepinage.resultat = {}
         self.calepinage.save(update_fields=['resultat'])
