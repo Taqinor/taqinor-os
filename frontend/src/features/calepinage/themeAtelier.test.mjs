@@ -582,6 +582,35 @@ test('lot 54 (1980) : à 900 px un refus long reste borné et la liste « Prêt 
   assert.ok(900 - 104 - (fixe - encadre) - (2 + 24 + 16 + 4 + 26 * px(replie['line-height'])) < 2 * rangee)
 })
 
+// Lot 69 (devis-bloque, point 2) — après un 409 le texte du pied était serré dans une colonne étroite (`nowrap`, texte à
+// `min-width: 0` à côté d'un devis de 60 %), l'encadré rouge débordait et « Le devis portera » passait sous le pied collé.
+// Les DERNIERS blocs de la feuille 56 (ils l'emportent) : pied refusé non collé, puis, sous 960 px de haut, texte et devis
+// chacun sur une rangée entière. Mutant : retirer un bloc ou rendre `nowrap` ⇒ échec.
+test('lot 69 : un pied de devis refusé ne se serre plus et ne recouvre plus « Le devis portera »', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const dernierBloc = (entete) => {
+    const debut = src.lastIndexOf(entete)
+    assert.ok(debut >= 0, `bloc ${entete} absent`)
+    return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
+  }
+  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'])"
+  const vise = (bloc, sel) => Object.assign({}, ...bloc.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
+  const colle = vise(dernierBloc('@media (min-width: 901px)'), `.cdoc-pret > ${refuse}`)
+  assert.equal(colle.position, 'static')
+  assert.equal(colle['margin-bottom'], '0')
+  const dense = dernierBloc('@media (min-width: 1301px) and (max-height: 960px)')
+  assert.equal(vise(dense, `.cdoc-ecran .cdoc-pret > ${refuse}`)['flex-wrap'], 'wrap')
+  const texte = vise(dense, `.cdoc-ecran .cdoc-pret > ${refuse} > .cdoc-pied-texte`)
+  assert.equal(texte.flex, '1 1 100%')
+  const devis = vise(dense, `.cdoc-ecran .cdoc-pret > ${refuse} > .cdoc-devis`)
+  assert.equal(devis.flex, '1 1 100%')
+  assert.equal(devis['max-width'], '100%')
+  const encadre = valeursFeuille(feuille('calepinage/55-etape-documents.css'),
+    ".cdoc-devis [data-testid='cal-devis-bloquants'], .cdoc-devis [data-testid='cal-devis-bloque-avant']")
+  assert.equal(encadre['overflow-wrap'], 'anywhere')
+  assert.equal(encadre['min-width'], '0')
+})
+
 /** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */
 const blocMedia = (src, entete) => {
   const debut = src.indexOf(entete)

@@ -375,7 +375,10 @@ def cible_de_la_conception(calepinage):
         refus = conception.get('refus') or {}
         code = motif_facture_absente() if refus.get('champ') == 'facture_hiver' else refus.get('code')
         destination = DESTINATION_MATERIEL_ELECTRIQUE if refus.get('champ') in CHAMPS_REFUS_MATERIEL else None
-        return _refus(refus.get('message') or '', code, destination=destination)
+        servi = _refus(refus.get('message') or '', code, destination=destination)
+        if refus.get('refus_code'):  # Lot 69 (parcours-suite) — le code servi du refus (ex. prix_a_renseigner)
+            servi['refus_code'] = refus['refus_code']
+        return servi
     option, valeurs = option_retenue(conception)
     watt = _watt_du_module_de_la_conception(calepinage, valeurs)
     panneaux, kwc = taille_des_factures(calepinage, conception, watt)

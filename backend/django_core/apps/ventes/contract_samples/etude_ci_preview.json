@@ -2912,7 +2912,7 @@
   "exemple_prix_manquants": {
     "devis_auto": {
       "possible": false,
-      "message": "Prix à renseigner avant un devis automatique C&I : Coffret DC, Pose de la structure. À régler par l'administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.",
+      "message": "Prix à renseigner avant un devis automatique C&I : Coffret DC, Pose de la structure. À régler par un administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.",
       "champ": "composition"
     },
     "taille": {

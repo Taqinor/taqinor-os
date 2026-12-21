@@ -1656,3 +1656,19 @@
 
 /* Panneaux : « Ensoleillement de chaque panneau » est un texte plein (maquette v2), plus un lien souligné ; éteint, il garde son pointillé. */
 .cal-coque .cal-pan-legende-titre[aria-pressed='true'] { text-decoration: none; }
+
+/* Lot 69 (devis-bloque, point 2) — après un refus du devis (409 électrique, refus servi, devis bloqué d'avance) le pied ne se
+   serre plus : (1) il quitte le collage au bas de la carte, sinon, grandi de l'encadré rouge, il recouvrait « Le devis
+   portera » posé juste au-dessus ; le défilement vers l'encadré (`scrollIntoView`) montre les deux ensemble ; (2) sous 960 px
+   de haut le texte du pied reprend une rangée entière (il était serré à côté d'un devis de 60 %), le devis et son encadré une
+   autre, à pleine largeur. Sans refus, rien ne change (pied collé, devis à droite du texte). */
+@media (min-width: 901px) {
+  .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) {
+    position: static; margin-bottom: 0;
+  }
+}
+@media (min-width: 1301px) and (max-height: 960px) {
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) { flex-wrap: wrap; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) > .cdoc-pied-texte { flex: 1 1 100%; min-width: 0; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) > .cdoc-devis { flex: 1 1 100%; max-width: 100%; }
+}

@@ -3,7 +3,7 @@
 // régler dans cette étape). Aucun appel réseau ici : PretAEnvoyer publie ce qu'il a lu ; sans lecture, `null`.
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
-import { groupeDuControle } from './PretAEnvoyer.helpers'
+import { cibleDuReglage, groupeDuControle, pointsServis, sansCleInterne } from './PretAEnvoyer.helpers'
 
 const lectures = new Map() // id → { [etape]: nombre de contrôles à régler ou bloquants }
 const abonnes = new Set()
@@ -30,6 +30,13 @@ export function rangDeLecture() {
 const texteDuRefus = (c) => (c.etat === 'a_regler' && c.seuil_source && typeof c.valeur_texte === 'string' && c.valeur_texte
   ? { texte: c.valeur_texte } : {})
 
+/* Lot 69 (devis-bloque) — un point lu garde aussi son état, son libellé, sa cause et sa cible SERVIS : le bouton du devis,
+   rendu dans un portail (hors du contexte de la liste), sait AVANT l'envoi qu'un point bloque le devis et où il se règle. */
+const pointLu = (c, etape) => ({
+  code: c.code, etape, etat: c.etat, libelle: typeof c.libelle === 'string' ? c.libelle : '',
+  cause: pointsServis(c)[0]?.phrase || sansCleInterne(c.cause), cible: cibleDuReglage(c) ?? null, ...texteDuRefus(c),
+})
+
 /** Publie une lecture servie : `filtre` null = toutes les étapes ; sinon seule l'étape filtrée est remplacée. */
 export function publierLecturePret(calepinageId, filtre, controles) {
   if (calepinageId == null || !Array.isArray(controles)) return
@@ -46,7 +53,7 @@ export function publierLecturePret(calepinageId, filtre, controles) {
   const rang = rangDeLecture()
   rangs.set(cle, { ...(filtre ? rangs.get(cle) : {}), ...Object.fromEntries(Object.keys(comptes).map((e) => [e, rang])) })
   const points = controles.filter((c) => (c.etat === 'a_regler' || c.etat === 'bloquant')
-    && (!filtre || groupeDuControle(c) === filtre)).map((c) => ({ code: c.code, etape: groupeDuControle(c), ...texteDuRefus(c) }))
+    && (!filtre || groupeDuControle(c) === filtre)).map((c) => pointLu(c, groupeDuControle(c)))
   if (!filtre) completes.add(cle)
   const pointsAvant = JSON.stringify(pointsLus.get(cle) ?? [])
   pointsLus.set(cle, [...(filtre ? (pointsLus.get(cle) ?? []).filter((p) => p.etape !== filtre) : []), ...points])
@@ -76,7 +83,7 @@ export function completerLecturePret(calepinageId, controles, rang = rangDeLectu
       phrasesUnSeulChiffre.set(cle, typeof c.valeur_texte === 'string' ? c.valeur_texte : null)
     }
     comptes[etape] = (comptes[etape] ?? 0) + (ouvert ? 1 : 0)
-    if (ouvert) points.push({ code: c.code, etape, ...texteDuRefus(c) })
+    if (ouvert) points.push(pointLu(c, etape))
   }
   completes.add(cle)
   pointsLus.set(cle, [...(pointsLus.get(cle) ?? []), ...points])
@@ -384,4 +391,14 @@ export function usePhraseDuRefus(calepinageId, code) {
   const phrase = useSyncExternalStore(abonner, () => (cle && lectures.has(cle)
     ? (pointsLus.get(cle) ?? []).find((p) => p.code === code)?.texte ?? null : null), () => null)
   return etat ? null : phrase
+}
+
+/** Lot 69 (devis-bloque) — les points BLOQUANTS de la lecture servie (`[]` : aucun), avec leur libellé, cause et cible servis ;
+    `null` tant que la liste n'est pas lue ou que la lecture est périmée (pose changée, relecture en cours) : rien n'est supposé. */
+export function usePointsBloquants(calepinageId) {
+  const cle = calepinageId == null ? null : String(calepinageId)
+  const etat = useEtatLecturePret(calepinageId)
+  const points = useSyncExternalStore(abonner, () => (cle && lectures.has(cle) ? pointsLus.get(cle) ?? null : null), () => null)
+  if (etat || !points) return null
+  return points.filter((p) => p.etat === 'bloquant')
 }

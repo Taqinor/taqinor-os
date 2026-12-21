@@ -53,11 +53,12 @@ class AutoDevisError(Exception):
     marché non géré). L'endpoint la traduit en 422 et l'agent demande la donnée
     (ou oriente vers le générateur) plutôt que de produire un devis vide."""
 
-    def __init__(self, message, *, field=None, motif=None):
+    def __init__(self, message, *, field=None, motif=None, code=None):
         super().__init__(message)
         self.message = message
         self.field = field
         self.motif = motif  # ACAL1145 — le motif d'abstention (``_REFUS_DIMENSIONNEMENT``), sinon None
+        self.code = code  # Lot 69 (parcours-suite) — le code servi du refus (ex. ``prix_a_renseigner``), sinon None
 
 
 def phase_et_isolement_du_lead(lead):

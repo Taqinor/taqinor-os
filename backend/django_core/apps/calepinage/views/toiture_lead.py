@@ -96,7 +96,7 @@ def _libelle(lead, champ):
     return str(getattr(lead, f'get_{champ}_display')()) or None
 
 
-def cible_factures_et_refus(calepinage, *, lire_cible=None, lire_lead=None):
+def cible_factures_et_refus(calepinage, *, lire_cible=None, lire_lead=None, avec_code=False):
     """ACAL1500 — ``(cible_factures, refus)`` d'UNE seule lecture de la cible
     du garde R2-17 (``services.devis._cible_du_calepinage`` →
     ``apps.ventes.selectors.cible_depuis_lead``) : le dimensionnement n'est
@@ -105,10 +105,17 @@ def cible_factures_et_refus(calepinage, *, lire_cible=None, lire_lead=None):
     agricole, facture absente…) ou, quand la taille souhaitée du lead est
     souveraine (R6-N4, ``source`` ``'lead'``), la phrase de
     :func:`_refus_taille_souhaitee` ; ``''`` quand la cible vient des
-    factures (``cible_factures`` servi) ou qu'il n'y a ni lead ni refus."""
+    factures (``cible_factures`` servi) ou qu'il n'y a ni lead ni refus.
+    Lot 69 (parcours-suite) — ``avec_code`` : un troisième terme, le CODE servi du refus du moteur
+    (``refus_code``, ex. ``prix_a_renseigner``), ``''`` sans code : l'écran choisit sa ligne sans lire la phrase."""
     if lire_cible is None:
         from ..services.devis import _cible_du_calepinage as lire_cible
     cible = lire_cible(calepinage)
+    servi = _cible_et_refus(calepinage, cible, lire_lead)
+    return (*servi, str((cible or {}).get('refus_code') or '') if servi[1] else '') if avec_code else servi
+
+
+def _cible_et_refus(calepinage, cible, lire_lead):
     des_factures = _cible_des_factures(cible)
     if des_factures is not None:
         return des_factures, ''
@@ -175,22 +182,23 @@ def cible_factures_servie(self, request, pk=None):
     from ..services.devis_retenu import attend_son_premier_calcul
 
     calepinage = self.get_object()
-    cible, refus = cible_factures_et_refus(calepinage)
-    return Response(corps_cible_factures(calepinage, cible, refus, attend_son_premier_calcul(calepinage)))
+    cible, refus, refus_code = cible_factures_et_refus(calepinage, avec_code=True)
+    return Response(corps_cible_factures(calepinage, cible, refus, attend_son_premier_calcul(calepinage),
+                                         refus_code=refus_code))
 
 
 CalepinageViewSet.cible_factures_servie = cible_factures_servie
 
 
 def corps_cible_factures(calepinage, cible, refus, calcul_en_cours, *, lire_couverture=None,
-                         lire_couverture_devis=None):
+                         lire_couverture_devis=None, refus_code=''):
     """Le corps de ``cible-factures/`` : la cible et sa part couverte (ACAL1917), le refus, ``calcul_en_cours``,
     et ACAL1613 ``couverture_devis`` — la part que le devis LIÉ annonce, lue du devis figé
     (``services.devis_retenu.bloc_couverture_devis``), à côté de la nôtre, jamais à sa place."""
     if lire_couverture_devis is None:
         lire_couverture_devis = bloc_couverture_devis
     return {'cible_factures': avec_couverture(calepinage, cible, lire_couverture=lire_couverture),
-            'refus': refus, 'calcul_en_cours': calcul_en_cours,
+            'refus': refus, 'refus_code': refus_code, 'calcul_en_cours': calcul_en_cours,
             'couverture_devis': lire_couverture_devis(calepinage)}
 
 

@@ -193,6 +193,9 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
     motif: contexte.etat === 'ok' && contexte.donnees?.calepinage?.lead ? (contexte.donnees?.consommation_lead?.motif || '') : '',
     // ACAL1517 — le refus servi par `cible-factures/` (`refus`, ex. lead industriel) : dit tel quel, jamais réécrit.
     refus: etat === 'ok' && contexte.donnees?.calepinage?.lead ? (taille.donnees?.refus || '') : '',
+    // Lot 69 (parcours-suite) — le CODE servi du refus (`refus_code`, ex. `prix_a_renseigner`) : la carte choisit sa ligne
+    // courte par ce code, jamais en lisant la phrase.
+    refusCode: etat === 'ok' && contexte.donnees?.calepinage?.lead ? (taille.donnees?.refus_code || '') : '',
     leadId: contexte.donnees?.calepinage?.lead ?? null,
     // R6-N4 — la taille vient de la taille SOUHAITÉE sur la fiche du lead (cible du design-context `source: 'lead'`) : il ne
     // manque alors aucune facture, la carte ne renvoie pas vers la saisie d'une facture.

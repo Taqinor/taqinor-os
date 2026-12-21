@@ -114,6 +114,7 @@ retiré plus un hook ajouté.
 | `cal-devis-refus` | devis refus serveur. |
 | `cal-devis-refus-connu` | devis : refus servi dès l’ouverture (« panneaux déjà en place »), dit sous le bouton désactivé (ACAL2112). |
 | `cal-devis-refus-connu-haut` | coque : la même phrase, sous le bouton du haut (ACAL2112). |
+| `cal-devis-bloque-avant-haut` | coque : « Devis bloqué : … » près du bouton du haut désactivé (point bloquant connu, sans droit de dérogation). |
 | `cal-devis-reviser` | devis réviser. |
 | `cal-devis-version-creee` | devis : lien « Ouvrir la version N » vers la version créée, sous le résultat de la génération, ou sous l’annonce d’un écran de devis (AnnonceVersion2). |
 | `cal-devis-version-annonce` | écran de devis (hors carte de l’atelier) : annonce d’une version 2 avant d’agir (409 `version_a_confirmer`), avec « Créer la version 2 » / « Annuler » (lot 69). |
@@ -911,6 +912,10 @@ retiré plus un hook ajouté.
 | `cal-devis-ce-qui-est-chiffre` | devis : ce que le devis chiffre (conception courante, variante retenue incluse). |
 | `cal-devis-bloquants` | devis : bloc des bloquants électriques nommés. |
 | `cal-devis-bloquant` | devis : un bloquant électrique. |
+| `cal-devis-bloque-avant` | devis : bloqué avant tout clic (point bloquant connu, utilisateur sans droit de dérogation). |
+| `cal-devis-bloque-plus` | devis : détail replié du point qui bloque le devis. |
+| `cal-devis-bloque-regler` | devis : lien vers le champ à régler du point qui bloque. |
+| `cal-devis-bloque-derogation` | devis : « Un approbateur peut déroger. » sous le blocage. |
 | `cal-devis-motif` | devis : motif de dérogation saisi. |
 | `cal-devis-motif-erreur` | devis : erreur sous le motif de dérogation. |
 | `cal-devis-passer-outre` | devis : passer outre les bloquants (approbateur). |
@@ -1053,6 +1058,8 @@ retiré plus un hook ajouté.
 | `cal-panneaux-module` | étape Panneaux : carte du modèle de panneau. |
 | `cal-pan-par-defaut` | étape Panneaux : pastille « Par défaut » du panneau par défaut de la société dans la liste des modèles (D-ACAL-169). |
 | `cal-panneaux-option-facture` | étape Panneaux : option « Couvrir la facture ». |
+| `cal-panneaux-prix-manquant` | étape Panneaux : « Chiffrage indisponible : un prix manque… » dans la carte « Couvrir la facture » (refus_code `prix_a_renseigner`, lot 69). |
+| `cal-panneaux-prix-manquant-plus` | étape Panneaux : « Voir le détail » de la phrase servie du prix manquant (lot 69). |
 | `cal-panneaux-actualiser-conception` | étape Panneaux : « Actualiser » pendant le premier calcul de la conception du lead (relecture E5 B1). |
 | `cal-panneaux-option-max` | étape Panneaux : option « Le plus de panneaux ». |
 | `cal-panneaux-retirer-un` | étape Panneaux : « Retirer un panneau » en Guidé, grisé avec sa raison (T4-X7-012). |
