@@ -202,6 +202,37 @@ class EcartDevisTest(BaseApiCalepinage):
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
 
+    def test_lot69_liste_des_tables_ombrage_perimees_lecture_seule(self):
+        """Lot 69 (ombrage-perime) — ``lister_tables_ombrage_perimees`` liste le calepinage dont un pan porte une table
+        d'accès d'une autre pose (12 panneaux, 2 valeurs) avec son devis envoyé ; pas le calepinage sain. Aucune
+        requête d'écriture, aucun nom de client, la dernière ligne totalise."""
+        Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')
+        perime = copy.deepcopy(LAYOUT)
+        perime['zones'][0]['geometry'].update(
+            panels=[{'u': i, 'v': 0} for i in range(12)], solarAccess={'values': [0.9, 0.8]})
+        touche, sain = self._calepinage(layout=perime), self._calepinage(devis=False)
+        sortie = io.StringIO()
+        servi = (lambda calepinage, variante=None: resultat_calepinage(calepinage, materiel=MATERIEL))
+        with mock.patch('apps.calepinage.selectors.resultat_servi', side_effect=servi), \
+                CaptureQueriesContext(connection) as requetes:
+            call_command('lister_tables_ombrage_perimees', company_id=self.company.pk, stdout=sortie)
+        ecritures = [q['sql'] for q in requetes.captured_queries
+                     if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')]
+        self.assertEqual(ecritures, [])
+        *lignes, total = list(csv.DictReader(io.StringIO(sortie.getvalue())))
+        self.assertEqual([ligne['calepinage'] for ligne in lignes], [str(touche.pk)])
+        self.assertNotIn(str(sain.pk), [ligne['calepinage'] for ligne in lignes])
+        ligne = lignes[0]
+        self.assertEqual(ligne['pans_touches'], 'PAN-A : 2 valeur(s) / 12 panneau(x)')
+        self.assertIn(ligne['simulation'], ('à jour', 'périmée'))
+        self.assertTrue(ligne['devis'].startswith('%s DEV-202610-0648 envoye' % self.devis.pk))
+        self.assertEqual((total['calepinage'], total['pans_touches'], total['devis']),
+                         ('total', 'calepinages touchés : 1',
+                          'liés à un devis envoyé : 1 ; liés à un devis accepté : 0'))
+        self.assertNotIn(self.client_a.nom, sortie.getvalue())
+        touche.refresh_from_db()
+        self.assertEqual(touche.roof_layout['zones'][0]['geometry']['solarAccess'], {'values': [0.9, 0.8]})
+
     def test_ecart_null_sans_devis_ou_perime(self):
         sans_devis = self._calepinage(devis=False)
         self.assertIsNone(resultat_calepinage(
