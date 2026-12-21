@@ -181,6 +181,19 @@
   color: var(--cal-marine-texte);
   box-shadow: var(--cal-marine-ombre);
 }
+/* ACAL1830 — « et N autres » : le compte des points à régler passés dans la section « Contrôles » (rien n'est caché sans être compté). */
+.cel-pret-autres {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--cal-texte-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .cel-pret-bons > summary {
   display: flex;
   align-items: center;

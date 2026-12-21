@@ -119,6 +119,8 @@ export default function PretAEnvoyer({
   // T4-U4-007 — l'écran qui monte la liste peut régler une cible LUI-MÊME (rend `true`) : l'étape Électrique déplie
   // « Verdict », que l'URL ne peut pas redemander puisque c'est déjà son onglet d'ouverture.
   surRegler = null,
+  // ACAL1830 — avec `court` : la carte ne montre que le premier point à régler, les autres vont dans « Contrôles » (compte dit).
+  unSeulPoint = false,
 }) {
   const [parametres, setParametres] = useSearchParams()
   const naviguer = useNavigate()
@@ -193,7 +195,7 @@ export default function PretAEnvoyer({
   }
 
   if (court) {
-    return <GroupesPretAEnvoyer court attente={loading} avis={avis} controles={controles} testIdCompte={testIdCompte} onRegler={regler} calepinageId={calepinageId} compte={compte} />
+    return <GroupesPretAEnvoyer court unSeulPoint={unSeulPoint} attente={loading} avis={avis} controles={controles} testIdCompte={testIdCompte} onRegler={regler} calepinageId={calepinageId} compte={compte} />
   }
   if (groupes) {
     const rangees = [...GROUPES, GROUPE_AUTRES]
