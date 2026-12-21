@@ -1042,10 +1042,8 @@ def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
     neufs = [pan for pan in geometrie.get('pans') or ()
              if pan['modules'] and pan.get('existant') is not True]
     if contenu in CONTENUS_AVEC_MODULES and neufs:  # ACAL1726 — « Chaîne N » quand le plan est teinté
-        entrees.extend(entrees_de_legende(geometrie, (VERT_MODULE, VERT_MODULE_FOND,
-                                                      LIBELLE_MODULE_SANS_POSE
-                                                      if _modules_au_centre(neufs) else 'Module posé'),
-                                          _modules_au_centre(neufs)))
+        entrees.extend(entrees_de_legende(geometrie, (VERT_MODULE, VERT_MODULE_FOND), _modules_au_centre(neufs),
+                                          LIBELLE_MODULE_SANS_POSE))
     if contenu in CONTENUS_AVEC_MODULES:
         # ACAL575 — l'entrée « existant », seulement avec un pan existant.
         existants = [pan for pan in geometrie.get('pans') or ()

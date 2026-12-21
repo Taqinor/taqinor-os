@@ -99,12 +99,13 @@ def teinte_du_module(pan, rang, defaut, existant=False):
     return {'contour': contour, 'remplissage': fond, 'tirets': tirets}
 
 
-def entrees_de_legende(geometrie, neuf, au_centre):
+def entrees_de_legende(geometrie, teinte_neuve, au_centre, libelle_sans_pose):
     """Les entrées de légende des modules neufs ``(contour, fond, libelle[, tirets])`` :
-    ``neuf`` (le vert d'avant) sans chaînes publiées ; sinon une entrée par chaîne,
-    les modules non raccordés, et ``neuf`` encore si des modules sont figurés par
-    leur centre (ils gardent le vert)."""
+    le vert d'avant (``teinte_neuve``, « Module posé » ou ``libelle_sans_pose``) sans
+    chaînes publiées ; sinon une entrée par chaîne, les modules non raccordés, et le
+    vert encore si des modules sont figurés par leur centre (``au_centre``)."""
     legende = geometrie.get('legende_chaines')
+    neuf = (*teinte_neuve, libelle_sans_pose if au_centre else 'Module posé')
     if not legende:
         return [neuf]
     entrees = []
