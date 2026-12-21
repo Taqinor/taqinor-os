@@ -317,7 +317,7 @@ def reviser_pour_la_conception(devis, *, user=None):
     Lot 69, A8 — le calepinage lié est verrouillé AVANT le devis (même ordre que la génération) : une
     écriture de conception en cours le tient ⇒ :class:`RevisionError` ``calepinage_occupe`` (409 nommé
     par l'appelant), jamais l'interblocage qui rendait un 500."""
-    from apps.calepinage.services.liens import verrouiller_calepinage_du_devis
+    from apps.ventes.conception.porte_calepinage import verrouiller_calepinage_du_devis
 
     if not verrouiller_calepinage_du_devis(devis):
         raise RevisionError(MESSAGE_CALEPINAGE_OCCUPE, code=CODE_CALEPINAGE_OCCUPE)
