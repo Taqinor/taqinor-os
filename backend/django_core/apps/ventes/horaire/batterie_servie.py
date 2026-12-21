@@ -41,6 +41,9 @@ CLE_BATTERIE_ENVOI = 'batterie_servie_envoi'
 CLE_BLOC = 'batterie_servie'
 #: Le motif posé dans le bloc d'un brouillon quand le calepinage n'est PAS lu.
 CLE_REFUS = 'batterie_servie_refus'
+#: Le calepinage ne sert AUCUN bilan (pas de calepinage, ou pas de simulation de batterie) :
+#: rien à lire, donc rien à dire — l'étude garde le calcul du devis, sans clé de refus.
+MOTIF_SANS_BILAN = 'le calepinage ne sert aucun bilan de batterie : l’étude garde le calcul du devis'
 SOURCE_CALEPINAGE = 'calepinage'
 #: Même batterie : capacité utile du calepinage et du devis à 2 % (tolérance kWc du registre).
 TOLERANCE_CAPACITE = 0.02
@@ -360,6 +363,8 @@ def _diagnostic(devis, bloc, *, lire_vivant=False):
     empreinte = empreinte_servi(servi)
     if not lisible:
         return None, 'le calepinage du devis est illisible : rouvrir le calepinage', None
+    if servi is None:
+        return None, MOTIF_SANS_BILAN, None
     bilan, motif = bilan_depuis_servi(servi, capacite_utile_kwh=bloc.get('batterie_kwh_utile'),
                                       mois_devis=bloc.get('mois'))
     if bilan is not None:
@@ -398,11 +403,12 @@ def bloc_aligne_du_devis(devis, bloc, *, lire_vivant=False, tarifs=None):
 def batterie_unique(devis, bloc):
     """Le bloc horaire calculé par ``etude_horaire_pour_devis``, aligné (ou intact).
     Brouillon concerné et refusé : le motif est gardé sous :data:`CLE_REFUS`
-    (avec l'empreinte du bilan lu), jamais un repli silencieux."""
+    (avec l'empreinte du bilan lu), jamais un repli silencieux. Sans bilan servi
+    (:data:`MOTIF_SANS_BILAN`) il n'y a rien à lire : le bloc reste tel quel, sans clé."""
     if not isinstance(bloc, dict) or not bloc.get('batterie_kwh_utile'):
         return bloc
     sortie, motif, empreinte = bloc_aligne_du_devis(devis, bloc)
-    if motif and _brouillon(devis) and not _hors_champ(devis, bloc):
+    if motif and motif != MOTIF_SANS_BILAN and _brouillon(devis) and not _hors_champ(devis, bloc):
         return dict(bloc, **{CLE_REFUS: {'motif': motif, 'empreinte': empreinte}})
     return sortie
 
@@ -432,14 +438,18 @@ def refus_a_regler(devis):
 
 def batterie_servie_a_jour(devis, bloc):
     """Le bilan du calepinage lu par ce bloc est-il encore celui du calepinage ? Toujours
-    vrai hors brouillon ou hors champ ; un brouillon concerné sans trace est périmé."""
+    vrai hors brouillon ou hors champ. Le calepinage ne sert aucun bilan : à jour sans
+    trace (rien à lire, rien de lu), périmé avec une trace (lecture ou refus d'avant).
+    Il sert un bilan : un brouillon sans trace est périmé."""
     if not isinstance(bloc, dict) or not _brouillon(devis) or _hors_champ(devis, bloc):
         return True
     trace = bloc.get(CLE_BLOC) if isinstance(bloc.get(CLE_BLOC), dict) else bloc.get(CLE_REFUS)
-    if not isinstance(trace, dict):
-        return False
     servi, lisible = servi_du_devis(devis)
-    return lisible and trace.get('empreinte') == empreinte_servi(servi)
+    if not lisible:
+        return False
+    if servi is None:
+        return not isinstance(trace, dict)
+    return isinstance(trace, dict) and trace.get('empreinte') == empreinte_servi(servi)
 
 
 def bilan_a_ranger_a_l_envoi(devis):
