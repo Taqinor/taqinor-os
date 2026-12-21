@@ -2,6 +2,7 @@ import { createElement, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Anchor, Cable, Check, FileText, Package, Printer, Search, Server, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
+import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useCadrePlein } from '../coque/contexteCoque'
 import { DansEnteteModule } from '../coque/EnteteModule'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
@@ -244,6 +245,7 @@ function phraseTronque(tr) {
 
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
+  useDocumentTitle('Chantiers — Matériel')
   const peutAcheter = usePermissionAchats('achats_commander')
   const [etat, setEtat] = useState({ data: null, erreur: null, a: null })
   const [q, setQ] = useState('')
@@ -275,7 +277,6 @@ export default function MaterielChantiers(props) {
           <SectionCharger a_charger={d.a_charger} />
         </>)}
         {d && d.poses_7_jours && (<>
-          {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
           <div className="mat-rangee">
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
@@ -292,7 +293,10 @@ export default function MaterielChantiers(props) {
           </div>
           <div className="mat-rangee mat-rangee--bas">
             <section className="mat-carte mat-liste" aria-label="Par chantier, dans l'ordre des poses">
-              <div className="mat-titre"><h2>Par chantier, dans l&apos;ordre des poses</h2><span>{d.chantiers.length} à venir, {d.deja_sur_chantier.length} sur le chantier</span></div>
+              <div className="mat-titre"><h2>Par chantier, dans l&apos;ordre des poses</h2><span>{t ? `${chantiers.length} à venir, ${enPose.length} sur le chantier, selon la recherche` : `${d.chantiers.length} à venir, ${d.deja_sur_chantier.length} sur le chantier`}</span></div>
+              {/* ACHT1403 (Materiel-N3) : la limite de la liste est dite DANS la
+                  liste, pas au-dessus des comptes (la maquette n'a rien là). */}
+              {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
               <ul>
                 {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} onFait={charger} />)}
                 {chantiers.length === 0 && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}

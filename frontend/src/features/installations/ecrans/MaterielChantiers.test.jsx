@@ -1,4 +1,5 @@
 // Nouveau fichier car : vue neuve (ACHT1321, vue « Matériel » de tous les chantiers).
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -173,6 +174,35 @@ describe('MaterielChantiers — réponse réduite et plafond (variantes du contr
     render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
     await screen.findByText('À commander maintenant')
     expect(screen.queryByText(/Liste limitée/)).toBeNull()
+  })
+
+  it('ACHT1403 : la ligne de plafond est dans la liste « Par chantier », pas au-dessus des comptes', async () => {
+    await rendre()
+    const note = screen.getByText(/Liste limitée à 60 chantiers à venir sur 64/)
+    expect(note.closest('section[aria-label="Par chantier, dans l\'ordre des poses"]')).not.toBeNull()
+  })
+
+  it('ACHT1403 : après une recherche, le sous-titre de la liste compte ce qui est listé', async () => {
+    const r = reponse()
+    await rendre(r)
+    const liste = screen.getByRole('region', { name: /Par chantier/ })
+    expect(within(liste).getByText(`${r.data.chantiers.length} à venir, ${r.data.deja_sur_chantier.length} sur le chantier`)).toBeTruthy()
+    await userEvent.setup().type(screen.getByRole('searchbox', { name: /Rechercher/ }), 'Riad')
+    const nb = r.data.chantiers.filter((c) => /riad/i.test(c.client)).length
+    expect(within(liste).getByText(new RegExp(`^${nb} à venir, \\d+ sur le chantier, selon la recherche$`))).toBeTruthy()
+  })
+
+  it('ACHT1403 : titre d’onglet « Chantiers — Matériel »', async () => {
+    await rendre()
+    expect(document.title).toBe('Chantiers — Matériel')
+  })
+
+  it('ACHT1403 : les lignes ne sont plus élidées (le texte passe à la ligne)', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/65-materiel.css`, 'utf8')
+    const regle = (sel) => css.match(new RegExp(`\\n\\.chantiers-v2 ${sel} \\{([^}]*)\\}`))[1]
+    for (const sel of ['\\.mat-ligne__texte a', '\\.mat-ligne__texte > div span', '\\.mat-ligne__texte p']) {
+      expect(regle(sel)).not.toMatch(/ellipsis|nowrap/)
+    }
   })
 })
 
