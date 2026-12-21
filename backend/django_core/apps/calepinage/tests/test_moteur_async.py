@@ -562,6 +562,10 @@ class EmpreinteOnduleurProposeTest(TestCase):
 
         conception = {'produits': {'module': 1, 'onduleur': 2}, 'nombre_onduleurs': None, 'longueur': None,
                       'avertissements': (), 'sans_fiche': ()}
+        # Lot 70 — la conception doublée là où ``resoudre_materiel`` la lit : ``electrique`` l'importe par
+        # son nom (``from .equipements import materiel_de_la_conception``) et la passe à ``materiel_retenu`` ;
+        # doublée sur ``equipements`` seul, la relecture lisait la VRAIE conception (aucune en base, module
+        # absent) quand la simulation recevait le module 1 du moteur : deux matériels, deux empreintes.
         with mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=_reglages_du_cas), \
                 mock.patch('apps.stock.selectors.get_produit_scoped', side_effect=produit), \
                 mock.patch('apps.stock.selectors.specs_for_produit', side_effect=fiche), \
@@ -569,6 +573,7 @@ class EmpreinteOnduleurProposeTest(TestCase):
                 mock.patch.object(electrique, 'famille_de_l_onduleur', return_value=''), \
                 mock.patch('apps.calepinage.services.equipements.materiel_de_la_conception',
                            return_value=conception), \
+                mock.patch.object(electrique, 'materiel_de_la_conception', return_value=conception), \
                 mock.patch('apps.calepinage.services.devis_apercu.onduleur_du_devis', return_value=7), \
                 mock.patch('apps.calepinage.services.pose_pour_moteur.onduleur_du_devis', return_value=7):
             sortie = simuler_pose(self.calepinage, materiel={'module': 1, 'onduleur': 2},
@@ -579,6 +584,60 @@ class EmpreinteOnduleurProposeTest(TestCase):
         self.assertNotIn(2, lus)
         self.assertTrue(sortie['hash_entree'])
         self.assertEqual(sortie['hash_entree'], relu)
+
+
+class EmpreinteOnduleurProposeSansBaseTest(SimpleTestCase):
+    """Lot 70 — sans base : le matériel que ``simuler_pose`` passe à la simulation (module 1 du moteur,
+    onduleur cédé au devis) et celui que relit le verdict de péremption (``electrique.
+    empreinte_simulation_du_jour``, comparée à ``resultat.simulation.hash_entree``) donnent la MÊME
+    empreinte quand la conception rangée porte ce module. Seuls le catalogue, la conception, l'onduleur
+    du devis et la grille horaire de la société sont des doublures ; la résolution est réelle."""
+
+    #: Où la conception est doublée : là où ``electrique.resoudre_materiel`` la lit.
+    CONCEPTION = 'apps.calepinage.services.electrique.materiel_de_la_conception'
+
+    def _empreintes(self):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import electrique, pose_pour_moteur
+        from apps.calepinage.services.simulation import empreinte_simulation
+
+        pivot = calx5._Calepinage(layout=copy.deepcopy(calx5.LAYOUT))
+        pivot.company = SimpleNamespace(pk=1)
+        conception = {'produits': {'module': 1, 'onduleur': 2}, 'nombre_onduleurs': None, 'longueur': None,
+                      'avertissements': (), 'sans_fiche': ()}
+        simules = []
+
+        def arret(_calepinage, materiel=None):
+            simules.append(materiel)  # le matériel même que ``simuler_calepinage`` recevrait
+            return None, None, [{'champ': 'essai', 'motif': 'arrêt avant la simulation', 'cible': None}]
+
+        with mock.patch('apps.stock.selectors.get_produit_scoped',
+                        side_effect=lambda _societe, pk: SimpleNamespace(pk=pk, sku=None)), \
+                mock.patch('apps.stock.selectors.specs_for_produit',
+                           side_effect=lambda p: dict(calx5.MODULE if p.pk == 1 else calx5.ONDULEUR)), \
+                mock.patch.object(electrique, '_designation', side_effect=lambda p: 'Produit %s' % p.pk), \
+                mock.patch.object(electrique, 'famille_de_l_onduleur', return_value=''), \
+                mock.patch.object(electrique, 'parametres_societe', return_value=calx5.REGLAGES), \
+                mock.patch('apps.calepinage.services.batterie.heures_tarif_societe', return_value=None), \
+                mock.patch('apps.calepinage.services.site._fuseau_du_profil', return_value=None), \
+                mock.patch(self.CONCEPTION, return_value=conception), \
+                mock.patch('apps.calepinage.services.devis_apercu.onduleur_du_devis', return_value=7), \
+                mock.patch.object(pose_pour_moteur, 'onduleur_du_devis', return_value=7), \
+                mock.patch.object(pose_pour_moteur, '_manquants', side_effect=arret):
+            pose_pour_moteur.simuler_pose(pivot, materiel={'module': 1, 'onduleur': 2})
+            donnees, document, materiel, _ = electrique._entrees_de_simulation(pivot, materiel=simules[0])
+            rangee = empreinte_simulation(pivot, document=document, donnees=donnees, materiel=materiel,
+                                          reglages=calx5.REGLAGES)
+            relue = electrique.empreinte_simulation_du_jour(pivot)
+            relu = electrique.resoudre_materiel(pivot.company, {}, calepinage=pivot)
+        return simules[0], relu, rangee, relue
+
+    def test_la_simulation_rangee_n_est_pas_perimee_a_sa_naissance(self):
+        simule, relu, rangee, relue = self._empreintes()
+        self.assertEqual(simule['produits'], {'module': 1, 'onduleur': 7, 'optimiseur': None})
+        self.assertEqual(relu['produits'], simule['produits'])
+        self.assertEqual(rangee, relue)
 
 
 class PoseServieKwcTest(BaseApiCalepinage):
