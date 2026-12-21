@@ -116,6 +116,7 @@ retiré plus un hook ajouté.
 | `cal-devis-refus-connu-haut` | coque : la même phrase, sous le bouton du haut (ACAL2112). |
 | `cal-devis-reviser` | devis réviser. |
 | `cal-devis-version-creee` | devis : lien « Ouvrir la version N » vers la version créée, sous le résultat de la génération. |
+| `cal-panneaux-part-non-lue` | étape Panneaux : sous une carte de taille, la part de la consommation en cours de lecture ou non lue, avec « réessayer ». |
 | `cal-devis-variante-manquante` | devis variante manquant. |
 | `cal-devis-surfaces` | étape Documents : surfaces chiffrées par le devis repliées sur une ligne qui se déplie (`<details>`, BoutonDevis `compact`). |
 | `cal-devis-reviser-lecture-seule` | devis « Réviser (nouvelle version) » depuis la lecture seule (ACAL93, T4-X7-016). |

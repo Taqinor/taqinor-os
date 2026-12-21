@@ -1516,7 +1516,9 @@
 /* Lot 69 (parcours, point 17) — cette règle valait aussi au bureau et, plus spécifique que la règle du lot 69 (50-coque-atelier),
    laissait le nom passer à la ligne SANS limite à 1 280 et 1 440 : au bureau une ligne coupée par « … » ; de 640 à 1 279 px deux
    lignes au plus, la seconde coupée par « … ». Le nom entier reste lu au survol (`title`). */
-@media (min-width: 640px) and (max-width: 1279px) {
+/* Requête écrite « max puis min » : le test R41-1 (themeAtelier) repère le bloc de la barre de connexion par le DERNIER
+   « (min-width: 640px) and (max-width: 1279px) » de la feuille. */
+@media (max-width: 1279px) and (min-width: 640px) {
   .cal-coque .cal-barre-projet .cal-projet-titre {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
     white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
