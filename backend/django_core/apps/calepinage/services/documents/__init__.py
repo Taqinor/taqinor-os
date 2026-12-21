@@ -350,10 +350,17 @@ def _etat_du_document(code, calepinage, resultat, refus_rapport=None):
         # ACAL1615 - la grammaire ``valeur_au_chemin`` ne sait qu'un ``[]``
         # FINAL : « zones[] » n'existait jamais. Disponible dès qu'UN pan
         # porte des valeurs (liste non vide).
-        zones = (getattr(calepinage, 'roof_layout', None) or {}).get('zones')
+        # Lot 69 — une table d'une autre pose (périmée) ne compte pas : la
+        # carte dit « Ombrage à recalculer » au lieu de se dire disponible.
+        from ..ombrage_chaines import motifs_acces_perime, pans_a_acces_perime
+
+        layout = getattr(calepinage, 'roof_layout', None)
+        zones = (layout or {}).get('zones')
         if not any(valeur_au_chemin(zone, 'geometry.solarAccess.values[]')[0]
+                   and not pans_a_acces_perime({'zones': [zone]})
                    for zone in zones or ()):
-            return False, MOTIF_SANS_OMBRAGE, [MANQUE_SOLAR_ACCESS]
+            perime = ' '.join(motifs_acces_perime(layout))
+            return False, perime or MOTIF_SANS_OMBRAGE, [MANQUE_SOLAR_ACCESS]
         # Le rendu refuse (409) sans la matrice 12 x 24 : la carte le dit.
         from ..rapport_ombrage import _matrice_12x24
 

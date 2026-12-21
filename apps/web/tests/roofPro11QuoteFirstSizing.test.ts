@@ -27,6 +27,9 @@ import { lireCouchesDocument, deserializeConsumptionFromLayout } from '../src/sc
 import { ctxAtelierNeuf, enregistrerAtelier } from '../src/scripts/roofPro11/harnaisDocument';
 import { racineDepot } from '../src/scripts/roofPro11/harnaisAtelier';
 import { CONS_WINDOW_HTML } from '../src/scripts/roofPro11/consumptionMarkup'; // ERR-ACAL311-PANNEAU-ABSENT-ERP
+import { createLayoutEditor } from '../src/scripts/roofPro11/layoutEditor'; // Lot 69 (R3)
+import { carteEditeurFactice, depsEditeur } from '../src/scripts/roofPro11/harnaisAtelier'; // Lot 69 (R3)
+import { createLayoutState } from '../src/lib/layoutVariability'; // Lot 69 (R3)
 
 /** DOM minimal : consumption.ts garde chaque accès DOM derrière `if (el)` / `?.`, donc
  *  `null` partout est un état légitime (panneau jamais ouvert dans ces tests). */
@@ -536,6 +539,48 @@ describe('R56 n° 3 — la pose déjà faite est proposée, jamais écrasée', (
     expect(ctx.neededPanels).toBe(30);
     expect(renderActive).not.toHaveBeenCalled();
     expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).textContent).toContain('votre pose de 30 panneaux est conservée');
+  });
+
+  // Lot 69 (contre-vérification, R3) — le champ facture en mode ERP : sans pose, la facture pilote le besoin ; pose
+  // faite, le besoin reste figé ET le recalcul qui suit la saisie (`recalc(false)` : pavage refait, pose re-entrée avec
+  // le plan d'avant) ne déplace aucune rangée, même quand le pas du pavage refait a bougé (0 / 1,12 m → pas de 1,0 m).
+  it('Lot 69 (R3) : sans pose la facture pilote le besoin ; pose faite, besoin figé et aucune rangée ne bouge', () => {
+    const sansPose = panneau({ neededPanels: 30, prodPanels: 30, neededAuto: true, documentRelu: { zones: [] } } as Partial<Ctx>);
+    expect(sansPose.cons.garderLaPose()).toBe(false);
+    sansPose.cons.applyConsumptionToSizing(4944);
+    expect(sansPose.ctx.neededPanels).toBeLessThan(30);
+    expect(sansPose.renderActive).toHaveBeenCalledTimes(1);
+
+    const lattice = (pas: number) => Array.from({ length: 12 }, (_, i) => ({ cx: (i % 4) * 1.2, cy: Math.floor(i / 4) * pas }));
+    const plan = (pas: number) => ({
+      pack: { origin: [-7.6, 33.5] as [number, number], ringENU: [[-40, -40], [40, -40], [40, 40], [-40, 40]], azimuthDeg: 0 },
+      grid: { rowWidthM: 1.1, footprintPerPanelM2: 1.1, slopeLenM: 1, panels: lattice(pas) },
+      tiltDeg: 0, family: 'S', flush: false,
+    });
+    const { ctx, cons, renderActive } = panneau({
+      neededPanels: 8, prodPanels: 8, neededAuto: true, documentRelu: posee(8),
+      layoutMode: true, freeMode: false, freeState: null, closed: true, vertices: [], obstacles: [], areas: [], layoutSel: null,
+      layoutPlan: plan(1.12), layoutOptimalCount: 8,
+    } as unknown as Partial<Ctx>);
+    const st = createLayoutState(plan(1.12).grid.panels, 0);
+    st.cells.forEach((c, i) => { if (c.cy < 2) st.occupied.add(i); }); // la pose enregistrée : rangées 0 et 1,12
+    ctx.layoutState = st;
+    const conteneur = document.body.appendChild(document.createElement('div'));
+    const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(conteneur, { disable: vi.fn(), enable: vi.fn() })));
+    const rangees = () => [...new Set(editeur.occupiedCenters().map((c) => Math.round(c.cy * 100) / 100))].sort((x, y) => x - y);
+    expect(rangees()).toEqual([0, 1.12]);
+
+    expect(cons.garderLaPose()).toBe(true); // la saisie de la facture
+    cons.applyConsumptionToSizing(4944);
+    expect(ctx.neededPanels).toBe(8);
+    expect(renderActive).not.toHaveBeenCalled();
+    // `recalc(false)` : centres capturés, pavage refait (pas de 1,0 m), pose re-entrée avec le plan d'avant.
+    const centres = editeur.occupiedCenters(), planAvant = ctx.layoutPlan!;
+    Object.assign(ctx, { layoutPlan: plan(1.0), layoutState: null });
+    editeur.reenterCustomLayout(centres, planAvant.pack.origin, planAvant);
+    expect(editeur.occupiedCenters()).toHaveLength(8);
+    expect(rangees()).toEqual([0, 1.12]);
+    expect(ctx.neededPanels).toBe(8);
   });
 });
 
