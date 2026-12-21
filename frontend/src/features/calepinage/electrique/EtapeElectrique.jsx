@@ -448,7 +448,7 @@ export default function EtapeElectrique(props) {
       {/* ACAL1830 — la carte « Prêt à envoyer ? » est EN TÊTE du panneau (maquette v2), avant l'onduleur. Muette quand la
           pose a changé : ses points sont ceux de l'ancienne pose (R73-elec). */}
       {!perime && (
-        <PretAEnvoyer key={relecture} calepinageId={id} filtre="electrique" court testIdCompte="cal-electrique-synthese"
+        <PretAEnvoyer key={relecture} calepinageId={id} filtre="electrique" court unSeulPoint testIdCompte="cal-electrique-synthese"
           surRegler={reglerIci} />
       )}
       <CarteOnduleur id={id} entree={entree} configs={configs} resultat={resultat} lectureSeule={lectureSeule}

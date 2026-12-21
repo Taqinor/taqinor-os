@@ -1007,6 +1007,7 @@ retiré plus un hook ajouté.
 | Hook | Sémantique |
 |---|---|
 | `cal-pret-a-envoyer` | panneau « Prêt à envoyer ? » (contrôles avant l’envoi, `GET pret-a-envoyer/`). |
+| `cal-pret-autres` | « Prêt à envoyer ? » court (étape Électrique) : lien « et N autres » de la carte, qui déplie la section « Contrôles » où sont les points à régler passés. |
 | `cal-pret-bons` | « Prêt à envoyer ? » court (étape Électrique) : section dépliée « Contrôles · N bons » (`<details open>`, un tap la replie). |
 | `cal-pret-erreur` | panneau « Prêt à envoyer ? » : lecture en échec. |
 | `cal-pret-ligne` | une ligne de contrôle (suffixe = `code` du contrôle). |
