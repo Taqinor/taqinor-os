@@ -1802,3 +1802,14 @@ test('F29-1 : les bornes « 8 h » / « 16 h » du curseur du soleil ne se casse
   assert.equal(bornes['white-space'], 'nowrap')
   assert.equal(bornes.flex, 'none')
 })
+
+// Lot 69 (390 × 844) — la ligne « 12 panneaux · 8,52 kWc · … » du bandeau passait sur trois lignes (quatre lignes de texte avec
+// le nom) : au téléphone elle tient sur UNE ligne en « … » ; le NOM reste entier (R41-25). Les bornes du curseur du soleil
+// ne se touchent plus (« 5 h21 juin · 12 h19 h ») : un écart de 8 px les sépare.
+test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bornes du curseur du soleil espacées', () => {
+  const sous = auTelephone('.cal-coque .cal-projet-sous-titre')
+  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow']], ['nowrap', 'hidden', 'ellipsis'])
+  assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'normal')
+  const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
+  assert.equal(tete.gap, '8px')
+})

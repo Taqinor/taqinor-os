@@ -1053,6 +1053,10 @@
    Téléphone ne dessine pas ce bandeau ; le bandeau est déjà en hauteur automatique, H7). */
 @media (max-width: 639px) {
   .cal-coque .cal-projet-titre { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  /* Lot 69 (390 × 844) — le NOM reste entier (règle ci-dessus) ; la ligne « 12 panneaux · 8,52 kWc · 1 onduleur » passait sur
+     trois lignes et portait le bandeau à quatre lignes de texte : elle tient sur une ligne en « … » (texte entier en infobulle,
+     et déjà dans le tiroir). */
+  .cal-coque .cal-projet-sous-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* R41-26 (rejeu du lot 41) — téléphone 390 × 664, tracé en cours (la maquette Téléphone ne dessine pas ces boutons) :
