@@ -1084,7 +1084,6 @@ class EcretageEmpreinteStableALEngagementBaseTests(TestCase):
     def setUp(self):
         from apps.calepinage.models import Calepinage
         from apps.calepinage.services.liens import lier_devis
-        from apps.calepinage.services.simulation import simuler_calepinage
         from apps.calepinage.tests.acal_livrables_helpers import patch_materiel
         from apps.calepinage.tests.test_acal_multi_pans import _ClientParOrientation, _layout, _zone
         from apps.calepinage.tests.test_api_liste import BaseApiCalepinage
@@ -1107,8 +1106,9 @@ class EcretageEmpreinteStableALEngagementBaseTests(TestCase):
                                                     titre='Ecretage F1', roof_layout=layout)
         lier_devis(self.calepinage, self.devis.pk)
         with patch_materiel():
-            simuler_calepinage(self.calepinage, client=_ClientParOrientation(), materiel=MATERIEL,
-                               enregistrer=True)
+            # La simulation par le module de l'ombrage (ACAL2018 : ventes n'importe pas la simulation).
+            ombrage.simuler_calepinage(self.calepinage, client=_ClientParOrientation(), materiel=MATERIEL,
+                                       enregistrer=True)
         self.calepinage.refresh_from_db()
         Devis.objects.filter(pk=self.devis.pk).update(regles_calcul=15, mode_installation='residentiel',
                                                       etude_params={})
