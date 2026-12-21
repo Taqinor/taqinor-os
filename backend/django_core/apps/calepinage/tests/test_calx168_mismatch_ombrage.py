@@ -580,3 +580,27 @@ class DansLaCascade(SimpleTestCase):
         self.assertIsNone(notre['kwh_apres'])
         self.assertIsNone(notre['perte_pct'])
         self.assertIsNone(notre['entree'])
+
+    def test_lot69_table_a_jour_production_du_pan_identique(self):
+        # Une table de la longueur des panneaux posés se lit comme avant la
+        # garde de péremption : même série (total du pan), même cascade.
+        acces = [1.0] * 9 + [0.2]
+
+        def avec_panels(nombre):
+            contexte = contexte_de(acces)
+            geometrie = contexte['ombrage']['layout']['zones'][0]['geometry']
+            geometrie['panels'] = [{'id': i} for i in range(nombre)]
+            return contexte
+
+        def total(serie):
+            return sum(point['p_w'] for point in serie['points'])
+
+        serie_ancienne, cascade_ancienne = appliquer_chaine(SERIE, contexte_de(acces))
+        serie_a_jour, cascade_a_jour = appliquer_chaine(SERIE, avec_panels(len(acces)))
+        self.assertEqual(total(serie_a_jour), total(serie_ancienne))
+        self.assertEqual(cascade_a_jour, cascade_ancienne)
+        self.assertLess(total(serie_a_jour), total(SERIE))
+        # Mutant : une garde qui ignorerait ``panels`` rendrait aussi la même
+        # production pour une table périmée ; elle ne doit plus être comptée.
+        serie_perimee, _ = appliquer_chaine(SERIE, avec_panels(len(acces) + 2))
+        self.assertNotEqual(total(serie_perimee), total(serie_a_jour))
