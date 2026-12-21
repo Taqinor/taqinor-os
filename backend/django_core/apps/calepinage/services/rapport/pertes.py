@@ -43,7 +43,7 @@ from __future__ import annotations
 import re
 from html import escape
 
-from . import nombre_tel_que_servi
+from . import energie_kwh_fr, nombre_tel_que_servi, pourcentage_fr
 from .champs_lisibles import SOURCES_LISIBLES, libelle_de_poste, motif_lisible
 
 __all__ = ['CSS_SECTION', 'MENTION_CASCADE_ABSENTE',
@@ -183,7 +183,7 @@ def _ligne_etape(contexte, etape, langue, rang=''):
     if omise and etape.get('perte_pct') is None:
         part = escape(_libelle(contexte, 'poste_omis'))
     else:
-        part = nombre_tel_que_servi(etape.get('perte_pct'), langue)
+        part = pourcentage_fr(etape.get('perte_pct'), langue)
         if etape.get('gain'):
             part += ' (%s)' % escape(_libelle(contexte, 'gain'))
     return ('<tr%s data-etape="%s"><td>%s</td><td class="poste">%s</td><td>%s</td>'
@@ -192,8 +192,8 @@ def _ligne_etape(contexte, etape, langue, rang=''):
             % (' class="%s"' % classes if classes else '',
                escape(str(etape.get('etape') or ''), quote=True),
                escape(str(rang)), poste, part,
-               nombre_tel_que_servi(etape.get('kwh_avant'), langue),
-               nombre_tel_que_servi(etape.get('kwh_apres'), langue),
+               energie_kwh_fr(etape.get('kwh_avant'), langue),
+               energie_kwh_fr(etape.get('kwh_apres'), langue),
                _source(contexte, etape)))
 
 
@@ -249,8 +249,7 @@ def _table_cascade_pompage(contexte, cascade, langue):
                      for rang, etape in enumerate(_etapes(cascade), start=1))
     total = ('<tr class="total"><th colspan="2">%s</th><td>%s</td><td>—</td>'
              '</tr>' % (escape(_libelle(contexte, 'total_chaine')),
-                        nombre_tel_que_servi(cascade.get('total_pct'),
-                                             langue)))
+                        pourcentage_fr(cascade.get('total_pct'), langue)))
     return ('<table class="pertes-cascade"><tr>%s</tr>%s%s</table>%s'
             % (entete, lignes, total, _table_iam(contexte, cascade, langue)))
 
@@ -272,10 +271,10 @@ def _table_cascade(contexte, cascade, langue):
              '<td class="kwh kwh-apres">%s<span class="detail">%s</span></td>'
              '<td>—</td></tr>'
              % (escape(_libelle(contexte, 'total_chaine')),
-                nombre_tel_que_servi(cascade.get('total_pct'), langue),
-                nombre_tel_que_servi(incidente, langue),
+                pourcentage_fr(cascade.get('total_pct'), langue),
+                energie_kwh_fr(incidente, langue),
                 escape(_libelle(contexte, 'irradiance_incidente')),
-                nombre_tel_que_servi(_energie_livree(cascade), langue),
+                energie_kwh_fr(_energie_livree(cascade), langue),
                 escape(_libelle(contexte, 'energie_livree'))))
     blocs = ['<table class="pertes-cascade"><tr>%s</tr>%s%s</table>'
              % (entete, lignes, total)]
@@ -321,7 +320,7 @@ def _liste_plate(contexte, pertes, langue):
             '<tr%s><td>%s</td><td>%s</td><td>%s</td></tr>'
             % ('' if code else ' class="non-source"',
                escape(str(perte.get('libelle') or perte.get('poste') or '')),
-               nombre_tel_que_servi(perte.get('pct'), langue),
+               pourcentage_fr(perte.get('pct'), langue),
                escape(source)))
     return ('<p class="motif">%s</p><table class="pertes-cascade pertes-plates">'
             '<tr><th>%s</th><th>%s</th><th>%s</th></tr>%s</table>'

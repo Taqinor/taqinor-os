@@ -1095,13 +1095,14 @@ class SyntheseTest(unittest.TestCase):
         return synthese.html_de_section({'resultat': res})
 
     def test_imprime_les_chiffres_de_l_exemple_du_contrat(self):
-        from apps.calepinage.services.rapport import nombre_tel_que_servi
+        from apps.calepinage.services.rapport import energie_kwh_fr, puissance_kwc_fr
         res = resultat()
         page = self.synthese(res)
         total = res['production']['total']
-        self.assertIn(nombre_tel_que_servi(total['p50_kwh']), page)
-        self.assertIn(nombre_tel_que_servi(total['p90_kwh']), page)
-        self.assertIn(nombre_tel_que_servi(res['pose']['kwc']), page)
+        # D5 : kWh en entier, kWc à deux décimales au plus ; la valeur imprimée vient de la valeur servie.
+        self.assertIn(energie_kwh_fr(total['p50_kwh']), page)
+        self.assertIn(energie_kwh_fr(total['p90_kwh']), page)
+        self.assertIn(puissance_kwc_fr(res['pose']['kwc']), page)
         self.assertIn('71,0 %', page)  # taux_couverture 0.71 x 100
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
@@ -1132,7 +1133,7 @@ class SyntheseTest(unittest.TestCase):
         ``production.total.complete`` est faux. Mutants : permuter deux lignes,
         imprimer 0 pour un taux absent, ou imprimer la mention d'un résultat
         complet ⇒ rouge."""
-        from apps.calepinage.services.rapport import nombre_tel_que_servi
+        from apps.calepinage.services.rapport import energie_kwh_fr
         ordre = ['Puissance crête', 'Modules posés', 'Onduleurs',
                  'Production annuelle P50', 'Production annuelle P90',
                  'Productible spécifique', 'Ratio de performance (PR)',
@@ -1164,7 +1165,7 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn(
             '<tr><th>Production annuelle P50</th><td>%s kWh'
             '<span class="detail">%s</span></td></tr>'
-            % (nombre_tel_que_servi(total['p50_kwh']), mention),
+            % (energie_kwh_fr(total['p50_kwh']), mention),
             self.synthese(res))
 
     def test_lot66_pertes_totales_partielles_le_disent_au_meme_endroit(self):
@@ -1234,8 +1235,8 @@ class SyntheseTest(unittest.TestCase):
         res['pose']['kwc'] = 10.725
         page = synthese.html_de_section({'resultat': res, 'langue': 'en'})
         self.assertIn('Peak power', page)
-        self.assertIn('10.725 kWc', page)
-        self.assertNotIn('10,725', page)
+        self.assertIn('10.73 kWc', page)  # D5 : deux décimales au plus (valeur servie : 10.725)
+        self.assertNotIn('10,73', page)
         self.assertNotIn('Puissance crête', page)
         self.assertIn('no non-compliant check', page)
         vide = synthese.html_de_section(
@@ -1424,7 +1425,7 @@ class SyntheseTest(unittest.TestCase):
             '<tr><th>Productible spécifique</th><td>2 309,4 kWh/kWc'
             '<span class="detail">borne haute — 19 pertes non renseignées'
             '</span></td></tr>', page)
-        self.assertIn('8 198,3 kWh<span class="detail">borne haute — '
+        self.assertIn('8 198 kWh<span class="detail">borne haute — '
                       '19 pertes non renseignées</span>', page)
         # Un résultat complet imprime les deux lignes comme avant.
         complet = self.synthese(self._cas_1945(complet=True))
@@ -1499,7 +1500,7 @@ class MiseEnPageTest(unittest.TestCase):
 
     def test_les_nombres_sont_imprimes_tels_que_servis(self):
         # production.total.p50_kwh = 13000.0 : ni arrondi ; les milliers se groupent (R3-18).
-        self.assertIn('13\u202f000,0', self.html)
+        self.assertIn('13\u202f000', self.html)  # D5 : kWh en entier
 
     def test_la_langue_anglaise_titre_les_sections_en_anglais(self):
         html = html_de_rapport(rapport(langue='en'))
