@@ -83,9 +83,10 @@ SUFFIXE_SANS_MONTANT = '_sans_montant'
 #: ACHT1433 — sources de routage ZGED6 (``core.events.document_produit``) dont
 #: le PDF porte des montants de vente (``apps/ventes/utils/pdf.py``). Un document
 #: routé AVANT la pose de ``routage_source`` (clé absente) est traité comme tel :
-#: jusque-là, seul ventes émettait ``document_produit``.
+#: jusque-là, seul ventes émettait ``document_produit``. Critique C2 : le
+#: bordereau de remise (``bordereau_remise.html``) porte aussi des montants.
 SOURCES_ROUTAGE_A_MONTANTS_VENTE = (
-    'ventes_facture', 'ventes_avoir', 'ventes_note_debit')
+    'ventes_facture', 'ventes_avoir', 'ventes_note_debit', 'ventes_remise')
 
 
 def _voit_montants_vente(user):
