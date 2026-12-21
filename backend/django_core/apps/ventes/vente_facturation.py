@@ -910,7 +910,8 @@ def _autres_du_lot(chaines, directes):
 
 def _chaines_du_lot(rows):
     """``({clé: chaîne}, {id(devis): clé})`` des devis de ``rows`` : aucune
-    requête sans révision, sinon une par NIVEAU de chaîne (jamais par devis)."""
+    requête sans révision, sinon une par NIVEAU de chaîne (jamais par
+    devis)."""
     connus = {d.pk: d for d in rows}
     complexes = [d for d in rows if d.superseded_by_id is not None
                  or d.version_parent_id is not None]

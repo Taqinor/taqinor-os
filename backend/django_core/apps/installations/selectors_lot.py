@@ -1,7 +1,9 @@
 """Lectures EN LOT du module Chantiers ajoutées au lot 2 (ACHT1414, ACHT1992).
 
 Hors de ``selectors.py`` (fichier de plus de 2 000 lignes, qui ne grossit
-plus) ; ``selectors.py`` ré-exporte ce que d'autres apps lisent."""
+plus). ``selectors.py`` ne ré-exporte rien d'ici : les appelants, y compris
+d'autres apps (``reporting.reports_chantier``,
+``ventes.selectors_sorties_vente``), importent ce module directement."""
 
 
 def nb_series_attendues_chantiers(company, installations):
