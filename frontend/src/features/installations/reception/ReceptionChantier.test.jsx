@@ -179,6 +179,9 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(carte.textContent).toMatch(/Manquant · facultatif/)
     expect(carte.textContent).toMatch(/ne se coche pas ici/)
     expect(screen.queryByRole('checkbox')).toBeNull()
+    // lot 2 — la case est cochée pour la pièce servie présente, vide sinon (plus de « ! »).
+    const cases = [...carte.querySelectorAll('li')].map((li) => li.querySelector('[aria-hidden="true"]').textContent)
+    expect(cases).toEqual(['✓', ''])
     expect(screen.getByRole('button', { name: 'Générer le pack de remise' })).toBeEnabled()
   })
 
