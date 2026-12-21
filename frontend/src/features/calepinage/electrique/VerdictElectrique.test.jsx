@@ -832,6 +832,27 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     }
   })
 
+  it('ACAL1830 — 3 points à régler : un seul dans la carte avec « Régler » et « et 2 autres » ; les 3 sont dans « Contrôles »', async () => {
+    const base = pret()
+    const ok = base.controles.find((c) => c.code === 'tension_froid')
+    const point = (code, etat) => ({ ...ok, code, libelle: `Point ${code}`, etat, valeur_texte: 'à confirmer',
+      cible: { etape: 'electrique', onglet: 'cheminement-cables', champ: '' } })
+    servirEtape({ p: pret([point('premier', 'bloquant'), point('deuxieme', 'a_regler'), point('troisieme', 'a_regler'), ok]) })
+    rendreEtape()
+    await waitFor(() => expect(screen.getByTestId('cal-electrique-synthese')).toHaveTextContent('3 points à régler'))
+    const carte = screen.getByTestId('cal-pret-a-envoyer').querySelector('.cel-pret-carte')
+    expect(within(carte).getByTestId('cal-pret-ligne-premier')).toBeTruthy()
+    expect(within(carte).queryByTestId('cal-pret-ligne-deuxieme')).toBeNull()
+    expect(within(carte).queryByTestId('cal-pret-ligne-troisieme')).toBeNull()
+    expect(within(carte).getAllByRole('button', { name: 'Régler' })).toHaveLength(1)
+    expect(within(carte).getByTestId('cal-pret-autres')).toHaveTextContent('et 2 autres')
+    const section = screen.getByTestId('cal-pret-bons')
+    ;['deuxieme', 'troisieme', 'tension_froid'].forEach((code) => expect(within(section).getByTestId(`cal-pret-ligne-${code}`)).toBeTruthy())
+    act(() => { section.open = false; section.dispatchEvent(new Event('toggle')) }) // la section se replie : le lien la redéplie
+    fireEvent.click(within(carte).getByTestId('cal-pret-autres'))
+    await waitFor(() => expect(section.open).toBe(true))
+  })
+
   it('ACAL1830 — sous-titre de l’onduleur : « 2 entrées · proposé pour 12 panneaux » servi, jamais « En stock »', async () => {
     servirEtape()
     rendreEtape()

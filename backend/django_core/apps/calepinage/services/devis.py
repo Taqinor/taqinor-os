@@ -1255,7 +1255,8 @@ def _couple_incompatible(calepinage):
     Critique lot 69, point 5 — le couple est jugé sur la pose RÉELLE : aucun panneau posé lu ⇒ aucun
     refus ; chaînes conçues qui jugent ce couple (``refus_du_couple_sur_la_pose``) sans refus bloquant ⇒
     aucun refus (une petite pose sur un grand onduleur compatible passe). Le verdict de ventes ne refuse
-    seul que quand la pose ne juge pas encore le couple (chaînes non conçues)."""
+    seul que quand la pose ne juge pas encore le couple (chaînes non conçues) ; un refus bloquant de la pose
+    refuse quel que soit ce verdict (lot 70, R5)."""
     from apps.stock.selectors import get_produit_scoped
 
     from .electrique import entree_stockee, resoudre_materiel
@@ -1269,21 +1270,32 @@ def _couple_incompatible(calepinage):
     try:
         module = resoudre_materiel(company, entree_stockee(calepinage),
                                    calepinage=calepinage)['produits'].get('module')
-        if module in (None, ''):
-            return None
-        verdict = compatibilite_du_materiel(module, designe['produit_id'], company)['panneau_onduleur']
-    except Exception:  # noqa: BLE001 — un verdict illisible ne fabrique pas de refus
-        logger.warning('Lot 69 : verdict du couple illisible (calepinage %s).',
+    except Exception:  # noqa: BLE001 — un matériel illisible ne fabrique pas de refus
+        logger.warning('Lot 69 : panneau du couple illisible (calepinage %s).',
                        getattr(calepinage, 'pk', None), exc_info=True)
         return None
-    if (verdict or {}).get('statut') != 'incompatible':
+    if module in (None, ''):
         return None
     pose = cablage_de_la_pose(company, calepinage.pk)
     if not (pose or {}).get('nb_panneaux'):
         return None
+    # Lot 70 (R5, cohérence des trois juges) — la pose juge D'ABORD, comme « Prêt à envoyer ? » et la remise à
+    # jour du devis : un refus bloquant de la pose refuse le couple même quand le balayage de ventes le dit
+    # « sous réserve » (sinon il ne restait que la dérogation électrique, ouverte à tout rôle) ; aucun refus
+    # de la pose ⇒ aucun refus. Le verdict de ventes ne décide seul que quand la pose ne juge pas (``None``).
     refus_pose = refus_du_couple_sur_la_pose(company, calepinage.pk, module, designe['produit_id'])
     if refus_pose == []:
         return None
+    verdict = None
+    if not refus_pose:
+        try:
+            verdict = compatibilite_du_materiel(module, designe['produit_id'], company)['panneau_onduleur']
+        except Exception:  # noqa: BLE001 — un verdict illisible ne fabrique pas de refus
+            logger.warning('Lot 69 : verdict du couple illisible (calepinage %s).',
+                           getattr(calepinage, 'pk', None), exc_info=True)
+            return None
+        if (verdict or {}).get('statut') != 'incompatible':
+            return None
 
     def nom(identifiant):
         produit = get_produit_scoped(company, identifiant)
@@ -1291,7 +1303,7 @@ def _couple_incompatible(calepinage):
 
     # Rejeu du 21/12 (ACAL2145) — la pose juge le couple : ses chiffres (ceux de l'étape Électrique), jamais ceux
     # de la configuration supposée par le balayage de ventes.
-    raisons = [str(r).rstrip(' .') for r in (refus_pose or verdict.get('raisons') or ()) if r]
+    raisons = [str(r).rstrip(' .') for r in (refus_pose or (verdict or {}).get('raisons') or ()) if r]
     return {'panneau': nom(module), 'onduleur': nom(designe['produit_id']),
             'raison': ' ; '.join(raisons) or 'aucune configuration de chaînes ne passe'}
 

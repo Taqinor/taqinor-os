@@ -385,7 +385,8 @@ function LigneCourte({ c, premierARegler, onRegler }) {
 /* H3 — `avis` (nœud) : l'avis « plus de temps que prévu » posé sous le titre ; sans ligne servie, il
    remplace le squelette. Lignes rangées bloquant, à régler, bon, info (`rangerControles`) : le point à
    régler est EN TÊTE de la carte, jamais sous le pli. */
-function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis = null, compte = null }) {
+function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis = null, compte = null, unSeulPoint = false }) {
+  const [deplie, setDeplie] = useState(true)
   // Critique O (K1) — l'état de la carte (fond, pastille) : la formule unique `etatPret` (jamais « Prêt » sur un non joué).
   const etat = etatPret(controles)
   const lignes = rangerControles(controles)
@@ -393,6 +394,11 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
   const aTraiter = lignes.filter((c) => c.etat === 'a_regler' || c.etat === 'bloquant')
   const autres = lignes.filter((c) => c.etat !== 'a_regler' && c.etat !== 'bloquant')
   const nbBons = autres.filter((c) => c.etat === 'ok').length
+  // ACAL1830 (option `unSeulPoint`, maquette Electrique.dc.html) — la carte ne montre que le point le plus bloquant (ordre servi) avec
+  // son « Régler » ; les autres points à régler passent dans la section « Contrôles », annoncés dans la carte (« et N autres »).
+  const dansCarte = unSeulPoint ? aTraiter.slice(0, 1) : aTraiter
+  const reportes = unSeulPoint ? aTraiter.slice(1) : []
+  const dansSection = [...reportes, ...autres]
   // ACAL1543 — UN seul « Régler » appuyé à la fois : le premier de la liste rangée ; les autres sont discrets.
   const premierARegler = aTraiter.find((c) => c.cible?.onglet)?.code
   return (
@@ -414,20 +420,27 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
             {[0, 1, 2].map((i) => <li key={i} className="cel-pret-ligne cel-pret-squelette"><span /></li>)}
           </ul>
         )}
-        {!premiere && aTraiter.length > 0 && (
+        {!premiere && dansCarte.length > 0 && (
           <ul className="cel-pret-lignes cel-pret-lignes-regler">
-            {aTraiter.map((c) => <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} />)}
+            {dansCarte.map((c) => <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} />)}
           </ul>
+        )}
+        {!premiere && reportes.length > 0 && (
+          <button type="button" data-testid="cal-pret-autres" className="cel-pret-autres" aria-expanded={deplie}
+            onClick={() => setDeplie(true)}>
+            {reportes.length > 1 ? `et ${reportes.length} autres` : 'et 1 autre'}
+          </button>
         )}
         {!premiere && lignes.length === 0 && <p className="cel-pret-vide">Aucun contrôle publié pour cette étape.</p>}
       </div>
-      {!premiere && autres.length > 0 && (
+      {!premiere && dansSection.length > 0 && (
         // Maquette : TOUTES les lignes sont à l'écran, les bonnes comprises — la section est dépliée (un tap la replie).
-        <details className="cel-pret-bons" data-testid="cal-pret-bons" open>
+        <details className="cel-pret-bons" data-testid="cal-pret-bons" open={deplie}
+          onToggle={(e) => setDeplie(e.currentTarget.open)}>
           <summary>{/* Décision 15/12 : un seul compte visible (la pastille « N à régler ») ; ici, aucun second chiffre. */}
-          {nbBons > 0 ? 'Contrôles' : 'Autres contrôles'}</summary>
+          {nbBons > 0 || reportes.length > 0 ? 'Contrôles' : 'Autres contrôles'}</summary>
           <ul className="cel-pret-lignes">
-            {autres.map((c) => <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} />)}
+            {dansSection.map((c) => <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} />)}
           </ul>
         </details>
       )}
@@ -517,13 +530,13 @@ export default function GroupesPretAEnvoyer({ calepinageId = null, ...props }) {
 }
 
 function Groupes({
-  groupes, testIdCompte, pied, onRegler, court = false, controles = [], attente = false, avis = null, compte = null,
+  groupes, testIdCompte, pied, onRegler, court = false, unSeulPoint = false, controles = [], attente = false, avis = null, compte = null,
 }) {
   const liste = useRef(null)
   useRangeesEntieres(liste, `${court}|${attente}|${groupes?.map((g) => g.controles.map((c) => `${c.code}${c.etat}`).join()).join('/')}`)
   // Lot 22 (compte-pose-vivante) — `compte` ('en_cours' | 'a_relire' | 'non_relu') : le compte lu date d'une autre pose ;
   // aucun nombre ('non_relu' : la relecture a échoué, « Réessayer la lecture » est offert).
-  if (court) return <ListeCourte controles={controles} testIdCompte={testIdCompte} onRegler={onRegler} attente={attente} avis={avis} compte={compte} />
+  if (court) return <ListeCourte controles={controles} testIdCompte={testIdCompte} onRegler={onRegler} attente={attente} avis={avis} compte={compte} unSeulPoint={unSeulPoint} />
   if ((attente || avis) && groupes.length === 0) return <AttenteGroupes avis={avis} attente={attente} pied={pied} />
   // H3 — les groupes qui portent un point bloquant puis à régler passent EN TÊTE (ordre des étapes
   // gardé à égalité) : le premier point à régler est visible sans défiler.

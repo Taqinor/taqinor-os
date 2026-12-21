@@ -1299,11 +1299,13 @@ def _compatibilite_de_la_pose(calepinage):
     propres = [v for v in refus if v['code'] not in LIGNE_DU_VERDICT]
     noms = list(dict.fromkeys(LIGNE_DU_VERDICT[v['code']] for v in detailles))
     renvoi = ' et '.join('« %s »' % nom for nom in noms)
-    if propres:
-        # Rejeu du 21/12 (ACAL2145 bis) — un refus BLOQUANT porté par une ligne de détail (tension par grand
-        # froid, courant d'entrée) rend le couple incompatible aussi : une seule source du verdict, celle qui
-        # refuse le devis ; jamais « Compatible sous réserve » parce que le seul refus propre est une alerte.
-        bloquants = [v for v in propres if v.get('bloquant')] + [v for v in detailles if v.get('bloquant')]
+    # Rejeu du 21/12 (ACAL2145 bis) — un refus BLOQUANT porté par une ligne de détail (tension par grand
+    # froid, courant d'entrée) rend le couple incompatible aussi : une seule source du verdict, celle qui
+    # refuse le devis ; jamais « Compatible sous réserve » parce que le seul refus propre est une alerte.
+    # Lot 70 (R5, B1) — même quand AUCUN refus propre n'existe : le prédicat est celui de la garde du devis
+    # (``refus_du_couple_sur_la_pose`` : tout refus bloquant de ces verdicts), jamais « Voir … » en information.
+    bloquants = [v for v in propres if v.get('bloquant')] + [v for v in detailles if v.get('bloquant')]
+    if propres or bloquants:
         retenus = bloquants or propres
         raisons = ['Pose relue : ' + ' ; '.join(phrase(v) for v in retenus)]
         if renvoi:
