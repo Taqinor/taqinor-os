@@ -467,6 +467,24 @@ class DxfChainesTest(unittest.TestCase):
         document = self.relire(octets_dxf(self.plan['geometrie']))
         self.assertNotIn(CALQUE_CHAINES, document.layers)
 
+    def test_conception_en_recalcul_le_dxf_porte_le_calque_provisoire(self):
+        """Lot 69 — le DXF du plan dit « provisoire » (calque imprimé)
+        tant que la conception est en recalcul ; sinon, aucun calque de plus."""
+        lu = {'electrique': {'affectation': AFFECTATION}}
+        with mock.patch('apps.calepinage.services.electrique.resultat_calepinage',
+                        return_value=lu):
+            sans = self.relire(exporter_plan_cablage_dxf(NU))
+            with mock.patch('apps.calepinage.services.equipements.'
+                            'conception_en_recalcul', return_value=True):
+                avec = self.relire(exporter_plan_cablage_dxf(NU))
+        self.assertNotIn('PROVISOIRE', sans.layers)
+        self.assertIn('PROVISOIRE', avec.layers)
+        self.assertNotEqual(avec.layers.get('PROVISOIRE').dxf.plot, 0)
+        textes = [e.text for e in avec.modelspace()
+                  if e.dxf.layer == 'PROVISOIRE' and e.dxftype() == 'MTEXT']
+        self.assertEqual(textes, ['Provisoire — conception en recalcul'])
+        self.assertIn(CALQUE_CHAINES, avec.layers)
+
     def test_l_export_du_calepinage_passe_par_l_affectation_publiee(self):
         with mock.patch(
                 'apps.calepinage.services.electrique.resultat_calepinage',

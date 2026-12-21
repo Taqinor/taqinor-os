@@ -748,6 +748,9 @@ def exporter_plan_cablage_dxf(calepinage, *, affectation=None):
     from ..export_dxf import octets_dxf
     from ..provenance_document import lignes_de_provenance
 
+    from ..equipements import MENTION_EN_RECALCUL
+
     plan = _plan_du_calepinage(calepinage, affectation=affectation)
     return octets_dxf(plan['geometrie'], chaines=plan['modules'],
-                      provenance=lignes_de_provenance(calepinage))
+                      provenance=lignes_de_provenance(calepinage),
+                      mention=MENTION_EN_RECALCUL if plan.get('provisoire') else None)
