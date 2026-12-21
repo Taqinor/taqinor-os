@@ -289,7 +289,8 @@ class MiseEnPagePage2Test(unittest.TestCase):
                 bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, option)
                 self.assertEqual(bloc['kwh'], Decimal(attendu))
                 html = _html_de_presentation(dict(presentation(), production_devis=bloc))
-                self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, %d module(s))' % (energie_kwh_fr(Decimal(attendu)), modules), html)
+                self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, %d module(s))'
+                              % (energie_kwh_fr(Decimal(attendu)), modules), html)
 
     def test_devis_accepte_l_option_acceptee_decide_pas_la_recommandee(self):
         """Devis ACCEPTÉ sur « sans batterie » alors que « avec » est recommandée : le client voit le kWh de
