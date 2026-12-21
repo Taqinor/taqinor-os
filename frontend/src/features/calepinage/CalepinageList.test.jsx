@@ -600,6 +600,26 @@ describe('CalepinageList — maquette Liste', () => {
     expect(screen.getByTestId('cal-vignette-303').textContent).not.toMatch(/panneau|kWc|kWh/)
   })
 
+  it('simulation périmée (`production_nature`) : aucun kWh/an, la carte dit « simulation à refaire »', async () => {
+    // Forme de l'exemple du contrat calepinage_liste.json : P50 nul + nature `simulation_perimee`.
+    const perimee = {
+      ...AVEC_IMAGE, id: 321, kwc: 5.72, layout_nb_panneaux: 8,
+      production_kwh_an: null, production_nature: 'simulation_perimee',
+    }
+    const fraiche = {
+      ...AVEC_IMAGE, id: 322, kwc: 6.96, layout_nb_panneaux: 12,
+      production_kwh_an: 11480, production_nature: 'simulation',
+    }
+    mocks.list.mockResolvedValue({ data: { count: 2, next: null, previous: null, results: [perimee, fraiche] } })
+    rendre()
+    const c1 = await screen.findByTestId('cal-vignette-321')
+    expect(c1).toHaveTextContent('simulation à refaire')
+    expect(c1.textContent).not.toMatch(/kWh\/an/)
+    const c2 = screen.getByTestId('cal-vignette-322')
+    expect(c2.textContent.replace(/\s/g, ' ')).toContain('11 480 kWh/an')
+    expect(c2).not.toHaveTextContent('simulation à refaire')
+  })
+
   it('la grille a TROIS colonnes au plus, comme la maquette (jamais quatre)', async () => {
     const { container } = rendre()
     await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)

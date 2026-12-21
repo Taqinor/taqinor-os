@@ -196,6 +196,12 @@ export const PART_A_SIMULER = 'de votre consommation : simulation Ã  lancer'
  * conception en cours de calcul â‡’ la tuile Â« calcul en cours Â», sans chiffre. Sans production : restent les faits du document
  * enregistrÃ© (panneaux posÃ©s, puissance de la pose).
  */
+/** Lot 69 — la grande valeur de la carte (« 11 531 kWh ») : le formateur de la maison (`formatNumber`, fr), dont l'espace fine insécable
+    des milliers (U+202F) est ramenée à l'espace insécable (U+00A0) : la police d'affichage du grand chiffre n'a pas toujours la
+    première et le séparateur disparaissait (« 11531 »). Jamais un nombre composé à la main. */
+export function nombreGrand(n) {
+  return formatNumber(n, { locale: 'fr' }).replace(/\u202f/g, '\u00a0')
+}
 export function tuilesClient(document, resultat, chiffrage = null, moteur = null) {
   const tuiles = []
   const panneaux = panneauxDuDocument(document)
@@ -225,7 +231,7 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
     const total = resultat.production.total
     if (!(total.p50_kwh > 0)) return tuileKwc() // une production nulle ne se montre pas en grand ; jamais un autre chiffre Ã  sa place
     tuiles.push({
-      cle: 'kwh', valeur: formatNumber(Math.round(total.p50_kwh), { locale: 'fr' }), libelle: 'kWh la premiÃ¨re annÃ©e',
+      cle: 'kwh', valeur: nombreGrand(Math.round(total.p50_kwh)), libelle: 'kWh la premiÃ¨re annÃ©e',
       etiquette: ETIQUETTE_SIMULATION, marine: true, nature: 'simulation', anneeMoyenne: total.portee === 'annee_moyenne',
       // ACAL1602 / ACAL1912 â€” un P50 comptÃ© sur les seuls panneaux raccordÃ©s se dit avec SON compte, la phrase de l'Ã©tape
       // RÃ©sultats (`productionComptee`, clÃ© servie `panneaux_non_raccordes`) : jamais Â« 15 panneaux Â» muet Ã  cÃ´tÃ© d'un P50 de 14.
@@ -249,7 +255,7 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
   if (kwh > 0) {
     const pertesParDefaut = chiffrage.production_annuelle_kwh.source !== 'calepinage_enregistre'
     tuiles.push({
-      cle: 'kwh', valeur: formatNumber(Math.round(kwh), { locale: 'fr' }), libelle: 'kWh par an', etiquette: ETIQUETTE_ESTIMATION,
+      cle: 'kwh', valeur: nombreGrand(Math.round(kwh)), libelle: 'kWh par an', etiquette: ETIQUETTE_ESTIMATION,
       marine: true, ...(pertesParDefaut ? { nature: 'pertes' } : {}),
     })
     return tuileCouverture(part.source === 'conception' ? part : null)

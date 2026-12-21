@@ -676,7 +676,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 /* Mode guidé : les rangées que le constructeur insère SOUS la carte (aides de tracé « Angles droits »,
    « Grille », « Nord vrai », « Caler le fond »…) restent montées mais masquées ; « Avancé » / Expert les
    rendent. Seules la carte, ses calques et la recherche (Avancé) sont des enfants attendus de la scène. */
-.cal-coque[data-avance='0'] .cal-coque-scene > :not(#rp9-search):not(.rp9-map-wrap):not(.cal-coque-sur-carte):not(.cal-coque-statut):not(.cal-coque-sur-carte-client) {
+.cal-coque[data-avance='0'] .cal-coque-scene > :not(#rp9-search):not(.rp9-map-wrap):not(.cal-coque-sur-carte):not(.cal-coque-statut):not(.cal-coque-sur-carte-client):not(.cal-client-decor) {
   display: none;
 }
 .cal-coque .cal-coque-ecran-hote { display: contents; }
