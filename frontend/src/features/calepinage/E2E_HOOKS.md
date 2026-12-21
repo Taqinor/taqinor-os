@@ -115,6 +115,7 @@ retiré plus un hook ajouté.
 | `cal-devis-refus-connu` | devis : refus servi dès l’ouverture (« panneaux déjà en place »), dit sous le bouton désactivé (ACAL2112). |
 | `cal-devis-refus-connu-haut` | coque : la même phrase, sous le bouton du haut (ACAL2112). |
 | `cal-devis-reviser` | devis réviser. |
+| `cal-devis-version-creee` | devis : lien « Ouvrir la version N » vers la version créée, sous le résultat de la génération. |
 | `cal-devis-variante-manquante` | devis variante manquant. |
 | `cal-devis-surfaces` | étape Documents : surfaces chiffrées par le devis repliées sur une ligne qui se déplie (`<details>`, BoutonDevis `compact`). |
 | `cal-devis-reviser-lecture-seule` | devis « Réviser (nouvelle version) » depuis la lecture seule (ACAL93, T4-X7-016). |
@@ -1118,6 +1119,8 @@ retiré plus un hook ajouté.
 | `cal-docs-attente` | étape Documents : documents en cours de lecture. |
 | `cal-docs-vide` | étape Documents : aucun document servi. |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
+| `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |
+| `cal-docs-provisoire` | étape Documents : la mention « provisoire » servie sur une carte (suffixe = clé du document). |
 | `cal-pret-groupe` | « Prêt à envoyer ? » : groupe de contrôles d’une étape (suffixe = clé de l’étape) ; un groupe sans point à régler est un `<details>` replié « Électrique — 4 bons » (ACAL1725). |
 | `cal-pret-groupes` | « Prêt à envoyer ? » par étape : la liste des groupes (sans hauteur fixe, ACAL1725). |
 | `cal-terrain--aide` | terrain : texte d’aide sous un champ de saisie (suffixe = clé du champ ; `aria-describedby` du champ). |
