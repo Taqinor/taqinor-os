@@ -890,6 +890,26 @@ class ControlesDuResultatTest(SimpleTestCase):
         self.assertEqual(avec, sans)
         self.assertEqual(avec['ombrage_chiffre']['etat'], 'ok')
 
+    def test_lot69_obstacles_sans_table_ni_matrice_a_regler(self):
+        # Cas limite : un pan qui porte des obstacles et aucune table d'accès.
+        # Sans matrice d'ombrage, l'étape réelle s'omet et le contrôle dit
+        # « à régler » — jamais « calculé ».
+        from apps.calepinage.services.chaine_pertes import appliquer_chaine
+
+        layout = {'zones': [{'id': 'sud', 'label': 'Sud', 'geometry': {},
+                             'obstacles': [{'type': 'cheminee',
+                                            'heightM': 1.2}]}]}
+        serie = {'pas_minutes': 60, 'colonne_energie': 'p_w', 'points': [
+            {'annee': 2020, 'mois': 6, 'jour': 21, 'heure': 12,
+             'gb_i_w_m2': 800.0, 'gd_i_w_m2': 150.0, 'gr_i_w_m2': 50.0,
+             'gi_w_m2': 1000.0, 'p_w': 4000.0}]}
+        _, cascade = appliquer_chaine(serie, {'ombrage': {'layout': layout}})
+        ombrage = self._controles(cascade=cascade,
+                                  roof_layout=layout)['ombrage_chiffre']
+        self.assertEqual(ombrage['etat'], 'a_regler')
+        self.assertEqual(ombrage['valeur_texte'], 'Omis')
+        self.assertTrue(ombrage['cause'])
+
 
 #: Un pan carré d'environ 9 m × 11 m (sommets [lng, lat]).
 PAN_A = [[-7.5900, 33.5700], [-7.5899, 33.5700], [-7.5899, 33.5701],
