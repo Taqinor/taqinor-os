@@ -695,7 +695,7 @@ Dans l'onglet **Production**, le bouton de simulation s'adapte à l'état du cal
 
 **Générer le devis.** Le bouton **Générer le devis** crée le devis à partir de la conception. Une fois le devis lié, le même emplacement affiche **Resynchroniser le devis**.
 
-**Reprendre sur un autre poste.** L'atelier garde votre brouillon sur ce poste et une copie sur le serveur, pour votre compte. Si vous ouvrez le calepinage sur un autre ordinateur ou téléphone, un bandeau « Brouillon d'un autre poste » propose **Reprendre le brouillon** ou **Ignorer**. Rien n'est repris sans votre choix.
+**Reprendre sur un autre poste.** L'atelier garde votre brouillon sur ce poste et une copie sur le serveur, pour votre compte. Si vous ouvrez le calepinage et que le brouillon n'est pas sur cet appareil (autre ordinateur, téléphone, onglet neuf), un bandeau « Brouillon non enregistré du <date> à <heure> » indique le jour, l'heure et votre nom, et propose **Reprendre le brouillon** ou **Ignorer**. Rien n'est repris sans votre choix.
 
 **Démarrage rapide (Réglages simulation).** La carte « Démarrage rapide » propose des valeurs publiées, chacune avec sa référence et sa date de lecture, pour les réglages restés vides. Ces valeurs ne sont pas mesurées sur vos sites et ne remplacent jamais une saisie.
 

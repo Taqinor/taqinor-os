@@ -844,6 +844,14 @@ def moteur_simule_la_pose():
     return ouverte()
 
 
+def code_prix_a_renseigner():
+    """Lot 69 (parcours-refus) — le code du refus « prix à renseigner » du moteur, lu par la porte
+    ``ventes.services`` (jamais recopié) : seul ce refus laisse simuler la pose (``tasks.py``)."""
+    from apps.ventes.services import code_prix_a_renseigner as code
+
+    return code()
+
+
 def jeton_de_la_relance_du_moteur(calepinage):
     """ACAL1501 (O-7) — le jeton de la relance du moteur unique en file ou en cours pour le
     porteur de ce calepinage (son lead, sinon lui-même : la clé de ``pose_enregistree``), lu par

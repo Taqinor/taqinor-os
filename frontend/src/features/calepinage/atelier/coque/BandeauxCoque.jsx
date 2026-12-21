@@ -47,6 +47,7 @@ function usePublierHauteurAlertes(ref) {
    `--cal-pl-dessous` (hauteur du tiroir sur la scène) sur la scène. Au téléphone seulement, hors plein écran et présentation ;
    rien n'est réécrit qui n'a pas changé. Lot 48 (ACAL1982) : `data-scene-courte` reste, pour le seul bandeau d'alertes. */
 const TELEPHONE = '(max-width: 639px)'
+const FENETRE_COURTE = '(max-height: 700px)' // ACAL1807 : le soleil se replie en puce (placementTelephone, replieSoleil)
 /* Rejeu 18 — la pile de zoom (+, −, puce plein écran) et la boussole suivent la MÊME décision (cadrageZoneLibre.js::placementPile)
    au téléphone (dans la zone libre du placement, au-dessus du tiroir) et à la tablette (sous les pièces du haut qui croisent
    sa colonne) : `data-pile="posee|compacte|masquee"`, `data-pile-boussole` et `--cal-pile-haut` (px depuis le haut du
@@ -199,6 +200,7 @@ function usePlacementTelephone(ref) {
         pieces,
         toit,
         soleilOuvert: Boolean(coque.querySelector('.cal-carte-soleil[data-ouvert="1"]')),
+        replieSoleil: typeof window.matchMedia === 'function' && window.matchMedia(FENETRE_COURTE).matches,
       })
       for (const nom of NOMS_PIECES) {
         const p = pl.pieces[nom]

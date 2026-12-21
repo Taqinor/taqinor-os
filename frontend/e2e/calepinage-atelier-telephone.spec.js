@@ -203,9 +203,24 @@ test('ACAL1807 : carte visible ≥ 45 % de la hauteur à 390 × 664, tiroir réd
       const carte = document.getElementById('rp9-map').getBoundingClientRect()
       const t = document.querySelector('[data-testid="cal-panneau-etape"]').getBoundingClientRect()
       const el = document.elementFromPoint(carte.x + carte.width / 2, carte.y + (t.top - carte.y) / 2)
-      return { visible: t.top - carte.y, hautTiroir: t.height, centreDansCarte: !!el && !!el.closest('#rp9-map, .rp9-map-wrap') }
+      // ACAL1807 : surface NON RECOUVERTE — une rangée de la carte compte si au moins 80 % de sa largeur montre la carte elle-même
+      // (ni la bande du soleil, ni la barre d'outils, ni un autre calque posé dessus ; les boutons de zoom de MapLibre, collés au
+      // bord droit, restent dans les 20 %). Le seul rectangle de la carte restait vert quand la bande du soleil la couvrait.
+      let libre = 0
+      for (let y = Math.ceil(carte.y); y < t.top; y += 2) {
+        let sur = 0; let n = 0
+        for (let x = 5; x < carte.right; x += 10) {
+          n += 1
+          const e = document.elementFromPoint(x, y)
+          if (e && e.closest('#rp9-map') && !e.closest('.maplibregl-control-container')) sur += 1
+        }
+        if (sur / n >= 0.8) libre += 2
+      }
+      return { visible: t.top - carte.y, libre, hautTiroir: t.height, centreDansCarte: !!el && !!el.closest('#rp9-map, .rp9-map-wrap') }
     })
     expect(m.visible, `${etape} : carte visible (px)`).toBeGreaterThanOrEqual(0.45 * 664 - 1)
+    // Étape Panneaux seulement : au Toit la barre d'outils Plan/3D est un geste de l'étape, posé sur la carte.
+    if (etape === 'cal-etape-panneaux') expect(m.libre, `${etape} : carte NON recouverte (px, bande du soleil comprise)`).toBeGreaterThanOrEqual(0.45 * 664 - 1)
     expect(m.hautTiroir, `${etape} : tiroir réduit (px)`).toBeLessThanOrEqual(110)
     expect(m.centreDansCarte, `${etape} : une pièce couvre le centre du toit`).toBe(true)
   }

@@ -246,6 +246,22 @@ describe('PanneauOptimiser (ACAL469)', () => {
     else expect(screen.queryByTestId('lot52-cases')).toBeNull()
   })
 
+  /* ACAL813 (lot 69) — balayage ACHEVÉ avec des cases non calculées : la phrase du mois dit sur combien de cases elle
+     repose et lesquelles manquent. Mutant : taire `manque.cases` dans la phrase ⇒ échec. */
+  it('ACAL813 — cases en échec à la fin : la phrase du mois dit sa base et les cases manquantes', async () => {
+    const base = resultat()
+    const grille = [0, 1].map((i) => ({ ...base.grille[1], inclinaison_deg: 10 * i }))
+    servir({ ...base, grille, optimum: grille[0], optimum_mois: grille[1], ecart_mois_kwh: 12, etat: 'partiel',
+      manque: { cases: [{ inclinaison_deg: 50 }, { inclinaison_deg: 60 }], raison: 'temps',
+        motif: '2 cases sur 4 calculées : le temps permis est atteint.' } })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn() }} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
+    fireEvent.click(await lancerPret())
+    const phrase = await screen.findByTestId('acal813-mois')
+    expect(phrase).toHaveTextContent('pour juillet')
+    expect(phrase).toHaveTextContent('sur 2 cases calculées sur 4 ; non calculées : 50°, 60°')
+  })
+
   /* Lot 52 (point 5, dossier 2100) — une relecture du job qui expire (20 s d'axios) faisait dire « Le suivi du
      balayage a été interrompu. » sans plus jamais relire le job, dont les cases faites étaient publiées ensuite.
      Mutant : `surInterruption` qui conclut au premier échec ⇒ échec. */

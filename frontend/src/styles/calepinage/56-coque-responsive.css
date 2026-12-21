@@ -1700,3 +1700,13 @@
     white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
   }
 }
+
+/* ACAL1807 — fenêtre courte (390 × 664) : le lecteur et la légende du soleil sont repliés d'emblée en PUCE (cadrageZoneLibre.js,
+   `replieSoleil`) ; la puce ne garde que son pictogramme (44 × 44, le libellé « Soleil » reste lu : aria-label), pour ne couvrir
+   qu'un coin de la carte et non une bande de 90 px. Écrite « all and … » comme le bloc précédent. */
+@media all and (max-width: 639px) and (max-height: 700px) {
+  .cal-coque[data-pl-puce='posee'] .cal-carte-soleil > .cal-soleil-puce { width: 44px; padding: 0; justify-content: center; }
+  .cal-coque[data-pl-puce='posee'] .cal-carte-soleil > .cal-soleil-puce > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}

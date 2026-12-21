@@ -702,11 +702,11 @@ def _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec, materiel_m
     Lot 69 (parcours-refus) — SEUL le refus « prix à renseigner » (``refus_code`` =
     ``CODE_PRIX_A_RENSEIGNER``) poursuit : un refus du matériel, une incompatibilité, un toit sans pan…
     gardent l'échec d'avant, motif dit, rien de simulé ni de rangé."""
-    from apps.ventes.domain.etude_ci import CODE_PRIX_A_RENSEIGNER
+    from .services.layout import code_prix_a_renseigner
 
     refus_moteur = _refus_du_moteur(relance)
     if (refus_moteur is None or echec != (refus_moteur['champ'], refus_moteur['motif'])
-            or _refus_brut_du_moteur(relance).get('refus_code') != CODE_PRIX_A_RENSEIGNER
+            or _refus_brut_du_moteur(relance).get('refus_code') != code_prix_a_renseigner()
             or etat.get('refus_pose') is not None or etat.get('manquants_pose')):
         return echec
     from .services.chaine_pertes import MeteoIndecise
