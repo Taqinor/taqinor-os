@@ -167,6 +167,26 @@ def is_devis_accepte(devis):
     return devis.statut == Devis.Statut.ACCEPTE
 
 
+def devis_et_onduleur_du_moteur(devis_id, company):
+    """Lot 69 (liste des devis touchés par les décisions du 21/12) — LECTURE seule : ``{devis,
+    reference, statut, date_envoi, onduleur_du_moteur}`` du devis ``devis_id`` de ``company``,
+    ``None`` s'il n'existe pas dans cette société. ``onduleur_du_moteur`` = l'onduleur que le
+    moteur du devis donne à la simulation de la pose, lu sur les lignes RANGÉES du devis par LA
+    règle du moteur (``conception.moteur._materiel_des_lignes`` : l'option « avec » d'abord)."""
+    from types import SimpleNamespace
+
+    from .conception.moteur import _materiel_des_lignes
+    from .models import Devis
+
+    devis = Devis.objects.filter(pk=devis_id, company=company).first()
+    if devis is None:
+        return None
+    lignes = list(devis.lignes.select_related('produit').order_by('id'))
+    materiel = _materiel_des_lignes(SimpleNamespace(lignes=lignes), devis)
+    return {'devis': devis.pk, 'reference': devis.reference or '', 'statut': devis.statut,
+            'date_envoi': devis.date_envoi, 'onduleur_du_moteur': materiel.get('onduleur')}
+
+
 def production_attendue_pour_devis(devis_id):
     """YSERV8 — production annuelle attendue (kWh) calculée au devis.
 

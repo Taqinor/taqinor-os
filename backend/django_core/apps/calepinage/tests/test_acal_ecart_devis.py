@@ -19,6 +19,8 @@ Run :
     python manage.py test apps.calepinage.tests.test_acal_ecart_devis -v2
 """
 import copy
+import csv
+import io
 import json
 import pathlib
 from decimal import Decimal
@@ -26,7 +28,10 @@ from html import escape
 from types import SimpleNamespace
 from unittest import mock
 
+from django.core.management import call_command
+from django.db import connection
 from django.test import SimpleTestCase
+from django.test.utils import CaptureQueriesContext
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.electrique import (
@@ -81,7 +86,7 @@ class EcartDevisTest(BaseApiCalepinage):
     def _calepinage(self, *, devis=True, layout=LAYOUT, simule=True):
         calepinage = Calepinage.objects.create(
             company=self.company, client=self.client_a,
-            devis=self.devis if devis else None, titre='ACAL104',
+            devis=self.devis if devis is True else (devis or None), titre='ACAL104',
             roof_layout=copy.deepcopy(LAYOUT))
         if simule:
             empreinte = resultat_calepinage(
@@ -153,6 +158,39 @@ class EcartDevisTest(BaseApiCalepinage):
         html = html_de_section({'resultat': resultat, 'langue': 'fr'})
         self.assertIn('La production du devis est retenue', html)
         self.assertNotIn('le plus réaliste', html)
+
+    def test_lot69_liste_des_devis_deux_productions_lecture_seule(self):
+        """Lot 69 (décision A du 21/12/2026) — ``lister_devis_deux_productions`` liste le devis dont la production
+        diffère du P50 du rapport d'étude quand les pertes de la société sont incomplètes, avec les deux chiffres et
+        l'écart ; pas celui qui porte déjà le P50. Aucune requête d'écriture, aucun nom de client dans la sortie."""
+        egal = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='DEV-202610-0649', statut='brouillon',
+            etude_params={'production_annuelle': P50, 'production_source': 'saisie'})
+        for devis in (self.devis, egal):
+            calepinage = self._calepinage(devis=devis)
+            depose = calepinage.resultat
+            depose['production']['total']['complete'] = False
+            Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
+        sortie = io.StringIO()
+        servi = (lambda calepinage, variante=None: resultat_calepinage(calepinage, materiel=MATERIEL))
+        with mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=servi), \
+                CaptureQueriesContext(connection) as requetes:
+            call_command('lister_devis_deux_productions', company_id=self.company.pk, stdout=sortie)
+        ecritures = [q['sql'] for q in requetes.captured_queries
+                     if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')]
+        self.assertEqual(ecritures, [])
+        lignes = list(csv.DictReader(io.StringIO(sortie.getvalue())))
+        self.assertEqual([(ligne['devis'], ligne['cas']) for ligne in lignes], [(str(self.devis.pk), 'A')])
+        ligne = lignes[0]
+        self.assertEqual(ligne['reference'], 'DEV-202610-0648')
+        self.assertEqual(float(ligne['valeur_actuelle_kwh']), float(PRODUCTION_DEVIS))
+        self.assertEqual(float(ligne['valeur_future_kwh']), P50)
+        self.assertEqual(float(ligne['ecart_kwh']), P50 - PRODUCTION_DEVIS)
+        self.assertEqual(float(ligne['ecart_pct']), 50.9)
+        self.assertNotIn('écriture en base refusée', ligne['motif'])
+        self.assertNotIn(self.client_a.nom, sortie.getvalue())
+        self.devis.refresh_from_db()
+        self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
 
     def test_ecart_null_sans_devis_ou_perime(self):
         sans_devis = self._calepinage(devis=False)
