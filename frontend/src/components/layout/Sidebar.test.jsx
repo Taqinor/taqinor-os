@@ -145,6 +145,14 @@ describe('Sidebar — pastille d’impact : appel seulement si la route l’acce
     permissions: ['crm_voir', 'crm_creer', 'ventes_voir', 'ventes_creer', 'stock_voir', 'reporting_voir'],
   }
 
+  it('le rôle affiché sous le nom est celui du serveur (Directeur), le palier ne sert que de repli', () => {
+    const { container, unmount } = renderSidebar({ path: '/ventes/devis', role: 'admin', role_nom: 'Directeur', permissions: [] })
+    expect(container.querySelector('.sidebar-role-label')).toHaveTextContent('Directeur')
+    unmount()
+    const sans = renderSidebar({ path: '/ventes/devis', role: 'admin', role_nom: null, permissions: [] })
+    expect(sans.container.querySelector('.sidebar-role-label')).toHaveTextContent('Administrateur')
+  })
+
   it('Admin Ventes (responsable, aucun code sav) : aucun appel co2-fleet', async () => {
     renderSidebar({ path: '/ventes/devis', ...ADMIN_VENTES })
     await laisserMonter()
