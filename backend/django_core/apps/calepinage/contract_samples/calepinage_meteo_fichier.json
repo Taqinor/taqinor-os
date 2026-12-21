@@ -10,7 +10,7 @@
       "base_demandee": null,
       "base_meteo": null,
       "mode": null,
-      "fenetre_annees": "2021-2021",
+      "fenetre_annees": "2021",
       "annees": [
         2021
       ],
@@ -67,7 +67,7 @@
       "motif_composantes": null
     },
     "qualite": {
-      "couverture": {"heures_lues": 8760, "annees": [2021], "mois_absents": {"2021": []}},
+      "couverture": {"heures_lues": 8760, "annees": [2021], "periode": "2021", "mois_absents": {"2021": []}},
       "decalage": {"ecart_median_min": 62.0, "jours_mesures": 355, "decalage_declare_min": 60},
       "negatifs": {"gi_w_m2": {"nombre": 0, "plus_petite": null}},
       "extraterrestre": {"heures_au_dessus": 0, "plus_forte_w_m2": null, "reference_w_m2": null},
@@ -108,7 +108,7 @@
       "base_demandee": null,
       "base_meteo": null,
       "mode": null,
-      "fenetre_annees": "2021-2021",
+      "fenetre_annees": "2021",
       "annees": [
         2021
       ],
@@ -165,7 +165,7 @@
       "motif_composantes": null
     },
     "qualite": {
-      "couverture": {"heures_lues": 8760, "annees": [2021], "mois_absents": {"2021": []}},
+      "couverture": {"heures_lues": 8760, "annees": [2021], "periode": "2021", "mois_absents": {"2021": []}},
       "decalage": {"ecart_median_min": 62.0, "jours_mesures": 355, "decalage_declare_min": 60},
       "negatifs": {"gi_w_m2": {"nombre": 0, "plus_petite": null}},
       "extraterrestre": {"heures_au_dessus": 0, "plus_forte_w_m2": null, "reference_w_m2": null},
