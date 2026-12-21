@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
+import recordsApi from '../../../api/recordsApi'
 import { waHref } from '../../../lib/contactLinks'
 import BandeauChantier from '../coque/BandeauChantier'
 import RailChantiers from '../coque/RailChantiers'
@@ -101,6 +102,14 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
 
   const onNoter = (texte) => Promise.resolve()
     .then(() => installationsApi.noter(id, texte)).then(chargerFil)
+  // Dépôt sur la zone de note : pièces jointes du chantier (même flux que la
+  // galerie : records/attachments), puis relecture du fil.
+  const onDeposer = (fichiers) => Promise.all(fichiers.map((f) => recordsApi
+    .uploadAttachment('installations.installation', id, f))).then(chargerFil)
+  // « à facturer » mène à la vente du devis lié (même lien que la prochaine action).
+  const facturer = installation.devis
+    ? { href: `/ventes/devis?devis=${installation.devis}`, onClick: () => navigate(`/ventes/devis?devis=${installation.devis}`) }
+    : null
 
   // Le retour du bandeau ferme le dialogue (garde « modifications non
   // enregistrées » comprise) au lieu de naviguer sous un dialogue resté ouvert.
@@ -150,11 +159,11 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
               gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes })} />
           </div>
           <div className="ch-fiche__bas">
-            <FilChantier fil={fil} onNoter={onNoter} onVoirPlus={voirPlus}
+            <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
               <PretAPoser pretAPoser={installation.pret_a_poser ?? null} />
-              {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} />}
+              {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} facturer={facturer} />}
               <ClientChantier installation={installation} />
             </div>
           </div>

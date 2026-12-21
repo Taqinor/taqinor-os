@@ -51,8 +51,10 @@ const styles = {
   entree: (dernier) => ({ display: 'flex', gap: 14, padding: '13px 0', lineHeight: 1.3, borderBottom: dernier ? 0 : '1px solid var(--ch-filet)' }),
   date: { flex: 'none', width: 64, fontSize: 12, lineHeight: 1.3, color: 'var(--ch-texte-3)', paddingTop: 2 },
   detail: (genre) => ({ display: 'block', marginTop: 2, fontSize: 13, color: genre === 'message_client' ? 'var(--ch-or-texte)' : 'var(--ch-texte-2)' }),
-  vignettes: { display: 'flex', gap: 6, marginTop: 6 },
-  vignette: { width: 56, height: 56, objectFit: 'cover', borderRadius: 8, background: 'var(--ch-surface-2)' },
+  // Maquette : vignettes de 44 px à droite de l'entrée, écart 4 px.
+  vignettes: { flex: 'none', display: 'flex', gap: 4, alignSelf: 'flex-start' },
+  vignette: { width: 44, height: 44, objectFit: 'cover', borderRadius: 8, background: 'var(--ch-surface-2)' },
+  depot: { margin: '6px 0 0', fontSize: 13, color: 'var(--ch-texte-2)' },
   vide: { margin: '16px 0', fontSize: 14, color: 'var(--ch-texte-2)' },
   erreur: { margin: '0 0 16px', fontSize: 13, color: 'var(--ch-refus-texte)' },
   suite: { margin: '12px 0 16px', minHeight: 'var(--ch-cible)', padding: '0 14px', border: 0, borderRadius: 11, background: 'var(--ch-surface-2)', color: 'var(--ch-texte-2)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
@@ -72,9 +74,27 @@ function Puce({ code, libelle, nombre, couleur, filtre, onFiltre, onPastille }) 
   )
 }
 
-export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onPastille, onVoirPlus }) {
+export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus }) {
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
+  const [survol, setSurvol] = useState(false)
+  const [depot, setDepot] = useState(null)
+
+  // Geste de dépôt de la maquette (« ou glisser une photo ou un document ici ») :
+  // l'appelant envoie les fichiers au chantier ; l'état est dit en clair.
+  const deposer = async (ev) => {
+    ev.preventDefault()
+    setSurvol(false)
+    const fichiers = [...(ev.dataTransfer?.files || [])]
+    if (!fichiers.length) return
+    setDepot(fichiers.length > 1 ? `Envoi de ${fichiers.length} fichiers…` : 'Envoi du fichier…')
+    try {
+      await onDeposer(fichiers)
+      setDepot(fichiers.length > 1 ? `${fichiers.length} fichiers ajoutés au chantier.` : 'Fichier ajouté au chantier.')
+    } catch {
+      setDepot('Le fichier n’a pas pu être ajouté. Vérifiez la connexion puis réessayez.')
+    }
+  }
   const [suiteEnCours, setSuiteEnCours] = useState(false)
   const [erreurSuite, setErreurSuite] = useState(null)
   const compteurs = fil?.compteurs || {}
@@ -128,12 +148,18 @@ export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onP
         </Puces>
       </div>
       {onNoter ? (
-        <form noValidate onSubmit={noter} style={styles.note}>
-          <input aria-label="Écrire une note sur ce chantier" placeholder="Écrire une note…" style={styles.champ}
+        <form noValidate onSubmit={noter} style={styles.note} className="ch-fil__note"
+              data-survol={onDeposer && survol ? 'oui' : undefined}
+              onDragOver={onDeposer ? (ev) => { ev.preventDefault(); setSurvol(true) } : undefined}
+              onDragLeave={onDeposer ? () => setSurvol(false) : undefined}
+              onDrop={onDeposer ? deposer : undefined}>
+          <input aria-label="Écrire une note sur ce chantier" style={styles.champ}
+                 placeholder={onDeposer ? 'Écrire une note, ou glisser une photo ou un document ici' : 'Écrire une note…'}
                  value={texte} onChange={(e) => setTexte(e.target.value)} />
           <button type="submit" className="ch-fil__noter" style={styles.noter} disabled={envoi || !texte.trim()}>Noter</button>
         </form>
       ) : null}
+      {depot ? <p role="status" style={styles.depot}>{depot}</p> : null}
       {entrees.length === 0 ? (
         <p style={styles.vide}>{filtre && genres ? 'Rien de ce genre dans le fil pour l’instant.' : 'Rien dans le fil pour l’instant : les notes, le matériel, les paiements et les visites s’y inscriront.'}</p>
       ) : (
@@ -147,14 +173,14 @@ export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onP
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontWeight: 600 }}>{e.titre}</span>
                   {ligne ? <span style={styles.detail(e.genre)}>{ligne}</span> : null}
-                  {Array.isArray(e.vignettes) && e.vignettes.length > 0 ? (
-                    <span style={styles.vignettes}>
-                      {e.vignettes.slice(0, 4).map((v) => (
-                        <img key={v.id} src={v.url} alt={v.nom || 'Photo du chantier'} loading="lazy" style={styles.vignette} />
-                      ))}
-                    </span>
-                  ) : null}
                 </div>
+                {Array.isArray(e.vignettes) && e.vignettes.length > 0 ? (
+                  <span className="ch-fil__vignettes" style={styles.vignettes}>
+                    {e.vignettes.slice(0, 4).map((v) => (
+                      <img key={v.id} src={v.url} alt={v.nom || 'Photo du chantier'} loading="lazy" style={styles.vignette} />
+                    ))}
+                  </span>
+                ) : null}
               </li>
             )
           })}
