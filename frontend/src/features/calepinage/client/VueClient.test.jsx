@@ -1254,6 +1254,20 @@ describe('Vue client — « Envoyer le lien » selon le droit (D-ACAL-106)', () 
   })
 })
 
+describe('ACAL1837 — la mention des montants sans kWh servi', () => {
+  it('sans tuile de production, des panneaux et des kWc seuls disent quand même que les montants figurent dans le devis', async () => {
+    const { TuilesClient } = await import('./partiesClient')
+    render(<TuilesClient tuiles={[{ cle: 'panneaux', valeur: '12', libelle: 'panneaux' }, { cle: 'kwc', valeur: '6,60', libelle: 'kWc de puissance' }]} ville="" />)
+    expect(screen.getByTestId('client-mention-montants')).toHaveTextContent('Les montants figurent dans le devis.')
+  })
+  it('avec une production servie, la mention existante reste seule (jamais deux fois la phrase)', async () => {
+    const { TuilesClient } = await import('./partiesClient')
+    render(<TuilesClient tuiles={[{ cle: 'kwh', valeur: '9 000', libelle: 'kWh la première année', nature: 'simulation' }]} ville="" />)
+    expect(screen.queryByTestId('client-mention-montants')).toBeNull()
+    expect(screen.getAllByText(/Les montants figurent dans le devis/)).toHaveLength(1)
+  })
+})
+
 /* R5D-N1 — téléphone en PAYSAGE (844 × 390) : deux colonnes, la scène à gauche, la feuille défilante à droite. Les règles du bloc
    (orientation: landscape) sont lues dans la feuille et appliquées par `matches` (jsdom ne lit pas les requêtes de média). */
 describe('R5D-N1 — vue client en paysage court', () => {

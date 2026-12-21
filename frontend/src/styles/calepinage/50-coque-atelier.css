@@ -785,6 +785,16 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-client-soleil-lecture[aria-pressed='true'] { background: var(--primary); color: var(--primary-foreground); }
 .cal-coque .cal-client-soleil-curseur { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .cal-coque .cal-client-soleil-quand { font-size: 0.875rem; font-weight: 600; line-height: 1.25; }
+/* ACAL1838 — au bureau (la piste porte ses repères) : le bloc piste + repères a la hauteur de la maquette Presentation (50 px,
+   centré dans la barre de 76) ; piste de 6 px à 18 px de son haut (centre du bouton de 24 px à 21 px), repères à 34 px. Avant :
+   un bloc de 31 px (piste + marge + repères) dont la piste montait de 23 px par rapport à la maquette. */
+.cal-coque .cal-client-soleil .cal-client-soleil-piste:has(> .cal-client-soleil-reperes) { height: 50px; align-self: center; }
+.cal-coque .cal-client-soleil .cal-client-soleil-piste:has(> .cal-client-soleil-reperes) > .cal-pan-heure {
+  position: absolute; left: 0; top: -1px; margin: 0;
+}
+.cal-coque .cal-client-soleil .cal-client-soleil-piste:has(> .cal-client-soleil-reperes) > .cal-client-soleil-reperes {
+  position: absolute; left: 0; right: 0; top: 34px; margin-top: 0;
+}
 /* H6 — le curseur d'heure de la maquette (piste 6 px or, bouton 18 px liseré) : celui de l'étape Panneaux (`.cal-pan-heure`). */
 .cal-coque .cal-client-soleil .cal-segmente > button { height: 44px; padding: 0 10px; }
 
