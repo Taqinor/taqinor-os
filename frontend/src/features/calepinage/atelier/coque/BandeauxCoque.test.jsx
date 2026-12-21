@@ -888,7 +888,7 @@ describe('Lot 49 — feuille 56 : les pièces prennent leur rang, les pièces re
   })
 })
 
-/* Lot 49 — bandeau « Brouillon d'un autre poste » au téléphone (ToitureDesign.jsx, classes seules ; il est rendu DANS le
+/* Lot 49 — bandeau « Brouillon non enregistré du … » au téléphone (ToitureDesign.jsx, classes seules ; il est rendu DANS le
    bandeau d'alertes de la coque) : le titre se lit EN ENTIER (il passe à la ligne, jamais de points de suspension) et les
    boutons restent dans l'écran. CI 50498196658 (ACAL1824) : les règles du bandeau d'alertes (une ligne, colonne au
    téléphone, scène courte) l'emportaient sur celles du lot 49 ; la rangée des actions partait en seconde colonne
@@ -904,7 +904,7 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     }
     document.body.innerHTML = `<div class="cal-coque" data-pl="1" data-scene-courte="1"><div class="cal-coque-alertes" data-deplie="0">
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau" data-testid="cal-brouillon-bandeau">
-      <p class="cal-brouillon-titre">Brouillon d’un autre poste</p><p data-testid="cal-brouillon-detail" role="status">Un brouillon…</p>
+      <p class="cal-brouillon-titre">Brouillon non enregistré du 05/12/2026 à 14:10</p><p data-testid="cal-brouillon-detail" role="status">Un brouillon…</p>
       <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
       <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon du 19/12/2026 à 10:42</button>
       <button class="cal-brouillon-bouton">Effacer ce brouillon</button></div></div></div></div></div>`

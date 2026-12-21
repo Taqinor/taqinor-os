@@ -363,8 +363,8 @@ etape('PA2.5-ACAL393-ACAL394-ACAL419-ACAL408-rail-guide', ['ACAL393', 'ACAL394',
       const liste = ligne.split(' : ')[1].split('.')[0].split(',').map((s) => s.trim())
       expect(new Set(liste), `guide étape ${n} = onglets à l’écran (expert)`).toEqual(new Set(tous[cle]))
     }
-    expect(section, 'le guide dit la simulation automatique et le brouillon d’un autre poste')
-      .toMatch(/Brouillon d'un autre poste/)
+    expect(section, 'le guide dit la simulation automatique et le brouillon non enregistré')
+      .toMatch(/Brouillon non enregistré du/)
 
     await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Guidé' }).click()
     await page.reload()
@@ -410,7 +410,7 @@ etape('PA2.5-ACAL407-ACAL409-adresses-onglets', ['ACAL407', 'ACAL409'], async ({
 // ════════════════════════════════════════════════════════════════════════════
 // ACAL399 + ACAL400 — PA2.5 : en haut de la page, le bouton d'enregistrement se voit ; une modification ⇒
 // « Modifications non enregistrées » et un brouillon SERVEUR ; un AUTRE navigateur (même compte, stockage vide) voit
-// le bandeau « Brouillon d'un autre poste » ; enregistrer ⇒ « Enregistré à HH:MM ».
+// le bandeau « Brouillon non enregistré du <date> à <heure> » ; enregistrer ⇒ « Enregistré à HH:MM ».
 // ════════════════════════════════════════════════════════════════════════════
 etape('PA2.5-ACAL399-ACAL400-barre-brouillon', ['ACAL399', 'ACAL400'], async ({ page, context, suivi, testInfo }) => {
   refusSimulationAutoAttendu(suivi)
@@ -441,7 +441,7 @@ etape('PA2.5-ACAL399-ACAL400-barre-brouillon', ['ACAL399', 'ACAL400'], async ({ 
     await p2.goto(`/calepinage/${cal.id}`)
     const bandeau = p2.getByTestId('cal-brouillon-bandeau')
     await expect(bandeau, 'bandeau de reprise dans l’autre navigateur').toBeVisible({ timeout: 240_000 })
-    await expect(bandeau).toContainText('Brouillon d’un autre poste')
+    await expect(bandeau).toContainText('Brouillon non enregistré du')
     await expect(p2.getByTestId('cal-brouillon-reprendre')).toBeVisible()
     await autre.close()
     autre = null
