@@ -90,6 +90,23 @@
   --cal-rayon-panneau: 20px;
   --cal-rayon-carte: 22px;
   --cal-carte-fond: rgb(238 241 248); /* ACAL1977 — fond neutre de la carte sans imagerie */
+  /* « Montrer au client » — le décor de la maquette TelephoneClient (client/DecorClient.jsx) : ciel, soleil et halo, collines, arbres. */
+  --cal-ciel-haut: rgb(156 195 228);
+  --cal-ciel-milieu: rgb(217 232 241);
+  --cal-ciel-bas: rgb(244 234 210);
+  --cal-soleil-coeur: rgb(255 246 214);
+  --cal-soleil-corps: rgb(248 215 113);
+  --cal-soleil-halo: rgba(243, 199, 85, 0.45);
+  --cal-soleil-halo-fin: rgba(243, 199, 85, 0);
+  --cal-soleil-disque: rgb(251 227 143);
+  --cal-colline: rgb(213 224 189);
+  --cal-sol-haut: rgb(196 211 164);
+  --cal-sol-bas: rgb(159 179 127);
+  --cal-arbre-clair: rgb(143 174 108);
+  --cal-arbre-moyen: rgb(95 128 72);
+  --cal-arbre-sombre: rgb(68 96 58);
+  --cal-tronc: rgb(123 91 64);
+  --cal-ombre-arbre: rgba(42, 58, 34, 0.28);
   /* ACAL1941 — Archivo EN TÊTE des titres et des boutons d'option : la pile globale --font-display met « Noto Sans
      Arabic » d'abord (NTI18N7) ; ici l'arabe reste servi par Noto, en repli glyphe par glyphe. */
   --cal-police-titre: 'Archivo', 'Noto Sans Arabic', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
@@ -106,6 +123,23 @@
 .dark .cal-reglages {
   --cal-papier: rgb(10 15 42);
   --cal-carte-fond: rgb(10 15 42);
+  /* Le décor du soir (même vue client, thème sombre) : ciel nuit bleu, soleil adouci, collines et arbres assombris. */
+  --cal-ciel-haut: rgb(14 22 58);
+  --cal-ciel-milieu: rgb(30 42 92);
+  --cal-ciel-bas: rgb(62 60 96);
+  --cal-soleil-coeur: rgb(250 236 190);
+  --cal-soleil-corps: rgb(226 190 100);
+  --cal-soleil-halo: rgba(226, 181, 74, 0.3);
+  --cal-soleil-halo-fin: rgba(226, 181, 74, 0);
+  --cal-soleil-disque: rgb(232 206 128);
+  --cal-colline: rgb(34 58 66);
+  --cal-sol-haut: rgb(32 60 62);
+  --cal-sol-bas: rgb(20 40 48);
+  --cal-arbre-clair: rgb(62 96 78);
+  --cal-arbre-moyen: rgb(44 74 62);
+  --cal-arbre-sombre: rgb(30 54 48);
+  --cal-tronc: rgb(70 56 52);
+  --cal-ombre-arbre: rgba(4, 8, 20, 0.4);
   --cal-surface: rgb(18 26 63);
   --cal-surface-2: rgb(26 35 80);
   --cal-flottante: rgba(12, 19, 53, 0.82);

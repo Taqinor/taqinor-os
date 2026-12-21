@@ -6,6 +6,7 @@ import { jourMois } from '../atelier/coque/etapes/panneaux/formats'
 import { AttenteScene, AvisEchec3D, AvisMoteurEchec, PastilleAttente, PiedClient, PlanDessus, PuceProjet, TuilesClient, IconeTourner } from './partiesClient'
 import { instantSoleilChoisi, useBureau } from './vueClient.helpers'
 import { useHorsVueClientInerte } from './inerteHorsClient'
+import DecorClient from './DecorClient'
 
 /* ============================================================================
    « MONTRER AU CLIENT » — L'HABILLAGE DE L'ATELIER EN MODE PRÉSENTATION
@@ -51,12 +52,6 @@ function margesClient(doc = document) {
 const cadrageClient = (bureau) => ({
   zoomMax: 22, part: bureau ? 0.62 : 0.8, cielPx: bureau ? 190 : 0, get margesPx() { return margesClient() },
 })
-
-/** ACAL1839 — le ciel de la scène : dégradé de la maquette (bleu clair vers transparent), aux jetons du module, sans geste. */
-const CIEL_CLIENT = {
-  position: 'absolute', insetInline: 0, top: 0, height: '34%', pointerEvents: 'none',
-  background: 'linear-gradient(to bottom, color-mix(in srgb, var(--cal-lien) 30%, var(--cal-surface)), color-mix(in srgb, var(--cal-lien) 10%, transparent) 60%, transparent)',
-}
 
 const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', libelle: 'Été' }]
 
@@ -175,10 +170,11 @@ export default function HabillageClient({
   const { tuiles } = donnees
   return (
     <>
+      {/* Le décor (ciel dégradé, soleil et halo, collines, arbres — maquette TelephoneClient) DERRIÈRE la carte 3D, qui est
+          transparente en présentation : posé dans la scène même (parent du nœud des pièces), à z-index -1. */}
+      {noeudScene && createPortal(<DecorClient />, noeudScene.parentElement ?? noeudScene)}
       {noeudScene && createPortal(
         <>
-          {/* ACAL1839 — le ciel dégradé au-dessus de la maison (la carte, en vue inclinée, n'atteint pas l'horizon). */}
-          {pret && <div aria-hidden="true" data-testid="client-ciel" style={CIEL_CLIENT} />}
           {!pret && (
             <div className="cal-client-repli" data-testid="client-repli-2d">
               {/* ACAL1837 — l'attente est présentable (ciel, silhouette) ; le plan dessus ne sert qu'à l'échec de la 3D. */}

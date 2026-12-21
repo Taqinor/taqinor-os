@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useCallback, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ContextePresentation } from '../atelier/coque/contexteCoque'
+import DecorClient from './DecorClient'
 import HabillageClient from './HabillageClient'
 import { AttenteScene, AvisEchec3D, AvisMoteurEchec, IconeTourner, PastilleAttente, PiedClient, PlanDessus, PuceProjet, TuilesClient } from './partiesClient'
 import { useBureau, useDonneesClient, webglDisponible } from './vueClient.helpers'
@@ -33,6 +34,7 @@ function VueClient2D({ id, donnees: d, etat, onReessayer = null }) {
   return (
     <div className="cal-tel" data-testid="cal-vue-client">
       <div className="cal-client-scene" data-testid="client-scene">
+        <DecorClient />
         {/* ACAL1837 — l'attente de la 3D : un ciel et une silhouette, jamais le plan technique brut. */}
         {etat === 'attente' ? <AttenteScene /> : d.plan ? <PlanDessus plan={d.plan} /> : (
           <p className="cal-client-vide" data-testid="client-sans-toit">
