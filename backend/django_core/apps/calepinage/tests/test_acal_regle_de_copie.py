@@ -1341,3 +1341,83 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self._copie(self.p4)
         self.assertEqual(self._un_onduleur_partout(), (self.p4.nom, [4.0], [self.p4.nom]))
         self.assertEqual(self._onduleurs_du_devis(), [self.p4.nom])
+
+
+class CopieVersUnLeadSansRepereTest(BaseApiCalepinage):
+    """ACAL1253 (lot 69) — chemin RÉEL et SANS DOUBLURE du jugement : vrais produits à fiche, seuil bas de 1,00
+    RANGÉ dans les réglages de la société (aucun patch de ``parametres_societe``), pose 6 × 710 W enregistrée,
+    onduleur de 4,14 kW désigné sur l'original (ratio DC/AC 4,26 / 4,14 = 1,03), ``POST dupliquer`` vers un lead
+    SANS repère toit. Seuls le lancement de la simulation de production et la file Celery de ``_generer`` (la
+    fabrique du lot 49) restent coupés : ni la conception, ni le juge de l'onduleur, ni le matériel ne le sont.
+
+    Deux issues, jamais une troisième : la copie GARDE l'onduleur (aperçu, entrée et devis le nomment, aucun 409
+    « pose incomplète »), ou la copie est REFUSÉE avec la phrase claire du lead sans repère. Mutant : la copie
+    perd l'onduleur (ratio 0,71 / 0,23 sous le seuil, puis 409) ⇒ rouge."""
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        from apps.calepinage.models import ParametresCalepinage
+
+        from . import test_api_generer_devis as l49
+        from .test_acal_cible_lead import ranger_conception
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        modele = l49.AvertissementsDuDevisFinalTest
+        for nom in ('_produit', '_onduleur', '_poser', '_generer'):
+            setattr(self, nom, getattr(modele, nom).__get__(self))
+        ParametresCalepinage.objects.create(company=self.company, electrique_societe={
+            'seuil_bas_dc_ac': {'valeur': 1.0, 'source': 'réglages de la société'}})
+        self.p710 = self._produit('Panneau Canadien Solar 710W', 'P710', '1500', type_fiche='module', **{
+            cle: Decimal(v) for cle, v in (('noct_c', '45.0'), ('temp_coeff_voc_pct_c', '-0.270'),
+                                           ('temp_coeff_pmax_pct_c', '-0.350'), ('pmax_wc', '710.00'),
+                                           ('voc_v', '48.30'), ('vmp_v', '40.40'), ('isc_a', '18.59'),
+                                           ('imp_a', '17.59'))})
+        self.o103 = self._onduleur('Onduleur réseau Ratio 4,14kW Monophasé', 'R414', ond_ac_kw=Decimal('4.14'))
+        Lead.objects.filter(pk=self.lead.pk).update(roof_point=dict(CASA))
+        for lead in (self.lead, self.lead_2):  # le lead cible n'a NI point de toit NI GPS
+            Lead.objects.filter(pk=lead.pk).update(taille_souhaitee_kwc=Decimal('4'),
+                                                   type_installation='residentiel')
+            ranger_conception(lead=lead, nb=6)
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Original')
+        self._poser({'onduleur_produit': self.o103.pk, 'nombre_onduleurs': 1})
+        self.original = Calepinage.objects.get(pk=self.calepinage.pk)
+
+    def _dupliquer(self):
+        return self.api.post('/api/django/calepinage/calepinages/%s/dupliquer/' % self.original.pk,
+                             {'lead': self.lead_2.pk}, format='json')
+
+    def test_copie_sans_repere_garde_l_onduleur_de_l_original_jusqu_au_devis(self):
+        from apps.calepinage.services.variantes import CLE_ONDULEUR_NON_REPRIS, CLE_ONDULEUR_REPRIS
+
+        reponse = self._dupliquer()
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.calepinage = Calepinage.objects.get(pk=reponse.data['calepinage'])
+        self.assertEqual(self.calepinage.lead_id, self.lead_2.pk)
+        self.assertEqual(self.calepinage.resultat[CLE_ONDULEUR_REPRIS],
+                         {'calepinage': self.original.pk, 'onduleur_produit': self.o103.pk})
+        self.assertNotIn(CLE_ONDULEUR_NON_REPRIS, self.calepinage.resultat)
+        self.assertEqual(self.calepinage.resultat['entree_electrique']['onduleur_produit'], self.o103.pk)
+        apercu = self.api.get('/api/django/calepinage/calepinages/%s/apercu-devis/' % self.calepinage.pk)
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        self.assertEqual([(o['onduleur'], o.get('onduleur_note')) for o in apercu.data['options']],
+                         [(self.o103.nom, None)])
+        _reponse, devis = self._generer()  # 201 exigé : jamais le 409 « pose incomplète »
+        self.assertEqual(sorted({li.designation for li in devis.lignes.all()
+                                 if str(li.role_devis or '').startswith('onduleur_') and int(li.quantite or 0)}),
+                         [self.o103.nom])
+
+    def test_original_epingle_vers_un_lead_sans_repere_est_refuse_en_clair(self):
+        from apps.calepinage.services.variantes import MESSAGE_CIBLE_SANS_REPERE
+
+        Calepinage.objects.filter(pk=self.original.pk).update(
+            roof_layout=dict(self.original.roof_layout, pin=dict(CASA)))
+        avant = Calepinage.objects.filter(lead_id=self.lead_2.pk).count()
+        reponse = self._dupliquer()
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn(MESSAGE_CIBLE_SANS_REPERE, str(reponse.data))
+        self.assertEqual(MESSAGE_CIBLE_SANS_REPERE,
+                         "Le lead n'a pas de repère toit (GPS ou point de toit) : placez-le d'abord")
+        self.assertEqual(Calepinage.objects.filter(lead_id=self.lead_2.pk).count(), avant)

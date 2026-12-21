@@ -2,7 +2,7 @@
 production changerait, à montrer AVANT toute construction. Une ligne CSV par devis touché :
 
     devis,reference,statut,date_envoi,cas,option,valeur_actuelle_kwh,valeur_future_kwh,
-    ecart_kwh,ecart_pct,effet_economies,motif
+    ecart_kwh,ecart_pct,effet_economies,motif,kwc_actuel,kwc_juste,ecart_prix_ttc
 
 (A) « Deux productions vues par le client (pertes de la société incomplètes) : on garde celle du
 rapport d'étude partout, le devis la reprend. »
@@ -28,6 +28,20 @@ ne simule plus de son côté. »
   cette simulation n'est pas à jour : la lancer écrirait ;
 * listé quand le devis a une option « avec » et que les deux onduleurs diffèrent.
 
+(C) Câbles d'un devis resynchronisé depuis un calepinage à plusieurs surfaces (toit + sol) : la
+resynchronisation (``ventes/domain/resynchronisation.py``, lecture du kWc) dimensionne les câbles DC
+et de terre sur le kWc du TOIT seul (``result.kwc`` racine, sinon le kWc des pans), quand la création
+du devis lit le kWc INSTALLÉ (``geometrie.lire_layout`` : pans + surfaces au sol pavées).
+
+* ``kwc_actuel`` : ce que la resynchronisation lit (``result.kwc`` racine du document du devis, sinon
+  le kWc des pans seuls) ;
+* ``kwc_juste`` : le kWc installé lu par ``ventes.selectors_calepinage.kwc_lu_du_layout`` (vide, motif
+  dit, quand une surface pavée n'a pas de puissance module : aucun kWc inventé) ;
+* ``ecart_prix_ttc`` reste VIDE, motif dit : aucune fonction existante ne chiffre ce devis corrigé
+  sans écrire (``ventes.services.apercu_de_resynchronisation`` joue la synchro en base puis l'annule,
+  et ne recalcule les câbles que si le nombre de panneaux change) ;
+* listé quand le document porte des surfaces de pose hors toit et que les deux kWc diffèrent.
+
 Rien n'est écrit : toute requête d'écriture est REFUSÉE pendant la lecture et le devis concerné est
 listé avec ce motif ; aucune tâche n'est lancée, aucun rendu n'est rangé. Aucun nom de client dans
 la sortie. Un devis en erreur est listé avec son motif, la commande continue.
@@ -47,11 +61,18 @@ from django.db import connection
 from django.utils.timezone import localtime
 
 COLONNES = ('devis', 'reference', 'statut', 'date_envoi', 'cas', 'option', 'valeur_actuelle_kwh',
-            'valeur_future_kwh', 'ecart_kwh', 'ecart_pct', 'effet_economies', 'motif')
+            'valeur_future_kwh', 'ecart_kwh', 'ecart_pct', 'effet_economies', 'motif',
+            'kwc_actuel', 'kwc_juste', 'ecart_prix_ttc')
 _ECRITURES = ('INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'COPY')
 MOTIF_ECRITURE_REFUSEE = 'écriture en base refusée pendant la lecture (%s)'
 MOTIF_B_NON_SIMULE = ("simulation de la pose à refaire avec l'onduleur que lit le calepinage, non lancée "
                       '(lecture seule)')
+MOTIF_C = ("câbles DC et de terre dimensionnés à la resynchronisation sur le kWc du toit seul, surfaces "
+           "au sol non comptées ; l'onduleur proposé et le complément de kit lisent aussi ce kWc ; un devis "
+           "créé depuis le calepinage et jamais resynchronisé a déjà les bonnes lignes")
+MOTIF_C_SANS_PRIX = ("écart de prix TTC non calculé : aucune fonction ne chiffre le devis corrigé sans "
+                     "écrire en base")
+MOTIF_C_KWC_INCONNU = "kWc installé inconnu : une surface au sol pavée n'a pas de puissance module"
 
 
 class EcritureRefusee(Exception):
@@ -99,13 +120,38 @@ def _onduleur_lu_par_le_calepinage(calepinage):
     return (lu.get('produits') or {}).get('onduleur')
 
 
+def _kwc(valeur):
+    return round(float(valeur), 3) + 0.0 if isinstance(valeur, (Real, str)) and str(valeur).strip() else None
+
+
+def ligne_c(entete, layout):
+    """(C) La ligne du devis dont le document ``layout`` porte des surfaces hors toit et dont le kWc
+    lu par la resynchronisation diffère du kWc installé ; ``None`` sinon. Pure : aucune requête."""
+    from apps.ventes.selectors_calepinage import kwc_lu_du_layout
+
+    if not isinstance(layout, dict) or not layout.get('poseSurfaces'):
+        return None
+    try:
+        racine = _kwc((layout.get('result') or {}).get('kwc'))
+    except (TypeError, ValueError, AttributeError):
+        racine = None
+    actuel = racine or _kwc(kwc_lu_du_layout(dict(layout, poseSurfaces=[]))) or None
+    juste = _kwc(kwc_lu_du_layout(layout)) or None
+    if actuel == juste:
+        return None
+    motif = '; '.join(m for m in (MOTIF_C, MOTIF_C_SANS_PRIX, '' if juste else MOTIF_C_KWC_INCONNU) if m)
+    return dict(entete, cas='C', valeur_actuelle_kwh='', valeur_future_kwh='', ecart_kwh='', ecart_pct='',
+                effet_economies='', kwc_actuel=_cellule(actuel), kwc_juste=_cellule(juste), ecart_prix_ttc='',
+                motif=motif)
+
+
 def lignes_du_devis(devis_id, calepinage):
-    """Les lignes (A, B) du devis ``devis_id`` porté par ``calepinage`` ; ``[]`` s'il n'est pas touché."""
+    """Les lignes (A, B, C) du devis ``devis_id`` porté par ``calepinage`` ; ``[]`` s'il n'est pas touché."""
     from apps.calepinage.selectors_devis import productible_pose_servi
     from apps.calepinage.services.rapport.production import _meme_chiffre
     from apps.ventes.coherence.registre import TOLERANCES
     from apps.ventes.selectors import devis_et_onduleur_du_moteur
-    from apps.ventes.selectors_calepinage import conception_retenue_du_devis_id
+    from apps.ventes.selectors_calepinage import conception_retenue_du_devis_id, devis_lu_par_pk
 
     company = calepinage.company
     devis = devis_et_onduleur_du_moteur(devis_id, company)
@@ -132,12 +178,18 @@ def lignes_du_devis(devis_id, calepinage):
             if not a_jour:
                 motif = '%s ; %s' % (motif, servi.get('motif') or MOTIF_B_NON_SIMULE)
             lignes.append(_ligne(entete, 'B', actuelle, p50 if a_jour else None, motif))
+    lu = devis_lu_par_pk(devis_id)
+    if lu is not None and lu.company_id == company.pk:
+        c = ligne_c(entete, lu.roof_layout)
+        if c is not None:
+            lignes.append(c)
     return lignes
 
 
 class Command(BaseCommand):
     help = ('Lot 69 — liste en CSV (lecture seule) les devis dont la production changerait avec les '
-            'décisions A et B du 21/12/2026.')
+            'décisions A et B du 21/12/2026, et (C) les devis resynchronisés dont les câbles ont été '
+            'dimensionnés sur le kWc du toit seul.')
 
     def add_arguments(self, parser):
         parser.add_argument('--company-id', type=int, required=True, help='Identifiant de la société.')

@@ -742,3 +742,49 @@ class PariteLead1742Test(BaseMateriel):
             with self.subTest(cas=cas):
                 _lu, ratio, _texte = self._lu(devis)
                 self.assertEqual(ratio['etat'], 'ok', ratio)
+
+
+class ListeDesDevisCasCTest(SimpleTestCase):
+    """Lot 69 (cas C) — ``lister_devis_deux_productions.ligne_c`` liste le devis dont le document porte un
+    champ au sol : le kWc lu par la resynchronisation (toit seul, 6,6) et le kWc installé lu par
+    ``geometrie.lire_layout`` (toit + sol, 16,5) ; l'écart de prix TTC reste vide, motif dit. Un document toit
+    seul n'est pas listé. Pur : aucune base, rien de doublé."""
+
+    TOIT_ET_SOL = {
+        'scenario': 'reseau', 'panelWatt': 550,
+        'zones': [{'id': 'z1', 'label': 'Pan sud',
+                   'geometry': {'count': 12, 'kwc': 6.6, 'azimuthDeg': 180, 'tiltDeg': 30}}],
+        'result': {'panels': 12, 'kwc': 6.6},
+        'poseSurfaces': [{'id': 'TERRAIN', 'kind': 'sol', 'label': 'Champ au sol', 'moduleWc': 550,
+                          'rowAzimuthDeg': 180, 'tiltDeg': 25, 'engine': {'modules': 18}}],
+    }
+
+    def test_toit_et_sol_liste_les_deux_kwc_sans_prix_invente(self):
+        from apps.calepinage.management.commands.lister_devis_deux_productions import (
+            COLONNES, MOTIF_C_SANS_PRIX, ligne_c,
+        )
+
+        ligne = ligne_c({'devis': 7, 'reference': 'DEV-7'}, copy.deepcopy(self.TOIT_ET_SOL))
+        self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste'], ligne['ecart_prix_ttc']),
+                         ('C', 6.6, 16.5, ''))
+        self.assertIn(MOTIF_C_SANS_PRIX, ligne['motif'])
+        self.assertTrue(set(ligne) <= set(COLONNES), set(ligne) - set(COLONNES))
+
+    def test_toit_seul_ou_surfaces_vides_non_liste(self):
+        from apps.calepinage.management.commands.lister_devis_deux_productions import ligne_c
+
+        toit_seul = {cle: v for cle, v in self.TOIT_ET_SOL.items() if cle != 'poseSurfaces'}
+        self.assertIsNone(ligne_c({'devis': 7}, toit_seul))
+        self.assertIsNone(ligne_c({'devis': 7}, dict(toit_seul, poseSurfaces=[])))
+        self.assertIsNone(ligne_c({'devis': 7}, None))
+
+    def test_surface_au_sol_sans_puissance_module_kwc_juste_vide(self):
+        from apps.calepinage.management.commands.lister_devis_deux_productions import (
+            MOTIF_C_KWC_INCONNU, ligne_c,
+        )
+
+        layout = copy.deepcopy(self.TOIT_ET_SOL)
+        del layout['poseSurfaces'][0]['moduleWc']
+        ligne = ligne_c({'devis': 7}, layout)
+        self.assertEqual((ligne['kwc_actuel'], ligne['kwc_juste']), (6.6, ''))
+        self.assertIn(MOTIF_C_KWC_INCONNU, ligne['motif'])
