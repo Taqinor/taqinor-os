@@ -636,3 +636,32 @@ describe('CalepinageNouveau — une seule porte et « Ouvrir l’existant » (AC
     expect(mocks.navigate).toHaveBeenCalledWith(`/calepinage/${CONFLIT.calepinage_existant}`)
   })
 })
+
+describe('CalepinageNouveau — carte « déjà un calepinage » et pied d’action (lot 70)', () => {
+  const LISTE = exempleContrat('calepinage', 'calepinage_liste')
+
+  it('la carte « déjà un calepinage » est JUSTE SOUS le champ du lead, avant le nom et les listes facultatives, et le pied d’action est le dernier bloc', async () => {
+    mocks.list.mockResolvedValue({ data: LISTE })
+    rendre()
+    await choisirDansCombobox('Lead rattaché au calepinage', 'Lead d’essai')
+    const carte = await screen.findByTestId('cal-nouveau-existant')
+    const champLead = document.getElementById('cal-nouveau-lead')
+    const suit = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(suit(champLead, carte)).toBe(true)
+    expect(suit(carte, screen.getByLabelText(/Nom du calepinage/))).toBe(true)
+    expect(suit(carte, screen.getByLabelText(/Partir d’un modèle/))).toBe(true)
+    const pied = screen.getByTestId('cal-nouveau-actions')
+    expect(suit(screen.getByLabelText(/Jeu de réglages société/), pied)).toBe(true)
+    expect(pied.lastElementChild).toBe(screen.getByRole('button', { name: 'Annuler' }))
+    // « Ouvrir l’existant » est dans le pied (collé en bas sur téléphone), la carte ne porte que le message.
+    expect(pied).toContainElement(screen.getByRole('button', { name: /Ouvrir l’existant/ }))
+    expect(carte.querySelector('button')).toBeNull()
+  })
+
+  it('sans calepinage existant : ni carte, et « Créer le calepinage » est dans le pied d’action', async () => {
+    rendre()
+    await choisirDansCombobox('Lead rattaché au calepinage', 'Lead d’essai')
+    expect(screen.queryByTestId('cal-nouveau-existant')).toBeNull()
+    expect(screen.getByTestId('cal-nouveau-actions')).toContainElement(screen.getByRole('button', { name: /Créer le calepinage/ }))
+  })
+})

@@ -409,6 +409,18 @@ export default function CalepinageNouveau() {
               ) : null}
             </div>
 
+            {/* Lot 70 — le lead choisi a déjà un calepinage : le dire JUSTE SOUS son champ (à toutes les largeurs), pas
+                sous six champs facultatifs. Le bouton « Ouvrir l’existant » vit dans le pied d'action collé en bas (téléphone). */}
+            {existant ? (
+              <Card className="space-y-2 border-border p-3" data-testid="cal-nouveau-existant" role="status">
+                <p className="text-sm">
+                  Ce lead a déjà un calepinage ouvert
+                  {existant.titre ? ` : « ${existant.titre} »` : ''}. Pour une autre
+                  option, ouvrez-le puis créez une variante.
+                </p>
+              </Card>
+            ) : null}
+
             <div className="space-y-1 rounded-md border border-border p-3">
               <div className="flex items-center gap-2 text-sm font-medium">
                 <MapPin size={15} aria-hidden="true" />
@@ -560,20 +572,6 @@ export default function CalepinageNouveau() {
         </p>
       </div>
 
-      {existant && surLead ? (
-        <Card className="space-y-2 border-border p-3" data-testid="cal-nouveau-existant">
-          <p className="text-sm">
-            Ce lead a déjà un calepinage ouvert
-            {existant.titre ? ` : « ${existant.titre} »` : ''}. Pour une autre
-            option, ouvrez-le puis créez une variante.
-          </p>
-          <Button type="button" onClick={() => navigate(`/calepinage/${existant.id}`)}
-            data-testid="cal-nouveau-ouvrir-existant">
-            Ouvrir l’existant
-          </Button>
-        </Card>
-      ) : null}
-
       {retrouve ? (
         <Card className="space-y-2 border-border p-3" data-testid="cal-nouveau-retrouve" role="status">
           <p className="text-sm">
@@ -584,7 +582,15 @@ export default function CalepinageNouveau() {
         </Card>
       ) : null}
 
-      <div className="flex gap-2">
+      {/* Lot 70 — pied d'action : sous 640 px il reste collé au bas de la zone qui défile (règle en fin de
+          56-coque-responsive.css) ; le contenu défile au-dessus sans être masqué. */}
+      <div className="cal-nouveau-actions flex gap-2" data-testid="cal-nouveau-actions">
+        {existant && surLead ? (
+          <Button type="button" onClick={() => navigate(`/calepinage/${existant.id}`)}
+            data-testid="cal-nouveau-ouvrir-existant">
+            Ouvrir l’existant
+          </Button>
+        ) : null}
         {(existant && surLead) || retrouve ? null : (
           <Button type="submit" disabled={envoi}>
             <Plus size={16} aria-hidden="true" />
