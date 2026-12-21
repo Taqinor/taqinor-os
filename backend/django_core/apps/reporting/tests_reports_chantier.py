@@ -279,3 +279,29 @@ class TestChantiersEnRetard(ChantierReportBase):
 
         resp = self.api.get(URL)
         self.assertEqual(resp.data['chantiers_en_retard']['total'], 0)
+
+    def test_regle_unique_fin_prevue(self):
+        """ACHT1992 — le cockpit lit la règle unique du retard (fin de pose
+        prévue, à défaut date de pose) : début passé mais fin à venir ⇒ pas en
+        retard ; fin passée ⇒ en retard, même sans date de pose prévue."""
+        aujourd_hui = date.today()
+        self._installation(
+            statut=Installation.Statut.PLANIFIE,
+            date_pose_prevue=aujourd_hui - timedelta(days=9),
+            date_pose_fin_prevue=aujourd_hui + timedelta(days=3))
+        self.assertEqual(self.api.get(URL).data['chantiers_en_retard']['total'], 0)
+
+        fini = self._installation(
+            statut=Installation.Statut.PLANIFIE,
+            date_pose_prevue=aujourd_hui - timedelta(days=9),
+            date_pose_fin_prevue=aujourd_hui - timedelta(days=1))
+        sans_debut = self._installation(
+            statut=Installation.Statut.SIGNE,
+            date_pose_fin_prevue=aujourd_hui - timedelta(days=4))
+        retard = self.api.get(URL).data['chantiers_en_retard']
+        self.assertEqual(retard['total'], 2)
+        par_id = {i['installation_id']: i for i in retard['items']}
+        self.assertEqual(par_id[fini.id]['jours_retard'], 1)
+        self.assertEqual(par_id[sans_debut.id]['jours_retard'], 4)
+        self.assertEqual(par_id[sans_debut.id]['date_pose_prevue'],
+                         str(aujourd_hui - timedelta(days=4)))

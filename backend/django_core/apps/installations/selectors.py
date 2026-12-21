@@ -3757,3 +3757,25 @@ def chantiers_visibles(user):
     from .models import Installation
     return scoper_chantiers(
         Installation.objects.filter(company=user.company), user)
+
+
+def chantiers_en_retard_qs(company, aujourd_hui):
+    """ACHT1992 — chantiers EN RETARD de ``company`` au jour ``aujourd_hui``,
+    selon la règle unique ``retard_chantier.retard_du_chantier`` traduite en
+    requête : fin prévue (``date_pose_fin_prevue``, à défaut
+    ``date_pose_prevue``) strictement passée, statut canonique avant
+    « Installé », non annulé. Le cockpit (``reporting``) la lit ici au lieu
+    de recopier la règle ; ordre : la plus ancienne fin prévue d'abord."""
+    from django.db.models.functions import Coalesce
+    from .models import Installation
+    ordre = list(Installation.STATUT_ORDER)
+    seuil = ordre.index(Installation.Statut.INSTALLE)
+    avant = [v for v, _ in Installation.Statut.choices
+             if Installation.canonical_statut(v) in ordre
+             and ordre.index(Installation.canonical_statut(v)) < seuil]
+    return (Installation.objects
+            .filter(company=company, annule=False, statut__in=avant)
+            .annotate(fin_prevue_retard=Coalesce('date_pose_fin_prevue',
+                                                 'date_pose_prevue'))
+            .filter(fin_prevue_retard__lt=aujourd_hui)
+            .order_by('fin_prevue_retard', 'pk'))
