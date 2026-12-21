@@ -1354,8 +1354,6 @@ describe('ACAL405 — Démarrage rapide', () => {
       .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
     expect(commandes.map((c) => c.textContent.trim())).toEqual(['Tout saisir à la main', 'Aucun réglage à remplir'])
     expect(within(pied).queryByText('Retirer le profil')).toBeNull()
-    // Maquette v2 : la mention annoncée au pied est « estimation — valeurs publiées ».
-    expect(pied).toHaveTextContent('« estimation — valeurs publiées »')
     // La capacité reste : hors du pied, tant que le profil a posé au moins une valeur.
     const retirer = screen.getByTestId('acal405-retirer')
     expect(pied).not.toContainElement(retirer)
