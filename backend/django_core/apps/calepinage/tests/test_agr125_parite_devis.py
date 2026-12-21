@@ -184,6 +184,11 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         # Relecture L66A (P3) — le bloc « Avec le réservoir » de la comparaison disait encore la phrase nue.
         avec = reservoir['comparaison_reservoir']['avec_reservoir']
         self.assertEqual(avec['motif_bilan'], reservoir['bilan_reservoir']['motif'])
+        # Relecture lot 70 (ACAL815) — la carte « Pompage direct » disait aussi « production non calculée » sans cause.
+        direct = self._calepinage({'hmt_saisie': devis['hmt']['valeur_m'], 'debit_souhaite_m3h': 1,
+                                   'volume_reservoir_m3': 30, 'besoin_m3_jour': 40,
+                                   'heures_demande_h': 2})['comparaison_reservoir']['direct']
+        self.assertIn('aucune variante du champ n’est retenue', direct['motif_bilan'])
 
     def test_corps_hors_schema_refuse_400(self):
         """api-fuzz : un choix texte qui n'est pas une chaîne (``0``) est un
