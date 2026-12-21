@@ -585,9 +585,70 @@ def _signature_meteo_deposee(calepinage):
             'taille': getattr(piece, 'size', None)}
 
 
+#: ACAL447 — les PARTIES de l'empreinte de simulation, dans l'ordre où le motif
+#: les nomme : ``(partie, clés de la charge, libellé dit à l'écran)``. L'en-tête
+#: rangé porte l'empreinte de chaque partie ; une simulation périmée dit alors
+#: CE QUI a changé (« le plan de pose a changé… ») au lieu de « le document ou
+#: un réglage ». Une clé de charge absente d'ici tombe dans :data:`PARTIE_AUTRE`.
+PARTIES_EMPREINTE = (
+    ('pose', ('document', 'azimut_de_face'), 'le plan de pose'),
+    ('materiel', ('materiel', 'niveau_irradiance'), 'le matériel'),
+    ('electrique', ('entree', 'options', 'raccordement'),
+     'les saisies électriques'),
+    ('pertes', ('postes',), 'les pertes saisies'),
+    ('reglages', ('reglages', 'tou_heures'), 'un réglage de la société'),
+    ('site', ('site', 'meteo_fichier'), 'le site ou la météo'),
+    ('consommation', ('facture_lead',), 'la facture du lead'),
+    ('version', ('version_simulation',), 'la version du calcul'),
+)
+PARTIE_AUTRE = ('autre', 'une autre donnée du calcul')
+
+
+def _parties_de_la_charge(charge):
+    """ACAL447 — ``{partie: sha256 hex}`` de chaque partie de la charge."""
+    import hashlib
+
+    rangees = {cle for _partie, cles, _libelle in PARTIES_EMPREINTE
+               for cle in cles}
+    groupes = [(partie, cles) for partie, cles, _libelle in PARTIES_EMPREINTE]
+    groupes.append((PARTIE_AUTRE[0],
+                    tuple(sorted(set(charge) - rangees))))
+    return {partie: hashlib.sha256(_canonique(
+        {cle: charge[cle] for cle in cles if cle in charge})
+        .encode('utf-8')).hexdigest() for partie, cles in groupes}
+
+
+def parties_changees(rangees, actuelles):
+    """ACAL447 — les libellés des parties dont l'empreinte a changé.
+
+    ``rangees`` : les parties de l'en-tête rangé (absentes d'une simulation
+    antérieure à ACAL447 : liste vide, le motif reste alors général).
+    """
+    if not isinstance(rangees, dict) or not rangees \
+            or not isinstance(actuelles, dict):
+        return []
+    libelles = [(partie, libelle)
+                for partie, _cles, libelle in PARTIES_EMPREINTE]
+    libelles.append(PARTIE_AUTRE)
+    return [libelle for partie, libelle in libelles
+            if rangees.get(partie) != actuelles.get(partie)]
+
+
 def empreinte_simulation(calepinage, *, document, donnees, materiel,
                          reglages):
+    """ACAL48 — L'empreinte de SIMULATION : voir :func:`empreinte_et_parties`."""
+    return empreinte_et_parties(calepinage, document=document,
+                                donnees=donnees, materiel=materiel,
+                                reglages=reglages)[0]
+
+
+def empreinte_et_parties(calepinage, *, document, donnees, materiel,
+                         reglages):
     """ACAL48 — L'empreinte de SIMULATION (D-ACAL-21) : SHA-256 hex.
+
+    ACAL447 — rend ``(empreinte, parties)`` : ``parties`` est l'empreinte de
+    chaque partie (:data:`PARTIES_EMPREINTE`), rangée dans l'en-tête pour que
+    le motif d'une simulation périmée nomme ce qui a changé.
 
     = l'empreinte « document » (``services/layout.py::empreinte_document``,
     hors volatils : horizon, ombrage dessiné, environnement, obstacles,
@@ -683,7 +744,8 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     facture_lead = _conso.facture_du_lead_lue(calepinage, document)
     if facture_lead:
         charge['facture_lead'] = facture_lead
-    return hashlib.sha256(_canonique(charge).encode('utf-8')).hexdigest()
+    return (hashlib.sha256(_canonique(charge).encode('utf-8')).hexdigest(),
+            _parties_de_la_charge(charge))
 
 
 def construire_contexte(calepinage, *, entree=None, layout=None,
@@ -830,12 +892,14 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
     # ACAL48 — l'empreinte de SIMULATION (D-ACAL-21), plus l'empreinte
     # d'affectation : c'est elle que l'en-tête porte et que la fraîcheur
     # compare, ici, dans la vue ``simuler/`` et dans ``GET resultat/``.
-    contexte['hash_entree'] = empreinte_simulation(
+    contexte['hash_entree'], parties = empreinte_et_parties(
         calepinage, document=document, donnees=donnees,
         materiel=materiel_resolu, reglages=reglages)
 
     meta = {
         'hash_entree': contexte['hash_entree'],
+        # ACAL447 — l'empreinte de chaque partie, rangée dans l'en-tête.
+        'parties_empreinte': parties,
         # ACAL48 / D-ACAL-8 — les réglages FIGÉS dans l'en-tête du résultat.
         'reglages_utilises': _reglages_utilises(reglages),
         'document': document,
@@ -1755,6 +1819,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     calcule_le = _horodatage(maintenant)
     blocs[CLE_SIMULATION] = {
         'hash_entree': empreinte,
+        # ACAL447 — l'empreinte de chaque partie : une simulation périmée
+        # dit ensuite CE QUI a changé (plan de pose, matériel, site…).
+        'parties': dict(meta.get('parties_empreinte') or {}),
         # ACAL48 — la version du modèle de simulation et les réglages FIGÉS
         # (D-ACAL-8) : le résultat dit avec quoi il a été calculé.
         'version_simulation': VERSION_SIMULATION,
