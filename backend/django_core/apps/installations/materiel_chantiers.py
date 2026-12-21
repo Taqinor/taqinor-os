@@ -26,7 +26,7 @@ from .date_de_pose import dans_les_7_jours, dates_de_pose
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
 )
-from .selectors_lot import manques_avant_pose
+from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
 
 PLAFOND_A_VENIR = 60
 PLAFOND_EN_POSE = 20
@@ -170,18 +170,17 @@ def _a_charger(company, jour, qs_ids):
     return {'jour': jour.isoformat(), 'equipes': equipes}
 
 
-def _en_pose(inst, interv, today, equipe):
+def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose):
+    """Lot 2, cohérence 7 — « jour N sur M » = ``selectors_lot.jour_sur_total``
+    (LA règle) sur la pose du jour ; ``None`` sans pose datée aujourd'hui."""
     series = pct = None
     if interv is not None:
         s = serials_attendus_intervention(interv)
         if s['nb_attendus']:
             series = {'releves': s['nb_releves'], 'attendues': s['nb_attendus']}
             pct = int(round(100 * s['nb_releves'] / s['nb_attendus']))
-    debut, fin = inst.date_pose_prevue, inst.date_pose_fin_prevue
-    jour = total = None
-    if debut and fin and fin >= debut:
-        jour = min(max((today - debut).days + 1, 1), (fin - debut).days + 1)
-        total = (fin - debut).days + 1
+    rang = jour_sur_total(pose_du_jour, jours_pose) if pose_du_jour is not None else None
+    jour, total = (rang['n'], rang['total']) if rang else (None, None)
     return {'installation_id': inst.pk, 'reference': inst.reference,
             'client': _client(inst), 'ville': _ville(inst), 'equipe': equipe,
             'jour': jour, 'jours_total': total, 'series': series,
@@ -203,7 +202,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     today = today or timezone.localdate()
     company = user.company
     base = (scoper_chantiers(chantiers_qs.filter(company=company, annule=False), user)
-            .select_related('client', 'company'))
+            .select_related('client', 'company', 'devis', 'technicien_responsable'))
     demain = today + timedelta(days=1)
     if not voit_l_approvisionnement(user):
         return {'date': today.isoformat(),
@@ -215,10 +214,13 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         tronque = {'a_venir_servis': len(a_venir), 'a_venir_total': total_a_venir,
                    'en_pose_servis': len(en_pose), 'en_pose_total': total_en_pose}
     ids = [i.pk for i in a_venir + en_pose]
-    equipes, interventions = {}, {}
+    equipes, interventions, poses_du_jour = {}, {}, {}
     for it in (Intervention.objects.filter(company=company, installation_id__in=ids)
                .select_related('equipe_ref').order_by('date_prevue', 'pk')):
         interventions.setdefault(it.installation_id, it)
+        if (it.type_intervention == Intervention.Type.POSE and it.date_prevue == today
+                and not it.annulee):
+            poses_du_jour.setdefault(it.installation_id, it)
         if it.equipe_ref_id and it.installation_id not in equipes:
             equipes[it.installation_id] = it.equipe_ref.nom
     unite = _unites()
@@ -255,6 +257,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
              for d, p in sorted(par_jour.items())]
     complets = [{'installation_id': c['installation_id'], 'client': c['client']}
                 for c in lignes_ch if c['etat'] == 'complet']
+    jours_pose = jours_de_pose_par_chantier(company, [i.pk for i in en_pose])  # une requête
     return {
         'date': today.isoformat(),
         'poses_7_jours': {'jours': len(jours),
@@ -266,7 +269,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
         'manques_a_commander': {'articles': sum(m['articles'] for m in manques_par),
                                 'chantiers': len(manques_par), 'par_chantier': manques_par},
         'chantiers': lignes_ch,
-        'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk), today, equipes.get(i.pk))
+        'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk), equipes.get(i.pk),
+                                       poses_du_jour.get(i.pk), jours_pose)
                               for i in en_pose],
         'a_commander': list(regroupe.values()),
         'tronque': tronque,

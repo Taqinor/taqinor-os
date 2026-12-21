@@ -149,6 +149,24 @@ class MaterielChantiersTests(TestCase):
         for k in ('date_pose', 'equipe', 'livraison_prevue', 'note'):
             self.assertIsNone(ch[k], k)
 
+    def test_deja_sur_chantier_jour_n_sur_m_regle_unique(self):
+        """Lot 2, cohérence 7 — même scénario que la synthèse et « Ma
+        journée » : pose sur 3 jours dès J-2, poses J-2 et J (J-1 sans pose)
+        → 2 sur 3 par ``jour_sur_total`` (le calcul calendaire propre au
+        Matériel disait autre chose, ou rien sans date de fin)."""
+        from django.utils import timezone
+
+        from apps.installations.models import Intervention
+        today = timezone.localdate()
+        inst = Installation.objects.create(
+            company=self.company, reference='CH-M-C7', statut=Installation.Statut.EN_COURS,
+            date_pose_prevue=today - timedelta(days=2), duree_pose_jours=3, bom=self._bom())
+        for jour in (today - timedelta(days=2), today):
+            Intervention.objects.create(company=self.company, installation=inst,
+                                        type_intervention='pose', date_prevue=jour)
+        pose = self._get()['deja_sur_chantier'][0]
+        self.assertEqual((pose['jour'], pose['jours_total']), (2, 3))
+
     def test_complet_lit_les_manques_du_planning(self):
         """Lot 2, cohérence 1 — El Amrani / Boulangerie : le Matériel disait
         « prêt à poser dès qu'une date est fixée » quand « À placer » disait
