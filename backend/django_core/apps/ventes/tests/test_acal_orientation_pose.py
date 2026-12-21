@@ -348,6 +348,22 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         self.assertEqual(groupes(au_sol), (
             GroupePan(label='Parking', nb_modules=8, azimut_deg=200.0, inclinaison_deg=25.0),
             GroupePan(label='Verger', nb_modules=4, azimut_deg=0.0, inclinaison_deg=0.0)))
+        # Même orientation : UN groupe (une seule entrée MPPT), libellés distincts joints dans l'ordre.
+        meme = dict(nord, tiltDeg=25, rowAzimuthDeg=200)
+        self.assertEqual(groupes({'zones': [], 'poseSurfaces': [sol, meme]}), (
+            GroupePan(label='Parking + Verger', nb_modules=12, azimut_deg=200.0, inclinaison_deg=25.0),))
+        self.assertEqual(groupes({'zones': [], 'poseSurfaces': [sol, dict(meme, label='Parking')]})[0].label,
+                         'Parking')
+        # La phrase de la note de calcul nomme la surface et son orientation réelle.
+        from core.electrique.chaines import RepartitionPan
+        from core.electrique.note import note_de_calcul
+        un = groupes({'zones': [], 'poseSurfaces': [sol]}, panneaux=8)
+        entree = SimpleNamespace(module=SimpleNamespace(pmax_wc=600), onduleur=None, nb_modules=8,
+                                 puissance_kwc=4.8, groupes=un)
+        chaines = SimpleNamespace(fenetre=None, longueur_forcee=None, chaines=(), repartitions=(
+            RepartitionPan(pan='Parking', nb_modules=8, longueur_chaine=8, nb_chaines=1, reste=0, mppt=(1,)),))
+        self.assertIn("pan « Parking » (azimut 200°, inclinaison 25°) : 8 modules → 1 chaîne(s) de 8 modules "
+                      "sur l'entrée MPPT 1", note_de_calcul(entree, chaines))
         self.assertEqual(groupes(au_sol, statut='envoye'), toiture)
         self.assertEqual(groupes(au_sol, date_envoi='2026-12-01'), toiture)
         self.assertEqual(groupes(au_sol, panneaux=10)[0].label, 'Toiture')
