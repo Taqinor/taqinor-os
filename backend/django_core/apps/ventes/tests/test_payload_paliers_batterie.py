@@ -449,8 +449,8 @@ class EcretageFenetreNaissanceTests(SimpleTestCase):
 
     POSE = '2026-12-21T10:00:00+00:00'
 
-    def _engage(self, demandee_le=POSE):
-        drapeau = {'naissance': True}
+    def _engage(self, demandee_le=POSE, engagee='N'):
+        drapeau = {'naissance': True, 'empreinte_engagee': engagee}
         if demandee_le is not None:
             drapeau['demandee_le'] = demandee_le
         return mock.Mock(pk=7, company=None, statut=Devis.Statut.ACCEPTE,
@@ -460,24 +460,24 @@ class EcretageFenetreNaissanceTests(SimpleTestCase):
         return mock.patch.object(ecretage_onduleur, '_maintenant', return_value=_instant(iso))
 
     def _ranger_deux_fois(self, relu):
+        drapeau = dict(relu.etude_params[ecretage_onduleur.CLE])
         with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
-                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='N'), \
                 mock.patch.object(Devis, 'objects', _verrou(relu)):
-            ecretage_onduleur.ranger(7, {'empreinte': 'N', 'options': {}})
-            ecretage_onduleur.ranger(7, {'empreinte': 'Z', 'options': {}})
+            ecretage_onduleur.ranger(7, {'empreinte': 'N', 'options': {}}, drapeau)
+            ecretage_onduleur.ranger(7, {'empreinte': 'Z', 'options': {}}, drapeau)
 
     def test_bloc_d_un_etat_perime_ne_nait_pas_et_laisse_le_drapeau_au_job_a_jour(self):
-        # D1 : job A parti sur l'état S1 ; remise changée (S2, job B en file) ; envoi (drapeau) ; A finit le premier.
-        relu = self._engage()
+        # D1 : job A parti sur l'état S1 ; remise changée (S2) ; envoi (drapeau, dessin S2) ; A finit le premier.
+        relu = self._engage(engagee='S2')
         drapeau = dict(relu.etude_params[ecretage_onduleur.CLE])
         with self._a('2026-12-21T10:10:00'), \
                 mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
-                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='S2'), \
                 mock.patch.object(Devis, 'objects', _verrou(relu)):
-            ecretage_onduleur.ranger(7, {'empreinte': 'S1', 'options': {}})  # job A, périmé
+            ecretage_onduleur.ranger(7, {'empreinte': 'S1', 'options': {}})  # job A, lu en brouillon
+            ecretage_onduleur.ranger(7, {'empreinte': 'S1', 'options': {}}, drapeau)  # périmé même avec drapeau
             relu.save.assert_not_called()
             self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], drapeau)  # drapeau intact
-            ecretage_onduleur.ranger(7, {'empreinte': 'S2', 'options': {}})  # job B, à jour
+            ecretage_onduleur.ranger(7, {'empreinte': 'S2', 'options': {}}, drapeau)  # job de l'envoi, à jour
         self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], {'empreinte': 'S2', 'options': {}})
         relu.save.assert_called_once_with(update_fields=['etude_params'])
 
@@ -505,7 +505,7 @@ class EcretageFenetreNaissanceTests(SimpleTestCase):
             self.assertFalse(ecretage_onduleur.naissance_attendue(self._engage(demandee_le=None)))
             self.assertFalse(ecretage_onduleur.naissance_attendue(self._engage(demandee_le='hier')))
 
-    def _executer_en_echec(self, relu, empreintes=('S', 'S')):
+    def _executer_en_echec(self, relu, empreintes=('N', 'N', 'N')):
         gestionnaire = _verrou(relu)
         gestionnaire.filter.return_value.first.return_value = relu
         with self._a('2026-12-21T10:10:00'), \
@@ -530,7 +530,7 @@ class EcretageFenetreNaissanceTests(SimpleTestCase):
         # O1 : l'état a changé pendant le calcul du job qui échoue (S1 → S2) : le job à jour en file écrira.
         relu = self._engage()
         drapeau = dict(relu.etude_params[ecretage_onduleur.CLE])
-        self._executer_en_echec(relu, empreintes=('S1', 'S2'))
+        self._executer_en_echec(relu, empreintes=('N', 'N', 'S2'))
         self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], drapeau)
         relu.save.assert_not_called()
 
@@ -543,12 +543,112 @@ class EcretageFenetreNaissanceTests(SimpleTestCase):
         relu.save.assert_not_called()
 
 
+def _ecrire_en_memoire(cible, *, proprietaire=None, **cles):
+    cible.etude_params = dict(cible.etude_params, **cles)
+
+
+class EcretageNaissanceJobAJourTests(SimpleTestCase):
+    """Lot 69 (ecretage-envoi, contre-vérification D1-bis/Q5) — hors brouillon, le SEUL bloc qui naît est celui d'un
+    job qui a lu le devis APRÈS son engagement, calculé sur le dessin que le devis portait à l'engagement. L'empreinte
+    ne couvre ni la consommation, ni la TVA, ni le mode d'installation : la comparer au devis relu ne suffisait pas."""
+
+    def _a(self, iso):
+        return mock.patch.object(ecretage_onduleur, '_maintenant', return_value=_instant(iso))
+
+    def _envoye(self, engagee='E'):
+        return mock.Mock(pk=7, company=None, statut=Devis.Statut.ENVOYE, etude_params={ecretage_onduleur.CLE: {
+            'naissance': True, 'demandee_le': '2026-12-21T10:00:00+00:00', 'empreinte_engagee': engagee}})
+
+    def _lu(self, relu, statut=None):
+        """Ce que le job a LU (copie de l'état du moment)."""
+        return SimpleNamespace(pk=7, company=None, statut=statut or relu.statut,
+                               etude_params=dict(relu.etude_params))
+
+    def _job(self, lu, relu, bloc, *, empreinte_du_moment='E', quand='2026-12-21T10:08:00'):
+        with self._a(quand), \
+                mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value=empreinte_du_moment), \
+                mock.patch.object(ecretage_onduleur, '_calculer_bloc', return_value=bloc) as calcul, \
+                mock.patch.object(Devis, 'objects', _verrou(relu)):
+            ecretage_onduleur.calculer_et_ranger(lu)
+        return calcul
+
+    def test_job_parti_avant_un_changement_de_consommation_puis_envoi_n_ecrit_pas(self):
+        # (1) A lit le brouillon (conso C1) ; conso → C2 (empreinte inchangée) ; envoi ; A finit le premier.
+        relu = self._envoye()
+        drapeau = dict(relu.etude_params[ecretage_onduleur.CLE])
+        lu_a = SimpleNamespace(pk=7, company=None, statut=Devis.Statut.BROUILLON, etude_params={})
+        self._job(lu_a, relu, {'empreinte': 'E', 'gain': 'C1'})
+        relu.save.assert_not_called()
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], drapeau)
+        self._job(self._lu(relu), relu, {'empreinte': 'E', 'gain': 'C2'})  # le job de l'envoi
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], {'empreinte': 'E', 'gain': 'C2'})
+        relu.save.assert_called_once_with(update_fields=['etude_params'])
+
+    def test_nouveau_dessin_cinq_minutes_apres_l_envoi_ne_range_rien(self):
+        # (2) le dessin change à 10:05 (empreinte D2), le bloc n'est pas né : rien du nouveau dessin n'est rangé.
+        relu = self._envoye()
+        drapeau = dict(relu.etude_params[ecretage_onduleur.CLE])
+        calcul = self._job(self._lu(relu), relu, {'empreinte': 'D2'}, empreinte_du_moment='D2',
+                           quand='2026-12-21T10:05:00')
+        calcul.assert_not_called()  # le job relancé par le dessin ne simule même pas
+        with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                self._a('2026-12-21T10:06:00'), mock.patch.object(Devis, 'objects', _verrou(relu)):
+            ecretage_onduleur.ranger(7, {'empreinte': 'D2'}, drapeau)  # dessin changé PENDANT le calcul
+        relu.save.assert_not_called()
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], drapeau)
+        self.assertIsNone(ecretage_onduleur.bloc_frais(relu))
+
+    def _naitre(self, devis, statut):
+        bloc = {'empreinte': 'E', 'options': {}}
+        devis.statut = statut  # la bascule qui suit, puis le commit
+        self._job(self._lu(devis), devis, bloc)
+        self._job(self._lu(devis), devis, {'empreinte': 'E', 'options': {'autre': 1}})  # second job : rien
+        self.assertEqual(devis.etude_params[ecretage_onduleur.CLE], bloc)
+        devis.save.assert_called_once_with(update_fields=['etude_params'])
+        self.assertEqual(ecretage_onduleur.bloc_frais(devis), bloc)
+
+    def test_cas_nominal_envoi_puis_job_le_bloc_nait_une_fois(self):
+        # (3)
+        from apps.ventes.domain import envoi
+        devis = mock.Mock(pk=7, company_id=3, company=None, reference='DEV-N',
+                          statut=Devis.Statut.BROUILLON, etude_params={})
+        with self._a('2026-12-21T10:00:00'), \
+                mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='E'), \
+                mock.patch('apps.ventes.domain.etude_schema.ecrire', side_effect=_ecrire_en_memoire), \
+                mock.patch.object(ecretage_onduleur, 'mettre_en_file'):
+            envoi._naissance_ecretage_a_l_envoi(devis, False)
+        self.assertEqual(devis.etude_params[ecretage_onduleur.CLE]['empreinte_engagee'], 'E')
+        self._naitre(devis, Devis.Statut.ENVOYE)
+
+    def test_acceptation_d_un_brouillon_meme_garantie(self):
+        # (4)
+        from apps.ventes.domain import negociation
+        devis = mock.Mock(pk=7, company_id=3, company=None, reference='DEV-A',
+                          statut=Devis.Statut.BROUILLON, etude_params={})
+        with self._a('2026-12-21T10:00:00'), mock.patch.object(negociation, 'garde_vente_unique'), \
+                mock.patch('apps.ventes.domain.envoi.geler_document_engage'), \
+                mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='E'), \
+                mock.patch('apps.ventes.domain.etude_schema.ecrire', side_effect=_ecrire_en_memoire), \
+                mock.patch.object(ecretage_onduleur, 'mettre_en_file'):
+            negociation.preparer_acceptation(devis, user=None)
+        self.assertEqual(devis.etude_params[ecretage_onduleur.CLE]['empreinte_engagee'], 'E')
+        relu = self._envoye()
+        self._job(SimpleNamespace(pk=7, company=None, statut=Devis.Statut.BROUILLON, etude_params={}),
+                  relu, {'empreinte': 'E'})  # job lu en brouillon : n'écrit pas non plus à l'acceptation
+        relu.save.assert_not_called()
+        self._naitre(devis, Devis.Statut.ACCEPTE)
+
+
 class EcretageNaissanceTests(SimpleTestCase):
     """Lot 69 (ecretage-reserves, réserve 1) — l'avenant négocié révise, met le calcul en file et ACCEPTE la
     version 2 dans la même transaction : le calcul tournait au commit sur un devis déjà accepté, et le gel
     rendait None. Le bloc d'un devis qui sort du brouillon sans bloc frais NAÎT une fois, jamais réécrit ensuite."""
 
-    MARQUE = {ecretage_onduleur.CLE: {'naissance': True, 'demandee_le': '2026-12-21T10:00:00+00:00'}}
+    MARQUE = {ecretage_onduleur.CLE: {'naissance': True, 'demandee_le': '2026-12-21T10:00:00+00:00',
+                                      'empreinte_engagee': 'N'}}
 
     def setUp(self):
         # Lot 69 (ecretage-envoi) : le drapeau n'ouvre l'écriture que 30 min — horloge figée 5 min après la pose.
@@ -574,11 +674,16 @@ class EcretageNaissanceTests(SimpleTestCase):
 
     def test_une_erreur_de_l_ecretage_ne_fait_jamais_tomber_l_acceptation(self):
         # O2 : même point de sauvegarde qu'à l'envoi ; l'erreur est journalisée, l'acceptation continue.
-        devis = self._brouillon()
+        devis = self._brouillon({'autre': 1})
+
+        def ecrire_a_moitie(cible, *, proprietaire=None, **cles):
+            cible.etude_params = dict(cible.etude_params, **cles)  # écriture faite en mémoire…
+            raise RuntimeError('transaction aborted')  # … puis la base refuse
+
         with self.assertLogs('apps.ventes.services', level='WARNING') as journal:
-            _, en_file = self._preparer(devis, ecrire_leve=RuntimeError('transaction aborted'))
+            _, en_file = self._preparer(devis, ecrire_leve=ecrire_a_moitie)
         en_file.assert_not_called()
-        self.assertEqual(devis.etude_params, {})
+        self.assertEqual(devis.etude_params, {'autre': 1})  # la mémoire est rendue telle qu'avant
         self.assertIn('DEV-T', '\n'.join(journal.output))
 
     def test_acceptation_d_un_brouillon_sans_bloc_demande_la_naissance_du_bloc(self):
@@ -613,17 +718,18 @@ class EcretageNaissanceTests(SimpleTestCase):
     def test_le_calcul_en_file_fait_naitre_le_bloc_d_un_devis_deja_accepte(self):
         devis = SimpleNamespace(pk=7, company=None, statut=Devis.Statut.ACCEPTE, etude_params=dict(self.MARQUE))
         with mock.patch.object(ecretage_onduleur, '_calculer_bloc', return_value={'empreinte': 'N'}), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='N'), \
                 mock.patch.object(ecretage_onduleur, 'ranger') as range_:
             self.assertEqual(ecretage_onduleur.calculer_et_ranger(devis), {'empreinte': 'N'})
-        range_.assert_called_once_with(7, {'empreinte': 'N'})
+        range_.assert_called_once_with(7, {'empreinte': 'N'}, self.MARQUE[ecretage_onduleur.CLE])
 
     def test_ranger_ecrit_sous_verrou_la_naissance_attendue_puis_plus_jamais(self):
         relu = mock.Mock(statut=Devis.Statut.ACCEPTE, etude_params=dict(self.MARQUE))
+        drapeau = dict(self.MARQUE[ecretage_onduleur.CLE])
         with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
-                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='N'), \
                 mock.patch.object(Devis, 'objects', _verrou(relu)):
-            ecretage_onduleur.ranger(7, {'empreinte': 'N', 'options': {}})
-            ecretage_onduleur.ranger(7, {'empreinte': 'Z', 'options': {}})  # né : figé
+            ecretage_onduleur.ranger(7, {'empreinte': 'N', 'options': {}}, drapeau)
+            ecretage_onduleur.ranger(7, {'empreinte': 'Z', 'options': {}}, drapeau)  # né : figé
         self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], {'empreinte': 'N', 'options': {}})
         relu.save.assert_called_once_with(update_fields=['etude_params'])
 
