@@ -34,13 +34,13 @@ from __future__ import annotations
 
 import csv
 import logging
-from numbers import Real
 
 from django.apps import apps as registre
 from django.core.management.base import BaseCommand
 from django.db import connection
-from django.db.models import Q
 from django.utils.timezone import localtime
+
+from apps.calepinage.services.valeurs import nombre
 
 from .lister_devis_deux_productions import MOTIF_ECRITURE_REFUSEE, _GardeLectureSeule, motif_d_erreur
 
@@ -49,10 +49,6 @@ logger = logging.getLogger(__name__)
 COLONNES = ('societe', 'calepinage', 'variante', 'pans_touches', 'panneaux_poses', 'kwc_pose', 'kwc_simule',
             'production_simulee_kwh', 'simulation', 'devis')
 DEVIS_ENVOYES = ('envoye', 'accepte')
-
-
-def _nombre(valeur):
-    return float(valeur) if isinstance(valeur, Real) and not isinstance(valeur, bool) else None
 
 
 def _cellule(valeur):
@@ -82,7 +78,7 @@ def simulation_rangee(resultat):
     production = resultat.get('production') if isinstance(resultat, dict) else None
     total = production.get('total') if isinstance(production, dict) else None
     total = total if isinstance(total, dict) else {}
-    return _nombre(total.get('kwc')), _nombre(total.get('p50_kwh'))
+    return nombre(total.get('kwc')), nombre(total.get('p50_kwh'))
 
 
 def etat_simulation(calepinage):
@@ -208,7 +204,8 @@ class Command(BaseCommand):
         variantes = {}
         with connection.execute_wrapper(garde):
             for variante in (Variante.objects.filter(company_id=options['company_id'])
-                             .filter(Q(retenue=True) | Q(devis__isnull=False)).order_by('pk')):
+                             # retenue OU portant un devis (``retenue`` n'est jamais nul) : une LECTURE.
+                             .exclude(retenue=False, devis__isnull=True).order_by('pk')):
                 variantes.setdefault(variante.calepinage_id, []).append(variante)
             for calepinage in qs.iterator(chunk_size=200):
                 for porteur, lire in [(calepinage, ligne_du_calepinage)] + [

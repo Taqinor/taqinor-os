@@ -281,7 +281,7 @@ def decider_ci(*, lead, company, target_kwc=None):
     refus = refus_devis_auto_ci(etude)
     if refus:
         message, champ = _heure_qui_manque(refus, lead)
-        raise AutoDevisError(message, field=champ)
+        raise AutoDevisError(message, field=champ, code=getattr(refus, 'code', None))
     lignes, scenario = lignes_des_options(etude, lead)
     if not any(ligne['produit_id'] for ligne in lignes):
         raise AutoDevisError('Aucun article C&I chiffré à composer.', field='composition')

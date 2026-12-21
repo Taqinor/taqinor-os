@@ -559,13 +559,20 @@ def _premier_manquant(manquants):
     return premier.get('champ') or '', premier.get('motif') or MOTIF_POSE_NON_SIMULEE
 
 
-def _refus_du_moteur(relance, sans_lead=False):
-    """``{champ, motif[, nature]}`` (:func:`conception_refusee_servie`) du refus de la conception que cette relance
-    laisse courante (le résultat du moteur, sinon la version rangée), ``None`` quand elle n'est pas refusée."""
+def _refus_brut_du_moteur(relance):
+    """Le refus RANGÉ tel quel (``{code, champ, message[, refus_code]}``) de la conception que cette relance
+    laisse courante (le résultat du moteur, sinon la version rangée), ``{}`` quand elle n'est pas refusée."""
     refus = getattr(getattr(relance, 'resultat', None), 'refus', None)
     if refus is None and getattr(getattr(relance, 'conception', None), 'etat', None) == 'refus':
         refus = getattr(relance.conception, 'refus', None)
-    if isinstance(refus, dict) and refus.get('message'):
+    return refus if isinstance(refus, dict) else {}
+
+
+def _refus_du_moteur(relance, sans_lead=False):
+    """``{champ, motif[, nature]}`` (:func:`conception_refusee_servie`) du refus de la conception que cette relance
+    laisse courante (le résultat du moteur, sinon la version rangée), ``None`` quand elle n'est pas refusée."""
+    refus = _refus_brut_du_moteur(relance)
+    if refus.get('message'):
         from core.electrique.en_mots import redire  # lot 42 (S3-3) : même phrase que la lecture
         return conception_refusee_servie(refus, redire(refus['message']), sans_lead)
     return None
@@ -685,6 +692,38 @@ def _refus_de_la_pose(calepinage, relance, etat, entete, materiel_moteur=None):
             else ('simulation', MOTIF_POSE_JAMAIS_SIMULEE))
 
 
+def _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec, materiel_moteur=None):
+    """Lot 70 (parcours commerciale) — le marché C&I refuse AVANT de simuler la pose quand un prix de
+    prestation manque (``decisions.decider_ci`` → ``etude_ci.refus_devis_auto_ci``) : la production ne
+    dépend pourtant pas du prix, qui ne sert qu'au chiffrage du devis à blanc. Quand le seul échec est
+    CE refus du moteur, la pose est simulée seule avec SON matériel (la porte de « Tout recalculer »)
+    et le verdict est relu : la simulation aboutit, le refus reste dit à part (``conception_refusee``).
+    Rend le nouvel échec ``(champ, motif)`` ou ``None`` ; tout autre échec est rendu tel quel.
+    Lot 69 (parcours-refus) — SEUL le refus « prix à renseigner » (``refus_code`` =
+    ``CODE_PRIX_A_RENSEIGNER``) poursuit : un refus du matériel, une incompatibilité, un toit sans pan…
+    gardent l'échec d'avant, motif dit, rien de simulé ni de rangé."""
+    from .services.layout import code_prix_a_renseigner
+
+    refus_moteur = _refus_du_moteur(relance)
+    if (refus_moteur is None or echec != (refus_moteur['champ'], refus_moteur['motif'])
+            or _refus_brut_du_moteur(relance).get('refus_code') != code_prix_a_renseigner()
+            or etat.get('refus_pose') is not None or etat.get('manquants_pose')):
+        return echec
+    from .services.chaine_pertes import MeteoIndecise
+    from .services.pose_pour_moteur import simuler_pose
+    from .services.simulation import CLE_SIMULATION, SimulationRefusee
+
+    try:
+        rendu = simuler_pose(calepinage)
+    except (SimulationRefusee, MeteoIndecise) as refus:  # un refus NOMMÉ de la pose se dit tel quel
+        return refus.champ or 'simulation', refus.motif
+    if not rendu.get('complete'):
+        return _premier_manquant(rendu['manquants']) if rendu.get('manquants') else echec
+    calepinage.refresh_from_db(fields=['resultat'])
+    return _refus_de_la_pose(calepinage, relance, etat, _entete_de_simulation(calepinage, CLE_SIMULATION),
+                             materiel_moteur=materiel_moteur)
+
+
 @shared_task(name='calepinage.relancer_moteur',
              soft_time_limit=LIMITE_DOUCE_SIMULATION_S, time_limit=LIMITE_DURE_SIMULATION_S)
 def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
@@ -761,6 +800,10 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         calepinage.refresh_from_db(fields=['resultat'])
         entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
         echec_de_la_pose = _refus_de_la_pose(calepinage, relance, etat, entete, materiel_moteur=materiel_moteur)
+        if echec_de_la_pose is not None:
+            echec_de_la_pose = _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec_de_la_pose,
+                                                               materiel_moteur=materiel_moteur)
+            entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
         if echec_de_la_pose is not None:
             champ, motif = echec_de_la_pose
             _publier_echec_du_calcul(job, calepinage, champ, motif)

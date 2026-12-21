@@ -44,6 +44,8 @@ function Crumb({ c, withSep }) {
         <span
           className={c.current ? 'breadcrumb-current' : 'breadcrumb-text'}
           title={c.label}
+          // La page où l'on est reste lisible en entier (le plafond de 16ch ne vaut que pour les parents).
+          style={c.current ? { maxWidth: 'none', flexShrink: 0 } : undefined}
           aria-current={c.current ? 'page' : undefined}
         >
           {c.label}

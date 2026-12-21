@@ -582,6 +582,35 @@ test('lot 54 (1980) : à 900 px un refus long reste borné et la liste « Prêt 
   assert.ok(900 - 104 - (fixe - encadre) - (2 + 24 + 16 + 4 + 26 * px(replie['line-height'])) < 2 * rangee)
 })
 
+// Lot 69 (devis-bloque, point 2) — après un 409 le texte du pied était serré dans une colonne étroite (`nowrap`, texte à
+// `min-width: 0` à côté d'un devis de 60 %), l'encadré rouge débordait et « Le devis portera » passait sous le pied collé.
+// Les DERNIERS blocs de la feuille 56 (ils l'emportent) : pied refusé non collé, puis, sous 960 px de haut, texte et devis
+// chacun sur une rangée entière. Mutant : retirer un bloc ou rendre `nowrap` ⇒ échec.
+test('lot 69 : un pied de devis refusé ne se serre plus et ne recouvre plus « Le devis portera »', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const dernierBloc = (entete) => {
+    const debut = src.lastIndexOf(entete)
+    assert.ok(debut >= 0, `bloc ${entete} absent`)
+    return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
+  }
+  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'])"
+  const vise = (bloc, sel) => Object.assign({}, ...bloc.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
+  const colle = vise(dernierBloc('@media (min-width: 901px)'), `.cdoc-pret > ${refuse}`)
+  assert.equal(colle.position, 'static')
+  assert.equal(colle['margin-bottom'], '0')
+  const dense = dernierBloc('@media (min-width: 1301px) and (max-height: 960px)')
+  assert.equal(vise(dense, `.cdoc-ecran .cdoc-pret > ${refuse}`)['flex-wrap'], 'wrap')
+  const texte = vise(dense, `.cdoc-ecran .cdoc-pret > ${refuse} > .cdoc-pied-texte`)
+  assert.equal(texte.flex, '1 1 100%')
+  const devis = vise(dense, `.cdoc-ecran .cdoc-pret > ${refuse} > .cdoc-devis`)
+  assert.equal(devis.flex, '1 1 100%')
+  assert.equal(devis['max-width'], '100%')
+  const encadre = valeursFeuille(feuille('calepinage/55-etape-documents.css'),
+    ".cdoc-devis [data-testid='cal-devis-bloquants'], .cdoc-devis [data-testid='cal-devis-bloque-avant']")
+  assert.equal(encadre['overflow-wrap'], 'anywhere')
+  assert.equal(encadre['min-width'], '0')
+})
+
 /** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */
 const blocMedia = (src, entete) => {
   const debut = src.indexOf(entete)
@@ -1807,8 +1836,9 @@ test('F29-1 : les bornes « 8 h » / « 16 h » du curseur du soleil ne se casse
 // le nom) : au téléphone elle tient sur UNE ligne en « … » ; le NOM reste entier (R41-25). Les bornes du curseur du soleil
 // ne se touchent plus (« 5 h21 juin · 12 h19 h ») : un écart de 8 px les sépare.
 test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bornes du curseur du soleil espacées', () => {
-  const sous = auTelephone('.cal-coque .cal-projet-sous-titre')
-  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow']], ['nowrap', 'hidden', 'ellipsis'])
+  const sous = Object.assign({}, auTelephone('.cal-coque .cal-projet-sous-titre'), auTelephoneFin('.cal-coque .cal-projet-sous-titre'))
+  // Lot 69 (constat 12) : deux lignes au plus (la puissance et son unité se lisent), plus une seule.
+  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow'], sous['-webkit-line-clamp']], ['normal', 'hidden', 'ellipsis', '2'])
   assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'normal')
   const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
   assert.equal(tete.gap, '8px')
@@ -1931,4 +1961,99 @@ test('lot 69 : en mode guidé, la règle qui masque les rangées du constructeur
   assert.equal(decor.position, 'absolute')
   assert.equal(decor['z-index'], 'var(--z-derriere)')
   assert.notEqual(decor.display, 'none')
+})
+
+/* Lot 70 — « Nouveau calepinage » à 390 px : le pied d'action (Créer / Annuler) reste collé au bas de la zone qui défile, sous 640 px,
+   avec des cibles de 44 px. Les valeurs sont LUES par l'analyseur de feuille. Mutant : `position: static`, ou bloc hors d'un @media (max-width: 639px). */
+test('lot 70 : sous 640 px le pied d’action de « Nouveau calepinage » est collé en bas, cibles de 44 px, dans le bloc téléphone', () => {
+  const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\r\n/g, '\n')
+  const regs = regles(source)
+  const pied = regs.filter((r) => r.sel === '.cal-nouveau-actions').map((r) => declarations(r.corps))
+  assert.equal(pied.length, 1)
+  assert.equal(pied[0].position, 'sticky')
+  assert.equal(pied[0].bottom, '0')
+  const boutons = regs.filter((r) => r.sel === '.cal-nouveau-actions button').map((r) => declarations(r.corps))
+  assert.equal(boutons.length, 1)
+  assert.equal(boutons[0]['min-height'], '44px')
+  // Le lot 69 a ajouté après lui des blocs tablette et « au doigt » : le pied n'est plus dans le dernier @media,
+  // mais il reste dans un bloc téléphone et aucune autre règle de la feuille ne le reprend (pied.length === 1).
+  const posPied = source.indexOf('.cal-nouveau-actions {')
+  assert.ok(posPied >= 0, 'la règle du pied est absente de la feuille')
+  const englobant = source.slice(source.lastIndexOf('@media', posPied))
+  assert.equal(englobant.split('{')[0].replace(/\s+/g, ' ').trim(), '@media (max-width: 639px)')
+})
+
+/* Lot 69 (ACAL1829, police) — le titre d'une carte de l'étape Panneaux (« Couvrir la facture ») se rendait en « Noto Sans
+   Arabic » 16 px : les règles du calepinage lisaient la pile GLOBALE `--font-display` (`design/tokens.css`, Noto Sans Arabic
+   en tête pour l'arabe, NTI18N7) au lieu de la police titre de l'atelier (`--cal-police-titre`, Archivo en tête puis Noto
+   Sans Arabic, ACAL1941). La source corrigée : chaque police de titre du module lit `--cal-police-…`, `--font-display` n'y
+   est plus qu'un repli ; l'arabe reste servi, en deuxième, par la pile du jeton. */
+const FEUILLES_POLICE = ['50-coque-atelier.css', '51-etape-toit.css', '52-etape-panneaux.css', '53-etape-electrique.css',
+  '54-etape-resultats.css', '55-etape-documents.css', '56-coque-responsive.css', '57-liste.css', '58-telephone.css']
+const REPLI_POLICE = /var\(--cal-police-[a-z-]+,\s*var\(--font-display(?:,\s*[a-z]+)?\)\)/g
+
+test('ACAL1829 : aucune police du calepinage ne lit --font-display en tête (Noto Sans Arabic passait devant Archivo)', () => {
+  const fautives = []
+  for (const nom of FEUILLES_POLICE) {
+    for (const { sel, corps } of regles(feuille(`calepinage/${nom}`))) {
+      for (const [prop, val] of Object.entries(declarations(corps))) {
+        if ((prop === 'font' || prop === 'font-family') && val.replace(REPLI_POLICE, '').includes('--font-display')) {
+          fautives.push(`${nom} › ${sel.trim()} › ${prop}: ${val}`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(fautives, [])
+})
+
+test('ACAL1829 : le titre et le chiffre d’une carte Panneaux lisent la police titre (Archivo d’abord, l’arabe en repli)', () => {
+  const src = feuille('calepinage/52-etape-panneaux.css')
+  for (const sel of ['.cal-coque .cal-pan-option-nom', '.cal-coque .cal-pan-option-ligne b']) {
+    assert.equal(valeursFeuille(src, sel)['font-family'], 'var(--cal-police-titre, var(--font-display))', sel)
+  }
+  const pile = /--cal-police-titre:\s*([^;]+);/.exec(feuille(`calepinage/${FEUILLE_JETONS}`))
+  assert.ok(pile, '--cal-police-titre absent de la feuille des jetons')
+  const polices = pile[1].split(',').map((p) => p.trim().replace(/['"]/g, ''))
+  assert.equal(polices[0], 'Archivo')
+  assert.ok(polices.includes('Noto Sans Arabic'), 'Noto Sans Arabic doit rester dans la pile (l’arabe)')
+})
+
+// Bloc de FIN de feuille (lot 69) : requête écrite « all and … », hors du « dernier bloc (max-width: 639px) » lu par d'autres tests.
+const auTelephoneFin = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
+  '@media all and (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
+
+// Lot 69 (parcours 390 × 844, constats 6a, 6b, 12) — le paragraphe « Site non localisé » est un enfant DIRECT du contenu du bandeau
+// (ToitureDesign.jsx) : sa borne à deux lignes vise `> p`, à toutes les étapes ; la pastille des chaînes ne rogne plus son
+// contenu ; la barre d'actions de l'étape Électrique passe à la ligne au lieu de défiler. Mutant : retirer le bloc de fin de feuille.
+test('Lot 69 : téléphone, « Site non localisé » borné à deux lignes, pastille des chaînes entière, barre d’actions à la ligne', () => {
+  const alerte = auTelephoneFin(".cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert'])")
+  assert.equal(alerte['-webkit-line-clamp'], '2')
+  assert.equal(alerte.overflow, 'hidden')
+  assert.equal(alerte['line-height'], '20px')
+  const pastille = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille")
+  assert.equal(pastille.height, 'auto')
+  assert.equal(pastille.overflow, 'visible')
+  const barre = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils")
+  assert.equal(barre['flex-wrap'], 'wrap')
+  assert.equal(barre.overflow, 'visible')
+})
+
+// ACAL1807 — fenêtre courte (390 × 664) : la puce du soleil ne garde que son pictogramme de 44 × 44 (libellé lu par aria-label) ;
+// lecteur et légende sont repliés d'emblée par le placement (voir BandeauxCoque.test.jsx). Mutant : retirer le bloc de fin de feuille.
+test('ACAL1807 : fenêtre courte, la puce du soleil est un pictogramme de 44 px qui ne couvre qu’un coin de la carte', () => {
+  const entete = '@media all and (max-width: 639px) and (max-height: 700px)'
+  const fin = reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'), entete)
+  const puce = Object.assign({}, ...fin.filter((r) => r.sel === ".cal-coque[data-pl-puce='posee'] .cal-carte-soleil > .cal-soleil-puce").map((r) => declarations(r.corps)))
+  assert.deepEqual([puce.width, puce.padding], ['44px', '0'])
+  const libelle = Object.assign({}, ...fin.filter((r) => r.sel === ".cal-coque[data-pl-puce='posee'] .cal-carte-soleil > .cal-soleil-puce > span").map((r) => declarations(r.corps)))
+  assert.deepEqual([libelle.width, libelle.height, libelle.overflow], ['1px', '1px', 'hidden'])
+})
+
+// ACAL1286 — 1 440 × 900, étape Panneaux : 8 tailles de texte pour un plafond de 7. Les maquettes v2 portent 12, 13, 14, 15, 16, 20
+// et 24 px ; seule la mention « Jeu de réglages » (#rp9-jeu-reglages) était à 11 px : elle prend les 12 px de la ligne d'état.
+test('ACAL1286 : la mention du jeu de réglages est à 12 px (la taille de la ligne d’état), plus à 11 px', () => {
+  const coque = feuille('calepinage/50-coque-atelier.css')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-jeu-reglages')['font-size'], '0.75rem')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-status')['font-size'], '0.75rem')
 })

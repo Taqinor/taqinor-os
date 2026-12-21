@@ -98,11 +98,18 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
   const kwc = Number(resultat?.pose?.kwc)
   const enregistree = n > 0 && kwc > 0
     ? [mots(n), `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`, onduleurs()].filter(Boolean).join(' · ') : ''
+  // Lot 69 (parcours suite, point 4) — module changé sans enregistrer : 7 panneaux des deux côtés, mais la carte disait
+  // 4,97 kWc (pose à l'écran) et l'en-tête 5,01 kWc (pose enregistrée), sans le nommer. L'état en cours est lu sur la MÊME
+  // source que la carte (la pose vivante : panneaux ET kWc) et dit en premier ; l'enregistré, quand il diffère, est nommé
+  // « enregistré : … ». Un écart de kWc à nombre égal est un écart : il se dit comme un autre nombre de panneaux.
   if (vivante && Number.isFinite(vivante.panneaux)) {
     const brouillon = Math.max(0, Math.trunc(vivante.panneaux))
-    if (!enregistree) return brouillon > 0 ? `non enregistré : ${mots(brouillon)}` : 'Aucun panneau posé'
-    if (brouillon === n) return enregistree
-    return `${enregistree} · non enregistré : ${brouillon > 0 ? mots(brouillon) : 'aucun panneau'}`
+    const kwcVivant = brouillon > 0 && typeof vivante.kwc === 'string' ? vivante.kwc.trim() : ''
+    const enCours = brouillon > 0 ? [mots(brouillon), kwcVivant].filter(Boolean).join(' · ') : 'aucun panneau'
+    if (!enregistree) return brouillon > 0 ? `non enregistré : ${enCours}` : 'Aucun panneau posé'
+    const memeKwc = !kwcVivant || kwcVivant === `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`
+    if (brouillon === n && memeKwc) return enregistree
+    return `non enregistré : ${enCours} · enregistré : ${enregistree}`
   }
   return enregistree
 }

@@ -80,6 +80,19 @@ export function autreSensDe(pack: { portrait: PanelGrid; landscape: PanelGrid },
   return sens ? { sens, n: poseDe(pack[sens]) } : undefined;
 }
 
+/** Besoin 3 (lot 69) — pourquoi la largeur utile ne suffit pas : ce que le module demande (son petit côté, le moins qu'il lui faille
+ *  dans n'importe quel sens de pose, lu de sa fiche) et ce qu'il y a à faire, seulement quand c'est vrai : réduire le retrait si la
+ *  largeur du pan, sans retrait, suffit au petit côté ; sinon aucun retrait n'y changera rien. Sans point (la note en ajoute un). */
+/** « 1,30 sur 1,30 » ne dirait rien : trois décimales quand les deux cotes se confondent à deux. */
+const decimales = (a: number, b: number): number => (fr(a) === fr(b) ? 3 : 2);
+function demandeDuModule(m: MesuresPanVide, utile: number): string {
+  const d = decimales(utile, m.coteCourtM);
+  const demande = `, et le panneau en demande au moins ${fr(m.coteCourtM, d)} m (son petit côté)`;
+  if (m.largeurPanM < m.coteCourtM) return `${demande} ; même sans retrait ce pan est trop étroit : il faudrait un panneau plus étroit`;
+  const max = Math.floor(((m.largeurPanM - m.coteCourtM) / 2) * 100) / 100;
+  return `${demande} ; sur cette largeur le retrait ne doit pas dépasser ${fr(max)} m, ou il faut un panneau plus étroit`;
+}
+
 /** `autreSens` (lot 13) — lu seulement quand le seuil vide le pan : le sens est choisi AVANT le seuil, la cause dit
  *  donc ce que l'autre sens poserait sous ce même seuil (le choix automatique du sens, lui, ne change pas). */
 export function causeDuPanVide(m: MesuresPanVide, autreSens?: () => AutreSens | undefined): MotifPanVide {
@@ -99,7 +112,7 @@ export function causeDuPanVide(m: MesuresPanVide, autreSens?: () => AutreSens | 
     // ACAL1966 — anneau posable VIDE : la largeur du pan n'est citée que si le retrait de rive suffit à le vider.
     const largeurCitee = m.largeurPanM > 0 && utile < m.coteCourtM;
     const message = m.largeurPanM > 0 && !m.anneauVide
-      ? `Aucun module : le retrait de rive (${fr(m.retraitM)} m de chaque côté) ne laisse que ${fr(utile)} m sur ${fr(m.largeurPanM)} m de large`
+      ? `Aucun module : le retrait de rive (${fr(m.retraitM)} m de chaque côté) ne laisse que ${fr(utile, decimales(utile, m.coteCourtM))} m sur ${fr(m.largeurPanM)} m de large${demandeDuModule(m, utile)}`
       : `Aucun module : le retrait de rive (${fr(m.retraitM)} m de chaque côté) ne laisse aucune surface posable sur ce pan${largeurCitee ? ` de ${fr(m.largeurPanM)} m de large` : ''}`;
     return { code: 'retrait_rive',
       message,

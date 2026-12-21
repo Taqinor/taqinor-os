@@ -161,6 +161,9 @@ function lireModule() {
   const erreur = $('rp9-pan-module-erreur')
   return {
     present: !!liste,
+    // Lot 69 (ACAL2159) — le sélecteur du script n'est montré qu'avec un pan actif (`zones.ts::syncModulePicker` cache
+    // `#rp9-pan-module` sans pan sélectionné) : sans pan, un choix ne s'appliquerait à aucun toit.
+    panActif: !!liste && $('rp9-pan-module')?.hidden !== true,
     options: liste ? Array.from(liste.options).map((o) => ({
       valeur: o.value, libelle: (o.textContent ?? '').trim(), grise: o.disabled,
     })) : [],
@@ -171,6 +174,35 @@ function lireModule() {
 }
 
 /** L'avis d'ombrage du constructeur (`shadingUi.ts`) : seulement quand il propose de retirer des modules. */
+/* ACAL1296 (a) — « Garder » vaut pour la SESSION : la mémoire survit au départ de l'étape et au réglage du seuil ; elle tient
+   par dossier et par ENSEMBLE de modules visés (signature) : l'alerte revient seulement quand cet ensemble change.
+   Lot 69 (garder-cle) — la signature est la CLÉ publiée par le script (`data-ombre-cle` : pan, modules posés, centres visés),
+   jamais les libellés (« nº3, nº5 » se répètent d'un pan à l'autre et après une re-pose repartie à nº1). Sans clé publiée,
+   aucune signature : « Garder » ne tient pas (mieux vaut redemander que taire des modules à l'ombre). Un dossier garde
+   chaque ensemble accepté (un par pan), pas seulement le dernier. */
+const ombresGardees = new Map()
+export const signatureOmbre = (ombre) => (ombre?.cle ? `cle:${ombre.cle}` : null)
+export const ombreGardee = (calepinageId, ombre) => {
+  const signature = signatureOmbre(ombre)
+  return signature != null && !!ombresGardees.get(calepinageId ?? '')?.has(signature)
+}
+export const garderOmbre = (calepinageId, ombre) => {
+  const signature = signatureOmbre(ombre)
+  if (signature == null) return
+  const cle = calepinageId ?? ''
+  ombresGardees.set(cle, (ombresGardees.get(cle) ?? new Set()).add(signature))
+}
+export const oublierOmbresGardees = () => { ombresGardees.clear() }
+
+/** Lot 69 (ACAL1296 b) — la source du seuil d'accès solaire (`seuilEffectifAccesSolaire`), PUBLIÉE par le script
+    (`data-ombre-origine`) : 'dossier' ou 'societe' ; sans publication, le texte de la zone. UNE lecture, partagée par
+    l'alerte de l'étape Panneaux et la carte « chaîne touchée par l'ombre » de l'Électrique. */
+export function lireOrigineSeuil() {
+  const publiee = $('rp9-solar-access')?.dataset?.ombreOrigine
+  if (publiee === 'dossier' || publiee === 'societe') return publiee
+  return texteDe('rp9-solar-access').includes('seuil de ce dossier') ? 'dossier' : 'societe'
+}
+
 function lireOmbre() {
   const zone = $('rp9-solar-access')
   // ACAL1532 — l'obstacle (`data-ombre-de`) et, SANS seuil réglé, la perte annuelle (`data-ombre-perte`) sont PUBLIÉS par
@@ -183,6 +215,10 @@ function lireOmbre() {
   const bouton = $('rp9-solar-access-apply')
   const texte = texteDe('rp9-solar-access')
   const retirer = bouton ? /retirer les (\d+) module/.exec(texte) : null
+  // Rejeu 18 — le seuil de la proposition (% , `data-ombre-seuil`) PUBLIÉ par le script : l'alerte dit « passent sous le seuil de X % ».
+  const seuilBrut = zone?.dataset?.ombreSeuil
+  const seuil = seuilBrut != null && seuilBrut !== '' && Number(seuilBrut) > 0 && Number(seuilBrut) <= 100 ? Number(seuilBrut) : null
+  const origine = lireOrigineSeuil()
   if (retirer) {
     // ACAL2051 — la perte de production DU RETRAIT, sa saison et son heure : PUBLIÉES par le script (`data-ombre-retrait`,
     // `-saison`, `-heure`), jamais parsées ; absentes ⇒ aucune clé, l'alerte garde son texte actuel.
@@ -190,15 +226,18 @@ function lireOmbre() {
     const saison = retrait && zone.dataset.ombreSaison ? zone.dataset.ombreSaison : null
     const heureBrute = zone?.dataset?.ombreHeure
     const heure = retrait && saison && heureBrute != null && heureBrute !== '' && Number.isInteger(Number(heureBrute)) ? Number(heureBrute) : null
-    // Rejeu 18 — le seuil de la proposition (% , `data-ombre-seuil`) PUBLIÉ par le script : l'alerte dit « passent sous le seuil de X % ».
-    const seuilBrut = zone?.dataset?.ombreSeuil
-    const seuil = seuilBrut != null && seuilBrut !== '' && Number(seuilBrut) > 0 && Number(seuilBrut) <= 100 ? Number(seuilBrut) : null
     return {
-      n: Number(retirer[1]), origine: texte.includes('seuil de ce dossier') ? 'dossier' : 'societe', de, perte: null,
+      n: Number(retirer[1]), origine, de, perte: null,
+      // ACAL1296 (a) — l'ENSEMBLE des modules visés (`data-ombre-modules`) : « Garder » vaut tant qu'il ne change pas.
+      ...(zone?.dataset?.ombreModules ? { modules: zone.dataset.ombreModules } : {}),
+      ...(zone?.dataset?.ombreCle ? { cle: zone.dataset.ombreCle } : {}), // Lot 69 (garder-cle) — la clé que « Garder » compare
       ...(retrait ? { perteRetrait: retrait, ...(saison ? { saison } : {}), ...(heure != null ? { heure } : {}) } : {}),
       ...(seuil != null ? { seuil } : {}),
     }
   }
+  // ACAL1296 (d) — TOUS les modules posés sont sous le seuil (`data-ombre-tous`) : aucune proposition (le pan serait vidé), c'est dit.
+  const tous = Number(zone?.dataset?.ombreTous) > 0 ? Number(zone.dataset.ombreTous) : null
+  if (tous && seuil != null) return { n: 0, tous, origine, de, perte: null, seuil, ...(zone.dataset.ombreCle ? { cle: zone.dataset.ombreCle } : {}) }
   return perte ? { n: 0, origine: null, de, perte, ...(simulation ? { simulation: true } : {}) } : null
 }
 

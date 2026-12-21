@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi, note_de_periode
+from . import nombre_tel_que_servi, note_de_periode, pourcentage_fr
 from ..documents.libelles_document import libelle, non_calcule
 from .production import _mois_libelle
 from .synthese import pourcentage
@@ -77,7 +77,7 @@ def _bloc_autoconsommation(bloc, langue='fr'):
     taux = _table([libelle('gen_indicateur', langue), valeur], [
         [escape(libelle(code, langue)),
          non_calcule(code, langue) if bloc.get(cle) is None
-         else '%s %%' % nombre_tel_que_servi(pourcentage(bloc[cle]), langue)]
+         else '%s %%' % pourcentage_fr(pourcentage(bloc[cle]), langue)]
         for cle, code in _TAUX])
     energie = bloc.get('energie') or {}
     blocs = [taux, _table([libelle('gen_energie', langue), valeur], [

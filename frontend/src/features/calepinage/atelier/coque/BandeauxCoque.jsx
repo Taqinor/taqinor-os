@@ -47,6 +47,7 @@ function usePublierHauteurAlertes(ref) {
    `--cal-pl-dessous` (hauteur du tiroir sur la scène) sur la scène. Au téléphone seulement, hors plein écran et présentation ;
    rien n'est réécrit qui n'a pas changé. Lot 48 (ACAL1982) : `data-scene-courte` reste, pour le seul bandeau d'alertes. */
 const TELEPHONE = '(max-width: 639px)'
+const FENETRE_COURTE = '(max-height: 700px)' // ACAL1807 : le soleil se replie en puce (placementTelephone, replieSoleil)
 /* Rejeu 18 — la pile de zoom (+, −, puce plein écran) et la boussole suivent la MÊME décision (cadrageZoneLibre.js::placementPile)
    au téléphone (dans la zone libre du placement, au-dessus du tiroir) et à la tablette (sous les pièces du haut qui croisent
    sa colonne) : `data-pile="posee|compacte|masquee"`, `data-pile-boussole` et `--cal-pile-haut` (px depuis le haut du
@@ -199,6 +200,7 @@ function usePlacementTelephone(ref) {
         pieces,
         toit,
         soleilOuvert: Boolean(coque.querySelector('.cal-carte-soleil[data-ouvert="1"]')),
+        replieSoleil: typeof window.matchMedia === 'function' && window.matchMedia(FENETRE_COURTE).matches,
       })
       for (const nom of NOMS_PIECES) {
         const p = pl.pieces[nom]
@@ -252,7 +254,7 @@ function usePlacementTelephone(ref) {
 }
 
 /* ACAL1733 — « En savoir plus » n'est offert que s'il y a quelque chose à déplier : une seconde alerte (repliée
-   par 50-coque-atelier.css) ou un texte tronqué à une ligne. Avant : un bouton fixe qui ne dépliait rien. */
+   par 50-coque-atelier.css) ou un texte coupé (largeur, ou hauteur : la phrase « Site non localisé » est bornée à deux lignes au téléphone). Avant : un bouton fixe qui ne dépliait rien. */
 function useADeplier(ref) {
   const [aDeplier, setADeplier] = useState(true) // comme avant tant que rien n'est mesuré
   const mesure = useRef(null)
@@ -261,7 +263,7 @@ function useADeplier(ref) {
     if (!contenu) return undefined
     const mesurer = () => setADeplier(
       [...contenu.children].filter((e) => !e.classList.contains('sr-only')).length > 1
-      || [...contenu.querySelectorAll('p')].some((p) => p.scrollWidth > p.clientWidth + 1))
+      || [...contenu.querySelectorAll('p')].some((p) => p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1))
     mesure.current = mesurer
     // UN seul observateur par montage (jamais un nouveau à chaque rendu) ; la mutation voit une alerte ajoutée ou retirée.
     const obs = typeof ResizeObserver === 'function' ? new ResizeObserver(mesurer) : null

@@ -10,6 +10,7 @@ import { packConfig } from '../../lib/estimatorBrainV2';
 import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
 import type { LngLat } from '../../lib/roof';
+import { phraseBesoinRefuse, texteSurDevis } from './affichageErp';
 import { STATUT_PAN_TROP_PETIT, statutSurfaceTropPetite } from './statutPanVide';
 import { autreSensDe, causeDuPanVide, estTraceTropGrand, noteSansBesoin, contourPanENU, ecrireMotifsDansDocument, mesurerPanVide, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument } from './motifPanVide';
 
@@ -40,12 +41,24 @@ describe('ACAL1966 — pan vide, anneau posable et retraits d\'arête', () => {
   it('B — anneau rogné à 1,60 m par les retraits d\'arête : la phrase d\'avant, mesurée sur l\'anneau', () => {
     const m = motif(rect(6, 3), { 0: 0.7, 2: 0.7 }, 0.5);
     expect(m.code).toBe('retrait_rive');
-    expect(m.message).toBe('Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,60 m sur 1,60 m de large');
+    expect(m.message).toBe('Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,60 m sur 1,60 m de large, et le panneau en demande au moins 1,30 m (son petit côté) ; sur cette largeur le retrait ne doit pas dépasser 0,14 m, ou il faut un panneau plus étroit');
   });
 
   it('C — aucun retrait d\'arête : phrase inchangée', () => {
     const m = motif(rect(6, 1.8), {}, 0.5);
-    expect(m.message).toBe('Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,80 m sur 1,80 m de large');
+    expect(m.message).toBe('Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,80 m sur 1,80 m de large, et le panneau en demande au moins 1,30 m (son petit côté) ; sur cette largeur le retrait ne doit pas dépasser 0,24 m, ou il faut un panneau plus étroit');
+  });
+
+  // Besoin 3 (lot 69) — la phrase dit POURQUOI : ce qui reste contre ce que le panneau demande, valeurs de la fiche du module.
+  it('retrait 0,10 m sur 1,50 m : « 1,300 m » contre « 1,303 m » (jamais « 1,30 » contre « 1,30 »), et le retrait à ne pas dépasser', () => {
+    const m = causeDuPanVide({ largeurPanM: 1.5, retraitM: 0.1, coteCourtM: 1.303, coteLongM: 2.384, aireM2: 4.5, surfacePosableM2: 3, candidats: 0, seuil: null, ecartes: 0 });
+    expect(m.code).toBe('retrait_rive');
+    expect(m.message).toBe('Aucun module : le retrait de rive (0,10 m de chaque côté) ne laisse que 1,300 m sur 1,50 m de large, et le panneau en demande au moins 1,303 m (son petit côté) ; sur cette largeur le retrait ne doit pas dépasser 0,09 m, ou il faut un panneau plus étroit');
+  });
+  it('pan plus étroit que le panneau : aucun conseil de retrait (même sans retrait rien ne tient), seulement un panneau plus étroit', () => {
+    const m = causeDuPanVide({ largeurPanM: 1.2, retraitM: 0.1, coteCourtM: 1.303, coteLongM: 2.384, aireM2: 3.6, surfacePosableM2: 2, candidats: 0, seuil: null, ecartes: 0 });
+    expect(m.message).toBe('Aucun module : le retrait de rive (0,10 m de chaque côté) ne laisse que 1,00 m sur 1,20 m de large, et le panneau en demande au moins 1,30 m (son petit côté) ; même sans retrait ce pan est trop étroit : il faudrait un panneau plus étroit');
+    expect(m.message).not.toContain('ne doit pas dépasser');
   });
 
   it('anneau posable vide sans contour ⇒ « aucune surface posable », jamais « ne laisse que 0,00 m sur 0,00 m »', () => {
@@ -74,7 +87,7 @@ describe('ACAL1504 — note sans besoin : la cause mesurée dès que 0 module ti
   const consigne = 'Indiquez votre facture pour dimensionner le nombre de panneaux.';
   it('0 module tient (pan 6 × 1,8 m, retrait 0,50 m) → la note dit le retrait de rive', () => {
     const m = motif(rect(6, 1.8), {}, 0.5);
-    expect(noteSansBesoin(consigne, 0, m)).toBe('Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,80 m sur 1,80 m de large.');
+    expect(noteSansBesoin(consigne, 0, m)).toBe('Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,80 m sur 1,80 m de large, et le panneau en demande au moins 1,30 m (son petit côté) ; sur cette largeur le retrait ne doit pas dépasser 0,24 m, ou il faut un panneau plus étroit.');
   });
   it('des modules tiennent, ou aucune cause mesurée → la consigne reste', () => {
     expect(noteSansBesoin(consigne, 12, motif(rect(6, 1.8), {}, 0.5))).toBe(consigne);
@@ -181,7 +194,7 @@ describe('ACAL549 — pan plat 3 × 1,5 m, retraits 0,80 m, besoin 6 : phrase d�
       const retraits = { lateralM: 0.8, extremityM: 0.8, parapetM: 0.8, jointM: 0 };
       createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
       const note = g.document!.getElementById('rp9-need-note')!.textContent ?? '';
-      expect(note).toContain('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large.');
+      expect(note).toContain('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large, et le panneau en demande au moins 1,30 m (son petit côté) ; sur cette largeur le retrait ne doit pas dépasser 0,09 m, ou il faut un panneau plus étroit.');
       const doc: Record<string, unknown> = { zones: [{ id: 'z1', geometry: { count: 0 } }] };
       expect(ecrireMotifsDansDocument(doc)).toBe(true);
       const m = (doc.motifsPansVides as Record<string, { code: string; mesures: Record<string, number> }>).z1;
@@ -255,7 +268,7 @@ describe('lot 64 — la cause rangée et la barre d’état sont celles de la no
   };
   it('point 1 — la clé `motifsPansVides` rangée est la cause que la note montre (0,80 m), pas 0,50', () => {
     const { note, motif } = geste();
-    expect(note).toContain('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large');
+    expect(note).toContain('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large, et le panneau en demande au moins 1,30 m (son petit côté) ; sur cette largeur le retrait ne doit pas dépasser 0,09 m, ou il faut un panneau plus étroit');
     expect(note).toContain(motif.message);
     expect(motif.mesures).toMatchObject({ retraitM: 0.8, largeurUtileM: 0 });
   });
@@ -306,5 +319,24 @@ describe('ACAL2167 — un tracé de plus de 10 hectares est refusé, jamais chif
     const m = causeDuPanVide({ ...mesures, aireM2: 6, surfacePosableM2: 4 });
     expect(estTraceTropGrand(m)).toBe(false);
     expect(m.message).toContain('surface posable (4,0 m²)');
+  });
+});
+
+// Besoin 1 et 2 (lot 69) — le champ « Panneaux nécessaires » : 0 dit en clair, la note qui suit le nombre saisi.
+describe('lot 69 — champ du besoin', () => {
+  it('phraseBesoinRefuse : 0 et 501 sont dits avec ce qui est admis et ce qui reste ; une saisie admise ne dit rien', () => {
+    expect(phraseBesoinRefuse(0, 8)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, le besoin reste à 8.');
+    expect(phraseBesoinRefuse(0, 1)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, le besoin reste à 1.');
+    expect(phraseBesoinRefuse(0, 0)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, aucun besoin n’est fixé pour l’instant.');
+    expect(phraseBesoinRefuse(501, 400)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 501 » dépasse le maximum, le besoin est ramené à 400.');
+    for (const ok of [1, 4, 400]) expect(phraseBesoinRefuse(ok, 8)).toBeNull();
+    expect(phraseBesoinRefuse(Number.NaN, 8)).toBeNull(); // champ vidé en cours de frappe : rien à refuser
+  });
+  it('un nombre saisi à la main (4) ≠ cible servie (8) : « 4 saisis à la main » puis la cible ; égal à la cible ou sans geste : la phrase d’avant', () => {
+    const cible = { panneaux: 8, origine: 'Factures du lead' };
+    expect(texteSurDevis(4, 4, true, false, null, '', cible, true)).toBe('4 posés / 4 saisis à la main · cible 8 (Factures du lead)');
+    expect(texteSurDevis(4, 4, true, false, null, '', cible)).toBe('4 posés / 8 cible (Factures du lead) · 4 de moins que la cible');
+    expect(texteSurDevis(8, 8, true, false, null, '', cible, true)).toBe('8 posés / 8 cible (Factures du lead)');
+    expect(texteSurDevis(4, 4, true, true, 14, ' X', cible, true)).toBe('4 posés / 4 saisis à la main · cible 8 (Factures du lead) · 14 au devis X');
   });
 });

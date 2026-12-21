@@ -1831,9 +1831,9 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(texteTotalProduction(4362, 3.6, true, null)).toBe('production au prochain enregistrement');
     expect(texteTotalProduction(0, 3.6, true, null)).toBe('—');
     expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), ...sim } as never)).toBe(
-      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart − 3 %)`); // (estimation − P50) / P50, deux valeurs servies
+      `${(5000).toLocaleString('fr-FR')} kWh/an · estimation · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart − 3 %)`); // (estimation − P50) / P50, deux valeurs servies ; lot 69 — « estimation » : la source servie n'est pas la simulation
     expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), simulation: { p50_kwh: 4850, a_jour: true } } as never)).toBe(
-      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(4850).toLocaleString('fr-FR')} kWh/an (écart + 3 %)`); // le signe suit la grandeur, jamais une clé injectée
+      `${(5000).toLocaleString('fr-FR')} kWh/an · estimation · simulation : ${(4850).toLocaleString('fr-FR')} kWh/an (écart + 3 %)`); // le signe suit la grandeur, jamais une clé injectée
     expect(texteTotalProduction(4362, 3.6, false, sim as never)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public : le texte d'avant
   });
   it('lot 11 — Total ERP : la production servie (au kWc de TOUS les posés) ne compte que la part raccordée de la toiture', () => {
@@ -1845,7 +1845,7 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(partRaccordeeTotale(coloration([]))).toBeNull(); // aucune chaîne : rien à ramener
     expect(partRaccordeeTotale(null)).toBeNull();
     expect(partRaccordeeTotale(coloration([0, 1, 2, 3, 4]), 10)).toBe(0.5); // rejeu L11 C10 — 5 câblés servis, 10 posés
-    expect(texteTotalProduction(4362, 3.6, true, SERVI, 0.8)).toBe(`${(4000).toLocaleString('fr-FR')} kWh/an`);
+    expect(texteTotalProduction(4362, 3.6, true, SERVI, 0.8)).toBe(`${(4000).toLocaleString('fr-FR')} kWh/an · estimation`);
     expect(texteTotalProduction(4362, 3.6, true, SERVI, 1)).toBe(texteTotalProduction(4362, 3.6, true, SERVI));
     expect(texteTotalProduction(4362, 3.6, false, null, 0.8)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public inchangé
   });

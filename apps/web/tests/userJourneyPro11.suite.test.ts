@@ -515,10 +515,9 @@ async function bootSuite(hydrate?: Record<string, unknown>, extra: Record<string
 const rouvrirSuite = (doc: unknown, id: number) =>
   bootSuite({ devis: { id, geometrie: { roof_layout: copie(doc) }, cibleVendue: false } });
 async function exempleContrat(): Promise<Record<string, unknown>> {
-  const { readFileSync } = await import('node:fs');
-  const { resolve } = await import('node:path');
-  const chemin = resolve(process.cwd(), '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json');
-  return (JSON.parse(readFileSync(chemin, 'utf8')) as { exemple: Record<string, unknown> }).exemple;
+  // ACAL2167 — l'exemple du contrat, pans à l'échelle d'un toit (le harnais partagé : sinon, des mètres lus comme des degrés, écartés).
+  const { exempleRoofLayoutV2 } = await import('../src/scripts/roofPro11/harnaisDocument');
+  return exempleRoofLayoutV2();
 }
 
 describe('suite pro-11 — ACAL1405 : la mesure d’une ombre après réouverture n’exige plus de retaper la date', () => {

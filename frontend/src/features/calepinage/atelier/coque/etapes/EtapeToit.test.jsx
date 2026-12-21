@@ -539,31 +539,31 @@ describe('Étape Toit — sur la carte', () => {
     expect(H.texteBesoin({ panneaux: 10, kwc: 7.2 })).toBe('≈ 7,20 kWc')
   })
 
-  it('H2 — lecture de la facture en cours : la puce n’affirme rien ; en échec : « Lecture impossible — réessayer »', async () => {
+  it('H2 — lecture de la facture en cours : la puce dit « calcul… », aucun chiffre ; un délai relu une fois de lui-même, puis l’échec dit ce qui manque (793)', async () => {
     let finir
     cibleFactures.mockImplementation(() => new Promise((ok, ko) => { finir = { ok, ko } }))
     rendre()
     const puce = within(surCarte).getByTestId('cal-sur-carte-resume')
     const blocs = () => [...puce.querySelectorAll('.cal-indicateur')].map((n) => n.textContent)
     await waitFor(() => expect(cibleFactures).toHaveBeenCalledTimes(1))
-    expect(blocs()).toEqual(['Surface du toit107 m²', 'Pans2']) // en chargement : aucun besoin, aucune absence dite
-    await act(async () => { finir.ko(new Error('timeout of 20000ms exceeded')) })
-    const reessayer = await within(surCarte).findByRole('button', { name: 'Lecture impossible — réessayer' })
-    expect(blocs()[2]).toBe("Besoin d'après la factureLecture impossible — réessayer")
-    cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 4, kwc: 2.84, module_wc: 710 } } })
-    fireEvent.click(reessayer)
+    expect(blocs()).toEqual(['Surface du toit107 m²', 'Pans2', "Besoin d'après la facturecalcul…"]) // lot 70 : jamais un chiffre provisoire
+    const delai = () => act(async () => { finir.ko(Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })) })
+    await delai(); await waitFor(() => expect(cibleFactures).toHaveBeenCalledTimes(2)); expect(blocs()[2]).toBe("Besoin d'après la facturecalcul…"); await delai()
+    const reessayer = await within(surCarte).findByRole('button', { name: "La taille d'après la facture met trop de temps à répondre — réessayer" })
+    cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 4, kwc: 2.84, module_wc: 710 } } }); fireEvent.click(reessayer)
     await waitFor(() => expect(blocs()).toEqual(['Surface du toit107 m²', 'Pans2', "Besoin d'après la facture≈ 2,84 kWc"]))
-    expect(cibleFactures).toHaveBeenCalledTimes(2)
+    expect(cibleFactures).toHaveBeenCalledTimes(3)
   })
 
-  it('H2/H3 — le design-context de l’atelier (`contexte`) prime : aucune seconde lecture ; la taille, lue à part', async () => {
-    cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 4, kwc: 2.84, module_wc: 710 } } })
-    rendre({ contexte: { calepinage: { lead: 42 } } })
-    const puce = within(surCarte).getByTestId('cal-sur-carte-resume')
-    await waitFor(() => expect([...puce.querySelectorAll('.cal-indicateur')].map((n) => n.textContent)[2])
-      .toBe("Besoin d'après la facture≈ 2,84 kWc"))
-    expect(designContext).not.toHaveBeenCalled()
-    expect(cibleFactures).toHaveBeenCalledTimes(1)
+  it('H2/H3 — le design-context de l’atelier (`contexte`) prime, la taille lue à part ; lot 70 : calcul en file ⇒ « calcul… », conception recalculée ⇒ dit', async () => {
+    const troisieme = () => [...within(surCarte).getByTestId('cal-sur-carte-resume').querySelectorAll('.cal-indicateur')].map((n) => n.textContent)[2]
+    cibleFactures.mockResolvedValue({ data: { cible_factures: null, calcul_en_cours: true } }); rendre({ contexte: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900 } } })
+    await waitFor(() => expect(troisieme()).toBe("Besoin d'après la facturecalcul…")) // premier calcul en file : aucun chiffre
+    cleanup(); document.body.innerHTML = ''; oublierLecturesServies(); cibleFactures.mockClear()
+    cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 4, kwc: 2.84, module_wc: 710, version: 4, raison: 'pose enregistrée' } } }); rendre({ contexte: { calepinage: { lead: 42 }, cible: { version: 3 } } })
+    await waitFor(() => expect(troisieme()).toBe("Besoin d'après la facture≈ 2,84 kWc · recalculé")) // relevé 801 : v3 ouverte, v4 relue après « Enregistrer »
+    expect(surCarte.querySelector('[data-zone="besoin-recalcule"]')).toHaveAttribute('title', 'Conception recalculée : pose enregistrée')
+    expect(designContext).not.toHaveBeenCalled(); expect(cibleFactures).toHaveBeenCalledTimes(1)
   })
 
   it('T4-X7-018 — un tracé à l’échelle du pays : « trop petite pour une rangée » à côté d’une surface vaste = alerte, sans refus', async () => {
@@ -586,10 +586,7 @@ describe('Étape Toit — sur la carte', () => {
 
   it('T4-X7-018 — tracé hors échelle : aucune surface absurde, la phrase contradictoire masquée, « Poser les panneaux » désactivé avec son motif', async () => {
     rendre({ action: { libelle: 'Poser les panneaux', onClick: vi.fn() } }, (hote) => {
-      const statut = document.createElement('p')
-      statut.id = 'rp9-status'
-      statut.textContent = 'Surface trop petite pour une rangée — élargissez le tracé.'
-      hote.appendChild(statut)
+      hote.appendChild(Object.assign(document.createElement('p'), { id: 'rp9-status', textContent: 'Surface trop petite pour une rangée — élargissez le tracé.' }))
       hote.querySelectorAll('[data-pan-stat]').forEach((n) => n.remove())
       hote.querySelector('#rp9-area-value').textContent = '~868 298 030 010 m²'
     })
@@ -602,16 +599,16 @@ describe('Étape Toit — sur la carte', () => {
     // Le même message avec une vraie petite surface : rien n'est masqué, ni désactivé, la puce garde son chiffre.
     cleanup(); document.body.innerHTML = ''
     rendre({ action: { libelle: 'Poser les panneaux', onClick: vi.fn() } }, (hote) => {
-      const statut = document.createElement('p')
-      statut.id = 'rp9-status'
-      statut.textContent = 'Surface trop petite pour une rangée — élargissez le tracé.'
-      hote.appendChild(statut)
+      hote.appendChild(Object.assign(document.createElement('p'), { id: 'rp9-status', textContent: 'Surface trop petite pour une rangée — élargissez le tracé.' }))
       hote.querySelectorAll('[data-pan-stat]').forEach((n) => n.remove())
       hote.querySelector('#rp9-area-value').textContent = '~3 m²'
     })
     expect(within(pied).queryByTestId('cal-action-etape-suivante')).toBeNull()
     expect(within(surCarte).getByTestId('cal-sur-carte-resume')).toBeInTheDocument()
     expect($('rp9-status')).not.toHaveAttribute('data-contredit')
+    // Lot 70 — « Plat » choisi sans « Créer le toit » : aucun pan, l'action reste désactivée et le motif est dit à côté.
+    cleanup(); document.body.innerHTML = ''; rendre({ action: { libelle: 'Poser les panneaux', onClick: vi.fn() } }, (hote) => { hote.querySelector('#rp9-areas-list').innerHTML = '<li data-area-row="area-1">Pan 1 — — panneaux · à tracer</li>' })
+    expect(within(pied).getByTestId('cal-action-etape-suivante')).toBeDisabled(); expect(within(pied).getByText('Créez d’abord le toit')).toBeVisible()
   })
 
   it('T4-X7-018 — au doigt, l’aide du contour dit « Touchez deux fois », jamais « Double-cliquez »', () => {

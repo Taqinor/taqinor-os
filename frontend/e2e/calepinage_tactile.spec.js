@@ -376,7 +376,9 @@ async function contourEnregistre(page, id) {
   const ecriture = page.waitForResponse((r) => /\/calepinages\/\d+\/layout\/$/.test(r.url()) && r.request().method() === 'POST', { timeout: 60_000 })
   await page.getByTestId('cal-barre-projet').getByTestId('cal-enregistrer-calepinage') // ACAL1286 : dans le bandeau du projet
     .getByRole('button', { name: /Enregistrer le calepinage/ }).click({ timeout: 90_000 })
-  expect((await ecriture).status(), 'écriture du document de conception').toBeLessThan(300)
+  // ACAL1346 — un refus se lit avec SA raison (le corps servi nomme le champ) : jamais un « 400 » seul.
+  const reponse = await ecriture
+  expect(reponse.status(), `écriture du document de conception : ${reponse.status() < 300 ? '' : await reponse.text()}`).toBeLessThan(300)
   await expect(page.getByTestId('cal-erreur-enregistrement')).toHaveCount(0, { timeout: 30_000 })
   let contour = null
   await expect.poll(async () => {
@@ -1003,7 +1005,9 @@ test('ACAL988 — WebKit iPhone 13 : tap coin, « + » / « − », plein écran
     const page = await contexte.newPage()
     await carteRefusee(contexte)
     const taper = (x, y) => page.touchscreen.tap(x, y)
-    const base = await mesurerApres(page, taper)
+    // ACAL1346 (lot 70) — carte centrée sur le site du lead : sans lui elle s'ouvre au niveau du pays, trois taps à 120 px
+    // y tracent ~35 000 km² et le serveur refuse le pan (ACAL2167, plus de 10 hectares) : c'était le 400 relevé sous WebKit.
+    const base = await mesurerApres(page, taper, null, { site: true })
     expect(base.echelle, `geste « clic coin » (${WEBKIT}) : trois taps posent trois coins`).toBeGreaterThan(0)
     expect(base.erreurs, `geste « clic coin » (${WEBKIT}) : aucun pageerror`).toEqual([])
     await gestePleinEcran(page, WEBKIT, (b) => b.tap())
@@ -1014,7 +1018,7 @@ test('ACAL988 — WebKit iPhone 13 : tap coin, « + » / « − », plein écran
         const avantGeste = (await page.locator('#rp9-map canvas').first().screenshot({ animations: 'disabled' })).toString('base64')
         await page.locator(`.${classe}`).tap()
         await attendreCarteImmobile(page, avantGeste)
-      })
+      }, { site: true })
       const ok = plusPetit ? v.echelle < base.echelle * 0.9 : v.echelle > base.echelle * 1.1
       expect(ok, `geste « ${sens} » (${WEBKIT}) : le zoom change dans le bon sens (${base.echelle} -> ${v.echelle})`).toBe(true)
       expect(v.erreurs, `geste « ${sens} » (${WEBKIT}) : aucun pageerror`).toEqual([])

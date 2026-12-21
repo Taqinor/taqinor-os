@@ -6,9 +6,10 @@ import { panParDefaut, zonesDuDocument } from '../SaisiePente.helpers'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from '../capteursTelephone'
 import { messageRefus, refusServeur } from '../commun/refusServeur'
 import { lireConflit } from '../conflitEcriture'
-import { makeOpId } from '../../../lib/offlineOutbox'
+import { cleDuCorps, oublierCle } from '../cleIdempotence'
 import { Icone } from '../atelier/coque/primitives'
 import { RefusDeDroit } from '../../../ui/Forbidden'
+import { toast } from '../../../ui/confirm'
 import { PlanDessus } from '../client/partiesClient'
 import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../client/vueClient.helpers'
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
@@ -18,6 +19,7 @@ import {
   versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
+import { MENTION_ELEMENT_ANCIEN } from '../fileEnvoiPhotos'
 import useReleveEnFile from './useReleveEnFile'
 import AnciennesEnFile from './AnciennesEnFile'
 import useBrouillonReleve, { compterMesures } from './useBrouillonReleve'
@@ -114,6 +116,15 @@ function PastilleEnvoi() {
   )
 }
 
+/** 6g — la confirmation de « Terminer », SANS compte de mesures : la note du téléphone (`compterMesures`) compte aussi la
+    pente et l'orientation tapées, qui partent sur le PAN et jamais dans le relevé ; un compte lu dans la réponse du relevé
+    dirait donc moins que la note (« 2 mesures gardées » puis « 1 mesure enregistrée »). Seules les photos que le serveur
+    a rattachées au relevé (`releve.photos`) sont dites, et seulement s'il y en a. */
+function phraseRelevePris(releve) {
+  const photos = Array.isArray(releve?.photos) ? releve.photos.length : 0
+  return photos > 0 ? `Relevé terminé et enregistré, avec ${photos} photo${photos > 1 ? 's' : ''}.` : 'Relevé terminé et enregistré.'
+}
+
 export default function ReleveVisite() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -159,9 +170,9 @@ export default function ReleveVisite() {
   const reponse = useRef(null)
   /* ACAL1810 — le relevé terminé hors ligne attend dans la file des photos ; au retour du réseau il part SEUL. */
   const fileReleve = useReleveEnFile(id, {
-    onEnvoye: (envoye) => {
+    onEnvoye: (envoye, { ancien = false } = {}) => {
       if (envoye?.id) setReleve((r) => ({ ...r, id: envoye.id }))
-      setMessage((m) => ({ texte: `Relevé envoyé.${m?.envoiPan ? ` ${m.envoiPan}` : ''}`, ton: 'ok' }))
+      setMessage((m) => ({ texte: `Relevé envoyé.${m?.envoiPan ? ` ${m.envoiPan}` : ''}${ancien ? ` Relevé ${MENTION_ELEMENT_ANCIEN}.` : ''}`, ton: 'ok' }))
       setEnvois((e) => ({ ...e, releve: true }))
       // T4-U4-021 — le serveur a pris les mesures : le brouillon les rend, l'écran relit CE QUE LE SERVEUR TIENT.
       brouillonRef.current.oublier([LONGUEUR, LARGEUR, 'boussole', 'notes'])
@@ -376,9 +387,7 @@ export default function ReleveVisite() {
     /* La clé d'idempotence du relevé à CRÉER est choisie AVANT le premier envoi en ligne et gardée tant que le corps ne
        change pas : si la réponse se perd, le relevé passe en file avec CETTE clé (son `client_op_id`), et le rejeu — ou un
        second « Terminer » — rend le relevé déjà créé au lieu d'en créer un second. Un corps modifié prend une clé neuve. */
-    const empreinte = JSON.stringify(corps)
-    if (!releve.id && cleReleve.current?.empreinte !== empreinte) cleReleve.current = { cle: makeOpId(), empreinte }
-    const cle = releve.id ? null : cleReleve.current.cle
+    const cle = releve.id ? null : cleDuCorps(cleReleve, corps)
     const garderSurLeTelephone = async () => {
       await fileReleve.garder(corps, releve.id, cle)
       const champsPan = champsDuPan(pente && !pente.enregistree ? pente : null, azimutTape)
@@ -396,7 +405,7 @@ export default function ReleveVisite() {
       const res = await (releve.id
         ? calepinageApi.calepinages.corrigerReleve(id, releve.id, corps)
         : calepinageApi.calepinages.enregistrerReleve(id, corps, { idempotencyKey: cle }))
-      cleReleve.current = null // relevé pris : le suivant aura sa propre clé
+      oublierCle(cleReleve) // relevé pris : le suivant aura sa propre clé
       if (fileReleve.enAttente) await fileReleve.oublier() // l'envoi en ligne a réussi : la copie gardée ne repart pas
       if (!sansPanPourAzimut) brouillons.oublier() // le serveur a tout pris : le brouillon est rendu
       else brouillons.oublier([LONGUEUR, LARGEUR, 'pente', 'boussole', 'notes'])
@@ -417,7 +426,12 @@ export default function ReleveVisite() {
       /* ACAL1319 / D-ACAL-68 — « Terminer » enregistre puis REVIENT à la fiche d'où le relevé a été ouvert (la même que la
          flèche « Retour » : `retour`), sans statut neuf. Une réserve dite à l'écran (orientation non écrite, mesures non parties)
          reste en vue : on ne quitte pas l'écran sur elle. */
-      if (!sansPanPourAzimut && !nonEnvoyees && !phrasePhoto) navigate(retour)
+      if (!sansPanPourAzimut && !nonEnvoyees && !phrasePhoto) {
+        /* 6g — le message posé plus haut meurt avec cet écran : la confirmation part en toast (il survit à la navigation) et
+           dit que le relevé est enregistré, avec les photos que le SERVEUR a rattachées ; aucun compte de mesures (lot 69). */
+        toast.success(phraseRelevePris(res?.data?.releve))
+        navigate(retour)
+      }
     } catch (err) {
       const refus = (texte, champ = null) => setMessage({ texte, ton: 'refus', champ })
       if (!err?.response) {
@@ -499,7 +513,7 @@ export default function ReleveVisite() {
         </button>
 
         <div className="cal-tel-corps">
-          <TuilesPhotos photos={photos.photos} genresEnFile={photos.genresEnFile} genresEnvoyes={photos.genresEnvoyes}
+          <TuilesPhotos photos={photos.photos} genresEnFile={photos.genresEnFile} genresEnvoyes={photos.genresEnvoyes} genresAnciens={photos.genresAnciens}
             genresRefuses={photos.genresRefuses} apercus={photos.apercus} enCours={photos.enCours}
             message={photos.message} onDeposer={deposer} />
 

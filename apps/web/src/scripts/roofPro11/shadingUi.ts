@@ -64,9 +64,9 @@ import {
   type PropositionOsm,
 } from './batiment'; // CALX100 — la hauteur vient du DOCUMENT, plus d'une Map locale
 import { OBSTACLE_TYPES } from './types'; // ACAL1532 — la seule définition des types d'obstacle
-import { etiquette, registreAtelier } from './numerotation'; // CALX111 câblage
+import { etiquette, registreAtelier, saisieCourante } from './numerotation'; // CALX111 câblage ; ACAL1296 (c)
 import { $, esc } from './dom';
-import { phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821
+import { TEINTE_OMBRAGE_NON_CALCULE, phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821, ACAL1984
 import { signerSources, tableOmbrage, type TableOmbrage } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, type FacteurVueCiel } from './vueCiel'; // ACAL460
 import { type Ctx } from './context';
@@ -99,6 +99,8 @@ export interface ShadingUi {
   redessiner: () => void;
   /** ACAL27 — redessine liste + lignes des ombres tracées (après hydratation), sans recalcul. */
   rafraichirOmbres: () => void;
+  /** ACAL1921 — le document est relu : le champ du seuil quitte « chargement… » et montre sa valeur. */
+  relireSeuil: () => void;
   /** WJ21 — ré-applique la heatmap d'accès solaire si elle est active (après un re-rendu
    *  qui a recréé les instances de panneaux). No-op si la heatmap est OFF. */
   refreshHeatmap: () => void;
@@ -765,6 +767,29 @@ export function lireSeuilSaisi(texte: string): SeuilSaisi {
   return { ok: true, valeur: n / 100 };
 }
 
+/** ACAL1296 (c) — la désignation d'un module visé, celle que la carte MONTRE : le numéro du document quand la bascule des
+ *  numéros les dessine sur la carte (`etiquettesPlan` / `etiquettes3d`, même `etiquette`) ; sinon le rang du module parmi
+ *  les modules posés du pan (nº1 à nºN), jamais un numéro de document que l'écran ne montre pas (« nº9 à nº12 » sur 6 modules). */
+export function designationModuleVise(
+  rang: number,
+  numerote: Parameters<typeof etiquette>[0],
+  convention: Parameters<typeof etiquette>[1],
+  numerosAffiches: boolean,
+): string {
+  return (numerosAffiches ? etiquette(numerote, convention) : '') || `nº${rang + 1}`;
+}
+
+/** Lot 69 (garder-cle) — la CLÉ de l'ensemble de modules visé par l'avis d'ombrage (`data-ombre-cle`), à côté du texte
+ *  (`data-ombre-modules`, inchangé) : le pan, le nombre de modules posés et les centres des modules visés, arrondis au
+ *  décimètre et triés. Les libellés seuls (« nº3, nº5 ») se répètent d'un pan à l'autre et après une re-pose repartie à nº1 ;
+ *  cette clé, elle, change dès que l'ensemble réel change, et l'écran redemande « Garder ». Le seuil n'y entre pas : changer
+ *  le seuil sans changer les modules visés ne ramène pas l'alerte (ACAL1296 a) ; s'il change les modules, la clé change. */
+export function cleOmbreVisee(panId: string | null | undefined, posesDuPan: number, centres: ({ x: number; y: number } | undefined)[]): string {
+  const dm = (v: number) => Math.round(v * 10);
+  const places = centres.filter((p): p is { x: number; y: number } => !!p).map((p) => `${dm(p.x)},${dm(p.y)}`).sort();
+  return `${panId ?? ''}|${posesDuPan}|${places.join(';')}`;
+}
+
 /** ACAL714 — le bloc « proposition de retrait » (CAL235) ; sans seuil réglé il dit où le régler, sans bouton. */
 export function htmlProposition(
   proposal: ShadeRemovalProposal | null,
@@ -772,9 +797,16 @@ export function htmlProposition(
   peutRetirer: boolean,
   modulesVises: string,
   origine: 'dossier' | 'societe' = 'societe',
+  tousSous: number | null = null, // ACAL1296 (d) — TOUS les modules posés du pan sont sous le seuil : leur nombre
 ): string {
   if (seuil == null) {
-    return '<div class="mt-1 opacity-80">Retrait proposé : aucun seuil réglé par votre société (Réglages › simulation).</div>';
+    // ACAL1296 (b) — ni seuil de ce dossier ni seuil de votre société (`seuilEffectifAccesSolaire`) : les deux sont dits.
+    return '<div class="mt-1 opacity-80">Retrait proposé : aucun seuil réglé, ni pour ce dossier ni par votre société (Réglages › simulation).</div>';
+  }
+  if (!proposal && tousSous != null && tousSous > 0) {
+    // ACAL1296 (d) — le moteur ne propose pas de vider le pan (`proposeShadedRemoval`) : ce silence est DIT, jamais tu.
+    return `<div class="mt-1 opacity-80" id="rp9-solar-access-tous">Aucun retrait proposé : les ${tousSous} module(s) de ce pan sont sous ` +
+      `${esc(pctFr(seuil))} (${origine === 'dossier' ? 'seuil de ce dossier' : 'seuil de votre société'}) ; les retirer viderait le pan.</div>`;
   }
   if (!proposal) return '';
   return `<div class="mt-2 border border-white/10 bg-nuit-900/40 p-2">` +
@@ -1256,7 +1288,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       const cells = ctx.vertices.length >= 3 ? cellulesRendues() : [];
       const empreinte = cells.reduce((s, p, i) => s + p.cx * (i + 1) + p.cy * (i + 7), 0);
       if (!cle || cle[0] !== cells || cle[1] !== cells.length || cle[2] !== empreinte) { cle = [cells, cells.length, empreinte]; access = heatmapAccessValues(ctx.centroidLat, enu, prod, cells, heatmapMonth); }
-      if (!(cellIndex >= 0 && cellIndex < access.length)) return null; // hors table : aucune valeur, aucune teinte (jamais un 1 fabriqué)
+      // hors table : aucune valeur (jamais un 1 fabriqué) ; ACAL1984 — la teinte neutre « ombrage non calculé », nommée par la légende
+      if (!(cellIndex >= 0 && cellIndex < access.length)) return { ...TEINTE_OMBRAGE_NON_CALCULE };
       if (heatmapOn) publierTeintePosee(true);
       return couleurAccesActive(access[cellIndex]);
     };
@@ -1303,6 +1336,12 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     rafraichirAccesPublie(); // ACAL1620
     if (!heatmapOn) return;
     applyHeatmap(buildHeatmapColorFn());
+    syncHeatmapNote(); // ACAL1984 — la légende nomme « ombrage non calculé » selon les modules rendus après ce re-rendu
+  }
+  /** ACAL1984 — un module RENDU est-il hors de la table d'accès (`buildHeatmapColorFn` lui donne la teinte neutre) ? */
+  function modulesNonCalcules(): boolean {
+    const n = ctx.vertices.length >= 3 ? cellulesRendues().length : 0;
+    return (ctx.activePanelCellIndex ?? []).some((i) => !(i >= 0 && i < n));
   }
 
   /**
@@ -1349,8 +1388,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
    */
   function etiquetteModule(i: number): string {
     const panId = ctx.activeAreaId;
-    const numerote = registreAtelier.modules(panId)[i];
-    return etiquette(numerote, registreAtelier.convention(panId)) || `nº${i + 1}`;
+    return designationModuleVise(i, registreAtelier.modules(panId)[i], registreAtelier.convention(panId), saisieCourante().actif);
   }
 
   /** ACAL1532 — les obstacles de toit dont l'ombre atteint les modules SIGNALÉS (même `perModule` que la proposition :
@@ -1412,6 +1450,10 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!el) return;
     const s = solarAccess();
     publierOmbrePourEcran(el, s);
+    // Lot 69 (ACAL1296 b) — la VRAIE source du seuil, publiée pour l'écran (alerte de Panneaux, carte de chaîne de l'Électrique).
+    const origine = seuilEffectif()?.origine;
+    if (origine) el.dataset.ombreOrigine = origine; else delete el.dataset.ombreOrigine;
+    delete el.dataset.ombreModules; delete el.dataset.ombreTous; delete el.dataset.ombreCle; // ACAL1296 — reposés plus bas, avec la proposition
     if (!s) {
       // Lane 50-i — `solarAccess()` est nul aussi quand des modules SONT posés mais qu'aucune obstruction saisie n'est
       // retenue (plus basse que le toit, sans emprise) : la phrase dit alors cette raison, jamais « aucun module posé ».
@@ -1439,7 +1481,18 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const posesLibres = libre ? (ctx.freeState?.panels ?? []) : [];
     lastProposal = proposal ? { indices: proposal.indices, identites: libre ? proposal.indices.map((i) => ({ x: posesLibres[i].cx, y: posesLibres[i].cy })) : null } : null;
     const origineSeuil = seuilEffectif()?.origine ?? 'societe';
-    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels,proposalBrute ? proposalBrute.indices.map(etiquetteModule).join(', ') : '', origineSeuil);
+    const modulesVises = proposalBrute ? proposalBrute.indices.map(etiquetteModule).join(', ') : '';
+    // ACAL1296 (d) — tous les modules posés sous le seuil : aucune proposition (le pan serait vidé), mais c'est DIT.
+    const tousSous = !proposalBrute && seuil != null && s.count > 0 && s.perModule.every((v) => v < seuil) ? s.count : null;
+    // ACAL1296 (a) — l'ENSEMBLE des modules visés, pour que l'écran garde « Garder » tant qu'il ne change pas.
+    if (proposalBrute) el.dataset.ombreModules = modulesVises; else delete el.dataset.ombreModules;
+    if (tousSous != null) el.dataset.ombreTous = String(tousSous); else delete el.dataset.ombreTous;
+    // Lot 69 (garder-cle) — la clé STABLE de l'ensemble visé (pan, modules posés, centres) : c'est elle que « Garder » compare.
+    const posesDuPan = pointsPosesDuPan(ctx);
+    const visesPourCle = proposalBrute ? proposalBrute.indices : tousSous != null ? posesDuPan.map((_, i) => i) : null;
+    if (visesPourCle) el.dataset.ombreCle = cleOmbreVisee(ctx.activeAreaId, posesDuPan.length, visesPourCle.map((i) => posesDuPan[i]));
+    else delete el.dataset.ombreCle;
+    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels, modulesVises, origineSeuil, tousSous);
     el.innerHTML =
       `<div><span class="font-semibold text-white">Accès solaire (${esc(periode)})</span> — ` +
       `moyenne du pan <span class="fig">${esc(pct(s.average))}</span> sur ${s.count} module(s), ` +
@@ -1447,7 +1500,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       (s.lowCount && seuil != null ? `, dont ${s.lowCount} sous le seuil ${origineSeuil === 'dossier' ? 'de ce dossier' : 'de votre société'} (${esc(pct(seuil))})` : '') +
       '.</div>' +
       // ACAL715 ; ACAL1407 — la perte ANNUELLE du facteur qui dérate la production, la même que la note de la liste
-      (modeExpertActif() ? `<div class="mt-1 text-white">${esc(phraseVerdictOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1, s.lowCount, ctx.opts?.reglagesAtelier, ombreServieDuPan()))}</div>` : '') +
+      (modeExpertActif() ? `<div class="mt-1 text-white">${esc(phraseVerdictOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1, s.lowCount, ctx.opts?.reglagesAtelier, ombreServieDuPan(), origineSeuil))}</div>` : '') +
       `<div class="mt-1 opacity-80">${esc(s.method.description)}</div>` +
       `<ul class="mt-1 list-disc pl-4 opacity-80">${s.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` +
       proposalHtml;
@@ -1592,7 +1645,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       poserLegendeAcces(heatmapNoteEl, null); // ACAL441
       return;
     }
-    poserLegendeAcces(heatmapNoteEl, heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth]); // ACAL441
+    poserLegendeAcces(heatmapNoteEl, heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth], modulesNonCalcules()); // ACAL441, ACAL1984
     const periode = heatmapMonth == null ? 'toute l’année' : `en ${HEATMAP_MONTH_LABELS[heatmapMonth]}`;
     heatmapNoteEl.textContent =
       `Carte d’accès solaire (${heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth]}) : ` +
@@ -1816,8 +1869,20 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   const seuilEl = $<HTMLInputElement>('rp9-seuil-acces');
   const seuilErreurEl = $('rp9-seuil-acces-erreur');
   const seuilNoteEl = $('rp9-seuil-acces-note');
+  // ACAL1921 — tant que le document n'est pas relu, le champ dit qu'il charge (désactivé, « chargement… ») : jamais un champ
+  // vide et modifiable qui laisserait croire « aucun seuil ». Relu (`rafraichirOmbres`, à l'hydratation), la valeur paraît.
+  let seuilDocumentLu = false;
   function syncSeuilUi() {
     const doc = choixOptimisationCourant()?.seuilAccesSolaire;
+    if (seuilEl) {
+      seuilEl.disabled = !seuilDocumentLu;
+      seuilEl.placeholder = seuilDocumentLu ? '' : 'chargement…';
+      if (seuilDocumentLu) seuilEl.removeAttribute('aria-busy'); else seuilEl.setAttribute('aria-busy', 'true');
+    }
+    if (!seuilDocumentLu) {
+      if (seuilNoteEl) seuilNoteEl.textContent = 'Lecture du dossier en cours…';
+      return;
+    }
     if (seuilEl && document.activeElement !== seuilEl) {
       seuilEl.value = estSeuil(doc) ? (doc * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2, useGrouping: false }) : '';
     }
@@ -1856,6 +1921,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** ACAL27 — redessine la liste et les lignes des ombres tracées après une hydratation,
    *  SANS recalcul (la matrice enregistrée reste en vigueur, cf. `recomputeFactors`). */
   function rafraichirOmbres() {
+    seuilDocumentLu = true; // ACAL1921 — appelé à l'hydratation (document relu) et au retour du chiffrage
     syncSeuilUi(); // ACAL548 — le champ se relit depuis le document
     renderList();
     drawShadeLines();
@@ -1865,6 +1931,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   return {
     handleMapClick,
     rafraichirOmbres,
+    relireSeuil: () => { seuilDocumentLu = true; syncSeuilUi(); },
     recomputeShading,
     redessiner: recalcDisplays, // ACAL1900 — soleil, bande climatique : redessin sans re-pose
     refreshHeatmap,

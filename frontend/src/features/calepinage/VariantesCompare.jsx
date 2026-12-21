@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { messageRefus } from './commun/refusServeur'
 import { Link, useParams } from 'react-router-dom'
 import { AlertCircle, Check } from 'lucide-react'
 import calepinageApi from '../../api/calepinageApi'
+import { cleDuCorps, oublierCle } from './cleIdempotence'
 import useResource from '../../hooks/useResource'
 import useSuiviJob from './production/useSuiviJob'
 import Pourquoi from './commun/Pourquoi'
@@ -382,6 +383,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
   const retenueSansSimulation = retenueSansSimulationId == null ? null
     : lignes.find((l) => l.id === retenueSansSimulationId && l.est_retenue && !l.simulee) ?? null
   const simulationPerimee = lignes.find((l) => l.courante)?.simulation_perimee === true
+  const cleRetenir = useRef(null)
   const retenir = async (ligne) => {
     setErreurAction(null)
     setRefusRetenir(null)
@@ -389,7 +391,13 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
     setEnCours(ligne.id)
     try {
       // T4-X9-010 — le refus est dit sous le bouton : le toast global (qui imprimait la clé interne) est coupé.
-      await calepinageApi.calepinages.retenirVariante(id, ligne.id, { suppressErrorToast: true })
+      // Lot 70 — clé d'idempotence (le serveur la lit : deux « retenir » de la même clé ne basculent qu'une fois) : réponse
+      // perdue puis nouvel appui = MÊME clé ; `config` va tel quel à axios, l'en-tête n'a pas besoin d'un autre paramètre.
+      await calepinageApi.calepinages.retenirVariante(id, ligne.id, {
+        suppressErrorToast: true,
+        headers: { 'Idempotency-Key': cleDuCorps(cleRetenir, { id, variante: ligne.id }) },
+      })
+      oublierCle(cleRetenir)
       if (!ligne.simulee) setRetenueSansSimulationId(ligne.id)
       // On RECHARGE : c'est le serveur qui dé-retient la précédente.
       await refetch()
@@ -398,6 +406,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
       // retenue » restait jusqu'au rechargement — et « Enregistrer » aurait republié la copie d'avant.
       if (typeof onRecharger === 'function') await onRecharger()
     } catch (e) {
+      if (e?.response) oublierCle(cleRetenir) // un refus servi : la prochaine tentative est une nouvelle demande
       const message = texteBloquant(errMsg(e, 'Impossible de retenir cette variante.'))
       setRefusRetenir({ id: ligne.id, message, electrique: /électrique/i.test(message) })
     } finally {

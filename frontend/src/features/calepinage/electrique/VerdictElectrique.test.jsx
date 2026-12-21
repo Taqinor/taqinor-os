@@ -600,6 +600,21 @@ describe('ACAL712 — carte chaîne touchée par l’ombre', () => {
     expect(screen.getByTestId('acal712-modifier')).toHaveAttribute('href', '/calepinage/7?onglet=affectation')
   })
 
+  // Lot 69 (ACAL1296 b) — le seuil vient du dossier : la carte le dit avec les mots de l'étape Panneaux, lus de la même
+  // source publiée par le script (`data-ombre-origine`, `lireOrigineSeuil`), jamais « de votre société » en dur.
+  it('seuil réglé pour ce dossier : « sous le seuil de ce dossier »', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    const zone = document.createElement('div')
+    zone.id = 'rp9-solar-access'
+    zone.dataset.ombreOrigine = 'dossier'
+    document.body.appendChild(zone)
+    onTestFinished(() => zone.remove())
+    servirCascade(ombrage())
+    const carte = await screen.findByTestId('acal712-carte-P1-1')
+    expect(carte).toHaveTextContent('1 module sous le seuil de ce dossier ; le module le plus ombré reçoit 50 % du soleil')
+    expect(carte).not.toHaveTextContent('votre société')
+  })
+
   it('ACAL619 — « Tension par temps froid » : une ligne par chaîne, les nombres servis, mots pour l’état', async () => {
     const chaines = exempleContrat('calepinage', 'calepinage_evaluation_electrique').chaines
     servir({ ...REPONSE, chaines })

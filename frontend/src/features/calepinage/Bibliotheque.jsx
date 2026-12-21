@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import calepinageApi from '../../api/calepinageApi'
+import { cleDuCorps, oublierCle } from './cleIdempotence'
 import { unwrapList } from '../../api/resource'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { Badge, Card, Combobox, Spinner } from '../../ui'
@@ -380,6 +381,7 @@ export default function Bibliotheque() {
   const [marquageId, setMarquageId] = useState('')
   const [marquageLibelle, setMarquageLibelle] = useState('')
   const lignesCalepinages = useRef([])
+  const cleCreation = useRef(null) // Lot 70 — clé d'idempotence de « Partir de ce modèle »
   const chercherCalepinages = useMemo(() => async (q) => {
     const res = await calepinageApi.calepinages.list({ q, page_size: 20 })
     const lignes = unwrapList(res)
@@ -593,11 +595,15 @@ export default function Bibliotheque() {
       const corps = { modele_id: modeleOuvert }
       if (depart.lead) corps.lead_id = Number(depart.lead)
       if (depart.client) corps.client_id = Number(depart.client)
-      const res = await calepinageApi.calepinages.depuisModele(corps)
+      // Lot 70 — clé d'idempotence tirée AVANT l'envoi et gardée tant que le corps ne change pas : réponse perdue puis nouvel
+      // appui = MÊME clé, le serveur rend le calepinage déjà créé au lieu d'en créer un second.
+      const res = await calepinageApi.calepinages.depuisModele(corps, { idempotencyKey: cleDuCorps(cleCreation, corps) })
+      oublierCle(cleCreation)
       const cree = res?.data?.id ?? null
       setCalepinageCree(cree)
       if (cree) setModeleOuvert(null)
     } catch (e) {
+      if (e?.response) oublierCle(cleCreation) // un refus servi : corriger puis renvoyer = une NOUVELLE création
       const existant = e?.response?.status === 409
         ? e.response.data?.calepinage_existant : null
       if (existant) setExistantDepart(existant)
