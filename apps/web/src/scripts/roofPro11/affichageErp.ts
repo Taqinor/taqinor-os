@@ -417,8 +417,8 @@ export function noteLePlus(poses: number, facture: number | null, tient: number 
  *  avec ce qui est admis et ce qui reste retenu. `null` : la saisie est admise. `retenu` = le besoin gardé (0 : aucun). */
 export function phraseBesoinRefuse(saisi: number, retenu: number): string | null {
   if (!Number.isFinite(saisi) || (saisi >= 1 && saisi <= 400)) return null;
-  const reste = retenu > 0 ? `${retenu} ${retenu > 1 ? 'restent posés' : 'reste posé'}` : 'aucun panneau n’est posé pour l’instant';
+  const reste = retenu > 0 ? `le besoin reste à ${retenu}` : 'aucun besoin n’est fixé pour l’instant'; // le BESOIN, jamais le nombre posé (le toit peut en tenir moins)
   return saisi < 1
     ? `Ce champ attend un nombre de panneaux entre 1 et 400 : « ${saisi} » n’est pas retenu, ${reste}.`
-    : `Ce champ attend un nombre de panneaux entre 1 et 400 : « ${saisi} » dépasse le maximum, ${retenu > 0 ? `${retenu} ${retenu > 1 ? 'sont retenus' : 'est retenu'}` : reste}.`;
+    : `Ce champ attend un nombre de panneaux entre 1 et 400 : « ${saisi} » dépasse le maximum, ${retenu > 0 ? `le besoin est ramené à ${retenu}` : reste}.`;
 }

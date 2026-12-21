@@ -325,10 +325,10 @@ describe('ACAL2167 — un tracé de plus de 10 hectares est refusé, jamais chif
 // Besoin 1 et 2 (lot 69) — le champ « Panneaux nécessaires » : 0 dit en clair, la note qui suit le nombre saisi.
 describe('lot 69 — champ du besoin', () => {
   it('phraseBesoinRefuse : 0 et 501 sont dits avec ce qui est admis et ce qui reste ; une saisie admise ne dit rien', () => {
-    expect(phraseBesoinRefuse(0, 8)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, 8 restent posés.');
-    expect(phraseBesoinRefuse(0, 1)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, 1 reste posé.');
-    expect(phraseBesoinRefuse(0, 0)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, aucun panneau n’est posé pour l’instant.');
-    expect(phraseBesoinRefuse(501, 400)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 501 » dépasse le maximum, 400 sont retenus.');
+    expect(phraseBesoinRefuse(0, 8)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, le besoin reste à 8.');
+    expect(phraseBesoinRefuse(0, 1)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, le besoin reste à 1.');
+    expect(phraseBesoinRefuse(0, 0)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 0 » n’est pas retenu, aucun besoin n’est fixé pour l’instant.');
+    expect(phraseBesoinRefuse(501, 400)).toBe('Ce champ attend un nombre de panneaux entre 1 et 400 : « 501 » dépasse le maximum, le besoin est ramené à 400.');
     for (const ok of [1, 4, 400]) expect(phraseBesoinRefuse(ok, 8)).toBeNull();
     expect(phraseBesoinRefuse(Number.NaN, 8)).toBeNull(); // champ vidé en cours de frappe : rien à refuser
   });
