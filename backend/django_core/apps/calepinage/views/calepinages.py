@@ -271,6 +271,11 @@ class _OrdreStatutDerive(filters.OrderingFilter):
         OpenApiParameter('statut', {'type': 'string', 'enum': ['', *Calepinage.Statut.values]},
                          OpenApiParameter.QUERY, required=False,
                          description="Statut du calepinage (vocabulaire du serveur ; vide = tous)."),
+        OpenApiParameter('etape_commerciale',
+                         {'type': 'string', 'enum': ['', *selectors.ETAPES_COMMERCIALES]},
+                         OpenApiParameter.QUERY, required=False,
+                         description="Étape commerciale (brouillon, pret_a_envoyer, "
+                                     "devis_envoye, signe ; vide = toutes)."),
         OpenApiParameter('depuis', OpenApiTypes.DATE, OpenApiParameter.QUERY,
                          required=False,
                          description="Date AAAA-MM-JJ : calepinages modifiés depuis "
@@ -443,6 +448,8 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
             lead_id=_entier(params.get('lead'), 'lead'),
             client_id=_entier(params.get('client'), 'client'),
             statut=None if self.sans_filtre_statut else _statut(params.get('statut')),
+            etape_commerciale=(None if self.sans_filtre_statut
+                               else _etape_commerciale(params.get('etape_commerciale'))),
             depuis=_moment(params.get('depuis')),
             q=params.get('q'))
         # CALX406 — ``?responsable=<id>`` : la colonne « Responsable » de la
@@ -2006,6 +2013,18 @@ def _statut(valeur):
             # corriger l'appel ; la valeur reçue n'est pas recopiée.
             'statut': ("Ce statut n'existe pas : choisissez parmi "
                        f"{', '.join(admis)}."),
+        })
+    return valeur
+
+
+def _etape_commerciale(valeur):
+    """Lot 69 — une étape commerciale de la liste, ou ``None`` ; inconnue : 400."""
+    if valeur in (None, ''):
+        return None
+    if valeur not in selectors.ETAPES_COMMERCIALES:
+        raise DrfValidationError({
+            'etape_commerciale': ("Cette étape n'existe pas : choisissez parmi "
+                                  f"{', '.join(selectors.ETAPES_COMMERCIALES)}."),
         })
     return valeur
 

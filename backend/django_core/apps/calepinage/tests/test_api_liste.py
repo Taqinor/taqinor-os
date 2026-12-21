@@ -1614,3 +1614,73 @@ class ManifesteEtPermissionsTest(SimpleTestCase):
                                                   'contenance/', 'preparer/', 'publier-devis/'))]
         self.assertEqual(len(neuves), 7)
         self.assertEqual(len(CONTRATS_ASSISTANT), 7)
+
+
+class EtapeCommercialeListeTest(BaseApiCalepinage):
+    """Lot 69 (maquette Liste v2) — ``?etape_commerciale=`` filtre RÉELLEMENT, la clé
+    est servie sur chaque ligne et les effectifs suivent la même règle."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.ventes.models import Devis
+
+        def devis(ref, statut):
+            return Devis.objects.create(
+                company=self.company, client=self.client_a, lead=self.lead,
+                reference=ref, statut=statut)
+
+        def fait(titre, **extra):
+            return Calepinage.objects.create(
+                company=self.company, lead_id=self.lead.pk, titre=titre, **extra)
+
+        self.brouillon = fait('Brouillon simple')
+        self.signe = fait('Signé', devis=devis('DEV-202612-6901', 'accepte'))
+        self.envoye = fait('Envoyé', devis=devis('DEV-202612-6902', 'envoye'))
+        self.devis_brouillon = fait('Devis encore brouillon',
+                                    devis=devis('DEV-202612-6903', 'brouillon'))
+        self.pret = fait('Prêt', layout_hash='b' * 64)
+        Calepinage.objects.filter(pk=self.pret.pk).update(
+            dernier_verdict={'a_regler': 2, 'bloquants': 0, 'empreinte': 'b' * 64})
+        self.bloque = fait('Bloquant', layout_hash='c' * 64)
+        Calepinage.objects.filter(pk=self.bloque.pk).update(
+            dernier_verdict={'a_regler': 0, 'bloquants': 1, 'empreinte': 'c' * 64})
+        self.perime = fait('Verdict périmé', layout_hash='d' * 64)
+        Calepinage.objects.filter(pk=self.perime.pk).update(
+            dernier_verdict={'a_regler': 0, 'bloquants': 0, 'empreinte': 'x' * 64})
+        self.etranger = Calepinage.objects.create(
+            company=self.autre, lead_id=999, titre='Chez la voisine')
+
+    def _titres(self, **params):
+        reponse = self.api.get(URL, params)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return {ligne['titre'] for ligne in self._lignes(reponse)}
+
+    def test_chaque_etape_filtre_vraiment(self):
+        self.assertEqual(self._titres(etape_commerciale='signe'), {'Signé'})
+        self.assertEqual(self._titres(etape_commerciale='devis_envoye'), {'Envoyé'})
+        self.assertEqual(self._titres(etape_commerciale='pret_a_envoyer'), {'Prêt'})
+        self.assertEqual(
+            self._titres(etape_commerciale='brouillon'),
+            {'Brouillon simple', 'Devis encore brouillon', 'Bloquant', 'Verdict périmé'})
+
+    def test_la_cle_est_servie_sur_chaque_ligne_comme_le_filtre(self):
+        reponse = self.api.get(URL)
+        etapes = {ligne['titre']: ligne['etape_commerciale'] for ligne in self._lignes(reponse)}
+        self.assertEqual(etapes, {
+            'Brouillon simple': 'brouillon', 'Signé': 'signe', 'Envoyé': 'devis_envoye',
+            'Devis encore brouillon': 'brouillon', 'Prêt': 'pret_a_envoyer',
+            'Bloquant': 'brouillon', 'Verdict périmé': 'brouillon'})
+
+    def test_etape_inconnue_refusee_400_en_nommant_le_champ(self):
+        reponse = self.api.get(URL, {'etape_commerciale': 'livre'})
+        self.assertEqual(reponse.status_code, 400)
+        self.assertIn('etape_commerciale', reponse.data)
+
+    def test_les_effectifs_ignorent_le_filtre_d_etape_et_la_societe_voisine(self):
+        reponse = self.api.get(URL, {'etape_commerciale': 'signe'})
+        self.assertEqual(reponse.data['compteurs_etape'], {
+            'tous': 7, 'brouillon': 4, 'pret_a_envoyer': 1, 'devis_envoye': 1, 'signe': 1})
+
+    def test_l_ancien_filtre_de_statut_repond_toujours(self):
+        self.assertEqual(len(self._titres(statut='brouillon')), 7)
+        self.assertEqual(self._titres(statut='valide'), set())

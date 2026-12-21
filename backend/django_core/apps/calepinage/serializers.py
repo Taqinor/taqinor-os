@@ -436,6 +436,7 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
     production_kwh_an = serializers.SerializerMethodField()
     #: ACAL1333 — le dernier verdict « Prêt à envoyer ? » RANGÉ (aucun contrôle).
     points_a_regler = serializers.SerializerMethodField()
+    etape_commerciale = serializers.SerializerMethodField()
     points_a_regler_lu_le = serializers.SerializerMethodField()
     points_a_regler_perime = serializers.SerializerMethodField()
     #: ACAL1335 — le tracé des pans du document (0 à 100), ou ``None``.
@@ -473,6 +474,7 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
             'kwc', 'production_kwh_an',  # carte de la liste, lecture seule
             'points_a_regler', 'points_a_regler_lu_le',  # ACAL1333
             'points_a_regler_perime', 'apercu_toit',  # ACAL1335
+            'etape_commerciale',  # lot 69 — pastilles de la liste
             'cree_par', 'created_at', 'updated_at',
             'responsable', 'responsable_nom',  # CALX406
             'reference', 'image', 'modifie_le', 'client_apercu',  # ACAL196
@@ -578,6 +580,12 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
         from .services.lecture_liste import production_annuelle
 
         return production_annuelle(calepinage)
+
+    @extend_schema_field(serializers.CharField())
+    def get_etape_commerciale(self, calepinage):
+        from .selectors import etape_commerciale_de
+
+        return etape_commerciale_de(calepinage)
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_points_a_regler(self, calepinage):

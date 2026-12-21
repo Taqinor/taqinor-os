@@ -8,6 +8,7 @@ car la requête est celle de ``get_queryset``.
 """
 from __future__ import annotations
 
+from .. import selectors
 from ..services.lecture_liste import compteurs_statut
 
 __all__ = ['ListeCompteursMixin']
@@ -24,7 +25,10 @@ class ListeCompteursMixin:
         if isinstance(reponse.data, dict):
             self.sans_filtre_statut = True
             try:
-                reponse.data['compteurs_statut'] = compteurs_statut(self.get_queryset())
+                lignes = self.get_queryset()
+                reponse.data['compteurs_statut'] = compteurs_statut(lignes)
+                # Lot 69 — effectifs des pastilles « étape commerciale » (même portée).
+                reponse.data['compteurs_etape'] = selectors.compteurs_etape(lignes)
             finally:
                 self.sans_filtre_statut = False
         return reponse
