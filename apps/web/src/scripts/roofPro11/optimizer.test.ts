@@ -2694,3 +2694,36 @@ describe('critique k B2 — le départage lit les obstacles avec la règle du pa
     expect(teste).toBeGreaterThan(0);
   });
 });
+
+// Lot 69 (ACAL891) — UN plafond et UN message pour la pose : la pose automatique s'arrête à la limite et le dit.
+const limitePose = vi.hoisted(() => ({ valeur: null as number | null }));
+vi.mock('./limiteModules', async (orig) => ({ ...(await orig<typeof import('./limiteModules')>()), limiteModules: () => limitePose.valeur }));
+
+describe('Lot 69 — plafond de la pose automatique (toit de 60 × 30 m)', () => {
+  const ERP = { chiffrage: null, rendementPvgis: null };
+  const poser = (limite: number | null, reglages: Record<string, unknown> = {}) => {
+    document.body.innerHTML = '<input id="rp9-need-input" /><p id="rp9-need-note"></p>';
+    limitePose.valeur = limite;
+    const { ctx, deps } = montagePlat(rectRing(60, 30), ERP, 0);
+    Object.assign(ctx, { devisMode: false, ...reglages });
+    createOptimizer(ctx, deps).liveResolveFlat();
+    return { pose: ctx.layoutOptimalCount, messages: (deps.setStatus as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0]) };
+  };
+  it('sans limite mesurée : tout ce qui tient est posé, aucun message de plafond', () => {
+    const r = poser(null);
+    expect(r.pose).toBeGreaterThan(500);
+    expect(r.messages.filter((m) => m.includes('sont posés'))).toEqual([]);
+  });
+  it('limite 500 : 500 posés et le message dit combien tiennent', () => {
+    const sans = poser(null).pose;
+    const r = poser(500);
+    expect(r.pose).toBe(500);
+    expect(r.messages).toContain(`${sans.toLocaleString('fr-FR')} panneaux tiennent, seuls 500 sont posés : Au-delà de 500 modules, l’atelier n’est plus fluide : réduisez le toit ou posez par parties.`);
+  });
+  it('calepinage enregistré au-dessus du plafond : gardé tel quel, le message le dit', () => {
+    const geometrieEnregistree = { panels: Array.from({ length: 540 }, (_, i) => ({ cx: i, cy: 0 })) };
+    const r = poser(500, { activeArea: () => ({ ...({} as object), geometrieEnregistree }), opts: ERP });
+    expect(r.pose).toBeGreaterThan(500);
+    expect(r.messages.some((m) => m.includes('gardé tel quel, rien n’est retiré'))).toBe(true);
+  });
+});

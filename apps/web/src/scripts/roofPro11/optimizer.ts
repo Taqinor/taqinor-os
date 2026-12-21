@@ -117,6 +117,7 @@ import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
+import { limiteModules, messagePlafondPose, plafonnerPose } from './limiteModules'; // lot 69 — le plafond unique de la pose
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
 
@@ -539,6 +540,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    */
   function poseSousSeuil(grid: PanelGrid, annoncer = true, besoin = ctx.neededPanels): { placed: number; occupied?: Set<number>; ecartes: number; grille?: PanelGrid } { // rejeu 23 — `besoin` : celui d'un clic (« Le plus » = plafond)
     const plafond = placedFor(grid, besoin);
+    if (annoncer) direPlafondPose(placedBrut(grid, besoin), grid.count);
     const f = poseAGarder(ctx) ? null : filtrageSeuil(grid.panels); // rejeu 18 — pose enregistrée/tenue : proposée, jamais retirée d'office
     if (!f) return { placed: plafond, ecartes: 0 };
     if (annoncer && (f.refuse || f.ecartes.length)) { // ACAL1533 — le chiffrage des deux sens n'annonce rien
@@ -553,6 +555,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // réduite, par la MÊME règle que partout (`placedFor`, qui ne lit que `count`).
     const capacite = Math.max(0, grid.panels.length - f.ecartes.length);
     const placed = placedFor({ ...grid, count: capacite }, besoin);
+    if (annoncer) direPlafondPose(placedBrut({ ...grid, count: capacite }, besoin), capacite);
     const ecartes = new Set(f.ecartes);
     const occupied = new Set<number>();
     for (let i = 0; i < grid.panels.length && occupied.size < placed; i++) {
@@ -613,12 +616,21 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const pose = grille ? poseSousSeuil(grille, false, clampNeeded(Number.MAX_SAFE_INTEGER)).placed : undefined; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
     return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), pose);
   };
-  const placedFor = (grid: PanelGrid, besoin = ctx.neededPanels): number =>
+  const placedBrut = (grid: PanelGrid, besoin = ctx.neededPanels): number =>
     besoin > 0
       ? Math.max(0, Math.min(besoin, grid.count))
       : ctx.devisMode && ctx.cibleVendue
         ? 0
         : grid.count;
+  /** Lot 69 — UN plafond pour tous les gestes de pose ; un calepinage enregistré/tenu au-dessus n'est jamais rogné. */
+  const placedFor = (grid: PanelGrid, besoin = ctx.neededPanels): number =>
+    poseAGarder(ctx) ? placedBrut(grid, besoin) : plafonnerPose(placedBrut(grid, besoin), limiteModules());
+  let dernierMessagePlafond: string | null = null;
+  function direPlafondPose(brut: number, tiennent: number): void { // `tiennent` = ce que le toit porte ; `brut` = ce que le geste voulait poser
+    const m = brut > (limiteModules() ?? Infinity) ? messagePlafondPose(tiennent, limiteModules(), poseAGarder(ctx)) : null;
+    if (m && m !== dernierMessagePlafond) setStatus(m);
+    dernierMessagePlafond = m;
+  }
 
   /** Synchronise le contrôle éditable + sa note honnête (besoin vs ce qui tient).
    *  L2 — en mode devis, les libellés parlent du DEVIS (jamais « votre facture », un

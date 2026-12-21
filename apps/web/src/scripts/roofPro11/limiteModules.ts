@@ -16,10 +16,31 @@ export function limiteModules(): number | null {
   return typeof limite === 'number' && Number.isFinite(limite) && limite > 0 ? limite : null;
 }
 
+/** Le conseil commun, dit à l'identique par tous les gestes qui posent des modules. */
+function conseilFluidite(limite: number): string {
+  return `Au-delà de ${limite.toLocaleString('fr-FR')} modules, l’atelier n’est plus fluide : réduisez le toit ou posez par parties.`;
+}
+
 /** Le refus à afficher si `total` modules dépasseraient `limite` ; `null` = rien à refuser. */
 export function refusLimiteModules(total: number, limite: number | null): string | null {
   if (limite === null || !(total > limite)) return null;
-  return `Au-delà de ${limite.toLocaleString('fr-FR')} modules, l’atelier n’est plus fluide : réduisez le toit ou posez par parties.`;
+  return conseilFluidite(limite);
+}
+
+/** Lot 69 — LE plafond de la pose : jamais plus de `limite` modules posés d'un geste ; sans limite mesurée, rien ne change. */
+export function plafonnerPose(total: number, limite: number | null): number {
+  return limite === null ? total : Math.min(total, limite);
+}
+
+/** Lot 69 — LE message de la pose (automatique, « Réinitialiser », cartes de variantes) quand `tiennent` dépasse `limite` ;
+ *  `gardee` = un calepinage enregistré au-dessus du plafond, gardé tel quel. `null` = rien à dire. */
+export function messagePlafondPose(tiennent: number, limite: number | null, gardee = false): string | null {
+  if (limite === null || !(tiennent > limite)) return null;
+  const n = tiennent.toLocaleString('fr-FR');
+  const l = limite.toLocaleString('fr-FR');
+  return gardee
+    ? `Ce calepinage compte ${n} panneaux, au-delà de ${l} : il est gardé tel quel, rien n’est retiré. ${conseilFluidite(limite)}`
+    : `${n} panneaux tiennent, seuls ${l} sont posés : ${conseilFluidite(limite)}`;
 }
 
 /** La note « Toit rempli automatiquement » : surplus dit quand le remplissage dépasse le besoin. */
