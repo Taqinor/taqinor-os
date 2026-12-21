@@ -91,10 +91,16 @@ function cadrerVolume(map: CarteCadrable, sommets: readonly (readonly [number, n
     });
     const [x0, x1] = [Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x))];
     const [y0, y1] = [Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y))];
-    const f = Math.min((part * (libre.x1 - libre.x0)) / Math.max(1, x1 - x0), (part * (libre.y1 - libre.y0)) / Math.max(1, y1 - y0));
+    // Rejeu 52 (390 × 664, retour de « Montrer au client ») — des marges bornées chacune à 60 % d'une carte raccourcie donnaient
+    // une zone libre NÉGATIVE : log2(f < 0) = NaN, puis « Invalid LngLat object: (NaN, NaN) ». La zone libre compte au moins 1 px,
+    // et rien de non fini n'est donné à la carte : faux, et l'appelant pose le cadrage du contour (déjà fini).
+    const f = Math.min((part * Math.max(1, libre.x1 - libre.x0)) / Math.max(1, x1 - x0), (part * Math.max(1, libre.y1 - libre.y0)) / Math.max(1, y1 - y0));
+    const zoom = Math.min(zoomMax, getZoom.call(map) + Math.log2(f));
+    if (!(Number.isFinite(f) && f > 0 && Number.isFinite(zoom))) return false;
     const { clientWidth: w, clientHeight: h } = map.getContainer();
     const c = unproject.call(map, [w / 2 + (x0 + x1) / 2 - (libre.x0 + libre.x1) / 2, h / 2 + (y0 + y1) / 2 - (libre.y0 + libre.y1) / 2]);
-    map.jumpTo({ center: [c.lng, c.lat], zoom: Math.min(zoomMax, getZoom.call(map) + Math.log2(f)) });
+    if (!(Number.isFinite(c?.lng) && Number.isFinite(c?.lat))) return false;
+    map.jumpTo({ center: [c.lng, c.lat], zoom });
   }
   return true;
 }
