@@ -404,7 +404,7 @@ __all__ = ['CLE_REGLAGE', 'COLONNE_TEMPERATURE', 'CHAMPS_POSE',
            'PROVENANCE_FICHE', 'PROVENANCE_NOCT', 'MENTIONS', 'REFERENCE',
            'LIBELLE', 'LIBELLES_LIGNE_TABLE', 'appliquer',
            'dire_les_mentions_de_chaleur', 'textes_tels_que_ranges',
-           'motif_chaleur_non_comptee']
+           'motif_chaleur_non_comptee', 'socle_de_la_fiche']
 
 
 def appliquer(serie, contexte):
@@ -705,11 +705,72 @@ def _champ_manquant(specs):
     colonnes de la série quand la fiche dit tout mais que la météo est muette.
     """
     if _nombre(specs.get('temp_coeff_pmax_pct_c')) is None:
-        return 'fiche_module.temp_coeff_pmax_pct_c'
+        return CHAMP_COEFFICIENT_PUISSANCE
     uc = _nombre(specs.get('uc_w_m2k'))
     if (uc is None or uc <= 0) and _nombre(specs.get('noct_c')) is None:
         return CHAMP_COEFFICIENTS_POSE
     return 'serie_horaire.gi_w_m2 et serie_horaire.t2m_c'
+
+
+# ── lot 67 (chaleur) : sans coefficient, le résultat n'est pas complet ──
+
+#: Le champ de la fiche du panneau sans lequel la chaleur n'est pas comptée.
+CHAMP_COEFFICIENT_PUISSANCE = 'fiche_module.temp_coeff_pmax_pct_c'
+
+#: Le motif de péremption d'un résultat RANGÉ « complet » sans ce coefficient.
+CHALEUR_DITE_COMPLETE = (
+    "la perte due à la chaleur n'était pas comptée (la fiche du panneau n'a "
+    "pas son coefficient de température de puissance), et le résultat se "
+    'disait complet')
+
+
+def _omise_faute_de_coefficient(etape):
+    """Vrai pour une étape « thermique » OMISE parce que la fiche du panneau
+    n'a pas son coefficient de chaleur (le champ que son motif nomme)."""
+    from ..a_renseigner import FORMAT_CHAMP_MANQUANT
+
+    marque = FORMAT_CHAMP_MANQUANT.format(
+        champ=CHAMP_COEFFICIENT_PUISSANCE).strip()
+    return (isinstance(etape, dict) and etape.get('etape') == 'thermique'
+            and marque in str(etape.get('motif_omission') or ''))
+
+
+def socle_de_la_fiche(cascades):
+    """Lot 67 (chaleur) — ``['thermique']`` quand une des ``cascades`` omet
+    la chaleur FAUTE du coefficient de la fiche du panneau, ``[]`` sinon.
+
+    Lu par ``chaine_pertes.completude_de_la_chaine`` : comme une perte du
+    socle non saisie, l'échauffement non compté fait du P50 une BORNE HAUTE
+    (mention, PR et quantiles masqués). Aucun coefficient n'est supposé à la
+    place (D-CALX 7, aucun forfait dans ce module). Une fiche qui porte son
+    coefficient n'est jamais concernée : son résultat ne bouge pas. Les
+    autres omissions (ni Uc ni NOCT, série sans température) restent comme
+    avant, des pertes listées dans ``non_renseignees``.
+    """
+    for cascade in cascades or ():
+        if isinstance(cascade, dict) and any(
+                _omise_faute_de_coefficient(etape)
+                for etape in cascade.get('etapes') or ()):
+            return ['thermique']
+    return []
+
+
+def _chaleur_dite_complete(resultat):
+    """Un résultat RANGÉ dont le total ne compte pas la chaleur omise faute
+    de coefficient (rangé avant le lot 67) : son motif, ``''`` sinon."""
+    production = resultat.get('production')
+    total = production.get('total') if isinstance(production, dict) else None
+    if not isinstance(total, dict) or 'thermique' in (
+            total.get('socle_manquant') or ()):
+        return ''
+    ombrage = resultat.get('ombrage')
+    lignes = ombrage.get('par_pan') if isinstance(ombrage, dict) else None
+    cascades = [resultat.get('cascade')] + [
+        ligne.get('cascade') for ligne in lignes or ()
+        if isinstance(ligne, dict)]
+    if not socle_de_la_fiche(cascades):
+        return ''
+    return DEBUT_MOTIF_CHALEUR + CHALEUR_DITE_COMPLETE + '.'
 
 
 # ── un résultat RANGÉ avant R69 (lot 22, reprise) ──────────────────────
@@ -749,9 +810,17 @@ def motif_chaleur_non_comptee(resultat, document):
     APPLIQUÉE sans avoir lu la pose (``entree.champ_type_pose`` vide : un
     calcul d'après R69 y écrit :data:`CHAMP_SURFACE`). Un pan de toit n'est
     jamais touché ; un résultat recalculé avec R69 ne l'est plus.
+
+    Lot 67 (chaleur) — d'abord : un résultat rangé qui se dit complet alors
+    que la fiche du panneau n'avait pas son coefficient de chaleur
+    (:func:`_chaleur_dite_complete`) ; recalculé, il porte la chaleur dans
+    son socle manquant et n'est plus jamais dit à relancer.
     """
-    if not isinstance(resultat, dict) or not isinstance(document, dict):
+    if not isinstance(resultat, dict):
         return ''
+    dite_complete = _chaleur_dite_complete(resultat)
+    if dite_complete or not isinstance(document, dict):
+        return dite_complete
     simulation = resultat.get('simulation')
     figes = (simulation.get('reglages_utilises')
              if isinstance(simulation, dict) else None)
