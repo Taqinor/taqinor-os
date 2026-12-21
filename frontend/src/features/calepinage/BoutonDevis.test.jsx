@@ -1310,6 +1310,37 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
   })
 
+  it('Revue lot 69 : le total de la carte dit qu\'il couvre toutes les étapes (≠ les seuls points de l\'étape Électrique)', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique', 'exemple_evaluation')
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 714, reference: 'DEV-2612-0714',
+      electrique: { ...evaluation.electrique, etat: 'a_completer', points: 3, manquantes: [], derogation: null } } })
+    const point = (code, etape) => ({ code, etat: 'a_regler', cible: { etape } })
+    publierLecturePret(DETAIL_VIDE.id, null, [
+      point('E1', 'electrique'), point('E2', 'electrique'), point('E3', 'electrique'), point('T1', 'toit'), point('P1', 'panneaux'), point('R1', 'resultats'),
+    ])
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 6 points (toutes les étapes)')
+    perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
+  })
+
+  it('Revue lot 69 (ACAL935) : après le 201 le verdict est dit tout de suite, même si la relecture de l\'agrégat ne rapporte rien', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique', 'exemple_evaluation')
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 756, reference: 'DEV-2612-0756',
+      electrique: { ...evaluation.electrique, etat: 'a_completer', points: 3, manquantes: [], derogation: null } } })
+    const onRelire = vi.fn() // l'agrégat relu ne porte pas encore le devis : le bouton garde sa phase tenue
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, onRelire })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    expect(onRelire).toHaveBeenCalledTimes(1)
+    expect(carte).toHaveTextContent('DEV-2612-0756')
+    expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 3 points')
+    // Libère la phase tenue (module) : un agrégat qui porte le devis la lève, comme au test R41-11.
+    cleanup(); rendre({ calepinageId: DETAIL_VIDE.id, detail: { ...DETAIL_VIDE, devis: { id: 756 } } })
+    await waitFor(() => expect(lireIssueDevis(cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours'))).toBe(false))
+  })
+
   describe('ACAL935 (D3) : la carte emploie le CALCUL du rail (aReglerDuRail), pas seulement son magasin', () => {
     const point = (code, etape, etat = 'a_regler') => ({ code, etat, cible: etape ? { etape } : undefined })
     const carteApresCreation = async (props = {}) => {
