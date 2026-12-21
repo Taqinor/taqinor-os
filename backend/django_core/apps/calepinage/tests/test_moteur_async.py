@@ -412,6 +412,95 @@ class CalculerEchecPublieSansBaseTest(SimpleTestCase):
         self.assertEqual(element['motif'], 'Surface absente.')
 
 
+class DernierEchecServiSansBaseTest(SimpleTestCase):
+    """Lot 69 — la cause du dernier calcul refusé est servie par ``GET resultat/``
+    (``simulation_automatique.dernier_echec``) : un rechargement de page redit le motif et le bon
+    bouton, jamais « Calcul en cours ». Servie tant que rien ne tourne et que l'entrée du calcul est
+    la même ; partie dès qu'un calcul réussit ou que l'entrée change. Sans base : cache en mémoire."""
+
+    EMPREINTE = 'a' * 64
+
+    def setUp(self):
+        import json
+        import pathlib
+
+        echantillon = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                                  / 'calepinage_resultat.json').read_text(encoding='utf-8'))
+        self.attendu = echantillon['lot69_dernier_echec']
+        self.cache = {}
+        self.en_cours = None
+        rustines = [
+            mock.patch('core.cache.get', side_effect=lambda societe, cle, defaut=None: self.cache.get(
+                (societe, cle), defaut)),
+            mock.patch('core.cache.set', side_effect=lambda societe, cle, valeur, **_: self.cache.__setitem__(
+                (societe, cle), valeur)),
+            mock.patch('core.cache.invalidate', side_effect=lambda societe, cles: [
+                self.cache.pop((societe, cle), None) for cle in cles]),
+            mock.patch('apps.calepinage.services.simulation_auto.simulation_automatique_en_cours',
+                       side_effect=lambda calepinage: self.en_cours),
+            mock.patch('apps.calepinage.services.simulation_auto._reprise_de_cette_pose', return_value=None),
+            mock.patch('apps.calepinage.services.simulation.construire_contexte',
+                       side_effect=lambda calepinage: ({}, {'hash_entree': self.EMPREINTE})),
+        ]
+        for rustine in rustines:
+            rustine.start()
+            self.addCleanup(rustine.stop)
+        self.calepinage = mock.Mock(pk=41, company_id=3, lead_id=None,
+                                    resultat={'simulation': {'hash_entree': 'b' * 64}})
+
+    def _etat(self, empreinte=EMPREINTE):
+        from apps.calepinage.services.simulation_auto import etat_simulation_automatique
+
+        return etat_simulation_automatique(self.calepinage, empreinte)
+
+    def _echec_de_la_relance(self):
+        from apps.calepinage import tasks
+
+        echec = self.attendu['dernier_echec']
+        job = mock.Mock(pk=11, company_id=3)
+        with mock.patch.object(tasks, '_publier_echec') as publie:
+            tasks._publier_echec_du_calcul(job, self.calepinage, echec['champ'], echec['motif'])
+        publie.assert_called_once_with(job, self.calepinage, echec['champ'], echec['motif'])
+        return job
+
+    def test_echec_non_suivi_redit_au_chargement_comme_le_contrat(self):
+        self.assertIsNone(self._etat()['dernier_echec'])
+        self._echec_de_la_relance()
+        etat = self._etat()
+        self.assertEqual(sorted(etat), sorted(self.attendu))
+        self.assertEqual(etat, self.attendu)
+
+    def test_un_calcul_en_cours_ne_redit_pas_l_echec(self):
+        self._echec_de_la_relance()
+        self.en_cours = 99
+        etat = self._etat()
+        self.assertTrue(etat['en_cours'])
+        self.assertIsNone(etat['dernier_echec'])
+
+    def test_l_entree_changee_ou_la_simulation_a_jour_efface_l_echec(self):
+        self._echec_de_la_relance()
+        self.assertIsNone(self._etat(empreinte='c' * 64)['dernier_echec'])
+        self.calepinage.resultat = {'simulation': {'hash_entree': self.EMPREINTE}}
+        self.assertIsNone(self._etat()['dernier_echec'])
+
+    def test_un_calcul_reussi_oublie_l_echec(self):
+        from apps.calepinage import tasks
+
+        job = self._echec_de_la_relance()
+        self.assertIsNotNone(self._etat()['dernier_echec'])
+        job.marquer_termine = mock.Mock()
+        tasks._publier_succes(job, self.calepinage, tasks.NATURE_SIMULATION, {}, {'hash_entree': 'd' * 64})
+        self.assertIsNone(self._etat()['dernier_echec'])
+
+    def test_empreinte_illisible_rien_n_est_range(self):
+        from apps.calepinage.services import simulation_auto
+
+        with mock.patch('apps.calepinage.services.simulation.construire_contexte', side_effect=ValueError('x')), \
+                self.assertLogs('apps.calepinage.services.simulation_auto', level='ERROR'):
+            simulation_auto.noter_dernier_echec(self.calepinage, 'simulation', 'Refus.')
+        self.assertEqual(self.cache, {})
+
+
 class PoseServieKwcTest(BaseApiCalepinage):
     """ACAL2018 — la pose servie au moteur porte le kWc de la fiche du module posé."""
 
@@ -1019,7 +1108,8 @@ class RepriseQuandPvgisCoupeTest(TestCase):
         self.assertEqual(etat, echantillon['r27_1_reprise_pvgis'])
         self.assertEqual(etat['raison'], 'PVGIS ne répond pas, nouvel essai automatique dans quelques minutes.')
         self._jouer_la_reprise()
-        self.assertEqual(self._etat_servi(), {'en_cours': False, 'job_id': None, 'manquants': [], 'raison': None})
+        self.assertEqual(self._etat_servi(), {'en_cours': False, 'job_id': None, 'manquants': [], 'raison': None,
+                                              'dernier_echec': None})
 
     def test_r27_1_resultat_dit_l_abandon_apres_la_derniere_reprise(self):
         self._enregistrer_pendant_que_pvgis('coupe')
@@ -1027,9 +1117,10 @@ class RepriseQuandPvgisCoupeTest(TestCase):
         self._jouer_la_reprise()
         self.assertTrue(self._etat_servi()['en_cours'])
         self._jouer_la_reprise()
-        self.assertEqual(self._etat_servi(), {'en_cours': False, 'job_id': None, 'raison': None, 'manquants': [
-            {'champ': 'simulation', 'motif': 'PVGIS ne répond pas. Relancez la simulation dans quelques minutes.',
-             'cible': None}]})
+        self.assertEqual(self._etat_servi(), {
+            'en_cours': False, 'job_id': None, 'raison': None, 'dernier_echec': None, 'manquants': [
+                {'champ': 'simulation', 'motif': 'PVGIS ne répond pas. Relancez la simulation dans quelques minutes.',
+                 'cible': None}]})
 
     def test_r27_1_une_reprise_d_une_autre_pose_n_est_pas_dite(self):
         from apps.calepinage.models import Calepinage
