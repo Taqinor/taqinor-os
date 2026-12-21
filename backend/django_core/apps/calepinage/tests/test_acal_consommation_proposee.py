@@ -1025,7 +1025,7 @@ class SaisonsLuesParLaSimulationTest(SimpleTestCase):
         self.assertIn(7, MOIS_ETE)
         self.assertAlmostEqual(janvier[0], 0.5 * 0.8)
         self.assertAlmostEqual(juillet[0], 0.5 * 1.5)
-        self.assertTrue(any('saisonnalité SAISIE' in texte
+        self.assertTrue(any('saisonnalité saisie' in texte
                             for texte in avec['avertissements']))
 
 

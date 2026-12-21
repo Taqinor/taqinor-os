@@ -118,7 +118,7 @@ class RegleDeChaineTest(SimpleTestCase):
         # ACAL662 : la compatibilité optimiseur ↔ onduleur, sans onduleur
         # désigné (aucun SKU passé ici), est une 2e borne non vérifiable.
         self.assertEqual(len(regle['bornes_non_verifiables']), 2)
-        self.assertIn('repli PRUDENT', regle['bornes_non_verifiables'][0])
+        self.assertIn('repli prudent', regle['bornes_non_verifiables'][0])
         self.assertIn('non vérifiable',
                       regle['bornes_non_verifiables'][1])
 
@@ -191,5 +191,5 @@ class ComparatifDansLeVerdictTest(SimpleTestCase):
         self.assertIn('Optimiseur d essai', voc_avec['detail'])
         self.assertEqual(avec['regle_chaine']['regle'],
                          REGLE_CHAINE_OPTIMISEUR)
-        self.assertTrue(any('repli PRUDENT' in message
+        self.assertTrue(any('repli prudent' in message
                             for message in avec['avertissements']))
