@@ -574,8 +574,8 @@ _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action'
                           'peut_remplir', *_CLES_COMPLEMENTS_DETAIL)
 
 
-class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
-                             SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
+class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
+                             ChampsStrictsEntiersMixin, SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
                              serializers.ModelSerializer):
     # ASEC32 — technicien responsable d'une autre société = id absent (400).
     # ENF17 — + client, lead (FK cross-app bornées).
