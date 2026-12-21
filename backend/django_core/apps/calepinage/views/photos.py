@@ -143,6 +143,18 @@ class PhotoSiteCorpsSerializer(PhotoSiteChampsSerializer):
     photo = serializers.ImageField()
 
 
+#: L'en-tête facultatif du dépôt : la clé choisie par l'écran AVANT le premier
+#: envoi, gardée si la photo passe en file (contrat ``calepinage_photos.json``,
+#: clé ``depot_idempotent``).
+PARAM_IDEMPOTENCY_KEY = OpenApiParameter(
+    'Idempotency-Key', OpenApiTypes.STR, OpenApiParameter.HEADER,
+    required=False,
+    description="Clé choisie par l'écran avant le premier envoi. Le même "
+                "envoi rejoué avec la même clé rend la photo déjà rangée "
+                "(même identifiant) ; la même clé avec un autre fichier ou "
+                "d'autres champs : 409.")
+
+
 class PhotosSiteMixin:
     """``GET``/``POST`` ``calepinages/<pk>/photos/`` — les photos du site."""
 
@@ -150,6 +162,7 @@ class PhotosSiteMixin:
                    responses=forme_reponse('CalepinagePhotosSite', 'photos'))
     @extend_schema(
         methods=['POST'],
+        parameters=[PARAM_IDEMPOTENCY_KEY],
         request=PhotoSiteCorpsSerializer,
         responses={201: _FORME_PHOTO})
     @action(detail=True, methods=['get', 'post'], url_path='photos',
