@@ -813,8 +813,14 @@ def reconcilier(devis, intention):
         # câbles (PVCBL, juste en dessous) en ont tous les deux besoin, et le
         # panel count qui vient d'être arrêté ci-dessus est son unique
         # dépendance restante.
+        # ACAL968 — le kWc INSTALLÉ (pans + surfaces au sol pavées), lu par
+        # LA lecture du document comme à la création du devis : le ``result``
+        # racine et ``toiture.kwc`` ne sont que le toit (D-ACAL-5), les câbles
+        # d'un site toit + sol étaient dimensionnés sur le toit seul.
+        from apps.ventes.domain.geometrie import lire_layout
+
         result = dict(layout.get('result') or {})
-        kwc = float(result.get('kwc') or toiture.get('kwc') or 0.0)
+        kwc = float(lire_layout(layout, toiture=toiture).kwc or 0.0)
         if not kwc and total_panneaux:
             kwc = _kwc_des_panneaux(total_panneaux, watt)
 

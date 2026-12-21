@@ -1207,6 +1207,38 @@ class TestSyncLayoutCables(TestCase):
         # déjà au métrage cible, donc chacun est un no-op (jamais compté).
         self.assertEqual(resp.data['lignes_modifiees'], 1)
 
+    def test_acal968_toit_et_sol_cables_sur_le_kwc_installe(self):
+        """ACAL968 — resynchro d'un site toit (12 × 550 W, 6,6 kWc) + champ au
+        sol (18 × 550 W) : les câbles suivent le kWc INSTALLÉ (16,5 kWc,
+        3 paliers ⇒ 180 m DC, 70 m de terre), la lecture que la création du
+        devis fait (``lire_layout``), jamais le toit seul (1 palier ⇒ 60 /
+        40 m)."""
+        from apps.ventes.domain.catalogue import (
+            metre_cable_dc, metre_cable_terre,
+        )
+        from apps.ventes.domain.geometrie import lire_layout
+
+        document = {
+            'scenario': 'reseau', 'panelWatt': 550,
+            'zones': [{'id': 'z1', 'label': 'Pan sud', 'geometry': {
+                'count': 12, 'kwc': 6.6, 'azimuthDeg': 180,
+                'tiltDeg': 30}}],
+            'result': {'panels': 12, 'kwc': 6.6},
+            'poseSurfaces': [{
+                'id': 'TERRAIN', 'kind': 'sol', 'label': 'Champ au sol',
+                'moduleWc': 550, 'rowAzimuthDeg': 180, 'tiltDeg': 25,
+                'engine': {'modules': 18}}],
+        }
+        self.assertEqual(lire_layout(document).kwc, 16.5)
+        devis = self._devis(panneaux=18, cable_dc_m=120, cable_terre_m=55)
+        resp = self._post(devis, document)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        dc = int(devis.lignes.get(designation=DESIGNATION_CABLE_DC).quantite)
+        terre = int(devis.lignes.get(
+            designation=DESIGNATION_CABLE_TERRE).quantite)
+        self.assertEqual((dc, terre), (180, 70))
+        self.assertEqual((dc, terre), (metre_cable_dc(3), metre_cable_terre(3)))
+
 
 class TestSyncRefuseUneCompositionImpossible(TestCase):
     """DEV-202608-0016 — la resynchro 3D n'écrit pas l'électriquement impossible.
