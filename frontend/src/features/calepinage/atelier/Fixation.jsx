@@ -51,6 +51,20 @@ import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/tel
 
 const CODE_TABLEUR = 'tableur_xlsx'
 
+/** ACAL1518 — les rôles de composant, en français (vocabulaire contrôlé du serveur, `ComposantFixation.Role`) :
+    jamais la clé technique à l'écran. Un rôle inconnu se dit « Autre composant », jamais sa clé. */
+const LIBELLES_ROLE = {
+  rail: 'Rail',
+  pince_milieu: 'Pince de milieu',
+  pince_fin: 'Pince de fin',
+  crochet: 'Crochet',
+  embout: 'Embout',
+  lest: 'Lest',
+  visserie: 'Visserie',
+  echafaudage: 'Échafaudage',
+}
+const libelleRole = (role) => LIBELLES_ROLE[role] || 'Autre composant'
+
 /** Le corps 400/4xx d'un téléchargement (blob ou JSON), résumé en UNE phrase
     lisible — jamais un plantage muet. */
 function resumerRefus(donnee) {
@@ -89,9 +103,9 @@ function LigneNomenclature({ ligne }) {
       </td>
       <th scope="row" className="py-1 text-left font-normal">{ligne.composant}</th>
       <td className="py-1 text-xs text-muted-foreground" data-testid={`calx360-role-${ligne.role}`}>
-        {ligne.role}
+        {libelleRole(ligne.role)}
       </td>
-      <td className="py-1 text-xs text-muted-foreground" data-testid={`calx360-regle-${ligne.role}`}>
+      <td className="min-w-[10rem] py-1 text-xs text-muted-foreground" data-testid={`calx360-regle-${ligne.role}`}>
         {ligne.regle || '—'}
       </td>
     </tr>
@@ -226,13 +240,13 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           </p>
         )}
         {catalogue && options.length > 0 && (
-        <label className="mt-2 flex flex-wrap items-end gap-2" data-testid="calx360-champ-systeme">
+        <label className="mt-2 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-end" data-testid="calx360-champ-systeme">
           <span className="text-xs text-muted-foreground">Système à appliquer</span>
           <select
             value={valeurChamp}
             onChange={(e) => setSystemeSaisi(e.target.value)}
             data-testid="acal82-champ-systeme"
-            className="min-h-11 min-w-0 max-w-full rounded border border-input bg-card px-2 text-sm"
+            className="min-h-11 w-full min-w-0 max-w-full rounded border sm:w-auto border-input bg-card px-2 text-sm"
           >
             {/* Lot 20 — avec plusieurs systèmes actifs, « le système unique » n'existe pas (le serveur refuse) : l'option vide
                 dit la vérité et n'est pas un choix valide. */}
@@ -298,7 +312,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           </p>
         ) : (
           <div className="mt-2 max-w-full overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-left text-sm" data-testid="calx360-tableau">
+          <table className="w-full min-w-[28rem] text-left text-sm" data-testid="calx360-tableau">
             <thead>
               <tr className="text-xs uppercase text-muted-foreground">
                 <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Quantité</th>
@@ -323,7 +337,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           <Button
             type="button"
             variant="outline"
-            className="h-auto max-w-full whitespace-normal text-left"
+            className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-left"
             disabled={telechargementEnCours}
             onClick={telecharger}
             data-testid="calx360-telecharger"

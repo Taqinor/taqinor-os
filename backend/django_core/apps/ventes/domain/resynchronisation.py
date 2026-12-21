@@ -36,6 +36,47 @@ def _kwc_des_panneaux(nb_panneaux, watt):
     return round(nb_panneaux * watt / 1000.0, 3)
 
 
+def kwc_avant_acal968(layout, toiture=None):
+    """La lecture du kWc de la resynchronisation AVANT ACAL968 : ``result.kwc`` racine, sinon
+    ``toiture.kwc``, sans arrondi. Gardée pour :func:`kwc_vendu_du_layout` et la liste (cas C). Pure."""
+    from apps.ventes.domain.geometrie import extract_roof_config
+
+    layout = layout if isinstance(layout, dict) else {}
+    if toiture is None:
+        toiture = extract_roof_config(layout) or {}
+    result = layout.get('result') or {}
+    return float(result.get('kwc') or toiture.get('kwc') or 0.0)
+
+
+def kwc_vendu_du_layout(layout, toiture=None):
+    """Lot 69 (critique, point 7) — le kWc des panneaux VENDUS que lit la resynchronisation (onduleur
+    proposé, complément de kit, câbles). Pure.
+
+    * toit seul sans pan « existant » : EXACTEMENT la lecture d'avant ACAL968 (:func:`kwc_avant_acal968`,
+      même arrondi : aucun palier ne bascule) ;
+    * un pan « existant » : jamais compté (critique D1, ``geometrie.lire_layout`` ; le ``result`` racine,
+      qui compte ses modules, n'est pas lu) ;
+    * surfaces de pose pavées : ce toit + leurs kWc (``pans_du_document``), au millième comme la
+      création ; une surface pavée sans puissance module ⇒ 0.0 (aucun kWc inventé : l'appelant retombe
+      sur panneaux × Wc)."""
+    from apps.ventes.domain.geometrie import extract_roof_config, lire_layout, pans_du_document, pans_vendus
+
+    layout = layout if isinstance(layout, dict) else {}
+    if toiture is None:
+        toiture = extract_roof_config(layout) or {}
+    tous = pans_du_document(layout)
+    vendus = pans_vendus(tous)
+    if len(vendus) != len(tous):
+        return float(lire_layout(layout, toiture=toiture).kwc or 0.0)
+    toit = kwc_avant_acal968(layout, toiture)
+    surfaces = [p for p in vendus if p['kind'] != 'toit' and p['modules'] > 0]
+    if not surfaces:
+        return toit
+    if not all(p['kwc'] for p in surfaces):
+        return 0.0
+    return round(toit + sum(float(p['kwc']) for p in surfaces), 3)
+
+
 # ── PV18 — RESYNCHRONISER un devis existant sur un nouveau calepinage ───────
 #
 # `build_devis_from_layout` CRÉE un devis. Ici on en MET À JOUR un qui existe
@@ -813,8 +854,12 @@ def reconcilier(devis, intention):
         # câbles (PVCBL, juste en dessous) en ont tous les deux besoin, et le
         # panel count qui vient d'être arrêté ci-dessus est son unique
         # dépendance restante.
+        # ACAL968 — le kWc INSTALLÉ (pans + surfaces au sol pavées) : le
+        # ``result`` racine et ``toiture.kwc`` ne sont que le toit (D-ACAL-5).
+        # Lot 69 (critique, point 7) — celui des panneaux VENDUS : jamais un pan
+        # « existant », et un toit seul garde exactement la lecture d'avant.
         result = dict(layout.get('result') or {})
-        kwc = float(result.get('kwc') or toiture.get('kwc') or 0.0)
+        kwc = kwc_vendu_du_layout(layout, toiture)
         if not kwc and total_panneaux:
             kwc = _kwc_des_panneaux(total_panneaux, watt)
 
@@ -1805,9 +1850,11 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
     # conception reste enregistrée ; le devis n'est pas touché sur refus.
     from rest_framework.exceptions import ValidationError
 
+    # Lot 69 (D-ACAL-73) — seul « Mettre à jour le devis » du calepinage crée une version 2 d'un devis
+    # envoyé ; écrire la conception depuis le devis le corrige sur place, tracé (QJR557, ACAL41).
     try:
         return calepinage_services.resynchroniser_devis(
-            calepinage, user=user, devis_id=devis.pk)
+            calepinage, user=user, devis_id=devis.pk, version_si_envoye=False)
     except calepinage_services.DevisRefuse as refus:
         raise ConceptionRefusee(
             refus.statut,

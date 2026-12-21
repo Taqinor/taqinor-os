@@ -98,7 +98,7 @@ class DeriveDeLaFixtureTest(unittest.TestCase):
         self.assertEqual(self.serie['meteo']['base_rayonnement'],
                          'PVGIS-SARAH3')
         self.assertEqual(self.serie['meteo']['base_meteo'], 'ERA5')
-        self.assertEqual(self.serie['meteo']['fenetre_annees'], '2020-2020')
+        self.assertEqual(self.serie['meteo']['fenetre_annees'], '2020')
 
     def test_le_bloc_committe_reprend_la_reponse_cle_par_cle(self):
         self.assertEqual(self.attendu['service'], self.serie['service'])

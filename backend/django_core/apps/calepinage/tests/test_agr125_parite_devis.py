@@ -184,6 +184,17 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         # Relecture L66A (P3) — le bloc « Avec le réservoir » de la comparaison disait encore la phrase nue.
         avec = reservoir['comparaison_reservoir']['avec_reservoir']
         self.assertEqual(avec['motif_bilan'], reservoir['bilan_reservoir']['motif'])
+        # Relecture lot 70 (ACAL815) — la carte « Pompage direct » disait aussi « production non calculée » sans cause.
+        direct = self._calepinage({'hmt_saisie': devis['hmt']['valeur_m'], 'debit_souhaite_m3h': 1,
+                                   'volume_reservoir_m3': 30, 'besoin_m3_jour': 40,
+                                   'heures_demande_h': 2})['comparaison_reservoir']['direct']
+        self.assertIn('aucune variante du champ n’est retenue', direct['motif_bilan'])
+        # Lot 69 — la carte « Avec le réservoir » absente dit aussi la cause, pas seulement « heures de soleil … ».
+        # Le motif de la carte liste ce qui manque ; « heures de soleil… » n'y est que si le réservoir est déclaré
+        # et les heures-pic absentes : quand il y est, sa cause le suit.
+        motif_carte = reservoir['comparaison_reservoir']['motif'] or ''
+        if 'heures de soleil équivalent non calculées' in motif_carte:
+            self.assertIn('heures de soleil équivalent non calculées — ' + reservoir['motif_volumes'], motif_carte)
 
     def test_corps_hors_schema_refuse_400(self):
         """api-fuzz : un choix texte qui n'est pas une chaîne (``0``) est un
@@ -446,7 +457,10 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual(quatre['pompes_variateur']['kw_demande'], 4.4)
         self.assertEqual(quatre['pompes_variateur']['kw_variateur'], 7.5)
         self.assertEqual(bloc(4, 'a_tour_de_role')['pompes_variateur']['verdict'], 'conforme')
-        self.assertEqual(bloc(7, 'ensemble')['pompes_variateur']['verdict'], 'depasse')
+        depasse = bloc(7, 'ensemble')['pompes_variateur']
+        self.assertEqual(depasse['verdict'], 'depasse')
+        # Virgule décimale française dans la phrase servie, jamais « 7.7 kW … 7.5 kW ».
+        self.assertEqual(depasse['motif'], '7,7 kW de pompes au-dessus des 7,5 kW du variateur')
         tour = bloc(7, 'a_tour_de_role')['pompes_variateur']
         self.assertEqual((tour['verdict'], tour['kw_demande']), ('conforme', 1.1))
         self.assertEqual(bloc(4)['pompes_variateur']['verdict'], 'non_verifiable')

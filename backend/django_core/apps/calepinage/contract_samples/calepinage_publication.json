@@ -142,9 +142,42 @@
       "lignes_ajoutees": 0,
       "avertissements": []
     },
+    "exemple_version_creee": {
+      "inchange": false,
+      "panneaux": 24,
+      "kwc": 17.28,
+      "scenario": "reseau",
+      "batterie": false,
+      "lignes_modifiees": 1,
+      "lignes_ajoutees": 0,
+      "avertissements": [],
+      "version_creee": {
+        "id": 52,
+        "reference": "DEV-202611-0052",
+        "version": 2,
+        "remplace": {"id": 45, "reference": "DEV-202611-0045"},
+        "message": "Ce devis avait déjà été envoyé : la version 2 (DEV-202611-0052) a été créée et porte la mise à jour ; le devis envoyé DEV-202611-0045 ne change pas."
+      }
+    },
     "exemple_409": {
       "detail": "Le devis lié est accepté : il ne se resynchronise plus. Utilisez « Réviser ».",
       "revision_possible": true
+    },
+    "exemple_409_version_a_confirmer": {
+      "detail": "Ce devis a déjà été envoyé : la mise à jour créera la version 2, le devis envoyé DEV-202611-0045 ne change pas. Rien n'a été écrit : ouvrez l'aperçu de la mise à jour dans l'atelier pour voir le changement et le confirmer.",
+      "code": "version_a_confirmer",
+      "version_annoncee": {
+        "version": 2,
+        "remplace": {
+          "id": 45,
+          "reference": "DEV-202611-0045"
+        },
+        "message": "Ce devis a déjà été envoyé : la mise à jour créera la version 2, le devis envoyé DEV-202611-0045 ne change pas."
+      }
+    },
+    "corps_confirmation_version": {
+      "apercu_confirme": true,
+      "jeton_apercu": "<le jeton de l'aperçu de resynchronisation (apercu-resync), à renvoyer tel quel>"
     }
   }
 }

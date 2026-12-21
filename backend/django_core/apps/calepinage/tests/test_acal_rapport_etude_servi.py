@@ -191,6 +191,29 @@ class SchemaJointAuRapportTest(BaseConceptionReelle):
         nombre = _pages(schema)
         self.assertEqual(_texte(octets)[-nombre:], _texte(schema))
 
+    def test_un_seul_rendu_du_corps_donne_le_meme_pdf_qu_avant(self):
+        """ACAL1307 — le corps rendu UNE fois porte les mêmes pages, le même
+        sommaire et le même « page X / N » que l'enchaînement d'avant (corps
+        natif, jonction du schéma, second rendu au vrai total)."""
+        import core.pdf
+        from apps.calepinage.services.rapport import _total_apres_jonction
+        from apps.calepinage.services.rapport.electrique import (
+            rendre_rapport_avec_schema,
+        )
+
+        company = self.calepinage.company
+        with mock.patch.object(core.pdf, 'render_pdf',
+                               wraps=core.pdf.render_pdf) as rendu:
+            octets = rendre_rapport(self.calepinage, **OPTIONS)
+        self.assertEqual(rendu.call_count, 2)  # le schéma, puis le corps
+        html = html_du_rapport(self.calepinage, **OPTIONS)
+        corps = core.pdf.render_pdf(html=html, company=company)
+        joints, _motif = rendre_rapport_avec_schema(
+            self.calepinage, corps, company=company)
+        avant = _total_apres_jonction(html, corps, joints, company=company)
+        self.assertGreater(_pages(avant), _pages(corps))
+        self.assertEqual(_texte(octets), _texte(avant))
+
     def test_sans_schema_aucune_page_vide_et_motif_dit(self):
         from apps.calepinage.models import Calepinage
         from apps.calepinage.services.electrique import enregistrer_entree

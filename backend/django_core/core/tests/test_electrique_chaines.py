@@ -210,7 +210,7 @@ class LongueurImposee(unittest.TestCase):
         res = concevoir_chaines(_entree(24, longueur_chaine_forcee=30))
         self.assertIs(res.longueur_forcee_acceptee, False)
         motif = "\n".join(res.bloquants)
-        self.assertIn("REFUSÉE", motif)
+        self.assertIn("refusée", motif)
         self.assertIn("modules par chaîne", motif)   # la plage est citée
         # Le calcul retombe sur la longueur PHYSIQUE, il ne s'arrête pas.
         self.assertEqual(sum(c.nb_modules for c in res.chaines), 24)
@@ -226,7 +226,7 @@ class LongueurImposee(unittest.TestCase):
         """Sous la borne basse, le MPPT ne démarre pas — même refus motivé."""
         res = concevoir_chaines(_entree(24, longueur_chaine_forcee=2))
         self.assertIs(res.longueur_forcee_acceptee, False)
-        self.assertTrue(any("REFUSÉE" in b for b in res.bloquants))
+        self.assertTrue(any("refusée" in b for b in res.bloquants))
 
 
 # ── UNE chaîne tant que la physique l'admet (règle fondateur 24/08/2026) ─────
@@ -270,7 +270,7 @@ class UneChaineTantQueLaPhysiqueLAdmet(unittest.TestCase):
         res = concevoir_chaines(_entree(8, module=_module(imp=13.0),
                                         onduleur=_onduleur(i_max=13.0)))
         self.assertEqual(res.nb_chaines, 1)
-        self.assertFalse([a for a in res.alertes if "ÉCRÊTAGE" in a])
+        self.assertFalse([a for a in res.alertes if "écrêtage permanent" in a])
 
 
 class AucuneBorneFABRIQUEEQuandLaFicheEstMuette(unittest.TestCase):
@@ -301,12 +301,12 @@ class AucuneBorneFABRIQUEEQuandLaFicheEstMuette(unittest.TestCase):
         self.assertTrue(fenetre.plafond_non_verifiable)
         self.assertFalse(fenetre.trop_etroite)
         self.assertEqual(len(fenetre.bornes_non_verifiables), 2)
-        self.assertIn("NON VÉRIFIABLE", fenetre.texte)
+        self.assertIn("non vérifiable", fenetre.texte)
 
     def test_l_alerte_dit_ce_qui_manque_et_ne_bloque_pas(self):
         res = concevoir_chaines(_entree(8, onduleur=self._muet()))
         self.assertEqual(res.bloquants, ())
-        alerte = [a for a in res.alertes if "NON VÉRIFIABLE" in a]
+        alerte = [a for a in res.alertes if "non vérifiable" in a]
         self.assertEqual(len(alerte), 1, res.alertes)
         self.assertIn("fiche technique", alerte[0])
 
@@ -324,8 +324,8 @@ class AucuneBorneFABRIQUEEQuandLaFicheEstMuette(unittest.TestCase):
         from core.electrique.note import note_de_calcul
         entree = _entree(8, onduleur=self._muet())
         note = "\n".join(note_de_calcul(entree, concevoir_chaines(entree)))
-        self.assertIn("NON VÉRIFIABLE", note)
-        self.assertIn("ALERTE —", note)
+        self.assertIn("non vérifiable", note)
+        self.assertIn("Alerte —", note)
 
 
 # ── Un groupe par PAN, jamais mélangé sur une entrée MPPT ─────────────────────
@@ -447,7 +447,7 @@ class CouplePV85_CS710_SurDeyeSG05LP3(unittest.TestCase):
         self.assertEqual(res.nb_chaines, 1)
         self.assertEqual(res.chaines[0].nb_modules, 14)
         self.assertEqual(res.chaines[0].mppt, 1)
-        self.assertFalse([a for a in res.alertes if "ÉCRÊTAGE" in a])
+        self.assertFalse([a for a in res.alertes if "écrêtage permanent" in a])
         self.assertEqual(res.bloquants, ())
 
     def test_deux_chaines_restent_une_par_entree_quand_le_split_est_impose(self):
@@ -468,7 +468,7 @@ class CouplePV85_CS710_SurDeyeSG05LP3(unittest.TestCase):
             self.assertLessEqual(
                 courant, DEYE_SG05LP3.i_max_mppt_a,
                 "entrée MPPT %d au-dessus de 26 A" % entree_mppt)
-        self.assertFalse([a for a in res.alertes if "ÉCRÊTAGE" in a])
+        self.assertFalse([a for a in res.alertes if "écrêtage permanent" in a])
         self.assertEqual(res.bloquants, ())
 
     def test_deux_chaines_sur_une_seule_entree_sont_refusees_en_ecretage(self):
@@ -481,7 +481,7 @@ class CouplePV85_CS710_SurDeyeSG05LP3(unittest.TestCase):
         res = concevoir_chaines(entree)
         self.assertEqual(res.nb_chaines, 2)
         self.assertEqual({c.mppt for c in res.chaines}, {1})
-        ecretage = [a for a in res.alertes if "ÉCRÊTAGE" in a]
+        ecretage = [a for a in res.alertes if "écrêtage permanent" in a]
         self.assertEqual(len(ecretage), 1, res.alertes)
         self.assertIn("35,2 A", ecretage[0])       # 2 × 17,59 A
         self.assertIn("26,0 A", ecretage[0])
@@ -496,7 +496,7 @@ class CouplePV85_CS710_SurDeyeSG05LP3(unittest.TestCase):
     def test_une_chaine_par_entree_et_imp_au_dessus_ne_conseille_pas_de_repartir(self):
         """ACAL1537 — UNE chaîne sur l'entrée : c'est le courant d'UN module
         qui dépasse ; le conseil « répartir » serait faux (mutant : conseil
-        toujours écrit ⇒ échec). Le marqueur « ÉCRÊTAGE permanent » reste."""
+        toujours écrit ⇒ échec). Le marqueur « écrêtage permanent » reste."""
         entree = EntreeElectrique(
             module=CS7N_710,
             onduleur=dataclasses.replace(DEYE_SG05LP3, n_mppt=1,
@@ -506,7 +506,7 @@ class CouplePV85_CS710_SurDeyeSG05LP3(unittest.TestCase):
             phases=3, longueur_chaine_forcee=7)
         res = concevoir_chaines(entree)
         self.assertEqual(res.nb_chaines, 1)
-        ecretage = [a for a in res.alertes if "ÉCRÊTAGE permanent" in a]
+        ecretage = [a for a in res.alertes if "écrêtage permanent" in a]
         self.assertEqual(len(ecretage), 1, res.alertes)
         self.assertIn("Imp 17,6 A > courant d'entrée admissible 13,5 A : ce "
                       "panneau ne convient pas à cet onduleur", ecretage[0])
@@ -581,7 +581,7 @@ class IncidentDEV0016_25x710_SurDeye5kMono(unittest.TestCase):
         et seule, l'écrêtage ne vient plus la couvrir.
         """
         res = concevoir_chaines(self._entree(25))
-        self.assertFalse([a for a in res.alertes if "ÉCRÊTAGE" in a],
+        self.assertFalse([a for a in res.alertes if "écrêtage permanent" in a],
                          res.alertes)
 
     def test_sans_borne_isc_publiee_rien_n_est_bloque(self):

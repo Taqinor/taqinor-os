@@ -36,7 +36,7 @@ REFERENCE = (
     'bifacial-systems/index.html).')
 
 MOTIF_HORIZONTALE_ABSENTE = (
-    "La série d'irradiance HORIZONTALE du site (GHI, DHI) n'est pas "
+    "La série d'irradiance horizontale du site (GHI, DHI) n'est pas "
     "disponible : le gain mensuel par facteurs de vue isotropes s'applique.")
 
 #: La clé du contexte où la simulation pose la série horizontale, DÉJÀ

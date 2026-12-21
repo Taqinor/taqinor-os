@@ -574,6 +574,30 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(dite()).toBeNull(), { timeout: 3000 })
   })
 
+  // ACAL1917 — deux cartes chiffrées à l'ouverture ET au rechargement, la carte regardée étant ou non la pose courante : une pose
+  // de 27 panneaux enregistrée sur une conception de 12 (simulation à jour, « autre taille ») ne fait pas perdre sa part à la
+  // carte qui compte ces 27 panneaux ; la part vient de SA taille servie.
+  it('deux cartes chiffrées à l’ouverture et au rechargement, la pose courante étant la carte facture ou non', async () => {
+    const monter = () => {
+      monterConstructeur({ besoin: '27', lePlus: true, panneaux: '27 × 580 W', kwc: '15,66 kWc', cover: '40 %', tiennent: 40 })
+      servir({
+        cible: { panneaux: 27, kwc: 15.66, module_wc: 580, couverture_pct: { valeur: 63, unite: '%', etat: 'servi' } },
+        resultat: { simule: true, simulation_perimee: false, pose: { total_modules: 27, kwc: 15.66, puissance_module_wc: 580 },
+          conception: { puissance_kwc: 6.96 }, autoconsommation: { taux_couverture: 0.4 } },
+      })
+      calepinageApi.calepinages.couverture.mockResolvedValue({ data: { couverture_pct: { valeur: 80, unite: '%', etat: 'servi' }, motif: null } })
+      rendre()
+      return ['facture', 'max'].map((o) => screen.getByTestId(`cal-panneaux-option-${o}`))
+    }
+    for (const etape of ['ouverture', 'rechargement']) {
+      if (etape === 'rechargement') { cleanup(); document.getElementById('faux-constructeur')?.remove(); oublierLecturesServies() }
+      const [facture, max] = monter()
+      await waitFor(() => expect(facture).toHaveTextContent('27 panneaux · 15,66 kWc'))
+      await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
+      await waitFor(() => expect(max).toHaveTextContent('40 panneaux · 23,20 kWc · ≈ 80 % de la consommation'))
+    }
+  })
+
   it('la carte non choisie garde ses chiffres : « Le plus de panneaux » dès l’ouverture, la part de la facture après le clic, le sens dit', async () => {
     monterConstructeur({
       besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '63 %', orient: 'portrait',
@@ -1107,14 +1131,14 @@ describe('étape Panneaux — panneau de droite', () => {
 })
 
 describe('étape Panneaux — sur la carte', () => {
-  it('T4-X7-002 — la part servie (énergie autoconsommée ÷ consommation de la conception) porte le nom de la tuile des Résultats', () => {
+  it('T4-X7-002 — la part servie (énergie autoconsommée ÷ consommation de la conception) porte le nom de la tuile des Résultats', async () => {
     // Le constructeur de l'ERP montre `chiffrage.couverture_pct` : la MÊME grandeur que « De la consommation » des Résultats.
     // « Production ÷ consommation » la nommait mal (≈ 76 % pour une pose dont production ÷ consommation fait 94 %).
     monterConstructeur()
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     expect(puce).toHaveTextContent('De la consommation')
-    expect(puce).toHaveTextContent('≈ 82 %')
+    await waitFor(() => expect(puce).toHaveTextContent('≈ 82 %'))
     expect(puce).not.toHaveTextContent('Production ÷ consommation')
   })
 
@@ -1217,6 +1241,21 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(facture).toBeInTheDocument())
     expect(facture).not.toHaveTextContent('0 panneaux')
     expect(facture).not.toHaveTextContent('0,00')
+  })
+
+  it('lot 69 (tablette) — « Calcul en cours » : la part du constructeur ne se lit pas à côté (un seul chiffre pour « De la consommation »)', async () => {
+    // Le relevé : « Production : Calcul en cours » à côté de « ≈ 100 % · estimation » alors que les Résultats disent 53 %.
+    monterConstructeur({ cover: '100 %' })
+    let repondre
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((r) => { repondre = r }))
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    expect(puce).toHaveTextContent('Calcul en cours')
+    expect(puce).toHaveTextContent('De la consommation—calcul en cours')
+    expect(puce).not.toHaveTextContent('100 %')
+    repondre({ data: { simule: false } })
+    await waitFor(() => expect(puce).toHaveTextContent('≈ 100 % · estimation'))
+    expect(puce).not.toHaveTextContent('calcul en cours')
   })
 
   it('puce : tant que resultat/ n’a pas répondu, aucun chiffre de production qui va changer (un seul chiffre)', async () => {

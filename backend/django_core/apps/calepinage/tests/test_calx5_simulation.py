@@ -931,7 +931,7 @@ class ContratTest(SimpleTestCase):
         # meteo_fichier — servies par leurs producteurs (EN_ATTENTE).
         self.assertEqual(
             sorted(CONTRAT['exemple']['simulation']),
-            ['calcule_le', 'duree_s', 'hash_entree', 'meteo_fichier',
+            ['calcule_le', 'duree_s', 'hash_entree', 'meteo_fichier', 'parties',
              'reglages_utilises', 'version_moteur', 'version_simulation'])
         affirmer_non_servies(self, self.blocs, EN_ATTENTE)
         self.assertEqual(sorted(self.blocs[service.CLE_SIMULATION]),

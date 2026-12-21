@@ -365,11 +365,12 @@ function DevisSansEcart({ data }) {
     étape servie de `cascade.etapes` (`salissure`, `lid`, `mismatch_fabricant` : `perte_pct`). Une perte non servie est omise
     (jamais une valeur de la maquette) ; aucune servie ⇒ pas de bloc. Rien n'est calculé. */
 const PERTES_SUPPOSEES = [
-  ['salissure', 'Poussière et salissure'], ['lid', 'Vieillissement initial'], ['mismatch_fabricant', 'Écarts entre panneaux'],
+  ['salissure', 'Poussière et salissure', 'Poussière'], ['lid', 'Vieillissement initial', 'Vieillissement initial'],
+  ['mismatch_fabricant', 'Écarts entre panneaux', 'Écarts entre panneaux'],
 ]
 function lignesPertes(cascade) {
   const etapes = cascade?.etapes ?? []
-  return PERTES_SUPPOSEES.map(([cle, nom]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct])
+  return PERTES_SUPPOSEES.map(([cle, nom, court]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct, court])
     .filter(([, pct]) => typeof pct === 'number' && Number.isFinite(pct))
 }
 function ListePertes({ lignes }) {
@@ -719,7 +720,7 @@ export default function EtapeResultats({
             <AnnonceDuDevis calepinageId={id} data={data} contexte={contexteAtelier ?? (contexte.etat === 'ok' ? contexte.donnees : null)} />
           )}
           <section className="cal-res-milieu">
-            <MoisParMois data={data} />
+            <MoisParMois data={data} calepinageId={id} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
           </section>
           {expert && <CeQueCeResultatSuppose cascade={data?.cascade} />}
@@ -735,7 +736,9 @@ export default function EtapeResultats({
           ACAL868 (R13) — posé au PIED du cadre (`<PiedEtape>`), hors du défilement, comme Toit, Panneaux et Électrique ;
           hors coque, rendu sur place. */}
       <PiedEtape>
-        <PiedResultats production={complet ? data?.production : null} action={action} />
+        <PiedResultats production={complet ? data?.production : null} action={action}
+          pastilles={complet && !expert ? lignesPertes(data?.cascade).map(([, , court]) => court) : []}
+          onVoirSources={complet && !expert ? voirSources : null} />
       </PiedEtape>
       {!(complet && !expert) && detail}
     </div>

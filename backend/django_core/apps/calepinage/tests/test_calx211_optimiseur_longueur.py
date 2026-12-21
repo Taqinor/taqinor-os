@@ -56,7 +56,7 @@ _MORCEAUX_NON_VERIFIABLE = (
     'longueur de chaîne admissible du système à optimiseurs',
     'la fiche ne publie ni tension de sortie régulée ni nombre maximal '
     'de modules par chaîne',
-    'repli PRUDENT',
+    'repli prudent',
 )
 
 

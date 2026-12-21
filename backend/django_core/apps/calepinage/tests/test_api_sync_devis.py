@@ -13,11 +13,12 @@ Ce qui est prouvé ici :
 Run :
     python manage.py test apps.calepinage.tests.test_api_sync_devis -v2
 """
+from decimal import Decimal
 from unittest import mock
 
 from apps.calepinage.models import Calepinage
 from apps.crm.models import Client, Lead
-from apps.ventes.models import Devis
+from apps.ventes.models import Devis, LigneDevis
 
 from .test_api_liste import BaseApiCalepinage, url_detail
 
@@ -102,3 +103,241 @@ class SyncDevisTest(BaseApiCalepinage):
         reponse = self.api_sans.post(url_sync(self.calepinage.pk), {},
                                      format='json')
         self.assertEqual(reponse.status_code, 403)
+
+
+class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
+    """Lot 69 (D-ACAL-73, fondateur 21/12/2026) — « Mettre à jour le devis » sur un devis ENVOYÉ crée
+    la version suivante par la révision de ventes ; le devis envoyé ne bouge pas. La resynchronisation
+    de ventes est simulée : elle porte le panneau de 10 à 14 sur le devis QU'ELLE REÇOIT."""
+
+    def setUp(self):
+        super().setUp()
+        LigneDevis.objects.create(devis=self.devis, designation='Panneau 500 W',
+                                  quantite=Decimal('10'), prix_unitaire=Decimal('1500'))
+        Devis.objects.filter(pk=self.devis.pk).update(statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'))
+        self.devis.refresh_from_db()
+        # Critique lot 69, point 2 — la V2 ne naît que de l'aperçu CONFIRMÉ : le jeton est tenu pour à jour.
+        jeton = mock.patch('apps.calepinage.services.devis._exiger_apercu_a_jour')
+        jeton.start()
+        self.addCleanup(jeton.stop)
+
+    CONFIRME = {'apercu_confirme': True, 'jeton_apercu': 'jeton-de-l-apercu'}
+
+    @staticmethod
+    def _porter_a_14(devis, layout, user, designations=None):
+        LigneDevis.objects.filter(devis_id=devis.pk, designation='Panneau 500 W').update(quantite=Decimal('14'))
+        return {'inchange': False, 'lignes_modifiees': 1, 'avertissements': []}
+
+    @staticmethod
+    def _instantane(pk):
+        devis = Devis.objects.get(pk=pk)
+        return {'statut': devis.statut, 'reference': devis.reference, 'note': devis.note,
+                'taux_tva': devis.taux_tva, 'total_ht': devis.total_ht, 'total_ttc': devis.total_ttc,
+                'lignes': list(devis.lignes.order_by('pk').values_list(
+                    'designation', 'quantite', 'prix_unitaire'))}
+
+    def _mettre_a_jour(self, **patch):
+        with mock.patch('apps.ventes.domain.resynchronisation.sync_devis_from_layout',
+                        **(patch or {'side_effect': self._porter_a_14})) as sync:
+            reponse = self.api.post(url_sync(self.calepinage.pk), self.CONFIRME, format='json')
+        return reponse, sync
+
+    def test_envoye_sans_apercu_confirme_annonce_la_version_et_n_ecrit_rien(self):
+        """Critique lot 69, point 2 (D-ACAL-73) — sans l'aperçu confirmé, aucune V2 : un 409 l'annonce,
+        la V1 envoyée et le lien ne bougent pas. Mutant « V2 créée sans confirmation » ⇒ rouge."""
+        avant = self._instantane(self.devis.pk)
+        with mock.patch('apps.ventes.domain.resynchronisation.sync_devis_from_layout', side_effect=self._porter_a_14):
+            reponse = self.api.post(url_sync(self.calepinage.pk), {}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(reponse.data['code'], 'version_a_confirmer')
+        self.assertIn('créera la version 2', reponse.data['detail'])
+        self.assertEqual(self._instantane(self.devis.pk), avant)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, self.devis.pk)
+
+    def test_envoye_v1_inchangee_v2_brouillon_porte_la_mise_a_jour_et_le_calepinage_la_suit(self):
+        from apps.ventes.utils import company_settings
+
+        avant = self._instantane(self.devis.pk)
+        with mock.patch('apps.ventes.utils.company_settings.create_numbered',
+                        wraps=company_settings.create_numbered) as numerotation:
+            reponse, sync = self._mettre_a_jour()
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        v1 = Devis.objects.get(pk=self.devis.pk)
+        v2 = v1.superseded_by
+        self.assertIsNotNone(v2)
+        # La V1 envoyée : lignes, totaux, statut, référence intacts, champ par champ.
+        self.assertEqual(self._instantane(v1.pk), avant)
+        self.assertEqual(avant['statut'], Devis.Statut.ENVOYE)
+        self.assertEqual(avant['lignes'], [('Panneau 500 W', Decimal('10'), Decimal('1500'))])
+        # La V2 : brouillon, même société, numérotée par l'utilitaire, porte la mise à jour.
+        self.assertEqual(v2.statut, Devis.Statut.BROUILLON)
+        self.assertEqual(v2.company_id, self.company.pk)
+        self.assertEqual(v2.version, v1.version + 1)
+        self.assertTrue(numerotation.called)
+        self.assertNotEqual(v2.reference, v1.reference)
+        self.assertEqual(list(v2.lignes.values_list('designation', 'quantite')),
+                         [('Panneau 500 W', Decimal('14'))])
+        self.assertEqual(sync.call_count, 1)
+        self.assertEqual(sync.call_args.args[0].pk, v2.pk)
+        # Le calepinage est relié à la V2 ; la réponse le dit, avec la référence.
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, v2.pk)
+        creee = reponse.data['version_creee']
+        self.assertEqual((creee['id'], creee['reference'], creee['version']),
+                         (v2.pk, v2.reference, v2.version))
+        self.assertEqual(creee['remplace'], {'id': v1.pk, 'reference': v1.reference})
+        self.assertIn(v2.reference, creee['message'])
+        self.assertIn('le devis envoyé DEV-202609-2525 ne change pas', creee['message'])
+        # Lot 69 — la forme servie est celle du contrat ``sync_devis.exemple_version_creee``.
+        import json
+        from pathlib import Path
+        contrat = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_publication.json').read_text(encoding='utf-8'))
+        self.assertEqual(sorted(creee), sorted(contrat['sync_devis']['exemple_version_creee']['version_creee']))
+
+    def test_seconde_mise_a_jour_ecrit_sur_la_v2_brouillon_sans_v3(self):
+        premiere, _sync = self._mettre_a_jour()
+        self.assertEqual(premiere.status_code, 200, premiere.data)
+        v2_id = premiere.data['version_creee']['id']
+        seconde, sync = self._mettre_a_jour(return_value={'inchange': False, 'avertissements': []})
+        self.assertEqual(seconde.status_code, 200, seconde.data)
+        self.assertNotIn('version_creee', seconde.data)
+        self.assertEqual(sync.call_args.args[0].pk, v2_id)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 2)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, v2_id)
+
+    def test_envoye_rien_a_changer_aucune_version_creee(self):
+        avant = self._instantane(self.devis.pk)
+        with mock.patch('apps.ventes.domain.resynchronisation._relever_regles_du_brouillon',
+                        return_value=False), \
+                mock.patch('apps.ventes.domain.resynchronisation.brouillon_production_a_reprendre',
+                           return_value=False):
+            reponse, _sync = self._mettre_a_jour(return_value={'inchange': True, 'avertissements': []})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertNotIn('version_creee', reponse.data)
+        v1 = Devis.objects.get(pk=self.devis.pk)
+        self.assertTrue(v1.is_active)
+        self.assertIsNone(v1.superseded_by_id)
+        self.assertEqual(self._instantane(v1.pk), avant)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, self.devis.pk)
+
+    def test_envoye_refus_de_ventes_defait_la_v2_et_le_lien(self):
+        from apps.ventes.services import SyncLayoutError
+
+        reponse, _sync = self._mettre_a_jour(side_effect=SyncLayoutError('Catalogue incomplet.'))
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        v1 = Devis.objects.get(pk=self.devis.pk)
+        self.assertTrue(v1.is_active)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, self.devis.pk)
+
+    def test_envoye_signe_refuse_rien_n_est_ecrit(self):
+        avant = self._instantane(self.devis.pk)
+        with mock.patch('apps.ventes.selectors_calepinage.devis_est_signe', return_value=True):
+            reponse, sync = self._mettre_a_jour()
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertFalse(sync.called)
+        v1 = Devis.objects.get(pk=self.devis.pk)
+        self.assertTrue(v1.is_active)
+        self.assertIsNone(v1.superseded_by_id)
+        self.assertEqual(self._instantane(v1.pk), avant)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+
+    def test_route_ventes_devis_signe_garde_le_comportement_d_avant_le_lot(self):
+        """Critique lot 69, point 6 — l'écriture de la conception DEPUIS Ventes (``version_si_envoye=False``)
+        n'a jamais reçu le refus « signé » du pont : la resynchronisation de ventes est jouée sur ce devis,
+        comme avant le lot (``origin/main``). Mutant : refus « signé » appliqué aux deux routes ⇒ rouge."""
+        from apps.calepinage.services.devis import resynchroniser_devis
+
+        with mock.patch('apps.ventes.selectors_calepinage.devis_est_signe', return_value=True), \
+                mock.patch('apps.calepinage.services.devis._resynchroniser_sur',
+                           return_value={'inchange': True, 'avertissements': []}) as sur:
+            resynchroniser_devis(self.calepinage, user=self.user, devis_id=self.devis.pk, version_si_envoye=False)
+        self.assertEqual(sur.call_count, 1)
+        self.assertEqual(sur.call_args.args[2].pk, self.devis.pk)
+        self.assertIsNone(Devis.objects.get(pk=self.devis.pk).superseded_by_id)
+
+    def test_refus_dans_la_version_laisse_le_lien_en_memoire_sur_la_v1(self):
+        """Critique lot 69, point 8 — un refus dans la transaction de la V2 la défait en base ; l'objet
+        calepinage EN MÉMOIRE revient aussi à la V1 (un appelant qui le sauve ensuite ne re-lie pas une V2
+        disparue). Mutant « sans retour du lien sur refus » ⇒ ``devis_id`` pointe la V2 défaite ⇒ rouge."""
+        from apps.calepinage.services.devis import DevisRefuse, resynchroniser_devis
+
+        with mock.patch('apps.calepinage.services.devis._resynchroniser_sur',
+                        side_effect=DevisRefuse('Refus du test.', champ='devis', statut=409)):
+            with self.assertRaises(DevisRefuse):
+                resynchroniser_devis(self.calepinage, user=self.user, version_annoncee=True)
+        self.assertEqual(self.calepinage.devis_id, self.devis.pk)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+        self.assertIsNone(Devis.objects.get(pk=self.devis.pk).superseded_by_id)
+
+    def _envoye_porte_par_une_variante(self):
+        """Un second devis ENVOYÉ du lead, porté par une variante de ce calepinage (ACON6)."""
+        from apps.calepinage.models import CalepinageVariante
+
+        second = Devis.objects.create(company=self.company, client=self.client_lie, lead=self.lead_lie,
+                                      reference='DEV-202609-2526')
+        LigneDevis.objects.create(devis=second, designation='Panneau 500 W',
+                                  quantite=Decimal('10'), prix_unitaire=Decimal('1500'))
+        Devis.objects.filter(pk=second.pk).update(statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'))
+        variante = CalepinageVariante.objects.create(company=self.company, calepinage=self.calepinage,
+                                                     nom='Variante B', roof_layout=LAYOUT, devis=second)
+        return second, variante
+
+    def test_envoye_porte_par_une_variante_cree_la_version_2_et_la_variante_la_suit(self):
+        second, variante = self._envoye_porte_par_une_variante()
+        avant = self._instantane(second.pk)
+        devis_du_calepinage = self._instantane(self.devis.pk)
+        with mock.patch('apps.ventes.domain.resynchronisation.sync_devis_from_layout',
+                        side_effect=self._porter_a_14) as sync:
+            reponse = self.api.post(url_sync(self.calepinage.pk), dict(self.CONFIRME, devis=second.pk),
+                                    format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        v1 = Devis.objects.get(pk=second.pk)
+        v2 = v1.superseded_by
+        self.assertIsNotNone(v2)
+        # La V1 envoyée ne change pas ; la V2 brouillon porte la mise à jour.
+        self.assertEqual(self._instantane(v1.pk), avant)
+        self.assertEqual(v2.statut, Devis.Statut.BROUILLON)
+        self.assertEqual(list(v2.lignes.values_list('designation', 'quantite')),
+                         [('Panneau 500 W', Decimal('14'))])
+        self.assertEqual(sync.call_count, 1)
+        self.assertEqual(sync.call_args.args[0].pk, v2.pk)
+        # La variante suit la V2 ; le calepinage garde son propre devis, intact.
+        variante.refresh_from_db()
+        self.assertEqual(variante.devis_id, v2.pk)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, self.devis.pk)
+        self.assertEqual(self._instantane(self.devis.pk), devis_du_calepinage)
+        creee = reponse.data['version_creee']
+        self.assertEqual((creee['id'], creee['reference']), (v2.pk, v2.reference))
+        self.assertEqual(creee['remplace'], {'id': v1.pk, 'reference': 'DEV-202609-2526'})
+
+    def test_envoye_porte_par_une_variante_refus_de_ventes_defait_tout(self):
+        from apps.ventes.services import SyncLayoutError
+
+        second, variante = self._envoye_porte_par_une_variante()
+        with mock.patch('apps.ventes.domain.resynchronisation.sync_devis_from_layout',
+                        side_effect=SyncLayoutError('Catalogue incomplet.')):
+            reponse = self.api.post(url_sync(self.calepinage.pk), dict(self.CONFIRME, devis=second.pk),
+                                    format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        v1 = Devis.objects.get(pk=second.pk)
+        self.assertTrue(v1.is_active)
+        self.assertIsNone(v1.superseded_by_id)
+        variante.refresh_from_db()
+        self.assertEqual(variante.devis_id, second.pk)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 2)
+
+    # Les tests hérités de ``SyncDevisTest`` qui supposent un brouillon ne rejouent pas ici ; la société
+    # (404) et le droit d'écriture (403) rejouent tels quels sur le devis envoyé.
+    test_brouillon_resynchronise = None
+    test_devis_envoye_rend_409_revision_possible_vrai = None
+    test_devis_accepte_rend_409_revision_possible_faux = None
+    test_sans_devis_lie_le_refus_nomme_le_geste = None

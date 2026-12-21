@@ -183,6 +183,21 @@ def extract_roof_config(layout, *, toit_plat_corrige=False):
     total_panels = 0
     kwc_cumule = 0.0
     best = None  # pan le plus puissant → orientation principale
+    # Lot 69 — une inclinaison n'est SUPPOSÉE (D-ACAL-149/168) que pour un pan
+    # qui porte des modules. Une zone plate VIDE (créée à l'enregistrement)
+    # alors que les modules sont tous sur des surfaces de pose (champ au sol,
+    # ombrière) ne suppose rien : ni 20°, ni phrase « Toit plat sans tables ».
+    # Le ``result`` racine (le toit seul, D-ACAL-5) compte pour le toit quand
+    # aucune zone ne porte de compte : un toit plat d'avant reste supposé.
+    surfaces_posees = any(
+        isinstance(s, dict) and isinstance(s.get('engine'), dict)
+        and _noyau_pans.nombre_fini(s['engine'].get('modules'))
+        for s in (layout.get('poseSurfaces') if isinstance(layout.get('poseSurfaces'), list) else ()))
+    racine = layout.get('result') if isinstance(layout.get('result'), dict) else {}
+    modules_a_la_racine = bool(_noyau_pans.nombre_fini(racine.get('panels') or racine.get('count'))) and not any(
+        isinstance(z, dict) and ((z.get('result') or {}).get('count')
+                                 or (z.get('geometry') if isinstance(z.get('geometry'), dict) else {}).get('count'))
+        for z in areas)
     for a in areas:
         if not isinstance(a, dict):
             continue
@@ -203,6 +218,7 @@ def extract_roof_config(layout, *, toit_plat_corrige=False):
             geo = {}
         count = int(res.get('count') or geo.get('count') or 0)
         kwc = float(res.get('kwc') or geo.get('kwc') or 0.0)
+        porte_des_modules = count > 0 or kwc > 0 or modules_a_la_racine  # Lot 69 (avant D1)
         if a.get('existant') is True:
             count, kwc = 0, 0.0  # Critique D1 : modules déjà posés, non vendus
         # ACAL276 — un pan dessiné sans ``result`` a l'aire de ses sommets.
@@ -238,6 +254,8 @@ def extract_roof_config(layout, *, toit_plat_corrige=False):
         # ACAL58 — l'orientation POSÉE d'abord : voir :func:`orientation_du_pan`
         # (seule lecture de l'orientation côté ventes).
         orientation = orientation_du_pan(a, toit_plat_corrige=toit_plat_corrige)
+        if orientation.get('inclinaison_supposee') and surfaces_posees and not porte_des_modules:
+            orientation.pop('inclinaison_supposee')  # Lot 69 — pan vide, modules sur les surfaces de pose
         azimut_boussole = orientation['azimut_deg']
         aspect_pvgis = orientation['aspect_pvgis']
         pitch = (INCLINAISON_TOIT_PLAT_SUPPOSEE_DEG if orientation.get('inclinaison_supposee')

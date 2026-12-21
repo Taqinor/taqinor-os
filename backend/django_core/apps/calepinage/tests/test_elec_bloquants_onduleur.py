@@ -114,7 +114,7 @@ class VerdictAlerteTest(SimpleTestCase):
         self.assertEqual(evaluation['verdict'], 'alerte')
         self.assertTrue(evaluation['publiable'])
         self.assertEqual(evaluation['bloquants'], [])
-        self.assertIn('ÉCRÊTAGE', '\n'.join(evaluation['alertes']))
+        self.assertIn('écrêtage permanent', '\n'.join(evaluation['alertes']))
 
     def test_champ_conforme(self):
         evaluation = evaluation_electrique(

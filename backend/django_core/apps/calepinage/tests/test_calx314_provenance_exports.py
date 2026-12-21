@@ -280,6 +280,22 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
         zone['geometry']['panels'][1]['n'] = 9
         return objet
 
+    def test_conception_en_recalcul_le_dxf_de_pose_dit_provisoire(self):
+        """Lot 69 — même condition que l'omission des chaînes (la seule
+        source) : le DXF de pose porte le calque PROVISOIRE, imprimé."""
+        from apps.calepinage.services.export_dxf import CALQUE_PROVISOIRE
+
+        sans = relire_dxf(exporter_dxf(self._objet(), affectation=()))
+        with mock.patch('apps.calepinage.services.equipements.'
+                        'conception_en_recalcul', return_value=True):
+            avec = relire_dxf(exporter_dxf(self._objet(), affectation=()))
+        self.assertNotIn(CALQUE_PROVISOIRE, sans.layers)
+        self.assertIn(CALQUE_PROVISOIRE, avec.layers)
+        self.assertEqual(
+            [e.text for e in avec.modelspace()
+             if e.dxf.layer == CALQUE_PROVISOIRE],
+            ['Provisoire — conception en recalcul'])
+
     def test_le_dxf_du_plan_porte_n_pan_et_chaine_par_module(self):
         affectation = [{'module': 'area-1#7', 'pan': 'Pan Sud', 'chaine': 2,
                         'onduleur': 1, 'mppt': 1, 'source': 'automatique'}]

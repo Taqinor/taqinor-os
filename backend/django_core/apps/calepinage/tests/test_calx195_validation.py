@@ -254,7 +254,7 @@ class PerteTotaleEgaleTest(SimpleTestCase):
         bloc = mesurer(poste_comparable=False)
         self.assertFalse(bloc['pertes_totales']['egales'])
         self.assertIsNone(bloc['pertes_totales']['chaine_pct'])
-        self.assertIn('ne sont PAS égales', bloc['motif'])
+        self.assertIn('ne sont pas égales', bloc['motif'])
 
     def test_aucune_production_n_est_retouchee(self):
         """Le harnais MESURE : il ne ramène jamais le total sur PVGIS."""
@@ -273,7 +273,7 @@ class ToleranceEtVerdictTest(SimpleTestCase):
         self.assertIsNone(bloc['tolerance_pct'])
         self.assertIsNone(bloc['tolerance_source'])
         self.assertIn(v.CHAMP_TOLERANCE, bloc['motif'])
-        self.assertIn('SANS VERDICT', bloc['motif'])
+        self.assertIn('publié sans verdict', bloc['motif'])
 
     def test_une_tolerance_large_donne_le_verdict_dans_la_tolerance(self):
         bloc = mesurer(tolerance=25.0)
@@ -281,7 +281,7 @@ class ToleranceEtVerdictTest(SimpleTestCase):
         self.assertEqual(bloc['tolerance_pct'], 25.0)
         self.assertEqual(bloc['tolerance_source'], 'societe')
         self.assertEqual(bloc['avertissement'], '')
-        self.assertNotIn('SANS VERDICT', bloc['motif'])
+        self.assertNotIn('publié sans verdict', bloc['motif'])
 
     def test_un_ecart_au_dela_de_la_tolerance_avertit_en_nommant(self):
         resultat = {}
@@ -330,7 +330,7 @@ class FormeDuBlocTest(SimpleTestCase):
         self.assertEqual(self.bloc['faite_le'], FAITE_LE)
 
     def test_le_motif_dit_que_ce_n_est_pas_une_validation(self):
-        self.assertIn('ÉCART INFORMATIF', self.bloc['motif'])
+        self.assertIn('Écart informatif', self.bloc['motif'])
         self.assertIn('jamais un ajustement', self.bloc['motif'])
 
     def test_la_chaine_entiere_publie_les_douze_mois(self):

@@ -72,6 +72,15 @@ export async function genresEnAttente(calepinageId) {
   return photosDuCompte(await file().load(), calepinageId).map((o) => o.meta?.genre).filter(Boolean)
 }
 
+/** ACAL1836 — l'image gardée de chaque genre en attente (la plus récente), pour la vignette de la tuile : `{ genre: Blob }`. */
+export async function apercusEnAttente(calepinageId) {
+  const apercus = {}
+  for (const o of photosDuCompte(await file().load(), calepinageId)) {
+    if (o.meta?.genre && o.bytes) apercus[o.meta.genre] = new Blob([o.bytes], { type: o.type || 'image/jpeg' })
+  }
+  return apercus
+}
+
 async function mettreEnFile(calepinageId, fichier, champs) {
   const bytes = await fichier.arrayBuffer()
   const dispo = await espaceDisponible(bytes.byteLength)

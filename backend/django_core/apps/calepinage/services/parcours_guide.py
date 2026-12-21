@@ -58,7 +58,7 @@ _CIBLE_FICHE = ('resultats', 'materiel-electrique', '', 'info')
 #: « module : tension à vide (Voc) », « module « X » : … », « onduleur : … » (``chaines.concevoir_par_pan``).
 _VALEUR_ABSENTE = re.compile(r'^(module|onduleur)(?: « ([^»]*) »)? : (?!aucun )(.+)$', re.IGNORECASE)
 #: ``chaines._avertissement_coefficients_non_sources`` : « … sur la fiche de <nom> (« clé » — libellé : valeur, …). »
-_COEFFICIENTS = re.compile(r'^Coefficients de température NON SOURCÉS sur la fiche de (.+?) \((« .+?)\)\. ')
+_COEFFICIENTS = re.compile(r'^Coefficients de température non sourcés sur la fiche de (.+?) \((« .+?)\)\. ')
 _COEFFICIENT = re.compile(r'« ([^»]+) » — (.+?) : (.+?)(?=, « |$)')
 #: ``ventes.electrical_service.motifs_fiche_incomplete`` (lu par le contrôle du ratio) : un geste et un chemin
 #: RÉPÉTÉS par valeur ; la ligne les dit une fois, valeurs nommées, matériel par matériel.
@@ -324,6 +324,12 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
         for cle in [cle for cle in groupes if cle[0] == 'production_non_simulee']:
             del groupes[cle]
     lignes, demandees = _lignes_des_controles(controles_electriques or (), sans_fiche)
+    # ACAL2151 — une phrase qu'un contrôle électrique sert déjà ne se redit pas sous « divers » vers un autre onglet :
+    # l'omission de la terre (« aucune chaîne calculée : la check-list de terre n'a pas d'objet ») est aussi la cause
+    # du contrôle de la terre ; elle s'affichait deux fois, en minuscule puis en majuscule.
+    dites = {_meme_phrase(ligne['message']) for ligne in lignes}
+    for cle in [cle for cle, g in groupes.items() if _meme_phrase(g['message']) in dites]:
+        del groupes[cle]
     # R42-11 — chaque valeur qu'un contrôle demande et qu'aucun avertissement ne nomme : SA ligne de fiche, une fois
     # (la ligne « Fiche … à compléter » de l'écran les liste toutes, sous le nom du catalogue).
     for code, nom in demandees:
@@ -332,7 +338,28 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
             groupes[(code, nom)] = _ligne_de_fiche(code, '%s %s' % (_capitale(nom), _DE[code]))
     lignes += [_ligne_sans_fiche(role, d) for role, d in sans_fiche.items()] + list(groupes.values())
     _vers_la_fiche(lignes, materiel)
-    return lignes
+    return _sans_doublon(lignes)
+
+
+def _meme_phrase(texte):
+    """ACAL2151 — deux phrases qui ne diffèrent que par la casse ou les espaces disent la même chose."""
+    return ' '.join(str(texte or '').split()).casefold()
+
+
+def _sans_doublon(lignes):
+    """Lot 69 — « Ce qui manque encore » ne sert jamais deux lignes identiques (même code, même étape, même cible, même
+    phrase, une fois la phrase rendue lisible) : la première garde sa place, ``nombre`` additionne les
+    lignes fondues."""
+    vues, uniques = {}, []
+    for ligne in lignes:
+        cle = (ligne.get('code'), ligne.get('etape'), ligne.get('message'),
+               tuple(sorted((k, str(v)) for k, v in (ligne.get('cible') or {}).items())))
+        if cle in vues:
+            vues[cle]['nombre'] = (vues[cle].get('nombre') or 0) + (ligne.get('nombre') or 0)
+            continue
+        vues[cle] = ligne
+        uniques.append(ligne)
+    return uniques
 
 
 #: R42-11 (reste c) — le rôle du matériel dont une ligne de fiche nomme une valeur.

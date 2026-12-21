@@ -24,7 +24,7 @@ def signaux(conception):
     if conception.resultat is None or not conception.chaines:
         return []
     lignes = []
-    if 'NON autorisé' in (conception.regle_mppt or ''):
+    if 'non autorisé' in (conception.regle_mppt or ''):
         lignes.extend(alerte for alerte in conception.alertes
                       if 'entrée(s) MPPT pour' in alerte)
     lignes.extend(verdict.libelle for verdict in getattr(

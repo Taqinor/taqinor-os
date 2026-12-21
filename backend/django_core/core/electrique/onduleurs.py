@@ -460,7 +460,7 @@ def _verdict_s_max(onduleur):
     if active <= float(borne) + 1e-9:
         return []
     return [
-        "onduleur « %s » BRIDÉ : puissance apparente maximale de fiche %s kVA "
+        "onduleur « %s » bridé : puissance apparente maximale de fiche %s kVA "
         "inférieure à sa puissance active nominale %s kW (comparaison à "
         "cos φ = 1, aucun facteur de puissance n'étant supposé) — l'injection "
         "plafonnera à %s kVA, en tenir compte au bilan de production"

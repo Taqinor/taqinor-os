@@ -166,7 +166,8 @@ test('CAL33 — les neuf actions exigées par la tâche sont déclarées', () =>
     moteur: /calculer: \(corps\) => api\.post\('\/calepinage\/moteur\/calculer\/', corps\)/,
     // ACAL1946 : `idempotencyKey` part en en-tête `Idempotency-Key`, le reste de `config` (T4-X5-007) traverse.
     'generer-devis': /genererDevis: \(id, corps, \{ idempotencyKey, \.\.\.config \} = \{\}\) => api\.post\(`\$\{pivot\(id\)\}generer-devis\/`, corps, \{/,
-    'sync-devis': /syncDevis: \(id, corps, config\) => api\.post\(`\$\{pivot\(id\)\}sync-devis\/`, corps, config\)/, // T4-X5-007
+    // Lot 69 (A3/A7) : le délai long (60 s) est posé par défaut, `config` de l'appelant le surcharge.
+    'sync-devis': /syncDevis: \(id, corps, config\) => api\.post\(`\$\{pivot\(id\)\}sync-devis\/`, corps, \{ timeout: 60000, \.\.\.config \}\)/, // T4-X5-007
   }
   for (const [nom, motif] of Object.entries(attendues)) {
     assert.match(code, motif, `action manquante ou mal écrite : ${nom}`)

@@ -145,7 +145,7 @@
       "production": {
         "base": {
           "source": "pvgis",
-          "fenetre_annees": "2020-2020",
+          "fenetre_annees": "2020",
           "loss_passee_pct": 20.1
         },
         "total": {
@@ -224,7 +224,7 @@
       },
       {
         "libelle": "Fenêtre d'années",
-        "valeur": "2020-2020"
+        "valeur": "2020"
       },
       {
         "libelle": "Version du moteur",

@@ -62,7 +62,7 @@
         "cle": "pertes_pvgis_comprises_pct",
         "valeur": 14,
         "statut": "source",
-        "source": "backend/django_core/apps/parametres/pvgis_profils.py:128 (PVGIS_LOSS_PCT) — déjà comprises : AUCUN derate supplémentaire (les 0,82-0,90 de Water Mission sont refusés : double comptage)",
+        "source": "backend/django_core/apps/parametres/pvgis_profils.py:128 (PVGIS_LOSS_PCT) — déjà comprises : aucun derate supplémentaire (les 0,82-0,90 de Water Mission sont refusés : double comptage)",
         "usage": "calcul",
         "libelle": {"fr": "Pertes du système photovoltaïque déjà comprises dans la production PVGIS (%)", "en": "Photovoltaic system losses already included in the PVGIS yield (%)", "ar": "خسائر النظام الكهروضوئي المحتسبة مسبقًا في إنتاج PVGIS (%)"},
         "source_client": {"fr": "Réglage de pertes de l'outil PVGIS (Commission européenne) utilisé pour la production ; aucune perte n'est comptée deux fois", "en": "Loss setting of the PVGIS tool (European Commission) used for the yield; no loss is counted twice", "ar": "إعداد الخسائر في أداة PVGIS (المفوضية الأوروبية) المستعملة للإنتاج؛ لا تُحتسب أي خسارة مرتين"}
@@ -71,7 +71,7 @@
         "cle": "tolerance_conception_pct",
         "valeur": {"min": -5, "max": 20},
         "statut": "source_secondaire",
-        "source": "Water Mission 2019 citant IEC 62253:2011 (texte de la norme non lu) — contrôle de conception et affichage seulement, JAMAIS un seuil de recette (AGR606 : réglage société sans défaut)",
+        "source": "Water Mission 2019 citant IEC 62253:2011 (texte de la norme non lu) — contrôle de conception et affichage seulement, jamais un seuil de recette (AGR606 : réglage société sans défaut)",
         "usage": "controle_conception",
         "libelle": {"fr": "Tolérance de conception entre besoin et volume livré (%)", "en": "Design tolerance between need and delivered volume (%)", "ar": "هامش التصميم بين الحاجة والحجم المُسلَّم (%)"},
         "source_client": {"fr": "Pratique Water Mission (2019) d'après la norme IEC 62253 ; sert au contrôle de conception et à l'affichage, jamais de seuil de réception", "en": "Water Mission practice (2019) after the IEC 62253 standard; used for design checks and display, never as an acceptance threshold", "ar": "ممارسة Water Mission (2019) وفق المعيار IEC 62253؛ تُستعمل لمراقبة التصميم والعرض وليست عتبة استلام"}

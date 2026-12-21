@@ -1184,6 +1184,106 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
             for b in valeurs[i + 1:]:
                 self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
 
+    def pan_plein(self, rng):
+        """Lot 69 — un pan de taille tirée dont les modules (grille) touchent les rives : ``(svg, modules)``."""
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        pose = rng.choice(['portrait', 'landscape'])
+        demi = (0.55, 0.85) if pose == 'portrait' else (0.85, 0.55)
+        largeur, hauteur = round(rng.uniform(1.3, 16), 2), round(rng.uniform(3, 12), 2)
+        pan = dict(pan_de_10_sur_6(pose), points=[(0, 0), (largeur, 0), (largeur, hauteur), (0, hauteur)])
+        colonnes = min(max(1, int(largeur // (2 * demi[0]))), rng.randint(1, 6))
+        rangees = min(max(1, int(hauteur // (2 * demi[1]))), rng.randint(1, 5))
+        ox = rng.choice([0, 0, largeur - colonnes * 2 * demi[0]])
+        oy = rng.choice([0, 0, hauteur - rangees * 2 * demi[1]])
+        centres = [(round(ox + demi[0] * (2 * i + 1), 3), round(oy + demi[1] * (2 * j + 1), 3))
+                   for i in range(colonnes) for j in range(rangees)]
+        modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None, module='z1#%d' % (i + 1))
+                   for i, m in enumerate(modules_aux_marges(pan, centres))]
+        return _feuille_de_pan(pan, modules, [], [pan], '', []), len(modules)
+
+    def problemes_de_cotes(self, svg):
+        """Lot 69 — les (genre, texte) de cote (valeur ou lettre) qui recoupent un module, un trait (rive, autre cote),
+        un autre texte, qui sortent de la feuille ou entrent dans la colonne de la légende. Boîtes mesurées."""
+        from apps.calepinage.services.planche_pan import COLONNE_X_MM, FORMAT_A4_MM
+
+        motif = r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"'
+        lignes = [((float(a), float(b)), (float(c), float(d))) for a, b, c, d in re.findall(motif, svg)]
+        points = [tuple(float(v) for v in p.split(',')) for p in
+                  re.search(r'<polygon points="([^"]*)"', svg).group(1).split()]
+        rives = list(zip(points, points[1:] + points[:1]))
+        modules = []
+        for polygone in modules_dessines(svg):
+            coins = [tuple(float(v) for v in p.split(',')) for p in
+                     re.search(r'points="([^"]+)"', polygone).group(1).split()]
+            modules.append((min(p[0] for p in coins), min(p[1] for p in coins),
+                            max(p[0] for p in coins), max(p[1] for p in coins)))
+        problemes, toutes = [], []
+        for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
+            propres = [((float(a), float(b)), (float(c), float(d))) for a, b, c, d in re.findall(motif, groupe)]
+            for boite in boites_de_textes(groupe):
+                toutes.append(boite)
+                if boite[0] < 0 or boite[1] < 0 or boite[3] > FORMAT_A4_MM[1]:
+                    problemes.append(('hors de la feuille', boite[4]))
+                if boite[2] > COLONNE_X_MM:
+                    problemes.append(('dans la colonne de la légende', boite[4]))
+                if any(boite[0] < m[2] and m[0] < boite[2] and boite[1] < m[3] and m[1] < boite[3] for m in modules):
+                    problemes.append(('sur un module', boite[4]))
+                if any(le_trait_croise_la_boite(a, b, boite[:4], 0.0)
+                       for a, b in [ligne for ligne in lignes if ligne not in propres] + rives):
+                    problemes.append(('sur un trait', boite[4]))
+        for i, a in enumerate(toutes):
+            for b in toutes[i + 1:]:
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    problemes.append(('sur un autre texte', a[4] + ' / ' + b[4]))
+        return problemes
+
+    def test_lot69_pans_pleins_aucune_valeur_ni_lettre_sur_un_module_un_trait_ou_la_legende(self):
+        """Lot 69 (ACAL1935, décision n°5) — pans dont les modules touchent les rives (grilles tirées, graine 7) :
+        quand aucune place libre n'existe dans le dessin, la valeur sort du cadre avec un trait de rappel ; ni
+        une valeur ni une lettre ne recoupe un module, un trait ou un autre texte, ni n'entre dans la colonne de
+        la légende. Les calepinages 73, 84, 201 et 210 ne sont pas reconstruits ici (données absentes du dépôt)."""
+        import random
+
+        rng = random.Random(7)
+        restes, avec_rappel = [], 0
+        for k in range(40):
+            svg, _nombre = self.pan_plein(rng)
+            avec_rappel += 'stroke-dasharray="0.8 0.8"' in svg
+            reste = self.problemes_de_cotes(svg)
+            if reste:
+                restes.append((k, reste))
+        self.assertEqual(restes, [])
+        self.assertGreater(avec_rappel, 0)
+
+    def test_lot69_la_valeur_sortie_du_cadre_garde_son_trait_de_rappel_et_sa_cote(self):
+        """Lot 69 — la valeur posée hors du dessin reste dans le groupe de SA cote et le trait de rappel part du
+        trait de cette cote."""
+        import random
+
+        rng = random.Random(7)
+        for _ in range(40):
+            svg, _nombre = self.pan_plein(rng)
+            for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
+                if 'stroke-dasharray="0.8 0.8"' not in groupe:
+                    continue
+                lignes = re.findall(r'<line [^>]*>', groupe)
+                self.assertEqual(len(lignes), 2, groupe)
+                return
+        self.fail('aucun trait de rappel produit')
+
+    def test_lot69_aucune_cote_ni_lettre_dans_la_colonne_de_la_legende(self):
+        """Lot 69 — ACAL1935 : une cote sur un pan qui remplit la largeur du dessin (valeur et lettre poussées vers
+        l'est) ne passe jamais dans la colonne de la légende (x ≥ 214 mm), même sortie du cadre."""
+        import random
+
+        rng = random.Random(11)
+        for _ in range(25):
+            svg, _nombre = self.pan_plein(rng)
+            for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
+                for x0, _y0, x1, _y1, texte in boites_de_textes(groupe):
+                    self.assertLessEqual(x1, 214.0, texte)
+
     def feuille_large(self, largeur, hauteur, pose, centres):
         """Un grand pan (échelle de feuille réduite) : mêmes modules que ``feuille``,
         pan de ``largeur`` × ``hauteur`` m."""

@@ -141,6 +141,9 @@ function Mentions({ tuiles, ville }) {
           {`Estimation de la pose${lieu}. Les montants figurent dans le devis.`}
         </span>
       )}
+      {!kwh && (
+        <span className="cal-client-mention" data-testid="client-mention-montants">Les montants figurent dans le devis.</span>
+      )}
       {kwh?.nature === 'pertes' && (
         <span className="cal-client-mention" data-testid="client-mention-pertes">
           {'Estimation de la pose : pertes par défaut. Les montants figurent dans le devis.'}

@@ -339,7 +339,7 @@ class ConceptionSurUnePoseDAutreTaille(BaseMateriel):
         self.assertEqual(materiel['provenances']['onduleur'], 'moteur')
         self.assertEqual(sum(chaine.nb_modules for chaine in conception.chaines), 16)  # mutant forçage : 12
         self.assertNotIn('en réserve', self._textes(conception))
-        self.assertNotIn('aucune découpe en chaînes ÉGALES', self._textes(conception))
+        self.assertNotIn('aucune découpe en chaînes égales', self._textes(conception))
         self.assertEqual(reference_de_longueur(calepinage), 12)
 
     def test_meme_taille_la_conception_est_imposee(self):
@@ -1108,12 +1108,36 @@ class AffectationDUneConceptionEnRecalcul(BaseMateriel):
         self._conception(longueur=6)
         self.assertEqual(self._chaines(affectation_pour_dxf(self._calepinage())), {1: 6, 2: 6})
 
-    def test_materiel_designe_le_dxf_garde_ses_chaines_pendant_la_relance(self):
-        """Onduleur ET module désignés : les chaînes ne lisent pas la conception, la relance ne les change pas."""
+    def test_materiel_designe_reste_en_recalcul_reponse_prudente(self):
+        """Lot 69 — onduleur ET module désignés, conception périmée, relance vivante : les deux lectures
+        divergeaient (``GET resultat/`` disait « en recalcul », le DXF non). La seule source répond « en
+        recalcul » partout : le DXF ne porte aucune chaîne, l'écran dit la même chose."""
+        from unittest import mock
+
+        from apps.calepinage.services.equipements import conception_en_recalcul
         from apps.calepinage.services.export_dxf import affectation_pour_dxf
 
         self._relance('jeton-1')
+        patch = mock.patch('apps.ventes.selectors_conception._perimee', return_value=True)
+        patch.start()
+        self.addCleanup(patch.stop)
         self._conception(longueur=6)
         calepinage = self._calepinage(entree={'onduleur_produit': self.onduleur.pk,
                                               'module_produit': self.module_devis.pk})
-        self.assertTrue(affectation_pour_dxf(calepinage))
+        self.assertIs(conception_en_recalcul(Calepinage.objects.get(pk=calepinage.pk)), True)
+        self.assertEqual(affectation_pour_dxf(Calepinage.objects.get(pk=calepinage.pk)), ())
+        servi = self.api.get(f'{url_detail(calepinage.pk)}resultat/')
+        self.assertEqual(servi.status_code, 200, servi.data)
+        self.assertIs(servi.data['conception']['en_recalcul'], True)
+
+    def test_sans_relance_vivante_jamais_en_recalcul_meme_perimee(self):
+        from unittest import mock
+
+        from apps.calepinage.services.equipements import conception_en_recalcul
+
+        self._relance(None)
+        patch = mock.patch('apps.ventes.selectors_conception._perimee', return_value=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self._conception(longueur=6)
+        self.assertIs(conception_en_recalcul(self._calepinage()), False)

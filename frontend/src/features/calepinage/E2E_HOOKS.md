@@ -115,6 +115,12 @@ retiré plus un hook ajouté.
 | `cal-devis-refus-connu` | devis : refus servi dès l’ouverture (« panneaux déjà en place »), dit sous le bouton désactivé (ACAL2112). |
 | `cal-devis-refus-connu-haut` | coque : la même phrase, sous le bouton du haut (ACAL2112). |
 | `cal-devis-reviser` | devis réviser. |
+| `cal-devis-version-creee` | devis : lien « Ouvrir la version N » vers la version créée, sous le résultat de la génération, ou sous l’annonce d’un écran de devis (AnnonceVersion2). |
+| `cal-devis-version-annonce` | écran de devis (hors carte de l’atelier) : annonce d’une version 2 avant d’agir (409 `version_a_confirmer`), avec « Créer la version 2 » / « Annuler » (lot 69). |
+| `cal-devis-version-resultat` | écran de devis : la version 2 créée, phrase servie ; le lien `cal-devis-version-creee` n’y paraît que si le serveur sert l’identifiant. |
+| `cal-devis-version-refus` | écran de devis : le refus servi à la confirmation de la version 2 (déjà remplacée, aperçu illisible), en clair. |
+| `cal-devis-version-fermer` | écran de devis : « Fermer » l’annonce quand l’aperçu n’a pas pu être lu ou n’a rien à changer. |
+| `cal-panneaux-part-non-lue` | étape Panneaux : sous une carte de taille, la part de la consommation en cours de lecture ou non lue, avec « réessayer ». |
 | `cal-devis-variante-manquante` | devis variante manquant. |
 | `cal-devis-surfaces` | étape Documents : surfaces chiffrées par le devis repliées sur une ligne qui se déplie (`<details>`, BoutonDevis `compact`). |
 | `cal-devis-reviser-lecture-seule` | devis « Réviser (nouvelle version) » depuis la lecture seule (ACAL93, T4-X7-016). |
@@ -123,8 +129,8 @@ retiré plus un hook ajouté.
 | `cal-devis-avertissements` | devis avertissements et marques manquantes (ACAL95). |
 | `cal-devis-j-ai-lu` | devis « J'ai lu » avant rechargement (ACAL95). |
 | `cal-devis-resync-apercu` | devis : ce que « Resynchroniser le devis » changera, dit avant d'agir (aperçu servi, rien d'écrit ; ACAL1320). |
-| `cal-devis-resync-statut` | devis : la phrase de l'aperçu selon le statut (envoyé ⇒ corrigé sur place, page et PDF du client compris ; ACAL1320). |
-| `cal-devis-resync-confirmer` | devis : « Corriger le devis envoyé » / « Confirmer et resynchroniser » — seul geste qui écrit (ACAL1320). |
+| `cal-devis-resync-statut` | devis : la phrase de l'aperçu selon le statut (envoyé ⇒ une version 2 est créée, le devis envoyé ne change pas ; ACAL1320, lot 69). |
+| `cal-devis-resync-confirmer` | devis : « Créer la version 2 » (devis envoyé) / « Confirmer et resynchroniser » — seul geste qui écrit (ACAL1320). |
 | `cal-devis-resync-annuler` | devis : « Annuler » l'aperçu, rien n'est envoyé (ACAL1320). |
 | `cal-devis-resync-avis` | devis : pourquoi l'aperçu a été relu (409 `apercu_perime`, scène retouchée ; revue du 26/11). |
 | `cal-devis-resync-ferme` | devis : la carte d'aperçu fermée par une retouche de la scène, rien n'a été écrit (revue du 26/11). |
@@ -1118,6 +1124,8 @@ retiré plus un hook ajouté.
 | `cal-docs-attente` | étape Documents : documents en cours de lecture. |
 | `cal-docs-vide` | étape Documents : aucun document servi. |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
+| `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |
+| `cal-docs-provisoire` | étape Documents : la mention « provisoire » servie sur une carte (suffixe = clé du document). |
 | `cal-pret-groupe` | « Prêt à envoyer ? » : groupe de contrôles d’une étape (suffixe = clé de l’étape) ; un groupe sans point à régler est un `<details>` replié « Électrique — 4 bons » (ACAL1725). |
 | `cal-pret-groupes` | « Prêt à envoyer ? » par étape : la liste des groupes (sans hauteur fixe, ACAL1725). |
 | `cal-terrain--aide` | terrain : texte d’aide sous un champ de saisie (suffixe = clé du champ ; `aria-describedby` du champ). |

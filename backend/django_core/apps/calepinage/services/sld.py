@@ -818,7 +818,7 @@ def _batterie_du_document(calepinage, donnees, materiel):
 
     from .chaines import batterie_du_calepinage
     from .devis_retenu import conception_du_calepinage as conception_retenue
-    from .devis_retenu import lecture_de_liste
+    from .devis_retenu import lecture_de_liste, option_retenue
 
     declaree = isinstance((donnees or {}).get('batterie'), dict) and bool(donnees['batterie'])
     option = None
@@ -826,7 +826,7 @@ def _batterie_du_document(calepinage, donnees, materiel):
         # Lecture de LISTE : la version rangée telle quelle, sans relance en file ni
         # péremption — ce dessin ne déclenche jamais de calcul.
         with lecture_de_liste():
-            option = (conception_retenue(calepinage) or {}).get('option_retenue')
+            option, _valeurs = option_retenue(conception_retenue(calepinage))
         if option != 'avec':
             return None, option
     trouvee = batterie_du_calepinage(calepinage, donnees, materiel)
@@ -996,11 +996,22 @@ def cartouche_du_calepinage(calepinage):
     (D-CALX 5). La date est celle de CRÉATION telle qu'elle est stockée,
     jamais une date de rendu : deux impressions du même dossier portent le
     même cartouche.
+
+    Lot 69 — tant que la conception est en recalcul
+    (``equipements.conception_en_recalcul``, la seule source), la référence
+    porte la mention « Provisoire — conception en recalcul » : les chaînes
+    dessinées vont changer sans geste, le schéma ne les présente pas à jour.
     """
+    from .equipements import MENTION_EN_RECALCUL, conception_en_recalcul
+
     cree_le = getattr(calepinage, 'created_at', None)
+    reference = getattr(calepinage, 'titre', '') or ''
+    if conception_en_recalcul(calepinage):
+        reference = ('%s — %s' % (reference, MENTION_EN_RECALCUL)
+                     if reference else MENTION_EN_RECALCUL)
     return {
         'client': _nom_du_client_ou_du_lead(calepinage),
-        'reference': getattr(calepinage, 'titre', '') or '',
+        'reference': reference,
         'date': cree_le.strftime('%d/%m/%Y') if cree_le else '',
     }
 

@@ -1050,13 +1050,14 @@ test('Lot 52: Prêt à envoyer ? avec 15 points — la colonne défile, aucune r
 })
 
 // ACAL1641 — LE GESTE, de bout en bout : en « Déplacer les panneaux », la bulle d'un module SURVOLÉ À LA VRAIE SOURIS
-// (`page.mouse.move`, jamais un événement synthétique) nomme sa chaîne (« chaîne N ») ; le module DÉCÂBLÉ dit « non raccordé ».
+// (`page.mouse.move`, jamais un événement synthétique) nomme sa chaîne (« Chaîne N », en tête de bulle, majuscule initiale) ; le module DÉCÂBLÉ dit « Non raccordé ».
 // Banc posé PAR L'API (calepinage-maquettes.banc.js : un pan de 12 modules, module et onduleur à fiche complète désignés, l'affectation
 // automatique servie) ; UN module est décâblé PAR LE GESTE ÉCRAN (onglet « Affectation des chaînes » : le module sélectionné, les trois
 // numéros vides, « Affecter la sélection », « Enregistrer l'affectation manuelle »). Fond de repli de carte (clé factice, MapTiler 403).
 // La carte ne publie pas la position de ses modules : la souris balaie le toit (projeté par la carte) et lit la bulle à chaque point.
-const CHAINE_N = /chaîne \d+/
-test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « chaîne N » puis « non raccordé » (module décâblé à l’écran)', async ({ page, context }) => {
+const CHAINE_N = /^\s*Chaîne \d+/ // la bulle COMMENCE par la majuscule (lot 69) : « Chaîne 1 », « Non raccordé »
+const NON_RACCORDE = /^\s*Non raccordé/
+test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « Chaîne N » puis « Non raccordé » (module décâblé à l’écran)', async ({ page, context }) => {
   test.setTimeout(600_000)
   const CAL = `${API_DJANGO}/calepinage`
   const T = { timeout: 120_000 }
@@ -1212,12 +1213,12 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
       const texte = await lireBulle()
       if (texte) vus.add(texte.split(' · ')[0])
       if (!raccorde && CHAINE_N.test(texte)) raccorde = await versLieu(x, y)
-      if (!horsChaine && texte.includes('non raccordé')) horsChaine = await versLieu(x, y)
+      if (!horsChaine && NON_RACCORDE.test(texte)) horsChaine = await versLieu(x, y)
     }
   }
   console.log(`[ACAL1641] toit ${JSON.stringify(cadre)} · têtes de bulle lues : ${JSON.stringify([...vus])}`)
-  expect(raccorde, `un module raccordé survolé dit « chaîne N » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
-  expect(horsChaine, `le module décâblé ${cible} survolé dit « non raccordé » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
+  expect(raccorde, `un module raccordé survolé dit « Chaîne N » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
+  expect(horsChaine, `le module décâblé ${cible} survolé dit « Non raccordé » (têtes lues : ${[...vus].join(' | ')})`).not.toBeNull()
 
   // 5) Le geste lu : survol du module raccordé, puis du module hors chaîne, une fois la caméra posée
   //    (les lieux relevés sont reprojetés sur le cadrage du moment).
@@ -1230,7 +1231,7 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   await expect(bulle).toContainText(CHAINE_N)
   await page.mouse.move(pointHorsChaine.x, pointHorsChaine.y)
   await expect(bulle).toBeVisible()
-  await expect(bulle).toContainText('non raccordé')
+  await expect(bulle).toContainText(NON_RACCORDE)
   await expect(bulle).not.toContainText(CHAINE_N)
 })
 

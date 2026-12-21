@@ -107,7 +107,7 @@ export default function BuilderToit({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mr-1">Obstacles</span>
               <button type="button" id="rp9-obstacle" className={chipClass}>Ajouter un obstacle (cheminée…)</button>
-              <button type="button" id="rp9-obstacle-clear" className={chipClass}>Tout effacer</button>
+              <button type="button" id="rp9-obstacle-clear" className={chipClass}>Effacer les obstacles de ce pan</button>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
               Marquez les obstacles (climatiseur, cheminée, lanterneau, citerne…) — on

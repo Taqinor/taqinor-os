@@ -274,7 +274,7 @@ LIBELLES = {
                          'en': 'Inter-annual variability'},
     'prod_quantiles_annuels': {
         'fr': "Les valeurs P50, P75 et P90 ci-dessus sont des quantiles "
-              "ANNUELS : elles décrivent la variabilité d'une année "
+              "annuels : elles décrivent la variabilité d'une année "
               "d'exploitation, pas une garantie sur la durée de vie de "
               "l'installation.",
         'en': 'The P50, P75 and P90 values above are ANNUAL quantiles: they '
@@ -462,6 +462,16 @@ for _code, _fr, _en in (
         ('pmp_point_hmt', 'Point de fonctionnement : HMT (m)',
          'Operating point: TDH (m)'),
         ('pmp_variateur', 'Variateur', 'Drive'),
+        # Lot 69 — un point de fonctionnement au-dessus du débit souhaité, une couverture au-dessus de 100 % : ce
+        # que cela veut dire (règle de choix de ``core/pompage/selection.py::selection_pompe``).
+        ('pmp_point_au_dessus',
+         'La pompe retenue est la plus petite pompe compatible dont la courbe atteint au moins le débit '
+         'souhaité à cette HMT : à cette hauteur, elle débite davantage, c’est son point de fonctionnement.',
+         'The selected pump is the smallest compatible pump whose curve reaches at least the '
+         'desired flow at this head: at this head it delivers more, which is its operating point.'),
+        ('pmp_couverture_au_dessus',
+         'Une couverture au-dessus de 100 % veut dire que le volume calculé du mois dépasse le besoin déclaré.',
+         "A coverage above 100% means the month's calculated volume exceeds the declared demand."),
         ('pmp_volumes_absents', 'Volumes mensuels : non calculés.',
          'Monthly volumes: not calculated.'),
         ('pmp_volumes_non_calcules', 'Volumes mensuels : non calculés — %s.',
@@ -555,11 +565,11 @@ for _code, _fr, _en in (
         ('val_ecart_mensuel', 'Écart mensuel contre PVcalc (%)',
          'Monthly difference vs PVcalc (%)'),
         ('val_informatif',
-         "Ces écarts sont INFORMATIFS : ils mesurent la distance entre notre "
+         "Ces écarts sont informatifs : ils mesurent la distance entre notre "
          "chaîne de calcul et un outil de référence sur des sites types, ils "
          "ne garantissent pas la production d'une installation donnée. "
          "Aucune validation indépendante n'est revendiquée.",
-         'These differences are INFORMATIVE: they measure the distance '
+         'These differences are informative: they measure the distance '
          'between our calculation chain and a reference tool on typical '
          'sites, they do not guarantee the output of a given installation. '
          'No independent validation is claimed.'),

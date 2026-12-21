@@ -9,7 +9,7 @@ pan, pertes passées en ``loss``), ``ClientPvgis.serie_horaire`` et
 la production du module a UN producteur, ``services/chaine_pertes.py``, qui
 lit l'irradiance NUE (``serie_irradiance``) et applique chaque poste. Le
 motif « non simulable » de ``GET pertes/`` affirmait encore le contraire
-(« le module passe TOUJOURS à PVGIS la somme explicite de ses postes »).
+(« le module passe toujours à PVGIS la somme explicite de ses postes »).
 
 Ce qui est prouvé ici (AST, sans base, sans réseau) :
 

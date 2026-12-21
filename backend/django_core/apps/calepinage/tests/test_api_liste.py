@@ -1097,6 +1097,88 @@ class PublierDevisTest(BaseAssistantCalepinage):
         self.assertEqual(reponse.data['code'], 'apercu_perime')
         self.assertIn('87', reponse.data['detail'])
 
+    def _v2_creee(self):
+        """Lot 69 (D-ACAL-73) — le devis lié ENVOYÉ et la version 2 que la mise à jour crée."""
+        from apps.ventes.models import Devis
+
+        v1 = self._lier('envoye')
+        v2 = Devis.objects.create(company=self.company, lead=self.lead, client=self.client_a,
+                                  reference='DEV-CALA7-v2')
+        creee = {'id': v2.pk, 'reference': v2.reference, 'version': 2,
+                 'remplace': {'id': v1.pk, 'reference': v1.reference},
+                 'message': f'Ce devis avait déjà été envoyé : la version 2 ({v2.reference}) a été créée.'}
+        return v1, v2, creee
+
+    def test_lot69_devis_envoye_publier_rend_la_version_2(self):
+        """Lot 69 — devis lié ENVOYÉ : la publication rend la version créée (celle que le calepinage
+        porte désormais) et sa ``version_creee`` ; plus jamais ``corrige_apres_envoi``."""
+        from unittest import mock
+
+        from apps.calepinage.services import assistant as service
+        from apps.calepinage.services import devis as service_devis
+
+        v1, v2, creee = self._v2_creee()
+
+        def resynchroniser(calepinage, user=None, **options):
+            self.assertIs(options.get('version_annoncee'), True)  # l'aperçu de la publication annonce la version
+            calepinage.devis_id = v2.pk  # ce que fait le pont devis quand il crée la version 2
+            return {'inchange': False, 'version_creee': creee, 'avertissements': []}
+
+        with mock.patch.object(service_devis, 'resynchroniser_devis', side_effect=resynchroniser):
+            geste, devis, details = service._publier(Calepinage.objects.get(pk=self.cal.pk), self.user)
+        self.assertEqual((geste, devis.pk, details['version_creee']), ('resynchronise', v2.pk, creee))
+        with mock.patch.object(service, '_refuser_avant_publication', return_value=v1), \
+                mock.patch.object(service, '_publier', return_value=(geste, devis, details)), \
+                mock.patch.object(service, '_total_ttc',
+                                  side_effect=[service._montant('84500.00'), service._montant('86900.00')]), \
+                mock.patch.object(service_devis, '_poser_affiche'):
+            reponse = service.publier(self.cal, user=self.user, ancien_vu='84500.00',
+                                      nouveau_vu='86900.00', devis_vu=v1.pk)
+        self.assertEqual(set(reponse), set(echantillon('calepinage_assistant_publier_devis.json')))
+        self.assertEqual((reponse['devis'], reponse['reference'], reponse['version_creee']),
+                         (v2.pk, 'DEV-CALA7-v2', creee))
+        self.assertNotIn('corrige_apres_envoi', reponse)
+
+    def test_lot69_devis_envoye_l_apercu_annonce_la_version_2(self):
+        """Lot 69 — l'aperçu d'un devis lié ENVOYÉ annonce la version 2 et nomme le devis envoyé
+        qu'elle remplace (la référence de la version 2 n'existe qu'à la publication)."""
+        from unittest import mock
+
+        from apps.calepinage.services import assistant as service
+
+        v1, v2, creee = self._v2_creee()
+        details = {'inchange': False, 'version_creee': creee, 'deduplique': False, 'avertissements': [],
+                   'marques_manquantes': [], 'electrique': {}}
+        with mock.patch.object(service, '_refuser_avant_publication', return_value=v1), \
+                mock.patch.object(service, '_publier', return_value=('resynchronise', v2, details)):
+            apercu = service.apercu_publication(self.cal, user=self.user)
+        self.assertEqual(sorted(apercu), sorted(echantillon('calepinage_assistant_publier_apercu.json')))
+        self.assertEqual(apercu['version_creee'], {
+            'version': 2, 'remplace': {'id': v1.pk, 'reference': 'DEV-CALA7-envoye'},
+            'message': 'Ce devis a déjà été envoyé : la publication créera la version 2, '
+                       'le devis envoyé DEV-CALA7-envoye ne change pas.'})
+        self.assertEqual(apercu['devis']['reference'], 'DEV-CALA7-envoye')
+
+    def test_lot69_apercu_version_2_sans_droit_de_lecture_des_devis_sans_reference(self):
+        """D-ACAL-106 — un utilisateur qui ne lit pas les devis voit la version annoncée, mais ni la
+        référence ni l'identifiant du devis envoyé (même règle que ``version_creee`` du serveur)."""
+        from unittest import mock
+
+        from apps.calepinage.services import assistant as service
+        from apps.calepinage.services import devis as service_devis
+
+        v1, v2, creee = self._v2_creee()
+        details = {'inchange': False, 'version_creee': creee, 'deduplique': False, 'avertissements': [],
+                   'marques_manquantes': [], 'electrique': {}}
+        with mock.patch.object(service, '_refuser_avant_publication', return_value=v1), \
+                mock.patch.object(service, '_publier', return_value=('resynchronise', v2, details)), \
+                mock.patch.object(service_devis, 'lit_les_devis', return_value=False):
+            apercu = service.apercu_publication(self.cal, user=self.user)
+        annonce = apercu['version_creee']
+        self.assertEqual(set(annonce), {'version', 'message'})
+        self.assertEqual(annonce['version'], 2)
+        self.assertNotIn('DEV-CALA7-envoye', annonce['message'])
+
     def test_lead_sans_facture_apercu_annonce_puis_publication_confirmee(self):
         """Critique 22/11 (D6, ACAL922) — lead sans facture ni taille : l'aperçu
         rend 200 avec la question (plus de 409) ; publier sans la confirmation
@@ -1533,3 +1615,73 @@ class ManifesteEtPermissionsTest(SimpleTestCase):
                                                   'contenance/', 'preparer/', 'publier-devis/'))]
         self.assertEqual(len(neuves), 7)
         self.assertEqual(len(CONTRATS_ASSISTANT), 7)
+
+
+class EtapeCommercialeListeTest(BaseApiCalepinage):
+    """Lot 69 (maquette Liste v2) — ``?etape_commerciale=`` filtre RÉELLEMENT, la clé
+    est servie sur chaque ligne et les effectifs suivent la même règle."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.ventes.models import Devis
+
+        def devis(ref, statut):
+            return Devis.objects.create(
+                company=self.company, client=self.client_a, lead=self.lead,
+                reference=ref, statut=statut)
+
+        def fait(titre, **extra):
+            return Calepinage.objects.create(
+                company=self.company, lead_id=self.lead.pk, titre=titre, **extra)
+
+        self.brouillon = fait('Brouillon simple')
+        self.signe = fait('Signé', devis=devis('DEV-202612-6901', 'accepte'))
+        self.envoye = fait('Envoyé', devis=devis('DEV-202612-6902', 'envoye'))
+        self.devis_brouillon = fait('Devis encore brouillon',
+                                    devis=devis('DEV-202612-6903', 'brouillon'))
+        self.pret = fait('Prêt', layout_hash='b' * 64)
+        Calepinage.objects.filter(pk=self.pret.pk).update(
+            dernier_verdict={'a_regler': 2, 'bloquants': 0, 'empreinte': 'b' * 64})
+        self.bloque = fait('Bloquant', layout_hash='c' * 64)
+        Calepinage.objects.filter(pk=self.bloque.pk).update(
+            dernier_verdict={'a_regler': 0, 'bloquants': 1, 'empreinte': 'c' * 64})
+        self.perime = fait('Verdict périmé', layout_hash='d' * 64)
+        Calepinage.objects.filter(pk=self.perime.pk).update(
+            dernier_verdict={'a_regler': 0, 'bloquants': 0, 'empreinte': 'x' * 64})
+        self.etranger = Calepinage.objects.create(
+            company=self.autre, lead_id=999, titre='Chez la voisine')
+
+    def _titres(self, **params):
+        reponse = self.api.get(URL, params)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return {ligne['titre'] for ligne in self._lignes(reponse)}
+
+    def test_chaque_etape_filtre_vraiment(self):
+        self.assertEqual(self._titres(etape_commerciale='signe'), {'Signé'})
+        self.assertEqual(self._titres(etape_commerciale='devis_envoye'), {'Envoyé'})
+        self.assertEqual(self._titres(etape_commerciale='pret_a_envoyer'), {'Prêt'})
+        self.assertEqual(
+            self._titres(etape_commerciale='brouillon'),
+            {'Brouillon simple', 'Devis encore brouillon', 'Bloquant', 'Verdict périmé'})
+
+    def test_la_cle_est_servie_sur_chaque_ligne_comme_le_filtre(self):
+        reponse = self.api.get(URL)
+        etapes = {ligne['titre']: ligne['etape_commerciale'] for ligne in self._lignes(reponse)}
+        self.assertEqual(etapes, {
+            'Brouillon simple': 'brouillon', 'Signé': 'signe', 'Envoyé': 'devis_envoye',
+            'Devis encore brouillon': 'brouillon', 'Prêt': 'pret_a_envoyer',
+            'Bloquant': 'brouillon', 'Verdict périmé': 'brouillon'})
+
+    def test_etape_inconnue_refusee_400_en_nommant_le_champ(self):
+        reponse = self.api.get(URL, {'etape_commerciale': 'livre'})
+        self.assertEqual(reponse.status_code, 400)
+        self.assertIn('etape_commerciale', reponse.data)
+
+    def test_les_effectifs_ignorent_le_filtre_d_etape_et_la_societe_voisine(self):
+        reponse = self.api.get(URL, {'etape_commerciale': 'signe'})
+        self.assertEqual(reponse.data['compteurs_etape'], {
+            'tous': 7, 'brouillon': 4, 'pret_a_envoyer': 1, 'devis_envoye': 1, 'signe': 1})
+
+    def test_l_ancien_filtre_de_statut_repond_toujours(self):
+        self.assertEqual(len(self._titres(statut='brouillon')), 7)
+        self.assertEqual(self._titres(statut='valide'), set())

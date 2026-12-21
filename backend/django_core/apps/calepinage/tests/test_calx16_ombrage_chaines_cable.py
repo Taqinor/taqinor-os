@@ -115,7 +115,7 @@ class AccesPresentTest(SimpleTestCase):
         bloc = _servi(self.LAYOUT)['electrique'][CLE_CHAINE_FAIBLE]
 
         self.assertEqual(bloc['methode'], METHODE_CHAINE_FAIBLE)
-        self.assertIn('CÂBLAGE', bloc['methode'])
+        self.assertIn('signal de câblage', bloc['methode'])
         self.assertTrue(bloc['reference'])
 
     def test_les_cles_sont_celles_du_contrat_partage(self):
@@ -169,7 +169,7 @@ class AccesAbsentTest(SimpleTestCase):
 
 
 class ChaineReelleTest(SimpleTestCase):
-    """La chaîne désignée est une chaîne RÉELLEMENT dimensionnée."""
+    """La chaîne désignée est une chaîne réellement dimensionnée."""
 
     LAYOUT = _layout(acces_a=[0.98] * 6, acces_b=[0.97, 0.62] + [0.96] * 4)
 

@@ -184,7 +184,7 @@ class LeKitVientDuDocumentOuDuProduitJamaisDAilleurs(SimpleTestCase):
         with self.assertRaises(TraductionRefusee) as refus:
             entree_depuis_layout(document)
         self.assertEqual(refus.exception.champ, 'panelLengthM')
-        self.assertIn('COTES', str(refus.exception))
+        self.assertIn('les cotes du panneau', str(refus.exception))
 
     def test_sans_puissance_le_document_est_refuse_en_nommant_le_champ(self):
         document = _document_or()

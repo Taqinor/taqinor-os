@@ -87,7 +87,7 @@ def _ajout(brut, rang):
     if not motif:
         raise DecisionInvalide(
             "Organe ajouté sans motif : un organe posé hors règle doit dire "
-            "POURQUOI (il sera marqué « %s », jamais comme une exigence "
+            "pourquoi (il sera marqué « %s », jamais comme une exigence "
             "normative)." % MENTION_SOCIETE,
             champ='protections.ajouts.motif')
     try:
@@ -123,7 +123,7 @@ def _ecarts(decisions):
         motif = (brut.get('motif') or '').strip()
         if not repere:
             raise DecisionInvalide(
-                "Organe écarté sans repère : indiquez LEQUEL est écarté.",
+                "Organe écarté sans repère : indiquez lequel est écarté.",
                 champ='protections.ecartes.repere')
         if not motif:
             raise DecisionInvalide(

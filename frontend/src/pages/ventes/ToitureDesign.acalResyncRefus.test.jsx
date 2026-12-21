@@ -136,9 +136,9 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
-  // D-ACAL-73 — devis ENVOYÉ : l'écran DIT avant d'agir que le devis reçu par le client sera corrigé, puis
-  // seulement « Corriger le devis envoyé » écrit (sync-devis).
-  it('ACAL1320 — devis envoyé : l’aperçu dit la correction avant d’agir, sync-devis seulement à la confirmation', async () => {
+  // D-ACAL-73 (lot 69) — devis ENVOYÉ : l'écran DIT avant d'agir qu'une version 2 sera créée et que le devis
+  // envoyé ne change pas, puis seulement « Créer la version 2 » écrit (sync-devis).
+  it('ACAL1320 — devis envoyé : l’aperçu annonce la version 2 avant d’agir, sync-devis seulement à la confirmation', async () => {
     calepinageApi.calepinages.apercuResync.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_apercu_resync'))
     calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
@@ -148,7 +148,8 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     await waitFor(() => expect(bouton).toBeEnabled())
     await userEvent.click(bouton)
     expect(await screen.findByTestId('cal-devis-resync-statut')).toHaveTextContent(
-      'Ce devis a déjà été envoyé au client : il sera corrigé sur place.')
+      'Ce devis a déjà été envoyé : la mise à jour crée une version 2, le devis envoyé ne change pas.')
+    expect(screen.getByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer la version 2')
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('cal-devis-resync-confirmer'))
     await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
@@ -185,5 +186,49 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     expect(await screen.findByTestId('cal-sync-derogation-reservee'))
       .toHaveTextContent('Dérogation réservée aux approbateurs')
     expect(screen.queryByTestId('cal-sync-passer-outre')).not.toBeInTheDocument()
+  })
+
+  // Lot 69 (fondateur 21/12/2026, D-ACAL-73) — le devis lié est devenu ENVOYÉ depuis la lecture du contexte : le serveur
+  // n'écrit rien et annonce la version 2 (409 `version_a_confirmer`). L'écran l'annonce, il n'affiche pas une erreur.
+  describe('409 version_a_confirmer — la version 2 se dit avant de se créer', () => {
+    const SYNC = exempleContrat('calepinage', 'calepinage_publication', 'sync_devis')
+    const A_CONFIRMER = { response: { status: 409, data: SYNC.exemple_409_version_a_confirmer } }
+    const APERCU = exempleContrat('calepinage', 'calepinage_apercu_resync')
+
+    const annoncer = async () => {
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU })
+      await enregistrer()
+      return screen.findByTestId('cal-devis-resync-apercu')
+    }
+
+    it('l’annonce paraît avec « Créer la version 2 », aucune erreur ni conflit, rien confirmé', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValue(A_CONFIRMER)
+      await annoncer()
+      expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent('le devis envoyé ne change pas')
+      expect(screen.getByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer la version 2')
+      expect(screen.queryByTestId('cal-erreur-enregistrement')).toBeNull()
+      expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1)
+      expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+    })
+
+    it('« Créer la version 2 » renvoie le jeton de l’aperçu, puis affiche la référence et le lien de la version 2', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+        .mockResolvedValueOnce({ data: SYNC.exemple_version_creee })
+      await annoncer()
+      await userEvent.click(screen.getByTestId('cal-devis-resync-confirmer'))
+      const lien = await screen.findByTestId('cal-devis-version-creee')
+      expect(calepinageApi.calepinages.syncDevis).toHaveBeenLastCalledWith(
+        CAL, { apercu_confirme: true, jeton_apercu: APERCU.jeton }, expect.anything())
+      expect(lien).toHaveTextContent(SYNC.exemple_version_creee.version_creee.reference)
+      expect(lien).toHaveAttribute('href', `/ventes/devis/${SYNC.exemple_version_creee.version_creee.id}`)
+    })
+
+    it('« Annuler » : l’annonce se ferme, aucune confirmation n’est envoyée', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValue(A_CONFIRMER)
+      await annoncer()
+      await userEvent.click(screen.getByTestId('cal-devis-resync-annuler'))
+      expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
+      expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+    })
   })
 })

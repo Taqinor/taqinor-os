@@ -379,7 +379,8 @@ def annoter_titre_tri(lignes):
 def appliquer_filtres_liste(lignes, *, lead_id=None, client_id=None,
                             statut=None, depuis=None, q=None,
                             inclure_archives=False, company=None,
-                            user=None, inclure_exemples=False):
+                            user=None, inclure_exemples=False,
+                            etape_commerciale=None):
     """CAL16 — LES filtres de la liste, écrits UNE fois.
 
     Le viewset (``views/calepinages.py``) et ce sélecteur servent la même
@@ -411,6 +412,9 @@ def appliquer_filtres_liste(lignes, *, lead_id=None, client_id=None,
         from .services.approbation import annoter_statut_derive
 
         lignes = annoter_statut_derive(lignes).filter(statut_derive=statut)
+    if etape_commerciale:
+        lignes = annoter_etape_commerciale(lignes).filter(
+            etape_commerciale=etape_commerciale)
     if depuis:
         lignes = lignes.filter(created_at__gte=depuis)
     terme = (q or '').strip()
@@ -423,6 +427,68 @@ def appliquer_filtres_liste(lignes, *, lead_id=None, client_id=None,
     if not inclure_exemples:
         lignes = lignes.filter(exemple=False)
     return lignes.order_by('-created_at', '-id')
+
+
+#: Lot 69 (maquette Liste v2) — les étapes commerciales, dans l'ordre des pastilles.
+ETAPES_COMMERCIALES = ('brouillon', 'pret_a_envoyer', 'devis_envoye', 'signe')
+
+
+def annoter_etape_commerciale(lignes):
+    """Annote ``etape_commerciale`` en SQL, sans état nouveau ni calcul par ligne.
+
+    ``signe`` = devis lié accepté ; ``devis_envoye`` = devis lié envoyé ;
+    ``pret_a_envoyer`` = dernier verdict « Prêt à envoyer ? » RANGÉ
+    (``dernier_verdict``) sans point bloquant et d'empreinte égale à celle du
+    document (le contrôle n'est jamais lancé pour la liste) ; ``brouillon`` = le
+    reste. Le devis se lit par la FK ``devis`` (jointure, une requête), la
+    société est celle du queryset de départ.
+    """
+    from django.db.models import CharField, F, Q, Value, When, Case
+    from django.db.models.fields.json import KeyTextTransform
+
+    if 'etape_commerciale' in lignes.query.annotations:
+        return lignes
+    return (lignes
+            .annotate(_verdict_empreinte=KeyTextTransform('empreinte', 'dernier_verdict'))
+            .annotate(etape_commerciale=Case(
+                When(devis__statut='accepte', then=Value('signe')),
+                When(devis__statut='envoye', then=Value('devis_envoye')),
+                When(Q(dernier_verdict__bloquants=0)
+                     & Q(_verdict_empreinte=F('layout_hash'))
+                     & ~Q(_verdict_empreinte=''),
+                     then=Value('pret_a_envoyer')),
+                default=Value('brouillon'),
+                output_field=CharField())))
+
+
+def etape_commerciale_de(calepinage):
+    """La même règle que :func:`annoter_etape_commerciale`, lue sur la ligne déjà
+    chargée (``select_related('devis')`` : zéro requête de plus)."""
+    devis = getattr(calepinage, 'devis', None)
+    statut_devis = getattr(devis, 'statut', None)
+    if statut_devis == 'accepte':
+        return 'signe'
+    if statut_devis == 'envoye':
+        return 'devis_envoye'
+    verdict = getattr(calepinage, 'dernier_verdict', None)
+    if (isinstance(verdict, dict) and verdict.get('bloquants') == 0
+            and verdict.get('empreinte')
+            and verdict.get('empreinte') == (calepinage.layout_hash or '')):
+        return 'pret_a_envoyer'
+    return 'brouillon'
+
+
+def compteurs_etape(lignes):
+    """Effectifs par étape commerciale de ``lignes`` (déjà bornées société, vue et
+    filtres, sans le filtre d'étape) en UNE requête groupée."""
+    from django.db.models import Count
+
+    groupes = (annoter_etape_commerciale(lignes).order_by()
+               .values('etape_commerciale').annotate(n=Count('id')))
+    comptes = {etape: 0 for etape in ETAPES_COMMERCIALES}
+    for groupe in groupes:
+        comptes[groupe['etape_commerciale']] = groupe['n']
+    return {'tous': sum(comptes.values()), **comptes}
 
 
 #: ACAL118 — LE prédicat « actif » (non archivé), lu sur le MODÈLE

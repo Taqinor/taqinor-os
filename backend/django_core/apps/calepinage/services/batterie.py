@@ -220,7 +220,7 @@ def specs_batterie(produit_batterie, *, produit_onduleur=None, nb_packs=1):
             utile = nominal * dod / 100.0
             source_utile = grandeurs['dod_pct']['source']
             avertissements.append(
-                'Capacité UTILE déduite de la capacité nominale et de la '
+                'Capacité utile déduite de la capacité nominale et de la '
                 f'profondeur de décharge ({grandeurs["dod_pct"]["source"]}).')
 
     borne_charge = None
@@ -244,7 +244,7 @@ def specs_batterie(produit_batterie, *, produit_onduleur=None, nb_packs=1):
                                               borne_decharge)
     if bornee_charge or bornee_decharge:
         avertissements.append(
-            'La puissance publiée est BORNÉE par le port batterie de '
+            'La puissance publiée est bornée par le port batterie de '
             'l’onduleur : ajouter des packs n’augmente plus la puissance.')
 
     return {
@@ -576,9 +576,9 @@ TRANCHE_CHARGE = 'creuse'
 TRANCHE_DECHARGE = 'pointe'
 
 MOTIF_TOU_ABSENTE = (
-    'La stratégie « heures du tarif » lit la grille horaire SAISIE par la '
+    'La stratégie « heures du tarif » lit la grille horaire saisie par la '
     'société (Paramètres → Tarification & ROI, tranches horaires) : '
-    'aucune grille n’est saisie, la stratégie est donc REFUSÉE.'
+    'aucune grille n’est saisie, la stratégie est donc refusée.'
     ' Aucune grille n’est supposée — ni celle de référence du dépôt, '
     'ni une autre.')
 
@@ -624,7 +624,7 @@ def _grille_tou(tou_heures):
             f'libellés]}} (reçu : {tou_heures!r}).', champ=CHAMP_TOU_HEURES)
     if TRANCHE_DECHARGE not in libelles:
         raise StrategieInvalide(
-            'La grille horaire saisie ne porte AUCUNE heure de pointe : la '
+            'La grille horaire saisie ne porte aucune heure de pointe : la '
             'stratégie « heures du tarif » décharge sur les heures de pointe, '
             'elle n’a donc rien à faire.', champ=CHAMP_TOU_HEURES)
     return grille
@@ -685,8 +685,8 @@ def _plafond_valide(plafond_kw, justification, pas):
 
     if plafond_kw in (None, ''):
         raise StrategieInvalide(
-            'La stratégie « plafond d’injection » stocke le surplus AU-DESSUS '
-            'du plafond d’injection SAISI au raccordement (avec sa '
+            'La stratégie « plafond d’injection » stocke le surplus au-dessus '
+            'du plafond d’injection saisi au raccordement (avec sa '
             'justification) : aucun plafond n’est saisi.', champ=CHAMP_PLAFOND)
     try:
         bloc = plafond_injection([], plafond_kw=plafond_kw,
@@ -838,7 +838,7 @@ def simuler_batterie(charge_horaire, production_horaire, *, strategie,
     production = _serie(production_horaire, champ='production')
     if not charge or not production:
         raise StrategieInvalide(
-            'La simulation de batterie exige les DEUX courbes horaires '
+            'La simulation de batterie exige les deux courbes horaires '
             '(consommation et production) : sans elles, aucun dispatch n’est '
             'calculable.', champ='production')
     if len(charge) != len(production):
@@ -852,7 +852,7 @@ def simuler_batterie(charge_horaire, production_horaire, *, strategie,
     p_decharge = _nombre(puissance_decharge_kw)
     if capacite is None or capacite <= 0:
         raise StrategieInvalide(
-            'La capacité UTILE de la batterie est inconnue : elle se lit sur '
+            'La capacité utile de la batterie est inconnue : elle se lit sur '
             'la fiche (CAL153), elle ne se suppose pas.',
             champ='capacite_utile_kwh')
     if p_charge is None or p_decharge is None:
@@ -873,7 +873,7 @@ def simuler_batterie(charge_horaire, production_horaire, *, strategie,
     seuil = _nombre(seuil_effacement_kw)
     if strategie == 'peak_shaving' and (seuil is None or seuil < 0):
         raise StrategieInvalide(
-            "L'effacement de pointe exige un seuil SAISI (kW) : aucun seuil "
+            "L'effacement de pointe exige un seuil saisi (kW) : aucun seuil "
             'n’est deviné, et ce module ne connaît aucun tarif.',
             champ='seuil_effacement_kw')
     fenetres_charge = []
@@ -899,7 +899,7 @@ def simuler_batterie(charge_horaire, production_horaire, *, strategie,
         reserve = _nombre(reserve_backup_kwh)
     if strategie == 'backup' and (reserve is None or reserve < 0):
         raise StrategieInvalide(
-            'La stratégie de secours exige une réserve SAISIE (kWh) — ou les '
+            'La stratégie de secours exige une réserve saisie (kWh) — ou les '
             'appareils secourus dont elle se déduit : la part du parc qu’on '
             'refuse d’entamer pour tenir une coupure.',
             champ='reserve_backup_kwh')
@@ -1088,20 +1088,20 @@ def simuler_batterie(charge_horaire, production_horaire, *, strategie,
     objectif = {
         'autoconso': 'Maximiser l’énergie autoconsommée (stocker le surplus '
                      'du jour pour le restituer le soir).',
-        'peak_shaving': 'Effacer le soutirage au-dessus du seuil SAISI de '
+        'peak_shaving': 'Effacer le soutirage au-dessus du seuil saisi de '
                         f'{_fr(seuil)} kW.',
-        'backup': 'Tenir une coupure : la réserve SAISIE de '
+        'backup': 'Tenir une coupure : la réserve saisie de '
                   f'{_fr(reserve)} kWh n’est jamais entamée en fonctionnement '
                   'normal.',
-        'decalage': 'Décaler la charge et la décharge sur les heures SAISIES '
+        'decalage': 'Décaler la charge et la décharge sur les heures saisies '
                     'par l’utilisateur.',
         'plafond_injection': (
-            'Stocker le surplus AU-DESSUS du plafond d’injection SAISI de '
+            'Stocker le surplus au-dessus du plafond d’injection saisi de '
             f'{_fr(plafond)} kW avant qu’il ne soit écrêté, puis le restituer à la '
             'consommation.'),
         'heures_tarif': (
-            'Charger sur les heures CREUSES et décharger sur les heures de '
-            'POINTE de la grille horaire SAISIE par la société (libellés '
+            'Charger sur les heures creuses et décharger sur les heures de '
+            'pointe de la grille horaire saisie par la société (libellés '
             'd’heures seulement — aucun montant n’entre).'),
     }[strategie]
 
@@ -1236,7 +1236,7 @@ def _groupes_valides(groupes):
         couplage = _texte(groupe.get('couplage')).lower()
         if couplage not in COUPLAGES:
             raise StrategieInvalide(
-                f'Le couplage du groupe n°{rang + 1} doit être DÉCLARÉ : '
+                f'Le couplage du groupe n°{rang + 1} doit être déclaré : '
                 '« ac » (derrière son propre onduleur-chargeur) ou « dc » '
                 '(sur le bus continu d’un onduleur hybride) — reçu : '
                 f'{groupe.get("couplage")!r}. Il ne se devine pas.',
@@ -1244,7 +1244,7 @@ def _groupes_valides(groupes):
         onduleur = _texte(groupe.get('onduleur_ref'))
         if couplage == 'dc' and not onduleur:
             raise StrategieInvalide(
-                f'Le groupe n°{rang + 1} est couplé côté CONTINU : il vit sur '
+                f'Le groupe n°{rang + 1} est couplé côté continu : il vit sur '
                 'le bus DC d’un onduleur hybride, qu’il faut nommer '
                 '(référence de l’onduleur affecté).',
                 champ=f'groupes[{rang}].onduleur_ref')
@@ -1666,7 +1666,7 @@ MOTIVATIONS = {
         'strategie': 'peak_shaving',
         'critere': (
             'Pointe de soutirage après effacement (kW), la batterie ne '
-            'servant que le soutirage au-dessus du seuil SAISI de {seuil} kW. '
+            'servant que le soutirage au-dessus du seuil saisi de {seuil} kW. '
             'Classement de la plus basse à la plus haute ; à égalité, la '
             'plus petite capacité d’abord.'),
     },
@@ -1697,7 +1697,7 @@ def _candidate_saisie(brute, rang, communs):
         if capacite is None or capacite <= 0:
             raise StrategieInvalide(
                 f'La capacité candidate n°{rang + 1} ne publie pas de '
-                'capacité UTILE lisible : elle se lit sur la fiche, elle ne '
+                'capacité utile lisible : elle se lit sur la fiche, elle ne '
                 'se suppose pas.', champ=f'{champ}.capacite_utile_kwh')
         candidate = dict(communs)
         for cle in ('puissance_charge_kw', 'puissance_decharge_kw',
@@ -1714,7 +1714,7 @@ def _candidate_saisie(brute, rang, communs):
     if capacite is None or capacite <= 0:
         raise StrategieInvalide(
             f'La capacité candidate n°{rang + 1} est illisible (reçu : '
-            f'{brute!r}) : une capacité SAISIE est un nombre de kWh utiles '
+            f'{brute!r}) : une capacité saisie est un nombre de kWh utiles '
             'strictement positif.', champ=champ)
     return dict(communs, libelle=f'{_fr(capacite)} kWh', source='saisie',
                 capacite_utile_kwh=capacite)
@@ -1782,7 +1782,7 @@ def capacites_candidates(charge_horaire, production_horaire, *, motivation,
     production = _serie(production_horaire, champ='production')
     if not charge or not production:
         raise StrategieInvalide(
-            'La comparaison de capacités exige les DEUX courbes horaires '
+            'La comparaison de capacités exige les deux courbes horaires '
             '(consommation et production).', champ='production')
     if len(charge) != len(production):
         raise StrategieInvalide(
@@ -1797,7 +1797,7 @@ def capacites_candidates(charge_horaire, production_horaire, *, motivation,
         if seuil is None or seuil < 0:
             raise StrategieInvalide(
                 'Classer des capacités par la pointe exige un seuil '
-                'd’effacement SAISI (kW) : aucun seuil n’est deviné.',
+                'd’effacement saisi (kW) : aucun seuil n’est deviné.',
                 champ='seuil_effacement_kw')
         critere = critere.format(seuil=_fr(seuil))
 
@@ -1838,7 +1838,7 @@ def capacites_candidates(charge_horaire, production_horaire, *, motivation,
                 # Lot 42 (R42-3) — la capacité dite par son rang dans la liste, jamais un nom de champ.
                 f'{refus.motif} (capacité n° {rang + 1} de la liste).')
             avertissements.append(
-                f'« {candidate["libelle"]} » est ÉCARTÉE du classement : '
+                f'« {candidate["libelle"]} » est écartée du classement : '
                 f'{refus.motif}')
             lignes.append(ligne)
             continue
@@ -1925,7 +1925,7 @@ REFERENCE_VIEILLISSEMENT = (
     'Energy-Storage).')
 
 MENTION_CALENDAIRE = (
-    'Seul le vieillissement PAR CYCLES est publié : le vieillissement '
+    'Seul le vieillissement par cycles est publié : le vieillissement '
     'calendaire n’est pas publié par la fiche, il n’est donc pas supposé.')
 
 
@@ -2014,7 +2014,7 @@ def vieillissement_batterie(cycles_annuels, cycles_fiche, eol_pct_fiche, *,
     if annuels is None or annuels <= 0:
         return _vieillissement_omis(
             'Les cycles annuels de la batterie ne sont pas connus : ils se '
-            'lisent sur le dispatch d’une année ENTIÈRE (énergie restituée ÷ '
+            'lisent sur le dispatch d’une année entière (énergie restituée ÷ '
             'capacité utile). La capacité année par année n’est donc pas '
             'calculée.',
             champ=CHAMP_CYCLES_ANNUELS, **identite)

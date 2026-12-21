@@ -167,6 +167,26 @@ def is_devis_accepte(devis):
     return devis.statut == Devis.Statut.ACCEPTE
 
 
+def devis_et_onduleur_du_moteur(devis_id, company):
+    """Lot 69 (liste des devis touchés par les décisions du 21/12) — LECTURE seule : ``{devis,
+    reference, statut, date_envoi, onduleur_du_moteur}`` du devis ``devis_id`` de ``company``,
+    ``None`` s'il n'existe pas dans cette société. ``onduleur_du_moteur`` = l'onduleur que le
+    moteur du devis donne à la simulation de la pose, lu sur les lignes RANGÉES du devis par LA
+    règle du moteur (``conception.moteur._materiel_des_lignes`` : l'option « avec » d'abord)."""
+    from types import SimpleNamespace
+
+    from .conception.moteur import _materiel_des_lignes
+    from .models import Devis
+
+    devis = Devis.objects.filter(pk=devis_id, company=company).first()
+    if devis is None:
+        return None
+    lignes = list(devis.lignes.select_related('produit').order_by('id'))
+    materiel = _materiel_des_lignes(SimpleNamespace(lignes=lignes), devis)
+    return {'devis': devis.pk, 'reference': devis.reference or '', 'statut': devis.statut,
+            'date_envoi': devis.date_envoi, 'onduleur_du_moteur': materiel.get('onduleur')}
+
+
 def production_attendue_pour_devis(devis_id):
     """YSERV8 — production annuelle attendue (kWh) calculée au devis.
 
@@ -2011,3 +2031,18 @@ def postes_pret_devis_residentiel(company):
     """RSIZ11 — tableau « prêt pour le devis résidentiel » (lecture seule)."""
     from .domain.pret_devis_residentiel import postes_pret_devis_residentiel as f
     return f(company)
+
+
+def tolerance_kwc_calepinage_ratio():
+    """Lot 69 — l'écart de kWc toléré entre le devis et le calepinage (registre de cohérence), lu par
+    la porte selectors : un appelant hors ventes n'importe jamais ``coherence.registre``."""
+    from .coherence.registre import TOLERANCES
+    return TOLERANCES['kwc_calepinage_ratio']
+
+
+def kwc_de_la_resynchro(layout):
+    """Lot 69 (critique, point 7) — ``{avant, vendu}`` : le kWc que la resynchronisation lisait avant
+    ACAL968 (``result`` racine, sinon le toit) et celui des panneaux VENDUS qu'elle lit
+    (``domain.resynchronisation.kwc_vendu_du_layout``). Pure : aucune requête."""
+    from .domain.resynchronisation import kwc_avant_acal968, kwc_vendu_du_layout
+    return {'avant': kwc_avant_acal968(layout), 'vendu': kwc_vendu_du_layout(layout)}

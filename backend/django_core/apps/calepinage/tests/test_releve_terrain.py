@@ -262,7 +262,7 @@ class RefusTest(BaseReleve):
 
     def test_date_manquante_refusee(self):
         erreur = self._refus('releve_le', releve_le=None)
-        self.assertIn('SAISIE', str(erreur))
+        self.assertIn('est saisie', str(erreur))
 
     def test_date_illisible_refusee(self):
         self._refus('releve_le', releve_le='hier matin')

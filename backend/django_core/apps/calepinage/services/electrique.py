@@ -1551,7 +1551,46 @@ def _ecretage_de_la_cascade(cascade):
     return None
 
 
-def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
+def _motif_perimee(simulation, reglages, parties):
+    """CALX70 / ACAL1647 / ACAL447 — la phrase d'une simulation périmée.
+
+    ACAL447 — quand l'en-tête rangé porte l'empreinte de chaque partie
+    (``simulation.parties``) et que ``parties`` (un appelable) rend celles
+    d'aujourd'hui, le motif NOMME les parties qui ont changé (« le plan de pose
+    a changé depuis le calcul du … »). Sinon (simulation rangée avant ACAL447),
+    la phrase d'avant, inchangée.
+    """
+    from .simulation import _reglages_utilises, parties_changees
+
+    date = _date_de_calcul(simulation)
+    suite = ('depuis le calcul '
+             + ('du %s' % date if date
+                else "précédent, dont la date n'a pas été enregistrée"))
+    rangees = simulation.get('parties')
+    changees = (parties_changees(rangees, parties())
+                if rangees and callable(parties) else [])
+    if changees:
+        noms = (changees[0] if len(changees) == 1
+                else ', '.join(changees[:-1]) + ' et ' + changees[-1])
+        verbe = 'a changé ' if len(changees) == 1 else 'ont changé '
+        return 'simulation périmée : ' + noms + ' ' + verbe + suite
+    # ACAL1647 — la cause DÉMONTRÉE seulement : les réglages société FIGÉS
+    # au calcul (``reglages_utilises``, D-ACAL-8 : sections ``simulation``
+    # et ``electrique_societe``) diffèrent d'aujourd'hui. Rien d'autre
+    # n'est figé (``norme_electrique``, grille horaire, document) : sans
+    # preuve, le motif nomme les deux côtés, jamais une cause devinée.
+    figes = simulation.get('reglages_utilises')
+    par_reglage = (reglages is not None and isinstance(figes, dict)
+                   and figes != _reglages_utilises(reglages))
+    return ('simulation périmée : '
+            + ('un réglage de la société a changé '
+               if par_reglage else
+               'le document ou un réglage de la société a changé ')
+            + suite)
+
+
+def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
+                       parties=None):
     """CALX70 — les blocs de simulation à publier, et leur état de fraîcheur.
 
     Args:
@@ -1587,24 +1626,7 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
                 False, '', None)
 
     if hash_calcule != empreinte:
-        date = _date_de_calcul(simulation)
-        # ACAL1647 — la cause DÉMONTRÉE seulement : les réglages société FIGÉS
-        # au calcul (``reglages_utilises``, D-ACAL-8 : sections ``simulation``
-        # et ``electrique_societe``) diffèrent d'aujourd'hui. Rien d'autre
-        # n'est figé (``norme_electrique``, grille horaire, document) : sans
-        # preuve, le motif nomme les deux côtés, jamais une cause devinée.
-        from .simulation import _reglages_utilises
-
-        figes = simulation.get('reglages_utilises')
-        par_reglage = (reglages is not None and isinstance(figes, dict)
-                       and figes != _reglages_utilises(reglages))
-        motif = ('simulation périmée : '
-                 + ('un réglage de la société a changé depuis le calcul '
-                    if par_reglage else
-                    'le document ou un réglage de la société a changé '
-                    'depuis le calcul ')
-                 + ('du %s' % date if date
-                    else "précédent, dont la date n'a pas été enregistrée"))
+        motif = _motif_perimee(simulation, reglages, parties)
         return ({cle: ([] if cle in BLOCS_LISTE else None)
                  for cle in BLOCS_SIMULATION},
                 True, motif, None)
@@ -1713,7 +1735,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         AffectationInvalide, bloc_electrique, bloc_pose,
         normaliser_affectation_imposee,
     )
-    from .simulation import empreinte_simulation
+    from .simulation import empreinte_et_parties, empreinte_simulation
     from .tensions_chaines import conception_cablee
 
     conception, materiel, donnees, document = conception_du_calepinage(
@@ -1802,7 +1824,12 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     # dossier ; lue ICI parce que le ratio DC/AC en tire son écrêtage.
     porteur_servi = porteur_simulation if porteur_simulation is not None else calepinage
     blocs, perimee, motif, calcule_le = _simulation_servie(
-        porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
+        porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages,
+        # ACAL447 — les parties d'aujourd'hui, calculées SEULEMENT si la simulation rangée
+        # est périmée et porte les siennes : le motif dit alors ce qui a changé.
+        parties=lambda: empreinte_et_parties(
+            calepinage, document=document, donnees=donnees, materiel=materiel,
+            reglages=reglages)[1])
     if not perimee and publication_croisee:
         # R95 n° 2 — l'empreinte de simulation ne compte pas la conception du lead : recalculée
         # après la simulation, elle laissait « Pourquoi ce chiffre ? » nommer l'ANCIENNE version
@@ -2215,7 +2242,7 @@ def bloquants_nommes(conception):
             messages.append(
                 "V_max : chaîne %s (pan « %s ») — Voc à froid %s au-dessus de "
                 "la tension maximale absolue %s de %s : l'onduleur serait "
-                "DÉTRUIT. Retirer des modules de cette chaîne."
+                "détruit. Retirer des modules de cette chaîne."
                 % (chaine.repere, chaine.pan, fr_v(chaine.voc_froid_v),
                    fr_v(onduleur.v_max_abs),
                    onduleur.designation or "l'onduleur retenu"))
@@ -3021,7 +3048,7 @@ def _longueur_chaine_retenue(conception, longueur_devis=None):
     return {
         'longueur': longueur,
         'origine': ORIGINE_LONGUEUR_FICHE,
-        'detail': "longueur CALCULÉE sur les fiches par le noyau de calcul électrique "
+        'detail': "longueur calculée sur les fiches par le noyau de calcul électrique "
                   "(Voc à froid, plage MPPT, démarrage)",
         'longueur_dossier': longueur_devis or None,
         'ecart': ecart,
@@ -3281,7 +3308,7 @@ GRANDEURS_RECOUPEMENT = (
 MOTIF_RATIO_NON_PUBLIE = (
     "ratio module/optimiseur non publié : la fiche « %s » ne renseigne pas "
     "le nombre de modules par optimiseur. La quantité "
-    "d'optimiseurs n'est PAS déduite — aucun 1:1 n'est supposé.")
+    "d'optimiseurs n'est pas déduite — aucun 1:1 n'est supposé.")
 
 MENTION_RATIO_NON_RECOUPE = 'ratio publié par la fiche, non recoupé'
 
@@ -3462,7 +3489,7 @@ def _references_nomenclature(company, correspondances, source):
             alertes.append(
                 "correspondance de nomenclature « %s » : le produit « %s » "
                 "est introuvable dans le catalogue de la société — la ligne "
-                "reste publiée SANS référence (« %s », %s)."
+                "reste publiée sans référence (« %s », %s)."
                 % (clef, identifiant, CLE_CORRESPONDANCES, source))
             continue
         references[str(clef)] = {
@@ -3564,7 +3591,7 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
     if not optimiseur_specs:
         return {
             'regle': REGLE_CHAINE_MODULE,
-            'libelle': "longueur de chaîne fermée par le Voc À FROID du "
+            'libelle': "longueur de chaîne fermée par le Voc à froid du "
                        "module sous la tension maximale absolue de "
                        "l'onduleur",
             'source': 'fiches module et onduleur',
@@ -3597,7 +3624,7 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
                 'code': 'optimiseur_%s' % cle_optimiseur,
                 'libelle': libelle, 'conforme': None, 'bloquant': True,
                 'source': None,
-                'detail': "borne non publiée sur la fiche — contrôle NON "
+                'detail': "borne non publiée sur la fiche — contrôle non "
                           "vérifiable",
                 # CALX214 — un contrôle d'ENTRÉE d'optimiseur compare deux
                 # chiffres de fiche aux conditions STC : aucune température de
@@ -3645,9 +3672,9 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
     verdicts.append({**ligne, **_bloc_temperature(None)})
     return {
         'regle': REGLE_CHAINE_OPTIMISEUR,
-        'libelle': "tension de chaîne RÉGULÉE par l'optimiseur : la borne Voc "
-                   "à froid du MODULE ne ferme plus la chaîne — ce sont les "
-                   "bornes d'ENTRÉE de l'optimiseur qui s'appliquent, module "
+        'libelle': "tension de chaîne régulée par l'optimiseur : la borne Voc "
+                   "à froid du module ne ferme plus la chaîne — ce sont les "
+                   "bornes d'entrée de l'optimiseur qui s'appliquent, module "
                    "par module",
         'source': "fiche « %s » (type optimiseur)" % nom,
         'verdicts_entree': verdicts,
@@ -3655,7 +3682,7 @@ def _regle_de_chaine(module_specs, onduleur_specs, optimiseur_specs=None, *,
             "longueur de chaîne admissible du système à optimiseurs : la "
             "fiche ne publie ni tension de sortie régulée ni nombre maximal "
             "de modules par chaîne — la longueur retenue reste celle du repli "
-            "PRUDENT (fenêtre module/onduleur), aucune borne n'est supposée à "
+            "prudent (fenêtre module/onduleur), aucune borne n'est supposée à "
             "sa place"]) + ([borne_compat] if borne_compat else []),
         'longueur_max_modules': int(modules_max) if fermee else None,
         'longueur_source': (
@@ -3761,7 +3788,7 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
             'conforme': None,
             'bloquant': False,
             'source': 'fiche',
-            'detail': "règle SUBSTITUÉE — %s (%s)" % (regle['libelle'],
+            'detail': "règle substituée — %s (%s)" % (regle['libelle'],
                                                       regle['source']),
             # CALX214 — la règle change, la température de contrôle reste
             # celle du site : les trois clés ne disparaissent jamais.
@@ -4036,7 +4063,7 @@ def _verdict(code, libelle, valeur, borne, sens, *, bloquant, unite,
     borne_publiee = _nombre(borne)
     if borne_publiee is None or borne_publiee <= 0:
         return {'code': code, 'libelle': libelle, 'conforme': None, 'bloquant': bloquant, 'source': None,
-                'detail': "borne non publiée sur la fiche — contrôle NON vérifiable, aucune limite "
+                'detail': "borne non publiée sur la fiche — contrôle non vérifiable, aucune limite "
                           "n'est supposée à sa place", 'raison': None, **temperature}
     conforme = (valeur <= borne_publiee + 1e-9 if sens == 'sous'
                 else valeur >= borne_publiee - 1e-9)
@@ -4044,3 +4071,60 @@ def _verdict(code, libelle, valeur, borne, sens, *, bloquant, unite,
         'code': code, 'libelle': libelle, 'conforme': conforme, 'bloquant': bloquant, 'source': 'fiche',
         **textes_du_verdict(code, valeur, borne_publiee, sens, unite, conforme, grandeur), **temperature,
     }
+
+
+# ── Lot 69 (mémoire de l'onglet Fixation) : UNE publication par inventaire ──
+#
+# L'inventaire des sorties (``views/sorties.py``) lit le résultat publié DEUX
+# fois : la note de calcul (``rapport.resultat_du_rapport``) puis l'indicateur
+# « le DXF porte les chaînes » (``plan_cablage``, ``publication_croisee=False``).
+# Chaque lecture recopie les blocs de simulation et recalcule câbles, sections,
+# bordereau et protections : deux pics de mémoire pour une même réponse.
+# Le cadre ci-dessous sert la seconde lecture depuis la première — le MÊME
+# calcul, sur le MÊME objet, dans la MÊME requête —, sans rien changer au
+# résultat. Hors du cadre, rien n'est retenu : aucun cache de module.
+
+import contextlib as _contextlib  # noqa: E402 — bloc ajouté en fin de module (ancres de lignes)
+import contextvars as _contextvars  # noqa: E402
+import functools as _functools  # noqa: E402
+
+_PUBLICATION_PAR_LECTURE = _contextvars.ContextVar(
+    'calepinage_publication_par_lecture', default=None)
+
+#: Le calcul réel de la publication (patchable par les tests).
+_resultat_calepinage_calcule = resultat_calepinage
+
+
+@_contextlib.contextmanager
+def une_publication_par_lecture():
+    """Le temps du bloc, ``resultat_calepinage(calepinage)`` sans surcharge
+    n'est calculé qu'UNE fois par calepinage ; à la sortie, tout est relâché.
+
+    Une publication croisée (complète) sert aussi une lecture
+    ``publication_croisee=False`` : ``electrique.affectation`` est calculée
+    avant toute lecture croisée, donc identique. L'inverse n'est jamais servi
+    (les clés croisées manqueraient). Un calcul qui lève n'est pas retenu.
+    """
+    memoire = {}
+    jeton = _PUBLICATION_PAR_LECTURE.set(memoire)
+    try:
+        yield
+    finally:
+        _PUBLICATION_PAR_LECTURE.reset(jeton)
+        memoire.clear()
+
+
+@_functools.wraps(_resultat_calepinage_calcule)
+def resultat_calepinage(*args, **options):  # noqa: F811 — enveloppe du calcul ci-dessus
+    memoire = _PUBLICATION_PAR_LECTURE.get()
+    croisee = options.get('publication_croisee', True)
+    surcharges = [v for k, v in options.items() if k != 'publication_croisee']
+    if memoire is None or len(args) != 1 or any(v is not None for v in surcharges):
+        return _resultat_calepinage_calcule(*args, **options)
+    calepinage = args[0]
+    retenu = memoire.get(id(calepinage))
+    if retenu is not None and retenu[0] is calepinage and (retenu[1] or not croisee):
+        return retenu[2]
+    servi = _resultat_calepinage_calcule(*args, **options)
+    memoire[id(calepinage)] = (calepinage, bool(croisee), servi)
+    return servi

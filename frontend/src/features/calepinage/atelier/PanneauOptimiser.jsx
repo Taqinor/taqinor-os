@@ -278,8 +278,8 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
       // Lot 67 (e2-F1) — dire en clair CE qui manque et OÙ le saisir.
       const manque = ceQuiManque(saisie, contourM)
       setMessage(manque
-        ? `L’optimum n’est pas appliqué : pour ${nom}, il manque ${manque}. Renseignez-les dans l’onglet Terrain.`
-        : `L’optimum n’est pas appliqué : les dimensions saisies pour ${nom} ne sont pas lisibles. Corrigez-les dans l’onglet Terrain.`)
+        ? `L’optimum n’est pas appliqué : pour ${nom}, il manque ${manque}. Renseignez-les dans l’étape Toit, onglet Terrain (mode Expert).`
+        : `L’optimum n’est pas appliqué : les dimensions saisies pour ${nom} ne sont pas lisibles. Corrigez-les dans l’étape Toit, onglet Terrain (mode Expert).`)
       return
     }
     const lat = latitudeLisible(builderApi.serializeLayout()?.pin?.lat, detail?.contexte_geographique?.pin?.lat)

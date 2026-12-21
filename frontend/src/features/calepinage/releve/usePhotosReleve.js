@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
-import { compterEnAttente, deposerOuMettreEnFile, genresEnAttente, rejouerFile } from '../fileEnvoiPhotos'
+import { apercusEnAttente, compterEnAttente, deposerOuMettreEnFile, genresEnAttente, rejouerFile } from '../fileEnvoiPhotos'
 import { refusServeur } from '../commun/refusServeur'
 import { dateDuJour } from './releveTelephone'
 
@@ -18,6 +18,27 @@ export default function usePhotosReleve(calepinageId) {
      l'appareil photo, jamais « en attente d'envoi » pour une photo qui n'est plus dans la file. */
   const [genresRefuses, setGenresRefuses] = useState([])
   const enFileRef = useRef([])
+  /* ACAL1836 — la vignette de chaque photo gardée hors ligne : l'image locale (adresse d'objet), jamais une tuile sans image. */
+  const [apercus, setApercus] = useState({})
+  const apercusRef = useRef({})
+  const poserApercu = useCallback((genre, blob) => {
+    if (!blob || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return
+    const avant = apercusRef.current[genre]
+    apercusRef.current = { ...apercusRef.current, [genre]: URL.createObjectURL(blob) }
+    if (avant && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(avant)
+    setApercus(apercusRef.current)
+  }, [])
+  const retirerApercus = useCallback((genres) => {
+    const reste = { ...apercusRef.current }
+    let change = false
+    genres.forEach((g) => {
+      if (reste[g]) { if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(reste[g]); delete reste[g]; change = true }
+    })
+    if (change) { apercusRef.current = reste; setApercus(reste) }
+  }, [])
+  useEffect(() => () => {
+    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') Object.values(apercusRef.current).forEach((u) => URL.revokeObjectURL(u))
+  }, [])
   const [enCours, setEnCours] = useState(null)
   const [message, setMessage] = useState(null)
 
@@ -44,6 +65,7 @@ export default function usePhotosReleve(calepinageId) {
         const restants = r.restantes ? await Promise.resolve(genresEnAttente(calepinageId)).catch(() => enFileRef.current) : []
         const partis = enFileRef.current.filter((g) => !(restants ?? []).includes(g) && !refuses.includes(g))
         enFileRef.current = restants ?? []
+        retirerApercus([...partis, ...refuses])
         setGenresEnvoyes((e) => [...e, ...partis])
         setGenresRefuses((e) => [...new Set([...e, ...refuses])])
         setGenresEnFile(enFileRef.current)
@@ -51,7 +73,7 @@ export default function usePhotosReleve(calepinageId) {
       }
       if (r?.refusees?.length) setMessage(r.refusees[0].message || 'Une photo gardée a été refusée par le serveur.')
     }).catch(() => {})
-  }, [calepinageId, recharger])
+  }, [calepinageId, recharger, retirerApercus])
 
   useEffect(() => {
     if (!calepinageId) return undefined
@@ -64,10 +86,11 @@ export default function usePhotosReleve(calepinageId) {
       enFileRef.current = enFile
       setGenresEnFile(enFile)
     }).catch(() => setMessage('Les photos gardées sur ce téléphone n’ont pas pu être relues.'))
+    Promise.resolve(apercusEnAttente(calepinageId)).then((m) => Object.entries(m ?? {}).forEach(([g, b]) => poserApercu(g, b))).catch(() => {})
     envoyerLaFile()
     window.addEventListener('online', envoyerLaFile)
     return () => window.removeEventListener('online', envoyerLaFile)
-  }, [calepinageId, recharger, envoyerLaFile])
+  }, [calepinageId, recharger, envoyerLaFile, poserApercu])
 
   /** Dépose (ou garde en file) UNE photo du genre donné ; rend l'id créé, sinon `null`. */
   const deposer = async (genre, fichier) => {
@@ -79,6 +102,7 @@ export default function usePhotosReleve(calepinageId) {
       const { enFile, res } = await deposerOuMettreEnFile(calepinageId, fichier, { genre, prise_le: dateDuJour() })
       if (enFile) {
         enFileRef.current = [...enFileRef.current, genre]
+        poserApercu(genre, fichier)
         setGenresEnFile(enFileRef.current)
         setEnAttente(await compterEnAttente(calepinageId))
         return null
@@ -95,5 +119,5 @@ export default function usePhotosReleve(calepinageId) {
     }
   }
 
-  return { photos, enAttente, genresEnFile, genresEnvoyes, genresRefuses, enCours, message, deposer, recharger, envoyer: envoyerLaFile }
+  return { photos, enAttente, apercus, genresEnFile, genresEnvoyes, genresRefuses, enCours, message, deposer, recharger, envoyer: envoyerLaFile }
 }

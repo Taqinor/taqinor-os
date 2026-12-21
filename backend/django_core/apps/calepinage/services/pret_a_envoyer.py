@@ -186,6 +186,15 @@ def _portes(calepinage):
     return [visite, approbation]
 
 
+def _onduleur_propose_par_le_calcul(resolu):
+    """ACAL858 — vrai quand l'onduleur résolu n'est pas explicite (``resoudre_materiel`` › ``provenances``) ;
+    faux sans onduleur (régime micro-onduleurs, ou rien lu) : on ne dit « proposé » que d'un onduleur qui existe."""
+    from .electrique import PROVENANCE_EXPLICITE
+
+    provenance = ((resolu or {}).get('provenances') or {}).get('onduleur')
+    return provenance is not None and provenance != PROVENANCE_EXPLICITE
+
+
 def _pompage(calepinage):
     """Lot 11 — vrai pour un calepinage de POMPAGE (marché agricole) : des
     panneaux, une pompe, un variateur ; ni onduleur ni simulation de production
@@ -718,6 +727,7 @@ def controles_electriques(calepinage):
         return []  # lot 11 — ni onduleur, ni chaînes MPPT : le variateur n'est pas un onduleur
     from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING
     from .devis_retenu import conception_du_devis_lie  # ACAL1954
+    from .equipements import conception_en_recalcul  # lot 69 : la seule source
     from .troncons import troncons_du_calepinage
 
     publication, conception, resolu = _rapport(calepinage)
@@ -740,6 +750,24 @@ def controles_electriques(calepinage):
                                  champ, _DU_ROLE.get(role, '')),
                              cause=' ; '.join(m['libelle'] for m in fiche),
                              geste='Compléter la fiche%s' % _DU_ROLE.get(role, ''),
+                             cible=CIBLE_MATERIEL)
+    elif _onduleur_propose_par_le_calcul(resolu):
+        # ACAL858 — la MÊME parole que l'étape Électrique (``CarteOnduleur`` : « Onduleur à désigner » tant que rien
+        # n'est désigné à la main) : un onduleur qui vient du calcul n'est pas « Désigné ». Information seulement.
+        cause = 'L’onduleur vient du calcul, pas d’un choix de la commerciale.'
+        if conception_en_recalcul(calepinage):
+            cause += ' La conception se recalcule : il peut encore changer.'
+        materiel = _controle('materiel_designe', 'Matériel électrique désigné',
+                             'info', 'Proposé par le calcul', cause=cause,
+                             geste='Désignez-le à l’étape Électrique pour le fixer',
+                             cible=CIBLE_MATERIEL)
+    elif conception_en_recalcul(calepinage):
+        # Lot 69 — la MÊME lecture que le badge « en recalcul » de l'écran (``resultat/`` ›
+        # ``conception.en_recalcul``) : le matériel retenu par la conception peut encore changer.
+        materiel = _controle('materiel_designe', 'Matériel électrique désigné',
+                             'info', 'Désigné, conception en recalcul',
+                             cause=('La conception se recalcule : le matériel '
+                                    'qu’elle retient peut encore changer.'),
                              cible=CIBLE_MATERIEL)
     else:
         materiel = _controle('materiel_designe', 'Matériel électrique désigné',
@@ -1076,12 +1104,12 @@ def controle_kwc_coherent(calepinage):
                          '%s kWc' % fr(annonce, 2), cible=CIBLE_PANNEAUX)
     if surfaces:
         # Un écart du toit OU des surfaces : chaque nombre dit d'où il vient.
-        phrase = ('le document annonce %s kWc au total (toit %s + surfaces de pose %s), '
+        phrase = ('le résumé enregistré du calepinage annonce %s kWc au total (toit %s + surfaces de pose %s), '
                   'la fiche des modules donne %s kWc (toit %s + surfaces de pose %s)'
                   % (fr(annonce, 2), fr(toit_annonce, 2), fr(surfaces, 2),
                      fr(fiche, 2), fr(fiche - surfaces, 2), fr(surfaces, 2)))
     else:
-        phrase = ('le document annonce %s kWc, la fiche des modules donne %s kWc'
+        phrase = ('le résumé enregistré du calepinage annonce %s kWc, la fiche des modules donne %s kWc'
                   % (fr(annonce, 2), fr(fiche, 2)))
     return _controle('kwc_coherent', libelle, 'a_regler', phrase,
                      geste='Enregistrer le calepinage', cible=CIBLE_PANNEAUX)
@@ -1130,7 +1158,8 @@ _MOTIFS_UN_SEUL_CHIFFRE = (
     ('marché non', 'info', '', None),
     ('aucune simulation', 'a_regler', 'Lancer la simulation', CIBLE_PRODUCTION),
     ('aucun calepinage', 'a_regler', 'Lancer la simulation', CIBLE_PRODUCTION),
-    ('incomplet', 'a_regler', 'Renseigner les pertes manquantes', CIBLE_PERTES),
+    # « incompl » : le masculin (« résultat incomplet ») ET le féminin (« simulation incomplète »).
+    ('incompl', 'a_regler', 'Renseigner les pertes manquantes', CIBLE_PERTES),
     ('resynchronis', 'a_regler', 'Resynchroniser le devis', CIBLE_DOCUMENTS),
     ('différentes', 'a_regler', 'Resynchroniser le devis', CIBLE_DOCUMENTS),
 )
@@ -1177,6 +1206,18 @@ def controle_un_seul_chiffre(calepinage):
             'un_seul_chiffre', libelle, 'info',
             'Ce devis garde la production standard de la ville (règles '
             'd’avant le 21/11)', cible=CIBLE_PRODUCTION)
+    if lu['servie'] and lu.get('incomplete'):
+        # D-ACAL-310 — servie MAIS incomplète : la production est une borne haute
+        # tant que les pertes manquent, le vendeur doit le voir avant l'envoi.
+        geste = 'Renseigner les pertes manquantes'
+        pertes = re.search(r'(\d+) pertes?', lu['motif'])
+        if pertes:
+            geste = 'Renseigner les %s pertes manquantes' % pertes.group(1)
+        return _controle(
+            'un_seul_chiffre', libelle, 'a_regler',
+            'Le devis imprimera la production de cette pose, borne haute '
+            'tant que les pertes manquent',
+            cause=lu['motif'], geste=geste, cible=CIBLE_PERTES)
     if lu['servie']:
         return _controle('un_seul_chiffre', libelle, 'ok',
                          'Le devis imprimera la production de cette pose',
@@ -1259,7 +1300,10 @@ def _compatibilite_de_la_pose(calepinage):
     noms = list(dict.fromkeys(LIGNE_DU_VERDICT[v['code']] for v in detailles))
     renvoi = ' et '.join('« %s »' % nom for nom in noms)
     if propres:
-        bloquants = [v for v in propres if v.get('bloquant')]
+        # Rejeu du 21/12 (ACAL2145 bis) — un refus BLOQUANT porté par une ligne de détail (tension par grand
+        # froid, courant d'entrée) rend le couple incompatible aussi : une seule source du verdict, celle qui
+        # refuse le devis ; jamais « Compatible sous réserve » parce que le seul refus propre est une alerte.
+        bloquants = [v for v in propres if v.get('bloquant')] + [v for v in detailles if v.get('bloquant')]
         retenus = bloquants or propres
         raisons = ['Pose relue : ' + ' ; '.join(phrase(v) for v in retenus)]
         if renvoi:

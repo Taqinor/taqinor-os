@@ -159,3 +159,18 @@ describe('ACAL893 — le défaut de la société se règle dans les Réglages, p
     expect(screen.getByTestId('cal-allees-calepinage')).toBeInTheDocument()
   })
 })
+
+describe('Lot 69 — la marge en kWc se dit comme partout : formatKwc, deux décimales au plus', () => {
+  it('la suggestion affiche le gain avec la virgule française et l\'unité du format commun', async () => {
+    const reponse = structuredClone(RESULTAT)
+    reponse.suggestions.find((s) => s.code === 'ALLEE_GRATUITE').gain_kwc = 3.555
+    getParametres.mockResolvedValue({ data: REGLAGES })
+    calculer.mockResolvedValue({ data: reponse })
+    render(<PanneauAllees entree={ENTREE} calepinageId={9} />)
+    await screen.findByTestId('cal-panneau-allees')
+    fireEvent.click(screen.getByTestId('cal-allees-rechercher'))
+    const carte = await screen.findByTestId('cal-allees-suggestion')
+    expect(carte.textContent).toMatch(/3,56\s+kWc/)
+    expect(carte.textContent).not.toMatch(/3\.555/)
+  })
+})

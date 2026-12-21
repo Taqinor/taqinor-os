@@ -48,7 +48,7 @@ def demarrer_chaine(serie, contexte, phase=None):
         if phase == 'pan' and 'heure' not in (contexte.get('meteo') or {}):
             raise _cp.ChaineInvalide(
                 'Chaîne de pan sans « meteo.heure » : la météo doit être '
-                'posée AVANT les chaînes par pan, sinon IAM, horizon, '
+                'posée avant les chaînes par pan, sinon IAM, horizon, '
                 'inter-rangées et accès module s\'omettent en silence.',
                 etape='meteo')
         _cp._refuser_irradiance_horizontale(serie)
@@ -100,9 +100,9 @@ def executer_etapes(etapes, etat, contexte, omettre):
                      else _cp._arrondi(_etapes.energie_kwh(rendue)))
             if not _cp._memes_energies(apres, kwh_avant):
                 raise _cp.ChaineInvalide(
-                    f'L\'étape « {nom} » se déclare OMISE mais a modifié la '
+                    f'L\'étape « {nom} » se déclare omise mais a modifié la '
                     f'série ({kwh_avant} kWh → {apres} kWh). Une étape omise '
-                    'laisse la série INCHANGÉE.', etape=nom)
+                    'laisse la série inchangée.', etape=nom)
             etape.update(rang=rang, etape=nom, kwh_avant=kwh_avant,
                          kwh_apres=None, perte_kwh=None, perte_pct=None)
             publiees.append(etape)

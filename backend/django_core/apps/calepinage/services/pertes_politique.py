@@ -105,7 +105,7 @@ class PolitiquePertes:
             'pertes': [dict(poste) for poste in self.postes],
             'postes_non_sources': list(self.postes_non_sources),
             'commentaire': (
-                'CAL238 — « loss » est une ENTRÉE d\'appel PVGIS : la valeur '
+                'CAL238 — « loss » est une entrée d\'appel PVGIS : la valeur '
                 'passée est la somme explicite des postes ci-dessus, jamais '
                 'un défaut caché.'),
         }
@@ -152,13 +152,13 @@ def politique_de_pertes(postes):
     """
     if not postes:
         raise PertesInvalides(
-            'Aucun poste de perte n\'a été fourni : le module passe TOUJOURS '
+            'Aucun poste de perte n\'a été fourni : le module passe toujours '
             'à PVGIS la somme explicite de ses postes et ne suppose jamais '
             'une perte par défaut. Renseignez les pertes avant de lancer une '
             'simulation.', champ='pertes')
     if isinstance(postes, dict):
         raise PertesInvalides(
-            'Les postes de pertes se donnent en LISTE ordonnée '
+            'Les postes de pertes se donnent en liste ordonnée '
             '(« pertes: [{poste, libelle, pct, source}, …] »).',
             champ='pertes')
 

@@ -338,6 +338,9 @@ test('champsFichePourType(panneau) garde puissance, électrique complet et dimen
     noct_c: null, bifacialite_pct: null,
     tolerance_pmax_min_pct: null, tolerance_pmax_max_pct: null,
     cellules_serie: null, temp_coeff_isc_pct_c: null, // ACAL663
+    // ASTK265 — dégradation et garanties de puissance
+    degradation_annuelle_pct: null, degradation_annee1_pct: null,
+    garantie_pct_a_10_ans: null, garantie_pct_a_25_ans: null,
     rendement_par_irradiance: null,
   })
 })
@@ -454,6 +457,7 @@ test('groupeFicheAffichage(module/batterie) : leurs propres blocs', () => {
     // CALX355
     'noct_c', 'bifacialite_pct', 'tolerance_pmax_min_pct',
     'tolerance_pmax_max_pct', 'cellules_serie', 'temp_coeff_isc_pct_c', // ACAL663
+    'degradation_annuelle_pct', 'degradation_annee1_pct', 'garantie_pct_a_10_ans', 'garantie_pct_a_25_ans', // ASTK265
     'rendement_par_irradiance'])
 
   const bat = groupeFicheAffichage({ type_fiche: 'batterie', bat_v_nominal: '51.2' })

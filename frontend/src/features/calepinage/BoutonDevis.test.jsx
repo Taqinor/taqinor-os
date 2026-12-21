@@ -31,7 +31,7 @@ import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
   DELAI_RELANCE_SIMULATION_MS, RELANCES_SIMULATION_MAX, SIMULATION_TOUJOURS_EN_COURS, PHRASE_ATTENTE_SIMULATION,
-  MESSAGE_ENREGISTREMENT_ECHOUE, marquerClicDevisHaut, libelleDevisOccupe, usePhaseDevis,
+  MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_ENVOYE_VERSION_2, marquerClicDevisHaut, libelleDevisOccupe, usePhaseDevis,
 } from './BoutonDevis'
 import {
   MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire,
@@ -341,6 +341,36 @@ describe('BoutonDevis (CAL38)', () => {
     await resynchroniserEtConfirmer()
     expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent('Ce devis est clos.')
     expect(nombreErreursEmises()).toBe(avant)
+  })
+
+  it('lot 69 — couple panneau + onduleur incompatible : le refus est dit près du bouton, marqué ou non pour le Directeur', async () => {
+    const MESSAGE = 'Le panneau « P710 » et l’onduleur « O4 » ne vont pas ensemble. Choisissez un autre onduleur à l’étape Électrique (champ Onduleur).'
+    const corps = { detail: MESSAGE, code: 'couple_incompatible', champ: 'onduleur_produit' }
+    // Marqué `passe_outre` (le Directeur a vu le dialogue commun et l'a refermé) puis sans marque (un commercial).
+    for (const data of [{ ...corps, passe_outre: 'directeur' }, corps]) {
+      cleanup()
+      calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data }, config: {} })
+      rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+      await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+      expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent('Choisissez un autre onduleur')
+    }
+  })
+
+  it('ACAL2145 — passe-outre du couple accordé, un AUTRE bloquant reste : il est dit en clair, avec son point à régler', async () => {
+    const DETAIL = 'Le passe-outre du couple panneau / onduleur est accordé, mais un autre contrôle électrique bloque : le devis n’est pas généré. Réglez le point ci-dessous.'
+    const data = {
+      detail: DETAIL,
+      electrique: { verdict: 'bloquant', derogation_possible: true,
+        bloquants: [{ code: 'TERRE_JUSTIFICATION_MANQUANTE', libelle: 'Prise de terre non justifiée.' }] },
+    }
+    // Le rejeu du Directeur (`_passeOutre`) : le refus restant n'est plus franchissable, il s'affiche.
+    calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data }, config: { _passeOutre: true } })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const cadre = await screen.findByTestId('cal-devis-bloquants')
+    expect(cadre).toHaveTextContent('Le passe-outre du couple panneau / onduleur est accordé')
+    expect(cadre).toHaveTextContent('Prise de terre non justifiée.')
+    expect(cadre).not.toHaveTextContent('TERRE_JUSTIFICATION_MANQUANTE')
   })
 
   it('refus 409 de pré-vol : le message du SERVEUR s’affiche, sous le champ qu’il nomme', async () => {
@@ -948,6 +978,44 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
     expect(enTete(config)).toBe('directeur') // une seule question par geste
   })
 
+  it('lot 69 — devis envoyé : la carte dit la version 2 avant le geste, puis nomme la version 2 et l’ouvre', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...APERCU_RESYNC, statut: 'envoye' } })
+    const message = 'Ce devis avait déjà été envoyé : la version 2 (DEV-202612-0102) a été créée et porte la mise à '
+      + 'jour ; le devis envoyé DEV-202612-0101 ne change pas.'
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, lignes_ajoutees: 0, avertissements: [],
+      version_creee: { id: 102, reference: 'DEV-202612-0102', version: 2,
+        remplace: { id: 101, reference: 'DEV-202612-0101' }, message } } })
+    const onRecharger = vi.fn()
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    expect(await screen.findByTestId('cal-devis-resync-statut')).toHaveTextContent(MESSAGE_ENVOYE_VERSION_2)
+    expect(MESSAGE_ENVOYE_VERSION_2).toBe(
+      'Ce devis a déjà été envoyé : la mise à jour crée une version 2, le devis envoyé ne change pas.')
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    const confirmer = screen.getByTestId('cal-devis-resync-confirmer')
+    expect(confirmer).toHaveTextContent('Créer la version 2')
+    await userEvent.click(confirmer)
+    const carte = await screen.findByTestId('cal-devis-avertissements')
+    expect(carte).toHaveTextContent(message)
+    expect(within(carte).getByTestId('cal-devis-version-creee')).toHaveTextContent('Ouvrir la version 2 (DEV-202612-0102)')
+    expect(within(carte).getByTestId('cal-devis-version-creee')).toHaveAttribute('href', '/ventes/devis/102')
+    // Rien ne se recharge avant « J’ai lu » : la version 2 reste lisible.
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
+  it('lot 69 — version 2 créée sans le droit de lire les devis : la phrase seule, aucun lien deviné', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...APERCU_RESYNC, statut: 'envoye' } })
+    const message = 'Ce devis avait déjà été envoyé : la version 2 a été créée et porte la mise à jour ; le devis '
+      + 'envoyé ne change pas.'
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [],
+      version_creee: { version: 2, message } } })
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
+    await resynchroniserEtConfirmer()
+    const carte = await screen.findByTestId('cal-devis-avertissements')
+    expect(carte).toHaveTextContent(message)
+    expect(within(carte).queryByTestId('cal-devis-version-creee')).toBeNull()
+  })
+
   it('enregistrement passé outre : l’aperçu puis sa confirmation portent l’en-tête', async () => {
     const enregistrerAvant = vi.fn(async () => ({ enregistre: true, passeOutre: true }))
     calepinageApi.calepinages.syncDevis.mockResolvedValue(SYNC_OK)
@@ -1132,6 +1200,24 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(screen.queryByTestId('cal-devis-bloquants')).toBeNull()
   })
 
+  it('ACAL2145 (B3) — Directeur : « Passer outre » puis le motif de dérogation ; le renvoi porte les DEUX passes-outre, le devis est créé sans boucle', async () => {
+    // Le rejeu du dialogue commun (en-tête posé, `_passeOutre`) rend le refus électrique : le panneau du motif s'ouvre.
+    calepinageApi.calepinages.genererDevis
+      .mockRejectedValueOnce({ response: { status: 409, data: REFUS }, config: { _passeOutre: true } })
+      .mockResolvedValueOnce({ data: DEROGUE })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: avecDroit(true) })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await screen.findByTestId('cal-devis-bloquants')
+    await userEvent.type(screen.getByTestId('cal-devis-motif'), CORPS.derogation_electrique.motif)
+    await userEvent.click(screen.getByTestId('cal-devis-passer-outre'))
+    expect(await screen.findByTestId('cal-devis-ouvrir')).toHaveAttribute('href', `/ventes/devis/${DEROGUE.devis}`)
+    const [, corps, config] = calepinageApi.calepinages.genererDevis.mock.calls[1]
+    expect(corps).toEqual(expect.objectContaining(CORPS))
+    expect(config.headers).toEqual({ 'X-Taqinor-Passe-Outre': 'directeur' })
+    expect(config._passeOutre).toBe(true)
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2)
+  })
+
   it('indéterminé affiché sans blocage', async () => {
     calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: MANQUANTES })
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
@@ -1257,6 +1343,37 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     const carte = await screen.findByTestId('cal-devis-cree')
     expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 5 points')
     perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
+  })
+
+  it('Revue lot 69 : le total de la carte dit qu\'il couvre toutes les étapes (≠ les seuls points de l\'étape Électrique)', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique', 'exemple_evaluation')
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 714, reference: 'DEV-2612-0714',
+      electrique: { ...evaluation.electrique, etat: 'a_completer', points: 3, manquantes: [], derogation: null } } })
+    const point = (code, etape) => ({ code, etat: 'a_regler', cible: { etape } })
+    publierLecturePret(DETAIL_VIDE.id, null, [
+      point('E1', 'electrique'), point('E2', 'electrique'), point('E3', 'electrique'), point('T1', 'toit'), point('P1', 'panneaux'), point('R1', 'resultats'),
+    ])
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 6 points (toutes les étapes)')
+    perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
+  })
+
+  it('Revue lot 69 (ACAL935) : après le 201 le verdict est dit tout de suite, même si la relecture de l\'agrégat ne rapporte rien', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique', 'exemple_evaluation')
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 756, reference: 'DEV-2612-0756',
+      electrique: { ...evaluation.electrique, etat: 'a_completer', points: 3, manquantes: [], derogation: null } } })
+    const onRelire = vi.fn() // l'agrégat relu ne porte pas encore le devis : le bouton garde sa phase tenue
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, onRelire })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    expect(onRelire).toHaveBeenCalledTimes(1)
+    expect(carte).toHaveTextContent('DEV-2612-0756')
+    expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 3 points')
+    // Libère la phase tenue (module) : un agrégat qui porte le devis la lève, comme au test R41-11.
+    cleanup(); rendre({ calepinageId: DETAIL_VIDE.id, detail: { ...DETAIL_VIDE, devis: { id: 756 } } })
+    await waitFor(() => expect(lireIssueDevis(cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours'))).toBe(false))
   })
 
   describe('ACAL935 (D3) : la carte emploie le CALCUL du rail (aReglerDuRail), pas seulement son magasin', () => {
@@ -1630,7 +1747,8 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
   const INCHANGE = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_inchange')
   const CAVIARDE = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_sans_lecture_devis')
 
-  it('devis envoyé : la correction est dite, les lignes et totaux servis ; sync-devis seulement après « Corriger »', async () => {
+  // Lot 69 (fondateur 21/12/2026) — un devis envoyé n'est plus corrigé sur place : la version 2 est annoncée.
+  it('devis envoyé : la version 2 est dite, les lignes et totaux servis ; sync-devis seulement après « Créer la version 2 »', async () => {
     const onRecharger = vi.fn()
     calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
     rendre({ onRecharger })
@@ -1638,8 +1756,7 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
 
     const carte = await screen.findByTestId('cal-devis-resync-apercu')
     expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent(
-      `Devis ${APERCU_RESYNC.reference} — Ce devis a déjà été envoyé au client : il sera corrigé sur place. Sa page `
-      + 'et son PDF montreront la version corrigée, et la correction sera notée sur le devis.')
+      `Devis ${APERCU_RESYNC.reference} — ${MESSAGE_ENVOYE_VERSION_2}`)
     const onduleur = APERCU_RESYNC.changements[1]
     expect(carte).toHaveTextContent(`${onduleur.designation_avant} → ${onduleur.designation_apres}`)
     expect(carte).toHaveTextContent('Total TTC :')
@@ -1670,6 +1787,18 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
     expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(2)
     expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-devis-conflit')).toBeNull()
+  })
+
+  it('lot 69 — 409 version_a_confirmer à la confirmation : pas une erreur, l’aperçu est relu avec l’annonce du serveur', async () => {
+    const ANNONCE = exempleContrat('calepinage', 'calepinage_publication', 'sync_devis').exemple_409_version_a_confirmer
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: ANNONCE } })
+    rendre()
+    await resynchroniserEtConfirmer()
+    expect(await screen.findByTestId('cal-devis-resync-avis')).toHaveTextContent(ANNONCE.version_annoncee.message)
+    expect(screen.getByTestId('cal-devis-resync-confirmer')).toBeInTheDocument()
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(2)
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('cal-devis-conflit')).toBeNull()
   })
 
@@ -1811,7 +1940,7 @@ describe('Revue ACAL1946 — l’issue retenue : remontage oui, autre utilisateu
 })
 
 describe('ACAL935 — le refus d’une surface sans module : aucun nom de code à l’écran', () => {
-  const PHRASE = 'Champ au sol « Parking » : renseignez « Module — puissance (Wc) » dans l’onglet Terrain — '
+  const PHRASE = 'Champ au sol « Parking » : renseignez « Module — puissance (Wc) » dans l’étape Toit, onglet Terrain (mode Expert) — '
     + 'sans elle, ses 8 modules ne peuvent pas être chiffrés. Puis relancez « Générer le devis ».'
 
   async function refuserAvec(champ) {

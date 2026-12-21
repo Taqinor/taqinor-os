@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../api/calepinageApi', () => ({
-  default: { calepinages: { schemaUnifilaire: vi.fn(), sldDxf: vi.fn(), enregistrerEditionSld: vi.fn() } },
+  default: { calepinages: { schemaUnifilaire: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(), enregistrerEditionSld: vi.fn() } },
 }))
 
 // CALX236 — `telechargerBlob` est le SEUL point de sortie du navigateur
@@ -400,6 +400,28 @@ describe('SchemaUnifilairePanel — export DXF (CALX235/236)', () => {
     const [blob, nom] = telechargerBlob.mock.calls[0]
     expect(blob).toBe(fichier)
     expect(nom).toBe('calepinage-7-schema-unifilaire.dxf')
+  })
+
+  it('ACAL1301 — « Télécharger (PDF) » livre le PDF du serveur ; un refus 409 le rend indisponible avec sa raison', async () => {
+    servir(AVEC_SCHEMA)
+    const fichier = { type: 'application/pdf', size: 64 }
+    calepinageApi.calepinages.sldPdf.mockResolvedValueOnce({ data: fichier })
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByTestId('cal195-svg')
+    await user.click(screen.getByTestId('calx235-telecharger-pdf'))
+    await vi.waitFor(() => expect(telechargerBlob).toHaveBeenCalledTimes(1))
+    expect(calepinageApi.calepinages.sldPdf).toHaveBeenCalledWith(12, OPTIONS_TELECHARGEMENT)
+    expect(telechargerBlob.mock.calls[0][0]).toBe(fichier)
+    expect(telechargerBlob.mock.calls[0][1]).toBe('calepinage-7-schema-unifilaire.pdf')
+    const motif = 'schema : aucun onduleur désigné — aucun PDF produit.'
+    calepinageApi.calepinages.sldPdf.mockRejectedValueOnce({
+      response: { status: 409, data: { text: async () => JSON.stringify({ schema: motif }) } },
+    })
+    await user.click(screen.getByTestId('calx235-telecharger-pdf'))
+    expect(await screen.findByTestId('calx235-pdf-indisponible')).toHaveTextContent(motif)
+    expect(screen.getByTestId('calx235-telecharger-pdf')).toBeDisabled()
+    expect(telechargerBlob).toHaveBeenCalledTimes(1)
   })
 
   it('un DXF trop long dit le délai en français (R3)', async () => {

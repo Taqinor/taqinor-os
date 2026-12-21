@@ -141,21 +141,106 @@ class ResyncAnnonceTest(BaseApiCalepinage):
                               / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
         self.assertEqual(set(reponse.data), set(contrat['exemple']))
         apercu = reponse.data
-        self.assertEqual((apercu['inchange'], apercu['statut'], apercu['corrige_apres_envoi']),
-                         (False, 'envoye', True))
+        self.assertEqual((apercu['inchange'], apercu['statut']), (False, 'envoye'))
+        self.assertNotIn('corrige_apres_envoi', apercu)  # lot 69 : plus de « corrigé sur place »
+        annonce = apercu['version_creee']  # lot 69 : le devis envoyé ne change pas, la version 2 est annoncée
+        self.assertEqual((annonce['version'], annonce['remplace']),
+                         (2, {'id': self.calepinage.devis_id, 'reference': apercu['reference']}))
+        self.assertIn('la mise à jour créera la version 2', annonce['message'])
         panneaux = [c for c in apercu['changements'] if c['designation_apres'].startswith('Panneau')]
         self.assertEqual([c['quantite_apres'] for c in panneaux], ['14.00'], apercu)  # la pose : 14 panneaux
         self.assertNotEqual(panneaux[0]['quantite_avant'], '14.00')
         self.assertEqual(set(panneaux[0]), set(contrat['exemple']['changements'][0]))
         self.assertNotEqual(apercu['totaux']['avant']['ttc'], apercu['totaux']['apres']['ttc'])
 
-        reel = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        reel = self.api.post(f'{self.base}sync-devis/', {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']},
+                             format='json')  # la carte confirmée renvoie le jeton de son aperçu
         self.assertEqual(reel.status_code, 200, reel.data)
-        devis = Devis.objects.get(pk=self.calepinage.devis_id)
-        self.assertEqual(str(devis.total_ttc.quantize(Decimal('0.01'))), apercu['totaux']['apres']['ttc'])
+        v1 = Devis.objects.get(pk=annonce['remplace']['id'])
+        v2 = Devis.objects.get(pk=reel.data['version_creee']['id'])
+        self.assertEqual(reel.data['version_creee']['version'], annonce['version'])  # annoncée = créée
+        self.assertEqual(str(v2.total_ttc.quantize(Decimal('0.01'))), apercu['totaux']['apres']['ttc'])
+        self.assertEqual(str(v1.total_ttc.quantize(Decimal('0.01'))), apercu['totaux']['avant']['ttc'])
         self.assertEqual(reel.data['avertissements'], apercu['avertissements'])
-        self.assertEqual(devis.statut, 'envoye')  # corrigé sur place, statut lu jamais écrit (règle #4)
-        self.assertTrue(devis.activites.filter(field='correction_apres_envoi').exists())
+        self.assertEqual(v1.statut, 'envoye')  # le devis envoyé ne change pas, statut lu jamais écrit (règle #4)
+        self.assertFalse(v1.activites.filter(field='correction_apres_envoi').exists())
+
+    def _commercial_sur_devis_envoye(self, panneaux=14):
+        """Un compte au rôle Commercial (permissions du registre) qui voit le lead, et le devis lié
+        ENVOYÉ avec un toit changé : l'aperçu annonce la version 2. Rend (client API, pk de la V1, aperçu)."""
+        from django.contrib.auth import get_user_model
+
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+        from apps.ventes.models import Devis
+        from apps.visites.models import VisiteTerrain
+
+        role = Role.objects.create(company=self.company, nom='A8 Commercial', permissions=list(COMMERCIAL_PERMISSIONS))
+        compte = get_user_model().objects.create_user(username='a8-commercial', password='x',
+                                                      company=self.company, role=role)
+        VisiteTerrain.objects.create(company=self.company, lead=self.lead, commercial=compte)  # portée du lead
+        api = self._client(compte)
+        modifie = copy.deepcopy(TOIT)
+        modifie['result']['panels'] = panneaux
+        enregistrer_layout(self.calepinage, modifie, user=self.user)
+        self.calepinage.refresh_from_db()
+        v1 = self.calepinage.devis_id
+        Devis.objects.filter(pk=v1).update(statut='envoye')
+        lu = self._apercu_resync(api)
+        self.assertEqual(lu.status_code, 200, lu.data)
+        self.assertEqual(lu.data['version_creee']['version'], 2, lu.data)
+        return api, v1, lu.data
+
+    def test_a8_commercial_cree_la_version_2_calepinage_occupe_refuse_en_clair(self):
+        """Lot 69, A8 — compte Commercial, devis envoyé : « Créer la version 2 » rendait un 500 (interblocage
+        entre la révision, qui verrouillait la V1 puis ré-écrivait le calepinage, et une écriture de
+        conception en arrière-plan qui tenait le calepinage). Le calepinage est pris AVANT la V1 : occupé ⇒
+        409 ``calepinage_occupe`` qui dit quoi faire, rien n'est écrit ; libre ⇒ la V2 est créée pour le
+        Commercial comme pour l'administrateur. Mutant « sans le verrou d'abord » ⇒ le 409 disparaît ⇒ rouge."""
+        from apps.ventes.models import Devis
+
+        api, v1, apercu = self._commercial_sur_devis_envoye()
+        corps = {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']}
+        nombre = Devis.objects.filter(company=self.company).count()
+        with mock.patch('apps.calepinage.services.liens.verrouiller_calepinage_du_devis', return_value=False):
+            occupe = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertEqual(occupe.status_code, 409, occupe.data)
+        self.assertEqual(occupe.data['code'], 'calepinage_occupe')
+        self.assertIn('Réessayez dans un instant', occupe.data['detail'])
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), nombre)  # aucune version créée
+        lu_v1 = Devis.objects.get(pk=v1)
+        self.assertEqual((lu_v1.statut, lu_v1.is_active, lu_v1.superseded_by_id), ('envoye', True, None))
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v1)
+
+        cree = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertEqual(cree.status_code, 200, cree.data)
+        self.assertEqual(cree.data['version_creee']['version'], 2, cree.data)
+        v2 = cree.data['version_creee']['id']
+        self.assertEqual(Devis.objects.get(pk=v1).superseded_by_id, v2)
+        self.assertEqual(Devis.objects.get(pk=v1).statut, 'envoye')  # le devis envoyé ne change pas
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v2)
+
+    def test_a3_second_envoi_du_meme_jeton_ne_cree_jamais_une_version_3(self):
+        """Lot 69, A3 — la réponse de « Créer la version 2 » n'est pas revenue (délai dépassé) et l'écran renvoie la
+        MÊME confirmation (même jeton d'aperçu) : la V2 existe déjà, le second envoi ne crée JAMAIS une version 3
+        (refus « aperçu périmé » ou rien à changer) ; la V2 reste la version courante. Mutant « le jeton n'est pas
+        lié à l'état du devis » ⇒ la V2 serait révisée en V3 ⇒ rouge."""
+        from apps.ventes.models import Devis
+
+        api, v1, apercu = self._commercial_sur_devis_envoye()
+        corps = {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']}
+        nombre = Devis.objects.filter(company=self.company).count()
+        premier = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertEqual(premier.status_code, 200, premier.data)
+        v2 = premier.data['version_creee']['id']
+
+        second = api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertIn(second.status_code, (200, 409), second.data)
+        self.assertIsNone((second.data or {}).get('version_creee'), second.data)
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), nombre + 1)  # V1 + V2, jamais V3
+        self.assertIsNone(Devis.objects.get(pk=v2).superseded_by_id)
+        self.assertEqual(Devis.objects.get(pk=v1).superseded_by_id, v2)
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).devis_id, v2)
 
     def test_acal1320_rien_a_changer_ne_dit_rien_et_n_ecrit_rien(self):
         avant = self._etat_ecrit()
@@ -163,7 +248,8 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertTrue(reponse.data['inchange'], reponse.data)
         self.assertEqual((reponse.data['ajouts'], reponse.data['retraits'], reponse.data['changements']), ([], [], []))
-        self.assertFalse(reponse.data['corrige_apres_envoi'])
+        self.assertIsNone(reponse.data['version_creee'])
+        self.assertNotIn('corrige_apres_envoi', reponse.data)
         self.assertEqual(self._etat_ecrit(), avant)
 
     def test_acal1320_devis_accepte_refuse_comme_la_resynchro_sans_rien_ouvrir(self):
@@ -975,7 +1061,7 @@ class ResyncAnnonceTest(BaseApiCalepinage):
     def test_acal1320_devis_envoye_ne_sous_la_regle_suit_la_designation_annoncee_avant(self):
         """D-ACAL-73 (corriger_dire) — un ENVOYÉ né sous la règle (marqueur) reçoit l'onduleur désigné
         à la resynchronisation confirmée, comme un brouillon ; l'aperçu l'a dit AVANT, montants
-        compris, et le devis reçu par le client est corrigé sur place (trace posée). Remplace le
+        compris ; le devis reçu par le client ne change pas, la version 2 le porte. Remplace le
         refus « révisez-le (V2) » posé faute d'aperçu."""
         from apps.ventes.models import Devis
 
@@ -985,16 +1071,17 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(onduleurs, [('Onduleur réseau Huawei 5kW Monophasé', 1)])
         self.assertFalse(any('révisez-le (V2)' in m for m in data['avertissements']), data)
         apercu = lus[0]
-        self.assertEqual((apercu['statut'], apercu['corrige_apres_envoi']), ('envoye', True))
+        self.assertEqual((apercu['statut'], apercu['version_creee']['version']), ('envoye', 2))
         onduleur = next(c for c in apercu['changements'] if c['designation_avant'] != c['designation_apres'])
         self.assertEqual((onduleur['designation_avant'], onduleur['designation_apres']),
                          ('Onduleur réseau Growatt 8kW Monophasé', 'Onduleur réseau Huawei 5kW Monophasé'))
         self.assertIsNotNone(onduleur['prix_unitaire_apres'])
         self.assertNotEqual(onduleur['total_ht_avant'], onduleur['total_ht_apres'])
         self.assertEqual(apercu['avertissements'], data['avertissements'])  # mêmes phrases, avant et pendant
-        devis = Devis.objects.get(pk=self.calepinage.devis_id)
-        self.assertEqual(devis.statut, 'envoye')
-        self.assertTrue(devis.activites.filter(field='correction_apres_envoi').exists())
+        self.assertEqual(data['version_creee']['version'], 2)
+        v1 = Devis.objects.get(pk=apercu['version_creee']['remplace']['id'])
+        self.assertEqual(v1.statut, 'envoye')  # le devis envoyé ne change pas
+        self.assertFalse(v1.activites.filter(field='correction_apres_envoi').exists())
 
     def test_revue_envoye_sans_la_carte_ne_recoit_pas_la_designation_et_le_dit(self):
         """Revue du 26/11 (D-ACAL-73 « le dire AVANT ») — un envoyé né sous la règle, resynchronisé SANS
@@ -1017,11 +1104,17 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(sorted(li.designation for li in devis.lignes.all() if 'nduleur' in li.designation),
                          ['Onduleur réseau Growatt 8kW Monophasé'])
         self.assertIn(phrase, rendu['avertissements'])
-        # Avec la carte confirmée (son jeton) : appliquée, et la correction tracée.
+        # Avec la carte confirmée (son jeton) : appliquée sur la version 2 (lot 69, réponse du fondateur
+        # du 21/12/2026) ; le devis envoyé ne change pas et ne reçoit aucune trace de correction.
         jeton = self._apercu_resync().data['jeton']
         data, onduleurs, _b = self._resynchroniser({'apercu_confirme': True, 'jeton_apercu': jeton})
         self.assertEqual(onduleurs, [('Onduleur réseau Huawei 5kW Monophasé', 1)])
-        self.assertTrue(Devis.objects.get(pk=devis.pk).activites.filter(field='correction_apres_envoi').exists())
+        self.assertEqual(data['version_creee']['version'], 2)
+        v1 = Devis.objects.get(pk=devis.pk)
+        self.assertEqual(v1.statut, 'envoye')
+        self.assertEqual(sorted(li.designation for li in v1.lignes.all() if 'nduleur' in li.designation),
+                         ['Onduleur réseau Growatt 8kW Monophasé'])
+        self.assertFalse(v1.activites.filter(field='correction_apres_envoi').exists())
 
     def test_revue_confirmation_liee_a_l_apercu_409_si_les_entrees_ont_change(self):
         """Revue du 26/11 — la confirmation renvoie le jeton de l'aperçu : sans jeton ⇒ 400 nommant
@@ -1142,6 +1235,20 @@ class ResyncAnnonceTest(BaseApiCalepinage):
                 'batteries': sorted((li.designation, int(li.quantite)) for li in lignes if li.role_devis == 'batterie'),
                 'panneaux': sum(int(li.quantite) for li in lignes if _is_panel(li.designation or ''))}
 
+    def _resynchroniser_confirme(self):
+        """Critique lot 69, point 2 — un devis ENVOYÉ se met à jour par l'aperçu confirmé : la V2."""
+        lu = self._apercu_resync()
+        self.assertEqual(lu.status_code, 200, lu.data)
+        return self._resynchroniser({'apercu_confirme': True, 'jeton_apercu': lu.data['jeton']})
+
+    def _version_2_de(self, devis):
+        from apps.ventes.models import Devis
+
+        self.calepinage.refresh_from_db()
+        v2 = Devis.objects.get(pk=self.calepinage.devis_id)
+        self.assertEqual((v2.superseded_by_id, Devis.objects.get(pk=devis.pk).superseded_by_id), (None, v2.pk))
+        return v2
+
     def _toit_de(self, panneaux):
         modifie = copy.deepcopy(TOIT)
         modifie['result']['panels'] = panneaux
@@ -1150,21 +1257,23 @@ class ResyncAnnonceTest(BaseApiCalepinage):
 
     def test_relecture_finale_devis_envoye_ne_d_acal_159_garde_hybride_et_batterie(self):
         """Pose « sans », hybride désigné → devis « avec batterie » → ENVOYÉ → le toit gagne un panneau →
-        « Resynchroniser le devis » : le panneau suit le toit, l'hybride et la batterie (même quantité)
-        restent, et la phrase dit ce qui s'est passé. Mutant « sans option_batterie_gardee » ⇒ la batterie
-        est retirée et l'hybride permuté en réseau ⇒ rouge."""
-        from apps.ventes.domain.creation_calepinage import MSG_RESYNC_ENVOYE_SANS_APERCU, MSG_RESYNC_OPTION_GARDEE
+        « Resynchroniser le devis » : sans la carte, rien n'est écrit et la version 2 est annoncée (lot 69,
+        règle b) ; carte confirmée, la V2 porte le panneau du toit, l'hybride et la batterie (même quantité),
+        la V1 envoyée ne bouge pas. Mutant « sans option_batterie_gardee » ⇒ la batterie est retirée et
+        l'hybride permuté en réseau ⇒ rouge."""
         from apps.ventes.models import Devis
 
         devis, avant = self._ne_d_acal_159()
         Devis.objects.filter(pk=devis.pk).update(statut='envoye')
         self._toit_de(11)
-        data, _o, _b = self._resynchroniser()
-        apres = self._etat(devis)
-        self.assertEqual(apres, dict(avant, panneaux=11))
+        sans_carte = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        self.assertEqual(sans_carte.status_code, 409, sans_carte.data)
+        self.assertEqual(sans_carte.data['code'], 'version_a_confirmer')
+        self.assertEqual(self._etat(devis), avant)
+        data, _o, _b = self._resynchroniser_confirme()
+        self.assertEqual(self._etat(self._version_2_de(devis)), dict(avant, panneaux=11))
+        self.assertEqual(self._etat(devis), avant)
         self.assertEqual((data['scenario'], data['batterie']), ('avec_batterie', True), data)
-        self.assertIn(MSG_RESYNC_OPTION_GARDEE % self.HYBRIDE, data['avertissements'])
-        self.assertIn(MSG_RESYNC_ENVOYE_SANS_APERCU % 'un onduleur', data['avertissements'])  # sans la carte
 
     def test_revue_envoye_ne_d_acal_159_carte_confirmee_garde_l_option_et_l_apercu_le_montre(self):
         """Cas 4 de la règle combinée — le même devis envoyé né « avec batterie » par l'hybride désigné ;
@@ -1185,7 +1294,8 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertFalse([c for c in apercu['changements'] if 'nduleur' in c['designation_apres']
                           or 'atterie' in c['designation_apres']], apercu)
         data, _o, _b = self._resynchroniser({'apercu_confirme': True, 'jeton_apercu': apercu['jeton']})
-        self.assertEqual(self._etat(devis), dict(avant, panneaux=11))
+        self.assertEqual(self._etat(self._version_2_de(devis)), dict(avant, panneaux=11))
+        self.assertEqual(self._etat(devis), avant)  # lot 69, règle b : la V1 envoyée ne bouge pas
         self.assertEqual((data['scenario'], data['batterie']), ('avec_batterie', True), data)
         self.assertEqual(data['avertissements'], apercu['avertissements'])  # la carte a dit ce qui est écrit
 
@@ -1219,7 +1329,7 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         Devis.objects.filter(pk=devis.pk).update(statut='envoye', roof_layout={
             k: v for k, v in devis.roof_layout.items() if k != CLE_DESIGNATIONS})
         self._toit_de(11)
-        data, _o, batteries = self._resynchroniser()
+        data, _o, batteries = self._resynchroniser_confirme()  # lot 69 : la V2, par l'aperçu confirmé
         self.assertEqual(batteries, [])
         self.assertFalse(any(m == MSG_RESYNC_OPTION_GARDEE % self.HYBRIDE for m in data['avertissements']), data)
 
@@ -1250,8 +1360,9 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertIn('hybride', avant['onduleurs'][0].lower())
         Devis.objects.filter(pk=devis.pk).update(statut='envoye')
         pose_avec(11)
-        self._resynchroniser()
-        self.assertEqual(self._etat(devis), dict(avant, panneaux=11))
+        self._resynchroniser_confirme()  # lot 69 : la V2, par l'aperçu confirmé ; la V1 envoyée ne bouge pas
+        self.assertEqual(self._etat(self._version_2_de(devis)), dict(avant, panneaux=11))
+        self.assertEqual(self._etat(devis), avant)
 
     def test_6_b_batterie_sur_devis_redevenu_sans_une_seule_phrase_vraie(self):
         from apps.stock.models import Produit
@@ -1676,6 +1787,13 @@ class ApercuResyncSansBaseTest(SimpleTestCase):
         self.assertEqual(set(cache), set(attendu))
         self.assertEqual(set(cache['changements'][0]), set(attendu['changements'][0]))
         self.assertIsNot(cache, complet)
+        # Lot 69 — l'annonce de la version 2 : même règle de droit que le serveur, sans référence ni identifiant.
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.devis import annonce_de_version
+        devis = SimpleNamespace(pk=1, reference='DEV-202611-0001')
+        self.assertEqual(annonce_de_version(devis, 2, False, 'la mise à jour'), attendu['version_creee'])
+        self.assertEqual(annonce_de_version(devis, 2, True, 'la mise à jour'), complet['version_creee'])
         self.assertEqual(complet['reference'], 'DEV-202611-0001')  # l'entrée n'est pas modifiée
         # Revue du 26/11 (D-ACAL-165) — l'avertissement au montant de vente (vraie fonction de ventes).
         from apps.ventes.domain.lignes import avertissement_forfait_verrouille

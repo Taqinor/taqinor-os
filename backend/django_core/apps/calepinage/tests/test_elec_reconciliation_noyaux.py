@@ -72,7 +72,7 @@ class ArbitrageTest(SimpleTestCase):
 
         self.assertEqual(reconciliation['origine'], ORIGINE_LONGUEUR_FICHE)
         self.assertIsNotNone(reconciliation['longueur'])
-        self.assertIn('CALCULÉE', reconciliation['detail'])
+        self.assertIn('calculée', reconciliation['detail'])
 
     def test_fiche_muette_replie_sur_la_longueur_de_dossier(self):
         incomplet = {cle: valeur for cle, valeur in MODULE.items()

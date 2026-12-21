@@ -204,8 +204,8 @@ class FenetreChaine:
     def texte(self):
         """« 12 à 20 modules par chaîne » — ou l'aveu quand le haut manque."""
         if self.plafond_non_verifiable:
-            return ("%d modules par chaîne au moins, borne haute NON "
-                    "VÉRIFIABLE" % self.longueur_min)
+            return ("%d modules par chaîne au moins, borne haute non "
+                    "vérifiable" % self.longueur_min)
         return ("%d à %d modules par chaîne"
                 % (self.longueur_min, self.longueur_max))
 
@@ -805,7 +805,7 @@ def concevoir_chaines(entree):
         _verdict(
             verdicts, "CH_BORNES_NON_VERIFIABLES", NATURE_MATERIELLE,
             STATUT_NON_VERIFIABLE,
-            "borne(s) de tension NON VÉRIFIABLE(S), aucune limite n'est "
+            "borne(s) de tension non vérifiable(s), aucune limite n'est "
             "supposée à leur place — %s ; la chaîne est posée d'un seul "
             "tenant (pratique d'installation) tant qu'aucune borne publiée ne "
             "la ferme : compléter la fiche technique pour un calcul opposable"
@@ -838,7 +838,7 @@ def concevoir_chaines(entree):
             _verdict(
                 verdicts, "CH_LONGUEUR_IMPOSEE_HORS_PLAGE", NATURE_MATERIELLE,
                 STATUT_BLOQUANT,
-                "longueur de chaîne imposée de %d modules REFUSÉE : hors de la "
+                "longueur de chaîne imposée de %d modules refusée : hors de la "
                 "plage admissible (%s). Voc à froid unitaire %s → %s modules "
                 "maximum sous %s ; Vmp à chaud unitaire %s → %s modules minimum "
                 "pour démarrer le MPPT à %s"
@@ -924,7 +924,7 @@ def concevoir_chaines(entree):
             _verdict(
                 verdicts, "CH_PARTITION_NON_EGALE", NATURE_FONCTIONNELLE,
                 STATUT_ALERTE,
-                "pan « %s » : aucune découpe en chaînes ÉGALES de %s — retenu "
+                "pan « %s » : aucune découpe en chaînes égales de %s — retenu "
                 "%d chaîne(s) de %d module(s), %d module(s) en réserve"
                 % (groupe.label, fenetre.texte, nb_chaines, longueur,
                    nb_modules - nb_chaines * longueur),
@@ -1008,7 +1008,7 @@ def _verdicts_tension(chaines, onduleur, fenetre, alertes, verdicts=None):
             locaux, "CH_VOC_FROID_AU_DESSUS_V_MAX", NATURE_MATERIELLE,
             STATUT_BLOQUANT,
             "Voc à froid %s > tension maximale onduleur %s (chaîne %s de %d "
-            "modules à %s °C) — RISQUE matériel, réduire la longueur de chaîne"
+            "modules à %s °C) — risque matériel, réduire la longueur de chaîne"
             % (fr_v(plus_longue.voc_froid_v), fr_v(onduleur.v_max_abs),
                plus_longue.repere, plus_longue.nb_modules,
                fr(fenetre.temp_froid_c, 0)),
@@ -1140,15 +1140,15 @@ def _verdicts_courant(chaines, onduleur, alertes, verdicts=None):
                 and courant_imp > onduleur.i_max_mppt_a + 1e-9:
             # ACAL1537 — UNE chaîne seule : c'est le courant d'UN module qui
             # dépasse, « répartir » serait un faux conseil. Le marqueur
-            # « ÉCRÊTAGE permanent » (lu par ``ventes``) reste dans les deux.
+            # « écrêtage permanent » (lu par ``ventes``) reste dans les deux.
             texte = (
                 "%s : Imp %s > courant d'entrée admissible %s : ce "
-                "panneau ne convient pas à cet onduleur — ÉCRÊTAGE permanent, "
+                "panneau ne convient pas à cet onduleur — écrêtage permanent, "
                 "prendre un onduleur à entrées plus larges"
                 % (nom, fr_a(courant_imp), fr_a(onduleur.i_max_mppt_a))
                 if len(lot) == 1 else
                 "%s : %d chaînes en parallèle → Imp cumulé %s > "
-                "courant d'entrée admissible %s (Isc cumulé %s) — ÉCRÊTAGE "
+                "courant d'entrée admissible %s (Isc cumulé %s) — écrêtage "
                 "permanent, répartir une chaîne par entrée MPPT ou prendre un "
                 "onduleur à entrées plus larges"
                 % (nom, len(lot), fr_a(courant_imp),

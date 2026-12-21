@@ -313,7 +313,7 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
                                              ville='Casablanca',
                                              base_production=base),
                 round(servi['kwc_simule'] * sum(base['kwh_kwc_mensuel'])))
-        else:  # incomplet : jamais servi, la ville sert
+        else:  # périmé (autre qu'incomplet seulement, ACAL2147) : jamais servi, la ville sert
             self.assertTrue(servi is None or servi['perime'])
 
     def test_acal999_envoye_puis_resimule_relit_la_base_rangee(self, *_m):
@@ -518,8 +518,15 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
             'pertes_incluses': True, 'source': 'calepinage_enregistre',
             'meteo_source': 'pvgis'})
         self.assertEqual(motif, '')
-        incomplet = base_depuis_servi(exemple['exemple_incomplet'])
-        self.assertEqual(incomplet, (None, exemple['exemple_incomplet']['motif']))
+        # ACAL2147 (D-ACAL-310) — incomplet seulement : la production du rapport d'étude est servie, dite.
+        from apps.ventes.horaire.productible_pose import MOTIF_INCOMPLET_RETENU
+        incomplet = exemple['exemple_incomplet']
+        base, motif = base_depuis_servi(incomplet)
+        self.assertEqual(base, {
+            'kwh_kwc_annuel': incomplet['kwh_kwc_annuel'], 'kwh_kwc_mensuel': incomplet['kwh_kwc_mensuel'],
+            'pertes_incluses': True, 'source': 'calepinage_enregistre',
+            'meteo_source': incomplet['meteo_source'], 'complete': False})
+        self.assertEqual(motif, MOTIF_INCOMPLET_RETENU % incomplet['motif'])
         self.assertIsNone(base_depuis_servi(exemple['exemple_perime'])[0])
 
     def test_l67_source_meteo_de_la_pose_rangee_avec_la_base(self):
@@ -614,11 +621,47 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
                 self.assertEqual(appel.kwargs['base_production'], base, nom)
 
     def test_incomplet_ville(self):
+        # Périmé sans être « incomplet seulement » (pas de ``complete`` faux) : la ville, motif dit.
         servi = dict(_SERVI_POSE, perime=True, pertes_et_ombrage_inclus=False,
                      motif='résultat incomplet : 3 pertes non renseignées')
         (base, motif), _lu = self._diag(self._devis(), servi=servi)
         self.assertIsNone(base)
         self.assertIn('incomplet', motif)
+
+    _SERVI_INCOMPLET = dict(_SERVI_POSE, perime=True, complete=False, couvre_toutes_les_surfaces=True,
+                            pertes_et_ombrage_inclus=False, motif='résultat incomplet : 3 pertes non renseignées')
+
+    def test_acal2147_brouillon_incomplet_lit_la_production_du_rapport(self):
+        """ACAL2147 (D-ACAL-310) — brouillon niveau 15, simulation incomplète seulement : la base est le
+        P50 du rapport d'étude (le kWh/kWc servi), dite incomplète ; jamais un retour silencieux à la ville.
+        Le kWc hors tolérance reste refusé (les gardes d'avant tiennent)."""
+        from apps.ventes.horaire.productible_pose import MOTIF_INCOMPLET_RETENU
+        (base, motif), lu = self._diag(self._devis(), servi=self._SERVI_INCOMPLET)
+        lu.assert_called_once()
+        self.assertEqual((base['kwh_kwc_annuel'], base['kwh_kwc_mensuel'], base['complete']),
+                         (_SERVI_POSE['kwh_kwc_annuel'], _SERVI_POSE['kwh_kwc_mensuel'], False))
+        self.assertEqual(motif, MOTIF_INCOMPLET_RETENU % self._SERVI_INCOMPLET['motif'])
+        (base, motif), _lu = self._diag(self._devis(), servi=self._SERVI_INCOMPLET, kwc=80.0)
+        self.assertEqual((base, motif), (None, 'lignes du devis différentes du calepinage'))
+        partiel = dict(self._SERVI_INCOMPLET, couvre_toutes_les_surfaces=False)
+        (base, _m), _lu = self._diag(self._devis(), servi=partiel)
+        self.assertIsNone(base)
+
+    def test_acal2147_signe_accepte_envoye_ne_bougent_pas(self):
+        """ACAL2147 — un devis accepté, envoyé ou refusé (signé compris) ne relit JAMAIS la simulation
+        incomplète vivante : il garde la base rangée à l'envoi, ou la ville si rien n'est rangé."""
+        rangee = {'kwh_kwc_annuel': 1300.0, 'kwh_kwc_mensuel': [108.3] * 12,
+                  'pertes_incluses': True, 'source': 'calepinage_enregistre'}
+        for statut in ('accepte', 'envoye', 'refuse'):
+            with self.subTest(statut=statut):
+                devis = self._devis(statut=statut, signe_le='2026-12-01',
+                                    etude_params={'etude_horaire': {'base_production': rangee}})
+                (base, _m), lu = self._diag(devis, servi=self._SERVI_INCOMPLET)
+                self.assertEqual(base, rangee)
+                lu.assert_not_called()
+                (base, _m), lu = self._diag(self._devis(statut=statut), servi=self._SERVI_INCOMPLET)
+                self.assertIsNone(base)
+                lu.assert_not_called()
 
     def test_niveau_14_et_non_residentiel_ville(self):
         (base, motif), lu = self._diag(self._devis(regles_calcul=14))

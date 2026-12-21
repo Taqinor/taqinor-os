@@ -10,8 +10,8 @@ from __future__ import annotations
 #: exposé des modules mesurés du toit, rien de plus.
 METHODE_CHAINE_FAIBLE = (
     'Chaîne qui porte le module le plus mal exposé du toit, désignée par '
-    "COMPARAISON des accès solaires du document (aucun seuil) — c'est un "
-    "signal de CÂBLAGE : aucun kWh n'en est dérivé.")
+    "comparaison des accès solaires du document (aucun seuil) — c'est un "
+    "signal de câblage : aucun kWh n'en est dérivé.")
 
 #: La référence citée, et elle reste une citation — jamais un chiffre repris.
 REFERENCE_CHAINE_FAIBLE = (

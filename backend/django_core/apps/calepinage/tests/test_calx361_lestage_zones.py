@@ -181,7 +181,7 @@ class NormalisationDesZonesTest(unittest.TestCase):
         refus = self._refus({'zones': mauvaises})
         self.assertEqual(refus.champ,
                          'zones[1].parametres.charge_neige_kn_m2')
-        self.assertIn('RÉFÉRENCE', str(refus))
+        self.assertIn('la référence du texte', str(refus))
 
     def test_parametre_qui_n_est_pas_de_site(self):
         mauvaises = zones()

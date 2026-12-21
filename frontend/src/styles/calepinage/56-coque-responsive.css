@@ -365,6 +365,13 @@
   .cal-coque .cal-rail-avance svg { width: 24px; height: 24px; }
   .cal-coque .cal-rail-libelle,
   .cal-coque .cal-rail-a-regler { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Lot 69 (venue de 50-coque-atelier.css) — un titre de calepinage long ne déborde jamais : sous 1 280 px deux lignes au plus, la
+     seconde coupée par « … » ; le titre entier reste lu au survol (`title` posé par BarreProjet.jsx). Aucune règle de ce bloc ne
+     touche ce titre : l'ordre de la cascade est celui qu'avait la feuille 50. */
+  .cal-coque .cal-projet > .cal-projet-titre {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
+  }
 }
 
 @media (max-width: 639px) {
@@ -1046,6 +1053,10 @@
    Téléphone ne dessine pas ce bandeau ; le bandeau est déjà en hauteur automatique, H7). */
 @media (max-width: 639px) {
   .cal-coque .cal-projet-titre { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  /* Lot 69 (390 × 844) — le NOM reste entier (règle ci-dessus) ; la ligne « 12 panneaux · 8,52 kWc · 1 onduleur » passait sur
+     trois lignes et portait le bandeau à quatre lignes de texte : elle tient sur une ligne en « … » (texte entier en infobulle,
+     et déjà dans le tiroir). */
+  .cal-coque .cal-projet-sous-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* R41-26 (rejeu du lot 41) — téléphone 390 × 664, tracé en cours (la maquette Téléphone ne dessine pas ces boutons) :
@@ -1506,8 +1517,21 @@
    ACAL2139 — le nom n'est JAMAIS coupé : il passe à la ligne (deux lignes au plus, comme ACAL2131), BarreProjet.jsx lui réserve
    la place qui le tient sur deux lignes avant tout repli ; il ne tombe plus à 0 px avec la phrase d'attente. Le téléphone
    (< 640 px) garde son bandeau sur plusieurs rangées et le nom entier (R41-25). */
+/* Lot 69 (parcours, point 17) — cette règle valait aussi au bureau et, plus spécifique que la règle du lot 69 (50-coque-atelier),
+   laissait le nom passer à la ligne SANS limite à 1 280 et 1 440 : au bureau une ligne coupée par « … » ; de 640 à 1 279 px deux
+   lignes au plus, la seconde coupée par « … ». Le nom entier reste lu au survol (`title`). */
+/* Requête écrite « all and … » (même sens) : le test R41-1 (themeAtelier) repère le bloc de la barre de connexion par le DERNIER
+   « (min-width: 640px) and (max-width: 1279px) » de la feuille. */
+@media all and (min-width: 640px) and (max-width: 1279px) {
+  .cal-coque .cal-barre-projet .cal-projet-titre {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 1280px) {
+  .cal-coque .cal-barre-projet .cal-projet-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
 @media (min-width: 640px) {
-  .cal-coque .cal-barre-projet .cal-projet-titre { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
   /* Le nom réclame 6rem avant de céder (il tombait à 0 px, base 0, dès que la phrase d'attente était là) : la phrase
      (facteur 8, R41-12) cède d'abord, et le repli dans « Plus » rend la place aux deux. */
   .cal-coque .cal-barre-projet .cal-projet { flex: 1 1 6rem; min-width: 0; }
@@ -1522,4 +1546,16 @@
    comme quand elle était dans la grille du corps (colonne 2, rangée 2). */
 @media (min-width: 900px) {
   .cal-tel-releve .cal-tel-feuille > .cal-tel-note { margin: 0 32px 12px calc(50% + 32px); }
+}
+
+/* Lot 69 (ecrans) — « Terminer le tracé » / « Annuler le dernier point » ne recouvrent jamais la pile de zoom (46 px à 16 px du bord droit,
+   plus 12 px d'écart = 74 px). Centrée, la bande perd 74 px de chaque côté (390, 768, 1280). Au téléphone, quand la bande est posée en HAUT
+   (`data-pl-trace='posee'`, règle B62-G5-F1) elle est pleine largeur : elle s'arrête avant la pile (right: 74 px). */
+.cal-coque .rp9-map-wrap > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+  max-width: calc(100% - 148px);
+}
+@media (max-width: 639px) {
+  .cal-coque[data-expert='0'][data-pl-trace='posee'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    right: 74px; width: auto; max-width: none;
+  }
 }

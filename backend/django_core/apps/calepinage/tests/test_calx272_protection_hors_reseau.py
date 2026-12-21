@@ -226,7 +226,7 @@ class SansSeuilsTest(unittest.TestCase):
             'mois': 2, 'libelle': 'février', 'consommation_kwh': 8.0,
             'defaillance_kwh': 2.705, 'heures_defaillantes': 2,
             'taux_defaillance': 0.3382},
-        'mentions': ['Banque supposée PLEINE au premier pas : c’est '
+        'mentions': ['Banque supposée pleine au premier pas : c’est '
                      'l’hypothèse la plus favorable, et elle est annoncée.'],
     }
 
@@ -271,9 +271,9 @@ class ChaineDeSimulationTest(SimpleTestCase):
         _suite, sans = self._bloc()
         _suite, avec = self._bloc(seuils=SEUILS)
         self.assertEqual(avec['motif_absence'], '')
-        self.assertTrue(any('Seuils de protection SAISIS' in texte
+        self.assertTrue(any('Seuils de protection saisis' in texte
                             for texte in avec['mentions']))
-        self.assertFalse(any('Seuils de protection SAISIS' in texte
+        self.assertFalse(any('Seuils de protection saisis' in texte
                              for texte in sans['mentions']))
         self.assertGreaterEqual(avec['soc_minimal_pct'],
                                 SEUILS['arret_pct'] - 0.01)

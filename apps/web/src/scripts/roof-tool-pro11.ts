@@ -239,6 +239,7 @@ import {
 import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
 import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, referenceContourRing, deserializeHorizonProfileFromLayout, documentPorteUnePose } from './roofPro11/prefill';
+import { modeDuBesoinApresChargement } from './roofPro11/besoinDuPanVu';
 import { deplacerEpingleALaMain, latitudeDuCalcul, localiserSiTraceVisible, oublierEpingleDeplacee } from './roofPro11/provenanceEpingle'; // ACAL593 — sorti de prefill.ts ; T4-U4-013, T4-X2-005
 import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; // ACAL972
 import { createReperesUi } from './roofPro11/reperesChantier'; // ACAL593
@@ -2767,7 +2768,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       snapshotActiveAreaResult();
     }
     activeAreaId = id;
+    const besoinEtaitAuto = target.neededAuto;
     loadArea(target, garderCamera);
+    neededAuto = modeDuBesoinApresChargement(besoinEtaitAuto, neededAuto); // « Voir » ne fige pas le besoin du pan regardé (calcul de chargement)
   }
 
   /** Supprime une zone. Si c'était l'active, on bascule sur la première restante (chargée),

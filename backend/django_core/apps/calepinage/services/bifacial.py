@@ -112,7 +112,7 @@ def gain_bifacial(*, bifacialite_pct=None, albedo=None, hauteur_pose_m=None,
             'calculable': False, 'gain_pct': None, 'facteurs': {},
             'manquants': manquants, 'source': None, 'hypotheses': [],
             'motif': (
-                'Le gain bifacial n’est PAS calculé : il manque '
+                'Le gain bifacial n’est pas calculé : il manque '
                 + ', '.join(manquants)
                 + '. Aucun gain n’est supposé — une face arrière dont on ne '
                   'connaît ni le sol ni la hauteur de pose ne produit pas un '
@@ -135,7 +135,7 @@ def gain_bifacial(*, bifacialite_pct=None, albedo=None, hauteur_pose_m=None,
         return {
             'calculable': False, 'gain_pct': None, 'facteurs': {},
             'manquants': [], 'source': None, 'hypotheses': [],
-            'motif': ('Le gain bifacial n’est PAS calculé : '
+            'motif': ('Le gain bifacial n’est pas calculé : '
                       + ' ; '.join(hors_bornes) + '.'),
         }
 
@@ -154,7 +154,7 @@ def gain_bifacial(*, bifacialite_pct=None, albedo=None, hauteur_pose_m=None,
     if mismatch is None:
         hypotheses.append(
             "aucun mismatch de face arrière n'est saisi : le gain est publié "
-            'BRUT (PVsyst en applique un, il n’est pas supposé ici)')
+            'brut (PVsyst en applique un, il n’est pas supposé ici)')
     else:
         gain *= max(0.0, 1.0 - mismatch / 100.0)
 
@@ -162,7 +162,7 @@ def gain_bifacial(*, bifacialite_pct=None, albedo=None, hauteur_pose_m=None,
                      if source_albedo else None)
     if source_albedo is None:
         hypotheses.append(
-            "l'albédo est publié SANS source : il est affiché comme non "
+            "l'albédo est publié sans source : il est affiché comme non "
             'sourcé, jamais présenté comme une mesure')
 
     return {

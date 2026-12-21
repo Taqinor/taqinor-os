@@ -56,7 +56,7 @@ export function noteTailleAuto(ctx: CtxTaille, placed: number, carte: { count: n
   const t = tailleAutoEnVigueur(ctx);
   if (!t || !(placed > 0)) return note;
   const kwc = carte && carte.count > 0 ? ` · ${fmtKwc((carte.kwc * placed) / carte.count)} kWc` : '';
-  const tete = `Posé d’après ${t.apres} : ${fmt(placed)} panneaux${kwc}`;
+  const tete = `Posé d’après ${t.apres} : ${fmt(placed)} ${placed === 1 ? 'panneau' : 'panneaux'}${kwc}`;
   if (placed >= t.panneaux) return `${tete} — ajustez si besoin.`;
   const raison = note.startsWith(prefixe) ? note.slice(prefixe.length).replace(/\.$/, '') : '';
   return `${tete} sur ${fmt(t.panneaux)}${raison} ; ajustez si besoin.`;

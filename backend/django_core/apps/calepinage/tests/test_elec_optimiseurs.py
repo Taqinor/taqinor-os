@@ -67,7 +67,7 @@ class RegleDeChaineTest(SimpleTestCase):
         regle = _regle_de_chaine(MODULE, ONDULEUR, None)
 
         self.assertEqual(regle['regle'], REGLE_CHAINE_MODULE)
-        self.assertIn('Voc À FROID du module', regle['libelle'])
+        self.assertIn('Voc à froid du module', regle['libelle'])
         self.assertEqual(regle['verdicts_entree'], [])
         self.assertEqual(regle['bornes_non_verifiables'], [])
 
@@ -76,7 +76,7 @@ class RegleDeChaineTest(SimpleTestCase):
                                  designation='Optimiseur d essai')
 
         self.assertEqual(regle['regle'], REGLE_CHAINE_OPTIMISEUR)
-        self.assertIn('RÉGULÉE', regle['libelle'])
+        self.assertIn('régulée', regle['libelle'])
         # La FICHE qui autorise la substitution est nommée.
         self.assertIn('Optimiseur d essai', regle['source'])
 
@@ -118,7 +118,7 @@ class RegleDeChaineTest(SimpleTestCase):
         # ACAL662 : la compatibilité optimiseur ↔ onduleur, sans onduleur
         # désigné (aucun SKU passé ici), est une 2e borne non vérifiable.
         self.assertEqual(len(regle['bornes_non_verifiables']), 2)
-        self.assertIn('repli PRUDENT', regle['bornes_non_verifiables'][0])
+        self.assertIn('repli prudent', regle['bornes_non_verifiables'][0])
         self.assertIn('non vérifiable',
                       regle['bornes_non_verifiables'][1])
 
@@ -187,9 +187,9 @@ class ComparatifDansLeVerdictTest(SimpleTestCase):
         # s'applique plus, et la note NOMME la fiche qui l'autorise.
         self.assertIsNone(voc_avec['conforme'])
         self.assertFalse(voc_avec['bloquant'])
-        self.assertIn('SUBSTITUÉE', voc_avec['detail'])
+        self.assertIn('règle substituée', voc_avec['detail'])
         self.assertIn('Optimiseur d essai', voc_avec['detail'])
         self.assertEqual(avec['regle_chaine']['regle'],
                          REGLE_CHAINE_OPTIMISEUR)
-        self.assertTrue(any('repli PRUDENT' in message
+        self.assertTrue(any('repli prudent' in message
                             for message in avec['avertissements']))

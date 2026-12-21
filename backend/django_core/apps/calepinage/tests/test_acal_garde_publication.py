@@ -102,8 +102,11 @@ class Garde(BaseApiCalepinage):
                 return_value=[]), \
                 mock.patch('apps.ventes.services.build_devis_from_layout',
                            return_value=devis) as construire:
+            # Lot 69 (21/12) — le module 18,2 A et l'onduleur 10 A forment un couple incompatible, refusé
+            # AVANT ce cliquet : le Directeur passe outre (en-tête) pour que la garde électrique reste jugée.
             reponse = api.post(_url(calepinage.pk, 'generer-devis'),
-                               corps or {}, format='json')
+                               corps or {}, format='json',
+                               HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
         return reponse, construire
 
     def _fil(self, calepinage):

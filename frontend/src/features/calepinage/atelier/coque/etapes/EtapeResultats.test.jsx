@@ -243,6 +243,28 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(await screen.findByTestId('cal-pertes-unifie')).toBeInTheDocument()
   })
 
+  it('lot 69 — pied guidé : une pastille par perte SERVIE, rien pour une perte non servie ; aucune servie ⇒ pas de bloc', async () => {
+    const d = COMPLET()
+    d.cascade.etapes = [{ etape: 'salissure', libelle: 's', perte_kwh: null, perte_pct: 2.5 }]
+    servir(d)
+    rendre()
+    const pied = await screen.findByTestId('cal-resultats-pied')
+    const pastilles = [...pied.querySelectorAll('.cal-res-pied-pastille')].map((n) => n.textContent)
+    expect(pastilles).toEqual(['Poussière'])
+    expect(within(pied).getByText('1 perte appliquée au calcul')).toBeInTheDocument()
+    expect(within(pied).getByRole('button', { name: 'Voir les sources' })).toBeInTheDocument()
+  })
+
+  it('lot 69 — pied guidé : aucune perte servie ⇒ ni titre ni pastille', async () => {
+    const d = COMPLET()
+    d.cascade.etapes = []
+    servir(d)
+    rendre()
+    const pied = await screen.findByTestId('cal-resultats-pied')
+    expect(pied.querySelector('[data-zone="pied-suppose"]')).toBeNull()
+    expect(within(pied).queryByText('Voir les sources')).toBeNull()
+  })
+
   it('guidé : UN SEUL bloc « Ce que ce résultat suppose » réunit pertes, replis servis et détail dépliable (décision du 15/12)', async () => {
     const d = COMPLET()
     d.cascade.etapes = [{ etape: 'salissure', libelle: 's', perte_kwh: null, perte_pct: 2.5 }]
@@ -325,7 +347,7 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
     expect(texte(pertes.querySelector('.cal-res-entete'))).toMatch(/^Du soleil au réseauVoir les \d+ étapes$/)
     expect(texte(pertes.querySelector('.cal-res-info'))).toBe(
       '3 réglages utilisent des valeurs publiées, non mesurées sur ce chantier (reflets du verre, écarts entre panneaux, réflexion du sol). Voir les sources')
-    // 4. Pied : bouton doré (la phrase de durée est dans la tuile de tête), après les deux cartes.
+    // 4. Pied : bouton doré (la phrase de durée est dans la tuile de tête), après les deux cartes. Cet exemple ne sert aucune perte supposée (`salissure`, `lid`, `mismatch_fabricant`) : pas de pastille inventée.
     expect(texte(screen.getByTestId('cal-resultats-pied'))).toBe(
       'Préparer les documents')
     // Ordre global : tuiles, milieu (mois puis pertes), pied.
@@ -838,6 +860,9 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     const haut = bloc.querySelector('.cal-resinc-haut')
     expect(haut.children).toHaveLength(2)
     expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Production pas encore calculée')
+    // ACAL447 — jamais simulé : l'état « à simuler », jamais « périmée » ni « à refaire ».
+    expect(bloc).toHaveAttribute('data-etat', 'jamais')
+    expect(document.body.textContent).not.toMatch(/périmée|Calcul à refaire|depuis le calcul/i)
     expect(within(haut.children[0]).getByRole('button', { name: 'Lancer la simulation' })).toBeInTheDocument()
     expect(haut.children[1]).toHaveTextContent('Pour un résultat complet')
     const ordre = [haut, screen.getByTestId('acal700-sur')]
@@ -891,7 +916,7 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     const SERVI_1930 = [
       { code: 'verdict_electrique', message: 'À compléter', etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'verdict-electrique', champ: '' } },
       { code: 'materiel_designe', message: "module PV non désigné — désignez-le dans l'onglet Matériel électrique ; onduleur non désigné — désignez-le dans l'onglet Matériel électrique", etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'materiel-electrique', champ: '' } },
-      { code: 'chutes_tension', message: "aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a PAS de chute calculable.", etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'cheminement-cables', champ: '' } },
+      { code: 'chutes_tension', message: "aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable.", etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'cheminement-cables', champ: '' } },
       { code: 'terre_protections', message: "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.", etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'decisions-electriques', champ: '' } },
       { code: 'divers', message: 'longueur de dossier (16 modules par chaîne) : les fiches ne permettent pas de calculer la fenêtre de tension — repli assumé, jamais présenté comme un calcul', etape: 'resultats', gravite: 'info', nombre: 14, cible: { onglet: 'production', champ: '' } },
     ]
@@ -2427,13 +2452,13 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
     } finally { nettoyer() }
   })
 
-  it('ACAL1832 — Guidé : « Mois par mois » et « Du soleil au réseau » ont 448 px (plus 300), ses cartes défilent seules en secours', () => {
+  it('ACAL1832 / lot 69 — Guidé : « Mois par mois » et « Du soleil au réseau » ont de 340 à 448 px selon la fenêtre (plus 300), ses cartes défilent seules en secours', () => {
     const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-coque-ecran-hote"><div class="cal-res" id="res">
       <section class="cal-res-milieu" id="milieu"><div class="cal-res-carte" id="carte"><div class="cal-res-graphe" id="graphe"></div></div></section>
       </div></div></div></div>`)
     try {
       const milieu = getComputedStyle(racine.querySelector('#milieu'))
-      expect(milieu.minHeight).toBe('448px')
+      expect(milieu.minHeight).toBe('340px')
       expect(milieu.maxHeight).toBe('448px')
       expect(getComputedStyle(racine.querySelector('#carte')).overflowY).toBe('auto')
       expect(getComputedStyle(racine.querySelector('#carte')).minHeight).toBe('0px')

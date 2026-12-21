@@ -40,6 +40,44 @@ export function partServie(bloc, motif) {
 }
 
 /**
+ * Lot 69 (parcours, point 14) — la part d'une carte DEMANDÉE à `couverture/?kwc=` (`kwc` > 0) qui n'est ni servie ni
+ * omise : en vol, la carte dit qu'elle la lit ; en échec, qu'elle n'a pas pu la lire, avec « réessayer ». Jamais une carte
+ * muette, jamais un chiffre. `null` sans demande ou une fois la réponse arrivée (`partServie` la dit).
+ */
+export function partNonLue(lue, kwc) {
+  if (!(kwc > 0) || !lue) return null
+  if (lue.etat === 'echec') {
+    return { texte: null, nonLue: 'echec', reessayer: lue.reessayer ?? null,
+      phrase: 'Part de la consommation non lue à cette taille : la lecture a échoué.' }
+  }
+  if (lue.etat === 'chargement') return { texte: null, nonLue: 'chargement', phrase: 'Part de la consommation : lecture en cours…' }
+  return null
+}
+
+/**
+ * ACAL1917 (rejeu) — la part d'une carte quand la simulation n'est pas à jour : le serveur ne la calcule pas et dit « aucune
+ * simulation à jour : lancez la simulation ». Pendant que la simulation tourne (`simulation_automatique.en_cours`), la carte
+ * dit qu'elle attend sa fin ; quand la simulation attend une donnée (`simulation_automatique.manquants[].motif`, phrases
+ * servies : matériel non désigné…), elle dit laquelle. Une part dite, en lecture, ou une simulation à jour : inchangée.
+ */
+export function partSelonLaSimulation(part, resultat) {
+  if (part?.pct != null || part?.nonLue || !resultat) return part ?? null
+  if (resultat.simule === true && resultat.simulation_perimee === false) return part ?? null
+  const auto = resultat.simulation_automatique
+  if (auto?.en_cours === true) {
+    return { texte: null, court: 'simulation en cours',
+      motif: 'Part de la consommation en attente de la simulation en cours : elle s’affiche à sa fin.' }
+  }
+  const manquants = (Array.isArray(auto?.manquants) ? auto.manquants : [])
+    .map((m) => (typeof m?.motif === 'string' ? m.motif.trim() : '')).filter(Boolean)
+  if (manquants.length > 0) {
+    return { texte: null, court: 'simulation en attente',
+      motif: `Part de la consommation non calculée : la simulation attend ceci — ${[...new Set(manquants)].join(' ; ')}` }
+  }
+  return part ?? null
+}
+
+/**
  * La production PUBLIÉE (GET resultat/) quand elle est fraîche (`simule`, `simulation_perimee === false`) ET complète
  * (un résultat incomplet est traité comme périmé par le devis : `calepinage/selectors_devis.py` ~55-61) : libellé de
  * l'étape Résultats (« Production la première année »), avec la pose simulée. `null` sinon — la puce garde alors

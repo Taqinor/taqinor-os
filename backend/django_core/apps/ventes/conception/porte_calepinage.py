@@ -565,3 +565,10 @@ def specs_module_du_calepinage(specs, nom):
     from apps.calepinage.services.chaines import specs_module
 
     return specs_module(specs, nom)
+
+
+def verrouiller_calepinage_du_devis(devis):
+    """Relais (lot 69) : la révision d'un devis prend d'abord, sans attendre, la ligne de son
+    calepinage. La porte garde l'import du calepinage en un seul fichier de ventes."""
+    from apps.calepinage.services.liens import verrouiller_calepinage_du_devis as verrouiller
+    return verrouiller(devis)

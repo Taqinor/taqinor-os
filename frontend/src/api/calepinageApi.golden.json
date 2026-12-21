@@ -50,7 +50,9 @@
   ],
   "calepinages.apercuResync": [
     {
-      "config": 3,
+      "config": {
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/apercu-resync/",
       "verbe": "get"
@@ -1232,7 +1234,8 @@
   "calepinages.syncDevis": [
     {
       "config": {
-        "k": 1
+        "k": 1,
+        "timeout": 60000
       },
       "data": 3,
       "url": "/calepinage/calepinages/7/sync-devis/",

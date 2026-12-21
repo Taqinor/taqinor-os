@@ -90,7 +90,7 @@ import {
   tousLesObstacles, // ACAL64
 } from './zones';
 import { suivreAlt } from './altTracker';
-import { viderObstaclesAnnulable } from './bandeauAnnuler'; // ACAL413
+import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN } from './bandeauAnnuler'; // ACAL413
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32
@@ -384,6 +384,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   // — DOM des obstacles —
   const obstacleBtn = $<HTMLButtonElement>('rp9-obstacle');
   const obstacleClearBtn = $<HTMLButtonElement>('rp9-obstacle-clear');
+  if (obstacleClearBtn) obstacleClearBtn.textContent = LIBELLE_EFFACER_OBSTACLES_DU_PAN; // lot 69 — l'action ne touche que le pan actif
   const obsEditPanel = $('rp9-obs-edit');
   const obsLengthEl = $<HTMLInputElement>('rp9-obs-length');
   const obsWidthEl = $<HTMLInputElement>('rp9-obs-width');

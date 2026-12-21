@@ -191,7 +191,7 @@ class NoteDeValidationTest(unittest.TestCase):
         self.assertNotIn('Total du moteur', en)
         self.assertEqual(libelle('val_informatif', 'fr'),
                          validation.MENTION_ECART_INFORMATIF)
-        self.assertIn('INFORMATIVE', en)
+        self.assertIn('informative', en)
         self.assertEqual(libelle('val_non_calcule', 'fr'),
                          validation.NON_CALCULE)
         self.assertEqual(libelle('val_sans_motif', 'fr'),
@@ -663,6 +663,35 @@ class PompageTest(unittest.TestCase):
                    'la pompe (elle ne monte plus l’eau)')
         self.assertEqual(_avertissement_lisible(mention, 'fr'), mention)
         self.assertIn('cut-off point', _avertissement_lisible(mention, 'en'))
+
+    def test_lot69_point_au_dessus_du_souhaite_et_couverture_au_dessus_de_cent_dits_en_une_phrase(self):
+        """Lot 69 (ACAL834 passe 1) — un point de fonctionnement à 20 m³/h pour 12 souhaités et une couverture à
+        281 % se lisent comme des erreurs : une phrase dit la règle de choix et le sens de la couverture, sans
+        aucun chiffre nouveau. Point égal au souhaité, couverture sous 100 % : aucune des deux phrases."""
+        from apps.calepinage.services.rapport import pompage
+        regle = 'la plus petite pompe compatible dont la courbe atteint au moins le débit souhaité'
+        sens = 'Une couverture au-dessus de 100 % veut dire'
+        stocke = copy.deepcopy(POMPAGE_STOCKE)
+        bloc = stocke['pompage_dernier']
+        bloc['entrees']['debit_souhaite_m3h'] = 12.0
+        bloc['pompe']['point_fonctionnement']['debit_m3h'] = 20.0
+        bloc['besoin']['couverture_pct_mois'] = [281.3] * 12
+        page = pompage.html_de_section({'resultat_stocke': stocke, 'langue': 'fr'})
+        self.assertIn(regle, page)
+        self.assertIn(sens, page)
+        anglais = pompage.html_de_section({'resultat_stocke': stocke, 'langue': 'en'})
+        self.assertIn('smallest compatible pump', anglais)
+        self.assertIn('coverage above 100%', anglais)
+        self.assertNotIn(regle, anglais)
+        bloc['pompe']['point_fonctionnement']['debit_m3h'] = 12.0
+        bloc['besoin']['couverture_pct_mois'] = [95.0] * 12
+        page = pompage.html_de_section({'resultat_stocke': stocke, 'langue': 'fr'})
+        self.assertNotIn(regle, page)
+        self.assertNotIn(sens, page)
+        # sans série mensuelle, la couverture n'est pas imprimée : sa phrase non plus.
+        bloc['besoin']['couverture_pct_mois'] = [281.3] * 12
+        bloc['volumes']['m3_mois_pvgis'] = None
+        self.assertNotIn(sens, pompage.html_de_section({'resultat_stocke': stocke, 'langue': 'fr'}))
 
     def test_sans_enregistrement_la_section_est_absente(self):
         for stocke in ({}, {'pompage_dernier': {}}, None):

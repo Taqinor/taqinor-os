@@ -149,6 +149,8 @@ class Plafonds(unittest.TestCase):
         self.assertEqual(r["conception"]["debit_conception_m3h"], 20)
         self.assertTrue(r["conception"]["plafonds"]["atteint"])
         self.assertIn("plafond_forage", _codes(r))
+        message = [x["message"] for x in r["alertes"] if x["code"] == "plafond_forage"][0]
+        self.assertIn("n'en donne que 20,0 m³/h", message)  # Lot 69 — virgule décimale
 
     def test_part_du_reglage_appliquee_si_saisie(self):
         r = conception(besoin=besoin_retenu(volume_declare_m3_jour=32 * H_PIC),
@@ -215,6 +217,9 @@ class Alertes(unittest.TestCase):
         alerte = [a for a in r["alertes"]
                   if a["code"] == "debit_actuel_incoherent"][0]
         self.assertEqual(alerte["champ"], "debit_actuel_m3h")
+        # Lot 69 — virgule décimale dans la phrase servie, jamais un point.
+        self.assertIn("Débit actuel déclaré 80,0 m³/h à 80 m", alerte["message"])
+        self.assertNotRegex(alerte["message"], r"\d\.\d")
 
     def test_pompe_actuelle_coherente_sans_alerte(self):
         r = conception(besoin=besoin_retenu(debit_actuel_m3h=5,
@@ -434,6 +439,8 @@ class PompesParVariateur(unittest.TestCase):
         self.assertEqual(r["verdict"], "depasse")
         self.assertEqual(r["kw_demande"], 6.6)
         self.assertLess(r["reserve_kw"], 0)
+        # Lot 69 — la phrase servie écrit la virgule décimale à la source.
+        self.assertEqual(r["motif"], "6,6 kW de pompes au-dessus des 5,5 kW du variateur")
 
     def test_donnee_absente_non_verifiable(self):
         r = controle_pompes_par_variateur(pompes=self._pompes(4), variateur=self.VAR)

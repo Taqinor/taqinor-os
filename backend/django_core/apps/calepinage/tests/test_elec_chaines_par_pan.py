@@ -115,7 +115,7 @@ class TroisPansTest(SimpleTestCase):
         self.assertIn("Onduleur d essai 10 kW", message)
         self.assertIn('PAN-3', message)
         self.assertFalse(conception.partage_mppt)
-        self.assertIn('NON autorisé', conception.regle_mppt)
+        self.assertIn('non autorisé', conception.regle_mppt)
 
     def test_polystring_publie_autorise_le_partage_et_le_dit(self):
         onduleur = dict(ONDULEUR, chaines_max_par_mppt=2)
@@ -123,7 +123,7 @@ class TroisPansTest(SimpleTestCase):
         conception = _concevoir(_layout(12, 8, 6), onduleur=onduleur)
 
         self.assertTrue(conception.partage_mppt)
-        self.assertIn('AUTORISÉ', conception.regle_mppt)
+        self.assertIn('MPPT autorisé', conception.regle_mppt)
         self.assertIn("Onduleur d essai 10 kW", conception.regle_mppt)
         # Aucun message de dépassement : la fiche autorise le partage.
         self.assertNotIn("n'a que 2 entrée(s) MPPT",

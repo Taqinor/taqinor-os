@@ -480,7 +480,7 @@
         "cle": "pertes_pvgis_comprises_pct",
         "valeur": 14,
         "statut": "source",
-        "source": "backend/django_core/apps/parametres/pvgis_profils.py:128 (PVGIS_LOSS_PCT) — déjà comprises : AUCUN derate supplémentaire (les 0,82-0,90 de Water Mission sont refusés : double comptage)",
+        "source": "backend/django_core/apps/parametres/pvgis_profils.py:128 (PVGIS_LOSS_PCT) — déjà comprises : aucun derate supplémentaire (les 0,82-0,90 de Water Mission sont refusés : double comptage)",
         "usage": "calcul",
         "libelle": {"fr": "Pertes du système photovoltaïque déjà comprises dans la production PVGIS (%)", "en": "Photovoltaic system losses already included in the PVGIS yield (%)", "ar": "خسائر النظام الكهروضوئي المحتسبة مسبقًا في إنتاج PVGIS (%)"},
         "source_client": {"fr": "Réglage de pertes de l'outil PVGIS (Commission européenne) utilisé pour la production ; aucune perte n'est comptée deux fois", "en": "Loss setting of the PVGIS tool (European Commission) used for the yield; no loss is counted twice", "ar": "إعداد الخسائر في أداة PVGIS (المفوضية الأوروبية) المستعملة للإنتاج؛ لا تُحتسب أي خسارة مرتين"}

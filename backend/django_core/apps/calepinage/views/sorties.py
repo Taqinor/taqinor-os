@@ -92,7 +92,7 @@ def _base(calepinage):
     return '/api/django/calepinage/calepinages/%s/' % calepinage.pk
 
 
-def inventaire_des_sorties(calepinage):
+def _inventaire_des_sorties(calepinage):
     """CAL175 — l'inventaire des sorties d'un calepinage, telles qu'elles sont.
 
     Un INVENTAIRE, pas une fabrique : cette fonction ne produit aucun document.
@@ -102,6 +102,7 @@ def inventaire_des_sorties(calepinage):
 
     La forme est celle de ``contract_samples/calepinage_sorties.json`` (PACT10).
     """
+    from ..services.export_dxf import dxf_porte_les_chaines
     from ..services.planche import geometrie_de_planche, PlancheRefusee
 
     base = _base(calepinage)
@@ -133,6 +134,8 @@ def inventaire_des_sorties(calepinage):
         }
 
     dessinable = geometrie is not None
+    # Lot 69 — « le DXF porte les chaînes » : la MÊME lecture que l'export (``export_dxf``).
+    dxf_chaines = dessinable and dxf_porte_les_chaines(calepinage)
     sorties = [
         entree('planche_pdf', 'Planche de calepinage cotée (A3)', 'pdf',
                'planche.pdf/', dessinable, motif_dessin),
@@ -179,6 +182,7 @@ def inventaire_des_sorties(calepinage):
         # n'existe pas.
         'layout_hash': calepinage.layout_hash or None,
         'version_moteur': calepinage.version_moteur or None,
+        'dxf_porte_les_chaines': bool(dxf_chaines),
         'sorties': sorties,
     }
 
@@ -628,3 +632,18 @@ def en_tete_de_telechargement(nom_fichier):
     from django.utils.http import content_disposition_header
 
     return content_disposition_header(True, nom_fichier)
+
+
+def inventaire_des_sorties(calepinage):
+    """CAL175 — l'inventaire des sorties (corps : ``_inventaire_des_sorties``).
+
+    Lot 69 (mémoire de l'onglet Fixation) : la note de calcul et l'indicateur
+    DXF lisent la MÊME publication ``GET resultat/`` ; le cadre la calcule une
+    seule fois pour toute la liste, puis la relâche. Défini en fin de module :
+    les lignes des ``@action`` (``scripts/calepinage_actions_allow.txt``) ne
+    bougent pas.
+    """
+    from ..services.electrique import une_publication_par_lecture
+
+    with une_publication_par_lecture():
+        return _inventaire_des_sorties(calepinage)

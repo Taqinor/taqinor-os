@@ -122,13 +122,23 @@ export function usePoseVivante(actif, builderApi = null) {
   return actif ? pose : null
 }
 
+// Lot 69 — accord au singulier d'une note composée par le script (« 1 panneaux … seuls 1 tiennent » →
+// « 1 panneau … seul 1 tient »). La source est dans apps/web ; ici on n'accorde que ce qu'on affiche.
+export function accorderNote(note) {
+  if (typeof note !== 'string') return note
+  return note
+    .replace(/(?<![\d.,])\b1(\s+)panneaux\b/g, '1$1panneau')
+    .replace(/\bseuls(\s+1)\s+tiennent\b/g, 'seul$1 tient')
+    .replace(/(?<![\d.,])\b1(\s+)tiennent\b/g, '1$1tient')
+}
+
 function lireBesoin() {
   const champ = $('rp9-need-input')
   if (!champ) return null
   const note = texteDe('rp9-need-note')
   // « … seuls 55 tiennent … » (besoin > ce qui tient) ou « on pose ce qui tient (55) » (aucune cible) — optimizer.ts ;
   // T4-X8-012 — « … le plus de panneaux possible : 9 posés. » (affichageErp.ts::noteLePlus).
-  const tiennent = /(\d[\d\s]*)\s+tiennent/.exec(note) ?? /ce qui tient \((\d[\d\s]*)\)/.exec(note)
+  const tiennent = /(\d[\d\s]*)\s+tien(?:nen)?t\b/.exec(note) ?? /ce qui tient \((\d[\d\s]*)\)/.exec(note)
     ?? /possible : (\d[\d\s]*)/.exec(note) // lot 59 — « Le plus de panneaux possible : 7 ; la pose dessinée : 5 posés. » : le 7
   // T4-X8-012 — sur « le plus de panneaux », le champ AFFICHE le besoin de la facture et le script le marque
   // `data-le-plus="1"` (affichageErp.ts::peindreChampBesoin) : le choix reste le plafond, jamais ce nombre affiché.

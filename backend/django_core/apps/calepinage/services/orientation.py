@@ -82,8 +82,8 @@ PARAMETRES_EXIGES_PVCALC = {'peakpower': PUISSANCE_EXIGEE_KWC,
 #: Les références CITÉES (jamais des constantes recopiées).
 REFERENCE = (
     'OpenSolar — Generating a Shade Report : TOF = part de l\'ensoleillement '
-    'non ombré à l\'inclinaison et à l\'azimut RÉELS, rapportée à '
-    "l'inclinaison et à l'azimut OPTIMAUX (https://support.opensolar.com/hc/"
+    'non ombré à l\'inclinaison et à l\'azimut réels, rapportée à '
+    "l'inclinaison et à l'azimut optimaux (https://support.opensolar.com/hc/"
     'en-us/articles/11007607272207-Generating-a-Shade-Report) ; HelioScope — '
     'TSRF = accès solaire × TOF (https://help-center.helioscope.com/hc/en-us/'
     'articles/8198877052435-Total-Solar-Resource-Factor-TSRF) ; PVGIS — '
@@ -93,7 +93,7 @@ REFERENCE = (
     'service_en).')
 
 MOTIF_SANS_CLIENT = (
-    "Aucun client PVGIS n'est disponible pour demander le plan OPTIMAL du "
+    "Aucun client PVGIS n'est disponible pour demander le plan optimal du "
     'site : le TOF n\'est pas publié. Un TOF supposé à 1,0 affirmerait que '
     'ce toit est orienté au mieux.')
 
@@ -102,12 +102,12 @@ MOTIF_SANS_SITE = (
     'pas être demandé à PVGIS, et le TOF n\'est pas publié.')
 
 MOTIF_SANS_SERIE = (
-    "Aucune série horaire pour ce pan : l'irradiation du plan RÉEL n'est pas "
+    "Aucune série horaire pour ce pan : l'irradiation du plan réel n'est pas "
     'mesurée, le TOF n\'est pas publié.')
 
 MOTIF_SERIE_SANS_IRRADIANCE = (
     'La série de ce pan ne porte aucune irradiance de plan « gi_w_m2 » : '
-    "l'irradiation du plan RÉEL n'est pas mesurée, le TOF n'est pas publié.")
+    "l'irradiation du plan réel n'est pas mesurée, le TOF n'est pas publié.")
 
 MOTIF_OPTIMAL_SANS_IRRADIATION = (
     'La réponse PVcalc de PVGIS ne porte pas l\'irradiation annuelle du plan '

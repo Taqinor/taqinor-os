@@ -573,7 +573,7 @@ etape('PA2.5-ACAL451-445-461-463-467-452-475-simulation', ['ACAL445', 'ACAL451',
     expect(texte, 'pas la note « irradiation mensuelle non publiée »').not.toMatch(/irradiation mensuelle non publiée/)
     expect(texte, 'section « Note de validation » imprimée').toMatch(/Note de validation/)
     expect(texte, 'méthode du banc').toMatch(/Méthode : la production de notre chaîne/)
-    expect(texte, 'écarts informatifs').toMatch(/INFORMATIFS/)
+    expect(texte, 'écarts informatifs').toMatch(/informatifs/)
     expect(texte, 'ligne de CETTE étude').toMatch(/Cette étude :/)
     expect(texte, 'aucune revendication « validé »').not.toMatch(/\bvalidée? par\b/i)
   } finally {

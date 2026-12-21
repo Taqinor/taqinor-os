@@ -63,7 +63,13 @@ export default function SemaineBatterie({ calepinageId }) {
   if (!raison && !points.length) raison = 'série horaire indisponible'
   else if (!raison && agregee) raison = serie?.motif_troncature ? `${AGREGEE} — ${serie.motif_troncature}` : AGREGEE
   else if (!raison && !(serie?.colonnes || []).includes('batterie_soc_pct')) raison = SANS_COLONNE
-  else if (!raison && !donnees.some((d) => d.soc !== null)) raison = `aucun état de charge servi pour ${MOIS[mois - 1]}`
+  else if (!raison && !donnees.some((d) => d.soc !== null)) {
+    // Série type (TMY) : un seul jour par mois (le 15), donc jamais la semaine du 8 au 14.
+    const joursDuMois = points.filter((p) => p.mois === mois).map((p) => p.jour)
+    raison = joursDuMois.length && joursDuMois.every((j) => j === 15)
+      ? `aucun état de charge pour ${MOIS[mois - 1]} : la série type (TMY) ne porte que le jour 15 de chaque mois, pas la semaine du 8 au 14`
+      : `aucun état de charge servi pour ${MOIS[mois - 1]}`
+  }
 
   const titre = annee === null
     ? `Semaine du 8 au 14 ${MOIS[mois - 1]}`

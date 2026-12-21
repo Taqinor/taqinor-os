@@ -184,7 +184,7 @@ class RefusTest(SimpleTestCase):
                'fournisseur_imagerie')
 
     def test_ign_sans_attribution_refuse(self):
-        """L'IGN impose sa mention : elle est SAISIE, jamais inventée."""
+        """L'IGN impose sa mention : elle est saisie, jamais inventée."""
         erreur = _refus(self, {'pays': 'fr',
                                'fournisseur_imagerie': 'ign_bd_ortho'},
                         'attribution')

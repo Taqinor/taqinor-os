@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { renderHook, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
-import { lireConstructeur, phraseTaillesDeLaBande, usePoseVivante } from './constructeur'
+import { accorderNote, lireConstructeur, phraseTaillesDeLaBande, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
@@ -220,5 +220,15 @@ describe('R26-4 — lireConstructeur().soleil.carte : la légende suit la teinte
     expect(carte(true, 'oui')).toEqual({ active: true })
     expect(carte(true, 'non')).toEqual({ active: false })
     expect(carte(false, 'oui')).toEqual({ active: false })
+  })
+})
+
+describe('Lot 69 — accorderNote : le singulier s\'accorde dans la note de taille', () => {
+  it('« 1 panneaux … seuls 1 tiennent » devient « 1 panneau … seul 1 tient »', () => {
+    expect(accorderNote('Pour 1 panneaux, seuls 1 tiennent sur ce toit.')).toBe('Pour 1 panneau, seul 1 tient sur ce toit.')
+  })
+  it('ne touche ni le pluriel ni un nombre dont le 1 n\'est qu\'un chiffre', () => {
+    const note = 'Pour 11 panneaux, seuls 11 tiennent ; 21 panneaux ; 1,5 panneaux ; seuls 12 tiennent.'
+    expect(accorderNote(note)).toBe(note)
   })
 })

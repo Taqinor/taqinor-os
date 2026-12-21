@@ -201,6 +201,10 @@ diff_configurations_devis = _historique_config.diff_configurations_devis
 # SPL263 — renouvellement / révision dans ``domain/revision.py``.
 from apps.ventes.domain import revision as _revision  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 renouveler_devis = _revision.renouveler_devis
+# Lot 69 (D-ACAL-73, 21/12/2026) — « Mettre à jour le devis » du calepinage sur un ENVOYÉ crée la V+1
+# (lu par calepinage, services/devis.py).
+RevisionError = _revision.RevisionError
+reviser_pour_la_conception = _revision.reviser_pour_la_conception
 mark_devis_sent = _envoi.mark_devis_sent
 
 
@@ -631,6 +635,7 @@ __all__ = [
     'RELANCE_AUTO_NOTE',
     'RELANCE_AUTO_NOTE_RESOLUE',
     'SCENARIOS_DEMANDABLES',
+    'RevisionError',
     'SCENARIO_AVEC_BATTERIE',
     'SCENARIO_LES_DEUX',
     'SCENARIO_SANS_BATTERIE',
@@ -784,6 +789,7 @@ __all__ = [
     'reset_relance_escalation',
     'resynchroniser_conception',
     'resynchroniser_devis_pour_produit',
+    'reviser_pour_la_conception',
     'revoquer_lien_paiement',
     'save_devis_as_preset',
     'scenario_effectif',

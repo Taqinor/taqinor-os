@@ -65,6 +65,7 @@ import urllib.parse
 import urllib.request
 import zlib
 from .valeurs import nombre as _flottant
+from .periode_annees import periode_annees
 
 import logging
 
@@ -969,7 +970,8 @@ class ClientPvgis:
             'base': meteo.get('radiation_db') or base,
             'base_demandee': base,
             'base_meteo': meteo.get('meteo_db'),
-            'fenetre_annees': (f'{an_min}-{an_max}'
+            # Lot 69 (ACAL764) — une année seule s'écrit « 2020 », jamais « 2020-2020 ».
+            'fenetre_annees': (periode_annees([an_min, an_max])
                                if an_min is not None and an_max is not None
                                else None),
             # Revue lot 6 (ACAL1715) — l'INSTANT des valeurs, tel que PVGIS le
@@ -987,7 +989,7 @@ class ClientPvgis:
         if politique is None or not getattr(politique, 'valeur_loss', ''):
             raise EntreeInvalide(
                 'Aucune politique de pertes n\'a été fournie : le module '
-                'passe TOUJOURS à PVGIS la somme explicite de ses postes '
+                'passe toujours à PVGIS la somme explicite de ses postes '
                 '(CAL238) et n\'appelle pas sans elle.', champ='pertes')
         return {
             'lat': _coordonnee(lat, champ='lat', maxi=90.0),
@@ -1140,7 +1142,7 @@ def _horizon_demande(horizon, masque_dans_la_geometrie):
     if masque_dans_la_geometrie:
         if horizon is not None:
             raise EntreeInvalide(
-                "Les trois cas d'horizon sont EXCLUSIFS : un profil est "
+                "Les trois cas d'horizon sont exclusifs : un profil est "
                 'fourni ET le masque est déclaré déjà porté par la géométrie '
                 '3D. Il faut choisir — sans quoi le même masque serait '
                 'compté deux fois.', champ='horizon')
@@ -1191,7 +1193,8 @@ def _bloc_meteo(charge, base_demandee, params, *, url, depuis_cache, annees,
         'base_demandee': base_demandee,
         'base_meteo': meteo.get('meteo_db'),
         'mode': None,
-        'fenetre_annees': (f'{an_min}-{an_max}'
+        # Lot 69 (ACAL764) — une année seule s'écrit « 2020 », jamais « 2020-2020 ».
+        'fenetre_annees': (periode_annees([an_min, an_max])
                            if an_min is not None and an_max is not None
                            else None),
         'annees': list(annees),

@@ -125,7 +125,10 @@
    « Du soleil au réseau » était coupée à « Autres pertes » : le milieu a la hauteur de la maquette, 448 px, fixe ; l'écran défile. */
 .cal-coque[data-expert='0'] .cal-coque-plein > .cal-coque-ecran-hote > .cal-res { flex: 1 0 auto; }
 @container (min-width: 861px) {  /* deux colonnes seulement : étroit, les cartes s'empilent et l'écran défile */
-  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 448px; min-height: 448px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
+  /* Lot 69 — à 1440 × 900 le milieu (448 px) passait sous le pied collé : le graphe perdait son axe des mois. Il prend la place
+     qui reste entre les tuiles et le pied (fenêtre moins 530 px : en-tête 88, tuiles 212, bandeau et écarts 74, pied 150, marge),
+     jamais moins de 340 px (le graphe garde son axe, l'écran défile) ni plus de 448. */
+  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 clamp(340px, calc(100dvh - 530px), 448px); min-height: 340px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
   .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow-y: auto; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 32px; }
@@ -171,6 +174,20 @@
 .cal-res-pied-ligne { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; min-height: 104px; padding: 0 22px; border-radius: var(--cal-rayon-carte);
   background: var(--cal-surface); box-shadow: var(--cal-ombre-posee); font-size: 14px; color: var(--cal-texte-2); }
 .cal-res-pied-ligne:empty { display: none; }
+/* Lot 69 (maquette v2, Resultats.dc.html, pied) — « Ce que ce résultat suppose » : le titre, les pertes servies en pastilles et
+   « Voir les sources », sur la carte à gauche du bouton. Pas de pastille pour une perte non servie. */
+.cal-res-pied-suppose { flex: 2 1 0; min-width: 0; min-height: 104px; display: flex; align-items: center; gap: 12px 20px;
+  flex-wrap: wrap; padding: 12px 22px; border-radius: var(--cal-rayon-carte); background: var(--cal-surface);
+  box-shadow: var(--cal-ombre-posee); }
+.cal-res-pied-suppose-titres { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cal-res-pied-suppose-titre { font: 600 16px var(--font-display); color: var(--cal-texte-1); }
+.cal-res-pied-suppose-sous { font-size: 13px; color: var(--cal-texte-2); }
+.cal-res-pied-pastilles { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cal-res-pied-pastille { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 18px;
+  font-size: 13px; font-weight: 500; color: var(--cal-texte-1); background: var(--cal-surveiller-fond);
+  border: 1px solid var(--cal-surveiller-filet); }
+.cal-res-pied-pastille > span { width: 6px; height: 6px; border-radius: 3px; background: var(--cal-action); }
+.cal-res-pied-sources { flex: none; }
 /* Rejeu 20 (ACAL1958) — UN SEUL gabarit pour le bouton, dans tous les états de résultat : 340 × 52, rayon 14, 15 px, ombre dorée,
    texte sur une ligne. Avec la phrase de durée voisine (dossiers à durée omise) le bouton valait 330 × 104 (il passait sur deux lignes
    ou s'étirait à la hauteur de la phrase) : il reste 340 × 52, centré dans la rangée ; la phrase garde sa carte et son texte à côté. */
@@ -255,19 +272,20 @@
 .cal-resinc-compteur { font-size: 13px; }
 .cal-resinc-liste { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none;
   border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-piece); overflow: hidden; }
-.cal-resinc-ligne { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 8px 14px 8px 16px;
+.cal-resinc-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-height: 72px; padding: 8px 14px 8px 16px;
   border-top: 1px solid var(--cal-filet); }
 .cal-resinc-ligne:first-child { border-top: 0; }
 .cal-resinc-rang { width: 32px; height: 32px; flex: none; box-sizing: border-box; display: flex; align-items: center;
   justify-content: center; border-radius: 16px; border: 1.5px dashed var(--cal-or-trait);
   font: 700 14px var(--font-display); color: var(--cal-or-texte); }
-.cal-resinc-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* Le texte garde au moins 240 px (flex-basis) : le bouton voisin, large d'environ 440 px, passe sous lui au lieu de l'écraser. */
+.cal-resinc-texte { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cal-resinc-nom { font: 600 15px var(--font-brand); }
 .cal-resinc-raison { font-size: 13px; color: var(--cal-texte-2); }
 /* ACAL1942 — « Recalculer » (Expert > Pertes, résultat frais : plus d'action suivante) prend le même gabarit contour : l'or reste
    à l'action qui fait avancer. */
 .cal-resinc-bouton,
-.cal-coque [data-testid='calx48-lancer-bouton'][data-etat='frais'] { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; flex: none;
+.cal-coque [data-testid='calx48-lancer-bouton'][data-etat='frais'] { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; flex: none; max-width: 100%;
   padding: 0 18px; box-sizing: border-box; border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-bouton);
   background: var(--cal-surface); color: var(--cal-texte-1); font: 600 14px var(--font-brand); text-decoration: none; }
 .cal-resinc-demarrage { display: flex; align-items: center; gap: 18px; padding: 18px 18px 18px 20px;

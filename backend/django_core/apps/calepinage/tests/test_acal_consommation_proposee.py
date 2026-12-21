@@ -497,7 +497,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         conception rangée : la simulation lit la consommation de la conception
         (``document_avec_conso_de_la_conception``). La provenance publiée est la facture du lead
         (par la conception), jamais « courbe saisie dans l'atelier » ; les chiffres ne bougent pas.
-        Une vraie saisie garde « layout » et sa phrase « SAISIES dans l'atelier »."""
+        Une vraie saisie garde « layout » et sa phrase « saisies dans l'atelier »."""
         from apps.calepinage.services.rapport.consommation import _origine
         from apps.calepinage.services.suppositions import supposition_conso_du_lead
 
@@ -515,7 +515,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.assertEqual(bloc['courbe_origine'], 'facture_lead')  # rouge sur la tête : « layout »
         avis = ' '.join(bloc['avertissements'])
         self.assertIn('conception du lead', avis)
-        self.assertNotIn("SAISIES dans l'atelier", avis)
+        self.assertNotIn("saisies dans l'atelier", avis)
         self.assertEqual(_origine(bloc, 'fr'), 'profil de la facture')
         self.assertEqual([s['code'] for s in supposition_conso_du_lead(bloc, self.calepinage)],
                          ['consommation_facture_lead'])
@@ -536,7 +536,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.calepinage.save()
         saisie = construire_courbe_charge(serie_de_test(), consommation=self._declaration())['consommation']
         self.assertEqual(saisie['courbe_origine'], 'layout')
-        self.assertIn("SAISIES dans l'atelier", ' '.join(saisie['avertissements']))
+        self.assertIn("saisies dans l'atelier", ' '.join(saisie['avertissements']))
         self.assertEqual(supposition_conso_du_lead(saisie, self.calepinage), [])
 
     def test_les_kwh_declares_passent_avant_la_facture(self):
@@ -1025,7 +1025,7 @@ class SaisonsLuesParLaSimulationTest(SimpleTestCase):
         self.assertIn(7, MOIS_ETE)
         self.assertAlmostEqual(janvier[0], 0.5 * 0.8)
         self.assertAlmostEqual(juillet[0], 0.5 * 1.5)
-        self.assertTrue(any('saisonnalité SAISIE' in texte
+        self.assertTrue(any('saisonnalité saisie' in texte
                             for texte in avec['avertissements']))
 
 

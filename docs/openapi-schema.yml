@@ -8393,7 +8393,7 @@ query_params:
   get /api/django/automation/rule-versions/: ordering page page_size rule search
   get /api/django/automation/rules/: enabled ordering page page_size trigger_type
   get /api/django/automation/runs/: ordering page page_size rule status
-  get /api/django/calepinage/calepinages/: client depuis etiquette lead ordering page page_size q responsable statut
+  get /api/django/calepinage/calepinages/: client depuis etape_commerciale etiquette lead ordering page page_size q responsable statut
   get /api/django/calepinage/calepinages/a-traiter/: limite
   get /api/django/calepinage/calepinages/contenance/: largeur_m lead longueur_m origine pente_deg produit toit_plat
   get /api/django/calepinage/calepinages/du-lead/: lead
@@ -9255,7 +9255,7 @@ query_params:
   get /api/v1/automation/rule-versions/: ordering page page_size rule search
   get /api/v1/automation/rules/: enabled ordering page page_size trigger_type
   get /api/v1/automation/runs/: ordering page page_size rule status
-  get /api/v1/calepinage/calepinages/: client depuis etiquette lead ordering page page_size q responsable statut
+  get /api/v1/calepinage/calepinages/: client depuis etape_commerciale etiquette lead ordering page page_size q responsable statut
   get /api/v1/calepinage/calepinages/a-traiter/: limite
   get /api/v1/calepinage/calepinages/contenance/: largeur_m lead longueur_m origine pente_deg produit toit_plat
   get /api/v1/calepinage/calepinages/du-lead/: lead

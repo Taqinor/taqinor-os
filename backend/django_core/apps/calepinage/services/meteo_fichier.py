@@ -62,7 +62,9 @@ from __future__ import annotations
 import datetime
 import hashlib
 
+from .chaine_decalage import annees_couvertes
 from .chaine_pertes import PLAFOND_FENETRE_ANNEES
+from .periode_annees import periode_annees
 from .pvgis_serie import (
     BASE_HEURE_UTC,
     COLONNES_COMPOSANTES,
@@ -143,9 +145,9 @@ def colonne_en_mots_maj(colonne):
 
 
 MOTIF_HORIZONTAL_SEUL = (
-    "Cette colonne (« {colonne} ») porte une irradiance HORIZONTALE sous un nom "
+    "Cette colonne (« {colonne} ») porte une irradiance horizontale sous un nom "
     "que le dépôt ne lit pas : la chaîne de pertes a besoin de l'irradiance sur "
-    "le PLAN des modules (colonne « {attendue} ») ou, à l'horizontale, de la "
+    "le plan des modules (colonne « {attendue} ») ou, à l'horizontale, de la "
     'colonne « ghi_w_m2 » (avec le rayonnement direct normal, colonne « dni_w_m2 », et le rayonnement diffus '
     'horizontal, colonne « dhi_w_m2 », ou seule : ses composantes '
     "sont alors déduites par le modèle saisi). Aucune irradiance de plan n'est "
@@ -235,7 +237,7 @@ def _entete(lignes):
                 return separateur, titres, rang
     raise MeteoFichierRefuse(
         'Aucune colonne « {0} » dans ce fichier : la première ligne doit '
-        'NOMMER ses colonnes (séparateur « ; » ou « , »), et porter au '
+        'nommer ses colonnes (séparateur « ; » ou « , »), et porter au '
         'minimum « {0} » et « {1} ».'.format(
             COLONNE_HORODATAGE, COLONNE_IRRADIANCE_PLAN),
         champ=COLONNE_HORODATAGE)
@@ -333,7 +335,8 @@ def _verifier_calendrier(moments):
 
 
 def _bloc_meteo_fichier(*, fournisseur, nom_fichier, contenu, lignes_lues,
-                        annees, decalages, obtenue_le):
+                        annees, decalages, obtenue_le,
+                        annees_couvertes_du_fichier=None):
     """Le bloc ``meteo`` du contrat CALX143, vu d'un FICHIER.
 
     Les clés que seul PVGIS pourrait renseigner (base de rayonnement, base
@@ -347,8 +350,7 @@ def _bloc_meteo_fichier(*, fournisseur, nom_fichier, contenu, lignes_lues,
         'base_demandee': None,
         'base_meteo': None,
         'mode': None,
-        'fenetre_annees': ('{0}-{1}'.format(annees[0], annees[-1])
-                           if annees else None),
+        'fenetre_annees': periode_annees(annees_couvertes_du_fichier or annees),
         'annees': list(annees),
         'point': {'lat': None, 'lon': None, 'altitude_m': None},
         'horizon': {'origine': 'aucun', 'hauteur_max_deg': None,
@@ -489,7 +491,9 @@ def lire_serie_meteo(fichier, *, fournisseur='', nom_fichier='',
         'meteo': _bloc_meteo_fichier(
             fournisseur=fournisseur, nom_fichier=nom_fichier,
             contenu=contenu, lignes_lues=len(points), annees=annees,
-            decalages=sorted(decalages), obtenue_le=horodatage),
+            decalages=sorted(decalages), obtenue_le=horodatage,
+            annees_couvertes_du_fichier=sorted(annees_couvertes(
+                dict.fromkeys(annees, 0.0), points, 1.0))),
         'annees': annees,
         # Aucune requête n'a été faite : il n'y a ni URL ni cache à publier.
         'url': None,

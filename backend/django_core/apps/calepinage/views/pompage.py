@@ -260,9 +260,16 @@ def _bilans_reservoir(corps, besoin_jour_mois, pvgis, profils, reservoir, motif_
         heures_demande_h=_nombre(corps.get('heures_demande_h')), volume_reservoir_m3=reservoir)
     if bilan_reservoir.get('motif') == 'production non calculée' and motif_volumes:  # Lot 66 — la vraie cause
         bilan_reservoir['motif'] = 'production non calculée — ' + motif_volumes
-        avec = (comparaison or {}).get('avec_reservoir')  # relecture L66A : le bloc « Avec le réservoir » aussi
-        if isinstance(avec, dict) and avec.get('motif_bilan') == 'production non calculée':
-            avec['motif_bilan'] = bilan_reservoir['motif']
+        # relecture L66A : le bloc « Avec le réservoir » aussi ; relecture lot 70 : « Pompage direct » de même.
+        for cle in ('avec_reservoir', 'direct'):
+            option = (comparaison or {}).get(cle)
+            if isinstance(option, dict) and option.get('motif_bilan') == 'production non calculée':
+                option['motif_bilan'] = bilan_reservoir['motif']
+    # Lot 69 — la carte « Avec le réservoir » absente disait le motif sans la cause : on la joint, comme le direct.
+    sans_heures = 'heures de soleil équivalent non calculées'
+    if motif_volumes and isinstance(comparaison, dict) and sans_heures in (comparaison.get('motif') or ''):
+        comparaison['motif'] = comparaison['motif'].replace(
+            sans_heures, sans_heures + ' — ' + motif_volumes)
     return bilan_reservoir, comparaison
 
 
@@ -287,6 +294,12 @@ def _cause_sans_production(volumes, kwc, choix, erreurs):
         return ('des pompes conviennent mais n’ont pas de prix renseigné : '
                 + ', '.join(str(n) for n in choix['sans_prix'] if n))
     return 'aucune pompe à courbe ne délivre le débit demandé à cette HMT'
+
+
+def _fr(valeur, chiffres=None):
+    """Un nombre servi dans une phrase, à la française : virgule décimale, jamais un point."""
+    texte = '%.*f' % (chiffres, valeur) if chiffres is not None else '%g' % valeur
+    return texte.replace('.', ',')
 
 
 def _pompes_sur_variateur(corps, variateur_servi):
@@ -567,7 +580,7 @@ def pompage(self, request, pk=None):
         if volumes['plafond_atteint']:  # ACAL1114 — fabriquée du seul `plafond_atteint`
             alertes.append({'code': 'plafond_forage', 'champ': 'debit_exploitation_m3h', 'message': (
                 'Le forage ne donne que %s m³/h : le débit de la pompe est plafonné à cette valeur, '
-                'le volume pompé est réduit d’autant.' % ('%.1f' % volumes['plafond_forage_m3h']).replace('.', ','))})
+                'le volume pompé est réduit d’autant.' % _fr(volumes['plafond_forage_m3h'], 1))})
 
     # ACAL1114 — bilan du réservoir jour par jour (besoin déclaré, production PVGIS ÷ jours du mois).
     besoin_jour_mois = [besoin_jour] * 12 if besoin_jour is not None else (

@@ -263,7 +263,7 @@ class VerdictTest(SimpleTestCase):
 
         verdict = verdict_de_pose(resultat)
 
-        self.assertIn('NON prouvé', verdict)
+        self.assertIn('non prouvé', verdict)
         self.assertIn('11', verdict)
 
     def test_aucun_module_reprend_le_libelle_du_moteur(self):

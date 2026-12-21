@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
@@ -82,6 +82,10 @@ import { publierLecturePret } from './commun/lecturePretAEnvoyer'
 import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 import { brancherDemandePasseOutre, demanderPasseOutre } from '../../lib/passeOutre'
+
+/* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module, chargé paresseusement (l'étape Documents en vient). Sa
+   première transformation sous vitest dure plus que le délai d'un test : on la paie ici, une fois, pour tout le fichier. */
+await import('./atelier/panneauxAtelier')
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
@@ -193,11 +197,11 @@ describe('AtelierPanneaux (CAL37)', () => {
           contexte={{ ...CTX, calepinage: { ...CTX.calepinage, devis_lie: { ...lie, statut: 'envoye' } } }} />
       </MemoryRouter>,
     )
-    // ACAL1320 (D-ACAL-73) — la phrase de l'envoyé dit ce que le geste FAIT : aperçu d'abord, puis correction
-    // sur place du devis reçu par le client ; jamais « ne sera pas modifié ».
+    // Lot 69 (D-ACAL-73) — la phrase de l'envoyé dit ce que le geste FAIT : aperçu d'abord, puis une
+    // version 2 ; le devis reçu par le client ne change pas.
     expect(screen.getByTestId('cal-devis-perime')).toHaveTextContent(
-      'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, puis corrige sur place le devis déjà '
-      + 'reçu par le client (sa page et son PDF montreront la version corrigée)')
+      'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, puis crée une version 2 ; '
+      + 'le devis déjà reçu par le client ne change pas')
     expect(screen.getByTestId('cal-devis-perime')).not.toHaveTextContent('ne sera pas modifié')
     rerender(
       <MemoryRouter>
@@ -372,6 +376,11 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
       <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={CTX} />
     </MemoryRouter>,
   )
+  // Le panneau de l'étape est chargé en différé (`React.lazy` de `atelier/onglets.js` → `panneauxAtelier`) : au
+  // premier rendu à froid, la transformation de sa chaîne d'imports dépassait le délai des `findBy` (15 s) sur un
+  // poste chargé, d'où un rouge instable sur le premier test du bloc (ACAL867, parfois ACAL1726). On charge le
+  // module AVANT les tests, hors du délai mesuré ; les attentes ne changent pas.
+  beforeAll(async () => { await import('./atelier/panneauxAtelier') }, 120_000)
   const dansActions = () => screen.getByTestId('cal-atelier-actions').querySelector('[data-testid="cal-generer-devis"]')
   // Un calepinage SANS devis lié : le bouton est « Générer le devis » (avec un devis, c'est « Resynchroniser »).
   beforeEach(() => {

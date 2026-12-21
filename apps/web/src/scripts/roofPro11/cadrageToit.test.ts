@@ -105,6 +105,51 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     expect(v.y0).toBeGreaterThan(76); expect(v.y1).toBeLessThan(385);
     expect(v.x0).toBeGreaterThan(0); expect(v.x1).toBeLessThan(390);
   });
+  it('lot 69 — téléphone en portrait (390 × 844, part demandée 0,8) : la maison remplit la bande libre (au moins 45 % de la largeur), entière', () => {
+    const { map, boite } = carteInclinee(390, 844);
+    cadrerToit(map, avecHauteur(9.4), { zoomMax: 22, part: 0.8, cielPx: 0, margesPx: { haut: 76, gauche: 0, droite: 0, bas: 459 } });
+    const v = boite(maison, 9.4);
+    expect(v.y0).toBeGreaterThan(76); expect(v.y1).toBeLessThan(385);
+    expect(v.x0).toBeGreaterThan(0); expect(v.x1).toBeLessThan(390);
+    expect((v.x1 - v.x0) / 390).toBeGreaterThanOrEqual(0.45);
+    expect(v.y1 - v.y0).toBeGreaterThan(0.8 * (385 - 76)); // plus que la part 0,8 d'avant sur écran étroit
+  });
+  it('ACAL1314 — ce qui limite la largeur à 390 px : la HAUTEUR de la zone libre (calcul), et 45 % est atteint avec les marges mesurées sur la capture', () => {
+    // Marges de la capture : sous la pastille + l'indice (haut 112), sur les cartes soleil et chiffres (bas 496) : zone libre de 236 px.
+    const marges = { haut: 112, gauche: 0, droite: 0, bas: 496 };
+    const H = 844 - marges.haut - marges.bas;
+    expect(H).toBe(236);
+    const cas = [
+      { nom: 'maison étroite et haute (12,4 × 8,6, murs 9,4 m)', anneau: maison, h: 9.4 },
+      { nom: 'maison basse (12,4 × 8,6, murs 5,5 m)', anneau: maison, h: 5.5 },
+      { nom: 'maison carrée (8 × 8, murs 6 m)', anneau: rect(-7.62, 33.59, 8, 8), h: 6 },
+    ];
+    for (const c of cas) {
+      const { map, boite } = carteInclinee(390, 844);
+      const src = { ...sources([c.anneau]), volume: () => c.anneau.map(([lng, lat]) => [lng, lat, c.h] as const) };
+      cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, margesPx: marges });
+      const v = boite(c.anneau, c.h);
+      const largeur = (v.x1 - v.x0) / 390;
+      const hauteur = (v.y1 - v.y0) / H;
+      // Dans la zone libre, jamais sous les cartes ni sous la pastille, jamais hors de l'écran.
+      expect(v.y0, c.nom).toBeGreaterThanOrEqual(marges.haut - 1); expect(v.y1, c.nom).toBeLessThanOrEqual(844 - marges.bas + 1);
+      expect(v.x0, c.nom).toBeGreaterThanOrEqual(0); expect(v.x1, c.nom).toBeLessThanOrEqual(390);
+      // C'est la hauteur de la zone qui borne : la maison en occupe 92 % (part téléphone), pas la largeur de l'écran.
+      expect(hauteur, c.nom).toBeCloseTo(0.92, 1);
+      // Largeur = 0,92 · H / (r · 390), r = hauteur / largeur projetées de la maison : 45 % exige r ≤ 0,92 · H / (0,45 · 390).
+      const r = (v.y1 - v.y0) / (v.x1 - v.x0);
+      expect(largeur, c.nom).toBeCloseTo((0.92 * H) / (r * 390), 1);
+      expect(largeur, c.nom).toBeGreaterThanOrEqual(0.45);
+    }
+    // Limite géométrique : avec 236 px de zone libre, une maison projetée plus haute que 1,24 × sa largeur ne PEUT pas atteindre 45 %.
+    expect((0.92 * H) / (0.45 * 390)).toBeCloseTo(1.24, 2);
+  });
+  it('lot 69 — bureau inchangé : la part reste plafonnée à 0,8', () => {
+    const { map, boite } = carteInclinee(1440, 900);
+    cadrerToit(map, avecHauteur(9.4), { zoomMax: 22, part: 0.95, cielPx: 0, margesPx: { haut: 0, gauche: 0, droite: 0, bas: 0 } });
+    const v = boite(maison, 9.4);
+    expect(Math.max((v.x1 - v.x0) / 1440, (v.y1 - v.y0) / 900)).toBeLessThanOrEqual(0.801);
+  });
   it('changer de vue (Plan → 3D) recadre avec le dernier cadrage de l’hôte ; sans cadrage demandé, la vue seule', () => {
     const { map } = carte();
     const api = apiCamera(map, sources(), true);

@@ -90,6 +90,18 @@ class ManqueSansNomTechniqueTest(unittest.TestCase):
 
 
 class ManqueRegroupeTest(unittest.TestCase):
+    def test_lot69_aucune_ligne_en_double_et_l_ordre_est_garde(self):
+        from apps.calepinage.services.parcours_guide import _sans_doublon
+
+        def ligne(code, message, nombre=1, champ='x'):
+            return {'code': code, 'message': message, 'etape': 'electrique',
+                    'cible': {'onglet': 'reglages', 'champ': champ}, 'gravite': 'a_regler', 'nombre': nombre}
+
+        lignes = [ligne('b', 'deux'), ligne('a', 'un'), ligne('b', 'deux', 2), ligne('a', 'un', champ='y')]
+        uniques = _sans_doublon(lignes)
+        self.assertEqual([(u['code'], u['message'], u['cible']['champ'], u['nombre']) for u in uniques],
+                         [('b', 'deux', 'x', 3), ('a', 'un', 'x', 1), ('a', 'un', 'y', 1)])
+
     def test_norme_absente_trois_fois_donne_une_ligne_nombre_3(self):
         lignes = regrouper_manque([NORME, NORME, NORME])
         self.assertEqual(len(lignes), 1)
@@ -449,7 +461,7 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
         self.assertEqual(ligne['code'], 'divers')
 
     def test_coefficients_non_sources_une_ligne_par_coefficient_sans_cle_technique(self):
-        texte = ("Coefficients de température NON SOURCÉS sur la fiche de Panneau A (« temp_coeff_voc_pct_c » — "
+        texte = ("Coefficients de température non sourcés sur la fiche de Panneau A (« temp_coeff_voc_pct_c » — "
                  "coefficient de la tension à vide (β Voc) : -0,290 %/°C, « temp_coeff_pmax_pct_c » — coefficient "
                  "de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des "
                  "données constructeur.")
@@ -523,6 +535,23 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
             'Tension circuit ouvert — Voc (V) du panneau', 'Coefficient de température Voc (%/°C) du panneau',
             'Coefficient de température Pmax (%/°C) du panneau'])
         self.assertNotIn('Stock →', ' '.join(m['message'] for m in manque))
+
+    def test_acal2151_l_omission_de_la_terre_dite_par_son_controle_une_seule_ligne(self):
+        """ACAL2151 — l'onglet Production listait « Aucune chaîne calculée : la check-list de terre n'a pas d'objet »
+        deux fois : la cause du contrôle de la terre (à régler, onglet des décisions) et l'omission brute du résultat
+        (en minuscule, ``divers`` vers Production). Une ligne, celle du contrôle ; une autre omission reste."""
+        terre = "aucune chaîne calculée : la check-list de terre n'a pas d'objet"
+        cables = "aucune chaîne calculée : il n'y a pas de liaison à dimensionner"
+        cible = {'etape': 'electrique', 'onglet': 'decisions-electriques', 'champ': ''}
+        controles = [dict(self._controle('terre_protections', '1 point', cause=terre[:1].upper() + terre[1:]),
+                          cible=cible)]
+        manque = regrouper_manque([terre, cables], controles_electriques=controles)
+        dites = [m for m in manque if m['message'].casefold() == terre]
+        self.assertEqual(len(dites), 1, manque)
+        self.assertEqual((dites[0]['etape'], dites[0]['cible']['onglet']), ('electrique', 'decisions-electriques'))
+        self.assertEqual([m['message'] for m in manque if m['message'] == cables], [cables])
+        # Sans contrôles servis (lecteurs historiques), l'omission garde sa ligne.
+        self.assertEqual(len([m for m in regrouper_manque([terre]) if m['message'] == terre]), 1)
 
     def test_R42_11_la_phrase_de_norme_de_deux_controles_une_ligne_vers_le_choix_de_la_norme(self):
         """R42-11 (reste a) — le Dossier électrique et la Terre servaient LA MÊME phrase (``norme.MOTIF_SANS_NORME``)

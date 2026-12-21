@@ -486,7 +486,7 @@ def profil_depuis_import(company, apercu, *, cle, libelle, famille, origine):
             raise ProfilInvalide(
                 f'Le fichier ne porte que {len(valeurs)} des '
                 f'{HEURES_ANNEE_PLEINE} heures d’une année pleine : pour '
-                'compléter le reste, il faut un profil déjà SAISI par la '
+                'compléter le reste, il faut un profil déjà saisi par la '
                 f'société pour le segment « {famille} ». Aucun n’existe — '
                 'saisissez-en un d’abord, ou importez un fichier annuel '
                 'complet.', champ='provenance')
@@ -577,7 +577,7 @@ def courbe_journaliere(profil, *, saison='annuel', total_kwh=None):
     fractions = courbes[saison_lue]
     if total_kwh is None:
         courbe = list(fractions)
-        motif = ('Courbe publiée en FRACTIONS de la journée : aucune énergie '
+        motif = ('Courbe publiée en fractions de la journée : aucune énergie '
                  'n’est supposée.')
     else:
         try:

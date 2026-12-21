@@ -79,11 +79,11 @@ MOTIF_SANS_MATRICE = (
 #: troisième devinée. Utilisé pour le motif de refus ET l'en-tête de chaque
 #: bloc (« méthode qui a produit ce chiffre »).
 LIBELLE_METHODE_ACCES = {
-    'mesure': 'accès solaire par module MESURÉ (valeurs mesurées de chaque module)',
-    'calcule': 'accès solaire moyen CALCULÉ (résultat de simulation)',
+    'mesure': 'accès solaire par module mesuré (valeurs mesurées de chaque module)',
+    'calcule': 'accès solaire moyen calculé (résultat de simulation)',
 }
-LIBELLE_METHODE_MATRICE = 'matrice d’ombrage horaire SAISIE (12 mois × 24 heures)'
-LIBELLE_METHODE_HORIZON = 'profil d’horizon PVGIS ENREGISTRÉ'
+LIBELLE_METHODE_MATRICE = 'matrice d’ombrage horaire saisie (12 mois × 24 heures)'
+LIBELLE_METHODE_HORIZON = 'profil d’horizon PVGIS enregistré'
 
 #: Le diagramme de course du soleil n'est pas encore livré — omis EN LE
 #: DISANT, jamais une image inventée.
@@ -249,7 +249,7 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
     methodes = {b['methode_acces'] for b in blocs if b['methode_acces']}
     if len(methodes) > 1:
         raise RapportOmbrageRefuse(
-            "Les pans de ce toit publient leur accès solaire par DEUX "
+            "Les pans de ce toit publient leur accès solaire par deux "
             'méthodes qui ne se comparent pas (%s) : le rapport refuse de '
             'les imprimer côte à côte plutôt que de laisser croire à une '
             'mesure homogène.'
@@ -371,9 +371,15 @@ MOTIF_CARTE_PERIMEE = ('Carte de chaleur à rejoindre (conception modifiée '
                        'depuis le {date})')
 LEGENDE_CARTE = 'Carte de chaleur déposée le {date} pour cette conception'
 
-#: ACAL727 — les trois stops (accès 0-1, RVB 0-1) de ``solarAccessColorRGB``
-#: (apps/web/src/lib/shadingEngine.ts) : deux tests les comparent à la fonction.
-STOPS_LEGENDE = ((0, (1, 0, 0)), (0.5, (1, 1, 0)), (1, (0, 1, 0)))
+#: ACAL727 / ACAL726 c2b — UNE seule échelle sur la page : celle de l'image
+#: déposée (palette « atelier », bleu nuit → or, ``RAMPE_ATELIER`` de
+#: apps/web/src/lib/shadingEngine.ts, lue par ``couleurAccesActive``). Les
+#: stops (accès 0-1, RVB 0-255) sont ceux de ``exemple.stops_atelier`` du
+#: contrat partagé ; l'ancienne rampe rouge → jaune → vert (palette « site »,
+#: ``solarAccessColorRGB``) n'est plus imprimée sous cette image.
+STOPS_LEGENDE = ((0, (0x1f, 0x3b, 0x73)), (0.3, (0x2f, 0x8f, 0xa8)),
+                 (0.5, (0x5e, 0xc4, 0xb6)), (0.72, (0xf3, 0xd3, 0x6a)),
+                 (1, (0xf5, 0x9e, 0x0b)))
 LEGENDE_ECHELLE_BAS = '0 % — à l’ombre'
 LEGENDE_ECHELLE_HAUT = '100 % — plein soleil'
 LEGENDE_ECHELLE_PHRASE = ('Échelle fixe : la couleur se lit en valeur '
@@ -383,7 +389,7 @@ LEGENDE_ECHELLE_PHRASE = ('Échelle fixe : la couleur se lit en valeur '
 def _html_legende_acces():
     """ACAL727 — la rampe fixe 0-100 % sous la carte (bornes du DOMAINE)."""
     arrets = ', '.join(
-        'rgb(%d, %d, %d) %g%%' % (*(round(c * 255) for c in rgb), acces * 100)
+        'rgb(%d, %d, %d) %g%%' % (*rgb, acces * 100)
         for acces, rgb in STOPS_LEGENDE)
     return (
         '<div class="ombrage-legende" style="height:10px;margin:6px 0 2px;'

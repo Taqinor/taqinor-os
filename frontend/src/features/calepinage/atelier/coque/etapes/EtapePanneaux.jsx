@@ -18,7 +18,7 @@ import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
-import { fmtKwc, modulesServis, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
+import { fmtKwc, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle' // Lot 59 (rejeu 25)
@@ -327,12 +327,22 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // La règle reste UNE par chiffre : `PuceResume` la garde pour la part de la pose posée (`figures.couverture`).
   // Lot 60 — une carte à la taille de la pose simulée À JOUR dit LA part de Résultats (`partSimuleeALaTaille`), aucune autre.
   // F28-3 — la carte qui compte les panneaux POSÉS (servis) est la pose, quel que soit le kWc qu'elle dit.
-  const simuleeA = (kwc, carte) => (poseModifiee ? null : partSimuleeALaTaille(servi.resultat, chiffrage, kwc, carte))
+  // ACAL1917 — seule une part DITE (un pourcentage) vaut pour la carte : la simulation d'une pose d'une autre taille que la
+  // conception (27 panneaux enregistrés, conception de 12) n'en dit aucun (« autre taille ») ; la carte lit alors sa part à SA
+  // taille (`cible_factures.couverture_pct`, `couverture/?kwc=`), jamais une part perdue au rechargement.
+  const simuleeA = (kwc, carte) => {
+    const dite = poseModifiee ? null : partSimuleeALaTaille(servi.resultat, chiffrage, kwc, carte)
+    return dite?.texte ? dite : null
+  }
   const convertie = Boolean(cible && servi.cible && cible.kwc !== servi.cible.kwc)
   const simuleeFacture = simuleeA(cible?.kwc, { panneaux: cible?.panneaux, watt: cible?.watt ?? cible?.moduleWc })
   const lueFacture = useCouvertureALaTaille(calepinageId, convertie && !simuleeFacture ? cible.kwc : null)
-  const partFacture = simuleeFacture ?? (convertie ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif)
-    : partServie(cible?.couverture, cible?.couverture?.motif))
+  // Lot 69 (parcours, point 14) — demandée et pas encore lue (en vol, en échec) : la carte le dit (`partNonLue`), jamais muette.
+  // ACAL1917 (rejeu) — sans simulation à jour, la carte dit l'état de la simulation (en cours, ou ce qu'elle attend), jamais
+  // « lancez la simulation » pendant qu'elle tourne ni quand elle attend un matériel.
+  const partFacture = partSelonLaSimulation(simuleeFacture ?? (convertie
+    ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif) ?? partNonLue(lueFacture, cible.kwc)
+    : partServie(cible?.couverture, cible?.couverture?.motif)), servi.resultat)
   // ACAL1613 — le devis (méthode du devis, servie) annonce un autre pourcentage que la part dite par la carte : à plus d'un
   // point d'écart, la carte le dit à côté ; à 1 point ou moins, sans devis ou sans part dite : rien.
   const devis = servi.couvertureDevis
@@ -404,7 +414,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
     : figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
   const simuleeMax = simuleeA(kwcMax, { panneaux: kwcMax == null ? null : figuresMax?.panneaux })
   const lueMax = useCouvertureALaTaille(calepinageId, simuleeMax ? null : kwcMax)
-  const partMax = simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
+  const partMax = partSelonLaSimulation(simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
+    ?? partNonLue(lueMax, kwcMax), servi.resultat)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, partMax?.texte]
     .filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
@@ -459,6 +470,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         )}
       </button>
       {ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" />}
+      {ligneFacture && <PartNonLue part={partFacture} cote="facture" />}
       {/* Lane E9 — la conception a été recalculée depuis l'ouverture : la carte le DIT, jamais en silence. */}
       {servi.facture.recalculee && (
         <p className="cal-pan-note" data-zone="conception-recalculee" role="status">
@@ -512,6 +524,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
       {ligneMax && <PartOmise part={partMax} cote={partCommune ? 'commune' : 'max'} commune={partCommune} />}
+      {ligneMax && <PartNonLue part={partMax} cote="max" />}
     </section>
   )
 }
@@ -637,6 +650,20 @@ function PartOmise({ part, cote, commune = false }) {
   return <p className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">{phrase}</p>
 }
 
+/** Lot 69 (parcours, point 14) — la part d'une carte demandée et pas encore lue : en vol « lecture en cours… », en échec
+    la lecture ratée et « réessayer ». Sous la carte, comme la part omise. */
+function PartNonLue({ part, cote }) {
+  if (!part?.nonLue) return null
+  return (
+    <p className="cal-pan-part-omise" data-testid={`cal-panneaux-part-non-lue-${cote}`} data-zone="part-non-lue" aria-live="polite">
+      {part.phrase}
+      {part.reessayer && (
+        <>{' '}<button type="button" className="cal-pan-lien" onClick={part.reessayer}>réessayer</button></>
+      )}
+    </p>
+  )
+}
+
 function AlerteOmbre({ ombre, g }) {
   const [garde, setGarde] = useState(false)
   if (!ombre || garde) return null
@@ -713,6 +740,7 @@ function usePublierResume(valeurs) {
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
 function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null, chiffrage = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
+  const calculEnCours = !publiee && (enAttente || simulationEnCours)
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
   // ACAL1728 (reprise d'ACAL876) — chaque chiffre porte son « ? » (phrase du REGISTRE servi, `commun/Pourquoi.jsx`) : la
@@ -738,7 +766,9 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       <Pourquoi key="?" cle="toit.reco_production" />],
       // Rejeu 24 (ACAL2028, maquette v2) — la case reste : la valeur quand elle se lit, sinon un tiret et sa raison courte.
       // Lot 60 — hors production publiée, la part du constructeur est une estimation : DITE (jamais à côté de Résultats sans nom).
-      ['De la consommation', partDeLaConception && figures.couverture ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
+      // Lot 69 (maquettes, tablette) — « Calcul en cours » : la part de la pose simulée n'est pas encore là ; celle du constructeur
+      // (conception du lead) ne se lit pas à sa place, elle contredirait la tuile des Résultats (100 % ici, 53 % là-bas). Un seul chiffre.
+      ['De la consommation', partDeLaConception && figures.couverture && !calculEnCours ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
@@ -780,7 +810,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       {lus.map(([libelle, valeur, aide]) => (
         <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
           : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} />
-            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={motifPart} />)
+            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart}
+              court={calculEnCours ? 'calcul en cours' : null} />)
             : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
       {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}

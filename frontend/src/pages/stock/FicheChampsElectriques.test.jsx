@@ -9,7 +9,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 vi.mock('../../ui', async (importActual) => (await import('./ProduitForm.testHelpers.jsx')).uiMock(await importActual()))
 
 import FicheChampsElectriques from './FicheChampsElectriques.jsx'
-import { champsFichePourType, ficheFieldsVides } from './pvondFicheTechnique.js'
+import { champsFichePourType, champsFicheDepuisServeur, ficheFieldsVides } from './pvondFicheTechnique.js'
 
 let dernier
 function Hote({ ficheType }) {
@@ -58,5 +58,24 @@ describe('FicheChampsElectriques (ACAL663)', () => {
     expect(payload.bat_serie_min_modules).toBe(5)
     expect(payload.bat_v_module).toBe(51.2)
     expect(payload.bat_serie_max_modules).toBeNull()
+  })
+
+  it('ASTK265 — module : dégradation et garanties se saisissent et se relisent', () => {
+    render(<Hote ficheType="panneau" />)
+    fireEvent.change(screen.getByLabelText('Dégradation annuelle, dès la 2e année (%/an)'), { target: { value: '0.45' } })
+    fireEvent.change(screen.getByLabelText('Garantie de production à 25 ans (% de la puissance nominale)'), { target: { value: '87.4' } })
+    const payload = champsFichePourType('panneau', dernier)
+    expect(payload.degradation_annuelle_pct).toBe(0.45)
+    expect(payload.garantie_pct_a_25_ans).toBe(87.4)
+    expect(payload.degradation_annee1_pct).toBeNull()
+    const relu = champsFicheDepuisServeur({ degradation_annuelle_pct: '0.45', garantie_pct_a_10_ans: '92.0' })
+    expect(relu.degradation_annuelle_pct).toBe('0.45')
+    expect(relu.garantie_pct_a_10_ans).toBe('92.0')
+    // Optimiseur : les cinq champs partent en nombres et se relisent.
+    const opt = champsFichePourType('optimiseur', { ...ficheFieldsVides(), opt_rendement_pct: '99', opt_v_in_max: '80' })
+    expect(opt.opt_rendement_pct).toBe(99)
+    expect(opt.opt_v_in_max).toBe(80)
+    expect(opt.opt_pmax_in_w).toBeNull()
+    expect(champsFicheDepuisServeur({ opt_rendement_pct: '99.0' }).opt_rendement_pct).toBe('99.0')
   })
 })

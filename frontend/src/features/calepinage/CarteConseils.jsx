@@ -1,4 +1,4 @@
-import { formatNumber } from '../../lib/format'
+import { formatKwc, formatNumber } from '../../lib/format'
 
 /* ACAL450 — « Conseils du moteur » : chaque suggestion servie par
    `moteur/calculer` (`suggestions[]`) en phrase simple. Lecture seule : titre,
@@ -11,7 +11,7 @@ const modules = (n) => `+${formatNumber(n, { maxDecimals: 0 })} module${Math.abs
 function phraseGain(s) {
   if (!Number.isFinite(s?.gain_modules)) return null
   const kwc = Number.isFinite(s?.gain_kwc)
-    ? ` (+${formatNumber(s.gain_kwc, { maxDecimals: 2 })} kWc)` : ''
+    ? ` (+${formatKwc(s.gain_kwc)})` : ''
   return `${modules(s.gain_modules)}${kwc}`
 }
 

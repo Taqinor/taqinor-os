@@ -24,7 +24,7 @@ function Appareil() {
   )
 }
 
-export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [], genresRefuses = [], enCours, message, onDeposer }) {
+export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [], genresRefuses = [], apercus = {}, enCours, message, onDeposer }) {
   const tuiles = CATEGORIES_PHOTO.map((c) => ({
     ...c,
     photo: photos.find((p) => p.genre === c.genre) ?? null,
@@ -49,6 +49,14 @@ export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [],
           <div key={t.genre} className="cal-tel-tuile-photo" data-testid={`releve-photo-${t.genre}`}>
             <img src={urlFichierCalepinage(t.photo.url)} crossOrigin={crossOriginFichierCalepinage()} alt="" />
             <span className="cal-tel-tuile-etiquette">{t.libelle}</span>
+          </div>
+        ) : t.enFile && apercus[t.genre] ? (
+          /* ACAL1836 — la photo gardée hors ligne montre SA vignette (l'image locale) et la marque « à envoyer ». */
+          <div key={t.genre} className="cal-tel-tuile-photo" data-testid={`releve-photo-${t.genre}`}>
+            <img src={apercus[t.genre]} alt="" data-testid={`releve-photo-${t.genre}-vignette`} />
+            <span className="cal-tel-tuile-etiquette">
+              <span>{t.libelle}{' · '}<span data-testid={`releve-photo-${t.genre}-etat`}>à envoyer</span></span>
+            </span>
           </div>
         ) : t.enFile || t.envoyee ? (
           /* T4-U4-023 — la photo gardée (ou envoyée, en relecture) : le genre et son état sur deux lignes, en encre

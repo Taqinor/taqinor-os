@@ -14,6 +14,10 @@ export const fmt = (n: number): string => new Intl.NumberFormat('fr-FR').format(
 export const fmtKwc = (n: number): string =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** Une puissance dans une cellule de tableau : deux décimales au plus, sans zéro inutile (3,55 ; 3,6 ; 6) — la règle de `formatKwc` de l'ERP. */
+export const fmtKwcCourt = (n: number): string =>
+  n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
 /** Montant arrondi en MAD. */
 export const fmtMad = (n: number): string => `${fmt(Math.round(n))} MAD`;
 

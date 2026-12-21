@@ -74,9 +74,9 @@ function moment(iso) {
   return Number.isNaN(d.getTime()) ? String(iso) : formatDateTime(d)
 }
 
-function Champ({ cle, label, children }) {
+function Champ({ cle, label, children, large = false }) {
   return (
-    <div data-testid={`cal-fiche-${cle}`}>
+    <div className={large ? 'col-span-full' : undefined} data-testid={`cal-fiche-${cle}`}>
       <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 text-sm text-foreground">{children}</dd>
     </div>
@@ -635,7 +635,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
         </div>
       )}
 
-      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-3"
+      <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-x-6 gap-y-4 border-t border-border pt-5"
         data-testid="cal-fiche-calepinage">
         <Champ cle="reference" label="Référence">{texte(detail.reference)}</Champ>
         {/* CALX33 — le nom, éditable SUR PLACE. Le droit de gérer commande le
@@ -825,7 +825,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
             : '—'}
         </Champ>
 
-        <Champ cle="contexte_geographique" label="Contexte géographique">
+        <Champ cle="contexte_geographique" label="Contexte géographique" large>
           {geo.pin || geo.ville || geo.adresse
             ? [geo.adresse, geo.ville, geo.source && (PROVENANCES_EPINGLE[geo.source]
                 ? `provenance : ${PROVENANCES_EPINGLE[geo.source]}` : 'provenance non précisée')]
@@ -835,7 +835,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
         {/* CIQ136 — contraintes de site PAR PROJET (assureur, incendie) :
             vides par défaut (« — »), jamais un préréglage affiché sans que
             l'assureur déclaré soit FM ; chaque règle publiée avec sa source. */}
-        <Champ cle="contraintes_site" label="Contraintes de site">
+        <Champ cle="contraintes_site" label="Contraintes de site" large>
           {contraintes.assureur && contraintes.assureur !== 'aucun'
             ? [
               ASSUREURS[contraintes.assureur] || ASSUREURS.autre,

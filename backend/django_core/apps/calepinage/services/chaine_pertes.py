@@ -1445,7 +1445,7 @@ def completude_de_la_chaine(cascade, contexte=None):
     des chaînes par pan, :func:`cascade_de_la_somme`). Une omission compte
     comme « perte non renseignée » sauf si elle est TOUJOURS omise en v1
     (:data:`TOUJOURS_OMISES`) ou écartée par une EXCLUSIVITÉ (la perte est
-    déjà comptée ailleurs).
+    déjà comptée ailleurs). Lot 67 : chaleur sans coefficient ⇒ socle.
 
     Returns:
         ``{complete, socle_manquant, mention, motif, avertissement}``.
@@ -1476,7 +1476,7 @@ def completude_de_la_chaine(cascade, contexte=None):
                         _etapes.charger('diodes').MOTIF_AUCUNE_CHAINE_AFFINEE))):
                 continue
             non_renseignees.add(nom)
-    socle = [nom for nom in SOCLE_PHYSIQUE if nom in omises]
+    socle = [nom for nom in SOCLE_PHYSIQUE if nom in omises] + _etapes.charger('thermique').socle_de_la_fiche(cascades)
     from .a_renseigner import textes_de_completude  # ACAL699 — extrait
     return {'complete': not socle, 'socle_manquant': socle,
             **textes_de_completude(socle),
@@ -2252,9 +2252,9 @@ def _refuser_si_modifiee(nom, avant, apres, energie_avant=None):
     energie_apres = energie_avant if apres is avant else _arrondi(_etapes.energie_kwh(apres))
     if not _memes_energies(energie_apres, energie_avant):
         raise ChaineInvalide(
-            f'L\'étape « {nom} » se déclare OMISE mais a modifié la série '
+            f'L\'étape « {nom} » se déclare omise mais a modifié la série '
             f'({energie_avant} kWh → {energie_apres} kWh). Une étape omise '
-            'laisse la série INCHANGÉE.', etape=nom)
+            'laisse la série inchangée.', etape=nom)
 
 
 # ── l'arbitrage calculé / saisi (CALX149) ───────────────────────────────
@@ -2432,7 +2432,7 @@ def _normaliser(nom, brute):
         etape.update(gain=False, source=None, entree=None, reference=None)
     elif not (etape['source'] or '').strip():
         raise ChaineInvalide(
-            f'L\'étape « {nom} » s\'applique sans nommer la SOURCE de son '
+            f'L\'étape « {nom} » s\'applique sans nommer la source de son '
             'entrée : un chiffre qu\'on ne peut pas sourcer ne se défend pas '
             '(D-CALX 7).', etape=nom)
     return etape

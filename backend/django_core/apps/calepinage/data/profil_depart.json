@@ -199,7 +199,7 @@
     {
       "cle": "fenetre_annees",
       "section": "simulation",
-      "motif": "PVGIS seriescalc : la fenêtre par défaut va de « the first year of the DB » à « the last year of the DB » — les années ne sont pas imprimées sur la page lue le 20/11/2026, et la fenêtre reste un choix société."
+      "motif": "PVGIS seriescalc : la fenêtre par défaut va de la première à la dernière année de la base de données de PVGIS — les années ne sont pas imprimées sur la page lue le 20/11/2026, et la fenêtre reste un choix société."
     },
     {
       "cle": "mode_meteo",
@@ -219,7 +219,7 @@
     {
       "cle": "sigma_meteo_saisi_pct",
       "section": "simulation",
-      "motif": "PVsyst « P50/P90 evaluations » (lue le 20/11/2026) ne donne qu'une fourchette (« typically 3–4% (RMS) ») : aucune valeur unique publiée."
+      "motif": "PVsyst « P50/P90 evaluations » (lue le 20/11/2026) ne donne qu'une fourchette (environ 3 à 4 %, écart quadratique moyen) : aucune valeur unique publiée."
     },
     {
       "cle": "tolerance_validation_pct",
@@ -244,7 +244,7 @@
     {
       "cle": "indisponibilite_fenetres",
       "section": "simulation",
-      "motif": "PVsyst « Unavailability loss » (lue le 20/11/2026) ne publie aucune fenêtre par défaut : propre à chaque installation. Le forfait de 2 % (`indisponibilite_forfait_pct`) tient la place tant qu'aucune fenêtre datée n'est saisie."
+      "motif": "la page PVsyst sur la perte d'indisponibilité (lue le 20/11/2026) ne publie aucune fenêtre par défaut : propre à chaque installation. Le forfait de 2 % (`indisponibilite_forfait_pct`) tient la place tant qu'aucune fenêtre datée n'est saisie."
     },
     {
       "cle": "auxiliaires_w_constants",
@@ -284,7 +284,7 @@
     {
       "cle": "plafond_modules_simules",
       "section": "simulation",
-      "motif": "Décision fondateur 21/09/2026 (mesurée par CALX389), pas une page publiée : réglage société."
+      "motif": "Décision interne du 21/09/2026, pas une page publiée : réglage société."
     },
     {
       "cle": "seuil_desequilibre_pct",

@@ -150,7 +150,7 @@ def _valeur_mesuree(brut, unite, champ):
     nombre = _nombre(brut)
     if nombre is None:
         raise TerreInvalide(
-            "Continuité mesurée illisible : saisissez la valeur MESURÉE en "
+            "Continuité mesurée illisible : saisissez la valeur mesurée en "
             "ohms, ou laissez le champ vide.", champ='terre.%s' % champ)
     return nombre
 
@@ -244,7 +244,7 @@ def checklist_terre(conception, *, decisions=None, norme=None, company=None):
     mesure = _nombre(decisions.get('resistance_ohm'))
     if decisions.get('resistance_ohm') not in (None, '') and mesure is None:
         raise TerreInvalide(
-            "Résistance de terre illisible : saisissez la valeur MESURÉE en "
+            "Résistance de terre illisible : saisissez la valeur mesurée en "
             "ohms, ou laissez le champ vide.", champ='terre.resistance_ohm')
     piece = _piece_jointe(decisions, company)
     calibre, regle_equipotentielle = _section_de_terre(conception)
@@ -312,7 +312,7 @@ def garde_terre(checklist):
             'justification_fournie'):
         raise TerreInvalide(
             "Prise de terre non fournie au marché : cochez la justification "
-            "de continuité de la terre EXISTANTE (NF C 15-100 §542) avant de "
+            "de continuité de la terre existante (NF C 15-100 §542) avant de "
             "publier le calepinage — une pièce jointe (procès-verbal de "
             "mesure) peut y être rattachée depuis la GED.",
             champ='terre.justification_continuite')

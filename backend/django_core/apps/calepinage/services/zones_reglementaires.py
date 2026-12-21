@@ -227,7 +227,7 @@ def _modele(cle, brut):
                     'Source (texte, article, note de service)')
     if source is None:
         raise _refus(
-            f"Le gabarit « {nom} » ne peut pas être enregistré sans SOURCE : "
+            f"Le gabarit « {nom} » ne peut pas être enregistré sans source : "
             "indiquez le texte, l'article ou la note qui impose cette zone "
             "(le dépôt ne contient aucun corpus réglementaire, donc rien "
             "n'est supposé à votre place).", f'{racine}.source')

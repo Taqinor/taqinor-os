@@ -700,6 +700,28 @@ describe('PanneauBatterie — semaine d’état de charge (ACAL447)', () => {
       .toHaveTextContent('courbe horaire indisponible : série agrégée au jour')
   })
 
+  it('ACAL447 — série type (TMY) : le motif dit qu\u2019elle ne porte que le jour 15 de chaque mois', async () => {
+    calepinageApi.calepinages.exportCsv.mockResolvedValue({
+      data: csv(['2020;3;15;10;55,0', '2020;3;15;11;56,0']),
+    })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
+    rendre()
+    const motif = await screen.findByTestId('acal447-motif')
+    expect(motif).toHaveTextContent('la série type (TMY) ne porte que le jour 15 de chaque mois')
+    expect(motif).toHaveTextContent('mars')
+  })
+
+  it('ACAL447 — hors série type, le motif simple reste dit', async () => {
+    calepinageApi.calepinages.exportCsv.mockResolvedValue({
+      data: csv(['2020;3;8;10;', '2020;3;20;10;55,0']),
+    })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
+    rendre()
+    const motif = await screen.findByTestId('acal447-motif')
+    expect(motif).toHaveTextContent('aucun état de charge servi pour mars')
+    expect(motif.textContent).not.toContain('TMY')
+  })
+
   it('série agrégée au jour de forme réelle (cellule « Pas de temps » servie) : la phrase attendue reste dite', async () => {
     const pas = 'Pas de temps;"jour — puissances = moyenne de la journée (énergie du jour = valeur × 24 h), énergies = sommes"'
     calepinageApi.calepinages.exportCsv.mockResolvedValue({ data: [pas, csv(['2020;3;8;;55,0'])].join('\r\n') })

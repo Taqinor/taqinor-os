@@ -211,7 +211,7 @@ def _parametre_saisi(cle, brut, champ):
     source = brut.get('source')
     if not isinstance(source, str) or not source.strip():
         raise _refus(
-            f"« {libelle} » doit porter la RÉFÉRENCE du texte d'où elle "
+            f"« {libelle} » doit porter la référence du texte d'où elle "
             "vient : aucun coefficient n'est admis sans sa source.", champ)
     return {
         'valeur': _valeur_saisie(brut.get('valeur'), cle, libelle, champ),

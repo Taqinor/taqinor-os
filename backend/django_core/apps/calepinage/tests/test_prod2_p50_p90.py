@@ -73,7 +73,7 @@ class BankableTest(unittest.TestCase):
             2018: 9800.0, 2019: 10200.0, 2020: 10000.0})
         self.assertEqual(resultat['sigma_source'], ORIGINE_MESUREE)
         self.assertEqual(resultat['sigma_annees'], 3)
-        self.assertIn('MESURÉ', resultat['commentaire'])
+        self.assertIn('mesuré', resultat['commentaire'])
 
     def test_une_seule_annee_refuse_les_quantiles_et_le_dit(self):
         # CALX184 — le repli non sourcé a été supprimé : une seule année sans

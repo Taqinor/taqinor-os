@@ -8,7 +8,7 @@ import { Button, Card, Dialog, DialogContent, DialogTitle, Input, Label } from '
 import RetourAtelier from './atelier/RetourAtelier'
 import { telechargerBlob } from './exportImage'
 import {
-  CIBLE_DU_BLOC, corpsEdition, couperTexte, echelleAjustee, echelleDeDepart, exporterSchemaPng, exporterSchemaSvg, motifDuRefusDxf, nomFichierSchema,
+  CIBLE_DU_BLOC, corpsEdition, couperTexte, echelleAjustee, echelleDeDepart, exporterSchemaPng, exporterSchemaSvg, motifDuRefusDxf, motifDuRefusPdf, nomFichierSchema,
 } from './SchemaUnifilairePanel.helpers'
 import EtatEcranAtelier from './atelier/EtatEcranAtelier'
 import { OPTIONS_TELECHARGEMENT } from './documents/telechargement'
@@ -600,6 +600,9 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
   const balisage = renderTrustedSvg(data?.svg)
   const [motifExport, setMotifExport] = useState(null)
   const [dxfEnCours, setDxfEnCours] = useState(false)
+  const [pdfEnCours, setPdfEnCours] = useState(false)
+  // ACAL1301 — le serveur refuse le PDF (409) : le bouton se dit indisponible et garde la raison servie.
+  const [pdfRefus, setPdfRefus] = useState(null)
   // R64 — la vignette tient dans la largeur du panneau (illisible) : un clic l'ouvre en grand.
   const [agrandi, setAgrandi] = useState(false)
 
@@ -624,6 +627,21 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
       })
       .catch(async (err) => { setMotifExport(await motifDuRefusDxf(err)) })
       .finally(() => setDxfEnCours(false))
+  }
+
+  // ACAL1301 — le PDF du schéma (`schema-unifilaire.pdf/`) : le même dessin, rendu par le serveur.
+  const telechargerPdf = () => {
+    setMotifExport(null)
+    setPdfRefus(null)
+    setPdfEnCours(true)
+    calepinageApi.calepinages.sldPdf(id, OPTIONS_TELECHARGEMENT)
+      .then((reponse) => { telechargerBlob(reponse.data, nomFichierSchema(data?.calepinage, 'pdf')) })
+      .catch(async (err) => {
+        const motif = await motifDuRefusPdf(err)
+        if (err?.response?.status === 409) setPdfRefus(motif)
+        else setMotifExport(motif)
+      })
+      .finally(() => setPdfEnCours(false))
   }
 
   if (loading || error) {
@@ -682,6 +700,17 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
               >
                 Télécharger le SVG
               </Button>
+              {/* ACAL1301 — « Télécharger (PDF) » : le schéma rendu par le serveur ; refusé (409), il se dit indisponible. */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={telechargerPdf}
+                disabled={pdfEnCours || pdfRefus !== null}
+                title={pdfRefus ?? undefined}
+                data-testid="calx235-telecharger-pdf"
+              >
+                {pdfEnCours ? 'Préparation du PDF…' : 'Télécharger (PDF)'}
+              </Button>
               {/* CALX235/236 — le DXF : même dessin, repris par un bureau
                   d'études. Produit par le serveur, donc un appel réseau. */}
               <Button
@@ -694,6 +723,7 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
                 {dxfEnCours ? 'Préparation du DXF…' : 'Télécharger le DXF'}
               </Button>
             </div>
+            {pdfRefus ? <p className="text-sm text-destructive" data-testid="calx235-pdf-indisponible">{pdfRefus}</p> : null}
             {motifExport
               ? <p className="text-sm text-destructive" data-testid="calx236-erreur-export">{motifExport}</p>
               : null}

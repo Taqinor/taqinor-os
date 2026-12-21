@@ -189,7 +189,12 @@ class PhaseDuLeadSurLeLayout(TestCase):
                 avant = [(li.produit_id, li.designation, li.quantite, li.prix_unitaire) for li in d.lignes.all()]
                 calepinage = Calepinage.objects.get(lead_id=d.lead_id)
                 Calepinage.objects.filter(pk=calepinage.pk).update(roof_layout=pose, layout_hash=layout_hash(pose))
-                r = self.api.post(f'/api/django/calepinage/calepinages/{calepinage.pk}/sync-devis/', {}, format='json')
+                url = f'/api/django/calepinage/calepinages/{calepinage.pk}/'
+                corps = {}
+                if statut == 'envoye':  # lot 69 : un devis envoyé ne se resynchronise que par la carte confirmée
+                    corps = {'apercu_confirme': True,
+                             'jeton_apercu': self.api.get(f'{url}apercu-resync/').data['jeton']}
+                r = self.api.post(f'{url}sync-devis/', corps, format='json')
                 d.refresh_from_db()
                 if statut in ('brouillon', 'envoye'):
                     self.assertEqual(r.status_code, 200, r.data)

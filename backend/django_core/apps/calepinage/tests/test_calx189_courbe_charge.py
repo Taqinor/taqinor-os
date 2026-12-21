@@ -347,7 +347,7 @@ class DecisionsFondateurTests(unittest.TestCase):
 
         self.assertTrue(charge['plafonnee'])
         self.assertAlmostEqual(charge['kwh_an'], 7.0 * 2 * 365, delta=0.05)
-        self.assertTrue(any('PLAFONNÉE' in hypothese
+        self.assertTrue(any('plafonnée' in hypothese
                             for hypothese in charge['hypotheses']))
 
     def test_q4_sans_puissance_de_borne_rien_nest_plafonne(self):
@@ -729,9 +729,9 @@ class CourbeNulleRangeeTests(unittest.TestCase):
             trouve = construire_courbe_charge(serie_de_test(), consommation={
                 'layout': layout,
                 'facture_lead': dict(self.PROPOSITION)})
-            self.assertFalse(any("l'atelier" in t and 'VIDE' in t or 'ignorée' in t
+            self.assertFalse(any("l'atelier" in t and 'vide' in t or 'ignorée' in t
                                  for t in trouve['avertissements']))
             rien = construire_courbe_charge(serie_de_test(), consommation={
                 'layout': layout})
-            self.assertTrue(any("l'atelier" in t and 'VIDE' in t or 'ignorée' in t
+            self.assertTrue(any("l'atelier" in t and 'vide' in t or 'ignorée' in t
                                 for t in rien['avertissements']))

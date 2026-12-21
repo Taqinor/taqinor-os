@@ -66,7 +66,7 @@ function destinationRegler(calepinageId, b) {
 
    AUCUN TEXTE DE REFUS N'EST FABRIQUÉ ICI. Le pré-vol de composition (422) et
    le conflit « devis figé » (409 : accepté, refusé, expiré ou remplacé ; un
-   devis envoyé se corrige sur place, tracé) portent déjà leur phrase FRANÇAISE,
+   devis envoyé : la mise à jour crée une version 2) portent déjà leur phrase FRANÇAISE,
    écrite par le serveur ventes et propagée MOT POUR MOT par
    `services/devis.py::_refus_devis`. La réécrire côté client, c'est apprendre
    deux règles différentes à l'utilisateur pour un seul comportement. Le seul
@@ -186,13 +186,12 @@ function messageDevisNonModifie(motif, devis = null) {
 
 /* ACAL1320 (D-ACAL-73 = corriger_dire) — « Resynchroniser le devis » DIT d'abord ce qu'il changera
    (`apercu-resync`, contrat `calepinage_apercu_resync.json` : la resynchronisation réelle jouée puis
-   annulée par le serveur), puis demande de confirmer ; rien n'est écrit avant la confirmation. Un devis
-   ENVOYÉ est corrigé sur place (règle QJR5) : la carte le dit avant d'agir. */
+   annulée par le serveur), puis demande de confirmer ; rien n'est écrit avant la confirmation.
+   Lot 69 (fondateur 21/12/2026) — sur un devis ENVOYÉ, la mise à jour crée la version 2 et le devis envoyé ne
+   change pas : la carte le dit avant d'agir, la réponse (`version_creee`) nomme la version 2 et la relie. */
+export const MESSAGE_ENVOYE_VERSION_2 = 'Ce devis a déjà été envoyé : la mise à jour crée une version 2, le devis '
+  + 'envoyé ne change pas.'
 export const MESSAGE_RIEN_A_CHANGER = 'Rien à changer : le devis porte déjà cette conception. Rien n’a été écrit.'
-export const MESSAGE_ENVOYE_CORRIGE = 'Ce devis a déjà été envoyé au client : il sera corrigé sur place. Sa page et '
-  + 'son PDF montreront la version corrigée, et la correction sera notée sur le devis.'
-export const MESSAGE_ENVOYE_INVISIBLE = 'Ce devis a déjà été envoyé au client : ce qu’il voit ne change pas ; le devis '
-  + 'suit la conception.'
 export const MESSAGE_BROUILLON_MIS_A_JOUR = 'Le devis brouillon sera mis à jour.'
 /* Passe-outre du directeur (vague 2) — l'aperçu d'un devis accepté, refusé ou expiré n'est servi qu'au Directeur
    qui a passé outre : la carte dit ce que la confirmation fera de ce devis. */
@@ -301,7 +300,7 @@ export function libelleDevisOccupe(phase, { attente = false, resynchro = false }
 }
 
 function phraseStatutApercu(apercu) {
-  if (apercu?.statut === 'envoye') return apercu.corrige_apres_envoi ? MESSAGE_ENVOYE_CORRIGE : MESSAGE_ENVOYE_INVISIBLE
+  if (apercu?.statut === 'envoye') return MESSAGE_ENVOYE_VERSION_2
   if (LIBELLES_FIGES[apercu?.statut]) return `Ce devis est ${LIBELLES_FIGES[apercu.statut]} : ${MESSAGE_FIGE_MODIFIE}`
   return MESSAGE_BROUILLON_MIS_A_JOUR
 }
@@ -327,7 +326,7 @@ function lignesApercu(apercu) {
   return lignes
 }
 
-function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) {
+export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) {
   const lignes = lignesApercu(apercu)
   const totaux = apercu?.totaux
   const avertissements = (apercu?.avertissements ?? []).filter((m) => typeof m === 'string' && m.trim())
@@ -355,7 +354,7 @@ function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={onConfirmer} disabled={enCours} data-testid="cal-devis-resync-confirmer"
           className="inline-flex min-h-[44px] items-center border border-brass-400 px-4 py-2 text-sm font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
-          {apercu?.statut === 'envoye' ? 'Corriger le devis envoyé' : 'Confirmer et resynchroniser'}
+          {apercu?.statut === 'envoye' ? 'Créer la version 2' : 'Confirmer et resynchroniser'}
         </button>
         <button type="button" onClick={onAnnuler} disabled={enCours} data-testid="cal-devis-resync-annuler"
           className="inline-flex min-h-[44px] items-center border border-border px-4 py-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60">
@@ -491,16 +490,17 @@ function BoutonDevisCalepinageRendu({
   const phraseServie = usePhraseUnSeulChiffre(calepinageId)
   const titreCarte = !retour?.etatTitre ? null
     : totalRail == null ? retour.etatTitre
-      : totalRail > 0 ? libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre : null
+      : totalRail > 0 ? `${libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre}${SUFFIXE_TOUTES_ETAPES}` : null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
   const [apercuResync, setApercuResync] = useState(null)
   const [avisApercu, setAvisApercu] = useState(null) // revue du 26/11 — pourquoi l'aperçu a été relu
   const [apercuFerme, setApercuFerme] = useState(false) // la carte fermée par une retouche de la scène
-  const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime`
+  const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime` (ou `version_a_confirmer` : sa phrase)
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
   const passeOutreGeste = useRef(false)
+  const passeOutreCouple = useRef(false) // ACAL2145 (B3) — le couple passé outre dans le geste de génération en cours
   // Revue du 26/11 — la carte se ferme dès que la scène est retouchée (`aDesRetouches`) : son aperçu ne
   // décrirait plus ce qui serait écrit ; « Resynchroniser le devis » le relit (enregistré d'abord).
   useEffect(() => {
@@ -620,12 +620,16 @@ function BoutonDevisCalepinageRendu({
     try {
       return await appel()
     } catch (erreur) {
-      // Passe-outre du directeur (vague 2) — « Annuler » dans le dialogue commun : aucun message.
-      if (estRefusFranchissable(erreur)) return null
+      // Passe-outre du directeur (vague 2) — « Annuler » dans le dialogue commun : aucun message. Lot 69 : le
+      // couple panneau + onduleur incompatible reste dit près du bouton (quoi et quel champ), même après « Annuler ».
+      if (estRefusFranchissable(erreur) && erreur?.response?.data?.code !== 'couple_incompatible') return null
       const statut = erreur?.response?.status
       const data = erreur?.response?.data
       const electrique = bloquageElectrique(erreur)
       if (electrique) {
+        // ACAL2145 (B3) — refus électrique reçu APRÈS « Passer outre » (le rejeu porte l'en-tête) : le renvoi avec le
+        // motif de dérogation garde ce passe-outre, un seul geste du Directeur porte les deux.
+        if (erreur?.config?._passeOutre === true) passeOutreCouple.current = true
         setBloquage((avant) => ({ ...electrique, geste: avant?.geste ?? null }))
         return null
       }
@@ -653,6 +657,12 @@ function BoutonDevisCalepinageRendu({
       // Revue du 26/11 — l'aperçu confirmé ne décrit plus ce qui serait écrit : il est relu (`syncConfirmee`).
       if (statut === 409 && data?.code === 'apercu_perime') {
         apercuPerime.current = true
+        return null
+      }
+      // Lot 69 (D-ACAL-73) — `version_a_confirmer` : le serveur n'a rien écrit et demande la confirmation de la version 2.
+      // Ce n'est pas une erreur : l'aperçu est relu et DIT ce que la version 2 portera (`syncConfirmee`).
+      if (statut === 409 && data?.code === 'version_a_confirmer') {
+        apercuPerime.current = data?.version_annoncee?.message || MESSAGE_ENVOYE_VERSION_2
         return null
       }
       // Recette R2-22 — le lead a déjà un brouillon libre : rattacher, ou créer un autre devis.
@@ -731,10 +741,14 @@ function BoutonDevisCalepinageRendu({
     }
     if (!(await enregistrerDabord())) { poserAttente(false); return }
     poserPhaseDevis(calepinageId, 'envoi')
-    if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
+    if (!corps.derogation_electrique) {
+      setBloquage({ geste: 'generer' })
+      passeOutreCouple.current = false // un nouveau geste repart sans passe-outre ; le dialogue le redemandera
+    }
     dernierCorps.current = corps
+    const passeOutre = Boolean(corps.derogation_electrique) && passeOutreCouple.current
     // T4-X5-007 — chaque refus est dit par cet écran (`executer`) ; ACAL1946 — réponse perdue : la MÊME demande, renvoyée.
-    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }, { attente: relance }),
+    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }, { attente: relance, passeOutre }),
       { messageServeur: MESSAGE_DEVIS_ERREUR_SERVEUR, attente: relance })
     poserAttente(res?.simulationEnCours === true && attente.essais < RELANCES_SIMULATION_MAX)
     if (res?.simulationEnCours) {
@@ -877,9 +891,10 @@ function BoutonDevisCalepinageRendu({
       () => calepinageApi.calepinages.syncDevis(calepinageId, { ...selection, ...corps }, config)
         .catch((err) => { direSansReponse(err); throw err })) // ACAL1439 : sans réponse, le toast réseau reste
     if (!res && apercuPerime.current) {
+      const avis = typeof apercuPerime.current === 'string' ? apercuPerime.current : MESSAGE_APERCU_RELU
       apercuPerime.current = false
       setBloquage(null)
-      await lireApercu(MESSAGE_APERCU_RELU)
+      await lireApercu(avis)
       return
     }
     if (!res) return
@@ -895,9 +910,13 @@ function BoutonDevisCalepinageRendu({
       setRetour({ messages, manquantes, etatTitre, lignes: null, inchange: true, devisId: null, suite: null })
       return
     }
+    // Lot 69 — une version 2 créée (devis envoyé) se dit toujours, avec sa référence et son lien.
+    const version = data.version_creee && typeof data.version_creee === 'object' ? data.version_creee : null
+    const phraseVersion = typeof version?.message === 'string' && version.message.trim() ? [version.message] : []
     // Quelque chose à lire : le rechargement attend « J'ai lu ».
-    if (messages.length > 0 || manquantes.length > 0 || lignes) {
-      setRetour({ messages, manquantes, etatTitre, lignes, inchange: false, devisId: null, suite: 'recharger' })
+    if (version || messages.length > 0 || manquantes.length > 0 || lignes) {
+      setRetour({ messages: [...phraseVersion, ...messages], manquantes, etatTitre, lignes, inchange: false,
+        devisId: null, suite: 'recharger', version })
       return
     }
     await relireEtRecharger()
@@ -1268,6 +1287,12 @@ function BoutonDevisCalepinageRendu({
               Voir le devis
             </Link>
           )}
+          {retour.version?.id != null && (
+            <Link to={`/ventes/devis/${retour.version.id}`} data-testid="cal-devis-version-creee"
+              className="mt-2 inline-flex min-h-[44px] items-center text-sm text-foreground underline">
+              {`Ouvrir la version ${retour.version.version}${retour.version.reference ? ` (${retour.version.reference})` : ''}`}
+            </Link>
+          )}
           {retour.suite === 'recharger' && (
             <button
               type="button"
@@ -1437,6 +1462,10 @@ export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suf
 
 /** D-ACAL-106 — sans le droit de la route `generer-devis` (`calepinage_gerer`, usePeutGenererDevis), ni génération, ni resynchronisation,
     ni révision n'est proposée (le Technicien relève, il ne chiffre pas). Le serveur reste l'autorité. */
+// Revue lot 69 : le total de la carte est celui du rail (toutes les étapes), pas les seuls points de l'étape Électrique.
+// Il le dit, pour ne plus passer pour un second compte du même dossier.
+const SUFFIXE_TOUTES_ETAPES = ' (toutes les étapes)'
+
 export default function BoutonDevis(props) {
   const peut = usePeutGenererDevis()
   return peut ? <BoutonDevisCalepinage {...props} /> : null

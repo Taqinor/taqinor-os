@@ -51,6 +51,7 @@ from apps.records.openapi import ParsersParActionMixin
 from apps.records.serializers import ChatterActivitySerializer
 from apps.records.views import ChatterViewSetMixin
 from authentication.permissions import IsResponsableOrAdmin
+from core import passe_outre
 from core.champs_stricts import ChaineStricte
 from core.parseurs import ObjetJSON
 from core.idempotency import (
@@ -270,6 +271,11 @@ class _OrdreStatutDerive(filters.OrderingFilter):
         OpenApiParameter('statut', {'type': 'string', 'enum': ['', *Calepinage.Statut.values]},
                          OpenApiParameter.QUERY, required=False,
                          description="Statut du calepinage (vocabulaire du serveur ; vide = tous)."),
+        OpenApiParameter('etape_commerciale',
+                         {'type': 'string', 'enum': ['', *selectors.ETAPES_COMMERCIALES]},
+                         OpenApiParameter.QUERY, required=False,
+                         description="Étape commerciale (brouillon, pret_a_envoyer, "
+                                     "devis_envoye, signe ; vide = toutes)."),
         OpenApiParameter('depuis', OpenApiTypes.DATE, OpenApiParameter.QUERY,
                          required=False,
                          description="Date AAAA-MM-JJ : calepinages modifiés depuis "
@@ -442,6 +448,8 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
             lead_id=_entier(params.get('lead'), 'lead'),
             client_id=_entier(params.get('client'), 'client'),
             statut=None if self.sans_filtre_statut else _statut(params.get('statut')),
+            etape_commerciale=(None if self.sans_filtre_statut
+                               else _etape_commerciale(params.get('etape_commerciale'))),
             depuis=_moment(params.get('depuis')),
             q=params.get('q'))
         # CALX406 — ``?responsable=<id>`` : la colonne « Responsable » de la
@@ -810,6 +818,8 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
                 journal=journal,
                 derogation_electrique=corps.get('derogation_electrique'),
                 surfaces_chiffrees=corps.get('surfaces_chiffrees'),
+                # Lot 69 (21/12) — couple incompatible : seul le Directeur passe outre (en-tête).
+                passe_outre_couple=passe_outre.accorde(request),
                 **reponses_du_corps(corps))  # ACAL922, recette R2-22
         except DevisRefuse as refus:
             return Response(_refus_devis(refus),
@@ -838,7 +848,9 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         responses={200: forme_reponse(
             'CalepinageSyncDevis', 'inchange', 'panneaux', 'kwc', 'scenario',
             'batterie', 'lignes_modifiees', 'lignes_ajoutees',
-            'avertissements'), 409: REFUS_VENTES})
+            'avertissements', 'electrique',
+            # Lot 69 (D-ACAL-73) — devis envoyé : la version 2 créée (contrat ``sync_devis.exemple_version_creee``).
+            'version_creee'), 409: REFUS_VENTES})
     @action(detail=True, methods=['post'], url_path='sync-devis',
             permission_classes=[PeutGererCalepinage])
     def sync_devis(self, request, pk=None):
@@ -1049,7 +1061,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         'CalepinageDesignContext', 'calepinage_design_context.json'),
         parameters=[OpenApiParameter(
             'devis', OpenApiTypes.INT, OpenApiParameter.QUERY, required=False,
-            description="ACON80 — devis porté par une VARIANTE de ce calepinage : "
+            description="ACON80 — devis porté par une variante de ce calepinage : "
                         "le contexte sert alors la variante et son document.")])
     @action(detail=True, methods=['get'], url_path='design-context',
             permission_classes=[PeutVoirCalepinage])
@@ -2001,6 +2013,18 @@ def _statut(valeur):
             # corriger l'appel ; la valeur reçue n'est pas recopiée.
             'statut': ("Ce statut n'existe pas : choisissez parmi "
                        f"{', '.join(admis)}."),
+        })
+    return valeur
+
+
+def _etape_commerciale(valeur):
+    """Lot 69 — une étape commerciale de la liste, ou ``None`` ; inconnue : 400."""
+    if valeur in (None, ''):
+        return None
+    if valeur not in selectors.ETAPES_COMMERCIALES:
+        raise DrfValidationError({
+            'etape_commerciale': ("Cette étape n'existe pas : choisissez parmi "
+                                  f"{', '.join(selectors.ETAPES_COMMERCIALES)}."),
         })
     return valeur
 

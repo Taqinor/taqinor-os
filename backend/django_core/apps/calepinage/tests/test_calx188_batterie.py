@@ -379,7 +379,7 @@ class PointeEtReserveServiesTest(SimpleTestCase):
         _suite, resultat = bloc.bloc_batterie(serie_de_test(heures=48),
                                               contexte)
         texte = json.dumps(resultat, ensure_ascii=False)
-        self.assertIn('seuil SAISI de 0,5 kW', texte)
+        self.assertIn('seuil saisi de 0,5 kW', texte)
         self.assertNotIn('0.5 kW', texte)
 
     def test_acal793_faits_de_deux_jours_connus(self):

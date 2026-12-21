@@ -177,7 +177,7 @@ def valider_postes(postes):
     """
     if isinstance(postes, dict):
         raise PertesInvalides(
-            'Les postes de pertes se donnent en LISTE ordonnée '
+            'Les postes de pertes se donnent en liste ordonnée '
             '(« pertes: [{poste, libelle, pct, source}, …] »).',
             champ='pertes')
     if postes is None:
@@ -215,7 +215,7 @@ def valider_postes(postes):
                     f'Source inconnue pour le poste « {nom} » : '
                     f'« {source} ». Sources admises : '
                     f'{", ".join(SOURCES_ADMISES)} (ou aucune source, et le '
-                    'poste est alors publié comme NON sourcé).', champ=nom)
+                    'poste est alors publié comme non sourcé).', champ=nom)
         else:
             source = None
 
@@ -252,7 +252,7 @@ def valider_postes(postes):
             motif_force = str(brut.get('motif_force') or '').strip()
             if not motif_force:
                 raise PertesInvalides(
-                    f'Le poste « {nom} » est FORCÉ sans motif : un forçage '
+                    f'Le poste « {nom} » est forcé sans motif : un forçage '
                     'remplace une étape calculée, il se signe — écrivez '
                     'pourquoi dans le motif du forçage, ou retirez-le.',
                     champ=f'{nom}.motif_force', etat=True)

@@ -1207,6 +1207,38 @@ class TestSyncLayoutCables(TestCase):
         # déjà au métrage cible, donc chacun est un no-op (jamais compté).
         self.assertEqual(resp.data['lignes_modifiees'], 1)
 
+    def test_acal968_toit_et_sol_cables_sur_le_kwc_installe(self):
+        """ACAL968 — resynchro d'un site toit (12 × 550 W, 6,6 kWc) + champ au
+        sol (18 × 550 W) : les câbles suivent le kWc INSTALLÉ (16,5 kWc,
+        3 paliers ⇒ 180 m DC, 70 m de terre), la lecture que la création du
+        devis fait (``lire_layout``), jamais le toit seul (1 palier ⇒ 60 /
+        40 m)."""
+        from apps.ventes.domain.catalogue import (
+            metre_cable_dc, metre_cable_terre,
+        )
+        from apps.ventes.domain.geometrie import lire_layout
+
+        document = {
+            'scenario': 'reseau', 'panelWatt': 550,
+            'zones': [{'id': 'z1', 'label': 'Pan sud', 'geometry': {
+                'count': 12, 'kwc': 6.6, 'azimuthDeg': 180,
+                'tiltDeg': 30}}],
+            'result': {'panels': 12, 'kwc': 6.6},
+            'poseSurfaces': [{
+                'id': 'TERRAIN', 'kind': 'sol', 'label': 'Champ au sol',
+                'moduleWc': 550, 'rowAzimuthDeg': 180, 'tiltDeg': 25,
+                'engine': {'modules': 18}}],
+        }
+        self.assertEqual(lire_layout(document).kwc, 16.5)
+        devis = self._devis(panneaux=18, cable_dc_m=120, cable_terre_m=55)
+        resp = self._post(devis, document)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        dc = int(devis.lignes.get(designation=DESIGNATION_CABLE_DC).quantite)
+        terre = int(devis.lignes.get(
+            designation=DESIGNATION_CABLE_TERRE).quantite)
+        self.assertEqual((dc, terre), (180, 70))
+        self.assertEqual((dc, terre), (metre_cable_dc(3), metre_cable_terre(3)))
+
 
 class TestSyncRefuseUneCompositionImpossible(TestCase):
     """DEV-202608-0016 — la resynchro 3D n'écrit pas l'électriquement impossible.
@@ -1470,3 +1502,51 @@ class EcartsDeLignesSansBaseTest(SimpleTestCase):
         from apps.ventes.domain.apercu_resynchro import _texte
 
         self.assertEqual((_texte(Decimal('2')), _texte(Decimal('1.005')), _texte(None)), ('2.00', '1.01', None))
+
+
+class KwcVenduDeLaResynchroTest(SimpleTestCase):
+    """Lot 69 (critique, point 7) — le kWc que la resynchronisation lit (onduleur proposé, complément de
+    kit, câbles) est celui des panneaux VENDUS : jamais un pan « existant », et un toit seul garde
+    exactement la lecture d'avant ACAL968 (aucun palier ne bascule par un autre arrondi). Pur."""
+
+    PAN_SUD = {'id': 'z1', 'label': 'Pan sud',
+               'geometry': {'count': 12, 'kwc': 6.6, 'azimuthDeg': 180, 'tiltDeg': 30}}
+
+    @staticmethod
+    def _lecture_d_avant(document):
+        from apps.ventes.domain.geometrie import extract_roof_config
+
+        toiture = extract_roof_config(document) or {}
+        return float((document.get('result') or {}).get('kwc') or toiture.get('kwc') or 0.0)
+
+    def test_6_6_kwc_vendus_et_5_5_existants_lisent_6_6(self):
+        from apps.ventes.domain.resynchronisation import kwc_vendu_du_layout
+
+        existant = {'id': 'z2', 'label': 'Pan est', 'existant': True,
+                    'geometry': {'count': 10, 'kwc': 5.5, 'azimuthDeg': 90, 'tiltDeg': 30}}
+        document = {'scenario': 'reseau', 'panelWatt': 550, 'zones': [self.PAN_SUD, existant],
+                    'result': {'panels': 22, 'kwc': 12.1}}
+        self.assertEqual(kwc_vendu_du_layout(document), 6.6)
+        self.assertEqual(self._lecture_d_avant(document), 12.1)  # l'ancienne lecture comptait l'existant
+
+    def test_seuil_d_arrondi_le_toit_seul_garde_12_495(self):
+        """21 × 595 W = 12,495 kWc au ``result`` racine : deux pans annoncés 6,25 + 6,25 n'en font pas 12,5."""
+        from apps.ventes.domain.resynchronisation import kwc_vendu_du_layout
+
+        pans = [{'id': 'z1', 'label': 'Pan sud',
+                 'geometry': {'count': 11, 'kwc': 6.25, 'azimuthDeg': 180, 'tiltDeg': 30}},
+                {'id': 'z2', 'label': 'Pan ouest',
+                 'geometry': {'count': 10, 'kwc': 6.25, 'azimuthDeg': 270, 'tiltDeg': 30}}]
+        document = {'scenario': 'reseau', 'panelWatt': 595, 'zones': pans,
+                    'result': {'panels': 21, 'kwc': 12.495}}
+        self.assertEqual(kwc_vendu_du_layout(document), 12.495)
+
+    def test_toit_seul_sans_pan_existant_lit_exactement_comme_avant(self):
+        from apps.ventes.domain.resynchronisation import kwc_vendu_du_layout
+
+        avec_racine = {'scenario': 'reseau', 'panelWatt': 550, 'zones': [self.PAN_SUD],
+                       'result': {'panels': 12, 'kwc': 6.6}}
+        sans_racine = {'scenario': 'reseau', 'panelWatt': 550, 'zones': [self.PAN_SUD]}
+        for document in (avec_racine, sans_racine, {'scenario': 'reseau', 'result': {'kwc': 4.95}}):
+            with self.subTest(document=document):
+                self.assertEqual(kwc_vendu_du_layout(document), self._lecture_d_avant(document))

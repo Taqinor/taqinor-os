@@ -572,7 +572,7 @@ class ChainesInegalesDuDevisTest(SimpleTestCase):
             fiche.ond_i_max_mppt_a, fiche.ond_isc_max_mppt_a = Decimal("30"), None
         design = es.build_electrical_design(neuf)
         self.assertEqual(design, es.build_electrical_design(avant))
-        self.assertTrue(any("ÉCRÊTAGE" in a for a in design["conformite"]["alertes"]))
+        self.assertTrue(any("écrêtage permanent" in a for a in design["conformite"]["alertes"]))
         self.assertEqual([c["nb_modules"] for c in design["chaines"]], [12] * 4)
 
     def test_une_conception_egale_valide_est_identique(self):

@@ -139,6 +139,14 @@ describe('CalepinageList (CAL35)', () => {
     expect(screen.getByLabelText('Modifié depuis le')).toBeTruthy()
   })
 
+  it('ACAL1310 — le libellé « Filtres » est lisible à l’écran, sans filtre actif', async () => {
+    rendre()
+    await waitFor(() => expect(mocks.list).toHaveBeenCalled())
+    const libelle = screen.getByTestId('acal957-filtres-basculer').querySelector('span')
+    expect(libelle.textContent).toBe('Filtres')
+    expect(libelle.classList.contains('sr-only')).toBe(false)
+  })
+
   it('un filtre avancé actif garde la barre ouverte et compte dans « Filtres · N actif »', async () => {
     rendre()
     await waitFor(() => expect(mocks.list).toHaveBeenCalled())
@@ -385,19 +393,19 @@ describe('CalepinageList (CAL35)', () => {
       <MemoryRouter initialEntries={[url]}><ThemeProvider><CalepinageList /><Sonde /></ThemeProvider></MemoryRouter>,
     )
 
-    it('un lien `?statut=brouillon&q=toit` rend le même filtre : la requête le porte, la pastille est enfoncée', async () => {
-      rendreA('/calepinage?statut=brouillon&q=toit')
-      await waitFor(() => expect(derniersParams()).toEqual({ statut: 'brouillon', q: 'toit' }))
+    it('un lien `?etape=brouillon&q=toit` rend le même filtre : la requête le porte, la pastille est enfoncée', async () => {
+      rendreA('/calepinage?etape=brouillon&q=toit')
+      await waitFor(() => expect(derniersParams()).toEqual({ etape_commerciale: 'brouillon', q: 'toit' }))
       expect(screen.getByRole('button', { name: /^Brouillon/ })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByLabelText('Rechercher un calepinage')).toHaveValue('toit')
     })
 
-    it('choisir une pastille écrit `?statut=` dans l’adresse ; « Tous » l’efface', async () => {
+    it('choisir une pastille écrit `?etape=` dans l’adresse ; « Tous » l’efface', async () => {
       rendreA('/calepinage')
       await waitFor(() => expect(mocks.list).toHaveBeenCalled())
       fireEvent.click(screen.getByRole('button', { name: /^Brouillon/ }))
-      await waitFor(() => expect(screen.getByTestId('sonde-url')).toHaveTextContent('?statut=brouillon'))
-      expect(derniersParams()).toEqual({ statut: 'brouillon' })
+      await waitFor(() => expect(screen.getByTestId('sonde-url')).toHaveTextContent('?etape=brouillon'))
+      expect(derniersParams()).toEqual({ etape_commerciale: 'brouillon' })
       fireEvent.click(screen.getByRole('button', { name: /^Tous/ }))
       await waitFor(() => expect(screen.getByTestId('sonde-url')).toHaveTextContent(/^$/))
       expect(derniersParams()).toEqual({})
@@ -407,7 +415,13 @@ describe('CalepinageList (CAL35)', () => {
       rendreA('/calepinage?ordering=statut')
       await waitFor(() => expect(mocks.list).toHaveBeenCalled())
       fireEvent.click(screen.getByRole('button', { name: /^Brouillon/ }))
-      await waitFor(() => expect(derniersParams()).toEqual({ ordering: 'statut', statut: 'brouillon' }))
+      await waitFor(() => expect(derniersParams()).toEqual({ ordering: 'statut', etape_commerciale: 'brouillon' }))
+    })
+
+    it('« Périmé » et « Refusé » restent atteignables par le filtre « Statut » de « Filtres » : `?statut=` part toujours', async () => {
+      rendreA('/calepinage?statut=perime')
+      await waitFor(() => expect(derniersParams()).toEqual({ statut: 'perime' }))
+      expect(screen.getByRole('combobox', { name: 'Statut' })).toBeInTheDocument()
     })
   })
 
@@ -522,7 +536,7 @@ describe('CalepinageList (ACAL115)', () => {
 
 /* Maquette « Liste » — la carte et les puces d'état : rien que ce que le serveur SERT. */
 describe('CalepinageList — maquette Liste', () => {
-  const COMPTEURS = { tous: 6, brouillon: 2, valide: 1, perime: 1, refuse: 2 }
+  const COMPTEURS = { tous: 6, brouillon: 2, pret_a_envoyer: 1, devis_envoye: 2, signe: 1 }
 
   it('titre « Calepinages » + « N projets » + recherche + « Nouveau calepinage »', async () => {
     rendre()
@@ -533,24 +547,24 @@ describe('CalepinageList — maquette Liste', () => {
     expect(mocks.navigate).toHaveBeenCalledWith('/calepinage/nouveau')
   })
 
-  it('les puces : Tous + les statuts servis, avec leur effectif quand `compteurs_statut` est servi', async () => {
+  it('les puces de la maquette v2 : Tous, Brouillon, Prêt à envoyer, Devis envoyé, Signé, avec leur effectif servi', async () => {
     mocks.list.mockResolvedValue({
-      data: { count: 6, next: null, previous: null, results: [AVEC_IMAGE], compteurs_statut: COMPTEURS },
+      data: { count: 6, next: null, previous: null, results: [AVEC_IMAGE], compteurs_etape: COMPTEURS },
     })
     rendre()
     const groupe = await screen.findByTestId('cal-liste-filtres-etat')
     const noms = [...groupe.querySelectorAll('button')].map((b) => b.textContent)
-    expect(noms).toEqual(['Tous6', 'Brouillon2', 'Validé1', 'Périmé1', 'Refusé2'])
-    fireEvent.click(screen.getByRole('button', { name: /^Brouillon/ }))
-    await waitFor(() => expect(derniersParams()).toEqual({ statut: 'brouillon' }))
-    expect(screen.getByRole('button', { name: /^Brouillon/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(noms).toEqual(['Tous6', 'Brouillon2', 'Prêt à envoyer1', 'Devis envoyé2', 'Signé1'])
+    fireEvent.click(screen.getByRole('button', { name: /^Signé/ }))
+    await waitFor(() => expect(derniersParams()).toEqual({ etape_commerciale: 'signe' }))
+    expect(screen.getByRole('button', { name: /^Signé/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('sans `compteurs_statut`, les puces n’affichent AUCUN nombre', async () => {
+  it('sans `compteurs_etape`, les puces n’affichent AUCUN nombre', async () => {
     rendre()
     const groupe = await screen.findByTestId('cal-liste-filtres-etat')
     expect([...groupe.querySelectorAll('button')].map((b) => b.textContent))
-      .toEqual(['Tous', 'Brouillon', 'Validé', 'Périmé', 'Refusé'])
+      .toEqual(['Tous', 'Brouillon', 'Prêt à envoyer', 'Devis envoyé', 'Signé'])
   })
 
   it('la ligne « kWc · panneaux · kWh/an » n’affiche que les morceaux servis', async () => {
@@ -604,10 +618,11 @@ describe('CalepinageList — maquette Liste', () => {
     document.head.appendChild(feuille)
     try {
       const pied = carte.querySelector('.cliste-pied')
-      expect(getComputedStyle(pied).flexWrap).toBe('nowrap')
+      // Lot 69 — la date ne se coupe jamais (« … ») : le pied passe à la ligne, la date garde sa largeur entière.
+      expect(getComputedStyle(pied).flexWrap).toBe('wrap')
       const [date] = pied.children
-      expect(getComputedStyle(date).minWidth).toBe('0px')
-      expect(getComputedStyle(date).textOverflow).toBe('ellipsis')
+      expect(getComputedStyle(date).flexShrink).toBe('0')
+      expect(getComputedStyle(date).textOverflow).not.toBe('ellipsis')
       expect(getComputedStyle(date).whiteSpace).toBe('nowrap')
       expect(getComputedStyle(within(pied).getByTestId('cal-signal-321')).flexShrink).toBe('0')
       expect(pied.lastElementChild).toBe(screen.getByTestId('cal-responsable-321'))

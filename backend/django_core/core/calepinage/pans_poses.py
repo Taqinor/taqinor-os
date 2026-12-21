@@ -22,10 +22,13 @@ from core.calepinage.geo import aspect_vers_boussole, boussole_vers_aspect
 KINDS_SURFACE = ('sol', 'ombriere', 'facade')
 
 # ACAL935 — comment l'écran nomme chaque sorte de surface de pose, et l'onglet
-# où se règle le module (la façade n'a pas d'onglet propre).
+# où se règle le module (la façade n'a pas d'onglet propre). Lot 69 : les
+# onglets « Terrain » et « Ombrière » vivent dans l'étape « Toit » et ne sont
+# montrés qu'au mode « Expert » (``atelier/parcoursGuide.js``, ACAL1190) — la
+# phrase dit donc où les trouver.
 _NOM_ECRAN_SURFACE = (
-    ('sol', ('Champ au sol', ' dans l’onglet Terrain')),
-    ('ombriere', ('Ombrière', ' dans l’onglet Ombrière')),
+    ('sol', ('Champ au sol', ' dans l’étape Toit, onglet Terrain (mode Expert)')),
+    ('ombriere', ('Ombrière', ' dans l’étape Toit, onglet Ombrière (mode Expert)')),
     ('facade', ('Façade', '')),
 )
 

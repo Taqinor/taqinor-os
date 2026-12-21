@@ -232,7 +232,27 @@ def _bloc_hmt(hmt, langue='fr'):
     return _table(paires)
 
 
-def _bloc_materiel(pompe, variateur, langue='fr'):
+def _nombre_ou_none(brut):
+    try:
+        return float(brut)
+    except (TypeError, ValueError):
+        return None
+
+
+def _note_point_au_dessus(pompe, debit_souhaite, langue='fr'):
+    """Lot 69 — un point de fonctionnement au-dessus du débit souhaité se lit
+    comme une erreur : la phrase dit la règle de choix (``selection_pompe`` :
+    la plus petite pompe dont la courbe délivre AU MOINS le débit souhaité à
+    cette HMT). Compare deux nombres servis, n'en imprime aucun nouveau."""
+    point = _nombre_ou_none(((pompe or {}).get('point_fonctionnement') or {})
+                            .get('debit_m3h'))
+    souhaite = _nombre_ou_none(debit_souhaite)
+    if point is None or souhaite is None or point <= souhaite:
+        return ''
+    return '<p class="note">%s</p>' % libelle('pmp_point_au_dessus', langue)
+
+
+def _bloc_materiel(pompe, variateur, langue='fr', debit_souhaite=None):
     paires = []
     if pompe:
         point = pompe.get('point_fonctionnement') or {}
@@ -249,7 +269,8 @@ def _bloc_materiel(pompe, variateur, langue='fr'):
                     escape(str(variateur.get('nom') or '—')))]
         # La réserve « variateur insuffisant » reste sur l'écran du vendeur :
         # le document du client n'en parle jamais (décision du fondateur).
-    return _table(paires) if paires else ''
+    return (_table(paires) + _note_point_au_dessus(pompe, debit_souhaite, langue)
+            if paires else '')
 
 
 def _bloc_volumes(volumes, besoin, langue='fr'):
@@ -279,6 +300,9 @@ def _bloc_volumes(volumes, besoin, langue='fr'):
     note = ('<p class="note">%s</p>' % (
         libelle('pmp_source_irradiation', langue) % escape(source))
         if source else '')
+    # Lot 69 — une couverture au-dessus de 100 % dit ce qu'elle veut dire (aucun chiffre ajouté).
+    if any((_nombre_ou_none(c) or 0) > 100 for c in couverture[:len(serie)]):
+        note += '<p class="note">%s</p>' % libelle('pmp_couverture_au_dessus', langue)
     return '<table class="pompage generique">%s%s</table>%s' % (
         entete, lignes, note)
 
@@ -291,7 +315,8 @@ def html_de_section(contexte):
     corps = [_table([(libelle(code, langue), _n(entrees.get(cle), langue))
                      for cle, code in _ENTREES if cle in entrees]),
              _bloc_hmt(bloc.get('hmt') or {}, langue),
-             _bloc_materiel(bloc.get('pompe'), bloc.get('variateur'), langue),
+             _bloc_materiel(bloc.get('pompe'), bloc.get('variateur'), langue,
+                            debit_souhaite=entrees.get('debit_souhaite_m3h')),
              _bloc_volumes(bloc.get('volumes'), bloc.get('besoin'), langue)]
     autonomie = (bloc.get('besoin') or {}).get('autonomie_jours')
     if autonomie is not None:

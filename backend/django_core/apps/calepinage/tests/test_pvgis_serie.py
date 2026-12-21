@@ -97,7 +97,7 @@ class SerieHoraireTest(unittest.TestCase):
         # La provenance vient de la RÉPONSE, pas de la demande.
         self.assertEqual(resultat['meteo']['base_rayonnement'],
                          'PVGIS-SARAH3')
-        self.assertEqual(resultat['meteo']['fenetre_annees'], '2020-2020')
+        self.assertEqual(resultat['meteo']['fenetre_annees'], '2020')
         self.assertEqual(len(transport.appels), 1)
 
     def test_aucune_perte_n_est_passee_a_pvgis(self):

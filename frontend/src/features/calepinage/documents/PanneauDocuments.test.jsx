@@ -1088,7 +1088,8 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(within(cartes[0]).queryByRole('button', { name: 'Aperçu' })).toBeNull()
     const apercu = within(droite).getByTestId('cal-docs-colonne-apercu')
     expect(within(apercu).getByRole('button', { name: 'Aperçu' })).toBeTruthy()
-    expect(droite).toHaveTextContent('Le devis remis au client ne se fait pas ici')
+    expect(droite).toHaveTextContent('Le devis remis au client ne se fait pas ici : il est créé à part, avec ses prix.')
+    expect(droite.textContent).not.toContain('prépare ce devis')
     expect(droite.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
   })
 
@@ -1708,7 +1709,9 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     calepinageApi.calepinages.documents.mockResolvedValue({
       data: { ...inventaire, documents: inventaire.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: pret } : d)) },
     })
-    calepinageApi.calepinages.sorties.mockResolvedValue(reponseContrat(APP, 'calepinage_sorties', 'exemple'))
+    // Lot 69 — le serveur dit lui-même si le DXF porte les chaînes : la clé servie l'emporte sur la lecture de `resultat/`.
+    const sortiesServies = reponseContrat(APP, 'calepinage_sorties', 'exemple')
+    calepinageApi.calepinages.sorties.mockResolvedValue({ ...sortiesServies, data: { ...sortiesServies.data, dxf_porte_les_chaines: publiees } })
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(reponseContrat(APP, 'calepinage_pret_a_envoyer', 'exemple'))
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: publiees ? resultatServi : sansAffectation })
     render(<MemoryRouter><EtapeDocuments calepinageId={1} actionDevis={<button type="button">Générer le devis</button>} /></MemoryRouter>)
@@ -1716,8 +1719,27 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     await waitFor(() => {
       const carte = within(liste).getAllByTestId('cal-docs-carte').find((c) => c.dataset.document === 'dxf')
       expect(carte).toHaveTextContent(phrase)
-      expect(carte.textContent.includes('chaîne')).toBe(chaine)
+      expect(within(carte).queryByTestId('cal-docs-avis-dxf') !== null).toBe(!chaine)
     })
+  })
+
+  it('Lot 69 — la clé servie `dxf_porte_les_chaines` fausse : la carte dit quoi faire ; en recalcul, elle dit d’attendre', () => {
+    const sansChaine = cartesGuide([], sorties, { chainesDansLeDxf: false }).find((c) => c.cle === 'dxf')
+    expect(sansChaine.avis).toBe('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    expect(sansChaine.mention).toBeUndefined()
+    const enRecalcul = cartesGuide([], sorties, { chainesDansLeDxf: false, enRecalcul: true }).find((c) => c.cle === 'dxf')
+    expect(enRecalcul.avis).toMatch(/se recalcule/)
+    expect(enRecalcul.mention).toBe('Provisoire — conception en recalcul')
+    const avecChaine = cartesGuide([], sorties, { chainesDansLeDxf: true }).find((c) => c.cle === 'dxf')
+    expect(avecChaine.avis).toBeUndefined()
+  })
+
+  it('Lot 69 — conception en recalcul : le schéma et le DXF portent « Provisoire », pas le plan de pose ni la note', () => {
+    const toutes = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: true, format: 'pdf' },
+      ...sorties]
+    const cartes = cartesGuide([{ code: 'plan_cablage', disponible: true }], toutes, { chainesDansLeDxf: true, enRecalcul: true })
+    expect(cartes.filter((c) => c.mention).map((c) => c.cle).sort()).toEqual(['dxf', 'schema'])
+    expect(cartesGuide([{ code: 'plan_cablage', disponible: true }], toutes, { enRecalcul: false }).some((c) => c.mention)).toBe(false)
   })
 })
 
