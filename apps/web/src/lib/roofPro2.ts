@@ -177,6 +177,21 @@ export function extremityTotalM(s: PerimeterSetbacks): number {
   return s.extremityM + s.jointM;
 }
 
+/** Un retrait en mètres, à l'écran : virgule décimale, deux décimales au plus (jamais « 0.8200000000000001 »). */
+export function formatRetraitM(m: number): string {
+  return m.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+/** La phrase « Retraits appliqués… » du panneau Toit : chaque nombre passe par `formatRetraitM`. */
+export function describeSetbacks(s: PerimeterSetbacks): string {
+  const m = formatRetraitM;
+  return (
+    `Retraits appliqués : latéral ${m(s.lateralM)} m (total rive+acrotère ${m(lateralTotalM(s))} m) · ` +
+    `extrémité ${m(s.extremityM)} m · acrotère ${m(s.parapetM)} m · joint ${m(s.jointM)} m ` +
+    `(total extrémité+joint ${m(extremityTotalM(s))} m).`
+  );
+}
+
 /** PV63 — au-delà de ce retrait, on AVERTIT (sans jamais refuser) : c'est inhabituel. */
 export const SETBACK_UNUSUAL_M = 3;
 
