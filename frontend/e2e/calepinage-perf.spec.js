@@ -38,6 +38,21 @@ const grille = (nb) => {
     centre: (i) => [((i % cols) - (cols - 1) / 2) * 2.5, (Math.floor(i / cols) - (rows - 1) / 2) * 2.5] }
 }
 const NB_MESURES = 3
+// ACAL890 c5 — Event Timing ne rapporte PAS le travail d'un `pointermove` (un ralentissement du geste laissait la spec verte).
+// La sonde tourne dans le navigateur : un écouteur de CAPTURE sur `window` (le premier appelé) prend `performance.now()`, puis un
+// message posté à soi-même (tâche suivante, donc après TOUS les écouteurs du `pointermove`) donne la durée du traitement.
+// Seuls les mouvements bouton enfoncé (le glissé) comptent. `window.__acal440pm` reçoit une durée en ms par `pointermove`.
+function installerSondePointermove() {
+  window.__acal440pm = []
+  const debuts = []
+  const canal = new MessageChannel()
+  canal.port1.onmessage = () => { window.__acal440pm.push(Math.round(performance.now() - debuts.shift())) }
+  window.addEventListener('pointermove', (e) => {
+    if (!e.buttons) return
+    debuts.push(performance.now())
+    canal.port2.postMessage(0)
+  }, { capture: true, passive: true })
+}
 const mediane = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
 const nombreLu =(nb) => new RegExp(`${String(nb).replace(/\B(?=(\d{3})+(?!\d))/g, '[\\s\\u00a0\\u202f]?')} posés`)
 
@@ -156,6 +171,7 @@ async function mesurerGlisse(page, id, nb = NB) {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__acal440.push(Math.round(e.duration)) })
       .observe({ type: 'event', durationThreshold: 16, buffered: false })
   })
+  await page.evaluate(installerSondePointermove)
   await page.mouse.move(cible.x, cible.y)
   await page.mouse.down()
   for (let i = 1; i <= 20; i += 1) await page.mouse.move(cible.x + i, cible.y)
@@ -167,8 +183,34 @@ async function mesurerGlisse(page, id, nb = NB) {
   expect(note, 'aperçu du glissé d’un PANNEAU (note du mode disposition)').toMatch(/Relâchez pour poser|Ici :/)
   expect(apres, 'la carte n’a pas bougé : le geste a glissé un panneau, pas la vue').toEqual(cible.centre)
   const durees = await page.evaluate(() => window.__acal440)
-  return durees.length ? Math.max(...durees) : 0
+  // ACAL890 c5 — le glissé compte aussi pour le traitement de ses `pointermove`, chronométré dans la page (sonde ci-dessus).
+  const mouvements = await page.evaluate(() => window.__acal440pm)
+  expect(mouvements.length, 'la sonde a chronométré les 20 pointermove du glissé').toBeGreaterThanOrEqual(20)
+  return Math.max(0, ...durees, ...mouvements)
 }
+
+// ACAL890 c5 — garde de la sonde, sans atelier : un écouteur `pointermove` ralenti (mutant « ralentir pointermove ») doit
+// sortir en durée mesurée, un écouteur rapide non. Les durées sont lues dans la page, jamais attendues par un délai fixe.
+test('ACAL890: la sonde de glissé voit un pointermove ralenti', async ({ page }) => {
+  await page.setContent('<div id="zone" style="width:300px;height:300px"></div>')
+  await page.evaluate(installerSondePointermove)
+  const glisser = async () => {
+    await page.mouse.move(50, 50)
+    await page.mouse.down()
+    for (let i = 1; i <= 5; i += 1) await page.mouse.move(50 + i, 50)
+    await page.mouse.up()
+    return page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(window.__acal440pm.slice())))))
+  }
+  const rapide = await glisser()
+  expect(rapide.length, 'cinq pointermove chronométrés').toBe(5)
+  expect(Math.max(...rapide), 'écouteur rapide : sous 100 ms').toBeLessThan(100)
+  await page.evaluate(() => {
+    window.__acal440pm.length = 0
+    document.addEventListener('pointermove', () => { const t = performance.now(); while (performance.now() - t < 150) { /* pointermove ralenti */ } })
+  })
+  const lent = await glisser()
+  expect(Math.max(...lent), 'écouteur de 150 ms par pointermove : la sonde le voit').toBeGreaterThanOrEqual(150)
+})
 
 test('ACAL440: glissé de panneaux sur 500 modules — pire interaction sous le plafond', async ({ page, context }) => {
   await carteRefusee(context)

@@ -148,7 +148,11 @@ async function mesurerEtapeOuverte(page) {
       document.querySelector('[data-testid="cal-onglet-panneau"]'),
     ].filter(Boolean)
     const controles = new Set()
-    for (const region of regions) for (const el of region.querySelectorAll(sel)) if (visible(el)) controles.add(el)
+    // ACAL478 — les lignes du « prêt à envoyer » (`cal-pret-ligne-<code>`) viennent du verdict SERVI : leurs boutons (« Régler »,
+    // « Tout voir », « Compléter la fiche technique ») dépendent des données de la base (fiche de l'onduleur du catalogue, longueur
+    // du motif) et du chemin suivi. Ils ne sont pas des contrôles de la maquette : on compte tout le reste, sans rien relever.
+    const servi = (el) => Boolean(el.closest('[data-testid^="cal-pret-ligne-"]'))
+    for (const region of regions) for (const el of region.querySelectorAll(sel)) if (visible(el) && !servi(el)) controles.add(el)
     return {
       onglets: rail ? [...rail.querySelectorAll('[role=tab]')].filter(visible).length : 0,
       controles_panneau: controles.size,
