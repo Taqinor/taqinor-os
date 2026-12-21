@@ -124,11 +124,17 @@ export function consommationFraiche(resultat) {
     elles sont connues, `duree`, `kwc`, la puissance simulée, `ombres_proches_pct`, le taux d'ombres proches servi, et — lot 69 —
     `taux_couverture`, la part de la consommation servie, et `consommation_kwh`, la consommation servie), lue par
     `affichageErp.ts` ; sans simulation fraîche : le bloc tel quel. */
-export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null, ombres = null, { couverture = null, consommation = null } = {}) {
-  if (p50 == null) return chiffrage ?? null
+// Lot 69 (D-ACAL-310) — `couverture` : la part SERVIE par la simulation, relayée seulement quand LA règle d'ordre
+// (`vueClient.helpers.js::partDeLaConsommation`) la dit ; `conceptionDite` : la règle dit la part de la CONCEPTION (même
+// grandeur) ; `repondu` : `resultat/` a répondu pour cette pose — sans P50 frais, l'outil reçoit alors `simulation.a_jour: false`
+// (et `conception_dite`) ; sans réponse, aucune clé `simulation` : l'outil dit « — » sous « De la consommation ».
+export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null, ombres = null,
+  { couverture = null, consommation = null, conceptionDite = false, repondu = false } = {}) {
+  const dite = conceptionDite ? { conception_dite: true } : {}
+  if (p50 == null) return chiffrage && repondu ? { ...chiffrage, simulation: { a_jour: false, ...dite } } : chiffrage ?? null
   return { ...(chiffrage ?? {}), simulation: { p50_kwh: p50, a_jour: true, ...(duree ? { duree } : {}), ...(kwc != null ? { kwc } : {}),
     ...(ombres != null ? { ombres_proches_pct: ombres } : {}), ...(couverture != null ? { taux_couverture: couverture } : {}),
-    ...(consommation != null ? { consommation_kwh: consommation } : {}) } }
+    ...(consommation != null ? { consommation_kwh: consommation } : {}), ...dite } }
 }
 
 /* T4-X8-013 — UN chiffre de production pour une pose : le résultat que l'étape Résultats relit (`GET resultat/`) est

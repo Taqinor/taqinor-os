@@ -61,6 +61,9 @@ export interface SimulationRelayee {
   taux_couverture?: number | null;
   /** Lot 69 — `consommation.total_kwh` : la consommation annuelle que cette part divise. */
   consommation_kwh?: number | null;
+  /** Lot 69 — `resultat/` a répondu et LA règle d'ordre (`vueClient.helpers.js::partDeLaConsommation`) dit la part de la
+   *  CONCEPTION (`couverture_pct`) : même grandeur que celle de la simulation (devis sans batterie), à côté de cette pose. */
+  conception_dite?: boolean;
 }
 
 export interface InitOptions {

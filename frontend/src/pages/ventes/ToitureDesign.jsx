@@ -74,7 +74,9 @@ import { toastInfo } from '../../lib/toast'
 // diverge de la cible vendue du devis.
 import { useConfirmDialog } from '../../ui/confirm'
 import ResumeAtelier from '../../features/calepinage/atelier/ResumeAtelier'
-import { chiffrageAvecSimulation, consommationFraiche, partFraiche, useSimulationEtDuree } from '../../features/calepinage/atelier/simulationFraiche' // T4-X2-006 ; lot 69 (D-ACAL-310)
+import { chiffrageAvecSimulation, consommationFraiche, useSimulationEtDuree } from '../../features/calepinage/atelier/simulationFraiche' // T4-X2-006 ; lot 69 (D-ACAL-310)
+import { partDeLaConsommation } from '../../features/calepinage/client/vueClient.helpers' // lot 69 — une règle d'ordre de la part
+import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
 import { useDirtyGuard, confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
@@ -651,8 +653,12 @@ function AtelierToiture({
       const cibleActive = cibleActiveDuContexte(contexte) // QJR40 : jamais contexte.cible seul
       // Lot 69 (D-ACAL-310) — la part et la consommation SERVIES par la simulation à jour (celles de l'étape Résultats) : le bloc
       // Expert dit « De la consommation » et la phrase de surplus avec ELLES, jamais une estimation du navigateur.
-      const bloc = chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation, dureeSimulation, kwcSimulation, ombresSimulation,
-        { couverture: partFraiche(resultatSimulation), consommation: consommationFraiche(resultatSimulation) })
+      // LA règle d'ordre de la vue client (`partDeLaConsommation`) décide quelle part l'outil dit : celle de la simulation, ou
+      // celle de la conception (même grandeur, devis sans batterie), sinon « — ».
+      const part = partDeLaConsommation(resultatSimulation, contexte.chiffrage ?? null, PREDICATS_TAILLE, resultatSimulation?.pose?.kwc ?? null)
+      const bloc = chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation, dureeSimulation, kwcSimulation, ombresSimulation, {
+        couverture: part.source === 'simulation' ? part.taux : null, consommation: consommationFraiche(resultatSimulation),
+        conceptionDite: part.source === 'conception' && part.taux != null, repondu: resultatSimulation != null })
       // Lot 55 — « recalcul en cours » n'est dit par l'outil que si une relecture est VRAIMENT en cours (`relectureEnCours`).
       builderApi.current?.majChiffrage?.(bloc && relectureEnCours ? { ...bloc, relecture: 'en_cours' } : bloc,
         cibleActive.source === 'devis' ? (cibleActive.panneaux ?? null) : null)
@@ -1924,6 +1930,9 @@ function ConceptionDuDevis() {
   )
 }
 
+
+/** Lot 69 — les prédicats de taille de l'atelier, pour LA règle d'ordre de la part (`partDeLaConsommation`). */
+const PREDICATS_TAILLE = { memeTaille, tailleDifferente }
 export default function ToitureDesign({ mode = 'lead', lectureSeuleImposee = false }) {
   if (mode === 'devis') return <ConceptionDuDevis />
   return <AtelierToiture mode={mode} lectureSeuleImposee={lectureSeuleImposee} />
