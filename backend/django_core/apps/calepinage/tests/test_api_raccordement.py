@@ -117,7 +117,10 @@ class RaisonCourteDuVerdictTest(SimpleTestCase):
         echec = _verdict('courant_par_entree_mppt', libelle, 18.6, 18.0, 'sous', bloquant=True, unite='A')
         self.assertEqual(echec['raison'], 'le courant des panneaux (18,6 A) dépasse ce qu’une entrée de cet '
                                           'onduleur accepte (18,0 A)')
-        self.assertEqual((echec['libelle'], echec['detail']), (libelle, '18,6 A au-dessus de la borne de fiche 18,0 A'))
+        self.assertEqual((echec['libelle'], echec['detail']), (libelle, (
+            'Courant des panneaux dans une entrée de l’onduleur : 18,6 A, au-dessus du courant admissible '
+            'd’une entrée (18,0 A). Non conforme : le courant est trop élevé. À faire : revoir les chaînes '
+            'ou choisir un onduleur dont l’entrée admet plus de courant.')))
         self.assertNotIn('MPPT', echec['raison'])
 
     def test_le_courant_dit_quelle_grandeur_est_comparee(self):
@@ -133,7 +136,45 @@ class RaisonCourteDuVerdictTest(SimpleTestCase):
         self.assertTrue(imp['raison'].startswith('le courant de fonctionnement des panneaux (17,6 A)'))
         passe = _verdict('courant_par_entree_mppt', 'x', 17.0, 18.0, 'sous', bloquant=True, unite='A')
         self.assertIsNone(passe['raison'])
-        self.assertEqual(passe['detail'], '17,0 A sous 18,0 A')
+        self.assertEqual(passe['detail'], 'Courant des panneaux dans une entrée de l’onduleur : 17,0 A, sous le '
+                                          'courant admissible d’une entrée (18,0 A). Conforme.')
+
+    def test_chaque_verdict_de_tension_dit_la_chaine_la_valeur_la_borne_nommee_et_le_verdict(self):
+        """Le détail servi : ce qui est mesuré, la valeur, la borne NOMMÉE, puis « Conforme » ou ce qui ne va pas
+        et quoi faire (jamais « au-dessus de 140,0 V » nu)."""
+        from apps.calepinage.services.electrique import _verdict
+
+        cas = [
+            ('vmp_hot_over_mppt_min', 562.0, 140.0, 'au-dessus', True,
+             'Chaîne la plus courte par forte chaleur : 562,0 V, au-dessus du minimum de l’onduleur (140,0 V). '
+             'Conforme.'),
+            ('vmp_hot_over_mppt_min', 141.4, 150.0, 'au-dessus', False,
+             'Chaîne la plus courte par forte chaleur : 141,4 V, sous le minimum de l’onduleur (150,0 V). '
+             'Non conforme : la tension est trop basse. À faire : ajouter des panneaux à la chaîne ou choisir un '
+             'onduleur dont la plage commence plus bas.'),
+            ('voc_cold_under_vmax', 343.0, 600.0, 'sous', True,
+             'Chaîne la plus longue par grand froid : 343,0 V, sous la tension maximale de l’onduleur (600,0 V). '
+             'Conforme.'),
+            ('voc_cold_under_vmax', 612.0, 600.0, 'sous', False,
+             'Chaîne la plus longue par grand froid : 612,0 V, au-dessus de la tension maximale de l’onduleur '
+             '(600,0 V). Non conforme : la tension est trop élevée. À faire : retirer des panneaux de la chaîne '
+             'ou choisir un onduleur qui supporte plus de tension.'),
+            ('vmp_cold_under_mppt_max', 400.0, 450.0, 'sous', True,
+             'Chaîne la plus longue par froid : 400,0 V, sous le haut de la plage MPPT de l’onduleur (450,0 V). '
+             'Conforme.'),
+            ('vmp_cold_under_mppt_max', 460.0, 450.0, 'sous', False,
+             'Chaîne la plus longue par froid : 460,0 V, au-dessus du haut de la plage MPPT de l’onduleur '
+             '(450,0 V). Non conforme : la tension est trop élevée. À faire : retirer des panneaux de la chaîne '
+             'ou choisir un onduleur dont la plage monte plus haut.'),
+            ('vmp_hot_over_mppt_min', 150.0, 150.0, 'au-dessus', True,  # pile sur la borne : conforme
+             'Chaîne la plus courte par forte chaleur : 150,0 V, au-dessus du minimum de l’onduleur (150,0 V). '
+             'Conforme.'),
+        ]
+        for code, valeur, borne, sens, conforme, attendu in cas:
+            with self.subTest(code=code, valeur=valeur):
+                verdict = _verdict(code, 'x', valeur, borne, sens, bloquant=False, unite='V')
+                self.assertIs(verdict['conforme'], conforme)
+                self.assertEqual(verdict['detail'], attendu)
 
     def test_la_tension_trop_basse_par_chaleur_dit_sous(self):
         from apps.calepinage.services.electrique import _verdict
