@@ -1437,6 +1437,26 @@ class CompatibiliteTest(SimpleTestCase):
         lignes.update(remplacees)
         return list(lignes.values()) + [self._ligne('ratio_dc_ac', False)]
 
+    def test_acal2145_alerte_propre_et_refus_bloquant_de_ligne_incompatible(self):
+        """Rejeu du 21/12 (ACAL2145 bis) — tension par grand froid et courant d'entrée BLOQUANTS (portés par
+        leurs lignes), plus une simple alerte propre (haut de la plage MPPT) : la carte dit « Incompatible »,
+        comme le refus du devis, jamais « Compatible sous réserve ». Mutant « statut des seuls refus propres »
+        ⇒ rouge."""
+        voc = self._ligne('voc_cold_under_vmax', False, bloquant=True,
+                          raison='la tension par grand froid dépasse le maximum de l’onduleur')
+        courant = self._ligne('courant_par_entree_mppt', False, bloquant=True,
+                              raison='le courant des panneaux dépasse l’entrée de l’onduleur')
+        alerte = self._ligne('vmp_cold_under_mppt_max', False,
+                             raison='la tension par grand froid sort du haut de la plage')
+        controle, _ = self._controle(
+            self._servi('reserve', ['configuration supposée']),
+            verdicts=self._pose_saine(voc_cold_under_vmax=voc, courant_par_entree_mppt=courant,
+                                      vmp_cold_under_mppt_max=alerte))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['valeur_texte'], 'Incompatible')
+        self.assertIn('grand froid dépasse le maximum', controle['cause'])
+        self.assertNotIn('configuration supposée', controle['cause'])
+
     def test_pose_reelle_bloquante_incompatible_sur_la_pose(self):
         # Le seul verdict de chaîne qu'aucune ligne de détail ne porte (le haut
         # de la plage MPPT par grand froid) : la carte le compte elle-même.
