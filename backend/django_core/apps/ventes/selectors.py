@@ -2031,3 +2031,10 @@ def postes_pret_devis_residentiel(company):
     """RSIZ11 — tableau « prêt pour le devis résidentiel » (lecture seule)."""
     from .domain.pret_devis_residentiel import postes_pret_devis_residentiel as f
     return f(company)
+
+
+def tolerance_kwc_calepinage_ratio():
+    """Lot 69 — l'écart de kWc toléré entre le devis et le calepinage (registre de cohérence), lu par
+    la porte selectors : un appelant hors ventes n'importe jamais ``coherence.registre``."""
+    from .coherence.registre import TOLERANCES
+    return TOLERANCES['kwc_calepinage_ratio']

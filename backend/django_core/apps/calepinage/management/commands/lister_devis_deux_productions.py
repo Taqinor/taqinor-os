@@ -130,7 +130,7 @@ def _kwc(valeur):
 def ligne_c(entete, layout):
     """(C) La ligne du devis dont le document ``layout`` porte des surfaces hors toit et dont le kWc
     lu par la resynchronisation diffère du kWc installé ; ``None`` sinon. Pure : aucune requête."""
-    from apps.ventes.selectors_calepinage import kwc_lu_du_layout
+    from apps.calepinage.selectors_devis import kwc_lu_du_layout
 
     if not isinstance(layout, dict) or not layout.get('poseSurfaces'):
         return None
@@ -150,11 +150,12 @@ def ligne_c(entete, layout):
 
 def lignes_du_devis(devis_id, calepinage):
     """Les lignes (A, B, C) du devis ``devis_id`` porté par ``calepinage`` ; ``[]`` s'il n'est pas touché."""
-    from apps.calepinage.selectors_devis import productible_pose_servi
+    # Lot 69 (critique, point 4) — aucune lecture directe de ``apps.ventes`` : la porte du calepinage.
+    from apps.calepinage.selectors_devis import (
+        conception_retenue_du_devis_id, devis_et_onduleur_du_moteur, devis_lu_par_pk, productible_pose_servi,
+        tolerance_kwc_calepinage,
+    )
     from apps.calepinage.services.rapport.production import _meme_chiffre
-    from apps.ventes.coherence.registre import TOLERANCES
-    from apps.ventes.selectors import devis_et_onduleur_du_moteur
-    from apps.ventes.selectors_calepinage import conception_retenue_du_devis_id, devis_lu_par_pk
 
     company = calepinage.company
     devis = devis_et_onduleur_du_moteur(devis_id, company)
@@ -166,7 +167,7 @@ def lignes_du_devis(devis_id, calepinage):
               'option': retenue.get('option') or ''}
     actuelle = _kwh(retenue.get('production_annuelle_kwh'))
     servi = productible_pose_servi(devis_id, company,
-                                   tolerance_kwc_ratio=TOLERANCES['kwc_calepinage_ratio']) or {}
+                                   tolerance_kwc_ratio=tolerance_kwc_calepinage()) or {}
     p50 = _kwh(servi.get('p50_kwh'))
     lignes = []
     if servi.get('complete') is False and p50 is not None and not _meme_chiffre(actuelle, p50):
