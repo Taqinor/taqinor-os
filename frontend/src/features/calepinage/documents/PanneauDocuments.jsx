@@ -694,12 +694,25 @@ function PanneauDocumentsDuCalepinage({
   const [erreursSorties, setErreursSorties] = useState({})
   const [resultatPack, setResultatPack] = useState(null)
 
-  // `code` en téléchargement -> vrai. `code` -> `[{champ,message}]` en refus.
-  const [enCours, setEnCours] = useState(null)
+  // `code` -> vrai pendant son téléchargement (plusieurs pièces peuvent attendre en même temps).
+  const [enCours, setEnCours] = useState({})
+  const marquerEnCours = (code, vrai) => setEnCours((precedent) => {
+    if (Boolean(precedent[code]) === vrai) return precedent
+    const suivant = { ...precedent }
+    if (vrai) suivant[code] = true
+    else delete suivant[code]
+    return suivant
+  })
   // Lot 69 — l'Aperçu d'une pièce en vol (code) : « Télécharger » reste occupé tant qu'il n'a pas répondu, et le
-  // téléchargement relancé depuis la carte invalide celui qui tardait (`jetonTelechargement`).
+  // téléchargement relancé depuis la carte invalide celui qui tardait, POUR LA MÊME PIÈCE (`jetons`, un par code).
   const [apercuEnVol, setApercuEnVol] = useState(null)
-  const jetonTelechargement = useRef(0)
+  const jetons = useRef({})
+  // Les adresses d'aperçu à révoquer : leurs minuteries sont annulées au démontage (l'adresse est alors révoquée tout de suite).
+  const revocations = useRef(new Set())
+  useEffect(() => () => {
+    for (const { minuterie, url } of revocations.current) { clearTimeout(minuterie); URL.revokeObjectURL(url) }
+    revocations.current.clear()
+  }, [])
   const [erreurs, setErreurs] = useState({})
   // CALX28 — export/import du document de conception : 'export' | 'import' |
   // null, sa liste d'erreurs (`{champ,message}`, `champ` = chemin JSON du
@@ -758,9 +771,11 @@ function PanneauDocumentsDuCalepinage({
   async function telecharger(code) {
     const entree = parCode.get(code)
     if (!entree) return
-    const jeton = ++jetonTelechargement.current
+    const jeton = (jetons.current[code] ?? 0) + 1
+    jetons.current[code] = jeton
+    const courant = () => jeton === jetons.current[code]
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
-    setEnCours(code)
+    marquerEnCours(code, true)
     try {
       const params = paramsDe(entree)
       if (entree.methode === 'POST') {
@@ -775,17 +790,17 @@ function PanneauDocumentsDuCalepinage({
             entree.endpoint, params, OPTIONS_TELECHARGEMENT)
           : await calepinageApi.calepinages.telechargerDocument(
             entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-        // Relancé depuis la carte pendant que celui-ci tardait : seule la réponse du dernier appel livre un fichier.
-        if (jeton !== jetonTelechargement.current) return
+        // Cette même pièce relancée pendant que celui-ci tardait : seule la réponse du dernier appel livre un fichier.
+        if (!courant()) return
         downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code)))
       }
       await refetch()
     } catch (erreur) {
-      if (jeton !== jetonTelechargement.current) return
+      if (!courant()) return
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
-      if (jeton === jetonTelechargement.current) setEnCours(null)
+      if (courant()) marquerEnCours(code, false)
     }
   }
 
@@ -828,7 +843,7 @@ function PanneauDocumentsDuCalepinage({
   async function schemaPdf(carte, ouvrir) {
     const code = carte.code
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
-    setEnCours(code)
+    marquerEnCours(code, true)
     // L'onglet s'ouvre TOUT DE SUITE, dans le geste du clic : après l'`await`, un bloqueur de fenêtres le refuserait.
     const onglet = ouvrir ? window.open('', '_blank') : null
     if (onglet) onglet.opener = null
@@ -841,7 +856,12 @@ function PanneauDocumentsDuCalepinage({
         else window.open(url, '_blank', 'noopener') // bloqueur actif : dernier essai, jamais un échec muet
         const aRevoquer = url
         url = null
-        setTimeout(() => URL.revokeObjectURL(aRevoquer), 60000) // le temps que l'onglet lise le PDF
+        const entreeRevocation = { url: aRevoquer, minuterie: null }
+        entreeRevocation.minuterie = setTimeout(() => { // le temps que l'onglet lise le PDF
+          revocations.current.delete(entreeRevocation)
+          URL.revokeObjectURL(aRevoquer)
+        }, 60000)
+        revocations.current.add(entreeRevocation)
       } else {
         downloadBlob(reponse.data, filenameFromResponse(reponse, `calepinage-${id}-schema-unifilaire.pdf`))
       }
@@ -851,7 +871,7 @@ function PanneauDocumentsDuCalepinage({
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
-      setEnCours(null)
+      marquerEnCours(code, false)
     }
   }
 
@@ -1077,7 +1097,7 @@ function PanneauDocumentsDuCalepinage({
           key={entree.code}
           entree={entree}
           calepinageId={id}
-          enCours={enCours === entree.code}
+          enCours={Boolean(enCours[entree.code])}
           onTelecharger={() => telecharger(entree.code)}
           erreurs={erreurs[entree.code]}
           langue={langueDe(entree)}
@@ -1135,7 +1155,7 @@ function PanneauDocumentsDuCalepinage({
       <ColonneDocuments
         cartes={cartes}
         enregistreLe={enregistreLe}
-        enCoursDe={(c) => (estDocument(c) ? enCours === c.code : enCoursSortie === c.code)}
+        enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}
         apercuEnVolDe={(c) => apercuEnVol === c.code}
         erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
         onTelecharger={(c) => {

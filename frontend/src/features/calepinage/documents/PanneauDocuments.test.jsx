@@ -245,6 +245,29 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     expect(downloadBlob.mock.calls[0][1]).toBe('rapport-etude-1.pdf')
   })
 
+  it('deux pièces lancées l’une après l’autre : la réponse de la première est livrée avec son nom, et celle de la seconde aussi', async () => {
+    servirInventaire('exemple')
+    const reponse = (nom) => ({
+      data: new Blob(['%PDF']), headers: { 'content-disposition': `attachment; filename="${nom}"` } })
+    let finRapport
+    let finManuel
+    calepinageApi.calepinages.telechargerDocument
+      .mockImplementationOnce(() => new Promise((resoudre) => { finRapport = resoudre }))
+      .mockImplementationOnce(() => new Promise((resoudre) => { finManuel = resoudre }))
+    rendre()
+    fireEvent.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
+    fireEvent.click(screen.getByTestId('cal-doc-bouton-manuel_proprietaire'))
+    expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
+    await act(async () => { finRapport(reponse('rapport.pdf')) })
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'rapport.pdf')
+    // la roue du manuel tourne encore : celle du rapport seule s'est arrêtée
+    expect(screen.getByTestId('cal-doc-bouton-rapport_etude')).not.toBeDisabled()
+    expect(screen.getByTestId('cal-doc-bouton-manuel_proprietaire')).toBeDisabled()
+    await act(async () => { finManuel(reponse('manuel.pdf')) })
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'manuel.pdf')
+    expect(downloadBlob).toHaveBeenCalledTimes(2)
+  })
+
   it('refus serveur au téléchargement : le motif s’affiche SOUS la carte concernée, jamais en tête', async () => {
     servirInventaire('exemple')
     const corpsErreur = { resultat: 'Aucun résultat de moteur enregistré.' }
@@ -1403,6 +1426,21 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'calepinage-1-plan.pose.pdf'))
   })
 
+  it('un Aperçu refusé libère « Télécharger » de la colonne : il ne reste pas grisé', async () => {
+    servir()
+    calepinageApi.calepinages.telechargerSortie
+      .mockResolvedValueOnce({ data: new Blob(['%PDF']), headers: {} }) // la première page de la colonne
+      .mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })) // l'Aperçu, refusé
+    const utilisateur = userEvent.setup()
+    monter()
+    const telecharger = await screen.findByTestId('cal-docs-colonne-telecharger-plan_pose')
+    await waitFor(() => expect(telecharger).not.toBeDisabled())
+    await utilisateur.click(screen.getByTestId('cal-docs-apercu-plan_pose'))
+    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(telecharger).not.toBeDisabled())
+    expect(telecharger).not.toHaveAttribute('aria-busy', 'true')
+  })
+
   it('sans en-tête lisible, le nom de repli est « <document>-<identifiant>.pdf », jamais le code nu ni un UUID', async () => {
     servir()
     calepinageApi.calepinages.telechargerDocument.mockResolvedValue({ data: new Blob(['x']), headers: {} })
@@ -1708,7 +1746,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
   it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {
     servirPieceCablagePrete()
     calepinageApi.calepinages.telechargerDocument.mockResolvedValue({
-      data: new Blob(['x']), headers: { 'content-disposition': 'attachment; filename="plan-cablage.pdf"' } })
+      data: new Blob(['x']), headers: { 'content-disposition': 'attachment; filename="plan-manuel.pdf"' } })
     const utilisateur = userEvent.setup()
     monter()
     const lien = await screen.findByTestId('cal-docs-plan-cablage-schema')
@@ -1716,7 +1754,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     expect(screen.queryByTestId('cal-docs-plan-cablage-plan_pose')).toBeNull()
     await waitFor(() => expect(lien).not.toBeDisabled())
     await utilisateur.click(lien)
-    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'plan-cablage.pdf'))
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'plan-manuel.pdf'))
     expect(calepinageApi.calepinages.sldPdf).not.toHaveBeenCalled()
     expect(calepinageApi.calepinages.telechargerDocument.mock.calls[0][0]).toEqual(expect.stringContaining('plan'))
   })
