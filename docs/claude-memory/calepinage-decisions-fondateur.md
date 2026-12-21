@@ -192,3 +192,10 @@ Aucune n'a été dite par le fondateur ; détail et options : `docs/audits/decis
 - Panneau et onduleur incompatibles : la génération du devis est REFUSÉE, l'écran dit pourquoi et quel champ ; le Directeur passe outre (`core/passe_outre.py`, ligne au journal).
 - Colonne de l'étape Documents : elle GARDE 700 px (écart à la maquette accepté).
 - « Mettre à jour le devis » depuis le calepinage sur un devis déjà envoyé (D-ACAL-73) : CRÉE UNE VERSION 2, le devis envoyé ne bouge pas.
+
+## 21/12/2026 (suite) : lot 69 construit sur le portable (PR 1715, branche dev-lot69) ; preuve à l'écran à faire
+- Construit (code et test nommé, rien rejoué à l'écran, aucune tâche cochée) : chaleur sans coefficient = simulation incomplète (D-ACAL-309), refus 409 du couple panneau / onduleur avec passe-outre du Directeur (D-ACAL-312), « Mettre à jour le devis » sur un devis envoyé = version 2 (D-ACAL-314), plus les restes du lot 68 et les défauts d'écran ; tâches ACAL2144 à ACAL2167 du plan.
+- Colonne Documents : 700 px gardés, aucun code (D-ACAL-313).
+- Deux décisions à chiffres NON construites : production du rapport d'étude partout (D-ACAL-310, ACAL2147) et un seul calcul pour l'option batterie (D-ACAL-311, ACAL2148). Elles attendent la liste des devis touchés, montrée au fondateur ; seule la commande en lecture seule `lister_devis_deux_productions --company-id <id>` existe (ACAL2149).
+- À prouver à l'écran : chacune des tâches ACAL2144 à ACAL2167 (la ligne du plan dit « preuve à l'écran à faire »). ACAL2162 (cotes du plan de pose) est sur `lot69/plan-pose-cotes`, pas encore dans dev-lot69.
+- Six questions ouvertes, recommandation en premier : D-ACAL-315 (numéros de chaîne : garder les numéros servis), D-ACAL-316 (Uc, NOCT ou température météo absents : déclarer incomplet), D-ACAL-317 (obstacle à cheval : pan de son centre), D-ACAL-318 (besoin d'un pan automatique : garder la mémoire du document), D-ACAL-319 (titre « Écrêtage de l'onduleur » gardé), D-ACAL-320 (synthèse de pompage : ne plus imprimer le m³/jour plat).

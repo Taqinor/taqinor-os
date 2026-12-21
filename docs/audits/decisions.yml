@@ -8177,6 +8177,138 @@ decisions:
     date: "2026-12-20"
     source: "fondateur, 20/12/2026, « Oui, les trois »"
     taches: [ADEV97]
+  - id: D-ACAL-309
+    question: "Fiche de panneau sans coefficient de température : que fait la simulation de la chaleur ?"
+    options:
+      - cle: incomplete
+        texte: "La simulation se dit incomplète et nomme le champ à remplir ; aucun coefficient supposé"
+      - cle: supposer
+        texte: "Supposer un coefficient par défaut"
+    reponse: incomplete
+    date: "2026-12-21"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` : « sans coefficient de température sur la fiche du panneau, la simulation se dit incomplète »"
+    taches: [ACAL2144]
+  - id: D-ACAL-310
+    question: "Deux productions vues par le client (pertes de la société incomplètes) : laquelle garde-t-on ?"
+    options:
+      - cle: rapport_d_etude
+        texte: "Celle du rapport d'étude partout, le devis la reprend ; la liste des devis touchés est montrée au fondateur avant de construire"
+      - cle: statu_quo
+        texte: "Garder les deux"
+    reponse: rapport_d_etude
+    date: "2026-12-21"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres, rien construit : seule la commande de liste en lecture seule existe"
+    taches: [ACAL2147, ACAL2149]
+  - id: D-ACAL-311
+    question: "Option « avec batterie » : un seul calcul ou deux ?"
+    options:
+      - cle: un_seul_calcul
+        texte: "Un seul calcul, la simulation que lit le calepinage ; le moteur du devis ne simule plus de son côté ; liste des devis touchés montrée avant de construire"
+      - cle: deux_calculs
+        texte: "Garder le calcul du moteur du devis en plus"
+    reponse: un_seul_calcul
+    date: "2026-12-21"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres, rien construit : seule la commande de liste en lecture seule existe"
+    taches: [ACAL2148, ACAL2149]
+  - id: D-ACAL-312
+    question: "Panneau et onduleur incompatibles : que fait la génération du devis ?"
+    options:
+      - cle: refus_et_passe_outre
+        texte: "Elle est refusée, l'écran dit pourquoi et quel champ ; le Directeur passe outre (`core/passe_outre.py`, ligne au journal)"
+      - cle: avertir_seulement
+        texte: "Seulement avertir"
+    reponse: refus_et_passe_outre
+    date: "2026-12-21"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; code écrit au lot 69 (PR 1715), preuve à l'écran à faire"
+    taches: [ACAL2145]
+  - id: D-ACAL-313
+    question: "Colonne de l'étape Documents : largeur de la maquette ou 700 px ?"
+    options:
+      - cle: sept_cents_px
+        texte: "Elle garde 700 px (écart à la maquette accepté)"
+      - cle: maquette
+        texte: "Reprendre la largeur de la maquette"
+    reponse: sept_cents_px
+    date: "2026-12-21"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; aucun code"
+    taches: []
+  - id: D-ACAL-314
+    question: "« Mettre à jour le devis » depuis le calepinage sur un devis déjà envoyé (D-ACAL-73) : que se passe-t-il ?"
+    options:
+      - cle: version_2
+        texte: "Crée une version 2 ; le devis envoyé ne bouge pas"
+      - cle: modifier_sur_place
+        texte: "Modifier le devis envoyé sur place"
+    reponse: version_2
+    date: "2026-12-21"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; code écrit au lot 69 (PR 1715), preuve à l'écran à faire"
+    taches: [ACAL2146]
+  - id: D-ACAL-315
+    question: "Chaînes d'un calepinage : numéroter sans trou à l'affichage, ou garder les numéros servis ?"
+    options:
+      - cle: garder_les_numeros_servis
+        texte: "Garder les numéros servis (état actuel, recommandé)"
+      - cle: sans_trou
+        texte: "Numéroter sans trou à l'affichage"
+    reponse: ouverte
+    date: "2026-12-21"
+    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    taches: []
+  - id: D-ACAL-316
+    question: "Fiche sans Uc ni NOCT, ou série météo sans température : la simulation se déclare-t-elle aussi incomplète ?"
+    options:
+      - cle: oui_meme_regle
+        texte: "Oui, même règle que le coefficient de température (recommandé)"
+      - cle: non
+        texte: "Non, garder le calcul actuel"
+    reponse: ouverte
+    date: "2026-12-21"
+    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    taches: [ACAL2144]
+  - id: D-ACAL-317
+    question: "Obstacle à cheval sur deux pans : à quel pan appartient-il ?"
+    options:
+      - cle: pan_de_son_centre
+        texte: "Rangé au pan de son centre (état actuel, recommandé)"
+      - cle: refuse
+        texte: "Refusé"
+    reponse: ouverte
+    date: "2026-12-21"
+    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    taches: []
+  - id: D-ACAL-318
+    question: "Besoin enregistré d'un pan en automatique (0 puis 17 à la sortie du pan) : le garde-t-on dans le document ?"
+    options:
+      - cle: garder_la_memoire
+        texte: "Garder la mémoire du document (recommandé)"
+      - cle: ne_rien_stocker
+        texte: "Ne rien stocker"
+    reponse: ouverte
+    date: "2026-12-21"
+    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    taches: [ACAL2167]
+  - id: D-ACAL-319
+    question: "Titre « Écrêtage de l'onduleur » ou « Panneaux pour l'onduleur » ?"
+    options:
+      - cle: garder_le_titre_actuel
+        texte: "Garder le titre actuel (recommandé : la maquette v2 ne porte pas l'autre)"
+      - cle: panneaux_pour_l_onduleur
+        texte: "« Panneaux pour l'onduleur »"
+    reponse: ouverte
+    date: "2026-12-21"
+    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    taches: []
+  - id: D-ACAL-320
+    question: "Synthèse du rapport de pompage : imprimer le m³/jour « calcul plat » quand la section dit « non calculés » sans variante retenue ?"
+    options:
+      - cle: ne_plus_l_imprimer
+        texte: "Ne plus l'imprimer dans ce cas (recommandé)"
+      - cle: l_imprimer
+        texte: "L'imprimer quand même"
+    reponse: ouverte
+    date: "2026-12-21"
+    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    taches: [ACAL2158]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
