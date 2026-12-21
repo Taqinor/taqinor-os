@@ -84,7 +84,13 @@ def _depuis_conception(conception, marche_du_lead):
     if any(cle in (conception.get('entrees_utilisees') or {}) for cle in ENTREES_FACTURE):  # D-ACAL-40
         valeurs['economie_annee1_mad'] = (_valeur(table, 'economies_annuelles'), SOURCE_CONCEPTION)
         valeurs['autoconsommation_pct'] = (_pct(_valeur(table, 'autoconsommation')), SOURCE_CONCEPTION)
-        # ACAL2022/2023 — LA part production ÷ consommation de la conception (atelier et vue client la lisent).
+        # ACAL2022/2023 — ``couverture`` = l'énergie AUTOCONSOMMÉE ÷ la CONSOMMATION de l'option retenue
+        # (``couverture_sans`` / ``couverture_avec`` de l'étude horaire, ``valeurs._bilan`` ; en C&I
+        # ``taux_couverture`` du bilan), de la conception du lead. Ce n'est ni la production ÷ la consommation, ni
+        # ``autoconsommation`` (autoconsommé ÷ PRODUCTION, la ligne du dessus). Elle diffère de la couverture du
+        # calepinage : ``cible_couverture.couverture_a_la_taille`` (même quotient, à une taille de pose ramenée au
+        # prorata des kWc) et le ``taux_couverture`` de la pose simulée, sans batterie, sont d'autres grandeurs.
+        # Atelier et vue client lisent celle-ci.
         valeurs['couverture_pct'] = (_pct(_valeur(table, 'couverture')), SOURCE_CONCEPTION)
     return _bloc(marche, regles, valeurs, option='avec_batterie' if option == 'avec' else 'sans_batterie')
 

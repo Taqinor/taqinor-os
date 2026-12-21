@@ -490,7 +490,7 @@
 .cal-client-attente-toit { fill: color-mix(in srgb, var(--cal-refus) 42%, var(--cal-papier)); }
 /* « Montrer au client » — le DÉCOR de la maquette TelephoneClient (client/DecorClient.jsx) derrière le toit : ciel en dégradé,
    soleil et son halo, collines, arbres. Peint DERRIÈRE la carte 3D (rendue transparente en présentation) et derrière le plan
-   dessus du repli : les scènes qui le portent sont isolées, le décor est à z-index -1. Aucune animation : rien à couper en
+   dessus du repli : les scènes qui le portent sont isolées, le décor est au palier `--z-derriere` (-1). Aucune animation : rien à couper en
    `prefers-reduced-motion`. Couleurs : jetons `--cal-ciel-*`, `--cal-soleil-*`, `--cal-sol-*`, `--cal-arbre-*` (49-jetons-v2.css). */
 .cal-client-scene,
 .cal-coque[data-presentation='1'] .cal-coque-scene { isolation: isolate; }
@@ -500,7 +500,7 @@
 .cal-client-decor {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: var(--z-derriere);
   overflow: hidden;
   pointer-events: none;
   background: linear-gradient(to bottom, var(--cal-ciel-haut), var(--cal-ciel-milieu) 62%, var(--cal-ciel-bas));

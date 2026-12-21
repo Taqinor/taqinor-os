@@ -186,6 +186,15 @@ def _portes(calepinage):
     return [visite, approbation]
 
 
+def _onduleur_propose_par_le_calcul(resolu):
+    """ACAL858 — vrai quand l'onduleur résolu n'est pas explicite (``resoudre_materiel`` › ``provenances``) ;
+    faux sans onduleur (régime micro-onduleurs, ou rien lu) : on ne dit « proposé » que d'un onduleur qui existe."""
+    from .electrique import PROVENANCE_EXPLICITE
+
+    provenance = ((resolu or {}).get('provenances') or {}).get('onduleur')
+    return provenance is not None and provenance != PROVENANCE_EXPLICITE
+
+
 def _pompage(calepinage):
     """Lot 11 — vrai pour un calepinage de POMPAGE (marché agricole) : des
     panneaux, une pompe, un variateur ; ni onduleur ni simulation de production
@@ -742,6 +751,16 @@ def controles_electriques(calepinage):
                              cause=' ; '.join(m['libelle'] for m in fiche),
                              geste='Compléter la fiche%s' % _DU_ROLE.get(role, ''),
                              cible=CIBLE_MATERIEL)
+    elif _onduleur_propose_par_le_calcul(resolu):
+        # ACAL858 — la MÊME parole que l'étape Électrique (``CarteOnduleur`` : « Onduleur à désigner » tant que rien
+        # n'est désigné à la main) : un onduleur qui vient du calcul n'est pas « Désigné ». Information seulement.
+        cause = 'L’onduleur vient du calcul, pas d’un choix de la commerciale.'
+        if conception_en_recalcul(calepinage):
+            cause += ' La conception se recalcule : il peut encore changer.'
+        materiel = _controle('materiel_designe', 'Matériel électrique désigné',
+                             'info', 'Proposé par le calcul', cause=cause,
+                             geste='Désignez-le à l’étape Électrique pour le fixer',
+                             cible=CIBLE_MATERIEL)
     elif conception_en_recalcul(calepinage):
         # Lot 69 — la MÊME lecture que le badge « en recalcul » de l'écran (``resultat/`` ›
         # ``conception.en_recalcul``) : le matériel retenu par la conception peut encore changer.
@@ -1280,7 +1299,10 @@ def _compatibilite_de_la_pose(calepinage):
     noms = list(dict.fromkeys(LIGNE_DU_VERDICT[v['code']] for v in detailles))
     renvoi = ' et '.join('« %s »' % nom for nom in noms)
     if propres:
-        bloquants = [v for v in propres if v.get('bloquant')]
+        # Rejeu du 21/12 (ACAL2145 bis) — un refus BLOQUANT porté par une ligne de détail (tension par grand
+        # froid, courant d'entrée) rend le couple incompatible aussi : une seule source du verdict, celle qui
+        # refuse le devis ; jamais « Compatible sous réserve » parce que le seul refus propre est une alerte.
+        bloquants = [v for v in propres if v.get('bloquant')] + [v for v in detailles if v.get('bloquant')]
         retenus = bloquants or propres
         raisons = ['Pose relue : ' + ' ; '.join(phrase(v) for v in retenus)]
         if renvoi:

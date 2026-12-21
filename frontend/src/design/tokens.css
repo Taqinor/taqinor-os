@@ -378,6 +378,7 @@
 
   /* Z-index — échelle unique */
   --z-base: 0;
+  --z-derriere: -1; /* décor peint DERRIÈRE son contexte isolé (calepinage « Montrer au client ») */
   --z-dropdown: 1000;
   --z-sticky: 1100;
   /* 2026-08-14 — un cran AU-DESSUS de `--z-sticky`, pour le cas (rare) où deux

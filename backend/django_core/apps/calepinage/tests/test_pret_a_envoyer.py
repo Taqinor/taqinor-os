@@ -253,6 +253,22 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(materiel['etat'], 'info')
         self.assertEqual(materiel['valeur_texte'], 'Désigné, conception en recalcul')
 
+    def test_acal858_onduleur_du_calcul_est_propose_pas_designe(self):
+        """ACAL858 — même parole que l'étape Électrique (« Onduleur à désigner ») : un onduleur qui ne vient pas d'un
+        choix explicite est « Proposé par le calcul » (information, geste donné) ;
+        explicite, ou sans onduleur : « Désigné »."""
+        propose = self._controles(materiel={'absents': (), 'provenances': {'onduleur': 'moteur'}})
+        materiel = propose['materiel_designe']
+        self.assertEqual((materiel['etat'], materiel['valeur_texte']), ('info', 'Proposé par le calcul'))
+        self.assertEqual(materiel['geste'], 'Désignez-le à l’étape Électrique pour le fixer')
+        explicite = self._controles(materiel={'absents': (), 'provenances': {'onduleur': 'explicite'}})
+        self.assertEqual((explicite['materiel_designe']['etat'], explicite['materiel_designe']['valeur_texte']),
+                         ('ok', 'Désigné'))
+        micro = self._controles(materiel={'absents': (), 'provenances': {'onduleur': None}})
+        self.assertEqual(micro['materiel_designe']['etat'], 'ok')
+        # Aucun niveau de blocage de plus : la synthèse électrique est celle d'un onduleur désigné.
+        self.assertEqual(propose['verdict_electrique']['etat'], explicite['verdict_electrique']['etat'])
+
     def test_acal858_deux_orientations_sur_une_entree_a_regler(self):
         """C4 — un motif POLYSTRING (ou pans partageant une entrée) ⇒ « Une seule
         orientation par entrée » à régler, jamais ok ; le libellé est la cause."""
@@ -1436,6 +1452,26 @@ class CompatibiliteTest(SimpleTestCase):
             'vmp_hot_over_mppt_min', 'courant_par_entree_mppt')}
         lignes.update(remplacees)
         return list(lignes.values()) + [self._ligne('ratio_dc_ac', False)]
+
+    def test_acal2145_alerte_propre_et_refus_bloquant_de_ligne_incompatible(self):
+        """Rejeu du 21/12 (ACAL2145 bis) — tension par grand froid et courant d'entrée BLOQUANTS (portés par
+        leurs lignes), plus une simple alerte propre (haut de la plage MPPT) : la carte dit « Incompatible »,
+        comme le refus du devis, jamais « Compatible sous réserve ». Mutant « statut des seuls refus propres »
+        ⇒ rouge."""
+        voc = self._ligne('voc_cold_under_vmax', False, bloquant=True,
+                          raison='la tension par grand froid dépasse le maximum de l’onduleur')
+        courant = self._ligne('courant_par_entree_mppt', False, bloquant=True,
+                              raison='le courant des panneaux dépasse l’entrée de l’onduleur')
+        alerte = self._ligne('vmp_cold_under_mppt_max', False,
+                             raison='la tension par grand froid sort du haut de la plage')
+        controle, _ = self._controle(
+            self._servi('reserve', ['configuration supposée']),
+            verdicts=self._pose_saine(voc_cold_under_vmax=voc, courant_par_entree_mppt=courant,
+                                      vmp_cold_under_mppt_max=alerte))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['valeur_texte'], 'Incompatible')
+        self.assertIn('grand froid dépasse le maximum', controle['cause'])
+        self.assertNotIn('configuration supposée', controle['cause'])
 
     def test_pose_reelle_bloquante_incompatible_sur_la_pose(self):
         # Le seul verdict de chaîne qu'aucune ligne de détail ne porte (le haut

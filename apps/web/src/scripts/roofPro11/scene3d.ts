@@ -59,6 +59,7 @@ import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeA
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
 import { teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
+import { CAP_TROIS_QUARTS_DEG } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; // ACAL1839 ; suites v2 — l'étape
 import { type Ctx } from './context';
 import { poserEtiquettesNumeros } from './numerotation'; // CALX111
@@ -1010,6 +1011,134 @@ export function formeDuContour(ring: readonly (readonly [number, number])[]): TH
   return shape;
 }
 
+// ── ACAL1839 (suite) — fenêtres et porte DESSINÉES sur les murs réels de la maison montrée au client ──
+// Décor, jamais une donnée : aucune ouverture ne porte un chiffre du client. Nombre et place sont DÉDUITS de la longueur de
+// chaque mur de l'emprise ; rien n'est posé sur un mur trop court, et chaque ouverture tient dans sa tranche de mur.
+export const OUVERTURES = {
+  /** Retrait de chaque ouverture par rapport aux angles du mur (m). */
+  margeCoinM: 0.6,
+  /** Une fenêtre par tranche de cette longueur de mur utile (m) ; une tranche au moins si le mur porte une fenêtre. */
+  trancheM: 3.0,
+  fenetreLargeurM: 1.1,
+  fenetreHauteurMaxM: 1.2,
+  porteLargeurM: 0.95,
+  porteHauteurMaxM: 2.1,
+  /** Mur plus court que cela (m) : aucune porte (il faut une tranche entière autour d'elle). */
+  murPorteMinM: 3.0,
+  /** Mur plus bas que cela (m) : aucune ouverture (une porte n'y tiendrait pas). */
+  hauteurMurMinM: 2.0,
+  /** La porte est sur un mur dont la normale sortante est à moins de cet angle du côté d'où l'on regarde (°). */
+  demiAngleVisibleDeg: 75,
+} as const;
+
+export interface Ouverture {
+  type: 'fenetre' | 'porte';
+  /** Indice du mur : l'arête `ring[mur] → ring[mur + 1]`. */
+  mur: number;
+  /** Position du centre le long du mur, depuis son premier sommet (m). */
+  centreM: number;
+  largeurM: number;
+  zBasM: number;
+  hauteurM: number;
+}
+
+/** Le contour sans son sommet de fermeture répété. */
+function contourOuvert(ring: readonly (readonly [number, number])[]): readonly (readonly [number, number])[] {
+  const n = ring.length;
+  return n > 1 && ring[0][0] === ring[n - 1][0] && ring[0][1] === ring[n - 1][1] ? ring.slice(0, -1) : ring;
+}
+
+/** Normale sortante unitaire (est, nord) de l'arête a → b ; `sens` > 0 : contour tourné à l'envers de l'horloge. */
+function normaleSortante(a: readonly [number, number], b: readonly [number, number], sens: number): [number, number] {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const [dx, dy] = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  return sens >= 0 ? [dy, -dx] : [-dy, dx];
+}
+
+const aireSignee = (pts: readonly (readonly [number, number])[]): number =>
+  pts.reduce((s, [x, y], i) => { const [x2, y2] = pts[(i + 1) % pts.length]; return s + x * y2 - x2 * y; }, 0);
+
+/** Fenêtres et porte d'une emprise (mètres, ENU). PURE. `azimutVueDeg` : direction (azimut) d'où l'on regarde la maison ;
+ *  la porte va sur le plus long mur tourné vers elle, sinon sur le plus long mur ; `null` : le plus long mur. */
+export function ouverturesDesMurs(ring: readonly (readonly [number, number])[], hauteurMurM: number, azimutVueDeg: number | null = null): Ouverture[] {
+  const O = OUVERTURES;
+  const pts = contourOuvert(ring);
+  if (pts.length < 3 || !(hauteurMurM >= O.hauteurMurMinM)) return [];
+  const sens = aireSignee(pts);
+  const murs = pts.map((a, i) => {
+    const b = pts[(i + 1) % pts.length];
+    const longueur = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [nE, nN] = normaleSortante(a, b, sens);
+    const ecart = azimutVueDeg == null ? 0 : Math.abs((((Math.atan2(nE, nN) / DEG2RAD - azimutVueDeg) % 360) + 540) % 360 - 180);
+    return { i, longueur, utile: longueur - 2 * O.margeCoinM, visible: ecart <= O.demiAngleVisibleDeg };
+  });
+  const plusLong = (liste: typeof murs) => liste.reduce<(typeof murs)[number] | null>((p, m) => (!p || m.longueur > p.longueur ? m : p), null);
+  const assezLongs = murs.filter((m) => m.longueur >= O.murPorteMinM);
+  const porteuse = plusLong(assezLongs.filter((m) => m.visible)) ?? plusLong(assezLongs);
+  const sortie: Ouverture[] = [];
+  for (const m of murs) {
+    if (m.utile < O.fenetreLargeurM) continue; // mur trop court : rien
+    const n = Math.max(1, Math.floor(m.utile / O.trancheM));
+    const tranche = m.utile / n;
+    for (let j = 0; j < n; j++) {
+      const centreM = O.margeCoinM + (j + 0.5) * tranche;
+      if (porteuse?.i === m.i && j === Math.floor(n / 2)) {
+        sortie.push({ type: 'porte', mur: m.i, centreM, largeurM: O.porteLargeurM, zBasM: 0, hauteurM: Math.min(O.porteHauteurMaxM, 0.8 * hauteurMurM) });
+      } else {
+        sortie.push({ type: 'fenetre', mur: m.i, centreM, largeurM: O.fenetreLargeurM, zBasM: 0.34 * hauteurMurM, hauteurM: Math.min(O.fenetreHauteurMaxM, 0.36 * hauteurMurM) });
+      }
+    }
+  }
+  return sortie;
+}
+
+const CADRE_OUVERTURE_M = 0.07;
+const SAILLIE_OUVERTURE_M = 0.015;
+/** Indices de groupe de la géométrie des ouvertures : verre des fenêtres, vantail de la porte, cadre clair. */
+export const GROUPE_OUVERTURES = { verre: 0, porte: 1, cadre: 2 } as const;
+
+/** La géométrie des ouvertures sur les murs de `ring` : rectangles posés à quelques centimètres du mur, UN maillage à trois
+ *  groupes (verre, porte, cadre). `null` sans ouverture. Pas de texture. */
+export function geometrieOuvertures(ring: readonly (readonly [number, number])[], ouvertures: readonly Ouverture[]): THREE.BufferGeometry | null {
+  const pts = contourOuvert(ring);
+  if (ouvertures.length === 0 || pts.length < 3) return null;
+  const sens = aireSignee(pts);
+  const parGroupe: number[][] = [[], [], []];
+  const rect = (g: number, a: readonly [number, number], t: readonly [number, number], n: readonly [number, number], c0: number, c1: number, z0: number, z1: number, saillie: number) => {
+    const p = (c: number, z: number) => [a[0] + t[0] * c + n[0] * saillie, a[1] + t[1] * c + n[1] * saillie, z];
+    parGroupe[g].push(...p(c0, z0), ...p(c1, z0), ...p(c1, z1), ...p(c0, z0), ...p(c1, z1), ...p(c0, z1));
+  };
+  for (const o of ouvertures) {
+    const a = pts[o.mur];
+    const b = pts[(o.mur + 1) % pts.length];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!a || !b || L === 0) continue;
+    const t: [number, number] = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    const n = normaleSortante(a, b, sens);
+    const [c0, c1, z0, z1] = [o.centreM - o.largeurM / 2, o.centreM + o.largeurM / 2, o.zBasM, o.zBasM + o.hauteurM];
+    const cadre = CADRE_OUVERTURE_M;
+    rect(GROUPE_OUVERTURES.cadre, a, t, n, c0 - cadre, c1 + cadre, Math.max(0, z0 - (o.type === 'porte' ? 0 : cadre)), z1 + cadre, SAILLIE_OUVERTURE_M);
+    rect(o.type === 'porte' ? GROUPE_OUVERTURES.porte : GROUPE_OUVERTURES.verre, a, t, n, c0, c1, z0, z1, 2 * SAILLIE_OUVERTURE_M);
+  }
+  const positions = parGroupe.flat();
+  if (positions.length === 0) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  let debut = 0;
+  parGroupe.forEach((g, i) => { geo.addGroup(debut, g.length / 3, i); debut += g.length / 3; });
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Les trois matériaux du décor des ouvertures (verre, porte, cadre) : couleurs de la maquette, lueur propre comme les murs
+ *  (restent lisibles à l'ombre). Matériaux PARTAGÉS : créés une fois par scène, jamais libérés avec une zone. */
+export function materiauxOuvertures(): THREE.MeshStandardMaterial[] {
+  const faire = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({
+    color, roughness, metalness, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...eclatPresentation(color),
+  });
+  return [faire(0x9fc4e6, 0.25, 0.1), faire(0x8a5a3e, 0.7), faire(0xf8f3ea, 0.8)];
+}
+
 /** ACAL1984 — le verre d'un panneau. La couche MapLibre rend avec une caméra Three.js IDENTITÉ (hors atelier ERP,
  *  `oeilCamera.ts`) : le shader place l'œil sous le toit, la vue du verre est rasante et le Fresnel du vernis (`clearcoat`)
  *  vaut 1 — il éteint toute couleur de base, teinte comprise. L'atelier ERP (`erp`) pose un verre SANS vernis ; le site
@@ -1449,6 +1578,19 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   // Ressources PARTAGÉES (matériaux + géométries cachés) : disposeObject ne doit JAMAIS
   // les libérer (un rendu suivant les réutilise) ; seul disposeSharedCache le fait.
   const sharedResources = new WeakSet<THREE.Material | THREE.BufferGeometry>();
+  // ACAL1839 (suite) — les trois matériaux du décor des ouvertures : créés une fois, libérés à onRemove (cache partagé).
+  let matsOuvertures: THREE.MeshStandardMaterial[] | null = null;
+  /** Fenêtres et porte sur les murs réels de `ring`, EN PRÉSENTATION seulement (`teintes` : le jeu client) ; l'atelier : rien. La
+   *  vue de départ est le trois-quarts : la porte va sur un mur qu'elle montre. */
+  function poserOuvertures(ring: readonly (readonly [number, number])[], wallH: number, teintes: unknown) {
+    if (!teintes) return;
+    const geo = geometrieOuvertures(ring, ouverturesDesMurs(ring, wallH, (CAP_TROIS_QUARTS_DEG + 180) % 360));
+    if (!geo) return;
+    if (!matsOuvertures) { matsOuvertures = materiauxOuvertures(); for (const m of matsOuvertures) sharedResources.add(m); }
+    const ouvertures = new THREE.Mesh(geo, matsOuvertures);
+    ouvertures.name = 'ouvertures-murs';
+    sceneRoot!.add(ouvertures);
+  }
   interface PanelMatSet {
     glassMat: THREE.MeshPhysicalMaterial;
     frameMat: THREE.MeshStandardMaterial;
@@ -1536,6 +1678,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     panelTexParRapport.clear();
     panelMatsActive.clear();
     panelMatsDim.clear();
+    for (const m of matsOuvertures ?? []) m.dispose();
+    matsOuvertures = null;
     jboxGeoCache?.dispose();
     plateGeoCache?.dispose();
     socleGeoCache?.dispose();
@@ -1858,6 +2002,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     building.receiveShadow = true;
     poserOmbreDesMurs(building, shape, wallH + (flush ? 0 : ridgeLiftM)); // ACAL2042
     sceneRoot!.add(building);
+    if (!dim) poserOuvertures(ring, wallH, teintes); // ACAL1839 (suite)
 
     // CAL61 — pan PLAT : `ridgeLiftM` est inclus ICI (dans baseZ), donc chaque usage plus
     // bas (dalle, panneaux, rails, platines…) en hérite automatiquement. Pan EN PENTE :
@@ -2253,6 +2398,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     building.receiveShadow = true;
     poserOmbreDesMurs(building, shape, wallH); // ACAL2042
     sceneRoot!.add(building);
+    poserOuvertures(ring, wallH, teintes); // ACAL1839 (suite)
     // Dalle nue subduée posée sur le toit (lecture « toit plat sans panneaux »).
     const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0x8b9099, roughness: 0.95, metalness: 0, transparent: !teintes, opacity: teintes ? 1 : 0.7 });
     if (!teintes) teintesDalle.poser(deckMat, 0x8b9099, racineSombre(racineTheme())); // ACAL1828

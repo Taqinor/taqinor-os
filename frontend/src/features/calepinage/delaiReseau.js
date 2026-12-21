@@ -3,6 +3,7 @@
 //      « Calcul en cours… » avec « Réessayer » (EtatEcranAtelier), jamais « La connexion a expiré » ;
 //  (b) un enregistrement dont la réponse n'est pas revenue : le serveur a pu l'écrire (gunicorn va au bout),
 //      l'écran RELIT l'empreinte du document avant de dire quoi que ce soit.
+import { avecPasseOutre } from '../../lib/passeOutre'
 import calepinageApi from '../../api/calepinageApi'
 import { LECTURE_LENTE } from '../../api/calepinage/simulation'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
@@ -145,10 +146,13 @@ export function direSansReponse(err) {
   if (err.code === 'ECONNABORTED' || premiereErreurDeLaCoupure()) toastError(errorMessageFrom(err))
 }
 
-export async function genererSansDoublon(calepinageId, corps, { attente = false } = {}) {
+/* ACAL2145 (B3) — `passeOutre` : le Directeur a déjà passé outre le couple panneau / onduleur dans CE geste ; le renvoi
+   avec son motif de dérogation porte aussi l'en-tête, sinon le couple le refuse à nouveau et le dialogue revient (boucle). */
+export async function genererSansDoublon(calepinageId, corps, { attente = false, passeOutre = false } = {}) {
   const demande = `${calepinageId}|${JSON.stringify(corps)}`
   if (!clesGeneration.has(demande)) clesGeneration.set(demande, nouvelleCle())
   const config = { suppressErrorToast: true, idempotencyKey: clesGeneration.get(demande) }
+  if (passeOutre) avecPasseOutre(config)
   let derniere
   for (let essai = 0; essai <= RENVOIS_GENERATION; essai += 1) {
     try {
