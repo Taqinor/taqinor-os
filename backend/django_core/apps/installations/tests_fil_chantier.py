@@ -140,6 +140,28 @@ class FilChantierTests(TestCase):
         sans.email = ''
         self.assertIsNone(nom_personne(sans))
 
+    def test_entree_photo_sert_quatre_vignettes_et_le_compte_entier(self):
+        """ACHT1413 — 9 photos du jour : le titre dit 9, quatre vignettes."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.records.models import Attachment
+        ct = ContentType.objects.get_for_model(self.inst)
+        for n in range(9):
+            Attachment.objects.create(
+                company=self.company, content_type=ct, object_id=self.inst.id,
+                file_key=f'k/1413-{n}', filename=f'p{n}.jpg', mime='image/jpeg',
+                uploaded_by=self.directeur)
+        r = self._fil(self.technicien)
+        self.assertEqual(r.status_code, 200, r.data)
+        photo = next(e for e in r.data['entrees'] if e['genre'] == 'photo')
+        self.assertEqual(photo['titre'], '9 photos ajoutées')
+        self.assertEqual(len(photo['vignettes']), 4)
+        for v in photo['vignettes']:
+            self.assertEqual(
+                v['url'], f"/api/django/records/attachments/{v['id']}/download/")
+        autre = next(e for e in r.data['entrees'] if e['genre'] == 'note')
+        self.assertIsNone(autre['vignettes'])
+        self.assertEqual(r.data['compteurs']['photos'], 9)
+
     def test_technicien_sans_entree_paiement(self):
         a, b = _avec_un_acompte()
         with a, b:

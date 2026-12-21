@@ -51,6 +51,8 @@ const styles = {
   entree: (dernier) => ({ display: 'flex', gap: 14, padding: '13px 0', lineHeight: 1.3, borderBottom: dernier ? 0 : '1px solid var(--ch-filet)' }),
   date: { flex: 'none', width: 64, fontSize: 12, lineHeight: 1.3, color: 'var(--ch-texte-3)', paddingTop: 2 },
   detail: (genre) => ({ display: 'block', marginTop: 2, fontSize: 13, color: genre === 'message_client' ? 'var(--ch-or-texte)' : 'var(--ch-texte-2)' }),
+  vignettes: { display: 'flex', gap: 6, marginTop: 6 },
+  vignette: { width: 56, height: 56, objectFit: 'cover', borderRadius: 8, background: 'var(--ch-surface-2)' },
   vide: { margin: '16px 0', fontSize: 14, color: 'var(--ch-texte-2)' },
   erreur: { margin: '0 0 16px', fontSize: 13, color: 'var(--ch-refus-texte)' },
   suite: { margin: '12px 0 16px', minHeight: 'var(--ch-cible)', padding: '0 14px', border: 0, borderRadius: 11, background: 'var(--ch-surface-2)', color: 'var(--ch-texte-2)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
@@ -145,6 +147,13 @@ export default function FilChantier({ fil, onNoter, filtre = null, onFiltre, onP
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontWeight: 600 }}>{e.titre}</span>
                   {ligne ? <span style={styles.detail(e.genre)}>{ligne}</span> : null}
+                  {Array.isArray(e.vignettes) && e.vignettes.length > 0 ? (
+                    <span style={styles.vignettes}>
+                      {e.vignettes.slice(0, 4).map((v) => (
+                        <img key={v.id} src={v.url} alt={v.nom || 'Photo du chantier'} loading="lazy" style={styles.vignette} />
+                      ))}
+                    </span>
+                  ) : null}
                 </div>
               </li>
             )

@@ -18,6 +18,7 @@ from .prochaine_action import voit_montants_vente
 from .selectors import chantier_photos
 
 TAILLE_PAGE = 20
+MAX_VIGNETTES = 4  # ACHT1413 : au plus quatre vignettes par entrée photo
 
 
 def nom_personne(user):
@@ -40,9 +41,11 @@ def _moment(valeur):
     return valeur if timezone.is_aware(valeur) else timezone.make_aware(valeur)
 
 
-def _entree(id_, genre, moment, titre, detail=None, auteur=None, lien=None):
+def _entree(id_, genre, moment, titre, detail=None, auteur=None, lien=None,
+            vignettes=None):
     return {'id': id_, 'genre': genre, 'date_heure': _moment(moment),
-            'titre': titre, 'detail': detail or None, 'auteur': auteur, 'lien': lien}
+            'titre': titre, 'detail': detail or None, 'auteur': auteur,
+            'lien': lien, 'vignettes': vignettes}
 
 
 def _journal(installation):
@@ -59,7 +62,12 @@ def _journal(installation):
 
 
 def _photos(photos):
-    """Une entrée par jour et par auteur : « 9 photos ajoutées »."""
+    """Une entrée par jour et par auteur : « 9 photos ajoutées » + au plus
+    ``MAX_VIGNETTES`` vignettes (ACHT1413). L'URL est celle que sert
+    ``records`` (``AttachmentSerializer``, même origine, lisible par tout rôle
+    qui lit la fiche), jamais une adresse fabriquée ici ; le compte reste ``n``."""
+    from apps.records.serializers import AttachmentSerializer
+    url_de = AttachmentSerializer().get_url
     groupes = {}
     for p in photos:  # le plus récent d'abord : la tête de groupe date l'entrée
         cle = (timezone.localdate(p.created_at), p.uploaded_by_id)
@@ -68,7 +76,10 @@ def _photos(photos):
         n = len(lot)
         yield _entree(f'photo-{lot[0].id}', 'photo', lot[0].created_at,
                       f"{n} photo{'s' if n > 1 else ''} ajoutée{'s' if n > 1 else ''}",
-                      auteur=_nom(lot[0].uploaded_by))
+                      auteur=_nom(lot[0].uploaded_by),
+                      vignettes=[{'id': p.id, 'url': url_de(p),
+                                  'nom': p.filename}
+                                 for p in lot[:MAX_VIGNETTES]])
 
 
 def _materiel(bons):

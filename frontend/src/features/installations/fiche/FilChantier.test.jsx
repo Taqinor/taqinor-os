@@ -13,6 +13,16 @@ const titres = () => within(screen.getByRole('list')).getAllByRole('listitem')
   .map((li) => li.querySelector('span + div > span').textContent)
 
 describe('ACHT1201 — FilChantier', () => {
+  it('ACHT1413 — une entrée photo rend ses vignettes servies (au plus quatre) ; les autres entrées aucune image', () => {
+    render(<FilChantier fil={fil} />)
+    const photo = fil.entrees.find((e) => e.genre === 'photo')
+    const li = screen.getByText(photo.titre).closest('li')
+    const images = within(li).getAllByRole('img')
+    expect(images).toHaveLength(Math.min(4, photo.vignettes.length))
+    expect(images[0]).toHaveAttribute('src', photo.vignettes[0].url)
+    expect(within(screen.getByRole('list')).getAllByRole('img')).toHaveLength(images.length)
+  })
+
   it('exemple_vide ⇒ phrase vide explicite, aucun compteur matériel inventé', () => {
     render(<FilChantier fil={vide} />)
     expect(screen.getByText(/Rien dans le fil pour l’instant/)).toBeInTheDocument()
