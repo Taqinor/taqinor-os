@@ -16,7 +16,8 @@
    5. « Créer une version depuis les écarts » appelle la porte et affiche la
       version gelée ; un refus `creer_version` s'affiche sous le bouton. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { render, screen, cleanup, fireEvent, within, waitFor, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -130,6 +131,28 @@ describe('PoseReelle (CALX367) — saisir un pan', () => {
     const grille = await screen.findByTestId('cal-pose-grille')
     fireEvent.change(within(grille).getByTestId('cal-pose-modules-z2'), { target: { value: '1,5' } })
     expect(within(grille).getByTestId('cal-pose-modules-z2')).toHaveValue('1,5')
+    fireEvent.click(within(grille).getByTestId('cal-pose-enregistrer-z2'))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerPoseReelle).toHaveBeenCalled())
+    expect(calepinageApi.calepinages.enregistrerPoseReelle.mock.calls[0][1].modules_poses).toBe('1.5')
+  })
+
+  // Lot 69 — un chargement qui arrive APRÈS le début de la saisie (réseau lent ; ici le second
+  // chargement du montage en mode strict) ne réécrit pas le pan touché ; les autres pans le prennent.
+  it('un chargement tardif ne réécrit pas « 1,5 » déjà tapé ; il remplit les pans non touchés', async () => {
+    let livrerTard
+    calepinageApi.calepinages.poseReelle
+      .mockResolvedValueOnce(reponseContrat('calepinage', NOM, 'exemple_vide'))
+      .mockReturnValueOnce(new Promise((resoudre) => { livrerTard = resoudre }))
+    calepinageApi.calepinages.enregistrerPoseReelle
+      .mockResolvedValue(reponseContrat('calepinage', NOM, 'exemple'))
+    render(<StrictMode><MemoryRouter><PoseReelle calepinageId={1} /></MemoryRouter></StrictMode>)
+    const grille = await screen.findByTestId('cal-pose-grille')
+    expect(calepinageApi.calepinages.poseReelle).toHaveBeenCalledTimes(2)
+    fireEvent.change(within(grille).getByTestId('cal-pose-modules-z2'), { target: { value: '1,5' } })
+    await act(async () => { livrerTard(reponseContrat('calepinage', NOM, 'exemple')) })
+    expect(within(grille).getByTestId('cal-pose-modules-z2')).toHaveValue('1,5')
+    expect(within(grille).getByTestId('cal-pose-modules-z1'))
+      .toHaveValue(String(echantillon('exemple').lignes[0].modules_poses))
     fireEvent.click(within(grille).getByTestId('cal-pose-enregistrer-z2'))
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerPoseReelle).toHaveBeenCalled())
     expect(calepinageApi.calepinages.enregistrerPoseReelle.mock.calls[0][1].modules_poses).toBe('1.5')

@@ -85,7 +85,16 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
     const donnees = res?.data && typeof res.data === 'object' ? res.data : {}
     setEtat(donnees)
     if (pan === undefined) {
-      setSaisies(saisiesDe(donnees.lignes))
+      // Lot 69 — une lecture qui arrive APRÈS le début d'une saisie (réseau
+      // lent, second chargement) ne réécrit pas les pans déjà touchés : seuls
+      // les pans sans brouillon prennent la valeur du serveur.
+      setSaisies((avant) => {
+        const neuves = saisiesDe(donnees.lignes)
+        for (const cle of Object.keys(neuves)) {
+          if (avant[cle]?.brouillon) neuves[cle] = avant[cle]
+        }
+        return neuves
+      })
     } else if (pan !== null) {
       const ligne = (donnees.lignes || []).find((l) => cleDe(l) === pan)
       if (ligne) setSaisies((s) => ({ ...s, [pan]: saisieDe(ligne) }))
