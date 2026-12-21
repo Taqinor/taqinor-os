@@ -721,6 +721,23 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
                 self.assertEqual(tasks._refus_de_la_pose(calepinage, relance, {}, {}),
                                  ('simulation', tasks.MOTIF_POSE_JAMAIS_SIMULEE))
 
+    def test_lot69_verdict_en_erreur_finit_en_echec_jamais_en_cours(self):
+        """Lot 69 — la relance a tourné, puis le verdict (lecture de la pose et du matériel) lève, ici la
+        limite douce du calcul : le job finit en ÉCHEC avec son motif (rouge avant : « en cours » à 5 %
+        pour toujours), et la charge publiée dit l'échec."""
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from apps.calepinage import tasks
+
+        self._enregistrer_puis_executer_la_file()
+        verdict = mock.Mock(side_effect=SoftTimeLimitExceeded())
+        job, charge = self._cliquer_simuler(mock.patch.object(tasks, '_refus_de_la_pose', verdict))
+        self.assertTrue(verdict.called)  # la relance a tourné : l'erreur vient bien du verdict
+        self.assertEqual(job.statut, job.STATUT_FAILED)
+        self.assertTrue(job.message_erreur)
+        self.assertEqual(charge['elements'][0]['statut'], 'failed')
+        self.assertEqual(charge['elements'][0]['motif'], job.message_erreur)
+
     def test_acal2109_materiel_designe_le_premier_simuler_finit_termine(self):
         """ACAL2109 — module ET onduleur désignés à l'étape Électrique, le moteur compose d'autres
         lignes, et la relance que la désignation a mise en file range sa version PENDANT celle du

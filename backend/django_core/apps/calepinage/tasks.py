@@ -732,21 +732,29 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         champ, motif = _echec_inattendu(erreur)
         _publier_echec(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
-    refus = getattr(relance, 'refus', None)
-    if refus:
-        # Lot 22 — la phrase du refus, jamais son ``code`` technique à l'écran.
-        motif = MOTIF_RELANCE_REFUSEE % (refus.get('message') or MOTIF_REFUS_SANS_PHRASE)
-        _publier_echec(job, calepinage, refus.get('champ') or 'conception', motif)
-        return {'statut': 'failed', 'motif': motif}
-    calepinage.refresh_from_db(fields=['resultat'])
-    entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
-    echec_de_la_pose = _refus_de_la_pose(calepinage, relance, etat, entete, materiel_moteur=materiel_moteur)
-    if echec_de_la_pose is not None:
-        champ, motif = echec_de_la_pose
+    try:
+        # Lot 69 — le verdict lit encore la pose et le matériel (lecture lourde, limite douce possible) :
+        # une erreur ICI laissait le job « en cours » à 5 % pour toujours. Elle finit en échec, motif dit.
+        refus = getattr(relance, 'refus', None)
+        if refus:
+            # Lot 22 — la phrase du refus, jamais son ``code`` technique à l'écran.
+            motif = MOTIF_RELANCE_REFUSEE % (refus.get('message') or MOTIF_REFUS_SANS_PHRASE)
+            _publier_echec(job, calepinage, refus.get('champ') or 'conception', motif)
+            return {'statut': 'failed', 'motif': motif}
+        calepinage.refresh_from_db(fields=['resultat'])
+        entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
+        echec_de_la_pose = _refus_de_la_pose(calepinage, relance, etat, entete, materiel_moteur=materiel_moteur)
+        if echec_de_la_pose is not None:
+            champ, motif = echec_de_la_pose
+            _publier_echec(job, calepinage, champ, motif)
+            return {'statut': 'failed', 'champ': champ, 'motif': motif}
+        _publier_succes(job, calepinage, nature, entete_avant, entete,
+                        conception_refusee=_refus_du_moteur(relance, sans_lead=not calepinage.lead_id))
+    except Exception as erreur:  # l'issue est publiée, pas avalée
+        logger.exception('calepinage.relancer_moteur : verdict du calepinage #%s en échec', calepinage_id)
+        champ, motif = _echec_inattendu(erreur)
         _publier_echec(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
-    _publier_succes(job, calepinage, nature, entete_avant, entete,
-                    conception_refusee=_refus_du_moteur(relance, sans_lead=not calepinage.lead_id))
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
