@@ -141,6 +141,37 @@ class AudienceView(APIView):
         self.assertEqual(reader.shape_of_route(route, "get"), {"presets": shapes.LISTE})
         self.assertIsNone(reader.shape_of_route(route, "post"))
 
+    def _forme_de_la_vue(self, source: str):
+        write(self.base / "apps" / "ao" / "kpis.py", source)
+        backend = contract.BackendRoutes(self.base)
+        backend.build()
+        return shapes.ShapeReader(backend).shape_of_route(self.route, "get")
+
+    def test_fonction_imbriquee_ne_se_mele_pas_a_la_vue(self):
+        # ACHT1993 — lot 1 L5 Chantiers (6cafbc9615) : `carte()` definie dans
+        # la vue voyait ses `return` unis a ceux de la vue (cles fantomes).
+        forme = self._forme_de_la_vue("""
+from rest_framework.response import Response
+
+def tableau_marches_view(request):
+    def carte(x):
+        return {'intervention_id': x, 'conflit': False}
+    return Response({'cartes': [carte(x) for x in range(3)], 'total': 3})
+""")
+        self.assertEqual(forme, {"cartes": shapes.LISTE, "total": shapes.NOMBRE})
+
+    def test_appel_a_une_fonction_locale_est_resolu(self):
+        # ACHT1993 — la racine de la reponse construite par une fonction locale.
+        forme = self._forme_de_la_vue("""
+from rest_framework.response import Response
+
+def tableau_marches_view(request):
+    def corps():
+        return {'libelle': 'texte', 'nb': len([])}
+    return Response(corps())
+""")
+        self.assertEqual(forme, {"libelle": shapes.TEXTE, "nb": shapes.NOMBRE})
+
     def test_echantillons_cadv_connus(self):
         # CADV96 (PACT10) — les quatre contrats CADV vivent sur main AVANT
         # leurs moitiés : forme seule, porteur nommé, et SANS `forme_serveur`

@@ -96,6 +96,7 @@ from __future__ import annotations
 import argparse
 import ast
 import re
+from collections import deque
 from pathlib import Path
 
 import check_api_contract as contract
@@ -318,7 +319,7 @@ class ShapeReader:
         assignments = _local_assignments(node)
         merged: dict[str, str] = {}
         seen = False
-        for statement in ast.walk(node):
+        for statement in _parcours_propre(node):
             if not isinstance(statement, ast.Return) or statement.value is None:
                 continue
             expression = statement.value
@@ -360,6 +361,11 @@ class ShapeReader:
             return self._appliquer_mutations(fonction, expression.id, shape,
                                              module, depth)
         if isinstance(expression, ast.Call) and depth < MAX_DEPTH:
+            locale = _fonction_locale(fonction, expression)
+            if locale is not None:
+                # ACHT1993 — `return Response(corps())` ou `corps` est definie
+                # DANS la vue : on lit la fonction locale elle-meme.
+                return self._shape_of_node((module, locale), depth + 1)
             cible = self._fonction_appelee(expression, module)
             if cible is not None:
                 # QJR228 (a) — ENVELOPPE TRANSPARENTE. `return
@@ -397,7 +403,7 @@ class ShapeReader:
             parametres = node.args.args
             if parametres:
                 premier = parametres[0].arg
-                retours = [s for s in ast.walk(node)
+                retours = [s for s in _parcours_propre(node)
                            if isinstance(s, ast.Return) and s.value is not None]
                 verdict = bool(retours) and all(
                     isinstance(r.value, ast.Name) and r.value.id == premier
@@ -441,7 +447,7 @@ class ShapeReader:
         l'endpoint sort du contrat (un doute ne rougit jamais).
         """
         enrichie = dict(shape)
-        for statement in ast.walk(fonction):
+        for statement in _parcours_propre(fonction):
             if isinstance(statement, (ast.Assign, ast.AugAssign)):
                 cibles = (statement.targets if isinstance(statement, ast.Assign)
                           else [statement.target])
@@ -466,6 +472,37 @@ class ShapeReader:
         return enrichie
 
 
+_PORTEES_IMBRIQUEES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda,
+                       ast.ClassDef)
+
+
+def _parcours_propre(node):
+    """`ast.walk` qui ne DESCEND PAS dans les fonctions ou classes imbriquees.
+
+    ACHT1993 — `ast.walk` sur la vue lisait aussi les `return` d'une fonction
+    locale (`def carte(iv): return {...}`) et les unissait a ceux de la vue :
+    la forme lue etait fausse. La definition imbriquee est rendue (son nom
+    reste resoluble), son corps n'est pas parcouru.
+    """
+    file = deque(ast.iter_child_nodes(node))
+    while file:
+        courant = file.popleft()
+        yield courant
+        if not isinstance(courant, _PORTEES_IMBRIQUEES):
+            file.extend(ast.iter_child_nodes(courant))
+
+
+def _fonction_locale(fonction, appel: ast.Call):
+    """La `def` imbriquee dans `fonction` appelee nue par `appel`, ou None."""
+    if fonction is None or not isinstance(appel.func, ast.Name):
+        return None
+    for noeud in _parcours_propre(fonction):
+        if isinstance(noeud, (ast.FunctionDef, ast.AsyncFunctionDef)) \
+                and noeud.name == appel.func.id:
+            return noeud
+    return None
+
+
 def _local_assignments(node):
     """nom -> expression affectee UNE SEULE fois (`resultat = {...}`, `d = f()`).
 
@@ -475,7 +512,7 @@ def _local_assignments(node):
     Un nom reaffecte reste banni : sa forme finale n'est pas certaine.
     """
     out, banned = {}, set()
-    for statement in ast.walk(node):
+    for statement in _parcours_propre(node):
         if isinstance(statement, ast.Assign) and len(statement.targets) == 1 \
                 and isinstance(statement.targets[0], ast.Name):
             name = statement.targets[0].id
