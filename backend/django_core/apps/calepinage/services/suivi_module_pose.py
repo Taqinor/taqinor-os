@@ -49,7 +49,7 @@ def _hash_simule(resultat):
     return (simulation or {}).get('hash_entree') if isinstance(simulation, dict) else None
 
 
-def marque_du_suivi(resultat):
+def _marque_du_suivi(resultat):
     """La trace du dernier suivi si elle décrit ENCORE l'entrée et la simulation rangées, sinon ``None``
     (une saisie du module ou une nouvelle simulation depuis le suivi l'éteignent)."""
     from .electrique import CLE_ENTREE
@@ -78,7 +78,7 @@ def parties_changees_dites(rangees, parties, stocke=None):
     if not rangees or not callable(parties):
         return []
     changees = parties_changees(rangees, parties())
-    marque = marque_du_suivi(stocke) if _LIBELLE_SAISIES in changees else None
+    marque = _marque_du_suivi(stocke) if _LIBELLE_SAISIES in changees else None
     if marque is None:
         return changees
 
@@ -182,7 +182,7 @@ def suivre_le_module_pose(calepinage, document, *, user=None):
         courante = dict(frais.get(CLE_ENTREE) or {})
         if (courante.get('module_produit') or None) != ancien:
             return None  # désignation changée entre-temps : la saisie gagne
-        precedent = marque_du_suivi(frais)
+        precedent = _marque_du_suivi(frais)
         avant = (precedent['avant'] if precedent and str(precedent['nouveau']) == str(ancien)
                  else ({'module_produit': courante['module_produit']} if 'module_produit' in courante else {}))
         courante['module_produit'] = produit.pk

@@ -1589,8 +1589,7 @@ def _motif_perimee(simulation, reglages, parties, stocke=None):
     suite = ('depuis le calcul '
              + ('du %s' % date if date
                 else "précédent, dont la date n'a pas été enregistrée"))
-    rangees = simulation.get('parties')
-    changees = parties_changees_dites(rangees, parties, stocke)
+    changees = parties_changees_dites(simulation.get('parties'), parties, stocke)
     if changees:
         noms = (changees[0] if len(changees) == 1
                 else ', '.join(changees[:-1]) + ' et ' + changees[-1])
