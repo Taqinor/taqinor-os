@@ -212,10 +212,9 @@ class SchemaUnifilaireMixin:
         qui NOMME le champ, aucun fichier.
         """
         from ..services.electrique import TemperaturesInvalides
-        from ..services.planche import nom_de_fichier
         from ..services.sld import SldRefuse
         from ..services.sld_export import exporter_sld_pdf
-        from .sorties import MIME_PDF, reponse_de_fichier
+        from .sorties import MIME_PDF, nom_de_livrable, reponse_de_fichier
 
         calepinage = self.get_object()  # borné société par get_queryset
         try:
@@ -226,4 +225,4 @@ class SchemaUnifilaireMixin:
                 status=status.HTTP_409_CONFLICT)
         return reponse_de_fichier(
             octets, mime=MIME_PDF,
-            nom_fichier=nom_de_fichier(calepinage, 'schema-unifilaire.pdf'))
+            nom_fichier=nom_de_livrable(calepinage, 'schema-unifilaire'))
