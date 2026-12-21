@@ -446,7 +446,10 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual(quatre['pompes_variateur']['kw_demande'], 4.4)
         self.assertEqual(quatre['pompes_variateur']['kw_variateur'], 7.5)
         self.assertEqual(bloc(4, 'a_tour_de_role')['pompes_variateur']['verdict'], 'conforme')
-        self.assertEqual(bloc(7, 'ensemble')['pompes_variateur']['verdict'], 'depasse')
+        depasse = bloc(7, 'ensemble')['pompes_variateur']
+        self.assertEqual(depasse['verdict'], 'depasse')
+        # Virgule décimale française dans la phrase servie, jamais « 7.7 kW … 7.5 kW ».
+        self.assertEqual(depasse['motif'], '7,7 kW de pompes au-dessus des 7,5 kW du variateur')
         tour = bloc(7, 'a_tour_de_role')['pompes_variateur']
         self.assertEqual((tour['verdict'], tour['kw_demande']), ('conforme', 1.1))
         self.assertEqual(bloc(4)['pompes_variateur']['verdict'], 'non_verifiable')
