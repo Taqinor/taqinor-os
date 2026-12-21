@@ -107,6 +107,9 @@ function garderUneZoneLibre(marges, a, b, taille, minimum = ZONE_LIBRE_MIN_PX) {
 const PIECES_SUR_CARTE = '.cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille), .cal-coque-statut, '
   + '.cal-carte-soleil .cal-pan-legende, .cal-carte-soleil .cal-pan-lecteur, .cal-carte-soleil .cal-soleil-puce, .cal-coque-sur-carte .cal-toit-bulle'
 const ECART_PIECE_PX = 8
+/* ACAL1830 — les pastilles « Chaîne n » (sprites posés au nord du champ) montent sous le bandeau « Chaînes | Onduleur | Câble » : quand la
+   légende des chaînes est là, la marge haute garde la place d'une pastille (≈ 43 px + écart) sous le bandeau. */
+export const RESERVE_PASTILLE_CHAINE_PX = 56
 /* ACAL1824 (rejeu P14, 390 × 664, calepinage 1980) — au téléphone, à l'étape Toit, la pastille est posée SUR la barre d'outils :
    elle appartient au bas (marge basse = tiroir + barre + pastille + écarts), même quand une carte courte (bandeau d'alerte) met
    son milieu dans la moitié haute — comptée en haut, elle laissait le toit se cadrer sous elle et sous la barre (y 455-471). */
@@ -119,7 +122,7 @@ function piecesSurCarte(racine, carte, marges, pastilleSurBarre = false) {
     // La légende et le lecteur du soleil sont ancrés au BAS de la carte (52-etape-panneaux.css : `bottom`) : jamais comptés en haut,
     // même quand une carte courte met leur milieu dans la moitié haute (ACAL1982).
     const enBas = (pastilleSurBarre && el.classList.contains('cal-coque-statut')) || Boolean(el.closest('.cal-carte-soleil'))
-    if (!enBas && (r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))
+    if (!enBas && (r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX + (el.classList.contains('cel-pastille') && racine.querySelector('.cel-legende') ? RESERVE_PASTILLE_CHAINE_PX : 0)))
     else marges.bas = Math.max(marges.bas, pixels(carte.bottom - r.top + ECART_PIECE_PX))
   }
 }
