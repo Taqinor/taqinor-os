@@ -6,7 +6,7 @@ import { panParDefaut, zonesDuDocument } from '../SaisiePente.helpers'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from '../capteursTelephone'
 import { messageRefus, refusServeur } from '../commun/refusServeur'
 import { lireConflit } from '../conflitEcriture'
-import { makeOpId } from '../../../lib/offlineOutbox'
+import { cleDuCorps, oublierCle } from '../cleIdempotence'
 import { Icone } from '../atelier/coque/primitives'
 import { RefusDeDroit } from '../../../ui/Forbidden'
 import { PlanDessus } from '../client/partiesClient'
@@ -376,9 +376,7 @@ export default function ReleveVisite() {
     /* La clé d'idempotence du relevé à CRÉER est choisie AVANT le premier envoi en ligne et gardée tant que le corps ne
        change pas : si la réponse se perd, le relevé passe en file avec CETTE clé (son `client_op_id`), et le rejeu — ou un
        second « Terminer » — rend le relevé déjà créé au lieu d'en créer un second. Un corps modifié prend une clé neuve. */
-    const empreinte = JSON.stringify(corps)
-    if (!releve.id && cleReleve.current?.empreinte !== empreinte) cleReleve.current = { cle: makeOpId(), empreinte }
-    const cle = releve.id ? null : cleReleve.current.cle
+    const cle = releve.id ? null : cleDuCorps(cleReleve, corps)
     const garderSurLeTelephone = async () => {
       await fileReleve.garder(corps, releve.id, cle)
       const champsPan = champsDuPan(pente && !pente.enregistree ? pente : null, azimutTape)
@@ -396,7 +394,7 @@ export default function ReleveVisite() {
       const res = await (releve.id
         ? calepinageApi.calepinages.corrigerReleve(id, releve.id, corps)
         : calepinageApi.calepinages.enregistrerReleve(id, corps, { idempotencyKey: cle }))
-      cleReleve.current = null // relevé pris : le suivant aura sa propre clé
+      oublierCle(cleReleve) // relevé pris : le suivant aura sa propre clé
       if (fileReleve.enAttente) await fileReleve.oublier() // l'envoi en ligne a réussi : la copie gardée ne repart pas
       if (!sansPanPourAzimut) brouillons.oublier() // le serveur a tout pris : le brouillon est rendu
       else brouillons.oublier([LONGUEUR, LARGEUR, 'pente', 'boussole', 'notes'])
