@@ -326,7 +326,7 @@ function lignesApercu(apercu) {
   return lignes
 }
 
-function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) {
+export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) {
   const lignes = lignesApercu(apercu)
   const totaux = apercu?.totaux
   const avertissements = (apercu?.avertissements ?? []).filter((m) => typeof m === 'string' && m.trim())
@@ -496,7 +496,7 @@ function BoutonDevisCalepinageRendu({
   const [apercuResync, setApercuResync] = useState(null)
   const [avisApercu, setAvisApercu] = useState(null) // revue du 26/11 — pourquoi l'aperçu a été relu
   const [apercuFerme, setApercuFerme] = useState(false) // la carte fermée par une retouche de la scène
-  const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime`
+  const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime` (ou `version_a_confirmer` : sa phrase)
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
   const passeOutreGeste = useRef(false)
@@ -653,6 +653,12 @@ function BoutonDevisCalepinageRendu({
       // Revue du 26/11 — l'aperçu confirmé ne décrit plus ce qui serait écrit : il est relu (`syncConfirmee`).
       if (statut === 409 && data?.code === 'apercu_perime') {
         apercuPerime.current = true
+        return null
+      }
+      // Lot 69 (D-ACAL-73) — `version_a_confirmer` : le serveur n'a rien écrit et demande la confirmation de la version 2.
+      // Ce n'est pas une erreur : l'aperçu est relu et DIT ce que la version 2 portera (`syncConfirmee`).
+      if (statut === 409 && data?.code === 'version_a_confirmer') {
+        apercuPerime.current = data?.version_annoncee?.message || MESSAGE_ENVOYE_VERSION_2
         return null
       }
       // Recette R2-22 — le lead a déjà un brouillon libre : rattacher, ou créer un autre devis.
@@ -877,9 +883,10 @@ function BoutonDevisCalepinageRendu({
       () => calepinageApi.calepinages.syncDevis(calepinageId, { ...selection, ...corps }, config)
         .catch((err) => { direSansReponse(err); throw err })) // ACAL1439 : sans réponse, le toast réseau reste
     if (!res && apercuPerime.current) {
+      const avis = typeof apercuPerime.current === 'string' ? apercuPerime.current : MESSAGE_APERCU_RELU
       apercuPerime.current = false
       setBloquage(null)
-      await lireApercu(MESSAGE_APERCU_RELU)
+      await lireApercu(avis)
       return
     }
     if (!res) return

@@ -78,6 +78,8 @@ import { chiffrageAvecSimulation, useSimulationEtDuree } from '../../features/ca
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
 import { useDirtyGuard, confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
+import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
+import useVersion2AConfirmer, { donneesVersionAConfirmer } from '../../features/calepinage/useVersion2AConfirmer'
 // Passe-outre du directeur (vague 2, 03/12/2026) — la conception d'un devis figé
 // (accepté, refusé, expiré) reste ouverte au Directeur : le serveur décide, le
 // dialogue commun (`lib/passeOutre.js`) pose la question.
@@ -767,6 +769,12 @@ function AtelierToiture({
   // (motif = texte du serveur) pour que « Générer / Resynchroniser » le DISENT (BoutonDevis), jamais `false`.
   // ACON80 — la variante qui porte le devis synchronisé (servie par le contexte), ou null.
   const varianteId = paramsContexte ? (contexte?.variante?.id ?? null) : null
+  // Lot 69 (fondateur 21/12/2026, D-ACAL-73) — le devis lié est devenu ENVOYÉ depuis la lecture du contexte : le serveur
+  // n'écrit rien et annonce la version 2 (409 `version_a_confirmer`) ; l'écran l'annonce, jamais une erreur.
+  const version2 = useVersion2AConfirmer({
+    calepinageId,
+    onCreee: () => { setStatus('Version 2 du devis créée ; le devis envoyé ne change pas.') },
+  })
   const resynchroniserDevisLie = async (corps = {}) => {
     const refus = (motif) => ({ enregistre: true, devisModifie: false, motif })
     if (!devisSynchronise || !calepinageId) return true
@@ -784,6 +792,11 @@ function AtelierToiture({
       const data = err?.response?.data
       // Le Directeur a répondu « Annuler » au dialogue commun : aucun message.
       if (estRefusFranchissable(err)) return { enregistre: true, devisModifie: false, passeOutreDecline: true }
+      if (donneesVersionAConfirmer(err)) {
+        const charge = varianteId ? { ...corps, devis: Number(devisSynchronise) } : corps
+        await version2.annoncer(err, charge)
+        return refus('le devis envoyé ne change pas : une version 2 attend votre confirmation')
+      }
       if (code === 409) {
         const detail = data?.detail || 'Ce devis ne peut plus être resynchronisé.'
         setConflit({ detail, revision_possible: !!data?.revision_possible })
@@ -1642,6 +1655,7 @@ function AtelierToiture({
                 documentModifie={documentModifie} rechargerAtelier={rechargerAtelier} conflit={conflit}
                 devisId={devisId} reviser={reviser} devisReference={devisReference} />
             )}
+            <AnnonceVersion2 version={version2} />
           </>
         )}
         avance={(
