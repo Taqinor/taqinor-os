@@ -214,6 +214,9 @@ export const MESSAGE_APERCU_FERME ='La conception a été retouchée : l’aper�
 export const MESSAGE_SYNC_NON_CONFIRMEE = 'Le serveur n’a pas répondu à temps et la mise à jour du devis n’apparaît '
   + 'pas encore. Patientez un instant, puis cliquez de nouveau sur « Resynchroniser le devis » : l’écran dira ce qui '
   + 'reste à changer.'
+/* Lot 69 (version2-fin) — 409 `calepinage_occupe` sans phrase du serveur : la même chose, en clair. */
+export const MESSAGE_CALEPINAGE_OCCUPE = 'Une simulation est en cours sur ce calepinage : rien n’a été écrit. '
+  + 'Réessayez dans un instant.'
 const DELAI_SURVEILLANCE_RETOUCHES_MS = 500
 // D-ACAL-276 (ACAL1239) — le 409 `simulation_en_cours` : la pose se simule d'abord, l'écran relance la génération seul
 // (toutes les 15 s, 3 minutes au plus) ; au-delà, il rend la main, en clair.
@@ -611,7 +614,7 @@ function BoutonDevisCalepinageRendu({
   const refusConnu = (!sceneRetoucheeVue && detail.devis_refus_connu) || null
   const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null
 
-  const executer = async (appel, { messageServeur, attente = false } = {}) => {
+  const executer = async (appel, { messageServeur, attente = false, geste = 'generer' } = {}) => {
     if (enCours) return
     setRefus(null)
     setConflit(null)
@@ -676,6 +679,12 @@ function BoutonDevisCalepinageRendu({
       // Recette R2-22 — le lead a déjà un brouillon libre : rattacher, ou créer un autre devis.
       if (statut === 409 && data?.code === 'devis_existant') {
         setDevisExistant({ detail: data.detail, devis: data.devis, reference: data.reference })
+        return null
+      }
+      // Lot 69 (version2-fin) — calepinage occupé (une simulation le tient) : rien n'a été écrit ; la phrase du serveur
+      // et « Réessayer », qui relance le même geste (générer ou mettre à jour), jamais une révision proposée.
+      if (statut === 409 && data?.code === 'calepinage_occupe') {
+        setRefus({ champ: 'devis', message: phraseLisible(data.detail || MESSAGE_CALEPINAGE_OCCUPE), reessayer: true, geste })
         return null
       }
       // Le pré-vol de composition (`errors`) et le refus par champ se lisent
@@ -925,7 +934,7 @@ function BoutonDevisCalepinageRendu({
           if (relu) return { data: { inchange: false, avertissements: [], ...relu } }
           throw Object.assign(new Error(MESSAGE_SYNC_NON_CONFIRMEE),
             { response: { status: 0, data: { detail: MESSAGE_SYNC_NON_CONFIRMEE } } })
-        }))
+        }), { geste: 'sync' })
     if (!res && apercuPerime.current) {
       const avis = typeof apercuPerime.current === 'string' ? apercuPerime.current : MESSAGE_APERCU_RELU
       apercuPerime.current = false
@@ -1180,7 +1189,9 @@ function BoutonDevisCalepinageRendu({
           </p>
           <RefusReplie texte={refus.message} classe="mt-1 text-sm text-destructive" role="alert" testId="cal-devis-refus-plus" />
           {refus.reessayer && (
-            <button type="button" onClick={() => generer(dernierCorps.current ?? {})} disabled={enCours}
+            <button type="button" disabled={enCours}
+              onClick={() => (refus.geste === 'sync'
+                ? resynchroniser(dernierCorpsSync.current ?? {}) : generer(dernierCorps.current ?? {}))}
               className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
               Réessayer
             </button>

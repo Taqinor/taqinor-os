@@ -1070,6 +1070,22 @@ def _prendre_le_calepinage_pour_generer(calepinage):
                                    'code': CODE_CALEPINAGE_OCCUPE}) from None
 
 
+#: Lot 69 (version2-fin, tâche 3) — la phrase d'une attente de verrou qui remonte jusqu'à la vue (``sync-devis``,
+#: ``generer-devis``) : l'opération n'a pas abouti, on réessaie ; rien n'est affirmé de plus.
+MESSAGE_CALEPINAGE_OCCUPE = ("Une simulation est en cours sur ce calepinage : l'opération n'a pas abouti. "
+                             "Réessayez dans un instant.")
+
+
+def refus_calepinage_occupe(erreur, *, geste):
+    """Le refus 409 ``calepinage_occupe`` d'une ``OperationalError`` d'attente de verrou ou d'interblocage reçue par
+    la vue ; toute autre erreur de base est RELEVÉE telle quelle (jamais avalée, jamais déguisée en « occupé »)."""
+    if not _attente_de_verrou(erreur):
+        raise erreur
+    logger.warning('%s : calepinage occupé (%s), 409 calepinage_occupe', geste, type(erreur.__cause__).__name__)
+    return DevisRefuse(MESSAGE_CALEPINAGE_OCCUPE, champ='calepinage', statut=409,
+                       donnees={'detail': MESSAGE_CALEPINAGE_OCCUPE, 'code': CODE_CALEPINAGE_OCCUPE})
+
+
 def _generer_sous_verrou(calepinage, layout, company, lead, client, montants,
                          empreinte, *, user, journal, choix):
     """ACON46 — dédup, création et liaison, sous le verrou de ``_generer``."""

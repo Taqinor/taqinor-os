@@ -12,6 +12,9 @@ import { refusServeur } from './commun/refusServeur'
 
 export const CODE_VERSION_A_CONFIRMER = 'version_a_confirmer'
 const CODE_APERCU_PERIME = 'apercu_perime'
+export const CODE_CALEPINAGE_OCCUPE = 'calepinage_occupe'
+export const MESSAGE_CALEPINAGE_OCCUPE_VERSION = 'Une simulation est en cours sur ce calepinage : la version 2 n’a pas '
+  + 'été créée et rien n’a été écrit. Réessayez dans un instant avec « Créer la version 2 ».'
 export const MESSAGE_APERCU_RELU_VERSION = 'La conception ou le devis a changé depuis l’aperçu : voici ce que la '
   + 'mise à jour changera maintenant.'
 const MESSAGE_APERCU_ILLISIBLE = 'Le détail de la mise à jour n’a pas pu être lu. Rien n’a été écrit : réessayez.'
@@ -89,7 +92,7 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
     const jeton = etat?.apercu?.jeton
     if (enVol.current || !jeton) return
     enVol.current = true // un seul envoi, même au double clic
-    setEtat((avant) => ({ ...avant, enCours: true, refus: null }))
+    setEtat((avant) => ({ ...avant, enCours: true, refus: null, reessayer: false }))
     try {
       const res = await calepinageApi.calepinages.syncDevis(calepinageId,
         { ...corpsRef.current, apercu_confirme: true, jeton_apercu: jeton }, ECRITURE_LENTE)
@@ -103,6 +106,11 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
         await lireApercu(etat.annonce, MESSAGE_APERCU_RELU_VERSION)
       } else if (donneesVersionAConfirmer(err)) {
         await lireApercu(donnees.version_annoncee ?? etat.annonce, MESSAGE_APERCU_RELU_VERSION)
+      } else if (err?.response?.status === 409 && donnees?.code === CODE_CALEPINAGE_OCCUPE) {
+        // Lot 69 (version2-fin) — une simulation tient le calepinage : rien n'a été écrit. L'aperçu (et son jeton) reste :
+        // « Créer la version 2 » est le « Réessayer » du même geste.
+        setEtat((avant) => ({ ...avant, enCours: false, reessayer: true,
+          refus: (typeof donnees.detail === 'string' && donnees.detail.trim()) || MESSAGE_CALEPINAGE_OCCUPE_VERSION }))
       } else if (!err?.response) {
         const creee = await relireVersionCreee(etat.annonce)
         if (creee) {

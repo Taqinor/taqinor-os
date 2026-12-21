@@ -387,6 +387,38 @@ describe('BoutonDevis (CAL38)', () => {
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
+  /* Lot 69 (version2-fin) — 409 `calepinage_occupe` : le corps servi par `services/devis.py` (`{detail, code}`). */
+  const OCCUPE = { detail: 'Une simulation est en cours sur ce calepinage : le devis n\'a pas été créé et rien '
+    + 'n\'a été écrit. Réessayez dans un instant.', code: 'calepinage_occupe' }
+
+  it('version2-fin — générer sur un calepinage occupé : la phrase en clair et « Réessayer », qui relance la génération', async () => {
+    calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({ response: { status: 409, data: OCCUPE }, config: {} })
+      .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication') })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+
+    const bloc = await screen.findByTestId('cal-devis-refus')
+    expect(bloc).toHaveTextContent('Une simulation est en cours sur ce calepinage')
+    expect(screen.queryByTestId('cal-devis-conflit')).toBeNull() // jamais une révision proposée
+    await userEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+  })
+
+  it('version2-fin — mettre à jour sur un calepinage occupé : « Réessayer » relance la MISE À JOUR confirmée', async () => {
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: OCCUPE }, config: {} })
+      .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication', 'sync_devis') })
+    rendre()
+    await resynchroniserEtConfirmer()
+
+    const bloc = await screen.findByTestId('cal-devis-refus')
+    expect(bloc).toHaveTextContent('Réessayez dans un instant')
+    await userEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(2))
+    expect(calepinageApi.calepinages.syncDevis.mock.calls[1][1]).toMatchObject({ apercu_confirme: true })
+    expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
+  })
+
   it('ACAL1239 / R41-10 — 409 « simulation_en_cours » : UNE phrase d’attente, le bouton reste occupé et désactivé jusqu’au 201', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const SERVEUR = 'La simulation de la pose est en cours : le devis sera généré avec son chiffre dès qu’elle est finie.'
