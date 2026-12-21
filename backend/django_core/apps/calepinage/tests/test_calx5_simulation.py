@@ -2536,13 +2536,13 @@ class SuppositionOnduleurProposeTest(SimpleTestCase):
                           / 'calepinage_resultat.json').read_text(encoding='utf-8'))['lot69_onduleur_propose']
 
     def _suppose(self, provenance, produit=7):
-        from apps.calepinage.services.suppositions import supposition_onduleur_propose
+        from apps.calepinage.services.suppositions import _supposition_onduleur_propose
 
         designation = self.CONTRAT['suppose'][0]['valeur']
-        return supposition_onduleur_propose({'produits': {'onduleur': produit},
+        return _supposition_onduleur_propose({'produits': {'onduleur': produit},
                                              'designations': {'onduleur': designation},
-                                             'provenances': {'onduleur': provenance}})
-
+                                              'provenances': {'onduleur': provenance}})
+ 
     def test_onduleur_propose_par_le_calcul_est_dit_avec_l_etape_ou_le_fixer(self):
         from apps.calepinage.services.equipements import PROVENANCE_MOTEUR
 
