@@ -91,7 +91,7 @@ function LigneNomenclature({ ligne }) {
       <td className="py-1 text-xs text-muted-foreground" data-testid={`calx360-role-${ligne.role}`}>
         {ligne.role}
       </td>
-      <td className="py-1 text-xs text-muted-foreground" data-testid={`calx360-regle-${ligne.role}`}>
+      <td className="min-w-[14rem] py-1 text-xs text-muted-foreground" data-testid={`calx360-regle-${ligne.role}`}>
         {ligne.regle || '—'}
       </td>
     </tr>
@@ -298,7 +298,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           </p>
         ) : (
           <div className="mt-2 max-w-full overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-left text-sm" data-testid="calx360-tableau">
+          <table className="w-max min-w-full text-left text-sm" data-testid="calx360-tableau">
             <thead>
               <tr className="text-xs uppercase text-muted-foreground">
                 <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Quantité</th>
@@ -323,7 +323,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           <Button
             type="button"
             variant="outline"
-            className="h-auto max-w-full whitespace-normal text-left"
+            className="max-w-full whitespace-nowrap"
             disabled={telechargementEnCours}
             onClick={telecharger}
             data-testid="calx360-telecharger"
