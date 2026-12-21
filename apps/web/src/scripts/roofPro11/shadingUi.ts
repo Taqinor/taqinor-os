@@ -99,6 +99,8 @@ export interface ShadingUi {
   redessiner: () => void;
   /** ACAL27 — redessine liste + lignes des ombres tracées (après hydratation), sans recalcul. */
   rafraichirOmbres: () => void;
+  /** ACAL1921 — le document est relu : le champ du seuil quitte « chargement… » et montre sa valeur. */
+  relireSeuil: () => void;
   /** WJ21 — ré-applique la heatmap d'accès solaire si elle est active (après un re-rendu
    *  qui a recréé les instances de panneaux). No-op si la heatmap est OFF. */
   refreshHeatmap: () => void;
@@ -1779,8 +1781,20 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   const seuilEl = $<HTMLInputElement>('rp9-seuil-acces');
   const seuilErreurEl = $('rp9-seuil-acces-erreur');
   const seuilNoteEl = $('rp9-seuil-acces-note');
+  // ACAL1921 — tant que le document n'est pas relu, le champ dit qu'il charge (désactivé, « chargement… ») : jamais un champ
+  // vide et modifiable qui laisserait croire « aucun seuil ». Relu (`rafraichirOmbres`, à l'hydratation), la valeur paraît.
+  let seuilDocumentLu = false;
   function syncSeuilUi() {
     const doc = choixOptimisationCourant()?.seuilAccesSolaire;
+    if (seuilEl) {
+      seuilEl.disabled = !seuilDocumentLu;
+      seuilEl.placeholder = seuilDocumentLu ? '' : 'chargement…';
+      if (seuilDocumentLu) seuilEl.removeAttribute('aria-busy'); else seuilEl.setAttribute('aria-busy', 'true');
+    }
+    if (!seuilDocumentLu) {
+      if (seuilNoteEl) seuilNoteEl.textContent = 'Lecture du dossier en cours…';
+      return;
+    }
     if (seuilEl && document.activeElement !== seuilEl) {
       seuilEl.value = estSeuil(doc) ? (doc * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2, useGrouping: false }) : '';
     }
@@ -1819,6 +1833,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** ACAL27 — redessine la liste et les lignes des ombres tracées après une hydratation,
    *  SANS recalcul (la matrice enregistrée reste en vigueur, cf. `recomputeFactors`). */
   function rafraichirOmbres() {
+    seuilDocumentLu = true; // ACAL1921 — appelé à l'hydratation (document relu) et au retour du chiffrage
     syncSeuilUi(); // ACAL548 — le champ se relit depuis le document
     renderList();
     drawShadeLines();
@@ -1828,6 +1843,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   return {
     handleMapClick,
     rafraichirOmbres,
+    relireSeuil: () => { seuilDocumentLu = true; syncSeuilUi(); },
     recomputeShading,
     redessiner: recalcDisplays, // ACAL1900 — soleil, bande climatique : redessin sans re-pose
     refreshHeatmap,

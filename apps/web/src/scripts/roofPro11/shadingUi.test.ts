@@ -1180,6 +1180,29 @@ describe('ACAL1921 — garde : le boot d’un document relit le seuil d’accès
     } finally { semerOptimisationDepuisDocument({}); }
   });
 
+  // ACAL1921 — avant la lecture du document, le champ dit qu'il charge (jamais vide et modifiable) ; relu, la valeur paraît.
+  it('avant la lecture du document : « chargement… », désactivé ; document relu : 98, modifiable', async () => {
+    const { semerOptimisationDepuisDocument } = await import('./optimisationDocument');
+    document.body.innerHTML = '<input id="rp9-seuil-acces"><p id="rp9-seuil-acces-erreur"></p><p id="rp9-seuil-acces-note"></p>';
+    const ctx = {
+      areas: [], activeAreaId: '', vertices: [], closed: false, obstacles: [], batiments: [], shadeObstructions: [],
+      environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    try {
+      semerOptimisationDepuisDocument({});
+      const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+      const champ = document.getElementById('rp9-seuil-acces') as HTMLInputElement;
+      const note = document.getElementById('rp9-seuil-acces-note') as HTMLElement;
+      expect([champ.disabled, champ.placeholder, champ.getAttribute('aria-busy'), champ.value]).toEqual([true, 'chargement…', 'true', '']);
+      expect(note.textContent).toBe('Lecture du dossier en cours…');
+      semerOptimisationDepuisDocument({ optimisation: { seuilAccesSolaire: 0.98 } }); // le document est lu…
+      ui.relireSeuil(); // … et l'hydratation le dit, ombres tracées ou non
+      expect([champ.disabled, champ.placeholder, champ.hasAttribute('aria-busy'), champ.value]).toEqual([false, '', false, '98']);
+      expect(note.textContent).not.toBe('Lecture du dossier en cours…');
+    } finally { semerOptimisationDepuisDocument({}); }
+  });
+
   // ACAL1921 — le chemin ENTIER : saisir 98, enregistrer (document : 0,98), rouvrir ⇒ le champ relit 98.
   it('98 saisi puis enregistré : le document porte 0,98 ; rouvert, le champ lit 98', async () => {
     const { semerOptimisationDepuisDocument, ecrireOptimisationDansDocument } = await import('./optimisationDocument');

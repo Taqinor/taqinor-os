@@ -1871,6 +1871,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // hydraté un contour/pin (le vol vers le lead l'emporte).
     if (!seeded && opts.initialQuery) void geocode(opts.initialQuery, true);
     else if (!seeded) setStatus(consigneTrace('adresse', pointeurTactile(window)));
+    shadingUi.relireSeuil(); // ACAL1921 — sans document (ni lead ni devis) le champ du seuil sort aussi de « chargement… »
     // ACAL68 — « hydratation terminée » : la page hôte pose le fond du document ICI, quand
     // `fondDuDocument()` décrit le document ouvert — jamais depuis `onApiReady` (appelé en
     // fin d'init, avant l'hydratation, quand il vaut null ou le fond du document PRÉCÉDENT).
@@ -1941,6 +1942,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (h.environment !== undefined) obstaclesUi.relireEnvironment(); // ACAL1406 — liste + ombrage relus
     if (h.electrical !== undefined) coucheElectrique.rafraichir();
     if (h.shadeObstructions !== undefined) shadingUi.rafraichirOmbres(); // ACAL27
+    else shadingUi.relireSeuil(); // ACAL1921 — le seuil est relu à TOUTE hydratation, ombres tracées ou non
     if (h.surfacesPose !== undefined) {
       monterAtelierPose(ctx, { setStatus: (msg: string) => setStatus(msg), recalc: () => updateAreaReadout(), rendreSite: () => renderAreasPanel() }); // T4-X9-012
       updateAreaReadout();
