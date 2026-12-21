@@ -59,7 +59,10 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
     if (!pompage && resultat?.conception?.en_recalcul === true) return 'onduleur en recalcul'
     const texte = pompage ? '' : texteOnduleurs(resultat?.electrique?.onduleurs)
     const couple = texte ? etatCoupleServi(resultat) : null
-    return couple ? `${texte} ${couple.texte}` : texte // la raison est sur la carte Électrique : l'en-tête tient sur une ligne
+    // ACAL2159 — « ne convient pas » seul ne dit ni quoi ni où regarder : l'en-tête tient sur une ligne, il renvoie donc à
+    // l'étape Électrique, où la carte de l'onduleur donne la raison et le geste (comparer avec un autre onduleur).
+    if (couple?.etat === 'ne_convient_pas') return `${texte} ${couple.texte} : voir la raison à l’étape Électrique`
+    return couple ? `${texte} ${couple.texte}` : texte
   }
   const mots = (n) => `${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`
   // ACAL2079 — la ligne dit la pose ENREGISTRÉE (panneaux, kWc, onduleur : tous lus sur le résultat servi, jamais mêlés au

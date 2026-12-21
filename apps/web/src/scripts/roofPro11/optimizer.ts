@@ -115,7 +115,7 @@ import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orien
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
 import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903, ACAL1505
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
-import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
+import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
@@ -629,7 +629,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // ACAL1504 — sans besoin fixé, la cause est aussi MESURÉE dès que 0 module tient (pour la note), sans être notée au document
     const mesure = placed === 0 && (ctx.neededPanels > 0 || grid.count === 0)
       ? causeDuPanVide(mesurerPanVide(pack, grid, retraitM, cotesDePavage(module), filtrageSeuil(grid.panels), contourPanENU(ctx.vertices), retraitsParArete()), () => autreSensDe(pack, grid, (g) => poseSousSeuil(g, false).placed)) : null; // lot 13 — l'autre sens sous le même seuil
-    noterMotifPanVide(ctx.activeAreaId, ctx.neededPanels > 0 ? mesure : null, mesure); // lot 64 — la cause MONTRÉE, relue par la pastille
+    noterMotifPanVide(ctx.activeAreaId, ctx.neededPanels > 0 && !estTraceTropGrand(mesure) ? mesure : null, mesure); // ACAL2167 : un tracé refusé n'est jamais rangé ; lot 64 — la cause MONTRÉE, relue par la pastille
     return mesure;
   };
   /** R2-13/22/23 — l'atelier ERP (`opts.chiffrage` défini, `null` compris) dit « cible » pour LA cible servie (`cibleServie`) — sans cible servie, pour le nombre MODIFIABLE comme avant — et « au devis » que pour un devis lié (compte réel de CE devis). Site public : libellé d'avant. */
