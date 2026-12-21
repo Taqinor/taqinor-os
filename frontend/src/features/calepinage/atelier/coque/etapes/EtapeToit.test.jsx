@@ -586,10 +586,7 @@ describe('Étape Toit — sur la carte', () => {
 
   it('T4-X7-018 — tracé hors échelle : aucune surface absurde, la phrase contradictoire masquée, « Poser les panneaux » désactivé avec son motif', async () => {
     rendre({ action: { libelle: 'Poser les panneaux', onClick: vi.fn() } }, (hote) => {
-      const statut = document.createElement('p')
-      statut.id = 'rp9-status'
-      statut.textContent = 'Surface trop petite pour une rangée — élargissez le tracé.'
-      hote.appendChild(statut)
+      hote.appendChild(Object.assign(document.createElement('p'), { id: 'rp9-status', textContent: 'Surface trop petite pour une rangée — élargissez le tracé.' }))
       hote.querySelectorAll('[data-pan-stat]').forEach((n) => n.remove())
       hote.querySelector('#rp9-area-value').textContent = '~868 298 030 010 m²'
     })
@@ -602,16 +599,16 @@ describe('Étape Toit — sur la carte', () => {
     // Le même message avec une vraie petite surface : rien n'est masqué, ni désactivé, la puce garde son chiffre.
     cleanup(); document.body.innerHTML = ''
     rendre({ action: { libelle: 'Poser les panneaux', onClick: vi.fn() } }, (hote) => {
-      const statut = document.createElement('p')
-      statut.id = 'rp9-status'
-      statut.textContent = 'Surface trop petite pour une rangée — élargissez le tracé.'
-      hote.appendChild(statut)
+      hote.appendChild(Object.assign(document.createElement('p'), { id: 'rp9-status', textContent: 'Surface trop petite pour une rangée — élargissez le tracé.' }))
       hote.querySelectorAll('[data-pan-stat]').forEach((n) => n.remove())
       hote.querySelector('#rp9-area-value').textContent = '~3 m²'
     })
     expect(within(pied).queryByTestId('cal-action-etape-suivante')).toBeNull()
     expect(within(surCarte).getByTestId('cal-sur-carte-resume')).toBeInTheDocument()
     expect($('rp9-status')).not.toHaveAttribute('data-contredit')
+    // Lot 70 — « Plat » choisi sans « Créer le toit » : aucun pan, l'action reste désactivée et le motif est dit à côté.
+    cleanup(); document.body.innerHTML = ''; rendre({ action: { libelle: 'Poser les panneaux', onClick: vi.fn() } }, (hote) => { hote.querySelector('#rp9-areas-list').innerHTML = '<li data-area-row="area-1">Pan 1 — — panneaux · à tracer</li>' })
+    expect(within(pied).getByTestId('cal-action-etape-suivante')).toBeDisabled(); expect(within(pied).getByText('Créez d’abord le toit')).toBeVisible()
   })
 
   it('T4-X7-018 — au doigt, l’aide du contour dit « Touchez deux fois », jamais « Double-cliquez »', () => {

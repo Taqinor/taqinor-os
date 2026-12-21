@@ -34,6 +34,8 @@ const auDoigt = () => typeof window !== 'undefined' && typeof window.matchMedia 
   && !!window.matchMedia('(pointer: coarse)')?.matches
 const astuceContour = () => `Glissez un coin pour le déplacer. ${auDoigt() ? 'Touchez deux fois' : 'Double-cliquez'} un bord pour ajouter un point.`
 const MOTIF_ECHELLE = 'Retracez d’abord le toit à la bonne échelle : le tracé actuel n’est pas utilisable.'
+/** Lot 70 — une forme choisie (« Plat ») sans « Créer le toit » ne pose aucun pan : l'étape Panneaux n'aurait rien où poser. */
+export const MOTIF_SANS_TOIT = 'Créez d’abord le toit'
 const ALERTE_ECHELLE = 'Le tracé semble à la mauvaise échelle : une surface si grande ne tient aucune rangée. Effacez-le et retracez le toit de près.'
 // ACAL1808 — le geste réel au doigt : un toucher pose un coin, toucher le premier coin ferme (le moteur de tracé, `apps/web`),
 // et l'ajout s'annule en retouchant « Ajouter un pan » (pas de touche Échap). Le frontend ne partage aucun module avec `apps/web` : une seule fonction ici.
@@ -575,6 +577,8 @@ export default function EtapeToit({
     statut?.setAttribute('data-contredit', '1')
     return () => statut?.removeAttribute('data-contredit')
   }, [horsEchelle])
+  // Lot 70 — aucun pan (forme choisie sans « Créer le toit », rien tracé) : l'action suivante est désactivée, le motif DIT à côté.
+  const motifPied = horsEchelle ? MOTIF_ECHELLE : (etat.sansToit ? MOTIF_SANS_TOIT : null)
   return (
     <div className="cal-etape-toit">
       <div className="cal-toit-bloc cal-toit-bloc-forme">
@@ -588,12 +592,12 @@ export default function EtapeToit({
         </SectionEtape>
       </div>
       <Obstacles obstacles={etat.obstacles} relire={relire} />
-      {horsEchelle && action && (
+      {motifPied && action && (
         <PiedEtape>
-          <BoutonOr plein fleche disabled title={MOTIF_ECHELLE} aria-describedby="cal-toit-motif-echelle" data-testid="cal-action-etape-suivante">
+          <BoutonOr plein fleche disabled title={motifPied} aria-describedby="cal-toit-motif-pied" data-testid="cal-action-etape-suivante">
             {action.libelle}
           </BoutonOr>
-          <span id="cal-toit-motif-echelle" className="sr-only">{MOTIF_ECHELLE}</span>
+          <span id="cal-toit-motif-pied" className={horsEchelle ? 'sr-only' : 'cal-pan-note'} data-zone="motif-pied">{motifPied}</span>
         </PiedEtape>
       )}
       <SurCarte>
