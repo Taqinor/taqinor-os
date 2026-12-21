@@ -116,6 +116,12 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
                                   quantite=Decimal('10'), prix_unitaire=Decimal('1500'))
         Devis.objects.filter(pk=self.devis.pk).update(statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'))
         self.devis.refresh_from_db()
+        # Critique lot 69, point 2 — la V2 ne naît que de l'aperçu CONFIRMÉ : le jeton est tenu pour à jour.
+        jeton = mock.patch('apps.calepinage.services.devis._exiger_apercu_a_jour')
+        jeton.start()
+        self.addCleanup(jeton.stop)
+
+    CONFIRME = {'apercu_confirme': True, 'jeton_apercu': 'jeton-de-l-apercu'}
 
     @staticmethod
     def _porter_a_14(devis, layout, user, designations=None):
@@ -133,8 +139,22 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
     def _mettre_a_jour(self, **patch):
         with mock.patch('apps.ventes.domain.resynchronisation.sync_devis_from_layout',
                         **(patch or {'side_effect': self._porter_a_14})) as sync:
-            reponse = self.api.post(url_sync(self.calepinage.pk), {}, format='json')
+            reponse = self.api.post(url_sync(self.calepinage.pk), self.CONFIRME, format='json')
         return reponse, sync
+
+    def test_envoye_sans_apercu_confirme_annonce_la_version_et_n_ecrit_rien(self):
+        """Critique lot 69, point 2 (D-ACAL-73) — sans l'aperçu confirmé, aucune V2 : un 409 l'annonce,
+        la V1 envoyée et le lien ne bougent pas. Mutant « V2 créée sans confirmation » ⇒ rouge."""
+        avant = self._instantane(self.devis.pk)
+        with mock.patch('apps.ventes.domain.resynchronisation.sync_devis_from_layout', side_effect=self._porter_a_14):
+            reponse = self.api.post(url_sync(self.calepinage.pk), {}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(reponse.data['code'], 'version_a_confirmer')
+        self.assertIn('créera la version 2', reponse.data['detail'])
+        self.assertEqual(self._instantane(self.devis.pk), avant)
+        self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.devis_id, self.devis.pk)
 
     def test_envoye_v1_inchangee_v2_brouillon_porte_la_mise_a_jour_et_le_calepinage_la_suit(self):
         from apps.ventes.utils import company_settings
@@ -262,7 +282,8 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
         devis_du_calepinage = self._instantane(self.devis.pk)
         with mock.patch('apps.ventes.domain.resynchronisation.sync_devis_from_layout',
                         side_effect=self._porter_a_14) as sync:
-            reponse = self.api.post(url_sync(self.calepinage.pk), {'devis': second.pk}, format='json')
+            reponse = self.api.post(url_sync(self.calepinage.pk), dict(self.CONFIRME, devis=second.pk),
+                                    format='json')
         self.assertEqual(reponse.status_code, 200, reponse.data)
         v1 = Devis.objects.get(pk=second.pk)
         v2 = v1.superseded_by
@@ -290,7 +311,8 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
         second, variante = self._envoye_porte_par_une_variante()
         with mock.patch('apps.ventes.domain.resynchronisation.sync_devis_from_layout',
                         side_effect=SyncLayoutError('Catalogue incomplet.')):
-            reponse = self.api.post(url_sync(self.calepinage.pk), {'devis': second.pk}, format='json')
+            reponse = self.api.post(url_sync(self.calepinage.pk), dict(self.CONFIRME, devis=second.pk),
+                                    format='json')
         self.assertEqual(reponse.status_code, 409, reponse.data)
         v1 = Devis.objects.get(pk=second.pk)
         self.assertTrue(v1.is_active)

@@ -1570,7 +1570,7 @@ def _refus_de_resynchro(calepinage, devis, refus):
 def resynchroniser_devis(calepinage, *, user=None,
                          derogation_electrique=None, devis_id=None,
                          surfaces_chiffrees=None, apercu_confirme=False, jeton_apercu=None,
-                         version_si_envoye=True):
+                         version_si_envoye=True, version_annoncee=False):
     """CAL25 — resynchronise le devis lié sur la conception COURANTE.
 
     Revue du 26/11 (D-ACAL-73) — ``apercu_confirme`` : vrai SEULEMENT quand le vendeur confirme la
@@ -1609,6 +1609,10 @@ def resynchroniser_devis(calepinage, *, user=None,
     faux pour l'écriture de la conception DEPUIS le devis dans Ventes (``sync-layout`` / ``layout``,
     ``ventes.domain.resynchronisation.ecrire_conception_du_devis``) : la décision du 21/12/2026 ne vise
     que « Mettre à jour le devis », ce chemin garde la correction sur place tracée (QJR557, ACAL41).
+
+    Critique lot 69, point 2 (D-ACAL-73 : on le dit AVANT de le faire) — la V+1 ne naît que d'un geste
+    qui l'a annoncée : l'aperçu confirmé (``apercu_confirme``) ou la publication de l'assistant, dont
+    l'aperçu annonce la version (``version_annoncee``). Sinon :func:`_envoye_sans_apercu`.
     """
     variante, layout = _avant_resynchro(calepinage, devis_id)
     # Passe-outre du directeur (vague 2) — la resynchro RÉELLE d'un devis figé est franchie à son entrée
@@ -1626,7 +1630,10 @@ def resynchroniser_devis(calepinage, *, user=None,
     designations = _designations_de(variante or calepinage, apercu_confirme=apercu_confirme)
     _exiger_apercu_a_jour(devis, layout, designations, apercu_confirme, jeton_apercu)
 
-    if version_si_envoye and cree_une_version(calepinage, variante, devis):
+    envoye = version_si_envoye and cree_une_version(calepinage, variante, devis)
+    if envoye and not (apercu_confirme or version_annoncee):
+        resultat = _envoye_sans_apercu(calepinage, variante, devis, layout, user, designations)
+    elif envoye:
         # Lot 69 (D-ACAL-73, fondateur 21/12/2026) — un devis ENVOYÉ ne bouge plus : la V+1 naît par la
         # révision de ventes, le calepinage y est re-lié, la mise à jour s'y applique. Une seule
         # transaction : un refus (ou rien à changer) défait la V+1 et le lien, la V1 reste active.
@@ -1650,6 +1657,29 @@ def resynchroniser_devis(calepinage, *, user=None,
     resultat['electrique'] = _consigner_et_servir(calepinage, garde,
                                                   user=user)
     return resultat
+
+
+CODE_VERSION_A_CONFIRMER = 'version_a_confirmer'
+
+
+def _envoye_sans_apercu(calepinage, variante, devis, layout, user, designations):
+    """Critique lot 69, point 2 — devis ENVOYÉ, geste sans aperçu confirmé : aucune version n'est créée.
+    La resynchronisation est jouée sur la V1 dans une transaction : rien à changer ⇒ la réponse d'avant
+    le lot (200, désignations retenues et dites) ; sinon tout est défait et un 409
+    ``version_a_confirmer`` annonce la version que l'aperçu confirmé créera."""
+    from django.db import transaction
+
+    with transaction.atomic():
+        resultat = _resynchroniser_sur(calepinage, variante, devis, layout, user, designations)
+        if resultat.get('inchange'):
+            return resultat
+        transaction.set_rollback(True)
+    annonce = annonce_de_version(devis, (getattr(devis, 'version', None) or 1) + 1, lit_les_devis(user),
+                                 'la mise à jour')
+    message = (f"{annonce['message']} Rien n'a été écrit : ouvrez l'aperçu de la mise à jour dans "
+               "l'atelier pour voir le changement et le confirmer.")
+    raise DevisRefuse(message, champ='devis', statut=409, donnees={
+        'detail': message, 'code': CODE_VERSION_A_CONFIRMER, 'version_annoncee': annonce})
 
 
 def cree_une_version(calepinage, variante, devis):
