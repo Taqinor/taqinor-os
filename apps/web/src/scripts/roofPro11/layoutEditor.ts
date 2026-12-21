@@ -138,6 +138,9 @@ export interface LayoutEditorDeps {
    *  disposition personnalisée (capture des centres → re-snap). C'est le `recalc()` de
    *  l'entrée. Optionnel : absent → le nudge d'azimut retombe sur `renderActive`. */
   recalcWithReenter?: () => void;
+  /** Lot 69 (reprise) — l'empreinte de la pose vivante du pan actif (`prefill.empreintePoseVivante`), prise à la fin du
+   *  rejeu d'une pose enregistrée. Optionnel : absent, le rejeu ne pose aucun marqueur (« Voir » capture alors la pose). */
+  empreintePoseVivante?: () => string | null;
   /** ACAL411 — appelé à chaque synchro des contrôles de sélection (la barre Pivoter/Aligner s'y recale). */
   onSelectionChange?: () => void;
 }
@@ -154,7 +157,7 @@ export interface LayoutEditor {
   occupiedCenters: () => { cx: number; cy: number }[];
   /** W79 — après un recalc (nouvelle lattice), re-entre la disposition personnalisée en
    *  re-snappant les centres fournis vers les cellules valides les plus proches. */
-  reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number]) => void;
+  reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], ramener?: boolean) => void; // Lot 69 (reprise, Q5)
   /** Lot 22 (reprise pose libre) — retire de l'éditeur un placement libre qui n'est pas celui du pan actif (à appeler
    *  dès que le pan actif change : « Voir », ajout, suppression d'un pan). */
   poseLibreAuPanActif: () => void;
@@ -1157,6 +1160,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   // CAL100 — corps extrait vers `layoutHistory.ts::photoAtelierDepuisCtx` (ACAL515).
   function snapshotWorkshop(): WorkshopSnapshot { return photoAtelierDepuisCtx(ctx); }
   function applyWorkshopSnapshot(s: WorkshopSnapshot) {
+    ctx.poseRejouee = null; // Lot 69 — Annuler / Rétablir change la pose
     if (Array.isArray(ctx.vertices)) ctx.vertices = s.vertices.map((v) => [v[0], v[1]]);
     if (Array.isArray(ctx.obstacles)) ctx.obstacles = s.obstacles.map((o) => ({ ...o }));
     // `ctx.areas` est `readonly` (référence stable, mutée EN PLACE partout ailleurs) —
@@ -1180,6 +1184,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  (via `ctx.pushWorkshopHistory`) juste avant de retirer/ajouter/déplacer un obstacle,
    *  éditer le tracé, ou changer la pose du pan actif. */
   function pushWorkshopHistory() {
+    ctx.poseRejouee = null; // Lot 69 — un geste va toucher l'atelier : « Voir » devra le réécrire
     workshopHistory.push(snapshotWorkshop());
     syncUndoRedoButtons(); // ACAL1403 — Annuler s'allume dès qu'un geste est à défaire
   }
@@ -1639,8 +1644,12 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  centre précédemment posé vers la cellule VIDE valide la plus proche (nearestEmptyCell) —
    *  les panneaux survivent (re-snappés, jamais effacés). Si un centre n'a plus de cellule
    *  valide proche (toit rétréci), le panneau est simplement perdu (honnête : moins de place).
-   *  Puis on re-rend panneaux/grille/note. No-op hors mode disposition ou sans plan. */
-  function reenterCustomLayout(prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number]) {
+   *  Puis on re-rend panneaux/grille/note. No-op hors mode disposition ou sans plan.
+   *  Lot 69 (reprise, Q5) — `ramener` : le recalcul n'est PAS un geste de pose (saisie de la facture, section appliquée
+   *  par le Rail) ; la pose est alors rejouée telle quelle, comme `hydrateLayout` (Lot 67 d7) : chaque case reprise loin
+   *  de son centre y est ramenée, au lieu de reposer une rangée 12 cm plus loin quand le pas entre rangées a bougé.
+   *  Seulement quand l'origine du plan n'a pas bougé (les centres sont alors dans le même repère). */
+  function reenterCustomLayout(prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], ramener = false) {
     poseLibreAuPanActif(); // lot 22 — ni panneaux ni géométrie figée d'un pan quitté
     if (!ctx.layoutPlan || (!ctx.layoutMode && !freeActive())) return;
     // PV30 + ACAL2032 — en placement LIBRE, chaque panneau qui tient encore (contour, obstacles, module) garde sa place
@@ -1662,7 +1671,11 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!st) return;
     st.occupied.clear();
     // CAL106 — re-snap en masse INDEXÉ (équivalence stricte testée).
-    for (const idx of resnapEnMasse(st.cells, prevCenters)) st.occupied.add(idx);
+    const reposes = resnapEnMasse(st.cells, prevCenters);
+    const origine = ctx.layoutPlan.pack?.origin;
+    const memeOrigine = !!origineAvant && !!origine && origineAvant[0] === origine[0] && origineAvant[1] === origine[1];
+    if (ramener && memeOrigine) ctx.layoutPlan = ramenerAuxCentres(ctx.layoutPlan, st.cells, prevCenters, reposes); // Lot 69 (reprise, Q5)
+    for (const idx of reposes) st.occupied.add(idx);
     ctx.layoutSel = null;
     if (layoutNoteEl) {
       layoutNoteEl.textContent = `Disposition personnalisée conservée — ${occupiedCount(st)} panneaux re-positionnés après la modification.`;
@@ -1763,6 +1776,17 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  `panels: []` → le pan se rouvre VIDE (0 case occupée, gardée par `hydrated`), jamais avec l'occupation par
    *  défaut du gagnant ; l'écart à la cible est dit, jamais appliqué. Sans tableau `panels` : rien n'est rejoué. */
   function rejouerPoseEnregistree(
+    geo: { panels?: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[]; origin?: readonly [number, number]; mode?: string } | null | undefined,
+    nouveauDocument = false,
+  ): boolean {
+    ctx.poseRejouee = null;
+    const rejouee = rejouerPoseEnregistreeBrut(geo, nouveauDocument);
+    // Lot 69 (reprise) — SEUL endroit où le marqueur se pose : la pose affichée est celle du document, son empreinte est
+    // prise maintenant ; tout chemin qui peut changer des panneaux la remet à null (roof-tool, atelier).
+    ctx.poseRejouee = rejouee ? (deps.empreintePoseVivante?.() ?? null) : null;
+    return rejouee;
+  }
+  function rejouerPoseEnregistreeBrut(
     geo: { panels?: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[]; origin?: readonly [number, number]; mode?: string } | null | undefined,
     nouveauDocument = false,
   ): boolean {

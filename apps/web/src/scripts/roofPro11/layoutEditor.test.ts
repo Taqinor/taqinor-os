@@ -364,6 +364,46 @@ describe('Lot 22 (reprise pose libre) — le placement libre appartient à son p
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// Lot 69 (reprise, Q5) — un recalcul qui n'est pas un geste de pose (facture, section du Rail) pendant que l'éditeur
+// est ouvert ne déplace plus une rangée : la lattice re-pavée a un pas de 1,0 m, la pose en cours tient ses rangées à
+// 0 et 1,12 m. Re-snap seul : la seconde rangée tombe à 1,0 (écart 0,12). Avec `ramener` : elle reste à 1,12.
+// ═══════════════════════════════════════════════════════════════════════════════
+describe('Lot 69 (reprise, Q5) — re-entrer la pose sans geste ne la déplace pas', () => {
+  const douze = Array.from({ length: 12 }, (_, i) => ({ cx: (i % 4) * 1.2, cy: Math.floor(i / 4) * 1.0 }));
+  const enCours = [0, 1.12].flatMap((cy) => [0, 1.2, 2.4, 3.6].map((cx) => ({ cx, cy })));
+  function reentrer(ramener: boolean, origineAvant: readonly [number, number]) {
+    const { map } = makeMap();
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = douze.map((c) => ({ ...c }));
+    const ctx = makeFreeCtx(plan, []) as unknown as Ctx & Record<string, unknown>;
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutMode: true, layoutState: null, activeAreaId: 'A' });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    editor.reenterCustomLayout(enCours, origineAvant, ramener);
+    const rangees = [...new Set(editor.occupiedCenters().map((c) => Math.round(c.cy * 100) / 100))].sort((x, y) => x - y);
+    return { rangees, n: editor.occupiedCenters().length, plan: ctx.layoutPlan as LayoutPlan };
+  }
+
+  it('re-snap seul (geste de pose) : la seconde rangée glisse de 12 cm — le défaut que `ramener` corrige', () => {
+    const r = reentrer(false, [-7.6, 33.5]);
+    expect(r.n).toBe(8);
+    expect(r.rangees).toEqual([0, 1]);
+    expect(Math.abs(1.12 - r.rangees[1])).toBeCloseTo(0.12, 6);
+  });
+
+  it('recalcul sans geste (`ramener`) : les rangées restent à 0 et 1,12, dans la lattice ET dans la grille du plan', () => {
+    const r = reentrer(true, [-7.6, 33.5]);
+    expect(r.n).toBe(8);
+    expect(r.rangees).toEqual([0, 1.12]);
+    expect(r.plan.grid.panels.filter((p) => Math.abs(p.cy - 1.12) < 1e-9)).toHaveLength(4);
+  });
+
+  it('origine du plan changée : rien n\'est ramené (les centres ne sont plus dans le même repère)', () => {
+    const r = reentrer(true, [-7.7, 33.6]);
+    expect(r.rangees).toEqual([0, 1]);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // R74-O3 — « N panneaux reposés à l'identique » dit la pose RELUE : la phrase se tait dès
 // que la pose courante n'est plus celle-là (cible changée, re-pavage, pose disparue), au
 // lieu de rester affichée sur un plan qui montre autre chose.
@@ -454,6 +494,29 @@ describe('ACAL1330 — une pose enregistrée vide se rejoue vide', () => {
     const { editor, ctx } = monterVide();
     expect(editor.rejouerPoseEnregistree({ panels: [{ cx: 0, cy: 0 }, { cx: -3, cy: 0 }], origin: [-7.6, 33.5] })).toBe(true);
     expect(occupiedCount(ctx.layoutState!)).toBe(2);
+  });
+
+  it('Lot 69 (reprise) : seul le rejeu pose le marqueur « pose rejouée » ; un geste de l’atelier, Annuler, ou rien de rejoué le retirent', () => {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutState: null, layoutOptimalCount: 5 });
+    let empreintesPrises = 0;
+    const editor = createLayoutEditor(ctx, { ...makeDeps(map), empreintePoseVivante: () => `pose-${++empreintesPrises}` });
+    expect(ctx.poseRejouee ?? null).toBeNull();
+    expect(editor.rejouerPoseEnregistree({ panels: [{ cx: 0, cy: 0 }, { cx: -3, cy: 0 }], origin: [-7.6, 33.5] })).toBe(true);
+    expect(ctx.poseRejouee).toBe('pose-1'); // l'empreinte est prise APRÈS le rejeu
+    ctx.pushWorkshopHistory?.(); // un geste va toucher la pose
+    expect(ctx.poseRejouee).toBeNull();
+    expect(editor.rejouerPoseEnregistree({ panels: [{ cx: 0, cy: 0 }], origin: [-7.6, 33.5] })).toBe(true);
+    expect(ctx.poseRejouee).toBe('pose-2');
+    editor.undo(); // Annuler restaure une autre pose
+    expect(ctx.poseRejouee).toBeNull();
+    ctx.poseRejouee = 'reste';
+    expect(editor.rejouerPoseEnregistree(undefined)).toBe(false); // rien de rejoué : rien n'est « intact »
+    expect(ctx.poseRejouee).toBeNull();
   });
 });
 

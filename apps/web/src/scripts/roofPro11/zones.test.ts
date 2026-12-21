@@ -42,7 +42,7 @@ import {
   ajoutDePanEnCours, monterToitGriseSousTrace, toitExistantGeoJSON, // ACAL1329
   type ExclusionZone,
 } from './zones';
-import { deserializeLayout, hydrateFromDevis, serializeLayout, selectionSansChangement, type SerializedLayout } from './prefill';
+import { deserializeLayout, empreintePoseVivante, geometrieZoneActive, hydrateFromDevis, poseVivanteIntacte, serializeLayout, selectionSansChangement, type SerializedLayout } from './prefill';
 import { heriterDuPanDecoupe } from './tailleAuto'; // ACAL1707
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1707
 import { confirmerPenteDuPan, decouperContour, idsDeLaDecoupe, monterFormesToit, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
@@ -2184,6 +2184,110 @@ describe('ACAL1916 — choisir un pan ne marque pas le document modifié', () =>
   it('un pan sans pose enregistrée n’est jamais « inchangé »', () => {
     const a = { ...pan(), geometrieEnregistree: undefined };
     expect(selectionSansChangement(a as never, vif(a as never), null)).toBe(false);
+  });
+  // Lot 69 (reprise) — le 4e argument dit « la pose vivante est ENCORE EXACTEMENT celle rejouée depuis le document » (vrai
+  // seulement à la fin du rejeu, empreinte égale) ; absent ou faux : la comparaison complète, la pose est capturée.
+  const repavee = { count: 6, panels: [{ cx: 5, cy: 7, n: 112 }, { cx: 6, cy: 7, n: 113 }] };
+  it('Lot 69 : pose rejouée intacte ⇒ les panneaux re-dérivés ne comptent pas ; dans le doute, on capture', () => {
+    const a = pan();
+    expect(selectionSansChangement(a as never, vif(a), repavee as never)).toBe(false); // sans le signal : l'ancien comportement strict
+    expect(selectionSansChangement(a as never, vif(a), repavee as never, undefined)).toBe(false);
+    expect(selectionSansChangement(a as never, vif(a), repavee as never, false)).toBe(false); // pose touchée ou inconnue : on capture
+    expect(selectionSansChangement(a as never, vif(a), repavee as never, true)).toBe(true); // encore la pose rejouée : le document reste
+  });
+  it('Lot 69 : le besoin automatique re-dérivé au chargement ne force pas une réécriture, un besoin figé qui change oui', () => {
+    const a = pan();
+    expect(selectionSansChangement(a as never, { ...vif(a), neededPanels: 9 }, repavee as never, true)).toBe(true); // auto des deux côtés : se re-dérive
+    const fige = { ...a, neededAuto: false };
+    expect(selectionSansChangement(fige as never, { ...vif(fige as never), neededPanels: 9 }, repavee as never, true)).toBe(false);
+  });
+  it('Lot 69 : une entrée du pan qui change (pente, obstacle, modèle choisi, sens) reste capturée même pose intacte', () => {
+    const a = pan();
+    expect(selectionSansChangement(a as never, { ...vif(a), pitchDeg: 22 }, repavee as never, true)).toBe(false);
+    expect(selectionSansChangement(a as never, { ...vif(a), obstacles: [{ id: 'o' }] as never }, repavee as never, true)).toBe(false);
+    expect(selectionSansChangement(a as never, vif(a), { ...repavee, azimuthDeg: 90 } as never, true)).toBe(false);
+    const choisi = { ...a, geometrieEnregistree: { ...a.geometrieEnregistree, moduleId: 'A' } };
+    expect(selectionSansChangement(choisi as never, vif(choisi as never), { ...repavee, moduleId: 'B' } as never, true)).toBe(false);
+    expect(selectionSansChangement(choisi as never, vif(choisi as never), { ...repavee, moduleId: 'A' } as never, true)).toBe(true);
+  });
+});
+
+describe('Lot 69 (reprise) — « Voir » capture toute pose changée depuis le rejeu, et ne réécrit pas une pose intacte', () => {
+  // Le pan actif est rejoué depuis le document (fin de `rejouerPoseEnregistree` : le marqueur = l'empreinte de la pose vivante),
+  // puis un geste change ses panneaux, puis « Voir » un autre pan (`selectionSansChangement` + `poseVivanteIntacte`, la décision de `selectArea`), puis
+  // « Enregistrer » (`serializeLayout`). Le geste est appliqué SANS remettre le marqueur à null : le pire cas, celui d'un chemin
+  // de re-pavage oublié ; l'empreinte suffit alors à capturer. Le cas « marqueur remis à null » (goulot passé) est vérifié aussi.
+  type Cellule = { cx: number; cy: number };
+  const grille = (n: number, pasX = 1.2, pasY = 2.2, dx = 0, dy = 0): Cellule[] =>
+    Array.from({ length: n }, (_, i) => ({ cx: (i % 4) * pasX - 2 + dx, cy: Math.floor(i / 4) * pasY - 2 + dy }));
+  type Plan = { pack: { origin: LngLat; ringENU: number[][]; azimuthDeg: number }; grid: { rowWidthM: number; footprintPerPanelM2: number; slopeLenM: number; kwc: number; panels: Cellule[] }; tiltDeg: number; family: 'south' | 'eastwest'; flush: boolean };
+  const plan = (cells: Cellule[], autre: Partial<Plan> = {}): Plan => ({
+    pack: { origin: [-7.6, 33.5], ringENU: [[-6, -6], [6, -6], [6, 6], [-6, 6]], azimuthDeg: 180 },
+    grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, kwc: cells.length * 0.71, panels: cells },
+    tiltDeg: 10, family: 'south', flush: false, ...autre,
+  });
+  function atelierRejoue() {
+    const z1 = panDeTest('area-1', { vertices: rectRing(9, 12), roofType: 'flat', pitchDeg: 0, neededPanels: 8, neededAuto: true });
+    const z2 = panDeTest('area-2', { vertices: rectRing(9, 12, -7.59, 33.5), roofType: 'flat', pitchDeg: 0 });
+    const areas: AreaRecord[] = [z1, z2];
+    const ctx = { ...ctxDeBase(areas, 'area-1'), closed: true } as unknown as Ctx & { poseRejouee?: string | null };
+    const poser = (p: Plan, n: number) => Object.assign(ctx, { layoutPlan: p, layoutOptimalCount: n, layoutState: createLayoutState(p.grid.panels, n) });
+    poser(plan(grille(12)), 8);
+    z1.geometrieEnregistree = geometrieZoneActive(ctx)!; // le document : la pose du pan 1 telle qu'enregistrée
+    const document = JSON.parse(JSON.stringify(serializeLayout(ctx))) as SerializedLayout;
+    ctx.poseRejouee = empreintePoseVivante(geometrieZoneActive(ctx)); // fin du rejeu : SEUL endroit où le marqueur se pose
+    const voir = () => {
+      const geoVive = geometrieZoneActive(ctx); // ce que lit selectArea (roof-tool-pro11.ts)
+      const vif = { vertices: ctx.vertices, obstacles: ctx.obstacles, roofType: ctx.roofType, pitchDeg: ctx.pitchDeg, facingAzimuthDeg: ctx.facingAzimuthDeg, facingManual: ctx.facingManual, neededPanels: ctx.neededPanels, neededAuto: ctx.neededAuto };
+      const garde = selectionSansChangement(z1, vif, geoVive, poseVivanteIntacte(ctx, geoVive));
+      if (!garde) z1.geometrieEnregistree = geometrieZoneActive(ctx)!; // capturerGeometrieActive
+      ctx.activeAreaId = 'area-2';
+      return { garde, enregistre: serializeLayout(ctx) };
+    };
+    return { ctx, poser, document, voir };
+  }
+  const geometrieDuPan1 = (doc: SerializedLayout) => doc.zones.find((z) => z.id === 'area-1')?.geometry;
+
+  it('aucun geste : « Voir » garde le document, « Enregistrer » le réécrit à l’identique', () => {
+    const { document, voir } = atelierRejoue();
+    const { garde, enregistre } = voir();
+    expect(garde).toBe(true);
+    expect(geometrieDuPan1(enregistre)).toEqual(geometrieDuPan1(document));
+  });
+
+  // Chaque geste, par ce qu'il change dans la pose du pan (`recalc` / `renderActive` / `applyOptimum` / `renderMatrixRow`
+  // ré-écrivent le plan du pan ; châssis, coupures et portée passent par `deps.recalc`, le `recalc` de l'atelier).
+  const gestes: Array<[string, (p: (pl: Plan, n: number) => void) => void]> = [
+    ['sens portrait → paysage (basculerSensDePose)', (p) => p(plan(grille(3, 2.2, 1.2)), 3)],
+    ['famille Est-Ouest', (p) => p(plan(grille(12), { family: 'eastwest' }), 8)],
+    ['marge (moins de place : 4 → 2 rangées utiles)', (p) => p(plan(grille(4)), 2)],
+    ['« Réinitialiser » (optimum relancé)', (p) => p(plan(grille(12)), 12)],
+    ['optimum de la matrice (applyMatrixOptimum)', (p) => p(plan(grille(12), { tiltDeg: 15, pack: { origin: [-7.6, 33.5], ringENU: [[-6, -6], [6, -6], [6, 6], [-6, 6]], azimuthDeg: 170 } }), 8)],
+    ['retraits de rive', (p) => p(plan(grille(8, 1.2, 2.2, 0.3, 0.3)), 8)],
+    ['débord', (p) => p(plan(grille(12, 1.2, 2.2, 0, 0.5)), 8)],
+    ['châssis (pavage par châssis)', (p) => p(plan(grille(12, 1.3)), 8)],
+    ['coupures du pavage', (p) => p(plan(grille(12).filter((_, i) => i % 4 !== 2)), 8)],
+    ['portée entre pieds', (p) => p(plan(grille(12, 1.2, 2.5)), 8)],
+  ];
+  for (const [nom, geste] of gestes) {
+    it(`${nom} : la pose changée est capturée au « Voir » suivant et présente dans le document`, () => {
+      for (const goulotPasse of [false, true]) {
+        const { ctx, poser, document, voir } = atelierRejoue();
+        geste(poser);
+        if (goulotPasse) ctx.poseRejouee = null; // ce que font recalc / renderActive / applyOptimum / l'écriture du plan
+        const attendue = geometrieZoneActive(ctx)!;
+        const { garde, enregistre } = voir();
+        expect(garde).toBe(false);
+        expect(geometrieDuPan1(enregistre)).toEqual(attendue);
+        expect(geometrieDuPan1(enregistre)).not.toEqual(geometrieDuPan1(document));
+      }
+    });
+  }
+
+  it('la table d’ombrage ou l’accès solaire (hors pose) ne font pas croire à un changement de pose', () => {
+    const geo = { count: 1, panels: [{ cx: 0, cy: 0 }] } as never;
+    expect(empreintePoseVivante({ ...(geo as object), solarAccess: { x: 1 } } as never)).toBe(empreintePoseVivante(geo));
+    expect(empreintePoseVivante(null)).toBeNull();
   });
 });
 
