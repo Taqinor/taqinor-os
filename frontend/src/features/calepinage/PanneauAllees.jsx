@@ -6,6 +6,7 @@ import { PRESET_FM_DS_1_15, suggestionAlleeGratuite } from './PanneauAllees.help
 // Lot 22 (reprise 74ec38028) — un champ `type="number"` laisse le NAVIGATEUR lire la frappe : un Chrome en anglais
 // avale la virgule (« 0,9 » perdu, sans un mot). Texte à clavier décimal : virgule ET point décimaux (`lireSaisieDecimale`).
 import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
+import { formatKwc } from '../../lib/format'
 
 /* ============================================================================
    CAL70 — DÉCLARER LES ALLÉES ET PASSAGES DE MAINTENANCE DANS L'ATELIER.
@@ -444,7 +445,7 @@ export default function PanneauAllees({
           <p className="mt-1 text-xs text-muted-foreground">
             Élargir l’allée jusqu’à {valeur(suggestion.alleeM, ' m')} ne fait
             perdre aucun module ({valeur(suggestion.gainModules)} module(s) de
-            marge{suggestion.gainKwc ? `, ${suggestion.gainKwc} kWc` : ''}
+            marge{suggestion.gainKwc ? `, ${formatKwc(suggestion.gainKwc)}` : ''}
             {suggestion.confiance ? ` — confiance ${suggestion.confiance}` : ''}).
           </p>
           {!lectureSeule && (
