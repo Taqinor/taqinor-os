@@ -60,6 +60,8 @@ __all__ = [
     'CALQUE_PROVENANCE',
     # ACAL1721
     'CALQUE_NUMEROS', '_modules_numerotes', 'affectation_pour_dxf',
+    # Lot 69
+    'CALQUE_PROVISOIRE',
 ]
 
 CALQUE_TOITURE = 'TOITURE'
@@ -99,13 +101,19 @@ HAUTEUR_REPERE_CHAINE_M = 0.2
 CALQUE_PROVENANCE = 'PROVENANCE'
 COULEUR_CALQUE_PROVENANCE = 8
 
+#: Lot 69 — le calque de la mention « provisoire » (conception en recalcul),
+#: IMPRIMABLE (1 = rouge), déclaré SEULEMENT quand la mention est passée.
+CALQUE_PROVISOIRE = 'PROVISOIRE'
+COULEUR_CALQUE_PROVISOIRE = 1
+
 
 def _sommets(points):
     """L'ensemble des sommets arrondis au dixième de millimètre (m)."""
     return frozenset((round(x, 4), round(y, 4)) for x, y in points)
 
 
-def _document_dxf(geometrie, *, chaines=None, provenance=None, modules=None):
+def _document_dxf(geometrie, *, chaines=None, provenance=None, modules=None,
+                  mention=None):
     """``geometrie_de_planche(...)`` -> un document ``ezdxf`` prêt à écrire.
 
     L'import d'``ezdxf`` est FONCTION-LOCAL : la bibliothèque n'a aucune raison
@@ -124,6 +132,10 @@ def _document_dxf(geometrie, *, chaines=None, provenance=None, modules=None):
     ACAL1721 — ``modules`` (``[{module, pan, numero, chaine, centre, coins}]``,
     voir ``_modules_numerotes``) ajoute le calque ``NUMEROS`` : un bloc
     ``MODULE_POSE`` par module, attributs ``PAN``, ``N``, ``CHAINE``.
+
+    Lot 69 — ``mention`` (un texte, ex. « Provisoire — conception en
+    recalcul ») ajoute le calque ``PROVISOIRE``, imprimable, au-dessus du
+    dessin. ``None`` (le défaut) : aucun calque de plus.
     """
     import ezdxf
     from ezdxf import units
@@ -195,7 +207,25 @@ def _document_dxf(geometrie, *, chaines=None, provenance=None, modules=None):
     if provenance is not None:
         _calque_provenance(document, espace, provenance,
                            geometrie.get('etendue'))
+    if mention:
+        _calque_provisoire(document, espace, mention, geometrie.get('etendue'))
     return document
+
+
+def _calque_provisoire(document, espace, mention, etendue):
+    """Lot 69 — la mention, en un bloc de texte au-dessus du dessin, sur un
+    calque IMPRIMÉ : le tirage dit lui aussi que le plan est provisoire."""
+    document.layers.add(name=CALQUE_PROVISOIRE,
+                        color=COULEUR_CALQUE_PROVISOIRE)
+    if etendue:
+        x0, y0, x1, y1 = etendue
+        decalage = max((x1 - x0), (y1 - y0)) * 0.04 + 0.5
+        position = (x0, y1 + decalage)
+    else:
+        position = (0.0, 0.0)
+    espace.add_mtext(mention, dxfattribs={
+        'layer': CALQUE_PROVISOIRE, 'char_height': HAUTEUR_TEXTE_M * 2,
+    }).set_location(position)
 
 
 #: ACAL260 — le calque des SURFACES DE POSE (champ au sol, ombrière…), posé
@@ -447,17 +477,19 @@ def _consignes_de_positions(document, espace, geometrie):
                          dxfattribs=attributs).set_location((gauche, haut))
 
 
-def octets_dxf(geometrie, *, chaines=None, provenance=None, modules=None):
+def octets_dxf(geometrie, *, chaines=None, provenance=None, modules=None,
+               mention=None):
     """Le DXF en OCTETS (utf-8) — aucun fichier n'est écrit sur le disque.
 
     ``chaines`` : voir ``document_dxf`` (CALX310, calque ``CHAINES``) ;
-    ``provenance`` : voir ``document_dxf`` (CALX314, calque ``PROVENANCE``).
+    ``provenance`` : voir ``document_dxf`` (CALX314, calque ``PROVENANCE``) ;
+    ``mention`` : voir ``document_dxf`` (lot 69, calque ``PROVISOIRE``).
     """
     import io
 
     tampon = io.StringIO()
     _document_dxf(geometrie, chaines=chaines, provenance=provenance,
-                  modules=modules).write(tampon)
+                  modules=modules, mention=mention).write(tampon)
     return tampon.getvalue().encode('utf-8')
 
 
@@ -525,13 +557,17 @@ def exporter_dxf(calepinage, *, affectation=None):
     ``provenance_document.lignes_de_provenance``. ACAL1721 — le calque
     ``NUMEROS`` porte, par module, son numéro, son pan et sa chaîne
     (``affectation`` : la table publiée, ``None`` = aucune chaîne connue).
+    Lot 69 — tant que la conception est en recalcul (la seule source,
+    ``equipements.conception_en_recalcul``), le calque ``PROVISOIRE`` le dit.
     """
+    from .equipements import MENTION_EN_RECALCUL, conception_en_recalcul
     from .provenance_document import lignes_de_provenance
 
     geometrie, modules = _geometrie_et_modules(calepinage, affectation)
     return octets_dxf(
         geometrie, provenance=lignes_de_provenance(calepinage),
-        modules=modules)
+        modules=modules,
+        mention=MENTION_EN_RECALCUL if conception_en_recalcul(calepinage) else None)
 
 
 def _geometrie_et_modules(calepinage, affectation):

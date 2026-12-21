@@ -423,23 +423,33 @@ def options_de_la_conception(options, calepinage, donnees, document=None):
     return options
 
 
-def conception_en_recalcul(calepinage):
-    """L66R-G1-02 (lot 67) — vrai quand la conception COURANTE du porteur est PÉRIMÉE (sa pose a changé,
-    ``selectors_conception._perimee``) ET que sa relance est en file ou en cours
-    (``layout.jeton_de_la_relance_du_moteur``) : l'onduleur et les chaînes qu'elle donne vont changer
-    sans geste. Une version à jour, ou périmée sans relance vivante, n'est jamais « en recalcul » ; une pose
-    dont l'onduleur ET le module sont désignés non plus (ses chaînes ne lisent pas la conception)."""
-    from .devis_retenu import conception_du_calepinage
-    from .electrique import entree_stockee
+#: Lot 69 — la mention des sorties tirées pendant que la conception est en recalcul (plan de câblage,
+#: schéma unifilaire, DXF) : la même phrase partout, lue ici.
+MENTION_EN_RECALCUL = 'Provisoire — conception en recalcul'
+
+
+def conception_en_recalcul(calepinage, conception=None):
+    """L66R-G1-02 (lot 67), seule source depuis le lot 69 — vrai quand la conception COURANTE du porteur
+    est PÉRIMÉE (sa pose a changé, ``selectors_conception._perimee``) ET que sa relance est en file ou en
+    cours (``layout.jeton_de_la_relance_du_moteur``) : l'onduleur et les chaînes qu'elle donne vont changer
+    sans geste. Une version à jour, ou périmée sans relance vivante, n'est jamais « en recalcul ».
+
+    ``conception`` : la conception déjà lue par l'appelant (``devis_retenu.bloc_conception``) ; ``None`` la
+    lit (``devis_retenu.conception_du_calepinage``, mémorisée sur l'instance). La relance est lue d'abord :
+    sans relance vivante, la conception n'est pas lue du tout (aucun premier calcul mis en file par une
+    sortie). Lot 69 — un onduleur ET un module désignés ne font plus exception : la réponse prudente
+    (« en recalcul ») l'emporte, comme dans ``GET resultat/`` depuis le lot 67."""
+    if calepinage is None or not getattr(calepinage, 'company_id', None):
+        return False
     from .layout import jeton_de_la_relance_du_moteur
 
-    if calepinage is not None and all(entree_stockee(calepinage).get(cle) not in (None, '')
-                                      for cle in ('onduleur_produit', 'module_produit')):
+    if jeton_de_la_relance_du_moteur(calepinage) is None:
         return False
-    conception = conception_du_calepinage(calepinage) if calepinage is not None else None
-    if not (conception or {}).get('perimee'):
-        return False
-    return jeton_de_la_relance_du_moteur(calepinage) is not None
+    if conception is None:
+        from .devis_retenu import conception_du_calepinage
+
+        conception = conception_du_calepinage(calepinage)
+    return bool((conception or {}).get('perimee'))
 
 
 def autre_famille_d_onduleur(nom):

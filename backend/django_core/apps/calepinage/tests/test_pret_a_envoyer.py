@@ -240,6 +240,19 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(verdict['valeur_texte'], 'À compléter')
         self.assertEqual(len(controles), 9)  # R5C-N3 : + courant_entree
 
+    def test_materiel_designe_dit_la_conception_en_recalcul(self):
+        """Lot 69 — « Matériel électrique désigné » lit la même source que le
+        badge « en recalcul » (``equipements.conception_en_recalcul``) : une
+        information, jamais un point à régler ; sinon « Désigné »."""
+        self.assertEqual(
+            self._controles(materiel={'absents': ()})['materiel_designe']['etat'], 'ok')
+        with mock.patch('apps.calepinage.services.equipements.conception_en_recalcul',
+                        return_value=True):
+            controles = self._controles(materiel={'absents': ()})
+        materiel = controles['materiel_designe']
+        self.assertEqual(materiel['etat'], 'info')
+        self.assertEqual(materiel['valeur_texte'], 'Désigné, conception en recalcul')
+
     def test_acal858_deux_orientations_sur_une_entree_a_regler(self):
         """C4 — un motif POLYSTRING (ou pans partageant une entrée) ⇒ « Une seule
         orientation par entrée » à régler, jamais ok ; le libellé est la cause."""

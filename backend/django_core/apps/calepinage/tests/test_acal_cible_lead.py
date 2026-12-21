@@ -16,6 +16,8 @@ Run :
 """
 from decimal import Decimal
 
+from django.test import SimpleTestCase
+
 from apps.calepinage.models import Calepinage
 from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
@@ -584,3 +586,22 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         self.assertEqual((lu['panneaux'], lu['source'], lu['devis_agricole']),
                          (7, 'devis', {'id': None, 'reference': None}))
         self.assertNotIn('DEV-202611-1268', str(reponse.data['cible']))
+
+
+class OptionRetenueTest(SimpleTestCase):
+    """Lot 69 — la seule lecture de l'option retenue : l'option et SES valeurs, jamais celles d'une autre."""
+
+    def test_l_option_et_ses_valeurs(self):
+        from apps.calepinage.services.devis_retenu import option_retenue
+
+        conception = {'option_retenue': 'avec',
+                      'valeurs': {'sans': {'nb_panneaux': {'valeur': 10}},
+                                  'avec': {'nb_panneaux': {'valeur': 14}}}}
+        self.assertEqual(option_retenue(conception), ('avec', {'nb_panneaux': {'valeur': 14}}))
+
+    def test_sans_conception_ni_valeurs_rien_d_invente(self):
+        from apps.calepinage.services.devis_retenu import option_retenue
+
+        self.assertEqual(option_retenue(None), (None, {}))
+        self.assertEqual(option_retenue({'option_retenue': 'sans', 'valeurs': None}), ('sans', {}))
+        self.assertEqual(option_retenue({'option_retenue': 'avec', 'valeurs': {'sans': {'x': 1}}}), ('avec', {}))
