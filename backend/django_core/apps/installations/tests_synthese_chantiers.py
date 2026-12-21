@@ -332,6 +332,34 @@ class SyntheseChantiersTests(TestCase):
         terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
         self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
+    def test_manque_dit_sans_droit_de_commander_avec_le_conflit(self):
+        """Lot 2, cohérence 4 — Riad Fassi (2 articles manquent, Équipe Hamza
+        prise ailleurs le même jour) n'était pas dans « À régler maintenant »
+        pour qui n'a pas ``achats_commander`` : la ligne est dite, sans
+        bouton, et le conflit d'équipe (règle du planning) est dans le détail."""
+        from types import SimpleNamespace as NS
+
+        from apps.installations import synthese_chantiers as sc
+        fassi = NS(pk=81, reference='CH-FASSI', client=None, site_ville='Fès',
+                   statut=Installation.Statut.PLANIFIE)
+        jour_pose = self.jour + timedelta(days=2)
+        hamza = NS(nom='Équipe Hamza')
+        poses = [NS(installation_id=pk, equipe_ref_id=7, equipe_ref=hamza,
+                    type_intervention='pose', date_prevue=jour_pose) for pk in (81, 90)]
+        donnees = {'retards': [], '_manquants': [fassi]}
+        for peut in (False, True):
+            lignes = sc._a_regler(donnees, [fassi], {81: {'manques': 2}}, peut, self.jour, poses)
+            self.assertEqual(len(lignes), 1)
+            self.assertEqual(lignes[0]['genre'], 'manque')
+            self.assertEqual(lignes[0]['detail'],
+                             "2 articles manquent, et l'Équipe Hamza est déjà prise "
+                             f"{sc._JOURS[jour_pose.weekday()].lower()}.")
+            self.assertEqual(lignes[0]['geste'], 'commander_manques' if peut else None)
+            self.assertEqual(bool(lignes[0]['bouton']), peut)
+        # Une seule pose de l'équipe ce jour-là : pas de conflit inventé.
+        seule = sc._a_regler(donnees, [fassi], {81: {'manques': 1}}, False, self.jour, poses[:1])
+        self.assertEqual(seule[0]['detail'], '1 article manque.')
+
     def test_carte_terrain_memes_chiffres_que_ma_journee(self):
         """Lot 2, cohérence 5 — la carte « sur le terrain » servait
         ``checklist``/``photos``/``series`` à ``null`` quand « Ma journée »

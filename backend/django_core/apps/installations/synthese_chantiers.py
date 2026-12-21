@@ -223,7 +223,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
 
     detail = _equipes_sorties(interventions, du_jour, company, user)
     sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
-    a_regler = _a_regler(donnees, actifs, materiel, peut_commander, jour)
+    a_regler = _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions)
     terrain, sur_le_terrain_ids = _sur_le_terrain(company, du_jour)
     jours = _sept_jours(interventions, sur_le_terrain_ids)
     return {
@@ -268,10 +268,40 @@ def _equipes_sorties(interventions, du_jour, company, user):
     return detail
 
 
-def _a_regler(donnees, actifs, materiel, peut_commander, jour):
-    """Retards, manques de matériel et réceptions à fixer."""
+def _poses_par_equipe(interventions):
+    """``{(jour, equipe_id): {installation_id}}`` des poses avec équipe : une
+    équipe prise par deux chantiers DISTINCTS le même jour est en conflit, la
+    règle des conflits du planning (``planning_semaine``)."""
+    pris = {}
+    for i in interventions:
+        if i.equipe_ref_id and i.type_intervention == 'pose':
+            pris.setdefault((i.date_prevue, i.equipe_ref_id), set()).add(i.installation_id)
+    return pris
+
+
+def _conflit_d_equipe(chantier_id, interventions, pris, jour):
+    """`` et l'équipe X est déjà prise lundi`` pour la première pose du
+    chantier dont l'équipe a un autre chantier ce jour-là ; ``''`` sinon."""
+    for i in interventions:
+        if (i.installation_id == chantier_id and i.equipe_ref_id and i.type_intervention == 'pose'
+                and len(pris.get((i.date_prevue, i.equipe_ref_id), ())) > 1):
+            nom = i.equipe_ref.nom
+            qui = f"l'{nom}" if nom.lower().startswith(('équipe', 'equipe')) else f"l'équipe {nom}"
+            quand = "aujourd'hui" if i.date_prevue == jour else _JOURS[i.date_prevue.weekday()].lower()
+            return f', et {qui} est déjà prise {quand}'
+    return ''
+
+
+def _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions=()):
+    """Retards, manques de matériel et réceptions à fixer.
+
+    Lot 2, cohérence 4 — un manque de matériel est TOUJOURS dit (Riad Fassi
+    disparaissait pour qui n'a pas ``achats_commander``) : seul le bouton
+    « Commander les manques » reste réservé à ce droit. Le conflit d'équipe
+    du chantier (règle du planning) s'ajoute au détail de la ligne."""
     a_regler = []
     par_pk = {c.pk: c for c in actifs}
+    pris = _poses_par_equipe(interventions)
     for r in donnees['retards']:
         n = r['jours_retard']
         a_regler.append({
@@ -279,14 +309,15 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
             'titre': _titre(par_pk[r['installation_id']]),
             'detail': f"En retard de {n} jour{'s' if n > 1 else ''}.",
             'bouton': 'Replanifier et prévenir', 'geste': 'replanifier_prevenir'})
-    if peut_commander:
-        for c in donnees['_manquants']:
-            n = materiel[c.pk]['manques']
-            a_regler.append({
-                'genre': 'manque', 'installation_id': c.pk, 'reference': c.reference,
-                'titre': _titre(c),
-                'detail': f"{n} article{'s' if n > 1 else ''} manque{'nt' if n > 1 else ''}.",
-                'bouton': 'Commander les manques', 'geste': 'commander_manques'})
+    for c in donnees['_manquants']:
+        n = materiel[c.pk]['manques']
+        conflit = _conflit_d_equipe(c.pk, interventions, pris, jour)
+        a_regler.append({
+            'genre': 'manque', 'installation_id': c.pk, 'reference': c.reference,
+            'titre': _titre(c),
+            'detail': f"{n} article{'s' if n > 1 else ''} manque{'nt' if n > 1 else ''}{conflit}.",
+            'bouton': 'Commander les manques' if peut_commander else None,
+            'geste': 'commander_manques' if peut_commander else None})
     for c in actifs:
         if Installation.canonical_statut(c.statut) == Installation.Statut.INSTALLE and not c.date_reception:
             depuis = ''
@@ -343,16 +374,14 @@ def _sept_jours(interventions, sur_le_terrain_ids):
         if i.pk not in sur_le_terrain_ids:
             lignes_par_jour.setdefault(i.date_prevue, []).append(i)
     jours = []
+    pris = _poses_par_equipe(i for lignes in lignes_par_jour.values() for i in lignes)
     for d in sorted(lignes_par_jour):
-        pris = {}
-        for i in lignes_par_jour[d]:
-            if i.equipe_ref_id and i.type_intervention == 'pose':
-                pris[i.equipe_ref_id] = pris.get(i.equipe_ref_id, 0) + 1
         jours.append({'date': d.isoformat(), 'lignes': [{
             'libelle': f'{_client(i.installation) or i.installation.reference}, {i.get_type_intervention_display()}',
             'installation_id': i.installation_id,
             'equipe': i.equipe_ref.nom if i.equipe_ref_id else _nom_technicien(i.technicien),
-            'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose' and pris.get(i.equipe_ref_id, 0) > 1),
+            'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose'
+                               and len(pris.get((d, i.equipe_ref_id), ())) > 1),
         } for i in lignes_par_jour[d]]})
     return jours
 
