@@ -10,8 +10,10 @@ import { lienManque } from './lienManque'
    `lecturesSurLaDuree.js` est leur UNE source (valeurs SERVIES : `production.total.p90_kwh`, dernière ligne de
    `production.projection`) : une valeur non servie (ou pas publiée : résultat incomplet) est omise, jamais
    « non calculée » ni un tiret. Le bouton est l'action de l'étape reçue du shell (`action` = {libelle, onClick}) ;
-   sans elle, il ouvre l'étape Documents par l'URL, comme le rail le fait. */
-export default function PiedResultats({ production, action = null }) {
+   sans elle, il ouvre l'étape Documents par l'URL, comme le rail le fait.
+   Lot 69 (maquette v2) — le titre n'est pas « Ce que ce résultat suppose » : en Guidé ce titre appartient au bloc unique du corps (D-ACAL-260). `pastilles` : les NOMS des pertes que le résultat suppose, servies par la cascade (`lignesPertes`) ;
+   une perte non servie n'a pas de pastille, aucune servie ⇒ pas de bloc. `onVoirSources` : « Voir les sources » ouvre le détail. */
+export default function PiedResultats({ production, action = null, pastilles = [], onVoirSources = null }) {
   const [parametres, setParametres] = useSearchParams()
   const { id } = useParams()
   // ACAL1634 (revue) — la durée omise DIT pourquoi (le motif servi) et, quand un champ la règle, y mène : le même
@@ -27,6 +29,23 @@ export default function PiedResultats({ production, action = null }) {
   const contenu = (<>{libelle}<ArrowRight size={18} aria-hidden="true" /></>)
   return (
     <div className="cal-res-pied" data-testid="cal-resultats-pied">
+      {pastilles.length > 0 && (
+        <section className="cal-res-pied-suppose" data-zone="pied-suppose" aria-labelledby="cal-res-pied-suppose-titre">
+          <span className="cal-res-pied-suppose-titres">
+            <span id="cal-res-pied-suppose-titre" className="cal-res-pied-suppose-titre">Pertes supposées</span>
+            <span className="cal-res-pied-suppose-sous">
+              {pastilles.length === 1 ? '1 perte appliquée au calcul' : `${pastilles.length} pertes appliquées au calcul`}
+            </span>
+          </span>
+          <ul className="cal-res-pied-pastilles">
+            {pastilles.map((nom) => (
+              <li key={nom} className="cal-res-pied-pastille"><span aria-hidden="true" />{nom}</li>))}
+          </ul>
+          {onVoirSources && (
+            <button type="button" className="cal-res-lien cal-res-pied-sources" onClick={onVoirSources}>Voir les sources</button>
+          )}
+        </section>
+      )}
       <span className="cal-res-pied-ligne">
         {motifDuree && (
           <span data-testid="cal-resultats-pied-motif">

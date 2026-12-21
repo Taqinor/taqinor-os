@@ -740,6 +740,7 @@ function usePublierResume(valeurs) {
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
 function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null, chiffrage = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
+  const calculEnCours = !publiee && (enAttente || simulationEnCours)
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
   // ACAL1728 (reprise d'ACAL876) — chaque chiffre porte son « ? » (phrase du REGISTRE servi, `commun/Pourquoi.jsx`) : la
@@ -765,7 +766,9 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       <Pourquoi key="?" cle="toit.reco_production" />],
       // Rejeu 24 (ACAL2028, maquette v2) — la case reste : la valeur quand elle se lit, sinon un tiret et sa raison courte.
       // Lot 60 — hors production publiée, la part du constructeur est une estimation : DITE (jamais à côté de Résultats sans nom).
-      ['De la consommation', partDeLaConception && figures.couverture ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
+      // Lot 69 (maquettes, tablette) — « Calcul en cours » : la part de la pose simulée n'est pas encore là ; celle du constructeur
+      // (conception du lead) ne se lit pas à sa place, elle contredirait la tuile des Résultats (100 % ici, 53 % là-bas). Un seul chiffre.
+      ['De la consommation', partDeLaConception && figures.couverture && !calculEnCours ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
@@ -807,7 +810,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       {lus.map(([libelle, valeur, aide]) => (
         <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
           : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} />
-            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={motifPart} />)
+            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart}
+              court={calculEnCours ? 'calcul en cours' : null} />)
             : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
       {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
