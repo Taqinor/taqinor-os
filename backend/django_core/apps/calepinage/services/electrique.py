@@ -1343,22 +1343,12 @@ def _fiches_modules_du_document(company, document, materiel):
 
 
 @_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
-def conception_du_calepinage(calepinage, *, entree=None, layout=None,
-                             materiel=None, reglages=None):
-    """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.
-
-    ``entree`` remplace l'entrée enregistrée (évaluation À CHAUD, CAL128) ;
-    ``layout`` remplace le document enregistré (idem). Aucun des deux n'écrit
-    quoi que ce soit.
-
-    ``materiel`` court-circuite la résolution par le sélecteur du stock. Il est
-    réservé aux APPELS INTERNES et aux tests : AUCUNE vue ne l'expose, pour
-    qu'un corps de requête ne puisse jamais fournir des caractéristiques
-    électriques inventées à la place d'une fiche technique. ``reglages`` : les
-    réglages société DÉJÀ lus (lot 54 : un balayage les lit une fois), sinon relus ici.
-    """
-    from .chaines import concevoir_par_pan, tolerance_orientation_societe
-
+def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=None):
+    """``(donnees, document, materiel, sans_fiche)`` : ce que la conception ET l'empreinte de
+    simulation lisent du dossier — l'entrée enregistrée, le document, le matériel résolu par
+    le sélecteur du stock (fiche de chaque module de pan comprise). Aucune conception n'est
+    construite ici : c'est la part LÉGÈRE de :func:`conception_du_calepinage`, partagée avec
+    :func:`empreinte_simulation_du_jour` pour qu'il n'y ait qu'une seule lecture."""
     donnees = dict(entree_stockee(calepinage))
     if entree:
         donnees.update(entree)
@@ -1380,6 +1370,38 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
     sans_fiche = produits_sans_fiche(company, document, materiel, fiches)
     if fiches:
         materiel = {**materiel, 'fiches_modules': fiches}
+    return donnees, document, materiel, sans_fiche
+
+
+def empreinte_simulation_du_jour(calepinage):
+    """L'empreinte de SIMULATION d'aujourd'hui (``simulation.empreinte_simulation``), calculée
+    sur les MÊMES entrées que ``resultat_calepinage`` : sans bâtir la conception. Comparée à
+    ``resultat.simulation.hash_entree``, c'est le verdict de péremption de l'étape Résultats."""
+    from .simulation import empreinte_simulation
+
+    donnees, document, materiel, _ = _entrees_de_simulation(calepinage)
+    return empreinte_simulation(calepinage, document=document, donnees=donnees,
+                                materiel=materiel, reglages=parametres_societe(calepinage))
+
+
+def conception_du_calepinage(calepinage, *, entree=None, layout=None,
+                             materiel=None, reglages=None):
+    """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.
+
+    ``entree`` remplace l'entrée enregistrée (évaluation À CHAUD, CAL128) ;
+    ``layout`` remplace le document enregistré (idem). Aucun des deux n'écrit
+    quoi que ce soit.
+
+    ``materiel`` court-circuite la résolution par le sélecteur du stock. Il est
+    réservé aux APPELS INTERNES et aux tests : AUCUNE vue ne l'expose, pour
+    qu'un corps de requête ne puisse jamais fournir des caractéristiques
+    électriques inventées à la place d'une fiche technique. ``reglages`` : les
+    réglages société DÉJÀ lus (lot 54 : un balayage les lit une fois), sinon relus ici.
+    """
+    from .chaines import concevoir_par_pan, tolerance_orientation_societe
+
+    donnees, document, materiel, sans_fiche = _entrees_de_simulation(
+        calepinage, entree=entree, layout=layout, materiel=materiel)
     # ACAL164 — la fiche module (``noct_c``) fait du chaud TMY une
     # température de CELLULE.
     temperatures = temperatures_pour_calepinage(

@@ -1685,3 +1685,44 @@ class EtapeCommercialeListeTest(BaseApiCalepinage):
     def test_l_ancien_filtre_de_statut_repond_toujours(self):
         self.assertEqual(len(self._titres(statut='brouillon')), 7)
         self.assertEqual(self._titres(statut='valide'), set())
+
+
+class ProductionPerimeeParLeMaterielTest(BaseApiCalepinage):
+    """Lot 69 — la carte de la liste juge la péremption par la MÊME règle que l'étape Résultats
+    (empreinte de simulation d'aujourd'hui contre celle de l'en-tête) : un matériel changé depuis
+    le calcul ne laisse jamais servir l'ancien P50 comme un chiffre actuel."""
+
+    EMPREINTE = 'e' * 64
+
+    def _ligne(self, *, empreinte_du_jour):
+        from unittest import mock
+
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, titre='Simulé',
+            resultat={'production': {'total': {'p50_kwh': 10106.4}},
+                      'simulation': {'hash_entree': self.EMPREINTE}})
+        with mock.patch('apps.calepinage.services.electrique.empreinte_simulation_du_jour',
+                        return_value=empreinte_du_jour):
+            reponse = self.api.get(URL, {'page_size': 50})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return next(ligne for ligne in self._lignes(reponse) if ligne['id'] == calepinage.pk)
+
+    def test_materiel_change_depuis_le_calcul_aucun_p50_et_la_nature_le_dit(self):
+        ligne = self._ligne(empreinte_du_jour='f' * 64)
+
+        self.assertIsNone(ligne['production_kwh_an'])
+        self.assertEqual(ligne['production_nature'], 'simulation_perimee')
+
+    def test_simulation_a_jour_le_p50_est_inchange(self):
+        ligne = self._ligne(empreinte_du_jour=self.EMPREINTE)
+
+        self.assertEqual(ligne['production_kwh_an'], 10106)
+        self.assertEqual(ligne['production_nature'], 'simulation')
+
+    def test_sans_simulation_ni_p50_la_nature_est_nulle(self):
+        calepinage = Calepinage.objects.create(company=self.company, client=self.client_a, titre='Nu')
+
+        ligne = next(ligne for ligne in self._lignes(self.api.get(URL)) if ligne['id'] == calepinage.pk)
+
+        self.assertIsNone(ligne['production_kwh_an'])
+        self.assertIsNone(ligne['production_nature'])

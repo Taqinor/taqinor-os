@@ -11,13 +11,20 @@ annuelle déjà enregistrée, effectifs par statut.
   (``resultat.production.total.p50_kwh``). La liste ne charge jamais ``resultat``
   (série horaire, ACAL122) : la valeur est extraite EN SQL (:func:`annoter`),
   aucune requête de plus par ligne. La péremption exacte (empreinte complète)
-  coûterait la conception entière de chaque ligne : la liste ne retient que le
-  signe qu'elle voit — un nombre de modules poses par la simulation qui n'est plus
-  celui du document ⇒ ``None``. ACAL2070 — et la pose simulée NOMMÉE par le résultat
+  coûterait la conception entière de chaque ligne : la liste juge d'abord par les
+  signes bon marché qu'elle voit — un nombre de modules poses par la simulation qui n'est
+  plus celui du document ⇒ ``None``. ACAL2070 — et la pose simulée NOMMÉE par le résultat
   (``comparaison.CLE_EMPREINTE_POSE``, lue EN SQL) qui n'est plus le ``layout_hash`` du
   document ⇒ ``None`` (la carte n'affiche alors aucune production,
   ``CalepinageList.helpers.js::morceauxMesures``) : jamais le P50 d'une pose modifiée
-  depuis. L'écran de résultats reste l'arbitre de la fraîcheur.
+  depuis. Lot 69 — puis, pour une simulation dont l'en-tête porte son empreinte
+  (``resultat.simulation.hash_entree``, lue EN SQL), la MÊME règle que l'étape Résultats :
+  l'empreinte de simulation d'AUJOURD'HUI (``electrique.empreinte_simulation_du_jour`` :
+  document, matériel, réglages société, site…, sans bâtir la conception ni lancer de calcul)
+  comparée à celle rangée. Un matériel ou un réglage changé depuis le calcul ⇒ ``None`` :
+  jamais le P50 d'une autre configuration. Coût : une résolution du matériel par ligne qui
+  sert encore un P50 (jamais pour une ligne sans simulation, déjà périmée par la pose ou
+  sans empreinte rangée). ``production_nature`` dit ce que la valeur est (:func:`production_servie`).
 * ``compteurs_statut`` — les calepinages visibles, comptés par statut DÉRIVÉ en UNE
   requête groupée (même annotation que le filtre ``?statut=``).
 * ``points_a_regler`` (ACAL1333) — le DERNIER verdict « Prêt à envoyer ? » rangé par
@@ -47,6 +54,12 @@ _ATTR_MODULES_SIMULES = '_liste_modules_simules_texte'
 _ATTR_KWC_SIMULE = '_liste_kwc_simule_texte'
 _ATTR_KWC_PRODUCTION = '_liste_kwc_production_texte'
 _ATTR_EMPREINTE_POSE = '_liste_empreinte_pose_simulee'
+_ATTR_HASH_SIMULATION = '_liste_hash_simulation'
+_ATTR_PRODUCTION = '_liste_production_servie'
+
+#: ``production_nature`` : ce que ``production_kwh_an`` est.
+NATURE_SIMULATION = 'simulation'
+NATURE_SIMULATION_PERIMEE = 'simulation_perimee'
 
 
 def annoter(queryset):
@@ -56,12 +69,14 @@ def annoter(queryset):
     production = KeyTextTransform('production', 'resultat')
     total = KeyTextTransform('total', production)
     pose = KeyTextTransform('pose', 'resultat')
+    en_tete = KeyTextTransform('simulation', 'resultat')
     return queryset.annotate(
         **{_ATTR_P50: KeyTextTransform('p50_kwh', total),
            _ATTR_KWC_PRODUCTION: KeyTextTransform('kwc', total),
            _ATTR_MODULES_SIMULES: KeyTextTransform('total_modules', pose),
            _ATTR_KWC_SIMULE: KeyTextTransform('kwc', pose),
-           _ATTR_EMPREINTE_POSE: KeyTextTransform(CLE_EMPREINTE_POSE, 'resultat')})
+           _ATTR_EMPREINTE_POSE: KeyTextTransform(CLE_EMPREINTE_POSE, 'resultat'),
+           _ATTR_HASH_SIMULATION: KeyTextTransform('hash_entree', en_tete)})
 
 
 def _positif(texte):
@@ -112,24 +127,69 @@ def kwc_pose(calepinage):
     return round(float(kwc), 2) if isinstance(kwc, (int, float)) and kwc > 0 else None
 
 
+def _simulation_a_jour(calepinage):
+    """Vrai quand la simulation rangée décrit ENCORE le dossier d'aujourd'hui : l'empreinte
+    de simulation du jour égale celle de l'en-tête (la règle de ``electrique._simulation_servie``).
+    Pas d'empreinte rangée (résultat d'avant l'en-tête, ligne de test) : un doute ne rougit pas.
+    Entrées illisibles (températures refusées) : le dossier n'est pas lisible, la ligne ne
+    sert aucun chiffre — comme ``resultat_servi``, qui dit alors « non simulé »."""
+    rangee = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
+    if not isinstance(rangee, str) or not rangee:
+        return True
+    from .electrique import TemperaturesInvalides, empreinte_simulation_du_jour
+
+    try:
+        return empreinte_simulation_du_jour(calepinage) == rangee
+    except TemperaturesInvalides:
+        return False
+
+
+def production_servie(calepinage):
+    """``(p50, nature)`` de la carte, jugés UNE fois par ligne.
+
+    * ``(p50, 'simulation')`` — le P50 enregistré d'une simulation qui décrit encore le dossier ;
+    * ``(None, 'simulation_perimee')`` — un P50 est rangé mais ne décrit plus le dossier (autre
+      nombre de modules, autre kWc, pose modifiée, matériel ou réglage changé) : jamais servi,
+      la carte le dit au lieu de l'afficher comme actuel ;
+    * ``(None, None)`` — aucune simulation lisible (ou ligne non annotée)."""
+    memo = getattr(calepinage, _ATTR_PRODUCTION, None)
+    if memo is not None:
+        return memo
+    if not hasattr(calepinage, _ATTR_P50):
+        return (None, None)  # ligne non annotée (détail, écriture) : la liste est seule à le servir
+    p50 = _positif(getattr(calepinage, _ATTR_P50))
+    if p50 is None:
+        resultat = (None, None)
+    elif _autre_toit(calepinage) or pose_simulee_perimee(
+            getattr(calepinage, _ATTR_EMPREINTE_POSE, None), getattr(calepinage, 'layout_hash', None)):
+        resultat = (None, NATURE_SIMULATION_PERIMEE)
+    else:
+        simule, carte = _kwc_simule(calepinage), kwc_pose(calepinage)
+        if simule is not None and carte is not None and round(simule, 2) != carte:
+            resultat = (None, NATURE_SIMULATION_PERIMEE)
+        elif not _simulation_a_jour(calepinage):
+            resultat = (None, NATURE_SIMULATION_PERIMEE)
+        else:
+            resultat = (int(round(p50)), NATURE_SIMULATION)
+    try:
+        setattr(calepinage, _ATTR_PRODUCTION, resultat)
+    except AttributeError:  # objet figé : pas de mémo, rien de faux
+        pass
+    return resultat
+
+
 def production_annuelle(calepinage):
     """P50 enregistré (kWh/an, entier) ; ``None`` sans simulation lisible, quand le
-    nombre de modules simulés n'est plus celui du document ou (ACAL1309) quand elle a
-    été faite à un autre kWc que celui de la carte : jamais un P50 sous un autre kWc.
-    ACAL2070 — ``None`` aussi quand la pose simulée nommée par le résultat n'est plus
-    celle du document (``layout_hash``) : jamais le P50 d'une pose modifiée depuis."""
-    if not hasattr(calepinage, _ATTR_P50):
-        return None  # ligne non annotée (détail, écriture) : la liste est seule à le servir
-    p50 = _positif(getattr(calepinage, _ATTR_P50))
-    if p50 is None or _autre_toit(calepinage):
-        return None
-    if pose_simulee_perimee(getattr(calepinage, _ATTR_EMPREINTE_POSE, None),
-                            getattr(calepinage, 'layout_hash', None)):
-        return None
-    simule, carte = _kwc_simule(calepinage), kwc_pose(calepinage)
-    if simule is not None and carte is not None and round(simule, 2) != carte:
-        return None
-    return int(round(p50))
+    nombre de modules simulés n'est plus celui du document, (ACAL1309) quand elle a
+    été faite à un autre kWc que celui de la carte, (ACAL2070) quand la pose simulée
+    n'est plus celle du document, ou (lot 69) quand le matériel ou un réglage a changé
+    depuis le calcul : jamais le P50 d'une autre configuration (:func:`production_servie`)."""
+    return production_servie(calepinage)[0]
+
+
+def production_nature(calepinage):
+    """``'simulation'``, ``'simulation_perimee'`` ou ``None`` : ce que ``production_annuelle`` est."""
+    return production_servie(calepinage)[1]
 
 
 def ranger_verdict(calepinage, reponse):
