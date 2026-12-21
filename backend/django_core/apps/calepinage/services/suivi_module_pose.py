@@ -67,6 +67,15 @@ def _marque_du_suivi(resultat):
     return marque
 
 
+def eteindre_le_suivi(resultat, saisie, entree):
+    """Lot 69 (perimee-variantes) — appelé par ``electrique.enregistrer_entree`` sous verrou : une saisie qui
+    ÉCRIT ``module_produit`` (même la valeur du suivi, retapée) éteint la trace du suivi ; le module est
+    alors celui de l'utilisateur, plus celui de la pose. Rend ``entree``, inchangée."""
+    if isinstance(resultat, dict) and 'module_produit' in (saisie or {}):
+        resultat.pop(CLE_MODULE_SUIVI, None)
+    return entree
+
+
 def parties_changees_dites(rangees, parties, stocke=None):
     """ACAL447 / lot 69 — les libellés des parties changées, la partie électrique NOMMÉE par sa cause.
 

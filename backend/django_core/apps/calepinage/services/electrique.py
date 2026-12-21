@@ -965,6 +965,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
     _valider_produits_designes(calepinage, donnees)
 
     from .resultat import modifier_resultat
+    from .suivi_module_pose import eteindre_le_suivi  # lot 69 (perimee-variantes)
 
     saisies = donnees.get(CLE_DEROGATIONS)
     reglages = {cle: valeur for cle, valeur in donnees.items()
@@ -1012,11 +1013,11 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
     def _poser(resultat):
         # ACAL57 — fusion sur l'entrée RELUE sous verrou, jamais sur la
         # copie lue au début de la requête.
-        entree = dict(resultat.get(CLE_ENTREE) or {})
-        entree.update(reglages)
+        entree = {**(resultat.get(CLE_ENTREE) or {}), **reglages}
         if traces is not None:
             _ajouter_au_fil(resultat, CLE_FIL_DEROGATIONS, traces)
-        resultat[CLE_ENTREE] = entree
+        # Lot 69 (perimee-variantes) — une saisie de ``module_produit`` éteint la trace du suivi de la pose.
+        resultat[CLE_ENTREE] = eteindre_le_suivi(resultat, reglages, entree)
         return entree
 
     posee = modifier_resultat(calepinage, _poser)

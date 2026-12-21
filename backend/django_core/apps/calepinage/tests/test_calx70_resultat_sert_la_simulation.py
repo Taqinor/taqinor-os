@@ -822,6 +822,23 @@ class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
                 self.assertEqual(relu['motif'], 'simulation périmée : le module de la pose et les saisies '
                                                 'électriques ont changé depuis le calcul du 21/12/2026')
 
+    def test_une_saisie_du_module_eteint_le_suivi(self):
+        """Lot 69 (perimee-variantes) — après un suivi, l'utilisateur tape un autre module puis RETAPE celui
+        du suivi, sans nouvelle simulation : c'est SA saisie, le motif ne la prête jamais à la pose."""
+        from unittest import mock
+
+        attendu = 'simulation périmée : les saisies électriques ont changé depuis le calcul du 21/12/2026'
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom):
+                pivot = self._pivot_simule(layout)
+                self._suivre(pivot, layout)
+                with mock.patch('apps.calepinage.services.electrique._valider_produits_designes'):
+                    enregistrer_entree(pivot, {'module_produit': 720})
+                    enregistrer_entree(pivot, {'module_produit': 715})
+                self.assertEqual(pivot.resultat['entree_electrique']['module_produit'], 715)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertEqual(relu['motif'], attendu)
+
     def test_une_erreur_du_recalcul_n_est_jamais_avalee(self):
         """Lot 69 (perimee-variantes) — seul un ``parties`` qui ne sait PAS recalculer (aucun argument) garde
         la phrase d'avant ; une ``TypeError`` levée PENDANT le recalcul remonte, jamais une phrase devinée."""
