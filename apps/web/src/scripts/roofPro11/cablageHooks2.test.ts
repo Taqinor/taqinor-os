@@ -394,16 +394,16 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     const ui = atelier([{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
     const bulle = creerInfoBulleOmbrage();
     bulle.montrer(ui.moduleShadeTooltip(0), 10, 10);
-    expect(bulle.texte()).toContain('chaîne 1 · ');
+    expect(bulle.texte()).toContain('Chaîne 1 · ');
     bulle.montrer(ui.moduleShadeTooltip(1), 10, 10);
-    expect(bulle.texte()).toContain('non raccordé · ');
-    expect(bulle.texte()).not.toContain('chaîne');
+    expect(bulle.texte()).toContain('Non raccordé · ');
+    expect(bulle.texte()).not.toMatch(/chaîne/i);
   });
 
   // Rejeu 16 : pan À OBSTACLE, ombrage mesuré (« Accès solaire … Ombrage : … ») ; la chaîne se dit EN PREMIER, jamais tue.
   it('ACAL1641 — avec données d’ombrage : la chaîne (ou « non raccordé ») ouvre la bulle, avant l’accès solaire et l’ombrage', () => {
     const ui = atelier([{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
-    for (const [k, mot] of [[0, 'chaîne 1'], [1, 'non raccordé']] as const) {
+    for (const [k, mot] of [[0, 'Chaîne 1'], [1, 'Non raccordé']] as const) {
       const t = ui.moduleShadeTooltip(k) ?? '';
       expect(t).toContain('Accès solaire');
       expect(t).toContain('Ombrage :');
@@ -415,14 +415,14 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     const ui = atelier([{ module: 'z1#8', chaine: 1, mppt: 1 }, { module: 'z1#9', chaine: 1, mppt: 1 }]);
     for (const k of [0, 1]) {
       const t = ui.moduleShadeTooltip(k) ?? '';
-      expect(t.startsWith('câblage à refaire · Accès solaire')).toBe(true);
-      expect(t).not.toMatch(/chaîne \d|non raccordé/);
+      expect(t.startsWith('Câblage à refaire · Accès solaire')).toBe(true);
+      expect(t).not.toMatch(/chaîne \d|non raccordé/i);
     }
   });
 
   it('aucune affectation servie : l’info-bulle ne dit NI chaîne NI « non raccordé » (rien d’inventé)', () => {
     const ui = atelier(null);
-    expect(ui.moduleShadeTooltip(0)).not.toMatch(/chaîne|raccordé/);
+    expect(ui.moduleShadeTooltip(0)).not.toMatch(/chaîne|raccordé/i);
   });
 
   // Clause « When on survole un module en Déplacer les panneaux » JOUÉE : l'affectation passe par `poserAffectationChaines`
@@ -439,10 +439,10 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     const survoler = (cellule: number | null) => ecouteurs.get('mousemove')!({ point: cellule, originalEvent: { clientX: 40, clientY: 30 } });
     poserAffectationChaines(ctx, [{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
     survoler(0);
-    expect(bulle.texte()).toContain('chaîne 1 · ');
+    expect(bulle.texte()).toContain('Chaîne 1 · ');
     survoler(1);
-    expect(bulle.texte()).toContain('non raccordé · ');
-    expect(bulle.texte()).not.toContain('chaîne');
+    expect(bulle.texte()).toContain('Non raccordé · ');
+    expect(bulle.texte()).not.toMatch(/chaîne/i);
     survoler(null); // hors module : rien
     expect(bulle.texte()).toBe('');
     survoler(0);
@@ -454,11 +454,11 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     ctx.layoutMode = true;
     poserAffectationChaines(ctx, []); // ACAL1641 (rejeu 8) — table SERVIE vide : aucun module raccordé, la bulle le dit
     survoler(0);
-    expect(bulle.texte()).toContain('non raccordé · ');
-    expect(bulle.texte()).not.toContain('chaîne');
+    expect(bulle.texte()).toContain('Non raccordé · ');
+    expect(bulle.texte()).not.toMatch(/chaîne/i);
     poserAffectationChaines(ctx, null); // résultat absent ou illisible : ni chaîne ni « non raccordé » (rien d'inventé)
     survoler(0);
-    expect(bulle.texte()).not.toMatch(/chaîne|raccordé/);
+    expect(bulle.texte()).not.toMatch(/chaîne|raccordé/i);
     expect(bulle.texte()).not.toBe('');
     expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641');
     expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
@@ -496,13 +496,13 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
       const pan = ctx.activeAreaId;
       survoler(0, 0); // aucune affectation servie : la bulle parle, sans chaîne
       expect(bulle()).not.toBe('');
-      expect(bulle()).not.toMatch(/chaîne|raccordé/);
+      expect(bulle()).not.toMatch(/chaîne|raccordé/i);
       api!.setAffectationChaines!([{ module: `${pan}#1`, chaine: 1, mppt: 1 }, { module: `${pan}#2`, chaine: null, mppt: null }] as never);
       survoler(0, 0); // pan sans obstacle : pas de tête « Accès solaire », la chaîne ouvre la bulle
-      expect(bulle()).toContain('chaîne 1 · ');
+      expect(bulle()).toContain('Chaîne 1 · ');
       survoler(2, 0);
-      expect(bulle()).toContain('non raccordé · ');
-      expect(bulle()).not.toContain('chaîne');
+      expect(bulle()).toContain('Non raccordé · ');
+      expect(bulle()).not.toMatch(/chaîne/i);
       survoler(40, 40); // hors de tout module : la bulle se cache
       expect(bulle()).toBe('');
     } finally {
@@ -525,13 +525,13 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
       numeroterDocument({ zones: [{ id: 'z1', geometry: { azimuthDeg: 180, panels: rendus.map((p) => ({ ...p })) } }] }, undefined, undefined, { pansPaves: new Set(['z1']) });
       const servies = (chaine: (k: number) => number | null) => numeros.map((n, k) => ({ module: `z1#${n}`, chaine: chaine(k), mppt: chaine(k) }));
       const deuxChaines = atelier(servies((k) => (k < 6 ? 1 : 2)), rendus);
-      for (let k = 0; k < 12; k++) expect(deuxChaines.moduleShadeTooltip(k)).toContain(`chaîne ${k < 6 ? 1 : 2} · `);
+      for (let k = 0; k < 12; k++) expect(deuxChaines.moduleShadeTooltip(k)).toContain(`Chaîne ${k < 6 ? 1 : 2} · `);
       const partielle = atelier(servies((k) => (k < 6 ? 1 : null)), rendus);
       for (let k = 6; k < 12; k++) {
-        expect(partielle.moduleShadeTooltip(k)).toContain('non raccordé · ');
-        expect(partielle.moduleShadeTooltip(k)).not.toContain('chaîne');
+        expect(partielle.moduleShadeTooltip(k)).toContain('Non raccordé · ');
+        expect(partielle.moduleShadeTooltip(k)).not.toMatch(/chaîne/i);
       }
-      expect(partielle.moduleShadeTooltip(0)).toContain('chaîne 1 · ');
+      expect(partielle.moduleShadeTooltip(0)).toContain('Chaîne 1 · ');
     } finally {
       registreAtelier.oublier();
       poserEtiquettesNumeros({ three: {} as never, racine: racine as never, panId: '', modules: [], matrices: [], zoom: null });
@@ -555,15 +555,15 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
       for (let k = 0; k < 12; k++) {
         const t = ui.moduleShadeTooltip(k) ?? '';
         if (k === 6) {
-          expect(t).toContain('non raccordé · ');
-          expect(t).not.toContain('chaîne');
-        } else expect(t).toContain(`chaîne ${k < 6 ? 1 : 2} · `);
+          expect(t).toContain('Non raccordé · ');
+          expect(t).not.toMatch(/chaîne/i);
+        } else expect(t).toContain(`Chaîne ${k < 6 ? 1 : 2} · `);
       }
       // Garde : un module DÉPLACÉ (la pose n'est plus celle du document) ⇒ aucune chaîne nommée au hasard.
       const deplace = rendus.map((p, k) => (k === 3 ? { cx: p.cx + 0.6, cy: p.cy + 1.5 } : p));
       rendre(deplace);
       const garde = atelier(lignes, deplace);
-      for (let k = 0; k < 12; k++) expect(garde.moduleShadeTooltip(k)).not.toMatch(/chaîne \d|non raccordé/);
+      for (let k = 0; k < 12; k++) expect(garde.moduleShadeTooltip(k)).not.toMatch(/chaîne \d|non raccordé/i);
     } finally {
       registreAtelier.oublier();
       poserEtiquettesNumeros({ three: {} as never, racine: racine as never, panId: '', modules: [], matrices: [], zoom: null });

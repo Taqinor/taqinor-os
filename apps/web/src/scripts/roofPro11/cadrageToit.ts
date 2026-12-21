@@ -59,6 +59,10 @@ export interface SourcesCamera {
 /** ACAL1839 — la part de la zone libre (largeur ET hauteur) que le volume occupe au plus : l'air autour de la maison ; sans
  *  `part` demandée (atelier), un peu moins, ses cartes flottantes n'étant pas toutes comptées dans ses marges. */
 const PART_VOLUME_MAX = 0.8;
+/** Lot 69 — écran étroit en portrait (téléphone, ≈ 390 px) : la zone libre y est déjà réduite à une bande au-dessus du corps ;
+ *  le volume y prend jusqu'à cette part (au lieu de 0,80), toujours ENTIER dans la zone libre. Le bureau ne change pas. */
+const PART_VOLUME_MAX_TELEPHONE = 0.92;
+const LARGEUR_TELEPHONE_MAX = 500;
 export const PART_VOLUME_ATELIER = 0.72; // l'air autour du volume à l'entrée d'une étape (inchangé) ; à la fermeture, `cadrerALaFermeture` passe `part` (0,80, plafonné ici à PART_VOLUME_MAX)
 const M_PAR_DEG = (Math.PI / 180) * WGS84_RADIUS;
 
@@ -124,7 +128,9 @@ export function cadrerToit(map: CarteCadrable, sources: SourcesCamera, options: 
     if (volume.length >= 3 && (map.getPitch?.() ?? 0) > 1 && map.project) { // ACAL1839 — vue inclinée : le volume entier, avec de l'air
       map.jumpTo({ ...pose, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
       const libre = { x0: gauche, y0: Math.max(haut, ciel), x1: clientWidth - droite, y1: clientHeight - bas };
-      if (cadrerVolume(map, volume, libre, Math.min(PART_VOLUME_MAX, options.part ?? PART_VOLUME_ATELIER), options.zoomMax ?? 19)) return true;
+      const telephone = clientWidth <= LARGEUR_TELEPHONE_MAX && clientHeight > clientWidth;
+      const partVolume = telephone ? PART_VOLUME_MAX_TELEPHONE : Math.min(PART_VOLUME_MAX, options.part ?? PART_VOLUME_ATELIER);
+      if (cadrerVolume(map, volume, libre, partVolume, options.zoomMax ?? 19)) return true;
     }
     map.jumpTo(ciel > 0 ? { ...pose, padding: { top: ciel, bottom: 0, left: 0, right: 0 } } : pose);
     return true;

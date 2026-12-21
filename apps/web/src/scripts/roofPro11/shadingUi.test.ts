@@ -932,12 +932,12 @@ describe('ACAL1621 — composition de l’image de la carte de chaleur', () => {
 
 // ACAL729 — l'info-bulle d'un module : accès annuel et chaîne en tête, jamais une valeur inventée.
 describe('ACAL729 — tête d’info-bulle d’un module', () => {
-  it('accès 0,82 + chaîne 2 ⇒ « chaîne 2 · Accès solaire 82 % (année entière) · »', () => {
-    expect(teteInfoBulleModule(0.82, 'chaîne 2')).toBe('chaîne 2 · Accès solaire 82 % (année entière) · ');
+  it('accès 0,82 + chaîne 2 ⇒ « Chaîne 2 · Accès solaire 82 % (année entière) · »', () => {
+    expect(teteInfoBulleModule(0.82, 'chaîne 2')).toBe('Chaîne 2 · Accès solaire 82 % (année entière) · '); // Lot 69 — majuscule initiale
   });
   it('sans table servie : pas de chaîne ; sans accès calculé : aucune valeur', () => {
     expect(teteInfoBulleModule(0.82, null)).toBe('Accès solaire 82 % (année entière) · ');
-    expect(teteInfoBulleModule(null, 'chaîne 2')).toBe('chaîne 2 · ');
+    expect(teteInfoBulleModule(null, 'chaîne 2')).toBe('Chaîne 2 · ');
     expect(teteInfoBulleModule(null, null)).toBe('');
   });
   it('libellé d’affectation : seulement pour un module AFFECTÉ, et buildAffectationColoring le garde', () => {

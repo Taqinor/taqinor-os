@@ -57,6 +57,10 @@ export function fermerAuProchainGeste(
   };
 }
 
+/** Lot 69 — le bouton vide les obstacles du pan ACTIF seulement (`ctx.obstacles`, un jeu par pan) : son libellé le dit,
+ *  au lieu de « Tout effacer » (qui laissait croire que tous les pans étaient vidés). Posé à l'ouverture par `obstaclesUi.ts`. */
+export const LIBELLE_EFFACER_OBSTACLES_DU_PAN = 'Effacer les obstacles de ce pan';
+
 /** Vide les obstacles APRÈS la photo d'historique (sans elle, « Annuler » ne rendrait rien). */
 export function viderObstaclesAnnulable(ctx: { obstacles: unknown[]; pushWorkshopHistory?: () => void }): number {
   const n = ctx.obstacles.length;

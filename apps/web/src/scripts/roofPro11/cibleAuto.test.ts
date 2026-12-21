@@ -211,6 +211,15 @@ describe('ACAL1919 — un seul nombre de panneaux par carte de recommandation', 
     expect(carte!.reason).not.toMatch(/cible|posés/i);
     expect(nombres).toEqual([String(carte!.row.fitCount)]);
   });
+  it('lot 69 (ACAL547) — « Est-Ouest dos à dos » : le nombre de la carte et celui de sa raison sont ce qui TIENT, jamais la ligne plafonnée au besoin', async () => {
+    const { fineGridMatrixV6 } = await import('../../lib/estimatorBrainV6');
+    const { pickVariantCards } = await import('./optimizer');
+    const res = fineGridMatrixV6(grandToit, 33.59, 5000, [], { neededPanelsPose: 5 });
+    const carte = pickVariantCards(res).find((c) => c.id === 'eastwest');
+    expect(carte).toBeDefined();
+    expect(carte!.count).toBe(carte!.row.fitCount);
+    expect(carte!.reason).toContain(`${carte!.row.fitCount} panneaux`);
+  });
 
   it('quand tout ce qui tient est posé, la phrase ne dit qu’un nombre', async () => {
     const { phraseDensiteMax } = await import('./phrasesRecommandation');

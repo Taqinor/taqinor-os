@@ -677,7 +677,8 @@ export function teteInfoBulleModule(acces: number | null, chaine: string | null)
     chaine, // ACAL1641 — la chaîne d'abord, puis l'accès solaire
     acces == null ? null : `Accès solaire ${(acces * 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} % (année entière)`,
   ].filter((m): m is string => !!m);
-  return morceaux.length ? `${morceaux.join(' · ')} · ` : '';
+  const tete = morceaux.length ? `${morceaux.join(' · ')} · ` : '';
+  return tete.charAt(0).toLocaleUpperCase('fr-FR') + tete.slice(1); // Lot 69 — toute info-bulle de module commence par une majuscule
 }
 
 /** ACAL714 — le seuil de retrait réglé par la société : un nombre fini dans [0, 1], sinon `null`. */
