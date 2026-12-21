@@ -151,6 +151,8 @@ class EcartDevisTest(BaseApiCalepinage):
         depose['production']['total']['complete'] = False
         Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
         calepinage.refresh_from_db()
+        # ACAL2147 (D-ACAL-310) — seul un devis déjà émis garde sa production : le motif le dit.
+        Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')
         resultat = resultat_calepinage(calepinage, materiel=MATERIEL)
         self.assertTrue(resultat['simule'])
         self.assertIsNone(resultat['ecart_devis'])
@@ -158,6 +160,10 @@ class EcartDevisTest(BaseApiCalepinage):
         html = html_de_section({'resultat': resultat, 'langue': 'fr'})
         self.assertIn('La production du devis est retenue', html)
         self.assertNotIn('le plus réaliste', html)
+        # Brouillon : il reprendra le P50 du rapport au prochain rendu ; l'écart d'aujourd'hui est servi.
+        Devis.objects.filter(pk=self.devis.pk).update(statut='brouillon')
+        resultat = resultat_calepinage(calepinage, materiel=MATERIEL)
+        self.assertEqual((resultat['ecart_devis']['p50_calepinage_kwh'], resultat['ecart_devis_motif']), (P50, ''))
 
     def test_lot69_liste_des_devis_deux_productions_lecture_seule(self):
         """Lot 69 (décision A du 21/12/2026) — ``lister_devis_deux_productions`` liste le devis dont la production
@@ -171,11 +177,11 @@ class EcartDevisTest(BaseApiCalepinage):
             depose = calepinage.resultat
             depose['production']['total']['complete'] = False
             Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
-        sortie = io.StringIO()
+        sortie, fin = io.StringIO(), io.StringIO()
         servi = (lambda calepinage, variante=None: resultat_calepinage(calepinage, materiel=MATERIEL))
         with mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=servi), \
                 CaptureQueriesContext(connection) as requetes:
-            call_command('lister_devis_deux_productions', company_id=self.company.pk, stdout=sortie)
+            call_command('lister_devis_deux_productions', company_id=self.company.pk, stdout=sortie, stderr=fin)
         ecritures = [q['sql'] for q in requetes.captured_queries
                      if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')]
         self.assertEqual(ecritures, [])
@@ -188,7 +194,11 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertEqual(float(ligne['ecart_kwh']), P50 - PRODUCTION_DEVIS)
         self.assertEqual(float(ligne['ecart_pct']), 50.9)
         self.assertNotIn('écriture en base refusée', ligne['motif'])
-        self.assertNotIn(self.client_a.nom, sortie.getvalue())
+        # ACAL2147 — double contrôle : la colonne dit si le prochain rendu change, la fin chiffre le plus grand écart.
+        self.assertTrue(ligne['change_au_rendu'] == 'oui' or ligne['change_au_rendu'].startswith('non : '))
+        self.assertIn('total : 1 ligne(s) (A : 1)', fin.getvalue())
+        self.assertIn('plus grand écart : 50.9 %% (devis %s, DEV-202610-0648' % self.devis.pk, fin.getvalue())
+        self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
 
@@ -548,6 +558,15 @@ class EcartDevisMotifTest(SimpleTestCase):
             self.assertEqual(_ecart_devis_et_motif(calepinage, 4808.0, complete=False),
                              (None, self.MOTIFS['simulation_incomplete']))
             self.assertIsNotNone(_ecart_devis_et_motif(calepinage, 4808.0, complete=True)[0])
+        # ACAL2147 — un brouillon reprend le P50 du rapport : l'écart est servi, aucun motif.
+        with mock.patch('apps.ventes.selectors.get_devis_by_pk',
+                        return_value=SimpleNamespace(pk=71, company_id=3, reference='R', statut='brouillon')), \
+                mock.patch('apps.ventes.selectors_calepinage._conception_a_jour', return_value=True), \
+                mock.patch('apps.ventes.selectors_calepinage.figure_stockee_imprimee', return_value=True), \
+                mock.patch('apps.ventes.selectors_calepinage.conception_retenue_du_devis_id',
+                           return_value={'production_annuelle_kwh': Decimal('3628'), 'production_origine': None}):
+            ecart, motif = _ecart_devis_et_motif(calepinage, 4808.0, complete=False)
+            self.assertEqual((ecart['production_devis_kwh'], motif), (3628.0, ''))
         # Une garde d'avant reste en tête (le devis sans production n'a rien à retenir).
         self.assertEqual(self._lu(production=None)[1], self.MOTIFS['sans_production'])
 
@@ -769,6 +788,30 @@ class ListeDesDevisCasCTest(SimpleTestCase):
                          ('C', 6.6, 16.5, ''))
         self.assertIn(MOTIF_C_SANS_PRIX, ligne['motif'])
         self.assertTrue(set(ligne) <= set(COLONNES), set(ligne) - set(COLONNES))
+
+    def test_acal2147_change_au_rendu_et_resume(self):
+        """ACAL2147 — double contrôle pur : seul le brouillon servi change au rendu ; signé, envoyé,
+        accepté gardent leur rendu ; la fin de sortie compte et nomme le plus grand écart (valeur absolue)."""
+        from apps.calepinage.management.commands.lister_devis_deux_productions import (
+            COLONNES, change_au_rendu, resume,
+        )
+        self.assertIn('change_au_rendu', COLONNES)
+        self.assertEqual(change_au_rendu('brouillon', {'servie': True, 'signe': False}), 'oui')
+        self.assertEqual(change_au_rendu('brouillon', {'servie': False, 'motif': 'kWc différent'}),
+                         'non : kWc différent')
+        self.assertEqual(change_au_rendu('accepte', {'servie': True, 'signe': True}), 'non : devis signé, rendu figé')
+        self.assertTrue(change_au_rendu('envoye', {'servie': True}).startswith('non : devis envoye'))
+        self.assertEqual(change_au_rendu('brouillon', None), 'non : devis introuvable dans la société')
+        lignes = [{'devis': 7, 'reference': 'DEV-7', 'cas': 'A', 'ecart_pct': '12.5', 'change_au_rendu': 'oui',
+                   'valeur_actuelle_kwh': '100', 'valeur_future_kwh': '112.5'},
+                  {'devis': 8, 'reference': 'DEV-8', 'cas': 'A', 'ecart_pct': '-30.0', 'change_au_rendu': 'non : x',
+                   'valeur_actuelle_kwh': '100', 'valeur_future_kwh': '70'},
+                  {'devis': 9, 'cas': 'C', 'ecart_pct': ''}]
+        self.assertEqual(resume(lignes), [
+            'total : 3 ligne(s) (A : 2, C : 1)',
+            'devis dont la production change au prochain rendu : 1 (7)',
+            'plus grand écart : -30.0 % (devis 8, DEV-8, cas A, 100 -> 70 kWh)'])
+        self.assertEqual(resume([])[-1], 'plus grand écart : aucun écart chiffré')
 
     def test_toit_seul_ou_surfaces_vides_non_liste(self):
         from apps.calepinage.management.commands.lister_devis_deux_productions import ligne_c
