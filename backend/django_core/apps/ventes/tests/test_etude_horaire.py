@@ -2472,6 +2472,36 @@ class BatterieCalculUniqueTest(SimpleTestCase):
             with mock.patch(self.PATCH_SERVI, return_value=servi):
                 self.assertFalse(_bloc_horaire_deja_a_jour(brouillon, 6.0))
 
+    def test_sans_bilan_servi_rien_a_dire_et_pas_de_recalcul(self):
+        """CI lot 70 — aucun bilan servi par le calepinage (devis auto d'un lead, sans
+        calepinage) : le bloc reste tel quel, SANS clé de refus ni ligne à régler, et il
+        n'est pas périmé (le devis lit sa conception sans relancer le noyau horaire). Une
+        trace d'avant (refus ou lecture) sans bilan servi aujourd'hui : périmée, une fois."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc, servi, _ = self._cas('hiver_court')
+        brouillon = SimpleNamespace(pk=21, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={})
+        with mock.patch(self.PATCH_SERVI, return_value=None), \
+                mock.patch.object(BS, '_tarifs', side_effect=AssertionError('rien à aligner')):
+            self.assertIs(BS.batterie_unique(brouillon, bloc), bloc)
+            self.assertNotIn(BS.CLE_REFUS, bloc)
+            self.assertTrue(BS.batterie_servie_a_jour(brouillon, bloc))
+            self.assertEqual(BS.diagnostic_bilan_batterie(brouillon, bloc), (None, BS.MOTIF_SANS_BILAN))
+            brouillon.etude_params = {'etude_horaire': bloc}
+            self.assertIsNone(BS.refus_a_regler(brouillon))
+            ancien_refus = dict(bloc, **{BS.CLE_REFUS: {'motif': 'aucune simulation', 'empreinte': None}})
+            self.assertFalse(BS.batterie_servie_a_jour(brouillon, ancien_refus))
+            ancienne_lecture = dict(bloc, **{BS.CLE_BLOC: {'empreinte': BS.empreinte_servi(servi)}})
+            self.assertFalse(BS.batterie_servie_a_jour(brouillon, ancienne_lecture))
+        # Calepinage illisible : toujours un refus dit, jamais « rien à dire ».
+        with mock.patch(self.PATCH_SERVI, side_effect=RuntimeError('illisible')):
+            refuse = BS.batterie_unique(brouillon, bloc)
+            self.assertIn('illisible', refuse[BS.CLE_REFUS]['motif'])
+            self.assertFalse(BS.batterie_servie_a_jour(brouillon, bloc))
+
     def test_simulation_du_calepinage_rafraichit_les_brouillons_seulement(self):
         """C2 (lot 69) : une simulation rangée passe par le bus ; seul le brouillon lié
         recalcule son étude, l'envoyé et le signé ne sont jamais touchés, la société filtre."""
