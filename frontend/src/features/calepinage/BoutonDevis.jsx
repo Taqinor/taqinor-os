@@ -518,9 +518,11 @@ function BoutonDevisCalepinageRendu({
       : totalRail > 0 ? `${libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre}${SUFFIXE_TOUTES_ETAPES}` : null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
-  const [apercuResync, setApercuResync] = useState(null)
-  const [avisApercu, setAvisApercu] = useState(null) // revue du 26/11 — pourquoi l'aperçu a été relu
-  const [apercuFerme, setApercuFerme] = useState(false) // la carte fermée par une retouche de la scène
+  // ACAL2146 — retenus hors de l'écran comme les autres issues (ACAL1946) : l'enregistrement préalable relit le contexte et
+  // le portail de l'étape Documents se remonte pendant la requête ; un état local perdait la carte « Créer la version 2 ».
+  const [apercuResync, setApercuResync] = useIssueRetenue(calepinageId, 'apercuResync', utilisateurId)
+  const [avisApercu, setAvisApercu] = useIssueRetenue(calepinageId, 'avisApercu', utilisateurId) // revue du 26/11 — pourquoi l'aperçu a été relu
+  const [apercuFerme, setApercuFerme] = useIssueRetenue(calepinageId, 'apercuFerme', utilisateurId) // la carte fermée par une retouche de la scène
   const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime` (ou `version_a_confirmer` : sa phrase)
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
@@ -528,15 +530,15 @@ function BoutonDevisCalepinageRendu({
   const passeOutreCouple = useRef(false) // ACAL2145 (B3) — le couple passé outre dans le geste de génération en cours
   // Revue du 26/11 — la carte se ferme dès que la scène est retouchée (`aDesRetouches`) : son aperçu ne
   // décrirait plus ce qui serait écrit ; « Resynchroniser le devis » le relit (enregistré d'abord).
+  // ACAL2146 — la fermeture passe par une référence : les poseurs retenus changent à chaque rendu, la minuterie non.
+  const fermerApercu = useRef(() => {})
+  useEffect(() => { fermerApercu.current = () => { setApercuResync(null); setApercuFerme(true) } })
   useEffect(() => {
     if (!apercuResync || typeof aDesRetouches !== 'function') return undefined
     const minuterie = setInterval(() => {
       let retouchee = false
       try { retouchee = !!aDesRetouches() } catch { retouchee = false }
-      if (retouchee) {
-        setApercuResync(null)
-        setApercuFerme(true)
-      }
+      if (retouchee) fermerApercu.current()
     }, DELAI_SURVEILLANCE_RETOUCHES_MS)
     return () => clearInterval(minuterie)
   }, [apercuResync, aDesRetouches])
