@@ -1184,6 +1184,31 @@ def conception_du_devis(devis_id, company):
             'layout_hash': source.layout_hash or ''}
 
 
+def pans_a_ombrage_perime_du_devis(devis):
+    """Lot 69 (ombrage-envoi) — ``[(repère du pan, nb de valeurs, nb de
+    panneaux)]`` des pans de LA conception du devis (le calepinage lié, ou la
+    variante qui porte le devis : :func:`conception_du_devis`) dont la table
+    d'ombre a été calculée pour une autre pose
+    (``services.ombrage_chaines.pans_a_acces_perime``) : la production servie
+    l'ignore. ``[]`` sans conception. Lecture pure : rien n'est écrit."""
+    from .services.ombrage_chaines import pans_a_acces_perime
+
+    conception = conception_du_devis(getattr(devis, 'pk', None),
+                                     getattr(devis, 'company', None))
+    if conception is None:
+        return []
+    return pans_a_acces_perime(conception['roof_layout'])
+
+
+def cause_ombrage_perime(pans):
+    """Lot 69 (ombrage-envoi) — LA phrase du contrôle « Ombrage proche
+    chiffré » de « Prêt à envoyer ? » (pans nommés, geste), reprise telle
+    quelle par le refus d'envoi des ventes. Pure."""
+    from .services.pret_a_envoyer import _cause_ombrage_perime
+
+    return _cause_ombrage_perime(pans)
+
+
 def conception_figee_du_devis(devis_id, company):
     """ACAL92 (D-ACAL-3) — la conception FIGÉE d'un devis REMPLACÉ, ou ``None``.
 
