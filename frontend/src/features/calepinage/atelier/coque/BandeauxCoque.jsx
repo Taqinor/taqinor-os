@@ -252,7 +252,7 @@ function usePlacementTelephone(ref) {
 }
 
 /* ACAL1733 — « En savoir plus » n'est offert que s'il y a quelque chose à déplier : une seconde alerte (repliée
-   par 50-coque-atelier.css) ou un texte tronqué à une ligne. Avant : un bouton fixe qui ne dépliait rien. */
+   par 50-coque-atelier.css) ou un texte coupé (largeur, ou hauteur : la phrase « Site non localisé » est bornée à deux lignes au téléphone). Avant : un bouton fixe qui ne dépliait rien. */
 function useADeplier(ref) {
   const [aDeplier, setADeplier] = useState(true) // comme avant tant que rien n'est mesuré
   const mesure = useRef(null)
@@ -261,7 +261,7 @@ function useADeplier(ref) {
     if (!contenu) return undefined
     const mesurer = () => setADeplier(
       [...contenu.children].filter((e) => !e.classList.contains('sr-only')).length > 1
-      || [...contenu.querySelectorAll('p')].some((p) => p.scrollWidth > p.clientWidth + 1))
+      || [...contenu.querySelectorAll('p')].some((p) => p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1))
     mesure.current = mesurer
     // UN seul observateur par montage (jamais un nouveau à chaque rendu) ; la mutation voit une alerte ajoutée ou retirée.
     const obs = typeof ResizeObserver === 'function' ? new ResizeObserver(mesurer) : null
