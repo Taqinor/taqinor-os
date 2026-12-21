@@ -343,6 +343,19 @@ describe('BoutonDevis (CAL38)', () => {
     expect(nombreErreursEmises()).toBe(avant)
   })
 
+  it('lot 69 — couple panneau + onduleur incompatible : le refus est dit près du bouton, marqué ou non pour le Directeur', async () => {
+    const MESSAGE = 'Le panneau « P710 » et l’onduleur « O4 » ne vont pas ensemble. Choisissez un autre onduleur à l’étape Électrique (champ Onduleur).'
+    const corps = { detail: MESSAGE, code: 'couple_incompatible', champ: 'onduleur_produit' }
+    // Marqué `passe_outre` (le Directeur a vu le dialogue commun et l'a refermé) puis sans marque (un commercial).
+    for (const data of [{ ...corps, passe_outre: 'directeur' }, corps]) {
+      cleanup()
+      calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data }, config: {} })
+      rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+      await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+      expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent('Choisissez un autre onduleur')
+    }
+  })
+
   it('refus 409 de pré-vol : le message du SERVEUR s’affiche, sous le champ qu’il nomme', async () => {
     const MESSAGE = 'Le catalogue ne porte aucun panneau avec un prix : complétez-le avant de chiffrer.'
     calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data: { detail: MESSAGE, errors: [MESSAGE] } } })
