@@ -94,7 +94,17 @@ def preparer_acceptation(devis, *, user):
     garde_vente_unique(devis, user=user)
     if devis.statut == Devis.Statut.BROUILLON:
         geler_document_engage(devis, user, acceptation=True)
-        preparer_naissance(devis)
+        # Lot 69 (ecretage-envoi, O2) : même point de sauvegarde qu'à l'envoi — une
+        # erreur de l'écrêtage ne fait jamais tomber l'ACCEPTATION.
+        from django.db import transaction
+        avant = getattr(devis, 'etude_params', None)
+        try:
+            with transaction.atomic():
+                preparer_naissance(devis)
+        except Exception:  # noqa: BLE001 — l'écrêtage ne bloque jamais une acceptation (D-ENF22-BLE001)
+            devis.etude_params = avant
+            logger.warning("écrêtage onduleur : naissance non demandée à l'acceptation de %s",
+                           getattr(devis, 'reference', '?'), exc_info=True)
 
 
 # ── VNT58 — l'aperçu « Prix négocié » (lecture pure) ─────────────────────────

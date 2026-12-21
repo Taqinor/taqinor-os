@@ -442,6 +442,10 @@ def ranger(devis_id, bloc):
             return None
         if not est_brouillon(devis) and not naissance_attendue(devis):
             return devis
+        if not est_brouillon(devis) and bloc is not None and bloc.get('empreinte') != empreinte(devis):
+            # Lot 69 (ecretage-envoi, D1) : un bloc calculé sur un état PÉRIMÉ (remise, onduleur changés
+            # pendant le calcul) ne naît jamais sur un devis engagé ; le drapeau reste au job à jour.
+            return devis
         if bloc is None and CLE not in (devis.etude_params or {}):
             return devis
         appliquer(devis, proprietaire=MOTEUR_ECRETAGE, **{CLE: bloc})
@@ -558,30 +562,48 @@ def executer(devis_id, company_id):
     devis = Devis.objects.filter(pk=devis_id, company_id=company_id).first()
     if devis is None:
         return None
+    drapeau = (devis.etude_params or {}).get(CLE)
+    drapeau = dict(drapeau) if _est_drapeau(drapeau) else None
+    empreinte_du_job = _ILLISIBLE
     try:
+        if drapeau is not None:
+            empreinte_du_job = empreinte(devis)
         return calculer_et_ranger(devis)
     except Exception:  # noqa: BLE001 — drapeau retiré puis erreur re-levée (D-ENF22-BLE001)
-        logger.warning('écrêtage onduleur : calcul en échec pour le devis %s, drapeau de naissance retiré',
-                       devis_id, exc_info=True)
-        retirer_naissance(devis_id)
+        logger.warning('écrêtage onduleur : calcul en échec pour le devis %s', devis_id, exc_info=True)
+        if drapeau is not None:
+            retirer_naissance(devis_id, drapeau, empreinte_du_job)
         raise
 
 
-def retirer_naissance(devis_id):
+#: Empreinte du job inconnue (illisible au départ) : le drapeau n'est pas retiré.
+_ILLISIBLE = object()
+
+
+def retirer_naissance(devis_id, drapeau_du_job, empreinte_du_job):
     """Après un job en échec (y compris ``SoftTimeLimitExceeded``) : retire,
-    sous verrou, le drapeau de naissance s'il est toujours là. Le devis reste
-    sans bloc (rien de servi) ; la voie voulue reste ``--reparer-engage``. Un
-    bloc né entre-temps n'est pas touché. Ne lève jamais : l'erreur du job
-    reste celle qui remonte."""
+    sous verrou, le drapeau de naissance que CE job a lu, si le devis est
+    encore dans l'état que ce job calculait (même empreinte). Le devis reste
+    sans bloc (rien de servi) ; la voie voulue reste ``--reparer-engage``.
+
+    Lot 69 (ecretage-envoi, O1) : un vieux job (état périmé, ou drapeau posé
+    après sa lecture) qui échoue laisse le drapeau au job à jour en file ; au
+    pire le drapeau expire seul (:data:`FENETRE_NAISSANCE_S`). Un bloc né
+    n'est jamais touché. Ne lève jamais : l'erreur du job reste celle qui
+    remonte."""
     from django.db import transaction
 
     from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, appliquer
     from apps.ventes.models import Devis
 
+    if empreinte_du_job is _ILLISIBLE:
+        return False
     try:
         with transaction.atomic():
             devis = Devis.objects.select_for_update().filter(pk=devis_id).first()
-            if devis is None or not _est_drapeau((devis.etude_params or {}).get(CLE)):
+            if devis is None or (devis.etude_params or {}).get(CLE) != drapeau_du_job:
+                return False
+            if empreinte(devis) != empreinte_du_job:
                 return False
             appliquer(devis, proprietaire=MOTEUR_ECRETAGE, **{CLE: None})
             devis.save(update_fields=['etude_params'])
