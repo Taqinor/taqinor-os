@@ -53,6 +53,10 @@ SOURCE_POSE_REELLE = 'supposee_pose_reelle'
 #: ACAL2159 — l'inclinaison SAISIE des surfaces de pose (champ au sol, ombrière…)
 #: qui portent tous les modules : rien de supposé.
 SOURCE_CALEPINAGE = 'calepinage'
+#: L'inclinaison saisie au calepinage n'a pas pu être appliquée : PVGIS n'a pas
+#: répondu. L'angle saisi est rangé sous ``inclinaison_fiche_deg`` (la seule clé
+#: que ``conception.etudes_lignes`` range) ; c'est la source qui dit d'où il vient.
+SOURCE_REPLI_PVGIS_CALEPINAGE = 'supposee_pvgis_indisponible_calepinage'
 #: Toitures où les panneaux sont posés sur CHÂSSIS : la pente tapée n'est pas
 #: celle des panneaux (même règle que ``calepinage/services/plan_par_defaut.
 #: _pose_supposee`` : « Terrasse béton » ⇒ châssis ; toute autre toiture, ou
@@ -242,7 +246,7 @@ def plan_des_surfaces_de_pose(devis, angle_suppose):
     if saisie not in TABLES_PAR_ANGLE:
         lieu = _lieu(devis)
         if not _pvgis_repond(saisie, *lieu) and _pvgis_repond(angle_suppose, *lieu):
-            return _plan(angle_suppose, SOURCE_REPLI_PVGIS, inclinaison_fiche_deg=saisie)
+            return _plan(angle_suppose, SOURCE_REPLI_PVGIS_CALEPINAGE, inclinaison_fiche_deg=saisie)
     return _plan(saisie, SOURCE_CALEPINAGE)
 
 
@@ -322,6 +326,7 @@ LIBELLES_SOURCE = {
     SOURCE_REPLI_PVGIS: 'inclinaison supposée, PVGIS n’a pas répondu',
     SOURCE_POSE_REELLE: 'inclinaison supposée, pose réelle du calepinage',
     SOURCE_CALEPINAGE: 'inclinaison saisie au calepinage',
+    SOURCE_REPLI_PVGIS_CALEPINAGE: 'inclinaison supposée, PVGIS n’a pas répondu à l’inclinaison du calepinage',
 }
 LIBELLE_AVANT_0312 = 'inclinaison supposée avant le 3 décembre 2026'
 PHRASE_ECART_REVISION = ('Production de cette version calculée à {apres}° ({libelle_apres}) ; le devis {ref} garde '

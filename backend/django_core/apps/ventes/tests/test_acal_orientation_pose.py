@@ -356,11 +356,26 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         saisi = plan(document(champ(tiltDeg=25, rowAzimuthDeg=180)))
         self.assertEqual(saisi, {'angle_deg': 25, 'source': 'calepinage'})
         self.assertNotIn('suppos', IR.LIBELLES_SOURCE[saisi['source']])
+        # Le journal (panneau du lead) dit ce qui est vraiment supposé : l'orientation, pas l'angle saisi
+        from apps.ventes.domain.creation_auto_residentiel import alerte_inclinaison
+        ligne = alerte_inclinaison(saisi)
+        self.assertEqual(ligne['champ_lead'], 'orientation')
+        self.assertTrue(ligne['message'].startswith(
+            'Production calculée à 25° (inclinaison saisie au calepinage), orientation supposée plein sud'))
+        self.assertNotIn('fiche', ligne['message'])
         self.assertEqual(plan(document(champ(tiltDeg=20, rowAzimuthDeg=180))),  # le cas du relecteur
                          {'angle_deg': 20, 'source': 'calepinage'})
-        # PVGIS muet à l'angle saisi : la supposée sert, et c'est dit (jamais 20° présentés comme saisis)
-        self.assertEqual(plan(document(champ(tiltDeg=25, rowAzimuthDeg=180)), pvgis=False),
-                         {'angle_deg': 20, 'source': 'supposee_pvgis_indisponible', 'inclinaison_fiche_deg': 25})
+        # PVGIS muet à l'angle saisi : la supposée sert, et c'est dit (jamais 20° présentés comme saisis),
+        # en parlant du calepinage, pas de la fiche — relu aussi depuis le bloc rangé
+        repli = plan(document(champ(tiltDeg=25, rowAzimuthDeg=180)), pvgis=False)
+        self.assertEqual(repli, {'angle_deg': 20, 'source': 'supposee_pvgis_indisponible_calepinage',
+                                 'inclinaison_fiche_deg': 25})
+        self.assertIn('suppos', IR.LIBELLES_SOURCE[repli['source']])
+        relu = IR.plan_du_bloc({'inclinaison_deg': 20, 'inclinaison_source': repli['source'],
+                                'inclinaison_fiche_deg': 25})
+        for message in (alerte_inclinaison(repli)['message'], alerte_inclinaison(relu)['message']):
+            self.assertTrue(message.startswith('Inclinaison saisie au calepinage (25°) non appliquée'))
+            self.assertNotIn('fiche', message)
         # Inclinaison ABSENTE : rien n'est saisi, la supposée sert et le dit (la fiche parle du toit)
         sans = plan(document(champ(rowAzimuthDeg=180)))
         self.assertEqual(sans, {'angle_deg': 20, 'source': 'supposee'})
