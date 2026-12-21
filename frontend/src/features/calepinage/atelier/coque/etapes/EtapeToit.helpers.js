@@ -352,6 +352,18 @@ export function documentADeQuoiPoser(doc) {
   return panTrace || liste(doc.poseSurfaces).length > 0
 }
 
+/** Lot 69 (toit-vide-2) — le document SERVI est-il sûrement vide ? Plus prudent que `documentADeQuoiPoser` : dans le
+    doute il répond non. Vide seulement s'il est absent, ou si aucun pan n'a de contour non vide (un pan sans `vertices`
+    lisible compte comme un dessin : forme inconnue = on laisse passer) et qu'aucune surface de pose n'existe. */
+export function documentServiVide(doc) {
+  if (!estObjet(doc)) return true
+  if (documentADeQuoiPoser(doc)) return false
+  // Un résultat de pose servi (panneaux ou puissance) prouve qu'un dessin a existé : on laisse passer.
+  if (estObjet(doc.result) && (Number(doc.result.panels) > 0 || Number(doc.result.kwc) > 0)) return false
+  const liste = (v) => (Array.isArray(v) ? v.filter(estObjet) : [])
+  return ![...liste(doc.zones), ...liste(doc.areas)].some((z) => !Array.isArray(z.vertices) || z.vertices.length > 0)
+}
+
 /** Lot 69 (toit-vide) — l'outil `api` a-t-il de quoi poser ? `true` / `false`, ou `null` (INCONNU : pas d'outil, pas de
     `serializeLayout`, lecture en échec, ou lecture faite pour une autre `api`). Lu tout de suite à la réception de `api`,
     puis toutes les `intervalle` ms. Un contour fermé (`lireOutils(…).ferme`) suffit, sans sérialiser le document. */

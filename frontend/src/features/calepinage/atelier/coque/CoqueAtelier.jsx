@@ -21,7 +21,7 @@ import { useRefusPublie } from '../../production/refusPublie'
 import { BandeauAlertes } from './BandeauxCoque'
 import BarreProjet from './BarreProjet'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
-import { documentADeQuoiPoser, estObjet, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
+import { documentServiVide, estObjet, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { sousTitrePose } from './projet'
 import { ContexteCoque, ContextePresentation } from './contexteCoque'
 import PanneauEtape from './PanneauEtape'
@@ -330,7 +330,7 @@ export default function CoqueAtelier({
   // dont le serveur sert un dessin (pans, relevé, modèle, champ au sol) n'est donc jamais retenu ni renvoyé au Toit.
   const geometrieServie = ecranProps.contexte?.geometrie
   const gardeArmable = !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
-    && enregistrement?.hydratee === true && estObjet(geometrieServie) && !documentADeQuoiPoser(geometrieServie.roof_layout)
+    && enregistrement?.hydratee === true && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout)
   const outilADeQuoiPoser = useDocumentADeQuoiPoser(gardeArmable ? (ecranProps.builderApi ?? null) : null)
   const sansToit = gardeArmable && outilADeQuoiPoser === false
   const [refusSansToit, setRefusSansToit] = useState(false)
