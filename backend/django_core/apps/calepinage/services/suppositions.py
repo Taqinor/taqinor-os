@@ -25,7 +25,8 @@ from core.calepinage.types import Parametres
 from .degagements import SECTION, allee_technique
 
 __all__ = ['liste_des_suppositions', 'reference_de_longueur', 'repli_longueur_dossier',
-           'supposition_conso_du_lead', 'supposition_onduleur_de_l_atelier', 'supposition_onduleur_propose']
+           'supposition_conso_du_lead', 'supposition_onduleur_de_l_atelier', 'supposition_onduleur_propose',
+           'suppositions_de_l_onduleur']
 
 CHAMP_FICHES = 'fiche technique du module et de l\'onduleur'
 CHAMP_ALLEE = ("panneau Allées de l'atelier (largeur de l'allée technique)")
@@ -218,3 +219,9 @@ def supposition_onduleur_propose(materiel):
         'valeur': designation,
         'champ': CHAMP_ONDULEUR_ATELIER,
         'cible': dict(CIBLE_ONDULEUR_ATELIER)}]
+
+
+def suppositions_de_l_onduleur(materiel, calepinage):
+    """Ce que le calcul suppose de l'onduleur : celui de l'atelier (décision du 15/12/2026) puis,
+    lot 69, celui que le calcul a seulement proposé (:func:`supposition_onduleur_propose`)."""
+    return supposition_onduleur_de_l_atelier(materiel, calepinage) + supposition_onduleur_propose(materiel)
