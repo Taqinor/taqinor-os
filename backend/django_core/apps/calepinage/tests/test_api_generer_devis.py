@@ -1052,7 +1052,13 @@ class VuesCalepinageOccupeTest(BaseApiCalepinage):
                     self.assertIn('Réessayez dans un instant', reponse.data['detail'])
 
     def test_autre_erreur_de_base_jamais_avalee(self):
+        """Une erreur de base qui n'est PAS une attente de verrou est relevée par la vue
+        (``refus_calepinage_occupe``) : le gestionnaire d'exceptions du projet (``core.exceptions``) en fait le
+        500 ``server_error`` journalisé — jamais un 409 « occupé », jamais un succès. Le client de test ne la
+        voit donc pas comme une exception levée."""
         for service, url in self.urls.items():
             with self.subTest(service=service), mock.patch(VUE + service, side_effect=erreur_de_base('08006')):
-                with self.assertRaises(OperationalError):
-                    self.api.post(url, {}, format='json')
+                reponse = self.api.post(url, {}, format='json')
+                self.assertEqual(reponse.status_code, 500)
+                self.assertEqual(reponse.data['error']['code'], 'server_error')
+                self.assertNotEqual(reponse.data.get('code'), 'calepinage_occupe')
