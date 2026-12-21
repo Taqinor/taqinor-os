@@ -2038,3 +2038,11 @@ def tolerance_kwc_calepinage_ratio():
     la porte selectors : un appelant hors ventes n'importe jamais ``coherence.registre``."""
     from .coherence.registre import TOLERANCES
     return TOLERANCES['kwc_calepinage_ratio']
+
+
+def kwc_de_la_resynchro(layout):
+    """Lot 69 (critique, point 7) — ``{avant, vendu}`` : le kWc que la resynchronisation lisait avant
+    ACAL968 (``result`` racine, sinon le toit) et celui des panneaux VENDUS qu'elle lit
+    (``domain.resynchronisation.kwc_vendu_du_layout``). Pure : aucune requête."""
+    from .domain.resynchronisation import kwc_avant_acal968, kwc_vendu_du_layout
+    return {'avant': kwc_avant_acal968(layout), 'vendu': kwc_vendu_du_layout(layout)}

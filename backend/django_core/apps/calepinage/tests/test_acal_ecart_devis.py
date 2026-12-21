@@ -788,3 +788,16 @@ class ListeDesDevisCasCTest(SimpleTestCase):
         ligne = ligne_c({'devis': 7}, layout)
         self.assertEqual((ligne['kwc_actuel'], ligne['kwc_juste']), (6.6, ''))
         self.assertIn(MOTIF_C_KWC_INCONNU, ligne['motif'])
+
+    def test_pan_existant_compte_par_la_racine_est_liste(self):
+        """Lot 69 (critique, point 7) — 6,6 kWc vendus + un pan « existant » de 5,5 kWc : la resynchronisation
+        lisait 12,1 (``result`` racine), elle lit 6,6 ; le devis est listé, sans surface au sol."""
+        from apps.calepinage.management.commands.lister_devis_deux_productions import ligne_c
+
+        existant = {'id': 'z2', 'label': 'Pan est', 'existant': True,
+                    'geometry': {'count': 10, 'kwc': 5.5, 'azimuthDeg': 90, 'tiltDeg': 30}}
+        layout = {'scenario': 'reseau', 'panelWatt': 550,
+                  'zones': [copy.deepcopy(self.TOIT_ET_SOL['zones'][0]), existant],
+                  'result': {'panels': 22, 'kwc': 12.1}}
+        ligne = ligne_c({'devis': 7}, layout)
+        self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste']), ('C', 12.1, 6.6))

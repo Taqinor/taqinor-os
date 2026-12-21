@@ -442,3 +442,9 @@ def kwc_lu_du_layout(layout):
     """Relais de ``ventes.selectors_calepinage.kwc_lu_du_layout`` (le kWc installé du document)."""
     from apps.ventes.selectors_calepinage import kwc_lu_du_layout as lire
     return lire(layout)
+
+
+def kwc_de_la_resynchro(layout):
+    """Relais de ``ventes.selectors.kwc_de_la_resynchro`` (kWc lu avant ACAL968 / kWc vendu)."""
+    from apps.ventes.selectors import kwc_de_la_resynchro as lire
+    return lire(layout)

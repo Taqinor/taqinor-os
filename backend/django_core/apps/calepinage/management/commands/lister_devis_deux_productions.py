@@ -70,9 +70,10 @@ _ECRITURES = ('INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE
 MOTIF_ECRITURE_REFUSEE = 'écriture en base refusée pendant la lecture (%s)'
 MOTIF_B_NON_SIMULE = ("simulation de la pose à refaire avec l'onduleur que lit le calepinage, non lancée "
                       '(lecture seule)')
-MOTIF_C = ("câbles DC et de terre dimensionnés à la resynchronisation sur le kWc du toit seul, surfaces "
-           "au sol non comptées ; l'onduleur proposé et le complément de kit lisent aussi ce kWc ; un devis "
-           "créé depuis le calepinage et jamais resynchronisé a déjà les bonnes lignes")
+MOTIF_C = ("câbles DC et de terre dimensionnés à la resynchronisation sur le kWc du toit seul (surfaces "
+           "au sol non comptées, ou modules des pans existants comptés) ; l'onduleur proposé et le complément "
+           "de kit lisent aussi ce kWc ; un devis créé depuis le calepinage et jamais resynchronisé a déjà "
+           "les bonnes lignes")
 MOTIF_C_SANS_PRIX = ("écart de prix TTC non calculé : aucune fonction ne chiffre le devis corrigé sans "
                      "écrire en base")
 MOTIF_C_KWC_INCONNU = "kWc installé inconnu : une surface au sol pavée n'a pas de puissance module"
@@ -128,18 +129,16 @@ def _kwc(valeur):
 
 
 def ligne_c(entete, layout):
-    """(C) La ligne du devis dont le document ``layout`` porte des surfaces hors toit et dont le kWc
-    lu par la resynchronisation diffère du kWc installé ; ``None`` sinon. Pure : aucune requête."""
-    from apps.calepinage.selectors_devis import kwc_lu_du_layout
+    """(C) La ligne du devis dont le kWc que lisait la resynchronisation (``result`` racine, sinon le
+    toit : surfaces au sol oubliées, ou modules des pans « existant » comptés) diffère du kWc des
+    panneaux VENDUS qu'elle lit aujourd'hui (lot 69, critique point 7) ; ``None`` sinon (un toit seul
+    sans pan existant : la même lecture). Pure : aucune requête."""
+    from apps.calepinage.selectors_devis import kwc_de_la_resynchro
 
-    if not isinstance(layout, dict) or not layout.get('poseSurfaces'):
+    if not isinstance(layout, dict):
         return None
-    try:
-        racine = _kwc((layout.get('result') or {}).get('kwc'))
-    except (TypeError, ValueError, AttributeError):
-        racine = None
-    actuel = racine or _kwc(kwc_lu_du_layout(dict(layout, poseSurfaces=[]))) or None
-    juste = _kwc(kwc_lu_du_layout(layout)) or None
+    lu = kwc_de_la_resynchro(layout)  # illisible : levé, la commande liste le devis avec son motif
+    actuel, juste = _kwc(lu['avant']) or None, _kwc(lu['vendu']) or None
     if actuel == juste:
         return None
     motif = '; '.join(m for m in (MOTIF_C, MOTIF_C_SANS_PRIX, '' if juste else MOTIF_C_KWC_INCONNU) if m)
