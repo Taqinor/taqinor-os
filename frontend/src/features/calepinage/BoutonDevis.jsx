@@ -500,6 +500,7 @@ function BoutonDevisCalepinageRendu({
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
   const passeOutreGeste = useRef(false)
+  const passeOutreCouple = useRef(false) // ACAL2145 (B3) — le couple passé outre dans le geste de génération en cours
   // Revue du 26/11 — la carte se ferme dès que la scène est retouchée (`aDesRetouches`) : son aperçu ne
   // décrirait plus ce qui serait écrit ; « Resynchroniser le devis » le relit (enregistré d'abord).
   useEffect(() => {
@@ -626,6 +627,9 @@ function BoutonDevisCalepinageRendu({
       const data = erreur?.response?.data
       const electrique = bloquageElectrique(erreur)
       if (electrique) {
+        // ACAL2145 (B3) — refus électrique reçu APRÈS « Passer outre » (le rejeu porte l'en-tête) : le renvoi avec le
+        // motif de dérogation garde ce passe-outre, un seul geste du Directeur porte les deux.
+        if (erreur?.config?._passeOutre === true) passeOutreCouple.current = true
         setBloquage((avant) => ({ ...electrique, geste: avant?.geste ?? null }))
         return null
       }
@@ -737,10 +741,14 @@ function BoutonDevisCalepinageRendu({
     }
     if (!(await enregistrerDabord())) { poserAttente(false); return }
     poserPhaseDevis(calepinageId, 'envoi')
-    if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
+    if (!corps.derogation_electrique) {
+      setBloquage({ geste: 'generer' })
+      passeOutreCouple.current = false // un nouveau geste repart sans passe-outre ; le dialogue le redemandera
+    }
     dernierCorps.current = corps
+    const passeOutre = Boolean(corps.derogation_electrique) && passeOutreCouple.current
     // T4-X5-007 — chaque refus est dit par cet écran (`executer`) ; ACAL1946 — réponse perdue : la MÊME demande, renvoyée.
-    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }, { attente: relance }),
+    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }, { attente: relance, passeOutre }),
       { messageServeur: MESSAGE_DEVIS_ERREUR_SERVEUR, attente: relance })
     poserAttente(res?.simulationEnCours === true && attente.essais < RELANCES_SIMULATION_MAX)
     if (res?.simulationEnCours) {

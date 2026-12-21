@@ -1200,6 +1200,24 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(screen.queryByTestId('cal-devis-bloquants')).toBeNull()
   })
 
+  it('ACAL2145 (B3) — Directeur : « Passer outre » puis le motif de dérogation ; le renvoi porte les DEUX passes-outre, le devis est créé sans boucle', async () => {
+    // Le rejeu du dialogue commun (en-tête posé, `_passeOutre`) rend le refus électrique : le panneau du motif s'ouvre.
+    calepinageApi.calepinages.genererDevis
+      .mockRejectedValueOnce({ response: { status: 409, data: REFUS }, config: { _passeOutre: true } })
+      .mockResolvedValueOnce({ data: DEROGUE })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: avecDroit(true) })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await screen.findByTestId('cal-devis-bloquants')
+    await userEvent.type(screen.getByTestId('cal-devis-motif'), CORPS.derogation_electrique.motif)
+    await userEvent.click(screen.getByTestId('cal-devis-passer-outre'))
+    expect(await screen.findByTestId('cal-devis-ouvrir')).toHaveAttribute('href', `/ventes/devis/${DEROGUE.devis}`)
+    const [, corps, config] = calepinageApi.calepinages.genererDevis.mock.calls[1]
+    expect(corps).toEqual(expect.objectContaining(CORPS))
+    expect(config.headers).toEqual({ 'X-Taqinor-Passe-Outre': 'directeur' })
+    expect(config._passeOutre).toBe(true)
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2)
+  })
+
   it('indéterminé affiché sans blocage', async () => {
     calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: MANQUANTES })
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
