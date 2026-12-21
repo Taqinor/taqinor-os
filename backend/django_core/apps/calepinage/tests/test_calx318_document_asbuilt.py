@@ -125,7 +125,7 @@ class TableEcartsTest(unittest.TestCase):
         self.assertIn('Écart total : -1 module(s)', self.html)
 
     def test_la_source_du_prevu_est_publiee(self):
-        self.assertIn('variante RETENUE', self.html)
+        self.assertIn('variante retenue', self.html)
 
 
 class EcartTotalAbsentTest(unittest.TestCase):

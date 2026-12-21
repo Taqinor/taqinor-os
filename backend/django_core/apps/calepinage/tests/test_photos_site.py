@@ -170,7 +170,7 @@ class RefusTest(BasePhoto):
 
     def test_date_manquante_refusee(self):
         erreur = self._refus('prise_le')
-        self.assertIn('SAISIE', str(erreur))
+        self.assertIn('elle est saisie', str(erreur))
 
     def test_date_illisible_refusee(self):
         self._refus('prise_le', prise_le='hier matin')

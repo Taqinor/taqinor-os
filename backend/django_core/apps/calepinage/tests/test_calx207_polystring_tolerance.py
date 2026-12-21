@@ -79,7 +79,7 @@ class EcartMesureTest(SimpleTestCase):
         rendu = ecart_de_groupe(_groupe(10.0))
 
         self.assertIsNone(rendu['ecart_pct'])
-        self.assertIn('au moins DEUX branches', rendu['base'])
+        self.assertIn('au moins deux branches', rendu['base'])
         self.assertEqual(rendu['verdict']['statut'], STATUT_OMIS)
 
 

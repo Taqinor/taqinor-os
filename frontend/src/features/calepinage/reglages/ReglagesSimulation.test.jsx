@@ -1566,7 +1566,7 @@ describe('ACAL572 — l’écran « Lestage »', () => {
   })
 
   it('une valeur sans source : le message serveur s’affiche sous sa ligne', async () => {
-    const MOTIF = '« Largeur de la bande de rive » doit porter la RÉFÉRENCE du texte d’où elle vient.'
+    const MOTIF = '« Largeur de la bande de rive » doit porter la référence du texte d’où elle vient.'
     lestageServi()
     mocks.putParametres.mockRejectedValue({
       response: { status: 400, data: { 'zones_de_pose.largeur_bande_rive_m': MOTIF } },
@@ -1585,7 +1585,7 @@ describe('ACAL572 — l’écran « Lestage »', () => {
   // lot22 (R83 O2) — le refus se dit UNE fois, sous la ligne (libellé du champ) : la requête coupe le toast de l'intercepteur,
   // dont le préfixe « Coefficient frottement : » était la clé interne et doublait le message.
   it('le refus se dit une fois : toast de l’intercepteur coupé, jamais l’enveloppe `error` en bandeau', async () => {
-    const MOTIF = '« Coefficient de frottement » doit porter la RÉFÉRENCE du texte d’où il vient.'
+    const MOTIF = '« Coefficient de frottement » doit porter la référence du texte d’où il vient.'
     lestageServi()
     mocks.putParametres.mockRejectedValue({
       response: { status: 400, data: {

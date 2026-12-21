@@ -748,7 +748,7 @@ describe('AffectationChaines (ACAL324) — la teinte est celle SERVIE', () => {
    de LUI et on y pose le message que le serveur publie quand la fiche module
    ne donne pas ses coefficients de température : seule cette clé bouge. */
 const AVERTISSEMENT_COEFFS = (
-  'Coefficients de température NON SOURCÉS sur la fiche de Module d essai '
+  'Coefficients de température non sourcés sur la fiche de Module d essai '
   + '710 Wc (« temp_coeff_voc_pct_c » — coefficient de la tension à vide '
   + '(β Voc) : -0,270 %/°C, « temp_coeff_pmax_pct_c » — coefficient de la '
   + 'puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du '

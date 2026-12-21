@@ -685,7 +685,7 @@ def _plafond_valide(plafond_kw, justification, pas):
 
     if plafond_kw in (None, ''):
         raise StrategieInvalide(
-            'La stratégie « plafond d’injection » stocke le surplus AU-dessus '
+            'La stratégie « plafond d’injection » stocke le surplus au-dessus '
             'du plafond d’injection saisi au raccordement (avec sa '
             'justification) : aucun plafond n’est saisi.', champ=CHAMP_PLAFOND)
     try:
@@ -1096,7 +1096,7 @@ def simuler_batterie(charge_horaire, production_horaire, *, strategie,
         'decalage': 'Décaler la charge et la décharge sur les heures saisies '
                     'par l’utilisateur.',
         'plafond_injection': (
-            'Stocker le surplus AU-dessus du plafond d’injection saisi de '
+            'Stocker le surplus au-dessus du plafond d’injection saisi de '
             f'{_fr(plafond)} kW avant qu’il ne soit écrêté, puis le restituer à la '
             'consommation.'),
         'heures_tarif': (

@@ -212,7 +212,7 @@ class TroisCasExclusifs(SimpleTestCase):
         with self.assertRaises(EntreeInvalide) as leve:
             appeler(horizon=profil_reel(), masque_dans_la_geometrie=True)
         self.assertEqual(leve.exception.champ, 'horizon')
-        self.assertIn('EXCLUSIFS', leve.exception.args[0])
+        self.assertIn('exclusifs', leve.exception.args[0])
 
     def test_un_profil_sans_provenance_nest_pas_envoye(self):
         anonyme = dict(profil_reel())

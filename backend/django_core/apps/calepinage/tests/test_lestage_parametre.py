@@ -66,7 +66,7 @@ class SectionLestageTest(unittest.TestCase):
             normaliser_section_lestage(
                 {'vitesse_vent_reference_m_s': {'valeur': 26.0}})
         self.assertEqual(capture.exception.champ, 'vitesse_vent_reference_m_s')
-        self.assertIn('RÉFÉRENCE', str(capture.exception))
+        self.assertIn('la référence du texte', str(capture.exception))
 
     def test_parametre_inconnu_refuse(self):
         with self.assertRaises(ReglageInvalide) as capture:

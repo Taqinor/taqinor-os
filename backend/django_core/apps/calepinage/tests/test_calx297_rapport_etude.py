@@ -191,7 +191,7 @@ class NoteDeValidationTest(unittest.TestCase):
         self.assertNotIn('Total du moteur', en)
         self.assertEqual(libelle('val_informatif', 'fr'),
                          validation.MENTION_ECART_INFORMATIF)
-        self.assertIn('INFORMATIVE', en)
+        self.assertIn('informative', en)
         self.assertEqual(libelle('val_non_calcule', 'fr'),
                          validation.NON_CALCULE)
         self.assertEqual(libelle('val_sans_motif', 'fr'),

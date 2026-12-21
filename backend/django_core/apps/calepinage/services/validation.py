@@ -127,7 +127,7 @@ ETAPES_MODELISEES_PAR_PVGIS = ('iam', 'spectral', 'niveau_irradiance',
                                'thermique')
 
 MOTIF_ECART_INFORMATIF = (
-    'écart informatif contre PVcalc à pertes système égales (réflexion, '
+    'Écart informatif contre PVcalc à pertes système égales (réflexion, '
     'température, faible éclairement et spectre, que PVGIS calcule lui-même, '
     'ne lui sont pas envoyés) — jamais une « validation », jamais un '
     'ajustement.')
@@ -178,7 +178,7 @@ def motif_sans_comparaison(fichier, orientations_identiques, echeance):
 
 MOTIF_SANS_TOLERANCE = (
     " Aucune tolérance d'écart n'est saisie pour cette société "
-    '(« {champ} ») : l\'écart est publié sans VERDICT. Un seuil codé en dur '
+    '(« {champ} ») : l\'écart est publié sans verdict. Un seuil codé en dur '
     'serait un chiffre inventé, et le chiffre publié par un concurrent '
     'serait le sien, pas le nôtre.')
 

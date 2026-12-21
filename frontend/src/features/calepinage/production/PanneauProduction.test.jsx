@@ -1081,7 +1081,7 @@ describe('PanneauProduction — charges ajoutées (ACAL781)', () => {
       c.avertissements = [
         'La charge n°2 (vehicule) est déjà comprise dans les factures : elle est ignorée pour ne pas être comptée deux '
         + "fois (décochez la case pour l'ajouter).",
-        '« Piscine » est seulement PRÉVU : sa consommation est comptée et le devis le dit.',
+        '« Piscine » est seulement prévu : sa consommation est comptée et le devis le dit.',
       ]
     })
     rendre()

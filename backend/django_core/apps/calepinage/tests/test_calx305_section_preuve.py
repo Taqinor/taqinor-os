@@ -132,7 +132,7 @@ class EncartTest(unittest.TestCase):
         html = html_de_section(contexte(copy.deepcopy(RESULTAT_MOTEUR)))
         self.assertIn('encart-preuve', html)
         self.assertIn('signifie', ENCART_OPTIMUM_PROUVE)
-        self.assertIn('NE signifie PAS', ENCART_OPTIMUM_PROUVE)
+        self.assertIn('ne signifie pas', ENCART_OPTIMUM_PROUVE)
 
 
 class CotesEtMotifsTest(unittest.TestCase):

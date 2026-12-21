@@ -398,7 +398,7 @@ REFERENCE_TOLERANCE_PVSOL = (
     "PV*SOL — Polystring connection : le logiciel tient un écart « up to "
     "4 % » pour acceptable et « exceeding 10 % » pour bloquant "
     "(https://help.valentin-software.com/pvsol/en/pages/inverters/"
-    "polystring-connection/). Ces chiffres sont affichés EN aide à la "
+    "polystring-connection/). Ces chiffres sont affichés en aide à la "
     "saisie des deux réglages société, jamais préremplis.")
 
 
@@ -444,7 +444,7 @@ def ecart_de_groupe(groupe, *, reglages=None):
             * 100.0 / haute['puissance_kwc'], 3)
     base = ("puissance crête la plus élevée du groupe : %s kWc sur le pan "
             "« %s » ; la plus faible : %s kWc sur le pan « %s ». Chaque "
-            "branche est mesurée À son orientation, publiée à côté du "
+            "branche est mesurée à son orientation, publiée à côté du "
             "chiffre — aucun coefficient d'irradiance n'est appliqué ici."
             % (haute['puissance_kwc'], haute['pan'],
                basse['puissance_kwc'], basse['pan']))
