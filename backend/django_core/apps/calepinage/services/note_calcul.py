@@ -501,7 +501,8 @@ def _nombre_fr(valeur, decimales=2, unite=''):
     if valeur is None or isinstance(valeur, bool):
         return '—'
     try:
-        texte = ('%.*f' % (decimales, float(valeur))).replace('.', ',')
+        texte = ('{:,.{d}f}'.format(float(valeur), d=decimales)
+                 .replace(',', ' ').replace('.', ','))
     except (TypeError, ValueError):
         return escape(str(valeur))
     if not unite:
@@ -534,6 +535,23 @@ def _ligne_mention(mention):
             '</tr>' % escape(str(mention)))
 
 
+def instant_du_maroc(texte):
+    """Un instant ISO (souvent en UTC, « …Z ») écrit à l'heure du Maroc :
+    « 21/12/2026 à 14 h 05 ». Illisible : le texte tel quel, jamais inventé."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    brut = str(texte or '').strip()
+    try:
+        instant = datetime.fromisoformat(brut.replace('Z', '+00:00'))
+    except ValueError:
+        return brut
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=timezone.utc)
+    local = instant.astimezone(ZoneInfo('Africa/Casablanca'))
+    return local.strftime('%d/%m/%Y à %H h %M')
+
+
 def _pied_de_page(provenance):
     """La mention de provenance, posée dans la marge de CHAQUE page."""
     termes = []
@@ -546,7 +564,7 @@ def _pied_de_page(provenance):
         # ``resultat.simulation``), quand le livrable la porte.
         termes.append('simulation %s' % provenance['version_simulation'])
     if provenance.get('calcule_le'):
-        termes.append('calculé le %s' % provenance['calcule_le'])
+        termes.append('calculé le %s' % instant_du_maroc(provenance['calcule_le']))
     return ' · '.join(termes)
 
 
@@ -652,7 +670,9 @@ def _html_de_note_calcul(note, *, garde=True):
     if site['fenetre_annees']:
         lignes_site.append(_ligne('Fenêtre de données', site['fenetre_annees']))
     if site['source_repere']:
-        lignes_site.append(_ligne('Source du repère', site['source_repere']))
+        from .rapport.site import LIBELLE_SOURCE_REPERE
+        lignes_site.append(_ligne('Source du repère', LIBELLE_SOURCE_REPERE.get(
+            site['source_repere'], 'source non renseignée')))
 
     lignes_pans = ''.join(
         '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
@@ -679,8 +699,12 @@ def _html_de_note_calcul(note, *, garde=True):
            escape(str(perte['source'])))
         for perte in note['pertes'])
 
+    # Lot 69 D2/D3 : ni clé technique ni point décimal dans un avertissement imprimé.
+    from .rapport import texte_aux_nombres_lisibles
+    from .rapport.champs_lisibles import motif_lisible
     avertissements = ''.join(
-        '<li>%s</li>' % escape(str(texte)) for texte in note['avertissements'])
+        '<li>%s</li>' % escape(texte_aux_nombres_lisibles(motif_lisible(str(texte))))
+        for texte in note['avertissements'])
     verdict = _section_verdict(note.get('verdict') or {})
 
     return (

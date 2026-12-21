@@ -1604,3 +1604,57 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
                              [('#ffffff', '2.4'), ('#111111', '1.2')])
             self.assertEqual(groupe.count('<polygon'), 1)
         self.assertNotIn('fond-numero', svg)
+
+
+class PlancheTeinteeParChaineTest(SimpleTestCase):
+    """ACAL1726 - les modules du plan de pose A3 prennent la teinte de leur chaine
+    (la meme source que l'ecran : ``couleur_de_chaine``), sans affectation le vert d'avant."""
+
+    def svg(self, table):
+        from apps.calepinage.services.planche_chaines import teinter_geometrie
+
+        calepinage = FauxCalepinage(roof_layout=layout_six_modules())
+        geometrie = teinter_geometrie(calepinage, CONTENU_POSE, table)
+        return svg_de_planche(geometrie, contenu=CONTENU_POSE)
+
+    def traits(self, svg):
+        return [re.search(r'stroke="([^"]+)"', m).group(1) for m in modules_dessines(svg)]
+
+    def test_deux_chaines_deux_teintes_et_la_legende_les_nomme(self):
+        from core.electrique.schema_electrique import couleur_de_chaine
+
+        svg = self.svg(affectation((1, ['z1#1', 'z1#2', 'z1#3']), (2, ['z1#4', 'z1#5', 'z1#6'])))
+        self.assertEqual(sorted(self.traits(svg)),
+                         sorted([couleur_de_chaine(1)] * 3 + [couleur_de_chaine(2)] * 3))
+        self.assertNotIn('#2e7d32', self.traits(svg))
+        texte = texte_de_svg(svg)
+        self.assertIn('Chaîne 1 — 3 modules', texte)
+        self.assertIn('Chaîne 2 — 3 modules', texte)
+        self.assertNotIn('Module posé', texte)
+
+    def test_un_module_non_raccorde_est_neutre_et_la_legende_le_dit(self):
+        from apps.calepinage.services.chaines import COULEUR_NON_AFFECTE
+
+        svg = self.svg(affectation((1, ['z1#1', 'z1#2', 'z1#3', 'z1#4', 'z1#5'])))
+        self.assertEqual(self.traits(svg).count(COULEUR_NON_AFFECTE), 1)
+        self.assertIn('Module non raccordé à une chaîne — 1', texte_de_svg(svg))
+
+    def test_sans_affectation_le_rendu_est_celui_d_avant(self):
+        from apps.calepinage.services.planche_chaines import teinter_geometrie
+
+        calepinage = FauxCalepinage(roof_layout=layout_six_modules())
+        base = geometrie_de_planche(calepinage.roof_layout)
+        for table in ([], None):
+            self.assertEqual(teinter_geometrie(calepinage, CONTENU_POSE, table), base)
+        svg = self.svg([])
+        self.assertEqual(svg, svg_de_planche(base, contenu=CONTENU_POSE))
+        self.assertEqual(self.traits(svg), ['#2e7d32'] * 6)
+        self.assertIn('Module posé', texte_de_svg(svg))
+
+    def test_les_autres_plans_ne_sont_pas_teintes(self):
+        from apps.calepinage.services.planche_chaines import teinter_geometrie
+
+        calepinage = FauxCalepinage(roof_layout=layout_six_modules())
+        table = affectation((1, ['z1#1', 'z1#2', 'z1#3', 'z1#4', 'z1#5', 'z1#6']))
+        base = geometrie_de_planche(calepinage.roof_layout)
+        self.assertEqual(teinter_geometrie(calepinage, CONTENU_IMPLANTATION, table), base)

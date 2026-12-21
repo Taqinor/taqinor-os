@@ -24,7 +24,7 @@ export const STYLE_STATUT = {
 const FR = (valeur, decimales) => formatNumber(Number(valeur), { decimals: decimales })
 
 /** « 6,96 kWc · 12 panneaux · 11 480 kWh/an » — CHAQUE morceau seulement quand
-    le serveur le sert (`kwc`, `layout_nb_panneaux`, `production_kwh_an`), jamais
+    le serveur le sert (`kwc`, `layout_nb_panneaux`, `production_kwh_an` ; `production_nature` dit si la simulation est périmée), jamais
     un chiffre fabriqué. Rend `[{ texte, fort }]` ; le kWc (`fort`) porte aussi `nombre` et `unite`,
     dessinés en grand chiffre et petite unité (langage v2). */
 export function morceauxMesures(ligne) {
@@ -37,6 +37,11 @@ export function morceauxMesures(ligne) {
   if (typeof nb === 'number' && nb > 0) morceaux.push({ texte: `${nb} panneau${nb > 1 ? 'x' : ''}`, fort: false })
   const prod = ligne?.production_kwh_an
   if (typeof prod === 'number' && prod > 0) morceaux.push({ texte: `${FR(prod, 0)} kWh/an`, fort: false })
+  // Une simulation existe mais ne décrit plus la pose ou le matériel : le serveur n'en sert pas le
+  // chiffre (`production_kwh_an` nul) et le dit — la carte aussi, jamais un ancien chiffre muet.
+  else if (ligne?.production_nature === 'simulation_perimee') {
+    morceaux.push({ texte: 'simulation à refaire', fort: false })
+  }
   return morceaux
 }
 

@@ -1060,3 +1060,23 @@ describe('ACAL1830 — la marge haute garde la place des pastilles de chaîne so
     expect(monterCarte(false).haut).toBe(234 - 156 + 8)
   })
 })
+
+/* Lot 69 (recouvrements, 1 180 × 820) — la barre de connexion posée sur le bas de la carte compte dans la marge basse. */
+describe('Lot 69 — la marge basse garde la place de la barre de connexion', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const monterBarre = (railVertical = true) => {
+    document.body.innerHTML = `<div class="cal-coque"><nav data-testid="cal-rail-etapes"></nav>
+      <div id="rp9-studio-scene"><div id="rp9-map"></div><div class="cal-coque-sur-carte"><div class="cel-barre"></div></div></div></div>`
+    boite(document.querySelector('[data-testid="cal-rail-etapes"]'), railVertical ? [0, 156, 76, 884] : [0, 800, 1000, 884])
+    boite(document.getElementById('rp9-studio-scene'), [0, 156, 1000, 884])
+    boite(document.getElementById('rp9-map'), [0, 156, 1000, 884])
+    boite(document.querySelector('.cel-barre'), [16, 660, 984, 760])
+    return margesCouvertes(document)
+  }
+  it('rail vertical (bureau, tablette) : le toit se cadre au-dessus de la barre', () => {
+    expect(monterBarre(true).bas).toBe(884 - 660 + 8)
+  })
+  it('rail en barre du bas (téléphone) : le placement des pièces s’en charge, rien n’est compté ici', () => {
+    expect(monterBarre(false).bas).toBe(0)
+  })
+})

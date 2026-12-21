@@ -51,6 +51,7 @@ from html import escape
 from core.calepinage.pans_poses import POSES, pans_poses
 
 from .libelle_materiel import libelle_onduleur_imprime
+from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -896,8 +897,7 @@ def _dessin_des_modules(pan, vers_feuille, module_m=None):
     if 'module_m' not in pan:
         pan = dict(pan, module_m=module_m)
     morceaux = []
-    existant = pan.get('existant') is True
-    for centre in pan['modules']:
+    for rang, centre in enumerate(pan['modules']):
         coins = coins_du_module(pan, centre)
         if coins is None:
             # Emprise inconnue -> le module est figuré par son CENTRE. On ne
@@ -906,13 +906,12 @@ def _dessin_des_modules(pan, vers_feuille, module_m=None):
             x, y = vers_feuille(centre)
             morceaux.append(
                 '<circle cx="%s" cy="%s" r="0.7" fill="%s" />'
-                % (_n(x), _n(y), GRIS_MODULE if existant else VERT_MODULE))
-            continue
-        morceaux.append(_polygone(
-            coins, vers_feuille,
-            contour=GRIS_MODULE if existant else VERT_MODULE,
-            remplissage=GRIS_MODULE_FOND if existant else VERT_MODULE_FOND,
-            trait=TRAIT_MODULE, tirets='1 0.6' if existant else ''))
+                % (_n(x), _n(y), GRIS_MODULE if pan.get('existant') is True else VERT_MODULE))
+        else:
+            # ACAL1726 — un pan teinté par chaîne (plan de pose avec câblage) ; sinon le dessin d'avant.
+            morceaux.append(_polygone(
+                coins, vers_feuille, trait=TRAIT_MODULE, **teinte_du_module(
+                    pan, rang, (GRIS_MODULE, GRIS_MODULE_FOND, '1 0.6'), (VERT_MODULE, VERT_MODULE_FOND, ''))))
     return morceaux
 
 
@@ -1040,10 +1039,9 @@ def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
     # dessiné en gris, et c'est l'entrée « existant » qui le nomme.
     neufs = [pan for pan in geometrie.get('pans') or ()
              if pan['modules'] and pan.get('existant') is not True]
-    if contenu in CONTENUS_AVEC_MODULES and neufs:
-        entrees.append((VERT_MODULE, VERT_MODULE_FOND,
-                        LIBELLE_MODULE_SANS_POSE
-                        if _modules_au_centre(neufs) else 'Module posé'))
+    if contenu in CONTENUS_AVEC_MODULES and neufs:  # ACAL1726 — « Chaîne N » quand le plan est teinté
+        entrees.extend(entrees_de_legende(geometrie, (VERT_MODULE, VERT_MODULE_FOND), _modules_au_centre(neufs),
+                                          LIBELLE_MODULE_SANS_POSE))
     if contenu in CONTENUS_AVEC_MODULES:
         # ACAL575 — l'entrée « existant », seulement avec un pan existant.
         existants = [pan for pan in geometrie.get('pans') or ()
@@ -1973,7 +1971,7 @@ def _rendre_plan_pose_svg(calepinage, *, moment=None, **options):
     bandeau = tuple(options.pop('bandeau', ()))
     # ACAL216 — les chaînes sont celles du résultat SERVI (lecteur tolérant :
     # jamais la colonne brute, qui ne porte pas le bloc électrique).
-    chaines = _lignes_de_chaines(selectors.resultat_servi(calepinage))
+    chaines = _lignes_de_chaines(resultat := selectors.resultat_servi(calepinage))
     bandeau += chaines or (MENTION_NON_CHAINE,)
     if chaines:
         bandeau += _lignes_de_tensions(calepinage)
@@ -1981,8 +1979,8 @@ def _rendre_plan_pose_svg(calepinage, *, moment=None, **options):
     # ACAL231 - la garde ne porte que sur les textes du catalogue / du moteur
     # (le bandeau), jamais sur le titre ou les libellés de pan SAISIS.
     _verifier_absence_d_argent('\n'.join(bandeau))
-    return _rendre_plan_svg(calepinage, contenu=CONTENU_POSE, moment=moment,
-                            bandeau=bandeau, **options)
+    return _rendre_plan_svg(calepinage, contenu=CONTENU_POSE, moment=moment, bandeau=bandeau,
+                            affectation=affectation_servie(resultat), **options)
 
 
 def rendre_plan_pose_pdf(calepinage, *, company=None, **options):
@@ -2006,7 +2004,7 @@ def _rendre_plan_svg(calepinage, *, contenu=CONTENU_IMPLANTATION, moment=None,
     nommant la saisie manquante : il ne se dessine JAMAIS avec une limite de
     parcelle devinée.
     """
-    geometrie = geometrie_de_planche(getattr(calepinage, 'roof_layout', None))
+    geometrie = teinter_geometrie(calepinage, contenu, options.get('affectation'))  # ACAL1726
     if contenu == CONTENU_MASSE and not geometrie.get('parcelle'):
         raise PlancheRefusee(MOTIF_SANS_PARCELLE, champ='parcelle')
     titre = options.pop('titre', None) or '%s — %s' % (
