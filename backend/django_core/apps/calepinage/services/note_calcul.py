@@ -652,7 +652,9 @@ def _html_de_note_calcul(note, *, garde=True):
     if site['fenetre_annees']:
         lignes_site.append(_ligne('Fenêtre de données', site['fenetre_annees']))
     if site['source_repere']:
-        lignes_site.append(_ligne('Source du repère', site['source_repere']))
+        from .rapport.site import LIBELLE_SOURCE_REPERE
+        lignes_site.append(_ligne('Source du repère', LIBELLE_SOURCE_REPERE.get(
+            site['source_repere'], 'source non renseignée')))
 
     lignes_pans = ''.join(
         '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
@@ -679,8 +681,12 @@ def _html_de_note_calcul(note, *, garde=True):
            escape(str(perte['source'])))
         for perte in note['pertes'])
 
+    # Lot 69 D2/D3 : ni clé technique ni point décimal dans un avertissement imprimé.
+    from .rapport import texte_aux_nombres_lisibles
+    from .rapport.champs_lisibles import motif_lisible
     avertissements = ''.join(
-        '<li>%s</li>' % escape(str(texte)) for texte in note['avertissements'])
+        '<li>%s</li>' % escape(texte_aux_nombres_lisibles(motif_lisible(str(texte))))
+        for texte in note['avertissements'])
     verdict = _section_verdict(note.get('verdict') or {})
 
     return (

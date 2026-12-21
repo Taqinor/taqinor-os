@@ -486,8 +486,9 @@ def _section_generique(contexte):
                              langue)
              for chemin in section.get('entrees_exigees') or ()]
     if not blocs:
-        avertissements = [str(a) for a in resultat.get('avertissements') or ()
-                          if str(a).strip()]
+        from .champs_lisibles import motif_lisible
+        avertissements = [texte_aux_nombres_lisibles(motif_lisible(str(a)))
+                          for a in resultat.get('avertissements') or () if str(a).strip()]
         if avertissements:
             blocs.append('<ul>%s</ul>' % ''.join(
                 '<li>%s</li>' % escape(a) for a in avertissements))

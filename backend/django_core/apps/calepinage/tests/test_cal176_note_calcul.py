@@ -197,3 +197,19 @@ class MiseEnPageTest(SimpleTestCase):
         donnees['production']['total'].pop('p90_kwh')
         html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
         self.assertIn('<th>Production annuelle P90</th><td>—</td>', html)
+
+    def test_les_avertissements_et_la_source_du_repere_sont_en_clair(self):
+        # Lot 69 D2/D3 : aucune clé technique, aucun point décimal imprimé.
+        donnees = resultat()
+        donnees['avertissements'] = [
+            'Courbe de base : modulées par la saisonnalité saisie (« consumption.saisons »)'
+            ' : été ×1.2 (juin–septembre), hiver ×0.9.',
+            'Non renseigné(s) : « FicheTechnique.degradation_annuelle_pct », '
+            '« FicheTechnique.degradation_annee1_pct ».']
+        html = _html_de_note_calcul(_construire_note_calcul(
+            donnees, site=dict(SITE, source='lead_gps')))
+        for brut in ('consumption.saisons', 'FicheTechnique', 'degradation_ann', 'lead_gps', '×1.2', '×0.9'):
+            self.assertNotIn(brut, html)
+        self.assertIn('consommation par saison', html)
+        self.assertIn('×1,2', html)
+        self.assertIn('coordonnées GPS du lead', html)
