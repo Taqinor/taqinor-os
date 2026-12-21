@@ -1296,6 +1296,42 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                 return
         self.fail('aucun trait de rappel produit')
 
+    def test_lot70_acal2162_cote_sortie_du_cadre_ni_sur_le_titre_ni_sur_la_rose_et_rappel_continu(self):
+        """ACAL2162 — pour quatre orientations (les quatre cotes), aucune boîte de lettre ou de valeur ne recoupe le
+        titre de la page ni la rose des vents ; le trait de rappel va, sans coupure, du trait de la cote au bord de
+        la boîte de sa valeur (écart de 0,6 mm au plus)."""
+        import random
+
+        titre = next(b for b in boites_de_textes(self.pan_plein(random.Random(7))[0]) if b[4].endswith('plan de pose'))
+        rose = (270.0, 148.0, 290.0, 168.0)  # la flèche (x = 281, y = 150 à 162) et sa lettre N
+        fautes, rappels = [], 0
+        for azimut in (0.0, 90.0, 180.0, 270.0):
+            rng = random.Random(7)
+            for k in range(40):
+                svg, _nombre = self.pan_plein(rng, azimut)
+                for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
+                    boites = boites_de_textes(groupe)
+                    for boite in boites:
+                        for nom, zone in (('titre', titre[:4]), ('rose', rose)):
+                            if boite[0] < zone[2] and zone[0] < boite[2] and boite[1] < zone[3] and zone[1] < boite[3]:
+                                fautes.append((azimut, k, nom, boite[4]))
+                    rappel = re.findall(r'<line ([^>]*stroke-dasharray[^>]*)>', groupe)
+                    if not rappel:
+                        continue
+                    rappels += 1
+                    a = {n: float(v) for n, v in re.findall(r'([xy]\d)="([^"]*)"', rappel[0])}
+                    valeur = next((b for b in boites if b[4].endswith(' m')), None)
+                    if valeur is None:
+                        fautes.append((azimut, k, 'rappel sans valeur', groupe))
+                        continue
+                    fin = (a['x2'], a['y2'])
+                    ecart = math.hypot(max(valeur[0] - fin[0], 0.0, fin[0] - valeur[2]),
+                                       max(valeur[1] - fin[1], 0.0, fin[1] - valeur[3]))
+                    if ecart > 0.6:
+                        fautes.append((azimut, k, 'rappel coupé de %.1f mm' % ecart, valeur[4]))
+        self.assertEqual(fautes, [])
+        self.assertGreater(rappels, 0)
+
     def test_lot69_aucune_cote_ni_lettre_dans_la_colonne_de_la_legende(self):
         """Lot 69 — ACAL1935 : une cote sur un pan qui remplit la largeur du dessin (valeur et lettre poussées vers
         l'est) ne passe jamais dans la colonne de la légende (x ≥ 214 mm), même sortie du cadre."""
