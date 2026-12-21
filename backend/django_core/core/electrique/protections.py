@@ -243,7 +243,7 @@ def calibrer_branches_ac(branches, phases=1, tension_reseau_v=0.0):
         ib_a = courant_de_branche_ac(branche)
         if ib_a is None:
             omissions.append(
-                "branche AC %s : calibre de protection OMIS — le courant "
+                "branche AC %s : calibre de protection omis — le courant "
                 "d'emploi « i_branche_a » n'est pas publié par la branche"
                 % (branche.get("repere") or repere))
             continue
