@@ -19,11 +19,39 @@ import { racineDepot } from './harnaisAtelier';
 
 type Hydratation = ReturnType<typeof hydrateFromDevis>;
 
-/** L'`exemple` COMPLET du contrat `roof_layout_v2.schema.json`, lu dans le dépôt. */
+/** Un degré par mètre de l'exemple : le contour 10 × 6 devient un toit d'environ 100 × 60 m, loin de la borne des 10 hectares. */
+const DEGRE_PAR_METRE_EXEMPLE = 1e-5;
+
+/**
+ * L'`exemple` du contrat décrit les pans en mètres locaux (`[[0, 0], [10, 0], …]`), alors que le contrat dit
+ * `[[lng, lat], …]`. Lu tel quel, il est exactement le tracé que le sérialiseur écarte (ACAL2167 : « des mètres lus
+ * comme des degrés », plus de 10 hectares) : le pan disparaîtrait du document rouvert. Le harnais pose donc le même
+ * dessin à l'échelle d'un toit, autour du repère de l'exemple (`outline`), pans, obstacles et zones interdites ensemble
+ * pour que leurs positions relatives ne changent pas. Le fichier du contrat, lui, n'est pas modifié.
+ */
+function exempleAEchelleDeToit(exemple: Record<string, unknown>): Record<string, unknown> {
+  const outline = exemple.outline as Array<[number, number]> | undefined;
+  const [lat0, lng0] = outline?.[0] ?? [0, 0];
+  const arrondi = (v: number): number => Math.round(v * 1e7) / 1e7;
+  const lngDe = (x: number): number => arrondi(lng0 + x * DEGRE_PAR_METRE_EXEMPLE);
+  const latDe = (y: number): number => arrondi(lat0 + y * DEGRE_PAR_METRE_EXEMPLE);
+  const anneau = (a: unknown): unknown => (Array.isArray(a) ? a.map(([x, y]: [number, number]) => [lngDe(x), latDe(y)]) : a);
+  for (const z of (exemple.zones as Array<Record<string, unknown>> | undefined) ?? []) {
+    z.vertices = anneau(z.vertices);
+    for (const o of (z.obstacles as Array<Record<string, number>> | undefined) ?? []) {
+      o.centerLng = lngDe(o.centerLng);
+      o.centerLat = latDe(o.centerLat);
+    }
+  }
+  for (const x of (exemple.exclusionZones as Array<Record<string, unknown>> | undefined) ?? []) x.vertices = anneau(x.vertices);
+  return exemple;
+}
+
+/** L'`exemple` COMPLET du contrat `roof_layout_v2.schema.json`, lu dans le dépôt, pans à l'échelle d'un toit. */
 export function exempleRoofLayoutV2(): Record<string, unknown> {
-  return (JSON.parse(readFileSync(join(
+  return exempleAEchelleDeToit((JSON.parse(readFileSync(join(
     racineDepot(), 'backend', 'django_core', 'apps', 'calepinage', 'contract_samples', 'roof_layout_v2.schema.json',
-  ), 'utf8')) as { exemple: Record<string, unknown> }).exemple;
+  ), 'utf8')) as { exemple: Record<string, unknown> }).exemple);
 }
 
 /** L'état vivant d'un atelier qui vient de démarrer (défauts de roof-tool-pro11.ts). */

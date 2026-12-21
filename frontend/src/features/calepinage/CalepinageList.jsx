@@ -1,6 +1,7 @@
 import { useContext, useMemo, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { messageRefus } from './commun/refusServeur'
+import useDroitMetier from '../sav/useDroitMetier'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   CircleCheck, CircleDashed, CircleX, Columns3, LayoutGrid, Plus, Search, SlidersHorizontal,
@@ -11,7 +12,7 @@ import crmApi from '../../api/crmApi'
 import useResource from '../../hooks/useResource'
 import { unwrapList } from '../../api/resource'
 import {
-  Button, Card, Checkbox, Combobox, EmptyState, Input, Label, Spinner,
+  Button, Card, Checkbox, Combobox, EmptyState, Input, Label, Skeleton,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '../../ui'
 import { urlImage } from './urlImage'
@@ -324,6 +325,8 @@ export default function CalepinageList() {
   const [filtresOuverts, setFiltresOuverts] = useState(false)
   // CALX406 — l'identifiant du responsable filtré ('' = tous).
   // « Mes calepinages » : l'identifiant de la personne connectée (lu du magasin, jamais deviné).
+  // La création exige `calepinage_gerer` (serveur) : sans ce droit, aucun bouton « Nouveau calepinage ».
+  const peutCreer = useDroitMetier('calepinage_gerer')
   const contexteRedux = useContext(ReactReduxContext)
   const idMoi = contexteRedux?.store?.getState?.()?.auth?.user?.id
 
@@ -447,10 +450,12 @@ export default function CalepinageList() {
             onChange={(e) => surFiltre(setQ)(e.target.value)}
           />
         </div>
-        <Button className="cliste-action h-11 gap-2 px-[18px] font-bold" onClick={() => navigate('/calepinage/nouveau')}>
-          <Plus size={18} aria-hidden="true" />
-          <span className="cliste-action-texte">Nouveau calepinage</span>
-        </Button>
+        {peutCreer ? (
+          <Button className="cliste-action h-11 gap-2 px-[18px] font-bold" onClick={() => navigate('/calepinage/nouveau')}>
+            <Plus size={18} aria-hidden="true" />
+            <span className="cliste-action-texte">Nouveau calepinage</span>
+          </Button>
+        ) : null}
       </div>
 
       {/* Les puces d'état : celles du serveur (Brouillon, Validé, Périmé, Refusé), chacune avec son effectif quand il est servi. */}
@@ -633,7 +638,16 @@ export default function CalepinageList() {
       ) : null}
 
       {loading ? (
-        <div className="flex justify-center py-10"><Spinner /></div>
+        /* Squelette de la forme des vignettes (image + titre + ligne) : la liste met 4 à 6 s à arriver, l'écran ne reste pas vide. */
+        <div role="status" aria-label="Chargement des calepinages" className="cliste-grille grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} aria-hidden="true" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+              <Skeleton className="h-[168px] w-full" />
+              <Skeleton className="h-3.5 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          ))}
+        </div>
       ) : null}
 
       {!loading && !error && lignes.length === 0 ? (
@@ -642,10 +656,12 @@ export default function CalepinageList() {
           title={filtreActif ? 'Aucun calepinage ne correspond à ces filtres' : 'Aucun calepinage pour l’instant'}
           description={filtreActif
             ? 'Élargissez la recherche, ou réinitialisez les filtres pour revoir toute la liste.'
-            : 'Un calepinage part d’un lead ou d’un client : choisissez-en un, et l’atelier s’ouvre sur son toit. Vous pourrez ensuite générer le devis depuis le calepinage.'}
+            : (peutCreer
+              ? 'Un calepinage part d’un lead ou d’un client : choisissez-en un, et l’atelier s’ouvre sur son toit. Vous pourrez ensuite générer le devis depuis le calepinage.'
+              : 'Les calepinages dont vous faites le relevé apparaîtront ici. Pour en créer un, demandez à un responsable.')}
           action={filtreActif ? (
             <Button size="sm" variant="outline" onClick={reinitialiser}>Réinitialiser les filtres</Button>
-          ) : (
+          ) : !peutCreer ? null : (
             <Button size="sm" onClick={() => navigate('/calepinage/nouveau')}>
               <Plus size={16} aria-hidden="true" />
               Créer un calepinage

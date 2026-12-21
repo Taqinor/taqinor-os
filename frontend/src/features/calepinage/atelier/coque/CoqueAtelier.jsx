@@ -9,6 +9,7 @@ import {
 import { ecouterResultat, publierPoseModifiee, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
 import { useModeExpertParAdresse } from '../modeExpert'
 import { PARAM_ONGLET, resoudreOnglet } from '../onglets'
+import { useCarteSoleilALEntree } from '../carteSoleilALEntree' // ACAL1984 — l'ensoleillement à l'entrée de Panneaux, aussi en Expert
 import { usePlanALEntreeDEtape } from './usePlanALEntreeDEtape' // T4-X5-017 — cadrage sorti tel quel (partagé avec le plein écran)
 import {
   CADRES, ETAPES, ecranCoque, etapeDeOnglet, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, totalARegler, useParcours,
@@ -383,6 +384,9 @@ export default function CoqueAtelier({
   // Suites v2 — la carte dessine ce que dessine la maquette de l'étape : cotes, contour or et coins au Toit ; chaînes et
   // onduleur à l'Électrique. En Expert et au client, aucune étape n'est déclarée : tout reste comme avant.
   useEffect(() => { builderApiCoque?.etapeAtelier?.(expert || presentation ? null : cleEtape) }, [builderApiCoque, cleEtape, expert, presentation])
+  // ACAL1984 — l'Expert ne monte aucun écran d'étape : au rechargement, les panneaux restaient sans teinte (verre nu, sombre).
+  // La coque allume la carte d'accès à l'entrée de Panneaux par le MÊME crochet que l'écran guidé, une fois le constructeur prêt.
+  useCarteSoleilALEntree(expert && !presentation && cleEtape === 'panneaux' && Boolean(builderApiCoque))
 
   // J1 — présentation : ni résultat ni détail pour le bandeau (masqué) — aucune lecture de plus devant le client.
   const resultatServi = useResultatServi(calepinageId, !presentation, enregistreLe)

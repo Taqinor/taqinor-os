@@ -250,7 +250,7 @@ describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une
     opt.majChiffrage(servi as never); // le bloc relu après « Enregistrer » : celui de la pose affichée
     const posee = () => document.querySelector<HTMLButtonElement>('button[data-variant][aria-pressed="true"]')!;
     const depart = posee().dataset.variant!;
-    expect(lire('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an`);
+    expect(lire('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an · estimation`);
     const autre = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-variant]')).find((b) => ![depart, 'south-max'].includes(b.dataset.variant!) && b.title.match(/à (\d+)°/)?.[1] !== posee().title.match(/à (\d+)°/)?.[1])!;
     autre.click();
     const sienneKwc = `${fmtKwc(pickVariantCards(ctx.matrixResult).find((c) => c.id === autre.dataset.variant)!.kwc)} kWc`; // lot 69 : la carte Est-Ouest pose ce qui TIENT, donc son propre kWc (plus celui de « Couvre »)
@@ -260,7 +260,7 @@ describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une
     expect(posee().textContent).not.toMatch(/12\s345/);
     expect(texteTotalProduction(1, Number(servi.kwc.valeur), true, ctx.opts.chiffrage)).toBe('production au prochain enregistrement'); // le Total (zones.ts) lit ce bloc
     document.querySelector<HTMLButtonElement>(`button[data-variant="${depart}"]`)!.click();
-    expect(lire('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an`);
+    expect(lire('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an · estimation`);
   });
   it('point 3 — toit plat du geste rapide : « Pleine rive » posée (aucun retrait appliqué) est DITE à côté des retraits ; un retrait saisi garde la marge, dit aussi', () => {
     document.body.innerHTML = '<div class="rp9-setbacks"><input id="rp9-setback-lateral" value="0.5"></div>';

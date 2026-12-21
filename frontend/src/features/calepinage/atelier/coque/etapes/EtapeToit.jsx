@@ -34,6 +34,8 @@ const auDoigt = () => typeof window !== 'undefined' && typeof window.matchMedia 
   && !!window.matchMedia('(pointer: coarse)')?.matches
 const astuceContour = () => `Glissez un coin pour le déplacer. ${auDoigt() ? 'Touchez deux fois' : 'Double-cliquez'} un bord pour ajouter un point.`
 const MOTIF_ECHELLE = 'Retracez d’abord le toit à la bonne échelle : le tracé actuel n’est pas utilisable.'
+/** Lot 70 — une forme choisie (« Plat ») sans « Créer le toit » ne pose aucun pan : l'étape Panneaux n'aurait rien où poser. */
+export const MOTIF_SANS_TOIT = 'Créez d’abord le toit'
 const ALERTE_ECHELLE = 'Le tracé semble à la mauvaise échelle : une surface si grande ne tient aucune rangée. Effacez-le et retracez le toit de près.'
 // ACAL1808 — le geste réel au doigt : un toucher pose un coin, toucher le premier coin ferme (le moteur de tracé, `apps/web`),
 // et l'ajout s'annule en retouchant « Ajouter un pan » (pas de touche Échap). Le frontend ne partage aucun module avec `apps/web` : une seule fonction ici.
@@ -491,17 +493,32 @@ function useAjoutPan(etat, relire) {
   return [actif, basculer]
 }
 
-/** Le « Besoin d'après la facture » de la puce selon l'état de la lecture : en chargement, rien (aucune absence
-    affirmée) ; en échec, « Lecture impossible — réessayer » ; lue, le chiffre servi (ou rien : pas de facture). */
+/** Lot 70 — la valeur de la puce tant que la taille n'est pas CONNUE (lecture en vol, relecture, premier calcul de la
+    conception en file) : jamais un chiffre provisoire, jamais le chiffre d'avant. */
+export const BESOIN_EN_CALCUL = 'calcul…'
+
+/** Le « Besoin d'après la facture » de la puce : UN seul chiffre, celui que sert `GET cible-factures/`
+    (`cible_factures.kwc`, la conception COURANTE du lead). En chargement ou en calcul, « calcul… » ; en échec, le
+    bouton qui dit ce qui n'a pas été lu (`motifEchec`) ; lu, le chiffre servi (ou rien : pas de facture). Lot 70 : la
+    conception relue n'est plus celle de l'ouverture (recalculée après un enregistrement, `pose_enregistree`) ⇒ le
+    chiffre le dit, pour qu'un second chiffre ne passe jamais pour le même calcul. */
 function besoinAffiche(facture) {
   if (facture.etat === 'echec') {
     return (
       <button type="button" className="cal-toit-reessayer" onClick={facture.reessayer} data-zone="besoin-echec">
-        Lecture impossible — réessayer
+        {`${facture.motifEchec || 'Lecture impossible'} — réessayer`}
       </button>
     )
   }
-  return facture.etat === 'ok' ? texteBesoin(facture.cible) : null
+  if (facture.etat !== 'ok' || facture.tailleInconnue || facture.calculEnCours) return BESOIN_EN_CALCUL
+  const texte = texteBesoin(facture.cible)
+  if (!texte || !facture.recalculee) return texte
+  const raison = facture.recalculee.raison
+  return (
+    <span data-zone="besoin-recalcule" title={raison ? `Conception recalculée : ${raison}` : 'Conception recalculée'}>
+      <ValeurUnite texte={texte} />{' · recalculé'}
+    </span>
+  )
 }
 
 function ResumeCarte({ surface, pans, besoin }) {
@@ -560,6 +577,8 @@ export default function EtapeToit({
     statut?.setAttribute('data-contredit', '1')
     return () => statut?.removeAttribute('data-contredit')
   }, [horsEchelle])
+  // Lot 70 — aucun pan (forme choisie sans « Créer le toit », rien tracé) : l'action suivante est désactivée, le motif DIT à côté.
+  const motifPied = horsEchelle ? MOTIF_ECHELLE : (etat.sansToit ? MOTIF_SANS_TOIT : null)
   return (
     <div className="cal-etape-toit">
       <div className="cal-toit-bloc cal-toit-bloc-forme">
@@ -573,12 +592,12 @@ export default function EtapeToit({
         </SectionEtape>
       </div>
       <Obstacles obstacles={etat.obstacles} relire={relire} />
-      {horsEchelle && action && (
+      {motifPied && action && (
         <PiedEtape>
-          <BoutonOr plein fleche disabled title={MOTIF_ECHELLE} aria-describedby="cal-toit-motif-echelle" data-testid="cal-action-etape-suivante">
+          <BoutonOr plein fleche disabled title={motifPied} aria-describedby="cal-toit-motif-pied" data-testid="cal-action-etape-suivante">
             {action.libelle}
           </BoutonOr>
-          <span id="cal-toit-motif-echelle" className="sr-only">{MOTIF_ECHELLE}</span>
+          <span id="cal-toit-motif-pied" className={horsEchelle ? 'sr-only' : 'cal-pan-note'} data-zone="motif-pied">{motifPied}</span>
         </PiedEtape>
       )}
       <SurCarte>

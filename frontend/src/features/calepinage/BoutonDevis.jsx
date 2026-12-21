@@ -11,8 +11,9 @@ import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
 import {
   useAReglerPret, useEtatLecturePret, useLecturePartielle, useLecturePretInitiale, usePhraseUnSeulChiffre, usePointARegler,
+  usePointsBloquants,
 } from './commun/lecturePretAEnvoyer'
-import { totalARegler } from './atelier/parcoursGuide'
+import { ETAPES, etapeDeOnglet, totalARegler } from './atelier/parcoursGuide'
 import { useRefusPublie } from './production/refusPublie'
 import calepinageApi from '../../api/calepinageApi'
 import { direSansReponse, genererSansDoublon, relireApresEcriture } from './delaiReseau'
@@ -43,6 +44,12 @@ import {
    bloquant qui SERT sa cible (la terre : la case de justification, `terre.py::CIBLES_DES_MOTIFS`) mène à son champ,
    par LA destination des manques (`destinationManque` : onglet + `?champ=`, que `useOuvrirChamp` focalise). */
 const DOMAINES_REGLES_A_LEUR_ONGLET = ['chaines']
+
+/* Lot 69 (devis-bloque) — un point BLOQUANT de l'étape Électrique vient du verdict électrique publiable : son refus est
+   toujours offert à la dérogation (`services/devis.py::_garde_electrique`, `derogation_possible: True`), réservée au porteur
+   de `calepinage_approuver` (« approbateur », mot de MESSAGE_DEROGATION_RESERVEE). Les autres bloquants n'en ont pas. */
+const ETAPE_DEROGEABLE = 'electrique'
+const etapeDuPoint = (p) => ETAPES.find((e) => e.cle === (p?.cible?.etape || etapeDeOnglet(p?.cible?.onglet)))?.libelle ?? null
 
 function destinationRegler(calepinageId, b) {
   if (b?.cible?.onglet) return destinationManque(calepinageId, b)
@@ -619,7 +626,12 @@ function BoutonDevisCalepinageRendu({
   // ACAL2112 — refus connu du document ENREGISTRÉ (tout est déjà en place) : dit d'emblée, jamais après un envoi. Une scène
   // retouchée (« Modules déjà en place » décoché) rend le bouton : le geste enregistre d'abord.
   const refusConnu = (!sceneRetoucheeVue && detail.devis_refus_connu) || null
-  const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null
+  // Lot 69 (devis-bloque) — un point que « Prêt à envoyer ? » sert BLOQUANT refuserait le devis (409) : connu avant l'envoi, le
+  // bouton se désactive et dit quoi, où le régler et qui peut déroger. Un approbateur garde le bouton (parcours de dérogation
+  // inchangé) ; une lecture absente ou périmée ne désactive rien.
+  const bloquantsConnus = usePointsBloquants(calepinageId)
+  const bloqueAvant = !peutDeroger && bloquantsConnus?.length > 0 ? bloquantsConnus : null
+  const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null || bloqueAvant != null
 
   const executer = async (appel, { messageServeur, attente = false, geste = 'generer' } = {}) => {
     if (enCours) return
@@ -1195,6 +1207,24 @@ function BoutonDevisCalepinageRendu({
         <p className="text-sm text-destructive" role="status" data-testid="cal-devis-refus-connu">{refusConnu}</p>
       )}
 
+      {bloqueAvant && !bloquage?.bloquants && !occupe && (
+        <div className="cal-devis-bloque min-w-0 text-sm" role="status" data-testid="cal-devis-bloque-avant">
+          <p className="font-semibold text-destructive">
+            {`Devis bloqué : ${[...new Set(bloqueAvant.map((p) => p.libelle).filter(Boolean))].join(', ') || 'un point à régler'}.`}
+          </p>
+          {bloqueAvant[0].cause ? (
+            <RefusReplie texte={bloqueAvant[0].cause} classe="text-xs text-foreground" testId="cal-devis-bloque-plus" />
+          ) : null}
+          <Link {...destinationRegler(calepinageId, { cible: bloqueAvant[0].cible })} data-testid="cal-devis-bloque-regler"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline">
+            {etapeDuPoint(bloqueAvant[0]) ? `Régler dans ${etapeDuPoint(bloqueAvant[0])}` : 'Régler'}
+          </Link>
+          {bloqueAvant.some((p) => p.etape === ETAPE_DEROGEABLE) && (
+            <p className="text-xs text-muted-foreground" data-testid="cal-devis-bloque-derogation">Un approbateur peut déroger.</p>
+          )}
+        </div>
+      )}
+
       {/* REFUS SERVEUR — le bandeau NOMME le champ, le message est celui du
           serveur, mot pour mot. */}
       {refus && (
@@ -1217,9 +1247,11 @@ function BoutonDevisCalepinageRendu({
       {/* ACAL171 — refus ÉLECTRIQUE : les bloquants du serveur, mot pour mot ;
           la dérogation n'est offerte qu'à un approbateur. */}
       {bloquage?.bloquants && (
-        <div ref={cadreBloquants} role="alert" className="border border-alert-300/40 p-3" data-testid="cal-devis-bloquants">
+        <div ref={cadreBloquants} role="alert" className="min-w-0 max-w-full break-words border border-alert-300/40 p-3"
+          data-testid="cal-devis-bloquants">
+          {/* Lot 69 (devis-bloque, point 2) — le texte du serveur peut être long : replié comme tout refus du pied. */}
           {bloquage.detail && (
-            <p className="text-sm text-destructive">{bloquage.detail}</p>
+            <RefusReplie texte={bloquage.detail} classe="text-sm text-destructive" testId="cal-devis-bloquants-plus" />
           )}
           <ul className="mt-1 space-y-1 text-sm text-destructive">
             {bloquage.bloquants.map((b, i) => (

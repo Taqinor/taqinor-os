@@ -18,6 +18,7 @@ CALX70) ; sélecteur ventes RÉEL sur un devis en base.
 Run :
     python manage.py test apps.calepinage.tests.test_acal_ecart_devis -v2
 """
+import ast
 import copy
 import csv
 import io
@@ -32,8 +33,9 @@ from django.core.management import call_command
 from django.db import connection
 from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils.timezone import localtime
 
-from apps.calepinage.models import Calepinage
+from apps.calepinage.models import Calepinage, CalepinageVariante
 from apps.calepinage.services.electrique import (
     BLOCS_SIMULATION, CLE_SIMULATION, resultat_calepinage,
 )
@@ -178,8 +180,15 @@ class EcartDevisTest(BaseApiCalepinage):
             depose['production']['total']['complete'] = False
             Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
         sortie, fin = io.StringIO(), io.StringIO()
-        servi = (lambda calepinage, variante=None: resultat_calepinage(calepinage, materiel=MATERIEL))
-        with mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=servi), \
+        # Lot 69 (ombrage-envoi, R1) — la commande ne lit plus ``resultat_servi`` : sous ``productible_seul`` elle lit
+        # ``production_servie_seule`` et ``resultat_calepinage(publication_croisee=False)``. Le matériel de l'essai est
+        # donc imposé au calcul de la publication lui-même, que TOUS ces chemins appellent.
+
+        def avec_le_materiel_de_l_essai(calepinage, **options):
+            return resultat_calepinage(calepinage, **dict(options, materiel=options.get('materiel') or MATERIEL))
+
+        with mock.patch('apps.calepinage.services.electrique.resultat_calepinage',
+                        side_effect=avec_le_materiel_de_l_essai), \
                 CaptureQueriesContext(connection) as requetes:
             call_command('lister_devis_deux_productions', company_id=self.company.pk, stdout=sortie, stderr=fin)
         ecritures = [q['sql'] for q in requetes.captured_queries
@@ -201,6 +210,50 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
+
+    def test_lot69_liste_des_tables_ombrage_perimees_lecture_seule(self):
+        """Lot 69 (ombrage-perime) — ``lister_tables_ombrage_perimees`` liste le calepinage dont un pan porte une table
+        d'accès d'une autre pose (12 panneaux, 2 valeurs) avec son devis envoyé ; pas le calepinage sain. Aucune
+        requête d'écriture, aucun nom de client, la dernière ligne totalise."""
+        Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')
+        perime = copy.deepcopy(LAYOUT)
+        perime['zones'][0]['geometry'].update(
+            panels=[{'u': i, 'v': 0} for i in range(12)], solarAccess={'values': [0.9, 0.8]})
+        touche, sain = self._calepinage(layout=perime), self._calepinage(devis=False)
+        # Lot 69 (arrêt) — la variante retenue est lue aussi ; une simple option sans devis ne l'est pas.
+        from apps.calepinage.services.variantes import bascule_autorisee
+
+        with bascule_autorisee():  # ``retenue`` ne s'écrit que par la porte du service de variantes
+            retenue = CalepinageVariante.objects.create(company=self.company, calepinage=sain, nom='B',
+                                                        roof_layout=perime, retenue=True)
+        CalepinageVariante.objects.create(company=self.company, calepinage=sain, nom='C', roof_layout=perime)
+        sortie = io.StringIO()
+        servi = (lambda calepinage, variante=None: resultat_calepinage(calepinage, materiel=MATERIEL))
+        with mock.patch('apps.calepinage.selectors.resultat_servi', side_effect=servi), \
+                CaptureQueriesContext(connection) as requetes:
+            call_command('lister_tables_ombrage_perimees', company_id=self.company.pk, stdout=sortie)
+        ecritures = [q['sql'] for q in requetes.captured_queries
+                     if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')]
+        self.assertEqual(ecritures, [])
+        *lignes, total = list(csv.DictReader(io.StringIO(sortie.getvalue())))
+        self.assertEqual([(ligne['calepinage'], ligne['variante']) for ligne in lignes],
+                         [(str(touche.pk), ''), (str(sain.pk), str(retenue.pk))])  # ordre des pk
+        ligne = next(ligne for ligne in lignes if not ligne['variante'])
+        self.assertEqual(ligne['societe'], str(self.company.pk))
+        self.assertEqual(ligne['pans_touches'], 'PAN-A : 2 valeur(s) / 12 panneau(x)')
+        self.assertIn(ligne['simulation'], ('à jour', 'périmée'))
+        self.assertTrue(ligne['devis'].startswith('%s DEV-202610-0648 envoye' % self.devis.pk))
+        self.devis.refresh_from_db()
+        self.assertIn('modifié le %s' % localtime(self.devis.updated_at).date().isoformat(), ligne['devis'])
+        de_variante = next(ligne for ligne in lignes if ligne['variante'])
+        self.assertEqual((de_variante['pans_touches'], de_variante['devis']),
+                         ('PAN-A : 2 valeur(s) / 12 panneau(x)', ''))
+        self.assertEqual((total['calepinage'], total['pans_touches'], total['variante'], total['devis']),
+                         ('total', 'calepinages touchés : 1', 'variantes touchées : 1',
+                          'liés à un devis envoyé : 1 ; liés à un devis accepté : 0'))
+        self.assertNotIn(self.client_a.nom, sortie.getvalue())
+        touche.refresh_from_db()
+        self.assertEqual(touche.roof_layout['zones'][0]['geometry']['solarAccess'], {'values': [0.9, 0.8]})
 
     def test_ecart_null_sans_devis_ou_perime(self):
         sans_devis = self._calepinage(devis=False)
@@ -915,25 +968,34 @@ class GardeProductionNulleTest(SimpleTestCase):
     def test_la_commande_liste_le_devis_au_lieu_de_tomber(self):
         """``lignes_du_devis`` (corps de ``lister_devis_deux_productions``) lit la conception retenue puis le
         productible servi : les deux relisent la production nulle de la même pose. Le devis est LISTÉ (cas A),
-        pas remplacé par une ligne ``erreur`` « RecursionError »."""
+        pas remplacé par une ligne ``erreur`` « RecursionError ».
+
+        ACAL2149 (lot 69, pa1-liste) — sous la liste, la production nulle relit la publication SANS ses lectures
+        croisées (``publication_croisee=False``) : jamais ``resultat_servi`` entier, dont l'état de la simulation
+        automatique peut mettre une relance du lead en file. Les raisons de la pose nulle restent les mêmes."""
         from apps.calepinage.management.commands.lister_devis_deux_productions import lignes_du_devis
         from apps.calepinage.selectors_devis import production_nulle_du_calepinage
 
-        calepinage, appels, relus = self._calepinage(), [], []
-        servi = self._servi_qui_relit_la_production_nulle(appels, relus)
+        calepinage, croisees, relus, raisons = self._calepinage(), [], [], []
+
+        def publication(calepinage, **options):  # la publication relit la conception, donc la production nulle
+            croisees.append(options.get('publication_croisee', True))
+            relus.append(production_nulle_du_calepinage(calepinage))
+            return copy.deepcopy(self.SERVI)
 
         def conception_retenue(devis_id, company):
-            production_nulle_du_calepinage(calepinage)
+            raisons.append(production_nulle_du_calepinage(calepinage))
             return {'option': 'sans', 'production_annuelle_kwh': 10000.0}
 
         def productible(devis_id, company, **kw):
-            production_nulle_du_calepinage(calepinage)
+            raisons.append(production_nulle_du_calepinage(calepinage))
             return {'p50_kwh': 12000.0, 'complete': False, 'motif': 'pertes incomplètes'}
 
         devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'brouillon', 'date_envoi': None,
                  'onduleur_du_moteur': None}
         base = 'apps.calepinage.selectors_devis.'
-        with mock.patch(base + 'resultat_servi', side_effect=servi), \
+        with mock.patch(base + 'resultat_servi', side_effect=AssertionError('publication entière en liste')), \
+                mock.patch('apps.calepinage.services.electrique.resultat_calepinage', side_effect=publication), \
                 mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
                 mock.patch(base + 'conception_retenue_du_devis_id', side_effect=conception_retenue), \
                 mock.patch(base + 'productible_pose_servi', side_effect=productible), \
@@ -944,4 +1006,230 @@ class GardeProductionNulleTest(SimpleTestCase):
         self.assertEqual([(ligne['devis'], ligne['cas']) for ligne in lignes], [(5, 'A')])
         self.assertEqual(float(lignes[0]['valeur_actuelle_kwh']), 10000.0)
         self.assertEqual(float(lignes[0]['valeur_future_kwh']), 12000.0)
-        self.assertEqual(len(appels), 2)
+        self.assertEqual(croisees, [False, False])  # une lecture par appel extérieur, sans lectures croisées
+        self.assertEqual(relus, [{'raisons': []}, {'raisons': []}])  # la boucle est coupée au 2e tour
+        self.assertEqual(raisons, [{'raisons': [self.RAISON]}] * 2)  # mêmes raisons que la lecture complète
+
+    def test_la_commande_lit_le_productible_seul_jamais_la_publication_entiere(self):
+        """R1 (lot 69, ombrage-envoi) — ``lignes_du_devis`` lit le productible et la production annoncée sous
+        ``productible_seul`` (``production_servie_seule``) : jamais l'état de la simulation automatique de
+        ``resultat_servi``, qui peut mettre une relance du lead en file pendant une commande en lecture."""
+        from apps.calepinage.management.commands.lister_devis_deux_productions import lignes_du_devis
+        from apps.calepinage.selectors_devis import _PRODUCTIBLE_SEUL
+
+        vu = []
+        devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'brouillon', 'date_envoi': None,
+                 'onduleur_du_moteur': None}
+        base = 'apps.calepinage.selectors_devis.'
+        with mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
+                mock.patch(base + 'conception_retenue_du_devis_id',
+                           return_value={'option': 'sans', 'production_annuelle_kwh': 10000.0}), \
+                mock.patch(base + 'productible_pose_servi', side_effect=lambda *a, **k: vu.append(
+                    _PRODUCTIBLE_SEUL.get()) or {'p50_kwh': 12000.0, 'complete': False, 'motif': 'x'}), \
+                mock.patch(base + 'tolerance_kwc_calepinage', return_value=0.1), \
+                mock.patch(base + 'production_annoncee_du_devis', side_effect=lambda *a: vu.append(
+                    _PRODUCTIBLE_SEUL.get()) or {'servie': True, 'signe': False}), \
+                mock.patch(base + 'devis_lu_par_pk', return_value=None):
+            lignes = lignes_du_devis(5, self._calepinage())
+        self.assertEqual([ligne['cas'] for ligne in lignes], ['A'])
+        self.assertEqual(vu, [True, True])
+        self.assertFalse(_PRODUCTIBLE_SEUL.get())  # rendu après la lecture
+
+    def test_le_materiel_de_la_conception_lu_par_le_productible_ne_met_aucune_relance_en_file(self):
+        """Lot 69 (ecretage-fige, point 3) — hors des lectures croisées coupées par ``productible_seul``, le
+        productible relit le matériel de la conception (``electrique.resoudre_materiel`` →
+        ``equipements.materiel_de_la_conception`` → ``devis_retenu.conception_du_calepinage``). Sans version rangée
+        du lead, cette porte mettait le premier calcul en file : la commande en lecture n'en met AUCUN (ni tâche, ni
+        marqueur de cache), que la conception rangée soit absente (« premier calcul ») ou PÉRIMÉE (filet ADEV140).
+
+        ``productible_pose_servi`` n'est PAS doublé : seuls la lecture de la ligne, le calcul lourd de la publication
+        (``electrique.resultat_calepinage``, dont le doublure appelle le VRAI ``resoudre_materiel``) et la ligne de
+        version sont remplacés ; ``conception_ou_calcul``, ``_perimee`` et ``receivers.mettre_en_file`` sont réels."""
+        from authentication.models import Company
+
+        from apps.calepinage.management.commands.lister_devis_deux_productions import lignes_du_devis
+        from apps.calepinage.services import electrique
+        from apps.ventes import selectors_conception
+
+        perimee_reelle, resoudre_reel = selectors_conception._perimee, electrique.resoudre_materiel
+        version = SimpleNamespace(pk=3, company_id=1, lead_id=42, calepinage_id=None, empreinte='ancienne')
+
+        def forme(version, suivi_des_devis=True, peremption=True):  # le seul champ lu ici : ``perimee`` (l. 137)
+            return {'etat': 'incomplet', 'valeurs': {},
+                    'perimee': perimee_reelle(version) if peremption else False}
+
+        def publication(calepinage, **options):
+            resoudre_reel(calepinage.company, {}, calepinage=calepinage)
+            return {'calepinage': calepinage.pk, 'simule': True, 'simulation_perimee': False,
+                    'production': {'total': {'kwc': 7.2, 'p50_kwh': 12000.0, 'complete': False}}}
+
+        devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'brouillon', 'date_envoi': None,
+                 'onduleur_du_moteur': None}
+        base, conception = 'apps.calepinage.selectors_devis.', 'apps.ventes.selectors_conception.'
+        for cas, rangee in (('absente', None), ('perimee', version)):
+            calepinage = SimpleNamespace(pk=7, lead_id=42, company=Company(pk=1), company_id=1, devis_id=99,
+                                         appel_offre_id=None, roof_layout=None, resultat={})
+            versions = mock.Mock()
+            versions.return_value.filter.return_value.select_related.return_value.first.return_value = rangee
+            with self.subTest(conception=cas), \
+                    mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
+                    mock.patch(base + 'conception_retenue_du_devis_id',
+                               return_value={'option': 'sans', 'production_annuelle_kwh': 10000.0}), \
+                    mock.patch(base + '_calepinage_lisible_pour_devis', return_value=calepinage), \
+                    mock.patch(base + 'variante_portant_le_devis', return_value=None), \
+                    mock.patch(base + 'tolerance_kwc_calepinage', return_value=0.1), \
+                    mock.patch(base + 'production_annoncee_du_devis', return_value={'servie': True, 'signe': False}), \
+                    mock.patch(base + 'devis_lu_par_pk', return_value=None), \
+                    mock.patch.object(electrique, 'resultat_calepinage', side_effect=publication), \
+                    mock.patch('apps.stock.selectors.get_produit_scoped', return_value=None), \
+                    mock.patch(conception + '_versions', versions), \
+                    mock.patch(conception + '_forme', side_effect=forme), \
+                    mock.patch(conception + '_empreinte_des_entrees', return_value='nouvelle'), \
+                    mock.patch('apps.ventes.tasks.task_relancer_conception') as tache, \
+                    mock.patch('django.core.cache.cache') as cache:
+                cache.add.return_value = True
+                lignes = lignes_du_devis(5, calepinage)
+                self.assertEqual([ligne['cas'] for ligne in lignes], ['A'])
+                self.assertEqual(float(lignes[0]['valeur_future_kwh']), 12000.0)
+                versions.assert_called()  # la conception a bien été lue par le productible
+                tache.apply_async.assert_not_called()
+                tache.delay.assert_not_called()
+                cache.add.assert_not_called()
+                cache.set.assert_not_called()
+
+
+class TablesOmbragePerimeesVarianteTest(SimpleTestCase):
+    """Lot 69 (arrêt) — ``lister_tables_ombrage_perimees`` : la ligne d'une variante et les totaux, sans base."""
+
+    PERIME = {'zones': [{'id': 'PAN-A', 'label': 'PAN-A', 'geometry': {
+        'panels': [{'u': i, 'v': 0} for i in range(12)], 'solarAccess': {'values': [0.9, 0.8]}}}]}
+
+    def _variante(self, layout, resultat=None):
+        return SimpleNamespace(pk=7, calepinage_id=3, company_id=2, devis_id=None, roof_layout=layout,
+                               resultat=resultat)
+
+    def test_variante_perimee_listee_sans_verdict_invente(self):
+        from apps.calepinage.management.commands.lister_tables_ombrage_perimees import ligne_de_variante
+        from apps.calepinage.services.devis_retenu import _EN_LISTE
+        from apps.calepinage.services.electrique import CLE_SIMULATION
+
+        vu = []
+        with mock.patch('apps.calepinage.management.commands.lister_tables_ombrage_perimees._ligne',
+                        side_effect=lambda *a, **k: vu.append(_EN_LISTE.get()) or {}):
+            ligne_de_variante(self._variante(self.PERIME))
+        self.assertEqual(vu, [True])  # lue sous lecture_de_liste : aucune relance mise en file
+        ligne = ligne_de_variante(self._variante(self.PERIME, {CLE_SIMULATION: {'hash_entree': 'h'}}))
+        self.assertEqual((ligne['societe'], ligne['calepinage'], ligne['variante']), (2, 3, 7))
+        self.assertEqual(ligne['pans_touches'], 'PAN-A : 2 valeur(s) / 12 panneau(x)')
+        self.assertEqual(ligne['simulation'], 'rangée (fraîcheur non évaluée pour une variante)')
+        self.assertEqual(ligne['devis'], '')
+        a_jour = copy.deepcopy(self.PERIME)
+        a_jour['zones'][0]['geometry']['solarAccess']['values'] = [0.9] * 12
+        self.assertIsNone(ligne_de_variante(self._variante(a_jour)))
+
+    def test_etat_simulation_lu_sans_resultat_servi_ni_relance(self):
+        """R1 — le verdict de fraîcheur vient de ``production_servie_seule`` : ni ``resultat_servi`` ni l'état de la
+        simulation automatique (qui peut mettre une relance en file) ne sont appelés."""
+        from apps.calepinage.management.commands.lister_tables_ombrage_perimees import etat_simulation
+        from apps.calepinage.services.electrique import CLE_SIMULATION
+
+        calepinage = SimpleNamespace(pk=3, company_id=2, resultat={CLE_SIMULATION: {'hash_entree': 'h'}})
+        interdit = AssertionError('chemin qui peut mettre une relance en file')
+        with mock.patch('apps.calepinage.selectors.resultat_servi', side_effect=interdit), \
+                mock.patch('apps.calepinage.services.simulation_auto.etat_simulation_automatique',
+                           side_effect=interdit), \
+                mock.patch('apps.calepinage.services.electrique.production_servie_seule',
+                           side_effect=[{'simulation_perimee': True}, {'simulation_perimee': False}]) as lue:
+            self.assertEqual(etat_simulation(calepinage), 'périmée')
+            self.assertEqual(etat_simulation(calepinage), 'à jour')
+            self.assertEqual(etat_simulation(SimpleNamespace(resultat={})), 'aucune')
+        self.assertEqual(lue.call_count, 2)
+
+    def test_cellule_des_devis_et_totaux(self):
+        from apps.calepinage.management.commands.lister_tables_ombrage_perimees import (
+            cellule_des_devis, ligne_totaux,
+        )
+
+        self.assertEqual(cellule_des_devis([(5, 'DEV-1', 'envoye', '2026-10-02', '2026-10-01'),
+                                            (6, '', '', '', '')]),
+                         '5 DEV-1 envoye 2026-10-02 modifié le 2026-10-01 ; '
+                         '6 sans référence sans statut non envoyé modifié le inconnu')
+        total = ligne_totaux([{'pans_touches': 'x', 'variante': '', '_statuts': [('accepte', '')]},
+                              {'pans_touches': 'x', 'variante': 7, '_statuts': []},
+                              {'calepinage': 9, 'simulation': 'non lu : x'}])
+        self.assertEqual((total['pans_touches'], total['variante'], total['devis']),
+                         ('calepinages touchés : 1', 'variantes touchées : 1',
+                          'liés à un devis envoyé : 1 ; liés à un devis accepté : 1'))
+        self.assertIn('non lus : 1', total['simulation'])
+
+
+class CommandesListerSansRelanceTest(SimpleTestCase):
+    """Lot 69 (ecretage-fige, point 4) — garde STRUCTURELLE (arbre syntaxique, aucune exécution, aucune base) :
+    dans une commande ``lister_*`` (lecture seule), chaque appel d'un lecteur qui peut mettre une relance de la
+    conception en file est fait sous ``devis_retenu.lecture_de_liste``, directement ou dans une fonction du module
+    que l'on n'appelle que sous ce bloc. Un nouvel appel nu fait rougir ce test."""
+
+    #: Les lecteurs dont la lecture peut aboutir à ``conception_ou_calcul`` sans ``en_liste`` (relance en file).
+    RELANCENT = frozenset({
+        'resultat_servi', 'resultat_calepinage', 'production_servie_seule', 'productible_pose_servi',
+        'production_annoncee_du_devis', 'productible_pose_du_calepinage', 'conception_du_calepinage',
+        'materiel_de_la_conception', 'resoudre_materiel', 'conception_ou_calcul', 'conception_courante'})
+    GARDE = 'lecture_de_liste'
+
+    @staticmethod
+    def _nom(noeud):
+        return noeud.id if isinstance(noeud, ast.Name) else noeud.attr if isinstance(noeud, ast.Attribute) else None
+
+    def _sites(self, arbre):
+        """``[(nom appelé ou référencé, fonction englobante, sous la garde)]`` de tout le module."""
+        sites = []
+
+        def visiter(noeud, fonction, garde):
+            if isinstance(noeud, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                fonction, garde = noeud.name, False
+            elif isinstance(noeud, ast.With) and any(
+                    isinstance(i.context_expr, ast.Call) and self._nom(i.context_expr.func) == self.GARDE
+                    for i in noeud.items):
+                garde = True
+            if isinstance(noeud, ast.Call) and self._nom(noeud.func):
+                sites.append((self._nom(noeud.func), fonction, garde))
+            elif isinstance(noeud, ast.Name) and isinstance(noeud.ctx, ast.Load):
+                sites.append((noeud.id, fonction, garde))  # une fonction passée en valeur : un appel à venir
+            for enfant in ast.iter_child_nodes(noeud):
+                if not (isinstance(noeud, ast.Call) and enfant is noeud.func):
+                    visiter(enfant, fonction, garde)
+
+        visiter(arbre, None, False)
+        return sites
+
+    def _appels_nus(self, source):
+        arbre = ast.parse(source)
+        fonctions = {n.name for n in ast.walk(arbre) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        sites = self._sites(arbre)
+        gardees, change = set(), True
+        while change:  # point fixe : une fonction n'est appelée que sous la garde ou par une fonction gardée
+            change = False
+            for nom in fonctions - gardees:
+                appels = [(f, g) for n, f, g in sites if n == nom and f != nom]
+                if appels and all(g or f in gardees for f, g in appels):
+                    gardees.add(nom)
+                    change = True
+        return sorted({'%s() dans %s' % (n, f) for n, f, g in sites
+                       if n in self.RELANCENT and not g and f not in gardees})
+
+    def test_chaque_commande_lister_lit_sous_lecture_de_liste(self):
+        dossier = pathlib.Path(__file__).resolve().parents[1] / 'management' / 'commands'
+        commandes = sorted(dossier.glob('lister_*.py'))
+        self.assertTrue(commandes)
+        for chemin in commandes:
+            with self.subTest(commande=chemin.name):
+                self.assertEqual(self._appels_nus(chemin.read_text(encoding='utf-8')), [])
+
+    def test_la_garde_voit_un_appel_nu_et_suit_les_fonctions_appelees_sous_le_bloc(self):
+        nu = 'def ligne(c):\n    return resoudre_materiel(c.company, {}, calepinage=c)\n'
+        self.assertEqual(self._appels_nus(nu), ['resoudre_materiel() dans ligne'])
+        couvert = ('def _lire(c):\n    return production_servie_seule(c)\n\n'
+                   'def ligne(c):\n    with lecture_de_liste():\n        return _lire(c)\n')
+        self.assertEqual(self._appels_nus(couvert), [])
+        en_valeur = couvert + '\ndef handle(c):\n    return list(map(_lire, [c]))\n'
+        self.assertEqual(self._appels_nus(en_valeur), ['production_servie_seule() dans _lire'])

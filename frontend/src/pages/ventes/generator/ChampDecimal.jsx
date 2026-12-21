@@ -29,34 +29,63 @@ const memeNombre = (a, b) => {
 export default function ChampDecimal({ value, onValeur, natif = false, className, onFocus, onBlur, ...props }) {
   const [texte, setTexte] = useState(() => enTexte(value))
   const [illisible, setIllisible] = useState(false)
-  const recu = useRef(value)
-  const enFrappe = useRef(false)
+  // La dernière valeur de la prop TRAITÉE par l'effet. Seul l'effet l'écrit :
+  // la frappe ne la touche jamais. (Lot 69 — avant, la frappe y écrivait le
+  // nombre lu ; un effet de montage resté en attente, exécuté APRÈS la frappe,
+  // prenait alors l'ancienne prop « » pour une valeur venue d'ailleurs et
+  // vidait « 1,5 », puis l'écho « 1.5 » le réécrivait en « 1.5 ».)
+  const propVue = useRef(value)
+  const texteCourant = useRef(texte)
+  const echo = useRef(undefined) // le dernier nombre transmis par la frappe
+  const enFrappe = useRef(false) // le champ a le focus
+  const enAttente = useRef(false) // une prop différente attend la sortie du champ
+  const ecrire = (t) => { texteCourant.current = t; setTexte(t) }
+
   // Une valeur changée HORS de la frappe (rechargement, recomposition) prend
-  // la place du texte ; l'écho de la frappe elle-même (même nombre) ne le
-  // réécrit jamais.
+  // la place du texte — sauf pendant la saisie :
+  // - l'écho de la frappe (même nombre : « 1,5 » ≡ 1.5) ne réécrit jamais le texte ;
+  // - champ au focus : une prop différente attend la sortie (V3-02 : une cible
+  //   kWc recalculée n'est jamais écrite sous le curseur) et ne s'applique que
+  //   si l'utilisateur n'a rien tapé depuis ; une prop vide transitoire ne vide
+  //   donc jamais un champ en cours de saisie.
+  // Hors focus, une valeur différente (devis rouvert, bouton « vider ») s'applique.
   useEffect(() => {
-    if (recu.current === value) return
-    recu.current = value
-    // V3-02 — un champ VIDÉ pendant la frappe reste vide : une valeur recalculée
-    // (cible kWc re-remplie depuis les panneaux) n'est jamais écrite sous le
-    // curseur (« 5,5 » tapé ensuite devenait « 3.555,5 ») ; elle s'affiche à la sortie.
-    setTexte((t) => (memeNombre(t, value) || (t === '' && enFrappe.current) ? t : enTexte(value)))
+    if (Object.is(propVue.current, value)) return
+    propVue.current = value
+    const t = texteCourant.current
+    if ((echo.current !== undefined && enTexte(value) === echo.current) || memeNombre(t, value)) {
+      enAttente.current = false
+      return
+    }
+    if (enFrappe.current) {
+      enAttente.current = true
+      return
+    }
+    enAttente.current = false
+    echo.current = undefined
+    ecrire(enTexte(value))
     setIllisible(false)
   }, [value])
   const surEntree = (e) => { enFrappe.current = true; onFocus?.(e) }
   const surSortie = (e) => {
     enFrappe.current = false
-    setTexte((t) => (t === '' ? enTexte(value) : t))
+    if (enAttente.current || texteCourant.current === '') {
+      enAttente.current = false
+      echo.current = undefined
+      ecrire(enTexte(value))
+      setIllisible(false)
+    }
     onBlur?.(e)
   }
 
   const surFrappe = (e) => {
     const brut = e.target.value
-    setTexte(brut)
+    ecrire(brut)
+    enAttente.current = false
     const lu = lireSaisieDecimale(brut)
     setIllisible(lu.etat === 'illisible')
     if (lu.etat === 'illisible') return
-    recu.current = lu.texte
+    echo.current = lu.texte
     onValeur(lu.texte)
   }
 

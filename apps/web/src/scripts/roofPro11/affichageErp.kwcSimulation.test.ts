@@ -2,7 +2,7 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
+import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
@@ -34,7 +34,7 @@ describe('lot 25 — le P50 de la simulation ne se lit qu’à la puissance simu
     expect(texteTotalProduction(17858, 11.36, true, chiffrage)).toContain(`simulation : ${fr(17971)} kWh/an`);
     // pose = conception, mais la simulation est d’une autre puissance : pas d’écart dit avec un P50 qui n’est pas le sien
     const autre = { ...CONCEPTION_11_36, simulation: { p50_kwh: 17971, a_jour: true, kwc: 19.17 } } as never;
-    expect(texteTotalProduction(17858, 11.36, true, autre)).toBe(`${fr(17858)} kWh/an`);
+    expect(texteTotalProduction(17858, 11.36, true, autre)).toBe(`${fr(17858)} kWh/an · estimation`);
   });
   it('puissance de la simulation inconnue (page publique, ancien relais) ou de l’appelant inconnue : comportement d’avant', () => {
     const sansKwc = { simulation: { p50_kwh: 5131, a_jour: true } } as never;
@@ -139,15 +139,15 @@ describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du 
         fenetre.dispatchEvent(new Event('offline'));
         opt.majChiffrage(calcul(2, 8123, 9100) as never); // la page hôte repasse le bloc qu'elle avait : ce n'est pas un recalcul
       } else opt.majChiffrage(null);
-      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, phrase, '—']); // jamais la part de l'autre taille
+      expect(vu()).toEqual([`${fr(9100)} kWh/an · estimation`, `${fmtMad(8123)}/an`, phrase, '—']); // jamais la part de l'autre taille
       reseau.onLine = true;
       opt.majChiffrage({ ...calcul(2, 8123, 9100), relecture: 'en_cours' } as never); // point 2 — réseau revenu, la page hôte relit encore : le bloc relu n'a pas la taille de la pose
-      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RECALCUL_EN_COURS, '—']); // jamais « — »
+      expect(vu()).toEqual([`${fr(9100)} kWh/an · estimation`, `${fmtMad(8123)}/an`, VALEURS_RECALCUL_EN_COURS, '—']); // jamais « — »
       opt.majChiffrage(calcul(2, 8123, 9100) as never); // lot 55 — reprises épuisées (plus de `relecture` en cours) : jamais « recalcul en cours » sans rien en cours
-      expect(vu()).toEqual([`${fr(9100)} kWh/an`, `${fmtMad(8123)}/an`, VALEURS_RELECTURE_IMPOSSIBLE, '—']);
+      expect(vu()).toEqual([`${fr(9100)} kWh/an · estimation`, `${fmtMad(8123)}/an`, VALEURS_RELECTURE_IMPOSSIBLE, '—']);
       const kwcPose = Number(texte('rp9-reco-kwc').replace(' kWc', '').replace(',', '.'));
       opt.majChiffrage(calcul(kwcPose, 9000, 9900, 44) as never); // le recalcul revient, à la taille de la pose
-      expect(vu()).toEqual([`${fr(9900)} kWh/an`, `${fmtMad(9000)}/an`, 'au dernier enregistrement · sans batterie', '44 %']);
+      expect(vu()).toEqual([`${fr(9900)} kWh/an · estimation`, `${fmtMad(9000)}/an`, 'au dernier enregistrement · sans batterie', '44 %']);
     } finally {
       g.document = avant;
       vi.unstubAllGlobals();
@@ -231,5 +231,33 @@ describe('accord au singulier à la source', () => {
     const ctx = { neededPanels: 8, opts: { chiffrage: {}, hydrate: { devis: { origineCible: 'factures', cible: { panneaux: 8 } } } } } as never;
     const note = noteTailleAuto(ctx, 1, null, 'X — seul 1 tient (toit).', 'X');
     expect(note).toBe('Posé d’après la facture : 1 panneau sur 8 — seul 1 tient (toit) ; ajustez si besoin.');
+  });
+});
+
+// Lot 69 (ACAL853, fondateur : un seul chiffre par valeur, celui du rapport) — la page hôte pose le P50 de la simulation complète
+// à la place de la production de la conception (`source: 'simulation'`) et retire l'économie servie, calculée sur l'autre
+// production. La case, le Total et la bande « Année 1 » disent la source ; aucune économie n'est calculée ici.
+describe('ACAL853 — la production du rapport : un mot de source, jamais l’économie de l’autre production', () => {
+  const fr = (n: number) => n.toLocaleString('fr-FR');
+  const carte = { annualKwh: 4362, kwc: 3.6, count: 5, savingsLow: 5000, savingsHigh: 6000, target: 4000 } as never;
+  const DU_RAPPORT = { kwc: { valeur: 3.6, etat: 'servi' }, production_annuelle_kwh: { valeur: 5131, etat: 'servi', source: SOURCE_SIMULATION },
+    economie_annee1_mad: { valeur: null, etat: ETAT_DEVIS_A_METTRE_A_JOUR }, simulation: { p50_kwh: 5131, a_jour: true, kwc: 3.6 } } as never;
+  const CONCEPTION = { kwc: { valeur: 3.6, etat: 'servi' }, production_annuelle_kwh: { valeur: 5000, etat: 'servi' },
+    economie_annee1_mad: { valeur: 8123, etat: 'servi' } } as never;
+  const bande = (chiffrage: never) => {
+    const el = new JSDOM('<!doctype html><p></p>').window.document.querySelector('p') as HTMLElement;
+    peindreBande(el, carte, 4000, true, chiffrage, false);
+    return el.textContent ?? '';
+  };
+  it('P50 du rapport : « simulation », sans « écart + 0 % », économie « à la mise à jour du devis », bande sans montant', () => {
+    expect(texteTotalProduction(4362, 3.6, true, DU_RAPPORT)).toBe(`${fr(5131)} kWh/an · simulation`);
+    expect(texteEconomie(DU_RAPPORT, 3.6, '1 MAD/an')).toBe(ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS);
+    expect(bande(DU_RAPPORT)).toContain(`Année 1 ~${fr(5131)} kWh/an (simulation).`);
+    expect(bande(DU_RAPPORT)).not.toContain('MAD');
+  });
+  it('production de la conception : « estimation », avec SON économie (la même base)', () => {
+    expect(texteTotalProduction(4362, 3.6, true, CONCEPTION)).toBe(`${fr(5000)} kWh/an · estimation`);
+    expect(texteEconomie(CONCEPTION, 3.6, '1 MAD/an')).toBe(`${fmtMad(8123)}/an`);
+    expect(bande(CONCEPTION)).toContain(`Année 1 ~${fr(5000)} kWh/an (${fmtMad(8123)}/an).`);
   });
 });

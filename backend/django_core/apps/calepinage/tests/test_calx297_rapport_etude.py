@@ -1084,7 +1084,8 @@ class AutoconsommationTest(unittest.TestCase):
     def test_un_taux_n_est_pas_arrondi_a_l_entier(self):
         res = resultat()
         res['autoconsommation']['taux_couverture'] = 0.7123
-        self.assertIn('71,23 %', self.section(res))
+        self.assertIn('71,2 %', self.section(res))  # lot 69 D5 : une décimale
+        self.assertNotIn('71,23', self.section(res))
 
 
 class SyntheseTest(unittest.TestCase):
@@ -1776,8 +1777,8 @@ class EndpointRapportEnBaseTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse['Content-Type'], 'application/pdf')
         self.assertEqual(reponse.content, PDF)
-        self.assertTrue(reponse['Content-Disposition'].endswith(
-            'rapport-etude.pdf"'))
+        # Lot 69 — ``nom_de_livrable`` : ``rapport-etude-<titre du calepinage>.pdf`` (fixture « Villa Anfa »).
+        self.assertEqual(reponse['Content-Disposition'], 'attachment; filename="rapport-etude-villa-anfa.pdf"')
         self.assertEqual(rendu.call_args.kwargs['company'], self.company)
         self.assertIn('data-section="pertes"', rendu.call_args.kwargs['html'])
 

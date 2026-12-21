@@ -27,3 +27,9 @@ branchent sur `regles_au_moins(devis, REGLES_CORRIGEES_2710)`, jamais sur `calcu
 Reda, 05/12/2026 : « j'ai pas du tout de probleme que les devis envoyer change », puis, à la question posée, « Partout, à partir de maintenant ».
 Pour toute correction FUTURE : plus de date de coupure ; une correction de chiffre s'applique à tous les devis, envoyés compris, dès qu'on régénère leur PDF. Dire quand même à Reda, dans le rapport, quels chiffres vus par des clients bougent.
 Non couvert par cette réponse (à lui redemander avant d'y toucher) : réécrire les niveaux de règles 1 à 14 déjà rangés sur les anciens devis ; toute réparation de données en production (règle « liste montrée d'abord » inchangée) ; un devis signé électroniquement.
+
+## 21/12/2026 — accord PERMANENT de Reda : changer les devis envoyés
+
+Reda, 21/12/2026 : « ne te soucie pas tant de changer les devis envoyés, change-les, tu as mon accord permanent, mais vérifie toujours deux fois pour ne pas faire de grosse erreur chez les clients ».
+**Règle d'application :** une correction qui touche des devis envoyés se fait SANS lui montrer la liste d'abord, MAIS avec un double contrôle obligatoire : liste à blanc relue par l'orchestrateur, et tout écart gros ou inattendu = arrêt et question à Reda.
+Restent hors de portée sauf demande explicite : les devis signés, la réécriture des niveaux de règles déjà rangés, toute réparation hors de ce cadre. Le rapport dit toujours quels chiffres vus par des clients ont bougé.

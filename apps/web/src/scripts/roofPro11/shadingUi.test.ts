@@ -9,7 +9,7 @@ import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED 
 import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue, signerSources } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { describe, expect, it } from 'vitest';
-import { composerAvecLegende, hauteurBandeauLegende, htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces, type Toile2d } from './legendeAcces'; // ACAL441, ACAL1821
+import { LIBELLE_OMBRAGE_NON_CALCULE, TEINTE_OMBRAGE_NON_CALCULE, composerAvecLegende, hauteurBandeauLegende, htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces, type Toile2d } from './legendeAcces'; // ACAL441, ACAL1821, ACAL1984
 import { choisirPaletteAcces, couleurAccesActive, solarAccessColorRGB } from '../../lib/shadingEngine'; // ACAL441, ACAL1821
 import {
   effectiveBuildingHeightM,
@@ -23,7 +23,11 @@ import {
   phraseOmbrageParModule, // item 14 (T4-U1-023)
   type ModuleShadeReading,
   matriceOmbrageDesSources, // ACAL27
+  suivreMatriceDocument, // Lot 69 (voir-propre)
+  matriceDocumentPerimee, // Lot 69 (reprise, C2)
+  signatureSiteMatrice, // Lot 69 (reprise, C2)
   htmlProposition, // ACAL714
+  designationModuleVise, // ACAL1296 (c)
   seuilRetraitDesReglages, // ACAL714
   lireSeuilSaisi, // ACAL548
   phraseOrigineSeuil, // ACAL548
@@ -576,6 +580,18 @@ describe('ACAL441 : la légende reprend les couleurs de solarAccessColorRGB', ()
     expect(html).toContain('plein soleil (100 %)');
     expect(html).toContain('Période évaluée : décembre');
   });
+  // ACAL1984 — la teinte neutre d'un module sans accès calculé est nommée par la légende, seulement quand un module la porte.
+  it('« ombrage non calculé » : nommé avec sa teinte quand un module la porte, absent sinon', () => {
+    expect(htmlLegendeAcces('décembre')).not.toContain(LIBELLE_OMBRAGE_NON_CALCULE);
+    const html = htmlLegendeAcces('décembre', true);
+    const n = TEINTE_OMBRAGE_NON_CALCULE;
+    expect(html).toContain(`background:rgb(${Math.round(n.r * 255)},${Math.round(n.g * 255)},${Math.round(n.b * 255)})`);
+    expect(html).toContain('ombrage non calculé');
+    const rangee = document.createElement('div');
+    rangee.innerHTML = '<p id="note"></p>';
+    poserLegendeAcces(rangee.querySelector('#note') as HTMLElement, 'année entière', true);
+    expect(rangee.querySelector('[data-legende="ombrage-non-calcule"]')?.textContent).toContain('ombrage non calculé');
+  });
   it('sans note dans la page, rien n’est créé', () => {
     expect(() => poserLegendeAcces(null, 'année entière')).not.toThrow();
   });
@@ -707,7 +723,27 @@ describe('ACAL714 — seuil de retrait réglé par la société', () => {
   it('seuil null : aucun bouton « Retirer ces modules », la ligne dit où régler', () => {
     const html = htmlProposition(null, null, true, '');
     expect(html).not.toContain('Retirer ces modules');
-    expect(html).toContain('Retrait proposé : aucun seuil réglé par votre société (Réglages › simulation)');
+    expect(html).toContain('Retrait proposé : aucun seuil réglé, ni pour ce dossier ni par votre société (Réglages › simulation)');
+  });
+  it('ACAL1296 (d) — tous les modules sous le seuil : aucun bouton, mais la raison est dite avec la source du seuil', () => {
+    const tous = [0.9, 0.92, 0.95];
+    expect(proposeShadedRemoval(tous, 0.5, 0.98)).toBeNull(); // le moteur ne vide jamais un pan
+    const html = htmlProposition(null, 0.98, true, '', 'dossier', tous.length);
+    expect(html).not.toContain('Retirer ces modules');
+    expect(html).toContain('Aucun retrait proposé : les 3 module(s) de ce pan sont sous 98 % (seuil de ce dossier)');
+    expect(htmlProposition(null, 0.98, true, '', 'societe', 3)).toContain('(seuil de votre société)');
+    expect(htmlProposition(null, 0.98, true, '')).toBe(''); // rien sous le seuil : rien à dire
+  });
+  it('ACAL1296 (c) — module visé : le numéro que la carte dessine, sinon son rang parmi les modules posés', () => {
+    const numerote = { cx: 0, cy: 0, n: 9 };
+    expect(designationModuleVise(0, numerote, null, true)).toBe('nº9'); // bascule des numéros allumée : celui de la carte
+    expect(designationModuleVise(0, numerote, null, false)).toBe('nº1'); // éteinte : jamais un numéro que l'écran ne montre pas
+    expect(designationModuleVise(3, undefined, null, true)).toBe('nº4');
+  });
+  it('ACAL1296 (b) — le verdict nomme la vraie source du seuil, comme la proposition', () => {
+    expect(phraseVerdictOmbrage(0.9, 2, null, null, 'dossier')).toContain('2 modules sous le seuil de ce dossier');
+    expect(phraseVerdictOmbrage(0.9, 2, null, null, 'societe')).toContain('2 modules sous le seuil de votre société');
+    expect(phraseVerdictOmbrage(0.9, 2, null)).toContain('sous le seuil de votre société');
   });
   it('seuil 0,6 : la proposition vise les modules de 0,4 et 0,5, avec le bouton et « sous 60 % »', () => {
     const p = proposeShadedRemoval([0.9, 0.4, 0.9, 0.5, 0.9], 0.72, 0.6);
@@ -897,7 +933,10 @@ describe('ACAL1515 — buildHeatmapColorFn : une couleur par module, celle de la
     expect(fn!(0), 'R26-4 — le module au soleil prend SA couleur, pas celle de la cellule d’avant (table figée)').toEqual(soleil);
     expect(fn!(1), 'R26-4 — le module à l’ombre prend la sienne').toEqual(ombre);
     (ctx as unknown as { layoutPlan: unknown }).layoutPlan = { grid: { panels: [{ cx: 0, cy: 0 }], kwc: 0.5 } };
-    expect(fn!(1), 'R26-4 — hors table : aucune teinte, jamais un accès 1 fabriqué').toBeNull();
+    // ACAL1984 — hors table : jamais un accès 1 fabriqué, ni le verre nu (sombre) : la teinte neutre « ombrage non calculé ».
+    expect(fn!(1), 'R26-4 / ACAL1984 — hors table : la teinte neutre nommée').toEqual(TEINTE_OMBRAGE_NON_CALCULE);
+    expect(fn!(1)).not.toEqual(couleurAccesActive(1));
+    expect(fn!(1)).not.toEqual(couleurAccesActive(0));
   });
 });
 
@@ -1156,6 +1195,29 @@ describe('ACAL1921 — garde : le boot d’un document relit le seuil d’accès
       expect(h.shadeObstructions).toEqual([]); // défini ⇒ la ligne de l'entrée rafraîchit
       ui.rafraichirOmbres();
       expect(champ.value).toBe('98');
+    } finally { semerOptimisationDepuisDocument({}); }
+  });
+
+  // ACAL1921 — avant la lecture du document, le champ dit qu'il charge (jamais vide et modifiable) ; relu, la valeur paraît.
+  it('avant la lecture du document : « chargement… », désactivé ; document relu : 98, modifiable', async () => {
+    const { semerOptimisationDepuisDocument } = await import('./optimisationDocument');
+    document.body.innerHTML = '<input id="rp9-seuil-acces"><p id="rp9-seuil-acces-erreur"></p><p id="rp9-seuil-acces-note"></p>';
+    const ctx = {
+      areas: [], activeAreaId: '', vertices: [], closed: false, obstacles: [], batiments: [], shadeObstructions: [],
+      environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    try {
+      semerOptimisationDepuisDocument({});
+      const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+      const champ = document.getElementById('rp9-seuil-acces') as HTMLInputElement;
+      const note = document.getElementById('rp9-seuil-acces-note') as HTMLElement;
+      expect([champ.disabled, champ.placeholder, champ.getAttribute('aria-busy'), champ.value]).toEqual([true, 'chargement…', 'true', '']);
+      expect(note.textContent).toBe('Lecture du dossier en cours…');
+      semerOptimisationDepuisDocument({ optimisation: { seuilAccesSolaire: 0.98 } }); // le document est lu…
+      ui.relireSeuil(); // … et l'hydratation le dit, ombres tracées ou non
+      expect([champ.disabled, champ.placeholder, champ.hasAttribute('aria-busy'), champ.value]).toEqual([false, '', false, '98']);
+      expect(note.textContent).not.toBe('Lecture du dossier en cours…');
     } finally { semerOptimisationDepuisDocument({}); }
   });
 
@@ -2171,5 +2233,118 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
       expect(r.verdict).toContain('aucune perte');
       expect(r.publie).toBeNull();
     });
+  });
+});
+
+describe('Lot 69 — la matrice 12×24 du DOCUMENT ne suit pas le pan regardé', () => {
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.5998, 33.5], [-7.5998, 33.5002], [-7.6, 33.5002]];
+  const ombre = { id: 'shade-1', base: [-7.5999, 33.49985] as [number, number], tip: [-7.5999, 33.50005] as [number, number], heightM: 40, halfWidthM: 6 };
+  const pleinSoleil = (): number[][] => Array.from({ length: 12 }, () => Array.from({ length: 24 }, () => 1));
+  function ctxDeuxPans(): Ctx {
+    const pan = (id: string) => ({ id, label: id, vertices: RING, obstacles: [], roofType: 'flat' as const, pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null });
+    return {
+      areas: [pan('z1'), pan('z2')], activeAreaId: 'z1', vertices: RING, obstacles: [], roofType: 'flat', pitchDeg: 10,
+      facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, layoutPlan: null, layoutOptimalCount: 0,
+      shadeObstructions: [{ ...ombre }], environment: [], shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null,
+      sunDay: Number.NaN, sunHour: Number.NaN, centroid: [-7.5999, 33.5001], centroidLat: 33.5001,
+    } as unknown as Ctx;
+  }
+
+  it('« Voir » un autre pan change la matrice affichée, jamais celle que le document écrit ; un vrai geste la réécrit', () => {
+    const ctx = ctxDeuxPans();
+    const ombree = matriceOmbrageDesSources(ctx, 6).factors!;
+    expect(ombree.flat().some((v) => v < 1)).toBe(true); // sinon le test ne prouve rien
+    const vues = new Map<string, string>();
+    // Ouverture sur le pan 1 : la matrice du document est celle de ce pan.
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'entrees-z1');
+    const ecrite = serializeLayout(ctx).shading12x24;
+    expect(ecrite).toEqual(serializeShading(ombree));
+    // « Voir » le pan 2 : l'écran recalcule pour lui (plein soleil), le document garde la matrice écrite.
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil();
+    suivreMatriceDocument(ctx, vues, 'z2', 'entrees-z2');
+    expect(serializeLayout(ctx).shading12x24).toEqual(ecrite);
+    // Même entrée revue (arrivée du rendement, re-sérialisation) : rien ne bouge non plus.
+    suivreMatriceDocument(ctx, vues, 'z2', 'entrees-z2');
+    expect(serializeLayout(ctx).shading12x24).toEqual(ecrite);
+    // Un geste sur le pan 2 (ses entrées changent) : la matrice du document est réécrite pour de bon.
+    suivreMatriceDocument(ctx, vues, 'z2', 'entrees-z2-apres-geste');
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+    // Retour sur le pan 1, entrées inchangées : le document garde sa matrice.
+    ctx.activeAreaId = 'z1';
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'entrees-z1');
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+  });
+
+  it('sans matrice du document posée, l\'écriture suit `shadeFactors` comme avant', () => {
+    const ctx = ctxDeuxPans();
+    ctx.shadeFactors = pleinSoleil();
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+  });
+
+  it('un document rouvert garde sa matrice enregistrée tant qu\'on ne fait que regarder d\'autres pans', () => {
+    const source = ctxDeuxPans();
+    source.shadeFactors = matriceOmbrageDesSources(source, 6).factors;
+    const doc = serializeLayout(source);
+    const h = hydrateFromDevis({ id: 4, geometrie: { roof_layout: doc }, cibleVendue: false });
+    const ctx = ctxDeuxPans();
+    appliquerHydratationAuCtx(ctx, h);
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil(); // l'affichage du pan 2
+    const vues = new Map<string, string>([['z1', 'e1']]);
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2');
+    expect(serializeLayout(ctx).shading12x24).toEqual(doc.shading12x24);
+  });
+
+  // Lot 69 (reprise, C2) — Q2 du vérificateur : la matrice écrite par z1 ne survit pas à la suppression de z1.
+  const site = (ctx: Ctx) => ({ signature: signatureSiteMatrice(ctx), pans: ctx.areas.map((a) => a.id) });
+
+  it('C2 : le pan qui a écrit la matrice est supprimé → le document ne garde pas sa matrice, il prend celle du pan restant', () => {
+    const ctx = ctxDeuxPans();
+    const ombree = matriceOmbrageDesSources(ctx, 6).factors!;
+    expect(ombree.flat().some((v) => v < 1)).toBe(true);
+    const vues = new Map<string, string>();
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'e1', site(ctx));
+    expect(ctx.matriceDocumentAuteur?.pan).toBe('z1');
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil();
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2', site(ctx));
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(ombree)); // « Voir » seul : gardée
+    // Suppression de z1 : à l'écriture, la matrice de z1 n'est plus celle du document.
+    Object.assign(ctx, { areas: ctx.areas.filter((a) => a.id !== 'z1') });
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+    // Et au prochain recalcul (même entrée de z2), la matrice du document est réécrite par z2.
+    expect(matriceDocumentPerimee(ctx, site(ctx))).toBe(true);
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2', site(ctx));
+    expect(ctx.matriceDocumentAuteur?.pan).toBe('z2');
+    expect(ctx.matriceDocument).toEqual(pleinSoleil());
+  });
+
+  it('C2 : un horizon changé rend la matrice du document périmée → réécrite au recalcul suivant', () => {
+    const ctx = ctxDeuxPans();
+    const ombree = matriceOmbrageDesSources(ctx, 6).factors!;
+    const vues = new Map<string, string>();
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'e1', site(ctx));
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil();
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2', site(ctx));
+    expect(ctx.matriceDocument).toEqual(ombree);
+    expect(matriceDocumentPerimee(ctx, site(ctx))).toBe(false);
+    (ctx as { horizonProfile?: unknown }).horizonProfile = { azimuthsDeg: [0, 180], elevationsDeg: [5, 12] };
+    expect(matriceDocumentPerimee(ctx, site(ctx))).toBe(true);
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2', site(ctx));
+    expect(ctx.matriceDocument).toEqual(pleinSoleil());
+    expect(matriceDocumentPerimee(ctx, site(ctx))).toBe(false); // réancrée : plus de réécriture tant que rien ne change
+  });
+
+  it('C2 : une matrice relue d\'un document (auteur inconnu) n\'est jamais déclarée périmée par la seule liste des pans', () => {
+    const ctx = ctxDeuxPans();
+    ctx.matriceDocument = pleinSoleil();
+    ctx.matriceDocumentAuteur = null;
+    expect(matriceDocumentPerimee(ctx, { signature: 'x', pans: [] })).toBe(false);
   });
 });

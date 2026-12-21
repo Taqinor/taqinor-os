@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import crmApi from '../../api/crmApi'
 import { unwrapList } from '../../api/resource'
 import { Combobox } from '../../ui'
+import { messageRefus } from './commun/refusServeur'
 
 /* ============================================================================
    ACAL181 — LE SÉLECTEUR LEAD / CLIENT PARTAGÉ.
@@ -42,9 +43,21 @@ export default function SelecteurRattachement({
   const lignes = useRef([])
 
   const chercher = useMemo(() => rechercheExterne || (async (q) => {
-    const res = surLead
-      ? await crmApi.getLeads({ search: q, page_size: 20 })
-      : await crmApi.searchClients(q)
+    // D-ACAL-228 — jamais « status code 403 » à l'écran : le Combobox affiche `error.message`, donc on le remplace
+    // par une phrase qui dit ce qui ne va pas et quoi faire.
+    let res
+    try {
+      res = surLead
+        ? await crmApi.getLeads({ search: q, page_size: 20 })
+        : await crmApi.searchClients(q)
+    } catch (e) {
+      if (e?.response?.status === 403) {
+        throw new Error(surLead
+          ? 'Votre rôle ne permet pas de chercher un lead : demandez à un responsable de créer le calepinage.'
+          : 'Votre rôle ne permet pas de chercher un client : demandez à un responsable de créer le calepinage.')
+      }
+      throw new Error(messageRefus(e, 'La recherche n’a pas abouti : réessayez.'))
+    }
     // T4-V1-011 — `clients/search/` est la recherche d'ENTREPRISE (clients, fournisseurs, leads) : seul un client
     // peut être rattaché comme client (l'id d'un lead ou d'un fournisseur n'est pas celui d'un client).
     const trouvees = unwrapList(res).filter((l) => surLead || !l.source || l.source === 'client')

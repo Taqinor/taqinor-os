@@ -63,4 +63,14 @@ describe('SelecteurRattachement (ACAL181)', () => {
     expect(screen.queryByText('Atlas lead')).toBeNull()
     expect(screen.queryByText('Atlas fournisseur')).toBeNull()
   })
+
+  it('D-ACAL-228 — un refus 403 de la recherche de lead dit quoi faire, sans « status code »', async () => {
+    crmApi.getLeads.mockRejectedValue(Object.assign(new Error('Request failed with status code 403'), {
+      response: { status: 403, data: { detail: 'Vous n’avez pas la permission.' } },
+    }))
+    render(<SelecteurRattachement genre="lead" onChange={vi.fn()} />)
+    await userEvent.click(screen.getByRole('combobox'))
+    expect(await screen.findByText(/Votre rôle ne permet pas de chercher un lead/)).toBeInTheDocument()
+    expect(screen.queryByText(/status code/)).toBeNull()
+  })
 })

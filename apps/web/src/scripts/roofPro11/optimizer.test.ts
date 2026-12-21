@@ -1191,7 +1191,7 @@ describe('ACAL549 — causeDuPanVide', () => {
     expect(pack.best.count).toBe(0);
     const m = causeDuPanVide(mesurerPanVide(pack, pack.best, retraitApplique(undefined, 0.8), MODULE, null));
     expect(m.code).toBe('retrait_rive');
-    expect(m.message).toBe('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large');
+    expect(m.message).toBe('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large, et le panneau en demande au moins 1,30 m (son petit côté) ; sur cette largeur le retrait ne doit pas dépasser 0,09 m, ou il faut un panneau plus étroit');
     expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
   });
 
@@ -1534,9 +1534,9 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     const tous = erp(servi(), { activeAreaId: 'z1', affectationColoration: table(10, 10) });
     const huit = erp(servi(), { activeAreaId: 'z1', affectationColoration: table(10, 8) });
     try {
-      expect(tous.t('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an`); // tous raccordés : le chiffre servi, tel quel
+      expect(tous.t('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an · estimation`); // tous raccordés : le chiffre servi, tel quel
       expect(tous.doc.getElementById('rp9-reco-non-raccordes')).toBeNull();
-      expect(huit.t('rp9-reco-prod')).toBe(`${fmt(Math.round((12345 * 8) / 10))} kWh/an`); // la conception, au prorata des 8 raccordés
+      expect(huit.t('rp9-reco-prod')).toBe(`${fmt(Math.round((12345 * 8) / 10))} kWh/an · estimation`); // la conception, au prorata des 8 raccordés
       expect(huit.t('rp9-reco-non-raccordes')).toBe('2 panneaux posés ne sont raccordés à aucune chaîne : la production ne compte que les 8 panneaux raccordés.');
       expect(huit.t('rp9-reco-band')).toContain(`Année 1 ~${fmt(Math.round((12345 * 8) / 10))} kWh/an`);
       expect(huit.t('rp9-reco-band')).not.toMatch(MAD); // l'économie servie compte les 10 posés : jamais montrée à côté
@@ -1551,7 +1551,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     const b = erp(servi(), { activeAreaId: 'z1', affectationColoration: { colorByModule: new Map([...cablee.keys()].map((id) => [id, [0, 0, 0]])), labelByModule: cablee, legend: [] } });
     try {
       expect(b.t('rp9-reco-non-raccordes')).toBe('4 panneaux posés ne sont raccordés à aucune chaîne : la production ne compte que les 6 panneaux raccordés.');
-      expect(b.t('rp9-reco-prod')).toBe(`${fmt(Math.round((12345 * 6) / 10))} kWh/an`);
+      expect(b.t('rp9-reco-prod')).toBe(`${fmt(Math.round((12345 * 6) / 10))} kWh/an · estimation`);
     } finally { b.fin(); }
   });
 
@@ -1565,7 +1565,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     const nonServi = erp(servi({ production_annuelle_kwh: { valeur: 12345, etat: 'non_servi' } }));
     const sansKwc = erp(servi({ kwc: null }));
     try {
-      expect(egal.t('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an`);
+      expect(egal.t('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an · estimation`);
       // T4-X9-007 — la case du chiffre clé dit « — » ; la phrase (deux décimales) se lit UNE fois, en texte courant, sous les cartes.
       expect(autreKwc.t('rp9-reco-prod')).toBe('—');
       expect(autreKwc.t('rp9-reco-tailles')).toBe('Production et économie calculées pour la conception du lead : 6,00 kWc — votre pose en compte 5,50 kWc.');
@@ -1627,10 +1627,10 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
   it('T4-X5-005 — après un enregistrement, la production et la part production ÷ consommation changent ENSEMBLE (la part n’est jamais celle d’une estimation d’avant)', () => {
     const e = erp(servi({ production_annuelle_kwh: { valeur: 8619, etat: 'servi' }, couverture_pct: { valeur: 123, etat: 'servi' }, simulation: { a_jour: false, conception_dite: true } }));
     try {
-      expect(e.t('rp9-reco-prod')).toBe(`${fmt(8619)} kWh/an`);
+      expect(e.t('rp9-reco-prod')).toBe(`${fmt(8619)} kWh/an · estimation`);
       expect(e.t('rp9-reco-cover')).toBe('123 %');
       e.opt.majChiffrage(servi({ production_annuelle_kwh: { valeur: 9105, etat: 'servi' }, couverture_pct: { valeur: 130, etat: 'servi' }, simulation: { a_jour: false, conception_dite: true } }) as never);
-      expect(e.t('rp9-reco-prod')).toBe(`${fmt(9105)} kWh/an`);
+      expect(e.t('rp9-reco-prod')).toBe(`${fmt(9105)} kWh/an · estimation`);
       expect(e.t('rp9-reco-cover')).toBe('130 %'); // 9 105 ÷ 7 028 : le quotient du bloc servi, pas les 123 % de l'estimation d'avant
       e.opt.majChiffrage(servi({ production_annuelle_kwh: { valeur: 9105, etat: 'servi' }, couverture_pct: { valeur: null, etat: 'omis' }, simulation: { a_jour: false, conception_dite: true } }) as never);
       expect(e.t('rp9-reco-cover')).toBe('—'); // production sans part servie : aucun pourcentage gardé d'avant
@@ -1807,6 +1807,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       direEcartALaPose(7, ctx as never, watt, fmt, true, ''); // pose = cible : rien à dire
       expect(document.getElementById('rp9-need-note')!.textContent).toBe('intact');
     });
+
   });
 
   // T4-X8-012 — après « Le plus de panneaux » (le plafond 400 de `clampNeeded`, « tout ce qui tient ») puis Enregistrer, l'Expert
@@ -1921,8 +1922,8 @@ describe('ACAL1418 — chiffrage servi : Total et bande = production servie ; no
 
   it('servi : carte, Total et « Année 1 » disent les 4 636 kWh/an servis', () => {
     const r = lire({ chiffrage });
-    expect(r.carte).toBe(`${fmt(4636)} kWh/an`);
-    expect(r.total).toBe(`${fmt(4636)} kWh/an`);
+    expect(r.carte).toBe(`${fmt(4636)} kWh/an · estimation`);
+    expect(r.total).toBe(`${fmt(4636)} kWh/an · estimation`);
     expect(r.bande).toContain(`Année 1 ~${fmt(4636)} kWh/an`);
   });
 
@@ -1965,7 +1966,7 @@ describe('Demande croisée — bande au kWc de la carte ; majChiffrage repeint p
     const m = monter(servi);
     try {
       expect(m.t('rp9-reco-kwc')).toBe('7,10 kWc');
-      expect(m.t('rp9-reco-prod')).toBe(`${fmt(4636)} kWh/an`);
+      expect(m.t('rp9-reco-prod')).toBe(`${fmt(4636)} kWh/an · estimation`);
       expect(m.t('rp9-reco-band')).toContain(`Année 1 ~${fmt(4636)} kWh/an`);
     } finally { m.fin(); }
   });
@@ -1976,8 +1977,8 @@ describe('Demande croisée — bande au kWc de la carte ; majChiffrage repeint p
       expect(m.t('rp9-reco-prod')).not.toBe(`${fmt(4636)} kWh/an`);
       m.opt.majChiffrage(servi as never);
       m.zones.renderAreasPanel(); // ce que fait l'enveloppe `majChiffrage` de roof-tool-pro11.ts après l'optimiseur
-      expect(m.t('rp9-reco-prod')).toBe(`${fmt(4636)} kWh/an`);
-      expect(m.t('tot-prod')).toBe(`${fmt(4636)} kWh/an`);
+      expect(m.t('rp9-reco-prod')).toBe(`${fmt(4636)} kWh/an · estimation`);
+      expect(m.t('tot-prod')).toBe(`${fmt(4636)} kWh/an · estimation`);
     } finally { m.fin(); }
   });
 });

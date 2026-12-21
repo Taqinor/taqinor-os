@@ -274,8 +274,11 @@ def _bilans_reservoir(corps, besoin_jour_mois, pvgis, profils, reservoir, motif_
 
 
 #: Lot 66 — la cause qu'on peut corriger quand la série physique manque faute de champ : la variante à retenir.
-SANS_VARIANTE = ('aucune variante du champ n’est retenue : retenez-en une (ou saisissez la puissance du champ '
-                 'en kWc) pour calculer les volumes mois par mois')
+#: Lot 69 (ACAL2158) — la puissance du champ n'est lue QUE sur la variante retenue (``_kwc_retenu``) : la pose de
+#: l'atelier, même complète, ne la fixe pas. La phrase dit ce fait, puis le geste et l'onglet qui le portent
+#: (« Comparer les variantes », lien posé par l'écran) ; l'écran n'a aucun champ kWc, il n'est plus proposé.
+SANS_VARIANTE = ('la puissance du champ solaire n’est pas encore arrêtée : aucune variante du champ n’est retenue. '
+                 'Retenez-en une dans « Comparer les variantes » pour calculer les volumes mois par mois')
 
 
 def _cause_sans_production(volumes, kwc, choix, erreurs):

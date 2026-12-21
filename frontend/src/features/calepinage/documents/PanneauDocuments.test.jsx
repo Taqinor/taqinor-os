@@ -245,6 +245,29 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     expect(downloadBlob.mock.calls[0][1]).toBe('rapport-etude-1.pdf')
   })
 
+  it('deux pièces lancées l’une après l’autre : la réponse de la première est livrée avec son nom, et celle de la seconde aussi', async () => {
+    servirInventaire('exemple')
+    const reponse = (nom) => ({
+      data: new Blob(['%PDF']), headers: { 'content-disposition': `attachment; filename="${nom}"` } })
+    let finRapport
+    let finManuel
+    calepinageApi.calepinages.telechargerDocument
+      .mockImplementationOnce(() => new Promise((resoudre) => { finRapport = resoudre }))
+      .mockImplementationOnce(() => new Promise((resoudre) => { finManuel = resoudre }))
+    rendre()
+    fireEvent.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
+    fireEvent.click(screen.getByTestId('cal-doc-bouton-manuel_proprietaire'))
+    expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
+    await act(async () => { finRapport(reponse('rapport.pdf')) })
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'rapport.pdf')
+    // la roue du manuel tourne encore : celle du rapport seule s'est arrêtée
+    expect(screen.getByTestId('cal-doc-bouton-rapport_etude')).not.toBeDisabled()
+    expect(screen.getByTestId('cal-doc-bouton-manuel_proprietaire')).toBeDisabled()
+    await act(async () => { finManuel(reponse('manuel.pdf')) })
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'manuel.pdf')
+    expect(downloadBlob).toHaveBeenCalledTimes(2)
+  })
+
   it('refus serveur au téléchargement : le motif s’affiche SOUS la carte concernée, jamais en tête', async () => {
     servirInventaire('exemple')
     const corpsErreur = { resultat: 'Aucun résultat de moteur enregistré.' }
@@ -892,6 +915,27 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
       .toHaveTextContent(sortieDe('plan_masse_pdf').motif_indisponible)
   })
 
+  /* Lot 69 (ACAL1721, relecture resultats-41) — en Expert la ligne DXF était l'ancienne carte, sans la phrase qui dit quoi
+     faire : elle rend désormais la description et l'avis de `cartesGuide` par le MÊME composant que la carte guidée.
+     Clé `dxf_porte_les_chaines` absente : rien n'est affirmé. Mutant : ne pas passer `carteDxf` ⇒ échec. */
+  it.each([
+    [false, 'chaque panneau numéroté, avec son pan.', true],
+    [true, 'chaque panneau numéroté, avec son pan et sa chaîne.', false],
+    [undefined, null, false],
+  ])('Lot 69 — vue Expert, `dxf_porte_les_chaines` = %s : la ligne DXF dit ce que dit la carte guidée', async (cle, phrase, avis) => {
+    servirInventaire('exemple')
+    const sorties = reponseContrat(APP, 'calepinage_sorties', 'exemple')
+    const { dxf_porte_les_chaines: _retire, ...sansCle } = sorties.data
+    calepinageApi.calepinages.sorties.mockResolvedValue({ ...sorties, data: cle === undefined ? sansCle : { ...sansCle, dxf_porte_les_chaines: cle } })
+    rendre()
+    const ligne = await screen.findByTestId('cal-doc-sorties-carte-dxf')
+    if (phrase) expect(ligne).toHaveTextContent(phrase)
+    else expect(ligne.textContent).not.toMatch(/numéroté/)
+    const texteAvis = within(ligne).queryByTestId('cal-docs-avis-dxf')
+    if (avis) expect(texteAvis).toHaveTextContent('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    else expect(texteAvis).toBeNull()
+  })
+
   it('telecharge l’endpoint servi tel quel', async () => {
     servirSorties()
     calepinageApi.calepinages.telechargerSortie.mockResolvedValue({ data: new Blob(['x']), headers: {} })
@@ -1358,6 +1402,85 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(await screen.findByText(/n'a pas fini de préparer ce document en 2 minutes/)).toBeTruthy()
   })
 
+  it('« Télécharger » de la colonne reste occupé pendant l’Aperçu en vol, puis livre le fichier au nom du serveur (jamais un UUID)', async () => {
+    servir()
+    vi.spyOn(window, 'open').mockImplementation(() => null)
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:uuid')
+    let finApercu
+    calepinageApi.calepinages.telechargerSortie
+      .mockResolvedValueOnce({ data: new Blob(['%PDF']), headers: {} }) // la première page de la colonne
+      .mockImplementationOnce(() => new Promise((resoudre) => { finApercu = resoudre })) // l'Aperçu, en vol
+      .mockResolvedValueOnce({
+        data: new Blob(['%PDF']), headers: { 'content-disposition': 'attachment; filename="calepinage-1-plan.pose.pdf"' } })
+    const utilisateur = userEvent.setup()
+    monter()
+    const telecharger = await screen.findByTestId('cal-docs-colonne-telecharger-plan_pose')
+    await waitFor(() => expect(telecharger).not.toBeDisabled())
+    await utilisateur.click(screen.getByTestId('cal-docs-apercu-plan_pose'))
+    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(2))
+    expect(telecharger).toBeDisabled()
+    expect(telecharger).toHaveAttribute('aria-busy', 'true')
+    await act(async () => { finApercu({ data: new Blob(['%PDF']), headers: {} }) })
+    await waitFor(() => expect(telecharger).not.toBeDisabled())
+    await utilisateur.click(telecharger)
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'calepinage-1-plan.pose.pdf'))
+  })
+
+  it('un Aperçu refusé libère « Télécharger » de la colonne : il ne reste pas grisé', async () => {
+    servir()
+    calepinageApi.calepinages.telechargerSortie
+      .mockResolvedValueOnce({ data: new Blob(['%PDF']), headers: {} }) // la première page de la colonne
+      .mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })) // l'Aperçu, refusé
+    const utilisateur = userEvent.setup()
+    monter()
+    const telecharger = await screen.findByTestId('cal-docs-colonne-telecharger-plan_pose')
+    await waitFor(() => expect(telecharger).not.toBeDisabled())
+    await utilisateur.click(screen.getByTestId('cal-docs-apercu-plan_pose'))
+    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(telecharger).not.toBeDisabled())
+    expect(telecharger).not.toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('sans en-tête lisible, le nom de repli est « <document>-<identifiant>.pdf », jamais le code nu ni un UUID', async () => {
+    servir()
+    calepinageApi.calepinages.telechargerDocument.mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    const utilisateur = userEvent.setup()
+    monter()
+    await utilisateur.click(await screen.findByTestId('cal-docs-telecharger-rapport_etude'))
+    await waitFor(() => expect(filenameFromResponse).toHaveBeenCalled())
+    expect(filenameFromResponse.mock.calls[0][1]).toBe('rapport-etude-1.pdf')
+  })
+
+  it('une préparation de plus d’une minute et demie le dit, propose « Relancer » ; seule la réponse du dernier appel livre le fichier', async () => {
+    servir()
+    const reponse = (nom) => ({
+      data: new Blob(['%PDF']), headers: { 'content-disposition': `attachment; filename="${nom}"` } })
+    let finPremier
+    let finSecond
+    calepinageApi.calepinages.telechargerDocument
+      .mockImplementationOnce(() => new Promise((resoudre) => { finPremier = resoudre }))
+      .mockImplementationOnce(() => new Promise((resoudre) => { finSecond = resoudre }))
+    monter()
+    const icone = await screen.findByTestId('cal-docs-telecharger-rapport_etude')
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(icone)
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent(/Préparation en cours/)
+      expect(screen.queryByTestId('cal-docs-attente-relancer')).toBeNull()
+      await act(async () => { vi.advanceTimersByTime(90000) })
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('La préparation dure plus longtemps que prévu.')
+      fireEvent.click(screen.getByTestId('cal-docs-attente-relancer'))
+      expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
+      await act(async () => { finPremier(reponse('ancien.pdf')) })
+      expect(downloadBlob).not.toHaveBeenCalled()
+      await act(async () => { finSecond(reponse('nouveau.pdf')) })
+      expect(downloadBlob).toHaveBeenCalledTimes(1)
+      expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'nouveau.pdf')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('une pièce indisponible est grisée avec son motif servi, jamais un bouton mort', async () => {
     servir()
     const sorties = reponseContrat(APP, 'calepinage_sorties', 'exemple')
@@ -1389,6 +1512,24 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       expect(getComputedStyle(screen.getByTestId('cal-docs-liste')).flexGrow).toBe('1')
       fireEvent.click(within(motif.closest('[data-testid="cal-docs-carte"]')).getByRole('button', { pressed: false }))
       expect(await screen.findByTestId('cal-docs-colonne-motif')).toHaveTextContent(long) // le motif servi, en entier
+    } finally {
+      style.remove()
+    }
+  })
+
+  /* Lot 69 (ACAL1721, relecture resultats-41) — à 1440 × 900 l'avis de la carte DXF se lisait « Enregistrez le cal… » :
+     il passe à la ligne, jamais coupé par l'ellipse du motif. Mutant : retirer `.cdoc-carte-avis` de la règle ⇒ échec. */
+  it('Lot 69 — l’avis de la carte DXF passe à la ligne, sans ellipse ; le motif garde la sienne', async () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    document.head.appendChild(style)
+    try {
+      servir() // le contrat sert `dxf_porte_les_chaines: false`
+      monter()
+      const avis = await screen.findByTestId('cal-docs-avis-dxf')
+      expect(avis).toHaveTextContent('Enregistrez le calepinage pour que le plan porte les chaînes.')
+      const c = getComputedStyle(avis)
+      expect([c.whiteSpace, c.overflow, c.textOverflow]).toEqual(['normal', 'visible', 'clip'])
     } finally {
       style.remove()
     }
@@ -1605,7 +1746,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
   it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {
     servirPieceCablagePrete()
     calepinageApi.calepinages.telechargerDocument.mockResolvedValue({
-      data: new Blob(['x']), headers: { 'content-disposition': 'attachment; filename="plan-cablage.pdf"' } })
+      data: new Blob(['x']), headers: { 'content-disposition': 'attachment; filename="plan-manuel.pdf"' } })
     const utilisateur = userEvent.setup()
     monter()
     const lien = await screen.findByTestId('cal-docs-plan-cablage-schema')
@@ -1613,7 +1754,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     expect(screen.queryByTestId('cal-docs-plan-cablage-plan_pose')).toBeNull()
     await waitFor(() => expect(lien).not.toBeDisabled())
     await utilisateur.click(lien)
-    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'plan-cablage.pdf'))
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'plan-manuel.pdf'))
     expect(calepinageApi.calepinages.sldPdf).not.toHaveBeenCalled()
     expect(calepinageApi.calepinages.telechargerDocument.mock.calls[0][0]).toEqual(expect.stringContaining('plan'))
   })

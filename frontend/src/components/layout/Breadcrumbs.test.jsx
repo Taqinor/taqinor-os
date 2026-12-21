@@ -62,6 +62,16 @@ describe('Breadcrumbs — I137 accessible + tronqué', () => {
     renderCrumbs({ crumbs })
     expect(screen.getByText(longLabel)).toHaveAttribute('title', longLabel)
   })
+
+  it('la page courante n’est jamais coupée (pas de plafond de largeur) ; un parent long garde son title', () => {
+    const parent = 'Un parent particulièrement long'
+    const courante = 'Calepinage de la toiture nord'
+    renderCrumbs({ crumbs: [{ label: parent, to: '/x' }, { label: courante, current: true }] })
+    expect(screen.getByText(courante)).toHaveStyle({ maxWidth: 'none' })
+    expect(screen.getByText(courante)).toHaveAttribute('title', courante)
+    expect(screen.getByText(parent).style.maxWidth).toBe('')
+    expect(screen.getByText(parent)).toHaveAttribute('title', parent)
+  })
 })
 
 describe('VX11 — 1er segment cliquable vers le cockpit du module', () => {

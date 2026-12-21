@@ -20,6 +20,9 @@
  * INVARIANT (revue du lot 8, suite ACAL1720) : un numéro ENGAGÉ désigne UNE place pour toujours. Seul un
  * enregistrement engage ; un document ne peut jamais engager un numéro que la mémoire engagée donne à une autre
  * place, ni un numéro au plus égal au plafond engagé pour une place inconnue (`assainirNumerosPortes`).
+ * EXCEPTION (lot 69, calepinage interne 744 : 12 modules numérotés 13 à 24) : un pan REPAVÉ dont AUCUNE place ne
+ * porte un numéro engagé (pose refaite entièrement) et dont AUCUN module n'est référencé par une chaîne servie
+ * repart du premier numéro (`repartirSiReposeSansChaine`). Un pan câblé garde la règle ci-dessus.
  * Rien n'est attribué tant que la bascule « Numéroter » est éteinte (défaut) : le document
  * et le rendu restent alors ceux d'aujourd'hui, octet pour octet.
  *
@@ -422,6 +425,8 @@ export interface RegistreNumerotation {
   /** Suite ACAL1720 — reprend d'une copie de LECTURE ce qu'elle a montré : ses modules affichés, et comme
    *  PROVISOIRES les numéros qu'elle a attribués hors de la mémoire engagée. Rien n'est engagé. */
   retenirLecture(copie: RegistreNumerotation): void;
+  /** Lot 69 — oublie la mémoire ENGAGÉE d'un pan (numéros, plafond, modules engagés) ; les provisoires restent. */
+  repartir(panId: string): void;
   oublier(): void;
 }
 
@@ -551,6 +556,10 @@ export function creerRegistre(depuis?: EtatRegistre): RegistreNumerotation {
         if (affiches.length) derniers.set(panId, affiches.map((module) => ({ ...module })));
       }
     },
+    repartir(panId: string) {
+      historiques.delete(panId);
+      engages.delete(panId);
+    },
     oublier() {
       historiques.clear();
       conventions.clear();
@@ -661,10 +670,10 @@ export function numeroterDocument(
   document: unknown,
   etat: SaisieNumerotation = saisie,
   registre: RegistreNumerotation = registreAtelier,
-  options: { pansPaves?: ReadonlySet<string>; engager?: boolean } = {},
+  options: { pansPaves?: ReadonlySet<string>; engager?: boolean; pansCables?: ReadonlySet<string> } = {},
 ): RefusNumerotation | null {
   const travail = options.engager === true ? registre : registre.cloner();
-  const refus = numeroterSur(document, etat, travail, options.pansPaves);
+  const refus = numeroterSur(document, etat, travail, options.pansPaves, options.pansCables);
   ecrirePlafonds(document, travail);
   if (travail !== registre) registre.retenirLecture(travail);
   return refus;
@@ -743,11 +752,42 @@ function assainirNumerosPortes(
   return paves;
 }
 
+/** Lot 69 — les pans dont au moins un module est référencé par une chaîne servie (clés `<pan>#<n>`, ACAL265).
+ *  N'appeler que sur une table SERVIE : une table inconnue se passe `undefined` (aucun pan ne repart). */
+export function pansCablesDesModules(ids: Iterable<string> | null | undefined): Set<string> {
+  const pans = new Set<string>();
+  for (const id of ids ?? []) {
+    const diese = typeof id === 'string' ? id.lastIndexOf('#') : -1;
+    if (diese > 0) pans.add(id.slice(0, diese));
+  }
+  return pans;
+}
+
+/**
+ * Lot 69 (calepinage interne 744) — une pose refaite ENTIÈREMENT (remplissage, « Couvrir la facture », changement
+ * de module, vidage puis re-pose) sur un pan qu'aucune chaîne ne référence repart du premier numéro : ses anciens
+ * numéros ne désignent plus rien. Il faut les trois : pan repavé, aucune place gardée de la mémoire engagée, aucun
+ * module câblé. Un pan câblé, ou une pose qui garde une place numérotée, suit la règle CALX111 (au-delà du plafond).
+ */
+function repartirSiReposeSansChaine(
+  registre: RegistreNumerotation,
+  panId: string,
+  panneaux: readonly ModulePose[],
+  pansCables: ReadonlySet<string> | undefined,
+): void {
+  // Revue lot 69 — `pansCables` indéfini = table d'affectation INCONNUE (chargement, échec, recalcul) : jamais repartir.
+  if (!pansCables || pansCables.has(panId)) return;
+  const engage = registre.historique(panId);
+  if (engage.plafond < 1 || panneaux.some((m) => engage.numeros.has(cleEmplacement(m.cx, m.cy)))) return;
+  registre.repartir(panId);
+}
+
 function numeroterSur(
   document: unknown,
   etat: SaisieNumerotation,
   registre: RegistreNumerotation,
   pansPaves: ReadonlySet<string> | undefined,
+  pansCables?: ReadonlySet<string>,
 ): RefusNumerotation | null {
   pansPaves = assainirNumerosPortes(document, registre, pansPaves); // revue lot 8 — jamais deux places pour un numéro
   registre.absorberDocument(document);
@@ -773,6 +813,7 @@ function numeroterSur(
             depart: etat.depart ?? CONVENTION_PAR_DEFAUT.depart ?? 1,
             sens: etat.sens ?? CONVENTION_PAR_DEFAUT.sens ?? 'ligne',
           };
+          repartirSiReposeSansChaine(registre, panId, geometrie.panels, pansCables); // lot 69
           const resultat = registre.appliquer(
             panId,
             geometrie.panels,
@@ -794,6 +835,7 @@ function numeroterSur(
     const panId = zone?.id;
     const geometrie = zone?.geometry;
     if (!panId || !geometrie || !Array.isArray(geometrie.panels) || !geometrie.panels.length) continue;
+    if (pansPaves?.has(panId)) repartirSiReposeSansChaine(registre, panId, geometrie.panels, pansCables); // lot 69
     const resultat = registre.appliquer(
       panId,
       geometrie.panels,

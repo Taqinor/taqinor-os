@@ -659,6 +659,36 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(consommationFraiche({ ...frais, consommation: { total_kwh: 0 } })).toBeNull()
   })
 
+  /* Lot 69 (ACAL853, fondateur : un seul chiffre par valeur, celui du rapport) — sur l'exemple de contrat de `GET resultat/` : la
+     production de l'outil est le P50 seulement si la simulation est complète ET de la taille de la conception à l'écran ; l'économie
+     servie (calculée sur l'autre production) n'est alors plus dite, et le P50 n'est jamais comparé à lui-même. */
+  it('ACAL853 — tailles égales et simulation complète : le P50 « simulation », sans écart ni économie de la conception ; sinon « estimation »', async () => {
+    const { chiffrageAvecSimulation, p50Frais, kwcFrais } = await import('./simulationFraiche')
+    const { etatSimulation } = await import('../production/chiffresServis')
+    const { texteTotalProduction, texteEconomie, raisonSansValeur, productionServie, ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS } = await import('@roofpro/affichageErp')
+    const frais = exempleContrat('calepinage', 'calepinage_resultat')
+    const p50 = p50Frais(frais), kwc = kwcFrais(frais), fr = (n) => n.toLocaleString('fr-FR')
+    expect(etatSimulation(frais).complet).toBe(true)
+    const conception = (k) => ({ kwc: { valeur: k, etat: 'servi' }, production_annuelle_kwh: { valeur: p50 + 3183, etat: 'servi' },
+      economie_annee1_mad: { valeur: 9000, etat: 'servi' } })
+    const bloc = (c, complet = true) => chiffrageAvecSimulation(c, p50, null, kwc, null, { productionDuRapport: complet })
+    // Tailles égales, simulation complète : le P50 partout, dit « simulation » ; ni « écart + 0 % », ni l'économie de l'autre production.
+    const egal = bloc(conception(kwc))
+    expect(productionServie(egal, kwc)).toBe(p50)
+    expect(texteTotalProduction(1, kwc, true, egal)).toBe(`${fr(p50)} kWh/an · simulation`)
+    expect(texteEconomie(egal, kwc, '1 MAD/an')).toBe(ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS)
+    expect(raisonSansValeur(egal, kwc, 'économie')).toBe('économie : à la mise à jour du devis')
+    // Tailles différentes (conception d'une autre puissance que la pose simulée) : la conception reste, dite « estimation », avec SON économie.
+    const autre = bloc(conception(kwc + 1))
+    expect(texteTotalProduction(1, kwc + 1, true, autre)).toBe(`${fr(p50 + 3183)} kWh/an · estimation`)
+    expect(texteEconomie(autre, kwc + 1, '1 MAD/an')).not.toBe(ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS)
+    expect(autre.economie_annee1_mad).toEqual({ valeur: 9000, etat: 'servi' })
+    // Simulation incomplète (borne haute) : la conception reste aussi, dite « estimation » (le P50 n'est que comparé, à côté).
+    const incomplet = bloc(conception(kwc), false)
+    expect(texteTotalProduction(1, kwc, true, incomplet)).toMatch(new RegExp(`^${fr(p50 + 3183)} kWh/an · estimation · simulation : `))
+    expect(incomplet.economie_annee1_mad.etat).toBe('servi')
+  })
+
   /* Lot 25 — le P50 n'est lisible qu'à la puissance simulée : le hook relaie `production.total.kwc` (la « Puissance installée »
      des Résultats) et `chiffrageAvecSimulation` le pose dans `simulation.kwc`, que `affichageErp.ts::p50ADate` compare. */
   it('Lot 25 — la puissance simulée (production.total.kwc) est relayée avec le P50 : hook et bloc chiffrage', async () => {
@@ -705,7 +735,7 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     const servi = { kwc: { valeur: 3.6, etat: 'servi' }, production_annuelle_kwh: { valeur: 4362, etat: 'servi' } }
     const chiffrage = chiffrageAvecSimulation(servi, 5131)
     const fr = (n) => n.toLocaleString('fr-FR')
-    expect(texteTotalProduction(4362, 3.6, true, chiffrage)).toBe(`${fr(4362)} kWh/an · simulation : ${fr(5131)} kWh/an (écart − 15 %)`)
+    expect(texteTotalProduction(4362, 3.6, true, chiffrage)).toBe(`${fr(4362)} kWh/an · estimation · simulation : ${fr(5131)} kWh/an (écart − 15 %)`)
     // P50 inférieur à l'estimation : le signe suit (estimation − P50) / P50.
     expect(texteTotalProduction(4362, 3.6, true, chiffrageAvecSimulation(servi, 4000))).toContain('(écart + 9 %)')
   })
