@@ -143,10 +143,21 @@ def bilan_depuis_servi(servi, *, capacite_utile_kwh, mois_devis):
     sortie = (valeurs['autoconsomme_kwh'] + valeurs['export_kwh'] + valeurs['pertes_batterie_kwh']
               + valeurs['variation_stock_kwh'])
     restitue, stocke = valeurs['energie_restituee_kwh'], valeurs['energie_stockee_kwh']
+    if restitue <= 0:
+        # C1 (lot 69) : ce n'est pas un bilan qui « ne se referme pas », c'est une batterie qui ne sert pas.
+        return None, ('la batterie du calepinage n’a rien restitué sur l’année (0 kWh) : le devis vend une '
+                      'batterie, un bilan où elle ne sert jamais ne peut pas chiffrer l’option avec batterie ; '
+                      f'vérifier au calepinage la batterie posée et sa stratégie, puis {_A_FAIRE}')
     if abs(entree - sortie) > ECART_KWH or valeurs['pertes_batterie_kwh'] < -ECART_KWH \
-            or not 0 < restitue <= stocke or restitue > valeurs['autoconsomme_kwh']:
+            or restitue > stocke or restitue > valeurs['autoconsomme_kwh']:
         return None, f'le bilan d’énergie de la batterie du calepinage ne se referme pas : {_A_FAIRE}'
-    par_mois = []
+    conso_devis = sum(_nombre(m.get('consommation_kwh')) or 0.0 for m in mois_devis)
+    # C1 (lot 69) : une consommation du devis un peu différente de celle du calepinage (dans la
+    # tolérance du mois) se dit comme telle, avec les deux valeurs et l'endroit où la corriger.
+    motif_conso = (f'la consommation du devis ({conso_devis:.0f} kWh/an) et celle du calepinage '
+                   f'({valeurs["consommation_kwh"]:.0f} kWh/an) diffèrent : reprendre au calepinage les mêmes '
+                   f'factures que le devis, puis {_A_FAIRE}')
+    par_mois, rogne_par_la_conso = [], False
     for numero, (ligne, mois) in enumerate(zip(lignes_b, mois_devis), start=1):
         auto, injection, soutirage, conso_b = (_nombre(ligne.get(cle)) for cle in (
             'autoconsomme_kwh', 'export_reseau_kwh', 'import_reseau_kwh', 'consommation_kwh'))
@@ -154,19 +165,23 @@ def bilan_depuis_servi(servi, *, capacite_utile_kwh, mois_devis):
         if None in (auto, injection, soutirage, conso_b, conso, production):
             return None, f'le mois {numero} manque au bilan du calepinage : {_A_FAIRE}'
         if abs(conso_b - conso) > max(ECART_KWH, TOLERANCE_CONSO * conso):
-            return None, (f'la consommation du mois {numero} diffère entre le calepinage et le devis : '
-                          'reprendre la même facture au calepinage')
+            return None, (f'la consommation du mois {numero} diffère entre le devis ({conso:.0f} kWh) et le '
+                          f'calepinage ({conso_b:.0f} kWh) : reprendre au calepinage les mêmes factures que '
+                          f'le devis, puis {_A_FAIRE}')
         if min(auto, injection, soutirage) < -ECART_KWH or abs(auto + soutirage - conso_b) > ECART_KWH \
-                or auto > conso + ECART_KWH \
                 or auto + injection > production * (1 + TOLERANCE_PRODUCTION) + ECART_KWH:
             return None, f'le bilan du mois {numero} au calepinage est physiquement impossible : {_A_FAIRE}'
+        if auto > conso + ECART_KWH:
+            return None, motif_conso
+        rogne_par_la_conso = rogne_par_la_conso or auto > conso
         par_mois.append({'mois': numero, 'autoconsomme_kwh': round(max(0.0, min(auto, conso, production)), 2),
                          'production_livree_kwh': round(max(0.0, auto) + max(0.0, injection), 2),
                          'injection_kwh': round(max(0.0, injection), 2),
                          'soutirage_kwh': round(max(0.0, soutirage), 2)})
     somme = sum(m['autoconsomme_kwh'] for m in par_mois)
     if abs(somme - valeurs['autoconsomme_kwh']) > max(ECART_KWH, 0.001 * valeurs['autoconsomme_kwh']):
-        return None, f'les douze mois du calepinage ne refont pas son année : {_A_FAIRE}'
+        return None, (motif_conso if rogne_par_la_conso
+                      else f'les douze mois du calepinage ne refont pas son année : {_A_FAIRE}')
     capacite = valeurs['capacite_utile_kwh']
     return {'source': SOURCE_CALEPINAGE, 'strategie': strategie, 'capacite_utile_kwh': round(capacite, 3),
             'restitue_kwh_an': round(restitue, 1), 'stocke_kwh_an': round(stocke, 1),
@@ -362,6 +377,23 @@ def motif_refus(devis):
     """Le motif pour lequel le brouillon ne lit pas la batterie du calepinage ('' sinon)."""
     params = devis.etude_params if isinstance(getattr(devis, 'etude_params', None), dict) else {}
     return _dict(_dict(params.get('etude_horaire')).get(CLE_REFUS)).get('motif') or ''
+
+
+#: C1 (lot 69) — le geste de la ligne « à régler » quand le brouillon ne lit pas la batterie.
+GESTE_REFUS = ('ouvrir le calepinage du devis et faire ce qui est indiqué : l’étude du devis se met à jour '
+               'à la simulation suivante')
+
+
+def refus_a_regler(devis):
+    """C1 (lot 69) — le repli n'est jamais muet : ``{cause, geste}`` quand un BROUILLON
+    n'a pas pu lire la batterie du calepinage (l'option avec batterie garde alors le
+    calcul du devis), ``None`` sinon. Ligne NON bloquante du contrôle avant envoi."""
+    if not _brouillon(devis):
+        return None
+    motif = motif_refus(devis)
+    if not motif:
+        return None
+    return {'cause': f'le devis n’a pas pu lire la batterie du calepinage : {motif}', 'geste': GESTE_REFUS}
 
 
 def batterie_servie_a_jour(devis, bloc):

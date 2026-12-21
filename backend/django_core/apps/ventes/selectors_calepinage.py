@@ -21,6 +21,20 @@ def bilan_batterie_du_calepinage(devis_id, company):
     return bilan_batterie_servi(devis_id, company)
 
 
+def refus_batterie_du_devis(devis_id, company):
+    """C1 (lot 69, D-ACAL-311) — pour le contrôle avant envoi du calepinage, à côté de
+    « un seul chiffre » : ``{cause, geste}`` quand le BROUILLON n'a pas pu lire la batterie
+    du calepinage (ligne à régler, non bloquante), ``None`` sinon ou devis d'une autre
+    société. Lecture seule de l'étude rangée, rien n'est recalculé."""
+    from .horaire.batterie_servie import refus_a_regler
+    from .models import Devis
+
+    if company is None or not devis_id:
+        return None
+    devis = Devis.objects.filter(company=company, pk=devis_id).first()
+    return refus_a_regler(devis) if devis is not None else None
+
+
 def conception_pour_lead(lead, company):
     """PV78 — la conception 3D la plus RÉCENTE d'un lead, en lecture seule.
 

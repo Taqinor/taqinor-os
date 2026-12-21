@@ -2244,6 +2244,44 @@ class BatterieCalculUniqueTest(SimpleTestCase):
         bloc['mois'][3]['economie_avec_mad'] += 50
         self.assertIsNone(aligner_bloc(bloc, bilan, tranches=None, charges_fixes_mad=None)[0])
 
+    def test_repli_jamais_muet_motif_juste_et_ligne_a_regler(self):
+        """C1 (lot 69) — consommation du devis à −0,2 % / −0,4 % : le motif dit que les deux
+        consommations diffèrent (valeurs et où corriger) ; batterie à 0 kWh : elle n'a rien
+        restitué. Le motif rangé d'un brouillon devient une ligne à régler ; jamais pour un envoyé."""
+        from types import SimpleNamespace
+
+        from apps.ventes.coherence.registre import REGISTRE, charger_regles
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc, servi, _ = self._cas('ete_sature')
+        conso_b = servi['energie']['consommation_kwh']
+        for facteur in (0.998, 0.996):
+            with self.subTest(facteur=facteur):
+                moins = dict(bloc, mois=[dict(m, consommation_kwh=m['consommation_kwh'] * facteur)
+                                         for m in bloc['mois']])
+                bilan, motif = self._bilan(servi, moins)
+                self.assertIsNone(bilan)
+                self.assertIn(f'la consommation du devis ({conso_b * facteur:.0f} kWh/an) et celle du '
+                              f'calepinage ({conso_b:.0f} kWh/an) diffèrent', motif)
+                self.assertIn('reprendre au calepinage les mêmes factures que le devis', motif)
+        bilan, motif = self._bilan(dict(servi, energie_restituee_kwh=0.0), bloc)
+        self.assertIsNone(bilan)
+        self.assertIn('n’a rien restitué sur l’année', motif)
+        self.assertNotIn('ne se referme pas', motif)
+        charger_regles()
+        regle = REGISTRE['CAL_BATTERIE_NON_LUE']
+        refuse = dict(bloc, **{BS.CLE_REFUS: {'motif': motif, 'empreinte': 'x'}})
+        brouillon = SimpleNamespace(pk=3, statut='brouillon', etude_params={'etude_horaire': refuse})
+        self.assertEqual(BS.refus_a_regler(brouillon)['cause'],
+                         f'le devis n’a pas pu lire la batterie du calepinage : {motif}')
+        ligne, = regle.check(regle, brouillon, None)
+        self.assertIn('n’a rien restitué', ligne.message)
+        self.assertIn(BS.GESTE_REFUS, ligne.message)
+        for statut in ('envoye', 'accepte'):
+            self.assertEqual(regle.check(regle, SimpleNamespace(pk=3, statut=statut, etude_params={
+                'etude_horaire': refuse}), None), [])
+        lu = SimpleNamespace(pk=3, statut='brouillon', etude_params={'etude_horaire': bloc})
+        self.assertIsNone(BS.refus_a_regler(lu))
+
     def test_portes_brouillon_vivant_envoye_range_signe_fige(self):
         from types import SimpleNamespace
         from unittest import mock
