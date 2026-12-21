@@ -389,6 +389,15 @@ class EcartDevisSansRenduTest(SimpleTestCase):
         lue.assert_called_once_with(71, calepinage.company)
         return ecart
 
+    def test_lot69_un_ecart_arrondi_a_zero_ne_porte_aucune_mention(self):
+        """Un écart affiché « 0,0 % » n'est pas un écart : la mention « deux chiffres… » disparaît."""
+        for production in (4808.0, 4808.2):  # le second : -0,004 %, arrondi à 0,0
+            with self.subTest(production=production):
+                ecart = self._ecart(production)
+                self.assertEqual(ecart['ecart_pct'], 0.0)
+                self.assertEqual(ecart['mention'], '')
+        self.assertEqual(self._ecart(4000.0)['mention'], MENTION_ECART_DEVIS_BROUILLON)
+
     def test_la_phrase_porte_la_figure_du_devis_sans_rendu(self):
         ecart = self._ecart(Decimal('3628'))
         self.assertEqual(ecart['production_devis_kwh'], 3628.0)
