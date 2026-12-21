@@ -1090,18 +1090,30 @@ export function GestePlanifier({ cible, libelle, className, onFait }) {
   )
 }
 
-function CartePlanning({ c }) {
+function CartePlanning({ c, onPlanifier }) {
   const morceaux = [c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean)
   const detail = morceaux.join(' · ')
-  return (
+  // Chantier daté SANS intervention (lot 2, cohérence 3) : ni déplacement ni
+  // réaffectation, ni « jour N sur M » ; son seul geste est « Planifier ».
+  const sansIntervention = c.intervention_id == null
+  const lien = (
     <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined}
       title={[c.client, detail].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{c.client}</span>
       <span className="pl-carte__detail">
         {morceaux.map((m, i) => <span key={m} className="pl-carte__morceau">{i ? ` · ${m}` : m}</span>)}
       </span>
-      {c.jour_total > 1 && <span className="pl-carte__detail">{`Jour ${c.jour_rang} sur ${c.jour_total}`}</span>}
+      {!sansIntervention && c.jour_total > 1 && <span className="pl-carte__detail">{`Jour ${c.jour_rang} sur ${c.jour_total}`}</span>}
     </Link>
+  )
+  if (!sansIntervention) return lien
+  return (
+    <div className="pl-carte-bloc" data-sans-intervention="oui">
+      {lien}
+      {onPlanifier && (
+        <button type="button" className="pl-bouton pl-bouton--doux" aria-label={`Planifier ${c.client}`} onClick={() => onPlanifier(c)}>Planifier</button>
+      )}
+    </div>
   )
 }
 
@@ -1188,7 +1200,7 @@ export function PlanningSemaine() {
               const cle = `${eq.equipe_id}t${eq.technicien_id ?? ''}${j.date}`
               return (
                 <div key={cle} className="pl-case" data-conflit={double ? 'oui' : undefined} {...depot(cle, j.date)}>
-                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id} c={c} />)}
+                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
                   {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
                   {j.cartes.length === 0 && <span className="pl-case__vide">Aucun chantier</span>}
                 </div>

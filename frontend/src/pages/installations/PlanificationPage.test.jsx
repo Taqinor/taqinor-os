@@ -190,6 +190,40 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.queryByText('Glissez une carte sur un jour libre de la grille.')).toBeNull()
   })
 
+  // Lot 2 cohérence 3 : chantier daté SANS intervention (intervention_id / jour_* à null).
+  const avecCartesSansIntervention = (n) => {
+    const fige = JSON.parse(JSON.stringify(reponseContrat('installations', 'chantiers_planning_semaine').data))
+    const cartes = fige.equipes[0].jours[0].cartes
+    for (let i = 0; i < n; i += 1) {
+      cartes.push({ intervention_id: null, installation_id: 900 + i, reference: `CHT-900${i}`, client: `Sans pose ${i}`, ville: 'Rabat', type: 'pose', type_libelle: 'Pose', puissance_kwc: null, statut: 'confirmee', jour_rang: null, jour_total: null, conflit: false, peut_modifier: true })
+    }
+    api.getPlanningSemaine.mockResolvedValue({ data: fige })
+  }
+
+  it('lot 2 · carte sans intervention : rendue, non glissable, sans « jour N sur M », ouvre Planifier', async () => {
+    avecCartesSansIntervention(1)
+    renderPage('responsable', droits)
+    const lien = await screen.findByText('Sans pose 0')
+    const bloc = lien.closest('[data-sans-intervention]')
+    expect(bloc).not.toBeNull()
+    expect(bloc.querySelector('[draggable="true"]')).toBeNull()
+    expect(bloc).not.toHaveAttribute('draggable')
+    expect(bloc.textContent).not.toMatch(/Jour \d+ sur/)
+    await userEvent.click(screen.getByRole('button', { name: 'Planifier Sans pose 0' }))
+    expect(await screen.findByText('Planifier la pose · Sans pose 0')).toBeInTheDocument()
+  })
+
+  it('lot 2 · deux cartes sans intervention : aucun avertissement de clé React', async () => {
+    avecCartesSansIntervention(2)
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderPage('responsable', droits)
+    expect(await screen.findByText('Sans pose 1')).toBeInTheDocument()
+    expect(screen.getByText('Sans pose 0')).toBeInTheDocument()
+    const cle = erreurs.mock.calls.filter((a) => String(a[0]).includes('same key') || String(a[0]).includes('unique "key"'))
+    erreurs.mockRestore()
+    expect(cle).toHaveLength(0)
+  })
+
   it('ACHT1404 · « À placer » : poignée de glisser au lieu du bouton « Planifier », aide au glisser', async () => {
     renderPage('responsable', droits)
     expect(await screen.findByText('Glissez une carte sur un jour libre de la grille.')).toBeInTheDocument()
