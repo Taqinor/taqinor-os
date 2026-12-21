@@ -90,7 +90,9 @@ def _depuis_conception(conception, marche_du_lead):
         # ``autoconsommation`` (autoconsommé ÷ PRODUCTION, la ligne du dessus). Elle diffère de la couverture du
         # calepinage : ``cible_couverture.couverture_a_la_taille`` (même quotient, à une taille de pose ramenée au
         # prorata des kWc) et le ``taux_couverture`` de la pose simulée, sans batterie, sont d'autres grandeurs.
-        # Atelier et vue client lisent celle-ci.
+        # Lot 69 (D-ACAL-310) — atelier et vue client lisent d'abord le ``taux_couverture`` de la simulation à jour ;
+        # celle-ci seulement sans simulation à jour ni périmée, et pour une option sans batterie (avec batterie :
+        # « — » et « simulation à lancer ») — ``vueClient.helpers.js::partDeLaConsommation``.
         valeurs['couverture_pct'] = (_pct(_valeur(table, 'couverture')), SOURCE_CONCEPTION)
     return _bloc(marche, regles, valeurs, option='avec_batterie' if option == 'avec' else 'sans_batterie')
 

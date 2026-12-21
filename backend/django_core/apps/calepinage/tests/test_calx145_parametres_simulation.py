@@ -119,6 +119,22 @@ class ProfilDepartCitationsEnFrancaisTest(SimpleTestCase):
         for anglais in ('the first year of the DB', 'the last year of the DB', 'typically 3', 'Unavailability loss'):
             self.assertNotIn(anglais, motifs)
 
+    def test_aucune_reference_de_valeur_ne_cite_une_phrase_anglaise(self):
+        """Les références des valeurs (pas seulement les motifs) sont en français."""
+        chemin = pathlib.Path(__file__).resolve().parents[1] / 'data' / 'profil_depart.json'
+        profil = json.loads(chemin.read_text(encoding='utf-8'))
+        textes = json.dumps(profil['valeurs'], ensure_ascii=False)
+        for anglais in (
+            'measurements on real crystalline modules', 'Fresnel model',
+            'one-quarter of the difference', 'maximum default value of 2%',
+            'with air circulation all around', 'for fully insulated backside',
+            'it is set to 10% by default', 'First year of the output',
+            'If the MPP voltages', 'if the MPP voltages',
+            'should not be smaller than', 'The usual value is 0.2',
+            'typically ranges from', 'between these 2 limits',
+        ):
+            self.assertNotIn(anglais, textes)
+
 
 class RegistreAppendOnlyTest(SimpleTestCase):
     """Le registre ne peut que s'allonger, et ne porte aucune valeur."""

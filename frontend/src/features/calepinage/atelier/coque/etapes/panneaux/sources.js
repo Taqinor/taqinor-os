@@ -74,7 +74,10 @@ export function partSelonLaSimulation(part, resultat) {
     return { texte: null, court: 'simulation en attente',
       motif: `Part de la consommation non calculée : la simulation attend ceci — ${[...new Set(manquants)].join(' ; ')}` }
   }
-  return part ?? null
+  // Rechargement juste après l'enregistrement : simulation pas finie, ni « en cours » ni donnée attendue servis, aucune part
+  // lue — la carte le dit (sans pourcentage inventé) au lieu de rester muette.
+  return part ?? { texte: null, court: 'simulation non terminée',
+    motif: 'Part de la consommation pas encore calculée : la simulation de cette pose n’est pas terminée.' }
 }
 
 /**

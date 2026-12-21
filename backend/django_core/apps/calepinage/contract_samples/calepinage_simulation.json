@@ -2799,7 +2799,7 @@
         "b0_iam": {
           "valeur": 0.05,
           "source": "texte",
-          "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : « measurements on real crystalline modules indicate a value of bo = 0.05 »"
+          "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : des mesures sur des modules cristallins réels indiquent un coefficient bo de 0,05"
         }
       },
       "meteo_fichier": null,

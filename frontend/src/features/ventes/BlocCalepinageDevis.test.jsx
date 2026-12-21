@@ -351,4 +351,23 @@ describe('useVersion2AConfirmer — délai dépassé à la création de la versi
     expect(result.current.etat.creee).toBeUndefined()
     expect(result.current.etat.refus).toBe(MESSAGE_VERSION_NON_CONFIRMEE)
   })
+
+  it('version2-fin — calepinage occupé : la phrase du serveur, l’aperçu gardé, « Créer la version 2 » réessaie', async () => {
+    vi.useRealTimers()
+    const onCreee = vi.fn()
+    const { result } = await hookAnnonce(onCreee)
+    const detail = 'Une simulation est en cours sur ce calepinage : rien n’a été écrit. Réessayez dans un instant.'
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: { detail, code: 'calepinage_occupe' } } })
+    await act(async () => { await result.current.confirmer() })
+    expect(result.current.etat.refus).toBe(detail)
+    expect(result.current.etat.reessayer).toBe(true)
+    expect(result.current.etat.apercu.jeton).toBe(contratResync('exemple').jeton) // rien n'a été écrit : l'aperçu reste
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1) // aucune relecture : le serveur a répondu
+    calepinageApi.calepinages.syncDevis.mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication', 'sync_devis') })
+    await act(async () => { await result.current.confirmer() })
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(2)
+    expect(calepinageApi.calepinages.syncDevis.mock.calls[1][1]).toMatchObject({ apercu_confirme: true, jeton_apercu: contratResync('exemple').jeton })
+    expect(result.current.etat.refus).toBeNull()
+    expect(onCreee).toHaveBeenCalledTimes(1)
+  })
 })

@@ -32,6 +32,7 @@ from __future__ import annotations
 import copy
 import json
 
+from django.db import OperationalError
 from django.utils.dateparse import parse_date, parse_datetime
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -91,7 +92,7 @@ from .sorties import SortiesMixin
 from .liste_compteurs import ListeCompteursMixin  # effectifs par statut de la liste
 from ..services.devis_retenu import memoriser_option_dessinee
 from ..services.devis import (
-    DevisRefuse, generer_devis, reponses_du_corps, resynchroniser_devis,
+    DevisRefuse, generer_devis, refus_calepinage_occupe, reponses_du_corps, resynchroniser_devis,
 )
 from ..services import bornes_saisie, lecture_liste
 from ..services.approbation import LIBELLES_STATUT, statut_derive
@@ -824,6 +825,9 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         except DevisRefuse as refus:
             return Response(_refus_devis(refus),
                             status=_statut_refus_devis(refus))
+        except OperationalError as erreur:  # lot 69 — verrou / interblocage restant : 409 en clair, jamais 500
+            refus = refus_calepinage_occupe(erreur, geste='generer-devis')
+            return Response(_refus_devis(refus), status=refus.statut)
         return Response(
             {'devis': devis.pk, 'reference': devis.reference,
              'statut': devis.statut, 'layout_hash': devis.layout_hash or None,
@@ -878,6 +882,9 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         except DevisRefuse as refus:
             return Response(_refus_devis(refus),
                             status=_statut_refus_devis(refus))
+        except OperationalError as erreur:  # lot 69 — verrou / interblocage restant : 409 en clair, jamais 500
+            refus = refus_calepinage_occupe(erreur, geste='sync-devis')
+            return Response(_refus_devis(refus), status=refus.statut)
         from ..services.devis import avertissements_sans_montant, lit_les_devis
         if not lit_les_devis(request.user):  # D-ACAL-106/165 — aucun montant de vente à qui ne lit pas les devis
             resultat = dict(resultat, avertissements=avertissements_sans_montant(resultat.get('avertissements')))

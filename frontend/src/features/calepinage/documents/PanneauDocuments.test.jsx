@@ -1298,6 +1298,21 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
   })
 
+  it('ACAL1726 : le Plan de pose, servi mais pas prêt, s’ouvre quand même en premier avec son motif ; le modèle de page tient lieu d’aperçu', async () => {
+    servir()
+    const sorties = exempleContrat(APP, 'calepinage_sorties', 'exemple')
+    calepinageApi.calepinages.sorties.mockResolvedValue({ data: {
+      ...sorties,
+      sorties: sorties.sorties.map((x) => (x.code === 'plan_pose_pdf'
+        ? { ...x, disponible: false, motif_indisponible: 'Posez des panneaux pour dessiner le plan.' } : x)),
+    } })
+    monter()
+    const colonne = await screen.findByTestId('cal-docs-colonne-apercu')
+    expect(colonne).toHaveAttribute('data-document', 'plan_pose')
+    expect(within(colonne).getByTestId('cal-docs-colonne-motif')).toHaveTextContent('Posez des panneaux pour dessiner le plan.')
+    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
+  })
+
   it('ACAL1726 : une pièce indisponible choisie dit son motif servi en entier dans la colonne, boutons inactifs', async () => {
     servir()
     const utilisateur = userEvent.setup()
@@ -1374,6 +1389,25 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       expect(getComputedStyle(screen.getByTestId('cal-docs-liste')).flexGrow).toBe('1')
       fireEvent.click(within(motif.closest('[data-testid="cal-docs-carte"]')).getByRole('button', { pressed: false }))
       expect(await screen.findByTestId('cal-docs-colonne-motif')).toHaveTextContent(long) // le motif servi, en entier
+    } finally {
+      style.remove()
+    }
+  })
+
+  it('ACAL1301 — deux pièces servies sur cinq : les cartes gardent 148 px de haut, elles ne s’étirent pas à la colonne ; cinq pièces : rangées égales qui remplissent', async () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    document.head.appendChild(style)
+    try {
+      servir()
+      const sorties = reponseContrat(APP, 'calepinage_sorties', 'exemple')
+      const toutes = sorties.data.sorties
+      sorties.data.sorties = toutes.slice(0, 2)
+      calepinageApi.calepinages.sorties.mockResolvedValue(sorties)
+      monter()
+      await screen.findByTestId('cal-docs-liste')
+      expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(2)
+      expect(getComputedStyle(document.querySelector('.cdoc-cartes')).gridAutoRows).toBe('minmax(min-content, 148px)')
     } finally {
       style.remove()
     }

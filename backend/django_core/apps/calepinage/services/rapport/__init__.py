@@ -212,26 +212,14 @@ def verifier_etancheite(donnees, *, origine='resultat'):
     Les listes et l'appariement par jetons entiers sont ceux de la note de
     calcul (``note_calcul._cle_interdite`` sur ``CLES_INTERDITES`` /
     ``CLES_INTERDITES_EXACTES``) : deux pare-feu qui divergeraient laisseraient
-    passer dans une pièce ce que l'autre refuse.
+    passer dans une pièce ce que l'autre refuse. ACAL1307 : le PARCOURS est
+    lui aussi celui de la note (``note_calcul.chemins_de_cout`` : une passe,
+    verdict par clé mémorisé), jamais une seconde copie.
     """
-    from ..note_calcul import _cle_interdite
+    from ..note_calcul import chemins_de_cout
 
-    trouves = []
-
-    def descendre(noeud, chemin):
-        if isinstance(noeud, dict):
-            for cle, valeur in noeud.items():
-                complet = '.'.join(filter(None, [chemin, str(cle)]))
-                if _cle_interdite(cle):
-                    trouves.append(complet)
-                descendre(valeur, complet)
-        elif isinstance(noeud, (list, tuple)):
-            for rang, valeur in enumerate(noeud):
-                descendre(valeur, '%s[%d]' % (chemin, rang))
-
-    descendre(donnees, origine)
+    trouves = chemins_de_cout(donnees, origine)
     if trouves:
-        trouves.sort()
         raise RapportRefuse(
             "Rapport d'étude (pièce technique) : la donnée porte des grandeurs "
             "de coût — %s. Aucun montant n'entre dans un document du "

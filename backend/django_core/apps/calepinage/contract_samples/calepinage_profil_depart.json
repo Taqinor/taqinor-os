@@ -11,7 +11,7 @@
         "valeur": 0.05,
         "unite": "",
         "source": "texte",
-        "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : « measurements on real crystalline modules indicate a value of bo = 0.05 »",
+        "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : des mesures sur des modules cristallins réels indiquent un coefficient bo de 0,05",
         "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html",
         "date_lecture": "2026-11-20",
         "etat": "a_appliquer"
@@ -34,7 +34,7 @@
           "perc": {
             "pct": 1.5,
             "source": "texte",
-            "reference": "Valeur supposée de départ (D-ACAL-82) — PVsyst, LID loss : fourchette « typically ranges from 1% to 3% », défaut suggéré de 2 % ; médiane PVEL/Kiwa 2026 de 0,6 % pour le PERC (https://taiyangnews.info/technology/kiwa-pvel-2026-module-reliability-testing-scorecard) — 1,5 % retenu pour le PERC de type p"
+            "reference": "Valeur supposée de départ (D-ACAL-82) — PVsyst, LID loss : fourchette habituelle de 1 % à 3 %, défaut suggéré de 2 % ; médiane PVEL/Kiwa 2026 de 0,6 % pour le PERC (https://taiyangnews.info/technology/kiwa-pvel-2026-module-reliability-testing-scorecard) — 1,5 % retenu pour le PERC de type p"
           },
           "topcon": {
             "pct": 1.0,

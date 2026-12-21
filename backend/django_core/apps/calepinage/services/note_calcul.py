@@ -44,7 +44,7 @@ from html import escape
 
 __all__ = [
     'CLES_INTERDITES', 'NoteRefusee', 'CLES_VERDICT', 'CLES_MARGES',
-    'verdict_de_preuve',
+    'verdict_de_preuve', 'chemins_de_cout',
     'rendre_note_calcul',
     'motif_note_indisponible',
 ]
@@ -183,22 +183,78 @@ def _cle_interdite(cle):
     return any('_%s_' % interdite in entoure for interdite in CLES_INTERDITES)
 
 
-def _verifier_etancheite(donnees):
-    """Refuse une entrée qui charrie une grandeur de coût de revient."""
-    trouves = []
+def _chemin_en_texte(maillon):
+    """``a.b[3].c`` depuis la chaîne de maillons ``(parent, cle, rang)``.
 
-    def descendre(noeud, chemin):
+    Même écriture que l'ancien parcours : ``'.'.join(filter(None, …))`` pour
+    une clé, ``'%s[%d]'`` pour un rang de liste."""
+    morceaux = []
+    while maillon is not None:
+        morceaux.append(maillon)
+        maillon = maillon[0]
+    texte = ''
+    for _parent, cle, rang in reversed(morceaux):
+        if cle is None:
+            texte = '%s[%d]' % (texte, rang)
+        else:
+            texte = '.'.join(filter(None, [texte, cle]))
+    return texte
+
+
+def chemins_de_cout(donnees, racine=''):
+    """Les chemins (triés) des clés de coût de ``donnees``, à TOUTE profondeur.
+
+    ACAL1307 — le pare-feu UNIQUE de la note et du rapport, en une passe :
+
+    * chaque clé de chaque dictionnaire, à toute profondeur, passe au crible
+      de ``_cle_interdite`` — la couverture est celle de l'ancien parcours
+      récursif, qui n'agissait QUE sur les dictionnaires et les listes /
+      tuples ;
+    * le verdict d'une clé ne dépend que de son texte (``str(cle)``) : il est
+      mémorisé pendant la passe (une série horaire de 8 784 points répète les
+      mêmes vingt clés ; on les jugeait 175 000 fois) ;
+    * un élément qui n'est ni dictionnaire, ni liste, ni tuple (nombre,
+      texte, booléen, ``None``) ne porte aucune clé : on n'y descend pas — une
+      liste de nombres purs se lit donc sans aucun appel, et une liste qui
+      contient UN dictionnaire, à n'importe quel rang, y descend ;
+    * un conteneur déjà parcouru (même objet, par identité) ne l'est pas deux
+      fois : un dictionnaire partagé porte le même verdict où qu'il paraisse ;
+    * le chemin n'est écrit en texte que pour une clé TROUVÉE.
+    """
+    conteneurs = (dict, list, tuple)
+    if not isinstance(donnees, conteneurs):
+        return []
+    verdicts = {}
+    vus = set()
+    trouves = []
+    pile = [(donnees, (None, racine, None) if racine else None)]
+    while pile:
+        noeud, maillon = pile.pop()
+        if id(noeud) in vus:
+            continue
+        vus.add(id(noeud))
         if isinstance(noeud, dict):
             for cle, valeur in noeud.items():
-                complet = '.'.join(filter(None, [chemin, str(cle)]))
-                if _cle_interdite(cle):
-                    trouves.append(complet)
-                descendre(valeur, complet)
-        elif isinstance(noeud, (list, tuple)):
+                texte = cle if type(cle) is str else str(cle)
+                verdict = verdicts.get(texte)
+                if verdict is None:
+                    verdict = verdicts[texte] = _cle_interdite(texte)
+                if verdict or isinstance(valeur, conteneurs):
+                    suivant = (maillon, texte, None)
+                    if verdict:
+                        trouves.append(suivant)
+                    if isinstance(valeur, conteneurs):
+                        pile.append((valeur, suivant))
+        else:
             for rang, valeur in enumerate(noeud):
-                descendre(valeur, '%s[%d]' % (chemin, rang))
+                if isinstance(valeur, conteneurs):
+                    pile.append((valeur, (maillon, None, rang)))
+    return sorted(_chemin_en_texte(maillon) for maillon in trouves)
 
-    descendre(donnees, '')
+
+def _verifier_etancheite(donnees):
+    """Refuse une entrée qui charrie une grandeur de coût de revient."""
+    trouves = chemins_de_cout(donnees)
     if trouves:
         raise NoteRefusee(
             "Note de calcul (pièce technique) : la donnée porte des grandeurs "

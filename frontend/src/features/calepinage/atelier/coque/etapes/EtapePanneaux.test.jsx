@@ -27,6 +27,7 @@ import { ConfirmProvider } from '../../../../../providers/ConfirmProvider'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
+import { partSelonLaSimulation } from './panneaux/sources'
 import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, publierPoseModifiee, useSimulationEtDuree } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { kwh } from '../../../production/ResultatHeros.helpers'
 
@@ -2175,5 +2176,20 @@ describe('cartes « Combien de panneaux ? » — hauteur plancher de la maquette
     const bloc = /\.cal-coque \.cal-pan-option-pose \{([^}]*)\}/.exec(css)?.[1] ?? ''
     expect(bloc).toMatch(/min-height:\s*78px/)
     expect(bloc).toMatch(/box-sizing:\s*border-box/)
+  })
+})
+
+describe('ACAL1917 — rechargement juste après l’enregistrement, simulation pas finie', () => {
+  it('une carte sans part lue dit que la simulation n’est pas terminée, sans pourcentage ; une part dite ou un état servi passent avant', () => {
+    const pasFinie = { simule: false, simulation_perimee: true }
+    const dite = partSelonLaSimulation(null, pasFinie)
+    expect(dite.texte).toBeNull()
+    expect(dite.pct).toBeUndefined()
+    expect(dite.court).toBe('simulation non terminée')
+    expect(dite.motif).toMatch(/pas encore calculée/)
+    expect(partSelonLaSimulation({ pct: 63, texte: '63 %' }, pasFinie).pct).toBe(63)
+    expect(partSelonLaSimulation(null, { ...pasFinie, simulation_automatique: { en_cours: true } }).court).toBe('simulation en cours')
+    expect(partSelonLaSimulation(null, { simule: true, simulation_perimee: false })).toBeNull()
+    expect(partSelonLaSimulation(null, null)).toBeNull()
   })
 })

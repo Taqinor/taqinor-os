@@ -355,6 +355,40 @@ def _inserer_module(document, espace, module, blocs, attributs, *,
         for balise in balises})
 
 
+def _chaine_ecrite(module):
+    """La chaîne que le calque ``NUMEROS`` écrit pour ``module`` (attribut ``CHAINE`` ou texte
+    « C<chaîne> »), ``None`` quand il n'en écrit aucune. LA seule règle : l'écriture du calque et
+    l'indicateur ``dxf_porte_les_chaines`` de la liste des sorties la lisent ici toutes les deux."""
+    chaine = module.get('chaine')
+    return None if chaine in (None, '') else chaine
+
+
+def _inserer_point_module(document, espace, centre, blocs, attributs,
+                          valeurs):
+    """Lot 69 (ACAL1721) — un module SANS emprise sourcée (pas de pose
+    déclarée, de cotes, d'azimut ou de pente : ``coins_du_module``) est
+    aussi un bloc ``MODULE_POSE`` avec ``PAN``, ``N`` et ``CHAINE`` : un CAO
+    compte et filtre alors TOUS les modules. Le bloc n'est qu'un point au
+    centre (l'emprise n'est jamais devinée) ; ses attributs sont ceux du
+    bloc dessiné, vides quand la valeur n'est pas publiée."""
+    cle = ('point',)
+    if cle not in blocs:
+        nom = (BLOC_MODULE_POSE if not blocs
+               else '%s_%d' % (BLOC_MODULE_POSE, len(blocs) + 1))
+        bloc = document.blocks.new(name=nom)
+        bloc.add_point((0.0, 0.0))
+        for rang, balise in enumerate(ATTRIBUTS_MODULE_POSE):
+            bloc.add_attdef(
+                balise, (0.0, -HAUTEUR_REPERE_CHAINE_M * (rang + 1)),
+                dxfattribs={'height': HAUTEUR_REPERE_CHAINE_M, 'flags': 1})
+        blocs[cle] = nom
+    insert = espace.add_blockref(blocs[cle], (centre[0], centre[1]),
+                                 dxfattribs=dict(attributs))
+    insert.add_auto_attribs({
+        balise: '' if valeurs.get(balise) is None else str(valeurs[balise])
+        for balise in ATTRIBUTS_MODULE_POSE})
+
+
 def _calque_numeros(document, espace, modules):
     """ACAL1721 — un bloc ``MODULE_POSE`` par module dessiné : ``PAN``, ``N``
     (le numéro STABLE du document), ``CHAINE`` (vide si non affecté, jamais
@@ -366,15 +400,17 @@ def _calque_numeros(document, espace, modules):
     attributs = {'layer': CALQUE_NUMEROS}
     for module in modules:
         valeurs = {'PAN': module.get('pan'), 'N': module.get('numero'),
-                   'CHAINE': module.get('chaine')}
+                   'CHAINE': _chaine_ecrite(module)}
         if module.get('coins') is None:
             centre = module['centre']
             chaine = valeurs['CHAINE']
             espace.add_text(
                 'N%s %s' % (valeurs['N'], valeurs['PAN'])
-                + ('' if chaine in (None, '') else ' C%s' % chaine),
+                + ('' if chaine is None else ' C%s' % chaine),
                 height=HAUTEUR_REPERE_CHAINE_M,
                 dxfattribs=attributs).set_placement((centre[0], centre[1]))
+            _inserer_point_module(document, espace, centre, blocs, attributs,
+                                  valeurs)
             continue
         _inserer_module(document, espace, module, blocs, attributs,
                         balises=ATTRIBUTS_MODULE_POSE, valeurs=valeurs,
@@ -596,4 +632,4 @@ def dxf_porte_les_chaines(calepinage, affectation=None):
         _geometrie, modules = _geometrie_et_modules(calepinage, affectation)
     except PlancheRefusee:
         return False
-    return any(m.get('chaine') not in (None, '') for m in modules)
+    return any(_chaine_ecrite(m) is not None for m in modules)
