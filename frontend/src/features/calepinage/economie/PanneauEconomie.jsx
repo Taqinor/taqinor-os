@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import ventesApi from '../../../api/ventesApi'
 import useResource from '../../../hooks/useResource'
-import { formatDate, formatMAD, formatNumber, formatPercent } from '../../../lib/format'
+import { formatDate, formatEcartPct, formatMAD, formatNumber, formatPercent } from '../../../lib/format'
 import { Card, Spinner, Stat } from '../../../ui'
 import GraphiqueFlux from './GraphiqueFlux'
 import { MotifAbsence } from '../MotifAbsence'
@@ -277,7 +277,7 @@ function EcartProduction({ economie, p50, ecartPct, motif = '' }) {
     <p className="text-xs text-muted-foreground" data-testid="acal1611-ecart-production">
       {`Production année 1 : ${formatNumber(devis, { decimals: 0 })} kWh/an (méthode du devis). `
         + `La simulation de l'atelier (P50) estime ${formatNumber(p50, { decimals: 0 })} kWh/an `
-        + `(écart ${ecartPct < 0 ? '−' : '+'}${formatNumber(Math.abs(ecartPct), { decimals: 1 })} %, méthode du devis).`}
+        + `(écart ${formatEcartPct(ecartPct)}, méthode du devis).`}
     </p>
   )
 }
