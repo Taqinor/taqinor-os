@@ -718,6 +718,7 @@ def controles_electriques(calepinage):
         return []  # lot 11 — ni onduleur, ni chaînes MPPT : le variateur n'est pas un onduleur
     from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING
     from .devis_retenu import conception_du_devis_lie  # ACAL1954
+    from .equipements import conception_en_recalcul  # lot 69 : la seule source
     from .troncons import troncons_du_calepinage
 
     publication, conception, resolu = _rapport(calepinage)
@@ -740,6 +741,14 @@ def controles_electriques(calepinage):
                                  champ, _DU_ROLE.get(role, '')),
                              cause=' ; '.join(m['libelle'] for m in fiche),
                              geste='Compléter la fiche%s' % _DU_ROLE.get(role, ''),
+                             cible=CIBLE_MATERIEL)
+    elif conception_en_recalcul(calepinage):
+        # Lot 69 — la MÊME lecture que le badge « en recalcul » de l'écran (``resultat/`` ›
+        # ``conception.en_recalcul``) : le matériel retenu par la conception peut encore changer.
+        materiel = _controle('materiel_designe', 'Matériel électrique désigné',
+                             'info', 'Désigné, conception en recalcul',
+                             cause=('La conception se recalcule : le matériel '
+                                    'qu’elle retient peut encore changer.'),
                              cible=CIBLE_MATERIEL)
     else:
         materiel = _controle('materiel_designe', 'Matériel électrique désigné',
