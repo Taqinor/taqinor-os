@@ -127,7 +127,9 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     renderInstallationDetail({ ...db[3] }, AUTH_DIRECTEUR)
     expect(await screen.findByLabelText('Puissance installée (kWc)')).toBeEnabled()
     expect(screen.getByText(/Chantier clôturé : modifiable par vous seul/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Supprimer le chantier' })).toBeInTheDocument()
+    const supprimer = screen.getByRole('button', { name: 'Supprimer le chantier' })
+    // Passe 2 bureau (G2) : jamais le rouge plein dans le pied collant.
+    expect(supprimer.className).not.toMatch(/\bbg-destructive\b/)
   })
 
   // ACHT102 — le formulaire « mise en service » suit le serveur comme `fields`.

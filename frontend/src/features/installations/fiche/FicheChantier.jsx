@@ -160,6 +160,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
           </div>
           <div className="ch-fiche__bas">
             <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus}
+              materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
               <PretAPoser pretAPoser={installation.pret_a_poser ?? null} />
