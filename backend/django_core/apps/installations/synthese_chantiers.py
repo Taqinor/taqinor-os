@@ -34,6 +34,7 @@ from .date_de_pose import FENETRE_JOURS
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
+from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
 
 _JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 _MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
@@ -220,7 +221,8 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     detail = _equipes_sorties(interventions, du_jour, company, user)
     sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
     a_regler = _a_regler(donnees, actifs, materiel, peut_commander, jour)
-    terrain, sur_le_terrain_ids = _sur_le_terrain(du_jour, jour)
+    terrain, sur_le_terrain_ids = _sur_le_terrain(du_jour, jours_de_pose_par_chantier(
+        company, {i.installation_id for i in du_jour if i.type_intervention == 'pose'}))
     jours = _sept_jours(interventions, sur_le_terrain_ids)
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
@@ -296,8 +298,9 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     return a_regler
 
 
-def _sur_le_terrain(du_jour, jour):
-    """Lignes « sur le terrain » du jour et ids des interventions concernées."""
+def _sur_le_terrain(du_jour, jours_pose):
+    """Lignes « sur le terrain » du jour et ids des interventions concernées ;
+    « jour N sur M » par la règle unique ``selectors_lot.jour_sur_total`` (C4)."""
     terrain, sur_le_terrain_ids = [], set()
     for i in du_jour:
         statut = _statut_terrain(i) or _pas_parti(i)
@@ -307,14 +310,13 @@ def _sur_le_terrain(du_jour, jour):
             sur_le_terrain_ids.add(i.pk)
         e = i.equipe_ref
         nom = e.nom if e else _nom_technicien(i.technicien)
-        pose = i.type_intervention == 'pose' and i.installation.duree_pose_jours
+        jour_pose = jour_sur_total(i, jours_pose) or {}
         terrain.append({
             'equipe': nom, 'initiale': initiale_equipe(nom),
             'nb_poseurs': len(e.membres.all()) if e else None,
             'installation_id': i.installation_id, 'chantier': _titre(i.installation),
             'libelle': i.get_type_intervention_display(),
-            'jour': _jour_de_pose(i, jour) if pose else None,
-            'jours_total': i.installation.duree_pose_jours if pose else None,
+            'jour': jour_pose.get('n'), 'jours_total': jour_pose.get('total'),
             'statut': statut,
             'depuis': (timezone.localtime(i.arrivee_site_le).strftime('%H:%M')
                        if i.arrivee_site_le and statut == 'sur_site' else None),
@@ -398,8 +400,3 @@ def _pks_clotures(queryset):
 def _titre(chantier):
     nom, ville = _client(chantier), chantier.site_ville
     return ' — '.join(x for x in (nom, ville) if x) or chantier.reference
-
-
-def _jour_de_pose(intervention, jour):
-    debut = intervention.installation.date_pose_prevue
-    return (jour - debut).days + 1 if debut and debut <= jour else None

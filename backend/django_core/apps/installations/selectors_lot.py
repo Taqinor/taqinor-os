@@ -95,6 +95,48 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     return pret['ok'] and not bloquantes, raisons
 
 
+def jours_de_pose_par_chantier(company, installation_ids):
+    """ACHT1342 / critique C4 — ``{installation_id: (jours, duree)}`` en UNE
+    requête : ``jours`` = dates de pose prévues du chantier, triées et
+    distinctes (interventions de pose non annulées datées, plus la
+    ``date_pose_prevue`` du chantier, les deux sources de ``date_de_pose``) ;
+    ``duree`` = ``duree_pose_jours`` (``None`` si non renseignée). Seuls les
+    chantiers qui ont une pose datée y figurent ; aucune requête sans id."""
+    from .models import Intervention
+    ids = list(installation_ids)
+    if not ids:
+        return {}
+    lus = {}
+    for inst_id, jour, debut, duree in (
+            Intervention.objects.actives()
+            .filter(company=company, installation_id__in=ids,
+                    type_intervention=Intervention.Type.POSE,
+                    date_prevue__isnull=False)
+            .values_list('installation_id', 'date_prevue',
+                         'installation__date_pose_prevue',
+                         'installation__duree_pose_jours')):
+        jours = lus.setdefault(inst_id, (set(), duree))[0]
+        jours.update(d for d in (jour, debut) if d)
+    return {i: (sorted(jours), duree) for i, (jours, duree) in lus.items()}
+
+
+def jour_sur_total(intervention, jours_pose):
+    """Critique C4 — LA règle « jour N sur M » (tournée, planning, « sur le
+    terrain » de la synthèse) : ``{'n', 'total'}``, ou ``None`` hors pose,
+    sans date ou hors des jours lus (jamais un rang inventé). N = rang de la
+    date de l'intervention parmi les jours de pose du chantier
+    (``jours_de_pose_par_chantier``) ; M = durée de pose prévue quand elle est
+    renseignée, sinon le nombre de jours de pose, jamais moins que ce nombre
+    (pas de « jour 4 sur 3 »). Deux poses le même jour = un seul jour."""
+    if intervention.type_intervention != 'pose' or intervention.date_prevue is None:
+        return None
+    jours, duree = jours_pose.get(intervention.installation_id, ([], None))
+    if intervention.date_prevue not in jours:
+        return None
+    return {'n': jours.index(intervention.date_prevue) + 1,
+            'total': max(duree or 0, len(jours))}
+
+
 def references_chantiers_par_devis(devis_ids, company):
     """ACHT1424 — ``{devis_id: référence du chantier}`` : ``selectors.
     installation_for_devis(devis, company=company)`` EN LOT, une requête. Le

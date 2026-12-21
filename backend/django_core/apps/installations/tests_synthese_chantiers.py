@@ -193,6 +193,18 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(terrain['statut'], 'sur_site')
         self.assertEqual(terrain['installation_id'], inst.pk)
 
+    def test_jour_de_pose_regle_unique_avec_jour_sans_pose(self):
+        """Critique C4 — même scénario que planning et « Ma journée » : pose
+        prévue sur 3 jours dès J-2, poses J-2 et J (J-1 sans pose) → 2 sur 3
+        (l'ancien calcul calendaire disait 3 sur 3)."""
+        from apps.installations.models import Intervention
+        inst = self._chantier(duree_pose_jours=3, date_pose_prevue=self.jour - timedelta(days=2))
+        for jour, statut in ((self.jour - timedelta(days=2), 'terminee'), (self.jour, 'sur_site')):
+            Intervention.objects.create(company=self.company, installation=inst,
+                                        type_intervention='pose', date_prevue=jour, statut=statut)
+        terrain = self._get('aujourdhui')['sur_le_terrain'][0]
+        self.assertEqual((terrain['jour'], terrain['jours_total']), (2, 3))
+
     def test_initiale_d_equipe_premiere_lettre_du_dernier_mot(self):
         """CRITIQUE I2 — « Équipe Hamza » → « H » (contrat
         ``chantiers_aujourdhui.json``), pas « É » ; nom blanc → ``None``."""

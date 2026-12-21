@@ -311,6 +311,15 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(data['stops'][0]['jour_chantier'], {'n': 2, 'total': 3})
         self.assertEqual(data['demain']['jour_chantier'], {'n': 3, 'total': 3})
 
+    def test_jour_chantier_regle_unique_duree_prevue_et_jour_sans_pose(self):
+        """Critique C4 — même scénario que planning et « Aujourd'hui » : pose
+        prévue sur 3 jours dès J-2, poses J-2 et J (J-1 sans pose) → 2 sur 3."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            duree_pose_jours=3, date_pose_prevue=self.jour - timedelta(days=2))
+        self._iv(jour=self.jour - timedelta(days=2))
+        self._iv()
+        self.assertEqual(self._lire()['stops'][0]['jour_chantier'], {'n': 2, 'total': 3})
+
     def test_jour_chantier_null_hors_pose(self):
         Intervention.objects.create(
             company=self.company, installation=self.inst,

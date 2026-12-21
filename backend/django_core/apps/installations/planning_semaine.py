@@ -14,6 +14,7 @@ from .models import Equipe, Installation, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe
 from .permissions import peut_modifier_la_fiche
+from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
@@ -104,15 +105,15 @@ def _noms_techniciens(company, par_equipe):
             for k in par_equipe if isinstance(k, str)}
 
 
-def _carte(iv, rang, total, en_conflit, peut_modifier):
+def _carte(iv, jours_pose, en_conflit, peut_modifier):
     inst = iv.installation
+    jour = jour_sur_total(iv, jours_pose) or {}
     return {'intervention_id': iv.id, 'installation_id': inst.id,
             'reference': inst.reference, 'client': _client(inst),
             'ville': inst.site_ville, 'type': iv.type_intervention,
             'type_libelle': iv.get_type_intervention_display(),
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
-            'jour_rang': rang.get(iv.id),
-            'jour_total': total[(iv.installation_id, iv.type_intervention)],
+            'jour_rang': jour.get('n'), 'jour_total': jour.get('total'),
             'conflit': iv.id in en_conflit,
             'peut_modifier': peut_modifier}
 
@@ -127,16 +128,9 @@ def planning_semaine(company, installations, user, debut):
                .filter(installation__in=installations.values('pk'))
                .select_related('installation', 'installation__client')
                .order_by('date_prevue', 'id'))
-    # Rang « jour N sur M » : interventions de même type du chantier, par date.
-    rang, total = {}, defaultdict(int)
-    suivis = {iv.installation_id for iv in ivs}
-    for i_id, t, pk in (Intervention.objects
-                        .filter(company=company, annulee=False, installation_id__in=suivis,
-                                date_prevue__isnull=False)
-                        .order_by('date_prevue', 'id')
-                        .values_list('installation_id', 'type_intervention', 'id')):
-        total[(i_id, t)] += 1
-        rang[pk] = total[(i_id, t)]
+    # « Jour N sur M » : la règle unique (critique C4), poses seules.
+    jours_pose = jours_de_pose_par_chantier(
+        company, {iv.installation_id for iv in ivs if iv.type_intervention == 'pose'})
     # Cartes par équipe (None = sans équipe canonique) et par jour.
     par_equipe = defaultdict(lambda: defaultdict(list))
     for iv in ivs:
@@ -172,7 +166,8 @@ def planning_semaine(company, installations, user, debut):
         rows.append({'equipe_id': eid, 'technicien_id': tech, 'nom': nom,
                      'initiale': initiale_equipe(nom), 'nb_membres': nb,
                      'jours': [{'date': j.isoformat(),
-                                'cartes': [_carte(iv, rang, total, en_conflit, peut) for iv in par_jour.get(j, [])]}
+                                'cartes': [_carte(iv, jours_pose, en_conflit, peut)
+                                           for iv in par_jour.get(j, [])]}
                                for j in jours]})
         charge.append({'equipe_id': eid, 'technicien_id': tech, 'nom': nom,
                        'nb_cartes': sum(len(v) for v in par_jour.values()),
