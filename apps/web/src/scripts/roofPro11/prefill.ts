@@ -1524,28 +1524,48 @@ export function geometrieZoneActive(ctx: Ctx, meta?: SerializeMeta): SerializedZ
   return zone?.geometry ? (JSON.parse(JSON.stringify(zone.geometry)) as SerializedZoneGeometry) : null;
 }
 
+/** Lot 69 (reprise) — l'empreinte de la POSE vivante du pan actif : sa géométrie telle que l'enregistrement l'écrirait,
+ *  sans ce qui vient d'ailleurs que les panneaux (accès solaire, table d'ombrage, fournis par l'ombrage). Deux empreintes
+ *  égales = mêmes panneaux, même sens, même famille, même module, mêmes centres. null sans pose. */
+export function empreintePoseVivante(geo: SerializedZoneGeometry | null | undefined): string | null {
+  if (!geo) return null;
+  const { solarAccess: _sa, shadeTable: _st, ...pose } = geo;
+  void _sa; void _st;
+  return JSON.stringify(pose);
+}
+
+/** Lot 69 (reprise) — la pose vivante est-elle ENCORE EXACTEMENT celle rejouée depuis le document ? Vrai seulement si le
+ *  marqueur posé à la fin du rejeu est toujours là (aucun chemin de re-pavage passé) ET égal à l'empreinte d'aujourd'hui. */
+export function poseVivanteIntacte(ctx: Pick<Ctx, 'poseRejouee'>, geo: SerializedZoneGeometry | null | undefined): boolean {
+  return ctx.poseRejouee != null && ctx.poseRejouee === empreintePoseVivante(geo);
+}
+
 /** ACAL1916 — « Voir » un pan : vrai quand le pan actif est EXACTEMENT ce que le document porte déjà (forme, réglages,
  *  nombre, pose), donc quitter ce pan n'a rien à réécrire. Faux dès qu'une valeur diffère ou qu'aucune pose n'est enregistrée. */
 export function selectionSansChangement(
   a: Pick<AreaRecord, 'vertices' | 'obstacles' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'facingManual' | 'neededPanels' | 'neededAuto' | 'geometrieEnregistree'>,
   vif: Pick<AreaRecord, 'vertices' | 'obstacles' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'facingManual' | 'neededPanels' | 'neededAuto'>,
   geo: SerializedZoneGeometry | null,
-  poseTouchee?: boolean,
+  poseIntacte?: boolean,
 ): boolean {
   if (!a.geometrieEnregistree || !geo) return false;
-  if (poseTouchee === false) {
-    // Lot 69 — la pose affichée a été REJOUÉE depuis le document et aucun geste ne l'a touchée : « Voir » ne la compare plus à la
-    // pose re-dérivée (ses numéros, ses centres, son nombre peuvent différer sans que rien n'ait changé) mais à ses ENTRÉES.
-    // Un besoin automatique se re-dérive au chargement : son changement APRÈS le rejeu lève `poseTouchee` (roof-tool).
+  if (poseIntacte === true) {
+    // Lot 69 (reprise) — la pose vivante est ENCORE EXACTEMENT celle rejouée depuis le document (empreinte prise à la fin du
+    // rejeu, égale à celle d'aujourd'hui, aucun chemin de re-pavage passé entre-temps) : « Voir » ne la compare plus à la pose
+    // re-dérivée (ses numéros, ses centres peuvent différer du document sans que rien n'ait changé) mais à ses ENTRÉES.
+    // Dans le doute l'appelant passe faux : la comparaison complète ci-dessous, et la pose est capturée telle qu'elle est.
     const auto = a.neededAuto === true && vif.neededAuto === true;
-    const entrees = ['vertices', 'obstacles', 'roofType', 'pitchDeg', 'facingAzimuthDeg', 'facingManual', 'neededAuto', ...(auto ? [] : ['neededPanels'])] as const;
+    const entrees: ReadonlyArray<keyof typeof vif> = ['vertices', 'obstacles', 'roofType', 'pitchDeg', 'facingAzimuthDeg', 'facingManual', 'neededAuto', ...(auto ? [] : ['neededPanels' as const])];
     const saved = a.geometrieEnregistree;
     return entrees.every((k) => memeJson(a[k] ?? null, vif[k] ?? null))
       && (['azimuthDeg', 'tiltDeg', 'mode'] as const).every((k) => memeJson(saved[k] ?? null, geo[k] ?? null))
       && (typeof saved.moduleId !== 'string' || saved.moduleId === geo.moduleId); // un modèle CHOISI depuis l'enregistrement est un changement d'entrée
   }
   const cles = ['vertices', 'obstacles', 'roofType', 'pitchDeg', 'facingAzimuthDeg', 'facingManual', 'neededPanels', 'neededAuto'] as const;
-  return cles.every((k) => memeJson(a[k] ?? null, vif[k] ?? null)) && (['count', 'panels', 'azimuthDeg', 'tiltDeg'] as const).every((k) => memeJson(a.geometrieEnregistree?.[k] ?? null, geo[k] ?? null)); // la pose ; tables d'ombrage / accès solaire relus restent ceux du document
+  // Lot 69 (reprise) — hors pose intacte, TOUTE la pose compte (famille, sens, mode, module, origine… pas seulement nombre,
+  // centres et angles) : une famille changée à centres égaux était sinon gardée à l'ancienne. Tables d'ombrage / accès solaire
+  // relus restent ceux du document (hors empreinte).
+  return cles.every((k) => memeJson(a[k] ?? null, vif[k] ?? null)) && empreintePoseVivante(a.geometrieEnregistree) === empreintePoseVivante(geo);
 }
 
 // ═══════════ PV19 — HYDRATATION DEPUIS UN DEVIS ═══════════

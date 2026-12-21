@@ -455,6 +455,29 @@ describe('ACAL1330 — une pose enregistrée vide se rejoue vide', () => {
     expect(editor.rejouerPoseEnregistree({ panels: [{ cx: 0, cy: 0 }, { cx: -3, cy: 0 }], origin: [-7.6, 33.5] })).toBe(true);
     expect(occupiedCount(ctx.layoutState!)).toBe(2);
   });
+
+  it('Lot 69 (reprise) : seul le rejeu pose le marqueur « pose rejouée » ; un geste de l’atelier, Annuler, ou rien de rejoué le retirent', () => {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutState: null, layoutOptimalCount: 5 });
+    let empreintesPrises = 0;
+    const editor = createLayoutEditor(ctx, { ...makeDeps(map), empreintePoseVivante: () => `pose-${++empreintesPrises}` });
+    expect(ctx.poseRejouee ?? null).toBeNull();
+    expect(editor.rejouerPoseEnregistree({ panels: [{ cx: 0, cy: 0 }, { cx: -3, cy: 0 }], origin: [-7.6, 33.5] })).toBe(true);
+    expect(ctx.poseRejouee).toBe('pose-1'); // l'empreinte est prise APRÈS le rejeu
+    ctx.pushWorkshopHistory?.(); // un geste va toucher la pose
+    expect(ctx.poseRejouee).toBeNull();
+    expect(editor.rejouerPoseEnregistree({ panels: [{ cx: 0, cy: 0 }], origin: [-7.6, 33.5] })).toBe(true);
+    expect(ctx.poseRejouee).toBe('pose-2');
+    editor.undo(); // Annuler restaure une autre pose
+    expect(ctx.poseRejouee).toBeNull();
+    ctx.poseRejouee = 'reste';
+    expect(editor.rejouerPoseEnregistree(undefined)).toBe(false); // rien de rejoué : rien n'est « intact »
+    expect(ctx.poseRejouee).toBeNull();
+  });
 });
 
 // ACAL411 — la barre Pivoter / Aligner / Répartir pilote les fonctions de sélection libre.
