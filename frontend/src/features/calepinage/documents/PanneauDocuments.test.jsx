@@ -1768,6 +1768,15 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(avecChaine.avis).toBeUndefined()
   })
 
+  it('ACAL1726 — la carte du plan de pose ne promet « chaînes en couleur » que si un câblage existe', () => {
+    const plan = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }]
+    const carte = (chaines) => cartesGuide([], plan, { chainesDansLeDxf: chaines }).find((c) => c.cle === 'plan_pose')
+    expect(carte(true).description).toMatch(/chaînes en couleur/)
+    const sans = carte(false)
+    expect(sans.description).not.toMatch(/couleur/)
+    expect(sans.avis).toBeUndefined()
+  })
+
   it('Lot 69 — conception en recalcul : le schéma et le DXF portent « Provisoire », pas le plan de pose ni la note', () => {
     const toutes = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: true, format: 'pdf' },
       ...sorties]
