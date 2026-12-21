@@ -15,6 +15,7 @@ Une ligne CSV par devis qui porte un bloc (ou un drapeau de naissance) ou qui de
 
 * ``portee`` : « à vérifier » pour un devis envoyé ; « signé, hors de portée » pour un devis accepté ou
   signé électroniquement — listé À PART (après les envoyés) et jamais compté dans les écarts à corriger ;
+  « refusé ou expiré, à part » (envoyés eux aussi) listés en dernier, hors des écarts à corriger ;
 * ``bloc_aujourdhui`` : ce que sert ``ecretage_onduleur.bloc_frais`` hors brouillon (le bloc rangé tel
   quel, sans relire l'empreinte) : « présent », ou « absent » avec la raison ;
 * ``chiffres_aujourdhui`` : par option, la perte au champ de l'option (%, kWh/an : ``au_champ``, les
@@ -55,6 +56,7 @@ COLONNES = ('devis', 'reference', 'statut', 'portee', 'date_envoi', 'bloc_aujour
             'calepinage_modifie_le', 'calepinage_modifie_apres_envoi', 'motif')
 PORTEE_ENVOYE = 'à vérifier'
 PORTEE_SIGNE = 'signé, hors de portée'
+PORTEE_CLOS = 'refusé ou expiré, à part'
 SANS_HISTORIQUE = ("etude_params est réécrit sur place, sans historique ni version : l'ancien bloc n'est "
                    'rangé nulle part')
 _MOTS_D_ECRITURE = frozenset(('INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'COPY'))
@@ -116,7 +118,7 @@ def chiffres_du_bloc(bloc):
     return ' ; '.join(morceaux)
 
 
-def ligne_du_devis(devis, *, signe, conception):
+def ligne_du_devis(devis, *, signe, conception, clos=False):
     """La ligne CSV d'un devis engagé, ou ``None`` quand il ne porte aucun bloc et n'a aucune conception
     liée (rien à vérifier). ``conception`` : le rendu de ``calepinage.selectors.conception_du_devis``
     (``None`` sans conception). Pure : aucune requête."""
@@ -154,7 +156,8 @@ def ligne_du_devis(devis, *, signe, conception):
     modifie_le = _date(getattr(porteur, 'updated_at', None))
     apres = '' if modifie_le is None or envoi is None else ('oui' if modifie_le > envoi else 'non')
     return {'devis': devis.pk, 'reference': devis.reference or '', 'statut': devis.statut,
-            'portee': PORTEE_SIGNE if signe else PORTEE_ENVOYE, 'date_envoi': _texte_date(envoi),
+            'portee': PORTEE_SIGNE if signe else (PORTEE_CLOS if clos else PORTEE_ENVOYE),
+            'date_envoi': _texte_date(envoi),
             'bloc_aujourdhui': bloc_aujourdhui, 'bloc_calcule_le': _texte_date(calcule_le),
             'chiffres_aujourdhui': chiffres, 'recalcule_apres_envoi': recalcule, 'etat_a_l_envoi': etat,
             'calepinage': getattr((conception or {}).get('calepinage'), 'pk', '') or '',
@@ -179,6 +182,8 @@ def total(lignes):
                  len(envoyes), sum(li['calepinage_modifie_apres_envoi'] == 'oui' for li in envoyes),
                  sum(li['recalcule_apres_envoi'] == 'oui' for li in envoyes),
                  sum(li['etat_a_l_envoi'].startswith("état à l'envoi inconnu") for li in envoyes), len(signes)))
+    texte += ' ; %d devis refusé(s) ou expiré(s) listé(s) à part' % sum(
+        li.get('portee') == PORTEE_CLOS for li in lignes)
     if erreurs:
         texte += ' ; %d devis non lu(s) : la liste est incomplète' % len(erreurs)
     return texte
@@ -198,16 +203,17 @@ class Command(BaseCommand):
 
         sortie = csv.DictWriter(self.stdout, fieldnames=COLONNES, lineterminator='\n')
         sortie.writeheader()
-        garde, envoyes, signes = _RefusDesEcritures(), [], []
+        garde, envoyes, signes, clos = _RefusDesEcritures(), [], [], []
+        fermes = (Devis.Statut.REFUSE, Devis.Statut.EXPIRE)  # envoyés eux aussi : section à part
         qs = (Devis.objects.filter(company_id=options['company_id'],
-                                   statut__in=(Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE))
+                                   statut__in=(Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE) + fermes)
               .select_related('company', 'signature').order_by('pk'))
         with connection.execute_wrapper(garde):
             for devis in qs.iterator(chunk_size=200):
                 avant = len(garde.tentees)
                 signe = devis.statut == Devis.Statut.ACCEPTE or devis_est_signe(devis)
                 try:
-                    ligne = ligne_du_devis(devis, signe=signe,
+                    ligne = ligne_du_devis(devis, signe=signe, clos=devis.statut in fermes,
                                            conception=conception_du_devis(devis.pk, devis.company))
                 except Exception as exc:  # noqa: BLE001 — un devis en erreur est listé, la liste continue
                     logger.warning('lister_devis_ecretage_bouge : devis %s non lu', devis.pk, exc_info=True)
@@ -219,7 +225,7 @@ class Command(BaseCommand):
                     ligne['motif'] = '; '.join(m for m in (ligne['motif'], 'écriture refusée pendant la lecture (%s)'
                                                            % ', '.join(garde.tentees[avant:])) if m)
                 if ligne is not None:
-                    (signes if ligne['portee'] == PORTEE_SIGNE else envoyes).append(ligne)
-        for ligne in envoyes + signes:  # les signés À PART, après les envoyés
+                    {PORTEE_SIGNE: signes, PORTEE_CLOS: clos}.get(ligne['portee'], envoyes).append(ligne)
+        for ligne in envoyes + signes + clos:  # signés puis refusés/expirés À PART, après les envoyés
             sortie.writerow(ligne)
-        self.stdout.write(total(envoyes + signes))
+        self.stdout.write(total(envoyes + signes + clos))
