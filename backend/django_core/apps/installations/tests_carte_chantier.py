@@ -137,6 +137,27 @@ class CarteChantierTests(TestCase):
             'interventions__equipe_ref').get(pk=inst.pk)
         self.assertEqual(equipe_pose(inst)['equipe_nom'], 'Équipe Alpha')
 
+    def test_sortie_partielle_meme_manque_que_l_ecran_materiel(self):
+        """ACHT1424 — le déjà sorti est retranché : la carte et l'écran
+        Matériel (``approvisionnement_chantier``) disent le même manque."""
+        from apps.installations.models import InstallationActivity
+        from apps.installations.selectors import approvisionnement_chantier
+        inst = self._chantier(requis=8)  # stock 5 : manque 3 sans sortie
+        carte = self._liste()[inst.pk]['materiel_resume']
+        self.assertEqual((carte['manques'], carte['libelle']), (1, '0 / 1'))
+        InstallationActivity.objects.create(
+            company=self.company, installation=inst,
+            kind=InstallationActivity.Kind.MODIFICATION,
+            field='reservation_soldee_vente', old_value='FAC-1',
+            new_value=f'{self.produit.id}:4')
+        carte = self._liste()[inst.pk]['materiel_resume']
+        ecran = approvisionnement_chantier(inst)['lignes']
+        self.assertEqual(ecran[0]['deja_sorti'], 4)
+        self.assertEqual(carte['manques'],
+                         sum(1 for li in ecran if li['manque'] > 0))
+        self.assertEqual((carte['manques'], carte['etat'], carte['libelle']),
+                         (0, 'complet', '1 / 1'))
+
     def test_initiale_sans_le_mot_equipe_et_nom_vide(self):
         from apps.installations.carte_chantier import initiale_equipe
         self.assertEqual(initiale_equipe('Équipe Hamza'), 'H')
