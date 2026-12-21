@@ -137,6 +137,23 @@ describe('Fixation (ACAL1518) — quantité à la française', () => {
   })
 })
 
+describe('Fixation (ACAL1518) — le rôle se lit en français', () => {
+  it('la colonne Rôle dit « Pince de milieu », jamais la clé technique ; un rôle inconnu ne fuit pas', async () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_fixation_bom', 'exemple')
+    reponse.data.lignes = [
+      { ...reponse.data.lignes[0], role: 'pince_milieu' },
+      { ...reponse.data.lignes[0], role: 'role_inventé_x' },
+    ]
+    calepinageApi.calepinages.bomFixation.mockResolvedValue(reponse)
+    servirSorties('exemple')
+    rendre()
+    await screen.findByTestId('calx360-panneau')
+    expect(screen.getByTestId('calx360-role-pince_milieu').textContent).toBe('Pince de milieu')
+    expect(screen.getByTestId('calx360-role-role_inventé_x').textContent).toBe('Autre composant')
+    expect(screen.getByTestId('calx360-tableau').textContent).not.toContain('pince_milieu')
+  })
+})
+
 describe('Fixation (CALX360) — catalogue vide', () => {
   it('affiche l’état vide nommant le réglage à remplir', async () => {
     servir('exemple_vide')
