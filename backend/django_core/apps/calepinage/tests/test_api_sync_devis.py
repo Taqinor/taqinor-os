@@ -170,6 +170,12 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
         self.assertEqual(creee['remplace'], {'id': v1.pk, 'reference': v1.reference})
         self.assertIn(v2.reference, creee['message'])
         self.assertIn('le devis envoyé DEV-202609-2525 ne change pas', creee['message'])
+        # Lot 69 — la forme servie est celle du contrat ``sync_devis.exemple_version_creee``.
+        import json
+        from pathlib import Path
+        contrat = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_publication.json').read_text(encoding='utf-8'))
+        self.assertEqual(sorted(creee), sorted(contrat['sync_devis']['exemple_version_creee']['version_creee']))
 
     def test_seconde_mise_a_jour_ecrit_sur_la_v2_brouillon_sans_v3(self):
         premiere, _sync = self._mettre_a_jour()
