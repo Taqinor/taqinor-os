@@ -324,6 +324,12 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
         for cle in [cle for cle in groupes if cle[0] == 'production_non_simulee']:
             del groupes[cle]
     lignes, demandees = _lignes_des_controles(controles_electriques or (), sans_fiche)
+    # ACAL2151 — une phrase qu'un contrôle électrique sert déjà ne se redit pas sous « divers » vers un autre onglet :
+    # l'omission de la terre (« aucune chaîne calculée : la check-list de terre n'a pas d'objet ») est aussi la cause
+    # du contrôle de la terre ; elle s'affichait deux fois, en minuscule puis en majuscule.
+    dites = {_meme_phrase(ligne['message']) for ligne in lignes}
+    for cle in [cle for cle, g in groupes.items() if _meme_phrase(g['message']) in dites]:
+        del groupes[cle]
     # R42-11 — chaque valeur qu'un contrôle demande et qu'aucun avertissement ne nomme : SA ligne de fiche, une fois
     # (la ligne « Fiche … à compléter » de l'écran les liste toutes, sous le nom du catalogue).
     for code, nom in demandees:
@@ -333,6 +339,11 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
     lignes += [_ligne_sans_fiche(role, d) for role, d in sans_fiche.items()] + list(groupes.values())
     _vers_la_fiche(lignes, materiel)
     return _sans_doublon(lignes)
+
+
+def _meme_phrase(texte):
+    """ACAL2151 — deux phrases qui ne diffèrent que par la casse ou les espaces disent la même chose."""
+    return ' '.join(str(texte or '').split()).casefold()
 
 
 def _sans_doublon(lignes):

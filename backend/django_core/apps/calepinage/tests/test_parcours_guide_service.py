@@ -536,6 +536,23 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
             'Coefficient de température Pmax (%/°C) du panneau'])
         self.assertNotIn('Stock →', ' '.join(m['message'] for m in manque))
 
+    def test_acal2151_l_omission_de_la_terre_dite_par_son_controle_une_seule_ligne(self):
+        """ACAL2151 — l'onglet Production listait « Aucune chaîne calculée : la check-list de terre n'a pas d'objet »
+        deux fois : la cause du contrôle de la terre (à régler, onglet des décisions) et l'omission brute du résultat
+        (en minuscule, ``divers`` vers Production). Une ligne, celle du contrôle ; une autre omission reste."""
+        terre = "aucune chaîne calculée : la check-list de terre n'a pas d'objet"
+        cables = "aucune chaîne calculée : il n'y a pas de liaison à dimensionner"
+        cible = {'etape': 'electrique', 'onglet': 'decisions-electriques', 'champ': ''}
+        controles = [dict(self._controle('terre_protections', '1 point', cause=terre[:1].upper() + terre[1:]),
+                          cible=cible)]
+        manque = regrouper_manque([terre, cables], controles_electriques=controles)
+        dites = [m for m in manque if m['message'].casefold() == terre]
+        self.assertEqual(len(dites), 1, manque)
+        self.assertEqual((dites[0]['etape'], dites[0]['cible']['onglet']), ('electrique', 'decisions-electriques'))
+        self.assertEqual([m['message'] for m in manque if m['message'] == cables], [cables])
+        # Sans contrôles servis (lecteurs historiques), l'omission garde sa ligne.
+        self.assertEqual(len([m for m in regrouper_manque([terre]) if m['message'] == terre]), 1)
+
     def test_R42_11_la_phrase_de_norme_de_deux_controles_une_ligne_vers_le_choix_de_la_norme(self):
         """R42-11 (reste a) — le Dossier électrique et la Terre servaient LA MÊME phrase (``norme.MOTIF_SANS_NORME``)
         vers deux onglets dont aucun ne porte la norme (réglage société, ``ReglagesNorme.jsx`` ``id="norme"``) : UNE
