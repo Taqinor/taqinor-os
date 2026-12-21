@@ -1020,6 +1020,7 @@ export const ALL_HOOKS = [
   'cal-catalogue-illisible',
   'cal-etape-panneaux',
   'cal-a-regler-module',
+  'cal-refus-sans-toit',
   'cal-puce-simulation-incomplete',
   'cal-puce-non-raccordes',
   'cal-puce-simulation-en-cours',
