@@ -308,3 +308,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .chantiers-v2 .cte-carte { transition: box-shadow 150ms ease; }
 }
+
+/* ACHT1440 — sous 768 px le tableau défile en travers (.cte-board : overflow-x) au lieu d'écraser les sept colonnes */
+@media (max-width: 767px) {
+  .chantiers-v2 .cte-col { flex: 0 0 auto; min-width: 240px; }
+  .chantiers-v2 .cte-col--repliee { min-width: 0; }
+}

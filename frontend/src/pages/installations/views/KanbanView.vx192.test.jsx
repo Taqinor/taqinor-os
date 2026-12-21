@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import KanbanView, { StatusMover, VueParEtape } from './KanbanView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
@@ -168,5 +169,25 @@ describe('KanbanView chantiers · ACHT1426 peut_modifier servi', () => {
     expect(screen.getByLabelText(/Changer le statut du chantier CH-A/)).toBeTruthy()
     expect(screen.queryByLabelText(/Changer le statut du chantier CH-B/)).toBeNull()
     expect(screen.getAllByLabelText('Installateur')).toHaveLength(1)
+  })
+})
+
+describe('Vue par étape · feuille et légende (ACHT1440, ACHT1441)', () => {
+  it('la feuille 63-tous-les-chantiers.css fixe un min-width sur .cte-col sous 768 px', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/63-tous-les-chantiers.css`, 'utf8')
+    const bloc = css.match(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/)
+    expect(bloc).not.toBeNull()
+    expect(bloc[1]).toMatch(/\.cte-col\s*\{[^}]*min-width:\s*(?!0[; ])[1-9]\d+px/)
+  })
+
+  it('la légende de glisser est absente quand aucune carte ne peut être déplacée', () => {
+    const synthese = reponseContrat('installations', 'chantiers_synthese').data
+    const rendre = (peut) => render(<VueParEtape items={[{ ...inst, peut_modifier: peut }]} synthese={synthese}
+      onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const { unmount } = rendre(false)
+    expect(screen.queryByText(/Glisser une carte/)).toBeNull()
+    unmount()
+    rendre(true)
+    expect(screen.getByText(/Glisser une carte/)).toBeInTheDocument()
   })
 })

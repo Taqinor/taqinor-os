@@ -2509,6 +2509,8 @@ jobs:
             # ne tournent donc jamais de front entre elles ni avec une autre lane qui toucherait ce compte.
             npx playwright test --project=chromium taches-journee.spec.js taches-saisie.spec.js \
               taches-projets.spec.js taches-a11y.spec.js
+            # ACHT1990 — Chantiers : parcours + accessibilité mesurée, une invocation `workers: 1` (chantiers de démo du compte).
+            npx playwright test --project=chromium installations.spec.js installations-a11y.spec.js
           fi
       - name: Upload Playwright report
         if: ${{ !cancelled() }}

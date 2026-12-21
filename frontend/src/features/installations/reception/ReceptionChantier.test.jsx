@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -284,5 +285,13 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     await waitFor(() => expect(documentsApi.dossierContrats).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('button', { name: /Aperçu du procès-verbal/ })).toBeNull()
+  })
+})
+
+describe('ACHT1442 · feuille 71-reception.css', () => {
+  it('la feuille 71-reception.css rend le champ de réserve rétrécissable (min-width:0)', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/71-reception.css`, 'utf8')
+    expect(css).toMatch(/\.ch-reception__ajout input \{[^}]*min-width:\s*0/)
+    expect(css).toMatch(/@media \(max-width: 767px\) \{[^}]*\.ch-reception__ajout \{[^}]*flex-wrap:\s*wrap/)
   })
 })

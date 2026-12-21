@@ -464,9 +464,11 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
         </DragOverlay>
       </DndContext>
       <div className="cte-legende">
-        <span className="cte-legende-texte">
-          Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
-        </span>
+        {(items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
+          <span className="cte-legende-texte">
+            Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
+          </span>
+        )}
         {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
       </div>
     </div>

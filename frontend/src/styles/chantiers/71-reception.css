@@ -111,7 +111,7 @@
 .chantiers-v2 .ch-reception__reserve[data-statut='ouverte'] .ch-reception__statut { color: var(--ch-texte-1); font-weight: 600; }
 .chantiers-v2 .ch-reception__ajout { margin-top: 12px; display: flex; gap: 8px; }
 .chantiers-v2 .ch-reception__ajout input {
-  flex: 1 1 auto; min-height: var(--ch-cible); box-sizing: border-box; padding: 0 14px;
+  flex: 1 1 auto; min-width: 0; min-height: var(--ch-cible); box-sizing: border-box; padding: 0 14px;
   border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton);
   background: var(--ch-surface); color: var(--ch-texte-1); font-size: 14px;
 }
@@ -174,4 +174,10 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2.ch-reception { grid-template-columns: minmax(0, 1fr); }
   .chantiers-v2 .ch-reception__etapes ol,
   .chantiers-v2 .ch-reception__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ACHT1442 — à 390 px le champ de réserve rétrécit et le bouton « Ajouter » reste dans la carte */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-reception__ajout { flex-wrap: wrap; }
+  .chantiers-v2 .ch-reception__ajout input { flex-basis: 140px; }
 }
