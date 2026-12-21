@@ -448,9 +448,20 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     survoler(0);
     ecouteurs.get('mouseout')!();
     expect(bulle.texte()).toBe('');
-    ctx.layoutMode = false; // hors « Déplacer les panneaux » : rien
+    ctx.layoutMode = false; // hors « Déplacer les panneaux » et sans affectation servie : rien
+    poserAffectationChaines(ctx, null);
     survoler(0);
     expect(bulle.texte()).toBe('');
+    // ACAL1641 — étape Électrique (pas de « Déplacer les panneaux ») : l'affectation SERVIE suffit, la bulle dit la chaîne.
+    poserAffectationChaines(ctx, [{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
+    survoler(0);
+    expect(bulle.texte()).toContain('Chaîne 1 · ');
+    survoler(1);
+    expect(bulle.texte()).toContain('Non raccordé · ');
+    ctx.obstacleMode = true; // mode obstacle : toujours rien
+    survoler(0);
+    expect(bulle.texte()).toBe('');
+    ctx.obstacleMode = false;
     ctx.layoutMode = true;
     poserAffectationChaines(ctx, []); // ACAL1641 (rejeu 8) — table SERVIE vide : aucun module raccordé, la bulle le dit
     survoler(0);

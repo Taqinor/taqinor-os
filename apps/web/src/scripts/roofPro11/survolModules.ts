@@ -21,16 +21,17 @@ interface CarteSurvol {
 }
 
 /** CALX122 câblage — en « Déplacer les panneaux » (hors mode obstacle), la bulle dit le texte du module sous le curseur
- *  (`cellule` = le hit-test du surlignage W88) ; ailleurs, ou hors module, elle se cache. */
+ *  (`cellule` = le hit-test du surlignage W88) ; ailleurs, ou hors module, elle se cache. ACAL1641 — l'étape Électrique n'est
+ *  pas ce mode : dès qu'une affectation est SERVIE (`affectationServie`), le survol y dit aussi la chaîne du module. */
 export function brancherSurvolModules(
   map: CarteSurvol,
-  ctx: Pick<Ctx, 'layoutMode' | 'obstacleMode' | 'layoutState'>,
+  ctx: Pick<Ctx, 'layoutMode' | 'obstacleMode' | 'layoutState' | 'affectationServie'>,
   cellule: (point: unknown) => number | null,
   texte: (cellule: number) => string | null,
   bulle: Pick<InfoBulleOmbrage, 'montrer' | 'cacher'>,
 ): void {
   map.on('mousemove', (e) => {
-    if (!ctx.layoutMode || ctx.obstacleMode || !ctx.layoutState) {
+    if (!(ctx.layoutMode || ctx.affectationServie) || ctx.obstacleMode || !ctx.layoutState) {
       bulle.cacher();
       return;
     }
