@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
-import { usePermissionAchats } from '../../features/stock/useVoitPrixAchat'
+import { usePermissionAchats, useVoitPrixAchat } from '../../features/stock/useVoitPrixAchat'
 import { Plus, Trash2, Send, Check, X } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import stockApi from '../../api/stockApi'
@@ -71,6 +71,8 @@ const emptyForm = () => ({
 export default function DemandesAchatList() {
   const isManager = useIsAdminOrResponsable()
   // F3 — « Générer le BCF » crée un bon de commande : réservé à `achats_commander`.
+  // ACHT1421 — sans le droit de voir les prix d'achat : ni préremplissage ni champ.
+  const voitPrixAchat = useVoitPrixAchat()
   const peutCommander = usePermissionAchats('achats_commander')
   // ADRG86 — Approuver/Refuser : la route exige `approuver_demande_achat` (repli hérité sans codes).
   const aDroitApprobation = usePermissionAchats('approuver_demande_achat')
@@ -225,7 +227,7 @@ export default function DemandesAchatList() {
         if (l._key !== key) return l
         const patch = { produit: produitId || null }
         if (p && !(l.designation || '').trim()) patch.designation = p.nom
-        if (p && !String(l.prix_estime || '').trim()
+        if (voitPrixAchat && p && !String(l.prix_estime || '').trim()
             && p.prix_achat_dernier != null) {
           patch.prix_estime = String(p.prix_achat_dernier)
         }
@@ -558,13 +560,15 @@ export default function DemandesAchatList() {
                       {ligneErreur === l._key && champErreurs.quantite && (
                         <p role="alert" className="mt-1 text-xs text-destructive">{champErreurs.quantite}</p>)}
                     </div>
-                    <div className="col-span-3 sm:col-span-2">
-                      <Input
-                        aria-label="Prix estimé" type="number" step="any" min="0"
-                        placeholder="Prix est." value={l.prix_estime}
-                        onChange={(e) => setLigne(l._key, { prix_estime: e.target.value })}
-                      />
-                    </div>
+                    {voitPrixAchat && (
+                      <div className="col-span-3 sm:col-span-2">
+                        <Input
+                          aria-label="Prix estimé" type="number" step="any" min="0"
+                          placeholder="Prix est." value={l.prix_estime}
+                          onChange={(e) => setLigne(l._key, { prix_estime: e.target.value })}
+                        />
+                      </div>
+                    )}
                     <div className="col-span-12 flex justify-end sm:col-span-1">
                       <IconButton
                         type="button" label="Supprimer la ligne"

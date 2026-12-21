@@ -146,17 +146,19 @@ describe('InstallationDetail — rejeu N2 technicien affecté', () => {
 })
 
 describe('InstallationDetail — rejeu C1 date de pose', () => {
-  it('« Pose prévue le » garde sa valeur et dit l\'intervention planifiée quand elles divergent', async () => {
+  it('« Pose prévue le » montre la date de l\'intervention de pose, en lecture, quand elles divergent', async () => {
     rendre({ ...CHANTIER, date_pose_prevue: '2026-12-26', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null } })
     const champ = await screen.findByLabelText('Pose prévue le')
-    expect(champ).toHaveValue('2026-12-26')
-    expect(screen.getByText("Date saisie ici : 26/12 · l'intervention de pose est planifiée le 19/12, c'est elle qui fait foi")).toBeTruthy()
+    expect(champ).toHaveValue('2026-12-19')
+    expect(champ).toHaveAttribute('readonly')
+    expect(screen.getByText(/Date de l'intervention de pose : elle fait foi/)).toBeTruthy()
   })
 
-  it('sans divergence, aucune mention', async () => {
-    rendre({ ...CHANTIER, date_pose_prevue: '2026-12-19', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null } })
-    await screen.findByLabelText('Pose prévue le')
-    expect(screen.queryByText(/intervention de pose est planifiée/)).toBeNull()
+  it('sans intervention de pose, le champ reste saisissable', async () => {
+    rendre({ ...CHANTIER, date_pose_prevue: '2026-12-26', equipe_pose: null })
+    const champ = await screen.findByLabelText('Pose prévue le')
+    expect(champ).toHaveValue('2026-12-26')
+    expect(champ).not.toHaveAttribute('readonly')
   })
 })
 

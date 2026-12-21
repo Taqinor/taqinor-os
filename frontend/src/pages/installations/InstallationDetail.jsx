@@ -11,6 +11,7 @@ import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
+import { usePermissionAchats } from '../../features/stock/useVoitPrixAchat'
 import crmApi from '../../api/crmApi'
 import documentsApi from '../../api/documentsApi'
 import ventesApi from '../../api/ventesApi'
@@ -488,14 +489,19 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     installationsApi.getHistorique(id)
       .then(r => setHistorique(r.data)).catch(() => {})
   }
+  // ACHT1447 — lectures SAV : le droit exigé par le serveur (equipement_voir, sav_voir) ; sans lui, pas de requête (plus de 403).
+  const voitEquipements = usePermissionAchats('equipement_voir')
+  const voitSav = usePermissionAchats('sav_voir')
   const loadEquipements = () => {
+    if (!voitEquipements) return
     lireToutesLesPages((p) => savApi.getEquipements({ installation: id, ...p })).then(setEquipements).catch(() => {})
   }
   const loadTickets = () => {
+    if (!voitSav) return
     lireToutesLesPages((p) => savApi.getTickets({ installation: id, ouvert: 'tous', ...p })).then(setTickets).catch(() => {})
   }
   const loadContrats = () => {
-    if (!installation.client) return
+    if (!installation.client || !voitSav) return
     lireToutesLesPages((p) => savApi.getContrats({ client: installation.client, ...p })).then(setContrats).catch(() => {})
   }
   // CHT20 — lecture légère best-effort, endpoint EXISTANT (RegulatoryDossier,
@@ -1353,20 +1359,26 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Ville" htmlFor="ch-ville">
                   <Input id="ch-ville" value={fields.site_ville ?? ''} onChange={(e) => set('site_ville', e.target.value)} />
                 </FormField>
-                {/* rejeu C1 — la date dite partout est celle de l'intervention de
-                    pose planifiée (date_de_pose.py) : on le dit quand elle diffère.
-                    Rejeu 3, R5 : la phrase nomme les DEUX dates (jour/mois). */}
-                <FormField label="Pose prévue le" htmlFor="ch-pp"
-                           hint={current.equipe_pose?.date_debut
-                             && current.equipe_pose.date_debut !== current.date_pose_prevue
-                             ? `${current.date_pose_prevue
-                               ? `Date saisie ici : ${formatDate(current.date_pose_prevue).slice(0, 5)}`
-                               : 'Aucune date saisie ici'} · l'intervention de pose est planifiée le ${
-                               formatDate(current.equipe_pose.date_debut).slice(0, 5)}, c'est elle qui fait foi`
-                             : undefined}>
-                  <Input id="ch-pp" type="date" value={fields.date_pose_prevue ?? ''}
-                         onChange={(e) => set('date_pose_prevue', e.target.value)} />
-                </FormField>
+                {/* ACHT1431 — une seule date de pose : quand une intervention de
+                    pose est planifiée (date_de_pose.py), le champ la MONTRE en
+                    lecture et l'enregistrement ne réécrit jamais l'autre date. */}
+                {(() => {
+                  const datePoseIntervention = current.equipe_pose?.date_debut
+                    ? String(current.equipe_pose.date_debut).slice(0, 10) : null
+                  return (
+                    <FormField label="Pose prévue le" htmlFor="ch-pp"
+                               hint={datePoseIntervention
+                                 ? "Date de l'intervention de pose : elle fait foi, à modifier dans l'onglet Interventions"
+                                 : undefined}>
+                      {datePoseIntervention ? (
+                        <Input id="ch-pp" type="date" value={datePoseIntervention} readOnly />
+                      ) : (
+                        <Input id="ch-pp" type="date" value={fields.date_pose_prevue ?? ''}
+                               onChange={(e) => set('date_pose_prevue', e.target.value)} />
+                      )}
+                    </FormField>
+                  )
+                })()}
                 <FormField label="Pose réelle le" htmlFor="ch-pr">
                   <Input id="ch-pr" type="date" value={fields.date_pose_reelle ?? ''}
                          onChange={(e) => set('date_pose_reelle', e.target.value)} />

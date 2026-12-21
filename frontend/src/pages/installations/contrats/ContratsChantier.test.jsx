@@ -177,6 +177,34 @@ describe('Onglet Contrats', () => {
     expect(screen.queryByRole('button', { name: /Émettre cet acte|Faire signer sur place/ })).toBeNull()
   })
 
+  describe('ACHT1446 — deux cartes de livraison de même référence', () => {
+    const livraisonsJumelles = () => {
+      const d = sansDroits(dossier())
+      d.actes[1] = { ...d.actes[1], statut: 'emis', emis_le: '2026-12-15T09:00:00Z' }
+      d.actes[2] = { ...d.actes[2], ecarte: true, titre: d.actes[1].titre, reference: d.actes[1].reference }
+      return d
+    }
+
+    it('le technicien ne voit qu\'une carte de livraison quand l\'autre variante est écartée', async () => {
+      const d = livraisonsJumelles()
+      d.prix_ttc = null
+      d.regle_ttc = null
+      d.reste_ttc = null
+      documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+      monter()
+      await screen.findByText(/Prochaine action/)
+      expect(screen.getAllByRole('heading', { name: d.actes[1].titre })).toHaveLength(1)
+    })
+
+    it('le bureau garde les deux cartes, l\'écartée avec son badge', async () => {
+      const d = livraisonsJumelles()
+      documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+      monter()
+      await screen.findByText(/Prochaine action/)
+      expect(screen.getAllByRole('heading', { name: d.actes[1].titre })).toHaveLength(2)
+    })
+  })
+
   it('rejeu 4 C-b — acte non lisible : pas de « Prochaine action » à envoyer, une phrase neutre', async () => {
     const d = dossier()
     d.prix_ttc = null
