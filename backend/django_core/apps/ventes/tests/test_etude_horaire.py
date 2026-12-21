@@ -2345,7 +2345,8 @@ class BatterieCalculUniqueTest(SimpleTestCase):
             raise AssertionError('la commande n’écrit rien')
         bloc, servi, _ = self._cas('ete_sature')
         devis = SimpleNamespace(pk=9, reference='DEV-TEST-1', statut='brouillon', mode_installation='residentiel',
-                                company=None, etude_params={'etude_horaire': bloc}, save=interdit)
+                                company=SimpleNamespace(pk=4, nom='Société test'), company_id=4,
+                                etude_params={'etude_horaire': bloc}, save=interdit)
         sans_reglage = SimpleNamespace(pk=10, reference='DEV-TEST-2', statut='brouillon',
                                        mode_installation='residentiel', company=None,
                                        etude_params={'etude_horaire': bloc}, save=interdit)
@@ -2363,6 +2364,11 @@ class BatterieCalculUniqueTest(SimpleTestCase):
         self.assertIn(f"économies {bloc['annuel']['economie_avec_mad']:.0f} MAD/an", texte)
         self.assertIn('DEV-TEST-2', texte)
         self.assertIn('rien n’est créé', texte)
+        # C6 (lot 69) : la société et les chiffres de l'option sans batterie sont listés.
+        self.assertIn('société 4 (Société test) · DEV-TEST-1 autoconso avec batterie', texte)
+        self.assertIn(f"autoconso sans batterie {bloc['annuel']['taux_autoconso_sans'] * 100:.1f} %", texte)
+        self.assertIn(f"(sans batterie {bloc['annuel']['economie_sans_mad']:.0f} MAD/an)", texte)
+        self.assertTrue(texte.strip().splitlines()[-1].startswith('Plus grand écart : '))
         self.assertIn(f'Plus grand écart : {ecart_pt:.2f} pt (DEV-TEST-1) ; {ecart_mad:+.0f} MAD/an (DEV-TEST-1).',
                       texte)
         self.assertNotIn(BS.CLE_BLOC, devis.etude_params['etude_horaire'])

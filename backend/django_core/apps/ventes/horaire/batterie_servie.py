@@ -448,7 +448,14 @@ def comparaison_du_devis(devis):
     if None not in avant + apres:
         ecart = round(abs(apres[0] - avant[0]) * 100, 2)
         ecart_mad = round(apres[2] - avant[2], 2)
+    societe = getattr(devis, 'company', None)
+    # Lot 69 (C6) — l'option SANS : le calcul unique ne la touche pas (même valeur avant
+    # et après), elle est listée pour que chaque chiffre du devis soit vu.
     return {'reference': getattr(devis, 'reference', ''), 'statut': getattr(devis, 'statut', ''),
+            'societe_id': getattr(devis, 'company_id', None) or getattr(societe, 'pk', None),
+            'societe_nom': getattr(societe, 'nom', None) or getattr(societe, 'name', None),
+            'autoconso_sans': annuel_apres.get('taux_autoconso_sans'),
+            'economie_sans_mad': annuel_apres.get('economie_sans_mad'),
             'autoconso_avant': avant[0], 'autoconso_apres': apres[0],
             'couverture_avant': avant[1], 'couverture_apres': apres[1],
             'economie_avant_mad': avant[2], 'economie_apres_mad': apres[2],

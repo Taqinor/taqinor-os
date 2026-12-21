@@ -52,11 +52,17 @@ class Command(BaseCommand):
                 continue
             compte += 1
             ecart, ecart_mad = ligne['ecart_points'], ligne['ecart_mad']
+            # Lot 69 (C6) — la société d'abord, puis chaque chiffre du devis : autoconsommation
+            # avec batterie (avant → après), sans batterie (inchangée), couverture, économies.
+            societe = ligne.get('societe_id')
+            nom = ligne.get('societe_nom')
             self.stdout.write(
-                f"{ligne['reference']} autoconso {_pct(ligne['autoconso_avant'])} → "
-                f"{_pct(ligne['autoconso_apres'])} ; couverture {_pct(ligne['couverture_avant'])} → "
+                f"société {'—' if societe is None else societe}{f' ({nom})' if nom else ''} · "
+                f"{ligne['reference']} autoconso avec batterie {_pct(ligne['autoconso_avant'])} → "
+                f"{_pct(ligne['autoconso_apres'])} ; autoconso sans batterie {_pct(ligne.get('autoconso_sans'))} "
+                f"(inchangée) ; couverture {_pct(ligne['couverture_avant'])} → "
                 f"{_pct(ligne['couverture_apres'])} ; économies {_mad(ligne['economie_avant_mad'])} → "
-                f"{_mad(ligne['economie_apres_mad'])} ; écart "
+                f"{_mad(ligne['economie_apres_mad'])} (sans batterie {_mad(ligne.get('economie_sans_mad'))}) ; écart "
                 + ('—' if ecart is None else f'{ecart:.2f} pt, {ecart_mad:+.0f} MAD/an')
                 + (f" ; {ligne['motif']}" if ligne['motif'] else ''))
             if ecart is not None and (pire_pt is None or ecart > pire_pt[0]):
