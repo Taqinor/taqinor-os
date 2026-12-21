@@ -618,25 +618,42 @@ class EcretageNaissanceJobAJourTests(SimpleTestCase):
         with self._a('2026-12-21T10:00:00'), \
                 mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
                 mock.patch.object(ecretage_onduleur, 'empreinte', return_value='E'), \
+                mock.patch('apps.calepinage.selectors_devis.empreinte_simulation_du_devis', return_value={}), \
                 mock.patch('apps.ventes.domain.etude_schema.ecrire', side_effect=_ecrire_en_memoire), \
                 mock.patch.object(ecretage_onduleur, 'mettre_en_file'):
-            envoi._naissance_ecretage_a_l_envoi(devis, False)
+            self.assertTrue(envoi._naissance_ecretage_demandee(devis))  # décidée en brouillon
+            devis.statut = Devis.Statut.ENVOYE  # la bascule du gel
+            envoi._poser_naissance_ecretage(devis, Devis.Statut.ENVOYE)  # posée en fin de gel
         self.assertEqual(devis.etude_params[ecretage_onduleur.CLE]['empreinte_engagee'], 'E')
+        devis.statut = Devis.Statut.BROUILLON
         self._naitre(devis, Devis.Statut.ENVOYE)
 
     def test_acceptation_d_un_brouillon_meme_garantie(self):
-        # (4)
-        from apps.ventes.domain import negociation
-        devis = mock.Mock(pk=7, company_id=3, company=None, reference='DEV-A',
-                          statut=Devis.Statut.BROUILLON, etude_params={})
-        with self._a('2026-12-21T10:00:00'), mock.patch.object(negociation, 'garde_vente_unique'), \
-                mock.patch('apps.ventes.domain.envoi.geler_document_engage'), \
+        # (4) le gel de l'acceptation décide en brouillon et pose sur l'état accepté PROJETÉ
+        from apps.ventes.domain import envoi
+        devis = SimpleNamespace(pk=7, company_id=3, company=None, reference='DEV-A',
+                                statut=Devis.Statut.BROUILLON, date_acceptation=None, etude_params={},
+                                save=mock.Mock())
+        lu_a_la_pose = []
+
+        def empreinte_lue(d, conception=None):
+            lu_a_la_pose.append((d.statut, d.date_acceptation))
+            return 'E'
+
+        with self._a('2026-12-21T10:00:00'), \
                 mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
-                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='E'), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', side_effect=empreinte_lue), \
+                mock.patch('apps.calepinage.selectors_devis.empreinte_simulation_du_devis', return_value={}), \
                 mock.patch('apps.ventes.domain.etude_schema.ecrire', side_effect=_ecrire_en_memoire), \
                 mock.patch.object(ecretage_onduleur, 'mettre_en_file'):
-            negociation.preparer_acceptation(devis, user=None)
+            self.assertTrue(envoi._naissance_ecretage_demandee(devis))
+            envoi._poser_naissance_ecretage(devis, Devis.Statut.ACCEPTE)
+        from django.utils import timezone
+        self.assertEqual(lu_a_la_pose, [(Devis.Statut.ACCEPTE, timezone.localdate())])
+        self.assertEqual((devis.statut, devis.date_acceptation), (Devis.Statut.BROUILLON, None))  # rendu
         self.assertEqual(devis.etude_params[ecretage_onduleur.CLE]['empreinte_engagee'], 'E')
+        devis = mock.Mock(pk=7, company_id=3, company=None, statut=Devis.Statut.BROUILLON,
+                          etude_params=devis.etude_params)
         relu = self._envoye()
         self._job(SimpleNamespace(pk=7, company=None, statut=Devis.Statut.BROUILLON, etude_params={}),
                   relu, {'empreinte': 'E'})  # job lu en brouillon : n'écrit pas non plus à l'acceptation
@@ -793,16 +810,25 @@ class EcretageNaissanceTests(SimpleTestCase):
                                statut=Devis.Statut.BROUILLON, etude_params=dict(params or {}))
 
     def _preparer(self, devis, empreinte_du_moment='E', ecrire_leve=None):
-        from apps.ventes.domain import negociation
-        with mock.patch.object(negociation, 'garde_vente_unique'), \
-                mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
-                mock.patch('apps.ventes.domain.envoi.geler_document_engage') as gel, \
+        """Les deux temps du gel d'acceptation (``envoi.geler_document_engage``, ``acceptation=True``) :
+        décision en brouillon, pose en fin de gel sur l'état accepté projeté."""
+        from apps.ventes.domain import envoi
+        with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
                 mock.patch.object(ecretage_onduleur, 'empreinte', return_value=empreinte_du_moment), \
+                mock.patch('apps.calepinage.selectors_devis.empreinte_simulation_du_devis', return_value={}), \
                 mock.patch('apps.ventes.domain.etude_schema.ecrire', side_effect=ecrire_leve) as ecrire, \
                 mock.patch.object(ecretage_onduleur, 'mettre_en_file') as en_file:
-            negociation.preparer_acceptation(devis, user=None)
-        gel.assert_called_once()
+            if envoi._naissance_ecretage_demandee(devis):
+                envoi._poser_naissance_ecretage(devis, Devis.Statut.ACCEPTE)
         return ecrire, en_file
+
+    def test_l_acceptation_d_un_brouillon_passe_par_le_gel_qui_fait_naitre_le_bloc(self):
+        from apps.ventes.domain import negociation
+        devis = self._brouillon()
+        with mock.patch.object(negociation, 'garde_vente_unique'), \
+                mock.patch('apps.ventes.domain.envoi.geler_document_engage') as gel:
+            negociation.preparer_acceptation(devis, user=None)
+        gel.assert_called_once_with(devis, None, acceptation=True)
 
     def test_une_erreur_de_l_ecretage_ne_fait_jamais_tomber_l_acceptation(self):
         # O2 : même point de sauvegarde qu'à l'envoi ; l'erreur est journalisée, l'acceptation continue.
@@ -880,7 +906,8 @@ class EcretageNaissanceALEnvoiTests(SimpleTestCase):
         return SimpleNamespace(pk=8, company_id=3, company=None, reference='DEV-ENV',
                                statut=Devis.Statut.BROUILLON, etude_params=dict(params or {}))
 
-    def _envoyer(self, devis, *, empreinte_du_moment='E', ecrire_leve=None):
+    def _envoyer(self, devis, *, empreinte_du_moment='E', simule=True, ecrire_leve=None):
+        """Les deux temps du gel de l'envoi : décision en brouillon, pose en fin de gel."""
         from apps.ventes.domain import envoi
 
         def ecrire_en_memoire(cible, *, proprietaire=None, **cles):
@@ -891,10 +918,13 @@ class EcretageNaissanceALEnvoiTests(SimpleTestCase):
 
         with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
                 mock.patch.object(ecretage_onduleur, 'empreinte', return_value=empreinte_du_moment), \
+                mock.patch('apps.calepinage.selectors_devis.empreinte_simulation_du_devis',
+                           return_value={} if simule else None), \
                 mock.patch.object(ecretage_onduleur, '_calculer_bloc') as calcul, \
                 mock.patch('apps.ventes.domain.etude_schema.ecrire', side_effect=ecrire_en_memoire) as ecrire, \
                 mock.patch.object(ecretage_onduleur, 'mettre_en_file') as en_file:
-            envoi._naissance_ecretage_a_l_envoi(devis, False)
+            if envoi._naissance_ecretage_demandee(devis):
+                envoi._poser_naissance_ecretage(devis, Devis.Statut.ENVOYE)
         calcul.assert_not_called()  # jamais de simulation dans l'envoi
         return ecrire, en_file
 
@@ -926,7 +956,7 @@ class EcretageNaissanceALEnvoiTests(SimpleTestCase):
     def test_envoi_sans_calepinage_simule_ne_pose_rien(self):
         # Le calcul ne naît que d'une simulation du calepinage : sans elle (marché sans calepinage), rien.
         devis = self._brouillon()
-        ecrire, en_file = self._envoyer(devis, empreinte_du_moment=None)
+        ecrire, en_file = self._envoyer(devis, simule=False)
         ecrire.assert_not_called()
         en_file.assert_not_called()
         self.assertNotIn(ecretage_onduleur.CLE, devis.etude_params)
@@ -939,6 +969,203 @@ class EcretageNaissanceALEnvoiTests(SimpleTestCase):
         self.assertIn('DEV-ENV', journal.output[0])
         self.assertIs(devis.etude_params, avant)  # la mémoire est rendue telle qu'elle était
         en_file.assert_not_called()
+
+
+class EcretageEmpreinteStableALEngagementTests(SimpleTestCase):
+    """Lot 69 (ecretage-envoi, F1) — l'``empreinte_engagee`` du drapeau est l'empreinte que le job relira sur
+    le devis ENGAGÉ. Chaîne RÉELLE (ni ``empreinte``, ni ``empreinte_entrees_du_devis``, ni
+    ``entrees_depuis_devis``, ni l'ombrage, ni la base, ni l'inclinaison simulés) : seules les lectures de base
+    de données des feuilles sont doublées. Devis résidentiel, base de la pose servie, ombrage du calepinage
+    servi : en brouillon l'ombrage est VIVANT (12 %), hors brouillon il est RANGÉ (ACON20 : ici aucun) et la
+    base passe du calepinage à ``CLE_BASE_ENVOI`` — l'empreinte change à la bascule (mutant : drapeau posé
+    avant la bascule ⇒ ``empreinte_engagee`` = celle du brouillon ⇒ rouge)."""
+
+    SERVI = {'pertes_et_ombrage_inclus': True, 'kwh_kwc_annuel': 1650.0, 'kwh_kwc_mensuel': [137.5] * 12,
+             'kwc_simule': 6.0, 'source': 'calepinage_enregistre'}
+
+    def _devis(self):
+        import datetime
+        return SimpleNamespace(pk=41, company=SimpleNamespace(pk=3), company_id=3, reference='DEV-F1',
+                               statut=Devis.Statut.BROUILLON, date_envoi=None, mode_installation='residentiel',
+                               taux_tva=Decimal('20'), date_creation=datetime.date(2026, 12, 1),
+                               etude_params={}, save=mock.Mock())
+
+    @contextlib.contextmanager
+    def _feuilles(self):
+        from apps.ventes.domain import envoi, negociation
+
+        def ecrire(cible, *, proprietaire=None, **cles):
+            cible.etude_params = dict(cible.etude_params or {}, **cles)
+
+        doublures = {
+            'apps.calepinage.selectors_devis.empreinte_simulation_du_devis':
+                {'return_value': {'layout_hash': 'L', 'hash_simulation': 'S'}},
+            'apps.calepinage.selectors_devis.productible_pose_servi': {'return_value': dict(self.SERVI)},
+            'apps.calepinage.selectors.ombrage_servi': {'return_value': {'global': 12.0}},
+            'apps.ventes.domain.scenario.puissance_kwc_du_devis': {'return_value': 6.0},
+            'apps.ventes.domain.entrees._reglages_tarifaires_de': {'return_value': (None, None)},
+            'apps.ventes.etude_horaire.profil_conso_du_devis': {'return_value': ([300.0] * 12, 'factures', None)},
+            'apps.crm.selectors.site_location_for_devis':
+                {'return_value': {'site_ville': 'Casablanca', 'gps_lat': 33.57, 'gps_lng': -7.59}},
+            'apps.crm.selectors.lead_du_devis': {'return_value': None},
+            'apps.ventes.courbes_journalieres.occupation_du_devis': {'return_value': ('famille', 'defaut')},
+            'apps.ventes.courbes_journalieres.equipements_du_devis': {'return_value': {}},
+            'apps.ventes.domain.gammes.gamme_nom': {'return_value': ''},
+            'apps.ventes.domain.etape_composer._mppt_paires_du_devis': {'return_value': None},
+            'apps.ventes.horaire.productible_societe.productible_du_devis': {'return_value': None},
+            'apps.ventes.domain.dimensionnement_devis.facteur_remise_du_devis': {'return_value': 1.0},
+            'apps.ventes.domain.dimensionnement_devis.capacite_batterie_des_lignes': {'return_value': 0.0},
+            'apps.ventes.domain.etudes.puissances_etude_horaire': {'return_value': (6.0, None)},
+            'apps.ventes.domain.tarification.exiger_approbation_remise': {},
+            'apps.ventes.electrical_service.synchroniser_batterie_avant_gel': {},
+            'apps.ventes.horaire.batterie_servie.bilan_a_ranger_a_l_envoi': {'return_value': None},
+            'apps.ventes.conceptions_options.figer_conceptions_des_options': {},
+            'apps.ventes.utils.echeancier.figer_echeancier': {},
+            'apps.ventes.domain.etude_schema.ecrire': {'side_effect': ecrire},
+            'django.db.transaction.atomic': {'return_value': contextlib.nullcontext()},
+        }
+        with contextlib.ExitStack() as pile:
+            for cible, options in doublures.items():
+                pile.enter_context(mock.patch(cible, **options))
+            for nom in ('refresh_marge_snapshot', 'figer_clauses_devis', 'figer_baremes_forfaits',
+                        'figer_reglages_rendu', 'date_validite_credit', 'poser_validite_devis'):
+                pile.enter_context(mock.patch.object(envoi, nom))
+            pile.enter_context(mock.patch.object(negociation, 'garde_vente_unique'))
+            pile.enter_context(mock.patch.object(ecretage_onduleur, '_options_du_devis', return_value=()))
+            yield pile.enter_context(mock.patch.object(ecretage_onduleur, 'mettre_en_file'))
+
+    def _drapeau(self, devis):
+        drapeau = devis.etude_params.get(ecretage_onduleur.CLE)
+        self.assertTrue(drapeau and drapeau.get(ecretage_onduleur.CLE_NAISSANCE), devis.etude_params)
+        return drapeau[ecretage_onduleur.CLE_EMPREINTE_ENGAGEE]
+
+    def test_l_envoi_pose_l_empreinte_que_le_job_relira_sur_le_devis_envoye(self):
+        from apps.ventes.domain import envoi
+        from apps.ventes.horaire.productible_pose import CLE_BASE_ENVOI
+        devis = self._devis()
+        with self._feuilles() as en_file:
+            brouillon = ecretage_onduleur.empreinte(devis)
+            envoi.geler_document_engage(devis, None, statut=Devis.Statut.ENVOYE)
+            engagee = self._drapeau(devis)
+            relu = SimpleNamespace(**{c: v for c, v in vars(devis).items() if c != 'save'})
+            self.assertEqual(relu.statut, Devis.Statut.ENVOYE)
+            self.assertIsNotNone(relu.etude_params.get(CLE_BASE_ENVOI))  # la base passe au rangement
+            self.assertIsNotNone(engagee)
+            self.assertEqual(ecretage_onduleur.empreinte(relu), engagee)
+        self.assertNotEqual(engagee, brouillon)  # l'ombrage vivant du brouillon n'est plus lu une fois envoyé
+        en_file.assert_called_once_with(41, 3)
+
+    def test_l_acceptation_d_un_brouillon_pose_l_empreinte_que_le_job_relira_sur_le_devis_accepte(self):
+        from django.utils import timezone
+
+        from apps.ventes.domain import negociation
+        devis = self._devis()
+        with self._feuilles() as en_file:
+            brouillon = ecretage_onduleur.empreinte(devis)
+            negociation.preparer_acceptation(devis, user=None)
+            engagee = self._drapeau(devis)
+            self.assertEqual(devis.statut, Devis.Statut.BROUILLON)  # la projection est rendue
+            # La bascule de ``cycle_vie.accept_devis`` (date du jour par défaut), puis la relecture du job.
+            relu = SimpleNamespace(**{c: v for c, v in vars(devis).items() if c != 'save'})
+            relu.statut, relu.date_acceptation = Devis.Statut.ACCEPTE, timezone.localdate()
+            self.assertIsNotNone(engagee)
+            self.assertEqual(ecretage_onduleur.empreinte(relu), engagee)
+        self.assertNotEqual(engagee, brouillon)
+        en_file.assert_called_once_with(41, 3)
+
+
+class EcretageEmpreinteStableALEngagementBaseTests(TestCase):
+    """Lot 69 (ecretage-envoi, F1) — la même garantie sur la base de données, chaîne entière : calepinage
+    simulé et lié (accès solaire 0,9 ⇒ ombrage servi), niveau 15 (base de la pose servie), envoi puis
+    acceptation d'un brouillon ; ``empreinte(devis relu) == empreinte_engagee``. Seuls la météo, le
+    matériel du calepinage (doublures du module ``test_acal_ombrage_etude_devis``), le profil de
+    consommation et la file sont doublés."""
+
+    def setUp(self):
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.liens import lier_devis
+        from apps.calepinage.services.simulation import simuler_calepinage
+        from apps.calepinage.tests.acal_livrables_helpers import patch_materiel
+        from apps.calepinage.tests.test_acal_multi_pans import _ClientParOrientation, _layout, _zone
+        from apps.calepinage.tests.test_api_liste import BaseApiCalepinage
+        from apps.calepinage.tests.test_calx5_simulation import MATERIEL
+        from apps.ventes.tests import test_acal_ombrage_etude_devis as ombrage
+        for doublure in (ombrage._PATCH_TMY, ombrage._PATCH_PROD):
+            doublure.start()
+            self.addCleanup(doublure.stop)
+        BaseApiCalepinage.setUp(self)
+        self.devis = Devis.objects.create(company=self.company, client=self.client_a, lead=self.lead,
+                                          reference='DEV-202612-F1')
+        layout = _layout(_zone(1, 16, 90.0), _zone(2, 8, 270.0))
+        for zone in layout['zones']:
+            zone['geometry']['solarAccess'] = {
+                'values': [0.9] * zone['geometry']['count'],
+                'method': {'horizon': False, 'rangees': False, 'resolution': 'annuelle',
+                           'description': 'Accès solaire annuel'},
+                'assumptions': {'periode': 'annee'}, 'computedAt': '2026-10-01T10:00:00Z'}
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk,
+                                                    titre='Ecretage F1', roof_layout=layout)
+        lier_devis(self.calepinage, self.devis.pk)
+        with patch_materiel():
+            simuler_calepinage(self.calepinage, client=_ClientParOrientation(), materiel=MATERIEL,
+                               enregistrer=True)
+        self.calepinage.refresh_from_db()
+        Devis.objects.filter(pk=self.devis.pk).update(regles_calcul=15, mode_installation='residentiel',
+                                                      etude_params={})
+        self.devis.refresh_from_db()
+        ombrage.OmbrageEtudeDevisTest._simulation_complete(self)
+
+    def _materiel_complet(self):  # emprunts sans hériter des tests de ``OmbrageEtudeDevisTest``
+        from apps.ventes.tests import test_acal_ombrage_etude_devis as ombrage
+        return ombrage.OmbrageEtudeDevisTest._materiel_complet(self)
+
+    def _materiel_tolerance(self):
+        from apps.ventes.tests import test_acal_ombrage_etude_devis as ombrage
+        return ombrage.OmbrageEtudeDevisTest._materiel_tolerance(self)
+
+    @contextlib.contextmanager
+    def _chaine(self):
+        from apps.calepinage.tests.acal_livrables_helpers import patch_materiel
+        with patch_materiel(), \
+                mock.patch('apps.ventes.etude_horaire.profil_conso_du_devis',
+                           return_value=([300.0] * 12, 'factures', None)), \
+                mock.patch.object(ecretage_onduleur, 'mettre_en_file') as en_file:
+            yield en_file
+
+    def _engagee(self):
+        drapeau = (self.devis.etude_params or {}).get(ecretage_onduleur.CLE) or {}
+        self.assertTrue(drapeau.get(ecretage_onduleur.CLE_NAISSANCE), self.devis.etude_params)
+        return drapeau.get(ecretage_onduleur.CLE_EMPREINTE_ENGAGEE)
+
+    def test_l_envoi_pose_l_empreinte_du_devis_envoye_relu(self):
+        from apps.calepinage.selectors import ombrage_servi
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.horaire.productible_pose import base_de_production
+        with self._chaine() as en_file:
+            self.assertIsNotNone(base_de_production(self.devis))  # préconditions : base servie, ombrage servi
+            self.assertIsNotNone(ombrage_servi(self.devis.pk, self.company))
+            geler_document_engage(self.devis, self.user, statut=Devis.Statut.ENVOYE)
+            self.devis.refresh_from_db()
+            self.assertEqual(self.devis.statut, Devis.Statut.ENVOYE)
+            engagee = self._engagee()
+            self.assertIsNotNone(engagee)
+            self.assertEqual(ecretage_onduleur.empreinte(self.devis), engagee)
+        en_file.assert_called_once()
+
+    def test_l_acceptation_d_un_brouillon_pose_l_empreinte_du_devis_accepte_relu(self):
+        from django.utils import timezone
+
+        from apps.ventes.domain.negociation import preparer_acceptation
+        with self._chaine() as en_file:
+            preparer_acceptation(self.devis, user=self.user)
+            # La bascule de ``cycle_vie.accept_devis`` (date du jour par défaut).
+            Devis.objects.filter(pk=self.devis.pk).update(statut=Devis.Statut.ACCEPTE,
+                                                          date_acceptation=timezone.localdate())
+            self.devis.refresh_from_db()
+            engagee = self._engagee()
+            self.assertIsNotNone(engagee)
+            self.assertEqual(ecretage_onduleur.empreinte(self.devis), engagee)
+        en_file.assert_called_once()
 
 
 class EcretageReparationEngageTests(SimpleTestCase):

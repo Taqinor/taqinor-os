@@ -26,6 +26,7 @@ aucun total n'est touché (règle #4).
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -400,32 +401,73 @@ def naissance_attendue(devis):
     return age is not None and -_AVANCE_TOLEREE_S <= age <= FENETRE_NAISSANCE_S
 
 
-def preparer_naissance(devis):
-    """Au geste qui ENGAGE un brouillon (acceptation : ``negociation.
-    preparer_acceptation``, sous le verrou de ``accept_devis``, avant la
-    bascule), sur l'instance verrouillée : si le bloc manque ou n'est plus
-    frais, pose le drapeau de naissance et met le calcul en file (après le
-    commit). Rend ``True`` quand le drapeau est posé. Un devis déjà engagé,
-    un bloc frais ou un devis sans calepinage simulé : rien.
-
-    Lot 69 (ecretage-envoi, Q5) — le drapeau porte l'empreinte du devis AU
-    MOMENT de l'engagement (:data:`CLE_EMPREINTE_ENGAGEE`, clé distincte de
-    ``empreinte`` : le drapeau n'est jamais servi) ; seul un bloc de CE
-    dessin peut naître (:func:`ranger`). Illisible : drapeau posé quand même
-    (il masque un bloc périmé), mais rien ne peut naître."""
+def naissance_a_demander(devis):
+    """La DÉCISION, prise sur le BROUILLON avant qu'il ne s'engage
+    (``envoi.geler_document_engage``, avant la bascule) : vrai quand le bloc
+    manque ou n'est plus frais ET qu'il y a de quoi le calculer (calepinage
+    simulé) ou un bloc périmé à masquer. Un devis déjà engagé, un bloc frais
+    ou un devis sans calepinage simulé : faux. N'écrit rien."""
     if getattr(devis, 'pk', None) is None or not est_brouillon(devis):
         return False
+    if bloc_frais(devis) is not None:
+        return False
+    if isinstance((devis.etude_params or {}).get(CLE), dict):
+        return True  # un bloc périmé (ou illisible) à masquer
+    from apps.calepinage.selectors_devis import empreinte_simulation_du_devis
     try:
-        engagee = empreinte(devis)
+        return empreinte_simulation_du_devis(devis.pk, devis.company) is not None
+    except Exception:  # noqa: BLE001 — conception illisible : aucun bloc à faire naître (D-ENF22-BLE001)
+        logger.warning('écrêtage : conception illisible avant engagement de %s',
+                       getattr(devis, 'reference', '?'), exc_info=True)
+        return False
+
+
+@contextlib.contextmanager
+def _etat_engage(devis, statut_engage):
+    """Projection EN MÉMOIRE de la bascule qui suit le gel, le temps d'une
+    lecture (rendue telle qu'elle était à la sortie) : l'acceptation d'un
+    brouillon se gèle AVANT que ``accept_devis`` n'écrive statut et
+    ``date_acceptation`` (le jour d'acceptation par défaut : aujourd'hui)."""
+    from apps.ventes.models import Devis
+
+    if statut_engage is None or getattr(devis, 'statut', None) == statut_engage:
+        yield
+        return
+    statut_avant = devis.statut
+    date_avant = getattr(devis, 'date_acceptation', None)
+    devis.statut = statut_engage
+    if statut_engage == Devis.Statut.ACCEPTE and date_avant is None:
+        from django.utils import timezone
+        devis.date_acceptation = timezone.localdate()
+    try:
+        yield
+    finally:
+        devis.statut = statut_avant
+        if statut_engage == Devis.Statut.ACCEPTE:
+            devis.date_acceptation = date_avant
+
+
+def poser_naissance(devis, *, statut_engage=None):
+    """La POSE, une fois la naissance décidée (:func:`naissance_a_demander`) :
+    drapeau de naissance (jamais servi) et calcul mis en file (après le
+    commit). Rend ``True``.
+
+    Lot 69 (ecretage-envoi, F1) — appelée à la FIN du gel, sur l'état D'APRÈS
+    gel (statut, ``date_envoi``, base de production et bilan batterie rangés) :
+    :data:`CLE_EMPREINTE_ENGAGEE` est l'empreinte que le job relira après le
+    commit. Lue en brouillon, elle différait toujours (l'ombrage, la base de
+    production et l'inclinaison se lisent autrement hors brouillon) et aucun
+    bloc ne naissait. ``statut_engage`` : la bascule encore à venir
+    (acceptation), projetée le temps de la lecture (:func:`_etat_engage`).
+    Illisible : drapeau posé quand même (il masque un bloc périmé), mais rien
+    ne peut naître."""
+    try:
+        with _etat_engage(devis, statut_engage):
+            engagee = empreinte(devis)
     except Exception:  # noqa: BLE001 — rien ne naîtra, le drapeau masque le périmé (D-ENF22-BLE001)
-        logger.warning('écrêtage : empreinte illisible avant engagement de %s',
+        logger.warning('écrêtage : empreinte illisible à l\'engagement de %s',
                        getattr(devis, 'reference', '?'), exc_info=True)
         engagee = None
-    else:
-        if bloc_frais(devis) is not None:
-            return False
-    if engagee is None and not isinstance((devis.etude_params or {}).get(CLE), dict):
-        return False  # aucun calepinage simulé (ou illisible), aucun bloc à masquer : rien
     from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, ecrire
 
     ecrire(devis, proprietaire=MOTEUR_ECRETAGE,
@@ -433,6 +475,15 @@ def preparer_naissance(devis):
                     CLE_EMPREINTE_ENGAGEE: engagee}})
     mettre_en_file(devis.pk, getattr(devis, 'company_id', None))
     return True
+
+
+def preparer_naissance(devis, *, statut_engage=None):
+    """:func:`naissance_a_demander` puis :func:`poser_naissance`, d'un trait
+    (un appelant dont l'état ne change plus entre les deux). Rend ``True``
+    quand le drapeau est posé."""
+    if not naissance_a_demander(devis):
+        return False
+    return poser_naissance(devis, statut_engage=statut_engage)
 
 
 class EtatChangePendantLeCalcul(Exception):
@@ -479,14 +530,25 @@ def calculer_et_ranger(devis, *, client=None, simuler=None):
     Lot 69 (ecretage-envoi, D1-bis/Q5) — ``devis`` est l'instance LUE par le
     job (``executer``, la commande) : le drapeau qu'elle porte est celui du
     job, transmis à :func:`ranger`. Hors brouillon, rien n'est simulé si le
-    dessin n'est plus celui de l'engagement."""
+    dessin n'est plus celui de l'engagement.
+
+    Lot 69 (ecretage-envoi, F1) — chaque refus d'un devis engagé est journalisé
+    (niveau info, identifiant du devis seulement) avec la garde qui refuse."""
     drapeau = _drapeau_lu(devis)
     if not est_brouillon(devis):
         if not naissance_attendue(devis):
+            logger.info('écrêtage onduleur : devis %s engagé, garde naissance_attendue : '
+                        'aucun drapeau de naissance dans la fenêtre, rien de calculé', devis.pk)
             return None
         engagee = drapeau.get(CLE_EMPREINTE_ENGAGEE)
-        if not engagee or empreinte(devis) != engagee:
-            return None  # autre dessin que celui de l'engagement : le drapeau expirera seul
+        if not engagee:
+            logger.info('écrêtage onduleur : devis %s engagé, garde empreinte_engagee : '
+                        'drapeau sans empreinte d\'engagement, rien de calculé', devis.pk)
+            return None
+        if empreinte(devis) != engagee:  # autre dessin que celui de l'engagement : le drapeau expirera seul
+            logger.info('écrêtage onduleur : devis %s engagé, garde empreinte_differente : '
+                        'état relu différent de celui de l\'engagement, rien de calculé', devis.pk)
+            return None
     try:
         bloc = _calculer_bloc(devis, client=client, simuler=simuler)
     except EtatChangePendantLeCalcul:
@@ -495,6 +557,12 @@ def calculer_et_ranger(devis, *, client=None, simuler=None):
         return None
     ranger(devis.pk, bloc, drapeau)
     return bloc
+
+
+def _refus(devis, garde):
+    """Journalise (info, identifiant seulement) la garde de :func:`ranger` qui refuse ; rend ``devis``."""
+    logger.info('écrêtage onduleur : devis %s, garde %s : rien de rangé', devis.pk, garde)
+    return devis
 
 
 def _drapeau_lu(devis):
@@ -535,15 +603,15 @@ def ranger(devis_id, bloc, drapeau_du_job=None):
             return None
         if not est_brouillon(devis):
             if not naissance_attendue(devis) or drapeau_du_job is None:
-                return devis
+                return _refus(devis, 'naissance_attendue_sous_verrou')
             relu = (devis.etude_params or {}).get(CLE)
             engagee = relu.get(CLE_EMPREINTE_ENGAGEE)
             if relu != drapeau_du_job or bloc is None or not engagee or bloc.get('empreinte') != engagee:
-                return devis
+                return _refus(devis, 'drapeau_ou_bloc_d_un_autre_engagement')
             if empreinte(devis) != engagee:
-                return devis
+                return _refus(devis, 'empreinte_differente_sous_verrou')
         elif bloc is not None and bloc.get('empreinte') != empreinte(devis):
-            return devis
+            return _refus(devis, 'brouillon_modifie_depuis_le_calcul')
         if bloc is None and CLE not in (devis.etude_params or {}):
             return devis
         appliquer(devis, proprietaire=MOTEUR_ECRETAGE, **{CLE: bloc})

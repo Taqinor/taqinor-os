@@ -82,29 +82,17 @@ def preparer_acceptation(devis, *, user):
     engagé (``envoi.geler_document_engage`` : approbation T17 — 400
     ``approbation_requise`` —, ``date_envoi``, marge, CGV, barème).
 
-    Lot 69 (ecretage-reserves) — puis, toujours BROUILLON, la naissance du
-    bloc d'écrêtage (``ecretage_onduleur.preparer_naissance``) : sans bloc
-    frais, le drapeau « calcul de naissance » est posé et le calcul mis en
-    file ; il rangera UNE fois après le commit malgré l'acceptation. Couvre
-    l'avenant négocié (V2 révisée, mise en file et acceptée dans la même
-    transaction) et l'acceptation interne d'un brouillon."""
-    from apps.ventes.domain.ecretage_onduleur import preparer_naissance
+    Lot 69 (ecretage-reserves, ecretage-envoi F1) — le gel fait aussi naître
+    le bloc d'écrêtage (décision en brouillon, drapeau posé en fin de gel sur
+    l'état accepté projeté, point de sauvegarde : une erreur de l'écrêtage ne
+    fait jamais tomber l'ACCEPTATION) ; il rangera UNE fois après le commit.
+    Couvre l'avenant négocié (V2 révisée, mise en file et acceptée dans la
+    même transaction) et l'acceptation interne d'un brouillon."""
     from apps.ventes.domain.envoi import geler_document_engage
     from apps.ventes.models import Devis
     garde_vente_unique(devis, user=user)
     if devis.statut == Devis.Statut.BROUILLON:
         geler_document_engage(devis, user, acceptation=True)
-        # Lot 69 (ecretage-envoi, O2) : même point de sauvegarde qu'à l'envoi — une
-        # erreur de l'écrêtage ne fait jamais tomber l'ACCEPTATION.
-        from django.db import transaction
-        avant = getattr(devis, 'etude_params', None)
-        try:
-            with transaction.atomic():
-                preparer_naissance(devis)
-        except Exception:  # noqa: BLE001 — l'écrêtage ne bloque jamais une acceptation (D-ENF22-BLE001)
-            devis.etude_params = avant
-            logger.warning("écrêtage onduleur : naissance non demandée à l'acceptation de %s",
-                           getattr(devis, 'reference', '?'), exc_info=True)
 
 
 # ── VNT58 — l'aperçu « Prix négocié » (lecture pure) ─────────────────────────
