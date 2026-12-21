@@ -150,7 +150,7 @@ class SixValeursVerifiablesTest(unittest.TestCase):
         self.assertEqual(self.bloc['mode'], 'pluriannuel')
 
     def test_fenetre_annees(self):
-        self.assertEqual(self.bloc['fenetre_annees'], '2020-2020')
+        self.assertEqual(self.bloc['fenetre_annees'], '2020')
 
     def test_point_altitude_m(self):
         self.assertEqual(self.bloc['point']['altitude_m'],

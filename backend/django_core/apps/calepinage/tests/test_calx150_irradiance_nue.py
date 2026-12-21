@@ -203,7 +203,7 @@ class ProvenanceMeteo(SimpleTestCase):
     def test_les_valeurs_sortent_de_la_reponse_enregistree(self):
         self.assertEqual(self.meteo['base_rayonnement'], 'PVGIS-SARAH3')
         self.assertEqual(self.meteo['base_meteo'], 'ERA5')
-        self.assertEqual(self.meteo['fenetre_annees'], '2020-2020')
+        self.assertEqual(self.meteo['fenetre_annees'], '2020')
         self.assertEqual(self.meteo['annees'], [2020])
         self.assertEqual(self.meteo['point'],
                          {'lat': 33.5, 'lon': -7.6, 'altitude_m': 139.0})
