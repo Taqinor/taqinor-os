@@ -6,6 +6,7 @@ import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL1
 import { JSDOM } from 'jsdom'; // ACAL1420
 import { createZones } from './zones'; // ACAL1420
 import { type Ctx } from './context'; // ACAL1420
+import { modeDuBesoinApresChargement } from './besoinDuPanVu'; // lot 69 — « Voir » un pan
 import { type AreaRecord } from './types';
 import { type AreaResult } from '../../lib/roofAreas';
 
@@ -318,5 +319,17 @@ describe('Lot 65 : cotes du pan au panneau = cotes de la carte', () => {
       (document.getElementById('rp9-pan-coter') as HTMLButtonElement).click();
       expect(JSON.stringify(ctx.vertices)).toBe(sommets);
     } finally { g.document = avant; }
+  });
+});
+
+describe('« Voir » un pan — le mode du besoin ne bascule jamais en silence', () => {
+  it('un besoin automatique gelé par le calcul de chargement redevient automatique', () => {
+    expect(modeDuBesoinApresChargement(true, false)).toBe(true);
+  });
+  it('un besoin automatique intact reste automatique', () => {
+    expect(modeDuBesoinApresChargement(true, true)).toBe(true);
+  });
+  it('un besoin fixé à la main reste à la main : regarder le pan ne le rend pas automatique', () => {
+    expect(modeDuBesoinApresChargement(false, false)).toBe(false);
   });
 });

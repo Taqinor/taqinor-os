@@ -10,7 +10,6 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom'; // ACAL574
 import { buildingLabel, createZones } from './zones'; // ACAL574
 import { motifPanExistant } from './panExistant'; // ACAL574
-import { modeDuBesoinApresChargement } from './besoinDuPanVu'; // lot 69 — « Voir » un pan
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
@@ -2396,17 +2395,5 @@ describe('Reprise R68 — tableau par pan : surface absurde refusée en clair', 
       expect(fou.join(' ')).not.toMatch(/\d{7}/);
       expect(Number(cellules('grand').at(-2))).toBeGreaterThan(4700);
     } finally { g.document = avant; }
-  });
-});
-
-describe('« Voir » un pan — le mode du besoin ne bascule jamais en silence', () => {
-  it('un besoin automatique gelé par le calcul de chargement redevient automatique', () => {
-    expect(modeDuBesoinApresChargement(true, false)).toBe(true);
-  });
-  it('un besoin automatique intact reste automatique', () => {
-    expect(modeDuBesoinApresChargement(true, true)).toBe(true);
-  });
-  it('un besoin fixé à la main reste à la main : regarder le pan ne le rend pas automatique', () => {
-    expect(modeDuBesoinApresChargement(false, false)).toBe(false);
   });
 });
