@@ -811,6 +811,8 @@ retiré plus un hook ajouté.
 | `cal-pompage-point` | pompage point. |
 | `cal-pompage-pompe` | pompage pompe. |
 | `cal-pompage-refus` | pompage refus serveur. |
+| `cal-pompage-aide-calcul` | pompage ligne sous le bouton : le calcul enregistre les saisies dans le calepinage. |
+| `cal-pompage-enregistrement` | pompage après calcul : ce qui a été enregistré dans le calepinage, ou pourquoi rien ne l'a été. |
 | `cal-pompage-variateur` | pompage variateur. |
 | `cal-pompage-volumes` | pompage volumes. |
 | `cal-pompage-volumes-absents` | pompage volumes absents. |

@@ -712,10 +712,24 @@ export default function PompagePanel({ calepinageId: idPropose }) {
         >
           {enCours ? 'Calcul en cours…' : 'Calculer le dimensionnement'}
         </button>
+        {/* Le calcul ÉCRIT dans le calepinage (`_enregistrer_dernier`) : l'écran le dit avant le clic, puis dit ce qui a été fait. */}
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-pompage-aide-calcul">
+          Vos saisies sont enregistrées dans le calepinage ; les documents déjà produits passent alors en « simulation périmée ».
+        </p>
       </form>
 
       {resultat && (
         <div className="mt-6 border-t border-border pt-5">
+          {resultat.enregistre === true && (
+            <p className="mb-4 text-sm text-foreground" role="status" data-testid="cal-pompage-enregistrement">
+              Enregistré dans le calepinage : vos saisies et ce dimensionnement.
+            </p>
+          )}
+          {resultat.enregistre === false && (
+            <p className="mb-4 text-sm text-foreground" role="status" data-testid="cal-pompage-enregistrement">
+              {`Rien n’a été enregistré dans le calepinage${resultat.motif_non_enregistre ? ` : ${resultat.motif_non_enregistre}` : ''}.`}
+            </p>
+          )}
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 @lg:grid-cols-4">
             <div data-testid="cal-pompage-hmt">
               <dd className="fig text-lg text-foreground">

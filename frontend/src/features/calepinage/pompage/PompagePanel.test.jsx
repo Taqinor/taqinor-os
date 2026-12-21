@@ -175,6 +175,18 @@ describe('Lot 66 — série mensuelle non calculée, débit plafonné, barres da
     expect(screen.getByTestId('lot69-pompage-lien-variantes')).toHaveAttribute('href', '/calepinage/1/variantes')
   })
 
+  it('ACAL2158 — la phrase EXACTE que le serveur sert (`SANS_VARIANTE`) porte le lien « Retenir une variante »', async () => {
+    const servi = 'la puissance du champ solaire n’est pas encore arrêtée : aucune variante du champ n’est retenue. '
+      + 'Retenez-en une dans « Comparer les variantes » pour calculer les volumes mois par mois'
+    pompage.mockResolvedValue({ data: { ...RESULTAT, motif_volumes: servi,
+      volumes: { ...RESULTAT.volumes, m3_mois_pvgis: null, motif_mensuel: servi } } })
+    rendre()
+    calculer()
+    const bloc = await screen.findByTestId('lot66-volumes-non-calcules')
+    expect(bloc).toHaveTextContent(`Volumes mensuels : non calculés — ${servi}`)
+    expect(within(bloc).getByRole('link', { name: 'Retenir une variante' })).toHaveAttribute('href', '/calepinage/1/variantes')
+  })
+
   it('ACAL2158 — une autre cause servie : la phrase seule, aucun lien vers les variantes', async () => {
     pompage.mockResolvedValue({ data: { ...RESULTAT,
       volumes: { ...RESULTAT.volumes, m3_mois_pvgis: null, motif_mensuel: 'la production mois par mois n’est pas servie' } } })
@@ -914,5 +926,28 @@ describe('ACAL877 — le « ? » des grandeurs du pompage', () => {
     expect(phrase).toContain('aucun volume')
     expect(await screen.findByText(phrase)).toBeInTheDocument()
     expect(document.querySelector('[data-grandeur="pompage.m3_mensuels"]')).toBeNull()
+  })
+})
+
+describe('Lot 69 — le calcul ÉCRIT dans le calepinage : l\u2019écran le dit avant et après', () => {
+  it('une ligne sous le bouton dit que les saisies sont enregistrées', () => {
+    rendre()
+    expect(screen.getByTestId('cal-pompage-aide-calcul')).toHaveTextContent('Vos saisies sont enregistrées dans le calepinage')
+  })
+
+  it('enregistre vrai (forme du contrat) : une confirmation dit ce qui a été enregistré', async () => {
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('cal-pompage-enregistrement'))
+      .toHaveTextContent('Enregistré dans le calepinage : vos saisies et ce dimensionnement.')
+  })
+
+  it('enregistre faux (forme du contrat) : la phrase dit que rien n\u2019a été enregistré, avec le motif servi', async () => {
+    pompage.mockResolvedValue({ data: RESULTAT_VIDE })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('cal-pompage-enregistrement'))
+      .toHaveTextContent(`Rien n’a été enregistré dans le calepinage : ${RESULTAT_VIDE.motif_non_enregistre}.`)
   })
 })
