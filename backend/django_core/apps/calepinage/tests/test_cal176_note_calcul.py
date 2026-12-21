@@ -99,6 +99,70 @@ class EtancheiteTest(SimpleTestCase):
             _construire_note_calcul(donnees, site=SITE)
         self.assertIn('prix_achat', str(capture.exception))
 
+    def test_une_cle_de_cout_est_trouvee_a_toute_profondeur(self):
+        # ACAL1307 — le parcours en une passe garde la couverture entière :
+        # dictionnaire dans une liste dans un dictionnaire, après une longue
+        # liste de nombres purs, dans un tuple, sous un objet partagé, en
+        # majuscules ou avec des tirets.
+        from apps.calepinage.services.rapport import (
+            RapportRefuse, verifier_etancheite,
+        )
+
+        partage = {'Prix_Achat': 1}
+        cas = (
+            ({'a': [{'b': {'prix_achat': 1}}]}, 'a[0].b.prix_achat'),
+            ({'serie': [1, 2.5, 3] * 3000 + [{'k': [{'PRIX-ACHAT': 0}]}]},
+             'serie[9000].k[0].PRIX-ACHAT'),
+            ({'t': (0, ({'marge_brute': 0},))}, 't[1][0].marge_brute'),
+            ({'x': [partage, {'y': partage}]}, 'Prix_Achat'),
+            ([{'cout': 1}], '[0].cout'),
+        )
+        for donnees, chemin in cas:
+            donnees_note = resultat()
+            donnees_note['pose']['annexe'] = donnees
+            with self.assertRaises(NoteRefusee) as capture:
+                _construire_note_calcul(donnees_note, site=SITE)
+            self.assertIn(chemin, str(capture.exception))
+            with self.assertRaises(RapportRefuse) as capture:
+                verifier_etancheite(donnees)
+            self.assertIn(chemin, str(capture.exception))
+
+    def test_la_garde_juge_chaque_texte_de_cle_une_seule_fois(self):
+        # ACAL1307 — une série horaire de 8 784 points répétait vingt clés :
+        # 360 000 jugements de clé pour UNE note. Le verdict est mémorisé par
+        # texte de clé pendant la passe, et la clé glissée au 8 000e point
+        # est TOUJOURS trouvée.
+        from unittest import mock
+
+        from apps.calepinage.services import note_calcul
+
+        donnees = resultat()
+        cles_horaires = ['h%02d' % rang for rang in range(20)]
+        donnees['serie_horaire'] = {'points': [
+            {cle: float(rang) for cle in cles_horaires}
+            for rang in range(8784)]}
+        attendus = set()
+
+        def cles(noeud):
+            if isinstance(noeud, dict):
+                for cle, valeur in noeud.items():
+                    attendus.add(str(cle))
+                    cles(valeur)
+            elif isinstance(noeud, (list, tuple)):
+                for valeur in noeud:
+                    cles(valeur)
+
+        cles(donnees)
+        with mock.patch.object(note_calcul, '_cle_interdite',
+                               wraps=note_calcul._cle_interdite) as juge:
+            self.assertEqual(note_calcul.chemins_de_cout(donnees), [])
+        self.assertLessEqual(juge.call_count, len(attendus))
+        self.assertLess(juge.call_count, 500)
+
+        donnees['serie_horaire']['points'][8000]['prix_achat'] = 1
+        self.assertEqual(note_calcul.chemins_de_cout(donnees),
+                         ['serie_horaire.points[8000].prix_achat'])
+
     def test_aucune_mention_de_prix_dans_la_note_rendue(self):
         html = _html_de_note_calcul(_construire_note_calcul(resultat(),
                                                             site=SITE))
