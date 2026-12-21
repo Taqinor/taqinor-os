@@ -351,10 +351,10 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
 
   it('ACAL2079 — une modification signalée : « non enregistré : 14 panneaux » d’abord, la pose servie nommée, à chaque étape', async () => {
     const vues = await parcourir(true)
-    const textes = vues.map(([, texte]) => texte)
-    expect(new Set(textes).size).toBe(1) // la même ligne aux cinq étapes
-    expect(textes[0].startsWith('non enregistré : 14 panneaux')).toBe(true)
-    expect(textes[0].endsWith(` · enregistré : ${SERVI}`)).toBe(true)
+    // La phrase ENTIÈRE, chiffres compris, à chacune des six vues : le brouillon (les 14 panneaux de la scène, SANS kWc :
+    // ses panneaux ne portent aucune puissance, rien d'inventé) puis la pose servie nommée « enregistré : ».
+    const ligne = `non enregistré : 14 panneaux · enregistré : ${SERVI}`
+    expect(vues).toEqual([['toit', ligne], ['panneaux', ligne], ['electrique', ligne], ['resultats', ligne], ['documents', ligne], ['toit', ligne]])
   }, 60_000)
 
   /* Lot 67 — même état, aucun enregistrement : la conception du lead se recalcule en file (`conception.en_recalcul`).
