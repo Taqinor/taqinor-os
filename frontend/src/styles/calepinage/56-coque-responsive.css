@@ -1645,3 +1645,31 @@
 
 /* Panneaux : « Ensoleillement de chaque panneau » est un texte plein (maquette v2), plus un lien souligné ; éteint, il garde son pointillé. */
 .cal-coque .cal-pan-legende-titre[aria-pressed='true'] { text-decoration: none; }
+
+/* Lot 69 (parcours 390 × 844, constats 6a, 6b, 12) — trois défauts du téléphone, à la FIN de la feuille pour l'emporter (requête écrite « all and … », même sens : le test des systèmes de fixation repère le dernier bloc « (max-width: 639px) »).
+   6a : « Site non localisé… » (ToitureDesign.jsx) est un paragraphe ENFANT DIRECT de `.cal-coque-alertes-contenu` : les bornes
+   R45-2 et ACAL2114 visaient `> * > p` (un paragraphe dans une alerte), jamais celui-ci ; il passait sur six lignes (~1/3 de
+   l'écran) à toutes les étapes. Replié, il tient en deux lignes ; « En savoir plus » (BandeauxCoque.jsx::useADeplier, qui mesure
+   aussi la hauteur coupée) le rend entier et garde ses 44 px.
+   6b : la pastille « Chaînes | Onduleur » avait une hauteur fixe (76 px, débordement caché) : libellés et « non tracé » coupés ;
+   la barre d'actions défilait (« Modifier une c… ») : elle passe à la ligne, chaque libellé se lit entier.
+   12 : le sous-titre « 16 panneaux · 11,36 kWc · … » passe sur deux lignes au plus : la puissance et son unité, placées avant
+   l'onduleur, se lisent ; c'est la fin de la phrase qui se coupe. */
+@media all and (max-width: 639px) {
+  .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert']) {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+    line-height: 20px; min-height: 0; white-space: normal; overflow-wrap: anywhere;
+  }
+  .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille {
+    height: auto; min-height: 76px; max-height: none; overflow: visible; padding: 6px 4px;
+  }
+  .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils {
+    height: auto; min-height: 56px; flex-wrap: wrap; justify-content: center; overflow: visible; row-gap: 2px;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils > * { flex-shrink: 1; max-width: 100%; white-space: normal; }
+  .cal-coque .cal-projet-sous-titre {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
+  }
+}

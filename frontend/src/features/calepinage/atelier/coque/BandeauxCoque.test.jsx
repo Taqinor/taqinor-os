@@ -1080,3 +1080,22 @@ describe('Lot 69 — la marge basse garde la place de la barre de connexion', ()
     expect(monterBarre(false).bas).toBe(0)
   })
 })
+
+describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en hauteur (lot 69, constat 6a)', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+  it('une phrase seule bornée à deux lignes (hauteur coupée, largeur entière) offre « En savoir plus »', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+    render(<BandeauAlertes><p data-testid="phrase">Site non localisé — carte au niveau Maroc.</p></BandeauAlertes>)
+    expect(await screen.findByRole('button', { name: 'En savoir plus' })).toBeTruthy()
+  })
+
+  it('une phrase entière ne propose rien à déplier', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(40)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+    render(<BandeauAlertes><p>Phrase courte.</p></BandeauAlertes>)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
+  })
+})
