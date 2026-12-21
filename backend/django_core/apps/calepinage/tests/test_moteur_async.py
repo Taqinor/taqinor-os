@@ -1235,3 +1235,64 @@ class RepriseQuandPvgisCoupeTest(TestCase):
         self._enregistrer_pendant_que_pvgis('coupe')
         Calepinage.objects.filter(pk=self.calepinage.pk).update(layout_hash='f' * 64)
         self.assertEqual(self._etat_servi()['raison'], None)
+
+
+class PoseMalgreLeRefusDuMoteurSansBaseTest(SimpleTestCase):
+    """Lot 69 (parcours-refus) — après un refus du moteur de devis, la tâche ne poursuit la
+    simulation de la pose QUE pour le refus « prix à renseigner » (``refus_code`` =
+    ``CODE_PRIX_A_RENSEIGNER``) : la production est rangée, aucun prix ni économie. Tout autre
+    refus (matériel introuvable, incompatibilité, toit sans pan…) garde l'échec d'avant, avec son
+    motif, et rien n'est simulé ni rangé. Sans base : la pose simulée est un double."""
+
+    PRODUCTION = {'hash_entree': 'b' * 64, 'production_annuelle_kwh': 18250}
+
+    def _poursuivre(self, refus):
+        import json
+        from types import SimpleNamespace
+
+        from apps.calepinage import tasks
+
+        calepinage = SimpleNamespace(pk=5, resultat={}, refresh_from_db=lambda **_: None)
+        relance = SimpleNamespace(refus=None, resultat=SimpleNamespace(refus=dict(refus), marche='ci'),
+                                  conception=None)
+        echec = (tasks._refus_du_moteur(relance)['champ'], tasks._refus_du_moteur(relance)['motif'])
+
+        def simuler(cal):
+            cal.resultat['simulation'] = dict(self.PRODUCTION)
+            return {'complete': True}
+
+        with mock.patch('apps.calepinage.services.pose_pour_moteur.simuler_pose',
+                        side_effect=simuler) as simuler_pose, \
+                mock.patch.object(tasks, '_refus_de_la_pose', return_value=None), \
+                mock.patch.object(tasks, '_entete_de_simulation', return_value={}):
+            issue = tasks._pose_malgre_le_refus_du_moteur(calepinage, relance, {}, echec)
+        return echec, issue, simuler_pose, json.dumps(calepinage.resultat).lower()
+
+    def test_refus_de_prix_la_simulation_poursuit_production_seule(self):
+        from apps.ventes.domain.etude_ci import CODE_PRIX_A_RENSEIGNER, MESSAGE_PRIX_A_RENSEIGNER
+
+        _, issue, simuler_pose, contenu = self._poursuivre({
+            'code': 'refus_moteur', 'champ': 'composition', 'refus_code': CODE_PRIX_A_RENSEIGNER,
+            'message': MESSAGE_PRIX_A_RENSEIGNER % 'pose'})
+        self.assertIsNone(issue)
+        simuler_pose.assert_called_once()
+        self.assertIn('"production_annuelle_kwh": 18250', contenu)
+        for interdit in ('prix', 'econom', 'montant', 'tarif'):
+            self.assertNotIn(interdit, contenu)
+
+    def test_autre_refus_du_moteur_echec_garde_son_motif_rien_range(self):
+        from apps.ventes.domain.etude_ci import CODE_PRIX_A_RENSEIGNER, MESSAGE_PRIX_A_RENSEIGNER
+
+        for refus in ({'code': 'refus_moteur', 'champ': 'onduleur', 'refus_code': 'materiel_introuvable',
+                       'message': "Aucun onduleur compatible n'est au catalogue."},
+                      {'code': 'refus_moteur', 'champ': 'toit', 'message': "Le toit n'a aucun pan tracé."},
+                      # la phrase du prix SANS son code ne suffit pas : seul le code décide
+                      {'code': 'refus_moteur', 'champ': 'composition',
+                       'message': MESSAGE_PRIX_A_RENSEIGNER % 'pose'}):
+            with self.subTest(champ=refus['champ'], refus_code=refus.get('refus_code')):
+                self.assertNotEqual(refus.get('refus_code'), CODE_PRIX_A_RENSEIGNER)
+                echec, issue, simuler_pose, contenu = self._poursuivre(refus)
+                self.assertEqual(issue, echec)
+                self.assertTrue(echec[1])
+                simuler_pose.assert_not_called()
+                self.assertEqual(contenu, '{}')
