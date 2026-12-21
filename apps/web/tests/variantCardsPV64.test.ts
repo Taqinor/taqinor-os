@@ -43,11 +43,11 @@ describe('PV64 — extraction des trois variantes', () => {
     }
   });
 
-  it('chaque carte REFLÈTE sa ligne de balayage (« Couvre le besoin » : son nombre, au rendement de la ligne)', () => {
+  it('chaque carte REFLÈTE sa ligne de balayage (« Couvre le besoin » : son nombre ; les autres : ce qui tient, au rendement de la ligne)', () => {
     for (const c of pickVariantCards(MATRIX)) {
       if (c.id === 'couvre-besoin') { expect(c.annualKwh).toBeCloseTo((c.row.annualKwh * c.count) / c.row.placedCount, 6); continue; }
-      const k = (c.id === 'south-max' ? c.row.fitCount : c.row.placedCount) / c.row.placedCount; // lot 66 — Densité : ce qui TIENT, au rendement de la ligne
-      expect(c.count).toBeCloseTo(c.row.placedCount * k, 9);
+      const k = c.row.fitCount / c.row.placedCount; // lot 66 (Densité), lot 69 (Est-Ouest, Alignée) : ce qui TIENT, au rendement de la ligne
+      expect(c.count).toBeCloseTo(c.row.fitCount, 9);
       expect([c.kwc, c.annualKwh]).toEqual([c.row.kwc * k, c.row.annualKwh * k]);
       expect(MATRIX.rows).toContain(c.row); // la MÊME ligne, pas une copie
     }
@@ -222,8 +222,23 @@ describe('lot 66 (ACAL547) — chaque carte dit SES chiffres, quelle que soit la
   });
 });
 
+describe('lot 69 (ACAL547) — la carte Est-Ouest dit ce qui tient, et son clic le pose', () => {
+  it('besoin 7, toit qui en tient bien plus : la carte affiche fitCount et son kWc, et le clic pose exactement ce nombre', () => {
+    document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div></div><p id="rp9-need-note"></p>';
+    const vertices = rotatedRect(20, 10, 0);
+    const { ctx, deps } = montagePlat(vertices, {}, 7);
+    createOptimizer(ctx, deps).buildMatrix(vertices as never, 900);
+    const ew = pickVariantCards(ctx.matrixResult).find((c) => c.id === 'eastwest')!;
+    const carte = document.querySelector<HTMLButtonElement>('button[data-variant="eastwest"]')!;
+    expect([ew.count > 7, ew.count]).toEqual([true, ew.row.fitCount]); // plus que le besoin : c'est ce qui TIENT, dit tel quel
+    expect(carte.querySelector('.rp9-variant-figures')!.textContent).toMatch(new RegExp(`^(Estimation : )?${fmt(ew.row.fitCount)} panneaux · ${fmtKwc(ew.kwc)} kWc`));
+    carte.click();
+    expect([ctx.neededPanels, ctx.neededAuto]).toEqual([ew.row.fitCount, false]);
+  });
+});
+
 describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une autre pose', () => {
-  it('clic sur une carte d’une autre inclinaison, même kWc : la carte et le Total ne gardent pas le chiffre servi ; retour à la pose servie : il revient', () => {
+  it('clic sur une carte d’une autre inclinaison (son propre nombre, donc son propre kWc) : la carte et le Total ne gardent pas le chiffre servi ; retour à la pose servie : il revient', () => {
     document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div><dl><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd></dl></div><p id="rp9-need-note"></p>';
     const vertices = rotatedRect(20, 10, 0);
     const { ctx, deps } = montagePlat(vertices, { chiffrage: null }, 7);
@@ -238,8 +253,10 @@ describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une
     expect(lire('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an`);
     const autre = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-variant]')).find((b) => ![depart, 'south-max'].includes(b.dataset.variant!) && b.title.match(/à (\d+)°/)?.[1] !== posee().title.match(/à (\d+)°/)?.[1])!;
     autre.click();
-    expect([posee().dataset.variant, lire('rp9-reco-kwc')]).toEqual([autre.dataset.variant, kwc]); // une autre inclinaison, le MÊME kWc
-    expect(lire('rp9-reco-prod')).toBe('—production au prochain enregistrement');
+    const sienneKwc = `${fmtKwc(pickVariantCards(ctx.matrixResult).find((c) => c.id === autre.dataset.variant)!.kwc)} kWc`; // lot 69 : la carte Est-Ouest pose ce qui TIENT, donc son propre kWc (plus celui de « Couvre »)
+    expect([posee().dataset.variant, lire('rp9-reco-kwc')]).toEqual([autre.dataset.variant, sienneKwc]);
+    expect(sienneKwc).not.toBe(kwc);
+    expect(lire('rp9-reco-prod')).toBe('—'); // taille posée ≠ taille servie : la case dit « — » (T4-X9-007), jamais le chiffre servi d'une autre pose
     expect(posee().textContent).not.toMatch(/12\s345/);
     expect(texteTotalProduction(1, Number(servi.kwc.valeur), true, ctx.opts.chiffrage)).toBe('production au prochain enregistrement'); // le Total (zones.ts) lit ce bloc
     document.querySelector<HTMLButtonElement>(`button[data-variant="${depart}"]`)!.click();
