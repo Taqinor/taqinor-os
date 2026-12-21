@@ -1813,3 +1813,27 @@ test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bo
   const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
   assert.equal(tete.gap, '8px')
 })
+
+/* ACAL2155 — la mention « Provisoire » d'une carte de Documents passe à la ligne ; le motif d'indisponibilité reste sur une ligne.
+   Calcul 1440 × 900 : colonne des cartes 580 px, moins 2 px de marge, 6 + 13 de rembourrage, vignette 66, deux écarts de 14, bouton de
+   téléchargement ≈ 44 : ≈ 400 px de texte pour 35 caractères à 12 px (≈ 215 px) : une ligne, la carte garde ses 109 px.
+   Les rangées restent bornées à minmax(min-content, 148px) sous cinq cartes. Mutant : retirer la règle .cdoc-carte-mention. */
+test('ACAL2155 : la mention provisoire d’une carte de documents passe à la ligne, le motif reste tronqué', () => {
+  const src = feuille('calepinage/55-etape-documents.css')
+  const mention = valeursFeuille(src, '.cdoc-carte-motif.cdoc-carte-mention')
+  assert.equal(mention['white-space'], 'normal')
+  assert.equal(mention['text-overflow'], 'clip')
+  assert.equal(valeursFeuille(src, '.cdoc-carte-motif')['white-space'], 'nowrap')
+  const texte = 580 - 2 - (6 + 13) - 66 - 2 * 14 - 44
+  assert.ok(texte >= 35 * 6.2, `texte disponible ${texte} px pour la mention`)
+  assert.match(valeursFeuille(src, '.cdoc-cartes:not(:has(> :nth-child(5)))')['grid-auto-rows'], /^minmax\(min-content, 148px\)$/)
+})
+
+/* Lot 69 (tablette-telephone) — au doigt, le champ Longueur / Largeur remplit sa boîte de 44 px. Mutant : retirer la règle. */
+test('Lot 69 : au doigt, les champs Longueur / Largeur de l’étape Toit mesurent 44 px de haut', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const i = src.indexOf('@media (pointer: coarse) {\n  .cal-coque .cal-toit-saisie input')
+  assert.ok(i >= 0, 'bloc au doigt absent')
+  const r = regles(src.slice(src.indexOf('{', i) + 1)).find((x) => x.sel === '.cal-coque .cal-toit-saisie input')
+  assert.equal(declarations(r.corps)['min-height'], '44px')
+})

@@ -56,7 +56,7 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
           <p className="cdoc-carte-motif" data-testid={`cal-docs-avis-${carte.cle}`}>{carte.avis}</p>
         ) : null}
         {carte.mention ? (
-          <p className="cdoc-carte-motif" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
+          <p className="cdoc-carte-motif cdoc-carte-mention" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
         ) : null}
         {carte.livre ? (
           // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
