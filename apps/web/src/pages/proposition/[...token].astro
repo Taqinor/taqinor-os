@@ -1180,12 +1180,15 @@ const avecTtc = ok && offerBatteryAvec.present && hasRealPrice(data!, 'avec_batt
 // calque batterie, aucune commande, aucune config sérialisée — pas seulement une
 // case masquée. Clé absente ⇒ comportement historique inchangé.
 const batteryOptionsServed = dailyCurves?.options ?? [];
-const showBatterySim = batterySimEligible && offerBattery.present
+const batterySimPossible = batterySimEligible && offerBattery.present
   && dailyConsKwh > 0 && dailyProdKwh > 0
-  && (batteryOptionsServed.length === 0 || batteryOptionsServed.includes('avec'))
-  // D-ACAL-311 — sans couverture SERVIE, pas de bloc : le simulateur du
-  // navigateur n'est jamais un repli silencieux.
-  && batteryCoverage !== null;
+  && (batteryOptionsServed.length === 0 || batteryOptionsServed.includes('avec'));
+// D-ACAL-311 — sans couverture SERVIE, pas de bloc : le simulateur du
+// navigateur n'est jamais un repli silencieux.
+const showBatterySim = batterySimPossible && batteryCoverage !== null;
+// R4 (lot 69) — bloc attendu mais couverture absente (bilan du calepinage
+// illisible) : une phrase simple à la place, jamais un trou silencieux.
+const batteryCoverageAbsente = batterySimPossible && batteryCoverage === null;
 // Silhouettes horaires (mode courant, variante NORMALE) — passées au client pour un
 // recalcul 100 % local au curseur (aucun re-fetch). Rendu serveur INCHANGÉ : toujours
 // la variante 'normal' ; l'hydratation (script client) prend le relais pour recalculer
@@ -1292,9 +1295,13 @@ const batteryInitialPrice = batterySimInitialN === offeredUnits && avecTtc !== n
 // avertissement, jusqu'à l'hydratation. Les deux disent désormais la même
 // chose. Le pourcentage entre parenthèses reste réservé au palier refusé du
 // balayage : c'est le seul pour lequel un chiffre RÉEL est servi.
+// R4 (lot 69) — `null` = le bilan ne sait pas dire : ni avertissement, ni
+// promesse ; seul un `false` servi (ou un cran absent) avertit.
 const batteryInitialCranNonRemplissable = batteryCoverage
-  ? !(batteryCoverage.pas.find((p) => p.nbPacks === batterySimInitialN)
-      ?.seRemplitTousLesJours ?? false)
+  ? (() => {
+      const cran = batteryCoverage.pas.find((p) => p.nbPacks === batterySimInitialN);
+      return !cran || cran.seRemplitTousLesJours === false;
+    })()
   : false;
 const batteryInitialOverStorageRefuse =
   storageSweep?.refuse != null && batterySimInitialN === storageSweep.refuse.nbPacks
@@ -3906,6 +3913,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             {batterySimOmissionMotif && (
               <p class="v2-body text-sm text-lune-soft" id="battery-sim-omission">{batterySimOmissionMotif}</p>
             )}
+            {batteryCoverageAbsente && (
+              <p class="v2-body text-sm text-lune-soft" id="battery-sim-indisponible" data-prod-layer="battery" hidden={!prodLayers.battery} data-i18n data-fr="Le détail heure par heure de la batterie n’est pas disponible pour ce devis." data-en="The hour-by-hour battery detail is not available for this quote." data-ar="تفاصيل البطارية ساعة بساعة غير متوفرة لهذا العرض.">Le détail heure par heure de la batterie n’est pas disponible pour ce devis.</p>
+            )}
             {showBatterySim && batteryInitial && (
               <details class="prop-fold" data-prod-layer="battery" hidden={!prodLayers.battery}>
                 <summary class="prop-fold-summary cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden" data-i18n
@@ -3973,8 +3983,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                     // Bloc servi mais AUCUN cran pour ce n ⇒ non remplissable,
                     // jamais « supposé bon » : un `?? true` faisait passer les
                     // crans sans données pour recommandés (revue du 26/08).
+                    // R4 (lot 69) — cran servi au remplissage inconnu (`null`) : pas grisé.
+                    const cranTick = batteryCoverage?.pas.find((p) => p.nbPacks === n);
                     const remplit = batteryCoverage
-                      ? (batteryCoverage.pas.find((p) => p.nbPacks === n)?.seRemplitTousLesJours ?? false)
+                      ? (cranTick ? cranTick.seRemplitTousLesJours !== false : false)
                       : true;
                     return (
                       <span data-batt-tick={n} class={remplit ? undefined : 'opacity-40'}>{n}</span>
@@ -10336,7 +10348,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         moisParSaison: Record<string, string>;
         moisDefaut: string;
         pas: Array<{
-          n: number; remplit: boolean;
+          n: number; remplit: boolean | null;
           jours: Record<string, {
             direct: number[]; battery: number[]; grid: number[];
             couverturePct: number;
@@ -10503,7 +10515,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       // Bloc servi mais aucun cran pour ce n : on AVERTIT (le moteur ne l'a pas
       // retenu), on ne se tait pas — même correction que les graduations.
       const hit = (!!refuse && refuse.n === n)
-        || (cfg.couverture ? (!cran || !cran.remplit) : false);
+        || (cfg.couverture ? (!cran || cran.remplit === false) : false);
       el.hidden = !hit;
       if (!hit) return;
       if (!refuse || refuse.n !== n) {

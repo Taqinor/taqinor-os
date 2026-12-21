@@ -585,6 +585,28 @@ def _nombre_fini(valeur):
     return float(valeur)
 
 
+#: R4 (lot 69) — une année qui n'injecte pas plus que cela n'a jamais eu de soleil en trop.
+INJECTION_NULLE_KWH = 0.5
+
+
+def _remplit_selon_le_bilan(bilan):
+    """R4 (lot 69) — ce que le bilan rangé du calepinage établit sur le remplissage.
+
+    Le bilan donne l'année et chaque mois, mais pas la batterie mois par mois ni
+    jour par jour. Il établit UNE chose : la batterie a stocké mais l'année n'a rien
+    injecté (au plus :data:`INJECTION_NULLE_KWH`) ⇒ elle a pris tout le surplus et
+    n'a jamais été pleine avec du soleil en trop : ``False``. Un mois sans injection
+    ne suffit pas (il peut n'avoir eu aucun surplus). Sinon ``None`` : il ne peut pas
+    prouver qu'elle se remplit CHAQUE jour, la page n'affirme alors rien."""
+    if not isinstance(bilan, dict):
+        return None
+    injection = _nombre_fini(bilan.get('injection_kwh_an'))
+    stocke = _nombre_fini(bilan.get('stocke_kwh_an'))
+    if injection is not None and stocke is not None and stocke > 0 and injection <= INJECTION_NULLE_KWH:
+        return False
+    return None
+
+
 def _cran_du_calepinage(devis, couverture, nb_packs_devis):
     """D-ACAL-311 (lot 69, K1) — UN calcul de batterie à la taille du devis.
 
@@ -620,7 +642,7 @@ def _cran_du_calepinage(devis, couverture, nb_packs_devis):
             'direct': round(valeurs['direct_kwh_an'] / 365, 1),
             'batterie': round(valeurs['restitue_kwh_an'] / 365, 1),
             'reseau': round(valeurs['soutirage_kwh_an'] / 365, 1)},
-        'se_remplit_tous_les_jours': None,
+        'se_remplit_tous_les_jours': _remplit_selon_le_bilan(bilan),
         'jours_types': {},
     }
     return dict(couverture, pas=sorted(autres + [neuf], key=lambda p: p.get('nb_packs') or 0))

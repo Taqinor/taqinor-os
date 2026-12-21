@@ -2530,6 +2530,13 @@ class BatterieCalculUniqueTest(SimpleTestCase):
             100 * bilan['autoconsomme_kwh_an'] / (bilan['autoconsomme_kwh_an'] + bilan['injection_kwh_an']),
             delta=0.05)
         self.assertEqual(cran['batterie_annuel_kwh'], bilan['restitue_kwh_an'])
+        # R4 (lot 69) : l'année injecte → le bilan ne prouve rien (inconnu, jamais « oui ») ;
+        # la batterie stocke et l'année n'injecte rien → elle ne se remplit pas tous les jours.
+        self.assertGreater(bilan['injection_kwh_an'], 1)
+        self.assertIsNone(cran['se_remplit_tous_les_jours'])
+        self.assertIs(P._remplit_selon_le_bilan(dict(bilan, injection_kwh_an=0.0)), False)
+        self.assertIsNone(P._remplit_selon_le_bilan(dict(bilan, injection_kwh_an=0.0, stocke_kwh_an=0.0)))
+        self.assertIsNone(P._remplit_selon_le_bilan({}))
         self.assertAlmostEqual(cran['jour_moyen_kwh']['batterie'], bilan['restitue_kwh_an'] / 365, delta=0.05)
         # Bilan illisible : le cran du devis est retiré, jamais complété par le jour type.
         casse = dict(aligne, **{BS.CLE_BLOC: dict(bilan, restitue_kwh_an=None)})

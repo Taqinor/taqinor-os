@@ -38,6 +38,18 @@ describe('D-ACAL-311 — lecture servie du curseur batterie', () => {
     expect(r?.directKwh).toBeCloseTo(12, 6);
   });
 
+  it('R4 lot 69 — remplissage du cran du calepinage : inconnu reste inconnu', () => {
+    const avec = (v: unknown) => info({ source: 'calepinage', couverture_pct: 71.3,
+      jour_moyen_kwh: { direct: 1, batterie: 1, reseau: 1 }, se_remplit_tous_les_jours: v })
+      ?.pas.find((p) => p.nbPacks === 2)?.seRemplitTousLesJours;
+    expect(avec(null)).toBeNull();
+    expect(avec(undefined)).toBeNull();
+    expect(avec(false)).toBe(false);
+    expect(avec(true)).toBe(true);
+    // Le jour type garde sa lecture : clé absente ⇒ se remplit.
+    expect(info({})?.pas.find((p) => p.nbPacks === 1)?.seRemplitTousLesJours).toBe(true);
+  });
+
   it('rien de servi ⇒ null (jamais le simulateur en repli)', () => {
     const sansJourMoyen = info({ source: 'calepinage', couverture_pct: 71.3 });
     expect(sansJourMoyen?.pas.map((p) => p.nbPacks)).toEqual([1]);

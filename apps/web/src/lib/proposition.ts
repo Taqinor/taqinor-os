@@ -4815,8 +4815,9 @@ export interface BatteryCoverageStep {
   directAnnuelKwh: number;
   batterieAnnuelKwh: number;
   reseauAnnuelKwh: number;
-  /** `false` ⇒ ce toit ne remplirait pas cette banque tous les jours. */
-  seRemplitTousLesJours: boolean;
+  /** `false` ⇒ ce toit ne remplirait pas cette banque tous les jours ; `null` ⇒ cran
+   *  du calepinage dont le bilan au mois ne sait pas le dire (R4, lot 69). */
+  seRemplitTousLesJours: boolean | null;
   /** Indexé par mois (« 1 »/« 4 »/« 7 »/« 11 »). Vide pour un cran du calepinage. */
   joursTypes: Record<string, BatteryCoverageHours>;
   /**
@@ -4964,7 +4965,11 @@ export function batteryCoverageInfo(
       directAnnuelKwh: finiteOrNull(r.direct_annuel_kwh) ?? 0,
       batterieAnnuelKwh: finiteOrNull(r.batterie_annuel_kwh) ?? 0,
       reseauAnnuelKwh: finiteOrNull(r.reseau_annuel_kwh) ?? 0,
-      seRemplitTousLesJours: r.se_remplit_tous_les_jours !== false,
+      // R4 (lot 69) — le cran du calepinage sert `null` quand son bilan au mois
+      // ne sait pas dire : « inconnu », jamais lu comme « se remplit ».
+      seRemplitTousLesJours: source === 'calepinage'
+        ? (typeof r.se_remplit_tous_les_jours === 'boolean' ? r.se_remplit_tous_les_jours : null)
+        : r.se_remplit_tous_les_jours !== false,
       joursTypes,
     });
   }
