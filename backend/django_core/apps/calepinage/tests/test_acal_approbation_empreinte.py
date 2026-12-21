@@ -20,8 +20,12 @@ from .test_api_liste import URL, BaseApiCalepinage, url_detail
 
 
 def _dessin(largeur=10):
+    # Les sommets sont des [lng, lat] (roof_layout_v2) : ``largeur`` mètres
+    # ≈ ``largeur / 100_000`` degré, un pan de toit plausible et non des
+    # degrés entiers que la garde des 10 hectares (ACAL2167) refuse.
+    cote = largeur / 100_000
     return {'zones': [{'id': 'z1', 'label': 'Pan Sud',
-                       'vertices': [[0, 0], [largeur, 0], [largeur, 6]],
+                       'vertices': [[0, 0], [cote, 0], [cote, 0.00006]],
                        'geometry': {'count': largeur, 'azimuthDeg': 180,
                                     'tiltDeg': 15}}]}
 

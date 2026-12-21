@@ -42,10 +42,12 @@ CONTRAT = json.loads(
     (Path(__file__).resolve().parent.parent / 'contract_samples'
      / 'calepinage_layout_section.json').read_text(encoding='utf-8'))
 
+# Sommets en [lng, lat] (roof_layout_v2) : des pans d'une dizaine de mètres,
+# pas des degrés entiers que la garde des 10 hectares (ACAL2167) refuse.
 D0 = {
     'version': 2,
     'zones': [{'id': 'z1', 'label': 'Pan sud', 'pitchDeg': 15,
-               'vertices': [[0, 0], [10, 0], [10, 6], [0, 6]]}],
+               'vertices': [[0, 0], [0.0001, 0], [0.0001, 0.00006], [0, 0.00006]]}],
     'panelWatt': 575,
 }
 # D1 : la géométrie redessinée par l'atelier (un second pan).
@@ -53,9 +55,9 @@ D1 = {
     'version': 2,
     'zones': [
         {'id': 'z1', 'label': 'Pan sud', 'pitchDeg': 15,
-         'vertices': [[0, 0], [10, 0], [10, 6], [0, 6]]},
+         'vertices': [[0, 0], [0.0001, 0], [0.0001, 0.00006], [0, 0.00006]]},
         {'id': 'z2', 'label': 'Pan est', 'pitchDeg': 20,
-         'vertices': [[12, 0], [18, 0], [18, 5], [12, 5]]},
+         'vertices': [[0.00012, 0], [0.00018, 0], [0.00018, 0.00005], [0.00012, 0.00005]]},
     ],
     'panelWatt': 575,
 }

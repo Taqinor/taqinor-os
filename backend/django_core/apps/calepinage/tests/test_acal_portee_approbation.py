@@ -48,12 +48,14 @@ ROUTES = {
     'plan_lestage': ('get', 'plan-lestage.pdf/'),  # ACAL565
 }
 
+# Sommets en [lng, lat] (roof_layout_v2) : un toit d'environ 11 m × 7 m,
+# pas des degrés entiers que la garde des 10 hectares (ACAL2167) refuse.
 TOIT = {
-    'areas': [{'vertices': [[0, 0], [10, 0], [10, 6], [0, 6]],
+    'areas': [{'vertices': [[0, 0], [0.0001, 0], [0.0001, 0.00006], [0, 0.00006]],
                'obstacles': [], 'roofType': 'flat', 'pitch': 10,
                'azimuth': 180}],
     'zones': [{'id': 'z1', 'label': 'Pan Sud',
-               'vertices': [[0, 0], [10, 0], [10, 6], [0, 6]]}],
+               'vertices': [[0, 0], [0.0001, 0], [0.0001, 0.00006], [0, 0.00006]]}],
     'scenario': 'reseau',
     'result': {'panels': 12, 'kwc': 6.6, 'annualKwh': 10800, 'savings': 9200},
 }
@@ -131,7 +133,7 @@ class PorteeApprobationTest(BaseApiCalepinage):
         self.calepinage.refresh_from_db()
         autre = copy.deepcopy(TOIT)
         autre['result']['panels'] = 14
-        autre['zones'][0]['vertices'] = [[0, 0], [14, 0], [14, 6], [0, 6]]
+        autre['zones'][0]['vertices'] = [[0, 0], [0.00014, 0], [0.00014, 0.00006], [0, 0.00006]]
         jeton = empreinte_document(self.calepinage.roof_layout)
         reponse = self.api.post(f'{self.base}layout/', autre, format='json',
                                 HTTP_IF_MATCH=f'"{jeton}"')
