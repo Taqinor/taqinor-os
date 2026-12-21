@@ -93,13 +93,13 @@ function valeur(brut, suffixe = '') {
    la phrase du serveur reprise MOT POUR MOT — aucun état local.
    ========================================================================== */
 /* Recette V1-01 — ce que « Resynchroniser » fera du devis lié, selon son statut (règle QJR5, miroir
-   de `ventes/domain/resynchronisation.py`) : brouillon et envoyé se corrigent sur place (l'envoyé :
-   correction notée sur le devis) ; accepté, refusé, expiré se révisent (V2), jamais modifiés.
-   ACAL1320 (D-ACAL-73) — l'envoyé : ce qui change est montré AVANT, puis le devis déjà reçu par le client
-   est corrigé sur place (sa page et son PDF montrent la version corrigée) — la phrase dit les deux. */
+   de `ventes/domain/resynchronisation.py`) : le brouillon se corrige sur place ; accepté, refusé,
+   expiré se révisent (V2), jamais modifiés.
+   Lot 69 (D-ACAL-73) — l'envoyé : ce qui change est montré AVANT, puis une version 2 est créée et
+   porte la mise à jour ; le devis déjà reçu par le client ne change pas — la phrase dit les deux. */
 const LIBELLES_DEVIS_FIGES = { accepte: 'accepté', refuse: 'refusé', expire: 'expiré' }
 const LIBELLE_DEVIS_ENVOYE_PERIME = 'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, '
-  + 'puis corrige sur place le devis déjà reçu par le client (sa page et son PDF montreront la version corrigée)'
+  + 'puis crée une version 2 ; le devis déjà reçu par le client ne change pas'
 function libelleDevisPerime(statut) {
   if (statut === 'envoye') return LIBELLE_DEVIS_ENVOYE_PERIME
   if (LIBELLES_DEVIS_FIGES[statut]) {

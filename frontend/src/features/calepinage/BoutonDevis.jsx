@@ -66,7 +66,7 @@ function destinationRegler(calepinageId, b) {
 
    AUCUN TEXTE DE REFUS N'EST FABRIQUÉ ICI. Le pré-vol de composition (422) et
    le conflit « devis figé » (409 : accepté, refusé, expiré ou remplacé ; un
-   devis envoyé se corrige sur place, tracé) portent déjà leur phrase FRANÇAISE,
+   devis envoyé : la mise à jour crée une version 2) portent déjà leur phrase FRANÇAISE,
    écrite par le serveur ventes et propagée MOT POUR MOT par
    `services/devis.py::_refus_devis`. La réécrire côté client, c'est apprendre
    deux règles différentes à l'utilisateur pour un seul comportement. Le seul

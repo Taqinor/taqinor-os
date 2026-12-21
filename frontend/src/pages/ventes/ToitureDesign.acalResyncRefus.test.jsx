@@ -136,9 +136,9 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
-  // D-ACAL-73 — devis ENVOYÉ : l'écran DIT avant d'agir que le devis reçu par le client sera corrigé, puis
-  // seulement « Corriger le devis envoyé » écrit (sync-devis).
-  it('ACAL1320 — devis envoyé : l’aperçu dit la correction avant d’agir, sync-devis seulement à la confirmation', async () => {
+  // D-ACAL-73 (lot 69) — devis ENVOYÉ : l'écran DIT avant d'agir qu'une version 2 sera créée et que le devis
+  // envoyé ne change pas, puis seulement « Créer la version 2 » écrit (sync-devis).
+  it('ACAL1320 — devis envoyé : l’aperçu annonce la version 2 avant d’agir, sync-devis seulement à la confirmation', async () => {
     calepinageApi.calepinages.apercuResync.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_apercu_resync'))
     calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
@@ -148,7 +148,8 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     await waitFor(() => expect(bouton).toBeEnabled())
     await userEvent.click(bouton)
     expect(await screen.findByTestId('cal-devis-resync-statut')).toHaveTextContent(
-      'Ce devis a déjà été envoyé au client : il sera corrigé sur place.')
+      'Ce devis a déjà été envoyé : la mise à jour crée une version 2, le devis envoyé ne change pas.')
+    expect(screen.getByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer la version 2')
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('cal-devis-resync-confirmer'))
     await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
