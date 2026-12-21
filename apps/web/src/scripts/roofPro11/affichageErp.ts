@@ -158,7 +158,7 @@ const ecartALaCible = (placed: number, cible: number): string =>
 /** « seuls N tiennent » dit un manque : faux quand ce que le toit tient atteint LA cible servie — la phrase dit alors seulement
  *  que le toit n'en tient pas davantage (le nombre à poser demandé en voulait plus). Sans cible servie : la phrase d'avant. */
 export const phraseTiennent = (placed: number, cible: CibleAtelier | null): string =>
-  cible && placed >= cible.panneaux ? 'le toit n’en tient pas davantage' : `seuls ${fmt(placed)} tiennent`;
+  cible && placed >= cible.panneaux ? 'le toit n’en tient pas davantage' : placed === 1 ? 'seul 1 tient' : `seuls ${fmt(placed)} tiennent`; // accord au singulier à la source
 
 /** R2-13/22/23 — « N posés / M cible » (atelier ERP) et, pour un devis LIÉ au compte connu, « · K au devis ». Site public : « au devis ».
  *  T4-X8-012 (une cible) — avec une cible SERVIE (`cible`), M est LA cible suivie de sa source (mots de la carte) et de l'écart :

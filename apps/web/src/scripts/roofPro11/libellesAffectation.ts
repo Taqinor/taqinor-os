@@ -17,23 +17,16 @@ export function affectationGroupKey(row: AffectationRow, mode: AffectationMode):
 }
 
 /** Libellé lisible d'un groupe, pour la légende. */
-export function affectationGroupLabel(row: AffectationRow, mode: AffectationMode, rangs?: ReadonlyMap<number, number>): string {
-  if (mode === 'chaine') return row.chaine == null ? 'Non affecté' : `Chaîne ${rangs?.get(row.chaine) ?? row.chaine}`;
+export function affectationGroupLabel(row: AffectationRow, mode: AffectationMode): string {
+  if (mode === 'chaine') return row.chaine == null ? 'Non affecté' : `Chaîne ${row.chaine}`;
   if (row.mppt == null) return 'Non affecté';
   return row.onduleur == null ? `MPPT ${row.mppt}` : `Onduleur ${row.onduleur} — MPPT ${row.mppt}`;
 }
 
-/** Lot 69 (ACAL1720) — l'AFFICHAGE numérote les chaînes à partir de 1 sans trou : le rang (1, 2, …) de chaque numéro stocké
- *  présent dans la table, dans l'ordre croissant (1, 3 → « Chaîne 1 », « Chaîne 2 »). Les identifiants stockés ne changent pas. */
-export function rangsDesChaines(rows: readonly AffectationRow[] | null | undefined): Map<number, number> {
-  const numeros = [...new Set((rows ?? []).map((r) => r?.chaine).filter((n): n is number => typeof n === 'number'))].sort((a, b) => a - b);
-  return new Map(numeros.map((n, i) => [n, i + 1]));
-}
-
 /** Libellé d'un module AFFECTÉ pour une phrase (« chaîne 2 »), `null` s'il ne l'est pas (rien d'inventé). */
-export function libelleModuleAffecte(row: AffectationRow, mode: AffectationMode, rangs?: ReadonlyMap<number, number>): string | null {
+export function libelleModuleAffecte(row: AffectationRow, mode: AffectationMode): string | null {
   if (affectationGroupKey(row, mode) == null) return null;
-  const l = affectationGroupLabel(row, mode, rangs);
+  const l = affectationGroupLabel(row, mode);
   return l.charAt(0).toLowerCase() + l.slice(1);
 }
 

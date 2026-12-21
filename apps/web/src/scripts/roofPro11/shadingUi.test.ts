@@ -965,7 +965,7 @@ describe('ACAL1947 — info-bulle d’un module d’un pan au libellé ≠ ident
     } as unknown as Ctx;
     const map = new Proxy({}, { get: () => () => undefined }) as never;
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
-    expect(ui.moduleShadeTooltip(0)).toContain('chaîne 2');
+    expect(ui.moduleShadeTooltip(0)).toContain('Chaîne 2');
   });
 
   // ACAL1641 — sans aucune obstruction saisie, la chaîne du module se dit quand même (pas de sortie précoce).
@@ -982,7 +982,7 @@ describe('ACAL1947 — info-bulle d’un module d’un pan au libellé ≠ ident
     const map = new Proxy({}, { get: () => () => undefined }) as never;
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
     const t = ui.moduleShadeTooltip(0);
-    expect(t).toContain('chaîne 2');
+    expect(t).toContain('Chaîne 2');
     expect(t).toContain('non renseigné');
     expect(t).not.toContain('Accès solaire'); // ACAL729 — sans source d'ombrage, aucun chiffre d'accès inventé
   });
@@ -1003,7 +1003,7 @@ describe('ACAL1947 — info-bulle d’un module d’un pan au libellé ≠ ident
     const map = new Proxy({}, { get: () => () => undefined }) as never;
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
     try {
-      expect(ui.moduleShadeTooltip(0)).toContain('chaîne 3');
+      expect(ui.moduleShadeTooltip(0)).toContain('Chaîne 3');
     } finally {
       registreAtelier.oublier();
     }
@@ -1028,8 +1028,8 @@ describe('ACAL1947 — info-bulle d’un module d’un pan au libellé ≠ ident
     const map = new Proxy({}, { get: () => () => undefined }) as never;
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
     try {
-      expect(ui.moduleShadeTooltip(0)).toContain('chaîne 1');
-      expect(ui.moduleShadeTooltip(1)).toContain('chaîne 2');
+      expect(ui.moduleShadeTooltip(0)).toContain('Chaîne 1');
+      expect(ui.moduleShadeTooltip(1)).toContain('Chaîne 2');
     } finally {
       registreAtelier.oublier();
     }

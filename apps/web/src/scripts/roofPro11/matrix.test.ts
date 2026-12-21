@@ -363,6 +363,18 @@ describe('ACAL1525 — puces séparées ; % du besoin « — » sans cible', () 
   });
 });
 
+describe('comparatif — la puissance se lit comme dans l’ERP (deux décimales au plus, sans zéro inutile)', () => {
+  it('une pose à 0,72 kWc par panneau : « 3,6 » et « 2,16 », jamais l’arrondi à une décimale', () => {
+    document.body.innerHTML = '<div id="rp9-compare-wrap" hidden><table><tbody id="rp9-compare"></tbody></table></div>';
+    const ctx = makeCtx();
+    matrice(ctx).paintComparison();
+    const lus = Array.from(document.querySelectorAll('#rp9-compare tr')).map((tr) => tr.querySelectorAll('td')[2]?.textContent);
+    const attendus = ctx.matrixResult!.rows.map((r) => r.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 }));
+    for (const l of lus) expect(attendus).toContain(l);
+    expect(lus.some((l) => /,\d\d$/.test(l ?? ''))).toBe(true);
+  });
+});
+
 describe('ACAL546 — comparatif sans montant (atelier ERP)', () => {
   it('rp9-compare-wrap avec data-sans-montant : cinq cellules par ligne, aucune ne dit MAD', () => {
     document.body.innerHTML =

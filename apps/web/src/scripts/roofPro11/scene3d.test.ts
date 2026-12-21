@@ -365,17 +365,6 @@ describe('CAL126 — la couleur vient de la table, jamais d’un calcul d’écr
     expect(mppt.get('PAN-B#1')).toEqual(lireCouleurServie(BLEU));
   });
 
-  it('lot 69 (ACAL1720) — chaînes stockées 1 et 3 : l’affichage dit « Chaîne 1 » et « Chaîne 2 », la couleur reste celle de la ligne', () => {
-    const { labelByModule, legend, colorByModule } = buildAffectationColoring([
-      { module: 'P#1', chaine: 1, mppt: 1, couleur_chaine: BLEU },
-      { module: 'P#2', chaine: 3, mppt: 2, couleur_chaine: ORANGE },
-    ], 'chaine');
-    expect(labelByModule.get('P#1')).toBe('chaîne 1');
-    expect(labelByModule.get('P#2')).toBe('chaîne 2');
-    expect(legend.map((e) => e.label)).toEqual(['Chaîne 1', 'Chaîne 2']);
-    expect(colorByModule.get('P#2')).toEqual(lireCouleurServie(ORANGE));
-  });
-
   it('une couleur servie illisible ou absente laisse le module gris', () => {
     expect(lireCouleurServie('rgb(300, 0, 0)')).toBeNull();
     expect(lireCouleurServie(null)).toBeNull();

@@ -106,7 +106,7 @@ import {
   unifiedShadeEntries,
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
-import { $, celluleEconomies, fmt, fmtKwc, fmtMad, renommerDt } from './dom';
+import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } from './dom';
 import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
 import { type Ctx } from './context';
@@ -194,7 +194,7 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
       // le meilleur rendement par panneau. ESTIMATION du navigateur, dite telle quelle.
       id: 'couvre-besoin',
       row: pick((r) => couvre(r) != null, (r) => -(couvre(r) as number) + r.annualKwh / r.placedCount / 1e7),
-      reason: (r) => { const n = couvre(r) as number; if (cible) return `${n} panneaux : la cible (${cible.origine}), à ${r.tiltDeg}°, ${r.layoutLabel}.`; return `${n} panneaux suffisent (estimation : ${Math.round((r.pctOfTarget * n) / r.placedCount)} % du besoin) à ${r.tiltDeg}°, ${r.layoutLabel}.`; },
+      reason: (r) => { const n = couvre(r) as number; if (cible) return `${n} ${n === 1 ? 'panneau' : 'panneaux'} : la cible (${cible.origine}), à ${r.tiltDeg}°, ${r.layoutLabel}.`; return `${n} ${n === 1 ? 'panneau suffit' : 'panneaux suffisent'} (estimation : ${Math.round((r.pctOfTarget * n) / r.placedCount)} % du besoin) à ${r.tiltDeg}°, ${r.layoutLabel}.`; },
     },
     {
       id: 'south-max',
@@ -205,12 +205,12 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
     {
       id: 'eastwest',
       row: pick((r) => r.family === 'eastwest', (r) => r.annualKwh),
-      reason: (r) => `Tente Est-Ouest à ${r.tiltDeg}° : ${r.fitCount} panneaux, la densité sans rangées espacées.`, // lot 69 (ACAL547) — la carte dit ce qui TIENT, et c'est ce que son clic pose
+      reason: (r) => `Tente Est-Ouest à ${r.tiltDeg}° : ${r.fitCount} ${r.fitCount === 1 ? 'panneau' : 'panneaux'}, la densité sans rangées espacées.`, // lot 69 (ACAL547) — la carte dit ce qui TIENT, et c'est ce que son clic pose
     },
     {
       id: 'aligned',
       row: pick((r) => r.azimuthAxis === 'aligned', (r) => r.annualKwh),
-      reason: (r) => `Rangées alignées sur les arêtes du toit (${Math.round(r.azimuthDeg)}°) : ${r.fitCount} panneaux.`,
+      reason: (r) => `Rangées alignées sur les arêtes du toit (${Math.round(r.azimuthDeg)}°) : ${r.fitCount} ${r.fitCount === 1 ? 'panneau' : 'panneaux'}.`,
     },
   ];
   const seen = new Set<string>();
@@ -679,7 +679,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       const cause = motif ? ` — ${motif.message}` : ' (toit ou obstacles)'; // ACAL549
       needNoteEl.textContent = ctx.devisMode
         ? `${surDevis(placed)} — ${phraseTiennent(placed, cibleServie())} en ${familyLabel}${cause}.`
-        : `${fmt(ctx.neededPanels)} nécessaires — ${fmt(placed)} tiennent en ${familyLabel}${cause}. On pose ${fmt(placed)}.`;
+        : `${fmt(ctx.neededPanels)} nécessaires — ${fmt(placed)} ${placed === 1 ? 'tient' : 'tiennent'} en ${familyLabel}${cause}. On pose ${fmt(placed)}.`;
     } else if (capacite > ctx.neededPanels) {
       needNoteEl.textContent = ctx.devisMode
         ? `${surDevis(placed)} — il reste de la place sur le toit, laissée libre.`
@@ -1561,7 +1561,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       tr.innerHTML =
         `<td>${r.label}${badge}</td>` +
         `<td class="num">${fmt(r.placedCount)}</td>` +
-        `<td class="num">${r.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</td>` +
+        `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
         `<td class="num">${fmt(Math.round(r.annualKwh))}</td>` +
         `<td class="num">${Math.round(r.pctOfTarget)} %</td>` +
         celluleEconomies(wrap, r.savingsLow, r.savingsHigh);

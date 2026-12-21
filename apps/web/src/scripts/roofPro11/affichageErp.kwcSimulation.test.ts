@@ -2,13 +2,14 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { couvertureServie, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
+import { couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import { createOptimizer } from './optimizer';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
 import { cePanEstLeSite, kwcDuSite } from './tailleConception';
+import { noteTailleAuto } from './tailleAuto';
 
 const fr = (n: number) => n.toLocaleString('fr-FR');
 const SIM_11_36 = { simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
@@ -214,5 +215,17 @@ describe('ACAL2034 — un seul chiffre pour la même ombre', () => {
     expect(phrase).toBe(attendu == null
       ? 'Ombrage du pan, perte : 6 % de la production annuelle (estimation de l’atelier).'
       : 'Ombrage du pan, perte : 4,7 % de la production annuelle (simulation).');
+  });
+});
+
+describe('accord au singulier à la source', () => {
+  it('un seul panneau tient : « seul 1 tient », jamais « seuls 1 tiennent »', () => {
+    expect(phraseTiennent(1, null)).toBe('seul 1 tient');
+    expect(phraseTiennent(4, null)).toBe('seuls 4 tiennent');
+  });
+  it('la note de taille auto à 1 panneau dit « 1 panneau … seul 1 tient »', () => {
+    const ctx = { neededPanels: 8, opts: { chiffrage: {}, hydrate: { devis: { origineCible: 'factures', cible: { panneaux: 8 } } } } } as never;
+    const note = noteTailleAuto(ctx, 1, null, 'X — seul 1 tient (toit).', 'X');
+    expect(note).toBe('Posé d’après la facture : 1 panneau sur 8 — seul 1 tient (toit) ; ajustez si besoin.');
   });
 });
