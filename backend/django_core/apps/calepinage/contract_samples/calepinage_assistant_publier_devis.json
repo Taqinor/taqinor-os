@@ -1,16 +1,22 @@
 {
   "endpoint": "POST /api/django/calepinage/calepinages/<int:pk>/publier-devis/",
-  "pourquoi": "Copilote vague 2 (B0, 19/11/2026, CALA7 + décision D-W2-Q1 = OUI_APRES_CONFIRMATION) — route MINCE réservée à l'assistant (action `calepinage.publier_devis`, risque outward, CONFIRMÉE ; carte null = générique) : sans devis lié actif elle GÉNÈRE le devis brouillon depuis la conception retenue ; devis lié BROUILLON ou ENVOYÉ → elle le RESYNCHRONISE (un devis envoyé se corrige en place, tracé « corrigé après envoi », D-QJR5-5 ; son statut ne change pas). Elle ne produit AUCUN PDF (règle #4) et n'écrit aucun statut. Corps : SEULEMENT `ancien_total_ttc` (null quand aucun devis n'est lié) et `nouveau_total_ttc`, recopiés de l'aperçu `calepinage_assistant_publier_apercu.json` : ce sont eux que la confirmation montre (« ancien total → nouveau total »), et le serveur refuse (409 `apercu_perime`) s'ils ne sont plus ceux qu'il recalcule — jamais une publication à des chiffres que l'utilisateur n'a pas vus. `confirmer_taille` (booléen, facultatif ; critique 22/11, D6 — ACAL922) : la réponse de l'utilisateur à la question `confirmation_taille` de l'aperçu, relayée telle quelle à `generer-devis` (sans elle, un lead sans facture ni taille rend le 409 `confirmation_taille`). `rattacher_devis` / `creer_autre_devis` (CFIN2, recette R2-22) : la réponse de l'utilisateur à la question `devis_existant` de l'aperçu (le lead a déjà un brouillon libre né avant ce calepinage), relayée telle quelle à `generer-devis` — jamais les deux à la fois (400 `rattacher_devis`) ; sans elle, la publication rend le 409 `devis_existant` (`exemple_409_devis_existant`, mot pour mot celui de `generer-devis`) et n'écrit rien ; un rattachement rend `geste` genere et `deduplique` true. Aucun autre champ (400) : ni TVA, ni remise, ni dérogation électrique, ni forçage — ils se règlent à l'écran. Garde `calepinage_gerer`. Refus propagés tels quels : devis figé (accepté, refusé, expiré, remplacé) → 409, verdict électrique bloquant → 409 (la dérogation est humaine, D-ACAL-9), approbation exigée non à jour → 400, et tous les refus de `generer-devis`. `geste` ∈ genere | resynchronise. `lien` = le devis. Montants en texte décimal ; aucun prix d'achat ni marge.",
+  "pourquoi": "Copilote vague 2 (B0, 19/11/2026, CALA7 + décision D-W2-Q1 = OUI_APRES_CONFIRMATION) — route MINCE réservée à l'assistant (action `calepinage.publier_devis`, risque outward, CONFIRMÉE ; carte null = générique) : sans devis lié actif elle GÉNÈRE le devis brouillon depuis la conception retenue ; devis lié BROUILLON → elle le RESYNCHRONISE ; devis lié ENVOYÉ → elle crée la version suivante (brouillon, rendue avec `version_creee` : référence, version remplacée, phrase), le devis envoyé ne change pas (lot 69, D-ACAL-73, fondateur 21/12/2026). Elle ne produit AUCUN PDF (règle #4) et n'écrit aucun statut. Corps : SEULEMENT `ancien_total_ttc` (null quand aucun devis n'est lié) et `nouveau_total_ttc`, recopiés de l'aperçu `calepinage_assistant_publier_apercu.json` : ce sont eux que la confirmation montre (« ancien total → nouveau total »), et le serveur refuse (409 `apercu_perime`) s'ils ne sont plus ceux qu'il recalcule — jamais une publication à des chiffres que l'utilisateur n'a pas vus. `confirmer_taille` (booléen, facultatif ; critique 22/11, D6 — ACAL922) : la réponse de l'utilisateur à la question `confirmation_taille` de l'aperçu, relayée telle quelle à `generer-devis` (sans elle, un lead sans facture ni taille rend le 409 `confirmation_taille`). `rattacher_devis` / `creer_autre_devis` (CFIN2, recette R2-22) : la réponse de l'utilisateur à la question `devis_existant` de l'aperçu (le lead a déjà un brouillon libre né avant ce calepinage), relayée telle quelle à `generer-devis` — jamais les deux à la fois (400 `rattacher_devis`) ; sans elle, la publication rend le 409 `devis_existant` (`exemple_409_devis_existant`, mot pour mot celui de `generer-devis`) et n'écrit rien ; un rattachement rend `geste` genere et `deduplique` true. Aucun autre champ (400) : ni TVA, ni remise, ni dérogation électrique, ni forçage — ils se règlent à l'écran. Garde `calepinage_gerer`. Refus propagés tels quels : devis figé (accepté, refusé, expiré, remplacé) → 409, verdict électrique bloquant → 409 (la dérogation est humaine, D-ACAL-9), approbation exigée non à jour → 400, et tous les refus de `generer-devis`. `geste` ∈ genere | resynchronise. `lien` = le devis. Montants en texte décimal ; aucun prix d'achat ni marge.",
   "corps_exemple": {"ancien_total_ttc": "84500.00", "nouveau_total_ttc": "86900.00"},
   "corps_confirmer_taille": {"nouveau_total_ttc": "168800.00", "confirmer_taille": true},
   "corps_rattacher_devis": {"nouveau_total_ttc": "116400.00", "rattacher_devis": 76},
   "corps_creer_autre_devis": {"nouveau_total_ttc": "61200.00", "creer_autre_devis": true},
   "exemple": {
     "geste": "resynchronise",
-    "devis": 45,
-    "reference": "DEV-202611-0045",
-    "statut": "envoye",
-    "corrige_apres_envoi": true,
+    "devis": 52,
+    "reference": "DEV-202611-0052",
+    "statut": "brouillon",
+    "version_creee": {
+      "id": 52,
+      "reference": "DEV-202611-0052",
+      "version": 2,
+      "remplace": {"id": 45, "reference": "DEV-202611-0045"},
+      "message": "Ce devis avait déjà été envoyé : la version 2 (DEV-202611-0052) a été créée et porte la mise à jour ; le devis envoyé DEV-202611-0045 ne change pas."
+    },
     "deduplique": false,
     "inchange": false,
     "ancien_total_ttc": "84500.00",
@@ -18,14 +24,14 @@
     "avertissements": [],
     "marques_manquantes": [],
     "electrique": {"verdict": "conforme", "manquantes": []},
-    "lien": "/ventes/devis?devis=45"
+    "lien": "/ventes/devis?devis=52"
   },
   "exemple_genere": {
     "geste": "genere",
     "devis": 461,
     "reference": "DEV-202611-0461",
     "statut": "brouillon",
-    "corrige_apres_envoi": false,
+    "version_creee": null,
     "deduplique": false,
     "inchange": false,
     "ancien_total_ttc": null,

@@ -205,12 +205,14 @@ PUBLIER_APERCU = AgentAction(
     description=(
         "Sert à : savoir, SANS rien écrire, ce que changerait la publication "
         "de la conception au devis : génération du brouillon ou "
-        "resynchronisation du devis lié (même ENVOYÉ), ancien et nouveau "
+        "resynchronisation du devis lié (devis ENVOYÉ : version suivante créée), ancien et nouveau "
         "total TTC, kWc avant / après. Ne pas utiliser pour : publier (c'est "
         "calepinage.publier_devis, qui exige les deux totaux lus ici). "
         "Exemple : « mets le devis à jour avec le calepinage 12 » → id=12, "
         "puis propose calepinage.publier_devis avec ces totaux. Résultat : "
-        "geste, devis lié, corrige_apres_envoi, ancien_total_ttc, "
+        "geste, devis lié, version_creee (null, ou {version, remplace, message} : "
+        "le devis est envoyé, la publication créera cette version et le devis envoyé ne "
+        "changera pas — lis message), ancien_total_ttc, "
         "nouveau_total_ttc, a_faire (publier | rien), confirmation_taille "
         "(null, ou {detail, refus} : le lead n'a ni facture ni taille souhaitée "
         "— lis detail à l'utilisateur, mot pour mot). Un devis figé ou un "
@@ -235,13 +237,14 @@ MONTANT = {'type': 'string', 'pattern': r'^\d+\.\d{2}$'}
 
 PUBLIER_DEVIS = AgentAction(
     key='calepinage.publier_devis',
-    label=('Mettre le devis à jour depuis la conception — un devis déjà envoyé au '
-           'client est corrigé en place (ancien → nouveau total TTC)'),
+    label=('Mettre le devis à jour depuis la conception — sur un devis déjà envoyé au '
+           'client, une version 2 est créée (ancien → nouveau total TTC)'),
     description=(
         "Sert à : publier la conception du calepinage au devis — générer le "
         "devis BROUILLON s'il n'y en a pas, sinon resynchroniser le devis lié, "
-        "y compris un devis déjà ENVOYÉ (corrigé en place, tracé « corrigé "
-        "après envoi »). Aucun PDF, aucun statut, aucune TVA ni remise. Ne pas "
+        "ou, devis déjà ENVOYÉ, créer sa version suivante (brouillon, rendue "
+        "dans version_creee avec sa référence ; le devis envoyé ne change pas). "
+        "Aucun PDF, aucun statut, aucune TVA ni remise. Ne pas "
         "utiliser pour : un devis accepté, refusé ou expiré (refusé : il se "
         "révise), ni lever un verdict électrique bloquant (dérogation humaine "
         "à l'écran). Exemple : après calepinage.publier_apercu (ancien "

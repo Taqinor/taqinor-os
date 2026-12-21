@@ -1097,6 +1097,67 @@ class PublierDevisTest(BaseAssistantCalepinage):
         self.assertEqual(reponse.data['code'], 'apercu_perime')
         self.assertIn('87', reponse.data['detail'])
 
+    def _v2_creee(self):
+        """Lot 69 (D-ACAL-73) — le devis lié ENVOYÉ et la version 2 que la mise à jour crée."""
+        from apps.ventes.models import Devis
+
+        v1 = self._lier('envoye')
+        v2 = Devis.objects.create(company=self.company, lead=self.lead, client=self.client_a,
+                                  reference='DEV-CALA7-v2')
+        creee = {'id': v2.pk, 'reference': v2.reference, 'version': 2,
+                 'remplace': {'id': v1.pk, 'reference': v1.reference},
+                 'message': f'Ce devis avait déjà été envoyé : la version 2 ({v2.reference}) a été créée.'}
+        return v1, v2, creee
+
+    def test_lot69_devis_envoye_publier_rend_la_version_2(self):
+        """Lot 69 — devis lié ENVOYÉ : la publication rend la version créée (celle que le calepinage
+        porte désormais) et sa ``version_creee`` ; plus jamais ``corrige_apres_envoi``."""
+        from unittest import mock
+
+        from apps.calepinage.services import assistant as service
+        from apps.calepinage.services import devis as service_devis
+
+        v1, v2, creee = self._v2_creee()
+
+        def resynchroniser(calepinage, user=None):
+            calepinage.devis_id = v2.pk  # ce que fait le pont devis quand il crée la version 2
+            return {'inchange': False, 'version_creee': creee, 'avertissements': []}
+
+        with mock.patch.object(service_devis, 'resynchroniser_devis', side_effect=resynchroniser):
+            geste, devis, details = service._publier(Calepinage.objects.get(pk=self.cal.pk), self.user)
+        self.assertEqual((geste, devis.pk, details['version_creee']), ('resynchronise', v2.pk, creee))
+        with mock.patch.object(service, '_refuser_avant_publication', return_value=v1), \
+                mock.patch.object(service, '_publier', return_value=(geste, devis, details)), \
+                mock.patch.object(service, '_total_ttc',
+                                  side_effect=[service._montant('84500.00'), service._montant('86900.00')]), \
+                mock.patch.object(service_devis, '_poser_affiche'):
+            reponse = service.publier(self.cal, user=self.user, ancien_vu='84500.00',
+                                      nouveau_vu='86900.00', devis_vu=v1.pk)
+        self.assertEqual(set(reponse), set(echantillon('calepinage_assistant_publier_devis.json')))
+        self.assertEqual((reponse['devis'], reponse['reference'], reponse['version_creee']),
+                         (v2.pk, 'DEV-CALA7-v2', creee))
+        self.assertNotIn('corrige_apres_envoi', reponse)
+
+    def test_lot69_devis_envoye_l_apercu_annonce_la_version_2(self):
+        """Lot 69 — l'aperçu d'un devis lié ENVOYÉ annonce la version 2 et nomme le devis envoyé
+        qu'elle remplace (la référence de la version 2 n'existe qu'à la publication)."""
+        from unittest import mock
+
+        from apps.calepinage.services import assistant as service
+
+        v1, v2, creee = self._v2_creee()
+        details = {'inchange': False, 'version_creee': creee, 'deduplique': False, 'avertissements': [],
+                   'marques_manquantes': [], 'electrique': {}}
+        with mock.patch.object(service, '_refuser_avant_publication', return_value=v1), \
+                mock.patch.object(service, '_publier', return_value=('resynchronise', v2, details)):
+            apercu = service.apercu_publication(self.cal, user=self.user)
+        self.assertEqual(sorted(apercu), sorted(echantillon('calepinage_assistant_publier_apercu.json')))
+        self.assertEqual(apercu['version_creee'], {
+            'version': 2, 'remplace': {'id': v1.pk, 'reference': 'DEV-CALA7-envoye'},
+            'message': 'Ce devis a déjà été envoyé : la publication créera la version 2, '
+                       'le devis envoyé DEV-CALA7-envoye ne change pas.'})
+        self.assertEqual(apercu['devis']['reference'], 'DEV-CALA7-envoye')
+
     def test_lead_sans_facture_apercu_annonce_puis_publication_confirmee(self):
         """Critique 22/11 (D6, ACAL922) — lead sans facture ni taille : l'aperçu
         rend 200 avec la question (plus de 409) ; publier sans la confirmation
