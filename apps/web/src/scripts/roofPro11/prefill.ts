@@ -336,6 +336,22 @@ export function serializeSolarAccess(
   return { values, method: { ...raw.method }, assumptions, computedAt, ...(bandes?.some(Boolean) ? { bandes } : {}) };
 }
 
+/** Lot 69 (ombrage-perime) — une géométrie réémise VERBATIM (pan non actif, pan actif pas re-pavé, ACAL28) ne garde sa
+ *  table d'accès que si elle compte une valeur par panneau POSÉ (`panels`) : une table d'une autre pose (12 panneaux,
+ *  2 valeurs) n'est jamais réécrite, le pan part sans table (« ombrage à calculer », dit par le serveur). Des bandes
+ *  décalées tombent seules. Le document ne porte aucune signature de pose : à longueur égale, rien ne se voit ici. */
+function garderAccesAligne(g: SerializedZoneGeometry): void {
+  const acces = g.solarAccess as { values?: unknown; bandes?: unknown } | undefined;
+  // Sans `panels` (document ancien), la table est gardée telle quelle — la même règle que le serveur.
+  if (!acces || !Array.isArray(g.panels)) return;
+  const n = g.panels.length;
+  if (!Array.isArray(acces.values) || acces.values.length !== n) {
+    delete g.solarAccess;
+    return;
+  }
+  if (Array.isArray(acces.bandes) && acces.bandes.length !== n) delete acces.bandes;
+}
+
 /** CAL248 — relit l'accès solaire d'une géométrie de zone sérialisée. Absent, mal formé
  *  ou décalé ⇒ `null` : un document sans accès solaire se relit SANS erreur, et aucune
  *  valeur n'est reconstituée. */
@@ -999,6 +1015,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     // active sortait une géométrie, et un « Enregistrer » sans geste perdait les autres pans.
     if (!isActive && a.geometrieEnregistree) {
       zone.geometry = JSON.parse(JSON.stringify(a.geometrieEnregistree)) as SerializedZoneGeometry;
+      garderAccesAligne(zone.geometry); // lot 69 — jamais la table d'une autre pose
       const sources = { signatureOmbrage: meta?.signatureOmbrageParZone?.[a.id] ?? meta?.signatureOmbrage }; // lot 65 — celles de CE pan
       garderTableRelue(zone.geometry, sources.signatureOmbrage); // ACAL459 — gardée seulement si les sources n'ont pas bougé
       garderVueCielRelue(zone.geometry, sources); // ACAL460
@@ -1098,6 +1115,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
       // ACAL28 — pan actif pas (encore) re-pavé (aucun plan calculé), ou pose masquée par l'étape Toit (grille pleine,
       // 0 dessiné, ACAL1945) : sa géométrie enregistrée, jamais rien. Une grille calculée VIDE n'arrive plus ici (R74-D2).
       zone.geometry = JSON.parse(JSON.stringify(a.geometrieEnregistree)) as SerializedZoneGeometry;
+      garderAccesAligne(zone.geometry); // lot 69 — idem pan non actif
       garderTableRelue(zone.geometry, meta?.signatureOmbrage); // ACAL459 — idem : seulement si les sources n'ont pas bougé
       garderVueCielRelue(zone.geometry, meta); // ACAL460
     }
