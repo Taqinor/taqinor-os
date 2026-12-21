@@ -1,6 +1,6 @@
 import { lazy, useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
-import { ecouterResultat } from './simulationFraiche'
+import { ecouterResultat } from './resultatPartage' // ACAL1353 — sans le moteur du toit
 import {
   attendreRelecture, perimerLecturePret, rangDeLecture, useRelanceRelecture,
 } from '../commun/lecturePretAEnvoyer'

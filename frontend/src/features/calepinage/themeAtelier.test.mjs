@@ -2038,3 +2038,22 @@ test('Lot 69 : téléphone, « Site non localisé » borné à deux lignes, past
   assert.equal(barre['flex-wrap'], 'wrap')
   assert.equal(barre.overflow, 'visible')
 })
+
+// ACAL1807 — fenêtre courte (390 × 664) : la puce du soleil ne garde que son pictogramme de 44 × 44 (libellé lu par aria-label) ;
+// lecteur et légende sont repliés d'emblée par le placement (voir BandeauxCoque.test.jsx). Mutant : retirer le bloc de fin de feuille.
+test('ACAL1807 : fenêtre courte, la puce du soleil est un pictogramme de 44 px qui ne couvre qu’un coin de la carte', () => {
+  const entete = '@media all and (max-width: 639px) and (max-height: 700px)'
+  const fin = reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'), entete)
+  const puce = Object.assign({}, ...fin.filter((r) => r.sel === ".cal-coque[data-pl-puce='posee'] .cal-carte-soleil > .cal-soleil-puce").map((r) => declarations(r.corps)))
+  assert.deepEqual([puce.width, puce.padding], ['44px', '0'])
+  const libelle = Object.assign({}, ...fin.filter((r) => r.sel === ".cal-coque[data-pl-puce='posee'] .cal-carte-soleil > .cal-soleil-puce > span").map((r) => declarations(r.corps)))
+  assert.deepEqual([libelle.width, libelle.height, libelle.overflow], ['1px', '1px', 'hidden'])
+})
+
+// ACAL1286 — 1 440 × 900, étape Panneaux : 8 tailles de texte pour un plafond de 7. Les maquettes v2 portent 12, 13, 14, 15, 16, 20
+// et 24 px ; seule la mention « Jeu de réglages » (#rp9-jeu-reglages) était à 11 px : elle prend les 12 px de la ligne d'état.
+test('ACAL1286 : la mention du jeu de réglages est à 12 px (la taille de la ligne d’état), plus à 11 px', () => {
+  const coque = feuille('calepinage/50-coque-atelier.css')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-jeu-reglages')['font-size'], '0.75rem')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-status')['font-size'], '0.75rem')
+})
