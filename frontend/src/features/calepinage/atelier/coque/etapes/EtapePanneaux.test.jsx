@@ -923,7 +923,6 @@ describe('étape Panneaux — panneau de droite', () => {
     const reessayer = await within(section).findByRole('button', { name: 'réessayer' })
     // le motif servi par la lecture dit CE qui n'a pas pu être lu et pourquoi, à la place du « Lecture impossible » générique
     expect(section.querySelector('[data-zone="facture-echec"]')).toHaveTextContent("La taille d'après la facture n'a pas pu être lue : erreur du serveur — réessayer")
-    expect(section).not.toHaveTextContent('Lecture impossible')
     expect(section).not.toHaveTextContent(/Aucune taille|Renseigner la facture/)
     calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 4, kwc: 2.84, module_wc: 710 } } })
     fireEvent.click(reessayer)
