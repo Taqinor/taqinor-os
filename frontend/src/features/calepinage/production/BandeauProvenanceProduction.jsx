@@ -299,9 +299,10 @@ function EcartDevis({ ecart, borneHaute = null }) {
       {'Devis : '}
       {formatNumber(ecart.production_devis_kwh, { decimals: 0 })}
       {' kWh/an (production imprimée au client)'}
-      {pct !== null && pct !== undefined && (
-        <>{' — écart '}{formatEcartPct(pct)}{borneHaute ? ` (${borneHaute})` : ''}</>
-      )}
+      {/* ACAL2150 — un écart arrondi à 0,0 % n'est pas un écart (le serveur n'y joint aucune mention) : « identique ». */}
+      {pct !== null && pct !== undefined && (ecartEstNul(pct)
+        ? <>{' — identique à l’étude technique'}{borneHaute ? ` (${borneHaute})` : ''}</>
+        : <>{' — écart '}{formatEcartPct(pct)}{borneHaute ? ` (${borneHaute})` : ''}</>)}
     </span>
   )
 }
