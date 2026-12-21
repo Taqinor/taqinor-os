@@ -22,18 +22,22 @@ Le stockage MinIO est remplacé par un double : aucun test ne sort.
 Run :
     python manage.py test apps.calepinage.tests.test_photos_site -v2
 """
+import csv
 import datetime
+import io
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from django.contrib.contenttypes.models import ContentType
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.calepinage.models import Calepinage, PhotoSite
+from apps.calepinage.models import Calepinage, PhotoSite, ReleveTerrain
 from apps.calepinage.selectors import photos_site
 from apps.calepinage.services.photos import (
     PhotoRefusee,
@@ -485,3 +489,68 @@ class CalageEndpointTest(BasePhoto):
         reponse = self._api(voisin).patch(
             self.url, {'calage': {'coins': COINS}}, format='json')
         self.assertEqual(reponse.status_code, 404)
+
+
+class ListeDesDoublesTest(BasePhoto):
+    """La commande de lecture des photos et relevés rangés en double : elle MONTRE, elle ne retire rien."""
+
+    def _photo(self, minutes, genre='drone', octets=PNG, calepinage=None):
+        photo = ajouter_photo_site(calepinage or self.calepinage, _fichier(octets), genre=genre,
+                                   prise_le=HIER, user=self.user)
+        PhotoSite.objects.filter(pk=photo.pk).update(created_at=self.t0 + datetime.timedelta(minutes=minutes))
+        return photo.pk
+
+    def _releve(self, minutes, notes='Toit sud'):
+        releve = ReleveTerrain.objects.create(
+            company=self.company, calepinage=self.calepinage, releve_le=HIER, notes=notes,
+            chaines=[{'nom': 'Longueur', 'cotes': [{'nom': 'Longueur', 'valeur': 12.4}]}])
+        ReleveTerrain.objects.filter(pk=releve.pk).update(created_at=self.t0 + datetime.timedelta(minutes=minutes))
+        return releve.pk
+
+    def _lister(self, company=None):
+        sortie = io.StringIO()
+        call_command('lister_photos_releves_en_double', '--company-id', str((company or self.company).pk),
+                     stdout=sortie)
+        lignes = sortie.getvalue().strip().splitlines()
+        return list(csv.DictReader(lignes[:-1])), lignes[-1]
+
+    def setUp(self):
+        super().setUp()
+        self.t0 = timezone.now() - datetime.timedelta(days=2)
+
+    def test_photos_et_releves_en_double_listes_sans_rien_ecrire(self):
+        premiere = self._photo(0)
+        double = self._photo(5)  # même genre, même taille, 5 minutes après : renvoi du téléphone
+        self._photo(50)  # 45 minutes après la précédente : une autre prise
+        self._photo(6, genre='sol')  # autre genre
+        self._photo(7, octets=PNG + b'\x00')  # autre taille
+        r1 = self._releve(0)
+        r2 = self._releve(10)
+        self._releve(12, notes='Toit nord')  # contenu différent
+        avant = (PhotoSite.objects.count(), Attachment.objects.count(), ReleveTerrain.objects.count())
+
+        lignes, total = self._lister()
+
+        self.assertEqual([(li['sorte'], li['premier_id'], li['double_id']) for li in lignes],
+                         [('photo', str(premiere), str(double)), ('releve', str(r1), str(r2))])
+        self.assertEqual(lignes[0]['calepinage'], str(self.calepinage.pk))
+        self.assertEqual(lignes[0]['taille_octets'], str(len(PNG)))
+        self.assertEqual(lignes[0]['ecart_secondes'], '300')
+        self.assertEqual(lignes[1]['ecart_secondes'], '600')
+        self.assertEqual(total, 'total : 1 photo(s) en double, 1 relevé(s) en double, 1 calepinage(s) touché(s)')
+        self.assertEqual(avant, (PhotoSite.objects.count(), Attachment.objects.count(),
+                                 ReleveTerrain.objects.count()))
+
+    def test_une_autre_societe_ne_voit_rien_et_la_sortie_ne_porte_aucun_nom(self):
+        self._photo(0)
+        self._photo(1)
+        lignes, total = self._lister(company=self.autre)
+        self.assertEqual(lignes, [])
+        self.assertEqual(total, 'total : 0 photo(s) en double, 0 relevé(s) en double, 0 calepinage(s) touché(s)')
+        sortie = io.StringIO()
+        call_command('lister_photos_releves_en_double', '--company-id', str(self.company.pk), stdout=sortie)
+        self.assertNotIn('Toit Anfa', sortie.getvalue())
+
+    def test_la_societe_est_obligatoire(self):
+        with self.assertRaises(CommandError):
+            call_command('lister_photos_releves_en_double', stdout=io.StringIO())
