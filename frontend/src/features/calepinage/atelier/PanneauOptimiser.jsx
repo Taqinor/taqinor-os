@@ -7,6 +7,7 @@ import { formatDateTime, formatNumber } from '../../../lib/format'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import { refusDepuisErreur, refusDepuisJob } from '../production/suiviSimulation'
 import useSuiviJob from '../production/useSuiviJob'
+import { useModeExpert } from './modeExpert'
 import { demandeMoteur, motifChampVide, motifRefus, repereDeLaDemande } from '../ModeTerrain.helpers'
 import { contourTraceM, documentSurfacePose, KIND_SOL, remplacerSurface, saisieDepuisSurface } from '../surfacePose'
 
@@ -152,6 +153,7 @@ function ceQuiManque(saisie, contourM) {
 }
 
 export default function PanneauOptimiser({ calepinageId, builderApi = null, lectureSeule = false }) {
+  const [expert] = useModeExpert()
   const peutGerer = useHasPermission('calepinage_gerer')
   // Même lecture du détail que les autres panneaux de l'atelier (`useResource`, cf. EtapeSchema, PanneauEconomie).
   const { data: detail, loading: lectureEnCours, error: lectureEchouee, refetch: relire } = useResource(
@@ -279,6 +281,9 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
       setMessage(`L’optimum n’est pas appliqué : ${nom} n’est pas un champ au sol. Reportez l’inclinaison et l’azimut dans l’onglet de cette surface.`)
       return
     }
+    // Le mode Guidé ne montre pas l'onglet Terrain : on dit d'abord de choisir « Expert » (boutons « Guidé | Expert » de la barre, ou menu « Plus »).
+    const ouvrirTerrain = expert ? 'ouvrez l’étape Toit, onglet Terrain'
+      : 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ouvrez l’étape Toit, onglet Terrain'
     const saisie = { ...saisieDepuisSurface(surface) }
     if (point.inclinaison_deg !== undefined) saisie.tiltDeg = String(point.inclinaison_deg)
     if (point.azimut_deg !== undefined) saisie.rowAzimuthDeg = String(point.azimut_deg)
@@ -288,8 +293,8 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
       // Lot 67 (e2-F1) — dire en clair CE qui manque et OÙ le saisir.
       const manque = ceQuiManque(saisie, contourM)
       setMessage(manque
-        ? `L’optimum n’est pas appliqué : pour ${nom}, il manque ${manque}. Renseignez ces champs : activez le bouton « Expert » du sélecteur « Mode » en haut de l’écran (le mode Guidé ne montre pas l’onglet Terrain), puis ouvrez l’étape Toit, onglet Terrain.`
-        : `L’optimum n’est pas appliqué : les valeurs saisies pour ${nom} (« Largeur du terrain (m) », « Profondeur du terrain (m) », « Module — grand côté (m) », « Module — petit côté (m) », « Module — puissance (Wc) ») ne sont pas lisibles. Corrigez-les : activez le bouton « Expert » du sélecteur « Mode » en haut de l’écran (le mode Guidé ne montre pas l’onglet Terrain), puis ouvrez l’étape Toit, onglet Terrain.`)
+        ? `L’optimum n’est pas appliqué : pour ${nom}, il manque ${manque}. Renseignez ces champs : ${ouvrirTerrain}.`
+        : `L’optimum n’est pas appliqué : les valeurs saisies pour ${nom} (« Largeur du terrain (m) », « Profondeur du terrain (m) », « Module — grand côté (m) », « Module — petit côté (m) », « Module — puissance (Wc) ») ne sont pas lisibles. Corrigez-les : ${ouvrirTerrain}.`)
       return
     }
     const lat = latitudeLisible(builderApi.serializeLayout()?.pin?.lat, detail?.contexte_geographique?.pin?.lat)
