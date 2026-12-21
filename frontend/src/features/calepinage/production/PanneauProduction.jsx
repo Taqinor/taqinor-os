@@ -228,7 +228,9 @@ export function BoutonCalculer({
   // Lot 24 / O-7 — la simulation partie seule par le chemin du moteur n'a pas de job : le SERVEUR la dit en cours
   // (`serveurEnCours`) ; le bouton le dit aussi et ne relance rien (un second calcul).
   const { job } = suiviJob
-  const enCours = suiviJob.enCours || serveurEnCours
+  // Un calcul dont l'avancement ne bouge plus depuis 3 minutes n'est plus présenté comme en cours : le bouton se rend.
+  const stagne = suiviJob.enCours && suiviJob.stagne
+  const enCours = !stagne && (suiviJob.enCours || serveurEnCours)
 
   // ACAL1650 — les lignes du refus sont publiées : la liste et le rail disent le MÊME compte que lui.
   const lignesRefus = refus?.manquants
@@ -351,6 +353,15 @@ export function BoutonCalculer({
       {serveurEnCours && !suiviJob.enCours && (
         <p className="text-xs text-muted-foreground" role="status" data-testid="calx48-simulation-en-cours">
           {relectureArretee ? PHRASE_SIMULATION_NON_SUIVIE : PHRASE_SIMULATION_EN_COURS}
+        </p>
+      )}
+      {stagne && (
+        <p className="text-sm text-destructive" role="alert" data-testid="cal-calcul-stagne">
+          Le calcul n’avance plus depuis 3 minutes.{' '}
+          <button type="button" onClick={() => lancer(true)} disabled={rangement || !calepinageId}
+            className="inline-flex min-h-11 items-center font-semibold underline" data-testid="cal-calcul-stagne-relancer">
+            Relancer
+          </button>
         </p>
       )}
       {enCours && job?.job_id && (
