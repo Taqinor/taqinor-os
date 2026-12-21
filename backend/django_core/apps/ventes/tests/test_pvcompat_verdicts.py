@@ -278,7 +278,7 @@ class SeveriteDuNoyauTest(SimpleTestCase):
                         'le noyau doit prononcer un verdict de courant')
         joint = ' '.join(verdicts['alertes_courant'])
         self.assertIn('MPPT', joint)
-        self.assertIn('ÉCRÊTAGE', joint)
+        self.assertIn('écrêtage permanent', joint)
         self.assertEqual(verdicts['bloquants'], [])
 
     def test_isc_hors_borne_publiee_est_un_bloquant(self):
@@ -1452,7 +1452,7 @@ COURANT_DE_LA_POSE = ("le courant de fonctionnement des panneaux (17,6 A) dépas
 
 class UnSeulCompteDePanneauxTest(SimpleTestCase):
     """R47-3 / R48-1 (D-ACAL-278) — 15 panneaux posés, et l'encart du devis disait « 16 panneaux en
-    1 chaîne de 16 … ÉCRÊTAGE permanent » : le couple y était jugé sur un câblage SUPPOSÉ. Le devis né
+    1 chaîne de 16 … écrêtage permanent » : le couple y était jugé sur un câblage SUPPOSÉ. Le devis né
     d'une pose ne dit que le compte de la pose, et ce que SES chaînes disent du couple."""
 
     def _composer(self, pose_cablee):

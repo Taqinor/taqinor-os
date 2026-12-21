@@ -156,8 +156,8 @@
   ],
   "conformite": {
    "alertes": [
-    "entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — ÉCRÊTAGE permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
-    "entrée MPPT 2 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — ÉCRÊTAGE permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
+    "entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
+    "entrée MPPT 2 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
     "quantités de fixation non sourcées : renseignez la règle de bordereau de votre système de pose"
    ],
    "bloquants": [],
@@ -209,8 +209,8 @@
    "RÈGLE EXAMINÉE, SANS OBJET — fusibles de chaîne NON exigés : 2 chaîne(s) en parallèle au maximum, le seuil est de 3 (IEC 62548 §7.3.3)",
    "RÈGLE EXAMINÉE, SANS OBJET — prise de terre non fournie par défaut (réputée déjà en place chez le client) — continuité de terre existante à vérifier, ≤ 100 Ω (NF C 15-100 §542) ; piquet et barrette de coupure en service en sus si absente",
    "bordereau : 11 ligne(s) de fournitures et quantités",
-   "ALERTE — entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — ÉCRÊTAGE permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
-   "ALERTE — entrée MPPT 2 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — ÉCRÊTAGE permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges"
+   "ALERTE — entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",
+   "ALERTE — entrée MPPT 2 : 2 chaînes en parallèle → Imp cumulé 34,0 A > courant d'entrée admissible 30,0 A (Isc cumulé 36,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges"
   ],
   "parametres": {
    "ac_m": 15.0,

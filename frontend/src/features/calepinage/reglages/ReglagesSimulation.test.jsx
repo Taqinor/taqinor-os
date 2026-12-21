@@ -863,6 +863,17 @@ describe('ACAL405 — Démarrage rapide', () => {
     }
   })
 
+  it('une réponse de lecture SANS `data` ne laisse pas le squelette : phrase claire et « Réessayer »', async () => {
+    mocks.profilDepart.mockResolvedValueOnce({})
+    servirReglages({})
+    await rendrePage()
+    expect(await screen.findByTestId('acal405-echec-lecture')).toHaveTextContent('n’ont pas pu être lus')
+    expect(screen.queryAllByTestId('acal405-ligne-en-lecture')).toHaveLength(0)
+    mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+    fireEvent.click(screen.getByTestId('acal405-reessayer'))
+    expect(await screen.findByTestId(`acal405-etat-${CLE}`)).toBeInTheDocument()
+  })
+
   it('sans `etat` servi, une clé saisie se lit « déjà saisie » sur les réglages', async () => {
     mocks.profilDepart.mockResolvedValue({ data: profilA(undefined) })
     servirReglages({ [CLE]: { valeur: 0.07, source: 'texte', reference: 'saisie' } })

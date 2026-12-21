@@ -118,7 +118,7 @@ class Contrats(SimpleTestCase):
 def _phrases_ecretage(noeud):
     """Toutes les phrases de l'exemple qui portent l'écrêtage permanent."""
     if isinstance(noeud, str):
-        if 'ÉCRÊTAGE permanent' in noeud:
+        if 'écrêtage permanent' in noeud:
             yield noeud
     elif isinstance(noeud, dict):
         for valeur in noeud.values():
@@ -146,7 +146,7 @@ class ExempleEtudeHoraireEcretage(SimpleTestCase):
             module=module, onduleur=onduleur,
             groupes=(GroupePan('Toiture', 7, 180.0, 15.0),),
             phases=3, longueur_chaine_forcee=7))
-        servies = [a for a in res.alertes if 'ÉCRÊTAGE permanent' in a]
+        servies = [a for a in res.alertes if 'écrêtage permanent' in a]
         self.assertEqual(len(servies), 1, res.alertes)
         # La phrase servie, de « entrée MPPT » à la fin : celle de l'exemple.
         servie = servies[0][servies[0].index('entrée MPPT'):]

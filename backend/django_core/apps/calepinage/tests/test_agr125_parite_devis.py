@@ -189,6 +189,10 @@ class PariteVolumesDevisCalepinageTest(TestCase):
                                    'volume_reservoir_m3': 30, 'besoin_m3_jour': 40,
                                    'heures_demande_h': 2})['comparaison_reservoir']['direct']
         self.assertIn('aucune variante du champ n’est retenue', direct['motif_bilan'])
+        # Lot 69 — la carte « Avec le réservoir » absente dit aussi la cause, pas seulement « heures de soleil … ».
+        motif_carte = reservoir['comparaison_reservoir']['motif']
+        self.assertIn('heures de soleil équivalent non calculées — ', motif_carte)
+        self.assertIn(reservoir['motif_volumes'], motif_carte)
 
     def test_corps_hors_schema_refuse_400(self):
         """api-fuzz : un choix texte qui n'est pas une chaîne (``0``) est un

@@ -265,6 +265,11 @@ def _bilans_reservoir(corps, besoin_jour_mois, pvgis, profils, reservoir, motif_
             option = (comparaison or {}).get(cle)
             if isinstance(option, dict) and option.get('motif_bilan') == 'production non calculée':
                 option['motif_bilan'] = bilan_reservoir['motif']
+    # Lot 69 — la carte « Avec le réservoir » absente disait le motif sans la cause : on la joint, comme le direct.
+    sans_heures = 'heures de soleil équivalent non calculées'
+    if motif_volumes and isinstance(comparaison, dict) and sans_heures in (comparaison.get('motif') or ''):
+        comparaison['motif'] = comparaison['motif'].replace(
+            sans_heures, sans_heures + ' — ' + motif_volumes)
     return bilan_reservoir, comparaison
 
 

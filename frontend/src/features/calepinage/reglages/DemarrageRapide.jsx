@@ -244,7 +244,12 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
   useEffect(() => {
     let annule = false
     Promise.resolve(calepinageApi.parametres.profilDepart())
-      .then((res) => { if (!annule) { setProfil(res?.data ?? null); setEchecLecture(false) } })
+      .then((res) => {
+        if (annule) return
+        // Une réponse SANS `data` n'est pas un profil : la lecture se termine quand même (échec + « Réessayer »).
+        if (res?.data && typeof res.data === 'object') { setProfil(res.data); setEchecLecture(false) }
+        else setEchecLecture(true)
+      })
       .catch(() => { if (!annule) setEchecLecture(true) })
     return () => { annule = true }
   }, [lecture])
