@@ -1729,6 +1729,8 @@ def _affectation_imposee_enregistree(donnees):
     """CAL234 — l'affectation MANUELLE enregistrée (si elle existe) écrase l'automatique et est
     marquée comme telle dans la table CAL125. Illisible, elle ne fait pas tomber le résultat :
     la table repart de l'automatique (et l'évaluation, elle, NOMME le refus)."""
+    from .chaines import AffectationInvalide, normaliser_affectation_imposee
+
     try:
         return normaliser_affectation_imposee(donnees.get('affectation_manuelle'))
     except AffectationInvalide:
@@ -1763,10 +1765,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     étapes tournent : une donnée qui fait lever la publication complète fait
     lever ce chemin aussi.
     """
-    from .chaines import (
-        AffectationInvalide, bloc_electrique, bloc_pose,
-        normaliser_affectation_imposee,
-    )
+    from .chaines import bloc_electrique, bloc_pose
     from .simulation import empreinte_et_parties, empreinte_simulation
     from .tensions_chaines import conception_cablee
 
