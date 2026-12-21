@@ -6,7 +6,7 @@ import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
 import { supplementsParArete } from '../../lib/roofSetbackEdge';
 import type { LngLat } from '../../lib/roof';
-import { causeDuPanVide, contourPanENU, mesurerPanVide, motifMontre, noterMotifPanVide, retraitApplique } from './motifPanVide';
+import { causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifMontre, noterMotifPanVide, retraitApplique } from './motifPanVide';
 
 export const STATUT_PAN_TROP_PETIT = 'Surface trop petite pour une rangée — élargissez le tracé.';
 
@@ -17,13 +17,14 @@ export function statutSurfaceTropPetite(panId: string | null | undefined, sommet
   if (sommets.length < 3) return STATUT_PAN_TROP_PETIT;
   // Lot 64 — la note du besoin a déjà montré (et rangé) la cause de ce pan, mesurée avec les retraits saisis : la pastille
   // dit CELLE-LÀ (une seule source) ; le calcul au retrait unique ne sert que si la note n'en montre aucune.
-  const phrase = (m: ReturnType<typeof motifMontre>): string => (m && m.code !== 'inconnue' ? `${m.message}. Élargissez le tracé.` : STATUT_PAN_TROP_PETIT);
+  const phrase = (m: ReturnType<typeof motifMontre>): string => (estTraceTropGrand(m) ? `${m!.message}.` : m && m.code !== 'inconnue' ? `${m.message}. Élargissez le tracé.` : STATUT_PAN_TROP_PETIT);
   const montre = motifMontre(panId);
   if (montre) return phrase(montre);
   const retraitsParArete = supplementsParArete(aretes, retraitM);
   const anneau = anneauPosableParArete([...sommets], retraitsParArete);
   const pack = packConfig(anneau, latDeg, { family: 'south', tiltDeg: 13, setbackM: retraitM });
-  const motif = noterMotifPanVide(panId, causeDuPanVide(mesurerPanVide(pack, pack.best, retraitApplique(undefined, retraitM),
-    cotesDePavage(undefined), null, contourPanENU(sommets), retraitsParArete)));
+  const motif = causeDuPanVide(mesurerPanVide(pack, pack.best, retraitApplique(undefined, retraitM),
+    cotesDePavage(undefined), null, contourPanENU(sommets), retraitsParArete));
+  noterMotifPanVide(panId, estTraceTropGrand(motif) ? null : motif); // ACAL2167 : un tracé refusé n'est jamais rangé
   return phrase(motif);
 }
