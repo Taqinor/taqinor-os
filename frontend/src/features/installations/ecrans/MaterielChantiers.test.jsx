@@ -47,6 +47,19 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(texte).not.toMatch(/\b(DH|MAD|HT|TTC)\b|€/)
   })
 
+  it('unité accordée à la quantité : « 20 m de câble… », « 216 unités de panneau »', async () => {
+    const { container } = await rendre(reponse((d) => {
+      d.a_charger.equipes[0].lignes = [
+        { designation: 'Câble solaire 6 mm² (au mètre)', quantite: 20, unite: 'unité' },
+        { designation: 'Panneau', quantite: 216, unite: 'unité' },
+      ]
+    }))
+    const texte = container.querySelector('.mat-equipe').textContent
+    expect(texte).toContain('20 m de câble solaire 6 mm²')
+    expect(texte).toContain('216 unités de panneau')
+    expect(texte).not.toMatch(/au mètre|unité de câble/)
+  })
+
   it('un seul bouton or : « Préparer la commande (3 articles) »', async () => {
     const { container } = await rendre()
     const ors = container.querySelectorAll('.mat-bouton-or')
