@@ -103,7 +103,7 @@ function EnCours({ s }) {
 function BoutonRegler({ l, vers, or, onFait }) {
   const classe = or ? 'ch-auj__bouton ch-auj__bouton--or' : 'ch-auj__bouton'
   if (PLANIFIER.has(l.geste)) {
-    return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l) }} libelle={l.bouton} className={classe} onFait={onFait} />
+    return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l), replanifier: l.geste === 'replanifier_prevenir' }} libelle={l.bouton} className={classe} onFait={onFait} />
   }
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
   return <Link to={vers} className={classe}>{l.bouton}</Link>
