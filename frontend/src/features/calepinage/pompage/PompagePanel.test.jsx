@@ -628,7 +628,7 @@ describe('ACAL821 — plusieurs pompes sur le même variateur', () => {
 
   it('dépasse : « 6,6 kW demandés sur 5,5 kW : le variateur est trop petit »', async () => {
     pompage.mockResolvedValue({ data: avecPompes({ verdict: 'depasse', kw_demande: 6.6, reserve_kw: -1.1,
-      motif: '6.6 kW de pompes au-dessus des 5.5 kW du variateur' }) })
+      motif: '6,6 kW de pompes au-dessus des 5,5 kW du variateur' }) })
     rendre()
     calculer()
     const ligne = await screen.findByTestId('cal-pompage-pompes')
