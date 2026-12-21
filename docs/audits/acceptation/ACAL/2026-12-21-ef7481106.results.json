@@ -6,7 +6,14 @@
  "couvre": [
   "ACAL2059",
   "ACAL2061",
-  "ADEV128"
+  "ADEV128",
+  "ACAL1935",
+  "ACAL1755",
+  "ACAL1906",
+  "ACAL1754",
+  "ACAL1733",
+  "ACAL821",
+  "ACAL2157"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -37,6 +44,76 @@
    "id": "L70.EXEMPLE",
    "taches": [
     "ADEV128"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-21-ef7481106.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L71.DOCUMENTS",
+   "taches": [
+    "ACAL1935",
+    "ACAL1755"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-21-ef7481106.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L71.TACTILE-CARTE",
+   "taches": [
+    "ACAL1906",
+    "ACAL1754",
+    "ACAL1733"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-21-ef7481106.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L71.POMPAGE-METEO",
+   "taches": [
+    "ACAL821",
+    "ACAL2157"
    ],
    "verdict": "PASS",
    "base_verdict": null,
