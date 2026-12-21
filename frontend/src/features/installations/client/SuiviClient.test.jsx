@@ -130,6 +130,23 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     expect(screen.queryByText(/Arrivée estimée/)).toBeNull()
   })
 
+  it('fid-tel-2 — la fenêtre servie à la racine est dite quand la pose ne la sert pas', async () => {
+    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null } }
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      statut: 'planifiee', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null,
+      date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', suivi_client: suivi,
+    } })
+    rendre()
+    expect(await screen.findByText('Arrivée prévue mercredi 23 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
+  })
+
+  it('fid-tel-2 — un rôle servi comme prénom (« Responsable ») n’est pas une personne : le nom de l’installateur', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Responsable' } }} />)
+    const pied = screen.getByRole('contentinfo')
+    expect(pied).not.toHaveTextContent('Responsable')
+    expect(pied).toHaveTextContent('votre installateur')
+  })
+
   it('en route sans minutes servies → « Votre équipe est en route », aucun chiffre inventé', async () => {
     api.getInterventionPublique.mockResolvedValue({ data: {
       statut: 'en_route', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null, suivi_client: SUIVI,

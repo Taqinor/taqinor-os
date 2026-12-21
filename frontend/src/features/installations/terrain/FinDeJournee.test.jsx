@@ -51,11 +51,12 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(within(auj).getByText(String(b.photos))).toBeInTheDocument()
     expect(within(auj).getByText(`${Math.floor(b.duree_sur_site_min / 60)}`)).toBeInTheDocument()
     expect(within(auj).getByText(`${String(b.duree_sur_site_min % 60).padStart(2, '0')}`)).toBeInTheDocument()
-    // ACHT1416 : la check-list du jour (points cochés ce jour) à côté de celle du chantier.
+    // ACHT1416 / fid-tel-2 : la check-list du jour seule (celle du chantier faisait doublon).
     expect(within(auj).getByText(`${b.checklist_jour.faits} sur ${b.checklist_jour.total}`)).toBeInTheDocument()
     // panneaux_poses : null servi → « à renseigner », jamais 0 ; series.total est servi (ACHT1414).
     expect(within(auj).getAllByText('à renseigner')).toHaveLength(1)
-    expect(within(auj).getByText(`${b.checklist.faits} sur ${b.checklist.total}`)).toBeInTheDocument()
+    expect(within(auj).getAllByText(/^Check-list/)).toHaveLength(1)
+    expect(auj).not.toHaveTextContent('Check-list du chantier')
     expect(within(auj).getByText(String(b.series_jour))).toBeInTheDocument()
     expect(within(auj).getByText(String(b.series_total))).toBeInTheDocument()
     expect(container.querySelectorAll('.ch-fin__or')).toHaveLength(1)

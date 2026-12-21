@@ -49,6 +49,8 @@ vi.mock('../../api/installationsApi', async () => ({
     createDemandeAchat: vi.fn(),
     createDemandeAchatLigne: vi.fn(),
     soumettreDemandeAchat: vi.fn(),
+    // fid-tel-2 — la ligne « Check-list » ouvre la check-list du chantier.
+    getChecklist: vi.fn(() => Promise.reject(new Error('non mocké'))),
     ...(await import('../../test/mocksMaJournee')).panneauxRejetes(),
   },
 }))
@@ -80,6 +82,15 @@ beforeEach(() => vi.clearAllMocks())
    carte (masqués si la donnée manque), FAB « Photo rapide » (masqué sans
    intervention), rail d'onglets icône+libellé avec bandeau « Prochaine
    action » dans la fiche. */
+// fid-tel-2 (D-CHL5-19) — le nom de l'arrêt mène à « Sur le toit » ; la fiche
+// complète de l'arrêt en cours s'ouvre par « Photo rapide », dans le pli.
+async function ouvrirFiche(user) {
+  const pli = await screen.findByRole('button', { name: 'Carte et liste du jour' })
+  // Une feuille Radix démontée ouverte (test précédent) laisse le corps inerte.
+  document.body.style.pointerEvents = ''
+  await user.click(pli)
+  await user.click(screen.getByRole('button', { name: 'Photo rapide' }))
+}
 describe('MaJourneePage (VX42)', () => {
   it('affiche Appeler + Itinéraire quand contact/GPS sont présents, et le FAB', async () => {
     installationsApi.getMaTournee.mockResolvedValue({
@@ -160,7 +171,7 @@ describe('MaJourneePage (VX42)', () => {
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
 
     await waitFor(() => expect(screen.getByText('Client Trois')).toBeInTheDocument())
-    await user.click(screen.getByText('Client Trois'))
+    await ouvrirFiche(user)
 
     // Rail d'onglets : icône + libellé court (pas seulement l'icône).
     expect(await screen.findByTestId('mj-tab-rail')).toBeInTheDocument()
@@ -192,8 +203,7 @@ describe('MaJourneePage (VX42)', () => {
     })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
 
-    // L'arrêt figure deux fois (bandeau « prochain arrêt » + liste) : l'un ou l'autre ouvre la fiche.
-    await user.click((await screen.findAllByText('Client Plan')).at(-1))
+    await ouvrirFiche(user)
     await screen.findByTestId('mj-tab-rail')
     await user.click(screen.getByRole('tab', { name: /Plan/ }))
 
@@ -354,7 +364,7 @@ describe('MaJourneePage — accord géolocalisation bloquant (27/10/2026)', () =
       },
     })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
-    await user.click(await screen.findByText('Client Neuf'))
+    await ouvrirFiche(user)
     const signal = await screen.findByTestId('mj-suivi-interrompu')
     expect(signal.textContent).toBe('Suivi interrompu depuis 18 min')
     expect(signal.className).toContain('text-warning')
@@ -542,13 +552,47 @@ describe('MaJourneePage (ACHT1341)', () => {
     </MemoryRouter>)
   const Lieu = () => { const p = useParams(); return <>{p.id ?? window.location.search}</> }
 
-  it('fix-tel S2 — « Photos du jour » ouvre l’écran photo du chantier courant', async () => {
+  it('fid-tel-2 — « Photos du jour » ouvre les photos du chantier SUR l’écran', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
     render(routes(<Lieu />))
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     await userEvent.click(screen.getByRole('button', { name: /Photos du jour/ }))
+    expect(await screen.findByRole('dialog', { name: 'Photos du jour' })).toBeInTheDocument()
+    expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id)
+    expect(screen.queryByText(/Sur le toit n°/)).not.toBeInTheDocument()
+  })
+
+  it('fid-tel-2 — la ligne « Check-list » ouvre la check-list du chantier de l’arrêt', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    const afaire = await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(within(afaire).getByRole('button', { name: /Check-list/ }))
+    expect(await screen.findByRole('dialog', { name: 'Check-list' })).toBeInTheDocument()
+    expect(installationsApi.getChecklist).toHaveBeenCalledWith(12)
+  })
+
+  it('fid-tel-2 (D-CHL5-19) — le nom de l’arrêt mène à « Sur le toit » de cet arrêt, pas au bureau', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    const maintenant = await screen.findByRole('region', { name: 'Maintenant' })
+    await userEvent.click(within(maintenant).getByRole('button', { name: 'Usine Atlas Plast' }))
     expect(await screen.findByText(`Sur le toit n° ${data.stops[0].id}`)).toBeInTheDocument()
+  })
+
+  it('fid-tel-2 — « À charger demain » résume en une ligne au-delà de deux lignes', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    const [a, b] = data.demain.a_charger
+    const charge = [a, b, { designation: 'Onduleur 50 kW', quantite: 1 }, { designation: 'Câble 6 mm²', quantite: 200 }]
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...arret(data), demain: { ...data.demain, a_charger: charge } } })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
+    expect(within(ensuite).getByText(
+      `${a.quantite} panneaux 550 Wc, ${b.quantite} rails de fixation et 2 autres`)).toBeInTheDocument()
+    expect(ensuite).not.toHaveTextContent('Onduleur')
+    expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
   })
 
   it('fix-tel S2 — « Numéros de série » ouvre la saisie des séries SUR l’écran', async () => {

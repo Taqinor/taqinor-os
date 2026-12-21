@@ -48,6 +48,15 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+// fid-tel-2 (D-CHL5-19) — le nom de l'arrêt mène à « Sur le toit » ; la fiche
+// complète de l'arrêt en cours s'ouvre par « Photo rapide », dans le pli.
+async function ouvrirFiche(user) {
+  const pli = await screen.findByRole('button', { name: 'Carte et liste du jour' })
+  // Une feuille Radix démontée ouverte (test précédent) laisse le corps inerte.
+  document.body.style.pointerEvents = ''
+  await user.click(pli)
+  await user.click(screen.getByRole('button', { name: 'Photo rapide' }))
+}
 describe('EZ6 · l’horodatage fait le statut (logique pure)', () => {
   const base = { id: 1, statut: 'prete' }
 
@@ -117,7 +126,7 @@ describe('EZ6 · refus serveur = NO-OP silencieux', () => {
     installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [stop] } })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Client Sept')).toBeInTheDocument())
-    await userEvent.click(screen.getByText('Client Sept'))
+    await ouvrirFiche(userEvent)
 
     // Le rendu seul n'écrit rien et n'alerte pas.
     expect(installationsApi.updateIntervention).not.toHaveBeenCalled()
