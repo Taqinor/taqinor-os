@@ -106,7 +106,7 @@ import {
   unifiedShadeEntries,
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
-import { $, celluleEconomies, fmt, fmtKwc, fmtMad, renommerDt } from './dom';
+import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } from './dom';
 import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
 import { type Ctx } from './context';
@@ -1561,7 +1561,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       tr.innerHTML =
         `<td>${r.label}${badge}</td>` +
         `<td class="num">${fmt(r.placedCount)}</td>` +
-        `<td class="num">${r.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</td>` +
+        `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
         `<td class="num">${fmt(Math.round(r.annualKwh))}</td>` +
         `<td class="num">${Math.round(r.pctOfTarget)} %</td>` +
         celluleEconomies(wrap, r.savingsLow, r.savingsHigh);

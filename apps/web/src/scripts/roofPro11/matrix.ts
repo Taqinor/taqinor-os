@@ -29,7 +29,7 @@ import {
 import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // ACAL1514
 import { PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { type LngLat } from '../../lib/roof';
-import { $, celluleEconomies, esc, fmt } from './dom';
+import { $, celluleEconomies, esc, fmt, fmtKwcCourt } from './dom';
 import { type Ctx } from './context';
 import { type RenderConfigOpts } from './types';
 
@@ -238,7 +238,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
       tr.innerHTML =
         `<td>${r.label}${badge}</td>` +
         `<td class="num">${fmt(r.placedCount)}</td>` +
-        `<td class="num">${r.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</td>` +
+        `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
         `<td class="num">${fmt(Math.round(r.annualKwh))}</td>` +
         `<td class="num">${cover}</td>` +
         celluleEconomies(wrap, r.savingsLow, r.savingsHigh);
