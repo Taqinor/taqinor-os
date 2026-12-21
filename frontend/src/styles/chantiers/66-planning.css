@@ -126,6 +126,16 @@
 .chantiers-v2 .pl-placer__ok { font-size: 12px; font-weight: 600; color: var(--ch-ok); }
 .chantiers-v2 .pl-placer__manque { font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
 .chantiers-v2 .pl-placer__bouton { align-self: flex-start; margin-top: 6px; }
+/* ACHT1404 (T1-5) — carte prête : poignée de glisser (maquette), dépôt sur un jour. */
+.chantiers-v2 .pl-placer__aide { margin: 0 0 10px; font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-placer__item[draggable='true'] { position: relative; padding-right: 52px; cursor: grab; }
+.chantiers-v2 .pl-placer__poignee {
+  position: absolute; top: 4px; right: 4px; width: var(--ch-cible); height: var(--ch-cible);
+  display: grid; place-items: center; border: 0; border-radius: var(--ch-rayon-bouton);
+  background: transparent; color: var(--ch-texte-3); cursor: grab;
+}
+.chantiers-v2 .pl-placer__poignee:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
+.chantiers-v2 .pl-case[data-survol='oui'] { outline: 2px dashed var(--ch-navy); outline-offset: -4px; border-radius: var(--ch-rayon-tuile); }
 .chantiers-v2 .pl-bouton {
   min-height: var(--ch-cible); padding: 0 16px; border: 0; border-radius: var(--ch-rayon-bouton); cursor: pointer;
   background: var(--ch-navy); color: var(--ch-navy-texte); font-weight: 600; font-size: 14px; font-family: inherit;
@@ -157,7 +167,8 @@
   .chantiers-v2 .pl-nav:hover,
   .chantiers-v2 .pl-bouton--doux:hover,
   .chantiers-v2 .pl-autres__bouton:hover,
-  .chantiers-v2 .pl-autres__choix:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .pl-autres__choix:hover,
+  .chantiers-v2 .pl-placer__poignee:hover { background: var(--ch-surface-2); }
   .chantiers-v2 .pl-carte:hover { border-left-width: 6px; }
   .chantiers-v2 .pl-placer__titre:hover { text-decoration: underline; }
 }

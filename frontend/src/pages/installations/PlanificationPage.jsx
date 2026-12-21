@@ -1106,6 +1106,7 @@ export function PlanningSemaine() {
   const [data, setData] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [cible, setCible] = useState(null)
+  const [survol, setSurvol] = useState(null)
   const isMobile = useIsMobile()
   const peutPlanifier = usePeutPlanifier()
   useEffect(() => {
@@ -1133,6 +1134,21 @@ export function PlanningSemaine() {
   const clientDe = (id) => toutes.find((c) => c.installation_id === id)?.client
   const remede = conflit?.remede
   const fini = () => { setCible(null); setTour((t) => t + 1) }
+  // ACHT1404 (T1-5) — « À placer » se glisse sur un jour de la grille, comme la maquette :
+  // le dépôt ouvre le MÊME dialogue, date du jour déposé pré-remplie (rien n'est écrit
+  // avant « Planifier la pose »). La poignée reste un bouton : clavier et tablette.
+  const placables = (data.a_placer ?? []).filter((p) => p.prete && peutPlanifier && p.peut_modifier !== false)
+  const viser = (p, date) => setCible({ installation_id: p.installation_id, reference: p.reference, client: p.client, ...(date ? { date } : {}) })
+  const depot = (cle, date) => (placables.length ? {
+    'data-survol': survol === cle ? 'oui' : undefined,
+    onDragOver: (e) => { e.preventDefault(); setSurvol(cle) },
+    onDragLeave: () => setSurvol(null),
+    onDrop: (e) => {
+      e.preventDefault(); setSurvol(null)
+      const p = placables.find((x) => String(x.installation_id) === e.dataTransfer?.getData('text/plain'))
+      if (p) viser(p, date)
+    },
+  } : {})
   return (
     <div className="pl-planning">
       <section className="pl-semaine" aria-label="Planning de la semaine">
@@ -1155,8 +1171,9 @@ export function PlanningSemaine() {
             </div>,
             ...eq.jours.map((j) => {
               const double = enConflit.has(`${eq.equipe_id}|${j.date}`)
+              const cle = `${eq.equipe_id}t${eq.technicien_id ?? ''}${j.date}`
               return (
-                <div key={`${eq.equipe_id}t${eq.technicien_id ?? ''}${j.date}`} className="pl-case" data-conflit={double ? 'oui' : undefined}>
+                <div key={cle} className="pl-case" data-conflit={double ? 'oui' : undefined} {...depot(cle, j.date)}>
                   {j.cartes.map((c) => <CartePlanning key={c.intervention_id} c={c} />)}
                   {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
                   {j.cartes.length === 0 && <span className="pl-case__vide">Aucun chantier</span>}
@@ -1188,18 +1205,26 @@ export function PlanningSemaine() {
         )}
         <section className="pl-placer" aria-label="À placer">
           <h2 className="pl-cote__titre">À placer <span>sans date de pose</span></h2>
+          {placables.length > 0 && <p className="pl-placer__aide">Glissez une carte sur un jour libre de la grille.</p>}
           {(data.a_placer ?? []).length === 0 && <p className="pl-placer__detail">Aucun chantier sans date.</p>}
           {(data.a_placer ?? []).map((p) => {
             const manques = (p.manques ?? []).map((m) => MANQUES[m]).filter(Boolean)
+            const placable = placables.includes(p)
             return (
-              <div key={p.installation_id} className="pl-placer__item" data-prete={p.prete ? 'oui' : 'non'}>
+              <div key={p.installation_id} className="pl-placer__item" data-prete={p.prete ? 'oui' : 'non'} draggable={placable || undefined}
+                onDragStart={placable ? (e) => { e.dataTransfer.setData('text/plain', String(p.installation_id)); e.dataTransfer.effectAllowed = 'move' } : undefined}>
+                {placable && (
+                  <button type="button" className="pl-placer__poignee" aria-label={`Planifier ${p.client}`} title="Glisser sur un jour de la grille, ou toucher pour choisir la date" onClick={() => viser(p)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5, 12, 19].flatMap((y) => [9, 15].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" />))}</svg>
+                  </button>
+                )}
                 <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__titre">{p.ville ? `${p.client} — ${p.ville}` : p.client}</Link>
                 <span className="pl-placer__detail">{kwc(p.puissance_kwc) ?? 'Puissance à renseigner'}</span>
                 {p.prete
                   ? <span className="pl-placer__ok">✓ Prête : matériel, acompte et dossier 82-21 en règle</span>
                   : <span className="pl-placer__manque">{`Attend ${manques.join(' et ') || 'sa préparation'}`}</span>}
-                {p.prete && peutPlanifier && p.peut_modifier !== false && (
-                  <button type="button" className="pl-bouton pl-placer__bouton" onClick={() => setCible({ installation_id: p.installation_id, reference: p.reference, client: p.client })}>Planifier</button>
+                {!p.prete && manques.length > 0 && (
+                  <span className="pl-placer__detail">{`Se place dès que ${manques.join(' et ')} ${manques.length > 1 ? 'sont' : 'est'} en règle.`}</span>
                 )}
               </div>
             )
