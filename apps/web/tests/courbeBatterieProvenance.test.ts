@@ -193,8 +193,9 @@ describe('2. La couche batterie vit SUR ce graphe', () => {
     // Garantie STRICTEMENT plus forte que « un seul moteur » : les deux
     // dessins ne peuvent plus jamais se contredire au premier pixel.
     expect(CODE).toContain('batterieHoraireKwh: coverageBandsInitial');
-    expect(CODE).toContain('? coverageBandsInitial.battery');
-    expect(CODE).toContain(': batteryInitial.hourly.battery,');
+    expect(CODE).toContain('batterieHoraireKwh: coverageBandsInitial.battery,');
+    // D-ACAL-311 — plus de repli sur la série du simulateur : sans bandes servies, pas de couche.
+    expect(CODE).not.toContain(': batteryInitial.hourly.battery,');
     // Le recalcul interactif, lui, reste le pont `__propBatteryHourly` —
     // ce script ne calcule toujours rien, il transmet.
     expect(CODE).toContain('__propBatteryHourly');

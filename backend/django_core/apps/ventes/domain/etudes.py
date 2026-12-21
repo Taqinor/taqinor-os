@@ -178,6 +178,12 @@ def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
         empreinte = empreinte_entrees_du_devis(devis)
         if not empreinte or bloc.get('_empreinte_entrees') != empreinte:
             return False
+        # ACAL2148 (reprise lot 69, point 4) — la batterie du calepinage fait partie des
+        # entrées : un brouillon dont le bilan lu (ou refusé) n'est plus celui du
+        # calepinage est périmé, jamais imprimé tel quel.
+        from apps.ventes.horaire.batterie_servie import batterie_servie_a_jour
+        if not batterie_servie_a_jour(devis, bloc):
+            return False
         return True
     except Exception:  # noqa: BLE001 — au moindre doute, on recalcule (D-ENF22-BLE001)
         logger.warning("etudes._bloc_horaire_deja_a_jour : erreur ignorée (mode dégradé)", exc_info=True)
@@ -419,6 +425,41 @@ def rafraichir_etude_horaire_devis(devis, *, force=False):
         return None
 
 
+def _devis_verrouille(devis_id, company_id):
+    """Le devis ``devis_id`` de la société ``company_id``, verrouillé pour l'écriture (ou ``None``)."""
+    from apps.ventes.models import Devis
+    return (Devis.objects.select_for_update()
+            .filter(company_id=company_id, pk=devis_id).first())
+
+
+def rafraichir_batterie_des_brouillons(devis_ids, company_id):
+    """D-ACAL-311 (lot 69, C2) — une simulation du calepinage vient d'être rangée :
+    chaque BROUILLON lié recalcule son étude horaire si le bilan batterie qu'elle
+    porte n'est plus celui du calepinage. Un PDF de brouillon (``cle_pdf_a_jour``)
+    reconstruit ses données depuis cette étude : il ne peut donc plus imprimer
+    l'ancien bilan.
+
+    Un devis envoyé, accepté, refusé (tout statut autre que ``brouillon``) n'est
+    JAMAIS touché : son étude est celle du document parti chez le client. Le
+    filtre société est toujours posé ; le critère de fraîcheur est celui de
+    ``rafraichir_etude_horaire_devis`` (aucun recalcul si le bloc est à jour).
+    Ne lève jamais. Renvoie les identifiants des brouillons passés au rafraîchissement.
+    """
+    from django.db import transaction
+    vus = []
+    for devis_id in devis_ids or ():
+        try:
+            with transaction.atomic():
+                devis = _devis_verrouille(devis_id, company_id)
+                if devis is None or getattr(devis, 'statut', None) != 'brouillon':
+                    continue
+                rafraichir_etude_horaire_devis(devis)
+                vus.append(devis_id)
+        except Exception:  # noqa: BLE001 — une simulation rangée ne casse jamais (D-ENF22-BLE001)
+            logger.warning('batterie du brouillon %s non rafraîchie', devis_id, exc_info=True)
+    return vus
+
+
 def rafraichir_dimensionnement_devis(devis, *, force=False):
     """T5 (24/08/2026) — pose ``etude_params['dimensionnement']`` sur un devis
     RÉSIDENTIEL, même point d'entrée-esprit que
@@ -638,6 +679,8 @@ CLES_DERIVEES_NON_COPIEES = (
     # envoyé : une V+1, un clone/variante ou une gamme sœur est un brouillon
     # qui relit la pose servie, jamais la base figée de sa source.
     'base_production_envoi',
+    # ACAL2148 (D-ACAL-311) — même règle pour le bilan batterie figé à l'envoi.
+    'batterie_servie_envoi',
     # Fondateur 04/12/2026 (D1) — l'écrêtage simulé appartient au devis qui
     # l'a calculé : une copie le recalcule sur sa propre conception.
     'onduleur_ecretage',
