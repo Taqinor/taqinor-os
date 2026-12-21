@@ -1229,6 +1229,18 @@ class UnSeulChiffreTest(SimpleTestCase):
         self.assertEqual(lecture.call_args.args[0], 41)
         self.assertEqual(lecture.call_args.args[1].id, 7)
 
+    def test_base_servie_mais_incomplete_reste_a_regler(self):
+        # D-ACAL-310 : le motif « incomplète » (féminin) ne contient pas « incomplet » :
+        # la ligne se lit sur le fait ``incomplete`` du sélecteur, pas sur un mot.
+        lu = self._lu('production du rapport d\u2019étude retenue, simulation '
+                      'incomplète (borne haute) : 2 pertes non renseignées',
+                      servie=True)
+        lu['incomplete'] = True
+        controle, _ = self._controle(lu)
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['geste'], 'Renseigner les 2 pertes manquantes')
+        self.assertEqual(controle['cible']['onglet'], 'reglages')
+
     def test_simulation_absente_a_lancer(self):
         for motif in ('aucune simulation du calepinage',
                       'aucun calepinage lié'):

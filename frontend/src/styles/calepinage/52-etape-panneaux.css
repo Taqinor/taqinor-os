@@ -172,7 +172,7 @@
 .cal-coque .cal-pan-lecture[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--cal-action); }
 .cal-coque .cal-pan-curseur { display: flex; flex-direction: column; gap: 7px; width: 244px; }
 .cal-coque .cal-pan-curseur-tete {
-  display: flex; justify-content: space-between; align-items: baseline; font-size: 0.75rem; line-height: 16px; color: var(--cal-texte-3);
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 0.75rem; line-height: 16px; color: var(--cal-texte-3);
 }
 .cal-coque .cal-pan-curseur-tete strong { font-size: 0.8125rem; color: var(--cal-texte-1); font-weight: 600; }
 /* F29-1 — les bornes (« 8 h », « 16 h ») ne se cassent jamais au blanc, quelle que soit la police (WebKit à 390 px) : c'est la date qui cède. */

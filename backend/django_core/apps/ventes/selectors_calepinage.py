@@ -999,7 +999,7 @@ def production_annoncee_du_devis(devis_id, company):
 
     Relaye le résolveur du marché (``diagnostic_plan_pose_pompage`` pour
     l'agricole, ``diagnostic_base_de_production`` sinon) : rien n'est recalculé.
-    Rend ``{regles_a_jour, servie, motif, signe, cree_apres_le_niveau}`` — ``motif`` dit pourquoi la
+    Rend ``{regles_a_jour, servie, incomplete, motif, signe, cree_apres_le_niveau}`` — ``motif`` dit pourquoi la
     ville sert quand ``servie`` est faux ; ``signe`` (ACAL2056) : le devis porte
     une ``DevisSignature`` (l'accès inverse absent lève une ``AttributeError``,
     lue comme « non signé ») ; ``cree_apres_le_niveau`` (ACAL2055) : créé
@@ -1025,6 +1025,8 @@ def production_annoncee_du_devis(devis_id, company):
     jour = cree.date() if hasattr(cree, 'date') else cree
     return {'regles_a_jour': regles_au_moins(devis, REGLES_POSE_REELLE_2111),
             'servie': base is not None, 'motif': motif,
+            # D-ACAL-310 : base servie mais simulation incomplète (borne haute), lu sur le fait
+            'incomplete': isinstance(base, dict) and base.get('complete') is False,
             'signe': devis_est_signe(devis),
             'cree_apres_le_niveau': (
                 jour is not None and jour > date(*NIVEAU_POSE_REELLE_DECLARE_LE))}
