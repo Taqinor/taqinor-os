@@ -25,6 +25,8 @@ export default function CompanySwitcher() {
   if (societes.length < 2) return null
 
   const activeId = user?.active_company_id
+  // Au téléphone le nom est coupé dans le <select> : l'infobulle donne le nom COMPLET de la société active.
+  const nomActif = societes.find((s) => s.id === activeId)?.nom
 
   const handleChange = async (e) => {
     const companyId = Number(e.target.value)
@@ -52,10 +54,11 @@ export default function CompanySwitcher() {
   }
 
   return (
-    <label className="header-company-switcher" title="Société active">
+    <label className="header-company-switcher" title={nomActif || 'Société active'}>
       <Building2 size={15} aria-hidden="true" />
       <select
         aria-label="Changer de société active"
+        title={nomActif || 'Société active'}
         value={activeId ?? ''}
         onChange={handleChange}
         disabled={busy}
