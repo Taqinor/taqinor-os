@@ -22,8 +22,17 @@ const CARTES = [
     description: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne.',
     // ACAL1721 — le DXF porte N, PAN et CHAINE par module ; la chaîne n'y est écrite que si l'affectation publiée
     // (`resultat/` › `electrique.affectation`, lue par `export_dxf.affectation_pour_dxf`) en donne une au module.
-    descriptionSansChaine: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan.' },
+    descriptionSansChaine: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan.',
+    // Lot 69 — dit en clair pourquoi le plan ne porte pas les chaînes (`export_dxf.dxf_porte_les_chaines` : faux sans
+    // affectation publiée, ou tant que la conception est en recalcul) et ce qu'il y a à faire.
+    avisSansChaine: 'Enregistrez le calepinage pour que le plan porte les chaînes.',
+    avisSansChaineEnRecalcul: 'La conception se recalcule : le plan portera les chaînes une fois le calcul terminé.' },
 ]
+
+/** Lot 69 — la mention que le serveur écrit sur les pièces tant que la conception est en recalcul
+    (`services/equipements.py::MENTION_EN_RECALCUL`) ; l'écran la répète sur les cartes concernées. */
+export const MENTION_EN_RECALCUL = 'Provisoire — conception en recalcul'
+const CARTES_PROVISOIRES = new Set(['schema', 'dxf'])
 
 /** ACAL1931 — le motif d'une pièce de `sorties/` quand l'inventaire entier n'a pas pu être lu : la carte
     reste à l'écran, grisée, au lieu de disparaître en silence (aucune donnée du serveur n'est inventée). */
@@ -44,8 +53,10 @@ export function chainesDansLeDxf(resultat) {
     apercu}` — `apercu` : 'html' (aperçu serveur de `documents/`), 'pdf' (la pièce PDF ouverte dans un
     onglet) ou `null` (le DXF ne s'affiche pas : pas de bouton). `sortiesIllisibles` : l'inventaire
     `sorties/` a refusé de se lire — ses cartes restent, grisées avec MOTIF_SORTIES_ILLISIBLES. `chainesDansLeDxf` :
-    `chainesDansLeDxf(resultat servi)` — la carte DXF ne promet la chaîne que si le fichier la porte. */
-export function cartesGuide(documents, sorties, { sortiesIllisibles = false, chainesDansLeDxf: chaines = false } = {}) {
+    `chainesDansLeDxf(resultat servi)` (ou la clé `dxf_porte_les_chaines` de `sorties/`, quand le serveur la sert) — la carte DXF ne promet la chaîne que si le fichier la porte. */
+export function cartesGuide(documents, sorties, {
+  sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false,
+} = {}) {
   return CARTES.flatMap((carteBrute) => {
     let carte = carteBrute
     const liste = carte.source === 'document' ? documents : sorties
@@ -56,7 +67,14 @@ export function cartesGuide(documents, sorties, { sortiesIllisibles = false, cha
     if (!entree) return []
     // ACAL1721 (L62A c2b) — sans chaîne dans l'affectation publiée, la carte ne promet pas de chaîne. La pièce
     // `plan_cablage` n'en décide plus : elle peut être indisponible alors que le DXF porte les chaînes.
-    if (carte.descriptionSansChaine && !chaines) carte = { ...carte, description: carte.descriptionSansChaine }
+    if (carte.descriptionSansChaine && !chaines) {
+      carte = {
+        ...carte,
+        description: carte.descriptionSansChaine,
+        avis: enRecalcul ? carte.avisSansChaineEnRecalcul : carte.avisSansChaine,
+      }
+    }
+    if (enRecalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
     let apercu = null
     if (carte.livre === 'schema_unifilaire') apercu = 'pdf'
     else if (carte.source === 'document' && entree.apercu) apercu = 'html'
