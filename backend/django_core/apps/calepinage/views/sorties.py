@@ -183,6 +183,9 @@ def _inventaire_des_sorties(calepinage):
         'layout_hash': calepinage.layout_hash or None,
         'version_moteur': calepinage.version_moteur or None,
         'dxf_porte_les_chaines': bool(dxf_chaines),
+        # ACAL2154 — pourquoi le DXF ne porte pas les chaînes : conception non enregistrée (rien à dessiner) ou
+        # enregistrée sans chaînes affectées ; ``None`` quand il les porte.
+        'dxf_sans_chaines_cause': (None if dxf_chaines else 'sans_affectation' if dessinable else 'non_enregistre'),
         'sorties': sorties,
     }
 

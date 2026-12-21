@@ -1087,6 +1087,7 @@ function PanneauDocumentsDuCalepinage({
       chainesDansLeDxf: typeof inventaireSorties?.dxf_porte_les_chaines === 'boolean'
         ? inventaireSorties.dxf_porte_les_chaines : chainesDansLeDxf(resultatServi),
       enRecalcul: resultatServi?.conception?.en_recalcul === true,
+      causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
     })
   const estDocument = (carte) => carte.source === 'document'
   return (

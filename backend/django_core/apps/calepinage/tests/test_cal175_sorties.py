@@ -76,6 +76,15 @@ class FormeDuContratTest(SimpleTestCase):
                         return_value=({}, [module])):
             self.assertIs(vue_sorties.inventaire_des_sorties(FauxCalepinage())['dxf_porte_les_chaines'], True)
 
+    def test_lot70_acal2154_la_liste_dit_pourquoi_le_dxf_ne_porte_pas_les_chaines(self):
+        self.assertEqual(self.reponse['dxf_sans_chaines_cause'], 'sans_affectation')  # enregistré, aucune affectation
+        module = {'module': 'P1#1', 'chaine': 'S1'}
+        with mock.patch('apps.calepinage.services.export_dxf._geometrie_et_modules',
+                        return_value=({}, [module])):
+            self.assertIsNone(vue_sorties.inventaire_des_sorties(FauxCalepinage())['dxf_sans_chaines_cause'])
+        vide = vue_sorties.inventaire_des_sorties(FauxCalepinage(roof_layout={}))
+        self.assertEqual(vide['dxf_sans_chaines_cause'], 'non_enregistre')
+
     def test_les_cles_d_une_sortie_sont_celles_du_contrat(self):
         attendues = sorted(CONTRAT['exemple']['sorties'][0])
         for sortie in self.reponse['sorties']:

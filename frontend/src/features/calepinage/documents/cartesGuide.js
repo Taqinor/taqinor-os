@@ -29,6 +29,8 @@ const CARTES = [
     // Lot 69 — dit en clair pourquoi le plan ne porte pas les chaînes (`export_dxf.dxf_porte_les_chaines` : faux sans
     // affectation publiée, ou tant que la conception est en recalcul) et ce qu'il y a à faire.
     avisSansChaine: 'Enregistrez le calepinage pour que le plan porte les chaînes.',
+    // ACAL2154 — calepinage enregistré mais sans chaîne affectée : le geste utile est l'affectation, pas l'enregistrement.
+    avisSansAffectation: 'Affectez les chaînes à l’étape Électrique pour que le plan les porte.',
     avisSansChaineEnRecalcul: 'La conception se recalcule : le plan portera les chaînes une fois le calcul terminé.' },
 ]
 
@@ -55,13 +57,19 @@ export function chainesDansLeDxf(resultat) {
     && affectation.some((l) => typeof l?.module === 'string' && l.chaine != null && l.chaine !== '')
 }
 
+/** ACAL2154 — l'avis de la carte DXF sans chaîne : recalcul, sinon la cause servie (`sorties/` › `dxf_sans_chaines_cause`). */
+function avisDeLaCarte(carte, enRecalcul, cause) {
+  if (enRecalcul) return carte.avisSansChaineEnRecalcul
+  return cause === 'sans_affectation' && carte.avisSansAffectation ? carte.avisSansAffectation : carte.avisSansChaine
+}
+
 /** Les cartes à montrer : `{cle, vignette, titre, description, source, code, entree, disponible, motif,
     apercu}` — `apercu` : 'html' (aperçu serveur de `documents/`), 'pdf' (la pièce PDF ouverte dans un
     onglet) ou `null` (le DXF ne s'affiche pas : pas de bouton). `sortiesIllisibles` : l'inventaire
     `sorties/` a refusé de se lire — ses cartes restent, grisées avec MOTIF_SORTIES_ILLISIBLES. `chainesDansLeDxf` :
     `chainesDansLeDxf(resultat servi)` (ou la clé `dxf_porte_les_chaines` de `sorties/`, quand le serveur la sert) — la carte DXF ne promet la chaîne que si le fichier la porte. */
 export function cartesGuide(documents, sorties, {
-  sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false,
+  sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
 } = {}) {
   return CARTES.flatMap((carteBrute) => {
     let carte = carteBrute
@@ -78,7 +86,7 @@ export function cartesGuide(documents, sorties, {
         ...carte,
         description: carte.descriptionSansChaine,
         // ACAL1726 — l'avis (« enregistrez… ») est celui du DXF ; le plan de pose se contente d'un texte juste.
-        ...(carte.avisSansChaine ? { avis: enRecalcul ? carte.avisSansChaineEnRecalcul : carte.avisSansChaine } : {}),
+        ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, enRecalcul, causeSansChaine) } : {}),
       }
     }
     if (enRecalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }

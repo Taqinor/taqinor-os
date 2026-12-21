@@ -53,7 +53,7 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
           <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
         </span>
         {carte.avis ? (
-          <p className="cdoc-carte-motif" data-testid={`cal-docs-avis-${carte.cle}`}>{carte.avis}</p>
+          <p className="cdoc-carte-motif cdoc-carte-mention" data-testid={`cal-docs-avis-${carte.cle}`}>{carte.avis}</p>
         ) : null}
         {carte.mention ? (
           <p className="cdoc-carte-motif cdoc-carte-mention" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
