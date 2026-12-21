@@ -4,7 +4,7 @@
  * Three, aucun DOM) : toutes les colonnes sont CALCULÉES depuis la géométrie/le résultat
  * déjà connus — rien n'est saisi ici, rien n'est inventé.
  */
-import { CELLULE_SURFACE_REFUSEE, geodesicAreaM2, MOTIF_SURFACE_REFUSEE, motifSurfacesRefusees, PANEL_LENGTH_M, PANEL_WIDTH_M, surfaceToitRefusee } from '../../lib/roof';
+import { CELLULE_SURFACE_REFUSEE, geodesicAreaM2, MOTIF_SURFACE_REFUSEE, motifSurfacesRefusees, PANEL_LENGTH_M, PANEL_WIDTH_M, SURFACE_TOIT_MAX_M2, surfaceToitRefusee } from '../../lib/roof';
 // CALX126 — formatage FR + échappement partagés (chaînes pures : ce module reste sans DOM).
 import { esc as escHtml, fmt } from './dom';
 import { type AreaResult } from '../../lib/roofAreas';
@@ -295,10 +295,16 @@ function genreLigne(kind: string): GenreLigneSite {
  * Absent, ou fiche sans puissance : le kWc reste VIDE et le motif le dit — jamais
  * un kWc fabriqué à partir d'une puissance supposée.
  */
+/** Le motif d'un pan démesuré déjà rangé tel quel (`gardes` de `computeSiteStats`, via `panDejaRange`) : il reste enregistré, sa
+ *  surface n'est pas comptée, toute modification sera refusée — jamais « redessinez » pour un pan que rien ne force à redessiner. */
+export const motifPanGarde = (): string =>
+  `tracé de plus de ${SURFACE_TOIT_MAX_M2 / 10_000} hectares déjà enregistré : conservé tel quel, sa surface n’est pas comptée et toute modification sera refusée`;
+
 export function computeSiteStats(
   pans: PanStatsResult,
   surfaces: readonly SurfacePoseLigne[] | null | undefined,
   moduleFor?: (s: SurfacePoseLigne) => ModuleDocument | null,
+  gardes?: ReadonlySet<string>,
 ): SiteStats {
   const lignes: LigneSite[] = pans.pans.map((p) => {
     // D-ACAL-232 — une aire au-delà du seuil n'est pas un toit : cellule vide, refus en clair, hors total.
@@ -313,7 +319,7 @@ export function computeSiteStats(
       modules: p.panels,
       kwc: p.kwc,
       motif: refusee
-        ? [MOTIF_SURFACE_REFUSEE, p.zeroReason].filter(Boolean).join(' ; ')
+        ? [gardes?.has(p.id) ? motifPanGarde() : MOTIF_SURFACE_REFUSEE, p.zeroReason].filter(Boolean).join(' ; ')
         : p.areaM2 > 0 ? p.zeroReason : (p.sommets ?? 0) < 3 ? 'contour du pan non tracé' : 'aire nulle : vérifiez le contour',
       ...(refusee ? { surfaceRefusee: true } : {}),
       ...(p.existant ? { existant: true, anneeMiseEnService: p.anneeMiseEnService ?? null } : {}), // ACAL1431

@@ -35,6 +35,7 @@ import {
   redimensionnerRectangle,
 } from './snap';
 import { memoriserSensDuPan } from './orientationDocument'; // lot 21
+import { panDejaRange } from './epingleSite'; // lot 69 — un pan démesuré déjà rangé est gardé
 import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
 // CHAQUE pan. `moduleSelect.ts` est PUR (aucun DOM) : c'est ici, dans le panneau du pan, que
@@ -704,7 +705,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // est réellement posé (le module par défaut tant que rien n'est choisi, « plusieurs
     // modèles » dès que les pans divergent).
     syncModulePicker(stats.modules);
-    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose))); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
+    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose, undefined, new Set(ctx.areas.filter((a) => panDejaRange(ctx.documentRelu, a.id === ctx.activeAreaId ? { id: a.id, vertices: ctx.vertices } : a)).map((a) => a.id))))); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
   }
 
   /** Rend le tableau CAL84 : une ligne par pan, colonnes toutes calculées. */
