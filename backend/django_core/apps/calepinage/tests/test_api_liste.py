@@ -1119,7 +1119,8 @@ class PublierDevisTest(BaseAssistantCalepinage):
 
         v1, v2, creee = self._v2_creee()
 
-        def resynchroniser(calepinage, user=None):
+        def resynchroniser(calepinage, user=None, **options):
+            self.assertIs(options.get('version_annoncee'), True)  # l'aperçu de la publication annonce la version
             calepinage.devis_id = v2.pk  # ce que fait le pont devis quand il crée la version 2
             return {'inchange': False, 'version_creee': creee, 'avertissements': []}
 
