@@ -187,6 +187,24 @@ describe('Lot 66 — série mensuelle non calculée, débit plafonné, barres da
     expect(screen.queryByTestId('lot66-mois-nuls')).toBeNull()
   })
 
+  it('lot 69 — sous la table, une phrase dit l’hypothèse de chaque colonne : heures de pompage servies contre heures de soleil', async () => {
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    const phrase = await screen.findByTestId('lot69-hypotheses-colonnes')
+    expect(phrase).toHaveTextContent(
+      `m³ (plat) : débit retenu à cette HMT × ${formatNumber(RESULTAT.entrees.heures_pompage)} h de pompage par jour`)
+    expect(phrase).toHaveTextContent('m³ (PVGIS) : production heure par heure sur les heures de soleil du site')
+    expect(phrase).toHaveTextContent('la couverture se lit sur cette colonne')
+    cleanup()
+    // heures non servies : aucun nombre supposé, le mot seul.
+    pompage.mockResolvedValue({ data: { ...RESULTAT, entrees: { ...RESULTAT.entrees, heures_pompage: null } } })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('lot69-hypotheses-colonnes'))
+      .toHaveTextContent('débit retenu à cette HMT × heures de pompage par jour')
+  })
+
   it('forage plafonnant : le débit retenu est dit sous le débit lu sur la courbe ; sinon rien', async () => {
     pompage.mockResolvedValue({ data: RESULTAT })
     rendre()

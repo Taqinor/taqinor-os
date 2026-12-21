@@ -260,7 +260,7 @@ function CourbePompe({ pompe }) {
 }
 
 /** Les 12 volumes mensuels — ou la phrase qui dit pourquoi il n'y en a pas. */
-function VolumesMensuels({ volumes, besoin, motif }) {
+function VolumesMensuels({ volumes, besoin, motif, heures = null }) {
   if (!volumes) {
     // Lot 66 — la cause SERVIE (`motif_volumes` : pompe sans prix, saisie incomplète…), jamais une cause supposée.
     return (
@@ -308,6 +308,14 @@ function VolumesMensuels({ volumes, besoin, motif }) {
           ))}
         </tbody>
       </table>
+      {/* Lot 69 — les deux colonnes ne portent pas la même hypothèse (heures de pompage contre heures de soleil) : le
+          dire sous la table, sinon l'écart (18 contre 14 m³/jour) se lit comme une erreur. */}
+      <p className="mt-1 text-xs text-muted-foreground" data-testid="lot69-hypotheses-colonnes">
+        {`m³ (plat) : débit retenu à cette HMT × ${heures != null && heures !== ''
+          ? valeur(heures, ' h') : 'heures'} de pompage par jour, le même chaque jour de l’année. `}
+        m³ (PVGIS) : production heure par heure sur les heures de soleil du site, mois par mois ; la couverture se lit
+        sur cette colonne.
+      </p>
       {volumes.mention_mois_nuls && (
         <p className="mt-1 text-xs text-foreground" data-testid="lot66-mois-nuls">{volumes.mention_mois_nuls}</p>
       )}
@@ -739,7 +747,8 @@ export default function PompagePanel({ calepinageId: idPropose }) {
           <CourbePompe pompe={pompe} />
 
           <h3 className="text-xs font-semibold uppercase tracking-wide mt-5 text-muted-foreground">Volumes mensuels</h3>
-          <VolumesMensuels volumes={resultat.volumes} besoin={resultat.besoin} motif={resultat.motif_volumes} />
+          <VolumesMensuels volumes={resultat.volumes} besoin={resultat.besoin} motif={resultat.motif_volumes}
+            heures={resultat.entrees?.heures_pompage} />
 
           <h3 className="text-xs font-semibold uppercase tracking-wide mt-5 text-muted-foreground">
             Réservoir jour par jour
