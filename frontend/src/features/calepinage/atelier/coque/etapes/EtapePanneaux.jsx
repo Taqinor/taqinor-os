@@ -18,7 +18,7 @@ import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
-import { fmtKwc, modulesServis, partNonLue, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
+import { fmtKwc, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle' // Lot 59 (rejeu 25)
@@ -338,9 +338,11 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   const simuleeFacture = simuleeA(cible?.kwc, { panneaux: cible?.panneaux, watt: cible?.watt ?? cible?.moduleWc })
   const lueFacture = useCouvertureALaTaille(calepinageId, convertie && !simuleeFacture ? cible.kwc : null)
   // Lot 69 (parcours, point 14) — demandée et pas encore lue (en vol, en échec) : la carte le dit (`partNonLue`), jamais muette.
-  const partFacture = simuleeFacture ?? (convertie
+  // ACAL1917 (rejeu) — sans simulation à jour, la carte dit l'état de la simulation (en cours, ou ce qu'elle attend), jamais
+  // « lancez la simulation » pendant qu'elle tourne ni quand elle attend un matériel.
+  const partFacture = partSelonLaSimulation(simuleeFacture ?? (convertie
     ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif) ?? partNonLue(lueFacture, cible.kwc)
-    : partServie(cible?.couverture, cible?.couverture?.motif))
+    : partServie(cible?.couverture, cible?.couverture?.motif)), servi.resultat)
   // ACAL1613 — le devis (méthode du devis, servie) annonce un autre pourcentage que la part dite par la carte : à plus d'un
   // point d'écart, la carte le dit à côté ; à 1 point ou moins, sans devis ou sans part dite : rien.
   const devis = servi.couvertureDevis
@@ -412,7 +414,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
     : figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
   const simuleeMax = simuleeA(kwcMax, { panneaux: kwcMax == null ? null : figuresMax?.panneaux })
   const lueMax = useCouvertureALaTaille(calepinageId, simuleeMax ? null : kwcMax)
-  const partMax = simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif) ?? partNonLue(lueMax, kwcMax)
+  const partMax = partSelonLaSimulation(simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
+    ?? partNonLue(lueMax, kwcMax), servi.resultat)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, partMax?.texte]
     .filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
