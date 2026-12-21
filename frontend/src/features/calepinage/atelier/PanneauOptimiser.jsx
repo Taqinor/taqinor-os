@@ -109,7 +109,7 @@ function fondDeCase(valeur, bas, haut) {
 /* Lot 42 (R42-12) — `pans_optimisables` du détail servi (`calepinage_detail.json`) : un rang par pan
    `{numero, cle, libelle, optimisable, motif}`. Clé absente (ancien serveur) : `null`, le champ libre d'avant. */
 const pansServis = (detail) => (Array.isArray(detail?.pans_optimisables) ? detail.pans_optimisables : null)
-const nomDuPan = (p) => `${p.libelle} (pan n° ${p.numero})`
+const nomDuPan = (p, mot = 'pan') => `${p.libelle} (${mot} n° ${p.numero})`
 
 /* Lot 63 (R27-8) — `dernier_balayage` du détail servi (`calepinage_detail.json`) : le dernier balayage mené à son terme,
    relu TEL QUEL à la réouverture (`le`, `pan`, `critere`, `resultat`) ; `perime` + `motif_perime` quand la pose a changé
@@ -164,6 +164,11 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
   const premierOptimisable = pans?.find((p) => p.optimisable) ?? null
   const aucunOptimisable = pans !== null && !premierOptimisable
   const nonOptimisables = (pans ?? []).filter((p) => !p.optimisable)
+  /* Lot 69 — un projet ENTIÈREMENT au sol parle de « champ », pas de « pan » (mot de toiture) ; un dossier de toiture,
+     ou mixte, garde ses mots inchangés. Le genre vient des surfaces de pose relues de l'atelier, jamais d'une supposition. */
+  const surfacesPose = builderApi?.serializeLayout?.()?.poseSurfaces
+  const auSol = !!pans?.length && pans.every((p) => surfaceDuPan(pans, p.numero, surfacesPose)?.kind === KIND_SOL)
+  const mot = auSol ? 'champ' : 'pan'
   const [panSaisi, setPan] = useState(null)
   // Le pan choisi par défaut est le premier optimisable servi ; sans la clé, le pan 1 d'avant.
   const pan = panSaisi ?? (pans ? String(premierOptimisable?.numero ?? '') : '1')
@@ -334,7 +339,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
       {aucunOptimisable && (
         <p className="text-sm text-warning" role="status" data-testid="acal469-aucun-pan">
           {pans.length
-            ? 'Aucun pan de ce calepinage ne se prête à l’optimisation : leur orientation est imposée (motif ci-dessous).'
+            ? `Aucun ${mot} de ce calepinage ne se prête à l’optimisation : leur orientation est imposée (motif ci-dessous).`
             : 'Ce calepinage n’a encore aucun pan : rien à optimiser.'}
         </p>
       )}
@@ -353,21 +358,21 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         <ul className="space-y-1 text-sm text-muted-foreground">
           {nonOptimisables.map((p) => (
             <li key={p.numero} data-testid="acal469-pan-motif">
-              {nomDuPan(p)}{p.motif ? ` : ${p.motif}` : ''}
+              {nomDuPan(p, mot)}{p.motif ? ` : ${p.motif}` : ''}
             </li>
           ))}
         </ul>
       )}
       <div className="flex flex-wrap items-end gap-3">
         {detailLu && <div>
-          <Label htmlFor="acal469-pan">Pan n°</Label>
+          <Label htmlFor="acal469-pan">{auSol ? 'Champ n°' : 'Pan n°'}</Label>
           {pans ? (
             <select id="acal469-pan" value={pan} onChange={(e) => setPan(e.target.value)} data-testid="acal469-pan-choix"
               className="min-h-11 w-full rounded-md border border-input bg-card px-2 text-sm text-foreground">
-              {!premierOptimisable && <option value="">Aucun pan à optimiser</option>}
+              {!premierOptimisable && <option value="">{`Aucun ${mot} à optimiser`}</option>}
               {pans.map((p) => (
                 <option key={p.numero} value={String(p.numero)} disabled={!p.optimisable} title={p.motif || undefined}>
-                  {nomDuPan(p)}
+                  {nomDuPan(p, mot)}
                 </option>
               ))}
             </select>
