@@ -453,10 +453,14 @@ def _raccordement_refuse(conception, materiel, reglages):
     pose, jamais sur une configuration supposée."""
     from .electrique import _verdicts_electriques
 
-    refus = [str(v.get('detail') or v.get('libelle') or '').strip()
+    from .pret_a_envoyer import _phrase_du_verdict
+
+    # Même chemin que ``pose_pour_moteur`` : la phrase COURTE servie (``raison``), pas le détail long de
+    # l'installateur ; une phrase par refus, commençant par une minuscule puisqu'elle suit « : ».
+    refus = [str(_phrase_du_verdict(v, v.get('detail') or v.get('libelle') or '')).strip()
              for v in _verdicts_electriques(conception, reglages=reglages) or ()
              if v.get('bloquant') and v.get('conforme') is False and v.get('code') != 'ratio_dc_ac']
-    refus = [r for r in refus if r]
+    refus = [r[:1].lower() + r[1:] for r in refus if r]
     if not refus:
         return None
     nom = ((materiel or {}).get('designations') or {}).get('module') or 'produit inconnu'

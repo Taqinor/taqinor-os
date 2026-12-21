@@ -59,7 +59,7 @@ _DETAILS = {
         'la tension est trop élevée',
         'retirer des panneaux de la chaîne ou choisir un onduleur dont la plage monte plus haut'),
     'vmp_hot_over_mppt_min': (
-        'Chaîne la plus courte par forte chaleur{t}', ('le', 'minimum de l’onduleur'),
+        'Chaîne la plus courte par forte chaleur{t}', ('le', 'bas de la plage MPPT de l’onduleur'),
         'la tension est trop basse',
         'ajouter des panneaux à la chaîne ou choisir un onduleur dont la plage commence plus bas'),
 }

@@ -146,10 +146,10 @@ class RaisonCourteDuVerdictTest(SimpleTestCase):
 
         cas = [
             ('vmp_hot_over_mppt_min', 562.0, 140.0, 'au-dessus', True,
-             'Chaîne la plus courte par forte chaleur : 562,0 V, au-dessus du minimum de l’onduleur (140,0 V). '
-             'Conforme.'),
+             'Chaîne la plus courte par forte chaleur : 562,0 V, au-dessus du bas de la plage '
+             'MPPT de l’onduleur (140,0 V). Conforme.'),
             ('vmp_hot_over_mppt_min', 141.4, 150.0, 'au-dessus', False,
-             'Chaîne la plus courte par forte chaleur : 141,4 V, sous le minimum de l’onduleur (150,0 V). '
+             'Chaîne la plus courte par forte chaleur : 141,4 V, sous le bas de la plage MPPT de l’onduleur (150,0 V). '
              'Non conforme : la tension est trop basse. À faire : ajouter des panneaux à la chaîne ou choisir un '
              'onduleur dont la plage commence plus bas.'),
             ('voc_cold_under_vmax', 343.0, 600.0, 'sous', True,
@@ -167,8 +167,8 @@ class RaisonCourteDuVerdictTest(SimpleTestCase):
              '(450,0 V). Non conforme : la tension est trop élevée. À faire : retirer des panneaux de la chaîne '
              'ou choisir un onduleur dont la plage monte plus haut.'),
             ('vmp_hot_over_mppt_min', 150.0, 150.0, 'au-dessus', True,  # pile sur la borne : conforme
-             'Chaîne la plus courte par forte chaleur : 150,0 V, au-dessus du minimum de l’onduleur (150,0 V). '
-             'Conforme.'),
+             'Chaîne la plus courte par forte chaleur : 150,0 V, au-dessus du bas de la plage '
+             'MPPT de l’onduleur (150,0 V). Conforme.'),
         ]
         for code, valeur, borne, sens, conforme, attendu in cas:
             with self.subTest(code=code, valeur=valeur):

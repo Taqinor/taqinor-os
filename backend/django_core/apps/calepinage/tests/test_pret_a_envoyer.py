@@ -550,7 +550,7 @@ class ControlesElectriquesTest(SimpleTestCase):
     def test_la_temperature_se_lit_avant_la_valeur_pas_collee_a_la_borne(self):
         """Constat : « … 140,0 V à 70,0 °C » se lisait comme une borne à 70 °C. La température vient après le nom
         de ce qui est mesuré, avant la valeur ; une phrase d'une autre forme garde l'ancienne fin."""
-        detail = ('Chaîne la plus courte par forte chaleur : 562,0 V, au-dessus du minimum de l’onduleur '
+        detail = ('Chaîne la plus courte par forte chaleur : 562,0 V, au-dessus du bas de la plage MPPT de l’onduleur '
                   '(140,0 V). Conforme.')
         ligne = {'code': 'vmp_hot_over_mppt_min', 'conforme': True, 'bloquant': False, 'source': 'fiche',
                  'detail': detail, 'temperature_c': 70.0, 'temperature_mention': ''}

@@ -934,6 +934,29 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
                          'il est triphasé et le client est monophasé. Le devis prend « Onduleur réseau Huawei 10kW '
                          'Triphasé ».')
 
+    def test_la_note_du_raccordement_refuse_est_une_phrase_par_refus_sans_detail_d_installateur(self):
+        """R-A1 — ``_raccordement_refuse`` lit la phrase courte servie (``raison``), comme ``pose_pour_moteur`` :
+        la note entière pour un refus, puis pour deux (séparés par « ; »), sans « Non conforme » ni « À faire »."""
+        from apps.calepinage.services import devis
+        from apps.calepinage.services.electrique import _verdict
+
+        froid = _verdict('voc_cold_under_vmax', 'x', 612.0, 600.0, 'sous', bloquant=True, unite='V')
+        courant = _verdict('courant_par_entree_mppt', 'x', 18.6, 18.0, 'sous', bloquant=True, unite='A',
+                           grandeur='isc')
+        materiel = {'designations': {'module': 'Panneau 710W'}}
+
+        def note(verdicts):
+            with mock.patch('apps.calepinage.services.electrique._verdicts_electriques', return_value=verdicts):
+                return devis._raccordement_refuse(None, materiel, None)
+        un = ('il ne se raccorde pas au panneau « Panneau 710W » : par grand froid, la tension des panneaux '
+              '(612,0 V) dépasse ce que cet onduleur supporte (600,0 V)')
+        self.assertEqual(note([froid]), un)
+        self.assertEqual(note([froid, courant]), un + ' ; le courant de court-circuit des panneaux (18,6 A) '
+                         'dépasse ce qu’une entrée de cet onduleur accepte (18,0 A)')
+        for texte in (note([froid]), note([froid, courant])):
+            self.assertNotIn('Non conforme', texte)
+            self.assertNotIn('À faire', texte)
+
     def test_acal2052_p2_l_onduleur_que_prend_le_devis_refuse_n_est_jamais_annonce_comme_bon(self):
         """ACAL2052 (P2) — Y lui-même refusé par l'UNIQUE juge (``equipements.compatibilite_du_materiel``, celui
         du contrôle bloquant) : la note le DIT avec sa raison, en clair, et ``onduleur_refuse`` est vrai ; sans
