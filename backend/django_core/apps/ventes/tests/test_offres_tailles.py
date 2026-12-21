@@ -2437,3 +2437,54 @@ class StructureDuDevisDansLesTaillesTests(TestCase):
         self.assertIsNotNone(lignes)
         self.assertEqual(self._structure_composee(lignes),
                          ('structure_acier', 'Pergola acier 4x3'))
+
+
+class TauxAuCompteurDesCartesTest(SimpleTestCase):
+    """R1 (lot 69, D-ACAL-311) — les cartes Éco/Max lisent leur taux d'autoconsommation « avec »
+    sur la production livrée (définition du calepinage) quand l'étude du devis lit le
+    calepinage ; sinon le moteur tel quel. Production et économies : inchangées."""
+
+    def _taux_lus(self, etude_params):
+        from apps.ventes import offres_tailles as ot
+        from apps.ventes.tests.test_etude_horaire import BatterieCalculUniqueTest
+
+        class _Arret(BaseException):
+            """Sort de la carte dès que le taux « avec » est posé."""
+
+        etude, _, _ = BatterieCalculUniqueTest._cas('ete_sature')
+        etude = dict(etude, rendement_batterie=0.9)
+        lignes = type('Compo', (list,), {})([
+            SimpleNamespace(produit=None, designation='Onduleur hybride', quantite=1, prix_unitaire=9000),
+            SimpleNamespace(produit=None, designation='Batterie 10 kWh', quantite=1, prix_unitaire=15000)])
+        lignes.roles = ['onduleur_hybride', 'batterie']
+        contexte = _contexte_factice(SimpleNamespace(
+            taux_tva=Decimal('20'), regles_calcul=12, etude_params=etude_params))
+        contexte.composer = lambda nb, avec_batterie=False, cible_kwh=None: lignes
+        vus = {}
+        vrai = ot._ajouter_taux
+
+        def espion(carte, annuel, variante):
+            vrai(carte, annuel, variante)
+            vus[variante] = (dict(annuel), dict(carte))
+            if variante == 'avec':
+                raise _Arret
+
+        with mock.patch('apps.ventes.etude_horaire.calculer_etude_horaire', return_value=etude), \
+                mock.patch('apps.ventes.dimensionnement._lire_composition',
+                           return_value={'batterie_kwh': 9.0}), \
+                mock.patch.object(ot, '_ajouter_taux', espion), self.assertRaises(_Arret):
+            ot._carte_moteur(contexte, 10)
+        return etude['annuel'], vus['avec']
+
+    def test_r1_meme_definition_que_la_carte_du_devis(self):
+        from apps.ventes.horaire.batterie_servie import CLE_BLOC, taux_au_compteur
+
+        moteur, (annuel, carte) = self._taux_lus({'etude_horaire': {CLE_BLOC: {'restitue_kwh_an': 1.0}}})
+        attendu = taux_au_compteur(moteur, 0.9)['taux_autoconso_avec']
+        self.assertEqual(annuel['taux_autoconso_avec'], attendu)
+        self.assertGreater(attendu, moteur['taux_autoconso_avec'])
+        self.assertEqual(annuel['couverture_avec'], moteur['couverture_avec'])
+        self.assertEqual(annuel['production_kwh'], moteur['production_kwh'])
+        # Sans lecture du calepinage : le moteur tel quel (aucune seconde définition sur la page).
+        moteur, (annuel, _) = self._taux_lus({})
+        self.assertEqual(annuel['taux_autoconso_avec'], moteur['taux_autoconso_avec'])

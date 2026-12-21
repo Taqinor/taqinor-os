@@ -2471,3 +2471,29 @@ class PosePourMoteurTest(TestCase):
         self.assertEqual(ecritures(vide.captured_queries), [])
         self.assertEqual(ligne(), incomplete_avant)
         self.assertEqual(avant['resultat'], incomplete_avant['resultat'])
+
+
+class AnnonceDeLaVarianteTest(SimpleTestCase):
+    """R3 (lot 69) — une simulation de VARIANTE s'annonce aussi quand un devis y est lié,
+    avec le pivot en ``calepinage`` et la variante pour expéditeur (le webhook public,
+    branché sur le seul modèle du calepinage, ne part pas)."""
+
+    def test_r3_lot69_variante_annoncee_seulement_avec_un_devis(self):
+        from types import SimpleNamespace
+
+        from core import events
+        pivot = SimpleNamespace(pk=3, company_id=7)
+
+        class _Variante(SimpleNamespace):
+            pass
+        avec_devis = _Variante(pk=9, devis_id=41)
+        with mock.patch.object(service, '_ecrire_resultat_variante') as ecrire, \
+                mock.patch.object(events.calepinage_simule, 'send') as envoi:
+            service._ecrire_les_blocs(pivot, avec_devis, {'simulation': {}})
+            ecrire.assert_called_once_with(avec_devis, {'simulation': {}})
+            envoi.assert_called_once_with(sender=_Variante, calepinage=pivot, company_id=7)
+            envoi.reset_mock()
+            # Sans devis lié, ou variante jamais enregistrée : rien à annoncer.
+            service._ecrire_les_blocs(pivot, _Variante(pk=9, devis_id=None), {})
+            service._ecrire_les_blocs(pivot, _Variante(pk=None, devis_id=41), {})
+            envoi.assert_not_called()
