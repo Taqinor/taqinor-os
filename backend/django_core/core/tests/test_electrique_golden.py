@@ -266,7 +266,7 @@ class ContratDesTiroirs(unittest.TestCase):
         conformite = resultat.tiroirs["electrique"]["conformite"]
         self.assertFalse(conformite["conforme"])
         self.assertTrue(conformite["bloquant"])
-        self.assertIn("REFUSÉE", conformite["alerte"])
+        self.assertIn("refusée", conformite["alerte"])
         proposition = conformite["repartition_proposee"]
         self.assertIsNotNone(proposition)
         self.assertEqual(proposition["patch"], {"taille_chaine": 8})

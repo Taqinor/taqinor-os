@@ -339,7 +339,7 @@ class ConceptionSurUnePoseDAutreTaille(BaseMateriel):
         self.assertEqual(materiel['provenances']['onduleur'], 'moteur')
         self.assertEqual(sum(chaine.nb_modules for chaine in conception.chaines), 16)  # mutant forçage : 12
         self.assertNotIn('en réserve', self._textes(conception))
-        self.assertNotIn('aucune découpe en chaînes ÉGALES', self._textes(conception))
+        self.assertNotIn('aucune découpe en chaînes égales', self._textes(conception))
         self.assertEqual(reference_de_longueur(calepinage), 12)
 
     def test_meme_taille_la_conception_est_imposee(self):
