@@ -715,3 +715,30 @@ class AccordDuVerbeDeLaPeremptionTest(SimpleTestCase):
                 self.assertEqual(self._motif(changees), 'simulation périmée : ' + noms
                                  + ' ont changé depuis le calcul du 21/12/2026')
 
+
+class DimensionnementDePompageNePerimeRienTest(SimpleTestCase):
+    """Lot 69 (perimee-cause) — enregistrer un dimensionnement de pompage (``resultat['pompage_dernier']``,
+    ``views/pompage.py::_enregistrer_dernier``) ne change pas l'empreinte de la simulation : aucune de ses
+    parties ne lit cette clé, les saisies électriques (``entree_electrique``) restent celles du calcul."""
+
+    def test_enregistrer_un_dimensionnement_de_pompage_ne_change_pas_l_empreinte(self):
+        from apps.calepinage.services.resultat import modifier_resultat
+        from apps.calepinage.services.simulation import construire_contexte
+        from apps.calepinage.views.pompage import CLE_POMPAGE_DERNIER
+
+        entree = {'dc_m': 12, 'phases': 3}
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom):
+                _contexte, meta = construire_contexte(
+                    _Calepinage(copy.deepcopy(layout), resultat={'entree_electrique': dict(entree)}),
+                    materiel=copy.deepcopy(MATERIEL))
+                depose = _document_simule(meta['hash_entree'], calcule_le=CALCULE_ACAL447)
+                depose[CLE_SIMULATION]['parties'] = dict(meta['parties_empreinte'])
+                pivot = _Calepinage(_aller_retour_base(layout),
+                                    resultat=_aller_retour_base({'entree_electrique': dict(entree), **depose}))
+                modifier_resultat(pivot, lambda resultat: resultat.__setitem__(CLE_POMPAGE_DERNIER, {
+                    'hmt': 40.0, 'enregistre_le': '2026-12-21T11:00:00+00:00'}))
+                self.assertIn(CLE_POMPAGE_DERNIER, pivot.resultat)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertIs(relu['simulation_perimee'], False, relu['motif'])
+                self.assertEqual(relu['motif'], '')
