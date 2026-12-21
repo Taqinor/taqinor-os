@@ -744,6 +744,14 @@ function usePublierResume(valeurs) {
   }, [publier, cle])
 }
 
+/** ACAL1501 — [libellé, valeur] de la production lue au constructeur : la mention de source qu'il y joint (« · simulation »,
+    « · estimation ») passe dans le libellé, une seule fois ; une estimation dit qu'elle ne compte pas les ombres proches. */
+function productionDeLaPuce(production) {
+  const simulation = /·\s*simulation\s*$/i.test(production ?? '')
+  const valeur = String(production ?? '').replace(/\s*·\s*(simulation|estimation)\s*$/i, '')
+  return simulation ? ['Production · simulation', valeur] : ['Production · estimation', `${valeur} · hors ombres proches`]
+}
+
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
@@ -767,8 +775,11 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       [`Puissance${pan}`, figures.kwc, <Pourquoi key="?" cle="toit.reco_puissance" />],
       ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
       // ACAL2022 — la production est celle de la conception SERVIE ; pendant le dessin, « au prochain enregistrement ».
+      // ACAL1501 — la production servie avant simulation est celle de la conception, SANS les ombres proches dessinées (cheminée,
+      // arbre) : nommée « estimation » (maquette v2) et dite « hors ombres proches » ; « simulation » seulement quand le
+      // constructeur la lit au P50 d'une simulation complète (`affichageErp.texteProductionServie`). Jamais un chiffre prétendu ombré.
       [...(enAttente ? ['Production', 'Calcul en cours']
-        : figures.productionKwh != null ? ['Production · conception', figures.production]
+        : figures.productionKwh != null ? productionDeLaPuce(figures.production)
         // M5 — la raison est celle que dit le constructeur (`affichageErp.raisonSansValeur`) : « au prochain enregistrement » seulement là où il
         // est vrai, sinon « calculée pour la conception du lead : X kWc — votre pose en compte Y kWc ».
         : ['Production', figures.production ? figures.production.replace(/^production\s+/i, '') : null]),
@@ -783,7 +794,9 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const lus = indicateurs.filter(([, valeur]) => valeur)
   // ACAL2138 — Panneaux / Puissance / Production, les valeurs MÊMES de la carte, publiées pour la poignée du tiroir (téléphone).
   const resumeTiroir = lus.filter(([libelle]) => libelle !== 'Total du site' && libelle !== 'De la consommation')
-    .map(([libelle, valeur], i) => ({ libelle, valeur, court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}` : valeur }))
+    .map(([libelle, valeur], i) => ({ libelle, valeur, court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
+      // ACAL1501 — sur la poignée (téléphone), l'estimation reste nommée, en un mot : jamais un chiffre nu pris pour une production ombrée.
+      : libelle === 'Production · estimation' ? valeur.replace(/ · hors ombres proches$/, ' · estimation') : valeur }))
   // ACAL2029 — les chiffres du constructeur sont ceux de son dernier calcul (recalcul injoignable) : DIT à côté d'eux, dans la
   // carte et, carte repliée au téléphone, en « hors ligne » au bout des valeurs de la poignée (la phrase entière au lecteur d'écran).
   const horsLigne = publiee || lus.length === 0 ? null : figures.horsLigne

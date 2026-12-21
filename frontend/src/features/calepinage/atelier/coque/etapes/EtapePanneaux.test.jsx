@@ -1316,12 +1316,31 @@ describe('étape Panneaux — sur la carte', () => {
     expect(bloc).toHaveTextContent('OmbragéPlein soleil')
   })
 
+  it('ACAL1501 — puce : la production servie avant simulation se dit « estimation, hors ombres proches », celle d’une simulation complète « simulation »', async () => {
+    monterConstructeur({ prod: '6 689 kWh/an · estimation', cover: '—' })
+    rendre()
+    let puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('6 689'))
+    expect(puce).toHaveTextContent('Production · estimation')
+    expect(puce).toHaveTextContent('6 689 kWh / an · hors ombres proches')
+    expect(puce.textContent.match(/estimation/g)).toHaveLength(1) // la mention du constructeur n'est pas dite deux fois
+    cleanup()
+    document.getElementById('faux-constructeur').remove()
+    monterConstructeur({ prod: '6 412 kWh/an · simulation', cover: '—' })
+    rendre()
+    puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('6 412'))
+    expect(puce).toHaveTextContent('Production · simulation')
+    expect(puce).not.toHaveTextContent('hors ombres proches')
+    expect(puce).not.toHaveTextContent('estimation')
+  })
+
   it('puce : les quatre chiffres lus ; un chiffre absent est omis', async () => {
     monterConstructeur()
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(puce).toHaveTextContent('11 480'))
-    for (const t of ['Panneaux', '12', 'Puissance', '6,96 kWc', 'Production · conception', '11 480 kWh / an', 'De la consommation', '≈ 82 %']) {
+    for (const t of ['Panneaux', '12', 'Puissance', '6,96 kWc', 'Production · estimation', '11 480 kWh / an · hors ombres proches', 'De la consommation', '≈ 82 %']) {
       expect(puce).toHaveTextContent(t)
     }
     cleanup()
@@ -1362,7 +1381,7 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('Production la première année')
     // Espaces normalisés (la valeur rendue est insécable) : sinon l'assertion « absent » passerait à vide.
     expect(sansEspaces(puce.textContent)).not.toContain(sansEspaces(kwh(servi.production.total.p50_kwh)))
-    expect(puce).toHaveTextContent('Production · conception')
+    expect(puce).toHaveTextContent('Production · estimation')
     act(() => publierPoseModifiee(7, false)) // enregistrée : la simulation servie redevient celle de l'écran
     expect(puce).toHaveTextContent('Production la première année')
   })
@@ -1532,7 +1551,7 @@ describe('étape Panneaux — sur la carte', () => {
   it('puce : résultat publié INCOMPLET → l’estimation reste, et la simulation est CITÉE à côté (ACAL1914), jamais à sa place', async () => {
     const puce = await puceAvec({ simule: true, simulation_perimee: false,
       production: { total: { p50_kwh: 52695, complete: false } }, pose: { total_modules: 36 } })
-    expect(puce).toHaveTextContent('Production · conception')
+    expect(puce).toHaveTextContent('Production · estimation')
     expect(puce).not.toHaveTextContent('Production la première année')
     await waitFor(() => expect(within(puce).getByTestId('cal-puce-simulation-incomplete')).toHaveTextContent('La simulation dit 52 695 kWh'))
     expect(puce).toHaveTextContent('borne haute')
@@ -1554,7 +1573,7 @@ describe('étape Panneaux — sur la carte', () => {
       electrique: { verdicts: [{ code: 'vmp_hot_over_mppt_min', conforme: false, raison }] }, pose: { total_modules: 36 } })
     const reserve = await waitFor(() => { const z = puce.querySelector('[data-zone="production-nulle"]'); expect(z).not.toBeNull(); return z })
     for (const t of ['La simulation ne trouve aucune production pour cette pose.', 'Cause : Par forte chaleur, la tension des panneaux (105,4 V)', 'à l’étape Électrique']) expect(reserve).toHaveTextContent(t)
-    expect(puce).toHaveTextContent('Production · conception')
+    expect(puce).toHaveTextContent('Production · estimation')
   })
 
   it('puce : résultat périmé ou complet → aucune phrase « la simulation dit » (ACAL1914)', async () => {
@@ -1567,7 +1586,7 @@ describe('étape Panneaux — sur la carte', () => {
   it('puce : résultat périmé → l’estimation du constructeur, nommée « estimation »', async () => {
     const puce = await puceAvec({ simule: true, simulation_perimee: true,
       production: { total: { p50_kwh: 52695, complete: true } }, pose: { total_modules: 36 } })
-    expect(puce).toHaveTextContent('Production · conception')
+    expect(puce).toHaveTextContent('Production · estimation')
     expect(puce).toHaveTextContent('11 480 kWh / an')
     expect(puce).not.toHaveTextContent('52 695')
   })
@@ -1634,7 +1653,7 @@ describe('étape Panneaux — sur la carte', () => {
     expect(phrase).toHaveTextContent('Production et économie calculées pour la conception du lead : 21,60 kWc — votre pose en compte 6,96 kWc.')
     expect(puce.textContent.split('calculées pour la conception').length).toBe(2) // une seule fois
     expect(puce).not.toHaveTextContent('prochain enregistrement')
-    expect(puce).not.toHaveTextContent('Production · conception') // aucune production en kWh n'est servie
+    expect(puce).not.toHaveTextContent('Production · estimation') // aucune production en kWh n'est servie
   })
 
   // Lot 11 — la carte de pose du constructeur dit « N panneaux posés ne sont raccordés à aucune chaîne » : le panneau pas-à-pas la relit.
