@@ -185,9 +185,24 @@ def _inventaire_des_sorties(calepinage):
         'dxf_porte_les_chaines': bool(dxf_chaines),
         # ACAL2154 — pourquoi le DXF ne porte pas les chaînes : conception non enregistrée (rien à dessiner) ou
         # enregistrée sans chaînes affectées ; ``None`` quand il les porte.
-        'dxf_sans_chaines_cause': (None if dxf_chaines else 'sans_affectation' if dessinable else 'non_enregistre'),
+        'dxf_sans_chaines_cause': _cause_sans_chaines(calepinage, dessinable, dxf_chaines),
         'sorties': sorties,
     }
+
+
+def _cause_sans_chaines(calepinage, dessinable, dxf_chaines):
+    """ACAL2154 — pourquoi le DXF ne porte pas les chaînes : ``None`` (il les porte), ``non_enregistre`` (aucune
+    conception), ``planche_refusee`` (conception enregistrée que la planche refuse), ``en_recalcul`` (les chaînes
+    sont affectées mais ne sont pas publiées tant que le calcul tourne), ``sans_affectation``."""
+    from ..services.equipements import conception_en_recalcul
+
+    if dxf_chaines:
+        return None
+    if not calepinage.roof_layout:
+        return 'non_enregistre'
+    if not dessinable:
+        return 'planche_refusee'
+    return 'en_recalcul' if conception_en_recalcul(calepinage) else 'sans_affectation'
 
 
 def porte_execution(calepinage, piece):

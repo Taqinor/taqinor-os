@@ -30,6 +30,7 @@ const CARTES = [
     // affectation publiée, ou tant que la conception est en recalcul) et ce qu'il y a à faire.
     avisSansChaine: 'Enregistrez le calepinage pour que le plan porte les chaînes.',
     // ACAL2154 — calepinage enregistré mais sans chaîne affectée : le geste utile est l'affectation, pas l'enregistrement.
+    avisPlanRefuse: 'Le plan ne peut pas être produit : la raison est donnée plus bas.',
     avisSansAffectation: 'Affectez les chaînes à l’étape Électrique pour que le plan les porte.',
     avisSansChaineEnRecalcul: 'La conception se recalcule : le plan portera les chaînes une fois le calcul terminé.' },
 ]
@@ -59,7 +60,8 @@ export function chainesDansLeDxf(resultat) {
 
 /** ACAL2154 — l'avis de la carte DXF sans chaîne : recalcul, sinon la cause servie (`sorties/` › `dxf_sans_chaines_cause`). */
 function avisDeLaCarte(carte, enRecalcul, cause) {
-  if (enRecalcul) return carte.avisSansChaineEnRecalcul
+  if (enRecalcul || cause === 'en_recalcul') return carte.avisSansChaineEnRecalcul
+  if (cause === 'planche_refusee' && carte.avisPlanRefuse) return carte.avisPlanRefuse
   return cause === 'sans_affectation' && carte.avisSansAffectation ? carte.avisSansAffectation : carte.avisSansChaine
 }
 

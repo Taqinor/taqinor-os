@@ -84,6 +84,11 @@ class FormeDuContratTest(SimpleTestCase):
             self.assertIsNone(vue_sorties.inventaire_des_sorties(FauxCalepinage())['dxf_sans_chaines_cause'])
         vide = vue_sorties.inventaire_des_sorties(FauxCalepinage(roof_layout={}))
         self.assertEqual(vide['dxf_sans_chaines_cause'], 'non_enregistre')
+        refusee = vue_sorties.inventaire_des_sorties(FauxCalepinage(roof_layout={'pans': 'illisible'}))
+        self.assertEqual(refusee['dxf_sans_chaines_cause'], 'planche_refusee')
+        with mock.patch('apps.calepinage.services.equipements.conception_en_recalcul', return_value=True):
+            recalcul = vue_sorties.inventaire_des_sorties(FauxCalepinage())
+        self.assertEqual(recalcul['dxf_sans_chaines_cause'], 'en_recalcul')
 
     def test_les_cles_d_une_sortie_sont_celles_du_contrat(self):
         attendues = sorted(CONTRAT['exemple']['sorties'][0])
