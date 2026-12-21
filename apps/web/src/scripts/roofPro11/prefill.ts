@@ -1530,8 +1530,20 @@ export function selectionSansChangement(
   a: Pick<AreaRecord, 'vertices' | 'obstacles' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'facingManual' | 'neededPanels' | 'neededAuto' | 'geometrieEnregistree'>,
   vif: Pick<AreaRecord, 'vertices' | 'obstacles' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'facingManual' | 'neededPanels' | 'neededAuto'>,
   geo: SerializedZoneGeometry | null,
+  poseTouchee?: boolean,
 ): boolean {
   if (!a.geometrieEnregistree || !geo) return false;
+  if (poseTouchee === false) {
+    // Lot 69 — la pose affichée a été REJOUÉE depuis le document et aucun geste ne l'a touchée : « Voir » ne la compare plus à la
+    // pose re-dérivée (ses numéros, ses centres, son nombre peuvent différer sans que rien n'ait changé) mais à ses ENTRÉES.
+    // Un besoin automatique se re-dérive au chargement : son changement APRÈS le rejeu lève `poseTouchee` (roof-tool).
+    const auto = a.neededAuto === true && vif.neededAuto === true;
+    const entrees = ['vertices', 'obstacles', 'roofType', 'pitchDeg', 'facingAzimuthDeg', 'facingManual', 'neededAuto', ...(auto ? [] : ['neededPanels'])] as const;
+    const saved = a.geometrieEnregistree;
+    return entrees.every((k) => memeJson(a[k] ?? null, vif[k] ?? null))
+      && (['azimuthDeg', 'tiltDeg', 'mode'] as const).every((k) => memeJson(saved[k] ?? null, geo[k] ?? null))
+      && (typeof saved.moduleId !== 'string' || saved.moduleId === geo.moduleId); // un modèle CHOISI depuis l'enregistrement est un changement d'entrée
+  }
   const cles = ['vertices', 'obstacles', 'roofType', 'pitchDeg', 'facingAzimuthDeg', 'facingManual', 'neededPanels', 'neededAuto'] as const;
   return cles.every((k) => memeJson(a[k] ?? null, vif[k] ?? null)) && (['count', 'panels', 'azimuthDeg', 'tiltDeg'] as const).every((k) => memeJson(a.geometrieEnregistree?.[k] ?? null, geo[k] ?? null)); // la pose ; tables d'ombrage / accès solaire relus restent ceux du document
 }

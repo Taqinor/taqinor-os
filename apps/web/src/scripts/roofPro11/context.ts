@@ -382,6 +382,8 @@ export interface Ctx {
   ombrageEnregistre?: { matrice: number[][]; signature: string | null } | null;
   /** Lot 69 — la matrice 12×24 écrite au DOCUMENT (`shading12x24`) : distincte de `shadeFactors` (qui suit le pan affiché), elle ne change que si les entrées du pan regardé changent (`suivreMatriceDocument`). Absente (undefined) : `shadeFactors` fait foi, comme avant. */
   matriceDocument?: number[][] | null;
+  /** Lot 69 — vrai dès qu'un geste (ou l'annulation / le besoin qui change) a touché la pose du pan actif depuis qu'elle a été rejouée ; faux = la pose affichée est celle du document, « Voir » n'a rien à réécrire. Absent : on suppose touchée (comportement d'avant). */
+  poseTouchee?: boolean;
   /** ACAL27 — les entrées `shadeObstructions[]` RELUES que l'atelier ne sait pas recalculer
    *  (un `contour`, un `centre` sans bout d'ombre) : transmises telles quelles au document. */
   shadeObstructionsNonLues?: Array<Record<string, unknown>>;

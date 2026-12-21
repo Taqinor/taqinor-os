@@ -1157,6 +1157,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   // CAL100 — corps extrait vers `layoutHistory.ts::photoAtelierDepuisCtx` (ACAL515).
   function snapshotWorkshop(): WorkshopSnapshot { return photoAtelierDepuisCtx(ctx); }
   function applyWorkshopSnapshot(s: WorkshopSnapshot) {
+    ctx.poseTouchee = true; // Lot 69 — Annuler / Rétablir change la pose
     if (Array.isArray(ctx.vertices)) ctx.vertices = s.vertices.map((v) => [v[0], v[1]]);
     if (Array.isArray(ctx.obstacles)) ctx.obstacles = s.obstacles.map((o) => ({ ...o }));
     // `ctx.areas` est `readonly` (référence stable, mutée EN PLACE partout ailleurs) —
@@ -1180,6 +1181,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  (via `ctx.pushWorkshopHistory`) juste avant de retirer/ajouter/déplacer un obstacle,
    *  éditer le tracé, ou changer la pose du pan actif. */
   function pushWorkshopHistory() {
+    ctx.poseTouchee = true; // Lot 69 — un geste va toucher l'atelier : « Voir » devra le réécrire
     workshopHistory.push(snapshotWorkshop());
     syncUndoRedoButtons(); // ACAL1403 — Annuler s'allume dès qu'un geste est à défaire
   }
@@ -1763,6 +1765,14 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  `panels: []` → le pan se rouvre VIDE (0 case occupée, gardée par `hydrated`), jamais avec l'occupation par
    *  défaut du gagnant ; l'écart à la cible est dit, jamais appliqué. Sans tableau `panels` : rien n'est rejoué. */
   function rejouerPoseEnregistree(
+    geo: { panels?: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[]; origin?: readonly [number, number]; mode?: string } | null | undefined,
+    nouveauDocument = false,
+  ): boolean {
+    const rejouee = rejouerPoseEnregistreeBrut(geo, nouveauDocument);
+    ctx.poseTouchee = false; // Lot 69 — la pose affichée est celle du document : point de départ, rien n'est encore touché
+    return rejouee;
+  }
+  function rejouerPoseEnregistreeBrut(
     geo: { panels?: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[]; origin?: readonly [number, number]; mode?: string } | null | undefined,
     nouveauDocument = false,
   ): boolean {

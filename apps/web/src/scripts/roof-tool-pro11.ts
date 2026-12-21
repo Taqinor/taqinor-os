@@ -2359,7 +2359,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // besoin énergétique — donc une édition d'obstacle ne réécrit jamais ce nombre.
     if (neededAuto) {
       const n = neededPanelsForTarget(rec.targetAnnualKwh, ctx.centroidLat);
+      const besoinAvant = neededPanels;
       neededPanels = n > 0 ? clampNeeded(n) : besoinAutoRelu(ctx.documentRelu, activeAreaId, bill);
+      if (neededPanels !== besoinAvant) ctx.poseTouchee = true; // Lot 69 — un besoin qui change reste un changement de la pose du pan : « Voir » le réécrit alors
     }
     // FIX 2 (V6) — la MATRICE complète remplace les ~6 lignes : balayage estimé
     // instantané affiché, puis affiné PVGIS au GPS exact ci-dessous.
@@ -2762,7 +2764,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (!target) return;
     const actif = activeArea();
     const geoVive = actif && closed && vertices.length >= 3 ? geometrieZoneActive(ctx, activeSolarAccessMeta() ?? undefined) : null;
-    if (!(actif && selectionSansChangement(actif, { vertices, obstacles, roofType, pitchDeg, facingAzimuthDeg, facingManual, neededPanels, neededAuto }, geoVive))) { // ACAL1916 — « Voir » ne réécrit pas un pan intact
+    if (!(actif && selectionSansChangement(actif, { vertices, obstacles, roofType, pitchDeg, facingAzimuthDeg, facingManual, neededPanels, neededAuto }, geoVive, ctx.poseTouchee))) { // ACAL1916 — « Voir » ne réécrit pas un pan intact
       capturerGeometrieActive(); // ACAL28
       snapshotActiveAreaGeometry();
       snapshotActiveAreaResult();

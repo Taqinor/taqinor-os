@@ -2185,6 +2185,31 @@ describe('ACAL1916 — choisir un pan ne marque pas le document modifié', () =>
     const a = { ...pan(), geometrieEnregistree: undefined };
     expect(selectionSansChangement(a as never, vif(a as never), null)).toBe(false);
   });
+  // Lot 69 — « Voir » ne re-pose jamais un pan : la pose rejouée du document, non touchée par un geste, n'est pas réécrite
+  // même quand le re-pavage a redérivé d'autres centres / numéros / nombre (document écrit par une autre version de l'atelier).
+  const repavee = { count: 6, panels: [{ cx: 5, cy: 7, n: 112 }, { cx: 6, cy: 7, n: 113 }] };
+  it('Lot 69 : pose rejouée et non touchée ⇒ les panneaux re-dérivés ne comptent pas', () => {
+    const a = pan();
+    expect(selectionSansChangement(a as never, vif(a), repavee as never)).toBe(false); // sans le signal : l'ancien comportement strict
+    expect(selectionSansChangement(a as never, vif(a), repavee as never, undefined)).toBe(false);
+    expect(selectionSansChangement(a as never, vif(a), repavee as never, true)).toBe(false); // geste sur la pose : on capture
+    expect(selectionSansChangement(a as never, vif(a), repavee as never, false)).toBe(true); // rien touché : la pose du document reste
+  });
+  it('Lot 69 : le besoin automatique re-dérivé au chargement ne force pas une réécriture, un besoin figé qui change oui', () => {
+    const a = pan();
+    expect(selectionSansChangement(a as never, { ...vif(a), neededPanels: 9 }, repavee as never, false)).toBe(true); // auto des deux côtés : se re-dérive
+    const fige = { ...a, neededAuto: false };
+    expect(selectionSansChangement(fige as never, { ...vif(fige as never), neededPanels: 9 }, repavee as never, false)).toBe(false);
+  });
+  it('Lot 69 : une entrée du pan qui change (pente, obstacle, modèle choisi, sens) reste capturée même sans geste de pose', () => {
+    const a = pan();
+    expect(selectionSansChangement(a as never, { ...vif(a), pitchDeg: 22 }, repavee as never, false)).toBe(false);
+    expect(selectionSansChangement(a as never, { ...vif(a), obstacles: [{ id: 'o' }] as never }, repavee as never, false)).toBe(false);
+    expect(selectionSansChangement(a as never, vif(a), { ...repavee, azimuthDeg: 90 } as never, false)).toBe(false);
+    const choisi = { ...a, geometrieEnregistree: { ...a.geometrieEnregistree, moduleId: 'A' } };
+    expect(selectionSansChangement(choisi as never, vif(choisi as never), { ...repavee, moduleId: 'B' } as never, false)).toBe(false);
+    expect(selectionSansChangement(choisi as never, vif(choisi as never), { ...repavee, moduleId: 'A' } as never, false)).toBe(true);
+  });
 });
 
 describe('ACAL1707 — « 2 pans » sur un toit à 4 panneaux pose et enregistre 4 panneaux', () => {
