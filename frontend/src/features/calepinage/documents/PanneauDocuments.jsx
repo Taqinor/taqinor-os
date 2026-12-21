@@ -18,7 +18,7 @@ import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
 import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
-import ColonneDocuments from './ColonneDocuments'
+import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 /* ============================================================================
@@ -541,7 +541,7 @@ const SORTIES_REMETTABLES = new Set([
     servie est affichée telle quelle (libellé, format, motif) ; l'`endpoint`
     vient de l'entrée, jamais reconstruit. */
 function SectionSorties({
-  sorties, enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise,
+  sorties, enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise, carteDxf = null,
 }) {
   const [expert] = useModeExpert()
   if (!sorties?.length) return null
@@ -563,6 +563,14 @@ function SectionSorties({
                 <div>
                   <p className="text-sm text-foreground">{sortie.libelle}</p>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{sortie.format}</p>
+                  {/* Lot 69 (ACAL1721) — la ligne DXF dit ce que dit la carte guidée : même description, même avis
+                      (`cartesGuide`, `AvisDeCarte`), au lieu de l'ancienne carte qui taisait « Enregistrez le calepinage… ». */}
+                  {sortie.code === 'dxf' && carteDxf ? (
+                    <>
+                      <p className="cdoc-carte-description">{carteDxf.description}</p>
+                      <AvisDeCarte carte={carteDxf} />
+                    </>
+                  ) : null}
                 </div>
                 {!rendu3d && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -1008,6 +1016,18 @@ function PanneauDocumentsDuCalepinage({
   if (error && !data) return <ErreurInventaire message={error} onReessayer={refetch} />
 
   const documents = data?.documents || []
+  // Lot 69 — le serveur dit lui-même si le DXF porte les chaînes (`sorties/` › `dxf_porte_les_chaines`) ; sans la clé,
+  // la lecture de l'affectation publiée (`resultat/`, lue à l'écran guidé seulement) reste le repli. Inconnu (`null`) :
+  // la vue Expert ne dit rien de plus que la pièce servie.
+  const chainesServies = typeof inventaireSorties?.dxf_porte_les_chaines === 'boolean'
+    ? inventaireSorties.dxf_porte_les_chaines : (guide ? chainesDansLeDxf(resultatServi) : null)
+  const cartes = cartesGuide(documents, inventaireSorties?.sorties,
+    {
+      sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
+      chainesDansLeDxf: chainesServies === true,
+      enRecalcul: resultatServi?.conception?.en_recalcul === true,
+    })
+  const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 
   const vueExpert = (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-doc-panneau">
@@ -1052,6 +1072,7 @@ function PanneauDocumentsDuCalepinage({
         onTelecharger={telechargerSortie}
         onRemettre={remettreSortie}
         onApercu={apercuSortie}
+        carteDxf={carteDxf}
       />
       {/* CALX28 — HORS inventaire (aucun document ne le déclare) : toujours
           visible, jamais gouverné par `disponible`. */}
@@ -1079,15 +1100,6 @@ function PanneauDocumentsDuCalepinage({
   )
   if (!guide) return vueExpert
 
-  const cartes = cartesGuide(documents, inventaireSorties?.sorties,
-    {
-      sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
-      // Lot 69 — le serveur dit lui-même si le DXF porte les chaînes (`sorties/` › `dxf_porte_les_chaines`) ; sans la clé,
-      // la lecture de l'affectation publiée (`resultat/`) reste le repli.
-      chainesDansLeDxf: typeof inventaireSorties?.dxf_porte_les_chaines === 'boolean'
-        ? inventaireSorties.dxf_porte_les_chaines : chainesDansLeDxf(resultatServi),
-      enRecalcul: resultatServi?.conception?.en_recalcul === true,
-    })
   const estDocument = (carte) => carte.source === 'document'
   return (
     <>

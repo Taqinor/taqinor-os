@@ -892,6 +892,27 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
       .toHaveTextContent(sortieDe('plan_masse_pdf').motif_indisponible)
   })
 
+  /* Lot 69 (ACAL1721, relecture resultats-41) — en Expert la ligne DXF était l'ancienne carte, sans la phrase qui dit quoi
+     faire : elle rend désormais la description et l'avis de `cartesGuide` par le MÊME composant que la carte guidée.
+     Clé `dxf_porte_les_chaines` absente : rien n'est affirmé. Mutant : ne pas passer `carteDxf` ⇒ échec. */
+  it.each([
+    [false, 'chaque panneau numéroté, avec son pan.', true],
+    [true, 'chaque panneau numéroté, avec son pan et sa chaîne.', false],
+    [undefined, null, false],
+  ])('Lot 69 — vue Expert, `dxf_porte_les_chaines` = %s : la ligne DXF dit ce que dit la carte guidée', async (cle, phrase, avis) => {
+    servirInventaire('exemple')
+    const sorties = reponseContrat(APP, 'calepinage_sorties', 'exemple')
+    const { dxf_porte_les_chaines: _retire, ...sansCle } = sorties.data
+    calepinageApi.calepinages.sorties.mockResolvedValue({ ...sorties, data: cle === undefined ? sansCle : { ...sansCle, dxf_porte_les_chaines: cle } })
+    rendre()
+    const ligne = await screen.findByTestId('cal-doc-sorties-carte-dxf')
+    if (phrase) expect(ligne).toHaveTextContent(phrase)
+    else expect(ligne.textContent).not.toMatch(/numéroté/)
+    const texteAvis = within(ligne).queryByTestId('cal-docs-avis-dxf')
+    if (avis) expect(texteAvis).toHaveTextContent('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    else expect(texteAvis).toBeNull()
+  })
+
   it('telecharge l’endpoint servi tel quel', async () => {
     servirSorties()
     calepinageApi.calepinages.telechargerSortie.mockResolvedValue({ data: new Blob(['x']), headers: {} })
@@ -1389,6 +1410,24 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       expect(getComputedStyle(screen.getByTestId('cal-docs-liste')).flexGrow).toBe('1')
       fireEvent.click(within(motif.closest('[data-testid="cal-docs-carte"]')).getByRole('button', { pressed: false }))
       expect(await screen.findByTestId('cal-docs-colonne-motif')).toHaveTextContent(long) // le motif servi, en entier
+    } finally {
+      style.remove()
+    }
+  })
+
+  /* Lot 69 (ACAL1721, relecture resultats-41) — à 1440 × 900 l'avis de la carte DXF se lisait « Enregistrez le cal… » :
+     il passe à la ligne, jamais coupé par l'ellipse du motif. Mutant : retirer `.cdoc-carte-avis` de la règle ⇒ échec. */
+  it('Lot 69 — l’avis de la carte DXF passe à la ligne, sans ellipse ; le motif garde la sienne', async () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    document.head.appendChild(style)
+    try {
+      servir() // le contrat sert `dxf_porte_les_chaines: false`
+      monter()
+      const avis = await screen.findByTestId('cal-docs-avis-dxf')
+      expect(avis).toHaveTextContent('Enregistrez le calepinage pour que le plan porte les chaînes.')
+      const c = getComputedStyle(avis)
+      expect([c.whiteSpace, c.overflow, c.textOverflow]).toEqual(['normal', 'visible', 'clip'])
     } finally {
       style.remove()
     }

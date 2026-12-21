@@ -37,6 +37,23 @@ function etatDeLaCarte(carte) {
   return { ton: 'manque', texte: manque ? `Il manque : ${manque}` : 'Pas encore prête' }
 }
 
+/** Lot 69 (ACAL1721) — l'avis (« Enregistrez le calepinage pour que le plan porte les chaînes. ») et la mention
+    « Provisoire » d'une carte de `cartesGuide` : UN composant, rendu par la carte guidée ET par la ligne DXF de la vue
+    Expert (`PanneauDocuments.jsx::SectionSorties`), qui rendait l'ancienne carte sans cette phrase. Les deux passent
+    à la ligne, jamais coupés par l'ellipse du motif (`.cdoc-carte-avis`, `.cdoc-carte-mention`). */
+export function AvisDeCarte({ carte }) {
+  return (
+    <>
+      {carte?.avis ? (
+        <p className="cdoc-carte-motif cdoc-carte-avis" data-testid={`cal-docs-avis-${carte.cle}`}>{carte.avis}</p>
+      ) : null}
+      {carte?.mention ? (
+        <p className="cdoc-carte-motif cdoc-carte-mention" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
+      ) : null}
+    </>
+  )
+}
+
 function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
   const { disponible } = carte
   const etat = etatDeLaCarte(carte)
@@ -52,12 +69,7 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
         <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
           <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
         </span>
-        {carte.avis ? (
-          <p className="cdoc-carte-motif" data-testid={`cal-docs-avis-${carte.cle}`}>{carte.avis}</p>
-        ) : null}
-        {carte.mention ? (
-          <p className="cdoc-carte-motif cdoc-carte-mention" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
-        ) : null}
+        <AvisDeCarte carte={carte} />
         {carte.livre ? (
           // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
           <button type="button" className="cdoc-carte-lien" disabled={!disponible || enCours}
