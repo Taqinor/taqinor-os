@@ -1085,12 +1085,12 @@ def controle_kwc_coherent(calepinage):
                          '%s kWc' % fr(annonce, 2), cible=CIBLE_PANNEAUX)
     if surfaces:
         # Un écart du toit OU des surfaces : chaque nombre dit d'où il vient.
-        phrase = ('le document annonce %s kWc au total (toit %s + surfaces de pose %s), '
+        phrase = ('le résumé enregistré du calepinage annonce %s kWc au total (toit %s + surfaces de pose %s), '
                   'la fiche des modules donne %s kWc (toit %s + surfaces de pose %s)'
                   % (fr(annonce, 2), fr(toit_annonce, 2), fr(surfaces, 2),
                      fr(fiche, 2), fr(fiche - surfaces, 2), fr(surfaces, 2)))
     else:
-        phrase = ('le document annonce %s kWc, la fiche des modules donne %s kWc'
+        phrase = ('le résumé enregistré du calepinage annonce %s kWc, la fiche des modules donne %s kWc'
                   % (fr(annonce, 2), fr(fiche, 2)))
     return _controle('kwc_coherent', libelle, 'a_regler', phrase,
                      geste='Enregistrer le calepinage', cible=CIBLE_PANNEAUX)
