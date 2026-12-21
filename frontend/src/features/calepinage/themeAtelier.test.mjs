@@ -1932,3 +1932,13 @@ test('lot 69 : en mode guidé, la règle qui masque les rangées du constructeur
   assert.equal(decor['z-index'], 'var(--z-derriere)')
   assert.notEqual(decor.display, 'none')
 })
+
+test('lot 69 : à 1440 en Hiver, « 21 décembre · 12 h » tient sur une ligne dans la barre du soleil', () => {
+  const src = feuille('calepinage/58-telephone.css')
+  const barre = valeursMedia(src, '@media (min-width: 1024px)', '.cal-coque .cal-client-soleil')
+  const colonnes = barre['grid-template-columns'] || ''
+  // La colonne du libellé garde les 118 px de la maquette au moins et s'élargit au texte (Presentation.dc.html).
+  assert.ok(colonnes.includes('minmax(118px, max-content)'), `colonne du libellé attendue extensible, lu : ${colonnes}`)
+  const quand = valeursMedia(src, '@media (min-width: 1024px)', '.cal-coque .cal-client-soleil-quand')
+  assert.equal(quand['white-space'], 'nowrap')
+})

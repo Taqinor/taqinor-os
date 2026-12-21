@@ -778,13 +778,14 @@
   /* La barre du soleil, pleine largeur en bas (1384 × 76 à 1440) : lecture · « Soleil · 21 juin · 12 h » · curseur et repères · saison. */
   .cal-coque .cal-client-soleil {
     position: absolute; left: 28px; right: 28px; bottom: 28px; height: 76px; box-sizing: border-box; z-index: calc(var(--z-base) + 13);
-    grid-template-columns: 50px 118px minmax(0, 1fr) auto; grid-template-rows: auto; column-gap: 20px; row-gap: 0; padding: 0 18px 0 14px;
+    grid-template-columns: 50px minmax(118px, max-content) minmax(0, 1fr) auto; grid-template-rows: auto; column-gap: 20px; row-gap: 0; padding: 0 18px 0 14px;
     border-radius: var(--cal-rayon-carte); background: var(--cal-flottante-dense); border: 1px solid var(--cal-flottante-filet);
     box-shadow: var(--cal-ombre-outils); -webkit-backdrop-filter: var(--cal-flou); backdrop-filter: var(--cal-flou);
   }
   .cal-coque .cal-client-soleil-lecture { grid-row: 1; width: 50px; height: 50px; border-radius: var(--cal-rayon-piece); }
   .cal-coque .cal-client-soleil-curseur { grid-column: 2; grid-row: 1; align-self: center; gap: 2px; }
-  .cal-coque .cal-client-soleil-quand { font-size: 1.0625rem; font-weight: 600; }
+  /* « 21 décembre · 12 h » (Hiver) tient sur UNE ligne : la colonne garde les 118 px de la maquette au moins et s'élargit à son texte. */
+  .cal-coque .cal-client-soleil-quand { font-size: 1.0625rem; font-weight: 600; white-space: nowrap; }
   .cal-coque .cal-client-soleil-piste { grid-column: 3; grid-row: 1; align-self: center; }
   .cal-client-soleil-reperes { display: flex; justify-content: space-between; margin-top: 10px; font-size: 0.75rem; color: var(--cal-texte-3); }
   .cal-client-soleil-reperes span[data-courant] { font-weight: 700; color: var(--cal-texte-1); }
