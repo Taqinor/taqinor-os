@@ -187,7 +187,7 @@ TABLE = (
         valeur=14,
         statut="source",
         source=("backend/django_core/apps/parametres/pvgis_profils.py:128 "
-                "(PVGIS_LOSS_PCT) — déjà comprises : AUCUN derate "
+                "(PVGIS_LOSS_PCT) — déjà comprises : aucun derate "
                 "supplémentaire (les 0,82-0,90 de Water Mission sont "
                 "refusés : double comptage)"),
         usage="calcul",
@@ -208,7 +208,7 @@ TABLE = (
         statut="source_secondaire",
         source=("Water Mission 2019 citant IEC 62253:2011 (texte de la norme "
                 "non lu) — contrôle de conception et affichage seulement, "
-                "JAMAIS un seuil de recette (AGR606 : réglage société sans "
+                "jamais un seuil de recette (AGR606 : réglage société sans "
                 "défaut)"),
         usage="controle_conception",
         libelle=_t3(

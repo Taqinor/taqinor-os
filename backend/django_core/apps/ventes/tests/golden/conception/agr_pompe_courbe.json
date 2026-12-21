@@ -223,7 +223,7 @@
      "en": "Design tolerance between need and delivered volume (%)",
      "fr": "Tolérance de conception entre besoin et volume livré (%)"
     },
-    "source": "Water Mission 2019 citant IEC 62253:2011 (texte de la norme non lu) — contrôle de conception et affichage seulement, JAMAIS un seuil de recette (AGR606 : réglage société sans défaut)",
+    "source": "Water Mission 2019 citant IEC 62253:2011 (texte de la norme non lu) — contrôle de conception et affichage seulement, jamais un seuil de recette (AGR606 : réglage société sans défaut)",
     "source_client": {
      "ar": "ممارسة Water Mission (2019) وفق المعيار IEC 62253؛ تُستعمل لمراقبة التصميم والعرض وليست عتبة استلام",
      "en": "Water Mission practice (2019) after the IEC 62253 standard; used for design checks and display, never as an acceptance threshold",
