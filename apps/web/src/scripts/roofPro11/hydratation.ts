@@ -109,9 +109,11 @@ export function appliquerHydratationAuCtx(ctx: Ctx, h: HydratationAtelier): void
       const matrice = copie(h.shading12x24);
       ctx.ombrageEnregistre = { matrice: copie(matrice), signature: null };
       ctx.shadeFactors = matrice;
+      ctx.matriceDocument = copie(matrice); // Lot 69 — la matrice du document rouvert
       ctx.shadeAnnualFactor = annualShadeFactor(ctx.prodPerKwc ?? fallbackPerKwc(), matrice, ctx.centroidLat);
     } else {
       ctx.ombrageEnregistre = null;
+      ctx.matriceDocument = undefined;
     }
   }
   // ACAL27 — les ombres tracées relues (tableau partagé, muté en place) et celles que

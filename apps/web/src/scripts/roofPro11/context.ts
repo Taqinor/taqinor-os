@@ -380,6 +380,8 @@ export interface Ctx {
    *  au premier calcul (null tant qu'il n'a pas eu lieu). Remise à null pour de bon dès la
    *  première modification. */
   ombrageEnregistre?: { matrice: number[][]; signature: string | null } | null;
+  /** Lot 69 — la matrice 12×24 écrite au DOCUMENT (`shading12x24`) : distincte de `shadeFactors` (qui suit le pan affiché), elle ne change que si les entrées du pan regardé changent (`suivreMatriceDocument`). Absente (undefined) : `shadeFactors` fait foi, comme avant. */
+  matriceDocument?: number[][] | null;
   /** ACAL27 — les entrées `shadeObstructions[]` RELUES que l'atelier ne sait pas recalculer
    *  (un `contour`, un `centre` sans bout d'ombre) : transmises telles quelles au document. */
   shadeObstructionsNonLues?: Array<Record<string, unknown>>;

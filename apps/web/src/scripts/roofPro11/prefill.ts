@@ -1166,7 +1166,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     devisId: meta && 'devisId' in meta ? meta.devisId ?? null : ((relu?.devisId as string | number | null | undefined) ?? null),
     // PV71 — les ombres tracées voyagent avec le design (sinon la production remonte
     // artificiellement au ré-import).
-    shading12x24: serializeShading(ctx.shadeFactors),
+    shading12x24: serializeShading(ctx.matriceDocument !== undefined ? ctx.matriceDocument : ctx.shadeFactors), // Lot 69 — la matrice du DOCUMENT, jamais celle du pan regardé
     // ACAL27 — les ombres tracées voyagent avec la matrice qu'elles produisent : relues par
     // `appliquerHydratationAuCtx`, elles redonnent la MÊME matrice au recalcul.
     ...serializeShadeObstructions(ctx.shadeObstructions, ctx.shadeObstructionsNonLues),

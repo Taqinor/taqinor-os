@@ -268,6 +268,25 @@ export function matriceOmbrageDesSources(
   return { factors: mats[0].map((row, m) => row.map((_v, h) => moyenne(m, h))), entries: enu.length };
 }
 
+/**
+ * Lot 69 (voir-propre) — la matrice du DOCUMENT n'est pas celle qu'on regarde. `ctx.shadeFactors` suit le pan AFFICHÉ (sources et modules
+ * de CE pan) et sert à l'écran ; `ctx.matriceDocument` est ce qu'on écrit sous `shading12x24` et ce que la simulation lit : elle ne se
+ * réécrit que lorsque les ENTRÉES du pan regardé (sources d'ombrage, modules posés) ont changé depuis la dernière fois qu'on les a vues,
+ * ou au tout premier calcul. Regarder un autre pan (« Voir ») ne change donc aucun chiffre du document. PURE (hors `ctx`).
+ * `vues` : pan -> entrées vues pour la dernière fois ; `entree` : l'empreinte des entrées du pan actif.
+ */
+export function suivreMatriceDocument(
+  ctx: Pick<Ctx, 'shadeFactors' | 'matriceDocument'>,
+  vues: Map<string, string>,
+  pan: string,
+  entree: string,
+): void {
+  const premier = vues.size === 0;
+  const connu = vues.get(pan);
+  vues.set(pan, entree);
+  if (premier || (connu !== undefined && connu !== entree)) ctx.matriceDocument = ctx.shadeFactors ? ctx.shadeFactors.map((r) => r.slice()) : null;
+}
+
 /** ACAL1407 — points d'une grille du pan (ENU autour de `origin`, ≈ 10 par côté, pas ≥ 1 m), hors des empreintes d'obstacle. */
 function grilleDuPan(vertices: readonly LngLat[], origin: LngLat, exclus: readonly ShadeObstructionENU[]): { x: number; y: number }[] {
   const cosLat = Math.cos(origin[1] * DEG2RAD);
@@ -1037,7 +1056,14 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
 
   /** (Re)calcule la matrice de dérate + le facteur annuel depuis la source unifiée.
    *  Horizon évalué au CENTROÏDE du tracé (documenté) ; hauteur de champ = toit 3D. */
+  /** Lot 69 — les entrées vues de chaque pan (voir `suivreMatriceDocument`). */
+  const entreesVues = new Map<string, string>();
   function recomputeFactors() {
+    if (ctx.matriceDocument === undefined) ctx.matriceDocument = ctx.shadeFactors ? ctx.shadeFactors.map((r) => r.slice()) : null; // la matrice relue, avant tout recalcul d'affichage
+    recomputeFactorsAffichees();
+    suivreMatriceDocument(ctx, entreesVues, String(ctx.activeAreaId ?? ''), JSON.stringify([signatureSourcesOmbrage(ctx), empreinteDesPoses(pointsPosesDuPan(ctx))]));
+  }
+  function recomputeFactorsAffichees() {
     // ACAL26 — la matrice ENREGISTRÉE du document rouvert est conservée tant qu'aucune
     // source d'ombrage n'a été modifiée dans la session ; la première modification la
     // retire pour de bon (le recalcul reprend la main). ACAL1407 — déplacer les panneaux
@@ -1660,6 +1686,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     ctx.shadeObstructions.length = 0;
     ctx.ombrageEnregistre = null; // ACAL26 — effacer l'ombrage est une modification
     ctx.shadeObstructionsNonLues = []; // ACAL27 — « Effacer » vide aussi les ombres relues
+    entreesVues.clear(); // « Effacer » est un geste : la matrice du document suit le recalcul
     recomputeFactors(); // ACAL1407 — les obstacles et l'environnement restants gardent leur ombre
     setTracing(false);
     renderList();

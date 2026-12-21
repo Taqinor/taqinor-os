@@ -23,6 +23,7 @@ import {
   phraseOmbrageParModule, // item 14 (T4-U1-023)
   type ModuleShadeReading,
   matriceOmbrageDesSources, // ACAL27
+  suivreMatriceDocument, // Lot 69 (voir-propre)
   htmlProposition, // ACAL714
   seuilRetraitDesReglages, // ACAL714
   lireSeuilSaisi, // ACAL548
@@ -2171,5 +2172,68 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
       expect(r.verdict).toContain('aucune perte');
       expect(r.publie).toBeNull();
     });
+  });
+});
+
+describe('Lot 69 — la matrice 12×24 du DOCUMENT ne suit pas le pan regardé', () => {
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.5998, 33.5], [-7.5998, 33.5002], [-7.6, 33.5002]];
+  const ombre = { id: 'shade-1', base: [-7.5999, 33.49985] as [number, number], tip: [-7.5999, 33.50005] as [number, number], heightM: 40, halfWidthM: 6 };
+  const pleinSoleil = (): number[][] => Array.from({ length: 12 }, () => Array.from({ length: 24 }, () => 1));
+  function ctxDeuxPans(): Ctx {
+    const pan = (id: string) => ({ id, label: id, vertices: RING, obstacles: [], roofType: 'flat' as const, pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null });
+    return {
+      areas: [pan('z1'), pan('z2')], activeAreaId: 'z1', vertices: RING, obstacles: [], roofType: 'flat', pitchDeg: 10,
+      facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, layoutPlan: null, layoutOptimalCount: 0,
+      shadeObstructions: [{ ...ombre }], environment: [], shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null,
+      sunDay: Number.NaN, sunHour: Number.NaN, centroid: [-7.5999, 33.5001], centroidLat: 33.5001,
+    } as unknown as Ctx;
+  }
+
+  it('« Voir » un autre pan change la matrice affichée, jamais celle que le document écrit ; un vrai geste la réécrit', () => {
+    const ctx = ctxDeuxPans();
+    const ombree = matriceOmbrageDesSources(ctx, 6).factors!;
+    expect(ombree.flat().some((v) => v < 1)).toBe(true); // sinon le test ne prouve rien
+    const vues = new Map<string, string>();
+    // Ouverture sur le pan 1 : la matrice du document est celle de ce pan.
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'entrees-z1');
+    const ecrite = serializeLayout(ctx).shading12x24;
+    expect(ecrite).toEqual(serializeShading(ombree));
+    // « Voir » le pan 2 : l'écran recalcule pour lui (plein soleil), le document garde la matrice écrite.
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil();
+    suivreMatriceDocument(ctx, vues, 'z2', 'entrees-z2');
+    expect(serializeLayout(ctx).shading12x24).toEqual(ecrite);
+    // Même entrée revue (arrivée du rendement, re-sérialisation) : rien ne bouge non plus.
+    suivreMatriceDocument(ctx, vues, 'z2', 'entrees-z2');
+    expect(serializeLayout(ctx).shading12x24).toEqual(ecrite);
+    // Un geste sur le pan 2 (ses entrées changent) : la matrice du document est réécrite pour de bon.
+    suivreMatriceDocument(ctx, vues, 'z2', 'entrees-z2-apres-geste');
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+    // Retour sur le pan 1, entrées inchangées : le document garde sa matrice.
+    ctx.activeAreaId = 'z1';
+    ctx.shadeFactors = ombree;
+    suivreMatriceDocument(ctx, vues, 'z1', 'entrees-z1');
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+  });
+
+  it('sans matrice du document posée, l\'écriture suit `shadeFactors` comme avant', () => {
+    const ctx = ctxDeuxPans();
+    ctx.shadeFactors = pleinSoleil();
+    expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
+  });
+
+  it('un document rouvert garde sa matrice enregistrée tant qu\'on ne fait que regarder d\'autres pans', () => {
+    const source = ctxDeuxPans();
+    source.shadeFactors = matriceOmbrageDesSources(source, 6).factors;
+    const doc = serializeLayout(source);
+    const h = hydrateFromDevis({ id: 4, geometrie: { roof_layout: doc }, cibleVendue: false });
+    const ctx = ctxDeuxPans();
+    appliquerHydratationAuCtx(ctx, h);
+    ctx.activeAreaId = 'z2';
+    ctx.shadeFactors = pleinSoleil(); // l'affichage du pan 2
+    const vues = new Map<string, string>([['z1', 'e1']]);
+    suivreMatriceDocument(ctx, vues, 'z2', 'e2');
+    expect(serializeLayout(ctx).shading12x24).toEqual(doc.shading12x24);
   });
 });
