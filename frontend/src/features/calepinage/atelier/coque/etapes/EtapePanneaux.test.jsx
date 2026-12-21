@@ -1370,7 +1370,7 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(puce).toHaveTextContent('6 689'))
     expect(puce).toHaveTextContent('Production · estimation')
     expect(puce).toHaveTextContent('6 689 kWh / an · hors ombres proches')
-    expect(puce.textContent.match(/estimation/g)).toHaveLength(1) // la mention du constructeur n'est pas dite deux fois
+    expect(puce.textContent.split('estimation')).toHaveLength(2) // la mention du constructeur n'est pas dite deux fois
     cleanup()
     document.getElementById('faux-constructeur').remove()
     monterConstructeur({ prod: '6 412 kWh/an · simulation', cover: '—' })
