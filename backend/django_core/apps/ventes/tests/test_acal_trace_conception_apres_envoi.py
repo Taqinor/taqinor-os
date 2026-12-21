@@ -99,6 +99,13 @@ class TraceConceptionApresEnvoi(TestCase):
         self.assertIn('conception', corps)
         self.assertIn('date', (self.devis.etude_params or {})
                       .get('resync_apres_envoi') or {})
+        # Lot 69 (D-ACAL-73) — seul « Mettre à jour le devis » du calepinage
+        # crée une version 2 : écrire la conception DEPUIS le devis corrige
+        # ce devis sur place, aucune autre version, il reste actif.
+        self.assertTrue(self.devis.is_active)
+        self.assertIsNone(self.devis.superseded_by_id)
+        self.assertEqual(
+            Devis.objects.filter(company=self.company).count(), 1)
 
     def test_panneaux_deplaces_sur_envoye_trace(self):
         deplace = _layout(decalage=0.5)

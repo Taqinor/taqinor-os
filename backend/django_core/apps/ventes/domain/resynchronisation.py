@@ -1805,9 +1805,11 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
     # conception reste enregistrée ; le devis n'est pas touché sur refus.
     from rest_framework.exceptions import ValidationError
 
+    # Lot 69 (D-ACAL-73) — seul « Mettre à jour le devis » du calepinage crée une version 2 d'un devis
+    # envoyé ; écrire la conception depuis le devis le corrige sur place, tracé (QJR557, ACAL41).
     try:
         return calepinage_services.resynchroniser_devis(
-            calepinage, user=user, devis_id=devis.pk)
+            calepinage, user=user, devis_id=devis.pk, version_si_envoye=False)
     except calepinage_services.DevisRefuse as refus:
         raise ConceptionRefusee(
             refus.statut,

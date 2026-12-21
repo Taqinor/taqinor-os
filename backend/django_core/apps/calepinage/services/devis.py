@@ -1569,7 +1569,8 @@ def _refus_de_resynchro(calepinage, devis, refus):
 
 def resynchroniser_devis(calepinage, *, user=None,
                          derogation_electrique=None, devis_id=None,
-                         surfaces_chiffrees=None, apercu_confirme=False, jeton_apercu=None):
+                         surfaces_chiffrees=None, apercu_confirme=False, jeton_apercu=None,
+                         version_si_envoye=True):
     """CAL25 — resynchronise le devis lié sur la conception COURANTE.
 
     Revue du 26/11 (D-ACAL-73) — ``apercu_confirme`` : vrai SEULEMENT quand le vendeur confirme la
@@ -1603,6 +1604,11 @@ def resynchroniser_devis(calepinage, *, user=None,
     n'est plus corrigé sur place : la V+1 est créée par la révision de ventes, le calepinage y est
     re-lié et la mise à jour s'y applique ; la réponse porte ``version_creee``. La V1 garde lignes,
     totaux, statut, PDF et lien public. Une seconde mise à jour trouve la V+1 brouillon : sur place.
+
+    ``version_si_envoye`` — vrai pour les gestes du CALEPINAGE (« Mettre à jour le devis », l'assistant) ;
+    faux pour l'écriture de la conception DEPUIS le devis dans Ventes (``sync-layout`` / ``layout``,
+    ``ventes.domain.resynchronisation.ecrire_conception_du_devis``) : la décision du 21/12/2026 ne vise
+    que « Mettre à jour le devis », ce chemin garde la correction sur place tracée (QJR557, ACAL41).
     """
     variante, layout = _avant_resynchro(calepinage, devis_id)
     # Passe-outre du directeur (vague 2) — la resynchro RÉELLE d'un devis figé est franchie à son entrée
@@ -1619,7 +1625,7 @@ def resynchroniser_devis(calepinage, *, user=None,
     designations = _designations_de(variante or calepinage, apercu_confirme=apercu_confirme)
     _exiger_apercu_a_jour(devis, layout, designations, apercu_confirme, jeton_apercu)
 
-    if cree_une_version(calepinage, variante, devis):
+    if version_si_envoye and cree_une_version(calepinage, variante, devis):
         # Lot 69 (D-ACAL-73, fondateur 21/12/2026) — un devis ENVOYÉ ne bouge plus : la V+1 naît par la
         # révision de ventes, le calepinage y est re-lié, la mise à jour s'y applique. Une seule
         # transaction : un refus (ou rien à changer) défait la V+1 et le lien, la V1 reste active.
