@@ -330,6 +330,13 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
     dites = {_meme_phrase(ligne['message']) for ligne in lignes}
     for cle in [cle for cle, g in groupes.items() if _meme_phrase(g['message']) in dites]:
         del groupes[cle]
+    # Un seul motif par SUJET : le contrôle bloquant « terre et protections » demande déjà de cocher la justification
+    # de la terre existante ; l'avertissement d'information qui porte la même demande (« prise de terre non fournie
+    # au marché … reste à cocher avant publication », code ``divers``) ne se répète pas, quelle que soit sa tournure.
+    if any(ligne['code'] == 'terre_protections' and ligne['gravite'] == 'bloquant' for ligne in lignes):
+        for cle in [cle for cle, g in groupes.items()
+                    if g['code'] == 'divers' and _meme_phrase(g['message']).startswith(_SUJET_TERRE_A_COCHER)]:
+            del groupes[cle]
     # R42-11 — chaque valeur qu'un contrôle demande et qu'aucun avertissement ne nomme : SA ligne de fiche, une fois
     # (la ligne « Fiche … à compléter » de l'écran les liste toutes, sous le nom du catalogue).
     for code, nom in demandees:
@@ -339,6 +346,10 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
     lignes += [_ligne_sans_fiche(role, d) for role, d in sans_fiche.items()] + list(groupes.values())
     _vers_la_fiche(lignes, materiel)
     return _sans_doublon(lignes)
+
+
+#: Le sujet « justification de la terre existante » : début de la phrase d'avertissement (``electrique.py``).
+_SUJET_TERRE_A_COCHER = 'prise de terre non fournie au marché'
 
 
 def _meme_phrase(texte):
