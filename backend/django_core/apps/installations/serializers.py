@@ -21,7 +21,7 @@ from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerM
 from core.unicite import UniciteEn409Mixin
 
 from .listes_prechargees import totaux_temps_memo
-from .nom_client import nom_affiche_client
+from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin
 from .serializers_blocs import (
     MasqueBudgetProjet, MasqueCoutPrevu, MasqueCoutTransport, MasqueLandedCost, MasqueMontant, MasqueMontantApprouve,
     MasquePrixConvenu, MasquePrixNegocie, SansJetonsPublicsMixin, bloc_avertissements_cloture, bloc_calepinage,
@@ -295,7 +295,7 @@ class InstallationActivitySerializer(serializers.ModelSerializer):
         return getattr(obj.user, 'username', None)
 
 
-class InterventionSerializer(SansJetonsPublicsMixin,  # ALEC37
+class InterventionSerializer(ClientNomInterventionMixin, SansJetonsPublicsMixin,  # ALEC37
                              InterventionGpsChampsMixin, IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                              ChampsTexteStrictsMixin,  # api-fuzz-full 26/10 : NUL
                              VerrouOptimisteSerializerMixin,  # NTPLT17 — opt-in
@@ -403,13 +403,6 @@ class InterventionSerializer(SansJetonsPublicsMixin,  # ALEC37
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_equipe_noms(self, obj):
         return [u.username for u in obj.equipe.all()]
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_client_nom(self, obj):
-        c = getattr(obj.installation, 'client', None)
-        if not c:
-            return None
-        return nom_affiche_client(c.prenom, c.nom)
 
     @extend_schema_field(serializers.FloatField(allow_null=True))
     def get_distance_site_km(self, obj):
@@ -581,7 +574,7 @@ _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action'
                           'peut_remplir', *_CLES_COMPLEMENTS_DETAIL)
 
 
-class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
+class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
                              SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
                              serializers.ModelSerializer):
     # ASEC32 — technicien responsable d'une autre société = id absent (400).
@@ -945,13 +938,6 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
             return None
         done = sum(1 for it in items if it.fait)
         return round(100 * done / len(items))
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_client_nom(self, obj):
-        c = obj.client
-        if not c:
-            return None
-        return nom_affiche_client(c.prenom, c.nom)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_technicien_nom(self, obj):

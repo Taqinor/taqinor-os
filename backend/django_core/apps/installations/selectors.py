@@ -3397,33 +3397,6 @@ def quantites_deja_sorties_chantier(installation, produit_ids):
         for pid in produit_ids if pid}
 
 
-def _raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
-    """ACHT1425 — ``(prêt, raisons)``. Le verdict est CELUI DE LA FICHE
-    (``prochaine_action.preparations_chantiers``, LA définition : acompte,
-    matériel, dossier 82-21, date de pose) ; les raisons nomment ses points
-    manquants, le matériel détaillé par la nomenclature de cet écran
-    (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot."""
-    if preparation is None:
-        from .prochaine_action import preparation_chantier
-        preparation = preparation_chantier(installation, None)
-    pret = preparation['pret_a_poser']
-    manquants = {p['cle']: p for p in pret['points'] if not p['ok']}
-    raisons = ['Acompte non reçu'] if 'acompte' in manquants else []
-    if not lignes:
-        raisons.append('Nomenclature vide')
-    if nb_manques:
-        raisons.append(f'{nb_manques} article{"s" if nb_manques > 1 else ""} '
-                       'en manque')
-    elif 'materiel' in manquants:
-        raisons.append('Matériel incomplet')
-    if 'date_equipe' in manquants:
-        raisons.append('Date de pose non fixée')
-    if 'dossier_82_21' in manquants:
-        detail = manquants['dossier_82_21']['valeur'] or ''
-        raisons.append(f'Loi 82-21 : {detail}'.rstrip())
-    return pret['ok'], raisons
-
-
 def approvisionnement_chantier(installation, preparation=None):
     """Revue chantier 26/10/2026 — UNE réponse par chantier : ce qui manque,
     ce qui est commandé, ce qui est arrivé (contrat
@@ -3515,8 +3488,9 @@ def approvisionnement_chantier(installation, preparation=None):
     ]
 
     nb_manques = sum(1 for li in lignes if li['manque'] > 0)
-    pret, raisons = _raisons_pret_a_poser(installation, lignes, nb_manques,
-                                          preparation)
+    from .selectors_lot import raisons_pret_a_poser
+    pret, raisons = raisons_pret_a_poser(installation, lignes, nb_manques,
+                                         preparation)
     return {
         'installation': installation.pk,
         'reference': installation.reference,

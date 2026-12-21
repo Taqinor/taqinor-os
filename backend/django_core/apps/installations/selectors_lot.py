@@ -60,3 +60,30 @@ def chantiers_en_retard_qs(company, aujourd_hui):
                                                  'date_pose_prevue'))
             .filter(fin_prevue_retard__lt=aujourd_hui)
             .order_by('fin_prevue_retard', 'pk'))
+
+
+def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
+    """ACHT1425 — ``(prêt, raisons)``. Le verdict est CELUI DE LA FICHE
+    (``prochaine_action.preparations_chantiers``, LA définition : acompte,
+    matériel, dossier 82-21, date de pose) ; les raisons nomment ses points
+    manquants, le matériel détaillé par la nomenclature de cet écran
+    (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot."""
+    if preparation is None:
+        from .prochaine_action import preparation_chantier
+        preparation = preparation_chantier(installation, None)
+    pret = preparation['pret_a_poser']
+    manquants = {p['cle']: p for p in pret['points'] if not p['ok']}
+    raisons = ['Acompte non reçu'] if 'acompte' in manquants else []
+    if not lignes:
+        raisons.append('Nomenclature vide')
+    if nb_manques:
+        raisons.append(f'{nb_manques} article{"s" if nb_manques > 1 else ""} '
+                       'en manque')
+    elif 'materiel' in manquants:
+        raisons.append('Matériel incomplet')
+    if 'date_equipe' in manquants:
+        raisons.append('Date de pose non fixée')
+    if 'dossier_82_21' in manquants:
+        detail = manquants['dossier_82_21']['valeur'] or ''
+        raisons.append(f'Loi 82-21 : {detail}'.rstrip())
+    return pret['ok'], raisons
