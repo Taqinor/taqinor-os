@@ -187,7 +187,7 @@ class ComparatifDansLeVerdictTest(SimpleTestCase):
         # s'applique plus, et la note NOMME la fiche qui l'autorise.
         self.assertIsNone(voc_avec['conforme'])
         self.assertFalse(voc_avec['bloquant'])
-        self.assertIn('SUBSTITUÉE', voc_avec['detail'])
+        self.assertIn('règle substituée', voc_avec['detail'])
         self.assertIn('Optimiseur d essai', voc_avec['detail'])
         self.assertEqual(avec['regle_chaine']['regle'],
                          REGLE_CHAINE_OPTIMISEUR)
