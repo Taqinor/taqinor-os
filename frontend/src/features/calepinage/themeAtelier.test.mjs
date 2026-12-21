@@ -1826,7 +1826,7 @@ test('ACAL2155 : la mention provisoire d’une carte de documents passe à la li
   assert.equal(valeursFeuille(src, '.cdoc-carte-motif')['white-space'], 'nowrap')
   const texte = 580 - 2 - (6 + 13) - 66 - 2 * 14 - 44
   assert.ok(texte >= 35 * 6.2, `texte disponible ${texte} px pour la mention`)
-  assert.match(valeursFeuille(src, '.cdoc-cartes:not(:has(> :nth-child(5)))')['grid-auto-rows'], /^minmax\(min-content, 148px\)$/)
+  assert.equal(valeursFeuille(src, '.cdoc-cartes:not(:has(> :nth-child(5)))')['grid-auto-rows'], 'minmax(min-content, 148px)')
 })
 
 /* Lot 69 (tablette-telephone) — au doigt, le champ Longueur / Largeur remplit sa boîte de 44 px. Mutant : retirer la règle. */
