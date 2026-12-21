@@ -327,7 +327,13 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // La règle reste UNE par chiffre : `PuceResume` la garde pour la part de la pose posée (`figures.couverture`).
   // Lot 60 — une carte à la taille de la pose simulée À JOUR dit LA part de Résultats (`partSimuleeALaTaille`), aucune autre.
   // F28-3 — la carte qui compte les panneaux POSÉS (servis) est la pose, quel que soit le kWc qu'elle dit.
-  const simuleeA = (kwc, carte) => (poseModifiee ? null : partSimuleeALaTaille(servi.resultat, chiffrage, kwc, carte))
+  // ACAL1917 — seule une part DITE (un pourcentage) vaut pour la carte : la simulation d'une pose d'une autre taille que la
+  // conception (27 panneaux enregistrés, conception de 12) n'en dit aucun (« autre taille ») ; la carte lit alors sa part à SA
+  // taille (`cible_factures.couverture_pct`, `couverture/?kwc=`), jamais une part perdue au rechargement.
+  const simuleeA = (kwc, carte) => {
+    const dite = poseModifiee ? null : partSimuleeALaTaille(servi.resultat, chiffrage, kwc, carte)
+    return dite?.texte ? dite : null
+  }
   const convertie = Boolean(cible && servi.cible && cible.kwc !== servi.cible.kwc)
   const simuleeFacture = simuleeA(cible?.kwc, { panneaux: cible?.panneaux, watt: cible?.watt ?? cible?.moduleWc })
   const lueFacture = useCouvertureALaTaille(calepinageId, convertie && !simuleeFacture ? cible.kwc : null)

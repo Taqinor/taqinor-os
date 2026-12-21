@@ -574,6 +574,30 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(dite()).toBeNull(), { timeout: 3000 })
   })
 
+  // ACAL1917 — deux cartes chiffrées à l'ouverture ET au rechargement, la carte regardée étant ou non la pose courante : une pose
+  // de 27 panneaux enregistrée sur une conception de 12 (simulation à jour, « autre taille ») ne fait pas perdre sa part à la
+  // carte qui compte ces 27 panneaux ; la part vient de SA taille servie.
+  it('deux cartes chiffrées à l’ouverture et au rechargement, la pose courante étant la carte facture ou non', async () => {
+    const monter = () => {
+      monterConstructeur({ besoin: '27', lePlus: true, panneaux: '27 × 580 W', kwc: '15,66 kWc', cover: '40 %', tiennent: 40 })
+      servir({
+        cible: { panneaux: 27, kwc: 15.66, module_wc: 580, couverture_pct: { valeur: 63, unite: '%', etat: 'servi' } },
+        resultat: { simule: true, simulation_perimee: false, pose: { total_modules: 27, kwc: 15.66, puissance_module_wc: 580 },
+          conception: { puissance_kwc: 6.96 }, autoconsommation: { taux_couverture: 0.4 } },
+      })
+      calepinageApi.calepinages.couverture.mockResolvedValue({ data: { couverture_pct: { valeur: 80, unite: '%', etat: 'servi' }, motif: null } })
+      rendre()
+      return ['facture', 'max'].map((o) => screen.getByTestId(`cal-panneaux-option-${o}`))
+    }
+    for (const etape of ['ouverture', 'rechargement']) {
+      if (etape === 'rechargement') { cleanup(); document.getElementById('faux-constructeur')?.remove(); oublierLecturesServies() }
+      const [facture, max] = monter()
+      await waitFor(() => expect(facture).toHaveTextContent('27 panneaux · 15,66 kWc'))
+      await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
+      await waitFor(() => expect(max).toHaveTextContent('40 panneaux · 23,20 kWc · ≈ 80 % de la consommation'))
+    }
+  })
+
   it('la carte non choisie garde ses chiffres : « Le plus de panneaux » dès l’ouverture, la part de la facture après le clic, le sens dit', async () => {
     monterConstructeur({
       besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '63 %', orient: 'portrait',
