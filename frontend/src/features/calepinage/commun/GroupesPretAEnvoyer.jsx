@@ -283,7 +283,9 @@ const estPoint = (c) => c.etat === 'a_regler' || c.etat === 'bloquant'
 /* Reprise ACAL2013 — une ligne de chaîne « info » qui NOMME sa cause (matériel absent, fiche incomplète, rien posé)
    reste aussi à l'écran ; elle renvoie à « Matériel électrique désigné », seul point compté (le compte reste servi). */
 const CHAINES = new Set(['tension_froid', 'tension_chaud', 'courant_entree'])
+// Lot 69 — « Désigné, conception en recalcul » (`materiel_designe` en `info`) reste à l'écran : ni vert, ni point à régler.
 const estVisible = (c) => estPoint(c) || (c.code === 'compatibilite_equipements' && c.etat === 'info')
+  || (c.code === 'materiel_designe' && c.etat === 'info')
   || (CHAINES.has(c.code) && c.etat === 'info' && Boolean(c.cause))
 
 /* ACAL1725 — un groupe qui porte un point à régler reste déplié (ses points d'abord) ; un groupe SANS point se

@@ -690,6 +690,21 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(groupe.textContent).toContain('Non vérifiable')
   })
 
+  it('Lot 69 — « Désigné, conception en recalcul » : ligne `info` visible, ni verte ni à régler, hors du compte des points', async () => {
+    const recalcul = { ...ligne(modeleInfo, 'materiel_designe'), valeur_texte: 'Désigné, conception en recalcul' }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
+      ...quinze().filter((c) => c.code !== 'materiel_designe'), recalcul]))
+    monter({ calepinageId: 311, groupes: true })
+    const groupe = await screen.findByTestId('cal-pret-groupe-electrique')
+    const reste = within(groupe).getByText(/^Autres contrôles/).closest('details')
+    expect(codesAffiches(reste)).not.toContain('materiel_designe')
+    const li = groupe.querySelector('[data-testid="cal-pret-ligne-materiel_designe"]')
+    expect(li).not.toBeNull()
+    expect(li).toHaveAttribute('data-etat', 'info')
+    expect(li.textContent).toContain('Désigné, conception en recalcul')
+    expect(groupe.querySelector('[data-testid="cal-pret-regler-materiel_designe"]')).toBeNull()
+  })
+
   it('ACAL2013 : chaînes non calculées faute de matériel — hors du repli, sans « Régler » à elle (un seul point)', async () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
       ...quinze().filter((c) => !['tension_froid', 'materiel_designe'].includes(c.code)), SANS_CHAINE, NON_DESIGNE]))
