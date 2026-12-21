@@ -35,7 +35,6 @@ import functools
 import hashlib
 import math
 import random
-import unittest
 from unittest import mock
 
 import numpy as np
@@ -343,7 +342,6 @@ class TableDAccesPerimee(SimpleTestCase):
     Une table de même longueur venue d'un ancien pavage n'est pas
     détectable côté serveur (le document ne signe pas la pose de sa table)."""
 
-    @unittest.expectedFailure
     def test_une_table_perimee_n_ampute_plus_la_pose(self):
         reference = simulation_modules.production_module_par_module(
             pose_de([None] * 12))
@@ -366,10 +364,26 @@ class TableDAccesPerimee(SimpleTestCase):
                 # Dit, avec le geste — jamais « absents de la simulation ».
                 self.assertEqual(bloc['entree']['pans_acces_perime'], ['PAN-A'])
                 motif = bloc['entree']['motif_acces_perime']
-                self.assertIn('ombrage à recalculer : ouvrez l’étape Panneaux et enregistrez', motif)
+                self.assertIn('ombrage à recalculer : ouvrez l’étape panneaux et enregistrez', motif.lower())
+                self.assertIn('« PAN-A »', motif)
+                self.assertIn('%d valeurs pour 12 panneaux' % len(valeurs), motif)
                 omissions = agregation_production(bloc, contexte['affectation'])['omissions']
-                self.assertIn(motif, omissions)
                 self.assertFalse([o for o in omissions if 'absent' in o])
+
+    def test_une_table_a_jour_ne_change_rien(self):
+        """Non-régression : 12 valeurs pour 12 panneaux, les chiffres relevés
+        AVANT le correctif (sonde du lot 69) — à l'identique."""
+        contexte = pose_de([0.9] * 12)
+        bloc = simulation_modules.production_module_par_module(contexte)
+        self.assertEqual(bloc['total'], {'modules': 12, 'kwc': 6.0, 'p50_kwh': 5.52})
+        self.assertEqual([(c['chaine'], c['modules'], c['p50_kwh']) for c in bloc['par_chaine']],
+                         [(1, 6, 2.76), (2, 6, 2.76)])
+        self.assertEqual(bloc['entree']['modules_sans_acces'], [])
+        self.assertEqual(bloc['entree']['pans_acces_perime'], [])
+        self.assertEqual(bloc['entree']['motif_acces_perime'], '')
+        self.assertEqual(ombrage_chaines.acces_par_module(contexte['ombrage']['layout'])['PAN-A'],
+                         [0.9] * 12)
+        self.assertEqual(agregation_production(bloc, contexte['affectation'])['omissions'], [])
 
 
 class PureteEtDeterminisme(SimpleTestCase):

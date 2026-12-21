@@ -1731,6 +1731,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         blocs['production']['par_module'] = par_module['par_module']
         blocs['production']['par_chaine'] = par_module['par_chaine']
     _ajouter_avertissement(blocs, par_module.get('motif'))
+    # Lot 69 — une table d'accès périmée (autre pose) n'est pas lue : la phrase dit pourquoi et le geste.
+    _ajouter_avertissement(blocs, (par_module.get('entree') or {}).get('motif_acces_perime'))
     # CALX183 — la MAILLE ÉLECTRIQUE : par chaîne, par MPPT, par onduleur.
     _agregation_electrique(blocs, par_module, contexte, meta['affectation'])
 

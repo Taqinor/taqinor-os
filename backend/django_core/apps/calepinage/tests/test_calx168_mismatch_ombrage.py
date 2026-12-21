@@ -492,7 +492,10 @@ class HypotheseOrientation(SimpleTestCase):
         return mismatch_ombrage.appliquer(SERIE, contexte)[1]['entree']
 
     def test_paysage_sans_angle_propre(self):
-        entree = self._entree([{'cx': 0, 'cy': 0, 'face': 0, 'n': 1}])
+        # Lot 69 — trois panneaux posés pour les trois valeurs d'accès : une
+        # table d'une autre longueur que la pose est périmée, donc non lue.
+        entree = self._entree([{'cx': n, 'cy': 0, 'face': 0, 'n': n + 1}
+                               for n in range(3)])
         self.assertEqual(entree['hypothese_orientation']['orientation'],
                          'paysage')
         self.assertIn('Hypothèse non mesurée',
@@ -502,7 +505,8 @@ class HypotheseOrientation(SimpleTestCase):
     def test_placement_libre_des_un_angle_deg(self):
         # Mutant « ignorer angleDeg » : rendrait « paysage ».
         entree = self._entree([{'cx': 0, 'cy': 0},
-                               {'cx': 1, 'cy': 0, 'angleDeg': 30}])
+                               {'cx': 1, 'cy': 0, 'angleDeg': 30},
+                               {'cx': 2, 'cy': 0}])
         self.assertEqual(entree['hypothese_orientation'],
                          {'orientation': 'libre',
                           'texte': mismatch_ombrage.HYPOTHESE_LIBRE})
