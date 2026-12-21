@@ -160,6 +160,35 @@ def relier_au_devis_revise(ancien, nouveau, *, user=None):
     return calepinage
 
 
+def verrouiller_calepinage_du_devis(devis):
+    """Lot 69, A8 — verrouille, SANS ATTENDRE, la ligne du calepinage lié directement à ``devis``,
+    AVANT que la révision ne verrouille le devis (``reviser_devis``). À appeler dans la transaction
+    de la révision : le verrou tient jusqu'à son commit.
+
+    Pourquoi : la révision verrouillait la V1 puis ré-écrivait le calepinage (:func:`lier_devis`) ;
+    une écriture de conception en arrière-plan (``ventes.relancer_conception``) tenait déjà la ligne du
+    calepinage et attendait la V1 à son commit (clé étrangère) : interblocage, ``sync-devis`` en 500
+    (pile de revue, request_id 09c81dd2…, compte Commercial). Le calepinage est désormais pris en
+    premier ; occupé, la révision est refusée en clair (l'appelant le dit), rien n'est écrit.
+
+    Rend vrai quand la ligne est prise (ou qu'aucun calepinage n'est lié directement), faux quand une
+    autre écriture la tient."""
+    from django.db import DatabaseError, transaction
+
+    from ..models import Calepinage
+
+    if getattr(devis, 'pk', None) is None or getattr(devis, 'company_id', None) is None:
+        return True
+    try:
+        with transaction.atomic():  # point de sauvegarde : un refus du verrou ne casse pas l'appelant
+            list(Calepinage.objects.select_for_update(nowait=True)
+                 .filter(company_id=devis.company_id, devis_id=devis.pk)
+                 .values_list('pk', flat=True))
+    except DatabaseError:  # verrou tenu par une autre écriture (LockNotAvailable)
+        return False
+    return True
+
+
 def _reference(devis, devis_id=None):
     """La référence lisible d'un devis (``DEV-…``), sinon son numéro."""
     reference = (getattr(devis, 'reference', '') or '').strip()
