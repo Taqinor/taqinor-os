@@ -567,6 +567,21 @@ describe('CalepinageList — maquette Liste', () => {
       .toEqual(['Tous', 'Brouillon', 'Prêt à envoyer', 'Devis envoyé', 'Signé'])
   })
 
+  it('un rafraîchissement en échec garde la liste à l’écran, avec « Réessayer » ; les effectifs restent ceux de la dernière réponse', async () => {
+    mocks.list.mockResolvedValue({
+      data: { count: 2, next: null, previous: null, results: [AVEC_IMAGE, SANS_IMAGE], compteurs_etape: COMPTEURS },
+    })
+    rendre()
+    await screen.findByTestId(`cal-vignette-${AVEC_IMAGE.id}`)
+    mocks.list.mockRejectedValue({ response: { status: 503, data: { detail: 'Service indisponible.' } } })
+    fireEvent.click(screen.getByRole('button', { name: /^Signé/ }))
+    const alerte = await screen.findByRole('alert')
+    expect(within(alerte).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.getByTestId(`cal-vignette-${AVEC_IMAGE.id}`)).toBeInTheDocument()
+    expect(screen.getByTestId(`cal-vignette-${SANS_IMAGE.id}`)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Brouillon/ })).toHaveTextContent('Brouillon2')
+  })
+
   it('la ligne « kWc · panneaux · kWh/an » n’affiche que les morceaux servis', async () => {
     const complete = { ...AVEC_IMAGE, id: 301, kwc: 6.96, layout_nb_panneaux: 12, production_kwh_an: 11480 }
     const partielle = { ...SANS_IMAGE, id: 302, kwc: null, layout_nb_panneaux: 8, production_kwh_an: null }
