@@ -714,6 +714,9 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
         role = Role.objects.create(company=self.company, nom='Commercial L69',
                                    permissions=list(COMMERCIAL_PERMISSIONS))
         compte = User.objects.create_user(username='cal_l69_com', password='x', company=self.company, role=role)
+        # Le Commercial lit en portée « les siens » (ACAL295 / ACRM28) : le lead de ce calepinage est LE SIEN,
+        # sinon le calepinage lui est invisible (404) et le refus du couple ne serait jamais atteint.
+        Lead.objects.filter(pk=self.lead.pk).update(owner=compte)
         return self._client(compte)
 
     def _journal_passe_outre(self):
