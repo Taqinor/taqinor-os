@@ -92,7 +92,7 @@ def _base(calepinage):
     return '/api/django/calepinage/calepinages/%s/' % calepinage.pk
 
 
-def inventaire_des_sorties(calepinage):
+def _inventaire_des_sorties(calepinage):
     """CAL175 — l'inventaire des sorties d'un calepinage, telles qu'elles sont.
 
     Un INVENTAIRE, pas une fabrique : cette fonction ne produit aucun document.
@@ -632,3 +632,18 @@ def en_tete_de_telechargement(nom_fichier):
     from django.utils.http import content_disposition_header
 
     return content_disposition_header(True, nom_fichier)
+
+
+def inventaire_des_sorties(calepinage):
+    """CAL175 — l'inventaire des sorties (corps : ``_inventaire_des_sorties``).
+
+    Lot 69 (mémoire de l'onglet Fixation) : la note de calcul et l'indicateur
+    DXF lisent la MÊME publication ``GET resultat/`` ; le cadre la calcule une
+    seule fois pour toute la liste, puis la relâche. Défini en fin de module :
+    les lignes des ``@action`` (``scripts/calepinage_actions_allow.txt``) ne
+    bougent pas.
+    """
+    from ..services.electrique import une_publication_par_lecture
+
+    with une_publication_par_lecture():
+        return _inventaire_des_sorties(calepinage)
