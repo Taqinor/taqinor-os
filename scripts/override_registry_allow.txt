@@ -29,3 +29,6 @@ backend/django_core/apps/ventes/domain/facturation_ticket_sav.py::completer_brou
 
 # ADEV133 : `resultat` est un ResultatConception (dataclass de sortie du moteur unique), PAS un devis - l'attribut recoit, sans le modifier, le bloc deja fusionne cle a cle (etude_schema.appliquer) du brouillon jamais enregistre.
 backend/django_core/apps/ventes/conception/moteur.py::_lignes_du_moteur::etude_params_bloc::resultat.etude_params | ADEV133 : attribut d'un ResultatConception (dataclass en memoire, jamais un Devis) ; recopie le bloc deja fusionne par etude_schema.appliquer du brouillon non enregistre - le moteur ne fait aucune ecriture (test zero ecriture), aucune cle perdue
+
+# Lot 72 (ecretage figé à l'envoi) : restauration EN MEMOIRE du bloc tel qu'il etait quand la pose de la naissance a echoue (point de sauvegarde annule) - aucune ecriture en base, l'ecriture reelle passe par ecretage_onduleur.poser_naissance.
+backend/django_core/apps/ventes/domain/envoi.py::_poser_naissance_ecretage::etude_params_bloc::devis.etude_params | Lot 72 : remet en memoire le bloc d'avant quand la pose de la naissance de l'ecretage echoue ; rien n'est enregistre ici

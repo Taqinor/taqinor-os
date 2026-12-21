@@ -268,7 +268,7 @@ class PlanDePoseEtClasseurSurResultatServiTest(SimpleTestCase):
         with patch_materiel():
             servi = selectors.resultat_servi(self.pivot)
         ecran = next(v for v in servi['electrique']['verdicts'] if v['code'] == 'voc_cold_under_vmax')
-        voc_ecran = float(ecran['detail'].split(' V')[0].replace(',', '.'))
+        voc_ecran = float(ecran['detail'].split(' : ')[-1].split(' V')[0].replace(',', '.'))
         voc_feuille = float(voc[0][3].split(' V')[0].replace('\u202f', '').replace(',', '.'))
         self.assertAlmostEqual(voc_feuille, voc_ecran, delta=0.1)
 

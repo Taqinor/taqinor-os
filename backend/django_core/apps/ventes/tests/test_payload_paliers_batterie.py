@@ -1092,6 +1092,7 @@ class EcretageEmpreinteStableALEngagementBaseTests(TestCase):
         for doublure in (ombrage._PATCH_TMY, ombrage._PATCH_PROD):
             doublure.start()
             self.addCleanup(doublure.stop)
+        self._client = BaseApiCalepinage._client
         BaseApiCalepinage.setUp(self)
         self.devis = Devis.objects.create(company=self.company, client=self.client_a, lead=self.lead,
                                           reference='DEV-202612-F1')

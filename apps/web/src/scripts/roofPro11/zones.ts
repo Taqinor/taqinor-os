@@ -705,7 +705,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // est réellement posé (le module par défaut tant que rien n'est choisi, « plusieurs
     // modèles » dès que les pans divergent).
     syncModulePicker(stats.modules);
-    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose, undefined, gardesDuSite())); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
+    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose, undefined, gardesDuSite()))); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
   }
 
   /** Les pans démesurés déjà rangés tel quel (pan actif : ses sommets vivants) — conservés, jamais « refusés ». */

@@ -197,9 +197,8 @@ class Command(BaseCommand):
         parser.add_argument('--company-id', type=int, required=True, help='Identifiant de la société.')
 
     def handle(self, *args, **options):
-        from apps.calepinage.selectors import conception_du_devis
         from apps.ventes.models import Devis
-        from apps.ventes.selectors_calepinage import devis_est_signe
+        from apps.ventes.selectors_calepinage import conception_du_devis, devis_est_signe
 
         sortie = csv.DictWriter(self.stdout, fieldnames=COLONNES, lineterminator='\n')
         sortie.writeheader()

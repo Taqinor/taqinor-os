@@ -932,7 +932,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     if (phrase) expect(ligne).toHaveTextContent(phrase)
     else expect(ligne.textContent).not.toMatch(/numéroté/)
     const texteAvis = within(ligne).queryByTestId('cal-docs-avis-dxf')
-    if (avis) expect(texteAvis).toHaveTextContent('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    if (avis) expect(texteAvis).toHaveTextContent('Affectez les chaînes à l’étape Électrique pour que le plan les porte.')
     else expect(texteAvis).toBeNull()
   })
 
@@ -1527,7 +1527,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       servir() // le contrat sert `dxf_porte_les_chaines: false`
       monter()
       const avis = await screen.findByTestId('cal-docs-avis-dxf')
-      expect(avis).toHaveTextContent('Enregistrez le calepinage pour que le plan porte les chaînes.')
+      expect(avis).toHaveTextContent('Affectez les chaînes à l’étape Électrique pour que le plan les porte.')
       const c = getComputedStyle(avis)
       expect([c.whiteSpace, c.overflow, c.textOverflow]).toEqual(['normal', 'visible', 'clip'])
     } finally {

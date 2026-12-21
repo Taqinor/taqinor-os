@@ -105,7 +105,7 @@ function creerFileEnvoi() {
     const lancer = () => {
       try { return Promise.resolve(appel()) } catch (err) { return Promise.reject(err) }
     }
-    const fini = (precedent ? precedent.then(lancer) : lancer()).catch((err) => { try { surEchec?.(err) } catch { /* l'écran ne doit jamais casser l'envoi */ } })
+    const fini = (precedent ? precedent.then(lancer) : lancer()).catch((err) => { try { surEchec?.(err) } catch (erreurEcran) { console.warn("brouillon : le refus n'a pas pu être affiché", erreurEcran) } })
     precedent = fini
     fini.then(() => { if (precedent === fini) precedent = null })
   }
