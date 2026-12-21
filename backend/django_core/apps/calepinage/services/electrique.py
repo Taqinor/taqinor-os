@@ -1551,7 +1551,46 @@ def _ecretage_de_la_cascade(cascade):
     return None
 
 
-def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
+def _motif_perimee(simulation, reglages, parties):
+    """CALX70 / ACAL1647 / ACAL447 — la phrase d'une simulation périmée.
+
+    ACAL447 — quand l'en-tête rangé porte l'empreinte de chaque partie
+    (``simulation.parties``) et que ``parties`` (un appelable) rend celles
+    d'aujourd'hui, le motif NOMME les parties qui ont changé (« le plan de pose
+    a changé depuis le calcul du … »). Sinon (simulation rangée avant ACAL447),
+    la phrase d'avant, inchangée.
+    """
+    from .simulation import _reglages_utilises, parties_changees
+
+    date = _date_de_calcul(simulation)
+    suite = ('depuis le calcul '
+             + ('du %s' % date if date
+                else "précédent, dont la date n'a pas été enregistrée"))
+    rangees = simulation.get('parties')
+    changees = (parties_changees(rangees, parties())
+                if rangees and callable(parties) else [])
+    if changees:
+        noms = (changees[0] if len(changees) == 1
+                else ', '.join(changees[:-1]) + ' et ' + changees[-1])
+        verbe = 'a changé ' if len(changees) == 1 else 'ont changé '
+        return 'simulation périmée : ' + noms + ' ' + verbe + suite
+    # ACAL1647 — la cause DÉMONTRÉE seulement : les réglages société FIGÉS
+    # au calcul (``reglages_utilises``, D-ACAL-8 : sections ``simulation``
+    # et ``electrique_societe``) diffèrent d'aujourd'hui. Rien d'autre
+    # n'est figé (``norme_electrique``, grille horaire, document) : sans
+    # preuve, le motif nomme les deux côtés, jamais une cause devinée.
+    figes = simulation.get('reglages_utilises')
+    par_reglage = (reglages is not None and isinstance(figes, dict)
+                   and figes != _reglages_utilises(reglages))
+    return ('simulation périmée : '
+            + ('un réglage de la société a changé '
+               if par_reglage else
+               'le document ou un réglage de la société a changé ')
+            + suite)
+
+
+def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
+                       parties=None):
     """CALX70 — les blocs de simulation à publier, et leur état de fraîcheur.
 
     Args:
@@ -1587,24 +1626,7 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
                 False, '', None)
 
     if hash_calcule != empreinte:
-        date = _date_de_calcul(simulation)
-        # ACAL1647 — la cause DÉMONTRÉE seulement : les réglages société FIGÉS
-        # au calcul (``reglages_utilises``, D-ACAL-8 : sections ``simulation``
-        # et ``electrique_societe``) diffèrent d'aujourd'hui. Rien d'autre
-        # n'est figé (``norme_electrique``, grille horaire, document) : sans
-        # preuve, le motif nomme les deux côtés, jamais une cause devinée.
-        from .simulation import _reglages_utilises
-
-        figes = simulation.get('reglages_utilises')
-        par_reglage = (reglages is not None and isinstance(figes, dict)
-                       and figes != _reglages_utilises(reglages))
-        motif = ('simulation périmée : '
-                 + ('un réglage de la société a changé depuis le calcul '
-                    if par_reglage else
-                    'le document ou un réglage de la société a changé '
-                    'depuis le calcul ')
-                 + ('du %s' % date if date
-                    else "précédent, dont la date n'a pas été enregistrée"))
+        motif = _motif_perimee(simulation, reglages, parties)
         return ({cle: ([] if cle in BLOCS_LISTE else None)
                  for cle in BLOCS_SIMULATION},
                 True, motif, None)
@@ -1713,7 +1735,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         AffectationInvalide, bloc_electrique, bloc_pose,
         normaliser_affectation_imposee,
     )
-    from .simulation import empreinte_simulation
+    from .simulation import empreinte_et_parties, empreinte_simulation
     from .tensions_chaines import conception_cablee
 
     conception, materiel, donnees, document = conception_du_calepinage(
@@ -1802,7 +1824,12 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     # dossier ; lue ICI parce que le ratio DC/AC en tire son écrêtage.
     porteur_servi = porteur_simulation if porteur_simulation is not None else calepinage
     blocs, perimee, motif, calcule_le = _simulation_servie(
-        porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
+        porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages,
+        # ACAL447 — les parties d'aujourd'hui, calculées SEULEMENT si la simulation rangée
+        # est périmée et porte les siennes : le motif dit alors ce qui a changé.
+        parties=lambda: empreinte_et_parties(
+            calepinage, document=document, donnees=donnees, materiel=materiel,
+            reglages=reglages)[1])
     if not perimee and publication_croisee:
         # R95 n° 2 — l'empreinte de simulation ne compte pas la conception du lead : recalculée
         # après la simulation, elle laissait « Pourquoi ce chiffre ? » nommer l'ANCIENNE version

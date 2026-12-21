@@ -533,3 +533,138 @@ class SupposeServiParResultatTest(SimpleTestCase):
         suppose = self._suppose(
             MATERIEL, {'degagements': {'allee_technique_m': 0.8}})
         self.assertEqual(suppose, [])
+
+
+# ── ACAL447 — « simulation périmée » juste après un calcul terminé ──────────
+#: Un champ au sol SEUL : aucune zone de toit, une surface de pose.
+SURFACE_SOL = {
+    'id': 'sol-1', 'kind': 'sol', 'label': 'Champ nord',
+    'contourM': [[0, 0], [20, 0], [20, 10], [0, 10]],
+    'moduleWc': 550,
+    'engine': {'modules': 24, 'tables': [
+        {'x0': 1, 'y0': 1, 'x1': 19, 'y1': 3},
+        {'x0': 1, 'y0': 5, 'x1': 19, 'y1': 7},
+    ]},
+}
+CHAMP_AU_SOL = {'version': 2, 'pin': {'lat': 33.5731, 'lng': -7.5898},
+                'poseSurfaces': [SURFACE_SOL], 'panelWatt': 550}
+#: Le même champ, rangées orientées (la face entre dans l'empreinte).
+SOL_ORIENTE = copy.deepcopy(CHAMP_AU_SOL)
+SOL_ORIENTE['poseSurfaces'][0]['rowAzimuthDeg'] = 180.0
+#: Un toit ET un champ au sol.
+TOIT_ET_SOL = {**copy.deepcopy(LAYOUT),
+               'poseSurfaces': [copy.deepcopy(SURFACE_SOL)]}
+POSES_ACAL447 = (('toit seul', LAYOUT), ('sol seul', CHAMP_AU_SOL),
+                 ('sol orienté', SOL_ORIENTE), ('toit et sol', TOIT_ET_SOL))
+CALCULE_ACAL447 = '2026-12-21T10:00:00Z'
+
+
+def _aller_retour_base(valeur):
+    """Ce que la colonne JSON rend à la relecture (tuples → listes…)."""
+    return json.loads(json.dumps(valeur))
+
+
+def _simulation_rangee(layout, *, materiel=MATERIEL):
+    """L'en-tête que ``simuler_calepinage`` range, bâti par le CHEMIN
+    D'ÉCRITURE (``construire_contexte``), jamais par le lecteur."""
+    from apps.calepinage.services.simulation import construire_contexte
+
+    _contexte, meta = construire_contexte(
+        _Calepinage(copy.deepcopy(layout)), materiel=copy.deepcopy(materiel))
+    depose = _document_simule(meta['hash_entree'], calcule_le=CALCULE_ACAL447)
+    depose[CLE_SIMULATION]['parties'] = dict(meta['parties_empreinte'])
+    return _aller_retour_base(depose)
+
+
+def _relire(layout, resultat, **kwargs):
+    kwargs.setdefault('materiel', MATERIEL)
+    return resultat_calepinage(
+        _Calepinage(_aller_retour_base(layout), resultat=resultat), **kwargs)
+
+
+class JamaisSimuleNeCiteAucunCalculTest(SimpleTestCase):
+    """ACAL447 (a) — jamais simulé : ni « périmée », ni « depuis le calcul »."""
+
+    def test_aucun_resultat_ni_en_tete_sans_empreinte(self):
+        for nom, layout in POSES_ACAL447:
+            for resultat in (None, {}, {CLE_SIMULATION: {}},
+                             {CLE_SIMULATION: {'calcule_le': CALCULE_ACAL447}}):
+                with self.subTest(pose=nom, resultat=resultat):
+                    relu = _relire(layout, resultat)
+                    self.assertIs(relu['simulation_perimee'], False)
+                    self.assertNotIn('calcul du', relu['motif'])
+                    self.assertNotIn('périmée', relu['motif'])
+                    self.assertIsNone(relu['calcule_le'])
+
+
+class RelectureApresCalculSansChangementTest(SimpleTestCase):
+    """ACAL447 (b) — l'empreinte rangée par le chemin d'ÉCRITURE égale celle
+    que la relecture recalcule, sol seul et toit + sol compris."""
+
+    def test_rien_ne_bouge_la_simulation_est_servie(self):
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom):
+                relu = _relire(layout, _simulation_rangee(layout))
+                self.assertIs(relu['simulation_perimee'], False, relu['motif'])
+                self.assertEqual(relu['motif'], '')
+                self.assertEqual(relu['calcule_le'], CALCULE_ACAL447)
+
+    def test_l_ordre_des_cles_du_document_ne_compte_pas(self):
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom):
+                renverse = json.loads(json.dumps(layout),
+                                      object_pairs_hook=lambda paires:
+                                      dict(reversed(paires)))
+                relu = _relire(renverse, _simulation_rangee(layout))
+                self.assertIs(relu['simulation_perimee'], False, relu['motif'])
+
+    def test_toute_cle_de_l_empreinte_est_rangee_dans_une_partie_nommee(self):
+        from apps.calepinage.services.simulation import (
+            PARTIE_AUTRE, _parties_de_la_charge)
+
+        vide = _parties_de_la_charge({})[PARTIE_AUTRE[0]]
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom):
+                parties = _simulation_rangee(layout)[CLE_SIMULATION]['parties']
+                self.assertEqual(parties[PARTIE_AUTRE[0]], vide)
+
+
+class PeremptionDitCeQuiAChangeTest(SimpleTestCase):
+    """ACAL447 (c) — un vrai changement périme, et le motif dit QUOI."""
+
+    def test_un_module_de_plus_au_sol_nomme_le_plan_de_pose(self):
+        plus_un = copy.deepcopy(CHAMP_AU_SOL)
+        plus_un['poseSurfaces'][0]['engine']['modules'] = 25
+        relu = _relire(plus_un, _simulation_rangee(CHAMP_AU_SOL))
+        self.assertIs(relu['simulation_perimee'], True)
+        self.assertEqual(relu['motif'], 'simulation périmée : le plan de pose '
+                         'a changé depuis le calcul du 21/12/2026')
+
+    def test_un_autre_onduleur_nomme_le_materiel(self):
+        autre = copy.deepcopy(MATERIEL)
+        autre['onduleur']['ac_kw'] = 8.0
+        relu = _relire(TOIT_ET_SOL, _simulation_rangee(TOIT_ET_SOL),
+                       materiel=autre)
+        self.assertIs(relu['simulation_perimee'], True)
+        self.assertEqual(relu['motif'], 'simulation périmée : le matériel '
+                         'a changé depuis le calcul du 21/12/2026')
+
+    def test_pose_et_materiel_changes_sont_nommes_ensemble(self):
+        autre = copy.deepcopy(MATERIEL)
+        autre['onduleur']['ac_kw'] = 8.0
+        relu = _relire(LAYOUT_MODIFIE, _simulation_rangee(LAYOUT),
+                       materiel=autre)
+        self.assertEqual(relu['motif'], 'simulation périmée : le plan de pose '
+                         'et le matériel ont changé depuis le calcul du '
+                         '21/12/2026')
+
+    def test_un_reglage_societe_simule_nomme_le_reglage(self):
+        from apps.calepinage.services.electrique import parametres_societe
+
+        reglages = copy.deepcopy(parametres_societe(_Calepinage(LAYOUT)))
+        reglages['simulation'] = {**(reglages.get('simulation') or {}),
+                                  'albedo': 0.31}
+        relu = _relire(LAYOUT, _simulation_rangee(LAYOUT), reglages=reglages)
+        self.assertIs(relu['simulation_perimee'], True)
+        self.assertEqual(relu['motif'], 'simulation périmée : un réglage de la '
+                         'société a changé depuis le calcul du 21/12/2026')
