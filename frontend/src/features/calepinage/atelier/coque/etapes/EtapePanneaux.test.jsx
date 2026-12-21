@@ -1272,6 +1272,35 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('Calcul en cours')
   })
 
+  it('lot 69 (tablette) — la lecture de resultat/ échoue : « Calcul en cours » retombe, la puce dit l’échec et « Réessayer » relit', async () => {
+    monterConstructeur()
+    const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    calepinageApi.calepinages.resultat.mockReset()
+    calepinageApi.calepinages.resultat.mockRejectedValueOnce(new Error('réseau'))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: frais })
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('La production simulée n’a pas pu être lue'))
+    expect(puce).not.toHaveTextContent('Calcul en cours')
+    fireEvent.click(within(puce).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    expect(puce).not.toHaveTextContent('n’a pas pu être lue')
+    expect(puce).not.toHaveTextContent('Calcul en cours')
+  })
+
+  it('légende : des panneaux tous à 98–100 % d’accès gardent la rampe entière bleu → or (jamais une barre unie)', () => {
+    choisirPaletteAcces('atelier')
+    monterConstructeur({ carte: true })
+    const acces = [0.98, 0.99, 1]
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: acces.map(() => ({})), solarAccess: { values: acces } } }] }) }
+    rendre({ builderApi })
+    const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
+    const fond = bloc.querySelector('.cal-pan-degrade').style.background
+    expect(fond).toContain('rgb(31, 59, 115) 0%')
+    expect(fond).toContain('rgb(245, 158, 11) 100%')
+    expect(bloc).toHaveTextContent('OmbragéPlein soleil')
+  })
+
   it('puce : les quatre chiffres lus ; un chiffre absent est omis', async () => {
     monterConstructeur()
     rendre()
