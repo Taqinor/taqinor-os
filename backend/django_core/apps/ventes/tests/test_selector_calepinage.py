@@ -90,7 +90,7 @@ class SelectorCalepinageTest(TestCase):
             bloc = production_annoncee_du_devis(self.devis.pk, self.company)
             self.assertIs(bloc['signe'], False)
             self.assertEqual(set(bloc), {
-                'regles_a_jour', 'servie', 'motif', 'signe', 'cree_apres_le_niveau'})
+                'regles_a_jour', 'servie', 'incomplete', 'motif', 'signe', 'cree_apres_le_niveau'})
             DevisSignature.objects.create(
                 company=self.company, devis=self.devis,
                 signataire_nom='Signataire', consentement_explicite=True,

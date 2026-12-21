@@ -907,7 +907,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     Object.assign(resultat.pose, pose)
     const cartes = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture', 8.64) }), resultat)
     await waitFor(() => expect(cartes[carte]).toHaveTextContent(attendu))
-    expect(cartes[carte].textContent.match(/≈/g)).toHaveLength(1) // une seule part, à la forme de l'autre carte
+    expect(cartes[carte].textContent.split('≈')).toHaveLength(2) // une seule part, à la forme de l'autre carte
     expect(calepinageApi.calepinages.couverture).not.toHaveBeenCalledWith(7, resultat.pose.kwc)
     expect(screen.getByTestId('cal-sur-carte-resume')).toHaveTextContent(bande)
   })
@@ -970,7 +970,8 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     const cible = cibleServie('exemple_cible_couverture_omise')
     const motif = 'Aucune simulation à jour : lancez la simulation.'
     cible.cible_factures.couverture_pct = { ...cible.cible_factures.couverture_pct, motif }
-    const resultat = { simule: false, simulation_perimee: true, simulation_automatique: auto }
+    const resultat = contrat('calepinage_resultat', 'exemple_perime') // le résultat servi, périmé
+    resultat.simulation_automatique = auto
     const { facture, max } = ouvrir(cible, Promise.resolve({ data: { ...couvertureServie('exemple_couverture_omise'), motif } }), resultat)
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-part-omise-commune')).toHaveTextContent(phrase))
     expect(screen.getByTestId('cal-panneaux-part-omise-commune')).not.toHaveTextContent('lancez')

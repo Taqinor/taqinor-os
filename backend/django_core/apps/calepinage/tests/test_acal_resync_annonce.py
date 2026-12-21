@@ -153,7 +153,8 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(set(panneaux[0]), set(contrat['exemple']['changements'][0]))
         self.assertNotEqual(apercu['totaux']['avant']['ttc'], apercu['totaux']['apres']['ttc'])
 
-        reel = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        reel = self.api.post(f'{self.base}sync-devis/', {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']},
+                            format='json')  # la carte confirmée renvoie le jeton de son aperçu
         self.assertEqual(reel.status_code, 200, reel.data)
         v1 = Devis.objects.get(pk=annonce['remplace']['id'])
         v2 = Devis.objects.get(pk=reel.data['version_creee']['id'])
