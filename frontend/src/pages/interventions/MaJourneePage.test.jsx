@@ -71,6 +71,7 @@ import installationsApi from '../../api/installationsApi'
 import crmApi from '../../api/crmApi'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
+import { ouvrirFiche } from './ouvrirFiche.aide'
 
 // getMaTournee est désormais partagé par les deux blocs (VX42 + VX226) : sans
 // reset, ses compteurs d'appels s'accumulent d'un test à l'autre et cassent les
@@ -82,15 +83,6 @@ beforeEach(() => vi.clearAllMocks())
    carte (masqués si la donnée manque), FAB « Photo rapide » (masqué sans
    intervention), rail d'onglets icône+libellé avec bandeau « Prochaine
    action » dans la fiche. */
-// fid-tel-2 (D-CHL5-19) — le nom de l'arrêt mène à « Sur le toit » ; la fiche
-// complète de l'arrêt en cours s'ouvre par « Photo rapide », dans le pli.
-async function ouvrirFiche(user) {
-  const pli = await screen.findByRole('button', { name: 'Carte et liste du jour' })
-  // Une feuille Radix démontée ouverte (test précédent) laisse le corps inerte.
-  document.body.style.pointerEvents = ''
-  await user.click(pli)
-  await user.click(screen.getByRole('button', { name: 'Photo rapide' }))
-}
 describe('MaJourneePage (VX42)', () => {
   it('affiche Appeler + Itinéraire quand contact/GPS sont présents, et le FAB', async () => {
     installationsApi.getMaTournee.mockResolvedValue({

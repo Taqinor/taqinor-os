@@ -35,6 +35,7 @@ import installationsApi from '../../api/installationsApi'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { toastMock } from '../../test/mocksMaJournee'
 import MaJourneePage from './MaJourneePage'
+import { ouvrirFiche } from './ouvrirFiche.aide'
 
 const todayISO = () => {
   const d = new Date()
@@ -56,15 +57,6 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-// fid-tel-2 (D-CHL5-19) — le nom de l'arrêt mène à « Sur le toit » ; la fiche
-// complète de l'arrêt en cours s'ouvre par « Photo rapide », dans le pli.
-async function ouvrirFiche(user) {
-  const pli = await screen.findByRole('button', { name: 'Carte et liste du jour' })
-  // Une feuille Radix démontée ouverte (test précédent) laisse le corps inerte.
-  document.body.style.pointerEvents = ''
-  await user.click(pli)
-  await user.click(screen.getByRole('button', { name: 'Photo rapide' }))
-}
 describe('raisonRefusStatut — ACHT61', () => {
   it('lit la forme réelle {statut: [raisons]}', () => {
     expect(raisonRefusStatut({ response: { data: CORPS_REEL } })).toBe(RAISON)
