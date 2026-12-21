@@ -28,14 +28,14 @@ def _plafond(borne):
     calculée (règle fondateur « zéro chiffre inventé »).
     """
     if borne is None:
-        return "borne NON VÉRIFIABLE, tension absente de la fiche"
+        return "borne non vérifiable, tension absente de la fiche"
     return "%d modules au plus" % borne
 
 
 def _plancher(borne):
     """« … modules au moins », même règle que ``_plafond``."""
     if borne is None:
-        return "borne NON VÉRIFIABLE, tension absente de la fiche"
+        return "borne non vérifiable, tension absente de la fiche"
     return "%d modules au moins" % borne
 
 
@@ -82,12 +82,12 @@ def note_de_calcul(entree, resultat_chaines=None, evaluation=None,
         if resultat_chaines.longueur_forcee is not None:
             if resultat_chaines.longueur_forcee_acceptee:
                 lignes.append(
-                    "longueur de chaîne imposée de %d modules : ACCEPTÉE, elle "
+                    "longueur de chaîne imposée de %d modules : acceptée, elle "
                     "tient dans la plage admissible"
                     % resultat_chaines.longueur_forcee)
             else:
                 lignes.append(
-                    "longueur de chaîne imposée de %d modules : REFUSÉE, la "
+                    "longueur de chaîne imposée de %d modules : refusée, la "
                     "longueur physique est retenue à la place"
                     % resultat_chaines.longueur_forcee)
 
@@ -165,7 +165,7 @@ def note_de_calcul(entree, resultat_chaines=None, evaluation=None,
 
     for justification in (resultat_protections.justifications
                           if resultat_protections is not None else ()):
-        lignes.append("RÈGLE EXAMINÉE, SANS OBJET — %s" % justification)
+        lignes.append("Règle examinée, sans objet — %s" % justification)
 
     if resultat_nomenclature is not None and resultat_nomenclature.lignes:
         lignes.append("bordereau : %d ligne(s) de fournitures et quantités"
@@ -174,10 +174,10 @@ def note_de_calcul(entree, resultat_chaines=None, evaluation=None,
     for bloquant in _verdicts(resultat_chaines, evaluation,
                               resultat_protections, resultat_cables,
                               bloquants=True):
-        lignes.append("REFUSÉ — %s" % bloquant)
+        lignes.append("Refusé — %s" % bloquant)
     for alerte in _verdicts(resultat_chaines, evaluation, resultat_protections,
                             resultat_cables, bloquants=False):
-        lignes.append("ALERTE — %s" % alerte)
+        lignes.append("Alerte — %s" % alerte)
 
     return tuple(lignes)
 

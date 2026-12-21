@@ -324,8 +324,8 @@ class AucuneBorneFABRIQUEEQuandLaFicheEstMuette(unittest.TestCase):
         from core.electrique.note import note_de_calcul
         entree = _entree(8, onduleur=self._muet())
         note = "\n".join(note_de_calcul(entree, concevoir_chaines(entree)))
-        self.assertIn("NON VÉRIFIABLE", note)
-        self.assertIn("ALERTE —", note)
+        self.assertIn("non vérifiable", note)
+        self.assertIn("Alerte —", note)
 
 
 # ── Un groupe par PAN, jamais mélangé sur une entrée MPPT ─────────────────────
