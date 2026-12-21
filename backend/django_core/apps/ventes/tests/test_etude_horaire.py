@@ -2441,27 +2441,33 @@ class BatterieCalculUniqueTest(SimpleTestCase):
         from apps.ventes import receivers
         from apps.ventes.domain import etudes
         from core.events import calepinage_simule
-        parc = {1: SimpleNamespace(pk=1, statut='brouillon'), 2: SimpleNamespace(pk=2, statut='envoye'),
-                3: SimpleNamespace(pk=3, statut='accepte')}
+        parc = {1: SimpleNamespace(pk=1, statut='brouillon', etude_params={}),
+                2: SimpleNamespace(pk=2, statut='envoye', etude_params={}),
+                3: SimpleNamespace(pk=3, statut='accepte', etude_params={})}
         lus = []
 
-        def verrouille(devis_id, company_id):
+        def lu(devis_id, company_id):
             lus.append((devis_id, company_id))
             return parc.get(devis_id) if company_id == 7 else None
         with mock.patch('apps.calepinage.selectors_devis.devis_ids_du_calepinage', return_value=[1, 2, 3]), \
                 mock.patch('django.db.transaction.on_commit', side_effect=lambda f, *a, **k: f()), \
                 mock.patch('django.db.transaction.atomic', side_effect=lambda *a, **k: contextlib.nullcontext()), \
-                mock.patch.object(etudes, '_devis_verrouille', side_effect=verrouille), \
-                mock.patch.object(etudes, 'rafraichir_etude_horaire_devis') as rafraichir, \
+                mock.patch.object(etudes, '_devis_lu', side_effect=lu), \
+                mock.patch.object(etudes, '_devis_verrouille', side_effect=lambda i, c: parc.get(i)), \
+                mock.patch.object(etudes, '_blocs_a_ranger', return_value=({'kwc': 6.0}, None)) as calcul, \
+                mock.patch.object(etudes, '_ranger_blocs_horaires') as ranger, \
                 mock.patch('apps.ventes.domain.ecretage_onduleur.mettre_en_file'):
             receivers._sur_calepinage_simule_batterie(None, calepinage=object(), company_id=7)
-            self.assertEqual([c.args[0] for c in rafraichir.call_args_list], [parc[1]])
+            self.assertEqual([c.args[0] for c in calcul.call_args_list], [parc[1]])
+            self.assertEqual([c.args[0] for c in ranger.call_args_list], [parc[1]])
             self.assertEqual(lus, [(1, 7), (2, 7), (3, 7)])
             # Une autre société ne voit aucun devis ; une erreur ne remonte jamais.
-            rafraichir.reset_mock()
+            ranger.reset_mock()
             self.assertEqual(etudes.rafraichir_batterie_des_brouillons([1], 8), [])
-            rafraichir.side_effect = RuntimeError('panne')
+            ranger.assert_not_called()
+            calcul.side_effect = RuntimeError('panne')
             self.assertEqual(etudes.rafraichir_batterie_des_brouillons([1], 7), [])
+            ranger.assert_not_called()
         abonnes = [r[1]() for r in calepinage_simule.receivers]
         self.assertIn(receivers._sur_calepinage_simule_batterie, abonnes)
 
@@ -2478,16 +2484,65 @@ class BatterieCalculUniqueTest(SimpleTestCase):
 
         class _Variante:
             pass
-        parc = {1: SimpleNamespace(pk=1, statut='brouillon'), 2: SimpleNamespace(pk=2, statut='envoye'),
-                3: SimpleNamespace(pk=3, statut='accepte')}
+        parc = {1: SimpleNamespace(pk=1, statut='brouillon', etude_params={}),
+                2: SimpleNamespace(pk=2, statut='envoye', etude_params={}),
+                3: SimpleNamespace(pk=3, statut='accepte', etude_params={})}
         with mock.patch('apps.calepinage.selectors_devis.devis_ids_du_calepinage', return_value=[1, 2, 3]), \
                 mock.patch('django.db.transaction.on_commit', side_effect=lambda f, *a, **k: f()), \
                 mock.patch('django.db.transaction.atomic', side_effect=lambda *a, **k: contextlib.nullcontext()), \
+                mock.patch.object(etudes, '_devis_lu', side_effect=lambda i, c: parc.get(i)), \
                 mock.patch.object(etudes, '_devis_verrouille', side_effect=lambda i, c: parc.get(i)), \
-                mock.patch.object(etudes, 'rafraichir_etude_horaire_devis') as rafraichir, \
+                mock.patch.object(etudes, '_blocs_a_ranger', return_value=({'kwc': 6.0}, None)), \
+                mock.patch.object(etudes, '_ranger_blocs_horaires') as ranger, \
                 mock.patch('apps.ventes.domain.ecretage_onduleur.mettre_en_file'):
             calepinage_simule.send(sender=_Variante, calepinage=SimpleNamespace(pk=3), company_id=7)
-        self.assertEqual([c.args[0] for c in rafraichir.call_args_list], [parc[1]])
+        self.assertEqual([c.args[0] for c in ranger.call_args_list], [parc[1]])
+
+    def test_verrou_lot69_calcul_hors_verrou_puis_reverification(self):
+        """D-ACAL-311 (verrou) : le recalcul (PVGIS possible) se fait AVANT le verrou du devis ;
+        sous le verrou, statut et étude rangée sont revérifiés. Passé à « envoyé » entre le calcul
+        et l'écriture → rien écrit ; étude changée entre-temps → rien écrit ; sinon une écriture."""
+        import contextlib
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain import etudes
+        lu = SimpleNamespace(pk=1, statut='brouillon', etude_params={'etude_horaire': {'kwc': 6.0, 'v': 1}})
+        ordre = []
+
+        def calcul(devis):
+            ordre.append('calcul')
+            return ({'kwc': 6.0, 'v': 2}, None)
+
+        def cas(verrouille):
+            def prendre(devis_id, company_id):
+                ordre.append('verrou')
+                return verrouille
+            ordre.clear()
+            with mock.patch('django.db.transaction.atomic', side_effect=lambda *a, **k: contextlib.nullcontext()), \
+                    mock.patch.object(etudes, '_devis_lu', return_value=lu), \
+                    mock.patch.object(etudes, '_devis_verrouille', side_effect=prendre), \
+                    mock.patch.object(etudes, '_blocs_a_ranger', side_effect=calcul), \
+                    mock.patch('apps.ventes.domain.etude_schema.ecrire') as ecrire, \
+                    mock.patch.object(etudes, 'suivre_ligne_inclinaison'):
+                vus = etudes.rafraichir_batterie_des_brouillons([1], 7)
+            return vus, ecrire
+        # Envoyé entre le calcul et l'écriture : rien écrit.
+        vus, ecrire = cas(SimpleNamespace(pk=1, statut='envoye', etude_params=dict(lu.etude_params)))
+        self.assertEqual((vus, ecrire.call_count), ([], 0))
+        self.assertEqual(ordre, ['calcul', 'verrou'])
+        # Étude rangée changée entre-temps (vendeur, autre simulation) : rien écrit.
+        vus, ecrire = cas(SimpleNamespace(pk=1, statut='brouillon',
+                                          etude_params={'etude_horaire': {'kwc': 7.0, 'v': 9}}))
+        self.assertEqual((vus, ecrire.call_count), ([], 0))
+        # Cas nominal : une seule écriture, sur le devis verrouillé, avec le bloc calculé.
+        frais = SimpleNamespace(pk=1, statut='brouillon', etude_params=dict(lu.etude_params))
+        vus, ecrire = cas(frais)
+        self.assertEqual(vus, [1])
+        self.assertEqual(ecrire.call_count, 1)
+        self.assertIs(ecrire.call_args.args[0], frais)
+        self.assertEqual(ecrire.call_args.kwargs['etude_horaire'], {'kwc': 6.0, 'v': 2})
+        self.assertEqual(ordre, ['calcul', 'verrou'])
 
     def test_taux_d_autoconsommation_avec_egal_a_celui_du_calepinage(self):
         """C3 (lot 69) : le taux « avec » du devis = autoconsommé ÷ production LIVRÉE au compteur
