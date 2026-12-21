@@ -1149,3 +1149,41 @@ class DevisAutoDepuisLaConceptionTest(TestCase):
 
     def test_conception_perimee_une_relance_le_moteur_tourne_une_fois(self):
         self._absente_ou_perimee(True)
+
+
+class BatterieServieSansBilanTest(SimpleTestCase):
+    """CI lot 70 — le devis auto d'un lead n'a pas de calepinage : le calepinage ne sert
+    AUCUN bilan de batterie (D-ACAL-311, un seul calcul batterie : rien à lire). Le bloc
+    reste tel quel, sans clé de refus ni ligne « à régler », et il n'est pas périmé (le
+    devis lit sa conception sans relancer le noyau horaire). Une trace d'avant (refus ou
+    lecture) sans bilan servi aujourd'hui : périmée, une fois. Calepinage illisible : refus dit."""
+
+    SERVI = 'apps.ventes.selectors_calepinage.bilan_batterie_du_calepinage'
+
+    def test_sans_bilan_servi_rien_a_dire_et_pas_de_recalcul(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.horaire import batterie_servie as BS
+        bloc = {'batterie_kwh_utile': 4.6, 'gain_avec_batterie_mad': 1200.0}
+        brouillon = SimpleNamespace(pk=21, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={})
+        with mock.patch(self.SERVI, return_value=None), \
+                mock.patch.object(BS, '_tarifs', side_effect=AssertionError('rien à aligner')):
+            self.assertIs(BS.batterie_unique(brouillon, bloc), bloc)
+            self.assertNotIn(BS.CLE_REFUS, bloc)
+            self.assertTrue(BS.batterie_servie_a_jour(brouillon, bloc))
+            self.assertEqual(BS.diagnostic_bilan_batterie(brouillon, bloc), (None, BS.MOTIF_SANS_BILAN))
+            brouillon.etude_params = {'etude_horaire': bloc}
+            self.assertIsNone(BS.refus_a_regler(brouillon))
+            ancien_refus = dict(bloc, **{BS.CLE_REFUS: {'motif': 'aucune simulation', 'empreinte': None}})
+            self.assertFalse(BS.batterie_servie_a_jour(brouillon, ancien_refus))
+            ancienne_lecture = dict(bloc, **{BS.CLE_BLOC: {'empreinte': BS.empreinte_servi({'restitue_kwh_an': 9})}})
+            self.assertFalse(BS.batterie_servie_a_jour(brouillon, ancienne_lecture))
+        with mock.patch(self.SERVI, side_effect=RuntimeError('illisible')):
+            refuse = BS.batterie_unique(brouillon, bloc)
+            self.assertIn('illisible', refuse[BS.CLE_REFUS]['motif'])
+            self.assertFalse(BS.batterie_servie_a_jour(brouillon, bloc))
+        # Bilan servi, brouillon sans trace : périmé (recalculé une fois) — inchangé.
+        with mock.patch(self.SERVI, return_value={'restitue_kwh_an': 9}):
+            self.assertFalse(BS.batterie_servie_a_jour(brouillon, bloc))
