@@ -96,7 +96,7 @@ class InventaireSurResultatServiTest(SansBase, SimpleTestCase):
         self.assertFalse(perime['disponible'])
         self.assertEqual(perime['manque'][0]['champ'], 'cascade')
 
-    def _ombrage_sur(self, valeurs_par_pan):
+    def _ombrage_sur(self, valeurs_par_pan, avec_matrice=True):
         """La carte ``rapport_ombrage`` d'une conception à deux pans dont
         ``valeurs_par_pan[i]`` est l'accès solaire du pan ``i`` (ou rien)."""
         layout = copy.deepcopy(LAYOUT_SIMULABLE)
@@ -106,6 +106,8 @@ class InventaireSurResultatServiTest(SansBase, SimpleTestCase):
         for zone, valeurs in zip(layout['zones'], valeurs_par_pan):
             if valeurs is not None:
                 zone['geometry']['solarAccess'] = {'values': valeurs}
+        if avec_matrice:
+            layout['shading12x24'] = [[1.0] * 24 for _ in range(12)]
         pivot = PivotSansBase(layout, resultat=dict(_SIMULATION_DEPOSEE,
                                                     entree_electrique={}))
         return _par_code(pivot)['rapport_ombrage']
@@ -121,6 +123,21 @@ class InventaireSurResultatServiTest(SansBase, SimpleTestCase):
         self.assertEqual(carte['manque'], [])
         # Le second pan seul mesuré suffit aussi.
         self.assertTrue(self._ombrage_sur([None, valeurs])['disponible'])
+
+    def test_acces_solaire_sans_matrice_le_rapport_ombrage_est_indisponible(self):
+        # Revue lot 69 : le PDF répond 409 sans la matrice 12 x 24 ; la
+        # carte ne doit pas se dire disponible, elle nomme la matrice.
+        from apps.calepinage.services.documents import (
+            MOTIF_SANS_MATRICE_OMBRAGE,
+        )
+
+        carte = self._ombrage_sur([[0.9, 1.0], None], avec_matrice=False)
+        self.assertFalse(carte['disponible'])
+        self.assertEqual(carte['motif_indisponible'],
+                         MOTIF_SANS_MATRICE_OMBRAGE)
+        self.assertEqual([m['champ'] for m in carte['manque']],
+                         ['shading12x24'])
+        self.assertTrue(carte['manque'][0]['ou_saisir'])
 
     def test_sans_acces_solaire_le_rapport_ombrage_reste_indisponible(self):
         from apps.calepinage.services.documents import MOTIF_SANS_OMBRAGE

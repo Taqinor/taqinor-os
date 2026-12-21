@@ -156,6 +156,22 @@ MOTIF_SANS_OMBRAGE = (
     "Aucun accès solaire par module mesuré : le rapport d'ombrage ne se "
     "rend pas sans une trace d'ombre par module.")
 
+#: ``rapport_ombrage`` - le rendu exige AUSSI la matrice 12 mois x 24 heures
+#: (``rapport_ombrage._construire_rapport_ombrage``) : sans elle le PDF répond
+#: 409. La carte le dit avant le clic, avec le même champ que le refus.
+MANQUE_MATRICE_OMBRAGE = {
+    'champ': 'shading12x24',
+    'libelle': 'Matrice d’ombrage horaire (12 mois × 24 heures)',
+    'ou_saisir': "Tracer une ombre, ou saisir un obstacle avec sa hauteur, "
+                 "dans l'atelier 3D, puis enregistrer : la matrice "
+                 "d'ombrage se complète alors.",
+    'onglet': None,
+}
+MOTIF_SANS_MATRICE_OMBRAGE = (
+    "Aucune matrice d'ombrage 12 × 24 n'est enregistrée : le rapport "
+    "d'ombrage ne se rend pas sans elle. Tracez une ombre ou saisissez un "
+    "obstacle dans l'atelier 3D, puis enregistrez.")
+
 #: ``plan_cablage`` — MOT POUR MOT l'exemple committé.
 MANQUE_CHAINAGE = {
     'champ': 'electrique.chainage',
@@ -338,6 +354,12 @@ def _etat_du_document(code, calepinage, resultat, refus_rapport=None):
         if not any(valeur_au_chemin(zone, 'geometry.solarAccess.values[]')[0]
                    for zone in zones or ()):
             return False, MOTIF_SANS_OMBRAGE, [MANQUE_SOLAR_ACCESS]
+        # Le rendu refuse (409) sans la matrice 12 x 24 : la carte le dit.
+        from ..rapport_ombrage import _matrice_12x24
+
+        if _matrice_12x24(getattr(calepinage, 'roof_layout', None)) is None:
+            return (False, MOTIF_SANS_MATRICE_OMBRAGE,
+                    [MANQUE_MATRICE_OMBRAGE])
         return True, None, []
 
     if code == 'plan_cablage':
