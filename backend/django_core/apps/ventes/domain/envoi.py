@@ -558,6 +558,7 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
         from apps.ventes.domain.etudes import rafraichir_etude_horaire_devis
         rafraichir_etude_horaire_devis(devis, force=True)
     batterie_envoi = bilan_a_ranger_a_l_envoi(devis)
+    _naissance_ecretage_a_l_envoi(devis, acceptation)  # lot 69 : encore brouillon, avant la bascule
     champs = ['date_envoi']
     if statut is not None:
         devis.statut = statut
@@ -588,6 +589,35 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
         figer_echeancier(devis)
         # ASOC41 — validité = envoi + réglage du jour, posée si vide (même date que CADV81).
         poser_validite_devis(devis, date_validite_credit(devis))
+
+
+def _naissance_ecretage_a_l_envoi(devis, acceptation):
+    """Lot 69 (ecretage-envoi) — le bloc d'écrêtage de l'onduleur est FIGÉ hors
+    brouillon : un devis envoyé pendant que son calcul était encore en file
+    (jusqu'à ~600 s) gardait à jamais un bloc absent ou périmé. Appelé par
+    :func:`geler_document_engage` AVANT la bascule (le devis est encore
+    brouillon) : ``ecretage_onduleur.preparer_naissance`` pose le drapeau de
+    naissance (rien n'est servi au client tant que le bloc n'est pas né) et met
+    le calcul en file APRÈS le commit — aucune simulation ici. Un bloc frais,
+    un devis sans calepinage simulé : rien. L'acceptation d'un brouillon le
+    fait déjà (``negociation.preparer_acceptation``, juste après ce gel).
+
+    Jamais bloquant : une erreur est journalisée et l'envoi continue. Un point
+    de sauvegarde isole une erreur de base (la transaction de l'envoi reste
+    utilisable) et le bloc en mémoire est rendu tel qu'il était."""
+    if acceptation:
+        return
+    from django.db import transaction
+
+    from apps.ventes.domain.ecretage_onduleur import preparer_naissance
+    avant = getattr(devis, 'etude_params', None)
+    try:
+        with transaction.atomic():
+            preparer_naissance(devis)
+    except Exception:  # noqa: BLE001 — l'écrêtage ne bloque jamais un envoi (D-ENF22-BLE001)
+        devis.etude_params = avant
+        logger.warning("écrêtage onduleur : naissance non demandée à l'envoi de %s",
+                       getattr(devis, 'reference', '?'), exc_info=True)
 
 
 def poser_validite_devis(devis, date_validite):

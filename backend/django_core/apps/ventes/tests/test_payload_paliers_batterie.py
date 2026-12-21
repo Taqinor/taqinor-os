@@ -506,6 +506,76 @@ class EcretageNaissanceTests(SimpleTestCase):
         self.assertIsNone(ecretage_onduleur.bloc_frais(devis))
 
 
+class EcretageNaissanceALEnvoiTests(SimpleTestCase):
+    """Lot 69 (ecretage-envoi) — un devis ENVOYÉ pendant que son calcul d'écrêtage est encore en file (jusqu'à
+    ~600 s) gardait à jamais un bloc absent ou périmé. Le gel de l'envoi, devis encore brouillon, demande la
+    naissance du bloc : drapeau sans empreinte (rien de servi) et calcul en file ; aucune simulation dans l'envoi."""
+
+    def _brouillon(self, params=None):
+        return SimpleNamespace(pk=8, company_id=3, company=None, reference='DEV-ENV',
+                               statut=Devis.Statut.BROUILLON, etude_params=dict(params or {}))
+
+    def _envoyer(self, devis, *, empreinte_du_moment='E', ecrire_leve=None):
+        from apps.ventes.domain import envoi
+
+        def ecrire_en_memoire(cible, *, proprietaire=None, **cles):
+            if ecrire_leve is not None:
+                cible.etude_params = dict(cible.etude_params, **cles)  # écrit en mémoire, puis la base lève
+                raise ecrire_leve
+            cible.etude_params = dict(cible.etude_params, **cles)
+
+        with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value=empreinte_du_moment), \
+                mock.patch.object(ecretage_onduleur, '_calculer_bloc') as calcul, \
+                mock.patch('apps.ventes.domain.etude_schema.ecrire', side_effect=ecrire_en_memoire) as ecrire, \
+                mock.patch.object(ecretage_onduleur, 'mettre_en_file') as en_file:
+            envoi._naissance_ecretage_a_l_envoi(devis, False)
+        calcul.assert_not_called()  # jamais de simulation dans l'envoi
+        return ecrire, en_file
+
+    def test_envoi_pendant_le_calcul_en_file_demande_la_naissance_sans_rien_servir(self):
+        devis = self._brouillon()
+        ecrire, en_file = self._envoyer(devis)
+        ecrire.assert_called_once()
+        self.assertIs(devis.etude_params[ecretage_onduleur.CLE]['naissance'], True)
+        self.assertNotIn('empreinte', devis.etude_params[ecretage_onduleur.CLE])
+        en_file.assert_called_once_with(8, 3)
+        devis.statut = Devis.Statut.ENVOYE  # la bascule qui suit le gel
+        self.assertIsNone(ecretage_onduleur.bloc_frais(devis))
+        self.assertIsNone(payload_onduleur.onduleur_ecretage_public(devis, {}))
+
+    def test_envoi_d_un_bloc_perime_demande_aussi_la_naissance(self):
+        devis = self._brouillon({ecretage_onduleur.CLE: {'empreinte': 'A', 'options': {'avec': _option(3.4)}}})
+        _, en_file = self._envoyer(devis)
+        self.assertTrue(ecretage_onduleur.naissance_attendue(devis))  # le bloc périmé n'est plus servi
+        en_file.assert_called_once_with(8, 3)
+
+    def test_envoi_d_un_bloc_frais_ne_recalcule_rien(self):
+        bloc = {'empreinte': 'E', 'options': {'avec': _option(3.4)}}
+        devis = self._brouillon({ecretage_onduleur.CLE: bloc})
+        ecrire, en_file = self._envoyer(devis)
+        ecrire.assert_not_called()
+        en_file.assert_not_called()
+        self.assertEqual(devis.etude_params[ecretage_onduleur.CLE], bloc)
+
+    def test_envoi_sans_calepinage_simule_ne_pose_rien(self):
+        # Le calcul ne naît que d'une simulation du calepinage : sans elle (marché sans calepinage), rien.
+        devis = self._brouillon()
+        ecrire, en_file = self._envoyer(devis, empreinte_du_moment=None)
+        ecrire.assert_not_called()
+        en_file.assert_not_called()
+        self.assertNotIn(ecretage_onduleur.CLE, devis.etude_params)
+
+    def test_une_erreur_n_empeche_pas_l_envoi_et_est_journalisee(self):
+        devis = self._brouillon()
+        avant = devis.etude_params
+        with self.assertLogs('apps.ventes.services', level='WARNING') as journal:
+            _, en_file = self._envoyer(devis, ecrire_leve=RuntimeError('base indisponible'))
+        self.assertIn('DEV-ENV', journal.output[0])
+        self.assertIs(devis.etude_params, avant)  # la mémoire est rendue telle qu'elle était
+        en_file.assert_not_called()
+
+
 class EcretageReparationEngageTests(SimpleTestCase):
     """Lot 69 (ecretage-reserves, réserve 2) — règle fondateur du 03/12 : le gel par statut n'est jamais une
     impasse. ``calculer_ecretage_onduleur --reparer-engage <id>`` montre l'ancien et le nouveau bloc, n'écrit

@@ -13,8 +13,12 @@ statut, règle #4) et l'endpoint ``whatsapp-devis`` qui l'appelle :
 Les noms d'étapes viennent de ``apps.crm.stages`` (STAGES.py — jamais codés en
 dur, règle #2).
 """
+import contextlib
+from types import SimpleNamespace
+from unittest import mock
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -521,3 +525,58 @@ class TestCrossTenantIsolation(TestCase):
         self.foreign_devis.refresh_from_db()
         self.assertEqual(self.foreign_devis.statut, Devis.Statut.BROUILLON)
         self.assertIsNone(self.foreign_devis.date_envoi)
+
+
+class GelEnvoiNaissanceEcretageTests(SimpleTestCase):
+    """Lot 69 (ecretage-envoi) — le gel de l'envoi (``envoi.geler_document_engage``, appelé par
+    ``mark_devis_sent`` pour TOUT chemin d'envoi) demande la naissance du bloc d'écrêtage de l'onduleur
+    pendant que le devis est ENCORE brouillon, avant la bascule ; une erreur de ce calcul ne bloque
+    jamais l'envoi (journalisée) ; l'acceptation d'un brouillon le fait elle-même (``negociation``)."""
+
+    def _geler(self, *, statut=Devis.Statut.ENVOYE, acceptation=False, naissance_leve=None):
+        from apps.ventes.domain import envoi
+        devis = SimpleNamespace(pk=5, company_id=2, company=None, reference='DEV-GEL',
+                                statut=Devis.Statut.BROUILLON, etude_params={}, save=mock.Mock())
+        vu = []
+
+        def naissance(d):
+            vu.append(d.statut)
+            if naissance_leve is not None:
+                raise naissance_leve
+
+        noms = ('refresh_marge_snapshot', 'figer_clauses_devis', 'figer_baremes_forfaits',
+                'figer_reglages_rendu', 'poser_validite_devis', 'date_validite_credit')
+        with contextlib.ExitStack() as pile:
+            for nom in noms:
+                pile.enter_context(mock.patch.object(envoi, nom))
+            for cible in ('apps.ventes.domain.tarification.exiger_approbation_remise',
+                          'apps.ventes.electrical_service.synchroniser_batterie_avant_gel',
+                          'apps.ventes.conceptions_options.figer_conceptions_des_options',
+                          'apps.ventes.utils.echeancier.figer_echeancier'):
+                pile.enter_context(mock.patch(cible))
+            pile.enter_context(mock.patch('apps.ventes.horaire.productible_pose.base_a_ranger_a_l_envoi',
+                                          return_value=None))
+            pile.enter_context(mock.patch('apps.ventes.horaire.batterie_servie.bilan_a_ranger_a_l_envoi',
+                                          return_value=None))
+            pile.enter_context(mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()))
+            pile.enter_context(mock.patch('apps.ventes.domain.ecretage_onduleur.preparer_naissance',
+                                          side_effect=naissance))
+            envoi.geler_document_engage(devis, None, statut=statut, acceptation=acceptation)
+        return devis, vu
+
+    def test_l_envoi_demande_la_naissance_du_bloc_avant_la_bascule(self):
+        devis, vu = self._geler()
+        self.assertEqual(vu, [Devis.Statut.BROUILLON])  # encore brouillon au moment de l'appel
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+
+    def test_l_acceptation_d_un_brouillon_ne_la_demande_pas_ici(self):
+        _, vu = self._geler(statut=None, acceptation=True)
+        self.assertEqual(vu, [])  # ``negociation.preparer_acceptation`` la demande juste après ce gel
+
+    def test_une_erreur_du_calcul_d_ecretage_ne_bloque_pas_l_envoi(self):
+        with self.assertLogs('apps.ventes.services', level='WARNING') as journal:
+            devis, vu = self._geler(naissance_leve=RuntimeError('file indisponible'))
+        self.assertEqual(vu, [Devis.Statut.BROUILLON])
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+        devis.save.assert_called_once_with(update_fields=['statut', 'date_envoi'])
+        self.assertIn('DEV-GEL', journal.output[0])
