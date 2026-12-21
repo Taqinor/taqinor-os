@@ -331,13 +331,13 @@ export default function Fixation({ calepinageId: idPropose = null }) {
         )}
       </Card>
 
-      <Card className="min-w-0 max-w-full p-4" data-testid="calx360-telechargement">
+      <Card className="min-w-0 max-w-full p-3" data-testid="calx360-telechargement">
         <h3 className="text-sm font-semibold">Classeur</h3>
         {entreeClasseur?.disponible ? (
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-left"
+            className="h-11 w-full whitespace-nowrap px-3 text-sm font-semibold tracking-[-0.02em]"
             disabled={telechargementEnCours}
             onClick={telecharger}
             data-testid="calx360-telecharger"

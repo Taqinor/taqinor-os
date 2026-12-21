@@ -345,3 +345,17 @@ describe('Fixation (CALX360) — téléchargement du classeur', () => {
       .toHaveTextContent(entreeClasseur.motif_indisponible)
   })
 })
+
+describe('Fixation (ACAL2164) — le bouton du classeur tient sur une ligne', () => {
+  it('le libellé entier reste, sans retour à la ligne ni taille réduite', async () => {
+    servir('exemple')
+    servirSorties('exemple')
+    rendre()
+    const bouton = await screen.findByTestId('calx360-telecharger')
+    expect(bouton.textContent).toBe('Télécharger le classeur (nomenclature incluse)')
+    expect(bouton.className).toContain('whitespace-nowrap')
+    expect(bouton.className).not.toContain('whitespace-normal')
+    expect(bouton.className).toContain('h-11')
+    expect(bouton.className).not.toMatch(/text-(xs|\[1[0-3]px\])/)
+  })
+})

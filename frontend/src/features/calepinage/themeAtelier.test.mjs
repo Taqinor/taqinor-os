@@ -212,6 +212,15 @@ test('ACAL1280 : la tuile du rail ne pose aucune famille (Hanken hérité, maque
   assert.equal(tuile[0]['font-size'], '0.75rem')
 })
 
+/* ACAL2164 — Main / Documents.dc.html : la tuile ACTIVE du rail porte `letter-spacing: -0.02em` (600 12 px dans 60 px) ; sans lui le mot
+   « Documents » touche les bords. Mutant : la règle retirée. */
+test('ACAL2164 : la tuile active du rail serre ses lettres de -0.02em comme la maquette v2', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const active = feuille.filter((r) => r.sel === ".cal-coque .cal-rail-etape[aria-current='step']").map((r) => declarations(r.corps))
+  assert.ok(active.some((d) => d['letter-spacing'] === '-0.02em'))
+})
+
 /* ACAL1312 / ACAL1835 — Tablette.dc.html : le bouton du pied du panneau flottant fait 56 px, rayon 15, 16 px (bloc 640-1279 px). */
 test('ACAL1835 : à la tablette le bouton du pied suit Tablette.dc.html (56 px, rayon 15, 16 px)', () => {
   const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
