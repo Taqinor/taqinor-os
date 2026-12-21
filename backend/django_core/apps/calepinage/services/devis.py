@@ -587,15 +587,22 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
     choix = _choix_de_generation(confirmer_taille, rattacher_devis,
                                  creer_autre_devis)
     _attendre_la_pose_simulee(calepinage, user)  # ACAL1239
-    devis, cree = _generer(calepinage, layout, company, lead, client,
-                           montants, user=user, journal=journal, choix=choix)
-    if couple is not None:
-        from core import passe_outre
+    from django.db import transaction
 
-        passe_outre.tracer(devis, GESTE_COUPLE_PASSE_OUTRE % couple, user=user)
-    if cree or choix.get('rattache'):
-        _annoncer_conception(devis, user)
-    servi = _consigner_et_servir(calepinage, garde, user=user)
+    # Lot 69 (version2-fin) — ordre des écritures : (1) verrou du calepinage (borné, sinon 409 sans rien
+    # écrire), (2) devis, lignes et lien, (3) trace du passe-outre, (4) dérogation électrique consignée ;
+    # l'annonce de la conception part au COMMIT (``on_commit``). UNE transaction : un échec à n'importe quelle
+    # étape défait tout, jamais un devis à moitié créé (devis sans lien, lien sans trace).
+    with transaction.atomic():
+        devis, cree = _generer(calepinage, layout, company, lead, client,
+                               montants, user=user, journal=journal, choix=choix)
+        if couple is not None:
+            from core import passe_outre
+
+            passe_outre.tracer(devis, GESTE_COUPLE_PASSE_OUTRE % couple, user=user)
+        if cree or choix.get('rattache'):
+            _annoncer_conception(devis, user)
+        servi = _consigner_et_servir(calepinage, garde, user=user)
     if journal is not None:
         journal['electrique'] = servi
         # ACON28 — une conception REFUSÉE à l'approbation se DIT au devis.
@@ -999,13 +1006,68 @@ def _generer(calepinage, layout, company, lead, client, montants, *, user,
     # générations concurrentes se sérialisent ; la seconde relit le lien posé
     # par la première (dédup) au lieu de créer un second devis.
     with transaction.atomic():
-        from ..models import Calepinage
-
-        Calepinage.objects.select_for_update().filter(pk=calepinage.pk).exists()
+        # Lot 69 (version2-fin) — attente BORNÉE : une simulation qui tient le calepinage ⇒ 409 en clair.
+        _prendre_le_calepinage_pour_generer(calepinage)
         calepinage.refresh_from_db(fields=['devis'])
         return _generer_sous_verrou(calepinage, layout, company, lead, client,
                                     montants, empreinte, user=user,
                                     journal=journal, choix=choix)
+
+
+#: Lot 69 (version2-fin) — ``generer-devis`` rendait un 500 (request 618feb…) : l'instruction attendait le
+#: verrou du calepinage, tenu par une simulation, jusqu'au délai de 30 s (``core/db_guards.py``). L'attente
+#: est BORNÉE : assez pour qu'une seconde génération concurrente (double clic, ACON46) attende la première
+#: et rende la dédup, jamais jusqu'au délai de l'instruction. Au-delà : 409 ``calepinage_occupe``, rien écrit.
+CODE_CALEPINAGE_OCCUPE = 'calepinage_occupe'
+MESSAGE_GENERATION_OCCUPEE = ("Une simulation est en cours sur ce calepinage : le devis n'a pas été créé et rien "
+                              "n'a été écrit. Réessayez dans un instant.")
+ATTENTE_VERROU_GENERATION = '10s'
+#: Codes PostgreSQL d'une attente de verrou : verrou non obtenu, interblocage, instruction annulée par son délai.
+CODES_ATTENTE_DE_VERROU = frozenset({'55P03', '40P01', '57014'})
+
+
+def _attente_de_verrou(erreur):
+    """Vrai quand l'``OperationalError`` est une attente de verrou (code PostgreSQL du pilote, ``__cause__``)."""
+    return getattr(getattr(erreur, '__cause__', None), 'pgcode', None) in CODES_ATTENTE_DE_VERROU
+
+
+def _verrouiller_le_calepinage(calepinage):
+    """La ligne du calepinage prise ``FOR UPDATE`` (PostgreSQL : attente bornée à ``ATTENTE_VERROU_GENERATION``,
+    puis le délai d'avant rétabli pour la suite de la transaction)."""
+    from django.db import connection
+
+    from ..models import Calepinage
+
+    postgres = connection.vendor == 'postgresql'
+    avant = None
+    if postgres:
+        with connection.cursor() as curseur:
+            curseur.execute("SELECT current_setting('lock_timeout')")
+            avant = curseur.fetchone()[0]
+            curseur.execute("SELECT set_config('lock_timeout', %s, true)", [ATTENTE_VERROU_GENERATION])
+    list(Calepinage.objects.select_for_update().filter(pk=calepinage.pk).values_list('pk', flat=True))
+    if postgres:
+        with connection.cursor() as curseur:
+            curseur.execute("SELECT set_config('lock_timeout', %s, true)", [avant])
+
+
+def _prendre_le_calepinage_pour_generer(calepinage):
+    """ACON46 + lot 69 — le verrou de ligne de la génération, dans un point de sauvegarde : occupé au-delà de
+    l'attente bornée ⇒ ``DevisRefuse`` 409 ``calepinage_occupe`` (rien n'est écrit) ; toute autre erreur remonte.
+    À appeler DANS la transaction de la génération (le verrou tient jusqu'à son commit)."""
+    from django.db import OperationalError, transaction
+
+    try:
+        with transaction.atomic():  # point de sauvegarde : le refus du verrou ne casse pas la transaction
+            _verrouiller_le_calepinage(calepinage)
+    except OperationalError as erreur:
+        if not _attente_de_verrou(erreur):
+            raise
+        logger.warning('generer-devis : calepinage %s occupé (%s), 409 calepinage_occupe',
+                       calepinage.pk, type(erreur.__cause__).__name__)
+        raise DevisRefuse(MESSAGE_GENERATION_OCCUPEE, champ='calepinage', statut=409,
+                          donnees={'detail': MESSAGE_GENERATION_OCCUPEE,
+                                   'code': CODE_CALEPINAGE_OCCUPE}) from None
 
 
 def _generer_sous_verrou(calepinage, layout, company, lead, client, montants,
