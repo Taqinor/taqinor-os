@@ -12,7 +12,8 @@ rapport d'étude partout, le devis la reprend. »
   l'étape Résultats cite et que ``services/ecart_devis.py`` compare ;
 * décision : le P50 que le rapport d'étude imprime (``production.total.p50_kwh`` du résultat servi,
   ``services/rapport/production.py::_bloc_totaux``), lu par ``selectors_devis.productible_pose_servi``
-  (sous ``productible_seul`` : les mêmes valeurs que le ``resultat_servi`` de ``GET resultat/``, sans relance) ;
+  (sous ``productible_seul`` et ``lecture_de_liste`` : les mêmes valeurs que le ``resultat_servi`` de
+  ``GET resultat/``, sans relance) ;
 * listé quand ce résultat est incomplet (``complete`` faux : le contrat est dit périmé et la base de
   la pose est refusée au devis, ``ventes/horaire/productible_pose.py::base_depuis_servi``) et que
   les deux chiffres diffèrent au kWh près (la règle du rapport, ``rapport/production._meme_chiffre``).
@@ -224,10 +225,16 @@ def lignes_du_devis(devis_id, calepinage):
     Lot 69 (ombrage-envoi, R1) — lues sous ``selectors_devis.productible_seul`` : le productible servi (et celui que
     relit la production annoncée) vient de ``production_servie_seule``, mêmes valeurs que ``resultat_servi`` mais sans
     l'état de la simulation automatique, qui peut ranger un jeton en cache et mettre une relance du lead en file —
-    rien que la garde SQL ne voit."""
-    from apps.calepinage.selectors_devis import productible_seul
+    rien que la garde SQL ne voit.
 
-    with productible_seul():
+    Lot 69 (ecretage-fige, point 3) — et sous ``devis_retenu.lecture_de_liste`` : hors des lectures croisées que
+    coupe ``productible_seul``, le productible relit encore le matériel de la conception (``electrique.
+    resoudre_materiel`` → ``equipements.materiel_de_la_conception`` → ``devis_retenu.conception_du_calepinage``),
+    dont la porte met le premier calcul du lead en file. En liste : la version rangée telle quelle, sans relance."""
+    from apps.calepinage.selectors_devis import productible_seul
+    from apps.calepinage.services.devis_retenu import lecture_de_liste
+
+    with productible_seul(), lecture_de_liste():
         return _lignes_du_devis(devis_id, calepinage)
 
 

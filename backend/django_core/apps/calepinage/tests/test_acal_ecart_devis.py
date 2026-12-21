@@ -1013,6 +1013,47 @@ class GardeProductionNulleTest(SimpleTestCase):
         self.assertEqual(vu, [True, True])
         self.assertFalse(_PRODUCTIBLE_SEUL.get())  # rendu après la lecture
 
+    def test_le_materiel_de_la_conception_lu_par_le_productible_ne_met_aucune_relance_en_file(self):
+        """Lot 69 (ecretage-fige, point 3) — hors des lectures croisées coupées par ``productible_seul``, le
+        productible relit le matériel de la conception (``electrique.resoudre_materiel`` →
+        ``equipements.materiel_de_la_conception`` → ``devis_retenu.conception_du_calepinage``). Sans version rangée
+        du lead, cette porte mettait le premier calcul en file : la commande en lecture n'en met AUCUN (ni tâche, ni
+        marqueur de cache) et lit la version rangée sans péremption."""
+        from authentication.models import Company
+
+        from apps.calepinage.management.commands.lister_devis_deux_productions import lignes_du_devis
+        from apps.calepinage.services import equipements
+
+        calepinage = SimpleNamespace(pk=7, lead_id=42, company=Company(pk=1), company_id=1, appel_offre_id=None,
+                                     roof_layout=None, resultat={})
+
+        def productible(*a, **k):
+            equipements.materiel_de_la_conception(calepinage)
+            return {'p50_kwh': 12000.0, 'complete': False, 'motif': 'x'}
+
+        devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'brouillon', 'date_envoi': None,
+                 'onduleur_du_moteur': None}
+        base = 'apps.calepinage.selectors_devis.'
+        with mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
+                mock.patch(base + 'conception_retenue_du_devis_id',
+                           return_value={'option': 'sans', 'production_annuelle_kwh': 10000.0}), \
+                mock.patch(base + 'productible_pose_servi', side_effect=productible), \
+                mock.patch(base + 'tolerance_kwc_calepinage', return_value=0.1), \
+                mock.patch(base + 'production_annoncee_du_devis', return_value={'servie': True, 'signe': False}), \
+                mock.patch(base + 'devis_lu_par_pk', return_value=None), \
+                mock.patch('apps.ventes.selectors_conception.conception_courante', return_value=None) as courante, \
+                mock.patch('apps.ventes.tasks.task_relancer_conception') as tache, \
+                mock.patch('django.core.cache.cache') as cache:
+            cache.add.return_value = True
+            lignes = lignes_du_devis(5, calepinage)
+        self.assertEqual([ligne['cas'] for ligne in lignes], ['A'])
+        courante.assert_called_once()
+        self.assertIs(courante.call_args.kwargs['peremption'], False)
+        tache.apply_async.assert_not_called()
+        tache.delay.assert_not_called()
+        cache.add.assert_not_called()
+        cache.set.assert_not_called()
+
 
 class TablesOmbragePerimeesVarianteTest(SimpleTestCase):
     """Lot 69 (arrêt) — ``lister_tables_ombrage_perimees`` : la ligne d'une variante et les totaux, sans base."""
