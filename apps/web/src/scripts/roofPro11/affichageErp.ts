@@ -368,7 +368,9 @@ function texteSimulation(kwh: number, chiffrage: ChiffrageAtelier | null | undef
   const p50 = p50ADate(chiffrage, kwc);
   if (p50 == null || !(kwh > 0)) return '';
   const ecart = Math.round(((kwh - p50) / p50) * 100);
-  return ` · simulation : ${fmt(Math.round(p50))} kWh/an (écart ${ecart < 0 ? '−' : '+'} ${fmt(Math.abs(ecart))} %)`;
+  const base = ` · simulation : ${fmt(Math.round(p50))} kWh/an`;
+  // ACAL2150 — un écart arrondi à 0 % ne porte aucune mention (jamais « + 0 % » ni « − 0 % »).
+  return ecart === 0 ? base : `${base} (écart ${ecart < 0 ? '−' : '+'} ${fmt(Math.abs(ecart))} %)`;
 }
 
 // ═══════════ T4-X8-012 — « LE PLUS DE PANNEAUX » N'EST PAS UN BESOIN DE FACTURE ═══════════

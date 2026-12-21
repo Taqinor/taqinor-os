@@ -14,7 +14,7 @@ import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL5
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
 import { gesteCurseurPente, gesteTypeDeToit, memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
-import { boutonReporterReglages } from './zones'; // ACAL554
+import { boutonReporterReglages, titreZone } from './zones'; // ACAL554, ACAL2152
 import {
   EXCLUSION_NATURES,
   exclusionColor,
@@ -1836,6 +1836,15 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
       `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(4850).toLocaleString('fr-FR')} kWh/an (écart + 3 %)`); // le signe suit la grandeur, jamais une clé injectée
     expect(texteTotalProduction(4362, 3.6, false, sim as never)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public : le texte d'avant
   });
+  it('ACAL2150 — un écart arrondi à 0 % ne porte aucune parenthèse ; +1 % et −1 % la portent', () => {
+    const fr = (n: number) => n.toLocaleString('fr-FR');
+    const avec = (p50: number) => texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), simulation: { p50_kwh: p50, a_jour: true } } as never);
+    expect(avec(5000)).toBe(`${fr(5000)} kWh/an · simulation : ${fr(5000)} kWh/an`);
+    expect(avec(5010)).toBe(`${fr(5000)} kWh/an · simulation : ${fr(5010)} kWh/an`); // −0,2 % arrondi à 0 : ni « − 0 % » ni « + 0 % »
+    expect(avec(4950)).toBe(`${fr(5000)} kWh/an · simulation : ${fr(4950)} kWh/an (écart + 1 %)`);
+    expect(avec(5050)).toBe(`${fr(5000)} kWh/an · simulation : ${fr(5050)} kWh/an (écart − 1 %)`);
+    expect(avec(5010)).not.toMatch(/écart/);
+  });
   it('lot 11 — Total ERP : la production servie (au kWc de TOUS les posés) ne compte que la part raccordée de la toiture', () => {
     const coloration = (raccordes: number[]) => ({
       colorByModule: new Map(['z1#1', 'z1#2', 'z2#1', 'z2#2', 'z2#3'].map((id) => [id, 0])),
@@ -2395,5 +2404,13 @@ describe('Reprise R68 — tableau par pan : surface absurde refusée en clair', 
       expect(fou.join(' ')).not.toMatch(/\d{7}/);
       expect(Number(cellules('grand').at(-2))).toBeGreaterThan(4700);
     } finally { g.document = avant; }
+  });
+});
+
+describe('ACAL2152 — le titre d’une zone sur la carte n’emploie aucun mot en majuscules', () => {
+  it('repère + nature en minuscules ; sans repère, la nature seule', () => {
+    expect(titreZone({ label: 'Bande technique', nature: 'INTERDITE' })).toBe('Bande technique — interdite');
+    expect(titreZone({ label: 'Local', nature: 'RESERVEE' })).toBe('Local — réservée');
+    expect(titreZone({ nature: 'PREFEREE' })).toBe('préférée');
   });
 });

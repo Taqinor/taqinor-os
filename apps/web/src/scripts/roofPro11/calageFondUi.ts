@@ -64,10 +64,10 @@ export function etapeCalage(etat: {
 /** Ce que l'atelier DIT à chaque étape — le texte exact annoncé et affiché. */
 export const LIBELLE_ETAPE: Readonly<Record<EtapeCalage, string>> = {
   ferme: 'Le calage du fond est fermé.',
-  'image-a': 'Cliquez le PREMIER point repérable sur le plan (la vignette ci-contre).',
-  'carte-a': 'Premier point du plan posé. Cliquez maintenant le MÊME point sur la carte.',
-  'image-b': 'Premier repère complet. Cliquez le SECOND point repérable sur le plan.',
-  'carte-b': 'Second point du plan posé. Cliquez maintenant le MÊME point sur la carte.',
+  'image-a': 'Cliquez le premier point repérable sur le plan (la vignette ci-contre).',
+  'carte-a': 'Premier point du plan posé. Cliquez maintenant le même point sur la carte.',
+  'image-b': 'Premier repère complet. Cliquez le second point repérable sur le plan.',
+  'carte-b': 'Second point du plan posé. Cliquez maintenant le même point sur la carte.',
   distance:
     'Les deux repères sont posés. Saisissez la distance réelle qui les sépare, et d’où elle vient, puis « Caler le fond ».',
 };
@@ -143,10 +143,10 @@ export const REFUS_TAILLE_INCONNUE =
   'Calage impossible : les dimensions du plan (tailleImage) ne sont pas connues, donc un clic sur la vignette ne peut pas être ramené aux pixels du fichier.';
 
 export const REFUS_HORS_IMAGE =
-  'Ce clic tombe hors du plan : visez un point repérable À L’INTÉRIEUR de la vignette.';
+  'Ce clic tombe hors du plan : visez un point repérable à l’intérieur de la vignette.';
 
 export const REFUS_SANS_POINT_IMAGE =
-  'Cliquez d’abord le point sur le PLAN (la vignette), puis son correspondant sur la carte.';
+  'Cliquez d’abord le point sur le plan (la vignette), puis son correspondant sur la carte.';
 
 export const REFUS_SANS_FOND =
   'Aucun plan de fond n’est chargé : le calage à deux points ne concerne que les plans importés.';
