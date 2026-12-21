@@ -16,6 +16,18 @@ from .payload_horaire import _jour_reference_publique, _profil_horaire_pour_devi
 logger = logging.getLogger("apps.ventes.public_views")
 
 
+def _bloc_lit_le_calepinage(bloc_horaire):
+    """ACAL2148 (D-ACAL-311) — le bloc horaire lit-il le bilan batterie du calepinage ?"""
+    from ..horaire.batterie_servie import CLE_BLOC
+    return isinstance(bloc_horaire, dict) and isinstance(bloc_horaire.get(CLE_BLOC), dict)
+
+
+def _etude_lit_le_calepinage(devis):
+    """Même question pour l'étude rangée du devis (``False`` sans devis)."""
+    params = getattr(devis, 'etude_params', None)
+    return isinstance(params, dict) and _bloc_lit_le_calepinage(params.get('etude_horaire'))
+
+
 def _batterie_regime_publique(dimensionnement, bloc_horaire):
     """L-BACK T4 — remplissage batterie moyen (recommandation AVEC batterie,
     ``dimensionnement.recommandation_avec.remplissage.moyen``) + couverture
@@ -26,6 +38,10 @@ def _batterie_regime_publique(dimensionnement, bloc_horaire):
 
     Chaque sous-champ manque INDÉPENDAMMENT ; ``None`` (⇒ clé absente) quand
     les DEUX sont illisibles — rien à montrer. Ne lève jamais."""
+    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
+    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
+    if _bloc_lit_le_calepinage(bloc_horaire):
+        return None
     remplissage_pct = None
     recommandation_avec = (dimensionnement or {}).get('recommandation_avec')
     if isinstance(recommandation_avec, dict):
@@ -138,6 +154,10 @@ def _remplissage_batterie_publiable(dimensionnement, devis) -> bool:
     ``False`` dès qu'un des deux côtés est illisible (devis sans batterie,
     compte de panneaux inconnu) : il n'y a rien à décrire, donc rien à
     publier — la clé est OMISE, jamais un zéro."""
+    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
+    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
+    if _etude_lit_le_calepinage(devis):
+        return False
     if not isinstance(dimensionnement, dict):
         return False
     module = _dim()
@@ -182,6 +202,10 @@ def _balayage_stockage_publique(dimensionnement, devis=None, ttc_offert=None,
     remplissage ») ne fuite côté client. Ne lève jamais ; ``None`` quand rien
     n'est lisible (devis non résidentiel, dimensionnement pas encore
     rafraîchi, ou aucun palier composable)."""
+    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
+    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
+    if _etude_lit_le_calepinage(devis):
+        return None
     reco = (dimensionnement or {}).get('recommandation_avec')
     if not isinstance(reco, dict):
         return None
@@ -395,6 +419,10 @@ def _echelle_paliers_batterie_publique(devis, data, est_residentiel):
     bloc ne porte que des tailles/prix déjà publics ailleurs sur la page —
     jamais de prix d'achat/marge (RULE #4), best-effort (un bloc additif ne
     fait jamais tomber la page client)."""
+    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
+    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
+    if _etude_lit_le_calepinage(devis):
+        return None
     if not est_residentiel or not bool(data.get('avec_ok')):
         return None
     # BAT-DIFF (17/09/2026) — option « avec » servie SANS batterie chiffrée
@@ -505,6 +533,10 @@ def _couverture_batterie_publique(devis, data, est_residentiel, balayage):
     kWh et des pourcentages de couverture — aucun prix, donc a fortiori aucun
     prix d'achat ni marge (RULE #4). ``None`` best-effort : un bloc d'affichage
     additif ne fait jamais tomber la page client."""
+    # ACAL2148 (reprise lot 69, point 2) : l'étude lit la batterie du calepinage ; ce bloc,
+    # tiré du jour type à d'autres tailles, redirait autrement le même chiffre : masqué.
+    if _etude_lit_le_calepinage(devis):
+        return None
     if not est_residentiel or not bool(data.get('avec_ok')):
         return None
     try:

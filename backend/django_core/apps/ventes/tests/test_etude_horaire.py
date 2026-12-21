@@ -2352,3 +2352,25 @@ class BatterieCalculUniqueTest(SimpleTestCase):
             brouillon.etude_params = {'etude_horaire': dict(bloc, kwc=6.0, _empreinte_entrees='E')}
             with mock.patch(self.PATCH_SERVI, return_value=servi):
                 self.assertFalse(_bloc_horaire_deja_a_jour(brouillon, 6.0))
+
+    def test_page_client_masque_les_blocs_du_jour_type_quand_l_etude_lit_le_calepinage(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.horaire import batterie_servie as BS
+        from apps.ventes.public import payload_batterie as P
+        bloc, servi, _ = self._cas('ete_sature')
+        brouillon = SimpleNamespace(pk=12, statut='brouillon', mode_installation='residentiel', company=None,
+                                    etude_params={})
+        with mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            aligne = BS.batterie_unique(brouillon, bloc)
+        dimensionnement = {'recommandation_avec': {'remplissage': {'moyen': 0.8}}}
+        # Témoin : étude du jour type, le remplissage moyen est servi.
+        self.assertEqual(P._batterie_regime_publique(dimensionnement, bloc)['remplissage_moyen_pct'], 80.0)
+        devis = SimpleNamespace(etude_params={'etude_horaire': aligne})
+        self.assertIsNone(P._batterie_regime_publique(dimensionnement, aligne))
+        self.assertFalse(P._remplissage_batterie_publiable(dimensionnement, devis))
+        self.assertIsNone(P._balayage_stockage_publique(dimensionnement, devis))
+        self.assertIsNone(P._echelle_paliers_batterie_publique(devis, {'avec_ok': True}, True))
+        self.assertIsNone(P._couverture_batterie_publique(devis, {'avec_ok': True}, True, None))
