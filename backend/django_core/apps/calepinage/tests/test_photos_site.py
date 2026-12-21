@@ -314,6 +314,78 @@ class EndpointTest(BasePhoto):
         self.assertEqual(PhotoSite.objects.count(), 0)
 
 
+class DepotIdempotentTest(BasePhoto):
+    """Une photo dont la réponse s'est perdue repart avec SA clé
+    (``Idempotency-Key``) : le serveur rend la photo déjà rangée, jamais une
+    seconde (contrat ``calepinage_photos.json``, clé ``depot_idempotent``)."""
+
+    def setUp(self):
+        super().setUp()
+        self.url = ('/api/django/calepinage/calepinages/'
+                    f'{self.calepinage.pk}/photos/')
+        self.api = self._api()
+
+    def _deposer(self, cle=None, octets=PNG, nom='vol-drone.png', api=None,
+                 url=None, legende='Vol du matin'):
+        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return (api or self.api).post(
+            url or self.url,
+            {'photo': _fichier(octets, nom), 'prise_le': HIER.isoformat(),
+             'genre': 'drone', 'legende': legende},
+            format='multipart', **entetes)
+
+    def test_reponse_perdue_puis_rejeu_une_seule_photo(self):
+        premier = self._deposer('photo-toit-1')
+        second = self._deposer('photo-toit-1')
+        self.assertEqual(premier.status_code, 201, premier.data)
+        self.assertEqual(second.status_code, 201, second.data)
+        self.assertEqual(second.data['photo']['id'], premier.data['photo']['id'])
+        self.assertEqual(PhotoSite.objects.count(), 1)
+        self.assertEqual(Attachment.objects.count(), 1)
+        self.assertEqual(self.stocke.call_count, 1)
+
+    def test_meme_cle_autre_fichier_ou_autre_champ_conflit_409(self):
+        self.assertEqual(self._deposer('photo-toit-2').status_code, 201)
+        autre_contenu = self._deposer('photo-toit-2', octets=PNG + b'\x01')
+        self.assertEqual(autre_contenu.status_code, 409, autre_contenu.data)
+        autre_legende = self._deposer('photo-toit-2', legende='Autre vue')
+        self.assertEqual(autre_legende.status_code, 409, autre_legende.data)
+        self.assertEqual(PhotoSite.objects.count(), 1)
+
+    def test_deux_cles_ou_sans_cle_deux_photos(self):
+        self._deposer('photo-toit-3')
+        self._deposer('photo-toit-4')
+        self.assertEqual(PhotoSite.objects.count(), 2)
+        self._deposer()
+        self._deposer()
+        self.assertEqual(PhotoSite.objects.count(), 4)
+
+    def test_un_refus_ne_retient_pas_la_cle(self):
+        refus = self._deposer('photo-toit-5', octets=PAS_UNE_IMAGE,
+                              nom='plan.pdf')
+        self.assertEqual(refus.status_code, 400, refus.data)
+        # Corrigé, le même envoi avec la même clé est rangé.
+        self.assertEqual(self._deposer('photo-toit-5').status_code, 201)
+        self.assertEqual(PhotoSite.objects.count(), 1)
+
+    def test_la_meme_cle_dans_une_autre_societe_range_sa_photo(self):
+        role = Role.objects.create(company=self.autre, nom='Directeur',
+                                   permissions=list(DIRECTEUR_PERMISSIONS))
+        voisin = User.objects.create_user(username='cal52_voisin_cle',
+                                          password='x', company=self.autre,
+                                          role=role)
+        lead = Lead.objects.create(company=self.autre, nom='Toit voisin')
+        sien = Calepinage.objects.create(company=self.autre, lead_id=lead.pk,
+                                         titre='Toit voisin')
+        self.assertEqual(self._deposer('photo-toit-6').status_code, 201)
+        reponse = self._deposer(
+            'photo-toit-6', api=self._api(voisin),
+            url=f'/api/django/calepinage/calepinages/{sien.pk}/photos/')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual(PhotoSite.objects.filter(company=self.autre).count(), 1)
+        self.assertEqual(PhotoSite.objects.filter(company=self.company).count(), 1)
+
+
 COINS = [[33.5731, -7.5898], [33.5732, -7.5898],
          [33.5732, -7.5897], [33.5731, -7.5897]]
 

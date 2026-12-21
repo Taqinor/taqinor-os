@@ -22,6 +22,8 @@ CE QUE L'ACTION GARANTIT
 """
 from __future__ import annotations
 
+import hashlib
+
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, extend_schema_field, inline_serializer,
@@ -32,6 +34,7 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from core.champs_stricts import ChaineStricte, DateStricte
+from core.idempotency import _fingerprint
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 
 from ..models import PhotoSite
@@ -64,6 +67,30 @@ def reponse_fichier(octets, mime_piece=''):
     reponse['X-Content-Type-Options'] = 'nosniff'
     reponse['Cache-Control'] = 'private, max-age=300'
     return reponse
+
+
+def _fichier_depose(request):
+    """Le fichier du dépôt (``photo``, à défaut ``file``) ou ``None``."""
+    return request.FILES.get('photo') or request.FILES.get('file')
+
+
+def _empreinte_fichier(fichier):
+    """Nom, taille et SHA-256 du contenu d'un fichier téléversé.
+
+    Le fichier est relu depuis le début puis REMIS au début : le dépôt qui
+    suit le lit en entier.
+    """
+    if fichier is None:
+        return None
+    hachage = hashlib.sha256()
+    try:
+        for morceau in fichier.chunks():
+            hachage.update(morceau)
+    finally:
+        fichier.seek(0)
+    return {'nom': getattr(fichier, 'name', '') or '',
+            'taille': getattr(fichier, 'size', None),
+            'sha256': hachage.hexdigest()}
 
 
 def fichier_introuvable():
@@ -184,30 +211,57 @@ class PhotosSiteMixin:
         from ..services.verrou import verifier_ecriture_autorisee
 
         verifier_ecriture_autorisee(calepinage, champ='photos')
-        champs = PhotoSiteChampsSerializer(data=request.data)
-        champs.is_valid(raise_exception=True)
-        valides = champs.validated_data
-        try:
-            photo = ajouter_photo_site(
-                calepinage,
-                request.FILES.get('photo') or request.FILES.get('file'),
-                genre=valides.get('genre'),
-                prise_le=valides['prise_le'],
-                legende=valides.get('legende') or '',
-                user=request.user,
-            )
-        except PhotoEnConflit as refus:
-            return Response({refus.champ or 'detail': str(refus)},
-                            status=status.HTTP_409_CONFLICT)
-        except PhotoRefusee as refus:
-            return Response({refus.champ or 'detail': str(refus)},
-                            status=status.HTTP_400_BAD_REQUEST)
 
-        from ..services.photos import photo_en_ligne
+        def deposer():
+            champs = PhotoSiteChampsSerializer(data=request.data)
+            champs.is_valid(raise_exception=True)
+            valides = champs.validated_data
+            try:
+                photo = ajouter_photo_site(
+                    calepinage, _fichier_depose(request),
+                    genre=valides.get('genre'),
+                    prise_le=valides['prise_le'],
+                    legende=valides.get('legende') or '',
+                    user=request.user,
+                )
+            except PhotoEnConflit as refus:
+                return Response({refus.champ or 'detail': str(refus)},
+                                status=status.HTTP_409_CONFLICT)
+            except PhotoRefusee as refus:
+                return Response({refus.champ or 'detail': str(refus)},
+                                status=status.HTTP_400_BAD_REQUEST)
 
-        return Response({'photo': photo_en_ligne(photo),
-                         'photos': photos_site(calepinage)},
-                        status=status.HTTP_201_CREATED)
+            from ..services.photos import photo_en_ligne
+
+            return Response({'photo': photo_en_ligne(photo),
+                             'photos': photos_site(calepinage)},
+                            status=status.HTTP_201_CREATED)
+
+        # Une photo envoyée depuis un toit dont la réponse s'est perdue repart
+        # avec SA clé (``Idempotency-Key``) : le serveur rend la photo déjà
+        # rangée (réponse mémorisée, même identifiant), jamais une seconde.
+        return self.executer_idempotent(request, deposer)
+
+    def _empreinte_idempotence(self, request):
+        """L'empreinte du DÉPÔT d'une photo ne lit pas le fichier par son texte.
+
+        L'empreinte commune (``ActionIdempotenteMixin``) passe le corps par
+        ``json.dumps(..., default=str)`` : pour un corps multipart, le fichier
+        y devient son seul NOM. Deux fichiers différents de même nom auraient
+        la même empreinte (le second rejouerait la photo du premier en
+        silence). Ici : les champs texte, puis le nom, la taille et le
+        SHA-256 du contenu du fichier. Les autres actions gardent l'empreinte
+        commune.
+        """
+        if getattr(self, 'action', '') != 'photos':
+            return super()._empreinte_idempotence(request)
+        return _fingerprint({
+            'action': 'photos',
+            'cible': str(self.kwargs.get('pk', '')),
+            'champs': {nom: request.data.get(nom)
+                       for nom in ('genre', 'prise_le', 'legende')},
+            'fichier': _empreinte_fichier(_fichier_depose(request)),
+        })
 
     @extend_schema(
         parameters=[OpenApiParameter(
