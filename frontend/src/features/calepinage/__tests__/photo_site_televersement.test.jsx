@@ -26,7 +26,7 @@ vi.mock('leaflet', async () => (await import('./leafletFauxMock')).leafletFauxMo
 vi.mock('leaflet/dist/leaflet.css', () => ({}))
 
 const { default: PhotoSiteCalage } = await import('../PhotoSiteCalage')
-const { anciennesEnFile, compterEnAttente, deposerOuMettreEnFile, rejouerFile, genresEnAttente } = await import('../fileEnvoiPhotos')
+const { anciennesEnFile, compterEnAttente, deposerOuMettreEnFile, rejouerFile, genresEnAttente, mettreReleveEnFile, rejouerReleve } = await import('../fileEnvoiPhotos')
 const { createBinaryOutboxStore } = await import('../../../lib/offlineStore')
 const { store } = await import('../../../store')
 const { setCredentials, logout } = await import('../../auth/store/authSlice')
@@ -205,6 +205,131 @@ describe('ACAL892 — photo déposée hors ligne : gardée sur l’appareil, env
     expect(ajouterPhoto).toHaveBeenCalledTimes(1)
   })
 
+  it('réponse perdue après le dépôt ⇒ la photo en file porte la clé du premier envoi, et son rejeu repart avec CETTE clé', async () => {
+    enLigne.mockReturnValue(true)
+    // Le serveur a rangé la photo, mais la réponse n'arrive pas : pour l'écran, c'est une coupure.
+    ajouterPhoto.mockRejectedValueOnce(new Error('Network Error'))
+    const champs = { genre: 'drone', prise_le: '2026-09-20', legende: 'Vol du matin' }
+    expect(await deposerOuMettreEnFile(9, fichierPNG(), champs)).toEqual({ enFile: true })
+    expect(await compterEnAttente(9)).toBe(1)
+
+    ajouterPhoto.mockResolvedValueOnce({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } }) // la réponse mémorisée
+    expect(await rejouerFile(9)).toMatchObject({ envoyees: 1, refusees: [], restantes: 0 })
+    expect(ajouterPhoto).toHaveBeenCalledTimes(2)
+    const [premier, rejeu] = ajouterPhoto.mock.calls
+    expect(premier[2].idempotencyKey).toEqual(expect.any(String))
+    expect(rejeu[2].idempotencyKey).toBe(premier[2].idempotencyKey)
+    // Même corps aux deux envois (l'empreinte serveur porte les champs, le nom, la taille et le contenu).
+    for (const nom of ['genre', 'prise_le', 'legende']) expect(rejeu[1].get(nom)).toBe(premier[1].get(nom))
+    expect(rejeu[1].get('photo').name).toBe(premier[1].get('photo').name)
+    expect(rejeu[1].get('photo').size).toBe(premier[1].get('photo').size)
+  })
+
+  it('Lot 69 — une photo restée plus de 20 h en file est dite « ancienne » au rejeu (rien n’est bloqué) ; une récente non', async () => {
+    enLigne.mockReturnValue(true)
+    const champs = { genre: 'drone', prise_le: '2026-09-20' }
+    ajouterPhoto.mockRejectedValueOnce(new Error('Network Error'))
+    await deposerOuMettreEnFile(9, fichierPNG(), champs)
+    ajouterPhoto.mockResolvedValueOnce({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } })
+    expect(await rejouerFile(9)).toMatchObject({ envoyees: 1, anciennes: [] })
+
+    ajouterPhoto.mockRejectedValueOnce(new Error('Network Error'))
+    await deposerOuMettreEnFile(9, fichierPNG(), champs)
+    const reel = Date.now()
+    const horloge = vi.spyOn(Date, 'now').mockReturnValue(reel + 21 * 3600 * 1000)
+    try {
+      ajouterPhoto.mockResolvedValueOnce({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } })
+      expect(await rejouerFile(9)).toMatchObject({ envoyees: 1, anciennes: ['drone'], restantes: 0 })
+    } finally { horloge.mockRestore() }
+  })
+
+  it('Lot 69 — un relevé resté plus de 20 h en file est dit « ancien » au rejeu', async () => {
+    const corps = { releve_le: '2026-09-20', chaines: [] }
+    await mettreReleveEnFile(9, { corps, releveId: null, cle: 'cle-releve-ancien' })
+    const enregistrerReleve = vi.fn().mockResolvedValue({ data: { releve: { id: 4 } } })
+    const { default: api } = await import('../../../api/calepinageApi')
+    api.calepinages.enregistrerReleve = enregistrerReleve
+    const horloge = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 21 * 3600 * 1000)
+    try {
+      expect(await rejouerReleve(9)).toMatchObject({ envoye: true, ancien: true, restantes: 0 })
+    } finally { horloge.mockRestore() }
+    expect(enregistrerReleve.mock.calls[0][2]).toEqual({ idempotencyKey: 'cle-releve-ancien' })
+  })
+
+  describe('un seul vidage de la file à la fois', () => {
+    const PRISE = { data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } }
+    const garderUnePhoto = async () => {
+      await deposerOuMettreEnFile(9, fichierPNG(), { genre: 'drone', prise_le: '2026-09-20' }) // hors ligne : en file
+      expect(await compterEnAttente(9)).toBe(1)
+      enLigne.mockReturnValue(true)
+    }
+    const envoiSuspendu = () => {
+      const suspendu = {}
+      ajouterPhoto.mockImplementationOnce(() => new Promise((resoudre) => { suspendu.liberer = resoudre }))
+      return suspendu
+    }
+
+    it('deux vidages lancés ensemble dans la page ⇒ un seul envoi, la même réponse pour les deux', async () => {
+      await garderUnePhoto()
+      const suspendu = envoiSuspendu()
+      const premier = rejouerFile(9)
+      const second = rejouerFile(9)
+      await waitFor(() => expect(ajouterPhoto).toHaveBeenCalledTimes(1))
+      suspendu.liberer(PRISE)
+      const [a, b] = await Promise.all([premier, second])
+      expect(a).toEqual({ envoyees: 1, refusees: [], anciennes: [], restantes: 0 })
+      expect(b).toBe(a)
+      expect(ajouterPhoto).toHaveBeenCalledTimes(1)
+    })
+
+    it('sous le verrou du navigateur (autre onglet, autre écran) : le second vidage attend et ne renvoie rien', async () => {
+      const demandes = []
+      const chaines = new Map()
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (nom, travail) => {
+        demandes.push(nom)
+        const tour = (chaines.get(nom) ?? Promise.resolve()).then(() => travail())
+        chaines.set(nom, tour.catch(() => {}))
+        return tour
+      } } })
+      try {
+        await garderUnePhoto()
+        const suspendu = envoiSuspendu()
+        const dUnOnglet = rejouerFile(9)
+        const dUnAutre = rejouerFile(null) // toutes les photos gardées : une autre entrée, le même verrou
+        await waitFor(() => expect(ajouterPhoto).toHaveBeenCalledTimes(1))
+        suspendu.liberer(PRISE)
+        expect(await dUnOnglet).toEqual({ envoyees: 1, refusees: [], anciennes: [], restantes: 0 })
+        expect(await dUnAutre).toEqual({ envoyees: 0, refusees: [], anciennes: [], restantes: 0 })
+        expect(ajouterPhoto).toHaveBeenCalledTimes(1)
+        expect(demandes.filter((nom) => nom === 'taqinor-envoi-photos-calepinage')).toHaveLength(2)
+      } finally {
+        delete navigator.locks
+      }
+    })
+
+    it('l’écran monté puis le retour du réseau pendant l’envoi ⇒ la photo part une seule fois', async () => {
+      await garderUnePhoto()
+      const suspendu = envoiSuspendu()
+      rendre() // le montage vide la file
+      await waitFor(() => expect(ajouterPhoto).toHaveBeenCalledTimes(1))
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('online'))
+      suspendu.liberer(PRISE)
+      await waitFor(() => expect(screen.getByTestId('acal892-file-attente')).toHaveTextContent('Photo envoyée.'))
+      expect(await compterEnAttente(9)).toBe(0)
+      expect(ajouterPhoto).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('deux dépôts distincts ⇒ deux clés distinctes (une clé ne sert qu’à UNE photo)', async () => {
+    enLigne.mockReturnValue(true)
+    ajouterPhoto.mockResolvedValue({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } })
+    await deposerOuMettreEnFile(9, fichierPNG(), { genre: 'drone', prise_le: '2026-09-20' })
+    await deposerOuMettreEnFile(9, fichierPNG(), { genre: 'sol', prise_le: '2026-09-20' })
+    const [a, b] = ajouterPhoto.mock.calls.map((appel) => appel[2].idempotencyKey)
+    expect(a).not.toBe(b)
+  })
+
   describe('revue ACAL1949 (point 4) — une photo gardée appartient à SON utilisateur', () => {
     const viderLaFile = async () => { await createBinaryOutboxStore().store.save([]) }
     afterEach(viderLaFile)
@@ -224,12 +349,12 @@ describe('ACAL892 — photo déposée hors ligne : gardée sur l’appareil, env
       enLigne.mockReturnValue(true)
       expect(await compterEnAttente(9)).toBe(0)
       expect(await genresEnAttente(9)).toEqual([])
-      expect(await rejouerFile(9)).toEqual({ envoyees: 0, refusees: [], restantes: 0 })
+      expect(await rejouerFile(9)).toEqual({ envoyees: 0, refusees: [], anciennes: [], restantes: 0 })
       expect(ajouterPhoto).not.toHaveBeenCalled()
 
       store.dispatch(setCredentials({ user: { id: 1 } }))
       ajouterPhoto.mockResolvedValue({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } })
-      expect(await rejouerFile(9)).toEqual({ envoyees: 1, refusees: [], restantes: 0 })
+      expect(await rejouerFile(9)).toEqual({ envoyees: 1, refusees: [], anciennes: [], restantes: 0 })
       expect(ajouterPhoto).toHaveBeenCalledTimes(1)
     })
 

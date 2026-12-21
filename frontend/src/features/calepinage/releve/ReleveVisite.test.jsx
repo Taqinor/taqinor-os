@@ -525,6 +525,29 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     expect(await releveEnAttente('1')).toBe(true)
   })
 
+  it('un relevé NEUF dont la réponse se perd est gardé avec la clé du premier envoi : le rejeu repart avec CETTE clé', async () => {
+    api.releve.mockResolvedValue({ data: { releves: [], releve_courant_id: null } })
+    // Le serveur a créé le relevé, mais la réponse n'arrive pas : pour l'écran, c'est une coupure.
+    api.enregistrerReleve.mockRejectedValueOnce({ code: 'ERR_NETWORK', message: 'Network Error' })
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+    remplir()
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    expect(await releveEnAttente('1')).toBe(true)
+
+    api.enregistrerReleve.mockResolvedValueOnce({ data: { releve: { id: 12 } } }) // la réponse mémorisée du serveur
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé envoyé.'))
+    expect(api.enregistrerReleve).toHaveBeenCalledTimes(2)
+    const [premier, rejeu] = api.enregistrerReleve.mock.calls
+    expect(premier[2].idempotencyKey).toEqual(expect.any(String))
+    expect(rejeu[2].idempotencyKey).toBe(premier[2].idempotencyKey)
+    expect(rejeu[1]).toEqual(premier[1])
+    expect(await releveEnAttente('1')).toBe(false)
+  })
+
   it('un relevé terminé en ligne n’est jamais renvoyé : la copie gardée est retirée', async () => {
     rendre()
     await screen.findByTestId('releve-projet')
@@ -554,7 +577,7 @@ describe('ACAL1949 — le relevé gardé est celui de SON utilisateur, porte sa 
     expect(await releveEnAttente('1')).toBe(false)
     const deB = await rejouerReleve('1')
     expect(api.enregistrerReleve).not.toHaveBeenCalled()
-    expect(deB).toEqual({ envoye: false, releve: null, refus: null, restantes: 0 })
+    expect(deB).toEqual({ envoye: false, releve: null, refus: null, ancien: false, restantes: 0 })
     await oublierReleveEnFile('1') // B n'efface pas non plus le relevé de A
 
     connecter(1)
@@ -590,7 +613,7 @@ describe('ACAL1949 — le relevé gardé est celui de SON utilisateur, porte sa 
     api.enregistrerReleve.mockRejectedValueOnce({ response: { status: 409, data: {
       detail: 'Une requête identique est déjà en cours de traitement — réessayez dans quelques secondes.',
       code: 'idempotency_en_cours' } } })
-    expect(await rejouerReleve('1')).toEqual({ envoye: false, releve: null, refus: null, restantes: 1 })
+    expect(await rejouerReleve('1')).toEqual({ envoye: false, releve: null, refus: null, ancien: false, restantes: 1 })
     api.enregistrerReleve.mockResolvedValueOnce({ data: { releve: { id: 12 } } }) // la réponse mémorisée du 1er onglet
     expect(await rejouerReleve('1')).toMatchObject({ envoye: true, releve: { id: 12 }, refus: null, restantes: 0 })
 
@@ -724,10 +747,10 @@ describe('ACAL1974 — une photo hors ligne n’est jamais « refusée » sur un
   it('502 puis 401 au rejeu : la photo reste en file, rien n’est dit refusé ; la réponse normale suivante l’envoie', async () => {
     for (const status of [502, 401]) {
       api.ajouterPhoto.mockRejectedValueOnce({ response: { status, data: {} } })
-      expect(await reel.rejouerFile('1')).toEqual({ envoyees: 0, refusees: [], restantes: 1 })
+      expect(await reel.rejouerFile('1')).toEqual({ envoyees: 0, refusees: [], anciennes: [], restantes: 1 })
     }
     api.ajouterPhoto.mockResolvedValueOnce({ data: { id: 7 } })
-    expect(await reel.rejouerFile('1')).toEqual({ envoyees: 1, refusees: [], restantes: 0 })
+    expect(await reel.rejouerFile('1')).toEqual({ envoyees: 1, refusees: [], anciennes: [], restantes: 0 })
     expect(api.ajouterPhoto).toHaveBeenCalledTimes(3)
   })
 
@@ -1107,6 +1130,23 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     await act(async () => { servir({ data: { photos: [{ id: 5, genre: 'drone', url: '/a/5/' }, { id: 6, genre: 'oblique', url: '/a/6/' }] } }) })
     await waitFor(() => expect(screen.getByTestId('releve-photo-oblique').querySelector('img')).not.toBeNull())
     expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('2 sur 3')
+  })
+
+  it('Lot 69 : une photo envoyée après plus de 20 h en file porte la mention « ajouté il y a plus de 20 heures », une récente non', async () => {
+    file.deposerOuMettreEnFile.mockResolvedValue({ enFile: true })
+    rendre()
+    expect(await screen.findByTestId('releve-photos-compte')).toHaveTextContent('1 sur 3')
+    enLigne = false
+    file.compterEnAttente.mockResolvedValue(1)
+    const entree = screen.getByTestId('releve-photo-oblique').querySelector('input[type="file"]')
+    await act(async () => { fireEvent.change(entree, { target: { files: [new File(['x'], 'o.jpg', { type: 'image/jpeg' })] } }) })
+    await waitFor(() => expect(screen.getByTestId('releve-photo-oblique-etat')).toHaveTextContent('à envoyer'))
+    expect(screen.queryByTestId('releve-photo-oblique-ancienne')).toBeNull()
+    file.rejouerFile.mockResolvedValue({ envoyees: 1, refusees: [], anciennes: ['oblique'], restantes: 0 })
+    api.photos.mockResolvedValue({ data: { photos: [{ id: 5, genre: 'drone', url: '/a/5/' }, { id: 6, genre: 'oblique', url: '/a/6/' }] } }) // le serveur a pris la photo
+    enLigne = true
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    expect(await screen.findByTestId('releve-photo-oblique-ancienne')).toHaveTextContent('ajouté il y a plus de 20 heures — vérifiez après l’envoi qu’il n’apparaît pas deux fois')
   })
 
   it('ACAL1313 : sans pan dessiné, la zone de la carte le dit au lieu de rester un rectangle vide ; avec un pan, le message disparaît', async () => {

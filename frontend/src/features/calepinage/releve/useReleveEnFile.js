@@ -13,7 +13,7 @@ export default function useReleveEnFile(calepinageId, { onEnvoye, onRefus }) {
     if (!calepinageId || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
     const r = await rejouerReleve(calepinageId)
     setEnAttente(r.restantes > 0)
-    if (r.envoye) rappels.current.onEnvoye?.(r.releve)
+    if (r.envoye) rappels.current.onEnvoye?.(r.releve, { ancien: !!r.ancien })
     if (r.refus) rappels.current.onRefus?.(r.refus)
   }, [calepinageId])
 
@@ -27,8 +27,8 @@ export default function useReleveEnFile(calepinageId, { onEnvoye, onRefus }) {
     return () => { vivant = false; window.removeEventListener('online', auRetour) }
   }, [calepinageId, renvoyer])
 
-  const garder = async (corps, releveId) => {
-    await mettreReleveEnFile(calepinageId, { corps, releveId })
+  const garder = async (corps, releveId, cle = null) => {
+    await mettreReleveEnFile(calepinageId, { corps, releveId, cle })
     setEnAttente(true)
   }
   const oublier = async () => {

@@ -105,7 +105,11 @@ const calepinageApi = {
     // CAL52 — les photos de site (drone/oblique/sol), MÊME magasin que
     // `roof-image`. `corps` est un FormData (photo, genre, prise_le, legende).
     photos: (id) => api.get(`${pivot(id)}photos/`, { silencieuxExpiration: true, timeout: 60000 }), // J3 : lecture lente du relevé
-    ajouterPhoto: (id, corps) => api.post(`${pivot(id)}photos/`, corps, { suppressErrorToast: true }), // l'écran dit le refus
+    // `idempotencyKey` (choisie AVANT le premier envoi, la même au rejeu de la file) part en `Idempotency-Key` : une
+    // réponse perdue puis renvoyée rend la photo déjà rangée, jamais une seconde. Sans clé, l'appel reste celui d'avant.
+    ajouterPhoto: (id, corps, { idempotencyKey } = {}) => api.post(`${pivot(id)}photos/`, corps, {
+      suppressErrorToast: true, ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+    }), // l'écran dit le refus
     // CAL53 — le calage (4 coins [latitude, longitude]) d'UNE photo de site,
     // rechargé tel quel à la réouverture. `null` efface le calage.
     calerPhoto: (id, photoId, coins) =>

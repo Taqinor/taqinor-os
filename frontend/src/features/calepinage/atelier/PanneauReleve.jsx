@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { messageRefus, refusServeur } from '../commun/refusServeur'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { cleDuCorps, oublierCle } from '../cleIdempotence'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { RAISON_LECTURE_SEULE, lireConflit } from '../conflitEcriture'
@@ -544,6 +545,7 @@ export default function PanneauReleve({
   // ACON1 — le relevé AFFICHÉ au formulaire (créé ou corrigé en dernier) : c'est
   // lui que visent « Enregistrer (corriger) » et « Supprimer », jamais le courant serveur.
   const [releveAfficheId, setReleveAfficheId] = useState(null)
+  const cleReleve = useRef(null) // { cle, empreinte } : la clé d'idempotence du relevé à créer, voir `enregistrer`
   const [historique, setHistorique] = useState([])
   const [photosSite, setPhotosSite] = useState([])
   const [photoIds, setPhotoIds] = useState([])
@@ -600,11 +602,14 @@ export default function PanneauReleve({
 
     const corps = corpsDuReleve({ releveLe, chaines, azimutDeg, precisionDeg, notes, photoIds })
     const corriger = mode === 'corriger' && releveAfficheId
+    // Création : la clé est tirée avant le premier envoi et gardée tant que le corps ne change pas (réponse perdue ⇒ même clé).
+    const cle = corriger ? null : cleDuCorps(cleReleve, corps)
     setEnCours(true)
     Promise.resolve(corriger
       ? calepinageApi.calepinages.corrigerReleve(calepinageId, releveAfficheId, corps)
-      : calepinageApi.calepinages.enregistrerReleve(calepinageId, corps))
+      : calepinageApi.calepinages.enregistrerReleve(calepinageId, corps, { idempotencyKey: cle }))
       .then((res) => {
+        if (!corriger) oublierCle(cleReleve) // relevé pris : le suivant aura sa propre clé
         const donnees = res?.data ?? null
         setResultat(donnees)
         if (donnees?.releves) setHistorique(donnees.releves)
