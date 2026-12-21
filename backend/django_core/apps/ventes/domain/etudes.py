@@ -638,6 +638,8 @@ CLES_DERIVEES_NON_COPIEES = (
     # envoyé : une V+1, un clone/variante ou une gamme sœur est un brouillon
     # qui relit la pose servie, jamais la base figée de sa source.
     'base_production_envoi',
+    # ACAL2148 (D-ACAL-311) — même règle pour le bilan batterie figé à l'envoi.
+    'batterie_servie_envoi',
     # Fondateur 04/12/2026 (D1) — l'écrêtage simulé appartient au devis qui
     # l'a calculé : une copie le recalcule sur sa propre conception.
     'onduleur_ecretage',
