@@ -40,12 +40,41 @@ export function texteOnduleurs(onduleurs) {
   return lignes.join(' + ')
 }
 
+/* Lot 69 (couple-suite) — les verdicts servis qui jugent le COUPLE panneaux / onduleur (les codes de
+   `pret_a_envoyer._CHAMP_DU_VERDICT_DE_CHAINE`) et la ligne de « Prêt à envoyer ? » qui porte chacun (`LIGNE_DU_VERDICT`,
+   en minuscule) : seul l'échec bloquant de l'un d'eux fait dire « ne convient pas » à l'onduleur, et le dit avec ce nom. */
+const LIGNE_DU_COUPLE = {
+  voc_cold_under_vmax: 'tension des chaînes par grand froid',
+  vmp_cold_under_mppt_max: 'tension des chaînes par grand froid',
+  vmp_hot_over_mppt_min: 'tension des chaînes par forte chaleur',
+  courant_par_entree_mppt: 'courant des panneaux face à l’entrée de l’onduleur',
+}
+
+const texteServi = (valeur) => (typeof valeur === 'string' && valeur.trim() ? valeur.trim() : '')
+
+/** Lot 69 (couple-suite) — le PREMIER contrôle bloquant servi en échec (`resultat.electrique.verdicts`) : `{ verdict,
+    duCouple, quoi }`, `quoi` = ce qui ne va pas en mots (la ligne de « Prêt à envoyer ? » pour un verdict du couple, sinon
+    la raison courte servie, sinon le libellé servi) ; `null` sans échec bloquant. Un verdict du couple passe devant. */
+export function echecBloquantServi(resultat) {
+  const bloquants = (resultat?.electrique?.verdicts ?? []).filter((v) => v && v.bloquant === true && v.conforme === false)
+  const verdict = bloquants.find((v) => LIGNE_DU_COUPLE[v.code]) ?? bloquants[0]
+  if (!verdict) return null
+  const duCouple = Boolean(LIGNE_DU_COUPLE[verdict.code])
+  const quoi = duCouple ? LIGNE_DU_COUPLE[verdict.code]
+    : texteServi(verdict.raison) || texteServi(verdict.libelle) || 'un contrôle électrique bloquant échoue'
+  return { verdict, duCouple, quoi }
+}
+
 /** Lot 61 — l'état SERVI du couple panneaux / onduleur (`resultat.electrique.verdicts`, il survit au rechargement) : un
-    contrôle bloquant échoue ⇒ « ne convient pas » ; sinon un contrôle à réserve échoue avec sa raison servie ⇒ « à vérifier »
-    et cette raison (l'écrêtage dit pour le courant) ; sinon `null`. Des mots, jamais un code (D-ACAL-228). */
+    contrôle bloquant DU COUPLE échoue ⇒ « ne convient pas : » et ce qui ne va pas (lot 69, couple-suite) ; un contrôle
+    bloquant d'un autre objet (optimiseur…) ⇒ « à régler : » et ce qu'il dit, jamais « l'onduleur ne convient pas » ; sinon un
+    contrôle à réserve échoue avec sa raison servie ⇒ « à vérifier » et cette raison (l'écrêtage dit pour le courant) ; sinon
+    `null`. Des mots, jamais un code (D-ACAL-228). */
 export function etatCoupleServi(resultat) {
+  const bloquant = echecBloquantServi(resultat)
+  if (bloquant?.duCouple) return { etat: 'ne_convient_pas', texte: `ne convient pas : ${bloquant.quoi}`, raison: bloquant.quoi }
+  if (bloquant) return { etat: 'a_regler', texte: `· à régler : ${bloquant.quoi}`, raison: bloquant.quoi }
   const echecs = (resultat?.electrique?.verdicts ?? []).filter((v) => v && v.conforme === false)
-  if (echecs.some((v) => v.bloquant === true)) return { etat: 'ne_convient_pas', texte: 'ne convient pas' }
   const reserve = echecs.find((v) => typeof v.raison === 'string' && v.raison.trim())
   if (!reserve) return null
   const ecretage = reserve.code === 'courant_par_entree_mppt' ? ' : la production sera écrêtée' : ''

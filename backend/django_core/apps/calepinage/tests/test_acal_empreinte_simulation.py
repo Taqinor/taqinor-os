@@ -183,6 +183,25 @@ class EmpreinteSimulationTest(SimpleTestCase):
                 rendu = _simuler(pivot, materiel=materiel, reglages=reglages)
                 self.assertFalse(rendu['deja_calcule'], nom)
 
+    def test_lot69_raccorder_automatiquement_sans_changement_ne_perime_rien(self):
+        """Lot 69 (couple-suite) — « Simulation : Périmée » à l'Électrique sans aucun changement : « Raccorder
+        automatiquement » enregistre ``affectation_manuelle: []`` (l'automatique, celle que la simulation a
+        déjà comptée) ; la liste vide entrait dans l'empreinte et périmait la simulation. Rejoué deux fois : frais."""
+        pivot = _pivot_simule()
+        avant = pivot.resultat['simulation']['hash_entree']
+        for fois in (1, 2):
+            with self.subTest(fois=fois):
+                _entree(pivot, affectation_manuelle=[])
+                servi = _servi(pivot)
+                self.assertFalse(servi['simulation_perimee'], servi.get('motif'))
+                self.assertEqual(servi['hash_entree'], avant)
+                self.assertIsNotNone(servi['production'])
+        # Une affectation SAISIE (non vide) reste une entrée de la simulation.
+        commun = dict(document=LAYOUT, materiel=MATERIEL, reglages=REGLAGES)
+        self.assertNotEqual(
+            empreinte_simulation(pivot, donnees={}, **commun),
+            empreinte_simulation(pivot, donnees={'affectation_manuelle': [{'module': 'p1#1', 'chaine': 1}]}, **commun))
+
     def test_document_inchange_reste_frais(self):
         pivot = _pivot_simule()
         pivot.roof_layout = copy.deepcopy(pivot.roof_layout)

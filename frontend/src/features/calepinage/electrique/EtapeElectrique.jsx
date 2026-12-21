@@ -5,7 +5,7 @@ import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ErrorBoundary, Spinner } from '../../../ui'
 import { SurCarte } from '../atelier/coque/emplacements'
-import { etatCoupleServi } from '../atelier/coque/projet'
+import { echecBloquantServi, etatCoupleServi } from '../atelier/coque/projet'
 import { usePoseVivante } from '../atelier/coque/etapes/panneaux/constructeur'
 import { estAtelierPompage } from '../atelier/contexteAtelier'
 import { publierResultat } from '../atelier/simulationFraiche'
@@ -82,7 +82,10 @@ function Section({ cle, libelle, propsDuRail, surEnregistre, perime = false }) {
    la ligne lit désormais les MÊMES contrôles que le verdict (contrôles bloquants servis du raccordement, verdict de la
    configuration retenue) et, quand l'un d'eux échoue, dit que l'onduleur ne convient pas et pourquoi. */
 function motifInadapte(retenue, resultat) {
-  const echec = (resultat?.electrique?.verdicts ?? []).find((v) => v && v.bloquant === true && v.conforme === false)
+  // Lot 69 (couple-suite) — seul un verdict du COUPLE dit que l'onduleur ne convient pas (`echecBloquantServi`, la même
+  // lecture que l'en-tête) ; un verdict bloquant d'un autre objet est dit à part, par `aRegler`.
+  const bloquant = echecBloquantServi(resultat)
+  const echec = bloquant?.duCouple ? bloquant.verdict : null
   // T4-X9-002 — la raison COURTE servie (le fait et son sens, sans sigle) passe devant « libellé (détail) ».
   if (echec?.raison) return echec.raison
   if (echec?.libelle) return echec.detail ? `${echec.libelle} (${echec.detail})` : echec.libelle
@@ -102,15 +105,19 @@ function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null,
   const motif = motifInadapte(retenue, resultat) || (aLaMain ? phraseRefus : null)
   const nPanneaux = typeof panneaux === 'number' && panneaux > 0 ? `${panneaux} panneau${panneaux > 1 ? 'x' : ''}` : null
   // Lot 61 — un couple SOUS RÉSERVE servi n'est pas « proposé » : il est « à vérifier », avec sa raison (même source que l'en-tête).
-  const reserve = motif ? null : etatCoupleServi(resultat)
+  // Lot 69 (couple-suite) — un contrôle bloquant qui ne juge pas le couple (optimiseur…) : « à régler » et ce qu'il dit.
+  const etat = motif ? null : etatCoupleServi(resultat)
+  const aRegler = etat?.etat === 'a_regler' ? etat : null
+  const reserve = etat?.etat === 'a_verifier' ? etat : null
   return [
     typeof kw === 'number' ? `${nb(kw, Number.isInteger(kw) ? 0 : 1)} kW` : null,
     typeof entrees === 'number' ? `${entrees} entrée${entrees > 1 ? 's' : ''}` : null,
-    aLaMain ? `${mot}${!motif && nPanneaux ? ` pour ${nPanneaux}` : ''}` : null,
+    aLaMain ? `${mot}${!motif && !aRegler && nPanneaux ? ` pour ${nPanneaux}` : ''}` : null,
     motif
       ? `ne convient pas${nPanneaux ? ` pour ${nPanneaux}` : ''} : ${motif} — comparez avec un autre onduleur`
-      : reserve?.raison ? `à vérifier${nPanneaux && !aLaMain ? ` pour ${nPanneaux}` : ''} : ${reserve.raison}`
-        : nPanneaux && !aLaMain ? `proposé pour ${nPanneaux}` : null,
+      : aRegler ? `à régler : ${aRegler.raison}`
+        : reserve?.raison ? `à vérifier${nPanneaux && !aLaMain ? ` pour ${nPanneaux}` : ''} : ${reserve.raison}`
+          : nPanneaux && !aLaMain ? `proposé pour ${nPanneaux}` : null,
   ].filter(Boolean).join(' · ')
 }
 

@@ -91,11 +91,12 @@ describe('Lot 61 — un couple sous réserve est « à vérifier », un couple r
     expect(sousTitrePose(resultat)).not.toMatch(/courant_par_entree_mppt/)
   })
 
-  it('refus servi : l’en-tête dit « ne convient pas », comme la carte', () => {
+  it('refus servi : l’en-tête dit « ne convient pas » et ce qui ne va pas, comme la carte', () => {
     const resultat = servi({ code: 'courant_par_entree_mppt', libelle: 'Courant par entrée', conforme: false, bloquant: true, raison })
     carte(resultat)
     expect(screen.getByText(/ne convient pas pour 8 panneaux/)).toBeTruthy()
-    expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW ne convient pas')
+    expect(sousTitrePose(resultat))
+      .toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW ne convient pas : courant des panneaux face à l’entrée de l’onduleur')
   })
 
   it('couple conforme : rien n’est ajouté (« proposé pour », en-tête inchangé)', () => {
@@ -103,6 +104,58 @@ describe('Lot 61 — un couple sous réserve est « à vérifier », un couple r
     carte(resultat)
     expect(screen.getByText(/proposé pour 8 panneaux/)).toBeTruthy()
     expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW')
+  })
+})
+
+/* Lot 69 (couple-suite) — « 1 onduleur 10 kW ne convient pas » se lisait sur un champ au sol sans que rien ne dise quoi :
+   tout verdict bloquant servi faisait dire « ne convient pas ». Mocks partis de l'exemple de contrat `calepinage_resultat`
+   (ses verdicts réels), un seul verdict passé en échec à la fois. */
+describe('Lot 69 — « ne convient pas » nomme ce qui ne va pas, et seulement pour un verdict du couple', () => {
+  const SERVI = exempleContrat('calepinage', 'calepinage_resultat')
+  const avecEchec = (code, autres = {}) => ({
+    ...SERVI,
+    electrique: { ...SERVI.electrique, verdicts: [
+      ...SERVI.electrique.verdicts.map((v) => (v.code === code ? { ...v, conforme: false, bloquant: true, ...autres } : v)),
+      ...(SERVI.electrique.verdicts.some((v) => v.code === code) ? [] : [{ code, conforme: false, bloquant: true, ...autres }]),
+    ] },
+  })
+  const enTete = (resultat) => sousTitrePose(resultat).split(' · ').slice(2).join(' · ')
+  const carte = (resultat) => {
+    const { container } = render(<CarteOnduleur id={1} entree={{ materiel: { onduleur: { designation: 'Onduleur 10 kW', produit_id: 7 } },
+      candidats: { onduleurs: [] } }} configs={{ configurations: [] }} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
+    return container.textContent
+  }
+
+  it('tension par grand froid refusée : l’en-tête nomme la ligne de « Prêt à envoyer ? » qui la porte', () => {
+    const resultat = avecEchec('voc_cold_under_vmax', { raison: 'la tension à vide des chaînes, 51,3 V, dépasse les 40,0 V admis' })
+    expect(enTete(resultat)).toMatch(/ ne convient pas : tension des chaînes par grand froid$/)
+    const ligne = carte(resultat)
+    expect(ligne).toContain('ne convient pas pour ')
+    expect(ligne).toContain('51,3 V')
+  })
+
+  it('tension par forte chaleur refusée : nommée telle, jamais un code', () => {
+    const resultat = avecEchec('vmp_hot_over_mppt_min')
+    expect(enTete(resultat)).toMatch(/ ne convient pas : tension des chaînes par forte chaleur$/)
+    expect(sousTitrePose(resultat)).not.toMatch(/vmp_hot_over_mppt_min/)
+  })
+
+  it('verdict bloquant d’un autre objet (optimiseur) : « à régler » et sa raison servie, jamais « ne convient pas »', () => {
+    const raison = 'la tension à vide du module dépasse ce que l’entrée de l’optimiseur admet'
+    const resultat = avecEchec('optimiseur_v_in_max', { libelle: 'tension à vide du module sous la tension d’entrée maximale de l’optimiseur', raison })
+    expect(sousTitrePose(resultat)).not.toMatch(/ne convient pas/)
+    expect(enTete(resultat)).toMatch(new RegExp(`· à régler : ${raison}$`))
+    const ligne = carte(resultat)
+    expect(ligne).not.toMatch(/ne convient pas|proposé pour/)
+    expect(ligne).toContain(`à régler : ${raison}`)
+  })
+
+  it('sans raison servie, le libellé servi est dit ; un verdict du couple passe devant', () => {
+    const libelle = 'tension à vide du module sous la tension d’entrée maximale de l’optimiseur'
+    expect(enTete(avecEchec('optimiseur_v_in_max', { libelle }))).toMatch(new RegExp(`· à régler : ${libelle}$`))
+    const deux = avecEchec('optimiseur_v_in_max', { libelle })
+    deux.electrique.verdicts = deux.electrique.verdicts.map((v) => (v.code === 'courant_par_entree_mppt' ? { ...v, conforme: false, bloquant: true } : v))
+    expect(enTete(deux)).toMatch(/ ne convient pas : courant des panneaux face à l’entrée de l’onduleur$/)
   })
 })
 
