@@ -346,9 +346,12 @@ class GardePrixVenteDocumentsRoutes(TestCase):
                          self.facture_adv.pk} <= directeur)
 
     def test_le_routage_trace_sa_source(self):
-        RoutageDocumentaire.objects.create(
+        # ADOC75 : la création de la société sème déjà un routage
+        # « ventes_facture » ; on le pointe sur le dossier du test.
+        RoutageDocumentaire.objects.update_or_create(
             company=self.co, source='ventes_facture',
-            cabinet_cible=self.folder.cabinet, dossier_cible='Factures')
+            defaults={'cabinet_cible': self.folder.cabinet,
+                      'dossier_cible': 'Factures', 'actif': True})
         doc = services.router_document_module(
             'ventes_facture', company=self.co, file=_pdf_factice(),
             filename='facture.pdf', reference='FAC-ACHT1433-9',
