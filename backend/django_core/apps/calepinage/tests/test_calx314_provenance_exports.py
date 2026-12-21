@@ -319,6 +319,26 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
                         if e.dxftype() == 'TEXT' and e.dxf.layer == 'NUMEROS')
         self.assertEqual(textes, ['N7 Pan Sud C2', 'N9 Pan Sud'])
 
+    def test_un_module_sans_emprise_est_aussi_un_bloc_module_pose(self):
+        # Lot 69 (ACAL1721, DXF de la recette : textes NUMEROS, aucun bloc) —
+        # sans pose déclarée, l'emprise n'est pas devinée, mais chaque module
+        # reste un bloc MODULE_POSE (PAN, N, CHAINE) : un CAO les compte tous.
+        affectation = [{'module': 'area-1#7', 'chaine': 2}]
+        with mock.patch('apps.calepinage.services.planche.coins_du_module',
+                        return_value=None):
+            octets = exporter_dxf(self._objet(), affectation=affectation)
+        self.assertEqual(
+            sorted((a['N'], a['PAN'], a['CHAINE'])
+                   for a in self._inserts(octets)),
+            [('7', 'Pan Sud', '2'), ('9', 'Pan Sud', '')])
+        document = relire_dxf(octets)
+        noms = {e.dxf.name for e in document.modelspace()
+                if e.dxftype() == 'INSERT' and e.dxf.layer == 'NUMEROS'}
+        self.assertEqual(noms, {'MODULE_POSE'})
+        # Aucune emprise inventée : le bloc n'a ni polyligne ni contour.
+        self.assertEqual({e.dxftype() for e in document.blocks['MODULE_POSE']},
+                         {'POINT', 'ATTDEF'})
+
     def test_les_blocs_des_modules_du_plan_portent_le_nom_module_pose(self):
         # ACAL1721 (D-ACAL-234) — le bloc du plan est « MODULE_POSE » : le
         # bloc « MODULE » reste celui du plan de câblage.
