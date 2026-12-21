@@ -1849,3 +1849,16 @@ test('ACAL1311 : à 390 px chaque ligne de Démarrage rapide (réglages) est une
   const ordres = ['nom', 'valeur', 'source', 'etat', 'case'].map((c) => valeursFeuille(tel, `.cal-reglages .cal-dr-${c}`).order)
   assert.deepEqual(ordres, ['1', '2', '3', '4', '5'])
 })
+
+test('lot 69 : en mode guidé, la règle qui masque les rangées du constructeur épargne le décor de la vue client', () => {
+  const src = feuille('calepinage/50-coque-atelier.css')
+  const masquante = regles(src).find((r) => /data-avance='0'\]\s+\.cal-coque-scene\s*>\s*:not\(#rp9-search\)/.test(r.sel))
+  assert.ok(masquante, 'la règle des rangées masquées de la scène est introuvable')
+  assert.equal(valeursFeuille(`${masquante.sel} {${masquante.corps}}`, masquante.sel).display, 'none')
+  // Le décor (`.cal-client-decor`, enfant de la scène) ne doit PAS être masqué : sinon fond beige, sans ciel ni soleil.
+  assert.ok(masquante.sel.includes(':not(.cal-client-decor)'), 'le décor client est masqué par la règle des rangées du constructeur')
+  const decor = valeursFeuille(feuille('calepinage/58-telephone.css'), '.cal-client-decor')
+  assert.equal(decor.position, 'absolute')
+  assert.equal(decor['z-index'], 'var(--z-derriere)')
+  assert.notEqual(decor.display, 'none')
+})
