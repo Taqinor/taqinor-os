@@ -1298,6 +1298,21 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
   })
 
+  it('ACAL1726 : le Plan de pose, servi mais pas prêt, s’ouvre quand même en premier avec son motif ; le modèle de page tient lieu d’aperçu', async () => {
+    servir()
+    const sorties = exempleContrat(APP, 'calepinage_sorties', 'exemple')
+    calepinageApi.calepinages.sorties.mockResolvedValue({ data: {
+      ...sorties,
+      sorties: sorties.sorties.map((x) => (x.code === 'plan_pose_pdf'
+        ? { ...x, disponible: false, motif_indisponible: 'Posez des panneaux pour dessiner le plan.' } : x)),
+    } })
+    monter()
+    const colonne = await screen.findByTestId('cal-docs-colonne-apercu')
+    expect(colonne).toHaveAttribute('data-document', 'plan_pose')
+    expect(within(colonne).getByTestId('cal-docs-colonne-motif')).toHaveTextContent('Posez des panneaux pour dessiner le plan.')
+    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
+  })
+
   it('ACAL1726 : une pièce indisponible choisie dit son motif servi en entier dans la colonne, boutons inactifs', async () => {
     servir()
     const utilisateur = userEvent.setup()

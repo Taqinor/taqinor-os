@@ -29,6 +29,9 @@ const CARTES = [
     avisSansChaineEnRecalcul: 'La conception se recalcule : le plan portera les chaînes une fois le calcul terminé.' },
 ]
 
+/** La carte ouverte dans la colonne d'aperçu à l'arrivée sur l'écran : celle de la maquette v2 (Plan de pose). */
+export const CARTE_PAR_DEFAUT = 'plan_pose'
+
 /** Lot 69 — la mention que le serveur écrit sur les pièces tant que la conception est en recalcul
     (`services/equipements.py::MENTION_EN_RECALCUL`) ; l'écran la répète sur les cartes concernées. */
 export const MENTION_EN_RECALCUL = 'Provisoire — conception en recalcul'

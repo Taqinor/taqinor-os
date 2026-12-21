@@ -5,6 +5,7 @@ import usePeutGenererDevis from '../usePeutGenererDevis'
 import { MINUTES_DE_DELAI } from './telechargement'
 import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
+import { CARTE_PAR_DEFAUT } from './cartesGuide'
 
 /* ACAL1193 / ACAL1726 / ACAL1834 — « Documents du projet » (colonne de droite de la maquette v2 `Documents.dc.html`) :
    la COLONNE D'APERÇU du document choisi (320 px, avec « Aperçu » et « Télécharger » et la note bleue sous elle) et
@@ -88,9 +89,11 @@ export default function ColonneDocuments({
 }) {
   const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
-  // La pièce choisie : la première qui est prête (sinon la première), tant que l'on n'en a pas choisi une autre.
+  // La pièce choisie, tant que l'on n'en a pas choisi une autre : celle de la maquette v2 (le Plan de pose) dès que le serveur
+  // la sert (prête ou non : une pièce non prête s'ouvre avec son motif), sinon la première pièce prête, sinon la première.
   const [cleChoisie, setCleChoisie] = useState(null)
-  const choisie = cartes.find((c) => c.cle === cleChoisie) ?? cartes.find((c) => c.disponible) ?? cartes[0] ?? null
+  const choisie = cartes.find((c) => c.cle === cleChoisie) ?? cartes.find((c) => c.cle === CARTE_PAR_DEFAUT)
+    ?? cartes.find((c) => c.disponible) ?? cartes[0] ?? null
   const note = (
     <div className="cdoc-info" data-testid="cal-docs-info-devis">
       <Info size={18} aria-hidden="true" />
