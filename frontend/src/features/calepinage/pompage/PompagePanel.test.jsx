@@ -271,6 +271,23 @@ describe('CAL159 — ce que le serveur ne sert PAS n’est jamais inventé', () 
       .toBeTruthy()
   })
 
+  it('corriger un champ fautif retire SON message et le nomme plus au bandeau ; les autres restent', async () => {
+    pompage.mockResolvedValue({ data: RESULTAT_VIDE })
+    rendre()
+    calculer()
+    const [premier, ...autres] = Object.keys(RESULTAT_VIDE.erreurs)
+    await screen.findByTestId(`cal-pompage-erreur-${premier}`)
+
+    fireEvent.change(document.getElementById(`cal-pompage-${premier}`), { target: { value: '12' } })
+
+    expect(screen.queryByTestId(`cal-pompage-erreur-${premier}`)).toBeNull()
+    expect(document.getElementById(`cal-pompage-${premier}`)).not.toHaveAttribute('aria-invalid', 'true')
+    for (const cle of autres) expect(screen.getByTestId(`cal-pompage-erreur-${cle}`)).toBeTruthy()
+    const bandeau = screen.queryByTestId('cal-pompage-bandeau')
+    if (autres.length) expect(bandeau.querySelector(`a[href="#cal-pompage-${premier}"]`)).toBeNull()
+    else expect(bandeau).toBeNull()
+  })
+
   it('les avertissements du serveur sont répétés tels quels', async () => {
     pompage.mockResolvedValue({ data: RESULTAT_VIDE })
     rendre()
