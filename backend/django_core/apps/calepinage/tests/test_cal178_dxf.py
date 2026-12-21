@@ -11,12 +11,13 @@ Run :
     python manage.py test apps.calepinage.tests.test_cal178_dxf -v2
 """
 import io
+from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.export_dxf import (
     CALQUE_COTES, CALQUE_MODULES, CALQUE_OBSTACLES, CALQUE_TOITURE, CALQUES,
-    _document_dxf, octets_dxf,
+    _document_dxf, _geometrie_et_modules, dxf_porte_les_chaines, exporter_dxf, octets_dxf,
 )
 from apps.calepinage.services.planche import geometrie_de_planche
 
@@ -94,6 +95,27 @@ class AllerRetourDxfTest(SimpleTestCase):
         largeur = max(p[0] for p in points) - min(p[0] for p in points)
         self.assertGreater(largeur, 5.0)
         self.assertLess(largeur, 30.0)
+
+
+class DxfPorteLesChainesTest(SimpleTestCase):
+    """Lot 69 — l'indicateur de la liste des sorties lit les modules du MÊME DXF que l'export."""
+
+    def setUp(self):
+        self.calepinage = SimpleNamespace(roof_layout=LAYOUT)
+        self.modules = _geometrie_et_modules(self.calepinage, ())[1]
+
+    def test_sans_affectation_le_dxf_ne_porte_aucune_chaine(self):
+        self.assertFalse(dxf_porte_les_chaines(self.calepinage, ()))
+
+    def test_une_affectation_donne_la_chaine_au_dxf(self):
+        affectation = [{'module': self.modules[0]['module'], 'chaine': 'CHZZ9'}]
+        self.assertTrue(dxf_porte_les_chaines(self.calepinage, affectation))
+        texte = exporter_dxf(self.calepinage, affectation=affectation).decode('utf-8')
+        self.assertIn('CHZZ9', texte)
+        self.assertNotIn('CHZZ9', exporter_dxf(self.calepinage, affectation=()).decode('utf-8'))
+
+    def test_sans_conception_lisible_l_indicateur_est_faux(self):
+        self.assertFalse(dxf_porte_les_chaines(SimpleNamespace(roof_layout=None), ()))
 
 
 class ModuleSansEmpriseTest(SimpleTestCase):

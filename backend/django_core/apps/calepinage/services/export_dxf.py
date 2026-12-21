@@ -526,11 +526,38 @@ def exporter_dxf(calepinage, *, affectation=None):
     ``NUMEROS`` porte, par module, son numéro, son pan et sa chaîne
     (``affectation`` : la table publiée, ``None`` = aucune chaîne connue).
     """
-    from .planche import geometrie_de_planche
     from .provenance_document import lignes_de_provenance
+
+    geometrie, modules = _geometrie_et_modules(calepinage, affectation)
+    return octets_dxf(
+        geometrie, provenance=lignes_de_provenance(calepinage),
+        modules=modules)
+
+
+def _geometrie_et_modules(calepinage, affectation):
+    """La géométrie de la planche et les modules numérotés (chaîne comprise) que le DXF
+    dessine : UNE seule lecture, partagée par l'export et par l'indicateur de la liste
+    des sorties (:func:`dxf_porte_les_chaines`). Lève ``PlancheRefusee`` sans conception."""
+    from .planche import geometrie_de_planche
 
     roof_layout = getattr(calepinage, 'roof_layout', None)
     geometrie = geometrie_de_planche(roof_layout)
-    return octets_dxf(
-        geometrie, provenance=lignes_de_provenance(calepinage),
-        modules=_modules_numerotes(roof_layout, geometrie, affectation))
+    return geometrie, _modules_numerotes(roof_layout, geometrie, affectation)
+
+
+def dxf_porte_les_chaines(calepinage, affectation=None):
+    """Vrai quand le DXF qu'``exporter_dxf`` produit pour ce calepinage porte au moins une
+    chaîne (calque ``NUMEROS`` : attribut ``CHAINE`` ou texte « C<chaîne> » d'un module sans
+    emprise). Faux sans conception lisible, sans affectation publiée, ou tant que la
+    conception est en recalcul. Même lecture que l'export, aucune copie de la condition.
+
+    ``affectation`` : la table publiée ; ``None`` la lit comme le fait la vue d'export."""
+    from .planche import PlancheRefusee
+
+    if affectation is None:
+        affectation = affectation_pour_dxf(calepinage)
+    try:
+        _geometrie, modules = _geometrie_et_modules(calepinage, affectation)
+    except PlancheRefusee:
+        return False
+    return any(m.get('chaine') not in (None, '') for m in modules)
