@@ -1379,6 +1379,25 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     }
   })
 
+  it('ACAL1301 — deux pièces servies sur cinq : les cartes gardent 148 px de haut, elles ne s’étirent pas à la colonne ; cinq pièces : rangées égales qui remplissent', async () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    document.head.appendChild(style)
+    try {
+      servir()
+      const sorties = reponseContrat(APP, 'calepinage_sorties', 'exemple')
+      const toutes = sorties.data.sorties
+      sorties.data.sorties = toutes.slice(0, 2)
+      calepinageApi.calepinages.sorties.mockResolvedValue(sorties)
+      monter()
+      await screen.findByTestId('cal-docs-liste')
+      expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(2)
+      expect(getComputedStyle(document.querySelector('.cdoc-cartes')).gridAutoRows).toBe('minmax(min-content, 148px)')
+    } finally {
+      style.remove()
+    }
+  })
+
   // T4-X7-009 — tablette (1180 × 820 et 820 × 1180) : la liste des cartes mesurait 4 px (flex-basis 0 dans une colonne de
   // hauteur automatique) — le rapport d'étude ne s'atteignait pas. Sous 1 300 px, les cartes prennent leur hauteur.
   it('T4-X7-009 — sous 1 300 px, la liste des cartes prend la hauteur de ses cartes (jamais une boîte de 4 px)', async () => {

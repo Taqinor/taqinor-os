@@ -193,6 +193,9 @@
   grid-template-columns: minmax(0, 1fr); /* R41-5 — piste bornée : le motif en nowrap d'une pièce indisponible élargissait la carte au-delà du bord droit */
   overflow-y: auto; padding: 2px;
 }
+/* ACAL1301 (reste, verdict resultats-05) — peu de pièces servies (2 sur 5) : les rangées de 1fr s'étiraient à 370 px (maquette ≈ 140) ;
+   en dessous de cinq cartes chaque rangée garde la hauteur du rejeu lot 40 (148), jamais sous son contenu. */
+.cdoc-cartes:not(:has(> :nth-child(5))) { grid-auto-rows: minmax(min-content, 148px); align-content: start; }
 .cdoc-carte { /* R52 — 109 px = la vignette (89) + ses marges : à 124 la 5ᵉ carte (DXF) passait sous la ligne de flottaison. */
   display: flex; align-items: center; gap: 14px; min-height: 109px; padding: 10px 6px 10px 13px;
   background: var(--cal-surface); border-radius: var(--cal-rayon-piece); box-shadow: var(--cal-ombre-posee);
