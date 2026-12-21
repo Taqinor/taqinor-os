@@ -57,6 +57,21 @@ describe('ACAL2051 — lireConstructeur().ombre : la perte du retrait publiée',
     expect(lireConstructeur().ombre).not.toHaveProperty('seuil')
   })
 
+  it('ACAL1296 — l’ensemble des modules visés publié (`data-ombre-modules`) : lu tel quel, pour garder « Garder »', () => {
+    poserAvis({ data: { ombreModules: 'nº5, nº6' } })
+    expect(lireConstructeur().ombre).toMatchObject({ n: 2, modules: 'nº5, nº6' })
+    poserAvis()
+    expect(lireConstructeur().ombre).not.toHaveProperty('modules')
+  })
+
+  it('ACAL1296 — tous les modules sous le seuil (`data-ombre-tous`) : aucune proposition, mais un avis lu avec le seuil et sa source', () => {
+    poserAvis({ bouton: false, data: { ombreTous: '6', ombreSeuil: '98' } })
+    document.getElementById('rp9-solar-access').textContent = 'Aucun retrait proposé : les 6 module(s) de ce pan sont sous 98 % (seuil de ce dossier)'
+    expect(lireConstructeur().ombre).toMatchObject({ n: 0, tous: 6, seuil: 98, origine: 'dossier' })
+    poserAvis({ bouton: false, data: { ombreTous: '6' } }) // sans seuil publié : rien à dire
+    expect(lireConstructeur().ombre).toBeNull()
+  })
+
   it('sans proposition de retrait (sans seuil) : la perte annuelle d’ACAL1532 reste, sans clé du retrait', () => {
     poserAvis({ bouton: false, data: { ombrePerte: '7', ombreRetrait: '12' } })
     const { ombre } = lireConstructeur()

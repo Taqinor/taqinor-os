@@ -12,7 +12,7 @@ import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
-import { BESOIN_MAX, gestes, phraseTaillesDeLaBande, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import { BESOIN_MAX, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
@@ -673,10 +673,31 @@ function PartNonLue({ part, cote }) {
   )
 }
 
-function AlerteOmbre({ ombre, g }) {
-  const [garde, setGarde] = useState(false)
-  if (!ombre || garde) return null
-  const { n, origine, de, perte, perteRetrait, saison, heure, seuil, simulation } = ombre
+function AlerteOmbre({ ombre, g, calepinageId = null }) {
+  const [, relire] = useState(0)
+  if (!ombre || ombreGardee(calepinageId, ombre)) return null
+  const garder = () => { garderOmbre(calepinageId, ombre); relire((v) => v + 1) }
+  const { n, origine, de, perte, perteRetrait, saison, heure, seuil, simulation, tous } = ombre
+  // ACAL1296 (b) — UN vocabulaire, la vraie source du seuil (`seuilEffectifAccesSolaire`) : « seuil de ce dossier » ou « seuil de votre société ».
+  const source = origine === 'dossier' ? 'le seuil de ce dossier' : 'le seuil de votre société'
+  const pctSeuil = seuil != null ? `${String(seuil).replace('.', ',')} %` : null
+  // ACAL1296 (d) — tous les panneaux du pan sont sous le seuil : le script ne propose pas de vider le pan, l'écran le DIT.
+  if (tous) {
+    return (
+      <section className="cal-pan-alerte" data-testid="cal-panneaux-ombre">
+        <h2 className="cal-pan-alerte-titre">
+          <span className="cal-pan-alerte-pastille" aria-hidden="true"><span /><span /></span>
+          {`${tous === 1 ? 'Le panneau de ce pan est' : `Les ${tous} panneaux de ce pan sont`} à l’ombre${de ? ` ${de}` : ''}`}
+        </h2>
+        <p className="cal-pan-alerte-texte">
+          {`${tous === 1 ? 'Il reçoit' : 'Tous reçoivent'} moins de ${pctSeuil} d’accès solaire, ${source}. Aucun retrait n’est proposé : il viderait le pan.`}
+        </p>
+        <div className="cal-pan-alerte-actions">
+          <button type="button" className="cal-pan-garder" onClick={garder}>Garder</button>
+        </div>
+      </section>
+    )
+  }
   // ACAL1532 — sans seuil réglé : pas de proposition, mais la perte est dite, avec son obstacle. ACAL2034 — simulation à jour :
   // le taux servi, comme Résultats (« 4,7 % ») ; sinon l'estimation de l'atelier (`shadeAnnualFactor`), dite « estimation ».
   if (!n) {
@@ -698,10 +719,8 @@ function AlerteOmbre({ ombre, g }) {
       <p className="cal-pan-alerte-texte">
         {/* Rejeu 18 — le seuil publié par le script : la phrase le chiffre ; le seuil ne retire rien d'office, Retirer / Garder décident. */}
         {seuil != null
-          ? `${n === 1 ? '1 panneau passe' : `${n} panneaux passent`} sous le seuil d’accès solaire de ${String(seuil).replace('.', ',')} % réglé ${
-            origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`
-          : `${n === 1 ? 'Il reçoit' : 'Ils reçoivent'} moins de soleil que le seuil réglé ${
-            origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`}
+          ? `${n === 1 ? '1 panneau passe' : `${n} panneaux passent`} sous ${pctSeuil} d’accès solaire, ${source}.`
+          : `${n === 1 ? 'Il reçoit' : 'Ils reçoivent'} moins de soleil que ${source}.`}
         {/* ACAL2051 — la perte du retrait SERVIE (jamais estimée) ; la saison et l'heure seulement si les DEUX existent. */}
         {perteRetrait ? ` ${n === 1 ? 'Le retirer fait perdre' : 'Les retirer fait perdre'} environ ${perteRetrait} % de la production${
           saison && heure != null ? `, surtout en ${saison} vers ${heure} h` : ''}.` : ''}
@@ -710,7 +729,7 @@ function AlerteOmbre({ ombre, g }) {
         <BoutonMarine onClick={g.retirerOmbre}>
           {n === 1 ? 'Retirer ce panneau' : `Retirer ces ${n} panneaux`}
         </BoutonMarine>
-        <button type="button" className="cal-pan-garder" onClick={() => setGarde(true)}>Garder</button>
+        <button type="button" className="cal-pan-garder" onClick={garder}>Garder</button>
       </div>
     </section>
   )
@@ -1020,7 +1039,7 @@ export default function EtapePanneaux({
         )}
       </section>
       {/* Lot 64 (ACAL1296 / ACAL1829) — maquette v2 : l'alerte suit « Sens de pose » ; plus bas, elle tombait sous le pli à 1440 × 900. */}
-      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} />
+      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} />
       {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
       <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g} />
       <AvisOmbresNonComptees manque={parcours?.manque} />

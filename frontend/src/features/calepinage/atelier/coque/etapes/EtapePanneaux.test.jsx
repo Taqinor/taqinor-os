@@ -24,7 +24,7 @@ import { ContexteCoque } from '../contexteCoque'
 import { sousTitrePose } from '../projet'
 import EtapePanneaux from './EtapePanneaux'
 import { ConfirmProvider } from '../../../../../providers/ConfirmProvider'
-import { usePoseVivante } from './panneaux/constructeur'
+import { lireConstructeur, oublierOmbresGardees, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
 import { partSelonLaSimulation } from './panneaux/sources'
@@ -141,6 +141,7 @@ async function puceAvec(resultat) {
   return within(noeudCarte).getByTestId('cal-sur-carte-resume')
 }
 afterEach(() => {
+  oublierOmbresGardees() // ACAL1296 — « Garder » vaut pour la session : chaque test en ouvre une
   cleanup()
   document.getElementById('faux-constructeur')?.remove()
   noeudCarte?.remove()
@@ -1074,12 +1075,45 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const alerte = screen.getByTestId('cal-panneaux-ombre')
     expect(alerte).toHaveTextContent('2 panneaux à l’ombre')
-    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil de votre société.')
     fireEvent.click(within(alerte).getByRole('button', { name: 'Retirer ces 2 panneaux' }))
     expect(retirer).toHaveBeenCalledTimes(1)
     fireEvent.click(within(alerte).getByRole('button', { name: 'Garder' }))
     await waitFor(() => expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull())
     expect(retirer).toHaveBeenCalledTimes(1)
+  })
+
+  // ACAL1296 (a) — « Garder » vaut pour la session : quitter l'étape et y revenir, ou changer le seuil, ne la fait pas revenir ;
+  // seul un AUTRE ensemble de modules visés la ramène.
+  it('ACAL1296 alerte d’ombrage : « Garder » tient au retour sur l’étape et au changement de seuil ; un autre ensemble de modules la ramène', async () => {
+    const { htmlProposition } = await import('@roofpro/shadingUi')
+    const proposition = (count, seuil, vises) => htmlProposition({ count, threshold: seuil, kwcLost: 0.58 * count, remaining: 6 - count, averageBefore: 0.9, averageAfter: 0.97 }, seuil, true, vises, 'dossier')
+    monterConstructeur()
+    const zone = document.getElementById('rp9-solar-access')
+    act(() => { zone.innerHTML = proposition(2, 0.9, 'nº5, nº6'); Object.assign(zone.dataset, { ombreModules: 'nº5, nº6', ombreSeuil: '90' }) })
+    const premier = rendre({ calepinageId: 'acal1296' })
+    fireEvent.click(within(await screen.findByTestId('cal-panneaux-ombre')).getByRole('button', { name: 'Garder' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull())
+    premier.unmount(); rendre({ calepinageId: 'acal1296' }) // quitter l'étape puis y revenir
+    act(() => { zone.innerHTML = proposition(2, 0.92, 'nº5, nº6'); zone.dataset.ombreSeuil = '92' }) // seuil changé, mêmes modules
+    await waitFor(() => expect(lireConstructeur().ombre?.seuil).toBe(92))
+    expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull()
+    act(() => { zone.innerHTML = proposition(3, 0.95, 'nº4, nº5, nº6'); Object.assign(zone.dataset, { ombreModules: 'nº4, nº5, nº6', ombreSeuil: '95' }) })
+    const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 })
+    expect(alerte).toHaveTextContent('3 panneaux passent sous 95 % d’accès solaire, le seuil de ce dossier.')
+  })
+
+  // ACAL1296 (d) — seuil au-dessus de tous les modules : aucune proposition (le pan serait vidé), mais une alerte qui le dit.
+  it('ACAL1296 alerte d’ombrage : tous les panneaux sous le seuil ⇒ dit, sans bouton Retirer', async () => {
+    const { htmlProposition } = await import('@roofpro/shadingUi')
+    monterConstructeur()
+    const zone = document.getElementById('rp9-solar-access')
+    act(() => { zone.innerHTML = htmlProposition(null, 0.98, true, '', 'dossier', 6); Object.assign(zone.dataset, { ombreTous: '6', ombreSeuil: '98' }) })
+    rendre()
+    const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 })
+    expect(alerte).toHaveTextContent('Les 6 panneaux de ce pan sont à l’ombre')
+    expect(alerte).toHaveTextContent('Tous reçoivent moins de 98 % d’accès solaire, le seuil de ce dossier. Aucun retrait n’est proposé : il viderait le pan.')
+    expect(within(alerte).queryByRole('button', { name: /Retirer/ })).toBeNull()
   })
 
   // ACAL1532 — R96 « rien n'est joué à l'ouverture » : écran monté AVANT la fin du boot, le script publie ensuite SA proposition.
@@ -1090,7 +1124,7 @@ describe('étape Panneaux — panneau de droite', () => {
     act(() => { zone.innerHTML = proposition; zone.dataset.ombreDe = 'de la cheminée'; zone.dataset.ombreSeuil = '95' }) // rejeu 18 — le seuil publié
     const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 }) // relue par le constructeur, sans geste
     expect(alerte.querySelector('h2')).toHaveTextContent('4 panneaux à l’ombre de la cheminée')
-    expect(alerte).toHaveTextContent('4 panneaux passent sous le seuil d’accès solaire de 95 % réglé pour ce dossier.'); expect(within(alerte).getByRole('button', { name: 'Retirer ces 4 panneaux' })).toBeTruthy()
+    expect(alerte).toHaveTextContent('4 panneaux passent sous 95 % d’accès solaire, le seuil de ce dossier.'); expect(within(alerte).getByRole('button', { name: 'Retirer ces 4 panneaux' })).toBeTruthy()
     const [lu, publie] = [alerte.textContent, [zone.innerHTML, { ...zone.dataset }]]; premier.unmount(); rendre() // rouvrir
     expect([screen.getByTestId('cal-panneaux-ombre').textContent, zone.innerHTML, { ...zone.dataset }]).toEqual([lu, ...publie])
   })
@@ -1112,7 +1146,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const alerte = screen.getByTestId('cal-panneaux-ombre')
     expect(alerte).toHaveTextContent(phrase)
-    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil de votre société.')
     expect(alerte.textContent).not.toMatch(/coûte peu/i)
   })
 
@@ -1120,7 +1154,7 @@ describe('étape Panneaux — panneau de droite', () => {
     monterConstructeur({ ombre: 2 })
     rendre()
     const alerte = screen.getByTestId('cal-panneaux-ombre')
-    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil de votre société.')
     expect(alerte.textContent).not.toMatch(/fait perdre|coûte peu/i)
   })
 

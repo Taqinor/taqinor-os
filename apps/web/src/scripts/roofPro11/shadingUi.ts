@@ -64,7 +64,7 @@ import {
   type PropositionOsm,
 } from './batiment'; // CALX100 — la hauteur vient du DOCUMENT, plus d'une Map locale
 import { OBSTACLE_TYPES } from './types'; // ACAL1532 — la seule définition des types d'obstacle
-import { etiquette, registreAtelier } from './numerotation'; // CALX111 câblage
+import { etiquette, registreAtelier, saisieCourante } from './numerotation'; // CALX111 câblage ; ACAL1296 (c)
 import { $, esc } from './dom';
 import { phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821
 import { signerSources, tableOmbrage, type TableOmbrage } from './tableOmbrage'; // ACAL459
@@ -723,6 +723,18 @@ export function lireSeuilSaisi(texte: string): SeuilSaisi {
   return { ok: true, valeur: n / 100 };
 }
 
+/** ACAL1296 (c) — la désignation d'un module visé, celle que la carte MONTRE : le numéro du document quand la bascule des
+ *  numéros les dessine sur la carte (`etiquettesPlan` / `etiquettes3d`, même `etiquette`) ; sinon le rang du module parmi
+ *  les modules posés du pan (nº1 à nºN), jamais un numéro de document que l'écran ne montre pas (« nº9 à nº12 » sur 6 modules). */
+export function designationModuleVise(
+  rang: number,
+  numerote: Parameters<typeof etiquette>[0],
+  convention: Parameters<typeof etiquette>[1],
+  numerosAffiches: boolean,
+): string {
+  return (numerosAffiches ? etiquette(numerote, convention) : '') || `nº${rang + 1}`;
+}
+
 /** ACAL714 — le bloc « proposition de retrait » (CAL235) ; sans seuil réglé il dit où le régler, sans bouton. */
 export function htmlProposition(
   proposal: ShadeRemovalProposal | null,
@@ -730,9 +742,16 @@ export function htmlProposition(
   peutRetirer: boolean,
   modulesVises: string,
   origine: 'dossier' | 'societe' = 'societe',
+  tousSous: number | null = null, // ACAL1296 (d) — TOUS les modules posés du pan sont sous le seuil : leur nombre
 ): string {
   if (seuil == null) {
-    return '<div class="mt-1 opacity-80">Retrait proposé : aucun seuil réglé par votre société (Réglages › simulation).</div>';
+    // ACAL1296 (b) — ni seuil de ce dossier ni seuil de votre société (`seuilEffectifAccesSolaire`) : les deux sont dits.
+    return '<div class="mt-1 opacity-80">Retrait proposé : aucun seuil réglé, ni pour ce dossier ni par votre société (Réglages › simulation).</div>';
+  }
+  if (!proposal && tousSous != null && tousSous > 0) {
+    // ACAL1296 (d) — le moteur ne propose pas de vider le pan (`proposeShadedRemoval`) : ce silence est DIT, jamais tu.
+    return `<div class="mt-1 opacity-80" id="rp9-solar-access-tous">Aucun retrait proposé : les ${tousSous} module(s) de ce pan sont sous ` +
+      `${esc(pctFr(seuil))} (${origine === 'dossier' ? 'seuil de ce dossier' : 'seuil de votre société'}) ; les retirer viderait le pan.</div>`;
   }
   if (!proposal) return '';
   return `<div class="mt-2 border border-white/10 bg-nuit-900/40 p-2">` +
@@ -1288,8 +1307,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
    */
   function etiquetteModule(i: number): string {
     const panId = ctx.activeAreaId;
-    const numerote = registreAtelier.modules(panId)[i];
-    return etiquette(numerote, registreAtelier.convention(panId)) || `nº${i + 1}`;
+    return designationModuleVise(i, registreAtelier.modules(panId)[i], registreAtelier.convention(panId), saisieCourante().actif);
   }
 
   /** ACAL1532 — les obstacles de toit dont l'ombre atteint les modules SIGNALÉS (même `perModule` que la proposition :
@@ -1351,6 +1369,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!el) return;
     const s = solarAccess();
     publierOmbrePourEcran(el, s);
+    delete el.dataset.ombreModules; delete el.dataset.ombreTous; // ACAL1296 — reposés plus bas, avec la proposition
     if (!s) {
       // Lane 50-i — `solarAccess()` est nul aussi quand des modules SONT posés mais qu'aucune obstruction saisie n'est
       // retenue (plus basse que le toit, sans emprise) : la phrase dit alors cette raison, jamais « aucun module posé ».
@@ -1378,7 +1397,13 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const posesLibres = libre ? (ctx.freeState?.panels ?? []) : [];
     lastProposal = proposal ? { indices: proposal.indices, identites: libre ? proposal.indices.map((i) => ({ x: posesLibres[i].cx, y: posesLibres[i].cy })) : null } : null;
     const origineSeuil = seuilEffectif()?.origine ?? 'societe';
-    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels,proposalBrute ? proposalBrute.indices.map(etiquetteModule).join(', ') : '', origineSeuil);
+    const modulesVises = proposalBrute ? proposalBrute.indices.map(etiquetteModule).join(', ') : '';
+    // ACAL1296 (d) — tous les modules posés sous le seuil : aucune proposition (le pan serait vidé), mais c'est DIT.
+    const tousSous = !proposalBrute && seuil != null && s.count > 0 && s.perModule.every((v) => v < seuil) ? s.count : null;
+    // ACAL1296 (a) — l'ENSEMBLE des modules visés, pour que l'écran garde « Garder » tant qu'il ne change pas.
+    if (proposalBrute) el.dataset.ombreModules = modulesVises; else delete el.dataset.ombreModules;
+    if (tousSous != null) el.dataset.ombreTous = String(tousSous); else delete el.dataset.ombreTous;
+    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels, modulesVises, origineSeuil, tousSous);
     el.innerHTML =
       `<div><span class="font-semibold text-white">Accès solaire (${esc(periode)})</span> — ` +
       `moyenne du pan <span class="fig">${esc(pct(s.average))}</span> sur ${s.count} module(s), ` +
@@ -1386,7 +1411,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       (s.lowCount && seuil != null ? `, dont ${s.lowCount} sous le seuil ${origineSeuil === 'dossier' ? 'de ce dossier' : 'de votre société'} (${esc(pct(seuil))})` : '') +
       '.</div>' +
       // ACAL715 ; ACAL1407 — la perte ANNUELLE du facteur qui dérate la production, la même que la note de la liste
-      (modeExpertActif() ? `<div class="mt-1 text-white">${esc(phraseVerdictOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1, s.lowCount, ctx.opts?.reglagesAtelier, ombreServieDuPan()))}</div>` : '') +
+      (modeExpertActif() ? `<div class="mt-1 text-white">${esc(phraseVerdictOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1, s.lowCount, ctx.opts?.reglagesAtelier, ombreServieDuPan(), origineSeuil))}</div>` : '') +
       `<div class="mt-1 opacity-80">${esc(s.method.description)}</div>` +
       `<ul class="mt-1 list-disc pl-4 opacity-80">${s.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` +
       proposalHtml;

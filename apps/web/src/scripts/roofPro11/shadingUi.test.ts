@@ -24,6 +24,7 @@ import {
   type ModuleShadeReading,
   matriceOmbrageDesSources, // ACAL27
   htmlProposition, // ACAL714
+  designationModuleVise, // ACAL1296 (c)
   seuilRetraitDesReglages, // ACAL714
   lireSeuilSaisi, // ACAL548
   phraseOrigineSeuil, // ACAL548
@@ -707,7 +708,27 @@ describe('ACAL714 — seuil de retrait réglé par la société', () => {
   it('seuil null : aucun bouton « Retirer ces modules », la ligne dit où régler', () => {
     const html = htmlProposition(null, null, true, '');
     expect(html).not.toContain('Retirer ces modules');
-    expect(html).toContain('Retrait proposé : aucun seuil réglé par votre société (Réglages › simulation)');
+    expect(html).toContain('Retrait proposé : aucun seuil réglé, ni pour ce dossier ni par votre société (Réglages › simulation)');
+  });
+  it('ACAL1296 (d) — tous les modules sous le seuil : aucun bouton, mais la raison est dite avec la source du seuil', () => {
+    const tous = [0.9, 0.92, 0.95];
+    expect(proposeShadedRemoval(tous, 0.5, 0.98)).toBeNull(); // le moteur ne vide jamais un pan
+    const html = htmlProposition(null, 0.98, true, '', 'dossier', tous.length);
+    expect(html).not.toContain('Retirer ces modules');
+    expect(html).toContain('Aucun retrait proposé : les 3 module(s) de ce pan sont sous 98 % (seuil de ce dossier)');
+    expect(htmlProposition(null, 0.98, true, '', 'societe', 3)).toContain('(seuil de votre société)');
+    expect(htmlProposition(null, 0.98, true, '')).toBe(''); // rien sous le seuil : rien à dire
+  });
+  it('ACAL1296 (c) — module visé : le numéro que la carte dessine, sinon son rang parmi les modules posés', () => {
+    const numerote = { cx: 0, cy: 0, n: 9 };
+    expect(designationModuleVise(0, numerote, null, true)).toBe('nº9'); // bascule des numéros allumée : celui de la carte
+    expect(designationModuleVise(0, numerote, null, false)).toBe('nº1'); // éteinte : jamais un numéro que l'écran ne montre pas
+    expect(designationModuleVise(3, undefined, null, true)).toBe('nº4');
+  });
+  it('ACAL1296 (b) — le verdict nomme la vraie source du seuil, comme la proposition', () => {
+    expect(phraseVerdictOmbrage(0.9, 2, null, null, 'dossier')).toContain('2 modules sous le seuil de ce dossier');
+    expect(phraseVerdictOmbrage(0.9, 2, null, null, 'societe')).toContain('2 modules sous le seuil de votre société');
+    expect(phraseVerdictOmbrage(0.9, 2, null)).toContain('sous le seuil de votre société');
   });
   it('seuil 0,6 : la proposition vise les modules de 0,4 et 0,5, avec le bouton et « sous 60 % »', () => {
     const p = proposeShadedRemoval([0.9, 0.4, 0.9, 0.5, 0.9], 0.72, 0.6);
