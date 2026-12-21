@@ -1840,7 +1840,7 @@ test('Lot 69 : au doigt, les champs Longueur / Largeur de l’étape Toit mesure
 
 test('ACAL1311 : à 390 px chaque ligne de Démarrage rapide (réglages) est une carte empilée, l’en-tête de colonnes est masqué', () => {
   const src = feuille('calepinage/56-coque-responsive.css')
-  const tel = src.slice(src.lastIndexOf('@media (max-width: 639px)'))
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)', src.indexOf('ACAL1311 (retour d')))
   const ligne = valeursFeuille(tel, '.cal-reglages .cal-dr-ligne')
   assert.equal(ligne.display, 'flex')
   assert.equal(ligne['flex-direction'], 'column')
@@ -1848,4 +1848,17 @@ test('ACAL1311 : à 390 px chaque ligne de Démarrage rapide (réglages) est une
   assert.equal(valeursFeuille(tel, '.cal-reglages .cal-dr-case')['min-height'], '44px')
   const ordres = ['nom', 'valeur', 'source', 'etat', 'case'].map((c) => valeursFeuille(tel, `.cal-reglages .cal-dr-${c}`).order)
   assert.deepEqual(ordres, ['1', '2', '3', '4', '5'])
+})
+
+test('Réglages › Systèmes de fixation : à 390 px chaque composant est une carte empilée, champs pleine largeur de 44 px', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = src.slice(src.lastIndexOf('@media (max-width: 639px)'))
+  const carte = valeursFeuille(tel, '.cal-fx-composants .cal-fx-composant.grid')
+  assert.equal(carte.display, 'flex')
+  assert.equal(carte['flex-direction'], 'column')
+  assert.equal(valeursFeuille(tel, '.cal-fx-composants')['min-width'], '0')
+  const champ = valeursFeuille(tel, '.cal-fx-composants .cal-fx-composant :is(input, select)')
+  assert.equal(champ.width, '100%')
+  assert.equal(champ['min-height'], '44px')
+  assert.equal(valeursFeuille(tel, '.cal-fx-composants .cal-fx-composant .cal-fx-vide').display, 'none')
 })

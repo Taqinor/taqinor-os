@@ -201,4 +201,12 @@ describe('ReglagesFixation (ACAL559)', () => {
       expect(bases).toContain(base)
     }
   })
+
+  it('chaque composant porte les classes de la carte empilée du téléphone (cal-fx-composant), le fieldset cal-fx-composants', async () => {
+    espions.liste.mockResolvedValue({ data: VIDE })
+    render(<ReglagesFixation />)
+    await screen.findByTestId('acal559-vide')
+    expect(screen.getByTestId('acal559-composants')).toHaveClass('cal-fx-composants')
+    expect(screen.getByTestId('acal559-composant-0')).toHaveClass('cal-fx-composant')
+  })
 })
