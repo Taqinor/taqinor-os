@@ -1018,41 +1018,62 @@ class GardeProductionNulleTest(SimpleTestCase):
         productible relit le matériel de la conception (``electrique.resoudre_materiel`` →
         ``equipements.materiel_de_la_conception`` → ``devis_retenu.conception_du_calepinage``). Sans version rangée
         du lead, cette porte mettait le premier calcul en file : la commande en lecture n'en met AUCUN (ni tâche, ni
-        marqueur de cache) et lit la version rangée sans péremption."""
+        marqueur de cache), que la conception rangée soit absente (« premier calcul ») ou PÉRIMÉE (filet ADEV140).
+
+        ``productible_pose_servi`` n'est PAS doublé : seuls la lecture de la ligne, le calcul lourd de la publication
+        (``electrique.resultat_calepinage``, dont le doublure appelle le VRAI ``resoudre_materiel``) et la ligne de
+        version sont remplacés ; ``conception_ou_calcul``, ``_perimee`` et ``receivers.mettre_en_file`` sont réels."""
         from authentication.models import Company
 
         from apps.calepinage.management.commands.lister_devis_deux_productions import lignes_du_devis
-        from apps.calepinage.services import equipements
+        from apps.calepinage.services import electrique
+        from apps.ventes import selectors_conception
 
-        calepinage = SimpleNamespace(pk=7, lead_id=42, company=Company(pk=1), company_id=1, appel_offre_id=None,
-                                     roof_layout=None, resultat={})
+        perimee_reelle, resoudre_reel = selectors_conception._perimee, electrique.resoudre_materiel
+        version = SimpleNamespace(pk=3, company_id=1, lead_id=42, calepinage_id=None, empreinte='ancienne')
 
-        def productible(*a, **k):
-            equipements.materiel_de_la_conception(calepinage)
-            return {'p50_kwh': 12000.0, 'complete': False, 'motif': 'x'}
+        def forme(version, suivi_des_devis=True, peremption=True):  # le seul champ lu ici : ``perimee`` (l. 137)
+            return {'etat': 'incomplet', 'valeurs': {},
+                    'perimee': perimee_reelle(version) if peremption else False}
+
+        def publication(calepinage, **options):
+            resoudre_reel(calepinage.company, {}, calepinage=calepinage)
+            return {'calepinage': calepinage.pk, 'simule': True, 'simulation_perimee': False,
+                    'production': {'total': {'kwc': 7.2, 'p50_kwh': 12000.0, 'complete': False}}}
 
         devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'brouillon', 'date_envoi': None,
                  'onduleur_du_moteur': None}
-        base = 'apps.calepinage.selectors_devis.'
-        with mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
-                mock.patch(base + 'conception_retenue_du_devis_id',
-                           return_value={'option': 'sans', 'production_annuelle_kwh': 10000.0}), \
-                mock.patch(base + 'productible_pose_servi', side_effect=productible), \
-                mock.patch(base + 'tolerance_kwc_calepinage', return_value=0.1), \
-                mock.patch(base + 'production_annoncee_du_devis', return_value={'servie': True, 'signe': False}), \
-                mock.patch(base + 'devis_lu_par_pk', return_value=None), \
-                mock.patch('apps.ventes.selectors_conception.conception_courante', return_value=None) as courante, \
-                mock.patch('apps.ventes.tasks.task_relancer_conception') as tache, \
-                mock.patch('django.core.cache.cache') as cache:
-            cache.add.return_value = True
-            lignes = lignes_du_devis(5, calepinage)
-        self.assertEqual([ligne['cas'] for ligne in lignes], ['A'])
-        courante.assert_called_once()
-        self.assertIs(courante.call_args.kwargs['peremption'], False)
-        tache.apply_async.assert_not_called()
-        tache.delay.assert_not_called()
-        cache.add.assert_not_called()
-        cache.set.assert_not_called()
+        base, conception = 'apps.calepinage.selectors_devis.', 'apps.ventes.selectors_conception.'
+        for cas, rangee in (('absente', None), ('perimee', version)):
+            calepinage = SimpleNamespace(pk=7, lead_id=42, company=Company(pk=1), company_id=1, devis_id=99,
+                                         appel_offre_id=None, roof_layout=None, resultat={})
+            versions = mock.Mock()
+            versions.return_value.filter.return_value.select_related.return_value.first.return_value = rangee
+            with self.subTest(conception=cas), \
+                    mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
+                    mock.patch(base + 'conception_retenue_du_devis_id',
+                               return_value={'option': 'sans', 'production_annuelle_kwh': 10000.0}), \
+                    mock.patch(base + '_calepinage_lisible_pour_devis', return_value=calepinage), \
+                    mock.patch(base + 'variante_portant_le_devis', return_value=None), \
+                    mock.patch(base + 'tolerance_kwc_calepinage', return_value=0.1), \
+                    mock.patch(base + 'production_annoncee_du_devis', return_value={'servie': True, 'signe': False}), \
+                    mock.patch(base + 'devis_lu_par_pk', return_value=None), \
+                    mock.patch.object(electrique, 'resultat_calepinage', side_effect=publication), \
+                    mock.patch('apps.stock.selectors.get_produit_scoped', return_value=None), \
+                    mock.patch(conception + '_versions', versions), \
+                    mock.patch(conception + '_forme', side_effect=forme), \
+                    mock.patch(conception + '_empreinte_des_entrees', return_value='nouvelle'), \
+                    mock.patch('apps.ventes.tasks.task_relancer_conception') as tache, \
+                    mock.patch('django.core.cache.cache') as cache:
+                cache.add.return_value = True
+                lignes = lignes_du_devis(5, calepinage)
+                self.assertEqual([ligne['cas'] for ligne in lignes], ['A'])
+                self.assertEqual(float(lignes[0]['valeur_future_kwh']), 12000.0)
+                versions.assert_called()  # la conception a bien été lue par le productible
+                tache.apply_async.assert_not_called()
+                tache.delay.assert_not_called()
+                cache.add.assert_not_called()
+                cache.set.assert_not_called()
 
 
 class TablesOmbragePerimeesVarianteTest(SimpleTestCase):
