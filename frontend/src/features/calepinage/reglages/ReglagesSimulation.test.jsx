@@ -1024,7 +1024,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     it('ACAL1826 — la valeur servie au style v2 : texte inchangé, pastille dorée sur une publication, aucune sur une valeur SUPPOSÉE', async () => {
       const publiee = { ...PROFIL.valeurs[0], cle: 'b0_iam', valeur: 0.05, unite: '' }
       const supposee = { ...PROFIL.valeurs[0], cle: 'salissure_mensuelle_pct', valeur: 3, unite: '%',
-        reference: 'Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur' }
+        reference: 'Profil de départ — valeur de départ supposée, acceptée par le fondateur' }
       mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [publiee, supposee] } })
       servirReglages({})
       await rendrePage()
@@ -1041,7 +1041,7 @@ describe('ACAL405 — Démarrage rapide', () => {
     // une marge à droite, le libellé peut passer à la ligne, le lien garde sa taille et son écart (rendu réel non vu).
     it('R58 obs.5 — la source d’une valeur SUPPOSÉE : « ouvrir » a sa place, à l’écart de la colonne État', async () => {
       const supposee = { ...PROFIL.valeurs[0], cle: 'salissure_mensuelle_pct', valeur: 3, unite: '%',
-        reference: 'Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur' }
+        reference: 'Profil de départ — valeur de départ supposée, acceptée par le fondateur' }
       mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [supposee] } })
       servirReglages({})
       await rendrePage()
@@ -1055,7 +1055,7 @@ describe('ACAL405 — Démarrage rapide', () => {
       expect(groupe.firstElementChild.className).toMatch(/(^| )min-w-0( |$)/)
       // Lot 40 (ACAL1311) — libellé court sur une ligne (maquette v2 « PVsyst ouvrir ») ; la référence entière reste citée.
       expect(groupe.firstElementChild).toHaveTextContent(/^Valeur supposée$/)
-      expect(within(ligne).getByTestId('acal405-citation-salissure_mensuelle_pct')).toHaveTextContent('valeur de départ SUPPOSÉE')
+      expect(within(ligne).getByTestId('acal405-citation-salissure_mensuelle_pct')).toHaveTextContent('valeur de départ supposée')
       expect(lien.className).toMatch(/(^| )flex-none( |$)/)
       // La cellule Source n'est pas la dernière : la colonne État la suit, dans sa propre cellule.
       expect(cellule.nextElementSibling).toBe(within(ligne).getByTestId('acal405-etat-salissure_mensuelle_pct'))

@@ -208,7 +208,7 @@ MENTION_RESERVE_APPAREILS = (
 DEFINITION_AUTONOMIE = (
     "Taux d'autonomie = 1 − énergie importée du réseau ÷ consommation. "
     'Heures sans import = les pas où le réseau n’a rien fourni. Les deux se '
-    'comptent APRÈS le dispatch de la batterie.')
+    'comptent après le dispatch de la batterie.')
 
 #: Tolérance d'arithmétique flottante — jamais un seuil métier.
 _EPSILON = 1e-9

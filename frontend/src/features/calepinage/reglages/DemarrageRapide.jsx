@@ -48,7 +48,7 @@ const OMBRE = 'bg-[var(--cal-surface)] shadow-[var(--cal-ombre-posee)]'
 
 /** ACAL1826 — la valeur SERVIE (`valeurLisible`, texte inchangé) au style v2 : chiffre Archivo 18/700, unité plus
     petite, puis la pastille dorée de 7 px « valeur publiée, non mesurée » (nommée par la pilule de légende de la page) —
-    seulement si la référence SERVIE est une publication : une « valeur de départ SUPPOSÉE » n'en porte pas. */
+    seulement si la référence SERVIE est une publication : une « valeur de départ supposée » n'en porte pas. */
 function ValeurPubliee({ texte, publiee }) {
   const coupe = /^(.*\d.*?)\s+(\D+)$/.exec(texte)
   return (

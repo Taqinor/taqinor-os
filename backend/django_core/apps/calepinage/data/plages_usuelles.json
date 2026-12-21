@@ -1,5 +1,5 @@
 {
-  "pourquoi": "ACAL701 — bandes de pertes « usuelles » par étape, recopiées d'une page PUBLIÉE relue (url, date). Une étape sans bande sourcée reste ABSENTE de « bandes » et figure dans « sans_bande » avec son motif (D-CALX 7 : zéro chiffre inventé). ACAL1625 — une bande retenue porte AUSSI « citation » : la phrase de la page, mot pour mot ; une bande sans url ni citation n'est pas lue.",
+  "pourquoi": "ACAL701 — bandes de pertes « usuelles » par étape, recopiées d'une page publiée relue (url, date). Une étape sans bande sourcée reste absente de « bandes » et figure dans « sans_bande » avec son motif (D-CALX 7 : zéro chiffre inventé). ACAL1625 — une bande retenue porte aussi « citation » : la phrase de la page, mot pour mot ; une bande sans url ni citation n'est pas lue.",
   "bandes": [
     {
       "etape": "lid",
@@ -10,7 +10,7 @@
       "source": "texte",
       "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/lid-loss.html",
       "date_lecture": "2026-11-26",
-      "citation": "LID loss is related to wafer manufacturing quality and typically ranges from 1% to 3% (or more).",
+      "citation": "Page PVsyst « LID loss » : la perte LID est liée à la qualité de fabrication des plaquettes et se situe typiquement entre 1 % et 3 % (ou plus).",
       "note": "Bande « usuelle » de la page ; « (or more) » : au-delà de 3 % la perte est dite inhabituelle, jamais refusée. Revue lot 6 : selon la même page (relue pour etapes/lid.py::REFERENCE), le LID ne concerne que le cristallin dopé bore de type p, les technologies de type n n'étant pas affectées — la bande ne juge donc QUE la ligne « perc » de la table société ; une autre technologie (TOPCon, HJT, inconnue) n'est pas jugée.",
       "applicable_si": {
         "entree": "ligne_retenue",
@@ -145,7 +145,7 @@
     {
       "etape": "salissure",
       "motif": "Aucune fourchette habituelle n'est affichée : la page publiée relue ne donne que des plafonds isolés (moins de 1 %, moins de 2 %), calculés sur l'ensoleillement et non sur l'énergie reçue par l'étape et une autre page n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.",
-      "recherche": "La page PVsyst de la salissure n'imprime que des majorants isolés (« less than 1% », « less than 2% ») et la traite comme une perte d'IRRADIANCE, pas comme une bande (minimum ; maximum) de l'énergie qui entre dans l'étape. Aucune page publiée relue n'imprime une bande (minimum ; maximum) de cette perte définie comme part de l'énergie qui entre dans l'étape : PVsyst (page des pertes) ne publie aucune valeur chiffrée ; la page HelioScope « Typical Loss Factors » refuse les lecteurs automatiques (HTTP 403, non contournée). Aucune bande n'est recopiée de mémoire.",
+      "recherche": "La page PVsyst de la salissure n'imprime que des majorants isolés (« less than 1% », « less than 2% ») et la traite comme une perte d'irradiance, pas comme une bande (minimum ; maximum) de l'énergie qui entre dans l'étape. Aucune page publiée relue n'imprime une bande (minimum ; maximum) de cette perte définie comme part de l'énergie qui entre dans l'étape : PVsyst (page des pertes) ne publie aucune valeur chiffrée ; la page HelioScope « Typical Loss Factors » refuse les lecteurs automatiques (HTTP 403, non contournée). Aucune bande n'est recopiée de mémoire.",
       "pages_lues": [
         {
           "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/soiling-loss.html",

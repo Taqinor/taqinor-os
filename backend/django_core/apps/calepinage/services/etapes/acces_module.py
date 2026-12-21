@@ -285,7 +285,7 @@ def appliquer(serie, contexte):
         'methode': dict(methode),
         'resolution': resolution,
         'application': 'facteur constant par heure, moyenne des modules '
-                       'CALCULÉS',
+                       'calculés',
         'composantes_touchees': 'gb_i_w_m2 seule (le diffus et le réfléchi '
                                 'ne sont pas masqués)',
     }

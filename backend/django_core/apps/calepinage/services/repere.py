@@ -83,7 +83,7 @@ CHEMINS_TRANSLATES = {
 
 #: Couples / points du schéma qui NE SONT PAS des coordonnées du bâtiment.
 COORDONNEES_EXEMPTEES = {
-    'repereAcquitte': "le repère du LEAD acquitté — pas une géométrie du "
+    'repereAcquitte': "le repère du lead acquitté — pas une géométrie du "
                       "bâtiment ; il ne suit pas le document",
     'underlay.calage.pointsImage': "pixels de l'image du plan importé, pas "
                                    "des degrés",
