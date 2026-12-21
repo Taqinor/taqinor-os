@@ -56,6 +56,15 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+// fid-tel-2 (D-CHL5-19) — le nom de l'arrêt mène à « Sur le toit » ; la fiche
+// complète de l'arrêt en cours s'ouvre par « Photo rapide », dans le pli.
+async function ouvrirFiche(user) {
+  const pli = await screen.findByRole('button', { name: 'Carte et liste du jour' })
+  // Une feuille Radix démontée ouverte (test précédent) laisse le corps inerte.
+  document.body.style.pointerEvents = ''
+  await user.click(pli)
+  await user.click(screen.getByRole('button', { name: 'Photo rapide' }))
+}
 describe('raisonRefusStatut — ACHT61', () => {
   it('lit la forme réelle {statut: [raisons]}', () => {
     expect(raisonRefusStatut({ response: { data: CORPS_REEL } })).toBe(RAISON)
@@ -72,7 +81,7 @@ describe('MaJourneePage — ACHT61 raison exacte, un seul toast', () => {
   it('le changement manuel affiche la raison sous le Select sans toast doublé', async () => {
     const user = userEvent.setup()
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
-    await user.click(await screen.findByText('Client Sept'))
+    await ouvrirFiche(user)
     await user.selectOptions(await screen.findByLabelText("Statut de l'intervention"), 'prete')
 
     const indice = await screen.findByTestId('mj-indice-statut')

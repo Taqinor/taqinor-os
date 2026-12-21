@@ -58,6 +58,7 @@ import {
   ToolReturnPanel, SafetyPanel, FichePanel, CompteRenduButton, CodePanel,
 } from '../../features/installations/InterventionCapturePanels'
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
+import ChantierChecklist from '../installations/ChantierChecklist'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import BarreJournee from '../../features/installations/terrain/BarreJournee'
 import useEstTelephone from '../../hooks/useEstTelephone'
@@ -241,7 +242,7 @@ function libelleJour(j) {
   return j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null
 }
 
-function ChantierEnCours({ stop, onOpen, onLigne }) {
+function ChantierEnCours({ stop, onToit, onLigne }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
   const tel = telHref(stop.contact_site_telephone)
   const maps = stop.itineraire_url || mapsHref(stop)
@@ -259,7 +260,7 @@ function ChantierEnCours({ stop, onOpen, onLigne }) {
   const val = (n, unite, ton) => ({ n, unite, ton })
   const lignes = [
     { Icon: Camera, label: 'Photos du jour', tab: 'photos', valeur: bilan?.photos == null ? null : val(bilan.photos, bilan.photos > 1 ? 'prises' : 'prise') },
-    { Icon: ListChecks, label: 'Check-list', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
+    { Icon: ListChecks, label: 'Check-list', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
     { Icon: ScanBarcode, label: 'Numéros de série', tab: 'serials', valeur: !series ? null : series.total != null ? val(series.faits, `sur ${series.total}`) : val(series.faits, series.faits > 1 ? 'saisis' : 'saisi') },
   ]
   return (
@@ -273,7 +274,9 @@ function ChantierEnCours({ stop, onOpen, onLigne }) {
           {PRIORITE_BADGE[stop.priorite] && (
             <Badge tone={PRIORITE_BADGE[stop.priorite].tone}>{PRIORITE_BADGE[stop.priorite].label}</Badge>)}
         </div>
-        <h2 className="ch-journee__nom"><button type="button" onClick={() => onOpen(stop, 'prep')}>{nom}</button></h2>
+        {/* fid-tel-2 (D-CHL5-19) — le nom mène à « Sur le toit » de CET arrêt,
+            jamais à la feuille du bureau. */}
+        <h2 className="ch-journee__nom"><button type="button" onClick={() => onToit(stop)}>{nom}</button></h2>
         <p className="ch-journee__lieu">{[stop.site_ville, stop.type_intervention && [typeLabel(stop.type_intervention).toLowerCase(), libelleJour(stop.jour_chantier)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
         <div className="ch-journee__ck">
           <span>{ckJour ? 'Check-list du jour' : 'Check-list du chantier'}</span>
@@ -324,6 +327,15 @@ function ChantierEnCours({ stop, onOpen, onLigne }) {
   )
 }
 
+// fid-tel-2 — maquette « 60 panneaux, 4 rails » : un RÉSUMÉ d'une ligne (les
+// deux premières lignes servies, puis « et N autres ») ; la liste entière est
+// derrière « Voir la liste ».
+function resumeCharge(charge) {
+  const tete = charge.slice(0, 2).map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')
+  const reste = charge.length - 2
+  return reste > 0 ? `${tete} et ${pluriel(reste, 'autre')}` : tete
+}
+
 // `demain` : undefined = inconnu (cache, clé non servie), null = rien demain ;
 // `a_charger` null = aucune préparation (jamais lu comme « rien à charger »).
 function Ensuite({ demain }) {
@@ -348,7 +360,7 @@ function Ensuite({ demain }) {
               <span className="ch-journee__petit">À charger demain matin</span>
               <span className="ch-journee__charge" data-vide={charge == null || undefined}>
                 {charge == null ? A_RENSEIGNER : charge.length === 0 ? 'Tout est chargé'
-                  : charge.map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')}
+                  : resumeCharge(charge)}
               </span>
             </span>
             {/* ACHT1342 — « Voir la liste » : l'écran Matériel (liste à charger), route
@@ -595,18 +607,17 @@ export default function MaJourneePage() {
   // qu'« Itinéraire » utilise) : même point, plus de « Aucun arrêt géolocalisé ».
   const arretsCarte = useMemo(() => rows.map((r) => (r.gps_lat == null && r.site_lat != null
     ? { ...r, gps_lat: r.site_lat, gps_lng: r.site_lng } : r)), [rows])
-  // fix-tel S2 — chaque geste fait ce que dit son libellé, SUR cet écran :
-  // « Photos du jour » → l'écran photo du chantier (« Sur le toit ») ;
-  // « Numéros de série » → le panneau des séries en feuille basse (mêmes
-  // opérations hors ligne que l'ancien volet) ; « Il me manque du matériel »
-  // → une feuille basse sans aucun prix, chantier et intervention pré-remplis.
-  const [voletSeries, setVoletSeries] = useState(null)
+  // fix-tel S2 / fid-tel-2 — chaque geste fait ce que dit son libellé, SUR
+  // cet écran, en feuille basse : « Photos du jour » → les photos du chantier
+  // (prises et à prendre) ; « Check-list » → la check-list du chantier,
+  // cochable (mêmes opérations hors ligne) ; « Numéros de série » → la saisie
+  // des séries ; « Il me manque du matériel » → une feuille sans aucun prix.
+  const [volet, setVolet] = useState(null) // { stop, tab }
+  const voletSeries = volet?.tab === 'serials' ? volet.stop : null
   const [manqueInfo, setManqueInfo] = useState(null)
   const [manque, setManque] = useState(null)
-  const ouvrirLigne = (stop, tab) => {
-    if (tab === 'photos') navigate(`/ma-journee/sur-le-toit/${stop.id}`)
-    else setVoletSeries(stop)
-  }
+  const ouvrirLigne = (stop, tab) => setVolet({ stop, tab })
+  const versLeToit = (stop) => navigate(`/ma-journee/sur-le-toit/${stop.id}`)
   const demanderMateriel = (stop) => {
     if (!stop.installation) {
       setManqueInfo("Cette intervention n'est rattachée à aucun chantier : la demande de matériel se fait depuis un chantier. Prévenez votre responsable.")
@@ -648,17 +659,7 @@ export default function MaJourneePage() {
           la donnée plutôt que de la faire passer pour fraîche. */}
       <DonneesHorsLigneBanner cachedAt={cachedAt} />
 
-      {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
-          COURS (en route / sur site) : démarre seul ; fondateur 27/10/2026 —
-          puce discrète « ● Suivi actif » (l'accord est demandé en pleine page
-          ci-dessus). Rien hors session. */}
-      {/* ACHT1342 — la puce reste visible (figé 14 : aucun suivi caché), à 13 px. */}
-      {sessionGps && (
-        <div className="ch-journee__gps">
-          <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} />
-        </div>)}
-
-      {courant && <ChantierEnCours stop={courant} onOpen={openInterv} onLigne={ouvrirLigne} />}
+      {courant && <ChantierEnCours stop={courant} onToit={versLeToit} onLigne={ouvrirLigne} />}
       {!loading && <Ensuite demain={demain} />}
       {courant && (
         <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
@@ -666,6 +667,16 @@ export default function MaJourneePage() {
         </button>
       )}
       {courant && manqueInfo && <p role="status" className="ch-journee__info">{manqueInfo}</p>}
+      {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
+          COURS (en route / sur site) : démarre seul ; fondateur 27/10/2026 —
+          puce discrète « ● Suivi actif » (l'accord est demandé en pleine page
+          ci-dessus). Rien hors session. ACHT1342 — la puce reste visible
+          (figé 14 : aucun suivi caché), à 13 px ; fid-tel-2 — sous les gestes
+          du chantier : elle ne décale plus la carte « Maintenant ». */}
+      {sessionGps && (
+        <div className="ch-journee__gps">
+          <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} />
+        </div>)}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)
           passe dans « Plus » de la barre du bas : le geste reste joignable. */}
       {courant && !telephone && (
@@ -680,10 +691,28 @@ export default function MaJourneePage() {
           manque.date_prevue && `du ${jourLong(manque.date_prevue)}`].filter(Boolean).join(' ') : null} />
       <VoletSurPlace titre="Numéros de série" ouvert={!!voletSeries}
         description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau."
-        onFermer={() => setVoletSeries(null)}>
+        onFermer={() => setVolet(null)}>
         {voletSeries && (
           <div className="ch-journee__series">
             <SerialsPanel intervention={voletSeries} onChanged={load} />
+          </div>)}
+      </VoletSurPlace>
+      <VoletSurPlace titre="Photos du jour" ouvert={volet?.tab === 'photos'}
+        description="Les photos du chantier : touchez un emplacement pour prendre la photo."
+        onFermer={() => setVolet(null)}>
+        {volet?.tab === 'photos' && (
+          <div className="ch-journee__series">
+            <PhotosPanel intervention={volet.stop} onChanged={load} />
+          </div>)}
+      </VoletSurPlace>
+      <VoletSurPlace titre="Check-list" ouvert={volet?.tab === 'checklist'}
+        description="Cochez chaque point fait : c'est gardé sur le téléphone, même sans réseau."
+        onFermer={() => setVolet(null)}>
+        {volet?.tab === 'checklist' && (
+          <div className="ch-journee__series">
+            {volet.stop.installation
+              ? <ChantierChecklist installationId={volet.stop.installation} onChanged={load} />
+              : <p role="status">Cette intervention n'est rattachée à aucun chantier : pas de check-list à cocher.</p>}
           </div>)}
       </VoletSurPlace>
 

@@ -133,7 +133,10 @@
   flex: none; min-height: 44px; display: flex; align-items: center; padding: 0 10px; border-radius: 10px;
   font-size: 14px; font-weight: 600; color: var(--ch-or-texte); text-decoration: none;
 }
-.chantiers-v2 .ch-journee__charge { display: block; font-size: 15px; font-weight: 600; }
+/* fid-tel-2 — le résumé tient sur UNE ligne (maquette « 60 panneaux, 4 rails »). */
+.chantiers-v2 .ch-journee__charge {
+  display: block; overflow: hidden; font-size: 15px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis;
+}
 
 /* « Il me manque du matériel » — bouton secondaire, jamais or. */
 .chantiers-v2 .ch-journee__manque {
