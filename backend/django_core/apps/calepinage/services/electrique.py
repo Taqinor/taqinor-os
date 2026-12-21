@@ -1342,7 +1342,6 @@ def _fiches_modules_du_document(company, document, materiel):
     return fiches
 
 
-@_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
 def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=None):
     """``(donnees, document, materiel, sans_fiche)`` : ce que la conception ET l'empreinte de
     simulation lisent du dossier — l'entrée enregistrée, le document, le matériel résolu par
@@ -1384,6 +1383,7 @@ def empreinte_simulation_du_jour(calepinage):
                                 materiel=materiel, reglages=parametres_societe(calepinage))
 
 
+@_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
 def conception_du_calepinage(calepinage, *, entree=None, layout=None,
                              materiel=None, reglages=None):
     """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.
