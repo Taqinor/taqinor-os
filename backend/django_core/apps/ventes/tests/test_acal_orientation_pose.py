@@ -302,6 +302,29 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         self.assertGreater(pan['nb_panneaux'], 0)
         self.assertEqual(_flottant(pan['inclinaison_deg'], 0.0), 20.0)
 
+    def test_zone_plate_vide_et_modules_au_sol_rien_n_est_suppose(self):
+        """Lot 69 — la zone plate VIDE créée à l'enregistrement, tous les modules sur un champ au sol :
+        aucune inclinaison supposée, la phrase « Toit plat sans tables » n'est pas servie. Le même toit
+        plat portant des modules (zone comptée, ou ``result`` racine d'un toit d'avant) reste supposé."""
+        from apps.ventes.domain.geometrie import CLE_INCLINAISON_SUPPOSEE, lire_layout
+
+        sol = {'id': 's1', 'kind': 'sol', 'label': 'Parking', 'moduleWc': 600, 'tiltDeg': 25,
+               'rowAzimuthDeg': 180, 'engine': {'modules': 8}}
+        au_sol = dict(_toit_plat_vide(), poseSurfaces=[sol])
+        cfg = extract_roof_config(au_sol, toit_plat_corrige=True)
+        self.assertNotIn('suppositions', cfg)
+        self.assertNotIn(CLE_INCLINAISON_SUPPOSEE, cfg['pans'][0])
+        self.assertIsNone(cfg['inclinaison_deg'])
+        self.assertNotIn('suppositions', lire_layout(au_sol, toit_plat_corrige=True).toiture)
+        # Un champ au sol sans module ne retire rien au toit vide (lecture d'avant).
+        sol_vide = dict(_toit_plat_vide(), poseSurfaces=[dict(sol, engine={'modules': 0})])
+        self.assertEqual(extract_roof_config(sol_vide, toit_plat_corrige=True)['inclinaison_deg'], 20)
+        # Le toit plat AVEC modules, à côté du même champ au sol : 20° supposés et dits, comme avant.
+        for avec_modules in (dict(self._plat_avec_compte(), poseSurfaces=[sol]),
+                             dict(_toit_plat_vide(), result={'panels': 10, 'kwc': 5.5}, poseSurfaces=[sol])):
+            cfg = extract_roof_config(avec_modules, toit_plat_corrige=True)
+            self.assertEqual((cfg['inclinaison_deg'], len(cfg['suppositions'])), (20, 1))
+
 
 class ZonesEtudeDuDevisTest(TestCase):
     def setUp(self):
