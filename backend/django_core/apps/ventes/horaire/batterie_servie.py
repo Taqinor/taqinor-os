@@ -216,6 +216,40 @@ def _taux_avec(bloc):
     bloc['couverture_avec'] = round(_taux(bloc['autoconsomme_avec_kwh'], bloc['consommation_kwh']), 4)
 
 
+def devis_lit_le_calepinage(devis):
+    """R1 (lot 69) — l'étude rangée du devis porte-t-elle le bilan du calepinage ?"""
+    params = devis.etude_params if isinstance(getattr(devis, 'etude_params', None), dict) else {}
+    return isinstance(_dict(params.get('etude_horaire')).get(CLE_BLOC), dict)
+
+
+def taux_au_compteur(cumul, rendement=None):
+    """R1 (lot 69, D-ACAL-311) — le taux d'autoconsommation « avec » d'un cumul du MOTEUR du
+    devis (taille comparée, autre profil), recalculé sur la définition du calepinage :
+    autoconsommé ÷ production livrée au compteur (autoconsommé + injecté).
+
+    Au régime établi du moteur (``simuler_batterie_jour``), la batterie rend ``η × charge`` :
+    les pertes valent ``restitué × (1 − η) / η`` avec ``restitué = avec − sans``, d'où
+    ``livrée = production − pertes``. Rien d'autre ne bouge (production affichée, couverture,
+    économies : D-ACAL-310). Un cumul déjà au compteur (bloc aligné) ou incomplet est rendu
+    tel quel ; le cumul d'entrée n'est jamais modifié."""
+    if not isinstance(cumul, dict) or cumul.get(CLE_PRODUCTION_LIVREE):
+        return cumul
+    try:
+        production = float(cumul['production_kwh'])
+        restitue = max(0.0, float(cumul['autoconsomme_avec_kwh']) - float(cumul['autoconsomme_sans_kwh']))
+    except (KeyError, TypeError, ValueError):
+        return cumul
+    if not (isinstance(rendement, (int, float)) and 0 < rendement <= 1):
+        from apps.ventes.quote_engine.pricing import BATTERY_ROUNDTRIP
+        rendement = BATTERY_ROUNDTRIP
+    livree = production - restitue * (1 - rendement) / rendement
+    if livree <= 0:
+        return cumul
+    sortie = dict(cumul, **{CLE_PRODUCTION_LIVREE: round(livree, 2)})
+    sortie['taux_autoconso_avec'] = round(_taux(float(cumul['autoconsomme_avec_kwh']), livree), 4)
+    return sortie
+
+
 def aligner_bloc(bloc, bilan, *, tranches, charges_fixes_mad):
     """``(bloc aligné | None, motif)`` — PUR (le barème est une fonction pure). Chaque mois
     de l'option « avec » prend l'autoconsommation du calepinage telle quelle ; le bloc

@@ -2202,6 +2202,40 @@ class BatterieCalculUniqueTest(SimpleTestCase):
                 self.assertEqual(aligne['annuel']['economie_sans_mad'], bloc['annuel']['economie_sans_mad'])
                 self.assertEqual(aligne['annuel']['autoconsomme_sans_kwh'], bloc['annuel']['autoconsomme_sans_kwh'])
 
+    def test_r1_lot69_une_seule_definition_du_taux_autoconsommation(self):
+        """R1 (lot 69) — sur les trois cas : la carte du devis (bloc aligné) divise par la
+        production livrée du calepinage, les tailles comparées et les autres profils (moteur)
+        par la production livrée du moteur — autoconsommé ÷ (autoconsommé + injecté), la
+        même formule. Économies, couverture et production restent ceux du moteur."""
+        from apps.ventes.horaire.batterie_servie import aligner_bloc, taux_au_compteur
+        r = self.RENDEMENT
+        for nom in self.CAS:
+            with self.subTest(cas=nom):
+                bloc, servi, _ = self._cas(nom)
+                prods, consos, directs, capacite = self.CAS[nom]
+                auto = injecte = 0.0
+                for j, prod, conso, direct in zip(self.JOURS, prods, consos, directs):
+                    sans = min(direct * 1.1, conso)
+                    avec = min(conso, sans + min((prod - sans) * r, capacite * j))
+                    auto, injecte = auto + avec, injecte + (prod - sans) - (avec - sans) / r
+                annuel = bloc['annuel']
+                intact = repr(annuel)
+                compare = taux_au_compteur(annuel, r)
+                self.assertEqual(repr(annuel), intact)
+                self.assertAlmostEqual(compare['taux_autoconso_avec'], auto / (auto + injecte), places=3)
+                self.assertGreater(compare['taux_autoconso_avec'], annuel['taux_autoconso_avec'])
+                for cle in ('production_kwh', 'couverture_avec', 'taux_autoconso_sans',
+                            'economie_avec_mad', 'economie_sans_mad'):
+                    self.assertEqual(compare[cle], annuel[cle])
+                bilan, _ = self._bilan(servi, bloc)
+                aligne, _ = aligner_bloc(bloc, bilan, tranches=None, charges_fixes_mad=None)
+                par_mois = servi['autoconsommation']['par_mois']
+                a = sum(m['autoconsomme_kwh'] for m in par_mois)
+                self.assertAlmostEqual(aligne['annuel']['taux_autoconso_avec'],
+                                       a / (a + sum(m['export_reseau_kwh'] for m in par_mois)), places=3)
+                # Déjà au compteur : rendu tel quel (le profil réel n'est jamais recalculé).
+                self.assertIs(taux_au_compteur(aligne['annuel'], r), aligne['annuel'])
+
     def test_un_bilan_impossible_ou_different_est_refuse_avec_son_motif(self):
         import copy
 
