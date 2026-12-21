@@ -32,8 +32,9 @@ from django.core.management import call_command
 from django.db import connection
 from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils.timezone import localtime
 
-from apps.calepinage.models import Calepinage
+from apps.calepinage.models import Calepinage, CalepinageVariante
 from apps.calepinage.services.electrique import (
     BLOCS_SIMULATION, CLE_SIMULATION, resultat_calepinage,
 )
@@ -211,6 +212,10 @@ class EcartDevisTest(BaseApiCalepinage):
         perime['zones'][0]['geometry'].update(
             panels=[{'u': i, 'v': 0} for i in range(12)], solarAccess={'values': [0.9, 0.8]})
         touche, sain = self._calepinage(layout=perime), self._calepinage(devis=False)
+        # Lot 69 (arrêt) — la variante retenue est lue aussi ; une simple option sans devis ne l'est pas.
+        retenue = CalepinageVariante.objects.create(company=self.company, calepinage=sain, nom='B',
+                                                    roof_layout=perime, retenue=True)
+        CalepinageVariante.objects.create(company=self.company, calepinage=sain, nom='C', roof_layout=perime)
         sortie = io.StringIO()
         servi = (lambda calepinage, variante=None: resultat_calepinage(calepinage, materiel=MATERIEL))
         with mock.patch('apps.calepinage.selectors.resultat_servi', side_effect=servi), \
@@ -220,14 +225,20 @@ class EcartDevisTest(BaseApiCalepinage):
                      if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')]
         self.assertEqual(ecritures, [])
         *lignes, total = list(csv.DictReader(io.StringIO(sortie.getvalue())))
-        self.assertEqual([ligne['calepinage'] for ligne in lignes], [str(touche.pk)])
-        self.assertNotIn(str(sain.pk), [ligne['calepinage'] for ligne in lignes])
-        ligne = lignes[0]
+        self.assertEqual([(ligne['calepinage'], ligne['variante']) for ligne in lignes],
+                         [(str(touche.pk), ''), (str(sain.pk), str(retenue.pk))])  # ordre des pk
+        ligne = next(ligne for ligne in lignes if not ligne['variante'])
+        self.assertEqual(ligne['societe'], str(self.company.pk))
         self.assertEqual(ligne['pans_touches'], 'PAN-A : 2 valeur(s) / 12 panneau(x)')
         self.assertIn(ligne['simulation'], ('à jour', 'périmée'))
         self.assertTrue(ligne['devis'].startswith('%s DEV-202610-0648 envoye' % self.devis.pk))
-        self.assertEqual((total['calepinage'], total['pans_touches'], total['devis']),
-                         ('total', 'calepinages touchés : 1',
+        self.devis.refresh_from_db()
+        self.assertIn('modifié le %s' % localtime(self.devis.updated_at).date().isoformat(), ligne['devis'])
+        de_variante = next(ligne for ligne in lignes if ligne['variante'])
+        self.assertEqual((de_variante['pans_touches'], de_variante['devis']),
+                         ('PAN-A : 2 valeur(s) / 12 panneau(x)', ''))
+        self.assertEqual((total['calepinage'], total['pans_touches'], total['variante'], total['devis']),
+                         ('total', 'calepinages touchés : 1', 'variantes touchées : 1',
                           'liés à un devis envoyé : 1 ; liés à un devis accepté : 0'))
         self.assertNotIn(self.client_a.nom, sortie.getvalue())
         touche.refresh_from_db()
@@ -976,3 +987,50 @@ class GardeProductionNulleTest(SimpleTestCase):
         self.assertEqual(float(lignes[0]['valeur_actuelle_kwh']), 10000.0)
         self.assertEqual(float(lignes[0]['valeur_future_kwh']), 12000.0)
         self.assertEqual(len(appels), 2)
+
+
+class TablesOmbragePerimeesVarianteTest(SimpleTestCase):
+    """Lot 69 (arrêt) — ``lister_tables_ombrage_perimees`` : la ligne d'une variante et les totaux, sans base."""
+
+    PERIME = {'zones': [{'id': 'PAN-A', 'label': 'PAN-A', 'geometry': {
+        'panels': [{'u': i, 'v': 0} for i in range(12)], 'solarAccess': {'values': [0.9, 0.8]}}}]}
+
+    def _variante(self, layout, resultat=None):
+        return SimpleNamespace(pk=7, calepinage_id=3, company_id=2, devis_id=None, roof_layout=layout,
+                               resultat=resultat)
+
+    def test_variante_perimee_listee_sans_verdict_invente(self):
+        from apps.calepinage.management.commands.lister_tables_ombrage_perimees import ligne_de_variante
+        from apps.calepinage.services.devis_retenu import _EN_LISTE
+        from apps.calepinage.services.electrique import CLE_SIMULATION
+
+        vu = []
+        with mock.patch('apps.calepinage.management.commands.lister_tables_ombrage_perimees._ligne',
+                        side_effect=lambda *a, **k: vu.append(_EN_LISTE.get()) or {}):
+            ligne_de_variante(self._variante(self.PERIME))
+        self.assertEqual(vu, [True])  # lue sous lecture_de_liste : aucune relance mise en file
+        ligne = ligne_de_variante(self._variante(self.PERIME, {CLE_SIMULATION: {'hash_entree': 'h'}}))
+        self.assertEqual((ligne['societe'], ligne['calepinage'], ligne['variante']), (2, 3, 7))
+        self.assertEqual(ligne['pans_touches'], 'PAN-A : 2 valeur(s) / 12 panneau(x)')
+        self.assertEqual(ligne['simulation'], 'rangée (fraîcheur non évaluée pour une variante)')
+        self.assertEqual(ligne['devis'], '')
+        a_jour = copy.deepcopy(self.PERIME)
+        a_jour['zones'][0]['geometry']['solarAccess']['values'] = [0.9] * 12
+        self.assertIsNone(ligne_de_variante(self._variante(a_jour)))
+
+    def test_cellule_des_devis_et_totaux(self):
+        from apps.calepinage.management.commands.lister_tables_ombrage_perimees import (
+            cellule_des_devis, ligne_totaux,
+        )
+
+        self.assertEqual(cellule_des_devis([(5, 'DEV-1', 'envoye', '2026-10-02', '2026-10-01'),
+                                            (6, '', '', '', '')]),
+                         '5 DEV-1 envoye 2026-10-02 modifié le 2026-10-01 ; '
+                         '6 sans référence sans statut non envoyé modifié le inconnu')
+        total = ligne_totaux([{'pans_touches': 'x', 'variante': '', '_statuts': [('accepte', '')]},
+                              {'pans_touches': 'x', 'variante': 7, '_statuts': []},
+                              {'calepinage': 9, 'simulation': 'non lu : x'}])
+        self.assertEqual((total['pans_touches'], total['variante'], total['devis']),
+                         ('calepinages touchés : 1', 'variantes touchées : 1',
+                          'liés à un devis envoyé : 1 ; liés à un devis accepté : 1'))
+        self.assertIn('non lus : 1', total['simulation'])
