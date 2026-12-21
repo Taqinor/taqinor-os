@@ -175,11 +175,23 @@ function lireModule() {
 
 /** L'avis d'ombrage du constructeur (`shadingUi.ts`) : seulement quand il propose de retirer des modules. */
 /* ACAL1296 (a) — « Garder » vaut pour la SESSION : la mémoire survit au départ de l'étape et au réglage du seuil ; elle tient
-   par dossier et par ENSEMBLE de modules visés (signature) : l'alerte revient seulement quand cet ensemble change. */
+   par dossier et par ENSEMBLE de modules visés (signature) : l'alerte revient seulement quand cet ensemble change.
+   Lot 69 (garder-cle) — la signature est la CLÉ publiée par le script (`data-ombre-cle` : pan, modules posés, centres visés),
+   jamais les libellés (« nº3, nº5 » se répètent d'un pan à l'autre et après une re-pose repartie à nº1). Sans clé publiée,
+   aucune signature : « Garder » ne tient pas (mieux vaut redemander que taire des modules à l'ombre). Un dossier garde
+   chaque ensemble accepté (un par pan), pas seulement le dernier. */
 const ombresGardees = new Map()
-export const signatureOmbre = (ombre) => (ombre ? `${ombre.tous ? `tous:${ombre.tous}` : ombre.modules ?? `n:${ombre.n}`}` : '')
-export const ombreGardee = (calepinageId, ombre) => !!ombre && ombresGardees.get(calepinageId ?? '') === signatureOmbre(ombre)
-export const garderOmbre = (calepinageId, ombre) => { ombresGardees.set(calepinageId ?? '', signatureOmbre(ombre)) }
+export const signatureOmbre = (ombre) => (ombre?.cle ? `cle:${ombre.cle}` : null)
+export const ombreGardee = (calepinageId, ombre) => {
+  const signature = signatureOmbre(ombre)
+  return signature != null && !!ombresGardees.get(calepinageId ?? '')?.has(signature)
+}
+export const garderOmbre = (calepinageId, ombre) => {
+  const signature = signatureOmbre(ombre)
+  if (signature == null) return
+  const cle = calepinageId ?? ''
+  ombresGardees.set(cle, (ombresGardees.get(cle) ?? new Set()).add(signature))
+}
 export const oublierOmbresGardees = () => { ombresGardees.clear() }
 
 /** Lot 69 (ACAL1296 b) — la source du seuil d'accès solaire (`seuilEffectifAccesSolaire`), PUBLIÉE par le script
@@ -218,13 +230,14 @@ function lireOmbre() {
       n: Number(retirer[1]), origine, de, perte: null,
       // ACAL1296 (a) — l'ENSEMBLE des modules visés (`data-ombre-modules`) : « Garder » vaut tant qu'il ne change pas.
       ...(zone?.dataset?.ombreModules ? { modules: zone.dataset.ombreModules } : {}),
+      ...(zone?.dataset?.ombreCle ? { cle: zone.dataset.ombreCle } : {}), // Lot 69 (garder-cle) — la clé que « Garder » compare
       ...(retrait ? { perteRetrait: retrait, ...(saison ? { saison } : {}), ...(heure != null ? { heure } : {}) } : {}),
       ...(seuil != null ? { seuil } : {}),
     }
   }
   // ACAL1296 (d) — TOUS les modules posés sont sous le seuil (`data-ombre-tous`) : aucune proposition (le pan serait vidé), c'est dit.
   const tous = Number(zone?.dataset?.ombreTous) > 0 ? Number(zone.dataset.ombreTous) : null
-  if (tous && seuil != null) return { n: 0, tous, origine, de, perte: null, seuil }
+  if (tous && seuil != null) return { n: 0, tous, origine, de, perte: null, seuil, ...(zone.dataset.ombreCle ? { cle: zone.dataset.ombreCle } : {}) }
   return perte ? { n: 0, origine: null, de, perte, ...(simulation ? { simulation: true } : {}) } : null
 }
 

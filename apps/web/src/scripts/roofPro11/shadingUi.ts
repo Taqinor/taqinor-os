@@ -737,6 +737,17 @@ export function designationModuleVise(
   return (numerosAffiches ? etiquette(numerote, convention) : '') || `nº${rang + 1}`;
 }
 
+/** Lot 69 (garder-cle) — la CLÉ de l'ensemble de modules visé par l'avis d'ombrage (`data-ombre-cle`), à côté du texte
+ *  (`data-ombre-modules`, inchangé) : le pan, le nombre de modules posés et les centres des modules visés, arrondis au
+ *  décimètre et triés. Les libellés seuls (« nº3, nº5 ») se répètent d'un pan à l'autre et après une re-pose repartie à nº1 ;
+ *  cette clé, elle, change dès que l'ensemble réel change, et l'écran redemande « Garder ». Le seuil n'y entre pas : changer
+ *  le seuil sans changer les modules visés ne ramène pas l'alerte (ACAL1296 a) ; s'il change les modules, la clé change. */
+export function cleOmbreVisee(panId: string | null | undefined, posesDuPan: number, centres: ({ x: number; y: number } | undefined)[]): string {
+  const dm = (v: number) => Math.round(v * 10);
+  const places = centres.filter((p): p is { x: number; y: number } => !!p).map((p) => `${dm(p.x)},${dm(p.y)}`).sort();
+  return `${panId ?? ''}|${posesDuPan}|${places.join(';')}`;
+}
+
 /** ACAL714 — le bloc « proposition de retrait » (CAL235) ; sans seuil réglé il dit où le régler, sans bouton. */
 export function htmlProposition(
   proposal: ShadeRemovalProposal | null,
@@ -1381,7 +1392,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // Lot 69 (ACAL1296 b) — la VRAIE source du seuil, publiée pour l'écran (alerte de Panneaux, carte de chaîne de l'Électrique).
     const origine = seuilEffectif()?.origine;
     if (origine) el.dataset.ombreOrigine = origine; else delete el.dataset.ombreOrigine;
-    delete el.dataset.ombreModules; delete el.dataset.ombreTous; // ACAL1296 — reposés plus bas, avec la proposition
+    delete el.dataset.ombreModules; delete el.dataset.ombreTous; delete el.dataset.ombreCle; // ACAL1296 — reposés plus bas, avec la proposition
     if (!s) {
       // Lane 50-i — `solarAccess()` est nul aussi quand des modules SONT posés mais qu'aucune obstruction saisie n'est
       // retenue (plus basse que le toit, sans emprise) : la phrase dit alors cette raison, jamais « aucun module posé ».
@@ -1415,6 +1426,11 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // ACAL1296 (a) — l'ENSEMBLE des modules visés, pour que l'écran garde « Garder » tant qu'il ne change pas.
     if (proposalBrute) el.dataset.ombreModules = modulesVises; else delete el.dataset.ombreModules;
     if (tousSous != null) el.dataset.ombreTous = String(tousSous); else delete el.dataset.ombreTous;
+    // Lot 69 (garder-cle) — la clé STABLE de l'ensemble visé (pan, modules posés, centres) : c'est elle que « Garder » compare.
+    const posesDuPan = pointsPosesDuPan(ctx);
+    const visesPourCle = proposalBrute ? proposalBrute.indices : tousSous != null ? posesDuPan.map((_, i) => i) : null;
+    if (visesPourCle) el.dataset.ombreCle = cleOmbreVisee(ctx.activeAreaId, posesDuPan.length, visesPourCle.map((i) => posesDuPan[i]));
+    else delete el.dataset.ombreCle;
     const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels, modulesVises, origineSeuil, tousSous);
     el.innerHTML =
       `<div><span class="font-semibold text-white">Accès solaire (${esc(periode)})</span> — ` +
