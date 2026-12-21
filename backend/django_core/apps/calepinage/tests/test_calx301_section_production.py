@@ -32,7 +32,8 @@ from html import escape
 from types import SimpleNamespace
 
 from apps.calepinage.services.rapport import (
-    construire_rapport, html_de_rapport, nombre_tel_que_servi,
+    construire_rapport, energie_kwh_fr, html_de_rapport, nombre_tel_que_servi, pourcentage_fr,
+    puissance_kwc_fr,
 )
 from apps.calepinage.services.rapport.production import (
     MENTION_QUANTILES_ANNUELS, html_de_section,
@@ -172,7 +173,7 @@ class QuantilesTest(unittest.TestCase):
         html = html_de_section(contexte(resultat))
         ligne = re.search(r'<tr><th>P90 \(kWh\)</th>.*?</tr>',
                           html).group(0)
-        self.assertIn(nombre_tel_que_servi(11900.0), ligne)
+        self.assertIn(energie_kwh_fr(11900.0), ligne)  # D5 : kWh en entier
         self.assertIn(escape(MENTION_QUANTILES_ANNUELS), html)
 
     def test_la_variabilite_porte_sa_nature_mesuree_sur_n_annees(self):
@@ -209,8 +210,35 @@ class MiseEnFormeR318Test(unittest.TestCase):
         html = html_de_section(contexte(resultat))
         ligne = re.search(
             r'<tr><th>Variabilité interannuelle</th>.*?</tr>', html).group(0)
-        self.assertIn('7,53 %', ligne)
-        self.assertNotIn('0,0753', ligne)
+        self.assertIn('7,5 %', ligne)
+        self.assertNotIn('0,0753', ligne)  # D5 : une décimale
+
+
+class UnSeulFormatParValeurD5Test(unittest.TestCase):
+    """D5 — la production annuelle s'écrit « 9 609 » partout : seul le FORMAT change, la valeur servie reste celle
+    qui est arrondie (le total imprimé est le P50 servi, jamais une somme des mois arrondis)."""
+
+    def test_les_formateurs_partages(self):
+        self.assertEqual(energie_kwh_fr(9609.16), '9\u202f609')
+        self.assertEqual(energie_kwh_fr(9609.16, 'en'), '9,609')
+        self.assertEqual(energie_kwh_fr(None), '—')
+        self.assertEqual(pourcentage_fr(10.304), '10,3')
+        self.assertEqual(pourcentage_fr(0.456), '0,46')
+        self.assertEqual(pourcentage_fr(0), '0,0')
+        self.assertEqual(puissance_kwc_fr(5.4), '5,4')
+        self.assertEqual(puissance_kwc_fr(6.0), '6')
+        self.assertEqual(puissance_kwc_fr(5.394), '5,39')
+
+    def test_le_p50_annuel_et_le_mois_s_impriment_en_entier_depuis_la_valeur_servie(self):
+        resultat = resultat_de_base()
+        total = resultat['production']['total']
+        total['p50_kwh'] = 9609.16
+        resultat['production']['mensuel'][0]['p50_kwh'] = 9609.16
+        html = html_de_section(contexte(resultat))
+        self.assertEqual(html.count(energie_kwh_fr(total['p50_kwh'])), 3)  # totaux, quantiles, mois
+        self.assertIn('9\u202f609', html)
+        self.assertNotIn('9\u202f609,16', html)
+        self.assertNotIn('609,2', html)
 
 
 class TableParPanTest(unittest.TestCase):
@@ -260,8 +288,8 @@ class TablePluriannuelleTest(unittest.TestCase):
         html, table = self._table(resultat)
         self.assertIn('Production année par année', html)
         for ligne in resultat['production']['projection']:
-            self.assertIn('<td class="valeur">%s</td>' % nombre_tel_que_servi(
-                ligne['p50_kwh']), table)
+            self.assertIn('<td class="valeur">%s</td>' % energie_kwh_fr(
+                ligne['p50_kwh']), table)  # D5 : kWh en entier
             self.assertIn('<td class="valeur">%s</td>' % nombre_tel_que_servi(
                 ligne['facteur']), table)
         self.assertEqual(table.count('<tr>'), 5)  # en-tête + 4 années
