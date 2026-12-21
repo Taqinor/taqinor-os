@@ -557,9 +557,11 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       { data: { inchange: false, version: 4 } })
     rendreCalepinage(CTX.calepinage.id)
     expect(CTX.cible.source).toBe('devis')
-    await waitFor(() => expect(majChiffrage).toHaveBeenCalledWith(avant.chiffrage, CTX.cible.panneaux))
+    // Lot 69 (D-ACAL-310) — `resultat/` a répondu sans P50 frais : l'outil reçoit `simulation.a_jour: false` avec le chiffrage.
+    const SANS_SIMULATION_FRAICHE = { simulation: { a_jour: false } }
+    await waitFor(() => expect(majChiffrage).toHaveBeenCalledWith({ ...avant.chiffrage, ...SANS_SIMULATION_FRAICHE }, CTX.cible.panneaux))
     await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
-    await waitFor(() => expect(majChiffrage).toHaveBeenLastCalledWith(apres.chiffrage, CTX.cible.panneaux + 2))
+    await waitFor(() => expect(majChiffrage).toHaveBeenLastCalledWith({ ...apres.chiffrage, ...SANS_SIMULATION_FRAICHE }, CTX.cible.panneaux + 2))
   })
 
   it('R2-13 — cible tirée des factures (pas d’un devis) : aucun compte « au devis » transmis', async () => {
@@ -568,7 +570,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     calepinageApi.calepinages.designContext.mockResolvedValue(
       { data: { ...CTX, cible: { ...CTX.cible, source: 'factures' } } })
     rendreCalepinage(CTX.calepinage.id)
-    await waitFor(() => expect(majChiffrage).toHaveBeenCalledWith(CTX.chiffrage ?? null, null))
+    await waitFor(() => expect(majChiffrage).toHaveBeenCalledWith({ ...CTX.chiffrage, simulation: { a_jour: false } }, null))
   })
 
   /* ACAL84 — brouillon local : rien en lecture seule ; jamais bloquant. */
