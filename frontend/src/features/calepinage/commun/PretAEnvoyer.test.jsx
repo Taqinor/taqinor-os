@@ -925,20 +925,40 @@ describe('PretAEnvoyer — un détail long se coupe et se déplie (ACAL1725)', (
     cleanup()
   })
 
-  // Lot 54 (calepinage 1980) — le refus du devis (409 « onduleur » dans le pied, zone fixe de la carte) reprend ce repli : coupé à
-  // deux lignes, « Voir le détail » le déplie (aria-expanded), « Réduire » le replie ; un refus court n'a pas de bouton.
-  it('lot 54 : un refus long se coupe à deux lignes et « Voir le détail » le déplie ; un refus court n’a pas de bouton', async () => {
-    const long = 'L’onduleur choisi n’accepte pas la tension des chaînes posées : changez d’onduleur ou de câblage. '.repeat(3).trim()
-    render(<><RefusReplie texte={long} testId="refus-long" role="alert" /><RefusReplie texte="Onduleur à revoir." testId="refus-court" role="alert" /></>)
-    const [detail, court] = screen.getAllByRole('alert')
+  // Lot 69 — le refus du devis (409 « onduleur », pied de la carte) se lit ENTIER sans clic tant qu'il tient en trois lignes ;
+  // au-delà il est replié, coupé à la phrase, avec « Voir le détail » ; le texte complet reste lu par les lecteurs d'écran.
+  it('lot 69 : un refus court se lit entier sans bouton ; un refus long se replie à la phrase et « Voir le détail » le déplie', async () => {
+    const phrase1 = 'Le panneau « Canadian Solar 710W » et l’onduleur « Deye 5kW » ne vont pas ensemble.'
+    const phrase2 = 'Rapport de puissance 1,70 pour 1,35 kW au plus : choisissez un onduleur de 10 kW ou retirez des panneaux.'
+    const long = `${phrase1} ${phrase2}`
+    const court = 'L’onduleur choisi n’accepte pas la tension des chaînes.'
+    render(<><RefusReplie texte={long} testId="refus-long" role="alert" /><RefusReplie texte={court} testId="refus-court" role="alert" /></>)
+    const [detail, entier] = screen.getAllByRole('alert')
     const plus = screen.getByTestId('refus-long')
+    // replié : coupé à la fin de la première phrase, jamais au milieu d'un chiffre ; le texte complet reste pour les lecteurs d'écran
     expect([detail.dataset.ouvert, plus.textContent, plus.getAttribute('aria-expanded')]).toEqual(['non', 'Voir le détail', 'false'])
+    expect(detail.querySelector('[aria-hidden="true"]').textContent).toBe(phrase1)
+    expect(detail.querySelector('.sr-only').textContent).toBe(long)
     expect(detail).toHaveClass('cdoc-refus-detail')
     await userEvent.click(plus)
-    expect([detail.dataset.ouvert, plus.textContent, plus.getAttribute('aria-expanded')]).toEqual(['oui', 'Réduire', 'true'])
+    expect([detail.dataset.ouvert, plus.textContent, plus.getAttribute('aria-expanded'), detail.textContent])
+      .toEqual(['oui', 'Réduire', 'true', long])
     await userEvent.click(plus)
     expect(detail.dataset.ouvert).toBe('non')
-    expect([court.textContent, screen.queryByTestId('refus-court')]).toEqual(['Onduleur à revoir.', null])
+    // court : entier, pas de bouton
+    expect([entier.textContent, entier.dataset.long, screen.queryByTestId('refus-court')]).toEqual([court, 'non', null])
+    cleanup()
+  })
+
+  it('lot 69 : sans fin de phrase dans la limite, la coupe ne sépare pas un nombre de son unité', () => {
+    const texte = 'Le courant de court-circuit des panneaux est de 111,5 A alors que cet onduleur accepte au plus 22,0 A par entrée sans autre réglage possible'
+    render(<RefusReplie texte={texte} testId="refus-chiffre" role="alert" />)
+    const coupe = screen.getByRole('alert').querySelector('[aria-hidden="true"]').textContent
+    expect(coupe.endsWith('…')).toBe(true)
+    expect(coupe).not.toMatch(/\d…$/)
+    expect(coupe).not.toMatch(/\d,?\s…$/)
+    expect(texte.startsWith(coupe.slice(0, -1))).toBe(true)
+    expect(texte.slice(coupe.length - 1).trimStart()).not.toMatch(/^(kW|V|A)\b/)
     cleanup()
   })
 })

@@ -696,6 +696,7 @@ class RecetteR2SansBaseTest(SimpleTestCase):
         self.assertIsNone(self._libres((None, False), lie=object()))
 
     def test_r2_10_annonce_une_fois_apres_une_generation_reussie(self):
+        from contextlib import nullcontext
         from types import SimpleNamespace
         from unittest import mock
 
@@ -718,6 +719,7 @@ class RecetteR2SansBaseTest(SimpleTestCase):
                         mock.patch.object(service, '_garde_electrique', return_value={}), \
                         mock.patch.object(service, '_attendre_la_pose_simulee'), \
                         mock.patch.object(service, '_consigner_et_servir', return_value={}), \
+                        mock.patch('django.db.transaction.atomic', return_value=nullcontext()), \
                         mock.patch('django.db.transaction.on_commit', side_effect=rappels.append), \
                         mock.patch.object(events.layout_finalise, 'send') as envoi:
                     try:

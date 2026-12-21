@@ -1772,7 +1772,8 @@ def resynchroniser_devis(calepinage, *, user=None,
         try:
             with transaction.atomic():
                 v2 = _version_suivante(calepinage, variante, devis, user)
-                resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations)
+                resultat = _resynchroniser_sur(calepinage, variante, v2, layout, user, designations,
+                                               forcer_etudes=True)
                 if resultat.get('inchange'):
                     transaction.set_rollback(True)
         except DevisRefuse:
@@ -1914,8 +1915,12 @@ def annonce_de_version(v1, version, lit, geste):
         "le devis envoyé ne change pas.")}
 
 
-def _resynchroniser_sur(calepinage, variante, devis, layout, user, designations):
-    """La resynchronisation de ventes jouée sur ``devis`` ; son refus traduit en 409 du pont."""
+def _resynchroniser_sur(calepinage, variante, devis, layout, user, designations, forcer_etudes=False):
+    """La resynchronisation de ventes jouée sur ``devis`` ; son refus traduit en 409 du pont.
+
+    Lot 69 (version2-duree) — ``forcer_etudes`` : la V+1 d'un devis envoyé reçoit ses études UNE fois,
+    forcées, dans la transaction de la création (plus de second calcul au commit de la révision).
+    """
     from apps.ventes.services import SyncLayoutError, resynchroniser_conception
 
     try:
@@ -1933,7 +1938,8 @@ def _resynchroniser_sur(calepinage, variante, devis, layout, user, designations)
             roof_image=None if variante is not None else (
                 getattr(calepinage, 'roof_image', None) or None),
             # D-ACAL-148 / 159 — la MÊME décision que « Générer le devis » (ventes la juge).
-            designations=designations)
+            designations=designations,
+            **({'forcer_etudes': True} if forcer_etudes else {}))
     except SyncLayoutError as refus:
         raise _refus_de_resynchro(calepinage, devis, refus) from refus
     return dict(resultat or {})

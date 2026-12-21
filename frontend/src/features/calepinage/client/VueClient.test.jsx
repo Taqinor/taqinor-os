@@ -1362,3 +1362,24 @@ describe('R5D-N1 â€” vue client en paysage court', () => {
     } finally { source.remove(); hote.remove() }
   })
 })
+
+describe('lot 69 : le décor de la vue client n\u2019est jamais masqué en ligne', () => {
+  it('le décor est rendu sans attribut hidden ni display en ligne, avec ses quatre pièces (la règle de feuille est jugée par themeAtelier.test.mjs)', async () => {
+    const { default: DecorClient } = await import('./DecorClient')
+    render(<div className="cal-coque-scene"><DecorClient /></div>)
+    const ciel = screen.getByTestId('client-ciel')
+    expect(ciel).not.toHaveAttribute('hidden')
+    expect(ciel.style.display).toBe('')
+    expect(within(ciel).getByTestId('client-decor-soleil')).toBeInTheDocument()
+  })
+})
+
+describe('lot 69 : la grande valeur de la vue client garde son séparateur de milliers', () => {
+  it('11531 s\u2019écrit « 11 531 » (espace insécable), 950 reste 950, la valeur ne perd aucun chiffre', async () => {
+    const { nombreGrand } = await import('./vueClient.helpers')
+    expect(nombreGrand(11531)).toBe('11\u00a0531')
+    expect(nombreGrand(950)).toBe('950')
+    expect(nombreGrand(1234567)).toBe('1\u00a0234\u00a0567')
+    expect(nombreGrand(11531)).not.toBe('11531')
+  })
+})

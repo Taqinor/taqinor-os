@@ -42,6 +42,9 @@ import {
   cleIssueDevis, ecouterDevisGenere, lireIssueDevis, oublierIssuesDevis,
 } from './atelier/contexteAtelier'
 import { texteBloquant } from './refusDevis'
+import {
+  DELAI_CREATION_VERSION_MS, DUREE_RELECTURE_VERSION_MS, INTERVALLE_RELECTURE_VERSION_MS,
+} from './useVersion2AConfirmer'
 import { publierLecturePret, perimerLecturePret } from './commun/lecturePretAEnvoyer'
 import { publierRefus } from './production/refusPublie'
 import { nombreErreursEmises } from '../../lib/toast'
@@ -1072,16 +1075,54 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
   })
 
   it('lot 69 (version2-fin) — sans réponse et relu sans trace de la version : patienter, jamais « Réessayez » à l’aveugle', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(
-      Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }))
+      Object.assign(new Error('timeout of 120000ms exceeded'), { code: 'ECONNABORTED' }))
     rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
     await resynchroniserEtConfirmer()
-    const refus = await screen.findByTestId('cal-devis-refus', {}, { timeout: 6000 })
+    // Lot 69 (version2-duree) — 3 minutes de relecture avant tout message d'échec.
+    await vi.advanceTimersByTimeAsync(DUREE_RELECTURE_VERSION_MS - INTERVALLE_RELECTURE_VERSION_MS)
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+    await vi.advanceTimersByTimeAsync(INTERVALLE_RELECTURE_VERSION_MS)
+    const refus = await screen.findByTestId('cal-devis-refus')
     expect(refus).toHaveTextContent(MESSAGE_SYNC_NON_CONFIRMEE)
     expect(within(refus).queryByRole('button', { name: 'Réessayer' })).toBeNull()
     expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
-    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(4) // l'aperçu, puis 3 relectures
-  }, 10000)
+    // l'aperçu, puis une relecture tout de suite et une toutes les 10 s pendant 3 minutes
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(
+      2 + DUREE_RELECTURE_VERSION_MS / INTERVALLE_RELECTURE_VERSION_MS)
+  })
+
+  it('lot 69 (version2-duree) — « Créer la version 2 » attend le délai du serveur, dit « Création de la version 2… », relit et nomme la version', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // Contrat : `exemple` annonce la version 2 d'un envoyé ; `exemple_inchange` (brouillon) relu porte la version créée.
+    const relu = { ...exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_inchange'),
+      reference: 'DEV-202611-0002', devis_id: 2 }
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: APERCU_RESYNC })
+      .mockResolvedValueOnce({ data: APERCU_RESYNC }).mockResolvedValueOnce({ data: APERCU_RESYNC })
+      .mockResolvedValueOnce({ data: relu })
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(
+      Object.assign(new Error('timeout of 120000ms exceeded'), { code: 'ECONNABORTED' }))
+    const toasts = nombreErreursEmises()
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
+    await resynchroniserEtConfirmer()
+    const [, , config] = calepinageApi.calepinages.syncDevis.mock.calls[0]
+    expect(config.timeout).toBe(DELAI_CREATION_VERSION_MS) // une création de 60 s n'est pas un échec
+    expect(DELAI_CREATION_VERSION_MS).toBeGreaterThan(60000)
+    // Pendant la relecture : la phrase d'attente, le bouton occupé, aucun message d'échec, aucun toast.
+    expect(await screen.findByTestId('cal-devis-creation-version')).toHaveTextContent('Création de la version 2…')
+    expect(screen.getByTestId('cal-resynchroniser-devis')).toBeDisabled()
+    expect(screen.getByTestId('cal-resynchroniser-devis')).toHaveTextContent('Création de la version 2…')
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+    await vi.advanceTimersByTimeAsync(2 * INTERVALLE_RELECTURE_VERSION_MS)
+    const lien = await screen.findByTestId('cal-devis-version-creee')
+    expect(lien).toHaveTextContent('Ouvrir la version 2 (DEV-202611-0002)')
+    expect(lien).toHaveAttribute('href', '/ventes/devis/2')
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+    expect(screen.queryByTestId('cal-devis-creation-version')).toBeNull()
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+    expect(nombreErreursEmises()).toBe(toasts)
+  })
 
   it('enregistrement passé outre : l’aperçu puis sa confirmation portent l’en-tête', async () => {
     const enregistrerAvant = vi.fn(async () => ({ enregistre: true, passeOutre: true }))

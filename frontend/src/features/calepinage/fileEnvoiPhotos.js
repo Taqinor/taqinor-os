@@ -52,10 +52,12 @@ const duCompte = (o) => {
 /** Revue ACAL1949 (point 4) — les photos de l'utilisateur connecté seulement (même règle que le relevé). */
 const photosDuCompte = (ops, id) => miennes(ops, id).filter(duCompte)
 
-/** Le corps multipart de `ajouterPhoto` (mêmes champs que le dépôt en ligne). */
+/** Le corps multipart de `ajouterPhoto` (mêmes champs que le dépôt en ligne). Le nom du fichier est celui que la file
+    garde (`photo.jpg` à défaut) : le premier envoi et son rejeu portent le MÊME nom, donc la même empreinte serveur. */
 function corpsPhoto(fichier, { genre, prise_le: priseLe, legende }) {
   const corps = new FormData()
-  corps.append('photo', fichier)
+  if (fichier?.name) corps.append('photo', fichier)
+  else corps.append('photo', fichier, 'photo.jpg')
   corps.append('genre', genre)
   corps.append('prise_le', priseLe)
   if (legende) corps.append('legende', legende)
@@ -81,7 +83,7 @@ export async function apercusEnAttente(calepinageId) {
   return apercus
 }
 
-async function mettreEnFile(calepinageId, fichier, champs) {
+async function mettreEnFile(calepinageId, fichier, champs, cle = makeOpId()) {
   const bytes = await fichier.arrayBuffer()
   const dispo = await espaceDisponible(bytes.byteLength)
   const courantes = await file().load()
@@ -89,7 +91,7 @@ async function mettreEnFile(calepinageId, fichier, champs) {
     throw new OutboxQuotaError('File d’envoi pleine : reconnectez-vous au réseau pour la vider avant d’ajouter une photo.')
   }
   const entree = {
-    client_op_id: makeOpId(), op_type: OP_PHOTO_CALEPINAGE,
+    client_op_id: cle, op_type: OP_PHOTO_CALEPINAGE,
     meta: { calepinageId, ...champs, ...signature(identiteCourante()) },
     bytes, name: fichier.name || 'photo.jpg', type: fichier.type || 'image/jpeg', size: bytes.byteLength,
     queuedAt: new Date().toISOString(),
@@ -97,17 +99,21 @@ async function mettreEnFile(calepinageId, fichier, champs) {
   await majAtomique(file(), (cur) => [...cur, entree])
 }
 
-/** Dépose en ligne ; hors ligne (ou coupure : aucune réponse du serveur), range en file. `{ enFile }` ou `{ enFile: false, res }` ; un refus serveur est relancé. */
+/** Dépose en ligne ; hors ligne (ou coupure : aucune réponse du serveur), range en file. `{ enFile }` ou `{ enFile: false, res }` ; un refus serveur est relancé.
+    La clé d'idempotence est choisie AVANT le premier envoi et devient le `client_op_id` de l'entrée si la photo passe en
+    file : une coupure APRÈS que le serveur a rangé la photo (réponse perdue) ne la fait pas ranger deux fois au rejeu. */
 export async function deposerOuMettreEnFile(calepinageId, fichier, champs) {
+  const cle = makeOpId()
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    await mettreEnFile(calepinageId, fichier, champs)
+    await mettreEnFile(calepinageId, fichier, champs, cle)
     return { enFile: true }
   }
   try {
-    return { enFile: false, res: await calepinageApi.calepinages.ajouterPhoto(calepinageId, corpsPhoto(fichier, champs)) }
+    const res = await calepinageApi.calepinages.ajouterPhoto(calepinageId, corpsPhoto(fichier, champs), { idempotencyKey: cle })
+    return { enFile: false, res }
   } catch (err) {
     if (err?.response) throw err
-    await mettreEnFile(calepinageId, fichier, champs)
+    await mettreEnFile(calepinageId, fichier, champs, cle)
     return { enFile: true }
   }
 }
@@ -123,16 +129,41 @@ const reponsePassagere = (reponse) => {
   return statut === 401 || statut === 408 || statut === 429 || statut >= 500
 }
 
+/* UN seul vidage de la file des photos à la fois. Dans la page : deux appels simultanés (écran monté + retour du réseau,
+   deux écrans ouverts) partagent le MÊME vidage et sa réponse. Entre onglets et après un rechargement : le vidage entier
+   tourne sous le verrou `navigator.locks` ; l'onglet suivant attend, relit la file et ne renvoie que ce qui y reste.
+   Sans `navigator.locks` (navigateur ancien), une chaîne de promesses sérialise les vidages de la page. */
+export const VERROU_VIDAGE_PHOTOS = 'taqinor-envoi-photos-calepinage'
+const vidagesEnCours = new Map()
+let chaineVidages = Promise.resolve()
+const sousVerrouDeVidage = (travail) => {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (locks && typeof locks.request === 'function') return locks.request(VERROU_VIDAGE_PHOTOS, travail)
+  const tour = chaineVidages.then(travail)
+  chaineVidages = tour.catch(() => {})
+  return tour
+}
+
 /** Rejoue DANS L'ORDRE : `{ envoyees, refusees: [{message, champs, genre}], restantes }` ; sans réseau ou sur une réponse
     PASSAGÈRE (ACAL1974 : un 502 pendant un deploy rangeait la photo parmi les « refusées »), on s'arrête et la file
-    reste intacte ; seul un vrai refus du serveur retire la photo et la dit. */
-export async function rejouerFile(calepinageId) {
+    reste intacte ; seul un vrai refus du serveur retire la photo et la dit. Un seul vidage à la fois (voir plus haut). */
+export function rejouerFile(calepinageId) {
+  const i = identiteCourante()
+  const cle = `${i.id ?? ''}|${i.nom ?? ''}:${calepinageId ?? '*'}`
+  if (vidagesEnCours.has(cle)) return vidagesEnCours.get(cle)
+  const vidage = sousVerrouDeVidage(() => viderLaFile(calepinageId)).finally(() => { vidagesEnCours.delete(cle) })
+  vidagesEnCours.set(cle, vidage)
+  return vidage
+}
+
+async function viderLaFile(calepinageId) {
   let envoyees = 0
   const refusees = []
   for (const op of photosDuCompte(await file().load(), calepinageId)) {
     try {
       const fichier = new File([op.bytes], op.name, { type: op.type })
-      await calepinageApi.calepinages.ajouterPhoto(op.meta.calepinageId, corpsPhoto(fichier, op.meta))
+      await calepinageApi.calepinages.ajouterPhoto(op.meta.calepinageId, corpsPhoto(fichier, op.meta),
+        { idempotencyKey: op.client_op_id })
       envoyees += 1
     } catch (err) {
       if (!err?.response || reponsePassagere(err.response)) break
@@ -175,15 +206,16 @@ export async function supprimerAnciennes(calepinageId) {
 
 /** ACAL1810 — garde le relevé terminé (corps de `corpsDuReleve`, id du relevé à corriger ou `null` pour en créer un) :
     le relevé déjà en file de ce calepinage (et de cet utilisateur) est REMPLACÉ, jamais doublé. Pas d'octets : le corps
-    tient dans `meta`. */
-export async function mettreReleveEnFile(calepinageId, { corps, releveId = null }) {
+    tient dans `meta`. `cle` : celle du premier envoi en ligne coupé (réponse perdue), reprise en `client_op_id` pour que
+    le rejeu rende le relevé déjà créé au lieu d'en créer un second ; à défaut, une clé neuve. */
+export async function mettreReleveEnFile(calepinageId, { corps, releveId = null, cle = null }) {
   const courantes = await file().load()
   const sansLeMien = courantes.filter((o) => !releveDuCompte(o, calepinageId))
   if (sansLeMien.length >= BINARY_MAX_OPS) {
     throw new OutboxQuotaError('File d’envoi pleine : reconnectez-vous au réseau pour la vider avant de terminer le relevé.')
   }
   const entree = {
-    client_op_id: makeOpId(), op_type: OP_RELEVE_CALEPINAGE,
+    client_op_id: cle || makeOpId(), op_type: OP_RELEVE_CALEPINAGE,
     meta: { calepinageId, releveId, corps, ...signature(identiteCourante()) },
     bytes: new ArrayBuffer(0), name: 'releve.json', type: 'application/json', size: 0, queuedAt: new Date().toISOString(),
   }

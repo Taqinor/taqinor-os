@@ -1087,6 +1087,9 @@ retiré plus un hook ajouté.
 | `cal-resultats-pied` | étape Résultats : pied « Année basse… » + bouton de l’étape suivante. |
 | `cal-res-squelette` | étape Résultats : squelette de chargement (deux blocs aux boîtes de la mise en page, `role="status"`). |
 | `cal-calcul-lent` | écran de lecture (Résultats…) dont la réponse dépasse son délai : « Calcul en cours… » en information, jamais « connexion expirée » (ACAL1905). |
+| `cal-calcul-stagne` | étape Production : message d’alerte « Le calcul n’avance plus depuis 3 minutes » (le calcul de la simulation ne progresse plus). |
+| `cal-calcul-stagne-relancer` | bouton « Relancer » de ce message : relance le calcul de la simulation. |
+| `cal-devis-creation-version` | bouton de devis : message d’état pendant la création d’une version du devis (le devis envoyé ne change pas). |
 | `cal-reessayer-lecture` | bouton « Réessayer » de cet écran (relance la lecture ; ACAL1905) ; aussi sous la lecture en échec de Raccordement et des Tronçons, avec la phrase partagée « La simulation n’a pas pu être lue… » (ACAL2075). |
 | `cal-reviser-devis-ecart` | étape Résultats : « Réviser le devis » (devis reçu par le client dont le chiffre diffère de la simulation de la pose ; crée la V2 ; ACAL1755). |
 | `cal-res-minibarres` | étape Résultats : les douze mini-barres mensuelles de la carte héros (production servie ; absentes sans série). |
@@ -1195,7 +1198,7 @@ retiré plus un hook ajouté.
 | `cal-resynchroniser-devis-haut` | R41-8, devis lié à jour — bandeau : « Resynchroniser le devis » en lien discret. |
 | `cal-devis-a-jour` | R41-8, devis lié à jour — bloc du bas : état « Devis à jour · réf. ». |
 | `cal-ouvrir-devis` | R41-8, devis lié à jour — bloc du bas : lien « Ouvrir le devis ». |
-| `cal-reprendre-materiel` | Lot 66 — refus de simulation « le matériel retenu par le moteur n’est pas celui que lit le calepinage » (champ `simulation.materiel`) : bouton « Reprendre le matériel du devis et relancer », qui désigne le module et l’onduleur servis par l’étape Électrique puis relance la simulation. |
+| `cal-reprendre-materiel` | Lot 66, phrase du lot 69 — refus de simulation « matériel divergent » : la phrase nomme le matériel avec lequel le moteur a simulé la pose et celui que le calepinage lit à l’étape Électrique, puis le geste. Le bouton « Reprendre le matériel du devis et relancer » n’apparaît que si un devis est lié (champ `simulation.materiel`) : il désigne le module et l’onduleur servis par l’étape Électrique puis relance la simulation. Sans devis lié (champ `plans`), pas de bouton : le lien dit « Ouvrir le matériel électrique ». Lot 69 — le refus revient après un rechargement de page (`simulation_automatique.dernier_echec` servi par `GET resultat/`), jamais « Calcul en cours ». |
 | `cal-conception-refusee` | Lot 41 — simulation terminée, conception refusée par le moteur (`resultat.conception_refusee`) : alerte avec le motif servi et, quand l'écran sait où, le lien vers le champ. |
 
 ## Règle du dépôt : une tâche d'écran cochée d'après une maquette cite sa paire (ACAL1315)

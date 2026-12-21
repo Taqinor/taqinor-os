@@ -11,6 +11,7 @@ Run :
     docker compose exec django_core python manage.py test apps.sav.tests_xsav19 -v 2
 """
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -37,6 +38,11 @@ def auth(user):
 
 class XSAV19PublicSignalerTest(TestCase):
     def setUp(self):
+        # La route publique est limitée par IP et le compteur vit dans le cache commun aux
+        # processus : sans ce vidage, un test voisin du groupe consomme le quota et celui-ci
+        # reçoit 429. Chaque test repart d'un compteur vide, quel que soit l'ordre.
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.company = make_company()
         self.admin = User.objects.create_user(
             username='xsav19_admin', password='x', role_legacy='admin',

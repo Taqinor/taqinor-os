@@ -9,7 +9,7 @@ import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
 import RetourAtelier from '../atelier/RetourAtelier'
 import {
-  libelleBouton, cibleDuManque, etatCalcul, lienReglage, refusDepuisErreur, refusRenvoieAuxReglages,
+  libelleBouton, cibleDuManque, etatCalcul, lienReglage, refusDepuisErreur, refusDepuisJob, refusRenvoieAuxReglages,
 } from './suiviSimulation'
 import { premierOngletEtape } from '../atelier/parcoursGuide' // ACAL1639 — l'onglet qui ouvre une étape
 import { lienManque } from './lienManque'
@@ -188,13 +188,28 @@ export const CHAMP_MATERIEL_DIVERGENT = 'simulation.materiel'
 export const MOTIF_MATERIEL_ILLISIBLE = (
   'Le module et l’onduleur du devis n’ont pas pu être lus. Désignez-les à l’étape Électrique, puis relancez la simulation.')
 
+/** Lot 69 — `simulation_automatique.dernier_echec` (`{champ, motif}`) lu comme l'échec d'un job suivi. */
+function refusDuDernierEchec(echec) {
+  return echec && echec.motif ? refusDepuisJob({ elements: [echec] }) : null
+}
+
 export function BoutonCalculer({
   calepinageId, data = null, avertissements = [], manque: manqueServi = [], intervalleMs = 2000, onTermine,
   declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null, serveurEnCours = false, relectureArretee = false,
 }) {
   const manque = manqueServi.filter((m) => !DOUBLON_DU_BOUTON.includes(m?.code))
   const peutGerer = useHasPermission('calepinage_gerer')
-  const [refus, setRefus] = useState(null)
+  // Lot 69 — la cause du dernier calcul refusé, servie par `GET resultat/` (`simulation_automatique.dernier_echec`) :
+  // après un rechargement, le motif et le bon bouton reviennent (jamais « Calcul en cours »). Elle part dès que le
+  // serveur ne la sert plus (calcul réussi, entrée changée).
+  const echecServi = data?.simulation_automatique?.dernier_echec || null
+  const cleEchecServi = echecServi ? `${echecServi.champ || ''}|${echecServi.motif || ''}` : ''
+  const [refus, setRefus] = useState(() => refusDuDernierEchec(echecServi))
+  const [cleEchecVue, setCleEchecVue] = useState(cleEchecServi)
+  if (cleEchecVue !== cleEchecServi) {
+    setCleEchecVue(cleEchecServi)
+    setRefus(refusDuDernierEchec(echecServi))
+  }
   const [rangement, setRangement] = useState(false) // la pose à l'écran est en cours d'enregistrement
   const [dejaAJour, setDejaAJour] = useState(null) // R27-4 — le 200 « déjà calculé » servi, dit tel quel
   const [reprise, setReprise] = useState(false) // lot 66 — le matériel du devis est en cours de désignation
@@ -228,7 +243,9 @@ export function BoutonCalculer({
   // Lot 24 / O-7 — la simulation partie seule par le chemin du moteur n'a pas de job : le SERVEUR la dit en cours
   // (`serveurEnCours`) ; le bouton le dit aussi et ne relance rien (un second calcul).
   const { job } = suiviJob
-  const enCours = suiviJob.enCours || serveurEnCours
+  // Un calcul dont l'avancement ne bouge plus depuis 3 minutes n'est plus présenté comme en cours : le bouton se rend.
+  const stagne = suiviJob.enCours && suiviJob.stagne
+  const enCours = !stagne && (suiviJob.enCours || serveurEnCours)
 
   // ACAL1650 — les lignes du refus sont publiées : la liste et le rail disent le MÊME compte que lui.
   const lignesRefus = refus?.manquants
@@ -351,6 +368,15 @@ export function BoutonCalculer({
       {serveurEnCours && !suiviJob.enCours && (
         <p className="text-xs text-muted-foreground" role="status" data-testid="calx48-simulation-en-cours">
           {relectureArretee ? PHRASE_SIMULATION_NON_SUIVIE : PHRASE_SIMULATION_EN_COURS}
+        </p>
+      )}
+      {stagne && (
+        <p className="text-sm text-destructive" role="alert" data-testid="cal-calcul-stagne">
+          Le calcul n’avance plus depuis 3 minutes.{' '}
+          <button type="button" onClick={() => lancer(true)} disabled={rangement || !calepinageId}
+            className="inline-flex min-h-11 items-center font-semibold underline" data-testid="cal-calcul-stagne-relancer">
+            Relancer
+          </button>
         </p>
       )}
       {enCours && job?.job_id && (

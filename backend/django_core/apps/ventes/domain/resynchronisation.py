@@ -1693,7 +1693,7 @@ def _relever_regles_du_brouillon(devis):
 
 
 def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
-                              roof_image=None, designations=None):
+                              roof_image=None, designations=None, forcer_etudes=False):
     """ACAL34 (C-ACAL-109) — L'ENVELOPPE UNIQUE d'une resynchronisation de
     conception : ``sync-layout`` (ventes) ET « Resynchroniser le devis »
     (module calepinage) l'appellent, plus aucune suite recopiée.
@@ -1719,6 +1719,9 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
     ``avertissements`` ; ``SyncLayoutError``
     remonte telle quelle. Aucun statut écrit (règle #4). ``designations`` : celles du
     calepinage (D-ACAL-148 / 159), transmises à :func:`sync_devis_from_layout`.
+
+    Lot 69 (version2-duree) — ``forcer_etudes`` : la V+1 d'un devis envoyé (``reviser_pour_la_conception``) ;
+    ses études sont calculées ICI, forcées, une seule fois (la révision ne les refait plus au commit).
     """
     resultat = sync_devis_from_layout(devis, layout, user, designations=designations)
     if isinstance(resultat, dict) and resultat.get('inchange'):
@@ -1730,7 +1733,7 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
         releve = _relever_regles_du_brouillon(devis)
         if releve or brouillon_production_a_reprendre(devis):
             from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
-            rafraichir_etudes_du_devis(devis)
+            rafraichir_etudes_du_devis(devis, force=forcer_etudes)
             # Critique M (B1) — le niveau et les études ont été RÉÉCRITS : la réponse ne dit plus
             # « inchangé » (l'écran rechargerait sinon jamais) et nomme ce qui a été fait.
             return {**resultat, 'inchange': False, 'avertissements': list(
@@ -1756,7 +1759,7 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
     # ligne verrouillée et écrite : les études se calculent sur la
     # composition d'APRÈS la resynchro.
     from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
-    rafraichir_etudes_du_devis(devis)
+    rafraichir_etudes_du_devis(devis, force=forcer_etudes)
     return resultat
 
 

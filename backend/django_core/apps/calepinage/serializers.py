@@ -434,6 +434,8 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
     #: (``services/lecture_liste.py``) : kWc du document, P50 déjà enregistré.
     kwc = serializers.SerializerMethodField()
     production_kwh_an = serializers.SerializerMethodField()
+    #: Lot 69 — ce que ``production_kwh_an`` est : simulation | simulation_perimee | null.
+    production_nature = serializers.SerializerMethodField()
     #: ACAL1333 — le dernier verdict « Prêt à envoyer ? » RANGÉ (aucun contrôle).
     points_a_regler = serializers.SerializerMethodField()
     etape_commerciale = serializers.SerializerMethodField()
@@ -471,7 +473,7 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
             'lead', 'client', 'devis',
             'layout_hash', 'roof_image', 'version_moteur',
             'layout_stale', 'layout_nb_panneaux',
-            'kwc', 'production_kwh_an',  # carte de la liste, lecture seule
+            'kwc', 'production_kwh_an', 'production_nature',  # carte de la liste, lecture seule
             'points_a_regler', 'points_a_regler_lu_le',  # ACAL1333
             'points_a_regler_perime', 'apercu_toit',  # ACAL1335
             'etape_commerciale',  # lot 69 — pastilles de la liste
@@ -580,6 +582,12 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
         from .services.lecture_liste import production_annuelle
 
         return production_annuelle(calepinage)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_production_nature(self, calepinage):
+        from .services.lecture_liste import production_nature
+
+        return production_nature(calepinage)
 
     @extend_schema_field(serializers.CharField())
     def get_etape_commerciale(self, calepinage):

@@ -34,7 +34,7 @@ from apps.calepinage.services.documents.presentation_compacte import (
 from apps.calepinage.services.note_calcul import (
     _construire_note_calcul, _html_de_note_calcul,
 )
-from apps.calepinage.services.rapport import nombre_tel_que_servi
+from apps.calepinage.services.rapport import energie_kwh_fr, nombre_tel_que_servi
 from apps.calepinage.services.rapport.production import html_de_section
 
 from .test_acal_completude_simulation import SOCLE_SAISI, _simuler
@@ -114,7 +114,7 @@ class BorneHauteLivrablesTest(SimpleTestCase):
         # La mention MOT POUR MOT sous le P50 (totaux ET quantiles).
         for libelle in ('Production annuelle P50 (kWh)', 'P50 (kWh)'):
             ligne = _ligne(html, libelle)
-            self.assertIn(nombre_tel_que_servi(total['p50_kwh']), ligne)
+            self.assertIn(energie_kwh_fr(total['p50_kwh']), ligne)
             self.assertIn(escape(total['mention']), ligne)
         pr = _ligne(html, 'Ratio de performance (PR)')
         self.assertIn(escape(_non_publie(total, 'performance_ratio')), pr)
@@ -128,7 +128,7 @@ class BorneHauteLivrablesTest(SimpleTestCase):
         html = _rapport(resultat)
         self.assertIn(nombre_tel_que_servi(total['performance_ratio']),
                       _ligne(html, 'Ratio de performance (PR)'))
-        self.assertIn(nombre_tel_que_servi(total['p90_kwh']),
+        self.assertIn(energie_kwh_fr(total['p90_kwh']),
                       _ligne(html, 'P90 (kWh)'))
         self.assertNotIn('non publié', html)
         self.assertNotIn('mention-borne-haute', html)
