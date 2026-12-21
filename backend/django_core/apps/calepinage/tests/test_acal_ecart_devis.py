@@ -813,6 +813,26 @@ class ListeDesDevisCasCTest(SimpleTestCase):
             'plus grand écart : -30.0 % (devis 8, DEV-8, cas A, 100 -> 70 kWh)'])
         self.assertEqual(resume([])[-1], 'plus grand écart : aucun écart chiffré')
 
+    def test_devis_en_erreur_dit_son_type_et_est_compte_a_part(self):
+        """Lot 69 — une erreur sur un devis s'affiche avec son type et sa première ligne utile ; le résumé compte
+        les devis non lus à part (la liste est alors incomplète), hors du total par cas."""
+        from apps.calepinage.management.commands.lister_devis_deux_productions import motif_d_erreur, resume
+
+        self.assertEqual(motif_d_erreur(RecursionError('maximum recursion depth exceeded\nsuite')),
+                         'RecursionError : maximum recursion depth exceeded')
+        self.assertEqual(motif_d_erreur(ValueError('\n  premier mot utile  \nautre')), 'ValueError : premier mot utile')
+        self.assertTrue(len(motif_d_erreur(KeyError('x' * 500))) < 230)
+        try:
+            raise RuntimeError()
+        except RuntimeError as vide:
+            self.assertRegex(motif_d_erreur(vide), r'^RuntimeError : à test_acal_ecart_devis\.py:\d+$')
+        lignes = [{'devis': 7, 'cas': 'A', 'ecart_pct': '10.0', 'valeur_actuelle_kwh': '1', 'valeur_future_kwh': '2'},
+                  {'devis': 8, 'cas': 'erreur', 'motif': 'RecursionError : x'},
+                  {'devis': 9, 'cas': 'erreur', 'motif': 'ValueError : y'}]
+        fin = resume(lignes)
+        self.assertEqual(fin[0], '2 devis non lus (8, 9) : la liste est incomplète')
+        self.assertEqual(fin[1], 'total : 1 ligne(s) (A : 1)')
+
     def test_toit_seul_ou_surfaces_vides_non_liste(self):
         from apps.calepinage.management.commands.lister_devis_deux_productions import ligne_c
 
