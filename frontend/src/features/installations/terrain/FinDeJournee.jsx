@@ -74,6 +74,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const verrou = useRef(false)
   const b = stop.bilan_du_jour ?? {}
   const ck = b.checklist
+  const ckJour = b.checklist_jour
   const duree = b.duree_sur_site_min
   const jour = date ? new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`)) : null
   const retourLe = heure(stop.retour_depot_le)
@@ -182,6 +183,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           <ul className="ch-fin__lignes">
             <Ligne fait={ck != null && ck.faits === ck.total}>
               Check-list du chantier : <strong>{ck ? `${ck.faits} sur ${ck.total}` : A_RENSEIGNER}</strong>
+            </Ligne>
+            <Ligne fait={ckJour != null && ckJour.faits > 0}>
+              Check-list du jour : <strong>{ckJour ? `${ckJour.faits} sur ${ckJour.total}` : A_RENSEIGNER}</strong>
             </Ligne>
             <Ligne fait={b.series_jour > 0}>Numéros de série relevés aujourd'hui : <strong>{b.series_jour ?? A_RENSEIGNER}</strong></Ligne>
             <Ligne fait={false}>

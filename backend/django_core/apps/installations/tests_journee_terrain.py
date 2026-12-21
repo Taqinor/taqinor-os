@@ -157,6 +157,24 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual((bilan['series_jour'], bilan['series_total']), (3, 2))
         self.assertIsNone(bilan['panneaux_poses'])
 
+    def test_checklist_du_jour_distincte_de_celle_du_chantier(self):
+        """ACHT1416 : 5 points faits hier + 2 aujourd'hui sur 9 -> 2 le jour,
+        7 pour le chantier ; la clé ``checklist`` garde son sens."""
+        from django.utils import timezone
+        iv = self._iv()
+        maintenant = timezone.now()
+        for n in range(9):
+            ChantierChecklistItem.objects.create(
+                company=self.company, installation=self.inst, cle=f'k{n}',
+                libelle=f'K{n}', fait=n < 7,
+                fait_le=(maintenant if n < 2 else maintenant - timedelta(days=1)
+                         ) if n < 7 else None)
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        bilan = stop['bilan_du_jour']
+        self.assertEqual(stop['checklist'], {'faits': 7, 'total': 9})
+        self.assertEqual(bilan['checklist'], {'faits': 7, 'total': 9})
+        self.assertEqual(bilan['checklist_jour'], {'faits': 2, 'total': 9})
+
     def test_sans_source_le_compteur_est_null_jamais_zero(self):
         ShotListSlot.objects.filter(company=self.company).delete()
         self._iv()
@@ -164,6 +182,7 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stop['photos_demandees'])
         self.assertIsNone(stop['checklist'])
         self.assertIsNone(stop['bilan_du_jour']['checklist'])
+        self.assertIsNone(stop['bilan_du_jour']['checklist_jour'])
         self.assertIsNone(stop['bilan_du_jour']['panneaux_poses'])
 
     def test_duree_sur_site_null_sans_arrivee_declaree(self):
