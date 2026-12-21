@@ -602,7 +602,7 @@ def apercu_publication(calepinage, *, user, choix_devis=None):
         'geste': 'resynchroniser' if lie is not None else 'generer',
         'devis': ({'id': lie.pk, 'reference': lie.reference, 'statut': lie.statut}
                   if lie is not None else None),
-        'version_creee': _version_annoncee(lie, calcul.get('version')),
+        'version_creee': _version_annoncee(lie, calcul.get('version'), user),
         'kwc_avant': _kwc_du_document(getattr(lie, 'roof_layout', None)),
         'kwc_apres': _kwc_du_document(calepinage.roof_layout),
         'ancien_total_ttc': ancien,
@@ -614,16 +614,16 @@ def apercu_publication(calepinage, *, user, choix_devis=None):
     }
 
 
-def _version_annoncee(lie, version):
+def _version_annoncee(lie, version, user):
     """Lot 69 (D-ACAL-73) — ce que l'aperçu annonce quand la publication créera une version
     suivante (devis lié ENVOYÉ) : ``{version, remplace, message}``, sinon ``None``. La référence de
-    la future version n'est connue qu'à la publication : l'aperçu nomme le devis envoyé qu'elle
-    remplace, la publication rend la référence de la version créée."""
+    la future version n'est connue qu'à la publication. D-ACAL-106 — sans le droit de lire les devis,
+    ni référence ni identifiant : la règle est celle du serveur (``devis.annonce_de_version``)."""
+    from .devis import annonce_de_version, lit_les_devis
+
     if lie is None or not version:
         return None
-    return {'version': version, 'remplace': {'id': lie.pk, 'reference': lie.reference},
-            'message': (f'Ce devis a déjà été envoyé : la publication créera la version {version}, '
-                        f'le devis envoyé {lie.reference} ne change pas.')}
+    return annonce_de_version(lie, version, lit_les_devis(user), 'la publication')
 
 
 def _devis_existant_annonce(refus_devis):

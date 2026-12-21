@@ -9,6 +9,8 @@ se révise, l'aperçu ne l'ouvre pas — sauf pour le Directeur qui a passé out
 03/12/2026) : l'aperçu se joue alors sans rien écrire ni tracer, la ligne au journal est celle de la
 confirmation. Le verdict électrique n'est pas jugé ici : il l'est à la confirmation, par
 ``sync-devis``. Contrat : ``contract_samples/calepinage_apercu_resync.json``.
+Lot 69 : sur un devis envoyé, l'aperçu annonce la version suivante (``version_creee``), il ne dit plus
+« corrigé sur place ».
 """
 from __future__ import annotations
 
@@ -44,6 +46,7 @@ def apercu_resynchronisation(calepinage, *, user=None, devis_id=None, surfaces_c
     """
     from .devis import (
         _apercu_de_ventes, _avant_resynchro, _designations_de, _devis_a_resynchroniser, _refus_de_resynchro,
+        annonce_de_version, cree_une_version,
     )
 
     variante, layout = _avant_resynchro(calepinage, devis_id)
@@ -53,4 +56,11 @@ def apercu_resynchronisation(calepinage, *, user=None, devis_id=None, surfaces_c
                                        _designations_de(variante or calepinage, apercu_confirme=True))
     if refus is not None:
         raise _refus_de_resynchro(calepinage, devis, refus) from refus
+    # Lot 69 (D-ACAL-73) — un devis ENVOYÉ n'est plus corrigé sur place : la clé « corrigé après envoi »
+    # (réservée au geste de ventes lui-même) cède la place à l'annonce de la version suivante, de la forme
+    # de ``version_creee`` de la réponse de « Mettre à jour le devis » ; rien à changer ⇒ pas de version.
+    reponse = {cle: valeur for cle, valeur in reponse.items() if cle != 'corrige_apres_envoi'}
+    reponse['version_creee'] = (
+        annonce_de_version(devis, (getattr(devis, 'version', None) or 1) + 1, lit_les_devis, 'la mise à jour')
+        if not reponse.get('inchange') and cree_une_version(calepinage, variante, devis) else None)
     return reponse if lit_les_devis else _caviarder(reponse)

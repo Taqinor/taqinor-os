@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
@@ -372,6 +372,11 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
       <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={CTX} />
     </MemoryRouter>,
   )
+  // Le panneau de l'étape est chargé en différé (`React.lazy` de `atelier/onglets.js` → `panneauxAtelier`) : au
+  // premier rendu à froid, la transformation de sa chaîne d'imports dépassait le délai des `findBy` (15 s) sur un
+  // poste chargé, d'où un rouge instable sur le premier test du bloc (ACAL867, parfois ACAL1726). On charge le
+  // module AVANT les tests, hors du délai mesuré ; les attentes ne changent pas.
+  beforeAll(async () => { await import('./atelier/panneauxAtelier') }, 120_000)
   const dansActions = () => screen.getByTestId('cal-atelier-actions').querySelector('[data-testid="cal-generer-devis"]')
   // Un calepinage SANS devis lié : le bouton est « Générer le devis » (avec un devis, c'est « Resynchroniser »).
   beforeEach(() => {

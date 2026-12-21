@@ -1722,6 +1722,21 @@ def _version_creee(v1, v2, user):
                         f"été créée et porte la mise à jour ; le devis envoyé {v1.reference} ne change pas.")}
 
 
+def annonce_de_version(v1, version, lit, geste):
+    """Lot 69 (D-ACAL-73) — l'ANNONCE, avant d'agir, de la version suivante qu'un geste créera : même
+    forme que ``version_creee`` de la réponse, moins ce qui n'existe pas encore (identifiant et
+    référence de la version créée). ``geste`` : « la mise à jour » ou « la publication ». ``lit`` : le
+    droit de lire les devis (D-ACAL-106, :func:`lit_les_devis`) ; sans lui, ni référence ni identifiant.
+    Partagée par l'aperçu de resynchronisation et l'assistant : une seule règle."""
+    if lit:
+        return {'version': version, 'remplace': {'id': v1.pk, 'reference': v1.reference},
+                'message': (f"Ce devis a déjà été envoyé : {geste} créera la version {version}, "
+                            f"le devis envoyé {v1.reference} ne change pas.")}
+    return {'version': version, 'message': (
+        f"Ce devis a déjà été envoyé : {geste} créera la version {version}, "
+        "le devis envoyé ne change pas.")}
+
+
 def _resynchroniser_sur(calepinage, variante, devis, layout, user, designations):
     """La resynchronisation de ventes jouée sur ``devis`` ; son refus traduit en 409 du pont."""
     from apps.ventes.services import SyncLayoutError, resynchroniser_conception

@@ -1158,6 +1158,26 @@ class PublierDevisTest(BaseAssistantCalepinage):
                        'le devis envoyé DEV-CALA7-envoye ne change pas.'})
         self.assertEqual(apercu['devis']['reference'], 'DEV-CALA7-envoye')
 
+    def test_lot69_apercu_version_2_sans_droit_de_lecture_des_devis_sans_reference(self):
+        """D-ACAL-106 — un utilisateur qui ne lit pas les devis voit la version annoncée, mais ni la
+        référence ni l'identifiant du devis envoyé (même règle que ``version_creee`` du serveur)."""
+        from unittest import mock
+
+        from apps.calepinage.services import assistant as service
+        from apps.calepinage.services import devis as service_devis
+
+        v1, v2, creee = self._v2_creee()
+        details = {'inchange': False, 'version_creee': creee, 'deduplique': False, 'avertissements': [],
+                   'marques_manquantes': [], 'electrique': {}}
+        with mock.patch.object(service, '_refuser_avant_publication', return_value=v1), \
+                mock.patch.object(service, '_publier', return_value=('resynchronise', v2, details)), \
+                mock.patch.object(service_devis, 'lit_les_devis', return_value=False):
+            apercu = service.apercu_publication(self.cal, user=self.user)
+        annonce = apercu['version_creee']
+        self.assertEqual(set(annonce), {'version', 'message'})
+        self.assertEqual(annonce['version'], 2)
+        self.assertNotIn('DEV-CALA7-envoye', annonce['message'])
+
     def test_lead_sans_facture_apercu_annonce_puis_publication_confirmee(self):
         """Critique 22/11 (D6, ACAL922) — lead sans facture ni taille : l'aperçu
         rend 200 avec la question (plus de 409) ; publier sans la confirmation
