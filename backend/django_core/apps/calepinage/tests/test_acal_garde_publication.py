@@ -113,8 +113,16 @@ class Garde(BaseApiCalepinage):
         calepinage.refresh_from_db()
         return (calepinage.resultat or {}).get(CLE_FIL_DEROGATIONS) or []
 
+    def _generer_sans_couple(self):
+        """Le cliquet électrique SEUL. ACAL2145 (ba355eeffc, D-ACAL-312) : le passe-outre du Directeur sur le
+        couple incompatible couvre les bloquants de chaîne du couple (dont le courant cumulé) par une dérogation
+        consignée — prouvé par ``test_api_generer_devis.py::test_acal2145_*``. Ici la porte du couple (sujet
+        d'un autre fichier) est neutralisée : aucun passe-outre n'est en jeu et le bloquant doit refuser."""
+        with mock.patch('apps.calepinage.services.devis._couple_incompatible', return_value=None):
+            return self._generer(self.api, self.calepinage)
+
     def test_generer_refuse_409_nomme_les_bloquants(self):
-        reponse, construire = self._generer(self.api, self.calepinage)
+        reponse, construire = self._generer_sans_couple()
         self.assertEqual(reponse.status_code, 409, reponse.data)
         electrique = reponse.data['electrique']
         self.assertEqual(electrique['verdict'], 'bloquant')
@@ -131,7 +139,7 @@ class Garde(BaseApiCalepinage):
         """Lot 42 — le refus de « Générer le devis » redit le dépassement de courant sans sigle (ni
         « Isc », ni « MPPT », ni capitales) : l'entrée, le courant des panneaux, ce qu'accepte l'entrée,
         et quoi faire. Le code du bloquant ne change pas."""
-        reponse, _construire = self._generer(self.api, self.calepinage)
+        reponse, _construire = self._generer_sans_couple()
         self.assertEqual(reponse.status_code, 409, reponse.data)
         libelle = next(b['libelle'] for b in reponse.data['electrique']['bloquants'] if b['code'] == CODE_ISC)
         self.assertEqual(libelle, (
