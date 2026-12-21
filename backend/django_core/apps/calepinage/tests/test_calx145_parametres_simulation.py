@@ -109,6 +109,17 @@ def _cles(declarations):
     return tuple(declaration[0] for declaration in declarations)
 
 
+class ProfilDepartCitationsEnFrancaisTest(SimpleTestCase):
+    """Lot 69 — les motifs des réglages sans valeur publiée ne citent plus de phrases anglaises."""
+
+    def test_aucun_motif_ne_cite_une_phrase_anglaise(self):
+        chemin = pathlib.Path(__file__).resolve().parents[1] / 'data' / 'profil_depart.json'
+        profil = json.loads(chemin.read_text(encoding='utf-8'))
+        motifs = ' '.join(ligne['motif'] for ligne in profil['sans_source'])
+        for anglais in ('the first year of the DB', 'the last year of the DB', 'typically 3', 'Unavailability loss'):
+            self.assertNotIn(anglais, motifs)
+
+
 class RegistreAppendOnlyTest(SimpleTestCase):
     """Le registre ne peut que s'allonger, et ne porte aucune valeur."""
 
