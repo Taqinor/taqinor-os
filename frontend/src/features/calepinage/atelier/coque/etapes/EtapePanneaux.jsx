@@ -12,7 +12,7 @@ import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
-import { BESOIN_MAX, gestes, phraseTaillesDeLaBande, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import { BESOIN_MAX, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
@@ -25,6 +25,7 @@ import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, 
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le cadre de confirmation de l'application
 import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
+import { useCarteSoleilALEntree } from '../../carteSoleilALEntree' // ACAL1981 / ACAL1984
 
 /* ============================================================================
    COQUE — L'ÉCRAN DE L'ÉTAPE « PANNEAUX » (maquettes Panneaux et Tablette).
@@ -203,6 +204,8 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
   const affiche = moduleAffiche(module, fiches, servis)
   // La mention du script qui répète le module par défaut n'est pas redite ; « à confirmer » et la synthèse le sont.
   // Lot 64 (ACAL1829) — « Module posé : X. » quand X est le nom de la carte ne redit rien (maquette v2 : aucune ligne).
+  // Lot 69 (ACAL2159) — aucun pan sélectionné sur la carte : la carte reste visible, désactivée, et dit le geste.
+  const sansPan = module.present && module.panActif === false
   const redite = module.mention === `Module posé : ${affiche.nom}.`
   const mention = module.mention && !redite && !module.mention.startsWith(MODULE_PAR_DEFAUT_ATELIER.libelle) ? module.mention : ''
   const choisir = (valeur) => {
@@ -214,7 +217,7 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
       <span id="cal-pan-module-etiquette" className="cal-pan-titre">Panneau</span>
       <div className="cal-pan-liste-hote">
         <button id="cal-pan-module" type="button" className="cal-pan-module" aria-haspopup="listbox" aria-labelledby="cal-pan-module-etiquette cal-pan-module"
-          aria-expanded={ouvert} disabled={lectureSeule || !module.present} title={affiche.nom}
+          aria-expanded={ouvert} disabled={lectureSeule || !module.present || sansPan} title={affiche.nom}
           onClick={() => setOuvert((o) => !o)}
           onKeyDown={(e) => { if (e.key === 'Escape') setOuvert(false) }}>
           <Vignette />
@@ -250,7 +253,10 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
       </div>
       {affiche.noteEtude && <p className="cal-pan-note" data-zone="module-etude">{affiche.noteEtude}</p>}
       {departExplication && <p className="cal-pan-note" data-zone="depart-hors-defaut">{departExplication}</p>}
-      {affiche.aucun && !lectureSeule && (
+      {sansPan && !lectureSeule && (
+        <p className="cal-pan-note" data-zone="module-sans-pan">Sélectionnez un pan sur la carte pour choisir son module.</p>
+      )}
+      {affiche.aucun && !lectureSeule && !sansPan && (
         <p className="cal-pan-note" data-zone="aucun-module">Choisissez le panneau de ce toit dans la liste.</p>
       )}
       {mention && <p className="cal-pan-note">{mention}</p>}
@@ -301,7 +307,11 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
-  const factureChoisie = !!cible && besoin?.valeur === cible.panneaux
+  // Lot 69 — la carte n'est choisie que si la POSE suit la facture (sa taille, ou tout ce qui tient) : besoin resté à 12 mais
+  // 2 panneaux posés (pose libre, retraits) ⇒ carte non choisie, et son clic repose la taille de la facture.
+  const poseALaFacture = !(figures.panneaux > 0) || !cible
+    || figures.panneaux === Math.min(cible.panneaux, besoin?.tiennent ?? Infinity)
+  const factureChoisie = !!cible && besoin?.valeur === cible.panneaux && poseALaFacture
   const max = etat.max && !factureChoisie
   // La taille des factures n'est promise que si elle tient sur le toit : « seuls N tiennent » (note du constructeur).
   const tient = cible && besoin?.tiennent != null && besoin.tiennent < cible.panneaux ? besoin.tiennent : null
@@ -668,10 +678,31 @@ function PartNonLue({ part, cote }) {
   )
 }
 
-function AlerteOmbre({ ombre, g }) {
-  const [garde, setGarde] = useState(false)
-  if (!ombre || garde) return null
-  const { n, origine, de, perte, perteRetrait, saison, heure, seuil, simulation } = ombre
+function AlerteOmbre({ ombre, g, calepinageId = null }) {
+  const [, relire] = useState(0)
+  if (!ombre || ombreGardee(calepinageId, ombre)) return null
+  const garder = () => { garderOmbre(calepinageId, ombre); relire((v) => v + 1) }
+  const { n, origine, de, perte, perteRetrait, saison, heure, seuil, simulation, tous } = ombre
+  // ACAL1296 (b) — UN vocabulaire, la vraie source du seuil (`seuilEffectifAccesSolaire`) : « seuil de ce dossier » ou « seuil de votre société ».
+  const source = origine === 'dossier' ? 'le seuil de ce dossier' : 'le seuil de votre société'
+  const pctSeuil = seuil != null ? `${String(seuil).replace('.', ',')} %` : null
+  // ACAL1296 (d) — tous les panneaux du pan sont sous le seuil : le script ne propose pas de vider le pan, l'écran le DIT.
+  if (tous) {
+    return (
+      <section className="cal-pan-alerte" data-testid="cal-panneaux-ombre">
+        <h2 className="cal-pan-alerte-titre">
+          <span className="cal-pan-alerte-pastille" aria-hidden="true"><span /><span /></span>
+          {`${tous === 1 ? 'Le panneau de ce pan est' : `Les ${tous} panneaux de ce pan sont`} à l’ombre${de ? ` ${de}` : ''}`}
+        </h2>
+        <p className="cal-pan-alerte-texte">
+          {`${tous === 1 ? 'Il reçoit' : 'Tous reçoivent'} moins de ${pctSeuil} d’accès solaire, ${source}. Aucun retrait n’est proposé : il viderait le pan.`}
+        </p>
+        <div className="cal-pan-alerte-actions">
+          <button type="button" className="cal-pan-garder" onClick={garder}>Garder</button>
+        </div>
+      </section>
+    )
+  }
   // ACAL1532 — sans seuil réglé : pas de proposition, mais la perte est dite, avec son obstacle. ACAL2034 — simulation à jour :
   // le taux servi, comme Résultats (« 4,7 % ») ; sinon l'estimation de l'atelier (`shadeAnnualFactor`), dite « estimation ».
   if (!n) {
@@ -693,10 +724,8 @@ function AlerteOmbre({ ombre, g }) {
       <p className="cal-pan-alerte-texte">
         {/* Rejeu 18 — le seuil publié par le script : la phrase le chiffre ; le seuil ne retire rien d'office, Retirer / Garder décident. */}
         {seuil != null
-          ? `${n === 1 ? '1 panneau passe' : `${n} panneaux passent`} sous le seuil d’accès solaire de ${String(seuil).replace('.', ',')} % réglé ${
-            origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`
-          : `${n === 1 ? 'Il reçoit' : 'Ils reçoivent'} moins de soleil que le seuil réglé ${
-            origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`}
+          ? `${n === 1 ? '1 panneau passe' : `${n} panneaux passent`} sous ${pctSeuil} d’accès solaire, ${source}.`
+          : `${n === 1 ? 'Il reçoit' : 'Ils reçoivent'} moins de soleil que ${source}.`}
         {/* ACAL2051 — la perte du retrait SERVIE (jamais estimée) ; la saison et l'heure seulement si les DEUX existent. */}
         {perteRetrait ? ` ${n === 1 ? 'Le retirer fait perdre' : 'Les retirer fait perdre'} environ ${perteRetrait} % de la production${
           saison && heure != null ? `, surtout en ${saison} vers ${heure} h` : ''}.` : ''}
@@ -705,7 +734,7 @@ function AlerteOmbre({ ombre, g }) {
         <BoutonMarine onClick={g.retirerOmbre}>
           {n === 1 ? 'Retirer ce panneau' : `Retirer ces ${n} panneaux`}
         </BoutonMarine>
-        <button type="button" className="cal-pan-garder" onClick={() => setGarde(true)}>Garder</button>
+        <button type="button" className="cal-pan-garder" onClick={garder}>Garder</button>
       </div>
     </section>
   )
@@ -739,6 +768,14 @@ function usePublierResume(valeurs) {
   }, [publier, cle])
 }
 
+/** ACAL1501 — [libellé, valeur] de la production lue au constructeur : la mention de source qu'il y joint (« · simulation »,
+    « · estimation ») passe dans le libellé, une seule fois ; une estimation dit qu'elle ne compte pas les ombres proches. */
+function productionDeLaPuce(production) {
+  const simulation = /·\s*simulation\s*$/i.test(production ?? '')
+  const valeur = String(production ?? '').replace(/\s*·\s*(simulation|estimation)\s*$/i, '')
+  return simulation ? ['Production · simulation', valeur] : ['Production · estimation', `${valeur} · hors ombres proches`]
+}
+
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
@@ -762,8 +799,11 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       [`Puissance${pan}`, figures.kwc, <Pourquoi key="?" cle="toit.reco_puissance" />],
       ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
       // ACAL2022 — la production est celle de la conception SERVIE ; pendant le dessin, « au prochain enregistrement ».
+      // ACAL1501 — la production servie avant simulation est celle de la conception, SANS les ombres proches dessinées (cheminée,
+      // arbre) : nommée « estimation » (maquette v2) et dite « hors ombres proches » ; « simulation » seulement quand le
+      // constructeur la lit au P50 d'une simulation complète (`affichageErp.texteProductionServie`). Jamais un chiffre prétendu ombré.
       [...(enAttente ? ['Production', 'Calcul en cours']
-        : figures.productionKwh != null ? ['Production · conception', figures.production]
+        : figures.productionKwh != null ? productionDeLaPuce(figures.production)
         // M5 — la raison est celle que dit le constructeur (`affichageErp.raisonSansValeur`) : « au prochain enregistrement » seulement là où il
         // est vrai, sinon « calculée pour la conception du lead : X kWc — votre pose en compte Y kWc ».
         : ['Production', figures.production ? figures.production.replace(/^production\s+/i, '') : null]),
@@ -778,7 +818,9 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const lus = indicateurs.filter(([, valeur]) => valeur)
   // ACAL2138 — Panneaux / Puissance / Production, les valeurs MÊMES de la carte, publiées pour la poignée du tiroir (téléphone).
   const resumeTiroir = lus.filter(([libelle]) => libelle !== 'Total du site' && libelle !== 'De la consommation')
-    .map(([libelle, valeur], i) => ({ libelle, valeur, court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}` : valeur }))
+    .map(([libelle, valeur], i) => ({ libelle, valeur, court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
+      // ACAL1501 — sur la poignée (téléphone), l'estimation reste nommée, en un mot : jamais un chiffre nu pris pour une production ombrée.
+      : libelle === 'Production · estimation' ? valeur.replace(/ · hors ombres proches$/, ' · estimation') : valeur }))
   // ACAL2029 — les chiffres du constructeur sont ceux de son dernier calcul (recalcul injoignable) : DIT à côté d'eux, dans la
   // carte et, carte repliée au téléphone, en « hors ligne » au bout des valeurs de la poignée (la phrase entière au lecteur d'écran).
   const horsLigne = publiee || lus.length === 0 ? null : figures.horsLigne
@@ -935,17 +977,6 @@ export function CarteSoleil({ children }) {
   )
 }
 
-/** ACAL1981 — l'étape montre l'ensoleillement de chaque panneau (maquette Panneaux) : la carte d'accès est allumée à
-    l'entrée et éteinte à la sortie (l'Électrique teint par chaîne, ACAL1621) ; la bascule reste dans « Avancé ». */
-function useEnsoleillementALEntree(carteLue, rafraichir) {
-  useEffect(() => {
-    const allumee = () => document.getElementById('rp9-heatmap-toggle')?.getAttribute('aria-pressed') === 'true'
-    if (!carteLue || allumee()) return undefined
-    gestes.carteSoleil(); rafraichir()
-    return () => { if (allumee()) gestes.carteSoleil() }
-  }, [carteLue, rafraichir])
-}
-
 export default function EtapePanneaux({
   calepinageId, lectureSeule = false, enregistreLe = null, contexte = null, contexteEnCours = false, parcours = null,
   builderApi = null,
@@ -963,7 +994,7 @@ export default function EtapePanneaux({
   const luePart = useCouvertureALaTaille(calepinageId, kwcSansPart)
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
   const poseModifiee = usePoseModifiee(calepinageId)
-  useEnsoleillementALEntree(etat.soleil.carte != null, rafraichir)
+  useCarteSoleilALEntree(etat.soleil.carte != null, rafraichir) // ACAL1981 — partagé avec la coque en Expert (ACAL1984)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
   const [avant, setAvant] = useState(null)
   // Le sens POSÉ : le sens retenu par le moteur quand le choix est « Au mieux », sinon le sens choisi.
@@ -1002,7 +1033,7 @@ export default function EtapePanneaux({
         )}
       </section>
       {/* Lot 64 (ACAL1296 / ACAL1829) — maquette v2 : l'alerte suit « Sens de pose » ; plus bas, elle tombait sous le pli à 1440 × 900. */}
-      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} />
+      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} />
       {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
       <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g} />
       <AvisOmbresNonComptees manque={parcours?.manque} />

@@ -26,19 +26,31 @@ function css(a: number): string {
 const LIBELLE_OMBRE = 'à l’ombre (0 %)';
 const LIBELLE_SOLEIL = 'plein soleil (100 %)';
 
-/** HTML de la barre de légende ; `periode` = libellé de la période évaluée. */
-export function htmlLegendeAcces(periode: string): string {
+/** ACAL1984 — teinte NEUTRE (sRGB 0–1) d'un module dont l'accès solaire est inconnu (hors de la table calculée) : ni une
+ *  valeur d'accès inventée, ni le verre nu (sombre) au milieu de modules teintés. Gris ardoise, hors des deux palettes
+ *  (bleu nuit → or, rouge → vert) ; la légende le nomme dès qu'un module la porte. */
+export const TEINTE_OMBRAGE_NON_CALCULE = Object.freeze({ r: 0.62, g: 0.64, b: 0.68 });
+export const LIBELLE_OMBRAGE_NON_CALCULE = 'ombrage non calculé';
+
+/** HTML de la barre de légende ; `periode` = libellé de la période évaluée ; `nonCalcule` : un module posé porte la teinte
+ *  « ombrage non calculé » (ACAL1984), nommée sous la barre. */
+export function htmlLegendeAcces(periode: string, nonCalcule = false): string {
   const [c0, c1, c2] = [css(0), css(0.5), css(1)];
+  const n = TEINTE_OMBRAGE_NON_CALCULE;
+  const neutre = `rgb(${Math.round(n.r * 255)},${Math.round(n.g * 255)},${Math.round(n.b * 255)})`;
   return (
     `<div style="height:8px;border-radius:4px;background:linear-gradient(to right,${c0},${c1},${c2})"></div>` +
     '<div style="display:flex;justify-content:space-between">' +
     `<span>${LIBELLE_OMBRE}</span><span>${LIBELLE_SOLEIL}</span></div>` +
-    `<div>Période évaluée : ${esc(periode)}</div>`
+    `<div>Période évaluée : ${esc(periode)}</div>` +
+    (nonCalcule
+      ? `<div data-legende="ombrage-non-calcule"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${neutre}"></span> ${LIBELLE_OMBRAGE_NON_CALCULE}</div>`
+      : '')
   );
 }
 
 /** Pose (ou retire, `periode` null) la légende juste sous la note ; sans note, rien n'est créé. */
-export function poserLegendeAcces(noteEl: HTMLElement | null, periode: string | null): void {
+export function poserLegendeAcces(noteEl: HTMLElement | null, periode: string | null, nonCalcule = false): void {
   const parent = noteEl?.parentElement;
   if (!noteEl || !parent) return;
   let el = parent.querySelector('#rp9-heatmap-legend');
@@ -56,7 +68,7 @@ export function poserLegendeAcces(noteEl: HTMLElement | null, periode: string | 
     (el as HTMLElement).style.flexBasis = '100%';
     noteEl.after(el);
   }
-  el.innerHTML = htmlLegendeAcces(periode);
+  el.innerHTML = htmlLegendeAcces(periode, nonCalcule);
 }
 
 /** ACAL1621 — la part du 2D dont la composition de l'image a besoin (un vrai `CanvasRenderingContext2D` y répond). */

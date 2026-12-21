@@ -24,7 +24,7 @@ import { ContexteCoque } from '../contexteCoque'
 import { sousTitrePose } from '../projet'
 import EtapePanneaux from './EtapePanneaux'
 import { ConfirmProvider } from '../../../../../providers/ConfirmProvider'
-import { usePoseVivante } from './panneaux/constructeur'
+import { lireConstructeur, oublierOmbresGardees, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
 import { partSelonLaSimulation } from './panneaux/sources'
@@ -141,6 +141,7 @@ async function puceAvec(resultat) {
   return within(noeudCarte).getByTestId('cal-sur-carte-resume')
 }
 afterEach(() => {
+  oublierOmbresGardees() // ACAL1296 — « Garder » vaut pour la session : chaque test en ouvre une
   cleanup()
   document.getElementById('faux-constructeur')?.remove()
   noeudCarte?.remove()
@@ -195,6 +196,21 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(screen.queryByText(/Raccorder/)).toBeNull()
     expect(document.body).not.toHaveTextContent('En stock')
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-module')).toHaveTextContent('580 Wc · 2,28 × 1,13 m'))
+  })
+
+  it('ACAL2159 — aucun pan sélectionné : le sélecteur reste visible, désactivé, et dit de sélectionner un pan', async () => {
+    monterConstructeur()
+    // `zones.ts::syncModulePicker` cache le sélecteur du script tant qu'aucun pan n'est actif.
+    document.getElementById('faux-constructeur').insertAdjacentHTML('beforeend', '<div id="rp9-pan-module" hidden></div>')
+    rendre()
+    const carte = screen.getByTestId('cal-panneaux-module')
+    expect(within(carte).getByRole('button', { name: /Module par défaut/ })).toBeDisabled()
+    expect(within(carte).getByText('Sélectionnez un pan sur la carte pour choisir son module.')).toBeInTheDocument()
+    expect(carte.querySelector('[data-zone="aucun-module"]')).toBeNull()
+    // Un pan sélectionné : à la relecture suivante du constructeur, le sélecteur s'ouvre, la phrase s'éteint.
+    document.getElementById('rp9-pan-module').hidden = false
+    await waitFor(() => expect(within(carte).getByRole('button', { name: /Module par défaut/ })).toBeEnabled())
+    expect(within(carte).queryByText('Sélectionnez un pan sur la carte pour choisir son module.')).toBeNull()
   })
 
   it('carte du modèle : le choix part au vrai sélecteur (comme le sélecteur du pan)', async () => {
@@ -543,6 +559,19 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const max = screen.getByTestId('cal-panneaux-option-max')
     await waitFor(() => expect(max).toHaveTextContent('Aucun panneau ne tient sur ce toit : le retrait de rive'))
+  })
+
+  it('lot 69 — besoin à la cible (12) mais 2 panneaux posés : « Couvrir la facture » n’est pas choisie, son clic repose 12', async () => {
+    const { espion } = monterConstructeur({ besoin: '12', panneaux: '2 × 580 W', kwc: '1,16 kWc', cover: '14 %' })
+    const surInput = espion('#rp9-need-input', 'input')
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc'))
+    expect(facture).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText(/Pose actuelle : 2 panneaux/)).toBeInTheDocument()
+    fireEvent.click(facture)
+    expect(surInput).toHaveBeenCalledTimes(1)
+    expect(document.getElementById('rp9-need-input').value).toBe('12')
   })
 
   it('tiennent < cible : la carte dit ce qui tient, jamais la taille irréalisable', async () => {
@@ -1059,12 +1088,45 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const alerte = screen.getByTestId('cal-panneaux-ombre')
     expect(alerte).toHaveTextContent('2 panneaux à l’ombre')
-    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil de votre société.')
     fireEvent.click(within(alerte).getByRole('button', { name: 'Retirer ces 2 panneaux' }))
     expect(retirer).toHaveBeenCalledTimes(1)
     fireEvent.click(within(alerte).getByRole('button', { name: 'Garder' }))
     await waitFor(() => expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull())
     expect(retirer).toHaveBeenCalledTimes(1)
+  })
+
+  // ACAL1296 (a) — « Garder » vaut pour la session : quitter l'étape et y revenir, ou changer le seuil, ne la fait pas revenir ;
+  // seul un AUTRE ensemble de modules visés la ramène.
+  it('ACAL1296 alerte d’ombrage : « Garder » tient au retour sur l’étape et au changement de seuil ; un autre ensemble de modules la ramène', async () => {
+    const { htmlProposition } = await import('@roofpro/shadingUi')
+    const proposition = (count, seuil, vises) => htmlProposition({ count, threshold: seuil, kwcLost: 0.58 * count, remaining: 6 - count, averageBefore: 0.9, averageAfter: 0.97 }, seuil, true, vises, 'dossier')
+    monterConstructeur()
+    const zone = document.getElementById('rp9-solar-access')
+    act(() => { zone.innerHTML = proposition(2, 0.9, 'nº5, nº6'); Object.assign(zone.dataset, { ombreModules: 'nº5, nº6', ombreSeuil: '90' }) })
+    const premier = rendre({ calepinageId: 'acal1296' })
+    fireEvent.click(within(await screen.findByTestId('cal-panneaux-ombre')).getByRole('button', { name: 'Garder' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull())
+    premier.unmount(); rendre({ calepinageId: 'acal1296' }) // quitter l'étape puis y revenir
+    act(() => { zone.innerHTML = proposition(2, 0.92, 'nº5, nº6'); zone.dataset.ombreSeuil = '92' }) // seuil changé, mêmes modules
+    await waitFor(() => expect(lireConstructeur().ombre?.seuil).toBe(92))
+    expect(screen.queryByTestId('cal-panneaux-ombre')).toBeNull()
+    act(() => { zone.innerHTML = proposition(3, 0.95, 'nº4, nº5, nº6'); Object.assign(zone.dataset, { ombreModules: 'nº4, nº5, nº6', ombreSeuil: '95' }) })
+    const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 })
+    expect(alerte).toHaveTextContent('3 panneaux passent sous 95 % d’accès solaire, le seuil de ce dossier.')
+  })
+
+  // ACAL1296 (d) — seuil au-dessus de tous les modules : aucune proposition (le pan serait vidé), mais une alerte qui le dit.
+  it('ACAL1296 alerte d’ombrage : tous les panneaux sous le seuil ⇒ dit, sans bouton Retirer', async () => {
+    const { htmlProposition } = await import('@roofpro/shadingUi')
+    monterConstructeur()
+    const zone = document.getElementById('rp9-solar-access')
+    act(() => { zone.innerHTML = htmlProposition(null, 0.98, true, '', 'dossier', 6); Object.assign(zone.dataset, { ombreTous: '6', ombreSeuil: '98' }) })
+    rendre()
+    const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 })
+    expect(alerte).toHaveTextContent('Les 6 panneaux de ce pan sont à l’ombre')
+    expect(alerte).toHaveTextContent('Tous reçoivent moins de 98 % d’accès solaire, le seuil de ce dossier. Aucun retrait n’est proposé : il viderait le pan.')
+    expect(within(alerte).queryByRole('button', { name: /Retirer/ })).toBeNull()
   })
 
   // ACAL1532 — R96 « rien n'est joué à l'ouverture » : écran monté AVANT la fin du boot, le script publie ensuite SA proposition.
@@ -1075,7 +1137,7 @@ describe('étape Panneaux — panneau de droite', () => {
     act(() => { zone.innerHTML = proposition; zone.dataset.ombreDe = 'de la cheminée'; zone.dataset.ombreSeuil = '95' }) // rejeu 18 — le seuil publié
     const alerte = await screen.findByTestId('cal-panneaux-ombre', {}, { timeout: 2000 }) // relue par le constructeur, sans geste
     expect(alerte.querySelector('h2')).toHaveTextContent('4 panneaux à l’ombre de la cheminée')
-    expect(alerte).toHaveTextContent('4 panneaux passent sous le seuil d’accès solaire de 95 % réglé pour ce dossier.'); expect(within(alerte).getByRole('button', { name: 'Retirer ces 4 panneaux' })).toBeTruthy()
+    expect(alerte).toHaveTextContent('4 panneaux passent sous 95 % d’accès solaire, le seuil de ce dossier.'); expect(within(alerte).getByRole('button', { name: 'Retirer ces 4 panneaux' })).toBeTruthy()
     const [lu, publie] = [alerte.textContent, [zone.innerHTML, { ...zone.dataset }]]; premier.unmount(); rendre() // rouvrir
     expect([screen.getByTestId('cal-panneaux-ombre').textContent, zone.innerHTML, { ...zone.dataset }]).toEqual([lu, ...publie])
   })
@@ -1097,7 +1159,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const alerte = screen.getByTestId('cal-panneaux-ombre')
     expect(alerte).toHaveTextContent(phrase)
-    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil de votre société.')
     expect(alerte.textContent).not.toMatch(/coûte peu/i)
   })
 
@@ -1105,7 +1167,7 @@ describe('étape Panneaux — panneau de droite', () => {
     monterConstructeur({ ombre: 2 })
     rendre()
     const alerte = screen.getByTestId('cal-panneaux-ombre')
-    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil de votre société.')
     expect(alerte.textContent).not.toMatch(/fait perdre|coûte peu/i)
   })
 
@@ -1301,12 +1363,31 @@ describe('étape Panneaux — sur la carte', () => {
     expect(bloc).toHaveTextContent('OmbragéPlein soleil')
   })
 
+  it('ACAL1501 — puce : la production servie avant simulation se dit « estimation, hors ombres proches », celle d’une simulation complète « simulation »', async () => {
+    monterConstructeur({ prod: '6 689 kWh/an · estimation', cover: '—' })
+    rendre()
+    let puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('6 689'))
+    expect(puce).toHaveTextContent('Production · estimation')
+    expect(puce).toHaveTextContent('6 689 kWh / an · hors ombres proches')
+    expect(puce.textContent.split('estimation')).toHaveLength(2) // la mention du constructeur n'est pas dite deux fois
+    cleanup()
+    document.getElementById('faux-constructeur').remove()
+    monterConstructeur({ prod: '6 412 kWh/an · simulation', cover: '—' })
+    rendre()
+    puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('6 412'))
+    expect(puce).toHaveTextContent('Production · simulation')
+    expect(puce).not.toHaveTextContent('hors ombres proches')
+    expect(puce).not.toHaveTextContent('estimation')
+  })
+
   it('puce : les quatre chiffres lus ; un chiffre absent est omis', async () => {
     monterConstructeur()
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(puce).toHaveTextContent('11 480'))
-    for (const t of ['Panneaux', '12', 'Puissance', '6,96 kWc', 'Production · conception', '11 480 kWh / an', 'De la consommation', '≈ 82 %']) {
+    for (const t of ['Panneaux', '12', 'Puissance', '6,96 kWc', 'Production · estimation', '11 480 kWh / an · hors ombres proches', 'De la consommation', '≈ 82 %']) {
       expect(puce).toHaveTextContent(t)
     }
     cleanup()
@@ -1347,7 +1428,7 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('Production la première année')
     // Espaces normalisés (la valeur rendue est insécable) : sinon l'assertion « absent » passerait à vide.
     expect(sansEspaces(puce.textContent)).not.toContain(sansEspaces(kwh(servi.production.total.p50_kwh)))
-    expect(puce).toHaveTextContent('Production · conception')
+    expect(puce).toHaveTextContent('Production · estimation')
     act(() => publierPoseModifiee(7, false)) // enregistrée : la simulation servie redevient celle de l'écran
     expect(puce).toHaveTextContent('Production la première année')
   })
@@ -1517,7 +1598,7 @@ describe('étape Panneaux — sur la carte', () => {
   it('puce : résultat publié INCOMPLET → l’estimation reste, et la simulation est CITÉE à côté (ACAL1914), jamais à sa place', async () => {
     const puce = await puceAvec({ simule: true, simulation_perimee: false,
       production: { total: { p50_kwh: 52695, complete: false } }, pose: { total_modules: 36 } })
-    expect(puce).toHaveTextContent('Production · conception')
+    expect(puce).toHaveTextContent('Production · estimation')
     expect(puce).not.toHaveTextContent('Production la première année')
     await waitFor(() => expect(within(puce).getByTestId('cal-puce-simulation-incomplete')).toHaveTextContent('La simulation dit 52 695 kWh'))
     expect(puce).toHaveTextContent('borne haute')
@@ -1539,7 +1620,7 @@ describe('étape Panneaux — sur la carte', () => {
       electrique: { verdicts: [{ code: 'vmp_hot_over_mppt_min', conforme: false, raison }] }, pose: { total_modules: 36 } })
     const reserve = await waitFor(() => { const z = puce.querySelector('[data-zone="production-nulle"]'); expect(z).not.toBeNull(); return z })
     for (const t of ['La simulation ne trouve aucune production pour cette pose.', 'Cause : Par forte chaleur, la tension des panneaux (105,4 V)', 'à l’étape Électrique']) expect(reserve).toHaveTextContent(t)
-    expect(puce).toHaveTextContent('Production · conception')
+    expect(puce).toHaveTextContent('Production · estimation')
   })
 
   it('puce : résultat périmé ou complet → aucune phrase « la simulation dit » (ACAL1914)', async () => {
@@ -1552,7 +1633,7 @@ describe('étape Panneaux — sur la carte', () => {
   it('puce : résultat périmé → l’estimation du constructeur, nommée « estimation »', async () => {
     const puce = await puceAvec({ simule: true, simulation_perimee: true,
       production: { total: { p50_kwh: 52695, complete: true } }, pose: { total_modules: 36 } })
-    expect(puce).toHaveTextContent('Production · conception')
+    expect(puce).toHaveTextContent('Production · estimation')
     expect(puce).toHaveTextContent('11 480 kWh / an')
     expect(puce).not.toHaveTextContent('52 695')
   })
@@ -1619,7 +1700,7 @@ describe('étape Panneaux — sur la carte', () => {
     expect(phrase).toHaveTextContent('Production et économie calculées pour la conception du lead : 21,60 kWc — votre pose en compte 6,96 kWc.')
     expect(puce.textContent.split('calculées pour la conception').length).toBe(2) // une seule fois
     expect(puce).not.toHaveTextContent('prochain enregistrement')
-    expect(puce).not.toHaveTextContent('Production · conception') // aucune production en kWh n'est servie
+    expect(puce).not.toHaveTextContent('Production · estimation') // aucune production en kWh n'est servie
   })
 
   // Lot 11 — la carte de pose du constructeur dit « N panneaux posés ne sont raccordés à aucune chaîne » : le panneau pas-à-pas la relit.
@@ -1994,7 +2075,8 @@ describe('ACAL1829 — l’étape Panneaux à sa maquette v2', () => {
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc'))
     expect([...facture.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['12', '6,96', '82 %'])
-    expect(cs(facture.querySelector('.cal-pan-option-nom')).fontFamily).toBe('var(--font-display)')
+    // Lot 69 (ACAL1829) — la police titre de l'atelier (Archivo d'abord) ; la pile globale n'est plus qu'un repli.
+    expect(cs(facture.querySelector('.cal-pan-option-nom')).fontFamily).toBe('var(--cal-police-titre, var(--font-display))')
     expect(cs(facture).borderRadius).toBe('14px')
     expect(facture).toHaveAttribute('aria-pressed', 'true')
     expect(cs(facture).background).toContain('--cal-choisi-fond')

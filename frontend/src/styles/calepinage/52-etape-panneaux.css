@@ -62,14 +62,14 @@
 }
 .cal-coque .cal-pan-option-pose:disabled { opacity: 0.6; cursor: not-allowed; }
 .cal-coque .cal-pan-option-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cal-coque .cal-pan-option-nom { font-family: var(--font-display); font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
+.cal-coque .cal-pan-option-nom { font-family: var(--cal-police-titre, var(--font-display)); font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
 .cal-coque .cal-pan-option-ligne {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 0.8125rem; font-weight: 400; color: var(--cal-texte-2);
 }
 .cal-coque .cal-pan-option-ligne > span { white-space: nowrap; }
 /* Une phrase sans chiffre (« Aucun panneau ne tient sur ce toit… ») se replie à la largeur de la carte : jamais coupée. */
 .cal-coque .cal-pan-option-ligne > .cal-pan-seg-phrase { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
-.cal-coque .cal-pan-option-ligne b { font-family: var(--font-display); font-size: 0.9375rem; font-weight: 700; color: var(--cal-texte-1); }
+.cal-coque .cal-pan-option-ligne b { font-family: var(--cal-police-titre, var(--font-display)); font-size: 0.9375rem; font-weight: 700; color: var(--cal-texte-1); }
 /* T4-X8-011 — la phrase de la conception sous la ligne des chiffres : elle se replie, jamais coupée (aucun nowrap, aucune ellipse). */
 .cal-coque .cal-pan-option-phrase {
   font-size: 0.75rem; line-height: 1.45; color: var(--cal-texte-2); white-space: normal; overflow-wrap: anywhere;
@@ -249,7 +249,7 @@
 /* Rejeu 24 (ACAL2028) — la part de la bande sans valeur : « — » puis la raison courte (12 px, une ligne, cible 44 px de haut
    au toucher via le résumé), le motif servi replié sous elle, borné à la largeur d'une case. */
 .cal-coque .cal-pan-puce .cal-pan-puce-omise { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; }
-.cal-coque .cal-pan-puce .cal-pan-puce-omise > span[aria-hidden] { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; line-height: 22px; }
+.cal-coque .cal-pan-puce .cal-pan-puce-omise > span[aria-hidden] { font-family: var(--cal-police-titre, var(--font-display)); font-size: 1.25rem; font-weight: 600; line-height: 22px; }
 .cal-coque .cal-pan-puce .cal-pan-puce-omise :is(summary, .cal-pan-puce-raison) {
   font-size: 0.75rem; line-height: 16px; color: var(--cal-texte-3); white-space: nowrap; cursor: pointer;
 }

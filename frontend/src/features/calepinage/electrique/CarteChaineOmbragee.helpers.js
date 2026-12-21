@@ -35,13 +35,14 @@ export function chainesTouchees(cascade) {
   return { chaines, hypothese: entree.hypothese_orientation?.texte ?? '' }
 }
 
-/** La phrase de la carte : modules ombrés, module le plus ombré, fourchette de perte. */
-export function phraseChaine(chaine) {
+/** La phrase de la carte : modules ombrés, module le plus ombré, fourchette de perte. Lot 69 — `origine` : la source
+    du seuil ('dossier' | 'societe'), celle que lit l'étape Panneaux (`lireOrigineSeuil`), dite avec les mêmes mots. */
+export function phraseChaine(chaine, origine = 'societe') {
   const n = ombresNonEquipes(chaine).length
   const basse = chaine?.bornes?.basse?.perte_chaine_pct
   const haute = chaine?.bornes?.haute?.perte_chaine_pct
   const parties = []
-  if (n > 0) parties.push(`${n} module${n > 1 ? 's' : ''} sous le seuil de votre société`)
+  if (n > 0) parties.push(`${n} module${n > 1 ? 's' : ''} sous le seuil ${origine === 'dossier' ? 'de ce dossier' : 'de votre société'}`)
   const acces = chaine?.module_le_plus_ombre?.acces
   if (typeof acces === 'number') parties.push(`le module le plus ombré reçoit ${pct(acces * 100, 0)} du soleil`)
   if (typeof basse === 'number' && typeof haute === 'number') {

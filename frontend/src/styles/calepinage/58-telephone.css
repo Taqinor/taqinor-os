@@ -154,7 +154,7 @@
 .cal-tel-titre-ligne { display: flex; align-items: baseline; justify-content: space-between; }
 .cal-tel-h { margin: 0; font-family: var(--cal-police-titre); font-weight: 600; font-size: 1.25rem; line-height: normal; letter-spacing: -0.01em; }
 .cal-tel-compte { font-size: 0.875rem; color: var(--cal-texte-2); }
-.cal-tel-compte b { font: 700 0.9375rem var(--font-display); color: var(--cal-texte-1); }
+.cal-tel-compte b { font: 700 0.9375rem var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
 /* Un trait doré par genre de photo servi : pris = or, à prendre = piste. */
 .cal-tel-barre { display: flex; gap: 3px; }
 .cal-tel-barre-trait { flex: 1; height: 5px; border-radius: 3px; background: var(--cal-progression-a-venir); }
@@ -259,7 +259,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  font: 600 1.25rem var(--font-display);
+  font: 600 1.25rem var(--cal-police-titre, var(--font-display));
   color: var(--cal-texte-1);
   font-variant-numeric: tabular-nums;
 }
@@ -299,7 +299,7 @@
   align-items: center;
   column-gap: 8px;
   white-space: nowrap;
-  font-family: var(--font-display);
+  font-family: var(--cal-police-titre, var(--font-display));
   font-weight: 700;
   font-size: 1.25rem;
   letter-spacing: -0.01em;
@@ -653,7 +653,7 @@
 }
 .cal-coque .cal-client-soleil-lecture[aria-pressed='true'] { background: var(--cal-action); color: var(--cal-action-texte); }
 .cal-coque .cal-client-soleil-curseur { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 2px; align-self: end; }
-.cal-coque .cal-client-soleil-quand { font: 600 0.9375rem var(--font-display); line-height: 1.2; }
+.cal-coque .cal-client-soleil-quand { font: 600 0.9375rem var(--cal-police-titre, var(--font-display)); line-height: 1.2; }
 .cal-client-soleil-etiquette { font-size: 0.75rem; color: var(--cal-texte-2); }
 .cal-coque .cal-client-soleil-piste { grid-column: 2; grid-row: 2; position: relative; min-width: 0; align-self: start; }
 .cal-coque .cal-client-soleil .cal-segmente { grid-column: 3; grid-row: 1 / span 2; border-radius: 13px; }
@@ -686,7 +686,7 @@
 .cal-client-nuit > * { position: relative; }
 .cal-client-marine-kwh { display: flex; flex-direction: column; }
 .cal-client-marine-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cal-client-marine-gros { font: 700 2.875rem/1 var(--font-display); letter-spacing: -0.025em; white-space: nowrap; }
+.cal-client-marine-gros { font: 700 2.875rem/1 var(--cal-police-titre, var(--font-display)); letter-spacing: -0.025em; white-space: nowrap; }
 .cal-client-pilule {
   display: flex;
   align-items: center;
@@ -704,7 +704,7 @@
 .cal-client-marine-filet { height: 1px; margin: 12px 0; border: 0; background: color-mix(in srgb, var(--app-tile-glyph) 12%, transparent); }
 .cal-client-marine-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .cal-client-marine-chiffre { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cal-client-marine-valeur { font: 700 1.875rem/1 var(--font-display); letter-spacing: -0.02em; white-space: nowrap; }
+.cal-client-marine-valeur { font: 700 1.875rem/1 var(--cal-police-titre, var(--font-display)); letter-spacing: -0.02em; white-space: nowrap; }
 /* Une valeur en mots (« calcul en cours ») passe à la ligne : jamais tronquée à 390 px. */
 .cal-client-marine-valeur-texte { white-space: normal; font-size: 1.25rem; line-height: 1.15; }
 .cal-client-marine-valeur small { font: 500 1rem var(--font-brand); letter-spacing: 0; color: var(--cal-bulle-texte); }

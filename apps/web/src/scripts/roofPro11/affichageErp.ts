@@ -10,6 +10,17 @@ import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resou
  *  la conception SERVIE ; pendant le dessin (kWc posé ≠ kWc servi) il ne montre que panneaux et kWc posés. */
 export const AU_PROCHAIN_ENREGISTREMENT = 'production au prochain enregistrement';
 export const ECONOMIE_AU_PROCHAIN_ENREGISTREMENT = 'économie au prochain enregistrement';
+/** Lot 69 (ACAL853) — la production servie est le P50 de la simulation complète (`simulationFraiche.js::chiffrageAvecSimulation`,
+ *  page hôte) : sa source, l'état de l'économie retirée avec elle, et ce que la case de l'économie dit alors. */
+export const SOURCE_SIMULATION = 'simulation';
+export const ETAT_DEVIS_A_METTRE_A_JOUR = 'devis_a_mettre_a_jour';
+export const ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS = 'économie : à la mise à jour du devis';
+/** Vrai quand la production servie est le P50 du rapport (jamais celle de la conception). */
+export const productionDeLaSimulation = (chiffrage: ChiffrageAtelier | null | undefined): boolean =>
+  chiffrage?.production_annuelle_kwh?.source === SOURCE_SIMULATION;
+/** La production servie avec le mot de sa source : « simulation » (le P50 du rapport) ou « estimation » (la conception). */
+export const texteProductionServie = (kwh: number, chiffrage: ChiffrageAtelier | null | undefined): string =>
+  `${fmt(Math.round(kwh))} kWh/an · ${productionDeLaSimulation(chiffrage) ? 'simulation' : 'estimation'}`;
 /** M5 — la vraie raison d'une valeur absente. Au niveau de règles 14, enregistrer la pose ne change PAS la taille de la
  *  conception : si la taille servie diffère de celle posée, la valeur ne viendra jamais — on le dit avec les deux tailles.
  *  « au prochain enregistrement » ne reste que là où il est vrai (même taille mais bloc pas encore relu ; rien d'enregistré). */
@@ -17,6 +28,9 @@ export function raisonSansValeur(chiffrage: ChiffrageAtelier | null | undefined,
   // T4-X9-007 — tailles différentes : la case d'un chiffre clé dit « — » ; la phrase se lit UNE fois, en texte courant,
   // sous les cartes qu'elle explique (`phraseTaillesDuChiffrage`).
   if (tailleDifferente(serviNb(chiffrage?.kwc), kwc)) return '—';
+  // Lot 69 (ACAL853) — la production affichée est le P50 du rapport : l'économie servie (calculée sur la production de la
+  // conception) est retirée par la page hôte ; celle du P50 vient avec la mise à jour du devis, jamais calculée ici.
+  if (grandeur === 'économie' && chiffrage?.economie_annee1_mad?.etat === ETAT_DEVIS_A_METTRE_A_JOUR) return ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS;
   // T4-X2-006 / T4-X9-013 — bloc « non servi » (calepinage sans lead, agricole) : aucune conception ne viendra à
   // l'enregistrement ; la case dit « — » (la production est celle de la simulation, relayée à part).
   if (chiffrage?.production_annuelle_kwh?.etat === 'non_servi') return '—';
@@ -214,7 +228,9 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
     const partielle = part != null && part < 1; // lot 11 — des panneaux posés ne sont raccordés à aucune chaîne
     const servie = partielle ? null : serviNb(chiffrage?.economie_annee1_mad);
     // ACAL1612 — l'ERP n'invente aucun taux : la durée est celle que la simulation a servie, sinon il dit pourquoi il se tait.
-    return `Année 1 ~${fmt(Math.round(servieProd * (part ?? 1)))} kWh/an${factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`}. ${phraseDansLaDuree(chiffrage)}`;
+    // Lot 69 (ACAL853) — production du rapport (P50) : « (simulation) », jamais l'économie d'une autre production à côté.
+    const suite = productionDeLaSimulation(chiffrage) ? ' (simulation)' : factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`;
+    return `Année 1 ~${fmt(Math.round(servieProd * (part ?? 1)))} kWh/an${suite}. ${phraseDansLaDuree(chiffrage)}`;
   }
   const prod = d.annualKwh;
   const fac25 = degradationFactor(LIFETIME_YEARS);
@@ -254,7 +270,8 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
   if (estPompage(chiffrage)) return '—'; // ACAL1268
   const brute = productionServie(chiffrage, kwc); // lot 11 — servie au kWc de TOUS les posés : ramenée à la part raccordée
   const servie = brute == null ? null : brute * (part ?? 1);
-  if (servie != null) return `${fmt(Math.round(servie))} kWh/an${texteSimulation(servie, chiffrage, kwc)}`;
+  // Lot 69 (ACAL853) — le mot de la source ; le P50 servi n'est jamais comparé à lui-même (« écart + 0 % »).
+  if (servie != null) return `${texteProductionServie(servie, chiffrage)}${productionDeLaSimulation(chiffrage) ? '' : texteSimulation(servie, chiffrage, kwc)}`;
   return annualKwh > 0 ? productionSansServie(chiffrage, kwc) : '—';
 }
 

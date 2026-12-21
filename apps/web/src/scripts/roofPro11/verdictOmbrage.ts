@@ -54,6 +54,7 @@ export function phraseVerdictOmbrage(
   lowCount: number | null | undefined,
   reglages: { simulation?: unknown } | null | undefined,
   servie: number | null = null,
+  origine: 'dossier' | 'societe' = 'societe', // ACAL1296 (b) — la VRAIE source du seuil (`seuilEffectifAccesSolaire`)
 ): string {
   const sim = reglages?.simulation as Record<string, Reglage> | null | undefined;
   const texte = servie != null ? textePerteServie(servie) : textePerteOmbrage(facteurAnnuel);
@@ -62,6 +63,6 @@ export function phraseVerdictOmbrage(
   const n = lowCount;
   return `Ombrage du pan, ${texte ?? 'aucune perte sur la production annuelle'} (${servie != null ? 'simulation' : 'estimation de l’atelier'})`
     + (etiquette ? `, lecture « ${etiquette} »` : '')
-    + (n == null ? '' : ` — ${n} module${n > 1 ? 's' : ''} sous le seuil de votre société`)
+    + (n == null ? '' : ` — ${n} module${n > 1 ? 's' : ''} sous le seuil ${origine === 'dossier' ? 'de ce dossier' : 'de votre société'}`)
     + '.';
 }

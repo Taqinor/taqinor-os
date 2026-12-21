@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { partServie } from '../production/chiffresServis'
+import { ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION } from '@roofpro/affichageErp'
+import { memeTaille } from '@roofpro/tailleConception'
 
 /* T4-X2-006 — LA production SIMULÉE de la pose, quand elle est fraîche, pour la vue Expert de l'atelier : la ligne de
    résumé (`ResumeAtelier`) et la case « Production » du Total (relayée au constructeur par `chiffrageAvecSimulation`).
@@ -128,11 +130,21 @@ export function consommationFraiche(resultat) {
 // (`vueClient.helpers.js::partDeLaConsommation`) la dit ; `conceptionDite` : la règle dit la part de la CONCEPTION (même
 // grandeur) ; `repondu` : `resultat/` a répondu pour cette pose — sans P50 frais, l'outil reçoit alors `simulation.a_jour: false`
 // (et `conception_dite`) ; sans réponse, aucune clé `simulation` : l'outil dit « — » sous « De la consommation ».
+// Lot 69 (ACAL853, fondateur : un seul chiffre par valeur, celui du rapport) — `productionDuRapport` : la simulation est
+// COMPLÈTE (`chiffresServis.js::etatSimulation(...).complet`). Avec elle, et seulement si la conception servie est de LA taille
+// simulée (`tailleConception.ts::memeTaille` sur les kWc ; l'outil compare ensuite ce kWc à celui de la pose à l'écran,
+// `affichageErp.ts::productionServie`), la production de la conception devient le P50 (`source: 'simulation'`) et l'économie
+// servie — calculée sur l'AUTRE production — est retirée (« économie : à la mise à jour du devis »). Rien n'est calculé ici.
 export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null, ombres = null,
-  { couverture = null, consommation = null, conceptionDite = false, repondu = false } = {}) {
+  { couverture = null, consommation = null, conceptionDite = false, repondu = false, productionDuRapport = false } = {}) {
   const dite = conceptionDite ? { conception_dite: true } : {}
   if (p50 == null) return chiffrage && repondu ? { ...chiffrage, simulation: { a_jour: false, ...dite } } : chiffrage ?? null
-  return { ...(chiffrage ?? {}), simulation: { p50_kwh: p50, a_jour: true, ...(duree ? { duree } : {}), ...(kwc != null ? { kwc } : {}),
+  const kwcConception = chiffrage?.kwc?.etat === 'servi' ? nombre(chiffrage.kwc.valeur) : null
+  const duRapport = productionDuRapport && memeTaille(kwcConception, kwc) ? {
+    production_annuelle_kwh: { ...(chiffrage.production_annuelle_kwh ?? {}), valeur: p50, etat: 'servi', source: SOURCE_SIMULATION },
+    economie_annee1_mad: { valeur: null, etat: ETAT_DEVIS_A_METTRE_A_JOUR },
+  } : {}
+  return { ...(chiffrage ?? {}), ...duRapport, simulation: { p50_kwh: p50, a_jour: true, ...(duree ? { duree } : {}), ...(kwc != null ? { kwc } : {}),
     ...(ombres != null ? { ombres_proches_pct: ombres } : {}), ...(couverture != null ? { taux_couverture: couverture } : {}),
     ...(consommation != null ? { consommation_kwh: consommation } : {}), ...dite } }
 }
