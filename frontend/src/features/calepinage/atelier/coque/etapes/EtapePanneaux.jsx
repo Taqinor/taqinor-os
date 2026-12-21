@@ -152,6 +152,10 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     publiee: productionPubliee(resultat),
     // D-ACAL-86 — un seul chiffre de production : tant que `resultat/` n'a pas répondu, celui de la conception va changer.
     resultatEnAttente: !!lectureResultat.loading && resultat == null,
+    // Lot 69 (tablette) — la lecture a ÉCHOUÉ (et aucune relecture n'a servi) : « Calcul en cours » retombe, la puce dit l'échec et
+    // offre « Réessayer » (la même lecture), jamais un calcul qui ne finit pas.
+    resultatEchec: !lectureResultat.loading && !!lectureResultat.error && resultat == null,
+    relireResultatEchoue: lectureResultat.refetch,
     resultat, // ACAL1728 — les valeurs des « ? » de la production publiée
     aRefaire: simulationARefaire(resultat), // T4-X2-002
     simulationEnCours, // Lot 23 / O-7
@@ -738,7 +742,7 @@ function usePublierResume(valeurs) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null, chiffrage = null }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
@@ -804,7 +808,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   // Lot 59 (rejeu 25) — la pose simulée ne produit rien : LA réserve de l'étape Résultats, du même verdict servi ; les chiffres restent.
   const raisonsNulle = publiee ? null : raisonsProductionNulle(resultat)
   const nulleTexte = raisonsNulle ? [TITRE_PRODUCTION_NULLE, ...causesProductionNulle(raisonsNulle), GESTE_PRODUCTION_NULLE].join(' ') : null
-  if (lus.length === 0 && !phrase && !aRefaireTexte && !enCoursTexte && !incompleteTexte && !nonRaccordesTexte && !nulleTexte) return null
+  if (lus.length === 0 && !phrase && !echecLecture && !aRefaireTexte && !enCoursTexte && !incompleteTexte && !nonRaccordesTexte && !nulleTexte) return null
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
@@ -821,6 +825,12 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       {enCoursTexte && <p className="cal-pan-puce-phrase" role="status" data-testid="cal-puce-simulation-en-cours">{enCoursTexte}</p>}
       {incompleteTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-simulation-incomplete">{incompleteTexte}</p>}
       {nulleTexte && <p className="cal-pan-puce-phrase" role="status" data-zone="production-nulle">{nulleTexte}</p>}
+      {echecLecture && !publiee && (
+        <p className="cal-pan-puce-phrase" role="alert" data-zone="resultat-echec">
+          {'La production simulée n’a pas pu être lue — '}
+          <button type="button" className="cal-pan-lien" onClick={reessayerLecture}>Réessayer</button>
+        </p>
+      )}
     </CarteFlottante>
   )
 }
@@ -847,6 +857,8 @@ function accesServisPose(builderApi) {
   return valeurs.length ? { min: Math.min(...valeurs), max: Math.max(...valeurs) } : null
 }
 
+const ETENDUE_MIN_RAMPE = 0.3 // premier arrêt de la rampe : en dessous, les couleurs ne se distinguent plus
+
 /** La borne chiffrée : l'accès solaire (0,6 = 60 % du soleil reçu), le mot de la carte d'accès solaire. */
 const borneAcces = (a) => (Math.round(a * 100) >= 100 ? 'plein soleil 100 %' : `accès solaire ${Math.round(a * 100)} %`)
 
@@ -857,7 +869,8 @@ function LegendeSoleil({ carte, g, builderApi = null }) {
   // Bornes chiffrées seulement quand l'accès par module est servi et qu'un panneau n'est pas en plein soleil ; sinon les mots
   // et la rampe entière.
   const servis = active ? accesServisPose(builderApi) : null
-  const chiffree = servis != null && servis.min < 1
+  // Une étendue étroite (98 % → 100 %) rééchelonnée en une barre unie orange : la rampe entière de la maquette (bleu → or) reste alors, les mots seuls.
+  const chiffree = servis != null && servis.min < 1 && servis.max - servis.min >= ETENDUE_MIN_RAMPE
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
       <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
@@ -1002,6 +1015,7 @@ export default function EtapePanneaux({
         <PuceResume figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
+          echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}
           motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null}
           partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} chiffrage={contexte?.chiffrage ?? null} />
       </SurCarte>
