@@ -44,7 +44,7 @@ from apps.calepinage.services.documents.presentation_compacte import (
     rendre_presentation_compacte,
     _totaux_de_pose,
 )
-from apps.calepinage.services.rapport import RapportRefuse
+from apps.calepinage.services.rapport import RapportRefuse, energie_kwh_fr
 
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_cal171_planche import LAYOUT
@@ -189,7 +189,7 @@ class MiseEnPagePage2Test(unittest.TestCase):
         # Le tableau (l'élément), pas le sélecteur de la feuille CSS commune.
         self.assertNotIn('<table class="presentation-mensuelle"', html)
         self.assertNotIn('P50', html)
-        self.assertIn('Production : celle du devis DEV-ACON42 (9100 kWh/an)',
+        self.assertIn('Production : celle du devis DEV-ACON42 (%s kWh/an)' % energie_kwh_fr(9100),
                       html)
 
     def test_acal2023_devis_lie_dit_aussi_les_raccordes_sur_les_poses(self):
@@ -202,7 +202,7 @@ class MiseEnPagePage2Test(unittest.TestCase):
         for servi, attendu in ((donnees, True), (resultat(), False)):
             with self.subTest(attendu=attendu):
                 html = _html_de_presentation(dict(presentation(resultat=servi), production_devis=devis))
-                self.assertIn('celle du devis DEV-ACAL2023 (9100 kWh/an)', html)
+                self.assertIn('celle du devis DEV-ACAL2023 (%s kWh/an)' % energie_kwh_fr(9100), html)
                 self.assertEqual('Production comptée sur 8 des 12 panneaux posés '
                                  '(5,76 kWc sur 8,64 kWc).' in html, attendu)
 
@@ -289,7 +289,8 @@ class MiseEnPagePage2Test(unittest.TestCase):
                 bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, option)
                 self.assertEqual(bloc['kwh'], Decimal(attendu))
                 html = _html_de_presentation(dict(presentation(), production_devis=bloc))
-                self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, %d module(s))' % (attendu, modules), html)
+                self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, %d module(s))'
+                              % (energie_kwh_fr(Decimal(attendu)), modules), html)
 
     def test_devis_accepte_l_option_acceptee_decide_pas_la_recommandee(self):
         """Devis ACCEPTÉ sur « sans batterie » alors que « avec » est recommandée : le client voit le kWh de
@@ -298,7 +299,7 @@ class MiseEnPagePage2Test(unittest.TestCase):
         self.assertEqual(bloc['kwh'], Decimal('5000'))
         self.assertIsNone(bloc['modules'])  # les 48 modules sont ceux de l'option recommandée
         html = _html_de_presentation(dict(presentation(), production_devis=bloc))
-        self.assertIn('celle du devis DEV-LOT25 (5000 kWh/an)', html)
+        self.assertIn('celle du devis DEV-LOT25 (%s kWh/an)' % energie_kwh_fr(5000), html)
         self.assertNotIn('48 module', html)
 
     def test_devis_accepte_sur_l_option_recommandee_garde_sa_taille(self):
@@ -316,7 +317,8 @@ class MiseEnPagePage2Test(unittest.TestCase):
         self.assertIsNone(bloc['kwh'])
         self.assertIsNone(bloc['modules'])  # pas d'option retenue : aucune taille d'UNE option collée aux deux
         html = _html_de_presentation(dict(presentation(), production_devis=bloc))
-        self.assertIn('sans batterie : 5000 kWh/an · avec batterie : 6000 kWh/an', html)
+        self.assertIn('sans batterie : %s kWh/an · avec batterie : %s kWh/an'
+                      % (energie_kwh_fr(5000), energie_kwh_fr(6000)), html)
 
     def test_options_divergentes_sans_kwh_publie_rien_jamais_un_chiffre_invente(self):
         # Une option dont le PDF n'imprime aucune production (valeur nulle) : rien, pas un 0.
@@ -337,7 +339,7 @@ class MiseEnPagePage2Test(unittest.TestCase):
         document['totaux'] = dict(document.get('totaux') or {}, total_modules=7, total_kwc=4.97)
         html = _html_de_presentation(dict(
             document, production_devis={'reference': 'DEV-X5', 'kwh': 6829, 'modules': 6}))
-        self.assertIn('celle du devis DEV-X5 (6829 kWh/an, 6 module(s))', html)
+        self.assertIn('celle du devis DEV-X5 (%s kWh/an, 6 module(s))' % energie_kwh_fr(6829), html)
         self.assertIn('la pose de cette synthèse compte 7 module(s) — 4,97 kWc', html)
         meme_taille = _html_de_presentation(dict(
             document, production_devis={'reference': 'DEV-X5', 'kwh': 6829, 'modules': 7}))
