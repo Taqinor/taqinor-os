@@ -539,14 +539,15 @@ describe('Étape Toit — sur la carte', () => {
     expect(H.texteBesoin({ panneaux: 10, kwc: 7.2 })).toBe('≈ 7,20 kWc')
   })
 
-  it('H2 — lecture de la facture en cours : la puce n’affirme rien ; en échec : « Lecture impossible — réessayer »', async () => {
+  it('H2 — lecture de la facture en cours : la puce dit « calcul… », aucun chiffre ; en échec : « Lecture impossible — réessayer »', async () => {
     let finir
     cibleFactures.mockImplementation(() => new Promise((ok, ko) => { finir = { ok, ko } }))
     rendre()
     const puce = within(surCarte).getByTestId('cal-sur-carte-resume')
     const blocs = () => [...puce.querySelectorAll('.cal-indicateur')].map((n) => n.textContent)
     await waitFor(() => expect(cibleFactures).toHaveBeenCalledTimes(1))
-    expect(blocs()).toEqual(['Surface du toit107 m²', 'Pans2']) // en chargement : aucun besoin, aucune absence dite
+    // Lot 70 — en chargement : « calcul… », jamais un chiffre provisoire ni une absence affirmée.
+    expect(blocs()).toEqual(['Surface du toit107 m²', 'Pans2', "Besoin d'après la facturecalcul…"])
     await act(async () => { finir.ko(new Error('timeout of 20000ms exceeded')) })
     const reessayer = await within(surCarte).findByRole('button', { name: 'Lecture impossible — réessayer' })
     expect(blocs()[2]).toBe("Besoin d'après la factureLecture impossible — réessayer")
@@ -554,6 +555,25 @@ describe('Étape Toit — sur la carte', () => {
     fireEvent.click(reessayer)
     await waitFor(() => expect(blocs()).toEqual(['Surface du toit107 m²', 'Pans2', "Besoin d'après la facture≈ 2,84 kWc"]))
     expect(cibleFactures).toHaveBeenCalledTimes(2)
+  })
+
+  it('lot 70 — un seul chiffre : premier calcul en file ⇒ « calcul… » ; conception recalculée depuis l’ouverture ⇒ le chiffre servi le dit', async () => {
+    // Relecteur (calepinage 801) : « 4,29 kWc » puis « 2,86 kWc » — la conception du lead recalculée après
+    // « Enregistrer le calepinage » (signal `pose_enregistree`). La puce montre le chiffre SERVI et dit qu'il a été recalculé.
+    cibleFactures.mockResolvedValue({ data: { cible_factures: null, calcul_en_cours: true } })
+    rendre({ contexte: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900 }, cible: { version: 3 } } })
+    const blocs = () => [...within(surCarte).getByTestId('cal-sur-carte-resume').querySelectorAll('.cal-indicateur')]
+      .map((n) => n.textContent)
+    await waitFor(() => expect(cibleFactures).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(blocs()[2]).toBe("Besoin d'après la facturecalcul…"))
+    cleanup(); document.body.innerHTML = ''; oublierLecturesServies()
+    cibleFactures.mockResolvedValue({ data: { cible_factures: {
+      panneaux: 4, kwc: 2.86, module_wc: 715, version: 4, raison: 'pose enregistrée' } } })
+    rendre({ contexte: { calepinage: { lead: 42 }, cible: { version: 3 } } })
+    await waitFor(() => expect(blocs()[2]).toBe("Besoin d'après la facture≈ 2,86 kWc · recalculé"))
+    expect(within(surCarte).getByText(/recalculé/).closest('[data-zone="besoin-recalcule"]'))
+      .toHaveAttribute('title', 'Conception recalculée : pose enregistrée')
+    expect(within(surCarte).queryByText(/4,29/)).toBeNull()
   })
 
   it('H2/H3 — le design-context de l’atelier (`contexte`) prime : aucune seconde lecture ; la taille, lue à part', async () => {

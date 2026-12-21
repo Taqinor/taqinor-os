@@ -491,17 +491,32 @@ function useAjoutPan(etat, relire) {
   return [actif, basculer]
 }
 
-/** Le « Besoin d'après la facture » de la puce selon l'état de la lecture : en chargement, rien (aucune absence
-    affirmée) ; en échec, « Lecture impossible — réessayer » ; lue, le chiffre servi (ou rien : pas de facture). */
+/** Lot 70 — la valeur de la puce tant que la taille n'est pas CONNUE (lecture en vol, relecture, premier calcul de la
+    conception en file) : jamais un chiffre provisoire, jamais le chiffre d'avant. */
+export const BESOIN_EN_CALCUL = 'calcul…'
+
+/** Le « Besoin d'après la facture » de la puce : UN seul chiffre, celui que sert `GET cible-factures/`
+    (`cible_factures.kwc`, la conception COURANTE du lead). En chargement ou en calcul, « calcul… » ; en échec, le
+    bouton qui dit ce qui n'a pas été lu (`motifEchec`) ; lu, le chiffre servi (ou rien : pas de facture). Lot 70 : la
+    conception relue n'est plus celle de l'ouverture (recalculée après un enregistrement, `pose_enregistree`) ⇒ le
+    chiffre le dit, pour qu'un second chiffre ne passe jamais pour le même calcul. */
 function besoinAffiche(facture) {
   if (facture.etat === 'echec') {
     return (
       <button type="button" className="cal-toit-reessayer" onClick={facture.reessayer} data-zone="besoin-echec">
-        Lecture impossible — réessayer
+        {`${facture.motifEchec || 'Lecture impossible'} — réessayer`}
       </button>
     )
   }
-  return facture.etat === 'ok' ? texteBesoin(facture.cible) : null
+  if (facture.etat !== 'ok' || facture.tailleInconnue || facture.calculEnCours) return BESOIN_EN_CALCUL
+  const texte = texteBesoin(facture.cible)
+  if (!texte || !facture.recalculee) return texte
+  const raison = facture.recalculee.raison
+  return (
+    <span data-zone="besoin-recalcule" title={raison ? `Conception recalculée : ${raison}` : 'Conception recalculée'}>
+      <ValeurUnite texte={texte} />{' · recalculé'}
+    </span>
+  )
 }
 
 function ResumeCarte({ surface, pans, besoin }) {
