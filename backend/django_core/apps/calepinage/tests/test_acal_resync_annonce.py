@@ -262,6 +262,35 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(relu.data['reference'], Devis.objects.get(pk=v2).reference)
         self.assertNotEqual(relu.data['reference'], apercu['reference'])
 
+    def test_version2_duree_etudes_de_la_v2_calculees_une_fois_forcees(self):
+        """Lot 69 (version2-duree) — « Créer la version 2 » prenait deux minutes : la même requête calculait les
+        études de la V2 deux fois (dans la resynchro, puis de nouveau, forcées, au commit de la révision), chacune
+        avec l'étude horaire et le plan PVGIS. Désormais UN calcul, forcé, dans la transaction de la création.
+        Mêmes chiffres : un calcul forcé rejoué sur la V2 écrite (l'ancien calcul du commit) ne change rien.
+        Mutant « le commit recalcule encore » ou « calcul non forcé » ⇒ rouge."""
+        from apps.ventes.domain import etudes
+        from apps.ventes.models import Devis
+
+        api, v1, apercu = self._commercial_sur_devis_envoye()
+        vrai = etudes._quatre_etudes
+        appels = []
+
+        def espion(devis, force, *args, **kwargs):
+            appels.append((devis.pk, force))
+            return vrai(devis, force, *args, **kwargs)
+
+        with mock.patch.object(etudes, '_quatre_etudes', side_effect=espion), \
+                self.captureOnCommitCallbacks(execute=True):
+            cree = api.post(f'{self.base}sync-devis/', {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']},
+                            format='json')
+        self.assertEqual(cree.status_code, 200, cree.data)
+        v2 = cree.data['version_creee']['id']
+        self.assertEqual([appel for appel in appels if appel[0] == v2], [(v2, True)])
+        ecrit = Devis.objects.get(pk=v2)
+        avant = copy.deepcopy(ecrit.etude_params)
+        etudes.rafraichir_etudes_du_devis(ecrit, force=True)
+        self.assertEqual(Devis.objects.get(pk=v2).etude_params, avant)
+
     def test_acal1320_rien_a_changer_ne_dit_rien_et_n_ecrit_rien(self):
         avant = self._etat_ecrit()
         reponse = self._apercu_resync()

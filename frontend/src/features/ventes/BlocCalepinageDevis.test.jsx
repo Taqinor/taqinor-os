@@ -27,6 +27,9 @@ vi.mock('../../api/calepinageApi', () => ({
 }))
 
 import ventesApi from '../../api/ventesApi'
+import {
+  DELAI_CREATION_VERSION_MS, DUREE_RELECTURE_VERSION_MS, INTERVALLE_RELECTURE_VERSION_MS,
+} from '../calepinage/useVersion2AConfirmer'
 import calepinageApi from '../../api/calepinageApi'
 import BlocCalepinageDevis from './BlocCalepinageDevis'
 import { ECRITURE_LENTE } from '../calepinage/delaiReseau'
@@ -257,7 +260,8 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
       fireEvent.click(screen.getByTestId('cal-devis-resync-confirmer'))
       const lien = await screen.findByTestId('cal-devis-version-creee')
       expect(calepinageApi.calepinages.syncDevis).toHaveBeenLastCalledWith(
-        bloc('exemple_a_rejouer').id, { apercu_confirme: true, jeton_apercu: JETON }, ECRITURE_LENTE)
+        bloc('exemple_a_rejouer').id, { apercu_confirme: true, jeton_apercu: JETON },
+        { ...ECRITURE_LENTE, timeout: DELAI_CREATION_VERSION_MS }) // lot 69 (version2-duree) : le délai du serveur
       const creee = SYNC.exemple_version_creee.version_creee
       expect(lien).toHaveAttribute('href', `/ventes/devis/${creee.id}`)
       expect(screen.getByTestId('cal-devis-version-resultat')).toHaveTextContent(creee.message)
@@ -347,7 +351,9 @@ describe('useVersion2AConfirmer — délai dépassé à la création de la versi
       await vi.runAllTimersAsync()
       await envoi
     })
-    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1 + 3)
+    // lot 69 (version2-duree) : l'aperçu, puis une relecture tout de suite et une toutes les 10 s pendant 3 minutes
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(
+      1 + 1 + DUREE_RELECTURE_VERSION_MS / INTERVALLE_RELECTURE_VERSION_MS)
     expect(result.current.etat.creee).toBeUndefined()
     expect(result.current.etat.refus).toBe(MESSAGE_VERSION_NON_CONFIRMEE)
   })
