@@ -68,7 +68,7 @@ function Etat({ v, etat, reglages }) {
     const sienne = saisi && typeof saisi === 'object' && saisi.valeur !== undefined && saisi.valeur !== null
       ? ` (${valeurLisible(saisi.valeur, v.unite)})` : ''
     return (
-      <span className="flex items-center gap-1.5 font-medium text-success-text" data-testid={`acal405-etat-${v.cle}`}>
+      <span className="cal-dr-etat flex items-center gap-1.5 font-medium text-success-text" data-etiquette="État" data-testid={`acal405-etat-${v.cle}`}>
         <CircleCheck size={16} className="flex-none" aria-hidden="true" />
         {`Déjà renseigné par vous${sienne} — conservé`}
       </span>
@@ -76,14 +76,14 @@ function Etat({ v, etat, reglages }) {
   }
   if (etat === 'posee_par_profil') {
     return (
-      <span className="flex items-center gap-1.5 font-medium text-foreground" data-testid={`acal405-etat-${v.cle}`}>
+      <span className="cal-dr-etat flex items-center gap-1.5 font-medium text-foreground" data-etiquette="État" data-testid={`acal405-etat-${v.cle}`}>
         <CircleCheck size={16} className="flex-none text-success-text" aria-hidden="true" />
         Posée par le profil (retirable)
       </span>
     )
   }
   return (
-    <span className="flex items-center gap-1.5 text-muted-foreground" data-testid={`acal405-etat-${v.cle}`}>
+    <span className="cal-dr-etat flex items-center gap-1.5 text-muted-foreground" data-etiquette="État" data-testid={`acal405-etat-${v.cle}`}>
       <CircleDashed size={16} className="flex-none" aria-hidden="true" />
       Vide
     </span>
@@ -99,7 +99,7 @@ const BORD_CASE_EN_PLACE = 'border-[color:color-mix(in_srgb,var(--muted-foregrou
 function CaseRemplir({ etat, nom, coche, actif, onBascule }) {
   const rempli = etat === 'a_appliquer' && coche
   return (
-    <label className="relative mx-auto flex h-11 w-11 items-center justify-center">
+    <label className="cal-dr-case relative mx-auto flex h-11 w-11 items-center justify-center" data-etiquette="Remplir">
       <input
         type="checkbox"
         checked={rempli}
@@ -127,19 +127,19 @@ function LigneProfil({ v, reglages, coche, peut, onBascule }) {
   const citation = `${v.reference} — ${v.url} — lu le ${dateFr(v.date_lecture)}`
   return (
     <div
-      className={`grid ${COLONNES} items-center border-b border-border px-2 pr-5 text-sm min-h-[var(--dr-ligne)]`}
+      className={`cal-dr-ligne grid ${COLONNES} items-center border-b border-border px-2 pr-5 text-sm min-h-[var(--dr-ligne)]`}
       data-testid={`acal405-valeur-${v.cle}`}
     >
       <CaseRemplir etat={etat} nom={nom} coche={coche} actif={peut && etat === 'a_appliquer'} onBascule={onBascule} />
-      <span className="flex flex-col pr-3">
+      <span className="cal-dr-nom flex flex-col pr-3">
         <span className="font-semibold">{nom}</span>
         {aide ? <span className="text-xs text-muted-foreground">{aide}</span> : null}
       </span>
-      <span className="flex flex-col pr-3">
+      <span className="cal-dr-valeur flex flex-col pr-3" data-etiquette="Valeur">
         <ValeurPubliee texte={valeurLisible(v.valeur, v.unite)} publiee={!/suppos/i.test(sourceCourte(v.reference))} />
         {precision ? <span className="text-xs text-muted-foreground">{precision}</span> : null}
       </span>
-      <span className="flex flex-col pr-5">
+      <span className="cal-dr-source flex flex-col pr-5" data-etiquette="Source">
         {/* La citation complète (page, URL entière, date de lecture) : en infobulle et pour les lecteurs
             d'écran — plus de ligne dépliable qui allongerait chaque rangée. Le libellé passe à la ligne
             (`min-w-0`), « ouvrir » garde sa taille et son écart : il ne colle plus à la colonne État. */}
@@ -177,22 +177,22 @@ function LignesEnLecture() {
 /** Le réglage tapé À LA MAIN : aucune valeur publiée n'existe, la ligne le dit et mène à la saisie. */
 function LigneSansSource({ sansSource }) {
   return (
-    <div className={`grid ${COLONNES} items-center bg-muted/30 px-2 pr-5 text-sm min-h-[var(--dr-ligne)]`}>
-      <label className="relative mx-auto flex h-11 w-11 items-center justify-center">
+    <div className={`cal-dr-ligne grid ${COLONNES} items-center bg-muted/30 px-2 pr-5 text-sm min-h-[var(--dr-ligne)]`}>
+      <label className="cal-dr-case relative mx-auto flex h-11 w-11 items-center justify-center" data-etiquette="Remplir">
         <input type="checkbox" disabled aria-label="Aucune valeur publiée : à saisir par vous"
           className="absolute inset-0 m-0 opacity-0" />
         <span className="h-[22px] w-[22px] rounded-md border-[1.5px] border-dashed border-border bg-muted" aria-hidden="true" />
       </label>
-      <span className="flex flex-col pr-3">
+      <span className="cal-dr-nom flex flex-col pr-3">
         <span className="font-semibold">{`${sansSource.length} autres réglages`}</span>
         <span className="text-xs text-muted-foreground">Rien n’est proposé tant qu’aucune page publiée ne donne de valeur</span>
       </span>
-      <span className="flex flex-col pr-3">
+      <span className="cal-dr-valeur flex flex-col pr-3" data-etiquette="Valeur">
         <span className="font-semibold text-warning-text">Aucune valeur publiée — à saisir par vous</span>
         <span className="text-xs text-muted-foreground">Rien n’est proposé : une valeur tapée de mémoire serait inventée</span>
       </span>
-      <span className="text-muted-foreground">—</span>
-      <span className="flex items-center gap-3">
+      <span className="cal-dr-source text-muted-foreground" data-etiquette="Source">—</span>
+      <span className="cal-dr-etat flex items-center gap-3" data-etiquette="État">
         <span className="flex items-center gap-1.5 text-muted-foreground">
           <CircleDashed size={16} className="flex-none" aria-hidden="true" />
           À saisir
@@ -364,8 +364,8 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
       <section aria-label="Réglages proposés" aria-busy={enLecture}
         style={{ '--dr-colonnes': seul ? COLONNES_PAGE : COLONNES_CARTE, '--dr-ligne': seul ? '65px' : '60px' }}
         className={`relative overflow-auto ${seul ? `min-h-[180px] min-w-0 shrink rounded-[22px] ${OMBRE}` : 'rounded-[14px] border border-border bg-card'}`}>
-        <div className="min-w-[760px]">
-          <div className={`sticky top-0 z-10 grid ${COLONNES} h-[46px] items-center border-b border-border ${seul ? 'bg-[var(--cal-surface)]' : 'bg-background'} px-2 pr-5 text-xs font-semibold text-muted-foreground`}>
+        <div className="cal-dr-tableau sm:min-w-[760px]">
+          <div className={`cal-dr-entete sticky top-0 z-10 grid ${COLONNES} h-[46px] items-center border-b border-border ${seul ? 'bg-[var(--cal-surface)]' : 'bg-background'} px-2 pr-5 text-xs font-semibold text-muted-foreground`}>
             <span className="text-center">Remplir</span><span>Réglage</span><span>Valeur proposée</span>
             <span>Source</span><span>État</span>
           </div>
@@ -420,7 +420,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
       <div data-testid="acal405-pied" className={`mt-auto flex flex-none flex-wrap items-center gap-4 ${seul ? `min-h-[76px] rounded-[var(--cal-rayon-panneau)] py-3 pl-6 pr-3 ${OMBRE}` : ''}`}>
         <span className={`flex min-w-[260px] flex-1 items-start gap-2.5 text-muted-foreground ${seul ? 'text-[13px] leading-normal' : 'text-sm leading-snug'}`}>
           <Info size={18} className="mt-0.5 flex-none" aria-hidden="true" />
-          Tant qu’une valeur publiée sert, le résultat porte la mention « valeur publiée, non mesurée ».
+          Tant qu’une valeur publiée sert, le résultat porte la mention « estimation — valeurs publiées ».
           Tout reste modifiable dans Réglages › Calepinage.
         </span>
         <a

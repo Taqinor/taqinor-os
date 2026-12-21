@@ -1837,3 +1837,15 @@ test('Lot 69 : au doigt, les champs Longueur / Largeur de l’étape Toit mesure
   const r = regles(src.slice(src.indexOf('{', i) + 1)).find((x) => x.sel === '.cal-coque .cal-toit-saisie input')
   assert.equal(declarations(r.corps)['min-height'], '44px')
 })
+
+test('ACAL1311 : à 390 px chaque ligne de Démarrage rapide (réglages) est une carte empilée, l’en-tête de colonnes est masqué', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = src.slice(src.lastIndexOf('@media (max-width: 639px)'))
+  const ligne = valeursFeuille(tel, '.cal-reglages .cal-dr-ligne')
+  assert.equal(ligne.display, 'flex')
+  assert.equal(ligne['flex-direction'], 'column')
+  assert.equal(valeursFeuille(tel, '.cal-reglages .cal-dr-entete').display, 'none')
+  assert.equal(valeursFeuille(tel, '.cal-reglages .cal-dr-case')['min-height'], '44px')
+  const ordres = ['nom', 'valeur', 'source', 'etat', 'case'].map((c) => valeursFeuille(tel, `.cal-reglages .cal-dr-${c}`).order)
+  assert.deepEqual(ordres, ['1', '2', '3', '4', '5'])
+})

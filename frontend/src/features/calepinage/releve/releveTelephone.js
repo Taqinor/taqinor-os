@@ -12,6 +12,7 @@
      * Photos → les photos de site (genres de `PhotoSite.Genre` : drone / oblique / sol)
        par `fileEnvoiPhotos.deposerOuMettreEnFile` (la file hors ligne existante).
    ========================================================================== */
+import { identiteCarte, villeDe } from '../CalepinageList.helpers'
 
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 
@@ -230,12 +231,12 @@ export function penteDuPan(zone, pente = null) {
   }
 }
 
-/** La ligne sous « Relevé de visite » : le client (ou le lead) — ville, lus sur le détail servi
- *  (`GET /calepinages/<id>/` : `client`/`lead` = {nom, ville}) ; repli : le nom du calepinage. */
+/** La ligne sous « Relevé de visite » : la MÊME règle de titre que la liste (`identiteCarte` : le client rattaché, à défaut le
+ *  lead, à défaut le nom propre du calepinage), puis la ville — lus sur le détail servi (`GET /calepinages/<id>/`). */
 export function ligneProjet(detail) {
   if (!detail) return ''
-  const qui = (detail.client?.nom || detail.lead?.nom || detail.nom || '').trim()
-  const ville = (detail.lead?.ville || detail.client?.ville || '').trim()
+  const qui = identiteCarte(detail).titre.trim()
+  const ville = String(villeDe(detail) || detail.client?.ville || '').trim()
   return ville && qui && !qui.includes(ville) ? `${qui} — ${ville}` : qui
 }
 

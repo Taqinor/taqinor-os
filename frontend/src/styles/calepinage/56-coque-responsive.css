@@ -1567,3 +1567,26 @@
 @media (pointer: coarse) {
   .cal-coque .cal-toit-saisie input { min-height: 44px; margin-block: -1px; }
 }
+
+/* ACAL1311 (retour d'écran à 390 px) — « Démarrage rapide » (réglages) : sous 640 px le tableau à cinq colonnes (760 px de large)
+   était coupé à droite et rien ne défilait. Chaque ligne devient une CARTE empilée : réglage, puis Valeur (+ sous-texte), Source, État,
+   puis la case « Remplir » (ou « Saisir ») sur 44 px de haut. L'en-tête de colonnes disparaît : chaque cellule porte son étiquette
+   (`data-etiquette`). Au-dessus de 640 px rien ne change. */
+@media (max-width: 639px) {
+  .cal-reglages .cal-dr-entete { display: none; }
+  .cal-reglages .cal-dr-ligne {
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding: 14px 16px;
+  }
+  .cal-reglages .cal-dr-ligne > * { min-width: 0; padding-right: 0; overflow-wrap: anywhere; }
+  .cal-reglages .cal-dr-nom { order: 1; }
+  .cal-reglages .cal-dr-valeur { order: 2; }
+  .cal-reglages .cal-dr-source { order: 3; }
+  .cal-reglages .cal-dr-etat { order: 4; flex-wrap: wrap; }
+  .cal-reglages .cal-dr-case { order: 5; margin: 0; width: auto; min-height: 44px; justify-content: flex-start; gap: 10px; align-self: flex-start; }
+  .cal-reglages .cal-dr-case::after { content: attr(data-etiquette); font-size: 14px; font-weight: 600; }
+  .cal-reglages .cal-dr-valeur::before,
+  .cal-reglages .cal-dr-source::before,
+  .cal-reglages .cal-dr-etat::before {
+    content: attr(data-etiquette); flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--cal-texte-2);
+  }
+}
