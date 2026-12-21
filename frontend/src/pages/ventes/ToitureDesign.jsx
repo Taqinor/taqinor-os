@@ -226,6 +226,7 @@ function AtelierToiture({
   // (jamais un retour silencieux au module par défaut 720 Wc).
   const [catalogueIndisponible, setCatalogueIndisponible] = useState(false)
   const [genError, setGenError] = useState(null)
+  const [refusBrouillon, setRefusBrouillon] = useState(null) // ACAL400 — la phrase du serveur quand il refuse le brouillon
   const [genStatus, setGenStatus] = useState(null)
   // L-SECT — ne porte plus que { reference } : le lien, le menu WhatsApp, le
   // mailto et le bouton copier ont quitté cet écran pour la fiche lead.
@@ -503,7 +504,7 @@ function AtelierToiture({
   // Lot 2 critique #27 — `lectureSeuleImposee` : l'utilisateur n'a que le
   // droit de VOIR (403 sur la porte de résolution) ; aucun brouillon non plus.
   // T4-U4-026 — un catalogue illisible se dit dès l'ouverture (avec « Réessayer »), pas seulement au clic sur Enregistrer.
-  const erreurBarre = genError ?? (catalogueIndisponible ? MESSAGE_CATALOGUE_INDISPONIBLE : null)
+  const erreurBarre = genError ?? refusBrouillon ?? (catalogueIndisponible ? MESSAGE_CATALOGUE_INDISPONIBLE : null)
   // Passe-outre du directeur (vague 2) — le serveur dit lui-même si CE compte
   // franchit le gel de la conception du devis lié (`devis_lie.conception_franchissable` :
   // Directeur, devis en vigueur accepté/refusé/expiré, ni agricole ni multi-villa) ;
@@ -528,6 +529,7 @@ function AtelierToiture({
         base: stockageBrouillonLocal(), calepinageId,
         envoyer: calepinageApi.calepinages.envoyerBrouillon,
         effacer: calepinageApi.calepinages.effacerBrouillon,
+        signaler: setRefusBrouillon, // le refus reste affiché tant qu'il dure, levé par `null`
       }),
       calepinageId,
       utilisateurId: utilisateurCourantId,

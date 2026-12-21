@@ -246,6 +246,18 @@ describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre e
     expect(clesBrouillon().filter((k) => k.startsWith('calepinage_brouillon:'))).toEqual([expect.stringMatching(/:E1$/)])
     expect(calepinageApi.calepinages.envoyerBrouillon).toHaveBeenCalled()
   }, 60_000)
+
+  it('ACAL400 — le serveur refuse le brouillon (400, pan de plus de 10 hectares) : la phrase reste affichée, elle n’est pas avalée', async () => {
+    const phrase = 'Le pan « Zone 3 » n’est pas enregistré : son tracé dépasse 10 hectares. Zoomez sur le toit, effacez ce pan et retracez-le.'
+    calepinageApi.calepinages.envoyerBrouillon.mockRejectedValue({ response: { status: 400, data: { 'layout.zones.2.vertices': phrase } } })
+    const { modifierScene } = await enregistrerProfilSurScenePropre()
+    modifierScene()
+    fireEvent.pointerDown(document.body)
+    await avancer(10_000)
+    expect(calepinageApi.calepinages.envoyerBrouillon).toHaveBeenCalled()
+    const alerte = await screen.findByTestId('cal-erreur-enregistrement')
+    expect(alerte).toHaveTextContent('son tracé dépasse 10 hectares')
+  }, 60_000)
 })
 
 describe('ToitureDesign — délai dépassé à l’enregistrement (ACAL1905)', () => {
