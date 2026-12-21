@@ -1034,7 +1034,7 @@ class KwcCoherentTest(SimpleTestCase):
         controle = self._controle(131.04, 182 * 710 / 1000)
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertEqual(controle['valeur_texte'],
-                         'le document annonce 131,04 kWc, la fiche des '
+                         'le résumé enregistré du calepinage annonce 131,04 kWc, la fiche des '
                          'modules donne 129,22 kWc')
         self.assertEqual(controle['geste'], 'Enregistrer le calepinage')
 
@@ -1087,7 +1087,7 @@ class KwcCoherentTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertEqual(
             controle['valeur_texte'],
-            'le document annonce 32,90 kWc au total (toit 4,50 + surfaces de pose 28,40), '
+            'le résumé enregistré du calepinage annonce 32,90 kWc au total (toit 4,50 + surfaces de pose 28,40), '
             'la fiche des modules donne 32,66 kWc (toit 4,26 + surfaces de pose 28,40)')
         self.assertEqual(controle['geste'], 'Enregistrer le calepinage')
 
@@ -1097,7 +1097,7 @@ class KwcCoherentTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertEqual(
             controle['valeur_texte'],
-            'le document annonce 61,06 kWc au total (toit 32,66 + surfaces de pose 28,40), '
+            'le résumé enregistré du calepinage annonce 61,06 kWc au total (toit 32,66 + surfaces de pose 28,40), '
             'la fiche des modules donne 32,66 kWc (toit 4,26 + surfaces de pose 28,40)')
 
     def test_champ_au_sol_sans_puissance_de_module_non_verifiable(self):

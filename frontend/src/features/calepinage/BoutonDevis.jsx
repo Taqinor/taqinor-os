@@ -490,7 +490,7 @@ function BoutonDevisCalepinageRendu({
   const phraseServie = usePhraseUnSeulChiffre(calepinageId)
   const titreCarte = !retour?.etatTitre ? null
     : totalRail == null ? retour.etatTitre
-      : totalRail > 0 ? libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre : null
+      : totalRail > 0 ? `${libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre}${SUFFIXE_TOUTES_ETAPES}` : null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
   const [apercuResync, setApercuResync] = useState(null)
@@ -1447,6 +1447,10 @@ export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suf
 
 /** D-ACAL-106 — sans le droit de la route `generer-devis` (`calepinage_gerer`, usePeutGenererDevis), ni génération, ni resynchronisation,
     ni révision n'est proposée (le Technicien relève, il ne chiffre pas). Le serveur reste l'autorité. */
+// Revue lot 69 : le total de la carte est celui du rail (toutes les étapes), pas les seuls points de l'étape Électrique.
+// Il le dit, pour ne plus passer pour un second compte du même dossier.
+const SUFFIXE_TOUTES_ETAPES = ' (toutes les étapes)'
+
 export default function BoutonDevis(props) {
   const peut = usePeutGenererDevis()
   return peut ? <BoutonDevisCalepinage {...props} /> : null
