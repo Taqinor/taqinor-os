@@ -19,9 +19,10 @@ augmentée des kWh récupérés (les kWh écrêtés sont de midi, surtout inject
 jamais valorisés au prix plein du kWh) — résidentiel seulement ; ailleurs le
 gain reste ``None`` et rien n'est recommandé.
 
-L'EMPREINTE (calepinage, simulation, lignes onduleur, panneaux, remise) est
-rangée avec le bloc : une lecture qui ne la retrouve pas ne sert RIEN.
-Aucun statut, aucune ligne, aucun total n'est touché (règle #4).
+L'EMPREINTE (:func:`empreinte`, inventaire dans :func:`_entrees_du_bloc`) couvre
+TOUTES les entrées lues par le calcul du bloc ; elle est rangée avec le bloc :
+un BROUILLON qui ne la retrouve pas ne sert RIEN. Aucun statut, aucune ligne,
+aucun total n'est touché (règle #4).
 """
 from __future__ import annotations
 
@@ -32,7 +33,11 @@ import logging
 logger = logging.getLogger(__name__)
 
 CLE = 'onduleur_ecretage'
-VERSION = 1
+#: 2 (lot 69, ecretage-envoi, E2) : l'empreinte couvre TVA, mode, entrées de
+#: l'étude, batterie, kWc de l'étude et modèle supérieur. Un brouillon au bloc
+#: v1 n'est plus servi jusqu'au job suivant ; un devis engagé garde le sien
+#: tel quel (:func:`bloc_frais` ne relit ni la version ni l'empreinte).
+VERSION = 2
 #: D3 — le bloc « onduleur supérieur » n'est montré qu'à partir de 1 %.
 SEUIL_AFFICHAGE_PCT = 1.0
 #: D2 — un palier garde l'onduleur vendu tant que l'écrêtage ≤ 2 %.
@@ -130,26 +135,54 @@ def _champ_de_l_option(devis, option):
     return int(panneaux or 0), _num(watt)
 
 
+def _entrees_du_bloc(devis, conception):
+    """Lot 69 (ecretage-envoi, E2) — l'inventaire de ce que lit le calcul du
+    bloc (:func:`_calculer_bloc`, :func:`_ecretage_option`, :func:`_gain_mad`) :
+
+    * conception : calepinage et variante simulés (``layout_hash``,
+      ``hash_simulation``) ;
+    * options du devis (deux options, capacité batterie des lignes) ;
+    * par option, l'onduleur VENDU entier (produit, désignation, kW,
+      quantité, prix unitaire, TTC brut — donc la TVA de la ligne —,
+      famille, phase), le champ (panneaux, watt) et le modèle SUPÉRIEUR du
+      catalogue (produit, kW, TTC) ;
+    * remise (facteur lignes + ``remise_globale``), ``taux_tva``,
+      ``mode_installation`` (gain résidentiel seulement) ;
+    * étude horaire rejouée : kWc des lignes (``puissances_etude_horaire``),
+      empreinte des entrées (consommation, source, ville, GPS, occupation,
+      équipements, tarif, jour de référence, ombrage, productible, base de
+      production, hors réseau, inclinaison : ``entrees.empreinte_entrees``)."""
+    from apps.ventes.domain.dimensionnement_devis import (
+        capacite_batterie_des_lignes, facteur_remise_du_devis)
+    from apps.ventes.domain.entrees import empreinte_entrees_du_devis
+    from apps.ventes.domain.etudes import puissances_etude_horaire
+
+    options = {}
+    for option in _options_du_devis(devis):
+        vendu = onduleur_de_l_option(devis, option)
+        options[option] = {'vendu': vendu, 'champ': list(_champ_de_l_option(devis, option)),
+                           'superieur': onduleur_superieur(devis, vendu) if vendu else None}
+    return {'v': VERSION, 'layout': conception['layout_hash'],
+            'simulation': conception['hash_simulation'], 'options': options,
+            'remise': '%.6f' % facteur_remise_du_devis(devis),
+            'taux_tva': getattr(devis, 'taux_tva', None),
+            'mode_installation': getattr(devis, 'mode_installation', None),
+            'batterie': capacite_batterie_des_lignes(devis),
+            'kwc_etude': list(puissances_etude_horaire(devis)),
+            'entrees': empreinte_entrees_du_devis(devis)}
+
+
 def empreinte(devis, conception=None):
-    """L'empreinte de tout ce qui décide du bloc, ou ``None`` sans
-    conception simulée. ``conception`` : ``empreinte_simulation_du_devis``."""
+    """L'empreinte de tout ce qui décide du bloc (:func:`_entrees_du_bloc`),
+    ou ``None`` sans conception simulée. ``conception`` :
+    ``empreinte_simulation_du_devis``."""
     from apps.calepinage.selectors_devis import empreinte_simulation_du_devis
-    from apps.ventes.domain.dimensionnement_devis import facteur_remise_du_devis
 
     if conception is None:
         conception = empreinte_simulation_du_devis(devis.pk, devis.company)
     if conception is None:
         return None
-    options = {}
-    for option in _options_du_devis(devis):
-        vendu = onduleur_de_l_option(devis, option)
-        panneaux, watt = _champ_de_l_option(devis, option)
-        options[option] = [vendu and vendu['produit_id'], vendu and vendu['quantite'],
-                           vendu and vendu['prix_unitaire'], panneaux, watt]
-    brut = json.dumps({'v': VERSION, 'layout': conception['layout_hash'],
-                       'simulation': conception['hash_simulation'], 'options': options,
-                       'remise': '%.6f' % facteur_remise_du_devis(devis)},
-                      sort_keys=True, default=str)
+    brut = json.dumps(_entrees_du_bloc(devis, conception), sort_keys=True, default=str)
     return hashlib.sha256(brut.encode('utf-8')).hexdigest()
 
 
@@ -402,8 +435,19 @@ def preparer_naissance(devis):
     return True
 
 
+class EtatChangePendantLeCalcul(Exception):
+    """Le devis (lignes, conception, entrées de l'étude) a changé pendant le
+    calcul : le bloc mêlerait deux états, il n'est jamais rangé."""
+
+
 def _calculer_bloc(devis, *, client=None, simuler=None):
-    """Le bloc calculé (sans rien écrire), ou ``None`` sans conception simulée."""
+    """Le bloc calculé (sans rien écrire), ou ``None`` sans conception simulée.
+
+    Lot 69 (ecretage-envoi, E1) — UN état cohérent : l'empreinte est relue à
+    la FIN du calcul ; si elle a changé depuis le début (remise, lignes,
+    dessin, consommation corrigés pendant les simulations), lève
+    :class:`EtatChangePendantLeCalcul` : rien n'est rangé, le job mis en file
+    par la correction recalcule."""
     from django.utils import timezone
 
     from apps.calepinage.selectors_devis import empreinte_simulation_du_devis
@@ -411,11 +455,14 @@ def _calculer_bloc(devis, *, client=None, simuler=None):
     conception = empreinte_simulation_du_devis(devis.pk, devis.company)
     if conception is None:
         return None
-    return {'version': VERSION, 'empreinte': empreinte(devis, conception),
-            'calcule_le': timezone.now().isoformat(),
-            'options': {option: _ecretage_option(devis, conception, option,
-                                                 client=client, simuler=simuler)
-                        for option in _options_du_devis(devis)}}
+    debut = empreinte(devis, conception)
+    options = {option: _ecretage_option(devis, conception, option, client=client, simuler=simuler)
+               for option in _options_du_devis(devis)}
+    if empreinte(devis) != debut:
+        raise EtatChangePendantLeCalcul(
+            'devis %s modifié pendant le calcul de son écrêtage' % getattr(devis, 'pk', '?'))
+    return {'version': VERSION, 'empreinte': debut,
+            'calcule_le': timezone.now().isoformat(), 'options': options}
 
 
 def calculer_et_ranger(devis, *, client=None, simuler=None):
@@ -440,7 +487,12 @@ def calculer_et_ranger(devis, *, client=None, simuler=None):
         engagee = drapeau.get(CLE_EMPREINTE_ENGAGEE)
         if not engagee or empreinte(devis) != engagee:
             return None  # autre dessin que celui de l'engagement : le drapeau expirera seul
-    bloc = _calculer_bloc(devis, client=client, simuler=simuler)
+    try:
+        bloc = _calculer_bloc(devis, client=client, simuler=simuler)
+    except EtatChangePendantLeCalcul:
+        # E1 : ni rangé ni retiré (un bloc plus frais peut être là) ; le drapeau reste et expire seul.
+        logger.info('écrêtage onduleur : devis %s modifié pendant le calcul, rien de rangé', devis.pk)
+        return None
     ranger(devis.pk, bloc, drapeau)
     return bloc
 
@@ -464,8 +516,14 @@ def ranger(devis_id, bloc, drapeau_du_job=None):
     calculé sur le dessin de l'engagement (``bloc['empreinte']`` égale
     :data:`CLE_EMPREINTE_ENGAGEE`). Sinon rien n'est écrit et le drapeau
     reste (au job à jour, ou il expire seul) : un job parti en brouillon
-    (consommation, TVA, hors empreinte, changées depuis) ou un nouveau
-    dessin après l'envoi ne fait jamais naître de bloc."""
+    (lu avant la pose du drapeau) ou un nouveau
+    dessin après l'envoi ne fait jamais naître de bloc.
+
+    Lot 69 (ecretage-envoi, E1) — le devis RELU sous le verrou doit encore
+    porter l'empreinte du bloc : hors brouillon celle de l'engagement (un
+    devis envoyé corrigé sur place depuis ne fait naître aucun bloc, le
+    drapeau expire), en brouillon celle du bloc (sinon rien n'est écrit ni
+    retiré : le job mis en file par la correction recalcule)."""
     from django.db import transaction
 
     from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, appliquer
@@ -482,6 +540,10 @@ def ranger(devis_id, bloc, drapeau_du_job=None):
             engagee = relu.get(CLE_EMPREINTE_ENGAGEE)
             if relu != drapeau_du_job or bloc is None or not engagee or bloc.get('empreinte') != engagee:
                 return devis
+            if empreinte(devis) != engagee:
+                return devis
+        elif bloc is not None and bloc.get('empreinte') != empreinte(devis):
+            return devis
         if bloc is None and CLE not in (devis.etude_params or {}):
             return devis
         appliquer(devis, proprietaire=MOTEUR_ECRETAGE, **{CLE: bloc})
@@ -524,7 +586,11 @@ def reparer_engage(devis, *, appliquer=False, client=None, simuler=None):
         raise ReparationRefusee(
             'Le devis %s est signé électroniquement : son bloc ne se répare pas, révisez-le.' % reference)
     ancien = (getattr(devis, 'etude_params', None) or {}).get(CLE)
-    nouveau = _calculer_bloc(devis, client=client, simuler=simuler)
+    try:
+        nouveau = _calculer_bloc(devis, client=client, simuler=simuler)
+    except EtatChangePendantLeCalcul as exc:
+        raise ReparationRefusee(
+            'Le devis %s a changé pendant le calcul : relancez la réparation.' % reference) from exc
     if not appliquer:
         return ancien, nouveau, False
 

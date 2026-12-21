@@ -367,6 +367,7 @@ class EcretageFigeHorsBrouillonTests(SimpleTestCase):
         gestionnaire.select_for_update.return_value.filter.return_value.first.return_value = relu
         with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
                 mock.patch.object(Devis, 'objects', gestionnaire), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='recalcule'), \
                 mock.patch('apps.ventes.domain.etude_schema.appliquer') as appliquer:
             rendu = ecretage_onduleur.ranger(5, bloc)
         return relu, appliquer, rendu
@@ -462,6 +463,7 @@ class EcretageFenetreNaissanceTests(SimpleTestCase):
     def _ranger_deux_fois(self, relu):
         drapeau = dict(relu.etude_params[ecretage_onduleur.CLE])
         with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='N'), \
                 mock.patch.object(Devis, 'objects', _verrou(relu)):
             ecretage_onduleur.ranger(7, {'empreinte': 'N', 'options': {}}, drapeau)
             ecretage_onduleur.ranger(7, {'empreinte': 'Z', 'options': {}}, drapeau)
@@ -472,6 +474,7 @@ class EcretageFenetreNaissanceTests(SimpleTestCase):
         drapeau = dict(relu.etude_params[ecretage_onduleur.CLE])
         with self._a('2026-12-21T10:10:00'), \
                 mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='S2'), \
                 mock.patch.object(Devis, 'objects', _verrou(relu)):
             ecretage_onduleur.ranger(7, {'empreinte': 'S1', 'options': {}})  # job A, lu en brouillon
             ecretage_onduleur.ranger(7, {'empreinte': 'S1', 'options': {}}, drapeau)  # périmé même avec drapeau
@@ -549,8 +552,7 @@ def _ecrire_en_memoire(cible, *, proprietaire=None, **cles):
 
 class EcretageNaissanceJobAJourTests(SimpleTestCase):
     """Lot 69 (ecretage-envoi, contre-vérification D1-bis/Q5) — hors brouillon, le SEUL bloc qui naît est celui d'un
-    job qui a lu le devis APRÈS son engagement, calculé sur le dessin que le devis portait à l'engagement. L'empreinte
-    ne couvre ni la consommation, ni la TVA, ni le mode d'installation : la comparer au devis relu ne suffisait pas."""
+    job qui a lu le devis APRÈS son engagement, calculé sur le dessin que le devis portait à l'engagement."""
 
     def _a(self, iso):
         return mock.patch.object(ecretage_onduleur, '_maintenant', return_value=_instant(iso))
@@ -642,6 +644,136 @@ class EcretageNaissanceJobAJourTests(SimpleTestCase):
         self._naitre(devis, Devis.Statut.ACCEPTE)
 
 
+class EcretageEtatCoherentTests(SimpleTestCase):
+    """Lot 69 (ecretage-envoi, troisième passe E1/E2) — un devis ENVOYÉ se corrige sur place (lignes, en-tête,
+    étude) : un bloc calculé sur un état mêlé ou périmé ne naît jamais, un brouillon ne range pas un bloc mêlé,
+    et l'empreinte couvre toutes les entrées du calcul (TVA, mode, consommation, modèle supérieur…)."""
+
+    POSE = '2026-12-21T10:00:00+00:00'
+    CONCEPTION = {'layout_hash': 'L', 'hash_simulation': 'S'}
+
+    def _envoye(self):
+        return mock.Mock(pk=7, company=None, statut=Devis.Statut.ENVOYE, etude_params={ecretage_onduleur.CLE: {
+            'naissance': True, 'demandee_le': self.POSE, 'empreinte_engagee': 'E'}})
+
+    def _brouillon(self):
+        return mock.Mock(pk=7, company=None, statut=Devis.Statut.BROUILLON,
+                         etude_params={ecretage_onduleur.CLE: {'empreinte': 'A', 'options': {}}})
+
+    def _contexte(self, relu, **empreinte):
+        pile = contextlib.ExitStack()
+        pile.enter_context(mock.patch.object(ecretage_onduleur, '_maintenant',
+                                             return_value=_instant('2026-12-21T10:05:00')))
+        pile.enter_context(mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()))
+        pile.enter_context(mock.patch.object(ecretage_onduleur, 'empreinte', **empreinte))
+        pile.enter_context(mock.patch.object(Devis, 'objects', _verrou(relu)))
+        return pile
+
+    def _job_remise_corrigee_pendant_le_calcul(self, relu):
+        """Le vrai ``_calculer_bloc`` : la remise est corrigée PENDANT la simulation de l'option."""
+        lu = SimpleNamespace(pk=7, company=None, statut=relu.statut, etude_params=dict(relu.etude_params))
+        etat = {'remise': '0.90'}
+
+        def empreinte_du_moment(devis, conception=None):
+            return 'E' if etat['remise'] == '0.90' else 'R'
+
+        def simuler_l_option(*args, **kwargs):
+            etat['remise'] = '0.85'  # la correction est enregistrée pendant la simulation
+            return {'vendu': {'pct': 3.4}}
+
+        with self._contexte(relu, side_effect=empreinte_du_moment), \
+                mock.patch('apps.calepinage.selectors_devis.empreinte_simulation_du_devis',
+                           return_value=self.CONCEPTION), \
+                mock.patch.object(ecretage_onduleur, '_options_du_devis', return_value=('avec',)), \
+                mock.patch.object(ecretage_onduleur, '_ecretage_option', side_effect=simuler_l_option):
+            return ecretage_onduleur.calculer_et_ranger(lu)
+
+    def test_remise_corrigee_pendant_le_calcul_devis_envoye_rien_n_est_range(self):
+        relu = self._envoye()
+        drapeau = dict(relu.etude_params[ecretage_onduleur.CLE])
+        self.assertIsNone(self._job_remise_corrigee_pendant_le_calcul(relu))
+        relu.save.assert_not_called()
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], drapeau)  # drapeau non consommé : il expire
+
+    def test_remise_corrigee_pendant_le_calcul_brouillon_ce_job_ne_range_rien(self):
+        relu = self._brouillon()
+        self.assertIsNone(self._job_remise_corrigee_pendant_le_calcul(relu))
+        relu.save.assert_not_called()
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], {'empreinte': 'A', 'options': {}})  # ni retiré
+
+    def test_devis_envoye_corrige_avant_l_ecriture_ne_fait_rien_naitre(self):
+        relu = self._envoye()
+        drapeau = dict(relu.etude_params[ecretage_onduleur.CLE])
+        with self._contexte(relu, return_value='R'):  # le devis relu sous verrou n'a plus le dessin engagé
+            ecretage_onduleur.ranger(7, {'empreinte': 'E', 'options': {}}, drapeau)
+        relu.save.assert_not_called()
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], drapeau)
+
+    def test_brouillon_corrige_avant_l_ecriture_garde_son_bloc(self):
+        relu = self._brouillon()
+        with self._contexte(relu, return_value='R'):
+            ecretage_onduleur.ranger(7, {'empreinte': 'E', 'options': {}})
+        relu.save.assert_not_called()
+        self.assertEqual(relu.etude_params[ecretage_onduleur.CLE], {'empreinte': 'A', 'options': {}})
+
+    def test_reparation_sur_un_etat_mele_est_refusee(self):
+        devis = SimpleNamespace(pk=9, company_id=3, reference='DEV-E', statut=Devis.Statut.ENVOYE, etude_params={})
+        mele = ecretage_onduleur.EtatChangePendantLeCalcul('devis 9 modifié')
+        with mock.patch.object(ecretage_onduleur, '_signe_electroniquement', return_value=False), \
+                mock.patch.object(ecretage_onduleur, '_calculer_bloc', side_effect=mele), \
+                mock.patch('django.db.transaction.atomic') as atomic, \
+                self.assertRaises(ecretage_onduleur.ReparationRefusee):
+            ecretage_onduleur.reparer_engage(devis, appliquer=True)
+        atomic.assert_not_called()
+
+    def _empreinte(self, **change):
+        valeurs = dict(taux_tva='20.00', mode_installation='residentiel', conso='C1', prix_superieur=30000.0)
+        valeurs.update(change)
+        devis = SimpleNamespace(pk=1, company=None, taux_tva=valeurs['taux_tva'],
+                                mode_installation=valeurs['mode_installation'])
+        vendu = {'produit_id': 4, 'designation': 'Onduleur hybride 10kW', 'kw': 10.0, 'quantite': 1,
+                 'prix_unitaire': '20000.00', 'ttc_brut': 24000.0, 'hybride': True, 'triphase': False}
+        with mock.patch.object(ecretage_onduleur, '_options_du_devis', return_value=('avec',)), \
+                mock.patch.object(ecretage_onduleur, 'onduleur_de_l_option', return_value=vendu), \
+                mock.patch.object(ecretage_onduleur, '_champ_de_l_option', return_value=(10, 550.0)), \
+                mock.patch.object(ecretage_onduleur, 'onduleur_superieur', return_value={
+                    'produit_id': 5, 'designation': 'Onduleur hybride 12kW', 'kw': 12.0,
+                    'prix_ttc': valeurs['prix_superieur']}), \
+                mock.patch('apps.ventes.domain.dimensionnement_devis.facteur_remise_du_devis', return_value=0.9), \
+                mock.patch('apps.ventes.domain.dimensionnement_devis.capacite_batterie_des_lignes',
+                           return_value=10.0), \
+                mock.patch('apps.ventes.domain.etudes.puissances_etude_horaire', return_value=(5.5, None)), \
+                mock.patch('apps.ventes.domain.entrees.empreinte_entrees_du_devis', return_value=valeurs['conso']):
+            return ecretage_onduleur.empreinte(devis, self.CONCEPTION)
+
+    def test_l_empreinte_couvre_tva_mode_consommation_et_modele_superieur(self):
+        base = self._empreinte()
+        self.assertEqual(base, self._empreinte())
+        for change in ({'taux_tva': '10.00'}, {'mode_installation': 'agricole'}, {'conso': 'C2'},
+                       {'prix_superieur': 31000.0}):
+            with self.subTest(change=change):
+                self.assertNotEqual(self._empreinte(**change), base)
+
+    def test_relever_la_version_perime_un_brouillon_jamais_un_devis_engage(self):
+        self.assertEqual(ecretage_onduleur.VERSION, 2)
+        with mock.patch.object(ecretage_onduleur, 'VERSION', 1):
+            v1 = self._empreinte()
+        self.assertNotEqual(v1, self._empreinte())  # (a) le bloc v1 d'un brouillon n'est plus servi
+        ancien = {'version': 1, 'empreinte': v1, 'options': {'avec': _option(3.4)}}
+        attendu = {'avec': payload_onduleur.option_publique('avec', _option(3.4), 6.2)}
+        for statut in (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE):  # (b) servi tel quel, rien n'est relu
+            devis = SimpleNamespace(reference='DEV-V1', statut=statut,
+                                    etude_params={ecretage_onduleur.CLE: dict(ancien)})
+            with mock.patch.object(ecretage_onduleur, 'empreinte', return_value='v2') as du_moment:
+                self.assertEqual(ecretage_onduleur.bloc_frais(devis), ancien)
+                self.assertEqual(payload_onduleur.onduleur_ecretage_public(devis, {'roi_a': 6.2}), attendu)
+            du_moment.assert_not_called()
+        brouillon = SimpleNamespace(reference='DEV-V1', statut=Devis.Statut.BROUILLON,
+                                    etude_params={ecretage_onduleur.CLE: dict(ancien)})
+        with mock.patch.object(ecretage_onduleur, 'empreinte', return_value='v2'):
+            self.assertIsNone(ecretage_onduleur.bloc_frais(brouillon))
+
+
 class EcretageNaissanceTests(SimpleTestCase):
     """Lot 69 (ecretage-reserves, réserve 1) — l'avenant négocié révise, met le calcul en file et ACCEPTE la
     version 2 dans la même transaction : le calcul tournait au commit sur un devis déjà accepté, et le gel
@@ -727,6 +859,7 @@ class EcretageNaissanceTests(SimpleTestCase):
         relu = mock.Mock(statut=Devis.Statut.ACCEPTE, etude_params=dict(self.MARQUE))
         drapeau = dict(self.MARQUE[ecretage_onduleur.CLE])
         with mock.patch('django.db.transaction.atomic', return_value=contextlib.nullcontext()), \
+                mock.patch.object(ecretage_onduleur, 'empreinte', return_value='N'), \
                 mock.patch.object(Devis, 'objects', _verrou(relu)):
             ecretage_onduleur.ranger(7, {'empreinte': 'N', 'options': {}}, drapeau)
             ecretage_onduleur.ranger(7, {'empreinte': 'Z', 'options': {}}, drapeau)  # né : figé
