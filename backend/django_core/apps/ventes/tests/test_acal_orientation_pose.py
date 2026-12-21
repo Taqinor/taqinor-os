@@ -384,8 +384,8 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         devis = _devis_deux_options_servables(n_panneaux=30)
         parking = {'id': 's1', 'kind': 'sol', 'label': 'Parking', 'moduleWc': 710, 'tiltDeg': 20,
                    'rowAzimuthDeg': 180, 'engine': {'modules': 20}}
-        devis.roof_layout = {'zones': [], 'poseSurfaces': [parking, dict(parking, id='s2', label='Verger',
-                                                                          engine={'modules': 10})]}
+        verger = dict(parking, id='s2', label='Verger', engine={'modules': 10})
+        devis.roof_layout = {'zones': [], 'poseSurfaces': [parking, verger]}
         devis.statut, devis.date_envoi, devis.clauses_appliquees = 'brouillon', None, []
         return devis
 
