@@ -908,12 +908,12 @@ def _dessin_des_modules(pan, vers_feuille, module_m=None):
             morceaux.append(
                 '<circle cx="%s" cy="%s" r="0.7" fill="%s" />'
                 % (_n(x), _n(y), GRIS_MODULE if existant else VERT_MODULE))
-            continue
-        # ACAL1726 — un pan teinté par chaîne (plan de pose avec câblage) ; sinon le dessin d'avant.
-        morceaux.append(_polygone(
-            coins, vers_feuille, trait=TRAIT_MODULE, **teinte_du_module(
-                pan, rang, (GRIS_MODULE, GRIS_MODULE_FOND, '1 0.6') if existant
-                else (VERT_MODULE, VERT_MODULE_FOND, ''), existant)))
+        else:
+            # ACAL1726 — un pan teinté par chaîne (plan de pose avec câblage) ; sinon le dessin d'avant.
+            morceaux.append(_polygone(
+                coins, vers_feuille, trait=TRAIT_MODULE, **teinte_du_module(
+                    pan, rang, (GRIS_MODULE, GRIS_MODULE_FOND, '1 0.6') if existant
+                    else (VERT_MODULE, VERT_MODULE_FOND, ''), existant)))
     return morceaux
 
 
