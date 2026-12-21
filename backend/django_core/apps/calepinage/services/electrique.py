@@ -4044,3 +4044,60 @@ def _verdict(code, libelle, valeur, borne, sens, *, bloquant, unite,
         'code': code, 'libelle': libelle, 'conforme': conforme, 'bloquant': bloquant, 'source': 'fiche',
         **textes_du_verdict(code, valeur, borne_publiee, sens, unite, conforme, grandeur), **temperature,
     }
+
+
+# ── Lot 69 (mémoire de l'onglet Fixation) : UNE publication par inventaire ──
+#
+# L'inventaire des sorties (``views/sorties.py``) lit le résultat publié DEUX
+# fois : la note de calcul (``rapport.resultat_du_rapport``) puis l'indicateur
+# « le DXF porte les chaînes » (``plan_cablage``, ``publication_croisee=False``).
+# Chaque lecture recopie les blocs de simulation et recalcule câbles, sections,
+# bordereau et protections : deux pics de mémoire pour une même réponse.
+# Le cadre ci-dessous sert la seconde lecture depuis la première — le MÊME
+# calcul, sur le MÊME objet, dans la MÊME requête —, sans rien changer au
+# résultat. Hors du cadre, rien n'est retenu : aucun cache de module.
+
+import contextlib as _contextlib  # noqa: E402 — bloc ajouté en fin de module (ancres de lignes)
+import contextvars as _contextvars  # noqa: E402
+import functools as _functools  # noqa: E402
+
+_PUBLICATION_PAR_LECTURE = _contextvars.ContextVar(
+    'calepinage_publication_par_lecture', default=None)
+
+#: Le calcul réel de la publication (patchable par les tests).
+_resultat_calepinage_calcule = resultat_calepinage
+
+
+@_contextlib.contextmanager
+def une_publication_par_lecture():
+    """Le temps du bloc, ``resultat_calepinage(calepinage)`` sans surcharge
+    n'est calculé qu'UNE fois par calepinage ; à la sortie, tout est relâché.
+
+    Une publication croisée (complète) sert aussi une lecture
+    ``publication_croisee=False`` : ``electrique.affectation`` est calculée
+    avant toute lecture croisée, donc identique. L'inverse n'est jamais servi
+    (les clés croisées manqueraient). Un calcul qui lève n'est pas retenu.
+    """
+    memoire = {}
+    jeton = _PUBLICATION_PAR_LECTURE.set(memoire)
+    try:
+        yield
+    finally:
+        _PUBLICATION_PAR_LECTURE.reset(jeton)
+        memoire.clear()
+
+
+@_functools.wraps(_resultat_calepinage_calcule)
+def resultat_calepinage(*args, **options):  # noqa: F811 — enveloppe du calcul ci-dessus
+    memoire = _PUBLICATION_PAR_LECTURE.get()
+    croisee = options.get('publication_croisee', True)
+    surcharges = [v for k, v in options.items() if k != 'publication_croisee']
+    if memoire is None or len(args) != 1 or any(v is not None for v in surcharges):
+        return _resultat_calepinage_calcule(*args, **options)
+    calepinage = args[0]
+    retenu = memoire.get(id(calepinage))
+    if retenu is not None and retenu[0] is calepinage and (retenu[1] or not croisee):
+        return retenu[2]
+    servi = _resultat_calepinage_calcule(*args, **options)
+    memoire[id(calepinage)] = (calepinage, bool(croisee), servi)
+    return servi

@@ -183,3 +183,59 @@ class MotifsAlignesSurLaConceptionTest(SimpleTestCase):
         self.assertNotIn('Enregistrez la conception', motif)
         self.assertNotIn('STOCKÉS', motif)
         self.assertIn('tracez', motif.lower())
+
+
+class MemoireDeLInventaireTest(SimpleTestCase):
+    """Lot 69 (mémoire de l'onglet Fixation) — la liste des sorties est un
+    INVENTAIRE : elle ne construit aucun rendu lourd, et la publication
+    ``GET resultat/`` qu'elle lit (note de calcul + indicateur DXF) n'est
+    calculée qu'UNE fois par liste, puis relâchée."""
+
+    RENDUS_LOURDS = (
+        'apps.calepinage.services.planche.rendre_planche_pdf',
+        'apps.calepinage.services.export_dxf.exporter_dxf',
+        'apps.calepinage.services.note_calcul.rendre_note_calcul',
+        'apps.calepinage.services.plan_lestage.rendre_plan_lestage_pdf',
+        'apps.calepinage.services.export_tableur.exporter_xlsx',
+    )
+
+    def _inventaire_espionne(self, calepinage):
+        from contextlib import ExitStack
+        from apps.calepinage.services import electrique
+
+        servi = {'electrique': {'affectation': []}}
+        with ExitStack() as pile:
+            calcul = pile.enter_context(mock.patch.object(
+                electrique, '_resultat_calepinage_calcule', return_value=servi))
+            rendus = [pile.enter_context(mock.patch(
+                chemin, side_effect=AssertionError(chemin)))
+                for chemin in self.RENDUS_LOURDS]
+            pile.enter_context(mock.patch(
+                'apps.calepinage.services.equipements.conception_en_recalcul',
+                return_value=None))
+            sortie = vue_sorties.inventaire_des_sorties(calepinage)
+        return sortie, calcul, rendus
+
+    def test_la_liste_ne_construit_aucun_rendu_lourd(self):
+        sortie, _, rendus = self._inventaire_espionne(FauxCalepinage())
+        self.assertEqual(len(sortie['sorties']), len(CONTRAT['exemple']['sorties']))
+        for rendu in rendus:
+            rendu.assert_not_called()
+
+    def test_la_publication_n_est_calculee_qu_une_fois_par_liste(self):
+        calepinage = FauxCalepinage(resultat={
+            'pose': {'total_modules': 2},
+            'simulation': {'hash_entree': 'a' * 64}})
+        _, calcul, _ = self._inventaire_espionne(calepinage)
+        self.assertEqual(calcul.call_count, 1)
+
+    def test_hors_de_la_liste_rien_n_est_retenu(self):
+        from apps.calepinage.services import electrique
+
+        calepinage = FauxCalepinage()
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule',
+                               return_value={}) as calcul:
+            electrique.resultat_calepinage(calepinage)
+            electrique.resultat_calepinage(calepinage)
+        self.assertEqual(calcul.call_count, 2)
+        self.assertIsNone(electrique._PUBLICATION_PAR_LECTURE.get())
