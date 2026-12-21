@@ -89,7 +89,9 @@ describe('lot 56 — la vraie cause d’une production absente', () => {
 // ACAL2082 — la pose a changé depuis la dernière simulation : le total « Toutes les zones » (kWc de TOUS les posés) ne lit
 // ni le P50, ni la production, ni la couverture d'une pose plus ancienne ; à la puissance affichée, les trois sont servies.
 describe('ACAL2082 — total « Toutes les zones » après un changement de pose', () => {
-  const ANCIENNE = { ...CONCEPTION_11_36, couverture_pct: { valeur: 92, etat: 'servi' }, ...(SIM_11_36 as object) } as never;
+  // Lot 69 (D-ACAL-310) — la part est celle de la SIMULATION à jour (`taux_couverture`, 0,92), pas les 100 % de la conception.
+  const ANCIENNE = { ...CONCEPTION_11_36, couverture_pct: { valeur: 100, etat: 'servi' },
+    simulation: { ...(SIM_11_36 as { simulation: object }).simulation, taux_couverture: 0.92 } } as never;
 
   it('pose agrandie à 13,49 kWc, simulation et conception à 11,36 kWc : aucune valeur de l’ancienne pose', () => {
     expect(p50ADate(ANCIENNE, 13.49)).toBeNull();
@@ -104,7 +106,7 @@ describe('ACAL2082 — total « Toutes les zones » après un changement de pose
   it('pose affichée = pose simulée : le P50 est celui de la pose affichée', () => {
     expect(p50ADate(ANCIENNE, 11.36)).toBe(17971);
     expect(productionServie(ANCIENNE, 11.36)).toBe(17858);
-    expect(couvertureServie(ANCIENNE, 11.36)).toBe(92);
+    expect(couvertureServie(ANCIENNE, 11.36)).toBeCloseTo(92, 9);
     expect(texteTotalProduction(17858, 11.36, true, ANCIENNE)).toContain(`simulation : ${fr(17971)} kWh/an`);
   });
 });
@@ -113,8 +115,10 @@ describe('ACAL2082 — total « Toutes les zones » après un changement de pose
 // disait « — » sous « au dernier enregistrement ». Attendu : les valeurs du dernier calcul restent, dites ; le recalcul les remplace.
 describe('ACAL2029 — hors ligne après un changement de pose : les valeurs du dernier calcul, dites', () => {
   // Lot 60 — la part (`couverture_pct`) n'est jamais gardée : « ≈ 46 % » (11 panneaux) à côté d'une pose de 8 n'est pas sa part.
+  // Lot 69 — la page hôte dit la part de la conception (`conception_dite` : `resultat/` a répondu sans simulation à jour, devis sans batterie).
   const calcul = (kwc: number, eco: number, kwh: number, part = 46) => ({ kwc: { valeur: kwc, etat: 'servi' }, production_annuelle_kwh: { valeur: kwh, etat: 'servi' },
-    economie_annee1_mad: { valeur: eco, etat: 'servi', option: 'sans_batterie' }, couverture_pct: { valeur: part, etat: 'servi' } });
+    economie_annee1_mad: { valeur: eco, etat: 'servi', option: 'sans_batterie' }, couverture_pct: { valeur: part, etat: 'servi' },
+    simulation: { a_jour: false, conception_dite: true } });
   // Point 3 — relecture seule en échec, réseau présent : « hors ligne » serait faux ; la phrase dit « relecture impossible ».
   it.each([['relecture en échec', false, VALEURS_RELECTURE_IMPOSSIBLE], ['réseau coupé', true, VALEURS_HORS_LIGNE]])('ACAL2029 — pose changée puis %s : valeurs du dernier calcul, dites, jamais « — »', (_cas, coupe, phrase) => {
     const g = globalThis as unknown as { document?: Document };

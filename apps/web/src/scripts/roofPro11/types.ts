@@ -43,6 +43,27 @@ export interface ChiffrageAtelier {
   couverture_pct?: { valeur: number | null; etat: string } | null;
   /** Lot 56 — le motif servi de chaque grandeur absente (`chiffrage_conception.py::_bloc`), lu tel quel. */
   omissions?: Array<{ grandeur?: string; motif?: string } | null> | null;
+  /** T4-X2-006 — la simulation de la pose, RELAYÉE par la page hôte (`simulationFraiche.js::chiffrageAvecSimulation`) ; absente
+   *  tant que `GET resultat/` n'a pas répondu pour la pose affichée. */
+  simulation?: SimulationRelayee | null;
+}
+
+/** T4-X2-006 / lot 69 (D-ACAL-310) — ce que la page hôte relaie de `GET resultat/` : seulement des valeurs SERVIES, telles quelles. */
+export interface SimulationRelayee {
+  /** Vrai : la simulation est fraîche (simulée, non périmée, P50 servi) pour la pose enregistrée. */
+  a_jour?: boolean;
+  p50_kwh?: number | null;
+  /** La puissance de la pose simulée (`pose.kwc`) : les valeurs ne se lisent qu'à côté de CETTE puissance. */
+  kwc?: number | null;
+  duree?: { projection?: Array<{ annee?: number; p50_kwh?: number }>; motif_omission?: string; horizon_annees?: number | null } | null;
+  ombres_proches_pct?: number | null;
+  /** Lot 69 — `autoconsommation.taux_couverture` (0..1) : la part « De la consommation » de l'étape Résultats. */
+  taux_couverture?: number | null;
+  /** Lot 69 — `consommation.total_kwh` : la consommation annuelle que cette part divise. */
+  consommation_kwh?: number | null;
+  /** Lot 69 — `resultat/` a répondu et LA règle d'ordre (`vueClient.helpers.js::partDeLaConsommation`) dit la part de la
+   *  CONCEPTION (`couverture_pct`) : même grandeur que celle de la simulation (devis sans batterie), à côté de cette pose. */
+  conception_dite?: boolean;
 }
 
 export interface InitOptions {

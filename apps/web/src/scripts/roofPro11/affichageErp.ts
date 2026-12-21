@@ -307,10 +307,26 @@ export function ombreServie(chiffrage: ChiffrageAtelier | null | undefined, kwc:
   return sim?.a_jour === true && typeof pct === 'number' && Number.isFinite(pct) && pct >= 0 && memeTaille(sim.kwc, kwc) ? pct : null;
 }
 
-/** ACAL2022 / ACAL2023 — la part « production ÷ consommation » SERVIE (`chiffrage.couverture_pct`, % de la conception), à kWc égal. */
+/** Lot 69 (D-ACAL-310) — la part « De la consommation » (en %), dans L'ORDRE de la vue client
+ *  (`vueClient.helpers.js::partDeLaConsommation`, appliqué par la page hôte) : d'abord la part SERVIE par la simulation à jour
+ *  (`simulation.taux_couverture`, celle des Résultats), à côté de la pose simulée ; sinon la part de la conception
+ *  (`couverture_pct`, à kWc égal) seulement si la règle l'a dite (`simulation.conception_dite` : même grandeur) ; sinon `null`
+ *  (« — ») — `resultat/` sans réponse (aucune clé `simulation`), simulation périmée, devis avec batterie, autre pose. */
 export function couvertureServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): number | null {
+  const sim = chiffrage?.simulation;
+  const taux = sim?.taux_couverture;
+  if (sim?.a_jour === true && typeof taux === 'number' && Number.isFinite(taux) && taux >= 0) return memeTaille(sim.kwc, kwc) ? taux * 100 : null;
+  if (sim?.conception_dite !== true) return null;
   const pct = serviNb(chiffrage?.couverture_pct);
   return pct != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? pct : null;
+}
+
+/** Lot 69 (D-ACAL-310) — la consommation SERVIE par la simulation à jour (`simulation.consommation_kwh`, le dénominateur de sa
+ *  part), à côté de la pose simulée seulement ; sinon `null` : aucune phrase de surplus sur une cible du navigateur. */
+export function consommationServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): number | null {
+  const sim = chiffrage?.simulation;
+  const c = sim?.consommation_kwh;
+  return sim?.a_jour === true && typeof c === 'number' && Number.isFinite(c) && c > 0 && memeTaille(sim.kwc, kwc) ? c : null;
 }
 
 /** ACAL2022 / T4-X9-003 — l'économie SERVIE, seulement au kWc de la conception — la carte ET le Total (avant, sans `kwc`,
