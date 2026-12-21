@@ -370,6 +370,15 @@ class TableDAccesPerimee(SimpleTestCase):
                 omissions = agregation_production(bloc, contexte['affectation'])['omissions']
                 self.assertFalse([o for o in omissions if 'absent' in o])
 
+    def test_lot69_sortie_precoce_dit_aussi_ombrage_a_recalculer(self):
+        # Sans plan (ou sans météo), le calcul s'arrête tôt : la table périmée est dite quand même.
+        contexte = dict(pose_de([0.9, 0.8]), plans=[])
+        bloc = simulation_modules.production_module_par_module(contexte)
+        self.assertEqual(bloc['entree']['pans_acces_perime'], ['PAN-A'])
+        self.assertIn('Ombrage à recalculer', bloc['entree']['motif_acces_perime'])
+        a_jour = simulation_modules.production_module_par_module(dict(pose_de([0.9] * 12), plans=[]))
+        self.assertEqual((a_jour['entree']['pans_acces_perime'], a_jour['entree']['motif_acces_perime']), ([], ''))
+
     def test_une_table_a_jour_ne_change_rien(self):
         """Non-régression : 12 valeurs pour 12 panneaux, les chiffres relevés
         AVANT le correctif (sonde du lot 69) — à l'identique."""

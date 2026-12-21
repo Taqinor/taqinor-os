@@ -185,11 +185,11 @@ def production_module_par_module(contexte, *, chaine=None):
     plans = [plan for plan in (contexte.get('plans') or ())
              if isinstance(plan, dict)]
     if not plans:
-        return _vide(MOTIF_SANS_PLAN)
+        return _vide(MOTIF_SANS_PLAN, contexte)
 
     meteo, demandes = _acces_meteo(contexte)
     if meteo is None:
-        return _vide(MOTIF_SANS_METEO)
+        return _vide(MOTIF_SANS_METEO, contexte)
 
     acces_par_pan = _acces_par_pan(contexte)
     # R3-01 — l'énergie d'un module sur l'ANNÉE MOYENNE de la fenêtre (N posé
@@ -607,8 +607,10 @@ def _source(contexte):
     return meteo.get('base_rayonnement') or meteo.get('service') or None
 
 
-def _vide(motif):
-    """Le bloc PUBLIÉ quand rien n'a pu être simulé — nommé, jamais nul."""
+def _vide(motif, contexte=None):
+    """Le bloc PUBLIÉ quand rien n'a pu être simulé — nommé, jamais nul. Lot 69 : une table d'accès
+    périmée du ``contexte`` est dite aussi (« Ombrage à recalculer ») : la sortie précoce ne la tait pas."""
+    layout = _layout(contexte) if isinstance(contexte, dict) else None
     return {
         'par_module': [], 'par_chaine': [],
         'total': {'modules': 0, 'kwc': None, 'p50_kwh': None},
@@ -616,7 +618,9 @@ def _vide(motif):
         'entree': {'methode': METHODE, 'reference': REFERENCE,
                    'modules_simules': 0, 'chaines_executees': 0,
                    'series_demandees': 0, 'croisement_horaire': None,
-                   'meteo_heure': None},
+                   'meteo_heure': None,
+                   'pans_acces_perime': [pan for pan, _v, _p in pans_a_acces_perime(layout)],
+                   'motif_acces_perime': ' '.join(motifs_acces_perime(layout))},
         'motif': motif,
     }
 
