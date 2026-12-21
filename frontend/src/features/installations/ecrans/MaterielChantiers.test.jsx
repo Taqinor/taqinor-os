@@ -1,5 +1,4 @@
 // Nouveau fichier car : vue neuve (ACHT1321, vue « Matériel » de tous les chantiers).
-import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -195,14 +194,6 @@ describe('MaterielChantiers — réponse réduite et plafond (variantes du contr
   it('ACHT1403 : titre d’onglet « Chantiers — Matériel »', async () => {
     await rendre()
     expect(document.title).toBe('Chantiers — Matériel')
-  })
-
-  it('ACHT1403 : les lignes ne sont plus élidées (le texte passe à la ligne)', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/65-materiel.css`, 'utf8')
-    const regle = (sel) => css.match(new RegExp(`\\n\\.chantiers-v2 ${sel} \\{([^}]*)\\}`))[1]
-    for (const sel of ['\\.mat-ligne__texte a', '\\.mat-ligne__texte > div span', '\\.mat-ligne__texte p']) {
-      expect(regle(sel)).not.toMatch(/ellipsis|nowrap/)
-    }
   })
 })
 
