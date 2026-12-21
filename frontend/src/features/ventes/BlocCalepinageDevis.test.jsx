@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, renderHook, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -30,6 +30,7 @@ import ventesApi from '../../api/ventesApi'
 import calepinageApi from '../../api/calepinageApi'
 import BlocCalepinageDevis from './BlocCalepinageDevis'
 import { ECRITURE_LENTE } from '../calepinage/delaiReseau'
+import useVersion2AConfirmer, { MESSAGE_VERSION_NON_CONFIRMEE } from '../calepinage/useVersion2AConfirmer'
 
 const APP = 'calepinage'
 const NOM = 'calepinage_du_devis'
@@ -296,5 +297,58 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
       expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
       expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
     })
+  })
+})
+
+/* Lot 69 (A3) — « Créer la version 2 » dont la réponse ne revient pas (délai dépassé) : l'écran RELIT l'aperçu servi
+   avant de proposer de réessayer ; si la version existe, il la montre (référence), sinon il dit de patienter. */
+const contratResync = (cle) => structuredClone(exempleContrat('calepinage', 'calepinage_apercu_resync', cle))
+const annonce409 = () => {
+  const apercu = contratResync('exemple')
+  return { response: { status: 409, data: { detail: apercu.version_creee.message, code: 'version_a_confirmer',
+    version_annoncee: apercu.version_creee } } }
+}
+const delaiDepasse = () => Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
+
+async function hookAnnonce(onCreee) {
+  calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: contratResync('exemple') })
+  const vue = renderHook(() => useVersion2AConfirmer({ calepinageId: 7, onCreee }))
+  await act(async () => { await vue.result.current.annoncer(annonce409(), {}) })
+  return vue
+}
+
+describe('useVersion2AConfirmer — délai dépassé à la création de la version 2', () => {
+  beforeEach(() => {
+    calepinageApi.calepinages.apercuResync.mockReset(); calepinageApi.calepinages.syncDevis.mockReset(); vi.useFakeTimers()
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('relit l’aperçu : la version créée est montrée avec sa référence, sans proposer de réessayer', async () => {
+    const onCreee = vi.fn()
+    const { result } = await hookAnnonce(onCreee)
+    expect(result.current.etat.apercu.jeton).toBe(contratResync('exemple').jeton)
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(delaiDepasse())
+    // Relu après le délai : le calepinage suit désormais un brouillon d'une autre référence que le devis envoyé.
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: { ...contratResync('exemple_inchange'), reference: 'DEV-202611-0002' } })
+    await act(async () => { await result.current.confirmer() })
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+    expect(result.current.etat.refus).toBeNull()
+    expect(result.current.etat.creee.reference).toBe('DEV-202611-0002')
+    expect(result.current.etat.creee.message).toContain('DEV-202611-0002')
+    expect(onCreee).toHaveBeenCalledTimes(1)
+  })
+
+  it('relit l’aperçu : version absente après les relectures ⇒ message de patienter, aucune version affirmée', async () => {
+    const { result } = await hookAnnonce()
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(delaiDepasse())
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: contratResync('exemple') }) // le devis envoyé est toujours celui du calepinage
+    await act(async () => {
+      const envoi = result.current.confirmer()
+      await vi.runAllTimersAsync()
+      await envoi
+    })
+    expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1 + 3)
+    expect(result.current.etat.creee).toBeUndefined()
+    expect(result.current.etat.refus).toBe(MESSAGE_VERSION_NON_CONFIRMEE)
   })
 })
