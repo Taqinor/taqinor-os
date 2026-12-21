@@ -132,6 +132,14 @@ POSTES_SAISIS = [
 
 HASH_ENTREE = 'calx196-cas-fige'
 
+#: Lot 69 (chaleur) — la fiche du panneau porte son coefficient de
+#: température de puissance : sans lui, la chaleur entre au socle manquant
+#: et le résultat se dit incomplet (borne haute, PR et quantiles masqués),
+#: ce qui n'est pas le sujet de ce golden. −0,29 %/°C : valeur des fiches
+#: réelles du catalogue (TOPCon). Ni NOCT ni Uc : l'étape thermique reste
+#: omise (« ni Uc ni NOCT »), aucun kWh du cas ne bouge.
+FICHE_MODULE = {'temp_coeff_pmax_pct_c': -0.29}
+
 #: Les clés d'une étape que le golden COMPARE. ``motif_omission`` en est
 #: absente, et l'en-tête du fichier dit pourquoi.
 CLES_ETAPE_COMPAREES = (
@@ -173,6 +181,7 @@ def cas():
         'reglages_simulation': json.loads(json.dumps(REGLAGES)),
         'postes_saisis': json.loads(json.dumps(POSTES_SAISIS)),
         'hash_entree': HASH_ENTREE,
+        'fiche_module': dict(FICHE_MODULE),
         'entree_de_chaine': ('p_dc_w = kWc × G(i) — définition du '
                              'kilowatt-crête aux conditions STC'),
     }
@@ -181,13 +190,14 @@ def cas():
 def contexte():
     """Le contexte de chaîne du cas figé — rien de plus que ce qui est déclaré.
 
-    Aucune fiche produit, aucun ombrage, aucun câble : les étapes CALCULÉES
-    n'ont donc aucune entrée et laissent la place aux postes SAISIS (CALX149).
-    C'est ce qui rend le cas reproductible pendant que les lanes d'étapes
-    atterrissent.
+    De la fiche produit, le seul coefficient de chaleur (lot 69) ; aucun
+    ombrage, aucun câble : les étapes CALCULÉES n'ont donc aucune entrée et
+    laissent la place aux postes SAISIS (CALX149). C'est ce qui rend le cas
+    reproductible pendant que les lanes d'étapes atterrissent.
     """
     return {
         'site': dict(SITE),
+        'fiche_module': dict(FICHE_MODULE),
         'meteo': {'heure': {'base': 'locale_standard'}},
         'plans': [dict(plan) for plan in PLANS],
         'reglages_simulation': json.loads(json.dumps(REGLAGES)),
