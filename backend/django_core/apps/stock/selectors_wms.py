@@ -812,3 +812,16 @@ def classe_abc_produit(produit, *, depuis=None, jusqu_a=None):
     classes = classes_abc_produits(
         produit.company, depuis=depuis, jusqu_a=jusqu_a)
     return classes.get(produit.id, 'C')
+
+
+def mouvements_par_references(company, references):
+    """ACHT1424 — ``selectors.mouvements_par_reference`` EN LOT : les
+    mouvements de ``company`` dont la référence est l'une de ``references``,
+    UNE requête quel que soit leur nombre. Lecture seule (champs plats via
+    ``.values_list`` côté appelant)."""
+    from .models import MouvementStock
+
+    refs = {r for r in references if r}
+    if not refs:
+        return MouvementStock.objects.none()
+    return MouvementStock.objects.filter(company=company, reference__in=refs)
