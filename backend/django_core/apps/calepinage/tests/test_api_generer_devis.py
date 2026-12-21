@@ -793,6 +793,36 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
                 if refuse:  # ACAL2145 : la phrase de la pose quand elle juge, sinon celle de ventes
                     self.assertEqual(couple['raison'], 'la chaîne dépasse' if refus else 'sous le seuil bas de 1,00')
 
+    def test_lot70_la_pose_refuse_meme_si_ventes_dit_sous_reserve(self):
+        """Lot 70 (R5, B1) — la carte « Prêt à envoyer ? » et la remise à jour jugent la pose d'abord ; la
+        génération aussi : un refus bloquant de la pose refuse le couple même quand le balayage de ventes le
+        dit « sous réserve » ou « compatible » (sinon seule la dérogation électrique, ouverte à tout rôle,
+        restait). Sans jugement de la pose (``None``), ce verdict-là ne refuse pas. Mutant « ventes d'abord »
+        ⇒ rouge."""
+        from apps.calepinage.services.devis import _couple_incompatible
+
+        calepinage = mock.Mock(company=self.company, pk=0)
+        refus_b1 = ['pose relue — tension à vide par grand froid 51,3 V au-dessus de 40,0 V']
+        cas = (('reserve', refus_b1, True), ('compatible', refus_b1, True), ('reserve', None, False),
+               ('reserve', [], False))
+        for statut, refus, refuse in cas:
+            verdict = {'panneau_onduleur': {'statut': statut, 'raisons': ['autre configuration']}}
+            with self.subTest(statut=statut, refus=refus), \
+                    mock.patch('apps.calepinage.services.devis._onduleur_designe', return_value={'produit_id': 0}), \
+                    mock.patch('apps.calepinage.services.electrique.entree_stockee', return_value={}), \
+                    mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                               return_value={'produits': {'module': 0}}), \
+                    mock.patch('apps.calepinage.services.equipements.compatibilite_du_materiel',
+                               return_value=verdict), \
+                    mock.patch('apps.calepinage.services.pose_pour_moteur.cablage_de_la_pose',
+                               return_value={'nb_panneaux': 12}), \
+                    mock.patch('apps.calepinage.services.pose_pour_moteur.refus_du_couple_sur_la_pose',
+                               return_value=refus):
+                couple = _couple_incompatible(calepinage)
+                self.assertEqual(couple is not None, refuse, couple)
+                if refuse:
+                    self.assertEqual(couple['raison'], refus_b1[0])
+
     # ── Rejeu du 21/12 (ACAL2145) — le passe-outre du couple couvre ses bloquants de chaîne, rien d'autre ──
     def _verdict_reduit(self, ajout=None):
         """``verdict_de_conception`` RÉEL, réduit à ses bloquants de chaîne (ceux qui jugent le couple), plus
