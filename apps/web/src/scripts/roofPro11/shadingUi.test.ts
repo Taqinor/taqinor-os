@@ -2255,7 +2255,7 @@ describe('Lot 69 — la matrice 12×24 du DOCUMENT ne suit pas le pan regardé',
     suivreMatriceDocument(ctx, vues, 'z2', 'e2', site(ctx));
     expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(ombree)); // « Voir » seul : gardée
     // Suppression de z1 : à l'écriture, la matrice de z1 n'est plus celle du document.
-    ctx.areas = ctx.areas.filter((a) => a.id !== 'z1');
+    Object.assign(ctx, { areas: ctx.areas.filter((a) => a.id !== 'z1') });
     expect(serializeLayout(ctx).shading12x24).toEqual(serializeShading(pleinSoleil()));
     // Et au prochain recalcul (même entrée de z2), la matrice du document est réécrite par z2.
     expect(matriceDocumentPerimee(ctx, site(ctx))).toBe(true);
