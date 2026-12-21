@@ -749,7 +749,10 @@ def _etat_vente(devis, palier, encaisse=False, ecrit=False,
                               if revision is not None else None),
         'prochaine_action': prochaine,
         'raison_bloquee': raison,
+        # ACHT1991 — ``type`` : le type de FACTURE de la tranche (acompte,
+        # intermediaire, solde), jamais la clé de tranche (lire ``cle``).
         'prochaines_echeances': ([{'cle': t['cle'], 'libelle': t['libelle'],
+                                   'type': str(t['type']),
                                    'montant_ttc': _txt(t['montant_ttc'])}
                                   for t in a_venir] if est_tete else []),
         'peut': peut,

@@ -50,11 +50,10 @@ def preparations_chantiers(installations, user):
     (``compute_chantier_readiness``), date de pose (``date_de_pose``, règle
     unique, une requête groupée).
 
-    Requêtes : matériel et état de vente en nombre CONSTANT ; l'acompte et le
-    dossier réglementaire n'existent aujourd'hui que par devis (une requête
-    chacun pour un chantier ayant un devis, aucune sinon) : voir le rapport de
-    lane pour le sélecteur ``ventes`` en lot qui les rendrait constants."""
-    from apps.ventes.selectors import acompte_paye_pour_devis, etat_vente_map
+    Requêtes : matériel, état de vente et acompte (ACHT1991,
+    ``acomptes_payes_par_devis``, lu une fois pour toute la liste) en nombre
+    CONSTANT ; le dossier réglementaire reste lu par chantier."""
+    from apps.ventes.selectors import acomptes_payes_par_devis, etat_vente_map
     from .carte_chantier import resumes_materiel
     from .date_de_pose import dates_de_pose
 
@@ -64,12 +63,15 @@ def preparations_chantiers(installations, user):
     resumes = resumes_materiel(installations)
     avec_devis = [i.devis for i in installations if i.devis_id]
     etats = etat_vente_map(avec_devis, user) if avec_devis else {}
+    # Un devis d'une autre société n'ouvre jamais la porte (même garde que
+    # ``acompte_paye_pour_devis``, qui filtrait sur ``company``).
+    acomptes = acomptes_payes_par_devis(
+        [i.devis for i in installations
+         if i.devis_id and i.devis.company_id == i.company_id]) if avec_devis else {}
     out = {}
     for installation in installations:
         etat = etats.get(installation.devis_id) if installation.devis_id else None
-        # ``company_id`` (pas ``company``) : lire la FK chargeait la société
-        # une fois PAR chantier (N+1 de ``chantiers/synthese/``).
-        acompte = acompte_paye_pour_devis(installation.devis_id, installation.company_id)
+        acompte = acomptes.get(installation.devis_id, False)
         # besoins=[] : le matériel est déjà lu en lot ; la lecture ne sert ici
         # qu'au dossier 82-21 (verdict et détail).
         lecture = compute_chantier_readiness(installation, besoins=[])

@@ -339,3 +339,15 @@ class AEncaisserParTrancheTests(TestCase):
         _p, total, nb = self._calcul([{'installation_id': 2, 'tranche': 'acompte'}], {2: []})
         self.assertIsNone(total)
         self.assertEqual(nb, 0)
+
+    def test_type_de_facture_servi_ne_masque_pas_la_cle(self):
+        """ACHT1991 — ``type`` est le type de FACTURE (``materiel`` y vaut
+        ``intermediaire``) : la tranche due se lit sur la clé, jamais sur lui."""
+        dues = [{'installation_id': 1, 'tranche': 'materiel'}]
+        par_etape, total, nb = self._calcul(dues, {1: [
+            {'cle': 'materiel', 'libelle': 'Matériel', 'type': 'intermediaire',
+             'montant_ttc': '40000.00'},
+            {'cle': 'solde', 'libelle': 'Solde', 'type': 'solde',
+             'montant_ttc': '10000.00'}]})
+        self.assertEqual(total, Decimal('40000.00'))
+        self.assertEqual(nb, 1)

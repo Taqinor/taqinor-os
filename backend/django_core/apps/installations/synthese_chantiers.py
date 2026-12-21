@@ -66,8 +66,9 @@ def _a_encaisser(company, user, qs_ids, statut_de, devis_de):
 
     Tranches DUES (jalon atteint, non facturées : ``chantiers_a_facturer``) ;
     montant d'une tranche due = celui de SON échéance à venir dans l'état de
-    la vente (``type`` de l'échéance s'il est servi, sinon la clé sans son
-    suffixe ``#n``), jamais celui de l'échéance de même rang (CRITIQUE I1).
+    la vente (sa clé sans le suffixe ``#n`` ; jamais son ``type``, qui est le
+    type de FACTURE — ``materiel`` y vaut ``intermediaire`` — ACHT1991),
+    jamais celui de l'échéance de même rang (CRITIQUE I1).
     Une tranche due sans échéance lisible (devis hors tête de chaîne, clé
     d'un autre type) n'entre NI dans le montant NI dans ``nb_etapes`` : le
     compte et la somme couvrent les mêmes étapes, rien n'est inventé."""
@@ -92,7 +93,7 @@ def _a_encaisser(company, user, qs_ids, statut_de, devis_de):
             restantes[pk] = list(((etats.get(dv.pk) or {}).get('prochaines_echeances') or [])
                                  if dv is not None else [])
         echeance = next((e for e in restantes[pk]
-                         if str(e.get('type') or str(e.get('cle') or '').split('#')[0]) == d['tranche']
+                         if str(e.get('cle') or '').split('#')[0] == d['tranche']
                          and e.get('montant_ttc') is not None), None)
         if echeance is None:
             continue
