@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.export_dxf import (
-    CALQUE_COTES, CALQUE_MODULES, CALQUE_OBSTACLES, CALQUE_TOITURE, CALQUES,
+    CALQUE_COTES, CALQUE_MODULES, CALQUE_NUMEROS, CALQUE_OBSTACLES, CALQUE_TOITURE, CALQUES,
     _document_dxf, _geometrie_et_modules, dxf_porte_les_chaines, exporter_dxf, octets_dxf,
 )
 from apps.calepinage.services.planche import geometrie_de_planche
@@ -116,6 +116,50 @@ class DxfPorteLesChainesTest(SimpleTestCase):
 
     def test_sans_conception_lisible_l_indicateur_est_faux(self):
         self.assertFalse(dxf_porte_les_chaines(SimpleNamespace(roof_layout=None), ()))
+
+
+def chaines_ecrites_dans(octets):
+    """Les chaînes que le fichier porte RÉELLEMENT sur le calque NUMEROS : valeur non vide de l'attribut
+    ``CHAINE`` d'un bloc, ou « C<chaîne> » d'un texte (module sans emprise)."""
+    ecrites = []
+    for entite in relire(octets).modelspace():
+        if entite.dxf.layer != CALQUE_NUMEROS:
+            continue
+        if entite.dxftype() == 'INSERT':
+            ecrites += [a.dxf.text for a in entite.attribs if a.dxf.tag == 'CHAINE' and a.dxf.text]
+        elif entite.dxftype() == 'TEXT':
+            ecrites += [mot[1:] for mot in entite.dxf.text.split() if mot.startswith('C') and len(mot) > 1]
+    return ecrites
+
+
+class IndicateurAccordeAuFichierTest(SimpleTestCase):
+    """Lot 70 (ACAL2154) — ``dxf_porte_les_chaines`` dit ce que le FICHIER contient, avec et sans chaînes,
+    pour un module à emprise (attribut) comme pour un module sans emprise (texte). Une seule règle,
+    ``chaine_ecrite``, sert l'écriture du calque et l'indicateur."""
+
+    def verifier(self, layout):
+        calepinage = SimpleNamespace(roof_layout=layout)
+        modules = _geometrie_et_modules(calepinage, ())[1]
+        self.assertTrue(modules)
+        # Sans chaîne : le fichier ne porte aucune valeur, l'indicateur est faux.
+        self.assertEqual(chaines_ecrites_dans(exporter_dxf(calepinage, affectation=())), [])
+        self.assertFalse(dxf_porte_les_chaines(calepinage, ()))
+        # Chaîne vide : ni écrite ni annoncée.
+        vide = [{'module': modules[0]['module'], 'chaine': ''}]
+        self.assertEqual(chaines_ecrites_dans(exporter_dxf(calepinage, affectation=vide)), [])
+        self.assertFalse(dxf_porte_les_chaines(calepinage, vide))
+        # Une chaîne : écrite dans le fichier, annoncée.
+        une = [{'module': modules[0]['module'], 'chaine': 'CHZZ9'}]
+        self.assertEqual(chaines_ecrites_dans(exporter_dxf(calepinage, affectation=une)), ['CHZZ9'])
+        self.assertTrue(dxf_porte_les_chaines(calepinage, une))
+
+    def test_module_a_emprise_attribut_chaine(self):
+        self.verifier(LAYOUT)
+
+    def test_module_sans_emprise_texte_chaine(self):
+        layout = dict(LAYOUT)
+        layout.pop('panelWatt', None)
+        self.verifier(layout)
 
 
 class ModuleSansEmpriseTest(SimpleTestCase):
