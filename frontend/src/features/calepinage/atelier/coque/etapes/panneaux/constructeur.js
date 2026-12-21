@@ -135,6 +135,21 @@ export function chiffreMaxEnAttente({ besoin, figures, resultatEnAttente, panFer
   return !!besoin && panFerme === true && besoin.tiennent == null && figures?.panneaux == null
 }
 
+/** Borne de l'attente d'un chiffre que l'outil de pose pourrait ne jamais publier (pan fermé sans capacité servie). */
+export const DELAI_ATTENTE_CHIFFRE_MS = 8000
+
+/** `enAttente` borné : vrai tant que l'attente dure ET que la borne n'est pas atteinte. Le minuteur est nettoyé au démontage
+    et dès que l'attente cesse (le chiffre est arrivé) ; une nouvelle attente repart d'une borne entière. */
+export function useAttenteBornee(enAttente, delai = DELAI_ATTENTE_CHIFFRE_MS) {
+  const [expiree, setExpiree] = useState(false)
+  useEffect(() => {
+    if (!enAttente) return undefined
+    const id = window.setTimeout(() => setExpiree(true), delai)
+    return () => { window.clearTimeout(id); setExpiree(false) } // l'attente cesse ou change : borne remise à zéro
+  }, [enAttente, delai])
+  return enAttente && !expiree
+}
+
 // Lot 69 — accord au singulier d'une note composée par le script (« 1 panneaux … seuls 1 tiennent » →
 // « 1 panneau … seul 1 tient »). La source est dans apps/web ; ici on n'accorde que ce qu'on affiche.
 export function accorderNote(note) {
