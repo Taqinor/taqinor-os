@@ -841,7 +841,9 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         responses={200: forme_reponse(
             'CalepinageSyncDevis', 'inchange', 'panneaux', 'kwc', 'scenario',
             'batterie', 'lignes_modifiees', 'lignes_ajoutees',
-            'avertissements'), 409: REFUS_VENTES})
+            'avertissements', 'electrique',
+            # Lot 69 (D-ACAL-73) — devis envoyé : la version 2 créée (contrat ``sync_devis.exemple_version_creee``).
+            'version_creee'), 409: REFUS_VENTES})
     @action(detail=True, methods=['post'], url_path='sync-devis',
             permission_classes=[PeutGererCalepinage])
     def sync_devis(self, request, pk=None):

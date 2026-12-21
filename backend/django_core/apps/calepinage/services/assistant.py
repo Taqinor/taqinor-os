@@ -442,8 +442,9 @@ def preparer(user, lead_id):
 
 # ── CALA7 — publier la conception au devis (aperçu, puis publication) ──────
 #
-# Décision fondateur D-W2-Q1 (19/11/2026) : l'assistant PEUT corriger un devis
-# déjà ENVOYÉ, seulement après une confirmation qui montre l'ANCIEN et le
+# Décision fondateur D-W2-Q1 (19/11/2026), revue au lot 69 (D-ACAL-73) : sur un devis
+# déjà ENVOYÉ, l'assistant crée la version 2 (l'envoyé ne change pas), seulement après
+# une confirmation qui montre l'ANCIEN et le
 # NOUVEAU total. D'où deux temps : l'APERÇU (GET, calculé par le MÊME service
 # que la publication dans une transaction ANNULÉE) puis la PUBLICATION (POST
 # qui porte les deux totaux vus ; 409 ``apercu_perime`` s'ils ne sont plus
@@ -546,9 +547,12 @@ def _publier(calepinage, user, confirmer_taille=False, choix_devis=None):
             'rattache': not cree and choix.get('rattacher_devis') == devis.pk,
             'avertissements': list(journal.get('avertissements') or ()),
             'marques_manquantes': list(journal.get('marques_manquantes') or ()),
-            'electrique': journal.get('electrique') or {}}
+            'electrique': journal.get('electrique') or {}, 'version_creee': None}
     resultat = resynchroniser_devis(calepinage, user=user)
-    return 'resynchronise', get_devis_by_pk(lie.pk), {
+    # Lot 69 (D-ACAL-73) — un devis ENVOYÉ ne bouge plus : la version suivante est créée et le
+    # calepinage (cette copie) y est relié ; c'est elle que la publication rend et chiffre.
+    return 'resynchronise', get_devis_by_pk(calepinage.devis_id or lie.pk), {
+        'version_creee': resultat.get('version_creee'),
         'deduplique': False, 'inchange': bool(resultat.get('inchange')),
         'avertissements': list(resultat.get('avertissements') or ()),
         'marques_manquantes': list(resultat.get('marques_manquantes') or ()),
@@ -580,12 +584,13 @@ def apercu_publication(calepinage, *, user, choix_devis=None):
             geste, devis, details = _publier(_sans_affiche(calepinage), user,
                                              confirmer_taille=True, choix_devis=choix_devis)
             calcul.update(nouveau=_total_ttc(devis), inchange=details['inchange'],
-                          question=_question_de_taille(calepinage, devis, geste, details))
+                          question=_question_de_taille(calepinage, devis, geste, details),
+                          version=(details.get('version_creee') or {}).get('version'))
             raise _Annuler
     except _Annuler:
         pass
     except DevisRefuse as refus_devis:
-        calcul.update(nouveau=None, inchange=False, question=None,
+        calcul.update(nouveau=None, inchange=False, question=None, version=None,
                       existant=_devis_existant_annonce(refus_devis))
         if calcul['existant'] is None:
             raise
@@ -597,7 +602,7 @@ def apercu_publication(calepinage, *, user, choix_devis=None):
         'geste': 'resynchroniser' if lie is not None else 'generer',
         'devis': ({'id': lie.pk, 'reference': lie.reference, 'statut': lie.statut}
                   if lie is not None else None),
-        'corrige_apres_envoi': lie is not None and lie.statut == 'envoye',
+        'version_creee': _version_annoncee(lie, calcul.get('version')),
         'kwc_avant': _kwc_du_document(getattr(lie, 'roof_layout', None)),
         'kwc_apres': _kwc_du_document(calepinage.roof_layout),
         'ancien_total_ttc': ancien,
@@ -607,6 +612,18 @@ def apercu_publication(calepinage, *, user, choix_devis=None):
         'devis_existant': calcul['existant'],
         'lien': _lien_publication(calepinage, lie),
     }
+
+
+def _version_annoncee(lie, version):
+    """Lot 69 (D-ACAL-73) — ce que l'aperçu annonce quand la publication créera une version
+    suivante (devis lié ENVOYÉ) : ``{version, remplace, message}``, sinon ``None``. La référence de
+    la future version n'est connue qu'à la publication : l'aperçu nomme le devis envoyé qu'elle
+    remplace, la publication rend la référence de la version créée."""
+    if lie is None or not version:
+        return None
+    return {'version': version, 'remplace': {'id': lie.pk, 'reference': lie.reference},
+            'message': (f'Ce devis a déjà été envoyé : la publication créera la version {version}, '
+                        f'le devis envoyé {lie.reference} ne change pas.')}
 
 
 def _devis_existant_annonce(refus_devis):
@@ -697,7 +714,7 @@ def publier(calepinage, *, user, ancien_vu, nouveau_vu, devis_vu=None,
         'devis': devis.pk,
         'reference': devis.reference,
         'statut': devis.statut,
-        'corrige_apres_envoi': devis.statut == 'envoye',
+        'version_creee': details.get('version_creee'),
         'deduplique': details['deduplique'],
         'inchange': details['inchange'],
         'ancien_total_ttc': ancien,
