@@ -239,12 +239,57 @@ function DetailRepli({ texte, classe, classeBouton, testId, libelle = 'Tout voir
   )
 }
 
-/* Lot 54 (calepinage 1980) — le refus du devis (409 « onduleur », texte du serveur) est dans le pied de la carte, zone fixe : long,
-   il écrasait la liste. Même repli, libellé « Voir le détail » ; déplié, il défile dans sa hauteur bornée (55-etape-documents.css). */
+/* Lot 54 (calepinage 1980) puis lot 69 — le refus du devis (409 « onduleur », texte du serveur) est dans le pied de la carte, zone
+   fixe. Il se lit ENTIER, sans clic, tant qu'il tient en trois lignes de l'encadré (REFUS_ENTIER signes, ~38 signes par ligne) ;
+   au-delà, il est replié à trois lignes, COUPÉ à la fin d'une phrase ou d'une proposition (jamais entre un chiffre et son unité),
+   et « Voir le détail » le déplie. Le texte complet reste lu par les lecteurs d'écran (la version coupée est aria-hidden). */
+const REFUS_ENTIER = 110
+const UNITE_SUIVANTE = /^(kWc?|kVA|Wc?|V|A|Ah|kWh|Ω|%|°C?|mm?|m²|cm|s|h)([.,;:)»]|$)/
+
+/* La partie visible quand le refus est replié : la plus longue suite de propositions (coupées après . ; : ! ? ou une virgule suivie
+   d'une espace, donc jamais dans « 1,70 ») qui tient dans `limite` signes ; à défaut, des mots entiers, sans finir sur un nombre
+   ni séparer un nombre de son unité. */
+function refusAbrege(texte, limite = REFUS_ENTIER - 5) {
+  const plein = String(texte ?? '').trim()
+  if (plein.length <= limite) return plein
+  const propositions = plein.split(/(?<=[.;:!?,])\s+/)
+  let coupe = ''
+  for (const p of propositions) {
+    const suite = coupe ? `${coupe} ${p}` : p
+    if (suite.length > limite) break
+    coupe = suite
+  }
+  if (coupe && coupe.length >= limite / 3) return coupe.replace(/[,;:]$/, '')
+  const mots = plein.split(/\s+/)
+  let n = 0
+  let longueur = 0
+  while (n < mots.length && longueur + mots[n].length + (n ? 1 : 0) <= limite) { longueur += mots[n].length + (n ? 1 : 0); n += 1 }
+  while (n > 1 && (/\d[.,;:)»]?$/.test(mots[n - 1]) || UNITE_SUIVANTE.test(mots[n] ?? '') || /^(et|ou|de|du|des|la|le|les|un|une|à|au|aux|ne|n’|n'|que|qui)$/i.test(mots[n - 1]))) n -= 1
+  return `${mots.slice(0, n).join(' ').replace(/[,;:]$/, '')}…`
+}
+
 export function RefusReplie({ texte, testId, classe = '', ...reste }) {
+  const [deplie, setDeplie] = useState(false)
+  const plein = String(texte ?? '').trim()
+  const long = plein.length > REFUS_ENTIER
+  const abrege = long && !deplie
   return (
-    <DetailRepli texte={texte} paragraphe classe={`cdoc-refus-detail ${classe}`.trim()} classeBouton="cdoc-refus-plus"
-      libelle="Voir le détail" testId={testId} {...reste} />
+    <>
+      <p className={`cdoc-refus-detail ${classe}`.trim()} data-ouvert={deplie ? 'oui' : 'non'} data-long={long ? 'oui' : 'non'} {...reste}>
+        {abrege ? (
+          <>
+            <span aria-hidden="true">{refusAbrege(plein)}</span>
+            <span className="sr-only">{plein}</span>
+          </>
+        ) : plein}
+      </p>
+      {long ? (
+        <button type="button" className="cdoc-refus-plus" aria-expanded={deplie} data-testid={testId}
+          onClick={() => setDeplie((v) => !v)}>
+          {deplie ? 'Réduire' : 'Voir le détail'}
+        </button>
+      ) : null}
+    </>
   )
 }
 

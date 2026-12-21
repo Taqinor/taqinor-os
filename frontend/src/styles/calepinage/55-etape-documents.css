@@ -96,11 +96,12 @@
   color: var(--cal-surveiller-texte);
 }
 /* Lot 54 (calepinage 1980) — le refus du devis (BoutonDevis, `RefusReplie`) est dans le pied, zone fixe de la carte : replié il
-   tient en deux lignes de 20 px ; « Voir le détail » le déplie DANS six lignes (120 px) qui défilent, jamais sous la liste. */
+   tient en trois lignes de 20 px (un refus court de 110 signes au plus n'est jamais coupé) ; « Voir le détail » le déplie DANS six lignes (120 px) qui défilent, jamais sous la liste. */
 .cdoc-refus-detail {
   line-height: 20px;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
 }
+.cdoc-refus-detail[data-long='non'] { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
 .cdoc-refus-detail[data-ouvert='oui'] {
   display: block; -webkit-line-clamp: unset; line-clamp: unset; max-height: 120px; overflow-y: auto; overscroll-behavior: contain;
 }
