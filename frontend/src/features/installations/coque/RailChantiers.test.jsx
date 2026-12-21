@@ -160,6 +160,15 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     expect(within(entete).getByRole('link', { name: 'Toutes les applications' })).toHaveAttribute('href', '/apps')
   })
 
+  it('plein cadre : l’écran porte le repère main (sans <main> de l’ERP) ; ailleurs aucun main en plus', () => {
+    mockMatchMedia(false)
+    const { unmount } = rendreCoque('/chantiers')
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    unmount()
+    rendreCoque('/chantiers/approvisionnement')
+    expect(screen.queryByRole('main')).toBeNull()
+  })
+
   it('entrée de Plus ou téléphone : pas d’en-tête de module', () => {
     mockMatchMedia(false)
     const { container, unmount } = rendreCoque('/chantiers/approvisionnement')

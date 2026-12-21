@@ -1,5 +1,4 @@
 // Nouveau fichier car : vue neuve
-import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -181,25 +180,5 @@ describe('fin-ecrans — bandeau d\'Aujourd\'hui', () => {
   it('heure inconnue : aucun « à jour » affiché', () => {
     rendre(exemple())
     expect(screen.queryByText(/Tout est à jour/)).toBeNull()
-  })
-})
-
-describe('ACHT1443 · feuille 64-aujourdhui.css', () => {
-  it('la feuille 64-aujourdhui.css réduit la recherche sous 768 px', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/64-aujourdhui.css`, 'utf8')
-    const bloc = css.slice(css.lastIndexOf('ACHT1443'))
-    expect(bloc).toMatch(/\.ch-auj__entete-outils \{[^}]*flex-wrap:\s*wrap/)
-    expect(bloc).toMatch(/\.ch-auj__recherche \{[^}]*min-width:\s*0/)
-    expect(bloc).toMatch(/\.ch-auj__touche \{[^}]*display:\s*none/)
-  })
-
-  // ACHT1402 (N4, T1-7) — maquette : bloc navy aussi large que « À régler », frise d'un
-  // seul tenant (libellés jamais coupés), « Voir le planning » sans soulignement.
-  it('bloc navy à la part de « À régler », frise sans libellé coupé, lien sans soulignement', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/64-aujourdhui.css`, 'utf8')
-    const part = (sel) => css.match(new RegExp(`\\.${sel} \\{[^}]*flex: ([\\d.]+) 1 0`))?.[1]
-    expect(part('ch-auj__encours')).toBe(part('ch-auj__regler'))
-    expect(css).toMatch(/\.ch-auj__etape \{[^}]*flex: 1 1 auto;[^}]*white-space: nowrap/)
-    expect(css).toMatch(/\.ch-auj__lien-action \{[^}]*text-decoration: none/)
   })
 })

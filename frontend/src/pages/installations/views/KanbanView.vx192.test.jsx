@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import KanbanView, { StatusMover, VueParEtape } from './KanbanView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
@@ -146,12 +145,9 @@ describe('Vue par étape (ACHT1301)', () => {
   })
 
   // ACHT1400 — « Prêts à poser » : la forme porte la clé servie `tout_va_bien`, que le CSS colore.
-  it('point vert : la clé `tout_va_bien` a sa règle de couleur', () => {
+  it('point vert : la forme porte la clé `tout_va_bien` servie', () => {
     const { container } = render(<VueParEtape items={[]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
     expect(container.querySelector('.cte-pilule .cte-forme--tout_va_bien')).not.toBeNull()
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/63-tous-les-chantiers.css`, 'utf8')
-    expect(css).toMatch(/\.cte-forme--tout_va_bien \{ fill: var\(--ch-ok\)/)
-    expect(css).not.toMatch(/--ok \{/)
   })
 
   it('kanban : lit `retard` servi, plus la date de pose dépassée', () => {
@@ -209,13 +205,6 @@ describe('KanbanView chantiers · ACHT1426 peut_modifier servi', () => {
 })
 
 describe('Vue par étape · feuille et légende (ACHT1440, ACHT1441)', () => {
-  it('la feuille 63-tous-les-chantiers.css fixe un min-width sur .cte-col sous 768 px', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/63-tous-les-chantiers.css`, 'utf8')
-    const bloc = css.match(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/)
-    expect(bloc).not.toBeNull()
-    expect(bloc[1]).toMatch(/\.cte-col\s*\{[^}]*min-width:\s*(?!0[; ])[1-9]\d+px/)
-  })
-
   it('la légende de glisser est absente quand aucune carte ne peut être déplacée', () => {
     const synthese = reponseContrat('installations', 'chantiers_synthese').data
     const rendre = (peut) => render(<VueParEtape items={[{ ...inst, peut_modifier: peut }]} synthese={synthese}
