@@ -23,8 +23,14 @@ import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../product
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle' // Lot 59 (rejeu 25)
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
+import { RefusReplie } from '../../../commun/GroupesPretAEnvoyer' // Lot 69 (parcours-suite) — le détail replié d'un refus long
 import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le cadre de confirmation de l'application
 import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
+
+/* Lot 69 (parcours-suite) — le code servi par `cible-factures/` quand un prix de prestation manque
+   (`apps/ventes/domain/etude_ci.py::CODE_PRIX_A_RENSEIGNER`) et la ligne courte que la carte dit à sa place. */
+const REFUS_PRIX_A_RENSEIGNER = 'prix_a_renseigner'
+const LIGNE_PRIX_A_RENSEIGNER = 'Chiffrage indisponible : un prix manque dans les paramètres (à régler par un administrateur)'
 
 /* ============================================================================
    COQUE — L'ÉCRAN DE L'ÉTAPE « PANNEAUX » (maquettes Panneaux et Tablette).
@@ -139,6 +145,7 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     couvertureDevis: facture.couvertureDevis, // ACAL1613
     motifFacture: facture.refus || facture.motif,
     refusFacture: facture.refus,
+    refusCode: facture.refusCode, // Lot 69 (parcours-suite)
     tailleSouhaitee: facture.tailleSouhaitee, // R6-N4
     factureSaisie: facture.factureSaisie,
     entrees: Array.isArray(catalogue?.modules) ? catalogue.modules : [],
@@ -513,7 +520,15 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
           )}
         </p>
       )}
-      {servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && (
+      {/* Lot 69 (parcours-suite) — un prix de prestation manque (`refus_code` servi) : une ligne courte, dans le flux de la
+          carte (jamais posée sur la bande de chiffres) ; la phrase servie, entière, reste dans le détail replié. */}
+      {servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && servi.refusCode === REFUS_PRIX_A_RENSEIGNER && (
+        <div className="cal-pan-note" data-zone="chiffrage-indisponible" data-testid="cal-panneaux-prix-manquant">
+          <p>{LIGNE_PRIX_A_RENSEIGNER}</p>
+          <RefusReplie texte={servi.refusFacture} testId="cal-panneaux-prix-manquant-plus" />
+        </div>
+      )}
+      {servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && servi.refusCode !== REFUS_PRIX_A_RENSEIGNER && (
         <p className="cal-pan-note">
           {raison}
           {servi.leadId && !(servi.refusFacture && servi.factureSaisie) && !factureSansCause && !servi.tailleSouhaitee && (

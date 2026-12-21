@@ -669,6 +669,26 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(document.body).not.toHaveTextContent('Aucune taille ne se tire des factures')
   })
 
+  it('lot 69 (parcours-suite) — prix manquant (`refus_code` servi) : une ligne courte dans la carte, la phrase servie repliée', async () => {
+    servir()
+    const exemple = exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_prix')
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue(reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_prix'))
+    rendre()
+    const bloc = await screen.findByTestId('cal-panneaux-prix-manquant')
+    expect(bloc.querySelector('p').textContent)
+      .toBe('Chiffrage indisponible : un prix manque dans les paramètres (à régler par un administrateur)')
+    // La phrase servie n'est pas affichée entière : abrégée, le reste derrière « Voir le détail ».
+    const plus = within(bloc).getByTestId('cal-panneaux-prix-manquant-plus')
+    expect(plus.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(plus)
+    expect(bloc.querySelector('.cdoc-refus-detail').textContent).toBe(exemple.refus)
+    // Dans le flux de la carte (aucun positionnement propre) ; un seul dire de la cause, sans renvoi vers la facture.
+    expect(bloc.closest('.cal-pan-section')).not.toBeNull()
+    expect(bloc.getAttribute('style')).toBeNull()
+    expect(screen.queryByText('Renseigner la facture du lead')).toBeNull()
+    expect(document.body.textContent.split('Chiffrage indisponible').length).toBe(2)
+  })
+
   // Relecture E5 B1, lot 61 (R26-1) — le lead n'a encore aucune conception : son premier calcul est en file (`calcul_en_cours`,
   // 38 à 98 s mesurés quand une simulation occupe la file). L'étape le dit (jamais « 0 panneau ») et relit d'elle-même TANT QUE
   // le serveur le dit, à 3, 5 puis 10 s d'écart ; à 5 min seulement la phrase dit le geste, et la page relit encore

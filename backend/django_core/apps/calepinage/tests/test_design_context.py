@@ -731,6 +731,39 @@ class CibleFacturesTest(unittest.TestCase):
         with mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=dict(brouillon, recu=True)):
             self.assertEqual(devis_retenu.bloc_couverture_devis(mock.Mock(lead_id=None))['valeur'], 42)
 
+    def test_parcours_suite_le_code_du_refus_est_servi_a_cote_de_la_phrase(self):
+        # Lot 69 (parcours-suite) — `refus_code` : le code du refus du moteur (ex. prix_a_renseigner), `""` sans code.
+        from apps.calepinage.views.toiture_lead import cible_factures_et_refus, corps_cible_factures
+
+        attendu = CONTRAT_CIBLE['exemple_refus_prix']
+        cible = {'panneaux': None, 'source': 'factures', 'refus': attendu['refus'], 'refus_code': attendu['refus_code']}
+        lire = cible_factures_et_refus(mock.Mock(), lire_cible=lambda c: cible, avec_code=True)
+        self.assertEqual(lire, (None, attendu['refus'], 'prix_a_renseigner'))
+        sans_code = dict(cible, refus_code=None)
+        self.assertEqual(cible_factures_et_refus(mock.Mock(), lire_cible=lambda c: sans_code, avec_code=True)[2], '')
+        self.assertEqual(cible_factures_et_refus(mock.Mock(), lire_cible=lambda c: cible), (None, attendu['refus']))
+        corps = corps_cible_factures(mock.Mock(), None, attendu['refus'], False,
+                                     lire_couverture_devis=lambda c: None, refus_code=lire[2])
+        self.assertEqual(corps, attendu)
+
+    def test_parcours_suite_la_cible_refusee_garde_le_code_du_moteur(self):
+        from apps.calepinage.services import devis_retenu
+
+        refus = {'code': 'refus_moteur', 'champ': 'composition', 'message': 'Prix à renseigner.',
+                 'refus_code': 'prix_a_renseigner'}
+        calepinage = mock.Mock(appel_offre_id=None, company=object(), lead_id=7)
+
+        def servir(refus):
+            conception = {'etat': 'refus', 'marche': 'ci', 'refus': refus}
+            with mock.patch.object(devis_retenu, 'conception_du_calepinage', return_value=conception):
+                return devis_retenu.cible_de_la_conception(calepinage)
+
+        servi = servir(refus)
+        self.assertEqual((servi['refus'], servi['motif_code'], servi['refus_code'], servi['panneaux']),
+                         ('Prix à renseigner.', 'refus_moteur', 'prix_a_renseigner', None))
+        sans_code = {k: v for k, v in refus.items() if k != 'refus_code'}
+        self.assertNotIn('refus_code', servir(sans_code))
+
     def test_acal1613_couverture_devis_servie_a_cote_de_la_cible(self):
         from apps.calepinage.views.toiture_lead import corps_cible_factures
 

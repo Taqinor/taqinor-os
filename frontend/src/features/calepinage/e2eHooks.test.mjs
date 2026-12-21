@@ -920,6 +920,8 @@ export const ALL_HOOKS = [
   'cal-panneaux-module',
   'cal-pan-par-defaut',
   'cal-panneaux-option-facture',
+  'cal-panneaux-prix-manquant',
+  'cal-panneaux-prix-manquant-plus',
   'cal-panneaux-actualiser-conception',
   'cal-panneaux-option-max',
   'cal-panneaux-retirer-un',

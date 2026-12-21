@@ -1352,6 +1352,24 @@ class OptionAvecDomineeTests(SimpleTestCase):
         from apps.ventes.domain.etude_ci_batterie import _option_dominee
         self.assertFalse(_option_dominee({'cout': None, 'economie': 1.0}, self._avec(2e6, 0.5)))
 
+    def test_parcours_suite_le_refus_prix_a_renseigner_porte_son_code_a_cote_de_la_phrase(self):
+        # Lot 69 (parcours-suite) — le CODE suit la phrase (inchangée) jusqu'à AutoDevisError : l'atelier choisit sa
+        # ligne courte par ce code, jamais en lisant la phrase.
+        from apps.ventes.conception.decisions import decider_ci
+        from apps.ventes.domain import etude_ci
+        from apps.ventes.domain.taille import AutoDevisError as Refus
+        etude = {'alertes': [], 'taille': {'raison_arret': 'prix_manquants'},
+                 'composition': {'prix_a_renseigner': ['Structure']}}
+        refus = etude_ci.refus_devis_auto_ci(etude)
+        message, champ = refus
+        self.assertEqual((message, champ, refus.code),
+                         (etude_ci.MESSAGE_PRIX_A_RENSEIGNER % 'Structure', 'composition', 'prix_a_renseigner'))
+        self.assertIsNone(getattr(etude_ci.refus_devis_auto_ci({'alertes': [], 'taille': {}}), 'code', None))
+        with mock.patch.object(etude_ci, 'etudier_ci', return_value=etude), self.assertRaises(Refus) as ctx:
+            decider_ci(lead=mock.Mock(type_installation='ci', taille_souhaitee_kwc=None), company=None)
+        self.assertEqual((ctx.exception.message, ctx.exception.field, ctx.exception.code),
+                         (message, 'composition', 'prix_a_renseigner'))
+
 
 class SuppositionsDitesTests(SimpleTestCase):
     """Fondateur 17/11/2026 — toute entrée que le calcul a dû SUPPOSER est
