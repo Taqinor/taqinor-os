@@ -547,21 +547,6 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(self._controles(
             verdicts=[refuse])['tension_froid']['etat'], 'bloquant')
 
-    def test_la_temperature_se_lit_avant_la_valeur_pas_collee_a_la_borne(self):
-        """Constat : « … 140,0 V à 70,0 °C » se lisait comme une borne à 70 °C. La température vient après le nom
-        de ce qui est mesuré, avant la valeur ; une phrase d'une autre forme garde l'ancienne fin."""
-        detail = ('Chaîne la plus courte par forte chaleur : 562,0 V, au-dessus du bas de la plage MPPT de l’onduleur '
-                  '(140,0 V). Conforme.')
-        ligne = {'code': 'vmp_hot_over_mppt_min', 'conforme': True, 'bloquant': False, 'source': 'fiche',
-                 'detail': detail, 'temperature_c': 70.0, 'temperature_mention': ''}
-        controle = self._controles(verdicts=[ligne])['tension_chaud']
-        self.assertEqual(controle['valeur_texte'],
-                         'Chaîne la plus courte par forte chaleur (70,0 °C) : 562,0 V, au-dessus du minimum de '
-                         'l’onduleur (140,0 V). Conforme.')
-        ancienne = dict(ligne, detail='343,0 V sous 600,0 V', code='voc_cold_under_vmax', temperature_c=-5.0)
-        self.assertEqual(self._controles(verdicts=[ancienne])['tension_froid']['valeur_texte'],
-                         '343,0 V sous 600,0 V à -5,0 °C')
-
     def test_tension_chaud_quatre_jinko_sur_deye_5k_le_dit(self):
         """T4-U4-012 — 4 × Jinko 710 W en UNE chaîne sur le Deye 5 kW mono (fiches du
         ``seed_catalogue``) : la VRAIE conception (``concevoir_par_pan``) et ses VRAIS

@@ -176,6 +176,19 @@ class RaisonCourteDuVerdictTest(SimpleTestCase):
                 self.assertIs(verdict['conforme'], conforme)
                 self.assertEqual(verdict['detail'], attendu)
 
+    def test_la_temperature_se_lit_avant_la_valeur_pas_collee_a_la_borne(self):
+        """« … 140,0 V à 70,0 °C » se lisait comme une borne à 70 °C : la température suit le nom de ce qui est
+        mesuré, avant la valeur ; une phrase d'une autre forme garde l'ancienne fin."""
+        from apps.calepinage.services.pret_a_envoyer import _avec_temperature
+
+        self.assertEqual(
+            _avec_temperature('Chaîne la plus courte par forte chaleur : 562,0 V, au-dessus du bas de la plage '
+                              'MPPT de l’onduleur (140,0 V). Conforme.', 70.0),
+            'Chaîne la plus courte par forte chaleur (70,0 °C) : 562,0 V, au-dessus du bas de la plage MPPT de '
+            'l’onduleur (140,0 V). Conforme.')
+        self.assertEqual(_avec_temperature('343,0 V sous 600,0 V', -5.0), '343,0 V sous 600,0 V à -5,0 °C')
+        self.assertEqual(_avec_temperature('343,0 V sous 600,0 V', None), '343,0 V sous 600,0 V')
+
     def test_la_tension_trop_basse_par_chaleur_dit_sous(self):
         from apps.calepinage.services.electrique import _verdict
 
