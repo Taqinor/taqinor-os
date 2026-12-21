@@ -128,18 +128,11 @@ export function consommationFraiche(resultat) {
 // (`vueClient.helpers.js::partDeLaConsommation`) la dit ; `conceptionDite` : la règle dit la part de la CONCEPTION (même
 // grandeur) ; `repondu` : `resultat/` a répondu pour cette pose — sans P50 frais, l'outil reçoit alors `simulation.a_jour: false`
 // (et `conception_dite`) ; sans réponse, aucune clé `simulation` : l'outil dit « — » sous « De la consommation ».
-// Lot 69 (ACAL853, D-ACAL-310) — `productionDuRapport` : la simulation fraîche est COMPLÈTE (`chiffresServis.js::etatSimulation`),
-// son P50 est la production du rapport d'étude ; la production annuelle relayée à l'outil (`production_annuelle_kwh`, lue par
-// la tuile Production, le Total, la bande « Année 1 » et la phrase de surplus) devient CE P50, jamais celle de la conception :
-// un seul chiffre de production par écran, celui du rapport. Incomplète ou périmée : la conception reste, dite comme telle.
 export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null, ombres = null,
-  { couverture = null, consommation = null, conceptionDite = false, repondu = false, productionDuRapport = false } = {}) {
+  { couverture = null, consommation = null, conceptionDite = false, repondu = false } = {}) {
   const dite = conceptionDite ? { conception_dite: true } : {}
   if (p50 == null) return chiffrage && repondu ? { ...chiffrage, simulation: { a_jour: false, ...dite } } : chiffrage ?? null
-  const production = productionDuRapport && chiffrage
-    ? { production_annuelle_kwh: { ...(chiffrage.production_annuelle_kwh ?? {}), valeur: p50, unite: 'kWh/an', etat: 'servi', source: 'simulation' } }
-    : {}
-  return { ...(chiffrage ?? {}), ...production, simulation: { p50_kwh: p50, a_jour: true, ...(duree ? { duree } : {}), ...(kwc != null ? { kwc } : {}),
+  return { ...(chiffrage ?? {}), simulation: { p50_kwh: p50, a_jour: true, ...(duree ? { duree } : {}), ...(kwc != null ? { kwc } : {}),
     ...(ombres != null ? { ombres_proches_pct: ombres } : {}), ...(couverture != null ? { taux_couverture: couverture } : {}),
     ...(consommation != null ? { consommation_kwh: consommation } : {}), ...dite } }
 }

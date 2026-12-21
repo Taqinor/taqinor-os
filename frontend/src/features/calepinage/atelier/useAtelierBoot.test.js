@@ -659,25 +659,6 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(consommationFraiche({ ...frais, consommation: { total_kwh: 0 } })).toBeNull()
   })
 
-  /* Lot 69 (ACAL853, D-ACAL-310) — l'écran Toit disait « 22 565 kWh/an » (conception) quand le rapport d'étude dit le P50 de la
-     simulation : avec une simulation fraîche et complète, la production relayée à l'outil est CE P50, un seul chiffre. */
-  it('ACAL853 — conception et simulation divergent : la production relayée est le P50 du rapport, une seule valeur', async () => {
-    const { chiffrageAvecSimulation, p50Frais, kwcFrais } = await import('./simulationFraiche')
-    const { etatSimulation } = await import('../production/chiffresServis')
-    const frais = exempleContrat('calepinage', 'calepinage_resultat')
-    const p50 = p50Frais(frais)
-    const conception = { kwc: { valeur: frais.pose.kwc, etat: 'servi' },
-      production_annuelle_kwh: { valeur: p50 + 3183, unite: 'kWh/an', source: 'calepinage_enregistre', etat: 'servi' } }
-    expect(etatSimulation(frais).complet).toBe(true)
-    const bloc = chiffrageAvecSimulation(conception, p50, null, kwcFrais(frais), null, { productionDuRapport: etatSimulation(frais).complet })
-    expect(bloc.production_annuelle_kwh).toEqual({ valeur: p50, unite: 'kWh/an', source: 'simulation', etat: 'servi' })
-    expect(bloc.simulation.p50_kwh).toBe(bloc.production_annuelle_kwh.valeur)
-    // Simulation incomplète (ou sans l'option) : la conception reste, rien n'est remplacé.
-    expect(chiffrageAvecSimulation(conception, p50).production_annuelle_kwh).toBe(conception.production_annuelle_kwh)
-    // Sans simulation fraîche : le bloc servi tel quel.
-    expect(chiffrageAvecSimulation(conception, null, null, null, null, { productionDuRapport: true })).toBe(conception)
-  })
-
   /* Lot 25 — le P50 n'est lisible qu'à la puissance simulée : le hook relaie `production.total.kwc` (la « Puissance installée »
      des Résultats) et `chiffrageAvecSimulation` le pose dans `simulation.kwc`, que `affichageErp.ts::p50ADate` compare. */
   it('Lot 25 — la puissance simulée (production.total.kwc) est relayée avec le P50 : hook et bloc chiffrage', async () => {
