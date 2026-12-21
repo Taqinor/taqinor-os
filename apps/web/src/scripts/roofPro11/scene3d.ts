@@ -89,7 +89,7 @@ import { creerCanalTeinte, type CouleurDe } from './canalTeinte'; // ACAL1621
 import { appliquerCiel, cielSuitLeSoleil } from './ciel'; // ACAL431 ; lot 8
 import { creerRelancePhoto } from './relancePhoto'; // lot 8
 import { porteeAppliquee, poserTrianglesDeRangee } from './piedsChassis'; // ACAL579 — boucle des tronçons sortie
-import { affectationGroupKey, affectationGroupLabel, identifiantsModulesParCellule, libelleModuleAffecte, rangsDesChaines } from './libellesAffectation'; // ACAL729
+import { affectationGroupKey, affectationGroupLabel, identifiantsModulesParCellule, libelleModuleAffecte } from './libellesAffectation'; // ACAL729
 
 /** Dépendances injectées (carte + capacités de l'appareil, figées au boot). */
 export interface Scene3dDeps {
@@ -1116,7 +1116,7 @@ export function lireCouleurServie(texte: unknown): Rgb01 | null {
 /** GRIS des modules NON affectés — jamais une couleur de groupe, jamais l'invisible. */
 export const AFFECTATION_UNASSIGNED: Rgb01 = { r: 0.55, g: 0.56, b: 0.58 };
 
-export { affectationGroupKey, affectationGroupLabel, identifiantsModulesParCellule, rangsDesChaines } from './libellesAffectation'; // ACAL729 — extraits
+export { affectationGroupKey, affectationGroupLabel, identifiantsModulesParCellule } from './libellesAffectation'; // ACAL729 — extraits
 
 export interface AffectationLegendEntry {
   key: string | null;
@@ -1145,7 +1145,6 @@ export function buildAffectationColoring(
   const colorByModule = new Map<string, Rgb01>();
   const labelByModule = new Map<string, string>(); // ACAL729
   const order: (string | null)[] = [];
-  const rangs = mode === 'chaine' ? rangsDesChaines(rows) : undefined; // lot 69 (ACAL1720) — affichage sans trou, numéros stockés intacts
   const parKey = new Map<string | null, AffectationLegendEntry>();
   for (const row of rows ?? []) {
     if (!row || typeof row.module !== 'string') continue;
@@ -1156,13 +1155,13 @@ export function buildAffectationColoring(
       // toutes les lignes d'un groupe) ; sans couleur servie, le module reste gris.
       const servie = key == null ? null : lireCouleurServie(mode === 'chaine' ? row.couleur_chaine : row.couleur_mppt);
       const color = servie ?? AFFECTATION_UNASSIGNED;
-      entry = { key, label: affectationGroupLabel(row, mode, rangs), color, count: 0 };
+      entry = { key, label: affectationGroupLabel(row, mode), color, count: 0 };
       parKey.set(key, entry);
       order.push(key);
     }
     entry.count += 1;
     colorByModule.set(row.module, entry.color);
-    const libelle = libelleModuleAffecte(row, mode, rangs); // ACAL729
+    const libelle = libelleModuleAffecte(row, mode); // ACAL729
     if (libelle) labelByModule.set(row.module, libelle);
   }
   const legend = order
