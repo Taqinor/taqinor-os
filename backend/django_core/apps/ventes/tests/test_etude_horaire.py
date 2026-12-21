@@ -2293,3 +2293,38 @@ class BatterieCalculUniqueTest(SimpleTestCase):
             self.assertIn('périmée', BS.motif_refus(SimpleNamespace(etude_params={'etude_horaire': refuse})))
         # Une copie (V2, duplication) ne reprend jamais le bilan rangé à l'envoi.
         self.assertIn(BS.CLE_BATTERIE_ENVOI, CLES_DERIVEES_NON_COPIEES)
+
+    def test_commande_de_controle_lecture_seule(self):
+        from io import StringIO
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        from apps.ventes.horaire import batterie_servie as BS
+
+        def interdit(*a, **k):
+            raise AssertionError('la commande n’écrit rien')
+        bloc, servi, _ = self._cas('ete_sature')
+        devis = SimpleNamespace(pk=9, reference='DEV-TEST-1', statut='brouillon', mode_installation='residentiel',
+                                company=None, etude_params={'etude_horaire': bloc}, save=interdit)
+        sans_reglage = SimpleNamespace(pk=10, reference='DEV-TEST-2', statut='brouillon',
+                                       mode_installation='residentiel', company=None,
+                                       etude_params={'etude_horaire': bloc}, save=interdit)
+        apres = BS.aligner_bloc(bloc, self._bilan(servi, bloc)[0], tranches=None, charges_fixes_mad=None)[0]
+        ecart_pt = abs(apres['annuel']['taux_autoconso_avec'] - bloc['annuel']['taux_autoconso_avec']) * 100
+        ecart_mad = apres['annuel']['economie_avec_mad'] - bloc['annuel']['economie_avec_mad']
+        sortie = StringIO()
+        with mock.patch('apps.ventes.management.commands.lister_devis_batterie_unique.devis_a_lister',
+                        return_value=[devis, sans_reglage]), \
+                mock.patch(self.PATCH_SERVI, return_value=servi), \
+                mock.patch.object(BS, '_tarifs', side_effect=lambda d, **k: (None, None) if d.pk == 9 else None):
+            call_command('lister_devis_batterie_unique', stdout=sortie)
+        texte = sortie.getvalue()
+        self.assertIn(f'écart {ecart_pt:.2f} pt, {ecart_mad:+.0f} MAD/an', texte)
+        self.assertIn(f"économies {bloc['annuel']['economie_avec_mad']:.0f} MAD/an", texte)
+        self.assertIn('DEV-TEST-2', texte)
+        self.assertIn('rien n’est créé', texte)
+        self.assertIn(f'Plus grand écart : {ecart_pt:.2f} pt (DEV-TEST-1) ; {ecart_mad:+.0f} MAD/an (DEV-TEST-1).',
+                      texte)
+        self.assertNotIn(BS.CLE_BLOC, devis.etude_params['etude_horaire'])
