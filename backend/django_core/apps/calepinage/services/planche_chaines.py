@@ -40,15 +40,25 @@ def _fond_clair(couleur):
         round(255 - (255 - v) * _PART_TEINTE_FOND) for v in composantes)
 
 
-def teinter_geometrie(geometrie, roof_layout, affectation):
-    """La géométrie portant, par pan, ``chaines_modules`` (parallèle à
-    ``pan['modules']`` : ``(chaine | None, couleur | None)``) et, au niveau
-    de la géométrie, ``legende_chaines``. Sans chaîne publiée, ou si les
-    modules dessinés ne se recoupent pas avec l'affectation : ``geometrie``
-    elle-même, inchangée."""
-    from .documents.plan_cablage import PlanCablageRefuse, _plan_de_cablage
-    from .planche import PlancheRefusee
+def affectation_servie(resultat):
+    """La table ``electrique.affectation[]`` du résultat servi (``None`` si absente)."""
+    electrique = resultat.get('electrique') if isinstance(resultat, dict) else None
+    return electrique.get('affectation') if isinstance(electrique, dict) else None
 
+
+def teinter_geometrie(calepinage, contenu, affectation):
+    """La géométrie de planche du calepinage. Pour le plan de pose AVEC chaînes
+    publiées, chaque pan porte en plus ``chaines_modules`` (parallèle à
+    ``pan['modules']`` : ``(chaine | None, couleur | None)``) et la géométrie
+    ``legende_chaines``. Sans chaîne publiée, ou si les modules dessinés ne se
+    recoupent pas avec l'affectation : la géométrie d'avant, inchangée."""
+    from .documents.plan_cablage import PlanCablageRefuse, _plan_de_cablage
+    from .planche import CONTENU_POSE, PlancheRefusee, geometrie_de_planche
+
+    roof_layout = getattr(calepinage, 'roof_layout', None)
+    geometrie = geometrie_de_planche(roof_layout)
+    if contenu != CONTENU_POSE or not affectation:
+        return geometrie
     try:
         plan = _plan_de_cablage(roof_layout, affectation)
     except (PlanCablageRefuse, PlancheRefusee):
@@ -73,27 +83,36 @@ def teinter_geometrie(geometrie, roof_layout, affectation):
         })
 
 
-def teinte_du_module(pan, rang):
-    """``(contour, fond, tirets)`` du module ``rang`` du pan, ou ``None`` quand
-    le pan n'est pas teinté (le dessin d'avant s'applique)."""
+def teinte_du_module(pan, rang, defaut, existant=False):
+    """Les arguments de ``_polygone`` (``contour``, ``remplissage``, ``tirets``)
+    du module ``rang`` du pan : sa teinte de chaîne si le pan est teinté (jamais
+    pour un module existant), sinon ``defaut`` — le dessin d'avant."""
     teintes = pan.get('chaines_modules')
-    if not teintes or rang >= len(teintes):
-        return None
-    chaine, couleur = teintes[rang]
-    if chaine is None or not couleur:
-        return COULEUR_NON_AFFECTE, FOND_NON_RACCORDE, TIRETS_NON_RACCORDE
-    return couleur, _fond_clair(couleur), ''
+    if existant or not teintes or rang >= len(teintes):
+        contour, fond, tirets = defaut
+    else:
+        chaine, couleur = teintes[rang]
+        if chaine is None or not couleur:
+            contour, fond, tirets = COULEUR_NON_AFFECTE, FOND_NON_RACCORDE, TIRETS_NON_RACCORDE
+        else:
+            contour, fond, tirets = couleur, _fond_clair(couleur), ''
+    return {'contour': contour, 'remplissage': fond, 'tirets': tirets}
 
 
-def entrees_de_legende(legende):
-    """Les entrées de légende ``(contour, fond, libelle[, tirets])``."""
+def entrees_de_legende(geometrie, neuf, au_centre):
+    """Les entrées de légende des modules neufs ``(contour, fond, libelle[, tirets])`` :
+    ``neuf`` (le vert d'avant) sans chaînes publiées ; sinon une entrée par chaîne,
+    les modules non raccordés, et ``neuf`` encore si des modules sont figurés par
+    leur centre (ils gardent le vert)."""
+    legende = geometrie.get('legende_chaines')
+    if not legende:
+        return [neuf]
     entrees = []
     for chaine, couleur, nombre in legende['chaines']:
         entrees.append((couleur, _fond_clair(couleur), 'Chaîne %s — %d module%s'
                         % (chaine, nombre, '' if nombre < 2 else 's')))
     if legende['non_raccordes']:
         entrees.append((COULEUR_NON_AFFECTE, FOND_NON_RACCORDE,
-                        '%s — %d' % (LIBELLE_NON_RACCORDE,
-                                     legende['non_raccordes']),
+                        '%s — %d' % (LIBELLE_NON_RACCORDE, legende['non_raccordes']),
                         TIRETS_NON_RACCORDE))
-    return entrees
+    return entrees + [neuf] if au_centre else entrees
