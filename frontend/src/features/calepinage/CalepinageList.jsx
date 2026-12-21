@@ -480,11 +480,12 @@ export default function CalepinageList() {
               {modeComparaison ? 'Annuler la comparaison' : 'Comparer'}
             </span>
           </Button>
-          <Button type="button" variant="ghost" className={calme(nbAvances > 0)} title="Filtres"
+          <Button type="button" variant="ghost" className={calme(true)} title="Filtres"
             aria-expanded={filtresVisibles} aria-controls="acal957-filtres" data-testid="acal957-filtres-basculer"
             onClick={() => setFiltresOuverts((v) => !v)}>
             <SlidersHorizontal size={16} aria-hidden="true" />
-            <span className={nbAvances ? undefined : 'sr-only'}>
+            {/* ACAL1310 : le libellé se lit à l'écran (maquette v2) ; au téléphone la feuille de style le réduit au pictogramme. */}
+            <span>
               {`Filtres${nbAvances ? ` · ${nbAvances} actif${nbAvances > 1 ? 's' : ''}` : ''}`}
             </span>
           </Button>

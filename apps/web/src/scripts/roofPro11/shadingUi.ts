@@ -817,7 +817,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
           class="mt-0.5 w-full rounded border border-white/20 bg-nuit-900/60 px-2 py-1 text-xs text-lune-soft"
           placeholder="${esc(aide)}" /></label>`;
     box.innerHTML = [
-      '<p class="text-lune-faint">Bâtiment — ce qui est SAISI ici voyage avec le dossier ; ce qui est vide reste vide.</p>',
+      '<p class="text-lune-faint">Bâtiment — ce qui est saisi ici voyage avec le dossier ; ce qui est vide reste vide.</p>',
       champ('rp11-bat-source', 'Provenance de la hauteur', 'mesurée au télémètre, lue sur le permis…', 'text'),
       champ('rp11-bat-etages', 'Nombre d’étages (information d’écran)', 'non renseigné', 'number', '1'),
       champ('rp11-bat-hauteur-etage', 'Hauteur d’un étage (m)', 'non renseignée'),
