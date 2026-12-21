@@ -10,7 +10,7 @@
     ],
     "equipes": [
       {
-        "equipe_id": 7,
+        "equipe_id": 7, "technicien_id": null,
         "nom": "Équipe Hamza",
         "initiale": "H",
         "nb_membres": 3,
@@ -43,7 +43,7 @@
       {"installation_id": 106, "reference": "CHT-202612-0106", "client": "Boulangerie Nour", "ville": "Salé", "puissance_kwc": 16.0, "prete": false, "manques": ["materiel"], "peut_modifier": true}
     ],
     "charge": [
-      {"equipe_id": 7, "nom": "Équipe Hamza", "nb_cartes": 3, "jours_occupes": 2, "jours_en_double": ["2026-12-21"]}
+      {"equipe_id": 7, "technicien_id": null, "nom": "Équipe Hamza", "nb_cartes": 3, "jours_occupes": 2, "jours_en_double": ["2026-12-21"]}
     ],
     "indisponibilites": null,
     "meteo": null,

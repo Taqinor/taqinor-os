@@ -20,8 +20,15 @@ from .selectors import chantier_photos
 TAILLE_PAGE = 20
 
 
-def _nom(user):
-    return (user.first_name or user.username) if user else None
+def nom_personne(user):
+    """ACHT1430 — prénom et nom, à défaut l'adresse courriel ; JAMAIS
+    l'identifiant de connexion (``None`` sans rien d'autre)."""
+    if not user:
+        return None
+    return user.get_full_name().strip() or (user.email or '').strip() or None
+
+
+_nom = nom_personne
 
 
 def _moment(valeur):

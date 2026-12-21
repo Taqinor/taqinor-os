@@ -120,6 +120,26 @@ class FilChantierTests(TestCase):
         dates = [e['date_heure'] for e in r.data['entrees']]
         self.assertEqual(dates, sorted(dates, reverse=True))  # plus récent d'abord
 
+    def test_auteur_sans_prenom_dit_son_nom_jamais_son_identifiant(self):
+        """ACHT1430 — « demo_admin » n'est jamais servi : nom complet, à
+        défaut le courriel."""
+        from apps.installations.fil_chantier import nom_personne
+        sans = self._user('Directeur')
+        sans.email = 'sans.prenom@example.invalid'
+        sans.save(update_fields=['email'])
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, user=sans,
+            kind=InstallationActivity.Kind.NOTE, body='Passage ce matin')
+        self.directeur.first_name, self.directeur.last_name = 'Reda', 'Kasri'
+        self.directeur.save(update_fields=['first_name', 'last_name'])
+        r = self._fil(self.directeur)
+        auteurs = {e['auteur'] for e in r.data['entrees']}
+        self.assertIn('sans.prenom@example.invalid', auteurs)
+        self.assertIn('Reda Kasri', auteurs)
+        self.assertNotIn(sans.username, auteurs)
+        sans.email = ''
+        self.assertIsNone(nom_personne(sans))
+
     def test_technicien_sans_entree_paiement(self):
         a, b = _avec_un_acompte()
         with a, b:

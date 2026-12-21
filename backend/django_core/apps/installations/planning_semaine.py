@@ -84,6 +84,26 @@ def _remede(company, conflit_ivs, jour):
             'technicien_nom': props[0]['nom'], 'date': props[0]['date']}
 
 
+def _cle_ligne(iv):
+    """Ligne du planning : l'équipe ; à défaut le technicien (``'t<id>'``) ;
+    sinon ``None`` (« Sans équipe »)."""
+    if iv.equipe_ref_id or not iv.technicien_id:
+        return iv.equipe_ref_id
+    return f't{iv.technicien_id}'
+
+
+def _noms_techniciens(company, par_equipe):
+    """``{'t<id>': nom}`` des techniciens seuls (une requête) : prénom et nom,
+    à défaut l'adresse courriel, jamais l'identifiant de connexion."""
+    from django.contrib.auth import get_user_model
+    from .fil_chantier import nom_personne
+    ids = [int(k[1:]) for k in par_equipe if isinstance(k, str)]
+    noms = {f't{u.id}': nom_personne(u) or 'Technicien (nom à renseigner)'
+            for u in get_user_model().objects.filter(company=company, id__in=ids)}
+    return {k: noms.get(k, 'Technicien (nom à renseigner)')
+            for k in par_equipe if isinstance(k, str)}
+
+
 def _carte(iv, rang, total, en_conflit, peut_modifier):
     inst = iv.installation
     return {'intervention_id': iv.id, 'installation_id': inst.id,
@@ -120,13 +140,13 @@ def planning_semaine(company, installations, user, debut):
     # Cartes par équipe (None = sans équipe canonique) et par jour.
     par_equipe = defaultdict(lambda: defaultdict(list))
     for iv in ivs:
-        par_equipe[iv.equipe_ref_id][iv.date_prevue].append(iv)
+        par_equipe[_cle_ligne(iv)][iv.date_prevue].append(iv)
     conflits, en_conflit = [], set()
     equipes = list(Equipe.objects.filter(company=company).filter(
-        Q(actif=True) | Q(id__in=[k for k in par_equipe if k])).prefetch_related('membres'))
+        Q(actif=True) | Q(id__in=[k for k in par_equipe if isinstance(k, int)])).prefetch_related('membres'))
     noms = {e.id: e.nom for e in equipes}
     for eid, par_jour in par_equipe.items():
-        if eid is None:   # CRITIQUE I7 — « Sans équipe » n'est pas une équipe
+        if not isinstance(eid, int):   # I7 — ni « Sans équipe » ni un technicien seul
             continue
         for jour, cartes in sorted(par_jour.items()):
             if len({iv.installation_id for iv in cartes}) >= 2:
@@ -138,17 +158,23 @@ def planning_semaine(company, installations, user, debut):
                     'remede': _remede(company, cartes, jour)})
 
     lignes = [(e.id, e.nom, len(e.membres.all())) for e in sorted(set(equipes), key=lambda e: e.nom)]
+    # ACHT1430 — une pose d'un technicien sans équipe : une ligne à SON nom.
+    noms_tech = _noms_techniciens(company, par_equipe)
+    lignes += [(k, noms_tech[k], None)
+               for k in sorted(noms_tech, key=lambda k: (noms_tech[k], k))]
     if None in par_equipe:
         lignes.append((None, 'Sans équipe', None))
     rows, charge = [], []
     for eid, nom, nb in lignes:
         par_jour = par_equipe.get(eid, {})
-        rows.append({'equipe_id': eid, 'nom': nom,
+        tech = int(eid[1:]) if isinstance(eid, str) else None
+        eid = None if tech is not None else eid
+        rows.append({'equipe_id': eid, 'technicien_id': tech, 'nom': nom,
                      'initiale': initiale_equipe(nom), 'nb_membres': nb,
                      'jours': [{'date': j.isoformat(),
                                 'cartes': [_carte(iv, rang, total, en_conflit, peut) for iv in par_jour.get(j, [])]}
                                for j in jours]})
-        charge.append({'equipe_id': eid, 'nom': nom,
+        charge.append({'equipe_id': eid, 'technicien_id': tech, 'nom': nom,
                        'nb_cartes': sum(len(v) for v in par_jour.values()),
                        'jours_occupes': len(par_jour),
                        'jours_en_double': [j.isoformat() for j, v in sorted(par_jour.items())
