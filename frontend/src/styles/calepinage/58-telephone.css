@@ -263,6 +263,9 @@
   font-variant-numeric: tabular-nums;
 }
 .cal-tel-saisie:focus-within { box-shadow: var(--focus-ring); }
+/* Lot 69 — UN seul anneau : celui de la boîte (système de style commun, ci-dessus) ; le champ lui-même n'en dessine pas un second. */
+.cal-tel-saisie input:focus,
+.cal-tel-saisie input:focus-visible { outline: 0; box-shadow: none; }
 .cal-tel-saisie-compacte { height: 44px; }
 .cal-tel-saisie-compacte input { font-size: 1rem; }
 .cal-tel-unite { font-size: 0.875rem; color: var(--cal-texte-2); }

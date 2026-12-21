@@ -1523,3 +1523,15 @@
 @media (min-width: 900px) {
   .cal-tel-releve .cal-tel-feuille > .cal-tel-note { margin: 0 32px 12px calc(50% + 32px); }
 }
+
+/* Lot 69 (ecrans) — « Terminer le tracé » / « Annuler le dernier point » ne recouvrent jamais la pile de zoom (46 px à 16 px du bord droit,
+   plus 12 px d'écart = 74 px). Centrée, la bande perd 74 px de chaque côté (390, 768, 1280). Au téléphone, quand la bande est posée en HAUT
+   (`data-pl-trace='posee'`, règle B62-G5-F1) elle est pleine largeur : elle s'arrête avant la pile (right: 74 px). */
+.cal-coque .rp9-map-wrap > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+  max-width: calc(100% - 148px);
+}
+@media (max-width: 639px) {
+  .cal-coque[data-expert='0'][data-pl-trace='posee'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    right: 74px; width: auto; max-width: none;
+  }
+}
