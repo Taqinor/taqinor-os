@@ -1186,6 +1186,18 @@ def controle_un_seul_chiffre(calepinage):
             'un_seul_chiffre', libelle, 'info',
             'Ce devis garde la production standard de la ville (règles '
             'd’avant le 21/11)', cible=CIBLE_PRODUCTION)
+    if lu['servie'] and lu.get('incomplete'):
+        # D-ACAL-310 — servie MAIS incomplète : la production est une borne haute
+        # tant que les pertes manquent, le vendeur doit le voir avant l'envoi.
+        geste = 'Renseigner les pertes manquantes'
+        pertes = re.search(r'(\d+) pertes?', lu['motif'])
+        if pertes:
+            geste = 'Renseigner les %s pertes manquantes' % pertes.group(1)
+        return _controle(
+            'un_seul_chiffre', libelle, 'a_regler',
+            'Le devis imprimera la production de cette pose, borne haute '
+            'tant que les pertes manquent',
+            cause=lu['motif'], geste=geste, cible=CIBLE_PERTES)
     if lu['servie']:
         return _controle('un_seul_chiffre', libelle, 'ok',
                          'Le devis imprimera la production de cette pose',
