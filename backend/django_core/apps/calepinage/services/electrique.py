@@ -2028,7 +2028,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         'suppose': _suppositions.liste_des_suppositions(  # ACAL980
             reconciliation, societe, ORIGINE_LONGUEUR_DOSSIER, conception.manquantes)
         + _suppositions.supposition_conso_du_lead(blocs['consommation'], calepinage)  # ACAL1608
-        + _suppositions.supposition_onduleur_de_l_atelier(materiel, calepinage),  # décision du 15/12/2026
+        + _suppositions.supposition_onduleur_de_l_atelier(materiel, calepinage)  # décision du 15/12/2026
+        + _suppositions.supposition_onduleur_propose(materiel),  # lot 69 : l'onduleur proposé, dit
         'temperatures': (conception.temperatures.en_dict()
                          if conception.temperatures is not None else None),
         # CALX70 — les blocs de la simulation persistée (CALX4), servis tels
