@@ -222,6 +222,8 @@ export interface LigneSite {
   motif: string;
   /** Reprise R68 (D-ACAL-232) — l'aire du tracé dépasse le seuil : refusée, jamais affichée ni totalisée. */
   surfaceRefusee?: true;
+  /** Le pan démesuré est DÉJÀ rangé tel quel (`gardes`) : conservé, non compté — pas un refus de tracé neuf. */
+  surfaceGardee?: true;
   /** ACAL1431 — pan existant : l'étiquette « Existant <année> » de la ligne. */
   existant?: boolean;
   anneeMiseEnService?: number | null;
@@ -260,12 +262,14 @@ function totaliser(buildingId: string | null, lignes: readonly LigneSite[]): Tot
   const modules = sommePartielle(lignes.map((l) => l.modules));
   const kwc = sommePartielle(lignes.map((l) => l.kwc));
   const aire = sommePartielle(lignes.map((l) => l.areaM2));
-  const refusees = lignes.filter((l) => l.surfaceRefusee).length;
+  const gardees = lignes.filter((l) => l.surfaceGardee).length;
+  const refusees = lignes.filter((l) => l.surfaceRefusee).length - gardees;
   const manques: string[] = [];
   if (modules.manquants) manques.push(`${modules.manquants} surface(s) sans plan du moteur`);
   if (kwc.manquants > modules.manquants) manques.push('puissance de module non renseignée');
-  if (aire.manquants > refusees) manques.push(`${aire.manquants - refusees} surface(s) sans contour mesuré`);
+  if (aire.manquants > refusees + gardees) manques.push(`${aire.manquants - refusees - gardees} surface(s) sans contour mesuré`);
   if (refusees) manques.push(motifSurfacesRefusees(refusees));
+  if (gardees) manques.push(motifSurfacesGardees(gardees));
   return {
     buildingId,
     modules: modules.total,
@@ -300,6 +304,13 @@ function genreLigne(kind: string): GenreLigneSite {
 export const motifPanGarde = (): string =>
   `tracé de plus de ${SURFACE_TOIT_MAX_M2 / 10_000} hectares déjà enregistré : conservé tel quel, sa surface n’est pas comptée et toute modification sera refusée`;
 
+/** Le total d'un groupe qui laisse de côté des pans déjà rangés tel quel : conservés, non comptés (mots de `motifPanGarde`). */
+export const motifSurfacesGardees = (n: number): string =>
+  `${n} surface${n > 1 ? 's conservées' : ' conservée'} (tracé de plus de ${SURFACE_TOIT_MAX_M2 / 10_000} hectares déjà enregistré, non comptée${n > 1 ? 's' : ''})`;
+
+/** La cellule « m² » d'un pan déjà rangé tel quel : conservé, non compté (le motif complet en infobulle). */
+export const CELLULE_SURFACE_GARDEE = 'conservée, non comptée';
+
 export function computeSiteStats(
   pans: PanStatsResult,
   surfaces: readonly SurfacePoseLigne[] | null | undefined,
@@ -322,6 +333,7 @@ export function computeSiteStats(
         ? [gardes?.has(p.id) ? motifPanGarde() : MOTIF_SURFACE_REFUSEE, p.zeroReason].filter(Boolean).join(' ; ')
         : p.areaM2 > 0 ? p.zeroReason : (p.sommets ?? 0) < 3 ? 'contour du pan non tracé' : 'aire nulle : vérifiez le contour',
       ...(refusee ? { surfaceRefusee: true } : {}),
+      ...(refusee && gardes?.has(p.id) ? { surfaceGardee: true } : {}),
       ...(p.existant ? { existant: true, anneeMiseEnService: p.anneeMiseEnService ?? null } : {}), // ACAL1431
     };
   });
@@ -370,7 +382,8 @@ export function etiquettePanExistant(pan: { existant?: boolean; anneeMiseEnServi
 
 /** Reprise R68 (D-ACAL-232) — la cellule « m² » du tableau par pan : l'aire arrondie, « — » sans
  *  contour, ou le refus en clair (motif complet en infobulle) au-delà du seuil. */
-export function celluleSurfaceDuPan(areaM2: number): string {
+export function celluleSurfaceDuPan(areaM2: number, garde = false): string {
+  if (surfaceToitRefusee(areaM2) && garde) return `<span title="${escHtml(motifPanGarde())}">${CELLULE_SURFACE_GARDEE}</span>`;
   if (surfaceToitRefusee(areaM2)) return `<span title="${escHtml(MOTIF_SURFACE_REFUSEE)}">${CELLULE_SURFACE_REFUSEE}</span>`;
   return areaM2 > 0 ? String(Math.round(areaM2)) : '—';
 }

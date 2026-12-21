@@ -1,7 +1,7 @@
 // CAL84 — statistiques par pan, totalisées par bâtiment puis par site. Toutes les
 // colonnes sont calculées ; ce test prouve que la somme des lignes == le total.
 import { describe, expect, it, vi } from 'vitest';
-import { computePanStats, computeSiteStats, hasMultipleBuildings, htmlTableSite, PANEL_FOOTPRINT_M2 } from './panStats';
+import { celluleSurfaceDuPan, computePanStats, computeSiteStats, hasMultipleBuildings, htmlTableSite, PANEL_FOOTPRINT_M2 } from './panStats';
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL1420
 import { JSDOM } from 'jsdom'; // ACAL1420
 import { createZones } from './zones'; // ACAL1420
@@ -122,6 +122,28 @@ describe('ACAL981 — libellé du bâtiment et motif du contour', () => {
     expect(garde.lignes[0].motif).toContain('hectares déjà enregistré : conservé tel quel');
     expect(garde.lignes[0].motif).toContain('toute modification sera refusée');
     expect(garde.lignes[0].motif).not.toContain('redessinez');
+  });
+
+  // Un pan CONSERVÉ n'est pas un pan REFUSÉ : ni le total du site ni la cellule m² ne disent « refusée » pour lui.
+  it('pan gardé : le total dit « conservée », jamais « refusée » ; la cellule m² dit « conservée, non comptée »', () => {
+    const fou = [[0, 0], [10, 0], [10, 6], [0, 6]] as [number, number][];
+    const pans = computePanStats([zone('fou', { vertices: fou })], () => RESULT_OK);
+    const gardeSeul = computeSiteStats(pans, [], undefined, new Set(['fou'])).site;
+    expect(gardeSeul.motif).toContain('1 surface conservée (tracé de plus de 10 hectares déjà enregistré, non comptée)');
+    expect(gardeSeul.motif).not.toContain('refusée');
+    expect(gardeSeul.motif).not.toContain('sans contour mesuré');
+    expect(computeSiteStats(pans, []).site.motif).toContain('1 surface refusée (tracé de plus de 10 hectares)');
+    expect(celluleSurfaceDuPan(7.4e11, true)).toContain('conservée, non comptée');
+    expect(celluleSurfaceDuPan(7.4e11, true)).not.toContain('refusée (> 10 ha)');
+    expect(celluleSurfaceDuPan(7.4e11)).toContain('refusée (> 10 ha)');
+  });
+
+  it('un site à la fois avec un pan gardé et un pan neuf refusé : le total compte les deux séparément', () => {
+    const fou = [[0, 0], [10, 0], [10, 6], [0, 6]] as [number, number][];
+    const pans = computePanStats([zone('vieux', { vertices: fou }), zone('neuf', { vertices: fou })], () => RESULT_OK);
+    const motif = computeSiteStats(pans, [], undefined, new Set(['vieux'])).site.motif;
+    expect(motif).toContain('1 surface refusée (tracé de plus de 10 hectares)');
+    expect(motif).toContain('1 surface conservée (tracé de plus de 10 hectares déjà enregistré, non comptée)');
   });
 
   // Reprise R68 (4ea55a5bd, D-ACAL-232) — un pan dont les sommets sont des mètres lus comme des degrés
