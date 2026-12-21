@@ -22,6 +22,20 @@ function dateDuFil(iso) {
   return { jour, heure: h === '00' && mi === '00' ? null : `${h}:${mi}` }
 }
 
+// Passe 2 bureau — une date ISO brute servie dans un titre ou un détail
+// (« Date de pose prévue : — → 2026-12-21 ») est dite en mots ; rien d'autre ne change.
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
+const lisible = (t) => (typeof t === 'string'
+  ? t.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (s, a, m, j) => (MOIS[+m - 1] && +j >= 1 && +j <= 31 ? `${+j === 1 ? '1er' : +j} ${MOIS[+m - 1]} ${a}` : s))
+  : t)
+// Compteur de la pastille Matériel : celui du fil, à défaut celui que sert
+// « Prêt à poser » (point `materiel`, forme « n / m ») ; sinon aucun nombre.
+const compteurMateriel = (mat, servi) => {
+  if (mat && Number.isInteger(mat.recu) && Number.isInteger(mat.total)) return `${mat.recu} / ${mat.total}`
+  const m = /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(typeof servi === 'string' ? servi : '')
+  return m ? `${+m[1]} / ${+m[2]}` : null
+}
+
 const instant = (e) => {
   const t = Date.parse(e.date_heure)
   return Number.isNaN(t) ? -Infinity : t
@@ -74,7 +88,7 @@ function Puce({ code, libelle, nombre, couleur, filtre, onFiltre, onPastille }) 
   )
 }
 
-export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus }) {
+export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null }) {
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [survol, setSurvol] = useState(false)
@@ -140,7 +154,7 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
         <h2 style={styles.titre}>Le fil du chantier</h2>
         <Puces style={styles.puces} aria-label={onPastille ? 'Aller au détail du chantier' : undefined}>
           <Puce code="materiel" libelle="Matériel" couleur="var(--ch-ok)" {...puce}
-                nombre={mat && Number.isInteger(mat.recu) && Number.isInteger(mat.total) ? `${mat.recu} / ${mat.total}` : null} />
+                nombre={compteurMateriel(mat, materielPret)} />
           <Puce code="photos" libelle="Photos" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.photos) ? compteurs.photos : null} {...puce} />
           <Puce code="documents" libelle="Documents" couleur="var(--ch-texte-3)" nombre={Number.isInteger(compteurs.documents) ? compteurs.documents : null} {...puce} />
           <Puce code="plan" libelle="Plan de pose" {...puce} />
@@ -166,12 +180,12 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
         <ol style={styles.liste}>
           {entrees.map((e, i) => {
             const { jour, heure } = dateDuFil(e.date_heure)
-            const ligne = [e.detail, e.auteur ? `par ${e.auteur}` : null].filter(Boolean).join(' · ')
+            const ligne = [lisible(e.detail), e.auteur ? `par ${e.auteur}` : null].filter(Boolean).join(' · ')
             return (
               <li key={e.id} data-genre={e.genre} style={styles.entree(i === entrees.length - 1)}>
                 <span style={styles.date}>{jour}{heure ? <><br />{heure}</> : null}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontWeight: 600 }}>{e.titre}</span>
+                  <span style={{ display: 'block', fontWeight: 600 }}>{lisible(e.titre)}</span>
                   {ligne ? <span style={styles.detail(e.genre)}>{ligne}</span> : null}
                 </div>
                 {Array.isArray(e.vignettes) && e.vignettes.length > 0 ? (

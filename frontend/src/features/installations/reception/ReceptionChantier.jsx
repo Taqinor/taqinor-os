@@ -265,7 +265,9 @@ export default function ReceptionChantier() {
             <ul className="ch-reception__pieces">
               {pieces.map((p) => (
                 <li key={p.type} className="ch-reception__piece" data-present={p.present ? 'oui' : 'non'}>
-                  <span className="ch-reception__puce" aria-hidden="true">{p.present ? '✓' : '!'}</span>
+                  {/* lot 2 — une CASE comme la maquette : cochée si la pièce est servie
+                      présente (`present`), vide sinon ; jamais cochée d'office. */}
+                  <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{p.present ? '✓' : ''}</span>
                   <span><strong>{p.libelle}</strong>
                     {(p.present ? p.reference : p.detail) ? <small>{p.present ? p.reference : p.detail}</small> : null}</span>
                   <span className="ch-reception__mot">{p.present ? 'Prêt' : (p.obligatoire ? 'Manquant' : 'Manquant · facultatif')}</span>

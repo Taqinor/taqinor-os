@@ -23,6 +23,21 @@ describe('ACHT1201 — FilChantier', () => {
     expect(within(screen.getByRole('list')).getAllByRole('img')).toHaveLength(images.length)
   })
 
+  it('passe 2 bureau — date ISO dite en mots ; pastille Matériel nourrie par « Prêt à poser » quand le fil n’a pas de compteur', () => {
+    const f = structuredClone(fil)
+    f.compteurs.materiel = null
+    f.entrees[0].titre = 'Date de pose prévue : — → 2026-12-21'
+    render(<FilChantier fil={f} materielPret="6 / 6" />)
+    expect(screen.getByText('Date de pose prévue : — → 21 déc. 2026')).toBeInTheDocument()
+    expect(screen.queryByText(/2026-12-21/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Matériel 6 / 6' })).toBeInTheDocument()
+  })
+
+  it('passe 2 bureau — valeur « Prêt à poser » non chiffrée ⇒ aucun nombre sur la pastille', () => {
+    render(<FilChantier fil={vide} materielPret="en attente" />)
+    expect(screen.getByRole('button', { name: 'Matériel' })).toBeInTheDocument()
+  })
+
   it('exemple_vide ⇒ phrase vide explicite, aucun compteur matériel inventé', () => {
     render(<FilChantier fil={vide} />)
     expect(screen.getByText(/Rien dans le fil pour l’instant/)).toBeInTheDocument()

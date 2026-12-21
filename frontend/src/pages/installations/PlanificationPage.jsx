@@ -968,6 +968,19 @@ function usePeutPlanifier() {
 // prêt (date seule, rien d'inventé) s'ouvre dans WhatsApp d'un geste, jamais seul.
 const messagePose = (date) => `Bonjour, la pose de votre installation solaire est planifiée le ${dateLongue(date)}. N’hésitez pas à nous répondre ici pour toute question.`
 
+// Deux comptes au même prénom (« Youssef », « Youssef ») : le prénom seul ne dit
+// pas lequel on choisit. Le nom de famille n'est pas servi par `assignable-users/` :
+// on ajoute le poste s'il les distingue, sinon l'identifiant du compte.
+function nomDistinct(u, comptes) {
+  const prenom = u.first_name.trim()
+  const memes = comptes.filter((x) => x.first_name.trim().toLowerCase() === prenom.toLowerCase())
+  if (memes.length < 2) return prenom
+  const postes = memes.filter((x) => x.poste && x.poste === u.poste)
+  return u.poste && postes.length === 1 ? `${prenom} · ${u.poste}` : `${prenom} (${u.username})`
+}
+
+// `cible.replanifier` : le chantier a déjà une date (en cours, en retard, conflit) —
+// le dialogue dit « Replanifier la pose », le geste est le même.
 function DialoguePlanifier({ cible, onFerme, onFait }) {
   const [date, setDate] = useState(cible.date || '')
   const [tech, setTech] = useState('')
@@ -988,6 +1001,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
     }).catch(() => setComptes([]))
   }, [propose, peutLister])
   const retenu = (comptes ?? []).find((u) => String(u.id) === tech)
+  const titre = cible.replanifier ? 'Replanifier la pose' : 'Planifier la pose'
   const envoyer = async (e) => {
     e.preventDefault()
     if (!date) { setRefus({ champ: 'Date de pose', texte: 'choisissez le jour de la pose.' }); return }
@@ -1023,7 +1037,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
     <Dialog open onOpenChange={(o) => { if (!o) onFerme() }}>
       <DialogContent className="chantiers-v2 pl-dialogue">
         <DialogHeader>
-          <DialogTitle>Planifier la pose · {cible.client}</DialogTitle>
+          <DialogTitle>{titre} · {cible.client}</DialogTitle>
           <DialogDescription>{cible.reference} · l’acompte encaissé est exigé ; le statut du chantier ne change pas.</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={envoyer} className="pl-dialogue__form">
@@ -1034,7 +1048,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           <label className="pl-dialogue__champ">Technicien
             <select value={tech} onChange={(e) => setTech(e.target.value)}>
               <option value="">Garder le technicien actuel</option>
-              {(comptes ?? []).map((u) => <option key={u.id} value={u.id}>{u.first_name}</option>)}
+              {(comptes ?? []).map((u) => <option key={u.id} value={u.id}>{nomDistinct(u, comptes)}</option>)}
             </select>
           </label>
           {propose && (
@@ -1053,7 +1067,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           )}
           <div className="pl-dialogue__pied">
             <button type="button" className="pl-bouton pl-bouton--doux" onClick={onFerme}>Annuler</button>
-            <button type="submit" className="pl-bouton" disabled={envoi}>Planifier la pose</button>
+            <button type="submit" className="pl-bouton" disabled={envoi}>{titre}</button>
           </div>
         </form>
       </DialogContent>
@@ -1196,7 +1210,7 @@ export function PlanningSemaine() {
               ? `Décaler ${clientDe(remede.installation_id) ?? remede.reference} au ${dateLongue(remede.date)} avec ${remede.technicien_nom} : premier créneau libre trouvé.`
               : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}</p>
             {remede && peutPlanifier && (conflit.cartes ?? []).every(peutModifierCarte) && (
-              <button type="button" className="pl-conflit__action" onClick={() => setCible({ ...remede, client: clientDe(remede.installation_id) ?? remede.reference })}>
+              <button type="button" className="pl-conflit__action" onClick={() => setCible({ ...remede, replanifier: true, client: clientDe(remede.installation_id) ?? remede.reference })}>
                 {`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}

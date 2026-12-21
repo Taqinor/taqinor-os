@@ -225,10 +225,24 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
     await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue('5'))
     expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-24')
-    await userEvent.click(screen.getByRole('button', { name: 'Planifier la pose' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
     await waitFor(() => expect(api.planifierPose).toHaveBeenCalledWith(103, { date_pose_prevue: '2026-12-24', technicien: 5 }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Date de pose : L'acompte n'est pas encaissé.")
     expect(screen.queryByText('karim.b')).toBeNull()
+  })
+
+  it('lot 2 · régler un conflit REplanifie ; deux comptes au même prénom se distinguent', async () => {
+    crm.getAssignableUsers.mockResolvedValue({ data: [
+      { id: 8, username: 'youssef.a', first_name: 'Youssef', poste: 'Chef d’équipe' },
+      { id: 9, username: 'youssef.t', first_name: 'Youssef', poste: 'Technicien' },
+      { id: 10, username: 'karim.b', first_name: 'Karim', poste: 'Technicien' },
+    ] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
+    expect(await screen.findByRole('heading', { name: /^Replanifier la pose · / })).toBeInTheDocument()
+    await screen.findByRole('option', { name: 'Karim' })
+    const options = [...screen.getByLabelText('Technicien').querySelectorAll('option')].map((o) => o.textContent)
+    expect(options).toEqual(['Garder le technicien actuel', 'Youssef · Chef d’équipe', 'Youssef · Technicien', 'Karim'])
   })
 
   it('le technicien proposé est dit « à confirmer » et le client n’est pas prévenu seul', async () => {
@@ -248,7 +262,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
     await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue('5'))
     expect(screen.getByText('Technicien proposé : Karim, présélectionné — technicien à confirmer.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Planifier la pose' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
     expect(await screen.findByText(/la pose de votre installation solaire est planifiée le jeudi 24 décembre/)).toBeInTheDocument()
     expect(api.getLienWhatsappChantier).toHaveBeenCalledWith(103, expect.stringContaining('planifiée'))
     expect(ouvrir).not.toHaveBeenCalled()

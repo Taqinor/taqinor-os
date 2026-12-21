@@ -74,6 +74,12 @@
 }
 .chantiers-v2 .ch-reception__grille li[data-etat='non'] .ch-reception__puce,
 .chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__puce { border-color: var(--ch-refus); background: var(--ch-refus); color: var(--ch-refus-texte); }
+/* lot 2 — « Remis au client » : une CASE carrée comme la maquette, cochée
+   (pleine, vert) si la pièce est servie présente, vide et neutre sinon : le
+   mot « Manquant » dit l'absence, sans pastille rouge à chaque ligne. */
+.chantiers-v2 .ch-reception__piece .ch-reception__case { width: 22px; height: 22px; border-radius: 4px; font-size: 13px; }
+.chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__case { border-color: var(--ch-filet-fort); background: var(--ch-surface); }
+.chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__mot { font-weight: 500; }
 .chantiers-v2 .ch-reception__grille {
   margin: 8px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px;
 }
@@ -169,6 +175,19 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__etapes a:hover,
   .chantiers-v2 .ch-reception__bouton:not(:disabled):hover { background: var(--ch-surface-2); }
   .chantiers-v2 .ch-reception__zone:not(:disabled):hover { border-color: var(--ch-navy); }
+}
+/* lot 2 — tablette 1180 × 820 : la page tient dans la fenêtre (958 px relevés
+   pour 820). Les deux colonnes défilent chacune en interne ; la marge de 3 px
+   garde visible l'anneau marine du temps en cours. Lignes de pièces resserrées. */
+@media (min-width: 961px) and (min-height: 640px) {
+  .chantiers-v2.ch-reception {
+    height: 100vh; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch;
+  }
+  .chantiers-v2 .ch-reception__gauche,
+  .chantiers-v2 .ch-reception__droite { min-height: 0; overflow-y: auto; }
+  .chantiers-v2 .ch-reception__gauche { margin: -3px; padding: 3px; }
+  .chantiers-v2 .ch-reception__pieces li { min-height: 44px; padding: 4px 0; }
+  .chantiers-v2 .ch-reception__droite { gap: 10px; }
 }
 @media (max-width: 960px) {
   .chantiers-v2.ch-reception { grid-template-columns: minmax(0, 1fr); }

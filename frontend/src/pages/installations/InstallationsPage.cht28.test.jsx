@@ -321,6 +321,18 @@ describe('InstallationsPage (CHT28)', () => {
     expect(hors.container.querySelector('.cte-ecran')).toBeNull()
   })
 
+  // lot 2 — téléphone (< 768 px), navigateur neuf : « Par étape » d'abord, pas l'ancienne Liste.
+  it('téléphone : « Par étape » par défaut hors cadre plein, jamais mémorisé', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })
+    const avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q === '(max-width: 767px)', media: q, addEventListener: () => {}, removeEventListener: () => {} })
+    try {
+      const { container } = renderPage('/chantiers')
+      await waitFor(() => expect(container.querySelector('.cte-ecran')).not.toBeNull())
+      expect(localStorage.getItem('taqinor.chantiers.view')).toBeNull()
+    } finally { window.matchMedia = avant }
+  })
+
   // ACHT1400 — en-tête du module (maquette Chantiers) : phrase de recherche honnête
   // (le numéro de série n'est pas cherché), « Tout est à jour » à l'heure réelle, onglet.
   it('Par étape : en-tête « Tout est à jour · HH:MM », recherche sans numéro de série, onglet « Chantiers »', async () => {

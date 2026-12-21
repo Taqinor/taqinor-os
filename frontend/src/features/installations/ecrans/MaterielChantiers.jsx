@@ -21,8 +21,26 @@ const Passe = ({ children }) => children
 const jour = (iso, o) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...o })
 const maj = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const minus = (s) => (/^[A-ZÀ-Ý][a-zà-ÿ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
-const unite = (l) => (l.unite && l.unite !== 'u' ? ` ${l.unite}` : '')
-const deLigne = (l) => `${l.quantite}${unite(l)} ${unite(l) ? (/^[aeiouyéèêh]/i.test(l.designation) ? 'd’' : 'de ') : ''}${minus(l.designation)}`
+// lot 2 — l'unité s'accorde avec la quantité : « unité » servie en toutes
+// lettres prend le pluriel (2 et plus) ; un article vendu « (au mètre) » se
+// compte en mètres (« 20 m de câble »), la mention quitte alors la désignation.
+// Le code « u » reste omis. Seules la quantité, l'unité et la désignation
+// SERVIES sont lues : rien n'est deviné d'ailleurs.
+const AU_METRE = /\s*\((?:au|le|par) m[eè]tre\)\s*$/i
+const EN_LETTRES = new Set(['unité', 'unite', 'unités', 'unites'])
+const mesure = (l) => {
+  const auMetre = AU_METRE.test(l.designation ?? '')
+  const designation = auMetre ? l.designation.replace(AU_METRE, '') : (l.designation ?? '')
+  const code = String(l.unite ?? '').trim()
+  const lettres = EN_LETTRES.has(code.toLowerCase())
+  if (auMetre && (!code || code === 'u' || lettres)) return { unite: 'm', designation }
+  if (!code || code === 'u') return { unite: '', designation }
+  if (lettres) return { unite: Math.abs(Number(l.quantite)) >= 2 ? 'unités' : 'unité', designation }
+  return { unite: code, designation }
+}
+const unite = (l) => { const u = mesure(l).unite; return u ? ` ${u}` : '' }
+const de = (l) => (unite(l) ? (/^[aeiouyéèêh]/i.test(mesure(l).designation) ? 'd’' : 'de ') : '')
+const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${minus(mesure(l).designation)}`
 const plur = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
 const fiche = (id) => `/chantiers?id=${id}`
 const filtre = (q, ...champs) => !q || champs.some((c) => String(c ?? '').toLowerCase().includes(q))
@@ -225,7 +243,7 @@ function SectionCharger({ a_charger }) {
       <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
       {a_charger.equipes.length === 0 ? <p className="mat-vide">Aucun chargement prévu.</p> : a_charger.equipes.map((e) => (
         <div key={`${e.equipe_id}-${e.chantier}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale}</span>
-          <div><strong>{e.equipe} · {e.chantier}</strong><span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {minus(l.designation)}</span>)}</span></div></div>
+          <div><strong>{e.equipe} · {e.chantier}</strong><span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span></div></div>
       ))}
       {a_charger.equipes.length > 0 && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
     </section>
@@ -311,7 +329,7 @@ export default function MaterielChantiers(props) {
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
                 <ul>{aCommander.map((a) => (
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
-                    <div><strong>{a.designation} × {a.quantite}{unite(a)}</strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
+                    <div><strong>{mesure(a).designation} × {a.quantite}{unite(a)}</strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
                 ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</ul>
                 {nbArticles > 0 && (peutAcheter ? (<>
