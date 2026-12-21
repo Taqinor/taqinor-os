@@ -188,9 +188,12 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               Check-list du jour : <strong>{ckJour ? `${ckJour.faits} sur ${ckJour.total}` : A_RENSEIGNER}</strong>
             </Ligne>
             <Ligne fait={b.series_jour > 0}>Numéros de série relevés aujourd'hui : <strong>{b.series_jour ?? A_RENSEIGNER}</strong></Ligne>
-            <Ligne fait={false}>
+            {/* ACHT1408 C (TelPhotos) — le total relevé est un constat : coché dès
+                que le relevé ET le total sont servis ; rond vide sinon. « posés » de
+                la maquette omis : aucun compte de panneaux posés n'est servi. */}
+            <Ligne fait={b.series_total != null && stop.series?.total != null}>
               {stop.series?.total != null
-                ? <><strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> numéros relevés</>
+                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> numéros relevés</>
                 : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> numéros relevés · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
           </ul>
