@@ -238,3 +238,10 @@
 @media (max-width: 1099px) {
   .chantiers-v2 .ch-auj__recherche { width: auto; flex: 1; }
 }
+
+/* ACHT1443 — sous 768 px la recherche tient dans 390 px : l'en-tête enveloppe, le raccourci clavier disparaît */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-auj__entete-outils { flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+  .chantiers-v2 .ch-auj__recherche { width: auto; flex: 1 1 0; min-width: 0; }
+  .chantiers-v2 .ch-auj__touche { display: none; }
+}
