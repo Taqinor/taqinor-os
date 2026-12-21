@@ -958,25 +958,34 @@ class GardeProductionNulleTest(SimpleTestCase):
     def test_la_commande_liste_le_devis_au_lieu_de_tomber(self):
         """``lignes_du_devis`` (corps de ``lister_devis_deux_productions``) lit la conception retenue puis le
         productible servi : les deux relisent la production nulle de la même pose. Le devis est LISTÉ (cas A),
-        pas remplacé par une ligne ``erreur`` « RecursionError »."""
+        pas remplacé par une ligne ``erreur`` « RecursionError ».
+
+        ACAL2149 (lot 69, pa1-liste) — sous la liste, la production nulle relit la publication SANS ses lectures
+        croisées (``publication_croisee=False``) : jamais ``resultat_servi`` entier, dont l'état de la simulation
+        automatique peut mettre une relance du lead en file. Les raisons de la pose nulle restent les mêmes."""
         from apps.calepinage.management.commands.lister_devis_deux_productions import lignes_du_devis
         from apps.calepinage.selectors_devis import production_nulle_du_calepinage
 
-        calepinage, appels, relus = self._calepinage(), [], []
-        servi = self._servi_qui_relit_la_production_nulle(appels, relus)
+        calepinage, croisees, relus, raisons = self._calepinage(), [], [], []
+
+        def publication(calepinage, **options):  # la publication relit la conception, donc la production nulle
+            croisees.append(options.get('publication_croisee', True))
+            relus.append(production_nulle_du_calepinage(calepinage))
+            return copy.deepcopy(self.SERVI)
 
         def conception_retenue(devis_id, company):
-            production_nulle_du_calepinage(calepinage)
+            raisons.append(production_nulle_du_calepinage(calepinage))
             return {'option': 'sans', 'production_annuelle_kwh': 10000.0}
 
         def productible(devis_id, company, **kw):
-            production_nulle_du_calepinage(calepinage)
+            raisons.append(production_nulle_du_calepinage(calepinage))
             return {'p50_kwh': 12000.0, 'complete': False, 'motif': 'pertes incomplètes'}
 
         devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'brouillon', 'date_envoi': None,
                  'onduleur_du_moteur': None}
         base = 'apps.calepinage.selectors_devis.'
-        with mock.patch(base + 'resultat_servi', side_effect=servi), \
+        with mock.patch(base + 'resultat_servi', side_effect=AssertionError('publication entière en liste')), \
+                mock.patch('apps.calepinage.services.electrique.resultat_calepinage', side_effect=publication), \
                 mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
                 mock.patch(base + 'conception_retenue_du_devis_id', side_effect=conception_retenue), \
                 mock.patch(base + 'productible_pose_servi', side_effect=productible), \
@@ -987,7 +996,9 @@ class GardeProductionNulleTest(SimpleTestCase):
         self.assertEqual([(ligne['devis'], ligne['cas']) for ligne in lignes], [(5, 'A')])
         self.assertEqual(float(lignes[0]['valeur_actuelle_kwh']), 10000.0)
         self.assertEqual(float(lignes[0]['valeur_future_kwh']), 12000.0)
-        self.assertEqual(len(appels), 2)
+        self.assertEqual(croisees, [False, False])  # une lecture par appel extérieur, sans lectures croisées
+        self.assertEqual(relus, [{'raisons': []}, {'raisons': []}])  # la boucle est coupée au 2e tour
+        self.assertEqual(raisons, [{'raisons': [self.RAISON]}] * 2)  # mêmes raisons que la lecture complète
 
     def test_la_commande_lit_le_productible_seul_jamais_la_publication_entiere(self):
         """R1 (lot 69, ombrage-envoi) — ``lignes_du_devis`` lit le productible et la production annoncée sous
