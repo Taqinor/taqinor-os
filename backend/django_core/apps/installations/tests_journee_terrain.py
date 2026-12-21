@@ -34,7 +34,7 @@ CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                       / 'ma_tournee_journee.json').read_text(encoding='utf-8'))
 MOTS_DE_PRIX = ('prix', 'tarif', 'montant', 'marge', 'cout', 'achat', 'ttc',
                 'budget', 'valeur')
-CLES_ARRET = ('photos_demandees', 'checklist', 'series', 'bilan_du_jour')
+CLES_ARRET = ('jour_chantier', 'photos_demandees', 'checklist', 'series', 'bilan_du_jour')
 
 
 def _cles(valeur):
@@ -279,6 +279,43 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(demain['a_charger'], [
             {'designation': 'Panneau', 'quantite': 60},
             {'designation': 'Rail', 'quantite': 4}])
+
+    def test_jour_chantier_rang_parmi_les_jours_de_pose(self):
+        """ACHT1342 — n = rang du jour parmi les jours de pose distincts du
+        chantier (annulée ignorée), total = leur nombre ; hors pose = null."""
+        un = timedelta(days=1)
+        self._iv(jour=self.jour - un)
+        self._iv(jour=self.jour - un)  # même date : un seul jour
+        self._iv()
+        self._iv(jour=self.jour + un)
+        self._iv(jour=self.jour + 2 * un, annulee=True)
+        self._iv(jour=self.jour - 5 * un, type_intervention='controle')
+        data = self._lire()
+        self.assertEqual(data['stops'][0]['jour_chantier'], {'n': 2, 'total': 3})
+        self.assertEqual(data['demain']['jour_chantier'], {'n': 3, 'total': 3})
+
+    def test_jour_chantier_null_hors_pose(self):
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.CONTROLE,
+            statut=Intervention.Statut.PRETE, technicien=self.user,
+            date_prevue=self.jour)
+        self.assertIsNone(self._lire()['stops'][0]['jour_chantier'])
+
+    def test_requetes_jour_chantier_independantes_du_nombre_d_arrets(self):
+        def mesurer():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self.api.get(URL, {'date': str(self.jour)}
+                                              ).status_code, 200)
+            return sum(1 for q in ctx.captured_queries
+                       if 'installations_intervention' in q['sql']
+                       and "'pose'" in q['sql'].replace('"', "'")
+                       and 'date_prevue' in q['sql'])
+        self._iv()
+        avec_1 = mesurer()
+        for _ in range(5):
+            self._iv(inst=self._chantier(f'JT-j{next(_seq)}'))
+        self.assertEqual(mesurer(), avec_1)
 
     def test_demain_d_un_autre_technicien_absent(self):
         autre = User.objects.create_user(

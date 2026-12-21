@@ -98,6 +98,34 @@ def _duree_sur_site(iv):
     return crew_time(iv)['duree_sur_site_min']
 
 
+def _jours_pose(company, installation_ids):
+    """``{installation_id: [dates de pose prévues, triées, distinctes]}`` — une
+    requête pour tous les chantiers. Interventions de type pose non annulées
+    qui ont une date prévue ; rien d'autre ne compte comme « jour de pose »."""
+    from .models import Intervention
+    jours = defaultdict(set)
+    for inst_id, jour in (Intervention.objects.actives()
+                          .filter(company=company,
+                                  installation_id__in=installation_ids,
+                                  type_intervention=Intervention.Type.POSE,
+                                  date_prevue__isnull=False)
+                          .values_list('installation_id', 'date_prevue')):
+        jours[inst_id].add(jour)
+    return {i: sorted(j) for i, j in jours.items()}
+
+
+def _jour_chantier(iv, jours_pose):
+    """ACHT1342 — ``{n, total}`` : rang du jour de cette intervention parmi les
+    jours de pose prévus du chantier. ``None`` hors pose ou sans date (jamais
+    un rang inventé)."""
+    if iv.type_intervention != 'pose' or iv.date_prevue is None:
+        return None
+    jours = jours_pose.get(iv.installation_id) or []
+    if iv.date_prevue not in jours:
+        return None
+    return {'n': jours.index(iv.date_prevue) + 1, 'total': len(jours)}
+
+
 def calculer_arrets(company, interventions):
     """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour}}``."""
     from .field_services import active_shotlist
@@ -109,6 +137,7 @@ def calculer_arrets(company, interventions):
     nb_photos, creneaux = _photos(company, interventions)
     series_jour, series_cumul = _series(company, interventions)
     attendus = _attendus(company, interventions)
+    jours_pose = _jours_pose(company, {i.installation_id for i in interventions})
     out = {}
     for iv in interventions:
         couverts = sum(1 for c in obligatoires if c in creneaux[iv.pk])
@@ -120,6 +149,7 @@ def calculer_arrets(company, interventions):
             'faits': faits_du_jour.get((iv.installation_id, iv.date_prevue), 0),
             'total': checklist['total']})
         out[iv.pk] = {
+            'jour_chantier': _jour_chantier(iv, jours_pose),
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,
@@ -158,6 +188,8 @@ def demain(company, technicien, jour):
         'installation_reference': iv.installation.reference,
         'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else None),
+        'jour_chantier': _jour_chantier(
+            iv, _jours_pose(company, {iv.installation_id})),
         'a_charger': None if prep is None else [
             {'designation': m.designation, 'quantite': m.quantite_requise}
             for m in prep.materiel.all() if not m.charge],

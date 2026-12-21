@@ -235,6 +235,12 @@ function PuceEnvoi() {
   )
 }
 
+// ACHT1342 — « jour 2 sur 4 » : rang du jour de pose servi par le serveur
+// (`jour_chantier` {n, total}) ; absent ou null = rien d'affiché, jamais inventé.
+function libelleJour(j) {
+  return j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null
+}
+
 function ChantierEnCours({ stop, onOpen, onLigne }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
   const tel = telHref(stop.contact_site_telephone)
@@ -268,7 +274,7 @@ function ChantierEnCours({ stop, onOpen, onLigne }) {
             <Badge tone={PRIORITE_BADGE[stop.priorite].tone}>{PRIORITE_BADGE[stop.priorite].label}</Badge>)}
         </div>
         <h2 className="ch-journee__nom"><button type="button" onClick={() => onOpen(stop, 'prep')}>{nom}</button></h2>
-        <p className="ch-journee__lieu">{[stop.site_ville, stop.type_intervention && typeLabel(stop.type_intervention).toLowerCase()].filter(Boolean).join(' · ')}</p>
+        <p className="ch-journee__lieu">{[stop.site_ville, stop.type_intervention && [typeLabel(stop.type_intervention).toLowerCase(), libelleJour(stop.jour_chantier)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
         <div className="ch-journee__ck">
           <span>{ckJour ? 'Check-list du jour' : 'Check-list du chantier'}</span>
           <span className="ch-journee__ck-val" data-vide={!ckCarte || undefined}>
@@ -330,7 +336,7 @@ function Ensuite({ demain }) {
           <span className="ch-journee__tuile"><CalendarDays className="size-5" aria-hidden="true" /></span>
           <span className="ch-journee__libelle">
             {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
-              : `Demain ${jourLong(demain.date).replace(/ \S+$/, '')} · ${demain.client_nom || demain.installation_reference}`}
+              : `Demain ${jourLong(demain.date).replace(/ \S+$/, '')} · ${[demain.client_nom || demain.installation_reference, libelleJour(demain.jour_chantier)].filter(Boolean).join(', ')}`}
           </span>
         </div>
         {demain && (
