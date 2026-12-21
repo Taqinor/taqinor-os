@@ -377,6 +377,14 @@ def moteur_simule_la_pose():
     return RC.REGLES_COURANTES >= RC.REGLES_POSE_REELLE_2111
 
 
+def code_prix_a_renseigner():
+    """Lot 69 (parcours-refus) — LE code du refus « prix à renseigner » (``refus_code`` rangé par le moteur),
+    lu par le calepinage par cette porte (``etude_ci.CODE_PRIX_A_RENSEIGNER``, jamais recopié)."""
+    from apps.ventes.domain.etude_ci import CODE_PRIX_A_RENSEIGNER
+
+    return CODE_PRIX_A_RENSEIGNER
+
+
 def jeton_de_la_relance(company_id, *, lead_id=None, calepinage_id=None):
     """ACAL1501 (O-7) — le jeton de LA relance du moteur en file ou en cours pour ce porteur
     (marqueur ADEV139 de ``conception/receivers``), ``None`` sinon ou une fois la tâche finie,

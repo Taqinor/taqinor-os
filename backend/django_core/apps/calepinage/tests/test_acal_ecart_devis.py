@@ -180,8 +180,15 @@ class EcartDevisTest(BaseApiCalepinage):
             depose['production']['total']['complete'] = False
             Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
         sortie, fin = io.StringIO(), io.StringIO()
-        servi = (lambda calepinage, variante=None: resultat_calepinage(calepinage, materiel=MATERIEL))
-        with mock.patch('apps.calepinage.selectors_devis.resultat_servi', side_effect=servi), \
+        # Lot 69 (ombrage-envoi, R1) — la commande ne lit plus ``resultat_servi`` : sous ``productible_seul`` elle lit
+        # ``production_servie_seule`` et ``resultat_calepinage(publication_croisee=False)``. Le matériel de l'essai est
+        # donc imposé au calcul de la publication lui-même, que TOUS ces chemins appellent.
+
+        def avec_le_materiel_de_l_essai(calepinage, **options):
+            return resultat_calepinage(calepinage, **dict(options, materiel=options.get('materiel') or MATERIEL))
+
+        with mock.patch('apps.calepinage.services.electrique.resultat_calepinage',
+                        side_effect=avec_le_materiel_de_l_essai), \
                 CaptureQueriesContext(connection) as requetes:
             call_command('lister_devis_deux_productions', company_id=self.company.pk, stdout=sortie, stderr=fin)
         ecritures = [q['sql'] for q in requetes.captured_queries
@@ -214,8 +221,11 @@ class EcartDevisTest(BaseApiCalepinage):
             panels=[{'u': i, 'v': 0} for i in range(12)], solarAccess={'values': [0.9, 0.8]})
         touche, sain = self._calepinage(layout=perime), self._calepinage(devis=False)
         # Lot 69 (arrêt) — la variante retenue est lue aussi ; une simple option sans devis ne l'est pas.
-        retenue = CalepinageVariante.objects.create(company=self.company, calepinage=sain, nom='B',
-                                                    roof_layout=perime, retenue=True)
+        from apps.calepinage.services.variantes import bascule_autorisee
+
+        with bascule_autorisee():  # ``retenue`` ne s'écrit que par la porte du service de variantes
+            retenue = CalepinageVariante.objects.create(company=self.company, calepinage=sain, nom='B',
+                                                        roof_layout=perime, retenue=True)
         CalepinageVariante.objects.create(company=self.company, calepinage=sain, nom='C', roof_layout=perime)
         sortie = io.StringIO()
         servi = (lambda calepinage, variante=None: resultat_calepinage(calepinage, materiel=MATERIEL))
