@@ -89,11 +89,14 @@ function OptimumDuMois({ resultat, mois, onAppliquer }) {
      repose et lesquelles manquent (`manque.cases` servi), jamais une conclusion muette sur sa base. */
   const manquantes = Array.isArray(resultat.manque?.cases) ? resultat.manque.cases : []
   const faites = Array.isArray(resultat.grille) ? resultat.grille.length : 0
+  /* Lot 69 (point 4a) — un écart qui s'affiche nul (arrondi au kWh) n'a pas de signe : « 0 kWh », jamais « + 0 kWh ». */
+  const arrondi = Math.round(Math.abs(ecart))
+  const signe = arrondi === 0 ? '' : `${ecart >= 0 ? '+' : '−'} `
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="text-sm" data-testid="acal813-mois">
         {poseDite(duMois)} pour {nom}, {poseDite(annee)} pour l’année
-        {Number.isFinite(ecart) ? ` : ${ecart >= 0 ? '+' : '−'} ${formatNumber(Math.abs(ecart), { decimals: 0 })} kWh en ${nom}` : ''}
+        {Number.isFinite(ecart) ? ` : ${signe}${formatNumber(Math.abs(ecart), { decimals: 0 })} kWh en ${nom}` : ''}
         {manquantes.length > 0
           ? ` — sur ${faites} cases calculées sur ${faites + manquantes.length} ; non calculée${manquantes.length > 1 ? 's' : ''} : ${manquantes.map(caseDite).join(', ')}`
           : ''}

@@ -19,7 +19,7 @@ import { $ } from './dom';
 import { ecrireSurfaceDuToit } from '../roofToolShared'; // lot 22 — la surface refusée n'est jamais écrite au formulaire
 import { type Ctx } from './context';
 import { champsFormeObstacle, type AreaRecord, type CardData, type LeadPayload, type TiltMode, type OrientMode, type AzimuthMode, type MarginMode } from './types';
-import { type LngLat, geodesicAreaM2 } from '../../lib/roof';
+import { type LngLat, geodesicAreaM2, surfaceToitRefusee } from '../../lib/roof';
 import { type Obstacle } from '../../lib/obstacles';
 import { BILL_RANGES } from '../../lib/billRange';
 import { PANEL2_WATT } from '../../lib/estimatorBrainV2';
@@ -334,6 +334,22 @@ export function serializeSolarAccess(
   const bandes = Array.isArray(raw.bandes) && raw.bandes.length === panelCount
     ? raw.bandes.map((b) => (Array.isArray(b) && b.length >= 2 && b.every((v) => typeof v === 'number' && v >= 0 && v <= 1) ? b : null)) : null;
   return { values, method: { ...raw.method }, assumptions, computedAt, ...(bandes?.some(Boolean) ? { bandes } : {}) };
+}
+
+/** Lot 69 (ombrage-perime) — une géométrie réémise VERBATIM (pan non actif, pan actif pas re-pavé, ACAL28) ne garde sa
+ *  table d'accès que si elle compte une valeur par panneau POSÉ (`panels`) : une table d'une autre pose (12 panneaux,
+ *  2 valeurs) n'est jamais réécrite, le pan part sans table (« ombrage à calculer », dit par le serveur). Des bandes
+ *  décalées tombent seules. Le document ne porte aucune signature de pose : à longueur égale, rien ne se voit ici. */
+function garderAccesAligne(g: SerializedZoneGeometry): void {
+  const acces = g.solarAccess as { values?: unknown; bandes?: unknown } | undefined;
+  // Sans `panels` (document ancien), la table est gardée telle quelle — la même règle que le serveur.
+  if (!acces || !Array.isArray(g.panels)) return;
+  const n = g.panels.length;
+  if (!Array.isArray(acces.values) || acces.values.length !== n) {
+    delete g.solarAccess;
+    return;
+  }
+  if (Array.isArray(acces.bandes) && acces.bandes.length !== n) delete acces.bandes;
 }
 
 /** CAL248 — relit l'accès solaire d'une géométrie de zone sérialisée. Absent, mal formé
@@ -934,6 +950,15 @@ function wattDuDocument(ctx: Ctx, meta?: SerializeMeta): number {
   return PANEL2_WATT;
 }
 
+/** Lot 69 (reprise, C2) — la matrice 12×24 que le document écrit : celle du document (`matriceDocument`), sauf si le pan qui
+ *  l'a écrite n'existe plus — jamais une matrice périmée : la matrice vivante (`shadeFactors`) la remplace alors. */
+function matriceAEcrire(ctx: Ctx): number[][] | null | undefined {
+  if (ctx.matriceDocument === undefined) return ctx.shadeFactors;
+  const auteur = ctx.matriceDocumentAuteur?.pan;
+  if (auteur && !ctx.areas.some((a) => a.id === auteur)) return ctx.shadeFactors;
+  return ctx.matriceDocument;
+}
+
 export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: SerializeMeta): SerializedLayout {
   // ACAL64 — deux pans de même identifiant : refus nommé, jamais un document émis (le second
   // pan écraserait le premier côté serveur, et le compte publié serait faux).
@@ -990,6 +1015,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     // active sortait une géométrie, et un « Enregistrer » sans geste perdait les autres pans.
     if (!isActive && a.geometrieEnregistree) {
       zone.geometry = JSON.parse(JSON.stringify(a.geometrieEnregistree)) as SerializedZoneGeometry;
+      garderAccesAligne(zone.geometry); // lot 69 — jamais la table d'une autre pose
       const sources = { signatureOmbrage: meta?.signatureOmbrageParZone?.[a.id] ?? meta?.signatureOmbrage }; // lot 65 — celles de CE pan
       garderTableRelue(zone.geometry, sources.signatureOmbrage); // ACAL459 — gardée seulement si les sources n'ont pas bougé
       garderVueCielRelue(zone.geometry, sources); // ACAL460
@@ -1089,6 +1115,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
       // ACAL28 — pan actif pas (encore) re-pavé (aucun plan calculé), ou pose masquée par l'étape Toit (grille pleine,
       // 0 dessiné, ACAL1945) : sa géométrie enregistrée, jamais rien. Une grille calculée VIDE n'arrive plus ici (R74-D2).
       zone.geometry = JSON.parse(JSON.stringify(a.geometrieEnregistree)) as SerializedZoneGeometry;
+      garderAccesAligne(zone.geometry); // lot 69 — idem pan non actif
       garderTableRelue(zone.geometry, meta?.signatureOmbrage); // ACAL459 — idem : seulement si les sources n'ont pas bougé
       garderVueCielRelue(zone.geometry, meta); // ACAL460
     }
@@ -1119,9 +1146,13 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     const fusion = fusionnerAretesSaisies(ctx.areas[i]?.edges, z.edges); // lot 21 (b) — les retraits de la séance, tels quels
     if (fusion) z.edges = fusion;
   });
+  // ACAL2167 (b) — un tracé REFUSÉ (plus de 10 hectares, `surfaceToitRefusee` : la borne unique `SURFACE_TOIT_MAX_M2`, même
+  // décision que l'écran et que `bornes_saisie.py::_pan_trop_grand`) n'entre pas dans le document enregistré ; son motif reste
+  // montré à l'écran (panStats, statut du pan). Jugé sur l'aire projetée des sommets, comme le serveur.
+  const refuse = zones.map((z) => z.vertices.length >= 3 && surfaceToitRefusee(geodesicAreaM2(z.vertices)));
   const activeVerts = ctx.vertices.length >= 1 ? ctx.vertices : ctx.areas.find((a) => a.id === ctx.activeAreaId)?.vertices ?? [];
   const outline: Array<[number, number]> =
-    activeVerts.length >= 3 && !traceOuvert ? activeVerts.map(([lng, lat]) => [lat, lng] as [number, number]) : [];
+    activeVerts.length >= 3 && !traceOuvert && !refuse[ctx.areas.findIndex((a) => a.id === ctx.activeAreaId)] ? activeVerts.map(([lng, lat]) => [lat, lng] as [number, number]) : [];
   // PV13 — RÉSULTAT GLOBAL, cohérent avec ce qui vient d'être exporté : panneaux et kWc
   // sont la SOMME des `zone.geometry` émises ci-dessus (si le JSON dit 42 panneaux, le
   // résultat dit 42) ; la production est la somme des résultats de zone DÉJÀ calculés à
@@ -1130,8 +1161,8 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // l'appelant fournit le chiffre affiché, sinon `null`.
   let panelsTotal = 0;
   let kwcTotal = 0;
-  for (const z of zones) {
-    if (!z.geometry) continue;
+  for (const [i, z] of zones.entries()) {
+    if (refuse[i] || !z.geometry) continue;
     panelsTotal += z.geometry.count;
     kwcTotal += z.geometry.kwc;
   }
@@ -1141,7 +1172,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // SA production (`zones[i].result`) et le total en est la somme.
   ctx.areas.forEach((a, i) => {
     const kwh = a.result ? a.result.annualKwh : a.annualKwhEnregistre;
-    if (typeof kwh !== 'number' || !Number.isFinite(kwh)) return;
+    if (refuse[i] || typeof kwh !== 'number' || !Number.isFinite(kwh)) return;
     annualKwhTotal += kwh;
     zones[i].result = { annualKwh: kwh };
   });
@@ -1153,8 +1184,8 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     pin: epingleDuSite(centroidOf(activeVerts), ctx.documentRelu, centroidOf(ctx.areas.find((a) => a.vertices.length >= 3)?.vertices ?? [])),
     outline,
     billKwh: Number.isFinite(billKwh as number) ? billKwh : null,
-    zones: sansZoneVideSurUnePose(zones, ctx.surfacesPose), // Lot 67 — la « Zone 1 » vide par défaut jamais écrite sur une pose
-    activeAreaId: ctx.activeAreaId,
+    zones: sansZoneVideSurUnePose(zones.filter((_, i) => !refuse[i]), ctx.surfacesPose), // Lot 67 — la « Zone 1 » vide par défaut jamais écrite sur une pose
+    activeAreaId: refuse[ctx.areas.findIndex((a) => a.id === ctx.activeAreaId)] ? zones.find((_, i) => !refuse[i])?.id ?? ctx.activeAreaId : ctx.activeAreaId,
     // — ajouts v2 (aucun champ v1 déplacé ni modifié) —
     result: { panels: panelsTotal, kwc: kwcTotal, annualKwh: annualKwhTotal, savings },
     // ACAL31 — sans valeur fournie par l'appelant, l'atelier réémet celle du document RELU
@@ -1166,7 +1197,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     devisId: meta && 'devisId' in meta ? meta.devisId ?? null : ((relu?.devisId as string | number | null | undefined) ?? null),
     // PV71 — les ombres tracées voyagent avec le design (sinon la production remonte
     // artificiellement au ré-import).
-    shading12x24: serializeShading(ctx.shadeFactors),
+    shading12x24: serializeShading(matriceAEcrire(ctx)), // Lot 69 — la matrice du DOCUMENT, jamais celle du pan regardé
     // ACAL27 — les ombres tracées voyagent avec la matrice qu'elles produisent : relues par
     // `appliquerHydratationAuCtx`, elles redonnent la MÊME matrice au recalcul.
     ...serializeShadeObstructions(ctx.shadeObstructions, ctx.shadeObstructionsNonLues),
@@ -1524,16 +1555,48 @@ export function geometrieZoneActive(ctx: Ctx, meta?: SerializeMeta): SerializedZ
   return zone?.geometry ? (JSON.parse(JSON.stringify(zone.geometry)) as SerializedZoneGeometry) : null;
 }
 
+/** Lot 69 (reprise) — l'empreinte de la POSE vivante du pan actif : sa géométrie telle que l'enregistrement l'écrirait,
+ *  sans ce qui vient d'ailleurs que les panneaux (accès solaire, table d'ombrage, fournis par l'ombrage). Deux empreintes
+ *  égales = mêmes panneaux, même sens, même famille, même module, mêmes centres. null sans pose. */
+export function empreintePoseVivante(geo: SerializedZoneGeometry | null | undefined): string | null {
+  if (!geo) return null;
+  const { solarAccess: _sa, shadeTable: _st, ...pose } = geo;
+  void _sa; void _st;
+  return JSON.stringify(pose);
+}
+
+/** Lot 69 (reprise) — la pose vivante est-elle ENCORE EXACTEMENT celle rejouée depuis le document ? Vrai seulement si le
+ *  marqueur posé à la fin du rejeu est toujours là (aucun chemin de re-pavage passé) ET égal à l'empreinte d'aujourd'hui. */
+export function poseVivanteIntacte(ctx: Pick<Ctx, 'poseRejouee'>, geo: SerializedZoneGeometry | null | undefined): boolean {
+  return ctx.poseRejouee != null && ctx.poseRejouee === empreintePoseVivante(geo);
+}
+
 /** ACAL1916 — « Voir » un pan : vrai quand le pan actif est EXACTEMENT ce que le document porte déjà (forme, réglages,
  *  nombre, pose), donc quitter ce pan n'a rien à réécrire. Faux dès qu'une valeur diffère ou qu'aucune pose n'est enregistrée. */
 export function selectionSansChangement(
   a: Pick<AreaRecord, 'vertices' | 'obstacles' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'facingManual' | 'neededPanels' | 'neededAuto' | 'geometrieEnregistree'>,
   vif: Pick<AreaRecord, 'vertices' | 'obstacles' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'facingManual' | 'neededPanels' | 'neededAuto'>,
   geo: SerializedZoneGeometry | null,
+  poseIntacte?: boolean,
 ): boolean {
   if (!a.geometrieEnregistree || !geo) return false;
+  if (poseIntacte === true) {
+    // Lot 69 (reprise) — la pose vivante est ENCORE EXACTEMENT celle rejouée depuis le document (empreinte prise à la fin du
+    // rejeu, égale à celle d'aujourd'hui, aucun chemin de re-pavage passé entre-temps) : « Voir » ne la compare plus à la pose
+    // re-dérivée (ses numéros, ses centres peuvent différer du document sans que rien n'ait changé) mais à ses ENTRÉES.
+    // Dans le doute l'appelant passe faux : la comparaison complète ci-dessous, et la pose est capturée telle qu'elle est.
+    const auto = a.neededAuto === true && vif.neededAuto === true;
+    const entrees: ReadonlyArray<keyof typeof vif> = ['vertices', 'obstacles', 'roofType', 'pitchDeg', 'facingAzimuthDeg', 'facingManual', 'neededAuto', ...(auto ? [] : ['neededPanels' as const])];
+    const saved = a.geometrieEnregistree;
+    return entrees.every((k) => memeJson(a[k] ?? null, vif[k] ?? null))
+      && (['azimuthDeg', 'tiltDeg', 'mode'] as const).every((k) => memeJson(saved[k] ?? null, geo[k] ?? null))
+      && (typeof saved.moduleId !== 'string' || saved.moduleId === geo.moduleId); // un modèle CHOISI depuis l'enregistrement est un changement d'entrée
+  }
   const cles = ['vertices', 'obstacles', 'roofType', 'pitchDeg', 'facingAzimuthDeg', 'facingManual', 'neededPanels', 'neededAuto'] as const;
-  return cles.every((k) => memeJson(a[k] ?? null, vif[k] ?? null)) && (['count', 'panels', 'azimuthDeg', 'tiltDeg'] as const).every((k) => memeJson(a.geometrieEnregistree?.[k] ?? null, geo[k] ?? null)); // la pose ; tables d'ombrage / accès solaire relus restent ceux du document
+  // Lot 69 (reprise) — hors pose intacte, TOUTE la pose compte (famille, sens, mode, module, origine… pas seulement nombre,
+  // centres et angles) : une famille changée à centres égaux était sinon gardée à l'ancienne. Tables d'ombrage / accès solaire
+  // relus restent ceux du document (hors empreinte).
+  return cles.every((k) => memeJson(a[k] ?? null, vif[k] ?? null)) && empreintePoseVivante(a.geometrieEnregistree) === empreintePoseVivante(geo);
 }
 
 // ═══════════ PV19 — HYDRATATION DEPUIS UN DEVIS ═══════════

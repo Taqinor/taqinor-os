@@ -150,6 +150,25 @@ class InventaireSurResultatServiTest(SansBase, SimpleTestCase):
                 [m['champ'] for m in carte['manque']],
                 ['roof_layout.zones[].geometry.solarAccess.values'])
 
+    def test_lot69_table_perimee_ne_rend_pas_le_rapport_ombrage_disponible(self):
+        # Une table d'accès calculée pour une autre pose (2 valeurs, 12
+        # panneaux posés) n'est pas lue : la carte dit de recalculer.
+        layout = copy.deepcopy(LAYOUT_SIMULABLE)
+        geometrie = layout['zones'][0]['geometry']
+        geometrie.update(solarAccess={'values': [0.9, 0.8]},
+                         panels=[{'u': i, 'v': 0} for i in range(12)])
+        layout['shading12x24'] = [[1.0] * 24 for _ in range(12)]
+        pivot = PivotSansBase(layout, resultat=dict(_SIMULATION_DEPOSEE, entree_electrique={}))
+        carte = _par_code(pivot)['rapport_ombrage']
+        self.assertFalse(carte['disponible'])
+        self.assertIn('Ombrage à recalculer', carte['motif_indisponible'])
+        pan = layout['zones'][0].get('label') or layout['zones'][0]['id']
+        self.assertIn('« %s »' % pan, carte['motif_indisponible'])
+        # La même table à la longueur de la pose rend la carte disponible.
+        geometrie['solarAccess'] = {'values': [0.9] * 12}
+        pivot = PivotSansBase(layout, resultat=dict(_SIMULATION_DEPOSEE, entree_electrique={}))
+        self.assertTrue(_par_code(pivot)['rapport_ombrage']['disponible'])
+
     def test_rapport_etude_indisponible_quand_la_simulation_est_perimee(self):
         # ACAL1702 - cas 1952 : la conception a bougé depuis la simulation ;
         # le servi publie ``production: null`` et le PDF dirait « Production

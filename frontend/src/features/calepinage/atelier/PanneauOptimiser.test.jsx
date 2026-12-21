@@ -385,6 +385,20 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(appliquerSection).toHaveBeenCalledWith('choixConception', { tilt: mois.inclinaison_deg, epingles: ['tilt'] })
   })
 
+  /* Lot 69 (point 4a) — un écart nul, ou qui s'arrondit à zéro, s'écrit « 0 kWh » sans signe. Mutant : signe toujours
+     écrit ⇒ « + 0 kWh » ou « − 0 kWh » ⇒ échec. */
+  it.each([0, 0.4, -0.3])('Lot 69 — écart du mois de %s kWh : « 0 kWh en juillet », sans signe', async (ecart) => {
+    const res = resultat()
+    const mois = { ...res.optimum_mois, inclinaison_deg: res.optimum.inclinaison_deg + 10 }
+    servir({ ...res, optimum_mois: mois, ecart_mois_kwh: ecart })
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '7' } })
+    fireEvent.click(await lancerPret())
+    const phrase = await screen.findByTestId('acal813-mois')
+    expect(phrase.textContent).toMatch(/l’année : 0 kWh en juillet$/)
+    expect(phrase.textContent).not.toMatch(/[+−] 0 kWh/)
+  })
+
   /* Lot 66 (point 3) — la grille balaie aussi l'azimut : la phrase du mois dit l'inclinaison ET l'azimut de chaque
      optimum (rose des vents + degrés servis). Mutant : l'azimut retiré de la phrase ⇒ échec. */
   it('Lot 66 — azimut balayé : « 15° orienté sud-est (150°) pour juillet, 20° orienté sud (180°) pour l’année »', async () => {

@@ -750,20 +750,11 @@ describe('pro-11 — W78 : cohérence vue/totaux multi-zones (zone comptée touj
 });
 
 describe('pro-11 — W79 : la disposition personnalisée survit à une édition d\'obstacle/axe', () => {
-  const script = read('../src/scripts/roof-tool-pro11.ts');
   const editor = read('../src/scripts/roofPro11/layoutEditor.ts');
 
-  it('recalc() CAPTURE les centres posés AVANT le re-pavage, puis RE-ENTRE la disposition', () => {
-    const fn = script.slice(script.indexOf('function recalc()'), script.indexOf('function recalc()') + 1100);
-    // capture conditionnée au mode disposition (ACAL2032 : ou au placement libre), AVANT recompute/pitchedRecompute,
-    // avec l'origine du pavage d'avant (le placement libre reste au même endroit du toit).
-    expect(fn).toContain('const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin');
-    // re-entrée APRÈS le re-pavage (re-snap sur la nouvelle lattice).
-    expect(fn).toContain('if (prevCenters) reenterCustomLayout(prevCenters, origineAvant)');
-    // l'ordre : la CAPTURE des centres précède le re-pavage, qui précède la RE-ENTRÉE.
-    expect(fn.indexOf('const prevCenters =')).toBeLessThan(fn.indexOf('else recompute();'));
-    expect(fn.indexOf('else recompute();')).toBeLessThan(fn.indexOf('if (prevCenters) reenterCustomLayout(prevCenters'));
-  });
+  // La capture des centres AVANT le re-pavage puis la re-entrée APRÈS vivent dans `recalc()` du script d'entrée
+  // (roof-tool-pro11.ts), qui n'est pas importable hors de la page : l'ordre capture -> re-pavage -> re-entrée est
+  // observé sur l'éditeur réel dans optimizer.test.ts (ACAL2032, `recalculer`) et layoutEditor.test.ts (re-snap).
 
   // ACAL2032 — exécuté sur l'éditeur réel (plus lu dans le source) : no-op hors disposition, re-snap (pas wipe), re-rendu.
   it('reenterCustomLayout re-snappe en masse (re-snap, pas wipe) et re-rend tout', async () => {

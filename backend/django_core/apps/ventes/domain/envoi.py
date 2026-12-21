@@ -323,6 +323,42 @@ def exiger_contact_permis(devis):
     if getattr(lead, 'perdu', False) or getattr(lead, 'is_archived', False):
         raise ConflitEtat(MOTIF_LEAD_PERDU_ARCHIVE)
     exiger_lignes_prix(devis)
+    exiger_ombrage_a_jour(devis)
+
+
+#: Lot 69 (ombrage-envoi) — code du refus d'envoi d'un brouillon dont la
+#: conception porte une table d'ombre calculée pour une autre pose.
+CODE_OMBRAGE_A_RECALCULER = 'ombrage_a_recalculer'
+
+
+def exiger_ombrage_a_jour(devis):
+    """Lot 69 (ombrage-envoi) — un BROUILLON dont la conception (calepinage
+    lié ou variante qui le porte) a un pan à table d'ombre périmée ne part au
+    client par aucun geste : sa production servie ignore l'ombre par panneau,
+    un chiffre trop haut serait gelé à l'envoi. 409 qui nomme le calepinage,
+    les pans et le geste (la phrase du contrôle « Ombrage proche chiffré »).
+    Appelée par :func:`exiger_contact_permis`, comme :func:`exiger_lignes_prix`
+    et sans passe-outre comme elle : ce n'est pas un gel par statut. Un devis
+    déjà envoyé (ou au-delà) n'est jamais touché : sa base est gelée."""
+    from apps.ventes.models import Devis
+    if devis.statut != Devis.Statut.BROUILLON:
+        return
+    from apps.calepinage.selectors import (
+        calepinage_du_devis, cause_ombrage_perime, pans_a_ombrage_perime_du_devis,
+    )
+    pans = [pan for pan, _valeurs, _panneaux in pans_a_ombrage_perime_du_devis(devis)]
+    if not pans:
+        return
+    from core.conflit_etat import ConflitEtat
+    calepinage = calepinage_du_devis(devis.pk, devis.company)
+    cause = cause_ombrage_perime(pans)
+    raise ConflitEtat({
+        'detail': (f"Envoi refusé : dans le calepinage « {calepinage} », "
+                   f"{cause[:1].lower()}{cause[1:]}."),
+        'code': CODE_OMBRAGE_A_RECALCULER,
+        'pans': pans,
+        'calepinage': str(calepinage.pk) if calepinage is not None else None,
+    })
 
 
 #: T4-U3-007 — code du refus d'envoi d'un brouillon portant une ligne à 0.
