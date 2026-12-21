@@ -82,7 +82,7 @@ class GabaritRefuseTest(SimpleTestCase):
         self.assertIn('pieces_attendues', erreurs)
         message = erreurs['pieces_attendues'][0]
         self.assertIn('plan_masse', message)
-        self.assertIn('SOURCE', message)
+        self.assertIn('doit porter sa source', message)
         self.assertIn('de mémoire', message)
 
     def test_piece_sans_intitule_refusee(self):

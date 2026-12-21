@@ -337,7 +337,8 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
 
 def _sans_doublon(lignes):
     """Lot 69 — « Ce qui manque encore » ne sert jamais deux lignes identiques (même code, même étape, même cible, même
-    phrase, une fois la phrase rendue lisible) : la première garde sa place, ``nombre`` additionne les lignes fondues."""
+    phrase, une fois la phrase rendue lisible) : la première garde sa place, ``nombre`` additionne les
+    lignes fondues."""
     vues, uniques = {}, []
     for ligne in lignes:
         cle = (ligne.get('code'), ligne.get('etape'), ligne.get('message'),

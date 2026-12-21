@@ -124,7 +124,7 @@ class CritereNommeTest(unittest.TestCase):
         resultat = capacites_candidates(
             CONSO, PROD, motivation='pointe',
             capacites_kwh=[7.5], seuil_effacement_kw=0.5, **COMMUNS)
-        self.assertIn('seuil SAISI de 0,5 kW', resultat['critere'])
+        self.assertIn('seuil saisi de 0,5 kW', resultat['critere'])
         self.assertNotIn('0.5', resultat['critere'])
         self.assertEqual(resultat['candidates'][0]['libelle'], '7,5 kWh')
 
