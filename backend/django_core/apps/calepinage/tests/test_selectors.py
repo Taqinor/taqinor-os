@@ -156,6 +156,34 @@ class AucuneEcritureTest(BaseLecture):
         self.assertEqual(avant, apres)
 
 
+class OmbragePerimeDuDevisTest(SimpleTestCase):
+    """Lot 69 (ombrage-envoi) — ``pans_a_ombrage_perime_du_devis`` : les pans
+    de LA conception du devis dont la table d'ombre est d'une autre pose ;
+    ``[]`` sans conception. Sans base : la conception est un double."""
+
+    TOIT = {'zones': [
+        {'id': 'z1', 'label': 'Pan sud', 'geometry': {
+            'panels': [{'u': i, 'v': 0} for i in range(12)],
+            'solarAccess': {'values': [0.9, 0.8]}}},
+        {'id': 'z2', 'label': 'Pan est', 'geometry': {
+            'panels': [{'u': 0, 'v': 0}], 'solarAccess': {'values': [0.7]}}}]}
+
+    def test_pans_de_la_conception_du_devis_et_rien_sans_conception(self):
+        from unittest import mock
+
+        devis = SimpleNamespace(pk=5, company=SimpleNamespace(pk=1))
+        with mock.patch.object(selectors, 'conception_du_devis',
+                               return_value={'roof_layout': self.TOIT}) as lue:
+            self.assertEqual(selectors.pans_a_ombrage_perime_du_devis(devis),
+                             [('Pan sud', 2, 12)])
+        lue.assert_called_once_with(5, devis.company)
+        with mock.patch.object(selectors, 'conception_du_devis', return_value=None):
+            self.assertEqual(selectors.pans_a_ombrage_perime_du_devis(devis), [])
+        phrase = selectors.cause_ombrage_perime(['Pan sud'])
+        self.assertIn('« Pan sud »', phrase)
+        self.assertIn("relancez le calcul d'ombrage", phrase)
+
+
 class PuissanceEtModulesTest(BaseLecture):
     """ACAL275 — kWc et modules lus dans le résultat SERVI, sur un calepinage
     simulé par les VRAIS écrivains (``calepinage_simule_reel``), deux sociétés."""

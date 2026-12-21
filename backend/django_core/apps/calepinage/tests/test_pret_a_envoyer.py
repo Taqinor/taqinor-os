@@ -783,16 +783,18 @@ class ControlesDuResultatTest(SimpleTestCase):
     """ACAL859 — écart PVGIS, ombrage, pièces : aucun seuil codé."""
 
     def _controles(self, *, validation=None, cascade=None, dossiers=(),
-                   consommation=None):
+                   consommation=None, roof_layout=None):
         from apps.calepinage.services.pret_a_envoyer import (
             controles_du_resultat,
         )
 
         resultat = {'validation': validation, 'cascade': cascade,
                     'consommation': consommation}
+        calepinage = _Calepinage()
+        calepinage.roof_layout = roof_layout
         with mock.patch(SERVI, return_value=resultat), \
                 mock.patch(DOSSIERS, return_value={'dossiers': list(dossiers)}):
-            controles = controles_du_resultat(_Calepinage())
+            controles = controles_du_resultat(calepinage)
         _forme_du_contrat(self, controles)
         return {c['code']: c for c in controles}
 
@@ -847,6 +849,66 @@ class ControlesDuResultatTest(SimpleTestCase):
             cascade=calcule)['ombrage_chiffre']['etat'], 'ok')
         self.assertEqual(self._controles()['ombrage_chiffre']['etat'], 'info')
         self.assertEqual(self._controles()['hypotheses_conso']['etat'], 'info')
+
+    # Lot 69 (arrêt) — une table d'accès calculée pour une autre pose n'est
+    # pas comptée par la simulation : le devis ne part pas sans le dire.
+    @staticmethod
+    def _pan(nom, valeurs, panneaux):
+        geometrie = {'solarAccess': {'values': [1.0] * valeurs}}
+        if panneaux is not None:
+            geometrie['panels'] = [{'id': i} for i in range(panneaux)]
+        return {'id': nom.lower(), 'label': nom, 'geometry': geometrie}
+
+    CALCULE = {'etapes': [{'etape': 'ombrage_proche', 'motif_omission': '',
+                           'perte_pct': OMBRAGE_ESSAI_PCT}]}
+
+    def test_lot69_table_perimee_bloque_et_nomme_le_pan(self):
+        layout = {'zones': [self._pan('Sud', 4, 4), self._pan('Est', 2, 12)]}
+        ombrage = self._controles(cascade=self.CALCULE,
+                                  roof_layout=layout)['ombrage_chiffre']
+        # Même une cascade « calculée » ne couvre pas une table périmée.
+        self.assertEqual(ombrage['etat'], 'bloquant')
+        self.assertEqual(ombrage['valeur_texte'], 'À recalculer')
+        self.assertEqual(ombrage['cause'], (
+            "L'ombrage du pan « Est » date d'avant un changement de panneaux : "
+            "rouvrez le toit et relancez le calcul d'ombrage avant d'envoyer"))
+        self.assertEqual(ombrage['cible']['etape'], 'panneaux')
+        self.assertTrue(ombrage['geste'])
+
+    def test_lot69_plusieurs_pans_perimes_tous_nommes(self):
+        layout = {'zones': [self._pan('Sud', 3, 4), self._pan('Est', 2, 12)]}
+        cause = self._controles(roof_layout=layout)['ombrage_chiffre']['cause']
+        self.assertTrue(cause.startswith(
+            "L'ombrage des pans « Sud », « Est » date d'avant"))
+
+    def test_lot69_table_a_jour_aucun_controle_nouveau(self):
+        # Mutant : comparer à une longueur fixe, ou lire un document sans
+        # ``panels`` comme périmé, bloquerait ici.
+        a_jour = {'zones': [self._pan('Sud', 4, 4), self._pan('Est', 3, None)]}
+        avec = self._controles(cascade=self.CALCULE, roof_layout=a_jour)
+        sans = self._controles(cascade=self.CALCULE)
+        self.assertEqual(avec, sans)
+        self.assertEqual(avec['ombrage_chiffre']['etat'], 'ok')
+
+    def test_lot69_obstacles_sans_table_ni_matrice_a_regler(self):
+        # Cas limite : un pan qui porte des obstacles et aucune table d'accès.
+        # Sans matrice d'ombrage, l'étape réelle s'omet et le contrôle dit
+        # « à régler » — jamais « calculé ».
+        from apps.calepinage.services.chaine_pertes import appliquer_chaine
+
+        layout = {'zones': [{'id': 'sud', 'label': 'Sud', 'geometry': {},
+                             'obstacles': [{'type': 'cheminee',
+                                            'heightM': 1.2}]}]}
+        serie = {'pas_minutes': 60, 'colonne_energie': 'p_w', 'points': [
+            {'annee': 2020, 'mois': 6, 'jour': 21, 'heure': 12,
+             'gb_i_w_m2': 800.0, 'gd_i_w_m2': 150.0, 'gr_i_w_m2': 50.0,
+             'gi_w_m2': 1000.0, 'p_w': 4000.0}]}
+        _, cascade = appliquer_chaine(serie, {'ombrage': {'layout': layout}})
+        ombrage = self._controles(cascade=cascade,
+                                  roof_layout=layout)['ombrage_chiffre']
+        self.assertEqual(ombrage['etat'], 'a_regler')
+        self.assertEqual(ombrage['valeur_texte'], 'Omis')
+        self.assertTrue(ombrage['cause'])
 
 
 #: Un pan carré d'environ 9 m × 11 m (sommets [lng, lat]).

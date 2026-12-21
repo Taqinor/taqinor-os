@@ -21,7 +21,7 @@ class Command(BaseCommand):
                             help='société du devis (obligatoire si la référence est ambiguë)')
 
     def handle(self, *args, **options):
-        from apps.ventes.domain.ecretage_onduleur import calculer_et_ranger
+        from apps.ventes.domain.ecretage_onduleur import calculer_et_ranger, est_brouillon
         from apps.ventes.models import Devis
 
         qs = Devis.objects.filter(reference=options['reference'])
@@ -32,6 +32,11 @@ class Command(BaseCommand):
             raise CommandError('%d devis pour « %s » : précisez --company.'
                                % (len(devis), options['reference']) if devis
                                else 'Devis « %s » introuvable.' % options['reference'])
+        if not est_brouillon(devis[0]):
+            # Lot 69 (ecretage-fige) : un devis engagé garde le bloc que le client a reçu.
+            self.stdout.write('Devis « %s » (%s) hors brouillon : bloc figé, rien rangé.'
+                              % (devis[0].reference, devis[0].statut))
+            return
         bloc = calculer_et_ranger(devis[0])
         if bloc is None:
             self.stdout.write('Aucun calepinage simulé lié : rien rangé.')

@@ -67,7 +67,7 @@ await rejeu('lotP1-entete-apres-enregistrer-neuf', { taille: 'bureau' }, async (
     await page.waitForTimeout(3_000)
     const e = await etat()
     const corps = await textePage(page)
-    const autre = extrait(corps, /Brouillon d.un autre poste/, 140)
+    const autre = extrait(corps, /Brouillon non enregistré du/, 140)
     const t = `en-tête : « ${e.entete} » ; bandeau : ${e.bandeau ? `« ${e.bandeau} »` : 'aucun'} ; texte « Brouillon d'un autre poste » : ${autre ? `« ${autre} »` : 'absent'}`
     if (e.entete === null && !autre) return { verdict: 'NON_PROUVE', texte_lu: t, note: 'en-tête non lu' }
     return { verdict: autre || e.bandeau || /Modifications non enregistrées/.test(e.entete || '') ? 'FAIL' : 'PASS', texte_lu: t, note: autre ? 'défaut REPRODUIT à la réouverture' : undefined }

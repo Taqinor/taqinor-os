@@ -42,14 +42,18 @@ L'affectation (CAL125, ``services/chaines.affectation``) repère ses modules
 du pan — le MÊME ordre que ``panels`` et donc que ``solarAccess.values``.
 C'est ce rang qui sert d'index ; quand le document porte moins de valeurs que
 le pan n'a de modules, les modules au-delà sont publiés SANS accès (et
-l'avertissement le dit), jamais complétés.
+l'avertissement le dit), jamais complétés. Lot 69 — quand le pan porte ses
+panneaux posés (``panels``) et que la table n'en a pas autant de valeurs, la
+table est PÉRIMÉE (calculée pour une autre pose) : elle n'est pas lue du tout
+(``pans_a_acces_perime``, ``MOTIF_ACCES_PERIME``).
 """
 from __future__ import annotations
 from .valeurs import nombre as _nombre
 
-__all__ = ['MOTIF_SANS_ACCES', 'acces_des_modules', 'acces_par_bande',
-           'acces_par_module', 'modules_sous_seuil', 'motif_ombres_non_mesurees',
-           'ombrage_des_chaines']
+__all__ = ['MOTIF_ACCES_PERIME', 'MOTIF_SANS_ACCES', 'acces_des_modules',
+           'acces_par_bande', 'acces_par_module', 'modules_sous_seuil',
+           'motif_ombres_non_mesurees', 'motifs_acces_perime',
+           'ombrage_des_chaines', 'pans_a_acces_perime']
 
 MOTIF_SANS_ACCES = (
     "L'accès solaire de chaque panneau n'est pas calculé : lancez le calcul des ombres du toit, aucune "
@@ -96,12 +100,60 @@ def motif_ombres_non_mesurees(layout):
             'puis relancez la simulation.' % objets)
 
 
+MOTIF_ACCES_PERIME = (
+    "L'ombre sur chaque panneau du pan « {pan} » a été calculée pour une autre pose ({valeurs} valeurs pour "
+    "{panneaux} panneaux posés) : elle n'est pas comptée, la production est simulée sans ombre par panneau. "
+    "Ombrage à recalculer : ouvrez l’étape Panneaux et enregistrez.")
+
+
+def _valeurs_d_acces(geometrie):
+    """Lot 69 — ``(valeurs, perimee)`` de ``solarAccess`` d'une géométrie de pan.
+
+    Une table dont la longueur diffère des panneaux POSÉS (``panels``) a été
+    calculée pour une autre pose : PÉRIMÉE, elle n'est pas lue (``None``,
+    ``True``) — jamais une production sur une partie des panneaux. Sans
+    ``panels`` (document ancien), la table est lue telle quelle."""
+    acces = (geometrie.get('solarAccess')
+             if isinstance(geometrie, dict) else None)
+    valeurs = (acces.get('values') if isinstance(acces, dict) else None)
+    if not isinstance(valeurs, list):
+        return None, False
+    panneaux = geometrie.get('panels')
+    if isinstance(panneaux, list) and len(panneaux) != len(valeurs):
+        return None, True
+    return valeurs, False
+
+
+def pans_a_acces_perime(layout):
+    """Lot 69 — ``[(repère du pan, nb de valeurs, nb de panneaux)]`` des pans
+    dont la table d'accès ne correspond pas à la pose, dans l'ordre du
+    document ; repère = ``label``, sinon ``id``."""
+    zones = ((layout or {}).get('zones')
+             if isinstance(layout, dict) else None) or []
+    perimes = []
+    for zone in zones:
+        geometrie = zone.get('geometry') if isinstance(zone, dict) else None
+        if _valeurs_d_acces(geometrie)[1]:
+            perimes.append((str(zone.get('label') or zone.get('id') or ''),
+                            len(geometrie['solarAccess']['values']),
+                            len(geometrie['panels'])))
+    return perimes
+
+
+def motifs_acces_perime(layout):
+    """Lot 69 — la phrase (cause + geste) de chaque pan à table périmée."""
+    return [MOTIF_ACCES_PERIME.format(pan=pan, valeurs=valeurs, panneaux=panneaux)
+            for pan, valeurs, panneaux in pans_a_acces_perime(layout)]
+
+
 def acces_par_module(layout):
     """``{repère du pan: [accès solaire, …]}`` LU dans le document.
 
     Les deux repères du pan (son ``label`` et son ``id``) mènent à la même
     liste : l'affectation nomme ses modules avec l'un ou l'autre selon la
-    façon dont le pan a été étiqueté.
+    façon dont le pan a été étiqueté. Lot 69 — un pan à table PÉRIMÉE
+    (``pans_a_acces_perime``) n'y figure pas : sans accès, comme avant tout
+    calcul des ombres.
     """
     zones = ((layout or {}).get('zones')
              if isinstance(layout, dict) else None) or []
@@ -109,11 +161,8 @@ def acces_par_module(layout):
     for zone in zones:
         if not isinstance(zone, dict):
             continue
-        geometrie = zone.get('geometry')
-        acces = (geometrie.get('solarAccess')
-                 if isinstance(geometrie, dict) else None)
-        valeurs = (acces.get('values') if isinstance(acces, dict) else None)
-        if not isinstance(valeurs, list):
+        valeurs = _valeurs_d_acces(zone.get('geometry'))[0]
+        if valeurs is None:
             continue
         lues = [_nombre(valeur) for valeur in valeurs]
         for repere in (zone.get('label'), zone.get('id')):
@@ -158,7 +207,7 @@ def acces_par_bande(layout):
                  if isinstance(geometrie, dict) else None)
         if not isinstance(acces, dict) or acces.get('bandes') is None:
             continue
-        valeurs = acces.get('values')
+        valeurs = _valeurs_d_acces(geometrie)[0]
         lues = (_bandes_valides(acces['bandes'], valeurs)
                 if isinstance(valeurs, list) else None)
         for repere in (zone.get('label'), zone.get('id')):
@@ -180,10 +229,8 @@ def _acces_par_cle_de_module(layout):
         if not isinstance(zone, dict):
             continue
         geometrie = zone.get('geometry')
-        acces = (geometrie.get('solarAccess')
-                 if isinstance(geometrie, dict) else None)
-        valeurs = (acces.get('values') if isinstance(acces, dict) else None)
-        if not isinstance(valeurs, list):
+        valeurs = _valeurs_d_acces(geometrie)[0]
+        if valeurs is None:
             continue
         cle = cle_de_pan(zone, rang_zone)
         numeros = numeros_des_modules(geometrie)

@@ -1191,7 +1191,7 @@ describe('ACAL549 — causeDuPanVide', () => {
     expect(pack.best.count).toBe(0);
     const m = causeDuPanVide(mesurerPanVide(pack, pack.best, retraitApplique(undefined, 0.8), MODULE, null));
     expect(m.code).toBe('retrait_rive');
-    expect(m.message).toBe('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large');
+    expect(m.message).toBe('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large, et le panneau en demande au moins 1,30 m (son petit côté) ; sur cette largeur le retrait ne doit pas dépasser 0,09 m, ou il faut un panneau plus étroit');
     expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
   });
 
@@ -1807,6 +1807,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       direEcartALaPose(7, ctx as never, watt, fmt, true, ''); // pose = cible : rien à dire
       expect(document.getElementById('rp9-need-note')!.textContent).toBe('intact');
     });
+
   });
 
   // T4-X8-012 — après « Le plus de panneaux » (le plafond 400 de `clampNeeded`, « tout ce qui tient ») puis Enregistrer, l'Expert

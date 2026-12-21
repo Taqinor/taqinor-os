@@ -177,9 +177,11 @@ export const phraseTiennent = (placed: number, cible: CibleAtelier | null): stri
 /** R2-13/22/23 — « N posés / M cible » (atelier ERP) et, pour un devis LIÉ au compte connu, « · K au devis ». Site public : « au devis ».
  *  T4-X8-012 (une cible) — avec une cible SERVIE (`cible`), M est LA cible suivie de sa source (mots de la carte) et de l'écart :
  *  « 16 posés / 7 cible (Factures du lead) · 9 de plus que la cible ». Sans cible servie : M = le nombre à poser, comme avant. */
-export function texteSurDevis(placed: number, besoin: number, erp: boolean, devisLie: boolean, duDevis: number | null | undefined, qui = '', cible: CibleAtelier | null = null): string {
+export function texteSurDevis(placed: number, besoin: number, erp: boolean, devisLie: boolean, duDevis: number | null | undefined, qui = '', cible: CibleAtelier | null = null, saisi = false): string {
   if (!erp) return `${fmt(placed)} posés / ${fmt(besoin)} au devis`;
   // ACAL1665 — « le plus de panneaux » (le plafond 400) n'est pas une cible : dit en mots, jamais « / 400 cible ».
+  // Besoin 2 (lot 69) — un nombre TAPÉ (ou réglé par + / −) qui n'est pas la cible servie : la note suit le champ et dit son origine, puis rappelle la cible.
+  if (cible && saisi && besoin !== cible.panneaux && !estLePlus(besoin)) { const b = `${fmt(placed)} posés / ${fmt(besoin)} saisis à la main · cible ${fmt(cible.panneaux)} (${cible.origine})`; return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${b} · ${fmt(duDevis)} au devis${qui}` : b; }
   const base = cible ? `${fmt(placed)} posés / ${fmt(cible.panneaux)} cible (${cible.origine})${ecartALaCible(placed, cible.panneaux)}` : estLePlus(besoin) ? `${fmt(placed)} posés — le plus possible` : `${fmt(placed)} posés / ${fmt(besoin)} à poser`; // repli : le « Panneaux à poser » du pan, pas LA cible servie
   return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${base} · ${fmt(duDevis)} au devis${qui}` : base;
 }
@@ -409,4 +411,14 @@ export function peindreChampBesoin(el: HTMLInputElement, besoin: number, erp: bo
 export function noteLePlus(poses: number, facture: number | null, tient: number | null = null): string {
   const choix = tient != null && poses < tient ? `Le plus de panneaux possible : ${fmt(tient)} ; la pose dessinée : ${fmt(poses)} posés.` : `Vous avez choisi le plus de panneaux possible : ${fmt(poses)} posés.`;
   return `${choix}${facture ? ` Le besoin de la facture : ${fmt(facture)}.` : ''}`;
+}
+
+/** Lot 69 — le champ « Panneaux nécessaires » ne remplace jamais une saisie en silence : 0 (ou plus de 400) est dit en clair, sous le champ,
+ *  avec ce qui est admis et ce qui reste retenu. `null` : la saisie est admise. `retenu` = le besoin gardé (0 : aucun). */
+export function phraseBesoinRefuse(saisi: number, retenu: number): string | null {
+  if (!Number.isFinite(saisi) || (saisi >= 1 && saisi <= 400)) return null;
+  const reste = retenu > 0 ? `le besoin reste à ${retenu}` : 'aucun besoin n’est fixé pour l’instant'; // le BESOIN, jamais le nombre posé (le toit peut en tenir moins)
+  return saisi < 1
+    ? `Ce champ attend un nombre de panneaux entre 1 et 400 : « ${saisi} » n’est pas retenu, ${reste}.`
+    : `Ce champ attend un nombre de panneaux entre 1 et 400 : « ${saisi} » dépasse le maximum, ${retenu > 0 ? `le besoin est ramené à ${retenu}` : reste}.`;
 }

@@ -1691,13 +1691,13 @@ describe('runtime ACAL31 — l’exemple du contrat ressort identique des deux b
   });
 
   async function exempleDuContrat(): Promise<Record<string, unknown>> {
-    const { readFileSync } = await import('node:fs');
-    const { resolve } = await import('node:path');
-    // vitest tourne depuis apps/web : le contrat vit dans backend/ à la racine du dépôt.
-    const chemin = resolve(process.cwd(), '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json');
+    // ACAL2167 — l'exemple du contrat, pans à l'échelle d'un toit (le harnais partagé : sinon, des mètres lus comme des degrés, écartés).
+    const { exempleRoofLayoutV2 } = await import('../src/scripts/roofPro11/harnaisDocument');
     // ACAL1430 — le nom d'un pan est son RANG (« Zone 1 », « Zone 2 ») : le boot réaligne `zones[].label`
     // sur l'ordre des pans ; seul ce champ de l'exemple est aligné, toute autre clé reste comparée telle quelle.
-    return ((e: Record<string, unknown>) => ({ ...e, zones: (e.zones as Record<string, unknown>[]).map((z, i) => ('label' in z ? { ...z, label: `Zone ${i + 1}` } : z)) }))((JSON.parse(readFileSync(chemin, 'utf8')) as { exemple: Record<string, unknown> }).exemple);
+    const e = exempleRoofLayoutV2();
+    const zones = (e.zones as Record<string, unknown>[]).map((z, i) => ('label' in z ? { ...z, label: `Zone ${i + 1}` } : z));
+    return { ...e, zones };
   }
 
   /** Les CHEMINS qui diffèrent (la garde rougit en nommant la clé, jamais un « objet ≠ »). */

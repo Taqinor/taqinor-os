@@ -48,6 +48,11 @@ const ROLES = ['normal', 'responsable', 'admin']
    ni retiré ; son « plan de pose » de chantier ne passe pas par cette app. */
 const GARDE_LECTURE = { roles: ROLES, perm: 'calepinage_voir', permRepliPalier: true }
 
+/* La création exige `calepinage_gerer` côté serveur (PeutGererCalepinage) : un Technicien (`calepinage_voir` +
+   `calepinage_releve`) ne se voit plus proposer « Nouveau calepinage », et l'adresse tapée à la main mène à l'écran
+   « Accès refusé » (« Votre rôle ne permet pas d'accéder à cette page ») au lieu d'un formulaire qui échouera. */
+const GARDE_CREATION = { roles: ROLES, perm: 'calepinage_gerer', permRepliPalier: true }
+
 /* ── L'ATELIER 3D DU CALEPINAGE — le MÊME builder, un quatrième mode ───────
    `pages/ventes/ToitureDesign` héberge déjà le builder 3D et sert les modes
    `lead`, `devis` et `calepinage` sur le MÊME écran ; le mode `calepinage` (CAL37, lane
@@ -126,7 +131,7 @@ const config = {
         to: '/calepinage/nouveau',
         label: 'Nouveau calepinage',
         icon: <PlusCircle size={17} strokeWidth={1.75} aria-hidden="true" />,
-        ...GARDE_LECTURE,
+        ...GARDE_CREATION,
       },
       {
         // CAL201 — presets/kits/modèles/favoris : un item de nav PERMANENT,
@@ -200,7 +205,7 @@ const config = {
     { path: '/calepinage', component: CalepinageList, ...GARDE_LECTURE },
     // AVANT `/calepinage/:id` — sinon « nouveau »/« bibliotheque » seraient lus
     // comme un identifiant.
-    { path: '/calepinage/nouveau', component: CalepinageNouveau, ...GARDE_LECTURE },
+    { path: '/calepinage/nouveau', component: CalepinageNouveau, ...GARDE_CREATION },
     { path: '/calepinage/bibliotheque', component: Bibliotheque, ...GARDE_LECTURE },
     // CAL165 — AVANT `/calepinage/:id` : « sources » n'est pas un identifiant.
     { path: '/calepinage/sources', component: SourcesNormatives, ...GARDE_LECTURE },

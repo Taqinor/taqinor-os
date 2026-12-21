@@ -8,6 +8,7 @@ import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet } from './releveTelephone'
 import { identiteCarte } from '../CalepinageList.helpers'
 import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
+import { toast } from '../../../ui/confirm'
 
 /* Écran neuf « Relevé de visite » au téléphone (maquette Telephone) : structure, ordre et
    libellés de la maquette ; replis honnêtes (pastille « Hors ligne » seulement hors ligne ou
@@ -1355,6 +1356,31 @@ describe('ACAL1319 / D-ACAL-68 — « Terminer le relevé » enregistre puis rev
     await waitFor(() => expect(allerA).toHaveBeenCalledWith('/calepinage/1'))
     expect(api.corrigerReleve).toHaveBeenCalledTimes(1)
     expect(allerA).toHaveBeenCalledTimes(1)
+  })
+
+  /* 6g — la pente et l'orientation tapées partent sur le pan, pas dans le relevé : la confirmation ne dit donc aucun compte de
+     mesures (il contredirait la note « N mesures gardées » du téléphone) ; seules les photos rattachées par le serveur. */
+  it.each([
+    ['1 photo rattachée', [{ id: 1 }], 'Relevé terminé et enregistré, avec 1 photo.'],
+    ['2 photos rattachées', [{ id: 1 }, { id: 2 }], 'Relevé terminé et enregistré, avec 2 photos.'],
+    ['aucune photo', [], 'Relevé terminé et enregistré.'],
+  ])('6g — « Terminer » confirme à l’arrivée sans compte de mesures (%s)', async (_cas, photos, phrase) => {
+    const succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    api.corrigerReleve.mockResolvedValueOnce({ data: { releve: {
+      ...RELEVE_COURANT,
+      chaines: [{ nom: 'A', cotes: [{ nom: 'x', valeur: 12.7 }, { nom: 'y', valeur: 8.2 }, { nom: 'z', valeur: null }] }],
+      azimut: null,
+      photos,
+    } } })
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(allerA).toHaveBeenCalledWith('/calepinage/1'))
+    expect(succes).toHaveBeenCalledTimes(1)
+    expect(succes).toHaveBeenCalledWith(phrase)
+    expect(succes.mock.calls[0][0]).not.toMatch(/mesure/)
+    succes.mockRestore()
   })
 
   it('relevé gardé sur le téléphone (hors ligne) : on reste sur l’écran qui le dit', async () => {

@@ -357,6 +357,20 @@ describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, 
     expect(pl.pieces.outils).toMatchObject({ etat: 'posee', bande: 'bas', rang: 0, bas: 8 })
   })
 
+  // ACAL1807 — fenêtre courte : lecteur et légende du soleil en puce d'emblée (la zone du toit suffirait), un toucher les rouvre.
+  it('fenêtre courte (replieSoleil) : lecteur et légende repliés en puce même avec la place, la carte ouverte les rend', () => {
+    const libre = placementTelephone({ hauteur: 390, pieces: PANNEAUX, toit: true })
+    expect(libre.pieces.lecteur.etat).toBe('posee')
+    const court = placementTelephone({ hauteur: 390, pieces: PANNEAUX, toit: true, replieSoleil: true })
+    expect(court.pieces.soleil.etat).toBe('puce')
+    expect(court.pieces.lecteur.etat).toBe('puce')
+    expect(court.pieces.puce).toMatchObject({ etat: 'posee', bande: 'bas', hauteur: 44 })
+    expect(sansRecouvrement(court, 390)).toBe('')
+    const ouvert = placementTelephone({ hauteur: 390, pieces: PANNEAUX, toit: true, replieSoleil: true, soleilOuvert: true })
+    expect(ouvert.pieces.lecteur.etat).toBe('posee')
+    expect(ouvert.pieces.soleil.etat).toBe('posee')
+  })
+
   it('390 × 664 avec le bandeau du brouillon (128 px) : l’information se replie avant le geste, la barre d’outils reste', () => {
     const pl = placementTelephone({ hauteur: 128, pieces: TOIT, toit: true })
     expect(pl.pieces.outils.etat).toBe('posee')
@@ -888,7 +902,7 @@ describe('Lot 49 — feuille 56 : les pièces prennent leur rang, les pièces re
   })
 })
 
-/* Lot 49 — bandeau « Brouillon d'un autre poste » au téléphone (ToitureDesign.jsx, classes seules ; il est rendu DANS le
+/* Lot 49 — bandeau « Brouillon non enregistré du … » au téléphone (ToitureDesign.jsx, classes seules ; il est rendu DANS le
    bandeau d'alertes de la coque) : le titre se lit EN ENTIER (il passe à la ligne, jamais de points de suspension) et les
    boutons restent dans l'écran. CI 50498196658 (ACAL1824) : les règles du bandeau d'alertes (une ligne, colonne au
    téléphone, scène courte) l'emportaient sur celles du lot 49 ; la rangée des actions partait en seconde colonne
@@ -904,7 +918,7 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     }
     document.body.innerHTML = `<div class="cal-coque" data-pl="1" data-scene-courte="1"><div class="cal-coque-alertes" data-deplie="0">
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau" data-testid="cal-brouillon-bandeau">
-      <p class="cal-brouillon-titre">Brouillon d’un autre poste</p><p data-testid="cal-brouillon-detail" role="status">Un brouillon…</p>
+      <p class="cal-brouillon-titre">Brouillon non enregistré du 05/12/2026 à 14:10</p><p data-testid="cal-brouillon-detail" role="status">Un brouillon…</p>
       <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
       <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon du 19/12/2026 à 10:42</button>
       <button class="cal-brouillon-bouton">Effacer ce brouillon</button></div></div></div></div></div>`
@@ -1078,5 +1092,24 @@ describe('Lot 69 — la marge basse garde la place de la barre de connexion', ()
   })
   it('rail en barre du bas (téléphone) : le placement des pièces s’en charge, rien n’est compté ici', () => {
     expect(monterBarre(false).bas).toBe(0)
+  })
+})
+
+describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en hauteur (lot 69, constat 6a)', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+  it('une phrase seule bornée à deux lignes (hauteur coupée, largeur entière) offre « En savoir plus »', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+    render(<BandeauAlertes><p data-testid="phrase">Site non localisé — carte au niveau Maroc.</p></BandeauAlertes>)
+    expect(await screen.findByRole('button', { name: 'En savoir plus' })).toBeTruthy()
+  })
+
+  it('une phrase entière ne propose rien à déplier', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(40)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+    render(<BandeauAlertes><p>Phrase courte.</p></BandeauAlertes>)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
   })
 })

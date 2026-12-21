@@ -1777,8 +1777,8 @@ class EndpointRapportEnBaseTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse['Content-Type'], 'application/pdf')
         self.assertEqual(reponse.content, PDF)
-        self.assertTrue(reponse['Content-Disposition'].endswith(
-            'rapport-etude.pdf"'))
+        # Lot 69 — ``nom_de_livrable`` : ``rapport-etude-<titre du calepinage>.pdf`` (fixture « Villa Anfa »).
+        self.assertEqual(reponse['Content-Disposition'], 'attachment; filename="rapport-etude-villa-anfa.pdf"')
         self.assertEqual(rendu.call_args.kwargs['company'], self.company)
         self.assertIn('data-section="pertes"', rendu.call_args.kwargs['html'])
 

@@ -350,6 +350,47 @@ describe('CAL248 — accès solaire par module persisté dans le document', () =
     expect(avec.zones[0].geometry!.kwc).toBe(sans.zones[0].geometry!.kwc);
     expect(avec.zones[0].geometry!.panels).toEqual(sans.zones[0].geometry!.panels);
   });
+
+  // Lot 69 (ombrage-perime) — deux pans, A actif : la table d'accès de B ne peut sortir que d'une longueur égale à SA pose.
+  const geoDe = (n: number, valeurs?: Array<number | null>) => ({
+    azimuthDeg: 180, tiltDeg: 15, family: 'south', flush: false, kwc: n * 0.5, count: n, origin: [-7.6, 33.59],
+    panels: Array.from({ length: n }, (_, i) => ({ cx: i * 1.2, cy: 0 })),
+    ...(valeurs ? { solarAccess: access(valeurs) } : {}),
+  }) as unknown as NonNullable<AreaRecord['geometrieEnregistree']>;
+  const alignes = (doc: ReturnType<typeof serializeLayout>) =>
+    doc.zones.every((z) => !z.geometry?.solarAccess || z.geometry.solarAccess.values.length === z.geometry.panels.length);
+
+  it('lot 69 — pose de B changée pendant que A est actif : B ne sort jamais avec une table d’une autre longueur', () => {
+    // B quitté avec 3 panneaux et sa table de 3 ; puis re-pavé à 5 (retrait, module) sans être rouvert : il repart VERBATIM.
+    const b = zone('b', { geometrieEnregistree: geoDe(3, [0.9, 0.8, 0.7]), renderPlan: planWith(5) });
+    const doc = serializeLayout(makeCtx([zone('a', { renderPlan: planWith(4) }), b], 'a'), null, {
+      solarAccessByZone: { a: access([1, 1, 0.9, 0.8]) },
+    });
+    expect(doc.zones[1].geometry!.panels).toHaveLength(3);
+    expect(doc.zones[1].geometry!.solarAccess!.values).toEqual([0.9, 0.8, 0.7]);
+    // B sans pose enregistrée, re-pavé à 5 : aucune table (seul le pan actif en reçoit une), jamais celle de A.
+    const neuf = serializeLayout(makeCtx([zone('a', { renderPlan: planWith(4) }), zone('b', { renderPlan: planWith(5) })], 'a'), null, {
+      solarAccessByZone: { a: access([1, 1, 0.9, 0.8]) },
+    });
+    expect(neuf.zones[1].geometry!.solarAccess).toBeUndefined();
+    expect(alignes(doc) && alignes(neuf)).toBe(true);
+  });
+
+  it('lot 69 — une table relue d’une autre pose (12 panneaux, 2 valeurs) n’est pas réécrite : le pan part sans table', () => {
+    // Pan non actif réémis verbatim (ACAL28) : sa pose reste, la table décalée tombe (le serveur dira « ombrage à calculer »).
+    const doc = serializeLayout(makeCtx([zone('a', { renderPlan: planWith(4) }), zone('b', { geometrieEnregistree: geoDe(12, [0.9, 0.8]) })], 'a'));
+    expect(doc.zones[1].geometry!.panels).toHaveLength(12);
+    expect(doc.zones[1].geometry!.count).toBe(12);
+    expect(doc.zones[1].geometry!.solarAccess).toBeUndefined();
+    // Pan ACTIF pas encore re-pavé (aucun plan) : même règle sur sa géométrie enregistrée.
+    const actif = serializeLayout(makeCtx([zone('b', { geometrieEnregistree: geoDe(12, [0.9, 0.8]) })]));
+    expect(actif.zones[0].geometry!.panels).toHaveLength(12);
+    expect(actif.zones[0].geometry!.solarAccess).toBeUndefined();
+    // Une table alignée relue repart telle quelle (rien ne change pour un document sain).
+    const sain = serializeLayout(makeCtx([zone('a', { renderPlan: planWith(4) }), zone('b', { geometrieEnregistree: geoDe(2, [0.9, 0.8]) })], 'a'));
+    expect(sain.zones[1].geometry!.solarAccess!.values).toEqual([0.9, 0.8]);
+    expect(alignes(doc) && alignes(actif) && alignes(sain)).toBe(true);
+  });
 });
 
 describe('CAL76 — les quatre retraits de rive (setbacksM) persistés dans le document', () => {
@@ -1018,5 +1059,28 @@ describe('lot 67 — un document qui porte une pose n’écrit jamais la zone vi
     const doc = serializeLayout(ctx);
     expect(doc.zones).toHaveLength(attendu);
     expect(Object(doc).poseSurfaces ?? []).toHaveLength(surfaces.length);
+  });
+});
+
+describe('ACAL2167 (b) — un tracé refusé (plus de 10 hectares) n’entre pas dans le document enregistré', () => {
+  // Des MÈTRES lus comme des degrés : environ 12 000 km de côté, bien au-delà de 10 hectares.
+  const grand: [number, number][] = [[-7, 33], [-6.998, 33], [-6.998, 33.002], [-7, 33.002]];
+  const enorme: [number, number][] = [[0, 0], [1000, 0], [1000, 1000], [0, 1000]];
+
+  it('le pan démesuré est écarté, le pan de taille de toit reste', () => {
+    const doc = serializeLayout(makeCtx([panDeTest('ok'), panDeTest('fou', { vertices: enorme })]));
+    expect(doc.zones.map((z) => z.id)).toEqual(['ok']);
+  });
+
+  it('un pan de taille de toit n’est jamais écarté', () => {
+    const doc = serializeLayout(makeCtx([panDeTest('a', { vertices: grand }), panDeTest('b')]));
+    expect(doc.zones.map((z) => z.id)).toEqual(['a', 'b']);
+  });
+
+  it('le pan refusé ne compte ni dans les panneaux ni dans la production du document', () => {
+    const seul = serializeLayout(makeCtx([panDeTest('ok', { annualKwhEnregistre: 1000 })]));
+    const avec = serializeLayout(makeCtx([panDeTest('ok', { annualKwhEnregistre: 1000 }), panDeTest('fou', { vertices: enorme, annualKwhEnregistre: 99999 })]));
+    expect(avec.result.annualKwh).toBe(seul.result.annualKwh);
+    expect(avec.result.panels).toBe(seul.result.panels);
   });
 });

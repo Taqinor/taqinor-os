@@ -1836,8 +1836,9 @@ test('F29-1 : les bornes « 8 h » / « 16 h » du curseur du soleil ne se casse
 // le nom) : au téléphone elle tient sur UNE ligne en « … » ; le NOM reste entier (R41-25). Les bornes du curseur du soleil
 // ne se touchent plus (« 5 h21 juin · 12 h19 h ») : un écart de 8 px les sépare.
 test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bornes du curseur du soleil espacées', () => {
-  const sous = auTelephone('.cal-coque .cal-projet-sous-titre')
-  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow']], ['nowrap', 'hidden', 'ellipsis'])
+  const sous = Object.assign({}, auTelephone('.cal-coque .cal-projet-sous-titre'), auTelephoneFin('.cal-coque .cal-projet-sous-titre'))
+  // Lot 69 (constat 12) : deux lignes au plus (la puissance et son unité se lisent), plus une seule.
+  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow'], sous['-webkit-line-clamp']], ['normal', 'hidden', 'ellipsis', '2'])
   assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'normal')
   const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
   assert.equal(tete.gap, '8px')
@@ -2016,4 +2017,43 @@ test('ACAL1829 : le titre et le chiffre d’une carte Panneaux lisent la police 
   const polices = pile[1].split(',').map((p) => p.trim().replace(/['"]/g, ''))
   assert.equal(polices[0], 'Archivo')
   assert.ok(polices.includes('Noto Sans Arabic'), 'Noto Sans Arabic doit rester dans la pile (l’arabe)')
+})
+
+// Bloc de FIN de feuille (lot 69) : requête écrite « all and … », hors du « dernier bloc (max-width: 639px) » lu par d'autres tests.
+const auTelephoneFin = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
+  '@media all and (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
+
+// Lot 69 (parcours 390 × 844, constats 6a, 6b, 12) — le paragraphe « Site non localisé » est un enfant DIRECT du contenu du bandeau
+// (ToitureDesign.jsx) : sa borne à deux lignes vise `> p`, à toutes les étapes ; la pastille des chaînes ne rogne plus son
+// contenu ; la barre d'actions de l'étape Électrique passe à la ligne au lieu de défiler. Mutant : retirer le bloc de fin de feuille.
+test('Lot 69 : téléphone, « Site non localisé » borné à deux lignes, pastille des chaînes entière, barre d’actions à la ligne', () => {
+  const alerte = auTelephoneFin(".cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert'])")
+  assert.equal(alerte['-webkit-line-clamp'], '2')
+  assert.equal(alerte.overflow, 'hidden')
+  assert.equal(alerte['line-height'], '20px')
+  const pastille = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille")
+  assert.equal(pastille.height, 'auto')
+  assert.equal(pastille.overflow, 'visible')
+  const barre = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils")
+  assert.equal(barre['flex-wrap'], 'wrap')
+  assert.equal(barre.overflow, 'visible')
+})
+
+// ACAL1807 — fenêtre courte (390 × 664) : la puce du soleil ne garde que son pictogramme de 44 × 44 (libellé lu par aria-label) ;
+// lecteur et légende sont repliés d'emblée par le placement (voir BandeauxCoque.test.jsx). Mutant : retirer le bloc de fin de feuille.
+test('ACAL1807 : fenêtre courte, la puce du soleil est un pictogramme de 44 px qui ne couvre qu’un coin de la carte', () => {
+  const entete = '@media all and (max-width: 639px) and (max-height: 700px)'
+  const fin = reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'), entete)
+  const puce = Object.assign({}, ...fin.filter((r) => r.sel === ".cal-coque[data-pl-puce='posee'] .cal-carte-soleil > .cal-soleil-puce").map((r) => declarations(r.corps)))
+  assert.deepEqual([puce.width, puce.padding], ['44px', '0'])
+  const libelle = Object.assign({}, ...fin.filter((r) => r.sel === ".cal-coque[data-pl-puce='posee'] .cal-carte-soleil > .cal-soleil-puce > span").map((r) => declarations(r.corps)))
+  assert.deepEqual([libelle.width, libelle.height, libelle.overflow], ['1px', '1px', 'hidden'])
+})
+
+// ACAL1286 — 1 440 × 900, étape Panneaux : 8 tailles de texte pour un plafond de 7. Les maquettes v2 portent 12, 13, 14, 15, 16, 20
+// et 24 px ; seule la mention « Jeu de réglages » (#rp9-jeu-reglages) était à 11 px : elle prend les 12 px de la ligne d'état.
+test('ACAL1286 : la mention du jeu de réglages est à 12 px (la taille de la ligne d’état), plus à 11 px', () => {
+  const coque = feuille('calepinage/50-coque-atelier.css')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-jeu-reglages')['font-size'], '0.75rem')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-status')['font-size'], '0.75rem')
 })

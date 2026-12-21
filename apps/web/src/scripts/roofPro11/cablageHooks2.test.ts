@@ -609,14 +609,18 @@ describe('ACAL2051 — l’avis d’ombrage publie la perte du retrait, sa saiso
   const POSES = [...[-5, -4, -3, -2, -1, 0, 1, 2].map((x) => ({ cx: x, cy: -3.5 })), { cx: -4, cy: 2.5 }, { cx: -5, cy: 2.5 }];
   afterEach(() => { poserChoixOptimisation(null); document.body.innerHTML = ''; });
 
-  function hiverLeMatin(): Ctx {
-    const [lng, lat] = ll(-3, 0.77);
+  // Lot 69 (garder-cle) — `dx` (m, vers l'est) déplace TOUTE la scène (toit, obstacle, modules) : mêmes rangs, mêmes libellés,
+  // autres places ; `pan` change l'identifiant du pan. Par défaut, la scène d'origine.
+  function hiverLeMatin(dx = 0, pan = 'z1'): Ctx {
+    const [lng, lat] = ll(-3 + dx, 0.77);
+    const ring = dx ? [ll(-6 + dx, -4), ll(6 + dx, -4), ll(6 + dx, 4), ll(-6 + dx, 4)] : RING;
+    const poses = POSES.map((p) => ({ cx: p.cx + dx, cy: p.cy }));
     const obstacle = { id: 'ch-1', centerLng: lng, centerLat: lat, lengthM: 2, widthM: 2, heightM: 1.15, type: 'cheminee' };
-    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [obstacle], buildingId: null };
+    const zone = { id: pan, label: 'Pan', vertices: ring, obstacles: [obstacle], buildingId: null };
     return {
-      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [obstacle], batiments: [],
+      areas: [zone], activeAreaId: pan, vertices: ring, closed: true, obstacles: [obstacle], batiments: [],
       roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
-      layoutPlan: { grid: { panels: POSES, kwc: 4 } }, layoutOptimalCount: POSES.length, shadeObstructions: [], environment: [],
+      layoutPlan: { grid: { panels: poses, kwc: 4 } }, layoutOptimalCount: poses.length, shadeObstructions: [], environment: [],
       shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
       centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
     } as unknown as Ctx;
@@ -683,6 +687,32 @@ describe('ACAL2051 — l’avis d’ombrage publie la perte du retrait, sa saiso
       expect(bloc.dataset.ombreHeure).toBeUndefined();
       expect(bloc.textContent).not.toMatch(/Infinity/);
     } finally { espion.mockRestore(); }
+  });
+
+  // Lot 69 (garder-cle) — la clé de « Garder » (`data-ombre-cle`) : pan + modules posés + centres visés (au décimètre, triés).
+  // Les libellés (`data-ombre-modules`) restent le texte montré ; ce sont eux qui se répètent d'un pan ou d'une pose à l'autre.
+  it('garder-cle — même scène rouverte : même clé ; autre pan ou autres places aux mêmes libellés : clé différente', () => {
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    const lire = (ctx: Ctx) => { const { bloc } = ouvrir(ctx); return { modules: bloc.dataset.ombreModules, cle: bloc.dataset.ombreCle }; };
+    const a = lire(hiverLeMatin());
+    expect(a.modules).toBeTruthy();
+    expect(a.cle).toBe('z1|10|-40,25;-50,25'); // les 2 modules au nord-ouest de l'obstacle, centres en décimètres, triés
+    expect(lire(hiverLeMatin())).toEqual(a); // ensemble inchangé : « Garder » tient
+    const panB = lire(hiverLeMatin(0, 'z2'));
+    expect(panB.modules).toBe(a.modules); // mêmes libellés sur le pan B…
+    expect(panB.cle).not.toBe(a.cle); // …mais pas le même ensemble
+    const ailleurs = lire(hiverLeMatin(3)); // re-pose ailleurs, numérotée de nouveau à partir de nº1
+    expect(ailleurs.modules).toBe(a.modules);
+    expect(ailleurs.cle).toBe('z1|10|-10,25;-20,25');
+  });
+
+  it('garder-cle — sans seuil (aucune proposition) : aucune clé, même reliquat d’un rendu précédent', () => {
+    poserChoixOptimisation(null);
+    const ctx = hiverLeMatin();
+    const { ui, bloc } = ouvrir(ctx);
+    bloc.dataset.ombreCle = 'z1|10|-40,25;-50,25';
+    ui.recomputeShading();
+    expect(bloc.dataset.ombreCle).toBeUndefined();
   });
 });
 
