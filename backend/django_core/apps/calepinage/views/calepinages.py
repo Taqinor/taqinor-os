@@ -51,6 +51,7 @@ from apps.records.openapi import ParsersParActionMixin
 from apps.records.serializers import ChatterActivitySerializer
 from apps.records.views import ChatterViewSetMixin
 from authentication.permissions import IsResponsableOrAdmin
+from core import passe_outre
 from core.champs_stricts import ChaineStricte
 from core.parseurs import ObjetJSON
 from core.idempotency import (
@@ -810,6 +811,8 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
                 journal=journal,
                 derogation_electrique=corps.get('derogation_electrique'),
                 surfaces_chiffrees=corps.get('surfaces_chiffrees'),
+                # Lot 69 (21/12) — couple incompatible : seul le Directeur passe outre (en-tête).
+                passe_outre_couple=passe_outre.accorde(request),
                 **reponses_du_corps(corps))  # ACAL922, recette R2-22
         except DevisRefuse as refus:
             return Response(_refus_devis(refus),

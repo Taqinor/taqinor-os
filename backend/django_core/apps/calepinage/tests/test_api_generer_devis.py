@@ -26,7 +26,9 @@ from apps.calepinage.models import Calepinage
 from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis
 
-from .test_api_liste import BaseApiCalepinage, url_detail
+from apps.roles.models import Role
+
+from .test_api_liste import BaseApiCalepinage, User, url_detail
 
 LAYOUT = {'schema_version': 2, 'result': {'panels': 12, 'kwc': 8.64}}
 
@@ -627,13 +629,14 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
             resultat = dict(self.calepinage.resultat or {}, **{CLE_ENTREE: entree})
             Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat=resultat)
 
-    def _generer(self, corps=None, statut=201):
+    def _generer(self, corps=None, statut=201, api=None, **entetes):
         from apps.ventes import tasks as taches_ventes
 
         lancer = 'apps.calepinage.services.simulation_auto.lancer_simulation_automatique'
         with mock.patch(lancer, return_value={'etat': 'a_jour', 'job_id': None, 'manquants': []}), \
                 mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async'):
-            reponse = self.api.post(url_generer(self.calepinage.pk), corps or {}, format='json')
+            reponse = (api or self.api).post(url_generer(self.calepinage.pk), corps or {}, format='json',
+                                             **entetes)
         self.assertEqual(reponse.status_code, statut, reponse.data)
         if statut != 201:
             return reponse, None
@@ -703,3 +706,56 @@ class AvertissementsDuDevisFinalTest(BaseApiCalepinage):
         self.assertEqual(self._lignes(devis, b10, b5), {b10.pk: 1}, avertissements)
         self.assertEqual(self._lignes(devis, hybride), {hybride.pk: 1}, avertissements)
         self._sans_produit_absent(avertissements, devis)
+
+    # ── Lot 69 (fondateur, 21/12/2026) — couple panneau + onduleur incompatible : refusé, le Directeur passe outre ──
+    def _commercial(self):
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+
+        role = Role.objects.create(company=self.company, nom='Commercial L69',
+                                   permissions=list(COMMERCIAL_PERMISSIONS))
+        compte = User.objects.create_user(username='cal_l69_com', password='x', company=self.company, role=role)
+        return self._client(compte)
+
+    def _journal_passe_outre(self):
+        from django.apps import apps as django_apps
+
+        AuditLog = django_apps.get_model('audit', 'AuditLog')
+        return AuditLog.objects.filter(detail__startswith='Passe-outre du directeur')
+
+    def test_lot69_couple_incompatible_refus_409_dit_les_valeurs_et_le_champ(self):
+        """Onduleur DÉSIGNÉ (le Petit, 17,0 A admis) que le 710 W (18,59 A) dépasse : 409 ``couple_incompatible``
+        nommant ``onduleur_produit``, la raison du verdict de ventes (ses valeurs) dite mot pour mot, aucun devis
+        écrit ; marqué ``passe_outre`` pour le Directeur seulement. Une dérogation électrique ne le lève pas."""
+        from apps.ventes.selectors import compatibilite_du_materiel
+
+        self._poser(entree={'onduleur_produit': self.petit.pk, 'nombre_onduleurs': 1})
+        raison = compatibilite_du_materiel(self.p710.pk, self.petit.pk, self.company)['panneau_onduleur']
+        self.assertEqual(raison['statut'], 'incompatible', raison)
+        refus, _ = self._generer({'derogation_electrique': {'motif': 'Vu sur site.'}}, statut=409)
+        self.assertEqual(refus.data['code'], 'couple_incompatible', refus.data)
+        self.assertEqual(refus.data['champ'], 'onduleur_produit')
+        self.assertEqual(refus.data['passe_outre'], 'directeur')
+        detail = refus.data['detail']
+        for attendu in (self.p710.nom, self.petit.nom, raison['raisons'][0].rstrip(' .'), 'étape Électrique'):
+            self.assertIn(attendu, detail)
+        self.assertFalse(Devis.objects.filter(company=self.company, lead_id=self.lead.pk).exists())
+        refus, _ = self._generer(statut=409, api=self._commercial())
+        self.assertEqual(refus.data['code'], 'couple_incompatible', refus.data)
+        self.assertNotIn('passe_outre', refus.data)
+
+    def test_lot69_directeur_avec_l_en_tete_passe_et_le_journal_le_dit(self):
+        self._poser(entree={'onduleur_produit': self.petit.pk, 'nombre_onduleurs': 1})
+        reponse, devis = self._generer({'derogation_electrique': {'motif': 'Couple vérifié sur site.'}},
+                                       HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertTrue(reponse.data['devis'])
+        ligne = self._journal_passe_outre().get(object_id=str(devis.pk))
+        self.assertIn(self.petit.nom, ligne.detail)
+
+    def test_lot69_commercial_avec_l_en_tete_reste_refuse(self):
+        self._poser(entree={'onduleur_produit': self.petit.pk, 'nombre_onduleurs': 1})
+        refus, _ = self._generer(statut=409, api=self._commercial(), HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(refus.data['code'], 'couple_incompatible', refus.data)
+        self.assertNotIn('passe_outre', refus.data)
+        self.assertFalse(Devis.objects.filter(company=self.company, lead_id=self.lead.pk).exists())
+        self.assertFalse(self._journal_passe_outre().exists())
+        # Le couple compatible (le Grand désigné) est inchangé : ``test_l49_onduleur_designe_…`` le génère.

@@ -517,8 +517,11 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
                   remise_globale=None, journal=None,
                   derogation_electrique=None, surfaces_chiffrees=None,
                   confirmer_taille=False, rattacher_devis=None,
-                  creer_autre_devis=False):
+                  creer_autre_devis=False, passe_outre_couple=None):
     """CAL24 — crée (ou RETROUVE) le devis de ce calepinage.
+
+    Lot 69 — ``passe_outre_couple`` : la vue dit si le Directeur passe outre un couple panneau +
+    onduleur incompatible (``core.passe_outre.accorde``) ; ``None`` ⇒ lu sur la requête courante.
 
     ACAL968 — ``surfaces_chiffrees`` : les clés des surfaces COCHÉES
     (``None`` = toutes) ; le devis compose la copie sans les décochées.
@@ -573,6 +576,10 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
     montants = _montants(taux_tva, remise_globale, Decimal)
     # ACAL170 (D-ACAL-9) — le verdict électrique BLOQUANT refuse AVANT toute
     # écriture (422 nommant les bloquants) ; l'indéterminé passe.
+    # Lot 69 (fondateur, 21/12/2026) — panneau et onduleur désigné incompatibles : refus 409 nommant le
+    # champ, AVANT la garde électrique (une dérogation électrique ne le lève pas) ; seul le Directeur
+    # passe outre (``core.passe_outre``), et c'est écrit au journal une fois le devis rendu.
+    couple = _refuser_couple_incompatible(calepinage, user, passe_outre_couple)
     garde = _garde_electrique(calepinage, derogation_electrique, user,
                               geste='généré')
     choix = _choix_de_generation(confirmer_taille, rattacher_devis,
@@ -580,6 +587,10 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
     _attendre_la_pose_simulee(calepinage, user)  # ACAL1239
     devis, cree = _generer(calepinage, layout, company, lead, client,
                            montants, user=user, journal=journal, choix=choix)
+    if couple is not None:
+        from core import passe_outre
+
+        passe_outre.tracer(devis, GESTE_COUPLE_PASSE_OUTRE % couple, user=user)
     if cree or choix.get('rattache'):
         _annoncer_conception(devis, user)
     servi = _consigner_et_servir(calepinage, garde, user=user)
@@ -1209,6 +1220,71 @@ def _annoncer_conception(devis, user):
                            getattr(devis, 'pk', None), exc_info=True)
 
     transaction.on_commit(envoyer)
+
+
+#: Lot 69 — le code du refus (le même que la resynchronisation ventes) et le champ à changer.
+CODE_COUPLE_INCOMPATIBLE = 'couple_incompatible'
+CHAMP_COUPLE_INCOMPATIBLE = 'onduleur_produit'
+REFUS_COUPLE_INCOMPATIBLE = (
+    'Le panneau « %(panneau)s » et l’onduleur « %(onduleur)s » ne vont pas ensemble : %(raison)s. '
+    'Le devis n’est pas généré. Choisissez un autre onduleur à l’étape Électrique (champ Onduleur), '
+    'ou un autre panneau dans la pose.')
+GESTE_COUPLE_PASSE_OUTRE = ('devis généré avec le panneau « %(panneau)s » et l’onduleur « %(onduleur)s », '
+                            'incompatibles : %(raison)s')
+
+
+def _couple_incompatible(calepinage):
+    """Lot 69 — ``{panneau, onduleur, raison}`` quand le panneau de la pose et l'onduleur DÉSIGNÉ à l'étape
+    Électrique sont incompatibles au verdict de ventes (``compatibilite_du_materiel``, aucun seuil ici) ;
+    ``None`` sans onduleur désigné, sans panneau, ou pour tout autre verdict (réserve, inconnu)."""
+    from apps.stock.selectors import get_produit_scoped
+
+    from .electrique import entree_stockee, resoudre_materiel
+    from .equipements import compatibilite_du_materiel
+
+    designe = _onduleur_designe(calepinage)
+    if not designe:
+        return None
+    company = calepinage.company
+    try:
+        module = resoudre_materiel(company, entree_stockee(calepinage),
+                                   calepinage=calepinage)['produits'].get('module')
+        if module in (None, ''):
+            return None
+        verdict = compatibilite_du_materiel(module, designe['produit_id'], company)['panneau_onduleur']
+    except Exception:  # noqa: BLE001 — un verdict illisible ne fabrique pas de refus
+        logger.warning('Lot 69 : verdict du couple illisible (calepinage %s).',
+                       getattr(calepinage, 'pk', None), exc_info=True)
+        return None
+    if (verdict or {}).get('statut') != 'incompatible':
+        return None
+
+    def nom(identifiant):
+        produit = get_produit_scoped(company, identifiant)
+        return getattr(produit, 'nom', None) or 'désigné'
+
+    raisons = [str(r).rstrip(' .') for r in (verdict.get('raisons') or ()) if r]
+    return {'panneau': nom(module), 'onduleur': nom(designe['produit_id']),
+            'raison': ' ; '.join(raisons) or 'aucune configuration de chaînes ne passe'}
+
+
+def _refuser_couple_incompatible(calepinage, user, accorde=None):
+    """Lot 69 (fondateur, 21/12/2026) — couple incompatible ⇒ ``DevisRefuse`` 409 ``couple_incompatible``
+    nommant ``onduleur_produit``, marqué ``passe_outre`` pour le seul Directeur. Passé outre (``accorde``) ⇒
+    rend le couple, que l'appelant écrit au journal une fois le devis rendu ; ``None`` quand rien n'est à
+    refuser."""
+    from core import passe_outre
+
+    couple = _couple_incompatible(calepinage)
+    if couple is None:
+        return None
+    if accorde is None:
+        accorde = passe_outre.accorde(user=user)
+    if accorde:
+        return couple
+    detail = REFUS_COUPLE_INCOMPATIBLE % couple
+    raise DevisRefuse(detail, champ=CHAMP_COUPLE_INCOMPATIBLE, statut=409, donnees=passe_outre.marquer(
+        {'detail': detail, 'code': CODE_COUPLE_INCOMPATIBLE, 'champ': CHAMP_COUPLE_INCOMPATIBLE}, user=user))
 
 
 def _garde_electrique(calepinage, derogation, user, *, geste):
