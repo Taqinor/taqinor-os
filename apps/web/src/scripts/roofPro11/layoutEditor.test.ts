@@ -31,6 +31,9 @@ import type { FreeCheck, FreeGeom } from '../../lib/freeLayout'; // ACAL551
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument'; // ACAL549
 import { reinitialiserNumerotation } from './numerotation'; // ACAL549
 import { serializeLayout } from './prefill'; // ACAL1528 — le document relu après un collage
+import { packFlushPlane } from '../../lib/estimatorBrainV3'; // Lot 69 (R1)
+import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2'; // Lot 69 (R1)
+import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // Lot 69 (R1)
 
 /** Un contour CARRÉ centré sur l'origine ENU, de demi-côté `halfWidthM`. */
 function squareRingENU(halfWidthM: number): [number, number][] {
@@ -371,35 +374,119 @@ describe('Lot 22 (reprise pose libre) — le placement libre appartient à son p
 describe('Lot 69 (reprise, Q5) — re-entrer la pose sans geste ne la déplace pas', () => {
   const douze = Array.from({ length: 12 }, (_, i) => ({ cx: (i % 4) * 1.2, cy: Math.floor(i / 4) * 1.0 }));
   const enCours = [0, 1.12].flatMap((cy) => [0, 1.2, 2.4, 3.6].map((cx) => ({ cx, cy })));
-  function reentrer(ramener: boolean, origineAvant: readonly [number, number]) {
+  // Lot 69 (R1) — `planAvant` : le plan d'avant le recalcul (null = geste de pose). 'meme' : même empreinte (la facture
+  // ne change que le pas) ; 'autreOrigine' : le pan a bougé.
+  function reentrer(avant: 'geste' | 'meme' | 'autreOrigine', origineAvant: readonly [number, number]) {
     const { map } = makeMap();
     const plan = makePlan(40);
     (plan.grid as unknown as { panels: unknown[] }).panels = douze.map((c) => ({ ...c }));
+    const planAvant = avant === 'geste' ? null : (structuredClone(plan) as LayoutPlan);
+    if (planAvant && avant === 'autreOrigine') (planAvant.pack as { origin: [number, number] }).origin = [-7.7, 33.6];
     const ctx = makeFreeCtx(plan, []) as unknown as Ctx & Record<string, unknown>;
     Object.assign(ctx, { freeMode: false, freeState: null, layoutMode: true, layoutState: null, activeAreaId: 'A' });
     const editor = createLayoutEditor(ctx, makeDeps(map));
-    editor.reenterCustomLayout(enCours, origineAvant, ramener);
+    editor.reenterCustomLayout(enCours, origineAvant, planAvant);
     const rangees = [...new Set(editor.occupiedCenters().map((c) => Math.round(c.cy * 100) / 100))].sort((x, y) => x - y);
     return { rangees, n: editor.occupiedCenters().length, plan: ctx.layoutPlan as LayoutPlan };
   }
 
   it('re-snap seul (geste de pose) : la seconde rangée glisse de 12 cm — le défaut que `ramener` corrige', () => {
-    const r = reentrer(false, [-7.6, 33.5]);
+    const r = reentrer('geste', [-7.6, 33.5]);
     expect(r.n).toBe(8);
     expect(r.rangees).toEqual([0, 1]);
     expect(Math.abs(1.12 - r.rangees[1])).toBeCloseTo(0.12, 6);
   });
 
-  it('recalcul sans geste (`ramener`) : les rangées restent à 0 et 1,12, dans la lattice ET dans la grille du plan', () => {
-    const r = reentrer(true, [-7.6, 33.5]);
+  it('recalcul sans geste, plan de même empreinte (saisie de facture) : rien ne bouge, rangées à 0 et 1,12', () => {
+    const r = reentrer('meme', [-7.6, 33.5]);
     expect(r.n).toBe(8);
     expect(r.rangees).toEqual([0, 1.12]);
     expect(r.plan.grid.panels.filter((p) => Math.abs(p.cy - 1.12) < 1e-9)).toHaveLength(4);
   });
 
   it('origine du plan changée : rien n\'est ramené (les centres ne sont plus dans le même repère)', () => {
-    const r = reentrer(true, [-7.7, 33.6]);
+    const r = reentrer('autreOrigine', [-7.7, 33.6]);
     expect(r.rangees).toEqual([0, 1]);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Lot 69 (contre-vérification, R1) — la pente change pendant que l'éditeur est ouvert, puis un recalcul SANS geste
+// (facture) re-entre la pose : l'origine du pan ne bouge pas, mais la profondeur en plan d'un panneau, si. Ramener
+// chaque case à son ancien centre posait des rangées qui se chevauchent et des panneaux dans le retrait (mesuré
+// 30° → 20° et 40° → 15°). Le plan d'empreinte changée garde le re-snap normal ; la garde par case refuse seule.
+// ═══════════════════════════════════════════════════════════════════════════════
+describe('Lot 69 (R1) — pente changée, recalcul sans geste : aucune case invalide', () => {
+  const LAT = 33.59, LNG = -7.62, H = 6;
+  const dLat = H / 111320, dLng = H / (111320 * Math.cos((LAT * Math.PI) / 180));
+  const ring: [number, number][] = [[LNG - dLng, LAT - dLat], [LNG + dLng, LAT - dLat], [LNG + dLng, LAT + dLat], [LNG - dLng, LAT + dLat]];
+  /** Le plan affleurant tel que l'optimiseur l'adapte (`flushToPack`). */
+  function planFlush(pitchDeg: number): LayoutPlan {
+    const fp = packFlushPlane({ ring, pitchDeg, facingAzimuthDeg: 180 });
+    const fg = fp.best;
+    const portrait = fg.orientation === 'portrait';
+    return {
+      pack: { origin: fp.origin, ringENU: fp.ringENU, azimuthDeg: fp.facingAzimuthDeg, tiltDeg: fp.pitchDeg, family: 'south', areaM2: fp.areaM2, usableAreaM2: fp.usableAreaM2 },
+      grid: {
+        panelOrientation: fg.orientation, count: fg.count, kwc: fg.kwc, rowPitchM: fg.rowPitchM, panels: fg.panels.map((p) => ({ ...p })),
+        slopeLenM: portrait ? PANEL2_LONG_M : PANEL2_SHORT_M, rowWidthM: portrait ? PANEL2_SHORT_M : PANEL2_LONG_M, footprintPerPanelM2: fg.footprintPerPanelM2,
+      },
+      tiltDeg: fp.pitchDeg, family: 'south', flush: true,
+    } as unknown as LayoutPlan;
+  }
+  /** Le plus grand chevauchement entre deux cases d'une même colonne (m), 0 si aucun. */
+  function chevauchement(plan: LayoutPlan, centres: { cx: number; cy: number }[]): number {
+    const g = freeGeomFrom(plan, [])!;
+    const cols = new Map<number, number[]>();
+    for (const c of centres) {
+      const k = Math.round((c.cx * g.u[0] + c.cy * g.u[1]) * 1000);
+      cols.set(k, [...(cols.get(k) ?? []), c.cx * g.s[0] + c.cy * g.s[1]]);
+    }
+    let pire = 0;
+    for (const vs of cols.values()) {
+      vs.sort((a, b) => a - b);
+      for (let i = 1; i < vs.length; i++) pire = Math.max(pire, g.depthM - (vs[i] - vs[i - 1]));
+    }
+    return pire;
+  }
+  function reentrer(avant: LayoutPlan | null, apres: LayoutPlan, centres: { cx: number; cy: number }[]) {
+    const { map } = makeMap();
+    const ctx = makeFreeCtx(apres, []) as unknown as Ctx & Record<string, unknown>;
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutMode: true, layoutState: null, activeAreaId: 'A' });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    editor.reenterCustomLayout(centres, apres.pack.origin, avant);
+    return editor.occupiedCenters().map((c) => [Math.round(c.cx * 1000), Math.round(c.cy * 1000)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  }
+
+  it.each([[30, 20], [40, 15]])('%i° → %i° : même pose que le re-snap normal, aucune rangée chevauchée, aucune case hors pavage', (de, vers) => {
+    const A = planFlush(de), B = planFlush(vers);
+    expect(B.pack.origin).toEqual(A.pack.origin); // l'origine ne bouge pas : l'ancienne garde laissait ramener
+    expect(empreintePlan(B)).not.toBe(empreintePlan(A));
+    const centres = A.grid.panels.map((p) => ({ cx: p.cx, cy: p.cy }));
+    // Le défaut tel que mesuré : ramener sans contrôle chevauche les rangées.
+    const cellsBrut = B.grid.panels.map((p, index) => ({ index, cx: p.cx, cy: p.cy }));
+    const reposesBrut = resnapEnMasse(cellsBrut, centres);
+    ramenerAuxCentres(B, cellsBrut, centres, reposesBrut);
+    expect(chevauchement(B, reposesBrut.map((i) => cellsBrut[i]))).toBeGreaterThan(0.02);
+    // La garde par case, seule, refuse aussi ce retour (cases intactes).
+    const cells = B.grid.panels.map((p, index) => ({ index, cx: p.cx, cy: p.cy }));
+    const avantGarde = cells.map((c) => ({ ...c }));
+    const g = freeGeomFrom(B, [])!;
+    expect(ramenerSiValide(B, cells, centres, resnapEnMasse(cells, centres), { u: g.u, s: g.s, depthM: g.depthM, rowPitchM: B.grid.rowPitchM })).toBeNull();
+    expect(cells).toEqual(avantGarde);
+    // Le recalcul sans geste rend exactement le re-snap normal : chaque case est une case du pavage neuf.
+    const sansGeste = reentrer(A, B, centres);
+    expect(sansGeste).toEqual(reentrer(null, B, centres));
+    const pavage = new Set(B.grid.panels.map((p) => `${Math.round(p.cx * 1000)},${Math.round(p.cy * 1000)}`));
+    expect(sansGeste.every(([x, y]) => pavage.has(`${x},${y}`))).toBe(true);
+    expect(chevauchement(B, sansGeste.map(([x, y]) => ({ cx: x / 1000, cy: y / 1000 })))).toBeLessThanOrEqual(0.002);
+  });
+
+  it('saisie de facture sur le même plan affleurant : rien ne bouge', () => {
+    const B = planFlush(20);
+    const centres = B.grid.panels.slice(0, 6).map((p) => ({ cx: p.cx, cy: p.cy }));
+    const attendu = centres.map((c) => [Math.round(c.cx * 1000), Math.round(c.cy * 1000)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    expect(reentrer(structuredClone(B), B, centres)).toEqual(attendu);
   });
 });
 

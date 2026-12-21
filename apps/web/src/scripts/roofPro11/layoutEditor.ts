@@ -52,7 +52,7 @@ import {
 import { $, fmt, fmtKwc, renommerDt } from './dom';
 import { type Ctx } from './context';
 import { type LngLat, pointInPolygon } from '../../lib/roof';
-import { type ProdConfig, type RenderSceneFn } from './types';
+import { type LayoutPlan, type ProdConfig, type RenderSceneFn } from './types';
 import { creerCalqueReperes, glisserAimante } from './reperesAlignement'; // ACAL425
 import { actionDisposition, actionAtelierCtrl } from './raccourcisAtelier';
 import { copierSelection as memoriserLot, collerAuPoint } from './collage'; // ACAL553
@@ -96,7 +96,7 @@ import {
 } from '../../lib/freeLayout';
 import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode';
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
-import { ramenerAuxCentres, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
+import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
 import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, cibleOuABesoin, motDeLaCible, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; // ACAL1521
@@ -157,7 +157,7 @@ export interface LayoutEditor {
   occupiedCenters: () => { cx: number; cy: number }[];
   /** W79 — après un recalc (nouvelle lattice), re-entre la disposition personnalisée en
    *  re-snappant les centres fournis vers les cellules valides les plus proches. */
-  reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], ramener?: boolean) => void; // Lot 69 (reprise, Q5)
+  reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], planAvant?: LayoutPlan | null) => void; // Lot 69 (reprise, Q5 ; R1)
   /** Lot 22 (reprise pose libre) — retire de l'éditeur un placement libre qui n'est pas celui du pan actif (à appeler
    *  dès que le pan actif change : « Voir », ajout, suppression d'un pan). */
   poseLibreAuPanActif: () => void;
@@ -1648,8 +1648,10 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  Lot 69 (reprise, Q5) — `ramener` : le recalcul n'est PAS un geste de pose (saisie de la facture, section appliquée
    *  par le Rail) ; la pose est alors rejouée telle quelle, comme `hydrateLayout` (Lot 67 d7) : chaque case reprise loin
    *  de son centre y est ramenée, au lieu de reposer une rangée 12 cm plus loin quand le pas entre rangées a bougé.
-   *  Seulement quand l'origine du plan n'a pas bougé (les centres sont alors dans le même repère). */
-  function reenterCustomLayout(prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], ramener = false) {
+   *  Lot 69 (R1) — `planAvant` est le plan d'avant ce recalcul (null : geste de pose). On ne ramène que si l'empreinte du
+   *  plan n'a pas bougé (même pente, azimut, module, sens, retraits, débord, pan) et que chaque case ramenée reste
+   *  posable (`ramenerSiValide`) ; sinon re-snap normal. Une pente changée ramenait des rangées qui se chevauchaient. */
+  function reenterCustomLayout(prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], planAvant: LayoutPlan | null = null) {
     poseLibreAuPanActif(); // lot 22 — ni panneaux ni géométrie figée d'un pan quitté
     if (!ctx.layoutPlan || (!ctx.layoutMode && !freeActive())) return;
     // PV30 + ACAL2032 — en placement LIBRE, chaque panneau qui tient encore (contour, obstacles, module) garde sa place
@@ -1672,9 +1674,12 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     st.occupied.clear();
     // CAL106 — re-snap en masse INDEXÉ (équivalence stricte testée).
     const reposes = resnapEnMasse(st.cells, prevCenters);
-    const origine = ctx.layoutPlan.pack?.origin;
-    const memeOrigine = !!origineAvant && !!origine && origineAvant[0] === origine[0] && origineAvant[1] === origine[1];
-    if (ramener && memeOrigine) ctx.layoutPlan = ramenerAuxCentres(ctx.layoutPlan, st.cells, prevCenters, reposes); // Lot 69 (reprise, Q5)
+    const plan = ctx.layoutPlan, empreinte = planAvant ? empreintePlan(plan) : null;
+    if (empreinte != null && plan.grid.panelOrientation !== 'mixed' && !plan.grid.chassis && empreinte === empreintePlan(planAvant)) {
+      const g = freeGeomFrom(plan, []); // Lot 69 (R1) — axes et profondeur en plan d'une case de CE pavage
+      const ramene = g ? ramenerSiValide(plan, st.cells, prevCenters, reposes, { u: g.u, s: g.s, depthM: g.depthM, rowPitchM: plan.grid.rowPitchM }) : null;
+      if (ramene) ctx.layoutPlan = ramene;
+    }
     for (const idx of reposes) st.occupied.add(idx);
     ctx.layoutSel = null;
     if (layoutNoteEl) {

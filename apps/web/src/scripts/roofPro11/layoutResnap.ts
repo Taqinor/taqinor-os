@@ -226,6 +226,134 @@ export function ramenerAuxCentres<L extends { grid: { panels: P[] } }, P extends
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
+   Lot 69 (contre-vérification, R1) — RAMENER SANS CONTRÔLE POSAIT DES PANNEAUX INVALIDES.
+   ----------------------------------------------------------------------------
+   Un recalcul qui n'est pas un geste de pose (facture, section du Rail) ramenait chaque case à son ancien centre dès
+   que l'origine du plan (`ring[0]`) n'avait pas bougé. Or la pente change la profondeur en plan d'un panneau sans
+   toucher l'origine : mesuré 30° → 20°, rangées qui se chevauchent de 0,026 m et 8 panneaux dans le retrait ; 40° → 15°,
+   0,327 m de chevauchement. Ces poses partaient au document (nombre de panneaux et production faux).
+   Deux gardes : (1) on ne ramène que si l'EMPREINTE DU PLAN est inchangée (`empreintePlan`) ; (2) après le retour,
+   chaque case est validée (`ramenerSiValide`) — une seule case invalide annule le retour pour tout le pan, qui garde
+   alors le re-snap normal (le comportement d'avant).
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/** Le plan tel que la garde (1) le lit (les champs de `LayoutPlan` qu'elle compare). */
+export interface PlanComparable {
+  pack: { origin: readonly [number, number]; ringENU?: readonly (readonly [number, number])[]; azimuthDeg: number; tiltDeg?: number; family?: string; areaM2?: number; usableAreaM2?: number };
+  grid: { panels: readonly { cx: number; cy: number }[]; panelOrientation?: string; slopeLenM?: number; rowWidthM?: number; footprintPerPanelM2?: number; count?: number; kwc?: number; chassis?: unknown };
+  tiltDeg: number;
+  family: string;
+  flush: boolean;
+}
+
+/** Axes (u le long des rangées, s l'empilement) de l'azimut du pavage — ceux de `freeLayout.geomAxes`. */
+function axesDe(azimuthDeg: number): { u: [number, number]; s: [number, number] } {
+  const az = (azimuthDeg * Math.PI) / 180;
+  const f: [number, number] = [Math.sin(az), Math.cos(az)];
+  return { u: [-f[1], f[0]], s: f };
+}
+
+/**
+ * Lot 69 (R1) — l'EMPREINTE d'un plan, tout ce qui fait la place d'un panneau SAUF le pas entre rangées : origine,
+ * anneau du pan, azimut, inclinaison, famille, pose affleurante, sens, cotes du module et sa puissance, châssis, aires
+ * (obstacles, débord), colonnes du pavage et première rangée (retraits latéral et d'extrémité, débord). Deux plans
+ * d'empreinte égale ne diffèrent que par le pas (le cas du Lot 67 d7 : la latitude du calcul a changé). null sans plan.
+ */
+export function empreintePlan(plan: PlanComparable | null | undefined): string | null {
+  if (!plan?.pack || !plan.grid) return null;
+  const { pack, grid } = plan;
+  const { u, s } = axesDe(pack.azimuthDeg);
+  const mm = (x: number) => Math.round(x * 1000);
+  const colonnes = [...new Set(grid.panels.map((p) => mm(p.cx * u[0] + p.cy * u[1])))].sort((a, b) => a - b);
+  const vs = grid.panels.map((p) => mm(p.cx * s[0] + p.cy * s[1]));
+  const n = Number(grid.count);
+  return JSON.stringify({
+    origine: pack.origin, anneau: pack.ringENU ?? null, azimut: pack.azimuthDeg, penteDuPack: pack.tiltDeg ?? null,
+    familleDuPack: pack.family ?? null, aire: pack.areaM2 ?? null, utile: pack.usableAreaM2 ?? null,
+    inclinaison: plan.tiltDeg, famille: plan.family, affleurant: plan.flush,
+    sens: grid.panelOrientation ?? null, long: grid.slopeLenM ?? null, large: grid.rowWidthM ?? null, empreinte: grid.footprintPerPanelM2 ?? null,
+    watt: n > 0 && Number.isFinite(Number(grid.kwc)) ? Math.round((Number(grid.kwc) / n) * 1e6) : null,
+    chassis: grid.chassis ?? null, colonnes, premiereRangee: vs.length ? Math.min(...vs) : null,
+  });
+}
+
+/** La géométrie d'une case pour la garde (2) : axes du pavage, profondeur EN PLAN d'un panneau, pas des rangées. */
+export interface GeometrieCases {
+  u: readonly [number, number];
+  s: readonly [number, number];
+  depthM: number;
+  rowPitchM?: number;
+}
+
+const EPS_CASE_M = 1e-4;
+
+/**
+ * Lot 69 (R1) — `ramenerAuxCentres`, mais SEULEMENT si chaque case ramenée reste posable. La zone posable d'une colonne
+ * du pavage est la suite de ses cases valides CONSÉCUTIVES (une rangée manquante — obstacle, rive — la coupe) : les
+ * cases du nouveau pavage sont, par construction, dans le pan, hors retraits et hors obstacles. Une case ramenée doit
+ * tomber dans une colonne du pavage, tenir entière dans une de ses zones posables, et ne chevaucher aucune autre case
+ * occupée de sa colonne. Une seule case invalide : rien n'est ramené (null), `cells` reste intact et l'appelant garde le
+ * re-snap normal. Valide : `cells` est mis à jour comme par `ramenerAuxCentres`, et le plan copié est rendu.
+ */
+export function ramenerSiValide<L extends { grid: { panels: P[] } }, P extends { cx: number; cy: number }>(
+  plan: L,
+  cells: { cx: number; cy: number }[],
+  centres: readonly CentreASnapper[],
+  reposes: readonly number[],
+  g: GeometrieCases,
+): L | null {
+  const d = g.depthM;
+  if (!(d > 0)) return null;
+  const uv = (c: { cx: number; cy: number }): [number, number] => [c.cx * g.u[0] + c.cy * g.u[1], c.cx * g.s[0] + c.cy * g.s[1]];
+  // Colonnes du pavage NEUF (avant tout retour) : clé au millimètre → abscisse et ordonnées des cases.
+  const colonnes = new Map<number, { u: number; vs: number[] }>();
+  for (const c of cells) {
+    const [cu, cv] = uv(c);
+    const k = Math.round(cu * 1000);
+    const col = colonnes.get(k);
+    if (col) col.vs.push(cv);
+    else colonnes.set(k, { u: cu, vs: [cv] });
+  }
+  const zones = new Map<number, [number, number][]>();
+  for (const [k, col] of colonnes) {
+    const vs = col.vs.sort((a, b) => a - b);
+    let pas = Number(g.rowPitchM);
+    if (!(pas > 0)) {
+      pas = Infinity;
+      for (let i = 1; i < vs.length; i++) if (vs[i] - vs[i - 1] > EPS_CASE_M) pas = Math.min(pas, vs[i] - vs[i - 1]);
+    }
+    const z: [number, number][] = [];
+    for (let i = 0; i < vs.length; i++) {
+      if (i > 0 && vs[i] - vs[i - 1] <= pas + EPS_CASE_M) z[z.length - 1][1] = vs[i] + d / 2;
+      else z.push([vs[i] - d / 2, vs[i] + d / 2]);
+    }
+    zones.set(k, z);
+  }
+  const copie = cells.slice();
+  const candidat = ramenerAuxCentres(plan, copie, centres, reposes);
+  if (candidat === plan) return plan; // rien à ramener : la pose est déjà sur le pavage
+  const parColonne = new Map<number, number[]>();
+  for (const idx of reposes) {
+    const c = copie[idx];
+    if (!c) return null;
+    const [cu, cv] = uv(c);
+    const k0 = Math.round(cu * 1000);
+    const k = [k0, k0 - 1, k0 + 1].find((kk) => colonnes.has(kk) && Math.abs(colonnes.get(kk)!.u - cu) <= 1e-3);
+    if (k === undefined) return null; // hors des colonnes du pavage
+    if (!zones.get(k)!.some(([a, b]) => cv - d / 2 >= a - EPS_CASE_M && cv + d / 2 <= b + EPS_CASE_M)) return null; // hors zone posable
+    const l = parColonne.get(k);
+    if (l) l.push(cv);
+    else parColonne.set(k, [cv]);
+  }
+  for (const l of parColonne.values()) {
+    l.sort((a, b) => a - b);
+    for (let i = 1; i < l.length; i++) if (l[i] - l[i - 1] < d - EPS_CASE_M) return null; // chevauchement
+  }
+  for (let i = 0; i < copie.length; i++) cells[i] = copie[i];
+  return candidat;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
    R75 — « Appliquer ce plan » (Remplir automatiquement) : le bandeau dit ce qui
    est posé, combien le plan en annonçait, et pourquoi il en manque.
    ----------------------------------------------------------------------------

@@ -2258,13 +2258,13 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // silencieusement la pose personnalisée sur l'optimum et périmerait les readouts.
     layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre d'un autre pan n'est jamais capturé ici
     ctx.poseRejouee = null; // Lot 69 (reprise) — goulot : un recalcul peut re-paver le pan ; « Voir » capturera la pose
-    const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin; // ACAL2032 — le placement libre aussi, même panneau fermé
+    const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin, planAvant = layoutPlan; // ACAL2032 — le placement libre aussi, même panneau fermé
     if (roofType === 'pitched') pitchedRecompute();
     else recompute();
     // W79 — après le re-pavage, on RE-ENTRE la disposition personnalisée : re-snap de chaque
     // centre capturé vers la cellule valide la plus proche de la NOUVELLE lattice (les
     // panneaux survivent, re-snappés), puis re-rendu panneaux/grille/note (readouts à jour).
-    if (prevCenters) reenterCustomLayout(prevCenters, origineAvant, !gestePose);
+    if (prevCenters) reenterCustomLayout(prevCenters, origineAvant, gestePose ? null : planAvant); // Lot 69 (R1)
     if (!gestePose && rejoueeAvant != null && empreintePoseVivante(geometrieZoneActive(ctx)) === rejoueeAvant) ctx.poseRejouee = rejoueeAvant;
   }
   function renderActive() {
