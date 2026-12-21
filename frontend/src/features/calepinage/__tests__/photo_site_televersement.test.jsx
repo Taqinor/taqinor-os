@@ -26,7 +26,7 @@ vi.mock('leaflet', async () => (await import('./leafletFauxMock')).leafletFauxMo
 vi.mock('leaflet/dist/leaflet.css', () => ({}))
 
 const { default: PhotoSiteCalage } = await import('../PhotoSiteCalage')
-const { anciennesEnFile, compterEnAttente, deposerOuMettreEnFile, rejouerFile, genresEnAttente } = await import('../fileEnvoiPhotos')
+const { anciennesEnFile, compterEnAttente, deposerOuMettreEnFile, rejouerFile, genresEnAttente, mettreReleveEnFile, rejouerReleve } = await import('../fileEnvoiPhotos')
 const { createBinaryOutboxStore } = await import('../../../lib/offlineStore')
 const { store } = await import('../../../store')
 const { setCredentials, logout } = await import('../../auth/store/authSlice')
@@ -225,6 +225,37 @@ describe('ACAL892 — photo déposée hors ligne : gardée sur l’appareil, env
     expect(rejeu[1].get('photo').size).toBe(premier[1].get('photo').size)
   })
 
+  it('Lot 69 — une photo restée plus de 20 h en file est dite « ancienne » au rejeu (rien n’est bloqué) ; une récente non', async () => {
+    enLigne.mockReturnValue(true)
+    const champs = { genre: 'drone', prise_le: '2026-09-20' }
+    ajouterPhoto.mockRejectedValueOnce(new Error('Network Error'))
+    await deposerOuMettreEnFile(9, fichierPNG(), champs)
+    ajouterPhoto.mockResolvedValueOnce({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } })
+    expect(await rejouerFile(9)).toMatchObject({ envoyees: 1, anciennes: [] })
+
+    ajouterPhoto.mockRejectedValueOnce(new Error('Network Error'))
+    await deposerOuMettreEnFile(9, fichierPNG(), champs)
+    const reel = Date.now()
+    const horloge = vi.spyOn(Date, 'now').mockReturnValue(reel + 21 * 3600 * 1000)
+    try {
+      ajouterPhoto.mockResolvedValueOnce({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } })
+      expect(await rejouerFile(9)).toMatchObject({ envoyees: 1, anciennes: ['drone'], restantes: 0 })
+    } finally { horloge.mockRestore() }
+  })
+
+  it('Lot 69 — un relevé resté plus de 20 h en file est dit « ancien » au rejeu', async () => {
+    const corps = { releve_le: '2026-09-20', chaines: [] }
+    await mettreReleveEnFile(9, { corps, releveId: null, cle: 'cle-releve-ancien' })
+    const enregistrerReleve = vi.fn().mockResolvedValue({ data: { releve: { id: 4 } } })
+    const { default: api } = await import('../../../api/calepinageApi')
+    api.calepinages.enregistrerReleve = enregistrerReleve
+    const horloge = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 21 * 3600 * 1000)
+    try {
+      expect(await rejouerReleve(9)).toMatchObject({ envoye: true, ancien: true, restantes: 0 })
+    } finally { horloge.mockRestore() }
+    expect(enregistrerReleve.mock.calls[0][2]).toEqual({ idempotencyKey: 'cle-releve-ancien' })
+  })
+
   describe('un seul vidage de la file à la fois', () => {
     const PRISE = { data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } }
     const garderUnePhoto = async () => {
@@ -246,7 +277,7 @@ describe('ACAL892 — photo déposée hors ligne : gardée sur l’appareil, env
       await waitFor(() => expect(ajouterPhoto).toHaveBeenCalledTimes(1))
       suspendu.liberer(PRISE)
       const [a, b] = await Promise.all([premier, second])
-      expect(a).toEqual({ envoyees: 1, refusees: [], restantes: 0 })
+      expect(a).toEqual({ envoyees: 1, refusees: [], anciennes: [], restantes: 0 })
       expect(b).toBe(a)
       expect(ajouterPhoto).toHaveBeenCalledTimes(1)
     })
@@ -267,8 +298,8 @@ describe('ACAL892 — photo déposée hors ligne : gardée sur l’appareil, env
         const dUnAutre = rejouerFile(null) // toutes les photos gardées : une autre entrée, le même verrou
         await waitFor(() => expect(ajouterPhoto).toHaveBeenCalledTimes(1))
         suspendu.liberer(PRISE)
-        expect(await dUnOnglet).toEqual({ envoyees: 1, refusees: [], restantes: 0 })
-        expect(await dUnAutre).toEqual({ envoyees: 0, refusees: [], restantes: 0 })
+        expect(await dUnOnglet).toEqual({ envoyees: 1, refusees: [], anciennes: [], restantes: 0 })
+        expect(await dUnAutre).toEqual({ envoyees: 0, refusees: [], anciennes: [], restantes: 0 })
         expect(ajouterPhoto).toHaveBeenCalledTimes(1)
         expect(demandes.filter((nom) => nom === 'taqinor-envoi-photos-calepinage')).toHaveLength(2)
       } finally {
@@ -318,12 +349,12 @@ describe('ACAL892 — photo déposée hors ligne : gardée sur l’appareil, env
       enLigne.mockReturnValue(true)
       expect(await compterEnAttente(9)).toBe(0)
       expect(await genresEnAttente(9)).toEqual([])
-      expect(await rejouerFile(9)).toEqual({ envoyees: 0, refusees: [], restantes: 0 })
+      expect(await rejouerFile(9)).toEqual({ envoyees: 0, refusees: [], anciennes: [], restantes: 0 })
       expect(ajouterPhoto).not.toHaveBeenCalled()
 
       store.dispatch(setCredentials({ user: { id: 1 } }))
       ajouterPhoto.mockResolvedValue({ data: { photo: PHOTO_NEUVE, photos: [PHOTO_NEUVE] } })
-      expect(await rejouerFile(9)).toEqual({ envoyees: 1, refusees: [], restantes: 0 })
+      expect(await rejouerFile(9)).toEqual({ envoyees: 1, refusees: [], anciennes: [], restantes: 0 })
       expect(ajouterPhoto).toHaveBeenCalledTimes(1)
     })
 

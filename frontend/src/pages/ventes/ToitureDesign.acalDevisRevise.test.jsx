@@ -43,7 +43,7 @@ describe('ACAL92 — la route d’une version remplacée ouvre la version en vig
     rendreDevis(V1)
 
     await waitFor(() => expect(calepinageApi.calepinages.depuisModele)
-      .toHaveBeenCalledWith({ devis_id: V2 }))
+      .toHaveBeenCalledWith({ devis_id: V2 }, { idempotencyKey: expect.any(String) }))
     expect(calepinageApi.calepinages.depuisModele.mock.calls[0][0])
       .toEqual({ devis_id: V1 })
     expect(toastInfo).toHaveBeenCalledWith(
@@ -58,5 +58,24 @@ describe('ACAL92 — la route d’une version remplacée ouvre la version en vig
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
     expect(calepinageApi.calepinages.depuisModele).toHaveBeenCalledTimes(1)
     expect(toastInfo).not.toHaveBeenCalled()
+  })
+})
+
+describe('Lot 70 — la résolution du devis porte une clé d’idempotence', () => {
+  it('réponse perdue puis réouverture de la page : la MÊME clé repart ; après une réponse, une clé neuve', async () => {
+    const porte = calepinageApi.calepinages.depuisModele
+    porte.mockReset()
+    porte.mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout' })
+      .mockImplementation(() => Promise.resolve({ data: { id: CTX.calepinage.id, devis: { id: V2, reference: REF_V2, statut: 'brouillon' } } }))
+    rendreDevis(V2)
+    await waitFor(() => expect(porte).toHaveBeenCalledTimes(1))
+    cleanup()
+    rendreDevis(V2)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    expect(porte.mock.calls[1][1].idempotencyKey).toBe(porte.mock.calls[0][1].idempotencyKey)
+    cleanup()
+    rendreDevis(V2)
+    await waitFor(() => expect(porte).toHaveBeenCalledTimes(3))
+    expect(porte.mock.calls[2][1].idempotencyKey).not.toBe(porte.mock.calls[1][1].idempotencyKey)
   })
 })

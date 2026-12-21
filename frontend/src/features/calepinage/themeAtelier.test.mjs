@@ -1932,3 +1932,24 @@ test('lot 69 : en mode guidé, la règle qui masque les rangées du constructeur
   assert.equal(decor['z-index'], 'var(--z-derriere)')
   assert.notEqual(decor.display, 'none')
 })
+
+/* Lot 70 — « Nouveau calepinage » à 390 px : le pied d'action (Créer / Annuler) reste collé au bas de la zone qui défile, sous 640 px,
+   avec des cibles de 44 px. Les valeurs sont LUES par l'analyseur de feuille. Mutant : `position: static`, ou bloc hors d'un @media (max-width: 639px). */
+test('lot 70 : sous 640 px le pied d’action de « Nouveau calepinage » est collé en bas, cibles de 44 px, dans le bloc téléphone', () => {
+  const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\r\n/g, '\n')
+  const regs = regles(source)
+  const pied = regs.filter((r) => r.sel === '.cal-nouveau-actions').map((r) => declarations(r.corps))
+  assert.equal(pied.length, 1)
+  assert.equal(pied[0].position, 'sticky')
+  assert.equal(pied[0].bottom, '0')
+  const boutons = regs.filter((r) => r.sel === '.cal-nouveau-actions button').map((r) => declarations(r.corps))
+  assert.equal(boutons.length, 1)
+  assert.equal(boutons[0]['min-height'], '44px')
+  // Le lot 69 a ajouté après lui des blocs tablette et « au doigt » : le pied n'est plus dans le dernier @media,
+  // mais il reste dans un bloc téléphone et aucune autre règle de la feuille ne le reprend (pied.length === 1).
+  const posPied = source.indexOf('.cal-nouveau-actions {')
+  assert.ok(posPied >= 0, 'la règle du pied est absente de la feuille')
+  const englobant = source.slice(source.lastIndexOf('@media', posPied))
+  assert.equal(englobant.split('{')[0].replace(/\s+/g, ' ').trim(), '@media (max-width: 639px)')
+})

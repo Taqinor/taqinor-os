@@ -39,6 +39,7 @@ export default function usePhotosReleve(calepinageId) {
   useEffect(() => () => {
     if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') Object.values(apercusRef.current).forEach((u) => URL.revokeObjectURL(u))
   }, [])
+  const [genresAnciens, setGenresAnciens] = useState([]) // photos envoyées après plus de 20 h en file : la tuile le dit
   const [enCours, setEnCours] = useState(null)
   const [message, setMessage] = useState(null)
 
@@ -67,6 +68,7 @@ export default function usePhotosReleve(calepinageId) {
         enFileRef.current = restants ?? []
         retirerApercus([...partis, ...refuses])
         setGenresEnvoyes((e) => [...e, ...partis])
+        if (r.anciennes?.length) setGenresAnciens((a) => [...new Set([...a, ...r.anciennes])])
         setGenresRefuses((e) => [...new Set([...e, ...refuses])])
         setGenresEnFile(enFileRef.current)
         if (r.envoyees) recharger()
@@ -98,6 +100,7 @@ export default function usePhotosReleve(calepinageId) {
     setEnCours(genre)
     setMessage(null)
     setGenresRefuses((e) => e.filter((g) => g !== genre))
+    setGenresAnciens((a) => a.filter((g) => g !== genre))
     try {
       const { enFile, res } = await deposerOuMettreEnFile(calepinageId, fichier, { genre, prise_le: dateDuJour() })
       if (enFile) {
@@ -119,5 +122,5 @@ export default function usePhotosReleve(calepinageId) {
     }
   }
 
-  return { photos, enAttente, apercus, genresEnFile, genresEnvoyes, genresRefuses, enCours, message, deposer, recharger, envoyer: envoyerLaFile }
+  return { photos, enAttente, apercus, genresEnFile, genresEnvoyes, genresRefuses, genresAnciens, enCours, message, deposer, recharger, envoyer: envoyerLaFile }
 }

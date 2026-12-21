@@ -1589,6 +1589,17 @@
   .cal-reglages .cal-dr-etat::before {
     content: attr(data-etiquette); flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--cal-texte-2);
   }
+  /* Lot 70 (retour d'écran à 390 px) — « Nouveau calepinage » : après le choix du lead, « Créer le calepinage » restait sous le
+     pli (haut à 889 px sur 844) et rien n'invitait à défiler la zone interne. Sous 640 px le pied d'action (Créer / Annuler, ou
+     Ouvrir l'existant / Annuler) reste collé au bas de la zone qui défile — donc AU-DESSUS de la barre d'onglets de l'appli et de sa
+     zone sûre — et le contenu défile au-dessus sans être masqué (le pied est dans le flux, il ne le recouvre pas). Cibles de 44 px. */
+  .cal-nouveau-actions {
+    position: sticky; bottom: 0; z-index: var(--z-sticky, 1100);
+    margin-inline: -4px; padding: 10px 4px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--background); border-top: 1px solid var(--border);
+  }
+  .cal-nouveau-actions button { min-height: 44px; }
+  .cal-nouveau-actions button[type='submit'], .cal-nouveau-actions [data-testid='cal-nouveau-ouvrir-existant'] { flex: 1 1 auto; }
 }
 
 /* Réglages › Systèmes de fixation (retour d'écran à 390 px) — « Composants et règle de quantité » : les champs Rôle, Libellé, Unité,
