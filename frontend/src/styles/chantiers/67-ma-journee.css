@@ -283,6 +283,8 @@
    texte ≥ 13 px, bouton de fichier à la taille d'une cible. */
 .chantiers-v2 .ch-journee__series :is(input:not([type='file']), select) { min-height: 48px; font-size: 16px; }
 .chantiers-v2 .ch-journee__series :is(button, summary) { min-height: 48px; }
+/* fid-tel-2 — « Ajouter le relevé » et les boutons de la feuille : 15 px / 600. */
+.chantiers-v2 .ch-journee__series button:not([role='checkbox']) { font-size: 15px; font-weight: 600; }
 .chantiers-v2 .ch-journee__series :is(.text-\[12px\], label, summary) { font-size: 14px; }
 .chantiers-v2 .ch-journee__series input[type='file'] { min-height: 48px; font-size: 14px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-journee__series input[type='file']::file-selector-button {
