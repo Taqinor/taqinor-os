@@ -1185,7 +1185,7 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                 self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
 
     def pan_plein(self, rng):
-        """Lot 69 — un pan de taille tirée dont les modules (grille) touchent les rives : ``(svg, nombre de modules)``."""
+        """Lot 69 — un pan de taille tirée dont les modules (grille) touchent les rives : ``(svg, modules)``."""
         from apps.calepinage.services.planche_pan import _feuille_de_pan
 
         pose = rng.choice(['portrait', 'landscape'])
