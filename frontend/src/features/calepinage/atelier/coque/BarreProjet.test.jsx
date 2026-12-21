@@ -214,6 +214,40 @@ describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)',
     monter(['calepinage_voir', 'calepinage_gerer'])
     expect(screen.getByTestId('cal-generer-devis-haut')).toBeInTheDocument()
   })
+
+  it('lot 69 (parcours-suite) — un point bloquant servi désactive le bouton du haut comme celui du pied, sauf pour un approbateur', async () => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const { publierLecturePret, perimerLecturePret } = await import('../../commun/lecturePretAEnvoyer')
+    const controle = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'exemple_points').controle
+    const onDevis = vi.fn()
+    const monter = (permissions) => render(
+      <Provider store={configureStore({ reducer: { auth: (s = { role: 'commercial', permissions }) => s } })}>
+        <MemoryRouter initialEntries={['/calepinage/7']}>
+          <Routes>
+            <Route path="/calepinage/:id" element={(
+              <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} onDevis={onDevis} />
+            )} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    publierLecturePret('7', null, [controle])
+    try {
+      const { unmount } = monter(['calepinage_voir', 'calepinage_gerer'])
+      const bouton = screen.getByTestId('cal-generer-devis-haut')
+      expect(bouton.disabled).toBe(true)
+      expect(screen.getByTestId('cal-devis-bloque-avant-haut').textContent).toBe(`Devis bloqué : ${controle.libelle}.`)
+      fireEvent.click(bouton)
+      expect(onDevis).not.toHaveBeenCalled()
+      unmount()
+      monter(['calepinage_voir', 'calepinage_gerer', 'calepinage_approuver'])
+      expect(screen.getByTestId('cal-generer-devis-haut').disabled).toBe(false)
+      expect(screen.queryByTestId('cal-devis-bloque-avant-haut')).toBeNull()
+    } finally {
+      perimerLecturePret('7', Number.MAX_SAFE_INTEGER)
+    }
+  })
 })
 
 describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part (ACAL2079)', () => {

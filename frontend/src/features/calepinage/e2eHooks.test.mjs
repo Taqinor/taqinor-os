@@ -105,6 +105,7 @@ export const ALL_HOOKS = [
   'cal-devis-refus',
   'cal-devis-refus-connu',
   'cal-devis-refus-connu-haut',
+  'cal-devis-bloque-avant-haut',
   'cal-devis-reviser',
   'cal-devis-version-creee',
   'cal-devis-version-annonce',

@@ -114,6 +114,7 @@ retiré plus un hook ajouté.
 | `cal-devis-refus` | devis refus serveur. |
 | `cal-devis-refus-connu` | devis : refus servi dès l’ouverture (« panneaux déjà en place »), dit sous le bouton désactivé (ACAL2112). |
 | `cal-devis-refus-connu-haut` | coque : la même phrase, sous le bouton du haut (ACAL2112). |
+| `cal-devis-bloque-avant-haut` | coque : « Devis bloqué : … » près du bouton du haut désactivé (point bloquant connu, sans droit de dérogation). |
 | `cal-devis-reviser` | devis réviser. |
 | `cal-devis-version-creee` | devis : lien « Ouvrir la version N » vers la version créée, sous le résultat de la génération, ou sous l’annonce d’un écran de devis (AnnonceVersion2). |
 | `cal-devis-version-annonce` | écran de devis (hors carte de l’atelier) : annonce d’une version 2 avant d’agir (409 `version_a_confirmer`), avec « Créer la version 2 » / « Annuler » (lot 69). |
