@@ -276,6 +276,12 @@ describe('CAL97 — solarAccessSummary : un chiffre reproductible, ou pas de chi
     expect(s.assumptions.join(' ').toLowerCase()).toContain('horizon');
   });
 
+  it('ACAL2152 — les hypothèses affichées ne portent aucun mot en majuscules d’insistance', () => {
+    const s = solarAccessSummary(LAT, [cheminee], prod, modules) as SolarAccessSummary;
+    const mots = s.assumptions.join(' ').match(/[A-ZÉÈÀ]{4,}/g) ?? [];
+    expect(mots).toEqual([]);
+  });
+
   it('la lecture mensuelle est portée par le résumé (décembre < juin)', () => {
     const dec = solarAccessSummary(LAT, [cheminee], prod, modules, 11) as SolarAccessSummary;
     const jun = solarAccessSummary(LAT, [cheminee], prod, modules, 5) as SolarAccessSummary;

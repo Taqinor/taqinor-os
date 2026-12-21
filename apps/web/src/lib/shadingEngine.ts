@@ -630,8 +630,8 @@ export function solarAccessSummary(
         'pondération par le profil horaire réel du lieu.',
     },
     assumptions: [
-      `Heure masquée : le rayonnement DIRECT est perdu, la part DIFFUSE (${Math.round(diffuseFraction * 100)} %) est conservée.`,
-      'Ne comptent que les obstructions RENSEIGNÉES (obstacles de toiture à hauteur saisie, objets d’environnement, ombres tracées) — l’horizon lointain n’est pas modélisé.',
+      `Heure masquée : le rayonnement direct est perdu, la part diffuse (${Math.round(diffuseFraction * 100)} %) est conservée.`,
+      'Ne comptent que les obstructions renseignées (obstacles de toiture à hauteur saisie, objets d’environnement, ombres tracées) — l’horizon lointain n’est pas modélisé.',
       month == null ? 'Période : année entière (12 jours-types mensuels × 24 h).' : 'Période : le mois sélectionné (jour-type × 24 h).',
     ],
   };
