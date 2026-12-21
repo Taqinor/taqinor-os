@@ -74,11 +74,12 @@ const SELECTEURS_PIECES = {
   soleil: '.cal-carte-soleil > .cal-pan-legende',
 }
 // Hauteurs de repli (px) d'une pièce que le placement a repliée (display: none) et qu'on n'a pas encore vue posée.
-const HAUTEURS_PAR_DEFAUT = { adresse: 56, consigne: 48, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
+const HAUTEURS_PAR_DEFAUT = { trace: 44, adresse: 56, consigne: 48, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
 const NOMS_PIECES = [...PIECES_HAUT, ...PIECES_BAS]
 
 function lirePieces(coque, cache) {
   const pieces = {}
+  let avantPremierCoin = false
   for (const [nom, sel] of Object.entries(SELECTEURS_PIECES)) {
     if (nom === 'trace' && coque.getAttribute('data-expert') !== '1') continue
     const el = [...coque.querySelectorAll(sel)].find((e) => !e.closest('[hidden]'))
@@ -96,7 +97,12 @@ function lirePieces(coque, cache) {
     // ils restent présents (la puce les rend).
     const replieeParNous = (nom === 'soleil' || nom === 'lecteur') && ['puce', 'masquee'].includes(coque.getAttribute(`data-pl-${nom}`))
     if (vue || replieeParNous) pieces[nom] = { present: true, hauteur: cache[nom] ?? HAUTEURS_PAR_DEFAUT[nom] }
+    else if (nom === 'trace') avantPremierCoin = true
   }
+  // ACAL1272 — la barre du tracé n'apparaît qu'au PREMIER coin ; elle s'insère alors AU-DESSUS de la consigne et la fait descendre
+  // sur la zone de tracé (le 2e coin tombait à moitié sous elle). Tant que la consigne est là, sa place est donc RÉSERVÉE (la
+  // zone libre, et le cadrage du toit, sont ceux d'après le premier coin) : la consigne ne bouge plus quand la barre arrive.
+  if (avantPremierCoin && pieces.consigne && !pieces.trace) pieces.trace = { present: true, hauteur: cache.trace ?? HAUTEURS_PAR_DEFAUT.trace }
   return pieces
 }
 
