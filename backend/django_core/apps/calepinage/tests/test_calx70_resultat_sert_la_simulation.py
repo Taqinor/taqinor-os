@@ -853,6 +853,35 @@ class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
                     self.assertEqual(relu['motif'], 'simulation périmée : %s depuis le calcul du 21/12/2026'
                                      % attendu)
 
+    def test_une_variante_nomme_aussi_le_module_suivi(self):
+        """Lot 69 (perimee-variantes) — une variante lit l'entrée de SON calepinage (``_entrees_de_simulation``,
+        vue ``variante.resultat`` : ``porteur_simulation=variante``) : le suivi du module sur le calepinage
+        périme la simulation de la variante, et son motif nomme la même cause. Une simulation de variante que
+        le suivi n'a pas vue (rangée après lui) n'est jamais prêtée à la pose."""
+        from unittest import mock
+
+        from apps.calepinage.services import suivi_module_pose
+
+        for cas, vues, attendu in (
+                ('simulée avant le suivi', True, 'le module de la pose a changé'),
+                ('inconnue du suivi', False, 'les saisies électriques ont changé')):
+            with self.subTest(cas=cas):
+                pivot = self._pivot_simule(LAYOUT)
+                variante = self._pivot_simule(LAYOUT_MODIFIE)  # même site, un module de plus
+                variante.resultat.pop('entree_electrique')
+                empreinte = variante.resultat[CLE_SIMULATION]['hash_entree']
+                self.assertNotEqual(empreinte, pivot.resultat[CLE_SIMULATION]['hash_entree'])
+                with mock.patch.object(suivi_module_pose, '_simulations_des_variantes',
+                                       return_value=[empreinte] if vues else []):
+                    self._suivre(pivot, LAYOUT)
+                relu = resultat_calepinage(
+                    _Calepinage(_aller_retour_base(LAYOUT), resultat=_aller_retour_base(pivot.resultat)),
+                    layout=_aller_retour_base(LAYOUT_MODIFIE), materiel=MATERIEL,
+                    porteur_simulation=_Calepinage(_aller_retour_base(LAYOUT_MODIFIE),
+                                                   resultat=_aller_retour_base(variante.resultat)))
+                self.assertIs(relu['simulation_perimee'], True)
+                self.assertEqual(relu['motif'], 'simulation périmée : %s depuis le calcul du 21/12/2026' % attendu)
+
     def test_une_saisie_du_module_eteint_le_suivi(self):
         """Lot 69 (perimee-variantes) — après un suivi, l'utilisateur tape un autre module puis RETAPE celui
         du suivi, sans nouvelle simulation : c'est SA saisie, le motif ne la prête jamais à la pose."""

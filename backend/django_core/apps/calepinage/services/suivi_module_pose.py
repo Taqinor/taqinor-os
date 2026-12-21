@@ -51,9 +51,11 @@ def _hash_simule(resultat):
     return (simulation or {}).get('hash_entree') if isinstance(simulation, dict) else None
 
 
-def _marque_du_suivi(resultat):
+def _marque_du_suivi(resultat, simule=None):
     """La trace du dernier suivi si elle décrit ENCORE l'entrée et la simulation rangées, sinon ``None``
-    (une saisie du module ou une nouvelle simulation depuis le suivi l'éteignent)."""
+    (une saisie du module ou une nouvelle simulation depuis le suivi l'éteignent). ``simule`` : l'empreinte
+    de la simulation SERVIE (une variante, perimee-variantes), par défaut celle de ``resultat`` ; elle doit
+    être une de celles que le suivi a vues (``simulation`` du calepinage, ``variantes``)."""
     from .electrique import CLE_ENTREE
 
     marque = resultat.get(CLE_MODULE_SUIVI) if isinstance(resultat, dict) else None
@@ -62,9 +64,22 @@ def _marque_du_suivi(resultat):
         return None
     if str(entree.get('module_produit')) != str(marque.get('nouveau')):
         return None
-    if not marque.get('simulation') or marque['simulation'] != _hash_simule(resultat):
+    simule = _hash_simule(resultat) if simule is None else simule
+    if not simule or simule not in (marque.get('simulation'), *(marque.get('variantes') or ())):
         return None
     return marque
+
+
+def _simulations_des_variantes(calepinage):
+    """perimee-variantes — les empreintes des simulations RANGÉES des variantes de ``calepinage`` : elles
+    lisent son entrée électrique, le suivi du module les périme aussi. Un pivot hors base n'en a aucune."""
+    from ..selectors import variantes
+    from .resultat import _est_un_modele
+
+    if not _est_un_modele(calepinage):
+        return []
+    return [empreinte for empreinte in variantes(calepinage).values_list(
+        'resultat__simulation__hash_entree', flat=True) if empreinte]
 
 
 def eteindre_le_suivi(resultat, saisie, entree):
@@ -89,7 +104,9 @@ def parties_changees_dites(rangees, parties, stocke=None):
     if not rangees or not callable(parties):
         return []
     changees = parties_changees(rangees, parties())
-    marque = _marque_du_suivi(stocke) if _LIBELLE_SAISIES in changees else None
+    # perimee-variantes : la trace vit sur le calepinage qui porte l'entrée, la simulation sur le porteur servi.
+    source = parties.calepinage.resultat if isinstance(parties, PartiesDuJour) else stocke
+    marque = _marque_du_suivi(source, _hash_simule(stocke) or '') if _LIBELLE_SAISIES in changees else None
     if marque is None:
         return changees
 
@@ -215,6 +232,7 @@ def suivre_le_module_pose(calepinage, document, *, user=None):
     produit = _produit(company, identifiant)
     if produit is None:
         return None
+    variantes = _simulations_des_variantes(calepinage)  # perimee-variantes : leur simulation lit cette entrée
 
     def _suivre(frais):
         courante = dict(frais.get(CLE_ENTREE) or {})
@@ -226,7 +244,7 @@ def suivre_le_module_pose(calepinage, document, *, user=None):
         courante['module_produit'] = produit.pk
         frais[CLE_ENTREE] = courante
         frais[CLE_MODULE_SUIVI] = {'avant': avant, 'nouveau': produit.pk,
-                                   'simulation': _hash_simule(frais)}
+                                   'simulation': _hash_simule(frais), 'variantes': variantes}
         return produit.pk
 
     if modifier_resultat(calepinage, _suivre) is None:
