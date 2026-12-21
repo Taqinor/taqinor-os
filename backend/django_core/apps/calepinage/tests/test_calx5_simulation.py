@@ -2399,6 +2399,34 @@ class PosePourMoteurTest(TestCase):
         self.assertNotIn(False, en_liste)
         self.assertFalse(devis_retenu._EN_LISTE.get())  # rendu après le bloc
 
+    def test_lot69_onduleur_propose_sans_devis_n_est_pas_remplace_par_celui_du_moteur(self):
+        """Lot 69 — calepinage neuf, ni devis lié ni onduleur désigné : il lit l'onduleur PROPOSÉ (celui
+        que « Générer le devis » prendrait). La pose se simule avec lui, pas avec celui de la conception
+        du moteur (sinon simulation périmée dès son écriture et refus « matériel divergent »). Sans
+        onduleur proposé, le moteur impose toujours le sien (non-régression : mêmes chiffres)."""
+        from apps.calepinage.services.pose_pour_moteur import noter_materiel_simule, simuler_pose
+
+        from .acal_livrables_helpers import patch_materiel
+
+        for propose, onduleur_impose in ((7, None), (None, 2)):
+            with self.subTest(propose=propose):
+                entrees = []
+
+                def resoudre(_societe, entree, **_kwargs):
+                    entrees.append(dict(entree))
+                    return MATERIEL
+
+                with patch_materiel(), \
+                        mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=resoudre), \
+                        mock.patch('apps.calepinage.services.pose_pour_moteur.onduleur_du_devis',
+                                   return_value=propose), noter_materiel_simule() as note:
+                    sortie = simuler_pose(self.calepinage, materiel={'module': 1, 'onduleur': 2},
+                                          client=_ClientRejoue())
+                self.assertTrue(sortie['complete'])
+                self.assertEqual(entrees[0].get('module_produit'), 1)
+                self.assertEqual(entrees[0].get('onduleur_produit') or None, onduleur_impose)
+                self.assertEqual(set(note), {'module', 'onduleur'})
+
     def test_pose_incomplete_manque_nomme_aucune_simulation(self):
         from apps.calepinage.services import pose_pour_moteur
 
