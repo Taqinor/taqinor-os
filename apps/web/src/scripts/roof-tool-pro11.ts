@@ -62,8 +62,7 @@ import {
   WINTER_SOLSTICE_DAY,
   uniformSetbacks,
   readSetbackInput,
-  lateralTotalM,
-  extremityTotalM,
+  describeSetbacks,
   type PerimeterSetbacks,
 } from '../lib/roofPro2';
 import {
@@ -3565,9 +3564,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         // exactement ce que le pavage applique réellement (`lateralTotalM`/`extremityTotalM`).
         note.textContent =
           (warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
-          `Retraits appliqués : latéral ${setbacks.lateralM} m (total rive+acrotère ${lateralTotalM(setbacks)} m) · ` +
-            `extrémité ${setbacks.extremityM} m · acrotère ${setbacks.parapetM} m · joint ${setbacks.jointM} m ` +
-            `(total extrémité+joint ${extremityTotalM(setbacks)} m).`;
+          describeSetbacks(setbacks);
       }
       // On ne réécrit PAS le champ (la frappe de l'utilisateur reste la sienne) ; seul le
       // calepinage suit. Rien à recalculer si la valeur retenue n'a pas bougé.
