@@ -157,6 +157,8 @@
 .chantiers-v2 .ch-auj__progression > span { display: block; height: 100%; border-radius: 3px; background: var(--ch-navy); }
 .chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__faits strong { color: var(--ch-texte-1); }
+/* lot 2 — clé non servie : la mention reste en texte secondaire, sans graisse. */
+.chantiers-v2 .ch-auj__faits .ch-auj__a-renseigner { color: var(--ch-texte-2); font-weight: 400; font-style: italic; }
 .chantiers-v2 .ch-auj__lien-action {
   flex: none;
   display: inline-flex;

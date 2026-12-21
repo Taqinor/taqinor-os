@@ -85,9 +85,14 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     d.sur_le_terrain = d.sur_le_terrain.map((t) => ({ ...t, checklist: null, photos: null, series: null, client_prevenu_a: null }))
     d.meteo_a_risque = []
     const { container } = rendre(d)
-    expect(container.querySelector('.ch-auj__progression')).toBeNull()
+    // lot 2 — barre et ligne restent (maquette), vides et « à renseigner » : aucun chiffre.
+    const barres = screen.getAllByRole('img', { name: 'Check-list du jour : à renseigner' })
+    expect(barres).toHaveLength(d.sur_le_terrain.length)
+    barres.forEach((b) => expect(b.children).toHaveLength(0))
+    const ligne = container.querySelector('.ch-auj__faits')
+    expect([...ligne.children].slice(0, 3).map((s) => s.textContent))
+      .toEqual(['Check-list à renseigner', 'Photos à renseigner', 'Numéros de série à renseigner'])
     expect(container.querySelector('.ch-auj__meteo')).toBeNull()
-    expect(container.textContent).not.toContain('Check-list')
     expect(screen.getByRole('region', { name: 'Équipes sorties' }).textContent).toContain('motif à renseigner')
   })
 
