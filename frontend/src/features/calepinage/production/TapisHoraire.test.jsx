@@ -532,7 +532,11 @@ describe('« Mois par mois » — lu sur les valeurs servies sur la route (ACAL1
       </MemoryRouter>,
     )
     await screen.findByRole('group', { name: 'Période' })
-    expect(exportCsv).toHaveBeenCalledWith('9', 'horaire', COLONNES_DEMANDEES, { suppressErrorToast: true })
+    // Lot 69 : l’écran passe l’id du calepinage ouvert (nombre) — même calepinage que celui de la route (texte).
+    const appel = exportCsv.mock.calls.find((c) => String(c[0]) === '9' && c[1] === 'horaire')
+    expect(appel).toBeDefined()
+    expect(appel.slice(2)).toEqual([COLONNES_DEMANDEES, { suppressErrorToast: true }])
+    expect(exportCsv.mock.calls.every((c) => String(c[0]) === '9')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Juillet' }))
     fireEvent.click(screen.getByRole('button', { name: 'Journée type' }))
     expect(screen.getByTestId('cal-res-journee-heure-11')).toHaveAttribute('data-kw', '5')
