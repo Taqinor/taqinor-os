@@ -229,6 +229,20 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
         self.assertEqual(self._instantane(v1.pk), avant)
         self.assertEqual(Devis.objects.filter(company=self.company, lead=self.lead_lie).count(), 1)
 
+    def test_route_ventes_devis_signe_garde_le_comportement_d_avant_le_lot(self):
+        """Critique lot 69, point 6 — l'écriture de la conception DEPUIS Ventes (``version_si_envoye=False``)
+        n'a jamais reçu le refus « signé » du pont : la resynchronisation de ventes est jouée sur ce devis,
+        comme avant le lot (``origin/main``). Mutant : refus « signé » appliqué aux deux routes ⇒ rouge."""
+        from apps.calepinage.services.devis import resynchroniser_devis
+
+        with mock.patch('apps.ventes.selectors_calepinage.devis_est_signe', return_value=True), \
+                mock.patch('apps.calepinage.services.devis._resynchroniser_sur',
+                           return_value={'inchange': True, 'avertissements': []}) as sur:
+            resynchroniser_devis(self.calepinage, user=self.user, devis_id=self.devis.pk, version_si_envoye=False)
+        self.assertEqual(sur.call_count, 1)
+        self.assertEqual(sur.call_args.args[2].pk, self.devis.pk)
+        self.assertIsNone(Devis.objects.get(pk=self.devis.pk).superseded_by_id)
+
     def _envoye_porte_par_une_variante(self):
         """Un second devis ENVOYÉ du lead, porté par une variante de ce calepinage (ACON6)."""
         from apps.calepinage.models import CalepinageVariante

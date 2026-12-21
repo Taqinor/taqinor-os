@@ -1621,7 +1621,8 @@ def resynchroniser_devis(calepinage, *, user=None,
     garde = _garde_electrique(calepinage, derogation_electrique, user,
                               geste='resynchronisé')
     devis, layout = _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees)
-    _refuser_envoye_signe(devis)
+    if version_si_envoye:  # critique lot 69, point 6 : la route Ventes garde son comportement d'avant le lot
+        _refuser_envoye_signe(devis)
     designations = _designations_de(variante or calepinage, apercu_confirme=apercu_confirme)
     _exiger_apercu_a_jour(devis, layout, designations, apercu_confirme, jeton_apercu)
 
