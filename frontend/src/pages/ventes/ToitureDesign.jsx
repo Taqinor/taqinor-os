@@ -66,7 +66,7 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { construireCle, creerGestionnaireBrouillon, effacerBrouillon, estPanneReseau, memoriserReprise } from '../../features/calepinage/brouillon'
 import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
-import { creerStockageMiroir, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
+import { creerStockageMiroir, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
 import { toastInfo } from '../../lib/toast'
@@ -96,7 +96,7 @@ import { normaliserTextureToit } from '../../features/crm/workspace/photoToit'
 // mécanique que celle de `Vue2DPlan.jsx` (CAL104) — voir l'en-tête du module.
 import {
   dataUrlToBlob, repereDuLead, contourUtilisableDuLead, httpMessage,
-  stockageBrouillonLocal, stockageSessionLocal, formaterHeureBrouillon,
+  stockageBrouillonLocal, stockageSessionLocal,
   messageRefusRepere, libelleEcartRepere, libelleCibleEstimee, phraseToitureLead,
   cibleActiveDuContexte, phraseSiteNonLocalise, estAtelierPompage, avertissementsDuContexte,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
@@ -286,6 +286,9 @@ function AtelierToiture({
   // exception.
   const utilisateurCourantId = useMemo(() => {
     try { return store.getState()?.auth?.user?.id ?? null } catch { return null }
+  }, [])
+  const nomUtilisateurCourant = useMemo(() => {
+    try { return nomCompletUtilisateur(store.getState()?.auth?.user) } catch { return '' }
   }, [])
   // CALX68 — intervalle d'autosauvegarde du brouillon, lu sur les réglages de
   // l'utilisateur connecté (MÊME patron `store.getState()` que
@@ -1408,15 +1411,13 @@ function AtelierToiture({
           <div className="cal-brouillon-bandeau rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
             data-testid="cal-brouillon-bandeau">
             <p className="cal-brouillon-titre text-xs font-semibold uppercase tracking-wide text-primary-text">
-              {brouillonPropose.serveur && !brouillonPropose.cePoste ? 'Brouillon d’un autre poste' : 'Brouillon local'}
+              {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).titre}
             </p>
             <p className={`mt-1 text-sm text-foreground ${brouillonDetailOuvert ? '' : 'hidden'} sm:block`} role="status"
               data-testid="cal-brouillon-detail">
               Un brouillon non enregistré du{' '}
-              {formaterHeureBrouillon(brouillonPropose.horodatage)} a été
-              trouvé {brouillonPropose.serveur && !brouillonPropose.cePoste
-                ? 'sur le serveur (enregistré par votre compte depuis un autre poste)'
-                : (brouillonPropose.cePoste ? 'sur le serveur (copie de celui de cet appareil)' : 'sur cet appareil')} — reprendre où vous en étiez, ou
+              {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).quand} a été
+              trouvé {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).lieu} — reprendre où vous en étiez, ou
               l’effacer et garder la dernière conception enregistrée.
             </p>
             <button type="button" className="mt-1 text-xs font-semibold text-primary-text underline sm:hidden"
@@ -1431,7 +1432,7 @@ function AtelierToiture({
                 data-testid="cal-brouillon-reprendre"
                 className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
               >
-                {`Reprendre le brouillon du ${formaterHeureBrouillon(brouillonPropose.horodatage)}`}
+                {`Reprendre le brouillon du ${libelleBrouillonPropose(brouillonPropose).quand}`}
               </button>
               <button
                 type="button"
