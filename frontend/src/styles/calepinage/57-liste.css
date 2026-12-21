@@ -20,7 +20,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 34px;
+  font-size: 28px; /* ACAL1310 : 28 px à 1440, 1024 et 390 */
   line-height: 1.1;
   letter-spacing: -0.02em;
 }

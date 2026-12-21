@@ -330,6 +330,21 @@ describe('CalepinageList (CAL35)', () => {
     }
   })
 
+  // ACAL1310 — le titre « Calepinages » mesure 28 px (la maquette), plus 34 px : valeur calculée de la feuille réelle.
+  it('ACAL1310 — le titre de la liste fait 28 px', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { container } = rendre()
+    await screen.findByTestId('liste-compteur')
+    const feuille = document.createElement('style')
+    feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/57-liste.css`, 'utf8')
+    document.head.appendChild(feuille)
+    try {
+      expect(getComputedStyle(container.querySelector('.cliste-titre')).fontSize).toBe('28px')
+    } finally {
+      feuille.remove()
+    }
+  })
+
   // ACAL1825 — écarts qui se lisent : la recherche de la maquette v2 fait 46 px (marge 14 px) ; le texte secondaire des
   // cartes lit les jetons de texte de la v2 (unité et reste du chiffre : texte-2 ; ville et pied : texte-3).
   it('ACAL1825 — la recherche fait 46 px et les textes des cartes lisent les jetons de texte de la v2', async () => {
