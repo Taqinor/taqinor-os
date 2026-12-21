@@ -234,7 +234,8 @@ describe('COUVBAT — la page BRANCHE le bloc servi (et retombe proprement sans 
     expect(CODE).toContain('data-batt-tick={n}');
     expect(CODE).toContain("remplit ? undefined : 'opacity-40'");
     // Bloc servi SANS cran pour ce n ⇒ non remplissable, jamais « supposé bon ».
-    expect(CODE).toContain('?.seRemplitTousLesJours ?? false)');
+    // R4 (lot 69) — cran absent ⇒ grisé ; cran au remplissage inconnu (`null`) ⇒ pas grisé.
+    expect(CODE).toContain('(cranTick ? cranTick.seRemplitTousLesJours !== false : false)');
     expect(CODE).not.toContain('?.seRemplitTousLesJours ?? true)');
   });
 
@@ -247,7 +248,8 @@ describe('COUVBAT — la page BRANCHE le bloc servi (et retombe proprement sans 
     expect(CODE).toContain('const BATTERY_SIM_MAX_UNITS = resolveBatterySimMaxUnits(');
     expect(CODE).toContain('offeredUnits, storageRealMax, batteryCoverage?.nbPacksMax ?? null');
     // Et l'avertissement couvre aussi le cas « aucun cran pour ce n ».
-    expect(CODE).toContain('(cfg.couverture ? (!cran || !cran.remplit) : false)');
+    // R4 (lot 69) — un cran au remplissage inconnu (`null`) n'avertit pas ; seul `false` servi.
+    expect(CODE).toContain('(cfg.couverture ? (!cran || cran.remplit === false) : false)');
   });
 
   it('les puces d’occupation et les onglets rendent la main au simulateur', () => {

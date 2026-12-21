@@ -154,7 +154,7 @@ describe('[...token].astro — message de sur-stockage, dérivé des données r�
     // remplacée.
     expect(CODE).toContain('id="battery-sim-overstorage"');
     expect(CODE).toContain('const hit = (!!refuse && refuse.n === n)');
-    expect(CODE).toContain('|| (cfg.couverture ? (!cran || !cran.remplit) : false);');
+    expect(CODE).toContain('|| (cfg.couverture ? (!cran || cran.remplit === false) : false);');
     expect(CODE).toContain('el.hidden = !hit;');
   });
 

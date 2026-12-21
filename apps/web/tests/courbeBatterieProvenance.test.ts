@@ -275,7 +275,7 @@ describe('3b. Charge incomplète d’un palier ACCEPTÉ', () => {
     // avec la condition d'origine (jamais un remplacement).
     expect(CODE).toContain('id="battery-sim-overstorage"');
     expect(CODE).toContain('const hit = (!!refuse && refuse.n === n)');
-    expect(CODE).toContain('|| (cfg.couverture ? (!cran || !cran.remplit) : false);');
+    expect(CODE).toContain('|| (cfg.couverture ? (!cran || cran.remplit === false) : false);');
   });
 
   it('les trois langues sont servies par data-i18n', () => {
