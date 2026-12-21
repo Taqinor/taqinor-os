@@ -14,8 +14,8 @@ touché, puis une par variante touchée (retenue ou portant un devis : ``Calepin
   pans et surfaces de pose ; ``kwc_pose`` vide quand un pan n'a pas de puissance lisible) ;
 * ``kwc_simule`` / ``production_simulee_kwh`` : ``production.total.kwc`` / ``p50_kwh`` du résultat RANGÉ
   (la dernière simulation, tel qu'enregistré : rien n'est relancé) ;
-* ``simulation`` : ``aucune`` (rien de rangé), ``à jour`` ou ``périmée`` (LE verdict servi,
-  ``services.comparaison.simulation_perimee_du_calepinage``) ; pour une variante, ``aucune`` ou
+* ``simulation`` : ``aucune`` (rien de rangé), ``à jour`` ou ``périmée`` (LE verdict servi, lu par
+  ``services.electrique.production_servie_seule`` : aucune relance mise en file) ; pour une variante, ``aucune`` ou
   ``rangée (fraîcheur non évaluée pour une variante)`` : aucun verdict n'est inventé ;
 * ``devis`` : chaque devis lié (calepinage : le sien et ceux des variantes ; variante : le sien)
   ``numéro référence statut date_envoi modifié le <date>`` ; ``modifié le`` est la dernière modification
@@ -86,15 +86,23 @@ def simulation_rangee(resultat):
 
 
 def etat_simulation(calepinage):
-    """``aucune`` / ``à jour`` / ``périmée`` : le verdict SERVI, jamais un second calcul."""
-    from apps.calepinage.services.comparaison import simulation_perimee_du_calepinage
-    from apps.calepinage.services.electrique import CLE_SIMULATION
+    """``aucune`` / ``à jour`` / ``périmée`` : le verdict SERVI, jamais un second calcul.
+
+    Lu par ``services.electrique.production_servie_seule`` (le ``simulation_perimee`` de ``resultat_servi``, même
+    calcul) et jamais par ``resultat_servi`` : ses lectures croisées comprennent l'état de la simulation automatique,
+    qui peut ranger un jeton en cache et mettre une relance du lead en file (``simulation_auto._relance_de_la_conso``)
+    — rien que la garde SQL ne voit. Températures refusées : ``à jour``, comme ``resultat_servi``."""
+    from apps.calepinage.services.electrique import CLE_SIMULATION, TemperaturesInvalides, production_servie_seule
 
     resultat = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
     entete = resultat.get(CLE_SIMULATION)
     if not (isinstance(entete, dict) and entete.get('hash_entree')):
         return 'aucune'
-    return 'périmée' if simulation_perimee_du_calepinage(calepinage) else 'à jour'
+    try:
+        perimee = production_servie_seule(calepinage).get('simulation_perimee')
+    except TemperaturesInvalides:
+        perimee = False
+    return 'périmée' if perimee else 'à jour'
 
 
 def _jour(horodatage):

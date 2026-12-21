@@ -12,7 +12,7 @@ rapport d'étude partout, le devis la reprend. »
   l'étape Résultats cite et que ``services/ecart_devis.py`` compare ;
 * décision : le P50 que le rapport d'étude imprime (``production.total.p50_kwh`` du résultat servi,
   ``services/rapport/production.py::_bloc_totaux``), lu par ``selectors_devis.productible_pose_servi``
-  (le même ``resultat_servi`` que ``GET resultat/``) ;
+  (sous ``productible_seul`` : les mêmes valeurs que le ``resultat_servi`` de ``GET resultat/``, sans relance) ;
 * listé quand ce résultat est incomplet (``complete`` faux : le contrat est dit périmé et la base de
   la pose est refusée au devis, ``ventes/horaire/productible_pose.py::base_depuis_servi``) et que
   les deux chiffres diffèrent au kWh près (la règle du rapport, ``rapport/production._meme_chiffre``).
@@ -219,7 +219,19 @@ def ligne_c(entete, layout):
 
 
 def lignes_du_devis(devis_id, calepinage):
-    """Les lignes (A, B, C) du devis ``devis_id`` porté par ``calepinage`` ; ``[]`` s'il n'est pas touché."""
+    """Les lignes (A, B, C) du devis ``devis_id`` porté par ``calepinage`` ; ``[]`` s'il n'est pas touché.
+
+    Lot 69 (ombrage-envoi, R1) — lues sous ``selectors_devis.productible_seul`` : le productible servi (et celui que
+    relit la production annoncée) vient de ``production_servie_seule``, mêmes valeurs que ``resultat_servi`` mais sans
+    l'état de la simulation automatique, qui peut ranger un jeton en cache et mettre une relance du lead en file —
+    rien que la garde SQL ne voit."""
+    from apps.calepinage.selectors_devis import productible_seul
+
+    with productible_seul():
+        return _lignes_du_devis(devis_id, calepinage)
+
+
+def _lignes_du_devis(devis_id, calepinage):
     # Lot 69 (critique, point 4) — aucune lecture directe de ``apps.ventes`` : la porte du calepinage.
     from apps.calepinage.selectors_devis import (
         conception_retenue_du_devis_id, devis_et_onduleur_du_moteur, devis_lu_par_pk, production_annoncee_du_devis,

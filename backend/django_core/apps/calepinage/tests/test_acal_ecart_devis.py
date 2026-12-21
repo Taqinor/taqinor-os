@@ -988,6 +988,31 @@ class GardeProductionNulleTest(SimpleTestCase):
         self.assertEqual(float(lignes[0]['valeur_future_kwh']), 12000.0)
         self.assertEqual(len(appels), 2)
 
+    def test_la_commande_lit_le_productible_seul_jamais_la_publication_entiere(self):
+        """R1 (lot 69, ombrage-envoi) — ``lignes_du_devis`` lit le productible et la production annoncée sous
+        ``productible_seul`` (``production_servie_seule``) : jamais l'état de la simulation automatique de
+        ``resultat_servi``, qui peut mettre une relance du lead en file pendant une commande en lecture."""
+        from apps.calepinage.management.commands.lister_devis_deux_productions import lignes_du_devis
+        from apps.calepinage.selectors_devis import _PRODUCTIBLE_SEUL
+
+        vu = []
+        devis = {'devis': 5, 'reference': 'DEV-5', 'statut': 'brouillon', 'date_envoi': None,
+                 'onduleur_du_moteur': None}
+        base = 'apps.calepinage.selectors_devis.'
+        with mock.patch(base + 'devis_et_onduleur_du_moteur', return_value=devis), \
+                mock.patch(base + 'conception_retenue_du_devis_id',
+                           return_value={'option': 'sans', 'production_annuelle_kwh': 10000.0}), \
+                mock.patch(base + 'productible_pose_servi', side_effect=lambda *a, **k: vu.append(
+                    _PRODUCTIBLE_SEUL.get()) or {'p50_kwh': 12000.0, 'complete': False, 'motif': 'x'}), \
+                mock.patch(base + 'tolerance_kwc_calepinage', return_value=0.1), \
+                mock.patch(base + 'production_annoncee_du_devis', side_effect=lambda *a: vu.append(
+                    _PRODUCTIBLE_SEUL.get()) or {'servie': True, 'signe': False}), \
+                mock.patch(base + 'devis_lu_par_pk', return_value=None):
+            lignes = lignes_du_devis(5, self._calepinage())
+        self.assertEqual([ligne['cas'] for ligne in lignes], ['A'])
+        self.assertEqual(vu, [True, True])
+        self.assertFalse(_PRODUCTIBLE_SEUL.get())  # rendu après la lecture
+
 
 class TablesOmbragePerimeesVarianteTest(SimpleTestCase):
     """Lot 69 (arrêt) — ``lister_tables_ombrage_perimees`` : la ligne d'une variante et les totaux, sans base."""
@@ -1017,6 +1042,24 @@ class TablesOmbragePerimeesVarianteTest(SimpleTestCase):
         a_jour = copy.deepcopy(self.PERIME)
         a_jour['zones'][0]['geometry']['solarAccess']['values'] = [0.9] * 12
         self.assertIsNone(ligne_de_variante(self._variante(a_jour)))
+
+    def test_etat_simulation_lu_sans_resultat_servi_ni_relance(self):
+        """R1 — le verdict de fraîcheur vient de ``production_servie_seule`` : ni ``resultat_servi`` ni l'état de la
+        simulation automatique (qui peut mettre une relance en file) ne sont appelés."""
+        from apps.calepinage.management.commands.lister_tables_ombrage_perimees import etat_simulation
+        from apps.calepinage.services.electrique import CLE_SIMULATION
+
+        calepinage = SimpleNamespace(pk=3, company_id=2, resultat={CLE_SIMULATION: {'hash_entree': 'h'}})
+        interdit = AssertionError('chemin qui peut mettre une relance en file')
+        with mock.patch('apps.calepinage.selectors.resultat_servi', side_effect=interdit), \
+                mock.patch('apps.calepinage.services.simulation_auto.etat_simulation_automatique',
+                           side_effect=interdit), \
+                mock.patch('apps.calepinage.services.electrique.production_servie_seule',
+                           side_effect=[{'simulation_perimee': True}, {'simulation_perimee': False}]) as lue:
+            self.assertEqual(etat_simulation(calepinage), 'périmée')
+            self.assertEqual(etat_simulation(calepinage), 'à jour')
+            self.assertEqual(etat_simulation(SimpleNamespace(resultat={})), 'aucune')
+        self.assertEqual(lue.call_count, 2)
 
     def test_cellule_des_devis_et_totaux(self):
         from apps.calepinage.management.commands.lister_tables_ombrage_perimees import (
