@@ -389,8 +389,8 @@ MENTION_ALTITUDE_INCONNUE = (
     "saisie."
 )
 MENTION_FUSEAU_INCONNU = (
-    "Fuseau horaire non renseigné : il se SAISIT (identifiant IANA, par "
-    "exemple « Africa/Casablanca ») — il ne se déduit JAMAIS de la longitude."
+    "Fuseau horaire non renseigné : il se saisit (identifiant IANA, par "
+    "exemple « Africa/Casablanca ») — il ne se déduit jamais de la longitude."
 )
 
 

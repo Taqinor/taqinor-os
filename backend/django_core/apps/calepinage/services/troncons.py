@@ -281,7 +281,7 @@ def _omission_aucun_cheminement():
         "aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon "
         "à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs "
         "longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a "
-        "PAS de chute calculable.")
+        "pas de chute calculable.")
 
 
 # ──────────────────────────────────── CALX225 : la section et la chute par tronçon
@@ -644,7 +644,7 @@ def _verdict_de_chute(cote, cumul, contributeurs, norme):
         verdict['detail'] = (
             "chute cumulée de %s %% mesurée sur %s, mais la cible ou le "
             "maximum ne sont pas publiés par la norme applicable : le "
-            "contrôle n'est PAS vérifiable, et aucune borne n'est supposée à "
+            "contrôle n'est pas vérifiable, et aucune borne n'est supposée à "
             "leur place." % (fr(cumul, 2), noms))
         return verdict
 
@@ -655,7 +655,7 @@ def _verdict_de_chute(cote, cumul, contributeurs, norme):
         verdict['detail'] = (
             "chute cumulée de %s %% bout en bout, au-dessus du maximum "
             "admissible de %s %% (%s). Pris isolément, un tronçon peut tenir "
-            "sa cible ; c'est leur SOMME qui déborde. Tronçons "
+            "sa cible ; c'est leur somme qui déborde. Tronçons "
             "contributeurs : %s — raccourcir la liaison, rapprocher "
             "l'organe, ou monter en section."
             % (fr(cumul, 2), fr(maximum, 1), reference_max, noms))

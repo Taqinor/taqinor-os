@@ -95,9 +95,9 @@ MOTIF_COUPURE_FICHE = (
 
 MOTIF_COUPURE_CALIBRE = (
     "aucun plafond d'unités n'est publié sur la fiche : la branche est "
-    "bornée par son COURANT CUMULÉ (%%s A par unité, « %s ») sous le plus "
+    "bornée par son courant cumulé (%%s A par unité, « %s ») sous le plus "
     "grand calibre normalisé du barème de disjoncteurs (%%s A, NF C 15-100 / "
-    "IEC 60947-2) — une borne NORMATIVE, pas une recommandation "
+    "IEC 60947-2) — une borne normative, pas une recommandation "
     "constructeur ; %%d unités par branche" % CHAMP_I_MAX)
 
 

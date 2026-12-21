@@ -90,6 +90,18 @@ class ManqueSansNomTechniqueTest(unittest.TestCase):
 
 
 class ManqueRegroupeTest(unittest.TestCase):
+    def test_lot69_aucune_ligne_en_double_et_l_ordre_est_garde(self):
+        from apps.calepinage.services.parcours_guide import _sans_doublon
+
+        def ligne(code, message, nombre=1, champ='x'):
+            return {'code': code, 'message': message, 'etape': 'electrique',
+                    'cible': {'onglet': 'reglages', 'champ': champ}, 'gravite': 'a_regler', 'nombre': nombre}
+
+        lignes = [ligne('b', 'deux'), ligne('a', 'un'), ligne('b', 'deux', 2), ligne('a', 'un', champ='y')]
+        uniques = _sans_doublon(lignes)
+        self.assertEqual([(u['code'], u['message'], u['cible']['champ'], u['nombre']) for u in uniques],
+                         [('b', 'deux', 'x', 3), ('a', 'un', 'x', 1), ('a', 'un', 'y', 1)])
+
     def test_norme_absente_trois_fois_donne_une_ligne_nombre_3(self):
         lignes = regrouper_manque([NORME, NORME, NORME])
         self.assertEqual(len(lignes), 1)
@@ -449,7 +461,7 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
         self.assertEqual(ligne['code'], 'divers')
 
     def test_coefficients_non_sources_une_ligne_par_coefficient_sans_cle_technique(self):
-        texte = ("Coefficients de température NON SOURCÉS sur la fiche de Panneau A (« temp_coeff_voc_pct_c » — "
+        texte = ("Coefficients de température non sourcés sur la fiche de Panneau A (« temp_coeff_voc_pct_c » — "
                  "coefficient de la tension à vide (β Voc) : -0,290 %/°C, « temp_coeff_pmax_pct_c » — coefficient "
                  "de la puissance crête (γ Pmax) : -0,350 %/°C). Ces valeurs sont les défauts du noyau, pas des "
                  "données constructeur.")

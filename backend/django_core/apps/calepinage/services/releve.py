@@ -250,7 +250,7 @@ def enregistrer_releve(calepinage, donnees, *, user=None):
     if releve_le is None:
         raise ReleveRefuse(
             "La date du relevé est obligatoire et s'écrit AAAA-MM-JJ : elle "
-            "est SAISIE, jamais déduite de la date d'envoi.", 'releve_le')
+            "est saisie, jamais déduite de la date d'envoi.", 'releve_le')
 
     _sans_caractere_interdit(donnees.get('chaines'), 'chaines')
     _sans_caractere_interdit(donnees.get('notes'), 'notes')
@@ -348,7 +348,7 @@ def modifier_releve(releve, donnees, *, user=None):
         if releve_le is None:
             raise ReleveRefuse(
                 "La date du relevé est obligatoire et s'écrit AAAA-MM-JJ : "
-                "elle est SAISIE, jamais déduite de la date d'envoi.",
+                "elle est saisie, jamais déduite de la date d'envoi.",
                 'releve_le')
         releve.releve_le = releve_le
     if 'chaines' in donnees:

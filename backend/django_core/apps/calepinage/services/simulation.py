@@ -176,7 +176,7 @@ MOTIF_SANS_POINT = (
     'longitude, elles ne se devinent pas.')
 
 MOTIF_FICHIER_PLUSIEURS_PANS = (
-    'La série météo déposée décrit UN plan ; ce calepinage en porte '
+    'La série météo déposée décrit un plan ; ce calepinage en porte '
     '{pans}. La même série sert donc à tous les pans : leurs irradiances ne '
     'sont pas distinguées.')
 
@@ -1789,7 +1789,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
 #: (jamais 0 %).
 MOTIF_ECRETAGE_SANS_AFFECTATION = (
     "Aucune table d'affectation des pans aux onduleurs : l'écrêtage d'un toit "
-    'à plusieurs pans se lit sur la SOMME des pans rattachés à chaque '
+    'à plusieurs pans se lit sur la somme des pans rattachés à chaque '
     "onduleur, et cette somme n'est pas connue — étape omise, aucune valeur "
     'supposée.')
 

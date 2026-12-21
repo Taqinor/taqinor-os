@@ -191,7 +191,7 @@ class PlafondInjectionTest(unittest.TestCase):
             plafond_injection_kw=2.5,
             plafond_injection_justification='Contrat de raccordement TEST',
             **PARC)
-        self.assertIn('plafond d’injection SAISI de 2,5 kW',
+        self.assertIn('plafond d’injection saisi de 2,5 kW',
                       resultat['objectif_dimensionnant'])
         self.assertNotIn('2.5', resultat['objectif_dimensionnant'])
 

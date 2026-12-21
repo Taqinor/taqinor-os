@@ -75,7 +75,7 @@ def _date_saisie(valeur):
         texte = (valeur or '').strip() if isinstance(valeur, str) else ''
         if not texte:
             raise PhotoRefusee(
-                "La date de prise de vue est obligatoire : elle est SAISIE, "
+                "La date de prise de vue est obligatoire : elle est saisie, "
                 "jamais déduite de la date d'import.", champ='prise_le')
         prise_le = parse_date(texte)
         if prise_le is None:

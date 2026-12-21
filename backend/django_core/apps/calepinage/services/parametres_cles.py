@@ -119,7 +119,7 @@ CLES_SIMULATION = (
     # CALX145
     ('attenuation_horizon', "Atténuation appliquée au profil d'horizon", '', 'PVGIS — printhorizon, profil DEM'),
     ('salissure_mensuelle_pct', 'Salissure, mois par mois (12 valeurs, ou une seule pour les douze)', '%',
-     'PVsyst — Soiling loss (facteurs MENSUELS, aucune valeur universelle par défaut)'),  # CALX161
+     'PVsyst — Soiling loss (facteurs mensuels, aucune valeur universelle par défaut)'),  # CALX161
     ('indisponibilite_fenetres', "Fenêtres d'arrêt de l'installation (début, fin, motif)", '',
      'PVsyst — Unavailability loss (des périodes d\'arrêt explicites, jamais un forfait annuel)'),  # CALX176
     ('auxiliaires_w_constants', 'Auxiliaires — terme constant en marche', 'W',
@@ -137,7 +137,7 @@ CLES_SIMULATION = (
     ('bifacial_pas_rangee_m', 'Pas entre rangées retenu pour la face arrière (repli quand le document ne le porte pas)',
      'm', 'PVsyst — Bifacial systems (facteurs de vue : pas entre rangées)'),  # CALX177
     ('bifacial_mismatch_arriere_pct', 'Mismatch de face arrière', '%',
-     'PVsyst — Bifacial systems (les 10 % du logiciel sont CITÉS en aide à la saisie, jamais préremplis)'),  # CALX177
+     'PVsyst — Bifacial systems (les 10 % du logiciel sont cités en aide à la saisie, jamais préremplis)'),  # CALX177
     ('seuil_derivation_acces', "Seuil d'accès solaire sous lequel un module est dérivé de sa chaîne", '',
      'PV*SOL — Shading due to nearby objects '
      '(la caractéristique du module s\'effondre selon le nombre de brins ombrés ; '

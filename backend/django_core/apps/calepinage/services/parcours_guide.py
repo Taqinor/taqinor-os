@@ -58,7 +58,7 @@ _CIBLE_FICHE = ('resultats', 'materiel-electrique', '', 'info')
 #: « module : tension à vide (Voc) », « module « X » : … », « onduleur : … » (``chaines.concevoir_par_pan``).
 _VALEUR_ABSENTE = re.compile(r'^(module|onduleur)(?: « ([^»]*) »)? : (?!aucun )(.+)$', re.IGNORECASE)
 #: ``chaines._avertissement_coefficients_non_sources`` : « … sur la fiche de <nom> (« clé » — libellé : valeur, …). »
-_COEFFICIENTS = re.compile(r'^Coefficients de température NON SOURCÉS sur la fiche de (.+?) \((« .+?)\)\. ')
+_COEFFICIENTS = re.compile(r'^Coefficients de température non sourcés sur la fiche de (.+?) \((« .+?)\)\. ')
 _COEFFICIENT = re.compile(r'« ([^»]+) » — (.+?) : (.+?)(?=, « |$)')
 #: ``ventes.electrical_service.motifs_fiche_incomplete`` (lu par le contrôle du ratio) : un geste et un chemin
 #: RÉPÉTÉS par valeur ; la ligne les dit une fois, valeurs nommées, matériel par matériel.
@@ -332,7 +332,22 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
             groupes[(code, nom)] = _ligne_de_fiche(code, '%s %s' % (_capitale(nom), _DE[code]))
     lignes += [_ligne_sans_fiche(role, d) for role, d in sans_fiche.items()] + list(groupes.values())
     _vers_la_fiche(lignes, materiel)
-    return lignes
+    return _sans_doublon(lignes)
+
+
+def _sans_doublon(lignes):
+    """Lot 69 — « Ce qui manque encore » ne sert jamais deux lignes identiques (même code, même étape, même cible, même
+    phrase, une fois la phrase rendue lisible) : la première garde sa place, ``nombre`` additionne les lignes fondues."""
+    vues, uniques = {}, []
+    for ligne in lignes:
+        cle = (ligne.get('code'), ligne.get('etape'), ligne.get('message'),
+               tuple(sorted((k, str(v)) for k, v in (ligne.get('cible') or {}).items())))
+        if cle in vues:
+            vues[cle]['nombre'] = (vues[cle].get('nombre') or 0) + (ligne.get('nombre') or 0)
+            continue
+        vues[cle] = ligne
+        uniques.append(ligne)
+    return uniques
 
 
 #: R42-11 (reste c) — le rôle du matériel dont une ligne de fiche nomme une valeur.

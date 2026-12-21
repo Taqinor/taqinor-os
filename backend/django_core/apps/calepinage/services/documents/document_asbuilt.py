@@ -41,7 +41,7 @@ CODE_DOCUMENT = 'document_asbuilt'
 
 #: Libellé FRANÇAIS de la source du prévu (``services.asbuilt.SOURCE_*``).
 LIBELLE_SOURCE_PREVU = {
-    'variante retenue': 'la variante RETENUE du calepinage',
+    'variante retenue': 'la variante retenue du calepinage',
     'document du calepinage': 'le document du calepinage (aucune variante '
                               'retenue)',
 }

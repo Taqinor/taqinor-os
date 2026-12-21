@@ -306,9 +306,9 @@ def verdict_de_pose(resultat):
         return "Pose complète : %d modules posés, optimum prouvé." % modules
     borne = preuve.get('borne_superieure')
     if borne is None:
-        return ("Pose retenue : %d modules posés, optimum NON prouvé."
+        return ("Pose retenue : %d modules posés, optimum non prouvé."
                 % modules)
-    return ("Pose retenue : %d modules posés, optimum NON prouvé "
+    return ("Pose retenue : %d modules posés, optimum non prouvé "
             "(borne supérieure : %d)." % (modules, borne))
 
 

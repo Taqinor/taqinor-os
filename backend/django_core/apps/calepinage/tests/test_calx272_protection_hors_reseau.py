@@ -226,7 +226,7 @@ class SansSeuilsTest(unittest.TestCase):
             'mois': 2, 'libelle': 'février', 'consommation_kwh': 8.0,
             'defaillance_kwh': 2.705, 'heures_defaillantes': 2,
             'taux_defaillance': 0.3382},
-        'mentions': ['Banque supposée PLEINE au premier pas : c’est '
+        'mentions': ['Banque supposée pleine au premier pas : c’est '
                      'l’hypothèse la plus favorable, et elle est annoncée.'],
     }
 

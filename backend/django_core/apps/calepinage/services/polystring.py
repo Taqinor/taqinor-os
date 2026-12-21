@@ -65,7 +65,7 @@ COUPLAGES_ADMIS = (COUPLAGE_PARALLELE,)
 MOTIF_SANS_SAISIE = (
     "Aucun groupe polystring saisi : la répartition des chaînes sur les "
     "entrées MPPT est celle d'aujourd'hui, inchangée. Le polystring est une "
-    "DÉCISION de câblage, jamais un regroupement deviné.")
+    "décision de câblage, jamais un regroupement deviné.")
 
 MOTIF_SANS_CHAINES = (
     "Aucune chaîne calculée sur ce calepinage : il n'y a rien à regrouper "
@@ -182,7 +182,7 @@ def _entree_mppt(valeur, chemin, entrees_fiche):
     except (TypeError, ValueError):
         raise PolystringRefuse(
             "Entrée MPPT du groupe polystring manquante ou illisible "
-            "(reçu : %r) : indiquez le NUMÉRO de l'entrée sur laquelle les "
+            "(reçu : %r) : indiquez le numéro de l'entrée sur laquelle les "
             "pans sont mis en parallèle." % (valeur,), champ=champ) from None
     if mppt < 1:
         raise PolystringRefuse(
@@ -215,7 +215,7 @@ def _pans_du_groupe(valeur, chemin, labels, reclames, mppt):
         if label in reclames:
             raise PolystringRefuse(
                 "Pan « %s » réclamé par deux groupes polystring (entrées "
-                "MPPT %d et %d) : un pan ne se câble que sur UNE entrée."
+                "MPPT %d et %d) : un pan ne se câble que sur une entrée."
                 % (label, reclames[label], mppt),
                 champ='%s.%d' % (champ, rang))
         reclames[label] = mppt
@@ -233,7 +233,7 @@ def _refuser_couplage_non_parallele(couplage, chemin, pans):
     if valeur in COUPLAGES_ADMIS:
         return
     raise PolystringRefuse(
-        "Couplage « %s » REFUSÉ pour les pans %s : %s. Seule la mise en "
+        "Couplage « %s » refusé pour les pans %s : %s. Seule la mise en "
         "parallèle sur une entrée MPPT est ouverte — chaque pan garde ses "
         "propres chaînes, calculées à sa propre orientation."
         % (couplage, ', '.join(pans), REGLE_UNE_ORIENTATION_PAR_CHAINE),
@@ -388,7 +388,7 @@ MOTIF_SANS_SEUIL = (
     % (CLE_TOLERANCE_ACCEPTABLE, CLE_TOLERANCE_BLOQUANTE))
 
 MOTIF_SANS_MESURE = (
-    "écart non mesurable : il faut au moins DEUX branches dont la puissance "
+    "écart non mesurable : il faut au moins deux branches dont la puissance "
     "crête est connue pour comparer un groupe à lui-même.")
 
 LIBELLE_VERDICT_TOLERANCE = (
@@ -398,7 +398,7 @@ REFERENCE_TOLERANCE_PVSOL = (
     "PV*SOL — Polystring connection : le logiciel tient un écart « up to "
     "4 % » pour acceptable et « exceeding 10 % » pour bloquant "
     "(https://help.valentin-software.com/pvsol/en/pages/inverters/"
-    "polystring-connection/). Ces chiffres sont AFFICHÉS EN AIDE à la "
+    "polystring-connection/). Ces chiffres sont affichés EN aide à la "
     "saisie des deux réglages société, jamais préremplis.")
 
 
@@ -444,7 +444,7 @@ def ecart_de_groupe(groupe, *, reglages=None):
             * 100.0 / haute['puissance_kwc'], 3)
     base = ("puissance crête la plus élevée du groupe : %s kWc sur le pan "
             "« %s » ; la plus faible : %s kWc sur le pan « %s ». Chaque "
-            "branche est mesurée À SON ORIENTATION, publiée à côté du "
+            "branche est mesurée À son orientation, publiée à côté du "
             "chiffre — aucun coefficient d'irradiance n'est appliqué ici."
             % (haute['puissance_kwc'], haute['pan'],
                basse['puissance_kwc'], basse['pan']))
@@ -527,7 +527,7 @@ def _verdict_tolerance(ecart_pct, acceptable, bloquante):
     if bloquante is not None and ecart_pct > bloquante['valeur'] + 1e-9:
         return _verdict(
             STATUT_BLOQUANT,
-            "écart de %s %% au-dessus du seuil BLOQUANT de %s %% : les deux "
+            "écart de %s %% au-dessus du seuil bloquant de %s %% : les deux "
             "branches sont trop dissemblables pour partager une entrée MPPT."
             % (ecart_pct, bloquante['valeur']),
             source=bloquante, borne=bloquante['valeur'], valeur=ecart_pct)
@@ -535,7 +535,7 @@ def _verdict_tolerance(ecart_pct, acceptable, bloquante):
         plafond = bloquante['valeur'] if bloquante is not None else None
         return _verdict(
             STATUT_ALERTE,
-            "écart de %s %% au-dessus du seuil ACCEPTABLE de %s %%%s : le "
+            "écart de %s %% au-dessus du seuil acceptable de %s %%%s : le "
             "montage tient, c'est la branche la plus faible qui sera suivie."
             % (ecart_pct, acceptable['valeur'],
                (', sous le seuil bloquant de %s %%' % plafond)

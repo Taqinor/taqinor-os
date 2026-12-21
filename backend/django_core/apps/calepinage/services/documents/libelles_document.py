@@ -274,7 +274,7 @@ LIBELLES = {
                          'en': 'Inter-annual variability'},
     'prod_quantiles_annuels': {
         'fr': "Les valeurs P50, P75 et P90 ci-dessus sont des quantiles "
-              "ANNUELS : elles décrivent la variabilité d'une année "
+              "annuels : elles décrivent la variabilité d'une année "
               "d'exploitation, pas une garantie sur la durée de vie de "
               "l'installation.",
         'en': 'The P50, P75 and P90 values above are ANNUAL quantiles: they '
@@ -555,11 +555,11 @@ for _code, _fr, _en in (
         ('val_ecart_mensuel', 'Écart mensuel contre PVcalc (%)',
          'Monthly difference vs PVcalc (%)'),
         ('val_informatif',
-         "Ces écarts sont INFORMATIFS : ils mesurent la distance entre notre "
+         "Ces écarts sont informatifs : ils mesurent la distance entre notre "
          "chaîne de calcul et un outil de référence sur des sites types, ils "
          "ne garantissent pas la production d'une installation donnée. "
          "Aucune validation indépendante n'est revendiquée.",
-         'These differences are INFORMATIVE: they measure the distance '
+         'These differences are informative: they measure the distance '
          'between our calculation chain and a reference tool on typical '
          'sites, they do not guarantee the output of a given installation. '
          'No independent validation is claimed.'),

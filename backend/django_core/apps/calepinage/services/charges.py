@@ -36,7 +36,7 @@ TYPES_DE_CHARGE = ('vehicule', 'pac', 'clim')
 
 #: La répartition employée dans une fenêtre saisie, DITE explicitement.
 MENTION_REPARTITION = (
-    "L'énergie est répartie UNIFORMÉMENT sur la fenêtre saisie : c'est "
+    "L'énergie est répartie uniformément sur la fenêtre saisie : c'est "
     "l'hypothèse la plus neutre, et elle est annoncée. Aucune courbe de "
     'recharge « réaliste » n’est inventée.')
 
@@ -94,7 +94,7 @@ def _nombre_signe(valeur, *, champ, libelle):
 def _fenetre(heures, *, champ, libelle):
     if not heures:
         raise ChargeInvalide(
-            f'{libelle} est obligatoire : sans elle, on ne sait pas QUAND la '
+            f'{libelle} est obligatoire : sans elle, on ne sait pas quand la '
             'charge pèse sur la courbe — et le taux d’autoconsommation en '
             'dépend entièrement.', champ=champ)
     lues = []
@@ -335,7 +335,7 @@ def _points_cop(cop_points):
     if len(points) < 2:
         raise ChargeInvalide(
             'Le COP par température de la pompe à chaleur demande au moins '
-            f'deux points SAISIS (reçu : {len(points)}) — un seul point ne '
+            f'deux points saisis (reçu : {len(points)}) — un seul point ne '
             "permet aucune interpolation, et PV*SOL cite typiquement quatre "
             'points (A2/W35, A-7/W35, A7/W35, A10/W35).',
             champ='pac.cop_points')
@@ -453,7 +453,7 @@ def courbe_pac(*, puissance_kw=None, cop=None, cop_points=None,
             hypotheses.append(
                 "Au moins une heure active porte une température hors de "
                 "la plage des points de COP saisis : le point "
-                'extrême le plus proche a été employé, AUCUNE '
+                'extrême le plus proche a été employé, aucune '
                 'extrapolation.')
         energie = sum(courbe)
         return {

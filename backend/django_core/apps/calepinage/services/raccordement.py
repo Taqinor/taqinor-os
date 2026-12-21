@@ -611,7 +611,7 @@ def _puissance_injectee_kva(conception, cos_phi, source_cos_phi, *,
         return (active / cos_phi,
                 '%s, source : %s' % (origine, source_cos_phi), '')
     return (None, '',
-            "la puissance APPARENTE injectée n'est pas calculable : la fiche "
+            "la puissance apparente injectée n'est pas calculable : la fiche "
             "onduleur ne publie pas " + _nom('s_max_kva') + " et aucun cos φ imposé "
             "n'est saisi. Aucun cos φ n'est supposé — une puissance active "
             "n'est pas une puissance apparente.")
@@ -981,7 +981,7 @@ def _attribuer(onduleurs):
     if len(unites) > 1:
         omissions.append(
             "le parc mélange des puissances en kVA et en kW AC : un "
-            "déséquilibre se mesure entre grandeurs de MÊME nature. Publiez "
+            "déséquilibre se mesure entre grandeurs de même nature. Publiez "
             "la même grandeur pour tous les onduleurs.")
     charges = {phase: round(valeur, 4) for phase, valeur in charges.items()}
     return (affectation, charges, omissions)

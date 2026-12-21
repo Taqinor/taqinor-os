@@ -153,7 +153,9 @@ class AucuneLongueurParDefautTest(SimpleTestCase):
         omission = paquet['omissions'][0]
         self.assertIsNone(omission['troncon'])
         self.assertEqual(omission['champ'], 'electrical.cheminements')
-        self.assertIn('PAS de chute calculable', omission['motif'])
+        self.assertIn('pas de chute calculable', omission['motif'])
+        # Lot 69 — aucun mot en majuscules d'insistance dans la phrase servie.
+        self.assertNotRegex(omission['motif'], r'\b[A-ZÉÈÀ]{3,}\b')
 
 
 class DeniveleTest(SimpleTestCase):

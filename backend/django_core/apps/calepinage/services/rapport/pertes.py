@@ -84,7 +84,7 @@ CSS_SECTION = (
 MENTION_CASCADE_ABSENTE = (
     "La cascade séquentielle des pertes n'a pas été produite pour ce "
     "calepinage (aucune simulation, ou simulation périmée) : la liste "
-    "ci-dessous est celle des postes DÉCLARÉS, sans ordre d'application ni "
+    "ci-dessous est celle des postes déclarés, sans ordre d'application ni "
     "énergie consommée par poste.")
 
 

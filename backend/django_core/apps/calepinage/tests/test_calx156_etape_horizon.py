@@ -184,7 +184,7 @@ class DoubleMasquageTest(SimpleTestCase):
         contexte['meteo']['horizon']['origine'] = origine
         rendue, etape = etape_horizon.appliquer(self.serie, contexte)
         self.assertIs(rendue, self.serie,
-                      'une étape omise laisse la série INCHANGÉE.')
+                      'une étape omise laisse la série inchangée.')
         self.assertTrue(etape['motif_omission'])
         self.assertIsNone(etape['source'])
         return etape

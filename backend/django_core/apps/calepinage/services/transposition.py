@@ -94,7 +94,7 @@ def _decalage_minutes(serie):
         raise EntreeInvalide(
             f"La série météo horizontale déclare {len(decalages)} décalages "
             f"horaires par rapport à l'heure UTC ({declares}) : la position du "
-            "soleil se calcule sur UN décalage, et choisir l'heure d'été ou "
+            "soleil se calcule sur un décalage, et choisir l'heure d'été ou "
             "d'hiver à la place du fichier décalerait le soleil en silence. "
             'Corrigez le décalage horaire du fichier météo.',
             champ=CHAMP_DECALAGE)

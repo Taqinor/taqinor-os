@@ -111,14 +111,14 @@ REFERENCE_PLAFOND = (
 
 #: La référence de méthode publiée avec le bloc.
 REFERENCE = (
-    'HelioScope — Maximum Allowable Design Size : la performance de CHAQUE '
+    'HelioScope — Maximum Allowable Design Size : la performance de chaque '
     'module est modélisée, pour chaque heure, plutôt qu’un module simulé '
     'puis mis à l’échelle — https://help-center.helioscope.com/hc/en-us/'
     'articles/8537729072019-Maximum-Allowable-Design-Size.')
 
 #: Ce que la méthode dit d'elle-même, publié dans ``entree.methode``.
 METHODE = (
-    'Un passage complet de la chaîne de pertes PAR MODULE, sur la part 1/N '
+    'Un passage complet de la chaîne de pertes par module, sur la part 1/N '
     'de la série de son pan ; les modules d’un pan qui partagent le même '
     'accès solaire sont calculés une seule fois et comptés autant de fois '
     "qu'ils sont — l'agrégat est donc exact, jamais échantillonné.")
@@ -135,7 +135,7 @@ MOTIF_SANS_METEO = (
 
 MOTIF_TRONCATURE = (
     'Le document porte {modules} modules, au-delà du plafond de {plafond} : '
-    'la liste module par module n’est PAS publiée — seuls l’agrégat par '
+    'la liste module par module n’est pas publiée — seuls l’agrégat par '
     'chaîne et le total le sont, et ils restent justes. Le plafond se règle '
     'par « {cle} ».')
 

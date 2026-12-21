@@ -60,7 +60,7 @@ def note_de_resolution(mesure, pas_charge, service=None):
     if pas_charge is None or pas_charge >= mesure:
         return note
     return note + (
-        f' La courbe de charge, elle, garde SON pas de {pas_charge} min : '
+        f' La courbe de charge, elle, garde son pas de {pas_charge} min : '
         'elle n\'est pas ramenée à l\'heure, et la météo y est maintenue en '
-        f'ESCALIER — la même valeur pour les {mesure // pas_charge} pas '
+        f'escalier — la même valeur pour les {mesure // pas_charge} pas '
         'd\'une même heure.')

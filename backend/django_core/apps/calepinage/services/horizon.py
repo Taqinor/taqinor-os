@@ -128,7 +128,7 @@ def _lire_profil(charge):
     if not isinstance(lignes, list) or not lignes:
         raise PvgisIndisponible(
             "La réponse de PVGIS ne porte aucun profil d'horizon : le champ "
-            'reste VIDE et le dit — aucun horizon plat n’est inventé.',
+            'reste vide et le dit — aucun horizon plat n’est inventé.',
             champ='horizon')
 
     points = []
@@ -221,7 +221,7 @@ def reechantillonner_pour_pvgis(profil):
     azimuts = sorted(releves)
     if len(azimuts) < DIRECTIONS_MINIMALES:
         raise EntreeInvalide(
-            f'Le profil ne relève que {len(azimuts)} direction(s) DISTINCTE'
+            f'Le profil ne relève que {len(azimuts)} direction(s) distincte'
             f'(s) sur {nombre} points : il en faut au moins '
             f'{DIRECTIONS_MINIMALES}.', champ='horizon')
     _refuser_un_tour_incomplet(azimuts)

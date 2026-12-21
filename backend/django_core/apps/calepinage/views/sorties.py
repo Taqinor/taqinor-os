@@ -102,6 +102,7 @@ def inventaire_des_sorties(calepinage):
 
     La forme est celle de ``contract_samples/calepinage_sorties.json`` (PACT10).
     """
+    from ..services.export_dxf import dxf_porte_les_chaines
     from ..services.planche import geometrie_de_planche, PlancheRefusee
 
     base = _base(calepinage)
@@ -133,6 +134,8 @@ def inventaire_des_sorties(calepinage):
         }
 
     dessinable = geometrie is not None
+    # Lot 69 — « le DXF porte les chaînes » : la MÊME lecture que l'export (``export_dxf``).
+    dxf_chaines = dessinable and dxf_porte_les_chaines(calepinage)
     sorties = [
         entree('planche_pdf', 'Planche de calepinage cotée (A3)', 'pdf',
                'planche.pdf/', dessinable, motif_dessin),
@@ -179,6 +182,7 @@ def inventaire_des_sorties(calepinage):
         # n'existe pas.
         'layout_hash': calepinage.layout_hash or None,
         'version_moteur': calepinage.version_moteur or None,
+        'dxf_porte_les_chaines': bool(dxf_chaines),
         'sorties': sorties,
     }
 

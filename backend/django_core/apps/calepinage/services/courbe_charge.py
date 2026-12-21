@@ -128,13 +128,13 @@ MOTIF_BATTERIE = (
 
 #: La mention portée par une charge de véhicule seulement PRÉVUE (Q2).
 MENTION_VEHICULE_PLANIFIE = (
-    "Véhicule seulement PRÉVU : la courbe le compte quand même, et le devis "
+    "Véhicule seulement prévu : la courbe le compte quand même, et le devis "
     'le dit — « avec votre future voiture ».')
 
 #: La mention portée quand une charge est plafonnée par sa fenêtre (Q11).
 MENTION_PLAFOND = (
     'La charge demandée ne tient pas dans la fenêtre saisie à la puissance '
-    'saisie : elle est PLAFONNÉE à ce que la fenêtre peut délivrer '
+    'saisie : elle est plafonnée à ce que la fenêtre peut délivrer '
     '({plafond} kWh/jour au lieu de {demande} kWh/jour), et le dit plutôt que '
     "de faire déborder l'énergie sur des heures que personne n'a déclarées.")
 
@@ -308,10 +308,10 @@ def _base_layout(points, declaration, avertissements):
     conception = _conception_posee_par_le_serveur(layout)
     origine = (LUES_SUR_LA_CONCEPTION.format(version=conception.get('version'))
                if conception is not None else
-               "SAISIES dans l'atelier (méthode « {methode} »)".format(
+               "saisies dans l'atelier (méthode « {methode} »)".format(
                    methode=profil.get('methode') or 'non renseignée'))
     return _repeter_courbe24(points, courbe24, saisons, origine,
-                             'SAISIE (« consumption.saisons »)', avertissements)
+                             'saisie (« consumption.saisons »)', avertissements)
 
 
 def _repeter_courbe24(points, courbe24, saisons, origine, quelle_saison,
@@ -469,14 +469,14 @@ def _base_mensuelle(points, declaration, avertissements, annees=1):
         for rang in rangs:
             courbe[rang] = morceau[rang]
     avertissements.append(
-        'Courbe de base : les kWh SAISIS mois par mois ({nombre} mois '
+        'Courbe de base : les kWh saisis mois par mois ({nombre} mois '
         'renseignés sur 12), répartis à l\'intérieur de chaque mois.'.format(
             nombre=len(par_mois)))
     avertissements.append(mention)
     if uniforme or plat:
         avertissements.append(
             "À défaut de profil type exploitable, l'énergie de chaque mois "
-            'est répartie UNIFORMÉMENT sur ses heures : hypothèse la plus '
+            'est répartie uniformément sur ses heures : hypothèse la plus '
             'neutre, et elle est annoncée.')
     if absents:
         avertissements.append(
@@ -514,13 +514,13 @@ def _base_profil_type(points, declaration, avertissements, annees=1):
         forme = [1.0] * 24
     courbe, plat = _etaler_forme(points, forme, energie * annees)
     avertissements.append(
-        'Courbe de base : énergie annuelle SAISIE ({energie} kWh), mise en '
+        'Courbe de base : énergie annuelle saisie ({energie} kWh), mise en '
         "forme sur l'année.".format(energie=round(energie, 2)))
     avertissements.append(mention)
     if uniforme or plat:
         avertissements.append(
             "À défaut de profil type exploitable, l'énergie annuelle est "
-            'répartie UNIFORMÉMENT sur les heures de la série : hypothèse la '
+            'répartie uniformément sur les heures de la série : hypothèse la '
             'plus neutre, et elle est annoncée.')
     return courbe
 
@@ -674,7 +674,7 @@ def _fenetre_appareil(charge, *, champ):
     if not heures:
         raise ChargeInvalide(
             'La plage horaire est obligatoire : sans elle, on ne sait pas '
-            'QUAND la charge pèse sur la courbe — et le taux '
+            'quand la charge pèse sur la courbe — et le taux '
             "d'autoconsommation en dépend entièrement.", champ=champ)
     lues = []
     for valeur in heures:
@@ -731,7 +731,7 @@ def _courbe_appareil(charge, code):
         'libelle': LIBELLES_APPAREIL[code],
         'courbe': courbe,
         'hypotheses': [
-            'Puissance SAISIE ({kw} kW) appliquée sur les heures SAISIES '
+            'Puissance saisie ({kw} kW) appliquée sur les heures saisies '
             '({heures}) : l\'énergie d\'une heure active est la puissance '
             "elle-même, rien n'est supposé.".format(
                 kw=kw, heures=', '.join(str(heure) for heure in heures))],
@@ -940,7 +940,7 @@ def _charges_annuelles(declaration, points, contigues, avertissements):
         })
         if charge.get('planifie'):
             avertissements.append(
-                '« {libelle} » est seulement PRÉVU : sa consommation est '
+                '« {libelle} » est seulement prévu : sa consommation est '
                 'comptée et le devis le dit.'.format(
                     libelle=blocs[-1]['libelle']))
     return blocs
@@ -1045,7 +1045,7 @@ def construire_courbe_charge(serie, contexte=None, *, consommation=None):
     if rangs_sans_production is None and charges:
         avertissements.append(
             "Aucune colonne de production lisible sur la série : l'énergie "
-            'des charges qui tombe à des heures sans soleil n\'est PAS '
+            'des charges qui tombe à des heures sans soleil n\'est pas '
             'chiffrée (elle serait devinée).')
 
     detail = []

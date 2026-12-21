@@ -211,7 +211,7 @@ def _refuser_numero_de_module_double(document):
                     f'Document refusé au champ « {chemin} » : le numéro de '
                     f'module {numero} est déjà porté par '
                     f'« zones.{rang}.geometry.panels.{vus[numero]}.n » — sur '
-                    f'un même pan, un numéro désigne UN module et un seul.',
+                    f'un même pan, un numéro désigne un module et un seul.',
                     champ=chemin)
             vus[numero] = place
 

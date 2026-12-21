@@ -43,7 +43,8 @@ def inventaire_des_sorties(calepinage):
     """
     lisible = bool(calepinage.resultat)
     with mock.patch.object(vue_sorties, '_motif_note',
-                           return_value=None if lisible else SANS_RESULTAT):
+                           return_value=None if lisible else SANS_RESULTAT), \
+            mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()):
         return vue_sorties.inventaire_des_sorties(calepinage)
 
 
@@ -67,6 +68,13 @@ class FormeDuContratTest(SimpleTestCase):
     def test_les_cles_de_racine_sont_celles_du_contrat(self):
         self.assertEqual(sorted(self.reponse),
                          sorted(CONTRAT['exemple']))
+
+    def test_lot69_la_liste_dit_si_le_dxf_porte_les_chaines(self):
+        self.assertIs(self.reponse['dxf_porte_les_chaines'], False)  # aucune affectation publiée
+        module = {'module': 'P1#1', 'chaine': 'S1'}
+        with mock.patch('apps.calepinage.services.export_dxf._geometrie_et_modules',
+                        return_value=({}, [module])):
+            self.assertIs(vue_sorties.inventaire_des_sorties(FauxCalepinage())['dxf_porte_les_chaines'], True)
 
     def test_les_cles_d_une_sortie_sont_celles_du_contrat(self):
         attendues = sorted(CONTRAT['exemple']['sorties'][0])

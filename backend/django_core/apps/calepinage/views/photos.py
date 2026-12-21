@@ -97,10 +97,10 @@ class PhotoSiteChampsSerializer(serializers.Serializer):
                                required=False)
     prise_le = DateStricte(error_messages={
         'required': ("La date de prise de vue est obligatoire : elle est "
-                     "SAISIE, jamais déduite de la date d'import."),
+                     "saisie, jamais déduite de la date d'import."),
         'invalid': "Date de prise de vue illisible : attendu AAAA-MM-JJ.",
         'null': ("La date de prise de vue est obligatoire : elle est "
-                 "SAISIE, jamais déduite de la date d'import.")})
+                 "saisie, jamais déduite de la date d'import.")})
     legende = ChaineStricte(required=False, allow_blank=True)
 
 

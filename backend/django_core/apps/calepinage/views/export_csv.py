@@ -96,7 +96,7 @@ _MOTIF_COLONNES = '^(?:%s)(?:,(?:%s))*$' % (_ALTERNATIVE_COLONNES,
             # de noms connus séparés par des virgules (le serveur refusait
             # toute autre valeur en 400 alors que le schéma disait « chaîne »).
             type={'type': 'string', 'pattern': _MOTIF_COLONNES},
-            description='CALX313, export horaire SEULEMENT — liste de '
+            description='CALX313, export horaire seulement — liste de '
                         "colonnes séparées par des virgules (sous-ensemble "
                         'de `COLONNES_HORAIRE`) ; omis = les sept colonnes '
                         "historiques (comportement d'avant CALX313, "
@@ -104,9 +104,9 @@ _MOTIF_COLONNES = '^(?:%s)(?:,(?:%s))*$' % (_ALTERNATIVE_COLONNES,
         OpenApiParameter(
             name='pas', type=OpenApiTypes.STR, required=False,
             enum=['horaire', 'jour', '15min'],
-            description="CALX313, export horaire SEULEMENT — 'horaire' "
+            description="CALX313, export horaire seulement — 'horaire' "
                         "(défaut), 'jour' (ACAL755 : une ligne par jour) ou "
-                        "'15min' (REFUSÉ : la série 15 minutes "
+                        "'15min' (refusé : la série 15 minutes "
                         "n'est pas encore produite, jamais une "
                         'interpolation).'),
     ],

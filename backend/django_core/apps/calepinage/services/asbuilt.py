@@ -427,7 +427,7 @@ def _releve_le(brut):
     if releve_le is None:
         raise PoseRefusee(
             "La date du relevé est obligatoire et s'écrit AAAA-MM-JJ : elle "
-            "est SAISIE, jamais déduite de la date de synchronisation.",
+            "est saisie, jamais déduite de la date de synchronisation.",
             'releve_le')
     return releve_le
 

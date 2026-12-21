@@ -342,7 +342,7 @@ def _valider_pas(pas):
         raise ExportImpossible(
             "L'export au pas de 15 minutes n'est pas disponible : la série "
             "au pas de 15 minutes n'est pas encore produite par le moteur, "
-            'et ce module n\'interpole JAMAIS une série horaire pour la '
+            'et ce module n\'interpole jamais une série horaire pour la '
             'remplacer.', champ='pas')
 
 

@@ -75,7 +75,7 @@ ENCART_OPTIMUM_PROUVE = (
     "recherche exhaustive dans le pas de recherche publié ci-dessous, "
     "qu'aucune disposition ne pose davantage de modules que le nombre "
     "retenu — c'est ce que portent conjointement « optimal » et « méthode "
-    "exacte ». Cela NE signifie PAS que la pose retenue soit la seule "
+    "exacte ». Cela NE signifie pas que la pose retenue soit la seule "
     "physiquement réalisable, ni qu'elle intègre une cote encore à "
     "confirmer : sans cette preuve, seule une borne supérieure encadre le "
     "nombre de modules atteignable, et le régime le dit alors explicitement.")

@@ -292,7 +292,7 @@ def _kit(roof_layout, produit, cotes_module, inclinaison_deg, orientation,
     if longueur_m is None or largeur_m is None \
             or longueur_m <= 0 or largeur_m <= 0:
         raise TraductionRefusee(
-            "Ce document ne dit pas quelles sont les COTES du panneau : "
+            "Ce document ne dit pas quelles sont les cotes du panneau : "
             "rattachez le produit du catalogue (sa fiche technique porte "
             "la longueur et la largeur) ou transmettez les cotes du "
             "panneau. Les cotes d'un autre "
@@ -303,7 +303,7 @@ def _kit(roof_layout, produit, cotes_module, inclinaison_deg, orientation,
         puissance = _nombre(roof_layout.get('panelWatt'))
     if puissance is None or puissance <= 0:
         raise TraductionRefusee(
-            "Ce document ne dit pas quelle est la PUISSANCE du panneau : "
+            "Ce document ne dit pas quelle est la puissance du panneau : "
             "renseignez-la, ou complétez la fiche technique du produit, "
             "avant de calepiner.", 'panelWatt')
 

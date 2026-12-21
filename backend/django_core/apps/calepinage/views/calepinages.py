@@ -1052,7 +1052,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         'CalepinageDesignContext', 'calepinage_design_context.json'),
         parameters=[OpenApiParameter(
             'devis', OpenApiTypes.INT, OpenApiParameter.QUERY, required=False,
-            description="ACON80 — devis porté par une VARIANTE de ce calepinage : "
+            description="ACON80 — devis porté par une variante de ce calepinage : "
                         "le contexte sert alors la variante et son document.")])
     @action(detail=True, methods=['get'], url_path='design-context',
             permission_classes=[PeutVoirCalepinage])

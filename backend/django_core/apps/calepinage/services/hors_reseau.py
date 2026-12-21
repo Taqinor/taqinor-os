@@ -88,7 +88,7 @@ def _banque_pour_autonomie(*, consommation_journaliere_kwh=None,
             champ='consommation_journaliere_kwh')
     if jours is None or jours <= 0:
         raise HorsReseauInvalide(
-            "Le nombre de jours d'autonomie est SAISI, jamais supposé : un "
+            "Le nombre de jours d'autonomie est saisi, jamais supposé : un "
             'abri isolé et un relais télécom n’ont pas la même exigence, et '
             'ce nombre décide du prix de la banque.',
             champ='jours_autonomie')
@@ -120,7 +120,7 @@ def _banque_pour_autonomie(*, consommation_journaliere_kwh=None,
 
     if source_dod == 'hypothese':
         mentions.append(
-            'La profondeur de décharge employée est une HYPOTHÈSE (la fiche '
+            'La profondeur de décharge employée est une hypothèse (la fiche '
             'ne la publie pas) : la banque obtenue l’est aussi.')
 
     return {
@@ -155,9 +155,9 @@ MOTIF_SANS_SEUILS = (
     'une règle de dimensionnement d’un autre logiciel.')
 
 MENTION_SEUILS = (
-    'Seuils de protection SAISIS — veille {veille} %, recharge d’entretien '
+    'Seuils de protection saisis — veille {veille} %, recharge d’entretien '
     '{entretien} %, arrêt {arret} % de la capacité utile — lus sur l’état de '
-    'charge au DÉBUT de chaque pas (schéma à trois niveaux de PV*SOL). Sous '
+    'charge au début de chaque pas (schéma à trois niveaux de PV*SOL). Sous '
     'la veille, l’onduleur ne décharge plus tant que le soleil n’a pas '
     'rechargé la banque au-dessus du seuil ; l’arrêt est un plancher de '
     'décharge que l’état de charge ne franchit jamais.')
@@ -170,7 +170,7 @@ MENTION_ENTRETIEN_SANS_SOURCE_AC = (
 
 MENTION_ARRET = (
     'Arrêt complet contre la décharge profonde au pas n°{pas} : PV*SOL '
-    'termine la simulation à ce point ; ici la banque reste COUPÉE jusqu’à '
+    'termine la simulation à ce point ; ici la banque reste coupée jusqu’à '
     'la fin de la série, et toute la charge que le soleil ne sert pas '
     'directement devient une défaillance.')
 
@@ -210,7 +210,7 @@ def _seuils_de_protection(seuils):
         raise HorsReseauInvalide(
             f'{LIBELLES_SEUILS["veille_pct"]} ({lus["veille_pct"]} %) est sous '
             f'{LIBELLES_SEUILS["arret_pct"]} ({lus["arret_pct"]} %) : la veille '
-            'protège AVANT l’arrêt, jamais après.',
+            'protège avant l’arrêt, jamais après.',
             champ='seuils.veille_pct', etat=True)
     if not lus['arret_pct'] <= lus['entretien_pct'] <= lus['veille_pct']:
         raise HorsReseauInvalide(
@@ -344,7 +344,7 @@ def _simuler_hors_reseau(charge_horaire, production_horaire, *,
                   for v in (production_horaire or [])]
     if not charge or not production:
         raise HorsReseauInvalide(
-            'La simulation hors-réseau exige les DEUX courbes horaires '
+            'La simulation hors-réseau exige les deux courbes horaires '
             '(consommation et production).', champ='production')
     if len(charge) != len(production):
         raise HorsReseauInvalide(
@@ -373,7 +373,7 @@ def _simuler_hors_reseau(charge_horaire, production_horaire, *,
     if etat is None:
         etat = capacite
         mentions.append(
-            'Banque supposée PLEINE au premier pas : c’est l’hypothèse la '
+            'Banque supposée pleine au premier pas : c’est l’hypothèse la '
             'plus favorable, et elle est annoncée.')
     etat = min(max(0.0, etat), capacite)
     if rendement is None:
@@ -497,7 +497,7 @@ def _simuler_hors_reseau(charge_horaire, production_horaire, *,
     elif not mois:
         mentions.append(
             'Aucun mois n’accompagne la série : le mois le plus défavorable '
-            'n’est PAS désigné (aucun calendrier n’est deviné).')
+            'n’est pas désigné (aucun calendrier n’est deviné).')
 
     bilan_protection = _bilan_protection(protection, etats_de_protection,
                                          arret_au_pas, appoint is None, mentions)
