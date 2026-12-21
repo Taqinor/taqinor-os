@@ -620,8 +620,9 @@ function BoutonDevisCalepinageRendu({
     try {
       return await appel()
     } catch (erreur) {
-      // Passe-outre du directeur (vague 2) — « Annuler » dans le dialogue commun : aucun message.
-      if (estRefusFranchissable(erreur)) return null
+      // Passe-outre du directeur (vague 2) — « Annuler » dans le dialogue commun : aucun message. Lot 69 : le
+      // couple panneau + onduleur incompatible reste dit près du bouton (quoi et quel champ), même après « Annuler ».
+      if (estRefusFranchissable(erreur) && erreur?.response?.data?.code !== 'couple_incompatible') return null
       const statut = erreur?.response?.status
       const data = erreur?.response?.data
       const electrique = bloquageElectrique(erreur)
