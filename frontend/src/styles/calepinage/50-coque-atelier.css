@@ -90,12 +90,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 /* Lot 69 — un titre de calepinage long ne déborde jamais, à 390, 768, 1024, 1280 et 1440 : au bureau une ligne coupée par « … » ;
    en deçà de 1280 px (56-coque-responsive.css le laissait passer à la ligne SANS limite) deux lignes au plus, la seconde coupée
    par « … ». Le titre entier reste lu au survol (`title` posé par BarreProjet.jsx). */
-@media (max-width: 1279px) {
-  .cal-coque .cal-projet > .cal-projet-titre {
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-    white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
-  }
-}
+/* (la règle @media de ce titre est dans 56-coque-responsive.css, en tête, à la place que cette feuille lui donnait.) */
 .cal-coque .cal-barre-espace { flex: 1; }
 /* R26-6 — le menu « Plus » du bandeau (BarreProjet.jsx) : ce qui ne tient pas dans la largeur s'y range, entier et actif
    (Guidé | Expert, puis l'entrée de visite). Bouton secondaire comme l'entrée de visite ; la liste tombe sous le bandeau,
