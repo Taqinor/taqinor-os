@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
-import { cotesDuToit, JOUR_JOINTIF_MAX_M } from './releveTelephone'
+import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet } from './releveTelephone'
+import { identiteCarte } from '../CalepinageList.helpers'
 import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 
@@ -97,6 +98,17 @@ describe('Lot 67 (point C) — le refus d’une chaîne à deux cotes manquantes
     const motif = validerAvantEnvoi([CHAINE_VIDE()], '', '')['chaines[0]']
     expect(motif).toContain('peut en déduire qu’une seule par fermeture')
     expect(motsEnCapitales(motif)).toEqual([])
+  })
+})
+
+describe('Relevé de visite — une seule règle de titre avec la liste', () => {
+  it('la ligne du projet porte le titre de la liste (client, sinon lead, sinon nom propre), puis la ville', () => {
+    const detail = { nom: 'p04-A-complet', lead: { nom: 'Maquettes Casablanca', ville: 'Casablanca' } }
+    expect(identiteCarte(detail).titre).toBe('Maquettes Casablanca')
+    expect(ligneProjet(detail)).toBe('Maquettes Casablanca')
+    expect(ligneProjet({ ...detail, lead: { nom: 'Villa Bennani', ville: 'Fès' } })).toBe('Villa Bennani — Fès')
+    expect(ligneProjet({ ...detail, client_apercu: { nom: 'Société Atlas' } })).toBe('Société Atlas — Casablanca')
+    expect(ligneProjet({ nom: 'p04-A-complet' })).toBe('p04-A-complet')
   })
 })
 
