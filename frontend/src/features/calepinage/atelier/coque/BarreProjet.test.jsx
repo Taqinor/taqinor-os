@@ -254,10 +254,18 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
   // Le serveur tient 23 panneaux et un onduleur de 5 kW ; la scène non enregistrée en porte 27.
   const servi = { pose: { total_modules: 23, kwc: 16.56 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }
 
-  it('un brouillon différent : l’enregistré reste dit tel quel, le brouillon est étiqueté « non enregistré »', () => {
+  it('un brouillon différent : l’état en cours d’abord, étiqueté « non enregistré », puis l’enregistré nommé « enregistré : »', () => {
     const ligne = sousTitrePose(servi, { panneaux: 27, kwc: '19,44 kWc' })
-    expect(ligne).toBe('23 panneaux · 16,56 kWc · 1 onduleur 5 kW · non enregistré : 27 panneaux')
-    expect(ligne).not.toMatch(/19,44/) // le kWc du brouillon n'est jamais dit à la place du kWc enregistré
+    expect(ligne).toBe('non enregistré : 27 panneaux · 19,44 kWc · enregistré : 23 panneaux · 16,56 kWc · 1 onduleur 5 kW')
+  })
+
+  // Lot 69 (parcours suite, point 4) — module changé (715 W → 710 W) sans enregistrer : 7 panneaux des deux côtés, la carte
+  // dit 4,97 kWc ; l'en-tête disait 5,01 kWc sans le nommer. Le kWc en cours est celui de la carte, l'enregistré est nommé.
+  it('même nombre de panneaux, autre kWc : l’écart est dit, jamais le kWc enregistré présenté comme celui en cours', () => {
+    const enregistre = { pose: { total_modules: 7, kwc: 5.01 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }
+    expect(sousTitrePose(enregistre, { panneaux: 7, kwc: '4,97 kWc' }))
+      .toBe('non enregistré : 7 panneaux · 4,97 kWc · enregistré : 7 panneaux · 5,01 kWc · 1 onduleur 5 kW')
+    expect(sousTitrePose(enregistre, { panneaux: 7, kwc: '5,01 kWc' })).toBe('7 panneaux · 5,01 kWc · 1 onduleur 5 kW')
   })
 
   it('un brouillon identique ou absent : la ligne enregistrée seule, sans mention', () => {
@@ -268,18 +276,18 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
 
   it('un brouillon vidé : « aucun panneau » est dit non enregistré, l’enregistré reste', () => {
     expect(sousTitrePose(servi, { panneaux: 0, kwc: null }))
-      .toBe('23 panneaux · 16,56 kWc · 1 onduleur 5 kW · non enregistré : aucun panneau')
+      .toBe('non enregistré : aucun panneau · enregistré : 23 panneaux · 16,56 kWc · 1 onduleur 5 kW')
   })
 
   it('rien d’enregistré : le brouillon est dit non enregistré (jamais comme une pose enregistrée), sans onduleur inventé', () => {
-    expect(sousTitrePose(null, { panneaux: 5, kwc: '3,60 kWc' })).toBe('non enregistré : 5 panneaux')
+    expect(sousTitrePose(null, { panneaux: 5, kwc: '3,60 kWc' })).toBe('non enregistré : 5 panneaux · 3,60 kWc')
     expect(sousTitrePose(null, { panneaux: 0, kwc: null })).toBe('Aucun panneau posé')
     expect(sousTitrePose(null, null)).toBe('')
   })
 
   it('pompage : jamais d’onduleur, l’enregistré et le brouillon restent séparés', () => {
     expect(sousTitrePose(servi, { panneaux: 27, kwc: null }, { pompage: true }))
-      .toBe('23 panneaux · 16,56 kWc · non enregistré : 27 panneaux')
+      .toBe('non enregistré : 27 panneaux · enregistré : 23 panneaux · 16,56 kWc')
   })
 
   /* Lot 67 — à la station, sur le même état, « 1 onduleur 10 kW » puis « 1 onduleur 15 kW » : la conception du lead,
@@ -330,7 +338,7 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     for (const etape of ['toit', 'panneaux', 'electrique', 'resultats', 'documents', 'toit']) {
       fireEvent.click(screen.getByTestId(`cal-etape-${etape}`))
       await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', etape), { timeout: 10_000 })
-      await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre').textContent).toMatch(/^12 panneaux/))
+      await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre').textContent).toMatch(/12 panneaux · 8,64 kWc/))
       vues.push([etape, screen.getByTestId('cal-projet-sous-titre').textContent])
     }
     return vues
@@ -341,10 +349,12 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     expect(vues).toEqual([['toit', SERVI], ['panneaux', SERVI], ['electrique', SERVI], ['resultats', SERVI], ['documents', SERVI], ['toit', SERVI]])
   }, 60_000)
 
-  it('ACAL2079 — une modification signalée : la pose servie reste, « non enregistré : 14 panneaux » à part, à chaque étape', async () => {
-    const ligne = `${SERVI} · non enregistré : 14 panneaux`
+  it('ACAL2079 — une modification signalée : « non enregistré : 14 panneaux » d’abord, la pose servie nommée, à chaque étape', async () => {
     const vues = await parcourir(true)
-    expect(vues.map(([, texte]) => texte)).toEqual(Array(6).fill(ligne))
+    const textes = vues.map(([, texte]) => texte)
+    expect(new Set(textes).size).toBe(1) // la même ligne aux cinq étapes
+    expect(textes[0].startsWith('non enregistré : 14 panneaux')).toBe(true)
+    expect(textes[0].endsWith(` · enregistré : ${SERVI}`)).toBe(true)
   }, 60_000)
 
   /* Lot 67 — même état, aucun enregistrement : la conception du lead se recalcule en file (`conception.en_recalcul`).
