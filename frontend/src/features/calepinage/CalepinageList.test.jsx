@@ -139,6 +139,14 @@ describe('CalepinageList (CAL35)', () => {
     expect(screen.getByLabelText('Modifié depuis le')).toBeTruthy()
   })
 
+  it('ACAL1310 — le libellé « Filtres » est lisible à l’écran, sans filtre actif', async () => {
+    rendre()
+    await waitFor(() => expect(mocks.list).toHaveBeenCalled())
+    const libelle = screen.getByTestId('acal957-filtres-basculer').querySelector('span')
+    expect(libelle.textContent).toBe('Filtres')
+    expect(libelle.classList.contains('sr-only')).toBe(false)
+  })
+
   it('un filtre avancé actif garde la barre ouverte et compte dans « Filtres · N actif »', async () => {
     rendre()
     await waitFor(() => expect(mocks.list).toHaveBeenCalled())
