@@ -4,7 +4,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
-import { panneauxDuDocument } from '../client/vueClient.helpers'
+import { totalPose } from '../surfacePose'
 import { formatNumber } from '../../../lib/format'
 import { libelleSource } from '../production/DiagrammePertes.helpers'
 
@@ -599,9 +599,10 @@ export default function PompagePanel({ calepinageId: idPropose }) {
   // T4-U3-012 — le panneau PART des valeurs du lead ; une valeur tapée (même effacée) l'emporte toujours.
   const { donnees: contexte } = useLectureServie('contexte', calepinageId)
   const prefill = prefillPompage(contexte?.prefill_lead)
-  // ACAL1669 — les modules posés : ceux du document enregistré tant que le calcul n'a rien servi.
+  // ACAL1669 — les modules posés : ceux du document enregistré tant que le calcul n'a rien servi. Le MÊME compte que la
+  // barre du projet (`totalPose` : pans tracés + surfaces de pose, champ au sol et ombrière) ; `—` sans aucun module.
   const { donnees: documentLu } = useLectureServie('document', calepinageId)
-  const posesDocument = panneauxDuDocument(documentLu?.roof_layout)
+  const posesDocument = totalPose(documentLu?.roof_layout)?.panneaux || null
   const valeurDe = (cle) => (saisie[cle] !== undefined ? saisie[cle] : prefill[cle]?.valeur)
   const mentionDe = (cle) => (saisie[cle] === undefined && prefill[cle]
     ? `Repris de la fiche du lead${prefill[cle].libelle ? ` · ${prefill[cle].libelle}` : ''}` : null)
@@ -712,10 +713,24 @@ export default function PompagePanel({ calepinageId: idPropose }) {
         >
           {enCours ? 'Calcul en cours…' : 'Calculer le dimensionnement'}
         </button>
+        {/* Le calcul ÉCRIT dans le calepinage (`_enregistrer_dernier`) : l'écran le dit avant le clic, puis dit ce qui a été fait. */}
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-pompage-aide-calcul">
+          Le calcul enregistre son résultat dans le calepinage.
+        </p>
       </form>
 
       {resultat && (
         <div className="mt-6 border-t border-border pt-5">
+          {resultat.enregistre === true && (
+            <p className="mb-4 text-sm text-foreground" role="status" data-testid="cal-pompage-enregistrement">
+              Enregistré dans le calepinage : ce dimensionnement.
+            </p>
+          )}
+          {resultat.enregistre === false && (
+            <p className="mb-4 text-sm text-foreground" role="status" data-testid="cal-pompage-enregistrement">
+              {`Rien n’a été enregistré dans le calepinage${resultat.motif_non_enregistre ? ` : ${resultat.motif_non_enregistre}` : ''}.`}
+            </p>
+          )}
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 @lg:grid-cols-4">
             <div data-testid="cal-pompage-hmt">
               <dd className="fig text-lg text-foreground">
