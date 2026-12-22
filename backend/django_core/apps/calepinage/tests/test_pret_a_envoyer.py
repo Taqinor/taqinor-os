@@ -716,6 +716,22 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(controles['tension_froid']['cible']['onglet'],
                          'schema')
 
+    def test_justification_de_terre_manquante_meme_cible_que_le_409(self):
+        # Lot 69 — « Régler » de prêt-à-envoyer mène au MÊME champ que le 409
+        # de generer-devis (``terre.CIBLES_DES_MOTIFS``) : plus de ``champ: ''``.
+        from apps.calepinage.services import pret_a_envoyer, terre as terre_mod
+
+        terre = [{'code': 'TERRE_JUSTIFICATION_MANQUANTE', 'statut': 'bloquant',
+                  'libelle': 'Continuité de terre non justifiée', 'source': ''}]
+        controles = self._controles(motifs=terre, etat='bloquant', points=1)
+        self.assertEqual(controles['terre_protections']['etat'], 'bloquant')
+        self.assertEqual(controles['terre_protections']['cible'],
+                         terre_mod.CIBLE_JUSTIFICATION_TERRE)
+        self.assertEqual(controles['terre_protections']['cible']['champ'],
+                         'acal154-champ-justification_continuite')
+        point, = pret_a_envoyer._points_du_dossier(terre, 'Corriger')
+        self.assertEqual(point['cible'], terre_mod.CIBLE_JUSTIFICATION_TERRE)
+
 
 #: ACAL1703 — le registre des onglets de l'atelier, LU (jamais recopié) : ``cle`` de
 #: chaque entrée d'``ONGLETS`` ; ``reglages`` est la route nommée ``/calepinage/reglages``

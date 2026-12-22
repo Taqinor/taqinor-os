@@ -298,16 +298,27 @@ def _elec(code, libelle, etat, valeur, **autres):
     return _controle(code, libelle, etat, valeur, **autres)
 
 
+def _cible_du_code(code, defaut):
+    """Lot 69 — la cible d'un motif : celle de ``terre.CIBLES_DES_MOTIFS`` (la table que le 409 de
+    ``generer-devis`` sert déjà, ``verdict_de_conception``) quand le code y est ; sinon ``defaut``."""
+    from .terre import CIBLES_DES_MOTIFS
+
+    cible = CIBLES_DES_MOTIFS.get(str(code or ''))
+    return dict(cible) if cible else defaut
+
+
 def _depuis_motifs(code, libelle, motifs, *, geste):
-    """La ligne qui résume des motifs servis : le pire statut, le 1er motif."""
+    """La ligne qui résume des motifs servis : le pire statut, le 1er motif (sa cible, s'il en a une)."""
     if not motifs:
         return _elec(code, libelle, 'ok', 'Aucun point relevé')
     from . import synthese_publication as _synthese
 
     etats = [_ETAT_DU_MOTIF.get(m['statut'], 'a_regler') for m in motifs]
     pire = max(etats, key=_RANG.get)
+    defaut = {'etape': 'electrique', 'onglet': _ONGLET_DU_CONTROLE.get(code, 'schema'), 'champ': ''}
     return _elec(code, libelle, pire, _synthese._points(len(motifs)),
-                 cause=motifs[0]['libelle'], geste=geste)
+                 cause=motifs[0]['libelle'], geste=geste,
+                 cible=_cible_du_code(motifs[0].get('code'), defaut))
 
 
 def _geste_et_onglet(code, libelle, defaut):
@@ -341,7 +352,8 @@ def _points_du_dossier(motifs, defaut):
         geste, onglet = _geste_et_onglet(motif.get('code'), motif.get('libelle'), defaut)
         points.append({'code': motif.get('code'), 'phrase': motif.get('libelle') or '',
                        'geste': geste,
-                       'cible': {'etape': 'electrique', 'onglet': onglet, 'champ': ''}})
+                       'cible': _cible_du_code(motif.get('code'),
+                                               {'etape': 'electrique', 'onglet': onglet, 'champ': ''})})
     return points
 
 

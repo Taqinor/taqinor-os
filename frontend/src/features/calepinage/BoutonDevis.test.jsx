@@ -1563,7 +1563,9 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
       expect(screen.getByTestId('cal-devis-bloque-avant').querySelector('p').textContent).toBe(`Devis bloqué : ${controle.libelle}.`)
       const regler = screen.getByTestId('cal-devis-bloque-regler')
       expect([regler.textContent, regler.getAttribute('href')])
-        .toEqual(['Régler dans Électrique', `/calepinage/${DETAIL_VIDE.id}?onglet=${controle.points[0].cible.onglet}`])
+        // Lot 69 — la cible servie porte le champ du 409 : « Régler » mène à l'ancre de la justification de terre.
+        .toEqual(['Régler dans Électrique',
+          `/calepinage/${DETAIL_VIDE.id}?onglet=decisions-electriques&champ=acal154-champ-justification_continuite`])
       expect(screen.getByTestId('cal-devis-bloque-derogation').textContent).toBe('Un approbateur peut déroger.')
       await userEvent.click(bouton)
       expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
