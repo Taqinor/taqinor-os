@@ -921,17 +921,21 @@ def _melange(paires):
 
 
 def _detail_ecart_surfaces(vendus, composees, dessine, compose, panneau):
-    """La phrase d'un refus de surfaces dont chaque puissance est au catalogue : le NOMBRE de modules
-    diffère (on dit les deux nombres) ou, à nombre égal, la RÉPARTITION des puissances (on dit les deux
-    mélanges et les deux kWc). Dans les deux cas le geste du vendeur : l'atelier, étape Toit, onglet Terrain."""
+    """Refus de surfaces au catalogue : le NOMBRE diffère (les deux nombres) ou la RÉPARTITION des
+    puissances (les deux mélanges ; un watt illisible : les deux kWc seuls)."""
     n_poses = sum(p['modules'] for p in vendus)
     n_chiffres = sum(n for n, _w in composees)
-    geste = ("Le devis a été annulé : changez le nombre de modules de la surface de pose ou la puissance de "
-             "son module (« Module — puissance (Wc) », étape Toit, onglet Terrain), puis relancez.")
     if n_poses != n_chiffres:
         return ("%d modules posés, %d chiffrés : le devis composé ne reprend pas le nombre de modules du "
-                "dessin%s. %s" % (n_poses, n_chiffres, ' (%s)' % panneau if panneau else '', geste))
+                "dessin%s. Le devis a été annulé : ajustez les dimensions du champ ou « Modules par table » "
+                "(étape Toit, onglet Terrain), puis relancez."
+                % (n_poses, n_chiffres, ' (%s)' % panneau if panneau else ''))
+    geste = ("Le devis a été annulé : changez la puissance du module de la surface de pose (« Module — "
+             "puissance (Wc) », étape Toit, onglet Terrain), puis relancez.")
     kwc_pose, kwc_chiffre = _chiffres_distincts(dessine, compose)
+    if not all(w for _n, w in composees):
+        return ("Le devis chiffrerait %s kWc au lieu de %s kWc posés, pour le même nombre de modules : une "
+                "puissance du devis ne se lit pas dans sa désignation. %s" % (kwc_chiffre, kwc_pose, geste))
     poses = _paires_dessinees(vendus)
     return ("Le devis chiffrerait un mélange de puissances différent de la pose : %s (%s kWc) au lieu de "
             "%s (%s kWc). %s" % (_melange(composees), kwc_chiffre,
@@ -939,9 +943,7 @@ def _detail_ecart_surfaces(vendus, composees, dessine, compose, panneau):
 
 
 def _garde_module_substitue(devis, layout):
-    """ACAL914 — 409 ``module_substitue`` quand la composition chiffre un
-    autre module que le dessin (kWc composé ≠ kWc dessiné), sous la
-    transaction de la création (devis annulé)."""
+    """ACAL914 — 409 ``module_substitue`` : la composition chiffre un autre module que le dessin."""
     from core.calepinage.pans_poses import cle_de_surface
     from core.electrique.types import fr
 
@@ -957,9 +959,7 @@ def _garde_module_substitue(devis, layout):
     toit_resume = False
     if dessine and not any(p['kind'] == 'toit' and p['source'] != 'aucune' for p in pans):
         paires = None
-        # Toit sans pan mesuré : il est résumé par le ``result`` racine, que la
-        # composition compte aussi (``ventes.lire_layout``) — sinon un toit
-        # résumé + un champ au sol se lisait « champ seul » (faux 409).
+        # Toit sans pan mesuré : résumé par le ``result`` racine, que la composition compte aussi.
         du_toit = nombre(((layout if isinstance(layout, dict) else {})
                           .get('result') or {}).get('kwc')) or 0.0
         dessine += du_toit
@@ -979,9 +979,8 @@ def _garde_module_substitue(devis, layout):
     composees = _paires_composees(devis)
     if not _module_est_substitue(dessine, compose, paires, composees):
         return
-    # Le refus imprime les chiffres COMPARÉS : quand la comparaison s'est faite en compte × puissance
-    # unitaire des deux côtés, les deux totaux EXACTS et leurs puissances ; sinon les deux kWc (le
-    # champ ``kwc`` stocké d'un pan peut être périmé et égal au composé : jamais deux chiffres égaux).
+    # Le refus imprime les chiffres COMPARÉS : totaux EXACTS et puissances en compte × watt, sinon les deux
+    # kWc (le ``kwc`` stocké d'un pan peut être périmé : jamais deux chiffres égaux).
     en_watts = bool(paires and composees and all(w for _n, w in composees))
     if en_watts:
         affiche_dessine = _phrase_module(paires)
@@ -996,7 +995,6 @@ def _garde_module_substitue(devis, layout):
     champ = 'zones.0.geometry.moduleId'
     fautif = None
     if vendus and all(p['kind'] != 'toit' for p in vendus):
-        # Le pan en faute : le PREMIER vendu dont la puissance n'est pas parmi les modules composés.
         fautif = next((p for p in vendus if p.get('module_wc') and not any(
             w and abs(float(w) - float(p['module_wc'])) <= TOLERANCE_WATT_LU + 1e-9
             for _n, w in composees)), None)
@@ -1007,6 +1005,8 @@ def _garde_module_substitue(devis, layout):
         rang = next((i for i, sf in enumerate(surfaces)
                      if isinstance(sf, dict) and cle_de_surface(i, sf) == cible.get('cle')), 0)
         champ = 'poseSurfaces.%d.moduleWc' % rang  # le champ « Module — puissance (Wc) » de l'onglet Terrain
+        if fautif is None and sum(p['modules'] for p in vendus) != sum(n for n, _w in composees):
+            champ = 'poseSurfaces'  # écart de NOMBRE : pas la puissance
         if fautif is None:
             # Puissances au catalogue : seul l'écart de compte ou de répartition, jamais la puissance en cause.
             detail = _detail_ecart_surfaces(vendus, composees, dessine, float(compose), panneau)
