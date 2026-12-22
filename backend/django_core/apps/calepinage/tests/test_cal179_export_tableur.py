@@ -75,6 +75,15 @@ class TableModulesTest(SimpleTestCase):
         rangee = entetes.index('Rangée')
         self.assertNotEqual(lignes[0][rangee], lignes[1][rangee])
 
+    def test_les_angles_sortent_a_l_entier(self):
+        layout = copy.deepcopy(LAYOUT)
+        layout['zones'][0]['geometry']['azimuthDeg'] = 270.0000238
+        layout['zones'][0]['geometry']['tiltDeg'] = 15.00000004
+        entetes, lignes = _table_modules(geometrie_de_planche(layout), RESULTAT)
+        azimut = entetes.index('Azimut (°)')
+        pente = entetes.index('Inclinaison (°)')
+        self.assertEqual((lignes[0][azimut], lignes[0][pente]), (270, 15))
+
     def test_une_orientation_absente_reste_vide_jamais_zero(self):
         layout = copy.deepcopy(LAYOUT)
         layout['zones'][0]['geometry'].pop('azimuthDeg')

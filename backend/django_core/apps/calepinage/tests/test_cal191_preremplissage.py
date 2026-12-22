@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import pathlib
 import unittest
+from unittest import mock
 
 from apps.calepinage.services.reglementaire import (
     ETAT_A_COMPLETER,
@@ -23,6 +24,7 @@ from apps.calepinage.services.reglementaire import (
     MESSAGE_AUCUN_GABARIT,
     MESSAGE_PAYS_NON_RENSEIGNE,
     _composer_dossiers,
+    _infos_du_calepinage,
 )
 from apps.calepinage.tests._m0_en_attente import affirmer_non_servies, sans
 
@@ -142,6 +144,23 @@ class PreremplissageTest(unittest.TestCase):
         self.assertTrue(dossier['peut_generer'])
         self.assertEqual(dossier['statut'], 'complet')
         self.assertEqual(dossier['motif_non_generable'], '')
+
+
+class AnglesDuCalepinageTest(unittest.TestCase):
+    def test_orientation_et_inclinaison_sortent_a_l_entier(self):
+        mesures = {'kwc': 5.4, 'modules': 6, 'pans': [
+            {'modules': 6, 'azimut_deg': 270.0000238,
+             'inclinaison_deg': 15.00000004}]}
+        base = 'apps.calepinage.services.'
+        with mock.patch(base + 'mesures.mesures_du_document',
+                        return_value=mesures), \
+                mock.patch(base + 'documents.gabarit_document'
+                           '.client_du_calepinage', return_value=None), \
+                mock.patch(base + 'reglementaire._adresse_du_site',
+                           return_value=None):
+            infos = _infos_du_calepinage(object(), resultat={})
+        self.assertEqual(
+            (infos['orientation_deg'], infos['inclinaison_deg']), (270, 15))
 
 
 class PiecesTest(unittest.TestCase):

@@ -110,6 +110,8 @@ def _affectation_par_module(resultat):
 
 def _table_modules(geometrie, resultat=None):
     """Un module POSÉ par ligne. Les quantités sont celles de la géométrie."""
+    from .rapport import angle_entier
+
     entetes = ['Pan', 'Bâtiment', 'Rangée', 'Module', 'Est (m)', 'Nord (m)',
                'Azimut (°)', 'Inclinaison (°)', 'Chaîne', 'Onduleur', 'MPPT']
     par_module = _affectation_par_module(resultat)
@@ -135,8 +137,8 @@ def _table_modules(geometrie, resultat=None):
                 numero,
                 round(centre[0], 3),
                 round(centre[1], 3),
-                pan['azimut_deg'],
-                pan['pente_deg'],
+                angle_entier(pan['azimut_deg']),
+                angle_entier(pan['pente_deg']),
                 affectation.get('chaine'),
                 affectation.get('onduleur'),
                 affectation.get('mppt'),

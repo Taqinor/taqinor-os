@@ -1699,6 +1699,24 @@ class RenduPartageTest(unittest.TestCase):
         self.assertEqual(octets, b'%PDF-simule')
         self.assertEqual(servi, attendu)
 
+    def test_la_publication_n_est_calculee_qu_une_fois_par_rapport(self):
+        from apps.calepinage.services import electrique
+
+        def lire(calepinage, *_args, **_options):
+            electrique.resultat_calepinage(calepinage)
+
+        base = 'apps.calepinage.services.rapport.'
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule',
+                               return_value={}) as calcul, \
+                mock.patch(base + '_schema_du_calepinage', side_effect=lire), \
+                mock.patch(base + '_motif_schema', return_value=''), \
+                mock.patch(base + '_html_et_pages_du_rapport',
+                           side_effect=lambda c, **o: (lire(c) or '', None)), \
+                mock.patch(base + '_suite_du_rapport', return_value=b''), \
+                mock.patch(base + '_corps_au_total', return_value=b'%PDF-'):
+            rendre_rapport(NU)
+        self.assertEqual(calcul.call_count, 1)
+
     def test_l_apercu_et_le_pdf_partagent_une_seule_fonction(self):
         self.assertIs(mise_en_page('rapport_etude'), html_du_rapport)
 
