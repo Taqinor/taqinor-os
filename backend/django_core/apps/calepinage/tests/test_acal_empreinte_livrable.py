@@ -171,6 +171,14 @@ class EmpreinteLivrableTest(TestCase):
             attachment=self._piece('toit.jpg'),
             prise_le=datetime.date(2026, 8, 1))
 
+    def _carte_de_chaleur(self):
+        self._piece('image__ombrage__0123456789ab__premiere.png')
+
+    def _carte_de_chaleur_remplacee(self):
+        self._carte_de_chaleur()
+        self._avant = self._empreinte()
+        self._piece('image__ombrage__0123456789ab__seconde.png')
+
     def _titre(self):
         self.calepinage.titre = 'Villa 221 bis'
         self.calepinage.save(update_fields=['titre'])
@@ -213,6 +221,8 @@ class EmpreinteLivrableTest(TestCase):
             'entree_electrique': self._entree_electrique,
             'raccordement_saisie': self._raccordement,
             'sld_edition': self._sld,
+            'carte_de_chaleur': self._carte_de_chaleur,
+            'carte_de_chaleur_remplacee': self._carte_de_chaleur_remplacee,
             'pompage_dernier': self._pompage,
             'pompage_redimensionne': self._pompage_redimensionne,
             'pose_reelle_saisie': self._pose_reelle,

@@ -31,6 +31,8 @@ réunit TOUT ce qu'un livrable lit —
   marché (pompage ou non), qui décide des sections imprimées ;
 * les fiches du fabricant annexées au rapport (clé du fichier déposé, ou
   « non déposée ») ;
+* la dernière image jointe de chaque genre (la carte de chaleur d'ombrage),
+  avec sa date de dépôt, imprimée sous l'image ;
 * la pose réelle (``PoseReelle``), les photos de site (``PhotoSite``) et —
   ACON48 — les saisies et pièces jointes du SEUL dossier réglementaire passé
   (``dossier``) : aucun pour le pack et les documents ;
@@ -180,6 +182,22 @@ def _annexes(calepinage):
     return _annexes_du_calepinage(calepinage)
 
 
+def _images(calepinage):
+    """La dernière image JOINTE de chaque genre (``rapport_ombrage.
+    html_carte_de_chaleur`` imprime l'image et sa date de dépôt) : jointe,
+    remplacée ou retirée, elle change le document."""
+    from .images_document import GENRES_IMAGE, image_recente
+
+    if getattr(calepinage, 'company', None) is None:
+        return {}
+    images = {}
+    for genre in GENRES_IMAGE:
+        piece = image_recente(calepinage, genre=genre)
+        images[genre] = None if piece is None else {
+            'pk': piece.pk, 'depose_le': piece.created_at}
+    return images
+
+
 def _equipements(calepinage):
     """Les équipements du devis lié et leur FICHE (section « système »)."""
     from .equipements import equipements_du_calepinage
@@ -306,6 +324,7 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
         'saisies': _saisies_stockees(calepinage),
         'pompage': _pompage(calepinage),
         'annexes': _annexes(calepinage),
+        'images': _images(calepinage),
         'lignes': _lignes_liees(calepinage, dossier),
         'gabarits': _gabarits(company),
         'identite': _identite(calepinage),
