@@ -135,6 +135,16 @@
   margin: 8px 0 0; padding: 10px 12px; border-radius: var(--ch-rayon-bouton);
   background: var(--ch-refus); color: var(--ch-refus-texte); font-size: 13px; font-weight: 600;
 }
+/* Rejeu 2 N2 — page sans chantier : message et sorties sur toute la largeur. */
+.chantiers-v2 .ch-reception__sans { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px; }
+.chantiers-v2 .ch-reception__sortie { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chantiers-v2 .ch-reception__sortie > a,
+.chantiers-v2 .ch-reception__sortie > button {
+  min-height: var(--ch-cible); padding: 0 14px; display: inline-flex; align-items: center;
+  border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-surface); color: var(--ch-texte-1); font: inherit; font-weight: 600;
+  text-decoration: none; cursor: pointer;
+}
 .chantiers-v2 .ch-reception__signature { display: flex; flex-direction: column; gap: 12px; }
 .chantiers-v2 .ch-reception__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); }
 .chantiers-v2 .ch-reception__zone {
