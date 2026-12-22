@@ -150,9 +150,14 @@ class PartiesDuJour:
 
             donnees = lecture['donnees']
             # ``None`` efface la désignation stockée : une clé absente la laisserait revenir à la fusion.
-            lecture['materiel'] = _entrees_de_simulation(
+            resolu = dict(_entrees_de_simulation(
                 self.calepinage, entree=dict(donnees, module_produit=donnees.get('module_produit')),
-                layout=lecture['document'])[2]
+                layout=lecture['document'])[2])
+            # Revue : les fiches des pans restent celles d'AUJOURD'HUI. Rejouées avec l'ancien défaut, les pans
+            # qui portent le module suivi en différeraient et ajouteraient une fiche que le calcul n'avait pas.
+            resolu.pop('fiches_modules', None)
+            fiches = (self._lecture['materiel'] or {}).get('fiches_modules')
+            lecture['materiel'] = {**resolu, **({'fiches_modules': fiches} if fiches else {})}
         return empreinte_et_parties(self.calepinage, **lecture)[1]
 
 

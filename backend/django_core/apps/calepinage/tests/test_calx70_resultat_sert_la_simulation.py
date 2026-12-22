@@ -853,6 +853,46 @@ class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
                     self.assertEqual(relu['motif'], 'simulation périmée : %s depuis le calcul du 21/12/2026'
                                      % attendu)
 
+    def test_les_pans_qui_portent_le_module_suivi_ne_blament_pas_le_materiel(self):
+        """Lot 69 (perimee-variantes, revue) — la pose passe TOUS les pans de 710 à 715 (``modules[].produitId``) :
+        rejoué avec le module d'avant, le défaut redevient 710 et les pans à 715 en DIFFÈRENT, la lecture leur
+        ajouterait une fiche (``fiches_modules``) que la simulation rangée n'avait pas. Le rejeu garde les fiches
+        d'AUJOURD'HUI : seul le module suivi change le matériel, il n'est pas blâmé. La lecture des fiches par la
+        base (``get_produit_scoped``) est remplacée par la même règle sans base : ``produits_des_pans`` réel."""
+        from unittest import mock
+
+        from apps.calepinage.services.modules_pans import produits_des_pans
+
+        def _pose(produit):
+            layout = copy.deepcopy(LAYOUT)
+            layout['modules'] = [{'id': 'm', 'produitId': produit, 'pmaxWc': float(produit),
+                                  'libelle': 'Module %s' % produit}]
+            for zone in layout['zones']:
+                zone['geometry']['moduleId'] = 'm'
+            return layout
+
+        def _resoudre(company, entree, *, calepinage=None):
+            produit = int((entree or {}).get('module_produit') or 710)
+            materiel = copy.deepcopy(MATERIEL)
+            materiel['produits'] = {'module': produit}
+            if produit != 710:
+                materiel['module'] = dict(MODULE, pmax_wc=715.0)
+                materiel['designations']['module'] = 'Module 715'
+            return materiel
+
+        def _fiches(company, document, materiel):
+            return {produit: {'specs': dict(MODULE, pmax_wc=715.0), 'designation': 'Module %s' % produit}
+                    for produit in produits_des_pans(document, materiel)}
+
+        pivot = self._pivot_simule(_pose(710))
+        self._suivre(pivot, _pose(715))
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=_resoudre), \
+                mock.patch('apps.calepinage.services.electrique._fiches_modules_du_document', side_effect=_fiches):
+            relu = _relire(_pose(715), _aller_retour_base(pivot.resultat), materiel=None)
+        self.assertIs(relu['simulation_perimee'], True)
+        self.assertEqual(relu['motif'], 'simulation périmée : le plan de pose et le module de la pose ont changé '
+                                        'depuis le calcul du 21/12/2026')
+
     def test_une_variante_nomme_aussi_le_module_suivi(self):
         """Lot 69 (perimee-variantes) — une variante lit l'entrée de SON calepinage (``_entrees_de_simulation``,
         vue ``variante.resultat`` : ``porteur_simulation=variante``) : le suivi du module sur le calepinage
