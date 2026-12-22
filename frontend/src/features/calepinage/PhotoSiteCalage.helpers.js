@@ -1,6 +1,8 @@
 // ENF22 — helpers extraits de PhotoSiteCalage.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
 
-export const DEFAULT_CENTER = [31.7917, -7.0926]
+import { DEFAULT_CENTER } from '../../lib/calage/centreCarte'
+
+export { DEFAULT_CENTER }
 
 // Maroc — repli si rien n'est connu.
 const DELTA = 0.00012
