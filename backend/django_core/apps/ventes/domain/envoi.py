@@ -500,13 +500,30 @@ def mark_devis_sent(*, devis, user=None, paire=True):
 
 def ranger_etude_avant_envoi(devis):
     """ACAL2159 (D1) — un brouillon qui part sans étude électrique rangée (aucune ligne
-    réenregistrée depuis que sa fiche est complète) la range AVANT la bascule, par le chemin de
-    l'enregistrement (``rafraichir_conception_electrique_devis`` : dessinable seulement, ne lève
-    jamais) : l'envoyé et son autre option décident leurs groupes comme l'aperçu du brouillon."""
-    from apps.ventes.electrical_service import (
-        conception_electrique_stockee, rafraichir_conception_electrique_devis)
-    if conception_electrique_stockee(devis) is None:
-        rafraichir_conception_electrique_devis(devis)
+    réenregistrée depuis que sa fiche est complète) la range AVANT la bascule, aux portails de
+    l'enregistrement (dessinable seulement) : l'envoyé et son autre option décident leurs groupes
+    comme l'aperçu du brouillon.
+
+    Jamais bloquant : l'envoi ne dépend pas de cette étape. Un point de sauvegarde isole une
+    erreur de base (la transaction de l'envoi reste utilisable) ; l'erreur est journalisée et
+    l'étude en mémoire est rendue telle qu'elle était."""
+    import contextlib
+
+    from django.db import transaction
+
+    from apps.ventes import electrical_service as es
+    if es.conception_electrique_stockee(devis) is not None:
+        return
+    avant = (getattr(devis, 'electrical_design', None), getattr(devis, 'electrical_design_hash', None))
+    sauvegarde = transaction.atomic() if getattr(devis, 'pk', None) else contextlib.nullcontext()
+    try:
+        with sauvegarde:
+            if es.conception_electrique_dessinable(devis):
+                es.build_electrical_design(devis)
+    except Exception:  # noqa: BLE001 — l'étude ne bloque jamais un envoi (D-ENF22-BLE001)
+        logger.warning("Étude électrique non rangée avant l'envoi de %s",
+                       getattr(devis, 'reference', '?'), exc_info=True)
+        devis.electrical_design, devis.electrical_design_hash = avant
 
 
 def _envoyer_la_soeur(devis, user):

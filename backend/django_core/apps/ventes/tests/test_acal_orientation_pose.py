@@ -434,6 +434,60 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         sans = co.figer_conceptions_des_options(devis)['sans_batterie']['design']
         self.assertIn('pan « Parking + Verger » (azimut 180°, inclinaison 20°)', ' '.join(sans['note']))
 
+    def _geler_jusqu_a_la_bascule(self, devis, *patches):
+        """Passe par ``geler_document_engage`` jusqu'à l'écriture du statut, et rend l'étude en
+        mémoire telle qu'elle est à cet instant (les étapes de base de la suite sont hors champ)."""
+        from contextlib import ExitStack
+        from unittest import mock
+
+        from apps.ventes.domain import envoi
+
+        class Bascule(Exception):
+            pass
+
+        vu = {}
+
+        def bascule(update_fields):
+            vu.update(statut=devis.statut, champs=update_fields, design=copy.deepcopy(devis.electrical_design),
+                      empreinte=devis.electrical_design_hash)
+            raise Bascule
+
+        devis.etude_params, devis.save = {}, bascule
+        with ExitStack() as pile:
+            pile.enter_context(mock.patch('apps.ventes.domain.tarification.exiger_approbation_remise'))
+            pile.enter_context(mock.patch('apps.ventes.horaire.productible_pose.base_a_ranger_a_l_envoi',
+                                          return_value=None))
+            pile.enter_context(mock.patch('apps.ventes.horaire.batterie_servie.bilan_a_ranger_a_l_envoi',
+                                          return_value=None))
+            for cible in patches:
+                pile.enter_context(cible)
+            with self.assertRaises(Bascule):
+                envoi.geler_document_engage(devis, None, statut='envoye')
+        self.assertEqual((vu['statut'], vu['champs']), ('envoye', ['statut', 'date_envoi']))
+        return vu
+
+    def test_champ_au_sol_etude_qui_echoue_n_arrete_pas_l_envoi(self):
+        """ACAL2159 (D1) — ``build_electrical_design`` lève (erreur de base après l'écriture en
+        mémoire) : le gel va jusqu'à la bascule, l'étude en mémoire est rendue telle qu'avant et
+        l'échec est journalisé avec la référence du devis."""
+        from unittest import mock
+
+        from django.db import DatabaseError
+
+        devis = self._au_sol_deux_options()
+
+        def echoue(d, **_):
+            d.electrical_design, d.electrical_design_hash = {'conformite': {}}, 'abc'
+            raise DatabaseError('écriture refusée')
+
+        with self.assertLogs('apps.ventes.services', level='WARNING') as journal:
+            vu = self._geler_jusqu_a_la_bascule(
+                devis, mock.patch('apps.ventes.electrical_service.build_electrical_design', side_effect=echoue))
+        self.assertEqual((vu['design'], vu['empreinte']), (None, None))
+        lignes = [ligne for ligne in journal.output if 'Étude électrique non rangée' in ligne]
+        self.assertEqual(len(lignes), 1)
+        self.assertIn('DEV-L-CHOIX-AVEC', lignes[0])
+
 
 class ZonesEtudeDuDevisTest(TestCase):
     def setUp(self):
