@@ -308,7 +308,7 @@ def _entete_html(styles, *, titre=''):
     return '<div class="gabarit-entete">%s</div>' % ''.join(morceaux)
 
 
-def pied_html(provenance, *, mentions=(), etat=None):
+def pied_html(provenance, *, mentions=(), etat=None, reference=None):
     """Le pied courant : l'empreinte (entrée · moteur · date), puis les mentions.
 
     L'empreinte reprend la graphie de la note de calcul (``_pied_de_page``) :
@@ -316,11 +316,15 @@ def pied_html(provenance, *, mentions=(), etat=None):
     Les ``mentions`` (repli de langue…) puis celles de l'``etat`` de la
     conception (CALX325 : verrouillée, archivée) s'impriment une fois
     chacune, dans l'ordre reçu, sans doublon.
+
+    ``reference`` (rapport d'étude remis au client) REMPLACE la ligne
+    technique, même vide : ce pied-là ne porte aucun numéro interne.
     """
     lignes = []
-    empreinte = _pied_de_page(provenance or {})
-    if empreinte:
-        lignes.append(empreinte)
+    premiere = (_pied_de_page(provenance or {}) if reference is None
+                else str(reference).strip())
+    if premiere:
+        lignes.append(premiere)
     for mention in list(mentions or ()) + mentions_d_etat(etat):
         texte = str(mention or '').strip()
         if texte and texte not in lignes:
@@ -375,7 +379,7 @@ def _css_du_gabarit(styles, *, format_page='A4'):
 
 
 def document_html(corps, *, titre, styles=None, provenance=None, mentions=(),
-                  langue='fr', css='', etat=None):
+                  langue='fr', css='', etat=None, reference=None):
     """Un document HTML AUTONOME habillé du gabarit société.
 
     Les deux éléments courants sont posés EN TÊTE du ``<body>`` : un élément
@@ -391,7 +395,8 @@ def document_html(corps, *, titre, styles=None, provenance=None, mentions=(),
         '</title><style>', _css_du_gabarit(styles), css or '',
         '</style></head><body>',
         _entete_html(styles, titre=titre),
-        pied_html(provenance, mentions=mentions, etat=etat),
+        pied_html(provenance, mentions=mentions, etat=etat,
+                  reference=reference),
         corps or '',
         '</body></html>',
     ])

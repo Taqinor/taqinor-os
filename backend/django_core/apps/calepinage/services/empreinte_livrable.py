@@ -20,8 +20,19 @@ réunit TOUT ce qu'un livrable lit —
 * la simulation SERVIE (``selectors.resultat_servi`` — fraîcheur comprise) :
   son ``hash_entree``, ``simule``, ``simulation_perimee`` et ses blocs, privés
   de leurs dates de calcul ;
+* le reste du résultat SERVI (pose, électrique, câbles, nomenclature, norme,
+  chiffres du devis…) : la fiche d'un module ou d'un onduleur corrigée au
+  CATALOGUE y change les tableaux imprimés sans nouvelle simulation ;
+* les équipements du devis lié avec leur fiche (désignation, puissance,
+  garanties), le site imprimé et l'état « en recalcul » ;
 * les saisies stockées du registre :data:`services.resultat.CLES_SAISIES`
   (entrée électrique, schéma unifilaire édité, raccordement, dérogations) ;
+* le dernier dimensionnement de POMPAGE enregistré (``pompage_dernier``) et le
+  marché (pompage ou non), qui décide des sections imprimées ;
+* les fiches du fabricant annexées au rapport (clé du fichier déposé, ou
+  « non déposée ») ;
+* la dernière image jointe de chaque genre (la carte de chaleur d'ombrage),
+  avec sa date de dépôt, imprimée sous l'image ;
 * la pose réelle (``PoseReelle``), les photos de site (``PhotoSite``) et —
   ACON48 — les saisies et pièces jointes du SEUL dossier réglementaire passé
   (``dossier``) : aucun pour le pack et les documents ;
@@ -43,41 +54,81 @@ from __future__ import annotations
 import hashlib
 import json
 
-__all__ = ['CHAMPS_VOLATILS', 'VERSION_RENDU', 'empreinte_des_entrees']
+from .garde_rendu import empreinte_du_rendu
+
+__all__ = ['CHAMPS_VOLATILS', 'EMPREINTE_DU_RENDU', 'VERSION_RENDU',
+           'empreinte_des_entrees', 'empreinte_du_rendu']
 
 #: Les clés ignorées PARTOUT dans la simulation servie et les saisies : des
 #: horodatages de calcul / de saisie, jamais une donnée imprimée.
 CHAMPS_VOLATILS = frozenset({'calcule_le', 'saisi_le'})
 
+#: Les clés du résultat servi qu'aucun document n'imprime : l'avancement de la
+#: simulation lancée seule (il bouge sans geste).
+CLES_NON_IMPRIMEES = frozenset({'simulation_automatique'})
+
 #: ACON45 — version de MISE EN PAGE des livrables : à monter à chaque
 #: changement de gabarit de rendu (un document rendu autrement est neuf).
 #: 2 (24/11/2026) : les documents impriment le logo du devis de la société.
-VERSION_RENDU = 2
+#: 3 (22/12/2026) : les changements de rendu de décembre (angles arrondis,
+#: nombres et textes lisibles) et le pied du rapport d'étude, sans numéro
+#: interne.
+VERSION_RENDU = 3
+
+#: Le code de rendu du rapport FIGÉ à cette version (:func:`empreinte_du_rendu`).
+#: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
+#: échoue : monter ``VERSION_RENDU`` d'un cran si le document imprimé change
+#: (sinon une version remise périmée serait resservie), puis refiger la valeur
+#: avec ``python backend/django_core/apps/calepinage/services/garde_rendu.py``.
+EMPREINTE_DU_RENDU = {
+    3: 'e69374a652536a2c90c02bb178e3e5ad8c76dda15527a7cb3733bcb5049b6352',
+}
 
 
 def _sans_volatils(valeur):
     """Une copie de ``valeur`` privée, à toute profondeur, des :data:`CHAMPS_VOLATILS`."""
     if isinstance(valeur, dict):
-        return {cle: _sans_volatils(v) for cle, v in valeur.items()
+        return {str(cle): _sans_volatils(v) for cle, v in valeur.items()
                 if cle not in CHAMPS_VOLATILS}
     if isinstance(valeur, (list, tuple)):
         return [_sans_volatils(v) for v in valeur]
     return valeur
 
 
-def _simulation_servie(calepinage):
+def _resultat_servi(calepinage):
+    """Le résultat SERVI, textes de chaleur tels que rangés (voir
+    :func:`_simulation_servie`)."""
+    from .. import selectors
+    from .etapes.thermique import textes_tels_que_ranges
+
+    with textes_tels_que_ranges():
+        return selectors.resultat_servi(calepinage) or {}
+
+
+def _resultat_imprime(servi):
+    """TOUT le résultat servi, sauf ses dates de calcul, la durée du calcul et
+    :data:`CLES_NON_IMPRIMEES` : ce que les sections du rapport lisent hors
+    des blocs de simulation (matériel, câbles, nomenclature, devis)."""
+    imprime = {cle: v for cle, v in servi.items()
+               if cle not in CLES_NON_IMPRIMEES}
+    entete = imprime.get('simulation')
+    if isinstance(entete, dict):
+        imprime['simulation'] = {cle: v for cle, v in entete.items()
+                                 if cle != 'duree_s'}
+    return _sans_volatils(imprime)
+
+
+def _simulation_servie(calepinage, servi=None):
     """Ce que les livrables lisent de la simulation : le résultat SERVI.
 
     Lot 22 (reprise chaleur 3, point E) — ses textes RANGÉS : la mise en
     clair des mentions de chaleur (``etapes.thermique``) se fait sur la copie
     servie à l'écran et aux documents, jamais dans l'empreinte — une phrase
     redite autrement ne change aucune empreinte déjà remise."""
-    from .. import selectors
     from .electrique import BLOCS_SIMULATION
-    from .etapes.thermique import textes_tels_que_ranges
 
-    with textes_tels_que_ranges():
-        servi = selectors.resultat_servi(calepinage) or {}
+    if servi is None:
+        servi = _resultat_servi(calepinage)
     return _sans_volatils({
         'hash_entree': servi.get('hash_entree') or '',
         'simule': bool(servi.get('simule')),
@@ -93,6 +144,52 @@ def _saisies_stockees(calepinage):
     resultat = getattr(calepinage, 'resultat', None)
     resultat = resultat if isinstance(resultat, dict) else {}
     return _sans_volatils({cle: resultat.get(cle) for cle in CLES_SAISIES})
+
+
+def _pompage(calepinage):
+    """Ce que le rapport d'étude imprime d'un POMPAGE : le dernier
+    dimensionnement enregistré (``resultat['pompage_dernier']``, sa date
+    comprise : elle est imprimée) et le marché, qui choisit les sections."""
+    from .rapport import est_pompage
+
+    resultat = getattr(calepinage, 'resultat', None)
+    resultat = resultat if isinstance(resultat, dict) else {}
+    return {'marche_pompage': bool(est_pompage(calepinage)),
+            'dernier': resultat.get('pompage_dernier')}
+
+
+def _annexes(calepinage):
+    """Les fiches du fabricant que le rapport annexe : la clé de chaque PDF
+    déposé, ou la mention « non déposée » (``rapport.systeme.annexes_pdf``)."""
+    from .rapport import _annexes_du_calepinage
+
+    return _annexes_du_calepinage(calepinage)
+
+
+def _images(calepinage):
+    """La dernière image JOINTE de chaque genre (``rapport_ombrage.
+    html_carte_de_chaleur`` imprime l'image et sa date de dépôt) : jointe,
+    remplacée ou retirée, elle change le document."""
+    from .images_document import GENRES_IMAGE, image_recente
+
+    if getattr(calepinage, 'company', None) is None:
+        return {}
+    images = {}
+    for genre in GENRES_IMAGE:
+        piece = image_recente(calepinage, genre=genre)
+        images[genre] = None if piece is None else {
+            'pk': piece.pk, 'depose_le': piece.created_at}
+    return images
+
+
+def _equipements(calepinage):
+    """Les équipements du devis lié et leur FICHE (section « système »)."""
+    from .equipements import equipements_du_calepinage
+
+    if not getattr(calepinage, 'pk', None) \
+            or getattr(calepinage, 'company', None) is None:
+        return None
+    return equipements_du_calepinage(calepinage)
 
 
 def _lignes_liees(calepinage, dossier=None):
@@ -195,16 +292,27 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
     document) ; ``None`` vaut « aucune sélection » (toutes les sections).
     """
     from .documents.gabarit_document import etat_de_conception
+    from ..selectors import contexte_geographique
+    from .equipements import conception_en_recalcul, reference_du_devis_lie
     from .layout import empreinte_document
 
+    servi = _resultat_servi(calepinage)
     company = getattr(calepinage, 'company', None)
     return {
         'document': empreinte_document(getattr(calepinage, 'roof_layout', None)),
-        'simulation': _simulation_servie(calepinage),
+        'simulation': _simulation_servie(calepinage, servi),
+        'resultat': _resultat_imprime(servi),
+        'equipements': _equipements(calepinage),
+        'site': contexte_geographique(calepinage),
+        'en_recalcul': conception_en_recalcul(calepinage),
         'saisies': _saisies_stockees(calepinage),
+        'pompage': _pompage(calepinage),
+        'annexes': _annexes(calepinage),
+        'images': _images(calepinage),
         'lignes': _lignes_liees(calepinage, dossier),
         'gabarits': _gabarits(company),
         'identite': _identite(calepinage),
+        'devis': reference_du_devis_lie(calepinage),
         'marque': _marque(company),
         'langue': str(langue or '').strip().lower(),
         'sections': None if sections is None else [str(s) for s in sections],

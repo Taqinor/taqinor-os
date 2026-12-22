@@ -86,7 +86,7 @@ def _html_autonome(rapport, corps, *, css_extra=''):
         styles=rapport['styles'], provenance=rapport['provenance'],
         mentions=rapport['mentions'], langue=langue,
         css=CSS_RAPPORT + CSS_MISE_EN_PAGE + css_extra,
-        etat=rapport.get('etat'))
+        etat=rapport.get('etat'), reference=rapport['reference_pied'])
 
 
 #: ACAL1307 — mémoire des comptes de pages PAR PROCESSUS, indexée par
@@ -249,4 +249,5 @@ def _rapport_pagine(rapport):
         ''.join(corps), titre=libelle('rapport_etude', langue),
         styles=rapport['styles'], provenance=rapport['provenance'],
         mentions=rapport['mentions'], langue=langue, css=''.join(feuilles),
-        etat=rapport.get('etat')), sum(pages.values())
+        etat=rapport.get('etat'),
+        reference=rapport['reference_pied']), sum(pages.values())

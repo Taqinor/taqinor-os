@@ -28,7 +28,10 @@ Ce que ce document fait
 """
 from __future__ import annotations
 
+import logging
 from html import escape
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     'CODE_DOCUMENT',
@@ -47,6 +50,44 @@ LIBELLE_SOURCE_PREVU = {
 }
 
 
+#: Une photo IMPRIMÉE (au plus une demi-largeur de page) n'a pas besoin de la
+#: taille de l'appareil : côté long maximal et qualité JPEG de ce qui est
+#: embarqué. En pleine taille, le PDF mettait des minutes à sortir.
+COTE_LONG_PHOTO_PX = 1600
+QUALITE_JPEG_PHOTO = 80
+
+
+def _photo_pour_impression(octets, mime):
+    """``(octets, mime)`` à embarquer : la photo redressée (EXIF), réduite à
+    :data:`COTE_LONG_PHOTO_PX` et encodée en JPEG (fond blanc sous la
+    transparence) ; l'original quand il est déjà petit et pas plus lourd.
+    ``None`` quand les octets ne sont pas une image lisible."""
+    import io
+
+    from PIL import Image, ImageOps
+
+    cadre = (COTE_LONG_PHOTO_PX, COTE_LONG_PHOTO_PX)
+    try:
+        with Image.open(io.BytesIO(octets)) as image:
+            grande = max(image.size) > COTE_LONG_PHOTO_PX
+            image.draft('RGB', cadre)  # JPEG : décodage déjà réduit
+            droite = ImageOps.exif_transpose(image)
+            droite.thumbnail(cadre, Image.Resampling.LANCZOS)
+            droite = droite.convert('RGBA')
+            fond = Image.new('RGB', droite.size, 'white')
+            fond.paste(droite, mask=droite.getchannel('A'))
+            sortie = io.BytesIO()
+            fond.save(sortie, 'JPEG', quality=QUALITE_JPEG_PHOTO,
+                      optimize=True)
+    except Exception:  # image tronquée, format inconnu, bombe : jamais un 500
+        logger.warning('photo de site illisible : non imprimée', exc_info=True)
+        return None
+    reduite = sortie.getvalue()
+    if not grande and len(reduite) >= len(octets):
+        return octets, mime
+    return reduite, 'image/jpeg'
+
+
 def _photos_du_calepinage(calepinage):
     """Les photos de site (CAL52), LÉGENDÉES et DATÉES, dans l'ordre de prise
     de vue — ``[]`` pour un calepinage non enregistré ou sans photo.
@@ -54,8 +95,12 @@ def _photos_du_calepinage(calepinage):
     ACAL200 : ``url`` est ici une data URI lue par le SERVEUR (bucket résolu
     par la clé de la pièce) — le moteur de PDF n'a ni session ni accès au
     proxy, et une photo reprise d'une visite s'affichait en cadre vide.
-    Octets illisibles ⇒ ``url`` vide (« Image indisponible »), jamais un lien
-    mort.
+    Chaque photo est réduite à la taille d'impression
+    (:func:`_photo_pour_impression`). Pièce que le magasin ne rend pas ⇒
+    ``url`` vide (« Image indisponible »), jamais un lien mort. Octets qui ne
+    sont pas une image lisible ⇒ photo sautée avec sa légende ; si AUCUNE ne
+    se lit, elles restent « Image indisponible » (jamais « aucune photo
+    déposée » alors qu'il y en a).
     """
     if not getattr(calepinage, 'pk', None):
         return []
@@ -64,17 +109,23 @@ def _photos_du_calepinage(calepinage):
     from ...models import PhotoSite
     from ..photos import lire_octets_piece, photo_en_ligne
 
-    photos = []
+    photos, illisibles = [], []
     for photo in (PhotoSite.objects.filter(calepinage=calepinage)
                   .select_related('attachment', 'ajoutee_par')
                   .order_by('prise_le', 'id')):
         ligne = photo_en_ligne(photo)
         octets = lire_octets_piece(photo.attachment.file_key)
-        ligne['url'] = ('data:%s;base64,%s' % (
-            photo.attachment.mime or 'image/png',
-            base64.b64encode(octets).decode('ascii'))) if octets else ''
+        ligne['url'] = ''
+        if octets:
+            image = _photo_pour_impression(
+                octets, photo.attachment.mime or 'image/png')
+            if image is None:
+                illisibles.append(ligne)
+                continue
+            ligne['url'] = 'data:%s;base64,%s' % (
+                image[1], base64.b64encode(image[0]).decode('ascii'))
         photos.append(ligne)
-    return photos
+    return photos or illisibles
 
 
 def _construire_document(calepinage, *, ecarts=None, photos=None,

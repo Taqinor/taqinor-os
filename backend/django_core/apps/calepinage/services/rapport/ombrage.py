@@ -188,18 +188,20 @@ def _paragraphe_ciel_et_table(roof_layout, langue='fr'):
                 libelle('omb_table_directe', langue), ''.join(lignes)))
 
 
-def _calepinage_et_roof_layout(resultat):
+def _calepinage_et_roof_layout(resultat, company_id=None):
     """Le calepinage QUI A PRODUIT ce résultat, relu pour SON
     ``roof_layout`` (``shading12x24`` n'est pas publié par ``resultat``,
-    CALX70). ``None`` sur tout incident : best-effort, jamais bloquant."""
+    CALX70), dans la société du rapport. ``None`` sur tout incident (société
+    inconnue comprise) : best-effort, jamais bloquant."""
     pk = resultat.get('calepinage') if isinstance(resultat, dict) else None
-    if not pk:
+    if not pk or not company_id:
         return None
     try:
         from ...models import Calepinage
 
         return (Calepinage.objects
-                .filter(pk=pk).only('id', 'roof_layout', 'company_id')
+                .filter(pk=pk, company_id=company_id)
+                .only('id', 'roof_layout', 'company_id')
                 .first())
     except Exception:  # matrice omise, jamais rapport cassé
         logger = _logger()
@@ -242,7 +244,8 @@ def html_de_section(contexte):
     blocs.append(_paragraphe_ombrage_electrique(
         resultat, len(ombrage_par_pan), langue))
 
-    calepinage = _calepinage_et_roof_layout(resultat)
+    calepinage = _calepinage_et_roof_layout(
+        resultat, contexte.get('company_id'))
     roof_layout = getattr(calepinage, 'roof_layout', None) \
         if calepinage is not None else None
     blocs.append(_paragraphe_ciel_et_table(roof_layout, langue))
