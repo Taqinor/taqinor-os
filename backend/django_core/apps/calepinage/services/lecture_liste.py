@@ -136,10 +136,15 @@ def _simulation_a_jour(calepinage):
     sert aucun chiffre — comme ``resultat_servi``, qui dit alors « non simulé ».
 
     Liste sans composition — l'onduleur du devis est celui que la simulation a RANGÉ
-    (``devis_apercu.CLE_ONDULEUR_RETENU``) quand pose, entrée et lead n'ont pas bougé et qu'il
-    est encore actif au catalogue : la liste ne voit donc PAS un changement du catalogue qui
-    ferait retenir un AUTRE onduleur ; seule la fiche (``GET resultat/``, composition à chaque
-    lecture) le dit périmé. Résultat d'avant la clé : la composition, une au plus par ligne."""
+    (``devis_apercu.CLE_ONDULEUR_RETENU``) quand pose, entrée, colonnes du lead lues pour le
+    matériel et marques épinglées n'ont pas bougé, sans brouillon réutilisable, et qu'il est
+    encore actif au catalogue. Résultat d'avant la clé : la composition, une au plus par ligne.
+    Trous restants (seule la fiche, composition à chaque lecture, les dit périmés) :
+    * le catalogue qui ferait retenir un AUTRE onduleur, entrées inchangées ;
+    * la phase saisie d'un AUTRE calepinage du lead au raccordement vide (``taille.phase_du_calepinage``) ;
+    * le câblage de la pose relu en base (``pose_pour_moteur.cablage_de_la_pose``) ;
+    * les réglages société hors marques (tarif, profil) ;
+    * le drapeau ``USE_MOTEUR_CALEPINAGE``."""
     rangee = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
     if not isinstance(rangee, str) or not rangee:
         return True

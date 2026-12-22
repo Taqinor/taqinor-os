@@ -422,14 +422,19 @@ def onduleur_retenu_a_ranger(calepinage, conception, materiel, *substitutions):
 
 def _onduleur_range_pour_la_liste(calepinage, cle):
     """``(identifiant,)`` : sous le jugement « simulation à jour » de la LISTE (``devis_retenu.jugement_de_liste``),
-    l'onduleur du devis RANGÉ par la simulation, sans composer, quand ses entrées (pose, entrée électrique, lead) sont
-    celles d'aujourd'hui et que l'onduleur rangé est encore ACTIF au catalogue (lu une fois par page) ; sinon
-    ``None`` (résultat d'avant la clé, entrées changées, onduleur archivé) : la composition, comme avant.
+    l'onduleur du devis RANGÉ par la simulation, sans composer, quand ses entrées
+    (:func:`_empreinte_des_entrees_onduleur` : pose, entrée électrique, colonnes du lead lues pour le matériel, marques épinglées) sont celles d'aujourd'hui,
+    qu'aucun brouillon réutilisable n'était rangé ni n'existe (:func:`_brouillon_de_la_page`) et que l'onduleur rangé
+    est encore ACTIF au catalogue (lu une fois par page) ; sinon ``None`` : la composition, comme avant.
 
-    Ce que la liste ne voit plus : un changement du CATALOGUE (un onduleur ajouté, un prix, un stock…) qui ferait
-    retenir un AUTRE onduleur à la composition, pose et entrée inchangées. Il ne se voit périmé que sur la fiche
-    (``GET resultat/``, hors de ce bloc : la composition à chaque lecture, le jugement exact). Le reste de
-    l'empreinte du jour (fiches techniques, réglages, site…) est toujours recalculé et comparé."""
+    Trous restants — la liste ne les voit pas, seule la fiche (``GET resultat/``, la composition à chaque lecture) :
+    * le CATALOGUE (onduleur ajouté, prix, stock, fiche) qui ferait retenir un AUTRE onduleur, entrées inchangées ;
+    * la phase saisie d'un AUTRE calepinage ouvert du lead, lue quand le raccordement du lead est vide ou « inconnu »
+      (``ventes.domain.taille.phase_du_calepinage``) ;
+    * le câblage de la pose relu en base (``pose_pour_moteur.cablage_de_la_pose``), hors de la pose rangée ;
+    * les réglages société autres que les marques (tarif, profil : ``conception.moteur.reglages_lus_sans_creer``) ;
+    * le drapeau de déploiement ``USE_MOTEUR_CALEPINAGE`` (``creation_calepinage._arbitrage_du_calepinage``).
+    Le reste de l'empreinte du jour (fiches techniques, réglages de simulation, site…) est toujours recalculé."""
     from .. import selectors
     from .devis_retenu import en_jugement_de_liste
     from .electrique import CLE_SIMULATION
