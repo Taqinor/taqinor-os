@@ -2456,13 +2456,13 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
     } finally { nettoyer() }
   })
 
-  it('ACAL1832 / lot 69 — Guidé : « Mois par mois » et « Du soleil au réseau » ont de 340 à 448 px selon la fenêtre (plus 300), ses cartes défilent seules en secours', () => {
+  it('ACAL1832 / lot 69 — Guidé : « Mois par mois » et « Du soleil au réseau » ont de 260 à 448 px selon la fenêtre (plus 300), ses cartes défilent seules en secours', () => {
     const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-coque-ecran-hote"><div class="cal-res" id="res">
       <section class="cal-res-milieu" id="milieu"><div class="cal-res-carte" id="carte"><div class="cal-res-graphe" id="graphe"></div></div></section>
       </div></div></div></div>`)
     try {
       const milieu = getComputedStyle(racine.querySelector('#milieu'))
-      expect(milieu.minHeight).toBe('340px')
+      expect(milieu.minHeight).toBe('260px')
       expect(milieu.maxHeight).toBe('448px')
       expect(getComputedStyle(racine.querySelector('#carte')).overflowY).toBe('auto')
       expect(getComputedStyle(racine.querySelector('#carte')).minHeight).toBe('0px')
