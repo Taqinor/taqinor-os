@@ -37,6 +37,15 @@ def nom_personne_trace(user):
             or getattr(user, 'username', None) or str(user))
 
 
+@extend_schema_field(serializers.CharField(allow_null=True))
+class NomPersonneLu(serializers.ReadOnlyField):
+    """Rejeu 2 R1 — une personne servie par un champ ``source=`` (``fait_par``
+    d'une étape de check-list…) : ``nom_personne``, jamais l'identifiant."""
+
+    def to_representation(self, value):
+        return nom_personne(value)
+
+
 class ClientNomChantierMixin:
     """``client_nom`` d'un chantier : ``obj.client`` (ACHT1445)."""
 

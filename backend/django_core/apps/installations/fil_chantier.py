@@ -48,6 +48,13 @@ def _entree(id_, genre, moment, titre, detail=None, auteur=None, lien=None,
             'lien': lien, 'vignettes': vignettes}
 
 
+def _auteur_hors_corps(corps, user):
+    """Rejeu 2 R1 — le corps d'une création écrit déjà « … par <auteur> »
+    (``activity``, ``nom_personne_trace``) : l'auteur n'est pas redit à côté
+    (ni « par demo_admin · par un membre de l'équipe »)."""
+    return None if ' par ' in f' {corps or ""}' else _nom(user)
+
+
 def _journal(installation):
     for a in installation.activites.select_related('user').order_by('-created_at'):
         if a.kind == 'note':
@@ -55,7 +62,7 @@ def _journal(installation):
                           auteur=_nom(a.user))
         elif a.kind == 'creation':
             yield _entree(f'creation-{a.id}', 'creation', a.created_at,
-                          'Chantier créé', a.body, _nom(a.user))
+                          'Chantier créé', a.body, _auteur_hors_corps(a.body, a.user))
         else:
             titre = f"{a.field_label or a.field} : {a.old_value or '—'} → {a.new_value or '—'}"
             yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre, auteur=_nom(a.user))
@@ -91,13 +98,19 @@ def _materiel(bons):
                           ' · '.join(x for x in (b['reference'], b['fournisseur_nom']) if x))
 
 
+def _en_dh(montant):
+    """« 18 600 DH » (contrat ``chantier_fil.json``) : espace des milliers,
+    centimes après une virgule seulement s'il y en a."""
+    texte = '{:,.2f}'.format(Decimal(montant)).replace(',', ' ').replace('.', ',')
+    return f"{texte.removesuffix(',00')} DH"
+
+
 def _paiements(installation):
     factures = {f.id: f.reference for f in factures_de_la_vente(installation.devis, emises=True)}
     for p in paiements_des_factures(factures):
-        montant = '{:.2f}'.format(Decimal(p['montant']))
         ref = factures.get(p['facture_id'])
         yield _entree(f"pay-{p['id']}", 'paiement', p['date_paiement'],
-                      f'Paiement reçu : {montant} DH',
+                      f"Paiement reçu : {_en_dh(p['montant'])}",
                       ' · '.join(x for x in (p['mode_libelle'], ref) if x), lien=ref)
 
 

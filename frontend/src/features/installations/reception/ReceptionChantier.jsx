@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
 import { formatDate, formatNumber, toNumber } from '../../../lib/format'
@@ -34,6 +34,23 @@ const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
 
 // Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
 const RANG_INSTALLE = canonicalRank('installe')
+// Rejeu 2 N2 — une page sans chantier (absent, hors portée) garde toujours une sortie :
+// la liste des chantiers, ou l'écran d'où l'on vient.
+function SansChantier({ children }) {
+  const navigate = useNavigate()
+  return (
+    <main className="chantiers-v2 ch-reception">
+      <div className="ch-reception__sans">
+        <p role="alert">{children}</p>
+        <p className="ch-reception__sortie">
+          <Link to="/chantiers">Retour aux chantiers</Link>
+          <button type="button" onClick={() => navigate(-1)}>Revenir en arrière</button>
+        </p>
+      </div>
+    </main>
+  )
+}
+
 export default function ReceptionChantier() {
   const [params] = useSearchParams()
   const id = Number(params.get('id')) || null
@@ -84,9 +101,9 @@ export default function ReceptionChantier() {
   }, [refus])
   const refusDe = (zone) => (messages[zone] ? <p className="ch-reception__refus" role="alert">{messages[zone]}</p> : null)
 
-  if (!id) return <main className="chantiers-v2 ch-reception"><p role="alert">Aucun chantier indiqué : ouvrez la réception depuis l'onglet Jalons du chantier.</p></main>
+  if (!id) return <SansChantier>Aucun chantier indiqué : ouvrez la réception depuis l'onglet Jalons du chantier.</SansChantier>
   if (!d) return <main className="chantiers-v2 ch-reception"><p role="status">Chargement de la réception…</p></main>
-  if (!d.inst) return <main className="chantiers-v2 ch-reception"><p role="alert">Ce chantier est introuvable ou vous n'y avez pas accès.</p></main>
+  if (!d.inst) return <SansChantier>Ce chantier est introuvable ou vous n'y avez pas accès.</SansChantier>
 
   const { inst, reserves, pack, dossier, argent } = d
   const annule = !!(inst.annule || dossier?.chantier?.annule)

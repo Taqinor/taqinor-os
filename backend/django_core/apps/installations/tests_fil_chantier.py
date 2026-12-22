@@ -116,7 +116,7 @@ class FilChantierTests(TestCase):
         self.assertIn('paiement', self._genres(r))
         paiement = next(e for e in r.data['entrees'] if e['genre'] == 'paiement')
         self.assertEqual(paiement['lien'], 'FAC-202612-0031')
-        self.assertIn('18600.00', paiement['titre'])
+        self.assertEqual(paiement['titre'], 'Paiement reçu : 18 600 DH')  # rejeu 2 : lu, jamais « 18600.00 »
         dates = [e['date_heure'] for e in r.data['entrees']]
         self.assertEqual(dates, sorted(dates, reverse=True))  # plus récent d'abord
 
@@ -140,6 +140,22 @@ class FilChantierTests(TestCase):
         sans.email = ''
         self.assertEqual(nom_personne(sans), PERSONNE_SANS_NOM)
         self.assertIsNone(nom_personne(None))
+
+    def test_rejeu2_r1_auteur_dit_une_fois_et_checklist_par_nom_personne(self):
+        """Rejeu 2 R1 — la création dit déjà « par … » : pas de second auteur ;
+        l'étape de check-list sert ``nom_personne`` (jamais l'identifiant)."""
+        from apps.installations.nom_client import NomPersonneLu
+        from apps.installations.serializers import ChantierChecklistItemSerializer
+        r = self._fil(self.directeur)
+        creation = next(e for e in r.data['entrees'] if e['genre'] == 'creation')
+        self.assertIn(f'par {self.directeur.username}', creation['detail'])
+        self.assertIsNone(creation['auteur'])
+        note = next(e for e in r.data['entrees'] if e['genre'] == 'note')
+        self.assertIsNotNone(note['auteur'])  # une note garde son auteur
+        champ = ChantierChecklistItemSerializer().fields['fait_par_nom']
+        self.assertIsInstance(champ, NomPersonneLu)
+        self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
+        self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
 
     def test_entree_photo_sert_quatre_vignettes_et_le_compte_entier(self):
         """ACHT1413 — 9 photos du jour : le titre dit 9, quatre vignettes."""

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
+import { useSelector } from 'react-redux'
+import { useCanLireInterventions, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { usePermissionAchats, useVoitPrixAchat } from '../../features/stock/useVoitPrixAchat'
 import { Plus, Trash2, Send, Check, X } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
@@ -87,6 +88,11 @@ export default function DemandesAchatList() {
   const [loading, setLoading] = useState(true)
   // Rejeu lot 2 R4 — un 403 n'est jamais une liste vide qui invite à créer : l'écran dit le refus.
   const [refus, setRefus] = useState(false)
+  // Rejeu 2 R4 — même règle que la garde serveur `LectureDuModule` et les autres écrans du module : un profil
+  // SERVI (`portee` connue) sans code du module n'appelle rien (ni 403 en console, ni toast qui double le refus).
+  const profilServi = useSelector((s) => s.auth.user?.portee) != null
+  const lectureModule = useCanLireInterventions()
+  const refusConnu = profilServi && !lectureModule
   const [produits, setProduits] = useState([])
   // NTP2P22 — ids produits à remonter en tête du picker (épinglés + récents).
   const [favoris, setFavoris] = useState([])
@@ -129,6 +135,7 @@ export default function DemandesAchatList() {
     // Chargement initial + listes de référence du formulaire (produits pour le
     // picker, chantiers pour le rattachement). L'état n'est posé que dans les
     // callbacks asynchrones (pas de setState synchrone dans le corps d'effet).
+    if (refusConnu) return undefined
     let alive = true
     // ACHT62 — toutes les pages (liste + choix du chantier), jamais les 50 premières.
     lireToutesLesPages((p) => installationsApi.getDemandesAchat(p)).then(
@@ -156,7 +163,7 @@ export default function DemandesAchatList() {
       () => {},
     )
     return () => { alive = false }
-  }, [])
+  }, [refusConnu])
 
   // VX227 — un lien « Autre besoin non prévu → Nouvelle demande d'achat »
   // depuis la préparation d'une intervention navigue vers
@@ -429,18 +436,19 @@ export default function DemandesAchatList() {
       id: 'priorite', header: 'Priorité', accessor: (d) => d.priorite, width: 110,
       cell: (v) => PRIORITE_LABEL[v] || v,
     },
-    {
+    // Rejeu 2 R4 — sans `prix_achat_voir` le serveur retire `montant_estime` : pas de colonne vide.
+    ...(voitPrixAchat ? [{
       id: 'montant_estime', header: 'Montant estimé', accessor: (d) => d.montant_estime,
       align: 'right', width: 150,
       cell: (v) => formatMAD(v),
-    },
+    }] : []),
     {
       id: 'date_besoin', header: 'Besoin le', accessor: (d) => d.date_besoin, width: 120,
       cell: (v) => (v ? formatDate(v) : '—'),
     },
-  ], [chantiers])
+  ], [chantiers, voitPrixAchat])
 
-  if (refus) {
+  if (refus || refusConnu) {
     return (
       <div className="ui-root space-y-4 p-4">
         <h1 className="text-xl font-semibold text-foreground">Demandes d'achat</h1>
@@ -687,7 +695,7 @@ export default function DemandesAchatList() {
                       ? <Link className="underline" to={`/chantiers?id=${detail.chantier}`}>{libelleChantier(chantiers.find((c) => c.id === detail.chantier))}</Link>
                       : '—'}
                   </span></div>
-                  <div>Montant estimé : <span className="text-foreground">{detail.montant_estime == null ? '—' : formatMAD(detail.montant_estime)}</span></div>
+                  {voitPrixAchat && <div>Montant estimé : <span className="text-foreground">{detail.montant_estime == null ? '—' : formatMAD(detail.montant_estime)}</span></div>}
                 </div>
 
                 <TableauLignes enveloppe="overflow-x-auto" className="w-full text-sm"

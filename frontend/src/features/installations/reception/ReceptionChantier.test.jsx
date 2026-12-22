@@ -87,6 +87,9 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(installationsApi.getPackRemise).not.toHaveBeenCalled()
     expect(installationsApi.getChantierArgent).not.toHaveBeenCalled()
     expect(documentsApi.dossierContrats).not.toHaveBeenCalled()
+    // Rejeu 2 N2 — la page garde une sortie : retour aux chantiers et retour arrière.
+    expect(screen.getByRole('link', { name: 'Retour aux chantiers' })).toHaveAttribute('href', '/chantiers')
+    expect(screen.getByRole('button', { name: 'Revenir en arrière' })).toBeInTheDocument()
   })
 
   it('affiche le reste à régler SERVI par argent, tel quel', async () => {
