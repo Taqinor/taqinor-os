@@ -381,11 +381,13 @@ def _cle_de_l_onduleur_du_devis(calepinage):
 def _empreinte_des_entrees_onduleur(calepinage, cle=None):
     """L'empreinte (sha256) rangée sous ``entrees`` : la clé du mémo (:func:`_cle_de_l_onduleur_du_devis`), plus ce
     que la composition lit du LEAD pour le matériel (``ventes.domain.taille.empreinte_du_lead_pour_le_materiel``, le
-    lead par ``selectors.lead_lu`` : une requête pour toute la page de liste) et les marques épinglées de la société
-    (``ventes.domain.catalogue.empreinte_des_marques_preferees``, une lecture par page)."""
+    lead par ``selectors.lead_lu`` : une requête pour toute la page de liste), les marques épinglées de la société
+    (``ventes.domain.catalogue.empreinte_des_marques_preferees``, une lecture par page) et le vivier onduleurs et
+    batteries du catalogue (``empreinte_du_vivier_onduleurs_batteries`` : prix, archivage, stock batterie ; une lecture
+    par page)."""
     import hashlib
 
-    from apps.ventes.domain.catalogue import empreinte_des_marques_preferees
+    from apps.ventes.domain.catalogue import empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries
     from apps.ventes.domain.taille import empreinte_du_lead_pour_le_materiel
 
     from .. import selectors
@@ -394,8 +396,10 @@ def _empreinte_des_entrees_onduleur(calepinage, cle=None):
     lead = selectors.lead_lu(company, lead_id) if company is not None and lead_id else None
     marques = None if company is None else selectors.lu_pour_la_page(
         ('marques_preferees', calepinage.company_id), lambda: empreinte_des_marques_preferees(company))
+    vivier = None if company is None else selectors.lu_pour_la_page(
+        ('vivier_onduleurs_batteries', calepinage.company_id), lambda: empreinte_du_vivier_onduleurs_batteries(company))
     cle = _cle_de_l_onduleur_du_devis(calepinage) if cle is None else cle
-    return hashlib.sha256('|'.join((cle, str(empreinte_du_lead_pour_le_materiel(lead)), str(marques)))
+    return hashlib.sha256('|'.join((cle, str(empreinte_du_lead_pour_le_materiel(lead)), str(marques), str(vivier)))
                           .encode('utf-8')).hexdigest()
 
 
@@ -419,12 +423,13 @@ def _onduleur_range_pour_la_liste(calepinage, cle):
     """``(identifiant,)`` : sous le jugement « simulation à jour » de la LISTE (``devis_retenu.jugement_de_liste``),
     l'onduleur du devis RANGÉ par la simulation, sans composer, quand ses entrées
     (:func:`_empreinte_des_entrees_onduleur` : pose, entrée électrique, colonnes du lead lues pour le matériel,
-    marques épinglées) sont celles d'aujourd'hui, qu'aucun brouillon réutilisable n'était rangé ni n'existe
+    marques épinglées, vivier onduleurs et batteries du catalogue) sont celles d'aujourd'hui, qu'aucun brouillon
+    réutilisable n'était rangé ni n'existe
     (:func:`_brouillon_de_la_page`) et que l'onduleur rangé est encore ACTIF au catalogue (lu une fois par page) ;
     sinon ``None`` : la composition, comme avant.
 
     Trous restants — la liste ne les voit pas, seule la fiche (``GET resultat/``, la composition à chaque lecture) :
-    * le CATALOGUE (onduleur ajouté, prix, stock, fiche) qui ferait retenir un AUTRE onduleur, entrées inchangées ;
+    * la FICHE TECHNIQUE d'un onduleur ou d'une batterie, et le catalogue des autres rôles (panneau, structure…) ;
     * la phase saisie d'un AUTRE calepinage ouvert du lead, lue quand le raccordement du lead est vide ou « inconnu »
       (``ventes.domain.taille.phase_du_calepinage``) ;
     * le câblage de la pose relu en base (``pose_pour_moteur.cablage_de_la_pose``), hors de la pose rangée ;

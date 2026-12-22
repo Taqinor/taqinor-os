@@ -126,6 +126,28 @@ def empreinte_des_marques_preferees(company):
     return hashlib.sha256(json.dumps(list(lu), sort_keys=True, default=str).encode('utf-8')).hexdigest()[:16]
 
 
+def empreinte_du_vivier_onduleurs_batteries(company):
+    """Liste des calepinages — l'empreinte courte de ce que la composition lit du catalogue de ``company`` (le sien et
+    le global, hors archives : :func:`catalogue_de_la_societe`) pour les rôles onduleur et batterie
+    (:func:`classer_produit`) : id, nom, marque, prix de vente et, pour une batterie, « en stock »
+    (:func:`_batterie_en_stock`). Un onduleur ajouté, archivé, repris ou une batterie vidée la change. Une requête."""
+    import hashlib
+    import json
+
+    from django.db.models import Q
+
+    from apps.stock.selectors import produits_qs  # ADEV56
+
+    lignes = (produits_qs().filter(Q(company=company) | Q(company__isnull=True), is_archived=False)
+              .order_by('id').values_list('id', 'nom', 'marque', 'prix_vente', 'quantite_stock'))
+    vivier = []
+    for pk, nom, marque, prix, stock in lignes:
+        role = classer_produit(nom) or ''
+        if role == 'batterie' or role.startswith('onduleur'):
+            vivier.append([pk, nom, marque, prix, role == 'batterie' and int(stock or 0) > 0])
+    return hashlib.sha256(json.dumps(vivier, default=str).encode('utf-8')).hexdigest()[:16]
+
+
 #: U3 — libellé FR d'un rôle de composition. MIROIR EXACT des clés/libellés de
 #: ``solar.js::PRODUCT_CATEGORIES`` : c'est ce que le commercial lit dans le
 #: message « Marque épinglée introuvable au stock », des deux côtés.
