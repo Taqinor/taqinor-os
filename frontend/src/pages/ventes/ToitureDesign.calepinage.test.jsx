@@ -653,12 +653,8 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
   it('brouillon trouvé → l’atelier boote SANS attendre le choix, clé = empreinte serveur', async () => {
     const cle = `calepinage_brouillon:${CTX.calepinage.id}:anonyme:${CTX.geometrie.empreinte_document}`
     const orpheline = `calepinage_brouillon:${CTX.calepinage.id}:anonyme:${'0'.repeat(64)}`
-    window.localStorage.setItem(cle, JSON.stringify({
-      layout: { version: 2, zones: [{ id: 'brouillon' }] }, horodatage: '2026-10-05T09:00:00.000Z',
-    }))
-    window.localStorage.setItem(orpheline, JSON.stringify({
-      layout: { version: 2, zones: [] }, horodatage: '2026-10-01T09:00:00.000Z',
-    }))
+    window.localStorage.setItem(cle, JSON.stringify({ layout: { version: 2, zones: [{ id: 'brouillon' }] }, horodatage: '2026-10-05T09:00:00.000Z' }))
+    window.localStorage.setItem(orpheline, JSON.stringify({ layout: { version: 2, zones: [] }, horodatage: '2026-10-01T09:00:00.000Z' }))
     try {
       calepinageApi.calepinages.designContext.mockResolvedValue(
         reponseContrat('calepinage', 'calepinage_design_context'))
@@ -697,6 +693,9 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       window.localStorage.setItem(cle, JSON.stringify({ layout: { version: 2, zones: [{ id: 'neuf' }] }, horodatage: '2026-10-05T10:00:00.000Z' }))
       rendreCalepinage(CTX.calepinage.id)
       expect(await screen.findByTestId('cal-brouillon-bandeau')).toBeTruthy()
+      calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue({ data: { inchange: false, version: 3 } })
+      await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ })) // lot 73 (P87-3)
+      await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
     } finally {
       window.localStorage.removeItem(cle)
       window.localStorage.removeItem(orpheline)

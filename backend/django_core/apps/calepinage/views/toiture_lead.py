@@ -185,23 +185,38 @@ def cible_factures_servie(self, request, pk=None):
     from ..services.devis_retenu import attend_son_premier_calcul
 
     calepinage = self.get_object()
-    cible, refus, refus_code = cible_factures_et_refus(calepinage, avec_code=True)
+    lues = []
+
+    def lire(c):
+        from ..services.devis import _cible_du_calepinage
+
+        lues.append(_cible_du_calepinage(c))
+        return lues[-1]
+
+    cible, refus, refus_code = cible_factures_et_refus(calepinage, lire_cible=lire, avec_code=True)
     return Response(corps_cible_factures(calepinage, cible, refus, attend_son_premier_calcul(calepinage),
-                                         refus_code=refus_code))
+                                         refus_code=refus_code, lue=lues[-1] if refus else None))
 
 
 CalepinageViewSet.cible_factures_servie = cible_factures_servie
 
 
 def corps_cible_factures(calepinage, cible, refus, calcul_en_cours, *, lire_couverture=None,
-                         lire_couverture_devis=None, refus_code=''):
+                         lire_couverture_devis=None, refus_code='', lue=None):
     """Le corps de ``cible-factures/`` : la cible et sa part couverte (ACAL1917), le refus, ``calcul_en_cours``,
     et ACAL1613 ``couverture_devis`` — la part que le devis LIÉ annonce, lue du devis figé
     (``services.devis_retenu.bloc_couverture_devis``), à côté de la nôtre, jamais à sa place."""
     if lire_couverture_devis is None:
         lire_couverture_devis = bloc_couverture_devis
+    from apps.ventes.services import postes_prix_a_renseigner
+
     return {'cible_factures': avec_couverture(calepinage, cible, lire_couverture=lire_couverture),
             'refus': refus, 'refus_code': refus_code, 'calcul_en_cours': calcul_en_cours,
+            # Lot 73 (P87-1) — les postes sans prix du refus, en liste (``[]`` pour tout autre refus).
+            'prix_manquants': postes_prix_a_renseigner(refus),
+            # Lot 73 (P87-4) — le champ que le refus nomme et son libellé en mots (``''`` sans champ).
+            'refus_champ': str((lue or {}).get('refus_champ') or ''),
+            'refus_objet': str((lue or {}).get('refus_objet') or ''),
             'couverture_devis': lire_couverture_devis(calepinage)}
 
 

@@ -38,7 +38,8 @@ export function jumpToField({ section, field, root } = {}) {
   // (2) Au frame suivant : le corps de la section vient d'être monté, le champ
   // n'existait pas encore quand on a cliqué.
   const aller = () => {
-    const el = field && typeof document !== 'undefined' ? document.getElementById(field) : null
+    const el = field && typeof document !== 'undefined'
+      ? (document.getElementById(field) || document.querySelector(`[data-field-anchor="${field}"]`)) : null
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' })
       el.focus()

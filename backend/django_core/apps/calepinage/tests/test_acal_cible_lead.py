@@ -271,7 +271,9 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
                       'motif': 'Aucune simulation à jour : lancez la simulation.'}
         self.assertEqual(factures, {'cible_factures': {'panneaux': 48, 'kwc': 26.4, 'module_wc': 550.0, 'version': 2,
                                                        'raison': 'remplissage', 'couverture_pct': couverture},
-                                    'refus': '', 'refus_code': '', 'calcul_en_cours': False,
+                                    'refus': '', 'refus_code': '', 'prix_manquants': [],
+                                    'refus_champ': '', 'refus_objet': '',
+                                    'calcul_en_cours': False,
                                     'couverture_devis': None})
 
     def test_e9_version_et_raison_de_la_conception_servies(self):
@@ -391,6 +393,7 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         self.assertEqual((cible['refus'], cible['option']), (REFUS_POSE_SANS_FACTURE, 'sans'))
         self.assertIn('facture d\'électricité d\'hiver', cible['refus'])
         self.assertEqual(factures, {'cible_factures': None, 'refus': REFUS_POSE_SANS_FACTURE, 'refus_code': '',
+                                    'prix_manquants': [], 'refus_champ': '', 'refus_objet': '',
                                     'calcul_en_cours': False,
                                     'couverture_devis': None})
         self.assertEqual(taille_non_dimensionnee(calepinage), {'refus': REFUS_POSE_SANS_FACTURE})
@@ -460,7 +463,9 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         ranger_conception(calepinage=calepinage, nb=16)
         cible, factures = self._cibles(calepinage)
         self.assertEqual((cible['panneaux'], cible['source']), (16, 'conception'))  # mutant : 'factures'
-        self.assertEqual(factures, {'cible_factures': None, 'refus': '', 'refus_code': '', 'calcul_en_cours': False,
+        self.assertEqual(factures, {'cible_factures': None, 'refus': '', 'refus_code': '',
+                                    'prix_manquants': [], 'refus_champ': '', 'refus_objet': '',
+                                    'calcul_en_cours': False,
                                     'couverture_devis': None})
         self.assertIsNone(taille_non_dimensionnee(calepinage))
         self.assertIsNone(_garde_taille(None, calepinage, False))  # aucune 409 confirmation_taille
@@ -498,6 +503,7 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         self.assertIsNone(cible['panneaux'])
         self.assertEqual(cible['refus'], 'Moteur unique : facture hiver du lead absente (ACAL2012).')
         self.assertEqual(factures, {'cible_factures': None, 'refus': cible['refus'], 'refus_code': '',
+                                    'prix_manquants': [], 'refus_champ': '', 'refus_objet': '',
                                     'calcul_en_cours': False,
                                     'couverture_devis': None})
         from apps.calepinage.services.devis import taille_non_dimensionnee
