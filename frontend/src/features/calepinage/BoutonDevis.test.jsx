@@ -1206,7 +1206,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     const bloc = await screen.findByTestId('cal-devis-bloquants')
     expect([bloc.textContent.includes('reste à cocher'), bloc.textContent.includes('terre.justification_continuite')]).toEqual([true, false])
     // R45-8 / ACAL2132 — « Régler » mène à la case de justification servie (`terre.py::CIBLES_DES_MOTIFS`), focalisée.
-    expect(screen.getByTestId('cal-devis-regler').getAttribute('href')).toBe(`/calepinage/${DETAIL_VIDE.id}?onglet=decisions-electriques&champ=acal154-champ-justification_continuite`)
+    expect([screen.getByTestId('cal-devis-regler').textContent, screen.getByTestId('cal-devis-regler').getAttribute('href')]).toEqual(['Régler dans Électrique', `/calepinage/${DETAIL_VIDE.id}?onglet=decisions-electriques&champ=acal154-champ-justification_continuite`])
     expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
   })
 

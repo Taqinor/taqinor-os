@@ -4,6 +4,7 @@ import { exempleContrat, reponseContrat, documentContrat } from '../../../test/f
 import { espions } from '../../../test/fixtures/calepinageApiMock'
 import albedoSurfaces from './albedoSurfaces.json'
 import { erreurTable } from './tablesReglages'
+import { referenceLisible } from './profilDepart'
 import process from 'node:process'
 
 /* ============================================================================
@@ -239,6 +240,90 @@ describe('ACAL133 — un seul PUT pour les deux sections', () => {
     fireEvent.click(screen.getByTestId('calx69-enregistrer'))
     await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
     expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.valeur).toBe('60')
+  })
+
+  it('ACAL2170 — referenceLisible sur les libellés du registre serveur : phrase correcte, majuscule gardée, rien d’orphelin', () => {
+    expect(referenceLisible('Décision fondateur 21/09/2026 — aucun verdict sans tolérance saisie'))
+      .toBe('Décision 21/09/2026 — aucun verdict sans tolérance saisie')
+    expect(referenceLisible('Décision fondateur 21/09/2026 — plafond de simulation module par module à 5 000 modules, mesuré par CALX389'))
+      .toBe('Décision 21/09/2026 — plafond de simulation module par module à 5 000 modules')
+    expect(referenceLisible('UTE C 15-712-1 §11.2 ; PVsyst — Ohmic losses (valeur de départ supposée, D-ACAL-82)'))
+      .toBe('UTE C 15-712-1 §11.2 ; PVsyst — Ohmic losses (valeur de départ supposée)')
+    expect(referenceLisible('Décision fondateur 21/09/2026 — la structure sort du bordereau électrique'))
+      .toBe('Décision 21/09/2026 — la structure sort du bordereau électrique')
+  })
+
+  describe('ACAL2170 — la référence d’un réglage se lit sans « fondateur » ni numéro de décision', () => {
+    const BRUTE = 'Profil de départ — valeur de départ supposée, acceptée par le fondateur le 23/11/2026 (D-ACAL-82)'
+    const servirAvec = (reference) => {
+      const servi = reponseContrat('calepinage', 'parametres_calepinage')
+      servi.data.registre.simulation.find((l) => l.cle === 'mode_meteo').reference = reference
+      servi.data.simulation = { mode_meteo: { valeur: '60', source: 'texte', reference } }
+      mocks.getParametres.mockResolvedValue(servi)
+      mocks.putParametres.mockResolvedValue({ data: servi.data })
+    }
+
+    it('la ligne d’aide et le champ « Référence » montrent la version lisible', async () => {
+      servirAvec(BRUTE)
+      rendre()
+      await screen.findByTestId('calx69-ligne-mode_meteo')
+      expect(screen.getByTestId('calx69-aide-mode_meteo').textContent).not.toMatch(/fondateur|D-ACAL/i)
+      expect(champReference('mode_meteo').value).not.toMatch(/fondateur|D-ACAL/i)
+      expect(champReference('mode_meteo').value).toContain('retenue le 23/11/2026')
+    })
+
+    it('sans toucher au champ, l’enregistrement renvoie la référence d’ORIGINE, au caractère près', async () => {
+      servirAvec(BRUTE)
+      rendre()
+      await screen.findByTestId('calx69-ligne-mode_meteo')
+      fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+      await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
+      expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.reference).toBe(BRUTE)
+    })
+
+    it('taper puis effacer renvoie l’origine au caractère près', async () => {
+      servirAvec(BRUTE)
+      rendre()
+      await screen.findByTestId('calx69-ligne-mode_meteo')
+      const lisible = champReference('mode_meteo').value
+      fireEvent.change(champReference('mode_meteo'), { target: { value: `${lisible}x` } })
+      fireEvent.change(champReference('mode_meteo'), { target: { value: lisible } })
+      fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+      await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
+      expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.reference).toBe(BRUTE)
+    })
+
+    it('champ vidé = chaîne vide, geste voulu', async () => {
+      servirAvec(BRUTE)
+      rendre()
+      await screen.findByTestId('calx69-ligne-mode_meteo')
+      fireEvent.change(champReference('mode_meteo'), { target: { value: '' } })
+      fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+      await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
+      expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.reference).toBe('')
+    })
+
+    it('texte réellement modifié = le texte tapé', async () => {
+      servirAvec(BRUTE)
+      rendre()
+      await screen.findByTestId('calx69-ligne-mode_meteo')
+      const lisible = champReference('mode_meteo').value
+      fireEvent.change(champReference('mode_meteo'), { target: { value: `${lisible} bis` } })
+      fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+      await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
+      expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.reference).toBe(`${lisible} bis`)
+    })
+
+    it('dès que l’utilisateur tape, c’est son texte qui est montré et envoyé', async () => {
+      servirAvec(BRUTE)
+      rendre()
+      await screen.findByTestId('calx69-ligne-mode_meteo')
+      fireEvent.change(champReference('mode_meteo'), { target: { value: 'Ma référence' } })
+      expect(champReference('mode_meteo').value).toBe('Ma référence')
+      fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+      await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
+      expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.reference).toBe('Ma référence')
+    })
   })
 })
 
@@ -1021,6 +1106,20 @@ describe('ACAL405 — Démarrage rapide', () => {
       expect(ligne.querySelector('[title]')).toHaveAttribute('title', expect.stringContaining(PROFIL.valeurs[0].url))
     })
 
+    it('ACAL2166 — la référence affichée ne porte ni « fondateur » ni numéro de décision ; la valeur servie reste intacte', async () => {
+      const supposee = { ...PROFIL.valeurs[0], cle: 'salissure_mensuelle_pct', valeur: 3, unite: '%',
+        reference: 'Profil de départ — valeur de départ supposée, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : salissure de 3 % par an' }
+      mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [supposee] } })
+      servirReglages({})
+      await rendrePage()
+      const ligne = await screen.findByTestId('acal405-valeur-salissure_mensuelle_pct')
+      const citation = within(ligne).getByTestId('acal405-citation-salissure_mensuelle_pct').textContent
+      expect(citation).not.toMatch(/fondateur|D-ACAL/i)
+      expect(citation).toContain('retenue le 23/11/2026 : salissure de 3 % par an')
+      expect(citation).not.toMatch(/ {2}|\(\s*\)/)
+      expect(ligne.querySelector('[title]').getAttribute('title')).not.toMatch(/fondateur|D-ACAL/i)
+    })
+
     it('ACAL1826 — la valeur servie au style v2 : texte inchangé, pastille dorée sur une publication, aucune sur une valeur SUPPOSÉE', async () => {
       const publiee = { ...PROFIL.valeurs[0], cle: 'b0_iam', valeur: 0.05, unite: '' }
       const supposee = { ...PROFIL.valeurs[0], cle: 'salissure_mensuelle_pct', valeur: 3, unite: '%',
@@ -1165,6 +1264,7 @@ describe('ACAL405 — Démarrage rapide', () => {
       await rendrePage()
       const ligne = await screen.findByTestId('acal405-valeur-albedo_mensuel')
       expect(within(ligne).getByRole('checkbox', { name: /Déjà en place, non remplacé/ })).toBeDisabled()
+      expect(within(ligne).getByRole('checkbox', { name: /Déjà en place, non remplacé/ }).getAttribute('title')).not.toMatch(/D-ACAL/)
       expect(within(ligne).getByRole('link', { name: /Ouvrir la source/ }).className).toMatch(/(^| )underline( |$)/)
     })
 

@@ -7,7 +7,7 @@ import useResource from '../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
-import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
+import { estProfilDepart, MENTION_PUBLIEE, referenceLisible } from '../reglages/profilDepart'
 import {
   abonnerPeremptionDatee, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
   phraseSimulationARefaire, simulationARefaire, valeurDuReglage,
@@ -479,7 +479,7 @@ export function ReglagesUtilises({ simulation, ouvert, onBascule }) {
           {cles.map((cle) => (
             <tr key={cle} className="border-t border-border/60" data-testid="acal52-reglage">
               <td className="py-1">{nomDuReglage(cle, registre)}</td>
-              <td className="py-1 tabular-nums" title={reglages[cle]?.reference || undefined}>
+              <td className="py-1 tabular-nums" title={referenceLisible(reglages[cle]?.reference) || undefined}>
                 {valeurDuReglage(cle.replace(/^electrique_societe\./, ''), reglages[cle]?.valeur, ligneDuRegistre(cle, registre))}
                 {estProfilDepart(reglages[cle]?.reference) && (
                   <span className="block text-muted-foreground" data-testid="acal405-publiee">

@@ -429,6 +429,15 @@ describe('ReglagesUtilises — en mots de l’écran (ACAL1654)', () => {
     })
   })
 
+  it('ACAL2170 — l’infobulle d’une valeur de départ ne dit ni « fondateur » ni numéro de décision', async () => {
+    const brute = 'Profil de départ — valeur de départ supposée, acceptée par le fondateur (D-ACAL-82)'
+    render(<ReglagesUtilises simulation={{ reglages_utilises: { mismatch_fabricant_pct: { source: 'texte', valeur: 2, reference: brute } } }} />)
+    await waitFor(() => expect(ligneDe('Écarts entre panneaux')).toHaveTextContent('2 %'))
+    const titre = ligneDe('Écarts entre panneaux').querySelector('[title]').getAttribute('title')
+    expect(titre).not.toMatch(/fondateur|D-ACAL/i)
+    expect(titre).toContain('retenue')
+  })
+
   it('registre illisible : les noms et les sources restent en clair, la valeur sans unité (jamais fausse)', async () => {
     calepinageApi.parametres.get.mockRejectedValue(new Error('indisponible'))
     render(<ReglagesUtilises simulation={{ reglages_utilises: { mismatch_fabricant_pct: reglages.mismatch_fabricant_pct } }} />)

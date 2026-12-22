@@ -171,6 +171,39 @@ describe('H131 — affordances de ligne', () => {
     expect(kebabs.length).toBe(DATA.length)
   })
 
+  it('la colonne d’actions collée à droite a un fond plein : un badge qui défile dessous ne transparaît pas', () => {
+    const { container } = render(
+      <DataTable data={DATA} columns={COLUMNS} rowActions={() => [{ id: 'voir', label: 'Voir' }]} />,
+      { wrapper },
+    )
+    const cellule = container.querySelector('[data-dt-table] [data-row-quick-actions]').closest('td')
+    expect(cellule.className).toContain('sticky')
+    expect(cellule.className).toContain('bg-card')
+    expect(cellule.className).not.toContain('bg-inherit')
+  })
+
+  it('la cellule collante prend la teinte de sa ligne dans chaque état (repos, survol, sélection, active), sans devenir transparente', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <DataTable data={DATA} columns={COLUMNS} selectable onRowClick={() => {}} rowActions={() => [{ id: 'voir', label: 'Voir' }]} />,
+      { wrapper },
+    )
+    const cellule = (i) => container.querySelectorAll('[data-dt-table] [data-row-quick-actions]')[i].closest('td')
+    // repos et survol : fond opaque + calque de survol repris de la ligne
+    expect(cellule(1).className).toContain('bg-card')
+    expect(cellule(1).className).toContain('group-hover:before:bg-muted/40')
+    // sélection : la ligne passe en bg-primary/5, la cellule aussi, sans survol
+    await user.click(screen.getAllByRole('checkbox', { name: /Sélectionner la ligne 1/ })[0])
+    expect(cellule(0).className).toContain('before:bg-primary/5')
+    expect(cellule(0).className).not.toContain('group-hover:before:bg-muted/40')
+    expect(cellule(0).className).toContain('bg-card')
+    // ligne active (clavier) : bg-accent/40 comme la ligne
+    container.querySelector('table[role="grid"]').focus()
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(cellule(1).className).toContain('before:bg-accent/40')
+    expect(cellule(1).className).toContain('bg-card')
+  })
+
   it('sélection par plage au Shift-clic sélectionne toute la plage', async () => {
     const user = userEvent.setup()
     const { container } = render(<DataTable data={DATA} columns={COLUMNS} selectable />, { wrapper })

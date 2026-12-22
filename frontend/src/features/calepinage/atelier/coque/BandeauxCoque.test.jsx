@@ -209,6 +209,15 @@ describe('Lot 48 — la coque porte `data-scene-courte` selon la hauteur de la s
     return { coque: r.container.querySelector('.cal-coque'), regler, scene, ...r }
   }
 
+  it('téléphone : le repli du bandeau rend 130 px (scène 430 → 560) : la scène reste courte, pas de va-et-vient', () => {
+    telephone(true)
+    const t = monterScene()
+    t.regler(430)
+    expect(t.coque.getAttribute('data-scene-courte')).toBe('1')
+    t.regler(560)
+    expect(t.coque.getAttribute('data-scene-courte')).toBe('1')
+  })
+
   it('téléphone : une scène de 130 px pose le drapeau ; elle le garde jusqu’au seuil de retour, puis le retire', () => {
     telephone(true)
     const t = monterScene()
