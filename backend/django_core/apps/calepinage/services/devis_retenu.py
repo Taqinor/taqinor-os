@@ -124,7 +124,11 @@ def _lire_conception(calepinage):
     memoire = getattr(calepinage, _MEMOIRE_CONCEPTION, None)
     if memoire is not None and memoire[0] == cle:
         return memoire[1]
-    valeur = (conception_ou_calcul(company, lead_id, en_liste=en_liste) if lead_id
+    from .produits_de_page import conception_de_la_page  # lot 69 : sous la page, une requête pour ses leads
+
+    lue = None if en_liste or not lead_id else conception_de_la_page(company, lead_id)
+    valeur = ((lue, False) if lue is not None
+              else conception_ou_calcul(company, lead_id, en_liste=en_liste) if lead_id
               else conception_ou_calcul(company, calepinage_id=cle[1], en_liste=en_liste) if cle[1]
               else (None, False))
     try:

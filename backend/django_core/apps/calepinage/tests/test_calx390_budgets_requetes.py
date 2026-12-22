@@ -877,6 +877,50 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertGreater(self._requetes_du_catalogue(premiere), 0)
         self.assertEqual(self._requetes_du_catalogue(seconde), self._requetes_du_catalogue(premiere))
 
+    @staticmethod
+    def _lectures_de_conception(capture):
+        """Les lectures de la version COURANTE à la forme du contrat : ``conception_courante`` (une par lead)
+        ou ``versions_courantes_des_leads`` (une par page), les seules qui joignent la société
+        (``select_related('company')``). La relance du filet (``receivers.mettre_en_file``) relit la version
+        sans jointure : elle ne compte pas ici."""
+        return sum(1 for requete in capture.captured_queries
+                   if 'FROM "ventes_conceptionlead" INNER JOIN' in requete['sql'])
+
+    def test_a12_la_conception_des_leads_est_lue_une_fois_par_page(self):
+        """Lot 69 — 8 puis 16 lignes jugées, chacune avec son lead et la conception COURANTE de ce lead, lue
+        pour le rôle optimiseur que l'entrée ne désigne pas (note de ``_REQUETES_PAR_LIGNE_MATERIEL_REEL``).
+        Bornes par lecture : ``produits_de_page.conception_de_la_page`` lit les versions de tous les leads de la
+        page en UNE requête jointe, donc le même nombre à 8 et à 16 lignes ; le mutant « la page ne sert rien »
+        relit par ``conception_courante`` une version par lead, soit 16 au lieu d'une (au moins 15 de plus).
+        Les lignes servies sont identiques à l'octet."""
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+        from apps.crm.models import Lead
+
+        from .test_acal_cible_lead import ranger_conception
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        produits = self._produits_reels(self.company, 'a12')
+
+        def semer(etiquette):
+            self._semer_reelles(produits, 8, etiquette)
+            for lead in Lead.objects.filter(company=self.company, nom__startswith='Réelle %s-' % etiquette):
+                ranger_conception(lead=lead, nb=19, watt=710)
+
+        semer('a12-8')
+        _lire_liste(self)  # à blanc : caches de processus
+        lignes_8, capture_8 = _lire_liste(self)
+        semer('a12-16')
+        lignes_16, capture_16 = _lire_liste(self)
+        self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
+        avec = self._lectures_de_conception(capture_16)
+        self.assertGreaterEqual(avec, 1, 'la conception doit être lue (sinon le témoin ne mesure rien)')
+        self.assertEqual(self._lectures_de_conception(capture_8), avec)
+        with mock.patch('apps.calepinage.services.produits_de_page.conception_de_la_page', return_value=None):
+            lignes_sans, capture_sans = _lire_liste(self)  # mutant : une lecture par lead
+        self.assertGreaterEqual(self._lectures_de_conception(capture_sans), avec + 15)
+        self.assertEqual(lignes_sans, lignes_16)
+
     # ── Témoins par clé de ``_cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
     def _semer_frais_sous_marqueur(self):
         """Les lignes « frais » de la file, l'entrée portant un ``onduleur_produit`` (SANS marqueur
