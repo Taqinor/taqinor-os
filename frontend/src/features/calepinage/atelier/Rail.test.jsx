@@ -32,6 +32,7 @@ vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/f
       : prop === 'simuler' ? (...a) => mocks.simuler(...a)
         : prop === 'get' ? (...a) => mocks.get(...a)
         : prop === 'pretAEnvoyer' ? (...a) => mocks.pretAEnvoyer(...a)
+        : prop === 'sorties' ? (...a) => mocks.sorties(...a)
           : prop === 'entreeElectrique' ? (...a) => mocks.entreeElectrique(...a) : () => Promise.resolve({ data: {} })) }),
 }))
 vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
@@ -42,7 +43,7 @@ vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } })
    son bandeau d'échec au lieu du contenu. */
 const mocks = vi.hoisted(() => ({
   hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), modulesDisponibles: vi.fn(), simuler: vi.fn(),
-  pretAEnvoyer: vi.fn(() => Promise.resolve({ data: {} })), entreeElectrique: vi.fn(() => Promise.resolve({ data: {} })),
+  pretAEnvoyer: vi.fn(() => Promise.resolve({ data: {} })), entreeElectrique: vi.fn(() => Promise.resolve({ data: {} })), sorties: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
   useHasPermission: (code) => mocks.hasPermission(code),
@@ -1360,6 +1361,32 @@ describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement
     rerender(arbre('2026-11-23T12:41:30'))
     await waitFor(() => expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent(/version enregistrée à 12:40\./))
     expect(screen.getByTestId('cal-docs-liste')).not.toHaveTextContent('11:18')
+  }, 60_000)
+})
+
+/* Lot 73 (E), preuve rendue au lot 69 — chaînes non calculables : la carte DXF de l'étape Documents, par la VRAIE coque,
+   dit la cause SERVIE (`exemple_chaines_non_calculables` du contrat `calepinage_sorties.json`), porte la pastille « manque »,
+   ne propose pas « Affecter les chaînes » et son geste mène à l'onglet servi (`?onglet=materiel-electrique`). */
+describe('Lot 73 (E) — Documents : la carte DXF dit pourquoi le plan ne porte pas les chaînes', () => {
+  it('chaînes non calculables : cause servie, pastille « manque », geste vers le matériel électrique', async () => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    mocks.sorties.mockResolvedValue(reponseContrat('calepinage', 'calepinage_sorties', 'exemple_chaines_non_calculables'))
+    const motif = exempleContrat('calepinage', 'calepinage_sorties', 'exemple_chaines_non_calculables').dxf_sans_chaines_motif
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=documents']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <><CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} /><TemoinUrl /></>
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const avis = await screen.findByTestId('cal-docs-avis-dxf', {}, { timeout: DELAI_PANNEAU })
+    expect(avis).toHaveTextContent(`Le plan ne porte pas les chaînes : ${motif.cause}`)
+    expect(screen.getByTestId('cal-docs-pastille-dxf')).toHaveAttribute('data-ton', 'manque')
+    expect(screen.queryByRole('button', { name: 'Affecter les chaînes' })).toBeNull()
+    const geste = screen.getByTestId('cal-docs-regler-chaines')
+    expect(geste).toHaveTextContent(motif.geste)
+    fireEvent.click(geste)
+    await waitFor(() => expect(screen.getByTestId('temoin-url').textContent).toBe(`?onglet=${motif.cible.onglet}`))
   }, 60_000)
 })
 

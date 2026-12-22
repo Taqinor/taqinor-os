@@ -476,6 +476,15 @@ def pourquoi_sans_chaine_du_calepinage(calepinage):
     return _pourquoi_sans_chaine(conception, resolu)
 
 
+def chaines_calculees(calepinage):
+    """Lot 69 — vrai quand le calcul SERT au moins un verdict de chaîne (``resultat.electrique.verdicts``) : les
+    chaînes sont calculées, seule leur affectation manque. L'étape Électrique ne dit la cause de
+    :func:`pourquoi_sans_chaine_du_calepinage` que sur une ligne de chaîne ABSENTE ; la carte DXF (``sorties/``)
+    lit ce même critère pour ne pas masquer « Affecter les chaînes » sous « chaînes non calculables »."""
+    verdicts = ((_resultat(calepinage).get('electrique') or {}).get('verdicts')) or ()
+    return any(v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE for v in verdicts)
+
+
 def _sans_chaine(code, libelle, pourquoi):
     """La ligne d'un verdict de chaîne absent : le texte reste celui d'aujourd'hui,
     la CAUSE et le geste qui la lèvent sont dits quand le calcul les nomme.

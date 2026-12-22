@@ -200,9 +200,10 @@ def _cause_sans_chaines(calepinage, dessinable, dxf_chaines):
     ``en_recalcul`` (les chaînes ne sont pas publiées tant que le calcul tourne), ``chaines_non_calculables``
     (lot 73 : le calcul nomme ce qui les empêche — matériel, fiche, aucun module posé ; ``motif`` =
     ``{cause, geste, cible}``), ``sans_affectation`` (rien de nommé : aucune chaîne affectée). La cause est celle
-    des lignes de chaîne de l'étape Électrique (``pret_a_envoyer.pourquoi_sans_chaine_du_calepinage``)."""
+    des lignes de chaîne de l'étape Électrique (``pret_a_envoyer.pourquoi_sans_chaine_du_calepinage``), et comme
+    elle, seulement quand aucun verdict de chaîne n'est servi (lot 69 : ``chaines_calculees``)."""
     from ..services.equipements import conception_en_recalcul
-    from ..services.pret_a_envoyer import pourquoi_sans_chaine_du_calepinage
+    from ..services.pret_a_envoyer import chaines_calculees, pourquoi_sans_chaine_du_calepinage
 
     if dxf_chaines:
         return None, None
@@ -213,7 +214,7 @@ def _cause_sans_chaines(calepinage, dessinable, dxf_chaines):
     if conception_en_recalcul(calepinage):
         return 'en_recalcul', None
     cause, geste, cible = pourquoi_sans_chaine_du_calepinage(calepinage)
-    if cause:
+    if cause and not chaines_calculees(calepinage):  # lot 69 : verdicts de chaîne servis => seule l'affectation manque
         return 'chaines_non_calculables', {'cause': cause, 'geste': geste, 'cible': cible}
     return 'sans_affectation', None
 
