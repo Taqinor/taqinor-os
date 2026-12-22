@@ -1446,7 +1446,9 @@ export const DataTable = forwardRef(function DataTable(
                               {rowActions && (
                                 <td
                                   className={cn(
-                                    'sticky end-0 z-[1] bg-inherit px-2',
+                                    // Fond plein : la ligne est transparente, « bg-inherit » laissait
+                                    // transparaître sous les icônes le contenu qui défile (badge « Fiche complète »).
+                                    'sticky end-0 z-[1] bg-card px-2',
                                     'shadow-[-2px_0_4px_-2px_rgb(12_19_53/0.18)]',
                                   )}
                                   onClick={(e) => e.stopPropagation()}
