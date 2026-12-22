@@ -172,6 +172,14 @@ describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
     expect(sceneEstCourte(SCENE_COURTE_PX + 40, false, true)).toBe(false)
   })
 
+  // ACAL1807 — 390 × 664, étape Panneaux sans alerte : bandeau du projet sur trois rangées (187 px), rail (64 px) ⇒ scène de 413 px ;
+  // la carte visible (413 − 44 de ligne d'état − 96 de tiroir réduit) ne faisait que 273 px, sous les 45 % de 664 (299 px).
+  it('390 × 664 à l’étape Panneaux (scène de 413 px) : courte, le bandeau se replie ; 390 × 844 (593 px) : jamais', () => {
+    expect(sceneEstCourte(413, false, true)).toBe(true)
+    expect(sceneEstCourte(593, false, true)).toBe(false)
+    expect(sceneEstCourte(465, true, true)).toBe(true) // le bandeau resserré rend ~50 px : la scène reste courte, sans va-et-vient
+  })
+
   it('jamais courte hors téléphone, ni sans mesure (scène absente, masquée ou plein écran)', () => {
     expect(sceneEstCourte(120, false, false)).toBe(false)
     expect(sceneEstCourte(0, true, true)).toBe(false)

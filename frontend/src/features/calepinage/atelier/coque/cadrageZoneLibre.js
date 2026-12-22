@@ -65,8 +65,11 @@ function colonneDeLaPile(racine, carte) {
    la carte, que les pièces repliées font grandir. Tout ce que le retour compacté peut gagner (≈ 160 px) tient dans l'écart.
    Lot 51 (ACAL1807) : 330 → 400 px. À 390 × 664 la scène mesurait 368 px (bandeau du projet, une alerte, la ligne d'état) :
    non courte, elle laissait 228 px de carte visible au-dessus du tiroir réduit, sous les 45 % de la hauteur. À 390 × 844
-   la scène dépasse 400 px : rien n'y change. */
-export const SCENE_COURTE_PX = 400
+   la scène dépasse 400 px : rien n'y change.
+   ACAL1807 (rejeu 66) : 400 → 440 px. À 390 × 664, étape Panneaux sans alerte, la scène mesure 413 px (bandeau du projet sur
+   trois rangées, rail de 64 px) : non courte, la carte visible (413 − 44 de ligne d'état − 96 de tiroir) ne faisait que 273 px,
+   sous les 45 % de la hauteur (299 px). Courte, « Enregistrer » et « Générer le devis » partagent leur rangée (~50 px rendus). */
+export const SCENE_COURTE_PX = 440
 export const SCENE_COURTE_RETOUR_PX = 560
 export function sceneEstCourte(hauteur, deja = false, telephone = true) {
   if (!telephone || !Number.isFinite(hauteur) || !(hauteur > 0)) return false
