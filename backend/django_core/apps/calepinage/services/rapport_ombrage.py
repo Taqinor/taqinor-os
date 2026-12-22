@@ -374,6 +374,8 @@ LEGENDE_CARTE = 'Carte de chaleur déposée le {date} pour cette conception'
 
 #: Les stops de la palette « atelier » (bleu nuit → or, accès 0-1, RVB
 #: 0-255), miroir serveur de ``exemple.stops_atelier`` du contrat partagé.
+#: Plus lue en production depuis ACAL2161 (le rapport n'imprime plus de rampe,
+#: l'échelle est dans l'image) : seul le test de contrat la lit.
 STOPS_LEGENDE = ((0, (0x1f, 0x3b, 0x73)), (0.3, (0x2f, 0x8f, 0xa8)),
                  (0.5, (0x5e, 0xc4, 0xb6)), (0.72, (0xf3, 0xd3, 0x6a)),
                  (1, (0xf5, 0x9e, 0x0b)))

@@ -355,6 +355,14 @@ class LegendeAccesSolaireTest(unittest.TestCase):
                  for acces, rgb in rapport_ombrage.STOPS_LEGENDE]
         self.assertEqual(stops, self._contrat()['exemple']['stops_atelier'])
 
+    def test_le_contrat_ne_dit_plus_que_le_rapport_imprime_une_rampe(self):
+        """ACAL2161 : le rapport n'imprime plus de rampe ; le « pourquoi » du
+        contrat le dit, et dit que STOPS_LEGENDE n'est pas lue en production."""
+        pourquoi = self._contrat()['pourquoi']
+        self.assertNotIn('celle que le rapport imprime', pourquoi)
+        self.assertIn("n'imprime plus aucune rampe", pourquoi)
+        self.assertIn("n'est lue en production", pourquoi)
+
     def test_une_seule_echelle_celle_imprimee_dans_l_image(self):
         """ACAL2161 : l'image déposée porte déjà sa rampe, peinte par l'outil
         avec la palette qui a teint ses modules (rouge → vert vu sur 744) ; le
