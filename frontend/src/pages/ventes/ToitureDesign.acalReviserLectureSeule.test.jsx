@@ -125,4 +125,19 @@ describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
     expect(['rp9-clear', 'rp9-obstacle', 'rp9-layout-toggle'].map(inerte)).toEqual([true, true, true])
     expect(['rp9-mesure-distance', 'rp9-sun-hour'].map(inerte)).toEqual([false, false])
   })
+
+  // P89-1 — le bandeau est BRANCHÉ dans l'atelier : le relevé 12,6 × 8,1 d'un toit dessiné 12 × 8 s'y dit.
+  it('P89-1 — un relevé qui diffère du toit dessiné se dit dans l’atelier', async () => {
+    const cote = (nom, valeur) => ({ nom, total_mesure: null, tolerance_m: null, cotes: [{ nom, valeur }] })
+    const [lng, lat] = [1 / (111320 * Math.cos((33.5 * Math.PI) / 180)), 1 / 111320]
+    Object.assign(calepinageApi.calepinages, {
+      releve: vi.fn().mockResolvedValue({ data: { releve_courant_id: 9,
+        releves: [{ id: 9, releve_le: '2026-12-18', chaines: [cote('Longueur', 12.6), cote('Largeur', 8.1)] }] } }),
+      layout: vi.fn().mockResolvedValue({ data: { roof_layout: { zones: [{ id: 'z1',
+        vertices: [[0, 0], [12, 0], [12, 8], [0, 8]].map(([x, y]) => [-7.6 + x * lng, 33.5 + y * lat]) }] } } }),
+    })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: CTX })
+    rendreCalepinage(CTX.calepinage.id)
+    expect(await screen.findByTestId('cal-releve-differe')).toHaveTextContent('le toit dessiné fait 12,0 × 8,0 m')
+  })
 })

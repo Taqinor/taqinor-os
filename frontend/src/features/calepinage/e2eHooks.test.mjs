@@ -855,6 +855,9 @@ export const ALL_HOOKS = [
   // ── atelier/BandeauConceptionRapide.jsx (ACAL1007) ──
   'cal-conception-rapide',
   'cal-conception-rapide-verifier',
+  // ── atelier/BandeauReleveToit.jsx (P89-1) ──
+  'cal-releve-differe',
+  'cal-releve-differe-voir',
   // ── commun/RailGuide.jsx (complément L5) ──
   'cal-rail-etapes',
   'cal-etape',

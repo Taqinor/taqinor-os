@@ -82,6 +82,7 @@ import { etatSimulation } from '../../features/calepinage/production/chiffresSer
 import { partDeLaConsommation } from '../../features/calepinage/client/vueClient.helpers' // lot 69 — une règle d'ordre de la part
 import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
+import BandeauReleveToit from '../../features/calepinage/atelier/BandeauReleveToit' // P89-1
 import { useDirtyGuard, confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
@@ -1694,6 +1695,7 @@ function AtelierToiture({
             {noteAuto}
             <BandeauConceptionRapide calepinageId={calepinageId} rechargerLe={enregistreLe} pret={builderReady && sceneHydratee}
               onVerifier={lectureSeule || varianteId ? null : enregistrerCalepinage} />
+            {!varianteId && <BandeauReleveToit calepinageId={calepinageId} rechargerLe={`${enregistreLe}|${empreinteDocument}`} />}
             {!lectureSeule && (
               <AlertesEnregistrement bloquageSync={bloquageSync} motifDerogation={motifDerogation}
                 setMotifDerogation={setMotifDerogation} motifDerogationErreur={motifDerogationErreur}

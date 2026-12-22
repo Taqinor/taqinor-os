@@ -224,6 +224,31 @@ export function dessinDuReleve({ plan, cotesToit, longueur, largeur }) {
   }
 }
 
+const cotesRelevees = (chaines) => [LONGUEUR, LARGEUR].map((nom) => metresSaisis(mesureDesChaines(chaines, nom)))
+/** Le relevé porte-t-il une longueur ou une largeur de toit ? */
+export const aDesCotesDeToit = (chaines) => cotesRelevees(chaines).some((v) => v !== null)
+const metresFr = (v) => v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
+
+/**
+ * P89-1 — la phrase qui dit que le relevé et le toit dessiné ne font pas les mêmes cotes, ou null (mêmes cotes, ou rien de
+ * comparable : aucune cote relevée, toit qui n'est pas un rectangle). Deux cotes relevées se comparent grand côté à grand
+ * côté ; une seule, à la cote du même nom. La pente n'est pas ici : le relevé l'écrit directement sur le pan.
+ */
+export function ecartReleveToit({ releveLe, chaines, zones }) {
+  const [l, w] = cotesRelevees(chaines)
+  const toit = cotesDuToit(zones)
+  if ((l === null && w === null) || toit?.[LONGUEUR] == null || toit[LARGEUR] == null) return null
+  const deux = l !== null && w !== null
+  const [grand, petit] = deux ? [Math.max(l, w), Math.min(l, w)] : [l, w]
+  const pareil = (v, t) => v === null || memeCote(v, t)
+  if (pareil(grand, toit[LONGUEUR]) && pareil(petit, toit[LARGEUR])) return null
+  const [, mois, jour] = String(releveLe ?? '').split('-')
+  const cotes = deux ? `${metresFr(grand)} × ${metresFr(petit)} m`
+    : `${l !== null ? 'longueur' : 'largeur'} ${metresFr(l ?? w)} m`
+  return `Relevé${jour ? ` du ${jour}/${mois}` : ''} : ${cotes} — le toit dessiné fait `
+    + `${metresFr(toit[LONGUEUR])} × ${metresFr(toit[LARGEUR])} m (vu de dessus)`
+}
+
 /** D'où vient la pente enregistrée sur le pan — jamais « mesurée » sans le capteur. */
 function provenancePente(zone) {
   const source = zone?.pitchSource

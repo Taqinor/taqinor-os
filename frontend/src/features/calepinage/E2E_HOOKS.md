@@ -985,6 +985,8 @@ retiré plus un hook ajouté.
 | `cal-conception-auto-message` | atelier : message d’état de la conception automatique. |
 | `cal-conception-rapide` | atelier : bandeau « Conception rapide — à vérifier sur place » d’un calepinage `rapide` (ACAL1007). |
 | `cal-conception-rapide-verifier` | atelier : bouton « J’ai vérifié le toit » (l’enregistrement existant). |
+| `cal-releve-differe` | atelier : le relevé de terrain n’a pas les cotes du toit dessiné (P89-1). |
+| `cal-releve-differe-voir` | atelier : bouton « Voir le relevé » (ouvre le panneau « Relevé terrain »). |
 
 ## RailGuide — complément L5 (`commun/RailGuide.jsx`)
 
