@@ -332,9 +332,13 @@ export default function CoqueAtelier({
   // dont le serveur sert un dessin (pans, relevé, modèle, champ au sol) n'est donc jamais retenu ni renvoyé au Toit.
   const geometrieServie = ecranProps.contexte?.geometrie
   const gardeArmable = !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
-    && enregistrement?.hydratee === true && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout)
-  const outilADeQuoiPoser = useDocumentADeQuoiPoser(gardeArmable ? (ecranProps.builderApi ?? null) : null)
-  const sansToit = gardeArmable && outilADeQuoiPoser === false
+    && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout)
+  // Tant que l'outil n'a pas hydraté (`hydratee === false`) rien n'a pu y être tracé : le document servi vide suffit à
+  // refuser, sans attendre l'outil (5 à 7 s d'écran interdit « Chargement… » sinon). Hydraté, c'est l'outil qui tranche.
+  const outilHydrate = enregistrement?.hydratee === true
+  const outilEnAttente = enregistrement?.hydratee === false
+  const outilADeQuoiPoser = useDocumentADeQuoiPoser(gardeArmable && outilHydrate ? (ecranProps.builderApi ?? null) : null)
+  const sansToit = gardeArmable && (outilEnAttente || (outilHydrate && outilADeQuoiPoser === false))
   const [refusSansToit, setRefusSansToit] = useState(false)
   if (refusSansToit && !sansToit) setRefusSansToit(false) // de quoi poser (ou garde inerte) : le refus tombe
   const rangDeLEtape = ETAPES.findIndex((e) => e.cle === cleEtape)

@@ -94,3 +94,11 @@ export function manqueClair(m) {
   return { titre: clair.titre, ligne: clair.ligne, bouton: clair.bouton || 'Renseigner', technique: servi === clair.ligne ? '' : servi,
     etape: clair.etape ?? null }
 }
+
+/* F3 — deux grandeurs légitimes, deux légendes : le RÉGLAGE d'une perte (`perte_pct` d'une étape : part de l'énergie qui
+   lui arrive, après les pertes d'avant) et son EFFET sur la production (part du soleil reçu au départ, `postes_lisibles`).
+   Une poussière réglée à 3,0 % après d'autres pertes pèse donc moins de 3,0 % du soleil reçu. */
+export const LEGENDE_REGLAGES = 'Réglages : chaque perte s’applique à l’énergie qui reste à ce stade. '
+  + 'Son poids sur la production, mesuré sur le soleil reçu au départ, est donné dans « Du soleil au réseau ».'
+export const LEGENDE_EFFETS = 'Effet sur la production : part du soleil reçu au départ. '
+  + 'Un réglage de perte s’applique à l’énergie restante à son étape, il pèse donc un peu moins ici.'
