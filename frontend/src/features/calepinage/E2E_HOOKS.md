@@ -1060,7 +1060,12 @@ retiré plus un hook ajouté.
 | `cal-toit-pente-confirmer` | étape Toit : bouton « Confirmer » de la pente. |
 | `cal-toit-pente-inconnue` | étape Toit : bouton « Je ne la connais pas ». |
 | `cal-toit-obstacles` | étape Toit : liste des obstacles et « + Ajouter ». |
+| `cal-toit-champ-sol` | étape Toit, mode Guidé, champ au sol : phrase qui renvoie à l'onglet « Terrain ». |
+| `cal-toit-champ-sol-ouvrir` | étape Toit, mode Guidé, champ au sol : bouton qui ouvre l'onglet « Terrain ». |
+| `cal-toit-creer-replie` | étape Toit, champ au sol sans toit : le formulaire « Créer le toit » replié derrière « Ce calepinage est un champ au sol. Ajouter aussi un toit ? ». |
 | `cal-toit-soleil` | étape Toit : bloc « Soleil » (jour et heure du soleil du constructeur) à droite de la barre d’outils. |
+| `cal-panneaux-champ-sol` | étape Panneaux, champ au sol sans toit : phrase « Champ au sol : N panneaux posés par l'onglet « Terrain » » (remplace « Couvrir la facture »). |
+| `cal-panneaux-champ-sol-ouvrir` | étape Panneaux, champ au sol sans toit : bouton qui ouvre l'onglet « Terrain ». |
 | `cal-panneaux-module` | étape Panneaux : carte du modèle de panneau. |
 | `cal-pan-par-defaut` | étape Panneaux : pastille « Par défaut » du panneau par défaut de la société dans la liste des modèles (D-ACAL-169). |
 | `cal-panneaux-option-facture` | étape Panneaux : option « Couvrir la facture ». |

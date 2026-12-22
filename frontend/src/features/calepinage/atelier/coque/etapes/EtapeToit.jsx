@@ -8,7 +8,7 @@ import useDocumentCalepinage from '../../../useDocumentCalepinage'
 import { PiedEtape, SurCarte } from '../emplacements'
 import { BoutonMarine, BoutonOr, CarteFlottante, Icone, Indicateur, SectionEtape, Segmente } from '../primitives'
 import {
-  GESTES, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
+  GESTES, aUnChampAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
   selectionnerObstacle, texteBesoin, useEtatToit,
 } from './EtapeToit.helpers'
 import { jourMois } from './panneaux/formats'
@@ -125,8 +125,9 @@ function penteAffichee(zone, pente, ferme) {
   return ferme ? pente : null
 }
 
-function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, enregistreLe, pente, ferme }) {
-  const doc = useDocumentCalepinage(calepinageId)
+const estExpert = () => document.querySelector('.cal-coque')?.dataset.expert === '1'
+
+function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, enregistreLe, pente, ferme, doc }) {
   const { recharger } = doc
   const [message, setMessage] = useState(null)
   const [inconnue, setInconnue] = useState(false)
@@ -188,6 +189,14 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
   const titre = !vue ? null
     : vue.plat ? 'Toit plat'
       : `${degres(vue.deg) ?? '—'}°${vue.face ? ` · face ${vue.face}` : ''}`
+  // Guidé : l'onglet « Terrain » n'est pas dans les essentiels ; un champ AU SOL (`poseSurfaces` de genre sol) y mène d'ici.
+  const champAuSol = doc.etat === 'ok' && !estExpert()
+    && aUnChampAuSol(doc.document)
+  const ouvrirTerrain = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, 'terrain')
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
   const aConfirmer = Boolean(vue && vue.aConfirmer) // ACAL1429 — un plat jamais confirmé l'est aussi
   return (
     <div className="cal-toit-pente" data-testid="cal-toit-pente-carte">
@@ -245,6 +254,14 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
               zoneInitiale={zone?.id ?? ''} onEnregistre={recharger} />
           )}
         </details>
+      )}
+      {champAuSol && (
+        <p className="cal-toit-pente-texte" data-testid="cal-toit-champ-sol">
+          Champ au sol : ses dimensions se règlent dans l’onglet « Terrain ».{' '}
+          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-champ-sol-ouvrir" onClick={ouvrirTerrain}>
+            Ouvrir l’onglet « Terrain »
+          </button>
+        </p>
       )}
     </div>
   )
@@ -548,6 +565,7 @@ export default function EtapeToit({
   action = null,
 }) {
   const [etat, relire] = useEtatToit()
+  const doc = useDocumentCalepinage(calepinageId) // une seule lecture : la carte de pente et le repli du formulaire de toit
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Panneaux (trois états ; le design-context de
   // l'atelier, `ecranProps.contexte`, prime — relu ici seulement sans lui, REP-995).
   const facture = useCibleFactures(calepinageId, servi, { attendre: contexteEnCours })
@@ -581,17 +599,30 @@ export default function EtapeToit({
     return () => statut?.removeAttribute('data-contredit')
   }, [horsEchelle])
   // Lot 70 — aucun pan (forme choisie sans « Créer le toit », rien tracé) : l'action suivante est désactivée, le motif DIT à côté.
-  const motifPied = horsEchelle ? MOTIF_ECHELLE : (etat.sansToit ? MOTIF_SANS_TOIT : null)
-  return (
-    <div className="cal-etape-toit">
+  const repliToit = !ajout && etat.cotes.mode === 'creer' && doc.etat === 'ok' && aUnChampAuSol(doc.document)
+  const creation = (
+    <>
       <div className="cal-toit-bloc cal-toit-bloc-forme">
         <SectionEtape titre="Forme" />
       </div>
       <Dimensions cotes={ajout ? { ...ajout.cotes, desactive: true } : etat.cotes} relire={relire} pans={etat.pans} />
+    </>
+  )
+  const motifPied = horsEchelle ? MOTIF_ECHELLE : (etat.sansToit ? MOTIF_SANS_TOIT : null)
+  return (
+    <div className="cal-etape-toit">
+      {/* Lot 73 (sol-guide-2) — un champ AU SOL sans toit : « Créer le toit » n'est plus le geste principal (une commerciale le
+          validait par-dessus le champ) ; le formulaire reste monté, replié, le geste reste possible. */}
+      {repliToit ? (
+        <details className="cal-toit-pente-modifier" data-testid="cal-toit-creer-replie">
+          <summary>Ce calepinage est un champ au sol. Ajouter aussi un toit ?</summary>
+          {creation}
+        </details>
+      ) : creation}
       <div className="cal-toit-bloc cal-toit-bloc-pente">
         <SectionEtape titre="Pente et orientation">
           <CartePente calepinageId={calepinageId} builderApi={builderApi} documentVivant={documentVivant}
-            lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} />
+            lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>
       </div>
       <Obstacles obstacles={etat.obstacles} relire={relire} />

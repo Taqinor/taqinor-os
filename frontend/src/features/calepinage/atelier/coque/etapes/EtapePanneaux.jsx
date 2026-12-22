@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
@@ -25,8 +25,9 @@ import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, 
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { RefusReplie } from '../../../commun/GroupesPretAEnvoyer' // Lot 69 (parcours-suite) — le détail replié d'un refus long
 import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le cadre de confirmation de l'application
-import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
+import { GESTES, estCalepinageAuSol, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 import { useCarteSoleilALEntree } from '../../carteSoleilALEntree' // ACAL1981 / ACAL1984
+import { PARAM_ONGLET } from '../../onglets'
 
 /* Lot 69 (parcours-suite) — le code servi par `cible-factures/` quand un prix de prestation manque
    (`apps/ventes/domain/etude_ci.py::CODE_PRIX_A_RENSEIGNER`) et la ligne courte que la carte dit à sa place. */
@@ -310,7 +311,28 @@ function causeDuToitVide(note) {
   return trouve ? trouve[1].trim() || null : null
 }
 
-function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null, poseModifiee = false, chiffrage = null }) {
+/** Lot 73 (sol-guide-2) — un calepinage AU SOL : la recommandation de toiture « Couvrir la facture » n'a rien à voir avec le
+    champ posé ; l'écran dit ce qui est posé et mène à l'onglet « Terrain ». Le nombre n'est dit que s'il est connu. */
+function ChampAuSolPose({ panneaux }) {
+  const [parametres, setParametres] = useSearchParams()
+  const ouvrir = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, 'terrain')
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
+  return (
+    <p className="cal-pan-note" data-testid="cal-panneaux-champ-sol">
+      {panneaux > 0 ? `Champ au sol : ${panneaux} panneaux posés par l’onglet « Terrain ».` : 'Champ au sol : les panneaux se posent par l’onglet « Terrain ».'}
+      {' '}
+      <button type="button" className="cal-pan-lien" data-testid="cal-panneaux-champ-sol-ouvrir" onClick={ouvrir}>
+        Ouvrir l’onglet « Terrain »
+      </button>
+    </p>
+  )
+}
+
+function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null, poseModifiee = false, chiffrage = null, solPose = null }) {
+  const solSeul = solPose != null
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
@@ -480,7 +502,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
           </p>
         )}
       </div>
-      <button type="button" className="cal-pan-option-pose" aria-pressed={factureChoisie}
+      {solSeul && <ChampAuSolPose panneaux={solPose.panneaux} />}
+      {!solSeul && <button type="button" className="cal-pan-option-pose" aria-pressed={factureChoisie}
         disabled={lectureSeule || !cible?.panneaux || !besoin} onClick={() => { if (!factureChoisie) g.besoin(cible.panneaux) }}
         data-testid="cal-panneaux-option-facture">
         <span className="cal-pan-option-tete">
@@ -494,9 +517,9 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         {!ligneFacture && (servi.facture.calculEnCours || servi.tableEnRelecture) && (
           <span className="cal-pan-option-ligne" data-zone="cible-en-calcul">calcul en cours</span>
         )}
-      </button>
-      {ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" />}
-      {ligneFacture && <PartNonLue part={partFacture} cote="facture" />}
+      </button>}
+      {!solSeul && ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" />}
+      {!solSeul && ligneFacture && <PartNonLue part={partFacture} cote="facture" />}
       {/* Lane E9 — la conception a été recalculée depuis l'ouverture : la carte le DIT, jamais en silence. */}
       {servi.facture.recalculee && (
         <p className="cal-pan-note" data-zone="conception-recalculee" role="status">
@@ -1005,6 +1028,10 @@ export default function EtapePanneaux({
   const [lu, rafraichir] = useConstructeur()
   const site = usePoseVivante(true, builderApi)
   const etat = { ...lu, figures: sansPuissanceNulle(lu.figures, site) } // ACAL1749
+  // Lot 73 (sol-guide-2) — calepinage AU SOL (champ posé, aucun toit) : même lecture du document que `usePoseVivante`.
+  let documentOutil = null
+  try { documentOutil = builderApi?.serializeLayout?.() ?? null } catch { documentOutil = null }
+  const solPose = estCalepinageAuSol(documentOutil) ? { panneaux: site?.panneaux ?? null } : null
   // Chaque geste part au vrai contrôle, puis la lecture est refaite tout de suite (sinon elle suit 0,4 s plus tard).
   const g = Object.fromEntries(Object.entries(gestes).map(([nom, geste]) => [
     nom, (...args) => { geste(...args); rafraichir() },
@@ -1032,7 +1059,7 @@ export default function EtapePanneaux({
       <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
         departExplication={servi.departExplication} />
       <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi}
-        poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} />
+        poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} solPose={solPose} />
       <section className="cal-pan-section">
         {/* Lot 64 — le sens retenu « Au mieux » sur la ligne du titre, comme la pose actuelle. */}
         <div className="cal-pan-titre-ligne">
