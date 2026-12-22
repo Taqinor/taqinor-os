@@ -197,7 +197,11 @@ export function lireSoleil(racine) {
     CONTRADICTION elle-même (une surface sur laquelle aucune rangée ne tient, bien qu'elle dépasse 1 000 m²). Le seuil
     ne REFUSE rien : il ne sert qu'à dire « vérifiez le tracé ». `surface` = le texte de `lireSurface` (« 120 534 m² »). */
 export const SURFACE_CONTRADICTOIRE_M2 = 1000
+export function traceRefuse(racine, surface) {
+  return /^Tracé trop grand/i.test(texte(parId(racine, 'rp9-status'))) || /^refusée/i.test(String(surface ?? '').trim())
+}
 export function traceHorsEchelle(racine, surface) {
+  if (traceRefuse(racine, surface)) return true // lot 69 — plus de 10 hectares : le script REFUSE le tracé, l'écran le dit court
   if (!/trop petite pour une rang/i.test(texte(parId(racine, 'rp9-status')))) return false
   const m2 = nombre(String(surface ?? ''))
   return m2 !== null && m2 > SURFACE_CONTRADICTOIRE_M2
@@ -208,6 +212,7 @@ export function lireEtatToit(racine) {
   return {
     surface: lireSurface(racine),
     horsEchelle: traceHorsEchelle(racine, lireSurface(racine)),
+    traceRefuse: traceRefuse(racine, lireSurface(racine)),
     pans: lirePans(racine),
     // Lot 70 — le script a listé ses zones et AUCUNE n'est tracée (« Plat » choisi sans « Créer le toit ») : aucun toit.
     // Liste vide (script pas encore rendu) : rien n'est affirmé.
