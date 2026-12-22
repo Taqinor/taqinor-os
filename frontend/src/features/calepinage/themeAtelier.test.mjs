@@ -851,16 +851,16 @@ test('ACAL1982 : téléphone court, la note d’état tient sur une ligne tronqu
 })
 
 // ACAL1348 — téléphone (390 × 844) : « Enregistrer » est AU-DESSUS de « Générer le devis » (top strictement plus petit),
-// pas seulement à sa gauche sur la même rangée. L'état d'enregistrement prend toute sa rangée du bandeau ; le devis,
-// placé après lui, passe donc à la rangée suivante. La hauteur rendue se mesure au navigateur
+// pas seulement à sa gauche sur la même rangée. L'état d'enregistrement est sur la première rangée (Y-5), la cale de
+// largeur entière vient après lui et le devis après la cale : il passe donc à la rangée suivante. La hauteur rendue se mesure au navigateur
 // (`e2e/calepinage-mesures-ecran.spec.js`) : ce test garde la RÈGLE.
-test('ACAL1348 : téléphone, l’état d’enregistrement occupe sa rangée et « Générer le devis » passe dessous', () => {
+test('ACAL1348 : téléphone, l’état d’enregistrement est sur une rangée et « Générer le devis » passe dessous', () => {
   const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
   const enr = tel.filter((r) => /\.cal-barre-enregistrement$/.test(r.sel)).map((r) => declarations(r.corps)).pop()
   const devis = tel.filter((r) => /\.cal-barre-projet \.cal-bouton-devis$/.test(r.sel)).map((r) => declarations(r.corps)).pop()
   assert.ok(enr && devis, 'règles de la barre au téléphone')
-  assert.ok(Number(enr.order) < Number(devis.order), 'l’enregistrement se lit avant le devis')
-  assert.equal(enr['flex-basis'], '100%', 'l’enregistrement seul sur sa rangée : le devis passe dessous')
+  const cale = tel.filter((r) => /\.cal-barre-espace$/.test(r.sel)).map((r) => declarations(r.corps)).find((d) => d['flex-basis'])
+  assert.ok(Number(enr.order) < Number(cale.order) && Number(cale.order) < Number(devis.order), 'la cale sépare les deux rangées')
 })
 
 // Lot 52 (rejeu 21, point 4 ; dossier 1980, 390 × 664, Expert, étape Toit, tiroir ouvert) — la barre des étapes était à y 632-696,
@@ -1399,12 +1399,12 @@ test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Solei
 })
 
 // R41-25 — 390 × 664 : le titre du projet (`.cal-projet-titre`, nowrap + ellipsis dans 50-coque-atelier.css) n'avait que
-// 127 px à côté du retour et de Guidé | Expert : 250 px de nom coupés en « … ». Au téléphone il passe à la ligne, entier.
-// Mutant : retirer le bloc R41-25 de 56-coque-responsive.css ⇒ échec.
-test('R41-25 : téléphone, le titre du projet passe à la ligne au lieu d’être coupé', () => {
+// 127 px à côté du retour et de Guidé | Expert. Y-5 (bandeau de 205 px sur 844) remplace le retour à la ligne : une ligne en
+// « … », le nom entier reste dans la liste des calepinages. Mutant : retirer le bloc Y-5 de 56-coque-responsive.css ⇒ échec.
+test('Y-5 (ex R41-25) : téléphone, le titre du projet tient sur une ligne avec une ellipse propre', () => {
   const titre = auTelephone('.cal-coque .cal-projet-titre')
-  assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['normal', 'visible', 'clip'])
-  assert.equal(titre['overflow-wrap'], 'anywhere')
+  assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['nowrap', 'hidden', 'ellipsis'])
+  assert.equal(titre['font-size'], '0.875rem')
 })
 
 // R41-26 — 390 × 664, tracé en cours : (a) la consigne (#rp9-status, 489 px de texte dans 308) était coupée en « … » par la
@@ -1833,13 +1833,13 @@ test('F29-1 : les bornes « 8 h » / « 16 h » du curseur du soleil ne se casse
 })
 
 // Lot 69 (390 × 844) — la ligne « 12 panneaux · 8,52 kWc · … » du bandeau passait sur trois lignes (quatre lignes de texte avec
-// le nom) : au téléphone elle tient sur UNE ligne en « … » ; le NOM reste entier (R41-25). Les bornes du curseur du soleil
+// le nom) : au téléphone elle tient sur UNE ligne en « … », comme le nom (Y-5). Les bornes du curseur du soleil
 // ne se touchent plus (« 5 h21 juin · 12 h19 h ») : un écart de 8 px les sépare.
-test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bornes du curseur du soleil espacées', () => {
+test('Lot 69 : téléphone, sous-titre et nom du projet sur une ligne ; bornes du curseur du soleil espacées', () => {
   const sous = Object.assign({}, auTelephone('.cal-coque .cal-projet-sous-titre'), auTelephoneFin('.cal-coque .cal-projet-sous-titre'))
-  // Lot 69 (constat 12) : deux lignes au plus (la puissance et son unité se lisent), plus une seule.
-  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow'], sous['-webkit-line-clamp']], ['normal', 'hidden', 'ellipsis', '2'])
-  assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'normal')
+  // Y-5 : une seule ligne (remplace les deux lignes du constat 12) ; la puissance se relit à l'étape Panneaux.
+  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow'], sous['-webkit-line-clamp']], ['nowrap', 'hidden', 'ellipsis', undefined])
+  assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'nowrap')
   const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
   assert.equal(tete.gap, '8px')
 })

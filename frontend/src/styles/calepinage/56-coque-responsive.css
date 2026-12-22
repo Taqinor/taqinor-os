@@ -453,17 +453,16 @@
   .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-panneau-etape-pied:empty { display: block; }
   .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-bouton-or-plein { width: auto; height: 52px; padding: 0 20px; }
 
-  /* Bandeau sur trois rangées (H7 — ordre de lecture) : retour · nom · Guidé | Expert, puis l'état d'enregistrement
-     seul sur sa rangée, puis « Générer le devis » à droite (ACAL1348 : l'enregistrement est AU-DESSUS du devis ;
-     la maquette v2 du téléphone ne dessine pas ce bandeau). */
+  /* Y-5 — bandeau sur DEUX rangées : retour · nom · état d'enregistrement, puis Guidé | Expert · entrée · « Générer le devis »
+     à droite (ACAL1348 : l'enregistrement reste AU-DESSUS du devis ; la maquette v2 du téléphone ne dessine pas ce bandeau). */
   .cal-coque .cal-barre-projet { height: auto; flex-wrap: wrap; gap: 4px 8px; padding: 6px 8px; }
   .cal-coque .cal-barre-projet > * { order: 1; }
   .cal-coque .cal-retour { height: 44px; min-width: 44px; padding: 0; justify-content: center; font-size: 0; }
   .cal-coque .cal-projet { flex: 1 1 0; }
-  .cal-coque .cal-barre-projet .cal-segmente { order: 2; }
-  .cal-coque .cal-barre-projet .cal-segmente > button { height: 44px; padding: 0 14px; }
-  .cal-coque .cal-barre-espace { order: 3; flex-basis: 100%; height: 0; }
-  .cal-coque .cal-barre-enregistrement { order: 4; flex-wrap: wrap; flex-basis: 100%; max-width: 100%; }
+  .cal-coque .cal-barre-projet .cal-segmente { order: 3; }
+  .cal-coque .cal-barre-projet .cal-segmente > button { height: 44px; padding: 0 10px; }
+  .cal-coque .cal-barre-espace { order: 2; flex-basis: 100%; height: 0; }
+  .cal-coque .cal-barre-enregistrement { order: 1; flex-wrap: wrap; flex: 0 1 auto; min-width: 0; max-width: 100%; }
   .cal-coque .cal-barre-attente { order: 6; flex-basis: 100%; } /* R41-12 — sa ligne, SOUS le bouton cliqué */
   .cal-coque .cal-barre-projet .cal-bouton-devis { order: 5; margin-left: auto; height: 44px; padding: 0 12px; }
   .cal-coque .cal-barre-messages { right: auto; left: 0; width: min(22rem, calc(100vw - 16px)); }
@@ -1048,11 +1047,10 @@
   .cal-coque[data-expert='0'][data-etape='panneaux'] .cal-carte-soleil .cal-pan-lecteur { right: calc(12px + 46px + 8px); }
 }
 
-/* R41-25 (rejeu du lot 41) — téléphone 390 × 664 : le titre du projet n'a que ~127 px entre le retour et Guidé | Expert ;
-   la règle du bureau (50-coque-atelier.css : une ligne, « … ») coupait le nom. Il passe à la ligne, entier (la maquette
-   Téléphone ne dessine pas ce bandeau ; le bandeau est déjà en hauteur automatique, H7). */
+/* Y-5 (390 × 844) — le bandeau tenait sur quatre rangées (~205 px). Le titre tient sur UNE ligne en « … » (il remplace le
+   retour à la ligne de R41-25) ; le nom entier reste dans la liste des calepinages (bouton retour). */
 @media (max-width: 639px) {
-  .cal-coque .cal-projet-titre { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  .cal-coque .cal-projet-titre { font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Lot 69 (390 × 844) — le NOM reste entier (règle ci-dessus) ; la ligne « 12 panneaux · 8,52 kWc · 1 onduleur » passait sur
      trois lignes et portait le bandeau à quatre lignes de texte : elle tient sur une ligne en « … » (texte entier en infobulle,
      et déjà dans le tiroir). */
@@ -1693,8 +1691,8 @@
    aussi la hauteur coupée) le rend entier et garde ses 44 px.
    6b : la pastille « Chaînes | Onduleur » avait une hauteur fixe (76 px, débordement caché) : libellés et « non tracé » coupés ;
    la barre d'actions défilait (« Modifier une c… ») : elle passe à la ligne, chaque libellé se lit entier.
-   12 : le sous-titre « 16 panneaux · 11,36 kWc · … » passe sur deux lignes au plus : la puissance et son unité, placées avant
-   l'onduleur, se lisent ; c'est la fin de la phrase qui se coupe. */
+   12 : le sous-titre « 16 panneaux · 11,36 kWc · … » tient sur une ligne en « … » (Y-5) ; la puissance se relit à l'étape
+   Panneaux. */
 @media all and (max-width: 639px) {
   /* Y-1 — la borne « deux lignes » tranchait la 3e à mi-hauteur (le rembourrage bas la laissait voir) : le paragraphe prend sa
      hauteur et toute la largeur, « En savoir plus » passe dessous. La scène courte garde sa ligne unique en « … » (ACAL1807). */
@@ -1711,10 +1709,7 @@
     -webkit-mask-image: none; mask-image: none;
   }
   .cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-barre-outils > * { flex-shrink: 1; max-width: 100%; white-space: normal; }
-  .cal-coque .cal-projet-sous-titre {
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-    white-space: normal; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere;
-  }
+  .cal-coque .cal-projet-sous-titre { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* ACAL1807 — fenêtre courte (390 × 664) : le lecteur et la légende du soleil sont repliés d'emblée en PUCE (cadrageZoneLibre.js,

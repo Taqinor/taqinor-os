@@ -832,10 +832,10 @@
 @media (max-width: 639px) {
   /* Téléphone : pictogramme seul (44 × 44), le libellé reste lu par les lecteurs d'écran. */
   .cal-coque .cal-barre-entree { width: 44px; padding: 0; }
-  .cal-coque .cal-barre-projet .cal-barre-entree { order: 2; }
-  /* L'entrée précède désormais le segmenté dans le DOM (maquette v2, ordre du bandeau large) : le segmenté passe en ordre 1
-     pour garder, sur la première rangée du téléphone, « nom · Guidé | Expert · entrée ». */
-  .cal-coque .cal-barre-projet .cal-segmente { order: 1; }
+  .cal-coque .cal-barre-projet .cal-barre-entree { order: 4; }
+  /* L'entrée précède le segmenté dans le DOM (maquette v2, ordre du bandeau large) : le segmenté passe devant pour garder,
+     sur la seconde rangée du téléphone (Y-5), « Guidé | Expert · entrée · devis ». */
+  .cal-coque .cal-barre-projet .cal-segmente { order: 3; }
   .cal-coque .cal-barre-entree-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
