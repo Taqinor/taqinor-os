@@ -171,6 +171,17 @@ describe('H131 — affordances de ligne', () => {
     expect(kebabs.length).toBe(DATA.length)
   })
 
+  it('la colonne d’actions collée à droite a un fond plein : un badge qui défile dessous ne transparaît pas', () => {
+    const { container } = render(
+      <DataTable data={DATA} columns={COLUMNS} rowActions={() => [{ id: 'voir', label: 'Voir' }]} />,
+      { wrapper },
+    )
+    const cellule = container.querySelector('[data-dt-table] [data-row-quick-actions]').closest('td')
+    expect(cellule.className).toContain('sticky')
+    expect(cellule.className).toContain('bg-card')
+    expect(cellule.className).not.toContain('bg-inherit')
+  })
+
   it('sélection par plage au Shift-clic sélectionne toute la plage', async () => {
     const user = userEvent.setup()
     const { container } = render(<DataTable data={DATA} columns={COLUMNS} selectable />, { wrapper })
