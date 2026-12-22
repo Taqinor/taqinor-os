@@ -146,16 +146,8 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
   }
   const vuesPleines = config.routes.filter((r) => r.plein === 'bureau').map((r) => r.path)
 
-  it('les cinq vues du rail et Demandes d’achat sont déclarées plein cadre, et elles seules', () => {
-    expect(vuesPleines.sort()).toEqual(['/chantiers', '/chantiers/aujourdhui', '/chantiers/demandes-achat', '/chantiers/materiel', '/parc', '/planification'])
-  })
-
-  it('rejeu 3 NEUF-3 · Demandes d’achat sur bureau : une seule navigation (rail), en-tête du module titré', () => {
-    mockMatchMedia(false)
-    const { container } = rendreCoque('/chantiers/demandes-achat')
-    expect(container.querySelector('.ch-coque')).toHaveAttribute('data-cadre', 'plein')
-    expect(container.querySelector('.ch-entete__titre')).toHaveTextContent("Demandes d'achat")
-    expect(screen.getAllByRole('main')).toHaveLength(1)
+  it('les cinq vues du rail sont déclarées plein cadre, et elles seules', () => {
+    expect(vuesPleines.sort()).toEqual(['/chantiers', '/chantiers/aujourdhui', '/chantiers/materiel', '/parc', '/planification'])
   })
 
   it('vue du rail sur bureau : en-tête du module, date en toutes lettres, lien vers les applications', () => {
