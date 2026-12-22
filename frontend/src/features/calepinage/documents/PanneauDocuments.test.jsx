@@ -1452,31 +1452,27 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(filenameFromResponse.mock.calls[0][1]).toBe('rapport-etude-1.pdf')
   })
 
-  it('une préparation de plus d’une minute et demie le dit, propose « Relancer » ; seule la réponse du dernier appel livre le fichier', async () => {
+  it('une préparation de plus d’une minute et demie dit qu’elle continue, sans « Relancer » ; il n’apparaît qu’après l’échec, et jamais deux requêtes en vol', async () => {
     servir()
-    const reponse = (nom) => ({
-      data: new Blob(['%PDF']), headers: { 'content-disposition': `attachment; filename="${nom}"` } })
-    let finPremier
-    let finSecond
+    let echoue
     calepinageApi.calepinages.telechargerDocument
-      .mockImplementationOnce(() => new Promise((resoudre) => { finPremier = resoudre }))
-      .mockImplementationOnce(() => new Promise((resoudre) => { finSecond = resoudre }))
+      .mockImplementationOnce(() => new Promise((_, rejeter) => { echoue = rejeter }))
+      .mockImplementationOnce(() => new Promise(() => {}))
     monter()
     const icone = await screen.findByTestId('cal-docs-telecharger-rapport_etude')
     vi.useFakeTimers()
     try {
       fireEvent.click(icone)
+      fireEvent.click(icone) // deux gestes d'affilée : une seule requête
+      expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(1)
       expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent(/Préparation en cours/)
+      await act(async () => { vi.advanceTimersByTime(91000) })
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('elle continue, patientez')
       expect(screen.queryByTestId('cal-docs-attente-relancer')).toBeNull()
-      await act(async () => { vi.advanceTimersByTime(90000) })
-      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('La préparation dure plus longtemps que prévu.')
-      fireEvent.click(screen.getByTestId('cal-docs-attente-relancer'))
+      await act(async () => { echoue({ code: 'ECONNABORTED' }) })
+      vi.useRealTimers() // `findBy` sonde par minuterie : elle doit redevenir réelle
+      fireEvent.click(await screen.findByTestId('cal-docs-attente-relancer'))
       expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
-      await act(async () => { finPremier(reponse('ancien.pdf')) })
-      expect(downloadBlob).not.toHaveBeenCalled()
-      await act(async () => { finSecond(reponse('nouveau.pdf')) })
-      expect(downloadBlob).toHaveBeenCalledTimes(1)
-      expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'nouveau.pdf')
     } finally {
       vi.useRealTimers()
     }

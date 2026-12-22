@@ -717,6 +717,7 @@ function PanneauDocumentsDuCalepinage({
   // téléchargement relancé depuis la carte invalide celui qui tardait, POUR LA MÊME PIÈCE (`jetons`, un par code).
   const [apercuEnVol, setApercuEnVol] = useState(null)
   const jetons = useRef({})
+  const enVol = useRef({}) // code -> vrai tant que SA requête de téléchargement n'a pas fini : un second geste n'en lance pas une autre
   // Les adresses d'aperçu à révoquer : leurs minuteries sont annulées au démontage (l'adresse est alors révoquée tout de suite).
   const revocations = useRef(new Set())
   useEffect(() => () => {
@@ -780,7 +781,8 @@ function PanneauDocumentsDuCalepinage({
 
   async function telecharger(code) {
     const entree = parCode.get(code)
-    if (!entree) return
+    if (!entree || enVol.current[code]) return
+    enVol.current[code] = true
     const jeton = (jetons.current[code] ?? 0) + 1
     jetons.current[code] = jeton
     const courant = () => jeton === jetons.current[code]
@@ -810,6 +812,7 @@ function PanneauDocumentsDuCalepinage({
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
+      enVol.current[code] = false
       if (courant()) marquerEnCours(code, false)
     }
   }

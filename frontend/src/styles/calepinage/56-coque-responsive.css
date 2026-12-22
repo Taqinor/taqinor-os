@@ -993,6 +993,21 @@
   }
 }
 
+/* Lot 73 (Résultats, bandeau du bas) — 768 × 1024 : le pied (HORS de `.cal-res`, donc hors de ses requêtes) gardait sa rangée de
+   trois cartes : « Pertes supposées » 101 px, la note en colonne de 123 px (un à deux mots par ligne), 399 px de haut. Il est
+   maintenant le conteneur `cal-pied` (feuille 50) : sous 1 100 px de large « Ce que ce résultat suppose » prend toute la rangée,
+   la note et le bouton se partagent la suivante (retour à la ligne) ; sous 700 px le bouton prend la sienne. `flex-direction: row`
+   explicite : le bloc téléphone (colonne) ne doit pas donner une base de 100 % de HAUTEUR à ces cartes. */
+@container cal-pied (max-width: 1099px) {
+  .cal-res-pied { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+  .cal-res-pied > .cal-res-pied-suppose { flex: 1 1 100%; }
+  .cal-res-pied > .cal-res-pied-ligne { flex: 1 1 240px; min-height: 0; padding: 12px 18px; }
+  .cal-res-pied > .cal-res-cta { flex: 0 1 340px; align-self: center; }
+}
+@container cal-pied (max-width: 699px) {
+  .cal-res-pied > .cal-res-cta { flex: 1 1 100%; width: auto; }
+}
+
 /* R41-19 (rejeu du lot 41) — la carte Soleil passe à 230 px (51-etape-toit.css : « 12 h » sortait de la carte de 192 px) :
    de 1 112 à 1 149 px la rangée « barre d'outils (431) + Soleil (230) » ne tient plus entre le rail et le panneau
    (calque < 16 + 431 + 8 + 230 + 16). Mêmes places que de 1 024 à 1 111 px (R41-3) : la carte monte au-dessus de la barre. */
