@@ -305,6 +305,41 @@ class PariteVolumesDevisCalepinageTest(TestCase):
                                     'modules_en_serie': 12, 'chaines_paralleles': 1})
         self.assertEqual(donnees['chaines_variateur']['modules_poses'], 12)
         self.assertEqual([a for a in donnees['avertissements'] if 'ne font pas' in a], [])
+        # Le kWc a la même source que les modules : 8.52 (pose courante), pas 14.2 (variante rangée).
+        hmt = self._preview()['hmt']['valeur_m']
+        retenu = self._calepinage({'hmt_saisie': hmt, 'debit_souhaite_m3h': 1})['volumes']['m3_mois_pvgis']
+        self.assertIsNotNone(retenu)
+        self.assertEqual(retenu, self._calepinage(
+            {'hmt_saisie': hmt, 'debit_souhaite_m3h': 1, 'kwc': 8.52})['volumes']['m3_mois_pvgis'])
+        self.assertNotEqual(retenu, self._calepinage(
+            {'hmt_saisie': hmt, 'debit_souhaite_m3h': 1, 'kwc': 14.2})['volumes']['m3_mois_pvgis'])
+
+    def test_lot69_devis_accepte_le_panneau_lit_l_instantane_fige_comme_le_chantier(self):
+        """Devis lié ACCEPTÉ : l'atelier retouché après (12 modules) ne change pas le panneau, qui dit les 10 de
+        l'instantané figé — le chiffre que le chantier voit (``conception_du_chantier``)."""
+        from apps.calepinage.models import CalepinageVariante
+        from apps.calepinage.services.variantes import bascule_autorisee
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+
+        devis = Devis.objects.create(
+            company=self.co, client=Client.objects.create(company=self.co, nom='Client AGR125'),
+            reference='DEV-AGR125-ACC', statut=Devis.Statut.ACCEPTE,
+            roof_layout={'result': {'panels': 10, 'kwc': 7.1}})
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            devis=devis, roof_layout={'result': {'panels': 12, 'kwc': 8.52}},
+            resultat={'entree_electrique': {'module_produit': self.panneau.pk}})
+        with bascule_autorisee():
+            CalepinageVariante.objects.create(
+                company=self.co, calepinage=self.calepinage, nom='acc-variante', retenue=True,
+                roof_layout={'result': {'panels': 12}})
+        hmt = self._preview()['hmt']['valeur_m']
+        donnees = self._calepinage({'hmt_saisie': hmt, 'debit_souhaite_m3h': 1,
+                                    'modules_en_serie': 10, 'chaines_paralleles': 1})
+        self.assertEqual(donnees['chaines_variateur']['modules_poses'], 10)
+        self.assertEqual([a for a in donnees['avertissements'] if 'ne font pas' in a], [])
+        figee = self._calepinage({'hmt_saisie': hmt, 'debit_souhaite_m3h': 1, 'kwc': 7.1})
+        self.assertEqual(donnees['volumes']['m3_mois_pvgis'], figee['volumes']['m3_mois_pvgis'])
 
     def test_acal810_module_non_designe_non_verifiable(self):
         donnees = self._calepinage({'hmt_saisie': self._preview()['hmt']['valeur_m'],

@@ -137,12 +137,16 @@ def _resume_retenu(calepinage, cle):
     ``resultat['pose']`` rangé de la variante, qui peut décrire une pose d'avant (20 modules lus contre 12 posés).
     """
     from ..models import CalepinageVariante
+    from ..services.asbuilt import SOURCE_CALEPINAGE, conception_du_chantier
     from ..services.mesures import mesures_du_document
 
     if not CalepinageVariante.objects.filter(calepinage=calepinage, retenue=True).exists():
         return None
-    resultat = calepinage.resultat if isinstance(calepinage.resultat, dict) else None
-    return _nombre(mesures_du_document(calepinage.roof_layout, resultat).get(cle))
+    # Le MÊME document que le chantier (ACAL107) : l'instantané FIGÉ de la version acceptée du devis lié, sinon la
+    # pose courante. Le ``resultat`` rangé ne décrit que la pose courante : jamais lu avec un instantané figé.
+    document, source = conception_du_chantier(calepinage)
+    resultat = calepinage.resultat if source == SOURCE_CALEPINAGE and isinstance(calepinage.resultat, dict) else None
+    return _nombre(mesures_du_document(document, resultat).get(cle))
 
 
 def _salissure_societe(company):
