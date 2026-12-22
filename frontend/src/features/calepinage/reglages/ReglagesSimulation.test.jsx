@@ -1512,7 +1512,8 @@ describe('ACAL397 — « ce qui manque » → /calepinage/reglages#norme : le ch
   })
   // Le libellé se cherche DANS la carte de la norme : `findByLabelText` sur la page entière relit les `labels` de
   // chaque champ (~1650 nœuds) à chaque mutation, ce qui bloque le fil plusieurs secondes sous charge.
-  const champNorme = async () => within(await screen.findByTestId('acal397-norme')).getByLabelText('Norme applicable')
+  // Attente explicite (10 s) : sur un poste lent la page de ~1650 champs met plus que la seconde par défaut à se monter.
+  const champNorme = async () => within(await screen.findByTestId('acal397-norme', {}, { timeout: 10_000 })).getByLabelText('Norme applicable')
 
   it('#norme : le sélecteur de la norme est montré, rempli de la section servie, et focalisé', async () => {
     window.history.replaceState(null, '', '/calepinage/reglages#norme')
@@ -1521,8 +1522,9 @@ describe('ACAL397 — « ce qui manque » → /calepinage/reglages#norme : le ch
     const champ = await champNorme()
     expect(champ.id).toBe('norme')
     expect(champ).toHaveValue(REGLAGES.norme_electrique.norme)
-    await waitFor(() => expect(document.activeElement).toBe(champ))
-  })
+    // Le focus vient après la lecture du profil de départ : on attend cet ÉTAT (10 s sous charge), pas la seconde par défaut.
+    await waitFor(() => expect(document.activeElement).toBe(champ), { timeout: 10_000 })
+  }, 40_000)
 
   it('enregistrer la norme : un PUT `norme_electrique` qui garde les coefficients servis', async () => {
     const servi = reponseContrat('calepinage', 'parametres_calepinage')
