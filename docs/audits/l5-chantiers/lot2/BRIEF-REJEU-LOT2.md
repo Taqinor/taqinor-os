@@ -25,7 +25,7 @@ Tu es un relecteur NEUF. Tu UTILISES le produit sur la pile de revue ; tu ne mod
 | P4 | `rev_technicien` (390×844) | Ma journée → nom de l'arrêt → Sur le toit ; check-list ; photos du jour ; relevé d'un numéro de série ; « Il me manque » ; Fin de journée (sans clore la journée) |
 | P5 | sans connexion (390×844) | page publique du suivi : aucune donnée de prix, heure d'arrivée affichée, jeton faux traité proprement |
 | P6 | `rev_responsable` (tablette 1180×820) | Réception : ajouter une réserve, la lever, état persistant après rechargement ; « Remis au client » |
-| P7 | `rev_responsable` puis `rev_directeur` | gel : saut d'étape refusé à l'écran ET par le serveur (409) pour le Responsable ; le Directeur peut passer outre, ligne au journal |
+| P7 | `rev_responsable` puis `rev_directeur` | gel, joué comme au lot 1 : dans « Tous les chantiers », vue « Par étape », GLISSER une carte de « Signé » à une étape non voisine (ex. « Planifié » sans matériel, ou « Installé ») → refus dit en clair à l'écran, aucune requête ; puis le même saut par l'API (`PATCH /api/django/installations/chantiers/<id>/` avec `statut`) → 409, statut relu inchangé. Puis le Directeur : le refus est marqué « passer outre », le dialogue commun s'ouvre (ne valide PAS le passage : vérifie seulement qu'il est offert). `POST avancer-etape` n'est PAS le geste à jouer (aucune étape n'est configurée sur cette société : état normal) |
 
 ## Tâches du lot 2 à prouver à l'écran
 
