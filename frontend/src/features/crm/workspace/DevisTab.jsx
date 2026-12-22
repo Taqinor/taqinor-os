@@ -327,7 +327,7 @@ export default function DevisTab({
               <DropdownMenuItem onSelect={() => onAction?.('open-devis', devisIntent('remise', kwcCible))}>Remise %…</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* EZ5 — cible kWc facultative. `step="any"` + aucune validation
+          {/* EZ5 — cible kWc facultative, en texte (virgule ou point). Aucune validation
               bloquante : ce champ ne rejette ni n'arrondit jamais une saisie
               (même garde que le générateur). */}
           {!agricole && <div className="lw-devis-kwc">

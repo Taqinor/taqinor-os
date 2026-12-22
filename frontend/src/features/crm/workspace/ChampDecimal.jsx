@@ -16,6 +16,16 @@ function lireDecimal(brut) {
   return normaliserSaisie({ nature: 'nombre' }, texte).valeur ?? null
 }
 
+/* Un champ d'une liste numérique : les comptes entiers gardent le `type="number"` (`step="any"`, jamais un
+   arrondi), les autres grandeurs sont des décimaux. */
+export function SaisieNombre({ entier, value, onValue, ...props }) {
+  return entier ? (
+    <Input {...props} type="number" step="any" value={value ?? ''} onChange={(e) => onValue(e.target.value)} />
+  ) : (
+    <ChampDecimal {...props} value={value} onValue={onValue} />
+  )
+}
+
 export default function ChampDecimal({ value, onValue, invalid, onBlur, ...props }) {
   const [brouillon, setBrouillon] = useState(null)
   const [refus, setRefus] = useState(null) // { texte, pour : valeur gardée }
