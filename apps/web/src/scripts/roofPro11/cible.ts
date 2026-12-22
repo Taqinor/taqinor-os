@@ -58,17 +58,9 @@ export function repartirCibleVendue(entree: {
 }
 
 /**
- * ERR-ACAL351 — le drapeau `neededAuto` d'un pan APRÈS reprise de son objectif conservé.
- * Un pan enregistré en besoin AUTO dont l'objectif conservé est son propre besoin relu
- * (même nombre) n'a subi AUCUN geste : le drapeau reste vrai, sinon le premier
- * « Enregistrer » sans geste le faisait passer à faux (empreinte changée, version inutile).
- * Un objectif différent (nombre posé, besoin choisi) fige le besoin comme avant.
+ * ACAL925 — pose les objectifs CONSERVÉS pan par pan. Rouvrir n'est pas un geste : le mode du pan (automatique ou choisi
+ * à la main) ne change jamais ici (ERR-ACAL351, ACAL2167), sinon le premier « Enregistrer » sans geste créait une version.
  */
-export function neededAutoApresConservation(pan: { neededPanels: number; neededAuto: boolean }, objectif: number): boolean {
-  return pan.neededAuto === true && Math.round(pan.neededPanels) === objectif;
-}
-
-/** ACAL925 — pose les objectifs CONSERVÉS pan par pan (ERR-ACAL351 : le drapeau auto est lu AVANT l'écrasement). */
 export function appliquerObjectifsConserves(
   zones: Array<{ id: string; neededPanels: number; neededAuto: boolean }>,
   objectifs: Record<string, number>,
@@ -76,18 +68,18 @@ export function appliquerObjectifsConserves(
   for (const z of zones) {
     const objectif = objectifs[z.id];
     if (objectif == null) continue;
-    z.neededAuto = neededAutoApresConservation(z, objectif);
     z.neededPanels = objectif;
   }
 }
 
 /**
- * ACAL367 — besoin AUTO, facture non ressaisie dans cette session : le besoin ENREGISTRÉ du pan
- * (document relu), jamais « remplir le toit » : un simple horizon écrivait 57 296 kWh sur un
- * document enregistré à 25 433. Une facture saisie reprend la main (0 = aucun besoin à tenir).
+ * ACAL367 — besoin AUTO, facture non ressaisie dans cette session : le nombre de panneaux DESSINÉS de la pose
+ * enregistrée du pan, jamais « remplir le toit » : un simple horizon écrivait 57 296 kWh sur un document enregistré à
+ * 25 433. Une facture saisie reprend la main (0 = aucun besoin à tenir). ACAL2167 — le `neededPanels` qu'un document
+ * ancien porte sur un pan automatique n'est jamais lu : il venait du simple fait d'avoir regardé le pan.
  */
 export function besoinAutoRelu(doc: Record<string, unknown> | null | undefined, panId: string, factureMensuelle: number): number {
   if (factureMensuelle > 0 || !Array.isArray(doc?.zones)) return 0;
-  const n = (doc.zones as Array<{ id?: unknown; neededPanels?: unknown }>).find((z) => z?.id === panId)?.neededPanels;
+  const n = (doc.zones as Array<{ id?: unknown; geometry?: { count?: unknown } | null }>).find((z) => z?.id === panId)?.geometry?.count;
   return typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 }

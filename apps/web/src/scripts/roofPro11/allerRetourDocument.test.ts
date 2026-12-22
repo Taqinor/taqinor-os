@@ -23,6 +23,9 @@ import { racineDepot } from './harnaisAtelier';
 
 
 const EXEMPLE = exempleRoofLayoutV2();
+// ACAL2167 (D-ACAL-318) — l'exemple du contrat porte encore un nombre sur un pan automatique : l'atelier le lit sans effet et
+// ne le réécrit pas. L'aller-retour se juge donc sans lui ; le nombre d'un pan réglé à la main, lui, reste exigé.
+for (const z of EXEMPLE.zones as Array<Record<string, unknown>>) if (z.neededAuto === true) delete z.neededPanels;
 
 /** Les CHEMINS qui diffèrent : la garde rougit en NOMMANT la clé. */
 function differences(attendu: unknown, obtenu: unknown, chemin = ''): string[] {

@@ -1791,6 +1791,46 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
       expect(comparable()).toEqual(enregistre);
     }
   });
+  // ACAL2167 (D-ACAL-318, 22/12/2026) — pour un pan resté en automatique on ne stocke RIEN : son nombre est recalculé à
+  // chaque ouverture, et le regarder ne modifie jamais le dossier. Hors comparaison : le pan actif et son contour (la vue).
+  const voir = (id: string) => (document.querySelector(`[data-area-select="${id}"]`) as HTMLElement).click();
+  const texteDoc = () => JSON.stringify(api.doc(), (k, v) => (['activeAreaId', 'outline', 'pin', 'result', 'computedAt'].includes(k) ? undefined : v));
+  async function rouvrir(doc: unknown) {
+    fakeMaps.length = 0; outilMonte.ctx = null; setupDom(); vi.resetModules();
+    return deuxPans({ devis: { id: 7, geometrie: { roof_layout: doc }, cibleVendue: false } });
+  }
+  it('ACAL2167 — pan automatique : aucun nombre dans le document, sélectionner puis quitter le laisse identique octet pour octet', async () => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    for (const z of doc.zones) { expect(z.neededAuto).toBe(true); expect(z).not.toHaveProperty('neededPanels'); }
+    await rouvrir(doc);
+    const avant = texteDoc();
+    for (const id of [p1, p2, p1]) { voir(id); expect(texteDoc()).toBe(avant); }
+  });
+  it('ACAL2167 — un document ancien qui porte ce nombre est lu sans effet : pan automatique, même pose, champ non réémis', async () => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    await rouvrir(doc);
+    const sans = texteDoc();
+    const ancien = JSON.parse(JSON.stringify(doc)) as ReturnType<typeof serializeLayout>;
+    for (const z of ancien.zones) z.neededPanels = 3;
+    const { ctx } = await rouvrir(ancien);
+    expect(ctx.neededAuto).toBe(true);
+    expect(texteDoc()).toBe(sans);
+    for (const id of [p1, p2]) { voir(id); expect(ctx.neededAuto).toBe(true); expect(ctx.neededPanels).not.toBe(3); expect(texteDoc()).toBe(sans); }
+  });
+  it('ACAL2167 — un nombre choisi à la main reste écrit et relu tel quel', async () => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const champ = document.getElementById('rp9-need-input') as HTMLInputElement;
+    champ.value = '4'; champ.dispatchEvent(new Event('input'));
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    expect(doc.zones.map((z) => [z.id, z.neededAuto, z.neededPanels])).toEqual([[p1, true, undefined], [p2, false, 4]]);
+    await rouvrir(doc);
+    for (const id of [p1, p2]) { voir(id); expect(api.doc().zones.find((z) => z.id === p2)).toMatchObject({ neededAuto: false, neededPanels: 4 }); }
+  });
 });
 
 // Rejeu 32 — toit à deux pans fermé : un clic (souris, ou tap au doigt, même `click` de MapLibre) sur l'AUTRE pan ne le
