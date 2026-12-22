@@ -202,6 +202,28 @@ class RemiseDocumentTest(TestCase):
         self.assertIsNone(versions[0]['empreinte'])
         self.assertTrue(versions[0]['perimee'])
 
+    def test_le_rapport_remis_et_inchange_est_servi_sans_etre_rendu(self):
+        remise = self._remettre(code='rapport_etude')
+        self.assertEqual(remise.status_code, 201,
+                         getattr(remise, 'data', None))
+        rendu = mock.patch(
+            'apps.calepinage.services.rapport.rendre_rapport',
+            return_value=b'%PDF-rendu-a-neuf')
+        with rendu as moteur, patch_materiel():
+            lecture = self.api.get(self._url('rapport-etude.pdf/'),
+                                   {'langue': 'fr'})
+        self.assertEqual(lecture.status_code, 200)
+        moteur.assert_not_called()
+        self.assertTrue(lecture.content.startswith(b'%PDF'))
+        self.assertNotEqual(lecture.content, b'%PDF-rendu-a-neuf')
+
+        self._modifier_le_toit()
+        with rendu as moteur, patch_materiel():
+            relecture = self.api.get(self._url('rapport-etude.pdf/'),
+                                     {'langue': 'fr'})
+        moteur.assert_called_once()
+        self.assertEqual(relecture.content, b'%PDF-rendu-a-neuf')
+
     def test_code_inconnu_refuse_sous_code(self):
         reponse = self._remettre(code='rapport_x')
         self.assertEqual(reponse.status_code, 400)

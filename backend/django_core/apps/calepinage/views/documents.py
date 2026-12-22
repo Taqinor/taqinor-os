@@ -69,12 +69,19 @@ def rapport_etude_pdf(self, request, pk=None):
     # d'aujourd'hui octet pour octet ; un réglage invalide est REFUSÉ en
     # nommant ``sections`` (RapportRefuse, attrapé ci-dessous).
     from ..selectors import parametres_de_societe
+    from ..services.documents.versions_document import (
+        octets_de_la_version_a_jour,
+    )
     from ..services.rapport.sections_societe import sections_retenues
     try:
-        octets = rendre_rapport(
-            calepinage, company=calepinage.company, langue=langue,
-            sections=sections_retenues(
-                parametres_de_societe(calepinage.company)))
+        sections = sections_retenues(
+            parametres_de_societe(calepinage.company))
+        # Une version déjà REMISE dont les entrées n'ont pas bougé est servie
+        # telle quelle : le rapport coûte trop cher à remettre en page.
+        octets = octets_de_la_version_a_jour(
+            calepinage, 'rapport_etude', langue) or rendre_rapport(
+                calepinage, company=calepinage.company, langue=langue,
+                sections=sections)
     except RapportRefuse as refus:
         return Response({refus.champ or 'resultat': str(refus)},
                         status=status.HTTP_409_CONFLICT)
