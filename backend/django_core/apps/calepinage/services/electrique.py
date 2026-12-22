@@ -1087,7 +1087,7 @@ def resoudre_materiel(company, entree, *, calepinage=None):
     designations: {...}, produits: {...}, provenances: {...}, absents: (…)}``
     — ``absents`` nomme EN FRANÇAIS le matériel manquant ou introuvable.
     """
-    from apps.stock.selectors import get_produit_scoped, specs_for_produit
+    from .produits_de_page import get_produit_scoped, specs_for_produit  # mémo de PAGE (liste)
     from .modules_pans import repli_materiel  # T4-B4-007 : conception, puis module posé
 
     blocs = {'module': {}, 'onduleur': {}, 'optimiseur': None}
@@ -1331,7 +1331,7 @@ def _fiches_modules_du_document(company, document, materiel):
     produits = produits_des_pans(document, materiel)
     if not produits:
         return {}
-    from apps.stock.selectors import get_produit_scoped, specs_for_produit
+    from .produits_de_page import get_produit_scoped, specs_for_produit
 
     fiches = {}
     for produit_id in produits:
