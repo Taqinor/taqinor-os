@@ -1052,6 +1052,18 @@ describe('BarreRaccordement (ACAL1536) — dire pourquoi rien n’est raccordé'
     expect(alerte).toHaveTextContent(boucle)
   })
 
+  it('relecture 65 — aucun panneau posé : bouton inactif, la vraie cause dite, renvoi vers l’étape Panneaux, aucune requête', () => {
+    const versPanneaux = vi.fn()
+    render(<BarreRaccordement calepinageId={1} sansPanneau onAllerAuxPanneaux={versPanneaux} onRaccorde={() => {}} onModifier={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Raccorder automatiquement' })).toBeDisabled()
+    expect(screen.getByText('Aucun panneau n’est posé : posez les panneaux à l’étape Panneaux.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Aller à l’étape Panneaux' }))
+    expect(versPanneaux).toHaveBeenCalledTimes(1)
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.evaluerElectrique).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.entreeElectrique).not.toHaveBeenCalled()
+  })
+
   it('des chaînes apparaissent ⇒ aucune phrase de cause', async () => {
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(contratResultat())
     const onRaccorde = vi.fn()
