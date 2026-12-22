@@ -69,10 +69,8 @@ const rendre = (props = {}) => render(
 )
 
 // Instabilité sous charge (1 test sur 153 rouge, un autre à chaque passe) : le premier rendu à froid d'un écran aussi lourd dépasse parfois l'attente par défaut (1 s) de waitFor/findBy. Plus de marge, aucune assertion relâchée.
-configure({ asyncUtilTimeout: 8000 })
-
 beforeEach(() => {
-  vi.clearAllMocks()
+  configure({ asyncUtilTimeout: 8000 }); vi.clearAllMocks()
   isolerLesLectures()
   oublierLecturesServies()
   calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
@@ -1664,10 +1662,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     calepinageApi.calepinages.designContext.mockResolvedValue(contexteDeTaille(d.pose.kwc, d.pose.total_modules))
     servir(d)
     rendre()
-    // Premier rendu à froid (seul ou sous charge) : la lecture du contexte part après l'attente par défaut (1 s) de waitFor — on attend le rendu PUIS l'appel, avec la même marge, sans rien relâcher de l'assertion.
-    await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 10000 })
-    await waitFor(() => expect(calepinageApi.calepinages.designContext).toHaveBeenCalled(), { timeout: 10000 })
-    const tuile = screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]')
+    const tuile = await waitFor(() => { expect(calepinageApi.calepinages.designContext).toHaveBeenCalled(); return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]') })
     fireEvent.click(within(tuile).getByRole('button', { name: 'Pourquoi ce chiffre ?' }))
     expect(tuile).toHaveTextContent(/^De la consommation\s*55\s*%\s*Pourquoi ce chiffre \?\s*Taux lus sur la conception du lead \(version 5, 16 panneaux\)\.$/)
   })
