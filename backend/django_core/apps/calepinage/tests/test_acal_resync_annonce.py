@@ -595,8 +595,11 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual([e['champ'] for e in ecarts], ['onduleur_produit'], donnees)
         message = ecarts[0]['message']
         for attendu in ('« Onduleur réseau Essai 3kW Monophasé »', '« Onduleur réseau Huawei 5kW Monophasé »',
-                        'la pose compte 10 panneaux, la conception en prévoyait 6', 'étape Électrique'):
+                        'la pose compte 10 panneaux, la conception en prévoyait 6',
+                        'le devis choisit son onduleur d’après la pose.'):
             self.assertIn(attendu, message)
+        # Lot 69 (onduleur-sol) : la conception d'un autre nombre de panneaux n'est jamais à imposer.
+        self.assertNotIn('imposer celui de la conception', message)
         genere = self.api.post(f'{self.base}generer-devis/', {'creer_autre_devis': True, 'confirmer_taille': True},
                                format='json')
         self.assertEqual(genere.status_code, 201, genere.data)
