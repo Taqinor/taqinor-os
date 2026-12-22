@@ -939,9 +939,10 @@ class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
                 relu = _relire(layout, _aller_retour_base(pivot.resultat))
                 self.assertEqual(relu['motif'], attendu)
 
-    def test_une_erreur_du_recalcul_n_est_jamais_avalee(self):
-        """Lot 69 (perimee-variantes) — seul un ``parties`` qui ne sait PAS recalculer (aucun argument) garde
-        la phrase d'avant ; une ``TypeError`` levée PENDANT le recalcul remonte, jamais une phrase devinée."""
+    def test_une_erreur_du_recalcul_est_journalisee_jamais_fatale(self):
+        """Lot 69 (perimee-variantes, revue) — la phrase de péremption est une information : une erreur levée
+        PENDANT le recalcul ne fait jamais tomber ``GET resultat/`` ; elle est journalisée avec le pk et la
+        phrase générale est dite, jamais une cause devinée. Un ``parties`` sans argument garde la phrase d'avant."""
         from unittest import mock
 
         from apps.calepinage.services import simulation
@@ -956,9 +957,13 @@ class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
 
         pivot = self._pivot_simule(LAYOUT)
         self._suivre(pivot, LAYOUT)
-        with mock.patch.object(simulation, 'empreinte_et_parties', side_effect=_casse):
-            with self.assertRaisesRegex(TypeError, 'erreur du calcul'):
-                _relire(LAYOUT, _aller_retour_base(pivot.resultat))
+        with mock.patch.object(simulation, 'empreinte_et_parties', side_effect=_casse), \
+                self.assertLogs('apps.calepinage.services.suivi_module_pose', level='ERROR') as journal:
+            relu = _relire(LAYOUT, _aller_retour_base(pivot.resultat))
+        self.assertEqual(relu['motif'], 'simulation périmée : les saisies électriques ont changé '
+                                        'depuis le calcul du 21/12/2026')
+        self.assertIn('calepinage 1', journal.output[0])
+        self.assertEqual(str(journal.records[0].exc_info[1]), 'erreur du calcul')
         rangees = pivot.resultat[CLE_SIMULATION]['parties']
         self.assertEqual(parties_changees_dites(rangees, lambda: dict(rangees, electrique='autre'), pivot.resultat),
                          ['les saisies électriques'])

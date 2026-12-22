@@ -32,6 +32,9 @@ Sorti de ``electrique.py`` et ``layout.py`` (le premier est un fichier mur).
 from __future__ import annotations
 
 import inspect
+import logging
+
+logger = logging.getLogger(__name__)
 
 #: La phrase du chatter — celle de la décision D-ACAL-169, mot pour mot.
 PHRASE_SUIVI = ("Le module de l'étape Électrique suivait « %s » ; il suit "
@@ -119,9 +122,15 @@ def parties_changees_dites(rangees, parties, stocke=None):
 
     if not inspect.signature(parties).parameters:  # un appelant qui ne sait pas recalculer : la phrase d'avant
         return changees
-    # perimee-variantes : une erreur du recalcul remonte, jamais avalée. Une partie qui redevient celle du
-    # calcul sans le suivi (les saisies, le matériel RÉSOLU depuis le module) ne changeait que par lui.
-    restent = parties_changees(rangees, parties(_avant))
+    # Une partie qui redevient celle du calcul sans le suivi (les saisies, le matériel RÉSOLU depuis le module)
+    # ne changeait que par lui. Revue : la phrase est une information, elle ne fait jamais tomber un écran ;
+    # une erreur du recalcul est JOURNALISÉE (pk compris) et la phrase générale est dite.
+    try:
+        restent = parties_changees(rangees, parties(_avant))
+    except Exception:
+        logger.exception('Recalcul de la péremption sans le suivi du module en échec (calepinage %s)',
+                         getattr(getattr(parties, 'calepinage', None), 'pk', None))
+        return changees
     dues = [libelle for libelle in changees if libelle not in restent]
     position = changees.index(dues[0] if dues else _LIBELLE_SAISIES)
     return ([libelle for libelle in changees[:position] if libelle in restent] + [LIBELLE_MODULE_SUIVI]
