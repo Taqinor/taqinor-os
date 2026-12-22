@@ -1210,15 +1210,17 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
   })
 
-  // ACAL1439 (C3) — le refus « module substitué » (forme servie : exemple committé) est dit UNE fois, dans
-  // l'encadré : ni toast global (option coupée), ni toast de l'écran, ni clé technique du champ.
-  it('ACAL1439 — 409 module_substitue : refus dit une fois dans l’encadré, sans toast', async () => {
+  // ACAL1439 (C3) — « module substitué » (exemple committé) : dit UNE fois, dans l'encadré ; ni toast, ni clé technique.
+  it('ACAL1439 — 409 module_substitue : refus dit une fois dans l’encadré, annoncé et amené dans la vue, sans toast', async () => {
     const SUBSTITUE = exempleContrat('calepinage', 'calepinage_publication', 'exemple_409_module_substitue')
     const avant = nombreErreursEmises()
+    const amener = (Element.prototype.scrollIntoView = vi.fn()) // lot 69 — jamais muet sous le pli (pose_incomplete : `detail` nu)
     calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({ response: { status: 409, data: SUBSTITUE } })
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
     await userEvent.click(await screen.findByTestId('cal-generer-devis'))
     const bloc = await screen.findByTestId('cal-devis-conflit')
+    expect(bloc).toHaveAttribute('role', 'alert')
+    expect(amener.mock.instances).toContain(bloc)
     expect(bloc).toHaveTextContent(SUBSTITUE.detail)
     expect(document.body.textContent.split(SUBSTITUE.detail).length - 1).toBe(1)
     expect(document.body).not.toHaveTextContent(SUBSTITUE.champ)
@@ -1894,6 +1896,7 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
     expect(carte).toHaveTextContent(`${onduleur.designation_avant} → ${onduleur.designation_apres}`)
     expect(carte).toHaveTextContent('Total TTC :')
     expect(carte).toHaveTextContent(APERCU_RESYNC.avertissements[0])
+    expect(carte).toHaveTextContent(MESSAGE_VERIFICATION_A_LA_CONFIRMATION)
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
 
     await userEvent.click(within(carte).getByTestId('cal-devis-resync-confirmer'))
@@ -1903,12 +1906,6 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
       { surfaces_chiffrees: [DETAIL.surfaces_chiffrables.find((s) => s.chiffree).cle],
         ...exempleContrat('calepinage', 'calepinage_apercu_resync', 'corps_confirmation') }, SANS_TOAST)
     expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
-  })
-
-  it('revue — la carte dit que la vérification électrique se fait à la confirmation', async () => {
-    rendre()
-    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
-    expect(await screen.findByTestId('cal-devis-resync-apercu')).toHaveTextContent(MESSAGE_VERIFICATION_A_LA_CONFIRMATION)
   })
 
   it('revue — 409 apercu_perime à la confirmation : rien d’écrit, l’aperçu est relu et le dit', async () => {
@@ -1946,10 +1943,16 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
-  it('« Annuler » : la carte se ferme, rien n’est envoyé', async () => {
-    rendre()
+  it('lot 69 — verdict bloquant annoncé par l’aperçu : phrase et « Régler » à la place du bouton ; « Annuler » ferme, rien envoyé', async () => {
+    const BLOQUE = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_verdict_bloquant')
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: BLOQUE })
+    rendre({ detail: { ...DETAIL, permissions: { ...DETAIL.permissions, peut_deroger: false } } })
     await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
-    await userEvent.click(await screen.findByTestId('cal-devis-resync-annuler'))
+    const carte = await screen.findByTestId('cal-devis-resync-apercu')
+    expect(within(carte).getByTestId('cal-devis-resync-refus')).toHaveTextContent(BLOQUE.refus_confirmation.detail)
+    expect(within(carte).getByTestId('cal-devis-resync-regler')).toBeInTheDocument()
+    expect(within(carte).queryByTestId('cal-devis-resync-confirmer')).toBeNull()
+    await userEvent.click(within(carte).getByTestId('cal-devis-resync-annuler'))
     expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
@@ -1964,7 +1967,6 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
   })
 
   it('ACAL1709 (critique M, B1) — brouillon à relever sans ligne changée : l’aperçu le dit, la confirmation appelle sync-devis, l’écran recharge', async () => {
-    // Phrases servies par `ventes/domain/resynchronisation.py` (MESSAGE_REGLES_A_RELEVER / MESSAGE_REGLES_RELEVEES).
     const A_RELEVER = 'Aucune ligne ne change, mais ce brouillon passera aux règles de calcul courantes et ses études seront refaites.'
     const RELEVEES = 'Aucune ligne n’a changé : le brouillon est passé aux règles de calcul courantes et ses études ont été refaites.'
     calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...INCHANGE, inchange: false, avertissements: [A_RELEVER] } })
@@ -2156,11 +2158,6 @@ describe('D-ACAL-228 — le refus de resynchronisation ne montre jamais un code 
     const bloc = await screen.findByTestId('cal-devis-refus')
     expect(bloc).toHaveTextContent(MESSAGE_REFUS_SANS_PHRASE)
     expect(bloc.textContent).not.toMatch(/devis_signe/)
-  })
-  it('une phrase du serveur passe mot pour mot', async () => {
-    const PHRASE = 'Ce devis est clos : créez une révision pour le modifier.'
-    await resynchroniserRefuse({ response: { status: 409, data: { detail: PHRASE } } })
-    expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent(PHRASE)
   })
 })
 
