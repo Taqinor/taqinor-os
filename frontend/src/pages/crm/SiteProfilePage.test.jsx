@@ -88,7 +88,7 @@ describe('SiteProfilePage — AERR116', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
     expect(await screen.findByText(message)).toBeInTheDocument()
     expect(hiver.parentElement).toHaveTextContent(message)
-    expect(hiver).toHaveValue(120.555)
+    expect(hiver).toHaveValue('120.555')
   })
 
   it('AERR163 — refus sans champ : message en tête du formulaire', async () => {
@@ -99,5 +99,21 @@ describe('SiteProfilePage — AERR116', () => {
     await user.click(await screen.findByRole('button', { name: 'Enregistrer le profil' }))
     const refus = await screen.findByText('Profil verrouillé.')
     expect(refus.parentElement.tagName).toBe('FORM')
+  })
+})
+
+describe('SiteProfilePage — virgule décimale, jamais 65 pour « 6,5 »', () => {
+  it('« 6,5 » tapé part en 6.5', async () => {
+    const user = userEvent.setup()
+    render(<SiteProfilePage />)
+    await waitFor(() => expect(crmApi.getClients).toHaveBeenCalled())
+    await user.click(screen.getByRole('combobox'))
+    await user.click(await screen.findByText('ACME SARL'))
+    const hmt = await screen.findByLabelText('HMT (m)')
+    await user.clear(hmt)
+    await user.type(hmt, '6,5')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
+    await waitFor(() => expect(crmApi.updateSiteProfile).toHaveBeenCalled())
+    expect(crmApi.updateSiteProfile.mock.calls.at(-1)[1].pompe_hmt_m).toBe('6.5')
   })
 })
