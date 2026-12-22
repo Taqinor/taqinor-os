@@ -283,7 +283,7 @@ class PlancheDuDevisSansPositionsSansBaseTest(SimpleTestCase):
 
 class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
     """ACAL1440 — le 409 ``module_substitue`` d'une surface de pose seule nomme la
-    surface et dit de changer le module du pan ; celui d'un toit garde son texte."""
+    surface et dit de corriger « Module — puissance (Wc) » de l'onglet Terrain ; celui d'un toit garde son texte."""
 
     LIGNES = 'apps.ventes.selectors_calepinage.lignes_produits_calepinage'
     PANNEAU = [{'designation': 'Panneau Canadien Solar 710W', 'quantite': 50}]
@@ -307,8 +307,9 @@ class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
         self.assertEqual(refus.statut, 409)
         self.assertEqual(refus.donnees['code'], 'module_substitue')
         self.assertEqual(refus.donnees['detail'], (
-            "Champ au sol 1 : son module (« 720 W ») n'est pas celui que le catalogue compose "
-            "(« Panneau Canadien Solar 710W »). Changez le module du pan, puis ré-enregistrez le contour."))
+            "Champ au sol 1 : la puissance saisie (720 W) ne correspond à aucun module du catalogue ; "
+            "le devis chiffrerait « Panneau Canadien Solar 710W ». Corrigez « Module — puissance (Wc) » "
+            "(étape Toit, onglet Terrain) avec la puissance d'un module du catalogue, puis relancez."))
 
     def test_contrat_porte_le_refus_de_surface_servi(self):
         """ACAL1700 — le contrat épingle la forme du refus de surface : mêmes clés que
@@ -328,6 +329,72 @@ class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
         detail = self._refus(doc, 35.5).donnees['detail']
         self.assertIn("Choisissez le module du catalogue dans l'atelier puis relancez.", detail)
         self.assertNotIn('Changez le module du pan', detail)
+
+
+class ModuleSubstitueSurfacesFideliteSansBaseTest(SimpleTestCase):
+    """Critique du vérificateur — la phrase du refus ne dit que le vrai : un toit résumé garde le texte d'un
+    toit, le champ en faute est le PREMIER pan dont la puissance n'est pas au catalogue (clé de pan comme
+    ``pans_poses.cle_de_surface``), un écart de compte seul n'accuse pas la puissance."""
+
+    LIGNES = 'apps.ventes.selectors_calepinage.lignes_produits_calepinage'
+    SELECTION = 'apps.ventes.domain.scenario._lignes_du_kwc'
+
+    @staticmethod
+    def _sol(identifiant, watt, nombre=10):
+        surface = {'kind': 'sol', 'label': 'Champ %s' % identifiant, 'moduleWc': watt,
+                   'engine': {'modules': nombre}}
+        if identifiant is not None:
+            surface['id'] = identifiant
+        return surface
+
+    def _refus(self, doc, nombre_compose, watt_compose=710):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.devis import DevisRefuse, _garde_module_substitue
+        from apps.ventes.quote_engine.lignes_classement import kwc_lu_des_panneaux
+
+        designation = 'Panneau Canadien Solar %sW' % watt_compose
+        lignes = [SimpleNamespace(designation=designation, produit=None, quantite=nombre_compose,
+                                  type_ligne='produit')]
+        devis = SimpleNamespace(etude_params={'puissance_kwc': kwc_lu_des_panneaux(lignes)}, lignes=object())
+        with mock.patch(self.LIGNES, return_value=[{'designation': designation, 'quantite': nombre_compose}]), \
+                mock.patch(self.SELECTION, return_value=(lignes, lignes)):
+            with self.assertRaises(DevisRefuse) as refus:
+                _garde_module_substitue(devis, doc)
+        return refus.exception
+
+    def test_toit_resume_plus_champ_au_sol_au_catalogue_garde_le_texte_du_toit(self):
+        doc = {'schema_version': 2, 'result': {'kwc': 5.0}, 'poseSurfaces': [self._sol('s1', 710)]}
+        refus = self._refus(doc, 20)
+        self.assertEqual(refus.donnees['code'], 'module_substitue')
+        self.assertNotIn('aucun module du catalogue', refus.donnees['detail'])
+        self.assertIn("Choisissez le module du catalogue dans l'atelier", refus.donnees['detail'])
+        self.assertEqual(refus.donnees['champ'], 'zones.0.geometry.moduleId')
+
+    def test_deux_champs_le_second_fautif_est_le_seul_cite(self):
+        doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710), self._sol('s2', 720)]}
+        refus = self._refus(doc, 20)
+        self.assertEqual(refus.donnees['champ'], 'poseSurfaces.1.moduleWc')
+        self.assertIn('Champ s2 : la puissance saisie (720 W)', refus.donnees['detail'])
+        self.assertNotIn('710 W', refus.donnees['detail'])
+        self.assertNotIn('Champ s1', refus.donnees['detail'])
+
+    def test_id_entier_et_id_absent_retrouvent_leur_rang(self):
+        for ids in ((1, 2), ('s1', None), (None, None)):
+            with self.subTest(ids=ids):
+                doc = {'schema_version': 2, 'poseSurfaces': [self._sol(ids[0], 710), self._sol(ids[1], 720)]}
+                refus = self._refus(doc, 20)
+                self.assertEqual(refus.donnees['champ'], 'poseSurfaces.1.moduleWc')
+
+    def test_ecart_de_compte_seul_ne_met_pas_la_puissance_en_cause(self):
+        doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710, nombre=50)]}
+        refus = self._refus(doc, 48)
+        detail = refus.donnees['detail']
+        self.assertEqual(refus.donnees['code'], 'module_substitue')
+        self.assertNotIn('puissance saisie', detail)
+        self.assertNotIn('aucun module du catalogue', detail)
+        self.assertIn('35,50 kWc', detail)
+        self.assertNotIn('moduleWc', refus.donnees['champ'])
 
 
 class ModuleSubstitueArrondiSansBaseTest(SimpleTestCase):
