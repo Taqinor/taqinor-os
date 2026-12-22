@@ -310,7 +310,11 @@ class ResyncAnnonceTest(BaseApiCalepinage):
 
         self.assertIsNone(self._apercu_resync().data['refus_confirmation'])
         avant = self._etat_ecrit()
-        refus = PublicationBloquee('bloquant', bloquants=[{'code': 'terre_non_justifiee', 'message': 'Terre'}])
+        refus = PublicationBloquee('bloquant', bloquants=[{
+            'code': 'TERRE_JUSTIFICATION_MANQUANTE', 'libelle': "La continuité de la terre n'est pas justifiée.",
+            'detail': 'Cochez la justification de la continuité de la terre.',
+            'cible': {'etape': 'electrique', 'onglet': 'decisions-electriques',
+                      'champ': 'acal154-champ-justification_continuite'}}])
         with mock.patch('apps.calepinage.services.electrique.garde_publication', side_effect=refus):
             reponse = self._apercu_resync()
         self.assertEqual(reponse.status_code, 200, reponse.data)
@@ -322,7 +326,10 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(self._etat_ecrit(), avant)
         contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
                               / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
-        self.assertEqual(set(annonce), set(contrat['exemple_verdict_bloquant']['refus_confirmation']))
+        exemple = contrat['exemple_verdict_bloquant']['refus_confirmation']
+        self.assertEqual(set(annonce), set(exemple))
+        # La forme des bloquants servis (objets, jamais des chaînes) : comparée en profondeur à l'exemple.
+        self.assertEqual(annonce['bloquants'], exemple['bloquants'])
 
     def test_acal1320_devis_accepte_refuse_comme_la_resynchro_sans_rien_ouvrir(self):
         """Un devis ACCEPTÉ : l'aperçu rend le MÊME 409 que la resynchronisation (``revision_possible``)
