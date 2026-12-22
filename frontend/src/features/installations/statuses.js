@@ -100,10 +100,11 @@ export function adjacentStatuses(from) {
   return INSTALLATION_STATUSES.filter((s) => canMoveStatus(from, s) || s === from)
 }
 
-// Rejeu 2 N4 — la liste lit la MÊME source que l'entête de la fiche (« Date et équipe ») et le kanban :
-// `equipe_nom` servi EN LOT par carte_chantier. Repli sur le champ du chantier seulement quand
+// Rejeu 2 N4/R5 — la liste lit la MÊME source que l'entête de la fiche (« Date et équipe ») et le kanban :
+// `equipe_nom` et `date_pose` servis EN LOT par carte_chantier. Repli sur le champ du chantier seulement quand
 // la clé n'est pas servie ; une clé servie nulle reste nulle (équipe à choisir), jamais le créateur du chantier.
 export const equipeDe = (it) => (it?.equipe_nom !== undefined ? it.equipe_nom : it?.technicien_nom) ?? null
+export const datePoseDe = (it) => (it?.date_pose !== undefined ? it.date_pose : it?.date_pose_prevue) ?? null
 
 // Un chantier est « en retard » de pose quand la date prévue est passée, que la
 // pose réelle n'est pas saisie, et qu'il n'a pas encore atteint « Installé »
@@ -112,7 +113,7 @@ export const equipeDe = (it) => (it?.equipe_nom !== undefined ? it.equipe_nom : 
 export function isPoseEnRetard(item, today = new Date()) {
   if (!item || item.annule) return false
   if (item.date_pose_reelle) return false
-  const prevue = item.date_pose_prevue
+  const prevue = datePoseDe(item)
   if (!prevue || typeof prevue !== 'string') return false
   const rank = canonicalRank(item.statut)
   const installeRank = INSTALLATION_STATUSES.indexOf('installe')
@@ -147,7 +148,7 @@ export function upcomingPoses(items, days = 7, today = new Date()) {
   return (items ?? []).filter((it) => {
     if (!it || it.annule) return false
     if (canonicalStatus(it.statut) !== 'planifie') return false
-    const p = it.date_pose_prevue
+    const p = datePoseDe(it)
     if (!p || typeof p !== 'string') return false
     return p >= start && p <= endStr
   })

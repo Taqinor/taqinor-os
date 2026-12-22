@@ -8,6 +8,7 @@ import {
   statusOrder,
   canMoveStatus,
   canonicalStatus,
+  datePoseDe,
   equipeDe,
   INSTALLATION_STATUSES,
 } from '../../../features/installations/statuses'
@@ -228,9 +229,10 @@ export default function ListView({
         header: 'Pose prévue',
         width: 130,
         searchable: false,
-        accessor: (r) => r.date_pose_prevue ?? '',
+        // Rejeu 2 R5 — la date de pose servie en lot (`date_de_pose`), la même que la fiche et le planning.
+        accessor: (r) => datePoseDe(r) ?? '',
         cell: (value) => formatDate(value),
-        exportValue: (row) => formatDate(row.date_pose_prevue),
+        exportValue: (row) => formatDate(datePoseDe(row)),
       },
     ],
     [nouveauxIds, enAttente],

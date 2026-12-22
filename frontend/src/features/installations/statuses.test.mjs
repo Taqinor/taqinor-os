@@ -26,6 +26,7 @@ import {
   DOSSIER_STATUT_LABELS,
   isNewlyAssigned,
   equipeDe,
+  datePoseDe,
 } from './statuses.js'
 
 test('les 7 statuts chantier canoniques, dans l\'ordre d\'entonnoir', () => {
@@ -306,12 +307,20 @@ test('isNewlyAssigned : jamais fabriqué sans userId ni sans date_creation', () 
   assert.equal(isNewlyAssigned(null, 7, null), false)
 })
 
-test('rejeu 2 N4 : la colonne Équipe lit l\'équipe de pose servie, pas le créateur du chantier', () => {
-  const omar = { technicien_nom: 'demo_admin', equipe_nom: 'Hamza Chef', statut: 'planifie' }
-  const sansEquipe = { technicien_nom: 'demo_admin', equipe_nom: null, statut: 'planifie' }
+test('rejeu 2 N4/R5 : la liste lit l\'équipe et la date de pose servies, pas le créateur ni la date figée', () => {
+  // Omar Tazi : créé par demo_admin (technicien_responsable), posé le 21 par l'équipe Hamza ; date figée au 28.
+  const omar = { technicien_nom: 'demo_admin', equipe_nom: 'Hamza Chef', date_pose_prevue: '2026-12-28', date_pose: '2026-12-21', statut: 'planifie' }
+  const sansEquipe = { technicien_nom: 'demo_admin', equipe_nom: null, date_pose_prevue: '2026-12-28', date_pose: null, statut: 'planifie' }
   assert.equal(equipeDe(omar), 'Hamza Chef')
   assert.equal(equipeDe(sansEquipe), null)
+  assert.equal(datePoseDe(omar), '2026-12-21')
+  assert.equal(datePoseDe(sansEquipe), null)
+  // Clé non servie (autre charge) : repli sur le champ du chantier.
   assert.equal(equipeDe({ technicien_nom: 'Ali' }), 'Ali')
-  assert.deepEqual(filterInstallations([omar, sansEquipe], { technicien: 'Hamza Chef' }), [omar])
-  assert.deepEqual(filterInstallations([omar, sansEquipe], { q: 'demo_admin' }), [])
+  assert.equal(datePoseDe({ date_pose_prevue: '2026-06-22' }), '2026-06-22')
+  // Filtre, recherche et « à venir » suivent la même règle.
+  const items = [omar, sansEquipe]
+  assert.deepEqual(filterInstallations(items, { technicien: 'Hamza Chef' }), [omar])
+  assert.deepEqual(filterInstallations(items, { q: 'demo_admin' }), [])
+  assert.deepEqual(upcomingPoses(items, 7, new Date(2026, 11, 20)), [omar])
 })
