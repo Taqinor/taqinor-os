@@ -46,14 +46,16 @@ from rest_framework.renderers import JSONRenderer
 @extend_schema(
     responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
                409: REPONSE_REFUS_ETAT},
-    parameters=[OpenApiParameter(
-        name='langue', type=OpenApiTypes.STR, required=False,
-        description="Langue de sortie demandée (fr, en ; ar retombe sur le "
-                    "français en le disant au pied du document)."),
+    parameters=[
         OpenApiParameter(
-        name='regenerer', type=OpenApiTypes.STR, required=False,
-        description="« 1 » : rend le rapport à neuf au lieu de servir la "
-                    "version déjà remise (droit de remettre exigé).")],
+            name='langue', type=OpenApiTypes.STR, required=False,
+            description="Langue de sortie demandée (fr, en ; ar retombe sur "
+                        "le français en le disant au pied du document)."),
+        OpenApiParameter(
+            name='regenerer', type=OpenApiTypes.STR, required=False,
+            description="« 1 » : rend le rapport à neuf au lieu de servir la "
+                        "version déjà remise (droit de remettre exigé)."),
+    ],
 )
 @action(detail=True, methods=['get'], url_path=r'rapport-etude\.pdf',
         url_name='rapport-etude-pdf', permission_classes=[PeutVoirCalepinage])
