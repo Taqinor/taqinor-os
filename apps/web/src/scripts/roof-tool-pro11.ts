@@ -2492,7 +2492,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // W106 — pan en pente adjacent à un autre : auto-oriente sa face vers la faîtière
     // commune (sauf override manuel). Les puces « Face du pan » reflètent la valeur déduite.
     autoInferFacing();
-    syncFacingChips();
+    syncFacingChips(); syncFacingSlider(); // libellé de la face : la face déduite ou restaurée (rouverture), jamais l'ancienne lecture
     const infoRetraits = poserRetraitsPuisRecalculer(ctx, recalc, planRejoue); // ACAL562 — retraits de la société AVANT le premier pavage (pas sur un plan rejoué, ACAL1330)
     if (infoRetraits) setStatus(infoRetraits);
   }
@@ -3702,19 +3702,19 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     syncFacingNote();
   }
   // Boussole 8 points (FR) : nom cardinal de l'azimut courant pour la lecture vivante.
-  const facingName = (az: number): string => {
+  function facingName(az: number): string {
     const names = ['Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ouest', 'Ouest', 'Nord-Ouest'];
     const a = ((az % 360) + 360) % 360;
     return names[Math.round(a / 45) % 8];
-  };
+  }
   // Aligne le curseur fin + sa lecture sur l'azimut courant (clic bouton, zone
   // restaurée/sélectionnée, ou réglage cardinal). Changer de zone active montre
   // ainsi le sens de pente PROPRE à cette zone.
-  const syncFacingSlider = () => {
+  function syncFacingSlider() { // déclarée (hissée) : appelée dès la fermeture du tracé à la rouverture
     const az = ((facingAzimuthDeg % 360) + 360) % 360;
     if (facingRangeEl) facingRangeEl.value = String(az);
     if (facingValueEl) facingValueEl.textContent = `${facingName(az)} · ${Math.round(az)}°`;
-  };
+  }
   /** W106 — note honnête sous « Face du pan » : auto-orientée vers une faîtière voisine,
    *  réglée à la main, ou défaut (sud / pan isolé). Vide en mode plat. */
   function syncFacingNote() {
