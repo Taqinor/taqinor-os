@@ -1318,3 +1318,27 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     }
   })
 })
+
+/* Lot 73 — thème sombre : la pastille d'état sur la carte (#rp9-status, #rp9-jeu-reglages) est lisible (4,5:1 mini). */
+describe('Lot 73 — thème sombre : la pastille d’état de la carte garde un fond plein et le texte principal', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const monter = (sombre) => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="${sombre ? 'dark' : ''}"><div class="cal-coque"><div class="cal-coque-statut">
+      <p id="rp9-status">Imagerie indisponible.</p><p id="rp9-jeu-reglages">Réglages</p></div></div></div>`
+    return (sel) => getComputedStyle(document.querySelector(sel))
+  }
+  it('sombre : fond opaque (jeton carte) et texte en jeton de texte principal', () => {
+    const vu = monter(true)
+    expect(vu('.cal-coque-statut').backgroundColor).toBe('var(--card)')
+    expect(vu('#rp9-status').color).toBe('var(--foreground)')
+    expect(vu('#rp9-jeu-reglages').color).toBe('var(--foreground)')
+  })
+  it('clair : inchangé (texte atténué, fond non forcé)', () => {
+    const vu = monter(false)
+    expect(vu('.cal-coque-statut').backgroundColor).not.toBe('var(--card)')
+    expect(vu('#rp9-status').color).toBe('var(--muted-foreground)')
+  })
+})

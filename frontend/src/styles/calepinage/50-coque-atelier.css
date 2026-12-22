@@ -417,6 +417,9 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-coque-statut #rp9-jeu-reglages {
   order: 1; flex: 1 1 100%; margin: 0; padding: 0 12px 6px; font-size: 0.75rem; line-height: 1.35; color: var(--muted-foreground);
 }
+/* Lot 73 — thème sombre : le fond translucide laissait passer la carte (contraste 3,88:1 mesuré) ; fond plein et texte principal. */
+.dark .cal-coque .cal-coque-statut { background-color: var(--card); }
+.dark .cal-coque .cal-coque-statut #rp9-status, .dark .cal-coque .cal-coque-statut #rp9-jeu-reglages { color: var(--foreground); }
 .cal-coque .cal-coque-statut-fermer {
   flex: none;
   width: 28px;
