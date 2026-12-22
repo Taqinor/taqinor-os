@@ -331,6 +331,18 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         # La forme des bloquants servis (objets, jamais des chaînes) : comparée en profondeur à l'exemple.
         self.assertEqual(annonce['bloquants'], exemple['bloquants'])
 
+    def test_lot69_calcul_du_verdict_en_echec_l_apercu_reste_servi_cle_a_null_et_journalisee(self):
+        """Le calcul du verdict lève : l'aperçu reste servi (200), ``refus_confirmation`` vaut ``None`` (le POST garde
+        sa porte) et l'échec est journalisé, jamais avalé. Mutant « l'exception remonte » ou « except muet » ⇒ rouge."""
+        garde = 'apps.calepinage.services.devis._garde_electrique'
+        with mock.patch(garde, side_effect=RuntimeError('verdict illisible')), \
+                self.assertLogs('apps.calepinage.services.devis_resync_apercu', level='ERROR') as journal:
+            reponse = self._apercu_resync()
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertIn('refus_confirmation', reponse.data)
+        self.assertIsNone(reponse.data['refus_confirmation'])
+        self.assertIn('verdict illisible', '\n'.join(journal.output))
+
     def test_acal1320_devis_accepte_refuse_comme_la_resynchro_sans_rien_ouvrir(self):
         """Un devis ACCEPTÉ : l'aperçu rend le MÊME 409 que la resynchronisation (``revision_possible``)
         — la règle de modifiabilité n'est pas élargie ; rien n'est écrit. 404 hors société."""
