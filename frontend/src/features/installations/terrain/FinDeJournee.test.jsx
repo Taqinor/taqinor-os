@@ -54,7 +54,10 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(within(auj).getByText(`${Math.floor(b.duree_sur_site_min / 60)}`)).toBeInTheDocument()
     expect(within(auj).getByText(`${String(b.duree_sur_site_min % 60).padStart(2, '0')}`)).toBeInTheDocument()
     // ACHT1416 / fid-tel-2 : la check-list du jour seule (celle du chantier faisait doublon).
-    expect(within(auj).getByText(`${b.checklist_jour.faits} sur ${b.checklist_jour.total}`)).toBeInTheDocument()
+    // Rejeu 5 — les coches du jour sans « sur total » ; le seul « N sur M » est celui du chantier.
+    expect(within(auj).getByText(/^Check-list/)).toHaveTextContent(
+      `Check-list : ${stop.checklist.faits} sur ${stop.checklist.total} · ${b.checklist_jour.faits} cochés aujourd'hui`)
+    expect(within(auj).queryByText(`${b.checklist_jour.faits} sur ${b.checklist_jour.total}`)).toBeNull()
     // panneaux_poses : null servi → « à renseigner », jamais 0 ; series.total est servi (ACHT1414).
     expect(within(auj).getAllByText('à renseigner')).toHaveLength(1)
     expect(within(auj).getAllByText(/^Check-list/)).toHaveLength(1)

@@ -187,10 +187,12 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               </div>)}
           </div>
           <ul className="ch-fin__lignes">
-            {/* fid-tel-2 — maquette TelPhotos : une seule check-list, celle du
-                jour ; celle du chantier (rond vide) faisait doublon. */}
+            {/* Rejeu 5 — un seul compte « N sur M » fait foi, celui du chantier
+                (le même que Ma journée et Aujourd'hui) ; les coches du jour se
+                disent à part, sans total. */}
             <Ligne fait={ckJour != null && ckJour.faits > 0}>
-              Check-list du jour : <strong>{ckJour ? `${ckJour.faits} sur ${ckJour.total}` : A_RENSEIGNER}</strong>
+              Check-list : <strong>{stop.checklist ? `${stop.checklist.faits} sur ${stop.checklist.total}` : A_RENSEIGNER}</strong>
+              {ckJour ? ` · ${ckJour.faits} cochés aujourd'hui` : ''}
             </Ligne>
             <Ligne fait={b.series_jour > 0}>Numéros de série relevés aujourd'hui : <strong>{b.series_jour ?? A_RENSEIGNER}</strong></Ligne>
             {/* ACHT1408 C (TelPhotos) — le total relevé est un constat : coché dès
@@ -208,6 +210,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           <h2 className="ch-fin__h2">Un mot pour demain</h2>
           {motGarde ? (
             <p className="ch-fin__echo">Votre mot pour demain&nbsp;: «&nbsp;{motGarde}&nbsp;»</p>
+          ) : fini && !refus ? (
+            /* Rejeu 5 — journée terminée sans mot : plus de champ qui n'envoie rien. */
+            <p className="ch-fin__echo">Aucun mot laissé pour demain.</p>
           ) : (
             <div className="ch-fin__saisie">
               <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}

@@ -281,7 +281,7 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
         <div className="ch-journee__ck">
           <span>{`Check-list du chantier${duJour}`}</span>
           <span className="ch-journee__ck-val" data-vide={!ck || undefined}>
-            {ck ? <><strong>{ck.faits}</strong> <span>/ {ck.total}</span></> : A_RENSEIGNER}</span>
+            {ck ? <span className="whitespace-nowrap"><strong>{ck.faits}</strong> <span>/ {ck.total}</span></span> : A_RENSEIGNER}</span>
         </div>
         {ck?.total > 0 && (
           <div className="ch-journee__barre" role="progressbar" aria-label="Check-list du chantier"
