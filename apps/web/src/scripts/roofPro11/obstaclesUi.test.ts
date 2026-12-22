@@ -82,7 +82,7 @@ import { obstacleRing } from '../../lib/obstacles';
 import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
-import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32
+import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic, panDuCentre, obstaclesDuPan } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32 ; D-ACAL-317
 import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
 import { fakeMaps, loadTool, setBill, setupDom, squareCorners, type FakeMap } from '../../../tests/estimatorRuntimePro11.harnais'; // lot 65
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
@@ -1629,7 +1629,7 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
   async function deuxPans(hydrate?: Record<string, unknown>) {
     const init = await loadTool();
     init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), ...(hydrate ? { hydrate: hydrate as never } : {}),
-      onApiReady: (a) => { api.doc = () => a.serializeLayout() as ReturnType<typeof serializeLayout>; } });
+      onApiReady: (a) => { api.doc = () => a.serializeLayout() as ReturnType<typeof serializeLayout>; api.moteur = () => a.entreeMoteur() as { affectations?: unknown } | null; } });
     const map = fakeMaps[0];
     if (hydrate) map.fire('load', {});
     const ctx = outilMonte.ctx!;
@@ -1642,7 +1642,7 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     const [p1, p2] = ctx.areas.map((a) => a.id);
     return { map, ctx, p1, p2 };
   }
-  const api: { doc: () => ReturnType<typeof serializeLayout> } = { doc: () => { throw new Error('outil non monté'); } };
+  const api: { doc: () => ReturnType<typeof serializeLayout>; moteur: () => { affectations?: unknown } | null } = { doc: () => { throw new Error('outil non monté'); }, moteur: () => null };
   const zone = (_ctx: Ctx, id: string) => api.doc().zones.find((z) => z.id === id)!;
   const compte = (_ctx: Ctx, id: string) => Number(document.querySelector(`#rp9-areas-list [data-area-row="${id}"]`)?.textContent?.match(/(\d+) panneaux/)?.[1]); // la carte de zone
   const ids = (ctx: Ctx, id: string) => zone(ctx, id).obstacles.map((o) => o.id);
@@ -1669,7 +1669,7 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(total()).toBe(compte(ctx, p1) + avant2);
   });
 
-  it('hors de tout pan : comportement inchangé (au pan actif, la phrase « hors du toit »)', async () => {
+  it('hors de tout pan, à égale distance : au pan actif, les phrases « hors du toit » et « au plus proche »', async () => {
     const { map, ctx, p1, p2 } = await deuxPans();
     const [avant1, avant2] = [compte(ctx, p1), compte(ctx, p2)];
     dessiner(map, milieu);
@@ -1677,7 +1677,18 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(ids(ctx, p2)).toEqual([ctx.selectedObsId]);
     expect(ids(ctx, p1)).toEqual([]);
     expect([compte(ctx, p1), compte(ctx, p2)]).toEqual([avant1, avant2]);
-    expect(document.getElementById('rp9-status')?.textContent).toBe(MOTIF_OBSTACLE_HORS_PAN);
+    expect(document.getElementById('rp9-status')?.textContent)
+      .toBe(`${MOTIF_OBSTACLE_HORS_PAN} Son centre n’est dans aucun pan : il est rangé au plus proche, ${ctx.areas[1].label}.`);
+  });
+
+  it('centre hors de tout pan : rangé au pan le PLUS PROCHE (ici le non actif), et c’est dit', async () => {
+    const { map, ctx, p1, p2 } = await deuxPans();
+    const [lng, lat] = CENTRES[0];
+    dessiner(map, [lng + 14 / (DEG2M * Math.cos(lat * DEG2RAD)), lat]); // 6 m à l’est du pan 1, 24 m du pan 2
+    expect(ctx.activeAreaId).toBe(p1);
+    expect(ids(ctx, p1)).toEqual([ctx.selectedObsId]);
+    expect(ids(ctx, p2)).toEqual([]);
+    expect(document.getElementById('rp9-status')?.textContent).toContain(`rangé au plus proche, ${ctx.areas[0].label}.`);
   });
 
   it('déplacé d’un pan à l’autre : il change de pan, et les deux pans sont recalculés', async () => {
@@ -1747,8 +1758,13 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     Object.assign(mal, { centerLng: CENTRES[0][0], centerLat: CENTRES[0][1] }); // au centre du pan 1, rangé au pan 2
     fakeMaps.length = 0; outilMonte.ctx = null; setupDom(); vi.resetModules();
     const relu = await deuxPans({ devis: { id: 7, geometrie: { roof_layout: doc }, cibleVendue: false } });
-    expect(ids(relu.ctx, p2)).toEqual([mal.id]);
+    expect(ids(relu.ctx, p2)).toEqual([mal.id]); // le document garde son rattachement
     expect(ids(relu.ctx, p1)).toEqual([]);
+    // D-ACAL-317 — mais retraits, ombrage et moteur le comptent au pan de son centre.
+    expect(obstaclesDuPan(relu.ctx, p1).map((o) => o.id)).toEqual([mal.id]);
+    expect(obstaclesDuPan(relu.ctx, p2)).toEqual([]);
+    const affectations = api.moteur()!.affectations as Record<string, string[]>;
+    expect([affectations[p1], affectations[p2]]).toEqual([[mal.id], []]);
   });
   // Lot 65 (point 2) — premier pavage d'un pan à obstacle haut, « Enregistrer », puis « Voir » l'autre pan et revenir : le
   // document comparé (`empreinteSansVue` de l'ERP ignore pan actif, contour, épingle, `result`) reste celui enregistré.
@@ -1877,5 +1893,41 @@ describe('ACAL2152 — le titre d’une zone sur la carte n’emploie aucun mot 
     expect(titreZone({ label: 'Bande technique', nature: 'INTERDITE' })).toBe('Bande technique — interdite');
     expect(titreZone({ label: 'Local', nature: 'RESERVEE' })).toBe('Local — réservée');
     expect(titreZone({ nature: 'PREFEREE' })).toBe('préférée');
+  });
+});
+
+// D-ACAL-317 (fondateur, 22/12/2026) — à cheval sur deux pans : rangé au pan de son CENTRE.
+describe('D-ACAL-317 — le pan d’un obstacle est celui de son centre', () => {
+  const m = (x: number, y: number): LngLat => [-7.62 + x / (DEG2M * Math.cos(33.59 * DEG2RAD)), 33.59 + y / DEG2M];
+  const carre = (id: string, x0: number) => ({ id, vertices: [m(x0, 0), m(x0 + 10, 0), m(x0 + 10, 10), m(x0, 10)] });
+  const A = carre('A', 0), B = carre('B', 10); // faîtage commun à x = 10
+  const a = (x: number, y = 5) => ({ id: 'o', centerLng: m(x, y)[0], centerLat: m(x, y)[1], lengthM: 2, widthM: 2 });
+
+  it('à cheval, centre côté A → A ; déplacé côté B → B ; d’où qu’il vienne', () => {
+    for (const origine of ['A', 'B']) {
+      expect(panDuCentre(a(9.5), [A, B], origine)).toBe('A');
+      expect(panDuCentre(a(10.5), [A, B], origine)).toBe('B');
+    }
+  });
+  it('centre hors de tout pan : le plus proche ; à égalité, le pan d’origine', () => {
+    expect(panDuCentre(a(-3), [A, B], 'B')).toBe('A');
+    expect(panDuCentre(a(23), [A, B], 'A')).toBe('B');
+    expect(panDuCentre(a(10, 14), [A, B], 'B')).toBe('B');
+    expect(panDuCentre(a(10, 14), [A, B], 'A')).toBe('A');
+  });
+  it('un pan verrouillé ne reçoit rien et garde les siens ; un tracé en cours garde le sien hors de tout pan', () => {
+    expect(panDuCentre(a(9.5), [{ ...A, verrouille: true }, B], 'B')).toBe('B');
+    expect(panDuCentre(a(10.5), [{ ...A, verrouille: true }, B], 'A')).toBe('B');
+    expect(panDuCentre(a(-3), [{ ...A, verrouille: true }, B], 'A')).toBe('A');
+    expect(panDuCentre(a(-3), [A, { id: 'C', vertices: [] }], 'C')).toBe('C');
+  });
+  it('relecture : la liste qui compte pour chaque pan suit le centre ; toit à un pan : la liste telle quelle', () => {
+    const o = a(9.5);
+    const ctx = { activeAreaId: 'B', closed: true, vertices: B.vertices, obstacles: [o], areas: [{ ...A, obstacles: [] }, { ...B, obstacles: [] }] };
+    expect(obstaclesDuPan(ctx, 'A')).toEqual([o]);
+    expect(obstaclesDuPan(ctx)).toEqual([]);
+    expect(ctx.obstacles).toEqual([o]); // lecture seule
+    const seul = { ...ctx, areas: [{ ...B, obstacles: [] }] };
+    expect(obstaclesDuPan(seul)).toBe(seul.obstacles);
   });
 });
