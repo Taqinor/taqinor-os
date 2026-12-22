@@ -20,6 +20,7 @@ from . import (energie_kwh_fr, nombre_tel_que_servi, pourcentage_fr, puissance_k
                valeur_au_chemin)
 from ..documents.libelles_document import LIBELLES, libelle, non_calcule
 from .champs_lisibles import motif_lisible
+from .pompage import cause_sans_volumes
 from .production import mention_borne_haute, texte_non_publie
 
 __all__ = ['CSS_SECTION', 'NON_CALCULEE', 'html_de_section', 'pourcentage']
@@ -230,27 +231,23 @@ def _taux(autoconsommation, cle, langue='fr'):
                    else 'syn_autoconso')
 
 
-def _ligne_volume(bloc, volumes, motif, langue='fr'):
-    """Revue 12 — ``m3_jour_plat`` est le calcul PLAT (débit × heures) : il
-    ignore l'irradiation et le plafond du forage. La synthèse n'imprime donc
-    jamais un autre chiffre que la section Pompage (qui imprime
-    ``m3_mois_pvgis`` d'abord, ``m3_mois_plat`` à défaut) : série physique
-    servie ou plafond atteint ⇒ renvoi à la section, sans chiffre ; seul le
-    plat servi ⇒ le m³/jour plat, étiqueté comme tel (m3_mois_plat ÷ jours).
+def _ligne_volume(volumes, motif, langue='fr'):
+    """D-ACAL-320 (22/12/2026) — la synthèse dit la même chose que la section
+    Pompage, jamais un autre chiffre : série physique (``m3_mois_pvgis``)
+    servie ⇒ renvoi à la section, sans chiffre ; sinon « non calculé » avec
+    la cause de la section (``pompage.cause_sans_volumes``). Le m³/jour du
+    calcul PLAT (débit × heures, ``m3_jour_plat``) n'est jamais imprimé.
     """
-    if not bloc or not volumes:
+    if not volumes.get('m3_mois_pvgis'):
         return _ligne('syn_volume_jour', _valeur(
-            None, motif, langue=langue, code='syn_volume_jour'), langue)
+            None, motif or cause_sans_volumes(volumes, langue) or None,
+            langue=langue, code='syn_volume_jour'), langue)
     renvoi = libelle('syn_renvoi_volumes', langue)
     if volumes.get('plafond_atteint'):
         return _ligne('syn_volume_jour', non_calcule(
             'syn_volume_jour', langue) + ' — %s' % escape(
             libelle('syn_plafond_atteint', langue) + renvoi), langue)
-    if volumes.get('m3_mois_pvgis'):
-        return _ligne('syn_volume', escape(renvoi), langue)
-    return _ligne('syn_volume_jour_plat', _valeur(
-        volumes.get('m3_jour_plat'), unite=libelle('syn_m3_jour', langue),
-        langue=langue, code='syn_volume_jour_plat'), langue)
+    return _ligne('syn_volume', escape(renvoi), langue)
 
 
 def _lignes_pompage(contexte, pose, pertes):
@@ -279,7 +276,7 @@ def _lignes_pompage(contexte, pose, pertes):
                                     code='syn_debit'), langue),
         _ligne('syn_hmt', _valeur(hmt.get('hmt_m'), motif, unite=' m',
                                   langue=langue), langue),
-        _ligne_volume(bloc, volumes, motif, langue),
+        _ligne_volume(volumes, motif, langue),
         *([] if contexte.get('sans_simulation') else [
             _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue,
                                          code='syn_pertes'), langue),

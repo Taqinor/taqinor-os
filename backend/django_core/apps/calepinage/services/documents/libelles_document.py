@@ -191,10 +191,6 @@ LIBELLES = {
     'syn_volume_jour': {'fr': 'Volume pompé par jour',
                         'en': 'Pumped volume per day'},
     'syn_volume': {'fr': 'Volume pompé', 'en': 'Pumped volume'},
-    'syn_volume_jour_plat': {
-        'fr': 'Volume pompé par jour (calcul plat : débit × heures de pompage)',
-        'en': 'Pumped volume per day (flat calculation: flow × pumping hours)'},
-    'syn_m3_jour': {'fr': ' m³/jour', 'en': ' m³/day'},
     'syn_plafond_atteint': {'fr': 'plafond du forage atteint : ',
                             'en': 'borehole limit reached: '},
     'syn_renvoi_volumes': {
@@ -677,7 +673,7 @@ _ACCORD_NON_CALCULE = {
     'syn_modules': 'mp', 'syn_onduleurs': 'mp', 'syn_specifique': 'm',
     'syn_pr': 'm', 'syn_pertes': 'fp', 'syn_controles': 'mp',
     'syn_ecart': 'm', 'syn_debit': 'm', 'syn_volume_jour': 'm',
-    'syn_volume': 'm', 'syn_volume_jour_plat': 'm',
+    'syn_volume': 'm',
     'auto_taux_autoconsommation': 'm', 'auto_taux_couverture': 'm',
     'auto_taux_autonomie': 'm', 'auto_surplus': 'm', 'auto_import': 'm',
     'auto_export': 'm', 'auto_mois_import': 'm', 'auto_mois_export': 'm',
