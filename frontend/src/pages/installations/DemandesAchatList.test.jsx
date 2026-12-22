@@ -48,12 +48,12 @@ import stockApi from '../../api/stockApi'
 import DemandesAchatList from './DemandesAchatList.jsx'
 import { erreurLigne } from './demandeAchatLigne'
 
-function makeWrapper({ role = 'responsable', permissions = [], roleNom = 'Directeur', initialEntries = ['/chantiers/demandes-achat'] } = {}) {
+function makeWrapper({ role = 'responsable', permissions = [], roleNom = 'Directeur', initialEntries = ['/chantiers/demandes-achat'], portee } = {}) {
   const store = configureStore({
     reducer: { auth: authReducer },
     preloadedState: {
       auth: {
-        user: { id: 1 }, role, role_nom: roleNom, permissions,
+        user: portee ? { id: 1, portee } : { id: 1 }, role, role_nom: roleNom, permissions,
         isAuthenticated: true, loading: false,
       },
     },
@@ -458,6 +458,19 @@ describe('DemandesAchatList — rejeu lot 2 R4 (un 403 n’est pas une liste vid
     expect(screen.getByText(/ce profil n'a pas accès à cette page/)).toBeInTheDocument()
     expect(screen.queryByText("Aucune demande d'achat")).toBeNull()
     expect(screen.queryByRole('button', { name: /Nouvelle demande/ })).toBeNull()
+  })
+
+  it('rejeu 2 R4 : un profil servi sans code du module ne lance aucun appel et dit le refus', async () => {
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ role: 'normal', roleNom: 'Commercial', permissions: ['ventes_voir'], portee: 'interne' }) })
+    expect(await screen.findByText('Accès refusé')).toBeInTheDocument()
+    expect(installationsApi.getDemandesAchat).not.toHaveBeenCalled()
+    expect(stockApi.getFavorisCatalogueAchat).not.toHaveBeenCalled()
+  })
+
+  it('rejeu 2 R4 : sans prix_achat_voir, pas de colonne « Montant estimé » (technicien)', async () => {
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ role: 'normal', roleNom: 'Technicien', permissions: ['installation_voir'], portee: 'interne' }) })
+    await screen.findAllByText('DA-202607-0007')
+    expect(screen.queryByText(/Montant estimé/i)).toBeNull()
   })
 
   it("l'entrée de menu suit le droit de la route : cachée au Commercial, montrée au Technicien", async () => {
