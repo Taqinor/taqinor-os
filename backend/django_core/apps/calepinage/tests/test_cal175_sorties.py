@@ -44,8 +44,13 @@ def inventaire_des_sorties(calepinage):
     lisible = bool(calepinage.resultat)
     with mock.patch.object(vue_sorties, '_motif_note',
                            return_value=None if lisible else SANS_RESULTAT), \
-            mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()):
+            mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()), \
+            mock.patch(POURQUOI_SANS_CHAINE, return_value=('', '', None)):
         return vue_sorties.inventaire_des_sorties(calepinage)
+
+
+#: Lot 73 (E) — la cause des lignes de chaîne de l'étape Électrique, lue aussi par la carte DXF.
+POURQUOI_SANS_CHAINE = 'apps.calepinage.services.pret_a_envoyer.pourquoi_sans_chaine_du_calepinage'
 
 
 class FauxCalepinage:
@@ -89,6 +94,20 @@ class FormeDuContratTest(SimpleTestCase):
         with mock.patch('apps.calepinage.services.equipements.conception_en_recalcul', return_value=True):
             recalcul = vue_sorties.inventaire_des_sorties(FauxCalepinage())
         self.assertEqual(recalcul['dxf_sans_chaines_cause'], 'en_recalcul')
+
+    def test_lot73_sans_affectation_seulement_quand_l_electrique_ne_nomme_aucune_cause(self):
+        """Lot 73 (E) — onduleur absent : la carte DXF ne dit plus « sans affectation » (qui menait à « Affecter les
+        chaînes ») ; elle sert la cause et le geste des lignes de chaîne de l'étape Électrique."""
+        self.assertIsNone(self.reponse['dxf_sans_chaines_motif'])  # rien de nommé : aucune chaîne affectée
+        cible = {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''}
+        nommee = ('Onduleur non désigné', 'Choisir le module et l’onduleur', cible)
+        with mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()), \
+                mock.patch.object(vue_sorties, '_motif_note', return_value=None), \
+                mock.patch(POURQUOI_SANS_CHAINE, return_value=nommee):
+            reponse = vue_sorties.inventaire_des_sorties(FauxCalepinage())
+        self.assertEqual(reponse['dxf_sans_chaines_cause'], 'chaines_non_calculables')
+        self.assertEqual(reponse['dxf_sans_chaines_motif'],
+                         {'cause': 'Onduleur non désigné', 'geste': 'Choisir le module et l’onduleur', 'cible': cible})
 
     def test_les_cles_d_une_sortie_sont_celles_du_contrat(self):
         attendues = sorted(CONTRAT['exemple']['sorties'][0])

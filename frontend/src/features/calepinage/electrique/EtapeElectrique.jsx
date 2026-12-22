@@ -156,7 +156,13 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   const autres = perime ? 0 : configurations.filter((c) => c.role !== 'retenue').length
   const aLaMain = choisi?.provenance === 'explicite'
   const attenteCatalogue = !entree && entreeEtat?.enCours === true
-  const echecCatalogue = !entree && !attenteCatalogue && !!entreeEtat?.erreur
+  // Lot 73 (C) — une lecture en échec se dit à côté, même quand l'entrée lue avant reste affichée.
+  const echecCatalogue = entreeEtat?.enCours !== true && !!entreeEtat?.erreur
+  // En attente ou en échec, l'onduleur désigné reste la valeur du sélecteur, avec sa désignation servie : celui de l'entrée,
+  // sinon (entrée pas encore lue) celui que la configuration servie retient. Jamais « — à désigner — » devant un onduleur.
+  const courant = choisi ?? (!entree && retenue?.produit_id != null ? { produit_id: retenue.produit_id, designation: retenue.libelle } : null)
+  const horsListe = courant && (candidats.length === 0 || echecCatalogue || entreeEtat?.enCours === true)
+    && !candidats.some((c) => String(c.id) === String(courant.produit_id))
   const phraseRefus = usePhraseDuRefus(id, 'ratio_dc_ac')
   // Rejeu 31 — la provenance servie (`onduleur_provenance`) : l'onduleur venu de l'original (même produit que `choisi`),
   // ou, rien de désigné, celui que le devis prend au catalogue — nommé avec son mot servi ; rien n'est désigné par la lecture.
@@ -185,7 +191,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   return (
     <section className="cel-onduleur" data-testid="cal-elec-onduleur">
       <label htmlFor="cel-onduleur-choix" className="cel-libelle">Onduleur</label>
-      <div className="cel-choix" data-vide={choisi ? '0' : '1'}>
+      <div className="cel-choix" data-vide={courant ? '0' : '1'}>
         <span className="cel-choix-texte" aria-hidden="true">
           {/* L66R-G1-02 — conception en recalcul, onduleur non désigné à la main : son modèle va changer, il n'est pas nommé. */}
           <span className="cel-choix-nom">{enRecalcul && !aLaMain ? 'Onduleur en cours de calcul'
@@ -196,11 +202,12 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="cel-choix-chevron">
           <path d="M6 9l6 6 6-6" />
         </svg>
-        <select id="cel-onduleur-choix" value={choisi?.produit_id ?? ''} onChange={choisir}
+        <select id="cel-onduleur-choix" value={courant?.produit_id ?? ''} onChange={choisir}
           disabled={lectureSeule || enCours || candidats.length === 0}>
           {/* F4 — jamais une liste vide muette : l'attente, l'échec et le catalogue vide se disent dans le sélecteur. */}
-          {!choisi && <option value="">{attenteCatalogue ? 'Chargement des onduleurs…'
+          {!courant && <option value="">{attenteCatalogue ? 'Chargement des onduleurs…'
             : candidats.length === 0 && entree ? 'Aucun onduleur au catalogue' : '— à désigner —'}</option>}
+          {horsListe && <option value={courant.produit_id}>{courant.designation || retenue?.libelle || 'Onduleur désigné'}</option>}
           {candidats.map((c) => (
             <option key={c.id} value={c.id} disabled={c.fiche_complete === false}>
               {c.fiche_complete === false

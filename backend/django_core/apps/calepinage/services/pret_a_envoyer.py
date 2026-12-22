@@ -467,6 +467,15 @@ def _pourquoi_sans_chaine(conception, resolu):
     return '', '', None
 
 
+def pourquoi_sans_chaine_du_calepinage(calepinage):
+    """Lot 73 (E) — LA cause d'un calepinage sans chaîne, UNE lecture pour la carte DXF (``sorties/`` ›
+    ``dxf_sans_chaines_cause``) et pour les lignes de chaîne de l'étape Électrique (:func:`controles_electriques`) :
+    ``(cause, geste, cible)`` quand le calcul nomme ce qui empêche les chaînes (matériel, fiche, aucun module posé),
+    ``('', '', None)`` sinon — seul ce cas vide veut dire « aucune chaîne affectée »."""
+    _publication, conception, resolu = _rapport(calepinage)
+    return _pourquoi_sans_chaine(conception, resolu)
+
+
 def _sans_chaine(code, libelle, pourquoi):
     """La ligne d'un verdict de chaîne absent : le texte reste celui d'aujourd'hui,
     la CAUSE et le geste qui la lèvent sont dits quand le calcul les nomme.
@@ -712,29 +721,14 @@ def _verdicts_de_la_conception(calepinage):
     if not conception or conception.get('etat') != 'complet':
         return None, '', False
     pose = _pose_jugee(calepinage)
-    verdicts, note, a_recalculer = verdicts_pour_le_calepinage(calepinage.company, conception, pose)
-    return verdicts, _note_de_l_onduleur_juge(note, pose.get('onduleur_provenance')), a_recalculer
-
-
-#: La phrase de ``ventes`` (``verdicts_pour_le_calepinage``) qui nomme l'onduleur jugé, et sa suite.
-_JUGE_DESIGNE = 'jugé pour l’onduleur désigné'
-_JUGE_PROPOSE = 'jugé pour l’onduleur proposé par le calcul'
-
-
-def _note_de_l_onduleur_juge(note, provenance):
-    """Le mot de la note dit d'où vient l'onduleur jugé : « désigné » seulement s'il l'est (provenance
-    ``explicite``) ; sinon c'est celui que le calcul propose — la section Onduleur dit « à désigner », la note ne
-    la contredit pas — et la comparaison « le calcul aurait retenu … » n'a plus d'objet (c'est lui). Aucun onduleur
-    jugé : ``ventes`` ne sert pas la phrase, rien n'est ajouté."""
-    if _JUGE_DESIGNE not in (note or '') or provenance == 'explicite':
-        return note
-    morceaux = [m for m in note.split(' ; ') if not m.startswith(_JUGE_DESIGNE)]
-    return ' ; '.join(morceaux + [_JUGE_PROPOSE])
+    # Lot 73 (B) — la note est servie entière par ``ventes`` (provenance et nom de l'onduleur jugé lus dans
+    # ``pose``) : aucune phrase n'est recoupée ici.
+    return verdicts_pour_le_calepinage(calepinage.company, conception, pose)
 
 
 def _pose_jugee(calepinage):
     """La pose de ce calepinage telle que le contrôle la juge : compte et kWc posés, ratio et
-    chaînes de SA conception électrique, onduleur résolu (lectures déjà faites par lecture)."""
+    chaînes de SA conception électrique, onduleur résolu avec sa provenance et son nom (lectures déjà faites)."""
     from .. import selectors
 
     mesures = selectors.mesures_du_calepinage(calepinage) or {}
@@ -743,6 +737,7 @@ def _pose_jugee(calepinage):
             'ratio': (_resultat(calepinage).get('ratio_dc_ac') or {}).get('valeur'),
             'onduleur_produit': ((resolu or {}).get('produits') or {}).get('onduleur'),
             'onduleur_provenance': ((resolu or {}).get('provenances') or {}).get('onduleur'),
+            'onduleur_designation': ((resolu or {}).get('designations') or {}).get('onduleur') or None,
             'chaines': [{'nb_modules': c.nb_modules} for c in getattr(conception, 'chaines', None) or ()]}
 
 
@@ -810,7 +805,7 @@ def controles_electriques(calepinage):
     poly = [m for m in motifs if m['code'] in (
         CODE_POLYSTRING, 'CH_PANS_PARTAGENT_UNE_ENTREE')]
     terre = [m for m in motifs if str(m['code']).startswith('TERRE_')]
-    pourquoi = _pourquoi_sans_chaine(conception, resolu)  # ACAL2013 : la cause, pas un « non calculé » muet
+    pourquoi = pourquoi_sans_chaine_du_calepinage(calepinage)  # ACAL2013 ; lot 73 (E) : celle de la carte DXF
     detail = [
         materiel,
         _tension_froid(verdicts, pourquoi), _tension_chaud(verdicts, pourquoi),

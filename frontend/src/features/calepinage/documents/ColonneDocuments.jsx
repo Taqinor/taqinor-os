@@ -30,7 +30,7 @@ function Erreurs({ erreurs }) {
 
 /** L'état de la pièce, en un mot : le format quand elle est prête, ce qui manque (libellé SERVI) sinon. */
 function etatDeLaCarte(carte) {
-  if (carte.disponible && carte.aAffecter) return { ton: 'manque', texte: `Sans chaînes · ${String(carte.entree?.format || 'DXF').toUpperCase()}` }
+  if (carte.disponible && (carte.aAffecter || carte.reglage)) return { ton: 'manque', texte: `Sans chaînes · ${String(carte.entree?.format || 'DXF').toUpperCase()}` }
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }
   const manque = carte.entree?.manque?.[0]?.libelle
   // N2 (lot 11) — « Sans objet » est réservé au schéma d'un POMPAGE (pas d'onduleur) : indisponible sans « manque » servi,
@@ -45,19 +45,24 @@ function etatDeLaCarte(carte) {
     « Provisoire » d'une carte de `cartesGuide` : UN composant, rendu par la carte guidée ET par la ligne DXF de la vue
     Expert (`PanneauDocuments.jsx::SectionSorties`), qui rendait l'ancienne carte sans cette phrase. Les deux passent
     à la ligne, jamais coupés par l'ellipse du motif (`.cdoc-carte-avis`, `.cdoc-carte-mention`). */
-function GesteAffecter() {
+function GesteAffecter({ onglet = 'affectation', testId = 'cal-docs-affecter', children = 'Affecter les chaînes' }) {
   const [, setParams] = useSearchParams()
   return (
-    <button type="button" className="cdoc-carte-lien" data-testid="cal-docs-affecter"
-      onClick={() => setParams((p) => { const n = new URLSearchParams(p); n.set(PARAM_ONGLET, 'affectation'); n.delete(PARAM_CHAMP); return n })}>
-      Affecter les chaînes
+    <button type="button" className="cdoc-carte-lien" data-testid={testId}
+      onClick={() => setParams((p) => { const n = new URLSearchParams(p); n.set(PARAM_ONGLET, onglet); n.delete(PARAM_CHAMP); return n })}>
+      {children}
     </button>
   )
 }
 
 function AffecterSiRoutee({ carte }) {
   const routee = useInRouterContext()
-  return routee && carte?.aAffecter ? <GesteAffecter /> : null
+  if (!routee) return null
+  if (carte?.aAffecter) return <GesteAffecter />
+  // Lot 73 (E) — chaînes non calculables : le geste servi qui lève la cause (ex. « Choisir le module et l'onduleur »).
+  const reglage = carte?.reglage
+  return reglage?.geste && reglage.onglet
+    ? <GesteAffecter onglet={reglage.onglet} testId="cal-docs-regler-chaines">{reglage.geste}</GesteAffecter> : null
 }
 
 export function AvisDeCarte({ carte }) {

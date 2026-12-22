@@ -1221,14 +1221,14 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     obs.observe(document.body, { childList: true, subtree: true })
     return obs
   }
-  const monter = (recherche, { servi = {}, outil = { zones: [PAN_VIDE] }, hydratee = true, calepinageId = 1, ecran = null } = {}) => {
+  const monter = (recherche, { servi = {}, outil = { zones: [PAN_VIDE] }, hydratee = true, calepinageId = 1, ecran = null, geo = {}, sources = {} } = {}) => {
     adresses.length = 0
     refusVus.length = 0
     const api = { serializeLayout: () => (typeof outil === 'function' ? outil() : outil) }
     const props = (h) => ({
       calepinageId, titre: 'Pose', retour: { to: '/calepinage', libelle: 'Calepinages' },
       enregistrement: { ...ENREGISTREMENT, hydratee: h },
-      ecranProps: ecran ?? { builderApi: api, contexte: { geometrie: { source: 'calepinage', roof_layout: servi } } },
+      ecranProps: ecran ?? { builderApi: api, contexte: { geometrie: { source: 'calepinage', roof_layout: servi, ...geo } }, ...sources },
     })
     const arbre = (h) => (
       <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
@@ -1291,6 +1291,19 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     expect(adresses.at(-1)).not.toBe('?onglet=fiches')
   })
 
+  it('contour du client servi, layout vide : l’outil hydraté tranche (pan hydraté : passage ; rien : refus) (lot 73 A)', async () => {
+    const geo = { outline: [[33.5, -7.6], [33.5001, -7.6], [33.5001, -7.5999]] }
+    for (const [outil, refus] of [[{ zones: [PAN] }, false], [{ zones: [PAN_VIDE] }, true]]) {
+      const { hydrater, unmount } = monter('?onglet=fiches', { servi: null, hydratee: false, geo, outil })
+      await act(async () => { await Promise.resolve() })
+      expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+      await act(async () => { hydrater(); await Promise.resolve() })
+      if (refus) expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+      else expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+      unmount()
+    }
+  })
+
   it('calepinage neuf : le rail refuse Panneaux, puis le toit tracé dans la session fait tomber le refus', async () => {
     let doc = { zones: [PAN_VIDE] }
     monter('?onglet=plan', { outil: () => doc })
@@ -1308,11 +1321,19 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
 
   it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage', async () => {
     const VIDE = { geometrie: { source: 'none', roof_layout: null } }
+    const CONTOUR = [[33.5, -7.6], [33.5001, -7.6], [33.5001, -7.5999]]
     const cas = [
       { ecran: { contexte: VIDE } },
       { ecran: { builderApi: {}, contexte: VIDE } },
       { ecran: { builderApi: { serializeLayout: () => ({}) }, contexte: null } },
       { calepinageId: null },
+      // Lot 73 (A) — outil pas encore hydraté MAIS une source de toit l'attend : ni refus, ni adresse remplacée.
+      { hydratee: false, geo: { source: 'lead', outline: CONTOUR } }, // contour du client servi (`roof_outline`)
+      { hydratee: false, servi: { version: 1, outline: CONTOUR } }, // ancien format v1 : contour de tête, sans `zones`
+      { hydratee: false, servi: { poseSurfaces: [SOL] } }, // surface de pose au sol servie
+      { hydratee: false, sources: { brouillonRepris: true } }, // « Reprendre le brouillon » : la scène vient de lui
+      { hydratee: false, sources: { brouillonPropose: true } }, // brouillon proposé, pas encore repris
+      { hydratee: false, sources: { chargementEchoue: true } }, // carte indisponible : l'hydratation ne viendra jamais
     ]
     for (const options of cas) {
       const obs = observer()

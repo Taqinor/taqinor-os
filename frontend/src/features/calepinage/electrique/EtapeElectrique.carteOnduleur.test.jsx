@@ -42,7 +42,8 @@ describe('CarteOnduleur sans modèle désigné', () => {
   it('ne remplace pas le nom d’un modèle désigné', () => {
     render(<CarteOnduleur id={1} entree={{ materiel: { onduleur: { designation: 'Huawei SUN2000-5KTL', produit_id: 7 } }, candidats: { onduleurs: [] } }}
       configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
-    expect(screen.getByText('Huawei SUN2000-5KTL')).toBeTruthy()
+    // Lot 73 (C) — le nom est aussi l'option courante du sélecteur (catalogue vide) : lu ici sur le libellé de la carte.
+    expect(screen.getByText('Huawei SUN2000-5KTL', { selector: '.cel-choix-nom' })).toBeTruthy()
     expect(screen.queryByText(/aucun modèle n’est encore désigné/)).toBeNull()
   })
 
@@ -307,7 +308,7 @@ describe('Rejeu 31 — d’où vient l’onduleur de la carte, dit comme le devi
   it('onduleur repris qui convient : le mot servi remplace « choisi à la main »', () => {
     const servi = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_onduleur_repris')
     rendreEtat('exemple_onduleur_repris')
-    expect(screen.getByText(servi.onduleur_provenance.designation)).toBeTruthy()
+    expect(screen.getByText(servi.onduleur_provenance.designation, { selector: '.cel-choix-nom' })).toBeTruthy()
     expect(screen.getByText(`${servi.onduleur_provenance.mot} pour 12 panneaux`)).toBeTruthy()
     expect(screen.queryByText(/choisi à la main/)).toBeNull()
   })
@@ -420,8 +421,8 @@ describe('Étape Électrique — « Régler » vers une section masquée par une
 })
 
 describe('CarteOnduleur : le catalogue des onduleurs n’est jamais une liste vide muette (F4)', () => {
-  const rendre = (entree, etat) => render(<CarteOnduleur id={1} entree={entree} entreeEtat={etat} configs={{ configurations: [] }}
-    resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
+  const rendre = (entree, etat, configurations = []) => render(<CarteOnduleur id={1} entree={entree} entreeEtat={etat}
+    configs={{ configurations }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
 
   it('pendant la lecture : un état d’attente dans le sélecteur, pas « — à désigner — » seul', () => {
     rendre(null, { enCours: true, erreur: null, relire: () => {} })
@@ -441,5 +442,35 @@ describe('CarteOnduleur : le catalogue des onduleurs n’est jamais une liste vi
   it('lue et vide : le sélecteur dit que le catalogue n’a aucun onduleur', () => {
     rendre({ materiel: {}, candidats: { onduleurs: [] } }, { enCours: false, erreur: null, relire: () => {} })
     expect(document.getElementById('cel-onduleur-choix').textContent).toContain('Aucun onduleur au catalogue')
+  })
+
+  // Lot 73 (C) — un onduleur déjà désigné reste la valeur du sélecteur quand la liste est en attente ou en échec.
+  const DESIGNE = { produit_id: 7, designation: 'Onduleur désigné 5 kW', provenance: 'explicite' }
+  const RETENUE = [{ role: 'retenue', produit_id: 7, libelle: 'Onduleur désigné 5 kW' }]
+  const attendreLeDesigne = () => {
+    const choix = document.getElementById('cel-onduleur-choix')
+    expect(choix.value).toBe('7')
+    expect(choix.textContent).toContain('Onduleur désigné 5 kW')
+    expect(choix.textContent).not.toContain('— à désigner —')
+  }
+
+  it('relecture en échec, entrée lue avant gardée : l’onduleur désigné reste affiché, l’échec dit à côté', () => {
+    const relire = vi.fn()
+    rendre({ materiel: { onduleur: DESIGNE }, candidats: { onduleurs: [] } }, { enCours: false, erreur: 'Échec.', relire })
+    attendreLeDesigne()
+    expect(screen.getByRole('alert').textContent).toContain('liste des onduleurs')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(relire).toHaveBeenCalledTimes(1)
+  })
+
+  it('première lecture en échec : l’onduleur retenu servi reste la valeur, pas « — à désigner — »', () => {
+    rendre(null, { enCours: false, erreur: 'Échec.', relire: () => {} }, RETENUE)
+    attendreLeDesigne()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy()
+  })
+
+  it('pendant la lecture : l’onduleur retenu servi reste la valeur', () => {
+    rendre(null, { enCours: true, erreur: null, relire: () => {} }, RETENUE)
+    attendreLeDesigne()
   })
 })

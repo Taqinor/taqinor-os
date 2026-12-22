@@ -1937,6 +1937,11 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(avis('sans_affectation', true)).toMatch(/se recalcule/)
     expect(avis('en_recalcul')).toMatch(/se recalcule/)
     expect(avis('planche_refusee')).toBe('Le plan ne peut pas être produit : la raison est donnée plus bas.')
+    // Lot 73 (E) — chaînes non calculables (onduleur absent) : la cause servie et SON geste, jamais « Affecter les chaînes ».
+    const dxf = cartesGuide([], sorties, { causeSansChaine: 'chaines_non_calculables', motifSansChaine: { cause: 'onduleur non désigné',
+      geste: 'Choisir le module et l’onduleur', cible: { onglet: 'materiel-electrique' } } }).find((c) => c.cle === 'dxf')
+    expect([dxf.avis, dxf.aAffecter, dxf.reglage]).toEqual(['Le plan ne porte pas les chaînes : onduleur non désigné', undefined,
+      { geste: 'Choisir le module et l’onduleur', onglet: 'materiel-electrique' }])
   })
 
   it('ACAL1726 — la carte du plan de pose ne promet « chaînes en couleur » que si un câblage existe', () => {
