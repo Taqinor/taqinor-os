@@ -347,17 +347,19 @@ class ModuleSubstitueSurfacesFideliteSansBaseTest(SimpleTestCase):
             surface['id'] = identifiant
         return surface
 
-    def _refus(self, doc, nombre_compose, watt_compose=710):
+    def _refus(self, doc, nombre_compose, watt_compose=710, composition=None):
+        """``composition`` = ``[(quantité, watt)]`` d'un devis à plusieurs lignes panneau (sinon une seule)."""
         from types import SimpleNamespace
 
         from apps.calepinage.services.devis import DevisRefuse, _garde_module_substitue
         from apps.ventes.quote_engine.lignes_classement import kwc_lu_des_panneaux
 
-        designation = 'Panneau Canadien Solar %sW' % watt_compose
-        lignes = [SimpleNamespace(designation=designation, produit=None, quantite=nombre_compose,
-                                  type_ligne='produit')]
+        composition = composition or [(nombre_compose, watt_compose)]
+        lignes = [SimpleNamespace(designation='Panneau Canadien Solar %sW' % w, produit=None, quantite=n,
+                                  type_ligne='produit') for n, w in composition]
         devis = SimpleNamespace(etude_params={'puissance_kwc': kwc_lu_des_panneaux(lignes)}, lignes=object())
-        with mock.patch(self.LIGNES, return_value=[{'designation': designation, 'quantite': nombre_compose}]), \
+        retour = [{'designation': ligne.designation, 'quantite': ligne.quantite} for ligne in lignes]
+        with mock.patch(self.LIGNES, return_value=retour), \
                 mock.patch(self.SELECTION, return_value=(lignes, lignes)):
             with self.assertRaises(DevisRefuse) as refus:
                 _garde_module_substitue(devis, doc)
@@ -400,8 +402,26 @@ class ModuleSubstitueSurfacesFideliteSansBaseTest(SimpleTestCase):
         self.assertEqual(refus.donnees['code'], 'module_substitue')
         self.assertNotIn('puissance saisie', detail)
         self.assertNotIn('aucun module du catalogue', detail)
-        self.assertIn('35,50 kWc', detail)
-        self.assertNotIn('moduleWc', refus.donnees['champ'])
+        self.assertIn('50 modules posés, 48 chiffrés', detail)
+        self.assertIn('étape Toit, onglet Terrain', detail)
+        self.assertEqual(refus.donnees['champ'], 'poseSurfaces.0.moduleWc')
+
+    def test_meme_nombre_melange_different_ne_pretend_pas_a_un_ecart_de_nombre(self):
+        doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710, nombre=50)]}
+        refus = self._refus(doc, 0, composition=[(25, 710), (25, 720)])
+        detail = refus.donnees['detail']
+        self.assertNotIn('ne correspond pas au nombre posé', detail)
+        self.assertNotIn('puissance saisie', detail)
+        self.assertNotIn('modules posés', detail)
+        self.assertIn('25 × 710 W + 25 × 720 W (35,75 kWc) au lieu de 50 × 710 W (35,50 kWc)', detail)
+        self.assertIn('« Module — puissance (Wc) », étape Toit, onglet Terrain', detail)
+        self.assertEqual(refus.donnees['champ'], 'poseSurfaces.0.moduleWc')
+
+    def test_champ_du_refus_sans_zone_vise_la_premiere_surface_jamais_une_zone(self):
+        doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710, nombre=50)]}
+        for refus in (self._refus(doc, 48), self._refus(doc, 0, composition=[(25, 710), (25, 720)])):
+            self.assertNotIn('zones', refus.donnees['champ'])
+            self.assertEqual(refus.champ, 'poseSurfaces.0.moduleWc')
 
 
 class ModuleSubstitueArrondiSansBaseTest(SimpleTestCase):
