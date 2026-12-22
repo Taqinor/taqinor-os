@@ -324,7 +324,14 @@ class _CalepinageListSerializer(serializers.ListSerializer):
                 for lead_id, lead in get_company_leads_by_ids(
                         company, ids, avec_corbeille=True).items():
                     cache[(company.pk, lead_id)] = lead
-        return [self.child.to_representation(ligne) for ligne in lignes]
+        # Lot 73 (E1) — la page ouverte : le jugement « simulation à jour » de chaque ligne
+        # (lot 69) lit la société, le résultat, le lead et la météo de toute la page en une fois.
+        from .selectors import page_de_liste
+        from .services.lecture_liste import precharger_la_page
+
+        with page_de_liste():
+            precharger_la_page(lignes, company)
+            return [self.child.to_representation(ligne) for ligne in lignes]
 
 
 @extend_schema_field({

@@ -599,6 +599,38 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         with _sans_memoire():  # mutant : la ligne relue à CHAQUE lecture
             self.assertGreaterEqual(self._lectures(pivot.devis_id, 3)[0], 3 * une)
 
+    def test_a2_la_liste_simulee_ne_grandit_pas_avec_les_lignes(self):
+        """Lot 73 (E1) — la LISTE des calepinages dont la simulation est rangée (le jugement
+        « à jour » du lot 69 par ligne) : même nombre de requêtes à 8 et à 16 lignes, le
+        ``resultat`` jamais rechargé ligne par ligne, aucun champ lourd servi, et les valeurs
+        de la carte identiques sans le préchargement (témoin : sans lui, le compte grandit)."""
+        from apps.calepinage.services import lecture_liste
+
+        def lire():
+            with CaptureQueriesContext(connection) as capture:
+                reponse = self.api.get(LISTE)
+            self.assertEqual(reponse.status_code, 200, getattr(reponse, 'data', None))
+            donnees = reponse.data
+            lignes = donnees['results'] if isinstance(donnees, dict) and 'results' in donnees else donnees
+            return [dict(ligne) for ligne in lignes], capture
+
+        semer_file_simulee(self, self._devis)
+        lire()  # à blanc : caches de processus
+        lignes_8, capture_8 = lire()
+        semer_file_simulee(self, self._devis)
+        lignes_16, capture_16 = lire()
+        self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
+        natures = {ligne['production_nature'] for ligne in lignes_16}
+        self.assertTrue({'simulation', 'simulation_perimee'} <= natures, natures)
+        for ligne in lignes_16:
+            self.assertFalse({'resultat', 'roof_layout', 'custom_data'} & set(ligne), sorted(ligne))
+        self.assertEqual(_lignes_chargees(capture_16), _lignes_chargees(capture_8))
+        self.assertEqual(len(capture_16.captured_queries), len(capture_8.captured_queries))
+        with mock.patch.object(lecture_liste, 'precharger_la_page'):  # mutant : rien de préchargé
+            sans, capture_sans = lire()
+        self.assertEqual(sorted(sans, key=lambda x: x['id']), sorted(lignes_16, key=lambda x: x['id']))
+        self.assertGreater(len(capture_sans.captured_queries), len(capture_16.captured_queries))
+
     def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
         from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi
 
