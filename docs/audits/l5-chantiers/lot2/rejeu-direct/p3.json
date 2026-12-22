@@ -1,0 +1,280 @@
+{
+ "p3_desktop.json": {
+  "requetes_en_echec": [
+   {
+    "etape": "api",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/reports/chantier/"
+   },
+   {
+    "etape": "api",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/reports/chantier/"
+   },
+   {
+    "etape": "api",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/reports/chantiers/"
+   }
+  ],
+  "console": [
+   {
+    "etape": "api",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "api",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "api",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   }
+  ],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "planning",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p3_planning_full.png"
+   },
+   {
+    "etape": "planning",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p3_planning_sans_equipe.png"
+   },
+   {
+    "etape": "fiche72",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p3_fiche72.png"
+   },
+   {
+    "etape": "fiche79",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p3_fiche79.png"
+   }
+  ],
+  "mesures": {
+   "planning_texte": "Planning\nSemaine du 21 décembre\nlun. 21 au sam. 26 · 6 équipes\nÉquipes\nLun.\n21\nMar.\n22\nMer.\n23\nJeu.\n24\nVen.\n25\nSam.\n26\nH\nÉquipe Hamza\n3 poseurs\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 2 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 3 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 4 sur 4\nRiad Fassi\nFès\n· Pose\n· 6,6 kWc\nDeux chantiers le même jour\nRiad Fassi\nFès\n· Raccordement\n· 6,6 kWc\nYoussef Bennani\nCasablanca\n· Pose\n· 6,96 kWc\nJour 1 sur 2\nYoussef Bennani\nCasablanca\n· Pose\n· 6,96 kWc\nJour 2 sur 2\nK\nÉquipe Karim\n3 poseurs\nAucun chantier\nAucun chantier\nAucun chantier\nHôtel Al Kasbah\nMarrakech\n· Pose\n· 37 kWc\nJour 3 sur 4\nHôtel Al Kasbah\nMarrakech\n· Pose\n· 37 kWc\nJour 4 sur 4\nAucun chantier\nY\nÉquipe Youssef\n2 poseurs\nCoopérative Agdal\nMeknès\n· Mise en service\n· 8 kWc\nAucun chantier\nOmar Chraibi\nRabat\n· Contrôle\n· 8,1 kWc\nAucun chantier\nAucun chantier\nAucun chantier\nH\nHamza Chef\nOmar Tazi\nCasablanca\n· Pose\nJour 1 sur 2\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nS\nSolo Poseur\nÉcole Al Manar\nKénitra\n· Contrôle\n· 23 kWc\nAucun chantier\nAucun chantier\nAucun chantier\nFerme Aït Lahcen\nBerrechid\n· Pose\n· 7 kWc\nJour 1 sur 2\nAucun chantier\nS\nSans équipe\nVilla Idrissi\nMohammedia\n· Pose\n· 5,8 kWc\nPlanifier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nPlein : planifié\nBordure orange et ⚠ : deux chantiers le même jour\nUN CONFLIT MERCREDI 23\nÉquipe Hamza : deux chantiers le même jour\nDécaler Riad Fassi au jeudi 24 décembre avec Youssef Technicien : premier créneau libre trouvé.\nRégler le conflit de mercredi\nÀ placer sans date de pose\nVilla El Amrani — Témara\n4,6 kWc\nAttend l'acompte\nSe place dès que l'acompte est en règle.\nBoulangerie Nour — Salé\n16 kWc\nAttend l'acompte\nSe place dès que l'acompte est en règle.\nCharge de la semaine\nÉquipe Hamza\n6\njours · 7 interventions\nMercredi 23 en double\nÉquipe Karim\n2\njours · 2 interventions\nÉquipe Youssef\n2\njours · 2 interventions\nHamza Chef\n1\njour · 1 intervention\nSolo Poseur\n2\njours · 2 interventions\nSans équipe\n1\njour · 1 intervention",
+   "planning_boutons": [
+    "Semaine précédente @128,108 44x44",
+    "Semaine suivante @180,108 44x44",
+    "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour 2 sur 4 @266,222 120x91",
+    "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour 3 sur 4 @397,222 120x91",
+    "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour 4 sur 4 @529,222 120x91",
+    "Riad Fassi Fès · Pose · 6,6 kWc @529,319 120x71",
+    "Riad Fassi Fès · Raccordement · 6,6 kWc @660,222 120x89",
+    "Youssef Bennani Casablanca · Pose · 6,96 kWc Jour 1 sur 2 @791,222 120x91",
+    "Youssef Bennani Casablanca · Pose · 6,96 kWc Jour 2 sur 2 @923,222 120x91",
+    "Hôtel Al Kasbah Marrakech · Pose · 37 kWc Jour 3 sur 4 @660,334 120x91",
+    "Hôtel Al Kasbah Marrakech · Pose · 37 kWc Jour 4 sur 4 @791,334 120x91",
+    "Coopérative Agdal Meknès · Mise en service · 8 kWc @266,446 120x89",
+    "Omar Chraibi Rabat · Contrôle · 8,1 kWc @529,446 120x71",
+    "Omar Tazi Casablanca · Pose Jour 1 sur 2 @266,558 120x73",
+    "École Al Manar Kénitra · Contrôle · 23 kWc @266,670 120x71",
+    "Ferme Aït Lahcen Berrechid · Pose · 7 kWc Jour 1 sur 2 @791,670 120x91",
+    "Villa Idrissi Mohammedia · Pose · 5,8 kWc @266,782 120x71",
+    "Planifier @266,853 85x44",
+    "Régler le conflit de mercredi @1106,232 296x44",
+    "Villa El Amrani — Témara @1117,379 272x21",
+    "Boulangerie Nour — Salé @1117,503 272x21"
+   ],
+   "planning_draggables": [],
+   "planning_main": 1,
+   "sans_equipe_visible": true,
+   "fiche72_boutons": [
+    "Toutes les applications @22,22 44x44",
+    "Tous 13 @350,88 81x44",
+    "En retard 2 @439,88 119x44",
+    "Prêts à poser 2 @750,88 142x44",
+    "Mes chantiers @900,88 114x44",
+    "Par étape @1245,91 101x38",
+    "Liste @1349,91 72x38",
+    "Boulangerie Nour Salé Industriel / Commercial · 16 kWc CHT-2 @119,207 171x159",
+    "Villa El Amrani Témara Résidentiel · 4,6 kWc CHT-202612-0011 @119,374 171x143",
+    "Omar Tazi Casablanca CHT-202612-0001 tout va bien : Pose pré @119,525 171x125",
+    "Ferme Aït Lahcen Berrechid Agricole (pompage) · 7 kWc CHT-20 @322,207 171x160",
+    "Riad Fassi Fès Résidentiel · 6,6 kWc CHT-202612-0013 à régle @526,207 171x177",
+    "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT-202612-00 @526,392 171x143",
+    "Youssef Bennani Casablanca Résidentiel · 6,96 kWc CHT-202612 @526,543 171x143",
+    "Usine Atlas Plast Mohammedia Industriel / Commercial · 120 k @729,207 171x159",
+    "Hôtel Al Kasbah Marrakech Industriel / Commercial · 37 kWc C @729,374 171x159",
+    "Omar Chraibi Rabat Résidentiel · 8,1 kWc CHT-202612-0008 tou @932,207 171x143",
+    "Coopérative Agdal Meknès Agricole (pompage) · 8 kWc CHT-2026 @932,358 171x143",
+    "École Al Manar Kénitra Industriel / Commercial · 23 kWc CHT- @1136,207 171x159",
+    "Villa Tazi Rabat Résidentiel · 6 kWc CHT-202612-0009 tout va @1136,374 171x143",
+    "Déplier la colonne Clôturé @1354,205 44x44",
+    "Retour aux chantiers @24,22 44x44",
+    "Ce que voit le client @1179,22 177x44",
+    "Autres actions : annuler ce chantier…, toutes les commandes  @1370,22 44x44",
+    "Écrire sur WhatsApp @1018,175 382x52",
+    "Photos 0 @550,314 77x34",
+    "Documents 0 @636,314 104x34",
+    "Plan de pose @747,314 99x34",
+    "Tout le détail @854,314 100x34",
+    "Noter @885,369 61x34",
+    "à facturer @1270,622 58x17",
+    "Appeler @1016,820 123x44",
+    "WhatsApp @1147,820 123x44",
+    "Itinéraire @1279,820 123x44",
+    "Ouvrir tout le détail @132,900 156x44"
+   ],
+   "fiche72_replanifier": 0,
+   "fiche79_boutons": [
+    "Toutes les applications @22,22 44x44",
+    "Aujourd'hui @22,98 64x64",
+    "Chantiers @22,168 64x64",
+    "Planning @22,238 64x64",
+    "Matériel @22,308 64x64",
+    "Parc posé @22,378 64x64",
+    "Plus @22,818 64x56",
+    "Tous 13 @350,88 81x44",
+    "En retard 2 @439,88 119x44",
+    "Matériel manquant 1 @566,88 176x44",
+    "Prêts à poser 2 @750,88 142x44",
+    "Mes chantiers @900,88 114x44",
+    "Par étape @1245,91 101x38",
+    "Liste @1349,91 72x38",
+    "Boulangerie Nour Salé Industriel / Commercial · 16 kWc CHT-2 @119,207 171x159",
+    "Villa El Amrani Témara Résidentiel · 4,6 kWc CHT-202612-0011 @119,374 171x143",
+    "Omar Tazi Casablanca CHT-202612-0001 tout va bien : Pose pré @119,525 171x125",
+    "Ferme Aït Lahcen Berrechid Agricole (pompage) · 7 kWc CHT-20 @322,207 171x160",
+    "Riad Fassi Fès Résidentiel · 6,6 kWc CHT-202612-0013 à régle @526,207 171x177",
+    "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT-202612-00 @526,392 171x143",
+    "Youssef Bennani Casablanca Résidentiel · 6,96 kWc CHT-202612 @526,543 171x143",
+    "Usine Atlas Plast Mohammedia Industriel / Commercial · 120 k @729,207 171x159",
+    "Hôtel Al Kasbah Marrakech Industriel / Commercial · 37 kWc C @729,374 171x159",
+    "Omar Chraibi Rabat Résidentiel · 8,1 kWc CHT-202612-0008 tou @932,207 171x143",
+    "Coopérative Agdal Meknès Agricole (pompage) · 8 kWc CHT-2026 @932,358 171x143",
+    "École Al Manar Kénitra Industriel / Commercial · 23 kWc CHT- @1136,207 171x159",
+    "Villa Tazi Rabat Résidentiel · 6 kWc CHT-202612-0009 tout va @1136,374 171x143",
+    "Déplier la colonne Clôturé @1354,205 44x44",
+    "Retour aux chantiers @24,22 44x44",
+    "Ce que voit le client @1179,22 177x44",
+    "Autres actions : annuler ce chantier…, toutes les commandes  @1370,22 44x44",
+    "Aujourd'hui @22,98 64x64",
+    "Chantiers @22,168 64x64",
+    "Planning @22,238 64x64",
+    "Matériel @22,308 64x64",
+    "Parc posé @22,378 64x64",
+    "Plus @22,818 64x56",
+    "Ouvrir la vente @1018,175 382x52",
+    "Matériel 5 / 5 @437,314 106x34",
+    "Photos 0 @550,314 77x34",
+    "Documents 0 @636,314 104x34",
+    "Plan de pose @747,314 99x34",
+    "Tout le détail @854,314 100x34",
+    "Noter @885,369 61x34",
+    "à facturer @1201,622 58x17",
+    "Appeler @1016,820 123x44",
+    "WhatsApp @1147,820 123x44",
+    "Itinéraire @1279,820 123x44",
+    "Ouvrir tout le détail @132,900 156x44"
+   ],
+   "options_avancer": "204 ",
+   "api79": "200 {\"id\":79,\"custom_data\":null,\"statut_display\":\"Signé\",\"raccordement_display\":null,\"type_installation_display\":\"Industriel / Commercial\",\"niveau_tension_display\":null,\"statut_ordre\":0,\"statut_canonique\":\"signe\",\"est_parc\":false,\"checklist_completion\":null,\"client_nom\":\"Boulangerie Nour\",\"technicien_nom\":\"demo_admin\",\"devis_reference\":\"DEV-L5-11\",\"lead_nom\":null,\"interventions\":[],\"nb_interventions\":0,\"regime_suggere\":{\"code\":\"accord_raccordement\",\"label\":\"Accord de raccordement\"},\"parc_garantie_etat\":null,\"calepinage\":null,\"dossier_8221_resume\":{\"source\":\"saisie_chantier\",\"statut\":\"non_concerne\",\"reference\":null,\"operateur\":null,\"date_depot\":null,\"date_decision\":null},\"divergence_devis\":{\"diverge\":false,\"lignes\":[]},\"pret_a_poser\":{\"ok\":false,\"nombre_ok\":2,\"total\":4,\"points\":[{\"cle\":\"acompte\",\"ok\":false,\"libelle\":\"Acompte reçu\",\"valeur\":null},{\"cle\":\"materiel\",\"ok\":true,\"libelle\":\"Matériel complet\",\"valeur\":\"5 / 5\"},{\"cle\":\"dossier_82_21\",\"ok\":true,\"libelle\":\"Dossier réseau (loi 82-21)\",\"valeur\":\"Non concerné.\"},{\"cle\":\"date_equipe\",\"ok\":false,\"libelle\":\"Date et équipe\",\"valeur\":null}]},\"prochaine_action\":{\"cle\":\"demander_acompte\",\"libelle\":\"Demander l'acompte\",\"detail\":null,\"geste\":",
+   "api_68": {
+    "status": 200,
+    "statut": "signe",
+    "client": "Omar Tazi",
+    "keys": "id,custom_data,statut_display,raccordement_display,type_installation_display,niveau_tension_display,statut_ordre,statut_canonique,est_parc,checklist_completion,client_nom,technicien_nom,devis_reference,lead_nom,interventions,nb_interventions,regime_suggere,parc_garantie_etat,calepinage,dossier_8221_resume,divergence_devis,pret_a_poser,prochaine_action,peut_modifier,peut_remplir,avertissements_cloture,retard,entete,frise,etape_rang,etape_total,equipe_pose,client_site,reference,site_adresse,site_ville,gps_lat,gps_lng,geofence_rayon_m,contact_site_nom,contact_site_telephone,acces_instructions,horaires_acces,puissance_installee_kwc,raccordement,type_installation,niveau_tension,niveau_tension_source,puissance_souscrite_kva,statut,labour_jours_estimes,labour_jours_reels,parc_actif,bom,regime_8221,raccordement_reseau,dossier_statut,dossier_reference,dossier_operateur,dossier_date_depot,dossier_date_approbation,art33_regularisation,annule,motif_annulation,date_signature,date_materiel_commande,date_pose_prevue,date_pose_fin_prevue,duree_pose_jours,date_pose_reelle,date_mise_en_service,date_reception,date_reception_definitive,date_cloture,series_non_relevees,garantie_installation_mois,garantie_installation_perimetre,garantie_etancheite_mois,garantie_etancheite_perimetre,cloture_verrouillee,mes_pv_notes,mes_production_test,mes_tension,notes,date_creation,date_modification,signature_client,signataire_nom,signe_le,signataire_fonction,signataire_societe,cosignataire_nom,cosignataire_foncti"
+   },
+   "argent_68": "200 {\"installation\":68,\"reference\":\"CHT-202612-0001\",\"vendu_ttc\":\"110400.00\",\"encaisse_ttc\":\"0.00\",\"reste_ttc\":\"110400.00\",\"prochaine_echeance\":{\"libelle\":\"Acompte\",\"montant_ttc\":\"96.00\",\"a_facturer\":true}}",
+   "api_69": {
+    "status": 200,
+    "statut": "planifie",
+    "client": "Youssef Bennani",
+    "keys": "id,custom_data,statut_display,raccordement_display,type_installation_display,niveau_tension_display,statut_ordre,statut_canonique,est_parc,checklist_completion,client_nom,technicien_nom,devis_reference,lead_nom,interventions,nb_interventions,regime_suggere,parc_garantie_etat,calepinage,dossier_8221_resume,divergence_devis,pret_a_poser,prochaine_action,peut_modifier,peut_remplir,avertissements_cloture,retard,entete,frise,etape_rang,etape_total,equipe_pose,client_site,reference,site_adresse,site_ville,gps_lat,gps_lng,geofence_rayon_m,contact_site_nom,contact_site_telephone,acces_instructions,horaires_acces,puissance_installee_kwc,raccordement,type_installation,niveau_tension,niveau_tension_source,puissance_souscrite_kva,statut,labour_jours_estimes,labour_jours_reels,parc_actif,bom,regime_8221,raccordement_reseau,dossier_statut,dossier_reference,dossier_operateur,dossier_date_depot,dossier_date_approbation,art33_regularisation,annule,motif_annulation,date_signature,date_materiel_commande,date_pose_prevue,date_pose_fin_prevue,duree_pose_jours,date_pose_reelle,date_mise_en_service,date_reception,date_reception_definitive,date_cloture,series_non_relevees,garantie_installation_mois,garantie_installation_perimetre,garantie_etancheite_mois,garantie_etancheite_perimetre,cloture_verrouillee,mes_pv_notes,mes_production_test,mes_tension,notes,date_creation,date_modification,signature_client,signataire_nom,signe_le,signataire_fonction,signataire_societe,cosignataire_nom,cosignataire_foncti"
+   },
+   "argent_69": "200 {\"installation\":69,\"reference\":\"CHT-202612-0002\",\"vendu_ttc\":\"62000.00\",\"encaisse_ttc\":\"18600.00\",\"reste_ttc\":\"43400.00\",\"prochaine_echeance\":{\"libelle\":\"Livraison du matériel\",\"montant_ttc\":\"37200.00\",\"a_facturer\":true}}",
+   "api_71": {
+    "status": 200,
+    "statut": "planifie",
+    "client": "Villa Idrissi",
+    "keys": "id,custom_data,statut_display,raccordement_display,type_installation_display,niveau_tension_display,statut_ordre,statut_canonique,est_parc,checklist_completion,client_nom,technicien_nom,devis_reference,lead_nom,interventions,nb_interventions,regime_suggere,parc_garantie_etat,calepinage,dossier_8221_resume,divergence_devis,pret_a_poser,prochaine_action,peut_modifier,peut_remplir,avertissements_cloture,retard,entete,frise,etape_rang,etape_total,equipe_pose,client_site,reference,site_adresse,site_ville,gps_lat,gps_lng,geofence_rayon_m,contact_site_nom,contact_site_telephone,acces_instructions,horaires_acces,puissance_installee_kwc,raccordement,type_installation,niveau_tension,niveau_tension_source,puissance_souscrite_kva,statut,labour_jours_estimes,labour_jours_reels,parc_actif,bom,regime_8221,raccordement_reseau,dossier_statut,dossier_reference,dossier_operateur,dossier_date_depot,dossier_date_approbation,art33_regularisation,annule,motif_annulation,date_signature,date_materiel_commande,date_pose_prevue,date_pose_fin_prevue,duree_pose_jours,date_pose_reelle,date_mise_en_service,date_reception,date_reception_definitive,date_cloture,series_non_relevees,garantie_installation_mois,garantie_installation_perimetre,garantie_etancheite_mois,garantie_etancheite_perimetre,cloture_verrouillee,mes_pv_notes,mes_production_test,mes_tension,notes,date_creation,date_modification,signature_client,signataire_nom,signe_le,signataire_fonction,signataire_societe,cosignataire_nom,cosignataire_foncti"
+   },
+   "argent_71": "200 {\"installation\":71,\"reference\":\"CHT-202612-0004\",\"vendu_ttc\":\"48000.00\",\"encaisse_ttc\":\"14400.00\",\"reste_ttc\":\"33600.00\",\"prochaine_echeance\":{\"libelle\":\"Livraison du matériel\",\"montant_ttc\":\"28800.00\",\"a_facturer\":true}}",
+   "api_73": {
+    "status": 200,
+    "statut": "en_cours",
+    "client": "Usine Atlas Plast",
+    "keys": "id,custom_data,statut_display,raccordement_display,type_installation_display,niveau_tension_display,statut_ordre,statut_canonique,est_parc,checklist_completion,client_nom,technicien_nom,devis_reference,lead_nom,interventions,nb_interventions,regime_suggere,parc_garantie_etat,calepinage,dossier_8221_resume,divergence_devis,pret_a_poser,prochaine_action,peut_modifier,peut_remplir,avertissements_cloture,retard,entete,frise,etape_rang,etape_total,equipe_pose,client_site,reference,site_adresse,site_ville,gps_lat,gps_lng,geofence_rayon_m,contact_site_nom,contact_site_telephone,acces_instructions,horaires_acces,puissance_installee_kwc,raccordement,type_installation,niveau_tension,niveau_tension_source,puissance_souscrite_kva,statut,labour_jours_estimes,labour_jours_reels,parc_actif,bom,regime_8221,raccordement_reseau,dossier_statut,dossier_reference,dossier_operateur,dossier_date_depot,dossier_date_approbation,art33_regularisation,annule,motif_annulation,date_signature,date_materiel_commande,date_pose_prevue,date_pose_fin_prevue,duree_pose_jours,date_pose_reelle,date_mise_en_service,date_reception,date_reception_definitive,date_cloture,series_non_relevees,garantie_installation_mois,garantie_installation_perimetre,garantie_etancheite_mois,garantie_etancheite_perimetre,cloture_verrouillee,mes_pv_notes,mes_production_test,mes_tension,notes,date_creation,date_modification,signature_client,signataire_nom,signe_le,signataire_fonction,signataire_societe,cosignataire_nom,cosignataire_foncti"
+   },
+   "argent_73": "200 {\"installation\":73,\"reference\":\"CHT-202612-0006\",\"vendu_ttc\":\"980000.00\",\"encaisse_ttc\":\"294000.00\",\"reste_ttc\":\"686000.00\",\"prochaine_echeance\":{\"libelle\":\"Livraison du matériel\",\"montant_ttc\":\"588000.00\",\"a_facturer\":true}}",
+   "api_74": {
+    "status": 200,
+    "statut": "installe",
+    "client": "Coopérative Agdal",
+    "keys": "id,custom_data,statut_display,raccordement_display,type_installation_display,niveau_tension_display,statut_ordre,statut_canonique,est_parc,checklist_completion,client_nom,technicien_nom,devis_reference,lead_nom,interventions,nb_interventions,regime_suggere,parc_garantie_etat,calepinage,dossier_8221_resume,divergence_devis,pret_a_poser,prochaine_action,peut_modifier,peut_remplir,avertissements_cloture,retard,entete,frise,etape_rang,etape_total,equipe_pose,client_site,reference,site_adresse,site_ville,gps_lat,gps_lng,geofence_rayon_m,contact_site_nom,contact_site_telephone,acces_instructions,horaires_acces,puissance_installee_kwc,raccordement,type_installation,niveau_tension,niveau_tension_source,puissance_souscrite_kva,statut,labour_jours_estimes,labour_jours_reels,parc_actif,bom,regime_8221,raccordement_reseau,dossier_statut,dossier_reference,dossier_operateur,dossier_date_depot,dossier_date_approbation,art33_regularisation,annule,motif_annulation,date_signature,date_materiel_commande,date_pose_prevue,date_pose_fin_prevue,duree_pose_jours,date_pose_reelle,date_mise_en_service,date_reception,date_reception_definitive,date_cloture,series_non_relevees,garantie_installation_mois,garantie_installation_perimetre,garantie_etancheite_mois,garantie_etancheite_perimetre,cloture_verrouillee,mes_pv_notes,mes_production_test,mes_tension,notes,date_creation,date_modification,signature_client,signataire_nom,signe_le,signataire_fonction,signataire_societe,cosignataire_nom,cosignataire_foncti"
+   },
+   "argent_74": "200 {\"installation\":74,\"reference\":\"CHT-202612-0007\",\"vendu_ttc\":\"150000.00\",\"encaisse_ttc\":\"45000.00\",\"reste_ttc\":\"105000.00\",\"prochaine_echeance\":{\"libelle\":\"Livraison du matériel\",\"montant_ttc\":\"90000.00\",\"a_facturer\":true}}",
+   "rep /api/django/reports/chantier/": "404 {\"detail\": \"Ressource introuvable.\", \"error\": {\"code\": \"not_found\", \"message\": \"Ressource introuvable.\", \"fields\": null, \"request_id\": \"4b3fb520b0b14e4fb33b8acf7d88d407\"}}",
+   "rep /api/django/installations/reports/chantier/": "404 {\"detail\": \"Ressource introuvable.\", \"error\": {\"code\": \"not_found\", \"message\": \"Ressource introuvable.\", \"fields\": null, \"request_id\": \"7d089029e3b64f678fa9b9c13b64c0d8\"}}",
+   "rep /api/django/reports/chantiers/": "404 {\"detail\": \"Ressource introuvable.\", \"error\": {\"code\": \"not_found\", \"message\": \"Ressource introuvable.\", \"fields\": null, \"request_id\": \"12bd53f739f14b1d95e31dbb75c84e5f\"}}"
+  }
+ },
+ "p3_phone.json": {
+  "requetes_en_echec": [],
+  "console": [],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "liste390",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p3_liste390.png"
+   },
+   {
+    "etape": "liste390",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p3_liste390_full.png"
+   },
+   {
+    "etape": "aujourdhui390",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p3_aujourdhui390.png"
+   },
+   {
+    "etape": "reception390",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p3_reception390_ajouter.png"
+   }
+  ],
+  "mesures": {
+   "liste_texte": "13 chantiers en cours\nTous\n13\nEn retard\n2\nMatériel manquant\n1\nPrêts à poser\n2\nMes chantiers\nPar étape\nListe\nChantiers dans :\nSigné · 3\nMatériel commandé · 1\nPlanifié · 3\nEn cours · 2\nInstallé · 2\nRéceptionné · 2\nSigné\n3\nAcompte, puis commande\nBoulangerie Nour\nSalé\nIndustriel / Commercial · 16 kWc\nCHT-202612-0012\ntout va bien :\nSigné\nMatériel 5 / 5\nVilla El Amrani\nTémara\nRésidentiel · 4,6 kWc\nCHT-202612-0011\ntout va bien :\nSigné\nMatériel 4 / 4\nOmar Tazi\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 21 déc.\nMatériel 10 / 10\nMatériel commandé\n1\nEn attente de livraison\nFerme Aït Lahcen\nBerrechid\nAgricole (pompage) · 7 kWc\nCHT-202612-0014\nà surveiller :\nMatériel en route, livraison 24 déc.\nLivraison jeu. 24\nPlanifié\n3\nRiad Fassi\nFès\nRésidentiel · 6,6 kWc\nCHT-202612-0013\nà régler :\n2 articles manquent pour la pose du 23 déc.\nManque 2\nH\nVilla Idrissi\nMohammedia\nRésidentiel · 5,8 kWc\nCHT-202612-0004\nà régler :\nEn retard de 1 jour\nMatériel 6 / 6\nYoussef Bennani\nCasablanca\nRésidentiel · 6,96 kWc\nCHT-202612-0002\ntout va bien :\nPose prévue le 25 déc.\nMatériel 6 / 6\nH\nEn cours\n2\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nHôtel Al Kasbah\nMarrakech\nIndustriel / Commercial · 37 kWc\nCHT-202612-0005\nà régler :\nEn retard de 3 jours\nMatériel 6 / 6\nK\nInstallé\n2\nOmar Chraibi\nRabat\nRésidentiel · 8,1 kWc\nCHT-202612-0008\ntout va bien :\nInstallé\nMatériel posé\nY\nCoopérative Agdal\nMeknès\nAgr",
+   "pressed": [
+    "Tous\n13 p=true s=null",
+    "En retard\n2 p=false s=null",
+    "Matériel manquant\n1 p=false s=null",
+    "Prêts à poser\n2 p=false s=null",
+    "Mes chantiers p=false s=null",
+    "Par étape p=true s=null",
+    "Liste p=false s=null"
+   ],
+   "legende_glisser": true,
+   "largeurs": {
+    "doc_sw": 390,
+    "doc_cw": 390,
+    "scrollers": [
+     {
+      "cls": "cte-board",
+      "sw": 1660,
+      "cw": 345
+     }
+    ]
+   },
+   "main": 1,
+   "recherche": [],
+   "auj_doc": [
+    390,
+    390
+   ],
+   "ajouter": {
+    "x": 277.171875,
+    "right": 358,
+    "w": 80.828125,
+    "vis": true
+   },
+   "rec_doc": [
+    390,
+    390
+   ]
+  }
+ }
+}
