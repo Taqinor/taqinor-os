@@ -1290,6 +1290,13 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     expect(adresses.at(-1)).not.toBe('?onglet=fiches') // un onglet de l'étape Toit
   })
 
+  it('calepinage neuf, outil pas encore hydraté : le refus tombe aussitôt, sans attendre l’outil (F1)', async () => {
+    monter('?onglet=fiches', { servi: null, hydratee: false })
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+    expect(adresses.at(-1)).not.toBe('?onglet=fiches')
+  })
+
   it('calepinage neuf : le rail refuse Panneaux, puis le toit tracé dans la session fait tomber le refus', async () => {
     let doc = { zones: [PAN_VIDE] }
     monter('?onglet=plan', { outil: () => doc })
@@ -1304,14 +1311,13 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
   })
 
-  it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage, avant l’hydratation', async () => {
+  it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage', async () => {
     const VIDE = { geometrie: { source: 'none', roof_layout: null } }
     const cas = [
       { ecran: { contexte: VIDE } },
       { ecran: { builderApi: {}, contexte: VIDE } },
       { ecran: { builderApi: { serializeLayout: () => ({}) }, contexte: null } },
       { calepinageId: null },
-      { hydratee: false },
     ]
     for (const options of cas) {
       const obs = observer()

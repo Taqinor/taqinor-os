@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/calepinage/calepinages/<int:pk>/apercu-resync/",
-  "pourquoi": "ACAL1320 (D-ACAL-73 = corriger_dire, fondateur, 26/11/2026) — AVANT « Resynchroniser le devis », l'atelier dit ce que la resynchronisation CHANGERA au devis lié, et, pour un devis ENVOYÉ, que le devis que le client a déjà reçu ne change pas : la mise à jour créera une version 2 qui porte la correction (lot 69, fondateur 21/12/2026) ; rien n'est écrit avant que le vendeur confirme. UN SEUL calcul : la resynchronisation réelle (`apps.ventes.services.sync_devis_from_layout`, le mode « réconcilier » du pipeline, mêmes désignations de l'étape Électrique que `sync-devis`) est jouée DANS un point de sauvegarde qui est annulé (`apps/ventes/domain/apercu_resynchro.py`) : devis, lignes, journal, note « corrigé après envoi », échéancier, clauses, liens de partage, affiche et annonce `layout_finalise` intacts après l'aperçu. Mêmes décisions d'entrée que `sync-devis` (`services/devis_resync_apercu.py`) : feu vert, document de la VARIANTE quand `?devis=<id>` désigne le devis d'une variante de ce calepinage, `?surfaces=<clés séparées par des virgules>` (absent = la sélection écrite au devis, sinon tout), refus de lecture seule (409) ; le refus de STATUT de ventes remonte tel quel (409 `{detail, revision_possible}` : un devis accepté, refusé ou expiré se révise, il n'est jamais modifié — la règle de modifiabilité n'est pas élargie). Le verdict électrique n'est PAS jugé par l'aperçu : il l'est à la confirmation, par `sync-devis` (422 et dérogation inchangés). `inchange` : la resynchronisation n'écrirait rien (« rien à changer ») — `ajouts`, `retraits` et `changements` vides, `totaux` égaux. `devis_id` : l'identifiant du devis lu par l'aperçu (lot 69 : après une confirmation restée sans réponse, l'écran relit l'aperçu ; si la version suivante existe déjà, c'est elle qu'il lit, et il en montre la référence et le lien) ; `null` sans le droit de lire les devis. `statut` : le statut du devis (`brouillon` | `envoye`) ; `version_creee` : `null`, ou, quand la mise à jour d'un devis envoyé créera une version suivante, `{version, remplace: {id, reference}, message}` (même forme que `version_creee` de la réponse de `sync-devis`, moins l'identifiant et la référence de la version créée, qui n'existent pas encore) ; sans le droit de lire les devis, `{version, message}` seulement. `ajouts` / `retraits` : `[{designation, variante, quantite, prix_unitaire, total_ht}]` — les lignes que la resynchronisation pose ou retire ; `changements` : `[{designation_avant, designation_apres, variante, quantite_avant, quantite_apres, prix_unitaire_avant, prix_unitaire_apres, total_ht_avant, total_ht_apres}]` (l'onduleur ou la batterie désignés à l'étape Électrique y paraissent avec leurs montants). `variante` : `''` (commune), `sans` ou `avec`. `totaux` : `{avant: {ht, ttc}, apres: {ht, ttc}}` — les totaux du devis (`Devis.total_ht` / `total_ttc`, vue NET de `ventes.domain.argent`) avant et après. Montants en chaînes décimales lues sur le devis, aucun calcul d'argent hors `apps/ventes`. `avertissements` : les phrases que la resynchronisation réelle imprimerait (mot pour mot). `panneaux`, `kwc`, `scenario`, `batterie` : ceux du compte rendu de la resynchronisation. D-ACAL-106 (« aucun devis ni aucun prix ») — pour un utilisateur SANS droit de lecture des devis (`apps.ventes.selectors_assistant.lit_les_devis`) : `reference` = null, chaque `prix_unitaire*` / `total_ht*` = null, `totaux` = null ; la désignation et la quantité restent (elles décrivent la pose). Mêmes droits que `sync-devis` (`PeutGererCalepinage`), 404 pour une autre société. Valeurs de l'exemple : des PLACEHOLDERS de forme.",
+  "pourquoi": "ACAL1320 (D-ACAL-73 = corriger_dire, fondateur, 26/11/2026) — AVANT « Resynchroniser le devis », l'atelier dit ce que la resynchronisation CHANGERA au devis lié, et, pour un devis ENVOYÉ, que le devis que le client a déjà reçu ne change pas : la mise à jour créera une version 2 qui porte la correction (lot 69, fondateur 21/12/2026) ; rien n'est écrit avant que le vendeur confirme. UN SEUL calcul : la resynchronisation réelle (`apps.ventes.services.sync_devis_from_layout`, le mode « réconcilier » du pipeline, mêmes désignations de l'étape Électrique que `sync-devis`) est jouée DANS un point de sauvegarde qui est annulé (`apps/ventes/domain/apercu_resynchro.py`) : devis, lignes, journal, note « corrigé après envoi », échéancier, clauses, liens de partage, affiche et annonce `layout_finalise` intacts après l'aperçu. Mêmes décisions d'entrée que `sync-devis` (`services/devis_resync_apercu.py`) : feu vert, document de la VARIANTE quand `?devis=<id>` désigne le devis d'une variante de ce calepinage, `?surfaces=<clés séparées par des virgules>` (absent = la sélection écrite au devis, sinon tout), refus de lecture seule (409) ; le refus de STATUT de ventes remonte tel quel (409 `{detail, revision_possible}` : un devis accepté, refusé ou expiré se révise, il n'est jamais modifié — la règle de modifiabilité n'est pas élargie). Le verdict électrique ne refuse pas l'aperçu : il est jugé à la confirmation, par `sync-devis` (422 et dérogation inchangés), et `refus_confirmation` le dit AVANT le clic : `null`, ou `{code: 'verdict_electrique_bloquant', detail, bloquants, derogation_possible}` (exemple `exemple_verdict_bloquant` ; la même garde que `sync-devis`, jouée à blanc : elle ne fait que lire le verdict, rien n'est écrit) ; la carte remplace alors le bouton de confirmation par la phrase du refus et le lien « Régler », sauf pour qui peut passer outre. `inchange` : la resynchronisation n'écrirait rien (« rien à changer ») — `ajouts`, `retraits` et `changements` vides, `totaux` égaux. `devis_id` : l'identifiant du devis lu par l'aperçu (lot 69 : après une confirmation restée sans réponse, l'écran relit l'aperçu ; si la version suivante existe déjà, c'est elle qu'il lit, et il en montre la référence et le lien) ; `null` sans le droit de lire les devis. `statut` : le statut du devis (`brouillon` | `envoye`) ; `version_creee` : `null`, ou, quand la mise à jour d'un devis envoyé créera une version suivante, `{version, remplace: {id, reference}, message}` (même forme que `version_creee` de la réponse de `sync-devis`, moins l'identifiant et la référence de la version créée, qui n'existent pas encore) ; sans le droit de lire les devis, `{version, message}` seulement. `ajouts` / `retraits` : `[{designation, variante, quantite, prix_unitaire, total_ht}]` — les lignes que la resynchronisation pose ou retire ; `changements` : `[{designation_avant, designation_apres, variante, quantite_avant, quantite_apres, prix_unitaire_avant, prix_unitaire_apres, total_ht_avant, total_ht_apres}]` (l'onduleur ou la batterie désignés à l'étape Électrique y paraissent avec leurs montants). `variante` : `''` (commune), `sans` ou `avec`. `totaux` : `{avant: {ht, ttc}, apres: {ht, ttc}}` — les totaux du devis (`Devis.total_ht` / `total_ttc`, vue NET de `ventes.domain.argent`) avant et après. Montants en chaînes décimales lues sur le devis, aucun calcul d'argent hors `apps/ventes`. `avertissements` : les phrases que la resynchronisation réelle imprimerait (mot pour mot). `panneaux`, `kwc`, `scenario`, `batterie` : ceux du compte rendu de la resynchronisation. D-ACAL-106 (« aucun devis ni aucun prix ») — pour un utilisateur SANS droit de lecture des devis (`apps.ventes.selectors_assistant.lit_les_devis`) : `reference` = null, chaque `prix_unitaire*` / `total_ht*` = null, `totaux` = null ; la désignation et la quantité restent (elles décrivent la pose). Mêmes droits que `sync-devis` (`PeutGererCalepinage`), 404 pour une autre société. Valeurs de l'exemple : des PLACEHOLDERS de forme.",
   "exemple": {
     "inchange": false,
     "statut": "envoye",
@@ -57,7 +57,8 @@
     "kwc": 1.42,
     "scenario": "reseau",
     "batterie": false,
-    "jeton": "0000000000000000000000000000000000000000000000000000000000000000"
+    "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
+    "refus_confirmation": null
   },
   "exemple_inchange": {
     "inchange": true,
@@ -83,7 +84,8 @@
     "kwc": 2.13,
     "scenario": "reseau",
     "batterie": false,
-    "jeton": "0000000000000000000000000000000000000000000000000000000000000000"
+    "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
+    "refus_confirmation": null
   },
   "exemple_sans_lecture_devis": {
     "inchange": false,
@@ -115,7 +117,74 @@
     "kwc": 1.42,
     "scenario": "reseau",
     "batterie": false,
-    "jeton": "0000000000000000000000000000000000000000000000000000000000000000"
+    "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
+    "refus_confirmation": null
+  },
+  "exemple_verdict_bloquant": {
+    "inchange": false,
+    "statut": "envoye",
+    "reference": "DEV-202611-0001",
+    "devis_id": 1,
+    "version_creee": {
+      "version": 2,
+      "remplace": {
+        "id": 1,
+        "reference": "DEV-202611-0001"
+      },
+      "message": "Ce devis a déjà été envoyé : la mise à jour créera la version 2, le devis envoyé DEV-202611-0001 ne change pas."
+    },
+    "ajouts": [],
+    "retraits": [],
+    "changements": [
+      {
+        "designation_avant": "Module 710 Wc",
+        "designation_apres": "Module 710 Wc",
+        "variante": "",
+        "quantite_avant": "3.00",
+        "quantite_apres": "2.00",
+        "prix_unitaire_avant": "1000.00",
+        "prix_unitaire_apres": "1000.00",
+        "total_ht_avant": "3000.00",
+        "total_ht_apres": "2000.00"
+      },
+      {
+        "designation_avant": "Onduleur réseau 8 kW",
+        "designation_apres": "Onduleur réseau 5 kW",
+        "variante": "",
+        "quantite_avant": "1.00",
+        "quantite_apres": "1.00",
+        "prix_unitaire_avant": "16000.00",
+        "prix_unitaire_apres": "12000.00",
+        "total_ht_avant": "16000.00",
+        "total_ht_apres": "12000.00"
+      }
+    ],
+    "totaux": {
+      "avant": {
+        "ht": "29916.67",
+        "ttc": "35900.00"
+      },
+      "apres": {
+        "ht": "24250.00",
+        "ttc": "29100.00"
+      }
+    },
+    "avertissements": [
+      "L’onduleur suit la désignation de l’étape Électrique : « Onduleur réseau 5 kW » remplace « Onduleur réseau 8 kW »."
+    ],
+    "panneaux": 2,
+    "kwc": 1.42,
+    "scenario": "reseau",
+    "batterie": false,
+    "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
+    "refus_confirmation": {
+      "code": "verdict_electrique_bloquant",
+      "detail": "Le verdict électrique est bloquant : le devis n'est pas resynchronisé.",
+      "bloquants": [
+        "La continuité de la terre n'est pas justifiée."
+      ],
+      "derogation_possible": true
+    }
   },
   "corps_confirmation_note": "Revue du 26/11 (D-ACAL-73, « le dire AVANT d'agir » quel que soit le bouton) — POST calepinages/<pk>/sync-devis/ accepte `apercu_confirme` (booléen, défaut faux) : SEUL le bouton de confirmation de la carte d'aperçu l'envoie. Sans lui, sur un devis ENVOYÉ, l'onduleur et la batterie désignés à l'étape Électrique ne sont PAS appliqués (une phrase dit d'utiliser « Resynchroniser le devis » pour voir le changement et le confirmer) ; avec lui, ils le sont comme sur un brouillon né sous la règle. Un brouillon ne dépend pas du drapeau. Les autres chemins de la resynchronisation (sync-layout et POST layout du devis, assistant, rattachement, taille appliquée) ne l'envoient jamais. L'aperçu montre ce que la resynchronisation CONFIRMÉE écrirait.",
   "corps_confirmation": {

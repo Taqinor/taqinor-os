@@ -10,6 +10,7 @@ import {
   etatSimulation, kwcDeLaConception, MOTIF_PRODUCTION_NULLE, partDAutreTaille, productionComptee, productionNulleAvecPanneaux,
 } from '../../../production/chiffresServis'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
+import { LEGENDE_REGLAGES } from '../../../production/nomsPertes'
 import DiagrammePertes from '../../../production/DiagrammePertes'
 import { MoisParMois } from '../../../production/GraphiqueMensuel'
 import { NoteValeursPubliees } from '../../../production/LigneValeursPubliees'
@@ -375,11 +376,14 @@ function lignesPertes(cascade) {
 }
 function ListePertes({ lignes }) {
   return (
-    <ul className="m-0 list-disc pl-5 text-sm" data-testid="cal-res-suppose-pertes">
-      {lignes.map(([nom, pct]) => (
-        // Une perte servie mais sous 0,05 % s'arrondirait à « 0,0 % » (faux : elle n'est pas nulle) ; un zéro servi reste « 0,0 % ».
-        <li key={nom}>{pct > 0 && pct < 0.05 ? `${nom} : moins de 0,1 %` : `${nom} : ${formatNumber(pct, { decimals: 1 })} %`}</li>))}
-    </ul>
+    <>
+      <ul className="m-0 list-disc pl-5 text-sm" data-testid="cal-res-suppose-pertes">
+        {lignes.map(([nom, pct]) => (
+          // Une perte servie mais sous 0,05 % s'arrondirait à « 0,0 % » (faux : elle n'est pas nulle) ; un zéro servi reste « 0,0 % ».
+          <li key={nom}>{pct > 0 && pct < 0.05 ? `${nom} : moins de 0,1 %` : `${nom} : ${formatNumber(pct, { decimals: 1 })} %`}</li>))}
+      </ul>
+      <p className="cal-res-sourdine m-0 text-xs" data-testid="cal-res-suppose-legende">{LEGENDE_REGLAGES}</p>
+    </>
   )
 }
 /** Expert : le bloc des pertes seul (les replis servis et le détail ont leurs propres blocs). */
