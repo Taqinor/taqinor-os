@@ -502,7 +502,7 @@ def ranger_etude_avant_envoi(devis):
     """ACAL2159 (D1) — un brouillon qui part sans étude électrique rangée (aucune ligne
     réenregistrée depuis que sa fiche est complète) la range AVANT la bascule, aux portails de
     l'enregistrement (dessinable seulement) : l'envoyé et son autre option décident leurs groupes
-    comme l'aperçu du brouillon.
+    comme l'aperçu du brouillon. Champ au sol seulement : un devis de toiture n'est pas touché.
 
     Jamais bloquant : l'envoi ne dépend pas de cette étape. Un point de sauvegarde isole une
     erreur de base (la transaction de l'envoi reste utilisable) ; l'erreur est journalisée et
@@ -518,8 +518,20 @@ def ranger_etude_avant_envoi(devis):
     sauvegarde = transaction.atomic() if getattr(devis, 'pk', None) else contextlib.nullcontext()
     try:
         with sauvegarde:
-            if es.conception_electrique_dessinable(devis):
-                es.build_electrical_design(devis)
+            # Portée : un champ au sol seulement (groupes lus des surfaces de pose). Un devis de
+            # toiture n'est pas touché : l'envoi ne fait pas apparaître une annexe et un schéma que
+            # l'aperçu du brouillon ne montrait pas.
+            entree, source, lie = es.construire_entree_et_source(devis)
+            if source.get('groupes') != es.GROUPES_SURFACES or es.fiches_manquantes_du_devis(devis):
+                return
+            # Portails de l'enregistrement, en UN calcul : fiches complètes, conformité sans bloquant.
+            design = es.build_electrical_design(devis, persister=False)
+            if (design.get('conformite') or {}).get('bloquants'):
+                return
+            devis.electrical_design = design
+            devis.electrical_design_hash = es.empreinte_entree(devis, entree, source if lie else None)
+            if getattr(devis, 'pk', None):
+                devis.save(update_fields=['electrical_design', 'electrical_design_hash'])
     except Exception:  # noqa: BLE001 — l'étude ne bloque jamais un envoi (D-ENF22-BLE001)
         logger.warning("Étude électrique non rangée avant l'envoi de %s",
                        getattr(devis, 'reference', '?'), exc_info=True)

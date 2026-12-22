@@ -488,6 +488,24 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         self.assertEqual(len(lignes), 1)
         self.assertIn('DEV-L-CHOIX-AVEC', lignes[0])
 
+    def test_toiture_sans_etude_rangee_rien_n_est_range_a_l_envoi(self):
+        """ACAL2159 (D1), portée — un brouillon de toiture sans étude rangée, pourtant dessinable :
+        l'envoi ne range rien (pas d'annexe ni de schéma que l'aperçu ne montrait pas). Un champ au
+        sol dont le compte diffère des lignes (repli « Toiture ») non plus."""
+        from apps.ventes import electrical_service as es
+        from apps.ventes.domain import envoi
+        from apps.ventes.tests.test_l_choix_avec_sld import _devis_deux_options_servables
+
+        toiture = _devis_deux_options_servables(n_panneaux=30)
+        toiture.statut, toiture.date_envoi = 'brouillon', None
+        self.assertTrue(es.conception_electrique_dessinable(toiture))
+        envoi.ranger_etude_avant_envoi(toiture)
+        self.assertEqual((toiture.electrical_design, toiture.electrical_design_hash), (None, None))
+        repli = self._au_sol_deux_options()
+        repli.roof_layout['poseSurfaces'][1]['engine'] = {'modules': 4}
+        envoi.ranger_etude_avant_envoi(repli)
+        self.assertEqual((repli.electrical_design, repli.electrical_design_hash), (None, None))
+
 
 class ZonesEtudeDuDevisTest(TestCase):
     def setUp(self):
