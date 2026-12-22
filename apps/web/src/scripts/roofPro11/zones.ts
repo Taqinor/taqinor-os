@@ -359,13 +359,15 @@ function poseDuPlanDeRendu(rp: NonNullable<AreaRecord['renderPlan']>): { panels:
  *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel. */
 export function poserModuleDeDepart(
   pans: AreaRecord[],
-  zonesDuDocument: readonly { geometry?: { moduleId?: unknown } }[] | null | undefined,
+  zonesDuDocument: readonly { id?: unknown; geometry?: { moduleId?: unknown; count?: unknown } }[] | null | undefined,
   depart: ModuleDocument | null,
 ): void {
   if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
-    // Lot 73 (e) — un document à UN module : le pan qui n'en porte pas (second pan vide) prend le sien, jamais le 720 W.
+    // Lot 73 (e) — un document à UN module : le pan VIDE qui n'en porte pas prend le sien, jamais le 720 W. Un pan déjà posé
+    // garde ce qui est enregistré : son kWc (peut-être déjà au devis) ne change pas à l'ouverture.
     const ids = new Set(pans.filter((p) => !p.existant && p.moduleId).map((p) => p.moduleId));
-    if (ids.size === 1) for (const p of pans) if (!p.existant && !p.moduleId) p.moduleId = [...ids][0];
+    const dejaPose = new Set((zonesDuDocument ?? []).filter((z) => Number(z?.geometry?.count) > 0).map((z) => z.id));
+    if (ids.size === 1) for (const p of pans) if (!p.existant && !p.moduleId && !p.geometrieEnregistree?.panels?.length && !dejaPose.has(p.id)) p.moduleId = [...ids][0];
     return;
   }
   if (!depart) return;

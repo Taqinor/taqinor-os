@@ -19,6 +19,7 @@ import {
   affectationDesPans,
   lireModulesDisponibles,
   moduleDeDepart,
+  moduleEffectifDuPan,
   type ModulesDisponibles,
 } from './moduleSelect';
 import { type Ctx } from './context';
@@ -514,6 +515,23 @@ describe('ACAL1732 — un choix de panneau s’écrit sur tous les pans', () => 
     };
     expect(relire([zoneDoc('z1', 'produit-1'), zoneDoc('z2')])).toEqual(['produit-1', 'produit-1']);
     expect(relire([zoneDoc('z1', 'produit-1'), zoneDoc('z2', 'produit-2'), zoneDoc('z3')])).toEqual(['produit-1', 'produit-2', undefined]);
+  });
+
+  // Lot 73 (e, suite) — un pan DÉJÀ posé garde son module enregistré : 12 panneaux de 720 W (module par défaut, jamais écrit
+  // au document) restent 8,64 kWc à l'ouverture, à côté d'un pan au 715 W ; le pan vide du même document prend, lui, le 715 W.
+  it('Lot 73 (e) — un pan posé au 720 W dans un document à module unique 715 W : il reste au 720 W, seul le pan vide hérite', () => {
+    const pose = (n: number, kwc: number, moduleId?: string) => ({ ...(moduleId ? { moduleId } : {}), count: n, kwc,
+      panels: Array.from({ length: n }, (_, k) => ({ cx: k, cy: 0 })) });
+    const zoneDoc = (id: string, geometry?: ReturnType<typeof pose>) => ({ id, label: id, vertices: rectRing(12, 8), obstacles: [], roofType: 'flat',
+      pitchDeg: 0, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, ...(geometry ? { geometry } : {}) });
+    const zones = [zoneDoc('z1', pose(4, 2.86, 'produit-715')), zoneDoc('z2', pose(12, 8.64)), zoneDoc('z3')];
+    const pans = hydrateFromDevis({ id: null, geometrie: { roof_layout: { version: 2, zones } } as never, cibleVendue: false }).zones as AreaRecord[];
+    poserModuleDeDepart(pans, zones, null);
+    expect(pans.map((p) => p.moduleId)).toEqual(['produit-715', undefined, 'produit-715']);
+    // Le module que tous les chiffres de ce pan lisent : le 720 W par défaut, donc 12 panneaux = 8,64 kWc, comme enregistré.
+    const effectif = moduleEffectifDuPan([{ id: 'produit-715', pmaxWc: 715 } as never], null, pans[1].moduleId);
+    expect(effectif).toEqual(MODULE_PAR_DEFAUT_ATELIER);
+    expect((12 * MODULE_PAR_DEFAUT_ATELIER.pmaxWc!) / 1000).toBeCloseTo(8.64, 6);
   });
 
   // Lot 73 (f) — deux pans posés, le pan 1 quitté sans pose enregistrée : le document l'émet depuis son plan de rendu
