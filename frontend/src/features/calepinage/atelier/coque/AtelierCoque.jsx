@@ -36,7 +36,8 @@ export default function AtelierCoque({
       libelleDevis={devisLie ? 'Resynchroniser le devis' : 'Générer le devis'}
       // R41-8 — le brouillon lié porte déjà la pose enregistrée (dit par le serveur) : le haut DIT l'état, sans inviter.
       devisAJour={lectureSeule ? null : devisAJourDuContexte(contexte)}
-      devisPossible={!lectureSeule && !devisFige}
+      // Lot 69 — un lead agricole : pas de « Générer le devis » en haut (refusé, 409) ; le devis agricole est le bouton de l'atelier.
+      devisPossible={!lectureSeule && !devisFige && !estAtelierPompage(contexte)}
       devisFige={devisFige}
       carte={<BuilderCarte {...proprietesBuilder} />}
       statut={<StatutCarte />}

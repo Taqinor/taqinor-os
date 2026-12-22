@@ -31,6 +31,9 @@
   "codes_reserves": {
     "schema_secours": "JAMAIS dans controles[] — réserve, aucun producteur planifié"
   },
+  "codes_du_pompage": {
+    "devis_agricole": "Lot 69 (agricole-atelier) — servi SEUL par controles_de_porte pour un calepinage de pompage (marché agricole), à la place de simulation_fraiche : jamais pour un autre calepinage, d'où hors de codes_produits et d'etape_du_code (l'écran le range par sa cible)"
+  },
   "etape_du_code": {
     "visite_validee": "toit",
     "approbation_a_jour": "toit",
@@ -150,6 +153,20 @@
       "cause": "Cheminée / souche dépasse du pan A",
       "geste": "Sélectionnez l'obstacle « Cheminée / souche » et ramenez-le dans le pan A",
       "cible": {"etape": "toit", "onglet": "pente", "champ": "obstacle-1"},
+      "seuil_source": null,
+      "points": []
+    }
+  },
+  "exemple_pompage": {
+    "pourquoi": "Lot 69 (agricole-atelier) — un pompage (marché agricole) ne se chiffre pas depuis l'atelier : « Générer le devis » y est refusé (409, le message de `apps/ventes/services.py::MESSAGE_LEAD_AGRICOLE`). `devis_agricole` est donc toujours `bloquant` : `pret` est faux, l'écran ne dit jamais « Prêt à envoyer » d'un devis que l'atelier ne peut pas produire. `cause` = ce message, servi tel quel.",
+    "controle": {
+      "code": "devis_agricole",
+      "libelle": "Devis du pompage",
+      "etat": "bloquant",
+      "valeur_texte": "Depuis l’écran devis agricole",
+      "cause": "Lead agricole : le pompage se chiffre depuis l'écran devis agricole.",
+      "geste": "Ouvrir le devis agricole",
+      "cible": {"etape": "documents", "onglet": "documents", "champ": ""},
       "seuil_source": null,
       "points": []
     }
