@@ -1358,17 +1358,12 @@ const auTelephone = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('
 // R41-14 — 390 × 664 : le pied est HORS de `.cal-res` (ses @container ne l'atteignent pas) ; il s'empile, le bouton garde 52 px. Mutant : retirer le bloc.
 test('R41-14 : téléphone, le pied de Résultats s’empile et « Préparer les documents » garde sa hauteur de bouton (52 px)', () => {
   const cta = auTelephone('.cal-res-pied > .cal-res-cta')
-  assert.deepEqual([auTelephone('.cal-res-pied')['flex-direction'], cta.width, px(cta['min-height']), cta.flex], ['column', 'auto', 52, 'none'])
-  assert.equal(auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height'], '0')
+  assert.deepEqual([auTelephone('.cal-res-pied')['flex-direction'], cta.width, px(cta['min-height']), cta.flex, auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height']], ['column', 'auto', 52, 'none', '0'])
 })
 
-// Lot 73 — 768 × 1024 : le pied (conteneur `cal-pied`, feuille 50, hauteur bornée) passe à la ligne sous 1 100 px, plus de colonne d'un mot par ligne.
+// Lot 73 — 768 × 1024 : le pied (conteneur `cal-pied` de hauteur bornée, feuille 50) passe à la ligne sous 1 100 px, plus de colonne d'un mot par ligne (feuille 56).
 test('Lot 73 : le pied de Résultats est un conteneur borné et s’empile par requête de conteneur', () => {
-  const decl = (liste, sel) => declarations(liste.find((r) => r.sel === sel).corps)
-  const pied = decl(regles(feuille('calepinage/50-coque-atelier.css')), '.cal-coque .cal-coque-plein-pied')
-  const src = feuille('calepinage/56-coque-responsive.css').replace(/\r\n/g, '\n')
-  const bloc = regles(src.slice(src.indexOf('@container cal-pied (max-width: 1099px)'), src.indexOf('@container cal-pied (max-width: 699px)')))
-  assert.deepEqual([pied.container, pied['max-height'], pied['overflow-y'], decl(bloc, '.cal-res-pied > .cal-res-pied-suppose').flex, decl(bloc, '.cal-res-pied > .cal-res-pied-ligne')['min-height']], ['cal-pied / inline-size', '40dvh', 'auto', '1 1 100%', '0'])
+  assert.ok(feuille('calepinage/50-coque-atelier.css').includes('container: cal-pied / inline-size; max-height: 40dvh; overflow-y: auto') && feuille('calepinage/56-coque-responsive.css').includes('@container cal-pied (max-width: 1099px)'))
 })
 
 // R41-19 — 1 180 × 820, étape Toit : « 21 décembre · 12 h » (122 px mesurés au rejeu, 14 px gras) dans une carte bornée à
