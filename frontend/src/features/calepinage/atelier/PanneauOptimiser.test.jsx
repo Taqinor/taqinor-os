@@ -176,8 +176,8 @@ describe('PanneauOptimiser (ACAL469)', () => {
   const champSeme = () => JSON.parse(readFileSync(join(dirname(dirname(fichierContrat('calepinage', 'x'))), 'exemples', 'champ_sol_sud.json'), 'utf8')).poseSurfaces[0]
   it.each([
     ['le champ de l’exemple semé part au moteur', () => champSeme(), null],
-    ['un champ sans module ni nom : refus qui dit quoi remplir et où', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', '« Module — grand côté (m) » et « Module — petit côté (m) »', 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ouvrez l’étape Toit, onglet Terrain'], false],
-    ['un champ sans module, en Expert : refus qui dit seulement d’ouvrir l’onglet', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', 'ouvrez l’étape Toit, onglet Terrain'], true],
+    ['un champ sans module ni nom : refus qui dit quoi remplir et où', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', '« Module — grand côté (m) » et « Module — petit côté (m) »', 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ouvrez l’étape Toit, onglet « Terrain »'], false],
+    ['un champ sans module, en Expert : refus qui dit seulement d’ouvrir l’onglet', () => ({ ...champSeme(), label: '', moduleLongM: undefined, moduleCourtM: undefined }), ['ce champ au sol', 'ouvrez l’étape Toit, onglet « Terrain »'], true],
   ])('Lot 67 — Appliquer pour ce mois : %s', async (_cas, surface, refus, expert = false) => {
     if (expert) window.localStorage.setItem('calepinage.mode_expert.anonyme', '1')
     const champ = surface()

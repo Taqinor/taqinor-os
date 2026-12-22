@@ -927,11 +927,11 @@ def _detail_ecart_surfaces(vendus, composees, dessine, compose, panneau):
     n_chiffres = sum(n for n, _w in composees)
     if n_poses != n_chiffres:
         return ("%d modules posés, %d chiffrés : le devis composé ne reprend pas le nombre de modules du "
-                "dessin%s. Le devis a été annulé : ajustez les dimensions du champ ou « Modules par table » "
-                "(étape Toit, onglet Terrain), puis relancez."
+                "dessin%s. Le devis a été annulé : ajustez « Largeur du terrain », « Profondeur du terrain » ou "
+                "« Modules par table » : onglet « Terrain » de l'étape Toit, en mode Expert, puis relancez."
                 % (n_poses, n_chiffres, ' (%s)' % panneau if panneau else ''))
     geste = ("Le devis a été annulé : changez la puissance du module de la surface de pose (« Module — "
-             "puissance (Wc) », étape Toit, onglet Terrain), puis relancez.")
+             "puissance (Wc) » : onglet « Terrain » de l'étape Toit, en mode Expert), puis relancez.")
     kwc_pose, kwc_chiffre = _chiffres_distincts(dessine, compose)
     if not all(w for _n, w in composees):
         return ("Le devis chiffrerait %s kWc au lieu de %s kWc posés, pour le même nombre de modules : une "
@@ -1014,8 +1014,8 @@ def _garde_module_substitue(devis, layout):
             # ACAL1440 — une surface de pose (champ au sol…) n'a aucun choix de module : elle reprend
             # celui du pan actif à l'enregistrement (ACAL918). Le texte dit donc quoi changer et où.
             detail = ("%s : la puissance saisie (%s W) ne correspond à aucun module du catalogue ; "
-                      "le devis chiffrerait « %s ». Corrigez « Module — puissance (Wc) » "
-                      "(étape Toit, onglet Terrain) avec la puissance d'un module du catalogue, puis relancez."
+                      "le devis chiffrerait « %s ». Corrigez « Module — puissance (Wc) » : onglet « Terrain » "
+                      "de l'étape Toit, en mode Expert, avec la puissance d'un module du catalogue, puis relancez."
                       % (fautif['libelle'], fr(fautif['module_wc'], 0),
                          panneau or '%s kWc' % fr(float(compose), 2)))
     else:

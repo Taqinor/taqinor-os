@@ -49,7 +49,7 @@
     "kwc_compose": 71.0
   },
   "exemple_409_module_substitue_surface": {
-    "detail": "Champ au sol 1 : la puissance saisie (720 W) ne correspond à aucun module du catalogue ; le devis chiffrerait « Panneau Canadien Solar 710W ». Corrigez « Module — puissance (Wc) » (étape Toit, onglet Terrain) avec la puissance d'un module du catalogue, puis relancez.",
+    "detail": "Champ au sol 1 : la puissance saisie (720 W) ne correspond à aucun module du catalogue ; le devis chiffrerait « Panneau Canadien Solar 710W ». Corrigez « Module — puissance (Wc) » : onglet « Terrain » de l'étape Toit, en mode Expert, avec la puissance d'un module du catalogue, puis relancez.",
     "code": "module_substitue",
     "champ": "poseSurfaces.0.moduleWc",
     "kwc_dessine": 36.0,

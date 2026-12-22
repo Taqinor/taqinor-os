@@ -1321,7 +1321,7 @@ describe('étape Panneaux — sur la carte', () => {
   it('ACAL1749 — la carte « Couvrir la facture » d’une cible sans panneau ne dit jamais « 0 panneaux · 0,00 kWc »', async () => {
     servir({ cible: { panneaux: 0, kwc: 0, module_wc: 710 } })
     monterConstructeur({ besoin: '', panneaux: '0 panneaux', kwc: '0,00 kWc', prod: '—', cover: '—' })
-    rendre({ builderApi: { serializeLayout: () => ({ zones: [], poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 96 }, moduleWc: 710 }] }) } })
+    rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { count: 0 } }], poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 96 }, moduleWc: 710 }] }) } })
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture).toBeInTheDocument())
     expect(facture).not.toHaveTextContent('0 panneaux')
