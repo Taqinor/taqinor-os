@@ -60,7 +60,7 @@ function EtatEnvoi() {
   )
 }
 
-export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee }) {
+export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
   const [note, setNote] = useState('')
   // fin-tel — le mot parti reste lu en écho (« Votre mot pour demain : … »).
   const [motGarde, setMotGarde] = useState(null)
@@ -84,7 +84,13 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // l'est pas, et le geste qui débloque.
   const [statutRefuse, setStatutRefuse] = useState(null)
   const [prepOuverte, setPrepOuverte] = useState(false)
-  const nonTermineServeur = !!retourLe && !termine
+  // NEUF-C (rejeu 4) — jour N sur M avec N < M : la pose reprend demain. Le
+  // retour au dépôt est noté, mais « Terminée » n'est PAS tenté (le serveur le
+  // refuse tant que le chantier n'est pas complet : 409) ; le dernier jour (ou
+  // un arrêt d'un seul jour) garde l'essai et son refus dit.
+  const jc = stop.jour_chantier
+  const jourIntermediaire = jc?.n > 0 && jc.n < jc.total
+  const nonTermineServeur = !jourIntermediaire && !!retourLe && !termine
     && interventionStatusRank(stop.statut) < interventionStatusRank('terminee')
   const enSuspens = statutRefuse != null || nonTermineServeur
   const fini = !enSuspens && (termine || !!retourLe)
@@ -118,7 +124,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       const r = await withOfflineFallback(() => installationsApi.retourDepot(stop.id), FIELD_OPS.RETOUR, { intervention: stop.id })
       setEnFile(!!r?.queued)
       setTermine(true)
-      lireIssue(await Promise.resolve(onTerminee?.(stop)).catch(() => null))
+      // Jour intermédiaire : `onTerminee(null)` relit la journée sans dériver de statut.
+      lireIssue(await Promise.resolve(onTerminee?.(jourIntermediaire ? null : stop)).catch(() => null))
     } catch (err) {
       verrou.current = false
       setRefus(`Retour au dépôt non enregistré : ${apiErrorMessage(err, 'réessayez')}.`)
@@ -228,6 +235,11 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
                 {prepOuverte ? 'Fermer la liste de préparation' : 'Ouvrir la liste de préparation'}
               </button>)}
             {prepOuverte && <PreparationPanel intervention={stop} versDemandeAchat={false} />}
+            {/* NEUF-C — le chemin pour compléter (photos, check-list, séries). */}
+            {onCompleter && stop.statut !== 'a_preparer' && (
+              <button type="button" className="ch-fin__secondaire" onClick={() => onCompleter(stop)}>
+                Compléter sur « Sur le toit »
+              </button>)}
           </section>)}
         {/* fix-tel S2 — écran plein : le statut non appliqué automatiquement
             (EZ6, no-op silencieux) reste dit ici, jamais en toast rouge. C8 : pas
@@ -261,6 +273,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
               : 'Enregistre votre retour au dépôt et le mot pour demain.'}
           </p>)}
+        {jourIntermediaire && (
+          <p className="ch-fin__aide">{`Jour ${jc.n} sur ${jc.total} : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.`}</p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
         {(fini || enSuspens) && (
           <button type="button" className="ch-fin__secondaire" onClick={envoyerCompteRendu}>
