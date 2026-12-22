@@ -374,3 +374,21 @@ describe('PanneauProduction — total des pertes partiel (lot 66)', () => {
     expect(screen.queryByTestId('lot66-pertes-partielles')).toBeNull()
   })
 })
+
+/* D-ACAL-316 — devis envoyé ou accepté sans donnée de chaleur : la note interne servie est affichée, absente sinon. */
+describe('PanneauProduction — note interne d’un devis déjà reçu par le client (ACAL2180)', () => {
+  const rendre = (note) => {
+    const { data } = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...data, ...note } })
+    render(<MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>)
+    return screen.findByTestId('cal236-total')
+  }
+
+  it('sans note : rien ; avec note : elle est dite et le total reste affiché', async () => {
+    await rendre({ note_interne: null })
+    expect(screen.queryByTestId('cal-note-interne')).toBeNull()
+    cleanup()
+    await rendre({ note_interne: 'Fiche sans donnée de chaleur.' })
+    expect(screen.getByTestId('cal-note-interne')).toHaveTextContent('Fiche sans donnée de chaleur.')
+  })
+})
