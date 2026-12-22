@@ -150,21 +150,31 @@ def remettre_document(self, request, pk=None):
     from .sorties import porte_conception_vendue
 
     porte_conception_vendue(calepinage)  # ACON42 — avant tout rendu
-    # Le RENDU d'abord : une pièce refusée par son GET l'est ici à
-    # l'identique (même statut, même corps), avant toute lecture d'empreinte.
-    octets, refus = rendre_document(self, request, code, langue)
-    if refus is not None:
-        return refus
+    langue_version = langue
     if langue is None and code == 'rapport_etude':
         # Rendu dans la langue du client : la version porte CETTE langue.
         from ..services.documents.libelles_document import resolution_langue
 
-        langue = resolution_langue(calepinage)['demandee']
-    empreinte = empreinte_courante(calepinage, code, langue)
+        langue_version = resolution_langue(calepinage)['demandee']
+    # L'empreinte AVANT le rendu : une donnée changée pendant le rendu laisse
+    # la version périmée (rendue à neuf à la lecture suivante), jamais un
+    # ancien PDF rangé sous l'empreinte neuve. Une lecture d'empreinte en
+    # échec attend le rendu : une pièce refusée par son GET l'est ici à
+    # l'identique (même statut, même corps).
+    echec = empreinte = None
+    try:
+        empreinte = empreinte_courante(calepinage, code, langue_version)
+    except Exception as erreur:  # relevée telle quelle après le rendu
+        echec = erreur
+    octets, refus = rendre_document(self, request, code, langue)
+    if refus is not None:
+        return refus
+    if echec is not None:
+        raise echec
     _action, extension, mime = REGISTRE_REMISE[code]
     try:
         version = enregistrer_version_document(
-            calepinage, code=code, octets=octets, langue=langue,
+            calepinage, code=code, octets=octets, langue=langue_version,
             user=getattr(request, 'user', None), empreinte=empreinte,
             extension=extension, mime=mime)
     except VersionDocumentRefuse as erreur:

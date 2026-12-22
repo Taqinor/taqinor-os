@@ -35,7 +35,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.calepinage import selectors
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.documents.versions_document import (
-    enregistrer_version_document, versions_du_document,
+    empreinte_courante, enregistrer_version_document, versions_du_document,
 )
 from apps.calepinage.services.layout import enregistrer_layout
 from apps.calepinage.views.remise_document import REGISTRE_REMISE
@@ -223,6 +223,30 @@ class RemiseDocumentTest(TestCase):
                                      {'langue': 'fr'})
         moteur.assert_called_once()
         self.assertEqual(relecture.content, b'%PDF-rendu-a-neuf')
+
+    def test_une_donnee_changee_pendant_le_rendu_laisse_la_version_perimee(self):
+        """L'ancien PDF n'est jamais rangé sous l'empreinte neuve : la version
+        porte celle d'avant le rendu et la lecture suivante rend à neuf."""
+        def rendre_puis_modifier(*_args, **_kwargs):
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(
+                titre='Changé pendant le rendu')
+            return b'%PDF-avant-le-changement'
+
+        moteur = 'apps.calepinage.services.rapport.rendre_rapport'
+        with patch_materiel():
+            avant = empreinte_courante(
+                Calepinage.objects.get(pk=self.calepinage.pk),
+                'rapport_etude', 'fr')
+        with mock.patch(moteur, side_effect=rendre_puis_modifier):
+            remise = self._remettre(code='rapport_etude')
+        self.assertEqual(remise.status_code, 201,
+                         getattr(remise, 'data', None))
+        self.assertEqual(remise.data['empreinte'], avant)
+        with mock.patch(moteur, return_value=b'%PDF-rendu-a-neuf'), \
+                patch_materiel():
+            lecture = self.api.get(self._url('rapport-etude.pdf/'),
+                                   {'langue': 'fr'})
+        self.assertEqual(lecture.content, b'%PDF-rendu-a-neuf')
 
     def test_regenerer_rend_a_neuf_pour_qui_peut_remettre(self):
         """``?regenerer=1`` ignore la version remise, encore à jour ; il est

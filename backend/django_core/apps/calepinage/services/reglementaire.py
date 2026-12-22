@@ -914,6 +914,13 @@ def construire_pack_dossier(dossier, *, created_by=None, rendus=None,
     # seulement quand l'EMPREINTE DES ENTRÉES change (gabarit compris).
     from .pack_technique import deposer_et_fusionner
 
+    if empreinte is None:
+        # AVANT le rendu : une donnée changée pendant le rendu laisse le
+        # dossier périmé, jamais un ancien PDF sous l'empreinte neuve.
+        from .empreinte_livrable import empreinte_des_entrees
+
+        empreinte = empreinte_des_entrees(calepinage, 'fr', dossier=dossier)
+
     signales = []
     if pieces_dossier is None:
         pieces_dossier = _pieces_du_dossier(dossier, company=company,
@@ -927,10 +934,6 @@ def construire_pack_dossier(dossier, *, created_by=None, rendus=None,
         raise DossierRefuse(
             "Dossier réglementaire refusé : aucune pièce à fusionner.",
             piece='pieces')
-    if empreinte is None:
-        from .empreinte_livrable import empreinte_des_entrees
-
-        empreinte = empreinte_des_entrees(calepinage, 'fr', dossier=dossier)
 
     depot = deposer_et_fusionner(
         calepinage, pieces=[(code, libelle, octets, None)
