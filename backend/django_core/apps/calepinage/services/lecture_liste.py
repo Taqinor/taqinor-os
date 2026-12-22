@@ -34,7 +34,7 @@ annuelle déjà enregistrée, effectifs par statut.
 from __future__ import annotations
 
 from django.db.models import Count
-from django.db.models.fields.json import KeyTextTransform
+from django.db.models.fields.json import KeyTextTransform, KeyTransform
 
 from .approbation import annoter_statut_derive
 from .comparaison import CLE_EMPREINTE_POSE, pose_simulee_perimee
@@ -56,6 +56,7 @@ _ATTR_KWC_PRODUCTION = '_liste_kwc_production_texte'
 _ATTR_EMPREINTE_POSE = '_liste_empreinte_pose_simulee'
 _ATTR_HASH_SIMULATION = '_liste_hash_simulation'
 _ATTR_PRODUCTION = '_liste_production_servie'
+_ATTR_RESULTAT_JUGE = '_liste_resultat_du_jugement'
 
 #: ``production_nature`` : ce que ``production_kwh_an`` est.
 NATURE_SIMULATION = 'simulation'
@@ -139,9 +140,44 @@ def _simulation_a_jour(calepinage):
     from .electrique import TemperaturesInvalides, empreinte_simulation_du_jour
 
     try:
-        return empreinte_simulation_du_jour(calepinage) == rangee
+        return empreinte_simulation_du_jour(_porteur_du_jugement(calepinage)) == rangee
     except TemperaturesInvalides:
         return False
+
+
+def cles_lues_par_le_jugement():
+    """Lot 73 (E2) — les SEULES clés de ``resultat`` que :func:`_simulation_a_jour` lit
+    (``electrique.empreinte_simulation_du_jour`` et ses appelés, sur l'instance) :
+
+    * ``entree_electrique`` (``electrique.entree_stockee`` : l'entrée, la désignation, les
+      options ; ``variantes.onduleur_designe_a_la_main``, ``devis._batterie_designee``) ;
+    * ``onduleur_repris`` (``variantes.onduleur_repris_valide``, par
+      ``equipements.designation_retenue`` et ``devis._onduleur_designe``) ;
+    * ``raccordement_saisie`` (``raccordement.saisie_du_calepinage``, partie « raccordement »).
+
+    Le reste (série horaire, production, pertes…) n'entre pas dans l'empreinte du jour ; la pose
+    câblée (``pose_pour_moteur.cablage_de_la_pose``) relit sa propre ligne en base."""
+    from .electrique import CLE_ENTREE
+    from .raccordement import CLE_SAISIE
+    from .variantes import CLE_ONDULEUR_REPRIS
+
+    return (CLE_ENTREE, CLE_ONDULEUR_REPRIS, CLE_SAISIE)
+
+
+def _porteur_du_jugement(calepinage):
+    """La ligne que le jugement lit : préchargée (:func:`precharger_la_page`), une COPIE dont le
+    ``resultat`` ne porte que :func:`cles_lues_par_le_jugement` (la ligne rangée dans la mémoire de
+    la page garde son ``resultat`` différé : aucun autre lecteur ne voit ce résultat partiel) ;
+    sinon la ligne elle-même (lecture d'avant, ``resultat`` entier chargé à la demande)."""
+    import copy
+
+    leger = getattr(calepinage, _ATTR_RESULTAT_JUGE, None)
+    differes = getattr(calepinage, 'get_deferred_fields', None)
+    if not isinstance(leger, dict) or differes is None or 'resultat' not in differes():
+        return calepinage
+    porteur = copy.copy(calepinage)
+    porteur.resultat = leger
+    return porteur
 
 
 def _a_juger_a_jour(calepinage):
@@ -153,8 +189,9 @@ def _a_juger_a_jour(calepinage):
 def precharger_la_page(lignes, company):
     """Lot 73 (E1) — sous ``selectors.page_de_liste`` (ouvert par la liste), ce que le jugement
     « simulation à jour » de chaque ligne relirait sinon UNE fois PAR LIGNE : la société (même
-    instance), le ``resultat`` (différé par la liste, ACAL122) des seules lignes à juger, lu en
-    UNE requête bornée société, et les lignes rangées dans la mémoire de la page pour que leurs
+    instance), des seules lignes à juger les clés du ``resultat`` que le jugement lit (lot 73 :
+    :func:`cles_lues_par_le_jugement`, extraites EN SQL — jamais la série horaire) en UNE requête
+    bornée société, et les lignes rangées dans la mémoire de la page pour que leurs
     leads et leurs pièces météo soient lus en une requête groupée chacun. Les valeurs servies
     sont celles d'avant : seule la source des lectures change."""
     from .. import selectors
@@ -168,10 +205,14 @@ def precharger_la_page(lignes, company):
         ligne.company = company
     a_juger = {ligne.pk: ligne for ligne in lignes
                if _a_juger_a_jour(ligne) and 'resultat' in ligne.get_deferred_fields()}
-    if a_juger:
-        for pk, resultat in Calepinage.objects.filter(company=company, pk__in=list(a_juger)).values_list(
-                'pk', 'resultat'):
-            a_juger[pk].resultat = resultat
+    if a_juger:  # Lot 73 (E2) — les seules clés lues par le jugement, extraites EN SQL
+        cles = cles_lues_par_le_jugement()
+        noms = {'_liste_cle_%d' % rang: cle for rang, cle in enumerate(cles)}
+        for rangee in (Calepinage.objects.filter(company=company, pk__in=list(a_juger))
+                       .annotate(**{nom: KeyTransform(cle, 'resultat') for nom, cle in noms.items()})
+                       .values('pk', *noms)):
+            setattr(a_juger[rangee['pk']], _ATTR_RESULTAT_JUGE,
+                    {cle: rangee[nom] for nom, cle in noms.items() if rangee[nom] is not None})
     memoire = selectors._memoire()
     if memoire is not None:
         for ligne in lignes:

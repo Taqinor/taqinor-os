@@ -533,6 +533,27 @@ def _lignes_chargees(capture):
                if '"calepinage_calepinage"."resultat"' in requete['sql'].split(' FROM ')[0])
 
 
+#: Lot 73 (E2) — la colonne ``resultat`` ENTIÈRE dans le SELECT (pas une clé extraite par
+#: ``->`` / ``->>`` / ``#>`` : celles-là ne transfèrent que la clé).
+_RESULTAT_ENTIER = re.compile(r'"calepinage_calepinage"\."resultat"(?!\s*(?:->|#>))')
+
+
+def _resultat_entier_charge(capture):
+    """Les requêtes capturées qui transfèrent (et font décoder) le ``resultat`` ENTIER d'un calepinage."""
+    return sum(1 for requete in capture.captured_queries
+               if _RESULTAT_ENTIER.search(requete['sql'].split(' FROM ')[0]))
+
+
+def _lire_liste(test):
+    """``(lignes servies, capture)`` d'un ``GET`` de la liste des calepinages."""
+    with CaptureQueriesContext(connection) as capture:
+        reponse = test.api.get(LISTE)
+    test.assertEqual(reponse.status_code, 200, getattr(reponse, 'data', None))
+    donnees = reponse.data
+    lignes = donnees['results'] if isinstance(donnees, dict) and 'results' in donnees else donnees
+    return sorted((dict(ligne) for ligne in lignes), key=lambda ligne: ligne['id']), capture
+
+
 def _valeurs(calepinage):
     return {champ.attname: getattr(calepinage, champ.attname) for champ in Calepinage._meta.concrete_fields}
 
@@ -630,6 +651,51 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             sans, capture_sans = lire()
         self.assertEqual(sorted(sans, key=lambda x: x['id']), sorted(lignes_16, key=lambda x: x['id']))
         self.assertGreater(len(capture_sans.captured_queries), len(capture_16.captured_queries))
+
+    def test_a3_le_jugement_ne_lit_que_les_cles_du_resultat_qu_il_juge(self):
+        """Lot 73 (E2) — le jugement « simulation à jour » de la liste ne transfère plus le
+        ``resultat`` ENTIER (série horaire) des lignes jugées : seules les clés qu'il lit
+        (``lecture_liste.cles_lues_par_le_jugement``) sont extraites en SQL. Le verdict de chaque
+        ligne est STRICTEMENT celui de la lecture d'avant (``resultat`` entier, sans préchargement)
+        sur une ligne à jour, puis périmée par le matériel, puis par les réglages."""
+        import contextlib
+        import copy
+
+        from apps.calepinage.services import lecture_liste
+
+        from .acal_livrables_helpers import MATERIEL, _reglages_du_cas
+
+        calepinages = semer_file_simulee(self, self._devis)
+        frais = sorted(c.pk for c, cas in zip(calepinages, CAS_FILE_SIMULEE) if cas == 'frais')
+        _lire_liste(self)  # à blanc : caches de processus
+        materiel = copy.deepcopy(MATERIEL)
+        materiel['designations'] = {**materiel['designations'], 'module': 'Module changé (témoin lot 73)'}
+
+        def reglages_changes(calepinage):
+            reglages = _reglages_du_cas(calepinage)
+            reglages['simulation'] = {**reglages['simulation'],
+                                      'temoin_lot73': {'valeur': 1, 'source': 'essai', 'reference': ''}}
+            return reglages
+
+        cas = {
+            'a_jour': ((), lecture_liste.NATURE_SIMULATION),
+            'materiel': ((mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                                     return_value=materiel),), lecture_liste.NATURE_SIMULATION_PERIMEE),
+            'reglages': ((mock.patch('apps.calepinage.services.electrique.parametres_societe',
+                                     side_effect=reglages_changes),), lecture_liste.NATURE_SIMULATION_PERIMEE),
+        }
+        for nom, (seams, nature) in cas.items():
+            with contextlib.ExitStack() as pile:
+                for seam in seams:
+                    pile.enter_context(seam)
+                nouvelles, capture = _lire_liste(self)
+                with mock.patch.object(lecture_liste, 'precharger_la_page'):  # la lecture d'avant
+                    anciennes, capture_ancienne = _lire_liste(self)
+            self.assertEqual(nouvelles, anciennes, nom)
+            servies = {ligne['id']: ligne for ligne in nouvelles}
+            self.assertEqual({servies[pk]['production_nature'] for pk in frais}, {nature}, nom)
+            self.assertEqual(_resultat_entier_charge(capture), 0, nom)
+            self.assertGreater(_resultat_entier_charge(capture_ancienne), 0, nom)  # témoin : l'entier, à la ligne
 
     def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
         from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi
