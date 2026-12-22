@@ -131,9 +131,10 @@ const config = {
   },
   // L5 coque-cadre — `plein: 'bureau'` : les cinq vues du rail remplissent la fenêtre
   // sur bureau (rail + en-tête du module, sans le cadre de l'ERP) ; téléphone inchangé.
+  // Rejeu 3 NEUF-3 — Demandes d'achat aussi : sans cela, barre de l'ERP ET rail empilés.
   routes: [
     { path: '/chantiers', component: InstallationsPage, plein: 'bureau' },
-    { path: '/chantiers/demandes-achat', component: DemandesAchatList },
+    { path: '/chantiers/demandes-achat', component: DemandesAchatList, plein: 'bureau' },
     { path: '/chantiers/approvisionnement', component: ApprovisionnementPage, roles: ['responsable', 'admin'] },
     { path: '/chantiers/import', component: SuiviImport, roles: ['responsable', 'admin'] },
     { path: '/interventions', component: InterventionsPage, roles: ['normal', 'responsable', 'admin'], perm: 'installation_voir', permRepliPalier: true },

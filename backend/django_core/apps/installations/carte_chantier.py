@@ -294,7 +294,7 @@ def cartes_de_la_page(chantiers):
     de chantiers (instances), en nombre constant de requêtes."""
     from apps.ventes.selectors import acomptes_payes_par_devis
     from core.dates import aujourd_hui_local
-    from .date_de_pose import date_retenue, equipe_de_pose, poses_retenues
+    from .date_de_pose import date_retenue, equipe_de_pose, poses_par_chantier, poses_retenues
     from .retard_chantier import retard_du_chantier
     from .selectors_lot import statuts_avant_pose
     chantiers = list(chantiers)
@@ -302,7 +302,8 @@ def cartes_de_la_page(chantiers):
     aujourd_hui = aujourd_hui_local()
     # Rejeu R2/R5 — la pose retenue (une requête) donne la date ET l'équipe,
     # comme « Date et équipe » de la fiche ; l'acompte est lu en lot.
-    poses = poses_retenues(chantiers, aujourd_hui)
+    par = poses_par_chantier(chantiers)  # N3 : le retard lit les mêmes poses
+    poses = poses_retenues(chantiers, aujourd_hui, par)
     devis = [c.devis for c in chantiers if c.devis_id and c.devis.company_id == c.company_id]
     acomptes = acomptes_payes_par_devis(devis) if devis else {}
     avant_pose = set(statuts_avant_pose())
@@ -326,5 +327,5 @@ def cartes_de_la_page(chantiers):
         carte['date_pose'] = pose.isoformat() if pose else None
         carte['etat_carte'], carte['action'] = etat_et_action(
             chantier, carte['materiel_resume'],
-            retard_du_chantier(chantier, aujourd_hui), livraison, pose, manques)
+            retard_du_chantier(chantier, aujourd_hui, par[chantier.pk]), livraison, pose, manques)
     return cartes

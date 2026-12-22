@@ -30,7 +30,7 @@ from django.utils import timezone
 from core.dates import aujourd_hui_local
 
 from .carte_chantier import initiale_equipe, resumes_materiel
-from .date_de_pose import FENETRE_JOURS
+from .date_de_pose import FENETRE_JOURS, poses_par_chantier
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
@@ -123,13 +123,14 @@ def synthese(queryset, user, company, aujourd_hui=None):
     en_cours = sum(n for cle, n in compte.items() if cle != cloture)
 
     retards = []
+    par = poses_par_chantier(actifs)  # N3 : la pose replanifiée, une requête
     for c in actifs:
-        r = retard_du_chantier(c, jour)
+        r = retard_du_chantier(c, jour, par[c.pk])
         if r['en_retard']:
             retards.append({
                 'installation_id': c.pk, 'reference': c.reference, 'client': _client(c),
                 'ville': c.site_ville or None, 'jours_retard': r['jours'],
-                'fin_prevue': (c.date_pose_fin_prevue or c.date_pose_prevue).isoformat(),
+                'fin_prevue': (jour - timedelta(days=r['jours'])).isoformat(),
                 'cause': None})
     retards.sort(key=lambda x: (-x['jours_retard'], x['installation_id']))
 

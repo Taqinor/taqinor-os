@@ -969,14 +969,21 @@ function usePeutPlanifier() {
 const messagePose = (date) => `Bonjour, la pose de votre installation solaire est planifiée le ${dateLongue(date)}. N’hésitez pas à nous répondre ici pour toute question.`
 
 // Deux comptes au même prénom (« Youssef », « Youssef ») : le prénom seul ne dit
-// pas lequel on choisit. Le nom de famille n'est pas servi par `assignable-users/` :
-// on ajoute le poste s'il les distingue, sinon l'identifiant du compte.
+// pas lequel on choisit. Rejeu 3 G — on les départage par le nom (prénom + nom),
+// puis le courriel, puis le poste ; JAMAIS l'identifiant de connexion (même règle
+// que nom_client.nom_personne). Nom et courriel ne servent que s'ils sont servis.
 function nomDistinct(u, comptes) {
   const prenom = u.first_name.trim()
   const memes = comptes.filter((x) => x.first_name.trim().toLowerCase() === prenom.toLowerCase())
   if (memes.length < 2) return prenom
-  const postes = memes.filter((x) => x.poste && x.poste === u.poste)
-  return u.poste && postes.length === 1 ? `${prenom} · ${u.poste}` : `${prenom} (${u.username})`
+  const propre = (cle) => {
+    const v = u[cle]?.trim()
+    return v && memes.filter((x) => x[cle]?.trim() === v).length === 1 ? v : null
+  }
+  const nom = propre('last_name')
+  if (nom) return `${prenom} ${nom}`
+  const autre = propre('email') ?? propre('poste')
+  return autre ? `${prenom} · ${autre}` : `${prenom} · homonyme ${memes.indexOf(u) + 1} sur ${memes.length}`
 }
 
 // `cible.replanifier` : le chantier a déjà une date (en cours, en retard, conflit) —

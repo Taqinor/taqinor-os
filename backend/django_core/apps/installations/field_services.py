@@ -315,9 +315,9 @@ def _sync_materiel(prep):
             produit = get_produit_scoped(company, b['produit_id'])
         # Rejeu V2 — une PRESTATION ne se charge pas et ne « manque » pas
         # (préparation, « Il me manque ») : même règle de nature que « À
-        # charger » (``materiel_chantiers._a_charger``) ; une ligne déjà
-        # matérialisée est retirée plus bas (absente de ``seen``).
-        if (b.get('nature') or _nature_ligne_bom(produit)) == 'service':
+        # charger » (``materiel_chantiers._a_charger``), lue AUSSI sur la catégorie
+        # du jour (rejeu 3 : nature « materiel » gelée avant le classement).
+        if 'service' in (b.get('nature'), _nature_ligne_bom(produit)):
             continue
         key = (produit.id if produit else None, b['designation'])
         seen.add(key)

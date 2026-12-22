@@ -308,6 +308,21 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(options).toEqual(['Garder le technicien actuel', 'Youssef · Chef d’équipe', 'Youssef · Technicien', 'Karim'])
   })
 
+  it('rejeu 3 G · deux Youssef : prénom + nom, puis courriel ; jamais l’identifiant de connexion', async () => {
+    crm.getAssignableUsers.mockResolvedValue({ data: [
+      { id: 8, username: 'demo_tech', first_name: 'Youssef', last_name: 'Alaoui', poste: 'Technicien' },
+      { id: 9, username: 'demo_tech2', first_name: 'Youssef', last_name: 'Technicien', poste: 'Technicien' },
+      { id: 10, username: 'demo_k', first_name: 'Karim', email: 'k@exemple.ma' },
+      { id: 11, username: 'demo_k2', first_name: 'Karim', email: 'k2@exemple.ma' },
+    ] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
+    await screen.findByRole('option', { name: 'Youssef Alaoui' })
+    const options = [...screen.getByLabelText('Technicien').querySelectorAll('option')].map((o) => o.textContent)
+    expect(options).toEqual(['Garder le technicien actuel', 'Youssef Alaoui', 'Youssef Technicien', 'Karim · k@exemple.ma', 'Karim · k2@exemple.ma'])
+    expect(options.join(' ')).not.toMatch(/demo_/)
+  })
+
   it('le technicien proposé est dit « à confirmer » et le client n’est pas prévenu seul', async () => {
     crm.getAssignableUsers.mockResolvedValue({ data: [{ id: 7, username: 'hamza.i', first_name: 'Hamza' }] })
     renderPage('responsable', droits)

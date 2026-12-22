@@ -146,6 +146,23 @@ class TestPreparation(TestCase):
         self.assertEqual([li['designation'] for li in r.data['materiel']], ['Panneau 550W'])
         self.assertEqual(r.data['nb_manques'], 0)
 
+    def test_prestation_classee_apres_le_gel_jamais_proposee(self):
+        """Rejeu 3 V2 — ROUGE sur 78e4f5c : nomenclature gelée quand le produit
+        était encore du matériel (``nature`` = « materiel »), puis le produit
+        passe dans une catégorie de type service ⇒ la nature gelée primait et
+        « Il me manque » proposait « Installation et mise en service »."""
+        from apps.stock.models import Categorie
+        pose = make_produit(self.company, 'Installation et mise en service', stock=0)
+        inst = make_chantier(self.company, self.user, [(self.panneau, 4), (pose, 1)])
+        self.assertIn('materiel', [b.get('nature') for b in inst.bom])
+        pose.categorie = Categorie.objects.create(
+            company=self.company, nom='Prestations', type_equipement='service')
+        pose.save(update_fields=['categorie'])
+        interv = make_intervention(inst, self.company, self.user)
+        r = self.api.get(f'/api/django/installations/interventions/{interv.id}/preparation/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual([li['designation'] for li in r.data['materiel']], ['Panneau 550W'])
+
     def test_completion_and_confirm_flow(self):
         prep = field_services.ensure_preparation(self.interv)
         # Au départ rien n'est chargé → 0 %.
