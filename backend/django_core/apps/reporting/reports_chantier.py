@@ -289,20 +289,23 @@ def chantiers_en_retard(company, user=None):
     prévue, à défaut date de pose prévue, passée ; statut avant Installé ; non
     annulé), lue par ``installations.selectors_lot.chantiers_en_retard_qs`` : le
     cockpit et la liste des chantiers comptent les mêmes. ``jours_retard`` =
-    jours depuis la fin prévue (comme la règle) ; « Pose prévue » = la date de
-    pose, à défaut la fin."""
-    from apps.installations.selectors_lot import chantiers_en_retard_qs
+    jours depuis la fin prévue (comme la règle) ; « Pose prévue » = LA date de
+    pose qui fait foi (rejeu 4 NEUF-A : la pose replanifiée, pas le champ
+    ``date_pose_prevue`` resté à l'ancienne date), lue EN LOT, à défaut la fin."""
+    from apps.installations.selectors_lot import (
+        chantiers_en_retard_qs, dates_de_pose_chantiers)
 
     aujourd_hui = aujourd_hui_local()
-    qs = borner_portee(chantiers_en_retard_qs(company, aujourd_hui),
-                       user, 'chantiers').select_related('client')
+    qs = list(borner_portee(chantiers_en_retard_qs(company, aujourd_hui),
+                            user, 'chantiers').select_related('client'))
+    poses = dates_de_pose_chantiers(qs, aujourd_hui)
 
     items = [
         {
             'installation_id': inst.id,
             'reference': inst.reference,
             'client': getattr(inst.client, 'nom', None),
-            'date_pose_prevue': str(inst.date_pose_prevue or inst.fin_prevue_retard),
+            'date_pose_prevue': str(poses.get(inst.pk) or inst.fin_prevue_retard),
             'jours_retard': (aujourd_hui - inst.fin_prevue_retard).days,
         }
         for inst in qs

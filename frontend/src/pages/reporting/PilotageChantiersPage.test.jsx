@@ -68,6 +68,9 @@ describe('PilotageChantiersPage (CHT27)', () => {
     // Chantier en retard listé, lien vers /chantiers?id=
     const link = screen.getByRole('link', { name: 'CH-7' })
     expect(link.getAttribute('href')).toBe('/chantiers?id=7')
+    // Rejeu 4 NEUF-A — la date de pose s'affiche en date courte, pas en ISO.
+    expect(screen.getByText('01/08/2026')).toBeInTheDocument()
+    expect(screen.queryByText('2026-08-01')).not.toBeInTheDocument()
     // Tranche à facturer listée
     expect(screen.getByText('Pose terminée')).toBeInTheDocument()
   })
