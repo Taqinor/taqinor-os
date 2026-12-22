@@ -386,7 +386,9 @@ class ConceptionDUneAutreTailleSurCettePose(BaseMateriel):
         self.assertIn('la conception du lead porte 3 panneaux, la pose en compte 408', ' | '.join(materiel['absents']))
         apercu = self.api.get(f'{url_detail(calepinage.pk)}apercu-devis/')
         self.assertEqual(apercu.status_code, 200, apercu.data)
-        self.assertNotIn('imposer celui de la conception', json.dumps(apercu.data, ensure_ascii=False, default=str))
+        texte = json.dumps(apercu.data, ensure_ascii=False, default=str)
+        self.assertIn('la pose compte 408 panneaux, la conception en prévoyait 3', texte)  # le CONSTAT est là
+        self.assertNotIn('imposer celui de la conception', texte)  # et le conseil de l'imposer, absent
 
     def test_comptes_egaux_rien_ne_change_memes_cles(self):
         _c, egal, _d, _doc = conception_du_calepinage(self._cette_pose(prevus=12, poses=12))
@@ -458,23 +460,6 @@ class OnduleurDUneAutreTailleEnLecturePure(SimpleTestCase):
                            return_value={'empreinte_pose': 'f' * 64}):
             self.assertIs(equipements._sans_onduleur_d_une_autre_taille(
                 SimpleNamespace(layout_hash='f' * 64), self.LU), self.LU)
-
-    def _options(self, poses, prevus):
-        from types import SimpleNamespace
-        from unittest import mock
-
-        from apps.calepinage.services import equipements
-
-        with mock.patch.object(equipements, '_panneaux_poses', return_value=poses), \
-                mock.patch.object(equipements, '_panneaux_de_la_conception', return_value=prevus), \
-                mock.patch.object(equipements, 'materiel_retenu', return_value=self.LU):
-            return equipements.options_de_la_conception({}, SimpleNamespace(), {})
-
-    def test_options_de_la_conception_comptes_egaux_imposes_sinon_rien(self):
-        self.assertEqual(self._options(12, 12), {'nombre_onduleurs': 1, 'longueur_forcee': 3})
-        for poses, prevus in ((408, 3), (0, 6), (None, 6), (12, None)):
-            with self.subTest(poses=poses, prevus=prevus):
-                self.assertEqual(self._options(poses, prevus), {})
 
     def _options(self, poses, prevus):
         from types import SimpleNamespace
