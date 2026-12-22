@@ -191,8 +191,9 @@ export function motifLisible(motif) {
  *  Le texte stocké et comparé côté serveur ne change pas. */
 export function referenceLisible(reference) {
   if (typeof reference !== 'string') return ''
-  return reference
+  return motifLisible(reference)
     .replace(/\s*\(D-(?:ACAL|CALX)[- ]?\d+\)/g, '')
+    .replace(/,\s*mesuré par (?:ACAL|CALX)\d+/g, '')
     .replace(/acceptée par le fondateur/gi, 'retenue')
-    .replace(/décision (?:du )?fondateur/gi, 'décision')
+    .replace(/(d)écision (?:du )?fondateur/gi, (tout, d) => `${d}écision`)
 }
