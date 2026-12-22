@@ -445,6 +445,10 @@ def journal_a_jour(journal, plan):
     if index is None:
         return None
     ligne = alerte_inclinaison(plan)
+    # Le journal rangé ne porte pas ``niveau`` (contrat ``devis_journal_auto`` : « niveau n'est pas rangé » ; il
+    # découle de ``interne``) : la ligne neuve est mise à la MÊME forme, sinon la comparaison exacte ci-dessous
+    # ne serait jamais égale et le journal serait réécrit à chaque relecture.
+    ligne = {cle: v for cle, v in ligne.items() if cle != 'niveau'} if ligne else ligne
     ancienne = {cle: v for cle, v in alertes[index].items() if cle not in ('niveau', 'interne')}
     neuves = alertes[:index] + ([dict(ancienne, **ligne)] if ligne else []) + alertes[index + 1:]
     return None if neuves == alertes else dict(journal, alertes=neuves)

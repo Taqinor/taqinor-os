@@ -264,7 +264,7 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
   })
   afterEach(() => { styles.splice(0).forEach((s) => s.remove()) })
 
-  it('ACAL1832 — le milieu (de 340 à 448 px selon la fenêtre) porte le graphique et ses 12 mois ; ses cartes défilent seules ; le détail suit, replié', async () => {
+  it('ACAL1832 — le milieu (de 260 à 448 px selon la fenêtre) porte le graphique et ses 12 mois ; ses cartes défilent seules ; le détail suit, replié', async () => {
     render(coqueSurRoute(CoqueAtelier, 'production'))
     await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 15_000 }) // l'écran d'étape arrive par import() paresseux
     const coque = screen.getByTestId('cal-coque')
@@ -273,9 +273,9 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
     const milieu = screen.getByTestId('cal-resultats-mois').closest('.cal-res-milieu')
     expect(milieu).not.toBeNull()
     // Lot 69 : 448 px (la maquette) quand la fenêtre le permet, jamais coupé quand elle est plus basse : la hauteur suit la
-    // fenêtre (`clamp` dans la feuille ; jsdom ne le calcule pas, on prouve ses deux bornes) entre un plancher qui garde l'axe des mois (340 px) et le plafond de la maquette (448 px).
+    // fenêtre (`clamp` dans la feuille ; jsdom ne le calcule pas, on prouve ses deux bornes) entre un plancher qui garde l'axe des mois (260 px : titre 38 + graphe 150 + noms des mois 20 + marges 52 ; un plancher de 340 repousserait le milieu sous le pied à 1440 × 900, où il reste 312 px) et le plafond de la maquette (448 px).
     const hauteur = getComputedStyle(milieu)
-    expect(hauteur.minHeight).toBe('340px')
+    expect(hauteur.minHeight).toBe('260px')
     expect(hauteur.maxHeight).toBe('448px')
     expect(milieu.querySelector('.cal-res-graphe')).not.toBeNull()
     expect(getComputedStyle(milieu.querySelector('.cal-res-graphe')).minHeight).toBe('150px')

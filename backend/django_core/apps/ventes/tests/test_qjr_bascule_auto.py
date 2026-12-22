@@ -530,7 +530,13 @@ class LeDevisAutoDitSesSuppositions(_BaseAuto):
         contrat = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples'
                               / 'devis_journal_auto.json').read_text(encoding='utf-8'))
         exemple = contrat['exemple']['etude_params']['journal_auto']['alertes']
-        self.assertEqual({frozenset(a) for a in rangees.values()}, {frozenset(a) for a in exemple})
+        # Le contrat porte aussi la forme de la ligne d'inclinaison du calepinage (orienté est ou ouest, sans
+        # champ de la fiche, `interne`) : produite ici par la fonction qui range, pas exclue de la comparaison.
+        from apps.ventes.domain.creation_auto import cles_rapides
+        from apps.ventes.domain.creation_auto_residentiel import alerte_inclinaison
+        calepinage = cles_rapides({'alertes': [alerte_inclinaison(
+            {'angle_deg': 25, 'source': 'calepinage', 'orientation_ecartee': 'est'})]})['journal_auto']['alertes']
+        self.assertEqual({frozenset(a) for a in [*rangees.values(), *calepinage]}, {frozenset(a) for a in exemple})
 
 
 class LeTunnelEstLeMemeCheminQueLEcran(_BaseAuto):

@@ -127,14 +127,11 @@
 /* Lot 69 — la zone qui défile (`.cal-coque-plein`, du bas de l'en-tête au haut du pied) devient le conteneur de hauteur du milieu :
    `100cqh` est SA hauteur utile, pied « Pertes supposées » présent ou non (le pied est son frère, hors du défilement). Plus de
    `100dvh - N` qui comptait à la main l'en-tête, le rail et le pied (et oubliait les 2 × 24 px de marge du cadre).
-   Seuil 640 px (feuille 56, `@media (min-width: 640px)` : l'hôte `.rp9-host.cal-coque` devient un cadre de 16 px de marge, hauteur
+   Seuil 640 px (la règle `container-type: size` est dans la feuille 56, sous le seuil de 640 px, les requêtes de largeur y étant réunies : l'hôte `.rp9-host.cal-coque` devient un cadre de 16 px de marge, hauteur
    imposée, dont `.cal-coque-plein` est la zone `flex: 1` qui défile seule) ; au-dessous, le téléphone (≤ 639 px) garde sa zone en flux
    libre et un confinement de taille l'effondrerait. Ce seuil couvre tout où `100cqh` sert : la requête ci-dessous (861 px de `.cal-res`)
    ne s'applique jamais en dessous de 640 px de fenêtre, et sans conteneur de taille `100cqh` retomberait sur la hauteur de la FENÊTRE
    (1280 × 800 : milieu à 448 px, axe des mois sous la ligne de flottaison). */
-@media (min-width: 640px) {
-  .cal-coque[data-expert='0'] .cal-coque-plein:has(> .cal-coque-ecran-hote > .cal-res) { container-type: size; }
-}
 /* 861 px : largeur de `.cal-res` (conteneur en ligne) à partir de laquelle les deux colonnes tiennent ; plus étroit, les cartes
    s'empilent (`@container (max-width: 860px)` plus bas) et l'écran défile. */
 @container (min-width: 861px) {
