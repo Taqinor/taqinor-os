@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.achats.selectors import bcf_du_chantier
 from apps.ventes.selectors import factures_de_la_vente, paiements_des_factures
 
+from .nom_client import nom_personne as _nom_personne
 from .prochaine_action import voit_montants_vente
 from .selectors import chantier_photos
 
@@ -22,11 +23,10 @@ MAX_VIGNETTES = 4  # ACHT1413 : au plus quatre vignettes par entrée photo
 
 
 def nom_personne(user):
-    """ACHT1430 — prénom et nom, à défaut l'adresse courriel ; JAMAIS
-    l'identifiant de connexion (``None`` sans rien d'autre)."""
-    if not user:
-        return None
-    return user.get_full_name().strip() or (user.email or '').strip() or None
+    """ACHT1430 — prénom et nom, à défaut un libellé neutre ; jamais
+    l'identifiant ni le courriel. Règle unique : ``nom_client.nom_personne``
+    (module léger, lisible par le journal d'activité sans cycle d'import)."""
+    return _nom_personne(user)
 
 
 _nom = nom_personne

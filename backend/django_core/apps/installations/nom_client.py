@@ -13,6 +13,18 @@ def nom_affiche_client(prenom, nom):
     return ' '.join(p.strip() for p in (prenom, nom) if p and p.strip())
 
 
+PERSONNE_SANS_NOM = "un membre de l'équipe"
+
+
+def nom_personne(user):
+    """ACHT1430 — une PERSONNE du module Chantiers : prénom et nom, à défaut
+    un libellé neutre décidé ici une fois. JAMAIS l'identifiant de connexion
+    ni l'adresse courriel. ``None`` sans utilisateur."""
+    if not user or getattr(user, 'pk', None) is None:
+        return None
+    return user.get_full_name().strip() or PERSONNE_SANS_NOM
+
+
 class ClientNomChantierMixin:
     """``client_nom`` d'un chantier : ``obj.client`` (ACHT1445)."""
 

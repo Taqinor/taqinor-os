@@ -189,7 +189,7 @@ def _prets_a_poser(avant, user):
             continue
         out.append({'installation_id': c.pk, 'reference': c.reference,
                     'client': _client(c), 'ville': c.site_ville or None,
-                    'resume': 'Matériel complet, acompte reçu, date fixée'})
+                    'resume': 'Matériel complet, acompte reçu, date et équipe fixées'})
     return out
 
 

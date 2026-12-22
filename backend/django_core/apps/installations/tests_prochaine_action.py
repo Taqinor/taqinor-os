@@ -76,6 +76,18 @@ def _acompte_paye(company, devis, client):
         date_paiement=facture.date_emission, mode='virement')
 
 
+def _pose_avec_technicien(company, inst, jour=datetime.date(2026, 12, 23)):
+    """Rejeu R2 — une intervention de pose datée, posée par un technicien
+    nommé : la date ET l'équipe de « Date et équipe »."""
+    from apps.installations.models import Intervention
+    tech = User.objects.create_user(
+        username=f'acht1001-poseur-{next(_seq)}', password='x', first_name='Karim',
+        last_name='Poseur', role_legacy='technicien', company=company)
+    return Intervention.objects.create(
+        company=company, installation=inst, type_intervention='pose',
+        date_prevue=jour, technicien=tech)
+
+
 COMPLEMENTS = ('entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose',
                'client_site')
 
@@ -113,6 +125,7 @@ class ProchaineActionTests(TestCase):
 
         jour = datetime.date(2026, 12, 23)
         pret = prepare(self.inst, self.devis, self.client_, True, jour)
+        _pose_avec_technicien(self.company, pret, jour)
         sans_acompte = prepare(*_chantier(self.company, self.user), False, jour)
         a_placer_pret = prepare(*_chantier(self.company, self.user), True, None)
         a_placer_non = prepare(*_chantier(self.company, self.user), False, None)
@@ -143,6 +156,7 @@ class ProchaineActionTests(TestCase):
         avec un matériel sans manque) ; acompte reçu, prêt des deux côtés."""
         sans_acompte, _, _ = _chantier(self.company, self.user)
         _acompte_paye(self.company, self.devis, self.client_)
+        _pose_avec_technicien(self.company, self.inst)
         for inst, attendu in ((self.inst, True), (sans_acompte, False)):
             fiche = self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']
             r = self.api.get(f'{BASE}{inst.pk}/approvisionnement/')
@@ -205,14 +219,36 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(data['prochaine_action']['geste'], 'demander_acompte')
         self.assertEqual(data['prochaine_action']['libelle'], "Demander l'acompte")
 
+    def test_date_sans_equipe_pas_pret_a_poser(self):
+        """Rejeu R2 (villa Idrissi) — une date (``date_pose_prevue``) sans
+        intervention de pose ni équipe : « Date et équipe » n'est PAS acquis,
+        la ligne dit « équipe à choisir », le chantier n'est ni prêt à la
+        fiche, ni compté par la synthèse, et l'onglet Matériel le dit. Le
+        responsable (créateur du chantier) n'est pas une équipe de pose."""
+        _acompte_paye(self.company, self.devis, self.client_)
+        data = self._detail()
+        pret = data['pret_a_poser']
+        self.assertEqual((pret['ok'], pret['nombre_ok']), (False, 3))
+        self.assertFalse(_point(pret, 'date_equipe')['ok'])
+        self.assertEqual(_point(pret, 'date_equipe')['valeur'], '23 déc. · équipe à choisir')
+        self.assertNotIn(self.user.username, _point(pret, 'date_equipe')['valeur'])
+        self.assertEqual(data['prochaine_action']['libelle'], "Choisir l'équipe de pose")
+        synthese = self.api.get(f'{BASE}synthese/').data
+        self.assertNotIn(self.inst.pk, {c['installation_id']
+                                        for c in synthese['prets_a_poser']['chantiers']})
+        resume = self.api.get(f'{BASE}{self.inst.pk}/approvisionnement/').data['resume']
+        self.assertFalse(resume['pret_a_poser'])
+        self.assertIn('Équipe à choisir', resume['raisons'])
+
     def test_acompte_recu_tout_pret(self):
         _acompte_paye(self.company, self.devis, self.client_)
+        _pose_avec_technicien(self.company, self.inst)
         data = self._detail()
         pret = data['pret_a_poser']
         self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']), (True, 4, 4))
         self.assertTrue(_point(pret, 'acompte')['ok'])
         self.assertEqual(_point(pret, 'acompte')['valeur'], '1000.00')
-        self.assertEqual(_point(pret, 'date_equipe')['valeur'].split(' · ')[0], '23 déc.')
+        self.assertEqual(_point(pret, 'date_equipe')['valeur'], '23 déc. · Karim Poseur')
         self.assertEqual(data['prochaine_action']['cle'], 'poser')
         self.assertNotEqual(data['prochaine_action']['geste'], 'demander_acompte')
 
@@ -321,6 +357,24 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(frise['en_cours']['mention'], 'prévu 23 déc.')
         self.assertIsNone(frise['receptionne']['date'])
         self.assertIsNone(frise['cloture']['mention'])
+
+    def test_frise_installe_jamais_avant_la_date_de_pose(self):
+        """Rejeu R6 (fiche Kasbah) — une fin de pose antérieure à la date de
+        pose retenue (pose replanifiée) n'est plus servie : « Installé prévu »
+        lit la date de pose, et l'en-tête ne sert aucune fin."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_fin_prevue=datetime.date(2026, 12, 19))
+        data = self._detail()
+        installe = {e['cle']: e for e in data['frise']}['installe']
+        self.assertEqual((installe['date'], installe['mention']), ('2026-12-23', 'prévu 23 déc.'))
+        self.assertEqual(data['equipe_pose']['date_debut'], '2026-12-23')
+        self.assertIsNone(data['equipe_pose']['date_fin'])
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_fin_prevue=datetime.date(2026, 12, 26))
+        data = self._detail()
+        installe = {e['cle']: e for e in data['frise']}['installe']
+        self.assertEqual(installe['mention'], 'prévu 26 déc.')
+        self.assertEqual(data['equipe_pose']['date_fin'], '2026-12-26')
 
     def test_equipe_pose_de_l_intervention_de_pose(self):
         from apps.installations.models import Equipe, Intervention

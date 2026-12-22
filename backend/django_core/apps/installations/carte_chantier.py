@@ -248,11 +248,18 @@ def _pluriel(n, singulier, pluriel):
 _LIRE = object()
 
 
-def etat_et_action(chantier, materiel, retard, livraison, date_pose=_LIRE):
+#: Rejeu R5 — manque avant pose (lu en lot) → (niveau, fin du libellé).
+_MANQUES_POSE = {'acompte': ('a_regler', 'acompte non reçu'),
+                 'equipe': ('a_surveiller', 'équipe à choisir')}
+
+
+def etat_et_action(chantier, materiel, retard, livraison, date_pose=_LIRE, manques_pose=()):
     """``(etat_carte, action)`` d'une carte, construits UNIQUEMENT depuis des
     faits mesurés (retard serveur, manques du matériel, BCF en route, date de
     pose ``date_de_pose`` — règle unique, rejeu C1). Chantier annulé :
-    ``(None, None)``. Aucun chiffre sans source."""
+    ``(None, None)``. Aucun chiffre sans source. Rejeu R5 — ``manques_pose`` :
+    points de « prêt à poser » lus en lot (acompte, équipe de pose) ; une
+    pose datée qui en manque ne dit jamais « tout va bien »."""
     from .entete_chantier import _jour
     if chantier.annule:
         return None, None
@@ -274,6 +281,10 @@ def etat_et_action(chantier, materiel, retard, livraison, date_pose=_LIRE):
         libelle = 'Matériel en route' + (f', livraison {_jour(livraison)}' if livraison else '')
         return {'niveau': 'a_surveiller', 'libelle': libelle}, action
     if pose and Installation.canonical_statut(chantier.statut) in _statuts_avant_installe():
+        manque = next((m for m in _MANQUES_POSE if m in manques_pose), None)
+        if manque:
+            niveau, quoi = _MANQUES_POSE[manque]
+            return {'niveau': niveau, 'libelle': f'Pose prévue le {_jour(pose)}, {quoi}'}, action
         return {'niveau': 'tout_va_bien', 'libelle': f'Pose prévue le {_jour(pose)}'}, action
     return {'niveau': 'tout_va_bien', 'libelle': chantier.get_statut_display()}, action
 
@@ -281,29 +292,39 @@ def etat_et_action(chantier, materiel, retard, livraison, date_pose=_LIRE):
 def cartes_de_la_page(chantiers):
     """``{pk: {equipe_nom, equipe_initiale, materiel_resume}}`` pour une page
     de chantiers (instances), en nombre constant de requêtes."""
+    from apps.ventes.selectors import acomptes_payes_par_devis
+    from core.dates import aujourd_hui_local
+    from .date_de_pose import date_retenue, equipe_de_pose, poses_retenues
+    from .retard_chantier import retard_du_chantier
+    from .selectors_lot import statuts_avant_pose
     chantiers = list(chantiers)
     materiel = resumes_materiel(chantiers)
+    aujourd_hui = aujourd_hui_local()
+    # Rejeu R2/R5 — la pose retenue (une requête) donne la date ET l'équipe,
+    # comme « Date et équipe » de la fiche ; l'acompte est lu en lot.
+    poses = poses_retenues(chantiers, aujourd_hui)
+    devis = [c.devis for c in chantiers if c.devis_id and c.devis.company_id == c.company_id]
+    acomptes = acomptes_payes_par_devis(devis) if devis else {}
+    avant_pose = set(statuts_avant_pose())
+    livraisons = _livraisons_prevues(chantiers)  # une requête groupée
     cartes = {}
     for chantier in chantiers:
-        nom, initiale = _equipe_du_chantier(chantier)
+        equipe = equipe_de_pose(poses.get(chantier.pk))
+        nom, initiale = ((equipe, initiale_equipe(equipe)) if equipe
+                         else _equipe_du_chantier(chantier))
         cartes[chantier.pk] = {'equipe_nom': nom, 'equipe_initiale': initiale,
                                'materiel_resume': materiel[chantier.pk]}
-    # srv-complements — livraison, état et petit bouton de la carte (une
-    # requête groupée de plus, aucune par chantier).
-    from core.dates import aujourd_hui_local
-    from .date_de_pose import dates_de_pose
-    from .retard_chantier import retard_du_chantier
-    livraisons = _livraisons_prevues(chantiers)
-    aujourd_hui = aujourd_hui_local()
-    dates = dates_de_pose(chantiers, aujourd_hui)
-    for chantier in chantiers:
-        carte = cartes[chantier.pk]
+        manques = [] if chantier.statut not in avant_pose else [
+            m for m, absent in (('acompte', not acomptes.get(chantier.devis_id, False)),
+                                ('equipe', equipe is None)) if absent]
+        # srv-complements — livraison, état et petit bouton de la carte.
         livraison = livraisons.get(chantier.pk)
+        carte = cartes[chantier.pk]
         carte['livraison_prevue'] = livraison.isoformat() if livraison else None
         # Rejeu C1 — LA date de pose (règle unique ``date_de_pose``) pour la carte.
-        pose = dates.get(chantier.pk)
+        pose = date_retenue(chantier, poses.get(chantier.pk))
         carte['date_pose'] = pose.isoformat() if pose else None
         carte['etat_carte'], carte['action'] = etat_et_action(
             chantier, carte['materiel_resume'],
-            retard_du_chantier(chantier, aujourd_hui), livraison, dates.get(chantier.pk))
+            retard_du_chantier(chantier, aujourd_hui), livraison, pose, manques)
     return cartes

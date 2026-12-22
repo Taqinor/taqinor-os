@@ -59,8 +59,18 @@ def date_de_pose(installation, jour=None):
     return pose.date_prevue if pose is not None else installation.date_pose_prevue
 
 
-def dates_de_pose(installations, jour=None):
-    """``{pk: date|None}`` pour une liste de chantiers, en UNE requête."""
+def fin_de_pose(installation, debut):
+    """Rejeu R6 — la fin de pose prévue (``date_pose_fin_prevue``) n'est
+    servie que si elle ne précède pas la date de pose retenue ``debut`` : une
+    pose replanifiée plus tard rend l'ancienne fin caduque (``None``). Lue par
+    l'en-tête (``equipe_pose``) et la frise (« Installé prévu »)."""
+    fin = installation.date_pose_fin_prevue
+    return fin if fin and (debut is None or fin >= debut) else None
+
+
+def poses_retenues(installations, jour=None):
+    """``{pk: intervention de pose retenue | None}`` pour une liste de
+    chantiers, en UNE requête (équipe et technicien chargés)."""
     from .models import Intervention
     installations = list(installations)
     if not installations:
@@ -72,10 +82,34 @@ def dates_de_pose(installations, jour=None):
                        installation_id__in=[i.pk for i in installations],
                        type_intervention=Intervention.Type.POSE, annulee=False,
                        date_prevue__isnull=False)
-               .only('id', 'installation_id', 'date_prevue', 'type_intervention', 'annulee')):
+               .select_related('equipe_ref', 'technicien')):
         par_chantier.setdefault(it.installation_id, []).append(it)
-    out = {}
-    for inst in installations:
-        pose = _choisir(par_chantier.get(inst.pk, []), jour)
-        out[inst.pk] = pose.date_prevue if pose is not None else inst.date_pose_prevue
-    return out
+    return {inst.pk: _choisir(par_chantier.get(inst.pk, []), jour) for inst in installations}
+
+
+def equipe_de_pose(pose):
+    """Rejeu R2 — L'équipe d'une pose : l'équipe de l'intervention retenue, à
+    défaut son technicien (``nom_client.nom_personne``, jamais un
+    identifiant) ; ``None`` sans pose ou sans personne. Le responsable du
+    chantier (par défaut son créateur) n'est PAS une équipe de pose : même
+    règle que les lignes du planning (``planning_semaine._cle_ligne``)."""
+    if pose is None:
+        return None
+    if pose.equipe_ref_id:
+        return pose.equipe_ref.nom
+    if pose.technicien_id:
+        from .nom_client import nom_personne
+        return nom_personne(pose.technicien)
+    return None
+
+
+def date_retenue(installation, pose):
+    """La règle du module appliquée à une pose déjà lue (``poses_retenues``)."""
+    return pose.date_prevue if pose is not None else installation.date_pose_prevue
+
+
+def dates_de_pose(installations, jour=None):
+    """``{pk: date|None}`` pour une liste de chantiers, en UNE requête."""
+    installations = list(installations)
+    poses = poses_retenues(installations, jour)
+    return {inst.pk: date_retenue(inst, poses[inst.pk]) for inst in installations}

@@ -212,6 +212,7 @@ def _bom_lines(installation):
             'produit_id': ligne.get('produit_id'),
             'designation': ligne.get('designation') or 'Article',
             'quantite': qte,
+            'nature': ligne.get('nature'),  # APDF40, gelée avec la nomenclature
         })
     return out
 
@@ -300,6 +301,7 @@ def _sync_materiel(prep):
     from apps.stock.selectors import get_produit_scoped
     from apps.stock.services import en_commande_chantier_par_statut
     from .selectors import quantites_deja_sorties_chantier, reservations_anterieures_map
+    from .services import _nature_ligne_bom
     anterieures = reservations_anterieures_map(installation)
     en_commande_envoye, _brouillon = en_commande_chantier_par_statut(
         installation)
@@ -311,6 +313,12 @@ def _sync_materiel(prep):
         produit = None
         if b['produit_id']:
             produit = get_produit_scoped(company, b['produit_id'])
+        # Rejeu V2 — une PRESTATION ne se charge pas et ne « manque » pas
+        # (préparation, « Il me manque ») : même règle de nature que « À
+        # charger » (``materiel_chantiers._a_charger``) ; une ligne déjà
+        # matérialisée est retirée plus bas (absente de ``seen``).
+        if (b.get('nature') or _nature_ligne_bom(produit)) == 'service':
+            continue
         key = (produit.id if produit else None, b['designation'])
         seen.add(key)
         manque = _shortfall_for(produit, b['quantite'], company, anterieures,

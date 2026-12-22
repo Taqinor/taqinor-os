@@ -985,7 +985,7 @@ def create_installation_from_devis(devis, user, company):
     # P29 (revue chantier 26/10/2026) — l'acceptation en ligne du devis par
     # le client n'a pas d'utilisateur : la ligne le dit au lieu de « par ? ».
     reference_devis = getattr(devis, 'reference', None) or f'#{devis.pk}'
-    username = getattr(user, 'username', None)
+    username = activity.nom_personne(user)  # ACHT1430 : jamais l'identifiant
     activity.log_creation(
         inst, user,
         body=(f"Chantier créé à l'acceptation du devis {reference_devis} "

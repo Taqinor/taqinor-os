@@ -88,8 +88,9 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
                        'en manque')
     elif 'materiel' in manquants:
         raisons.append('Matériel incomplet')
-    if 'date_equipe' in manquants:
-        raisons.append('Date de pose non fixée')
+    if 'date_equipe' in manquants:  # Rejeu R2 : une date sans équipe le dit
+        raisons.append('Équipe à choisir' if manquants['date_equipe']['valeur']
+                       else 'Date de pose non fixée')
     if 'dossier_82_21' in manquants:
         detail = manquants['dossier_82_21']['valeur'] or ''
         raisons.append(f'Loi 82-21 : {detail}'.rstrip())
@@ -127,10 +128,13 @@ def manques_avant_pose(preparation):
 def jours_de_pose_par_chantier(company, installation_ids):
     """ACHT1342 / critique C4 — ``{installation_id: (jours, duree)}`` en UNE
     requête : ``jours`` = dates de pose prévues du chantier, triées et
-    distinctes (interventions de pose non annulées datées, plus la
-    ``date_pose_prevue`` du chantier, les deux sources de ``date_de_pose``) ;
-    ``duree`` = ``duree_pose_jours`` (``None`` si non renseignée). Seuls les
-    chantiers qui ont une pose datée y figurent ; aucune requête sans id."""
+    distinctes : interventions de pose non annulées datées, plus la
+    ``date_pose_prevue`` du chantier quand elle en est le DÉBUT (au plus tard
+    la première pose datée). Rejeu R5 : une ``date_pose_prevue`` restée APRÈS
+    la première pose (ancien J+7) n'est pas un jour de pose ; elle donnait
+    « jour 1 sur 2 » sans jour 2 nulle part. ``duree`` = ``duree_pose_jours``
+    (``None`` si non renseignée). Seuls les chantiers qui ont une pose datée
+    y figurent ; aucune requête sans id."""
     from .models import Intervention
     ids = list(installation_ids)
     if not ids:
@@ -144,9 +148,9 @@ def jours_de_pose_par_chantier(company, installation_ids):
             .values_list('installation_id', 'date_prevue',
                          'installation__date_pose_prevue',
                          'installation__duree_pose_jours')):
-        jours = lus.setdefault(inst_id, (set(), duree))[0]
-        jours.update(d for d in (jour, debut) if d)
-    return {i: (sorted(jours), duree) for i, (jours, duree) in lus.items()}
+        lus.setdefault(inst_id, (set(), duree, debut))[0].add(jour)
+    return {i: (sorted(jours | ({debut} if debut and debut <= min(jours) else set())), duree)
+            for i, (jours, duree, debut) in lus.items()}
 
 
 def jour_sur_total(intervention, jours_pose):

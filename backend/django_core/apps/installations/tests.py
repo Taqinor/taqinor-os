@@ -866,7 +866,9 @@ class TestInterventionF3(TestCase):
         self.assertEqual(r.status_code, 201, r.data)
         # technicien_responsable du chantier = self.user (fallback créateur).
         self.assertIn(self.user.id, r.data['equipe'])
-        self.assertIn(self.user.username, r.data['equipe_noms'])
+        from apps.installations.nom_client import nom_personne
+        self.assertIn(nom_personne(self.user), r.data['equipe_noms'])  # R1
+        self.assertNotIn(self.user.username, r.data['equipe_noms'])
 
     def test_explicit_equipe_is_kept(self):
         other = User.objects.create_user(

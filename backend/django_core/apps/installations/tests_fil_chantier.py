@@ -121,9 +121,9 @@ class FilChantierTests(TestCase):
         self.assertEqual(dates, sorted(dates, reverse=True))  # plus récent d'abord
 
     def test_auteur_sans_prenom_dit_son_nom_jamais_son_identifiant(self):
-        """ACHT1430 — « demo_admin » n'est jamais servi : nom complet, à
-        défaut le courriel."""
-        from apps.installations.fil_chantier import nom_personne
+        """ACHT1430 (rejeu R1) — ni « demo_admin » ni le courriel ne sont
+        servis : nom complet, à défaut un libellé neutre unique."""
+        from apps.installations.nom_client import PERSONNE_SANS_NOM, nom_personne
         sans = self._user('Directeur')
         sans.email = 'sans.prenom@example.invalid'
         sans.save(update_fields=['email'])
@@ -134,11 +134,12 @@ class FilChantierTests(TestCase):
         self.directeur.save(update_fields=['first_name', 'last_name'])
         r = self._fil(self.directeur)
         auteurs = {e['auteur'] for e in r.data['entrees']}
-        self.assertIn('sans.prenom@example.invalid', auteurs)
+        self.assertIn(PERSONNE_SANS_NOM, auteurs)
         self.assertIn('Reda Kasri', auteurs)
         self.assertNotIn(sans.username, auteurs)
-        sans.email = ''
-        self.assertIsNone(nom_personne(sans))
+        self.assertNotIn('sans.prenom@example.invalid', auteurs)
+        self.assertEqual(nom_personne(sans), PERSONNE_SANS_NOM)
+        self.assertIsNone(nom_personne(None))
 
     def test_entree_photo_sert_quatre_vignettes_et_le_compte_entier(self):
         """ACHT1413 — 9 photos du jour : le titre dit 9, quatre vignettes."""

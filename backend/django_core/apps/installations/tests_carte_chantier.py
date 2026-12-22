@@ -225,8 +225,10 @@ class CarteChantierTests(TestCase):
         annule = self._chantier(requis=8)
         Installation.objects.filter(pk=annule.pk).update(annule=True)
         lignes = self._liste()
-        self.assertEqual(lignes[complet.pk]['etat_carte']['niveau'], 'tout_va_bien')
+        # Rejeu R5 : sans devis, aucun acompte reçu ⇒ jamais « tout va bien ».
+        self.assertEqual(lignes[complet.pk]['etat_carte']['niveau'], 'a_regler')
         self.assertTrue(lignes[complet.pk]['etat_carte']['libelle'].startswith('Pose prévue le '))
+        self.assertTrue(lignes[complet.pk]['etat_carte']['libelle'].endswith(', acompte non reçu'))
         self.assertIsNone(lignes[complet.pk]['action'])
         self.assertEqual(lignes[manque.pk]['etat_carte'],
                          {'niveau': 'a_regler', 'libelle': '1 article manque'})
@@ -250,3 +252,30 @@ class CarteChantierTests(TestCase):
                 reference=f'BCF-1300-{next(_seq)}', chantier_origine=inst,
                 date_livraison_prevue=datetime.date(2026, 12, jour))
         self.assertEqual(self._liste()[inst.pk]['livraison_prevue'], '2026-12-22')
+
+    def test_carte_lit_acompte_et_equipe_de_la_pose_comme_la_fiche(self):
+        """Rejeu R5 (Omar Tazi) — chantier signé posé au planning par un
+        technicien, acompte non reçu : la carte ne dit plus « tout va bien »
+        mais « acompte non reçu », comme la fiche ; l'équipe de la carte est
+        celle de la pose (son technicien) ; acompte reçu : « tout va bien ».
+        Une ``date_pose_prevue`` restée après la pose (ancien J+7) n'est pas un
+        « jour 2 sur 2 » introuvable."""
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.selectors_lot import jours_de_pose_par_chantier
+        from apps.installations.tests_prochaine_action import (
+            _acompte_paye, _chantier, _pose_avec_technicien)
+        inst, devis, client = _chantier(self.company, self.user)
+        demain = datetime.date.today() + datetime.timedelta(days=1)
+        pose = _pose_avec_technicien(self.company, inst, demain)
+        Installation.objects.filter(pk=inst.pk).update(
+            statut=Installation.Statut.SIGNE, date_pose_prevue=demain + datetime.timedelta(days=7))
+        ligne = self._liste()[inst.pk]
+        self.assertEqual(ligne['etat_carte'], {'niveau': 'a_regler',
+                                               'libelle': f'Pose prévue le {_jour(demain)}, acompte non reçu'})
+        self.assertEqual((ligne['equipe_nom'], ligne['equipe_initiale']), ('Karim Poseur', 'K'))
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']
+        self.assertFalse(next(p for p in fiche['points'] if p['cle'] == 'acompte')['ok'])
+        self.assertEqual(jours_de_pose_par_chantier(self.company, [inst.pk])[inst.pk],
+                         ([pose.date_prevue], None))
+        _acompte_paye(self.company, devis, client)
+        self.assertEqual(self._liste()[inst.pk]['etat_carte']['niveau'], 'tout_va_bien')
