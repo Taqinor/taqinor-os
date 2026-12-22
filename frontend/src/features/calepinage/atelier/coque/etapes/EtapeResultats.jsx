@@ -458,6 +458,29 @@ function ProductionNulle({ data }) {
   )
 }
 
+/** ACAL2171 — la simulation est complète mais l'étape Électrique porte encore N points à régler : une phrase sous le chiffre
+    le dit (le chiffre reste affiché) et un bouton ouvre l'étape. N est SERVI (`parcours.manque`, lignes `etape: 'electrique'`,
+    `gravite: 'a_regler'`, `nombre`) ; à 0, rien. */
+function PointsElectriquesARegler({ parcours }) {
+  const [parametres, setParametres] = useSearchParams()
+  const [expert] = useModeExpert()
+  const n = (parcours?.manque ?? []).filter((m) => m?.etape === 'electrique' && m.gravite === 'a_regler')
+    .reduce((somme, m) => somme + Number(m.nombre ?? 1), 0)
+  const onglet = premierOngletEtape('electrique', expert)
+  if (!n) return null
+  const aller = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, onglet)
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
+  return (
+    <p className="cal-res-sourdine m-0" data-testid="cal-res-points-electriques" role="status">
+      {n > 1 ? `${n} points électriques restent à régler` : '1 point électrique reste à régler'} : le résultat peut changer.{' '}
+      {onglet && <button type="button" className="cal-res-lien" data-testid="cal-res-points-electriques-aller" onClick={aller}>Aller à l’étape Électrique</button>}
+    </p>
+  )
+}
+
 /** T4-U4-012 — la simulation donne un chiffre PLAUSIBLE en apparence (4 panneaux sur un onduleur 5 kW : 1 004 kWh) alors que les
     chaînes, trop courtes, passent sous la plage de travail de l'onduleur quand les panneaux chauffent : le raccordement tel
     que dessiné perd l'essentiel de la production, et seul Documents le disait, parmi d'autres points. Quand le résultat servi
@@ -718,6 +741,7 @@ export default function EtapeResultats({
           <TuilesResultat data={data}
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
           {paves}
+          <PointsElectriquesARegler parcours={parcours} />
           {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous
               les tuiles. Une seule à l'écran : la ligne de l'écart servi (ACAL1638) la remplace quand elle est rendue plus haut. */}
           {!((!uniqueChiffre && typeof data?.ecart_devis?.production_devis_kwh === 'number') || (uniqueChiffre && !!data?.conception?.devis_lie)) && (

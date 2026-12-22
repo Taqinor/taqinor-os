@@ -1190,6 +1190,8 @@ retiré plus un hook ajouté.
 | `cal-res-devis-sans-ecart` | étape Résultats : ligne sourdine « Devis lié : … » quand le devis lié n'a pas d'écart servi (motif servi, rien d'inventé). |
 | `cal-res-suppose` | étape Résultats, mode Guidé : bloc unique « Ce que ce résultat suppose » (pertes appliquées, replis servis avec le lien vers leur champ, détail à déplier). |
 | `cal-res-suppose-bloc` | étape Résultats, mode Expert : bloc « Ce que ce résultat suppose » limité aux pertes ; absent si aucune n'est servie. |
+| `cal-res-points-electriques` | étape Résultats, simulation complète : la phrase « N points électriques restent à régler : le résultat peut changer » sous le chiffre (N servi par `parcours.manque`, étape Électrique, à régler ; absente à 0 ; ACAL2171). |
+| `cal-res-points-electriques-aller` | étape Résultats : le bouton de cette phrase, qui ouvre l'étape Électrique. |
 | `cal-res-suppose-legende` | étape Résultats, bloc « Ce que ce résultat suppose » : la ligne de légende sous la liste des pertes (réglages). |
 | `cal-res-postes-legende` | étape Résultats, carte des postes de pertes (Guidé et Expert) : la ligne de légende des effets, sous le total et avant la liste des postes. |
 | `cal-res-suppose-pertes` | étape Résultats : bloc « Ce que ce résultat suppose », les pertes réellement appliquées et servies (salissure, vieillissement, écarts entre panneaux) ; absent si aucune n'est servie. |
