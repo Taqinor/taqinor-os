@@ -183,7 +183,18 @@ def _porteur_du_jugement(calepinage):
 def _a_juger_a_jour(calepinage):
     """La ligne que :func:`production_servie` passera par :func:`_simulation_a_jour` (au plus)."""
     rangee = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
-    return isinstance(rangee, str) and bool(rangee) and _positif(getattr(calepinage, _ATTR_P50, None)) is not None
+    return (isinstance(rangee, str) and bool(rangee) and _positif(getattr(calepinage, _ATTR_P50, None)) is not None
+            and not _perimee_sans_jugement(calepinage))
+
+
+def _perimee_sans_jugement(calepinage):
+    """Lot 73 (E2) — la ligne est déjà périmée par sa POSE (autre toit, pose modifiée, autre kWc) :
+    :func:`production_servie` ne la juge pas, son ``resultat`` n'est donc jamais chargé."""
+    if _autre_toit(calepinage) or pose_simulee_perimee(
+            getattr(calepinage, _ATTR_EMPREINTE_POSE, None), getattr(calepinage, 'layout_hash', None)):
+        return True
+    simule, carte = _kwc_simule(calepinage), kwc_pose(calepinage)
+    return simule is not None and carte is not None and round(simule, 2) != carte
 
 
 def precharger_la_page(lignes, company):
@@ -235,17 +246,10 @@ def production_servie(calepinage):
     p50 = _positif(getattr(calepinage, _ATTR_P50))
     if p50 is None:
         resultat = (None, None)
-    elif _autre_toit(calepinage) or pose_simulee_perimee(
-            getattr(calepinage, _ATTR_EMPREINTE_POSE, None), getattr(calepinage, 'layout_hash', None)):
+    elif _perimee_sans_jugement(calepinage) or not _simulation_a_jour(calepinage):
         resultat = (None, NATURE_SIMULATION_PERIMEE)
     else:
-        simule, carte = _kwc_simule(calepinage), kwc_pose(calepinage)
-        if simule is not None and carte is not None and round(simule, 2) != carte:
-            resultat = (None, NATURE_SIMULATION_PERIMEE)
-        elif not _simulation_a_jour(calepinage):
-            resultat = (None, NATURE_SIMULATION_PERIMEE)
-        else:
-            resultat = (int(round(p50)), NATURE_SIMULATION)
+        resultat = (int(round(p50)), NATURE_SIMULATION)
     try:
         setattr(calepinage, _ATTR_PRODUCTION, resultat)
     except AttributeError:  # objet figé : pas de mémo, rien de faux

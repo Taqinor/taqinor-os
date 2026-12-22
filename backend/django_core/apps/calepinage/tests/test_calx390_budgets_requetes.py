@@ -697,6 +697,33 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             self.assertEqual(_resultat_entier_charge(capture), 0, nom)
             self.assertGreater(_resultat_entier_charge(capture_ancienne), 0, nom)  # témoin : l'entier, à la ligne
 
+    def test_a4_la_ligne_perimee_par_la_pose_n_est_pas_prechargee(self):
+        """Lot 73 (E2) — une ligne déjà périmée par sa POSE (empreinte de pose rangée qui n'est plus
+        celle du document) n'est jamais jugée : le préchargement ne lit pas son ``resultat``, et
+        sa carte reste « simulation périmée ». Les autres lignes fraîches restent préchargées."""
+        from apps.calepinage.selectors import page_de_liste
+        from apps.calepinage.services import lecture_liste
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
+
+        calepinages = semer_file_simulee(self, self._devis)
+        frais = sorted(c.pk for c, cas in zip(calepinages, CAS_FILE_SIMULEE) if cas == 'frais')
+        posee_ailleurs = frais[-1]
+        ligne = Calepinage.objects.get(pk=posee_ailleurs)
+        resultat = dict(ligne.resultat, **{CLE_EMPREINTE_POSE: 'f' * 64})
+        Calepinage.objects.filter(pk=posee_ailleurs).update(resultat=resultat)
+        with page_de_liste():
+            lignes = {ligne.pk: ligne for ligne in lecture_liste.annoter(
+                Calepinage.objects.filter(company=self.company, pk__in=frais)).defer('resultat')}
+            lecture_liste.precharger_la_page(list(lignes.values()), self.company)
+            prechargees = {pk for pk, ligne in lignes.items()
+                           if hasattr(ligne, lecture_liste._ATTR_RESULTAT_JUGE)}
+            self.assertEqual(prechargees, set(frais) - {posee_ailleurs})
+            self.assertEqual(lecture_liste.production_servie(lignes[posee_ailleurs]),
+                             (None, lecture_liste.NATURE_SIMULATION_PERIMEE))
+            self.assertIn('resultat', lignes[posee_ailleurs].get_deferred_fields())  # jamais chargé
+            for pk in prechargees:
+                self.assertEqual(lecture_liste.production_servie(lignes[pk])[1], lecture_liste.NATURE_SIMULATION)
+
     def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
         from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi
 
