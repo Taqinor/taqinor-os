@@ -767,10 +767,9 @@ describe('PanneauProduction — simulation périmée (ACAL218)', () => {
     const divers = exempleContrat('calepinage', 'calepinage_parcours_guide', 'exemple').manque.at(-1)
     const { container } = render(<MemoryRouter><BandeauProvenanceProduction calepinageId={1} /><PanneauProduction calepinageId={1}
       parcours={{ etats: {}, manque: [{ ...divers, code: 'simulation_perimee', message: motif }] }} /></MemoryRouter>)
-    expect(await screen.findByTestId('calx48-perime')).toHaveTextContent(motif)
     // La phrase datée inscrit sa présence dans un effet passif (`inscrirePeremptionDatee`) : la ligne non datée du bandeau se
     // tait un rendu APRÈS l'apparition de la phrase. On lit l'écran posé, pas l'instant intermédiaire (course observée en CI).
-    await waitFor(() => expect(screen.queryByTestId('cal-simulation-a-refaire')).toBeNull())
+    await waitFor(() => { expect(screen.getByTestId('calx48-perime')).toHaveTextContent(motif); expect(screen.queryByTestId('cal-simulation-a-refaire')).toBeNull() })
     const feuilles = [...container.querySelectorAll('*')].filter((el) => el.children.length === 0)
     expect(feuilles.filter((el) => /périm|à refaire/i.test(el.textContent)).map((el) => el.textContent)).toEqual([motif])
     expect([...screen.getAllByRole('button', { name: /lancer|relanc|réessayer/i }), ...screen.queryAllByRole('link', { name: /relanc/i })]).toHaveLength(1)
