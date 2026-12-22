@@ -1065,6 +1065,7 @@ export const ALL_HOOKS = [
   'cal-elec-section-masquee',
   'cal-periode-meteo',
   'cal-periode-meteo-resultat',
+  'cal-note-interne',
   'cal-sur-non-raccordes',
   'cal-conception-refusee',
 ]

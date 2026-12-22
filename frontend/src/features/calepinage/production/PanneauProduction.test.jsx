@@ -207,6 +207,19 @@ describe('PanneauProduction (CAL236)', () => {
     expect(screen.getByTestId('cal236-panneau')).not.toHaveTextContent(/plafond|borne haute/i)
   })
 
+  it('D-ACAL-316 — devis reçu sans donnée de chaleur : la note interne servie est affichée, absente sinon', async () => {
+    const data = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data })
+    const { unmount } = rendre()
+    await screen.findByTestId('cal236-total')
+    expect(screen.queryByTestId('cal-note-interne')).toBeNull()
+    unmount()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...data, note_interne: 'Fiche sans donnée de chaleur.' } })
+    rendre()
+    expect(await screen.findByTestId('cal-note-interne')).toHaveTextContent('Fiche sans donnée de chaleur.')
+    expect(screen.getByTestId('cal236-total')).toBeInTheDocument()
+  })
+
   it('ACAL443 — héros : P50 en grand, trois secondaires, détails repliés ; non simulé ou périmé : un seul état, zéro tuile', async () => {
     servir('exemple')
     const { unmount } = rendre()

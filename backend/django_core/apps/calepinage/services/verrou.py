@@ -26,7 +26,7 @@ from rest_framework.exceptions import APIException
 
 __all__ = [
     'VerrouilleRefuse', 'GESTE_CALEPINAGE',
-    'est_verrouille', 'verifier_ecriture_autorisee', 'apres_envoi',
+    'est_verrouille', 'verifier_ecriture_autorisee', 'apres_envoi', 'devis_recu_par_le_client',
 ]
 
 #: Le geste ventes que le calepinage interroge (``GESTES`` de ventes).
@@ -118,6 +118,17 @@ def verifier_ecriture_autorisee(calepinage, champ='roof_layout', *,
             devis if devis is not None else _devis_lie(calepinage))
         if raison:
             raise VerrouilleRefuse(raison, champ=champ)
+
+
+def devis_recu_par_le_client(porteur):
+    """D-ACAL-316 (reprise) — ``True`` quand le devis lié est ENVOYÉ ou ACCEPTÉ : le client a reçu ses chiffres.
+    ``porteur`` : le calepinage, ou une variante (son propre devis, sinon celui de son calepinage)."""
+    devis = _devis_lie(porteur) or _devis_lie(getattr(porteur, 'calepinage', None))
+    if devis is None:
+        return False
+    from apps.ventes.selectors_calepinage import STATUTS_DEVIS_RECU
+
+    return getattr(devis, 'statut', None) in STATUTS_DEVIS_RECU
 
 
 def apres_envoi(calepinage):

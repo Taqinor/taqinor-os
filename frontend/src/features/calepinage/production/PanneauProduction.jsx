@@ -714,6 +714,11 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         onTermine={relireEcran}
         serveurEnCours={serveurEnCours} relectureArretee={relectureArretee}
       />
+      {/* D-ACAL-316 — la note de l'équipe (`note_interne`) : le résultat gardé d'un devis envoyé ou accepté dont la chaleur
+          n'est pas comptée ; servie seulement alors, jamais imprimée. */}
+      {data?.note_interne && (
+        <p role="note" className="text-sm text-muted-foreground" data-testid="cal-note-interne">{data.note_interne}</p>
+      )}
       <BlocBase base={production?.base} />
       {/* Lot 50 (rejeu 19) — `perime` passé : un calcul périmé EXISTE, la bannière datée le dit seule (ni « Production
           non calculée » ni « Production mensuelle non calculée » à côté) ; « non calculée » = jamais simulé. */}

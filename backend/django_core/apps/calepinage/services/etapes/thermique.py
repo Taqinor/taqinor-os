@@ -404,7 +404,7 @@ __all__ = ['CLE_REGLAGE', 'COLONNE_TEMPERATURE', 'CHAMPS_POSE',
            'PROVENANCE_FICHE', 'PROVENANCE_NOCT', 'MENTIONS', 'REFERENCE',
            'LIBELLE', 'LIBELLES_LIGNE_TABLE', 'appliquer',
            'dire_les_mentions_de_chaleur', 'textes_tels_que_ranges',
-           'motif_chaleur_non_comptee', 'socle_de_la_fiche']
+           'motif_chaleur_non_comptee', 'note_chaleur_gardee', 'socle_de_la_fiche']
 
 
 def appliquer(serie, contexte):
@@ -814,7 +814,7 @@ CHALEUR_PAR_LA_FICHE = (
     'panneau, sans le réglage « Échauffement selon la pose » de la société')
 
 
-def motif_chaleur_non_comptee(resultat, document):
+def motif_chaleur_non_comptee(resultat, document, porteur=None):
     """Lot 22 (reprise R69) — le motif de péremption d'un résultat RANGÉ
     avant que la chaleur d'un champ au sol ou d'une ombrière soit comptée,
     ``''`` sinon.
@@ -843,12 +843,49 @@ def motif_chaleur_non_comptee(resultat, document):
     son socle manquant et n'est plus jamais dit à relancer. D-ACAL-316 — de
     même, EN DERNIER (la table société sert peut-être la surface : la cause
     R69 est la plus juste), sans Uc ni NOCT ou sans température météo.
+
+    Cette seule cause ne périme JAMAIS le résultat d'un ``porteur`` dont le
+    devis est envoyé ou accepté : la relance y est refusée et le client a
+    reçu ce chiffre (:func:`note_chaleur_gardee` le dit en interne).
     """
     if not isinstance(resultat, dict):
         return ''
-    return (_chaleur_dite_complete(resultat, (CHAMP_COEFFICIENT_PUISSANCE,))
+    return (_chaleur_a_relancer(resultat, (CHAMP_COEFFICIENT_PUISSANCE,), porteur)
             or _motif_avant_r69(resultat, document)
-            or _chaleur_dite_complete(resultat, DONNEES_DE_CHALEUR))
+            or _chaleur_a_relancer(resultat, DONNEES_DE_CHALEUR, porteur))
+
+
+def _chaleur_a_relancer(resultat, champs, porteur):
+    """:func:`_chaleur_dite_complete`, ``''`` quand le client a reçu le
+    chiffre. Le devis n'est lu que si la chaleur manque (aucune requête de
+    plus pour un résultat sain)."""
+    from ..verrou import devis_recu_par_le_client
+
+    motif = _chaleur_dite_complete(resultat, champs)
+    return '' if motif and devis_recu_par_le_client(porteur) else motif
+
+
+#: La note INTERNE d'un résultat gardé malgré sa chaleur non comptée : jamais
+#: dans ``avertissements`` (imprimés dans les documents du client).
+NOTE_CHALEUR_GARDEE = (
+    'Fiche sans donnée de chaleur ({fait}) : perte due à la chaleur non '
+    'comptée, résultat gardé tel que le client l\'a reçu.')
+
+
+def note_chaleur_gardee(porteur):
+    """La note interne du résultat rangé sur ``porteur`` (calepinage ou
+    variante), ``''`` s'il compte la chaleur ou si son devis n'est ni envoyé
+    ni accepté (il est alors à relancer). Lecture pure."""
+    from ..verrou import devis_recu_par_le_client
+
+    resultat = getattr(porteur, 'resultat', None)
+    if not isinstance(resultat, dict):
+        return ''
+    faits = [fait for champ, fait in DONNEES_DE_CHALEUR.items()
+             if _chaleur_dite_complete(resultat, (champ,))]
+    if not faits or not devis_recu_par_le_client(porteur):
+        return ''
+    return NOTE_CHALEUR_GARDEE.format(fait=' ; '.join(faits))
 
 
 def _motif_avant_r69(resultat, document):

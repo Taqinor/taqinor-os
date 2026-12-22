@@ -1288,6 +1288,57 @@ class CoefficientDeChaleurAbsentTest(unittest.TestCase):
                 for dit in dits:
                     self.assertIn(dit, motif)
 
+    def test_un_devis_recu_garde_son_resultat_et_une_note_interne(self):
+        """D-ACAL-316 (reprise) — devis envoyé ou accepté : la relance est
+        refusée, le résultat rangé reste servi, une note interne le dit ;
+        brouillon : à relancer, sans note. Une variante suit son calepinage."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.simulation import (
+            empreinte_deja_calculee, motif_resultat_a_relancer)
+
+        for manque in ({'gamma': False}, {'noct': False},
+                       {'temperature': False}):
+            pivot = self._pivot()
+            self._simuler(pivot, ancien=True, **manque)
+            empreinte = pivot.resultat['simulation']['hash_entree']
+            variante = SimpleNamespace(resultat=pivot.resultat, devis=None,
+                                       calepinage=pivot)
+            for statut, garde in (('envoye', True), ('accepte', True),
+                                  ('brouillon', False)):
+                pivot.devis = SimpleNamespace(statut=statut)
+                with self.subTest(manque=manque, statut=statut):
+                    self.assertEqual(
+                        empreinte_deja_calculee(pivot, empreinte), garde)
+                    for porteur in (pivot, variante):
+                        self.assertEqual(motif_resultat_a_relancer(
+                            pivot.resultat, pivot.roof_layout,
+                            lie=porteur) == '', garde)
+                        note = etape_thermique.note_chaleur_gardee(porteur)
+                        self.assertEqual(note.startswith(
+                            'Fiche sans donnée de chaleur'), garde, note)
+            self.assertNotIn('Fiche sans donnée de chaleur',
+                             str(pivot.resultat['avertissements']))
+
+    def test_l_ecran_dit_noct_ou_uc_en_clair_et_garde_le_code(self):
+        from apps.calepinage.services.rapport.champs_lisibles import (
+            avec_motifs_lisibles)
+
+        pivot = self._pivot()
+        self._simuler(pivot, noct=False)
+        servie = _etape_rangee(avec_motifs_lisibles(pivot.resultat),
+                               'thermique')
+        self.assertTrue(servie['motif_omission'].endswith(
+            'Fiche du panneau : renseignez la température nominale de '
+            "fonctionnement (NOCT) ou le coefficient d'échange (Uc)."),
+            servie['motif_omission'])
+        self.assertNotIn('fiche_module', servie['motif_omission'])
+        self.assertEqual(servie['champ_manquant'],
+                         etape_thermique.CHAMP_COEFFICIENTS_POSE)
+        self.assertIn('fiche_module.noct_c',  # le rangé garde son contrat
+                      _etape_rangee(pivot.resultat,
+                                    'thermique')['motif_omission'])
+
     def test_un_range_complet_sans_ces_donnees_est_a_relancer(self):
         from apps.calepinage.services.simulation import (
             motif_resultat_a_relancer)

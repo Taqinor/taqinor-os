@@ -1292,7 +1292,7 @@ def empreinte_deja_calculee(porteur, empreinte):
         getattr(porteur, 'roof_layout', None), porteur)
 
 
-def motif_resultat_a_relancer(resultat, document, porteur=None):
+def motif_resultat_a_relancer(resultat, document, porteur=None, *, lie=None):
     """LA porte des résultats rangés dont l'empreinte n'a pas bougé mais
     qu'un calcul d'aujourd'hui ne rendrait plus : le motif lisible, ``''``
     s'il reste servable.
@@ -1305,11 +1305,11 @@ def motif_resultat_a_relancer(resultat, document, porteur=None):
     ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
     variantes). Trois causes, ciblées, sans toucher ``VERSION_SIMULATION`` (qui périmerait tout) :
     une période partielle publiée comme une année (R62), une chaleur de champ au sol ou d'ombrière
-    non comptée (R69), la consommation de la conception du lead changée depuis (R27-5, ``porteur``)."""
+    non comptée (R69), conso de la conception changée (R27-5, ``porteur``). ``lie`` : porte le devis."""
     from .etapes.thermique import motif_chaleur_non_comptee
     from .periode_meteo import motif_range_comme_annuel
 
-    return (motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document)
+    return (motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)
             or conso_changee(resultat, document, porteur))
 
 

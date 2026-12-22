@@ -80,6 +80,15 @@ def _avec_refus_de_conception(servi, calepinage):
     return servi
 
 
+def _avec_note_interne(servi, porteur):
+    """D-ACAL-316 (reprise) — ``note_interne``, absente sans objet : le résultat gardé d'un devis envoyé ou accepté dont
+    la chaleur n'est pas comptée. Posée à l'écran seul (jamais un avertissement : les documents les impriment)."""
+    from ..services.etapes.thermique import note_chaleur_gardee
+
+    note = '' if servi.get('simulation_perimee') else note_chaleur_gardee(porteur)
+    return dict(servi, note_interne=note) if note else servi
+
+
 class ElectriqueActionsMixin:
     """Les ``@action`` électriques du viewset pivot."""
 
@@ -138,15 +147,16 @@ class ElectriqueActionsMixin:
                     status=status.HTTP_409_CONFLICT)  # ENF11 : état stocké
         try:
             if variante is None:
-                return Response(_avec_refus_de_conception(
-                    avec_motifs_lisibles(resultat_calepinage(calepinage)), calepinage))
+                return Response(_avec_note_interne(_avec_refus_de_conception(
+                    avec_motifs_lisibles(resultat_calepinage(calepinage)), calepinage), calepinage))
             # Lot 2 critique #17 — la simulation servie est celle de LA
             # variante (ACAL112 l'écrit sur ``variante.resultat``).
             servi = resultat_calepinage(
                 calepinage, layout=variante.roof_layout,
                 porteur_simulation=variante)
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
-            return Response(_avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage))
+            return Response(_avec_note_interne(
+                _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante))
         except _REFUS_DE_LECTURE as refus:
             return Response({refus.champ or 'temperatures': str(refus)},
                             status=status.HTTP_400_BAD_REQUEST)
