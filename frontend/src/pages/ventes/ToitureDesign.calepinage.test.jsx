@@ -215,8 +215,8 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     rendreCalepinage(CTX.calepinage.id, '?onglet=documents')
     await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
     await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled())
-    fireEvent.pointerDown(document.body) // Lot 69 — « Générer le devis » n'enregistre que s'il y a une retouche
-    serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 8 }] })
+    // Lot 69 — « Générer le devis » n'enregistre que s'il y a une retouche
+    fireEvent.pointerDown(document.body); serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 8 }] })
     await userEvent.click(screen.getByTestId('cal-generer-devis'))
     expect(await screen.findByTestId('cal-devis-cree', {}, { timeout: 10_000 })).toHaveTextContent('DEV-2611-0043')
     expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1)
