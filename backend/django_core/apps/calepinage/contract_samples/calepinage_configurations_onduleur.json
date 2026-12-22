@@ -3,7 +3,7 @@
   "forme_serveur": "partielle",
   "pourquoi": "ACAL614 (C-ACAL-L5-614, CAP-D3-01, PACT10) — 1 à 3 configurations d'onduleur COMPARABLES, évaluées à chaque lecture (rien n'est écrit) : l'onduleur retenu et ses deux voisins de puissance du catalogue de la société (`role` parmi `retenue`, `plus_puissant`, `moins_puissant`). Chaque ligne porte nombre_onduleurs, puissance_ac_totale_kw, puissance_dc_kwc, ratio_dc_ac (DC ÷ AC à 2 décimales), mppt_utilises, mppt_disponibles, le verdict (`conforme`, `alerte`, `bloquant`, `indetermine`) et les textes `bloquants` / `alertes` DU MOTEUR (core/electrique/onduleurs.py::dimensionner_onduleurs), jamais réécrits ; un nombre non calculable vaut null (jamais 0) et sa cause est nommée dans `manquantes`. Une fiche sans les champs utiles va dans `fiches_incompletes` avec ses `champs_manquants` (libellés de services/chaines.py::specs_onduleur). AUCUN prix, coût ni marge : l'argent reste dans apps/ventes. Les nombres sont des PLACEHOLDERS : 12 modules de 580 Wc = 6,96 kWc ; onduleurs d'exemple de 5, 6 et 8 kW ; ratio = DC ÷ AC — jamais un seuil produit ni une valeur de fiche. Servi par ACAL616, lu par ACAL617.",
   "exemple": {
-    "retenue": {"produit_id": 42, "libelle": "Onduleur d'exemple 6 kW"},
+    "retenue": {"produit_id": 42, "libelle": "Onduleur d'exemple 6 kW", "provenance": "explicite"},
     "configurations": [
       {
         "produit_id": 42,
@@ -66,7 +66,7 @@
     "motif_vide": "Aucun onduleur désigné : choisissez un onduleur dans l'entrée électrique pour comparer ses voisins."
   },
   "exemple_indetermine": {
-    "retenue": {"produit_id": 42, "libelle": "Onduleur d'exemple 6 kW"},
+    "retenue": {"produit_id": 42, "libelle": "Onduleur d'exemple 6 kW", "provenance": "moteur"},
     "configurations": [
       {
         "produit_id": 42,

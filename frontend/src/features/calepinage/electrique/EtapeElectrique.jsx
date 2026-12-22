@@ -159,8 +159,11 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   // Lot 73 (C) — une lecture en échec se dit à côté, même quand l'entrée lue avant reste affichée.
   const echecCatalogue = entreeEtat?.enCours !== true && !!entreeEtat?.erreur
   // En attente ou en échec, l'onduleur désigné reste la valeur du sélecteur, avec sa désignation servie : celui de l'entrée,
-  // sinon (entrée pas encore lue) celui que la configuration servie retient. Jamais « — à désigner — » devant un onduleur.
-  const courant = choisi ?? (!entree && retenue?.produit_id != null ? { produit_id: retenue.produit_id, designation: retenue.libelle } : null)
+  // sinon (entrée pas encore lue) celui que configurations/ retient AVEC la provenance servie « explicite ». Lot 69
+  // (onduleur-sol) — un onduleur que le calcul propose n'est jamais pris pour une désignation : il est nommé à côté.
+  const designeServi = !entree && retenue?.produit_id != null && configs?.retenue?.provenance === 'explicite'
+  const proposeServi = !entree && !designeServi && retenue?.produit_id != null ? retenue.libelle || 'un onduleur' : null
+  const courant = choisi ?? (designeServi ? { produit_id: retenue.produit_id, designation: retenue.libelle } : null)
   const horsListe = courant && (candidats.length === 0 || echecCatalogue || entreeEtat?.enCours === true)
     && !candidats.some((c) => String(c.id) === String(courant.produit_id))
   const phraseRefus = usePhraseDuRefus(id, 'ratio_dc_ac')
@@ -169,7 +172,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   const provenance = perime ? null : entree?.onduleur_provenance ?? null
   const repris = choisi && provenance?.produit_id != null && String(provenance.produit_id) === String(choisi.produit_id) ? provenance : null
   const catalogue = !choisi && provenance?.designation ? provenance : null
-  const ligne = perime ? null : catalogue ? catalogue.mot
+  const ligne = perime || proposeServi ? null : catalogue ? catalogue.mot
     : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus, mot: repris?.mot }) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
 
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
@@ -195,7 +198,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
         <span className="cel-choix-texte" aria-hidden="true">
           {/* L66R-G1-02 — conception en recalcul, onduleur non désigné à la main : son modèle va changer, il n'est pas nommé. */}
           <span className="cel-choix-nom">{enRecalcul && !aLaMain ? 'Onduleur en cours de calcul'
-            : choisi?.designation || catalogue?.designation || retenue?.libelle || 'Onduleur à désigner'}</span>
+            : choisi?.designation || catalogue?.designation || (proposeServi ? null : retenue?.libelle) || 'Onduleur à désigner'}</span>
           {ligne && <span className="cel-choix-ligne">{ligne}</span>}
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -218,6 +221,9 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
         </select>
       </div>
       {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {proposeServi && (
+        <p role="status" data-testid="cal-elec-onduleur-propose" className="cel-devis-retenu">{`proposé par le calcul : ${proposeServi}`}</p>
+      )}
       {echecCatalogue && (
         <p role="alert" className="cel-refus">
           La liste des onduleurs n’a pas pu être lue.{' '}
