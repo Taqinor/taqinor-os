@@ -24,6 +24,8 @@ réunit TOUT ce qu'un livrable lit —
   (entrée électrique, schéma unifilaire édité, raccordement, dérogations) ;
 * le dernier dimensionnement de POMPAGE enregistré (``pompage_dernier``) et le
   marché (pompage ou non), qui décide des sections imprimées ;
+* les fiches du fabricant annexées au rapport (clé du fichier déposé, ou
+  « non déposée ») ;
 * la pose réelle (``PoseReelle``), les photos de site (``PhotoSite``) et —
   ACON48 — les saisies et pièces jointes du SEUL dossier réglementaire passé
   (``dossier``) : aucun pour le pack et les documents ;
@@ -140,6 +142,14 @@ def _pompage(calepinage):
             'dernier': resultat.get('pompage_dernier')}
 
 
+def _annexes(calepinage):
+    """Les fiches du fabricant que le rapport annexe : la clé de chaque PDF
+    déposé, ou la mention « non déposée » (``rapport.systeme.annexes_pdf``)."""
+    from .rapport import _annexes_du_calepinage
+
+    return _annexes_du_calepinage(calepinage)
+
+
 def _lignes_liees(calepinage, dossier=None):
     """Pose réelle, photos de site et le SEUL dossier réglementaire passé."""
     from ..models import DossierReglementaire, PhotoSite, PoseReelle
@@ -248,6 +258,7 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
         'simulation': _simulation_servie(calepinage),
         'saisies': _saisies_stockees(calepinage),
         'pompage': _pompage(calepinage),
+        'annexes': _annexes(calepinage),
         'lignes': _lignes_liees(calepinage, dossier),
         'gabarits': _gabarits(company),
         'identite': _identite(calepinage),

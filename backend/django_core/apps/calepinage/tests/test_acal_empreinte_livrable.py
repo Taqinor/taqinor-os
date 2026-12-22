@@ -32,6 +32,7 @@ from apps.crm.models import Client, Lead
 from apps.records.models import Attachment
 from apps.roles.models import Role
 from apps.stock.models import Produit
+from apps.stock.models_fiche_technique import FicheTechnique
 from apps.ventes.models import Devis, LigneDevis
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
 from authentication.models import Company
@@ -266,6 +267,38 @@ class EmpreinteLivrableTest(TestCase):
         quantite = self._empreinte()
         self.assertNotEqual(approuve, quantite)
         self.assertEqual(quantite, self._empreinte())
+
+    def _fiche_du_devis_lie(self):
+        """La fiche technique d'un panneau que porte le devis lié."""
+        client = Client.objects.create(company=self.societe, nom='Atlas')
+        produit = Produit.objects.create(
+            company=self.societe, nom='Panneau annexe', sku='ANNEXE-P',
+            prix_vente=Decimal('1500'), quantite_stock=1)
+        fiche = FicheTechnique.objects.create(
+            company=self.societe, produit=produit, type_fiche='module',
+            pmax_wc=Decimal('550'))
+        devis = Devis.objects.create(company=self.societe, client=client,
+                                     reference='DEV-ANNEXE-1')
+        LigneDevis.objects.create(
+            devis=devis, produit=produit, designation=produit.nom,
+            quantite=Decimal('12'), prix_unitaire=Decimal('100'),
+            type_ligne='produit')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            devis_id=devis.pk)
+        return fiche
+
+    def test_sensible_a_la_fiche_du_fabricant_annexee(self):
+        """Le rapport annexe le PDF du fabricant : déposé puis remplacé, il
+        change le document remis."""
+        fiche = self._fiche_du_devis_lie()
+        non_deposee = self._empreinte()
+        fiche.pdf_key = 'fiches/premiere.pdf'
+        fiche.save(update_fields=['pdf_key'])
+        deposee = self._empreinte()
+        fiche.pdf_key = 'fiches/seconde.pdf'
+        fiche.save(update_fields=['pdf_key'])
+        self.assertEqual(
+            len({non_deposee, deposee, self._empreinte()}), 3)
 
     def test_dossier_ne_hache_que_ses_saisies_et_pieces(self):
         # ACON48 — joindre une pièce au dossier B ne périme ni A ni le pack ;
