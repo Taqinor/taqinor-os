@@ -950,6 +950,38 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertGreater(relance.call_count, 0, 'le mutant doit relancer (sinon le témoin ne mesure rien)')
         self.assertEqual(lignes_mutant, lignes)
 
+    def test_a14_la_composition_a_blanc_ne_sert_que_les_lignes_qui_en_dependent(self):
+        """Lot 69 (liste sans aperçu) — CONSTAT, verdict inchangé. L'onduleur que « Générer le devis » prendrait
+        (``devis_apercu.onduleur_du_devis`` → ``_apercu_complet``) entre dans la part ``materiel`` de l'empreinte
+        de simulation ; il n'est pas rangé à la simulation (seul le hash de la part l'est) : le jugement exact
+        d'une ligne SANS devis lié et SANS onduleur désigné à la main exige donc sa composition. Bornes :
+        devis lié ou onduleur désigné ⇒ 0 composition ; sans l'un ni l'autre ⇒ au plus UNE par ligne (mémo
+        ``_onduleur_du_devis`` partagé par ``materiel_retenu`` et ``designation_retenue``), jamais deux."""
+        import copy
+
+        from apps.calepinage.services import devis_apercu
+        from apps.calepinage.services.electrique import CLE_ENTREE, enregistrer_fournisseur_temperatures
+
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        produits = self._produits_reels(self.company, 'a14')
+        self._semer_reelles(produits, 3, 'a14-lie')  # devis lié, onduleur désigné
+        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
+        with espion as compose:
+            lignes, _capture = _lire_liste(self)
+        self.assertEqual((len(lignes), compose.call_count), (3, 0))
+        libres = Calepinage.objects.filter(company=self.company, titre__startswith='Réelle')[:2]
+        for ligne in libres:  # sans devis lié, l'onduleur de l'entrée retiré : la composition le décide
+            resultat = copy.deepcopy(ligne.resultat)
+            resultat[CLE_ENTREE] = {k: v for k, v in resultat[CLE_ENTREE].items() if k != 'onduleur_produit'}
+            Calepinage.objects.filter(pk=ligne.pk).update(devis=None, resultat=resultat)
+        with espion as compose:
+            lignes, _capture = _lire_liste(self)
+        self.assertEqual(len(lignes), 3)
+        self.assertTrue(0 < compose.call_count <= 2, compose.call_count)  # le constat : une par ligne libre
+        self.assertEqual(len({appel.args[0].pk for appel in compose.call_args_list}), compose.call_count)
+
     # ── Témoins par clé de ``_cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
     def _semer_frais_sous_marqueur(self):
         """Les lignes « frais » de la file, l'entrée portant un ``onduleur_produit`` (SANS marqueur
