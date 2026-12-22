@@ -124,11 +124,19 @@
    ACAL1832 (rejeu 17, 1440 × 900) — la colonne tombait à 300 px (aucune place libre : `.cal-res` ne grandit qu'à son contenu) et
    « Du soleil au réseau » était coupée à « Autres pertes » : le milieu a la hauteur de la maquette, 448 px, fixe ; l'écran défile. */
 .cal-coque[data-expert='0'] .cal-coque-plein > .cal-coque-ecran-hote > .cal-res { flex: 1 0 auto; }
+/* Lot 69 — la zone qui défile (`.cal-coque-plein`, du bas de l'en-tête au haut du pied) devient le conteneur de hauteur du milieu :
+   `100cqh` est SA hauteur utile, pied « Pertes supposées » présent ou non (le pied est son frère, hors du défilement). Plus de
+   `100dvh - N` qui comptait à la main l'en-tête, le rail et le pied (et oubliait les 2 × 24 px de marge du cadre). Seulement
+   dès 1301 px (deux colonnes : en dessous la zone n'a pas de hauteur imposée et reste en flux normal). */
+@media (min-width: 1301px) {
+  .cal-coque[data-expert='0'] .cal-coque-plein:has(> .cal-coque-ecran-hote > .cal-res) { container-type: size; }
+}
 @container (min-width: 861px) {  /* deux colonnes seulement : étroit, les cartes s'empilent et l'écran défile */
-  /* Lot 69 — à 1440 × 900 le milieu (448 px) passait sous le pied collé : le graphe perdait son axe des mois. Il prend la place
-     qui reste entre les tuiles et le pied (fenêtre moins 530 px : en-tête 88, tuiles 212, bandeau et écarts 74, pied 150, marge),
-     jamais moins de 340 px (le graphe garde son axe, l'écran défile) ni plus de 448. */
-  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 clamp(340px, calc(100dvh - 530px), 448px); min-height: 340px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
+  /* Lot 69 — à 1440 × 900 le milieu (448 px) passait sous le pied collé : le graphe perdait son axe des mois (312 px restaient
+     pour 340). Il prend la hauteur utile de la zone moins ce qui le précède : tuiles 212 px, bandeau et écarts 74 px = 286 px
+     (à 900 : 598 - 286 = 312 px, mesure de l'écran). Plancher 260 px : titre 38, graphe 150, noms des mois 20, marges 52 ;
+     en dessous de cette hauteur la zone défile. Plafond 448 px, la maquette. */
+  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 clamp(260px, calc(100cqh - 286px), 448px); min-height: 260px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
   .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow-y: auto; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 32px; }
