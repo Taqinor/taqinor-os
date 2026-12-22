@@ -1,0 +1,32 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "par etape tech",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p9_par_etape_390_tech.png"
+  },
+  {
+   "etape": "manque",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p9_manque_prestation.png"
+  },
+  {
+   "etape": "contrats73",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p9_contrats73_tech.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "noms": [],
+  "tech_glisser": null,
+  "manque_choisi": "— Choisir —",
+  "manque_designation": "Installation et mise en service",
+  "contrats73": "Chantier — CHT-202612-0006\nUsine Atlas Plast — Mohammedia\nCHT-202612-0006 · Industriel / Commercial · 216 panneaux · 120 kWc · 6 onduleurs\nÀ l'heure\nCe que voit le client\nEn cours\nétape 4 sur 7 · pose le mardi 22 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape faite\n21 déc.\nEn cours\n— étape en cours\nVous êtes ici\nInstallé\n— étape à venir\nprévu 23 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nTerminer la pose\n\nÉcrire sur WhatsApp\nLe fil du chantier\nMatériel\n7 / 7\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nMar. 22\n02:52\nChecklist : « Onduleur » cochée\npar Hamza Chef\nMar. 22\n01:38\nChecklist : « Coffret DC » cochée\npar Hamza Chef\nLun. 21\n22:23\nTrois crochets supplémentaires demandés au dépôt pour demain matin.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Planifié → En cours\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-05 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-05 (2 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-05 (216 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation CRO-TOIT soldée par DEV-L5-05 (60 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-05 (20 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-10KR soldée par DEV-L5-05 (6 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation PAN-550M soldée par DEV-L5-05 (216 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier créé",
+  "liv_cartes": 1,
+  "liv_refs": [
+   "LIV-202612-0006"
+  ]
+ }
+}

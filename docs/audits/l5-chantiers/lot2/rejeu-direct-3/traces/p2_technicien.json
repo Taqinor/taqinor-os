@@ -1,0 +1,566 @@
+{
+ "requetes_en_echec": [
+  {
+   "etape": "reception75",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/75/"
+  }
+ ],
+ "console": [
+  {
+   "etape": "reception75",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  }
+ ],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "liste",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_liste.png"
+  },
+  {
+   "etape": "fiche69",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_fiche69.png"
+  },
+  {
+   "etape": "contrats69",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_contrats69.png"
+  },
+  {
+   "etape": "fiche73",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_fiche73.png"
+  },
+  {
+   "etape": "aujourdhui",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_aujourdhui.png"
+  },
+  {
+   "etape": "materiel",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_materiel.png"
+  },
+  {
+   "etape": "planning",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_planning.png"
+  },
+  {
+   "etape": "reception75",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_reception75.png"
+  },
+  {
+   "etape": "demandes",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_demandes.png"
+  },
+  {
+   "etape": "parc",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_parc.png"
+  },
+  {
+   "etape": "majournee",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_majournee.png"
+  },
+  {
+   "etape": "toit4",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_toit4.png"
+  },
+  {
+   "etape": "fin4",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_technicien_fin4.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "liste_table": {
+   "ths": [
+    "",
+    "RÉFÉRENCE",
+    "CLIENT",
+    "VILLE",
+    "STATUT",
+    "TYPE",
+    "ÉQUIPE",
+    "POSE PRÉVUE",
+    ""
+   ],
+   "rows": [
+    [
+     "",
+     "CHT-202612-0006 Nouveau",
+     "Usine Atlas Plast",
+     "Mohammedia",
+     "En cours",
+     "Industriel / Commercial",
+     "Équipe Hamza",
+     "22/12/2026",
+     ""
+    ]
+   ]
+  },
+  "liste": {
+   "url": "/chantiers",
+   "texte": "Chantiers\nLundi 21 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\n1\n1 nouveau(x) chantier(s)\nPar étape\nListe\nKanban\nCalendrier\nTous les statuts\nTous les types\nTous les techniciens\nTous les régimes\nArt. 33\nMes chantiers\nAvec annulés\nSans annulés\nAnnulés seuls\nSigné\n0\nMatériel commandé\n0\nPlanifié\n0\nEn cours\n1\nInstallé\n0\nRéceptionné\n0\nClôturé\n0\nEntonnoir\nColonnes\n7/7\n\t\nRÉFÉRENCE\n\t\nCLIENT\n\t\nVILLE\n\t\nSTATUT\n\t\nTYPE\n\t\nÉQUIPE\n\t\nPOSE PRÉVUE\n\t\n\t\nCHT-202612-0006\nNouveau\n\tUsine Atlas Plast\tMohammedia\t\nEn cours\n\tIndustriel / Commercial\tÉquipe Hamza\t22/12/2026\t\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "1 nouveau(x) chantier(s)",
+    "Par étape",
+    "Liste",
+    "Kanban",
+    "Calendrier",
+    "Tous les statuts",
+    "Tous les types",
+    "Tous les techniciens",
+    "Tous les régimes",
+    "Art. 33",
+    "Mes chantiers",
+    "Avec annulés",
+    "Sans annulés",
+    "Annulés seuls",
+    "Signé 0",
+    "Matériel commandé 0",
+    "Planifié 0",
+    "En cours 1",
+    "Installé 0",
+    "Réceptionné 0",
+    "Clôturé 0",
+    "Entonnoir",
+    "Colonnes 7/7",
+    "Tout sélectionner sur cette page",
+    "RÉFÉRENCE",
+    "Options de la colonne Référence",
+    "CLIENT",
+    "Options de la colonne Client",
+    "VILLE",
+    "Options de la colonne Ville",
+    "STATUT",
+    "Options de la colonne Statut",
+    "TYPE",
+    "Options de la colonne Type",
+    "ÉQUIPE",
+    "Options de la colonne Équipe",
+    "POSE PRÉVUE",
+    "Options de la colonne Pose prévue",
+    "Sélectionner la ligne 1",
+    "Voir",
+    "Plus d'actions sur la ligne",
+    "Page précédente [disabled]",
+    "Page suivante [disabled]"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "fiche69": {
+   "url": "/chantiers?id=69",
+   "texte": "Chantiers\nLundi 21 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\n1\n1 nouveau(x) chantier(s)\nCopier le lien\nPar étape\nListe\nKanban\nCalendrier\nTous les statuts\nTous les types\nTous les techniciens\nTous les régimes\nArt. 33\nMes chantiers\nAvec annulés\nSans annulés\nAnnulés seuls\nSigné\n0\nMatériel commandé\n0\nPlanifié\n0\nEn cours\n1\nInstallé\n0\nRéceptionné\n0\nClôturé\n0\nEntonnoir\nColonnes\n7/7\n\t\nRÉFÉRENCE\n\t\nCLIENT\n\t\nVILLE\n\t\nSTATUT\n\t\nTYPE\n\t\nÉQUIPE\n\t\nPOSE PRÉVUE\n\t\n\t\nCHT-202612-0006\nNouveau\n\tUsine Atlas Plast\tMohammedia\t\nEn cours\n\tIndustriel / Commercial\tÉquipe Hamza\t22/12/2026\t\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1\nChantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nPoser le 25 déc.\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nMar. 22\n02:39\nRejeu L2 direct n°3 : note de test du Directeur (à ignorer)\npar Directeur\nMar. 22\n01:25\nRejeu L2 direct n°2 : note de test du relecteur (à ignorer)\npar Directeur\nMar. 22\n00:37\nRejeu L2 direct : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n23:18\nRelecture lot 2 : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n22:23\nPortail : sonner deux fois, chien dans la cour.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-5KH soldée par DEV-L",
+   "logins": [
+    "demo_admin"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [
+    "par demo_admin@taqinor.local",
+    "par demo_admin@taqinor.local",
+    "par demo_admin@taqinor.local",
+    "par demo_admin@taqinor.local",
+    "Réservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation OND-5KH soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation PAN-550M soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Chantier créé à l'acceptation du devis DEV-L5-01 par demo_admin"
+   ],
+   "membre": 0,
+   "boutons": [
+    "1 nouveau(x) chantier(s)",
+    "Copier le lien",
+    "Par étape",
+    "Liste",
+    "Kanban",
+    "Calendrier",
+    "Tous les statuts",
+    "Tous les types",
+    "Tous les techniciens",
+    "Tous les régimes",
+    "Art. 33",
+    "Mes chantiers",
+    "Avec annulés",
+    "Sans annulés",
+    "Annulés seuls",
+    "Signé 0",
+    "Matériel commandé 0",
+    "Planifié 0",
+    "En cours 1",
+    "Installé 0",
+    "Réceptionné 0",
+    "Clôturé 0",
+    "Entonnoir",
+    "Colonnes 7/7",
+    "Tout sélectionner sur cette page",
+    "RÉFÉRENCE",
+    "Options de la colonne Référence",
+    "CLIENT",
+    "Options de la colonne Client",
+    "VILLE",
+    "Options de la colonne Ville",
+    "STATUT",
+    "Options de la colonne Statut",
+    "TYPE",
+    "Options de la colonne Type",
+    "ÉQUIPE",
+    "Options de la colonne Équipe",
+    "POSE PRÉVUE",
+    "Options de la colonne Pose prévue",
+    "Sélectionner la ligne 1",
+    "Voir",
+    "Plus d'actions sur la ligne",
+    "Page précédente [disabled]",
+    "Page suivante [disabled]"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "detail_onglets": [
+   "Aperçu",
+   "Jalons & gates",
+   "Matériel",
+   "Photos",
+   "Interventions",
+   "Documents & historique",
+   "Contrats"
+  ],
+  "contrats": {
+   "texte": "Youssef Bennani\nDocuments :\nFrançais\nالعربية\nLe contrat est suivi par le bureau.\n1\nÉtape 1 sur 4\nContrat d'installation\nCTR-202612-0002\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil.\n2\nÉtape 2 sur 4\nLivraison du matériel\nLIV-202612-0002\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nTélécharger\n3\nÉtape 3 sur 4\nRéception des travaux\nREC-202612-0002\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nTélécharger\n4\nÉtape 4 sur 4\nQuitus et certificat de garantie\nCLO-202612-0002\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil.",
+   "logins": [],
+   "montants": [],
+   "liv": [
+    "LIV-202612-0002"
+   ],
+   "boutons": [
+    "Français",
+    "العربية",
+    "Aperçu (PDF)",
+    "Télécharger",
+    "Aperçu (PDF)",
+    "Télécharger"
+   ]
+  },
+  "fiche73": {
+   "url": "/chantiers?id=73",
+   "texte": "Chantiers\nLundi 21 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\n1\n1 nouveau(x) chantier(s)\nCopier le lien\nPar étape\nListe\nKanban\nCalendrier\nTous les statuts\nTous les types\nTous les techniciens\nTous les régimes\nArt. 33\nMes chantiers\nAvec annulés\nSans annulés\nAnnulés seuls\nSigné\n0\nMatériel commandé\n0\nPlanifié\n0\nEn cours\n1\nInstallé\n0\nRéceptionné\n0\nClôturé\n0\nEntonnoir\nColonnes\n7/7\n\t\nRÉFÉRENCE\n\t\nCLIENT\n\t\nVILLE\n\t\nSTATUT\n\t\nTYPE\n\t\nÉQUIPE\n\t\nPOSE PRÉVUE\n\t\n\t\nCHT-202612-0006\nNouveau\n\tUsine Atlas Plast\tMohammedia\t\nEn cours\n\tIndustriel / Commercial\tÉquipe Hamza\t22/12/2026\t\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1\nChantier — CHT-202612-0006\nUsine Atlas Plast — Mohammedia\nCHT-202612-0006 · Industriel / Commercial · 216 panneaux · 120 kWc · 6 onduleurs\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nEn cours\nétape 4 sur 7 · pose le mardi 22 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape faite\n21 déc.\nEn cours\n— étape en cours\nVous êtes ici\nInstallé\n— étape à venir\nprévu 23 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nTerminer la pose\nÉcrire sur WhatsApp\nLe fil du chantier\nMatériel\n7 / 7\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nMar. 22\n01:38\nChecklist : « Coffret DC » cochée\npar Hamza Chef\nLun. 21\n22:23\nTrois crochets supplémentaires demandés au dépôt pour demain matin.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Planifié → En cours\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-05 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-05 (2 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-05 (216 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation CRO-TOIT soldée par DEV-L5-05 (60 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-05 (20 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-10KR soldée par DEV-L5-05 (6 déjà sorti(s) par la vente).\npar demo_admin@taqinor.loc",
+   "logins": [
+    "demo_admin"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [
+    "par demo_admin@taqinor.local",
+    "par demo_admin@taqinor.local",
+    "par demo_admin@taqinor.local",
+    "par demo_admin@taqinor.local",
+    "par demo_admin@taqinor.local",
+    "Réservation INST-STD soldée par DEV-L5-05 (1 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation TAB-ACDC soldée par DEV-L5-05 (2 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation STR-AC soldée par DEV-L5-05 (216 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation CRO-TOIT soldée par DEV-L5-05 (60 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation FIX-KIT soldée par DEV-L5-05 (20 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation OND-10KR soldée par DEV-L5-05 (6 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Réservation PAN-550M soldée par DEV-L5-05 (216 déjà sorti(s) par la vente).",
+    "par demo_admin@taqinor.local",
+    "Chantier créé à l'acceptation du devis DEV-L5-05 par demo_admin"
+   ],
+   "membre": 0,
+   "boutons": [
+    "1 nouveau(x) chantier(s)",
+    "Copier le lien",
+    "Par étape",
+    "Liste",
+    "Kanban",
+    "Calendrier",
+    "Tous les statuts",
+    "Tous les types",
+    "Tous les techniciens",
+    "Tous les régimes",
+    "Art. 33",
+    "Mes chantiers",
+    "Avec annulés",
+    "Sans annulés",
+    "Annulés seuls",
+    "Signé 0",
+    "Matériel commandé 0",
+    "Planifié 0",
+    "En cours 1",
+    "Installé 0",
+    "Réceptionné 0",
+    "Clôturé 0",
+    "Entonnoir",
+    "Colonnes 7/7",
+    "Tout sélectionner sur cette page",
+    "RÉFÉRENCE",
+    "Options de la colonne Référence",
+    "CLIENT",
+    "Options de la colonne Client",
+    "VILLE",
+    "Options de la colonne Ville",
+    "STATUT",
+    "Options de la colonne Statut",
+    "TYPE",
+    "Options de la colonne Type",
+    "ÉQUIPE",
+    "Options de la colonne Équipe",
+    "POSE PRÉVUE",
+    "Options de la colonne Pose prévue",
+    "Sélectionner la ligne 1",
+    "Voir",
+    "Plus d'actions sur la ligne",
+    "Page précédente [disabled]",
+    "Page suivante [disabled]"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "aujourdhui": {
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers\nLundi 21 décembre\nChantier, équipe, ville ou référence\nCtrl K\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\nChantiers en cours\n1\ndont 1 à l'heure et 0 en retard\n0\nSigné\n0\nMatériel commandé\n0\nPlanifié\n1\nEn cours\n0\nInstallé\n0\nRéceptionné\n0\nClôturé\nÉquipes sorties\n0\néquipe sur 1\nPrêts à poser\n0\nchantier\nÀ régler maintenant\nRien à régler pour l'instant.\nUne ligne disparaît dès qu'elle est réglée. Rien d'autre ne demande votre attention.\nSur le terrain aujourd'hui\nH\nÉquipe Hamza · 3 poseurs\nUsine Atlas Plast — Mohammedia · Pose, jour 3 sur 4\nPas encore parti\nCheck-list 7 / 11\nPhotos 0\nNuméros de série 98 / 222\nLes 7 prochains jours\nMer. 23\nUsine Atlas Plast, Pose\nOuvrir le planning",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Usine Atlas Plast — Mohammedia · Pose, jour 3 sur 4",
+    "Ouvrir le planning"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "materiel": {
+   "url": "/chantiers/materiel",
+   "texte": "Matériel\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nMatériel\nVous voyez le chargement du lendemain ; le reste du matériel est réservé aux personnes qui gèrent l’approvisionnement.\nÀ charger demain matin\nmer. 23\nAucun chargement prévu.",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "planning": {
+   "url": "/planification",
+   "texte": "Planning\nLundi 21 décembre\nAutres vues\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanning\nSemaine du 21 décembre\nlun. 21 au sam. 26 · 3 équipes\nÉquipes\nLun.\n21\nMar.\n22\nMer.\n23\nJeu.\n24\nVen.\n25\nSam.\n26\nH\nÉquipe Hamza\n3 poseurs\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 2 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 3 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 4 sur 4\nAucun chantier\nAucun chantier\nAucun chantier\nK\nÉquipe Karim\n3 poseurs\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nY\nÉquipe Youssef\n2 poseurs\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nPlein : planifié\nBordure orange et ⚠ : deux chantiers le même jour\nÀ placer sans date de pose\nAucun chantier sans date.\nCharge de la semaine\nÉquipe Hamza\n3\njours · 3 interventions\nÉquipe Karim\n0\njour · 0 intervention\nÉquipe Youssef\n0\njour · 0 intervention",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Semaine précédente",
+    "Semaine suivante",
+    "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour 2 sur 4",
+    "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour 3 sur 4",
+    "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour 4 sur 4"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "reception75": {
+   "url": "/chantiers/reception?id=75",
+   "texte": "Ce chantier est introuvable ou vous n'y avez pas accès.\nRetour aux chantiers\nRevenir en arrière",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Retour aux chantiers",
+    "Revenir en arrière"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": [
+    "Ce chantier est introuvable ou vous n'y avez pas accès."
+   ]
+  },
+  "demandes": {
+   "url": "/chantiers/demandes-achat",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\nFR\nClair\nSystème\nSombre\nR\nrev_technicien\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nDemandes d'achat\nRéquisitions de matériel chantier soumises à approbation.\nNouvelle demande\nColonnes\n6/6\nRÉFÉRENCE\n\t\nOBJET\n\t\nCHANTIER\n\t\nSTATUT\n\t\nPRIORITÉ\n\t\nBESOIN LE\nAucune demande d'achat\nCréez une réquisition avec « Nouvelle demande ».\nNouvelle demande",
+   "logins": [
+    "rev_technicien"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Nouvelle demande",
+    "Colonnes 6/6",
+    "RÉFÉRENCE",
+    "Options de la colonne Référence",
+    "OBJET",
+    "Options de la colonne Objet",
+    "CHANTIER",
+    "Options de la colonne Chantier",
+    "STATUT",
+    "Options de la colonne Statut",
+    "PRIORITÉ",
+    "Options de la colonne Priorité",
+    "BESOIN LE",
+    "Options de la colonne Besoin le",
+    "Nouvelle demande"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "demandes_ths": [
+   "RÉFÉRENCE",
+   "OBJET",
+   "CHANTIER",
+   "STATUT",
+   "PRIORITÉ",
+   "BESOIN LE"
+  ],
+  "parc": {
+   "url": "/chantiers/parc",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\nFR\nClair\nSystème\nSombre\nR\nrev_technicien\nPage introuvable (404)\nLa page demandée n'existe pas ou a été déplacée.\nRetour à l'accueil",
+   "logins": [
+    "rev_technicien"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Retour à l'accueil"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "majournee": {
+   "url": "/ma-journee",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nCHANTIERS\nCHANTIERS\nMa journée\nFR\nClair\nSystème\nSombre\nR\nrev_technicien\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nBonjour Hamza\nLundi 21 décembre\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\nMohammedia · pose, jour 2 sur 4\nCheck-list du jour\n6 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list\n4\npoints restants\nNuméros de série\n98\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\nFin de journée\nCarte et liste du jour\nContinuer le chantier",
+   "logins": [
+    "rev_technicien"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Tout est envoyé",
+    "Usine Atlas Plast",
+    "Itinéraire",
+    "Photos du jour 6 prises",
+    "Check-list 4 points restants",
+    "Numéros de série 98 sur 222",
+    "Voir la liste",
+    "Il me manque du matériel",
+    "Pourquoi ?",
+    "Fin de journée",
+    "Carte et liste du jour",
+    "Continuer le chantier"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": [
+    "Suivi interrompu — autorisez la géolocalisation\nPourquoi ?"
+   ]
+  },
+  "toit4": {
+   "url": "/ma-journee/sur-le-toit/4",
+   "texte": "Aujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nUsine Atlas Plast\nPose\nTout est envoyé\n2 sur 5 aujourd'hui\nArrivée\n09:12\nArrivée déclarée, sans position\n2\nSécurité\nEn cours\nEPI portés (casque, gants, chaussures, harnais si hauteur)\nConsignation électrique effectuée (VAT)\nZone de travail balisée et sécurisée\nÉchelle / échafaudage stable et vérifié\nProtections collectives ou harnais, et formation au travail en hauteur\nLevage (nacelle, grue) : périmètre balisé\nToiture fragile (fibrociment, lanterneaux) : cheminements protégés\nPlan de prévention et coactivité avec l'exploitant\nHabilitation électrique du personnel (référentiel à confirmer)\nCoupure et consignation coordonnées avec l'exploitant\nPermis de feu en cas de point chaud\nExtincteur à portée\nSigner les consignes\nTout le détail de l’intervention\n3\nPose et photos\nà venir\nPhotos demandées, check-list, numéros de série\n4\nFin de journée\nà venir\nChantier nettoyé, photo, note pour demain\n5\nSignature du client\nà venir\nLe dernier jour seulement\nTout est gardé sur le téléphone, même sans réseau.\nPrendre la photo suivante",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Signer les consignes [disabled]",
+    "Tout le détail de l’intervention",
+    "4 Fin de journée à venir Chantier nettoyé, photo, note pour "
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": [
+    "Tout est envoyé"
+   ]
+  },
+  "fin4": {
+   "url": "/ma-journee/fin-de-journee/4",
+   "texte": "Aujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nFin de journée\nUsine Atlas Plast\nLun. 21 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n6\nphotos\nCheck-list du jour : 6 sur 11\nNuméros de série relevés aujourd'hui : 98\nAu total : 98 sur 222 numéros relevés\nUn mot pour demain\nDicter\nTout est envoyé.\nTerminer la journée\nEnregistre votre retour au dépôt et le mot pour demain.",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Dicter"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": [
+    "Tout est envoyé."
+   ]
+  }
+ }
+}

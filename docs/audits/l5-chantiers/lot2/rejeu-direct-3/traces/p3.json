@@ -1,0 +1,374 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "aujourdhui",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_aujourdhui.png"
+  },
+  {
+   "etape": "materiel",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_materiel.png"
+  },
+  {
+   "etape": "liste",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_liste.png"
+  },
+  {
+   "etape": "planning",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_planning.png"
+  },
+  {
+   "etape": "planifier idrissi",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_planifier_bouton.png"
+  },
+  {
+   "etape": "planifier idrissi",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_planifier_dialog.png"
+  },
+  {
+   "etape": "semaine suivante",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_planning_s2.png"
+  },
+  {
+   "etape": "fiche72",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_fiche72.png"
+  },
+  {
+   "etape": "fiche72",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_replanifier_dialog.png"
+  },
+  {
+   "etape": "fiche68",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_fiche68.png"
+  },
+  {
+   "etape": "fiche71",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p3_fiche71.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "aujourdhui": {
+   "texte": "Chantiers\nLundi 21 décembre\nChantier, équipe, ville ou référence\nCtrl K\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\n1\nchantier avec un manque\nParc posé\nPlus\nChantiers\nChantiers en cours\n13\ndont 11 à l'heure et 2 en retard\n3\nSigné\n1\nMatériel commandé\n3\nPlanifié\n2\nEn cours\n2\nInstallé\n2\nRéceptionné\n0\nClôturé\nÉquipes sorties\n0\néquipe sur 3\nPrêts à poser\n1\nchantier\nYoussef Bennani : matériel complet, acompte reçu, date et équipe fixées\nÀ encaisser\n40 000\nDH\n2 étapes atteintes, pas encore facturées\nÀ régler maintenant\n5, du plus urgent au moins urgent\nHôtel Al Kasbah — Marrakech\nEn retard de 3 jours.\nReplanifier et prévenir\nVilla Idrissi — Mohammedia\nEn retard de 1 jour.\nReplanifier et prévenir\nRiad Fassi — Fès\n2 articles manquent, et l'Équipe Hamza est déjà prise mercredi.\nCoopérative Agdal — Meknès\nInstallé depuis 4 jours, réception pas encore faite.\nFixer la réception\nOmar Chraibi — Rabat\nInstallé depuis 9 jours, réception pas encore faite.\nFixer la réception\nUne ligne disparaît dès qu'elle est réglée. Rien d'autre ne demande votre attention.\nSur le terrain aujourd'hui\nH\nÉquipe Hamza · 3 poseurs\nUsine Atlas Plast — Mohammedia · Pose, jour 3 sur 4\nPas encore parti\nCheck-list 7 / 11\nPhotos 0\nNuméros de série 98 / 222\nK\nÉquipe Karim\nPas de chantier aujourd'hui\nVoir le planning\nY\nÉquipe Youssef\nPas de chantier aujourd'hui\nVoir le planning\nLes 7 prochains jours\nMer. 23\nUsine Atlas Plast, Pose (à déplacer) · Omar Chraibi, Contrôle · Riad Fassi, Pose (à déplacer)\nJeu. 24\nHôtel Al Kasbah, Pose · Riad Fassi, Raccordement\nVen. 25\nYoussef Bennani, Pose · Hôtel Al Kasbah, Pose · Ferme Aït Lahcen, Pose\nSam. 26\nYoussef Bennani, Pose\nOuvrir le planning",
+   "logins": [],
+   "montants": [
+    "40 000\nDH"
+   ],
+   "omar": "ABSENT",
+   "idrissi": "atteintes, pas encore facturées | À régler maintenant | 5, du plus urgent au moins urgent | Hôtel Al Kasbah — Marrakech | En retard de 3 jours. | Replanifier et prévenir | Villa Idrissi — Mohammedia | En retard de 1 jour. | Replanifier et prévenir | Riad Fassi — Fès | 2 articles manquent, et l'Équipe Hamza est déjà prise mercredi. | Coopérative Agdal — Meknès | Installé depuis 4 jours, réception pas encore faite. | Fixer la réception | Omar Chraibi — Rabat | ",
+   "kasbah": " acompte reçu, date et équipe fixées | À encaisser | 40 000 | DH | 2 étapes atteintes, pas encore facturées | À régler maintenant | 5, du plus urgent au moins urgent | Hôtel Al Kasbah — Marrakech | En retard de 3 jours. | Replanifier et prévenir | Villa Idrissi — Mohammedia | En retard de 1 jour. | Replanifier et prévenir | Riad Fassi — Fès | 2 articles manquent, et l'Équipe Hamza est déjà prise mercredi. | Coopérative Agdal — Meknès | Installé depuis 4 jou",
+   "fassi": " moins urgent | Hôtel Al Kasbah — Marrakech | En retard de 3 jours. | Replanifier et prévenir | Villa Idrissi — Mohammedia | En retard de 1 jour. | Replanifier et prévenir | Riad Fassi — Fès | 2 articles manquent, et l'Équipe Hamza est déjà prise mercredi. | Coopérative Agdal — Meknès | Installé depuis 4 jours, réception pas encore faite. | Fixer la réception | Omar Chraibi — Rabat | Installé depuis 9 jours, réception pas encore faite. | Fixer la récepti",
+   "prets": [
+    "Prêts à poser\n1"
+   ],
+   "jours": [
+    "jour 3 sur 4"
+   ]
+  },
+  "materiel": {
+   "texte": "Matériel\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\n1\nchantier avec un manque\nParc posé\nPlus\nMatériel\nPoses des 7 prochains jours\n2\njours de pose, 0 prêt et 2 avec un manque\nMer. 23\n!\nmanque\nVen. 25\n!\nmanque\nComplets\n5\nchantiers\nOmar Tazi, Villa Idrissi, Youssef Bennani, Villa El Amrani, Boulangerie Nour\nEn attente de livraison\n1\nchantier\nFerme Aït Lahcen, arrive le 24\nManques à commander\n2\narticles\n2 Riad Fassi\nPar chantier, dans l'ordre des poses\n7 à venir, 2 sur le chantier\nLun.\n21\nOmar Tazi — Casablanca\nHamza Chef\nComplet, attend l'acompte\n10 / 10\narticles\nComplet\nLun.\n21\nVilla Idrissi — Mohammedia\néquipe à choisir\nComplet, équipe à choisir\n6 / 6\narticles\nComplet\nFixer la date\nMer.\n23\nRiad Fassi — Fès\nÉquipe Hamza\nManque : 1 unité de coffret AC 25 A, 20 m de câble solaire 6 mm²\n4 / 6\narticles\nÀ commander\nVen.\n25\nYoussef Bennani — Casablanca\nÉquipe Hamza\nComplet, rangé pour Équipe Hamza\n6 / 6\narticles\nComplet\nOuvrir la fiche\nVen.\n25\nFerme Aït Lahcen — Berrechid\nSolo Poseur\nPompe immergée solaire 10 CV et Variateur de pompe solaire attendus le 24 déc.\n3 / 5\narticles\nEn route\nDonner des nouvelles\ndate\nà fixer\nVilla El Amrani — Témara\néquipe à choisir\nComplet, attend l'acompte\n4 / 4\narticles\nComplet\ndate\nà fixer\nBoulangerie Nour — Salé\néquipe à choisir\nComplet, attend l'acompte\n5 / 5\narticles\nComplet\nDéjà sur le chantier\njour\nà dater\nHôtel Al Kasbah — Marrakech\nÉquipe Karim\n0 / 67\nposés · 0 %\njour\n3 / 4\nUsine Atlas Plast — Mohammedia\nÉquipe Hamza\n98 / 222\nposés · 44 %\nLa liste de chaque chantier vient du devis signé. Rien n'est à ressaisir.\nÀ commander maintenant\nTous les manques réunis, tous chantiers confondus\nCoffret AC 25 A × 1 unité\nRiad Fassi · Dépôt Électrique Atlas\nen stock : 0\nCâble solaire 6 mm² × 20 m\nRiad Fassi · Câblerie du Nord\nen stock : 0\nCommander est réservé aux personnes qui ont le droit d’acheter.\nÀ charger demain matin\nmer. 23\nAucun chargement prévu.",
+   "logins": [],
+   "montants": [],
+   "omar": "n manque | Parc posé | Plus | Matériel | Poses des 7 prochains jours | 2 | jours de pose, 0 prêt et 2 avec un manque | Mer. 23 | ! | manque | Ven. 25 | ! | manque | Complets | 5 | chantiers | Omar Tazi, Villa Idrissi, Youssef Bennani, Villa El Amrani, Boulangerie Nour | En attente de livraison | 1 | chantier | Ferme Aït Lahcen, arrive le 24 | Manques à commander | 2 | articles | 2 Riad Fassi | Par chantier, dans l'ordre des poses | 7 à venir, 2 sur le chantier | Lun. | 21 | Omar Taz",
+   "idrissi": "rc posé | Plus | Matériel | Poses des 7 prochains jours | 2 | jours de pose, 0 prêt et 2 avec un manque | Mer. 23 | ! | manque | Ven. 25 | ! | manque | Complets | 5 | chantiers | Omar Tazi, Villa Idrissi, Youssef Bennani, Villa El Amrani, Boulangerie Nour | En attente de livraison | 1 | chantier | Ferme Aït Lahcen, arrive le 24 | Manques à commander | 2 | articles | 2 Riad Fassi | Par chantier, dans l'ordre des poses | 7 à venir, 2 sur le chantier | Lun. | 21 | Omar Tazi — Casablanca | ",
+   "kasbah": "articles | Complet | date | à fixer | Boulangerie Nour — Salé | équipe à choisir | Complet, attend l'acompte | 5 / 5 | articles | Complet | Déjà sur le chantier | jour | à dater | Hôtel Al Kasbah — Marrakech | Équipe Karim | 0 / 67 | posés · 0 % | jour | 3 / 4 | Usine Atlas Plast — Mohammedia | Équipe Hamza | 98 / 222 | posés · 44 % | La liste de chaque chantier vient du devis signé. Rien n'est à ressaisir. | À commander maintenant | Tous les manques réunis, tous chantiers c",
+   "fassi": " Idrissi, Youssef Bennani, Villa El Amrani, Boulangerie Nour | En attente de livraison | 1 | chantier | Ferme Aït Lahcen, arrive le 24 | Manques à commander | 2 | articles | 2 Riad Fassi | Par chantier, dans l'ordre des poses | 7 à venir, 2 sur le chantier | Lun. | 21 | Omar Tazi — Casablanca | Hamza Chef | Complet, attend l'acompte | 10 / 10 | articles | Complet | Lun. | 21 | Villa Idrissi — Mohammedia | équipe à choisir | Complet, équipe à choisir | 6 / 6 | articles | Complet",
+   "prets": [],
+   "jours": null
+  },
+  "liste_table": {
+   "ths": [
+    "",
+    "RÉFÉRENCE",
+    "CLIENT",
+    "VILLE",
+    "STATUT",
+    "TYPE",
+    "ÉQUIPE",
+    "POSE PRÉVUE",
+    ""
+   ],
+   "rows": [
+    [
+     "",
+     "CHT-202612-0014",
+     "Ferme Aït Lahcen",
+     "Berrechid",
+     "Matériel commandé",
+     "Agricole (pompage)",
+     "Solo Poseur",
+     "25/12/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0013",
+     "Riad Fassi",
+     "Fès",
+     "Planifié",
+     "Résidentiel",
+     "Équipe Hamza",
+     "23/12/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0012",
+     "Boulangerie Nour",
+     "Salé",
+     "Signé",
+     "Industriel / Commercial",
+     "à choisir",
+     "—",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0011",
+     "Villa El Amrani",
+     "Témara",
+     "Signé",
+     "Résidentiel",
+     "à choisir",
+     "—",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0010",
+     "École Al Manar",
+     "Kénitra",
+     "Réceptionné",
+     "Industriel / Commercial",
+     "à choisir",
+     "26/11/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0009",
+     "Villa Tazi",
+     "Rabat",
+     "Réceptionné",
+     "Résidentiel",
+     "à choisir",
+     "01/12/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0008",
+     "Omar Chraibi",
+     "Rabat",
+     "Installé",
+     "Résidentiel",
+     "Équipe Youssef",
+     "13/12/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0007",
+     "Coopérative Agdal",
+     "Meknès",
+     "Installé",
+     "Agricole (pompage)",
+     "Équipe Youssef",
+     "18/12/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0006",
+     "Usine Atlas Plast",
+     "Mohammedia",
+     "En cours",
+     "Industriel / Commercial",
+     "Équipe Hamza",
+     "22/12/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0005",
+     "Hôtel Al Kasbah",
+     "Marrakech",
+     "En cours En retard de 3 jours",
+     "Industriel / Commercial",
+     "Équipe Karim",
+     "24/12/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0004",
+     "Villa Idrissi",
+     "Mohammedia",
+     "Planifié En retard de 1 jour",
+     "Résidentiel",
+     "à choisir",
+     "21/12/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0002",
+     "Youssef Bennani",
+     "Casablanca",
+     "Planifié",
+     "Résidentiel",
+     "Équipe Hamza",
+     "25/12/2026",
+     ""
+    ],
+    [
+     "",
+     "CHT-202612-0001",
+     "Omar Tazi",
+     "Casablanca",
+     "Signé",
+     "—",
+     "Hamza Chef",
+     "21/12/2026",
+     ""
+    ]
+   ]
+  },
+  "liste": {
+   "texte": "Chantiers\nLundi 21 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\n13\n3 pose(s) à venir (≤ 7 j)\nExporter Excel\nPar étape\nListe\nKanban\nCalendrier\nTous les statuts\nTous les types\nTous les techniciens\nTous les régimes\nArt. 33\nMes chantiers\nAvec annulés\nSans annulés\nAnnulés seuls\nSigné\n3\nMatériel commandé\n1\nPlanifié\n3\nEn cours\n2\nInstallé\n2\nRéceptionné\n2\nClôturé\n0\n2 pose(s) en retard\nEntonnoir\nColonnes\n7/7\nExporter\n\t\nRÉFÉRENCE\n\t\nCLIENT\n\t\nVILLE\n\t\nSTATUT\n\t\nTYPE\n\t\nÉQUIPE\n\t\nPOSE PRÉVUE\n\t\n\t\nCHT-202612-0014\n\tFerme Aït Lahcen\tBerrechid\t\nMatériel commandé\n\tAgricole (pompage)\tSolo Poseur\t25/12/2026\t\n\t\nCHT-202612-0013\n\tRiad Fassi\tFès\t\nPlanifié\n\tRésidentiel\tÉquipe Hamza\t23/12/2026\t\n\t\nCHT-202612-0012\n\tBoulangerie Nour\tSalé\t\nSigné\n\tIndustriel / Commercial\tà choisir\t—\t\n\t\nCHT-202612-0011\n\tVilla El Amrani\tTémara\t\nSigné\n\tRésidentiel\tà choisir\t—\t\n\t\nCHT-202612-0010\n\tÉcole Al Manar\tKénitra\t\nRéceptionné\n\tIndustriel / Commercial\tà choisir\t26/11/2026\t\n\t\nCHT-202612-0009\n\tVilla Tazi\tRabat\t\nRéceptionné\n\tRésidentiel\tà choisir\t01/12/2026\t\n\t\nCHT-202612-0008\n\tOmar Chraibi\tRabat\t\nInstallé\n\tRésidentiel\tÉquipe Youssef\t13/12/2026\t\n\t\nCHT-202612-0007\n\tCoopérative Agdal\tMeknès\t\nInstallé\n\tAgricole (pompage)\tÉquipe Youssef\t18/12/2026\t\n\t\nCHT-202612-0006\n\tUsine Atlas Plast\tMohammedia\t\nEn cours\n\tIndustriel / Commercial\tÉquipe Hamza\t22/12/2026\t\n\t\nCHT-202612-0005\n\tHôtel Al Kasbah\tMarrakech\t\nEn cours\nEn retard de 3 jours\n\tIndustriel / Commercial\tÉquipe Karim\t24/12/2026\t\n\t\nCHT-202612-0004\n\tVilla Idrissi\tMohammedia\t\nPlanifié\nEn retard de 1 jour\n\tRésidentiel\tà choisir\t21/12/2026\t\n\t\nCHT-202612-0002\n\tYoussef Bennani\tCasablanca\t\nPlanifié\n\tRésidentiel\tÉquipe Hamza\t25/12/2026\t\n\t\nCHT-202612-0001\n\tOmar Tazi\tCasablanca\t\nSigné\n\t—\tHamza Chef\t21/12/2026\t\n1–13 sur 13\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+   "logins": [],
+   "montants": [],
+   "omar": "d de 1 jour | \tRésidentiel\tà choisir\t21/12/2026\t | \t | CHT-202612-0002 | \tYoussef Bennani\tCasablanca\t | Planifié | \tRésidentiel\tÉquipe Hamza\t25/12/2026\t | \t | CHT-202612-0001 | \tOmar Tazi\tCasablanca\t | Signé | \t—\tHamza Chef\t21/12/2026\t | 1–13 sur 13 | 10 / page | 25 / page | 50 / page | 100 / page | Page 1 / 1",
+   "idrissi": "za\t22/12/2026\t | \t | CHT-202612-0005 | \tHôtel Al Kasbah\tMarrakech\t | En cours | En retard de 3 jours | \tIndustriel / Commercial\tÉquipe Karim\t24/12/2026\t | \t | CHT-202612-0004 | \tVilla Idrissi\tMohammedia\t | Planifié | En retard de 1 jour | \tRésidentiel\tà choisir\t21/12/2026\t | \t | CHT-202612-0002 | \tYoussef Bennani\tCasablanca\t | Planifié | \tRésidentiel\tÉquipe Hamza\t25/12/2026\t | \t | CHT-202612-0001 | \tOmar Tazi\tCasablanca\t | Signé | \t—\tHamza Chef\t21/12/2026\t | 1–13 sur 13 | 10 /",
+   "kasbah": "Équipe Youssef\t18/12/2026\t | \t | CHT-202612-0006 | \tUsine Atlas Plast\tMohammedia\t | En cours | \tIndustriel / Commercial\tÉquipe Hamza\t22/12/2026\t | \t | CHT-202612-0005 | \tHôtel Al Kasbah\tMarrakech\t | En cours | En retard de 3 jours | \tIndustriel / Commercial\tÉquipe Karim\t24/12/2026\t | \t | CHT-202612-0004 | \tVilla Idrissi\tMohammedia\t | Planifié | En retard de 1 jour | \tRésidentiel\tà choisir\t21/12/2026\t | \t | CHT-202612-0002 | \tYoussef Bennani\tCasablanca\t | Planifié | \tRé",
+   "fassi": "\t | TYPE | \t | ÉQUIPE | \t | POSE PRÉVUE | \t | \t | CHT-202612-0014 | \tFerme Aït Lahcen\tBerrechid\t | Matériel commandé | \tAgricole (pompage)\tSolo Poseur\t25/12/2026\t | \t | CHT-202612-0013 | \tRiad Fassi\tFès\t | Planifié | \tRésidentiel\tÉquipe Hamza\t23/12/2026\t | \t | CHT-202612-0012 | \tBoulangerie Nour\tSalé\t | Signé | \tIndustriel / Commercial\tà choisir\t—\t | \t | CHT-202612-0011 | \tVilla El Amrani\tTémara\t | Signé | \tRésidentiel\tà choisir\t—\t | \t | CHT-202612-0010 | \tÉcole Al Manar\tKénitra\t | Réc",
+   "prets": [],
+   "jours": null
+  },
+  "planning": {
+   "texte": "Planning\nLundi 21 décembre\nAutres vues\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanning\nSemaine du 21 décembre\nlun. 21 au sam. 26 · 6 équipes\nÉquipes\nLun.\n21\nMar.\n22\nMer.\n23\nJeu.\n24\nVen.\n25\nSam.\n26\nH\nÉquipe Hamza\n3 poseurs\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 2 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 3 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 4 sur 4\nRiad Fassi\nFès\n· Pose\n· 6,6 kWc\nDeux chantiers le même jour\nRiad Fassi\nFès\n· Raccordement\n· 6,6 kWc\nYoussef Bennani\nCasablanca\n· Pose\n· 6,96 kWc\nJour 1 sur 2\nYoussef Bennani\nCasablanca\n· Pose\n· 6,96 kWc\nJour 2 sur 2\nK\nÉquipe Karim\n3 poseurs\nAucun chantier\nAucun chantier\nAucun chantier\nHôtel Al Kasbah\nMarrakech\n· Pose\n· 37 kWc\nJour 3 sur 4\nHôtel Al Kasbah\nMarrakech\n· Pose\n· 37 kWc\nJour 4 sur 4\nAucun chantier\nY\nÉquipe Youssef\n2 poseurs\nCoopérative Agdal\nMeknès\n· Mise en service\n· 8 kWc\nAucun chantier\nOmar Chraibi\nRabat\n· Contrôle\n· 8,1 kWc\nAucun chantier\nAucun chantier\nAucun chantier\nH\nHamza Chef\nOmar Tazi\nCasablanca\n· Pose\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nS\nSolo Poseur\nÉcole Al Manar\nKénitra\n· Contrôle\n· 23 kWc\nAucun chantier\nAucun chantier\nAucun chantier\nFerme Aït Lahcen\nBerrechid\n· Pose\n· 7 kWc\nAucun chantier\nS\nSans équipe\nVilla Idrissi\nMohammedia\n· Pose\n· 5,8 kWc\nPlanifier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nPlein : planifié\nBordure orange et ⚠ : deux chantiers le même jour\nUN CONFLIT MERCREDI 23\nÉquipe Hamza : deux chantiers le même jour\nDécaler Riad Fassi au jeudi 24 décembre avec Youssef Technicien : premier créneau libre trouvé.\nRégler le conflit de mercredi\nÀ placer sans date de pose\nVilla El Amrani — Témara\n4,6 kWc\nAttend l'acompte\nSe place dès que l'acompte est en règle.\nBoulangerie Nour — Salé\n16 kWc\nAttend l'acompte\nSe place dès que l'acompte est en règle.\nCharge de la semaine\nÉquipe Hamza\n6\njours · 7 interventions\nMercredi 23 en double\nÉquipe Karim\n2\njours · 2 interventions\nÉquipe Youssef\n2\njours · 2 interventions\nHamza Chef\n1\njour · 1 intervention\nSolo Poseur\n2\njours · 2 interventions\nSans équipe\n1\njour · 1 intervention",
+   "logins": [],
+   "montants": [],
+   "omar": "érative Agdal | Meknès | · Mise en service | · 8 kWc | Aucun chantier | Omar Chraibi | Rabat | · Contrôle | · 8,1 kWc | Aucun chantier | Aucun chantier | Aucun chantier | H | Hamza Chef | Omar Tazi | Casablanca | · Pose | Aucun chantier | Aucun chantier | Aucun chantier | Aucun chantier | Aucun chantier | S | Solo Poseur | École Al Manar | Kénitra | · Contrôle | · 23 kWc | Aucun chantier | Aucun chantier | Aucun chantier | Ferme Aït Lahcen | Berrechid | · Pose | · 7 kWc | Aucun chantier | S | Sans ",
+   "idrissi": " | École Al Manar | Kénitra | · Contrôle | · 23 kWc | Aucun chantier | Aucun chantier | Aucun chantier | Ferme Aït Lahcen | Berrechid | · Pose | · 7 kWc | Aucun chantier | S | Sans équipe | Villa Idrissi | Mohammedia | · Pose | · 5,8 kWc | Planifier | Aucun chantier | Aucun chantier | Aucun chantier | Aucun chantier | Aucun chantier | Plein : planifié | Bordure orange et ⚠ : deux chantiers le même jour | UN CONFLIT MERCREDI 23 | Équipe Hamza : deux chantiers le même jour | Décaler Riad ",
+   "kasbah": "e | · 6,96 kWc | Jour 1 sur 2 | Youssef Bennani | Casablanca | · Pose | · 6,96 kWc | Jour 2 sur 2 | K | Équipe Karim | 3 poseurs | Aucun chantier | Aucun chantier | Aucun chantier | Hôtel Al Kasbah | Marrakech | · Pose | · 37 kWc | Jour 3 sur 4 | Hôtel Al Kasbah | Marrakech | · Pose | · 37 kWc | Jour 4 sur 4 | Aucun chantier | Y | Équipe Youssef | 2 poseurs | Coopérative Agdal | Meknès | · Mise en service | · 8 kWc | Aucun chantier | Omar Chraibi | Rabat | · Contrôle | · 8,1 kWc | Aucun chantier | Au",
+   "fassi": " | Mohammedia | · Pose | · 120 kWc | Jour 2 sur 4 | Usine Atlas Plast | Mohammedia | · Pose | · 120 kWc | Jour 3 sur 4 | Usine Atlas Plast | Mohammedia | · Pose | · 120 kWc | Jour 4 sur 4 | Riad Fassi | Fès | · Pose | · 6,6 kWc | Deux chantiers le même jour | Riad Fassi | Fès | · Raccordement | · 6,6 kWc | Youssef Bennani | Casablanca | · Pose | · 6,96 kWc | Jour 1 sur 2 | Youssef Bennani | Casablanca | · Pose | · 6,96 kWc | Jour 2 sur 2 | K | Équipe Karim | 3 poseurs | Aucun chantier | Aucun chantier",
+   "prets": [],
+   "jours": [
+    "Jour 2 sur 4",
+    "Jour 3 sur 4",
+    "Jour 4 sur 4",
+    "Jour 1 sur 2",
+    "Jour 2 sur 2",
+    "Jour 3 sur 4",
+    "Jour 4 sur 4"
+   ]
+  },
+  "kasbah_cells": [
+   "Équipes Lun. 21 Mar. 22 Mer. 23 Jeu. 24 Ven. 25 Sam. 26 H Équipe Hamza 3 poseurs Usine Atlas Plast Mohammedia · Pose · 1",
+   "Hôtel Al Kasbah Marrakech · Pose · 37 kWc Jour 3 sur 4",
+   "Hôtel Al Kasbah Marrakech · Pose · 37 kWc Jour 3 sur 4",
+   "Équipes Lun. 21 Mar. 22 Mer. 23 Jeu. 24 Ven. 25 Sam. 26 H Équipe Hamza 3 poseurs Usine Atlas Plast Mohammedia · Pose · 1",
+   "Hôtel Al Kasbah Marrakech · Pose · 37 kWc Jour 4 sur 4",
+   "Hôtel Al Kasbah Marrakech · Pose · 37 kWc Jour 4 sur 4"
+  ],
+  "overlaps": [],
+  "omar_cells": [
+   "Équipes Lun. 21 Mar. 22 Mer. 23 Jeu. 24 Ven. 25 Sam. 26 H Équipe Hamza 3 poseurs Usine Atlas Plast Mohammedia · Pose · 1",
+   "Omar Tazi Casablanca · Pose",
+   "Omar Tazi Casablanca · Pose"
+  ],
+  "planifier": [
+   {
+    "txt": "Planifier",
+    "aria": "Planifier Villa Idrissi",
+    "x": 270,
+    "y": 975,
+    "w": 112,
+    "h": 44,
+    "on_top": false,
+    "dessus": null
+   }
+  ],
+  "planifier_on_top_apres_scroll": true,
+  "dialog_planifier": {
+   "texte": "Planifier la pose · Villa Idrissi\nCHT-202612-0004 · l’acompte encaissé est exigé ; le statut du chantier ne change pas.\nDate de pose\nTechnicien\nGarder le technicien actuel\nYoussef (demo_tech)\nYoussef (demo_tech2)\nDirecteur\nAnas\nMehdi\nKarim\nRachid\nIlyas\nResponsable\nSolo\nHamza\nOmar\nLe client n’est pas prévenu automatiquement : après l’enregistrement, un message WhatsApp prêt vous est proposé.\nAnnuler\nPlanifier la pose",
+   "logins": [
+    "demo_tech",
+    "demo_tech2"
+   ],
+   "montants": [],
+   "boutons": [
+    "Annuler",
+    "Planifier la pose",
+    "Fermer"
+   ]
+  },
+  "dialog_apres_fermer": 0,
+  "planning_s2": {
+   "omar": [],
+   "jours": null
+  },
+  "fiche72": {
+   "texte": "Chantiers\nLundi 21 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\n13\n3 pose(s) à venir (≤ 7 j)\nCopier le lien\nExporter Excel\nPar étape\nListe\nKanban\nCalendrier\nTous les statuts\nTous les types\nTous les techniciens\nTous les régimes\nArt. 33\nMes chantiers\nAvec annulés\nSans annulés\nAnnulés seuls\nSigné\n3\nMatériel commandé\n1\nPlanifié\n3\nEn cours\n2\nInstallé\n2\nRéceptionné\n2\nClôturé\n0\n2 pose(s) en retard\nEntonnoir\nColonnes\n7/7\nExporter\n\t\nRÉFÉRENCE\n\t\nCLIENT\n\t\nVILLE\n\t\nSTATUT\n\t\nTYPE\n\t\nÉQUIPE\n\t\nPOSE PRÉVUE\n\t\n\t\nCHT-202612-0014\n\tFerme Aït Lahcen\tBerrechid\t\nMatériel commandé\n\tAgricole (pompage)\tSolo Poseur\t25/12/2026\t\n\t\nCHT-202612-0013\n\tRiad Fassi\tFès\t\nPlanifié\n\tRésidentiel\tÉquipe Hamza\t23/12/2026\t\n\t\nCHT-202612-0012\n\tBoulangerie Nour\tSalé\t\nSigné\n\tIndustriel / Commercial\tà choisir\t—\t\n\t\nCHT-202612-0011\n\tVilla El Amrani\tTémara\t\nSigné\n\tRésidentiel\tà choisir\t—\t\n\t\nCHT-202612-0010\n\tÉcole Al Manar\tKénitra\t\nRéceptionné\n\tIndustriel / Commercial\tà choisir\t26/11/2026\t\n\t\nCHT-202612-0009\n\tVilla Tazi\tRabat\t\nRéceptionné\n\tRésidentiel\tà choisir\t01/12/2026\t\n\t\nCHT-202612-0008\n\tOmar Chraibi\tRabat\t\nInstallé\n\tRésidentiel\tÉquipe Youssef\t13/12/2026\t\n\t\nCHT-202612-0007\n\tCoopérative Agdal\tMeknès\t\nInstallé\n\tAgricole (pompage)\tÉquipe Youssef\t18/12/2026\t\n\t\nCHT-202612-0006\n\tUsine Atlas Plast\tMohammedia\t\nEn cours\n\tIndustriel / Commercial\tÉquipe Hamza\t22/12/2026\t\n\t\nCHT-202612-0005\n\tHôtel Al Kasbah\tMarrakech\t\nEn cours\nEn retard de 3 jours\n\tIndustriel / Commercial\tÉquipe Karim\t24/12/2026\t\n\t\nCHT-202612-0004\n\tVilla Idrissi\tMohammedia\t\nPlanifié\nEn retard de 1 jour\n\tRésidentiel\tà choisir\t21/12/2026\t\n\t\nCHT-202612-0002\n\tYoussef Bennani\tCasablanca\t\nPlanifié\n\tRésidentiel\tÉquipe Hamza\t25/12/2026\t\n\t\nCHT-202612-0001\n\tOmar Tazi\tCasablanca\t\nSigné\n\t—\tHamza Chef\t21/12/2026\t\n1–13 sur 13\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1\nChantier — CHT-202612-0005\nHôtel Al Kasbah — Marrakech\nCHT-202612-0005 · Industriel / Commercial · 64 panneaux · 37 kWc · 3 onduleurs\nEn retard de 3 jours\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nEn cours\nétape 4 sur 7 · pose le jeudi 24 décembre, Équipe Karim\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape faite\n21 déc.\nEn cours\n— étape en cours\nVous êtes ici\nInstallé\n— étape à venir\nprévu 24 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nTerminer la pose\nÉcrire sur WhatsApp\nReplanifier la pose\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:23\nCamionnette au garage : reprise prévue mardi, client à prévenir.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Planifié → En cours\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-04 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-04 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-04 (64 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-04 (6 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-10KR soldée par DEV-L5-04 (3 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation PAN-550M soldée par DEV-L5-04 (64 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier créé\nChantier créé à l'acceptation du devis DEV-L5-04 par demo_admin\nLun. 7\nPaiement reçu : 93 000 DH\nVirement · FAC-202612-0004\nPrêt à poser ?\n4 sur 4\nAcompte reçu\n93 000 DH\nMatériel complet\n6 / 6\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n24 déc. · Équipe Karim\nL'argent\nVendu\n310 000 DH\nEncaissé\n93 000 DH\nReste\n217 000 DH\nProchain",
+   "logins": [
+    "demo_admin"
+   ],
+   "montants": [
+    "93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "217 000 DH"
+   ],
+   "installe": [
+    "Installé\n2",
+    "Installé\n\tRésidentiel\tÉquipe Youssef\t13/12/2026\t",
+    "Installé\n\tAgricole (pompage)\tÉquipe Youssef\t18/12/2026\t",
+    "Installé\n— étape à venir"
+   ],
+   "pose": [
+    "pose(s) à venir (≤ 7 j)",
+    "pose(s) en retard",
+    "Poseur\t25/12/2026\t",
+    "pose le jeudi 24 décembre, Équipe Karim",
+    "pose",
+    "pose",
+    "pose",
+    "pose prévue : — → 21 déc. 2026",
+    "poser ?"
+   ],
+   "replanifier": 1
+  },
+  "replanifier_dialog": "Replanifier la pose · Hôtel Al Kasbah\n\nCHT-202612-0005 · l’acompte encaissé est exigé ; le statut du chantier ne change pas.\n\nDate de pose\nTechnicien\nGarder le technicien actuel\nYoussef (demo_tech)\nYoussef (demo_tech2)\nDirecteur\nAnas\nMehdi\nKarim\nRachid\nIlyas\nResponsable\nSolo\nHamza\nOmar\n\nLe client n’est pas prévenu automatiquement : après l’enregistrement, un message WhatsApp prêt vous est proposé.\n\nAnnuler\nReplanifier la pose",
+  "replanifier_inputs": [
+   "date=2026-12-24",
+   "select-one="
+  ],
+  "replanifier_ferme": 1,
+  "fiche68": {
+   "texte": "Chantiers\nLundi 21 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\n13\n3 pose(s) à venir (≤ 7 j)\nCopier le lien\nExporter Excel\nPar étape\nListe\nKanban\nCalendrier\nTous les statuts\nTous les types\nTous les techniciens\nTous les régimes\nArt. 33\nMes chantiers\nAvec annulés\nSans annulés\nAnnulés seuls\nSigné\n3\nMatériel commandé\n1\nPlanifié\n3\nEn cours\n2\nInstallé\n2\nRéceptionné\n2\nClôturé\n0\n2 pose(s) en retard\nEntonnoir\nColonnes\n7/7\nExporter\n\t\nRÉFÉRENCE\n\t\nCLIENT\n\t\nVILLE\n\t\nSTATUT\n\t\nTYPE\n\t\nÉQUIPE\n\t\nPOSE PRÉVUE\n\t\n\t\nCHT-202612-0014\n\tFerme Aït Lahcen\tBerrechid\t\nMatériel commandé\n\tAgricole (pompage)\tSolo Poseur\t25/12/2026\t\n\t\nCHT-202612-0013\n\tRiad Fassi\tFès\t\nPlanifié\n\tRésidentiel\tÉquipe Hamza\t23/12/2026\t\n\t\nCHT-202612-0012\n\tBoulangerie Nour\tSalé\t\nSigné\n\tIndustriel / Commercial\tà choisir\t—\t\n\t\nCHT-202612-0011\n\tVilla El Amrani\tTémara\t\nSigné\n\tRésidentiel\tà choisir\t—\t\n\t\nCHT-202612-0010\n\tÉcole Al Manar\tKénitra\t\nRéceptionné\n\tIndustriel / Commercial\tà choisir\t26/11/2026\t\n\t\nCHT-202612-0009\n\tVilla Tazi\tRabat\t\nRéceptionné\n\tRésidentiel\tà choisir\t01/12/2026\t\n\t\nCHT-202612-0008\n\tOmar Chraibi\tRabat\t\nInstallé\n\tRésidentiel\tÉquipe Youssef\t13/12/2026\t\n\t\nCHT-202612-0007\n\tCoopérative Agdal\tMeknès\t\nInstallé\n\tAgricole (pompage)\tÉquipe Youssef\t18/12/2026\t\n\t\nCHT-202612-0006\n\tUsine Atlas Plast\tMohammedia\t\nEn cours\n\tIndustriel / Commercial\tÉquipe Hamza\t22/12/2026\t\n\t\nCHT-202612-0005\n\tHôtel Al Kasbah\tMarrakech\t\nEn cours\nEn retard de 3 jours\n\tIndustriel / Commercial\tÉquipe Karim\t24/12/2026\t\n\t\nCHT-202612-0004\n\tVilla Idrissi\tMohammedia\t\nPlanifié\nEn retard de 1 jour\n\tRésidentiel\tà choisir\t21/12/2026\t\n\t\nCHT-202612-0002\n\tYoussef Bennani\tCasablanca\t\nPlanifié\n\tRésidentiel\tÉquipe Hamza\t25/12/2026\t\n\t\nCHT-202612-0001\n\tOmar Tazi\tCasablanca\t\nSigné\n\t—\tHamza Chef\t21/12/2026\t\n1–13 sur 13\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1\nChantier — CHT-202612-0001\nOmar Tazi — Casablanca\nCHT-202612-0001 · 14 panneaux · 2 onduleurs\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nSigné\nétape 1 sur 7 · pose le lundi 21 décembre\nSigné\n— étape en cours\nVous êtes ici\nMatériel commandé\n— étape à venir\nPlanifié\n— étape à venir\nEn cours\n— étape à venir\nprévu 21 déc.\nInstallé\n— étape à venir\nprévu 21 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nDemander l'acompte\nOuvrir la vente\nLe fil du chantier\nMatériel\n10 / 10\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:09\nChantier créé\nChantier créé à l'acceptation du devis DEV-DEMO-0003 par demo_admin\nPrêt à poser ?\n3 sur 4\nAcompte reçu\nen attente\nMatériel complet\n10 / 10\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n21 déc. · Hamza Chef\nL'argent\nVendu\n110 400 DH\nEncaissé\n0 DH\nReste\n110 400 DH\nProchaine échéance : Acompte, à facturer.\nOmar Tazi\n12 Boulevard Zerktouni, Casablanca\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nOuvrir tout le détail",
+   "logins": [
+    "demo_admin"
+   ],
+   "montants": [
+    "110 400 DH",
+    "0 DH"
+   ]
+  },
+  "fiche71": {
+   "texte": "Chantiers\nLundi 21 décembre\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\n13\n3 pose(s) à venir (≤ 7 j)\nCopier le lien\nExporter Excel\nPar étape\nListe\nKanban\nCalendrier\nTous les statuts\nTous les types\nTous les techniciens\nTous les régimes\nArt. 33\nMes chantiers\nAvec annulés\nSans annulés\nAnnulés seuls\nSigné\n3\nMatériel commandé\n1\nPlanifié\n3\nEn cours\n2\nInstallé\n2\nRéceptionné\n2\nClôturé\n0\n2 pose(s) en retard\nEntonnoir\nColonnes\n7/7\nExporter\n\t\nRÉFÉRENCE\n\t\nCLIENT\n\t\nVILLE\n\t\nSTATUT\n\t\nTYPE\n\t\nÉQUIPE\n\t\nPOSE PRÉVUE\n\t\n\t\nCHT-202612-0014\n\tFerme Aït Lahcen\tBerrechid\t\nMatériel commandé\n\tAgricole (pompage)\tSolo Poseur\t25/12/2026\t\n\t\nCHT-202612-0013\n\tRiad Fassi\tFès\t\nPlanifié\n\tRésidentiel\tÉquipe Hamza\t23/12/2026\t\n\t\nCHT-202612-0012\n\tBoulangerie Nour\tSalé\t\nSigné\n\tIndustriel / Commercial\tà choisir\t—\t\n\t\nCHT-202612-0011\n\tVilla El Amrani\tTémara\t\nSigné\n\tRésidentiel\tà choisir\t—\t\n\t\nCHT-202612-0010\n\tÉcole Al Manar\tKénitra\t\nRéceptionné\n\tIndustriel / Commercial\tà choisir\t26/11/2026\t\n\t\nCHT-202612-0009\n\tVilla Tazi\tRabat\t\nRéceptionné\n\tRésidentiel\tà choisir\t01/12/2026\t\n\t\nCHT-202612-0008\n\tOmar Chraibi\tRabat\t\nInstallé\n\tRésidentiel\tÉquipe Youssef\t13/12/2026\t\n\t\nCHT-202612-0007\n\tCoopérative Agdal\tMeknès\t\nInstallé\n\tAgricole (pompage)\tÉquipe Youssef\t18/12/2026\t\n\t\nCHT-202612-0006\n\tUsine Atlas Plast\tMohammedia\t\nEn cours\n\tIndustriel / Commercial\tÉquipe Hamza\t22/12/2026\t\n\t\nCHT-202612-0005\n\tHôtel Al Kasbah\tMarrakech\t\nEn cours\nEn retard de 3 jours\n\tIndustriel / Commercial\tÉquipe Karim\t24/12/2026\t\n\t\nCHT-202612-0004\n\tVilla Idrissi\tMohammedia\t\nPlanifié\nEn retard de 1 jour\n\tRésidentiel\tà choisir\t21/12/2026\t\n\t\nCHT-202612-0002\n\tYoussef Bennani\tCasablanca\t\nPlanifié\n\tRésidentiel\tÉquipe Hamza\t25/12/2026\t\n\t\nCHT-202612-0001\n\tOmar Tazi\tCasablanca\t\nSigné\n\t—\tHamza Chef\t21/12/2026\t\n1–13 sur 13\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1\nChantier — CHT-202612-0004\nVilla Idrissi — Mohammedia\nCHT-202612-0004 · Résidentiel · 10 panneaux · 5,8 kWc · 1 onduleur\nEn retard de 1 jour\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le lundi 21 décembre\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 21 déc.\nInstallé\n— étape à venir\nprévu 21 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nChoisir l'équipe de pose\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-03 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-03 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5",
+   "logins": [
+    "demo_admin"
+   ],
+   "montants": [
+    "14 400 DH",
+    "14 400 DH",
+    "48 000 DH",
+    "33 600 DH"
+   ]
+  }
+ }
+}
