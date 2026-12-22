@@ -144,6 +144,40 @@ def _simulation_a_jour(calepinage):
         return False
 
 
+def _a_juger_a_jour(calepinage):
+    """La ligne que :func:`production_servie` passera par :func:`_simulation_a_jour` (au plus)."""
+    rangee = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
+    return isinstance(rangee, str) and bool(rangee) and _positif(getattr(calepinage, _ATTR_P50, None)) is not None
+
+
+def precharger_la_page(lignes, company):
+    """Lot 73 (E1) — sous ``selectors.page_de_liste`` (ouvert par la liste), ce que le jugement
+    « simulation à jour » de chaque ligne relirait sinon UNE fois PAR LIGNE : la société (même
+    instance), le ``resultat`` (différé par la liste, ACAL122) des seules lignes à juger, lu en
+    UNE requête bornée société, et les lignes rangées dans la mémoire de la page pour que leurs
+    leads et leurs pièces météo soient lus en une requête groupée chacun. Les valeurs servies
+    sont celles d'avant : seule la source des lectures change."""
+    from .. import selectors
+    from ..models import Calepinage
+
+    if company is None or getattr(company, 'pk', None) is None:
+        return
+    lignes = [ligne for ligne in lignes
+              if getattr(ligne, 'pk', None) is not None and str(ligne.company_id) == str(company.pk)]
+    for ligne in lignes:
+        ligne.company = company
+    a_juger = {ligne.pk: ligne for ligne in lignes
+               if _a_juger_a_jour(ligne) and 'resultat' in ligne.get_deferred_fields()}
+    if a_juger:
+        for pk, resultat in Calepinage.objects.filter(company=company, pk__in=list(a_juger)).values_list(
+                'pk', 'resultat'):
+            a_juger[pk].resultat = resultat
+    memoire = selectors._memoire()
+    if memoire is not None:
+        for ligne in lignes:
+            selectors._ranger_ligne(memoire, company, ligne)
+
+
 def production_servie(calepinage):
     """``(p50, nature)`` de la carte, jugés UNE fois par ligne.
 
