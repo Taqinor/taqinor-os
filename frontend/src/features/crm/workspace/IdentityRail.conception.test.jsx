@@ -77,6 +77,33 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
     expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('8,52 kWc conçus')
   })
 
+  it('Y-3 — sans pose, la pastille dit un besoin estimé, jamais « conçus »', () => {
+    const sansPose = render(
+      <IdentityRail
+        state={makeState({
+          facture_hiver: '1500',
+          conception: { kwc: 5.72, image_url: null, calepinage: null, devis: null, estime: true },
+        })}
+        onAction={vi.fn()}
+        users={[]}
+      />,
+    )
+    const chip = screen.getByTestId('lw-chip-conception')
+    expect(chip).toHaveTextContent('Besoin estimé d’après la facture : 5,72 kWc')
+    expect(chip).not.toHaveTextContent('conçus')
+    sansPose.unmount()
+    render(
+      <IdentityRail
+        state={makeState({
+          conception: { kwc: 5.72, image_url: null, calepinage: null, devis: null, estime: true },
+        })}
+        onAction={vi.fn()}
+        users={[]}
+      />,
+    )
+    expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('Besoin estimé : 5,72 kWc')
+  })
+
   it('lot 51 — « devisés » dit les kWc du devis (4 panneaux), jamais ceux de la conception (11 panneaux)', () => {
     const pose = (devis) => render(
       <IdentityRail
