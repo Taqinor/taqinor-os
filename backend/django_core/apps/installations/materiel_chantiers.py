@@ -20,9 +20,9 @@ from datetime import date, timedelta
 from django.utils import timezone
 
 from .models import Installation, Intervention, PreparationMaterielLigne
-from .prochaine_action import _jour, preparations_chantiers
+from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import initiale_equipe
-from .date_de_pose import dans_les_7_jours, dates_de_pose
+from .date_de_pose import dans_les_7_jours, dates_de_pose, equipe_de_pose, poses_retenues
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
 )
@@ -126,6 +126,8 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None):
             ligne, geste = f'Complet, {_ATTENTES[attend[0]]}', None
         elif not date_pose:
             ligne, geste = "Complet, prêt à poser dès qu'une date est fixée", 'fixer_date_pose'
+        elif not equipe:  # Rejeu R2 : une date sans équipe n'est pas « prêt »
+            ligne, geste = f'Complet, {EQUIPE_A_CHOISIR}', 'fixer_date_pose'
         else:
             # ACHT1425 : « prêt à poser » n'est dit que si la fiche le dit.
             ligne = ((f'Complet, rangé pour {equipe}' if equipe else 'Complet, prêt à poser')
@@ -229,6 +231,10 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
             poses_du_jour.setdefault(it.installation_id, it)
         if it.equipe_ref_id and it.installation_id not in equipes:
             equipes[it.installation_id] = it.equipe_ref.nom
+    # Rejeu R2/R5 — l'équipe d'un chantier à venir est CELLE DE SA POSE
+    # (``equipe_de_pose``, la règle de « Date et équipe ») ; en pose, repli
+    # sur la première équipe nommée.
+    equipes_pose = {pk: equipe_de_pose(p) for pk, p in poses_retenues(a_venir, today).items()}
     unite = _unites()
     dates = dates_de_pose(a_venir, today)
 
@@ -239,7 +245,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     preparations = preparations_chantiers(a_venir, user)  # LA définition, en lot
     for inst in a_venir:
         appro = approvisionnement_chantier(inst, preparations[inst.pk])
-        ligne, manques = _evaluer(inst, appro, equipes.get(inst.pk), unite, dates[inst.pk],
+        ligne, manques = _evaluer(inst, appro, equipes_pose.get(inst.pk), unite, dates[inst.pk],
                                   preparations[inst.pk])
         lignes_ch.append(ligne)
         if manques:

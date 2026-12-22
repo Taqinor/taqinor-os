@@ -59,8 +59,9 @@ def date_de_pose(installation, jour=None):
     return pose.date_prevue if pose is not None else installation.date_pose_prevue
 
 
-def dates_de_pose(installations, jour=None):
-    """``{pk: date|None}`` pour une liste de chantiers, en UNE requête."""
+def poses_retenues(installations, jour=None):
+    """``{pk: intervention de pose retenue | None}`` pour une liste de
+    chantiers, en UNE requête (équipe et technicien chargés)."""
     from .models import Intervention
     installations = list(installations)
     if not installations:
@@ -72,10 +73,30 @@ def dates_de_pose(installations, jour=None):
                        installation_id__in=[i.pk for i in installations],
                        type_intervention=Intervention.Type.POSE, annulee=False,
                        date_prevue__isnull=False)
-               .only('id', 'installation_id', 'date_prevue', 'type_intervention', 'annulee')):
+               .select_related('equipe_ref', 'technicien')):
         par_chantier.setdefault(it.installation_id, []).append(it)
-    out = {}
-    for inst in installations:
-        pose = _choisir(par_chantier.get(inst.pk, []), jour)
-        out[inst.pk] = pose.date_prevue if pose is not None else inst.date_pose_prevue
-    return out
+    return {inst.pk: _choisir(par_chantier.get(inst.pk, []), jour) for inst in installations}
+
+
+def equipe_de_pose(pose):
+    """Rejeu R2 — L'équipe d'une pose : l'équipe de l'intervention retenue, à
+    défaut son technicien (``fil_chantier.nom_personne``, jamais un
+    identifiant) ; ``None`` sans pose ou sans personne. Le responsable du
+    chantier (par défaut son créateur) n'est PAS une équipe de pose : même
+    règle que les lignes du planning (``planning_semaine._cle_ligne``)."""
+    if pose is None:
+        return None
+    if pose.equipe_ref_id:
+        return pose.equipe_ref.nom
+    if pose.technicien_id:
+        from .fil_chantier import nom_personne
+        return nom_personne(pose.technicien)
+    return None
+
+
+def dates_de_pose(installations, jour=None):
+    """``{pk: date|None}`` pour une liste de chantiers, en UNE requête."""
+    installations = list(installations)
+    poses = poses_retenues(installations, jour)
+    return {inst.pk: poses[inst.pk].date_prevue if poses[inst.pk] is not None
+            else inst.date_pose_prevue for inst in installations}

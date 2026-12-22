@@ -88,8 +88,9 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
                        'en manque')
     elif 'materiel' in manquants:
         raisons.append('Matériel incomplet')
-    if 'date_equipe' in manquants:
-        raisons.append('Date de pose non fixée')
+    if 'date_equipe' in manquants:  # Rejeu R2 : une date sans équipe le dit
+        raisons.append('Équipe à choisir' if manquants['date_equipe']['valeur']
+                       else 'Date de pose non fixée')
     if 'dossier_82_21' in manquants:
         detail = manquants['dossier_82_21']['valeur'] or ''
         raisons.append(f'Loi 82-21 : {detail}'.rstrip())
