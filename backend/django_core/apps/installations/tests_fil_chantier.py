@@ -116,7 +116,7 @@ class FilChantierTests(TestCase):
         self.assertIn('paiement', self._genres(r))
         paiement = next(e for e in r.data['entrees'] if e['genre'] == 'paiement')
         self.assertEqual(paiement['lien'], 'FAC-202612-0031')
-        self.assertIn('18600.00', paiement['titre'])
+        self.assertEqual(paiement['titre'], 'Paiement reçu : 18 600 DH')  # rejeu 2 : lu, jamais « 18600.00 »
         dates = [e['date_heure'] for e in r.data['entrees']]
         self.assertEqual(dates, sorted(dates, reverse=True))  # plus récent d'abord
 

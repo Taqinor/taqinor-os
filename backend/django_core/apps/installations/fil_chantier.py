@@ -98,13 +98,19 @@ def _materiel(bons):
                           ' · '.join(x for x in (b['reference'], b['fournisseur_nom']) if x))
 
 
+def _en_dh(montant):
+    """« 18 600 DH » (contrat ``chantier_fil.json``) : espace des milliers,
+    centimes après une virgule seulement s'il y en a."""
+    texte = '{:,.2f}'.format(Decimal(montant)).replace(',', ' ').replace('.', ',')
+    return f"{texte.removesuffix(',00')} DH"
+
+
 def _paiements(installation):
     factures = {f.id: f.reference for f in factures_de_la_vente(installation.devis, emises=True)}
     for p in paiements_des_factures(factures):
-        montant = '{:.2f}'.format(Decimal(p['montant']))
         ref = factures.get(p['facture_id'])
         yield _entree(f"pay-{p['id']}", 'paiement', p['date_paiement'],
-                      f'Paiement reçu : {montant} DH',
+                      f"Paiement reçu : {_en_dh(p['montant'])}",
                       ' · '.join(x for x in (p['mode_libelle'], ref) if x), lien=ref)
 
 
