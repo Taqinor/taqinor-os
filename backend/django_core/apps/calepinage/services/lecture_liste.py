@@ -169,15 +169,13 @@ def _porteur_du_jugement(calepinage):
     ``resultat`` ne porte que :func:`_cles_lues_par_le_jugement` (la ligne rangée dans la mémoire de
     la page garde son ``resultat`` différé : aucun autre lecteur ne voit ce résultat partiel) ;
     sinon la ligne elle-même (lecture d'avant, ``resultat`` entier chargé à la demande)."""
-    import copy
+    from .resultat import copie_portant_resultat
 
     leger = getattr(calepinage, _ATTR_RESULTAT_JUGE, None)
     differes = getattr(calepinage, 'get_deferred_fields', None)
     if not isinstance(leger, dict) or differes is None or 'resultat' not in differes():
         return calepinage
-    porteur = copy.copy(calepinage)
-    porteur.resultat = leger
-    return porteur
+    return copie_portant_resultat(calepinage, leger)
 
 
 def _a_juger_a_jour(calepinage):
