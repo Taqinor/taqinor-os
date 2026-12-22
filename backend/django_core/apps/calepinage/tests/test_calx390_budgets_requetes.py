@@ -724,29 +724,16 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             for pk in prechargees:
                 self.assertEqual(lecture_liste.production_servie(lignes[pk])[1], lecture_liste.NATURE_SIMULATION)
 
-    #: Lot 73 (E2, point 3) — requêtes AJOUTÉES par ligne jugée quand le matériel est RÉEL :
-    #: ``electrique.resoudre_materiel`` lit chaque produit désigné par
-    #: ``apps.stock.selectors.get_produit_scoped`` (sans mémo) puis sa fiche
-    #: (``specs_for_produit``), module et onduleur : au plus 2 × (produit + fiche + famille)
-    #: + 2 de marge. Les supprimer demande un mémo de page dans ``stock.selectors`` ou un
-    #: lecteur injecté dans ``resoudre_materiel`` (``electrique.py``, gelé : ≥ 2 000 lignes).
-    _REQUETES_PAR_LIGNE_MATERIEL_REEL = 8
+    #: Lot 69 (liste des calepinages) — requêtes AJOUTÉES par ligne jugée quand le matériel est RÉEL :
+    #: les produits et fiches du module et de l'onduleur sont lus UNE fois par page
+    #: (``services/produits_de_page.py``, mémo de la page de liste) : ce qui reste par ligne n'est plus le
+    #: catalogue (garanti à l'égalité par ``test_a9``) mais la conception de SON lead, lue telle que rangée.
+    _REQUETES_PAR_LIGNE_MATERIEL_REEL = 4
 
-    def test_a5_liste_jugee_sur_materiel_reel_croissance_bornee(self):
-        """Lot 73 (E2) — témoin SANS ``patch_materiel`` : le jugement « à jour » lit le VRAI
-        matériel du catalogue (produits et fiches en base). À 8 puis 16 lignes jugées, le
-        ``resultat`` entier n'est jamais transféré et la croissance du nombre de requêtes reste
-        bornée par ``_REQUETES_PAR_LIGNE_MATERIEL_REEL`` par ligne ajoutée (voir sa note)."""
-        import copy
-
-        from apps.calepinage.services.electrique import CLE_ENTREE, enregistrer_fournisseur_temperatures
-        from apps.crm.models import Lead
+    def _produits_reels(self, company, etiquette):
+        """Un module et un onduleur RÉELS (produit + fiche technique) de ``company`` : ``{rôle: pk}``."""
         from apps.stock.models import FicheTechnique, Produit
 
-        from .acal_livrables_helpers import LAYOUT_SIMULABLE, calepinage_simule_reel
-        from .test_acal_empreinte_simulation import _tmy_rejoue
-
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
         produits = {}
         for role, champs in (('module', {'vmp_v': 41.4, 'voc_v': 49.3, 'isc_a': 18.59, 'imp_a': 17.59,
                                          'pmax_wc': 710.0}),
@@ -754,34 +741,130 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                                            'ond_v_max_abs': 1100.0, 'ond_i_max_mppt_a': 26.0,
                                            'ond_ac_kw': 10.0, 'ond_phases': 3})):
             produit = Produit.objects.create(
-                company=self.company, nom='Témoin lot 73 %s' % role, sku='LOT73-%s' % role,
+                company=company, nom='Témoin lot 69 %s %s' % (role, etiquette), sku='LOT69-%s-%s' % (role, etiquette),
                 prix_achat=Decimal('999'), prix_vente=Decimal('1500'), quantite_stock=1)
-            FicheTechnique.objects.create(company=self.company, produit=produit, type_fiche=role, **champs)
+            FicheTechnique.objects.create(company=company, produit=produit, type_fiche=role, **champs)
             produits[role] = produit.pk
+        return produits
+
+    def _semer_reelles(self, produits, nombre, etiquette):
+        """``nombre`` calepinages simulés (un lead chacun) qui désignent tous le MÊME module et le MÊME onduleur."""
+        import copy
+
+        from apps.calepinage.services.electrique import CLE_ENTREE
+        from apps.crm.models import Lead
+
+        from .acal_livrables_helpers import LAYOUT_SIMULABLE, calepinage_simule_reel
+
         simule = calepinage_simule_reel()
+        for rang in range(nombre):
+            resultat = copy.deepcopy(simule.resultat)
+            resultat[CLE_ENTREE] = {**resultat[CLE_ENTREE], 'module_produit': produits['module'],
+                                    'onduleur_produit': produits['onduleur']}
+            lead = Lead.objects.create(company=self.company, nom='Réelle %s-%d' % (etiquette, rang))
+            Calepinage.objects.create(
+                company=self.company, lead_id=lead.pk, devis=self._devis(), titre='Réelle %d' % rang,
+                roof_layout=copy.deepcopy(LAYOUT_SIMULABLE), resultat=resultat)
 
-        def semer(nombre):
-            for rang in range(nombre):
-                resultat = copy.deepcopy(simule.resultat)
-                resultat[CLE_ENTREE] = {**resultat[CLE_ENTREE], 'module_produit': produits['module'],
-                                        'onduleur_produit': produits['onduleur']}
-                lead = Lead.objects.create(company=self.company, nom='Réelle %d-%d' % (nombre, rang))
-                Calepinage.objects.create(
-                    company=self.company, lead_id=lead.pk, devis=self._devis(), titre='Réelle %d' % rang,
-                    roof_layout=copy.deepcopy(LAYOUT_SIMULABLE), resultat=resultat)
+    @staticmethod
+    def _requetes_du_catalogue(capture):
+        """Les requêtes capturées qui lisent un produit ou sa fiche technique."""
+        return sum(1 for requete in capture.captured_queries
+                   if '"stock_produit"' in requete['sql'] or '"stock_fichetechnique"' in requete['sql'])
 
-        semer(8)
+    def test_a5_liste_jugee_sur_materiel_reel_croissance_bornee(self):
+        """Lot 73 (E2) — témoin SANS ``patch_materiel`` : le jugement « à jour » lit le VRAI
+        matériel du catalogue (produits et fiches en base). À 8 puis 16 lignes jugées, le
+        ``resultat`` entier n'est jamais transféré et la croissance du nombre de requêtes reste
+        bornée par ``_REQUETES_PAR_LIGNE_MATERIEL_REEL`` par ligne ajoutée (voir sa note)."""
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        produits = self._produits_reels(self.company, 'a5')
+        self._semer_reelles(produits, 8, 'a5-8')
         _lire_liste(self)  # à blanc : caches de processus
         lignes_8, capture_8 = _lire_liste(self)
-        semer(8)
+        self._semer_reelles(produits, 8, 'a5-16')
         lignes_16, capture_16 = _lire_liste(self)
         self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
-        self.assertTrue(any('"stock_produit"' in requete['sql'] for requete in capture_16.captured_queries),
+        self.assertTrue(self._requetes_du_catalogue(capture_16),
                         'le jugement doit lire le catalogue réel (sinon le témoin ne mesure rien)')
         self.assertEqual((_resultat_entier_charge(capture_8), _resultat_entier_charge(capture_16)), (0, 0))
         croissance = len(capture_16.captured_queries) - len(capture_8.captured_queries)
         self.assertLessEqual(croissance, 8 * self._REQUETES_PAR_LIGNE_MATERIEL_REEL,
                              '%d requêtes de plus pour 8 lignes' % croissance)
+
+    def test_a9_le_catalogue_est_lu_une_fois_par_page_pas_une_fois_par_ligne(self):
+        """Lot 69 — 8 puis 16 lignes qui partagent le MÊME module et le MÊME onduleur : le nombre de
+        requêtes sur le catalogue (produits, fiches) est ÉGAL (celui de la page, pas des lignes) ;
+        mutant « sans mémo de page » : il grandit avec les lignes."""
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        produits = self._produits_reels(self.company, 'a9')
+        self._semer_reelles(produits, 8, 'a9-8')
+        _lire_liste(self)  # à blanc : caches de processus
+        lignes_8, capture_8 = _lire_liste(self)
+        self._semer_reelles(produits, 8, 'a9-16')
+        lignes_16, capture_16 = _lire_liste(self)
+        self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
+        catalogue_8, catalogue_16 = self._requetes_du_catalogue(capture_8), self._requetes_du_catalogue(capture_16)
+        self.assertGreater(catalogue_8, 0, 'le jugement doit lire le catalogue réel')
+        self.assertEqual(catalogue_16, catalogue_8)
+        self.assertLessEqual(catalogue_16, 8)  # module + onduleur : produit, fiche, activité (conception)
+        with mock.patch('apps.calepinage.selectors.lu_pour_la_page', side_effect=lambda cle, lire: lire()):
+            _lignes, capture_sans = _lire_liste(self)  # mutant : lu à chaque ligne
+        self.assertGreater(self._requetes_du_catalogue(capture_sans), catalogue_16)
+
+    def test_a10_le_memo_de_page_ne_traverse_pas_deux_societes(self):
+        """Lot 69 — la société est dans chaque clé : le produit et la fiche lus pour une société ne
+        sont jamais servis à une autre, dans le même bloc de page ; rien ne survit au bloc."""
+        from apps.calepinage.selectors import page_de_liste
+        from apps.calepinage.services import produits_de_page
+        chez_nous = self._produits_reels(self.company, 'a10-nous')
+        chez_la_voisine = self._produits_reels(self.autre, 'a10-autre')
+        with page_de_liste():
+            produit = produits_de_page.get_produit_scoped(self.company, chez_nous['module'])
+            self.assertEqual(produit.pk, chez_nous['module'])
+            self.assertEqual(produits_de_page.specs_for_produit(produit).get('pmax_wc'), 710.0)
+            # le produit de l'autre société, demandé « en tant que » nous : introuvable, jamais servi du mémo
+            self.assertIsNone(produits_de_page.get_produit_scoped(self.autre, chez_nous['module']))
+            self.assertIsNone(produits_de_page.get_produit_scoped(self.company, chez_la_voisine['module']))
+            voisin = produits_de_page.get_produit_scoped(self.autre, chez_la_voisine['module'])
+            self.assertEqual((voisin.pk, voisin.company_id), (chez_la_voisine['module'], self.autre.pk))
+            with self.assertNumQueries(0):  # relu du mémo, société par société
+                self.assertEqual(produits_de_page.get_produit_scoped(self.company, chez_nous['module']).pk,
+                                 chez_nous['module'])
+                self.assertEqual(produits_de_page.get_produit_scoped(self.autre, chez_la_voisine['module']).pk,
+                                 chez_la_voisine['module'])
+        with self.assertNumQueries(2):  # hors du bloc : rien ne survit, la base est relue à chaque appel
+            for _ in range(2):
+                self.assertEqual(produits_de_page.get_produit_scoped(self.company, chez_nous['module']).pk,
+                                 chez_nous['module'])
+
+    def test_a11_hors_de_la_liste_le_catalogue_est_relu_a_chaque_appel(self):
+        """Lot 69 — le détail d'un calepinage (hors ``page_de_liste``) lit comme avant : deux appels de
+        ``resoudre_materiel`` relisent chacun le catalogue (aucun mémo de module ni de processus)."""
+        from apps.calepinage.services.electrique import entree_stockee, resoudre_materiel
+
+        produits = self._produits_reels(self.company, 'a11')
+        self._semer_reelles(produits, 1, 'a11')
+        calepinage = Calepinage.objects.filter(company=self.company).latest('pk')
+        entree = entree_stockee(calepinage)
+        with mock.patch('apps.calepinage.services.electrique.materiel_de_la_conception', return_value={}):
+            resoudre_materiel(self.company, entree, calepinage=calepinage)  # à blanc : caches de processus
+            with CaptureQueriesContext(connection) as premiere:
+                lu = resoudre_materiel(self.company, entree, calepinage=calepinage)
+            with CaptureQueriesContext(connection) as seconde:
+                resoudre_materiel(self.company, entree, calepinage=calepinage)
+        self.assertEqual((lu['produits']['module'], lu['produits']['onduleur']),
+                         (produits['module'], produits['onduleur']))
+        self.assertGreater(self._requetes_du_catalogue(premiere), 0)
+        self.assertEqual(self._requetes_du_catalogue(seconde), self._requetes_du_catalogue(premiere))
 
     # ── Témoins par clé de ``cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
     def _semer_frais_sous_marqueur(self):
