@@ -498,6 +498,12 @@ function BoutonDevisCalepinageRendu({
   const [refus, setRefus] = useIssueRetenue(calepinageId, 'refus', utilisateurId)
   const estDirecteur = useEstDirecteurSansStore()
   const [conflit, setConflit] = useIssueRetenue(calepinageId, 'conflit', utilisateurId)
+  // Lot 69 — tout autre refus de la génération (pose incomplète d'un champ au sol, devis clos…) se montre de même :
+  // annoncé et amené dans la vue, jamais muet sous le pli.
+  const cadreConflit = useRef(null)
+  const cadreRefus = useRef(null)
+  useEffect(() => { if (conflit) cadreConflit.current?.scrollIntoView?.({ block: 'nearest' }) }, [conflit])
+  useEffect(() => { if (refus) cadreRefus.current?.scrollIntoView?.({ block: 'nearest' }) }, [refus])
   // ACAL923 — la question du 409 `confirmation_taille` (ACAL922) : `{detail, refus}` du serveur.
   const [confirmation, setConfirmation] = useIssueRetenue(calepinageId, 'confirmation', utilisateurId)
   // Recette R2-22 — le 409 `devis_existant` : `{detail, devis, reference}` du serveur.
@@ -1264,7 +1270,7 @@ function BoutonDevisCalepinageRendu({
       {/* REFUS SERVEUR — le bandeau NOMME le champ, le message est celui du
           serveur, mot pour mot. */}
       {refus && (
-        <div className="border border-alert-300/40 p-3" data-testid="cal-devis-refus">
+        <div ref={cadreRefus} className="border border-alert-300/40 p-3" data-testid="cal-devis-refus">
           <p className="text-xs font-semibold text-destructive">
             {libelleChamp(refus.champ)}
           </p>
@@ -1502,7 +1508,7 @@ function BoutonDevisCalepinageRendu({
       {/* 409 — le devis est figé (accepté, refusé, expiré ou remplacé). Le motif
           est celui du serveur ; l'écran choisit seulement d'offrir, ou non, la révision. */}
       {conflit && (
-        <div className="border border-brass-400/40 p-3" data-testid="cal-devis-conflit">
+        <div ref={cadreConflit} role="alert" className="border border-brass-400/40 p-3" data-testid="cal-devis-conflit">
           <RefusReplie texte={conflit.detail} classe="text-sm text-foreground" role="status" testId="cal-devis-conflit-plus" />
           {conflit.revision_possible && (
             <button

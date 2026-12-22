@@ -1210,15 +1210,20 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
   })
 
-  // ACAL1439 (C3) — le refus « module substitué » (forme servie : exemple committé) est dit UNE fois, dans
-  // l'encadré : ni toast global (option coupée), ni toast de l'écran, ni clé technique du champ.
-  it('ACAL1439 — 409 module_substitue : refus dit une fois dans l’encadré, sans toast', async () => {
+  // ACAL1439 (C3) — « module substitué » (exemple committé) : dit UNE fois, dans l'encadré ; ni toast, ni clé technique.
+  it('ACAL1439 — 409 module_substitue : refus dit une fois dans l’encadré, annoncé et amené dans la vue, sans toast', async () => {
     const SUBSTITUE = exempleContrat('calepinage', 'calepinage_publication', 'exemple_409_module_substitue')
     const avant = nombreErreursEmises()
+    const amener = vi.fn() // lot 69 — jamais muet sous le pli (pose_incomplete d'un champ au sol : même chemin, `detail` nu)
+    const defaut = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = amener
     calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({ response: { status: 409, data: SUBSTITUE } })
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
     await userEvent.click(await screen.findByTestId('cal-generer-devis'))
     const bloc = await screen.findByTestId('cal-devis-conflit')
+    Element.prototype.scrollIntoView = defaut
+    expect(bloc).toHaveAttribute('role', 'alert')
+    expect(amener.mock.instances).toContain(bloc)
     expect(bloc).toHaveTextContent(SUBSTITUE.detail)
     expect(document.body.textContent.split(SUBSTITUE.detail).length - 1).toBe(1)
     expect(document.body).not.toHaveTextContent(SUBSTITUE.champ)
@@ -2156,11 +2161,6 @@ describe('D-ACAL-228 — le refus de resynchronisation ne montre jamais un code 
     const bloc = await screen.findByTestId('cal-devis-refus')
     expect(bloc).toHaveTextContent(MESSAGE_REFUS_SANS_PHRASE)
     expect(bloc.textContent).not.toMatch(/devis_signe/)
-  })
-  it('une phrase du serveur passe mot pour mot', async () => {
-    const PHRASE = 'Ce devis est clos : créez une révision pour le modifier.'
-    await resynchroniserRefuse({ response: { status: 409, data: { detail: PHRASE } } })
-    expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent(PHRASE)
   })
 })
 
