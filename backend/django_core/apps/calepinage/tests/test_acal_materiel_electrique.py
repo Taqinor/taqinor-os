@@ -384,8 +384,8 @@ class ConceptionDUneAutreTailleSurCettePose(BaseMateriel):
         self.assertIn(MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE % (3, 408), materiel['absents'])
         self.assertIn("onduleur non désigné — désignez-le dans l'onglet Matériel électrique", materiel['absents'])
         self.assertIn('la conception du lead porte 3 panneaux, la pose en compte 408', ' | '.join(materiel['absents']))
-        # L'aperçu se lit sur un calepinage NON rattaché : lié à un brouillon d'une autre empreinte (celui du montage ci-dessus,
-        # DEV-ACAL56-1), il rend à juste titre le refus « déjà rattaché » que « Générer » rendrait (devis._ordre_de_generation).
+        # L'aperçu se lit sur un calepinage NON rattaché : lié à un brouillon d'une autre empreinte (DEV-ACAL56-1,
+        # ci-dessus), il rend à juste titre le refus « déjà rattaché » que « Générer » rendrait.
         libre = self._cette_pose(prevus=3, poses=408)
         apercu = self.api.get(f'{url_detail(libre.pk)}apercu-devis/')
         self.assertEqual(apercu.status_code, 200, apercu.data)
