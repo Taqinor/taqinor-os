@@ -4055,7 +4055,7 @@
       },
       {
         "champ": "site.pin",
-        "motif": "Position du site manquante : posez l'épingle du site sur la carte ou renseignez la ville du lead. La météo se demande à une latitude et une longitude, elles ne se devinent pas.",
+        "motif": "Position du site manquante : à l'étape Toit, posez l'épingle du site sur la carte (cherchez l'adresse puis cliquez « Localiser »), ou renseignez la ville du lead (champ Ville de sa fiche). La météo se demande à une latitude et une longitude, elles ne se devinent pas.",
         "cible": null
       }
     ]
