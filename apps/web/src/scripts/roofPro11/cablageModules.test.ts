@@ -352,7 +352,7 @@ describe('CALX109 câblage — le sélecteur de module du pan, créé par le con
   });
 
   it('`zones.ts` passe bien le 3ᵉ argument `moduleFor` à `computePanStats`', () => {
-    expect(SOURCE_ZONES).toContain('poseAfficheeDuPan(a, activeAreaId, liveActive), moduleDuPan);'); // T4-X2-010
+    expect(SOURCE_ZONES).toContain('poseDuPan(a), moduleDuPan);'); // T4-X2-010 ; lot 73 (f)
   });
 });
 
@@ -508,11 +508,62 @@ describe('ACAL1732 — un choix de panneau s’écrit sur tous les pans', () => 
     const zoneDoc = (id: string, moduleId?: string) => ({ id, label: id, vertices: rectRing(6, 5), obstacles: [], roofType: 'flat', pitchDeg: 0,
       facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, ...(moduleId ? { geometry: { moduleId, count: 0, panels: [] } } : {}) });
     const relire = (zones: ReturnType<typeof zoneDoc>[]) => {
-      const pans = hydrateFromDevis({ id: null, geometrie: { roof_layout: { version: 2, zones } }, cibleVendue: false }).zones as AreaRecord[];
+      const pans = hydrateFromDevis({ id: null, geometrie: { roof_layout: { version: 2, zones } } as never, cibleVendue: false }).zones as AreaRecord[];
       poserModuleDeDepart(pans, zones, null);
       return pans.map((p) => p.moduleId);
     };
     expect(relire([zoneDoc('z1', 'produit-1'), zoneDoc('z2')])).toEqual(['produit-1', 'produit-1']);
     expect(relire([zoneDoc('z1', 'produit-1'), zoneDoc('z2', 'produit-2'), zoneDoc('z3')])).toEqual(['produit-1', 'produit-2', undefined]);
+  });
+
+  // Lot 73 (f) — deux pans posés, le pan 1 quitté sans pose enregistrée : le document l'émet depuis son plan de rendu
+  // (7 panneaux) ; le tableau disait « à calculer » et son total ignorait ces 7 panneaux.
+  it('Lot 73 (f) — un pan non actif posé par son plan de rendu : sa ligne et le total du tableau suivent le document', () => {
+    const zoneDoc = (id: string, ring: unknown) => ({ id, label: id, vertices: ring, obstacles: [], roofType: 'flat', pitchDeg: 0,
+      facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true });
+    const zonesDoc = [zoneDoc('z1', rectRing(10, 8)), zoneDoc('z2', rectRing(6, 5, -7.5995, 33.5004))];
+    const areas = hydrateFromDevis({ id: null, geometrie: { roof_layout: { version: 2, activeAreaId: 'z2', zones: zonesDoc } } as never, cibleVendue: false }).zones as AreaRecord[];
+    areas[0].renderPlan = { pack: { azimuthDeg: 180, origin: [-7.6, 33.5] }, tiltDeg: 15, family: 'south', flush: false, count: 7,
+      grid: { panels: Array.from({ length: 7 }, (_, i) => ({ cx: i * 1.2 - 3, cy: 0 })), kwc: 5.04 } } as unknown as AreaRecord['renderPlan'];
+    document.body.innerHTML = '<div id="rp9-areas"><ul id="liste"></ul></div>';
+    const ctx = { ...ctxDeBase(areas, 'z2'), activeArea: () => areas[1], closed: true, surfacesPose: [],
+      dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'), areasTotalKwcEl: document.createElement('span') } } as unknown as Ctx;
+    const doc = serializeLayout(ctx);
+    expect(doc.zones[0].geometry?.count).toBe(7);
+    expect(doc.zones[0].geometry?.kwc).toBeCloseTo(5.04, 6);
+    createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+    const ligne = document.querySelector('[data-site-ligne="z1"]')?.textContent ?? '';
+    expect(ligne).toContain('7 modules');
+    expect(ligne).not.toContain('à calculer');
+    expect(document.querySelector('[data-site-resume]')?.textContent).toContain(`${doc.zones.reduce((s, z) => s + (z.geometry?.count ?? 0), 0)} modules`);
+    expect(document.querySelector('[data-area-row="z1"]')?.textContent).toContain('7 panneaux');
+    expect(document.querySelector('[data-area-row="z1"]')?.textContent).toContain('5,04');
+    expect(ctx.dom.areasTotalKwcEl?.textContent).toBe('5,04 kWc'); // le pied : la puissance du document, pas celle d'un seul pan
+  });
+});
+
+// ACAL574 — un pan « existant » refuse le changement de module : le sélecteur réaffiche le module RÉEL du pan.
+describe('ACAL574 — sélecteur « Module du pan » après un refus', () => {
+  it('pan existant : le choix refusé ne reste pas affiché, même sélecteur au focus', () => {
+    const areas = [zone('area-1', { moduleId: 'produit-1', existant: true } as Partial<AreaRecord>)];
+    const ctx = ctxAvecDom(areas, reponseCatalogue());
+    const zones = createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() });
+    const select = document.getElementById('rp9-pan-module-select') as HTMLSelectElement;
+    select.focus(); // l'utilisateur vient de l'ouvrir : la garde de focus de `syncModulePicker` joue
+    select.value = 'produit-2';
+    expect(zones.choisirModuleDuPanActif('produit-2')).toBe(false);
+    expect(areas[0].moduleId).toBe('produit-1');
+    expect(select.value).toBe('produit-1');
+  });
+
+  it('modèle grisé refusé : le sélecteur revient aussi au module du pan', () => {
+    const areas = [zone('area-1', { moduleId: 'produit-1' })];
+    const ctx = ctxAvecDom(areas, reponseCatalogue());
+    const zones = createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() });
+    const select = document.getElementById('rp9-pan-module-select') as HTMLSelectElement;
+    select.focus();
+    select.value = 'produit-2';
+    expect(zones.choisirModuleDuPanActif('produit-3')).toBe(false);
+    expect(select.value).toBe('produit-1');
   });
 });
