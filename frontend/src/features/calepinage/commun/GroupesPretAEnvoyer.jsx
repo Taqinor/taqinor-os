@@ -153,7 +153,7 @@ function Pourquoi({ controle }) {
           <span aria-hidden="true">?</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
+      <PopoverContent collisionPadding={16} className="max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] overflow-y-auto w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
         <ContenuPourquoi controle={controle} calepinageId={calepinageId} cause={cause} entree={entree} gesteServi={gesteServi} />
       </PopoverContent>
     </Popover>

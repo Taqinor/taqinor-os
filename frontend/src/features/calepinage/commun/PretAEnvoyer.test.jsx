@@ -862,6 +862,20 @@ describe('PretAEnvoyer — un calepinage sans lead ne parle pas du lead (T4-U4-0
     expect(screen.queryByTestId('cal-pret-sans-lead')).toBeNull()
     cleanup()
   })
+
+  it('Pourquoi : la bulle reste dans l’écran — hauteur et largeur bornées à la place libre, marge de bord', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([taille]))
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registreTaille })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { id: 207, lead: 4, client: null } })
+    monter({ calepinageId: 207, groupes: true })
+    const ligneTaille = await screen.findByTestId('cal-pret-ligne-taille_sans_facture')
+    await userEvent.click(within(ligneTaille).getByRole('button', { name: 'Pourquoi : Facture ou taille souhaitée renseignée' }))
+    const bulle = (await screen.findByText('Saisir la facture')).closest('[role="dialog"]')
+    expect(bulle.className).toContain('max-h-[var(--radix-popover-content-available-height)]')
+    expect(bulle.className).toContain('max-w-[var(--radix-popover-content-available-width)]')
+    expect(bulle.className).toContain('overflow-y-auto')
+    cleanup()
+  })
 })
 
 /* ACAL1983 — « Fiche incomplète » : le bouton dit « Compléter la fiche du module », pas « Régler dans … ». */
