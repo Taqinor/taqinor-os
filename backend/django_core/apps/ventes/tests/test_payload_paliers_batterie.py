@@ -1126,8 +1126,10 @@ class EcretageEmpreinteStableALEngagementBaseTests(TestCase):
 
     @contextlib.contextmanager
     def _chaine(self):
-        from apps.calepinage.tests.acal_livrables_helpers import patch_materiel
-        with patch_materiel(), \
+        # La lecture sous le MÊME matériel que la simulation de ``_simulation_complete`` (fiche avec la
+        # tolérance du module) : sous ``patch_materiel`` l'empreinte de simulation diffère, le résultat est
+        # tenu pour périmé et la base de production n'est pas servie (comme ACAL1237).
+        with self._materiel_complet(), \
                 mock.patch('apps.ventes.etude_horaire.profil_conso_du_devis',
                            return_value=([300.0] * 12, 'factures', None)), \
                 mock.patch.object(ecretage_onduleur, 'mettre_en_file') as en_file:
