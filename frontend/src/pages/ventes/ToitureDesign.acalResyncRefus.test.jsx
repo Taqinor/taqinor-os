@@ -223,6 +223,37 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
       expect(lien).toHaveAttribute('href', `/ventes/devis/${SYNC.exemple_version_creee.version_creee.id}`)
     })
 
+    // Lot 69 (v2-reserves) — l'annonce rend la même carte que l'atelier : avec un verdict électrique bloquant elle doit
+    // connaître le calepinage (lien « Régler ») et le droit SERVI `peut_deroger` (l'approbateur garde le bouton).
+    describe('verdict électrique bloquant annoncé avant le clic', () => {
+      const BLOQUE = { ...APERCU, refus_confirmation: {
+        code: 'verdict_electrique_bloquant', detail: 'Le verdict électrique est bloquant : le devis n’est pas resynchronisé.',
+        derogation_possible: true,
+        bloquants: [{ code: 'ISC', libelle: 'Isc cumulé hors spécification', detail: 'MPPT 1', cible: null }],
+      } }
+      const annoncerBloque = async (peutDeroger) => {
+        calepinageApi.calepinages.syncDevis.mockRejectedValue(A_CONFIRMER)
+        calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: BLOQUE })
+        calepinageApi.calepinages.get.mockResolvedValue({ data: { id: CTX.calepinage.id, permissions: { peut_deroger: peutDeroger } } })
+        await enregistrer()
+        return screen.findByTestId('cal-devis-resync-apercu')
+      }
+
+      it('un approbateur garde « Créer la version 2 »', async () => {
+        await annoncerBloque(true)
+        expect(await screen.findByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer la version 2')
+        expect(screen.queryByTestId('cal-devis-resync-refus')).toBeNull()
+      })
+
+      it('sans le droit : la phrase du refus et un lien « Régler » qui nomme le calepinage, jamais /undefined', async () => {
+        await annoncerBloque(false)
+        expect(screen.queryByTestId('cal-devis-resync-confirmer')).toBeNull()
+        const lien = await screen.findByTestId('cal-devis-resync-regler')
+        expect(lien.getAttribute('href')).toContain(`/calepinage/${CAL}`)
+        expect(lien.getAttribute('href')).not.toContain('undefined')
+      })
+    })
+
     it('« Annuler » : l’annonce se ferme, aucune confirmation n’est envoyée', async () => {
       calepinageApi.calepinages.syncDevis.mockRejectedValue(A_CONFIRMER)
       await annoncer()

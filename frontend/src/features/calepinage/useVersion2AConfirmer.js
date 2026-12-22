@@ -70,13 +70,23 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
   const corpsRef = useRef({})
   const enVol = useRef(false)
 
+  // Le droit de passer outre est celui que le serveur SERT dans le détail du calepinage (`permissions.peut_deroger`), lu
+  // seulement quand l'aperçu annonce un refus que la dérogation lèverait ; illisible = pas de droit (le bouton reste caché).
+  const lireDroitDeroger = async (apercu) => {
+    if (!apercu?.refus_confirmation?.derogation_possible) return false
+    try {
+      const detail = await calepinageApi.calepinages.get(calepinageId)
+      return !!detail?.data?.permissions?.peut_deroger
+    } catch { return false }
+  }
+
   const lireApercu = async (annonce, avis) => {
     try {
       const res = await calepinageApi.calepinages.apercuResync(calepinageId,
         { params: paramsApercu(corpsRef.current), suppressErrorToast: true })
       const apercu = res?.data ?? {}
       if (apercu.inchange) setEtat({ annonce, inchange: true, apercu: null, avis: null, refus: null, enCours: false })
-      else setEtat({ annonce, apercu, avis, refus: null, enCours: false })
+      else setEtat({ annonce, apercu, avis, refus: null, enCours: false, peutDeroger: await lireDroitDeroger(apercu) })
     } catch (err) {
       const lu = err?.response ? refusServeur(err).message : null
       setEtat({ annonce, apercu: null, avis: null, enCours: false, refus: lu || MESSAGE_APERCU_ILLISIBLE })
@@ -147,5 +157,5 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
 
   const annuler = () => setEtat(null)
 
-  return { etat, annoncer, confirmer, annuler }
+  return { etat, annoncer, confirmer, annuler, calepinageId }
 }
