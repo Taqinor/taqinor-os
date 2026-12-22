@@ -3392,7 +3392,7 @@ class RemplirConceptionsTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher
                 'manquants': [], 'module_produit': None}
         kwh = [150.0, 160.0, 190.0, 210.0, 230.0, 240.0, 250.0, 240.0, 210.0, 180.0, 150.0, 140.0]
 
-        def simuler(calepinage, *, materiel=None, client=None):  # ÉCRIT vraiment, sous verrou
+        def simuler(calepinage, *, materiel=None, client=None, forcer=False):  # ÉCRIT vraiment, sous verrou
             modifier_resultat(calepinage, lambda resultat: resultat.update(e6_simule=True))
             return {'complete': True}
 
