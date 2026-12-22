@@ -950,6 +950,15 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
   const INCOMPLETE = () => exempleContrat('calepinage', 'calepinage_resultat', 'acal1987_simulation_automatique')
   const avecAuto = (auto) => ({ ...JAMAIS(), simulation_automatique: { ...JAMAIS().simulation_automatique, ...auto } })
 
+  it('ACAL2155 — la simulation repart parce que la conception a changé : la phrase nomme la cause servie, sinon la phrase générale', async () => {
+    const motif = 'le matériel a changé depuis le dernier calcul'
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...avecAuto({ en_cours: true, job_id: 7, raison: null }), simulation_perimee: true, motif } })
+    rendre({ intervalleMs: 5 })
+    expect(await screen.findByText('Simulation en cours…')).toBeInTheDocument()
+    expect(screen.getByText(/le matériel a changé depuis le dernier calcul/)).toBeInTheDocument()
+    expect(screen.queryByText(/La pose enregistrée est complète/)).toBeNull()
+  })
+
   it('en file : « Simulation en cours… » sans bouton de calcul, puis le résultat sans clic', async () => {
     const enCours = avecAuto({ en_cours: true, job_id: 7 })
     calepinageApi.calepinages.resultat

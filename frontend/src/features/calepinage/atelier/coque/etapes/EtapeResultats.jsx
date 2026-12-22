@@ -633,6 +633,10 @@ export default function EtapeResultats({
     ? <NoteValeursPubliees simulation={data?.simulation} onVoirSources={voirSources} /> : null
   const auto = data?.simulation_automatique
   const enCours = !simule && auto?.en_cours === true
+  // ACAL2155 — la simulation repart parce que la conception a changé : la cause SERVIE (`motif`, la même phrase que la note de calcul)
+  // est nommée, au lieu de la phrase générale.  Sans cause servie, la phrase générale reste.
+  const raisonPerimee = data?.simulation_perimee === true && typeof data?.motif === 'string' && data.motif.trim()
+    ? `La simulation est repartie d’elle-même : ${data.motif.trim().replace(/\.$/, '')}.` : null
   // ACAL2015 / D-ACAL-86 — sans devis envoyé (aucun devis, ou un brouillon lié), à taille égale, la simulation à jour est LE
   // chiffre (le plus réaliste) : ni la production de la conception ni celle du devis brouillon ne sont redites à côté (les
   // phrases sans chiffre de la conception restent) ; les autres cas (autre taille, devis envoyé) restent comme avant.
@@ -696,7 +700,7 @@ export default function EtapeResultats({
       {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
-      {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} raison={auto?.raison} />}
+      {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} raison={auto?.raison || raisonPerimee} />}
       {!simule && !enCours && <SimulationEnAttente calepinageId={id} manquants={auto?.manquants} />}
       {!simule && !enCours && (
         <ResultatAvantSimulation calepinageId={id} data={dataAvant} parcours={parcours}
