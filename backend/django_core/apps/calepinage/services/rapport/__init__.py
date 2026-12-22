@@ -981,7 +981,18 @@ def rendre_rapport(calepinage, *, company=None, **options):
 
     La société est celle du calepinage quand l'appelant ne la fournit pas —
     jamais lue d'une requête.
+
+    La publication ``GET resultat/`` (lue par plusieurs sections et par le
+    schéma) n'est calculée qu'UNE fois par rapport, puis relâchée.
     """
+    from ..electrique import une_publication_par_lecture
+
+    with une_publication_par_lecture():
+        return _octets_du_rapport(calepinage, company=company, **options)
+
+
+def _octets_du_rapport(calepinage, *, company, **options):
+    """Le corps de ``rendre_rapport``, sous la mémoire de publication."""
     from ..pack_technique import compter_pages
     from .systeme import fusionner_octets_pdf
 
