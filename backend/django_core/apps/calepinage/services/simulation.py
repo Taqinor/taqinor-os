@@ -68,7 +68,7 @@ from .pvgis_serie import (
     EntreeInvalide, PvgisIndisponible, azimut_pvgis, jambes_du_pan,
 )
 from . import irradiation_mensuelle as _irr
-from . import (etapes as _etapes, production_parties as _parties,
+from . import (devis_apercu as _devis_apercu, etapes as _etapes, production_parties as _parties,
                transposition as _transposition)
 from .a_renseigner import construire as construire_a_renseigner
 from .bifacial_sheds import CLE_HORIZONTALE_LEGALE
@@ -773,7 +773,6 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
     from .agregation_electrique import affectation_du_calepinage, plans_raccordes
     from .cables import cables_du_calepinage
     from .chaines import bloc_electrique, bloc_pose
-    from .devis_apercu import onduleur_retenu_a_ranger
     from .electrique import TemperaturesInvalides, conception_du_calepinage, parametres_societe
     from .manquants_simulation import supposer_les_inclinaisons
     from .norme import norme_applicable
@@ -913,7 +912,8 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         # CALX183 — ``{affectation, motif, avertissements}`` : POURQUOI il n'y
         # a pas de table quand il n'y en a pas.
         'affectation': rattachement,
-        'onduleur_retenu': onduleur_retenu_a_ranger(calepinage, conception, materiel_resolu, entree, layout, materiel),
+        'onduleur_retenu': _devis_apercu.onduleur_retenu_a_ranger(calepinage, conception, materiel_resolu, entree,
+                                                                  layout, materiel),
     }
     return contexte, meta
 
