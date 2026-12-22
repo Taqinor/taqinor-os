@@ -1074,7 +1074,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual((len(lignes_25), len(lignes_50)), (25, 50))
         self.assertEqual((compose_25.call_count, compose_50.call_count), (0, 0))
         self.assertEqual(self._requetes_du_catalogue(capture_50), self._requetes_du_catalogue(capture_25))
-        for table in ('"crm_lead"', '"ventes_parametresgammes"'):  # le lead et les marques de la clé : par page
+        for table in ('"crm_lead"', '"ventes_parametresgammes"', '"ventes_devis"'):  # lead, marques, brouillons
             self.assertEqual(*(sum(table in requete['sql'] for requete in capture.captured_queries)
                                for capture in (capture_25, capture_50)), table)
         croissance = len(capture_50.captured_queries) - len(capture_25.captured_queries)
@@ -1088,7 +1088,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         changée (60 modules), onduleur rangé archivé au catalogue, onduleur désigné à la main. La fiche juge
         comme ``GET resultat/`` (empreinte du jour HORS du bloc de liste : la composition à chaque lecture). La
         composition (doublée : elle prend l'onduleur de la ligne tant qu'il est actif) ne sert, côté liste, QUE
-        la ligne à l'onduleur archivé (repli exact). Hors parité, documenté : un changement du catalogue qui
+        la ligne à l'onduleur archivé (repli exact). Hors parité, documenté : une fiche technique changée qui
         ferait retenir un AUTRE onduleur (``devis_apercu._onduleur_range_pour_la_liste``)."""
         import copy
 
@@ -1138,7 +1138,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         (l'onduleur du devis lu par la vraie composition), puis le lead passe avec batterie, de mono en tri, change
         de type d'installation, ou un brouillon réutilisable du lead apparaît à l'empreinte de la pose. La liste juge
         chaque ligne comme la fiche, et ne recompose QUE les quatre lignes changées (le témoin garde l'onduleur
-        rangé)."""
+        rangé). Catalogue que la composition classe : l'onduleur rangé n'est jamais nul, et un verdict au moins
+        diffère du témoin."""
         from apps.calepinage.services import devis_apercu, lecture_liste
         from apps.calepinage.services.electrique import (CLE_SIMULATION, empreinte_simulation_du_jour,
                                                          enregistrer_fournisseur_temperatures)
@@ -1149,13 +1150,15 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
 
         self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
         cas = ('temoin', 'batterie', 'mono_tri', 'type_installation', 'brouillon')
-        lignes = dict(zip(cas, self._semer_libres(self._produits_reels(self.company, 'a18'), len(cas), 'a18')))
+        lignes = dict(zip(cas, self._semer_libres(_catalogue_composable(self.company, 'a18'), len(cas), 'a18')))
         Lead.objects.filter(pk__in=Calepinage.objects.filter(pk__in=lignes.values()).values('lead_id')).update(
             raccordement='monophase', type_installation='residentiel', batterie_souhaitee='sans')
         for pk in lignes.values():
             ligne = Calepinage.objects.get(pk=pk)
-            ligne.resultat[CLE_SIMULATION].update(devis_apercu.onduleur_retenu_a_ranger(
-                ligne, None, {'produits': {'onduleur': devis_apercu.onduleur_du_devis(ligne)}}))
+            range_ = devis_apercu.onduleur_retenu_a_ranger(
+                ligne, None, {'produits': {'onduleur': devis_apercu.onduleur_du_devis(ligne)}})
+            self.assertIsNotNone(range_[devis_apercu.CLE_ONDULEUR_RETENU]['devis'], pk)
+            ligne.resultat[CLE_SIMULATION].update(range_)
             ligne.resultat[CLE_SIMULATION]['hash_entree'] = empreinte_simulation_du_jour(ligne)
             Calepinage.objects.filter(pk=pk).update(resultat=ligne.resultat)
         leads = {cas: Calepinage.objects.get(pk=pk).lead_id for cas, pk in lignes.items()}
@@ -1176,6 +1179,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                  else lecture_liste.NATURE_SIMULATION_PERIMEE for pk in lignes.values()}
         self.assertEqual(liste, fiche)
         self.assertEqual(liste[lignes['temoin']], lecture_liste.NATURE_SIMULATION)
+        self.assertTrue(any(liste[pk] != liste[lignes['temoin']] for pk in lignes.values()), liste)
         self.assertEqual({appel.args[0].pk for appel in compose.call_args_list},
                          {pk for cas, pk in lignes.items() if cas != 'temoin'})
 
