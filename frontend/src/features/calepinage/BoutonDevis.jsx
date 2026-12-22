@@ -1283,7 +1283,7 @@ function BoutonDevisCalepinageRendu({
                 {/* R52 (ACAL867) — le contrôle rouge se règle d'ici : « Régler » ouvre l'endroit du réglage. */}
                 <Link {...destinationRegler(calepinageId, b)} data-testid="cal-devis-regler"
                   className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline">
-                  Régler
+                  {etapeDuPoint(b) ? `Régler dans ${etapeDuPoint(b)}` : 'Régler'}
                 </Link>
               </li>
             ))}

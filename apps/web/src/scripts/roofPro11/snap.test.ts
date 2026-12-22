@@ -836,6 +836,9 @@ describe('ACAL2121 — les cotes d’obstacle à l’écran (window.__rp9Etiquet
     remonterEtiquettes({ getLayer: () => undefined, moveLayer: (id) => { sans.push(id); } });
     expect(sans).toEqual([]); // couche pas encore ajoutée : rien à déplacer
     expect(REGLAGE_ECART_TEXTE['text-padding']).toBe(ECART_ETIQUETTES_PX);
+    const { REGLAGE_TEXTE_ZONE } = await import('./etiquettesEcran');
+    expect(REGLAGE_TEXTE_ZONE['text-allow-overlap']).toBe(false); // ACAL2166 : le texte de bande cède devant une cote, il ne la recouvre pas
+    expect(REGLAGE_TEXTE_ZONE['text-padding']).toBe(ECART_ETIQUETTES_PX);
   });
 });
 

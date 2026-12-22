@@ -1349,6 +1349,14 @@ export const DataTable = forwardRef(function DataTable(
                             </Fragment>
                           )
                         }
+                        // Cellules collantes : fond OPAQUE (bg-card) + calque de la teinte que la ligne
+                        // pose en translucide, pour que la cellule suive sa ligne sans laisser
+                        // transparaître le contenu qui défile dessous.
+                        const teinteCollante = cn(
+                          'before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:content-[""]',
+                          isSelected ? 'before:bg-primary/5' : 'group-hover:before:bg-muted/40',
+                          isActive && 'before:bg-accent/40',
+                        )
                         return (
                           <Fragment key={rowKey}>
                             <tr
@@ -1384,7 +1392,7 @@ export const DataTable = forwardRef(function DataTable(
                               )}
                               {selectable && (
                                 <td
-                                  className="sticky start-0 z-[1] w-11 bg-inherit px-3"
+                                  className={cn('sticky start-0 z-[1] w-11 bg-card px-3', teinteCollante)}
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <span className={cn('inline-flex', !isSelected && 'opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 sm:opacity-0', isSelected && 'opacity-100')}>
@@ -1410,7 +1418,7 @@ export const DataTable = forwardRef(function DataTable(
                                   c.align === 'right' && 'text-right tabular-nums',
                                   c.align === 'center' && 'text-center',
                                   c.numeric && 'text-right tabular-nums',
-                                  (pinnedLeft || pinnedRight || (firstCol && c.frozen)) && 'sticky z-[1] bg-inherit',
+                                  (pinnedLeft || pinnedRight || (firstCol && c.frozen)) && ['sticky z-[1] bg-card', teinteCollante],
                                   pinnedLeft && scrollLeft > 0 && 'shadow-[2px_0_4px_-2px_rgb(12_19_53/0.18)]',
                                   pinnedRight && 'shadow-[-2px_0_4px_-2px_rgb(12_19_53/0.18)]',
                                   firstCol && 'font-medium text-foreground',
@@ -1446,7 +1454,9 @@ export const DataTable = forwardRef(function DataTable(
                               {rowActions && (
                                 <td
                                   className={cn(
-                                    'sticky end-0 z-[1] bg-inherit px-2',
+                                    // Fond plein : la ligne est transparente, « bg-inherit » laissait
+                                    // transparaître sous les icônes le contenu qui défile (badge « Fiche complète »).
+                                    'sticky end-0 z-[1] bg-card px-2', teinteCollante,
                                     'shadow-[-2px_0_4px_-2px_rgb(12_19_53/0.18)]',
                                   )}
                                   onClick={(e) => e.stopPropagation()}

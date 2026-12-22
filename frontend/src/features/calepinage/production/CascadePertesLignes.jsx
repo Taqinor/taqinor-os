@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { CHART_TOKENS } from '../../../ui/charts/chart-theme.js'
 import { useModeExpert } from '../atelier/modeExpert'
+import { referenceLisible } from '../reglages/profilDepart'
 import { libelleSource, texteEnergieLivree } from './DiagrammePertes.helpers'
 
 /* ACAL444 — la cascade de pertes en LIGNES horizontales, une par étape, dans
@@ -98,7 +99,7 @@ function Detail({ ligne, id }) {
       ? '—' : formatPercent(ligne.pertePct, { decimals: 1 })],
     ['Source', libelleSource(ligne.source)],
     ...(entree ? [['Entrée', entree]] : []),
-    ['Référence', ligne.reference || '—'],
+    ['Référence', referenceLisible(ligne.reference) || '—'],
     ['Énergie avant', kwh(ligne.kwhAvant)],
     ['Énergie après', kwh(ligne.kwhApres)],
   ]
