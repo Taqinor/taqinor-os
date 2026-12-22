@@ -871,14 +871,16 @@ describe('Lot 69 — lead agricole : le bouton du haut mène au devis agricole',
   it.each([
     [{ id: 7, reference: 'DEV-2026-0007' }, 'Ouvrir le devis agricole DEV-2026-0007', '/ventes/devis/7'],
     [null, 'Créer le devis agricole', '/ventes/devis/nouveau?lead=12'],
-  ])('devis agricole %o', async (devis, libelle, href) => {
+    // Fiche passée en agricole, conception périmée : le critère servi du refus serveur prime.
+    [null, 'Créer le devis agricole', '/ventes/devis/nouveau?lead=12', 'residentiel', true],
+  ])('devis agricole %o', async (devis, libelle, href, marche = 'agricole', requis = null) => {
     const { Provider } = await import('react-redux')
     const { configureStore } = await import('@reduxjs/toolkit')
     const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
     api.resultat.mockResolvedValue({ data: {} })
     api.get.mockResolvedValue({ data: {} })
     const base = exempleContrat('calepinage', 'calepinage_design_context')
-    const contexte = { ...base, chiffrage: { ...base.chiffrage, marche: 'agricole' },
+    const contexte = { ...base, devis_agricole_requis: requis, chiffrage: { ...base.chiffrage, marche },
       calepinage: { ...base.calepinage, lead: 12 }, cible: { ...base.cible, devis_agricole: devis } }
     render(
       <Provider store={store}>

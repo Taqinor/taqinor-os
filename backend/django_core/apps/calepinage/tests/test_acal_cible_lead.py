@@ -579,6 +579,15 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
                              mode_installation=Devis.ModeInstallation.AGRICOLE)
         self.assertEqual(self._contexte(calepinage)['cible']['devis_agricole']['id'], devis.pk)
         self.assertIsNone(sans_devis['devis_agricole'])
+        # MÊME critère que le refus serveur : la fiche du lead, pas la conception rangée.
+        self.assertIs(self._contexte(calepinage)['devis_agricole_requis'], True)
+        ranger_conception(lead=lead, etat='refus', marche='residentiel',
+                          refus={'code': 'facture', 'champ': 'facture_hiver', 'message': 'Facture.'})
+        perimee = self._contexte(calepinage)
+        self.assertIs(perimee['devis_agricole_requis'], True)
+        self.assertEqual(perimee['cible']['devis_agricole']['id'], devis.pk)
+        ranger_conception(lead=lead, etat='refus', marche='agricole',
+                          refus={'code': 'agricole', 'champ': 'type_installation', 'message': 'Pompage.'})
         # Lot 8, relecture finale (D-ACAL-106) — un Technicien (sa visite, aucun code ``ventes_*``) reçoit
         # le même champ de panneaux, un devis agricole qui existe sans être nommé ni lié. Mutant « sans
         # _sans_devis_nomme » ⇒ rouge.

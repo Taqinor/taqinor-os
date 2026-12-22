@@ -281,12 +281,35 @@ def _devis_agricole():
                      geste='Ouvrir le devis agricole')
 
 
+def lead_refuse_le_devis(calepinage):
+    """LE critère du refus serveur (``devis._refuser_lead_agricole``, lu sur la
+    fiche du lead), jamais recopié : ``True``/``False``, ``None`` sans lead. La
+    porte et l'atelier le lisent, pas le marché d'une conception rangée."""
+    lead_id = getattr(calepinage, 'lead_id', None)
+    if not lead_id:
+        return None
+    from apps.crm.selectors import get_company_lead
+
+    from .devis import DevisRefuse, _refuser_lead_agricole
+
+    try:
+        _refuser_lead_agricole(get_company_lead(
+            calepinage.company, lead_id, avec_corbeille=True))
+    except DevisRefuse:
+        return True
+    return False
+
+
 def controles_de_porte(calepinage):
     """Les cinq contrôles de porte, dans l'ordre du contrat. Ne lève pas."""
     # Lot 11 — un pompage ne produit aucune simulation : elle ne lui est pas demandée.
     # Lot 69 — son devis se fait depuis l'écran devis agricole : l'état explicite à la place.
-    pompage = _pompage(calepinage)
-    simulation = [_devis_agricole()] if pompage else [_simulation(calepinage)]
+    # Le devis agricole suit le critère du refus serveur ; sans lead, le marché
+    # de la conception.
+    agricole = lead_refuse_le_devis(calepinage)
+    if agricole is None:
+        agricole = _pompage(calepinage)
+    simulation = [_devis_agricole()] if agricole else [_simulation(calepinage)]
     return [*_portes(calepinage), *simulation, *_devis_lie(calepinage)]
 
 

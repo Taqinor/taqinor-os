@@ -139,6 +139,7 @@
     ],
     "variante": null,
     "pompe_devis": null,
+    "devis_agricole_requis": null,
     "chiffrage": {
       "marche": "residentiel",
       "regles_calcul": 15,
@@ -294,6 +295,7 @@
       "devis": 2
     },
     "pompe_devis": null,
+    "devis_agricole_requis": null,
     "chiffrage": {
       "marche": "residentiel",
       "regles_calcul": 15,
@@ -482,6 +484,7 @@
     ],
     "variante": null,
     "pompe_devis": null,
+    "devis_agricole_requis": null,
     "chiffrage": {
       "marche": "residentiel",
       "regles_calcul": 15,
