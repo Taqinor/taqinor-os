@@ -91,17 +91,17 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
         {preparation ? (
           <p className="cdoc-carte-motif" role="status" data-testid="cal-docs-attente">
             {longue
-              ? 'La préparation dure plus longtemps que prévu. '
+              ? 'La préparation dure plus longtemps que prévu : elle continue, patientez.'
               : `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`}
-            {longue && carte.source === 'document' && !carte.livre ? (
-              <button type="button" className="cdoc-carte-lien" data-testid="cal-docs-attente-relancer"
-                onClick={() => onTelecharger(carte)}>
-                Relancer
-              </button>
-            ) : null}
           </p>
         ) : null}
         <Erreurs erreurs={erreurs} />
+        {!enCours && erreurs?.length && carte.source === 'document' && !carte.livre ? (
+          <button type="button" className="cdoc-carte-lien" data-testid="cal-docs-attente-relancer"
+            onClick={() => onTelecharger(carte)}>
+            Relancer
+          </button>
+        ) : null}
       </div>
       <button type="button" className="cdoc-icone" disabled={!disponible || enCours} aria-busy={enCours || undefined}
         aria-label={`Télécharger : ${carte.titre}`} title="Télécharger"
