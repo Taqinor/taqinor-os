@@ -276,12 +276,16 @@ describe('V3 toit en pente — pente=inclinaison, face=azimut (imposés, non bal
     const dLat = 8 / 111320; const dLng = 20 / (111320 * Math.cos(LAT * DEG));
     const ring: LngLat[] = [[-7.62, LAT], [-7.62 + dLng, LAT], [-7.62 + dLng, LAT + dLat], [-7.62, LAT + dLat]];
     expect(azimutFaceEgout(ring, 0)).toBeCloseTo(180, 3);
-    const phrase = phraseFaceDeBiais(ring, 135, 0);
+    const designe = [{ index: 0, type: 'egout', manuel: true }];
+    const phrase = phraseFaceDeBiais(ring, 135, designe);
     expect(phrase).toBe('La face du pan n’est pas perpendiculaire à l’égout (écart de 45°) : corrigez la face du pan, ou le type de l’arête.');
     expect(phrase.match(/\d+/g)).toEqual(['45']); // le seul nombre est l'écart, mesuré sur le tracé
-    expect(phraseFaceDeBiais(ring, 0, 0)).toContain('tourne le dos à l’égout (écart de 180°)');
-    expect(phraseFaceDeBiais(ring, 195, 0)).toBe(''); // 15° d'écart : rien à dire
+    expect(phraseFaceDeBiais(ring, 0, designe)).toContain('tourne le dos à l’égout (écart de 180°)');
+    expect(phraseFaceDeBiais(ring, 190, designe)).toBe(''); // 10° d'écart : rien à dire
+    expect(phraseFaceDeBiais(ring, 195, designe)).toBe('');
     expect(phraseFaceDeBiais(ring, 135, undefined)).toBe(''); // égout inconnu : rien d'inventé
+    expect(phraseFaceDeBiais(ring, 135, [{ index: 0, type: 'egout' }])).toBe(''); // égout déduit de l'ancienne face : muet
+    expect(phraseFaceDeBiais(ring, 90, [{ index: 0, type: 'egout' }, { index: 1, type: 'rive', manuel: true }])).toBe('');
   });
 });
 
