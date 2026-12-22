@@ -470,7 +470,8 @@ describe('ToitureDesign — mode devis (PV20)', () => {
     rendreDevis(DEVIS_ID)
 
     expect(await screen.findByTestId('cal-introuvable'))
-      .toHaveTextContent('Calepinage introuvable.')
+      .toHaveTextContent('Ce calepinage n’existe pas, ou vous n’y avez pas accès (les techniciens voient les calepinages de leurs visites).') // P89-4
+    expect(screen.getByRole('link', { name: 'Retour aux calepinages' })).toHaveAttribute('href', '/calepinage')
     expect(screen.queryByTestId('cal-acces-refuse')).toBeNull()
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
     expect(initRoofToolPro8).not.toHaveBeenCalled()

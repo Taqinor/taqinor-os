@@ -115,6 +115,8 @@ import { useAtelierVues } from '../../features/calepinage/atelier/useAtelierVues
 import { useAtelierBoot, pousserAffectationAtelier, MESSAGE_ACCES_REFUSE } from '../../features/calepinage/atelier/useAtelierBoot.js'
 import '../../styles/roofbuilder.css'
 const MESSAGE_INTROUVABLE = 'Calepinage introuvable.' // = le texte posé par useAtelierBoot sur un 404
+// P89-4 — le serveur ne dit pas si le dossier existe : l'écran nomme les DEUX causes, sans rien révéler.
+const PHRASE_INTROUVABLE = 'Ce calepinage n’existe pas, ou vous n’y avez pas accès (les techniciens voient les calepinages de leurs visites).'
 // T4-U4-027 — l'écriture du document : l'écran dit lui-même chaque refus (bannière 409, message sous la barre) — pas de toast.
 const HASH_SCENE_VIDE = 'scene-vide' // Lot 11 — la référence « modifié ? » d'un toit neuf (aucun layout au premier geste)
 /* ACAL1661 — tourner ou incliner la carte / la 3D n'est pas une modification. Seuls les gestes qui NE PEUVENT QUE régler la vue :
@@ -1418,7 +1420,8 @@ function AtelierToiture({
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-        <p className="mt-6 text-sm text-destructive" role="alert" data-testid={loadError === MESSAGE_ACCES_REFUSE ? 'cal-acces-refuse' : 'cal-introuvable'}>{loadError}</p>
+        <p className="mt-6 text-sm text-destructive" role="alert" data-testid={loadError === MESSAGE_ACCES_REFUSE ? 'cal-acces-refuse' : 'cal-introuvable'}>{loadError === MESSAGE_ACCES_REFUSE ? loadError : PHRASE_INTROUVABLE}</p>
+        <Link to="/calepinage" className="mt-4 inline-flex min-h-[44px] items-center text-sm text-primary underline">Retour aux calepinages</Link>
       </div>
     )
   }
