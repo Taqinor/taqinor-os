@@ -664,37 +664,44 @@ class CodesDesMotifsOntUnIntituleTest(unittest.TestCase):
 
 
 class NoteDeLOnduleurJugeTest(unittest.TestCase):
-    """F2 (lot 72) — la note « jugé pour l'onduleur … » dit la vérité sur la provenance de l'onduleur jugé."""
+    """F2 (lot 72), lot 73 (B) — la note « jugé pour l'onduleur … » dit la vérité sur la provenance de
+    l'onduleur jugé : la phrase servie par ``ventes`` passe entière, jamais recoupée sur un séparateur."""
 
-    def _note(self, provenance, note_ventes):
+    def _note(self, provenance, *, nom='Y', produit=7, posees=9):
         from unittest import mock
 
         from apps.calepinage.services import pret_a_envoyer as pae
 
-        pose = {'onduleur_produit': 7, 'onduleur_provenance': provenance}
+        conception = {'etat': 'complet', 'option_retenue': 'a', 'valeurs': {'a': {
+            'verdicts': {'valeur': {}}, 'nb_panneaux': {'valeur': 9}, 'puissance_kwc': {'valeur': 4.95},
+            'onduleurs': {'valeur': [{'produit': 3, 'designation': 'X', 'quantite': 1}]}}}}
+        pose = {'nb_panneaux': posees, 'kwc': posees * 0.55, 'ratio': 1.1, 'chaines': [],
+                'onduleur_produit': produit, 'onduleur_provenance': provenance, 'onduleur_designation': nom}
         with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
-                        return_value={'etat': 'complet'}), \
+                        return_value=conception), \
                 mock.patch.object(pae, '_pose_jugee', return_value=pose), \
-                mock.patch('apps.ventes.selectors_conception.verdicts_pour_le_calepinage',
-                           return_value=({}, note_ventes, False)):
+                mock.patch('apps.ventes.conception.porte_calepinage.verdicts_electriques', return_value={}):
             return pae._verdicts_de_la_conception(mock.Mock())[1]
 
     def test_onduleur_propose_par_le_calcul_n_est_pas_dit_designe(self):
-        note = self._note('moteur', 'jugé pour l’onduleur désigné ; le calcul automatique aurait retenu « X »')
-        self.assertEqual(note, 'jugé pour l’onduleur proposé par le calcul')
+        self.assertEqual(self._note('moteur'), 'jugé pour l’onduleur proposé par le calcul'
+                                               ' ; le calcul automatique aurait retenu « X »')
 
     def test_onduleur_designe_garde_la_phrase_servie(self):
-        servie = 'jugé pour l’onduleur désigné ; le calcul automatique aurait retenu « X »'
-        self.assertEqual(self._note('explicite', servie), servie)
+        self.assertEqual(self._note('explicite'), 'jugé pour l’onduleur désigné'
+                                                  ' ; le calcul automatique aurait retenu « X »')
 
     def test_pose_d_un_autre_compte_garde_sa_part(self):
-        note = self._note(None, 'jugé pour la pose : 8 panneaux — la conception du lead en compte 9'
-                                ' ; jugé pour l’onduleur désigné ; le calcul automatique aurait retenu « X »')
-        self.assertEqual(note, 'jugé pour la pose : 8 panneaux — la conception du lead en compte 9'
-                               ' ; jugé pour l’onduleur proposé par le calcul')
+        self.assertEqual(self._note(None, posees=8),
+                         'jugé pour la pose : 8 panneaux — la conception du lead en compte 9 de 550 W'
+                         ' ; jugé pour l’onduleur proposé par le calcul'
+                         ' ; le calcul automatique aurait retenu « X »')
+
+    def test_onduleur_du_meme_nom_sans_comparaison(self):
+        self.assertEqual(self._note('moteur', nom='X'), 'jugé pour l’onduleur proposé par le calcul')
 
     def test_aucun_onduleur_jugé_aucune_phrase_ajoutee(self):
-        self.assertEqual(self._note(None, ''), '')
+        self.assertEqual(self._note(None, produit=None), '')
 
 
 if __name__ == '__main__':      # pragma: no cover

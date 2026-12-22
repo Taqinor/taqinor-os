@@ -425,8 +425,8 @@ MOTIF_A_RECALCULER = 'conception à recalculer'
 def verdicts_pour_le_calepinage(company, conception, pose):
     """Relecture E6 M4 + m3 — ``(verdicts | None, note, a_recalculer)`` que « Prêt à
     envoyer ? » montre pour la POSE ``pose`` (``{nb_panneaux, kwc, ratio, onduleur_produit,
-    chaines}``, lue par le calepinage) face à la conception servie ``conception`` (forme du
-    contrat) :
+    onduleur_provenance, onduleur_designation, chaines}``, lue par le calepinage) face à la
+    conception servie ``conception`` (forme du contrat) :
 
     * même nombre de panneaux : le verdict RANGÉ, tel quel ;
     * nombre différent (au niveau 14 la pose n'est pas une entrée du moteur) : LA MÊME
@@ -468,8 +468,19 @@ def verdicts_pour_le_calepinage(company, conception, pose):
     notes = [] if meme_pose else ['jugé pour la pose : %d panneaux — la conception du lead en compte %s'
                                   % (posees, _compte_de_la_conception(nombre, kwc_conception))]
     if moteur:
-        notes.append('jugé pour l’onduleur désigné ; le calcul automatique aurait retenu « %s »' % moteur)
+        notes.append(_note_de_l_onduleur_juge(pose, moteur))
     return dict(jugees, non_calcule=None), ' ; '.join(notes), False
+
+
+def _note_de_l_onduleur_juge(pose, moteur):
+    """Lot 73 (B) — la phrase dit d'où vient l'onduleur jugé : « désigné » seulement si la pose le porte en
+    provenance ``explicite`` ; sinon (``moteur`` / ``devis``) c'est celui que le calcul propose. « Le calcul
+    automatique aurait retenu « X » » ne s'ajoute que si X n'est pas le nom de l'onduleur jugé."""
+    qui = ('jugé pour l’onduleur désigné' if pose.get('onduleur_provenance') == 'explicite'
+           else 'jugé pour l’onduleur proposé par le calcul')
+    if moteur == pose.get('onduleur_designation'):
+        return qui
+    return '%s ; le calcul automatique aurait retenu « %s »' % (qui, moteur)
 
 
 def _onduleur_du_moteur(onduleurs, produit):

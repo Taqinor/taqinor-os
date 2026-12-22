@@ -401,7 +401,8 @@ class OnduleurDesigneJugeApresEnregistrementTest(SimpleTestCase):
         return jugement, _ratio_de_la_conception(jugement), regle
 
     def test_l_onduleur_designe_est_juge_et_le_moteur_nomme_a_part(self):
-        pose = {'nb_panneaux': 8, 'kwc': 5.68, 'ratio': 1.14, 'onduleur_produit': 5, 'chaines': []}
+        pose = {'nb_panneaux': 8, 'kwc': 5.68, 'ratio': 1.14, 'onduleur_produit': 5, 'chaines': [],
+                'onduleur_provenance': 'explicite'}
         (jugees, note, _r), controle, _regle = self._lignes(pose)
         self.assertEqual((jugees['ratio_dc_ac']['valeur'], jugees['ratio_dc_ac']['conforme']), (1.14, True))
         self.assertEqual(note, 'jugé pour l’onduleur désigné ; le calcul automatique aurait retenu '
