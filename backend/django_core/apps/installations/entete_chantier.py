@@ -30,7 +30,7 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
 from django.utils import timezone
 from django.apps import apps as django_apps
 
-from .date_de_pose import date_de_pose, intervention_de_pose
+from .date_de_pose import date_de_pose, fin_de_pose, intervention_de_pose
 from .models import Installation
 
 _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
@@ -149,7 +149,7 @@ def _date_prevue(inst, statut, pose):
     if statut == Installation.Statut.EN_COURS:
         return pose
     if statut == Installation.Statut.INSTALLE:
-        return inst.date_pose_fin_prevue or pose
+        return fin_de_pose(inst, pose) or pose  # R6 : jamais avant la pose
     return None
 
 
@@ -207,9 +207,8 @@ def equipe_pose(inst):
     nom = _texte(equipe.nom) if equipe is not None else None
     if debut is None and nom is None:
         return None
-    fin = inst.date_pose_fin_prevue
     return {'equipe_nom': nom, 'date_debut': _iso(debut),
-            'date_fin': _iso(fin if fin and (debut is None or fin >= debut) else None)}
+            'date_fin': _iso(fin_de_pose(inst, debut))}
 
 
 def _adresse(inst):

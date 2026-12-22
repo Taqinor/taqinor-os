@@ -358,6 +358,24 @@ class ComplementsDetailTests(TestCase):
         self.assertIsNone(frise['receptionne']['date'])
         self.assertIsNone(frise['cloture']['mention'])
 
+    def test_frise_installe_jamais_avant_la_date_de_pose(self):
+        """Rejeu R6 (fiche Kasbah) — une fin de pose antérieure à la date de
+        pose retenue (pose replanifiée) n'est plus servie : « Installé prévu »
+        lit la date de pose, et l'en-tête ne sert aucune fin."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_fin_prevue=datetime.date(2026, 12, 19))
+        data = self._detail()
+        installe = {e['cle']: e for e in data['frise']}['installe']
+        self.assertEqual((installe['date'], installe['mention']), ('2026-12-23', 'prévu 23 déc.'))
+        self.assertEqual(data['equipe_pose']['date_debut'], '2026-12-23')
+        self.assertIsNone(data['equipe_pose']['date_fin'])
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_fin_prevue=datetime.date(2026, 12, 26))
+        data = self._detail()
+        installe = {e['cle']: e for e in data['frise']}['installe']
+        self.assertEqual(installe['mention'], 'prévu 26 déc.')
+        self.assertEqual(data['equipe_pose']['date_fin'], '2026-12-26')
+
     def test_equipe_pose_de_l_intervention_de_pose(self):
         from apps.installations.models import Equipe, Intervention
         data = self._detail()

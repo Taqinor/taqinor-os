@@ -59,6 +59,15 @@ def date_de_pose(installation, jour=None):
     return pose.date_prevue if pose is not None else installation.date_pose_prevue
 
 
+def fin_de_pose(installation, debut):
+    """Rejeu R6 — la fin de pose prévue (``date_pose_fin_prevue``) n'est
+    servie que si elle ne précède pas la date de pose retenue ``debut`` : une
+    pose replanifiée plus tard rend l'ancienne fin caduque (``None``). Lue par
+    l'en-tête (``equipe_pose``) et la frise (« Installé prévu »)."""
+    fin = installation.date_pose_fin_prevue
+    return fin if fin and (debut is None or fin >= debut) else None
+
+
 def poses_retenues(installations, jour=None):
     """``{pk: intervention de pose retenue | None}`` pour une liste de
     chantiers, en UNE requête (équipe et technicien chargés)."""
