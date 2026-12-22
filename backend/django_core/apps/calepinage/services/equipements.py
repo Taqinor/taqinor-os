@@ -408,9 +408,10 @@ def comptes_differents(calepinage, document=None):
     """``(posés, prévus)`` quand le compte de la pose (``document``, sinon celle du calepinage) et celui de la
     conception courante (:func:`_panneaux_de_la_conception`) sont lus tous les deux et diffèrent, sinon
     ``None`` : LE prédicat « la conception n'est pas celle de cette pose » (les comptes de l'aperçu du devis,
-    l'onduleur non proposé de :func:`materiel_retenu`). Jamais un nombre supposé."""
+    l'onduleur non proposé de :func:`materiel_retenu`). Jamais un nombre supposé, et jamais pour une pose vide
+    (0 panneau : le calepinage n'est pas commencé, aucun écart à dire)."""
     poses, prevus = _panneaux_poses(calepinage, document), _panneaux_de_la_conception(calepinage)
-    if isinstance(poses, int) and isinstance(prevus, int) and poses != prevus:
+    if isinstance(poses, int) and isinstance(prevus, int) and poses > 0 and poses != prevus:
         return poses, prevus
     return None
 

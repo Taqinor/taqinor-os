@@ -431,6 +431,34 @@ class OnduleurDUneAutreTailleEnLecturePure(SimpleTestCase):
             with self.subTest(**cas):
                 self.assertIs(self._retenu(**cas), self.LU)
 
+    def _comptes(self, poses, prevus):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import equipements
+
+        with mock.patch.object(equipements, '_panneaux_poses', return_value=poses), \
+                mock.patch.object(equipements, '_panneaux_de_la_conception', return_value=prevus):
+            return equipements.comptes_differents(SimpleNamespace())
+
+    def test_pose_vide_jamais_un_ecart_le_materiel_d_avant(self):
+        self.assertIsNone(self._comptes(0, 6))
+        self.assertEqual(self._comptes(408, 3), (408, 3))
+        self.assertIsNone(self._comptes(None, 3))
+        self.assertIsNone(self._comptes(12, 12))
+        # le matériel retenu, lui, reste celui de la conception : aucune phrase « non proposé »
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import equipements
+
+        with mock.patch.object(equipements, '_panneaux_poses', return_value=0), \
+                mock.patch.object(equipements, '_panneaux_de_la_conception', return_value=6), \
+                mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                           return_value={'empreinte_pose': 'f' * 64}):
+            self.assertIs(equipements._sans_onduleur_d_une_autre_taille(
+                SimpleNamespace(layout_hash='f' * 64), self.LU), self.LU)
+
     def _ecart(self, ecart, *, brouillon=False):
         from types import SimpleNamespace
         from unittest import mock
