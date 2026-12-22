@@ -1069,8 +1069,10 @@ retiré plus un hook ajouté.
 | `cal-panneaux-module` | étape Panneaux : carte du modèle de panneau. |
 | `cal-pan-par-defaut` | étape Panneaux : pastille « Par défaut » du panneau par défaut de la société dans la liste des modèles (D-ACAL-169). |
 | `cal-panneaux-option-facture` | étape Panneaux : option « Couvrir la facture ». |
-| `cal-panneaux-prix-manquant` | étape Panneaux : « Chiffrage indisponible : un prix manque… » dans la carte « Couvrir la facture » (refus_code `prix_a_renseigner`, lot 69). |
-| `cal-panneaux-prix-manquant-plus` | étape Panneaux : « Voir le détail » de la phrase servie du prix manquant (lot 69). |
+| `cal-panneaux-prix-manquant` | étape Panneaux : « Chiffrage indisponible : N prix de prestations C&I à renseigner » dans la carte « Couvrir la facture » (refus_code `prix_a_renseigner`, lots 69 et 73). |
+| `cal-panneaux-prix-manquant-plus` | étape Panneaux : la liste repliée des postes sans prix et le lien vers le réglage (ou « à régler par un administrateur »). |
+| `cal-puce-prix-manquant` | étape Panneaux, bande de la carte : le même dire sous « De la consommation » déplié (lot 73). |
+| `cal-conception-prix-manquant` | étape Résultats : le même dire dans le refus de la conception (lot 73). |
 | `cal-panneaux-actualiser-conception` | étape Panneaux : « Actualiser » pendant le premier calcul de la conception du lead (relecture E5 B1). |
 | `cal-panneaux-option-max` | étape Panneaux : option « Le plus de panneaux ». |
 | `cal-panneaux-retirer-un` | étape Panneaux : « Retirer un panneau » en Guidé, grisé avec sa raison (T4-X7-012). |

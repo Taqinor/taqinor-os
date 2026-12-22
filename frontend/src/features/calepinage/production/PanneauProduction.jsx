@@ -41,6 +41,9 @@ import useExpertParUrl from './useExpertParUrl'
 import CarteFluxEnergie from './CarteFluxEnergie'
 import ChargesAjoutees from './ChargesAjoutees'
 import Pourquoi from '../commun/Pourquoi'
+import PrixARenseigner from '../commun/PrixARenseigner'
+import { phrasePrixARenseigner, postesDuMotif } from '../commun/prixARenseigner.helpers'
+import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 
 /* ============================================================================
    CAL236 — LE PANNEAU « PRODUCTION » DU MODULE.
@@ -146,6 +149,19 @@ export function LienHorsReglages({ calepinageId, champ, cible = null, motif = ''
    où se règle le champ, le lien qui y mène. Jamais la clé du champ ni un numéro. Rien sans refus. */
 // R42-1 (préparation) — `donnees` : le résultat déjà lu par l'écran ; sa clé servie `conception_refusee` (présente, même
 // `null`) gagne sur l'état publié en mémoire après un job ; absente, la mémoire seule (comportement d'avant).
+/* Lot 73 (P87-1) — un motif qui nomme des postes sans prix est dit court, la liste repliée ; tout autre, tel quel. */
+function MotifRefus({ calepinageId, motif }) {
+  const { donnees } = useLectureServie('cible', calepinageId)
+  const postes = postesDuMotif(motif, donnees?.prix_manquants)
+  if (!postes.length) return motif
+  return (
+    <>
+      {`Conception non recalculée : ${phrasePrixARenseigner(postes.length)}.`}
+      <PrixARenseigner postes={postes} titre={false} testId="cal-conception-prix-manquant" />
+    </>
+  )
+}
+
 export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', donnees = null }) {
   const enMemoire = useConceptionRefusee(calepinageId)
   const servie = conceptionRefuseeServie(donnees)
@@ -165,10 +181,10 @@ export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', don
     <div role="status" data-testid="cal-conception-refusee" data-nature="alerte"
       className={`flex items-start gap-2 rounded-md border border-warning/40 p-3 text-sm ${variante === 'carte' ? 'bg-card text-card-foreground' : 'bg-warning/10'}`}>
       <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-      <span>
-        {refus.motif}
+      <div className="min-w-0">
+        <MotifRefus calepinageId={calepinageId} motif={refus.motif} />
         {champLien && <LienHorsReglages calepinageId={calepinageId} champ={champLien} />}
-      </span>
+      </div>
     </div>
   )
 }
@@ -436,7 +452,7 @@ export function BoutonCalculer({
       ) : refus && (
         <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-destructive' : 'text-sm text-destructive'}
           role="alert" data-testid="calx48-refus">
-          {refus.motif}
+          <MotifRefus calepinageId={calepinageId} motif={refus.motif} />
           <LienHorsReglages calepinageId={calepinageId} champ={refus.champ} cible={refus.cible} motif={refus.motif} />
           {refusRenvoieAuxReglages(refus) && (
             <>

@@ -200,8 +200,12 @@ def corps_cible_factures(calepinage, cible, refus, calcul_en_cours, *, lire_couv
     (``services.devis_retenu.bloc_couverture_devis``), à côté de la nôtre, jamais à sa place."""
     if lire_couverture_devis is None:
         lire_couverture_devis = bloc_couverture_devis
+    from apps.ventes.services import postes_prix_a_renseigner
+
     return {'cible_factures': avec_couverture(calepinage, cible, lire_couverture=lire_couverture),
             'refus': refus, 'refus_code': refus_code, 'calcul_en_cours': calcul_en_cours,
+            # Lot 73 (P87-1) — les postes sans prix du refus, en liste (``[]`` pour tout autre refus).
+            'prix_manquants': postes_prix_a_renseigner(refus),
             'couverture_devis': lire_couverture_devis(calepinage)}
 
 
