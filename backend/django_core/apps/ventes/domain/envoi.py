@@ -498,6 +498,17 @@ def mark_devis_sent(*, devis, user=None, paire=True):
     return devis
 
 
+def ranger_etude_avant_envoi(devis):
+    """ACAL2159 (D1) — un brouillon qui part sans étude électrique rangée (aucune ligne
+    réenregistrée depuis que sa fiche est complète) la range AVANT la bascule, par le chemin de
+    l'enregistrement (``rafraichir_conception_electrique_devis`` : dessinable seulement, ne lève
+    jamais) : l'envoyé et son autre option décident leurs groupes comme l'aperçu du brouillon."""
+    from apps.ventes.electrical_service import (
+        conception_electrique_stockee, rafraichir_conception_electrique_devis)
+    if conception_electrique_stockee(devis) is None:
+        rafraichir_conception_electrique_devis(devis)
+
+
 def _envoyer_la_soeur(devis, user):
     """ADVS49 (D-ADVS-VER5-1) — « les deux » : la sœur brouillon part aussi, lien vivant ; T17 refusé = 409."""
     from apps.ventes.domain.gammes import GAMME_ENVOI_LES_DEUX, gamme_envoi, gamme_soeur
@@ -543,6 +554,7 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     # Fondateur 02/12/2026 — la batterie du schéma est celle du devis : tant
     # qu'il est encore un brouillon, l'étude rangée reprend la batterie des
     # lignes (un envoi ne réenregistre aucune ligne). Ne lève jamais.
+    ranger_etude_avant_envoi(devis)
     from apps.ventes.electrical_service import synchroniser_batterie_avant_gel
     synchroniser_batterie_avant_gel(devis)
     # ACAL1237 — la base de production que le BROUILLON imprime, lue AVANT la bascule.
