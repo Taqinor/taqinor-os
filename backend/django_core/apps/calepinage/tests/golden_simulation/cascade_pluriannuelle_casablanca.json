@@ -2,8 +2,8 @@
  "_provenance": {
   "tache": "CALX196",
   "produit_par": "python -m apps.calepinage.tests.test_calx196_golden --write",
-  "produit_le": "2026-12-21",
-  "arbre_sha": "c924fe2e1847c2b8cd4c78933d4a629c93f3cbc7",
+  "produit_le": "2026-12-22",
+  "arbre_sha": "1991d4ec87c3f8a5cab67ba23722dcb00bb979a0",
   "fixture": "seriescalc_casablanca_sud_deux_annees.json",
   "fixture_url": "https://re.jrc.ec.europa.eu/api/v5_3/seriescalc?lat=33.5&lon=-7.6&startyear=2019&endyear=2020&pvcalculation=0&angle=15&aspect=0&raddatabase=PVGIS-SARAH3&outputformat=json&localtime=1",
   "fenetre_annees": "2019-2020",
@@ -106,13 +106,14 @@
   ],
   "hash_entree": "calx196-cas-fige",
   "fiche_module": {
-   "temp_coeff_pmax_pct_c": -0.29
+   "temp_coeff_pmax_pct_c": -0.29,
+   "noct_c": 45.0
   },
   "entree_de_chaine": "p_dc_w = kWc × G(i) — définition du kilowatt-crête aux conditions STC"
  },
  "attendu": {
   "cascade": {
-   "total_pct": 13.0,
+   "total_pct": 18.4,
    "ordre": [
     "horizon",
     "ombrage_proche",
@@ -340,18 +341,39 @@
      "motif_omission_non_compare": "La fiche de ce module ne donne pas le rendement du module sous faible éclairement : complétez la fiche du module. Champ manquant : « fiche_module.rendement_par_irradiance »."
     },
     {
-     "omise": true,
+     "omise": false,
      "rang": 12,
      "etape": "thermique",
      "libelle": "Échauffement des modules",
      "gain": false,
-     "source": null,
-     "entree": null,
+     "source": "fiche",
+     "entree": {
+      "modele": "noct",
+      "provenance": "noct",
+      "mention": "NOCT : conditions open-rack, température sous-estimée pour une pose intégrée.",
+      "ligne_table": null,
+      "type_pose": null,
+      "champ_type_pose": "",
+      "types_pose_lus": [],
+      "reglage_societe": null,
+      "parametres": {
+       "noct_c": 45.0,
+       "temp_coeff_pmax_pct_c": -0.29
+      },
+      "pct_pondere_irradiance": 6.164,
+      "heures_retenues": 48,
+      "heures_sans_temperature": 0,
+      "heures_avec_vent": 48,
+      "hypotheses": [],
+      "temperature_cellule_moyenne_c": 38.05,
+      "temperature_cellule_max_c": 65.5,
+      "colonne_publiee": "t_cell_c"
+     },
      "kwh_avant": 148.341,
-     "kwh_apres": null,
-     "perte_kwh": null,
-     "perte_pct": null,
-     "motif_omission_non_compare": "La fiche du panneau n'a ni NOCT ni coefficient d'échange Uc : la perte thermique n'est pas calculée. Champ manquant : « thermique_par_pose (réglages simulation) ou fiche_module.uc_w_m2k ou fiche_module.noct_c »."
+     "kwh_apres": 139.197,
+     "perte_kwh": 9.144,
+     "perte_pct": 6.164,
+     "motif_omission_non_compare": ""
     },
     {
      "omise": false,
@@ -361,9 +383,9 @@
      "gain": false,
      "source": "societe",
      "entree": "poste_saisi:qualite_module",
-     "kwh_avant": 148.341,
-     "kwh_apres": 147.154,
-     "perte_kwh": 1.187,
+     "kwh_avant": 139.197,
+     "kwh_apres": 138.083,
+     "perte_kwh": 1.114,
      "perte_pct": 0.8,
      "motif_omission_non_compare": ""
     },
@@ -375,9 +397,9 @@
      "gain": false,
      "source": "societe",
      "entree": "poste_saisi:lid",
-     "kwh_avant": 147.154,
-     "kwh_apres": 144.947,
-     "perte_kwh": 2.207,
+     "kwh_avant": 138.083,
+     "kwh_apres": 136.012,
+     "perte_kwh": 2.071,
      "perte_pct": 1.5,
      "motif_omission_non_compare": ""
     },
@@ -392,9 +414,9 @@
       "champ": "reglages_simulation.mismatch_fabricant_pct",
       "pct": 2.0
      },
-     "kwh_avant": 144.947,
-     "kwh_apres": 142.048,
-     "perte_kwh": 2.899,
+     "kwh_avant": 136.012,
+     "kwh_apres": 133.292,
+     "perte_kwh": 2.72,
      "perte_pct": 2.0,
      "motif_omission_non_compare": ""
     },
@@ -406,7 +428,7 @@
      "gain": false,
      "source": null,
      "entree": null,
-     "kwh_avant": 142.048,
+     "kwh_avant": 133.292,
      "kwh_apres": null,
      "perte_kwh": null,
      "perte_pct": null,
@@ -420,7 +442,7 @@
      "gain": false,
      "source": null,
      "entree": null,
-     "kwh_avant": 142.048,
+     "kwh_avant": 133.292,
      "kwh_apres": null,
      "perte_kwh": null,
      "perte_pct": null,
@@ -434,7 +456,7 @@
      "gain": false,
      "source": null,
      "entree": null,
-     "kwh_avant": 142.048,
+     "kwh_avant": 133.292,
      "kwh_apres": null,
      "perte_kwh": null,
      "perte_pct": null,
@@ -448,9 +470,9 @@
      "gain": false,
      "source": "societe",
      "entree": "poste_saisi:ohmique_dc",
-     "kwh_avant": 142.048,
-     "kwh_apres": 140.627,
-     "perte_kwh": 1.421,
+     "kwh_avant": 133.292,
+     "kwh_apres": 131.959,
+     "perte_kwh": 1.333,
      "perte_pct": 1.0,
      "motif_omission_non_compare": ""
     },
@@ -462,7 +484,7 @@
      "gain": false,
      "source": null,
      "entree": null,
-     "kwh_avant": 140.627,
+     "kwh_avant": 131.959,
      "kwh_apres": null,
      "perte_kwh": null,
      "perte_pct": null,
@@ -476,9 +498,9 @@
      "gain": false,
      "source": "societe",
      "entree": "poste_saisi:onduleur",
-     "kwh_avant": 140.627,
-     "kwh_apres": 136.408,
-     "perte_kwh": 4.219,
+     "kwh_avant": 131.959,
+     "kwh_apres": 128.0,
+     "perte_kwh": 3.959,
      "perte_pct": 3.0,
      "motif_omission_non_compare": ""
     },
@@ -490,7 +512,7 @@
      "gain": false,
      "source": null,
      "entree": null,
-     "kwh_avant": 136.408,
+     "kwh_avant": 128.0,
      "kwh_apres": null,
      "perte_kwh": null,
      "perte_pct": null,
@@ -504,9 +526,9 @@
      "gain": false,
      "source": "societe",
      "entree": "poste_saisi:ohmique_ac",
-     "kwh_avant": 136.408,
-     "kwh_apres": 135.726,
-     "perte_kwh": 0.682,
+     "kwh_avant": 128.0,
+     "kwh_apres": 127.36,
+     "perte_kwh": 0.64,
      "perte_pct": 0.5,
      "motif_omission_non_compare": ""
     },
@@ -518,7 +540,7 @@
      "gain": false,
      "source": null,
      "entree": null,
-     "kwh_avant": 135.726,
+     "kwh_avant": 127.36,
      "kwh_apres": null,
      "perte_kwh": null,
      "perte_pct": null,
@@ -532,7 +554,7 @@
      "gain": false,
      "source": null,
      "entree": null,
-     "kwh_avant": 135.726,
+     "kwh_avant": 127.36,
      "kwh_apres": null,
      "perte_kwh": null,
      "perte_pct": null,
@@ -546,10 +568,10 @@
      "gain": false,
      "source": "societe",
      "entree": "poste_saisi:indisponibilite",
-     "kwh_avant": 135.726,
-     "kwh_apres": 131.655,
-     "perte_kwh": 4.071,
-     "perte_pct": 2.999,
+     "kwh_avant": 127.36,
+     "kwh_apres": 123.539,
+     "perte_kwh": 3.821,
+     "perte_pct": 3.0,
      "motif_omission_non_compare": ""
     }
    ]
@@ -557,11 +579,11 @@
   "production": {
    "total": {
     "kwc": 6.0,
-    "p50_kwh": 65.8,
-    "p75_kwh": 62.7,
-    "p90_kwh": 59.9,
-    "p95_kwh": 58.3,
-    "performance_ratio": 0.87,
+    "p50_kwh": 61.8,
+    "p75_kwh": 59.2,
+    "p90_kwh": 56.9,
+    "p95_kwh": 55.5,
+    "performance_ratio": 0.816,
     "complete": true,
     "socle_manquant": [],
     "mention": "",
@@ -570,18 +592,18 @@
     "p75_kwh_motif": "",
     "p90_kwh_motif": "",
     "p95_kwh_motif": "",
-    "specific_yield_kwh_kwc": 11.0,
-    "annual_variability": 0.07,
+    "specific_yield_kwh_kwc": 10.3,
+    "annual_variability": 0.0613,
     "annual_variability_source": "mesuree",
     "annual_variability_annees": 2,
-    "total_loss_pct": 13.0,
+    "total_loss_pct": 18.4,
     "portee": "annee_moyenne",
     "annees_fenetre": 2
    },
    "mensuel": [
     {
      "mois": 1,
-     "p50_kwh": 24.6
+     "p50_kwh": 24.0
     },
     {
      "mois": 2,
@@ -605,7 +627,7 @@
     },
     {
      "mois": 7,
-     "p50_kwh": 41.2
+     "p50_kwh": 37.8
     },
     {
      "mois": 8,
@@ -631,13 +653,13 @@
    "annees": [
     {
      "annee": 2019,
-     "kwh": 63.1,
+     "kwh": 59.6,
      "source": "chaine_pertes",
      "observe": true
     },
     {
      "annee": 2020,
-     "kwh": 68.6,
+     "kwh": 63.9,
      "source": "chaine_pertes",
      "observe": true
     }
@@ -649,11 +671,11 @@
      "kwc": 6.0,
      "azimut_deg": null,
      "inclinaison_deg": 15.0,
-     "p50_kwh": 65.8,
-     "p75_kwh": 62.7,
-     "p90_kwh": 59.9,
-     "performance_ratio": 0.87,
-     "specific_yield_kwh_kwc": 11.0,
+     "p50_kwh": 61.8,
+     "p75_kwh": 59.2,
+     "p90_kwh": 56.9,
+     "performance_ratio": 0.816,
+     "specific_yield_kwh_kwc": 10.3,
      "shading_annual_loss_pct": null,
      "tof": null,
      "tsrf": null,
@@ -667,7 +689,7 @@
    "composantes": [
     {
      "nom": "variabilite_interannuelle",
-     "sigma_relatif": 0.05906,
+     "sigma_relatif": 0.04924,
      "source": "pvgis",
      "reference": "seriescalc, 2 années observées",
      "annees": 2,
@@ -698,13 +720,13 @@
      "origine": "publiee"
     }
    ],
-   "sigma_total": 0.069915,
+   "sigma_total": 0.061843,
    "methode": "quadrature",
    "quantiles": {
-    "p50_kwh": 65.8,
-    "p75_kwh": 62.7,
-    "p90_kwh": 59.9,
-    "p95_kwh": 58.2
+    "p50_kwh": 61.8,
+    "p75_kwh": 59.2,
+    "p90_kwh": 56.9,
+    "p95_kwh": 55.5
    },
    "portee": "annuelle",
    "motif_refus": ""

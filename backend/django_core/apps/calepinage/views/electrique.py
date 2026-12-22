@@ -38,6 +38,7 @@ from ..permissions import (
 )
 from ..champs_entree import corps_entree_resserre, refuser_caractere_interdit
 from ..serializers import forme_du_contrat, forme_reponse
+from ..services.arbitrage_devis import signaler_ecart_devis
 from ..services.electrique import (
     CLE_PUBLICATION, EntreeInvalide, TemperaturesInvalides, enregistrer_entree,
     entree_electrique_servie, entree_stockee, evaluation_electrique,
@@ -77,6 +78,15 @@ def _avec_refus_de_conception(servi, calepinage):
 
     servi['conception_refusee'] = refus_de_la_conception(calepinage)
     return servi
+
+
+def _avec_note_interne(servi, porteur):
+    """D-ACAL-316 (reprise) — ``note_interne``, absente sans objet : le résultat gardé d'un devis envoyé ou accepté dont
+    la chaleur n'est pas comptée. Posée à l'écran seul (jamais un avertissement : les documents les impriment)."""
+    from ..services.etapes.thermique import note_chaleur_gardee
+
+    note = '' if servi.get('simulation_perimee') else note_chaleur_gardee(porteur)
+    return dict(servi, note_interne=note) if note else servi
 
 
 class ElectriqueActionsMixin:
@@ -137,15 +147,16 @@ class ElectriqueActionsMixin:
                     status=status.HTTP_409_CONFLICT)  # ENF11 : état stocké
         try:
             if variante is None:
-                return Response(_avec_refus_de_conception(
-                    avec_motifs_lisibles(resultat_calepinage(calepinage)), calepinage))
+                return Response(_avec_note_interne(_avec_refus_de_conception(
+                    avec_motifs_lisibles(resultat_calepinage(calepinage)), calepinage), calepinage))
             # Lot 2 critique #17 — la simulation servie est celle de LA
             # variante (ACAL112 l'écrit sur ``variante.resultat``).
             servi = resultat_calepinage(
                 calepinage, layout=variante.roof_layout,
                 porteur_simulation=variante)
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
-            return Response(_avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage))
+            return Response(_avec_note_interne(
+                _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante))
         except _REFUS_DE_LECTURE as refus:
             return Response({refus.champ or 'temperatures': str(refus)},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -354,7 +365,8 @@ class ElectriqueActionsMixin:
             # `len(bloquants)`) n'est pas celui du rail ⇒ `None` (l'écran écrit « À compléter » sans nombre).
             meme_dossier = publication is not None and evaluation.get('etat') == publication['etat']
             evaluation['points'] = points if meme_dossier else None
-            return Response(evaluation)
+            # ACAL2178 (D-ACAL-321) — plus de jugement silencieux : un écart avec le devis en brouillon est DIT.
+            return Response(signaler_ecart_devis(evaluation, calepinage, entree=entree, layout=layout))
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
             introuvable = getattr(refus, 'introuvable', False)
             return Response(getattr(refus, 'refus', None) or {refus.champ or 'entree_electrique': str(refus)},

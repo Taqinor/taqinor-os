@@ -116,6 +116,8 @@ export const ALL_HOOKS = [
   'cal-panneaux-part-non-lue',
   'cal-devis-variante-manquante',
   'cal-devis-surfaces',
+  'cal-ecart',
+  'cal-ecarts-devis',
   'cal-devis-reviser-lecture-seule',
   'cal-devis-reviser-refus',
   'cal-devis-retouches',
@@ -1072,6 +1074,7 @@ export const ALL_HOOKS = [
   'cal-elec-section-masquee',
   'cal-periode-meteo',
   'cal-periode-meteo-resultat',
+  'cal-note-interne',
   'cal-sur-non-raccordes',
   'cal-conception-refusee',
 ]

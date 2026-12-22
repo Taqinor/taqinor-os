@@ -71,6 +71,7 @@ ROUTES_SOUS_VERROU = {
     ('POST', VARIANTE + '/retenir'): '_sonde_retenir',
     ('POST', 'enregistrer-pertes'): '_sonde_pertes',
     ('POST', 'entree-electrique'): '_sonde_entree_electrique',
+    ('POST', 'arbitrer-devis'): '_sonde_arbitrer_devis',  # ACAL2178
     ('POST', 'schema-unifilaire'): '_sonde_schema',
     ('POST', 'raccordement'): '_sonde_raccordement',
     ('POST', 'approbation'): '_sonde_approbation',
@@ -297,6 +298,9 @@ class GardeRoutesVerrouTest(BaseApiCalepinage):
 
     def _sonde_entree_electrique(self):
         return self._post('entree-electrique/', {'dc_m': 55})
+
+    def _sonde_arbitrer_devis(self):
+        return self._post('arbitrer-devis/', {'garde': 'devis', 'jeton': ''})
 
     def _sonde_schema(self):
         return self._post('schema-unifilaire/', {'textes': {}})

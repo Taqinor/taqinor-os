@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5391, operations: 8261, components: 4156}
+counts: {paths: 5395, operations: 8265, components: 4159}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -563,6 +563,7 @@ operations:
 - get /api/django/calepinage/calepinages/{id}/apercu-resync/ -> django_calepinage_calepinages_apercu_resync_retrieve
 - get /api/django/calepinage/calepinages/{id}/approbation/ -> django_calepinage_calepinages_approbation_retrieve
 - post /api/django/calepinage/calepinages/{id}/approbation/ -> django_calepinage_calepinages_approbation_create
+- post /api/django/calepinage/calepinages/{id}/arbitrer-devis/ -> django_calepinage_calepinages_arbitrer_devis_create
 - post /api/django/calepinage/calepinages/{id}/archiver/ -> django_calepinage_calepinages_archiver_create
 - post /api/django/calepinage/calepinages/{id}/balayage/ -> django_calepinage_calepinages_balayage_create
 - get /api/django/calepinage/calepinages/{id}/bom-fixation/ -> django_calepinage_calepinages_bom_fixation_retrieve
@@ -592,6 +593,7 @@ operations:
 - get /api/django/calepinage/calepinages/{id}/dossiers-reglementaires/ -> django_calepinage_calepinages_dossiers_reglementaires_retrieve
 - post /api/django/calepinage/calepinages/{id}/dupliquer/ -> django_calepinage_calepinages_dupliquer_create
 - post /api/django/calepinage/calepinages/{id}/ecart-mesures/ -> django_calepinage_calepinages_ecart_mesures_create
+- get /api/django/calepinage/calepinages/{id}/ecarts-devis/ -> django_calepinage_calepinages_ecarts_devis_retrieve
 - post /api/django/calepinage/calepinages/{id}/enregistrer-pertes/ -> django_calepinage_calepinages_enregistrer_pertes_create
 - get /api/django/calepinage/calepinages/{id}/entree-electrique/ -> django_calepinage_calepinages_entree_electrique_retrieve
 - post /api/django/calepinage/calepinages/{id}/entree-electrique/ -> django_calepinage_calepinages_entree_electrique_create
@@ -4738,6 +4740,7 @@ operations:
 - get /api/v1/calepinage/calepinages/{id}/apercu-resync/ -> v1_calepinage_calepinages_apercu_resync_retrieve
 - get /api/v1/calepinage/calepinages/{id}/approbation/ -> v1_calepinage_calepinages_approbation_retrieve
 - post /api/v1/calepinage/calepinages/{id}/approbation/ -> v1_calepinage_calepinages_approbation_create
+- post /api/v1/calepinage/calepinages/{id}/arbitrer-devis/ -> v1_calepinage_calepinages_arbitrer_devis_create
 - post /api/v1/calepinage/calepinages/{id}/archiver/ -> v1_calepinage_calepinages_archiver_create
 - post /api/v1/calepinage/calepinages/{id}/balayage/ -> v1_calepinage_calepinages_balayage_create
 - get /api/v1/calepinage/calepinages/{id}/bom-fixation/ -> v1_calepinage_calepinages_bom_fixation_retrieve
@@ -4767,6 +4770,7 @@ operations:
 - get /api/v1/calepinage/calepinages/{id}/dossiers-reglementaires/ -> v1_calepinage_calepinages_dossiers_reglementaires_retrieve
 - post /api/v1/calepinage/calepinages/{id}/dupliquer/ -> v1_calepinage_calepinages_dupliquer_create
 - post /api/v1/calepinage/calepinages/{id}/ecart-mesures/ -> v1_calepinage_calepinages_ecart_mesures_create
+- get /api/v1/calepinage/calepinages/{id}/ecarts-devis/ -> v1_calepinage_calepinages_ecarts_devis_retrieve
 - post /api/v1/calepinage/calepinages/{id}/enregistrer-pertes/ -> v1_calepinage_calepinages_enregistrer_pertes_create
 - get /api/v1/calepinage/calepinages/{id}/entree-electrique/ -> v1_calepinage_calepinages_entree_electrique_retrieve
 - post /api/v1/calepinage/calepinages/{id}/entree-electrique/ -> v1_calepinage_calepinages_entree_electrique_create
@@ -10422,6 +10426,7 @@ components:
 - CalepinageApprobation
 - CalepinageApprobationRequeteDecisionEnum
 - CalepinageApprobationRequeteRequest
+- CalepinageArbitrerDevisCorpsRequest
 - CalepinageArchivage
 - CalepinageAssistantATraiter
 - CalepinageAssistantContenance
@@ -10474,6 +10479,7 @@ components:
 - CalepinageDupliquerReponse
 - CalepinageDupliquerRequeteRequest
 - CalepinageEcartMesures
+- CalepinageEcartsDevis
 - CalepinageEntreeElectrique
 - CalepinageEntreeElectriqueCorpsRequest
 - CalepinageEquipementsDevis
@@ -11448,6 +11454,7 @@ components:
 - GabaritDocumentCustom
 - GabaritDocumentCustomCibleEnum
 - GammeEnvoiEnum
+- GardeEnum
 - GedAnalytiqueGed
 - GedArchivageLegalCorpsRequest
 - GedArchiverLegalementCorpsRequest

@@ -97,6 +97,7 @@ def creer_variante(calepinage, *, nom, roof_layout=None, resultat=None,
     from apps.ventes.services import layout_hash
 
     from ..models import CalepinageVariante
+    from .besoin_auto import document_a_ranger
 
     if calepinage is None or not getattr(calepinage, 'pk', None):
         raise VarianteRefusee(
@@ -117,6 +118,8 @@ def creer_variante(calepinage, *, nom, roof_layout=None, resultat=None,
             f"(reçu : {type(roof_layout).__name__}).", champ='roof_layout')
     _sans_caractere_interdit(roof_layout, 'roof_layout')
     _sans_caractere_interdit(resultat, 'resultat')
+    # D-ACAL-318 — « Dupliquer » renvoie le document SERVI, qui porte le besoin des pans automatiques.
+    roof_layout = document_a_ranger(None, roof_layout)
 
     with transaction.atomic():
         variante = CalepinageVariante.objects.create(
@@ -156,6 +159,7 @@ def modifier_variante(variante, *, nom=None, roof_layout=..., resultat=...,
     """
     from apps.ventes.services import layout_hash
 
+    from .besoin_auto import document_a_ranger
     from .layout import empreinte_document, garder_types_numeriques
 
     if variante is None or not getattr(variante, 'pk', None):
@@ -192,6 +196,7 @@ def modifier_variante(variante, *, nom=None, roof_layout=..., resultat=...,
         # ERR-ACAL351 — 15 reçu sur 15.0 stocké n'est pas un changement.
         roof_layout = garder_types_numeriques(variante.roof_layout,
                                               roof_layout)
+        roof_layout = document_a_ranger(variante.roof_layout, roof_layout)  # D-ACAL-318
         if (empreinte_document(roof_layout)
                 != empreinte_document(variante.roof_layout)
                 or (roof_layout is None) != (variante.roof_layout is None)):

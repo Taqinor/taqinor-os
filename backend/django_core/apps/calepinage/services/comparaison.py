@@ -230,7 +230,7 @@ def simulation_perimee_de_la_variante(variante):
     from .simulation import empreinte_simulation, motif_resultat_a_relancer
 
     if motif_resultat_a_relancer(resultat,
-                                 getattr(variante, 'roof_layout', None)):
+                                 getattr(variante, 'roof_layout', None), lie=variante):
         return True
 
     try:

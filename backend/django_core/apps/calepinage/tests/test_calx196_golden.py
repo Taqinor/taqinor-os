@@ -136,9 +136,10 @@ HASH_ENTREE = 'calx196-cas-fige'
 #: température de puissance : sans lui, la chaleur entre au socle manquant
 #: et le résultat se dit incomplet (borne haute, PR et quantiles masqués),
 #: ce qui n'est pas le sujet de ce golden. −0,29 %/°C : valeur des fiches
-#: réelles du catalogue (TOPCon). Ni NOCT ni Uc : l'étape thermique reste
-#: omise (« ni Uc ni NOCT »), aucun kWh du cas ne bouge.
-FICHE_MODULE = {'temp_coeff_pmax_pct_c': -0.29}
+#: réelles du catalogue (TOPCon). D-ACAL-316 — même règle sans Uc ni NOCT :
+#: la fiche d'essai porte donc aussi une NOCT (45 °C, celle des fiches
+#: d'essai de ``test_calx163``) et l'étape thermique du cas est CALCULÉE.
+FICHE_MODULE = {'temp_coeff_pmax_pct_c': -0.29, 'noct_c': 45.0}
 
 #: Les clés d'une étape que le golden COMPARE. ``motif_omission`` en est
 #: absente, et l'en-tête du fichier dit pourquoi.

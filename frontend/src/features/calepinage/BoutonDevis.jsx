@@ -6,6 +6,7 @@ import CarteDevisCree from './CarteDevisCree'
 import { destinationManque, lienEtape, lienManque } from './production/lienManque'
 import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
+import EcartsDevis from './commun/EcartsDevis'
 import { RefusReplie } from './commun/GroupesPretAEnvoyer'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
@@ -1353,6 +1354,12 @@ function BoutonDevisCalepinageRendu({
         <p className="text-xs text-primary-text" role="status" data-testid="cal-devis-retouches">
           {MESSAGE_RETOUCHES_NON_ENREGISTREES}
         </p>
+      )}
+
+      {/* ACAL2178 — le devis en brouillon et le calepinage diffèrent : le vendeur choisit lequel garder. */}
+      {devisLie?.statut === 'brouillon' && !lectureSeule && !apercuResync && (
+        <EcartsDevis calepinageId={calepinageId} signature={detail?.layout_hash ?? ''} desactive={desactive}
+          onGarderCalepinage={() => apercevoir()} onDevisGarde={relireEtRecharger} />
       )}
 
       {/* ACAL1320 — ce que la resynchronisation changera, DIT avant d'agir ; rien n'est écrit avant « Confirmer ». */}
