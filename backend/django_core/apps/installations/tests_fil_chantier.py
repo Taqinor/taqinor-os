@@ -121,8 +121,8 @@ class FilChantierTests(TestCase):
         self.assertEqual(dates, sorted(dates, reverse=True))  # plus récent d'abord
 
     def test_auteur_sans_prenom_dit_son_nom_jamais_son_identifiant(self):
-        """ACHT1430 (rejeu R1) — ni « demo_admin » ni le courriel ne sont
-        servis : nom complet, à défaut un libellé neutre unique."""
+        """ACHT1430 (rejeu R1) — « demo_admin » n'est jamais servi : nom
+        complet, à défaut le courriel, à défaut un libellé neutre unique."""
         from apps.installations.nom_client import PERSONNE_SANS_NOM, nom_personne
         sans = self._user('Directeur')
         sans.email = 'sans.prenom@example.invalid'
@@ -134,10 +134,10 @@ class FilChantierTests(TestCase):
         self.directeur.save(update_fields=['first_name', 'last_name'])
         r = self._fil(self.directeur)
         auteurs = {e['auteur'] for e in r.data['entrees']}
-        self.assertIn(PERSONNE_SANS_NOM, auteurs)
+        self.assertIn('sans.prenom@example.invalid', auteurs)
         self.assertIn('Reda Kasri', auteurs)
         self.assertNotIn(sans.username, auteurs)
-        self.assertNotIn('sans.prenom@example.invalid', auteurs)
+        sans.email = ''
         self.assertEqual(nom_personne(sans), PERSONNE_SANS_NOM)
         self.assertIsNone(nom_personne(None))
 

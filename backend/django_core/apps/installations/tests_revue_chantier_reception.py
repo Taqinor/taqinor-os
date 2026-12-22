@@ -37,7 +37,7 @@ from apps.crm.models import Client
 from apps.installations.models import (
     CommissioningRecord, Installation, InstallationActivity, JalonProjet,
 )
-from apps.installations.nom_client import nom_personne
+from apps.installations.nom_client import nom_personne_trace
 from apps.installations.services import (
     _apply_reception_handover, _notifier_client_jalon_atteint,
     assemble_handover_pieces, avertissements_cloture,
@@ -402,8 +402,7 @@ class ChatterCreationTests(TestCase):
         self.assertEqual(
             self._corps_creation(inst),
             f"Chantier créé à l'acceptation du devis {devis.reference} "
-            f"par {nom_personne(user)}")
-        self.assertNotIn(user.username, self._corps_creation(inst))  # R1
+            f"par {nom_personne_trace(user)}")
 
 
 class AvertissementsClotureTests(TestCase):

@@ -4,7 +4,7 @@ apps/crm/activity.py. Une entrée par champ suivi modifié, libellés français,
 utilisateur et société posés côté serveur.
 """
 from .models import Installation, InstallationActivity
-from .nom_client import nom_personne
+from .nom_client import nom_personne_trace
 
 # Champ suivi → libellé français affiché dans l'Historique du chantier.
 TRACKED_FIELDS = {
@@ -57,7 +57,7 @@ def _display(inst: Installation, field: str, value):
     if isinstance(value, bool):
         return _BOOL_LABELS[value]
     if field == 'technicien_responsable':
-        return nom_personne(value) or str(value)
+        return nom_personne_trace(value) or str(value)
     return str(value)
 
 
@@ -65,7 +65,7 @@ def log_creation(inst: Installation, user, body=None):
     InstallationActivity.objects.create(
         company=inst.company, installation=inst, user=user,
         kind=InstallationActivity.Kind.CREATION,
-        body=body or f"Chantier créé par {nom_personne(user) or '?'}",
+        body=body or f"Chantier créé par {nom_personne_trace(user) or '?'}",
     )
 
 

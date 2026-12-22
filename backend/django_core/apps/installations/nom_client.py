@@ -17,12 +17,24 @@ PERSONNE_SANS_NOM = "un membre de l'équipe"
 
 
 def nom_personne(user):
-    """ACHT1430 — une PERSONNE du module Chantiers : prénom et nom, à défaut
-    un libellé neutre décidé ici une fois. JAMAIS l'identifiant de connexion
-    ni l'adresse courriel. ``None`` sans utilisateur."""
+    """ACHT1430 — une PERSONNE affichée par le module Chantiers : prénom et
+    nom, à défaut l'adresse courriel, à défaut un libellé neutre décidé ici
+    une fois. JAMAIS l'identifiant de connexion. ``None`` sans utilisateur."""
     if not user or getattr(user, 'pk', None) is None:
         return None
-    return user.get_full_name().strip() or PERSONNE_SANS_NOM
+    return (user.get_full_name().strip() or (user.email or '').strip()
+            or PERSONNE_SANS_NOM)
+
+
+def nom_personne_trace(user):
+    """Une personne dans un journal ENREGISTRÉ (fil, trace d'intervention) :
+    prénom et nom quand ils existent ; sinon l'identifiant de connexion, car
+    une ligne de journal doit toujours dire QUI (un libellé neutre figé en
+    base effacerait l'auteur). ``None`` sans utilisateur."""
+    if not user or getattr(user, 'pk', None) is None:
+        return None
+    return (user.get_full_name().strip()
+            or getattr(user, 'username', None) or str(user))
 
 
 class ClientNomChantierMixin:
