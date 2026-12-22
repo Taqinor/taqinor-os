@@ -416,6 +416,18 @@
       "verbe": "get"
     }
   ],
+  "calepinages.duLead": [
+    {
+      "config": {
+        "params": {
+          "lead": 7
+        }
+      },
+      "data": null,
+      "url": "/calepinage/calepinages/du-lead/",
+      "verbe": "get"
+    }
+  ],
   "calepinages.dupliquer": [
     {
       "config": null,

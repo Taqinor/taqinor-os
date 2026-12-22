@@ -1,18 +1,24 @@
 // Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi) ; la carte de l'étape Électrique ne dit
 // plus « Onduleur à désigner » sans rien d'autre : elle dit que le calcul compte cet onduleur et qu'aucun modèle n'est désigné.
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 vi.mock('../../../api/calepinageApi', () => ({ default: { calepinages: {} } }))
 
 import { sousTitrePose } from '../atelier/coque/projet'
-import { CarteOnduleur } from './EtapeElectrique'
+import EtapeElectrique, { AvisSectionMasquee, CarteOnduleur } from './EtapeElectrique'
+import { ContexteCoque } from '../atelier/coque/contexteCoque'
+import { PARAM_CHAMP, useOuvrirChamp } from '../atelier/ouvrirChamp'
 import { publierLecturePret } from '../commun/lecturePretAEnvoyer'
 import CarteBatterie from './CarteBatterie'
 import { ligneCalculSansModele } from './entreeElectrique'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import calepinageApi from '../../../api/calepinageApi'
+
+// Les sections sont chargées à la demande depuis UN module : sous vitest, sa première transformation se paie ici, une fois.
+await import('../atelier/panneauxAtelier')
 
 const RESULTAT = {
   pose: { total_modules: 12, kwc: 6.96 },
@@ -344,4 +350,71 @@ describe('Rejeu 33 — la carte, l’en-tête et « Le devis portera » nomment 
     expect(await screen.findByText(`Module 580 Wc · ${nom}`)).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/5 ?kW Monophasé/)
   })
+})
+
+describe('Lien d\u2019un refus vers une section masquée (pose changée depuis le raccordement)', () => {
+  it('dit la vraie première étape puis le geste demandé, et le bouton refait le raccordement', () => {
+    const onRefaire = vi.fn()
+    render(<AvisSectionMasquee champ="acal154-champ-justification_continuite" onRefaire={onRefaire} />)
+    expect(screen.getByText('La pose a changé depuis le raccordement : refaites le raccordement, puis cochez la justification de la continuité de la terre (« Mise à la terre »).')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la pose et refaire le raccordement' }))
+    expect(onRefaire).toHaveBeenCalledTimes(1)
+  })
+
+  it('en lecture seule le geste est grisé', () => {
+    render(<AvisSectionMasquee champ="acal154-champ-justification_continuite" onRefaire={() => {}} lectureSeule />)
+    expect(screen.getByRole('button', { name: /refaire le raccordement/ }).disabled).toBe(true)
+  })
+})
+
+/* Le câblage dans l'ÉTAPE : arrivée par `?champ=` sur une section masquée → l'avis → le geste relance le calcul → la case est
+   rendue et prend le focus (le Rail fait `useOuvrirChamp(?champ=)` : le harnais en fait autant). */
+describe('Étape Électrique — « Régler » vers une section masquée par une pose changée', () => {
+  const CHAMP = 'acal154-champ-justification_continuite'
+  const servi = (modules) => {
+    const r = structuredClone(exempleContrat('calepinage', 'calepinage_resultat'))
+    r.electrique.chainage.modules = modules
+    return r
+  }
+  function Rail({ builderApi, enregistrerAvant }) {
+    const [parametres] = useSearchParams()
+    useOuvrirChamp(parametres.get(PARAM_CHAMP), parametres.get('onglet'))
+    return <EtapeElectrique calepinageId={7} builderApi={builderApi} ouvert="decisions-electriques" enregistrerAvant={enregistrerAvant}
+      action={{ libelle: 'Voir les résultats', onClick: () => {} }} />
+  }
+
+  it('l’avis est rendu, son geste enregistre la pose et relit le raccordement, puis la case de la terre est rendue et focalisée', async () => {
+    const api = calepinageApi.calepinages
+    api.resultat = vi.fn().mockResolvedValue({ data: servi(15) })
+    api.entreeElectrique = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_entree_electrique')) })
+    api.configurationsOnduleur = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_configurations_onduleur')) })
+    api.pretAEnvoyer = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_pret_a_envoyer')) })
+    api.explications = vi.fn().mockResolvedValue({ data: { entrees: [] } })
+    api.evaluerElectrique = vi.fn().mockResolvedValue({ data: { modules_sous_seuil: [] } })
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { count: 9, kwc: 6.3 } }], poseSurfaces: [] }), setAffectationChaines: vi.fn() }
+    const enregistrerAvant = vi.fn().mockResolvedValue(true)
+    const surCarte = document.createElement('div')
+    document.body.appendChild(surCarte)
+    const coque = { noeuds: { surCarte, panneau: null, pied: null }, prendrePied: () => () => {} }
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/7?onglet=decisions-electriques&champ=${CHAMP}`]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<ContexteCoque.Provider value={coque}><Rail builderApi={builderApi} enregistrerAvant={enregistrerAvant} /></ContexteCoque.Provider>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const avis = await screen.findByTestId('cal-elec-section-masquee')
+    expect(avis.textContent).toContain('La pose a changé depuis le raccordement : refaites le raccordement, puis cochez la justification de la continuité de la terre')
+    expect(document.getElementById(CHAMP)).toBeNull()
+    const lectures = api.resultat.mock.calls.length
+    api.resultat.mockResolvedValue({ data: servi(9) })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la pose et refaire le raccordement' }))
+    await waitFor(() => expect(enregistrerAvant).toHaveBeenCalledWith({ silencieux: true, sansDevis: true }))
+    await waitFor(() => expect(api.resultat.mock.calls.length).toBeGreaterThan(lectures))
+    // La section est un chargement paresseux : tant qu'elle n'est pas arrivée, l'avis reste masqué sous le Suspense.
+    await waitFor(() => expect(screen.queryByTestId('cal-elec-section-masquee')).toBeNull(), { timeout: 20000 })
+    const case_ = await screen.findByLabelText(/justification/i, {}, { timeout: 20000 })
+    expect(case_.id).toBe(CHAMP)
+    await waitFor(() => expect(document.activeElement).toBe(case_))
+  }, 60000)
 })
