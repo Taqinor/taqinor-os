@@ -9,7 +9,7 @@ import { NON_COMPTE_PLAQUE, NON_COMPTE_TRANCHE_ONEE } from '../../relances/appel
 import { ChampSite } from './SectionDivers'
 import { enumOptions } from './enumOptions'
 import SelectEnum from './SelectEnum'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal, { SaisieNombre } from '../ChampDecimal'
 
 // CAD157 — une valeur de grandeur réellement saisie (0 compris : c'est une
 // réponse, pas un silence ; `''`/null = rien de saisi).
@@ -751,17 +751,11 @@ function PompNombre({ 'data-field-anchor': id, cle, ctx, label, placeholder }) {
   const { state, setField, errors } = ctx
   return (
     <ChampPompage data-field-anchor={id} cle={cle} ctx={ctx} label={label}>
-      {cle === 'pompe_actuelle_tension_v' ? (
-        <Input
-          id={id} type="number" step="any" placeholder={placeholder} invalid={!!errors[cle]}
-          value={getField(state, cle) ?? ''} onChange={(e) => setField(cle, e.target.value)}
-        />
-      ) : (
-        <ChampDecimal
-          id={id} placeholder={placeholder} invalid={!!errors[cle]}
-          value={getField(state, cle)} onValue={(x) => setField(cle, x)}
-        />
-      )}
+      <SaisieNombre
+        entier={cle === 'pompe_actuelle_tension_v'}
+        id={id} placeholder={placeholder} invalid={!!errors[cle]}
+        value={getField(state, cle)} onValue={(x) => setField(cle, x)}
+      />
     </ChampPompage>
   )
 }

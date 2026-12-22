@@ -6,7 +6,7 @@ import fieldLabels from '../fieldLabels'
 import { COMMERCIAL_CATEGORY_QUESTIONS } from '../../../ventes/solar'
 import SelectEnum from './SelectEnum'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal, { SaisieNombre } from '../ChampDecimal'
 
 /* CIQ418 — « Professionnel » : la fiche d'un lead COMMERCIAL ou INDUSTRIEL.
    Contrat partagé `lead_pro.json` (CIQ1, check_api_shapes) : chaque colonne
@@ -242,17 +242,11 @@ function Nombre({ 'data-field-anchor': id, cle, ctx, placeholder }) {
   const { state, setField, errors } = ctx
   return (
     <Champ id={id} cle={cle} ctx={ctx}>
-      {ENTIERS.has(cle) ? (
-        <Input
-          id={id} type="number" step="any" placeholder={placeholder} invalid={!!errors[cle]}
-          value={getField(state, cle) ?? ''} onChange={(e) => setField(cle, e.target.value)}
-        />
-      ) : (
-        <ChampDecimal
-          id={id} placeholder={placeholder} invalid={!!errors[cle]}
-          value={getField(state, cle)} onValue={(x) => setField(cle, x)}
-        />
-      )}
+      <SaisieNombre
+        entier={ENTIERS.has(cle)}
+        id={id} placeholder={placeholder} invalid={!!errors[cle]}
+        value={getField(state, cle)} onValue={(x) => setField(cle, x)}
+      />
     </Champ>
   )
 }
