@@ -425,6 +425,35 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
                          {'angle_deg': 10, 'source': 'fiche'})
         self.assertEqual(plan({'zones': [toit]}), {'angle_deg': 10, 'source': 'fiche'})
 
+    def test_ligne_calepinage_sans_champ_est_rangee_relue_suivie_sans_doublon(self):
+        """Réserve 73b — la ligne d'inclinaison de source ``calepinage`` n'a pas de ``champ_lead`` : elle est
+        pourtant rangée à la création (par son code), suivie quand la pose revient au sud, jamais dupliquée."""
+        from apps.ventes.domain.creation_auto import cles_rapides
+        from apps.ventes.domain.creation_auto_residentiel import alerte_inclinaison, journal_a_jour
+        est = alerte_inclinaison({'angle_deg': 25, 'source': 'calepinage', 'orientation_ecartee': 'est'})
+        autre = {'code': 'sans_champ_autre', 'message': 'Une autre ligne sans champ.', 'champ_lead': None}
+        rangees = cles_rapides({'alertes': [autre, est]})['journal_auto']['alertes']
+        # rangée (l'autre ligne sans champ, non) ; la marque interne et le texte sont conservés
+        self.assertEqual(len(rangees), 1)
+        self.assertEqual((rangees[0]['code'], rangees[0]['champ_lead'], rangees[0]['interne']),
+                         (est['code'], None, True))
+        self.assertEqual(rangees[0]['message'], est['message'])
+        # relue à la réouverture : le journal rangé contient encore la ligne telle quelle
+        self.assertEqual(journal_a_jour({'alertes': rangees}, {'angle_deg': 25, 'source': 'calepinage',
+                                                               'orientation_ecartee': 'est'}), None)
+        # pose revenue au sud : la phrase est retirée, la ligne reste, sans doublon, sans toucher une autre ligne
+        mixte = {'alertes': [dict(autre), *rangees]}
+        neuf = journal_a_jour(mixte, {'angle_deg': 25, 'source': 'calepinage'})
+        self.assertEqual(len(neuf['alertes']), 2)
+        self.assertEqual(neuf['alertes'][0], autre)
+        self.assertNotIn('interne', neuf['alertes'][1])
+        self.assertNotIn('orientée', neuf['alertes'][1]['message'])
+        self.assertEqual(neuf['alertes'][1]['code'], est['code'])
+        # idempotent ; la pose réelle retire la ligne
+        self.assertIsNone(journal_a_jour(neuf, {'angle_deg': 25, 'source': 'calepinage'}))
+        retire = journal_a_jour(neuf, {'angle_deg': 25, 'source': 'supposee_pose_reelle'})
+        self.assertEqual(retire['alertes'], [autre])
+
     def test_champ_au_sol_l_etude_electrique_nomme_la_surface_et_son_orientation(self):
         """ACAL2159 — un champ au sol (``zones=[]``) : l'étude électrique d'un brouillon porte la surface
         telle que le calepinage la nomme, son azimut et son inclinaison réels, plus « Toiture » 0°/0°.
