@@ -264,6 +264,11 @@ function RangeeTrace() {
   )
 }
 
+/** Lot 73 (A) — un contour servi que l'outil hydrate en pan : `geometrie.outline` (celui du layout, ou le contour du client
+    quand le layout ne décrit aucun toit) ou l'`outline` de tête d'un document v1. Un contour vide (`[]`) n'en est pas un. */
+const contourNonVide = (v) => Array.isArray(v) && v.length > 0
+const contourServi = (geo) => contourNonVide(geo?.outline) || contourNonVide(geo?.roof_layout?.outline)
+
 /** ACAL2035 (rejeu 24) — « Réviser le devis » ouvre l'atelier du brouillon : la coque le DIT, avec le lien
     (`state.versionCreee`, posé par la révision). Le devis envoyé, lui, n'est pas touché par la révision. */
 function VersionCreee({ creee }) {
@@ -342,14 +347,18 @@ export default function CoqueAtelier({
   // et quand l'outil lui-même dit n'avoir ni pan fermé ni surface de pose (`false`, jamais `null` = inconnu). Un dossier
   // dont le serveur sert un dessin (pans, relevé, modèle, champ au sol) n'est donc jamais retenu ni renvoyé au Toit.
   const geometrieServie = ecranProps.contexte?.geometrie
+  // Lot 73 (A) — un brouillon PROPOSÉ (pas encore repris) donnera peut-être un toit au rechargement : garde inerte.
   const gardeArmable = !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
-    && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout)
-  // Tant que l'outil n'a pas hydraté (`hydratee === false`) rien n'a pu y être tracé : le document servi vide suffit à
-  // refuser, sans attendre l'outil (5 à 7 s d'écran interdit « Chargement… » sinon). Hydraté, c'est l'outil qui tranche.
+    && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout) && ecranProps.brouillonPropose !== true
+  // Tant que l'outil n'a pas hydraté (`hydratee === false`) rien n'a pu y être tracé : le refus tombe sans attendre l'outil
+  // (5 à 7 s d'écran interdit « Chargement… » sinon) SEULEMENT si aucune source de toit n'attend l'hydratation (lot 73 A) :
+  // ni contour servi (`geometrie.outline`, celui du client ou du format v1, que l'outil hydrate en pan), ni brouillon
+  // repris. Sinon l'outil hydraté tranche ; une hydratation qui ne viendra pas (chargement raté) ne refuse jamais.
   const outilHydrate = enregistrement?.hydratee === true
-  const outilEnAttente = enregistrement?.hydratee === false
+  const toitEnAttente = contourServi(geometrieServie) || ecranProps.brouillonRepris === true
+  const refusImmediat = enregistrement?.hydratee === false && !toitEnAttente && ecranProps.chargementEchoue !== true
   const outilADeQuoiPoser = useDocumentADeQuoiPoser(gardeArmable && outilHydrate ? (ecranProps.builderApi ?? null) : null)
-  const sansToit = gardeArmable && (outilEnAttente || (outilHydrate && outilADeQuoiPoser === false))
+  const sansToit = gardeArmable && (refusImmediat || (outilHydrate && outilADeQuoiPoser === false))
   const [refusSansToit, setRefusSansToit] = useState(false)
   if (refusSansToit && !sansToit) setRefusSansToit(false) // de quoi poser (ou garde inerte) : le refus tombe
   const rangDeLEtape = ETAPES.findIndex((e) => e.cle === cleEtape)
