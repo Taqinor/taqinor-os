@@ -13,6 +13,10 @@
  *  - un pan unique sans compte enregistré : la cible vendue lui est imposée (comportement
  *    d'aujourd'hui).
  */
+import { neededPanelsForTarget } from '../../lib/estimatorBrainV2';
+
+/** Plafond d'un besoin déduit, comme `optimizer.ts::clampNeeded`. */
+const BESOIN_MAX = 400;
 
 /** Un pan, vu de la répartition. */
 export interface PanCible {
@@ -76,10 +80,17 @@ export function appliquerObjectifsConserves(
  * ACAL367 — besoin AUTO, facture non ressaisie dans cette session : le nombre de panneaux DESSINÉS de la pose
  * enregistrée du pan, jamais « remplir le toit » : un simple horizon écrivait 57 296 kWh sur un document enregistré à
  * 25 433. Une facture saisie reprend la main (0 = aucun besoin à tenir). ACAL2167 — le `neededPanels` qu'un document
- * ancien porte sur un pan automatique n'est jamais lu : il venait du simple fait d'avoir regardé le pan.
+ * ancien porte sur un pan automatique n'est jamais lu : il venait du simple fait d'avoir regardé le pan. Pan automatique
+ * enregistré SANS pose : le besoin se recalcule depuis la consommation du document (`billKwh`, kWh/an), par la même formule.
  */
 export function besoinAutoRelu(doc: Record<string, unknown> | null | undefined, panId: string, factureMensuelle: number): number {
   if (factureMensuelle > 0 || !Array.isArray(doc?.zones)) return 0;
-  const n = (doc.zones as Array<{ id?: unknown; geometry?: { count?: unknown } | null }>).find((z) => z?.id === panId)?.geometry?.count;
+  const zones = doc.zones as Array<{ id?: unknown; neededAuto?: unknown; vertices?: [number, number][]; geometry?: { count?: unknown } | null }>;
+  const z = zones.find((x) => x?.id === panId);
+  if (z?.neededAuto === true && !z.geometry && z.vertices?.length && typeof doc.billKwh === 'number') {
+    const latitude = z.vertices.reduce((s, v) => s + v[1], 0) / z.vertices.length;
+    return Math.min(BESOIN_MAX, neededPanelsForTarget(doc.billKwh, latitude));
+  }
+  const n = z?.geometry?.count;
   return typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 }

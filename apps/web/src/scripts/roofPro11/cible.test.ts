@@ -1,6 +1,7 @@
 // ACAL99 — la cible VENDUE à la réouverture : jamais au-dessus de la conception enregistrée,
 // jamais le total du site au seul pan actif. PURE (aucun DOM, aucune carte).
 import { describe, expect, it } from 'vitest';
+import { billToAnnualKwh, neededPanelsForTarget } from '../../lib/estimatorBrainV2';
 import { besoinAutoRelu, repartirCibleVendue, appliquerObjectifsConserves, type PanCible } from './cible';
 import { hydrateFromDevis } from './prefill';
 import { cibleDepuisCarte, phraseCible } from './cibleProduction';
@@ -58,6 +59,13 @@ describe('ACAL367 — besoinAutoRelu', () => {
     expect(besoinAutoRelu(null, 'z1', 0)).toBe(0);
     expect(besoinAutoRelu(doc, 'absent', 0)).toBe(0);
     expect(besoinAutoRelu(doc, 'z2', 0)).toBe(0);
+  });
+  it('pan automatique enregistré sans pose : recalculé depuis la consommation du document, jamais le nombre mémorisé', () => {
+    const vertices = [[-7.6, 33.59], [-7.59, 33.59], [-7.59, 33.6]];
+    const sansPose = { billKwh: billToAnnualKwh(1500), zones: [{ id: 'z1', neededAuto: true, neededPanels: 17, vertices }] };
+    expect(besoinAutoRelu(sansPose, 'z1', 0)).toBe(neededPanelsForTarget(billToAnnualKwh(1500), (33.59 + 33.59 + 33.6) / 3)); // comme la facture retapée
+    expect(besoinAutoRelu(sansPose, 'z1', 3000)).toBe(0); // une facture saisie reprend la main
+    expect(besoinAutoRelu({ ...sansPose, billKwh: null }, 'z1', 0)).toBe(0);
   });
 });
 
