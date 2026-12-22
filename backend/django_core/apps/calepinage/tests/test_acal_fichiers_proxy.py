@@ -15,12 +15,14 @@ Run ::
 from __future__ import annotations
 
 import datetime
+import io
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from PIL import Image
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -34,12 +36,16 @@ from authentication.models import Company
 
 User = get_user_model()
 
-PNG_PDF = (b'\x89PNG\r\n\x1a\n' + b'\x00\x00\x00\rIHDR'
-           + b'\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00'
-           + b'BUCKET-PDF')
-PNG_UPLOADS = (b'\x89PNG\r\n\x1a\n' + b'\x00\x00\x00\rIHDR'
-               + b'\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00'
-               + b'BUCKET-UPLOADS')
+
+def _png(couleur):
+    """Une VRAIE petite image (le document as-built saute une image illisible)."""
+    sortie = io.BytesIO()
+    Image.new('RGB', (2, 2), couleur).save(sortie, 'PNG')
+    return sortie.getvalue()
+
+
+PNG_PDF = _png('red')
+PNG_UPLOADS = _png('blue')
 HIER = datetime.date.today() - datetime.timedelta(days=1)
 
 
