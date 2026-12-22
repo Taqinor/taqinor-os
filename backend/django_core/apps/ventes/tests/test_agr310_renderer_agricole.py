@@ -427,6 +427,70 @@ class HtmlSansWeasy(SimpleTestCase):
                     self.assertIsNone(re.search(self.DELAI, texte, re.I))
 
 
+class HeroVolumeDeclareSansCourbe(SimpleTestCase):
+    """D-AMOT-7 = a (lot 69, M4) — page de garde d'une pompe SANS courbe et
+    sans m³/jour calculé : le volume DÉCLARÉ par le client (pastille
+    « estimation · débit déclaré par vous »), jamais « non calculé » à côté ;
+    sans volume déclaré, « non calculé » comme hier ; pompe à courbe,
+    inchangé. Mutant : ne plus lire le volume déclaré ⇒ rouge."""
+
+    NON_CALCULE = 'non calculé : à confirmer par la visite'
+
+    def _data(self, courbe=False, volume=80):
+        d = data_complete()
+        if not courbe:
+            for it in d['all_items']:
+                it['courbe_pompe'] = None
+        etude = d['etude']
+        for cle in ('m3_jour', 'heures_pompage', 'production'):
+            etude.pop(cle)
+        etude['besoin']['volume_m3_jour'] = volume
+        if volume is None:
+            etude['provenance_pompage']['entrees'].pop('volume_m3_jour')
+        return d
+
+    def _p1(self, d, langue='fr'):
+        d['langue_sortie'] = langue
+        aug = renderer._augment(d)
+        # La règle nocturne DOC_POMPAGE_M3_SANS_COURBE lit ce m³/jour : il
+        # reste None (rien de calculé), elle ne signale donc rien.
+        self.assertIsNone(aug['synthese']['eau']['m3_jour'])
+        return pages.build_html(aug).split('<div class="page">')[1]
+
+    def test_sans_courbe_volume_declare_en_page_de_garde(self):
+        p1 = self._p1(self._data())
+        self.assertIn('data-volume-declare', p1)
+        self.assertIn("80 <small>m³ d'eau par jour</small>", p1)
+        self.assertIn('estimation · débit déclaré par vous', p1)
+        self.assertIn("nous n'imprimons aucun volume calculé", p1)
+        self.assertNotIn('non calculé', p1)
+        self.assertEqual(p1.count('<div class="ag-hero"'), 1)
+
+    def test_sans_courbe_volume_declare_trois_langues(self):
+        for langue, mot in (('en', 'flow rate declared by you'),
+                            ('ar', 'صبيب صرّحتم به')):
+            with self.subTest(langue=langue):
+                p1 = self._p1(self._data(), langue)
+                self.assertIn('data-volume-declare', p1)
+                self.assertIn(mot, p1)
+                self.assertNotIn('not computed', p1)
+
+    def test_sans_courbe_ni_volume_declare_non_calcule(self):
+        p1 = self._p1(self._data(volume=None))
+        self.assertIn(self.NON_CALCULE, p1)
+        self.assertNotIn('data-volume-declare', p1)
+        self.assertNotIn('débit déclaré par vous', p1)
+
+    def test_pompe_a_courbe_inchangee(self):
+        p1 = self._p1(self._data(courbe=True))
+        self.assertIn(self.NON_CALCULE, p1)
+        self.assertNotIn('data-volume-declare', p1)
+        p1 = pages.build_html(renderer._augment(data_complete())).split(
+            '<div class="page">')[1]
+        self.assertIn('134,2', p1)
+        self.assertNotIn('data-volume-declare', p1)
+
+
 def pages_et_debordements(pdf_bytes):
     """``(nb_pages, [(page, y1_mm, footer_top_mm)])`` — un bloc de texte qui
     commence au-dessus de la bande de pied (13 mm) et finit dedans déborde."""
