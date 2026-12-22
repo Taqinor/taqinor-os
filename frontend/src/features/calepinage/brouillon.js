@@ -311,6 +311,16 @@ export function creerGestionnaireBrouillon({
     },
     notifierGeste,
     enregistrerMaintenant,
+    /* Lot 69 — consulter un pan (« Voir ») n'est pas une modification : appelée AVANT le geste, rend la suite qui prend
+       le document d'APRÈS pour référence — seulement si rien n'attendait d'être écrit. */
+    preparerConsultation() {
+      const avant = lireLayout()
+      if (avant == null || hacher(avant) !== dernierHashEcrit) return () => {}
+      return () => {
+        const apres = lireLayout()
+        if (apres != null) dernierHashEcrit = hacher(apres)
+      }
+    },
     effacer: () => effacerBrouillon(storage, cle),
     /* ACAL1248 — après un enregistrement RÉUSSI : le brouillon s'efface ET le document courant devient la
        référence. Sans cela, la minuterie de l'ANCIEN gestionnaire (encore vivante jusqu'au prochain rendu) voit « un

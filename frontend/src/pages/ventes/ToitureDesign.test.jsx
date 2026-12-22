@@ -387,6 +387,31 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       expect(beforeunloadArme()).toBe(true)
     }, 40000)
 
+    /* Lot 69 — « Voir » (bouton par pan de l'outil) consulte : le pan consulté entre dans le document (sa géométrie est
+       relevée), rien n'est pourtant modifié. Mutant : écoute de « Voir » retirée ⇒ rouge. */
+    it('Lot 69 — « Voir » un pan posé automatiquement : ni « non enregistrées » ni brouillon ; une retouche ensuite, si', async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      bootHydrate()
+      const voir = document.body.appendChild(document.createElement('button'))
+      voir.setAttribute('data-area-select', 'z1')
+      voir.addEventListener('click', () => serializeLayout.mockReturnValue(RETOUCHE))
+      try {
+        rendreCalepinage(CTX_CAL.calepinage.id)
+        const barre = await screen.findByTestId('cal-enregistrer-calepinage')
+        await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+        await userEvent.click(voir) // geste complet : pointeur puis clic
+        await attendre(9600) // six tics du relevé, deux du sondage de brouillon
+        expect(beforeunloadArme()).toBe(false)
+        expect(barre).not.toHaveTextContent('Modifications non enregistrées')
+        expect(calepinageApi.calepinages.envoyerBrouillon).not.toHaveBeenCalled()
+        fireEvent.pointerDown(document.body) // la retouche suit son propre geste (ACAL1347 : il rouvre le relevé)
+        serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 12 }] })
+        await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
+      } finally {
+        voir.remove()
+      }
+    }, 40000)
+
     it('scène inchangée → Fermer sans confirmation, beforeunload désarmé', async () => {
       servirConceptionDevis(
         reponseContrat('calepinage', 'calepinage_design_context'))

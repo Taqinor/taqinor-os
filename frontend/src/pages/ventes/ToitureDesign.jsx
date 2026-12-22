@@ -438,6 +438,21 @@ function AtelierToiture({
     gestesRef.current = suivi
     return () => { suivi.arreter(); gestesRef.current = null }
   }, [builderReady, sceneHydratee, hacherScene])
+  useEffect(() => { // Lot 69 — « Voir » un pan (bouton de l'outil) consulte : un document propre avant le clic le reste après
+    if (!builderReady || !sceneHydratee) return undefined
+    let suite = null
+    const surVoir = (e) => e.target?.closest?.('[data-area-select]')
+    const avant = (e) => { // en capture : AVANT que l'outil ne change de pan
+      if (!surVoir(e)) return
+      const propre = !sceneEstModifiee()
+      const brouillon = gestionnaireBrouillonRef.current?.preparerConsultation()
+      suite = () => { if (propre) hashSceneReferenceRef.current = hacherScene(); brouillon?.() }
+    }
+    const apres = (e) => { if (surVoir(e)) { suite?.(); suite = null } }
+    document.addEventListener('click', avant, true)
+    document.addEventListener('click', apres)
+    return () => { document.removeEventListener('click', avant, true); document.removeEventListener('click', apres) }
+  }, [builderReady, sceneHydratee, hacherScene, sceneEstModifiee])
   useEffect(() => { // ACAL1347 — la garde du relevé vit avec la scène hydratée
     if (!builderReady || !sceneHydratee) return undefined
     const garde = creerGardeReleve(document, window)
