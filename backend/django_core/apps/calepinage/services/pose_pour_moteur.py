@@ -62,11 +62,22 @@ def _calepinage(company, calepinage_id):
 
 
 def _compte_demande(layout):
-    """La somme des ``neededPanels`` des pans qui en portent, ``None`` sans aucun."""
+    """La somme des ``neededPanels`` des pans qui en portent, ``None`` sans aucun.
+
+    ACAL2167 (D-ACAL-318) — l'outil n'écrit plus ce nombre pour un pan en automatique
+    (``neededAuto``) : un tel pan sans nombre n'a rien demandé d'autre que ce qu'il pose, il
+    compte pour ses panneaux posés. Un document qui porte encore le nombre se lit comme avant."""
     zones = (layout or {}).get('zones') if isinstance(layout, dict) else None
-    demandes = [z.get('neededPanels') for z in zones or [] if isinstance(z, dict)
-                and isinstance(z.get('neededPanels'), (int, float)) and not isinstance(z.get('neededPanels'), bool)]
-    return int(sum(demandes)) if demandes else None
+    portes, automatiques = [], 0
+    for zone in zones or []:
+        if not isinstance(zone, dict):
+            continue
+        nombre = zone.get('neededPanels')
+        if isinstance(nombre, (int, float)) and not isinstance(nombre, bool):
+            portes.append(nombre)
+        elif zone.get('neededAuto') is True and isinstance(zone.get('geometry'), dict):
+            automatiques += zone['geometry'].get('count') or 0
+    return int(sum(portes) + automatiques) if portes else None
 
 
 def _a_la_main(layout, nb):
