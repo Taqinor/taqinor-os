@@ -15,6 +15,7 @@ import ventesApi from '../../../api/ventesApi'
 import { Button } from '../../../ui'
 import { comptePanneauxOption } from '../../../features/ventes/solar'
 import { reviserEtOuvrir } from '../../../features/ventes/reviserDevis'
+import { conceptionRangee } from './hooks/useConceptionEcran'
 
 const PARTIS = ['envoye', 'accepte']
 
@@ -47,7 +48,7 @@ function useConceptionRelue(leadId, devisId, tour, jeton) {
       if (!leadId) { setConception(null); return }
       try {
         const { data } = await ventesApi.getConceptionLead(leadId)
-        if (vivant) setConception(data?.etat && data.etat !== 'aucune' ? data : null)
+        if (vivant) setConception(conceptionRangee(data))  // Lot 69 : « en_calcul » ne range rien
       } catch {
         if (vivant) setConception(null)  // aucune conception rangée : rien à dire
       }
