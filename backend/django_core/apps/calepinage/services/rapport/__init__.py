@@ -567,6 +567,20 @@ def _codes_retenus(sections, declarees):
     return [s['code'] for s in declarees if s['code'] in demandes]
 
 
+def _reference_du_pied(calepinage, identite):
+    """« DEV-… · 22/12/2026 » : le devis lié, sinon le nom du projet, et la date.
+
+    Décision fondateur du 22/12/2026 — le rapport peut être remis au client :
+    son pied ne porte aucun numéro interne. Un projet sans titre n'y met donc
+    que la date, jamais « Calepinage #N ».
+    """
+    from ..equipements import reference_du_devis_lie
+
+    nom = (reference_du_devis_lie(calepinage)
+           or str(getattr(calepinage, 'titre', '') or '').strip())
+    return ' · '.join(t for t in (nom, (identite or {}).get('produit_le')) if t)
+
+
 def construire_rapport(calepinage, *, langue=None, sections=None,
                        resultat=None, resultat_stocke=None, site=None,
                        identite=None, styles=None, mentions=None, etat=None,
@@ -665,6 +679,7 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         # lue par ``provenance_document`` : jamais une clé racine.
         'provenance': _provenance_de_simulation(resultat),
         'mentions': [m for m in pied if m],
+        'reference_pied': _reference_du_pied(calepinage, identite),
         'etat': dict(etat or {}),
         'sections': lignes,
         'resultat': resultat,
@@ -773,7 +788,7 @@ def html_de_rapport(rapport):
         ''.join(corps), titre=libelle(CODE_DOCUMENT, langue),
         styles=rapport['styles'], provenance=rapport['provenance'],
         mentions=rapport['mentions'], langue=langue, css=''.join(feuilles),
-        etat=rapport.get('etat'))
+        etat=rapport.get('etat'), reference=rapport['reference_pied'])
 
 
 def html_du_rapport(calepinage, *, paginer=True, **options):

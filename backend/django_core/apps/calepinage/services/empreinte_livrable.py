@@ -78,7 +78,7 @@ VERSION_RENDU = 3
 #: (sinon une version remise périmée serait resservie), puis ranger ici, sous
 #: le numéro de version, la valeur que le test affiche.
 EMPREINTE_DU_RENDU = {
-    3: '6628cfeb1f0aae2ff184dcb9a8825a448aef32246004fc5febd1ee2313e46792',
+    3: 'b540873b39032bc1d604b4d59d327931f9a89edde8822510ec033a9becf556c0',
 }
 
 
@@ -291,7 +291,7 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
     """
     from .documents.gabarit_document import etat_de_conception
     from ..selectors import contexte_geographique
-    from .equipements import conception_en_recalcul
+    from .equipements import conception_en_recalcul, reference_du_devis_lie
     from .layout import empreinte_document
 
     servi = _resultat_servi(calepinage)
@@ -309,6 +309,7 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
         'lignes': _lignes_liees(calepinage, dossier),
         'gabarits': _gabarits(company),
         'identite': _identite(calepinage),
+        'devis': reference_du_devis_lie(calepinage),
         'marque': _marque(company),
         'langue': str(langue or '').strip().lower(),
         'sections': None if sections is None else [str(s) for s in sections],

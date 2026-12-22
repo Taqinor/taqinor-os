@@ -97,7 +97,9 @@ class ProvenanceLivrablesTest(SimpleTestCase):
             identite=_identite("Rapport d'étude"), styles=STYLES)
         self._verifier(rapport['provenance'])
         html = html_de_rapport(rapport)
-        self.assertIn('entrée %s' % self.empreinte[:12], html)
+        # Décision du 22/12/2026 — l'empreinte reste sur la garde, plus au pied.
+        self.assertIn(self.empreinte[:12], html)
+        self.assertNotIn('entrée %s' % self.empreinte[:12], html)
 
     def test_manuel_et_ombrage_meme_empreinte(self):
         nu = SimpleNamespace(company=None, client_id=None, lead_id=None,

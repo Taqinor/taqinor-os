@@ -1484,11 +1484,17 @@ class MiseEnPageTest(unittest.TestCase):
         self.assertIn('production mois par mois', html)  # ACAL1716 — plus la clé brute
         self.assertNotIn('production.mensuel[]', html)
 
-    def test_le_pied_porte_l_empreinte_et_la_version_du_moteur(self):
+    def test_le_pied_porte_le_devis_lie_sinon_le_projet_et_la_date(self):
         pied = re.search(r'<div class="gabarit-pied">.*?</div></div>',
                          self.html).group(0)
-        self.assertIn('entrée abababababab', pied)
-        self.assertIn('moteur non-publie-dans-cet-exemple', pied)
+        self.assertIn('<div>Villa Anfa · 23/09/2026</div>', pied)
+        for interne in ('entrée', 'moteur', 'simulation', '#'):
+            self.assertNotIn(interne, pied)
+        with mock.patch('apps.calepinage.services.equipements.'
+                        'reference_du_devis_lie', return_value='DEV-2026-0042'):
+            lie = html_de_rapport(rapport())
+        self.assertIn('<div>DEV-2026-0042 · 23/09/2026</div>', lie)
+        self.assertNotIn('Villa Anfa · 23/09/2026', lie)
         self.assertIn('@bottom-left{content:element(gabarit-pied)', self.html)
 
     def test_aucun_mot_de_montant_aucun_acces_reseau(self):

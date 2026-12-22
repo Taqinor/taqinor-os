@@ -551,6 +551,13 @@ def _devis_lie(calepinage):
     return devis
 
 
+def reference_du_devis_lie(calepinage):
+    """La référence du devis lié (borné à la société), ou ``''``."""
+    if getattr(calepinage, 'company', None) is None:
+        return ''
+    return str(getattr(_devis_lie(calepinage), 'reference', '') or '').strip()
+
+
 def _bloc_equipement(ligne):
     """Le bloc ``{produit, designation, quantite, specs, ...}`` d'UNE ligne."""
     produit = ligne['produit']
