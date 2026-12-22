@@ -34,6 +34,23 @@ function nomFichier(acte, langue = 'fr') {
   return `${acte.reference}${variante}${suffixe}.pdf`
 }
 
+// ACHT1446 (rejeu lot 2 R7) — sans montants (technicien, D-CHL5-18), les deux variantes
+// de la livraison sont servies sous le même titre, la même référence et la même version
+// sans montant, écartée ou non : une seule carte par titre et référence. La retenue est
+// l'acte non écarté le plus avancé (signé, puis émis, puis brouillon), à égalité le premier.
+const AVANCEMENT = { signe: 3, emis: 2, brouillon: 1 }
+const poidsActe = (a) => (a.ecarte ? 0 : 10) + (AVANCEMENT[a.statut] ?? 0)
+function uneCarteParTitre(actes) {
+  const retenus = new Map()
+  for (const acte of actes) {
+    const cle = `${acte.titre}\u0000${acte.reference}`
+    const deja = retenus.get(cle)
+    if (!deja || poidsActe(acte) > poidsActe(deja)) retenus.set(cle, acte)
+  }
+  const gardes = new Set(retenus.values())
+  return actes.filter((a) => gardes.has(a))
+}
+
 export default function ContratsChantier({
   installation, ouvrirApercu, rechargerApercu,
 }) {
@@ -344,12 +361,7 @@ export default function ContratsChantier({
                 <div
                   className={variantes ? 'contrats-parcours__variantes' : 'contrats-parcours__seul'}
                 >
-                  {etape.actes.filter((acte) => !(
-                    // ACHT1446 — sans montants (technicien, D-CHL5-18), la variante
-                    // écartée de même titre et même référence qu'un frère n'est pas rendue.
-                    !montantsServis && acte.ecarte && etape.actes.some((f) => f !== acte
-                      && f.titre === acte.titre && f.reference === acte.reference)
-                  )).map((acte) => (
+                  {(montantsServis ? etape.actes : uneCarteParTitre(etape.actes)).map((acte) => (
                     <ActeEtape
                       key={acte.id}
                       acte={acte}

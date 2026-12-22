@@ -196,6 +196,20 @@ describe('Onglet Contrats', () => {
       expect(screen.getAllByRole('heading', { name: d.actes[1].titre })).toHaveLength(1)
     })
 
+    it('rejeu lot 2 R7 — deux brouillons de livraison (aucun écarté) : le technicien ne voit qu\'une carte', async () => {
+      const d = sansDroits(dossier())
+      d.prix_ttc = null
+      d.regle_ttc = null
+      d.reste_ttc = null
+      d.actes[1] = { ...d.actes[1], statut: 'brouillon', ecarte: false, sans_montant: true }
+      d.actes[2] = { ...d.actes[2], statut: 'brouillon', ecarte: false, sans_montant: true, titre: d.actes[1].titre, reference: d.actes[1].reference }
+      documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+      monter()
+      await screen.findAllByText(/Étape 2 sur/)
+      expect(screen.getAllByRole('heading', { name: d.actes[1].titre })).toHaveLength(1)
+      expect(screen.getAllByText(d.actes[1].reference)).toHaveLength(1)
+    })
+
     it('le bureau garde les deux cartes, l\'écartée avec son badge', async () => {
       const d = livraisonsJumelles()
       documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
@@ -485,7 +499,8 @@ describe('Onglet Contrats', () => {
     documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
     monter()
     await screen.findByText("Contrat d'installation")
-    expect(screen.getAllByText('Version sans montant')).toHaveLength(3)
+    // ACHT1446 (rejeu lot 2 R7) — une seule carte de livraison (deux variantes servies sous le même titre) + la réception.
+    expect(screen.getAllByText('Version sans montant')).toHaveLength(2)
     expect(within(carte('Réception des travaux')).getByRole('button', { name: 'Faire signer par WhatsApp' })).toBeInTheDocument()
     expect(within(carte('Réception des travaux')).getByRole('button', { name: 'Aperçu (PDF)' })).toBeInTheDocument()
     expect(within(carte('Réception des travaux')).queryByRole('button', { name: 'Modifier' })).toBeNull()
@@ -503,6 +518,7 @@ describe('Onglet Contrats', () => {
     documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
     monter()
     expect(await screen.findByText('Le contrat est suivi par le bureau.')).toBeInTheDocument()
-    expect(screen.getAllByText('Version sans montant')).toHaveLength(3)
+    // ACHT1446 (rejeu lot 2 R7) — une seule carte de livraison (deux variantes servies sous le même titre) + la réception.
+    expect(screen.getAllByText('Version sans montant')).toHaveLength(2)
   })
 })

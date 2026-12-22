@@ -200,6 +200,21 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     api.getPlanningSemaine.mockResolvedValue({ data: fige })
   }
 
+  it('rejeu lot 2 R3 · la case du conflit porte ses deux cartes et l’alerte, jamais « Aucun chantier »', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const cases = [...document.querySelectorAll('.pl-case')]
+    const conflit = cases.filter((c) => c.getAttribute('data-conflit') === 'oui')
+    expect(conflit).toHaveLength(1)
+    expect(conflit[0].querySelectorAll('.pl-carte')).toHaveLength(2)
+    expect(conflit[0]).toHaveTextContent('Deux chantiers le même jour')
+    // Une case qui porte une carte ne dit jamais l'état vide ; une case vide le dit une fois.
+    for (const c of cases) {
+      const vide = c.querySelectorAll('.pl-case__vide').length
+      expect(vide).toBe(c.querySelector('.pl-carte') ? 0 : 1)
+    }
+  })
+
   it('lot 2 · carte sans intervention : rendue, non glissable, sans « jour N sur M », ouvre Planifier', async () => {
     avecCartesSansIntervention(1)
     renderPage('responsable', droits)
@@ -210,6 +225,20 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(bloc).not.toHaveAttribute('draggable')
     expect(bloc.textContent).not.toMatch(/Jour \d+ sur/)
     await userEvent.click(screen.getByRole('button', { name: 'Planifier Sans pose 0' }))
+    expect(await screen.findByText('Planifier la pose · Sans pose 0')).toBeInTheDocument()
+  })
+
+  it('rejeu lot 2 V1 · « Planifier » vit dans la tuile de la carte, dans sa case du jour, et reste cliquable', async () => {
+    avecCartesSansIntervention(1)
+    renderPage('responsable', droits)
+    await screen.findByText('Sans pose 0')
+    const bouton = screen.getByRole('button', { name: 'Planifier Sans pose 0' })
+    const bloc = bouton.closest('.pl-carte-bloc')
+    expect(bloc).not.toBeNull()
+    expect(bloc.closest('.pl-case')).not.toBeNull()
+    expect(bloc.querySelector('.pl-carte')).toHaveTextContent('Sans pose 0')
+    expect(bouton).toHaveClass('pl-bouton')
+    await userEvent.click(bouton)
     expect(await screen.findByText('Planifier la pose · Sans pose 0')).toBeInTheDocument()
   })
 

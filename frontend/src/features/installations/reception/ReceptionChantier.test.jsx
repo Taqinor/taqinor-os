@@ -78,6 +78,17 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(installationsApi.getChantierArgent).not.toHaveBeenCalled()
   })
 
+  it('rejeu lot 2 V6 — chantier hors de portée (404) : seul « introuvable », aucune lecture dépendante ne part', async () => {
+    preparer()
+    installationsApi.getInstallation.mockRejectedValue({ response: { status: 404 } })
+    monter()
+    expect(await screen.findByText("Ce chantier est introuvable ou vous n'y avez pas accès.")).toBeInTheDocument()
+    expect(installationsApi.getReservesChantier).not.toHaveBeenCalled()
+    expect(installationsApi.getPackRemise).not.toHaveBeenCalled()
+    expect(installationsApi.getChantierArgent).not.toHaveBeenCalled()
+    expect(documentsApi.dossierContrats).not.toHaveBeenCalled()
+  })
+
   it('affiche le reste à régler SERVI par argent, tel quel', async () => {
     preparer()
     monter()

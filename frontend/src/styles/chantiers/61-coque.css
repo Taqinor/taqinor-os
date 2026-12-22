@@ -5,6 +5,13 @@
   align-items: flex-start;
   gap: 16px;
   color: var(--ch-texte-1);
+  /* Rejeu lot 2 R8 — sur une route `plein: true` (Sur le toit, Fin de journée),
+     la coque n'a plus le cadre de l'ERP : elle est l'enfant direct de #root,
+     qui est en flex ligne (01-base.css). Sans flex-grow elle se rétrécissait à
+     la largeur de son contenu (354 px sur 390) ; elle prend désormais toute la
+     ligne. Dans un parent bloc (cadre de l'ERP), ces deux valeurs sont inertes. */
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .ch-coque .ch-coque__ecran { flex: 1 1 auto; min-width: 0; }
 
