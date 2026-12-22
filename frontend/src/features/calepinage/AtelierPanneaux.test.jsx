@@ -255,6 +255,14 @@ describe('ACAL42 — bandeau de lecture seule', () => {
       .toHaveTextContent('Réviser (nouvelle version)')
   })
 
+  it('P89-3 — sans le droit de modifier : le bandeau le dit, sans « figée » ni « Réviser »', async () => {
+    rendre({ contexte: { ...CTX, revision_possible: true, permissions: { peut_modifier: false, peut_relever: true } }, lectureSeule: true })
+    const bandeau = screen.getByTestId('cal-bandeau-lecture-seule')
+    expect(bandeau).toHaveTextContent('seul un compte qui gère les calepinages')
+    expect(bandeau).not.toHaveTextContent(/figée|Réviser/)
+    expect(screen.queryByTestId('cal-devis-reviser-lecture-seule')).toBeNull()
+  })
+
   it('conception ouverte : aucun bandeau', async () => {
     rendre()
     await waitFor(() => expect(screen.getByTestId('cal-atelier-panneaux')).toBeTruthy())

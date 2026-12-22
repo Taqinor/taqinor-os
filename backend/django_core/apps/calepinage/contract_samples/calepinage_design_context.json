@@ -137,6 +137,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null,
     "pompe_devis": null,
     "devis_agricole_requis": null,
@@ -290,6 +291,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": {
       "id": 2,
       "nom": "Devis DEV-202610-0002",
@@ -412,6 +414,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null
   },
   "exemple_vide": {
@@ -484,6 +487,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null,
     "pompe_devis": null,
     "devis_agricole_requis": null,
@@ -621,6 +625,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null
   },
   "exemple_cible_lead": {
@@ -741,6 +746,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null
   },
   "exemple_cible_refus": {
@@ -861,6 +867,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null
   },
   "exemple_derive_a_decider": {
@@ -992,6 +999,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null
   },
   "exemple_envoye": {
@@ -1123,6 +1131,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null
   },
   "exemple_accepte": {
@@ -1254,6 +1263,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null
   },
   "exemple_remplace": {
@@ -1385,6 +1395,7 @@
       "RESERVEE",
       "PREFEREE"
     ],
+    "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null
   },
   "lot42_motif_code_note": "Lot 42 (R42-2, 18/12/2026) — `cible.motif_code` (toujours présent dans une cible non nulle) : le CODE du refus de la conception (`couple_incompatible`, `facture_absente`, `conception_absente`, `conception_en_cours`…), `null` quand la cible n'est pas refusée. Clé machine : le bandeau de la fiche s'en sert pour mener au bon écran (matériel électrique ou fiche du lead) ; la phrase à afficher reste `cible.refus`.",
@@ -1397,5 +1408,6 @@
   "toiture_lead_note": "R2-15 / R2-01 (recette du 22/11, décision Q1) — clé racine ADDITIVE `toiture_lead`, toujours présente : ce que la fiche du lead dit de sa toiture et de son site (section « Toiture & site »), lu par `apps.crm.selectors` (`views/toiture_lead.py::toiture_du_lead`). Champs à choix servis par leur LIBELLÉ de fiche (type_surface, type_toiture, orientation, ombrage, structure_pref), nombres en réel (surface_toiture_m2, inclinaison_deg, nb_etages, roof_age), ombrage_notes en texte ; CHAQUE champ vaut null quand le lead ne le dit pas (sans lead, lead d'une autre société ou à la corbeille : tous null). L'atelier les AFFICHE en lecture (« Le lead déclare : … ») et n'en préremplit AUCUN (D-ACAL-7). `mode_pose` est le mode que le serveur a posé dans le DOCUMENT à la création (CIQ112, `modePoseDeclare`, ex. `toiture_inclinee` pour des tuiles) et que le traducteur applique aux pans ; null quand le document ne le porte pas (calepinage né d'un devis, comme ici). Seul ce mode agit : l'atelier pose « Toit en pente » sur un pan VIERGE quand il vaut bac_acier ou toiture_inclinee.",
   "acal1951_note": "ACAL1951 — `cible.option` (`sans` | `avec`) : pour une cible `source: 'devis'`, l'option que le devis a RETENUE (deux options ⇒ la recommandée, `conception_retenue_du_devis`, contrat `calepinage_conception_retenue.json`) ; c'est elle que l'atelier dessine — plus l'option « sans » en dur. `null` pour une cible estimée depuis le lead (aucune option vendue). L'enregistrement du dessin range `{devis, option}` dans `resultat.option_dessinee`.",
   "acal1268_note": "ACAL1268 (D-ACAL-66 = outil_pose) — `cible.devis_agricole` (`{id, reference}` | `null`, toujours présent dans une cible non nulle) : le devis AGRICOLE dont l'atelier d'un lead de pompage reprend le nombre de panneaux (alors `cible.source` vaut `devis`, `cible.panneaux` ses panneaux, `refus` null) ; `null` pour tout autre lead et pour un lead de pompage sans devis agricole portant des panneaux (la cible garde alors son refus nommé). Lu par `apps.ventes.selectors_calepinage.cible_du_devis_agricole_du_lead`, jamais recalculé ; l'écran ouvre CE devis (`/ventes/devis?devis=<id>`), et ne propose `nouveau?lead=` que lorsqu'il est `null`. Lot 8, relecture finale (D-ACAL-106) : à un lecteur qui ne lit pas les devis (`services.devis.lit_les_devis` faux, la garde de `devis_apercu._caviarder`), le devis existant est servi `{id: null, reference: null}` (`views/chiffrage_contexte.py::_sans_devis_nomme`) — l'écran dit qu'il existe, sans lien ni référence.",
-  "e9_version_note": "Lane E9 (25/11) — `cible.version` (entier) et `cible.raison` (phrase de l’utilisateur, `declencheur.raison` de la conception, contrat `apps/ventes/contract_samples/conception_lead.json`) : la version de la conception COURANTE que l’atelier ouvre et pourquoi elle a été calculée ; `null` sans conception complète (refus, calcul en cours, absente). L’étape Panneaux les compare à `cible_factures.version` / `raison` de `GET cible-factures/` (relue à chaque passage) : une autre version ⇒ la carte « Couvrir la facture » dit « Conception recalculée : <raison> » au lieu de changer ses chiffres en silence (`services/devis_retenu.py::cible_de_la_conception`, aucune lecture de plus)."
+  "e9_version_note": "Lane E9 (25/11) — `cible.version` (entier) et `cible.raison` (phrase de l’utilisateur, `declencheur.raison` de la conception, contrat `apps/ventes/contract_samples/conception_lead.json`) : la version de la conception COURANTE que l’atelier ouvre et pourquoi elle a été calculée ; `null` sans conception complète (refus, calcul en cours, absente). L’étape Panneaux les compare à `cible_factures.version` / `raison` de `GET cible-factures/` (relue à chaque passage) : une autre version ⇒ la carte « Couvrir la facture » dit « Conception recalculée : <raison> » au lieu de changer ses chiffres en silence (`services/devis_retenu.py::cible_de_la_conception`, aucune lecture de plus).",
+  "permissions_note": "Lot 69 (P89-3) — clé racine ADDITIVE `permissions`, toujours présente : les droits du COMPTE qui lit, dits par le serveur (`peut_modifier` = code `calepinage_gerer`, exigé par l’enregistrement ; `peut_relever` = ce code ou `calepinage_releve`). `peut_modifier: false` ⇒ l’atelier s’ouvre en lecture seule et dit pourquoi ; jamais déduit du nom du rôle. `modifiable` reste l’état de la CONCEPTION (devis lié), pas un droit."
 }

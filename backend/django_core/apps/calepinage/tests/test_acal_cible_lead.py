@@ -608,6 +608,9 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         self.assertEqual((lu['panneaux'], lu['source'], lu['devis_agricole']),
                          (7, 'devis', {'id': None, 'reference': None}))
         self.assertIsNone(reponse.data['pompe_devis'])
+        # Le droit d'ENREGISTRER est servi : le Technicien relève, il ne modifie pas la conception.
+        self.assertEqual(reponse.data['permissions'], {'peut_modifier': False, 'peut_relever': True})
+        self.assertEqual(self._contexte(calepinage)['permissions'], {'peut_modifier': True, 'peut_relever': True})
         self.assertNotIn('DEV-202611-1268', str(reponse.data['cible']))
 
 

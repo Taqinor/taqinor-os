@@ -322,6 +322,8 @@ function RailCorps({
                 onRecharger={onRecharger}
                 lectureSeule={lectureSeule}
                 documentVivant={documentVivant}
+                saisieReleveOuverte={contexte?.modifiable === true && !contexte?.variante
+                  && contexte?.permissions?.peut_modifier === false && contexte?.permissions?.peut_relever === true}
                 parcours={parcours}
                 actionDevis={actionDevis}
                 ouvert={cleActive}

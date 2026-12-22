@@ -38,6 +38,7 @@ import crmApi from '../../api/crmApi'
 // commentaire de `bootCalepinage` plus bas.
 import calepinageApi from '../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from '../../features/calepinage/cleIdempotence'
+import { RAISON_SANS_DROIT_MODIFIER } from '../../features/calepinage/conflitEcriture'
 // Lot 2 critique #27 — lecture du calepinage d'un devis (fiche devis) quand la
 // porte de résolution est refusée (403, droit de VOIR seulement).
 import ventesApi from '../../api/ventesApi'
@@ -511,8 +512,10 @@ function AtelierToiture({
   // l'atelier reste alors ouvert, le refus marqué propose « Passer outre ».
   const gelFranchiParDirecteur = estCalepinage
     && contexte?.calepinage?.devis_lie?.conception_franchissable === true
+  // P89-3 — le DROIT d'enregistrer, servi par le serveur : sans lui l'atelier s'ouvre en lecture seule (jamais dessiner puis 403).
+  const sansDroitModifier = estCalepinage && contexte?.permissions?.peut_modifier === false
   const lectureSeuleContexte = (contexte != null && !contexte.modifiable && !gelFranchiParDirecteur)
-    || lectureSeuleImposee
+    || lectureSeuleImposee || sansDroitModifier
 
   // CALX68 — le planificateur d'écriture du brouillon : démarre une fois le
   // constructeur prêt (`builderReady`) et une empreinte de base connue
@@ -1255,6 +1258,7 @@ function AtelierToiture({
   const lectureSeule = estCalepinage && lectureSeuleContexte
   const raisonLectureSeule = (contexte?.raison_lecture_seule ?? '').trim()
     || (lectureSeuleImposee ? RAISON_LECTURE_SEULE_DROIT : '')
+    || (sansDroitModifier ? RAISON_SANS_DROIT_MODIFIER : '')
   const avertissements = avertissementsDuContexte(contexte, { toitDansOutil }) // lot 64 — sans la phrase « aucune géométrie » dès qu'un toit existe
   // ACAL192 (D-ACAL-13) — le GPS du lead a été corrigé APRÈS le tracé et l'épingle a été
   // posée à la main (ou sa provenance est inconnue) : le serveur dit « a_decider », la
@@ -1533,7 +1537,7 @@ function AtelierToiture({
             )}
             {/* ACAL93 — le serveur dit que la révision est possible : le
                 bandeau l'OFFRE (jamais masquée par rôle, jamais refusée). */}
-            {contexte?.revision_possible && devisARevise && (
+            {contexte?.revision_possible && devisARevise && !sansDroitModifier && (
               <button
                 type="button"
                 onClick={() => reviser(devisARevise.id, devisARevise.reference)}
@@ -1671,6 +1675,7 @@ function AtelierToiture({
         ecranProps={{
           builderApi: builderApiActuel, onRecharger: rechargerAtelier,
           lectureSeule: lectureSeule || !!varianteId, documentVivant, contexte,
+          outilsFermes: lectureSeule, // P89-3 — les outils de dessin (une variante, elle, se dessine)
           // L'atelier charge (ou relance) encore son design-context : les étapes attendent, sans lecture à elles.
           contexteEnCours: contexte == null && !loadError,
           // D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » range d'abord la pose (le serveur lit l'enregistré).

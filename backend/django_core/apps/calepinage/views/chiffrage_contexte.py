@@ -41,6 +41,7 @@ def avec_chiffrage(contexte, calepinage, user=None):
     resultat = getattr(calepinage, 'resultat', None)
     saisie = resultat.get('pompage_saisie') if isinstance(resultat, dict) else None
     servi['pompage_saisie'] = saisie if isinstance(saisie, dict) else None
+    servi['permissions'] = _droits(user)
     return servi if _nomme_les_devis(user) else _sans_devis_nomme(servi)
 
 
@@ -83,6 +84,19 @@ def _sans_devis_nomme(contexte):
     if not isinstance(cible, dict) or cible.get('devis_agricole') is None:
         return contexte
     return dict(contexte, cible=dict(cible, devis_agricole={'id': None, 'reference': None}))
+
+
+def _droits(user):
+    """Ce que CE compte peut faire ici — les codes que ``permissions.py`` vérifie
+    à l'écriture. L'atelier s'ouvre en lecture seule sans ``peut_modifier``, au
+    lieu de laisser dessiner puis de refuser l'enregistrement (403)."""
+    from core.permissions import _user_has_or_legacy
+
+    from ..permissions import CAL_GERER, CAL_RELEVE
+
+    gere = user is None or _user_has_or_legacy(user, CAL_GERER)
+    return {'peut_modifier': gere,
+            'peut_relever': gere or _user_has_or_legacy(user, CAL_RELEVE)}
 
 
 def _lit_les_devis(user):

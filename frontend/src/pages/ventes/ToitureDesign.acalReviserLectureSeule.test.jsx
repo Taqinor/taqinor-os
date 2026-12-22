@@ -100,4 +100,29 @@ describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
     await screen.findByTestId('pv20-lecture-seule')
     expect(screen.queryByTestId('acal-reviser-lecture-seule')).toBeNull()
   })
+
+  // P89-3 — le Technicien dessinait, puis « Enregistrer » répondait 403. Le droit est SERVI (`permissions.peut_modifier`).
+  it.each([true, false])('P89-3 — droit de modifier servi : %s → atelier ouvert ou en lecture seule', async (peut) => {
+    expect(CTX.modifiable).toBe(true)
+    expect(CTX.permissions.peut_modifier).toBe(true)
+    calepinageApi.calepinages.designContext.mockResolvedValue({
+      data: { ...CTX, permissions: { peut_modifier: peut, peut_relever: true } } })
+    rendreCalepinage(CTX.calepinage.id)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    await screen.findByTestId('cal-barre-projet')
+    const inerte = (id) => document.getElementById(id).closest('[inert]') != null
+    const enregistrer = () => screen.queryByRole('button', { name: /Enregistrer le calepinage/ })
+    if (peut) {
+      expect(screen.queryByTestId('pv20-lecture-seule')).toBeNull()
+      expect(enregistrer()).not.toBeNull()
+      expect(['rp9-clear', 'rp9-obstacle', 'rp9-layout-toggle'].map(inerte)).toEqual([false, false, false])
+      return
+    }
+    expect(await screen.findByTestId('pv20-lecture-seule')).toHaveTextContent(
+      'Vous consultez ce calepinage : seul un compte qui gère les calepinages (commercial ou direction) peut le modifier.')
+    expect(enregistrer()).toBeNull()
+    // Dessiner et poser : inertes. Mesurer et regarder le soleil : ouverts.
+    expect(['rp9-clear', 'rp9-obstacle', 'rp9-layout-toggle'].map(inerte)).toEqual([true, true, true])
+    expect(['rp9-mesure-distance', 'rp9-sun-hour'].map(inerte)).toEqual([false, false])
+  })
 })
