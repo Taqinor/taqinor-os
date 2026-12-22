@@ -1332,6 +1332,34 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         self.assertEqual(fautes, [])
         self.assertGreater(rappels, 0)
 
+    def test_lot72_acal2162_un_rappel_court_est_un_trait_plein_jusqu_a_sa_valeur(self):
+        """ACAL2162 (763, « 0,50 m ») — un rappel pointillé (0,8 / 0,8) de moins de 4 mm n'est qu'un tiret, illisible :
+        un rappel court est tracé en trait plein, du trait de sa cote jusqu'à la boîte de sa valeur ; un pointillé
+        n'est gardé qu'à partir de 4 mm. Géométrie pure, quatre orientations, graine 7."""
+        import random
+
+        pointilles_courts, pleins = [], 0
+        for azimut in (0.0, 90.0, 180.0, 270.0):
+            rng = random.Random(7)
+            for k in range(40):
+                svg, _nombre = self.pan_plein(rng, azimut)
+                for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
+                    lignes = re.findall(r'<line ([^>]*)>', groupe)
+                    if len(lignes) < 2:
+                        continue
+                    a = {n: float(v) for n, v in re.findall(r'([xy]\d)="([^"]*)"', lignes[-1])}
+                    longueur = math.hypot(a['x2'] - a['x1'], a['y2'] - a['y1'])
+                    if 'stroke-dasharray' in lignes[-1]:
+                        if longueur < 4.0:
+                            pointilles_courts.append((azimut, k, round(longueur, 1)))
+                        continue
+                    valeur = next(b for b in boites_de_textes(groupe) if b[4].endswith(' m'))
+                    if longueur < 4.0 and valeur[0] - 0.01 <= a['x2'] <= valeur[2] + 0.01 \
+                            and valeur[1] - 0.01 <= a['y2'] <= valeur[3] + 0.01:
+                        pleins += 1
+        self.assertEqual(pointilles_courts, [])
+        self.assertGreater(pleins, 0)
+
     def test_lot69_aucune_cote_ni_lettre_dans_la_colonne_de_la_legende(self):
         """Lot 69 — ACAL1935 : une cote sur un pan qui remplit la largeur du dessin (valeur et lettre poussées vers
         l'est) ne passe jamais dans la colonne de la légende (x ≥ 214 mm), même sortie du cadre."""

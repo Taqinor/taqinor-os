@@ -612,6 +612,7 @@ def _valeur_hors_du_cadre(trace, lx, ly, nombre, tournee, numeros, segments, pol
 
 _RAPPEL = re.compile(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"( stroke="[^"]*" stroke-width="[^"]*"'
                      r' stroke-dasharray="0\.8 0\.8" />)')
+_RAPPEL_LISIBLE_MM = 4.0
 
 
 def _relier_le_rappel(groupe):
@@ -627,8 +628,10 @@ def _relier_le_rappel(groupe):
     boite = _boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', valeur.group(1))), valeur.group(2))
     ancre = (float(rappel.group(1)), float(rappel.group(2)))
     bout = (min(max(ancre[0], boite[0]), boite[2]), min(max(ancre[1], boite[1]), boite[3]))
-    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s' % (
-        _n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), rappel.group(5))
+    # ACAL2162 (763) — un pointillé 0,8 / 0,8 de moins de _RAPPEL_LISIBLE_MM n'est qu'un tiret : trait plein.
+    trait = rappel.group(5) if math.hypot(bout[0] - ancre[0], bout[1] - ancre[1]) >= _RAPPEL_LISIBLE_MM \
+        else rappel.group(5).replace(' stroke-dasharray="0.8 0.8"', '')
+    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s' % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), trait)
     return groupe[:rappel.start()] + neuf + groupe[rappel.end():]
 
 
