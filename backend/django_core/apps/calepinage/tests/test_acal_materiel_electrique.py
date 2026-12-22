@@ -373,9 +373,14 @@ class ConceptionDUneAutreTailleSurCettePose(BaseMateriel):
     def test_conception_de_3_pose_de_408_onduleur_non_propose_geste_servi_conseil_absent(self):
         from apps.calepinage.services.equipements import MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE
 
-        grand = self._produit(nom='Onduleur 150 kW', type_fiche='onduleur', ond_n_mppt=10, ond_mppt_v_min=200.0,
-                              ond_mppt_v_max=1000.0, ond_v_max_abs=1100.0, ond_i_max_mppt_a=30.0,
-                              ond_ac_kw=150.0, ond_phases=3)
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        # Le catalogue des aperçus qui composent (test_acal_resync_annonce) ; l'onduleur de 150 kW est un onduleur
+        # RÉSEAU tarifé (son nom le classe) : la composition à blanc de 408 panneaux a de quoi retenir un onduleur.
+        seed_catalogue(self.company)
+        grand = self._produit(nom='Onduleur réseau 150 kW Triphasé', type_fiche='onduleur', ond_n_mppt=10,
+                              ond_mppt_v_min=200.0, ond_mppt_v_max=1000.0, ond_v_max_abs=1100.0,
+                              ond_i_max_mppt_a=30.0, ond_ac_kw=150.0, ond_phases=3)
         calepinage = self._cette_pose(prevus=3, poses=408, devis=self._devis(self.module_devis, grand))
         _c, materiel, _d, _doc = conception_du_calepinage(calepinage)
         self.assertIsNone(materiel['produits']['onduleur'])  # mutant « onduleur de la conception servi » : 10 kW
