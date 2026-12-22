@@ -161,7 +161,8 @@ function LigneFiche({ ligne }) {
   )
 }
 
-export default function CarteConception({ leadId, creeLe = null, delaiRelectureMs = 4000, maxRelectures = 6 }) {
+// `calepinage` : `{id, statut, reference}` SERVI par la fiche (`conception.calepinage`), jamais relu ici.
+export default function CarteConception({ leadId, creeLe = null, calepinage = null, delaiRelectureMs = 4000, maxRelectures = 6 }) {
   // R5A-N6 — la conception est lue UNE fois par fiche (useConceptionLead, partagée avec l'onglet Devis) ; un 404 est l'état
   // calme « pas encore de conception », jamais rejoué. Seule une version PÉRIMÉE (réponse 200 « recalcul en cours ») est
   // relue, bornée ; « Relire » est une lecture de plus, jamais une chaîne.
@@ -205,9 +206,16 @@ export default function CarteConception({ leadId, creeLe = null, delaiRelectureM
     return (
       <section className={boite} data-testid="carte-conception-sans-conception">
         {titre}
-        <p className="m-0 text-muted-foreground">
-          Pas encore de conception : elle apparaît dès que la fiche est assez remplie.
-        </p>
+        {calepinage?.id != null ? (
+          <p className="m-0 text-foreground">
+            {`Calepinage en cours${calepinage.reference ? ` (${calepinage.reference})` : ''} — `}
+            <a className="underline" href={`/calepinage/${calepinage.id}`}>Ouvrir le calepinage</a>
+          </p>
+        ) : (
+          <p className="m-0 text-muted-foreground">
+            Pas encore de conception : elle apparaît dès que la fiche est assez remplie.
+          </p>
+        )}
       </section>
     )
   }

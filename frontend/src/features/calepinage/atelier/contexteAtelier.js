@@ -445,7 +445,7 @@ export function phraseSiteNonLocalise(siteDeRepli) {
   const sinon = v
     ? `sinon le calcul se fait sur ${v}`
     : 'sinon le calcul est refusé'
-  return `Site non localisé — carte au niveau Maroc. Cherchez l’adresse du client puis « Localiser », ou zoomez jusqu’au toit avant de le tracer : ${sinon}.`
+  return `Site non localisé — carte au niveau Maroc. Cherchez l’adresse du client ou collez un lien Google Maps, puis « Localiser », ou zoomez jusqu’au toit avant de le tracer : ${sinon}.`
 }
 
 // ACAL1957 — « Générer le devis » a répondu 201 : l'atelier ouvert sur ce calepinage relit son contexte.

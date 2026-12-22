@@ -23,6 +23,7 @@ import {
   opacityPropFor,
   createMapDraw, // ACAL68
   lieuDansLePays, // ACAL507
+  ADRESSE_VIDE, // Lot 69
 } from './mapDraw';
 import { lireCoordonneesCollees, proposerEchange } from './coordonneesCollees'; // ACAL506 / ACAL507
 import { underlayPourDocument } from './underlay'; // ACAL68
@@ -1015,5 +1016,24 @@ describe('ACAL1828 — observateur de thème', () => {
     expect(couchesPosees).toHaveLength(2);
     expect(couchesPosees[0].paint).toMatchObject({ 'raster-saturation': -0.15, 'raster-brightness-max': 0.94 });
     expect(couchesPosees[1].paint).not.toHaveProperty('raster-saturation');
+  });
+});
+
+// Lot 69 (toit neuf) — « Localiser » sur un champ vide ne reste jamais muet : la ligne d'état dit quoi faire.
+describe('Lot 69 — « Localiser » avec le champ adresse vide', () => {
+  it('dit quoi faire (adresse ou lien Google Maps) au lieu de ne rien changer, et ne lance aucune recherche', () => {
+    document.body.innerHTML = '<form id="rp9-search"><input id="rp9-address"><ul id="rp9-suggestions" hidden></ul></form>';
+    const map = { getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), ...methodesCarteInertes(), getZoom: () => 5, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }) };
+    const ctx = { opts: { maptilerKey: 'K', reducedMotion: true }, vertices: [], obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58] } as unknown as Ctx;
+    const setStatus = vi.fn();
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    try {
+      createMapDraw(ctx, { map: map as never, setStatus, updateAreaReadout: vi.fn() });
+      document.getElementById('rp9-search')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(setStatus).toHaveBeenCalledWith(ADRESSE_VIDE);
+      expect(ADRESSE_VIDE).toMatch(/adresse.*Google Maps/i);
+      expect(f).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
   });
 });

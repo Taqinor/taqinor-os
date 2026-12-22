@@ -211,6 +211,20 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     expect(screen.queryByTestId('carte-conception-attente')).toBeNull()
   })
 
+  // Lot 69 (toit neuf) — un calepinage existe déjà sans conception rangée : la carte ne dit plus « Pas encore de conception »,
+  // elle le nomme (référence SERVIE) et offre le geste « Ouvrir le calepinage » (même onglet : un lien, pas une fenêtre muette).
+  it('Lot 69 — calepinage existant, aucune conception : « Calepinage en cours » + lien « Ouvrir le calepinage »', async () => {
+    ventesApi.getConceptionLead.mockRejectedValue(introuvable())
+    rendre({ calepinage: { id: 12, statut: 'brouillon', reference: 'CAL-2026-0012' } })
+    const carte = await screen.findByTestId('carte-conception-sans-conception')
+    expect(carte.textContent).toContain('Calepinage en cours')
+    expect(carte.textContent).toContain('CAL-2026-0012')
+    expect(carte.textContent).not.toContain('Pas encore de conception')
+    const lien = screen.getByRole('link', { name: 'Ouvrir le calepinage' })
+    expect(lien.getAttribute('href')).toBe('/calepinage/12')
+    expect(lien.getAttribute('target')).toBeNull()
+  })
+
   it('R5A-N6 — une action qui crée la conception (fiche enregistrée, devis créé) la relit : la carte se remplit', async () => {
     ventesApi.getConceptionLead.mockRejectedValueOnce(introuvable()).mockResolvedValue({ data: CONCEPTION })
     rendre()

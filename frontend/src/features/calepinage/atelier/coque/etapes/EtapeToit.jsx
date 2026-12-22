@@ -36,6 +36,7 @@ const astuceContour = () => `Glissez un coin pour le déplacer. ${auDoigt() ? 'T
 const MOTIF_ECHELLE = 'Retracez d’abord le toit à la bonne échelle : le tracé actuel n’est pas utilisable.'
 /** Lot 70 — une forme choisie (« Plat ») sans « Créer le toit » ne pose aucun pan : l'étape Panneaux n'aurait rien où poser. */
 export const MOTIF_SANS_TOIT = 'Créez d’abord le toit'
+const ALERTE_REFUS = 'Tracé trop grand (plus de 10 hectares) : zoomez sur le toit, effacez-le et retracez-le.'
 const ALERTE_ECHELLE = 'Le tracé semble à la mauvaise échelle : une surface si grande ne tient aucune rangée. Effacez-le et retracez le toit de près.'
 // ACAL1808 — le geste réel au doigt : un toucher pose un coin, toucher le premier coin ferme (le moteur de tracé, `apps/web`),
 // et l'ajout s'annule en retouchant « Ajouter un pan » (pas de touche Échap). Le frontend ne partage aucun module avec `apps/web` : une seule fonction ici.
@@ -416,7 +417,7 @@ function Bulle({ titre, texte }) {
     déplacé (ACAL1445) : le moteur garde un déplacement dans son historique, `touche` est le premier instant où il le
     dit — et le reste, annuler jusqu'au début ne la ramène pas. Un tracé fait dans la séance la porte quelques
     secondes. Pendant l'ajout d'un pan, la bulle dit le geste suivant et comment l'annuler. */
-function BulleContour({ contourFerme, ferme, historique, ajout, horsEchelle = false }) {
+function BulleContour({ contourFerme, ferme, historique, ajout, horsEchelle = false, refuse = false }) {
   const [vue, setVue] = useState(0)
   const [touche, setTouche] = useState(false)
   if (touche && !ferme) setTouche(false)
@@ -426,7 +427,7 @@ function BulleContour({ contourFerme, ferme, historique, ajout, horsEchelle = fa
     const minuterie = window.setTimeout(() => setVue(contourFerme), DUREE_BULLE_MS)
     return () => window.clearTimeout(minuterie)
   }, [contourFerme])
-  if (horsEchelle) return <Bulle titre="Tracé à vérifier" texte={ALERTE_ECHELLE} />
+  if (horsEchelle) return <Bulle titre="Tracé à vérifier" texte={refuse ? ALERTE_REFUS : ALERTE_ECHELLE} />
   if (ajout) return <Bulle titre="Nouveau pan" texte={astuceAjout()} />
   // Ouvert tel quel (aucun tracé de la séance) : la bulle tient jusqu'au premier coin déplacé.
   if (!contourFerme) return ferme && !touche && !historique ? <Bulle titre="Contour tracé" texte={astuceContour()} /> : null
@@ -590,7 +591,7 @@ export default function EtapeToit({
       <div className="cal-toit-bloc cal-toit-bloc-pente">
         <SectionEtape titre="Pente et orientation">
           <CartePente calepinageId={calepinageId} builderApi={builderApi} documentVivant={documentVivant}
-            lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme} />
+            lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} />
         </SectionEtape>
       </div>
       <Obstacles obstacles={etat.obstacles} relire={relire} />
@@ -604,7 +605,7 @@ export default function EtapeToit({
       )}
       <SurCarte>
         {!horsEchelle && <ResumeCarte surface={etat.surface} pans={etat.pans} besoin={besoinAffiche(facture)} />}
-        <BulleContour contourFerme={etat.contourFerme} ferme={etat.outils.ferme} historique={etat.outils.annuler} ajout={ajout} horsEchelle={etat.horsEchelle} />
+        <BulleContour contourFerme={etat.contourFerme} ferme={etat.outils.ferme} historique={etat.outils.annuler} ajout={ajout} horsEchelle={etat.horsEchelle} refuse={etat.traceRefuse} />
         <BarreOutils outils={etat.outils} builderApi={builderApi} relire={relire} ajout={ajout} onAjout={basculerAjout} />
         <BlocSoleil soleil={etat.soleil} />
       </SurCarte>

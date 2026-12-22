@@ -99,3 +99,32 @@ describe('Lot 69 (toit-vide) — aucun toit tracé : rien à confirmer', () => {
     expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
   })
 })
+
+describe('Lot 69 (toit neuf) — un tracé refusé (plus de 10 hectares, carte non zoomée)', () => {
+  const REFUS = 'refusée — le tracé dépasse 10 hectares : ses points ne sont pas des positions sur la carte. Redessinez le contour du toit (« Effacer », puis tracez-le sur la carte).'
+  const STATUT = 'Tracé trop grand : plus de 10 hectares — zoomez sur le toit et retracez-le.'
+  const PLAT = { id: 'area-1', label: 'Pan 1', roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180 }
+  const refuse = (hote) => {
+    hote.insertAdjacentHTML('beforeend', `<p id="rp9-status">${STATUT}</p><span id="rp9-area-value">${REFUS}</span>`)
+  }
+  it('traceHorsEchelle reconnaît le refus du script (statut « Tracé trop grand » ou surface « refusée »)', () => {
+    const racine = document.createElement('div')
+    racine.innerHTML = `<p id="rp9-status">${STATUT}</p>`
+    expect(H.traceHorsEchelle(racine, REFUS)).toBe(true)
+    expect(H.traceHorsEchelle(racine, '~120 m²')).toBe(true)
+    racine.innerHTML = '<p id="rp9-status">Coin 1 placé</p>'
+    expect(H.traceHorsEchelle(racine, '~120 m²')).toBe(false)
+  })
+  it('le refus tient en une consigne courte : ni le long texte de surface, ni « Toit plat — À confirmer »', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [PLAT] }, empreinte_document: 'jeton-1' } })
+    rendre({}, refuse)
+    await waitFor(() => expect(layout).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByText('Tracé à vérifier')).toBeInTheDocument())
+    const bulle = screen.getByText('Tracé à vérifier').parentElement.textContent
+    expect(bulle).toContain('zoomez sur le toit')
+    expect(bulle.length).toBeLessThan(140)
+    expect(screen.queryByTestId('cal-sur-carte-resume')).toBeNull() // la puce n'imprime pas le long refus de surface
+    expect(screen.queryByText('À confirmer')).toBeNull()
+    expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
+  })
+})
