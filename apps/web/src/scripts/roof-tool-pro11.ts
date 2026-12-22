@@ -161,7 +161,7 @@ import { bandesDuPan, enveloppeAccesSolaire, type MemoAcces } from './roofPro11/
 import { etiquette, registreAtelier } from './roofPro11/numerotation'; // CALX403 câblage — le repère d'un module vient du DOCUMENT
 import { poserSourceCellulesSurAllees } from './roofPro11/teinteAllees'; // CALX403 câblage
 import { creerInfoBulleOmbrage } from './roofPro11/infoBulleOmbrage'; // CALX122 câblage
-import { brancherSurvolModules, poserAffectationChaines } from './roofPro11/survolModules'; // ACAL1641 — survol et affectation, testables
+import { brancherSurvolModules, poserAffectationChaines } from './roofPro11/survolModules'; import { brancherPoseDuPanActif } from './roofPro11/motifPanVide'; // ACAL1641 — survol et affectation, testables ; pan ouest
 import { fondDuDocument, motifFondRefuse, semerFondDepuisDocument } from './roofPro11/fondDocument'; // CALX107 câblage
 import { monterAtelierPose } from './roofPro11/poseSurfaces'; // ACAL26 — liste rafraîchie après hydratation
 import {
@@ -233,7 +233,7 @@ import {
   type PrioriteRemplissage,
   type EntreeDepartage,
   clampNeeded, // ACAL79 — la borne unique
-  besoinVendu, // ACAL79
+  besoinVendu, poseDessineeDuPanActif, // ACAL79 ; pan ouest — la pose tenue du pan actif
 } from './roofPro11/optimizer';
 import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
@@ -1664,7 +1664,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // Sans mesure d'ombrage, `moduleShadeTooltip` DIT que rien n'est renseigné : l'info-bulle
   // affiche cette phrase, jamais un chiffre à la place d'une mesure absente.
   const infoBulleOmbrage = creerInfoBulleOmbrage({ hote: map.getContainer?.() ?? null });
-  brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641
+  brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); brancherPoseDuPanActif(() => poseDessineeDuPanActif(ctx)); // ACAL1641 ; pan ouest — jamais « 0 » sous une pose
 
   const updateCompass = () => {
     if (compassArrow) compassArrow.style.transform = `rotate(${-map.getBearing()}deg)`;

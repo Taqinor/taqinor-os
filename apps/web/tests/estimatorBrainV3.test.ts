@@ -260,6 +260,14 @@ describe('V3 toit en pente — pente=inclinaison, face=azimut (imposés, non bal
     expect(rec.totalPlacedCount).toBe(0);
     expect(rec.planes[0].skipped).toBe('north');
   });
+
+  it('pan ouest : 270,3° et 89,7° ne sont pas « trop au nord » (tolérance de 1°), 271,5° l’est', () => {
+    const nord = (az: number) => packFlushPlane({ ring: squareRing(20), pitchDeg: 30, facingAzimuthDeg: az }).northFacing;
+    expect(nord(270.3)).toBe(false);
+    expect(nord(89.7)).toBe(false);
+    expect(nord(271.5)).toBe(true);
+    expect(nord(88.5)).toBe(true);
+  });
 });
 
 describe('V3 recommendPitched — multi-pans, plafond besoin et économies', () => {

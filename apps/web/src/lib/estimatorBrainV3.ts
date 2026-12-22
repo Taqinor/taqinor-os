@@ -387,6 +387,8 @@ export const PITCH_PRESETS_DEG = [15, 22, 30] as const;
 export const FLUSH_MAINTENANCE_GAP_M = 0.15;
 /** Au-delà de cet écart au sud (deg), une face est trop au nord → pan non retenu. */
 export const NORTH_FACING_OFFSOUTH_DEG = 90;
+/** Pan ouest — tolérance (deg) du seuil : un pan tracé à 270,3° (ou 89,7°) est ouest (est), jamais « trop au nord ». */
+export const NORTH_FACING_TOLERANCE_DEG = 1;
 
 /** Un pan de toiture en pente : tracé + pente saisie + face (azimut) saisie. */
 export interface RoofPlane {
@@ -579,7 +581,7 @@ export function packFlushPlane(
   const overhangRingM2 = overhangM > 0 ? geodesicPerimeterM(ring) * overhangM + Math.PI * overhangM * overhangM : 0;
   const usableAreaM2 = Math.max(0, areaM2 + overhangRingM2 - obstructionOverlapM2(ring, obstructions, areaM2));
   const off = offSouth(facingAzimuthDeg);
-  const northFacing = Math.abs(off) > NORTH_FACING_OFFSOUTH_DEG;
+  const northFacing = Math.abs(off) > NORTH_FACING_OFFSOUTH_DEG + NORTH_FACING_TOLERANCE_DEG;
 
   const buildGrid = (orientation: AxisOrient, slopeLenM: number, rowWidthM: number, ringENU: [number, number][], obsENU: [number, number][][]): FlushGrid => {
     const panelPlanDepthM = slopeLenM * Math.cos(beta);
