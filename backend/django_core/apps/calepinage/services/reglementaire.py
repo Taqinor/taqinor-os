@@ -331,6 +331,7 @@ def _infos_du_calepinage(calepinage, *, resultat=None):
     """
     from .documents.gabarit_document import client_du_calepinage
     from .mesures import mesures_du_document
+    from .rapport import angle_entier
 
     company = getattr(calepinage, 'company', None)
     layout = getattr(calepinage, 'roof_layout', None)
@@ -348,8 +349,8 @@ def _infos_du_calepinage(calepinage, *, resultat=None):
         'adresse': _adresse_du_site(calepinage),
         'puissance_kwc': mesures['kwc'],
         'nombre_modules': (mesures['modules'] or None),
-        'orientation_deg': (domine or {}).get('azimut_deg'),
-        'inclinaison_deg': (domine or {}).get('inclinaison_deg'),
+        'orientation_deg': angle_entier((domine or {}).get('azimut_deg')),
+        'inclinaison_deg': angle_entier((domine or {}).get('inclinaison_deg')),
     }
 
 

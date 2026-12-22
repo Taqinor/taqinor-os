@@ -85,7 +85,7 @@ __all__ = [
     'sections_declarees', 'valeur_au_chemin', 'entrees_manquantes',
     'verifier_etancheite', 'resultat_du_rapport', 'redacteur_de_section',
     'feuille_de_section',
-    'nombre_tel_que_servi', 'energie_kwh_fr', 'pourcentage_fr', 'puissance_kwc_fr',
+    'nombre_tel_que_servi', 'angle_deg_fr', 'angle_entier', 'energie_kwh_fr', 'pourcentage_fr', 'puissance_kwc_fr',
     'valeur_imprimable', 'construire_rapport',
     'contexte_de_section', 'html_de_rapport', 'html_du_rapport',
     'rendre_rapport', 'CSS_RAPPORT',
@@ -401,6 +401,24 @@ def _arrondi_groupe(valeur, decimales, langue, minimum=_CHIFFRES_FLOTTANT_MIN):
 
 def _est_nombre(valeur):
     return isinstance(valeur, (int, float, Decimal)) and not isinstance(valeur, bool)
+
+
+def angle_deg_fr(valeur, langue='fr', decimales=0):
+    """Un ANGLE imprimé : à l'entier (« 270 », jamais « 270,00002384928445 »),
+    ou à ``decimales`` au plus, sans « ,0 » inutile. ``None`` s'imprime « — »."""
+    if not _est_nombre(valeur):
+        return nombre_tel_que_servi(valeur, langue)
+    texte = _arrondi_groupe(valeur, decimales, langue)
+    separateur = '.' if langue == 'en' else ','
+    return texte.rstrip('0').rstrip(separateur) if decimales else texte
+
+
+def angle_entier(valeur):
+    """Le même arrondi que ``angle_deg_fr`` en NOMBRE (cellule de tableur,
+    champ de dossier) ; une valeur absente reste absente."""
+    if not _est_nombre(valeur):
+        return valeur
+    return int(angle_deg_fr(valeur, 'en'))
 
 
 def energie_kwh_fr(valeur, langue='fr'):
