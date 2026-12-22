@@ -359,9 +359,13 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         # Le journal (panneau du lead) dit ce qui est vraiment supposé : l'orientation, pas l'angle saisi
         from apps.ventes.domain.creation_auto_residentiel import alerte_inclinaison
         ligne = alerte_inclinaison(saisi)
-        self.assertEqual(ligne['champ_lead'], 'orientation')
+        # La fiche du lead ne lève rien : aucun champ désigné, la phrase dit le geste qui lève la supposition
+        self.assertIsNone(ligne['champ_lead'])
         self.assertTrue(ligne['message'].startswith(
             'Production calculée à 25° (inclinaison saisie au calepinage), orientation supposée plein sud'))
+        self.assertIn("relancez la simulation du calepinage puis mettez le devis à jour depuis l'atelier",
+                      ligne['message'])
+        self.assertNotIn('interne', ligne)
         self.assertNotIn('fiche', ligne['message'])
         self.assertEqual(plan(document(champ(tiltDeg=20, rowAzimuthDeg=180))),  # le cas du relecteur
                          {'angle_deg': 20, 'source': 'calepinage'})
@@ -380,6 +384,41 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
         sans = plan(document(champ(rowAzimuthDeg=180)))
         self.assertEqual(sans, {'angle_deg': 20, 'source': 'supposee'})
         self.assertIn('supposée', IR.LIBELLES_SOURCE[sans['source']])
+        # Orientation saisie franchement hors du sud : le plan la porte et la phrase la dit (vendeur seul)
+        for azimut, cote in ((90, 'est'), (270, 'ouest'), (0, 'nord'), (134, 'est'), (226, 'ouest')):
+            ecarte = plan(document(champ(tiltDeg=25, rowAzimuthDeg=azimut)))
+            self.assertEqual(ecarte, {'angle_deg': 25, 'source': 'calepinage', 'orientation_ecartee': cote})
+            ligne = alerte_inclinaison(ecarte)
+            self.assertEqual(ligne['message'], 'La pose est orientée %s : cette production, calculée plein sud, '
+                             "est surestimée. Relancez la simulation du calepinage puis mettez le devis à jour "
+                             "depuis l'atelier." % cote)
+            self.assertEqual((ligne['niveau'], ligne['interne'], ligne['champ_lead']), ('alerte', True, None))
+            self.assertNotRegex(ligne['message'], r'\d')
+        est_ouest = plan(document(champ(tiltDeg=25, rowAzimuthDeg=90), champ(id='B', tiltDeg=25, rowAzimuthDeg=270)))
+        self.assertEqual(est_ouest['orientation_ecartee'], 'est-ouest')
+        partie = plan(document(champ(tiltDeg=25, rowAzimuthDeg=90), champ(id='B', tiltDeg=25, rowAzimuthDeg=180)))
+        self.assertEqual(partie['orientation_ecartee'], 'en partie est')
+        # Au plus 45° du sud (sud-est, sud-ouest) ou azimut non saisi : rien n'est dit, plan inchangé
+        for azimut in (180, 135, 225, 150):
+            self.assertEqual(plan(document(champ(tiltDeg=25, rowAzimuthDeg=azimut))),
+                             {'angle_deg': 25, 'source': 'calepinage'})
+        # Relue depuis le bloc rangé, la phrase reste ; PVGIS muet : la phrase suit l'angle non appliqué
+        relu = IR.plan_du_bloc({'inclinaison_deg': 25, 'inclinaison_source': 'calepinage',
+                                'orientation_ecartee': 'est'})
+        self.assertEqual(alerte_inclinaison(relu), alerte_inclinaison(
+            {'angle_deg': 25, 'source': 'calepinage', 'orientation_ecartee': 'est'}))
+        muet = alerte_inclinaison(plan(document(champ(tiltDeg=25, rowAzimuthDeg=90)), pvgis=False))
+        self.assertTrue(muet['message'].startswith('Inclinaison saisie au calepinage (25°) non appliquée'))
+        self.assertTrue(muet['message'].endswith('La pose est orientée est : cette production, calculée plein sud, '
+                                                 "est surestimée. Relancez la simulation du calepinage puis mettez "
+                                                 "le devis à jour depuis l'atelier."))
+        # Le journal rangé suit : la phrase passe de l'une à l'autre sans garder ses marques
+        from apps.ventes.domain.creation_auto_residentiel import journal_a_jour
+        journal = {'alertes': [dict(alerte_inclinaison({'angle_deg': 25, 'source': 'calepinage',
+                                                        'orientation_ecartee': 'est'}))]}
+        neuf = journal_a_jour(journal, {'angle_deg': 25, 'source': 'calepinage'})
+        self.assertNotIn('interne', neuf['alertes'][0])
+        self.assertNotIn('niveau', neuf['alertes'][0])
         # Un TOIT qui porte des modules : chemin d'aujourd'hui (la fiche), inchangé
         toit = {'id': 'z1', 'label': 'Pan sud', 'geometry': {'count': 12}, 'tiltDeg': 30, 'azimuthDeg': 180}
         self.assertEqual(plan(document(champ(tiltDeg=25, rowAzimuthDeg=180), zones=[toit])),
