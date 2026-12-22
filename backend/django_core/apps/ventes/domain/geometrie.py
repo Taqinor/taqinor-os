@@ -447,7 +447,8 @@ def poser_layout_hash(devis, empreinte):
     return devis
 
 
-#: Lot 73 (M2) — valeur de ``scenarioSource`` : le scénario du document est un CHOIX de l'utilisateur.
+#: Lot 73 (M2) — valeur de ``scenarioSource`` : le scénario du document est un CHOIX de l'utilisateur, ou lu sur
+#: les lignes du devis qu'il a composé (``offres_tailles._layout_de_la_taille``).
 SCENARIO_CHOISI = 'choix'
 
 

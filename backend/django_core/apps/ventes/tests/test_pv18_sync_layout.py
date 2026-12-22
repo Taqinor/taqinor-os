@@ -331,6 +331,31 @@ class TestSyncLayout(TestCase):
                     self.assertEqual(resp.data['batterie'], batterie)
                     self.assertEqual(devis.lignes.filter(designation__icontains='hybride').exists(), batterie)
 
+    def test_d1_une_taille_appliquee_garde_l_option_du_devis(self):
+        """Lot 73 (D1) — un brouillon « sans » dont le lead dit « avec » : la taille appliquée change le compte de
+        panneaux, jamais l'option. Même document pour « Reprendre les valeurs du lead » et l'assistant."""
+        from types import SimpleNamespace
+
+        from apps.ventes.domain.pipeline import (
+            MODE_RECONCILIER, ORIGINE_RESYNCHRONISATION, IntentionDevis, appliquer)
+        from apps.ventes.offres_tailles import _layout_de_la_taille
+        from apps.ventes.services import extract_roof_config
+        for marque in (True, False):
+            with self.subTest(marque=marque):
+                devis = self._au_lead(self._devis(panneaux=12), 'avec')
+                corps = _layout_de_la_taille(devis, SimpleNamespace(panel_watt=550, module_batterie_kwh=None),
+                                             14, 0, extract_roof_config)
+                self.assertEqual((corps['scenario'], corps['scenarioSource']), ('reseau', 'choix'))
+                if not marque:  # une cible exacte est suivie même sans la marque
+                    corps.pop('scenarioSource')
+                appliquer(devis, IntentionDevis(
+                    origine=ORIGINE_RESYNCHRONISATION, company=self.company, user=self.user, layout=corps,
+                    exact=True, mode=MODE_RECONCILIER, tracer_correction=False))
+                lignes = {li.designation: (int(li.quantite), li.prix_unitaire) for li in devis.lignes.all()}
+                self.assertEqual(lignes['Panneau Jinko 550W'], (14, Decimal('980')))
+                self.assertEqual(lignes['Onduleur réseau Huawei 5kW'], (1, Decimal('13500')))
+                self.assertFalse([nom for nom in lignes if 'hybride' in nom or 'Batterie' in nom], lignes)
+
     def test_m2_devis_envoye_et_sa_version_suivante_gardent_leur_option(self):
         """Lot 73 (M2) — un devis envoyé (ou la V+1 née de lui) n'est jamais recomposé par la nouvelle règle :
         il garde l'option de ses lignes, avec comme sans batterie."""
