@@ -118,6 +118,8 @@ export const CAPTURE_STRINGS_FR: CaptureStrings = {
 /** Rejeu 33 — la liste d'adresses, un toit étant déjà tracé : ses coins ne sont pas redemandés. */
 export const CHOISIR_SANS_COINS = 'Choisissez l’adresse dans la liste — votre toit dessiné ne bougera pas.';
 /** Pays de géocodage par DÉFAUT, historique du builder (contexte muet). */
+/** Lot 69 — « Localiser » sur un champ vide : la ligne d'état dit quoi faire (jamais un clic muet). */
+export const ADRESSE_VIDE = 'Saisissez l’adresse du toit ou collez un lien Google Maps, puis « Localiser ».';
 export const GEOCODE_DEFAULT_COUNTRY = 'ma';
 
 /** Code pays ISO 3166-1 alpha-2 normalisé (minuscules), ou le repli `ma`. */
@@ -1863,7 +1865,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       return;
     }
     const q = addressEl?.value.trim();
-    if (!q) return;
+    if (!q) { setStatus(ADRESSE_VIDE); addressEl?.focus(); return; } // Lot 69
     void geocode(q, true);
   });
 
