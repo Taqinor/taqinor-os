@@ -48,11 +48,14 @@ def toiture_du_lead(company, calepinage, *, lire_lead=None):
 #: T4-U3-012 — clé du panneau Pompage (``PompagePanel.jsx`` ``CHAMPS``, la clé
 #: que ``views/pompage.py`` relit) → (champ du lead, champ de sa provenance).
 #: Le débit souhaité n'a pas de provenance sur la fiche : ``None``.
+#: Lot 69 (agricole-atelier) — le besoin DÉCLARÉ (m³/jour) est repris lui aussi ; les heures de marche
+#: du lead (``pompage_heures_jour``, la pompe ACTUELLE) ne le sont pas : l'atelier garde ses 7 h.
 POMPAGE_DU_LEAD = (
     ('niveau_statique_m', 'niveau_statique_m', 'niveau_statique_source'),
     ('hmt_saisie', 'pompe_hmt_m', 'pompe_hmt_source'),
     ('debit_exploitation_m3h', 'debit_forage_m3h', 'debit_forage_source'),
     ('debit_souhaite_m3h', 'pompe_debit_m3h', None),
+    ('besoin_m3_jour', 'besoin_eau_m3j', 'besoin_eau_source'),
 )
 
 
