@@ -269,15 +269,16 @@ def resimuler_si_la_conso_a_change(company, calepinage_id):
     pose AVANT de ranger la nouvelle version), la pose est re-simulée ICI, dans la tâche
     (``contexte_de_pose(simuler=True)``), sur la consommation du jour ; la production n'en dépend pas.
     Une requête ne simule jamais : la lecture sert alors la simulation périmée, dite. Rend vrai si
-    la pose a été re-simulée. Ne lève jamais : la version rangée reste rangée."""
+    la pose a été re-simulée. Ne lève jamais : la version rangée reste rangée. Lot 69 : de même pour la
+    pose simulée SANS conception (lead neuf, calcul de repli en file) ; une fois par consommation, jamais
+    sur un devis envoyé ou accepté (``simulation_auto.pose_a_resimuler_pour_la_conso``)."""
     if not calepinage_id or not (_CONTEXTE_POSE.get() or {}).get('simuler'):
         return False
-    from apps.calepinage.services.etapes.autoconsommation import motif_conso_de_la_conception_changee
+    from apps.calepinage.services.simulation_auto import pose_a_resimuler_pour_la_conso
     from apps.ventes.selectors_calepinage import calepinage_de_societe
 
     calepinage = calepinage_de_societe(calepinage_id, company)
-    if calepinage is None or not motif_conso_de_la_conception_changee(
-            calepinage.resultat, calepinage.roof_layout, calepinage):
+    if calepinage is None or not pose_a_resimuler_pour_la_conso(calepinage):
         return False
     try:
         simuler_la_pose(company, calepinage_id, None)
