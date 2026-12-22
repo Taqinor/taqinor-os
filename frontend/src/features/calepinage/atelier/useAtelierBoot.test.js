@@ -107,6 +107,34 @@ describe('ACAL1421 — `imagery` passé à initRoofToolPro8', () => {
     }
   })
 
+  // E10 — un appel du catalogue INTERROMPU (requête annulée) n'est pas un échec : pas de bandeau « indisponible ».
+  // Seul un vrai échec (refus servi, réseau sans réponse après relance) le pose.
+  it('catalogue des modules : requête annulée ⇒ aucun bandeau ; refus servi ⇒ bandeau posé', async () => {
+    const rien = () => {}
+    const demarrer = async (rejet) => {
+      initRoofToolPro8.mockClear()
+      calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: { ...CTX, carte: { available: true, maptilerKey: 'K' } } }))
+      calepinageApi.calepinages.modulesDisponibles = vi.fn(() => Promise.reject(rejet))
+      calepinageApi.calepinages.brouillon = vi.fn(() => Promise.resolve({ data: null }))
+      calepinageApi.parametres.get.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+      window.__taqinorRoofBooted = false
+      const setCatalogueIndisponible = vi.fn()
+      renderHook(() => useAtelierBoot({
+        cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+        setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+        setCatalogueIndisponible, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+        setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+      }))
+      await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
+      window.__taqinorRoofBooted = false
+      return setCatalogueIndisponible
+    }
+    const annule = await demarrer({ code: 'ERR_CANCELED', name: 'CanceledError', message: 'canceled' })
+    expect(annule).not.toHaveBeenCalled()
+    const refuse = await demarrer({ response: { status: 403 } })
+    expect(refuse).toHaveBeenCalledWith(true)
+  })
+
   it('société muette (réglages illisibles ou sans pays) : AUCUN contexte, le fond satellite historique ne change pas', () => {
     expect(imageryDesReglages(null)).toBeUndefined()
     expect(imageryDesReglages({ pays: null })).toBeUndefined()

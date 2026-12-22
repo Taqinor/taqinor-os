@@ -90,6 +90,10 @@ const calepinageApi = {
     // Forme de réponse figée par contract_samples/calepinage_modeles.json (ENF15).
     modeles: () => api.get('/calepinage/calepinages/modeles/'),
 
+    // CALA3 — le calepinage OUVERT d'un lead (même prédicat que le refus 409 de création) : `calepinage` nul avec
+    // `a_faire: 'rien'` = un ouvert existe mais hors de la vue de l'appelant (jamais nommé). Lecture pure.
+    duLead: (lead) => api.get('/calepinage/calepinages/du-lead/', { params: { lead } }),
+
     // CAL18 — le document `roof_layout` (contrat v2 : CAL232,
     // `contract_samples/roof_layout_v2.schema.json`). GET relit, POST
     // enregistre ; le serveur ne touche que `roof_layout`/`layout_hash` et ne
