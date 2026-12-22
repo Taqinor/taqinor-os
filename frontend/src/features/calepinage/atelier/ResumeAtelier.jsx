@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSimulationFraiche } from './simulationFraiche' // T4-X2-006 — relue aussi tant que la simulation tourne
+import { useSimulationEtDuree } from './simulationFraiche' // T4-X2-006 — relue aussi tant que la simulation tourne
 import { formatNumber } from '../../../lib/format'
 import { totalPose } from '../surfacePose' // R5B-N2 — le total du site, celui de la barre
 import { useGardeReleve } from '../gardeReleve' // lot 53 — LA garde du relevé de l'atelier
@@ -43,7 +43,12 @@ export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe })
     return () => window.clearInterval(id)
   }, [lireLayout, garde])
 
-  const p50 = useSimulationFraiche(calepinageId, rechargerLe)
+  const { p50, resultat } = useSimulationEtDuree(calepinageId, rechargerLe)
+  // P90-7 — UNE puissance : celle que sert `GET resultat/` (`pose`, lue par l'en-tête et la carte) tant qu'elle décrit la
+  // pose affichée (même compte ; scène modifiée ⇒ pas de résultat). Le document lit un module par défaut sur un pan sans
+  // `moduleId` : 8,61 kWc ici pour 8,58 partout ailleurs.
+  const servie = resultat?.pose
+  const kwc = servie && servie.total_modules === vivant.panneaux ? nombre(servie.kwc) ?? vivant.kwc : vivant.kwc
 
   const production = p50 !== null ? `P50 ${formatNumber(p50, { decimals: 0 })} kWh/an (simulation)` : '—'
   return (
@@ -53,7 +58,7 @@ export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe })
       </span>
       {' · '}
       <span data-testid="cal-resume-kwc">
-        {vivant.kwc === null ? '—' : `${formatNumber(vivant.kwc, { decimals: 2 })} kWc`}
+        {kwc === null ? '—' : `${formatNumber(kwc, { decimals: 2 })} kWc`}
       </span>
       {' · '}
       <span data-testid="cal-resume-production">{production}</span>

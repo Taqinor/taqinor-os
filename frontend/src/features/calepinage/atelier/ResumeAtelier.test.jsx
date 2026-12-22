@@ -4,11 +4,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 
-vi.mock('./simulationFraiche', () => ({ useSimulationFraiche: () => null }))
+let resultatServi = null
+vi.mock('./simulationFraiche', () => ({ useSimulationEtDuree: () => ({ p50: null, resultat: resultatServi }) }))
 
 const { default: ResumeAtelier } = await import('./ResumeAtelier')
 
-afterEach(() => { cleanup(); vi.useRealTimers() })
+afterEach(() => { cleanup(); vi.useRealTimers(); resultatServi = null })
 
 const DOCUMENT = {
   result: { panels: 5, kwc: 3.55 },
@@ -24,6 +25,20 @@ describe('ResumeAtelier — un seul compte pour tout le calepinage (R5B-N2)', ()
     render(<ResumeAtelier calepinageId={2} lireLayout={() => DOCUMENT} />)
     expect(screen.getByTestId('cal-resume-panneaux')).toHaveTextContent('49 panneaux')
     expect(screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')).toBe('34,79 kWc')
+  })
+
+  it('P90-7 — une seule puissance : le kWc SERVI (celui de l’en-tête) passe devant le compte du document', () => {
+    // Document : 7 × 715 + 5 × 720 (module lu par défaut sur un pan sans `moduleId`) = 8,61 ; servi : 12 × 715 = 8,58.
+    const document861 = { zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 12, kwc: 8.605 } }] }
+    const kwc = () => screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')
+    resultatServi = { pose: { total_modules: 12, kwc: 8.58 } }
+    render(<ResumeAtelier calepinageId={2} lireLayout={() => document861} />)
+    expect(kwc()).toBe('8,58 kWc')
+    cleanup()
+    // La pose a bougé depuis (autre compte) : le chiffre servi ne la décrit plus, le document reste.
+    resultatServi = { pose: { total_modules: 11, kwc: 7.87 } }
+    render(<ResumeAtelier calepinageId={2} lireLayout={() => document861} />)
+    expect(kwc()).toBe('8,61 kWc')
   })
 
   it('aucune pose comptée sur le document : le `result` servi, comme avant', () => {
