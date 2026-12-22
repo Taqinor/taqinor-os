@@ -773,6 +773,7 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
     from .agregation_electrique import affectation_du_calepinage, plans_raccordes
     from .cables import cables_du_calepinage
     from .chaines import bloc_electrique, bloc_pose
+    from .devis_apercu import onduleur_retenu_a_ranger
     from .electrique import TemperaturesInvalides, conception_du_calepinage, parametres_societe
     from .manquants_simulation import supposer_les_inclinaisons
     from .norme import norme_applicable
@@ -914,6 +915,7 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         # CALX183 — ``{affectation, motif, avertissements}`` : POURQUOI il n'y
         # a pas de table quand il n'y en a pas.
         'affectation': rattachement,
+        'onduleur_retenu': onduleur_retenu_a_ranger(calepinage, conception, materiel_resolu, entree, layout, materiel),
     }
     return contexte, meta
 
@@ -1834,18 +1836,16 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     calcule_le = _horodatage(maintenant)
     blocs[CLE_SIMULATION] = {
         'hash_entree': empreinte,
-        # ACAL447 — l'empreinte de chaque partie : une simulation périmée
-        # dit ensuite CE QUI a changé (plan de pose, matériel, site…).
+        # ACAL447 — l'empreinte de chaque partie : une simulation périmée dit ensuite CE QUI a changé (pose, matériel…).
         'parties': dict(meta.get('parties_empreinte') or {}),
         # ACAL48 — la version du modèle de simulation et les réglages FIGÉS
         # (D-ACAL-8) : le résultat dit avec quoi il a été calculé.
         'version_simulation': VERSION_SIMULATION,
         'reglages_utilises': meta['reglages_utilises'],
-        # ACAL146 — le fichier météo RETENU (identité + empreinte du
-        # contenu), ``null`` quand la source est PVGIS.
-        'meteo_fichier': ({'piece_jointe': identite.get('piece_jointe'),
-                           'sha256': identite.get('sha256')}
+        # ACAL146 — le fichier météo RETENU (identité + empreinte du contenu), ``null`` quand la source est PVGIS.
+        'meteo_fichier': ({'piece_jointe': identite.get('piece_jointe'), 'sha256': identite.get('sha256')}
                           if identite else None),
+        **meta.get('onduleur_retenu', {}),  # liste sans composition : devis_apercu.CLE_ONDULEUR_RETENU
         'version_moteur': _version_moteur(),
         'calcule_le': calcule_le,
         'duree_s': round(time.monotonic() - depart, 3),

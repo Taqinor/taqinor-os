@@ -953,8 +953,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
     def test_a14_la_composition_a_blanc_ne_sert_que_les_lignes_qui_en_dependent(self):
         """Lot 69 (liste sans aperçu) — CONSTAT, verdict inchangé. L'onduleur que « Générer le devis » prendrait
         (``devis_apercu.onduleur_du_devis`` → ``_apercu_complet``) entre dans la part ``materiel`` de l'empreinte
-        de simulation ; il n'est pas rangé à la simulation (seul le hash de la part l'est) : le jugement exact
-        d'une ligne SANS devis lié et SANS onduleur désigné à la main exige donc sa composition. Bornes :
+        de simulation ; un résultat d'avant ``devis_apercu.CLE_ONDULEUR_RETENU`` (celui-ci) ne le range pas : le
+        jugement exact d'une ligne SANS devis lié et SANS onduleur désigné à la main exige donc sa composition. Bornes :
         devis lié ou onduleur désigné ⇒ 0 composition ; sans l'un ni l'autre ⇒ au plus UNE par ligne (mémo
         ``_onduleur_du_devis`` partagé par ``materiel_retenu`` et ``designation_retenue``), jamais deux."""
         import copy
@@ -981,6 +981,128 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual(len(lignes), 3)
         self.assertTrue(0 < compose.call_count <= 2, compose.call_count)  # le constat : une par ligne libre
         self.assertEqual(len({appel.args[0].pk for appel in compose.call_args_list}), compose.call_count)
+
+    def _semer_libres(self, produits, nombre, etiquette, *, garder_onduleur=False):
+        """``nombre`` lignes réelles SANS devis lié ; sans ``garder_onduleur``, l'onduleur de l'entrée retiré (la
+        composition le décide) ; avec, il reste désigné à la main. Rend leurs pk, dans l'ordre des leads."""
+        import copy
+
+        from apps.calepinage.services.electrique import CLE_ENTREE
+        from apps.crm.models import Lead
+
+        self._semer_reelles(produits, nombre, etiquette)
+        leads = Lead.objects.filter(company=self.company, nom__startswith='Réelle %s-' % etiquette).order_by('pk')
+        lignes = list(Calepinage.objects.filter(company=self.company, lead_id__in=[lead.pk for lead in leads]))
+        for ligne in lignes:
+            resultat = copy.deepcopy(ligne.resultat)
+            if not garder_onduleur:
+                resultat[CLE_ENTREE] = {k: v for k, v in resultat[CLE_ENTREE].items() if k != 'onduleur_produit'}
+            Calepinage.objects.filter(pk=ligne.pk).update(devis=None, resultat=resultat)
+        return [ligne.pk for ligne in sorted(lignes, key=lambda ligne: ligne.lead_id)]
+
+    @staticmethod
+    def _ranger_l_onduleur(pk, devis, *, a_jour=False):
+        """L'en-tête que la simulation range (``devis_apercu.onduleur_retenu_a_ranger``, l'écrivain : mémo de
+        l'onduleur du devis posé par le calcul quand ``devis`` n'est pas ``None``) sur la ligne ``pk`` ; ``a_jour`` :
+        son empreinte est celle du jour, lue comme la FICHE la lit (composition comprise)."""
+        from apps.calepinage.services import devis_apercu
+        from apps.calepinage.services.electrique import CLE_SIMULATION, empreinte_simulation_du_jour
+
+        ligne = Calepinage.objects.get(pk=pk)
+        if devis is not None:
+            ligne.__dict__['_onduleur_du_devis'] = (devis_apercu._cle_de_l_onduleur_du_devis(ligne), devis)
+        range_ = devis_apercu.onduleur_retenu_a_ranger(
+            ligne, None, {'produits': {'onduleur': devis}, 'provenances': {'onduleur': 'moteur'}})
+        resultat = ligne.resultat
+        resultat[CLE_SIMULATION].update(range_)
+        if a_jour:
+            resultat[CLE_SIMULATION]['hash_entree'] = empreinte_simulation_du_jour(Calepinage.objects.get(pk=pk))
+        Calepinage.objects.filter(pk=pk).update(resultat=resultat)
+        return range_[devis_apercu.CLE_ONDULEUR_RETENU]
+
+    def test_a15_une_page_de_50_lignes_a_l_onduleur_range_ne_compose_jamais(self):
+        """Liste sans composition — 25 puis 50 lignes (une page) SANS devis lié ni onduleur désigné, dont la
+        simulation a RANGÉ l'onduleur retenu (``devis_apercu.CLE_ONDULEUR_RETENU``) : ZÉRO composition à blanc,
+        le catalogue lu le même nombre de fois à 25 et à 50 lignes (l'onduleur rangé vérifié actif une fois par
+        page), la croissance totale bornée comme a5. Témoin « clé ignorée » : la composition revient."""
+        from apps.calepinage.services import devis_apercu
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        produits = self._produits_reels(self.company, 'a15')
+        for pk in self._semer_libres(produits, 25, 'a15-25'):
+            range_ = self._ranger_l_onduleur(pk, produits['onduleur'])
+        self.assertEqual((range_['devis'], range_['provenance'], range_['produit']),
+                         (produits['onduleur'], 'devis', produits['onduleur']))
+        self.assertTrue(range_['entrees'])
+        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
+        _lire_liste(self)  # à blanc : caches de processus
+        with espion as compose_25:
+            lignes_25, capture_25 = _lire_liste(self)
+        for pk in self._semer_libres(produits, 25, 'a15-50'):
+            self._ranger_l_onduleur(pk, produits['onduleur'])
+        with espion as compose_50:
+            lignes_50, capture_50 = _lire_liste(self)
+        self.assertEqual((len(lignes_25), len(lignes_50)), (25, 50))
+        self.assertEqual((compose_25.call_count, compose_50.call_count), (0, 0))
+        self.assertEqual(self._requetes_du_catalogue(capture_50), self._requetes_du_catalogue(capture_25))
+        croissance = len(capture_50.captured_queries) - len(capture_25.captured_queries)
+        self.assertLessEqual(croissance, 25 * self._REQUETES_PAR_LIGNE_MATERIEL_REEL, croissance)
+        with espion as temoin, mock.patch.object(devis_apercu, '_onduleur_range_pour_la_liste', return_value=None):
+            _lire_liste(self)
+        self.assertTrue(0 < temoin.call_count <= 50, temoin.call_count)
+
+    def test_a16_liste_et_fiche_jugent_pareil_avec_l_onduleur_range(self):
+        """Liste sans composition — parité liste / fiche sur quatre lignes à l'onduleur RANGÉ : à jour, pose
+        changée (60 modules), onduleur rangé archivé au catalogue, onduleur désigné à la main. La fiche juge
+        comme ``GET resultat/`` (empreinte du jour HORS du bloc de liste : la composition à chaque lecture). La
+        composition (doublée : elle prend l'onduleur de la ligne tant qu'il est actif) ne sert, côté liste, QUE
+        la ligne à l'onduleur archivé (repli exact). Hors parité, documenté : un changement du catalogue qui
+        ferait retenir un AUTRE onduleur (``devis_apercu._onduleur_range_pour_la_liste``)."""
+        import copy
+
+        from apps.calepinage.services import devis_apercu, lecture_liste
+        from apps.calepinage.services.electrique import (CLE_SIMULATION, empreinte_simulation_du_jour,
+                                                         enregistrer_fournisseur_temperatures)
+        from apps.stock.models import Produit
+
+        from .acal_livrables_helpers import LAYOUT_SIMULABLE
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        lignes, choisis = {}, {}
+        for cas in ('a_jour', 'pose_changee', 'onduleur_archive', 'designe_a_la_main'):
+            produits = self._produits_reels(self.company, 'a16' + cas)
+            pk, = self._semer_libres(produits, 1, 'a16' + cas, garder_onduleur=cas == 'designe_a_la_main')
+            lignes[cas], choisis[pk] = pk, produits['onduleur']
+
+        def composer(calepinage, _options, ids=False):
+            onduleur = choisis.get(calepinage.pk)
+            actif = Produit.objects.filter(pk=onduleur, is_archived=False).exists()
+            return {'source': 'composition', 'options': [{'onduleur_produit': onduleur if actif else None}]}, None
+
+        composition = mock.patch.object(devis_apercu, '_apercu_complet', side_effect=composer)
+        with composition:
+            for cas, pk in lignes.items():
+                self._ranger_l_onduleur(pk, None if cas == 'designe_a_la_main' else choisis[pk], a_jour=True)
+        pose = copy.deepcopy(LAYOUT_SIMULABLE)
+        pose['zones'][0]['geometry']['count'] = 60
+        Calepinage.objects.filter(pk=lignes['pose_changee']).update(roof_layout=pose)
+        Produit.objects.filter(pk=choisis[lignes['onduleur_archive']]).update(is_archived=True)
+        with composition as compose:
+            servies, _capture = _lire_liste(self)
+        liste = {ligne['id']: ligne['production_nature'] for ligne in servies}
+        with composition:
+            fiche = {pk: lecture_liste.NATURE_SIMULATION
+                     if empreinte_simulation_du_jour(Calepinage.objects.get(pk=pk))
+                     == Calepinage.objects.get(pk=pk).resultat[CLE_SIMULATION]['hash_entree']
+                     else lecture_liste.NATURE_SIMULATION_PERIMEE for pk in lignes.values()}
+        self.assertEqual(liste, fiche)
+        self.assertEqual((liste[lignes['a_jour']], liste[lignes['designe_a_la_main']], liste[lignes['pose_changee']]),
+                         ('simulation', 'simulation', 'simulation_perimee'))
+        self.assertEqual({appel.args[0].pk for appel in compose.call_args_list}, {lignes['onduleur_archive']})
 
     # ── Témoins par clé de ``_cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
     def _semer_frais_sous_marqueur(self):

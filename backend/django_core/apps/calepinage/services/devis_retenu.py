@@ -79,6 +79,11 @@ def jugement_de_liste():
     return _bloc_vrai(_JUGEMENT_DE_LISTE)
 
 
+def en_jugement_de_liste():
+    """Vrai sous :func:`jugement_de_liste` (la liste des calepinages, jamais la fiche ni l'atelier)."""
+    return _JUGEMENT_DE_LISTE.get()
+
+
 #: ACAL2012 — mémoire de la conception COURANTE lue, posée sur l'instance (une requête).
 _MEMOIRE_CONCEPTION = '_acal2012_conception_courante'
 #: ACAL2012 — le refus NOMMÉ d'un porteur sans version rangée : jamais une taille inventée.
