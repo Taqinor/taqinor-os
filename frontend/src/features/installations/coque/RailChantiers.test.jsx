@@ -181,6 +181,21 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     mockMatchMedia(false)
   })
 
+  it('rejeu lot 2 R8 · Fin de journée au téléphone : la coque est la racine rendue, sans cadre bureau, l’écran dedans', () => {
+    // La route est `plein: true` (WithAtelier, sans cadre de l'ERP) : la coque
+    // est donc l'enfant direct de #root (flex ligne) — c'est elle qui doit
+    // prendre toute la largeur (61-coque.css). La largeur elle-même ne se
+    // mesure pas sous jsdom : le rendu prouve seulement qui est ce parent.
+    expect(config.routes.find((r) => r.path === '/ma-journee/fin-de-journee/:id')?.plein).toBe(true)
+    mockMatchMedia(true)
+    const { container } = rendreCoque('/ma-journee/fin-de-journee/4', <div className="chantiers-v2 ch-fin">fin</div>)
+    const coque = container.firstElementChild
+    expect(coque).toHaveClass('chantiers-v2', 'ch-coque')
+    expect(coque).not.toHaveAttribute('data-cadre')
+    expect(coque.querySelector('.ch-coque__ecran > .ch-fin')).not.toBeNull()
+    mockMatchMedia(false)
+  })
+
   it('la recherche de l’écran passe dans l’en-tête en plein cadre, et nulle part ailleurs', () => {
     mockMatchMedia(false)
     const vu = []
