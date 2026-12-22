@@ -1301,3 +1301,35 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     }
   })
 })
+
+/* Lot 69 — tracé Expert : poser le premier coin ne change pas la place des rangées (la carte garde sa hauteur). */
+describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se gardent leur place', () => {
+  const ouvrir = (expert, toitCotesHidden, coteHidden) => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><form id="rp9-toit-cotes" ${toitCotesHidden ? 'hidden' : ''}></form>
+      <div id="rp9-trace-chips"><span id="rp9-cote" ${coteHidden ? 'hidden' : ''}></span></div></div>`
+    return (id) => getComputedStyle(document.getElementById(id))
+  }
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+
+  it('avant le premier coin : la place de la saisie du coin est tenue, invisible', () => {
+    const vu = ouvrir(1, false, true)
+    expect(vu('rp9-cote').display).toBe('inline-flex')
+    expect(vu('rp9-cote').visibility).toBe('hidden')
+    expect(vu('rp9-toit-cotes').visibility).not.toBe('hidden')
+  })
+
+  it('après le premier coin : la rangée des cotes retirée par le script garde sa place, invisible', () => {
+    const vu = ouvrir(1, true, false)
+    expect(vu('rp9-toit-cotes').display).toBe('flex')
+    expect(vu('rp9-toit-cotes').visibility).toBe('hidden')
+    expect(vu('rp9-cote').visibility).not.toBe('hidden')
+  })
+
+  it('en Guidé, rien ne change : les rangées retirées restent hors du flux', () => {
+    const vu = ouvrir(0, true, false)
+    expect(vu('rp9-toit-cotes').display).toBe('none')
+  })
+})
