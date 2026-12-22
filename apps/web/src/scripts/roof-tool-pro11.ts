@@ -1624,7 +1624,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     redraw: () => {
       redrawTrace();
       renderActive();
-      if (roofType === 'pitched' && closed) { pitchedRecompute(); syncFacingNote(); } // CALX99 câblage ; la note de face suit l'arête
+      if (roofType === 'pitched' && closed) { pitchedRecompute(); syncFacingSlider(); syncFacingNote(); } // CALX99 câblage ; le curseur et la note de face suivent l'arête
     },
   });
 
@@ -3046,7 +3046,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // contour et n'est jamais un geste de tracé ni une sélection d'obstacle. On sort même
     // quand aucune arête n'a été visée (le module l'a déjà dit dans le bandeau) : un clic
     // à côté ne doit pas poser un sommet par surprise.
-    if (edgesUi.isEdgeMode()) {
+    if (edgesUi.isEdgeMode() || edgesUi.isAzimuthMode()) {
       edgesUi.handleMapClick(lngLat); // CALX94 câblage
       return;
     }

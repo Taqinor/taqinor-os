@@ -745,6 +745,18 @@ describe('Face et égout — la note de face suit l’égout désigné, jamais u
     expect(document.getElementById('rp9-status')!.textContent).toContain('Le type choisi sur ce côté est retiré');
   });
 
+  it('« Prendre l’azimut sur une arête » met à jour le curseur et la lecture de la face', async () => {
+    const ctx = await rouvrir(180, []);
+    const curseur = document.getElementById('rp9-facing-range') as HTMLInputElement;
+    Object.assign(curseur, { min: '0', max: '360' });
+    (document.getElementById('rp9-edge-azimuth-mode') as HTMLButtonElement).click();
+    const [, b, c] = ctx.vertices; // le côté est
+    fakeMaps[0].fire('click', { lngLat: { lng: (b[0] + c[0]) / 2, lat: (b[1] + c[1]) / 2 }, point: { x: 0, y: 0 } });
+    expect(ctx.facingAzimuthDeg).toBeCloseTo(90, 3);
+    expect(Number(curseur.value)).toBeCloseTo(90, 0);
+    expect(document.getElementById('rp9-facing-value')!.textContent).toContain('90°');
+  });
+
   it('la note suit aussitôt le type d’une arête et le déplacement d’un coin', async () => {
     const ctx = await rouvrir(135, []);
     expect(note()).not.toContain('égout');

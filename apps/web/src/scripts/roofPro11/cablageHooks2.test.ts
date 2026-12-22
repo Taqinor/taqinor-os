@@ -247,7 +247,7 @@ describe('CALX128 câblage — le plan clavier suit l’outil réellement actif'
 
 describe('CALX99 câblage — un azimut pris sur une arête RE-POSE le pavage', () => {
   it('`redraw` appelle la même re-résolution qu’un bouton cardinal', () => {
-    expect(SOURCE_ENTREE).toContain("if (roofType === 'pitched' && closed) pitchedRecompute(); // CALX99 câblage");
+    expect(SOURCE_ENTREE).toContain("if (roofType === 'pitched' && closed) { pitchedRecompute();");
   });
 });
 
