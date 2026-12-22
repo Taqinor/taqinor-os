@@ -160,7 +160,12 @@ function validerSection(registre, lignes) {
     const ligne = lignes[cle] || LIGNE_VIDE
     const valeurTexte = (ligne.valeurTexte || '').trim()
     const source = (ligne.source || '').trim()
-    const reference = (ligne.reference || '').trim()
+    // La frappe vit dans `referenceSaisie` ; absente ou égale au texte lisible
+    // montré, l'origine part telle quelle (le serveur la compare exactement).
+    const saisie = ligne.referenceSaisie
+    const reference = (saisie === undefined || saisie === referenceLisible(ligne.reference))
+      ? (ligne.reference || '').trim()
+      : String(saisie).trim()
     // ACAL132 — le PUT FUSIONNE clé par clé : une clé STOCKÉE puis vidée à
     // l'écran est envoyée à `null` pour être RETIRÉE (l'omettre la garderait
     // stockée) ; une clé jamais saisie reste omise.
@@ -302,9 +307,9 @@ function LigneReglage({ r, ligne, erreur, disabled, onChange }) {
           <span className="text-xs text-muted-foreground">Référence (facultatif)</span>
           <input
             type="text"
-            value={ligne.referenceTapee ? ligne.reference : referenceLisible(ligne.reference)}
+            value={ligne.referenceSaisie !== undefined ? ligne.referenceSaisie : referenceLisible(ligne.reference)}
             disabled={disabled}
-            onChange={(e) => { majer('reference', e.target.value); majer('referenceTapee', true) }}
+            onChange={(e) => majer('referenceSaisie', e.target.value)}
             className={CLASSE_CHAMP}
           />
         </label>

@@ -281,6 +281,39 @@ describe('ACAL133 — un seul PUT pour les deux sections', () => {
       expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.reference).toBe(BRUTE)
     })
 
+    it('taper puis effacer renvoie l’origine au caractère près', async () => {
+      servirAvec(BRUTE)
+      rendre()
+      await screen.findByTestId('calx69-ligne-mode_meteo')
+      const lisible = champReference('mode_meteo').value
+      fireEvent.change(champReference('mode_meteo'), { target: { value: `${lisible}x` } })
+      fireEvent.change(champReference('mode_meteo'), { target: { value: lisible } })
+      fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+      await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
+      expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.reference).toBe(BRUTE)
+    })
+
+    it('champ vidé = chaîne vide, geste voulu', async () => {
+      servirAvec(BRUTE)
+      rendre()
+      await screen.findByTestId('calx69-ligne-mode_meteo')
+      fireEvent.change(champReference('mode_meteo'), { target: { value: '' } })
+      fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+      await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
+      expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.reference).toBe('')
+    })
+
+    it('texte réellement modifié = le texte tapé', async () => {
+      servirAvec(BRUTE)
+      rendre()
+      await screen.findByTestId('calx69-ligne-mode_meteo')
+      const lisible = champReference('mode_meteo').value
+      fireEvent.change(champReference('mode_meteo'), { target: { value: `${lisible} bis` } })
+      fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+      await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
+      expect(mocks.putParametres.mock.calls[0][0].simulation.mode_meteo.reference).toBe(`${lisible} bis`)
+    })
+
     it('dès que l’utilisateur tape, c’est son texte qui est montré et envoyé', async () => {
       servirAvec(BRUTE)
       rendre()
