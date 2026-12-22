@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { retirerCarte } from '../lib/leaflet/retirerCarte'
+import { DEFAULT_CENTER } from '../lib/calage/centreCarte'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useTheme } from '../design/theme-context'
@@ -24,8 +25,6 @@ import { useTheme } from '../design/theme-context'
 // VX32 — tuiles OSM assombries en mode sombre via filtre CSS (lit le thème
 // résolu depuis <ThemeProvider>) : pas de fond blanc figé la nuit.
 
-// Centre par défaut : le Maroc (les données métier sont marocaines).
-const DEFAULT_CENTER = [31.7917, -7.0926]
 const DEFAULT_ZOOM = 6
 
 // Marqueur coloré en SVG (divIcon) — évite de dépendre des images d'icône

@@ -1512,7 +1512,10 @@ function AtelierToiture({
         )}
         {siteNonLocalise && (
           <p className="mt-1 text-sm text-foreground" role="status" data-testid="pv-sans-gps">
-            {phraseSiteNonLocalise(contexte?.calepinage?.site_de_repli)}
+            {phraseSiteNonLocalise(contexte?.calepinage?.site_de_repli, { avecLead: !!contexte?.calepinage?.lead })}
+            {!contexte?.calepinage?.site_de_repli && contexte?.calepinage?.lead && (
+              <> <Link className="inline-flex min-h-11 items-center underline" to={`/crm/leads/${contexte.calepinage.lead}`}>Ouvrir la fiche du lead</Link></>
+            )}
           </p>
         )}
 
