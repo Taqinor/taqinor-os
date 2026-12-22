@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BuilderStatut } from '../BuilderPose'
+import './tablette.css'
 import {
   ECART_PX, HAUTEUR_STATUT_PX, PIECES_BAS, PIECES_HAUT, hauteurSceneUtile, hauteurSuffisante, placementPile, placementTelephone, sceneEstCourte,
 } from './cadrageZoneLibre'
