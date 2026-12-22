@@ -247,9 +247,12 @@
   .chantiers-v2 .ch-auj__recherche { width: auto; flex: 1; }
 }
 
-/* ACHT1443 — sous 768 px la recherche tient dans 390 px : l'en-tête enveloppe, le raccourci clavier disparaît */
+/* ACHT1443 — sous 768 px la recherche tient dans 390 px : l'en-tête enveloppe, le raccourci clavier disparaît.
+   Rejeu 3 — la hauteur fixe (56 px) de la carte laissait les outils enveloppés (recherche + « à jour »)
+   déborder de 7 px en haut et en bas : la carte suit son contenu, les outils prennent une ligne entière. */
 @media (max-width: 767px) {
-  .chantiers-v2 .ch-auj__entete-outils { flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+  .chantiers-v2 .ch-auj__entete { flex-wrap: wrap; height: auto; min-height: 56px; row-gap: 8px; padding-block: 10px; }
+  .chantiers-v2 .ch-auj__entete-outils { flex: 1 1 100%; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
   .chantiers-v2 .ch-auj__recherche { width: auto; flex: 1 1 0; min-width: 0; }
   .chantiers-v2 .ch-auj__touche { display: none; }
 }
