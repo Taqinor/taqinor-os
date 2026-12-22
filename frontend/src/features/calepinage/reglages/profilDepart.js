@@ -186,3 +186,13 @@ export function motifLisible(motif) {
     return garde.length ? `${tout.match(/^\s*/)[0]}(${garde.join(', ')})` : ''
   })
 }
+
+/** La référence d'une valeur de départ, À L'AFFICHAGE seulement : sans « fondateur » ni numéro de décision interne.
+ *  Le texte stocké et comparé côté serveur ne change pas. */
+export function referenceLisible(reference) {
+  if (typeof reference !== 'string') return ''
+  return reference
+    .replace(/\s*\(D-(?:ACAL|CALX)[- ]?\d+\)/g, '')
+    .replace(/acceptée par le fondateur/gi, 'retenue')
+    .replace(/décision (?:du )?fondateur/gi, 'décision')
+}

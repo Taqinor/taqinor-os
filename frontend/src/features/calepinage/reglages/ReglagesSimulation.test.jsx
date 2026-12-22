@@ -1021,6 +1021,20 @@ describe('ACAL405 — Démarrage rapide', () => {
       expect(ligne.querySelector('[title]')).toHaveAttribute('title', expect.stringContaining(PROFIL.valeurs[0].url))
     })
 
+    it('ACAL2166 — la référence affichée ne porte ni « fondateur » ni numéro de décision ; la valeur servie reste intacte', async () => {
+      const supposee = { ...PROFIL.valeurs[0], cle: 'salissure_mensuelle_pct', valeur: 3, unite: '%',
+        reference: 'Profil de départ — valeur de départ supposée, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : salissure de 3 % par an' }
+      mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [supposee] } })
+      servirReglages({})
+      await rendrePage()
+      const ligne = await screen.findByTestId('acal405-valeur-salissure_mensuelle_pct')
+      const citation = within(ligne).getByTestId('acal405-citation-salissure_mensuelle_pct').textContent
+      expect(citation).not.toMatch(/fondateur|D-ACAL/i)
+      expect(citation).toContain('retenue le 23/11/2026 : salissure de 3 % par an')
+      expect(citation).not.toMatch(/ {2}|\(\s*\)/)
+      expect(ligne.querySelector('[title]').getAttribute('title')).not.toMatch(/fondateur|D-ACAL/i)
+    })
+
     it('ACAL1826 — la valeur servie au style v2 : texte inchangé, pastille dorée sur une publication, aucune sur une valeur SUPPOSÉE', async () => {
       const publiee = { ...PROFIL.valeurs[0], cle: 'b0_iam', valeur: 0.05, unite: '' }
       const supposee = { ...PROFIL.valeurs[0], cle: 'salissure_mensuelle_pct', valeur: 3, unite: '%',

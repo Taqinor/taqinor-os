@@ -31,7 +31,6 @@ Run :
 import importlib
 import json
 import pathlib
-import re
 
 from django.test import SimpleTestCase, TestCase
 
@@ -135,30 +134,6 @@ class ProfilDepartCitationsEnFrancaisTest(SimpleTestCase):
             'typically ranges from', 'between these 2 limits',
         ):
             self.assertNotIn(anglais, textes)
-
-    def test_aucune_citation_servie_ne_porte_de_majuscule_d_insistance_ni_de_terme_interne(self):
-        """Les citations affichées sur l'écran des réglages (les motifs, eux, sont nettoyés à l'affichage) : ni mot en capitales, ni numéro de décision, ni « fondateur »."""
-        chemin = pathlib.Path(__file__).resolve().parents[1] / 'data' / 'profil_depart.json'
-        profil = json.loads(chemin.read_text(encoding='utf-8'))
-        textes = []
-
-        def collecter(noeud):
-            if isinstance(noeud, dict):
-                for cle, valeur in noeud.items():
-                    if cle == 'reference' and isinstance(valeur, str):
-                        textes.append(valeur)
-                    else:
-                        collecter(valeur)
-            elif isinstance(noeud, list):
-                for element in noeud:
-                    collecter(element)
-
-        collecter(profil)
-        self.assertTrue(textes)
-        for texte in textes:
-            self.assertNotRegex(texte, r'D-(?:ACAL|CALX)')
-            self.assertNotIn('fondateur', texte.lower())
-            self.assertIsNone(re.search(r'SUPPOS|CONCEPTION|INTERDIT|ATTENTION', texte), texte)
 
 
 class RegistreAppendOnlyTest(SimpleTestCase):

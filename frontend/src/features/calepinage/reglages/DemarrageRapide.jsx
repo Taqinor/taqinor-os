@@ -5,7 +5,7 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Button, Card } from '../../../ui'
 import { BoutonOr } from '../atelier/coque/primitives'
 import {
-  dateFr, libelleReglage, motifLisible, nomSansSource, precisionValeur, sourceCourte, valeurLisible,
+  dateFr, libelleReglage, motifLisible, nomSansSource, precisionValeur, referenceLisible, sourceCourte, valeurLisible,
 } from './profilDepart'
 
 /* ============================================================================
@@ -124,7 +124,7 @@ function LigneProfil({ v, reglages, coche, peut, onBascule }) {
   const { nom, aide } = libelleReglage(v.cle)
   const etat = etatDe(v, reglages)
   const precision = precisionValeur(v.valeur)
-  const citation = `${v.reference} — ${v.url} — lu le ${dateFr(v.date_lecture)}`
+  const citation = `${referenceLisible(v.reference)} — ${v.url} — lu le ${dateFr(v.date_lecture)}`
   return (
     <div
       className={`cal-dr-ligne grid ${COLONNES} items-center border-b border-border px-2 pr-5 text-sm min-h-[var(--dr-ligne)]`}
