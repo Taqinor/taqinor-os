@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import api from '../../../api/axios'
 import ventesApi from '../../../api/ventesApi'
 import crmApi from '../../../api/crmApi'
@@ -177,6 +177,9 @@ export function useAtelierBoot(ctx) {
     : calepinageApi.calepinages.designContext(calepinageId))
   const { builderApi, reducedMotion, utilisateurCourantId } = ctx
   const { setBrouillonPropose, setBuilderApiActuel, setBuilderReady, setContexte } = ctx
+  // Lot 69 (onduleur-sol, relecture) — « la lecture du brouillon est en cours » : vrai dès le boot d'un calepinage, faux quand
+  // le brouillon (local, repris ou serveur) est tranché. La garde « sans toit » de la coque l'attend (jamais un refus prématuré).
+  const [brouillonEnLecture, setBrouillonEnLecture] = useState(Boolean(estCalepinage))
   const { setCatalogueIndisponible } = ctx
   const { setContourMessage, setHashBaseBrouillon, setLead, setLoadError, setStatus } = ctx
   // ACAL85 — « la scène est hydratée » : posé par `onHydrationTerminee` dans les TROIS
@@ -441,6 +444,7 @@ export function useAtelierBoot(ctx) {
     }
 
     async function bootCalepinage() {
+      setBrouillonEnLecture(true) // lot 69 — un autre calepinage (ou utilisateur) : son brouillon reste à lire
       choisirPaletteAcces('atelier') // F6 — bleu nuit → or (maquette Panneaux) dès le boot, toute étape et Expert
       // CALX109 — le CATALOGUE DE MODULES de la société, lu EN PARALLÈLE du
       // design-context : best-effort exactement comme l'étude bancable de
@@ -647,6 +651,7 @@ export function useAtelierBoot(ctx) {
       const reprise = consommerReprise(stockageSessionLocal(), idsBrouillon)
       if (reprise) {
         setRepriseBrouillon?.(true) // la scène vient du brouillon : non enregistrée tant qu'un enregistrement n'a pas réussi
+        if (!cancelled) setBrouillonEnLecture(false)
         await poursuivreBootCalepinage(reprise.layout)
         return
       }
@@ -665,12 +670,14 @@ export function useAtelierBoot(ctx) {
           layoutServi: ctx?.geometrie?.roof_layout ?? null, // R2-04 — identique au document servi : rien à reprendre
           base: stockageBrouillonLocal(), utilisateurId: utilisateurCourantId, // Lot 21 — écrit par CE poste ⇒ jamais « d'un autre poste »
         }).then((serveur) => { if (!cancelled && serveur) setBrouillonPropose(serveur) })
+          .finally(() => { if (!cancelled) setBrouillonEnLecture(false) })
       }
       // ACAL84 — le bandeau ne BLOQUE plus le chargement (ANON-08) : l'atelier
       // boote sur la conception serveur ; « rien n'est réhydraté sans le
       // geste » reste vrai (Reprendre recharge sur le brouillon, Ignorer ne
       // fait que fermer le bandeau).
       if (!cancelled && brouillon) setBrouillonPropose(brouillon)
+      if (!cancelled && brouillon) setBrouillonEnLecture(false)
       await poursuivreBootCalepinage(undefined)
     }
 
@@ -690,4 +697,5 @@ export function useAtelierBoot(ctx) {
   // démonte, y compris à la déconnexion), changer de calepinage ou d'utilisateur l'oublie.
   useEffect(() => (calepinageId ? () => oublierIssuesDevis(calepinageId) : undefined),
     [calepinageId, utilisateurCourantId])
+  return { brouillonEnLecture }
 }

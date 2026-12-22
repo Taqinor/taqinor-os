@@ -472,14 +472,30 @@ def verdicts_pour_le_calepinage(company, conception, pose):
     return dict(jugees, non_calcule=None), ' ; '.join(notes), False
 
 
+#: Lot 69 (onduleur-sol, relecture) — d'où vient l'onduleur jugé, lu par ``calepinage`` AVANT l'aplatissement
+#: ``devis`` → ``moteur`` (``pose['onduleur_origine']``) : chaque provenance dit sa vérité.
+ORIGINES_DE_L_ONDULEUR = {
+    'designe': 'jugé pour l’onduleur désigné',
+    'repris': 'jugé pour l’onduleur repris de l’original',
+    'devis': 'jugé pour l’onduleur du devis lié',
+    'moteur': 'jugé pour l’onduleur proposé par le calcul',
+}
+
+
 def _note_de_l_onduleur_juge(pose, moteur):
-    """Lot 73 (B) — la phrase dit d'où vient l'onduleur jugé : « désigné » seulement si la pose le porte en
-    provenance ``explicite`` ; sinon (``moteur`` / ``devis``) c'est celui que le calcul propose. « Le calcul
-    automatique aurait retenu « X » » ne s'ajoute que si X n'est pas le nom de l'onduleur jugé."""
-    qui = ('jugé pour l’onduleur désigné' if pose.get('onduleur_provenance') == 'explicite'
-           else 'jugé pour l’onduleur proposé par le calcul')
+    """Lot 73 (B), lot 69 (onduleur-sol) — la phrase dit d'où vient l'onduleur jugé : désigné à la main,
+    repris de l'original, celui du devis lié ou proposé par le calcul (``onduleur_origine``) ; sans origine
+    servie, la provenance ``explicite`` dit « désigné », toute autre « proposé par le calcul ». L'onduleur de
+    la conception (« X ») ne s'ajoute que si X n'est pas le nom de l'onduleur jugé — « le calcul automatique
+    aurait retenu » sauf quand l'onduleur jugé est déjà celui du calcul : « la conception du lead porte »."""
+    origine = pose.get('onduleur_origine')
+    if origine not in ORIGINES_DE_L_ONDULEUR:
+        origine = 'designe' if pose.get('onduleur_provenance') == 'explicite' else 'moteur'
+    qui = ORIGINES_DE_L_ONDULEUR[origine]
     if moteur == pose.get('onduleur_designation'):
         return qui
+    if origine == 'moteur':
+        return '%s ; la conception du lead porte « %s »' % (qui, moteur)
     return '%s ; le calcul automatique aurait retenu « %s »' % (qui, moteur)
 
 

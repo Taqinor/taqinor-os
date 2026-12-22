@@ -87,6 +87,9 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
     // l'ANCIENNE version et va changer sans enregistrement (« 10 kW » puis « 15 kW » sur le même état) : il n'est pas chiffré.
     if (!pompage && resultat?.conception?.en_recalcul === true) return 'onduleur en recalcul'
     const texte = pompage ? '' : texteOnduleurs(resultat?.electrique?.onduleurs)
+    // Lot 69 (onduleur-sol) — pose présente, aucun onduleur retenu : le serveur le SERT (`electrique.onduleur_a_designer`,
+    // `services/electrique.py::resultat_calepinage`, contrat `calepinage_resultat.json`) ; l'en-tête ne se tait plus.
+    if (!texte && !pompage && resultat?.electrique?.onduleur_a_designer === true) return 'onduleur à désigner'
     const couple = texte ? etatCoupleServi(resultat) : null
     return couple ? `${texte} ${couple.texte}` : texte // la raison est sur la carte Électrique : l'en-tête tient sur une ligne
   }

@@ -487,7 +487,9 @@ def _resultat_de_la_copie(calepinage, lead_cible):
     choisi à la main SUR LA COPIE ensuite (autre onduleur : le marqueur devient caduc) est un choix du
     vendeur, imposé comme toute désignation."""
     from .electrique import CLE_ENTREE
-    from .equipements import materiel_de_la_conception, options_de_la_conception
+    from .equipements import (
+        _sans_onduleur_d_une_autre_taille, materiel_de_la_conception, options_de_la_conception,
+    )
 
     resultat = _resultat_du_modele(getattr(calepinage, 'resultat', None))
     entree = (resultat or {}).get(CLE_ENTREE) or {}
@@ -503,7 +505,10 @@ def _resultat_de_la_copie(calepinage, lead_cible):
                 CLE_ONDULEUR_REPRIS: {'calepinage': calepinage.pk, 'onduleur_produit': entree['onduleur_produit']}}
     if lead_cible and lead_cible == getattr(calepinage, 'lead_id', None):
         return resultat
-    onduleur = (materiel_de_la_conception(calepinage).get('produits') or {}).get('onduleur')
+    # Lot 69 (onduleur-sol) : même règle que la carte — conception d'une autre taille que la pose, onduleur non
+    # proposé, donc rien à reprendre (il reste à désigner) ; comptes égaux : lecture inchangée.
+    lu = _sans_onduleur_d_une_autre_taille(calepinage, materiel_de_la_conception(calepinage))
+    onduleur = (lu.get('produits') or {}).get('onduleur')
     if onduleur in (None, ''):
         return resultat
     options = options_de_la_conception({}, calepinage, {})

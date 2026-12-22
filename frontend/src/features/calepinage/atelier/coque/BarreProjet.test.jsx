@@ -345,6 +345,36 @@ describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)',
   })
 })
 
+describe('en-tête du projet — onduleur à désigner (lot 69, onduleur-sol)', () => {
+  // La forme SERVIE (contrat `calepinage_resultat.json`) : `electrique.onduleur_a_designer`, posé par le serveur ;
+  // `exemple_vide` = posé, aucun onduleur retenu ; `exemple` = un onduleur servi.
+  const vide = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'))
+  const servi = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+
+  it('pose présente, `onduleur_a_designer` servi vrai : l’en-tête le dit, sans séparateur orphelin', () => {
+    expect(vide().electrique.onduleur_a_designer).toBe(true)
+    const ligne = sousTitrePose(vide())
+    expect(ligne).toBe('12 panneaux · 8,64 kWc · onduleur à désigner')
+    expect(ligne).not.toMatch(/undefined|· ·|·\s*$/)
+  })
+
+  it('drapeau faux ou absent : l’en-tête se tait, même si la phrase « non désigné » est dans les avertissements', () => {
+    const r = vide()
+    r.electrique.onduleur_a_designer = false
+    r.avertissements = ['onduleur non désigné — désignez-le dans l’onglet Matériel électrique']
+    expect(sousTitrePose(r)).toBe('12 panneaux · 8,64 kWc')
+    delete r.electrique.onduleur_a_designer
+    expect(sousTitrePose(r)).toBe('12 panneaux · 8,64 kWc')
+  })
+
+  it('pas de pose : rien ; pompage : jamais ; un onduleur servi garde son texte', () => {
+    expect(sousTitrePose({ ...vide(), pose: { ...vide().pose, total_modules: 0, kwc: 0 } })).toBe('')
+    expect(sousTitrePose(vide(), null, { pompage: true })).toBe('12 panneaux · 8,64 kWc')
+    expect(servi().electrique.onduleur_a_designer).toBe(false)
+    expect(sousTitrePose(servi())).toMatch(/^12 panneaux · 8,64 kWc · .*10 kW/)
+  })
+})
+
 describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part (ACAL2079)', () => {
   // Le serveur tient 23 panneaux et un onduleur de 5 kW ; la scène non enregistrée en porte 27.
   const servi = { pose: { total_modules: 23, kwc: 16.56 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }

@@ -488,6 +488,15 @@ def pourquoi_sans_chaine_du_calepinage(calepinage):
     return _pourquoi_sans_chaine(conception, resolu)
 
 
+def chaines_calculees(calepinage):
+    """Lot 69 — vrai quand le calcul SERT au moins un verdict de chaîne (``resultat.electrique.verdicts``) : les
+    chaînes sont calculées, seule leur affectation manque. L'étape Électrique ne dit la cause de
+    :func:`pourquoi_sans_chaine_du_calepinage` que sur une ligne de chaîne ABSENTE ; la carte DXF (``sorties/``)
+    lit ce même critère pour ne pas masquer « Affecter les chaînes » sous « chaînes non calculables »."""
+    verdicts = ((_resultat(calepinage).get('electrique') or {}).get('verdicts')) or ()
+    return any(v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE for v in verdicts)
+
+
 def _sans_chaine(code, libelle, pourquoi):
     """La ligne d'un verdict de chaîne absent : le texte reste celui d'aujourd'hui,
     la CAUSE et le geste qui la lèvent sont dits quand le calcul les nomme.
@@ -745,12 +754,28 @@ def _pose_jugee(calepinage):
 
     mesures = selectors.mesures_du_calepinage(calepinage) or {}
     _publication, conception, resolu = _rapport(calepinage)
+    provenance = ((resolu or {}).get('provenances') or {}).get('onduleur')
     return {'nb_panneaux': mesures.get('modules'), 'kwc': mesures.get('kwc'),
             'ratio': (_resultat(calepinage).get('ratio_dc_ac') or {}).get('valeur'),
             'onduleur_produit': ((resolu or {}).get('produits') or {}).get('onduleur'),
-            'onduleur_provenance': ((resolu or {}).get('provenances') or {}).get('onduleur'),
+            'onduleur_provenance': provenance,
+            'onduleur_origine': _origine_de_l_onduleur(calepinage, resolu, provenance),
             'onduleur_designation': ((resolu or {}).get('designations') or {}).get('onduleur') or None,
             'chaines': [{'nb_modules': c.nb_modules} for c in getattr(conception, 'chaines', None) or ()]}
+
+
+def _origine_de_l_onduleur(calepinage, resolu, provenance):
+    """Lot 69 (onduleur-sol, relecture) — l'origine VRAIE de l'onduleur jugé : ``designe`` (choisi à la main),
+    ``repris`` (copié de l'original : provenance ``explicite`` aussi), ``devis`` (celui du devis lié, lu avant
+    l'aplatissement en ``moteur``) ou ``moteur`` (proposé par le calcul) ; ``None`` sans onduleur résolu."""
+    if provenance is None:
+        return None
+    if provenance == 'explicite':
+        from .variantes import onduleur_designe_a_la_main
+
+        return 'designe' if onduleur_designe_a_la_main(calepinage) else 'repris'
+    fine = ((resolu or {}).get('provenances_fines') or {}).get('onduleur')
+    return 'devis' if fine == 'devis' else 'moteur'
 
 
 def controles_electriques(calepinage):

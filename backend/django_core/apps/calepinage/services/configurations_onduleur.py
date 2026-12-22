@@ -178,6 +178,9 @@ def configurations_onduleur(calepinage):
             else:
                 lignes.append(_configuration(calepinage, choix[0], choix[1],
                                              role, reglages))
-    return {'retenue': {'produit_id': retenu.pk, 'libelle': _libelle(retenu)},
+    # Lot 69 (onduleur-sol) — la provenance de l'onduleur retenu (``explicite`` : désigné ; ``moteur`` : proposé
+    # par le calcul) : l'écran ne prend pour une désignation que la première, entrée électrique pas encore lue.
+    return {'retenue': {'produit_id': retenu.pk, 'libelle': _libelle(retenu),
+                        'provenance': materiel['provenances'].get('onduleur')},
             'configurations': lignes, 'fiches_incompletes': incompletes,
             'motif_vide': ' '.join(motifs) or None}

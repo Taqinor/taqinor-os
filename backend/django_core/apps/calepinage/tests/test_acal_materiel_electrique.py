@@ -373,9 +373,14 @@ class ConceptionDUneAutreTailleSurCettePose(BaseMateriel):
     def test_conception_de_3_pose_de_408_onduleur_non_propose_geste_servi_conseil_absent(self):
         from apps.calepinage.services.equipements import MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE
 
-        grand = self._produit(nom='Onduleur 150 kW', type_fiche='onduleur', ond_n_mppt=10, ond_mppt_v_min=200.0,
-                              ond_mppt_v_max=1000.0, ond_v_max_abs=1100.0, ond_i_max_mppt_a=30.0,
-                              ond_ac_kw=150.0, ond_phases=3)
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        # Le catalogue des aperçus qui composent (test_acal_resync_annonce) ; l'onduleur de 150 kW est un onduleur
+        # RÉSEAU tarifé (son nom le classe) : la composition à blanc de 408 panneaux a de quoi retenir un onduleur.
+        seed_catalogue(self.company)
+        grand = self._produit(nom='Onduleur réseau 150 kW Triphasé', type_fiche='onduleur', ond_n_mppt=10,
+                              ond_mppt_v_min=200.0, ond_mppt_v_max=1000.0, ond_v_max_abs=1100.0,
+                              ond_i_max_mppt_a=30.0, ond_ac_kw=150.0, ond_phases=3)
         calepinage = self._cette_pose(prevus=3, poses=408, devis=self._devis(self.module_devis, grand))
         _c, materiel, _d, _doc = conception_du_calepinage(calepinage)
         self.assertIsNone(materiel['produits']['onduleur'])  # mutant « onduleur de la conception servi » : 10 kW
@@ -407,6 +412,25 @@ class ConceptionDUneAutreTailleSurCettePose(BaseMateriel):
         self.assertEqual((materiel['produits']['onduleur'], materiel['provenances']['onduleur']),
                          (self.onduleur.pk, PROVENANCE_EXPLICITE))
         self.assertNotIn('non proposé', ' | '.join(materiel['absents']))
+
+    def test_resultat_sert_onduleur_a_designer(self):
+        """Lot 69 (onduleur-sol, relecture) — le résultat SERVI porte ``electrique.onduleur_a_designer`` (l'en-tête de
+        l'atelier le lit) : pose et aucun onduleur retenu ⇒ vrai ; onduleur proposé ou désigné ⇒ faux ;
+        pas de pose ⇒ faux."""
+        from apps.calepinage.services.electrique import resultat_calepinage
+
+        def drapeau(calepinage):
+            return resultat_calepinage(calepinage)['electrique']['onduleur_a_designer']
+
+        # Pas de pose (aucun pan, aucune conception, aucun onduleur) : faux — mutant « sans la pose » ⇒ vrai, rouge.
+        vide = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, client=self.client_a,
+                                         titre='Sans pose', roof_layout={'pin': LAYOUT['pin'], 'zones': []},
+                                         resultat={CLE_ENTREE: dict(TEMPERATURES)})
+        self.assertIs(drapeau(vide), False)
+        self.assertIs(drapeau(self._cette_pose(prevus=3, poses=408)), True)  # onduleur non proposé, rien de désigné
+        self.assertIs(drapeau(self._cette_pose(prevus=12, poses=12)), False)  # proposé par la conception
+        designe = self._cette_pose(prevus=3, poses=408, entree={'onduleur_produit': self.onduleur.pk})
+        self.assertIs(drapeau(designe), False)  # désigné à la main
 
 
 class OnduleurDUneAutreTailleEnLecturePure(SimpleTestCase):

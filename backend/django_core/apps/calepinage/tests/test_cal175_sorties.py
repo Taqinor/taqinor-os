@@ -109,6 +109,21 @@ class FormeDuContratTest(SimpleTestCase):
         self.assertEqual(reponse['dxf_sans_chaines_motif'],
                          {'cause': 'Onduleur non désigné', 'geste': 'Choisir le module et l’onduleur', 'cible': cible})
 
+    def test_lot69_chaines_calculees_la_cause_ne_masque_pas_l_affectation(self):
+        """Lot 69 — l'étape Électrique ne dit la cause que sur une ligne de chaîne ABSENTE : quand le calcul SERT des
+        verdicts de chaîne, il ne manque que l'affectation, et la carte DXF garde « sans affectation » (donc
+        « Affecter les chaînes ») au lieu de « chaînes non calculables »."""
+        cible = {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''}
+        nommee = ('Onduleur non désigné', 'Choisir le module et l’onduleur', cible)
+        servi = {'electrique': {'verdicts': [{'code': 'voc_cold_under_vmax', 'conforme': True}]}}
+        with mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()), \
+                mock.patch.object(vue_sorties, '_motif_note', return_value=None), \
+                mock.patch(POURQUOI_SANS_CHAINE, return_value=nommee), \
+                mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi):
+            reponse = vue_sorties.inventaire_des_sorties(FauxCalepinage())
+        self.assertEqual(reponse['dxf_sans_chaines_cause'], 'sans_affectation')
+        self.assertIsNone(reponse['dxf_sans_chaines_motif'])
+
     def test_les_cles_d_une_sortie_sont_celles_du_contrat(self):
         attendues = sorted(CONTRAT['exemple']['sorties'][0])
         for sortie in self.reponse['sorties']:
