@@ -427,6 +427,22 @@ describe('ALEA51 — devis automatique créé : bannière de succès', () => {
       "À compléter sur la fiche : Y a-t-il quelqu'un à la maison en journée ?")
   })
 
+  it('ligne d\u2019inclinaison du calepinage rangée sans champ_lead : la phrase, « Vendeur seulement », aucun pointeur', async () => {
+    const rangees = exempleContrat('ventes', 'devis_journal_auto')
+    const ligne = rangees.etude_params.journal_auto.alertes.find((a) => a.champ_lead === null)
+    expect(ligne).toBeTruthy()
+    ventesApi.getDevisById.mockResolvedValue({ data: {
+      ...exempleContrat('ventes', 'devis_modifiabilite', 'exemple_envoye'),
+      etude_params: { journal_auto: { alertes: [ligne] } },
+    } })
+    rendrePanneau({ mode: 'view', lead: { id: 78, nom: 'Salma', type_installation: 'residentiel' } })
+    const alertes = await screen.findByTestId('ldp-alertes-auto')
+    expect(alertes).toHaveTextContent(ligne.message)
+    expect(within(alertes).getByTestId('ldp-alerte-interne')).toHaveTextContent('Vendeur seulement')
+    expect(within(alertes).queryByTestId('alerte-champ-lead')).toBeNull()
+    expect(alertes).not.toHaveTextContent(/null|undefined|À compléter sur la fiche/)
+  })
+
   it('le libellé omet ce que le serveur ne sert pas et garde le retour chiffré', () => {
     expect(libelleSuccesDevisAuto(null)).toBe('')
     const texte = normaliser(libelleSuccesDevisAuto({

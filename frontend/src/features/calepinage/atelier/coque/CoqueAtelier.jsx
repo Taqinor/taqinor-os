@@ -227,7 +227,8 @@ function boutonDevisVisible() {
 function cliquerBoutonDevisQuandPret(etat, essais = 30) {
   const bouton = boutonDevisVisible()
   if (bouton && !bouton.disabled) { etat.minuterie = null; bouton.click(); return }
-  if (essais > 0) { etat.minuterie = window.setTimeout(() => cliquerBoutonDevisQuandPret(etat, essais - 1), 100); return }
+  // Lot 69 — pendant la première lecture de la fiche, le bouton dit qu'il LIT (`data-lecture`) : le clic attend la fin de la lecture, il ne se perd pas.
+  if (essais > 0 || bouton?.dataset.lecture === 'oui') { etat.minuterie = window.setTimeout(() => cliquerBoutonDevisQuandPret(etat, essais - 1), 100); return }
   etat.minuterie = null
   bouton?.focus()
 }
