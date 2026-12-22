@@ -1,0 +1,25 @@
+{
+ "sha": "3c2b360a8",
+ "date": "2026-12-22",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P4",
+   "verdict": "FAIL",
+   "trace": "traces/p4a.json, p4a_reel.json, p4b.json, p4c.json, p4d.json, p4e.json (+ _r)",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "FAIL"
+   },
+   "raison": "rev_technicien 390 joué de bout en bout : Ma journée -> nom de l'arrêt -> Sur le toit, check-list (cochée puis décochée), photos du jour, relevé d'un numéro de série (201), « Il me manque » (Annuler), Fin de journée. 0 4xx/5xx, 0 console.error, 0 dialogue natif, 0 prix d'achat, largeur 390. NEUF-B corrigé sur Ma journée (8 / 11 partout, coches du jour à part) et NEUF-C corrigé (jour 2 sur 4 : retour 200, aucun PATCH, aucun 409). Oracle 10 : la Fin de journée dit encore « Check-list du jour : 6 sur 11 » / « 2 sur 11 » contre 8 / 11 ailleurs (R5-1). Hors oracles durs : R5-2 (mot pour demain tapé après la fin, jamais envoyé, sous « Tout est envoyé. ») et R5-3 (Ma journée pousse « Continuer le chantier » sur une journée terminée)."
+  }
+ ]
+}

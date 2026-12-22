@@ -1,0 +1,194 @@
+{
+ "pages": [
+  {
+   "label": "/ma-journee/sur-le-toit/6",
+   "url": "http://127.0.0.1:5261/ma-journee/sur-le-toit/6",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 59
+  },
+  {
+   "label": "/ma-journee/fin-de-journee/6",
+   "url": "http://127.0.0.1:5261/ma-journee/fin-de-journee/6",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 59
+  },
+  {
+   "label": "/ma-journee/sur-le-toit/18",
+   "url": "http://127.0.0.1:5261/ma-journee/sur-le-toit/18",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 59
+  },
+  {
+   "label": "/ma-journee/fin-de-journee/18",
+   "url": "http://127.0.0.1:5261/ma-journee/fin-de-journee/18",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 59
+  },
+  {
+   "label": "/ma-journee/sur-le-toit/19",
+   "url": "http://127.0.0.1:5261/ma-journee/sur-le-toit/19",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 59
+  },
+  {
+   "label": "/chantiers?vue=etape",
+   "url": "http://127.0.0.1:5261/chantiers?vue=etape",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 731
+  },
+  {
+   "label": "/chantiers?id=73",
+   "url": "http://127.0.0.1:5261/chantiers?id=73",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 3275
+  },
+  {
+   "label": "/chantiers?id=73 Ce que voit le client",
+   "url": "http://127.0.0.1:5261/chantiers?id=73",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 3866
+  },
+  {
+   "label": "/chantiers?id=73 Tout le détail",
+   "url": "http://127.0.0.1:5261/chantiers?id=73",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 4415
+  },
+  {
+   "label": "/chantiers?id=81",
+   "url": "http://127.0.0.1:5261/chantiers?id=81",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 2056
+  },
+  {
+   "label": "/chantiers?id=81 Ce que voit le client",
+   "url": "http://127.0.0.1:5261/chantiers?id=81",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 2604
+  },
+  {
+   "label": "/chantiers?id=81 Tout le détail",
+   "url": "http://127.0.0.1:5261/chantiers?id=81",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 3127
+  },
+  {
+   "label": "/chantiers?id=68",
+   "url": "http://127.0.0.1:5261/chantiers?id=68",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 1690
+  },
+  {
+   "label": "/chantiers?id=68 Ce que voit le client",
+   "url": "http://127.0.0.1:5261/chantiers?id=68",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 2224
+  },
+  {
+   "label": "/chantiers?id=68 Tout le détail",
+   "url": "http://127.0.0.1:5261/chantiers?id=68",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 2726
+  },
+  {
+   "label": "/interventions",
+   "url": "http://127.0.0.1:5261/interventions",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 2146
+  },
+  {
+   "label": "/planification",
+   "url": "http://127.0.0.1:5261/planification",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 1183
+  },
+  {
+   "label": "/chantiers/materiel",
+   "url": "http://127.0.0.1:5261/chantiers/materiel",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 521
+  },
+  {
+   "label": "/atelier",
+   "url": "http://127.0.0.1:5261/atelier",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 484
+  },
+  {
+   "label": "/production",
+   "url": "http://127.0.0.1:5261/production",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 607
+  },
+  {
+   "label": "/ma-journee",
+   "url": "http://127.0.0.1:5261/ma-journee",
+   "dh": [],
+   "achat": [],
+   "sw": 390,
+   "crash": false,
+   "len": 860
+  }
+ ],
+ "duree_s": 75
+}
