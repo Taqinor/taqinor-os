@@ -100,6 +100,17 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(mocks.commanderBesoin).toHaveBeenCalledWith(105, { produits: [82] })
   })
 
+  it('lot 2 · un chantier complet qui « attend l’acompte » dit le texte servi, sans « Fixer la date »', async () => {
+    await rendre(reponse((d) => {
+      const c = d.chantiers.find((x) => x.etat === 'complet')
+      c.ligne_etat = "Complet, attend l'acompte"
+      c.geste = null
+    }))
+    const ligne = screen.getByText("Complet, attend l'acompte").closest('li')
+    expect(within(ligne).queryByText('Fixer la date')).toBeNull()
+    expect(within(ligne).queryByRole('button')).toBeNull()
+  })
+
   it('ligne Riad Fassi : la pastille seule, aucun bouton de ligne (maquette)', async () => {
     await rendre()
     const ligne = screen.getByRole('link', { name: /Riad Fassi/ }).closest('li')
