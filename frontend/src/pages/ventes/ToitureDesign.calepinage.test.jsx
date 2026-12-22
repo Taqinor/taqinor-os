@@ -823,16 +823,14 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     [null, /Site non localisé : le calcul est refusé\. Remplissez le champ Ville/, '/crm/leads/12'],
   ])('site non localisé : le bandeau dit ce que fera le serveur (%s)', async (siteDeRepli, attendu, fiche) => {
     initRoofToolPro8.mockImplementation((options) => { options?.suiviSite?.ecouter?.(null) })
-    calepinageApi.calepinages.designContext.mockResolvedValue({ data: {
-      ...CTX_VIDE, carte: CTX.carte,
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { ...CTX_VIDE, carte: CTX.carte,
       calepinage: { ...CTX_VIDE.calepinage, lead: 12, client_ville: '', site_de_repli: siteDeRepli },
     } })
 
     rendreCalepinage(CTX_VIDE.calepinage.id)
 
     expect(await screen.findByText(attendu)).toBeInTheDocument()
-    expect(within(screen.getByTestId('pv-sans-gps')).queryByRole('link', { name: 'Ouvrir la fiche du lead' })
-      ?.getAttribute('href') ?? null).toBe(fiche)
+    expect(within(screen.getByTestId('pv-sans-gps')).queryByRole('link', { name: 'Ouvrir la fiche du lead' })?.getAttribute('href') ?? null).toBe(fiche)
   })
 
   /* ACAL399 — barre d'enregistrement collée en bas : indicateur d'état + bouton. */
