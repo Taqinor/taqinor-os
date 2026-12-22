@@ -1437,6 +1437,8 @@
 .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre {
   grid-area: 1 / 1; flex: none !important; min-width: 0; max-width: none !important; white-space: normal !important;
   overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere;
+  /* M-1 (390 × 844) — la borne R45-2 « deux lignes » (`> * > p:first-child`) atteignait ce titre : la 3e ligne débordait sous le bouton. */
+  display: block !important;
 }
 .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] {
   grid-area: 1 / 2; justify-self: end; margin-top: 0;
@@ -1454,6 +1456,17 @@
 }
 .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-column: 1; }
 .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 2; }
+
+/* M-1 — sous 480 px, tout s'empile : titre, « Voir le détail », détail, puis les deux boutons en pleine largeur. */
+@media all and (max-width: 479px) {
+  .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: minmax(0, 1fr); }
+  .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-area: 2 / 1; justify-self: start; }
+  .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { grid-area: 3 / 1; }
+  .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton {
+    grid-column: 1 !important; grid-row: 4; justify-content: center; text-align: center;
+  }
+  .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-row: 5; }
+}
 
 /* ACAL1346 — plan tactile des emplacements (« Déplacer les panneaux », BuilderPose.jsx) : le bouton de cellule a 44 px de
    haut au minimum (règle globale des boutons) et un rapport 1,83 : il mesure donc 81 px de large, alors que la colonne de la
