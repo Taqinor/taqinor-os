@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
+import { toastSuccess } from '../../../lib/toast'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ErrorBoundary, Spinner } from '../../../ui'
 import { SurCarte } from '../atelier/coque/emplacements'
 import { echecBloquantServi, etatCoupleServi } from '../atelier/coque/projet'
@@ -146,7 +147,11 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   const [comparer, setComparer] = useState(false)
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
-  const choisi = entree?.materiel?.onduleur ?? null
+  // Le modèle qui vient d'être enregistré reste affiché le temps que l'entrée soit relue (jamais l'ancien, jamais « à désigner »).
+  // Valable pour l'entrée lue AVANT l'écriture seulement : dès qu'une nouvelle entrée arrive, c'est elle qui parle.
+  const [pose, setPose] = useState(null)
+  const servi = entree?.materiel?.onduleur ?? null
+  const choisi = pose != null && pose.entree === entree ? pose.onduleur : servi
   const candidats = entree?.candidats?.onduleurs ?? []
   const designations = Object.fromEntries(ROLES.map((r) => [
     r.champ, entree?.materiel?.[r.role]?.produit_id ?? entree?.entree?.[r.champ] ?? null]))
@@ -173,13 +178,23 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
     setEnCours(true)
     setRefus(null)
     calepinageApi.calepinages.enregistrerEntreeElectrique(id, { ...designations, onduleur_produit: produit })
-      .then(() => onApplique())
-      .catch((err) => {
-        const parChamp = refusParChamp(err?.response?.data)
-        setRefus(parChamp.onduleur_produit || Object.values(parChamp)[0]
-          || 'Onduleur non enregistré : le serveur a refusé ce choix.')
-      })
+      .then(() => apresChoix(produit))
+      .catch((err) => surRefus(err))
       .finally(() => setEnCours(false))
+  }
+  // Un seul chemin pour le sélecteur et pour « Appliquer » de la comparaison : l'enregistrement est ANNONCÉ (toast unique de
+  // l'application) et le modèle choisi reste affiché ; un refus est dit sous le sélecteur, le choix affiché reste l'enregistré.
+  const apresChoix = (produit) => {
+    const c = candidats.find((x) => String(x.id) === String(produit))
+    if (c) setPose({ entree, onduleur: { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } })
+    toastSuccess('Onduleur enregistré')
+    return onApplique()
+  }
+  const surRefus = (err) => {
+    const parChamp = refusParChamp(err?.response?.data)
+    setPose(null)
+    setRefus(parChamp.onduleur_produit || Object.values(parChamp)[0]
+      || 'Onduleur non enregistré : le serveur a refusé ce choix.')
   }
 
   return (
@@ -201,6 +216,10 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
           {/* F4 — jamais une liste vide muette : l'attente, l'échec et le catalogue vide se disent dans le sélecteur. */}
           {!choisi && <option value="">{attenteCatalogue ? 'Chargement des onduleurs…'
             : candidats.length === 0 && entree ? 'Aucun onduleur au catalogue' : '— à désigner —'}</option>}
+          {/* Le modèle désigné reste une option même quand le catalogue n'est pas (encore) lu : jamais « — à désigner — » à tort. */}
+          {choisi && !candidats.some((c) => String(c.id) === String(choisi.produit_id)) && (
+            <option value={choisi.produit_id}>{choisi.designation || `Onduleur ${choisi.produit_id}`}</option>
+          )}
           {candidats.map((c) => (
             <option key={c.id} value={c.id} disabled={c.fiche_complete === false}>
               {c.fiche_complete === false
@@ -239,7 +258,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
       )}
       {comparer && !perime && (
         <ConfigurationsOnduleur calepinageId={id} designations={designations} lectureSeule={lectureSeule}
-          ouvertDOffice donneesInitiales={configs} apresApplication={onApplique} />
+          ouvertDOffice donneesInitiales={configs} apresApplication={apresChoix} surRefus={surRefus} />
       )}
     </section>
   )

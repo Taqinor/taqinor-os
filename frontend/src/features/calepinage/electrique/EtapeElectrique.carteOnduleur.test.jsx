@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 vi.mock('../../../api/calepinageApi', () => ({ default: { calepinages: {} } }))
+vi.mock('../../../lib/toast', async (orig) => ({ ...(await orig()), toastSuccess: vi.fn() }))
 
 import { sousTitrePose } from '../atelier/coque/projet'
 import EtapeElectrique, { AvisSectionMasquee, CarteOnduleur } from './EtapeElectrique'
@@ -16,6 +17,7 @@ import CarteBatterie from './CarteBatterie'
 import { ligneCalculSansModele } from './entreeElectrique'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import calepinageApi from '../../../api/calepinageApi'
+import { toastSuccess } from '../../../lib/toast'
 
 // Les sections sont chargées à la demande depuis UN module : sous vitest, sa première transformation se paie ici, une fois.
 await import('../atelier/panneauxAtelier')
@@ -42,7 +44,7 @@ describe('CarteOnduleur sans modèle désigné', () => {
   it('ne remplace pas le nom d’un modèle désigné', () => {
     render(<CarteOnduleur id={1} entree={{ materiel: { onduleur: { designation: 'Huawei SUN2000-5KTL', produit_id: 7 } }, candidats: { onduleurs: [] } }}
       configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
-    expect(screen.getByText('Huawei SUN2000-5KTL')).toBeTruthy()
+    expect(screen.getByText('Huawei SUN2000-5KTL', { selector: '.cel-choix-nom' })).toBeTruthy()
     expect(screen.queryByText(/aucun modèle n’est encore désigné/)).toBeNull()
   })
 
@@ -307,7 +309,7 @@ describe('Rejeu 31 — d’où vient l’onduleur de la carte, dit comme le devi
   it('onduleur repris qui convient : le mot servi remplace « choisi à la main »', () => {
     const servi = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_onduleur_repris')
     rendreEtat('exemple_onduleur_repris')
-    expect(screen.getByText(servi.onduleur_provenance.designation)).toBeTruthy()
+    expect(screen.getByText(servi.onduleur_provenance.designation, { selector: '.cel-choix-nom' })).toBeTruthy()
     expect(screen.getByText(`${servi.onduleur_provenance.mot} pour 12 panneaux`)).toBeTruthy()
     expect(screen.queryByText(/choisi à la main/)).toBeNull()
   })
@@ -441,5 +443,65 @@ describe('CarteOnduleur : le catalogue des onduleurs n’est jamais une liste vi
   it('lue et vide : le sélecteur dit que le catalogue n’a aucun onduleur', () => {
     rendre({ materiel: {}, candidats: { onduleurs: [] } }, { enCours: false, erreur: null, relire: () => {} })
     expect(document.getElementById('cel-onduleur-choix').textContent).toContain('Aucun onduleur au catalogue')
+  })
+})
+
+describe('CarteOnduleur : l\u2019enregistrement d\u2019un onduleur est annoncé, son refus dit sous le sélecteur', () => {
+  const CANDIDATS = [{ id: 7, libelle: 'Huawei SUN2000-5KTL', marque: 'Huawei' }, { id: 8, libelle: 'Deye 5K', marque: 'Deye' }]
+  const ENTREE = { materiel: {}, candidats: { onduleurs: CANDIDATS } }
+  const CONFIGS = { configurations: [{ role: 'retenue', produit_id: 7, libelle: 'A' }, { role: 'alternative', produit_id: 8, libelle: 'Deye 5K' }] }
+  const rendre = (entree = ENTREE, onApplique = vi.fn()) => render(<CarteOnduleur id={1} entree={entree} configs={CONFIGS}
+    resultat={RESULTAT} lectureSeule={false} onApplique={onApplique} />)
+
+  beforeEach(() => { toastSuccess.mockClear() })
+
+  it('sélecteur : succès ⇒ « Onduleur enregistré », modèle affiché, entrée relue', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique = vi.fn().mockResolvedValue({ data: {} })
+    const onApplique = vi.fn()
+    rendre(ENTREE, onApplique)
+    fireEvent.change(document.getElementById('cel-onduleur-choix'), { target: { value: '8' } })
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Onduleur enregistré'))
+    expect(onApplique).toHaveBeenCalledTimes(1)
+    expect(document.getElementById('cel-onduleur-choix').value).toBe('8')
+    expect(screen.getByText('Deye 5K', { selector: '.cel-choix-nom' })).toBeTruthy()
+  })
+
+  it('sélecteur : refus ⇒ erreur sous le sélecteur, aucune annonce, choix affiché = valeur enregistrée', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique = vi.fn().mockRejectedValue({ response: { data: { onduleur_produit: ['Fiche incomplète.'] } } })
+    rendre({ materiel: { onduleur: { produit_id: 7, designation: 'Huawei SUN2000-5KTL' } }, candidats: { onduleurs: CANDIDATS } })
+    fireEvent.change(document.getElementById('cel-onduleur-choix'), { target: { value: '8' } })
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(document.getElementById('cel-onduleur-choix').value).toBe('7')
+  })
+
+  it('« Appliquer » de la comparaison : même annonce, même relecture', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique = vi.fn().mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.configurationsOnduleur = vi.fn().mockResolvedValue({ data: CONFIGS })
+    const onApplique = vi.fn()
+    rendre(ENTREE, onApplique)
+    fireEvent.click(screen.getByRole('button', { name: /Comparer avec 1 autre onduleur/ }))
+    fireEvent.click(await screen.findByTestId('acal617-appliquer-8'))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Onduleur enregistré'))
+    expect(onApplique).toHaveBeenCalledTimes(1)
+  })
+
+  it('« Appliquer » refusé : l\u2019erreur est sous le sélecteur, pas d\u2019annonce', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique = vi.fn().mockRejectedValue({ response: { data: { onduleur_produit: ['Refusé par le serveur.'] } } })
+    calepinageApi.calepinages.configurationsOnduleur = vi.fn().mockResolvedValue({ data: CONFIGS })
+    rendre()
+    fireEvent.click(screen.getByRole('button', { name: /Comparer avec 1 autre onduleur/ }))
+    fireEvent.click(await screen.findByTestId('acal617-appliquer-8'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Refusé'))
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('acal617-erreur')).toBeNull()
+  })
+
+  it('désigné mais catalogue pas encore lu : le sélecteur montre le modèle, jamais « — à désigner — »', () => {
+    rendre({ materiel: { onduleur: { produit_id: 9, designation: 'Growatt 6K' } }, candidats: { onduleurs: [] } })
+    const choix = document.getElementById('cel-onduleur-choix')
+    expect(choix.value).toBe('9')
+    expect(choix.textContent).toContain('Growatt 6K')
+    expect(choix.textContent).not.toContain('à désigner')
   })
 })
