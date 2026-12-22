@@ -635,8 +635,8 @@ def _relier_le_rappel(groupe):
     bout = (min(max(ancre[0], boite[0]), boite[2]), min(max(ancre[1], boite[1]), boite[3]))
     # ACAL2162 (763) — un pointillé 0,8 / 0,8 de moins de _RAPPEL_LISIBLE_MM n'est qu'un tiret : trait plein.
     pointille = _POINTILLE_RAPPEL if math.hypot(bout[0] - ancre[0], bout[1] - ancre[1]) >= _RAPPEL_LISIBLE_MM else ''
-    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s%s />' % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]),
-                                                           rappel.group(5), pointille)
+    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s%s />' % (
+        _n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), rappel.group(5), pointille)
     return groupe[:rappel.start()] + neuf + groupe[rappel.end():]
 
 
