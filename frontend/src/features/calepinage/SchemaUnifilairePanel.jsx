@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { cloneElement, useEffect, useId, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
 import calepinageApi from '../../api/calepinageApi'
@@ -183,11 +183,13 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
               ? (
                 <div className="csch-dessin csch-dessin-blocs" data-testid="csch-blocs"
                   style={{
-                    transform: `translate(${decalage.x}px, ${decalage.y}px) scale(${echelle})`,
-                    ...(largeurDessin ? { width: largeurDessin, marginLeft: deborde ? 0 : -largeurDessin / 2 } : null),
+                    // P90-10 — la boîte ne fait que se déplacer : l'échelle est portée par la TAILLE du SVG (même `viewBox`),
+                    // sinon Chromium peut garder le texte mis en page à l'échelle 1 sous un `scale()` posé après coup.
+                    transform: `translate(${decalage.x}px, ${decalage.y}px)`,
+                    ...(largeurDessin ? { width: largeurDessin * echelle, marginLeft: deborde ? 0 : -(largeurDessin * echelle) / 2 } : null),
                     ...(deborde ? { left: 0, transformOrigin: 'top left' } : null),
                   }}>
-                  {dessin}
+                  {cloneElement(dessin, { echelle })}
                 </div>
               )
               : (
@@ -442,14 +444,15 @@ function EtiquetteReseau({ plan, y, texte, className, testId = undefined }) {
 }
 
 /** F3 — le schéma en blocs de la maquette `Schema.dc.html`, dessiné depuis `planSchemaEnBlocs` (données servies). */
-export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
+export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null, echelle = 1 }) {
   const { largeur, hauteur, bandes, chaines, coffretDc, onduleur, blocsAc, liaisons, terre } = plan
   const xMax = terre ? Math.max(...terre.descentes.map(([x]) => x)) : 0
   // Plusieurs dessins peuvent être montés ensemble (fiches devis ouvertes) : un identifiant de flèche par instance.
   const idFleche = `csch-fleche-${useId().replace(/:/g, '')}`
   const idQuadrillage = `${idFleche}-quadrillage`
   return (
-    <svg width={largeur} height={hauteur} viewBox={`0 0 ${largeur} ${hauteur}`} className="csch-blocs-svg"
+    <svg width={largeur * echelle} height={hauteur * echelle} viewBox={`0 0 ${largeur} ${hauteur}`} className="csch-blocs-svg"
+      style={echelle === 1 ? undefined : { width: largeur * echelle, height: hauteur * echelle }}
       xmlns="http://www.w3.org/2000/svg">
       <defs>
         {/* ACAL1831 (lot 41) — le quadrillage des bandes (`Schema.dc.html` l. 87 : motif de 16 px, traits à 4,5 %). */}
