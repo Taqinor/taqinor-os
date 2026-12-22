@@ -369,6 +369,12 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
     expect(sousTitrePose(six, { panneaux: 6, kwc: '4,26 kWc' })).toBe('6 panneaux · 4,26 kWc — enregistré : 4,29 kWc')
   })
 
+  // Un kWc VIVANT inconnu (`constructeur.js` rend `kwc: null`) n'est jamais un écart : la ligne enregistrée seule.
+  it('même nombre de panneaux, kWc vivant inconnu : la ligne enregistrée seule, sans faux écart', () => {
+    const sept = { pose: { total_modules: 7, kwc: 5.01 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }
+    expect(sousTitrePose(sept, { panneaux: 7, kwc: null })).toBe('7 panneaux · 5,01 kWc · 1 onduleur 5 kW')
+  })
+
   it('un brouillon identique ou absent : la ligne enregistrée seule, sans mention', () => {
     const seule = '23 panneaux · 16,56 kWc · 1 onduleur 5 kW'
     expect(sousTitrePose(servi, { panneaux: 23, kwc: '16,56 kWc' })).toBe(seule)

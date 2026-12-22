@@ -108,7 +108,8 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
     if (!enregistree) return brouillon > 0 ? `non enregistré : ${enCours}` : 'Aucun panneau posé'
     const kwcEnregistre = `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`
     const autrePanneaux = brouillon !== n
-    const autreKwc = !kwcVivant || kwcVivant !== kwcEnregistre
+    // Un kWc vivant INCONNU (`kwc: null`), à nombre de panneaux égal, n'est jamais un écart : seul un kWc lu et différent est redit.
+    const autreKwc = kwcVivant ? kwcVivant !== kwcEnregistre : autrePanneaux
     if (!autrePanneaux && !autreKwc) return enregistree
     const aPart = [autrePanneaux ? mots(n) : '', autreKwc ? kwcEnregistre : ''].filter(Boolean).join(' · ')
     const onduleur = brouillon > 0 ? onduleurs() : ''
