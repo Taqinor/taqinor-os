@@ -1,0 +1,28 @@
+{
+ "f0": [],
+ "f1": [
+  {
+   "i": 0,
+   "accept": "application/pdf,image/png,image/jpeg,image/webp",
+   "multiple": false,
+   "vis": true,
+   "ctx": "Avant (0) À compléter Ajouter"
+  },
+  {
+   "i": 1,
+   "accept": "application/pdf,image/png,image/jpeg,image/webp",
+   "multiple": false,
+   "vis": true,
+   "ctx": "Pendant (0) À compléter Ajouter"
+  },
+  {
+   "i": 2,
+   "accept": "application/pdf,image/png,image/jpeg,image/webp",
+   "multiple": false,
+   "vis": true,
+   "ctx": "Après (0) À compléter Ajouter"
+  }
+ ],
+ "txt": "Chantiers\nMardi 22 décembre\nTout est à jour · 04:46\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n13 chantiers en cours\nTous\n13\nEn retard\n2\nMatériel manquant\n1\nPrêts à poser\n1\nMes chantiers\nP",
+ "panel": "Chantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nPoser le 25 déc.\n\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nMar. 22\n02:39\nRejeu L2 direct n°3 : note de test du Directeur (à ignorer)\npar Directeur\nMar. 22\n01:25\nRejeu L2 direct n°2 : note de test du relecteur (à ignorer)\npar Directeur\nMar. 22\n00:37\nRejeu L2 direct : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n23:18\nRelecture lot 2 : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n22:23\nPortail : sonner deux fois, chien dans la cour.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-0"
+}

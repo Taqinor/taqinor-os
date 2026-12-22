@@ -1,0 +1,51 @@
+{
+ "name": "r6_tech",
+ "user": "rev_technicien",
+ "failed": [
+  {
+   "step": "/chantiers?id=72",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/72/"
+  }
+ ],
+ "console": [
+  {
+   "step": "/chantiers?id=72",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  }
+ ],
+ "pageerror": [],
+ "mutations": [
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/token/"
+  },
+  {
+   "step": "init",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/crm/appareils-equipe/ce-navigateur/"
+  },
+  {
+   "step": "/chantiers?id=72",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  }
+ ],
+ "dialogs": [],
+ "notes": [],
+ "measures": {},
+ "api": {},
+ "afterLogin": "http://127.0.0.1:5261/apps",
+ "welcome": 1
+}

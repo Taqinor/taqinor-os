@@ -1,0 +1,103 @@
+{
+ "terrain": "\nFixer la réception\nOmar Chraibi — Rabat\nInstallé depuis 9 jours, réception pas encore faite.\nFixer la réception\n\nUne ligne disparaît dès qu'elle est réglée. Rien d'autre ne demande votre attention.\n\nSur le terrain aujourd'hui\nH\nÉquipe Hamza · 3 poseurs\nUsine Atlas Plast — Mohammedia · Pose, jour 3 sur 4\nRentré au dépôt\nCheck-list 8 / 11\nPhotos 0\nNuméros de série 99 / 222\nK\nÉquipe Karim\nPas de chantier aujourd'hui\nVoir le planning\nY\nÉquipe Youssef\nPas de chantier aujourd'hui\nVoir le planning\nLes 7 prochains jours\nMar. 22\nUsine Atlas Plast, Pose\nMer. 23\nUsine Atlas Plast, Pose (à déplacer) · Omar Chraibi, Contrôle · Riad Fassi, Pose (à déplacer)\nJeu. 24\nHôtel Al Kasbah, Pose · Riad Fassi, Raccordement\nVen. 25\nYoussef Bennani, Pose · Hôtel Al Kasbah, Pose · Ferme Aït Lahcen, Pose\nSam. 26\nYoussef Bennani, Pose\nOuvrir le planning",
+ "hamza": [
+  "H Équipe Hamza · 3 poseurs Usine Atlas Plast — Mohammedia · Pose, jour 3 sur 4 Rentré au dépôt",
+  "Équipe Hamza · 3 poseurs Usine Atlas Plast — Mohammedia · Pose, jour 3 sur 4",
+  "Équipe Hamza · 3 poseurs"
+ ],
+ "apiTerrain": [
+  {
+   "equipe": "Équipe Hamza",
+   "initiale": "H",
+   "nb_poseurs": 3,
+   "installation_id": 73,
+   "chantier": "Usine Atlas Plast — Mohammedia",
+   "libelle": "Pose",
+   "jour": 3,
+   "jours_total": 4,
+   "statut": "rentre",
+   "depuis": null,
+   "arrivee_prevue": null,
+   "client_prevenu_a": null,
+   "a_faire": null,
+   "checklist": {
+    "faits": 8,
+    "total": 11
+   },
+   "photos": 0,
+   "series": {
+    "releves": 99,
+    "attendues": 222
+   }
+  }
+ ],
+ "apiSorties": {
+  "sorties": 0,
+  "total": 3,
+  "detail": [
+   {
+    "equipe_id": 1,
+    "technicien_id": null,
+    "nom": "Équipe Hamza",
+    "initiale": "H",
+    "statut": "dispo",
+    "motif": null,
+    "jusquau": null
+   },
+   {
+    "equipe_id": 3,
+    "technicien_id": null,
+    "nom": "Équipe Karim",
+    "initiale": "K",
+    "statut": "dispo",
+    "motif": null,
+    "jusquau": null
+   },
+   {
+    "equipe_id": 2,
+    "technicien_id": null,
+    "nom": "Équipe Youssef",
+    "initiale": "Y",
+    "statut": "dispo",
+    "motif": null,
+    "jusquau": null
+   }
+  ]
+ },
+ "fiche": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nRESPONSABLE\nMa journée\nChantiers\nDemandes d'achat\nApprovisionnement\nImport & douane\nInterventions\nPlanification\nSuivi GPS\nParc installé\nAtelier\nParamétrage des kits\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\n1\nFR\nClair\nSystème\nSombre\nR\nrev_responsable\n\nPage introuvable (404)\n\nLa page demandée n'existe pas ou a été déplacée.\n\nRetour à l'accueil",
+ "ficheCtl": [
+  "A:Aller au contenu",
+  "BUTTON:Réduire le menu",
+  "A:CHANTIERS",
+  "A:Ma journée",
+  "A:Chantiers",
+  "A:Demandes d'achat",
+  "A:Approvisionnement",
+  "A:Import & douane",
+  "A:Interventions",
+  "A:Planification",
+  "A:Suivi GPS",
+  "A:Parc installé",
+  "A:Atelier",
+  "A:Paramétrage des kits",
+  "A:Production",
+  "A:Outillage",
+  "A:Aujourd'hui",
+  "A:Matériel",
+  "A:Toutes les apps",
+  "BUTTON:Déconnexion",
+  "BUTTON:Accueil — ERP",
+  "BUTTON:CHANTIERS",
+  "BUTTON:Ouvrir la recherche",
+  "BUTTON:Toutes les apps",
+  "BUTTON:Ouvrir le Copilote",
+  "BUTTON:1",
+  "BUTTON:FR",
+  "BUTTON:Clair",
+  "BUTTON:Système",
+  "BUTTON:Sombre",
+  "BUTTON:R rev_responsable",
+  "A:Retour à l'accueil"
+ ],
+ "fil": "{\"installation\":69,\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0},\"entrees\":[{\"id\":\"note-152\",\"genre\":\"note\",\"date_heure\":\"2026-12-22T02:39:36+00:00\",\"titre\":\"Rejeu L2 direct n°3 : note de test du Directeur (à ignorer)\",\"detail\":null,\"auteur\":\"Directeur\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-148\",\"genre\":\"note\",\"date_heure\":\"2026-12-22T01:25:52+00:00\",\"titre\":\"Rejeu L2 direct n°2 : note de test du relecteur (à ignorer)\",\"detail\":null,\"auteur\":\"Directeur\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-145\",\"genre\":\"note\",\"date_heure\":\"2026-12-22T00:37:52+00:00\",\"titre\":\"Rejeu L2 direct :"
+}

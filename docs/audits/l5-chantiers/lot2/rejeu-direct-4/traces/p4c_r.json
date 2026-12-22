@@ -1,0 +1,64 @@
+{
+ "photos_found": 1,
+ "photos": {
+  "text": "Photos du jour\n\nLes photos du chantier : touchez un emplacement pour prendre la photo.\n\nVoir aussi les photos du chantier\nPhotos obligatoires manquantes\nToiture avant pose\nTableau électrique (avant)\nToiture après pose\nOnduleur installé et raccordé\nTableau électrique (après)\nVue d'ensemble de l'installation\n\nRequises avant de passer l'intervention à « Terminée ».\n\nAvant\nToiture avant pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nEmplacement onduleur (avant)\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (avant)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nPendant\nStructure de fixation posée\nPhoto\nRafale\nCaméra\nAucune photo.\nPose des panneaux\nPhoto\nRafale\nCaméra\nAucune photo.\nCâblage DC/AC\nPhoto\nRafale\nCaméra\nAucune photo.\nAprès\nToiture après pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nOnduleur installé et raccordé\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (après)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nCompteur / point de comptage\nPhoto\nRafale\nCaméra\nAucune photo.\nVue d'ensemble de l'installation\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.",
+  "imgs": 0,
+  "checks": []
+ },
+ "photos_url": "http://127.0.0.1:5261/ma-journee",
+ "photos_text": null,
+ "checklist_found": 1,
+ "checklist": {
+  "text": "Check-list\n\nCochez chaque point fait : c'est gardé sur le téléphone, même sans réseau.\n\n73%\nRepérage du toit\npar Hamza Chef le 21/12/2026\nPose des rails\npar Hamza Chef le 21/12/2026\nPose des crochets\npar Hamza Chef le 21/12/2026\nPose des panneaux\npar Hamza Chef le 21/12/2026\nCâblage DC\npar Hamza Chef le 21/12/2026\nMise à la terre\npar Hamza Chef le 21/12/2026\nCoffret DC\npar Hamza Chef le 22/12/2026\nOnduleur\npar Hamza Chef le 22/12/2026\nCâblage AC\nTests de mise en tension\nNettoyage du site",
+  "imgs": 0,
+  "checks": [
+   {
+    "t": "Repérage du toit",
+    "c": "true"
+   },
+   {
+    "t": "Pose des rails",
+    "c": "true"
+   },
+   {
+    "t": "Pose des crochets",
+    "c": "true"
+   },
+   {
+    "t": "Pose des panneaux",
+    "c": "true"
+   },
+   {
+    "t": "Câblage DC",
+    "c": "true"
+   },
+   {
+    "t": "Mise à la terre",
+    "c": "true"
+   },
+   {
+    "t": "Coffret DC",
+    "c": "true"
+   },
+   {
+    "t": "Onduleur",
+    "c": "true"
+   },
+   {
+    "t": "Câblage AC",
+    "c": "false"
+   },
+   {
+    "t": "Tests de mise en tension",
+    "c": "false"
+   },
+   {
+    "t": "Nettoyage du site",
+    "c": "false"
+   }
+  ]
+ },
+ "checklist_url": "http://127.0.0.1:5261/ma-journee",
+ "checklist_text": null,
+ "api_photos": "{\"installation\":73,\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0},\"entrees\":[{\"id\":\"note-153\",\"genre\":\"note\",\"date_heure\":\"2026-12-22T02:52:01+00:00\",\"titre\":\"Checklist : « Onduleur » cochée\",\"detail\":null,\"auteur\":\"Hamza Chef\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-149\",\"genre\":\"note\",\"date_heure\":\"2026-12-22T01:38:04+00:00\",\"titre\":\"Checklist : « Coffret DC » cochée\",\"detail\":null,\"auteur\":\"Hamza Chef\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-134\",\"genre\":\"note\",\"date_heure\":\"2026-12-21T22:23:44+00:00\",\"titre\":\"Trois crochets supplémentaires demandés au dépôt pour demain matin.\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"stat-90\",\"genre\":\"statut\",\"date_heure\":\"2026-12-21T22:23:40+00:00\",\"titre\":\"Statut : Planifié → En cours\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"stat-89\",\"genre\":\"statut\",\"date_heure\":\"2026-12-21T22:23:40+00:00\",\"titre\":\"Date de pose prévue : — → 2026-12-21\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"stat-88\",\"genre\":\"statut\",\"date_heure\":\"2026-12-21T22:23:40+00:00\",\"titre\":\"Statut : Matériel commandé → Planifié\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"stat-87\",\"genre\":\"statut\",\"date_heure\":\"2026-12-21T22:23:40+00:00\",\"titre\":\"Statut : Signé → Matériel commandé\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-57\",\"genre\":\"note\",\"date_heure\":\"2026-12-21T22:23:36+00:00\",\"titre\":\"Réservation INST-STD soldée par DEV-L5-05 (1 déjà sorti(s) par la vente).\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-56\",\"genre\":\"note\",\"date_heure\":\"2026-12-21T22:23:36+00:00\",\"titre\":\"Réservation TAB-ACDC soldée par DEV-L5-05 (2 déjà sorti(s) par la vente).\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-55\",\"genre\":\"note\",\"date_heure\":\"2026-12-21T22:23:36+00:00\",\"titre\":\"Réservation STR-AC soldée par DEV-L5-05 (216 déjà sorti(s) par la vente).\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-54\",\"genre\":\"note\",\"date_heure\":\"2026-12-21T22:23:36+00:00\",\"titre\":\"Réservation CRO-TOIT soldée par DEV-L5-05 (60 déjà sorti(s) par la vente).\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-53\",\"genre\":\"note\",\"date_heure\":\"2026-12-21T22:23:36+00:00\",\"titre\":\"Réservation FIX-KIT soldée par DEV-L5-05 (20 déjà sorti(s) par la vente).\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-52\",\"genre\":\"note\",\"date_heure\":\"2026-12-21T22:23:36+00:00\",\"titre\":\"Réservation OND-10KR soldée par DEV-L5-05 (6 déjà sorti(s) par la vente).\",\"detail\":null,\"auteur\":\"demo_admin@taqinor.local\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-51\",\"genre\":\"note\",\"date_heure\":\"2026-12-21T22:23:36+00:00\",\"titre\":\"Réservation PAN-550M soldée"
+}
