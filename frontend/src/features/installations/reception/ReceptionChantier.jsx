@@ -49,12 +49,16 @@ export default function ReceptionChantier() {
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
 
-  const charger = useCallback(() => Promise.allSettled([
-    installationsApi.getInstallation(id), installationsApi.getReservesChantier(id),
+  // Rejeu lot 2 V6 — le chantier d'abord : s'il n'est pas lisible pour ce
+  // profil (404), les lectures qui en dépendent ne partent pas (elles
+  // répondaient 403 et empilaient chacune le même toast).
+  const charger = useCallback(() => installationsApi.getInstallation(id).then((x) => Promise.allSettled([
+    x, installationsApi.getReservesChantier(id),
     installationsApi.getPackRemise(id), documentsApi.dossierContrats(id),
     // Rejeu direct 5 — sans le droit de lire les ventes, l'argent n'est pas demandé (pas de 403 en console).
     peutLireVentes ? installationsApi.getChantierArgent(id) : Promise.resolve({ data: null }),
-  ]).then(async (r) => {
+  ]), () => null).then(async (r) => {
+    if (!r) { const etat = { inst: null }; setD(etat); return etat }
     const inst = lire(r[0])
     const recette = inst ? await (inst.type_installation === 'agricole'
       ? installationsApi.getRecettePompage(id) : installationsApi.getRecette(id)).then((x) => x.data, () => null) : null
