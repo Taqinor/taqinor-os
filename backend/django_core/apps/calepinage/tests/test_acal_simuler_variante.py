@@ -121,6 +121,23 @@ class SimulerVarianteTest(BaseApiCalepinage):
         self.assertIn('variante', reponse.data)
         soumettre.assert_not_called()
 
+    def test_echec_de_preparation_ou_de_file_repond_en_clair(self):
+        """Lot 69 — ni 500 ni page de passerelle : une phrase qui dit quoi
+        faire, que la préparation casse ou que la file soit injoignable."""
+        corps = {'variante_id': self.a.pk, 'forcer': True}
+        cible = 'apps.calepinage.views.simulation.construire_contexte'
+        with mock.patch(cible, side_effect=KeyError('zones')):
+            reponse, soumettre = self._poster(corps)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('la variante « A »', reponse.data['variante'][0])
+        soumettre.assert_not_called()
+        with patch_materiel(), mock.patch(
+                'core.jobs.submit', side_effect=ConnectionError('redis')):
+            reponse = self.api.post(f'{self.base}simuler/', corps,
+                                    format='json')
+        self.assertEqual(reponse.status_code, 503, reponse.data)
+        self.assertIn('Réessayez', reponse.data['detail'])
+
     def test_resultat_du_calepinage_intact(self):
         avant = copy.deepcopy(Calepinage.objects.get(
             pk=self.calepinage.pk).resultat)

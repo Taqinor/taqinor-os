@@ -17,6 +17,8 @@ viewset : un calepinage d'une autre société est INTROUVABLE, jamais
 """
 from __future__ import annotations
 
+import logging
+
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.decorators import action
@@ -28,6 +30,7 @@ from ..serializers import forme_reponse
 from ..serializers_pertes import (
     PertesCalepinageSerializer, PostesDePertesSerializer,
 )
+from ..services.chaine_pertes import MeteoIndecise
 from ..services.pertes import CATALOGUE, CLES_SOCIETE_PAR_POSTE, PertesInvalides, postes_du_calepinage
 # Renommé à l'import : l'ACTION doit s'appeler ``enregistrer_pertes`` (le
 # routeur DRF fige le nom de la méthode AU MOMENT de la décoration, dans
@@ -48,6 +51,20 @@ __all__ = ['accuse_de_simulation', 'enregistrer_pertes', 'pertes',
 #: Le corps du 200 quand rien n'a été recalculé : la date du calcul EXISTANT,
 #: jamais une date fabriquée (contrat ``exemple_deja_calcule``).
 CLE_DEJA_CALCULE = 'deja_calcule'
+
+logger = logging.getLogger(__name__)
+
+#: Lot 69 — la préparation a échoué sur une erreur non prévue : la phrase nomme
+#: la conception en cause et le geste à faire, jamais un numéro d'erreur.
+MOTIF_PREPARATION_IMPOSSIBLE = (
+    "La simulation de %s n'a pas pu être préparée : rouvrez sa conception "
+    "dans l'atelier, vérifiez ses pans, enregistrez, puis relancez.")
+
+#: Lot 69 — la mise en file a échoué : rien n'a été calculé.
+MOTIF_FILE_INJOIGNABLE = (
+    "La simulation n'a pas pu être lancée : le service de calcul en arrière-"
+    "plan ne répond pas. Réessayez dans un instant ; si cela se reproduit, "
+    "prévenez votre administrateur.")
 
 
 def publication_des_pertes(calepinage):
@@ -246,7 +263,8 @@ def simuler(self, request, pk=None):
     * **409** — refus NOMMANT le réglage ou le champ fautif (règle fondateur :
       jamais un « non enregistré » générique) : mode météo, pan équipé,
       épingle du site, températures saisies (ACAL126), variante sans
-      conception.
+      conception, conception impossible à préparer ;
+    * **503** — la tâche de fond n'a pas pu être mise en file, dit en clair.
     """
     from ..tasks import NATURE_SIMULATION, soumettre_sur_calepinage
     from ..tasks import simuler_calepinage as tache_de_simulation
@@ -297,14 +315,21 @@ def simuler(self, request, pk=None):
             layout=(variante.roof_layout if variante is not None else None))
         verifier_simulable(contexte, meta,
                            fichier_depose=fichier_meteo_depose(calepinage))
-    except SimulationRefusee as refus:
+    except (SimulationRefusee, MeteoIndecise) as refus:
         # ERR-ENF11-FUZZ-CALEPINAGE — réglage ou conception pas prêts (mode
         # météo, pan équipé, épingle, températures) : le corps est bien formé,
         # c'est l'ÉTAT du calepinage qui empêche — 409, même corps nommé.
         corps = {refus.champ or 'simulation': [refus.motif]}
-        if refus.manquants:  # ACAL940 — TOUS les manques, en une fois
+        if getattr(refus, 'manquants', None):  # ACAL940 — TOUS les manques, en une fois
             corps['manquants'] = refus.manquants
         return Response(corps, status=status.HTTP_409_CONFLICT)
+    except Exception:  # lot 69 — jamais une page d'erreur à la place d'une phrase
+        logger.exception('simuler/ : préparation impossible (calepinage #%s)',
+                         calepinage.pk)
+        cle, qui = (('variante', 'la variante « %s »' % variante.nom)
+                    if variante is not None else ('simulation', 'ce calepinage'))
+        return Response({cle: [MOTIF_PREPARATION_IMPOSSIBLE % qui]},
+                        status=status.HTTP_409_CONFLICT)
     porteur = variante if variante is not None else calepinage
     entete = (porteur.resultat or {}).get(CLE_ENTETE_SIMULATION) \
         if isinstance(porteur.resultat, dict) else None
@@ -323,18 +348,24 @@ def simuler(self, request, pk=None):
         })
     from ..services.simulation_auto import par_le_moteur, soumettre_relance_du_moteur
 
-    if variante is None and par_le_moteur(calepinage):
-        # ACAL2019 — niveau 15 : « Relancer le moteur » (relance forcée du moteur unique,
-        # qui simule la pose) ; le 202 garde sa forme, l'identifiant est celui de son job.
-        job = soumettre_relance_du_moteur(calepinage, user=request.user, hash_entree=meta['hash_entree'])
-        return Response(accuse_de_simulation(job), status=status.HTTP_202_ACCEPTED)
+    try:
+        if variante is None and par_le_moteur(calepinage):
+            # ACAL2019 — niveau 15 : « Relancer le moteur » (relance forcée du moteur unique,
+            # qui simule la pose) ; le 202 garde sa forme, l'identifiant est celui de son job.
+            job = soumettre_relance_du_moteur(calepinage, user=request.user, hash_entree=meta['hash_entree'])
+            return Response(accuse_de_simulation(job), status=status.HTTP_202_ACCEPTED)
 
-    job = soumettre_sur_calepinage(
-        tache_de_simulation,
-        company=calepinage.company, user=request.user,
-        calepinage_id=calepinage.pk, nature=NATURE_SIMULATION,
-        forcer=forcer,
-        variante_id=(variante.pk if variante is not None else None))
+        job = soumettre_sur_calepinage(
+            tache_de_simulation,
+            company=calepinage.company, user=request.user,
+            calepinage_id=calepinage.pk, nature=NATURE_SIMULATION,
+            forcer=forcer,
+            variante_id=(variante.pk if variante is not None else None))
+    except Exception:  # lot 69 — file injoignable : le job est déjà marqué en échec
+        logger.exception('simuler/ : mise en file impossible (calepinage #%s)',
+                         calepinage.pk)
+        return Response({'detail': MOTIF_FILE_INJOIGNABLE},
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE)
     accuse = accuse_de_simulation(job)
     if variante is not None:
         accuse['variante_id'] = variante.pk
