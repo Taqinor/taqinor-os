@@ -474,3 +474,16 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
     return { ok: false, message: conflit ? conflit.motif : messageRefus(e, 'La pente n’a pas pu être enregistrée.') }
   }
 }
+
+/** Lot 73 (sol-guide-2) — le document porte-t-il un champ AU SOL (surface de pose de genre sol) ? Le MÊME signal que la phrase
+    « Champ au sol » de l'étape Toit ; `false` sans document lisible (rien n'est supposé). */
+export function aUnChampAuSol(doc) {
+  return (Array.isArray(doc?.poseSurfaces) ? doc.poseSurfaces : []).some((s) => estObjet(s) && (s.kind ?? 'sol') === 'sol')
+}
+
+/** Lot 73 (sol-guide-2) — un calepinage AU SOL : un champ posé et aucun pan de toit (un pan sans sommet à lire compte pour
+    un toit, comme `documentServiVide`). L'outil de pose (`serializeLayout`) ou le document servi. */
+export function estCalepinageAuSol(doc) {
+  if (!aUnChampAuSol(doc)) return false
+  return !(Array.isArray(doc.zones) ? doc.zones : []).some((z) => estObjet(z) && (!Array.isArray(z.vertices) || z.vertices.length > 0))
+}

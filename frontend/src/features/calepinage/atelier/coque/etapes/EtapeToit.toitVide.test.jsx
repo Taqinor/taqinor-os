@@ -126,3 +126,31 @@ describe('Lot 73 (sol-phrase) — Guidé, champ au sol : le réglage du terrain 
     expect(screen.queryByTestId('cal-toit-champ-sol')).toBeNull()
   })
 })
+
+describe('Lot 73 (sol-guide-2) — champ au sol sans toit : « Créer le toit » n’est plus le premier geste', () => {
+  const SOL = { id: 'sol-1', kind: 'sol', label: 'Champ au sol 1' }
+  const servir = (poseSurfaces) => layout.mockResolvedValue({
+    data: { roof_layout: { zones: [], poseSurfaces }, empreinte_document: 'jeton-1' },
+  })
+  const formulaireDeCreation = (hote) => {
+    hote.insertAdjacentHTML('beforeend', '<form id="rp9-toit-cotes"><input name="longueur" value=""><input name="largeur" value=""></form>')
+  }
+  it('le formulaire de création est replié derrière la phrase, et reste possible', async () => {
+    servir([SOL])
+    rendre({}, formulaireDeCreation)
+    const repli = await screen.findByTestId('cal-toit-creer-replie')
+    expect(repli).toHaveTextContent('Ce calepinage est un champ au sol. Ajouter aussi un toit ?')
+    expect(repli.open).toBe(false)
+    expect(within(repli).getByText('Créer le toit')).toBeInTheDocument()
+    repli.open = true
+    expect(repli.open).toBe(true)
+  })
+  it('sans champ au sol, le formulaire de création reste le geste principal (aucun repli)', async () => {
+    servir([])
+    rendre({}, formulaireDeCreation)
+    await waitFor(() => expect(layout).toHaveBeenCalled())
+    await screen.findByTestId('cal-toit-pente-carte')
+    expect(screen.queryByTestId('cal-toit-creer-replie')).toBeNull()
+    expect(screen.getByText('Créer le toit')).toBeInTheDocument()
+  })
+})
