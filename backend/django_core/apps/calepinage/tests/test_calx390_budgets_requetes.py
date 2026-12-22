@@ -726,17 +726,19 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
 
     #: Lot 69 (liste des calepinages) — requêtes AJOUTÉES par ligne jugée quand le matériel est RÉEL.
     #: Compte par lecture du chemin ``_simulation_a_jour`` -> ``electrique._entrees_de_simulation`` ->
-    #: ``resoudre_materiel`` pour une ligne dont l'entrée DÉSIGNE module et onduleur (``_semer_reelles``) :
-    #: ``equipements.designation_retenue`` n'interroge rien sans marqueur ``onduleur_repris`` ; l'identifiant
-    #: étant désigné, ``materiel_retenu`` / ``materiel_de_la_conception`` / ``_produit_actif`` (la conception
-    #: du lead) ne sont jamais atteints ; ``get_produit_scoped`` et ``specs_for_produit`` passent par
-    #: ``produits_de_page`` (mémo de page : 0 requête dès le 2e appel, pour les deux rôles) ;
-    #: ``famille_de_l_onduleur`` et ``libelle_marque_nom`` lisent un produit déjà lu ;
-    #: ``produits_sans_fiche`` et ``_fiches_modules_du_document`` ne lisent que le document ;
-    #: ``parametres_de_societe`` est mémorisé par page. Reste 0 requête par ligne ajoutée ; 1 de marge
-    #: (un compte exact casserait au moindre ajout légitime). Le mutant « sans mémo » en ajoute 4 par
-    #: ligne (produit et fiche, module et onduleur) : ``test_a9`` le prouve.
-    _REQUETES_PAR_LIGNE_MATERIEL_REEL = 1
+    #: ``resoudre_materiel`` pour une ligne dont l'entrée DÉSIGNE module et onduleur (``_semer_reelles``) ;
+    #: ``ROLES_MATERIEL`` compte aussi l'OPTIMISEUR, que la fixture ne désigne pas : une fois par ligne,
+    #: ``materiel_retenu`` -> ``materiel_de_la_conception`` -> ``devis_retenu._lire_conception`` ->
+    #: ``conception_ou_calcul(company, lead_id)`` : hors mémo de page (un lead par ligne), 1 requête sur
+    #: ``ventes_conceptionlead`` (``conception_courante``, ``.first()``) ; sans version rangée la conception
+    #: est ``None`` : ni ``option_que_le_devis_porte`` ni ``_produit_actif`` ne sont atteints, et
+    #: ``onduleur_du_devis`` rend ``None`` sans requête (onduleur désigné). Le reste ne coûte rien par ligne :
+    #: ``get_produit_scoped`` et ``specs_for_produit`` passent par ``produits_de_page`` (mémo de page), les
+    #: autres lectures portent sur le document ou un produit déjà lu. Soit 1 requête par ligne ajoutée
+    #: (``ventes_conceptionlead``, jamais ``stock_*``), + 1 de marge (un compte exact casserait au moindre
+    #: ajout légitime) : le RESTE DE LENTEUR est cette lecture du lead par ligne (voir le rapport du lot).
+    #: Le mutant « sans mémo » ajoute 4 requêtes ``stock_*`` par ligne : ``test_a9`` le prouve.
+    _REQUETES_PAR_LIGNE_MATERIEL_REEL = 2
 
     def _produits_reels(self, company, etiquette):
         """Un module et un onduleur RÉELS (produit + fiche technique) de ``company`` : ``{rôle: pk}``."""
@@ -806,8 +808,9 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
 
     def test_a9_le_catalogue_est_lu_une_fois_par_page_pas_une_fois_par_ligne(self):
         """Lot 69 — 8 puis 16 lignes qui partagent le MÊME module et le MÊME onduleur : le nombre de
-        requêtes sur le catalogue (produits, fiches) est ÉGAL (celui de la page, pas des lignes) ;
-        mutant « sans mémo de page » : il grandit avec les lignes."""
+        requêtes sur le catalogue (tables ``stock_produit`` et ``stock_fichetechnique`` seules : la lecture
+        de la conception du lead par ligne, sur ``ventes_conceptionlead``, ne compte pas ici) est ÉGAL
+        (celui de la page, pas des lignes) ; mutant « sans mémo de page » : il grandit avec les lignes."""
         from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
 
         from .test_acal_empreinte_simulation import _tmy_rejoue
