@@ -145,7 +145,7 @@ def _simulation_a_jour(calepinage):
         return False
 
 
-def cles_lues_par_le_jugement():
+def _cles_lues_par_le_jugement():
     """Lot 73 (E2) — les SEULES clés de ``resultat`` que :func:`_simulation_a_jour` lit
     (``electrique.empreinte_simulation_du_jour`` et ses appelés, sur l'instance) :
 
@@ -166,7 +166,7 @@ def cles_lues_par_le_jugement():
 
 def _porteur_du_jugement(calepinage):
     """La ligne que le jugement lit : préchargée (:func:`precharger_la_page`), une COPIE dont le
-    ``resultat`` ne porte que :func:`cles_lues_par_le_jugement` (la ligne rangée dans la mémoire de
+    ``resultat`` ne porte que :func:`_cles_lues_par_le_jugement` (la ligne rangée dans la mémoire de
     la page garde son ``resultat`` différé : aucun autre lecteur ne voit ce résultat partiel) ;
     sinon la ligne elle-même (lecture d'avant, ``resultat`` entier chargé à la demande)."""
     import copy
@@ -201,7 +201,7 @@ def precharger_la_page(lignes, company):
     """Lot 73 (E1) — sous ``selectors.page_de_liste`` (ouvert par la liste), ce que le jugement
     « simulation à jour » de chaque ligne relirait sinon UNE fois PAR LIGNE : la société (même
     instance), des seules lignes à juger les clés du ``resultat`` que le jugement lit (lot 73 :
-    :func:`cles_lues_par_le_jugement`, extraites EN SQL — jamais la série horaire) en UNE requête
+    :func:`_cles_lues_par_le_jugement`, extraites EN SQL — jamais la série horaire) en UNE requête
     bornée société, et les lignes rangées dans la mémoire de la page pour que leurs
     leads et leurs pièces météo soient lus en une requête groupée chacun. Les valeurs servies
     sont celles d'avant : seule la source des lectures change."""
@@ -217,7 +217,7 @@ def precharger_la_page(lignes, company):
     a_juger = {ligne.pk: ligne for ligne in lignes
                if _a_juger_a_jour(ligne) and 'resultat' in ligne.get_deferred_fields()}
     if a_juger:  # Lot 73 (E2) — les seules clés lues par le jugement, extraites EN SQL
-        cles = cles_lues_par_le_jugement()
+        cles = _cles_lues_par_le_jugement()
         noms = {'_liste_cle_%d' % rang: cle for rang, cle in enumerate(cles)}
         for rangee in (Calepinage.objects.filter(company=company, pk__in=list(a_juger))
                        .annotate(**{nom: KeyTransform(cle, 'resultat') for nom, cle in noms.items()})

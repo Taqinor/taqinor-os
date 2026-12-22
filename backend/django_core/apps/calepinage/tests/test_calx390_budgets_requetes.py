@@ -655,7 +655,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
     def test_a3_le_jugement_ne_lit_que_les_cles_du_resultat_qu_il_juge(self):
         """Lot 73 (E2) — le jugement « simulation à jour » de la liste ne transfère plus le
         ``resultat`` ENTIER (série horaire) des lignes jugées : seules les clés qu'il lit
-        (``lecture_liste.cles_lues_par_le_jugement``) sont extraites en SQL. Le verdict de chaque
+        (``lecture_liste._cles_lues_par_le_jugement``) sont extraites en SQL. Le verdict de chaque
         ligne est STRICTEMENT celui de la lecture d'avant (``resultat`` entier, sans préchargement)
         sur une ligne à jour, puis périmée par le matériel, puis par les réglages."""
         import contextlib
@@ -724,11 +724,19 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             for pk in prechargees:
                 self.assertEqual(lecture_liste.production_servie(lignes[pk])[1], lecture_liste.NATURE_SIMULATION)
 
-    #: Lot 69 (liste des calepinages) — requêtes AJOUTÉES par ligne jugée quand le matériel est RÉEL :
-    #: les produits et fiches du module et de l'onduleur sont lus UNE fois par page
-    #: (``services/produits_de_page.py``, mémo de la page de liste) : ce qui reste par ligne n'est plus le
-    #: catalogue (garanti à l'égalité par ``test_a9``) mais la conception de SON lead, lue telle que rangée.
-    _REQUETES_PAR_LIGNE_MATERIEL_REEL = 4
+    #: Lot 69 (liste des calepinages) — requêtes AJOUTÉES par ligne jugée quand le matériel est RÉEL.
+    #: Compte par lecture du chemin ``_simulation_a_jour`` -> ``electrique._entrees_de_simulation`` ->
+    #: ``resoudre_materiel`` pour une ligne dont l'entrée DÉSIGNE module et onduleur (``_semer_reelles``) :
+    #: ``equipements.designation_retenue`` n'interroge rien sans marqueur ``onduleur_repris`` ; l'identifiant
+    #: étant désigné, ``materiel_retenu`` / ``materiel_de_la_conception`` / ``_produit_actif`` (la conception
+    #: du lead) ne sont jamais atteints ; ``get_produit_scoped`` et ``specs_for_produit`` passent par
+    #: ``produits_de_page`` (mémo de page : 0 requête dès le 2e appel, pour les deux rôles) ;
+    #: ``famille_de_l_onduleur`` et ``libelle_marque_nom`` lisent un produit déjà lu ;
+    #: ``produits_sans_fiche`` et ``_fiches_modules_du_document`` ne lisent que le document ;
+    #: ``parametres_de_societe`` est mémorisé par page. Reste 0 requête par ligne ajoutée ; 1 de marge
+    #: (un compte exact casserait au moindre ajout légitime). Le mutant « sans mémo » en ajoute 4 par
+    #: ligne (produit et fiche, module et onduleur) : ``test_a9`` le prouve.
+    _REQUETES_PAR_LIGNE_MATERIEL_REEL = 1
 
     def _produits_reels(self, company, etiquette):
         """Un module et un onduleur RÉELS (produit + fiche technique) de ``company`` : ``{rôle: pk}``."""
@@ -815,7 +823,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         catalogue_8, catalogue_16 = self._requetes_du_catalogue(capture_8), self._requetes_du_catalogue(capture_16)
         self.assertGreater(catalogue_8, 0, 'le jugement doit lire le catalogue réel')
         self.assertEqual(catalogue_16, catalogue_8)
-        self.assertLessEqual(catalogue_16, 8)  # module + onduleur : produit, fiche, activité (conception)
+        self.assertLessEqual(catalogue_16, 8)  # module + onduleur : produit et fiche (2 requêtes chacun au plus)
         with mock.patch('apps.calepinage.selectors.lu_pour_la_page', side_effect=lambda cle, lire: lire()):
             _lignes, capture_sans = _lire_liste(self)  # mutant : lu à chaque ligne
         self.assertGreater(self._requetes_du_catalogue(capture_sans), catalogue_16)
@@ -866,7 +874,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertGreater(self._requetes_du_catalogue(premiere), 0)
         self.assertEqual(self._requetes_du_catalogue(seconde), self._requetes_du_catalogue(premiere))
 
-    # ── Témoins par clé de ``cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
+    # ── Témoins par clé de ``_cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
     def _semer_frais_sous_marqueur(self):
         """Les lignes « frais » de la file, l'entrée portant un ``onduleur_produit`` (SANS marqueur
         ``onduleur_repris``), leur empreinte rangée recalculée sous le seam « matériel selon marqueur » :
@@ -929,7 +937,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
 
     def test_a6_temoin_onduleur_repris_la_liste_juge_comme_la_lecture_entiere(self):
         """Lot 73 (E2) — l'onduleur REPRIS d'une variante (``onduleur_repris``) change le matériel jugé :
-        retirer cette clé de ``cles_lues_par_le_jugement`` rendrait la carte « à jour » ici, « périmée »
+        retirer cette clé de ``_cles_lues_par_le_jugement`` rendrait la carte « à jour » ici, « périmée »
         à la lecture entière."""
         from apps.calepinage.services.electrique import CLE_ENTREE
         from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS
@@ -945,7 +953,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self._temoin_cle_du_jugement(lambda resultat: {CLE_SAISIE: {'cos_phi': 0.95}})
 
     def test_a8_la_liste_des_cles_lues_est_exactement_celles_des_trois_lecteurs(self):
-        """Lot 73 (E2) — ``cles_lues_par_le_jugement`` = les trois clés lues par ``electrique.entree_stockee``,
+        """Lot 73 (E2) — ``_cles_lues_par_le_jugement`` = les trois clés lues par ``electrique.entree_stockee``,
         ``variantes.onduleur_repris_valide`` et ``raccordement.saisie_du_calepinage`` ; par comportement, un
         ``resultat`` réduit à ces trois clés donne le même jugement que l'entier (à jour, onduleur repris,
         raccordement saisi)."""
@@ -956,7 +964,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         from apps.calepinage.services.raccordement import CLE_SAISIE
         from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS
 
-        cles = lecture_liste.cles_lues_par_le_jugement()
+        cles = lecture_liste._cles_lues_par_le_jugement()
         self.assertEqual(sorted(cles), sorted(('entree_electrique', 'onduleur_repris', 'raccordement_saisie')))
         self.assertEqual(sorted(cles), sorted((CLE_ENTREE, CLE_ONDULEUR_REPRIS, CLE_SAISIE)))
         frais, seam = self._semer_frais_sous_marqueur()
