@@ -357,7 +357,7 @@ def onduleur_du_devis(calepinage):
     pris = ({o.get('onduleur_produit') for o in reponse['options']}
             if reponse.get('source') == 'composition' else set())
     pris = pris.pop() if len(pris) == 1 and None not in pris else None
-    calepinage.__dict__['_onduleur_du_devis'] = (cle, pris)
+    calepinage.__dict__['_onduleur_du_devis'] = (cle, pris, reponse.get('source'))
     return pris
 
 
@@ -413,7 +413,8 @@ def onduleur_retenu_a_ranger(calepinage, conception, materiel, *substitutions):
               'provenance': ((materiel or {}).get('provenances') or {}).get('onduleur')}
     cle, garde = _cle_de_l_onduleur_du_devis(calepinage), calepinage.__dict__.get('_onduleur_du_devis')
     if garde is not None and garde[0] == cle:
-        range_.update(devis=garde[1], entrees=_empreinte_des_entrees_onduleur(calepinage))
+        range_.update(devis=garde[1], entrees=_empreinte_des_entrees_onduleur(calepinage, cle),
+                      brouillon=len(garde) > 2 and garde[2] == 'brouillon_existant')
         if garde[1] is not None and garde[1] == produit:
             range_['provenance'] = PROVENANCE_DEVIS
     return {CLE_ONDULEUR_RETENU: range_}
@@ -438,14 +439,37 @@ def _onduleur_range_pour_la_liste(calepinage, cle):
         return None
     en_tete = ((getattr(calepinage, 'resultat', None) or {}).get(CLE_SIMULATION) or {})
     range_ = en_tete.get(CLE_ONDULEUR_RETENU) if isinstance(en_tete, dict) else None
-    if not isinstance(range_, dict) or range_.get('entrees') != _empreinte_des_entrees_onduleur(calepinage, cle):
-        return None
+    if not isinstance(range_, dict) or range_.get('entrees') != _empreinte_des_entrees_onduleur(calepinage, cle) \
+            or range_.get('brouillon', True) or _brouillon_de_la_page(calepinage):
+        return None  # un brouillon réutilisable rangé ou apparu : la composition le tranche (propriété comprise)
     devis = range_.get('devis')
     if devis is not None and selectors.lu_pour_la_page(
             ('onduleur_actif', calepinage.company_id, devis),
             lambda: _produit_actif(calepinage.company, devis, 'onduleur')) is None:
         return None
     return (devis,)
+
+
+def _brouillon_de_la_page(calepinage):
+    """Vrai quand un brouillon ACTIF du lead porte l'empreinte de cette pose : la question de
+    ``devis._brouillon_reutilisable`` (sa propriété exceptée : la composition la tranche), posée pour TOUS les
+    leads de la page en UNE requête (``ventes.selectors_calepinage.brouillons_des_leads``)."""
+    from apps.ventes.selectors_calepinage import brouillons_des_leads
+    from apps.ventes.services import layout_hash
+
+    from .. import selectors
+
+    lead_id, company = getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None)
+    if not lead_id or company is None:
+        return False
+    leads = sorted({str(lead_id)} | {str(ligne.lead_id) for ligne in selectors.lignes_rangees_de_la_page(company)
+                                     if getattr(ligne, 'lead_id', None)})
+    lus = selectors.lu_pour_la_page(('brouillons_des_leads', calepinage.company_id),
+                                    lambda: {'leads': leads, 'paires': brouillons_des_leads(company, leads)})
+    if str(lead_id) not in lus['leads']:  # ligne hors de la page rangée : sa seule question
+        lus = {'paires': brouillons_des_leads(company, [str(lead_id)])}
+    empreinte = getattr(calepinage, 'layout_hash', None) or layout_hash(getattr(calepinage, 'roof_layout', None))
+    return (str(lead_id), empreinte) in lus['paires']
 
 
 def _onduleur_non_repris_servi(calepinage, stockee, reponse=False):

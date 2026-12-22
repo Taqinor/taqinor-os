@@ -1206,6 +1206,20 @@ def devis_brouillon_pour_layout(company, lead_id, empreinte):
             .first())
 
 
+def brouillons_des_leads(company, lead_ids):
+    """Liste des calepinages — les paires ``(lead, empreinte)`` (lead en texte) où
+    :func:`devis_brouillon_pour_layout` trouverait un brouillon, pour TOUS ``lead_ids`` en UNE
+    requête (mêmes filtres : société, actif, brouillon, empreinte renseignée)."""
+    from .models import Devis
+
+    ids = [pk for pk in lead_ids if pk]
+    if company is None or not ids:
+        return set()
+    return {(str(lead), empreinte) for lead, empreinte in Devis.objects.filter(
+        company=company, lead_id__in=ids, is_active=True, statut=Devis.Statut.BROUILLON,
+        layout_hash__gt='').values_list('lead_id', 'layout_hash').distinct()}
+
+
 # ── AOF164 — comparaison A/B du calepinage d'un devis (LECTURE SEULE) ───────
 #
 # C'est le SEUL endroit qui confronte le compte d'un devis EXISTANT au compte
