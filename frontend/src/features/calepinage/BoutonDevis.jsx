@@ -518,9 +518,11 @@ function BoutonDevisCalepinageRendu({
       : totalRail > 0 ? `${libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre}${SUFFIXE_TOUTES_ETAPES}` : null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
-  const [apercuResync, setApercuResync] = useState(null)
-  const [avisApercu, setAvisApercu] = useState(null) // revue du 26/11 — pourquoi l'aperçu a été relu
-  const [apercuFerme, setApercuFerme] = useState(false) // la carte fermée par une retouche de la scène
+  // ACAL2146 — retenus hors de l'écran comme les autres issues (ACAL1946) : l'enregistrement préalable relit le contexte et
+  // le portail de l'étape Documents se remonte pendant la requête ; un état local perdait la carte « Créer la version 2 ».
+  const [apercuResync, setApercuResync] = useIssueRetenue(calepinageId, 'apercuResync', utilisateurId)
+  const [avisApercu, setAvisApercu] = useIssueRetenue(calepinageId, 'avisApercu', utilisateurId) // revue du 26/11 — pourquoi l'aperçu a été relu
+  const [apercuFerme, setApercuFerme] = useIssueRetenue(calepinageId, 'apercuFerme', utilisateurId) // la carte fermée par une retouche de la scène
   const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime` (ou `version_a_confirmer` : sa phrase)
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
@@ -528,15 +530,34 @@ function BoutonDevisCalepinageRendu({
   const passeOutreCouple = useRef(false) // ACAL2145 (B3) — le couple passé outre dans le geste de génération en cours
   // Revue du 26/11 — la carte se ferme dès que la scène est retouchée (`aDesRetouches`) : son aperçu ne
   // décrirait plus ce qui serait écrit ; « Resynchroniser le devis » le relit (enregistré d'abord).
+  // ACAL2146 — la fermeture passe par une référence : les poseurs retenus changent à chaque rendu, la minuterie non.
+  const fermerApercu = useRef(() => {})
+  useEffect(() => { fermerApercu.current = () => { setApercuResync(null); setApercuFerme(true) } })
+  // ACAL2146 (réserve du vérificateur) — la carte retenue survit au démontage, `aDesRetouches` ne voit que la scène NON
+  // enregistrée et la minuterie ne tourne qu'écran monté : quitter l'étape, retoucher, ENREGISTRER puis revenir
+  // réaffichait des totaux périmés. La carte est donc liée à la scène enregistrée (`layout_hash` de la fiche, que le
+  // serveur recalcule à chaque enregistrement, quel que soit l'écran qui enregistre) : un écran qui se monte avec une
+  // carte retenue pour une autre scène la ferme (« carte fermée », rien n'est écrit). Écran monté, l'empreinte suit
+  // (la relecture de la fiche après l'enregistrement du geste lui-même ne ferme pas la carte qu'il vient d'ouvrir).
+  const [apercuScene, setApercuScene] = useIssueRetenue(calepinageId, 'apercuScene', utilisateurId)
+  const sceneEnregistree = detail?.layout_hash ?? null
+  const sceneRetenue = useRef({ valeur: null, poser: () => {} })
+  useEffect(() => { sceneRetenue.current = { valeur: apercuScene, poser: setApercuScene } })
+  const sceneControlee = useRef(false) // CET écran a déjà comparé la carte retenue à la scène enregistrée
+  useEffect(() => {
+    if (!apercuResync) { sceneControlee.current = false; return }
+    if (sceneEnregistree == null) return
+    const { valeur, poser } = sceneRetenue.current
+    if (!sceneControlee.current && valeur != null && valeur !== sceneEnregistree) fermerApercu.current()
+    else if (valeur !== sceneEnregistree) poser(sceneEnregistree)
+    sceneControlee.current = true
+  }, [apercuResync, sceneEnregistree])
   useEffect(() => {
     if (!apercuResync || typeof aDesRetouches !== 'function') return undefined
     const minuterie = setInterval(() => {
       let retouchee = false
       try { retouchee = !!aDesRetouches() } catch { retouchee = false }
-      if (retouchee) {
-        setApercuResync(null)
-        setApercuFerme(true)
-      }
+      if (retouchee) fermerApercu.current()
     }, DELAI_SURVEILLANCE_RETOUCHES_MS)
     return () => clearInterval(minuterie)
   }, [apercuResync, aDesRetouches])
@@ -886,6 +907,7 @@ function BoutonDevisCalepinageRendu({
   // devis. « Rien à changer » se dit et s'arrête là. Revue du 26/11 — `avis` : pourquoi l'aperçu est relu.
   const lireApercu = async (avis = null) => {
     setApercuResync(null)
+    setApercuScene(null) // la scène de l'aperçu à venir est lue par l'écran monté à son arrivée
     setAvisApercu(avis)
     setApercuFerme(false)
     if (!(await enregistrerDabord({ sansDevis: true }))) return

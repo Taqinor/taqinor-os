@@ -2,17 +2,18 @@
    Le script du constructeur ne tourne pas sous vitest : le noeud qu'il écrit (`#rp9-pan-module-erreur`, marqué
    `data-ton="a-regler"` par zones.ts::direRefusModule) est posé à la main, comme il l'écrit ; la bande est jugée sur
    ce qu'elle LIT et CLIQUE. */
-import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, act, fireEvent, within } from '@testing-library/react'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { render, screen, cleanup, act, fireEvent, within, waitFor } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, RESERVE_PASTILLE_CHAINE_PX, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
   PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, hauteurSuffisante, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
-  PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX } from './cadrageZoneLibre'
-import { PART_VOLUME_ATELIER } from '@roofpro/cadrageToit'
+  PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX, cadrerDansZoneLibre } from './cadrageZoneLibre'
+import { PART_VOLUME_ATELIER, apiCamera } from '@roofpro/cadrageToit'
 import { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
 
 const relances = []
@@ -1095,6 +1096,53 @@ describe('Lot 69 — la marge basse garde la place de la barre de connexion', ()
   })
 })
 
+/* Rejeu 52 (390 × 664, « Montrer au client » puis retour) — « Invalid LngLat object: (NaN, NaN) ». La vue client laisse la
+   caméra inclinée : le cadrage passe par le VOLUME (cadrageToit.ts::cadrerVolume). Il est re-posé au `idle` suivant ; avec les
+   marges FIGÉES de l'appel, mesurées sur une carte plus haute, chacune bornée à 60 % de la carte devenue courte, la zone libre
+   devenait négative : zoom NaN, puis la carte rejetait le centre. La re-pose mesure les pièces à son instant. */
+describe('Rejeu 52 — la re-pose du cadrage ne donne jamais une coordonnée non finie à la carte', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const poser = ([carte, haut, bas]) => {
+    boite(document.getElementById('rp9-map'), carte)
+    boite(document.querySelector('[data-testid="cal-barre-projet"]'), haut)
+    boite(document.querySelector('[data-testid="cal-barre-outils-carte"]'), bas)
+  }
+  it('carte raccourcie entre l’appel et le `idle` : centre et zoom restent finis, le toit reste cadré', () => {
+    document.body.innerHTML = `<div class="cal-coque"><div data-testid="cal-barre-projet"></div>
+      <div id="rp9-map"></div><div data-testid="cal-barre-outils-carte"></div></div>`
+    poser([[0, 0, 390, 600], [0, 0, 390, 250], [0, 320, 390, 600]])
+    const auIdle = []
+    const cam = { c: [-7.6, 33.5], z: 18 }
+    const ppd = () => (512 * 2 ** cam.z) / 360
+    const taille = () => { const r = document.getElementById('rp9-map').getBoundingClientRect(); return { clientWidth: r.width, clientHeight: r.height } }
+    const carte = {
+      resize() {}, easeTo() {}, isMoving: () => false, on() {}, off() {}, getPitch: () => 45, getZoom: () => cam.z,
+      once: (type, fn) => { if (type === 'idle') auIdle.push(fn) },
+      getContainer: taille,
+      project: ([lng, lat]) => ({ x: taille().clientWidth / 2 + (lng - cam.c[0]) * ppd(), y: taille().clientHeight / 2 - (lat - cam.c[1]) * ppd() }),
+      unproject: ([x, y]) => {
+        const ll = { lng: cam.c[0] + (x - taille().clientWidth / 2) / ppd(), lat: cam.c[1] - (y - taille().clientHeight / 2) / ppd() }
+        if (!Number.isFinite(ll.lng) || !Number.isFinite(ll.lat)) throw new Error(`Invalid LngLat object: (${ll.lng}, ${ll.lat})`) // comme MapLibre
+        return ll
+      },
+      jumpTo: ({ center, zoom }) => {
+        if (center && !(Number.isFinite(center[0]) && Number.isFinite(center[1]))) throw new Error(`Invalid LngLat object: (${center[0]}, ${center[1]})`)
+        if (center) cam.c = center
+        if (zoom !== undefined) cam.z = zoom // MapLibre garde un zoom NaN : la projection suivante devient NaN
+      },
+    }
+    const anneau = [[-7.6001, 33.4999], [-7.5999, 33.4999], [-7.5999, 33.5001], [-7.6001, 33.5001]]
+    const builder = apiCamera(carte, { anneaux: () => [anneau], azimut: () => 0, trace: () => false, volume: () => anneau.map(([x, y]) => [x, y, 6]) }, true)
+    expect(cadrerDansZoneLibre(builder)).toBe(true)
+    poser([[0, 0, 390, 400], [0, 0, 390, 150], [0, 260, 390, 400]]) // la carte raccourcit, les pièces aussi
+    expect(() => auIdle.forEach((fn) => fn())).not.toThrow()
+    expect(Number.isFinite(cam.z) && Number.isFinite(cam.c[0]) && Number.isFinite(cam.c[1])).toBe(true)
+    const y = anneau.map((p) => carte.project(p).y)
+    expect(Math.min(...y)).toBeGreaterThanOrEqual(150) // sous la barre du projet mesurée au `idle`
+    expect(Math.max(...y)).toBeLessThanOrEqual(260) // au-dessus de la barre d'outils
+  })
+})
+
 describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en hauteur (lot 69, constat 6a)', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -1111,5 +1159,145 @@ describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en
     render(<BandeauAlertes><p>Phrase courte.</p></BandeauAlertes>)
     await act(async () => {})
     expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
+  })
+})
+
+/* Lot 69 (toit-vide) — un calepinage RÉELLEMENT neuf (rien à poser ni dans le document servi, ni dans l'outil) n'ouvre pas les
+   étapes après le Toit (rail, bouton du pied, adresse) et le refus dit quoi faire et où. Dans le doute la garde laisse passer :
+   un dossier servi avec un dessin (pans, relevé, modèle, champ au sol) n'est jamais retenu ni renvoyé au Toit, même au rendu
+   qui suit l'hydratation. Le script du constructeur ne tourne pas : son `serializeLayout()` et son bouton `#rp9-add-area`
+   sont posés à la main comme il les écrit ; le document servi est `contexte.geometrie.roof_layout` (design-context). */
+describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surface de pose', () => {
+  const ENREGISTREMENT = { libelle: 'Enregistrer le calepinage', modifiee: false, onEnregistrer: () => {} }
+  const PAN = { id: 'area-1', vertices: [[0, 0], [10, 0], [10, 6], [0, 6]] }
+  const PAN_VIDE = { id: 'area-1', vertices: [] }
+  const SOL = { id: 'surface-1', type: 'sol', polygon: [[0, 0], [20, 0], [20, 8]] }
+  // Aucune lecture serveur ne revient pendant ces tests (la coque d'un calepinage lit son parcours, son détail…).
+  beforeEach(() => {
+    window.localStorage.clear() // l'étape mémorisée d'un test (ACAL1731) ne rouvre pas le suivant
+    window.sessionStorage.clear()
+    for (const espace of [calepinageApi.calepinages, calepinageApi.parametres]) {
+      for (const [nom, f] of Object.entries(espace)) {
+        if (typeof f === 'function') vi.spyOn(espace, nom).mockImplementation(() => new Promise(() => {}))
+      }
+    }
+  })
+  afterEach(() => { document.getElementById('rp9-add-area')?.remove(); vi.restoreAllMocks() })
+
+  const boutonPan = (actif) => {
+    let bouton = document.getElementById('rp9-add-area')
+    if (!bouton) { bouton = document.createElement('button'); bouton.id = 'rp9-add-area'; document.body.appendChild(bouton) }
+    bouton.disabled = !actif
+  }
+  // Chaque adresse rendue et chaque apparition du refus, même à un rendu intermédiaire.
+  const adresses = []
+  const refusVus = []
+  function Adresse() { adresses.push(useLocation().search); return null }
+  const observer = () => {
+    const obs = new MutationObserver((lots) => {
+      for (const lot of lots) {
+        for (const n of lot.addedNodes) {
+          if (n.nodeType === 1 && (n.matches('[data-testid="cal-refus-sans-toit"]') || n.querySelector('[data-testid="cal-refus-sans-toit"]'))) refusVus.push(1)
+        }
+      }
+    })
+    obs.observe(document.body, { childList: true, subtree: true })
+    return obs
+  }
+  const monter = (recherche, { servi = {}, outil = { zones: [PAN_VIDE] }, hydratee = true, calepinageId = 1, ecran = null } = {}) => {
+    adresses.length = 0
+    refusVus.length = 0
+    const api = { serializeLayout: () => (typeof outil === 'function' ? outil() : outil) }
+    const props = (h) => ({
+      calepinageId, titre: 'Pose', retour: { to: '/calepinage', libelle: 'Calepinages' },
+      enregistrement: { ...ENREGISTREMENT, hydratee: h },
+      ecranProps: ecran ?? { builderApi: api, contexte: { geometrie: { source: 'calepinage', roof_layout: servi } } },
+    })
+    const arbre = (h) => (
+      <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
+        <Adresse />
+        <CoqueAtelier {...props(h)} />
+      </MemoryRouter>)
+    const r = render(arbre(hydratee))
+    return { ...r, hydrater: () => r.rerender(arbre(true)) }
+  }
+
+  it('dossier existant ouvert sur Résultats : l’hydratation ne renvoie pas au Toit, aucun refus à aucun rendu', async () => {
+    const obs = observer()
+    boutonPan(false) // l'outil n'a pas encore fermé le pan hydraté
+    const { hydrater } = monter('?onglet=production', { servi: { zones: [PAN] }, outil: { zones: [PAN_VIDE] }, hydratee: false })
+    await act(async () => { boutonPan(true); hydrater(); await Promise.resolve() })
+    await act(async () => { await Promise.resolve() })
+    obs.disconnect()
+    expect(refusVus).toEqual([])
+    expect(adresses.every((a) => a === '?onglet=production')).toBe(true)
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'resultats')
+  })
+
+  it('pans servis (relevé, modèle), rien tracé dans cette session : passage libre', async () => {
+    const obs = observer()
+    boutonPan(false) // pan actif vide : `ferme` faux
+    monter('?onglet=fiches', { servi: { zones: [PAN, PAN_VIDE] }, outil: { zones: [PAN_VIDE] } })
+    await act(async () => { await Promise.resolve() })
+    fireEvent.click(screen.getByTestId('cal-etape-electrique'))
+    obs.disconnect()
+    expect(refusVus).toEqual([])
+    expect(adresses[0]).toBe('?onglet=fiches')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'electrique')
+  })
+
+  it('surfaces de pose seules (champ au sol, servi ou tracé dans la session) : passage libre', async () => {
+    for (const cas of [{ servi: { poseSurfaces: [SOL] }, outil: { poseSurfaces: [SOL] } }, { servi: {}, outil: { zones: [], poseSurfaces: [SOL] } }]) {
+      const obs = observer()
+      const { unmount } = monter('?onglet=fiches', cas)
+      await act(async () => { await Promise.resolve() })
+      obs.disconnect()
+      expect(refusVus).toEqual([])
+      expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+      unmount()
+    }
+  })
+
+  it('calepinage réellement neuf et vide : l’adresse de Panneaux revient au Toit avec la phrase', async () => {
+    monter('?onglet=fiches', { servi: null })
+    const refus = await screen.findByTestId('cal-refus-sans-toit')
+    expect(refus).toHaveTextContent('Tracez d’abord le toit ou la surface de pose')
+    expect(refus).toHaveTextContent('Créer le toit')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+    expect(adresses.at(-1)).not.toBe('?onglet=fiches') // un onglet de l'étape Toit
+  })
+
+  it('calepinage neuf : le rail refuse Panneaux, puis le toit tracé dans la session fait tomber le refus', async () => {
+    let doc = { zones: [PAN_VIDE] }
+    monter('?onglet=plan', { outil: () => doc })
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+    fireEvent.click(screen.getByTestId('cal-etape-panneaux'))
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+    doc = { zones: [PAN] }
+    await waitFor(() => expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull(), { timeout: 3000 })
+    fireEvent.click(screen.getByTestId('cal-etape-panneaux'))
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+  })
+
+  it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage, avant l’hydratation', async () => {
+    const VIDE = { geometrie: { source: 'none', roof_layout: null } }
+    const cas = [
+      { ecran: { contexte: VIDE } },
+      { ecran: { builderApi: {}, contexte: VIDE } },
+      { ecran: { builderApi: { serializeLayout: () => ({}) }, contexte: null } },
+      { calepinageId: null },
+      { hydratee: false },
+    ]
+    for (const options of cas) {
+      const obs = observer()
+      const { unmount } = monter('?onglet=fiches', { servi: null, ...options })
+      await act(async () => { await Promise.resolve() })
+      obs.disconnect()
+      expect(refusVus).toEqual([])
+      expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+      unmount()
+    }
   })
 })

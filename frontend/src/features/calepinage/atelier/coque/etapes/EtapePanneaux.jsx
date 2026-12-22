@@ -12,7 +12,7 @@ import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
-import { BESOIN_MAX, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import { BESOIN_MAX, chiffreMaxEnAttente, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
@@ -440,7 +440,12 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, partMax?.texte]
     .filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
-  const motifMaxSansChiffre = ligneMax ? null
+  // Tant qu'une source peut encore répondre (`resultat/`, ou le calcul de l'outil de pose), la carte dit « calcul en cours » :
+  // la phrase de repli ne s'affiche que lorsque toutes ont répondu sans chiffre.
+  // L'attente est bornée (`DELAI_ATTENTE_CHIFFRE_MS`) : un outil qui ne publie aucune capacité ne laisse pas « calcul en cours » à vie.
+  const maxEnCalcul = useAttenteBornee(!ligneMax && chiffreMaxEnAttente({
+    besoin, figures, resultatEnAttente: servi.resultatEnAttente, panFerme: etat.panFerme }))
+  const motifMaxSansChiffre = ligneMax || maxEnCalcul ? null
     : !besoin ? 'Le constructeur du toit ne donne pas encore ce chiffre.'
       : (besoin.tiennent === 0 || (max && !(figures.panneaux > 0)))
         // ACAL1504 — la cause SERVIE par l'outil de pose (note du besoin, `causeDuToitVide`) est dite avec ou sans cible de
@@ -550,6 +555,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         disabled={lectureSeule || !besoin} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
+        {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
       {ligneMax && <PartOmise part={partMax} cote={partCommune ? 'commune' : 'max'} commune={partCommune} />}

@@ -35,6 +35,7 @@ import {
   redimensionnerRectangle,
 } from './snap';
 import { memoriserSensDuPan } from './orientationDocument'; // lot 21
+import { panDejaRange } from './epingleSite'; // lot 69 — un pan démesuré déjà rangé est gardé
 import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
 // CHAQUE pan. `moduleSelect.ts` est PUR (aucun DOM) : c'est ici, dans le panneau du pan, que
@@ -704,14 +705,18 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // est réellement posé (le module par défaut tant que rien n'est choisi, « plusieurs
     // modèles » dès que les pans divergent).
     syncModulePicker(stats.modules);
-    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose))); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
+    if (statsEl) statsEl.insertAdjacentHTML('beforeend', htmlTableSite(computeSiteStats(stats, ctx.surfacesPose, undefined, gardesDuSite()))); // CALX126 — totaux du site : pans de toit ET surfaces de pose, une ligne par surface, un total par bâtiment
   }
+
+  /** Les pans démesurés déjà rangés tel quel (pan actif : ses sommets vivants) — conservés, jamais « refusés ». */
+  const gardesDuSite = (): Set<string> => new Set(ctx.areas.filter((a) => panDejaRange(ctx.documentRelu, a.id === ctx.activeAreaId ? { id: a.id, vertices: ctx.vertices } : a)).map((a) => a.id));
 
   /** Rend le tableau CAL84 : une ligne par pan, colonnes toutes calculées. */
   function renderStatsTable(el: HTMLElement, pans: PanStat[], multiBuilding: boolean): void {
     const fmtPct = (r: number | null) => (r == null ? '—' : `${Math.round(r * 100)} %`);
     const fmtDeg = (v: number | null) => (v == null ? '—' : `${Math.round(v)}°`);
     const groupes = [...new Set(pans.map((p) => p.buildingId))];
+    const gardes = gardesDuSite();
     const rows = pans
       .map(
         (p) => `<tr data-pan-stat="${esc(p.id)}">
@@ -721,7 +726,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           <td class="px-1 py-1 text-right">${p.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.azimuthDeg)}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.pitchDeg)}</td>
-          <td class="px-1 py-1 text-right">${celluleSurfaceDuPan(p.areaM2)}</td>
+          <td class="px-1 py-1 text-right">${celluleSurfaceDuPan(p.areaM2, gardes.has(p.id))}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtPct(p.occupancyRate)}</td>
         </tr>`,
       )
@@ -1378,6 +1383,12 @@ export const EXCLUSION_NATURES: readonly { id: ExclusionNature; label: string; n
   { id: 'RESERVEE', label: 'Réservée', note: 'retirée du posable, chiffrée à part' },
   { id: 'PREFEREE', label: 'Préférée', note: 'ne change jamais le compte' },
 ];
+
+/** ACAL2152 — le titre d'une zone à l'écran : son repère puis sa nature en minuscules (« Bande technique — interdite »). */
+export function titreZone(z: { label?: string; nature: ExclusionNature }): string {
+  const nature = (EXCLUSION_NATURES.find((n) => n.id === z.nature)?.label ?? z.nature).toLowerCase();
+  return z.label ? `${z.label} — ${nature}` : nature;
+}
 
 /** Code couleur DISTINCT de celui des obstacles (`#ff6b6b`) : une zone n'est pas un
  *  obstacle physique, on ne doit pas les confondre à l'œil. */

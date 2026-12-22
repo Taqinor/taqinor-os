@@ -1290,9 +1290,9 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     if (!calageEtatEl) return;
     calageEtatEl.textContent =
       pairesCalage.length === 0
-        ? 'Cliquez le PREMIER point repérable du plan, puis le même point sur la carte.'
+        ? 'Cliquez le premier point repérable du plan, puis le même point sur la carte.'
         : pairesCalage.length === 1
-          ? 'Premier point posé. Cliquez maintenant le SECOND point, sur le plan puis sur la carte.'
+          ? 'Premier point posé. Cliquez maintenant le second point, sur le plan puis sur la carte.'
           : 'Deux points posés. Saisissez la distance réelle qui les sépare, et d’où elle vient.';
   }
 
@@ -1304,7 +1304,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     const fond = fondCourant();
     if (!fond || fond.kind !== 'plan') {
       const motif =
-        'Le calage à deux points ne concerne que les PLANS importés — une photo de site est déjà calée à quatre coins.';
+        'Le calage à deux points ne concerne que les plans importés — une photo de site est déjà calée à quatre coins.';
       setStatus(motif);
       return false;
     }

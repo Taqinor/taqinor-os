@@ -932,7 +932,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     if (phrase) expect(ligne).toHaveTextContent(phrase)
     else expect(ligne.textContent).not.toMatch(/numéroté/)
     const texteAvis = within(ligne).queryByTestId('cal-docs-avis-dxf')
-    if (avis) expect(texteAvis).toHaveTextContent('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    if (avis) expect(texteAvis).toHaveTextContent('Affectez les chaînes à l’étape Électrique pour que le plan les porte.')
     else expect(texteAvis).toBeNull()
   })
 
@@ -1527,7 +1527,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       servir() // le contrat sert `dxf_porte_les_chaines: false`
       monter()
       const avis = await screen.findByTestId('cal-docs-avis-dxf')
-      expect(avis).toHaveTextContent('Enregistrez le calepinage pour que le plan porte les chaînes.')
+      expect(avis).toHaveTextContent('Affectez les chaînes à l’étape Électrique pour que le plan les porte.')
       const c = getComputedStyle(avis)
       expect([c.whiteSpace, c.overflow, c.textOverflow]).toEqual(['normal', 'visible', 'clip'])
     } finally {
@@ -1907,6 +1907,17 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(enRecalcul.mention).toBe('Provisoire — conception en recalcul')
     const avecChaine = cartesGuide([], sorties, { chainesDansLeDxf: true }).find((c) => c.cle === 'dxf')
     expect(avecChaine.avis).toBeUndefined()
+  })
+
+  it('ACAL2154 — enregistré sans chaîne affectée : l’avis dit d’affecter les chaînes ; non enregistré : d’enregistrer', () => {
+    const avis = (cause, enRecalcul = false) => cartesGuide([], sorties, { chainesDansLeDxf: false, causeSansChaine: cause, enRecalcul })
+      .find((c) => c.cle === 'dxf').avis
+    expect(avis('sans_affectation')).toBe('Affectez les chaînes à l’étape Électrique pour que le plan les porte.')
+    expect(avis('non_enregistre')).toBe('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    expect(avis(null)).toBe('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    expect(avis('sans_affectation', true)).toMatch(/se recalcule/)
+    expect(avis('en_recalcul')).toMatch(/se recalcule/)
+    expect(avis('planche_refusee')).toBe('Le plan ne peut pas être produit : la raison est donnée plus bas.')
   })
 
   it('ACAL1726 — la carte du plan de pose ne promet « chaînes en couleur » que si un câblage existe', () => {

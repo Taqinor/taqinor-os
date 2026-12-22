@@ -47,6 +47,37 @@ describe('creerEtatVide — la carte d\'aide lit le pointeur (ACAL1808)', () => 
   });
 });
 
+describe('creerEtatVide — un champ au sol posé sans pan de toit fait disparaître « Localisez le toit »', () => {
+  it('sans surface de pose la consigne reste ; avec une surface au sol elle disparaît, et revient si elle est retirée', () => {
+    const doc = monter(false);
+    let surfaces = 0;
+    const ev = creerEtatVide(doc.getElementById('carte'), () => surfaces > 0);
+    ev.maj(0, false);
+    const el = () => doc.getElementById('rp9-etat-vide')!;
+    expect(el().hidden).toBe(false);
+    expect(el().textContent).toBe(ETAPE_LOCALISER);
+    surfaces = 1; // un champ au sol de 420 modules, aucun pan de toit
+    ev.maj(0, false);
+    expect(el().hidden).toBe(true);
+    surfaces = 0;
+    ev.maj(0, false);
+    expect(el().hidden).toBe(false);
+  });
+});
+
+describe('creerEtatVide — un pan de toit tracé sur un projet qui porte un champ au sol garde l’aide des coins', () => {
+  it('champ au sol + 2 sommets posés : « Un clic par coin » reste affichée ; contour fermé : elle disparaît', () => {
+    const doc = monter(false);
+    const ev = creerEtatVide(doc.getElementById('carte'), () => true);
+    ev.maj(2, false);
+    const el = () => doc.getElementById('rp9-etat-vide')!;
+    expect(el().hidden).toBe(false);
+    expect(el().textContent).toBe(ETAPE_COINS);
+    ev.maj(4, true);
+    expect(el().hidden).toBe(true);
+  });
+});
+
 describe('ACAL2081 — « Plat » répond sur un pan fermé', () => {
   // Les VRAIES tuiles de la coque : `mettreAPlat` est `setRoofType('flat')` de roof-tool-pro11.ts (le geste « type de toit »).
   function monterPanFerme(obstacles: number, accepte: boolean) {

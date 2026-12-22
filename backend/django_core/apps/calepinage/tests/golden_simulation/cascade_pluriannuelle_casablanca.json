@@ -693,7 +693,7 @@
      "nom": "incertitude_fiche",
      "sigma_relatif": 0.02,
      "source": "texte",
-     "reference": "Incertitude de la fiche du module (puissance STC) — IEA PVPS Task 13 — Uncertainties in PV System Yield Predictions and Assessments, rapport IEA-PVPS T13-12:2018 (ISBN 978-3-906042-51-0), tableau 15 « Uncertainties of individual modelling steps used in the exemplary yield simulation » (STC power 2.0 % ; valeurs de la simulation EXEMPLAIRE du rapport (parc de 26 systèmes en Allemagne et en Espagne) : un ordre de grandeur publié, pas une mesure du site) — https://iea-pvps.org/wp-content/uploads/2020/01/Uncertainties_in_PV_System_Yield_Predictions_and_Assessments_by_Task_13.pdf",
+     "reference": "Incertitude de la fiche du module (puissance STC) — IEA PVPS Task 13 — Uncertainties in PV System Yield Predictions and Assessments, rapport IEA-PVPS T13-12:2018 (ISBN 978-3-906042-51-0), tableau 15 « Uncertainties of individual modelling steps used in the exemplary yield simulation » (STC power 2.0 % ; valeurs de la simulation exemplaire du rapport (parc de 26 systèmes en Allemagne et en Espagne) : un ordre de grandeur publié, pas une mesure du site) — https://iea-pvps.org/wp-content/uploads/2020/01/Uncertainties_in_PV_System_Yield_Predictions_and_Assessments_by_Task_13.pdf",
      "annees": null,
      "origine": "publiee"
     }

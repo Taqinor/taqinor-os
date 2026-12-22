@@ -307,7 +307,7 @@
           ],
           "libelles": {
             "quart_pvsyst": "Un quart de la différence entre les deux bornes (règle proposée par PVsyst)",
-            "borne_basse": "La borne BASSE de la tolérance, retenue telle quelle (pire cas publié par le constructeur)",
+            "borne_basse": "La borne basse de la tolérance, retenue telle quelle (pire cas publié par le constructeur)",
             "moyenne": "La moyenne des deux bornes de la tolérance",
             "aucune": "Aucune perte de qualité module n'est appliquée (décision de la société)"
           }
@@ -1116,7 +1116,7 @@
           ],
           "libelles": {
             "quart_pvsyst": "Un quart de la différence entre les deux bornes (règle proposée par PVsyst)",
-            "borne_basse": "La borne BASSE de la tolérance, retenue telle quelle (pire cas publié par le constructeur)",
+            "borne_basse": "La borne basse de la tolérance, retenue telle quelle (pire cas publié par le constructeur)",
             "moyenne": "La moyenne des deux bornes de la tolérance",
             "aucune": "Aucune perte de qualité module n'est appliquée (décision de la société)"
           }

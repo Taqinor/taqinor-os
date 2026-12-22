@@ -19,6 +19,7 @@
    serveur de « rien ».
    ========================================================================== */
 import { construireCle, hacherLayout } from './brouillon.js'
+import { messageRefus } from './commun/refusServeur.js'
 
 const AUCUN_DOCUMENT = 'aucun-document'
 
@@ -100,11 +101,11 @@ export function baseServeur(hashBase) {
    part tout de suite, comme avant. */
 function creerFileEnvoi() {
   let precedent = null
-  return (appel) => {
+  return (appel, surEchec) => {
     const lancer = () => {
       try { return Promise.resolve(appel()) } catch (err) { return Promise.reject(err) }
     }
-    const fini = (precedent ? precedent.then(lancer) : lancer()).catch(() => {})
+    const fini = (precedent ? precedent.then(lancer) : lancer()).catch((err) => { try { surEchec?.(err) } catch (erreurEcran) { console.warn("brouillon : le refus n'a pas pu être affiché", erreurEcran) } })
     precedent = fini
     fini.then(() => { if (precedent === fini) precedent = null })
   }
@@ -156,7 +157,7 @@ export function brouillonEcritParCePoste(base, ids, horodatage) {
  * `base` remontent telles quelles — `brouillon.js` en a besoin pour sonder),
  * plus un envoi serveur pour les seules clés de brouillon de CE calepinage.
  */
-export function creerStockageMiroir({ base, calepinageId, envoyer, effacer }) {
+export function creerStockageMiroir({ base, calepinageId, envoyer, effacer, signaler }) {
   if (!base) return null // sans localStorage, brouillon.js n'écrit rien (CALX68)
   const local = base
   const silencieux = creerFileEnvoi()
@@ -166,6 +167,28 @@ export function creerStockageMiroir({ base, calepinageId, envoyer, effacer }) {
   // ACAL1248 — compte les effacements par clé : un PUT encore EN ATTENTE dans la file quand sa clé est effacée
   // (enregistrement réussi) ne part plus — il serait suivi du DELETE, mais le serveur l'aurait gardé entre les deux.
   const effacements = new Map()
+  /* Le serveur REFUSE un brouillon (400, ex. un pan de plus de 10 hectares : mêmes bornes qu'un enregistrement) : la copie
+     locale est intacte, mais la copie serveur n'avance plus. Dit EN CLAIR par `signaler(phrase)` (la phrase du serveur,
+     qui nomme le pan) ; `signaler(null)` dès qu'un envoi repasse. Une panne réseau ou un 5xx n'est pas un refus : rien. */
+  let refusDit = ''
+  let reussiVu = false
+  const dire = (phrase) => {
+    if (phrase === refusDit) return
+    refusDit = phrase
+    if (typeof signaler === 'function') signaler(phrase || null)
+  }
+  /* Le PREMIER envoi réussi d'un miroir lève le refus sans condition : un miroir neuf (autre dossier, empreinte changée)
+     ne sait pas qu'un miroir précédent a dit un refus, que l'écran garde affiché. */
+  const reussi = () => {
+    if (!reussiVu && !refusDit && typeof signaler === 'function') signaler(null)
+    reussiVu = true
+    dire('')
+  }
+  const sinonRefus = (err) => {
+    if (err?.response?.status !== 400) return
+    const phrase = messageRefus(err)
+    if (phrase) dire(phrase)
+  }
   return {
     getItem: (cle) => local.getItem(cle),
     setItem(cle, valeur) {
@@ -180,7 +203,8 @@ export function creerStockageMiroir({ base, calepinageId, envoyer, effacer }) {
       memoriserEcritureDuPoste(local, { calepinageId, utilisateurId }, horodatage)
       const genEffacement = effacements.get(cle) ?? 0
       silencieux(() => (effacements.get(cle) ?? 0) === genEffacement
-        ? envoyer(calepinageId, { layout, horodatage, base_empreinte: baseServeur(hashBase) }) : null)
+        ? Promise.resolve(envoyer(calepinageId, { layout, horodatage, base_empreinte: baseServeur(hashBase) }))
+          .then((res) => { reussi(); return res }) : null, sinonRefus)
     },
     removeItem(cle) {
       local.removeItem(cle)

@@ -63,7 +63,7 @@ import {
 } from './optimisationDocument'; // CALX114 câblage
 import { emettreAlleeTechnique } from './alleeTechnique'; import { emettreChassis } from './chassisPavage'; // ACAL258 (sorti), ACAL585
 import { semerFondDepuisDocument, imageCapturePourDocument } from './fondDocument'; // CALX107 câblage ; ACAL509
-import { epingleDuSite } from './epingleSite'; // acceptation ACAL490 — épingle gardée sur un pan actif vide
+import { epingleDuSite, panDejaRange } from './epingleSite'; // acceptation ACAL490 — épingle gardée sur un pan actif vide
 import { emettreProvenanceEpingle } from './provenanceEpingle'; import { emettreReperesChantier } from './reperesChantier'; import { emettreCoupures } from './coupuresPavage'; // ACAL193 (sorti), ACAL593, ACAL576
 import { emettreSensChoisi, orientationEmise, sensEpingle } from './orientationDocument'; // ACAL608, lot 21
 import { emettreMargesLibres } from './freeMode'; // ACAL549
@@ -1149,7 +1149,9 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // ACAL2167 (b) — un tracé REFUSÉ (plus de 10 hectares, `surfaceToitRefusee` : la borne unique `SURFACE_TOIT_MAX_M2`, même
   // décision que l'écran et que `bornes_saisie.py::_pan_trop_grand`) n'entre pas dans le document enregistré ; son motif reste
   // montré à l'écran (panStats, statut du pan). Jugé sur l'aire projetée des sommets, comme le serveur.
-  const refuse = zones.map((z) => z.vertices.length >= 3 && surfaceToitRefusee(geodesicAreaM2(z.vertices)));
+  // Un pan DÉJÀ rangé tel quel dans le document ouvert (`panDejaRange`) reste écrit, comme le serveur le tolère : rien ne disparaît
+  // en silence ; la borne ne juge que les tracés neufs ou modifiés.
+  const refuse = zones.map((z) => z.vertices.length >= 3 && !panDejaRange(ctx.documentRelu, z) && surfaceToitRefusee(geodesicAreaM2(z.vertices)));
   const activeVerts = ctx.vertices.length >= 1 ? ctx.vertices : ctx.areas.find((a) => a.id === ctx.activeAreaId)?.vertices ?? [];
   const outline: Array<[number, number]> =
     activeVerts.length >= 3 && !traceOuvert && !refuse[ctx.areas.findIndex((a) => a.id === ctx.activeAreaId)] ? activeVerts.map(([lng, lat]) => [lat, lng] as [number, number]) : [];

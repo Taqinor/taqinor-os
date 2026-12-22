@@ -160,6 +160,23 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     expect(map.jumpTo).toHaveBeenCalledTimes(4); // cadrage, vue, puis le même cadrage
     expect(map.jumpTo.mock.calls[3][0].zoom).toBeCloseTo(map.jumpTo.mock.calls[1][0].zoom, 9);
   });
+  // Rejeu 52 (390 × 664, retour de « Montrer au client ») — « Invalid LngLat object: (NaN, NaN) ».
+  const fini = (o: { center?: LngLat; zoom?: number }) => (o.center == null || o.center.every(Number.isFinite)) && (o.zoom == null || Number.isFinite(o.zoom));
+  it('rejeu 52 — marges mesurées sur une carte plus haute (zone libre négative une fois bornées) : jamais un zoom ni un centre non fini', () => {
+    const { map } = carteInclinee(390, 400);
+    // 250 et 280 px, bornées chacune à 60 % de 400 (240) : la zone libre irait de 240 à 160 px.
+    expect(cadrerToit(map, avecHauteur(6), { zoomMax: 22, margesPx: { haut: 250, gauche: 0, droite: 0, bas: 280 } })).toBe(true);
+    expect(map.jumpTo.mock.calls.length).toBeGreaterThan(1); // la pose du contour, puis le volume
+    for (const [o] of map.jumpTo.mock.calls) expect(fini(o)).toBe(true);
+  });
+  it('rejeu 52 — la carte ne sait pas dé-projeter (point non fini) : le cadrage du contour est gardé, rien de non fini n’est posé', () => {
+    const { map } = carteInclinee(390, 844);
+    map.unproject = () => ({ lng: NaN, lat: NaN });
+    expect(cadrerToit(map, avecHauteur(6), { zoomMax: 22, margesPx: { haut: 76, gauche: 0, droite: 0, bas: 459 } })).toBe(true);
+    for (const [o] of map.jumpTo.mock.calls) expect(fini(o)).toBe(true);
+    const appels = map.jumpTo.mock.calls;
+    expect(appels[appels.length - 1][0].center).toEqual(appels[0][0].center); // la dernière pose est celle du contour
+  });
   it('sans hauteur de scène (site public) ou vue de dessus : le cadrage du contour d’avant', () => {
     const { map } = carteInclinee(1440, 900);
     cadrerToit(map, sources([maison]), { zoomMax: 22 });

@@ -1,0 +1,101 @@
+/* Nouveau fichier car : EtapeToit.test.jsx dépasse 2 000 lignes (mur) ; ces tests du lot 69 (toit-vide-2) portent
+   sur deux fonctions PURES et un crochet de EtapeToit.helpers.js, plus le cas « aucun toit tracé » de l'étape (déplacé de EtapeToit.test.jsx, mur des 2 000 lignes) : la garde « aucun toit »
+   de la coque lit le document servi (documentServiVide) puis l'outil (useDocumentADeQuoiPoser). */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, renderHook, screen, cleanup, within, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import * as H from './EtapeToit.helpers'
+
+const layout = vi.fn()
+vi.mock('../../../../../api/calepinageApi', () => ({
+  default: {
+    calepinages: {
+      layout: (...a) => layout(...a),
+      designContext: vi.fn(async () => ({ data: { calepinage: { lead: 42 } } })),
+      cibleFactures: vi.fn(async () => ({ data: { cible_factures: { panneaux: 11, kwc: 6.93, module_wc: 630 } } })),
+      enregistrerSectionLayout: vi.fn(),
+      releveVisite: vi.fn(async () => ({ data: null })),
+    },
+    parametres: { suggestionPenteDisponible: vi.fn(async () => ({ data: { disponible: false } })) },
+  },
+}))
+const { default: EtapeToit } = await import('./EtapeToit')
+const { ContexteCoque } = await import('../contexteCoque')
+const { oublierLecturesServies } = await import('./panneaux/lectures')
+
+/** Monte l'étape Toit dans une coque minimale : le bouton « Ajouter un pan » du constructeur (désactivé = aucun contour fermé). */
+function rendre(props, avant) {
+  const hote = document.createElement('div')
+  hote.className = 'rp9-host cal-coque'
+  hote.dataset.etape = 'toit'
+  hote.innerHTML = '<button id="rp9-add-area">Ajouter un pan</button>'
+  avant?.(hote)
+  const surCarte = document.createElement('div')
+  const panneau = document.createElement('div')
+  const pied = document.createElement('div')
+  hote.append(surCarte, panneau, pied)
+  document.body.appendChild(hote)
+  const coque = { noeuds: { surCarte, panneau: null, pied }, prendrePied: () => () => {} }
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <ContexteCoque.Provider value={coque}>
+        <EtapeToit calepinageId={7} builderApi={{ panActifId: () => 'area-1', appliquerVue: vi.fn() }} documentVivant={null} {...props} />
+      </ContexteCoque.Provider>
+    </MemoryRouter>,
+    { container: panneau },
+  )
+}
+beforeEach(() => { vi.clearAllMocks() })
+afterEach(() => { cleanup(); document.body.innerHTML = ''; oublierLecturesServies() })
+
+describe('Lot 69 (toit-vide) — de quoi poser : un pan d’au moins 3 sommets ou une surface de pose', () => {
+  const PAN = { id: 'area-1', vertices: [[0, 0], [10, 0], [10, 6]] }
+  it('documentADeQuoiPoser : pans (zones ou areas), surfaces de pose seules, et les documents vides', () => {
+    expect(H.documentADeQuoiPoser({ zones: [PAN] })).toBe(true)
+    expect(H.documentADeQuoiPoser({ areas: [PAN] })).toBe(true)
+    expect(H.documentADeQuoiPoser({ zones: [], poseSurfaces: [{ id: 'sol-1' }] })).toBe(true)
+    expect(H.documentADeQuoiPoser({ zones: [{ id: 'area-1', vertices: [[0, 0], [1, 1]] }] })).toBe(false)
+    expect(H.documentADeQuoiPoser({ zones: [{ id: 'area-1', vertices: [] }], poseSurfaces: [] })).toBe(false)
+    for (const vide of [null, undefined, {}, [], 'x', { result: { panels: 12 } }]) expect(H.documentADeQuoiPoser(vide)).toBe(false)
+  })
+
+  it('documentServiVide : dans le doute (pan de forme inconnue, contour partiel) le document servi n’est PAS vide', () => {
+    for (const vide of [null, undefined, {}, { zones: [] }, { zones: [{ id: 'area-1', vertices: [] }], poseSurfaces: [] }]) {
+      expect(H.documentServiVide(vide)).toBe(true)
+    }
+    expect(H.documentServiVide({ zones: [PAN] })).toBe(false)
+    expect(H.documentServiVide({ zones: [], poseSurfaces: [{ id: 'sol-1' }] })).toBe(false)
+    expect(H.documentServiVide({ version: 2, zones: [{ id: 'z1' }] })).toBe(false)
+    expect(H.documentServiVide({ schema_version: 2, result: { panels: 12, kwc: 8.64 } })).toBe(false)
+    expect(H.documentServiVide({ schema_version: 2, result: { panels: 0 } })).toBe(true)
+    expect(H.documentServiVide({ zones: [{ id: 'area-1', vertices: [[0, 0], [1, 1]] }] })).toBe(false)
+  })
+
+  it('useDocumentADeQuoiPoser : inconnu sans outil ou sans serializeLayout, lu tout de suite à la réception de l’outil', () => {
+    const vide = { serializeLayout: () => ({ zones: [{ vertices: [] }] }) }
+    const plein = { serializeLayout: () => ({ zones: [PAN] }) }
+    const { result, rerender } = renderHook(({ api }) => H.useDocumentADeQuoiPoser(api), { initialProps: { api: null } })
+    expect(result.current).toBeNull()
+    rerender({ api: {} })
+    expect(result.current).toBeNull()
+    rerender({ api: vide })
+    expect(result.current).toBe(false)
+    rerender({ api: plein })
+    expect(result.current).toBe(true)
+    rerender({ api: null })
+    expect(result.current).toBeNull()
+  })
+})
+
+describe('Lot 69 (toit-vide) — aucun toit tracé : rien à confirmer', () => {
+  it('un pan par défaut du document servi, sans contour fermé dans l’outil : pas de « Toit plat à confirmer », la phrase de départ', async () => {
+    const PLAT = { id: 'area-1', label: 'Pan 1', roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180 }
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [PLAT] }, empreinte_document: 'jeton-1' } })
+    rendre({}, (hote) => { hote.querySelector('#rp9-add-area').disabled = true })
+    const carte = screen.getByTestId('cal-toit-pente-carte')
+    await waitFor(() => expect(layout).toHaveBeenCalled())
+    expect(within(carte).getByText(/Tracez d’abord le contour du toit/)).toBeInTheDocument()
+    expect(within(carte).queryByText('Toit plat')).toBeNull()
+    expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
+  })
+})

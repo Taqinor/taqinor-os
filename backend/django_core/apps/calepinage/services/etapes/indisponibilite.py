@@ -130,7 +130,7 @@ def appliquer(serie, contexte):
         'pct_energie': _pct(energie_retiree, avant),
         'energie_perdue_kwh': round(energie_retiree, 3),
         'avertissement': AVERTISSEMENT,
-        'convention_bornes': 'début INCLUS, fin EXCLUE',
+        'convention_bornes': 'début inclus, fin exclue',
         'source_du_reglage': saisie.get('source'),
     }
     return rendue, _etapes.etape_appliquee(

@@ -512,9 +512,22 @@ def _courant_entree(verdicts, pourquoi=None):
     return controle
 
 
-def _tension_froid(verdicts, pourquoi=None):
+def _avec_temperature(phrase, temperature_c):
+    """La température de contrôle, placée AVANT la valeur mesurée (« Chaîne la plus courte par forte chaleur
+    (70,0 °C) : 562,0 V, … ») : la phrase servie dit « <ce qui est mesuré> : <valeur>, … ». Une phrase d'une autre
+    forme (borne absente, règle substituée) garde la température en fin, comme avant."""
     from core.electrique.types import fr
 
+    if temperature_c is None:
+        return phrase
+    temperature = '%s °C' % fr(temperature_c, 1)
+    avant, separateur, apres = phrase.partition(' : ')
+    if separateur:
+        return '%s (%s)%s%s' % (avant, temperature, separateur, apres)
+    return '%s à %s' % (phrase, temperature)
+
+
+def _tension_froid(verdicts, pourquoi=None):
     libelle = LIGNE_DU_VERDICT['voc_cold_under_vmax']
     ligne = next((v for v in verdicts
                   if v.get('code') == 'voc_cold_under_vmax'), None)
@@ -527,8 +540,7 @@ def _tension_froid(verdicts, pourquoi=None):
     else:
         etat = 'bloquant' if ligne.get('bloquant') else 'a_regler'
     valeur = ligne.get('detail') or ''
-    if ligne.get('temperature_c') is not None:
-        valeur = '%s à %s °C' % (valeur, fr(ligne['temperature_c'], 1))
+    valeur = _avec_temperature(valeur, ligne.get('temperature_c'))
     valeur = _phrase_du_verdict(ligne, valeur)  # R5C — la phrase d'un refus se dit en mots du métier
     controle = _elec('tension_froid', libelle, etat, valeur,
                      cause=ligne.get('temperature_mention') or '',
@@ -554,8 +566,6 @@ def _tension_chaud(verdicts, pourquoi=None):
     rangement que le froid : non conforme ⇒ bloquant si le verdict l'est, sinon à
     régler ; borne absente de la fiche ⇒ « non calculé » qui NOMME le champ, jamais vert.
     """
-    from core.electrique.types import fr
-
     libelle = LIGNE_DU_VERDICT['vmp_hot_over_mppt_min']
     ligne = next((v for v in verdicts
                   if v.get('code') == 'vmp_hot_over_mppt_min'), None)
@@ -570,8 +580,7 @@ def _tension_chaud(verdicts, pourquoi=None):
     else:
         etat = 'bloquant' if ligne.get('bloquant') else 'a_regler'
     valeur = ligne.get('detail') or ''
-    if ligne.get('temperature_c') is not None:
-        valeur = '%s à %s °C' % (valeur, fr(ligne['temperature_c'], 1))
+    valeur = _avec_temperature(valeur, ligne.get('temperature_c'))
     valeur = _phrase_du_verdict(ligne, valeur)  # R5C — la phrase d'un refus se dit en mots du métier
     mention = ligne.get('temperature_mention') or ''
     cause = mention if etat == 'ok' else ' '.join(
@@ -1333,9 +1342,11 @@ def _compatibilite_de_la_pose(calepinage):
 
     def phrase(ligne):
         texte = _phrase_du_verdict(ligne, ligne.get('detail') or '')
-        if ligne.get('temperature_c') is not None:
-            texte = '%s, à %s °C' % (texte, fr(ligne['temperature_c'], 1))
-        return texte
+        if ligne.get('temperature_c') is None:
+            return texte
+        if ' : ' in texte:  # la phrase servie « <mesuré> : <valeur>, … » : la température va avant la valeur
+            return _avec_temperature(texte, ligne['temperature_c'])
+        return '%s, à %s °C' % (texte, fr(ligne['temperature_c'], 1))
 
     refus = [v for v in verdicts if v.get('conforme') is False]
     # Critique lot22 (F1) — un refus qu'une ligne de contrôle PORTE déjà (courant

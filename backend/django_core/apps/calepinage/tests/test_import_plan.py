@@ -118,7 +118,7 @@ class UnPdfSansVectorielEstRefuse(SimpleTestCase):
 
         message = str(refus.exception)
         self.assertIn('aucun tracé vectoriel', message)
-        self.assertIn('SCANNÉ', message)
+        self.assertIn('scanné', message)
         self.assertEqual(refus.exception.champ, 'fichier')
 
     def test_un_pdf_vectoriel_passe_avec_une_unite_inconnue(self):

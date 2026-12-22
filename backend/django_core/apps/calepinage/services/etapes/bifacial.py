@@ -136,14 +136,14 @@ SOURCE = 'fiche+layout+societe'
 
 REFERENCE = (
     'PVsyst — Bifacial systems : l\'irradiance de face arrière est calculée '
-    'par FACTEURS DE VUE (albédo, hauteur de pose, taux d\'occupation), et '
+    'par facteurs de vue (albédo, hauteur de pose, taux d\'occupation), et '
     "PVsyst avertit de ne pas confondre l'albédo « du projet » (face avant) "
     "et celui « du bifacial » (le sol sous les rangées) ; il retient par "
-    'défaut une perte de mismatch de face arrière de 10 % — chiffre CITÉ '
-    'ici, jamais appliqué : il ne compte que s\'il est SAISI '
+    'défaut une perte de mismatch de face arrière de 10 % — chiffre cité '
+    'ici, jamais appliqué : il ne compte que s\'il est saisi '
     '(https://www.pvsyst.com/help/project-design/bifacial-systems/index.html)'
-    '. HelioScope — Bifacial Modules : l\'albédo s\'y renseigne MOIS PAR '
-    'MOIS ou en valeur uniforme (https://help-center.helioscope.com/hc/en-us/'
+    '. HelioScope — Bifacial Modules : l\'albédo s\'y renseigne mois par '
+    'mois ou en valeur uniforme (https://help-center.helioscope.com/hc/en-us/'
     'articles/41739863126163-Bifacial-Modules).')
 
 LIBELLE = 'Gain bifacial en face arrière'

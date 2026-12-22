@@ -104,7 +104,8 @@ describe('Fixation — en-têtes du tableau', () => {
     tableau.querySelectorAll('th').forEach((th) => {
       expect(th.className).not.toMatch(/anywhere|break-all|break-word/)
     })
-    expect(tableau.className).toMatch(/min-w-/)
+    expect(tableau.className).not.toMatch(/min-w-\[/)
+    expect(tableau.parentElement.className).not.toMatch(/overflow-x/)
   })
 })
 
@@ -343,5 +344,42 @@ describe('Fixation (CALX360) — téléchargement du classeur', () => {
     expect(screen.queryByTestId('calx360-telecharger')).toBeNull()
     expect(screen.getByTestId('calx360-telechargement-indisponible'))
       .toHaveTextContent(entreeClasseur.motif_indisponible)
+  })
+})
+
+describe('Fixation (ACAL2164) — le bouton du classeur se lit en deux lignes propres', () => {
+  it('libellé entier, retour à la ligne permis, texte centré, hauteur qui suit, taille 14 px gardée', async () => {
+    servir('exemple')
+    servirSorties('exemple')
+    rendre()
+    const bouton = await screen.findByTestId('calx360-telecharger')
+    expect(bouton.textContent).toBe('Télécharger le classeur (nomenclature incluse)')
+    expect(bouton.className).toContain('whitespace-normal')
+    expect(bouton.className).not.toContain('whitespace-nowrap')
+    expect(bouton.className).toContain('text-center')
+    expect(bouton.className).toContain('h-auto')
+    expect(bouton.className).not.toMatch(/break-all|anywhere|truncate|tracking-\[|text-(xs|\[1[0-3]px\])/)
+  })
+})
+
+describe('Fixation (ACAL2164) — la règle appliquée se lit dans le panneau étroit', () => {
+  it('chaque ligne s’empile : ni largeur minimale, ni défilement caché, ni cellule tronquée', async () => {
+    servir('exemple')
+    servirSorties('exemple')
+    rendre()
+    const tableau = await screen.findByTestId('calx360-tableau')
+    expect(tableau.className).toContain('block')
+    expect(tableau.getAttribute('role')).toBe('table')
+    expect(tableau.querySelector('tbody tr').getAttribute('role')).toBe('row')
+    expect(tableau.querySelector('tbody th').getAttribute('role')).toBe('rowheader')
+    expect(tableau.querySelector('tbody td').getAttribute('role')).toBe('cell')
+    expect(tableau.className).not.toMatch(/min-w-\[|table-fixed/)
+    tableau.querySelectorAll('td, th[scope="row"]').forEach((c) => {
+      expect(c.className).toContain('block')
+      expect(c.className).not.toMatch(/truncate|text-ellipsis|whitespace-nowrap|min-w-/)
+    })
+    const regle = tableau.querySelector('[data-testid^="calx360-regle-"]')
+    expect(regle.getAttribute('data-etiquette')).toBe('Règle appliquée : ')
+    expect(regle.textContent.length).toBeGreaterThan(0)
   })
 })

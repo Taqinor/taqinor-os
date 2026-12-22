@@ -34,7 +34,7 @@ import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage } from './helpers'
+import { uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage, poserToitParApi } from './helpers'
 import { poserBanc } from './calepinage-maquettes.banc'
 
 const API = '/api/django/calepinage'
@@ -883,7 +883,11 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
   await page.locator('#cal-nouveau-nom').fill(uniq('R20 Toiture'))
   await page.getByRole('button', { name: 'Créer le calepinage' }).click()
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   const id = page.url().match(/\/calepinage\/(\d+)/)[1]
+  // Lot 69 (toit-vide) — un toit tracé, posé par l'API avant d'ouvrir l'atelier : sur le fond de repli l'outil démarre et la
+  // garde « aucun toit tracé » fermerait l'étape Documents d'un calepinage neuf.
+  await poserToitParApi(page.request, id)
 
   // Lectures fixées pour tout le contexte : six points à régler, un devis brouillon lié.
   await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({
@@ -978,6 +982,7 @@ test('Lot 52: Prêt à envoyer ? avec 15 points — la colonne défile, aucune r
   // WebKit le `goto` plus bas partait pendant la navigation de la création (« interrupted by another navigation »).
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   const id = page.url().match(/\/calepinage\/(\d+)/)[1]
+  await poserToitParApi(page.request, id) // Lot 69 (toit-vide) : sans toit tracé, l'étape Documents resterait fermée
   const nbARegler = CONTROLES_52.filter((x) => x.etat === 'a_regler').length
   expect(CONTROLES_52, 'quinze contrôles servis').toHaveLength(15)
   expect(nbARegler, 'au moins neuf points à régler').toBeGreaterThanOrEqual(9)

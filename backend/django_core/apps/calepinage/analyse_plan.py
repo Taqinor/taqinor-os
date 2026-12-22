@@ -478,7 +478,7 @@ def _analyser_pdf_vectoriel(contenu, *, nom_fichier=''):
     if not calques:
         raise DxfInvalide(
             'Ce PDF ne contient aucun tracé vectoriel : c\'est un plan '
-            'SCANNÉ (une image). Réimportez-le en DXF, ou en PDF vectoriel '
+            'scanné (une image). Réimportez-le en DXF, ou en PDF vectoriel '
             'exporté depuis le logiciel de dessin.')
 
     return {'format': 'pdf', 'unite': 'inconnu', 'calques': calques}

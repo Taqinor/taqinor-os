@@ -88,8 +88,8 @@ REFERENCE_ECRETAGE = (
     '8198321934867-Understanding-DC-AC-Ratio) ; Aurora publie l\'énergie '
     'écrêtée dans son diagramme de pertes (https://aurorasolar.com/blog/'
     'choosing-the-right-size-inverter-for-your-solar-design-a-primer-on-'
-    'inverter-clipping/). Chiffres CITÉS, jamais repris : la perte publiée '
-    'ici est celle de CETTE série.')
+    'inverter-clipping/). Chiffres cités, jamais repris : la perte publiée '
+    'ici est celle de cette série.')
 
 __all__ = ['appliquer', 'LIBELLE', 'COLONNE_ECRETAGE', 'CHAMP_PUISSANCE_AC',
            'CHAMP_S_MAX', 'CHAMP_COS_PHI', 'MENTION_COS_PHI_ABSENT',
