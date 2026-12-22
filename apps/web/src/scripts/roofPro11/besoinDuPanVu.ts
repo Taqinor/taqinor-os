@@ -63,6 +63,13 @@ export function noterPanVu(ctx: Ctx, id: string, serialiser: () => unknown): boo
   return sansPose;
 }
 
+/** Un document ANCIEN porte un nombre sur ses pans automatiques. Il est lu sans effet, mais réécrit tel quel tant que le pan
+ *  n'est pas édité (`poseIntacte` : même géométrie, mêmes obstacles, forme déjà vérifiée par l'appelant) : ouvrir puis enregistrer sans geste
+ *  garde le même document, donc la même empreinte au serveur (ni version, ni étude ou devis périmés). */
+export function garderBesoinRelu(z: Record<string, unknown>, relu: Record<string, unknown>, poseIntacte: boolean): void {
+  if (poseIntacte && z.neededAuto === true && relu.neededAuto === true && 'neededPanels' in relu) z.neededPanels = relu.neededPanels;
+}
+
 /** Retire des zones émises la géométrie des pans seulement regardés ; rend leurs ids (leur production ne s'écrit pas non plus). */
 export function retirerPosesVues(ctx: Ctx, zones: SerializedZone[], choixConception: unknown): Set<string> {
   const vues = new Set<string>();

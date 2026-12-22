@@ -1808,18 +1808,20 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     const avant = texteDoc();
     for (const id of [p1, p2, p1]) { voir(id); expect(texteDoc()).toBe(avant); }
   });
-  it('ACAL2167 — un document ancien qui porte ce nombre est lu sans effet : pan automatique, même pose, champ non réémis', async () => {
+  it('ACAL2167 — un document ancien qui porte ce nombre est lu sans effet, et le garde tel quel tant que le pan n’est pas édité', async () => {
     outilMonte.plan = true;
     const { p1, p2 } = await deuxPans();
     const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
-    await rouvrir(doc);
-    const sans = texteDoc();
     const ancien = JSON.parse(JSON.stringify(doc)) as ReturnType<typeof serializeLayout>;
     for (const z of ancien.zones) z.neededPanels = 3;
-    const { ctx } = await rouvrir(ancien);
-    expect(ctx.neededAuto).toBe(true);
-    expect(texteDoc()).toBe(sans);
-    for (const id of [p1, p2]) { voir(id); expect(ctx.neededAuto).toBe(true); expect(ctx.neededPanels).not.toBe(3); expect(texteDoc()).toBe(sans); }
+    const { map, ctx } = await rouvrir(ancien);
+    const nombres = () => api.doc().zones.map((z) => [z.id, z.neededPanels]);
+    const ouvert = texteDoc(); // sans geste : le document relu, donc la même empreinte au serveur
+    expect(JSON.parse(ouvert).zones).toEqual(JSON.parse(JSON.stringify(ancien.zones, (k, v) => (['result', 'computedAt'].includes(k) ? undefined : v))));
+    for (const id of [p1, p2, p1]) { voir(id); expect(ctx.neededAuto).toBe(true); expect(ctx.neededPanels).not.toBe(3); expect(texteDoc()).toBe(ouvert); }
+    expect(nombres()).toEqual([[p1, 3], [p2, 3]]);
+    dessiner(map, CENTRES[0]); // un vrai geste sur ce pan : son ancien nombre part, celui de l'autre reste
+    expect(nombres()).toEqual([[p1, undefined], [p2, 3]]);
   });
   it('ACAL2167 — un nombre choisi à la main reste écrit et relu tel quel', async () => {
     outilMonte.plan = true;

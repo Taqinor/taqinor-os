@@ -29,7 +29,7 @@ import { type Measurement, type MeasureKind, isMeasureValid } from './mesureUi';
 import { deduceEdgeTypes, fusionnerAretesSaisies, type SerializedEdge, type EdgeDeductionZone } from './edges';
 import { nettoyerEnvironment, type EnvironmentObject } from './environment';
 import { type ShadeObstruction } from '../../lib/shadingEngine'; // ACAL27
-import { retirerPosesVues } from './besoinDuPanVu';
+import { garderBesoinRelu, retirerPosesVues } from './besoinDuPanVu';
 import { serializeExclusionZones, deserializeExclusionZones, idPanEnDouble, type ExclusionZone, type PanAuChoix } from './zones';
 import { resolveSetbacks, PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { serializeHorizonProfile, type HorizonProfile } from '../../lib/horizonEngine';
@@ -1374,7 +1374,7 @@ function reconcilierAvecDocumentRelu<T extends SerializedLayout>(layout: T, ctx:
     if (formeIntacte && aretesSaisiesIntactes) {
       if (Array.isArray(rz.edges)) z.edges = copieJson(rz.edges);
       else delete z.edges;
-    }
+      garderBesoinRelu(z, rz, memeJson([z.geometry, z.obstacles ?? []], [rz.geometry, rz.obstacles ?? []])); } // ACAL2167 — document ancien sans geste : réémis tel quel
     if (!memeJson(z.geometry ?? null, rz.geometry ?? null) || ['pitchDeg', 'facingAzimuthDeg'].some((k) => typeof rz[k] === 'number' && z[k] !== rz[k])) geometriesIntactes = false; // ACAL366 — pente/azimut changés ⇒ production recalculée
   }
   // Repère : celui du document tant que le pan actif est celui relu, à la même forme.
