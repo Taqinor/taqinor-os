@@ -110,7 +110,8 @@ def _blocs_au_plan(devis, plan, *, kwc, batterie_kwh_utile, kwc_sans):
     # Revue du 03/12/2026 (constat 2) — un plan SANS table range ses séries PVGIS
     # avec le bloc : relu, il ne dépend plus ni du cache ni du réseau.
     rangement = dict(inclinaison_deg=plan['angle_deg'], inclinaison_source=plan['source'],
-                     **{cle: plan[cle] for cle in ('inclinaison_fiche_deg',) if plan.get(cle) is not None})
+                     **{cle: plan[cle] for cle in ('inclinaison_fiche_deg', 'orientation_ecartee')
+                        if plan.get(cle) is not None})
     series = series_du_plan(devis, plan)
     if series:
         rangement['pvgis_au_plan'] = series
