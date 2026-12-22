@@ -174,7 +174,8 @@ class ContexteConceptionTest(BaseApiCalepinage):
                                # ACAL1917 — aucune simulation : la part est omise, avec sa raison.
                                'couverture_pct': {'valeur': None, 'unite': '%', 'etat': 'omis',
                                                   'motif': 'Aucune simulation à jour : lancez la simulation.'}},
-            'refus': '', 'refus_code': '', 'prix_manquants': [], 'calcul_en_cours': False,
+            'refus': '', 'refus_code': '', 'prix_manquants': [], 'refus_champ': '', 'refus_objet': '',
+            'calcul_en_cours': False,
             'couverture_devis': None})  # ACAL1613 : aucun devis lié
         sans_lead = self.api.get(f'{url_detail(self.nu.pk)}cible-factures/')
         self.assertEqual(sans_lead.data, CONTRAT_CIBLE['exemple_vide'])

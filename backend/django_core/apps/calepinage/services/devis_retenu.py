@@ -402,6 +402,8 @@ def cible_de_la_conception(calepinage):
         servi = _refus(refus.get('message') or '', code, destination=destination)
         if refus.get('refus_code'):  # Lot 69 (parcours-suite) — le code servi du refus (ex. prix_a_renseigner)
             servi['refus_code'] = refus['refus_code']
+        if refus.get('objet'):  # Lot 73 (P87-4) — où cela se corrige, en mots (``selectors_conception``)
+            servi['refus_champ'], servi['refus_objet'] = refus.get('champ'), refus['objet']
         return servi
     option, valeurs = option_retenue(conception)
     watt = _watt_du_module_de_la_conception(calepinage, valeurs)

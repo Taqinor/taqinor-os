@@ -42,6 +42,7 @@ import CarteFluxEnergie from './CarteFluxEnergie'
 import ChargesAjoutees from './ChargesAjoutees'
 import Pourquoi from '../commun/Pourquoi'
 import PrixARenseigner from '../commun/PrixARenseigner'
+import CorrectionFiche from '../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../commun/prixARenseigner.helpers'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 
@@ -150,10 +151,18 @@ export function LienHorsReglages({ calepinageId, champ, cible = null, motif = ''
 // R42-1 (préparation) — `donnees` : le résultat déjà lu par l'écran ; sa clé servie `conception_refusee` (présente, même
 // `null`) gagne sur l'état publié en mémoire après un job ; absente, la mémoire seule (comportement d'avant).
 /* Lot 73 (P87-1) — un motif qui nomme des postes sans prix est dit court, la liste repliée ; tout autre, tel quel. */
+function CorrectionDuLead({ calepinageId, champ, objet }) {
+  const { donnees } = useLectureServie('contexte', calepinageId)
+  return <CorrectionFiche leadId={donnees?.calepinage?.lead} champ={champ} objet={objet} />
+}
+
 function MotifRefus({ calepinageId, motif }) {
   const { donnees } = useLectureServie('cible', calepinageId)
   const postes = postesDuMotif(motif, donnees?.prix_manquants)
-  if (!postes.length) return motif
+  if (!postes.length) {
+    const nommeLeChamp = donnees?.refus_objet && String(motif ?? '').includes(donnees.refus)
+    return nommeLeChamp ? <>{motif}<CorrectionDuLead calepinageId={calepinageId} champ={donnees.refus_champ} objet={donnees.refus_objet} /></> : motif
+  }
   return (
     <>
       {`Conception non recalculée : ${phrasePrixARenseigner(postes.length)}.`}

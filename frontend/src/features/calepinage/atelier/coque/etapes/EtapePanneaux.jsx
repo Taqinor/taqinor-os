@@ -29,6 +29,7 @@ import { GESTES, estCalepinageAuSol, lireOutils } from './EtapeToit.helpers' // 
 import { useCarteSoleilALEntree } from '../../carteSoleilALEntree' // ACAL1981 / ACAL1984
 import { PARAM_ONGLET } from '../../onglets'
 import PrixARenseigner from '../../../commun/PrixARenseigner'
+import CorrectionFiche from '../../../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../../../commun/prixARenseigner.helpers'
 
 /* Lot 69 (parcours-suite) — le code servi par `cible-factures/` quand un prix de prestation manque
@@ -151,6 +152,7 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     refusFacture: facture.refus,
     refusCode: facture.refusCode, // Lot 69 (parcours-suite)
     prixManquants: facture.prixManquants ?? [], // Lot 73 (P87-1)
+    refusChamp: facture.refusChamp, refusObjet: facture.refusObjet, // Lot 73 (P87-4)
     tailleSouhaitee: facture.tailleSouhaitee, // R6-N4
     factureSaisie: facture.factureSaisie,
     entrees: Array.isArray(catalogue?.modules) ? catalogue.modules : [],
@@ -574,7 +576,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       {servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && servi.refusCode !== REFUS_PRIX_A_RENSEIGNER && (
         <p className="cal-pan-note">
           {raison}
-          {servi.leadId && !(servi.refusFacture && servi.factureSaisie) && !factureSansCause && !servi.tailleSouhaitee && (
+          <CorrectionFiche leadId={servi.leadId} champ={servi.refusChamp} objet={servi.refusObjet} />
+          {servi.leadId && !servi.refusObjet && !(servi.refusFacture && servi.factureSaisie) && !factureSansCause && !servi.tailleSouhaitee && (
             <>{' '}<Link to={`/crm/leads/${servi.leadId}`} className="cal-pan-lien">Renseigner la facture du lead</Link></>
           )}
         </p>

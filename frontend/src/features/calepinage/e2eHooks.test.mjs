@@ -935,6 +935,7 @@ export const ALL_HOOKS = [
   'cal-panneaux-prix-manquant-plus',
   'cal-puce-prix-manquant',
   'cal-conception-prix-manquant',
+  'cal-correction-fiche',
   'cal-panneaux-actualiser-conception',
   'cal-panneaux-option-max',
   'cal-panneaux-retirer-un',

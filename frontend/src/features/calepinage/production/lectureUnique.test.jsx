@@ -10,7 +10,7 @@ vi.mock('../../../api/calepinageApi', () => ({
   default: {
     calepinages: {
       resultat: vi.fn(), exportCsv: vi.fn(), simuler: vi.fn(), diagrammeEnergie: vi.fn(), explications: vi.fn(),
-      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(),
+      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), designContext: vi.fn(), cibleFactures: vi.fn(),
     },
     moteur: { resultat: vi.fn() },
     parametres: { get: vi.fn(), update: vi.fn(), profilDepart: vi.fn() },
@@ -372,5 +372,20 @@ describe('PanneauProduction — total des pertes partiel (lot 66)', () => {
     rendre()
     await screen.findByTestId('cal236-panneau')
     expect(screen.queryByTestId('lot66-pertes-partielles')).toBeNull()
+  })
+})
+
+/* Lot 73 (P87-4) — un refus qui nomme un champ de la fiche du lead dit où le corriger et y mène. */
+describe('Refus de la conception qui nomme un champ de la fiche (P87-4)', () => {
+  it('« (à corriger : …) Ouvrir la fiche du lead » pointe la fiche sur ce champ', async () => {
+    const { data } = reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_champ')
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: { id: 78, lead: 12 } } })
+    render(<MemoryRouter><AlerteConceptionRefusee calepinageId={78}
+      donnees={{ conception_refusee: { champ: '', motif: `Recalcul impossible : ${data.refus}` } }} /></MemoryRouter>)
+    const correction = await screen.findByTestId('cal-correction-fiche')
+    expect(correction).toHaveTextContent(`(à corriger : ${data.refus_objet})`)
+    expect(within(correction).getByRole('link', { name: 'Ouvrir la fiche du lead' }))
+      .toHaveAttribute('href', '/crm/leads/12?champ=jours_ouverture')
   })
 })
