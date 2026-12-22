@@ -81,12 +81,20 @@ export function etatCoupleServi(resultat) {
   return { etat: 'a_verifier', texte: 'à vérifier', raison: `${reserve.raison.trim()}${ecretage}` }
 }
 
+/** Lot 69 (onduleur-sol) — le résultat servi dit-il qu'aucun onduleur n'est désigné ? (`electrique.manquantes`, la phrase
+    « onduleur non désigné — … » du rôle absent). Rien de servi : faux, jamais un onduleur supposé. */
+const manqueUnOnduleur = (manquantes) => Array.isArray(manquantes)
+  && manquantes.some((m) => typeof m === 'string' && /^onduleur non désigné/i.test(m.trim()))
+
 export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}) {
   const onduleurs = () => {
     // Lot 67 — la conception du lead se recalcule en file (`conception.en_recalcul`, servi) : l'onduleur servi est celui de
     // l'ANCIENNE version et va changer sans enregistrement (« 10 kW » puis « 15 kW » sur le même état) : il n'est pas chiffré.
     if (!pompage && resultat?.conception?.en_recalcul === true) return 'onduleur en recalcul'
     const texte = pompage ? '' : texteOnduleurs(resultat?.electrique?.onduleurs)
+    // Lot 69 (onduleur-sol) — pose présente, aucun onduleur servi : le calcul le dit déjà (`electrique.manquantes`, « onduleur non
+    // désigné — … », précédé de la raison « non proposé » d'une conception d'une autre taille) ; l'en-tête ne se tait plus.
+    if (!texte && !pompage && manqueUnOnduleur(resultat?.electrique?.manquantes)) return 'onduleur à désigner'
     const couple = texte ? etatCoupleServi(resultat) : null
     return couple ? `${texte} ${couple.texte}` : texte // la raison est sur la carte Électrique : l'en-tête tient sur une ligne
   }
