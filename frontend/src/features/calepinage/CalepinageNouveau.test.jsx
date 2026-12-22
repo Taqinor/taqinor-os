@@ -581,6 +581,7 @@ describe('CalepinageNouveau — une seule porte et « Ouvrir l’existant » (AC
   it('propose Ouvrir l’existant quand le lead a un calepinage ouvert', async () => {
     mocks.list.mockResolvedValue({ data: LISTE })
     const ligne = LISTE.results[0]
+    mocks.duLead.mockResolvedValue({ data: { lead: 1, calepinage: { calepinage: ligne.id }, a_faire: 'dessiner' } })
     rendre()
     await choisirDansCombobox('Lead rattaché au calepinage', 'Lead d’essai')
     expect(await screen.findByTestId('cal-nouveau-existant')).toBeInTheDocument()
@@ -603,6 +604,44 @@ describe('CalepinageNouveau — une seule porte et « Ouvrir l’existant » (AC
     expect(screen.queryByRole('button', { name: /Ouvrir l’existant/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Créer le calepinage/ })).toBeNull()
     expect(mocks.duLead).toHaveBeenCalledWith('1')
+  })
+
+  // Écart antérieur : la liste ne retire pas les MODÈLES, le contrôle serveur (`_ouverts`) si. « Créer » ne suit que `du-lead`.
+  it('lead qui n’a qu’un MODÈLE : la liste le montre, `du-lead` dit « creer » : « Créer » reste, pas d’« Ouvrir l’existant »', async () => {
+    mocks.list.mockResolvedValue({ data: LISTE })
+    mocks.duLead.mockResolvedValue({ data: { lead: 1, calepinage: null, a_faire: 'creer' } })
+    rendre()
+    await choisirDansCombobox('Lead rattaché au calepinage', 'Lead d’essai')
+    await waitFor(() => expect(mocks.duLead).toHaveBeenCalledWith('1'))
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledWith({ lead: '1' }))
+    expect(screen.getByRole('button', { name: /Créer le calepinage/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ouvrir l’existant/ })).toBeNull()
+    expect(screen.queryByTestId('cal-nouveau-existant')).toBeNull()
+  })
+
+  it('directeur qui voit tout : le calepinage ouvert servi par `du-lead` est proposé en « Ouvrir l’existant »', async () => {
+    const ligne = LISTE.results[0]
+    mocks.list.mockResolvedValue({ data: LISTE })
+    mocks.duLead.mockResolvedValue({ data: { lead: 1, calepinage: { calepinage: ligne.id }, a_faire: 'simuler' } })
+    rendre()
+    await choisirDansCombobox('Lead rattaché au calepinage', 'Lead d’essai')
+    fireEvent.click(await screen.findByRole('button', { name: /Ouvrir l’existant/ }))
+    expect(mocks.navigate).toHaveBeenCalledWith(`/calepinage/${ligne.id}`)
+    expect(screen.queryByRole('button', { name: /Créer le calepinage/ })).toBeNull()
+  })
+
+  it('`du-lead` en échec (500) : le formulaire reste utilisable et le 409 du serveur fait foi', async () => {
+    mocks.list.mockResolvedValue({ data: LISTE })
+    mocks.duLead.mockRejectedValue({ response: { status: 500 } })
+    mocks.depuisModele.mockRejectedValue({ response: { status: 409, data: CONFLIT } })
+    rendre()
+    await choisirDansCombobox('Lead rattaché au calepinage', 'Lead d’essai')
+    await waitFor(() => expect(mocks.duLead).toHaveBeenCalled())
+    expect(screen.queryByTestId('cal-nouveau-existant')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Créer le calepinage/ }))
+    expect(await screen.findByTestId('cal-nouveau-existant')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('cal-nouveau-ouvrir-existant'))
+    expect(mocks.navigate).toHaveBeenCalledWith(`/calepinage/${CONFLIT.calepinage_existant}`)
   })
 
   it('crée par depuisModele pour le cas sans modèle', async () => {
@@ -659,6 +698,7 @@ describe('CalepinageNouveau — carte « déjà un calepinage » et pied d’act
 
   it('la carte « déjà un calepinage » est JUSTE SOUS le champ du lead, avant le nom et les listes facultatives, et le pied d’action est le dernier bloc', async () => {
     mocks.list.mockResolvedValue({ data: LISTE })
+    mocks.duLead.mockResolvedValue({ data: { lead: 1, calepinage: { calepinage: LISTE.results[0].id }, a_faire: 'dessiner' } })
     rendre()
     await choisirDansCombobox('Lead rattaché au calepinage', 'Lead d’essai')
     const carte = await screen.findByTestId('cal-nouveau-existant')

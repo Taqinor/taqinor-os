@@ -166,8 +166,8 @@ export default function CalepinageNouveau() {
   const [nom, setNom] = useState('')
   const [erreurs, setErreurs] = useState({})
   const [envoi, setEnvoi] = useState(false)
-  // ACAL183 — le lead choisi a-t-il déjà un calepinage OUVERT ? (lu sur la
-  // vraie liste `?lead=<id>`, ou rendu par un 409 `calepinage_existant`.)
+  // ACAL183 — le lead choisi a-t-il déjà un calepinage OUVERT et visible ? (lu sur `du-lead`, ou rendu par un 409
+  // `calepinage_existant`.)
   const [existant, setExistant] = useState(null)
   // Un calepinage ouvert existe mais reste hors de MA vue : la liste ne le montre pas, `du-lead` le dit (sans le nommer).
   const [existantHorsVue, setExistantHorsVue] = useState(false)
@@ -208,28 +208,26 @@ export default function CalepinageNouveau() {
   useEffect(() => {
     if (onglet !== 'lead' || !leadId) return undefined
     let annule = false
-    Promise.resolve()
-      .then(() => calepinageApi.calepinages.list({ lead: leadId }))
-      .then((res) => {
-        if (annule) return
-        const premier = unwrapList(res)[0]
-        // Jamais d'effacement ici : `choisirLead` remet déjà l'encart à zéro
-        // au changement de lead, et une réponse tardive ne doit pas défaire
-        // un 409 `calepinage_existant` déjà reçu.
-        if (premier) {
-          setExistant({ id: premier.id, titre: premier.titre || premier.nom || '' })
-        }
-      })
-      .catch(() => {})
-    // La liste écarte ce que ma vue ne montre pas, le contrôle de création le compte quand même : `du-lead` (même
-    // prédicat que le refus) le dit AVANT le clic, sans identifiant ni nom. Un échec de cette lecture ne bloque rien.
-    Promise.resolve()
-      .then(() => calepinageApi.calepinages.duLead(leadId))
-      .then((res) => {
-        if (annule) return
-        if (res?.data?.calepinage == null && res?.data?.a_faire === 'rien') setExistantHorsVue(true)
-      })
-      .catch(() => {})
+    // Le signal qui retire « Créer » est celui de `du-lead` (même prédicat que le contrôle de création : ni archivé ni
+    // MODÈLE) ; la liste ne retire pas les modèles, elle ne sert qu'à nommer la fiche ouverte et visible. Un échec de l'une
+    // ou l'autre lecture ne bloque rien : le 409 du serveur fait foi.
+    Promise.allSettled([
+      Promise.resolve().then(() => calepinageApi.calepinages.duLead(leadId)),
+      Promise.resolve().then(() => calepinageApi.calepinages.list({ lead: leadId })),
+    ]).then(([resDuLead, resListe]) => {
+      if (annule || resDuLead.status !== 'fulfilled') return
+      const etat = resDuLead.value?.data
+      const ouvert = etat?.calepinage
+      // Jamais d'effacement ici : `choisirLead` remet déjà l'encart à zéro au changement de lead, et une réponse tardive
+      // ne doit pas défaire un 409 `calepinage_existant` déjà reçu.
+      if (ouvert?.calepinage != null) {
+        const ligne = resListe.status === 'fulfilled'
+          ? unwrapList(resListe.value).find((l) => String(l.id) === String(ouvert.calepinage)) : null
+        setExistant({ id: ouvert.calepinage, titre: ligne?.titre || ligne?.nom || '' })
+      } else if (etat?.calepinage == null && etat?.a_faire === 'rien') {
+        setExistantHorsVue(true)
+      }
+    })
     return () => { annule = true }
   }, [onglet, leadId])
 
