@@ -560,7 +560,17 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
                                          prix_vente=Decimal('1100'), prix_achat=Decimal('1'), quantite_stock=100)
         LigneDevis.objects.create(devis=devis, produit=panneau,
                                   designation='Panneau Jinko 550W', quantite=Decimal(7), prix_unitaire=Decimal('1100'))
-        cible = self._contexte(calepinage)['cible']
+        # La pompe NOMMÉE est celle de la ligne du devis, sans aucun prix.
+        pompe = Produit.objects.create(company=self.company, nom='Pompe immergée 5,5 CV', sku='A1268-POM',
+                                       prix_vente=Decimal('9000'), prix_achat=Decimal('1'), quantite_stock=1,
+                                       pompe_kw=Decimal('4'))
+        LigneDevis.objects.create(devis=devis, produit=pompe, designation='Pompe immergée 5,5 CV',
+                                  quantite=Decimal(1), prix_unitaire=Decimal('9000'))
+        contexte = self._contexte(calepinage)
+        self.assertEqual(contexte['pompe_devis'], {
+            'devis': {'id': devis.pk, 'reference': 'DEV-202611-1268'}, 'produit': pompe.pk,
+            'designation': 'Pompe immergée 5,5 CV', 'pompe_kw': 4.0})
+        cible = contexte['cible']
         self.assertEqual((cible['panneaux'], cible['source'], cible['refus']), (7, 'devis', None))
         self.assertEqual(cible['panel_watt'], 550)
         self.assertEqual(cible['devis_agricole'], {'id': devis.pk, 'reference': 'DEV-202611-1268'})
@@ -569,6 +579,15 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
                              mode_installation=Devis.ModeInstallation.AGRICOLE)
         self.assertEqual(self._contexte(calepinage)['cible']['devis_agricole']['id'], devis.pk)
         self.assertIsNone(sans_devis['devis_agricole'])
+        # MÊME critère que le refus serveur : la fiche du lead, pas la conception rangée.
+        self.assertIs(self._contexte(calepinage)['devis_agricole_requis'], True)
+        ranger_conception(lead=lead, etat='refus', marche='residentiel',
+                          refus={'code': 'facture', 'champ': 'facture_hiver', 'message': 'Facture.'})
+        perimee = self._contexte(calepinage)
+        self.assertIs(perimee['devis_agricole_requis'], True)
+        self.assertEqual(perimee['cible']['devis_agricole']['id'], devis.pk)
+        ranger_conception(lead=lead, etat='refus', marche='agricole',
+                          refus={'code': 'agricole', 'champ': 'type_installation', 'message': 'Pompage.'})
         # Lot 8, relecture finale (D-ACAL-106) — un Technicien (sa visite, aucun code ``ventes_*``) reçoit
         # le même champ de panneaux, un devis agricole qui existe sans être nommé ni lié. Mutant « sans
         # _sans_devis_nomme » ⇒ rouge.
@@ -588,6 +607,7 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         lu = reponse.data['cible']
         self.assertEqual((lu['panneaux'], lu['source'], lu['devis_agricole']),
                          (7, 'devis', {'id': None, 'reference': None}))
+        self.assertIsNone(reponse.data['pompe_devis'])
         self.assertNotIn('DEV-202611-1268', str(reponse.data['cible']))
 
 

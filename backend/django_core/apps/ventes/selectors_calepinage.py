@@ -467,7 +467,9 @@ def cible_du_devis_agricole_du_lead(lead_id, company):
     récent QUI PORTE DES PANNEAUX (un brouillon vide plus récent ne masque pas un
     devis plus ancien), ou ``None``. La MÊME lecture que l'atelier devis
     (``cible_depuis_lignes``) : aucun second dimensionnement. Lecture seule,
-    bornée par ``company``."""
+    bornée par ``company``.
+
+    ``pompe`` : la ligne de pompe de CE devis (``_pompe_du_devis``) ou ``None``."""
     from .models import Devis
     from .selectors import devis_en_jeu
     from .services import cible_depuis_lignes
@@ -483,7 +485,28 @@ def cible_du_devis_agricole_du_lead(lead_id, company):
         if cible.get('panneaux'):
             return {'panneaux': int(cible['panneaux']), 'kwc': cible.get('kwc'),
                     'panel_watt': cible.get('panel_watt'),
-                    'devis': {'id': devis.pk, 'reference': devis.reference or ''}}
+                    'devis': {'id': devis.pk, 'reference': devis.reference or ''},
+                    'pompe': _pompe_du_devis(devis)}
+    return None
+
+
+def _pompe_du_devis(devis):
+    """La première ligne de POMPE du devis : ``{produit, designation, pompe_kw}``
+    ou ``None``. Lignes retenues (ni optionnelle, ni variante « avec »), rôle lu
+    par ``stock`` (``role_pompage_produit``). Aucun prix, jamais ``prix_achat``."""
+    from apps.stock.selectors import role_pompage_produit
+
+    lignes = (devis.lignes
+              .filter(type_ligne='produit', produit_id__isnull=False, optionnelle=False)
+              .exclude(variante='avec')
+              .select_related('produit', 'produit__categorie')
+              .order_by('id'))
+    for ligne in lignes:
+        if role_pompage_produit(ligne.produit) == 'pompe':
+            kw = ligne.produit.pompe_kw
+            return {'produit': ligne.produit_id,
+                    'designation': ligne.designation or ligne.produit.nom,
+                    'pompe_kw': float(kw) if kw else None}
     return None
 
 

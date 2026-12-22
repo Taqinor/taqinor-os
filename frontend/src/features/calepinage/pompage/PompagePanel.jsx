@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
-import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
+import { oublierLecturesServies, useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import { totalPose } from '../surfacePose'
 import { formatNumber } from '../../../lib/format'
 import { libelleSource } from '../production/DiagrammePertes.helpers'
@@ -604,8 +604,10 @@ export default function PompagePanel({ calepinageId: idPropose }) {
   // barre du projet (`totalPose` : pans tracés + surfaces de pose, champ au sol et ombrière) ; `—` sans aucun module.
   const { donnees: documentLu } = useLectureServie('document', calepinageId)
   const posesDocument = totalPose(documentLu?.roof_layout)?.panneaux || null
-  const valeurDe = (cle) => (saisie[cle] !== undefined ? saisie[cle] : prefill[cle]?.valeur)
-  const mentionDe = (cle) => (saisie[cle] === undefined && prefill[cle]
+  // Priorité : la frappe, puis la saisie ENREGISTRÉE (réouverture), puis la fiche du lead.
+  const saisies = { ...contexte?.pompage_saisie, ...saisie }
+  const valeurDe = (cle) => (saisies[cle] !== undefined ? saisies[cle] : prefill[cle]?.valeur)
+  const mentionDe = (cle) => (saisies[cle] === undefined && prefill[cle]
     ? `Repris de la fiche du lead${prefill[cle].libelle ? ` · ${prefill[cle].libelle}` : ''}` : null)
 
   const calculer = (evenement) => {
@@ -615,15 +617,19 @@ export default function PompagePanel({ calepinageId: idPropose }) {
     setRefus(null)
     // Un champ vide n'est JAMAIS envoyé : l'absence reste une absence.
     // ACAL821 — une pompe ne garde que ses valeurs saisies ; une ligne vide disparaît.
-    const pompes = (saisie.pompes_variateur ?? []).map((p) => Object.fromEntries(
+    const pompes = (saisies.pompes_variateur ?? []).map((p) => Object.fromEntries(
       Object.entries(p).filter(([, v]) => v !== '' && v != null))).filter((p) => Object.keys(p).length)
     const repris = Object.fromEntries(Object.entries(prefill).map(([cle, p]) => [cle, p.valeur]))
     const corps = Object.fromEntries(
-      Object.entries({ ...repris, ...saisie, pompes_variateur: pompes }).filter(([, v]) => v !== '' && v != null
+      Object.entries({ ...repris, ...saisies, pompes_variateur: pompes }).filter(([, v]) => v !== '' && v != null
         && !(Array.isArray(v) && v.length === 0)),
     )
     Promise.resolve(calepinageApi.calepinages.pompage(calepinageId, corps))
-      .then((res) => setResultat(res?.data ?? null))
+      .then((res) => {
+        // La saisie vient d'être rangée : la prochaine ouverture doit la relire.
+        oublierLecturesServies('contexte', calepinageId)
+        setResultat(res?.data ?? null)
+      })
       .catch((e) => {
         setResultat(null)
         setRefus(e?.response?.data?.detail
@@ -635,6 +641,10 @@ export default function PompagePanel({ calepinageId: idPropose }) {
   const erreurs = resultat?.erreurs ?? {}
   const champsFautifs = Object.keys(erreurs)
   const pompe = resultat?.pompe ?? null
+  // Quand un devis agricole porte une pompe, c'est ELLE la pompe du projet ; la sélection du calcul
+  // n'apparaît qu'en proposition distincte, et seulement si elle diffère.
+  const pompeDevis = contexte?.pompe_devis ?? null
+  const autrePompe = !pompeDevis || (pompe != null && pompe.produit !== pompeDevis.produit)
   const variateur = resultat?.variateur ?? null
   const chaines = resultat?.chaines_variateur ?? null
   // ACAL811 — `non_verifiable` nomme le champ à saisir : le motif se pose SOUS lui.
@@ -674,6 +684,12 @@ export default function PompagePanel({ calepinageId: idPropose }) {
           className={`mt-3 text-sm ${COULEUR_REFUS}`}>{refus}</p>
       )}
 
+      {pompeDevis && (
+        <p className="text-sm text-foreground mb-3" data-testid="cal-pompage-pompe-devis">
+          Pompe du devis {pompeDevis.devis.reference} : {pompeDevis.designation}
+          {pompeDevis.pompe_kw != null ? ` · ${formatNumber(pompeDevis.pompe_kw)} kW` : ''}
+        </p>
+      )}
       <form onSubmit={calculer} noValidate data-testid="cal-pompage-form">
         {CHAMPS.map(([groupe, titre, champs]) => (
           <fieldset key={groupe} className="mt-4" data-testid={`cal-pompage-groupe-${groupe}`}>
@@ -694,18 +710,18 @@ export default function PompagePanel({ calepinageId: idPropose }) {
               ))}
             </div>
             {groupe === 'niveau_eau' && (
-              <MoisNiveauBas choisis={saisie.mois_niveau_bas} onChange={majChamp} />
+              <MoisNiveauBas choisis={saisies.mois_niveau_bas} onChange={majChamp} />
             )}
             {groupe === 'champ_solaire' && (
               <>
                 <p className="mt-2 text-sm text-foreground">{`Modules posés : ${valeur(chaines?.modules_poses ?? posesDocument)}`}</p>
-                <ChoixAppoint choisi={saisie.appoint} onChange={majChamp} />
+                <ChoixAppoint choisi={saisies.appoint} onChange={majChamp} />
                 <VerdictAppoint bloc={resultat?.appoint_variateur} />
               </>
             )}
           </fieldset>
         ))}
-        <PompesParVariateur pompes={saisie.pompes_variateur} mode={saisie.mode_pompes} onChange={majChamp} />
+        <PompesParVariateur pompes={saisies.pompes_variateur} mode={saisies.mode_pompes} onChange={majChamp} />
         <button
           type="submit"
           disabled={enCours}
@@ -753,13 +769,13 @@ export default function PompagePanel({ calepinageId: idPropose }) {
               )}
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">Débit à cette HMT<Pourquoi cle="pompage.debit_hmt" valeurs={resultat} /></dt>
             </div>
-            <div data-testid="cal-pompage-pompe">
+            {autrePompe && <div data-testid="cal-pompage-pompe">
               <dd className="text-sm text-foreground">{valeur(pompe?.nom)}</dd>
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">
-                Pompe retenue{pompe?.pompe_kw != null ? ` · ${pompe.pompe_kw} kW` : ''}
+                {pompeDevis ? 'Autre pompe proposée par le calcul' : 'Pompe retenue'}{pompe?.pompe_kw != null ? ` · ${pompe.pompe_kw} kW` : ''}
                 <Pourquoi cle="pompage.pompe" valeurs={resultat} />
               </dt>
-            </div>
+            </div>}
             <div data-testid="cal-pompage-variateur">
               <dd className="text-sm text-foreground">{valeur(variateur?.nom)}</dd>
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">Variateur assorti<Pourquoi cle="pompage.variateur" valeurs={resultat} /></dt>

@@ -369,6 +369,9 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertNotIn('calepinage', stocke)
         self.assertNotIn('erreurs', stocke)
         self.assertNotIn('"prix', json.dumps(stocke))  # aucune clé « prix »
+        # La saisie est rangée à côté, telle que reçue : le panneau la recharge.
+        self.assertEqual(self.calepinage.resultat['pompage_saisie']['hmt_saisie'],
+                         self._complet()['hmt_saisie'])
         # un nouveau POST remplace le précédent
         second = self._calepinage(dict(self._complet(), heures_pompage=5))
         self.assertTrue(second['enregistre'])

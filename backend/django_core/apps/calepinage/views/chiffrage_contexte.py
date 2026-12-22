@@ -31,7 +31,40 @@ def avec_chiffrage(contexte, calepinage, user=None):
         calepinage=_conception_servie(contexte, calepinage),
         company=getattr(calepinage, 'company', None)))
     servi = servi if _lit_les_devis(user) else _sans_montants(servi)
+    from ..services.pret_a_envoyer import lead_refuse_le_devis
+
+    requis = lead_refuse_le_devis(calepinage)
+    servi['devis_agricole_requis'] = requis
+    servi, pompe = _devis_agricole_du_lead(servi, calepinage, requis)
+    servi['pompe_devis'] = pompe if _nomme_les_devis(user) else None
+    # La saisie du dernier pompage enregistré : le panneau la recharge.
+    resultat = getattr(calepinage, 'resultat', None)
+    saisie = resultat.get('pompage_saisie') if isinstance(resultat, dict) else None
+    servi['pompage_saisie'] = saisie if isinstance(saisie, dict) else None
     return servi if _nomme_les_devis(user) else _sans_devis_nomme(servi)
+
+
+def _devis_agricole_du_lead(contexte, calepinage, requis):
+    """``(contexte, pompe)`` d'un calepinage de pompage. ``pompe`` :
+    ``{devis: {id, reference}, produit, designation, pompe_kw}`` ou ``None`` (lue
+    par le sélecteur de ventes, aucun prix). Quand le lead exige le devis
+    agricole mais que la conception rangée ne le dit pas encore,
+    ``cible.devis_agricole`` est complété : l'atelier ouvre le devis existant."""
+    if requis is None:
+        requis = (contexte.get('chiffrage') or {}).get('marche') == 'agricole'
+    if not requis:
+        return contexte, None
+    from apps.ventes.selectors_calepinage import cible_du_devis_agricole_du_lead
+
+    lu = cible_du_devis_agricole_du_lead(
+        getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None))
+    if not lu:
+        return contexte, None
+    cible = contexte.get('cible')
+    if isinstance(cible, dict) and cible.get('devis_agricole') is None:
+        contexte = dict(contexte, cible=dict(cible, devis_agricole=lu['devis']))
+    pompe = lu.get('pompe')
+    return contexte, dict(pompe, devis=lu['devis']) if pompe else None
 
 
 def _nomme_les_devis(user):

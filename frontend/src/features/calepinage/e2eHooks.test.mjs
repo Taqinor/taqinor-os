@@ -680,6 +680,7 @@ export const ALL_HOOKS = [
   'cal-pompage-panel',
   'cal-pompage-point',
   'cal-pompage-pompe',
+  'cal-pompage-pompe-devis',
   'cal-pompage-refus',
   'cal-pompage-aide-calcul',
   'cal-pompage-enregistrement',

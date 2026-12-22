@@ -64,7 +64,9 @@ export function leadToBuilderPayload(lead) {
 // `chiffrage` du design-context (`chiffrage.marche`, lu du lead par ventes). Un outil de pose seulement : ni économies, ni
 // kWh de réseau, ni onduleur, ni batterie.
 export function estAtelierPompage(contexte) {
-  return contexte?.chiffrage?.marche === 'agricole'
+  // Le critère SERVI du refus serveur (fiche du lead) prime ; sans lead (`null`), le marché de la conception.
+  const requis = contexte?.devis_agricole_requis
+  return typeof requis === 'boolean' ? requis : contexte?.chiffrage?.marche === 'agricole'
 }
 
 // Lot 64 — les avertissements du bandeau. La phrase « Aucune géométrie de toiture connue… » vient du contexte servi au

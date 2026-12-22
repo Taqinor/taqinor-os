@@ -850,11 +850,12 @@ class PretAEnvoyerPompageSansBaseTest(SimpleTestCase):
     """Lot 69 (agricole-atelier) — le devis d'un pompage est refusé (409, ``test_lead_agricole_409``) : la porte
     de « prêt à envoyer ? » le DIT (``devis_agricole`` bloquant, la phrase du refus), jamais « Prêt à envoyer »."""
 
-    def _controles(self, pompage):
+    def _controles(self, pompage, requis=None):
         from apps.calepinage.services import pret_a_envoyer as service
 
         simulation = {'code': 'simulation_fraiche', 'etat': 'ok'}
         with mock.patch.object(service, '_pompage', return_value=pompage), \
+                mock.patch.object(service, 'lead_refuse_le_devis', return_value=requis), \
                 mock.patch.object(service, '_portes', return_value=[]), \
                 mock.patch.object(service, '_devis_lie', return_value=[]), \
                 mock.patch.object(service, '_simulation', return_value=simulation):
@@ -872,6 +873,10 @@ class PretAEnvoyerPompageSansBaseTest(SimpleTestCase):
         self.assertEqual(rendu['controles'][0]['cause'], MESSAGE_LEAD_AGRICOLE)
         self.assertEqual(set(contrat['codes_du_pompage']), {'devis_agricole'})
         self.assertNotIn('devis_agricole', contrat['codes_produits'])
+        # La fiche du lead prime sur le marché de la conception (critère du refus serveur), dans les deux sens.
+        self.assertEqual(self._controles(pompage=False, requis=True)['controles'], rendu['controles'])
+        self.assertEqual([c['code'] for c in self._controles(pompage=True, requis=False)['controles']],
+                         ['simulation_fraiche'])
         autre = self._controles(pompage=False)
         self.assertEqual([c['code'] for c in autre['controles']], ['simulation_fraiche'])
         self.assertTrue(autre['pret'])

@@ -8,16 +8,16 @@ import { Link } from 'react-router-dom'
 const PHRASE_DEVIS_AGRICOLE_NON_NOMME = 'Un devis agricole du lead porte ce champ (accès réservé aux rôles du module Ventes).'
 
 /* Lot 69 (agricole-atelier) — le MÊME renvoi sert de bouton principal de l'atelier d'un lead agricole : jamais
-   « Générer le devis » (le serveur refuse ce devis à un lead agricole), toujours le devis agricole. */
-export function LienDevisAgricole({ contexte, className = 'cal-res-lien' }) {
+   « Générer le devis » (le serveur refuse ce devis à un lead agricole), toujours le devis agricole. LE seul endroit qui
+   décide cible et libellé : le panneau, l'outil de pose et la barre du haut le rendent tous trois. */
+export function LienDevisAgricole({ contexte, className = 'cal-res-lien', style = { alignSelf: 'flex-start' }, ...attributs }) {
   const lead = contexte?.calepinage?.lead ?? null
   const devis = contexte?.cible?.devis_agricole ?? null
   const ouvrir = devis?.id != null
   const creation = lead != null ? `/ventes/devis/nouveau?lead=${lead}` : '/ventes/devis'
   if (devis != null && !ouvrir) return <p className="cal-res-sourdine m-0">{PHRASE_DEVIS_AGRICOLE_NON_NOMME}</p>
   return (
-    <Link to={ouvrir ? `/ventes/devis/${devis.id}` : creation} className={className}
-      style={{ alignSelf: 'flex-start' }}>
+    <Link to={ouvrir ? `/ventes/devis/${devis.id}` : creation} className={className} style={style} {...attributs}>
       {ouvrir ? `Ouvrir le devis agricole${devis.reference ? ` ${devis.reference}` : ''}` : 'Créer le devis agricole'}
     </Link>
   )
