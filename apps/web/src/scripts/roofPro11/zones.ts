@@ -348,6 +348,13 @@ export function nouveauPanDepuisContour(
   return { ok: true, pan: panVierge(existants, ring, moduleDepart) };
 }
 
+/** Lot 73 (f) — la pose qu'un plan de rendu émet au document : ses premières cellules, le kWc au prorata. */
+function poseDuPlanDeRendu(rp: NonNullable<AreaRecord['renderPlan']>): { panels: number; kwc: number } {
+  const n = rp.grid.panels.length;
+  const panels = Math.min(n, Math.round(rp.count));
+  return { panels, kwc: n ? (rp.grid.kwc * panels) / n : 0 };
+}
+
 /** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
  *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel. */
 export function poserModuleDeDepart(
@@ -355,7 +362,13 @@ export function poserModuleDeDepart(
   zonesDuDocument: readonly { geometry?: { moduleId?: unknown } }[] | null | undefined,
   depart: ModuleDocument | null,
 ): void {
-  if (!depart || (zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) return;
+  if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
+    // Lot 73 (e) — un document à UN module : le pan qui n'en porte pas (second pan vide) prend le sien, jamais le 720 W.
+    const ids = new Set(pans.filter((p) => !p.existant && p.moduleId).map((p) => p.moduleId));
+    if (ids.size === 1) for (const p of pans) if (!p.existant && !p.moduleId) p.moduleId = [...ids][0];
+    return;
+  }
+  if (!depart) return;
   for (const p of pans) if (!p.existant) p.moduleId = depart.id;
 }
 
@@ -589,7 +602,10 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const total = aggregateAreas(results, targetAnnualKwh, annualSavingsMad);
     // T4-X2-010 — un pan NON actif se lit sur sa pose ENREGISTRÉE (ce que le document émet) : rouvert, il n'a pas de
     // `result` et le tableau disait « 0 modules · à calculer » à côté d'une barre qui comptait ses panneaux.
-    const posesAffichees = areas.map((a) => poseAfficheeDuPan(a, activeAreaId, liveActive));
+    // Lot 73 (f) — un pan non actif sans pose enregistrée se lit sur son plan de rendu, comme le document l'émet (prefill).
+    const poseDuPan = (a: AreaRecord) => (a.id !== activeAreaId && !a.geometrieEnregistree && a.renderPlan && Math.round(a.renderPlan.count) >= 1
+      ? poseDuPlanDeRendu(a.renderPlan) : poseAfficheeDuPan(a, activeAreaId, liveActive));
+    const posesAffichees = areas.map((a) => poseDuPan(a));
     total.panels = posesAffichees.reduce((s, p) => s + (p?.panels ?? 0), 0);
     total.kwc = posesAffichees.reduce((s, p) => s + (p?.kwc ?? 0), 0);
     // ACAL851 — le module CHOISI de chaque pan (le kWc de zone du solveur pour un pan sans choix).
@@ -623,7 +639,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // D2 (ACAL554) — idem pour son type de toit, sa pente et sa face : les curseurs les changent sans réécrire l'enregistrement,
     // la ligne du tableau ne doit pas dire 22° / 180° quand les curseurs disent 17° / 216°.
     const pansVivants = areas.map((a) => (a.id === activeAreaId ? { ...a, vertices: ctx.vertices, roofType: ctx.roofType, pitchDeg: ctx.pitchDeg, facingAzimuthDeg: ctx.facingAzimuthDeg } : a));
-    const stats = computePanStats(pansVivants, (a) => poseAfficheeDuPan(a, activeAreaId, liveActive), moduleDuPan); // T4-X2-010
+    const stats = computePanStats(pansVivants, (a) => poseDuPan(a), moduleDuPan); // T4-X2-010
     const multiBuilding = hasMultipleBuildings(stats);
 
     if (areasListEl) {
@@ -643,7 +659,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       triBtn.hidden = areas.length < 2;
       triBtn.setAttribute('aria-pressed', String(triParAcces));
       const rowHtml = (a: AreaRecord, i: number): string => {
-        const r = poseAfficheeDuPan(a, activeAreaId, liveActive); // T4-X2-010
+        const r = poseDuPan(a); // T4-X2-010
         const active = a.id === activeAreaId;
         const panels = r ? fmt(r.panels) : '—';
         const kwcPan = r ? kwcDeLaPose(a, r).kwc : null; // Lot 22 — même calcul que le total du site, au module du pan
