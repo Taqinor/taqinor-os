@@ -53,7 +53,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
+
+from .garde_rendu import empreinte_du_rendu
 
 __all__ = ['CHAMPS_VOLATILS', 'EMPREINTE_DU_RENDU', 'VERSION_RENDU',
            'empreinte_des_entrees', 'empreinte_du_rendu']
@@ -77,28 +78,11 @@ VERSION_RENDU = 3
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
 #: échoue : monter ``VERSION_RENDU`` d'un cran si le document imprimé change
-#: (sinon une version remise périmée serait resservie), puis ranger ici, sous
-#: le numéro de version, la valeur que le test affiche.
+#: (sinon une version remise périmée serait resservie), puis refiger la valeur
+#: avec ``python backend/django_core/apps/calepinage/services/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    3: 'b540873b39032bc1d604b4d59d327931f9a89edde8822510ec033a9becf556c0',
+    3: '5cc21f1f8a6599c48634f4759070b44d5edc22b6480b05ee5c2fc0ae1420ac70',
 }
-
-
-def empreinte_du_rendu():
-    """Le SHA-256 du CONTENU des modules qui mettent le rapport en page :
-    ``services/rapport/*.py``, le gabarit commun et la table des libellés.
-    Fins de ligne normalisées : même valeur sous Windows et en CI."""
-    dossier = Path(__file__).resolve().parent
-    fichiers = sorted((dossier / 'rapport').glob('*.py'),
-                      key=lambda f: f.name)
-    fichiers += [dossier / 'documents' / nom for nom in (
-        'gabarit_document.py', 'libelles_document.py')]
-    total = hashlib.sha256()
-    for fichier in fichiers:
-        contenu = fichier.read_bytes().replace(b'\r\n', b'\n')
-        total.update(fichier.name.encode('utf-8') + b'\0')
-        total.update(hashlib.sha256(contenu).digest())
-    return total.hexdigest()
 
 
 def _sans_volatils(valeur):
