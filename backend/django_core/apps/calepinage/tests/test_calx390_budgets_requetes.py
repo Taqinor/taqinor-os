@@ -783,6 +783,120 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertLessEqual(croissance, 8 * self._REQUETES_PAR_LIGNE_MATERIEL_REEL,
                              '%d requêtes de plus pour 8 lignes' % croissance)
 
+    # ── Témoins par clé de ``cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
+    def _semer_frais_sous_marqueur(self):
+        """Les lignes « frais » de la file, l'entrée portant un ``onduleur_produit`` (SANS marqueur
+        ``onduleur_repris``), leur empreinte rangée recalculée sous le seam « matériel selon marqueur » :
+        ``(pks frais, seam)``. Le seam imite ``equipements.designation_retenue`` : l'onduleur du matériel
+        résolu dépend de ``variantes.onduleur_repris_valide`` (le matériel réel lit la base, absente ici)."""
+        import copy
+
+        from apps.calepinage.selectors import resultat_servi
+        from apps.calepinage.services.electrique import CLE_ENTREE, CLE_SIMULATION
+        from apps.calepinage.services.variantes import onduleur_repris_valide
+
+        from .acal_livrables_helpers import MATERIEL
+
+        def materiel_selon_marqueur(company, donnees, calepinage=None, **_):
+            materiel = copy.deepcopy(MATERIEL)
+            if onduleur_repris_valide(getattr(calepinage, 'resultat', None)):
+                materiel['designations'] = {**materiel['designations'], 'onduleur': 'Onduleur repris (témoin)'}
+            return materiel
+
+        seam = mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                          side_effect=materiel_selon_marqueur)
+        calepinages = semer_file_simulee(self, self._devis)
+        frais = sorted(c.pk for c, cas in zip(calepinages, CAS_FILE_SIMULEE) if cas == 'frais')
+        with seam:
+            for pk in frais:
+                ligne = Calepinage.objects.get(pk=pk)
+                resultat = copy.deepcopy(ligne.resultat)
+                resultat[CLE_ENTREE] = {**resultat[CLE_ENTREE], 'onduleur_produit': 7}
+                Calepinage.objects.filter(pk=pk).update(resultat=resultat)
+                ligne.resultat = resultat
+                resultat[CLE_SIMULATION]['hash_entree'] = resultat_servi(ligne)['hash_entree']
+                Calepinage.objects.filter(pk=pk).update(resultat=resultat)
+        return frais, seam
+
+    def _temoin_cle_du_jugement(self, ajout):
+        """La clé ajoutée au ``resultat`` des lignes fraîches change leur verdict : la liste (jugement sur
+        les seules clés lues) rend la MÊME carte que la lecture d'avant (``resultat`` entier), « périmée »."""
+        import contextlib
+
+        from apps.calepinage.services import lecture_liste
+
+        frais, seam = self._semer_frais_sous_marqueur()
+        with contextlib.ExitStack() as pile:
+            pile.enter_context(seam)
+            _lire_liste(self)  # à blanc : caches de processus
+            avant, _capture = _lire_liste(self)
+            self.assertEqual({ligne['production_nature'] for ligne in avant if ligne['id'] in frais},
+                             {lecture_liste.NATURE_SIMULATION}, 'précondition : les lignes fraîches sont à jour')
+            for pk in frais:
+                ligne = Calepinage.objects.get(pk=pk)
+                Calepinage.objects.filter(pk=pk).update(resultat={**ligne.resultat, **ajout(ligne.resultat)})
+            nouvelles, capture = _lire_liste(self)
+            with mock.patch.object(lecture_liste, 'precharger_la_page'):  # la lecture d'avant
+                anciennes, _capture = _lire_liste(self)
+        self.assertEqual(nouvelles, anciennes)
+        self.assertEqual({ligne['production_nature'] for ligne in nouvelles if ligne['id'] in frais},
+                         {lecture_liste.NATURE_SIMULATION_PERIMEE})
+        self.assertEqual(_resultat_entier_charge(capture), 0)
+        return frais
+
+    def test_a6_temoin_onduleur_repris_la_liste_juge_comme_la_lecture_entiere(self):
+        """Lot 73 (E2) — l'onduleur REPRIS d'une variante (``onduleur_repris``) change le matériel jugé :
+        retirer cette clé de ``cles_lues_par_le_jugement`` rendrait la carte « à jour » ici, « périmée »
+        à la lecture entière."""
+        from apps.calepinage.services.electrique import CLE_ENTREE
+        from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS
+
+        self._temoin_cle_du_jugement(lambda resultat: {CLE_ONDULEUR_REPRIS: {
+            'onduleur_produit': resultat[CLE_ENTREE]['onduleur_produit'], 'provenance': 'original'}})
+
+    def test_a7_temoin_raccordement_saisi_la_liste_juge_comme_la_lecture_entiere(self):
+        """Lot 73 (E2) — un raccordement saisi à la main (``raccordement_saisie``) entre dans l'empreinte :
+        retirer cette clé de la liste rendrait la carte « à jour » ici, « périmée » à la lecture entière."""
+        from apps.calepinage.services.raccordement import CLE_SAISIE
+
+        self._temoin_cle_du_jugement(lambda resultat: {CLE_SAISIE: {'cos_phi': 0.95}})
+
+    def test_a8_la_liste_des_cles_lues_est_exactement_celles_des_trois_lecteurs(self):
+        """Lot 73 (E2) — ``cles_lues_par_le_jugement`` = les trois clés lues par ``electrique.entree_stockee``,
+        ``variantes.onduleur_repris_valide`` et ``raccordement.saisie_du_calepinage`` ; par comportement, un
+        ``resultat`` réduit à ces trois clés donne le même jugement que l'entier (à jour, onduleur repris,
+        raccordement saisi)."""
+        import copy
+
+        from apps.calepinage.services import lecture_liste
+        from apps.calepinage.services.electrique import CLE_ENTREE, CLE_SIMULATION
+        from apps.calepinage.services.raccordement import CLE_SAISIE
+        from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS
+
+        cles = lecture_liste.cles_lues_par_le_jugement()
+        self.assertEqual(sorted(cles), sorted(('entree_electrique', 'onduleur_repris', 'raccordement_saisie')))
+        self.assertEqual(sorted(cles), sorted((CLE_ENTREE, CLE_ONDULEUR_REPRIS, CLE_SAISIE)))
+        frais, seam = self._semer_frais_sous_marqueur()
+        ligne = Calepinage.objects.get(pk=frais[0])
+        variantes = {
+            'a_jour': {},
+            'onduleur_repris': {CLE_ONDULEUR_REPRIS: {
+                'onduleur_produit': ligne.resultat[CLE_ENTREE]['onduleur_produit']}},
+            'raccordement': {CLE_SAISIE: {'cos_phi': 0.95}},
+        }
+        jugements = {}
+        with seam:
+            for nom, ajout in variantes.items():
+                entier = copy.copy(ligne)
+                entier.resultat = {**ligne.resultat, **ajout}
+                reduit = copy.copy(ligne)
+                reduit.resultat = {cle: entier.resultat[cle] for cle in cles if cle in entier.resultat}
+                for porteur in (entier, reduit):
+                    setattr(porteur, lecture_liste._ATTR_HASH_SIMULATION, ligne.resultat[CLE_SIMULATION]['hash_entree'])
+                jugements[nom] = (lecture_liste._simulation_a_jour(entier), lecture_liste._simulation_a_jour(reduit))
+        self.assertEqual(jugements, {'a_jour': (True, True), 'onduleur_repris': (False, False),
+                                     'raccordement': (False, False)})
+
     def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
         from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi
 
