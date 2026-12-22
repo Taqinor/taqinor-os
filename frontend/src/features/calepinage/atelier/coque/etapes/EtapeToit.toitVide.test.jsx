@@ -207,7 +207,7 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
     c.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 5, kwc: 3.58, module_wc: 715 } } })
     c.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
     c.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-    c.resultat.mockResolvedValue({ data: { simule: false } })
+    c.resultat.mockResolvedValue({ data: { statut: 'absent' } })
     c.explications.mockResolvedValue({ data: { entrees: [] } })
     c.couverture.mockResolvedValue({ data: null })
   })
