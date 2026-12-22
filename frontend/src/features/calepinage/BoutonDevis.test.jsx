@@ -1215,13 +1215,11 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     const SUBSTITUE = exempleContrat('calepinage', 'calepinage_publication', 'exemple_409_module_substitue')
     const avant = nombreErreursEmises()
     const amener = vi.fn() // lot 69 — jamais muet sous le pli (pose_incomplete d'un champ au sol : même chemin, `detail` nu)
-    const defaut = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = amener
     calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({ response: { status: 409, data: SUBSTITUE } })
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
     await userEvent.click(await screen.findByTestId('cal-generer-devis'))
     const bloc = await screen.findByTestId('cal-devis-conflit')
-    Element.prototype.scrollIntoView = defaut
     expect(bloc).toHaveAttribute('role', 'alert')
     expect(amener.mock.instances).toContain(bloc)
     expect(bloc).toHaveTextContent(SUBSTITUE.detail)
