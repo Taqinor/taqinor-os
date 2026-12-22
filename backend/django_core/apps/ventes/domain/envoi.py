@@ -640,10 +640,8 @@ def _poser_naissance_ecretage(devis, statut_engage):
         with transaction.atomic():
             poser_naissance(devis, statut_engage=statut_engage)
     except Exception:  # noqa: BLE001 — l'écrêtage ne bloque jamais un engagement (D-ENF22-BLE001)
-        if getattr(devis, 'etude_params', None) != avant:  # seule la clé de l'écrêtage a pu bouger
-            from apps.ventes.domain.ecretage_onduleur import CLE
-            from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, appliquer
-            appliquer(devis, proprietaire=MOTEUR_ECRETAGE, **{CLE: (avant or {}).get(CLE)})
+        from apps.ventes.domain.etude_schema import rendre_en_memoire
+        rendre_en_memoire(devis, avant)
         logger.warning("écrêtage onduleur : naissance non posée à l'engagement de %s",
                        getattr(devis, 'reference', '?'), exc_info=True)
 

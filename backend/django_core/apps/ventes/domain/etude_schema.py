@@ -802,6 +802,13 @@ def appliquer(devis, *, proprietaire=None, **cles):
     return bloc
 
 
+def rendre_en_memoire(devis, bloc):
+    """Rend à ``devis.etude_params`` le bloc qu'il portait AVANT une écriture annulée (point de
+    sauvegarde défait) : la mémoire redevient ce que la base contient. Rien n'est persisté et aucune
+    clé n'est fusionnée — c'est un retour arrière, pas une écriture."""
+    devis.etude_params = bloc
+
+
 def ecrire(devis, *, proprietaire=None, **cles):
     """L'UNIQUE écrivain d'``etude_params`` — il FUSIONNE, il ne remplace pas.
 
