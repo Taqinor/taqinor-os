@@ -100,16 +100,39 @@ export function affectationComplete(lignes, proposees, marques) {
  * (`electrique.onduleurs[0].nombre`, la même évaluation que la borne serveur). Nombre non servi : aucune phrase
  * (le serveur ne borne pas non plus). Une phrase par chaîne ; le numéro tapé n'est ni changé ni arrondi.
  */
-export function onduleursInexistants(lignes, nombre) {
+export function onduleursInexistants(lignes, nombre, affiches = new Map()) {
   if (!Number.isInteger(nombre) || nombre < 1) return []
   const choix = nombre === 1 ? 'choisissez 1' : nombre === 2 ? 'choisissez 1 ou 2' : `choisissez un numéro de 1 à ${nombre}`
   const compte = nombre === 1 ? 'n\'en compte qu\'un' : `n'en compte que ${nombre}`
   const phrases = new Map()
   for (const { chaine, onduleur } of lignes || []) {
     if (chaine == null || onduleur == null || (onduleur >= 1 && onduleur <= nombre) || phrases.has(chaine)) continue
-    phrases.set(chaine, `Chaîne ${chaine} : l'onduleur ${onduleur} n'existe pas, le matériel désigné ${compte} : ${choix}.`)
+    phrases.set(chaine, `Chaîne ${affiches.get(chaine) ?? chaine} : l'onduleur ${onduleur} n'existe pas, le matériel désigné ${compte} : ${choix}.`)
   }
   return [...phrases.values()]
+}
+
+/* D-ACAL-315 (« sans trou ») — le numéro AFFICHÉ d'une chaîne est servi (`chaine_affichee`) ; `chaine` reste
+   l'identifiant des clés et de ce qui est enregistré. */
+
+/** `Map(identifiant → numéro affiché)` d'une table de lignes. */
+export function numerosAffiches(lignes) {
+  return new Map((lignes || []).filter((l) => l?.chaine != null).map((l) => [l.chaine, l.chaine_affichee ?? l.chaine]))
+}
+
+/** L'APERÇU d'une proposition non enregistrée : la même règle que le serveur (rang 1..n des identifiants). */
+export function renumeroter(lignes) {
+  const ids = [...new Set(lignes.map((l) => l.chaine).filter((n) => n != null))].sort((a, b) => a - b)
+  const rangs = new Map(ids.map((n, i) => [n, i + 1]))
+  return lignes.map((l) => (l.chaine == null ? { ...l, chaine_affichee: null } : { ...l, chaine_affichee: rangs.get(l.chaine) }))
+}
+
+/** L'identifiant de la chaîne que l'utilisateur TAPE (il tape un numéro AFFICHÉ) ; au-delà de la dernière, un
+    identifiant libre. */
+export function identifiantDeNumero(lignes, numero) {
+  const affiches = numerosAffiches(lignes)
+  for (const [id, affiche] of affiches) if (affiche === numero) return id
+  return affiches.size === 0 ? numero : Math.max(...affiches.keys()) + numero - affiches.size
 }
 
 /** Clé de groupe d'une ligne. `null` = module non affecté (gris). */
@@ -122,7 +145,7 @@ export function cleGroupe(ligne, mode) {
 /** Libellé lisible d'un groupe, pour la légende. */
 export function libelleGroupe(ligne, mode) {
   if (mode === 'chaine') {
-    return ligne.chaine == null ? 'Non affecté' : `Chaîne ${ligne.chaine}`
+    return ligne.chaine == null ? 'Non affecté' : `Chaîne ${ligne.chaine_affichee ?? ligne.chaine}`
   }
   if (ligne.mppt == null) return 'Non affecté'
   return ligne.onduleur == null
