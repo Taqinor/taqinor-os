@@ -5,7 +5,7 @@
 // panneau devient le TIROIR du bas (ACAL1835, maquette v2 Tablette). Hooks : `#rp9-studio-scene` / `#rp9-studio-inspecteur`
 // (contrat DOM `rp9-*`), `cal-coque`, `cal-barre-projet`, `cal-rail-etapes`.
 import { test, expect } from '@playwright/test'
-import { uniq, gotoLeads, createLead } from './helpers'
+import { uniq, gotoLeads, createLead, poserToitParApi } from './helpers'
 
 async function ouvrirAtelier(page) {
   await gotoLeads(page)
@@ -120,6 +120,12 @@ test('Coque : une étape pleine (Résultats) masque la carte sans la démonter, 
   await page.setViewportSize({ width: 1440, height: 900 })
   await carteRefusee(page.context())
   await ouvrirAtelier(page)
+  // Lot 69 (toit-vide) — sur le fond de repli l'outil démarre : sans toit tracé, la garde « aucun toit tracé » fermerait
+  // l'étape Résultats. Le toit est posé par l'API, puis l'atelier rouvert.
+  await poserToitParApi(page.request, page.url().match(/\/calepinage\/(\d+)/)[1])
+  await page.reload()
+  await expect(page.locator('#rp9-studio-scene')).toBeAttached()
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   await page.getByTestId('cal-etape-resultats').click()
   await expect(page.getByTestId('cal-coque')).toHaveAttribute('data-cadre', 'plein')
   await expect(page.locator('#rp9-map')).toBeAttached()
