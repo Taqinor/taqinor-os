@@ -275,6 +275,16 @@ describe('FicheCalepinage — l’agrégat CAL17 est lu EN ENTIER', () => {
     expect(screen.getByTestId('cal-fiche-layout_nb_panneaux')).toHaveTextContent('16')
   })
 
+  it('deux horloges, deux libellés : la fiche modifiée et la dernière pose enregistrée ne se confondent plus', () => {
+    // L'en-tête de l'atelier dit « Enregistré à HH:MM » (dernière VERSION) ; la fiche, elle, porte `modifie_le`
+    // (tout changement de la fiche) : même formateur, deux mesures — le libellé doit le dire.
+    rendre({ ...DETAIL, modifie_le: '2026-05-03T01:30:00Z', versions: { ...DETAIL.versions, total: 2, derniere_le: '2026-05-03T00:35:00Z' } })
+
+    expect(screen.getByTestId('cal-fiche-modifie_le')).toHaveTextContent('Fiche modifiée le')
+    expect(screen.getByTestId('cal-fiche-modifie_le')).not.toHaveTextContent(/^Modifié le/)
+    expect(screen.getByTestId('cal-fiche-versions')).toHaveTextContent('pose enregistrée le')
+  })
+
   it('calepinage NEUF : toutes les clés restent rendues, et « — » jamais « 0 »', () => {
     rendre(DETAIL_VIDE)
 

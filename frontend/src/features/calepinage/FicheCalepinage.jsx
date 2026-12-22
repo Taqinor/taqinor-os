@@ -711,7 +711,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
 
         <Champ cle="cree_par" label="Créé par">{personne(detail.cree_par)}</Champ>
         <Champ cle="cree_le" label="Créé le">{moment(detail.cree_le)}</Champ>
-        <Champ cle="modifie_le" label="Modifié le">{moment(detail.modifie_le)}</Champ>
+        <Champ cle="modifie_le" label="Fiche modifiée le">{moment(detail.modifie_le)}</Champ>
 
         {/* Rattachement — le lead ET le client peuvent coexister, ou manquer. */}
         <Champ cle="lead" label="Lead">
@@ -801,7 +801,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
             <>
               <span className="fig">{versions.total}</span>
               {versions.courante_id != null && ` · courante #${versions.courante_id}`}
-              {versions.derniere_le && ` · ${moment(versions.derniere_le)}`}
+              {versions.derniere_le && ` · pose enregistrée le ${moment(versions.derniere_le)}`}
             </>
           )}
         </Champ>
