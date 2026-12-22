@@ -22,6 +22,8 @@ réunit TOUT ce qu'un livrable lit —
   de leurs dates de calcul ;
 * les saisies stockées du registre :data:`services.resultat.CLES_SAISIES`
   (entrée électrique, schéma unifilaire édité, raccordement, dérogations) ;
+* le dernier dimensionnement de POMPAGE enregistré (``pompage_dernier``) et le
+  marché (pompage ou non), qui décide des sections imprimées ;
 * la pose réelle (``PoseReelle``), les photos de site (``PhotoSite``) et —
   ACON48 — les saisies et pièces jointes du SEUL dossier réglementaire passé
   (``dossier``) : aucun pour le pack et les documents ;
@@ -93,6 +95,18 @@ def _saisies_stockees(calepinage):
     resultat = getattr(calepinage, 'resultat', None)
     resultat = resultat if isinstance(resultat, dict) else {}
     return _sans_volatils({cle: resultat.get(cle) for cle in CLES_SAISIES})
+
+
+def _pompage(calepinage):
+    """Ce que le rapport d'étude imprime d'un POMPAGE : le dernier
+    dimensionnement enregistré (``resultat['pompage_dernier']``, sa date
+    comprise : elle est imprimée) et le marché, qui choisit les sections."""
+    from .rapport import est_pompage
+
+    resultat = getattr(calepinage, 'resultat', None)
+    resultat = resultat if isinstance(resultat, dict) else {}
+    return {'marche_pompage': bool(est_pompage(calepinage)),
+            'dernier': resultat.get('pompage_dernier')}
 
 
 def _lignes_liees(calepinage, dossier=None):
@@ -202,6 +216,7 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
         'document': empreinte_document(getattr(calepinage, 'roof_layout', None)),
         'simulation': _simulation_servie(calepinage),
         'saisies': _saisies_stockees(calepinage),
+        'pompage': _pompage(calepinage),
         'lignes': _lignes_liees(calepinage, dossier),
         'gabarits': _gabarits(company),
         'identite': _identite(calepinage),

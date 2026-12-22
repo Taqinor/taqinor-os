@@ -102,6 +102,16 @@ class EmpreinteLivrableTest(TestCase):
     def _raccordement(self):
         self._saisie('raccordement_saisie', {'distance_m': 17})
 
+    def _pompage(self):
+        self._saisie('pompage_dernier', {'enregistre_le': '2026-12-01',
+                                         'resultat': {'debit_m3_h': 12}})
+
+    def _pompage_redimensionne(self):
+        self._pompage()
+        self._avant = self._empreinte()
+        self._saisie('pompage_dernier', {'enregistre_le': '2026-12-01',
+                                         'resultat': {'debit_m3_h': 14}})
+
     def _sld(self):
         self._saisie('sld_edition', {'notes': ['repère Q1 déplacé']})
 
@@ -187,6 +197,8 @@ class EmpreinteLivrableTest(TestCase):
             'entree_electrique': self._entree_electrique,
             'raccordement_saisie': self._raccordement,
             'sld_edition': self._sld,
+            'pompage_dernier': self._pompage,
+            'pompage_redimensionne': self._pompage_redimensionne,
             'pose_reelle_saisie': self._pose_reelle,
             'pose_reelle_corrigee': self._pose_corrigee,
             'gabarit_ajoute': self._gabarit,
