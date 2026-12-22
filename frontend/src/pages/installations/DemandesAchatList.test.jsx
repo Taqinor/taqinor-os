@@ -449,3 +449,23 @@ describe('DemandesAchatList — ACHT1421 (prix d\'achat réservé)', () => {
     expect(screen.getByLabelText('Prix estimé')).toBeInTheDocument()
   })
 })
+
+describe('DemandesAchatList — rejeu lot 2 R4 (un 403 n’est pas une liste vide)', () => {
+  it('un 403 de la liste dit le refus, sans « Nouvelle demande » ni liste vide', async () => {
+    installationsApi.getDemandesAchat.mockRejectedValue({ response: { status: 403, data: { detail: 'Accès réservé aux rôles du module.' } } })
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ role: 'normal', permissions: ['ventes_voir'] }) })
+    expect(await screen.findByText('Accès refusé')).toBeInTheDocument()
+    expect(screen.getByText(/ce profil n'a pas accès à cette page/)).toBeInTheDocument()
+    expect(screen.queryByText("Aucune demande d'achat")).toBeNull()
+    expect(screen.queryByRole('button', { name: /Nouvelle demande/ })).toBeNull()
+  })
+
+  it("l'entrée de menu suit le droit de la route : cachée au Commercial, montrée au Technicien", async () => {
+    const { default: config } = await import('../../features/installations/module.config.jsx')
+    const { estAutoriseEntree } = await import('../../router/moduleGating')
+    const entree = config.nav.items.find((i) => i.to === '/chantiers/demandes-achat')
+    expect(estAutoriseEntree(entree, 'normal', ['ventes_voir', 'devis_voir'])).toBe(false)
+    expect(estAutoriseEntree(entree, 'normal', ['installation_voir'])).toBe(true)
+    expect(estAutoriseEntree(entree, 'responsable', [])).toBe(true)
+  })
+})

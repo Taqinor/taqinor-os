@@ -17,6 +17,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { AlerteErreur } from '../../ui/AlertesServeur'
+import { RefusDeDroit, estRefusDeDroit } from '../../ui/Forbidden'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { TableauLignes } from '../../ui/TableauDefilant'
 
@@ -84,6 +85,8 @@ export default function DemandesAchatList() {
 
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
+  // Rejeu lot 2 R4 — un 403 n'est jamais une liste vide qui invite à créer : l'écran dit le refus.
+  const [refus, setRefus] = useState(false)
   const [produits, setProduits] = useState([])
   // NTP2P22 — ids produits à remonter en tête du picker (épinglés + récents).
   const [favoris, setFavoris] = useState([])
@@ -115,6 +118,8 @@ export default function DemandesAchatList() {
     setLoading(true)
     try {
       setItems(await lireToutesLesPages((p) => installationsApi.getDemandesAchat(p)))
+    } catch (e) {
+      if (estRefusDeDroit(e)) setRefus(true)
     } finally {
       setLoading(false)
     }
@@ -128,7 +133,7 @@ export default function DemandesAchatList() {
     // ACHT62 — toutes les pages (liste + choix du chantier), jamais les 50 premières.
     lireToutesLesPages((p) => installationsApi.getDemandesAchat(p)).then(
       (rows) => { if (alive) { setItems(rows); setLoading(false) } },
-      () => { if (alive) setLoading(false) },
+      (e) => { if (alive) { setRefus(estRefusDeDroit(e)); setLoading(false) } },
     )
     // NTP2P3 — le picker de la demande d'achat lit le CATALOGUE D'ACHAT
     // (jamais `/stock/produits/`) : pas de `prix_vente`, donc pas de marge
@@ -434,6 +439,15 @@ export default function DemandesAchatList() {
       cell: (v) => (v ? formatDate(v) : '—'),
     },
   ], [chantiers])
+
+  if (refus) {
+    return (
+      <div className="ui-root space-y-4 p-4">
+        <h1 className="text-xl font-semibold text-foreground">Demandes d'achat</h1>
+        <RefusDeDroit objet="les demandes d'achat : ce profil n'a pas accès à cette page" />
+      </div>
+    )
+  }
 
   return (
     <div className="ui-root space-y-4 p-4">
