@@ -1937,13 +1937,12 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
 
     for numero, nombre in sorted(modules_par_chaine.items()):
         pans = sorted(pans_par_chaine.get(numero, ()))
-        motif = _hors_fenetre(conception, pans, nombre)
-        if motif:
+        if motif := _hors_fenetre(conception, pans, nombre):
             refus.append("Chaîne %d (pan %s) : %d modules, %s."
                          % (rangs.get(numero, numero), ', '.join(pans), nombre, motif))
 
-    refus.extend(_refus_paralleles_inegales(conception, imposee))
-    refus.extend(phrase for _champ, phrase in refus_numeros(conception, imposee))  # Lot 50 (rejeu 18)
+    refus.extend([*_refus_paralleles_inegales(conception, imposee),
+                  *(phrase for _champ, phrase in refus_numeros(conception, imposee))])  # Lot 50 (rejeu 18)
     maximum = _chaines_max_par_mppt(specs_onduleur)
     if maximum:
         for (onduleur, mppt), chaines in sorted(
