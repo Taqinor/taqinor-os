@@ -44,11 +44,12 @@ def nb_series_attendues_chantiers(company, installations):
 def chantiers_en_retard_qs(company, aujourd_hui):
     """ACHT1992 — chantiers EN RETARD de ``company`` au jour ``aujourd_hui``,
     selon la règle unique ``retard_chantier.retard_du_chantier`` traduite en
-    requête : fin prévue (``date_pose_fin_prevue``, à défaut
-    ``date_pose_prevue``) strictement passée, statut canonique avant
-    « Installé », non annulé. Le cockpit (``reporting``) la lit ici au lieu
-    de recopier la règle ; ordre : la plus ancienne fin prévue d'abord."""
-    from django.db.models.functions import Coalesce
+    requête : LA fin de pose qui fait foi (``date_de_pose.fin_retenue_sql``,
+    jumelle de ``fin_retenue`` : la pose replanifiée compte, N3) strictement
+    passée, statut canonique avant « Installé », non annulé. Le cockpit
+    (``reporting``) la lit ici au lieu de recopier la règle ; ordre : la plus
+    ancienne fin d'abord. Une requête (sous-requête par chantier en SQL)."""
+    from .date_de_pose import fin_retenue_sql
     from .models import Installation
     ordre = list(Installation.STATUT_ORDER)
     seuil = ordre.index(Installation.Statut.INSTALLE)
@@ -57,8 +58,7 @@ def chantiers_en_retard_qs(company, aujourd_hui):
              and ordre.index(Installation.canonical_statut(v)) < seuil]
     return (Installation.objects
             .filter(company=company, annule=False, statut__in=avant)
-            .annotate(fin_prevue_retard=Coalesce('date_pose_fin_prevue',
-                                                 'date_pose_prevue'))
+            .annotate(fin_prevue_retard=fin_retenue_sql())
             .filter(fin_prevue_retard__lt=aujourd_hui)
             .order_by('fin_prevue_retard', 'pk'))
 

@@ -121,11 +121,19 @@ function LigneChantier({ c, onFait }) {
   )
 }
 
+/* NEUF-5 — sans pose ce jour-là, la tuile dit LA date de pose servie
+   (`date_pose`) ; « à dater » seulement quand aucune pose n'est datée. */
+function TuileEnPose({ p }) {
+  if (Number.isInteger(p.jour) && Number.isInteger(p.jours_total)) return <><span>jour</span><strong>{p.jour}<small> / {p.jours_total}</small></strong></>
+  if (!p.date_pose) return <><span>jour</span><b>à dater</b></>
+  return <><span>pose</span><strong>{jour(p.date_pose, { day: 'numeric' })}<small> {jour(p.date_pose, { month: 'short' })}</small></strong></>
+}
+
 function LigneEnPose({ p }) {
   const s = p.series
   return (
     <li className="mat-ligne">
-      <div className="mat-tuile mat-tuile--pose"><span>jour</span>{Number.isInteger(p.jour) && Number.isInteger(p.jours_total) ? <strong>{p.jour}<small> / {p.jours_total}</small></strong> : <b>à dater</b>}</div>
+      <div className="mat-tuile mat-tuile--pose"><TuileEnPose p={p} /></div>
       <div className="mat-ligne__texte">
         <div><Link to={fiche(p.installation_id)}>{p.client}{p.ville ? ` — ${p.ville}` : ''}</Link><span>{p.equipe || 'équipe à choisir'}</span></div>
         {p.demande?.libelle && <p>{p.demande.libelle}</p>}

@@ -22,7 +22,7 @@ from django.utils import timezone
 from .models import Installation, Intervention, PreparationMaterielLigne
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import initiale_equipe
-from .date_de_pose import dans_les_7_jours, dates_de_pose, equipe_de_pose, poses_retenues
+from .date_de_pose import dans_les_7_jours, date_retenue, equipe_de_pose, poses_par_chantier, poses_retenues
 from .selectors import (
     approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
 )
@@ -178,9 +178,11 @@ def _a_charger(company, jour, qs_ids):
     return {'jour': jour.isoformat(), 'equipes': equipes}
 
 
-def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose):
+def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose, date_pose):
     """Lot 2, cohérence 7 — « jour N sur M » = ``selectors_lot.jour_sur_total``
-    (LA règle) sur la pose du jour ; ``None`` sans pose datée aujourd'hui."""
+    (LA règle) sur la pose du jour ; ``None`` sans pose datée aujourd'hui.
+    NEUF-5 — ``date_pose`` = LA date de pose (``date_de_pose``) : sans pose ce
+    jour-là, l'écran dit la prochaine au lieu de « à dater »."""
     series = pct = None
     if interv is not None:
         s = serials_attendus_intervention(interv)
@@ -192,6 +194,7 @@ def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose):
     return {'installation_id': inst.pk, 'reference': inst.reference,
             'client': _client(inst), 'ville': _ville(inst), 'equipe': equipe,
             'jour': jour, 'jours_total': total, 'series': series,
+            'date_pose': date_pose.isoformat() if date_pose else None,
             'pourcentage': pct, 'demande': None}
 
 
@@ -234,9 +237,11 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     # Rejeu R2/R5 — l'équipe d'un chantier à venir est CELLE DE SA POSE
     # (``equipe_de_pose``, la règle de « Date et équipe ») ; en pose, repli
     # sur la première équipe nommée.
-    equipes_pose = {pk: equipe_de_pose(p) for pk, p in poses_retenues(a_venir, today).items()}
+    # NEUF-5 — les poses des chantiers à venir ET en pose, en une requête.
+    retenues = poses_retenues(a_venir + en_pose, today, poses_par_chantier(a_venir + en_pose))
+    equipes_pose = {pk: equipe_de_pose(p) for pk, p in retenues.items()}
     unite = _unites()
-    dates = dates_de_pose(a_venir, today)
+    dates = {i.pk: date_retenue(i, retenues[i.pk]) for i in a_venir + en_pose}
 
     # À venir : jamais NULL en tête (les dates fixées d'abord, dans l'ordre).
     a_venir.sort(key=lambda i: (dates[i.pk] is None, dates[i.pk] or today, i.pk))
@@ -282,7 +287,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
                                 'chantiers': len(manques_par), 'par_chantier': manques_par},
         'chantiers': lignes_ch,
         'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk), equipes.get(i.pk),
-                                       poses_du_jour.get(i.pk), jours_pose)
+                                       poses_du_jour.get(i.pk), jours_pose, dates[i.pk])
                               for i in en_pose],
         'a_commander': list(regroupe.values()),
         'tronque': tronque,

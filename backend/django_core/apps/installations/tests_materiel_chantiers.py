@@ -167,6 +167,25 @@ class MaterielChantiersTests(TestCase):
         pose = self._get()['deja_sur_chantier'][0]
         self.assertEqual((pose['jour'], pose['jours_total']), (2, 3))
 
+    def test_en_pose_sans_pose_ce_jour_dit_la_date_de_pose(self):
+        """NEUF-5 (Kasbah) — ROUGE sur 78e4f5c : chantier en pose, poses à J-5
+        et J+2, aucune aujourd'hui ⇒ « jour à dater » ; attendu : LA date de
+        pose de la règle (la prochaine, J+2) servie avec la ligne."""
+        from django.utils import timezone
+
+        from apps.installations.models import Intervention
+        today = timezone.localdate()
+        inst = Installation.objects.create(
+            company=self.company, reference='CH-M-N5', statut=Installation.Statut.EN_COURS,
+            date_pose_prevue=today - timedelta(days=6), bom=self._bom())
+        for jour in (today - timedelta(days=5), today + timedelta(days=2)):
+            Intervention.objects.create(company=self.company, installation=inst,
+                                        type_intervention='pose', date_prevue=jour)
+        pose = self._get()['deja_sur_chantier'][0]
+        self.assertEqual(set(pose), set(CONTRAT['exemple']['deja_sur_chantier'][0]))
+        self.assertIsNone(pose['jour'])
+        self.assertEqual(pose['date_pose'], (today + timedelta(days=2)).isoformat())
+
     def test_a_charger_sans_ligne_de_service(self):
         """Lot 2, cohérence 8 — « installation et mise en service » (catégorie
         de type ``service``) ne figure pas dans « À charger demain matin » ;
