@@ -57,6 +57,18 @@ class CatalogueTest(unittest.TestCase):
         }
         self.assertTrue(attendus.issubset(set(CATALOGUE_PAR_POSTE)))
 
+    def test_aucune_citation_servie_n_est_en_anglais(self):
+        """ACAL2153 : la source citée sous chaque perte se lit en français ; seul le nom propre reste."""
+        mots = ('loss', 'losses', 'degradation', 'mismatch', 'wiring', 'soiling',
+                'shading', 'availability', 'clipping')
+        for entree in CATALOGUE:
+            citation = entree['reference'].lower()
+            for mot in mots:
+                self.assertNotIn(mot, citation, f"{entree['poste']} : « {entree['reference']} »")
+        self.assertEqual(CATALOGUE_PAR_POSTE['salissure']['reference'], 'PVsyst — perte par salissure')
+        self.assertEqual(CATALOGUE_PAR_POSTE['lid']['reference'], 'PVsyst — dégradation initiale à la lumière')
+        self.assertEqual(CATALOGUE_PAR_POSTE['mismatch']['reference'], 'PVsyst — dispersion entre modules')
+
     def test_la_salissure_est_le_poste_mensuel(self):
         self.assertTrue(CATALOGUE_PAR_POSTE['salissure']['mensuel'])
         self.assertFalse(CATALOGUE_PAR_POSTE['thermique']['mensuel'])
