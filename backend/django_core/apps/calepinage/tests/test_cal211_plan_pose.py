@@ -1327,6 +1327,9 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                     rappels += 1
                     formes.add('stroke-dasharray' in rappel[0])
                     a = {n: float(v) for n, v in re.findall(r'([xy]\d)="([^"]*)"', rappel[0])}
+                    longueur = math.hypot(a['x2'] - a['x1'], a['y2'] - a['y1'])
+                    if (longueur < 4.0) == ('stroke-dasharray' in rappel[0]):  # < 4 mm plein, pointillé >= 4 mm
+                        fautes.append((azimut, k, 'rappel de %.2f mm, forme contraire' % longueur, rappel[0]))
                     valeur = next((b for b in boites if b[4].endswith(' m')), None)
                     if valeur is None:
                         fautes.append((azimut, k, 'rappel sans valeur', groupe))
