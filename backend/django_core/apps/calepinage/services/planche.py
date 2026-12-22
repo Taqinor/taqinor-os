@@ -1953,11 +1953,11 @@ def _lignes_de_tensions(calepinage):
             'temperature_froide_c')
         if voc is None or froid is None:
             lignes.append('Chaîne %s : tension non calculée : fiche '
-                          'incomplète' % numero)
+                          'incomplète' % servie.get('chaine_affichee', numero))
             continue
         source = _SOURCE_TEMPERATURE.get(servie.get('temperature_source'))
         lignes.append('Chaîne %s : %s V à vide maxi à froid (%s °C%s)' % (
-            numero, ('%g' % voc).replace('.', ','),
+            servie.get('chaine_affichee', numero), ('%g' % voc).replace('.', ','),
             ('%g' % froid).replace('-', '−').replace('.', ','),
             ', %s' % source if source else ''))
     consigne = _consigne_dc_de_societe(calepinage)

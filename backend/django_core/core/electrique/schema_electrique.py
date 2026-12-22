@@ -138,7 +138,9 @@ def chaines_colorees(chaines):
     ``couleur`` = ``couleur_de_chaine(numero)`` — la règle de
     ``apps/calepinage/services/chaines.py::_colorer``, liée au NUMÉRO.
     Deux entrées du même numéro s'additionnent ; une chaîne sans numéro ni
-    panneau n'est pas une chaîne et n'est pas servie.
+    panneau n'est pas une chaîne et n'est pas servie. D-ACAL-315 : le ``numero``
+    SERVI est le numéro AFFICHÉ (``numero_affiche`` s'il est donné, sans trou) ;
+    la couleur et l'addition restent sur le numéro d'origine.
     """
     par_numero = {}
     for chaine in chaines or ():
@@ -151,7 +153,7 @@ def chaines_colorees(chaines):
             continue
         index = (numero - 1) % len(PALETTE_CHAINES)
         par_numero[numero] = {
-            "numero": numero,
+            "numero": _entier_positif(chaine.get("numero_affiche")) or numero,
             "couleur_index": index,
             "couleur": couleur_de_chaine(numero),
             "nb_panneaux": nombre,

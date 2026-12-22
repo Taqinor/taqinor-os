@@ -111,7 +111,8 @@ def _chaines_du_pan(modules_du_pan, modules, entrees, pans):
             'bouts': (tous[0] is lot[0] and publies[0],
                       tous[-1] is lot[-1] and publies[1]),
             'seul': len(tous) < 2,
-            'chaine': chaine, 'couleur': lot[0]['couleur'], 'modules': lot,
+            'chaine': chaine, 'chaine_affichee': lot[0].get('chaine_affichee', chaine),
+            'couleur': lot[0]['couleur'], 'modules': lot,
             'total': totaux.get(chaine), 'suite': [noms.get(c, c)
                                                    for c in autres]})
     return sortie
@@ -239,7 +240,7 @@ def _colonne_de_legende(chaines, sans_chaine):
     for chaine in chaines:
         nombre = len(chaine['modules'])
         lignes.append((chaine['couleur'], 'Chaîne %s — %d module%s sur ce pan'
-                       % (chaine['chaine'], nombre,
+                       % (chaine.get('chaine_affichee', chaine['chaine']), nombre,
                           '' if nombre < 2 else 's')))
         if chaine['suite']:
             lignes.append((None, '   suite sur %s'

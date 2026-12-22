@@ -35,7 +35,9 @@ vi.mock('../../../api/calepinageApi', () => ({
 
 import calepinageApi from '../../../api/calepinageApi'
 import AffectationChaines, { BarreRaccordement } from './AffectationChaines'
-import { couleurParModule, marquerModules } from './AffectationChaines.helpers'
+import {
+  couleurParModule, identifiantDeNumero, libelleGroupe, marquerModules, renumeroter,
+} from './AffectationChaines.helpers'
 import { PROVENANCE_TRACE_PROPOSE, provenanceCable, useOnduleurSurCarte } from '../electrique/onduleurSurCarte'
 import { creerCoucheElectrique } from '@roofpro/electrique3d'
 
@@ -1470,5 +1472,21 @@ describe('useOnduleurSurCarte (ACAL1317, revue 2, point D) — « Annuler » dé
     render(<BarreAvecOnduleur couche={avec} simulationExiste />)
     fireEvent.click(screen.getByRole('button', { name: 'Retirer l’onduleur' }))
     expect(screen.getByTestId('cal-elec-onduleur-message')).toHaveTextContent('Onduleur retiré du plan. Après l’enregistrement : Simulation à refaire')
+  })
+})
+
+describe('D-ACAL-315 — chaînes affichées sans trou', () => {
+  const lignes = [1, 2, 4].map((n, i) => ({ module: `z#${i + 1}`, chaine: n, chaine_affichee: i + 1 }))
+
+  it('1, 2, 4 servies : la légende dit 1, 2, 3 et le numéro tapé retrouve son identifiant', () => {
+    expect(lignes.map((l) => libelleGroupe(l, 'chaine'))).toEqual(['Chaîne 1', 'Chaîne 2', 'Chaîne 3'])
+    expect(identifiantDeNumero(lignes, 3)).toBe(4)
+    expect(identifiantDeNumero(lignes, 4)).toBe(5)
+    expect(identifiantDeNumero([], 2)).toBe(2)
+  })
+
+  it('l’aperçu d’une proposition reste sans trou, l’identifiant inchangé', () => {
+    const apercu = renumeroter(lignes.filter((l) => l.chaine !== 2))
+    expect(apercu.map((l) => [l.chaine, l.chaine_affichee])).toEqual([[1, 1], [4, 2]])
   })
 })

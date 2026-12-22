@@ -6,6 +6,7 @@ import { Button, Card, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import {
   affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules, onduleursInexistants,
+  identifiantDeNumero, numerosAffiches, renumeroter,
 } from './AffectationChaines.helpers'
 import { phrasesChaines } from '../electrique/tensionsChaines'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
@@ -254,7 +255,7 @@ function manuellesDuServeur(lignes) {
 
 /** La table AFFICHÉE = table serveur + proposition locale par-dessus. */
 function tableAffichee(lignes, proposition) {
-  return (lignes || []).map((ligne) => {
+  const table = (lignes || []).map((ligne) => {
     const impose = proposition.get(ligne.module)
     if (!impose) return ligne
     const affichee = {
@@ -269,6 +270,7 @@ function tableAffichee(lignes, proposition) {
     if (!('optimiseur' in impose)) delete affichee.optimiseur
     return affichee
   })
+  return proposition.size ? renumeroter(table) : table
 }
 
 /** Un entier strictement positif saisi, ou `null` (module décâblé). */
@@ -518,7 +520,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         const [ligne] = marquerModules(
           [{
             module,
-            chaine: base ? base.chaine : numeroChaine,
+            chaine: base ? base.chaine : numeroChaine === null ? null : identifiantDeNumero(lignes, numeroChaine),
             mppt: base ? base.mppt : numeroMppt,
             onduleur: base ? base.onduleur : numeroOnduleur,
           }], valeur)
@@ -611,7 +613,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // anticipée, `bloquants: []`), ni pendant qu'elle est en vol : l'onduleur inexistant est dit ICI, avec la phrase
   // du serveur, et bloque l'enregistrement comme un bloquant servi.
   const bloquantsVus = [...new Set([...bloquants, ...(aProposition
-    ? onduleursInexistants(lignesProposees, resultat?.electrique?.onduleurs?.[0]?.nombre) : [])])]
+    ? onduleursInexistants(lignesProposees, resultat?.electrique?.onduleurs?.[0]?.nombre, numerosAffiches(lignes)) : [])])]
   // CALX53 — les avertissements publiés AVEC le résultat (coefficients de
   // température non sourcés, exemplaire d'onduleur non nommé…).
   const avertissements = resultat?.avertissements || []
@@ -1013,7 +1015,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               Chaîne la plus faible en ombrage :
               {' '}
               <span data-testid="calx16-chaine">
-                {`chaîne ${chaineFaible.chaine} (${chaineFaible.pan})`}
+                {`chaîne ${chaineFaible.chaine_affichee ?? chaineFaible.chaine} (${chaineFaible.pan})`}
               </span>
             </p>
             <p className="text-muted-foreground" data-testid="calx16-module">

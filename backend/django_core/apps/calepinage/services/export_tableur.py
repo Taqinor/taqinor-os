@@ -139,7 +139,7 @@ def _table_modules(geometrie, resultat=None):
                 round(centre[1], 3),
                 angle_entier(pan['azimut_deg']),
                 angle_entier(pan['pente_deg']),
-                affectation.get('chaine'),
+                affectation.get('chaine_affichee', affectation.get('chaine')),
                 affectation.get('onduleur'),
                 affectation.get('mppt'),
             ])

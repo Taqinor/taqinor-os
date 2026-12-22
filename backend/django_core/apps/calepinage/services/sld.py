@@ -79,6 +79,7 @@ from types import SimpleNamespace
 from core.champs_stricts import non_blanc
 
 from .garde_montants import MOTS_D_ARGENT, premier_mot_d_argent
+from .numeros_chaines import numeros_affichage
 
 __all__ = [
     'CLE_EDITION', 'RUBRIQUES', 'LONGUEUR_TEXTE_MAX', 'MOTS_D_ARGENT',
@@ -778,9 +779,11 @@ def _couleurs_des_chaines(conception, donnees):
     comprise) : la couleur est celle de la carte et du plan de câblage, liée au NUMÉRO de la chaîne,
     jamais une copie. Ordre : le NUMÉRO de la chaîne, jamais celui de la première ligne servie."""
     vues = {}
-    for ligne in _lignes_d_affectation(conception, donnees):
+    lignes = _lignes_d_affectation(conception, donnees)
+    for ligne in lignes:
         vues.setdefault(ligne.get('chaine'), ligne.get('couleur_chaine'))
-    return tuple(('Chaîne %d' % numero, couleur) for numero, couleur in sorted(
+    affiches = numeros_affichage(lignes)  # D-ACAL-315 — le libellé sans trou
+    return tuple(('Chaîne %d' % affiches[numero], couleur) for numero, couleur in sorted(
         (n, c) for n, c in vues.items() if n is not None))
 
 
@@ -790,12 +793,14 @@ def _chaines_de_l_affectation(conception, donnees):
     posée par le noyau (``chaines_colorees``) : liée au NUMÉRO de la chaîne (``couleur_de_chaine``),
     jamais à l'ordre d'apparition."""
     par_numero = {}
-    for ligne in _lignes_d_affectation(conception, donnees):
+    lignes = _lignes_d_affectation(conception, donnees)
+    affiches = numeros_affichage(lignes)
+    for ligne in lignes:
         numero = ligne.get('chaine')
         if numero is None:
             continue
         chaine = par_numero.setdefault(numero, {
-            'numero': numero, 'nb_panneaux': 0,
+            'numero': numero, 'numero_affiche': affiches[numero], 'nb_panneaux': 0,
             'onduleur': ligne.get('onduleur'), 'entree': ligne.get('mppt')})
         chaine['nb_panneaux'] += 1
     return list(par_numero.values())

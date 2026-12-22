@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, Label } from '../../ui'
 import installationsApi from '../../api/installationsApi'
 
-const libelleChaine = (c) => `Chaîne ${String(c.chaine).replace(/^CH/, '')} — ${c.modules} modules`
+const libelleChaine = (c) => `Chaîne ${c.chaine_affichee ?? String(c.chaine).replace(/^CH/, '')} — ${c.modules} modules`
 
 export default function ReprendreValeursAttendues({ ficheId, onReprendre }) {
   const [chaines, setChaines] = useState(null)

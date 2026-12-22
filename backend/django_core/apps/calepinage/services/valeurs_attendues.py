@@ -12,6 +12,7 @@ de fiche s'il existe — sinon ``isc_corrige_motif`` le dit et ``isc_a`` reste
 """
 from collections import Counter
 
+from .numeros_chaines import numeros_affichage
 from .valeurs import nombre
 
 #: Conditions d'essai STC (IEC 61215 / IEC 60904-3 — définition normative :
@@ -78,7 +79,7 @@ def valeurs_attendues(table, fiche, designation='', *, temperature_c=None,
                        for m in manque] if len(utilisees) > 1 else manque)
     if manquants or not comptes:
         return None, manquants
-    lignes = []
+    lignes, affiches = [], numeros_affichage(table)
     for chaine, modules in comptes.items():
         fiche_lue, nom_module = par_chaine[chaine]
         voc, isc, pmax = (nombre(fiche_lue[cle]) for cle, _ in CHAMPS_STC)
@@ -89,6 +90,7 @@ def valeurs_attendues(table, fiche, designation='', *, temperature_c=None,
                         ] + [cle for cle, _ in CHAMPS_CORRECTION]
         coeff_isc = nombre(fiche_lue.get('temp_coeff_isc_pct_c'))
         ligne = {'chaine': chaine, 'modules': modules,
+                 'chaine_affichee': affiches[chaine],
                  'voc_stc_v': round(modules * voc, 3),
                  'isc_stc_a': isc,
                  'pmax_stc_w': round(modules * pmax, 3),
