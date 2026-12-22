@@ -25,6 +25,7 @@ Run :
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import pathlib
 from unittest.mock import patch
@@ -32,11 +33,13 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from core.electrique import cables as noyau
+from core.electrique.protections import concevoir_protections
 
 from apps.calepinage.services import troncons as service
-from apps.calepinage.services.chaines import concevoir_par_pan
+from apps.calepinage.services.chaines import concevoir_par_pan, evaluer_onduleurs
 from apps.calepinage.services.electrique import temperatures_site
 from apps.calepinage.services.norme import norme_applicable
+from apps.calepinage.services.pret_a_envoyer import _chutes
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
                 / 'contract_samples')
@@ -347,6 +350,59 @@ class EnveloppeTest(SimpleTestCase):
         dc = par_id(paquet)['ch1']
         self.assertIsNotNone(dc['section_mm2'])
         self.assertGreaterEqual(dc['section_mm2'], noyau.SECTION_MIN_DC_MM2)
+
+
+@patch('apps.calepinage.services.electrique.parametres_societe',
+       return_value={'imagerie': {'pays': 'fr'}, 'norme_electrique': {}})
+@patch('apps.calepinage.services.electrique.conception_du_calepinage')
+class LongueursSaisiesSansTraceTest(SimpleTestCase):
+    """M3 — ``dc_m`` / ``ac_m`` saisies, aucun cheminement : le point se lève."""
+
+    def _paquet(self, conception, document=None, **longueurs):
+        faite = conception_reelle()
+        faite = dataclasses.replace(faite, entree=dataclasses.replace(faite.entree, **longueurs))
+        self.document = {'zones': LAYOUT['zones']} if document is None else document
+        conception.return_value = (faite, {}, {}, self.document)
+        self.faite = faite
+        return service.troncons_du_calepinage(object(), longueurs_saisies=True)
+
+    def test_deux_longueurs_deux_troncons_et_la_chute_du_noyau(self, conception, _reglages):
+        paquet = self._paquet(conception, dc_m=15.0, ac_m=10.0)
+        self.assertEqual(paquet['omissions'], [])
+        troncons = par_id(paquet)
+        self.assertEqual([(t['cote'], t['longueur_m'], t['longueur_origine']) for t in paquet['troncons']],
+                         [('dc', 15.0, 'saisie'), ('ac', 10.0, 'saisie')])
+        protections = concevoir_protections(self.faite.entree, self.faite.resultat, evaluer_onduleurs(self.faite))
+        cables = {c.repere: c for c in noyau.dimensionner_cables(
+            self.faite.entree, self.faite.resultat, protections).cables}
+        for repere, cable in (('liaison DC', 'W1'), ('liaison AC', 'W2')):
+            self.assertEqual(troncons[repere]['longueur_m'], cables[cable].longueur_m)
+            self.assertEqual(troncons[repere]['section_mm2'], cables[cable].section_mm2)
+            self.assertAlmostEqual(troncons[repere]['chute_pct'], cables[cable].chute_tension_pct, places=2)
+        self.assertNotIn('electrical', self.document)
+        ligne = _chutes(paquet)
+        self.assertEqual(ligne['etat'], 'ok')
+        self.assertIn('longueurs saisies, non tracées', ligne['valeur_texte'])
+
+    def test_une_seule_longueur_nomme_celle_qui_manque(self, conception, _reglages):
+        paquet = self._paquet(conception, dc_m=15.0, ac_m=0.0)
+        self.assertEqual([o['troncon'] for o in paquet['omissions']], ['liaison AC'])
+        self.assertIn('onduleur → tableau', paquet['omissions'][0]['motif'])
+        self.assertEqual(_chutes(paquet)['etat'], 'a_regler')
+
+    def test_aucune_longueur_l_omission_d_aujourd_hui(self, conception, _reglages):
+        paquet = self._paquet(conception, dc_m=0.0, ac_m=0.0)
+        self.assertEqual((paquet['troncons'], paquet['omissions']),
+                         ([], [service._omission_aucun_cheminement()]))
+
+    def test_une_chute_trop_forte_reste_un_point(self, conception, _reglages):
+        self.assertNotEqual(_chutes(self._paquet(conception, dc_m=20000.0, ac_m=10.0))['etat'], 'ok')
+
+    def test_le_trace_garde_la_priorite_et_le_metre_ne_change_pas(self, conception, _reglages):
+        trace = self._paquet(conception, DOCUMENT_EXEMPLE, dc_m=15.0, ac_m=10.0)
+        self.assertNotIn('liaison DC', par_id(trace))
+        self._paquet(conception, dc_m=15.0, ac_m=10.0)
+        self.assertEqual(service.troncons_du_calepinage(object())['troncons'], [])
 
 
 def reglages_cablage(**saisies):

@@ -1070,7 +1070,45 @@ def norme_des_troncons(parametres, norme=None):
                 cablage=_cablage_societe(parametres))
 
 
-def troncons_du_calepinage(calepinage, *, layout=None):
+#: M3 — les deux liaisons de l'entrée électrique (``dc_m`` / ``ac_m``, onglet
+#: « Saisies ») : côté, clé de l'entrée, repère publié, ce qu'elles relient.
+LIAISONS_SAISIES = (
+    (COTE_DC, 'dc_m', 'liaison DC', 'panneaux → onduleur'),
+    (COTE_AC, 'ac_m', 'liaison AC', 'onduleur → tableau'),
+)
+
+
+def _document_aux_longueurs_saisies(document, conception, branches_ac=()):
+    """``(document, omissions)`` — sans AUCUN tracé, les longueurs saisies font les tronçons.
+
+    ``dc_m`` / ``ac_m`` sont lues sur ``conception.entree``, celles que lit le
+    devis : une seule longueur. Chaque tronçon est d'origine ``saisie``, sans
+    rattachement, donc au courant de son côté (celui de ``W1`` / ``W2``). La
+    liaison non saisie est NOMMÉE. Un tracé garde la priorité ; en régime
+    micro-onduleurs la liaison unique n'existe pas : rien ne change.
+    Le document reçu n'est jamais modifié.
+    """
+    entree = getattr(conception, 'entree', None)
+    if _cheminements(document) or branches_ac or entree is None or getattr(conception, 'micro_seul', False):
+        return document, []
+    traces, manques = [], []
+    for cote, cle, repere, relie in LIAISONS_SAISIES:
+        longueur = _nombre(getattr(entree, cle, None))
+        if longueur is not None and longueur > 0:
+            traces.append({'id': repere, 'cote': cote, 'longueurSaisieM': longueur, 'points': []})
+        else:
+            manques.append(_omission(
+                repere, 'longueur_m',
+                "la longueur de la %s (%s) n'est ni tracée ni saisie : saisissez-la en mètres, ou "
+                "tracez-la dans l'atelier — sa chute de tension n'est pas calculée." % (repere, relie)))
+    if not traces:
+        return document, []
+    electrique = (document or {}).get('electrical')
+    electrique = dict(electrique) if isinstance(electrique, dict) else {}
+    return dict(document or {}, electrical=dict(electrique, cheminements=traces)), manques
+
+
+def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
     """CALX224-226 — le métré et la chute, tronçon par tronçon, de CE
     calepinage.
 
@@ -1082,12 +1120,20 @@ def troncons_du_calepinage(calepinage, *, layout=None):
     ``layout`` (ACAL172, lot 2 critique #16) : les tronçons d'une AUTRE
     conception du même calepinage (le ``roof_layout`` d'une variante) —
     jamais ceux du document enregistré mêlés au verdict de la variante.
+
+    ``longueurs_saisies`` (M3) : sans tracé, ``dc_m`` / ``ac_m`` comptent comme
+    deux tronçons saisis. Demandé par ce qui JUGE ou AFFICHE la chute (« Prêt à
+    envoyer ? », verdict, onglet des câbles) ; jamais par le métré ni par le
+    raccordement, qui ne lisent que les tronçons du plan.
     """
     from .electrique import conception_du_calepinage, parametres_societe
 
     norme = norme_des_troncons(parametres_societe(calepinage))
     conception, materiel, _donnees, document = conception_du_calepinage(
         calepinage, layout=layout)
-    return troncons_de_la_conception(
-        conception, document, norme,
-        _branches_micro_du_champ(conception, materiel))
+    branches = _branches_micro_du_champ(conception, materiel)
+    manques = []
+    if longueurs_saisies:
+        document, manques = _document_aux_longueurs_saisies(document, conception, branches)
+    paquet = troncons_de_la_conception(conception, document, norme, branches)
+    return dict(paquet, omissions=[*paquet['omissions'], *manques]) if manques else paquet
