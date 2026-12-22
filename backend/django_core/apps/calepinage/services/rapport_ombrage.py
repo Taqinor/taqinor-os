@@ -399,7 +399,9 @@ LEGENDE_ECHELLE_IMAGE = ('Échelle de couleur : celle imprimée dans l’image, 
 IMAGE_AVEC_ECHELLE_DEPUIS = datetime.datetime(
     2026, 12, 5, 23, 24, tzinfo=datetime.timezone.utc)
 MOTIF_CARTE_SANS_ECHELLE = ('Carte de chaleur à rejoindre : celle jointe le '
-                            '{date} ne porte pas son échelle de couleur.')
+                            '{date} ne porte pas son échelle de couleur. '
+                            'Ouvrez l’atelier et joignez de nouveau l’image '
+                            'depuis le panneau Documents.')
 
 
 def _image_porte_son_echelle(moment):

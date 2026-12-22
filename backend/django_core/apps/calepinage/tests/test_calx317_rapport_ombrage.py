@@ -396,6 +396,13 @@ class LegendeAccesSolaireTest(unittest.TestCase):
             self.assertIn(rapport_ombrage.MOTIF_CARTE_SANS_ECHELLE.format(
                 date=date), html)
 
+    def test_motif_sans_echelle_dit_ou_rejoindre_comme_carte_absente(self):
+        """Le motif nomme l'écran où agir (atelier, panneau Documents), comme ``MOTIF_CARTE_ABSENTE``."""
+        motif = rapport_ombrage.MOTIF_CARTE_SANS_ECHELLE
+        for mot in ('atelier', 'panneau Documents'):
+            self.assertIn(mot, rapport_ombrage.MOTIF_CARTE_ABSENTE)
+            self.assertIn(mot, motif)
+
     def test_aucune_legende_sans_carte_ou_carte_perimee(self):
         for piece, fraiche in ((None, False), (object(), False)):
             html = self._rendu(piece=piece, fraiche=fraiche)
