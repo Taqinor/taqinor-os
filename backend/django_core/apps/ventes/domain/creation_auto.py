@@ -395,10 +395,16 @@ def cles_rapides(journal_auto):
     """ADEV133 — les clés que :func:`marquer_rapide` range (``origine_conception``
     et les suppositions du journal qui nomment un champ de la fiche) ; partagées
     avec le moteur unique, aucune écriture."""
+    from apps.ventes.domain.creation_auto_residentiel import SUPPOSITIONS_RESIDENTIEL
     cles = {'origine_conception': 'rapide'}
-    suppositions = [dict({'code': a.get('code'), 'message': a.get('message'), 'champ_lead': a['champ_lead']},
+    # La ligne d'inclinaison de source « calepinage » ne désigne aucun champ de la fiche (seule la simulation
+    # du calepinage la lève) : elle est rangée quand même, sur son CODE, pour que l'écran la relise et que
+    # ``journal_a_jour`` la suive.
+    code_inclinaison = SUPPOSITIONS_RESIDENTIEL['inclinaison_deg'][0]
+    suppositions = [dict({'code': a.get('code'), 'message': a.get('message'), 'champ_lead': a.get('champ_lead')},
                          **({'interne': True} if a.get('interne') else {}))
-                    for a in (journal_auto or {}).get('alertes') or [] if a.get('champ_lead')]
+                    for a in (journal_auto or {}).get('alertes') or []
+                    if a.get('champ_lead') or a.get('code') == code_inclinaison]
     if suppositions:
         cles['journal_auto'] = {'alertes': suppositions}
     return cles

@@ -134,6 +134,13 @@ export function valeurAffichee(controle) {
   return n > 0 ? libelleEtat('bloquant', n).libelle : texte
 }
 
+/* ACAL2154 — une ligne de chaîne « Non évaluée : chaînes non calculées » SANS cause nommée (ni matériel absent, ni fiche
+   incomplète : rien à régler ailleurs) attend l'affectation des chaînes : la ligne invite à les affecter, au panneau qui le fait. */
+const CODES_CHAINE = ['tension_froid', 'tension_chaud', 'courant_entree']
+export const CIBLE_AFFECTATION = { etape: 'panneaux', onglet: 'affectation', champ: '' }
+export const inviteAAffecter = (c) => (CODES_CHAINE.includes(c?.code) && c.etat === 'info' && !c.cause
+  && /chaînes non calculées/i.test(c.valeur_texte || '') ? CIBLE_AFFECTATION : null)
+
 /** La cible de « Régler » : celle du premier point servi quand il en porte une, sinon celle du contrôle. */
 export function cibleDuReglage(controle) {
   const cible = pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible

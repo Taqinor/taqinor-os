@@ -767,6 +767,17 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/204?onglet=materiel-electrique')
   })
 
+  it('ACAL2154 : chaînes non calculées SANS cause nommée — la ligne invite à les affecter, et le bouton mène à l’affectation', async () => {
+    const sansCause = { ...SANS_CHAINE, cause: '', geste: '', cible: undefined }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([sansCause]))
+    monterRoutes(206)
+    const ligneFroid = await screen.findByTestId('cal-pret-ligne-tension_froid')
+    expect(ligneFroid).toHaveTextContent('Non évaluée : chaînes non calculées')
+    await userEvent.click(within(ligneFroid).getByRole('button', { name: 'Affecter les chaînes' }))
+    expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/206?onglet=affectation')
+    expect(ongletParCle('affectation')).not.toBeNull()
+  })
+
   it('les pertes : la page des réglages, jamais `?onglet=reglages` (qui retombait sur « Plan importé »)', async () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
       aRegler('un_seul_chiffre', { etape: 'resultats', onglet: 'reglages', champ: '' })]))
@@ -849,6 +860,20 @@ describe('PretAEnvoyer — un calepinage sans lead ne parle pas du lead (T4-U4-0
     await userEvent.click(within(ligneTaille).getByRole('button', { name: 'Pourquoi : Facture ou taille souhaitée renseignée' }))
     expect(await screen.findByText('Saisir la facture')).toBeInTheDocument()
     expect(screen.queryByTestId('cal-pret-sans-lead')).toBeNull()
+    cleanup()
+  })
+
+  it('Pourquoi : la bulle reste dans l’écran — hauteur et largeur bornées à la place libre, marge de bord', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([taille]))
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registreTaille })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { id: 207, lead: 4, client: null } })
+    monter({ calepinageId: 207, groupes: true })
+    const ligneTaille = await screen.findByTestId('cal-pret-ligne-taille_sans_facture')
+    await userEvent.click(within(ligneTaille).getByRole('button', { name: 'Pourquoi : Facture ou taille souhaitée renseignée' }))
+    const bulle = (await screen.findByText('Saisir la facture')).closest('[role="dialog"]')
+    expect(bulle.className).toContain('max-h-[var(--radix-popover-content-available-height)]')
+    expect(bulle.className).toContain('max-w-[var(--radix-popover-content-available-width)]')
+    expect(bulle.className).toContain('overflow-y-auto')
     cleanup()
   })
 })

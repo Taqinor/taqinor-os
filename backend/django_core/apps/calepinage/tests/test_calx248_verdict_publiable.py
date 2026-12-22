@@ -663,5 +663,39 @@ class CodesDesMotifsOntUnIntituleTest(unittest.TestCase):
             self.assertIn(' ', intitule.strip(), code)
 
 
+class NoteDeLOnduleurJugeTest(unittest.TestCase):
+    """F2 (lot 72) — la note « jugé pour l'onduleur … » dit la vérité sur la provenance de l'onduleur jugé."""
+
+    def _note(self, provenance, note_ventes):
+        from unittest import mock
+
+        from apps.calepinage.services import pret_a_envoyer as pae
+
+        pose = {'onduleur_produit': 7, 'onduleur_provenance': provenance}
+        with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                        return_value={'etat': 'complet'}), \
+                mock.patch.object(pae, '_pose_jugee', return_value=pose), \
+                mock.patch('apps.ventes.selectors_conception.verdicts_pour_le_calepinage',
+                           return_value=({}, note_ventes, False)):
+            return pae._verdicts_de_la_conception(mock.Mock())[1]
+
+    def test_onduleur_propose_par_le_calcul_n_est_pas_dit_designe(self):
+        note = self._note('moteur', 'jugé pour l’onduleur désigné ; le calcul automatique aurait retenu « X »')
+        self.assertEqual(note, 'jugé pour l’onduleur proposé par le calcul')
+
+    def test_onduleur_designe_garde_la_phrase_servie(self):
+        servie = 'jugé pour l’onduleur désigné ; le calcul automatique aurait retenu « X »'
+        self.assertEqual(self._note('explicite', servie), servie)
+
+    def test_pose_d_un_autre_compte_garde_sa_part(self):
+        note = self._note(None, 'jugé pour la pose : 8 panneaux — la conception du lead en compte 9'
+                                ' ; jugé pour l’onduleur désigné ; le calcul automatique aurait retenu « X »')
+        self.assertEqual(note, 'jugé pour la pose : 8 panneaux — la conception du lead en compte 9'
+                               ' ; jugé pour l’onduleur proposé par le calcul')
+
+    def test_aucun_onduleur_jugé_aucune_phrase_ajoutee(self):
+        self.assertEqual(self._note(None, ''), '')
+
+
 if __name__ == '__main__':      # pragma: no cover
     unittest.main()

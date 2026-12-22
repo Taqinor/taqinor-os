@@ -90,6 +90,8 @@ export function cartesGuide(documents, sorties, {
         // ACAL1726 — l'avis (« enregistrez… ») est celui du DXF ; le plan de pose se contente d'un texte juste.
         ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, enRecalcul, causeSansChaine) } : {}),
       }
+      // ACAL2154 — sans chaîne affectée, la carte n'est pas « Prête » en vert : elle dit le geste et y mène.
+      if (carte.avis && carte.avis === carte.avisSansAffectation && !enRecalcul) carte = { ...carte, aAffecter: true }
     }
     if (enRecalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
     let apercu = null

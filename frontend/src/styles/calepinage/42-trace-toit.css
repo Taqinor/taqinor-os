@@ -97,3 +97,19 @@
     bottom: calc(var(--cal-tiroir) + var(--cal-rail-bas));
   }
 }
+
+/* Lot 69 (tracé Expert) — poser le PREMIER coin ne déplace plus rien sous le curseur. Le script retire alors la rangée
+   « Longueur / Largeur / Orientation / Créer le toit » (`#rp9-toit-cotes`, attribut `hidden`) et fait paraître la saisie
+   « Longueur / Angle / Poser le point » (`#rp9-cote`, `hidden` levé) dans la rangée d'outils : la carte perdait 52 px et le bloc
+   « Surface » montait de 112 px. Les deux places sont donc tenues dès le départ (`visibility`, jamais un retrait du flux) : tant
+   que l'une des deux rangées est montrée, l'autre garde sa place, invisible et non focalisable. Guidé et téléphone inchangés. */
+.cal-coque[data-expert='1']:has(#rp9-cote:not([hidden])) #rp9-toit-cotes[hidden],
+.cal-coque[data-expert='1']:has(#rp9-toit-cotes:not([hidden])) #rp9-cote[hidden] {
+  visibility: hidden;
+}
+.cal-coque[data-expert='1']:has(#rp9-cote:not([hidden])) #rp9-toit-cotes[hidden] { display: flex !important; }
+.cal-coque[data-expert='1']:has(#rp9-toit-cotes:not([hidden])) #rp9-cote[hidden] { display: inline-flex !important; }
+@media (max-width: 639px) {
+  .cal-coque[data-expert='1']:has(#rp9-cote:not([hidden])) #rp9-toit-cotes[hidden],
+  .cal-coque[data-expert='1']:has(#rp9-toit-cotes:not([hidden])) #rp9-cote[hidden] { display: none !important; }
+}

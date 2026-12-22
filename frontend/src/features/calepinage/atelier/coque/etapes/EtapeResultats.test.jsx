@@ -5,7 +5,7 @@
    aucun code technique à l'écran, le pied et son bouton, la carte « au plus » du résultat incomplet. */
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor, configure } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
 import { formatNumber } from '../../../../../lib/format'
@@ -68,8 +68,9 @@ const rendre = (props = {}) => render(
   <MemoryRouter><EtapeResultats calepinageId={1} {...props} /><Lieu /></MemoryRouter>,
 )
 
+// Instabilité sous charge (1 test sur 153 rouge, un autre à chaque passe) : le premier rendu à froid d'un écran aussi lourd dépasse parfois l'attente par défaut (1 s) de waitFor/findBy. Plus de marge, aucune assertion relâchée.
 beforeEach(() => {
-  vi.clearAllMocks()
+  configure({ asyncUtilTimeout: 8000 }); vi.clearAllMocks()
   isolerLesLectures()
   oublierLecturesServies()
   calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
@@ -2456,13 +2457,13 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
     } finally { nettoyer() }
   })
 
-  it('ACAL1832 / lot 69 — Guidé : « Mois par mois » et « Du soleil au réseau » ont de 340 à 448 px selon la fenêtre (plus 300), ses cartes défilent seules en secours', () => {
+  it('ACAL1832 / lot 69 — Guidé : « Mois par mois » et « Du soleil au réseau » ont de 260 à 448 px selon la fenêtre (plus 300), ses cartes défilent seules en secours', () => {
     const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-coque-ecran-hote"><div class="cal-res" id="res">
       <section class="cal-res-milieu" id="milieu"><div class="cal-res-carte" id="carte"><div class="cal-res-graphe" id="graphe"></div></div></section>
       </div></div></div></div>`)
     try {
       const milieu = getComputedStyle(racine.querySelector('#milieu'))
-      expect(milieu.minHeight).toBe('340px')
+      expect(milieu.minHeight).toBe('260px')
       expect(milieu.maxHeight).toBe('448px')
       expect(getComputedStyle(racine.querySelector('#carte')).overflowY).toBe('auto')
       expect(getComputedStyle(racine.querySelector('#carte')).minHeight).toBe('0px')

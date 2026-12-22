@@ -135,6 +135,8 @@ retiré plus un hook ajouté.
 | `cal-devis-resync-annuler` | devis : « Annuler » l'aperçu, rien n'est envoyé (ACAL1320). |
 | `cal-devis-resync-avis` | devis : pourquoi l'aperçu a été relu (409 `apercu_perime`, scène retouchée ; revue du 26/11). |
 | `cal-devis-resync-ferme` | devis : la carte d'aperçu fermée par une retouche de la scène, rien n'a été écrit (revue du 26/11). |
+| `cal-devis-resync-refus` | devis : le refus du serveur à l'annonce de la resynchronisation (bloquants dits, rien n'est écrit). |
+| `cal-devis-resync-regler` | devis : le lien « Régler » du refus, vers l'étape qui lève le premier bloquant. |
 | `cal-devis-cree` | devis : carte « Devis … créé » après la génération (ACAL866). |
 | `cal-devis-alertes` | devis : avertissements de composition lisibles sur la carte du devis créé, jamais repliés (T4-X7-008). |
 | `cal-devis-details-technicien` | devis : détails techniques repliés sous la carte (ACAL866). |
@@ -1019,6 +1021,7 @@ retiré plus un hook ajouté.
 | `cal-pret-erreur` | panneau « Prêt à envoyer ? » : lecture en échec. |
 | `cal-pret-ligne` | une ligne de contrôle (suffixe = `code` du contrôle). |
 | `cal-pret-regler` | bouton « Régler » d’un contrôle (suffixe = `code`) : ouvre `?onglet=&champ=`. |
+| `cal-pret-affecter` | bouton « Affecter les chaînes » d’une ligne de chaîne non calculée sans cause nommée (suffixe = `code`) : ouvre `?onglet=affectation`. |
 | `cal-pret-sans-lead` | « ? » d'un contrôle qui renvoie au lead (taille sur facture), calepinage SANS lead : le geste faisable (T4-U4-014). |
 | `cal-panneaux-ombres-non-comptees` | étape Panneaux : carte « Ombres à compter » quand le toit porte des obstacles ou des voisins dont l'ombre n'est pas encore comptée (T4-U1-023). |
 | `cal-pret-points-dossier` | « ? » de « Dossier électrique » : les motifs servis qui bloquent ou restent à compléter (T4-U4-007). |
@@ -1139,6 +1142,7 @@ retiré plus un hook ajouté.
 | `cal-docs-vide` | étape Documents : aucun document servi. |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
 | `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |
+| `cal-docs-affecter` | étape Documents : bouton « Affecter les chaînes » de la carte DXF sans chaîne affectée : ouvre `?onglet=affectation`. |
 | `cal-docs-provisoire` | étape Documents : la mention « provisoire » servie sur une carte (suffixe = clé du document). |
 | `cal-pret-groupe` | « Prêt à envoyer ? » : groupe de contrôles d’une étape (suffixe = clé de l’étape) ; un groupe sans point à régler est un `<details>` replié « Électrique — 4 bons » (ACAL1725). |
 | `cal-pret-groupes` | « Prêt à envoyer ? » par étape : la liste des groupes (sans hauteur fixe, ACAL1725). |

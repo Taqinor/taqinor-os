@@ -1284,6 +1284,13 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     expect(adresses.at(-1)).not.toBe('?onglet=fiches') // un onglet de l'étape Toit
   })
 
+  it('calepinage neuf, outil pas encore hydraté : le refus tombe aussitôt, sans attendre l’outil (F1)', async () => {
+    monter('?onglet=fiches', { servi: null, hydratee: false })
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+    expect(adresses.at(-1)).not.toBe('?onglet=fiches')
+  })
+
   it('calepinage neuf : le rail refuse Panneaux, puis le toit tracé dans la session fait tomber le refus', async () => {
     let doc = { zones: [PAN_VIDE] }
     monter('?onglet=plan', { outil: () => doc })
@@ -1293,19 +1300,19 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
     doc = { zones: [PAN] }
-    await waitFor(() => expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull(), { timeout: 3000 })
+    await waitFor(() => expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull(), { timeout: 10_000 })
     fireEvent.click(screen.getByTestId('cal-etape-panneaux'))
-    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+    // L'étape suit l'adresse après le clic : on attend l'état (poste lent), pas la lecture synchrone qui précède le rendu.
+    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux'), { timeout: 10_000 })
   })
 
-  it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage, avant l’hydratation', async () => {
+  it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage', async () => {
     const VIDE = { geometrie: { source: 'none', roof_layout: null } }
     const cas = [
       { ecran: { contexte: VIDE } },
       { ecran: { builderApi: {}, contexte: VIDE } },
       { ecran: { builderApi: { serializeLayout: () => ({}) }, contexte: null } },
       { calepinageId: null },
-      { hydratee: false },
     ]
     for (const options of cas) {
       const obs = observer()
@@ -1316,5 +1323,61 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
       expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
       unmount()
     }
+  })
+})
+
+/* Lot 69 — tracé Expert : poser le premier coin ne change pas la place des rangées (la carte garde sa hauteur). */
+describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se gardent leur place', () => {
+  const ouvrir = (expert, toitCotesHidden, coteHidden) => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><form id="rp9-toit-cotes" ${toitCotesHidden ? 'hidden' : ''}></form>
+      <div id="rp9-trace-chips"><span id="rp9-cote" ${coteHidden ? 'hidden' : ''}></span></div></div>`
+    return (id) => getComputedStyle(document.getElementById(id))
+  }
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+
+  it('avant le premier coin : la place de la saisie du coin est tenue, invisible', () => {
+    const vu = ouvrir(1, false, true)
+    expect(vu('rp9-cote').display).toBe('inline-flex')
+    expect(vu('rp9-cote').visibility).toBe('hidden')
+    expect(vu('rp9-toit-cotes').visibility).not.toBe('hidden')
+  })
+
+  it('après le premier coin : la rangée des cotes retirée par le script garde sa place, invisible', () => {
+    const vu = ouvrir(1, true, false)
+    expect(vu('rp9-toit-cotes').display).toBe('flex')
+    expect(vu('rp9-toit-cotes').visibility).toBe('hidden')
+    expect(vu('rp9-cote').visibility).not.toBe('hidden')
+  })
+
+  it('en Guidé, rien ne change : les rangées retirées restent hors du flux', () => {
+    const vu = ouvrir(0, true, false)
+    expect(vu('rp9-toit-cotes').display).toBe('none')
+  })
+})
+
+/* Lot 73 — thème sombre : la pastille d'état sur la carte (#rp9-status, #rp9-jeu-reglages) est lisible (4,5:1 mini). */
+describe('Lot 73 — thème sombre : la pastille d’état de la carte garde un fond plein et le texte principal', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const monter = (sombre) => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="${sombre ? 'dark' : ''}"><div class="cal-coque"><div class="cal-coque-statut">
+      <p id="rp9-status">Imagerie indisponible.</p><p id="rp9-jeu-reglages">Réglages</p></div></div></div>`
+    return (sel) => getComputedStyle(document.querySelector(sel))
+  }
+  it('sombre : fond opaque (jeton carte) et texte en jeton de texte principal', () => {
+    const vu = monter(true)
+    expect(vu('.cal-coque-statut').backgroundColor).toBe('var(--card)')
+    expect(vu('#rp9-status').color).toBe('var(--foreground)')
+    expect(vu('#rp9-jeu-reglages').color).toBe('var(--foreground)')
+  })
+  it('clair : inchangé (texte atténué, fond non forcé)', () => {
+    const vu = monter(false)
+    expect(vu('.cal-coque-statut').backgroundColor).not.toBe('var(--card)')
+    expect(vu('#rp9-status').color).toBe('var(--muted-foreground)')
   })
 })

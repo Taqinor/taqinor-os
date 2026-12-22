@@ -711,7 +711,25 @@ def _verdicts_de_la_conception(calepinage):
     conception = conception_du_calepinage(calepinage)
     if not conception or conception.get('etat') != 'complet':
         return None, '', False
-    return verdicts_pour_le_calepinage(calepinage.company, conception, _pose_jugee(calepinage))
+    pose = _pose_jugee(calepinage)
+    verdicts, note, a_recalculer = verdicts_pour_le_calepinage(calepinage.company, conception, pose)
+    return verdicts, _note_de_l_onduleur_juge(note, pose.get('onduleur_provenance')), a_recalculer
+
+
+#: La phrase de ``ventes`` (``verdicts_pour_le_calepinage``) qui nomme l'onduleur jugé, et sa suite.
+_JUGE_DESIGNE = 'jugé pour l’onduleur désigné'
+_JUGE_PROPOSE = 'jugé pour l’onduleur proposé par le calcul'
+
+
+def _note_de_l_onduleur_juge(note, provenance):
+    """Le mot de la note dit d'où vient l'onduleur jugé : « désigné » seulement s'il l'est (provenance
+    ``explicite``) ; sinon c'est celui que le calcul propose — la section Onduleur dit « à désigner », la note ne
+    la contredit pas — et la comparaison « le calcul aurait retenu … » n'a plus d'objet (c'est lui). Aucun onduleur
+    jugé : ``ventes`` ne sert pas la phrase, rien n'est ajouté."""
+    if _JUGE_DESIGNE not in (note or '') or provenance == 'explicite':
+        return note
+    morceaux = [m for m in note.split(' ; ') if not m.startswith(_JUGE_DESIGNE)]
+    return ' ; '.join(morceaux + [_JUGE_PROPOSE])
 
 
 def _pose_jugee(calepinage):
@@ -724,6 +742,7 @@ def _pose_jugee(calepinage):
     return {'nb_panneaux': mesures.get('modules'), 'kwc': mesures.get('kwc'),
             'ratio': (_resultat(calepinage).get('ratio_dc_ac') or {}).get('valeur'),
             'onduleur_produit': ((resolu or {}).get('produits') or {}).get('onduleur'),
+            'onduleur_provenance': ((resolu or {}).get('provenances') or {}).get('onduleur'),
             'chaines': [{'nb_modules': c.nb_modules} for c in getattr(conception, 'chaines', None) or ()]}
 
 

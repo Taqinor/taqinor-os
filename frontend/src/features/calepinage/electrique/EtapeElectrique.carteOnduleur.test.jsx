@@ -418,3 +418,28 @@ describe('Étape Électrique — « Régler » vers une section masquée par une
     await waitFor(() => expect(document.activeElement).toBe(case_))
   }, 60000)
 })
+
+describe('CarteOnduleur : le catalogue des onduleurs n’est jamais une liste vide muette (F4)', () => {
+  const rendre = (entree, etat) => render(<CarteOnduleur id={1} entree={entree} entreeEtat={etat} configs={{ configurations: [] }}
+    resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
+
+  it('pendant la lecture : un état d’attente dans le sélecteur, pas « — à désigner — » seul', () => {
+    rendre(null, { enCours: true, erreur: null, relire: () => {} })
+    const choix = document.getElementById('cel-onduleur-choix')
+    expect(choix.disabled).toBe(true)
+    expect(choix.textContent).toContain('Chargement des onduleurs')
+  })
+
+  it('lecture en échec : le message et « Réessayer » qui relance la lecture', () => {
+    const relire = vi.fn()
+    rendre(null, { enCours: false, erreur: 'Chargement impossible.', relire })
+    expect(screen.getByRole('alert').textContent).toContain('liste des onduleurs')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(relire).toHaveBeenCalledTimes(1)
+  })
+
+  it('lue et vide : le sélecteur dit que le catalogue n’a aucun onduleur', () => {
+    rendre({ materiel: {}, candidats: { onduleurs: [] } }, { enCours: false, erreur: null, relire: () => {} })
+    expect(document.getElementById('cel-onduleur-choix').textContent).toContain('Aucun onduleur au catalogue')
+  })
+})

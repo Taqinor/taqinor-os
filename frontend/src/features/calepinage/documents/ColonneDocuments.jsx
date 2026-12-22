@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { Download, Info } from 'lucide-react'
 import { formaterHeureBrouillon } from '../atelier/contexteAtelier'
 import usePeutGenererDevis from '../usePeutGenererDevis'
@@ -6,6 +7,8 @@ import { DELAI_PREPARATION_LONGUE_MS, MINUTES_DE_DELAI } from './telechargement'
 import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
 import { CARTE_PAR_DEFAUT } from './cartesGuide'
+import { PARAM_ONGLET } from '../atelier/onglets'
+import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 
 /* ACAL1193 / ACAL1726 / ACAL1834 — « Documents du projet » (colonne de droite de la maquette v2 `Documents.dc.html`) :
    la COLONNE D'APERÇU du document choisi (320 px, avec « Aperçu » et « Télécharger » et la note bleue sous elle) et
@@ -27,6 +30,7 @@ function Erreurs({ erreurs }) {
 
 /** L'état de la pièce, en un mot : le format quand elle est prête, ce qui manque (libellé SERVI) sinon. */
 function etatDeLaCarte(carte) {
+  if (carte.disponible && carte.aAffecter) return { ton: 'manque', texte: `Sans chaînes · ${String(carte.entree?.format || 'DXF').toUpperCase()}` }
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }
   const manque = carte.entree?.manque?.[0]?.libelle
   // N2 (lot 11) — « Sans objet » est réservé au schéma d'un POMPAGE (pas d'onduleur) : indisponible sans « manque » servi,
@@ -41,12 +45,28 @@ function etatDeLaCarte(carte) {
     « Provisoire » d'une carte de `cartesGuide` : UN composant, rendu par la carte guidée ET par la ligne DXF de la vue
     Expert (`PanneauDocuments.jsx::SectionSorties`), qui rendait l'ancienne carte sans cette phrase. Les deux passent
     à la ligne, jamais coupés par l'ellipse du motif (`.cdoc-carte-avis`, `.cdoc-carte-mention`). */
+function GesteAffecter() {
+  const [, setParams] = useSearchParams()
+  return (
+    <button type="button" className="cdoc-carte-lien" data-testid="cal-docs-affecter"
+      onClick={() => setParams((p) => { const n = new URLSearchParams(p); n.set(PARAM_ONGLET, 'affectation'); n.delete(PARAM_CHAMP); return n })}>
+      Affecter les chaînes
+    </button>
+  )
+}
+
+function AffecterSiRoutee({ carte }) {
+  const routee = useInRouterContext()
+  return routee && carte?.aAffecter ? <GesteAffecter /> : null
+}
+
 export function AvisDeCarte({ carte }) {
   return (
     <>
       {carte?.avis ? (
         <p className="cdoc-carte-motif cdoc-carte-avis" data-testid={`cal-docs-avis-${carte.cle}`}>{carte.avis}</p>
       ) : null}
+      <AffecterSiRoutee carte={carte} />
       {carte?.mention ? (
         <p className="cdoc-carte-motif cdoc-carte-mention" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
       ) : null}

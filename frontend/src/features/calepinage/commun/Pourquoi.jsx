@@ -39,7 +39,7 @@ export default function Pourquoi({ cle, valeurs = null, motif = null, className 
           <HelpCircle className="size-4" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent collisionPadding={16} className="w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
+      <PopoverContent collisionPadding={16} className="max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] overflow-y-auto w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
         {entree ? (
           <div className="flex flex-col gap-2">
             <p>{motif || remplirPhrase(entree, valeurs)}</p>

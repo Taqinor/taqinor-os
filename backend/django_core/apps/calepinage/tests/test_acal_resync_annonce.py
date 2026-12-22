@@ -301,6 +301,48 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertNotIn('corrige_apres_envoi', reponse.data)
         self.assertEqual(self._etat_ecrit(), avant)
 
+    def test_lot69_apercu_annonce_le_verdict_electrique_bloquant_avant_le_clic(self):
+        """La confirmation serait refusée (verdict bloquant) : l'aperçu le dit, sans rien écrire ; sinon ``None``."""
+        import json
+        import pathlib
+
+        from apps.calepinage.services.electrique import PublicationBloquee
+
+        self.assertIsNone(self._apercu_resync().data['refus_confirmation'])
+        avant = self._etat_ecrit()
+        refus = PublicationBloquee('bloquant', bloquants=[{
+            'code': 'TERRE_JUSTIFICATION_MANQUANTE', 'libelle': "La continuité de la terre n'est pas justifiée.",
+            'detail': 'Cochez la justification de la continuité de la terre.',
+            'cible': {'etape': 'electrique', 'onglet': 'decisions-electriques',
+                      'champ': 'acal154-champ-justification_continuite'}}])
+        with mock.patch('apps.calepinage.services.electrique.garde_publication', side_effect=refus):
+            reponse = self._apercu_resync()
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        annonce = reponse.data['refus_confirmation']
+        self.assertEqual(annonce['code'], 'verdict_electrique_bloquant')
+        self.assertIn('bloquant', annonce['detail'])
+        self.assertEqual(len(annonce['bloquants']), 1)
+        self.assertTrue(annonce['derogation_possible'])
+        self.assertEqual(self._etat_ecrit(), avant)
+        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
+        exemple = contrat['exemple_verdict_bloquant']['refus_confirmation']
+        self.assertEqual(set(annonce), set(exemple))
+        # La forme des bloquants servis (objets, jamais des chaînes) : comparée en profondeur à l'exemple.
+        self.assertEqual(annonce['bloquants'], exemple['bloquants'])
+
+    def test_lot69_calcul_du_verdict_en_echec_l_apercu_reste_servi_cle_a_null_et_journalisee(self):
+        """Le calcul du verdict lève : l'aperçu reste servi (200), ``refus_confirmation`` vaut ``None`` (le POST garde
+        sa porte) et l'échec est journalisé, jamais avalé. Mutant « l'exception remonte » ou « except muet » ⇒ rouge."""
+        garde = 'apps.calepinage.services.devis._garde_electrique'
+        with mock.patch(garde, side_effect=RuntimeError('verdict illisible')), \
+                self.assertLogs('apps.calepinage.services.devis_resync_apercu', level='ERROR') as journal:
+            reponse = self._apercu_resync()
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertIn('refus_confirmation', reponse.data)
+        self.assertIsNone(reponse.data['refus_confirmation'])
+        self.assertIn('verdict illisible', '\n'.join(journal.output))
+
     def test_acal1320_devis_accepte_refuse_comme_la_resynchro_sans_rien_ouvrir(self):
         """Un devis ACCEPTÉ : l'aperçu rend le MÊME 409 que la resynchronisation (``revision_possible``)
         — la règle de modifiabilité n'est pas élargie ; rien n'est écrit. 404 hors société."""
@@ -553,8 +595,11 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual([e['champ'] for e in ecarts], ['onduleur_produit'], donnees)
         message = ecarts[0]['message']
         for attendu in ('« Onduleur réseau Essai 3kW Monophasé »', '« Onduleur réseau Huawei 5kW Monophasé »',
-                        'la pose compte 10 panneaux, la conception en prévoyait 6', 'étape Électrique'):
+                        'la pose compte 10 panneaux, la conception en prévoyait 6',
+                        'le devis choisit son onduleur d’après la pose.'):
             self.assertIn(attendu, message)
+        # Lot 69 (onduleur-sol) : la conception d'un autre nombre de panneaux n'est jamais à imposer.
+        self.assertNotIn('imposer celui de la conception', message)
         genere = self.api.post(f'{self.base}generer-devis/', {'creer_autre_devis': True, 'confirmer_taille': True},
                                format='json')
         self.assertEqual(genere.status_code, 201, genere.data)
