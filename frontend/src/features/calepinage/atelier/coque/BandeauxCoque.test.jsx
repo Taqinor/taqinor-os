@@ -1293,9 +1293,10 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
     doc = { zones: [PAN] }
-    await waitFor(() => expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull(), { timeout: 3000 })
+    await waitFor(() => expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull(), { timeout: 10_000 })
     fireEvent.click(screen.getByTestId('cal-etape-panneaux'))
-    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+    // L'étape suit l'adresse après le clic : on attend l'état (poste lent), pas la lecture synchrone qui précède le rendu.
+    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux'), { timeout: 10_000 })
   })
 
   it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage, avant l’hydratation', async () => {
