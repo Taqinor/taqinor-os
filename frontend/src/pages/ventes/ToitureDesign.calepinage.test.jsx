@@ -819,18 +819,20 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
      (`calepinage.site_de_repli`) ; un client sans lead n'a pas de `client_ville` : avant, le
      bandeau disait « refusé » alors que le serveur calculait sur la ville de l'adresse. */
   it.each([
-    ['Casablanca (ville de référence)', /sinon le calcul se fait sur Casablanca \(ville de référence\)\./],
-    [null, /sinon le calcul est refusé\./],
-  ])('site non localisé : le bandeau dit ce que fera le serveur (%s)', async (siteDeRepli, attendu) => {
+    ['Casablanca (ville de référence)', /Position approximative : centre de Casablanca\. Placez le repère sur le toit/, null],
+    [null, /Site non localisé : le calcul est refusé\. Remplissez le champ Ville/, '/crm/leads/12'],
+  ])('site non localisé : le bandeau dit ce que fera le serveur (%s)', async (siteDeRepli, attendu, fiche) => {
     initRoofToolPro8.mockImplementation((options) => { options?.suiviSite?.ecouter?.(null) })
     calepinageApi.calepinages.designContext.mockResolvedValue({ data: {
       ...CTX_VIDE, carte: CTX.carte,
-      calepinage: { ...CTX_VIDE.calepinage, client_ville: '', site_de_repli: siteDeRepli },
+      calepinage: { ...CTX_VIDE.calepinage, lead: 12, client_ville: '', site_de_repli: siteDeRepli },
     } })
 
     rendreCalepinage(CTX_VIDE.calepinage.id)
 
     expect(await screen.findByText(attendu)).toBeInTheDocument()
+    expect(within(screen.getByTestId('pv-sans-gps')).queryByRole('link', { name: 'Ouvrir la fiche du lead' })
+      ?.getAttribute('href') ?? null).toBe(fiche)
   })
 
   /* ACAL399 — barre d'enregistrement collée en bas : indicateur d'état + bouton. */
