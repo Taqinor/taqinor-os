@@ -378,11 +378,25 @@ def _cle_de_l_onduleur_du_devis(calepinage):
                        getattr(calepinage, 'lead_id', None)], sort_keys=True, default=str)
 
 
-def _empreinte_des_entrees_onduleur(calepinage):
-    """L'empreinte (sha256) de :func:`_cle_de_l_onduleur_du_devis`, rangée sous ``entrees``."""
+def _empreinte_des_entrees_onduleur(calepinage, cle=None):
+    """L'empreinte (sha256) rangée sous ``entrees`` : la clé du mémo (:func:`_cle_de_l_onduleur_du_devis`), plus ce
+    que la composition lit du LEAD pour le matériel (``ventes.domain.taille.empreinte_du_lead_pour_le_materiel``, le
+    lead par ``selectors.lead_lu`` : une requête pour toute la page de liste) et les marques épinglées de la société
+    (``ventes.domain.catalogue.empreinte_des_marques_preferees``, une lecture par page)."""
     import hashlib
 
-    return hashlib.sha256(_cle_de_l_onduleur_du_devis(calepinage).encode('utf-8')).hexdigest()
+    from apps.ventes.domain.catalogue import empreinte_des_marques_preferees
+    from apps.ventes.domain.taille import empreinte_du_lead_pour_le_materiel
+
+    from .. import selectors
+
+    company, lead_id = getattr(calepinage, 'company', None), getattr(calepinage, 'lead_id', None)
+    lead = selectors.lead_lu(company, lead_id) if company is not None and lead_id else None
+    marques = None if company is None else selectors.lu_pour_la_page(
+        ('marques_preferees', calepinage.company_id), lambda: empreinte_des_marques_preferees(company))
+    cle = _cle_de_l_onduleur_du_devis(calepinage) if cle is None else cle
+    return hashlib.sha256('|'.join((cle, str(empreinte_du_lead_pour_le_materiel(lead)), str(marques)))
+                          .encode('utf-8')).hexdigest()
 
 
 def onduleur_retenu_a_ranger(calepinage, conception, materiel, *substitutions):
@@ -415,8 +429,6 @@ def _onduleur_range_pour_la_liste(calepinage, cle):
     retenir un AUTRE onduleur à la composition, pose et entrée inchangées. Il ne se voit périmé que sur la fiche
     (``GET resultat/``, hors de ce bloc : la composition à chaque lecture, le jugement exact). Le reste de
     l'empreinte du jour (fiches techniques, réglages, site…) est toujours recalculé et comparé."""
-    import hashlib
-
     from .. import selectors
     from .devis_retenu import en_jugement_de_liste
     from .electrique import CLE_SIMULATION
@@ -426,7 +438,7 @@ def _onduleur_range_pour_la_liste(calepinage, cle):
         return None
     en_tete = ((getattr(calepinage, 'resultat', None) or {}).get(CLE_SIMULATION) or {})
     range_ = en_tete.get(CLE_ONDULEUR_RETENU) if isinstance(en_tete, dict) else None
-    if not isinstance(range_, dict) or range_.get('entrees') != hashlib.sha256(cle.encode('utf-8')).hexdigest():
+    if not isinstance(range_, dict) or range_.get('entrees') != _empreinte_des_entrees_onduleur(calepinage, cle):
         return None
     devis = range_.get('devis')
     if devis is not None and selectors.lu_pour_la_page(

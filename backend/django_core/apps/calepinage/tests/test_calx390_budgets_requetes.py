@@ -1048,6 +1048,9 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual((len(lignes_25), len(lignes_50)), (25, 50))
         self.assertEqual((compose_25.call_count, compose_50.call_count), (0, 0))
         self.assertEqual(self._requetes_du_catalogue(capture_50), self._requetes_du_catalogue(capture_25))
+        for table in ('"crm_lead"', '"ventes_parametresgammes"'):  # le lead et les marques de la clé : par page
+            self.assertEqual(*(sum(table in requete['sql'] for requete in capture.captured_queries)
+                               for capture in (capture_25, capture_50)), table)
         croissance = len(capture_50.captured_queries) - len(capture_25.captured_queries)
         self.assertLessEqual(croissance, 25 * self._REQUETES_PAR_LIGNE_MATERIEL_REEL, croissance)
         with espion as temoin, mock.patch.object(devis_apercu, '_onduleur_range_pour_la_liste', return_value=None):
@@ -1103,6 +1106,61 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual((liste[lignes['a_jour']], liste[lignes['designe_a_la_main']], liste[lignes['pose_changee']]),
                          ('simulation', 'simulation', 'simulation_perimee'))
         self.assertEqual({appel.args[0].pk for appel in compose.call_args_list}, {lignes['onduleur_archive']})
+
+    def test_a17_la_composition_ne_lit_du_lead_que_l_empreinte_du_materiel(self):
+        """Liste sans composition — la composition à blanc RÉELLE (``composer_a_blanc_depuis_layout``) ne lit du
+        lead QUE les colonnes de ``ventes.domain.taille.CHAMPS_DU_LEAD_POUR_LE_MATERIEL`` (l'empreinte rangée sous
+        ``entrees``) : une colonne lue hors de la liste fait échouer (la liste ne verrait pas son changement). Hors
+        mesure : identifiant et société, et l'étape 1 (``pipeline.resoudre_entrees``), que les specs à blanc ne
+        lisent pas (cible imposée par la pose)."""
+        import contextlib
+        import copy
+
+        from apps.crm.models import Lead
+        from apps.ventes.domain import pipeline
+        from apps.ventes.domain.creation_calepinage import composer_a_blanc_depuis_layout
+        from apps.ventes.domain.taille import CHAMPS_DU_LEAD_POUR_LE_MATERIEL
+
+        from .acal_livrables_helpers import LAYOUT_SIMULABLE
+
+        self._produits_reels(self.company, 'a17')
+        lead = Lead.objects.create(company=self.company, nom='Lecture a17')
+        lues, mesure = set(), [True]
+
+        class _Espion:
+            def __init__(self, nom):
+                self.nom = nom
+
+            def __get__(self, instance, proprietaire=None):
+                if instance is None:
+                    return self
+                if mesure[0]:
+                    lues.add(self.nom)
+                try:
+                    return instance.__dict__[self.nom]
+                except KeyError:
+                    raise AttributeError(self.nom)
+
+            def __set__(self, instance, valeur):
+                instance.__dict__[self.nom] = valeur
+
+        etape_1 = pipeline.resoudre_entrees
+
+        def hors_mesure(*args, **kwargs):
+            mesure[0] = False
+            try:
+                return etape_1(*args, **kwargs)
+            finally:
+                mesure[0] = True
+
+        with contextlib.ExitStack() as pile:
+            for champ in Lead._meta.concrete_fields:
+                pile.enter_context(mock.patch.object(Lead, champ.attname, _Espion(champ.attname)))
+            pile.enter_context(mock.patch.object(pipeline, 'resoudre_entrees', side_effect=hors_mesure))
+            with contextlib.suppress(Exception):  # un refus de composer : ce qui a été lu avant compte
+                composer_a_blanc_depuis_layout(layout=copy.deepcopy(LAYOUT_SIMULABLE), company=self.company, lead=lead)
+        self.assertIn('type_installation', lues)  # la mesure a vu la composition
+        self.assertEqual(lues - set(CHAMPS_DU_LEAD_POUR_LE_MATERIEL) - {'id', 'company_id'}, set())
 
     # ── Témoins par clé de ``_cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
     def _semer_frais_sous_marqueur(self):

@@ -895,9 +895,8 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
     # ACAL48 — l'empreinte de SIMULATION (D-ACAL-21), plus l'empreinte
     # d'affectation : c'est elle que l'en-tête porte et que la fraîcheur
     # compare, ici, dans la vue ``simuler/`` et dans ``GET resultat/``.
-    contexte['hash_entree'], parties = empreinte_et_parties(
-        calepinage, document=document, donnees=donnees,
-        materiel=materiel_resolu, reglages=reglages)
+    contexte['hash_entree'], parties = empreinte_et_parties(calepinage, document=document, donnees=donnees,
+                                                            materiel=materiel_resolu, reglages=reglages)
 
     meta = {
         'hash_entree': contexte['hash_entree'],
@@ -908,8 +907,7 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         'document': document,
         'pose': pose,
         'plans_equipes': plans_equipes,
-        'kwc': (round(sum(plan['kwc'] or 0.0 for plan in plans), 3)
-                if non_raccordes else _nombre(pose.get('kwc'))),
+        'kwc': (round(sum(plan['kwc'] or 0.0 for plan in plans), 3) if non_raccordes else _nombre(pose.get('kwc'))),
         'non_raccordes': motif_non_raccordes,
         'avertissements': list(materiel_resolu.get('absents') or ()) + supposees,
         # CALX183 — ``{affectation, motif, avertissements}`` : POURQUOI il n'y

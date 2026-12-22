@@ -111,6 +111,21 @@ def marque_preferee(company, gamme_nom, role):
     return marque or None
 
 
+def empreinte_des_marques_preferees(company):
+    """Liste des calepinages — l'empreinte courte de TOUT ce que :func:`marque_preferee` lit pour
+    ``company`` (gammes, libellés, cartes de marques) ; ``None`` sans réglage. Une requête."""
+    import hashlib
+    import json
+
+    from ..models import ParametresGammes
+
+    lu = (ParametresGammes.objects.filter(company=company)
+          .values_list('deux_gammes', 'nom_essentielle', 'nom_premium', 'marques').first())
+    if lu is None:
+        return None
+    return hashlib.sha256(json.dumps(list(lu), sort_keys=True, default=str).encode('utf-8')).hexdigest()[:16]
+
+
 #: U3 — libellé FR d'un rôle de composition. MIROIR EXACT des clés/libellés de
 #: ``solar.js::PRODUCT_CATEGORIES`` : c'est ce que le commercial lit dans le
 #: message « Marque épinglée introuvable au stock », des deux côtés.
