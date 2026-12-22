@@ -80,7 +80,7 @@ def poses_retenues(installations, jour=None):
 
 def equipe_de_pose(pose):
     """Rejeu R2 — L'équipe d'une pose : l'équipe de l'intervention retenue, à
-    défaut son technicien (``fil_chantier.nom_personne``, jamais un
+    défaut son technicien (``nom_client.nom_personne``, jamais un
     identifiant) ; ``None`` sans pose ou sans personne. Le responsable du
     chantier (par défaut son créateur) n'est PAS une équipe de pose : même
     règle que les lignes du planning (``planning_semaine._cle_ligne``)."""
@@ -89,7 +89,7 @@ def equipe_de_pose(pose):
     if pose.equipe_ref_id:
         return pose.equipe_ref.nom
     if pose.technicien_id:
-        from .fil_chantier import nom_personne
+        from .nom_client import nom_personne
         return nom_personne(pose.technicien)
     return None
 
