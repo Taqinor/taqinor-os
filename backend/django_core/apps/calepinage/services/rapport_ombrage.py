@@ -53,6 +53,7 @@ appliqué au résultat lu ici.
 """
 from __future__ import annotations
 
+import datetime
 from html import escape
 
 import logging
@@ -385,6 +386,24 @@ LEGENDE_ECHELLE_IMAGE = ('Échelle de couleur : celle imprimée dans l’image, 
                          'sous la carte (fixe, de 0 % à l’ombre à 100 % plein '
                          'soleil ; la couleur se lit en valeur absolue, jamais '
                          'relative à ce pan).')
+#: ACAL2161 — l'instant (UTC) du commit 49b195c1a9 (ACAL1621,
+#: ``ajouterLegendeAuPng``) qui a mis le bandeau d'échelle DANS l'image. Une
+#: image jointe avant (ou sans date) n'a aucune échelle : la phrase ci-dessus
+#: mentirait et une rampe dessinée par le serveur pourrait ne pas être la
+#: sienne (palette inconnue). Elle n'est pas imprimée : motif daté, à
+#: rejoindre. Instant du commit, pas du déploiement (inconnu ici).
+IMAGE_AVEC_ECHELLE_DEPUIS = datetime.datetime(
+    2026, 12, 5, 2, 44, 58, tzinfo=datetime.timezone.utc)
+MOTIF_CARTE_SANS_ECHELLE = ('Carte de chaleur à rejoindre : celle jointe le '
+                            '{date} ne porte pas son échelle de couleur.')
+
+
+def _image_porte_son_echelle(moment):
+    if moment is None:
+        return False
+    if moment.tzinfo is None:
+        return moment >= IMAGE_AVEC_ECHELLE_DEPUIS.replace(tzinfo=None)
+    return moment >= IMAGE_AVEC_ECHELLE_DEPUIS
 
 
 def _date_de_depot(moment):
@@ -418,6 +437,9 @@ def html_carte_de_chaleur(calepinage):
         if not image_est_fraiche(piece, calepinage):
             return '<p class="note">%s</p>' % escape(
                 MOTIF_CARTE_PERIMEE.format(date=date))
+        if not _image_porte_son_echelle(getattr(piece, 'created_at', None)):
+            return '<p class="note">%s</p>' % escape(
+                MOTIF_CARTE_SANS_ECHELLE.format(date=date))
         data_uri = derniere_image_encodee(calepinage, genre='ombrage')
     except Exception:  # image omise, jamais rapport cassé
         logger.warning("html carte de chaleur : échec ignoré, comportement dégradé", exc_info=True)

@@ -361,11 +361,31 @@ class LegendeAccesSolaireTest(unittest.TestCase):
         serveur ne connaît pas cette palette. Une seconde rampe dessinée sous
         l'image faisait deux échelles sur la page : il n'en dessine plus, la
         phrase renvoie à celle de l'image."""
-        html = self._rendu(piece=object(), fraiche=True)
+        html = self._rendu(piece=self._piece(2026, 12, 21), fraiche=True)
         self.assertEqual(html.count('<img'), 1)
         for rampe in ('ombrage-legende', 'linear-gradient', 'rgb('):
             self.assertNotIn(rampe, html)
         self.assertIn(rapport_ombrage.LEGENDE_ECHELLE_IMAGE, html)
+
+    @staticmethod
+    def _piece(*jour):
+        import datetime
+        import types
+
+        return types.SimpleNamespace(created_at=datetime.datetime(
+            *jour, tzinfo=datetime.timezone.utc) if jour else None)
+
+    def test_image_jointe_avant_son_echelle_est_a_rejoindre(self):
+        """ACAL2161 : une image jointe avant ``IMAGE_AVEC_ECHELLE_DEPUIS`` (ou
+        sans date) n'a aucune échelle : ni image, ni phrase qui en promettrait
+        une, mais le motif daté qui demande de la rejoindre."""
+        for piece, date in ((self._piece(2026, 12, 4), '04/12/2026'),
+                            (self._piece(), 'date non enregistrée')):
+            html = self._rendu(piece=piece, fraiche=True)
+            self.assertNotIn('<img', html)
+            self.assertNotIn(rapport_ombrage.LEGENDE_ECHELLE_IMAGE, html)
+            self.assertIn(rapport_ombrage.MOTIF_CARTE_SANS_ECHELLE.format(
+                date=date), html)
 
     def test_aucune_legende_sans_carte_ou_carte_perimee(self):
         for piece, fraiche in ((None, False), (object(), False)):
