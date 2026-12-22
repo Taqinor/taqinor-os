@@ -19,9 +19,13 @@ Run :
     python manage.py test apps.calepinage.tests.test_acal_simuler_variante -v2
 """
 import copy
+from types import SimpleNamespace
 from unittest import mock
 
+from django.test import SimpleTestCase
+
 from apps.calepinage.models import Calepinage, CalepinageVariante
+from apps.calepinage.services.comparaison import mesures_de_conception
 from apps.calepinage.services.simulation import simuler_calepinage
 from apps.calepinage.services.variantes import (
     creer_variante, modifier_variante,
@@ -203,3 +207,30 @@ class SimulerVarianteTest(BaseApiCalepinage):
         self.assertEqual(ailleurs.status_code, 404)
         self.assertEqual(ailleurs.data, absente.data)
         soumettre.assert_not_called()
+
+
+class KwcDuComparatifCommeLaListe(SimpleTestCase):
+    """Un seul calcul : 10 modules dessinés à 720 Wc, fiche corrigée à 710."""
+
+    def _layout(self):
+        layout = _layout(_zone(1, 10, 180.0))
+        layout['modules'] = [{'id': 'm720', 'pmaxWc': 720}]
+        layout['zones'][0]['geometry']['moduleId'] = 'm720'
+        return layout
+
+    def test_pose_rangee_prime_sur_la_puissance_recopiee(self):
+        ligne = SimpleNamespace(
+            roof_layout=self._layout(), calepinage=None,
+            resultat={'pose': {'total_modules': 10, 'kwc': 7.1}})
+        self.assertEqual(mesures_de_conception(ligne)['kwc'], 7.1)
+
+    def test_sans_pose_rangee_la_fiche_du_stock_fait_foi(self):
+        ligne = SimpleNamespace(
+            roof_layout=self._layout(), resultat=None,
+            calepinage=SimpleNamespace(pk=1))
+        base = 'apps.calepinage.services.'
+        with mock.patch(base + 'electrique.conception_du_calepinage',
+                        return_value=(None,)), \
+                mock.patch(base + 'chaines.bloc_pose',
+                           return_value={'total_modules': 10, 'kwc': 7.1}):
+            self.assertEqual(mesures_de_conception(ligne)['kwc'], 7.1)
