@@ -142,7 +142,7 @@ function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null,
   ].filter(Boolean).join(' · ')
 }
 
-export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false }) {
+export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false }) {
   const [comparer, setComparer] = useState(false)
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
@@ -155,6 +155,8 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
   // R73-elec — la comparaison et la ligne (panneaux, motif) sont calculées sur la pose SERVIE : muettes quand elle a changé.
   const autres = perime ? 0 : configurations.filter((c) => c.role !== 'retenue').length
   const aLaMain = choisi?.provenance === 'explicite'
+  const attenteCatalogue = !entree && entreeEtat?.enCours === true
+  const echecCatalogue = !entree && !attenteCatalogue && !!entreeEtat?.erreur
   const phraseRefus = usePhraseDuRefus(id, 'ratio_dc_ac')
   // Rejeu 31 — la provenance servie (`onduleur_provenance`) : l'onduleur venu de l'original (même produit que `choisi`),
   // ou, rien de désigné, celui que le devis prend au catalogue — nommé avec son mot servi ; rien n'est désigné par la lecture.
@@ -196,7 +198,9 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
         </svg>
         <select id="cel-onduleur-choix" value={choisi?.produit_id ?? ''} onChange={choisir}
           disabled={lectureSeule || enCours || candidats.length === 0}>
-          {!choisi && <option value="">— à désigner —</option>}
+          {/* F4 — jamais une liste vide muette : l'attente, l'échec et le catalogue vide se disent dans le sélecteur. */}
+          {!choisi && <option value="">{attenteCatalogue ? 'Chargement des onduleurs…'
+            : candidats.length === 0 && entree ? 'Aucun onduleur au catalogue' : '— à désigner —'}</option>}
           {candidats.map((c) => (
             <option key={c.id} value={c.id} disabled={c.fiche_complete === false}>
               {c.fiche_complete === false
@@ -207,6 +211,12 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
         </select>
       </div>
       {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {echecCatalogue && (
+        <p role="alert" className="cel-refus">
+          La liste des onduleurs n’a pas pu être lue.{' '}
+          <button type="button" className="cel-lien" onClick={entreeEtat.relire}>Réessayer</button>
+        </p>
+      )}
       {/* ACAL1952 — le devis dont vient l'onduleur, nommé ici : « Repris du devis DEV-… (option …) », avec l'écart d'une saisie contraire. */}
       {entree?.devis_retenu && (
         <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart" />
@@ -318,7 +328,7 @@ export default function EtapeElectrique(props) {
     .then((r) => { if (r?.data) publierResultat(p.id, r.data); return { data: r?.data ?? null, le: p.enregistreLe } }), cle)
   const resultat = resultatLu?.data ?? null
   const resultatAJour = !resultatEnCours && String(resultatLu?.le ?? null) === String(enregistreLe ?? null)
-  const { data: entree } = useResource((p) => calepinageApi.calepinages.entreeElectrique(p.id), cle, { select: (r) => r?.data ?? null })
+  const { data: entree, loading: entreeEnCours, error: entreeErreur, refetch: relireEntree } = useResource((p) => calepinageApi.calepinages.entreeElectrique(p.id), cle, { select: (r) => r?.data ?? null })
   const { data: configs } = useResource((p) => calepinageApi.calepinages.configurationsOnduleur(p.id), cle, { select: (r) => r?.data ?? null })
 
   // Les couleurs de chaîne sont dessinées par le constructeur (`scene3d`, ACAL286) à partir de la table
@@ -491,7 +501,7 @@ export default function EtapeElectrique(props) {
         <PretAEnvoyer key={relecture} calepinageId={id} filtre="electrique" court unSeulPoint testIdCompte="cal-electrique-synthese"
           surRegler={reglerIci} />
       )}
-      <CarteOnduleur id={id} entree={entree} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
+      <CarteOnduleur id={id} entree={entree} entreeEtat={{ enCours: entreeEnCours, erreur: entreeErreur, relire: relireEntree }} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
         onApplique={relire} perime={masque} enRecalcul={enRecalcul} />
       <section className="cel-schema" data-testid="cal-elec-schema-voir">
         <span className="cel-schema-picto" aria-hidden="true">
