@@ -689,6 +689,16 @@ function PanneauDocumentsDuCalepinage({
     const arret = ecouterResultat(id, (r) => { if (vivant && r) setResultatServi(r) })
     return () => { vivant = false; arret() }
   }, [guide, id, enregistreLe])
+  // ACAL2155 — un changement de matériel ne change pas `enregistreLe` : les deux inventaires se relisent quand la fraîcheur
+  // servie de la simulation, ou l'état « en recalcul » de la conception, change (sinon une carte reste « Prêt »).
+  const empreinteFraicheur = resultatServi
+    ? `${resultatServi.simulation_perimee === true}|${resultatServi.conception?.en_recalcul === true}` : null
+  const derniereFraicheur = useRef(null)
+  useEffect(() => {
+    if (empreinteFraicheur === null) return
+    if (derniereFraicheur.current !== null && derniereFraicheur.current !== empreinteFraicheur) { refetch(); relireSorties() }
+    derniereFraicheur.current = empreinteFraicheur
+  }, [empreinteFraicheur, refetch, relireSorties])
   const [enCoursSortie, setEnCoursSortie] = useState(null)
   const [enRemiseSortie, setEnRemiseSortie] = useState(null)
   const [erreursSorties, setErreursSorties] = useState({})
@@ -1154,6 +1164,7 @@ function PanneauDocumentsDuCalepinage({
   return (
     <>
       <ColonneDocuments
+        calepinageId={id}
         cartes={cartes}
         enregistreLe={enregistreLe}
         enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}

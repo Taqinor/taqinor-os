@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Download, Info } from 'lucide-react'
 import { formaterHeureBrouillon } from '../atelier/contexteAtelier'
 import usePeutGenererDevis from '../usePeutGenererDevis'
@@ -6,6 +7,7 @@ import { DELAI_PREPARATION_LONGUE_MS, MINUTES_DE_DELAI } from './telechargement'
 import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
 import { CARTE_PAR_DEFAUT } from './cartesGuide'
+import { lienEtape } from '../production/lienManque'
 
 /* ACAL1193 / ACAL1726 / ACAL1834 — « Documents du projet » (colonne de droite de la maquette v2 `Documents.dc.html`) :
    la COLONNE D'APERÇU du document choisi (320 px, avec « Aperçu » et « Télécharger » et la note bleue sous elle) et
@@ -28,6 +30,9 @@ function Erreurs({ erreurs }) {
 /** L'état de la pièce, en un mot : le format quand elle est prête, ce qui manque (libellé SERVI) sinon. */
 function etatDeLaCarte(carte) {
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }
+  // ACAL2155 — la simulation repart seule (« en cours ») ou attend un geste (« à relancer ») : la carte le dit.
+  if (carte.simulation === 'en_cours') return { ton: 'manque', texte: 'Simulation en cours' }
+  if (carte.simulation === 'a_relancer') return { ton: 'manque', texte: 'Simulation à relancer' }
   const manque = carte.entree?.manque?.[0]?.libelle
   // N2 (lot 11) — « Sans objet » est réservé au schéma d'un POMPAGE (pas d'onduleur) : indisponible sans « manque » servi,
   // avec son motif. Une simulation PÉRIMÉE est à relancer, pas « sans objet » ; tout autre motif sans manque : « Pas encore
@@ -54,7 +59,7 @@ export function AvisDeCarte({ carte }) {
   )
 }
 
-function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
+function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
   const { disponible } = carte
   // Lot 69 — une préparation qui dure : au-delà du délai, la carte le dit et propose de relancer (pièces `documents/` seulement).
   const [longue, setLongue] = useState(false)
@@ -78,6 +83,11 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
           <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
         </span>
         <AvisDeCarte carte={carte} />
+        {carte.simulation === 'a_relancer' && calepinageId ? (
+          <Link className="cdoc-carte-lien" to={lienEtape(calepinageId, 'resultats')} data-testid={`cal-docs-relancer-${carte.cle}`}>
+            Relancer dans Résultats
+          </Link>
+        ) : null}
         {carte.livre ? (
           // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
           <button type="button" className="cdoc-carte-lien" disabled={!disponible || enCours}
@@ -113,7 +123,7 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
 }
 
 export default function ColonneDocuments({
-  cartes, enregistreLe = null, enCoursDe, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null,
+  calepinageId = null, cartes, enregistreLe = null, enCoursDe, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null,
 }) {
   const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
@@ -149,7 +159,7 @@ export default function ColonneDocuments({
             onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (
-              <Carte key={carte.cle} carte={carte} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}
+              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}
                 erreurs={erreursDe(carte)} onChoisir={setCleChoisie} onTelecharger={onTelecharger} />
             ))}
           </div>

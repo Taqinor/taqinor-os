@@ -42,6 +42,7 @@ export const CARTE_PAR_DEFAUT = 'plan_pose'
     (`services/equipements.py::MENTION_EN_RECALCUL`) ; l'écran la répète sur les cartes concernées. */
 export const MENTION_EN_RECALCUL = 'Provisoire — conception en recalcul'
 const CARTES_PROVISOIRES = new Set(['schema', 'dxf'])
+const PEREMPTION = /périmée|Simulation à jour de la conception/i
 
 /** ACAL1931 — le motif d'une pièce de `sorties/` quand l'inventaire entier n'a pas pu être lu : la carte
     reste à l'écran, grisée, au lieu de disparaître en silence (aucune donnée du serveur n'est inventée). */
@@ -73,6 +74,9 @@ function avisDeLaCarte(carte, enRecalcul, cause) {
 export function cartesGuide(documents, sorties, {
   sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
 } = {}) {
+  // UN seul signal « en recalcul » : le flag de `resultat/` OU la cause servie par `sorties/` (relue avec les cartes) ;
+  // la mention « Provisoire » et l'avis du DXF ne peuvent plus diverger (ACAL2155).
+  const recalcul = enRecalcul || causeSansChaine === 'en_recalcul'
   return CARTES.flatMap((carteBrute) => {
     let carte = carteBrute
     const liste = carte.source === 'document' ? documents : sorties
@@ -88,10 +92,15 @@ export function cartesGuide(documents, sorties, {
         ...carte,
         description: carte.descriptionSansChaine,
         // ACAL1726 — l'avis (« enregistrez… ») est celui du DXF ; le plan de pose se contente d'un texte juste.
-        ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, enRecalcul, causeSansChaine) } : {}),
+        ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, recalcul, causeSansChaine) } : {}),
       }
     }
-    if (enRecalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
+    if (recalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
+    // ACAL2155 — une pièce que le serveur refuse pour « simulation périmée » (note de calcul, rapport d'étude : même règle
+    // servie) dit où en est la simulation : en cours quand elle repart seule, à relancer sinon. Le plan de pose, qui ne
+    // dépend que de la pose, n'est jamais touché.
+    const peremption = !entree.disponible && PEREMPTION.test(`${entree.motif_indisponible || ''} ${entree.manque?.[0]?.libelle || ''}`)
+    if (peremption) carte = { ...carte, simulation: recalcul ? 'en_cours' : 'a_relancer' }
     let apercu = null
     if (carte.livre === 'schema_unifilaire') apercu = 'pdf'
     else if (carte.source === 'document' && entree.apercu) apercu = 'html'
