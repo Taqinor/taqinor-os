@@ -283,7 +283,7 @@ class PlancheDuDevisSansPositionsSansBaseTest(SimpleTestCase):
 
 class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
     """ACAL1440 — le 409 ``module_substitue`` d'une surface de pose seule nomme la
-    surface et dit de changer le module du pan ; celui d'un toit garde son texte."""
+    surface et dit de corriger « Module — puissance (Wc) » de l'onglet Terrain ; celui d'un toit garde son texte."""
 
     LIGNES = 'apps.ventes.selectors_calepinage.lignes_produits_calepinage'
     PANNEAU = [{'designation': 'Panneau Canadien Solar 710W', 'quantite': 50}]
@@ -307,8 +307,9 @@ class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
         self.assertEqual(refus.statut, 409)
         self.assertEqual(refus.donnees['code'], 'module_substitue')
         self.assertEqual(refus.donnees['detail'], (
-            "Champ au sol 1 : son module (« 720 W ») n'est pas celui que le catalogue compose "
-            "(« Panneau Canadien Solar 710W »). Changez le module du pan, puis ré-enregistrez le contour."))
+            "Champ au sol 1 : la puissance saisie (720 W) ne correspond à aucun module du catalogue ; "
+            "le devis chiffrerait « Panneau Canadien Solar 710W ». Corrigez « Module — puissance (Wc) » "
+            "(étape Toit, onglet Terrain) avec la puissance d'un module du catalogue, puis relancez."))
 
     def test_contrat_porte_le_refus_de_surface_servi(self):
         """ACAL1700 — le contrat épingle la forme du refus de surface : mêmes clés que
