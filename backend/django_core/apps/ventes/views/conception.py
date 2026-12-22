@@ -65,7 +65,8 @@ def _societe(request):
     summary='ADEV137 — conception courante du lead (moteur unique, lecture seule)',
     description="La version COURANTE de la conception rangée du lead. 404 pour un lead d'une autre "
                 "société ou introuvable ; 200 `{etat: 'aucune', code: 'conception_absente'}` tant qu'aucune version "
-                "n'est calculée (état normal d'un lead neuf). " + _FORME)
+                "n'est calculée (état normal d'un lead neuf) ; 200 `{etat: 'en_calcul', code: "
+                "'conception_en_calcul'}` quand un calcul est en file ou en cours. " + _FORME)
 @api_view(['GET'])
 @permission_classes([IsAnyRole, HasPermissionOrLegacy('crm_voir')])
 def conception_du_lead(request, lead_id):
@@ -77,6 +78,13 @@ def conception_du_lead(request, lead_id):
         return Response({'detail': 'Lead introuvable.'}, status=404)
     forme = conception_courante(company, lead.pk)
     if forme is None:
+        from ..conception.receivers import relance_en_file
+
+        if relance_en_file(company.pk, lead_id=lead.pk):
+            # Lot 69 — un calcul de la conception est en file ou en cours pour ce lead (marqueur de la
+            # relance) : la carte dit « en cours de calcul », jamais « pas encore de conception ».
+            return Response({'etat': 'en_calcul', 'code': 'conception_en_calcul',
+                             'detail': 'Conception en cours de calcul.'})
         # Un lead neuf n'a pas de conception : état NORMAL, servi en 200 (contrat `exemple_aucune`) ; le 404
         # reste réservé au lead introuvable (autre société, hors portée, inexistant), tous indistincts.
         return Response({'etat': 'aucune', 'code': 'conception_absente',
