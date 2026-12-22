@@ -106,7 +106,7 @@ function CaseRemplir({ etat, nom, coche, actif, onBascule }) {
         disabled={!actif}
         onChange={onBascule}
         aria-label={etat === 'a_appliquer' ? `Remplir : ${nom}` : `Déjà en place, non remplacé : ${nom}`}
-        title={etat === 'a_appliquer' ? undefined : 'Déjà en place : jamais remplacé par une valeur publiée (D-ACAL-31)'}
+        title={etat === 'a_appliquer' ? undefined : 'Déjà en place : jamais remplacé par une valeur publiée'}
         className="peer absolute inset-0 m-0 cursor-pointer opacity-0 disabled:cursor-default"
       />
       {rempli ? (

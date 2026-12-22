@@ -1165,6 +1165,7 @@ describe('ACAL405 — Démarrage rapide', () => {
       await rendrePage()
       const ligne = await screen.findByTestId('acal405-valeur-albedo_mensuel')
       expect(within(ligne).getByRole('checkbox', { name: /Déjà en place, non remplacé/ })).toBeDisabled()
+      expect(within(ligne).getByRole('checkbox', { name: /Déjà en place, non remplacé/ }).getAttribute('title')).not.toMatch(/D-ACAL/)
       expect(within(ligne).getByRole('link', { name: /Ouvrir la source/ }).className).toMatch(/(^| )underline( |$)/)
     })
 
