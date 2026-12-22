@@ -58,6 +58,28 @@ def conception_courante(company, lead_id=None, *, calepinage_id=None, suivi_des_
     return None if version is None else _forme(version, suivi_des_devis=suivi_des_devis, peremption=peremption)
 
 
+def versions_courantes_des_leads(company, lead_ids):
+    """Lot 69 (liste des calepinages) — ``{str(lead_id): version}`` : la version COURANTE de chaque lead
+    de ``lead_ids`` (de ``company``) en UNE requête, la même lecture que :func:`conception_courante`
+    (``courante=True``, société jointe) pour tous les leads d'une page. Lecture seule, sans effet de
+    bord ; un lead sans version rangée n'est pas dans le dictionnaire."""
+    from .models import ConceptionLead
+    ids = list(dict.fromkeys(str(pk) for pk in lead_ids or () if pk))
+    if company is None or not ids:
+        return {}
+    return {str(version.lead_id): version for version in ConceptionLead.objects.filter(
+        company=company, lead_id__in=ids, courante=True).select_related('company')}
+
+
+def conception_de_la_version(version, *, suivi_des_devis=True, peremption=True, payback=True):
+    """Lot 69 — la forme du contrat d'une version COURANTE déjà lue (:func:`versions_courantes_des_leads`) :
+    exactement ce que :func:`conception_courante` rend pour elle, sans relire la version.
+    ``payback=False`` (le jugement « simulation à jour » d'une LISTE, qui ne lit que ``etat``, ``valeurs``
+    et ``option_retenue``) : ni devis de référence ni lignes lus, ``payback_devis`` servi ``None`` ; avec
+    ``peremption=False``, la lecture n'a plus aucun effet de bord (aucune relance en file)."""
+    return _forme(version, suivi_des_devis=suivi_des_devis, peremption=peremption, payback=payback)
+
+
 def versions_completes_anciennes(company, lead_id=None, *, calepinage_id=None, sauf_version=None):
     """Lot 59 — les versions COMPLÈTES du porteur, la plus récente d'abord, ``sauf_version`` exclue :
     ``option_retenue``, ``valeurs``, ``entrees_utilisees`` (lecture seule, itérée par paquets de 20)."""
@@ -121,7 +143,7 @@ def _production_nulle(lu):
     return production_nulle_lue(lu)
 
 
-def _forme(version, suivi_des_devis=True, peremption=True):
+def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
     from .conception.moteur import CLES_SORTIE
     forme = {cle: getattr(version, cle) for cle in CLES_SORTIE}
     suivi = suivi_des_devis and version.lead_id
@@ -139,7 +161,8 @@ def _forme(version, suivi_des_devis=True, peremption=True):
         production_nulle=_production_nulle(lu),
         brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
         ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
-    forme['valeurs'], forme['payback_devis'] = _payback_servi(version, forme['valeurs'])
+    forme['valeurs'], forme['payback_devis'] = (_payback_servi(version, forme['valeurs']) if payback
+                                                else (forme['valeurs'], None))
     from core.electrique.en_mots import redire  # lot 42 (S3-2, S3-3) : les phrases se disent à la lecture
     if isinstance(forme.get('refus'), dict):  # lot 42 (R42-3) : l'objet du refus en mots, jamais le nom du champ
         from .conception.societe import objet_du_refus

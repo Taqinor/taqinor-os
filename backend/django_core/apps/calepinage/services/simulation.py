@@ -68,7 +68,7 @@ from .pvgis_serie import (
     EntreeInvalide, PvgisIndisponible, azimut_pvgis, jambes_du_pan,
 )
 from . import irradiation_mensuelle as _irr
-from . import (etapes as _etapes, production_parties as _parties,
+from . import (devis_apercu as _devis_apercu, etapes as _etapes, production_parties as _parties,
                transposition as _transposition)
 from .a_renseigner import construire as construire_a_renseigner
 from .bifacial_sheds import CLE_HORIZONTALE_LEGALE
@@ -894,9 +894,8 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
     # ACAL48 — l'empreinte de SIMULATION (D-ACAL-21), plus l'empreinte
     # d'affectation : c'est elle que l'en-tête porte et que la fraîcheur
     # compare, ici, dans la vue ``simuler/`` et dans ``GET resultat/``.
-    contexte['hash_entree'], parties = empreinte_et_parties(
-        calepinage, document=document, donnees=donnees,
-        materiel=materiel_resolu, reglages=reglages)
+    contexte['hash_entree'], parties = empreinte_et_parties(calepinage, document=document, donnees=donnees,
+                                                            materiel=materiel_resolu, reglages=reglages)
 
     meta = {
         'hash_entree': contexte['hash_entree'],
@@ -907,13 +906,14 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         'document': document,
         'pose': pose,
         'plans_equipes': plans_equipes,
-        'kwc': (round(sum(plan['kwc'] or 0.0 for plan in plans), 3)
-                if non_raccordes else _nombre(pose.get('kwc'))),
+        'kwc': (round(sum(plan['kwc'] or 0.0 for plan in plans), 3) if non_raccordes else _nombre(pose.get('kwc'))),
         'non_raccordes': motif_non_raccordes,
         'avertissements': list(materiel_resolu.get('absents') or ()) + supposees,
         # CALX183 — ``{affectation, motif, avertissements}`` : POURQUOI il n'y
         # a pas de table quand il n'y en a pas.
         'affectation': rattachement,
+        'onduleur_retenu': _devis_apercu.onduleur_retenu_a_ranger(calepinage, conception, materiel_resolu, entree,
+                                                                  layout, materiel),
     }
     return contexte, meta
 
@@ -1834,18 +1834,16 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     calcule_le = _horodatage(maintenant)
     blocs[CLE_SIMULATION] = {
         'hash_entree': empreinte,
-        # ACAL447 — l'empreinte de chaque partie : une simulation périmée
-        # dit ensuite CE QUI a changé (plan de pose, matériel, site…).
+        # ACAL447 — l'empreinte de chaque partie : une simulation périmée dit ensuite CE QUI a changé (pose, matériel…).
         'parties': dict(meta.get('parties_empreinte') or {}),
         # ACAL48 — la version du modèle de simulation et les réglages FIGÉS
         # (D-ACAL-8) : le résultat dit avec quoi il a été calculé.
         'version_simulation': VERSION_SIMULATION,
         'reglages_utilises': meta['reglages_utilises'],
-        # ACAL146 — le fichier météo RETENU (identité + empreinte du
-        # contenu), ``null`` quand la source est PVGIS.
-        'meteo_fichier': ({'piece_jointe': identite.get('piece_jointe'),
-                           'sha256': identite.get('sha256')}
+        # ACAL146 — le fichier météo RETENU (identité + empreinte du contenu), ``null`` quand la source est PVGIS.
+        'meteo_fichier': ({'piece_jointe': identite.get('piece_jointe'), 'sha256': identite.get('sha256')}
                           if identite else None),
+        **meta.get('onduleur_retenu', {}),  # liste sans composition : devis_apercu.CLE_ONDULEUR_RETENU
         'version_moteur': _version_moteur(),
         'calcule_le': calcule_le,
         'duree_s': round(time.monotonic() - depart, 3),

@@ -133,14 +133,27 @@ def _simulation_a_jour(calepinage):
     de simulation du jour égale celle de l'en-tête (la règle de ``electrique._simulation_servie``).
     Pas d'empreinte rangée (résultat d'avant l'en-tête, ligne de test) : un doute ne rougit pas.
     Entrées illisibles (températures refusées) : le dossier n'est pas lisible, la ligne ne
-    sert aucun chiffre — comme ``resultat_servi``, qui dit alors « non simulé »."""
+    sert aucun chiffre — comme ``resultat_servi``, qui dit alors « non simulé ».
+
+    Liste sans composition — l'onduleur du devis est celui que la simulation a RANGÉ
+    (``devis_apercu.CLE_ONDULEUR_RETENU``) quand pose, entrée, colonnes du lead lues pour le
+    matériel et marques épinglées n'ont pas bougé, sans brouillon réutilisable, et qu'il est
+    encore actif au catalogue. Résultat d'avant la clé : la composition, une au plus par ligne.
+    Trous restants (seule la fiche, composition à chaque lecture, les dit périmés) :
+    * le catalogue qui ferait retenir un AUTRE onduleur, entrées inchangées ;
+    * la phase saisie d'un AUTRE calepinage du lead au raccordement vide (``taille.phase_du_calepinage``) ;
+    * le câblage de la pose relu en base (``pose_pour_moteur.cablage_de_la_pose``) ;
+    * les réglages société hors marques (tarif, profil) ;
+    * le drapeau ``USE_MOTEUR_CALEPINAGE``."""
     rangee = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
     if not isinstance(rangee, str) or not rangee:
         return True
+    from .devis_retenu import jugement_de_liste
     from .electrique import TemperaturesInvalides, empreinte_simulation_du_jour
 
-    try:
-        return empreinte_simulation_du_jour(_porteur_du_jugement(calepinage)) == rangee
+    try:  # lot 69 : la conception lue sans relance en file ni payback (une lecture reste une lecture)
+        with jugement_de_liste():
+            return empreinte_simulation_du_jour(_porteur_du_jugement(calepinage)) == rangee
     except TemperaturesInvalides:
         return False
 
@@ -215,13 +228,22 @@ def precharger_la_page(lignes, company):
     a_juger = {ligne.pk: ligne for ligne in lignes
                if _a_juger_a_jour(ligne) and 'resultat' in ligne.get_deferred_fields()}
     if a_juger:  # Lot 73 (E2) — les seules clés lues par le jugement, extraites EN SQL
+        from .devis_apercu import CLE_ONDULEUR_RETENU
+        from .electrique import CLE_SIMULATION
+
         cles = _cles_lues_par_le_jugement()
         noms = {'_liste_cle_%d' % rang: cle for rang, cle in enumerate(cles)}
+        # Liste sans composition — l'onduleur rangé par la simulation (``devis_apercu._onduleur_range_pour_la_liste``),
+        # seul de l'en-tête : le porteur léger le relit comme la ligne entière, jamais le reste de l'en-tête.
+        onduleur = KeyTransform(CLE_ONDULEUR_RETENU, KeyTransform(CLE_SIMULATION, 'resultat'))
         for rangee in (Calepinage.objects.filter(company=company, pk__in=list(a_juger))
-                       .annotate(**{nom: KeyTransform(cle, 'resultat') for nom, cle in noms.items()})
-                       .values('pk', *noms)):
-            setattr(a_juger[rangee['pk']], _ATTR_RESULTAT_JUGE,
-                    {cle: rangee[nom] for nom, cle in noms.items() if rangee[nom] is not None})
+                       .annotate(_liste_onduleur_range=onduleur,
+                                 **{nom: KeyTransform(cle, 'resultat') for nom, cle in noms.items()})
+                       .values('pk', '_liste_onduleur_range', *noms)):
+            leger = {cle: rangee[nom] for nom, cle in noms.items() if rangee[nom] is not None}
+            if rangee['_liste_onduleur_range'] is not None:
+                leger[CLE_SIMULATION] = {CLE_ONDULEUR_RETENU: rangee['_liste_onduleur_range']}
+            setattr(a_juger[rangee['pk']], _ATTR_RESULTAT_JUGE, leger)
     memoire = selectors._memoire()
     if memoire is not None:
         for ligne in lignes:
