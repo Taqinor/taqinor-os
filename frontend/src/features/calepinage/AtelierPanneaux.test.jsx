@@ -960,6 +960,35 @@ describe('R42-10 / R42-13 — erreur serveur à la génération du devis', () =>
   })
 })
 
+/* Lot 69 — « Générer le devis » sur une scène identique à l'enregistrée : ni POST /layout/ ni DELETE /brouillon/
+   (l'`enregistrerAvant` de l'atelier) avant generer-devis ; retouchée, elle est enregistrée puis le devis part.
+   (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
+describe('Lot 69 — enregistrer avant le devis seulement si la scène est modifiée', () => {
+  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const generer = async (modifiee) => {
+    const ordre = []
+    const enregistrerAvant = vi.fn(async () => { ordre.push('enregistrer'); return true })
+    calepinageApi.calepinages.genererDevis.mockImplementation(async () => {
+      ordre.push('generer-devis')
+      return { data: { devis: 42, reference: 'DEV-2609-0042', deduplique: false } }
+    })
+    render(<MemoryRouter><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE}
+      enregistrerAvant={enregistrerAvant} aDesRetouches={() => modifiee} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1))
+    return ordre
+  }
+  beforeEach(() => { oublierIssuesDevis(); mocks.hasPermission.mockReturnValue(true) })
+
+  it('scène non modifiée : generer-devis part sans enregistrer d’abord', async () => {
+    expect(await generer(false)).toEqual(['generer-devis'])
+  })
+
+  it('scène modifiée : enregistrée d’abord, puis generer-devis', async () => {
+    expect(await generer(true)).toEqual(['enregistrer', 'generer-devis'])
+  })
+})
+
 /* Lot 50 (rejeu 18) — « Resynchroniser le devis » sur un devis à jour : rien ne s'ouvrait en 90 s (l'aperçu du serveur rejoue
    toute la resynchronisation). La liste lue ne demande aucune resynchronisation : « Rien à changer » TOUT DE SUITE, sans
    requête ; elle la demande (ACAL1709) : l'aperçu du serveur, comme avant. (Hébergé ici : BoutonDevis.test.jsx au plafond.) */

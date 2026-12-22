@@ -1563,7 +1563,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
       expect(screen.getByTestId('cal-devis-bloque-avant').querySelector('p').textContent).toBe(`Devis bloqué : ${controle.libelle}.`)
       const regler = screen.getByTestId('cal-devis-bloque-regler')
       expect([regler.textContent, regler.getAttribute('href')])
-        .toEqual(['Régler dans Électrique', `/calepinage/${DETAIL_VIDE.id}?onglet=${controle.points[0].cible.onglet}`])
+        .toEqual(['Régler dans Électrique', `/calepinage/${DETAIL_VIDE.id}?onglet=decisions-electriques&champ=${controle.points[0].cible.champ}`])
       expect(screen.getByTestId('cal-devis-bloque-derogation').textContent).toBe('Un approbateur peut déroger.')
       await userEvent.click(bouton)
       expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()

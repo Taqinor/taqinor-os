@@ -120,7 +120,7 @@
     "controles": []
   },
   "exemple_points": {
-    "pourquoi": "T4-U4-007 — chaque contrôle porte `points` (liste, vide sauf `verdict_electrique`). Pour `verdict_electrique` à `bloquant` ou `a_regler`, `points[]` = les points que « Bloquant : N » / « À compléter » comptent (les bloquants s'il y en a, sinon ceux à compléter), dans l'ordre du verdict : `code` (code du motif), `phrase` (la phrase du verdict électrique, servie telle quelle), `geste` (quoi faire) et `cible` {etape, onglet, champ} (l'onglet qui le règle). `cause` = la phrase du premier point. Valeurs : des PLACEHOLDERS de forme.",
+    "pourquoi": "T4-U4-007 — chaque contrôle porte `points` (liste, vide sauf `verdict_electrique`). Pour `verdict_electrique` à `bloquant` ou `a_regler`, `points[]` = les points que « Bloquant : N » / « À compléter » comptent (les bloquants s'il y en a, sinon ceux à compléter), dans l'ordre du verdict : `code` (code du motif), `phrase` (la phrase du verdict électrique, servie telle quelle), `geste` (quoi faire) et `cible` {etape, onglet, champ} (l'onglet qui le règle ; lot 69 : un code de `terre.CIBLES_DES_MOTIFS` porte la MÊME cible que le 409 de `generer-devis`, ici le champ `acal154-champ-justification_continuite`, aussi sur la ligne `terre_protections`). `cause` = la phrase du premier point. Valeurs : des PLACEHOLDERS de forme.",
     "controle": {
       "code": "verdict_electrique",
       "libelle": "Dossier électrique",
@@ -135,7 +135,7 @@
           "code": "TERRE_JUSTIFICATION_MANQUANTE",
           "phrase": "Phrase du verdict électrique (exemple)",
           "geste": "Compléter la check-list de terre",
-          "cible": {"etape": "electrique", "onglet": "decisions-electriques", "champ": ""}
+          "cible": {"etape": "electrique", "onglet": "decisions-electriques", "champ": "acal154-champ-justification_continuite"}
         }
       ]
     }
