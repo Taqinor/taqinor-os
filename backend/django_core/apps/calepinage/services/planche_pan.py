@@ -605,13 +605,18 @@ def _valeur_hors_du_cadre(trace, lx, ly, nombre, tournee, numeros, segments, pol
         return '<text x="%s" y="%s"%s>' % (_n(x), _n(y), corps)
 
     trace = re.sub(r'<text x="([^"]*)" y="([^"]*)"([^>]*)>', reposer, trace, 1)
-    trace += ('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s" stroke-dasharray="0.8 0.8" />'
-              % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), NOIR, _n(TRAIT_COTE)))
+    trace += ('<line x1="%s" y1="%s" x2="%s" y2="%s"%s stroke="%s" stroke-width="%s"%s />'
+              % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), _MARQUE_RAPPEL, NOIR, _n(TRAIT_COTE),
+                 _POINTILLE_RAPPEL))
     return trace, lettre[0], lettre[3]
 
 
-_RAPPEL = re.compile(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"( stroke="[^"]*" stroke-width="[^"]*"'
-                     r' stroke-dasharray="0\.8 0\.8" />)')
+# ACAL2162 — le trait de rappel porte une marque explicite (sans effet sur le rendu) : pointillé ou plein, il se
+# retrouve sans deviner sa forme.
+_MARQUE_RAPPEL = ' data-rappel="1"'
+_POINTILLE_RAPPEL = ' stroke-dasharray="0.8 0.8"'
+_RAPPEL = re.compile(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"( data-rappel="1" stroke="[^"]*"'
+                     r' stroke-width="[^"]*")(?: stroke-dasharray="0\.8 0\.8")? />')
 _RAPPEL_LISIBLE_MM = 4.0
 
 
@@ -629,9 +634,9 @@ def _relier_le_rappel(groupe):
     ancre = (float(rappel.group(1)), float(rappel.group(2)))
     bout = (min(max(ancre[0], boite[0]), boite[2]), min(max(ancre[1], boite[1]), boite[3]))
     # ACAL2162 (763) — un pointillé 0,8 / 0,8 de moins de _RAPPEL_LISIBLE_MM n'est qu'un tiret : trait plein.
-    trait = rappel.group(5) if math.hypot(bout[0] - ancre[0], bout[1] - ancre[1]) >= _RAPPEL_LISIBLE_MM \
-        else rappel.group(5).replace(' stroke-dasharray="0.8 0.8"', '')
-    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s' % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), trait)
+    pointille = _POINTILLE_RAPPEL if math.hypot(bout[0] - ancre[0], bout[1] - ancre[1]) >= _RAPPEL_LISIBLE_MM else ''
+    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s%s />' % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]),
+                                                           rappel.group(5), pointille)
     return groupe[:rappel.start()] + neuf + groupe[rappel.end():]
 
 
