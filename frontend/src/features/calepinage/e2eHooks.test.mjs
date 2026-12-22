@@ -921,6 +921,8 @@ export const ALL_HOOKS = [
   'cal-toit-pente-confirmer',
   'cal-toit-pente-inconnue',
   'cal-toit-obstacles',
+  'cal-toit-champ-sol',
+  'cal-toit-champ-sol-ouvrir',
   'cal-toit-soleil',
   'cal-panneaux-module',
   'cal-pan-par-defaut',

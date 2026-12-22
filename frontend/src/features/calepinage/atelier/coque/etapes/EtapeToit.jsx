@@ -5,6 +5,7 @@ import { PARAM_ONGLET } from '../../onglets'
 import SaisiePente from '../../../SaisiePente'
 import { destinationDuPanNomme, panParDefaut, sourceDePente, zonesDuDocument } from '../../../SaisiePente.helpers'
 import useDocumentCalepinage from '../../../useDocumentCalepinage'
+import { KIND_SOL } from '../../../surfacePose'
 import { PiedEtape, SurCarte } from '../emplacements'
 import { BoutonMarine, BoutonOr, CarteFlottante, Icone, Indicateur, SectionEtape, Segmente } from '../primitives'
 import {
@@ -124,6 +125,8 @@ function penteAffichee(zone, pente, ferme) {
   return ferme ? pente : null
 }
 
+const estExpert = () => document.querySelector('.cal-coque')?.dataset.expert === '1'
+
 function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, enregistreLe, pente, ferme }) {
   const doc = useDocumentCalepinage(calepinageId)
   const { recharger } = doc
@@ -187,6 +190,14 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
   const titre = !vue ? null
     : vue.plat ? 'Toit plat'
       : `${degres(vue.deg) ?? '—'}°${vue.face ? ` · face ${vue.face}` : ''}`
+  // Guidé : l'onglet « Terrain » n'est pas dans les essentiels ; un champ AU SOL (`poseSurfaces` de genre sol) y mène d'ici.
+  const champAuSol = doc.etat === 'ok' && !estExpert()
+    && (doc.document?.poseSurfaces ?? []).some((surf) => surf && (surf.kind ?? KIND_SOL) === KIND_SOL)
+  const ouvrirTerrain = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, 'terrain')
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
   const aConfirmer = Boolean(vue && vue.aConfirmer) // ACAL1429 — un plat jamais confirmé l'est aussi
   return (
     <div className="cal-toit-pente" data-testid="cal-toit-pente-carte">
@@ -244,6 +255,14 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
               zoneInitiale={zone?.id ?? ''} onEnregistre={recharger} />
           )}
         </details>
+      )}
+      {champAuSol && (
+        <p className="cal-toit-pente-texte" data-testid="cal-toit-champ-sol">
+          Champ au sol : ses dimensions se règlent dans l’onglet « Terrain ».{' '}
+          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-champ-sol-ouvrir" onClick={ouvrirTerrain}>
+            Ouvrir l’onglet « Terrain »
+          </button>
+        </p>
       )}
     </div>
   )

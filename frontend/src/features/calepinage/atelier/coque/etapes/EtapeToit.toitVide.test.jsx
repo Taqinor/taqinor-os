@@ -2,8 +2,8 @@
    sur deux fonctions PURES et un crochet de EtapeToit.helpers.js, plus le cas « aucun toit tracé » de l'étape (déplacé de EtapeToit.test.jsx, mur des 2 000 lignes) : la garde « aucun toit »
    de la coque lit le document servi (documentServiVide) puis l'outil (useDocumentADeQuoiPoser). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, renderHook, screen, cleanup, within, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { render, renderHook, screen, cleanup, within, waitFor, fireEvent } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import * as H from './EtapeToit.helpers'
 
 const layout = vi.fn()
@@ -23,6 +23,10 @@ const { default: EtapeToit } = await import('./EtapeToit')
 const { ContexteCoque } = await import('../contexteCoque')
 const { oublierLecturesServies } = await import('./panneaux/lectures')
 
+function SondeUrl() {
+  return <span data-testid="sonde-url" hidden>{useLocation().search}</span>
+}
+
 /** Monte l'étape Toit dans une coque minimale : le bouton « Ajouter un pan » du constructeur (désactivé = aucun contour fermé). */
 function rendre(props, avant) {
   const hote = document.createElement('div')
@@ -40,6 +44,7 @@ function rendre(props, avant) {
     <MemoryRouter initialEntries={['/']}>
       <ContexteCoque.Provider value={coque}>
         <EtapeToit calepinageId={7} builderApi={{ panActifId: () => 'area-1', appliquerVue: vi.fn() }} documentVivant={null} {...props} />
+        <SondeUrl />
       </ContexteCoque.Provider>
     </MemoryRouter>,
     { container: panneau },
@@ -97,5 +102,27 @@ describe('Lot 69 (toit-vide) — aucun toit tracé : rien à confirmer', () => {
     expect(within(carte).getByText(/Tracez d’abord le contour du toit/)).toBeInTheDocument()
     expect(within(carte).queryByText('Toit plat')).toBeNull()
     expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
+  })
+})
+
+describe('Lot 73 (sol-phrase) — Guidé, champ au sol : le réglage du terrain se trouve d’ici', () => {
+  const SOL = { id: 'sol-1', kind: 'sol', label: 'Champ au sol 1' }
+  const servir = (poseSurfaces) => layout.mockResolvedValue({
+    data: { roof_layout: { zones: [], poseSurfaces }, empreinte_document: 'jeton-1' },
+  })
+  it('la phrase et le bouton « Ouvrir l’onglet Terrain » sont là pour un champ au sol, et le bouton pose ?onglet=terrain', async () => {
+    servir([SOL])
+    rendre({})
+    const note = await screen.findByTestId('cal-toit-champ-sol')
+    expect(note).toHaveTextContent('Champ au sol : ses dimensions se règlent dans l’onglet « Terrain »')
+    fireEvent.click(screen.getByTestId('cal-toit-champ-sol-ouvrir'))
+    expect(screen.getByTestId('sonde-url')).toHaveTextContent('onglet=terrain')
+  })
+  it('rien pour une ombrière seule ni pour un toit', async () => {
+    servir([{ id: 'omb-1', kind: 'ombriere' }])
+    rendre({})
+    await waitFor(() => expect(layout).toHaveBeenCalled())
+    await screen.findByTestId('cal-toit-pente-carte')
+    expect(screen.queryByTestId('cal-toit-champ-sol')).toBeNull()
   })
 })

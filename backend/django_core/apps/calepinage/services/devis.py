@@ -927,8 +927,8 @@ def _detail_ecart_surfaces(vendus, composees, dessine, compose, panneau):
     n_chiffres = sum(n for n, _w in composees)
     if n_poses != n_chiffres:
         return ("%d modules posés, %d chiffrés : le devis composé ne reprend pas le nombre de modules du "
-                "dessin%s. Le devis a été annulé : ajustez les dimensions du champ ou « Modules par table » "
-                "(étape Toit, onglet Terrain), puis relancez."
+                "dessin%s. Le devis a été annulé : ajustez « Largeur du terrain », « Profondeur du terrain » ou "
+                "« Modules par table » : onglet « Terrain » de l'étape Toit, en mode Expert, puis relancez."
                 % (n_poses, n_chiffres, ' (%s)' % panneau if panneau else ''))
     geste = ("Le devis a été annulé : changez la puissance du module de la surface de pose (« Module — "
              "puissance (Wc) », étape Toit, onglet Terrain), puis relancez.")

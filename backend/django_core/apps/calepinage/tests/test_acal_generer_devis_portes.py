@@ -403,8 +403,8 @@ class ModuleSubstitueSurfacesFideliteSansBaseTest(SimpleTestCase):
         self.assertNotIn('puissance saisie', detail)
         self.assertNotIn('aucun module du catalogue', detail)
         self.assertIn('50 modules posés, 48 chiffrés', detail)
-        self.assertIn('ajustez les dimensions du champ ou « Modules par table » (étape Toit, onglet Terrain)',
-                      detail)
+        self.assertIn('ajustez « Largeur du terrain », « Profondeur du terrain » ou « Modules par table » : '
+                      'onglet « Terrain » de l\'étape Toit, en mode Expert, puis relancez.', detail)
         self.assertNotIn('changez le nombre de modules', detail)
         self.assertNotIn('moduleWc', refus.donnees['champ'])
         self.assertEqual(refus.donnees['champ'], 'poseSurfaces')
