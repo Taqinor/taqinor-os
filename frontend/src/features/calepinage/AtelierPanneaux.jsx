@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { panneauxDuModule } from './atelier/cibleAuModule'
-import { libelleSourceCible } from './atelier/contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
+import { estAtelierPompage, libelleSourceCible } from './atelier/contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
@@ -14,6 +14,7 @@ import FicheCalepinage from './FicheCalepinage'
 // CAL38 — la SORTIE vers le devis (générer / resynchroniser). Elle se pose ici,
 // dans l'emplacement enregistré par CAL37 : l'atelier n'est pas rouvert.
 import BoutonDevis from './BoutonDevis'
+import { LienDevisAgricole } from './commun/OutilPosePompage'
 import { libellePasseOutreDevisFige, phraseDevisFige } from './atelier/coque/projet'
 /* CAL101 — les raccourcis clavier de l'atelier et leur aide-mémoire (« ? »).
    Ils se posent ICI, dans l'emplacement enregistré par CAL37 : un composant de
@@ -181,7 +182,9 @@ export default function AtelierPanneaux({
     onEtape?.(vue)
   }, [onEtape])
   const devisAuRail = etapeVue?.etape === 'documents' && !etapeVue.expert
-  const boutonDevis = (
+  // Lot 69 (agricole-atelier) — un lead agricole : le serveur refuse « Générer le devis » (409) ; le bouton principal
+  // renvoie au devis agricole (servi : `cible.devis_agricole`), ou à sa création.
+  const boutonDevis = estAtelierPompage(contexte) ? <LienDevisAgricole contexte={contexte} className="cal-bouton-or" /> : (
     <BoutonDevis
       calepinageId={calepinageId}
       detail={detail}

@@ -47,7 +47,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi, pourcentage_fr, valeur_imprimable
+from . import angle_deg_fr, nombre_tel_que_servi, pourcentage_fr, valeur_imprimable
 from .champs_lisibles import motif_lisible
 from ..note_calcul import _source_lisible
 from ..site import SOURCE_PVGIS, fuseau_du_site
@@ -152,7 +152,7 @@ def _ligne_horizon(horizon):
     if hauteur is None:
         return origine
     return '%s <span class="detail">hauteur maximale %s°</span>' % (
-        origine, nombre_tel_que_servi(hauteur))
+        origine, angle_deg_fr(hauteur, decimales=1))
 
 
 def _surfaces_retirees(zones):

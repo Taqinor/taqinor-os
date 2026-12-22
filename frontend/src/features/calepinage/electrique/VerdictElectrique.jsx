@@ -300,7 +300,7 @@ function TableauTensions({ chaines }) {
           ]
           return (
             <li key={c.chaine} data-testid={`acal619-ligne-${c.chaine}`} className="flex flex-col gap-1 rounded-md border border-border p-2 text-sm">
-              <p className="font-semibold">{`Chaîne ${c.chaine} · ${c.nombre_modules} modules`}</p>
+              <p className="font-semibold">{`Chaîne ${c.chaine_affichee ?? c.chaine} · ${c.nombre_modules} modules`}</p>
               <dl className="flex flex-col gap-1">
                 {lignes.map(([libelle, valeur]) => (
                   <div key={libelle} className="flex flex-col">

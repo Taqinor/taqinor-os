@@ -536,7 +536,8 @@ class ContexteConceptionTest(BaseApiCalepinage):
             pompe_hmt_m=Decimal('80'), pompe_hmt_source='declaree',
             pompe_debit_m3h=Decimal('20'), niveau_statique_m=Decimal('40'),
             niveau_statique_source='mesure_visite', debit_forage_m3h=Decimal('25'),
-            debit_forage_source='essai')
+            debit_forage_source='essai', besoin_eau_m3j=Decimal('80'), besoin_eau_source='client',
+            pompage_heures_jour=Decimal('10'))
         servi = self._contexte(self.avec_devis)['prefill_lead']
         self.assertEqual(set(servi), set(CONTRAT['exemple']['prefill_lead']))
         self.assertEqual(servi['lead'], self.lead_lie.pk)
@@ -551,6 +552,10 @@ class ContexteConceptionTest(BaseApiCalepinage):
             'valeur': 25.0, 'origine': 'essai', 'origine_libelle': 'Essai de pompage'})
         self.assertEqual(pompage['debit_souhaite_m3h'], {
             'valeur': 20.0, 'origine': None, 'origine_libelle': None})
+        # Lot 69 — le besoin déclaré (80 m³/j) est repris ; les heures de marche de la pompe actuelle ne le sont pas.
+        self.assertEqual(pompage['besoin_m3_jour'], {
+            'valeur': 80.0, 'origine': 'client', 'origine_libelle': 'Déclaré par le client'})
+        self.assertNotIn('heures_pompage', pompage)
         self.assertIsNone(self._contexte(self.nu)['prefill_lead'])
         lead_voisin = Lead.objects.create(
             company=self.autre, nom='Voisin', pompe_hmt_m=Decimal('99'))

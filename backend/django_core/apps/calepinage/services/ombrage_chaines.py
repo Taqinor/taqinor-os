@@ -311,6 +311,7 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
         cle = (pan, chaine)
         entree = chaines.setdefault(cle, {
             'chaine': chaine, 'pan': pan, 'mppt': ligne.get('mppt'),
+            'chaine_affichee': ligne.get('chaine_affichee', chaine),
             'modules': [],
         })
         entree['modules'].append({'module': ligne.get('module'),
@@ -358,6 +359,7 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
         from .rapport import nombre_tel_que_servi as _fr
         signalements.append({
             'chaine': pire['chaine'], 'pan': pire['pan'],
+            'chaine_affichee': pire['chaine_affichee'],
             'module': pire['module_le_plus_ombre'],
             'acces': pire['acces_min'],
             'ecart': round(reference - pire['acces_min'], 4),
@@ -378,6 +380,7 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
                     continue
                 signalements.append({
                     'chaine': chaine['chaine'], 'pan': chaine['pan'],
+                    'chaine_affichee': chaine['chaine_affichee'],
                     'module': chaine['module_le_plus_ombre'],
                     'acces': chaine['acces_min'],
                     'ecart': chaine['ecart_interne'],

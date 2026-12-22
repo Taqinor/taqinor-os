@@ -32,7 +32,7 @@ export default function CarteChaineOmbragee({ calepinageId }) {
       {chaines.map((c) => (
         <Card key={`${c.pan}-${c.chaine}`} data-testid={`acal712-carte-${c.pan}-${c.chaine}`}>
           <h3 className="text-sm font-semibold">
-            Chaîne {c.chaine} touchée par l'ombre{c.pan ? ` (pan ${c.pan})` : ''}
+            Chaîne {c.chaine_affichee ?? c.chaine} touchée par l'ombre{c.pan ? ` (pan ${c.pan})` : ''}
           </h3>
           <p className="text-sm">{phraseChaine(c, origine)}</p>
           {hypothese && <p className="text-xs text-muted-foreground">{hypothese}</p>}

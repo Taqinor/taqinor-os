@@ -19,6 +19,7 @@ import ArbreHistorique from './ArbreHistorique'
 import JournalRelance from './JournalRelance'
 import { enumOptions } from './enumOptions'
 import fetchAllPages from '../../../../utils/fetchAllPages'
+import ChampDecimal from '../ChampDecimal'
 
 // Les trois cadences nommées du gabarit (MRY4) — jamais un libellé inventé.
 const CADENCE_CHOICES = [
@@ -528,9 +529,9 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
       <div className="form-row">
         {/* XSAL7 — pipeline pondéré pré-devis. */}
         <FormField label="Montant estimé (MAD)" htmlFor="lf-montant-estime" error={errors.montant_estime}>
-          <Input
-            id="lf-montant-estime" type="number" step="any" invalid={!!errors.montant_estime}
-            value={v('montant_estime')} onChange={(e) => setField('montant_estime', e.target.value)}
+          <ChampDecimal
+            id="lf-montant-estime" invalid={!!errors.montant_estime}
+            value={v('montant_estime')} onValue={(x) => setField('montant_estime', x)}
           />
         </FormField>
         <FormField label="Clôture prévue le" htmlFor="lf-date-cloture" error={errors.date_cloture_prevue}>

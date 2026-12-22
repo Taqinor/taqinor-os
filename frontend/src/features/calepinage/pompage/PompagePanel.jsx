@@ -159,7 +159,8 @@ const COULEUR_A_VERIFIER = 'text-warning-text'
 
 /* T4-U3-012 — les valeurs de pompage DÉCLARÉES sur le lead (`design-context › prefill_lead.pompage`, clé = clé du
    champ) : `{cle: {valeur, libelle}}`, seulement celles qui ont une valeur. `{}` sans lead. Rien n'est écrit au lead. */
-const CLES_PREFILL = ['niveau_statique_m', 'hmt_saisie', 'debit_exploitation_m3h', 'debit_souhaite_m3h']
+// Lot 69 — le besoin déclaré (m³/jour) aussi ; jamais les heures de marche du lead (pompe actuelle, pas le solaire).
+const CLES_PREFILL = ['niveau_statique_m', 'hmt_saisie', 'debit_exploitation_m3h', 'debit_souhaite_m3h', 'besoin_m3_jour']
 function prefillPompage(prefillLead) {
   const bloc = prefillLead?.pompage
   if (!bloc || typeof bloc !== 'object') return {}

@@ -446,6 +446,25 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
     // ACAL1802 — en Expert l'or n'est pas l'action de l'étape : bouton à filet.
     expect(screen.getByTestId('cal-generer-devis').classList.contains('cal-bouton-or')).toBe(false)
   }, 30_000)
+
+  /* Lot 69 (agricole-atelier) — un lead agricole : le serveur refuse « Générer le devis » (409). Le bouton principal de
+     l'atelier renvoie au devis agricole servi (`cible.devis_agricole`), ou à sa création quand il n'existe pas. */
+  it('lead agricole : « Ouvrir le devis agricole », jamais « Générer le devis » ; sans devis agricole, « Créer »', async () => {
+    const agricole = (devis) => ({ ...CTX, chiffrage: { ...CTX.chiffrage, marche: 'agricole' },
+      cible: { ...CTX.cible, devis_agricole: devis } })
+    const rendreAgricole = (devis) => render(
+      <MemoryRouter><AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={agricole(devis)} /></MemoryRouter>)
+    rendreAgricole({ id: 7, reference: 'DEV-2026-0007' })
+    const lien = within(screen.getByTestId('cal-atelier-actions')).getByRole('link', { name: 'Ouvrir le devis agricole DEV-2026-0007' })
+    expect(lien.getAttribute('href')).toBe('/ventes/devis/7')
+    expect(screen.queryByTestId('cal-generer-devis')).toBeNull()
+    expect(screen.queryByText(/Générer le devis/)).toBeNull()
+    cleanup()
+    rendreAgricole(null)
+    const creer = within(screen.getByTestId('cal-atelier-actions')).getByRole('link', { name: 'Créer le devis agricole' })
+    expect(creer.getAttribute('href')).toBe(`/ventes/devis/nouveau?lead=${CTX.calepinage.lead}`)
+    expect(screen.queryByTestId('cal-generer-devis')).toBeNull()
+  })
 })
 
 /* ACAL351 S-H (lot 54, rejeu 23) — devis lié FIGÉ (`devis_lie.statut`, lu par `projet.phraseDevisFige`, la source du haut) :

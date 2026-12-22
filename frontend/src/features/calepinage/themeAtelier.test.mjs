@@ -1355,16 +1355,10 @@ const reglesDesBlocs = (src, entete) => src.replace(/\r\n/g, '\n').split(entete)
 const auTelephone = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
   '@media (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
 
-// R41-14 — 390 × 664, étape Résultats simulée : le pied est posé au pied du cadre plein, HORS du conteneur `.cal-res`, ses
-// requêtes @container ne l'atteignent pas ; la carte d'action gardait 330 px, la phrase serrée sur ~12 px étirait la rangée et
-// le bouton (330 × 390). Mutant : retirer le bloc du téléphone ⇒ échec.
+// R41-14 — 390 × 664 : le pied est HORS de `.cal-res` (ses @container ne l'atteignent pas) ; il s'empile, le bouton garde 52 px. Mutant : retirer le bloc.
 test('R41-14 : téléphone, le pied de Résultats s’empile et « Préparer les documents » garde sa hauteur de bouton (52 px)', () => {
-  assert.equal(auTelephone('.cal-res-pied')['flex-direction'], 'column')
   const cta = auTelephone('.cal-res-pied > .cal-res-cta')
-  assert.equal(cta.width, 'auto')
-  assert.equal(px(cta['min-height']), 52)
-  assert.equal(cta.flex, 'none')
-  assert.equal(auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height'], '0')
+  assert.deepEqual([auTelephone('.cal-res-pied')['flex-direction'], cta.width, px(cta['min-height']), cta.flex, auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height']], ['column', 'auto', 52, 'none', '0'])
 })
 
 // R41-19 — 1 180 × 820, étape Toit : « 21 décembre · 12 h » (122 px mesurés au rejeu, 14 px gras) dans une carte bornée à

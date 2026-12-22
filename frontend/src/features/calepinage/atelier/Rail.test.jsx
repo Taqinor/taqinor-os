@@ -2,6 +2,7 @@ import { lazy, useEffect, useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import ColonneDocuments from '../documents/ColonneDocuments'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 /* ============================================================================
@@ -1474,7 +1475,8 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
       ligne.textContent = phrase
       const carte = screen.getByTestId('cal-sur-carte-resume')
       expect(await within(carte).findByText(phrase, {}, { timeout: DELAI_PANNEAU })).toBeInTheDocument()
-      expect(within(poignee).getByText(`14 panneaux · 8,12 kWc · 11 480 kWh / an · estimation · ${court}`)).toBeVisible()
+      // La carte se rend d'abord ; la poignée la suit d'un rendu (publication en effet, `usePublierResume`) : on l'attend.
+      await waitFor(() => expect(within(poignee).getByText(`14 panneaux · 8,12 kWc · 11 480 kWh / an · estimation · ${court}`)).toBeVisible(), { timeout: DELAI_PANNEAU })
       expect(poignee).toHaveAccessibleDescription(new RegExp(`Calcul : ${phrase}$`))
       // Le recalcul revient : la ligne du constructeur ne dit plus « hors ligne », la phrase s'en va partout.
       ligne.textContent = 'au dernier enregistrement'
@@ -1486,4 +1488,15 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
       window.matchMedia = avant
     }
   }, 60_000)
+})
+
+// ACAL2155 — la pastille de péremption de la carte de Documents (composant voisin du rail).
+describe('ColonneDocuments — péremption de la simulation (ACAL2155)', () => {
+  // la note et le rapport disent leur péremption ; schéma et DXF « Provisoire » par `sorties/` ; le plan reste prêt.
+  it('la pastille de la carte dit la simulation en cours, à relancer (avec son lien) ou la conception en recalcul', () => {
+    const jeu = (simulation) => render(<MemoryRouter><ColonneDocuments calepinageId={7} cartes={[{ cle: 'note_calcul', titre: 'N', description: 'd', disponible: false, motif: 'périmée', entree: { format: 'pdf' }, simulation }]} enCoursDe={() => false} erreursDe={() => null} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+    jeu('en_cours'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Simulation en cours'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull(); cleanup()
+    jeu('a_relancer'); expect(screen.getByTestId('cal-docs-relancer-note_calcul')).toHaveAttribute('href', expect.stringContaining('/7')); cleanup()
+    jeu('conception_en_recalcul'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Conception en recalcul'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull()
+  })
 })

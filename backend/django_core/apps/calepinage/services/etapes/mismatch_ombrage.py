@@ -323,6 +323,7 @@ def _mesurer_chaine(chaine, seuil, equipes):
     exempte = len(equipes_chaine) == len(chaine['modules'])
     commun = {
         'chaine': chaine['chaine'], 'pan': chaine['pan'],
+        'chaine_affichee': chaine.get('chaine_affichee', chaine['chaine']),
         'mppt': chaine['mppt'], 'modules_mesures': mesures,
         'acces_min': chaine['acces_min'], 'lineaire': lineaire,
         'modules': chaine['modules'], 'modules_equipes': equipes_chaine,
@@ -347,6 +348,7 @@ def _publier_chaine(mesure):
     """Ce qu'une chaîne publie — des parts relatives, jamais des kWh."""
     return {
         'chaine': mesure['chaine'],
+        'chaine_affichee': mesure.get('chaine_affichee', mesure['chaine']),
         'pan': mesure['pan'],
         'mppt': mesure['mppt'],
         'modules_mesures': mesure['modules_mesures'],

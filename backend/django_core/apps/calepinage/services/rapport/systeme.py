@@ -49,7 +49,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi, valeur_imprimable
+from . import angle_deg_fr, nombre_tel_que_servi, valeur_imprimable
 
 __all__ = [
     'CSS_SECTION', 'MENTION_FICHE_NON_RENSEIGNE', 'MENTION_PDF_ABSENT',
@@ -138,8 +138,8 @@ def _table_pans(pans, langue):
         % (escape(str(pan.get('pan') or '')),
            nombre_tel_que_servi(pan.get('modules'), langue),
            nombre_tel_que_servi(pan.get('kwc'), langue),
-           nombre_tel_que_servi(pan.get('azimut_deg'), langue),
-           nombre_tel_que_servi(pan.get('inclinaison_deg'), langue))
+           angle_deg_fr(pan.get('azimut_deg'), langue),
+           angle_deg_fr(pan.get('inclinaison_deg'), langue))
         for pan in pans if isinstance(pan, dict))
     return '<table class="systeme-pans">%s%s</table>' % (entete, lignes)
 

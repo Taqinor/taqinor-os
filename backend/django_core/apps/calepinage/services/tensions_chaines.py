@@ -41,7 +41,8 @@ def _ligne(numero, modules, unitaires, onduleur, temperatures):
     demarrage_source = ('fiche' if onduleur.v_demarrage_v is not None
                         else 'bas_de_plage_mppt')
     ligne = {
-        'chaine': numero, 'pan': ', '.join(pans),
+        'chaine': numero, 'chaine_affichee': modules[0].get('chaine_affichee', numero),
+        'pan': ', '.join(pans),
         'mppt': modules[0]['mppt'], 'nombre_modules': len(modules),
         'source': (SOURCE_MANUELLE if any(
             m['source'] == SOURCE_MANUELLE for m in modules)
@@ -156,7 +157,7 @@ def _chaines_du_cablage(conception, imposee):
             mppt += (onduleur - 1) * par_onduleur
         somme = [sum(unitaires[m['pan']][i] for m in modules) for i in range(5)]
         chaines.append(Chaine(
-            repere='CH%d' % numero, pan=', '.join(pans),
+            repere='CH%d' % modules[0].get('chaine_affichee', numero), pan=', '.join(pans),
             nb_modules=len(modules), mppt=mppt, voc_froid_v=somme[0],
             vmp_froid_v=somme[1], vmp_chaud_v=somme[2], vmp_stc_v=somme[3],
             isc_a=max(unitaires[p][5] for p in pans),

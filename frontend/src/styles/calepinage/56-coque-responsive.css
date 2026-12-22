@@ -980,17 +980,47 @@
   }
 }
 
+/* Lot 73 (Résultats, bandeau du bas) — 768 × 1024 : le pied (HORS de `.cal-res`, donc hors de ses requêtes) gardait sa rangée de
+   trois cartes : « Pertes supposées » 101 px, la note en colonne de 123 px (un à deux mots par ligne), 399 px de haut. Il est
+   maintenant le conteneur `cal-pied` (feuille 50) : sous 1 100 px de large « Ce que ce résultat suppose » prend toute la rangée,
+   la note et le bouton se partagent la suivante (retour à la ligne) ; sous 700 px le bouton prend la sienne. `flex-direction: row`
+   explicite : le bloc téléphone (colonne) ne doit pas donner une base de 100 % de HAUTEUR à ces cartes. */
+@container cal-pied (max-width: 1099px) {
+  .cal-res-pied { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+  .cal-res-pied > .cal-res-pied-suppose { flex: 1 1 100%; }
+  .cal-res-pied > .cal-res-pied-ligne { flex: 1 1 240px; min-height: 0; padding: 12px 18px; }
+  .cal-res-pied > .cal-res-cta { flex: 0 1 340px; align-self: center; }
+}
+@container cal-pied (max-width: 699px) {
+  .cal-res-pied > .cal-res-cta { flex: 1 1 100%; width: auto; }
+}
+
 /* R41-14 (rejeu du lot 41) — téléphone, étape Résultats simulée : le pied (`PiedResultats`) est posé par `<PiedEtape>` au pied
    du cadre plein, HORS du conteneur `.cal-res` : ses requêtes @container (≤ 860 px, feuille 54) ne l'atteignent jamais. La
    carte d'action gardait ses 330 px fixes, la phrase de durée était serrée sur ~12 px (un mot par ligne) et la rangée,
    alignée en `stretch`, étirait le bouton à 330 × 390. Au téléphone le pied s'empile : la phrase sur toute la largeur, puis
-   le bouton à sa hauteur de bouton (52 px, rayon 14, le gabarit des autres étapes). */
+   le bouton à sa hauteur de bouton (52 px, rayon 14, le gabarit des autres étapes). Ce bloc vient APRÈS les requêtes @container du
+   pied (même spécificité : la dernière gagne) — sinon `flex-direction: row` du conteneur ré-étalait les cartes en rangée. */
 @media (max-width: 639px) {
   .cal-res-pied { flex-direction: column; align-items: stretch; gap: 12px; }
-  .cal-res-pied > .cal-res-pied-ligne { min-height: 0; padding: 14px 18px; }
+  .cal-res-pied > .cal-res-pied-ligne { flex: none; min-height: 0; padding: 14px 18px; }
+  .cal-res-pied > .cal-res-pied-suppose { flex: none; }
   .cal-res-pied > .cal-res-cta {
     flex: none; width: auto; min-height: 52px; border-radius: var(--cal-rayon-pile); font-size: 15px; box-shadow: var(--cal-action-ombre);
   }
+}
+
+
+/* Lot 73 (Résultats, téléphone 390 × 844) — l'en-tête (187 px), le pied épinglé et la barre d'étapes ne laissaient que 249 px pour
+   défiler : sur téléphone la colonne centrale défile EN ENTIER, pied compris (il suit le contenu, il n'est plus épinglé). Et les
+   12 boutons de « Mois par mois » (22 px chacun, ils se recouvraient : Juillet interceptait le toucher sur Juin) gardent
+   44 px : la zone graphe + noms des mois défile à l'horizontale (`.cal-res-defile`, display: contents au-dessus de 640 px). */
+@media (max-width: 639px) {
+  .cal-coque[data-etape='resultats'] .cal-coque-centre { overflow-y: auto; }
+  .cal-coque[data-etape='resultats'] .cal-coque-plein { flex: none; overflow: visible; }
+  .cal-coque[data-etape='resultats'] .cal-coque-plein-pied { max-height: none; overflow: visible; }
+  .cal-res-defile { display: block; overflow-x: auto; overscroll-behavior-x: contain; }
+  .cal-res-defile > .cal-res-graphe, .cal-res-defile > .cal-res-mois-noms { min-width: calc(36px + 12 * 44px); }
 }
 
 /* R41-19 (rejeu du lot 41) — la carte Soleil passe à 230 px (51-etape-toit.css : « 12 h » sortait de la carte de 192 px) :
@@ -1452,7 +1482,12 @@
   grid-row: 3; align-self: stretch; min-width: 0; max-width: 100%; min-height: 44px; padding: 2px 10px; font-size: 0.8125rem;
   line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-align: left;
 }
-.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-column: 1; }
+.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child {
+  grid-column: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; height: auto; overflow: visible;
+}
+/* ACAL2155 — « Reprendre le brouillon » puis « du 22/12/2026 à 05:49 » : deux lignes DANS le bouton, la date d'un bloc (jamais coupée, jamais sous la case). */
+.cal-coque[data-pl='1'] .cal-brouillon-bouton-libelle, .cal-coque[data-pl='1'] .cal-brouillon-bouton-date { display: block; }
+.cal-coque[data-pl='1'] .cal-brouillon-bouton-date { white-space: nowrap; }
 .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 2; }
 
 /* ACAL1346 — plan tactile des emplacements (« Déplacer les panneaux », BuilderPose.jsx) : le bouton de cellule a 44 px de
