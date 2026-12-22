@@ -1078,34 +1078,54 @@ LIAISONS_SAISIES = (
 )
 
 
-def _document_aux_longueurs_saisies(document, conception, branches_ac=()):
+def _document_aux_longueurs_saisies(document, conception, branches_ac=(), cheminement=None):
     """``(document, omissions)`` — sans AUCUN tracé, les longueurs saisies font les tronçons.
 
-    ``dc_m`` / ``ac_m`` sont lues sur ``conception.entree``, celles que lit le
-    devis : une seule longueur. Chaque tronçon est d'origine ``saisie``, sans
+    Lot 73 (D4) — LA longueur que la simulation compte, à la même priorité : le
+    tracé, sinon le ``cheminement`` saisi, sinon ``dc_m`` / ``ac_m`` de
+    ``conception.entree`` (``cables.longueur_ou_saisie``). Les deux formulaires
+    remplis avec deux longueurs différentes : l'écart est NOMMÉ, jamais tranché
+    en silence. Chaque tronçon est d'origine ``saisie``, sans
     rattachement, donc au courant de son côté (celui de ``W1`` / ``W2``). La
     liaison non saisie est NOMMÉE. Un tracé garde la priorité ; en régime
     micro-onduleurs la liaison unique n'existe pas : rien ne change.
     Le document reçu n'est jamais modifié.
     """
+    from core.electrique.types import fr
+
+    from .cables import longueur_ac, longueur_dc, longueur_ou_saisie
+
     entree = getattr(conception, 'entree', None)
-    if _cheminements(document) or branches_ac or entree is None or getattr(conception, 'micro_seul', False):
+    if branches_ac or entree is None or getattr(conception, 'micro_seul', False):
         return document, []
-    traces, manques = [], []
+    trace = bool(_cheminements(document))
+    traces, manques, ecarts = [], [], []
     for cote, cle, repere, relie in LIAISONS_SAISIES:
-        longueur = _nombre(getattr(entree, cle, None))
-        if longueur is not None and longueur > 0:
+        detaillee = (longueur_dc(document, cheminement) if cote == COTE_DC else longueur_ac(cheminement))[0]
+        globale = longueur_ou_saisie(None, (), entree, cle)[0]
+        retenue = detaillee or globale
+        if detaillee and globale and round(detaillee.valeur_m, 1) != round(globale.valeur_m, 1):
+            ecarts.append(_omission(
+                repere, 'longueur_m',
+                "la %s (%s) a deux longueurs saisies : %s m dans le détail des liaisons et %s m dans « Longueur "
+                "de liaison %s ».%s Gardez une seule longueur : corrigez ou videz l'une des deux." % (
+                    repere, relie, fr(detaillee.valeur_m, 1), fr(globale.valeur_m, 1), cote.upper(),
+                    '' if trace else ' Le calcul prend la première.')))
+        longueur = retenue.valeur_m if retenue else 0
+        if longueur > 0:
             traces.append({'id': repere, 'cote': cote, 'longueurSaisieM': longueur, 'points': []})
         else:
             manques.append(_omission(
                 repere, 'longueur_m',
                 "la longueur de la %s (%s) n'est ni tracée ni saisie : saisissez-la en mètres, ou "
                 "tracez-la dans l'atelier — sa chute de tension n'est pas calculée." % (repere, relie)))
+    if trace:
+        return document, ecarts
     if not traces:
         return document, []
     electrique = (document or {}).get('electrical')
     electrique = dict(electrique) if isinstance(electrique, dict) else {}
-    return dict(document or {}, electrical=dict(electrique, cheminements=traces)), manques
+    return dict(document or {}, electrical=dict(electrique, cheminements=traces)), manques + ecarts
 
 
 def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
@@ -1121,7 +1141,7 @@ def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
     conception du même calepinage (le ``roof_layout`` d'une variante) —
     jamais ceux du document enregistré mêlés au verdict de la variante.
 
-    ``longueurs_saisies`` (M3) : sans tracé, ``dc_m`` / ``ac_m`` comptent comme
+    ``longueurs_saisies`` (M3, D4) : sans tracé, les longueurs saisies comptent comme
     deux tronçons saisis. Demandé par ce qui JUGE ou AFFICHE la chute (« Prêt à
     envoyer ? », verdict, onglet des câbles) ; jamais par le métré ni par le
     raccordement, qui ne lisent que les tronçons du plan.
@@ -1129,11 +1149,12 @@ def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
     from .electrique import conception_du_calepinage, parametres_societe
 
     norme = norme_des_troncons(parametres_societe(calepinage))
-    conception, materiel, _donnees, document = conception_du_calepinage(
+    conception, materiel, donnees, document = conception_du_calepinage(
         calepinage, layout=layout)
     branches = _branches_micro_du_champ(conception, materiel)
     manques = []
     if longueurs_saisies:
-        document, manques = _document_aux_longueurs_saisies(document, conception, branches)
+        document, manques = _document_aux_longueurs_saisies(
+            document, conception, branches, (donnees or {}).get('cheminement'))
     paquet = troncons_de_la_conception(conception, document, norme, branches)
     return dict(paquet, omissions=[*paquet['omissions'], *manques]) if manques else paquet

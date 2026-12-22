@@ -358,11 +358,11 @@ class EnveloppeTest(SimpleTestCase):
 class LongueursSaisiesSansTraceTest(SimpleTestCase):
     """M3 — ``dc_m`` / ``ac_m`` saisies, aucun cheminement : le point se lève."""
 
-    def _paquet(self, conception, document=None, **longueurs):
+    def _paquet(self, conception, document=None, cheminement=None, **longueurs):
         faite = conception_reelle()
         faite = dataclasses.replace(faite, entree=dataclasses.replace(faite.entree, **longueurs))
         self.document = {'zones': LAYOUT['zones']} if document is None else document
-        conception.return_value = (faite, {}, {}, self.document)
+        conception.return_value = (faite, {}, {'cheminement': cheminement or {}}, self.document)
         self.faite = faite
         return service.troncons_du_calepinage(object(), longueurs_saisies=True)
 
@@ -403,6 +403,32 @@ class LongueursSaisiesSansTraceTest(SimpleTestCase):
         self.assertNotIn('liaison DC', par_id(trace))
         self._paquet(conception, dc_m=15.0, ac_m=10.0)
         self.assertEqual(service.troncons_du_calepinage(object())['troncons'], [])
+
+    def test_d4_le_controle_juge_la_longueur_que_la_simulation_compte(self, conception, _reglages):
+        from apps.calepinage.services.cables import cables_du_calepinage
+
+        for cheminement, attendu in (({}, 10.0), ({'onduleur_vers_tgbt_m': 40.0}, 40.0)):
+            with self.subTest(cheminement=cheminement):
+                paquet = self._paquet(conception, cheminement=cheminement, dc_m=15.0, ac_m=10.0)
+                cables = {c['repere']: c for c in cables_du_calepinage(
+                    self.faite, cheminement=cheminement, norme=NORME_FR, layout=self.document)['cables']}
+                troncons = par_id(paquet)
+                self.assertEqual(troncons['liaison AC']['longueur_m'], attendu)
+                for repere, cable in (('liaison DC', 'W1'), ('liaison AC', 'W2')):
+                    self.assertEqual(troncons[repere]['longueur_m'], cables[cable]['longueur_m'])
+                    self.assertEqual(troncons[repere]['section_mm2'], cables[cable]['section_mm2'])
+
+    def test_d4_deux_longueurs_differentes_pour_une_liaison_sont_signalees(self, conception, _reglages):
+        for document in (None, DOCUMENT_EXEMPLE):
+            with self.subTest(trace=document is not None):
+                paquet = self._paquet(conception, document, {'onduleur_vers_tgbt_m': 40.0}, dc_m=15.0, ac_m=10.0)
+                ecart, = [o for o in paquet['omissions'] if 'deux longueurs' in o['motif']]
+                self.assertEqual(ecart['troncon'], 'liaison AC')
+                self.assertIn('40,0 m', ecart['motif'])
+                self.assertIn('10,0 m', ecart['motif'])
+                self.assertEqual(_chutes(paquet)['etat'], 'a_regler')
+        egales = self._paquet(conception, None, {'onduleur_vers_tgbt_m': 10.0}, dc_m=15.0, ac_m=10.0)
+        self.assertEqual((egales['omissions'], _chutes(egales)['etat']), ([], 'ok'))
 
 
 def reglages_cablage(**saisies):
