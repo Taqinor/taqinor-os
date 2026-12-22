@@ -1,0 +1,51 @@
+{
+ "name": "p4d",
+ "user": "rev_technicien",
+ "failed": [],
+ "console": [],
+ "pageerror": [],
+ "mutations": [
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/token/"
+  },
+  {
+   "step": "init",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/crm/appareils-equipe/ce-navigateur/"
+  },
+  {
+   "step": "terminer",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/installations/chantiers/73/noter/"
+  },
+  {
+   "step": "terminer",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/installations/interventions/4/retour/"
+  },
+  {
+   "step": "/ma-journee",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  }
+ ],
+ "dialogs": [],
+ "notes": [],
+ "measures": {},
+ "api": {},
+ "afterLogin": "http://127.0.0.1:5261/apps",
+ "welcome": 1
+}

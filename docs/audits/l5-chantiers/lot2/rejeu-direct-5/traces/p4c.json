@@ -1,0 +1,57 @@
+{
+ "name": "p4c",
+ "user": "rev_technicien",
+ "failed": [],
+ "console": [],
+ "pageerror": [],
+ "mutations": [
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/token/"
+  },
+  {
+   "step": "init",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/crm/appareils-equipe/ce-navigateur/"
+  },
+  {
+   "step": "/ma-journee",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "chk-tick",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/installations/chantiers/73/cocher-checklist/"
+  },
+  {
+   "step": "chk-untick",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/installations/chantiers/73/cocher-checklist/"
+  },
+  {
+   "step": "serie",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/installations/interventions/4/ajouter-serial/"
+  }
+ ],
+ "dialogs": [],
+ "notes": [],
+ "measures": {},
+ "api": {},
+ "afterLogin": "http://127.0.0.1:5261/apps",
+ "welcome": 1
+}

@@ -79,19 +79,20 @@ class InstallationEtatSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.DateField(allow_null=True))
     def get_date_pose(self, obj):
-        # Règle unique ``date_de_pose`` : en liste, une requête pour la page
-        # (``dates_pose_etat`` posé par la vue) ; au détail, la règle même.
-        dates = self.context.get('dates_pose_etat')
-        if dates is not None:
-            return dates.get(obj.pk)
+        # Règle unique ``date_de_pose`` : en liste, les poses de la page lues
+        # en une requête (``poses_etat`` posé par la vue) ; au détail, la règle.
         from .date_de_pose import date_de_pose
-        return date_de_pose(obj)
+        return date_de_pose(obj, poses=self._poses(obj))
+
+    def _poses(self, obj):
+        poses = self.context.get('poses_etat')
+        return None if poses is None else poses.get(obj.pk, [])
 
     @extend_schema_field(serializers.DictField())  # {en_retard, jours}
     def get_retard(self, obj):
         from core.dates import aujourd_hui_local
         from .retard_chantier import retard_du_chantier
-        return retard_du_chantier(obj, aujourd_hui_local())
+        return retard_du_chantier(obj, aujourd_hui_local(), self._poses(obj))
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_devis_reference(self, obj):

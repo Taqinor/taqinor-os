@@ -124,12 +124,123 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual(data['complets']['nombre'], 0)
         self.assertEqual(data['poses_7_jours']['prets'], 0)
 
+    def test_complet_sans_acompte_n_est_pas_dit_pret_a_poser(self):
+        """ACHT1425 — rejeu C6 : matériel complet et date fixée, mais la fiche
+        dit « pas prêt » (aucun acompte) : l'écran Matériel ne dit pas « prêt
+        à poser » et l'onglet Matériel du chantier rend le même verdict."""
+        inst = self._chantier('CH-M-P', [{'produit_id': self.cable.id,
+                                          'designation': 'Câble', 'quantite': 10.0}],
+                              pose=self.demain)
+        ligne = self._get()['chantiers'][0]
+        fiche = self.api.get(f'/api/django/installations/chantiers/{inst.pk}/').data
+        appro = self.api.get(
+            f'/api/django/installations/chantiers/{inst.pk}/approvisionnement/').data
+        self.assertEqual(ligne['etat'], 'complet')
+        self.assertFalse(fiche['pret_a_poser']['ok'])
+        self.assertEqual(appro['resume']['pret_a_poser'], fiche['pret_a_poser']['ok'])
+        self.assertNotIn('prêt à poser', ligne['ligne_etat'])
+
     def test_inconnus_sont_null(self):
         self._chantier('CH-M-4', self._bom(coffret=0), statut=Installation.Statut.SIGNE)
         ch = self._get()['chantiers'][0]
-        self.assertEqual((ch['etat'], ch['geste']), ('complet', 'fixer_date_pose'))
+        # Lot 2, cohérence 1 : sans devis, aucun acompte → pas « prêt à poser ».
+        self.assertEqual((ch['etat'], ch['geste']), ('complet', None))
+        self.assertEqual(ch['ligne_etat'], "Complet, attend l'acompte")
         for k in ('date_pose', 'equipe', 'livraison_prevue', 'note'):
             self.assertIsNone(ch[k], k)
+
+    def test_deja_sur_chantier_jour_n_sur_m_regle_unique(self):
+        """Lot 2, cohérence 7 — même scénario que la synthèse et « Ma
+        journée » : pose sur 3 jours dès J-2, poses J-2 et J (J-1 sans pose)
+        → 2 sur 3 par ``jour_sur_total`` (le calcul calendaire propre au
+        Matériel disait autre chose, ou rien sans date de fin)."""
+        from django.utils import timezone
+
+        from apps.installations.models import Intervention
+        today = timezone.localdate()
+        inst = Installation.objects.create(
+            company=self.company, reference='CH-M-C7', statut=Installation.Statut.EN_COURS,
+            date_pose_prevue=today - timedelta(days=2), duree_pose_jours=3, bom=self._bom())
+        for jour in (today - timedelta(days=2), today):
+            Intervention.objects.create(company=self.company, installation=inst,
+                                        type_intervention='pose', date_prevue=jour)
+        pose = self._get()['deja_sur_chantier'][0]
+        self.assertEqual((pose['jour'], pose['jours_total']), (2, 3))
+
+    def test_en_pose_sans_pose_ce_jour_dit_la_date_de_pose(self):
+        """NEUF-5 (Kasbah) — ROUGE sur 78e4f5c : chantier en pose, poses à J-5
+        et J+2, aucune aujourd'hui ⇒ « jour à dater » ; attendu : LA date de
+        pose de la règle (la prochaine, J+2) servie avec la ligne."""
+        from django.utils import timezone
+
+        from apps.installations.models import Intervention
+        today = timezone.localdate()
+        inst = Installation.objects.create(
+            company=self.company, reference='CH-M-N5', statut=Installation.Statut.EN_COURS,
+            date_pose_prevue=today - timedelta(days=6), bom=self._bom())
+        for jour in (today - timedelta(days=5), today + timedelta(days=2)):
+            Intervention.objects.create(company=self.company, installation=inst,
+                                        type_intervention='pose', date_prevue=jour)
+        pose = self._get()['deja_sur_chantier'][0]
+        self.assertEqual(set(pose), set(CONTRAT['exemple']['deja_sur_chantier'][0]))
+        self.assertIsNone(pose['jour'])
+        self.assertEqual(pose['date_pose'], (today + timedelta(days=2)).isoformat())
+
+    def test_a_charger_sans_ligne_de_service(self):
+        """Lot 2, cohérence 8 — « installation et mise en service » (catégorie
+        de type ``service``) ne figure pas dans « À charger demain matin » ;
+        le câble et une ligne libre (sans produit) y restent."""
+        from django.utils import timezone
+
+        from apps.installations.models import (
+            InterventionPreparation, Intervention, PreparationMaterielLigne,
+        )
+        from apps.stock.models import Categorie
+        cat = Categorie.objects.create(company=self.company, nom='Prestations',
+                                       type_equipement='service')
+        pose = Produit.objects.create(
+            company=self.company, nom='Installation et mise en service', sku='SRV-1320',
+            prix_vente=Decimal('3000'), quantite_stock=0, categorie=cat)
+        inst = self._chantier('CH-M-C8', self._bom())
+        iv = Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=timezone.localdate() + timedelta(days=1))
+        prep = InterventionPreparation.objects.create(company=self.company, intervention=iv)
+        for i, (produit, designation) in enumerate(
+                ((self.cable, 'Câble'), (pose, 'Installation et mise en service'),
+                 (None, 'Collier libre'))):
+            PreparationMaterielLigne.objects.create(
+                company=self.company, preparation=prep, produit=produit,
+                designation=designation, quantite_requise=1, ordre=i)
+        lignes = self._get()['a_charger']['equipes'][0]['lignes']
+        self.assertEqual([li['designation'] for li in lignes], ['Câble', 'Collier libre'])
+
+    def test_complet_lit_les_manques_du_planning(self):
+        """Lot 2, cohérence 1 — El Amrani / Boulangerie : le Matériel disait
+        « prêt à poser dès qu'une date est fixée » quand « À placer » disait
+        « Attend l'acompte ». Les deux lisent ``manques_avant_pose``."""
+        from apps.installations.selectors_lot import manques_avant_pose
+        inst = self._chantier('CH-M-C1', [])
+        appro = {'lignes': [{'manque': 0, 'requis': 1, 'deja_sorti': 0, 'disponible': 1,
+                             'designation': 'Câble', 'produit_id': self.cable.id}],
+                 'bons_commande': [], 'resume': {'pret_a_poser': False}}
+
+        def prep(acompte, dossier=True):
+            return {'pret_a_poser': {'points': [
+                {'cle': 'acompte', 'ok': acompte}, {'cle': 'materiel', 'ok': True},
+                {'cle': 'dossier_82_21', 'ok': dossier}, {'cle': 'date_equipe', 'ok': False}]}}
+        unite = lambda *a: 'u'  # noqa: E731
+        sans = materiel_chantiers._evaluer(inst, appro, None, unite, None, prep(False))[0]
+        self.assertEqual(manques_avant_pose(prep(False)), ['acompte'])
+        self.assertEqual((sans['ligne_etat'], sans['geste']), ("Complet, attend l'acompte", None))
+        dossier = materiel_chantiers._evaluer(inst, appro, None, unite, self.demain,
+                                              prep(True, False))[0]
+        self.assertIn('82-21', dossier['ligne_etat'])
+        self.assertIsNone(dossier['geste'])
+        pret = materiel_chantiers._evaluer(inst, appro, None, unite, None, prep(True))[0]
+        self.assertEqual(manques_avant_pose(prep(True)), [])
+        self.assertEqual((pret['ligne_etat'], pret['geste']),
+                         ("Complet, prêt à poser dès qu'une date est fixée", 'fixer_date_pose'))
 
     def test_annule_et_autre_societe_exclus(self):
         c = self._chantier('CH-M-5', self._bom())

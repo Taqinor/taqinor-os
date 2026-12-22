@@ -35,6 +35,7 @@ vi.mock('../../ui/Toaster', () => ({
 import installationsApi from '../../api/installationsApi'
 import MaJourneePage, { statutDerive, statutsProposables } from './MaJourneePage'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
+import { ouvrirFiche } from './ouvrirFiche.aide'
 
 const todayISO = () => {
   const d = new Date()
@@ -117,7 +118,7 @@ describe('EZ6 · refus serveur = NO-OP silencieux', () => {
     installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [stop] } })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Client Sept')).toBeInTheDocument())
-    await userEvent.click(screen.getByText('Client Sept'))
+    await ouvrirFiche(userEvent)
 
     // Le rendu seul n'écrit rien et n'alerte pas.
     expect(installationsApi.updateIntervention).not.toHaveBeenCalled()

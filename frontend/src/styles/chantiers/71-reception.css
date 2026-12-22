@@ -74,6 +74,12 @@
 }
 .chantiers-v2 .ch-reception__grille li[data-etat='non'] .ch-reception__puce,
 .chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__puce { border-color: var(--ch-refus); background: var(--ch-refus); color: var(--ch-refus-texte); }
+/* lot 2 — « Remis au client » : une CASE carrée comme la maquette, cochée
+   (pleine, vert) si la pièce est servie présente, vide et neutre sinon : le
+   mot « Manquant » dit l'absence, sans pastille rouge à chaque ligne. */
+.chantiers-v2 .ch-reception__piece .ch-reception__case { width: 22px; height: 22px; border-radius: 4px; font-size: 13px; }
+.chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__case { border-color: var(--ch-filet-fort); background: var(--ch-surface); }
+.chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__mot { font-weight: 500; }
 .chantiers-v2 .ch-reception__grille {
   margin: 8px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px;
 }
@@ -111,7 +117,7 @@
 .chantiers-v2 .ch-reception__reserve[data-statut='ouverte'] .ch-reception__statut { color: var(--ch-texte-1); font-weight: 600; }
 .chantiers-v2 .ch-reception__ajout { margin-top: 12px; display: flex; gap: 8px; }
 .chantiers-v2 .ch-reception__ajout input {
-  flex: 1 1 auto; min-height: var(--ch-cible); box-sizing: border-box; padding: 0 14px;
+  flex: 1 1 auto; min-width: 0; min-height: var(--ch-cible); box-sizing: border-box; padding: 0 14px;
   border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton);
   background: var(--ch-surface); color: var(--ch-texte-1); font-size: 14px;
 }
@@ -128,6 +134,16 @@
 .chantiers-v2 .ch-reception__refus {
   margin: 8px 0 0; padding: 10px 12px; border-radius: var(--ch-rayon-bouton);
   background: var(--ch-refus); color: var(--ch-refus-texte); font-size: 13px; font-weight: 600;
+}
+/* Rejeu 2 N2 — page sans chantier : message et sorties sur toute la largeur. */
+.chantiers-v2 .ch-reception__sans { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px; }
+.chantiers-v2 .ch-reception__sortie { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chantiers-v2 .ch-reception__sortie > a,
+.chantiers-v2 .ch-reception__sortie > button {
+  min-height: var(--ch-cible); padding: 0 14px; display: inline-flex; align-items: center;
+  border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-surface); color: var(--ch-texte-1); font: inherit; font-weight: 600;
+  text-decoration: none; cursor: pointer;
 }
 .chantiers-v2 .ch-reception__signature { display: flex; flex-direction: column; gap: 12px; }
 .chantiers-v2 .ch-reception__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); }
@@ -170,8 +186,27 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__bouton:not(:disabled):hover { background: var(--ch-surface-2); }
   .chantiers-v2 .ch-reception__zone:not(:disabled):hover { border-color: var(--ch-navy); }
 }
+/* lot 2 — tablette 1180 × 820 : la page tient dans la fenêtre (958 px relevés
+   pour 820). Les deux colonnes défilent chacune en interne ; la marge de 3 px
+   garde visible l'anneau marine du temps en cours. Lignes de pièces resserrées. */
+@media (min-width: 961px) and (min-height: 640px) {
+  .chantiers-v2.ch-reception {
+    height: 100vh; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch;
+  }
+  .chantiers-v2 .ch-reception__gauche,
+  .chantiers-v2 .ch-reception__droite { min-height: 0; overflow-y: auto; }
+  .chantiers-v2 .ch-reception__gauche { margin: -3px; padding: 3px; }
+  .chantiers-v2 .ch-reception__pieces li { min-height: 44px; padding: 4px 0; }
+  .chantiers-v2 .ch-reception__droite { gap: 10px; }
+}
 @media (max-width: 960px) {
   .chantiers-v2.ch-reception { grid-template-columns: minmax(0, 1fr); }
   .chantiers-v2 .ch-reception__etapes ol,
   .chantiers-v2 .ch-reception__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ACHT1442 — à 390 px le champ de réserve rétrécit et le bouton « Ajouter » reste dans la carte */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-reception__ajout { flex-wrap: wrap; }
+  .chantiers-v2 .ch-reception__ajout input { flex-basis: 140px; }
 }

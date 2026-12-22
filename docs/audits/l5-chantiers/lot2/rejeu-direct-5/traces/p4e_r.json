@@ -1,0 +1,16 @@
+{
+ "continuerUrl": "http://127.0.0.1:5261/ma-journee/sur-le-toit/5",
+ "continuerText": "Usine Atlas Plast\nPose\nTout est envoyé\n\n2 sur 5 aujourd'hui\n\nArrivée\n04:44\nPosition enregistrée une fois, à l'arrivée\n2\nSécurité\nEn cours\nEPI portés (casque, gants, chaussures, harnais si hauteur)\nConsignation électrique effectuée (VAT)\nZone de travail balisée et sécurisée\nÉchelle / échafaudage stable et vérifié\nProtections collectives ou harnais, et formation au travail en hauteur\nLevage (nacelle, grue) : périmètre balisé\nToiture fragile (fibrociment, lanterneaux) : cheminements protégés\nPlan de prévention et coactivité avec l'exploitant\nHabilitation électrique du personnel (référentiel à confirmer)\nCoupure et consignation coordonnées avec l'exploitant\nPermis de feu en cas de point chaud\nExtincteur à portée\nSigner les consignes\nTout le détail de l’intervention\n3\nPose et photos\nà venir\nPhotos demandées, check-list, numéros de série\n4\nFin de journée\nà venir\nChantier nettoyé, photo, note p",
+ "fin5Text": "Fin de journée\nUsine Atlas Plast\nMar. 22 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n0\nphotos\n0 h 00\nsur site\nCheck-list du jour : 2 sur 11\nNuméros de série relevés aujourd'hui : 0\nAu total : 100 sur 222 numéros relevés\nUn mot pour demain\nDicter\nTout est envoyé.\nJournée terminée\n\nRetour au dépôt enregistré à 04:44.\n\nJour 3 sur 4 : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.\n\nEnvoyer le compte rendu au client",
+ "taEnabled": true,
+ "ctlAfterType": [
+  "Retour à Ma journée",
+  "Dicter",
+  "Journée terminée [dis]",
+  "Envoyer le compte rendu au client"
+ ],
+ "taAfterReload": "",
+ "fil73": [
+  "{\"installation\":73,\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0},\"entrees\":[{\"id\":\"note-158\",\"genre\":\"note\",\"date_heure\":\"2026-12-22T04:26:07+00:00\",\"titre\":\"Un mot pour demain : Rejeu 5 : onduleur 5 relevé, câblage AC demain.\",\"detail\":null,\"auteur\":\"Hamza Chef\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-157\",\"genre\":\"note\",\"date_heure\":\"2026-12-22T04:25:31+00:00\",\"titre\":\"Checklist "
+ ]
+}

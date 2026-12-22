@@ -120,6 +120,21 @@ afterEach(() => {
 })
 
 describe('InstallationsPage (CHT28)', () => {
+  it('NEUF-D — la pastille « poses à venir » se lit avec ses espaces, en un seul nœud de texte', async () => {
+    const dans3j = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
+    mocks.getInstallations.mockResolvedValue({
+      data: {
+        count: 1,
+        results: [{ id: 21, reference: 'CH-NEUFD-021', client_nom: 'Client D', statut: 'planifie', date_pose_prevue: dans3j }],
+      },
+    })
+    renderPage()
+    const puce = await screen.findByRole('button', { name: '1 pose(s) à venir (≤ 7 j)' })
+    expect(puce.childNodes).toHaveLength(1)
+    expect(puce.childNodes[0].nodeType).toBe(Node.TEXT_NODE)
+    expect(puce).toHaveClass('tracking-normal')
+  })
+
   it('rendu liste : les chantiers chargés apparaissent, le titre reflète le total', async () => {
     mocks.getInstallations.mockResolvedValue({
       data: {
@@ -319,6 +334,32 @@ describe('InstallationsPage (CHT28)', () => {
     const hors = renderPage('/chantiers')
     await waitFor(() => expect(mocks.getInstallations).toHaveBeenCalled())
     expect(hors.container.querySelector('.cte-ecran')).toBeNull()
+  })
+
+  // lot 2 — téléphone (< 768 px), navigateur neuf : « Par étape » d'abord, pas l'ancienne Liste.
+  it('téléphone : « Par étape » par défaut hors cadre plein, jamais mémorisé', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })
+    const avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q === '(max-width: 767px)', media: q, addEventListener: () => {}, removeEventListener: () => {} })
+    try {
+      const { container } = renderPage('/chantiers')
+      await waitFor(() => expect(container.querySelector('.cte-ecran')).not.toBeNull())
+      expect(localStorage.getItem('taqinor.chantiers.view')).toBeNull()
+    } finally { window.matchMedia = avant }
+  })
+
+  // ACHT1400 — en-tête du module (maquette Chantiers) : phrase de recherche honnête
+  // (le numéro de série n'est pas cherché), « Tout est à jour » à l'heure réelle, onglet.
+  it('Par étape : en-tête « Tout est à jour · HH:MM », recherche sans numéro de série, onglet « Chantiers »', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })
+    const emplacement = document.createElement('div')
+    document.body.appendChild(emplacement)
+    try {
+      renderPage('/chantiers', undefined, { plein: true, emplacementRecherche: emplacement })
+      expect(await within(emplacement).findByText(/^Tout est à jour · \d{2}:\d{2}$/)).toBeInTheDocument()
+      expect(within(emplacement).getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville ou référence')
+      expect(document.title).toBe('Chantiers — Tous les chantiers')
+    } finally { emplacement.remove() }
   })
 
   // L5 coque-cadre — la Liste lit la synthèse SERVIE (même chiffre que Par étape) :

@@ -1,0 +1,182 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "detail69",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p1b_directeur_fil_cree69.png"
+  },
+  {
+   "etape": "detail73",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p1b_directeur_fil_cree73.png"
+  },
+  {
+   "etape": "note",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p1b_note.png"
+  },
+  {
+   "etape": "apercu",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p1b_apercu.png"
+  },
+  {
+   "etape": "apercu",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p1b_apres_echap.png"
+  }
+ ],
+ "mesures": {
+  "fil_cree69": "Chantier créé | Chantier créé à l'acceptation du devis DEV-L5-01 par demo_admin · par un membre de l'équipe",
+  "onglets69": [
+   "Aperçu",
+   "Jalons & gates",
+   "Matériel & BC",
+   "Photos",
+   "Interventions",
+   "Documents & historique",
+   "Contrats"
+  ],
+  "d69_Photos": {
+   "texte": "Photos & fichiers\nVoir aussi les photos de l'intervention\n0 photo · 0/3 phase couverte\nGalerie\nComparer\nCompact\nConfortable\nAvant (0)\nÀ compléter\nAjouter\nAucun fichier.\nPendant (0)\nÀ compléter\nAjouter\nAucun fichier.\nAprès (0)\nÀ compléter\nAjouter\nAucun fichier.",
+   "logins": [],
+   "montants": [],
+   "imgs": 0,
+   "par": []
+  },
+  "d69_Interventions": {
+   "texte": "Interventions\nCréer les interventions standard\nOuvrir la planification\nTYPE\tPRÉVUE\tRÉALISÉE\tTECHNICIEN\tCOMPTE RENDU\t\nPose\t26/12/2026\t—\tHamza Chef\t—\t\nÉditer\nAnnuler l'intervention\n\nPose\t25/12/2026\t—\tHamza Chef\t—\t\nÉditer\nAnnuler l'intervention\nType\n—\nDate prévue\nTechnicien\n—\nCompte rendu\nAjouter\nInterventions récurrentes\n\nAucune intervention récurrente sur ce chantier.\n\nType\nNettoyage\nPose\nRaccordement\nMise en service\nContrôle\nDépannage\nFréquence\nMensuelle\nTrimestrielle\nSemestrielle\nAnnuelle\nPremière échéance\nAjouter\nTickets SAV\n\nAucun ticket SAV sur ce chantier.\n\nLe suivi détaillé (interventions, historique) se fait dans l'écran « Tickets SAV ».\n\nType\nCorrectif\nÉquipement concerné\n— Aucun —\nDescription*\nOuvrir un ticket\n\nDécrivez le problème pour ouvrir le ticket.\n\nSuivi & maintenance\nContrats\n\nAucun contrat de maintenance pour ce client.\n\nSupervision : non configurée (connecteur de monitoring à venir).",
+   "logins": [],
+   "montants": [],
+   "imgs": 0,
+   "par": []
+  },
+  "d69_Documents_historique": {
+   "texte": "Documents après-vente\nPV de réception\nBon de livraison\nSigner la réception\nDossier de remise\nFiche de remise / garantie\nDisponible une fois le chantier installé et la checklist quasi-complète.\nAttestation d’installation\nAttestation de fin de travaux\nArchive documentaire\nHistorique\nNoter\n📝 Note : Rejeu L2 direct : note de test du relecteur (à ignorer)— par Directeur · à l'instant\n📝 Note : Relecture lot 2 : note de test du relecteur (à ignorer)— par Directeur · à l'instant\n📝 Note : Portail : sonner deux fois, chien dans la cour.— par un membre de l'équipe · à l'instant\n✏️ Date de pose prévue : — → 2026-12-21— par un membre de l'équipe · à l'instant\n✏️ Statut : Matériel commandé → Planifié— par un membre de l'équipe · à l'instant\n✏️ Statut : Signé → Matériel commandé— par un membre de l'équipe · à l'instant\n📝 Note : Réservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation OND-5KH soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation PAN-550M soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n✨ Chantier créé à l'acceptation du devis DEV-L5-01 par demo_admin— par un membre de l'équipe · à l'instant",
+   "logins": [
+    "demo_admin"
+   ],
+   "montants": [],
+   "imgs": 0,
+   "par": [
+    "par Directeur ",
+    "par Directeur ",
+    "par un membre de l'équipe ",
+    "par un membre de l'équipe ",
+    "par un membre de l'équipe ",
+    "par un membre de l'équipe ",
+    "par DEV-L5-01 (1 déjà sorti(s) par la vente)",
+    "par un membre de l'équipe ",
+    "par DEV-L5-01 (1 déjà sorti(s) par la vente)",
+    "par un membre de l'équipe ",
+    "par DEV-L5-01 (12 déjà sorti(s) par la vente",
+    "par un membre de l'équipe ",
+    "par DEV-L5-01 (1 déjà sorti(s) par la vente)",
+    "par un membre de l'équipe ",
+    "par DEV-L5-01 (1 déjà sorti(s) par la vente)",
+    "par un membre de l'équipe ",
+    "par DEV-L5-01 (12 déjà sorti(s) par la vente",
+    "par un membre de l'équipe ",
+    "par demo_admin",
+    "par un membre de l'équipe "
+   ]
+  },
+  "d69_Contrats": {
+   "texte": "Prix\n62 000,00 DH\nRéglé\n18 600,00 DH\nReste\n43 400,00 DH\n\nYoussef Bennani\n\nDocuments :\nFrançais\nالعربية\n\nProchaine action : Envoyer et faire signer le contrat\n\nÉmettre cet acte\n1\n\nÉtape 1 sur 4\n\nContrat d'installation\nCTR-202612-0002\nBrouillon — le PDF porte la mention PROJET\nAperçu (PDF)\nModifier\nÉmettre\nTélécharger\n2\n\nÉtape 2 sur 4\n\nLivraison du matériel — reste à régler\nLIV-202612-0002\nBrouillon — le PDF porte la mention PROJET\nLa tranche « Livraison du matériel » n'est pas encore réglée : 37 200,00 DH restent à encaisser.\nAperçu (PDF)\nModifier\nÉmettre\nTélécharger\nLivraison du matériel — 90 % réglés\nLIV-202612-0002\nBrouillon — le PDF porte la mention PROJET\nL'ERP n'a enregistré que 18 600,00 DH de paiements : cette version dit 55 800,00 DH réglés. Elle ne pourra être émise qu'une fois ces paiements enregistrés.\nAperçu (PDF)\nModifier\nTélécharger\n3\n\nÉtape 3 sur 4\n\nRéception des travaux\nREC-202612-0002\nBrouillon — le PDF porte la mention PROJET\nAperçu (PDF)\nModifier\nÉmettre\nTélécharger\n4\n\nÉtape 4 sur 4\n\nQuitus et certificat de garantie\nCLO-202612-0002\nBrouillon — le PDF porte la mention PROJET\nLe prix n'est pas réglé en totalité : 43 400,00 DH restent dus. Le quitus ne peut pas être émis.\nAperçu (PDF)\nModifier\nTélécharger",
+   "logins": [],
+   "montants": [
+    "62 000,00 DH",
+    "18 600,00 DH",
+    "43 400,00 DH",
+    "37 200,00 DH",
+    "18 600,00 DH",
+    "55 800,00 DH",
+    "43 400,00 DH"
+   ],
+   "imgs": 0,
+   "par": []
+  },
+  "fil_cree73": "Chantier créé | Chantier créé à l'acceptation du devis DEV-L5-05 par demo_admin · par un membre de l'équipe",
+  "onglets73": [
+   "Aperçu",
+   "Jalons & gates",
+   "Matériel & BC",
+   "Photos",
+   "Interventions",
+   "Documents & historique",
+   "Contrats"
+  ],
+  "d73_Photos": {
+   "texte": "Photos & fichiers\nVoir aussi les photos de l'intervention\n0 photo · 0/3 phase couverte\nGalerie\nComparer\nCompact\nConfortable\nAvant (0)\nÀ compléter\nAjouter\nAucun fichier.\nPendant (0)\nÀ compléter\nAjouter\nAucun fichier.\nAprès (0)\nÀ compléter\nAjouter\nAucun fichier.",
+   "logins": [],
+   "montants": [],
+   "imgs": 0,
+   "par": []
+  },
+  "d73_Interventions": {
+   "texte": "Interventions\nCréer les interventions standard\nOuvrir la planification\nTYPE\tPRÉVUE\tRÉALISÉE\tTECHNICIEN\tCOMPTE RENDU\t\nPose\t23/12/2026\t—\tHamza Chef\t—\t\nÉditer\nAnnuler l'intervention\n\nPose\t22/12/2026\t—\tHamza Chef\t—\t\nÉditer\nAnnuler l'intervention\n\nPose\t21/12/2026\t—\tHamza Chef\t—\t\nÉditer\nAnnuler l'intervention\n\nPose\t20/12/2026\t20/12/2026\tHamza Chef\t—\t\nÉditer\nAnnuler l'intervention\nType\n—\nDate prévue\nTechnicien\n—\nCompte rendu\nAjouter\nInterventions récurrentes\n\nAucune intervention récurrente sur ce chantier.\n\nType\nNettoyage\nPose\nRaccordement\nMise en service\nContrôle\nDépannage\nFréquence\nMensuelle\nTrimestrielle\nSemestrielle\nAnnuelle\nPremière échéance\nAjouter\nTickets SAV\n\nAucun ticket SAV sur ce chantier.\n\nLe suivi détaillé (interventions, historique) se fait dans l'écran « Tickets SAV ».\n\nType\nCorrectif\nÉquipement concerné\n— Aucun —\nDescription*\nOuvrir un ticket\n\nDécrivez le problème pour ouvrir le ticket.\n\nSuivi & maintenance\nContrats\n\nAucun contrat de maintenance pour ce client.\n\nSupervision : non configurée (connecteur de monitoring à venir).",
+   "logins": [],
+   "montants": [],
+   "imgs": 0,
+   "par": []
+  },
+  "d73_Documents_historique": {
+   "texte": "Documents après-vente\nPV de réception\nBon de livraison\nSigner la réception\nDossier de remise\nFiche de remise / garantie\nDisponible une fois le chantier installé et la checklist quasi-complète.\nAttestation d’installation\nAttestation de fin de travaux\nArchive documentaire\nHistorique\nNoter\n📝 Note : Trois crochets supplémentaires demandés au dépôt pour demain matin.— par un membre de l'équipe · à l'instant\n✏️ Statut : Planifié → En cours— par un membre de l'équipe · à l'instant\n✏️ Date de pose prévue : — → 2026-12-21— par un membre de l'équipe · à l'instant\n✏️ Statut : Matériel commandé → Planifié— par un membre de l'équipe · à l'instant\n✏️ Statut : Signé → Matériel commandé— par un membre de l'équipe · à l'instant\n📝 Note : Réservation INST-STD soldée par DEV-L5-05 (1 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation TAB-ACDC soldée par DEV-L5-05 (2 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation STR-AC soldée par DEV-L5-05 (216 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation CRO-TOIT soldée par DEV-L5-05 (60 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation FIX-KIT soldée par DEV-L5-05 (20 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation OND-10KR soldée par DEV-L5-05 (6 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n📝 Note : Réservation PAN-550M soldée par DEV-L5-05 (216 déjà sorti(s) par la vente).— par un membre de l'équipe · à l'instant\n✨ Chantier créé à l'acceptation du devis DEV-L5-05 par demo_admin— par un membre de l'équipe · à l'instant",
+   "logins": [
+    "demo_admin"
+   ],
+   "montants": [],
+   "imgs": 0,
+   "par": [
+    "par un membre de l'équipe ",
+    "par un membre de l'équipe ",
+    "par un membre de l'équipe ",
+    "par un membre de l'équipe ",
+    "par un membre de l'équipe ",
+    "par DEV-L5-05 (1 déjà sorti(s) par la vente)",
+    "par un membre de l'équipe ",
+    "par DEV-L5-05 (2 déjà sorti(s) par la vente)",
+    "par un membre de l'équipe ",
+    "par DEV-L5-05 (216 déjà sorti(s) par la vent",
+    "par un membre de l'équipe ",
+    "par DEV-L5-05 (60 déjà sorti(s) par la vente",
+    "par un membre de l'équipe ",
+    "par DEV-L5-05 (20 déjà sorti(s) par la vente",
+    "par un membre de l'équipe ",
+    "par DEV-L5-05 (6 déjà sorti(s) par la vente)",
+    "par un membre de l'équipe ",
+    "par DEV-L5-05 (216 déjà sorti(s) par la vent",
+    "par un membre de l'équipe ",
+    "par demo_admin",
+    "par un membre de l'équipe "
+   ]
+  },
+  "d73_Contrats": {
+   "texte": "Prix\n980 000,00 DH\nRéglé\n294 000,00 DH\nReste\n686 000,00 DH\n\nUsine Atlas Plast\n\nDocuments :\nFrançais\nالعربية\n\nProchaine action : Envoyer et faire signer le contrat\n\nÉmettre cet acte\n1\n\nÉtape 1 sur 4\n\nContrat d'installation\nCTR-202612-0006\nBrouillon — le PDF porte la mention PROJET\nAperçu (PDF)\nModifier\nÉmettre\nTélécharger\n2\n\nÉtape 2 sur 4\n\nLivraison du matériel — reste à régler\nLIV-202612-0006\nBrouillon — le PDF porte la mention PROJET\nLa tranche « Livraison du matériel » n'est pas encore réglée : 588 000,00 DH restent à encaisser.\nAperçu (PDF)\nModifier\nÉmettre\nTélécharger\nLivraison du matériel — 90 % réglés\nLIV-202612-0006\nBrouillon — le PDF porte la mention PROJET\nL'ERP n'a enregistré que 294 000,00 DH de paiements : cette version dit 882 000,00 DH réglés. Elle ne pourra être émise qu'une fois ces paiements enregistrés.\nAperçu (PDF)\nModifier\nTélécharger\n3\n\nÉtape 3 sur 4\n\nRéception des travaux\nREC-202612-0006\nBrouillon — le PDF porte la mention PROJET\nAperçu (PDF)\nModifier\nÉmettre\nTélécharger\n4\n\nÉtape 4 sur 4\n\nQuitus et certificat de garantie\nCLO-202612-0006\nBrouillon — le PDF porte la mention PROJET\nLe prix n'est pas réglé en totalité : 686 000,00 DH restent dus. Le quitus ne peut pas être émis.\nAperçu (PDF)\nModifier\nTélécharger",
+   "logins": [],
+   "montants": [
+    "980 000,00 DH",
+    "294 000,00 DH",
+    "686 000,00 DH",
+    "588 000,00 DH",
+    "294 000,00 DH",
+    "882 000,00 DH",
+    "686 000,00 DH"
+   ],
+   "imgs": 0,
+   "par": []
+  },
+  "note_count": 1,
+  "note": "Rejeu L2 direct n°2 : note de test du relecteur (à ignorer) | par Directeur",
+  "dialogs_ouverts": 2,
+  "apercu": {
+   "texte": "Ce que voit le client\n\nLecture seule : la page de suivi telle que le client la lit. Aucun prix n'y figure.\n\nTAQINOR DÉMO\nVotre installation solaire\nBonjour\nVotre pose est prévue vendredi 25 décembre\n\nL'équipe de Hamza arrive entre 8 h et 9 h.\nTrois personnes.\n\nLes étapes\nétape 3 sur 7\nDevis signé\nMatériel commandé · 21 déc.\nPose planifiée\nVous êtes ici\nPose\nMise en service\nRéception avec vous\nDossier complet et garanties\nVos documents\n\nAucun document à consulter pour le moment.\n\nTAQINOR Démo\nvotre installateur\nWhatsApp\nAppeler\nFermer l'aperçu",
+   "logins": [],
+   "montants": []
+  },
+  "apres_echap": {
+   "dialogs": 1,
+   "url": "http://127.0.0.1:5261/chantiers?id=69",
+   "fiche_visible": true
+  }
+ }
+}

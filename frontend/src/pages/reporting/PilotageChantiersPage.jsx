@@ -7,6 +7,7 @@ import PageHeader from '../../components/layout/PageHeader'
 import { Table } from './Table'
 import KpiCard from './KpiCard'
 import { ChargementPage } from '../../ui/ChargementPage'
+import { formatDate } from '../../lib/format'
 
 /* ============================================================================
    CHT27 — Cockpit KPI chantier (`reporting/reports/chantier/`).
@@ -109,7 +110,7 @@ export default function PilotageChantiersPage() {
                   cell: (r) => <Link to={`/chantiers?id=${r.installation_id}`}>{r.reference}</Link>,
                 },
                 { key: 'client', header: 'Client' },
-                { key: 'date_pose_prevue', header: 'Pose prévue' },
+                { key: 'date_pose_prevue', header: 'Pose prévue', cell: (r) => formatDate(r.date_pose_prevue) },
                 { key: 'jours_retard', header: 'Retard', align: 'right', cell: (r) => jours(r.jours_retard) },
               ]}
               rows={report.chantiers_en_retard?.items || []}

@@ -1,0 +1,1671 @@
+{
+ "p2_adminventes.json": {
+  "requetes_en_echec": [
+   {
+    "etape": "demandes",
+    "status": 403,
+    "method": "GET",
+    "url": "/api/django/installations/demandes-achat/?page=1&page_size=200"
+   }
+  ],
+  "console": [
+   {
+    "etape": "demandes",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   }
+  ],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "liste",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_adminventes_liste.png"
+   },
+   {
+    "etape": "fiche69",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_adminventes_fiche69.png"
+   },
+   {
+    "etape": "documents69",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_adminventes_documents69.png"
+   },
+   {
+    "etape": "fiche81",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_adminventes_fiche81.png"
+   },
+   {
+    "etape": "aujourdhui",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_adminventes_aujourdhui.png"
+   },
+   {
+    "etape": "materiel",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_adminventes_materiel.png"
+   },
+   {
+    "etape": "planning",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_adminventes_planning.png"
+   },
+   {
+    "etape": "reception",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_adminventes_reception.png"
+   },
+   {
+    "etape": "demandes",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_adminventes_demandes.png"
+   }
+  ],
+  "mesures": {
+   "liste": {
+    "url": "http://127.0.0.1:5261/chantiers",
+    "montants": [
+     "2\n40 000 DH"
+    ],
+    "legende_glisser": true,
+    "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nChantiers\nParc posé\nPlus\n13 chantiers en cours\nTous\n13\nEn retard\n2\nMatériel manquant\n1\nPrêts à poser\n2\nMes chantiers\nPar étape\nListe\nSigné\n3\nAcompte, puis commande\nBoulangerie Nour\nSalé\nIndustriel / Commercial · 16 kWc\nCHT-202612-0012\ntout va bien :\nSigné\nMatériel 5 / 5\nVilla El Amrani\nTémara\nRésidentiel · 4,6 kWc\nCHT-202612-0011\ntout va bien :\nSigné\nMatériel 4 / 4\nOmar Tazi\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 21 déc.\nMatériel 10 / 10\nMatériel commandé\n1\nEn attente de livraison\nFerme Aït Lahcen\nBerrechid\nAgricole (pompage) · 7 kWc\nCHT-202612-0014\nà surveiller :\nMatériel en route, livraison 24 déc.\nLivraison jeu. 24\nPlanifié\n3\nRiad Fassi\nFès\nRésidentiel · 6,6 kWc\nCHT-202612-0013\nà régler :\n2 articles manquent pour la pose du 23 déc.\nManque 2\nH\nVilla Idrissi\nMohammedia\nRésidentiel · 5,8 kWc\nCHT-202612-0004\nà régler :\nEn retard de 1 jour\nMatériel 6 / 6\nYoussef Bennani\nCasablanca\nRésidentiel · 6,96 kWc\nCHT-202612-0002\ntout va bien :\nPose prévue le 25 déc.\nMatériel 6 / 6\nH\nEn cours\n2\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nHôtel Al Kasbah\nMarrakech\nIndustriel / Commercial · 37 kWc\nCHT-202612-0005\nà régler :\nEn retard de 3 jours\nMatériel 6 / 6\nK\nInstallé\n2\nOmar Chraibi\nRabat\nRésidentiel · 8,1 kWc\nCHT-202612-0008\ntout va bien :\nInstallé\nMatériel posé\nY\nCoopérative Agdal\nMeknès\nAgricole (pompage) · 8 kWc\nCHT-202612-0007\ntout va bien :\nInstallé\nMatériel posé\nY\nRéceptionné\n2\n40 000 DH à encaisser\nÉcole Al Manar\nKénitra\nIndustriel / Commercial · 23 kWc\nCHT-202612-0010\ntout va bien :\nRéceptionné\nMatériel posé\nVilla Tazi\nRabat\nRésidentiel · 6 kWc\nCHT-202612-0009\ntout va bien :\nRéceptionné\nMatériel posé\nClôturé\n0\nGlisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.\nà régler\nà surveiller\ntout va bien",
+    "boutons": [
+     "Toutes les applications",
+     "Chantiers",
+     "Parc posé",
+     "Plus",
+     "Tous 13",
+     "En retard 2",
+     "Matériel manquant 1",
+     "Prêts à poser 2",
+     "Mes chantiers",
+     "Par étape",
+     "Liste",
+     "Boulangerie Nour Salé Industriel / Commercial · 16",
+     "Villa El Amrani Témara Résidentiel · 4,6 kWc CHT-2",
+     "Omar Tazi Casablanca CHT-202612-0001 tout va bien ",
+     "Ferme Aït Lahcen Berrechid Agricole (pompage) · 7 ",
+     "Riad Fassi Fès Résidentiel · 6,6 kWc CHT-202612-00",
+     "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT",
+     "Youssef Bennani Casablanca Résidentiel · 6,96 kWc ",
+     "Usine Atlas Plast Mohammedia Industriel / Commerci",
+     "Hôtel Al Kasbah Marrakech Industriel / Commercial ",
+     "Omar Chraibi Rabat Résidentiel · 8,1 kWc CHT-20261",
+     "Coopérative Agdal Meknès Agricole (pompage) · 8 kW",
+     "École Al Manar Kénitra Industriel / Commercial · 2",
+     "Villa Tazi Rabat Résidentiel · 6 kWc CHT-202612-00",
+     "Déplier la colonne Clôturé"
+    ]
+   },
+   "fiche69": {
+    "url": "http://127.0.0.1:5261/chantiers?id=69",
+    "montants": [
+     "2\n40 000 DH",
+     "18600.00 DH",
+     "18 600 DH",
+     "62 000 DH",
+     "43 400 DH"
+    ],
+    "legende_glisser": true,
+    "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nChantiers\nParc posé\nPlus\n13 chantiers en cours\nTous\n13\nEn retard\n2\nMatériel manquant\n1\nPrêts à poser\n2\nMes chantiers\nPar étape\nListe\nSigné\n3\nAcompte, puis commande\nBoulangerie Nour\nSalé\nIndustriel / Commercial · 16 kWc\nCHT-202612-0012\ntout va bien :\nSigné\nMatériel 5 / 5\nVilla El Amrani\nTémara\nRésidentiel · 4,6 kWc\nCHT-202612-0011\ntout va bien :\nSigné\nMatériel 4 / 4\nOmar Tazi\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 21 déc.\nMatériel 10 / 10\nMatériel commandé\n1\nEn attente de livraison\nFerme Aït Lahcen\nBerrechid\nAgricole (pompage) · 7 kWc\nCHT-202612-0014\nà surveiller :\nMatériel en route, livraison 24 déc.\nLivraison jeu. 24\nPlanifié\n3\nRiad Fassi\nFès\nRésidentiel · 6,6 kWc\nCHT-202612-0013\nà régler :\n2 articles manquent pour la pose du 23 déc.\nManque 2\nH\nVilla Idrissi\nMohammedia\nRésidentiel · 5,8 kWc\nCHT-202612-0004\nà régler :\nEn retard de 1 jour\nMatériel 6 / 6\nYoussef Bennani\nCasablanca\nRésidentiel · 6,96 kWc\nCHT-202612-0002\ntout va bien :\nPose prévue le 25 déc.\nMatériel 6 / 6\nH\nEn cours\n2\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nHôtel Al Kasbah\nMarrakech\nIndustriel / Commercial · 37 kWc\nCHT-202612-0005\nà régler :\nEn retard de 3 jours\nMatériel 6 / 6\nK\nInstallé\n2\nOmar Chraibi\nRabat\nRésidentiel · 8,1 kWc\nCHT-202612-0008\ntout va bien :\nInstallé\nMatériel posé\nY\nCoopérative Agdal\nMeknès\nAgricole (pompage) · 8 kWc\nCHT-202612-0007\ntout va bien :\nInstallé\nMatériel posé\nY\nRéceptionné\n2\n40 000 DH à encaisser\nÉcole Al Manar\nKénitra\nIndustriel / Commercial · 23 kWc\nCHT-202612-0010\ntout va bien :\nRéceptionné\nMatériel posé\nVilla Tazi\nRabat\nRésidentiel · 6 kWc\nCHT-202612-0009\ntout va bien :\nRéceptionné\nMatériel posé\nClôturé\n0\nGlisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.\nà régler\nà surveiller\ntout va bien\nChantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nChantiers\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nPoser le 25 déc.\nOuvrir le planning\nLe fil du c",
+    "boutons": [
+     "Toutes les applications",
+     "Chantiers",
+     "Parc posé",
+     "Plus",
+     "Tous 13",
+     "En retard 2",
+     "Matériel manquant 1",
+     "Prêts à poser 2",
+     "Mes chantiers",
+     "Par étape",
+     "Liste",
+     "Boulangerie Nour Salé Industriel / Commercial · 16",
+     "Villa El Amrani Témara Résidentiel · 4,6 kWc CHT-2",
+     "Omar Tazi Casablanca CHT-202612-0001 tout va bien ",
+     "Ferme Aït Lahcen Berrechid Agricole (pompage) · 7 ",
+     "Riad Fassi Fès Résidentiel · 6,6 kWc CHT-202612-00",
+     "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT",
+     "Youssef Bennani Casablanca Résidentiel · 6,96 kWc ",
+     "Usine Atlas Plast Mohammedia Industriel / Commerci",
+     "Hôtel Al Kasbah Marrakech Industriel / Commercial ",
+     "Omar Chraibi Rabat Résidentiel · 8,1 kWc CHT-20261",
+     "Coopérative Agdal Meknès Agricole (pompage) · 8 kW",
+     "École Al Manar Kénitra Industriel / Commercial · 2",
+     "Villa Tazi Rabat Résidentiel · 6 kWc CHT-202612-00",
+     "Déplier la colonne Clôturé",
+     "Retour aux chantiers",
+     "Ce que voit le client",
+     "Autres actions : toutes les commandes du chantier",
+     "Chantiers",
+     "Parc posé",
+     "Plus",
+     "Ouvrir le planning",
+     "Matériel 6 / 6",
+     "Photos 0",
+     "Documents 0",
+     "Plan de pose",
+     "Tout le détail",
+     "Noter",
+     "à facturer",
+     "Appeler",
+     "WhatsApp",
+     "Itinéraire",
+     "Ouvrir tout le détail"
+    ]
+   },
+   "documents69": {
+    "montants": [
+     "18600.00 DH",
+     "18 600 DH",
+     "62 000 DH",
+     "43 400 DH"
+    ],
+    "texte": "Chantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nChantiers\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nPoser le 25 déc.\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n23:18\nRelecture lot 2 : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n22:23\nPortail : sonner deux fois, chien dans la cour.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-5KH soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation PAN-550M soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier créé\nChantier créé à l'acceptation du devis DEV-L5-01 par demo_admin · par demo_admin@taqinor.local\nLun. 7\nPaiement reçu : 18600.00 DH\nVirement · FAC-202612-0001\nPrêt à poser ?\n4 sur 4\nAcompte reçu\n18 600 DH\nMatériel complet\n6 / 6\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n25 déc. · demo_admin\nL'argent\nVendu\n62 000 DH\nEncaissé\n18 600 DH\nReste\n43 400 DH\nProchaine échéance : Livraison du matériel, à facturer.\nYoussef Bennani\n14 rue des Orangers, Californie, Casablanca\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nReplier le détail\nAperçu\nJalons & gates\nMatériel\nPhotos\nInterventions\nDocuments & historique\nContrats\nDocuments après-vente\nPV de réception\nBon de livraison\nDossier de remise\nFiche de remise / garantie\nDisponible ",
+    "boutons": [
+     "Ce que voit le client",
+     "Chantiers",
+     "Parc posé",
+     "Plus",
+     "Ouvrir le planning",
+     "Matériel\n6 / 6",
+     "Photos\n0",
+     "Documents\n0",
+     "Plan de pose",
+     "Tout le détail",
+     "Noter",
+     "à facturer",
+     "Appeler",
+     "WhatsApp",
+     "Itinéraire",
+     "Replier le détail",
+     "Aperçu",
+     "Jalons & gates",
+     "Matériel",
+     "Photos",
+     "Interventions",
+     "Documents & historique",
+     "Contrats",
+     "PV de réception",
+     "Bon de livraison",
+     "Dossier de remise",
+     "Fiche de remise / garantie",
+     "Attestation d’installation",
+     "Attestation de fin de travaux",
+     "Archive documentaire",
+     "Fermer"
+    ]
+   },
+   "fiche81": {
+    "url": "http://127.0.0.1:5261/chantiers?id=81",
+    "montants": [
+     "2\n40 000 DH",
+     "54 000 DH",
+     "0 DH"
+    ],
+    "legende_glisser": true,
+    "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nChantiers\nParc posé\nPlus\n13 chantiers en cours\nTous\n13\nEn retard\n2\nMatériel manquant\n1\nPrêts à poser\n2\nMes chantiers\nPar étape\nListe\nSigné\n3\nAcompte, puis commande\nBoulangerie Nour\nSalé\nIndustriel / Commercial · 16 kWc\nCHT-202612-0012\ntout va bien :\nSigné\nMatériel 5 / 5\nVilla El Amrani\nTémara\nRésidentiel · 4,6 kWc\nCHT-202612-0011\ntout va bien :\nSigné\nMatériel 4 / 4\nOmar Tazi\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 21 déc.\nMatériel 10 / 10\nMatériel commandé\n1\nEn attente de livraison\nFerme Aït Lahcen\nBerrechid\nAgricole (pompage) · 7 kWc\nCHT-202612-0014\nà surveiller :\nMatériel en route, livraison 24 déc.\nLivraison jeu. 24\nPlanifié\n3\nRiad Fassi\nFès\nRésidentiel · 6,6 kWc\nCHT-202612-0013\nà régler :\n2 articles manquent pour la pose du 23 déc.\nManque 2\nH\nVilla Idrissi\nMohammedia\nRésidentiel · 5,8 kWc\nCHT-202612-0004\nà régler :\nEn retard de 1 jour\nMatériel 6 / 6\nYoussef Bennani\nCasablanca\nRésidentiel · 6,96 kWc\nCHT-202612-0002\ntout va bien :\nPose prévue le 25 déc.\nMatériel 6 / 6\nH\nEn cours\n2\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nHôtel Al Kasbah\nMarrakech\nIndustriel / Commercial · 37 kWc\nCHT-202612-0005\nà régler :\nEn retard de 3 jours\nMatériel 6 / 6\nK\nInstallé\n2\nOmar Chraibi\nRabat\nRésidentiel · 8,1 kWc\nCHT-202612-0008\ntout va bien :\nInstallé\nMatériel posé\nY\nCoopérative Agdal\nMeknès\nAgricole (pompage) · 8 kWc\nCHT-202612-0007\ntout va bien :\nInstallé\nMatériel posé\nY\nRéceptionné\n2\n40 000 DH à encaisser\nÉcole Al Manar\nKénitra\nIndustriel / Commercial · 23 kWc\nCHT-202612-0010\ntout va bien :\nRéceptionné\nMatériel posé\nVilla Tazi\nRabat\nRésidentiel · 6 kWc\nCHT-202612-0009\ntout va bien :\nRéceptionné\nMatériel posé\nClôturé\n0\nGlisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.\nà régler\nà surveiller\ntout va bien\nChantier — CHT-202612-0013\nRiad Fassi — Fès\nCHT-202612-0013 · Résidentiel · 12 panneaux · 6,6 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nChantiers\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le mercredi 23 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 23 déc.\nInstallé\n— étape à venir\nprévu 24 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nDemander l'acompte\nOuvrir la vente\nLe fil du chantier\nMatéri",
+    "boutons": [
+     "Toutes les applications",
+     "Chantiers",
+     "Parc posé",
+     "Plus",
+     "Tous 13",
+     "En retard 2",
+     "Matériel manquant 1",
+     "Prêts à poser 2",
+     "Mes chantiers",
+     "Par étape",
+     "Liste",
+     "Boulangerie Nour Salé Industriel / Commercial · 16",
+     "Villa El Amrani Témara Résidentiel · 4,6 kWc CHT-2",
+     "Omar Tazi Casablanca CHT-202612-0001 tout va bien ",
+     "Ferme Aït Lahcen Berrechid Agricole (pompage) · 7 ",
+     "Riad Fassi Fès Résidentiel · 6,6 kWc CHT-202612-00",
+     "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT",
+     "Youssef Bennani Casablanca Résidentiel · 6,96 kWc ",
+     "Usine Atlas Plast Mohammedia Industriel / Commerci",
+     "Hôtel Al Kasbah Marrakech Industriel / Commercial ",
+     "Omar Chraibi Rabat Résidentiel · 8,1 kWc CHT-20261",
+     "Coopérative Agdal Meknès Agricole (pompage) · 8 kW",
+     "École Al Manar Kénitra Industriel / Commercial · 2",
+     "Villa Tazi Rabat Résidentiel · 6 kWc CHT-202612-00",
+     "Déplier la colonne Clôturé",
+     "Retour aux chantiers",
+     "Ce que voit le client",
+     "Autres actions : toutes les commandes du chantier",
+     "Chantiers",
+     "Parc posé",
+     "Plus",
+     "Ouvrir la vente",
+     "Matériel 4 / 6",
+     "Photos 0",
+     "Documents 0",
+     "Plan de pose",
+     "Tout le détail",
+     "Noter",
+     "à facturer",
+     "Appeler",
+     "WhatsApp",
+     "Itinéraire",
+     "Ouvrir tout le détail"
+    ]
+   },
+   "aujourdhui": {
+    "url": "http://127.0.0.1:5261/403",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nADMIN VENTES\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\n1\nFR\nClair\nSystème\nSombre\nR\nrev_adminventes\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "⌘K",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "1",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_adminventes",
+     "Retour à l'accueil"
+    ]
+   },
+   "materiel": {
+    "url": "http://127.0.0.1:5261/403",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nADMIN VENTES\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\n1\nFR\nClair\nSystème\nSombre\nR\nrev_adminventes\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "⌘K",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "1",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_adminventes",
+     "Retour à l'accueil"
+    ]
+   },
+   "planning": {
+    "url": "http://127.0.0.1:5261/403",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nADMIN VENTES\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\n1\nFR\nClair\nSystème\nSombre\nR\nrev_adminventes\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "⌘K",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "1",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_adminventes",
+     "Retour à l'accueil"
+    ]
+   },
+   "reception": {
+    "url": "http://127.0.0.1:5261/chantiers/reception?id=75",
+    "montants": [
+     "24 300 DH"
+    ],
+    "legende_glisser": false,
+    "texte": "Réception avec le client\nRéception — Omar Chraibi — Rabat\nRésidentiel · 14 panneaux · 8,1 kWc · 1 onduleur\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\n2 ouvertes\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n2 réserves ouvertes sur 3 notées.\nGoulotte du garage à refixer\nResponsable : Équipe Karim\nOuverte · à lever avant le 25 déc.\nLever\nÉtiquetage du tableau AC à compléter\nResponsable : Équipe Hamza\nOuverte · à lever avant le 27 déc.\nLever\nRelecture L2 : réserve de test (à retirer)\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\nDossier as-built / schéma unifilaire\nManquant\nFiches techniques des équipements\nManquant · facultatif\nGaranties matériel & production\nGarantie non renseignée : Panneau mono 550W, Onduleur hybride 5kW\nManquant\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\nAccès monitoring / application\nManquant · facultatif\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\nGénérer le pack de remise\nSignature de la réception\nRéception des travaux · Brouillon — le PDF porte la mention PROJET\nOmar Chraibi\nle client\nSigner ici\nFaire signer la réception\nAperçu du procès-verbal (PDF)\nReste à régler sur la vente : 24 300 DH · à facturer : Solde.",
+    "boutons": [
+     "Retour aux chantiers",
+     "1 Vérifier ensemble En cours · Aucun essai saisi",
+     "2 Réserves 2 ouvertes",
+     "3 Documents remis 1 sur 6 prêts · 5 manquent",
+     "4 Signature À émettre",
+     "Saisir les essais (fiche du chantier, onglet Jalon",
+     "Lever",
+     "Lever",
+     "Ajouter",
+     "Aucune autre réserve",
+     "Générer le pack de remise",
+     "Omar Chraibi le client Signer ici",
+     "Faire signer la réception",
+     "Aperçu du procès-verbal (PDF)"
+    ]
+   },
+   "demandes": {
+    "url": "http://127.0.0.1:5261/chantiers/demandes-achat",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nADMIN VENTES\nChantiers\nDemandes d'achat\nApprovisionnement\nImport & douane\nSuivi GPS\nParc installé\nAtelier\nParamétrage des kits\nProduction\nOutillage\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\n1\nFR\nClair\nSystème\nSombre\nR\nrev_adminventes\nChantiers\nParc posé\nPlus\nDemandes d'achat\nRéquisitions de matériel chantier soumises à approbation.\nNouvelle demande\nColonnes\n7/7\nRÉFÉRENCE\n\t\nOBJET\n\t\nCHANTIER\n\t\nSTATUT\n\t\nPRIORITÉ\n\t\nMONTANT ESTIMÉ\n\t\nBESOIN LE\nAucune demande d'achat\nCréez une réquisition avec « Nouvelle demande ».\nNouvelle demande\nAccès réservé aux rôles du module.\nAccès réservé aux rôles du module.",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "CHANTIERS",
+     "Chantiers",
+     "Demandes d'achat",
+     "Approvisionnement",
+     "Import & douane",
+     "Suivi GPS",
+     "Parc installé",
+     "Atelier",
+     "Paramétrage des kits",
+     "Production",
+     "Outillage",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "CHANTIERS",
+     "Ouvrir la recherche",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "1",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_adminventes",
+     "Chantiers",
+     "Parc posé",
+     "Plus",
+     "Nouvelle demande",
+     "Colonnes 7/7",
+     "RÉFÉRENCE",
+     "Options de la colonne Référence",
+     "OBJET",
+     "Options de la colonne Objet",
+     "CHANTIER",
+     "Options de la colonne Chantier",
+     "STATUT",
+     "Options de la colonne Statut",
+     "PRIORITÉ",
+     "Options de la colonne Priorité",
+     "MONTANT ESTIMÉ",
+     "Options de la colonne Montant estimé",
+     "BESOIN LE",
+     "Options de la colonne Besoin le",
+     "Nouvelle demande",
+     "Close toast"
+    ]
+   },
+   "api /api/django/installations/chantiers/69/argent/": {
+    "status": 200,
+    "montant_like": [
+     "\"vendu_ttc\":\"62000.00",
+     "\"encaisse_ttc\":\"18600.00",
+     "\"reste_ttc\":\"43400.00",
+     "\"montant_ttc\":\"37200.00"
+    ]
+   },
+   "api /api/django/installations/chantiers/69/": {
+    "status": 200,
+    "montant_like": [
+     "\"total\":4"
+    ]
+   },
+   "api /api/django/installations/chantiers/69/fil/": {
+    "status": 200,
+    "montant_like": []
+   }
+  },
+  "erreurs_script": [
+   "detail69: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Tout le détail/ }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" class=\"ch-fil__puce\">Tout le détail</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    - wait"
+  ]
+ },
+ "p2_commercial.json": {
+  "requetes_en_echec": [
+   {
+    "etape": "fiche69",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/69/"
+   },
+   {
+    "etape": "fiche69",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/69/"
+   },
+   {
+    "etape": "fiche81",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/81/"
+   },
+   {
+    "etape": "fiche81",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/81/"
+   },
+   {
+    "etape": "reception",
+    "status": 403,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/75/pack-remise/"
+   },
+   {
+    "etape": "reception",
+    "status": 403,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/75/argent/"
+   },
+   {
+    "etape": "reception",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/documents/chantiers/75/contrats/"
+   },
+   {
+    "etape": "reception",
+    "status": 403,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/75/reserves/"
+   },
+   {
+    "etape": "reception",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/75/"
+   },
+   {
+    "etape": "demandes",
+    "status": 403,
+    "method": "GET",
+    "url": "/api/django/installations/demandes-achat/?page=1&page_size=200"
+   },
+   {
+    "etape": "api",
+    "status": 403,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/69/argent/"
+   },
+   {
+    "etape": "api",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/69/"
+   },
+   {
+    "etape": "api",
+    "status": 403,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/69/fil/"
+   }
+  ],
+  "console": [
+   {
+    "etape": "fiche69",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "fiche69",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "fiche81",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "fiche81",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "reception",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   },
+   {
+    "etape": "reception",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   },
+   {
+    "etape": "reception",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "reception",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   },
+   {
+    "etape": "reception",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "demandes",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   },
+   {
+    "etape": "api",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   },
+   {
+    "etape": "api",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "api",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   }
+  ],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "liste",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_commercial_liste.png"
+   },
+   {
+    "etape": "fiche69",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_commercial_fiche69.png"
+   },
+   {
+    "etape": "fiche81",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_commercial_fiche81.png"
+   },
+   {
+    "etape": "aujourdhui",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_commercial_aujourdhui.png"
+   },
+   {
+    "etape": "materiel",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_commercial_materiel.png"
+   },
+   {
+    "etape": "planning",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_commercial_planning.png"
+   },
+   {
+    "etape": "reception",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_commercial_reception.png"
+   },
+   {
+    "etape": "demandes",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_commercial_demandes.png"
+   }
+  ],
+  "mesures": {
+   "liste": {
+    "url": "http://127.0.0.1:5261/chantiers",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Chantiers\n0\nVous voyez l'état du chantier. Le détail est suivi par le bureau.\nAucun chantier\nAucun chantier issu de vos devis pour l'instant.",
+    "boutons": []
+   },
+   "fiche69": {
+    "url": "http://127.0.0.1:5261/chantiers?id=69",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Retour aux chantiers\nChantier introuvable\nCe chantier n'est pas dans vos chantiers.",
+    "boutons": [
+     "Retour aux chantiers"
+    ]
+   },
+   "fiche81": {
+    "url": "http://127.0.0.1:5261/chantiers?id=81",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Retour aux chantiers\nChantier introuvable\nCe chantier n'est pas dans vos chantiers.",
+    "boutons": [
+     "Retour aux chantiers"
+    ]
+   },
+   "aujourdhui": {
+    "url": "http://127.0.0.1:5261/403",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "⌘K",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "Notifications : 0",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_commercial",
+     "Retour à l'accueil"
+    ]
+   },
+   "materiel": {
+    "url": "http://127.0.0.1:5261/403",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "⌘K",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "Notifications : 0",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_commercial",
+     "Retour à l'accueil"
+    ]
+   },
+   "planning": {
+    "url": "http://127.0.0.1:5261/403",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "⌘K",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "Notifications : 0",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_commercial",
+     "Retour à l'accueil"
+    ]
+   },
+   "reception": {
+    "url": "http://127.0.0.1:5261/chantiers/reception?id=75",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Ce chantier est introuvable ou vous n'y avez pas accès.\nVous voyez l'état du chantier. Le détail est suivi par le bureau.\nVous voyez l'état du chantier. Le détail est suivi par le bureau.\nVous voyez l'état du chantier. Le détail est suivi par le bureau.",
+    "boutons": [
+     "Close toast",
+     "Close toast"
+    ]
+   },
+   "demandes": {
+    "url": "http://127.0.0.1:5261/chantiers/demandes-achat",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nCOMMERCIAL\nChantiers\nDemandes d'achat\nParc installé\nAtelier\nProduction\nOutillage\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nChantiers\nParc posé\nPlus\nDemandes d'achat\nRéquisitions de matériel chantier soumises à approbation.\nNouvelle demande\nColonnes\n7/7\nRÉFÉRENCE\n\t\nOBJET\n\t\nCHANTIER\n\t\nSTATUT\n\t\nPRIORITÉ\n\t\nMONTANT ESTIMÉ\n\t\nBESOIN LE\nAucune demande d'achat\nCréez une réquisition avec « Nouvelle demande ».\nNouvelle demande\nAccès réservé aux rôles du module.\nAccès réservé aux rôles du module.",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "CHANTIERS",
+     "Chantiers",
+     "Demandes d'achat",
+     "Parc installé",
+     "Atelier",
+     "Production",
+     "Outillage",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "CHANTIERS",
+     "Ouvrir la recherche",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "Notifications : 0",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_commercial",
+     "Chantiers",
+     "Parc posé",
+     "Plus",
+     "Nouvelle demande",
+     "Colonnes 7/7",
+     "RÉFÉRENCE",
+     "Options de la colonne Référence",
+     "OBJET",
+     "Options de la colonne Objet",
+     "CHANTIER",
+     "Options de la colonne Chantier",
+     "STATUT",
+     "Options de la colonne Statut",
+     "PRIORITÉ",
+     "Options de la colonne Priorité",
+     "MONTANT ESTIMÉ",
+     "Options de la colonne Montant estimé",
+     "BESOIN LE",
+     "Options de la colonne Besoin le",
+     "Nouvelle demande",
+     "Close toast"
+    ]
+   },
+   "api /api/django/installations/chantiers/69/argent/": {
+    "status": 403,
+    "montant_like": []
+   },
+   "api /api/django/installations/chantiers/69/": {
+    "status": 404,
+    "montant_like": []
+   },
+   "api /api/django/installations/chantiers/69/fil/": {
+    "status": 403,
+    "montant_like": []
+   }
+  },
+  "erreurs_script": [
+   "documents69: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Documents/ }).first()\u001b[22m\n",
+   "detail69: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Tout le détail/ }).first()\u001b[22m\n"
+  ]
+ },
+ "p2_responsable.json": {
+  "requetes_en_echec": [],
+  "console": [],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "liste",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_responsable_liste.png"
+   },
+   {
+    "etape": "fiche69",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_responsable_fiche69.png"
+   },
+   {
+    "etape": "documents69",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_responsable_documents69.png"
+   },
+   {
+    "etape": "fiche81",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_responsable_fiche81.png"
+   },
+   {
+    "etape": "aujourdhui",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_responsable_aujourdhui.png"
+   },
+   {
+    "etape": "materiel",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_responsable_materiel.png"
+   },
+   {
+    "etape": "planning",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_responsable_planning.png"
+   },
+   {
+    "etape": "reception",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_responsable_reception.png"
+   },
+   {
+    "etape": "demandes",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_responsable_demandes.png"
+   }
+  ],
+  "mesures": {
+   "liste": {
+    "url": "http://127.0.0.1:5261/chantiers",
+    "montants": [
+     "2\n40 000 DH"
+    ],
+    "legende_glisser": true,
+    "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n13 chantiers en cours\nTous\n13\nEn retard\n2\nMatériel manquant\n1\nPrêts à poser\n2\nMes chantiers\nPar étape\nListe\nSigné\n3\nAcompte, puis commande\nBoulangerie Nour\nSalé\nIndustriel / Commercial · 16 kWc\nCHT-202612-0012\ntout va bien :\nSigné\nMatériel 5 / 5\nVilla El Amrani\nTémara\nRésidentiel · 4,6 kWc\nCHT-202612-0011\ntout va bien :\nSigné\nMatériel 4 / 4\nOmar Tazi\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 21 déc.\nMatériel 10 / 10\nMatériel commandé\n1\nEn attente de livraison\nFerme Aït Lahcen\nBerrechid\nAgricole (pompage) · 7 kWc\nCHT-202612-0014\nà surveiller :\nMatériel en route, livraison 24 déc.\nLivraison jeu. 24\nPlanifié\n3\nRiad Fassi\nFès\nRésidentiel · 6,6 kWc\nCHT-202612-0013\nà régler :\n2 articles manquent pour la pose du 23 déc.\nManque 2\nH\nVilla Idrissi\nMohammedia\nRésidentiel · 5,8 kWc\nCHT-202612-0004\nà régler :\nEn retard de 1 jour\nMatériel 6 / 6\nYoussef Bennani\nCasablanca\nRésidentiel · 6,96 kWc\nCHT-202612-0002\ntout va bien :\nPose prévue le 25 déc.\nMatériel 6 / 6\nH\nEn cours\n2\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nHôtel Al Kasbah\nMarrakech\nIndustriel / Commercial · 37 kWc\nCHT-202612-0005\nà régler :\nEn retard de 3 jours\nMatériel 6 / 6\nK\nInstallé\n2\nOmar Chraibi\nRabat\nRésidentiel · 8,1 kWc\nCHT-202612-0008\ntout va bien :\nInstallé\nMatériel posé\nY\nCoopérative Agdal\nMeknès\nAgricole (pompage) · 8 kWc\nCHT-202612-0007\ntout va bien :\nInstallé\nMatériel posé\nY\nRéceptionné\n2\n40 000 DH à encaisser\nÉcole Al Manar\nKénitra\nIndustriel / Commercial · 23 kWc\nCHT-202612-0010\ntout va bien :\nRéceptionné\nMatériel posé\nVilla Tazi\nRabat\nRésidentiel · 6 kWc\nCHT-202612-0009\ntout va bien :\nRéceptionné\nMatériel posé\nClôturé\n0\nGlisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.\nà régler\nà surveiller\ntout va bien",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Tous 13",
+     "En retard 2",
+     "Matériel manquant 1",
+     "Prêts à poser 2",
+     "Mes chantiers",
+     "Par étape",
+     "Liste",
+     "Boulangerie Nour Salé Industriel / Commercial · 16",
+     "Villa El Amrani Témara Résidentiel · 4,6 kWc CHT-2",
+     "Omar Tazi Casablanca CHT-202612-0001 tout va bien ",
+     "Ferme Aït Lahcen Berrechid Agricole (pompage) · 7 ",
+     "Riad Fassi Fès Résidentiel · 6,6 kWc CHT-202612-00",
+     "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT",
+     "Youssef Bennani Casablanca Résidentiel · 6,96 kWc ",
+     "Usine Atlas Plast Mohammedia Industriel / Commerci",
+     "Hôtel Al Kasbah Marrakech Industriel / Commercial ",
+     "Omar Chraibi Rabat Résidentiel · 8,1 kWc CHT-20261",
+     "Coopérative Agdal Meknès Agricole (pompage) · 8 kW",
+     "École Al Manar Kénitra Industriel / Commercial · 2",
+     "Villa Tazi Rabat Résidentiel · 6 kWc CHT-202612-00",
+     "Déplier la colonne Clôturé"
+    ]
+   },
+   "fiche69": {
+    "url": "http://127.0.0.1:5261/chantiers?id=69",
+    "montants": [
+     "2\n40 000 DH",
+     "18600.00 DH",
+     "18 600 DH",
+     "62 000 DH",
+     "43 400 DH"
+    ],
+    "legende_glisser": true,
+    "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n13 chantiers en cours\nTous\n13\nEn retard\n2\nMatériel manquant\n1\nPrêts à poser\n2\nMes chantiers\nPar étape\nListe\nSigné\n3\nAcompte, puis commande\nBoulangerie Nour\nSalé\nIndustriel / Commercial · 16 kWc\nCHT-202612-0012\ntout va bien :\nSigné\nMatériel 5 / 5\nVilla El Amrani\nTémara\nRésidentiel · 4,6 kWc\nCHT-202612-0011\ntout va bien :\nSigné\nMatériel 4 / 4\nOmar Tazi\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 21 déc.\nMatériel 10 / 10\nMatériel commandé\n1\nEn attente de livraison\nFerme Aït Lahcen\nBerrechid\nAgricole (pompage) · 7 kWc\nCHT-202612-0014\nà surveiller :\nMatériel en route, livraison 24 déc.\nLivraison jeu. 24\nPlanifié\n3\nRiad Fassi\nFès\nRésidentiel · 6,6 kWc\nCHT-202612-0013\nà régler :\n2 articles manquent pour la pose du 23 déc.\nManque 2\nH\nVilla Idrissi\nMohammedia\nRésidentiel · 5,8 kWc\nCHT-202612-0004\nà régler :\nEn retard de 1 jour\nMatériel 6 / 6\nYoussef Bennani\nCasablanca\nRésidentiel · 6,96 kWc\nCHT-202612-0002\ntout va bien :\nPose prévue le 25 déc.\nMatériel 6 / 6\nH\nEn cours\n2\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nHôtel Al Kasbah\nMarrakech\nIndustriel / Commercial · 37 kWc\nCHT-202612-0005\nà régler :\nEn retard de 3 jours\nMatériel 6 / 6\nK\nInstallé\n2\nOmar Chraibi\nRabat\nRésidentiel · 8,1 kWc\nCHT-202612-0008\ntout va bien :\nInstallé\nMatériel posé\nY\nCoopérative Agdal\nMeknès\nAgricole (pompage) · 8 kWc\nCHT-202612-0007\ntout va bien :\nInstallé\nMatériel posé\nY\nRéceptionné\n2\n40 000 DH à encaisser\nÉcole Al Manar\nKénitra\nIndustriel / Commercial · 23 kWc\nCHT-202612-0010\ntout va bien :\nRéceptionné\nMatériel posé\nVilla Tazi\nRabat\nRésidentiel · 6 kWc\nCHT-202612-0009\ntout va bien :\nRéceptionné\nMatériel posé\nClôturé\n0\nGlisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.\nà régler\nà surveiller\ntout va bien\nChantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROC",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Tous 13",
+     "En retard 2",
+     "Matériel manquant 1",
+     "Prêts à poser 2",
+     "Mes chantiers",
+     "Par étape",
+     "Liste",
+     "Boulangerie Nour Salé Industriel / Commercial · 16",
+     "Villa El Amrani Témara Résidentiel · 4,6 kWc CHT-2",
+     "Omar Tazi Casablanca CHT-202612-0001 tout va bien ",
+     "Ferme Aït Lahcen Berrechid Agricole (pompage) · 7 ",
+     "Riad Fassi Fès Résidentiel · 6,6 kWc CHT-202612-00",
+     "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT",
+     "Youssef Bennani Casablanca Résidentiel · 6,96 kWc ",
+     "Usine Atlas Plast Mohammedia Industriel / Commerci",
+     "Hôtel Al Kasbah Marrakech Industriel / Commercial ",
+     "Omar Chraibi Rabat Résidentiel · 8,1 kWc CHT-20261",
+     "Coopérative Agdal Meknès Agricole (pompage) · 8 kW",
+     "École Al Manar Kénitra Industriel / Commercial · 2",
+     "Villa Tazi Rabat Résidentiel · 6 kWc CHT-202612-00",
+     "Déplier la colonne Clôturé",
+     "Retour aux chantiers",
+     "Ce que voit le client",
+     "Autres actions : annuler ce chantier…, toutes les ",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Ouvrir le planning",
+     "Matériel 6 / 6",
+     "Photos 0",
+     "Documents 0",
+     "Plan de pose",
+     "Tout le détail",
+     "Noter",
+     "à facturer",
+     "Appeler",
+     "WhatsApp",
+     "Itinéraire",
+     "Ouvrir tout le détail"
+    ]
+   },
+   "documents69": {
+    "montants": [
+     "18600.00 DH",
+     "18 600 DH",
+     "62 000 DH",
+     "43 400 DH"
+    ],
+    "texte": "Chantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nPoser le 25 déc.\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n23:18\nRelecture lot 2 : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n22:23\nPortail : sonner deux fois, chien dans la cour.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-5KH soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation PAN-550M soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier créé\nChantier créé à l'acceptation du devis DEV-L5-01 par demo_admin · par demo_admin@taqinor.local\nLun. 7\nPaiement reçu : 18600.00 DH\nVirement · FAC-202612-0001\nPrêt à poser ?\n4 sur 4\nAcompte reçu\n18 600 DH\nMatériel complet\n6 / 6\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n25 déc. · demo_admin\nL'argent\nVendu\n62 000 DH\nEncaissé\n18 600 DH\nReste\n43 400 DH\nProchaine échéance : Livraison du matériel, à facturer.\nYoussef Bennani\n14 rue des Orangers, Californie, Casablanca\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nReplier le détail\nAperçu\nJalons & gates\nMatériel & BC\nPhotos\nInterventions\nDocuments & historique\nContrats\nDocuments après-vente\nPV de réception\nBon de livraison\nSigner la réception\nD",
+    "boutons": [
+     "Ce que voit le client",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Ouvrir le planning",
+     "Matériel\n6 / 6",
+     "Photos\n0",
+     "Documents\n0",
+     "Plan de pose",
+     "Tout le détail",
+     "Noter",
+     "à facturer",
+     "Appeler",
+     "WhatsApp",
+     "Itinéraire",
+     "Replier le détail",
+     "Aperçu",
+     "Jalons & gates",
+     "Matériel & BC",
+     "Photos",
+     "Interventions",
+     "Documents & historique",
+     "Contrats",
+     "PV de réception",
+     "Bon de livraison",
+     "Signer la réception",
+     "Dossier de remise",
+     "Fiche de remise / garantie",
+     "Attestation d’installation",
+     "Attestation de fin de travaux",
+     "Archive documentaire",
+     "Noter",
+     "Annuler le chantier",
+     "Fermer",
+     "Mettre à jour"
+    ]
+   },
+   "fiche81": {
+    "url": "http://127.0.0.1:5261/chantiers?id=81",
+    "montants": [
+     "2\n40 000 DH",
+     "54 000 DH",
+     "0 DH"
+    ],
+    "legende_glisser": true,
+    "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n13 chantiers en cours\nTous\n13\nEn retard\n2\nMatériel manquant\n1\nPrêts à poser\n2\nMes chantiers\nPar étape\nListe\nSigné\n3\nAcompte, puis commande\nBoulangerie Nour\nSalé\nIndustriel / Commercial · 16 kWc\nCHT-202612-0012\ntout va bien :\nSigné\nMatériel 5 / 5\nVilla El Amrani\nTémara\nRésidentiel · 4,6 kWc\nCHT-202612-0011\ntout va bien :\nSigné\nMatériel 4 / 4\nOmar Tazi\nCasablanca\nCHT-202612-0001\ntout va bien :\nPose prévue le 21 déc.\nMatériel 10 / 10\nMatériel commandé\n1\nEn attente de livraison\nFerme Aït Lahcen\nBerrechid\nAgricole (pompage) · 7 kWc\nCHT-202612-0014\nà surveiller :\nMatériel en route, livraison 24 déc.\nLivraison jeu. 24\nPlanifié\n3\nRiad Fassi\nFès\nRésidentiel · 6,6 kWc\nCHT-202612-0013\nà régler :\n2 articles manquent pour la pose du 23 déc.\nManque 2\nH\nVilla Idrissi\nMohammedia\nRésidentiel · 5,8 kWc\nCHT-202612-0004\nà régler :\nEn retard de 1 jour\nMatériel 6 / 6\nYoussef Bennani\nCasablanca\nRésidentiel · 6,96 kWc\nCHT-202612-0002\ntout va bien :\nPose prévue le 25 déc.\nMatériel 6 / 6\nH\nEn cours\n2\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nHôtel Al Kasbah\nMarrakech\nIndustriel / Commercial · 37 kWc\nCHT-202612-0005\nà régler :\nEn retard de 3 jours\nMatériel 6 / 6\nK\nInstallé\n2\nOmar Chraibi\nRabat\nRésidentiel · 8,1 kWc\nCHT-202612-0008\ntout va bien :\nInstallé\nMatériel posé\nY\nCoopérative Agdal\nMeknès\nAgricole (pompage) · 8 kWc\nCHT-202612-0007\ntout va bien :\nInstallé\nMatériel posé\nY\nRéceptionné\n2\n40 000 DH à encaisser\nÉcole Al Manar\nKénitra\nIndustriel / Commercial · 23 kWc\nCHT-202612-0010\ntout va bien :\nRéceptionné\nMatériel posé\nVilla Tazi\nRabat\nRésidentiel · 6 kWc\nCHT-202612-0009\ntout va bien :\nRéceptionné\nMatériel posé\nClôturé\n0\nGlisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.\nà régler\nà surveiller\ntout va bien\nChantier — CHT-202612-0013\nRiad Fassi — Fès\nCHT-202612-0013 · Résidentiel · 12 panneaux · 6,6 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le mercredi 23 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 23 déc.\nInstallé\n— étape à venir\nprévu 24 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Tous 13",
+     "En retard 2",
+     "Matériel manquant 1",
+     "Prêts à poser 2",
+     "Mes chantiers",
+     "Par étape",
+     "Liste",
+     "Boulangerie Nour Salé Industriel / Commercial · 16",
+     "Villa El Amrani Témara Résidentiel · 4,6 kWc CHT-2",
+     "Omar Tazi Casablanca CHT-202612-0001 tout va bien ",
+     "Ferme Aït Lahcen Berrechid Agricole (pompage) · 7 ",
+     "Riad Fassi Fès Résidentiel · 6,6 kWc CHT-202612-00",
+     "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT",
+     "Youssef Bennani Casablanca Résidentiel · 6,96 kWc ",
+     "Usine Atlas Plast Mohammedia Industriel / Commerci",
+     "Hôtel Al Kasbah Marrakech Industriel / Commercial ",
+     "Omar Chraibi Rabat Résidentiel · 8,1 kWc CHT-20261",
+     "Coopérative Agdal Meknès Agricole (pompage) · 8 kW",
+     "École Al Manar Kénitra Industriel / Commercial · 2",
+     "Villa Tazi Rabat Résidentiel · 6 kWc CHT-202612-00",
+     "Déplier la colonne Clôturé",
+     "Retour aux chantiers",
+     "Ce que voit le client",
+     "Autres actions : annuler ce chantier…, toutes les ",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Ouvrir la vente",
+     "Matériel 4 / 6",
+     "Photos 0",
+     "Documents 0",
+     "Plan de pose",
+     "Tout le détail",
+     "Noter",
+     "à facturer",
+     "Appeler",
+     "WhatsApp",
+     "Itinéraire",
+     "Ouvrir tout le détail"
+    ]
+   },
+   "aujourdhui": {
+    "url": "http://127.0.0.1:5261/chantiers/aujourdhui",
+    "montants": [
+     "40 000\nDH"
+    ],
+    "legende_glisser": false,
+    "texte": "Chantiers\nLundi 21 décembre\nChantier, équipe, ville ou référence\nCtrl K\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\n1\nchantier avec un manque\nParc posé\nPlus\nChantiers\nChantiers en cours\n13\ndont 11 à l'heure et 2 en retard\n3\nSigné\n1\nMatériel commandé\n3\nPlanifié\n2\nEn cours\n2\nInstallé\n2\nRéceptionné\n0\nClôturé\nÉquipes sorties\n0\néquipe sur 3\nPrêts à poser\n2\nchantiers\nYoussef Bennani : matériel complet, acompte reçu, date fixée\nÀ encaisser\n40 000\nDH\n2 étapes atteintes, pas encore facturées\nÀ régler maintenant\n5, du plus urgent au moins urgent\nHôtel Al Kasbah — Marrakech\nEn retard de 3 jours.\nReplanifier et prévenir\nVilla Idrissi — Mohammedia\nEn retard de 1 jour.\nReplanifier et prévenir\nRiad Fassi — Fès\n2 articles manquent, et l'Équipe Hamza est déjà prise mercredi.\nCoopérative Agdal — Meknès\nInstallé depuis 4 jours, réception pas encore faite.\nFixer la réception\nOmar Chraibi — Rabat\nInstallé depuis 9 jours, réception pas encore faite.\nFixer la réception\nUne ligne disparaît dès qu'elle est réglée. Rien d'autre ne demande votre attention.\nSur le terrain aujourd'hui\nH\nÉquipe Hamza · 3 poseurs\nUsine Atlas Plast — Mohammedia · Pose, jour 3 sur 4\nPas encore parti\nCheck-list 6 / 11\nPhotos 0\nNuméros de série 97 / 222\nK\nÉquipe Karim\nPas de chantier aujourd'hui\nVoir le planning\nY\nÉquipe Youssef\nPas de chantier aujourd'hui\nVoir le planning\nLes 7 prochains jours\nMer. 23\nUsine Atlas Plast, Pose (à déplacer) · Omar Chraibi, Contrôle · Riad Fassi, Pose (à déplacer)\nJeu. 24\nHôtel Al Kasbah, Pose · Riad Fassi, Raccordement\nVen. 25\nYoussef Bennani, Pose · Hôtel Al Kasbah, Pose · Ferme Aït Lahcen, Pose\nSam. 26\nYoussef Bennani, Pose\nOuvrir le planning",
+    "boutons": [
+     "Toutes les applications",
+     "Chantier, équipe, ville ou référence Ctrl K",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel 1 chantier avec un manque",
+     "Parc posé",
+     "Plus",
+     "Hôtel Al Kasbah — Marrakech",
+     "Replanifier et prévenir",
+     "Villa Idrissi — Mohammedia",
+     "Replanifier et prévenir",
+     "Riad Fassi — Fès",
+     "Coopérative Agdal — Meknès",
+     "Fixer la réception",
+     "Omar Chraibi — Rabat",
+     "Fixer la réception",
+     "Usine Atlas Plast — Mohammedia · Pose, jour 3 sur ",
+     "Voir le planning",
+     "Voir le planning",
+     "Ouvrir le planning"
+    ]
+   },
+   "materiel": {
+    "url": "http://127.0.0.1:5261/chantiers/materiel",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Matériel\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\n1\nchantier avec un manque\nParc posé\nPlus\nMatériel\nPoses des 7 prochains jours\n2\njours de pose, 0 prêt et 2 avec un manque\nMer. 23\n!\nmanque\nVen. 25\n!\nmanque\nComplets\n5\nchantiers\nOmar Tazi, Villa Idrissi, Youssef Bennani, Villa El Amrani, Boulangerie Nour\nEn attente de livraison\n1\nchantier\nFerme Aït Lahcen, arrive le 24\nManques à commander\n2\narticles\n2 Riad Fassi\nPar chantier, dans l'ordre des poses\n7 à venir, 2 sur le chantier\nLun.\n21\nOmar Tazi — Casablanca\néquipe à choisir\nComplet, attend l'acompte\n10 / 10\narticles\nComplet\nLun.\n21\nVilla Idrissi — Mohammedia\néquipe à choisir\nComplet, prêt à poser\n6 / 6\narticles\nComplet\nOuvrir la fiche\nMer.\n23\nRiad Fassi — Fès\nÉquipe Hamza\nManque : 1 unité de coffret AC 25 A, 20 m de câble solaire 6 mm²\n4 / 6\narticles\nÀ commander\nVen.\n25\nYoussef Bennani — Casablanca\nÉquipe Hamza\nComplet, rangé pour Équipe Hamza\n6 / 6\narticles\nComplet\nOuvrir la fiche\nVen.\n25\nFerme Aït Lahcen — Berrechid\néquipe à choisir\nPompe immergée solaire 10 CV et Variateur de pompe solaire attendus le 24 déc.\n3 / 5\narticles\nEn route\nDonner des nouvelles\ndate\nà fixer\nVilla El Amrani — Témara\néquipe à choisir\nComplet, attend l'acompte\n4 / 4\narticles\nComplet\ndate\nà fixer\nBoulangerie Nour — Salé\néquipe à choisir\nComplet, attend l'acompte\n5 / 5\narticles\nComplet\nDéjà sur le chantier\njour\nà dater\nHôtel Al Kasbah — Marrakech\nÉquipe Karim\n0 / 67\nposés · 0 %\njour\n3 / 4\nUsine Atlas Plast — Mohammedia\nÉquipe Hamza\n97 / 222\nposés · 44 %\nLa liste de chaque chantier vient du devis signé. Rien n'est à ressaisir.\nÀ commander maintenant\nTous les manques réunis, tous chantiers confondus\nCoffret AC 25 A × 1 unité\nRiad Fassi · Dépôt Électrique Atlas\nen stock : 0\nCâble solaire 6 mm² × 20 m\nRiad Fassi · Câblerie du Nord\nen stock : 0\nCommander est réservé aux personnes qui ont le droit d’acheter.\nÀ charger demain matin\nmer. 23\nAucun chargement prévu.",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel 1 chantier avec un manque",
+     "Parc posé",
+     "Plus",
+     "Omar Tazi — Casablanca",
+     "Villa Idrissi — Mohammedia",
+     "Ouvrir la fiche",
+     "Riad Fassi — Fès",
+     "Youssef Bennani — Casablanca",
+     "Ouvrir la fiche",
+     "Ferme Aït Lahcen — Berrechid",
+     "Donner des nouvelles",
+     "Villa El Amrani — Témara",
+     "Boulangerie Nour — Salé",
+     "Hôtel Al Kasbah — Marrakech",
+     "Usine Atlas Plast — Mohammedia"
+    ]
+   },
+   "planning": {
+    "url": "http://127.0.0.1:5261/planification",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Planning\nLundi 21 décembre\nAutres vues\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanning\nSemaine du 21 décembre\nlun. 21 au sam. 26 · 6 équipes\nÉquipes\nLun.\n21\nMar.\n22\nMer.\n23\nJeu.\n24\nVen.\n25\nSam.\n26\nH\nÉquipe Hamza\n3 poseurs\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 2 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 3 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 4 sur 4\nRiad Fassi\nFès\n· Pose\n· 6,6 kWc\nDeux chantiers le même jour\nRiad Fassi\nFès\n· Raccordement\n· 6,6 kWc\nYoussef Bennani\nCasablanca\n· Pose\n· 6,96 kWc\nJour 1 sur 2\nYoussef Bennani\nCasablanca\n· Pose\n· 6,96 kWc\nJour 2 sur 2\nK\nÉquipe Karim\n3 poseurs\nAucun chantier\nAucun chantier\nAucun chantier\nHôtel Al Kasbah\nMarrakech\n· Pose\n· 37 kWc\nJour 3 sur 4\nHôtel Al Kasbah\nMarrakech\n· Pose\n· 37 kWc\nJour 4 sur 4\nAucun chantier\nY\nÉquipe Youssef\n2 poseurs\nCoopérative Agdal\nMeknès\n· Mise en service\n· 8 kWc\nAucun chantier\nOmar Chraibi\nRabat\n· Contrôle\n· 8,1 kWc\nAucun chantier\nAucun chantier\nAucun chantier\nH\nHamza Chef\nOmar Tazi\nCasablanca\n· Pose\nJour 1 sur 2\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nS\nSolo Poseur\nÉcole Al Manar\nKénitra\n· Contrôle\n· 23 kWc\nAucun chantier\nAucun chantier\nAucun chantier\nFerme Aït Lahcen\nBerrechid\n· Pose\n· 7 kWc\nJour 1 sur 2\nAucun chantier\nS\nSans équipe\nVilla Idrissi\nMohammedia\n· Pose\n· 5,8 kWc\nPlanifier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nPlein : planifié\nBordure orange et ⚠ : deux chantiers le même jour\nUN CONFLIT MERCREDI 23\nÉquipe Hamza : deux chantiers le même jour\nDécaler Riad Fassi au jeudi 24 décembre avec Youssef Technicien : premier créneau libre trouvé.\nRégler le conflit de mercredi\nÀ placer sans date de pose\nVilla El Amrani — Témara\n4,6 kWc\nAttend l'acompte\nSe place dès que l'acompte est en règle.\nBoulangerie Nour — Salé\n16 kWc\nAttend l'acompte\nSe place dès que l'acompte est en règle.\nCharge de la semaine\nÉquipe Hamza\n6\njours · 7 interventions\nMercredi 23 en double\nÉquipe Karim\n2\njours · 2 interventions\nÉquipe Youssef\n2\njours · 2 interventions\nHamza Chef\n1\njour · 1 intervention\nSolo Poseur\n2\njours · 2 interventions\nSans équipe\n1\njour · 1 intervention",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Semaine précédente",
+     "Semaine suivante",
+     "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour",
+     "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour",
+     "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour",
+     "Riad Fassi Fès · Pose · 6,6 kWc",
+     "Riad Fassi Fès · Raccordement · 6,6 kWc",
+     "Youssef Bennani Casablanca · Pose · 6,96 kWc Jour ",
+     "Youssef Bennani Casablanca · Pose · 6,96 kWc Jour ",
+     "Hôtel Al Kasbah Marrakech · Pose · 37 kWc Jour 3 s",
+     "Hôtel Al Kasbah Marrakech · Pose · 37 kWc Jour 4 s",
+     "Coopérative Agdal Meknès · Mise en service · 8 kWc",
+     "Omar Chraibi Rabat · Contrôle · 8,1 kWc",
+     "Omar Tazi Casablanca · Pose Jour 1 sur 2",
+     "École Al Manar Kénitra · Contrôle · 23 kWc",
+     "Ferme Aït Lahcen Berrechid · Pose · 7 kWc Jour 1 s",
+     "Villa Idrissi Mohammedia · Pose · 5,8 kWc",
+     "Planifier",
+     "Régler le conflit de mercredi",
+     "Villa El Amrani — Témara",
+     "Boulangerie Nour — Salé"
+    ]
+   },
+   "reception": {
+    "url": "http://127.0.0.1:5261/chantiers/reception?id=75",
+    "montants": [
+     "24 300 DH"
+    ],
+    "legende_glisser": false,
+    "texte": "Réception avec le client\nRéception — Omar Chraibi — Rabat\nRésidentiel · 14 panneaux · 8,1 kWc · 1 onduleur\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\n2 ouvertes\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n2 réserves ouvertes sur 3 notées.\nGoulotte du garage à refixer\nResponsable : Équipe Karim\nOuverte · à lever avant le 25 déc.\nLever\nÉtiquetage du tableau AC à compléter\nResponsable : Équipe Hamza\nOuverte · à lever avant le 27 déc.\nLever\nRelecture L2 : réserve de test (à retirer)\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\nDossier as-built / schéma unifilaire\nManquant\nFiches techniques des équipements\nManquant · facultatif\nGaranties matériel & production\nGarantie non renseignée : Panneau mono 550W, Onduleur hybride 5kW\nManquant\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\nAccès monitoring / application\nManquant · facultatif\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\nGénérer le pack de remise\nSignature de la réception\nOmar Chraibi\nle client\nSigner ici\nFaire signer la réception\nDeux temps : le procès-verbal de réception est préparé, puis le client le signe ici.\nAperçu du procès-verbal (PDF)\nReste à régler sur la vente : 24 300 DH · à facturer : Solde.",
+    "boutons": [
+     "Retour aux chantiers",
+     "1 Vérifier ensemble En cours · Aucun essai saisi",
+     "2 Réserves 2 ouvertes",
+     "3 Documents remis 1 sur 6 prêts · 5 manquent",
+     "4 Signature À émettre",
+     "Saisir les essais (fiche du chantier, onglet Jalon",
+     "Lever",
+     "Lever",
+     "Ajouter",
+     "Aucune autre réserve",
+     "Générer le pack de remise",
+     "Omar Chraibi le client Signer ici",
+     "Faire signer la réception",
+     "Aperçu du procès-verbal (PDF)"
+    ]
+   },
+   "demandes": {
+    "url": "http://127.0.0.1:5261/chantiers/demandes-achat",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nRESPONSABLE\nMa journée\nChantiers\nDemandes d'achat\nApprovisionnement\nImport & douane\nInterventions\nPlanification\nSuivi GPS\nParc installé\nAtelier\nParamétrage des kits\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\n1\nFR\nClair\nSystème\nSombre\nR\nrev_responsable\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nDemandes d'achat\nRéquisitions de matériel chantier soumises à approbation.\nNouvelle demande\nColonnes\n7/7\nExporter\nRÉFÉRENCE\n\t\nOBJET\n\t\nCHANTIER\n\t\nSTATUT\n\t\nPRIORITÉ\n\t\nMONTANT ESTIMÉ\n\t\nBESOIN LE\nAucune demande d'achat\nCréez une réquisition avec « Nouvelle demande ».\nNouvelle demande",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "CHANTIERS",
+     "Ma journée",
+     "Chantiers",
+     "Demandes d'achat",
+     "Approvisionnement",
+     "Import & douane",
+     "Interventions",
+     "Planification",
+     "Suivi GPS",
+     "Parc installé",
+     "Atelier",
+     "Paramétrage des kits",
+     "Production",
+     "Outillage",
+     "Aujourd'hui",
+     "Matériel",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "CHANTIERS",
+     "Ouvrir la recherche",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "1",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_responsable",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Nouvelle demande",
+     "Colonnes 7/7",
+     "Exporter",
+     "RÉFÉRENCE",
+     "Options de la colonne Référence",
+     "OBJET",
+     "Options de la colonne Objet",
+     "CHANTIER",
+     "Options de la colonne Chantier",
+     "STATUT",
+     "Options de la colonne Statut",
+     "PRIORITÉ",
+     "Options de la colonne Priorité",
+     "MONTANT ESTIMÉ",
+     "Options de la colonne Montant estimé",
+     "BESOIN LE",
+     "Options de la colonne Besoin le",
+     "Nouvelle demande"
+    ]
+   },
+   "api /api/django/installations/chantiers/69/argent/": {
+    "status": 200,
+    "montant_like": [
+     "\"vendu_ttc\":\"62000.00",
+     "\"encaisse_ttc\":\"18600.00",
+     "\"reste_ttc\":\"43400.00",
+     "\"montant_ttc\":\"37200.00"
+    ]
+   },
+   "api /api/django/installations/chantiers/69/": {
+    "status": 200,
+    "montant_like": [
+     "\"total\":4"
+    ]
+   },
+   "api /api/django/installations/chantiers/69/fil/": {
+    "status": 200,
+    "montant_like": []
+   }
+  },
+  "erreurs_script": [
+   "detail69: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Tout le détail/ }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" class=\"ch-fil__puce\">Tout le détail</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    - wait"
+  ]
+ },
+ "p2_technicien.json": {
+  "requetes_en_echec": [
+   {
+    "etape": "reception",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/75/"
+   },
+   {
+    "etape": "reception",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/documents/chantiers/75/contrats/"
+   },
+   {
+    "etape": "reception",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/75/pack-remise/"
+   },
+   {
+    "etape": "reception",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/75/reserves/"
+   },
+   {
+    "etape": "api",
+    "status": 403,
+    "method": "GET",
+    "url": "/api/django/installations/chantiers/69/argent/"
+   }
+  ],
+  "console": [
+   {
+    "etape": "reception",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "reception",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "reception",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "reception",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   },
+   {
+    "etape": "api",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   }
+  ],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "liste",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_liste.png"
+   },
+   {
+    "etape": "fiche69",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_fiche69.png"
+   },
+   {
+    "etape": "documents69",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_documents69.png"
+   },
+   {
+    "etape": "fiche81",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_fiche81.png"
+   },
+   {
+    "etape": "aujourdhui",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_aujourdhui.png"
+   },
+   {
+    "etape": "materiel",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_materiel.png"
+   },
+   {
+    "etape": "planning",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_planning.png"
+   },
+   {
+    "etape": "reception",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_reception.png"
+   },
+   {
+    "etape": "demandes",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_demandes.png"
+   },
+   {
+    "etape": "ged",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2_technicien_ged.png"
+   }
+  ],
+  "mesures": {
+   "liste": {
+    "url": "http://127.0.0.1:5261/chantiers",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n1 chantier en cours\nTous\n1\nEn retard\n0\nMatériel manquant\n0\nPrêts à poser\n0\nMes chantiers\nPar étape\nListe\nSigné\n0\nAcompte, puis commande\nMatériel commandé\n0\nEn attente de livraison\nPlanifié\n0\nEn cours\n1\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nInstallé\n0\nRéceptionné\n0\nClôturé\n0\nà régler\nà surveiller\ntout va bien",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Tous 1",
+     "En retard 0",
+     "Matériel manquant 0",
+     "Prêts à poser 0",
+     "Mes chantiers",
+     "Par étape",
+     "Liste",
+     "Usine Atlas Plast Mohammedia Industriel / Commerci",
+     "Déplier la colonne Clôturé"
+    ]
+   },
+   "fiche69": {
+    "url": "http://127.0.0.1:5261/chantiers?id=69",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n1 chantier en cours\nTous\n1\nEn retard\n0\nMatériel manquant\n0\nPrêts à poser\n0\nMes chantiers\nPar étape\nListe\nSigné\n0\nAcompte, puis commande\nMatériel commandé\n0\nEn attente de livraison\nPlanifié\n0\nEn cours\n1\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nInstallé\n0\nRéceptionné\n0\nClôturé\n0\nà régler\nà surveiller\ntout va bien\nChantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nPoser le 25 déc.\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n23:18\nRelecture lot 2 : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n22:23\nPortail : sonner deux fois, chien dans la cour.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-5KH soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation PAN-550M soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier créé\nChantier créé à l'acceptation du devis DEV-L5-01 par demo_admin · par demo_admin@taqinor.local\nPrêt à poser ?\n4 sur 4\nAcompte reçu\nMatériel complet\n6 / 6\nDossier réseau (loi 82-21)",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Tous 1",
+     "En retard 0",
+     "Matériel manquant 0",
+     "Prêts à poser 0",
+     "Mes chantiers",
+     "Par étape",
+     "Liste",
+     "Usine Atlas Plast Mohammedia Industriel / Commerci",
+     "Déplier la colonne Clôturé",
+     "Retour aux chantiers",
+     "Ce que voit le client",
+     "Autres actions : toutes les commandes du chantier",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Ouvrir le planning",
+     "Matériel 6 / 6",
+     "Photos 0",
+     "Documents 0",
+     "Plan de pose",
+     "Tout le détail",
+     "Noter",
+     "Appeler",
+     "WhatsApp",
+     "Itinéraire",
+     "Ouvrir tout le détail"
+    ]
+   },
+   "documents69": {
+    "montants": [],
+    "texte": "Chantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nPoser le 25 déc.\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n23:18\nRelecture lot 2 : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n22:23\nPortail : sonner deux fois, chien dans la cour.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-5KH soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation PAN-550M soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier créé\nChantier créé à l'acceptation du devis DEV-L5-01 par demo_admin · par demo_admin@taqinor.local\nPrêt à poser ?\n4 sur 4\nAcompte reçu\nMatériel complet\n6 / 6\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n25 déc. · demo_admin\nYoussef Bennani\n14 rue des Orangers, Californie, Casablanca\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nReplier le détail\nAperçu\nJalons & gates\nMatériel\nPhotos\nInterventions\nDocuments & historique\nContrats\nDocuments après-vente\nPV de réception\nBon de livraison\nDossier de remise\nFiche de remise / garantie\nDisponible une fois le chantier installé et la checklist quasi-complète.\nAttestation d’installation\nAttestation de fin de travaux\nArchive documentaire\nHistorique\n📝 Note",
+    "boutons": [
+     "Ce que voit le client",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Ouvrir le planning",
+     "Matériel\n6 / 6",
+     "Photos\n0",
+     "Documents\n0",
+     "Plan de pose",
+     "Tout le détail",
+     "Noter",
+     "Appeler",
+     "WhatsApp",
+     "Itinéraire",
+     "Replier le détail",
+     "Aperçu",
+     "Jalons & gates",
+     "Matériel",
+     "Photos",
+     "Interventions",
+     "Documents & historique",
+     "Contrats",
+     "PV de réception",
+     "Bon de livraison",
+     "Dossier de remise",
+     "Fiche de remise / garantie",
+     "Attestation d’installation",
+     "Attestation de fin de travaux",
+     "Archive documentaire",
+     "Fermer"
+    ]
+   },
+   "fiche81": {
+    "url": "http://127.0.0.1:5261/chantiers?id=81",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n1 chantier en cours\nTous\n1\nEn retard\n0\nMatériel manquant\n0\nPrêts à poser\n0\nMes chantiers\nPar étape\nListe\nSigné\n0\nAcompte, puis commande\nMatériel commandé\n0\nEn attente de livraison\nPlanifié\n0\nEn cours\n1\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nInstallé\n0\nRéceptionné\n0\nClôturé\n0\nà régler\nà surveiller\ntout va bien\nChantier — CHT-202612-0013\nRiad Fassi — Fès\nCHT-202612-0013 · Résidentiel · 12 panneaux · 6,6 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le mercredi 23 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 23 déc.\nInstallé\n— étape à venir\nprévu 24 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nDemander l'acompte\nÀ faire depuis la vente, par un profil qui voit les montants.\nLe fil du chantier\nMatériel\n4 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:26\nPluie annoncée mardi : prévoir une bâche pour les panneaux.\npar demo_admin@taqinor.local\nLun. 21\n22:26\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:26\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:26\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:26\nChantier créé\nChantier créé à l'acceptation du devis DEV-L5-02 par demo_admin · par demo_admin@taqinor.local\nPrêt à poser ?\n2 sur 4\nAcompte reçu\nen attente\nMatériel complet\n4 / 6\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n23 déc. · demo_admin\nRiad Fassi\nRiad Fassi, Médina de Fès, Fès\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nOuvrir tout le détail",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Tous 1",
+     "En retard 0",
+     "Matériel manquant 0",
+     "Prêts à poser 0",
+     "Mes chantiers",
+     "Par étape",
+     "Liste",
+     "Usine Atlas Plast Mohammedia Industriel / Commerci",
+     "Déplier la colonne Clôturé",
+     "Retour aux chantiers",
+     "Ce que voit le client",
+     "Autres actions : toutes les commandes du chantier",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Matériel 4 / 6",
+     "Photos 0",
+     "Documents 0",
+     "Plan de pose",
+     "Tout le détail",
+     "Noter",
+     "Appeler",
+     "WhatsApp",
+     "Itinéraire",
+     "Ouvrir tout le détail"
+    ]
+   },
+   "aujourdhui": {
+    "url": "http://127.0.0.1:5261/chantiers/aujourdhui",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Chantiers\nLundi 21 décembre\nChantier, équipe, ville ou référence\nCtrl K\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\nChantiers en cours\n1\ndont 1 à l'heure et 0 en retard\n0\nSigné\n0\nMatériel commandé\n0\nPlanifié\n1\nEn cours\n0\nInstallé\n0\nRéceptionné\n0\nClôturé\nÉquipes sorties\n0\néquipe sur 1\nPrêts à poser\n0\nchantier\nÀ régler maintenant\nRien à régler pour l'instant.\nUne ligne disparaît dès qu'elle est réglée. Rien d'autre ne demande votre attention.\nSur le terrain aujourd'hui\nH\nÉquipe Hamza · 3 poseurs\nUsine Atlas Plast — Mohammedia · Pose, jour 3 sur 4\nPas encore parti\nCheck-list 6 / 11\nPhotos 0\nNuméros de série 97 / 222\nLes 7 prochains jours\nMer. 23\nUsine Atlas Plast, Pose\nOuvrir le planning",
+    "boutons": [
+     "Toutes les applications",
+     "Chantier, équipe, ville ou référence Ctrl K",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Usine Atlas Plast — Mohammedia · Pose, jour 3 sur ",
+     "Ouvrir le planning"
+    ]
+   },
+   "materiel": {
+    "url": "http://127.0.0.1:5261/chantiers/materiel",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Matériel\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nMatériel\nVous voyez le chargement du lendemain ; le reste du matériel est réservé aux personnes qui gèrent l’approvisionnement.\nÀ charger demain matin\nmer. 23\nAucun chargement prévu.",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus"
+    ]
+   },
+   "planning": {
+    "url": "http://127.0.0.1:5261/planification",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Planning\nLundi 21 décembre\nAutres vues\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanning\nSemaine du 21 décembre\nlun. 21 au sam. 26 · 3 équipes\nÉquipes\nLun.\n21\nMar.\n22\nMer.\n23\nJeu.\n24\nVen.\n25\nSam.\n26\nH\nÉquipe Hamza\n3 poseurs\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 2 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 3 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 4 sur 4\nAucun chantier\nAucun chantier\nAucun chantier\nK\nÉquipe Karim\n3 poseurs\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nY\nÉquipe Youssef\n2 poseurs\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nPlein : planifié\nBordure orange et ⚠ : deux chantiers le même jour\nÀ placer sans date de pose\nAucun chantier sans date.\nCharge de la semaine\nÉquipe Hamza\n3\njours · 3 interventions\nÉquipe Karim\n0\njour · 0 intervention\nÉquipe Youssef\n0\njour · 0 intervention",
+    "boutons": [
+     "Toutes les applications",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Semaine précédente",
+     "Semaine suivante",
+     "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour",
+     "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour",
+     "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour"
+    ]
+   },
+   "reception": {
+    "url": "http://127.0.0.1:5261/chantiers/reception?id=75",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Ce chantier est introuvable ou vous n'y avez pas accès.",
+    "boutons": []
+   },
+   "demandes": {
+    "url": "http://127.0.0.1:5261/chantiers/demandes-achat",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\nFR\nClair\nSystème\nSombre\nR\nrev_technicien\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nDemandes d'achat\nRéquisitions de matériel chantier soumises à approbation.\nNouvelle demande\nColonnes\n7/7\nRÉFÉRENCE\n\t\nOBJET\n\t\nCHANTIER\n\t\nSTATUT\n\t\nPRIORITÉ\n\t\nMONTANT ESTIMÉ\n\t\nBESOIN LE\nAucune demande d'achat\nCréez une réquisition avec « Nouvelle demande ».\nNouvelle demande",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "CHANTIERS",
+     "Ma journée",
+     "Chantiers",
+     "Demandes d'achat",
+     "Interventions",
+     "Planification",
+     "Parc installé",
+     "Atelier",
+     "Production",
+     "Outillage",
+     "Aujourd'hui",
+     "Matériel",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "CHANTIERS",
+     "Ouvrir la recherche",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "Notifications : 0",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_technicien",
+     "Aujourd'hui",
+     "Chantiers",
+     "Planning",
+     "Matériel",
+     "Parc posé",
+     "Plus",
+     "Nouvelle demande",
+     "Colonnes 7/7",
+     "RÉFÉRENCE",
+     "Options de la colonne Référence",
+     "OBJET",
+     "Options de la colonne Objet",
+     "CHANTIER",
+     "Options de la colonne Chantier",
+     "STATUT",
+     "Options de la colonne Statut",
+     "PRIORITÉ",
+     "Options de la colonne Priorité",
+     "MONTANT ESTIMÉ",
+     "Options de la colonne Montant estimé",
+     "BESOIN LE",
+     "Options de la colonne Besoin le",
+     "Nouvelle demande"
+    ]
+   },
+   "ged": {
+    "url": "http://127.0.0.1:5261/ged",
+    "montants": [],
+    "legende_glisser": false,
+    "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nDOCUMENTS\nTECHNICIEN\nDocuments (GED)\nToutes les apps\nDéconnexion\nDOCUMENTS\nDocuments (GED)\nFR\nClair\nSystème\nSombre\nR\nrev_technicien\nDocuments (GED)\nArborescence documentaire — créez une armoire et un dossier, puis téléversez vos documents.\nNouvelle armoire\nActualiser\nRECHERCHE PLEIN-TEXTE\nTAG\nTous les tags\nTous les tags\nSémantique\nRechercher\nAssistant documentaire\n0 DOSSIER\nDossier\nAucun dossier dans cette armoire.\nCréer un dossier\nAucun dossier sélectionné\nSélectionnez un dossier dans l'arborescence pour afficher ses documents.",
+    "boutons": [
+     "Aller au contenu",
+     "Réduire le menu",
+     "DOCUMENTS",
+     "Documents (GED)",
+     "Toutes les apps",
+     "Déconnexion",
+     "Accueil — ERP",
+     "DOCUMENTS",
+     "Ouvrir la recherche",
+     "Toutes les apps",
+     "Ouvrir le Copilote",
+     "Notifications : 0",
+     "FR",
+     "Clair",
+     "Système",
+     "Sombre",
+     "R rev_technicien",
+     "Nouvelle armoire",
+     "Actualiser",
+     "Tous les tags",
+     "Rechercher",
+     "Assistant documentaire",
+     "Dossier",
+     "Créer un dossier"
+    ]
+   },
+   "api /api/django/installations/chantiers/69/argent/": {
+    "status": 403,
+    "montant_like": []
+   },
+   "api /api/django/installations/chantiers/69/": {
+    "status": 200,
+    "montant_like": [
+     "\"total\":4"
+    ]
+   },
+   "api /api/django/installations/chantiers/69/fil/": {
+    "status": 200,
+    "montant_like": []
+   }
+  },
+  "erreurs_script": [
+   "detail69: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Tout le détail/ }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" class=\"ch-fil__puce\">Tout le détail</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    - wait"
+  ]
+ },
+ "p2t_contrats.json": {
+  "requetes_en_echec": [],
+  "console": [],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "contrats69",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2t_contrats69.png"
+   },
+   {
+    "etape": "contrats73",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p2t_contrats73.png"
+   }
+  ],
+  "mesures": {
+   "contrats69": {
+    "livraison": 2,
+    "montants": [],
+    "texte": "Youssef Bennani\nDocuments :\nFrançais\nالعربية\nLe contrat est suivi par le bureau.\n1\nÉtape 1 sur 4\nContrat d'installation\nCTR-202612-0002\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil.\n2\nÉtape 2 sur 4\nLivraison du matériel\nLIV-202612-0002\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nTélécharger\nLivraison du matériel\nLIV-202612-0002\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nTélécharger\n3\nÉtape 3 sur 4\nRéception des travaux\nREC-202612-0002\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nTélécharger\n4\nÉtape 4 sur 4\nQuitus et certificat de garantie\nCLO-202612-0002\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil."
+   },
+   "contrats73": {
+    "livraison": 2,
+    "montants": [],
+    "texte": "Usine Atlas Plast\nDocuments :\nFrançais\nالعربية\nLe contrat est suivi par le bureau.\n1\nÉtape 1 sur 4\nContrat d'installation\nCTR-202612-0006\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil.\n2\nÉtape 2 sur 4\nLivraison du matériel\nLIV-202612-0006\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nÉmettre\nTélécharger\nLivraison du matériel\nLIV-202612-0006\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nTélécharger\n3\nÉtape 3 sur 4\nRéception des travaux\nREC-202612-0006\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nÉmettre\nTélécharger\n4\nÉtape 4 sur 4\nQuitus et certificat de garantie\nCLO-202612-0006\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil."
+   }
+  }
+ }
+}

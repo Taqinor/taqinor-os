@@ -10,14 +10,16 @@ from collections import defaultdict
 from django.db.models import Exists, OuterRef, Q
 
 from . import selectors
-from .models import Equipe, Installation, Intervention
+from .models import Equipe, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe
 from .permissions import peut_modifier_la_fiche
+from .selectors_lot import (
+    jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
+)
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
-_MANQUES = ('acompte', 'materiel', 'dossier_82_21')
 
 
 def _client(inst):
@@ -29,13 +31,39 @@ def _kwc(inst):
     return float(inst.puissance_installee_kwc) if inst.puissance_installee_kwc is not None else None
 
 
-def _statuts_avant_pose():
-    """Valeurs STOCKÉES (anciens statuts rabattus compris) dont la colonne
-    canonique précède « En cours »."""
-    ordre = list(Installation.STATUT_ORDER)
-    avant = set(ordre[:ordre.index(Installation.Statut.EN_COURS)])
-    valeurs = [s.value for s in ordre] + list(Installation.LEGACY_STATUT_MAP)
-    return [v for v in valeurs if Installation.canonical_statut(v) in avant]
+def _pose_datee():
+    """Sous-requête : le chantier a une intervention de pose non annulée datée."""
+    return Intervention.objects.filter(
+        installation=OuterRef('pk'), company_id=OuterRef('company_id'),
+        type_intervention=Intervention.Type.POSE, annulee=False, date_prevue__isnull=False)
+
+
+def _dates_sans_intervention(installations, debut, fin):
+    """Lot 2, cohérence 3 — chantiers avant « En cours », non annulés, dont la
+    date de pose (règle ``date_de_pose``) est la seule ``date_pose_prevue``
+    tombant dans la semaine : ni dans la grille (faite d'interventions) ni dans
+    « À placer » (ils ont une date), ils disparaissaient (Villa Idrissi). UNE
+    requête ; ``{jour: [chantier]}``."""
+    par_jour = defaultdict(list)
+    for inst in (installations.prefetch_related(None)
+                 .filter(annule=False, statut__in=statuts_avant_pose(),
+                         date_pose_prevue__range=(debut, fin))
+                 .exclude(Exists(_pose_datee()))
+                 .select_related('client').order_by('date_pose_prevue', 'pk')):
+        par_jour[inst.date_pose_prevue].append(inst)
+    return par_jour
+
+
+def _carte_sans_intervention(inst, peut_modifier):
+    """Carte d'une pose datée sans intervention : ``intervention_id`` et
+    « jour N sur M » ``null`` (rien à compter), jamais en conflit (pas d'équipe)."""
+    return {'intervention_id': None, 'installation_id': inst.id,
+            'reference': inst.reference, 'client': _client(inst),
+            'ville': inst.site_ville, 'type': Intervention.Type.POSE.value,
+            'type_libelle': Intervention.Type.POSE.label,
+            'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
+            'jour_rang': None, 'jour_total': None, 'conflit': False,
+            'peut_modifier': peut_modifier}
 
 
 def _a_placer(installations, user, peut=True):
@@ -45,22 +73,17 @@ def _a_placer(installations, user, peut=True):
 
     CRITIQUE I5 — filtre du statut EN BASE, préchargements du viewset
     retirés, tranche à ``MAX_A_PLACER`` AVANT le calcul par ligne."""
-    datee = Intervention.objects.filter(
-        installation=OuterRef('pk'), company_id=OuterRef('company_id'),
-        type_intervention=Intervention.Type.POSE, annulee=False, date_prevue__isnull=False)
     lignes = (installations.prefetch_related(None)
               .filter(annule=False, date_pose_prevue__isnull=True,
-                      statut__in=_statuts_avant_pose())
-              .exclude(Exists(datee))
-              .select_related('client', 'devis')
+                      statut__in=statuts_avant_pose())
+              .exclude(Exists(_pose_datee()))
+              .select_related('client', 'devis', 'technicien_responsable')
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])
     lignes = list(lignes)
     preparations = preparations_chantiers(lignes, user)
     res = []
     for inst in lignes:
-        points = {p['cle']: p['ok'] for p in
-                  preparations[inst.pk]['pret_a_poser']['points']}
-        manques = [c for c in _MANQUES if not points[c]]
+        manques = manques_avant_pose(preparations[inst.pk])
         res.append({'installation_id': inst.id, 'reference': inst.reference,
                     'client': _client(inst), 'ville': inst.site_ville,
                     'puissance_kwc': _kwc(inst), 'prete': not manques,
@@ -84,15 +107,35 @@ def _remede(company, conflit_ivs, jour):
             'technicien_nom': props[0]['nom'], 'date': props[0]['date']}
 
 
-def _carte(iv, rang, total, en_conflit, peut_modifier):
+def _cle_ligne(iv):
+    """Ligne du planning : l'équipe ; à défaut le technicien (``'t<id>'``) ;
+    sinon ``None`` (« Sans équipe »)."""
+    if iv.equipe_ref_id or not iv.technicien_id:
+        return iv.equipe_ref_id
+    return f't{iv.technicien_id}'
+
+
+def _noms_techniciens(company, par_equipe):
+    """``{'t<id>': nom}`` des techniciens seuls (une requête) : prénom et nom,
+    à défaut l'adresse courriel, jamais l'identifiant de connexion."""
+    from django.contrib.auth import get_user_model
+    from .fil_chantier import nom_personne
+    ids = [int(k[1:]) for k in par_equipe if isinstance(k, str)]
+    noms = {f't{u.id}': nom_personne(u) or 'Technicien (nom à renseigner)'
+            for u in get_user_model().objects.filter(company=company, id__in=ids)}
+    return {k: noms.get(k, 'Technicien (nom à renseigner)')
+            for k in par_equipe if isinstance(k, str)}
+
+
+def _carte(iv, jours_pose, en_conflit, peut_modifier):
     inst = iv.installation
+    jour = jour_sur_total(iv, jours_pose) or {}
     return {'intervention_id': iv.id, 'installation_id': inst.id,
             'reference': inst.reference, 'client': _client(inst),
             'ville': inst.site_ville, 'type': iv.type_intervention,
             'type_libelle': iv.get_type_intervention_display(),
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
-            'jour_rang': rang.get(iv.id),
-            'jour_total': total[(iv.installation_id, iv.type_intervention)],
+            'jour_rang': jour.get('n'), 'jour_total': jour.get('total'),
             'conflit': iv.id in en_conflit,
             'peut_modifier': peut_modifier}
 
@@ -107,26 +150,19 @@ def planning_semaine(company, installations, user, debut):
                .filter(installation__in=installations.values('pk'))
                .select_related('installation', 'installation__client')
                .order_by('date_prevue', 'id'))
-    # Rang « jour N sur M » : interventions de même type du chantier, par date.
-    rang, total = {}, defaultdict(int)
-    suivis = {iv.installation_id for iv in ivs}
-    for i_id, t, pk in (Intervention.objects
-                        .filter(company=company, annulee=False, installation_id__in=suivis,
-                                date_prevue__isnull=False)
-                        .order_by('date_prevue', 'id')
-                        .values_list('installation_id', 'type_intervention', 'id')):
-        total[(i_id, t)] += 1
-        rang[pk] = total[(i_id, t)]
+    # « Jour N sur M » : la règle unique (critique C4), poses seules.
+    jours_pose = jours_de_pose_par_chantier(
+        company, {iv.installation_id for iv in ivs if iv.type_intervention == 'pose'})
     # Cartes par équipe (None = sans équipe canonique) et par jour.
     par_equipe = defaultdict(lambda: defaultdict(list))
     for iv in ivs:
-        par_equipe[iv.equipe_ref_id][iv.date_prevue].append(iv)
+        par_equipe[_cle_ligne(iv)][iv.date_prevue].append(iv)
     conflits, en_conflit = [], set()
     equipes = list(Equipe.objects.filter(company=company).filter(
-        Q(actif=True) | Q(id__in=[k for k in par_equipe if k])).prefetch_related('membres'))
+        Q(actif=True) | Q(id__in=[k for k in par_equipe if isinstance(k, int)])).prefetch_related('membres'))
     noms = {e.id: e.nom for e in equipes}
     for eid, par_jour in par_equipe.items():
-        if eid is None:   # CRITIQUE I7 — « Sans équipe » n'est pas une équipe
+        if not isinstance(eid, int):   # I7 — ni « Sans équipe » ni un technicien seul
             continue
         for jour, cartes in sorted(par_jour.items()):
             if len({iv.installation_id for iv in cartes}) >= 2:
@@ -138,19 +174,30 @@ def planning_semaine(company, installations, user, debut):
                     'remede': _remede(company, cartes, jour)})
 
     lignes = [(e.id, e.nom, len(e.membres.all())) for e in sorted(set(equipes), key=lambda e: e.nom)]
-    if None in par_equipe:
+    # ACHT1430 — une pose d'un technicien sans équipe : une ligne à SON nom.
+    noms_tech = _noms_techniciens(company, par_equipe)
+    lignes += [(k, noms_tech[k], None)
+               for k in sorted(noms_tech, key=lambda k: (noms_tech[k], k))]
+    sans_iv = _dates_sans_intervention(installations, debut, fin)
+    if None in par_equipe or sans_iv:
         lignes.append((None, 'Sans équipe', None))
     rows, charge = [], []
     for eid, nom, nb in lignes:
         par_jour = par_equipe.get(eid, {})
-        rows.append({'equipe_id': eid, 'nom': nom,
+        datees = sans_iv if eid is None else {}   # « Sans équipe » seule
+        tech = int(eid[1:]) if isinstance(eid, str) else None
+        eid = None if tech is not None else eid
+        rows.append({'equipe_id': eid, 'technicien_id': tech, 'nom': nom,
                      'initiale': initiale_equipe(nom), 'nb_membres': nb,
                      'jours': [{'date': j.isoformat(),
-                                'cartes': [_carte(iv, rang, total, en_conflit, peut) for iv in par_jour.get(j, [])]}
+                                'cartes': [_carte(iv, jours_pose, en_conflit, peut)
+                                           for iv in par_jour.get(j, [])]
+                                + [_carte_sans_intervention(i, peut) for i in datees.get(j, [])]}
                                for j in jours]})
-        charge.append({'equipe_id': eid, 'nom': nom,
-                       'nb_cartes': sum(len(v) for v in par_jour.values()),
-                       'jours_occupes': len(par_jour),
+        charge.append({'equipe_id': eid, 'technicien_id': tech, 'nom': nom,
+                       'nb_cartes': (sum(len(v) for v in par_jour.values())
+                                     + sum(len(v) for v in datees.values())),
+                       'jours_occupes': len(set(par_jour) | set(datees)),
                        'jours_en_double': [j.isoformat() for j, v in sorted(par_jour.items())
                                            if eid is not None
                                            and len({iv.installation_id for iv in v}) >= 2]})

@@ -48,12 +48,12 @@ import stockApi from '../../api/stockApi'
 import DemandesAchatList from './DemandesAchatList.jsx'
 import { erreurLigne } from './demandeAchatLigne'
 
-function makeWrapper({ role = 'responsable', permissions = [], roleNom = 'Directeur', initialEntries = ['/chantiers/demandes-achat'] } = {}) {
+function makeWrapper({ role = 'responsable', permissions = [], roleNom = 'Directeur', initialEntries = ['/chantiers/demandes-achat'], portee } = {}) {
   const store = configureStore({
     reducer: { auth: authReducer },
     preloadedState: {
       auth: {
-        user: { id: 1 }, role, role_nom: roleNom, permissions,
+        user: portee ? { id: 1, portee } : { id: 1 }, role, role_nom: roleNom, permissions,
         isAuthenticated: true, loading: false,
       },
     },
@@ -429,5 +429,56 @@ describe('DemandesAchatList — AERR85 refus serveur sous le champ', () => {
     expect(champ.parentElement).toContainElement(message)
     expect(champ).toHaveAttribute('aria-invalid', 'true')
     expect(champ).toHaveValue(2)
+  })
+})
+
+describe('DemandesAchatList — ACHT1421 (prix d\'achat réservé)', () => {
+  it('sans prix_achat_voir : le champ « Prix estimé » n\'est pas affiché', async () => {
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ role: 'normal', roleNom: 'Technicien', permissions: ['achats_commander'] }) })
+    await screen.findAllByText('DA-202607-0007')
+    fireEvent.click(screen.getByRole('button', { name: /Nouvelle demande/i }))
+    await screen.findByLabelText('Objet')
+    expect(screen.queryByLabelText('Prix estimé')).toBeNull()
+  })
+
+  it('avec prix_achat_voir : le champ « Prix estimé » est affiché', async () => {
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ permissions: ['prix_achat_voir'] }) })
+    await screen.findAllByText('DA-202607-0007')
+    fireEvent.click(screen.getByRole('button', { name: /Nouvelle demande/i }))
+    await screen.findByLabelText('Objet')
+    expect(screen.getByLabelText('Prix estimé')).toBeInTheDocument()
+  })
+})
+
+describe('DemandesAchatList — rejeu lot 2 R4 (un 403 n’est pas une liste vide)', () => {
+  it('un 403 de la liste dit le refus, sans « Nouvelle demande » ni liste vide', async () => {
+    installationsApi.getDemandesAchat.mockRejectedValue({ response: { status: 403, data: { detail: 'Accès réservé aux rôles du module.' } } })
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ role: 'normal', permissions: ['ventes_voir'] }) })
+    expect(await screen.findByText('Accès refusé')).toBeInTheDocument()
+    expect(screen.getByText(/ce profil n'a pas accès à cette page/)).toBeInTheDocument()
+    expect(screen.queryByText("Aucune demande d'achat")).toBeNull()
+    expect(screen.queryByRole('button', { name: /Nouvelle demande/ })).toBeNull()
+  })
+
+  it('rejeu 2 R4 : un profil servi sans code du module ne lance aucun appel et dit le refus', async () => {
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ role: 'normal', roleNom: 'Commercial', permissions: ['ventes_voir'], portee: 'interne' }) })
+    expect(await screen.findByText('Accès refusé')).toBeInTheDocument()
+    expect(installationsApi.getDemandesAchat).not.toHaveBeenCalled()
+    expect(stockApi.getFavorisCatalogueAchat).not.toHaveBeenCalled()
+  })
+
+  it('rejeu 2 R4 : sans prix_achat_voir, pas de colonne « Montant estimé » (technicien)', async () => {
+    render(<DemandesAchatList />, { wrapper: makeWrapper({ role: 'normal', roleNom: 'Technicien', permissions: ['installation_voir'], portee: 'interne' }) })
+    await screen.findAllByText('DA-202607-0007')
+    expect(screen.queryByText(/Montant estimé/i)).toBeNull()
+  })
+
+  it("l'entrée de menu suit le droit de la route : cachée au Commercial, montrée au Technicien", async () => {
+    const { default: config } = await import('../../features/installations/module.config.jsx')
+    const { estAutoriseEntree } = await import('../../router/moduleGating')
+    const entree = config.nav.items.find((i) => i.to === '/chantiers/demandes-achat')
+    expect(estAutoriseEntree(entree, 'normal', ['ventes_voir', 'devis_voir'])).toBe(false)
+    expect(estAutoriseEntree(entree, 'normal', ['installation_voir'])).toBe(true)
+    expect(estAutoriseEntree(entree, 'responsable', [])).toBe(true)
   })
 })

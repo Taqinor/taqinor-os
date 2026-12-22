@@ -1,0 +1,22 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "fiche79",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p9b_directeur_menu79.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "btn_sans_texte": [
+   "Déplier la colonne Clôturé @1354,205",
+   "Autres actions : annuler ce chantier…, toutes les commandes du chantier @1370,22"
+  ],
+  "menu": [
+   "Chantier — CHT-202612-0012\nBoulangerie Nour — Salé\nCHT-202612-0012 · Industriel / Commercial · 28 panneaux · 16 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAnnuler ce chantier…\nToutes les commandes du chantier\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nSigné\nétape 1 sur 7\nSigné\n— étape en cours\nVous êtes ici\nMatériel commandé\n— étape à venir\nPlanifié\n— étape à venir\nEn cours\n— étape à venir\nInstallé\n— étape à venir\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nDemander l'acompte\n\nOuvrir la vente\nLe fil du chantier\nMatériel\n5 / 5\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:23\nChantier créé\nChantier créé à l'acceptation du devis DEV-L5-11 par demo_admin · par un membre de l'équipe\nPrêt à poser ?\n2 sur 4\nAcompte reçu\nen attente\nMatériel complet\n5 / 5\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\nen attente\nL'argent\nVendu\n125 000 DH\nEncaissé\n0 DH\nReste\n125 000 DH\n\nProchaine échéance : Acompte, à facturer.\n\nCoût prévu 75 640 DH · dépensé à ce jour à renseigner (vous seul le voyez)\n\nBoulangerie Nour\n\nHay Karima, Salé\n\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nOuvrir tout le détail"
+  ]
+ }
+}

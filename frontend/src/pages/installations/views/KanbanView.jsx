@@ -5,7 +5,7 @@
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
 import { useMemo, useState } from 'react'
-import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft, Columns3, List, SquareKanban } from 'lucide-react'
+import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft, List } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
   INSTALLATION_STATUSES,
@@ -299,10 +299,16 @@ const FILTRES = [
   { cle: 'materiel_manquant', libelle: 'Matériel manquant', forme: 'a_regler', garde: (it) => (it.materiel_resume?.manques ?? 0) > 0 },
   { cle: 'prets_a_poser', libelle: 'Prêts à poser', forme: 'tout_va_bien', garde: (it, prets) => prets.has(it.id) },
 ]
-const VUES = [
-  { value: 'etape', label: 'Par étape', Icone: Columns3 }, { value: 'liste', label: 'Liste', Icone: List },
-  { value: 'kanban', label: 'Kanban', Icone: SquareKanban }, { value: 'calendrier', label: 'Calendrier', Icone: CalendarDays },
-]
+// ACHT1400 — pictogramme « Par étape » de la maquette (trois colonnes de hauteurs inégales, celui du rail).
+const IconeEtape = (props) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <rect x="3.5" y="4.5" width="5" height="15" rx="1.5" /><rect x="10" y="4.5" width="5" height="10" rx="1.5" /><rect x="16.5" y="4.5" width="4" height="7" rx="1.5" />
+  </svg>
+)
+// ACHT1400 — la maquette propose « Par étape / Liste / Carte ». « Carte » n'est pas
+// construite : aucune coordonnée servie par chantier (contrat chantiers_liste_carte).
+// Kanban et Calendrier restent servis depuis la Liste (son sélecteur), rien n'est retiré.
+const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: List }]
 const nombreFr = (n) => formatNumber(n, { maxDecimals: 2 })
 const jourCourt = (iso) => {
   const [y, m, d] = String(iso).split('-').map(Number)
@@ -368,8 +374,11 @@ function CarteGlissable({ inst, onOpen }) {
   )
 }
 
-function ColonneEtape({ cle, ligne, replie, onBasculer, vide, children }) {
-  const { setNodeRef, isOver } = useDroppable({ id: cle })
+function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, children }) {
+  const { setNodeRef, isOver, active } = useDroppable({ id: cle })
+  // Rejeu 3 F — même règle que le dépôt (refusDuGlisser) : une colonne à plus
+  // d'un pas de la carte saisie ne prend jamais l'allure d'une cible acceptée.
+  const refusee = !!active && refusDuGlisser(active.data?.current?.inst, cle) != null
   const libelle = statusLabel(cle)
   const n = Number.isInteger(ligne?.nombre) ? ligne.nombre : null
   const ttc = ligne?.a_encaisser_ttc
@@ -377,7 +386,9 @@ function ColonneEtape({ cle, ligne, replie, onBasculer, vide, children }) {
     ? <><strong>{nombreFr(ttc)}</strong> DH à encaisser</> : SOUS_TITRES[cle]
   const Chevron = replie ? ChevronRight : ChevronLeft
   return (
-    <section ref={setNodeRef} className={`cte-col${replie ? ' cte-col--repliee' : ''}${isOver ? ' cte-col--survol' : ''}`}
+    <section ref={setNodeRef} id={`cte-col-${cle}`}
+      className={`cte-col${replie ? ' cte-col--repliee' : ''}${sansCarte ? ' cte-col--sans-carte' : ''}${isOver && !refusee ? ' cte-col--survol' : ''}`}
+      data-depot={refusee ? 'refuse' : undefined}
       aria-label={`${libelle}${n == null ? '' : `, ${n} chantier${n > 1 ? 's' : ''}`}${replie ? ', colonne repliée' : ''}`}>
       <div className="cte-col-tete">
         <div className="cte-col-titre"><h2>{libelle}</h2>{n != null && <span className="cte-compte">{n}</span>}</div>
@@ -392,7 +403,20 @@ function ColonneEtape({ cle, ligne, replie, onBasculer, vide, children }) {
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onVue, onListeStatut }) {
+// ACHT1400 (N1) — un filtre, une recherche ou « Mes chantiers » actif : le titre et
+// les en-têtes de colonne comptent les cartes AFFICHÉES (la synthèse servie porte
+// sur tous les chantiers) ; le montant « à encaisser » servi, qui ne suit pas le
+// filtre, cède la place au sous-titre de l'étape.
+const comptesAffiches = (colonnes) => Object.fromEntries(
+  Object.entries(colonnes).map(([cle, liste]) => [cle, { cle, nombre: liste.length, a_encaisser_ttc: null }]))
+const pluriel = (n) => `${n} chantier${n > 1 ? 's' : ''}`
+
+// lot 2 — « Aller à l'étape » : sur téléphone le tableau (sept colonnes) défile
+// de côté ; ce raccourci nomme les colonnes qui ONT des cartes et y mène. Rien
+// n'est masqué : les colonnes vides restent, plus étroites (63-tous-les-chantiers.css).
+const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoView?.({ inline: 'start', block: 'nearest' })
+
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
   const [filtre, setFiltre] = useState('tous')
@@ -407,15 +431,23 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
     return par
   }, [items, synthese, filtre])
   const enCours = synthese?.en_cours
+  const actif = filtre !== 'tous' || restreint
+  const comptes = actif ? comptesAffiches(colonnes) : null
+  const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
+  let titre = 'Tous les chantiers'
+  if (Number.isInteger(enCours)) titre = actif ? `${pluriel(affiches)} affiché${affiches > 1 ? 's' : ''} sur ${enCours} en cours` : `${pluriel(enCours)} en cours`
+  const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
+  // lot 2 (G1) — « Tous » retire TOUT : le filtre de la vue et, via la page,
+  // « Mes chantiers » et la recherche. Il n'est pressé que si rien ne restreint.
+  const choisir = (cle) => { setFiltre(cle); if (cle === 'tous') onTous?.() }
+  const presse = (cle) => filtre === cle && (cle !== 'tous' || !restreint)
   return (
     <div className="cte-ecran">
       <div className="cte-rangee">
-        <h1 className="cte-titre">
-          {Number.isInteger(enCours) ? `${enCours} chantier${enCours > 1 ? 's' : ''} en cours` : 'Tous les chantiers'}
-        </h1>
+        <h1 className="cte-titre">{titre}</h1>
         <div role="group" aria-label="Filtrer les chantiers" className="cte-filtres">
           {FILTRES.map(({ cle, libelle, forme }) => (
-            <button key={cle} type="button" className="cte-pilule" aria-pressed={filtre === cle} onClick={() => setFiltre(cle)}>
+            <button key={cle} type="button" className="cte-pilule" aria-pressed={presse(cle)} onClick={() => choisir(cle)}>
               <Forme niveau={forme} taille={11} />{libelle}
               {Number.isInteger(synthese?.filtres?.[cle]) && (
                 <span className={`cte-pilule-n cte-pilule-n--${forme ?? 'tous'}`}>{synthese.filtres[cle]}</span>
@@ -438,11 +470,26 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
         )}
       </div>
       <BandeauRefus msg={refusMsg} />
+      {actif && affiches === 0 && (
+        <p className="cte-vide cte-vide--filtre" role="status">
+          Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
+        </p>
+      )}
+      {remplies.length > 0 && remplies.length < INSTALLATION_STATUSES.length && (
+        <nav className="cte-saut" aria-label="Aller à une étape">
+          <span>Chantiers dans :</span>
+          {remplies.map((cle) => (
+            <button key={cle} type="button" className="cte-lien" onClick={() => allerA(cle)}>
+              {`${statusLabel(cle)} · ${colonnes[cle].length}`}
+            </button>
+          ))}
+        </nav>
+      )}
       <DndContext {...dndProps}>
         <div className="cte-board">
           {INSTALLATION_STATUSES.map((cle) => (
-            <ColonneEtape key={cle} cle={cle} ligne={synthese?.par_etape?.find((l) => l.cle === cle)}
-              replie={cle === 'cloture' && !clotureOuverte}
+            <ColonneEtape key={cle} cle={cle} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
+              replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}
               onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
               vide={cle === 'cloture' && colonnes[cle].length === 0 ? (
                 // Fin de lot L5 — Clôturé déplié sans carte chargée : jamais muet.
@@ -464,9 +511,11 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
         </DragOverlay>
       </DndContext>
       <div className="cte-legende">
-        <span className="cte-legende-texte">
-          Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
-        </span>
+        {(items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
+          <span className="cte-legende-texte">
+            Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
+          </span>
+        )}
         {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
       </div>
     </div>

@@ -351,6 +351,24 @@ class RenduHtmlTests(unittest.TestCase):
         self.assertNotIn(libelle('le_client'),
                          quitus.split('class="signatures"')[1])
 
+    def test_livre_le_signe_a_distance_porte_la_date_de_signature(self):
+        """ACHT1448 — sans date de livraison saisie, « Livré le » reprend le
+        jour de la signature du client ; non signé, il reste à porter."""
+        from apps.documents.contrats.rendu.composants import date_longue
+        from apps.documents.contrats.rendu.libelles import libelle
+        contenu = exemple('pv_livraison')
+        contenu['livraison']['date'] = None
+        contenu['signatures']['client'] = None
+        self.assertIn(libelle('date_a_porter'), html_de(contenu))
+        contenu['signatures']['client'] = {
+            'image': SIG, 'nom': 'Youssef EL EXEMPLE',
+            'signe_le': '2026-12-04', 'preuve': ' · signé à distance'}
+        html = html_de(contenu)
+        carte = html.split(libelle('livre_le'), 1)[1].split(
+            libelle('etape_suivante'), 1)[0]
+        self.assertIn(date_longue('2026-12-04'), carte)
+        self.assertNotIn(libelle('date_a_porter'), carte)
+
 
 @tag('pdf')
 class RenduPdfTests(unittest.TestCase):

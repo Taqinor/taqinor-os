@@ -1,0 +1,77 @@
+Rejeu direct lot 2 — constats au fil de l'eau (pile chl5, sha 09294b97f, horloge figée 21/12/2026 10:30 Africa/Casablanca)
+Captures : C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/
+
+R1 (S2) Fiche Villa Bennani (id 69), rev_directeur 1440x900, /chantiers?id=69.
+  Carte « Prêt à poser ? 4 sur 4 », ligne « Date et équipe » : « 25 déc. · demo_admin » — identifiant de connexion,
+  alors que l'entête de la même fiche dit « pose le vendredi 25 décembre, Équipe Hamza » et la page client « L'équipe de Hamza ».
+  Attendu (ACHT1430) : le nom de l'équipe / de la personne, jamais l'identifiant de connexion. Capture p1_fiche.png.
+
+R2 (S2) Fiche Villa Idrissi (id 71), rev_directeur 1440x900, /chantiers?id=71 (capture p1b_fiche_71.png).
+  « Prêt à poser ? 4 sur 4 », coche verte « Date et équipe : 21 déc. · demo_admin », alors que le chantier n'a ni équipe
+  ni intervention de pose (API /chantiers/71/ : equipe_pose = {equipe_nom: null, date_debut: 2026-12-21}) ; l'entête ne nomme
+  aucune équipe. Le chantier est compté dans le filtre « Prêts à poser » de la liste (2 = Villa Idrissi + Villa Bennani,
+  capture p1_filtre_Pr_ts_poser.png) tout en étant « En retard de 1 jour ». Attendu : « Date et équipe » non cochée tant
+  qu'aucune équipe n'est affectée ; un identifiant de connexion n'est pas une équipe.
+
+NOTE instrument : le serveur calcule avec sa vraie date (22/12/2026) alors que le navigateur est figé au 21/12 :
+  « En retard de 1 jour » (Idrissi, pose le 21) et « En retard de 3 jours » (Kasbah, semis = 2 j) viennent de ce décalage,
+  pas d'un défaut. Les verdicts de retard ci-dessous en tiennent compte.
+
+R3 (S3) Planning, rev_responsable 1440x900, /planification (capture p2_responsable_planning.png).
+  La case du conflit Équipe Hamza / mercredi 23 (Usine Atlas Plast + Riad Fassi) s'ouvre en hauteur et déborde sur la
+  ligne Équipe Karim ; « Aucun chantier » de la ligne du dessous est imprimé par-dessus « Fès · Pose » de la carte Riad Fassi.
+  Attendu : la ligne de l'équipe grandit, rien ne se chevauche.
+
+R4 (S2) Demandes d'achat, rev_commercial et rev_adminventes 1440x900 : l'entrée « Demandes d'achat » est dans leur menu
+  latéral ; la page /chantiers/demandes-achat affiche « Aucune demande d'achat — Créez une réquisition avec « Nouvelle
+  demande » » avec deux boutons « Nouvelle demande », alors que l'appel GET /api/django/installations/demandes-achat/ répond 403
+  (console : Failed to load resource 403) et qu'un toast dit « Accès réservé aux rôles du module. » (capture
+  p2_commercial_demandes.png ; même texte et même 403 pour rev_adminventes, p2_adminventes.json).
+  Attendu : pas d'entrée de menu vers un écran refusé, ou un écran qui dit le refus au lieu d'une liste vide qui invite à créer.
+  Rejoué (2e session rev_responsable) : même chevauchement, captures p3_planning_full.png et p3_planning_sans_equipe.png.
+
+R5 (S2) Omar Tazi (id 68, Signé, acompte non reçu) dit trois choses différentes selon l'écran (rev_responsable) :
+  - Planning (p3_planning_full.png) : ligne « Hamza Chef », lundi 21 « Omar Tazi · Pose · Jour 1 sur 2 » ; mardi 22 « Aucun
+    chantier » : le jour 2 sur 2 n'est nulle part dans la semaine ;
+  - Tous les chantiers (p3_liste390, texte p3_phone.json) : colonne Signé, « tout va bien : Pose prévue le 21 déc. »,
+    alors que Villa Idrissi, pose le même 21 déc., est « à régler : En retard de 1 jour » ;
+  - Matériel (p2_responsable_materiel.png) : « Omar Tazi — équipe à choisir — Complet, attend l'acompte », alors que le
+    Planning lui donne une équipe (Hamza Chef) et un jour de pose.
+  API /chantiers/68/ : statut signe ; /chantiers/68/argent/ : encaissé 0.00. Attendu : une pose planifiée sans acompte est
+  signalée (ou n'est pas au planning), l'équipe et le verdict de retard sont les mêmes d'un écran à l'autre.
+
+R6 (S3) Fiche Hôtel Al Kasbah (id 72), rev_responsable 1440x900 (capture p3_fiche72.png) : trois dates de pose sur un écran.
+  Entête « En cours · étape 4 sur 7 · pose le jeudi 24 décembre, Équipe Karim » ; frise « Installé — prévu 19 déc. » (avant
+  la « pose » du 24) ; fil « Date de pose prévue : — → 21 déc. 2026 » ; badge « En retard de 3 jours ». La pose a commencé
+  (statut En cours, Planning : jour 3 sur 4 le 24, jour 4 sur 4 le 25). Attendu : « pose le jeudi 24 » n'est pas présenté
+  comme la date de pose d'un chantier déjà en pose ; « Installé prévu » n'est pas antérieur à la prochaine journée de pose.
+  Aucun bouton « Replanifier la pose » sur cette fiche (compté 0 bouton/lien « Replanifier » dans la page).
+  Complément R6 : menu « Autres actions » de la fiche 72 = « Annuler ce chantier… », « Toutes les commandes du chantier »
+  seulement (p7a.json, capture p7a_menu72.png) : « Replanifier la pose » n'existe ni sur la fiche ni dans le menu.
+  Complément R1 : même « Date et équipe : 21 déc. · demo_admin » sur la fiche Omar Tazi (68), capture p1c_fiche68.png.
+
+R7 (S2) ACHT1446 — Contrats du chantier 69, rev_technicien 1440x900 (Tout le détail > Contrats, capture p2t_contrats69.png,
+  idem 73 p2t_contrats73.png) : l'étape 2 « Livraison du matériel » montre DEUX cartes identiques côte à côte, même numéro
+  LIV-202612-0002, toutes deux « Version sans montant ». Attendu (ACHT1446) : le technicien voit UNE seule carte Livraison.
+  Le reste tient : contrat et quitus « portent des montants : pas visible avec votre profil », PV « Version sans montant ».
+
+R8 (S3) Fin de journée, rev_technicien 390x844, /ma-journee/fin-de-journee/4 (capture p4_fin_de_journee.png) : tout l'écran
+  (cartes, fond, barre du bouton « Terminer la journée ») s'arrête à 354 px ; une bande vide de 36 px reste à droite.
+  Mesure DOM : conteneurs div.chantiers-v2.ch-coque / ch-fin larges de 354 px pour une fenêtre de 390.
+  Attendu : l'écran occupe toute la largeur du téléphone comme Ma journée.
+
+R9 (S3) ACHT1434 — API GET /api/django/installations/chantiers/68/argent/ (rev_directeur, chantier démo Omar Tazi issu de
+  seed_demo) sert encore prochaine_echeance {libelle « Acompte », montant_ttc « 96.00 », a_facturer true} pour un vendu de
+  110 400 DH : 96 DH ne se déduit pas de l'échéancier. À l'écran la fiche ne montre que « Prochaine échéance : Acompte,
+  à facturer » sans montant (p1c_fiche68.png) : aucun client ne voit 96 DH aujourd'hui, mais le critère de la tâche
+  (l'API ne sert qu'une échéance issue de l'échéancier) n'est pas tenu.
+
+À VÉRIFIER (vu en partie, pas prouvé jusqu'au bout)
+  V1 Planning 1440x900 : le bouton « Planifier Villa Idrissi » déborde de sa ligne (capture p7_planifier.png) ;
+     elementFromPoint au centre du bouton ne rend pas le bouton (on_top false, p7.json) : clic peut-être intercepté. Non cliqué.
+  V2 « Il me manque du matériel » (Ma journée, rev_technicien) : la liste propose « Installation et mise en service »
+     (une prestation) parmi le matériel (p4b.json). Pas capturé de près.
+  V3 Fiche 73 (Usine Atlas Plast, photos semées) : aucune vignette dans le fil (0 img visible) — ACHT1413 non prouvé.
+  V4 Contrats 73, rev_technicien : boutons « Émettre » sur BL et PV (p2t_contrats73) — conforme ou non à D-CHL5-19 ?
+  V5 Onglets Interventions / Historique : colonnes « par demo_admin », « rev_technicien » (identifiants de connexion).
+  V6 Réception 75 en rev_commercial : texte nu « introuvable » et trois toasts identiques empilés.

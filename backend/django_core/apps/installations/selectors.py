@@ -3397,31 +3397,7 @@ def quantites_deja_sorties_chantier(installation, produit_ids):
         for pid in produit_ids if pid}
 
 
-def _raisons_pret_a_poser(installation, lignes, nb_manques, besoins):
-    """Raisons (phrases FR courtes) qui empêchent la pose ; vide = prêt.
-
-    Matériel : un manque NET (seul un BCF envoyé le sécurise) ; planning :
-    date de pose et technicien responsable ; dossier loi 82-21 : le verdict
-    de ``compute_chantier_readiness`` (FG77/CIQ617 — non concerné = ok)."""
-    from .services import compute_chantier_readiness
-    raisons = []
-    if not lignes:
-        raisons.append('Nomenclature vide')
-    if nb_manques:
-        raisons.append(f'{nb_manques} article{"s" if nb_manques > 1 else ""} '
-                       'en manque')
-    if installation.date_pose_prevue is None:
-        raisons.append('Date de pose non fixée')
-    if getattr(installation, 'technicien_responsable_id', None) is None:
-        raisons.append('Aucun technicien responsable')
-    readiness = compute_chantier_readiness(installation, besoins=besoins)
-    for check in readiness.get('checks', []):
-        if check.get('cle') == 'dossier' and check.get('statut') == 'bloquant':
-            raisons.append(f"Loi 82-21 : {check.get('detail', '')}".rstrip())
-    return raisons
-
-
-def approvisionnement_chantier(installation):
+def approvisionnement_chantier(installation, preparation=None):
     """Revue chantier 26/10/2026 — UNE réponse par chantier : ce qui manque,
     ce qui est commandé, ce qui est arrivé (contrat
     ``contract_samples/chantier_approvisionnement.json``, clé par clé).
@@ -3512,7 +3488,9 @@ def approvisionnement_chantier(installation):
     ]
 
     nb_manques = sum(1 for li in lignes if li['manque'] > 0)
-    raisons = _raisons_pret_a_poser(installation, lignes, nb_manques, besoins)
+    from .selectors_lot import raisons_pret_a_poser
+    pret, raisons = raisons_pret_a_poser(installation, lignes, nb_manques,
+                                         preparation)
     return {
         'installation': installation.pk,
         'reference': installation.reference,
@@ -3523,7 +3501,7 @@ def approvisionnement_chantier(installation):
             'nb_en_commande': sum(
                 1 for li in lignes if li['en_commande_envoye'] > 0),
             'nb_recues': sum(1 for li in lignes if li['recu'] > 0),
-            'pret_a_poser': not raisons,
+            'pret_a_poser': pret,
             'raisons': raisons,
         },
         'lignes': lignes,

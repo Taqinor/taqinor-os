@@ -1,0 +1,269 @@
+{
+ "requetes_en_echec": [
+  {
+   "etape": "fiche69",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/69/"
+  },
+  {
+   "etape": "fiche69",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/69/"
+  },
+  {
+   "etape": "fiche73",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/73/"
+  },
+  {
+   "etape": "fiche73",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/73/"
+  },
+  {
+   "etape": "reception75",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/75/"
+  }
+ ],
+ "console": [
+  {
+   "etape": "fiche69",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "etape": "fiche69",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "etape": "fiche73",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "etape": "fiche73",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "etape": "reception75",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  }
+ ],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "liste",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_commercial_liste.png"
+  },
+  {
+   "etape": "fiche69",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_commercial_fiche69.png"
+  },
+  {
+   "etape": "fiche73",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_commercial_fiche73.png"
+  },
+  {
+   "etape": "aujourdhui",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_commercial_aujourdhui.png"
+  },
+  {
+   "etape": "materiel",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_commercial_materiel.png"
+  },
+  {
+   "etape": "planning",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_commercial_planning.png"
+  },
+  {
+   "etape": "reception75",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_commercial_reception75.png"
+  },
+  {
+   "etape": "demandes",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_commercial_demandes.png"
+  },
+  {
+   "etape": "parc",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p2_commercial_parc.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "liste": {
+   "url": "/chantiers",
+   "texte": "Chantiers\n0\nVous voyez l'état du chantier. Le détail est suivi par le bureau.\nAucun chantier\nAucun chantier issu de vos devis pour l'instant.",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "fiche69": {
+   "url": "/chantiers?id=69",
+   "texte": "Retour aux chantiers\nChantier introuvable\nCe chantier n'est pas dans vos chantiers.",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Retour aux chantiers"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "fiche73": {
+   "url": "/chantiers?id=73",
+   "texte": "Retour aux chantiers\nChantier introuvable\nCe chantier n'est pas dans vos chantiers.",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Retour aux chantiers"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "aujourdhui": {
+   "url": "/403",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+   "logins": [
+    "rev_commercial"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Retour à l'accueil"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "materiel": {
+   "url": "/403",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+   "logins": [
+    "rev_commercial"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Retour à l'accueil"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "planning": {
+   "url": "/403",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+   "logins": [
+    "rev_commercial"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Retour à l'accueil"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "reception75": {
+   "url": "/chantiers/reception?id=75",
+   "texte": "Ce chantier est introuvable ou vous n'y avez pas accès.\nRetour aux chantiers\nRevenir en arrière",
+   "logins": [],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Retour aux chantiers",
+    "Revenir en arrière"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": [
+    "Ce chantier est introuvable ou vous n'y avez pas accès."
+   ]
+  },
+  "demandes": {
+   "url": "/chantiers/demandes-achat",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nCOMMERCIAL\nChantiers\nParc installé\nAtelier\nProduction\nOutillage\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nChantiers\nParc posé\nPlus\nDemandes d'achat\nAccès refusé\nVous n'avez pas le droit d'ouvrir les demandes d'achat : ce profil n'a pas accès à cette page. Contactez un administrateur si vous pensez que c'est une erreur.",
+   "logins": [
+    "rev_commercial"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Chantiers",
+    "Parc posé",
+    "Plus"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  },
+  "demandes_ths": [],
+  "parc": {
+   "url": "/chantiers/parc",
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nCOMMERCIAL\nChantiers\nParc installé\nAtelier\nProduction\nOutillage\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nPage introuvable (404)\nLa page demandée n'existe pas ou a été déplacée.\nRetour à l'accueil",
+   "logins": [
+    "rev_commercial"
+   ],
+   "montants": [],
+   "achat": [],
+   "doubles_par": [],
+   "membre": 0,
+   "boutons": [
+    "Retour à l'accueil"
+   ],
+   "sw": [
+    1440,
+    1440
+   ],
+   "toasts": []
+  }
+ },
+ "erreurs_script": [
+  "contrats69: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Tout le détail/ }).first()\u001b[22m\n"
+ ]
+}

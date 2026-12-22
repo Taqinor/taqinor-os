@@ -132,3 +132,62 @@ Session cloud ; quota hebdomadaire illisible. 38 fusions « Pli de la lane » ; 
   signée après régénération puis signature sur place : à vérifier ; test instable
   `frontend/src/features/calepinage/atelier/PoseReelle.test.jsx` (« 1,5 » lu « 1.5 », tombé une fois en file).
 - Pile locale du conteneur : le stockage de fichiers se remplace par `moto_server` (S3 en mémoire, port 9000).
+
+## Lot 2 : fait le 21-22/12/2026 (poste DESKTOP-APTAHF6, branche `dev-l5-chantiers-lot2`, PR #1719 — une fusion par la file, non déployé)
+- Livré : les dix tâches de données (ACHT1410, 1413, 1414, 1416, 1421, 1423, 1424, 1425, 1430, 1431), les restes du lot 1
+  écrits puis construits (ACHT1440 à 1448), ACHT1990 à 1992, ACHT1433. 25 tâches cochées, chacune avec un test vert en CI
+  et, quand sa preuve est à l'écran, une étape PASS d'un enregistrement (`docs/audits/acceptation/ACHT/2026-12-22-*.md`).
+- Une seule date de pose (`apps/installations/date_de_pose.py`) et une seule règle du retard (`retard_chantier.py`,
+  `selectors_lot.py::chantiers_en_retard_qs`) pour la liste, la fiche, Par étape, Aujourd'hui, Matériel, Planning, le
+  pilotage. Un seul compte de check-list. Une prestation n'est jamais proposée dans « Il me manque ».
+- Fidélité : deux passes sur la pile RÉELLE. Les dix écrans sont PROCHE, aucun FIDÈLE. ACHT1341, 1342, 1400 à 1408 restent
+  ouvertes ; les écarts restants, mesurés, sont dans `lot2/verdicts-2/<Écran>.md` (une trentaine, le plus gros par écran
+  en tête de chaque fichier).
+- Rejeux en direct (relecteurs neufs, `lot2/rejeu-direct` à `rejeu-direct-5`) : P1, P2, P5, P6, P7 PASS au n° 3, P3 PASS
+  au n° 4 ; P4 (technicien) FAIL aux n° 3, 4 et 5 sur des défauts chaque fois corrigés ensuite ; le dernier (compte de
+  check-list de la fin de journée) a été vu corrigé sur `e83a4ced0` (`lot2/verdicts-2/_verifs.md`). P4 n'a donc JAMAIS
+  été vu PASS en entier d'un seul rejeu : à rejouer en premier au lot 3.
+- Critique adverse du diff serveur : `lot2/CRITIQUE-SERVEUR.md` (0 bloquant, C1 à C6 corrigés). Gel K10 intact.
+- CI : verte sur `e83a4ced03` (36 jobs). Neuf passages au total (détail des rouges : `lot2/CI-RUN1.md` et l'historique de la PR).
+
+## Ce qui reste après le lot 2 (dans l'ordre)
+1. Rejouer P4 en entier ; fermer R5-3 (après « Terminer la journée », « Ma journée » propose encore « Continuer le
+   chantier » et « Sur le toit » dit « Fin de journée — à venir », `MaJourneePage.jsx` vers la ligne 250).
+2. Fidélité : fermer les écarts de `lot2/verdicts-2/`, écran par écran, « Ma journée » d'abord (contenu de 946 px pour
+   844 visibles), puis rejuger. Les onze tâches de fidélité ne se cochent qu'à FIDÈLE.
+3. ACHT1434 : revoir sur une base semée à neuf (la pile `chl5` date d'avant le correctif du semis).
+4. ACHT1993 : bloquée, le correctif attend sur `lane/l5ch2-divers-acht1993-bloque` (20 écarts chez d'autres propriétaires).
+5. Non traités : test instable `PoseReelle.test.jsx` ; double navigation des pages « Plus » (Demandes d'achat,
+   Approvisionnement, Interventions…) — question de design, un essai en plein cadre a cassé la fumée des écrans et a été
+   annulé ; le calendrier (`InstallationsPage.jsx:112`) lit encore `date_pose_prevue` ; la page publique
+   (`suivi_client.py:113`) lit encore la fin prévue brute ; le choix du technicien dit « homonyme 1 sur 2 » tant que
+   `crm/views.py::assignable_users` ne sert pas le nom ; une dizaine de champs `*_nom` servent encore l'identifiant.
+6. Clés non servies, laissées vides à l'écran : heure de départ du dépôt de demain, position du chantier pour la carte,
+   date de pose et équipe de la Réception, image de signature, photo ou mémo d'une réserve, civilité du client,
+   téléphone du conseiller ; aucune route pour supprimer une réserve.
+7. GATED, inchangé : ACHT1428, ACHT1900 à 1908.
+
+## Décisions à prendre par Reda (registre `docs/audits/decisions.yml`)
+- D-CHL5-6 à 14 : défauts du lot 1, toujours à confirmer.
+- D-CHL5-21 : le Directeur peut-il sauter une étape du chantier ? (aujourd'hui non, « un pas à la fois »).
+- D-CHL5-22 : le Technicien peut-il émettre un acte ? (aujourd'hui oui, version sans montant).
+- D-CHL5-23 : quand une échéance entre-t-elle dans « à encaisser » ? (aujourd'hui à la réception seulement).
+- D-CHL5-24 : promettre « Nous vous écrivons à chaque étape » ? (défaut : non, aucun message automatique n'existe).
+- D-CHL5-25 : nom d'un compte sans prénom ni nom (défaut : courriel, puis « un membre de l'équipe »).
+- Défaut pris au lot 2, à confirmer : le bordereau de remise est caché au technicien.
+
+## Leçons du lot 2
+- Une correction « faite » par une lane n'atteint pas toujours l'écran : trois défauts ont survécu à deux lanes parce
+  qu'un AUTRE lecteur (liste, dialogue, nomenclature gelée) lisait encore l'ancienne source. Chercher tous les lecteurs
+  d'une valeur avant de corriger, et rejouer à l'écran après chaque pli.
+- Un brief de rejeu faux fabrique un faux échec (P7 décrit par le mauvais geste) : relire le brief contre le gel.
+- Ne jamais passer une page en plein cadre sans l'ajouter à `frontend/e2e/helpers.js::ECRANS_PLEIN_ECRAN`.
+- La pile de revue doit être semée à neuf après un correctif du semis, sinon la preuve reste rouge pour une donnée.
+
+## Coût du lot 2
+134 $ au tarif API (orchestrateur 36 $, 40 agents 99 $ dont opus 90 $) ; 0 % du coût des agents au-dessus de 200 000
+tokens de contexte ; orchestrateur à 264 000 de contexte moyen : un lot 3 = une session neuve.
+
+## Pile de revue du lot 2
+`C:/dev/taqinor-pile-chl5/` (`batir.sh <ref>`, `DONNEES.md`, `comptes.txt` hors dépôt) ; écran 127.0.0.1:5261, serveur
+127.0.0.1:8051 ; la prestation de démonstration y a été rangée à la main dans une catégorie de type service.

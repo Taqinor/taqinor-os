@@ -493,6 +493,25 @@ def acompte_paye_pour_devis(devis_id, company):
     return any(f.montant_paye > 0 and not f.montant_du for f in acomptes)
 
 
+def acomptes_payes_par_devis(devis_list):
+    """ACHT1991 — :func:`acompte_paye_pour_devis` EN LOT : ``{devis.pk:
+    bool}`` pour une liste de ``Devis`` (déjà chargés, de leur société).
+
+    Même règle (chaîne de versions, factures d'acompte de la chaîne hors
+    annulées, encaissées et sans reste dû), lue sur les factures DIRECTES du
+    lot (``factures_directes_par_devis``, jamais les BC/consolidées : leur
+    requête dépendait du contenu de la liste) : un nombre de requêtes
+    CONSTANT quel que soit le nombre de devis (jamais une requête par devis)."""
+    from .models import Facture
+    from .vente_facturation import factures_directes_par_devis
+    return {pk: any(
+        f.type_facture == Facture.TypeFacture.ACOMPTE
+        and f.statut != Facture.Statut.ANNULEE
+        and f.montant_paye > 0 and not f.montant_du
+        for f in factures)
+        for pk, factures in factures_directes_par_devis(devis_list).items()}
+
+
 def etat_recouvrement_client(company, client_id):
     """YCASH4 — État de recouvrement d'UN client, pour le front du funnel.
 

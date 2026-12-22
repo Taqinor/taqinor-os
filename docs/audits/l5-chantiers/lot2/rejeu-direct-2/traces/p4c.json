@@ -1,0 +1,47 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "series",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4c_series_saisi.png"
+  },
+  {
+   "etape": "series",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4c_series_apres.png"
+  },
+  {
+   "etape": "series",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4c_series_reload.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [
+   {
+    "etape": "series",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/installations/interventions/4/ajouter-serial/",
+    "b": "{\"id\":98,\"intervention\":4,\"produit\":22792,\"produit_nom\":\"Onduleur réseau 10kW\",\"designation\":\"Onduleur réseau 10kW\",\"slot_cle\":\"\",\"numero_serie\":\"REVUE-L2B-OND-0003\",\"plaque_attachment\":null,\"plaque_url\":null,\"serie_ocr\":false,\"caracteristiques\":{},\"capture_source\":\"saisie\",\"pousse_parc\":false,\"date_creation\":\"2026-12-22T01:39:23.253502Z\",\"replayed\":false}"
+   }
+  ],
+  "opts": [
+   "Choisir le composant…",
+   "Panneau mono 550W (96/216)",
+   "Onduleur réseau 10kW (1/6)",
+   "Autre composant"
+  ],
+  "apres": "Numéros de série\nScannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.\nN° de série : 98/222 relevés\nPanneau mono 550W 96/216\nOnduleur réseau 10kW 2/6\nChoisissez le composant, scannez ou saisissez son numéro de série et photographiez la plaque. Le numéro peut rester vide — il ne bloque jamais la suite.\nChoisir le composant…\nPanneau mono 550W (96/216)\nOnduleur réseau 10kW (2/6)\nAutre composant\nScanner\nCaractéristiques\nPhoto de la plaque\nChoisir une photo\nAucune photo choisie\nAjouter le relevé\nPanneau 550 W\nSN-ATLAS-0001\nPanneau 550 W\nSN-ATLAS-0002\nPanneau 550 W\nSN-ATL",
+  "apres_contient": true,
+  "apres_scan": {
+   "logins": [],
+   "montants": []
+  },
+  "mj_apres": "Numéros de série\n98\nsur 222\nEnsuite\nDemain mar",
+  "reload_contient": true,
+  "reload_tete": "Numéros de série\nScannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.\nN° de série : 98/222 relevés\nPanneau mono 550W 96/216\nOnduleur réseau 10kW 2/6\nChoisissez le composant, scannez ou saisissez son numéro de série et photographiez la plaque. Le numéro peut rester vide —",
+  "reload_autour": "094\nPanneau 550 W\nSN-ATLAS-0095\nPanneau 550 W\nSN-ATLAS-0096\nOnduleur réseau 10kW\nREVUE-L2-OND-0001\nOnduleur réseau 10kW\nREVUE-L2B-OND-0003"
+ }
+}

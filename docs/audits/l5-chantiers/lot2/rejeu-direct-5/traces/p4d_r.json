@@ -1,0 +1,36 @@
+{
+ "i4avant": {
+  "statut": "sur_site",
+  "retour": null,
+  "cr": null
+ },
+ "avant": "Fin de journée\nUsine Atlas Plast\nLun. 21 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n6\nphotos\nCheck-list du jour : 6 sur 11\nNuméros de série relevés aujourd'hui : 100\nAu total : 100 sur 222 numéros relevés\nUn mot pour demain\nDicter\nTout est envoyé.\nTerminer la journée\n\nEnregistre votre retour au dépôt et le mot pour demain.\n\nJour 2 sur 4 : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.",
+ "avantCtl": [
+  "BUTTON:Retour à Ma journée",
+  "TEXTAREA:Note pour l'équipe de demain",
+  "BUTTON:Dicter",
+  "BUTTON:Terminer la journée"
+ ],
+ "apres": "Fin de journée\nUsine Atlas Plast\nLun. 21 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n6\nphotos\n20 h 14\nsur site\nCheck-list du jour : 6 sur 11\nNuméros de série relevés aujourd'hui : 100\nAu total : 100 sur 222 numéros relevés\nUn mot pour demain\n\nVotre mot pour demain : « Rejeu 5 : onduleur 5 relevé, câblage AC demain. »\n\nTout est envoyé.\nJournée terminée\n\nJournée terminée, envoyée.\n\nJour 2 sur 4 : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.\n\nEnvoyer le compte rendu au client",
+ "apresCtl": [
+  "BUTTON:Retour à Ma journée",
+  "BUTTON:Journée terminée [dis]",
+  "BUTTON:Envoyer le compte rendu au client"
+ ],
+ "apresUrl": "http://127.0.0.1:5261/ma-journee/fin-de-journee/4",
+ "apresRouges": [],
+ "reload": "Fin de journée\nUsine Atlas Plast\nLun. 21 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n6\nphotos\n20 h 14\nsur site\nCheck-list du jour : 6 sur 11\nNuméros de série relevés aujourd'hui : 100\nAu total : 100 sur 222 numéros relevés\nUn mot pour demain\nDicter\nTout est envoyé.\nJournée terminée\n\nRetour au dépôt enregistré à 05:26.\n\nJour 2 sur 4 : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.\n\nEnvoyer le compte rendu au client",
+ "reloadCtl": [
+  "BUTTON:Retour à Ma journée",
+  "TEXTAREA:Note pour l'équipe de demain",
+  "BUTTON:Dicter",
+  "BUTTON:Journée terminée [dis]",
+  "BUTTON:Envoyer le compte rendu au client"
+ ],
+ "i4apres": {
+  "statut": "sur_site",
+  "retour": "2026-12-22T04:26:07.543282Z",
+  "cr": null
+ },
+ "home": "Bonjour Hamza\n\nLundi 21 décembre\n\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\n\nMohammedia · pose, jour 2 sur 4\n\nCheck-list du chantier · 6 points cochés aujourd’hui\n8 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list du chantier\n3\npoints restants\nNuméros de série\n100\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\n\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\n\nCarte et liste"
+}
