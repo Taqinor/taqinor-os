@@ -271,18 +271,17 @@ describe('V3 toit en pente — pente=inclinaison, face=azimut (imposés, non bal
     expect(nord(88.5)).toBe(true);
   });
 
-  it('face incompatible : une face à 45° de la perpendiculaire à l’égout est dite « de biais », avec les deux comptes', () => {
+  it('face incompatible : une face à 45° de la perpendiculaire à l’égout dit l’écart et quoi faire, sans aucun nombre de panneaux', () => {
     // 20 m (est-ouest) × 8 m (nord-sud) ; arête 0 = côté sud (égout) ⇒ la face qui suit l'égout est le sud (180°).
     const dLat = 8 / 111320; const dLng = 20 / (111320 * Math.cos(LAT * DEG));
     const ring: LngLat[] = [[-7.62, LAT], [-7.62 + dLng, LAT], [-7.62 + dLng, LAT + dLat], [-7.62, LAT + dLat]];
     expect(azimutFaceEgout(ring, 0)).toBeCloseTo(180, 3);
-    const nDeBiais = packFlushPlane({ ring, pitchDeg: 30, facingAzimuthDeg: 135 }).best.count;
-    const mAligne = packFlushPlane({ ring, pitchDeg: 30, facingAzimuthDeg: 180 }).best.count;
-    expect(mAligne).toBeGreaterThan(nDeBiais);
-    expect(phraseFaceDeBiais({ ring, pitchDeg: 30, facingAzimuthDeg: 135 }, 0))
-      .toBe(`Cette orientation ne suit pas l'égout du pan : les panneaux sont posés de biais (${nDeBiais} au lieu de ${mAligne}).`);
-    expect(phraseFaceDeBiais({ ring, pitchDeg: 30, facingAzimuthDeg: 195 }, 0)).toBe(''); // 15° d'écart : rien à dire
-    expect(phraseFaceDeBiais({ ring, pitchDeg: 30, facingAzimuthDeg: 135 }, undefined)).toBe(''); // égout inconnu : rien d'inventé
+    const phrase = phraseFaceDeBiais(ring, 135, 0);
+    expect(phrase).toBe('La face du pan n’est pas perpendiculaire à l’égout (écart de 45°) : corrigez la face du pan, ou le type de l’arête.');
+    expect(phrase.match(/\d+/g)).toEqual(['45']); // le seul nombre est l'écart, mesuré sur le tracé
+    expect(phraseFaceDeBiais(ring, 0, 0)).toContain('tourne le dos à l’égout (écart de 180°)');
+    expect(phraseFaceDeBiais(ring, 195, 0)).toBe(''); // 15° d'écart : rien à dire
+    expect(phraseFaceDeBiais(ring, 135, undefined)).toBe(''); // égout inconnu : rien d'inventé
   });
 });
 

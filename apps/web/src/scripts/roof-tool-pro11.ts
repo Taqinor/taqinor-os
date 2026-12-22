@@ -66,7 +66,7 @@ import {
   type PerimeterSetbacks,
 } from '../lib/roofPro2';
 import {
-  reoptimize, phraseFaceDeBiais, // face incompatible — la note de face dit la pose de biais
+  reoptimize, phraseFaceDeBiais, // face incompatible — la note de face dit l'écart à l'égout
   type FlatPins,
   type PitchedRecommendation,
 } from '../lib/estimatorBrainV3';
@@ -3722,8 +3722,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     appliquerHypotheses(h, facingNoteEl); // ACAL417 — puces pressées seulement si confirmées + mention de pente
     if (!facingNoteEl) return;
     if (!h.pitched) facingNoteEl.textContent = '';
-    else facingNoteEl.textContent = `${facingManual ? 'Face réglée à la main (votre choix est tenu pour cette zone).' : etatHypotheses(h).noteFace} ${closed && vertices.length >= 3 ? phraseFaceDeBiais({ ring: [...vertices], pitchDeg, facingAzimuthDeg, obstructions: obstructionRings() }, activeArea()?.edges?.find((e) => e.type === 'egout')?.index,
-      { overhangM, setbacksM: setbacks, obstructionClearancesM: obstructionClearances() }) : ''}`.trim(); // face incompatible — écart > 20° à la perpendiculaire de l'égout connu : pavage inchangé, la note le dit
+    // Face incompatible — écart > 20° à la perpendiculaire de l'égout : la pose est inchangée, la note dit l'écart (aucun nombre de panneaux).
+    else facingNoteEl.textContent = `${facingManual ? 'Face réglée à la main (votre choix est tenu pour cette zone).' : etatHypotheses(h).noteFace} ${closed ? phraseFaceDeBiais([...vertices], facingAzimuthDeg, activeArea()?.edges?.find((e) => e.type === 'egout')?.index) : ''}`.trim();
   }
   const confirmerPente = (avantDeg: number = pitchDeg) => { confirmerPenteDuPan(areas as never, idsDecoupe, activeAreaId, avantDeg, pitchDeg, sourcePenteClic(pitchDeg) as Record<string, unknown>); }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
