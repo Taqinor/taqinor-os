@@ -75,3 +75,16 @@ describe('ALEA22 — Concurrents perdus : saisie libre', () => {
     expect(createConcurrentPerte).not.toHaveBeenCalled()
   })
 })
+
+describe('Concurrents perdus — prix à la virgule', () => {
+  it('« 6,5 » tapé part en 6.5, jamais 65', async () => {
+    createConcurrentPerte.mockResolvedValue({ data: { id: 1 } })
+    const user = userEvent.setup()
+    const nom = await ouvrirFormulaire(user)
+    await user.type(nom, 'SunTech')
+    await user.type(screen.getByLabelText('Prix du concurrent'), '6,5')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(createConcurrentPerte).toHaveBeenCalled())
+    expect(createConcurrentPerte.mock.calls.at(-1)[0].concurrent_prix).toBe('6.5')
+  })
+})
