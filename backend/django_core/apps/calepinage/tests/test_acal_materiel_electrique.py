@@ -459,6 +459,54 @@ class OnduleurDUneAutreTailleEnLecturePure(SimpleTestCase):
             self.assertIs(equipements._sans_onduleur_d_une_autre_taille(
                 SimpleNamespace(layout_hash='f' * 64), self.LU), self.LU)
 
+    def _options(self, poses, prevus):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import equipements
+
+        with mock.patch.object(equipements, '_panneaux_poses', return_value=poses), \
+                mock.patch.object(equipements, '_panneaux_de_la_conception', return_value=prevus), \
+                mock.patch.object(equipements, 'materiel_retenu', return_value=self.LU):
+            return equipements.options_de_la_conception({}, SimpleNamespace(), {})
+
+    def test_options_de_la_conception_comptes_egaux_imposes_sinon_rien(self):
+        self.assertEqual(self._options(12, 12), {'nombre_onduleurs': 1, 'longueur_forcee': 3})
+        for poses, prevus in ((408, 3), (0, 6), (None, 6), (12, None)):
+            with self.subTest(poses=poses, prevus=prevus):
+                self.assertEqual(self._options(poses, prevus), {})
+
+    def _options(self, poses, prevus):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import equipements
+
+        with mock.patch.object(equipements, '_panneaux_poses', return_value=poses), \
+                mock.patch.object(equipements, '_panneaux_de_la_conception', return_value=prevus), \
+                mock.patch.object(equipements, 'materiel_retenu', return_value=self.LU):
+            return equipements.options_de_la_conception({}, SimpleNamespace(), {})
+
+    def test_options_de_la_conception_comptes_egaux_imposes_sinon_rien(self):
+        self.assertEqual(self._options(12, 12), {'nombre_onduleurs': 1, 'longueur_forcee': 3})
+        for poses, prevus in ((408, 3), (0, 6), (None, 6), (12, None)):
+            with self.subTest(poses=poses, prevus=prevus):
+                self.assertEqual(self._options(poses, prevus), {})
+
+    def test_reprise_onduleur_designe_a_la_main_le_materiel_est_servi_complet(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import equipements
+
+        with mock.patch('apps.calepinage.services.devis_apercu.onduleur_du_devis', return_value=5), \
+                mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                           return_value={'empreinte_pose': 'f' * 64}), \
+                mock.patch.object(equipements, 'comptes_differents', return_value=(408, 3)):
+            servi = equipements.materiel_retenu(SimpleNamespace(layout_hash='f' * 64), lire=lambda _c: self.LU)
+        self.assertEqual(servi['produits'], {'module': 7, 'onduleur': 5, 'optimiseur': None})
+        self.assertNotIn('onduleur_non_propose', servi)
+
     def _ecart(self, ecart, *, brouillon=False):
         from types import SimpleNamespace
         from unittest import mock

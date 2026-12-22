@@ -459,8 +459,10 @@ def options_de_la_conception(options, calepinage, donnees, document=None):
     materiel = materiel_retenu(calepinage)  # rejeu 33 : l'onduleur du devis n'hérite pas des chaînes d'un autre
     if not (materiel.get('produits') or {}).get('onduleur'):
         return options
-    panneaux = _panneaux_de_la_conception(calepinage)
-    if panneaux is None or _panneaux_poses(calepinage, document) != panneaux:
+    # un seul prédicat (:func:`comptes_differents`) ; une pose vide ou illisible, une conception sans compte :
+    # rien n'est imposé, comme avant
+    if (_panneaux_de_la_conception(calepinage) is None or not _panneaux_poses(calepinage, document)
+            or comptes_differents(calepinage, document) is not None):
         return options
     options = dict(options)
     if 'nombre_onduleurs' not in options and (materiel.get('nombre_onduleurs') or 0) >= 1:
