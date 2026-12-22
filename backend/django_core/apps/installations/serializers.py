@@ -21,7 +21,7 @@ from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerM
 from core.unicite import UniciteEn409Mixin
 
 from .listes_prechargees import totaux_temps_memo
-from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, nom_personne
+from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .serializers_blocs import (
     MasqueBudgetProjet, MasqueCoutPrevu, MasqueCoutTransport, MasqueLandedCost, MasqueMontant, MasqueMontantApprouve,
     MasquePrixConvenu, MasquePrixNegocie, SansJetonsPublicsMixin, bloc_avertissements_cloture, bloc_calepinage,
@@ -231,7 +231,7 @@ class FicheInterventionReleveSerializer(SameCompanyFKSerializerMixin, serializer
 
 
 class ChantierChecklistItemSerializer(serializers.ModelSerializer):
-    fait_par_nom = serializers.CharField(source='fait_par.username', read_only=True, allow_null=True)
+    fait_par_nom = NomPersonneLu(source='fait_par')  # rejeu 2 R1 : ACHT1430, jamais `username`
     # NTMOB11 — nombre de photos déjà capturées pour cette étape (pellicule
     # côté client), sans requête séparée. `source='photos.count'` : DRF
     # appelle automatiquement la méthode du related manager.
