@@ -72,6 +72,7 @@ import DocumentsExpert, { PanneauDocuments } from './PanneauDocuments'
 import EtapeDocuments from './EtapeDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
+import ColonneDocuments from './ColonneDocuments'
 
 const APP = 'calepinage'
 const NOM = 'calepinage_documents'
@@ -1451,31 +1452,27 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(filenameFromResponse.mock.calls[0][1]).toBe('rapport-etude-1.pdf')
   })
 
-  it('une préparation de plus d’une minute et demie le dit, propose « Relancer » ; seule la réponse du dernier appel livre le fichier', async () => {
+  it('une préparation de plus d’une minute et demie dit qu’elle continue, sans « Relancer » ; il n’apparaît qu’après l’échec, et jamais deux requêtes en vol', async () => {
     servir()
-    const reponse = (nom) => ({
-      data: new Blob(['%PDF']), headers: { 'content-disposition': `attachment; filename="${nom}"` } })
-    let finPremier
-    let finSecond
+    let echoue
     calepinageApi.calepinages.telechargerDocument
-      .mockImplementationOnce(() => new Promise((resoudre) => { finPremier = resoudre }))
-      .mockImplementationOnce(() => new Promise((resoudre) => { finSecond = resoudre }))
+      .mockImplementationOnce(() => new Promise((_, rejeter) => { echoue = rejeter }))
+      .mockImplementationOnce(() => new Promise(() => {}))
     monter()
     const icone = await screen.findByTestId('cal-docs-telecharger-rapport_etude')
     vi.useFakeTimers()
     try {
       fireEvent.click(icone)
+      fireEvent.click(icone) // deux gestes d'affilée : une seule requête
+      expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(1)
       expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent(/Préparation en cours/)
+      await act(async () => { vi.advanceTimersByTime(91000) })
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('elle continue, patientez')
       expect(screen.queryByTestId('cal-docs-attente-relancer')).toBeNull()
-      await act(async () => { vi.advanceTimersByTime(90000) })
-      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('La préparation dure plus longtemps que prévu.')
-      fireEvent.click(screen.getByTestId('cal-docs-attente-relancer'))
+      await act(async () => { echoue({ code: 'ECONNABORTED' }) })
+      vi.useRealTimers() // `findBy` sonde par minuterie : elle doit redevenir réelle
+      fireEvent.click(await screen.findByTestId('cal-docs-attente-relancer'))
       expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
-      await act(async () => { finPremier(reponse('ancien.pdf')) })
-      expect(downloadBlob).not.toHaveBeenCalled()
-      await act(async () => { finSecond(reponse('nouveau.pdf')) })
-      expect(downloadBlob).toHaveBeenCalledTimes(1)
-      expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'nouveau.pdf')
     } finally {
       vi.useRealTimers()
     }
@@ -1926,6 +1923,14 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(enRecalcul.mention).toBe('Provisoire — conception en recalcul')
     const avecChaine = cartesGuide([], sorties, { chainesDansLeDxf: true }).find((c) => c.cle === 'dxf')
     expect(avecChaine.avis).toBeUndefined()
+  })
+
+  // ACAL2155 — la note et le rapport disent leur péremption ; schéma et DXF « Provisoire » par `sorties/` ; le plan reste prêt.
+  it('ACAL2155 — la pastille de la carte dit la simulation en cours, à relancer (avec son lien) ou la conception en recalcul', () => {
+    const jeu = (simulation) => render(<MemoryRouter><ColonneDocuments calepinageId={7} cartes={[{ cle: 'note_calcul', titre: 'N', description: 'd', disponible: false, motif: 'périmée', entree: { format: 'pdf' }, simulation }]} enCoursDe={() => false} erreursDe={() => null} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+    jeu('en_cours'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Simulation en cours'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull(); cleanup()
+    jeu('a_relancer'); expect(screen.getByTestId('cal-docs-relancer-note_calcul')).toHaveAttribute('href', expect.stringContaining('/7')); cleanup()
+    jeu('conception_en_recalcul'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Conception en recalcul'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull()
   })
 
   it('ACAL2154 — enregistré sans chaîne affectée : l’avis dit d’affecter les chaînes ; non enregistré : d’enregistrer', () => {
