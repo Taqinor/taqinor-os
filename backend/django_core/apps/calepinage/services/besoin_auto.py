@@ -2,8 +2,9 @@
 
 ``zones[].neededPanels`` n'est une donnée que si la personne l'a choisi
 (``neededAuto: false``). Tant que la taille est automatique, ce nombre se
-recalcule à l'ouverture : il n'est ni enregistré, ni lu dans un document ancien
-qui le porte encore. Fonctions PURES : le document reçu n'est jamais modifié.
+recalcule à l'ouverture : il n'est ni enregistré, ni servi depuis un document ancien
+qui le porte encore. Seul ``pose_pour_moteur._a_la_main`` le lit encore, pour un document
+d'avant la marque ``poseManuelle`` : sa réponse ne change pas. Fonctions PURES : le document reçu n'est jamais modifié.
 
 L'atelier part, à l'ouverture, du nombre de modules POSÉS sur ce pan
 (:func:`document_servi`) tant qu'aucune facture n'est connue : sans ce repère il
@@ -12,7 +13,7 @@ lirait « aucun besoin » et remplirait le toit (ACAL367).
 from __future__ import annotations
 
 
-def besoin_automatique(zone):
+def _besoin_automatique(zone):
     """Ce pan laisse-t-il sa taille en automatique ?"""
     return isinstance(zone, dict) and zone.get('neededAuto') is True
 
@@ -21,9 +22,9 @@ def _avec_zones(document, transformer):
     """``document`` dont chaque pan automatique passe par ``transformer(rang, pan)`` ; le MÊME objet sans
     pan automatique."""
     zones = document.get('zones') if isinstance(document, dict) else None
-    if not isinstance(zones, list) or not any(besoin_automatique(zone) for zone in zones):
+    if not isinstance(zones, list) or not any(_besoin_automatique(zone) for zone in zones):
         return document
-    return {**document, 'zones': [transformer(rang, zone) if besoin_automatique(zone) else zone
+    return {**document, 'zones': [transformer(rang, zone) if _besoin_automatique(zone) else zone
                                   for rang, zone in enumerate(zones)]}
 
 
@@ -59,7 +60,7 @@ def document_a_ranger(ancien, nouveau):
     return _avec_zones(nu, comme_range)
 
 
-def modules_poses(zone):
+def _modules_poses(zone):
     """Le nombre de modules posés sur ce pan, 0 sans pose."""
     pose = zone.get('geometry') if isinstance(zone, dict) else None
     nombre = pose.get('count') if isinstance(pose, dict) else None
@@ -71,4 +72,4 @@ def modules_poses(zone):
 def document_servi(document):
     """Le document SERVI à l'atelier : un pan automatique y part du nombre de modules posés, jamais du
     nombre qu'un document ancien porte."""
-    return _avec_zones(document, lambda _rang, zone: {**zone, 'neededPanels': modules_poses(zone)})
+    return _avec_zones(document, lambda _rang, zone: {**zone, 'neededPanels': _modules_poses(zone)})

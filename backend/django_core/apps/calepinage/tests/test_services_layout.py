@@ -390,11 +390,20 @@ class BesoinAutomatiqueTest(SimpleTestCase):
         self.assertEqual(document_servi(_document_auto(17, geometry=None))['zones'][0]['neededPanels'], 0)
         self.assertIsNone(document_servi(None))
 
-    def test_un_document_ancien_en_automatique_n_est_pas_une_pose_a_la_main(self):
-        document = {'zones': [_document_auto(17)['zones'][0]]}
-        self.assertFalse(_a_la_main(document, 9))
-        # Le pan au nombre choisi (5) n'en porte que 4 : la pose a été ajustée.
-        self.assertTrue(_a_la_main(_document_auto(17), 13))
+    def test_un_document_d_avant_la_marque_garde_sa_reponse_de_pose_a_la_main(self):
+        def un_pan(besoin):
+            return {'zones': [_document_auto(besoin)['zones'][0]]}
+
+        cas = (('17 demandés, 9 posés', un_pan(17), 9, True),
+               ('9 demandés, 9 posés', un_pan(9), 9, False),
+               ('sans le nombre', un_pan(None), 9, False),
+               ('rien de posé', un_pan(17), 0, False),
+               ('deux pans, 22 demandés', _document_auto(17), 13, True),
+               ('deux pans, 22 demandés et posés', _document_auto(17), 22, False),
+               ('deux pans, le nombre choisi seul (5)', _document_auto(None), 13, True))
+        for nom, document, poses, attendu in cas:
+            with self.subTest(nom):
+                self.assertIs(_a_la_main(document, poses), attendu)
 
 
 class BesoinAutomatiqueEnBaseTest(BaseLayout):

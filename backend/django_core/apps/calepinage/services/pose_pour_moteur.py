@@ -62,16 +62,11 @@ def _calepinage(company, calepinage_id):
 
 
 def _compte_demande(layout):
-    """La somme des ``neededPanels`` CHOISIS, ``None`` sans aucun. D-ACAL-318 — un pan en automatique
-    n'a rien demandé : il compte pour ce qu'il porte, jamais pour le nombre d'un document ancien."""
-    from .besoin_auto import besoin_automatique, modules_poses
-
+    """La somme des ``neededPanels`` des pans qui en portent, ``None`` sans aucun."""
     zones = (layout or {}).get('zones') if isinstance(layout, dict) else None
-    demandes = [z.get('neededPanels') for z in zones or [] if isinstance(z, dict) and not besoin_automatique(z)
+    demandes = [z.get('neededPanels') for z in zones or [] if isinstance(z, dict)
                 and isinstance(z.get('neededPanels'), (int, float)) and not isinstance(z.get('neededPanels'), bool)]
-    if not demandes:
-        return None
-    return int(sum(demandes)) + sum(modules_poses(z) for z in zones if besoin_automatique(z))
+    return int(sum(demandes)) if demandes else None
 
 
 def _a_la_main(layout, nb):
