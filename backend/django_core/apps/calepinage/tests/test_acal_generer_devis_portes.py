@@ -403,8 +403,11 @@ class ModuleSubstitueSurfacesFideliteSansBaseTest(SimpleTestCase):
         self.assertNotIn('puissance saisie', detail)
         self.assertNotIn('aucun module du catalogue', detail)
         self.assertIn('50 modules posés, 48 chiffrés', detail)
-        self.assertIn('étape Toit, onglet Terrain', detail)
-        self.assertEqual(refus.donnees['champ'], 'poseSurfaces.0.moduleWc')
+        self.assertIn('ajustez les dimensions du champ ou « Modules par table » (étape Toit, onglet Terrain)',
+                      detail)
+        self.assertNotIn('changez le nombre de modules', detail)
+        self.assertNotIn('moduleWc', refus.donnees['champ'])
+        self.assertEqual(refus.donnees['champ'], 'poseSurfaces')
 
     def test_meme_nombre_melange_different_ne_pretend_pas_a_un_ecart_de_nombre(self):
         doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710, nombre=50)]}
@@ -421,7 +424,19 @@ class ModuleSubstitueSurfacesFideliteSansBaseTest(SimpleTestCase):
         doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710, nombre=50)]}
         for refus in (self._refus(doc, 48), self._refus(doc, 0, composition=[(25, 710), (25, 720)])):
             self.assertNotIn('zones', refus.donnees['champ'])
-            self.assertEqual(refus.champ, 'poseSurfaces.0.moduleWc')
+            self.assertTrue(refus.champ.startswith('poseSurfaces'))
+        self.assertEqual(self._refus(doc, 0, composition=[(25, 710), (25, 720)]).champ, 'poseSurfaces.0.moduleWc')
+
+    def test_melange_dont_un_watt_est_illisible_est_un_refus_409_jamais_une_exception(self):
+        """Champ au sol 50 × 710 W ; le devis compose 25 × 710 W et 25 panneaux au watt illisible (None) :
+        nombres égaux, le refus dit les deux kWc sans détailler le mélange."""
+        from apps.calepinage.services.devis import _detail_ecart_surfaces
+
+        vendus = [{'modules': 50, 'module_wc': 710}]
+        detail = _detail_ecart_surfaces(vendus, [(25, 710), (25, None)], 35.5, 17.75, 'Panneau 710W')
+        self.assertIn('17,75 kWc au lieu de 35,50 kWc posés', detail)
+        self.assertIn('ne se lit pas dans sa désignation', detail)
+        self.assertNotIn('None', detail)
 
 
 class ModuleSubstitueArrondiSansBaseTest(SimpleTestCase):
