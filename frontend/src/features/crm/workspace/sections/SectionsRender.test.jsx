@@ -1259,7 +1259,7 @@ describe('Saisie décimale — virgule ou point, jamais une autre valeur', () =>
   }
   const envoye = () => toPayload(brouillon).pompe_hmt_m
 
-  it.each([['60,5', '60.5'], ['60.5', '60.5'], ['1 250,75', '1250.75']])('« %s » envoie %s et reste affiché tel que tapé', (tape, attendu) => {
+  it.each([['60,5', '60.5'], ['60.5', '60.5'], ['1 250,75', '1250.75'], ['1\u00a0234,5', '1234.5'], ['1\u202f234,5', '1234.5']])('« %s » envoie %s et reste affiché tel que tapé', (tape, attendu) => {
     render(<Fiche />)
     const champ = taper(tape)
     expect(envoye()).toBe(attendu)
@@ -1279,11 +1279,28 @@ describe('Saisie décimale — virgule ou point, jamais une autre valeur', () =>
   it('après une valeur valide, une saisie illisible la conserve', () => {
     render(<Fiche />)
     const champ = taper('60,5')
+    fireEvent.blur(champ)
     taper('abc')
     fireEvent.blur(champ)
     expect(envoye()).toBe('60.5')
     expect(champ).toHaveValue('60.5')
     expect(screen.getByRole('alert')).toHaveTextContent('la valeur 60.5 est conservée')
+  })
+
+  // Frappe par frappe : ni « 1.234 » ni « 6 » ne doivent partir en chemin.
+  it.each([
+    ['1.234,5', ['1', '1.', '1.2', '1.23', '1.234', '1.234,', '1.234,5']],
+    ['1,234.5', ['1', '1,', '1,234', '1,234.', '1,234.5']],
+    ['6 5', ['6', '6 ', '6 5']],
+    ['12 34', ['1', '12', '12 ', '12 3', '12 34']],
+  ])('« %s », ambigu, n’envoie rien et dit quoi écrire', (tape, frappes) => {
+    render(<Fiche />)
+    let champ
+    frappes.forEach((f) => { champ = taper(f) })
+    fireEvent.blur(champ)
+    expect(envoye()).toBeFalsy()
+    expect(champ).toHaveValue('')
+    expect(screen.getByRole('alert')).toHaveTextContent('Écrivez par exemple 1234,5')
   })
 })
 

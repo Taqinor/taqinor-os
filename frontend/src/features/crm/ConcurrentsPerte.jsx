@@ -70,6 +70,7 @@ export default function ConcurrentsPerte() {
 
   const creer = async (event) => {
     event.preventDefault()
+    if (event.currentTarget.querySelector('[data-refus]')) return // prix illisible
     if (!leadSelectionne) return
     if (!form.concurrent_nom.trim()) {
       setErreurs({ concurrent_nom: 'Le concurrent gagnant est requis.' })

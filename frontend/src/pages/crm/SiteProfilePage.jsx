@@ -148,6 +148,7 @@ export default function SiteProfilePage() {
 
   const submit = async (e) => {
     e.preventDefault()
+    if (e.currentTarget.querySelector('[data-refus]')) return // saisie illisible
     if (!clientId || lectureEchec) return
     setSaving(true)
     clearAll()

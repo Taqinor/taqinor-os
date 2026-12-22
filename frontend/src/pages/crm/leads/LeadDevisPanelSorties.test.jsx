@@ -647,3 +647,16 @@ describe('Remise du devis automatique — virgule décimale', () => {
     expect(ventesApi.creerDevisAuto.mock.calls.at(-1)[0]).toEqual({ lead: 91, remise_globale: '6.5' })
   })
 })
+
+describe('Remise du devis automatique — saisie illisible', () => {
+  it('« 1.234,5 » ne crée aucun devis', async () => {
+    ventesApi.creerDevisAuto.mockClear()
+    rendrePanneau({ lead: { id: 91, nom: 'Usine', type_installation: 'industriel' }, mode: 'remise', existingDevisId: undefined })
+    const champ = await screen.findByLabelText('Remise (%)')
+    fireEvent.change(champ, { target: { value: '1.234,5' } })
+    fireEvent.blur(champ)
+    fireEvent.click(screen.getByRole('button', { name: /Créer le devis/ }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Écrivez par exemple 1234,5')
+    expect(ventesApi.creerDevisAuto).not.toHaveBeenCalled()
+  })
+})

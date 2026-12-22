@@ -582,7 +582,10 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
                   Annuler
                 </Button>
                 <Button type="button"
-                        onClick={() => { startedRef.current = true; doCreateAuto(discount || '0') }}>
+                        onClick={(e) => {
+                          if (e.currentTarget.closest('.ldp-center').querySelector('[data-refus]')) return
+                          startedRef.current = true; doCreateAuto(discount || '0')
+                        }}>
                   <Zap /> Créer le devis
                 </Button>
               </div>

@@ -102,3 +102,18 @@ describe('ParrainagePage — récompense à la virgule', () => {
     expect(crmApi.saveParrainage).toHaveBeenCalledWith(null, expect.objectContaining({ recompense: '6.5' }))
   })
 })
+
+describe('ParrainagePage — récompense illisible', () => {
+  it('« 1.234,5 » n’enregistre rien', async () => {
+    crmApi.saveParrainage.mockClear()
+    render(<ParrainagePage />)
+    await waitFor(() => expect(screen.getByRole('option', { name: /Dupont/ })).toBeInTheDocument())
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: '1' } })
+    const champ = screen.getByPlaceholderText('Récompense (défaut)')
+    fireEvent.change(champ, { target: { value: '1.234,5' } })
+    fireEvent.blur(champ)
+    fireEvent.click(screen.getByRole('button', { name: '+ Ajouter' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Écrivez par exemple 1234,5')
+    expect(crmApi.saveParrainage).not.toHaveBeenCalled()
+  })
+})

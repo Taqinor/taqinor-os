@@ -152,7 +152,7 @@ export default function ParrainagePage() {
                         value={form.recompense}
                         onValue={x => setForm(f => ({ ...f, recompense: x }))} />
         </div>
-        <button className="btn btn-primary" onClick={create}>+ Ajouter</button>
+        <button className="btn btn-primary" onClick={e => { if (!e.currentTarget.parentElement.querySelector('[data-refus]')) create() }}>+ Ajouter</button>
       </div>
 
       {/* P167 — migré vers le moteur de tableau partagé (plus de data-table). */}

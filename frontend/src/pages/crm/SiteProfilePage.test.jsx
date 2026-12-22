@@ -117,3 +117,20 @@ describe('SiteProfilePage — virgule décimale, jamais 65 pour « 6,5 »', () =
     expect(crmApi.updateSiteProfile.mock.calls.at(-1)[1].pompe_hmt_m).toBe('6.5')
   })
 })
+
+describe('SiteProfilePage — saisie illisible', () => {
+  it('« 1.234,5 » n’enregistre rien', async () => {
+    crmApi.updateSiteProfile.mockClear()
+    const user = userEvent.setup()
+    render(<SiteProfilePage />)
+    await waitFor(() => expect(crmApi.getClients).toHaveBeenCalled())
+    await user.click(screen.getByRole('combobox'))
+    await user.click(await screen.findByText('ACME SARL'))
+    const hmt = await screen.findByLabelText('HMT (m)')
+    await user.clear(hmt)
+    await user.type(hmt, '1.234,5')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Écrivez par exemple 1234,5')
+    expect(crmApi.updateSiteProfile).not.toHaveBeenCalled()
+  })
+})
