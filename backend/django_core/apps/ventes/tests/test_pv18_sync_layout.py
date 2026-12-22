@@ -308,6 +308,57 @@ class TestSyncLayout(TestCase):
         devis.refresh_from_db()
         self.assertEqual(devis.etude_params['scenario'], 'Sans batterie')
 
+    def _au_lead(self, devis, souhait):
+        from apps.crm.models import Lead
+        lead = Lead.objects.create(company=self.company, nom='M2', batterie_souhaitee=souhait)
+        Devis.objects.filter(pk=devis.pk).update(lead=lead)
+        devis.refresh_from_db()
+        return devis
+
+    def test_m2_brouillon_suit_le_souhait_ecrit_du_lead(self):
+        """Lot 73 (M2) — une pose ``'reseau'`` sans marque de choix : le brouillon d'un lead « avec » reçoit la
+        batterie, même sur un dessin inchangé ; un choix marqué reste « sans »."""
+        corps = layout(panels=12)
+        for souhait, extra, batterie in (('avec', {}, True), ('', {}, False),
+                                         ('avec', {'scenarioSource': 'choix'}, False)):
+            for inchange in (False, True):
+                corps = layout(panels=12, **extra)
+                with self.subTest(souhait=souhait, extra=extra, inchange=inchange):
+                    devis = self._au_lead(self._devis(
+                        panneaux=12, hash_layout=layout_hash(corps) if inchange else None), souhait)
+                    resp = self._post(devis, corps)
+                    self.assertEqual(resp.status_code, 200, resp.content)
+                    self.assertEqual(resp.data['batterie'], batterie)
+                    self.assertEqual(devis.lignes.filter(designation__icontains='hybride').exists(), batterie)
+
+    def test_m2_devis_envoye_et_sa_version_suivante_gardent_leur_option(self):
+        """Lot 73 (M2) — un devis envoyé (ou la V+1 née de lui) n'est jamais recomposé par la nouvelle règle :
+        il garde l'option de ses lignes, avec comme sans batterie."""
+        for muet in (False, True):
+            corps = layout(panels=12)
+            if muet:
+                corps.pop('scenario')
+            for a_batterie in (False, True):
+                for version in (False, True):
+                    with self.subTest(muet=muet, a_batterie=a_batterie, version=version):
+                        origine = self._devis(statut=Devis.Statut.ENVOYE)
+                        devis = self._devis() if version else origine
+                        if version:
+                            Devis.objects.filter(pk=devis.pk).update(version=2, version_parent=origine)
+                        if a_batterie:
+                            devis.lignes.filter(designation__icontains='réseau').update(
+                                produit=self.onduleur_hybride, designation='Onduleur hybride Deye 5kW')
+                            devis.lignes.create(
+                                produit=self.batterie, designation='Batterie Dyness 5 kWh',
+                                quantite=Decimal('1'), prix_unitaire=Decimal('17000'), ordre=3)
+                        devis = self._au_lead(devis, 'avec')
+                        avant = list(devis.lignes.order_by('id').values_list('designation', 'quantite'))
+                        resp = self._post(devis, corps)
+                        self.assertEqual(resp.status_code, 200, resp.content)
+                        self.assertEqual(resp.data['batterie'], a_batterie)
+                        self.assertEqual(
+                            list(devis.lignes.order_by('id').values_list('designation', 'quantite')), avant)
+
     def test_batterie_retiree_quand_le_scenario_n_en_veut_plus(self):
         """QJR556 — réécrit avec une batterie AU PRIX CATALOGUE (17000, sans
         remise, sans marqueur) : c'est la seule qui sort en silence."""

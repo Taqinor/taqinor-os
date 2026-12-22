@@ -93,6 +93,38 @@ class TestBuildFromLayout(TestCase):
                 self.assertEqual({int(li.quantite) for li in devis.lignes.all() if 'Panneau' in li.designation},
                                  {12})
 
+    def test_m2_reseau_par_defaut_cede_au_souhait_ecrit_du_lead(self):
+        """Lot 73 (M2) — les poses d'hier portent toutes ``'reseau'`` (défaut de l'atelier) : le souhait écrit
+        du lead l'emporte ; sans souhait, ou quand l'option a été choisie (``scenarioSource``) ou vient d'un
+        devis, le document est suivi. Le même juge répond à l'atelier. Mutant « 'reseau' ⇒ sans » : rouge."""
+        from apps.ventes.domain import scenario as sc
+        from apps.ventes.selectors_calepinage import option_du_devis_pour_la_pose
+        base = {'scenario': 'reseau', 'result': {'panels': 12, 'kwc': 6.6}}
+        for souhait, extra, option in (('avec', {}, 'avec'), ('avec', {'source': 'lead'}, 'avec'),
+                                       ('', {}, 'sans'), ('sans', {}, 'sans'),
+                                       ('avec', {'scenarioSource': 'choix'}, 'sans'),
+                                       ('avec', {'source': 'devis'}, 'sans')):
+            with self.subTest(souhait=souhait, extra=extra):
+                layout, lead = dict(base, **extra), self._lead(batterie_souhaitee=souhait)
+                self.assertEqual(option_du_devis_pour_la_pose(self.company, lead.pk, layout), option)
+                devis = build_devis_from_layout(layout=layout, user=self.user, company=self.company, lead=lead)
+                desigs = [li.designation for li in devis.lignes.all()]
+                avec = option == 'avec'
+                self.assertEqual(devis.etude_params.get('scenario'),
+                                 sc.SCENARIO_AVEC_BATTERIE if avec else sc.SCENARIO_SANS_BATTERIE)
+                self.assertEqual([any(mot in d for d in desigs) for mot in ('hybride', 'Batterie', 'réseau')],
+                                 [avec, avec, not avec], desigs)
+
+    def test_m2_batterie_demandee_sans_batterie_chiffrable_est_refusee_avant_le_devis(self):
+        """Lot 73 (M2) — lead « avec », pose ``'reseau'`` d'hier, aucune batterie au catalogue : le pré-vol de
+        « Générer le devis » le dit ; hier la pose passait et le devis sortait « sans »."""
+        from apps.ventes.domain.geometrie import validate_composition_for_layout
+        layout, lead = {'scenario': 'reseau', 'result': {'panels': 12, 'kwc': 6.6}}, self._lead(
+            batterie_souhaitee='avec')
+        self.assertFalse(validate_composition_for_layout(layout, self.company, lead=lead))
+        Produit.objects.filter(company=self.company, nom__startswith='Batterie').delete()
+        self.assertIn('atterie', str(validate_composition_for_layout(layout, self.company, lead=lead)))
+
     def test_lead_structure_produit_fallback_chemin_3d(self):
         # STKCAT8/STKCAT9 (bis) — sans choix explicite, le chemin 3D lit la
         # structure épinglée sur le lead : une pergola typée « structure »,

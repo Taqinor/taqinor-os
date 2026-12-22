@@ -348,6 +348,9 @@ CLES_IMPRIMEES = (
     # CIQ112 — le mode de pose DÉCLARÉ (toit du lead) choisit la règle de
     # pose des pans qui n'ont pas le leur : il change le calepinage chiffré.
     'modePoseDeclare',
+    # Lot 73 (M2) — « choix » : le scénario a été choisi dans l'atelier, il
+    # l'emporte sur le souhait du lead, donc change le devis composé.
+    'scenarioSource',
 )
 
 #: Les clés ajoutées par ACAL40 — hors canonique historique, présentes et non
@@ -444,6 +447,32 @@ def poser_layout_hash(devis, empreinte):
     return devis
 
 
+#: Lot 73 (M2) — valeur de ``scenarioSource`` : le scénario du document est un CHOIX de l'utilisateur.
+SCENARIO_CHOISI = 'choix'
+
+
+def scenario_ambigu(layout):
+    """Lot 73 (M2) — le document ne porte aucun CHOIX d'option : muet, ou ``'reseau'`` que l'atelier écrivait
+    par défaut dans chaque pose (indiscernable d'un choix). Un ``'reseau'`` marqué ``scenarioSource: 'choix'``,
+    ou repris d'un devis (``source: 'devis'``), n'est pas ambigu ; une batterie nommée non plus."""
+    layout = layout if isinstance(layout, dict) else {}
+    if layout.get('battery'):
+        return False
+    brut = str(layout.get('scenario') or '').strip().lower()
+    return not brut or (brut == 'reseau' and layout.get('scenarioSource') != SCENARIO_CHOISI
+                        and layout.get('source') != 'devis')
+
+
+def souhait_explicite(lead):
+    """``'avec'`` / ``'sans'`` écrit sur la fiche du lead, sinon ``None`` (« sans » ne vaut pas sur un site
+    isolé, où la batterie s'impose)."""
+    choix = (getattr(lead, 'batterie_souhaitee', '') or '').strip()
+    if choix == 'sans':
+        from apps.ventes.domain.taille import phase_et_isolement_du_lead
+        return None if phase_et_isolement_du_lead(lead)[1] else COMPOSITION_SANS
+    return COMPOSITION_AVEC if choix == 'avec' else None
+
+
 def scenario_du_layout(layout, lead=None):
     """QJR82 — le scénario du pipeline (``'sans'``/``'avec'``/``'les_deux'``)
     lu dans un layout 3D.
@@ -451,13 +480,17 @@ def scenario_du_layout(layout, lead=None):
     MÊME lecture que ``build_devis_from_layout`` — mots-clés « batterie » /
     « hybride » dans ``scenario``, ou la clé ``battery`` — plus le libellé
     ``'les_deux'`` que le calepinage sait désormais porter. Layout muet ⇒
-    l'option du ``lead`` (D-ACAL-109), sans lead ``'sans'``, le défaut d'hier.
+    l'option du ``lead`` (D-ACAL-109), sans lead ``'sans'``, le défaut d'hier ;
+    ``'reseau'`` sans marque de choix (:func:`scenario_ambigu`) ⇒ le souhait
+    EXPLICITE du ``lead``, sinon le document.
     """
     brut = str((layout or {}).get('scenario') or '').lower()
     if lead is not None and not brut and not (layout or {}).get('battery'):
         # D-ACAL-109 — un layout MUET ne dit aucune option : celle du lead (la règle de la conception).
         from apps.ventes.conception.autre_option import option_de_la_pose
         brut = {'avec': 'batterie'}.get(option_de_la_pose(lead), option_de_la_pose(lead) or '')
+    elif lead is not None and scenario_ambigu(layout) and souhait_explicite(lead):
+        return souhait_explicite(lead)
     if brut in (COMPOSITION_LES_DEUX, 'les deux', 'les-deux'):
         return COMPOSITION_LES_DEUX
     if ('batterie' in brut or 'hybride' in brut

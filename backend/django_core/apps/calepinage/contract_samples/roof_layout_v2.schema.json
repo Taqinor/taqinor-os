@@ -77,6 +77,13 @@
         "hybride"
       ]
     },
+    "scenarioSource": {
+      "description": "Lot 73 (M2) — « choix » : `scenario` a été choisi dans l'atelier et l'emporte sur le souhait de batterie du lead. Clé absente : « reseau » peut être l'ancien défaut, le souhait explicite du lead l'emporte.",
+      "type": "string",
+      "enum": [
+        "choix"
+      ]
+    },
     "panelWatt": {
       "description": "Puissance unitaire du panneau (W), telle que passée par la page. Jamais devinée.",
       "type": "number"
@@ -3163,6 +3170,7 @@
         ]
       ]
     },
+    "scenarioSource": "choix",
     "pinSource": "lead",
     "siteLocalise": "lead",
     "repereAcquitte": {
