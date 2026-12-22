@@ -301,6 +301,29 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertNotIn('corrige_apres_envoi', reponse.data)
         self.assertEqual(self._etat_ecrit(), avant)
 
+    def test_lot69_apercu_annonce_le_verdict_electrique_bloquant_avant_le_clic(self):
+        """La confirmation serait refusée (verdict bloquant) : l'aperçu le dit, sans rien écrire ; sinon ``None``."""
+        import json
+        import pathlib
+
+        from apps.calepinage.services.electrique import PublicationBloquee
+
+        self.assertIsNone(self._apercu_resync().data['refus_confirmation'])
+        avant = self._etat_ecrit()
+        refus = PublicationBloquee('bloquant', bloquants=[{'code': 'terre_non_justifiee', 'message': 'Terre'}])
+        with mock.patch('apps.calepinage.services.electrique.garde_publication', side_effect=refus):
+            reponse = self._apercu_resync()
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        annonce = reponse.data['refus_confirmation']
+        self.assertEqual(annonce['code'], 'verdict_electrique_bloquant')
+        self.assertIn('bloquant', annonce['detail'])
+        self.assertEqual(len(annonce['bloquants']), 1)
+        self.assertTrue(annonce['derogation_possible'])
+        self.assertEqual(self._etat_ecrit(), avant)
+        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(annonce), set(contrat['exemple_verdict_bloquant']['refus_confirmation']))
+
     def test_acal1320_devis_accepte_refuse_comme_la_resynchro_sans_rien_ouvrir(self):
         """Un devis ACCEPTÉ : l'aperçu rend le MÊME 409 que la resynchronisation (``revision_possible``)
         — la règle de modifiabilité n'est pas élargie ; rien n'est écrit. 404 hors société."""

@@ -345,8 +345,12 @@ function lignesApercu(apercu) {
   return lignes
 }
 
-export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) {
+export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, calepinageId, peutDeroger = false }) {
   const lignes = lignesApercu(apercu)
+  // Lot 69 — le refus que la confirmation opposerait (verdict électrique bloquant) est dit AVANT le clic : le bouton cède
+  // la place à la phrase et au lien « Régler » ; l'approbateur garde le bouton (sa dérogation se saisit après).
+  const annonce = apercu?.refus_confirmation
+  const refusAnnonce = annonce && !(peutDeroger && annonce.derogation_possible) ? annonce : null
   // Lot 69 (version2-duree) — la création en vol se DIT sur le bouton, qui ne se reclique pas.
   const creation = enCours && apercu?.statut === 'envoye'
   const totaux = apercu?.totaux
@@ -372,12 +376,22 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler }) 
         </ul>
       )}
       <p className="mt-2 text-xs text-muted-foreground">{MESSAGE_VERIFICATION_A_LA_CONFIRMATION}</p>
+      {refusAnnonce && (
+        <div className="mt-3 text-sm text-destructive" role="alert" data-testid="cal-devis-resync-refus">
+          <p>{refusAnnonce.detail}</p>
+          {(refusAnnonce.bloquants ?? []).map((b, i) => <p key={i} className="text-xs">{texteBloquant(b)}</p>)}
+          <Link {...destinationRegler(calepinageId, refusAnnonce.bloquants?.[0])} data-testid="cal-devis-resync-regler"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline">
+            {etapeDuPoint(refusAnnonce.bloquants?.[0]) ? `Régler dans ${etapeDuPoint(refusAnnonce.bloquants[0])}` : 'Régler'}
+          </Link>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={onConfirmer} disabled={enCours} data-testid="cal-devis-resync-confirmer"
+        {!refusAnnonce && <button type="button" onClick={onConfirmer} disabled={enCours} data-testid="cal-devis-resync-confirmer"
           className="inline-flex min-h-[44px] items-center border border-brass-400 px-4 py-2 text-sm font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
           {creation ? libelleCreationVersion(apercu?.version_creee?.version)
             : apercu?.statut === 'envoye' ? 'Créer la version 2' : 'Confirmer et resynchroniser'}
-        </button>
+        </button>}
         <button type="button" onClick={onAnnuler} disabled={enCours} data-testid="cal-devis-resync-annuler"
           className="inline-flex min-h-[44px] items-center border border-border px-4 py-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60">
           Annuler
@@ -1333,7 +1347,7 @@ function BoutonDevisCalepinageRendu({
       {/* ACAL1320 — ce que la resynchronisation changera, DIT avant d'agir ; rien n'est écrit avant « Confirmer ». */}
       {apercuResync && (
         <ApercuResync apercu={apercuResync} avis={avisApercu} enCours={enCours}
-          onConfirmer={() => confirmerApercu()} onAnnuler={() => setApercuResync(null)} />
+          calepinageId={calepinageId} peutDeroger={peutDeroger} onConfirmer={() => confirmerApercu()} onAnnuler={() => setApercuResync(null)} />
       )}
       {versionEnCreation && (
         <p className="text-sm text-foreground" role="status" data-testid="cal-devis-creation-version">
