@@ -137,10 +137,12 @@ def _simulation_a_jour(calepinage):
     rangee = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
     if not isinstance(rangee, str) or not rangee:
         return True
+    from .devis_retenu import jugement_de_liste
     from .electrique import TemperaturesInvalides, empreinte_simulation_du_jour
 
-    try:
-        return empreinte_simulation_du_jour(_porteur_du_jugement(calepinage)) == rangee
+    try:  # lot 69 : la conception lue sans relance en file ni payback (une lecture reste une lecture)
+        with jugement_de_liste():
+            return empreinte_simulation_du_jour(_porteur_du_jugement(calepinage)) == rangee
     except TemperaturesInvalides:
         return False
 

@@ -921,6 +921,35 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertGreaterEqual(self._lectures_de_conception(capture_sans), avec + 15)
         self.assertEqual(lignes_sans, lignes_16)
 
+    def test_a13_la_liste_ne_met_jamais_un_calcul_en_file(self):
+        """Lot 69 (liste sans aperçu) — un ``GET`` de liste reste une lecture : sur une page dont les conceptions
+        rangées sont PÉRIMÉES (empreinte d'entrées ``c…c`` ≠ celle du jour : le filet ADEV140 relancerait) et dont
+        des leads n'ont AUCUNE version (le premier calcul partirait en file), ``receivers.mettre_en_file`` n'est
+        jamais appelé. Mutant « jugement sans son bloc » (``jugement_de_liste`` neutre) : la relance part ; les
+        lignes servies sont identiques à l'octet dans les deux cas (rien du moteur n'entre dans le verdict)."""
+        import contextlib
+
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+        from apps.crm.models import Lead
+
+        from .test_acal_cible_lead import ranger_conception
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        self._semer_reelles(self._produits_reels(self.company, 'a13'), 6, 'a13')
+        for lead in Lead.objects.filter(company=self.company, nom__startswith='Réelle a13-')[:3]:
+            ranger_conception(lead=lead, nb=19, watt=710)  # empreinte 'c' * 64 : périmée au jour
+        file = mock.patch('apps.ventes.conception.receivers.mettre_en_file', return_value='lancee')
+        with file as relance:
+            lignes, _capture = _lire_liste(self)
+        self.assertEqual(len(lignes), 6)
+        self.assertEqual(relance.call_count, 0, relance.call_args_list)
+        with file as relance, mock.patch('apps.calepinage.services.devis_retenu.jugement_de_liste',
+                                         contextlib.nullcontext):
+            lignes_mutant, _capture = _lire_liste(self)
+        self.assertGreater(relance.call_count, 0, 'le mutant doit relancer (sinon le témoin ne mesure rien)')
+        self.assertEqual(lignes_mutant, lignes)
+
     # ── Témoins par clé de ``_cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
     def _semer_frais_sous_marqueur(self):
         """Les lignes « frais » de la file, l'entrée portant un ``onduleur_produit`` (SANS marqueur
