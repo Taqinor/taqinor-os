@@ -1422,7 +1422,8 @@ class PoseSimuleeAvantLaConceptionTest(SimpleTestCase):
                 mock.patch.object(porte, 'simuler_la_pose', side_effect=rendu or (lambda *_a, **_k: {
                     'complete': True})) as simuler, porte.contexte_de_pose(simuler=True):
             rendus = [porte.resimuler_si_la_conso_a_change(object(), 7) for _ in range(fois)]
-        self.assertTrue(all(appel.kwargs == {'forcer': True} for appel in simuler.call_args_list))
+        # Forcée pour la pose simulée sans conception seule ; R27-5 (simulée sur une autre conception) : non.
+        self.assertTrue(all(appel.kwargs == {'forcer': simulee is None} for appel in simuler.call_args_list))
         return simuler.call_count, rendus
 
     def test_pose_simulee_sans_conso_re_simulee_une_fois(self):
@@ -1439,7 +1440,13 @@ class PoseSimuleeAvantLaConceptionTest(SimpleTestCase):
 
     def test_devis_envoye_ou_accepte_rien(self):
         self.assertEqual(self._relancer(verrous=(False, True))[0], 0)  # devis envoyé
-        self.assertEqual(self._relancer(verrous=(True, False))[0], 0)  # devis accepté : figé
+        self.assertEqual(self._relancer(verrous=(True, False))[0], 0)  # devis accepté (e-signé compris) : figé
+
+    def test_r27_5_inchange_devis_envoye_re_simule_comme_avant(self):
+        # La garde « devis envoyé / accepté » ne vaut que pour le cas neuf : R27-5 (autre conception lue)
+        # re-simule comme avant le Lot 69, à chaque rangement, et R28-1 dit vrai (« la simulation se refait »).
+        autre = dict(self.SOURCE, version=0, empreinte='a' * 64)
+        self.assertEqual(self._relancer(simulee=autre, verrous=(False, True), fois=2), (2, [True, True]))
 
     def test_deux_rangements_identiques_une_seule_relance(self):
         # Refaite mais le résultat doublé inchangé : le second rangement ne relance pas — jamais une boucle.
