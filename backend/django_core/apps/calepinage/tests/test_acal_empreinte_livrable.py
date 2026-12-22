@@ -300,6 +300,34 @@ class EmpreinteLivrableTest(TestCase):
         self.assertEqual(
             len({non_deposee, deposee, self._empreinte()}), 3)
 
+    def test_sensible_au_catalogue_imprime_hors_simulation(self):
+        """La puissance du module et le matériel électrique viennent du
+        catalogue : corrigés, ils changent le rapport sans simulation."""
+        from unittest import mock
+
+        from apps.calepinage import selectors
+
+        fiche = self._fiche_du_devis_lie()
+        avant = self._empreinte()
+        fiche.pmax_wc = Decimal('560')
+        fiche.save(update_fields=['pmax_wc'])
+        corrigee = self._empreinte()
+        self.assertNotEqual(avant, corrigee)
+
+        lire = selectors.resultat_servi
+
+        def servi_avec(**champs):
+            def servi(calepinage, **options):
+                return dict(lire(calepinage, **options), **champs)
+            return mock.patch('apps.calepinage.selectors.resultat_servi',
+                              side_effect=servi)
+
+        with servi_avec(electrique={'onduleur': {'nom': 'Autre onduleur'}}):
+            self.assertNotEqual(corrigee, self._empreinte())
+        # L'avancement d'une simulation lancée seule n'est jamais imprimé.
+        with servi_avec(simulation_automatique={'etat': 'en_file'}):
+            self.assertEqual(corrigee, self._empreinte())
+
     def test_dossier_ne_hache_que_ses_saisies_et_pieces(self):
         # ACON48 — joindre une pièce au dossier B ne périme ni A ni le pack ;
         # une saisie sur A périme A, pas B.

@@ -155,6 +155,11 @@ def remettre_document(self, request, pk=None):
     octets, refus = rendre_document(self, request, code, langue)
     if refus is not None:
         return refus
+    if langue is None and code == 'rapport_etude':
+        # Rendu dans la langue du client : la version porte CETTE langue.
+        from ..services.documents.libelles_document import resolution_langue
+
+        langue = resolution_langue(calepinage)['demandee']
     empreinte = empreinte_courante(calepinage, code, langue)
     _action, extension, mime = REGISTRE_REMISE[code]
     try:

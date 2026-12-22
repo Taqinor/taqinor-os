@@ -72,14 +72,18 @@ def rapport_etude_pdf(self, request, pk=None):
     from ..services.documents.versions_document import (
         octets_de_la_version_a_jour,
     )
+    from ..services.documents.libelles_document import resolution_langue
     from ..services.rapport.sections_societe import sections_retenues
     try:
         sections = sections_retenues(
             parametres_de_societe(calepinage.company))
+        # Sans ``?langue=``, le rapport suit la langue du client : la version
+        # cherchée est celle de cette langue, jamais le français par défaut.
         # Une version déjà REMISE dont les entrées n'ont pas bougé est servie
         # telle quelle : le rapport coûte trop cher à remettre en page.
         octets = octets_de_la_version_a_jour(
-            calepinage, 'rapport_etude', langue) or rendre_rapport(
+            calepinage, 'rapport_etude',
+            resolution_langue(calepinage, langue)['demandee']) or rendre_rapport(
                 calepinage, company=calepinage.company, langue=langue,
                 sections=sections)
     except RapportRefuse as refus:

@@ -39,7 +39,7 @@ from apps.calepinage.services.documents.versions_document import (
 )
 from apps.calepinage.services.layout import enregistrer_layout
 from apps.calepinage.views.remise_document import REGISTRE_REMISE
-from apps.crm.models import Lead
+from apps.crm.models import Client, Lead
 from apps.records.models import Attachment
 from apps.roles.models import Role
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
@@ -223,6 +223,27 @@ class RemiseDocumentTest(TestCase):
                                      {'langue': 'fr'})
         moteur.assert_called_once()
         self.assertEqual(relecture.content, b'%PDF-rendu-a-neuf')
+
+    def test_le_rapport_remis_sans_langue_porte_celle_du_client(self):
+        """Sans langue demandée, le rapport suit la langue du client : la
+        version remise la porte, et n'est jamais servie pour le français."""
+        client = Client.objects.create(company=self.societe, nom='Atlas',
+                                       langue_document='en')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            client_id=client.pk)
+        with patch_materiel():
+            remise = self.api.post(self._url('remettre-document/'),
+                                   {'code': 'rapport_etude'}, format='json')
+        self.assertEqual(remise.status_code, 201,
+                         getattr(remise, 'data', None))
+        self.assertEqual(remise.data['langue'], 'en')
+        with mock.patch('apps.calepinage.services.rapport.rendre_rapport',
+                        return_value=b'%PDF-rendu-a-neuf') as moteur, \
+                patch_materiel():
+            self.api.get(self._url('rapport-etude.pdf/'))
+            moteur.assert_not_called()
+            self.api.get(self._url('rapport-etude.pdf/'), {'langue': 'fr'})
+        moteur.assert_called_once()
 
     def test_code_inconnu_refuse_sous_code(self):
         reponse = self._remettre(code='rapport_x')
