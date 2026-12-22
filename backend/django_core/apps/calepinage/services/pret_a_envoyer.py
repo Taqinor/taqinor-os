@@ -268,10 +268,25 @@ def _devis_lie(calepinage):
     return [conception, kwh]
 
 
+def _devis_agricole():
+    """Lot 69 (agricole-atelier) — un pompage ne se chiffre pas depuis l'atelier : « Générer le devis » y est refusé
+    (``devis._refuser_lead_agricole``, rendu 409 par ``views/calepinages._statut_refus_devis``). L'état le DIT,
+    jamais un « Prêt à envoyer » d'un devis que l'atelier ne peut pas produire. Code hors ``codes_produits`` :
+    ``codes_du_pompage`` du contrat. Le message est LA constante de ventes, jamais recopiée."""
+    from apps.ventes.services import MESSAGE_LEAD_AGRICOLE
+
+    return _controle('devis_agricole', 'Devis du pompage', 'bloquant',
+                     'Depuis l’écran devis agricole',
+                     cause=MESSAGE_LEAD_AGRICOLE,
+                     geste='Ouvrir le devis agricole')
+
+
 def controles_de_porte(calepinage):
     """Les cinq contrôles de porte, dans l'ordre du contrat. Ne lève pas."""
     # Lot 11 — un pompage ne produit aucune simulation : elle ne lui est pas demandée.
-    simulation = [] if _pompage(calepinage) else [_simulation(calepinage)]
+    # Lot 69 — son devis se fait depuis l'écran devis agricole : l'état explicite à la place.
+    pompage = _pompage(calepinage)
+    simulation = [_devis_agricole()] if pompage else [_simulation(calepinage)]
     return [*_portes(calepinage), *simulation, *_devis_lie(calepinage)]
 
 

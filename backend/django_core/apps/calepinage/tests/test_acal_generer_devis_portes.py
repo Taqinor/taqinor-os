@@ -845,6 +845,37 @@ class RecetteR2SansBaseTest(SimpleTestCase):
                             'sender': 'calepinage.services.devis', 'devis': devis, 'user': user})
 
 
+class PretAEnvoyerPompageSansBaseTest(SimpleTestCase):
+    """Lot 69 (agricole-atelier) — le devis d'un pompage est refusé (409, ``test_lead_agricole_409``) : la porte
+    de « prêt à envoyer ? » le DIT (``devis_agricole`` bloquant, la phrase du refus), jamais « Prêt à envoyer »."""
+
+    def _controles(self, pompage):
+        from apps.calepinage.services import pret_a_envoyer as service
+
+        simulation = {'code': 'simulation_fraiche', 'etat': 'ok'}
+        with mock.patch.object(service, '_pompage', return_value=pompage), \
+                mock.patch.object(service, '_portes', return_value=[]), \
+                mock.patch.object(service, '_devis_lie', return_value=[]), \
+                mock.patch.object(service, '_simulation', return_value=simulation):
+            controles = service.agreger(mock.Mock(pk=1), [service.controles_de_porte])
+        return controles
+
+    def test_pompage_devis_agricole_bloquant_jamais_pret(self):
+        from apps.ventes.services import MESSAGE_LEAD_AGRICOLE
+
+        contrat = json.loads((Path(__file__).resolve().parent.parent / 'contract_samples'
+                              / 'calepinage_pret_a_envoyer.json').read_text(encoding='utf-8'))
+        rendu = self._controles(pompage=True)
+        self.assertFalse(rendu['pret'])
+        self.assertEqual(rendu['controles'], [contrat['exemple_pompage']['controle']])
+        self.assertEqual(rendu['controles'][0]['cause'], MESSAGE_LEAD_AGRICOLE)
+        self.assertEqual(set(contrat['codes_du_pompage']), {'devis_agricole'})
+        self.assertNotIn('devis_agricole', contrat['codes_produits'])
+        autre = self._controles(pompage=False)
+        self.assertEqual([c['code'] for c in autre['controles']], ['simulation_fraiche'])
+        self.assertTrue(autre['pret'])
+
+
 class GenererDevisPortesTest(BaseApiCalepinage):
 
     def setUp(self):
