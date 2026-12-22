@@ -362,9 +362,9 @@ def onduleur_du_devis(calepinage):
 
 
 #: Liste sans composition — la clé de ``resultat.simulation`` où la simulation range l'onduleur qu'elle a retenu :
-#: ``{produit, nombre, provenance, devis, entrees}`` (``devis`` : ce que :func:`onduleur_du_devis` a rendu,
-#: ``entrees`` : l'empreinte de ce qui le décidait — pose, entrée électrique, lead). Absente des résultats
-#: d'avant : rien n'est réécrit.
+#: ``{produit, nombre, devis, entrees, brouillon}`` (``devis`` : ce que :func:`onduleur_du_devis` a rendu,
+#: ``entrees`` : :func:`_empreinte_des_entrees_onduleur`, ``brouillon`` : l'aperçu rendait un brouillon). Pas de
+#: provenance : personne ne la lit (celle du matériel reste dans ses blocs). Absente des résultats d'avant.
 CLE_ONDULEUR_RETENU = 'onduleur_retenu'
 
 
@@ -404,19 +404,14 @@ def onduleur_retenu_a_ranger(calepinage, conception, materiel, *substitutions):
     l'écrivain unique), ou ``{}`` pour une évaluation à chaud (une substitution d'entrée, de pose ou de matériel :
     ce n'est pas le calepinage rangé). Ne compose JAMAIS : ``devis`` et ``entrees`` ne sont rangés que si le calcul a
     lu l'onduleur du devis (son mémo sur l'instance, même clé) ; sinon la liste compose comme avant."""
-    from .electrique import PROVENANCE_DEVIS
-
     if any(valeur is not None for valeur in substitutions) or getattr(calepinage, 'pk', None) is None:
         return {}
-    produit = ((materiel or {}).get('produits') or {}).get('onduleur')
-    range_ = {'produit': produit, 'nombre': getattr(conception, 'nombre_onduleurs', None),
-              'provenance': ((materiel or {}).get('provenances') or {}).get('onduleur')}
+    range_ = {'produit': ((materiel or {}).get('produits') or {}).get('onduleur'),
+              'nombre': getattr(conception, 'nombre_onduleurs', None)}
     cle, garde = _cle_de_l_onduleur_du_devis(calepinage), calepinage.__dict__.get('_onduleur_du_devis')
     if garde is not None and garde[0] == cle:
         range_.update(devis=garde[1], entrees=_empreinte_des_entrees_onduleur(calepinage, cle),
                       brouillon=len(garde) > 2 and garde[2] == 'brouillon_existant')
-        if garde[1] is not None and garde[1] == produit:
-            range_['provenance'] = PROVENANCE_DEVIS
     return {CLE_ONDULEUR_RETENU: range_}
 
 

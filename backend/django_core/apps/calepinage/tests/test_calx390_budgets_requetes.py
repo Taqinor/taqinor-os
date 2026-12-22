@@ -1034,8 +1034,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         produits = self._produits_reels(self.company, 'a15')
         for pk in self._semer_libres(produits, 25, 'a15-25'):
             range_ = self._ranger_l_onduleur(pk, produits['onduleur'])
-        self.assertEqual((range_['devis'], range_['provenance'], range_['produit']),
-                         (produits['onduleur'], 'devis', produits['onduleur']))
+        self.assertEqual((range_['devis'], range_['produit'], range_['brouillon'], 'provenance' in range_),
+                         (produits['onduleur'], produits['onduleur'], False, False))
         self.assertTrue(range_['entrees'])
         espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
         _lire_liste(self)  # à blanc : caches de processus
@@ -1161,6 +1161,75 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                 composer_a_blanc_depuis_layout(layout=copy.deepcopy(LAYOUT_SIMULABLE), company=self.company, lead=lead)
         self.assertIn('type_installation', lues)  # la mesure a vu la composition
         self.assertEqual(lues - set(CHAMPS_DU_LEAD_POUR_LE_MATERIEL) - {'id', 'company_id'}, set())
+
+    def test_a18_liste_et_fiche_jugent_pareil_quand_le_lead_ou_un_brouillon_change(self):
+        """Suite de a16, avec la composition RÉELLE (jamais doublée) : l'en-tête rangé comme la simulation le range
+        (l'onduleur du devis lu par la vraie composition), puis le lead passe avec batterie, de mono en tri, change
+        de type d'installation, ou un brouillon réutilisable du lead apparaît à l'empreinte de la pose. La liste juge
+        chaque ligne comme la fiche, et ne recompose QUE les quatre lignes changées (le témoin garde l'onduleur
+        rangé)."""
+        from apps.calepinage.services import devis_apercu, lecture_liste
+        from apps.calepinage.services.electrique import (CLE_SIMULATION, empreinte_simulation_du_jour,
+                                                         enregistrer_fournisseur_temperatures)
+        from apps.crm.models import Lead
+        from apps.ventes.services import layout_hash
+
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        cas = ('temoin', 'batterie', 'mono_tri', 'type_installation', 'brouillon')
+        lignes = dict(zip(cas, self._semer_libres(self._produits_reels(self.company, 'a18'), len(cas), 'a18')))
+        Lead.objects.filter(pk__in=Calepinage.objects.filter(pk__in=lignes.values()).values('lead_id')).update(
+            raccordement='monophase', type_installation='residentiel', batterie_souhaitee='sans')
+        for pk in lignes.values():
+            ligne = Calepinage.objects.get(pk=pk)
+            ligne.resultat[CLE_SIMULATION].update(devis_apercu.onduleur_retenu_a_ranger(
+                ligne, None, {'produits': {'onduleur': devis_apercu.onduleur_du_devis(ligne)}}))
+            ligne.resultat[CLE_SIMULATION]['hash_entree'] = empreinte_simulation_du_jour(ligne)
+            Calepinage.objects.filter(pk=pk).update(resultat=ligne.resultat)
+        leads = {cas: Calepinage.objects.get(pk=pk).lead_id for cas, pk in lignes.items()}
+        Lead.objects.filter(pk=leads['batterie']).update(batterie_souhaitee='avec')
+        Lead.objects.filter(pk=leads['mono_tri']).update(raccordement='triphase')
+        Lead.objects.filter(pk=leads['type_installation']).update(type_installation='commercial')
+        ligne = Calepinage.objects.get(pk=lignes['brouillon'])
+        Devis.objects.create(company=self.company, client=self.client_a, lead_id=ligne.lead_id,
+                             reference='CALX390-A18', roof_layout=ligne.roof_layout, statut=Devis.Statut.BROUILLON,
+                             layout_hash=ligne.layout_hash or layout_hash(ligne.roof_layout))
+        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
+        with espion as compose:
+            servies, _capture = _lire_liste(self)
+        liste = {ligne['id']: ligne['production_nature'] for ligne in servies if ligne['id'] in lignes.values()}
+        fiche = {pk: lecture_liste.NATURE_SIMULATION
+                 if empreinte_simulation_du_jour(Calepinage.objects.get(pk=pk))
+                 == Calepinage.objects.get(pk=pk).resultat[CLE_SIMULATION]['hash_entree']
+                 else lecture_liste.NATURE_SIMULATION_PERIMEE for pk in lignes.values()}
+        self.assertEqual(liste, fiche)
+        self.assertEqual(liste[lignes['temoin']], lecture_liste.NATURE_SIMULATION)
+        self.assertEqual({appel.args[0].pk for appel in compose.call_args_list},
+                         {pk for cas, pk in lignes.items() if cas != 'temoin'})
+
+    def test_a19_la_vraie_simulation_range_l_onduleur_retenu_et_ses_entrees(self):
+        """Le VRAI ``simuler_calepinage`` (seule la composition de l'aperçu est doublée : elle prend l'onduleur
+        réel de la ligne) range dans l'en-tête l'onduleur retenu, celui du devis, l'empreinte de ses entrées telle
+        que la liste la recalcule, ``brouillon`` faux, et AUCUNE provenance (personne ne la lit)."""
+        from apps.calepinage.services import devis_apercu
+        from apps.calepinage.services.electrique import CLE_SIMULATION, enregistrer_fournisseur_temperatures
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+        from .test_calx5_simulation import _ClientRejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        produits = self._produits_reels(self.company, 'a19')
+        pk, = self._semer_libres(produits, 1, 'a19')
+        composition = {'source': 'composition', 'options': [{'onduleur_produit': produits['onduleur']}]}
+        with mock.patch.object(devis_apercu, '_apercu_complet', return_value=(composition, None)):
+            simuler_calepinage(Calepinage.objects.get(pk=pk), client=_ClientRejoue(), enregistrer=True)
+        ligne = Calepinage.objects.get(pk=pk)
+        range_ = ligne.resultat[CLE_SIMULATION][devis_apercu.CLE_ONDULEUR_RETENU]
+        self.assertEqual((range_['produit'], range_['devis'], range_['brouillon'], 'provenance' in range_),
+                         (produits['onduleur'], produits['onduleur'], False, False))
+        self.assertEqual(range_['entrees'], devis_apercu._empreinte_des_entrees_onduleur(ligne))
 
     # ── Témoins par clé de ``_cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
     def _semer_frais_sous_marqueur(self):
