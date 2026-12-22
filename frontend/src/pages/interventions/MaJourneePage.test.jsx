@@ -462,11 +462,16 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(valeurs).toContain(`${stop.series.faits}sur ${stop.series.total}`)
     expect(valeurs).toContain('Tout est fait')
     const maintenant = screen.getByRole('region', { name: 'Maintenant' })
-    // ACHT1342 — la carte lit la check-list DU JOUR servie (`checklist_jour`).
+    // NEUF-B (rejeu 4) — un seul compte fait foi : la carte lit la check-list
+    // DU CHANTIER (`checklist`, celle de la ligne, de la feuille et du
+    // Responsable) ; les points cochés ce jour se disent à part, sans « / total ».
     const ckJour = stop.bilan_du_jour.checklist_jour
-    expect(within(maintenant).getByText('Check-list du jour')).toBeInTheDocument()
+    expect(within(maintenant).getByText(`Check-list du chantier · ${ckJour.faits} points cochés aujourd’hui`)).toBeInTheDocument()
     expect(maintenant.querySelector('.ch-journee__ck-val'))
-      .toHaveTextContent(`${ckJour.faits} / ${ckJour.total}`)
+      .toHaveTextContent(`${stop.checklist.faits} / ${stop.checklist.total}`)
+    expect(within(maintenant).getByRole('progressbar', { name: 'Check-list du chantier' }))
+      .toHaveAttribute('aria-valuenow', String(stop.checklist.faits))
+    expect(within(afaire).getByRole('button', { name: /^Check-list du chantier/ })).toBeInTheDocument()
     const ensuite = screen.getByRole('region', { name: 'Ensuite' })
     expect(within(ensuite).getByText(new RegExp(data.demain.client_nom))).toBeInTheDocument()
     // ACHT1342 — « jour 2 sur 4 » (arrêt) et « jour 3 sur 4 » (demain) : rang servi.
