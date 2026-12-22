@@ -74,10 +74,15 @@ export function texteEtatVide(sommets: number, ferme: boolean, tactile = false):
   return sommets === 0 ? ETAPE_LOCALISER : ETAPE_COINS;
 }
 
-export function creerEtatVide(conteneur: HTMLElement | null): { maj: (sommets: number, ferme: boolean) => void } {
+/** `auSol` : le projet porte déjà une surface de pose (champ au sol, ombrière, façade) : sans pan de toit, la consigne « Localisez le toit »
+ *  n'a plus lieu d'être et la carte d'aide disparaît comme sur un contour fermé ; dès qu'un pan se trace (sommets posés), l'aide « un clic par coin » revient. */
+export function creerEtatVide(
+  conteneur: HTMLElement | null,
+  auSol?: () => boolean,
+): { maj: (sommets: number, ferme: boolean) => void } {
   let el: HTMLElement | null = null;
   const maj = (sommets: number, ferme: boolean) => {
-    const t = texteEtatVide(sommets, ferme, pointeurTactile(typeof window === 'undefined' ? undefined : window));
+    const t = texteEtatVide(sommets, ferme || (sommets === 0 && auSol?.() === true), pointeurTactile(typeof window === 'undefined' ? undefined : window));
     if (!el && (t === null || !conteneur || typeof document === 'undefined')) return;
     if (!el) {
       el = document.createElement('div');

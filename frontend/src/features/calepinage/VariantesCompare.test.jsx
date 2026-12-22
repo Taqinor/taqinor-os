@@ -681,7 +681,7 @@ describe('VariantesCompare — « ? » du comparatif (ACAL878)', () => {
       return b
     })
     await utilisateur.click(await bouton('comparatif.p50_kwh'))
-    expect(await screen.findByText(/pour CETTE variante/)).toBeInTheDocument()
+    expect(await screen.findByText(/pour cette variante/)).toBeInTheDocument()
     await utilisateur.keyboard('{Escape}')
     await utilisateur.click(await bouton('comparatif.ecart'))
     expect(await screen.findByText(/La différence avec la variante retenue/)).toBeInTheDocument()

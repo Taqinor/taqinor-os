@@ -811,6 +811,8 @@ retiré plus un hook ajouté.
 | `cal-pompage-point` | pompage point. |
 | `cal-pompage-pompe` | pompage pompe. |
 | `cal-pompage-refus` | pompage refus serveur. |
+| `cal-pompage-aide-calcul` | pompage ligne sous le bouton : le calcul enregistre les saisies dans le calepinage. |
+| `cal-pompage-enregistrement` | pompage après calcul : ce qui a été enregistré dans le calepinage, ou pourquoi rien ne l'a été. |
 | `cal-pompage-variateur` | pompage variateur. |
 | `cal-pompage-volumes` | pompage volumes. |
 | `cal-pompage-volumes-absents` | pompage volumes absents. |
@@ -1174,6 +1176,7 @@ retiré plus un hook ajouté.
 | `cal-doc-sorties-apercu` | documents — bouton « Aperçu » d'une sortie technique (préfixe, suffixé du code de la sortie). |
 | `cal-catalogue-illisible` | bandeau de coque : « Catalogue des modules illisible » (motif servi, bouton « Réessayer » si réessayable). |
 | `cal-etape-panneaux` | bouton de l’étape Panneaux du rail (l’exemplaire de `cal-etape-<clé>` que le bandeau « à régler » vise pour y mener). |
+| `cal-refus-sans-toit` | bandeau de coque : refus d’ouvrir une étape après le Toit tant qu’aucun toit n’est tracé (« Tracez d’abord le toit ou la surface de pose : … »). |
 | `cal-a-regler-module` | bandeau de coque : ligne du module de panneau à régler ou retiré du catalogue (motif servi ; `data-ton` = `a-regler` ou `info`). |
 | `cal-puce-simulation-incomplete` | étape Panneaux : phrase de la puce disant qu’une simulation est incomplète (chiffres servis, jamais inventés). |
 | `cal-puce-non-raccordes` | étape Panneaux : phrase de la puce disant combien de panneaux ne sont pas raccordés à une chaîne (nombre servi, jamais inventé). |

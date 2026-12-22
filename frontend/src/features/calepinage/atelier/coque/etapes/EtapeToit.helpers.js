@@ -345,6 +345,51 @@ export function useToitDansOutil(signaler, intervalle = 500) {
 
 export const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
+/** Lot 69 (toit-vide) — un document de conception a-t-il de quoi poser des panneaux ? Vrai dès qu'un pan (`zones[]` ou
+    `areas[]`) a un contour d'au moins 3 sommets, ou qu'une surface de pose (`poseSurfaces[]` : champ au sol, ombrière,
+    façade) existe. PURE : lue sur le document servi comme sur celui de l'outil (`serializeLayout()`). */
+export function documentADeQuoiPoser(doc) {
+  if (!estObjet(doc)) return false
+  const liste = (v) => (Array.isArray(v) ? v.filter(estObjet) : [])
+  const panTrace = [...liste(doc.zones), ...liste(doc.areas)].some((z) => Array.isArray(z.vertices) && z.vertices.length >= 3)
+  return panTrace || liste(doc.poseSurfaces).length > 0
+}
+
+/** Lot 69 (toit-vide-2) — le document SERVI est-il sûrement vide ? Plus prudent que `documentADeQuoiPoser` : dans le
+    doute il répond non. Vide seulement s'il est absent, ou si aucun pan n'a de contour non vide (un pan sans `vertices`
+    lisible compte comme un dessin : forme inconnue = on laisse passer) et qu'aucune surface de pose n'existe. */
+export function documentServiVide(doc) {
+  if (!estObjet(doc)) return true
+  if (documentADeQuoiPoser(doc)) return false
+  // Un résultat de pose servi (panneaux ou puissance) prouve qu'un dessin a existé : on laisse passer.
+  if (estObjet(doc.result) && (Number(doc.result.panels) > 0 || Number(doc.result.kwc) > 0)) return false
+  const liste = (v) => (Array.isArray(v) ? v.filter(estObjet) : [])
+  return ![...liste(doc.zones), ...liste(doc.areas)].some((z) => !Array.isArray(z.vertices) || z.vertices.length > 0)
+}
+
+/** Lot 69 (toit-vide) — l'outil `api` a-t-il de quoi poser ? `true` / `false`, ou `null` (INCONNU : pas d'outil, pas de
+    `serializeLayout`, lecture en échec, ou lecture faite pour une autre `api`). Lu tout de suite à la réception de `api`,
+    puis toutes les `intervalle` ms. Un contour fermé (`lireOutils(…).ferme`) suffit, sans sérialiser le document. */
+export function useDocumentADeQuoiPoser(api, intervalle = 500) {
+  const [lu, setLu] = useState({ api: null, valeur: null })
+  if (!api && lu.api !== null) setLu({ api: null, valeur: null }) // l'outil est retiré : l'ancienne lecture ne vaut plus
+  useEffect(() => {
+    if (!api) return undefined
+    const lire = () => {
+      let valeur = null
+      try {
+        if (lireOutils(document).ferme) valeur = true
+        else if (typeof api.serializeLayout === 'function') valeur = documentADeQuoiPoser(api.serializeLayout())
+      } catch { valeur = null }
+      setLu((avant) => (avant.api === api && avant.valeur === valeur ? avant : { api, valeur }))
+    }
+    lire()
+    const minuterie = window.setInterval(() => { if (!document.hidden) lire() }, intervalle)
+    return () => window.clearInterval(minuterie)
+  }, [api, intervalle])
+  return api && lu.api === api ? lu.valeur : null
+}
+
 /**
  * L'écriture de la pente d'UN pan par la primitive de section (`layout/section/`, clé `zones`) —
  * la MÊME requête pour « Enregistrer la pente » (onglet Pente, `SaisiePente.jsx`) et « Confirmer » (carte « Pente et

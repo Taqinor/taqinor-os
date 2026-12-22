@@ -421,6 +421,25 @@ export async function lireJson(res, quoi) {
   return res.json()
 }
 
+/** Lot 69 (toit-vide) — pose PAR L'API un toit tracé sur un calepinage neuf : le document d'exemple du contrat
+ *  roof_layout_v2, ses sommets en mètres ramenés en lon/lat sur un toit de Casablanca (même procédé qu'ACAL987, la
+ *  limite de 10 hectares d'ACAL2167 tenue). Sans toit, la garde « aucun toit tracé » (CoqueAtelier.jsx) ferme en Guidé
+ *  les étapes après le Toit dès que l'outil a démarré. À appeler AVANT d'ouvrir (ou de rouvrir) l'atelier. */
+export async function poserToitParApi(request, calepinageId) {
+  const CAL = `${API_DJANGO}/calepinage`
+  const T = { timeout: 120_000 }
+  const contrat = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'backend', 'django_core', 'apps',
+    'calepinage', 'contract_samples', 'roof_layout_v2.schema.json')
+  const document = JSON.parse(readFileSync(contrat, 'utf8')).exemple
+  document.zones = document.zones.map((zone) => ({
+    ...zone, vertices: zone.vertices.map(([x, y]) => [-7.5899 + x * 1.08e-5, 33.5732 + y * 9e-6]),
+  }))
+  const lu = await lireJson(await request.get(`${CAL}/calepinages/${calepinageId}/layout/`, T), 'layout')
+  await lireJson(await request.post(`${CAL}/calepinages/${calepinageId}/layout/`, {
+    ...T, headers: { 'If-Match': `"${lu.empreinte_document || ''}"` }, data: { roof_layout: document },
+  }), 'écriture du layout')
+}
+
 /** CADV132 (« visite d'abord, signature après ») — coche « Devis final » comme
  *  l'écran (LeadDevisPanel / DevisFinalPropose : PATCH `etude-params`
  *  `{devis_final: true}`). Sans elle, un devis ENVOYÉ refuse toute signature

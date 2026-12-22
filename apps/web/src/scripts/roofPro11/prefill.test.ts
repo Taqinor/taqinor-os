@@ -1072,6 +1072,15 @@ describe('ACAL2167 (b) — un tracé refusé (plus de 10 hectares) n’entre pas
     expect(doc.zones.map((z) => z.id)).toEqual(['ok']);
   });
 
+  it('un pan démesuré DÉJÀ rangé tel quel dans le document ouvert reste écrit ; un tracé neuf ou modifié est refusé', () => {
+    const ctx = makeCtx([panDeTest('ok'), panDeTest('ancien', { vertices: enorme })]);
+    ctx.documentRelu = { zones: [{ id: 'ancien', vertices: JSON.parse(JSON.stringify(enorme)) }] };
+    expect(serializeLayout(ctx).zones.map((z) => z.id)).toEqual(['ok', 'ancien']);
+    const modifie = makeCtx([panDeTest('ok'), panDeTest('ancien', { vertices: [[0, 0], [2000, 0], [2000, 1000], [0, 1000]] })]);
+    modifie.documentRelu = { zones: [{ id: 'ancien', vertices: enorme }] };
+    expect(serializeLayout(modifie).zones.map((z) => z.id)).toEqual(['ok']);
+  });
+
   it('un pan de taille de toit n’est jamais écarté', () => {
     const doc = serializeLayout(makeCtx([panDeTest('a', { vertices: grand }), panDeTest('b')]));
     expect(doc.zones.map((z) => z.id)).toEqual(['a', 'b']);

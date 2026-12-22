@@ -315,7 +315,7 @@
     {
       "cle": "comparatif.p50_kwh",
       "famille": "comparatif",
-      "phrase": "La production de l'année moyenne pour CETTE variante, calculée par sa propre simulation : une variante non simulée n'a pas de production.",
+      "phrase": "La production de l'année moyenne pour cette variante, calculée par sa propre simulation : une variante non simulée n'a pas de production.",
       "valeurs": {},
       "geste": "Lancez la simulation d'une variante pour la comparer aux autres.",
       "lexique": "production annuelle",

@@ -668,3 +668,156 @@ class PeremptionDitCeQuiAChangeTest(SimpleTestCase):
         self.assertIs(relu['simulation_perimee'], True)
         self.assertEqual(relu['motif'], 'simulation périmée : un réglage de la '
                          'société a changé depuis le calcul du 21/12/2026')
+
+
+class AccordDuVerbeDeLaPeremptionTest(SimpleTestCase):
+    """Lot 69 (perimee-cause) — le verbe s'accorde au libellé : « les saisies électriques ONT changé »,
+    jamais « a changé » parce qu'une seule partie a bougé. Chaque libellé de la table est écrit ici."""
+
+    ATTENDU = {
+        'pose': 'le plan de pose a changé',
+        'materiel': 'le matériel a changé',
+        'electrique': 'les saisies électriques ont changé',
+        'pertes': 'les pertes saisies ont changé',
+        'reglages': 'un réglage de la société a changé',
+        'site': 'le site ou la météo a changé',
+        'consommation': 'la facture du lead a changé',
+        'version': 'la version du calcul a changé',
+        'autre': 'une autre donnée du calcul a changé',
+    }
+
+    def _motif(self, changees):
+        from apps.calepinage.services.electrique import _motif_perimee
+
+        rangees = {partie: 'avant' for partie in self.ATTENDU}
+        actuelles = {partie: 'apres' if partie in changees else 'avant' for partie in self.ATTENDU}
+        return _motif_perimee({'calcule_le': CALCULE_ACAL447, 'parties': rangees}, None, lambda: actuelles)
+
+    def test_la_table_entiere_est_couverte(self):
+        from apps.calepinage.services.simulation import PARTIE_AUTRE, PARTIES_EMPREINTE
+
+        self.assertEqual(set(self.ATTENDU), {partie for partie, _cles, _libelle in PARTIES_EMPREINTE}
+                         | {PARTIE_AUTRE[0]})
+
+    def test_une_partie_seule_accorde_son_verbe(self):
+        for partie, debut in self.ATTENDU.items():
+            with self.subTest(partie=partie):
+                self.assertEqual(self._motif({partie}),
+                                 'simulation périmée : ' + debut + ' depuis le calcul du 21/12/2026')
+
+    def test_plusieurs_parties_sont_au_pluriel(self):
+        for changees, noms in (
+                ({'pose', 'materiel'}, 'le plan de pose et le matériel'),
+                ({'materiel', 'electrique'}, 'le matériel et les saisies électriques'),
+                ({'electrique', 'pertes', 'site'},
+                 'les saisies électriques, les pertes saisies et le site ou la météo')):
+            with self.subTest(changees=sorted(changees)):
+                self.assertEqual(self._motif(changees), 'simulation périmée : ' + noms
+                                 + ' ont changé depuis le calcul du 21/12/2026')
+
+
+class DimensionnementDePompageNePerimeRienTest(SimpleTestCase):
+    """Lot 69 (perimee-cause) — enregistrer un dimensionnement de pompage (``resultat['pompage_dernier']``,
+    ``views/pompage.py::_enregistrer_dernier``) ne change pas l'empreinte de la simulation : aucune de ses
+    parties ne lit cette clé, les saisies électriques (``entree_electrique``) restent celles du calcul."""
+
+    def test_enregistrer_un_dimensionnement_de_pompage_ne_change_pas_l_empreinte(self):
+        from apps.calepinage.services.resultat import modifier_resultat
+        from apps.calepinage.services.simulation import construire_contexte
+        from apps.calepinage.views.pompage import CLE_POMPAGE_DERNIER
+
+        entree = {'dc_m': 12, 'phases': 3}
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom):
+                _contexte, meta = construire_contexte(
+                    _Calepinage(copy.deepcopy(layout), resultat={'entree_electrique': dict(entree)}),
+                    materiel=copy.deepcopy(MATERIEL))
+                depose = _document_simule(meta['hash_entree'], calcule_le=CALCULE_ACAL447)
+                depose[CLE_SIMULATION]['parties'] = dict(meta['parties_empreinte'])
+                pivot = _Calepinage(_aller_retour_base(layout),
+                                    resultat=_aller_retour_base({'entree_electrique': dict(entree), **depose}))
+                modifier_resultat(pivot, lambda resultat: resultat.__setitem__(CLE_POMPAGE_DERNIER, {
+                    'hmt': 40.0, 'enregistre_le': '2026-12-21T11:00:00+00:00'}))
+                self.assertIn(CLE_POMPAGE_DERNIER, pivot.resultat)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertIs(relu['simulation_perimee'], False, relu['motif'])
+                self.assertEqual(relu['motif'], '')
+
+
+class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
+    """Lot 69 (perimee-source) — le seul écrivain NON geste d'une clé saisie qui change l'empreinte après
+    une simulation : ``suivi_module_pose.suivre_le_module_pose`` (enregistrement d'une conception) réécrit
+    ``entree_electrique.module_produit``. La péremption est réelle (le module calculé n'est plus posé) mais
+    ce n'est pas une saisie : le motif dit « le module de la pose a changé », jamais « les saisies
+    électriques ». Une vraie saisie électrique périme toujours, et le dit."""
+
+    ENTREE = {'dc_m': 12, 'phases': 3, 'module_produit': 710}
+
+    def _pivot_simule(self, layout):
+        from apps.calepinage.services.simulation import construire_contexte
+
+        _contexte, meta = construire_contexte(
+            _Calepinage(copy.deepcopy(layout), resultat={'entree_electrique': dict(self.ENTREE)}),
+            materiel=copy.deepcopy(MATERIEL))
+        depose = _document_simule(meta['hash_entree'], calcule_le=CALCULE_ACAL447)
+        depose[CLE_SIMULATION]['parties'] = dict(meta['parties_empreinte'])
+        return _Calepinage(_aller_retour_base(layout),
+                           resultat=_aller_retour_base({'entree_electrique': dict(self.ENTREE), **depose}))
+
+    def _suivre(self, pivot, layout):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import suivi_module_pose
+
+        with mock.patch.object(suivi_module_pose, '_module_a_suivre', return_value=715), \
+                mock.patch.object(suivi_module_pose, '_produit', return_value=SimpleNamespace(pk=715)), \
+                mock.patch('apps.calepinage.services.electrique._designation', return_value='Module'), \
+                mock.patch('apps.calepinage.services.journal.journaliser_module_suivi'):
+            self.assertEqual(suivi_module_pose.suivre_le_module_pose(pivot, layout),
+                             {'ancien': 710, 'nouveau': 715})
+        self.assertEqual(pivot.resultat['entree_electrique']['module_produit'], 715)
+
+    def _saisir(self, pivot, **valeurs):
+        from apps.calepinage.services.resultat import modifier_resultat
+
+        modifier_resultat(pivot, lambda resultat: resultat.__setitem__(
+            'entree_electrique', dict(resultat['entree_electrique'], **valeurs)))
+
+    def test_le_module_suivi_par_la_pose_est_nomme(self):
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom):
+                pivot = self._pivot_simule(layout)
+                self._suivre(pivot, layout)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertIs(relu['simulation_perimee'], True)
+                self.assertEqual(relu['motif'], 'simulation périmée : le module de la pose a changé '
+                                                'depuis le calcul du 21/12/2026')
+
+    def test_une_vraie_saisie_electrique_perime_toujours_et_le_dit(self):
+        attendu = 'simulation périmée : les saisies électriques ont changé depuis le calcul du 21/12/2026'
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom, cas='module saisi'):
+                pivot = self._pivot_simule(layout)
+                self._saisir(pivot, module_produit=715)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertIs(relu['simulation_perimee'], True)
+                self.assertEqual(relu['motif'], attendu)
+            with self.subTest(pose=nom, cas='longueur saisie'):
+                pivot = self._pivot_simule(layout)
+                self._saisir(pivot, dc_m=20)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertEqual(relu['motif'], attendu)
+            with self.subTest(pose=nom, cas='module resaisi après le suivi'):
+                pivot = self._pivot_simule(layout)
+                self._suivre(pivot, layout)
+                self._saisir(pivot, module_produit=720)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertEqual(relu['motif'], attendu)
+            with self.subTest(pose=nom, cas='saisie après le suivi'):
+                pivot = self._pivot_simule(layout)
+                self._suivre(pivot, layout)
+                self._saisir(pivot, dc_m=20)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertEqual(relu['motif'], 'simulation périmée : le module de la pose et les saisies '
+                                                'électriques ont changé depuis le calcul du 21/12/2026')

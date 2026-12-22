@@ -25,7 +25,7 @@ from html import escape
 from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
-from .planche_chaines import ecarter_du_cadre, reporter_hors_du_cadre
+from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
     TRAIT_COTE, TRAIT_MODULE, TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
@@ -610,6 +610,28 @@ def _valeur_hors_du_cadre(trace, lx, ly, nombre, tournee, numeros, segments, pol
     return trace, lettre[0], lettre[3]
 
 
+_RAPPEL = re.compile(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"( stroke="[^"]*" stroke-width="[^"]*"'
+                     r' stroke-dasharray="0\.8 0\.8" />)')
+
+
+def _relier_le_rappel(groupe):
+    """ACAL2162 — le trait de rappel d'une cote relie, sans coupure, le trait de la cote à la boîte de sa valeur AU
+    DERNIER état du groupe (la valeur a pu être écartée du cadre après la pose du trait) ; sans valeur dessinée
+    (lue dans la légende des mesures), le trait n'a plus d'objet et disparaît."""
+    rappel = _RAPPEL.search(groupe)
+    if rappel is None:
+        return groupe
+    valeur = next((m for m in re.finditer(r'<text ([^>]*)>([^<]* m)</text>', groupe)), None)
+    if valeur is None:
+        return groupe[:rappel.start()] + groupe[rappel.end():]
+    boite = _boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', valeur.group(1))), valeur.group(2))
+    ancre = (float(rappel.group(1)), float(rappel.group(2)))
+    bout = (min(max(ancre[0], boite[0]), boite[2]), min(max(ancre[1], boite[1]), boite[3]))
+    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s' % (
+        _n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), rappel.group(5))
+    return groupe[:rappel.start()] + neuf + groupe[rappel.end():]
+
+
 def _valeur_courte_dans_le_contour(trace, cote, a, b, demi):
     """ACAL1935 — une cote plus courte que son texte (``2 × demi`` mm) ne centre plus sa valeur sur son segment : le
     trait de rive (au bout ``b``) la traversait. La valeur se pose contre la rive, DEHORS quand elle et sa lettre
@@ -732,10 +754,10 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
             and boite[3] <= FORMAT_A4_MM[1] and _libre(boite, obstacles, fixes + autres, modules))
         # Lot 69 (D6) — sans place libre à la taille normale : la lettre passe dans la marge de la feuille, la valeur
         # est lue dans la légende des mesures.
-        morceaux.append(reporter_hors_du_cadre(
+        morceaux.append(_relier_le_rappel(reporter_hors_du_cadre(
             groupe, CADRE_DESSIN_MM, cote,
             lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
-            and boite[3] <= FORMAT_A4_MM[1]))
+            and boite[3] <= FORMAT_A4_MM[1])))
     return morceaux + des_zones
 
 
@@ -939,8 +961,10 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
     corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
     contour = [vers_feuille(p) for p in pan['points']]
+    # ACAL2162 — le titre de la page est une zone réservée : aucune valeur ni lettre de cote n'y est posée.
+    reserve = [_boite_de_texte(10.0, 14.0, 6.0, len(titre) + 2)]
     corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
-                              _numeros_de_modules(modules_du_pan, vers_feuille, positions),
+                              _numeros_de_modules(modules_du_pan, vers_feuille, positions) + reserve,
                               list(zip(contour, contour[1:] + contour[:1])),
                               [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']])
     for chaine in chaines:

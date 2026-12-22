@@ -1860,3 +1860,9 @@ def onduleurs_au_raccordement_du_lead(company, lead_id, produits):
     lead = get_company_lead(company, lead_id, avec_corbeille=True) if lead_id and produits else None
     phase = phase_et_isolement_pour_composer(lead)[0] if lead is not None else None
     return _vivier_onduleurs_par_phase(produits, phase)[0], phase
+
+
+def conception_du_devis(devis_pk, company):
+    """La conception liée au devis, lue chez le calepinage (porte de lecture de ``ventes``)."""
+    from apps.calepinage import selectors
+    return selectors.conception_du_devis(devis_pk, company)

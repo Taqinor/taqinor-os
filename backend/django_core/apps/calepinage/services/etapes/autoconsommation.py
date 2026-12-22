@@ -115,7 +115,7 @@ MOTIF_SANS_PRODUCTION = (
 
 DEFINITION_TAUX = (
     "Taux d'autoconsommation = énergie autoconsommée ÷ production vue au "
-    'point de livraison. Couverture = énergie autoconsommée ÷ CONSOMMATION '
+    'point de livraison. Couverture = énergie autoconsommée ÷ consommation '
     '(règle COUV-AUTO) — jamais production ÷ consommation. Autonomie = 1 − '
     'énergie importée ÷ consommation.')
 

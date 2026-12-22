@@ -191,7 +191,7 @@ def appliquer(serie, contexte):
             },
             'convention_direct': (
                 'PVsyst — sous la ligne d’horizon le faisceau direct est '
-                'coupé en TOUT ou RIEN.'),
+                'coupé en tout ou rien.'),
             'convention_diffus': (
                 'fraction de ciel visible « 1 − Σ hauteur / (90 × N) » sur '
                 f'les {len(azimuts)} azimuts du profil'

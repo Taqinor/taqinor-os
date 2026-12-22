@@ -328,6 +328,13 @@ TEXTES_INCLINAISON_FICHE = {
     'supposee_pvgis_indisponible': (
         'inclinaison_deg', "Inclinaison de la fiche ({fiche}°) non appliquée : PVGIS n'a pas répondu, production "
                            "calculée à {angle}° plein sud (supposé) — relancez le calcul du devis."),
+    # ACAL2159 — l'inclinaison SAISIE au calepinage (champ au sol, ombrière…) : seule
+    # l'orientation reste supposée ; ``{fiche}`` porte alors l'angle saisi non appliqué.
+    'calepinage': ('orientation', "Production calculée à {angle}° (inclinaison saisie au calepinage), orientation "
+                                  "supposée plein sud : l'orientation saisie n'est pas prise en compte par ce calcul."),
+    'supposee_pvgis_indisponible_calepinage': (
+        'inclinaison_deg', "Inclinaison saisie au calepinage ({fiche}°) non appliquée : PVGIS n'a pas répondu, "
+                           "production calculée à {angle}° plein sud (supposé) — relancez le calcul du devis."),
 }
 
 

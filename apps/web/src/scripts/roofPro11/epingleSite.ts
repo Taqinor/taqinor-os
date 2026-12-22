@@ -24,3 +24,11 @@ export function epingleAReposer(repereDejaPose: boolean, documentRelu: unknown, 
   const p = epingleDuSite(null, documentRelu, lead);
   return p ? [p.lng, p.lat] : null;
 }
+
+/** Le pan figure-t-il déjà, tel quel (même id, mêmes sommets), dans le document ouvert ? Alors la borne de surface ne le juge pas :
+ *  seul un tracé neuf ou modifié est refusé, comme au serveur (`_pan_trop_grand`), et un ancien pan n'est jamais perdu en silence. */
+export function panDejaRange(documentRelu: unknown, pan: { id?: unknown; vertices?: unknown }): boolean {
+  const zones = (documentRelu as { zones?: unknown } | null | undefined)?.zones;
+  const avant = Array.isArray(zones) ? (zones as Array<{ id?: unknown; vertices?: unknown } | null>).find((r) => String(r?.id) === String(pan.id)) : undefined;
+  return !!avant && JSON.stringify(avant.vertices) === JSON.stringify(pan.vertices);
+}

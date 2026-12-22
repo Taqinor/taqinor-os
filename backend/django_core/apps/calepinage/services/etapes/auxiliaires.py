@@ -149,7 +149,7 @@ def _retirer(serie, constante, par_kw, nuit):
             'energie_nuit_kwh': round(energie_nuit, 4),
             'energie_totale_kwh': round(totale, 4),
             'pct_publie': None if pct is None else round(pct, 4),
-            'pct_est_une_sortie': "le pourcentage est CALCULÉ (énergie "
+            'pct_est_une_sortie': "le pourcentage est calculé (énergie "
                                   "auxiliaire / énergie d'avant l'étape) et "
                                   "n'est jamais saisi",
         },

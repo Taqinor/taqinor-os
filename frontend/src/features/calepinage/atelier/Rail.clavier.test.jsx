@@ -1,3 +1,6 @@
+/* global process */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -188,5 +191,22 @@ describe('ACAL1284 — le rail vertical d’étapes au clavier', () => {
     expect(boutons[boutons.length - 1]).toBe(screen.getByTestId('cal-rail-avance'))
     await utilisateur.keyboard('{ArrowDown}')
     expect(document.activeElement).toBe(boutons[0])
+  })
+})
+
+/* ACAL2164 — maquettes v2 Main et Documents : la tuile ACTIVE du rail (600, 12 px, dans 60 px) porte `letter-spacing: -0.02em` ;
+   sans lui le mot « Documents » touche les bords de son bouton. On pose la feuille réelle dans le DOM et on lit le style calculé. */
+describe('Rail — la tuile active serre ses lettres comme la maquette v2', () => {
+  afterEach(() => { document.head.innerHTML = '' })
+
+  it('la tuile active a -0.02em, les autres tuiles gardent l’espacement normal', () => {
+    const feuille = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/50-coque-atelier.css'), 'utf8')
+    const style = document.createElement('style')
+    style.textContent = feuille
+    document.head.appendChild(style)
+    document.body.innerHTML = `<div class="cal-coque"><button class="cal-rail-etape" aria-current="step" id="a">Documents</button>`
+      + '<button class="cal-rail-etape" id="b">Panneaux</button></div>'
+    expect(getComputedStyle(document.getElementById('a')).getPropertyValue('letter-spacing')).toBe('-0.02em')
+    expect(getComputedStyle(document.getElementById('b')).getPropertyValue('letter-spacing')).not.toBe('-0.02em')
   })
 })

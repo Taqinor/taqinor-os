@@ -1075,6 +1075,7 @@ function PanneauDocumentsDuCalepinage({
       sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
       chainesDansLeDxf: chainesServies === true,
       enRecalcul: resultatServi?.conception?.en_recalcul === true,
+      causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 

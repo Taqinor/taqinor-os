@@ -35,6 +35,71 @@ from __future__ import annotations
 PHRASE_SUIVI = ("Le module de l'étape Électrique suivait « %s » ; il suit "
                 "maintenant « %s », posé sur le toit.")
 
+#: Lot 69 (perimee-source) — la trace du suivi, HORS des clés saisies (``resultat.CLES_SAISIES``) : ni
+#: l'empreinte de simulation ni celle des documents ne la lisent. ``avant`` = l'entrée d'avant le suivi
+#: (``{}`` sans désignation), ``simulation`` = l'empreinte de la simulation rangée à ce moment-là.
+CLE_MODULE_SUIVI = 'module_pose_suivi'
+#: Le libellé de péremption quand c'est la POSE, pas une saisie, qui a changé le module de l'entrée.
+LIBELLE_MODULE_SUIVI = 'le module de la pose'
+_LIBELLE_SAISIES = 'les saisies électriques'
+
+
+def _hash_simule(resultat):
+    simulation = resultat.get('simulation') if isinstance(resultat, dict) else None
+    return (simulation or {}).get('hash_entree') if isinstance(simulation, dict) else None
+
+
+def _marque_du_suivi(resultat):
+    """La trace du dernier suivi si elle décrit ENCORE l'entrée et la simulation rangées, sinon ``None``
+    (une saisie du module ou une nouvelle simulation depuis le suivi l'éteignent)."""
+    from .electrique import CLE_ENTREE
+
+    marque = resultat.get(CLE_MODULE_SUIVI) if isinstance(resultat, dict) else None
+    entree = resultat.get(CLE_ENTREE) if isinstance(resultat, dict) else None
+    if not isinstance(marque, dict) or not isinstance(entree, dict) or not isinstance(marque.get('avant'), dict):
+        return None
+    if str(entree.get('module_produit')) != str(marque.get('nouveau')):
+        return None
+    if not marque.get('simulation') or marque['simulation'] != _hash_simule(resultat):
+        return None
+    return marque
+
+
+def parties_changees_dites(rangees, parties, stocke=None):
+    """ACAL447 / lot 69 — les libellés des parties changées, la partie électrique NOMMÉE par sa cause.
+
+    ``parties(changer=dict)`` rend les parties d'aujourd'hui, ``changer`` appliqué aux saisies
+    électriques. Quand le dernier suivi du module posé est encore valable, les parties sont recalculées
+    avec le module d'AVANT le suivi : si la partie électrique redevient celle du calcul, c'est la pose
+    (« le module de la pose ») et non une saisie ; sinon les deux sont dites. Sans suivi valable, rien
+    ne change (aucune empreinte n'est recalculée autrement)."""
+    from .simulation import PARTIES_EMPREINTE, parties_changees
+
+    if not rangees or not callable(parties):
+        return []
+    changees = parties_changees(rangees, parties())
+    marque = _marque_du_suivi(stocke) if _LIBELLE_SAISIES in changees else None
+    if marque is None:
+        return changees
+
+    def _avant(donnees):
+        donnees = dict(donnees or {})
+        if str(donnees.get('module_produit')) == str(marque['nouveau']):
+            donnees.pop('module_produit', None)
+            donnees.update(marque['avant'])
+        return donnees
+
+    partie = next(nom for nom, _cles, libelle in PARTIES_EMPREINTE if libelle == _LIBELLE_SAISIES)
+    try:
+        sans_suivi = parties(_avant)
+    except TypeError:  # un appelant qui ne sait pas recalculer : la phrase d'avant, inchangée
+        return changees
+    remplace = [LIBELLE_MODULE_SUIVI] if (isinstance(sans_suivi, dict) and isinstance(rangees, dict)
+                                          and sans_suivi.get(partie) == rangees.get(partie)) \
+        else [LIBELLE_MODULE_SUIVI, _LIBELLE_SAISIES]
+    position = changees.index(_LIBELLE_SAISIES)
+    return changees[:position] + remplace + changees[position + 1:]
+
 
 def _module_a_suivre(document, entree, conception=None):
     """Le ``produit_id`` qui doit remplacer la désignation stockée, ou ``None``.
@@ -117,8 +182,13 @@ def suivre_le_module_pose(calepinage, document, *, user=None):
         courante = dict(frais.get(CLE_ENTREE) or {})
         if (courante.get('module_produit') or None) != ancien:
             return None  # désignation changée entre-temps : la saisie gagne
+        precedent = _marque_du_suivi(frais)
+        avant = (precedent['avant'] if precedent and str(precedent['nouveau']) == str(ancien)
+                 else ({'module_produit': courante['module_produit']} if 'module_produit' in courante else {}))
         courante['module_produit'] = produit.pk
         frais[CLE_ENTREE] = courante
+        frais[CLE_MODULE_SUIVI] = {'avant': avant, 'nouveau': produit.pk,
+                                   'simulation': _hash_simule(frais)}
         return produit.pk
 
     if modifier_resultat(calepinage, _suivre) is None:

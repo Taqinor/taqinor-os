@@ -1303,7 +1303,7 @@ class GabaritDossierReglementaire(TenantModel):
             if not self._texte_plein(limite.get('unite')):
                 return f"La limite « {code} » doit porter son unité."
             if not self._texte_plein(limite.get('source')):
-                return (f"La limite « {code} » doit porter sa SOURCE (texte, "
+                return (f"La limite « {code} » doit porter sa source (texte, "
                         "notice ou contrat qui la fixe) : aucune limite n'est "
                         "reproduite de mémoire.")
         return ''

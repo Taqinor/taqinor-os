@@ -4,7 +4,7 @@
 // `scrollWidth - innerWidth`. La carte peut être absente (ERR121, aucune clé MapTiler) :
 // `#rp9-map` reste un conteneur, la mesure porte sur le DOM du builder.
 import { test, expect, devices } from '@playwright/test'
-import { gotoLeads, createLead, uniq } from './helpers'
+import { gotoLeads, createLead, uniq, poserToitParApi } from './helpers'
 
 // ACAL482 — appareil WebKit réel (iPhone 13) pour TOUT le fichier : la surcharge `test.use`
 // fait lancer WebKit même sous le projet `chromium` (qui garde son `storageState`).
@@ -193,6 +193,8 @@ test('ACAL1807 : carte visible ≥ 45 % de la hauteur à 390 × 664, tiroir réd
   await page.setViewportSize({ width: 390, height: 664 })
   await carteFactice(page)
   const cal = await calepinageDeTest(page, 'Atelier tel ACAL1807')
+  // Lot 69 (toit-vide) : sans toit tracé, la garde « aucun toit tracé » fermerait l'étape Panneaux (outil démarré sur la carte factice).
+  await poserToitParApi(page.request, cal.id)
   await page.goto(`/calepinage/${cal.id}`)
   const tiroir = page.getByTestId('cal-panneau-etape')
   await expect(tiroir).toHaveAttribute('data-deplie', '0', { timeout: 20_000 })

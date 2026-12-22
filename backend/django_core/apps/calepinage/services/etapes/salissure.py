@@ -66,7 +66,7 @@ MODE_ANNUEL = 'annuelle'
 
 REFERENCE = (
     'PVsyst — Soiling loss : la salissure se saisit en facteurs de perte '
-    'MENSUELS, très dépendants de la pluviométrie, sans valeur universelle '
+    'mensuels, très dépendants de la pluviométrie, sans valeur universelle '
     'par défaut (https://www.pvsyst.com/help/project-design/'
     'array-and-system-losses/soiling-loss.html) ; Aurora — System Losses : '
     '« Shading, snow, and soiling losses can all be specified on an annual '

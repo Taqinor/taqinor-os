@@ -90,7 +90,7 @@ REGLES = {
         'besoin_max': True,
     },
     'borne_basse': {
-        'libelle': 'La borne BASSE de la tolérance, retenue telle quelle '
+        'libelle': 'La borne basse de la tolérance, retenue telle quelle '
                    '(pire cas publié par le constructeur)',
         'besoin_max': False,
     },

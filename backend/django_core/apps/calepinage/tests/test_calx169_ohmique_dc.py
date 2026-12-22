@@ -183,7 +183,7 @@ class OmissionsNommeesTest(unittest.TestCase):
         self.assertTrue(etape['motif_omission'])
 
 
-#: ACAL1968 — le réglage de la valeur de CONCEPTION que pose le profil de départ.
+#: ACAL1968 — le réglage de la valeur de conception que pose le profil de départ.
 CONCEPTION = {'ohmique_dc_conception_pct': {
     'valeur': 1.2, 'source': 'texte', 'reference': 'Profil de départ'}}
 

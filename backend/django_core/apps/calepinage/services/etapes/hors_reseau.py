@@ -99,7 +99,7 @@ MENTION_BANQUE_MOIS_CHARGE = (
     'est un résultat).')
 
 MENTION_CONSOMMATION_JOURNALIERE = (
-    'La consommation journalière qui dimensionne la banque est DÉRIVÉE de la '
+    'La consommation journalière qui dimensionne la banque est dérivée de la '
     'courbe de charge assemblée ({total} kWh sur {jours} jour(s)), jamais '
     'saisie séparément : deux chiffres pour une même grandeur finiraient par '
     'diverger.')

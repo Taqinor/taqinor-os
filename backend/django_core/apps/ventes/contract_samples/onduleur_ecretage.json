@@ -1,7 +1,7 @@
 {
   "endpoint": "GET /api/django/public/proposal/<token>/data/",
   "forme_serveur": "partielle",
-  "pourquoi": "Fondateur 04/12/2026 (D1, D3) — clé ``onduleur_ecretage`` : l'onduleur VENDU jugé par l'écrêtage de la SIMULATION du calepinage, calculé avec l'onduleur des LIGNES du devis (jamais la règle des 80 %). Une entrée par option qui vend UN modèle d'onduleur ('avec' / 'sans'). Source : ``apps.ventes.public.payload_onduleur.onduleur_ecretage_public``, qui LIT le bloc rangé ``etude_params.onduleur_ecretage`` (job Celery ``ventes.calculer_ecretage_onduleur``) seulement si son empreinte (calepinage, simulation, lignes onduleur, panneaux, remise) est celle d'aujourd'hui. Clé ABSENTE sans donnée fraîche ; une option sans donnée est omise.",
+  "pourquoi": "Fondateur 04/12/2026 (D1, D3) — clé ``onduleur_ecretage`` : l'onduleur VENDU jugé par l'écrêtage de la SIMULATION du calepinage, calculé avec l'onduleur des LIGNES du devis (jamais la règle des 80 %). Une entrée par option qui vend UN modèle d'onduleur ('avec' / 'sans'). Source : ``apps.ventes.public.payload_onduleur.onduleur_ecretage_public``, qui LIT le bloc rangé ``etude_params.onduleur_ecretage`` (job Celery ``ventes.calculer_ecretage_onduleur``) seulement si son empreinte (calepinage, simulation, lignes onduleur, panneaux, remise) est celle d'aujourd'hui pour un brouillon ; hors brouillon, le bloc rangé est servi tel quel. Clé ABSENTE sans donnée fraîche ; une option sans donnée est omise.",
   "notes": {
     "afficher": "bool — perte_pct >= 1 (D3). Faux : la page ne montre pas le bloc « onduleur supérieur ».",
     "perte_pct": "float — part de l'énergie perdue par écrêtage avec l'onduleur vendu, au champ de l'option (%).",
