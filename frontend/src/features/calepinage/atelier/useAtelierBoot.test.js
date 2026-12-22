@@ -947,3 +947,14 @@ describe('L66R-G1-02 — la teinte des chaînes au démarrage de l’atelier', (
     expect(await pousser(enRecalcul)).toHaveBeenCalledWith(null, 'chaine')
   })
 })
+
+describe('ACAL2155 — raisonDeRelance : la cause servie de la simulation qui repart', () => {
+  it('nomme le motif servi quand la simulation est périmée ; sans motif ou à jour : rien (phrase générale)', async () => {
+    const { raisonDeRelance } = await import('./simulationFraiche')
+    expect(raisonDeRelance({ simulation_perimee: true, motif: 'le matériel a changé depuis le dernier calcul' }))
+      .toBe('La simulation est repartie d’elle-même : le matériel a changé depuis le dernier calcul.')
+    expect(raisonDeRelance({ simulation_perimee: true, motif: '' })).toBeNull()
+    expect(raisonDeRelance({ simulation_perimee: false, motif: 'le matériel a changé' })).toBeNull()
+    expect(raisonDeRelance(null)).toBeNull()
+  })
+})
