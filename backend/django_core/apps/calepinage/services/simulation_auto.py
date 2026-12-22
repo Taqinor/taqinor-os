@@ -49,7 +49,7 @@ __all__ = ['ETAT_A_JOUR', 'ETAT_EN_FILE', 'ETAT_IGNOREE', 'ETAT_INCOMPLETE',
            'relancer_sur_designation',
            'simulation_automatique_en_cours', 'soumettre_relance_du_moteur',
            'coupure_pvgis', 'oublier_reprise_pvgis', 'programmer_reprise_pvgis', 'reprise_pvgis',
-           'noter_dernier_echec', 'oublier_dernier_echec', 'conso_de_la_conception_a_simuler',
+           'noter_dernier_echec', 'oublier_dernier_echec',
            'pose_a_resimuler_pour_la_conso']
 
 ETAT_LANCEE = 'lancee'
@@ -219,7 +219,7 @@ MOTIF_POSE_SIMULEE_SANS_CONCEPTION = ('simulation sans la consommation de la con
                                       'depuis le calcul ; la simulation est refaite.')
 
 
-def conso_de_la_conception_a_simuler(calepinage):
+def _conso_de_la_conception_a_simuler(calepinage):
     """Lot 69 — ``(motif, cle)`` quand la simulation RANGÉE de la pose ne suit pas la consommation de la
     conception du lead : lue sur une AUTRE conception (R27-5,
     ``motif_conso_de_la_conception_changee``) ou simulée SANS conception (rangée depuis : lead neuf) ;
@@ -247,7 +247,7 @@ def conso_de_la_conception_a_simuler(calepinage):
 
 def pose_a_resimuler_pour_la_conso(calepinage):
     """Lot 69 — vrai UNE fois par (pose, consommation à suivre) quand la pose doit suivre la
-    consommation de la conception du lead (:func:`conso_de_la_conception_a_simuler`) ; jamais sur un
+    consommation de la conception du lead (:func:`_conso_de_la_conception_a_simuler`) ; jamais sur un
     calepinage figé (devis accepté) ni dont le devis est ENVOYÉ, la garde des re-simulations
     automatiques. Deux rangements identiques, ou une re-simulation ratée : une seule relance, jamais
     une boucle. Ne lève jamais."""
@@ -256,7 +256,7 @@ def pose_a_resimuler_pour_la_conso(calepinage):
     from .verrou import apres_envoi, est_verrouille
 
     try:
-        motif, conso = conso_de_la_conception_a_simuler(calepinage)
+        motif, conso = _conso_de_la_conception_a_simuler(calepinage)
         if not motif or est_verrouille(calepinage) or apres_envoi(calepinage):
             return False
         cle = 'conso_de_la_conception_suivie:%s:%s' % (calepinage.pk, conso)
