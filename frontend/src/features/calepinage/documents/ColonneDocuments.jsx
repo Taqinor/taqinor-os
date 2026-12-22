@@ -33,6 +33,8 @@ function Erreurs({ erreurs }) {
 function etatDeLaCarte(carte) {
   if (carte.disponible && (carte.aAffecter || carte.reglage)) return { ton: 'manque', texte: `Sans chaînes · ${String(carte.entree?.format || 'DXF').toUpperCase()}` }
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }
+  // Lot 69 — « sans objet » SERVI par `sorties/` (la note de calcul d'un pompage) : jamais déduit du type de lead ici.
+  if (carte.entree?.sans_objet) return { ton: 'manque', texte: 'Sans objet pour un pompage' }
   // ACAL2155 — la simulation repart seule (« en cours ») ou attend un geste (« à relancer ») : la carte le dit.
   if (carte.simulation === 'en_cours') return { ton: 'manque', texte: 'Simulation en cours' }
   if (carte.simulation === 'conception_en_recalcul') return { ton: 'manque', texte: 'Conception en recalcul' }

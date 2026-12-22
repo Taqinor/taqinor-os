@@ -12,4 +12,11 @@ describe('ColonneDocuments — péremption de la simulation (ACAL2155)', () => {
     jeu('a_relancer'); expect(screen.getByTestId('cal-docs-relancer-note_calcul')).toHaveAttribute('href', expect.stringContaining('/7')); cleanup()
     jeu('conception_en_recalcul'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Conception en recalcul'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull()
   })
+
+  it('une note que le serveur sert « sans objet » (pompage) ne se dit pas « Pas encore prête »', () => {
+    const carte = { cle: 'note_calcul', titre: 'N', description: 'd', disponible: false, motif: 'Un pompage n\'a pas de simulation de production.', entree: { format: 'pdf', sans_objet: true } }
+    render(<MemoryRouter><ColonneDocuments calepinageId={7} cartes={[carte]} enCoursDe={() => false} erreursDe={() => null} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Sans objet pour un pompage')
+    expect(screen.queryByTestId('cal-docs-regler-chaines')).toBeNull()
+  })
 })

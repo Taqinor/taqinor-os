@@ -17,7 +17,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/planche.pdf/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "planche_svg",
@@ -26,7 +27,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/planche.svg/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "planche_png",
@@ -35,7 +37,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/planche.svg/",
         "produit_par": "navigateur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "plan_pose_pdf",
@@ -44,7 +47,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/plan-pose.pdf/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "plan_toiture_pdf",
@@ -53,7 +57,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/plan-toiture.pdf/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "plan_masse_pdf",
@@ -62,7 +67,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/plan-masse.pdf/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune parcelle saisie : le plan de masse ne dessine jamais une limite de parcelle qui n'a pas été fournie."
+        "motif_indisponible": "Aucune parcelle saisie : le plan de masse ne dessine jamais une limite de parcelle qui n'a pas été fournie.",
+        "sans_objet": false
       },
       {
         "code": "note_calcul_pdf",
@@ -71,7 +77,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/note-calcul.pdf/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "dxf",
@@ -80,7 +87,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/export.dxf/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "tableur_xlsx",
@@ -89,7 +97,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/export.xlsx/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "tableur_csv",
@@ -98,7 +107,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/export.csv/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "image_3d",
@@ -107,7 +117,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "pack_technique",
@@ -116,7 +127,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/pack-technique/",
         "produit_par": "serveur",
         "disponible": true,
-        "motif_indisponible": null
+        "motif_indisponible": null,
+        "sans_objet": false
       },
       {
         "code": "plan_lestage_pdf",
@@ -125,7 +137,8 @@
         "endpoint": "/api/django/calepinage/calepinages/41/plan-lestage.pdf/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucun système de fixation n'est saisi dans le catalogue de la société : la nomenclature de fixation n'est pas calculée. Saisissez un système et ses composants (rôle, unité, règle de quantité, source) pour l'obtenir."
+        "motif_indisponible": "Aucun système de fixation n'est saisi dans le catalogue de la société : la nomenclature de fixation n'est pas calculée. Saisissez un système et ses composants (rôle, unité, règle de quantité, source) pour l'obtenir.",
+        "sans_objet": false
       }
     ]
   },
@@ -145,7 +158,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/planche.pdf/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué."
+        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
+        "sans_objet": false
       },
       {
         "code": "planche_svg",
@@ -154,7 +168,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/planche.svg/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué."
+        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
+        "sans_objet": false
       },
       {
         "code": "planche_png",
@@ -163,7 +178,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/planche.svg/",
         "produit_par": "navigateur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué."
+        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
+        "sans_objet": false
       },
       {
         "code": "plan_pose_pdf",
@@ -172,7 +188,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/plan-pose.pdf/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué."
+        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
+        "sans_objet": false
       },
       {
         "code": "plan_toiture_pdf",
@@ -181,7 +198,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/plan-toiture.pdf/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué."
+        "motif_indisponible": "Aucune conception enregistrée : la planche se compose de la géométrie stockée, jamais d'un tracé reconstitué.",
+        "sans_objet": false
       },
       {
         "code": "plan_masse_pdf",
@@ -190,7 +208,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/plan-masse.pdf/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune parcelle saisie : le plan de masse ne dessine jamais une limite de parcelle qui n'a pas été fournie."
+        "motif_indisponible": "Aucune parcelle saisie : le plan de masse ne dessine jamais une limite de parcelle qui n'a pas été fournie.",
+        "sans_objet": false
       },
       {
         "code": "note_calcul_pdf",
@@ -199,7 +218,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/note-calcul.pdf/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : la note de calcul ne se rend pas à partir de grandeurs absentes."
+        "motif_indisponible": "Aucune conception enregistrée : la note de calcul ne se rend pas à partir de grandeurs absentes.",
+        "sans_objet": false
       },
       {
         "code": "dxf",
@@ -208,7 +228,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/export.dxf/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : la géométrie exportée serait vide."
+        "motif_indisponible": "Aucune conception enregistrée : la géométrie exportée serait vide.",
+        "sans_objet": false
       },
       {
         "code": "tableur_xlsx",
@@ -217,7 +238,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/export.xlsx/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : la géométrie exportée serait vide."
+        "motif_indisponible": "Aucune conception enregistrée : la géométrie exportée serait vide.",
+        "sans_objet": false
       },
       {
         "code": "tableur_csv",
@@ -226,7 +248,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/export.csv/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : la géométrie exportée serait vide."
+        "motif_indisponible": "Aucune conception enregistrée : la géométrie exportée serait vide.",
+        "sans_objet": false
       },
       {
         "code": "image_3d",
@@ -235,7 +258,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucun rendu 3D enregistré pour ce calepinage."
+        "motif_indisponible": "Aucun rendu 3D enregistré pour ce calepinage.",
+        "sans_objet": false
       },
       {
         "code": "pack_technique",
@@ -244,7 +268,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/pack-technique/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune pièce disponible : un dossier technique ne se remet pas amputé en silence."
+        "motif_indisponible": "Aucune pièce disponible : un dossier technique ne se remet pas amputé en silence.",
+        "sans_objet": false
       },
       {
         "code": "plan_lestage_pdf",
@@ -253,7 +278,8 @@
         "endpoint": "/api/django/calepinage/calepinages/42/plan-lestage.pdf/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune conception enregistrée : le plan de lestage se dessine sur la géométrie stockée."
+        "motif_indisponible": "Aucune conception enregistrée : le plan de lestage se dessine sur la géométrie stockée.",
+        "sans_objet": false
       }
     ]
   }
