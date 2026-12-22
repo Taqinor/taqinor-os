@@ -283,10 +283,12 @@ def _devis_agricole():
 
 def lead_refuse_le_devis(calepinage):
     """LE critère du refus serveur (``devis._refuser_lead_agricole``, lu sur la
-    fiche du lead), jamais recopié : ``True``/``False``, ``None`` sans lead. La
-    porte et l'atelier le lisent, pas le marché d'une conception rangée."""
+    fiche du lead), jamais recopié : ``True``/``False``, ``None`` sans lead lisible
+    (aucun lead, ou société non enregistrée : une copie en mémoire n'a pas de fiche en base,
+    comme ``devis_retenu._lire_conception``). La porte et l'atelier le lisent, pas le
+    marché d'une conception rangée."""
     lead_id = getattr(calepinage, 'lead_id', None)
-    if not lead_id:
+    if not lead_id or getattr(getattr(calepinage, 'company', None), 'pk', None) is None:
         return None
     from apps.crm.selectors import get_company_lead
 
