@@ -609,6 +609,8 @@ def noter_dernier_echec(calepinage, champ, motif):
     rangée avec l'empreinte d'entrée qu'il a lue, pour que ``GET resultat/`` la redise après un
     rechargement. Empreinte illisible ⇒ rien n'est rangé (jamais une cause qui ne décrit plus ce
     dossier). Ne lève jamais : l'échec, lui, est déjà publié par le job."""
+    from django.utils import timezone
+
     from core import cache as cache_tenant
 
     from .simulation import construire_contexte
@@ -618,7 +620,8 @@ def noter_dernier_echec(calepinage, champ, motif):
         if not empreinte or not motif:
             return
         cache_tenant.set(calepinage.company_id, _cle_dernier_echec(calepinage.pk),
-                         {'champ': champ or '', 'motif': motif, 'hash_entree': empreinte},
+                         {'champ': champ or '', 'motif': motif, 'hash_entree': empreinte,
+                          'le': timezone.now().isoformat()},  # Lot 73 (P87-2) : quand
                          timeout=DUREE_MARQUEUR_S)
     except Exception:  # noqa: BLE001 — l'échec est déjà publié ; sa mémoire ne le fait pas tomber (D-ENF22-BLE001)
         logger.exception('Lot 69 : cause du dernier échec non rangée (calepinage %s)', calepinage.pk)
@@ -646,7 +649,8 @@ def _dernier_echec_de_cette_entree(calepinage, empreinte):
     rangee = (getattr(calepinage, 'resultat', None) or {}).get(CLE_SIMULATION)
     if isinstance(rangee, dict) and rangee.get('hash_entree') == empreinte:
         return None
-    return {'champ': note.get('champ') or '', 'motif': note['motif']}
+    return {'champ': note.get('champ') or '', 'motif': note['motif'],
+            **({'le': note['le']} if note.get('le') else {})}
 
 
 def programmer_reprise_pvgis(calepinage, hash_entree, *, essai=1):

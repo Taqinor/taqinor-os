@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { formatDate } from '../../../lib/format'
+import { formatDate, formatDateTime } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -387,5 +387,23 @@ describe('Refus de la conception qui nomme un champ de la fiche (P87-4)', () => 
     expect(correction).toHaveTextContent(`(à corriger : ${data.refus_objet})`)
     expect(within(correction).getByRole('link', { name: 'Ouvrir la fiche du lead' }))
       .toHaveAttribute('href', '/crm/leads/12?champ=jours_ouverture')
+  })
+})
+
+/* Lot 73 (P87-2) — un échec dit QUAND, propose « Réessayer » (la même simulation), et un second échec se voit. */
+describe('Échec de simulation : heure et nouvel essai (P87-2)', () => {
+  it('PVGIS injoignable : heure servie, « Réessayer » relance, la nouvelle heure remplace l’ancienne', async () => {
+    const motif = 'PVGIS est injoignable ou trop lent à répondre.'
+    const echec = (le) => ({ data: { job_id: 5, statut: 'failed', progress_pct: 5, resultat: null, message_erreur: motif,
+      termine_le: le, elements: [{ statut: 'failed', champ: 'production', motif }] } })
+    const [premier, second] = ['2026-12-22T19:35:12+01:00', '2026-12-22T19:41:40+01:00']
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 5, kind: 'calepinage', nature: 'simulation' } })
+    calepinageApi.moteur.resultat.mockResolvedValueOnce(echec(premier)).mockResolvedValueOnce(echec(second))
+    render(<MemoryRouter><BoutonCalculer calepinageId={44} intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    expect(await screen.findByTestId('cal-echec-heure')).toHaveTextContent(formatDateTime(premier))
+    fireEvent.click(screen.getByTestId('calx48-reessayer'))
+    await waitFor(() => expect(screen.getByTestId('cal-echec-heure')).toHaveTextContent(formatDateTime(second)))
+    expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(44, { forcer: true })
   })
 })

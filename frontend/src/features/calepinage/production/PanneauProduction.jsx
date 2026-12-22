@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
-import { formatDate, formatNumber, formatPercent } from '../../../lib/format'
+import { formatDateTime, formatDate, formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
 import RetourAtelier from '../atelier/RetourAtelier'
@@ -228,7 +228,7 @@ export function BoutonCalculer({
   // après un rechargement, le motif et le bon bouton reviennent (jamais « Calcul en cours »). Elle part dès que le
   // serveur ne la sert plus (calcul réussi, entrée changée).
   const echecServi = data?.simulation_automatique?.dernier_echec || null
-  const cleEchecServi = echecServi ? `${echecServi.champ || ''}|${echecServi.motif || ''}` : ''
+  const cleEchecServi = echecServi ? `${echecServi.champ || ''}|${echecServi.motif || ''}|${echecServi.le || ''}` : ''
   const [refus, setRefus] = useState(() => refusDuDernierEchec(echecServi))
   const [cleEchecVue, setCleEchecVue] = useState(cleEchecServi)
   if (cleEchecVue !== cleEchecServi) {
@@ -462,6 +462,7 @@ export function BoutonCalculer({
         <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-destructive' : 'text-sm text-destructive'}
           role="alert" data-testid="calx48-refus">
           <MotifRefus calepinageId={calepinageId} motif={refus.motif} />
+          {refus.le && <span data-testid="cal-echec-heure">{` Échec du ${formatDateTime(refus.le)}.`}</span>}
           <LienHorsReglages calepinageId={calepinageId} champ={refus.champ} cible={refus.cible} motif={refus.motif} />
           {refusRenvoieAuxReglages(refus) && (
             <>

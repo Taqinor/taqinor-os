@@ -1074,6 +1074,7 @@ retiré plus un hook ajouté.
 | `cal-puce-prix-manquant` | étape Panneaux, bande de la carte : le même dire sous « De la consommation » déplié (lot 73). |
 | `cal-conception-prix-manquant` | étape Résultats : le même dire dans le refus de la conception (lot 73). |
 | `cal-correction-fiche` | étape Panneaux et Résultats : « (à corriger : …) Ouvrir la fiche du lead » d'un refus qui nomme un champ (lot 73). |
+| `cal-echec-heure` | étape Résultats et Production : « Échec du <date heure>. » sous le motif d'une simulation échouée (lot 73). |
 | `cal-panneaux-actualiser-conception` | étape Panneaux : « Actualiser » pendant le premier calcul de la conception du lead (relecture E5 B1). |
 | `cal-panneaux-option-max` | étape Panneaux : option « Le plus de panneaux ». |
 | `cal-panneaux-retirer-un` | étape Panneaux : « Retirer un panneau » en Guidé, grisé avec sa raison (T4-X7-012). |
