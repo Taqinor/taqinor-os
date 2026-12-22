@@ -560,7 +560,17 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
                                          prix_vente=Decimal('1100'), prix_achat=Decimal('1'), quantite_stock=100)
         LigneDevis.objects.create(devis=devis, produit=panneau,
                                   designation='Panneau Jinko 550W', quantite=Decimal(7), prix_unitaire=Decimal('1100'))
-        cible = self._contexte(calepinage)['cible']
+        # La pompe NOMMÉE est celle de la ligne du devis, sans aucun prix.
+        pompe = Produit.objects.create(company=self.company, nom='Pompe immergée 5,5 CV', sku='A1268-POM',
+                                       prix_vente=Decimal('9000'), prix_achat=Decimal('1'), quantite_stock=1,
+                                       pompe_kw=Decimal('4'))
+        LigneDevis.objects.create(devis=devis, produit=pompe, designation='Pompe immergée 5,5 CV',
+                                  quantite=Decimal(1), prix_unitaire=Decimal('9000'))
+        contexte = self._contexte(calepinage)
+        self.assertEqual(contexte['pompe_devis'], {
+            'devis': {'id': devis.pk, 'reference': 'DEV-202611-1268'}, 'produit': pompe.pk,
+            'designation': 'Pompe immergée 5,5 CV', 'pompe_kw': 4.0})
+        cible = contexte['cible']
         self.assertEqual((cible['panneaux'], cible['source'], cible['refus']), (7, 'devis', None))
         self.assertEqual(cible['panel_watt'], 550)
         self.assertEqual(cible['devis_agricole'], {'id': devis.pk, 'reference': 'DEV-202611-1268'})
@@ -588,6 +598,7 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         lu = reponse.data['cible']
         self.assertEqual((lu['panneaux'], lu['source'], lu['devis_agricole']),
                          (7, 'devis', {'id': None, 'reference': None}))
+        self.assertIsNone(reponse.data['pompe_devis'])
         self.assertNotIn('DEV-202611-1268', str(reponse.data['cible']))
 
 

@@ -138,6 +138,7 @@
       "PREFEREE"
     ],
     "variante": null,
+    "pompe_devis": null,
     "chiffrage": {
       "marche": "residentiel",
       "regles_calcul": 15,
@@ -148,6 +149,14 @@
       "couverture_pct": {"valeur": 55.0, "unite": "%", "source": "conception", "etat": "servi"},
       "omissions": [],
       "recalcul_en_cours": false
+    }
+  },
+  "exemple_pompe_devis": {
+    "pompe_devis": {
+      "devis": {"id": 77, "reference": "DEV-202611-0077"},
+      "produit": 412,
+      "designation": "Pompe immergée 5,5 CV triphasée",
+      "pompe_kw": 4.0
     }
   },
   "exemple_variante": {
@@ -284,6 +293,7 @@
       "nom": "Devis DEV-202610-0002",
       "devis": 2
     },
+    "pompe_devis": null,
     "chiffrage": {
       "marche": "residentiel",
       "regles_calcul": 15,
@@ -471,6 +481,7 @@
       "PREFEREE"
     ],
     "variante": null,
+    "pompe_devis": null,
     "chiffrage": {
       "marche": "residentiel",
       "regles_calcul": 15,

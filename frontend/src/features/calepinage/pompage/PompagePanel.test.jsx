@@ -974,3 +974,31 @@ describe('Lot 69 — le calcul ÉCRIT dans le calepinage : l\u2019écran le dit 
       .toHaveTextContent(`Rien n’a été enregistré dans le calepinage : ${RESULTAT_VIDE.motif_non_enregistre}.`)
   })
 })
+
+describe('Lot 69 — la pompe nommée est celle du devis agricole', () => {
+  const POMPE_DEVIS = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_pompe_devis').pompe_devis
+  const servir = (produit) => {
+    designContext.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_design_context', 'exemple_vide'),
+      prefill_lead: null, pompe_devis: { ...POMPE_DEVIS, produit } } })
+    pompage.mockResolvedValue({ data: RESULTAT })
+  }
+
+  it('dit « Pompe du devis » avant tout calcul ; une autre sélection n’est qu’une proposition', async () => {
+    servir(POMPE_DEVIS.produit)
+    rendre()
+    expect(await screen.findByTestId('cal-pompage-pompe-devis'))
+      .toHaveTextContent(`Pompe du devis ${POMPE_DEVIS.devis.reference} : ${POMPE_DEVIS.designation}`)
+    calculer()
+    expect(await screen.findByTestId('cal-pompage-pompe')).toHaveTextContent('Autre pompe proposée par le calcul')
+    expect(screen.queryByText(/Pompe retenue/)).toBeNull()
+  })
+
+  it('la sélection du calcul est la pompe du devis : aucune seconde pompe', async () => {
+    servir(RESULTAT.pompe.produit)
+    rendre()
+    await screen.findByTestId('cal-pompage-pompe-devis')
+    calculer()
+    await screen.findByTestId('cal-pompage-variateur')
+    expect(screen.queryByTestId('cal-pompage-pompe')).toBeNull()
+  })
+})

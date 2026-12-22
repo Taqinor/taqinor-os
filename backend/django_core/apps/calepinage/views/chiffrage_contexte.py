@@ -31,7 +31,23 @@ def avec_chiffrage(contexte, calepinage, user=None):
         calepinage=_conception_servie(contexte, calepinage),
         company=getattr(calepinage, 'company', None)))
     servi = servi if _lit_les_devis(user) else _sans_montants(servi)
+    servi['pompe_devis'] = _pompe_devis(servi, calepinage) if _nomme_les_devis(user) else None
     return servi if _nomme_les_devis(user) else _sans_devis_nomme(servi)
+
+
+def _pompe_devis(contexte, calepinage):
+    """La pompe du devis agricole du lead, pour un calepinage de pompage :
+    ``{devis: {id, reference}, produit, designation, pompe_kw}`` ou ``None``
+    (lue par le sélecteur de ventes, aucun prix)."""
+    if (contexte.get('chiffrage') or {}).get('marche') != 'agricole':
+        return None
+    from apps.ventes.selectors_calepinage import cible_du_devis_agricole_du_lead
+
+    lu = cible_du_devis_agricole_du_lead(
+        getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None))
+    if not lu or not lu.get('pompe'):
+        return None
+    return dict(lu['pompe'], devis=lu['devis'])
 
 
 def _nomme_les_devis(user):
