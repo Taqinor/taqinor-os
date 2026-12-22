@@ -1,0 +1,102 @@
+Rejeu direct n°2 du lot 2 — constats au fil de l'eau (pile chl5, sha annoncé a7d14b3c3 ; /api/django/version/ répond 404, sha non relu)
+Horloge du navigateur figée au 21/12/2026 10:30 Africa/Casablanca ; le serveur calcule au 22/12 (retards d'un jour = artefact).
+Captures : captures/ (copiées depuis le scratch r2/cap). Traces : p*.json.
+
+== Contre-vérification des défauts du rejeu n°1 ==
+R2 CORRIGÉ — rev_directeur 1440, /chantiers?id=71 (captures/p1_fiche71.png) : « Prêt à poser ? 3 sur 4 », « Date et équipe :
+  21 déc. · équipe à choisir » avec un rond orange (non cochée), prochaine action « Choisir l'équipe de pose ». Liste : filtre
+  « Prêts à poser 1 » = Youssef Bennani seul (p1.json mesures.filtre_Prêts à poser).
+R6 CORRIGÉ (fiche) — rev_directeur 1440, /chantiers?id=72 (captures/p1_fiche72.png) : bouton « Replanifier la pose » sous l'entête ;
+  frise « Installé — prévu 24 déc. » (plus de 19 déc.). Le dialogue Replanifier est rejoué en P3.
+R1 PERSISTE (en partie) — rev_directeur 1440, /chantiers?id=69, fil du chantier défilé jusqu'à l'événement de création
+  (captures/p1b_directeur_fil_cree69.png) : « Chantier créé — Chantier créé à l'acceptation du devis DEV-L5-01 par demo_admin ·
+  par un membre de l'équipe ». L'identifiant de connexion « demo_admin » reste imprimé dans le texte de l'événement, juste avant
+  « par un membre de l'équipe » qui le contredit. Même texte sur les fiches 68, 71, 72, 73 (p1.json, fiche*.logins = demo_admin)
+  et dans Tout le détail > Documents & historique (« ✨ Chantier créé à l'acceptation du devis DEV-L5-01 par demo_admin — par un
+  membre de l'équipe », p1b_directeur.json d69_Documents_historique ; capture p1b_directeur_d69_Documents_histor.png).
+  Corrigé ailleurs : « Date et équipe » nomme l'équipe (« 25 déc. · Équipe Hamza », « 21 déc. · Hamza Chef »), les autres
+  événements disent « par un membre de l'équipe », la note du Directeur dit « par Directeur ».
+  Attendu : aucun identifiant de connexion dans le fil ni l'historique.
+V5 CORRIGÉ pour Interventions (colonne Technicien « Hamza Chef », p1b_directeur_d73_Interventions.png) ; Historique : voir R1.
+P1 tenus : filtres En retard (Idrissi, Kasbah), Matériel manquant (Riad Fassi), Prêts à poser (Bennani), Mes chantiers (vide pour le
+  Directeur), « Tous 13 » remet tout ; recherche « Fassi » -> Riad Fassi ; note au fil persistée après rechargement (« Rejeu L2 direct
+  n°2 … par Directeur », captures/p1b_apres_echap.png) ; « Ce que voit le client » : aucun prix, Échap ferme l'aperçu et laisse la fiche.
+  0 erreur console, 0 requête en échec hors /api/django/version/ (sonde du relecteur).
+
+R7 CORRIGÉ — rev_technicien 1440, /chantiers?id=69 > Tout le détail > Contrats (captures/p2_technicien_contrats69.png) : une seule
+  carte « Livraison du matériel » LIV-202612-0002 « Version sans montant » ; idem 73 (LIV-202612-0006 une fois). Contrat : « porte des
+  montants : il n'est pas visible avec votre profil ». Aucun montant dans le texte de la page (p2_technicien.json).
+R4 CORRIGÉ — rev_commercial 1440 : menu latéral sans « Demandes d'achat » ; /chantiers/demandes-achat dit « Accès refusé — Vous n'avez
+  pas le droit d'ouvrir les demandes d'achat » (captures/p2_commercial_demandes.png). Idem rev_adminventes (p2_adminventes.json).
+  Reste : le GET /api/django/installations/demandes-achat/ part quand même et répond 403 (console « Failed to load resource 403 ») et un
+  toast « Accès réservé aux rôles du module. » double le message de la page. Bruit, pas bloquant.
+V6 CORRIGÉ (un seul message) — rev_commercial 1440, /chantiers/reception?id=75 (captures/p2_commercial_reception.png) : une seule ligne
+  « Ce chantier est introuvable ou vous n'y avez pas accès. », plus de toasts empilés. Reste : la page est nue (ni menu, ni titre, ni lien
+  de retour, fond coupé en deux couleurs à 770 px) : le seul moyen d'en sortir est le bouton Précédent du navigateur. Même page pour
+  rev_technicien sur la réception 75 (chantier d'une autre équipe). Voir N2.
+
+== P3 (rev_responsable, 1440x900) — script s3.cjs, trace p3.json ==
+R3 CORRIGÉ — Planning, semaine du 21 déc. : la case Équipe Hamza / Mer. 23 (Usine Atlas Plast + Riad Fassi, « Deux chantiers le même jour ») tient dans sa cellule, bordure orange, aucun débordement (détecteur de chevauchement : 0). Capture p3_planning.png.
+V1 CORRIGÉ — bouton « Planifier Villa Idrissi » (aria) : couvert avant défilement (elementFromPoint ≠ bouton à y=975 dans 900 px), au premier plan après scrollIntoView ; clic → dialogue « Planifier la pose · Villa Idrissi » (date 21/12/2026, Technicien « Garder le technicien actuel », mention « le client n'est pas prévenu automatiquement »). Fermé par Annuler, 0 écriture (mutations : seulement login). Capture p3_planifier_dialog.png.
+R6 CORRIGÉ (bouton + dialogue) — fiche 72 Hôtel Al Kasbah (En cours) : « Replanifier la pose » présent, dialogue « Replanifier la pose · Hôtel Al Kasbah » s'ouvre, sans écriture (mutations : login seul). La fermeture par « Annuler » n'a pas abouti dans le script (sélecteur ambigu : la fiche est elle-même un role=dialog) : rejouée plus bas. Capture p3_replanifier_dialog.png.
+
+N3 [S2] Hôtel Al Kasbah : trois dates de pose différentes selon l'écran, et le dialogue « Replanifier » part de la mauvaise.
+  Gestes : rev_responsable, /chantiers?id=72 puis « Replanifier la pose » ; /chantiers vue Liste ; /planning.
+  Vu : en-tête de fiche « pose le jeudi 24 décembre, Équipe Karim » et frise « Installé prévu 24 déc. » ; fil « Date de pose prévue : — → 21 déc. 2026 » ; dialogue Replanifier pré-rempli « Date de pose 16/12/2026 » ; liste « POSE PRÉVUE 16/12/2026 » ; Planning : Jeu. 24 « Jour 3 sur 4 » et Ven. 25 « Jour 4 sur 4 » (donc la pose finit le 25, pas le 24 annoncé par la frise) ; Matériel « Déjà sur le chantier : jour à dater ».
+  Attendu : une seule date de pose (début et fin) cohérente sur fiche, frise, dialogue, liste et planning ; le dialogue Replanifier devrait partir de la date que l'en-tête affiche.
+  Captures : p3_replanifier_dialog.png, p3_liste.png, p3_planning.png, p3_materiel.png.
+
+R5 PERSISTE (liste) — Omar Tazi (CHT-202612-0001) : fiche « pose le lundi 21 décembre », « 21 déc. · Hamza Chef » ; Matériel « Lun. 21 … Hamza Chef » ; Planning ligne Hamza Chef, Lun. 21 « Omar Tazi · Pose » ; MAIS liste (vue Liste) : TECHNICIEN « un membre de l'équipe », POSE PRÉVUE « 28/12/2026 ». Captures p3_liste.png, p3_fiche68.png, p3_materiel.png, p3_planning.png.
+
+N4 [S2] Liste des chantiers, colonne TECHNICIEN : « un membre de l'équipe » affiché pour 9 chantiers sur 13, y compris ceux SANS équipe.
+  Gestes : rev_responsable, /chantiers, vue « Liste ».
+  Vu : Villa Idrissi (fiche : « équipe à choisir ») → « un membre de l'équipe » ; Villa El Amrani et Boulangerie Nour (Matériel : « équipe à choisir ») → « un membre de l'équipe » ; Youssef Bennani (fiche : « Équipe Hamza ») → « un membre de l'équipe ».
+  Attendu : le nom de l'équipe ou « équipe à choisir », comme sur la fiche (R2) ; le repli « un membre de l'équipe » laisse croire qu'une personne est affectée et rend le filtre/tri par technicien inutilisable.
+  Capture : p3_liste.png.
+
+N2 [S3] Page « introuvable ou pas d'accès » sans aucune sortie.
+  Gestes : rev_commercial puis rev_technicien, 1440, URL directe /chantiers/reception?id=75.
+  Vu : une seule ligne « Ce chantier est introuvable ou vous n'y avez pas accès. » sur une page sans menu, sans titre, sans bouton ni lien de retour ; le fond s'arrête à mi-hauteur.
+  Attendu : le cadre habituel (menu) ou au moins un lien « Revenir aux chantiers » ; ici le seul moyen d'en sortir est le bouton Précédent du navigateur (un technicien qui ouvre un lien reçu sur WhatsApp n'en a pas).
+  Captures : p2_commercial_reception.png.
+
+== P4 (rev_technicien, 390x844 tactile) — scripts s4.cjs / s4b.cjs, traces p4.json / p4b.json ==
+R8 CORRIGÉ — /ma-journee/fin-de-journee/4 : scrollWidth 390 = innerWidth 390 ; conteneurs ch-coque / ch-fin à 390 px, x=0 ; cartes 358 px. Capture p4_fin_de_journee.png.
+« Sur le toit » (/ma-journee/sur-le-toit/4, Usine Atlas Plast) : l'étape 2 Sécurité est « En cours », « Signer les consignes » grisé ; « Pose et photos » (check-list, numéros de série) est « à venir » sur cet écran. Case « EPI portés » cochée → POST cocher-safety 200 → tenue après rechargement → décochée (état d'origine rétabli). Captures p4_sur_le_toit.png, p4b_securite_coche.png, p4b_securite_reload.png. Les consignes n'ont pas été signées (interdit).
+Check-list jouée depuis Ma journée > « Check-list 5 points restants » (feuille) : « Coffret DC » cochée → POST cocher-checklist 200, 55 % → 64 %, après rechargement Ma journée dit « 4 points restants ». Capture p4b_checklist_apres.png. (Laissée cochée : écriture permise.)
+R1 PERSISTE aussi côté technicien — dans cette même feuille Check-list, chaque point fait porte « par rev_technicien le 21/12/2026 » (et « par rev_technicien le 22/12/2026 » pour le point que je viens de cocher) : l'identifiant de connexion est imprimé sept fois au lieu de « Hamza Chef ». Capture p4b_checklist_apres.png. Attendu : le nom de la personne (Hamza Chef), comme sur la carte d'appareil (« Hamza Chef — Mozilla… ») et le « Bonjour Hamza ».
+V2 PERSISTE — Ma journée > « Il me manque du matériel » (feuille) : la liste « Choisir dans le matériel du chantier » propose, après Panneau mono 550W, Onduleur réseau 10kW, Kit fixation toiture, Crochets de toit inox, Structures acier, Tableau De Protection AC/DC, l'option « Installation et mise en service » (une prestation, pas du matériel). Relevé DOM des <option> de la vraie feuille (p4b.json manque_select) ; capture p4b_il_me_manque.png (liste fermée, le menu natif ne se capture pas). Feuille fermée sans envoyer.
+Ma journée, carte « Maintenant » : « Check-list du jour 6 / 11 » reste à 6 après la coche alors que la tuile voisine passe à « 4 points restants » (7/11) : à vérifier, probablement le décalage d'un jour du serveur (coche datée du 22, écran au 21).
+Numéro de série : Ma journée > « Numéros de série 97 sur 222 » ; sans composant choisi, « Ajouter le relevé » répond « Choisissez le composant » (bon garde-fou, rien n'est écrit) ; composant « Onduleur réseau 10kW (1/6) » + « REVUE-L2B-OND-0003 » → POST ajouter-serial 201, la feuille passe à 98/222 et « Onduleur réseau 10kW 2/6 » ; après rechargement la tuile dit 98 et le numéro est dans la liste. Captures p4c_series_saisi.png, p4c_series_apres.png, p4c_series_reload.png (trace p4c.json). Laissé en place (écriture permise).
+À vérifier (règle métier, pas un constat) : depuis Ma journée, check-list et numéros de série s'écrivent alors que « Sur le toit » montre la Sécurité non signée et « Pose et photos » « à venir ». Les deux chemins ne disent pas la même chose sur l'ordre imposé.
+
+== P7 (gel, 1440x900) — scripts s7.cjs / s7b.cjs, traces p7_responsable.json, p7_directeur.json, p7b_directeur.json ==
+Responsable : « Tous les chantiers » > « Par étape » ; carte Boulangerie Nour (CHT-202612-0012, Signé) glissée à la souris jusqu'à la colonne « Installé » → bandeau rouge pleine largeur « Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir. » + annonce lecteur d'écran « Carte … non déplacée … elle reste dans la colonne Signé » ; AUCUNE requête d'écriture ; statut relu « signe ». Puis PATCH /api/django/installations/chantiers/79/ {statut: installe} → 409 state_conflict « Passage de Signé à Installé refusé : un pas à la fois. » ; statut relu « signe ». Captures p7_responsable_avant.png, p7_responsable_apres.png. Le bandeau disparaît seul après ~3 à 5 s (présent à t+0,25 s et t+1,75 s, absent à t+4,75 s).
+N1 [S2] Directeur : le refus du gel n'offre pas de « passer outre ».
+  Gestes : rev_directeur, /chantiers > « Par étape » ; carte Boulangerie Nour glissée de « Signé » à « Installé » (p7_directeur.json), rejoué avec Villa El Amrani de « Signé » à « Planifié » (p7b_directeur.json).
+  Vu : exactement le même bandeau que pour le Responsable (« Mouvement impossible : … une étape à la fois … »), aucun bouton ni lien « passer outre » / « forcer » dans la page (recherche sur tous les boutons visibles : 0), aucun dialogue, aucune requête. Captures p7b_directeur_t0.png, p7_directeur_apres.png.
+  Attendu (brief, P1 et P7) : pour le Directeur, le refus est marqué « passer outre » et ouvre le dialogue commun (le Directeur n'est jamais bloqué). Non joué : le saut par la fiche ou par un gel « il manque quelque chose » sur un pas voisin (aurait pu changer réellement un statut, interdit).
+
+== P5 / P6 courts (non-régression) — script s56.cjs, traces p5.json, p6.json ==
+P5 PASS — lien public de suivi (liens.txt) à 390 : « Votre équipe est en route — Arrivée prévue lundi 21 décembre, entre 9 h et 10 h », étapes 5 sur 7, « Technicien : Youssef Technicien », aucun identifiant, aucun montant, scrollWidth 390. Faux jeton → « Ce lien n'est plus valide … répondez simplement au message … » (404 API attendu). Captures p5_suivi.png, p5_faux.png.
+P6 PASS — rev_responsable tablette 1180x820, /chantiers/reception?id=75 : réserve « Rejeu L2 direct n°2 : réserve de test (à lever) » ajoutée → Ouverte après rechargement → « Lever » → dialogue « Lever cette réserve ? … » → « Lever la réserve » → Levée après rechargement. « Remis au client aujourd'hui 1 sur 6 prêt ». Pas de débordement (1180). Capture p6_apres.png. Rien signé.
+
+=== Navigation libre (~10 min, rev_responsable puis rev_technicien) — traces/p8_*.json, p8b_*.json ===
+Pages : Aujourd'hui, Chantiers (Par étape + Liste), fiches 69/73, Planning, Matériel, Parc posé, Demandes d'achat, réception 75, Ma journée, sur-le-toit 4, fin de journée 4.
+Mesures : 0 requête en échec (4xx/5xx), 0 erreur console, 0 pageerror, 0 mutation sur les deux rôles. Technicien : aucun montant (DH) relevé sur aucune page.
+Replanifier (Hôtel Al Kasbah, responsable) : dialogue ouvert puis « Annuler » -> dialogue fermé, 0 écriture (captures/p8_responsable_replanifier_annule.png).
+
+N5 [S3] Aujourd'hui (technicien, 390 px) : le champ « Chantier, équipe, … » chevauche la carte d'en-tête « Chantiers · Mardi 22 décembre » et la mention « ✓ Tout est à jour · 10:30 » déborde sous la carte ; titre de barre tronqué « Aujou… ».
+  Geste : connexion rev_technicien, viewport 390x844, /chantiers/aujourdhui. Capture : captures/p8b_technicien_aujourdhui.png (regardée).
+  Attendu : recherche sous l'en-tête ou repliée en icône, rien qui recouvre la date.
+
+=== V3 (vignettes photos, fiche 73 Usine Atlas Plast, directeur) — traces/p9_directeur.json ===
+Pastille « Photos 0 », onglet Photos « 0 photo · 0/3 phase couverte · Aucun fichier », aucune <img>. NON JOUABLE (pas de photo sur ce chantier).
+À vérifier : Ma journée du technicien annonce « Photos du jour 6 prises » pour la même intervention alors que la fiche affiche 0 photo (source différente ou incohérence ; non tranché).
+
+=== Menu « Autres actions » fiche 79 (directeur) — traces/p9b_directeur.json, captures/p9b_directeur_menu79.png ===
+Menu : « Annuler ce chantier… », « Toutes les commandes du chantier ». Aucune entrée pour passer outre / forcer une étape : confirme N1 (aucun chemin « passer outre » ni par glisser ni par la fiche).
+Même capture : fil « Chantier créé à l'acceptation du devis DEV-L5-11 par demo_admin · par un membre de l'équipe » -> deux auteurs contradictoires sur une ligne (R1 PERSISTE, côté directeur aussi).
+
+=== R9 (note) ===
+API argent chantier 68 : échéance Acompte montant_ttc "96.00" (non vu à l'écran). Noté, non compté.

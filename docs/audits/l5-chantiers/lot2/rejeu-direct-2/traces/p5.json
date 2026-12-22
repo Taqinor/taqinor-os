@@ -1,0 +1,41 @@
+{
+ "requetes_en_echec": [
+  {
+   "etape": "faux",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/public/installations/intervention/jeton-invalide-rejeu-l2b-000000000000000000/"
+  }
+ ],
+ "console": [
+  {
+   "etape": "faux",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  }
+ ],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "suivi",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p5_suivi.png"
+  },
+  {
+   "etape": "faux",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p5_faux.png"
+  }
+ ],
+ "mesures": {
+  "suivi": {
+   "texte": "TAQINOR DÉMO\nVotre installation solaire\nBonjour\nVotre équipe est en route\nArrivée prévue lundi 21 décembre, entre 9 h et 10 h.\nLes étapes\nétape 5 sur 7\nDevis signé\nMatériel commandé · 21 déc.\nPose planifiée\nPose · 18 déc.\nMise en service\nVous êtes ici\nRéception avec vous\nDossier complet et garanties\nVotre intervention\nTechnicien : Youssef Technicien\nVos documents\nAucun document à consulter pour le moment.\nTAQINOR Démo\nvotre installateur\nWhatsApp\nAppeler",
+   "logins": [],
+   "montants": [],
+   "arrivee": "Arrivée prévue lundi 21 décembre, entre 9 h et 10 h.",
+   "sw": [
+    390,
+    390
+   ]
+  },
+  "faux": "Suivi de votre intervention\nCe lien n'est plus valide\nCe lien de suivi est introuvable ou a expiré.\nPour en recevoir un nouveau, répondez simplement au message qui vous a transmis ce lien : votre installateur vous renverra un lien à jour."
+ }
+}

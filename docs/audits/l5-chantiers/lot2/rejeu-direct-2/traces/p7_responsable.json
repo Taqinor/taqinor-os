@@ -1,0 +1,113 @@
+{
+ "requetes_en_echec": [
+  {
+   "etape": "patch",
+   "status": 409,
+   "method": "PATCH",
+   "url": "/api/django/installations/chantiers/79/"
+  }
+ ],
+ "console": [
+  {
+   "etape": "patch",
+   "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  }
+ ],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "par etape",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p7_responsable_avant.png"
+  },
+  {
+   "etape": "glisser",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p7_responsable_pendant.png"
+  },
+  {
+   "etape": "glisser",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p7_responsable_apres.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [
+   {
+    "etape": "login rev_responsable",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/token/",
+    "b": "{}"
+   },
+   {
+    "etape": "login rev_responsable",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   },
+   {
+    "etape": "login rev_responsable",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/crm/appareils-equipe/ce-navigateur/",
+    "b": "{\"id\":43,\"appareil_id\":\"808856d3-2bae-4c09-abe7-69d058c24293\",\"libelle\":\"Responsable — Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)\",\"cree_par\":6165,\"cree_par_nom\":\"Responsable\",\"created_at\":\"2026-12-22T01:40:23.186943Z\"}"
+   },
+   {
+    "etape": "patch",
+    "m": "PATCH",
+    "s": 409,
+    "u": "/api/django/installations/chantiers/79/",
+    "b": "{\"detail\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"statut\":[\"Passage de Signé à Installé refusé : un pas à la fois.\"],\"error\":{\"code\":\"state_conflict\",\"message\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"fields\":null,\"request_id\":\"e63406c3a74b47d8b9150f8a0e9346db\"}}"
+   }
+  ],
+  "statut_avant": "signe",
+  "legende": "Glisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.",
+  "colonnes": [
+   "Signé @123,156",
+   "Matériel commandé @326,156",
+   "Planifié @530,156",
+   "En cours @733,156",
+   "Installé @936,156",
+   "Réceptionné @1140,156",
+   "Clôturé @1352,154"
+  ],
+  "drag": {
+   "cb": {
+    "x": 129,
+    "y": 218,
+    "width": 151.328125,
+    "height": 18
+   },
+   "cb2": {
+    "x": 129,
+    "y": 218,
+    "width": 151.328125,
+    "height": 18
+   },
+   "tgt": {
+    "x": 1018.0078125,
+    "y": 293,
+    "txt": "Installé\n2"
+   }
+  },
+  "apres_glisser": {
+   "dialog": "ERR locator.innerText: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=dialog], [r",
+   "toasts": [
+    "Carte CHT-202612-0012 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+   ],
+   "refus": [
+    "Par étape",
+    "Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir.",
+    "Carte CHT-202612-0012 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+   ],
+   "boutons_dialog": []
+  },
+  "passer_outre_bouton": 0,
+  "statut_apres_glisser": "signe",
+  "patch": {
+   "status": 409,
+   "body": "{\"detail\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"statut\":[\"Passage de Signé à Installé refusé : un pas à la fois.\"],\"error\":{\"code\":\"state_conflict\",\"message\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"fields\":null,\"request_id\":\"e63406c3a74b47d8b9150f8a0e9346db\"}}"
+  },
+  "statut_apres_patch": "signe"
+ }
+}
