@@ -1214,8 +1214,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
   it('ACAL1439 — 409 module_substitue : refus dit une fois dans l’encadré, annoncé et amené dans la vue, sans toast', async () => {
     const SUBSTITUE = exempleContrat('calepinage', 'calepinage_publication', 'exemple_409_module_substitue')
     const avant = nombreErreursEmises()
-    const amener = vi.fn() // lot 69 — jamais muet sous le pli (pose_incomplete d'un champ au sol : même chemin, `detail` nu)
-    Element.prototype.scrollIntoView = amener
+    const amener = (Element.prototype.scrollIntoView = vi.fn()) // lot 69 — jamais muet sous le pli (pose_incomplete : `detail` nu)
     calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({ response: { status: 409, data: SUBSTITUE } })
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
     await userEvent.click(await screen.findByTestId('cal-generer-devis'))
