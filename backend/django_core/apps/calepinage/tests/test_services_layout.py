@@ -404,3 +404,30 @@ class BesoinAutomatiqueEnBaseTest(BaseLayout):
         self.assertTrue(rendu['inchange'])
         self.assertEqual(Calepinage.objects.get(pk=self.pivot.pk).roof_layout, _document_auto(None))
         self.assertEqual(self.pivot.versions.count(), 1)
+
+    def _retenue_simulee(self, variante, resultat):
+        """La conception courante a changé, puis ``variante`` (simulée) est retenue."""
+        type(variante).objects.filter(pk=variante.pk).update(resultat=resultat)
+        enregistrer_layout(self.pivot, _document_auto(17, poses=8))
+        variante.refresh_from_db()
+        retenir_variante(variante)
+        variante.refresh_from_db()
+        return variante
+
+    def test_une_copie_simulee_puis_retenue_garde_son_resultat(self):
+        # « Dupliquer » renvoie le document SERVI, qui porte le nombre des pans automatiques.
+        resultat = {'production': {'total': {'p50_kwh': 4200}}}
+        copie = creer_variante(self.pivot, nom='Copie', roof_layout=document_servi(_document_auto(17)))
+        self.assertEqual(copie.roof_layout, _document_auto(None))
+        self.assertEqual(self._retenue_simulee(copie, resultat).resultat, resultat)
+
+    def test_une_variante_ancienne_retenue_garde_son_resultat(self):
+        resultat = {'production': {'total': {'p50_kwh': 4200}}}
+        ancienne = creer_variante(self.pivot, nom='Ancienne', roof_layout=_document_auto(17))
+        type(ancienne).objects.filter(pk=ancienne.pk).update(roof_layout=_document_auto(17))
+        ancienne = self._retenue_simulee(ancienne, resultat)
+        self.assertEqual(ancienne.resultat, resultat)
+        # Une vraie retouche périme toujours la variante retenue.
+        enregistrer_layout(self.pivot, _document_auto(17, poses=7))
+        ancienne.refresh_from_db()
+        self.assertIsNone(ancienne.resultat)

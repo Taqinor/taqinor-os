@@ -97,6 +97,7 @@ def creer_variante(calepinage, *, nom, roof_layout=None, resultat=None,
     from apps.ventes.services import layout_hash
 
     from ..models import CalepinageVariante
+    from .besoin_auto import document_a_ranger
 
     if calepinage is None or not getattr(calepinage, 'pk', None):
         raise VarianteRefusee(
@@ -117,6 +118,8 @@ def creer_variante(calepinage, *, nom, roof_layout=None, resultat=None,
             f"(reçu : {type(roof_layout).__name__}).", champ='roof_layout')
     _sans_caractere_interdit(roof_layout, 'roof_layout')
     _sans_caractere_interdit(resultat, 'resultat')
+    # D-ACAL-318 — « Dupliquer » renvoie le document SERVI, qui porte le besoin des pans automatiques.
+    roof_layout = document_a_ranger(None, roof_layout)
 
     with transaction.atomic():
         variante = CalepinageVariante.objects.create(

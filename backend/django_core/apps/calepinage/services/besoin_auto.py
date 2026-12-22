@@ -31,7 +31,7 @@ def _sans_le_nombre(_rang, zone):
     return {cle: valeur for cle, valeur in zone.items() if cle != 'neededPanels'}
 
 
-def _sans_besoin_automatique(document):
+def sans_besoin_automatique(document):
     """Le document privé du nombre de panneaux de ses pans automatiques."""
     return _avec_zones(document, _sans_le_nombre)
 
@@ -45,10 +45,10 @@ def document_a_ranger(ancien, nouveau):
     """
     from .layout import empreinte_document
 
-    nu = _sans_besoin_automatique(nouveau)
-    if not isinstance(ancien, dict) or not isinstance(nu, dict) or _sans_besoin_automatique(ancien) is ancien:
+    nu = sans_besoin_automatique(nouveau)
+    if not isinstance(ancien, dict) or not isinstance(nu, dict) or sans_besoin_automatique(ancien) is ancien:
         return nu
-    if empreinte_document(_sans_besoin_automatique(ancien)) != empreinte_document(nu):
+    if empreinte_document(sans_besoin_automatique(ancien)) != empreinte_document(nu):
         return nu
     rangees = ancien['zones']
 
