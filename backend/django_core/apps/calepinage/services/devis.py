@@ -914,6 +914,7 @@ def _garde_module_substitue(devis, layout):
     """ACAL914 — 409 ``module_substitue`` quand la composition chiffre un
     autre module que le dessin (kWc composé ≠ kWc dessiné), sous la
     transaction de la création (devis annulé)."""
+    from core.calepinage.pans_poses import cle_de_surface
     from core.electrique.types import fr
 
     from apps.ventes.selectors_calepinage import lignes_produits_calepinage
@@ -925,13 +926,16 @@ def _garde_module_substitue(devis, layout):
     # Un pan existant (ACAL573) n'est pas vendu : la composition l'ignore aussi.
     dessine = sum(p['kwc'] for p in pans if p.get('kwc') and not p.get('existant'))
     paires = _paires_dessinees(pans)
+    toit_resume = False
     if dessine and not any(p['kind'] == 'toit' and p['source'] != 'aucune' for p in pans):
         paires = None
         # Toit sans pan mesuré : il est résumé par le ``result`` racine, que la
         # composition compte aussi (``ventes.lire_layout``) — sinon un toit
         # résumé + un champ au sol se lisait « champ seul » (faux 409).
-        dessine += nombre(((layout if isinstance(layout, dict) else {})
-                           .get('result') or {}).get('kwc')) or 0.0
+        du_toit = nombre(((layout if isinstance(layout, dict) else {})
+                          .get('result') or {}).get('kwc')) or 0.0
+        dessine += du_toit
+        toit_resume = du_toit > 0
     if any(p['kind'] == 'toit' and p['modules'] > 0 and not p.get('kwc')
            and not p.get('existant') for p in pans):
         # Critique 22/11 (soupçon 2) — un pan pavé sans kWc lisible : la
@@ -961,27 +965,34 @@ def _garde_module_substitue(devis, layout):
                     lignes_produits_calepinage(devis)
                     if 'panneau' in (ligne['designation'] or '').lower()), '')
     vendus = [p for p in pans if p['modules'] > 0 and not p.get('existant')]
-    if vendus and all(p['kind'] != 'toit' for p in vendus):
-        # ACAL1440 — une surface de pose (champ au sol…) n'a aucun choix de module : elle reprend
-        # celui du pan actif à l'enregistrement (ACAL918). Le texte dit donc quoi changer et où.
-        watts = sorted({fr(p['module_wc'], 0) for p in vendus if p.get('module_wc')})
-        detail = ("%s : la puissance saisie (%s) ne correspond à aucun module du catalogue ; "
-                  "le devis chiffrerait « %s ». Corrigez « Module — puissance (Wc) » "
-                  "(étape Toit, onglet Terrain) avec la puissance d'un module du catalogue, puis relancez."
-                  % (', '.join(p['libelle'] for p in vendus),
-                     ' / '.join('%s W' % w for w in watts) or '?',
-                     panneau or '%s kWc' % fr(float(compose), 2)))
+    champ = 'zones.0.geometry.moduleId'
+    if vendus and not toit_resume and all(p['kind'] != 'toit' for p in vendus):
+        # Le pan en faute : le PREMIER vendu dont la puissance n'est pas parmi les modules composés.
+        fautif = next((p for p in vendus if p.get('module_wc') and not any(
+            w and abs(float(w) - float(p['module_wc'])) <= TOLERANCE_WATT_LU + 1e-9
+            for _n, w in composees)), None)
+        if fautif is None:
+            # Puissances au catalogue, seul l'écart de compte/total : on ne met pas la puissance en cause.
+            detail = ("Le dessin porte %s ; le catalogue compose %s%s : le nombre de modules chiffré ne "
+                      "correspond pas au nombre posé. Vérifiez la composition puis relancez."
+                      % (affiche_dessine, affiche_compose, ' (%s)' % panneau if panneau else ''))
+        else:
+            # ACAL1440 — une surface de pose (champ au sol…) n'a aucun choix de module : elle reprend
+            # celui du pan actif à l'enregistrement (ACAL918). Le texte dit donc quoi changer et où.
+            detail = ("%s : la puissance saisie (%s W) ne correspond à aucun module du catalogue ; "
+                      "le devis chiffrerait « %s ». Corrigez « Module — puissance (Wc) » "
+                      "(étape Toit, onglet Terrain) avec la puissance d'un module du catalogue, puis relancez."
+                      % (fautif['libelle'], fr(fautif['module_wc'], 0),
+                         panneau or '%s kWc' % fr(float(compose), 2)))
+            surfaces = (layout.get('poseSurfaces') if isinstance(layout, dict) else None) or []
+            rang = next((i for i, sf in enumerate(surfaces)
+                         if isinstance(sf, dict) and cle_de_surface(i, sf) == fautif.get('cle')), 0)
+            champ = 'poseSurfaces.%d.moduleWc' % rang  # le champ « Module — puissance (Wc) » de l'onglet Terrain
     else:
         detail = ("Le dessin porte %s ; le catalogue compose %s%s. "
                   "Choisissez le module du catalogue dans l'atelier puis "
                   "relancez." % (affiche_dessine, affiche_compose,
                                  ' (%s)' % panneau if panneau else ''))
-    champ = 'zones.0.geometry.moduleId'
-    if vendus and all(p['kind'] != 'toit' for p in vendus):
-        surfaces = (layout.get('poseSurfaces') if isinstance(layout, dict) else None) or []
-        rang = next((i for i, sf in enumerate(surfaces)
-                     if isinstance(sf, dict) and sf.get('id') == vendus[0].get('cle')), 0)
-        champ = 'poseSurfaces.%d.moduleWc' % rang  # le champ « Module — puissance (Wc) » de l'onglet Terrain
     raise DevisRefuse(detail, champ=champ, statut=409,
                       donnees={'detail': detail, 'code': 'module_substitue',
                                'champ': champ,
