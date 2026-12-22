@@ -72,7 +72,7 @@ function avisDeLaCarte(carte, enRecalcul, cause) {
     `sorties/` a refusé de se lire — ses cartes restent, grisées avec MOTIF_SORTIES_ILLISIBLES. `chainesDansLeDxf` :
     `chainesDansLeDxf(resultat servi)` (ou la clé `dxf_porte_les_chaines` de `sorties/`, quand le serveur la sert) — la carte DXF ne promet la chaîne que si le fichier la porte. */
 export function cartesGuide(documents, sorties, {
-  sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
+  sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null, simulationEnCours = false,
 } = {}) {
   // UN seul signal « en recalcul » : le flag de `resultat/` OU la cause servie par `sorties/` (relue avec les cartes) ;
   // la mention « Provisoire » et l'avis du DXF ne peuvent plus diverger (ACAL2155).
@@ -99,10 +99,10 @@ export function cartesGuide(documents, sorties, {
     }
     if (recalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
     // ACAL2155 — une pièce que le serveur refuse pour « simulation périmée » (note de calcul, rapport d'étude : même règle
-    // servie) dit où en est la simulation : en cours quand elle repart seule, à relancer sinon. Le plan de pose, qui ne
+    // servie) dit où en est la simulation : en cours quand le serveur la dit en cours (`simulation_automatique.en_cours`, le signal de l'étape Résultats), à relancer sinon ; la conception du lead en recalcul est dite comme telle. Le plan de pose, qui ne
     // dépend que de la pose, n'est jamais touché.
     const peremption = !entree.disponible && PEREMPTION.test(`${entree.motif_indisponible || ''} ${entree.manque?.[0]?.libelle || ''}`)
-    if (peremption) carte = { ...carte, simulation: recalcul ? 'en_cours' : 'a_relancer' }
+    if (peremption) carte = { ...carte, simulation: simulationEnCours ? 'en_cours' : (recalcul ? 'conception_en_recalcul' : 'a_relancer') }
     let apercu = null
     if (carte.livre === 'schema_unifilaire') apercu = 'pdf'
     else if (carte.source === 'document' && entree.apercu) apercu = 'html'

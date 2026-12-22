@@ -35,6 +35,7 @@ function etatDeLaCarte(carte) {
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }
   // ACAL2155 — la simulation repart seule (« en cours ») ou attend un geste (« à relancer ») : la carte le dit.
   if (carte.simulation === 'en_cours') return { ton: 'manque', texte: 'Simulation en cours' }
+  if (carte.simulation === 'conception_en_recalcul') return { ton: 'manque', texte: 'Conception en recalcul' }
   if (carte.simulation === 'a_relancer') return { ton: 'manque', texte: 'Simulation à relancer' }
   const manque = carte.entree?.manque?.[0]?.libelle
   // N2 (lot 11) — « Sans objet » est réservé au schéma d'un POMPAGE (pas d'onduleur) : indisponible sans « manque » servi,

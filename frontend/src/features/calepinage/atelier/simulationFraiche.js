@@ -227,7 +227,8 @@ const SANS_SIMULATION = { p50: null, duree: null, kwc: null, ombres: null, resul
 /* ACAL2155 — la simulation repart parce que la conception a changé : la cause SERVIE (`motif`, la même phrase que la note de
    calcul) est nommée. Sans cause servie, `null` : l'écran garde sa phrase générale. Rien d'inventé. */
 export function raisonDeRelance(resultat) {
-  const motif = typeof resultat?.motif === 'string' ? resultat.motif.trim() : ''
+  // Le motif servi dit parfois déjà « simulation périmée : … » : la phrase ne le double pas.
+  const motif = typeof resultat?.motif === 'string' ? resultat.motif.trim().replace(/^simulation périmée\s*:\s*/i, '') : ''
   if (resultat?.simulation_perimee !== true || !motif) return null
   return `La simulation est repartie d’elle-même : ${motif.replace(/\.$/, '')}.`
 }

@@ -692,7 +692,7 @@ function PanneauDocumentsDuCalepinage({
   // ACAL2155 — un changement de matériel ne change pas `enregistreLe` : les deux inventaires se relisent quand la fraîcheur
   // servie de la simulation, ou l'état « en recalcul » de la conception, change (sinon une carte reste « Prêt »).
   const empreinteFraicheur = resultatServi
-    ? `${resultatServi.simulation_perimee === true}|${resultatServi.conception?.en_recalcul === true}` : null
+    ? `${resultatServi.simulation_perimee === true}|${resultatServi.conception?.en_recalcul === true}|${resultatServi.simulation_automatique?.en_cours === true}` : null
   const derniereFraicheur = useRef(null)
   useEffect(() => {
     if (empreinteFraicheur === null) return
@@ -1088,6 +1088,7 @@ function PanneauDocumentsDuCalepinage({
       sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
       chainesDansLeDxf: chainesServies === true,
       enRecalcul: resultatServi?.conception?.en_recalcul === true,
+      simulationEnCours: resultatServi?.simulation_automatique?.en_cours === true,
       causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
