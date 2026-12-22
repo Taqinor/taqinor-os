@@ -140,6 +140,7 @@
     "variante": null,
     "pompe_devis": null,
     "devis_agricole_requis": null,
+    "pompage_saisie": null,
     "chiffrage": {
       "marche": "residentiel",
       "regles_calcul": 15,
@@ -296,6 +297,7 @@
     },
     "pompe_devis": null,
     "devis_agricole_requis": null,
+    "pompage_saisie": null,
     "chiffrage": {
       "marche": "residentiel",
       "regles_calcul": 15,
@@ -485,6 +487,7 @@
     "variante": null,
     "pompe_devis": null,
     "devis_agricole_requis": null,
+    "pompage_saisie": null,
     "chiffrage": {
       "marche": "residentiel",
       "regles_calcul": 15,

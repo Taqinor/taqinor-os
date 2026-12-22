@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
-import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
+import { oublierLecturesServies, useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import { totalPose } from '../surfacePose'
 import { formatNumber } from '../../../lib/format'
 import { libelleSource } from '../production/DiagrammePertes.helpers'
@@ -604,8 +604,10 @@ export default function PompagePanel({ calepinageId: idPropose }) {
   // barre du projet (`totalPose` : pans tracés + surfaces de pose, champ au sol et ombrière) ; `—` sans aucun module.
   const { donnees: documentLu } = useLectureServie('document', calepinageId)
   const posesDocument = totalPose(documentLu?.roof_layout)?.panneaux || null
-  const valeurDe = (cle) => (saisie[cle] !== undefined ? saisie[cle] : prefill[cle]?.valeur)
-  const mentionDe = (cle) => (saisie[cle] === undefined && prefill[cle]
+  // Priorité : la frappe, puis la saisie ENREGISTRÉE (réouverture), puis la fiche du lead.
+  const saisies = { ...contexte?.pompage_saisie, ...saisie }
+  const valeurDe = (cle) => (saisies[cle] !== undefined ? saisies[cle] : prefill[cle]?.valeur)
+  const mentionDe = (cle) => (saisies[cle] === undefined && prefill[cle]
     ? `Repris de la fiche du lead${prefill[cle].libelle ? ` · ${prefill[cle].libelle}` : ''}` : null)
 
   const calculer = (evenement) => {
@@ -615,15 +617,19 @@ export default function PompagePanel({ calepinageId: idPropose }) {
     setRefus(null)
     // Un champ vide n'est JAMAIS envoyé : l'absence reste une absence.
     // ACAL821 — une pompe ne garde que ses valeurs saisies ; une ligne vide disparaît.
-    const pompes = (saisie.pompes_variateur ?? []).map((p) => Object.fromEntries(
+    const pompes = (saisies.pompes_variateur ?? []).map((p) => Object.fromEntries(
       Object.entries(p).filter(([, v]) => v !== '' && v != null))).filter((p) => Object.keys(p).length)
     const repris = Object.fromEntries(Object.entries(prefill).map(([cle, p]) => [cle, p.valeur]))
     const corps = Object.fromEntries(
-      Object.entries({ ...repris, ...saisie, pompes_variateur: pompes }).filter(([, v]) => v !== '' && v != null
+      Object.entries({ ...repris, ...saisies, pompes_variateur: pompes }).filter(([, v]) => v !== '' && v != null
         && !(Array.isArray(v) && v.length === 0)),
     )
     Promise.resolve(calepinageApi.calepinages.pompage(calepinageId, corps))
-      .then((res) => setResultat(res?.data ?? null))
+      .then((res) => {
+        // La saisie vient d'être rangée : la prochaine ouverture doit la relire.
+        oublierLecturesServies('contexte', calepinageId)
+        setResultat(res?.data ?? null)
+      })
       .catch((e) => {
         setResultat(null)
         setRefus(e?.response?.data?.detail
@@ -704,18 +710,18 @@ export default function PompagePanel({ calepinageId: idPropose }) {
               ))}
             </div>
             {groupe === 'niveau_eau' && (
-              <MoisNiveauBas choisis={saisie.mois_niveau_bas} onChange={majChamp} />
+              <MoisNiveauBas choisis={saisies.mois_niveau_bas} onChange={majChamp} />
             )}
             {groupe === 'champ_solaire' && (
               <>
                 <p className="mt-2 text-sm text-foreground">{`Modules posés : ${valeur(chaines?.modules_poses ?? posesDocument)}`}</p>
-                <ChoixAppoint choisi={saisie.appoint} onChange={majChamp} />
+                <ChoixAppoint choisi={saisies.appoint} onChange={majChamp} />
                 <VerdictAppoint bloc={resultat?.appoint_variateur} />
               </>
             )}
           </fieldset>
         ))}
-        <PompesParVariateur pompes={saisie.pompes_variateur} mode={saisie.mode_pompes} onChange={majChamp} />
+        <PompesParVariateur pompes={saisies.pompes_variateur} mode={saisies.mode_pompes} onChange={majChamp} />
         <button
           type="submit"
           disabled={enCours}

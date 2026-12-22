@@ -37,6 +37,10 @@ def avec_chiffrage(contexte, calepinage, user=None):
     servi['devis_agricole_requis'] = requis
     servi, pompe = _devis_agricole_du_lead(servi, calepinage, requis)
     servi['pompe_devis'] = pompe if _nomme_les_devis(user) else None
+    # La saisie du dernier pompage enregistré : le panneau la recharge.
+    resultat = getattr(calepinage, 'resultat', None)
+    saisie = resultat.get('pompage_saisie') if isinstance(resultat, dict) else None
+    servi['pompage_saisie'] = saisie if isinstance(saisie, dict) else None
     return servi if _nomme_les_devis(user) else _sans_devis_nomme(servi)
 
 

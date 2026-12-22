@@ -652,7 +652,7 @@ def pompage(self, request, pk=None):
         'alertes': alertes,
     })
     reponse['enregistre'], reponse['motif_non_enregistre'] = _enregistrer_dernier(
-        calepinage, request, reponse)
+        calepinage, request, reponse, _saisie_recue(corps))
     return Response(reponse)
 
 
@@ -660,7 +660,18 @@ def pompage(self, request, pk=None):
 CLE_POMPAGE_DERNIER = 'pompage_dernier'
 
 
-def _enregistrer_dernier(calepinage, request, reponse):
+#: La clé de ``Calepinage.resultat`` qui garde la SAISIE du dernier rendu enregistré.
+CLE_POMPAGE_SAISIE = 'pompage_saisie'
+
+
+def _saisie_recue(corps):
+    """Ce que l'utilisateur a saisi : les champs déclarés et renseignés, tels
+    quels (le panneau les recharge à la réouverture)."""
+    return _sans_non_fini({cle: corps[cle] for cle in _champs_corps()
+                           if corps.get(cle) not in (None, '', [])})
+
+
+def _enregistrer_dernier(calepinage, request, reponse, saisie):
     """ACAL831 — range le dernier dimensionnement COMPLET (sans ``calepinage``
     ni ``erreurs``) dans ``resultat['pompage_dernier']`` par l'écrivain unique,
     seulement pour ``calepinage_gerer`` et hors verrou ; rend
@@ -697,6 +708,7 @@ def _enregistrer_dernier(calepinage, request, reponse):
 
     def _poser(resultat):
         resultat[CLE_POMPAGE_DERNIER] = bloc
+        resultat[CLE_POMPAGE_SAISIE] = saisie
 
     modifier_resultat(calepinage, _poser)
     return True, None

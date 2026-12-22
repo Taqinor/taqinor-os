@@ -1002,3 +1002,20 @@ describe('Lot 69 — la pompe nommée est celle du devis agricole', () => {
     expect(screen.queryByTestId('cal-pompage-pompe')).toBeNull()
   })
 })
+
+describe('Lot 69 — réouverture : la saisie enregistrée prime sur la fiche du lead', () => {
+  it('recharge les champs enregistrés et les reposte ; le lead ne complète que le reste', async () => {
+    designContext.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_design_context', 'exemple_vide'),
+      prefill_lead: { pompage: { besoin_m3_jour: { valeur: 80 }, niveau_statique_m: { valeur: 35 } } },
+      pompage_saisie: { besoin_m3_jour: 120, heures_pompage: 6 } } })
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    await screen.findByDisplayValue('120')
+    expect(screen.getByDisplayValue('35')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('80')).toBeNull()
+    expect(screen.queryByTestId('cal-pompage-repris-besoin_m3_jour')).toBeNull()
+    calculer()
+    expect(pompage).toHaveBeenCalledWith(1, expect.objectContaining({
+      besoin_m3_jour: 120, heures_pompage: 6, niveau_statique_m: 35 }))
+  })
+})
