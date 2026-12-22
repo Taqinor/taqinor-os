@@ -14,7 +14,7 @@ import { libelleEtat } from '../electrique/etatVerdict'
 import { lienManque } from '../production/lienManque'
 import Pourquoi from './Pourquoi'
 import {
-  GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, estDelaiDepasse, etatPret, groupeDuControle, heureDe,
+  CIBLE_AFFECTATION, GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, inviteAAffecter, estDelaiDepasse, etatPret, groupeDuControle, heureDe,
   nombreDePointsDuDossier, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import GroupesPretAEnvoyer, { BoutonRelireCompte } from './GroupesPretAEnvoyer'
@@ -80,6 +80,12 @@ function Ligne({ controle, onRegler }) {
           onClick={() => onRegler(cible)}
           className="ml-auto inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-primary hover:underline focus-ring">
           Régler
+        </button>
+      )}
+      {inviteAAffecter(controle) && (
+        <button type="button" data-testid={`cal-pret-affecter-${controle.code}`} onClick={() => onRegler(CIBLE_AFFECTATION)}
+          className="ml-auto inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-primary hover:underline focus-ring">
+          Affecter les chaînes
         </button>
       )}
       {controle.etat !== 'ok' && controle.cause && (
