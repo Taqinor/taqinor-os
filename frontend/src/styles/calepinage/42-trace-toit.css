@@ -97,10 +97,3 @@
     bottom: calc(var(--cal-tiroir) + var(--cal-rail-bas));
   }
 }
-
-/* ACAL2166 — tracé en mode Expert (1100 px) : au premier coin, la rangée « Longueur / Angle / Poser le point » (`#rp9-cote`, cachée
-   jusque-là) se déployait sous la carte, qui rétrécissait de 52 px, et « Annuler le dernier point », posé à 136 px du bas pour la
-   pastille du mode Guidé, recouvrait alors la consigne « 2 · Un clic par coin… » du haut de la carte. En Expert : la rangée garde sa
-   place (invisible, hors tabulation, tant qu'elle est cachée) et la bande des boutons se pose au bas de la carte, 12 px au-dessus du bord. */
-.cal-coque.cal-coque[data-expert='1'] .rp9-trace-chips #rp9-cote[hidden] { display: inline-flex; visibility: hidden; }
-.cal-coque.cal-coque[data-expert='1'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: 12px; }
