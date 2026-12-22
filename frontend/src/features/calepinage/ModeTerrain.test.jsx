@@ -661,7 +661,9 @@ describe('ModeTerrain — la virgule décimale française (R56 n° 2)', () => {
     await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
     const { demande } = espions.pose.mock.calls[0][0]
     expect(demande.kits[0].module_long_m).toBe(2.384)
-    expect(demande.kits[0].modules_par_table).toBe(12)
+    // Douze modules côte à côte sur la rangée, un seul dans la pente (jamais une table de douze modules de haut).
+    expect(demande.kits[0].modules_par_rang).toBe(12)
+    expect(demande.kits[0].modules_par_table).toBe(1)
   })
 
   it('un texte illisible est dit sous le champ fautif ; un champ vidé reste vide', async () => {
