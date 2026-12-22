@@ -1019,6 +1019,7 @@ retiré plus un hook ajouté.
 | `cal-pret-erreur` | panneau « Prêt à envoyer ? » : lecture en échec. |
 | `cal-pret-ligne` | une ligne de contrôle (suffixe = `code` du contrôle). |
 | `cal-pret-regler` | bouton « Régler » d’un contrôle (suffixe = `code`) : ouvre `?onglet=&champ=`. |
+| `cal-pret-affecter` | bouton « Affecter les chaînes » d’une ligne de chaîne non calculée sans cause nommée (suffixe = `code`) : ouvre `?onglet=affectation`. |
 | `cal-pret-sans-lead` | « ? » d'un contrôle qui renvoie au lead (taille sur facture), calepinage SANS lead : le geste faisable (T4-U4-014). |
 | `cal-panneaux-ombres-non-comptees` | étape Panneaux : carte « Ombres à compter » quand le toit porte des obstacles ou des voisins dont l'ombre n'est pas encore comptée (T4-U1-023). |
 | `cal-pret-points-dossier` | « ? » de « Dossier électrique » : les motifs servis qui bloquent ou restent à compléter (T4-U4-007). |
@@ -1139,6 +1140,7 @@ retiré plus un hook ajouté.
 | `cal-docs-vide` | étape Documents : aucun document servi. |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
 | `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |
+| `cal-docs-affecter` | étape Documents : bouton « Affecter les chaînes » de la carte DXF sans chaîne affectée : ouvre `?onglet=affectation`. |
 | `cal-docs-provisoire` | étape Documents : la mention « provisoire » servie sur une carte (suffixe = clé du document). |
 | `cal-pret-groupe` | « Prêt à envoyer ? » : groupe de contrôles d’une étape (suffixe = clé de l’étape) ; un groupe sans point à régler est un `<details>` replié « Électrique — 4 bons » (ACAL1725). |
 | `cal-pret-groupes` | « Prêt à envoyer ? » par étape : la liste des groupes (sans hauteur fixe, ACAL1725). |
