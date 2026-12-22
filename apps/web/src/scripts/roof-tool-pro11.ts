@@ -238,7 +238,7 @@ import {
 import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
 import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, poseVivanteIntacte, empreintePoseVivante, referenceContourRing, deserializeHorizonProfileFromLayout, documentPorteUnePose } from './roofPro11/prefill';
-import { modeDuBesoinApresChargement } from './roofPro11/besoinDuPanVu';
+import { modeDuBesoinApresChargement, noterPanVu, panActifSeulementVu } from './roofPro11/besoinDuPanVu';
 import { deplacerEpingleALaMain, latitudeDuCalcul, localiserSiTraceVisible, oublierEpingleDeplacee } from './roofPro11/provenanceEpingle'; // ACAL593 — sorti de prefill.ts ; T4-U4-013, T4-X2-005
 import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; // ACAL972
 import { createReperesUi } from './roofPro11/reperesChantier'; // ACAL593
@@ -2707,9 +2707,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
    *  liste des zones conservées). N'agit que si la zone active est fermée. */
   function addArea() {
     if (!closed || vertices.length < 3) return;
-    capturerGeometrieActive(); // ACAL28
-    snapshotActiveAreaGeometry();
-    snapshotActiveAreaResult();
+    if (!seulementVu()) { capturerGeometrieActive(); snapshotActiveAreaGeometry(); snapshotActiveAreaResult(); } // ACAL28, ACAL2167
     const fresh = newAreaRecord();
     // ACAL308 (D-ACAL-20) — le jeu de réglages mémorisé du document se pose sur le pan NEUF,
     // avant son pavage ; les pans existants ne sont jamais touchés.
@@ -2769,6 +2767,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     poserValeursJeuVives(appliquerJeuAuPan(actif, jeu));
   }
 
+  /** ACAL2167 — le pan actif, sans pose au document, n'a été que regardé : le quitter n'écrit rien sur lui. */
+  const seulementVu = () => panActifSeulementVu(ctx, () => geometrieZoneActive(ctx));
   /** « Voir » une zone : fige la zone active d'abord, puis charge la zone choisie. */
   function selectArea(id: string, garderCamera = false) {
     if (id === activeAreaId) return;
@@ -2777,15 +2777,15 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     const actif = activeArea();
     const geoVive = actif && closed && vertices.length >= 3 ? geometrieZoneActive(ctx, activeSolarAccessMeta() ?? undefined) : null;
     // Lot 69 (reprise) — le document n'est gardé tel quel que si la pose vivante est encore EXACTEMENT celle rejouée (`poseVivanteIntacte`).
-    if (!(actif && selectionSansChangement(actif, { vertices, obstacles, roofType, pitchDeg, facingAzimuthDeg, facingManual, neededPanels, neededAuto }, geoVive, poseVivanteIntacte(ctx, geoVive)))) { // ACAL1916 — « Voir » ne réécrit pas un pan intact
+    if (!seulementVu() && !(actif && selectionSansChangement(actif, { vertices, obstacles, roofType, pitchDeg, facingAzimuthDeg, facingManual, neededPanels, neededAuto }, geoVive, poseVivanteIntacte(ctx, geoVive)))) { // ACAL1916 — « Voir » ne réécrit pas un pan intact
       capturerGeometrieActive(); // ACAL28
       snapshotActiveAreaGeometry();
       snapshotActiveAreaResult();
     }
     activeAreaId = id;
-    const besoinEtaitAuto = target.neededAuto;
-    loadArea(target, garderCamera);
+    const besoinEtaitAuto = target.neededAuto; loadArea(target, garderCamera);
     neededAuto = modeDuBesoinApresChargement(besoinEtaitAuto, neededAuto); // « Voir » ne fige pas le besoin du pan regardé (calcul de chargement)
+    noterPanVu(ctx, id, () => geometrieZoneActive(ctx)); // ACAL2167 — sans pose au document : calculée pour l'écran, jamais émise
   }
 
   /** Supprime une zone. Si c'était l'active, on bascule sur la première restante (chargée),
@@ -4311,7 +4311,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       }
       if (!closed && vertices.length === 0) { // ACAL421 — le pan vide de départ n'est pas gardé
         areas.splice(areas.findIndex((a) => a.id === activeAreaId), 1);
-      } else {
+      } else if (!seulementVu()) {
         if (closed && vertices.length >= 3) capturerGeometrieActive();
         snapshotActiveAreaGeometry();
         snapshotActiveAreaResult();

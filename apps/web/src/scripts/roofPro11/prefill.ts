@@ -29,6 +29,7 @@ import { type Measurement, type MeasureKind, isMeasureValid } from './mesureUi';
 import { deduceEdgeTypes, fusionnerAretesSaisies, type SerializedEdge, type EdgeDeductionZone } from './edges';
 import { nettoyerEnvironment, type EnvironmentObject } from './environment';
 import { type ShadeObstruction } from '../../lib/shadingEngine'; // ACAL27
+import { retirerPosesVues } from './besoinDuPanVu';
 import { serializeExclusionZones, deserializeExclusionZones, idPanEnDouble, type ExclusionZone, type PanAuChoix } from './zones';
 import { resolveSetbacks, PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { serializeHorizonProfile, type HorizonProfile } from '../../lib/horizonEngine';
@@ -1161,6 +1162,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // l'écran (même source que le total « Plusieurs zones ») ; les économies ne sont JAMAIS
   // recalculées ni sommées ici (une somme zone à zone sur-compte le plafond facture) :
   // l'appelant fournit le chiffre affiché, sinon `null`.
+  const vues = retirerPosesVues(ctx, zones, serializeChoixConception(ctx)); // ACAL2167 — un pan seulement regardé n'écrit ni pose ni production
   let panelsTotal = 0;
   let kwcTotal = 0;
   for (const [i, z] of zones.entries()) {
@@ -1173,7 +1175,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // (`annualKwhEnregistre`, posée à la relecture), jamais 0. ACAL355 — chaque pan écrit
   // SA production (`zones[i].result`) et le total en est la somme.
   ctx.areas.forEach((a, i) => {
-    const kwh = a.result ? a.result.annualKwh : a.annualKwhEnregistre;
+    const kwh = a.result && !vues.has(a.id) ? a.result.annualKwh : a.annualKwhEnregistre;
     if (refuse[i] || typeof kwh !== 'number' || !Number.isFinite(kwh)) return;
     annualKwhTotal += kwh;
     zones[i].result = { annualKwh: kwh };

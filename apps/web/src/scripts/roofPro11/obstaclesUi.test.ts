@@ -1831,6 +1831,29 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     await rouvrir(doc);
     for (const id of [p1, p2]) { voir(id); expect(api.doc().zones.find((z) => z.id === p2)).toMatchObject({ neededAuto: false, neededPanels: 4 }); }
   });
+  // Même règle pour la pose : un pan que le document porte SANS géométrie, choisi par « Voir », se calcule pour l'écran seul.
+  it.each(['flat', 'pitched'])('ACAL2167 — pan (%s) sans pose au document : le regarder n’écrit rien, un geste d’édition écrit sa pose', async (roofType) => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    const sans = doc.zones.find((z) => z.id === p1)!;
+    delete sans.geometry; delete sans.result;
+    if (roofType === 'pitched') Object.assign(sans, { roofType, pitchDeg: 22, facingAzimuthDeg: 135 });
+    const { map, ctx } = await rouvrir(doc);
+    const avant = texteDoc();
+    const pose = () => api.doc().zones.find((z) => z.id === p1)!;
+    for (const id of [p1, p2, p1]) {
+      voir(id);
+      expect(texteDoc()).toBe(avant);
+      expect(pose()).not.toHaveProperty('geometry'); expect(pose()).not.toHaveProperty('result');
+    }
+    expect(ctx.layoutPlan!.grid.panels.length).toBeGreaterThan(0); // l'écran, lui, montre une pose calculée
+    dessiner(map, CENTRES[0]);
+    const posee = JSON.stringify(pose().geometry);
+    expect(pose().geometry!.panels.length).toBeGreaterThan(0);
+    voir(p2);
+    expect(JSON.stringify(pose().geometry)).toBe(posee); // et le quitter ensuite la garde
+  });
 });
 
 // Rejeu 32 — toit à deux pans fermé : un clic (souris, ou tap au doigt, même `click` de MapLibre) sur l'AUTRE pan ne le
