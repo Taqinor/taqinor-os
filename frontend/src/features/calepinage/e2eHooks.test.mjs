@@ -126,6 +126,8 @@ export const ALL_HOOKS = [
   'cal-devis-resync-annuler',
   'cal-devis-resync-avis',
   'cal-devis-resync-ferme',
+  'cal-devis-resync-refus',
+  'cal-devis-resync-regler',
   'cal-devis-cree',
   'cal-devis-alertes',
   'cal-devis-details-technicien',
