@@ -17,9 +17,16 @@ Ce qui est prouvé ici :
 Run :
     python manage.py test apps.calepinage.tests.test_api_equipements -v2
 """
+import json
 from decimal import Decimal
+from pathlib import Path
+
+from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage
+from apps.calepinage.services.arbitrage_devis import (
+    _comparer, _reprises_du_devis, _signaler_au_verdict,
+)
 from apps.crm.models import Client
 from apps.stock.models import FicheTechnique, Produit
 from apps.ventes.models import Devis, LigneDevis
@@ -31,7 +38,7 @@ def url_equipements(pk):
     return f'{url_detail(pk)}equipements/'
 
 
-class ActionEquipementsTest(BaseApiCalepinage):
+class BaseEquipements(BaseApiCalepinage):
     def setUp(self):
         super().setUp()
         self.calepinage = Calepinage.objects.create(
@@ -59,6 +66,8 @@ class ActionEquipementsTest(BaseApiCalepinage):
                 type_ligne='produit', variante=variante)
         return devis
 
+
+class ActionEquipementsTest(BaseEquipements):
     # ── Sans devis lié ───────────────────────────────────────────────────
     def test_sans_devis_toutes_familles_none(self):
         reponse = self.api.get(url_equipements(self.calepinage.pk))
@@ -194,3 +203,127 @@ class ActionEquipementsTest(BaseApiCalepinage):
     def test_sans_droit_lecture_403(self):
         reponse = self.api_sans.get(url_equipements(self.calepinage.pk))
         self.assertEqual(reponse.status_code, 403)
+
+
+# ── ACAL2178 (D-ACAL-321) — le calepinage et son devis en brouillon ──────────
+def _ligne(element, produit, designation, quantite, variante=''):
+    return {'element': element, 'variante': variante, 'produit': produit,
+            'designation': designation, 'quantite': Decimal(str(quantite))}
+
+
+def _retenu(produit, designation, quantite=None):
+    return {'produit': produit, 'designation': designation, 'quantite': quantite}
+
+
+class ComparerAuDevisTest(SimpleTestCase):
+    """La comparaison pure : aucun écart inventé, aucun écart tu."""
+
+    def _elements(self, lignes, retenus):
+        return [ecart['element'] for ecart in _comparer(lignes, retenus)]
+
+    def test_onduleur_different_montre_les_deux_et_se_reprend(self):
+        ecart, = _comparer([_ligne('onduleur', 11, 'Onduleur 8 kW', 1)],
+                           {'onduleur': _retenu(12, 'Onduleur 5 kW', 1)})
+        self.assertEqual(ecart['devis'], {'produit': 11, 'designation': 'Onduleur 8 kW', 'quantite': 1})
+        self.assertEqual(ecart['calepinage'], {'produit': 12, 'designation': 'Onduleur 5 kW', 'quantite': 1})
+        self.assertTrue(ecart['reprise_possible'])
+
+    def test_concorde_des_qu_une_option_du_devis_porte_l_element(self):
+        lignes = [_ligne('onduleur', 11, 'Réseau', 1, 'sans'), _ligne('onduleur', 12, 'Hybride', 1, 'avec'),
+                  _ligne('panneau', 21, 'Module', 10), _ligne('panneau', 21, 'Module', 4, 'avec')]
+        self.assertEqual(self._elements(lignes, {'onduleur': _retenu(12, 'Hybride', 1),
+                                                 'panneau': _retenu(21, 'Module', 14)}), [])
+        self.assertEqual(self._elements(lignes, {'panneau': _retenu(21, 'Module', 10)}), [])
+        self.assertEqual(self._elements(lignes, {'panneau': _retenu(21, 'Module', 12)}), ['panneau'])
+
+    def test_nombre_non_etabli_ou_element_non_designe_n_est_pas_un_ecart(self):
+        lignes = [_ligne('onduleur', 11, 'Onduleur 8 kW', 2), _ligne('batterie', 31, 'Batterie', 1, 'avec')]
+        self.assertEqual(self._elements(lignes, {'onduleur': _retenu(11, 'Onduleur 8 kW'), 'batterie': None}), [])
+        self.assertEqual(self._elements([], {'onduleur': _retenu(11, 'Onduleur 8 kW', 1)}), [])
+
+    def test_ligne_libre_comparee_par_son_nom_et_jamais_reprise(self):
+        libre = [_ligne('onduleur', None, 'Onduleur  8 KW', 1)]
+        self.assertEqual(self._elements(libre, {'onduleur': _retenu(11, 'Onduleur 8 kW', 1)}), [])
+        ecart, = _comparer(libre, {'onduleur': _retenu(12, 'Onduleur 5 kW', 1)})
+        self.assertFalse(ecart['reprise_possible'])
+
+    def test_garder_le_devis_reprend_onduleur_et_retire_la_batterie_absente_du_devis(self):
+        ecarts = _comparer([_ligne('onduleur', 11, 'Onduleur 8 kW', 2), _ligne('panneau', 21, 'Module', 12)],
+                           {'onduleur': _retenu(12, 'Onduleur 5 kW', 1), 'panneau': _retenu(21, 'Module', 10),
+                            'batterie': _retenu(31, 'Batterie', 2)})
+        self.assertEqual([e['element'] for e in ecarts], ['onduleur', 'panneau', 'batterie'])
+        self.assertIsNone(ecarts[2]['devis'])
+        self.assertEqual(
+            _reprises_du_devis(ecarts, {'produit': 31, 'packs': 2, 'strategie': 'secours'}),
+            {'onduleur_produit': 11, 'nombre_onduleurs': 2, 'batterie': {'strategie': 'secours'}})
+        self.assertEqual(_reprises_du_devis([ecarts[1]], None), {})
+
+    def test_le_verdict_dit_l_ecart_sans_masquer_un_bloquant(self):
+        ecarts = _comparer([_ligne('onduleur', 11, 'Onduleur 8 kW', 1)], {'onduleur': _retenu(12, 'Onduleur 5 kW', 1)})
+        juge = _signaler_au_verdict({'verdict': 'conforme', 'alertes': []}, ecarts)
+        self.assertEqual(juge['verdict'], 'alerte')
+        self.assertIn('Onduleur 5 kW', juge['alertes'][0])
+        self.assertNotIn('Onduleur 8 kW', juge['alertes'][0])
+        self.assertEqual(_signaler_au_verdict({'verdict': 'bloquant', 'alertes': []}, ecarts)['verdict'], 'bloquant')
+        self.assertEqual(_signaler_au_verdict({'verdict': 'conforme', 'alertes': []}, []),
+                         {'verdict': 'conforme', 'alertes': []})
+
+
+class EcartsAvecLeDevisTest(BaseEquipements):
+    """Les deux routes sur la base : forme du contrat, choix, isolation, droits."""
+
+    def setUp(self):
+        super().setUp()
+        self.vendu = self._produit(nom='Onduleur réseau 8 kW', type_fiche='onduleur', ond_ac_kw=Decimal('8'))
+        self.choisi = self._produit(nom='Onduleur réseau 5 kW', type_fiche='onduleur', ond_ac_kw=Decimal('5'))
+        self.lie = self._devis_avec_lignes(lignes=[(self.vendu, Decimal('1'), '')])
+        self.calepinage.devis = self.lie
+        self.calepinage.resultat = {'entree_electrique': {
+            'onduleur_produit': self.choisi.pk, 'nombre_onduleurs': 1}}
+        self.calepinage.save()
+        self.url = f'{url_detail(self.calepinage.pk)}ecarts-devis/'
+        self.url_choix = f'{url_detail(self.calepinage.pk)}arbitrer-devis/'
+
+    def test_ecart_servi_a_la_forme_du_contrat_sans_prix(self):
+        exemple = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_ecarts_devis.json').read_text(encoding='utf-8'))['exemple']
+        reponse = self.api.get(self.url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(set(reponse.data), set(exemple))
+        ecart, = reponse.data['ecarts']
+        self.assertEqual(set(ecart), set(exemple['ecarts'][0]))
+        self.assertEqual(ecart['devis']['produit'], self.vendu.pk)
+        self.assertEqual(ecart['calepinage']['produit'], self.choisi.pk)
+        self.assertNotIn('prix', str(reponse.data))
+
+    def test_garder_le_devis_ramene_l_onduleur_du_devis(self):
+        jeton = self.api.get(self.url).data['jeton']
+        reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': jeton}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data['ecarts'], [])
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat['entree_electrique']['onduleur_produit'], self.vendu.pk)
+
+    def test_garder_le_calepinage_n_ecrit_pas_le_devis(self):
+        jeton = self.api.get(self.url).data['jeton']
+        reponse = self.api.post(self.url_choix, {'garde': 'calepinage', 'jeton': jeton}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(len(reponse.data['ecarts']), 1)
+        self.assertEqual(self.lie.lignes.get().produit_id, self.vendu.pk)
+
+    def test_jeton_perime_et_choix_inconnu_refuses(self):
+        reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': 'x'}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('jeton', reponse.data)
+        reponse = self.api.post(self.url_choix, {'garde': 'autre', 'jeton': 'x'}, format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+
+    def test_devis_envoye_ou_autre_societe_aucun_ecart(self):
+        Devis.objects.filter(pk=self.lie.pk).update(statut='envoye')
+        self.assertEqual(self.api.get(self.url).data['ecarts'], [])
+        Devis.objects.filter(pk=self.lie.pk).update(statut='brouillon', company=self.autre)
+        reponse = self.api.get(self.url)
+        self.assertEqual((reponse.data['ecarts'], reponse.data['devis']), ([], None))
+
+    def test_sans_droit_403(self):
+        self.assertEqual(self.api_sans.get(self.url).status_code, 403)

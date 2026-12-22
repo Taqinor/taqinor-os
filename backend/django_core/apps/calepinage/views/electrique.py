@@ -38,6 +38,7 @@ from ..permissions import (
 )
 from ..champs_entree import corps_entree_resserre, refuser_caractere_interdit
 from ..serializers import forme_du_contrat, forme_reponse
+from ..services.arbitrage_devis import signaler_ecart_devis
 from ..services.electrique import (
     CLE_PUBLICATION, EntreeInvalide, TemperaturesInvalides, enregistrer_entree,
     entree_electrique_servie, entree_stockee, evaluation_electrique,
@@ -354,7 +355,8 @@ class ElectriqueActionsMixin:
             # `len(bloquants)`) n'est pas celui du rail ⇒ `None` (l'écran écrit « À compléter » sans nombre).
             meme_dossier = publication is not None and evaluation.get('etat') == publication['etat']
             evaluation['points'] = points if meme_dossier else None
-            return Response(evaluation)
+            # ACAL2178 (D-ACAL-321) — plus de jugement silencieux : un écart avec le devis en brouillon est DIT.
+            return Response(signaler_ecart_devis(evaluation, calepinage, entree=entree, layout=layout))
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
             introuvable = getattr(refus, 'introuvable', False)
             return Response(getattr(refus, 'refus', None) or {refus.champ or 'entree_electrique': str(refus)},

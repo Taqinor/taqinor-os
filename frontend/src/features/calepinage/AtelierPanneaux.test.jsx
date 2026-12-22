@@ -1067,6 +1067,53 @@ describe('ACAL2146 — l’aperçu de resynchronisation survit au remontage de l
   })
 })
 
+/* ACAL2178 (D-ACAL-321) — un devis en brouillon qui ne porte pas les éléments du calepinage : les deux côtés sont montrés,
+   le vendeur choisit ; ni l'un ni l'autre ne gagne en silence. */
+describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', () => {
+  const ECARTS = exempleContrat('calepinage', 'calepinage_ecarts_devis')
+  const SANS_ECART = exempleContrat('calepinage', 'calepinage_ecarts_devis', 'exemple_sans_ecart')
+  const brouillon = (id) => ({ ...DETAIL, id, devis: { ...DETAIL.devis, statut: 'brouillon', signe: false } })
+  const monter = (detail, props = {}) => render(<MemoryRouter><BoutonDevis calepinageId={detail.id} detail={detail} {...props} /></MemoryRouter>)
+  beforeEach(() => { oublierIssuesDevis(); mocks.hasPermission.mockReturnValue(true) })
+
+  it('montre l’élément du devis et celui du calepinage ; « Garder le devis » envoie le choix avec le jeton lu', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
+    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: SANS_ECART })
+    const onRelire = vi.fn()
+    monter(brouillon(2178), { onRelire })
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    expect(carte).toHaveTextContent(ECARTS.phrase)
+    const onduleur = within(carte).getByTestId('cal-ecart-onduleur')
+    expect(onduleur).toHaveTextContent('1 × Onduleur réseau 8 kW')
+    expect(onduleur).toHaveTextContent('1 × Onduleur réseau 5 kW')
+    expect(within(carte).getByTestId('cal-ecart-batterie')).toHaveTextContent('Aucun')
+    fireEvent.click(within(carte).getByRole('button', { name: 'Garder le devis' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-ecarts-devis')).not.toBeInTheDocument())
+    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0].slice(0, 2)).toEqual([2178, { garde: 'devis', jeton: ECARTS.jeton }])
+    expect(onRelire).toHaveBeenCalled()
+  })
+
+  it('« Mettre à jour le devis » ouvre l’aperçu de la resynchronisation, sans écrire le devis', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
+    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: ECARTS })
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_apercu_resync') })
+    monter(brouillon(2179))
+    fireEvent.click(await screen.findByRole('button', { name: 'Mettre à jour le devis' }))
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
+    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toBe('calepinage')
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+  })
+
+  it('un refus du serveur est dit sur la carte, qui relit les différences', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
+    calepinageApi.calepinages.arbitrerDevis.mockRejectedValue({ response: { status: 409, data: { jeton: 'Le devis a changé.' } } })
+    monter(brouillon(2180))
+    fireEvent.click(await screen.findByRole('button', { name: 'Garder le devis' }))
+    expect(await screen.findByText('Le devis a changé.')).toBeInTheDocument()
+    await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalledTimes(2))
+  })
+})
+
 /* Lot 64 point 1 — la liste #rp9-suggestions s'ouvre JUSTE sous « Adresse », par-dessus la suite. Le script (mapDraw.ts)
    ajoute au parent du champ, APRÈS la liste, la mention du pays, la source de l'image et les champs « Date de la photo » /
    « Source de cette date » : ancrée au bas de ce parent (`top-full`), la liste tombait sous ces champs. Ancrage lu dans la
