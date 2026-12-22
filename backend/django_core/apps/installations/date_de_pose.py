@@ -94,9 +94,13 @@ def equipe_de_pose(pose):
     return None
 
 
+def date_retenue(installation, pose):
+    """La règle du module appliquée à une pose déjà lue (``poses_retenues``)."""
+    return pose.date_prevue if pose is not None else installation.date_pose_prevue
+
+
 def dates_de_pose(installations, jour=None):
     """``{pk: date|None}`` pour une liste de chantiers, en UNE requête."""
     installations = list(installations)
     poses = poses_retenues(installations, jour)
-    return {inst.pk: poses[inst.pk].date_prevue if poses[inst.pk] is not None
-            else inst.date_pose_prevue for inst in installations}
+    return {inst.pk: date_retenue(inst, poses[inst.pk]) for inst in installations}

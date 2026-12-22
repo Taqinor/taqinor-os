@@ -57,7 +57,7 @@ def preparations_chantiers(installations, user):
     CONSTANT ; le dossier réglementaire reste lu par chantier."""
     from apps.ventes.selectors import acomptes_payes_par_devis, etat_vente_map
     from .carte_chantier import resumes_materiel
-    from .date_de_pose import equipe_de_pose, poses_retenues
+    from .date_de_pose import date_retenue, equipe_de_pose, poses_retenues
 
     installations = list(installations)
     poses = poses_retenues(installations)
@@ -80,8 +80,7 @@ def preparations_chantiers(installations, user):
         pose = poses.get(installation.pk)
         out[installation.pk] = _assembler(
             installation, resumes.get(installation.pk), etat, acompte, lecture,
-            montants, pose.date_prevue if pose else installation.date_pose_prevue,
-            equipe_de_pose(pose))
+            montants, date_retenue(installation, pose), equipe_de_pose(pose))
     return out
 
 
