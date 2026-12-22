@@ -96,11 +96,11 @@ class ContratConceptionLeadTests(SimpleTestCase):
         super().setUpClass()
         cls.doc = json.loads(CONTRAT.read_text(encoding='utf-8'))
         cls.exemples = {k: v for k, v in cls.doc.items()
-                        if k.startswith('exemple') and v.get('etat') != 'aucune'}
+                        if k.startswith('exemple') and v.get('etat') not in {'aucune', 'en_calcul'}}
 
     def test_route_et_exemples(self):
-        self.assertEqual(self.doc['endpoint'],
-                         'GET /api/django/ventes/conception/<int:lead_id>/')
+        self.assertEqual(self.doc['endpoint'], 'GET /api/django/ventes/conception/<int:lead_id>/')
+        self.assertEqual(set(self.doc['exemple_en_calcul']), {'etat', 'code', 'detail'})  # lot 69, de9720b88f
         self.assertIn('exemple', self.exemples)
         self.assertGreaterEqual(len(self.exemples), 3)
 
