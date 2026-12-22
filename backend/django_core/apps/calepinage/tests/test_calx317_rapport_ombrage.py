@@ -388,6 +388,7 @@ class LegendeAccesSolaireTest(unittest.TestCase):
         sans date) n'a aucune échelle : ni image, ni phrase qui en promettrait
         une, mais le motif daté qui demande de la rejoindre."""
         for piece, date in ((self._piece(2026, 12, 4), '04/12/2026'),
+                            (self._piece(2026, 12, 5, 12), '05/12/2026'),
                             (self._piece(), 'date non enregistrée')):
             html = self._rendu(piece=piece, fraiche=True)
             self.assertNotIn('<img', html)

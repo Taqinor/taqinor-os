@@ -388,14 +388,16 @@ LEGENDE_ECHELLE_IMAGE = ('Échelle de couleur : celle imprimée dans l’image, 
                          'sous la carte (fixe, de 0 % à l’ombre à 100 % plein '
                          'soleil ; la couleur se lit en valeur absolue, jamais '
                          'relative à ce pan).')
-#: ACAL2161 — l'instant (UTC) du commit 49b195c1a9 (ACAL1621,
-#: ``ajouterLegendeAuPng``) qui a mis le bandeau d'échelle DANS l'image. Une
+#: ACAL2161 — l'instant (UTC) de la MISE EN PRODUCTION du lot (05/12/2026
+#: 23:24) qui a mis le bandeau d'échelle DANS l'image (ACAL1621,
+#: ``ajouterLegendeAuPng``, commit 49b195c1a9). Une
 #: image jointe avant (ou sans date) n'a aucune échelle : la phrase ci-dessus
 #: mentirait et une rampe dessinée par le serveur pourrait ne pas être la
 #: sienne (palette inconnue). Elle n'est pas imprimée : motif daté, à
-#: rejoindre. Instant du commit, pas du déploiement (inconnu ici).
+#: rejoindre. Instant du déploiement, pas du commit : une carte jointe entre
+#: les deux l'a été par l'ancien code, sans échelle.
 IMAGE_AVEC_ECHELLE_DEPUIS = datetime.datetime(
-    2026, 12, 5, 2, 44, 58, tzinfo=datetime.timezone.utc)
+    2026, 12, 5, 23, 24, tzinfo=datetime.timezone.utc)
 MOTIF_CARTE_SANS_ECHELLE = ('Carte de chaleur à rejoindre : celle jointe le '
                             '{date} ne porte pas son échelle de couleur.')
 
