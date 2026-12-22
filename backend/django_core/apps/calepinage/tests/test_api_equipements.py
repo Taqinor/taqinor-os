@@ -241,6 +241,24 @@ class ComparerAuDevisTest(SimpleTestCase):
         self.assertEqual(self._elements(lignes, {'onduleur': _retenu(11, 'Onduleur 8 kW'), 'batterie': None}), [])
         self.assertEqual(self._elements([], {'onduleur': _retenu(11, 'Onduleur 8 kW', 1)}), [])
 
+    def test_batterie_comparee_dans_les_deux_sens_modele_et_nombre(self):
+        commun = [_ligne('onduleur', 11, 'Hybride', 1)]
+        vendue = [*commun, _ligne('batterie', 31, 'Batterie 5 kWh', 2)]
+        ecart, = _comparer(vendue, {'batterie': None})
+        self.assertEqual((ecart['devis']['produit'], ecart['devis']['quantite'], ecart['calepinage']), (31, 2, None))
+        self.assertEqual(_reprises_du_devis([ecart], None), {'batterie': {'produit': 31, 'packs': 2}})
+        juge = _signaler_au_verdict({'verdict': 'conforme', 'alertes': []}, [ecart])
+        self.assertIn('aucune batterie', juge['alertes'][0])
+        self.assertNotIn('5 kWh', juge['alertes'][0])
+        ecart, = _comparer(commun, {'batterie': _retenu(31, 'Batterie 5 kWh', 2)})
+        self.assertIsNone(ecart['devis'])
+        self.assertEqual(self._elements(vendue, {'batterie': _retenu(32, 'Batterie 10 kWh', 2)}), ['batterie'])
+        self.assertEqual(self._elements(vendue, {'batterie': _retenu(31, 'Batterie 5 kWh', 1)}), ['batterie'])
+        self.assertEqual(self._elements(vendue, {'batterie': _retenu(31, 'Batterie 5 kWh', 2)}), [])
+        deux_options = [{**_ligne('onduleur', 10, 'Réseau', 1), 'role': 'onduleur_reseau'},
+                        {**_ligne('onduleur', 11, 'Hybride', 1), 'role': 'onduleur_hybride'}, vendue[1]]
+        self.assertEqual(self._elements(deux_options, {'batterie': None}), [])
+
     def test_ligne_libre_comparee_par_son_nom_et_jamais_reprise(self):
         libre = [_ligne('onduleur', None, 'Onduleur  8 KW', 1)]
         self.assertEqual(self._elements(libre, {'onduleur': _retenu(11, 'Onduleur 8 kW', 1)}), [])

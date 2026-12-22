@@ -255,3 +255,14 @@ test('ACAL767 — exportCsv copie { suppressErrorToast: true } dans la config ax
   assert.equal(APPELS.length, 1)
   assert.ok(!('suppressErrorToast' in APPELS[0].config), 'sans option, la clé ne doit pas être portée')
 })
+
+test("ACAL2178 — enregistrer l'entrée électrique prévient les écrans de CE calepinage, et rend la réponse du serveur", async () => {
+  const { ecouterMateriel } = await import(pathToFileURL(join(here, 'calepinageMateriel.js')).href)
+  let vus = 0
+  const arret = ecouterMateriel('7', () => { vus += 1 })
+  const reponse = await calepinageApi.calepinages.enregistrerEntreeElectrique(7, { onduleur_produit: 3 })
+  await calepinageApi.calepinages.enregistrerEntreeElectrique(8, { onduleur_produit: 3 })
+  arret()
+  assert.equal(vus, 1)
+  assert.ok(reponse.data)
+})

@@ -1,5 +1,6 @@
 import api from './axios'
 import { makeResourceFactory } from './resource'
+import { publierMateriel } from './calepinageMateriel'
 import { pivot } from './calepinage/_base'
 import { projet } from './calepinage/projet'
 import { simulation } from './calepinage/simulation'
@@ -190,7 +191,7 @@ const calepinageApi = {
        là seulement, qu'une affectation faite à la main est ENREGISTRÉE. */
     // ACAL1644 — `config` (ex. `{ suppressErrorToast: true }`) : l'écran qui dit le refus sous le champ coupe le toast global.
     enregistrerEntreeElectrique: (id, corps, config) =>
-      api.post(`${pivot(id)}entree-electrique/`, corps, config),
+      api.post(`${pivot(id)}entree-electrique/`, corps, config).then((res) => { publierMateriel(id); return res }),
 
     /* CAL128 — le VERDICT à chaud, sans rien persister (garde en lecture).
        CAL234 : l'atelier y envoie l'affectation PROPOSÉE sous la MÊME clé

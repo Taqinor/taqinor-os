@@ -6,12 +6,13 @@
                                   seul chemin qui écrit le devis, après confirmation. */
 import { useEffect, useId, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
+import { ecouterMateriel } from '../../../api/calepinageMateriel'
 import { refusServeur } from './refusServeur'
 
 const MESSAGE_CHOIX_ECHOUE = 'Votre choix n’a pas été enregistré. Réessayez.'
 
-const elementLisible = (element) => {
-  if (!element) return 'Aucun'
+const elementLisible = (element, cle) => {
+  if (!element) return cle === 'batterie' ? 'Aucune' : 'Aucun'
   const nom = element.designation || 'modèle non précisé'
   return element.quantite == null ? nom : `${element.quantite} × ${nom}`
 }
@@ -32,6 +33,8 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
     )
     return () => { vivant = false }
   }, [calepinageId, cle, tour])
+  // Un onduleur ou une batterie enregistrés ne changent pas l'empreinte du dessin (`signature`) : on relit aussi là.
+  useEffect(() => ecouterMateriel(calepinageId, () => setTour((n) => n + 1)), [calepinageId])
 
   const donnees = lu.cle === cle ? lu.donnees : null
   const ecarts = donnees?.ecarts ?? []
@@ -67,8 +70,8 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
         {ecarts.map((e) => (
           <li key={e.element} data-testid={`cal-ecart-${e.element}`}>
             <p className="font-semibold">{e.libelle}</p>
-            <p>{`Devis${donnees.devis?.reference ? ` ${donnees.devis.reference}` : ''} : ${elementLisible(e.devis)}`}</p>
-            <p>{`Calepinage : ${elementLisible(e.calepinage)}`}</p>
+            <p>{`Devis${donnees.devis?.reference ? ` ${donnees.devis.reference}` : ''} : ${elementLisible(e.devis, e.element)}`}</p>
+            <p>{`Calepinage : ${elementLisible(e.calepinage, e.element)}`}</p>
             {e.geste && <p className="text-xs text-muted-foreground">{e.geste}</p>}
           </li>
         ))}

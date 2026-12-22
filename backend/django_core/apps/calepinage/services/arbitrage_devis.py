@@ -1,8 +1,8 @@
 """ACAL2178 (D-ACAL-321) — le calepinage et son devis en BROUILLON ne sont pas d'accord : on demande.
 
 Décision du fondateur (22/12/2026) : ni l'atelier ni le devis ne gagne en silence. Ce module compare ce que
-les deux portent (onduleur, panneaux, batterie), sert la liste des écarts sans aucun prix, et applique le
-choix : garder le devis (le calepinage reprend ses éléments, par ``electrique.enregistrer_entree`` et ses
+les deux portent (onduleur, panneaux, batterie ; pas la structure), sert la liste des écarts sans aucun prix,
+et applique le choix : garder le devis (le calepinage reprend ses éléments, par ``electrique.enregistrer_entree`` et ses
 contrôles) ou garder le calepinage (l'écran ouvre ensuite l'aperçu de la resynchronisation, qui reste le SEUL
 chemin d'écriture du devis). Un devis envoyé n'est pas concerné : sa mise à jour crée une version 2.
 """
@@ -14,6 +14,10 @@ import json
 GARDER_DEVIS = 'devis'
 GARDER_CALEPINAGE = 'calepinage'
 
+#: Rôles figés d'une ligne d'onduleur (``core.product_roles.ROLES_DEVIS``) : les deux au devis = deux options.
+ROLE_ONDULEUR_RESEAU = 'onduleur_reseau'
+ROLE_ONDULEUR_HYBRIDE = 'onduleur_hybride'
+
 LIBELLES = {'onduleur': 'Onduleur', 'panneau': 'Panneaux', 'batterie': 'Batterie'}
 
 GESTE_ONDULEUR = '« Garder le devis » désigne cet onduleur dans le calepinage.'
@@ -24,6 +28,11 @@ GESTE_BATTERIE = '« Garder le devis » désigne cette batterie dans le calepina
 GESTE_BATTERIE_RETIREE = '« Garder le devis » retire la batterie désignée dans le calepinage.'
 GESTE_BATTERIE_A_LA_MAIN = ('Le devis ne désigne pas une batterie unique du catalogue : choisissez-la à l’étape '
                             'Électrique, ou mettez à jour le devis.')
+GESTE_BATTERIE_ABSENTE = ('« Garder le devis » désigne cette batterie dans le calepinage. Pour un projet sans '
+                          'batterie, retirez-la du devis : sa mise à jour ne la retire pas toujours.')
+GESTE_BATTERIE_ABSENTE_A_LA_MAIN = ('Le devis ne désigne pas une batterie unique du catalogue : choisissez-la à '
+                                    'l’étape Électrique, ou retirez-la du devis.')
+AUCUNE_BATTERIE = 'aucune batterie'
 
 PHRASE = ('Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : %s. Le contrôle électrique '
           'juge ceux du calepinage tant que vous n’avez pas choisi.')
@@ -100,7 +109,21 @@ def _ecart(element, lignes, retenu):
     return {'devis': cotes[0], 'calepinage': calepinage}
 
 
-def _reprise(element, devis):
+def _batterie_du_devis_seul(lignes):
+    """La batterie que le devis vend et que le calepinage ne désigne pas ; ``None`` quand une option du devis se
+    vend sans batterie (variantes des lignes, ou onduleur réseau à côté d'un hybride) : le calepinage suit celle-là."""
+    batteries = [ligne for ligne in lignes if ligne['element'] == 'batterie']
+    if any(ligne.get('variante') for ligne in lignes):
+        options = [[ligne for ligne in batteries if (ligne.get('variante') or '') in ('', option)]
+                   for option in ('sans', 'avec')]
+    elif {ROLE_ONDULEUR_RESEAU, ROLE_ONDULEUR_HYBRIDE} <= {ligne.get('role') for ligne in lignes}:
+        return None
+    else:
+        options = [batteries]
+    return {'devis': _cote_devis(options[-1]), 'calepinage': None} if all(options) else None
+
+
+def _reprise(element, devis, calepinage):
     """``(reprise_possible, geste)`` — ce que « Garder le devis » sait faire de cet élément."""
     if element == 'panneau':
         return False, GESTE_PANNEAUX
@@ -109,21 +132,27 @@ def _reprise(element, devis):
         return unique, GESTE_ONDULEUR if unique else GESTE_ONDULEUR_A_LA_MAIN
     if devis is None:
         return True, GESTE_BATTERIE_RETIREE
+    if calepinage is None:
+        return unique, GESTE_BATTERIE_ABSENTE if unique else GESTE_BATTERIE_ABSENTE_A_LA_MAIN
     return unique, GESTE_BATTERIE if unique else GESTE_BATTERIE_A_LA_MAIN
 
 
 def _comparer(lignes, retenus):
     """Les écarts entre les ``lignes`` du devis (``{element, variante, produit, designation, quantite}``) et
     les éléments ``retenus`` par le calepinage (``{element: {produit, designation, quantite}}``). Fonction
-    PURE. Un élément que le calepinage ne désigne pas n'est pas un écart ; un devis vide n'en a aucun."""
+    PURE. Un onduleur ou des panneaux que le calepinage ne désigne pas ne sont pas un écart (l'étape n'est
+    pas faite) ; une batterie vendue par le devis seul en est un. Un devis vide n'en a aucun."""
     if not lignes:
         return []
     ecarts = []
     for element, libelle in LIBELLES.items():
         retenu = retenus.get(element)
-        trouve = retenu and _ecart(element, [li for li in lignes if li['element'] == element], retenu)
+        if retenu:
+            trouve = _ecart(element, [li for li in lignes if li['element'] == element], retenu)
+        else:
+            trouve = _batterie_du_devis_seul(lignes) if element == 'batterie' else None
         if trouve:
-            possible, geste = _reprise(element, trouve['devis'])
+            possible, geste = _reprise(element, trouve['devis'], trouve['calepinage'])
             ecarts.append({'element': element, 'libelle': libelle, **trouve,
                            'reprise_possible': possible, 'geste': geste})
     return ecarts
@@ -141,10 +170,12 @@ def _lignes_du_devis(devis):
 
     lues = []
     for ligne in devis.lignes.select_related('produit').order_by('ordre', 'pk'):
-        element = _element_du_role(_role_de_ligne(ligne)) if ligne.compte_dans_totaux else None
+        role = _role_de_ligne(ligne) if ligne.compte_dans_totaux else None
+        element = _element_du_role(role) if role else None
         if element:
-            lues.append({'element': element, 'variante': ligne.variante or '', 'produit': ligne.produit_id,
-                         'designation': ligne.designation or '', 'quantite': ligne.quantite})
+            lues.append({'element': element, 'role': role, 'variante': ligne.variante or '',
+                         'produit': ligne.produit_id, 'designation': ligne.designation or '',
+                         'quantite': ligne.quantite})
     return lues
 
 
@@ -256,7 +287,8 @@ def _signaler_au_verdict(evaluation, ecarts):
     « alerte ». « bloquant » et « indetermine » restent ; seul le calepinage est nommé (aucun détail du devis)."""
     if not ecarts:
         return evaluation
-    noms = ', '.join(ecart['calepinage']['designation'] or ecart['libelle'].lower() for ecart in ecarts)
+    noms = ', '.join((ecart['calepinage']['designation'] or ecart['libelle'].lower()) if ecart['calepinage']
+                     else AUCUNE_BATTERIE for ecart in ecarts)
     evaluation['alertes'] = [*(evaluation.get('alertes') or ()), ALERTE % noms]
     if evaluation.get('verdict') == 'conforme':
         evaluation['verdict'] = 'alerte'

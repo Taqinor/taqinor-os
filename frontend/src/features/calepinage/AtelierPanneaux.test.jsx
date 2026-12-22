@@ -66,6 +66,7 @@ vi.mock('../../api/crmApi', () => ({
 vi.mock('../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
 
 import calepinageApi from '../../api/calepinageApi'
+import { publierMateriel } from '../../api/calepinageMateriel'
 import crmApi from '../../api/crmApi'
 import { fireEvent } from '@testing-library/react'
 import AtelierPanneaux from './AtelierPanneaux'
@@ -1102,6 +1103,19 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
     expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toBe('calepinage')
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+  })
+
+  it('un onduleur ou une batterie enregistrés font relire la carte, sans que le dessin change', async () => {
+    const [, , batterie] = ECARTS.ecarts
+    const vendueSeule = { ...ECARTS, ecarts: [{ ...batterie, devis: batterie.calepinage, calepinage: null }] }
+    calepinageApi.calepinages.ecartsDevis.mockReset()
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValueOnce({ data: SANS_ECART }).mockResolvedValue({ data: vendueSeule })
+    monter(brouillon(2181))
+    await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalledTimes(1))
+    act(() => publierMateriel(9999)) // un autre calepinage : rien
+    expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalledTimes(1)
+    act(() => publierMateriel(2181))
+    expect(await screen.findByTestId('cal-ecart-batterie')).toHaveTextContent('Calepinage : Aucune')
   })
 
   it('un refus du serveur est dit sur la carte, qui relit les différences', async () => {
