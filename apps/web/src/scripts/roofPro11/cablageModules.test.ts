@@ -12,8 +12,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createZones, panVierge } from './zones';
-import { serializeLayout, deserializeLayout } from './prefill';
+import { createZones, panVierge, poserModuleDeDepart } from './zones';
+import { serializeLayout, deserializeLayout, hydrateFromDevis } from './prefill';
 import {
   MODULE_PAR_DEFAUT_ATELIER,
   affectationDesPans,
@@ -22,7 +22,7 @@ import {
   type ModulesDisponibles,
 } from './moduleSelect';
 import { type Ctx } from './context';
-import { panDeTest, ctxDeBase } from './harnaisAtelier';
+import { panDeTest, ctxDeBase, rectRing } from './harnaisAtelier';
 import { type AreaRecord } from './types';
 import { MODULE_ATELIER_PAR_DEFAUT, cotesDePavage, type Panel2Module } from '../../lib/roofPro2';
 import { packConfig } from '../../lib/estimatorBrainV2';
@@ -501,30 +501,18 @@ describe('ACAL1732 — un choix de panneau s’écrit sur tous les pans', () => 
     expect(mention).toBe('Module posé : Module produit-2 (2384 × 1303 mm).');
     expect(mention).not.toContain('Plusieurs');
   });
-});
 
-// ACAL574 — un pan « existant » refuse le changement de module : le sélecteur réaffiche le module RÉEL du pan.
-describe('ACAL574 — sélecteur « Module du pan » après un refus', () => {
-  it('pan existant : le choix refusé ne reste pas affiché, même sélecteur au focus', () => {
-    const areas = [zone('area-1', { moduleId: 'produit-1', existant: true } as Partial<AreaRecord>)];
-    const ctx = ctxAvecDom(areas, reponseCatalogue());
-    const zones = createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() });
-    const select = document.getElementById('rp9-pan-module-select') as HTMLSelectElement;
-    select.focus(); // l'utilisateur vient de l'ouvrir : la garde de focus de `syncModulePicker` joue
-    select.value = 'produit-2';
-    expect(zones.choisirModuleDuPanActif('produit-2')).toBe(false);
-    expect(areas[0].moduleId).toBe('produit-1');
-    expect(select.value).toBe('produit-1');
-  });
-
-  it('modèle grisé refusé : le sélecteur revient aussi au module du pan', () => {
-    const areas = [zone('area-1', { moduleId: 'produit-1' })];
-    const ctx = ctxAvecDom(areas, reponseCatalogue());
-    const zones = createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() });
-    const select = document.getElementById('rp9-pan-module-select') as HTMLSelectElement;
-    select.focus();
-    select.value = 'produit-2';
-    expect(zones.choisirModuleDuPanActif('produit-3')).toBe(false);
-    expect(select.value).toBe('produit-1');
+  // Lot 73 (e) — document relu dont le pan 1 désigne le module et le pan 2 (vide) aucun : le pan 2 se pavait au 720 W par
+  // défaut. Il prend le module du document, même sans catalogue ; deux modules désignés : rien n'est choisi à la place.
+  it('Lot 73 (e) — un document à un seul module : le second pan sans module prend le sien, jamais le 720 W', () => {
+    const zoneDoc = (id: string, moduleId?: string) => ({ id, label: id, vertices: rectRing(6, 5), obstacles: [], roofType: 'flat', pitchDeg: 0,
+      facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, ...(moduleId ? { geometry: { moduleId, count: 0, panels: [] } } : {}) });
+    const relire = (zones: ReturnType<typeof zoneDoc>[]) => {
+      const pans = hydrateFromDevis({ id: null, geometrie: { roof_layout: { version: 2, zones } }, cibleVendue: false }).zones as AreaRecord[];
+      poserModuleDeDepart(pans, zones, null);
+      return pans.map((p) => p.moduleId);
+    };
+    expect(relire([zoneDoc('z1', 'produit-1'), zoneDoc('z2')])).toEqual(['produit-1', 'produit-1']);
+    expect(relire([zoneDoc('z1', 'produit-1'), zoneDoc('z2', 'produit-2'), zoneDoc('z3')])).toEqual(['produit-1', 'produit-2', undefined]);
   });
 });

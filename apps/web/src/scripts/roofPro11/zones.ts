@@ -355,7 +355,13 @@ export function poserModuleDeDepart(
   zonesDuDocument: readonly { geometry?: { moduleId?: unknown } }[] | null | undefined,
   depart: ModuleDocument | null,
 ): void {
-  if (!depart || (zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) return;
+  if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
+    // Lot 73 (e) — un document à UN module : le pan qui n'en porte pas (second pan vide) prend le sien, jamais le 720 W.
+    const ids = new Set(pans.filter((p) => !p.existant && p.moduleId).map((p) => p.moduleId));
+    if (ids.size === 1) for (const p of pans) if (!p.existant && !p.moduleId) p.moduleId = [...ids][0];
+    return;
+  }
+  if (!depart) return;
   for (const p of pans) if (!p.existant) p.moduleId = depart.id;
 }
 
