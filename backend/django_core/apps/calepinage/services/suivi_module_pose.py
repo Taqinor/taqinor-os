@@ -86,10 +86,15 @@ def _simulations_des_variantes(calepinage):
 
 
 def eteindre_le_suivi(resultat, saisie, entree):
-    """Lot 69 (perimee-variantes) — appelé par ``electrique.enregistrer_entree`` sous verrou : une saisie qui
-    ÉCRIT ``module_produit`` (même la valeur du suivi, retapée) éteint la trace du suivi ; le module est
-    alors celui de l'utilisateur, plus celui de la pose. Rend ``entree``, inchangée."""
-    if isinstance(resultat, dict) and 'module_produit' in (saisie or {}):
+    """Lot 69 (perimee-variantes) — appelé par ``electrique.enregistrer_entree`` sous verrou, AVANT que
+    ``resultat`` reçoive ``entree`` : une saisie qui CHANGE ``module_produit`` éteint la trace du suivi ; le
+    module est alors celui de l'utilisateur (retaper ensuite la valeur du suivi ne la rallume pas). Revue : le
+    même module renvoyé avec l'onduleur (« reprendre le matériel ») ne change rien et garde la trace. Rend
+    ``entree``, inchangée."""
+    from .electrique import CLE_ENTREE
+
+    if isinstance(resultat, dict) and 'module_produit' in (saisie or {}) and str(saisie['module_produit']) != str(
+            (resultat.get(CLE_ENTREE) or {}).get('module_produit')):
         resultat.pop(CLE_MODULE_SUIVI, None)
     return entree
 

@@ -939,6 +939,21 @@ class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
                 relu = _relire(layout, _aller_retour_base(pivot.resultat))
                 self.assertEqual(relu['motif'], attendu)
 
+    def test_le_meme_module_renvoye_avec_l_onduleur_garde_la_note(self):
+        """Lot 69 (perimee-variantes, revue) — « reprendre le matériel » (``PanneauProduction.jsx``) renvoie
+        ``module_produit`` INCHANGÉ avec ``onduleur_produit`` : changer l'onduleur n'éteint pas la note du suivi.
+        L'onduleur change le matériel, et il le dit ; la cause de la partie électrique reste la pose."""
+        from unittest import mock
+
+        pivot = self._pivot_simule(LAYOUT)
+        self._suivre(pivot, LAYOUT)
+        with mock.patch('apps.calepinage.services.electrique._valider_produits_designes'):
+            enregistrer_entree(pivot, {'module_produit': 715})
+        self.assertIn('module_pose_suivi', pivot.resultat)
+        relu = _relire(LAYOUT, _aller_retour_base(pivot.resultat))
+        self.assertEqual(relu['motif'], 'simulation périmée : le module de la pose a changé depuis le calcul '
+                                        'du 21/12/2026')
+
     def test_une_erreur_du_recalcul_est_journalisee_jamais_fatale(self):
         """Lot 69 (perimee-variantes, revue) — la phrase de péremption est une information : une erreur levée
         PENDANT le recalcul ne fait jamais tomber ``GET resultat/`` ; elle est journalisée avec le pk et la
