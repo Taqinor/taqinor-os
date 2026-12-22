@@ -109,6 +109,13 @@
 /* Téléphone : le menu global reste la navigation ; le rail s'efface. */
 @media (max-width: 767px) {
   .ch-coque .ch-rail { display: none; }
+  /* rejeu 2 N5 — les outils d'un écran sont portés ICI (DansEnteteModule), pas dans
+     .ch-auj__entete-outils : l'en-tête enveloppe, les outils prennent une ligne entière. */
+  .ch-coque .ch-entete { flex-wrap: wrap; row-gap: 8px; padding-block: 6px; }
+  .ch-coque .ch-entete__outils { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; row-gap: 6px; }
+  .ch-coque .ch-entete__champ { width: auto; flex: 1 1 220px; min-width: 0; }
+  .ch-coque .ch-entete__outils .ch-auj__recherche { flex: 1 1 0; min-width: 0; }
+  .ch-coque .ch-entete__outils .ch-auj__touche { display: none; }
 }
 
 /* L5 coque-cadre — vue du rail en plein cadre (bureau) : la coque remplit la
