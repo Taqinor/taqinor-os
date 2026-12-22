@@ -19,7 +19,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.models import (
     Calepinage, DossierReglementaire, GabaritDossierReglementaire, PhotoSite,
@@ -40,6 +40,21 @@ from core.models import TenantTheme
 from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
 
 User = get_user_model()
+
+
+class VersionDuRenduTest(SimpleTestCase):
+    def test_le_code_de_rendu_ne_change_pas_sans_la_version(self):
+        """Une version remise est resservie tant que l'empreinte tient : un
+        rapport mis en page autrement doit donc monter ``VERSION_RENDU``."""
+        from apps.calepinage.services import empreinte_livrable as module
+
+        actuelle = module.empreinte_du_rendu()
+        self.assertEqual(
+            module.EMPREINTE_DU_RENDU.get(module.VERSION_RENDU), actuelle,
+            "Le code de rendu du rapport d'étude a changé. Dans "
+            'services/empreinte_livrable.py : montez VERSION_RENDU d\'un cran '
+            'si le document imprimé change, puis rangez dans '
+            "EMPREINTE_DU_RENDU, sous ce numéro : '%s'." % actuelle)
 
 
 class EmpreinteLivrableTest(TestCase):
@@ -310,7 +325,7 @@ class EmpreinteLivrableTest(TestCase):
             self.assertEqual((marque['logo_html'], marque['logo_garde_html']),
                              ('', ''))
         self.assertEqual(empreinte_livrable._marque(None)['logo_cle'], '')
-        self.assertEqual(empreinte_livrable.VERSION_RENDU, 2)
+        self.assertEqual(empreinte_livrable.VERSION_RENDU, 3)
 
     def test_sensible_a_la_langue_et_aux_sections(self):
         base = self._empreinte('fr', None)

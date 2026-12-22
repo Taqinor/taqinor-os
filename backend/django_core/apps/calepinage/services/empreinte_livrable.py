@@ -44,8 +44,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 
-__all__ = ['CHAMPS_VOLATILS', 'VERSION_RENDU', 'empreinte_des_entrees']
+__all__ = ['CHAMPS_VOLATILS', 'EMPREINTE_DU_RENDU', 'VERSION_RENDU',
+           'empreinte_des_entrees', 'empreinte_du_rendu']
 
 #: Les clés ignorées PARTOUT dans la simulation servie et les saisies : des
 #: horodatages de calcul / de saisie, jamais une donnée imprimée.
@@ -54,7 +56,36 @@ CHAMPS_VOLATILS = frozenset({'calcule_le', 'saisi_le'})
 #: ACON45 — version de MISE EN PAGE des livrables : à monter à chaque
 #: changement de gabarit de rendu (un document rendu autrement est neuf).
 #: 2 (24/11/2026) : les documents impriment le logo du devis de la société.
-VERSION_RENDU = 2
+#: 3 (22/12/2026) : les changements de rendu de décembre (angles arrondis,
+#: nombres et textes lisibles) et le pied du rapport d'étude, sans numéro
+#: interne.
+VERSION_RENDU = 3
+
+#: Le code de rendu du rapport FIGÉ à cette version (:func:`empreinte_du_rendu`).
+#: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
+#: échoue : monter ``VERSION_RENDU`` d'un cran si le document imprimé change
+#: (sinon une version remise périmée serait resservie), puis ranger ici, sous
+#: le numéro de version, la valeur que le test affiche.
+EMPREINTE_DU_RENDU = {
+    3: '6628cfeb1f0aae2ff184dcb9a8825a448aef32246004fc5febd1ee2313e46792',
+}
+
+
+def empreinte_du_rendu():
+    """Le SHA-256 du CONTENU des modules qui mettent le rapport en page :
+    ``services/rapport/*.py``, le gabarit commun et la table des libellés.
+    Fins de ligne normalisées : même valeur sous Windows et en CI."""
+    dossier = Path(__file__).resolve().parent
+    fichiers = sorted((dossier / 'rapport').glob('*.py'),
+                      key=lambda f: f.name)
+    fichiers += [dossier / 'documents' / nom for nom in (
+        'gabarit_document.py', 'libelles_document.py')]
+    total = hashlib.sha256()
+    for fichier in fichiers:
+        contenu = fichier.read_bytes().replace(b'\r\n', b'\n')
+        total.update(fichier.name.encode('utf-8') + b'\0')
+        total.update(hashlib.sha256(contenu).digest())
+    return total.hexdigest()
 
 
 def _sans_volatils(valeur):
