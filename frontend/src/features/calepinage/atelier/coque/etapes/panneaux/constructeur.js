@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { formatNumber } from '../../../../../../lib/format'
-import { totalPose } from '../../../../surfacePose'
+import { estPanTrace, totalPose } from '../../../../surfacePose'
 import { useGardeReleve } from '../../../../gardeReleve' // lot 53 — LA garde du relevé de l'atelier
 
 /* ============================================================================
@@ -120,6 +120,30 @@ export function usePoseVivante(actif, builderApi = null) {
     }
   }, [actif, lire, parDocument, garde])
   return actif ? pose : null
+}
+
+const nomDuPan = (zone) => (typeof zone?.label === 'string' ? zone.label.trim() : '')
+
+/**
+ * M1 — l'étape Panneaux parle du pan OUVERT (`activeAreaId`), pas du toit entier : à la réouverture il peut être vide alors que
+ * la pose est sur un autre pan. Rend `{ nom, designation, autres: [{ nom, panneaux, moduleId }], ailleurs }`, lu dans le document ;
+ * `null` quand il n'y a qu'un pan tracé ou que le pan ouvert n'a pas de nom (« ce toit » reste alors juste).
+ * `ailleurs` : « 8 panneaux posés sur Zone 1 », vide quand aucun autre pan ne porte de panneau.
+ */
+export function contextePan(document) {
+  const zones = Array.isArray(document?.zones) ? document.zones : []
+  const actif = zones.find((z) => z?.id != null && z.id === document.activeAreaId)
+  const nom = nomDuPan(actif)
+  if (!nom || zones.filter(estPanTrace).length < 2) return null
+  const autres = zones.filter((z) => z !== actif)
+    .map((z) => ({ nom: nomDuPan(z) || 'un autre pan', panneaux: totalPose({ zones: [z] }).toit.panneaux, moduleId: z?.geometry?.moduleId ?? null }))
+    .filter((a) => a.panneaux > 0)
+  return {
+    nom,
+    designation: /^pan\b/i.test(nom) ? nom : `le pan ${nom}`,
+    autres,
+    ailleurs: autres.map((a) => `${a.panneaux} ${a.panneaux > 1 ? 'panneaux posés' : 'panneau posé'} sur ${a.nom}`).join(' · '),
+  }
 }
 
 /**

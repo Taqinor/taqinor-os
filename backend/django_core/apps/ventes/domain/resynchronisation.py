@@ -397,6 +397,17 @@ def _option_gardee(verrou, intention, lignes, veut_batterie, avertissements):
     return option_batterie_gardee(verrou, intention, lignes, veut_batterie, avertissements)
 
 
+def _scenario_voulu(verrou, layout, exacte=False):
+    """Lot 73 (M2) — porte de :func:`creation_calepinage.scenario_de_resynchro` : ``(veut une batterie,
+    batterie à rendre à un brouillon né « sans »)``. ``exacte`` (une taille appliquée au devis) : le document
+    vient des lignes du devis, il est suivi tel quel — le souhait du lead n'ajoute rien."""
+    from apps.ventes.domain.creation_calepinage import batterie_a_rendre, scenario_de_resynchro
+    from apps.ventes.domain.geometrie import scenario_du_layout
+
+    scenario = scenario_du_layout(layout) if exacte else scenario_de_resynchro(verrou, layout)
+    return scenario in (COMPOSITION_AVEC, COMPOSITION_LES_DEUX), not exacte and batterie_a_rendre(verrou, layout)
+
+
 def reconcilier(devis, intention):
     """QJR97 — L'ÉTAPE « RÉCONCILIER » du pipeline (``MODE_RECONCILIER``).
 
@@ -538,9 +549,8 @@ def reconcilier(devis, intention):
     # QJR556 — le scénario du layout est lu par son PROPRIÉTAIRE UNIQUE
     # (``geometrie.scenario_du_layout``), plus par une copie qui ignorait
     # ``'les_deux'`` (vocabulaire émis par le serveur et renvoyé par
-    # ToitureDesign) : un layout « les deux » VEUT une batterie.
-    veut_batterie = scenario_du_layout(layout) in (
-        COMPOSITION_AVEC, COMPOSITION_LES_DEUX)
+    # ToitureDesign) : un layout « les deux » VEUT une batterie. Lu plus bas,
+    # sur le devis VERROUILLÉ (M2 : :func:`_scenario_voulu`).
 
     with transaction.atomic():
         verrou = (Devis.objects.select_for_update()
@@ -590,6 +600,7 @@ def reconcilier(devis, intention):
         agricole, multi_villa, avertissements = _avertissements_de_depart(verrou)
         # D-ACAL-148 / 159 / 164 (relecture, A) — la MÊME décision que la création, AVANT que les
         # lignes soient lues ici : les règles PV18 ci-dessous relisent ce qu'elle a écrit.
+        veut_batterie, a_rendre = _scenario_voulu(verrou, layout, cible_exacte)
         veut_batterie, designations = _designations(verrou, intention, layout, veut_batterie, avertissements)
 
         lignes = _lignes_produit(verrou)
@@ -631,7 +642,7 @@ def reconcilier(devis, intention):
                                                   dict) else {}
         range_ok = (not (toiture and toiture.get('pans'))
                     or bool(stocke.get('_pans_geometry'))) and not designations['a_ecrire']
-        if nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok:
+        if nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok and not a_rendre:
             return {
                 'inchange': True,
                 'panneaux': total_panneaux,
@@ -1906,7 +1917,6 @@ from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti
     extract_roof_config,
     layout_hash,
     modeles_designes,
-    scenario_du_layout,
 )
 from apps.ventes.domain.lignes import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     _classe_ligne,

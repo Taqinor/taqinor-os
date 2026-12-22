@@ -41,7 +41,7 @@ CE QU'IL IGNORE, COMME AUJOURD'HUI
 Un tracé qui n'aboutit à aucun onduleur posé, un tracé « orphelin », un
 tronçon sans longueur mesurable, un tronçon AC ou de terre : le pan garde la
 règle d'avant. C'est ``services/cables.py`` qui décide QUAND le tracé sert
-(``dc_m`` non saisi, calcul fait après ``regles_calcul.COUPURE_LIAISON_DC_TRACEE``).
+(calcul fait après ``regles_calcul.COUPURE_LIAISON_DC_TRACEE``).
 Lecture pure, sans base et sans effet de bord.
 """
 from __future__ import annotations

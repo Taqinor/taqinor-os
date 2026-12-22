@@ -764,6 +764,11 @@ def _chutes(troncons):
               if not v.get('conforme')]
     lignes += [{'statut': 'omis', 'libelle': o.get('motif') or ''}
                for o in (troncons or {}).get('omissions') or ()]
+    # M3 — des longueurs saisies sans tracé lèvent le point, et l'écran le dit.
+    servis = (troncons or {}).get('troncons') or ()
+    if not lignes and servis and all(t.get('longueur_origine') == 'saisie' for t in servis):
+        return _elec('chutes_tension', libelle, 'ok',
+                     'Aucun point relevé (longueurs saisies, non tracées sur le plan)')
     return _depuis_motifs('chutes_tension', libelle, lignes,
                           geste='Revoir les sections de câble')
 
@@ -891,7 +896,7 @@ def controles_electriques(calepinage):
                       verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
          if getattr(calepinage, 'appel_offre_id', None) else
          _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu)),
-        _chutes(troncons_du_calepinage(calepinage)),
+        _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True)),
         _depuis_motifs('terre_protections', 'Terre et protections', terre,
                        geste='Compléter la check-list de terre'),
     ]
