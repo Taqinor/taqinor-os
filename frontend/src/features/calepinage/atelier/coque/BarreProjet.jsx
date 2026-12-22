@@ -95,7 +95,7 @@ function MenuPlus({ children }) {
   )
 }
 
-/** Vrai au doigt (`pointer: coarse`) : l'entrée du bandeau est alors « Relevé », sinon « Montrer au client ». */
+/** Vrai au doigt (`pointer: coarse`) : l'entrée du bandeau est alors « Relevé » (puis « Montrer au client »), sinon « Montrer au client » seul. */
 function useAuDoigt() {
   const lire = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && !!window.matchMedia('(pointer: coarse)')?.matches
@@ -114,18 +114,19 @@ function useAuDoigt() {
     liens n'étaient qu'au fond d'« Avancé ». Seulement sur `/calepinage/:id` (jamais en mode devis ou lead). */
 function EntreeVisite({ id }) {
   const doigt = useAuDoigt()
-  const pose = doigt
-    ? { vers: 'releve', testid: 'cal-barre-releve', libelle: 'Relevé', titre: 'Relevé de visite',
-      picto: <><path d="M9 4h6a1 1 0 011 1v1H8V5a1 1 0 011-1z" /><path d="M8 6H6a1 1 0 00-1 1v13a1 1 0 001 1h12a1 1 0 001-1V7a1 1 0 00-1-1h-2" /><path d="M9 12h6M9 16h4" /></> }
-    : { vers: 'client', testid: 'cal-barre-montrer-client', libelle: 'Montrer au client', titre: 'Montrer au client',
-      picto: <><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4" /></> }
-  return (
-    <Link to={`/calepinage/${id}/${pose.vers}`} className="cal-barre-entree" data-testid={pose.testid} title={pose.titre}>
+  const releve = { vers: 'releve', testid: 'cal-barre-releve', libelle: 'Relevé', titre: 'Relevé de visite',
+    picto: <><path d="M9 4h6a1 1 0 011 1v1H8V5a1 1 0 011-1z" /><path d="M8 6H6a1 1 0 00-1 1v13a1 1 0 001 1h12a1 1 0 001-1V7a1 1 0 00-1-1h-2" /><path d="M9 12h6M9 16h4" /></> }
+  const client = { vers: 'client', testid: 'cal-barre-montrer-client', libelle: 'Montrer au client', titre: 'Montrer au client',
+    picto: <><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4" /></> }
+  // ACAL2176 — au doigt, « Montrer au client » reste atteignable d'un toucher à côté de « Relevé » : même lien, même route que
+  // celui d'« Avancé » (`AtelierPanneaux.jsx`), cible de 44 px (58-telephone.css), nom lu par les lecteurs d'écran.
+  return (doigt ? [releve, client] : [client]).map((pose) => (
+    <Link key={pose.vers} to={`/calepinage/${id}/${pose.vers}`} className="cal-barre-entree" data-testid={pose.testid} title={pose.titre}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{pose.picto}</svg>
       <span className="cal-barre-entree-texte">{pose.libelle}</span>
     </Link>
-  )
+  ))
 }
 
 export default function BarreProjet({

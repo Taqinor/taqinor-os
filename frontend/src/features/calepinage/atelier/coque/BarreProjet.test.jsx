@@ -41,6 +41,31 @@ describe('BarreProjet — l’entrée « Montrer au client »', () => {
   })
 })
 
+describe('BarreProjet — ACAL2176 : au doigt, « Montrer au client » s’atteint d’un toucher depuis la barre', () => {
+  const surLeDoigt = () => {
+    const avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q.includes('coarse'), media: q, addEventListener: () => {}, removeEventListener: () => {} })
+    return () => { window.matchMedia = avant }
+  }
+  it('téléphone : « Relevé » et « Montrer au client » sont deux liens de la barre, le second vers la vue client existante', () => {
+    const restaurer = surLeDoigt()
+    try {
+      rendre()
+      const barre = screen.getByTestId('cal-barre-projet')
+      const client = within(barre).getByTestId('cal-barre-montrer-client')
+      expect(client).toHaveAttribute('href', '/calepinage/7/client')
+      expect(within(barre).getByRole('link', { name: 'Montrer au client' })).toBe(client)
+      expect(within(barre).getByTestId('cal-barre-releve')).toHaveAttribute('href', '/calepinage/7/releve')
+      expect(client).toHaveClass('cal-barre-entree') // la règle 58-telephone.css lui donne 44 × 44
+    } finally { restaurer() }
+  })
+  it('à la souris : « Montrer au client » seul, pas de « Relevé »', () => {
+    rendre()
+    expect(screen.getByTestId('cal-barre-montrer-client')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-barre-releve')).toBeNull()
+  })
+})
+
 describe('BarreProjet — ACAL2139 : titre et sous-titre portent leur texte entier', () => {
   it('titre long : title entier (titre et sous-titre)', () => {
     const titre = 'Calepinage 1980 — Casablanca'
