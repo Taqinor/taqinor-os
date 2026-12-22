@@ -171,9 +171,9 @@ MOTIF_SANS_PAN_EQUIPE = (
     'devis qui porte une ligne module) avant de lancer la simulation.')
 
 MOTIF_SANS_POINT = (
-    "Position du site manquante : posez l'épingle du site sur la carte ou "
-    'renseignez la ville du lead. La météo se demande à une latitude et une '
-    'longitude, elles ne se devinent pas.')
+    "Position du site manquante : à l'étape Toit, posez l'épingle du site sur la carte (cherchez "
+    "l'adresse puis cliquez « Localiser »), ou renseignez la ville du lead (champ Ville de sa fiche). "
+    'La météo se demande à une latitude et une longitude, elles ne se devinent pas.')
 
 MOTIF_FICHIER_PLUSIEURS_PANS = (
     'La série météo déposée décrit un plan ; ce calepinage en porte '

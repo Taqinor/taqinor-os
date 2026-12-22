@@ -465,9 +465,9 @@ class SiteSansEpingleTest(SimpleTestCase):
                     self.assertRaises(SimulationRefusee) as refus:
                 _simuler(calepinage, enregistrer=True)
             self.assertEqual(refus.exception.champ, 'site.pin')
-            self.assertTrue(refus.exception.motif.startswith(
-                "Position du site manquante : posez l'épingle du site"))
-            self.assertIn('ville du lead', refus.exception.motif)
+            self.assertTrue(refus.exception.motif.startswith(  # ACAL2160 — le refus nomme l'étape et le champ
+                "Position du site manquante : à l'étape Toit, posez l'épingle du site sur la carte"))
+            self.assertIn('ville du lead (champ Ville de sa fiche)', refus.exception.motif)
             self.assertIsNone(calepinage.resultat)
 
     # T4-U4-013 — un toit tracé par clics à l'échelle du pays : l'épingle est
