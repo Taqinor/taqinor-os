@@ -885,8 +885,9 @@ def _a_une_batterie(verrou):
 
 
 def brouillon_premier(devis):
-    """Lot 73 (M2) — un brouillon qui n'est pas la version suivante d'un devis envoyé."""
-    return devis.statut == devis.Statut.BROUILLON and not getattr(devis, 'version_parent_id', None)
+    """Lot 73 (M2) — un brouillon jamais envoyé (``date_envoi``), qui n'est pas la version suivante d'un devis."""
+    return (devis.statut == devis.Statut.BROUILLON and not getattr(devis, 'version_parent_id', None)
+            and not getattr(devis, 'date_envoi', None))
 
 
 def scenario_de_resynchro(verrou, layout):
