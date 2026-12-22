@@ -180,7 +180,7 @@ def quote_publique(data):
     """Revue R3 (F3) — LA charge utile ``quote`` de la page publique :
     :func:`_sans_cles_internes`, puis le POMPAGE interne retiré de
     ``etude`` — ``alertes_pompage`` réduites aux codes publiables au client
-    (``agricole.synthese.CODES_NOTES_CLIENT``, la liste blanche du document ;
+    (``agricole.synthese.codes_notes_client``, la liste blanche du document ;
     les alertes stockées ne portent plus leur drapeau ``interne``) et la clé
     ``hypothese`` des lignes du kit (D-ACAL-124, phrase d'écran). La page
     publique ne lit ni l'une ni l'autre (elle lit ``synthese_agricole``) ;
@@ -190,11 +190,12 @@ def quote_publique(data):
     etude = quote.get('etude') if isinstance(quote, dict) else None
     if not isinstance(etude, dict):
         return quote
-    from apps.ventes.quote_engine.agricole.synthese import CODES_NOTES_CLIENT
+    from apps.ventes.quote_engine.agricole.synthese import codes_notes_client
+    codes = codes_notes_client(quote)
     if isinstance(etude.get('alertes_pompage'), list):
         etude['alertes_pompage'] = [
             a for a in etude['alertes_pompage']
-            if isinstance(a, dict) and a.get('code') in CODES_NOTES_CLIENT]
+            if isinstance(a, dict) and a.get('code') in codes]
     kit = etude.get('kit')
     if isinstance(kit, dict):
         for bloc in ('inclus', 'options'):

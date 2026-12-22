@@ -236,6 +236,35 @@ class ReglesCalculTests(SimpleTestCase):
                          {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
                           'visite_avant_signature': True})
 
+    def test_d7_note_ratio_gardee_par_un_devis_deja_envoye_seulement(self):
+        """Constat D7 (22/12/2026) — la note « hors de la bande usuelle »
+        n'est gardée que par un devis agricole envoyé (ou accepté) avant
+        l'instant de mise en service. Mutant : lire la seule présence de
+        ``date_envoi`` ⇒ le devis envoyé après rougit."""
+        from datetime import datetime, timezone
+        from unittest import mock
+
+        from apps.ventes.domain import regles_calcul as rc
+        avant = datetime(2026, 12, 20, 9, 0, tzinfo=timezone.utc)
+        instant = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)
+        apres = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
+        etude = {'alertes_pompage': [{'code': 'ratio_champ_pompe'}]}
+        garde = {'note_ratio_champ_conservee': True}
+
+        def lire(alertes=etude, mode='agricole', **champs):
+            return rc.drapeau_note_ratio_conservee(SimpleNamespace(**dict(
+                {'date_creation': avant, 'mode_installation': mode}, **champs)), alertes)
+        with mock.patch.object(rc, 'instant_retrait_note_ratio_champ', return_value=instant):
+            self.assertEqual(lire(statut='brouillon', date_envoi=None), {})
+            self.assertEqual(lire(statut='envoye', date_envoi=avant), garde)
+            self.assertEqual(lire(statut='accepte', date_envoi=None), garde)
+            self.assertEqual(lire(statut='envoye', date_envoi=apres), {})
+            self.assertEqual(lire(statut='envoye', date_envoi=avant, mode='residentiel'), {})
+            self.assertEqual(lire(alertes={}, statut='envoye', date_envoi=avant), {})
+            self.assertEqual(rc.drapeau_note_ratio_conservee(None, etude), {})
+        with mock.patch.object(rc, 'instant_retrait_note_ratio_champ', return_value=None):
+            self.assertEqual(lire(statut='envoye', date_envoi=apres), garde)
+
     def test_lot_8_une_coupure_un_drapeau_marches_dont_le_pdf_change(self):
         # Lot 8 (D-AMOT-9, fondateur 26/11/2026) — nouveaux rendus seulement.
         from datetime import datetime, time, timedelta, timezone

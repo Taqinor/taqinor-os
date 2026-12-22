@@ -50,8 +50,13 @@ CLE_INCLINAISON_20 = 'en-service:ventes.inclinaison_20'
 #: électroniquement avant cet instant garde l'ancien texte ; signé après, il a
 #: lu la mise en page actuelle et sa copie signée la garde.
 CLE_PDF_LOT10 = 'en-service:ventes.pdf_lot10'
+#: Constat D7 du 22/12/2026 — même mécanisme, clé PROPRE au retrait de la note
+#: « champ hors de la bande usuelle » du document agricole : un devis envoyé ou
+#: accepté avant cet instant garde la page qu'il a reçue.
+CLE_NOTE_RATIO_CHAMP = 'en-service:ventes.note_ratio_champ'
 #: Les clés posées à la mise en service (chacune une fois, la plus ancienne gagne).
-CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE, CLE_INCLINAISON_20, CLE_PDF_LOT10)
+CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE, CLE_INCLINAISON_20, CLE_PDF_LOT10,
+                        CLE_NOTE_RATIO_CHAMP)
 
 #: ``dispatch_uid`` du récepteur : un seul branchement par processus.
 UID_MISE_EN_SERVICE = 'ventes_lot22_mise_en_service_retrait_coupures'
@@ -107,6 +112,12 @@ def instant_pdf_lot10():
     """ACAL2059 — l'instant où la marque du lot 10 lue selon la signature a
     commencé à servir, ou ``None`` s'il ne sert pas encore."""
     return _instant_en_service(CLE_PDF_LOT10)
+
+
+def instant_retrait_note_ratio_champ():
+    """Constat D7 — l'instant où le retrait de la note « champ hors de la bande
+    usuelle » a commencé à servir, ou ``None`` s'il ne sert pas encore."""
+    return _instant_en_service(CLE_NOTE_RATIO_CHAMP)
 
 
 def marquer_mise_en_service(sender=None, connection=None, **kwargs):

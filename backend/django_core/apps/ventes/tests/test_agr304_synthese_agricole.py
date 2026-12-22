@@ -536,10 +536,12 @@ class SyntheseAgricoleTests(SimpleTestCase):
 
     def test_notes_client_depuis_les_alertes_du_noyau(self):
         """AGQ38 (C-AGQ-032) — les alertes du noyau de la LISTE BLANCHE
-        deviennent des notes client (fr/en/ar) : ratio champ/pompe hors
-        bande (valeur servie + bande de la table), variateur supérieur retenu
+        deviennent des notes client (fr/en/ar) : variateur supérieur retenu
         (ligne du devis, nombre de modèles écartés) ; une alerte interne
         n'est jamais servie ; page 2 les imprime ; sans alerte : rien.
+        Constat D7 (22/12) — « champ hors de la bande usuelle » est une
+        alerte de dimensionnement : jamais chez le client, sauf un devis
+        envoyé avant le retrait (``note_ratio_champ_conservee``).
         Mutant : servir une alerte hors liste blanche ⇒ rouge."""
         from apps.ventes.quote_engine.agricole import pages, renderer
         from apps.ventes.tests.test_agr310_renderer_agricole import (
@@ -565,12 +567,14 @@ class SyntheseAgricoleTests(SimpleTestCase):
         data['etude']['champ']['ratio'] = 1.51
         s = synthese_agricole(data)
         self.assertEqual([n['code'] for n in s['notes']],
-                         ['ratio_champ_pompe', 'variateur_suivant'])
+                         ['variateur_suivant'])
         fr = [n['textes']['fr'] for n in s['notes']]
-        self.assertIn('Champ 1,51× la pompe', fr[0])
-        self.assertIn('bande usuelle 1,2 – 1,5×', fr[0])
+        self.assertNotIn('bande usuelle', json.dumps(s, ensure_ascii=False))
+        # L'écran interne la lit toujours dans l'étude, jamais modifiée.
+        self.assertIn('ratio_champ_pompe',
+                      [a['code'] for a in data['etude']['alertes_pompage']])
         self.assertIn('Pourquoi ce variateur : VARIATEUR VEICHI SI23 7.5KW '
-                      '380V — 2 modèle(s)', fr[1])
+                      '380V — 2 modèle(s)', fr[0])
         for note in s['notes']:
             self.assertEqual(set(note['textes']), {'fr', 'en', 'ar'})
             for texte in note['textes'].values():
@@ -580,10 +584,16 @@ class SyntheseAgricoleTests(SimpleTestCase):
         d['etude'].setdefault('champ', {})['ratio'] = 1.51
         p2 = pages.build_html(renderer._augment(d)).split(
             '<div class="page">')[2]
-        for attendu in ('Notes de dimensionnement', 'Champ 1,51× la pompe',
-                        'Pourquoi ce variateur'):
+        for attendu in ('Notes de dimensionnement', 'Pourquoi ce variateur'):
             with self.subTest(attendu=attendu):
                 self.assertIn(attendu, p2)
+        self.assertNotIn('la pompe : hors', p2)
+        self.assertNotIn('bande usuelle', p2)
+        # Devis envoyé avant le retrait : sa page garde la note reçue.
+        fr = [n['textes']['fr'] for n in synthese_agricole(
+            dict(data, note_ratio_champ_conservee=True))['notes']]
+        self.assertIn('Champ 1,51× la pompe', fr[0])
+        self.assertIn('bande usuelle 1,2 – 1,5×', fr[0])
         self.assertNotIn('plaque à relever', p2)
         self.assertNotIn('borne haute', p2)
         self.assertNotIn('non publié', p2)
