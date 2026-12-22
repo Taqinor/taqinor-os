@@ -224,6 +224,32 @@ class RemiseDocumentTest(TestCase):
         moteur.assert_called_once()
         self.assertEqual(relecture.content, b'%PDF-rendu-a-neuf')
 
+    def test_regenerer_rend_a_neuf_pour_qui_peut_remettre(self):
+        """``?regenerer=1`` ignore la version remise, encore à jour ; il est
+        refusé à qui ne peut que voir."""
+        remise = self._remettre(code='rapport_etude')
+        self.assertEqual(remise.status_code, 201,
+                         getattr(remise, 'data', None))
+        role = Role.objects.create(company=self.societe, nom='Lecteur',
+                                   permissions=['calepinage_voir'])
+        lecteur = User.objects.create_user(
+            username='lecteur-%s' % uuid.uuid4().hex[:8], password='x',
+            company=self.societe, role=role)
+        api_lecteur = APIClient()
+        api_lecteur.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(lecteur)}')
+        demande = {'langue': 'fr', 'regenerer': '1'}
+        with mock.patch('apps.calepinage.services.rapport.rendre_rapport',
+                        return_value=b'%PDF-rendu-a-neuf') as moteur, \
+                patch_materiel():
+            refus = api_lecteur.get(self._url('rapport-etude.pdf/'), demande)
+            self.assertEqual(refus.status_code, 403)
+            moteur.assert_not_called()
+            neuf = self.api.get(self._url('rapport-etude.pdf/'), demande)
+        self.assertEqual(neuf.status_code, 200)
+        self.assertEqual(neuf.content, b'%PDF-rendu-a-neuf')
+        self.assertEqual(_pieces(self.calepinage).count(), 1)
+
     def test_le_rapport_remis_sans_langue_porte_celle_du_client(self):
         """Sans langue demandée, le rapport suit la langue du client : la
         version remise la porte, et n'est jamais servie pour le français."""

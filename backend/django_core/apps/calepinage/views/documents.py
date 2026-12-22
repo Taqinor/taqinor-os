@@ -28,6 +28,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
@@ -48,7 +49,11 @@ from rest_framework.renderers import JSONRenderer
     parameters=[OpenApiParameter(
         name='langue', type=OpenApiTypes.STR, required=False,
         description="Langue de sortie demandée (fr, en ; ar retombe sur le "
-                    "français en le disant au pied du document).")],
+                    "français en le disant au pied du document)."),
+        OpenApiParameter(
+        name='regenerer', type=OpenApiTypes.STR, required=False,
+        description="« 1 » : rend le rapport à neuf au lieu de servir la "
+                    "version déjà remise (droit de remettre exigé).")],
 )
 @action(detail=True, methods=['get'], url_path=r'rapport-etude\.pdf',
         url_name='rapport-etude-pdf', permission_classes=[PeutVoirCalepinage])
@@ -57,13 +62,20 @@ def rapport_etude_pdf(self, request, pk=None):
 
     * **200** — le PDF, nommé d'après le calepinage ;
     * **400** — aucun résultat de moteur, ou une donnée refusée (clé de coût,
-      températures illisibles) : le motif français et le champ NOMMÉ.
+      températures illisibles) : le motif français et le champ NOMMÉ ;
+    * **403** — ``?regenerer=1`` sans le droit de remettre un document.
     """
     from ..services.rapport import RapportRefuse, rendre_rapport
     from .sorties import MIME_PDF, nom_de_livrable, reponse_de_fichier
 
     calepinage = self.get_object()  # borné société par get_queryset
     langue = request.query_params.get('langue')
+    # ``?regenerer=1`` — un rendu neuf même si la version remise est à jour ;
+    # la remise, elle, reste dédoublonnée sur l'empreinte.
+    regenerer = request.query_params.get('regenerer') == '1'
+    if regenerer and not PeutGererCalepinage().has_permission(request, self):
+        raise PermissionDenied(
+            "Vous n'avez pas le droit de régénérer ce rapport.")
     # CALX307 (clôture M4) — la sélection de sections de la SOCIÉTÉ
     # s'applique au rendu : ``None`` = toutes les sections, le rapport
     # d'aujourd'hui octet pour octet ; un réglage invalide est REFUSÉ en
@@ -81,11 +93,12 @@ def rapport_etude_pdf(self, request, pk=None):
         # cherchée est celle de cette langue, jamais le français par défaut.
         # Une version déjà REMISE dont les entrées n'ont pas bougé est servie
         # telle quelle : le rapport coûte trop cher à remettre en page.
-        octets = octets_de_la_version_a_jour(
+        octets = None if regenerer else octets_de_la_version_a_jour(
             calepinage, 'rapport_etude',
-            resolution_langue(calepinage, langue)['demandee']) or rendre_rapport(
-                calepinage, company=calepinage.company, langue=langue,
-                sections=sections)
+            resolution_langue(calepinage, langue)['demandee'])
+        octets = octets or rendre_rapport(
+            calepinage, company=calepinage.company, langue=langue,
+            sections=sections)
     except RapportRefuse as refus:
         return Response({refus.champ or 'resultat': str(refus)},
                         status=status.HTTP_409_CONFLICT)
