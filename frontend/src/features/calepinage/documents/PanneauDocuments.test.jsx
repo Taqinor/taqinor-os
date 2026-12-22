@@ -1554,32 +1554,6 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.getByTestId('ou')).toHaveTextContent('?onglet=affectation')
   })
 
-  /* Lot 73 (E) — onduleur non désigné : le serveur sert `chaines_non_calculables` avec la cause et le geste des lignes de
-     chaîne de l'étape Électrique. La carte dit cette cause et mène au matériel, jamais à « Affecter les chaînes ». */
-  it('lot 73 — carte DXF, chaînes non calculables : la cause servie et son geste, pas « Affecter les chaînes »', async () => {
-    servir()
-    const servi = reponseContrat(APP, 'calepinage_sorties', 'exemple')
-    calepinageApi.calepinages.sorties.mockResolvedValue({ ...servi, data: { ...servi.data,
-      dxf_sans_chaines_cause: 'chaines_non_calculables',
-      dxf_sans_chaines_motif: { cause: 'onduleur non désigné', geste: 'Choisir le module et l’onduleur',
-        cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' } } } })
-    const Ou = () => <output data-testid="ou">{useLocation().search}</output>
-    render(
-      <MemoryRouter initialEntries={['/calepinage/1']}>
-        <Routes>
-          <Route path="/calepinage/:id" element={<><EtapeDocuments calepinageId={1} /><Ou /></>} />
-        </Routes>
-      </MemoryRouter>,
-    )
-    const avis = await screen.findByTestId('cal-docs-avis-dxf')
-    expect(avis).toHaveTextContent('Le plan ne porte pas les chaînes : onduleur non désigné')
-    const carte = avis.closest('article')
-    expect(within(carte).queryByRole('button', { name: 'Affecter les chaînes' })).toBeNull()
-    expect(screen.getByTestId('cal-docs-pastille-dxf')).toHaveAttribute('data-ton', 'manque')
-    await userEvent.click(within(carte).getByRole('button', { name: 'Choisir le module et l’onduleur' }))
-    expect(screen.getByTestId('ou')).toHaveTextContent('?onglet=materiel-electrique')
-  })
-
   it('ACAL1301 — deux pièces servies sur cinq : les cartes gardent 148 px de haut, elles ne s’étirent pas à la colonne ; cinq pièces : rangées égales qui remplissent', async () => {
     const style = document.createElement('style')
     style.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
@@ -1963,6 +1937,11 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(avis('sans_affectation', true)).toMatch(/se recalcule/)
     expect(avis('en_recalcul')).toMatch(/se recalcule/)
     expect(avis('planche_refusee')).toBe('Le plan ne peut pas être produit : la raison est donnée plus bas.')
+    // Lot 73 (E) — chaînes non calculables (onduleur absent) : la cause servie et SON geste, jamais « Affecter les chaînes ».
+    const dxf = cartesGuide([], sorties, { causeSansChaine: 'chaines_non_calculables', motifSansChaine: { cause: 'onduleur non désigné',
+      geste: 'Choisir le module et l’onduleur', cible: { onglet: 'materiel-electrique' } } }).find((c) => c.cle === 'dxf')
+    expect([dxf.avis, dxf.aAffecter, dxf.reglage]).toEqual(['Le plan ne porte pas les chaînes : onduleur non désigné', undefined,
+      { geste: 'Choisir le module et l’onduleur', onglet: 'materiel-electrique' }])
   })
 
   it('ACAL1726 — la carte du plan de pose ne promet « chaînes en couleur » que si un câblage existe', () => {
