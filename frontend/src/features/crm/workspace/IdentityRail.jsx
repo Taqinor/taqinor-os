@@ -362,6 +362,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // Lot 51 — « devisés » dit les kWc des LIGNES du devis (`devis.kwc` servi), jamais ceux de la conception ;
   // devis illisible : la pastille retombe sur « conçus » (la puissance conçue, dite comme telle).
   const kwcAffiche = conceptionLibelle === 'devisés' ? kwcDevise : conceptionKwc
+  // Y-3 — `estime` servi : aucun panneau posé, le kWc est un besoin estimé, jamais « conçus ».
+  const besoinEstime = conception?.estime === true && conceptionLibelle.startsWith('conçus')
+  const kwcTexte = `${formatNumber(kwcAffiche, { decimals: 2 })} kWc`
 
   // ── PUB53 — lien retour vers l'annonce Meta d'origine (pur frontend : le
   // serializer crm expose déjà `meta_ad_id` en '__all__', aucun sélecteur
@@ -734,11 +737,14 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         {showConception && (
           <Badge
             tone="success"
-            title={conceptionLibelle.startsWith('conçus')
-              ? 'Puissance conçue sur le calepinage ouvert de ce lead'
-              : (conceptionLibelle === 'vendus'
-                ? 'Puissance vendue : celle des lignes du devis accepté'
-                : 'Puissance devisée : celle des lignes du devis (pas encore accepté)')}
+            title={besoinEstime
+              ? 'Puissance estimée pour ce lead : aucun panneau n’est encore posé sur un toit'
+              : (conceptionLibelle.startsWith('conçus')
+                ? 'Puissance conçue sur le calepinage ouvert de ce lead'
+                : (conceptionLibelle === 'vendus'
+                  ? 'Puissance vendue : celle des lignes du devis accepté'
+                  : 'Puissance devisée : celle des lignes du devis (pas encore accepté)'))}
+            style={besoinEstime ? { whiteSpace: 'normal' } : undefined}
             data-testid="lw-chip-conception"
           >
             {conceptionImage && (
@@ -753,7 +759,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
                 }}
               />
             )}
-            🛰️ {formatNumber(kwcAffiche, { decimals: 2 })} kWc {conceptionLibelle}
+            🛰️ {besoinEstime
+              ? `Besoin estimé${factureReady ? ' d’après la facture' : ''} : ${kwcTexte}${conceptionLibelle.slice('conçus'.length)}`
+              : `${kwcTexte} ${conceptionLibelle}`}
           </Badge>
         )}
         {/* PUB53 — traçabilité retour : ce lead vient d'une ad Meta →

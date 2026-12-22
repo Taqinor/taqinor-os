@@ -69,7 +69,7 @@ def conception_pour_lead(lead, company):
     dernier = tous.order_by('-date_creation', '-id').first()
     ouvert = _calepinage_ouvert_mesure(company, lead_id, avec_kwc=False)
     calepinage = ouvert['calepinage'] if ouvert else None
-    kwc = _kwc_de_la_conception(company, lead_id)
+    kwc, estime = _kwc_de_la_conception(company, lead_id)
 
     image_url = None
     if devis is not None and (devis.roof_image or '').strip():
@@ -77,8 +77,11 @@ def conception_pour_lead(lead, company):
         image_url = url_fichier_toiture_devis(devis.pk)
     # Clé ADDITIVE : le devis le plus récent du lead (statut : « vendus » ne se
     # dit que d'un devis accepté).
-    return {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
-            'devis': _devis_servi(dernier)}
+    servie = {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
+              'devis': _devis_servi(dernier)}
+    if estime:  # Y-3 — clé ADDITIVE : aucun panneau posé, ce kWc est un besoin estimé
+        servie['estime'] = True
+    return servie
 
 
 def _devis_servi(devis):
@@ -110,13 +113,15 @@ logger = logging.getLogger(__name__)
 def _kwc_de_la_conception(company, lead_id):
     """ACAL2021 — le kWc de l'option retenue de la conception COURANTE du lead
     (``kwc_de_la_conception_courante`` : une requête), ``None`` sans conception, en
-    refus ou sans valeur : jamais un kWc supposé."""
-    from .selectors_conception import kwc_de_la_conception_courante
-    brut = kwc_de_la_conception_courante(company, lead_id)
+    refus ou sans valeur : jamais un kWc supposé. Rend ``(kwc, estime)`` :
+    ``estime`` quand aucune pose ne donne la taille (besoin estimé, Y-3)."""
+    from .selectors_conception import _kwc_et_source_courants
+    brut, source = _kwc_et_source_courants(company, lead_id)
     try:
-        return float(brut) if brut not in (None, '') else None
+        kwc = float(brut) if brut not in (None, '') else None
     except (TypeError, ValueError):
-        return None
+        kwc = None
+    return kwc, kwc is not None and source not in ('pose', 'impose')
 
 
 def _calepinage_ouvert_mesure(company, lead_id, avec_kwc=True):

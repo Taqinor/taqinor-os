@@ -95,13 +95,20 @@ def kwc_de_la_conception_courante(company, lead_id):
     requête de trois colonnes (la pastille de la fiche du lead n'a besoin ni du payback, ni de
     l'écart des devis, ni de « périmée » : ``conception_courante`` en coûtait plusieurs à chaque
     ouverture de fiche). ``None`` sans conception, en refus ou sans valeur — jamais supposé."""
+    return _kwc_et_source_courants(company, lead_id)[0]
+
+
+def _kwc_et_source_courants(company, lead_id):
+    """Y-3 — ``(kwc, source)`` de la même ligne, en UNE requête : ``source`` vaut ``pose`` ou
+    ``impose`` quand des panneaux posés donnent la taille, ``moteur`` pour un besoin estimé."""
     ligne = (_versions(company, lead_id, None).filter(courante=True)
              .values('etat', 'valeurs', 'option_retenue').first())
     if not ligne or ligne['etat'] != 'complet':
-        return None
+        return None, None
     valeurs = ligne['valeurs'] or {}
     option = ligne['option_retenue'] or next(iter(valeurs), None)
-    return ((valeurs.get(option) or {}).get('puissance_kwc') or {}).get('valeur')
+    puissance = (valeurs.get(option) or {}).get('puissance_kwc') or {}
+    return puissance.get('valeur'), puissance.get('source')
 
 
 def historique_conception(company, lead_id=None, *, calepinage_id=None):
