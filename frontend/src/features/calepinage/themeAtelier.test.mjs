@@ -2024,12 +2024,12 @@ const auTelephoneFin = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuill
   '@media all and (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
 
 // Lot 69 (parcours 390 × 844, constats 6a, 6b, 12) — le paragraphe « Site non localisé » est un enfant DIRECT du contenu du bandeau
-// (ToitureDesign.jsx) : sa borne à deux lignes vise `> p`, à toutes les étapes ; la pastille des chaînes ne rogne plus son
+// (ToitureDesign.jsx) : Y-1, il se lit en entier (ni borne ni débordement caché), à toutes les étapes ; la pastille des chaînes ne rogne plus son
 // contenu ; la barre d'actions de l'étape Électrique passe à la ligne au lieu de défiler. Mutant : retirer le bloc de fin de feuille.
-test('Lot 69 : téléphone, « Site non localisé » borné à deux lignes, pastille des chaînes entière, barre d’actions à la ligne', () => {
+test('Lot 69 : téléphone, « Site non localisé » jamais tranché, pastille des chaînes entière, barre d’actions à la ligne', () => {
   const alerte = auTelephoneFin(".cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert'])")
-  assert.equal(alerte['-webkit-line-clamp'], '2')
-  assert.equal(alerte.overflow, 'hidden')
+  assert.equal(alerte['-webkit-line-clamp'], undefined)
+  assert.equal(alerte.overflow, 'visible')
   assert.equal(alerte['line-height'], '20px')
   const pastille = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille")
   assert.equal(pastille.height, 'auto')
