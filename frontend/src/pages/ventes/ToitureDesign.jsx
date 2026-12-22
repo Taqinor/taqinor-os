@@ -1674,7 +1674,7 @@ function AtelierToiture({
           // L'atelier charge (ou relance) encore son design-context : les étapes attendent, sans lecture à elles.
           contexteEnCours: contexte == null && !loadError,
           // D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » range d'abord la pose (le serveur lit l'enregistré).
-          enregistrerAvant: enregistrerCalepinage, aDesRetouches: () => sceneHydratee && sceneEstModifiee(),
+          enregistrerAvant: enregistrerCalepinage, aDesRetouches: atelierSansCarte ? null : () => sceneHydratee && sceneEstModifiee(),
           onToitDansOutil: setToitDansOutil, // lot 64
           // Lot 73 (A), lot 69 — la garde sans toit attend ces sources de toit (et la lecture du brouillon) ; un chargement raté ne refuse jamais.
           brouillonPropose: brouillonPropose != null, brouillonRepris: repriseBrouillon, chargementEchoue: Boolean(loadError), brouillonEnLecture,
@@ -1726,7 +1726,7 @@ function AtelierToiture({
           // ACON80 — en mode variante, lecture seule jusqu'à ce que la route connaisse les variantes.
           lectureSeule: lectureSeule || !!varianteId, onRecharger: rechargerAtelier, documentVivant,
           // ACAL94 — Générer / Resynchroniser rangent d'abord l'écran ; Réviser sait s'il reste des retouches.
-          enregistrerAvant: enregistrerCalepinage, aDesRetouches: () => sceneHydratee && sceneEstModifiee(),
+          enregistrerAvant: enregistrerCalepinage, aDesRetouches: atelierSansCarte ? null : () => sceneHydratee && sceneEstModifiee(),
           atelierPret: sceneHydratee || atelierSansCarte,
         }}
       />
