@@ -650,6 +650,25 @@ describe('ACAL2051 — l’avis d’ombrage publie la perte du retrait, sa saiso
     expect(Number.isInteger(heure) && heure >= 6 && heure < 12).toBe(true); // le matin, à l'horloge
   });
 
+  // Lot 73 (d) — deux pans : la cheminée est sur le pan 1, le pan 2 actif n'a aucune obstruction. L'écran disait « aucune
+  // obstruction n'a été saisie » ; il dit qu'il y en a sur le reste du toit et qu'elles n'entrent pas dans le calcul de ce pan.
+  it('Lot 73 (d) — obstruction sur un autre pan : la phrase la compte et ne prétend pas qu’aucune n’a été saisie', () => {
+    const lire = (ctx: Ctx) => {
+      const { ui, bloc } = ouvrir(ctx);
+      return [bloc.textContent, document.getElementById('rp9-shade-hours')?.textContent, ui.moduleShadeTooltip(0) ?? ''];
+    };
+    const ctx = hiverLeMatin();
+    const pan2 = { id: 'z2', label: 'Pan 2', vertices: ctx.vertices, obstacles: [], buildingId: null };
+    Object.assign(ctx, { areas: [...ctx.areas, pan2], activeAreaId: 'z2', obstacles: [], activeArea: () => pan2, layoutPlan: null });
+    for (const texte of lire(ctx)) {
+      expect(texte).toContain('aucune obstruction sur ce pan ; 1 sur le reste du toit');
+      expect(texte).not.toContain('aucune obstruction n’a été saisie');
+    }
+    const vide = hiverLeMatin(); // aucune obstruction nulle part : la phrase d'origine reste
+    Object.assign(vide, { areas: [{ ...vide.areas[0], obstacles: [] }], obstacles: [], layoutPlan: null });
+    for (const texte of lire(vide)) expect(texte).toContain('aucune obstruction n’a été saisie');
+  });
+
   it('ACAL2051 — persistance : rouvrir rend les mêmes clés ; le seuil retiré, le rendu suivant les efface (recalculées, jamais gardées)', () => {
     poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
     const ctx = hiverLeMatin();

@@ -1505,31 +1505,6 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(ui.moduleShadeTooltip(0)).toContain('Accès solaire');
   });
 
-  // Lot 73 (d) — toit à deux pans : deux obstructions saisies sur le pan 1, le pan 2 actif n'en a aucune. L'écran disait
-  // « aucune obstruction n'a été saisie » ; il dit qu'il y en a ailleurs et qu'elles n'entrent pas dans le calcul de ce pan.
-  it('Lot 73 (d) — obstructions sur un autre pan : la phrase les compte et ne prétend pas qu’aucune n’a été saisie', () => {
-    const monter = (ctx: Ctx) => {
-      document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
-      const ui = createShadingUi(ctx, {
-        map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
-      });
-      ui.refreshHeatmap();
-      return [document.getElementById('rp9-solar-access')!.textContent, document.getElementById('rp9-shade-hours')!.textContent, ui.moduleShadeTooltip(0) ?? ''];
-    };
-    const ctx = ctxPan(cheminee(0, 0.5));
-    ctx.areas[0].obstacles.push({ ...cheminee(2, 1), id: 'lt-1', type: 'lanterneau' } as never);
-    const pan2 = { id: 'z2', label: 'Pan 2', vertices: RING, obstacles: [], buildingId: null };
-    Object.assign(ctx, { areas: [...ctx.areas, pan2], activeAreaId: 'z2', obstacles: [], activeArea: () => pan2 });
-    for (const texte of monter(ctx)) {
-      expect(texte).toContain('aucune obstruction sur ce pan ; 2 sur le reste du toit');
-      expect(texte).not.toContain('aucune obstruction n’a été saisie');
-    }
-    // Aucun obstacle nulle part : la phrase d'origine reste.
-    const vide = ctxPan(cheminee(0, 0.5));
-    Object.assign(vide, { areas: [{ ...vide.areas[0], obstacles: [] }], obstacles: [] });
-    for (const texte of monter(vide)) expect(texte).toContain('aucune obstruction n’a été saisie');
-  });
-
   // ACAL1532 — l'écran Panneaux lit ces deux clés de `#rp9-solar-access` (jamais le texte) : le nom de l'obstacle (`data-ombre-de`)
   // et, SANS seuil réglé, la perte annuelle tirée de `shadeAnnualFactor` (`data-ombre-perte`) — aucun seuil inventé.
   function rouvert(seuil: number | null, avecBouton: boolean) {
