@@ -79,6 +79,7 @@ const ZOOM_MIN = 0.5
 const ZOOM_MAX = 4
 const PAS_ZOOM = 1.25
 const PAS_CLAVIER = 40
+const SANS_DECALAGE = { x: 0, y: 0 }
 
 /* F3 (tour 2) — `dessin` : un nœud React (le schéma EN BLOCS, à l'échelle 1) posé à la place du SVG
    servi ; même zoom, même déplacement. Un glisser ne commence qu'au-delà de 4 px : un clic sur un
@@ -89,8 +90,12 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
   // S2 (tablette) — `largeurDessin` : la largeur du schéma en blocs ; l'échelle de DÉPART le fait tenir en entier dans
   // le cadre mesuré (jamais coupé). Le zoom de l'utilisateur prend ensuite la main.
   const [ajuste, setAjuste] = useState(1)
-  const [zoomUtilisateur, setZoomUtilisateur] = useState(null)
-  const [decalage, setDecalage] = useState({ x: 0, y: 0 })
+  // P90-3 — zoom et déplacement sont tenus PAR VUE : dézoomer les blocs ne rétrécit pas le schéma détaillé.
+  const mode = dessin ? 'blocs' : 'detaille'
+  const [vues, setVues] = useState({})
+  const { zoom: zoomUtilisateur = null, decalage = SANS_DECALAGE } = vues[mode] ?? {}
+  const regler = (change) => setVues((v) => ({ ...v, [mode]: { ...v[mode], ...change(v[mode] ?? {}) } }))
+  const setDecalage = (d) => regler(() => ({ decalage: d }))
   const vue = useRef(null)
   const glisse = useRef(null)
   const aGlisse = useRef(false)
@@ -114,11 +119,16 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
     return () => observateur.disconnect()
   }, [mesurable, largeurDessin, hauteurDessin])
   const zoomer = (facteur) => {
-    const suivante = Math.min(ZOOM_MAX, Math.max(zoomMin, echelle * facteur))
-    setZoomUtilisateur(suivante)
-    if (Math.abs(suivante - base) < 1e-9) setDecalage({ x: 0, y: 0 })
+    let suivante = Math.min(ZOOM_MAX, Math.max(zoomMin, echelle * facteur))
+    // P90-2 — le dézoom s'arrête une fois sur l'échelle qui fait tout tenir : sans ce cran, elle restait hors d'atteinte.
+    if (mesure && facteur < 1 && echelle > ajuste + 1e-9 && suivante < ajuste) suivante = ajuste
+    regler(() => ({ zoom: suivante, ...(Math.abs(suivante - base) < 1e-9 ? { decalage: SANS_DECALAGE } : null) }))
   }
-  const deplacer = (dx, dy) => setDecalage((d) => ({ x: d.x + dx, y: d.y + dy }))
+  const ajuster = () => regler(() => ({ zoom: null, decalage: SANS_DECALAGE }))
+  const deplacer = (dx, dy) => regler((v) => {
+    const d = v.decalage ?? SANS_DECALAGE
+    return { decalage: { x: d.x + dx, y: d.y + dy } }
+  })
   const auClavier = (e) => {
     const pas = { ArrowLeft: [PAS_CLAVIER, 0], ArrowRight: [-PAS_CLAVIER, 0], ArrowUp: [0, PAS_CLAVIER], ArrowDown: [0, -PAS_CLAVIER] }[e.key]
     if (pas) { e.preventDefault(); deplacer(...pas) } else if (e.key === '+' || e.key === '=') zoomer(PAS_ZOOM)
@@ -141,6 +151,7 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
               <button type="button" aria-label="Dézoomer" onClick={() => zoomer(1 / PAS_ZOOM)} disabled={echelle <= zoomMin}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
               </button>
+              <button type="button" className="csch-ajuster" onClick={ajuster}>Ajuster</button>
             </div>
           )}
         </div>
@@ -188,6 +199,11 @@ export function PlancheSchema({ balisage, dessin = null, largeurDessin = null, h
           </div>
         )
         : <div className="csch-motifs">{children}</div>}
+      {deborde && (
+        <p className="csch-deborde" data-testid="csch-deborde">
+          Le schéma ne tient pas en entier à une taille lisible : faites-le glisser pour voir la suite.
+        </p>
+      )}
       {note && (
         <p className="csch-note">
           {/* ACAL1831 (lot 41) — la coche verte du pied de planche (`Schema.dc.html` l. 198). */}

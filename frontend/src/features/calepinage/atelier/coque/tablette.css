@@ -1,0 +1,6 @@
+/* Lot 69, relecture 90 — règles de tablette de l'atelier. Feuille posée à côté de la coque (importée par
+   `BandeauxCoque.jsx`) ; les règles passent devant les feuilles `styles/calepinage/` par leur spécificité. */
+
+/* P90-2 — « Ajuster » : cible de 44 px. */
+.csch-zoom button.csch-ajuster { width: auto; min-width: 44px; height: 44px; padding: 0 12px; font-size: 0.8125rem; font-weight: 600; }
+.csch-deborde { margin: 8px 24px 0; font-size: 0.8125rem; line-height: 18px; color: var(--cal-texte-2); }
