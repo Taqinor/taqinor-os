@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   optionsDepuisModele: vi.fn(),
   // ACAL183 — la vraie liste `?lead=`, la relecture du responsable, les agents.
   list: vi.fn(),
+  duLead: vi.fn(),
   update: vi.fn(),
   getAssignableUsers: vi.fn(),
 }))
@@ -43,6 +44,7 @@ vi.mock('../../api/calepinageApi', () => ({
     calepinages: {
       create: mocks.create,
       list: (...a) => mocks.list(...a),
+      duLead: (...a) => mocks.duLead(...a),
       update: (...a) => mocks.update(...a),
       modeles: (...a) => mocks.modeles(...a),
       // T4-X9-011 — les options de la requête (2ᵉ argument) sont relevées à part : le corps reste comparé seul.
@@ -130,6 +132,7 @@ beforeEach(() => {
   mocks.searchClients.mockResolvedValue({ data: [CLIENT_AVEC_ADRESSE, CLIENT_SANS_ADRESSE] })
   mocks.create.mockResolvedValue({ data: { id: 77 } })
   mocks.list.mockResolvedValue({ data: { count: 0, results: [] } })
+  mocks.duLead.mockResolvedValue({ data: { lead: 1, calepinage: null, a_faire: 'creer' } })
   mocks.update.mockResolvedValue({ data: {} })
   mocks.getAssignableUsers.mockResolvedValue({ data: [{ id: 7, username: 'sami' }] })
   mocks.modeles.mockResolvedValue({ data: [MODELE] })
@@ -586,6 +589,20 @@ describe('CalepinageNouveau — une seule porte et « Ouvrir l’existant » (AC
     expect(screen.queryByRole('button', { name: /Créer le calepinage/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Ouvrir l’existant/ }))
     expect(mocks.navigate).toHaveBeenCalledWith(`/calepinage/${ligne.id}`)
+  })
+
+  // Un calepinage ouvert que la liste ne montre pas (hors de la vue de l'utilisateur) : la liste est vide, mais le serveur
+  // le dit par `du-lead` (`a_faire: rien`, sans identifiant ni nom). Le formulaire le dit AVANT le clic, sans bouton « Créer ».
+  it('lead dont le calepinage ouvert est hors de ma vue : dit avant le clic, sans nom, sans création possible', async () => {
+    mocks.list.mockResolvedValue({ data: { count: 0, results: [] } })
+    mocks.duLead.mockResolvedValue({ data: { lead: 1, calepinage: null, a_faire: 'rien' } })
+    rendre()
+    await choisirDansCombobox('Lead rattaché au calepinage', 'Lead d’essai')
+    const encart = await screen.findByTestId('cal-nouveau-existant')
+    expect(encart.textContent).toMatch(/autre responsable/)
+    expect(screen.queryByRole('button', { name: /Ouvrir l’existant/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Créer le calepinage/ })).toBeNull()
+    expect(mocks.duLead).toHaveBeenCalledWith('1')
   })
 
   it('crée par depuisModele pour le cas sans modèle', async () => {

@@ -457,8 +457,10 @@ export function useAtelierBoot(ctx) {
         // T4-U4-026 — l'échec est dit par la barre (« Réessayer ») : aucun toast global en plus.
         .then(() => lireAvecReprise(() => calepinageApi.calepinages.modulesDisponibles(calepinageId, { suppressErrorToast: true })))
         .then((res) => res.data)
-        .catch(() => {
-          setCatalogueIndisponible?.(true)
+        .catch((err) => {
+          // E10 — un appel INTERROMPU (requête annulée, écran quitté) n'est pas un échec du catalogue : pas de bandeau.
+          const annulee = err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError'
+          if (!cancelled && !annulee) setCatalogueIndisponible?.(true)
           return null
         })
       // CALX104/CALX403 — même porte, même discipline best-effort.
