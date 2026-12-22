@@ -169,6 +169,8 @@ export default function CalepinageNouveau() {
   // ACAL183 — le lead choisi a-t-il déjà un calepinage OUVERT ? (lu sur la
   // vraie liste `?lead=<id>`, ou rendu par un 409 `calepinage_existant`.)
   const [existant, setExistant] = useState(null)
+  // Un calepinage ouvert existe mais reste hors de MA vue : la liste ne le montre pas, `du-lead` le dit (sans le nommer).
+  const [existantHorsVue, setExistantHorsVue] = useState(false)
   const [retrouve, setRetrouve] = useState(null) // T4-X9-011 — le calepinage créé malgré une réponse perdue
   // La personne connectée, lue du magasin (comme « Mes calepinages » de la liste) : seul SON calepinage est « retrouvé ».
   const idMoi = useContext(ReactReduxContext)?.store?.getState?.()?.auth?.user?.id ?? null
@@ -219,6 +221,15 @@ export default function CalepinageNouveau() {
         }
       })
       .catch(() => {})
+    // La liste écarte ce que ma vue ne montre pas, le contrôle de création le compte quand même : `du-lead` (même
+    // prédicat que le refus) le dit AVANT le clic, sans identifiant ni nom. Un échec de cette lecture ne bloque rien.
+    Promise.resolve()
+      .then(() => calepinageApi.calepinages.duLead(leadId))
+      .then((res) => {
+        if (annule) return
+        if (res?.data?.calepinage == null && res?.data?.a_faire === 'rien') setExistantHorsVue(true)
+      })
+      .catch(() => {})
     return () => { annule = true }
   }, [onglet, leadId])
 
@@ -247,6 +258,7 @@ export default function CalepinageNouveau() {
   const choisirLead = (valeur) => {
     setLeadId(valeur)
     setExistant(null)
+    setExistantHorsVue(false)
     setLeadChoisi((refLead.current || []).find((l) => String(l.id) === String(valeur)) || null)
     setErreurs((e) => ({ ...e, lead: undefined, global: undefined }))
   }
@@ -411,6 +423,14 @@ export default function CalepinageNouveau() {
 
             {/* Lot 70 — le lead choisi a déjà un calepinage : le dire JUSTE SOUS son champ (à toutes les largeurs), pas
                 sous six champs facultatifs. Le bouton « Ouvrir l’existant » vit dans le pied d'action collé en bas (téléphone). */}
+            {!existant && existantHorsVue && surLead ? (
+              <Card className="space-y-2 border-border p-3" data-testid="cal-nouveau-existant" role="status">
+                <p className="text-sm">
+                  Ce lead a déjà un calepinage ouvert, confié à un autre responsable : demandez-lui de vous le
+                  confier. Il ne peut pas en porter un second.
+                </p>
+              </Card>
+            ) : null}
             {existant ? (
               <Card className="space-y-2 border-border p-3" data-testid="cal-nouveau-existant" role="status">
                 <p className="text-sm">
@@ -591,7 +611,7 @@ export default function CalepinageNouveau() {
             Ouvrir l’existant
           </Button>
         ) : null}
-        {(existant && surLead) || retrouve ? null : (
+        {(existant && surLead) || (existantHorsVue && surLead) || retrouve ? null : (
           <Button type="submit" disabled={envoi}>
             <Plus size={16} aria-hidden="true" />
             Créer le calepinage
