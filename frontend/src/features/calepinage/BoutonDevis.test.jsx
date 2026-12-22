@@ -871,6 +871,31 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
     expect(ordre).toEqual(['enregistrer', 'sync-devis', 'recharger'])
   })
 
+  // Lot 69 — « Générer le devis » sur une scène identique à l'enregistrée : ni POST /layout/
+  // ni DELETE /brouillon/ (l'`enregistrerAvant` de l'atelier) avant generer-devis.
+  it('scène non modifiée : generer-devis part sans enregistrer d’abord', async () => {
+    const enregistrerAvant = vi.fn(async () => true)
+    calepinageApi.calepinages.genererDevis.mockResolvedValue({
+      data: { devis: 42, reference: 'DEV-2609-0042', deduplique: false },
+    })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, enregistrerAvant, aDesRetouches: () => false })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1))
+    expect(enregistrerAvant).not.toHaveBeenCalled()
+  })
+
+  it('scène modifiée : enregistrée d’abord, puis generer-devis', async () => {
+    const ordre = []
+    const enregistrerAvant = vi.fn(async () => { ordre.push('enregistrer'); return true })
+    calepinageApi.calepinages.genererDevis.mockImplementation(async () => {
+      ordre.push('generer-devis')
+      return { data: { devis: 42, reference: 'DEV-2609-0042', deduplique: false } }
+    })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, enregistrerAvant, aDesRetouches: () => true })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(ordre).toEqual(['enregistrer', 'generer-devis']))
+  })
+
   // ACAL311 (rejeu P5.5) — avant l'hydratation de la scène, l'enregistrement refuserait :
   // le geste attend (bouton inactif) au lieu d'échouer sur « n'a pas pu être enregistrée ».
   it('atelier pas encore hydraté : bouton inactif, rien n’est enregistré', async () => {

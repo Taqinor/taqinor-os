@@ -786,6 +786,11 @@ function BoutonDevisCalepinageRendu({
     setRefus(null)
     setConflit(null)
     setRetour(null)
+    // Lot 69 — scène identique à l'enregistrée (le signal « modifié » de l'atelier, `aDesRetouches`) : ni POST
+    // /layout/ ni DELETE /brouillon/ avant le devis. Sans ce signal (écran qui ne le fournit pas), on enregistre.
+    let modifiee = true
+    try { modifiee = typeof aDesRetouches !== 'function' || !!aDesRetouches() } catch { modifiee = true }
+    if (!modifiee) return true
     let resultat = false
     try {
       // ACAL1275 — pas de toast « Aucun changement » avant le devis.
