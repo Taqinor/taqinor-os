@@ -371,34 +371,20 @@ MOTIF_CARTE_PERIMEE = ('Carte de chaleur à rejoindre (conception modifiée '
                        'depuis le {date})')
 LEGENDE_CARTE = 'Carte de chaleur déposée le {date} pour cette conception'
 
-#: ACAL727 / ACAL726 c2b — UNE seule échelle sur la page : celle de l'image
-#: déposée (palette « atelier », bleu nuit → or, ``RAMPE_ATELIER`` de
-#: apps/web/src/lib/shadingEngine.ts, lue par ``couleurAccesActive``). Les
-#: stops (accès 0-1, RVB 0-255) sont ceux de ``exemple.stops_atelier`` du
-#: contrat partagé ; l'ancienne rampe rouge → jaune → vert (palette « site »,
-#: ``solarAccessColorRGB``) n'est plus imprimée sous cette image.
+#: Les stops de la palette « atelier » (bleu nuit → or, accès 0-1, RVB
+#: 0-255), miroir serveur de ``exemple.stops_atelier`` du contrat partagé.
 STOPS_LEGENDE = ((0, (0x1f, 0x3b, 0x73)), (0.3, (0x2f, 0x8f, 0xa8)),
                  (0.5, (0x5e, 0xc4, 0xb6)), (0.72, (0xf3, 0xd3, 0x6a)),
                  (1, (0xf5, 0x9e, 0x0b)))
-LEGENDE_ECHELLE_BAS = '0 % — à l’ombre'
-LEGENDE_ECHELLE_HAUT = '100 % — plein soleil'
-LEGENDE_ECHELLE_PHRASE = ('Échelle fixe : la couleur se lit en valeur '
-                          'absolue, jamais relative à ce pan.')
-
-
-def _html_legende_acces():
-    """ACAL727 — la rampe fixe 0-100 % sous la carte (bornes du DOMAINE)."""
-    arrets = ', '.join(
-        'rgb(%d, %d, %d) %g%%' % (*rgb, acces * 100)
-        for acces, rgb in STOPS_LEGENDE)
-    return (
-        '<div class="ombrage-legende" style="height:10px;margin:6px 0 2px;'
-        'background:linear-gradient(to right, %s)"></div>'
-        '<table class="ombrage-legende-bornes" style="width:100%%"><tr>'
-        '<td>%s</td><td style="text-align:right">%s</td></tr></table>'
-        '<p class="note">%s</p>'
-        % (arrets, escape(LEGENDE_ECHELLE_BAS), escape(LEGENDE_ECHELLE_HAUT),
-           escape(LEGENDE_ECHELLE_PHRASE)))
+#: ACAL2161 — UNE seule échelle sur la page : celle que l'image porte déjà
+#: (``composerAvecLegende``, apps/web/src/scripts/roofPro11/legendeAcces.ts,
+#: peinte avec la palette ACTIVE qui a teint les modules). Le serveur ne sait
+#: pas quelle palette a servi et ne retouche jamais une image déposée : il ne
+#: dessine plus de rampe sous l'image, la phrase renvoie à celle de l'image.
+LEGENDE_ECHELLE_IMAGE = ('Échelle de couleur : celle imprimée dans l’image, '
+                         'sous la carte (fixe, de 0 % à l’ombre à 100 % plein '
+                         'soleil ; la couleur se lit en valeur absolue, jamais '
+                         'relative à ce pan).')
 
 
 def _date_de_depot(moment):
@@ -444,10 +430,11 @@ def html_carte_de_chaleur(calepinage):
     if not data_uri:
         return '<p class="note">%s</p>' % escape(MOTIF_CARTE_ABSENTE)
     return ('<img class="ombrage-image" style="max-width:100%%" src="%s" '
-            'alt="Carte de chaleur d’ombrage"><p class="note">%s</p>%s'
+            'alt="Carte de chaleur d’ombrage"><p class="note">%s</p>'
+            '<p class="note">%s</p>'
             % (escape(data_uri, quote=True),
                escape(LEGENDE_CARTE.format(date=date)),
-               _html_legende_acces()))
+               escape(LEGENDE_ECHELLE_IMAGE)))
 
 
 def _table_moyennes_mensuelles(moyennes):

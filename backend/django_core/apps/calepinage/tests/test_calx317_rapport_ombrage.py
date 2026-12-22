@@ -355,27 +355,23 @@ class LegendeAccesSolaireTest(unittest.TestCase):
                  for acces, rgb in rapport_ombrage.STOPS_LEGENDE]
         self.assertEqual(stops, self._contrat()['exemple']['stops_atelier'])
 
-    def test_legende_imprimee_avec_les_stops_de_l_image(self):
-        """ACAL726 c2b : une seule échelle (celle de l'image, bleu nuit → or),
-        dans le sens de l'image : l'ombre à gauche (sombre), le soleil à
-        droite (or) ; plus aucune trace de la rampe rouge → vert."""
+    def test_une_seule_echelle_celle_imprimee_dans_l_image(self):
+        """ACAL2161 : l'image déposée porte déjà sa rampe, peinte par l'outil
+        avec la palette qui a teint ses modules (rouge → vert vu sur 744) ; le
+        serveur ne connaît pas cette palette. Une seconde rampe dessinée sous
+        l'image faisait deux échelles sur la page : il n'en dessine plus, la
+        phrase renvoie à celle de l'image."""
         html = self._rendu(piece=object(), fraiche=True)
-        for acces, rgb in rapport_ombrage.STOPS_LEGENDE:
-            self.assertIn('rgb(%d, %d, %d) %g%%' % (*rgb, acces * 100), html)
-        self.assertLess(html.index('rgb(31, 59, 115) 0%'),
-                        html.index('rgb(245, 158, 11) 100%'))
-        for ancien in ('rgb(255, 0, 0)', 'rgb(255, 255, 0)', 'rgb(0, 255, 0)'):
-            self.assertNotIn(ancien, html)
-        for texte in (rapport_ombrage.LEGENDE_ECHELLE_BAS,
-                      rapport_ombrage.LEGENDE_ECHELLE_HAUT,
-                      rapport_ombrage.LEGENDE_ECHELLE_PHRASE):
-            self.assertIn(texte, html)
+        self.assertEqual(html.count('<img'), 1)
+        for rampe in ('ombrage-legende', 'linear-gradient', 'rgb('):
+            self.assertNotIn(rampe, html)
+        self.assertIn(rapport_ombrage.LEGENDE_ECHELLE_IMAGE, html)
 
     def test_aucune_legende_sans_carte_ou_carte_perimee(self):
         for piece, fraiche in ((None, False), (object(), False)):
             html = self._rendu(piece=piece, fraiche=fraiche)
             self.assertNotIn('ombrage-legende', html)
-            self.assertNotIn(rapport_ombrage.LEGENDE_ECHELLE_PHRASE, html)
+            self.assertNotIn(rapport_ombrage.LEGENDE_ECHELLE_IMAGE, html)
 
 
 class RapportOmbrageApiTest(BaseApiCalepinage):
