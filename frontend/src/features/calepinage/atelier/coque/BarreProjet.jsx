@@ -130,7 +130,7 @@ function EntreeVisite({ id }) {
 
 export default function BarreProjet({
   retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
-  libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
+  libelleDevis = 'Générer le devis', onDevis = null, lienDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
   // R41-8 — `{id, reference}` du brouillon lié À JOUR (serveur : `devis_lie.a_jour`), scène non modifiée ; sinon `null`.
   devisAJour = null,
   // ACAL2112 — motif servi (`devis_refus_connu`) : le devis serait refusé ; bouton désactivé, motif dit à côté.
@@ -256,6 +256,8 @@ export default function BarreProjet({
           {occupe ? libelleOccupe : libelleDevis}
         </BoutonMarine>
       )}
+      {/* Lot 69 — lead agricole : à la place du bouton, le renvoi vers le devis agricole (décidé par `LienDevisAgricole`). */}
+      {lienDevis}
     </header>
   )
 }
