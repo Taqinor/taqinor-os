@@ -29,7 +29,7 @@ import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
-import { relireResultatPartage, erreurDefinitive } from '../../simulationFraiche'
+import { relireResultatPartage, erreurDefinitive, raisonDeRelance } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
@@ -660,6 +660,7 @@ export default function EtapeResultats({
     ? <NoteValeursPubliees simulation={data?.simulation} onVoirSources={voirSources} /> : null
   const auto = data?.simulation_automatique
   const enCours = !simule && auto?.en_cours === true
+  const raisonPerimee = raisonDeRelance(data)
   // ACAL2015 / D-ACAL-86 — sans devis envoyé (aucun devis, ou un brouillon lié), à taille égale, la simulation à jour est LE
   // chiffre (le plus réaliste) : ni la production de la conception ni celle du devis brouillon ne sont redites à côté (les
   // phrases sans chiffre de la conception restent) ; les autres cas (autre taille, devis envoyé) restent comme avant.
@@ -723,7 +724,7 @@ export default function EtapeResultats({
       {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
-      {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} raison={auto?.raison} />}
+      {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} raison={auto?.raison || raisonPerimee} />}
       {!simule && !enCours && <SimulationEnAttente calepinageId={id} manquants={auto?.manquants} />}
       {!simule && !enCours && (
         <ResultatAvantSimulation calepinageId={id} data={dataAvant} parcours={parcours}

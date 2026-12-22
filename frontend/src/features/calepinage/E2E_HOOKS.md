@@ -1146,6 +1146,7 @@ retiré plus un hook ajouté.
 | `cal-doc-reessayer` | étape Documents : relancer la lecture de la liste des documents quand elle est lente ou en échec. |
 | `cal-docs-attente` | étape Documents : documents en cours de lecture. |
 | `cal-docs-attente-relancer` | étape Documents : « Relancer » de la carte dont la préparation dure plus d’une minute et demie (« La préparation dure plus longtemps que prévu »). |
+| `cal-docs-relancer` | étape Documents : lien « Relancer dans Résultats » d’une carte dont la simulation est à relancer (suffixe = clé). |
 | `cal-docs-vide` | étape Documents : aucun document servi. |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
 | `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |

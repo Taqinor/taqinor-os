@@ -200,7 +200,7 @@ export function MoisParMois({ data, nomProduction = null, calepinageId = null })
           </div>
         </div>
       ) : (
-        <>
+        <div className="cal-res-defile">
       <div className="cal-res-graphe">
         <div className="cal-res-axe" aria-hidden="true">
           {/* T4-X7-005 — le repère 0 est dit : une courbe nulle se lit sur la ligne du bas, jamais « sous 400 kWh ». */}
@@ -230,7 +230,7 @@ export function MoisParMois({ data, nomProduction = null, calepinageId = null })
       <div className="cal-res-mois-noms" aria-hidden="true">
         {INITIALES.map((l, i) => <span key={MOIS_COURT[i]} data-choisi={i === choisi ? 'oui' : undefined}>{l}</span>)}
       </div>
-        </>
+        </div>
       )}
       <table className="sr-only">
         <caption>Valeurs mensuelles</caption>

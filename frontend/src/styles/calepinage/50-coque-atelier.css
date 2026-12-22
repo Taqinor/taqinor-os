@@ -515,7 +515,10 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   gap: 20px;
 }
 /* ACAL868 (R13) — le pied d'un cadre plein, frère du corps qui défile : même place que celui du panneau d'étape. */
-.cal-coque .cal-coque-plein-pied { flex: none; padding: 12px 28px 18px; border-top: 1px solid var(--cal-filet); }
+/* Lot 73 (Résultats, bandeau du bas) — le pied est un conteneur de largeur (`cal-pied`, requêtes en feuille 56) et sa hauteur est
+   bornée : au-delà de 40 % de la fenêtre il défile dans son cadre au lieu de manger le contenu. */
+.cal-coque .cal-coque-plein-pied { flex: none; padding: 12px 28px 18px; border-top: 1px solid var(--cal-filet);
+  container: cal-pied / inline-size; max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; }
 .cal-coque .cal-coque-plein-pied:empty { display: none; }
 
 /* Panneau d'étape */

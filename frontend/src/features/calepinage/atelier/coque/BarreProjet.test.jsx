@@ -406,7 +406,7 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
 
   it('un brouillon différent : l’état en cours d’abord, étiqueté « non enregistré », puis l’enregistré nommé « enregistré : »', () => {
     const ligne = sousTitrePose(servi, { panneaux: 27, kwc: '19,44 kWc' })
-    expect(ligne).toBe('non enregistré : 27 panneaux · 19,44 kWc · enregistré : 23 panneaux · 16,56 kWc · 1 onduleur 5 kW')
+    expect(ligne).toBe('27 panneaux · 19,44 kWc · 1 onduleur 5 kW — enregistré : 23 panneaux · 16,56 kWc')
   })
 
   // Lot 69 (parcours suite, point 4) — module changé (715 W → 710 W) sans enregistrer : 7 panneaux des deux côtés, la carte
@@ -414,8 +414,20 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
   it('même nombre de panneaux, autre kWc : l’écart est dit, jamais le kWc enregistré présenté comme celui en cours', () => {
     const enregistre = { pose: { total_modules: 7, kwc: 5.01 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }
     expect(sousTitrePose(enregistre, { panneaux: 7, kwc: '4,97 kWc' }))
-      .toBe('non enregistré : 7 panneaux · 4,97 kWc · enregistré : 7 panneaux · 5,01 kWc · 1 onduleur 5 kW')
+      .toBe('7 panneaux · 4,97 kWc · 1 onduleur 5 kW — enregistré : 5,01 kWc')
     expect(sousTitrePose(enregistre, { panneaux: 7, kwc: '5,01 kWc' })).toBe('7 panneaux · 5,01 kWc · 1 onduleur 5 kW')
+  })
+
+  // ACAL2155 — le constat : un autre module, 6 panneaux des deux côtés ; l'en-tête répétait tout sur trois lignes.
+  it('même nombre de panneaux, kWc différent : la valeur en cours d’abord, seul le kWc enregistré est redit', () => {
+    const six = { pose: { total_modules: 6, kwc: 4.29 }, electrique: { onduleurs: [] } }
+    expect(sousTitrePose(six, { panneaux: 6, kwc: '4,26 kWc' })).toBe('6 panneaux · 4,26 kWc — enregistré : 4,29 kWc')
+  })
+
+  // Un kWc VIVANT inconnu (`constructeur.js` rend `kwc: null`) n'est jamais un écart : la ligne enregistrée seule.
+  it('même nombre de panneaux, kWc vivant inconnu : la ligne enregistrée seule, sans faux écart', () => {
+    const sept = { pose: { total_modules: 7, kwc: 5.01 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }
+    expect(sousTitrePose(sept, { panneaux: 7, kwc: null })).toBe('7 panneaux · 5,01 kWc · 1 onduleur 5 kW')
   })
 
   it('un brouillon identique ou absent : la ligne enregistrée seule, sans mention', () => {
@@ -426,7 +438,7 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
 
   it('un brouillon vidé : « aucun panneau » est dit non enregistré, l’enregistré reste', () => {
     expect(sousTitrePose(servi, { panneaux: 0, kwc: null }))
-      .toBe('non enregistré : aucun panneau · enregistré : 23 panneaux · 16,56 kWc · 1 onduleur 5 kW')
+      .toBe('aucun panneau — enregistré : 23 panneaux · 16,56 kWc')
   })
 
   it('rien d’enregistré : le brouillon est dit non enregistré (jamais comme une pose enregistrée), sans onduleur inventé', () => {
@@ -437,7 +449,7 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
 
   it('pompage : jamais d’onduleur, l’enregistré et le brouillon restent séparés', () => {
     expect(sousTitrePose(servi, { panneaux: 27, kwc: null }, { pompage: true }))
-      .toBe('non enregistré : 27 panneaux · enregistré : 23 panneaux · 16,56 kWc')
+      .toBe('27 panneaux — enregistré : 23 panneaux · 16,56 kWc')
   })
 
   /* Lot 67 — à la station, sur le même état, « 1 onduleur 10 kW » puis « 1 onduleur 15 kW » : la conception du lead,
@@ -503,7 +515,7 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     const vues = await parcourir(true)
     // La phrase ENTIÈRE, chiffres compris, à chacune des six vues : le brouillon (les 14 panneaux de la scène, SANS kWc :
     // ses panneaux ne portent aucune puissance, rien d'inventé) puis la pose servie nommée « enregistré : ».
-    const ligne = `non enregistré : 14 panneaux · enregistré : ${SERVI}`
+    const ligne = '14 panneaux · 1 onduleur 10 kW — enregistré : 12 panneaux · 8,64 kWc'
     expect(vues).toEqual([['toit', ligne], ['panneaux', ligne], ['electrique', ligne], ['resultats', ligne], ['documents', ligne], ['toit', ligne]])
   }, 60_000)
 
