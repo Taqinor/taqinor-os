@@ -102,7 +102,7 @@
       {
         "poste": "iam",
         "libelle": "Incidence (IAM)",
-        "reference": "PVsyst — array and system losses",
+        "reference": "PVsyst — pertes du champ de modules et du système",
         "mensuel": false,
         "societe": {
           "cles": ["modele_iam", "b0_iam"],
@@ -114,7 +114,7 @@
       {
         "poste": "salissure",
         "libelle": "Salissure",
-        "reference": "PVsyst — soiling loss",
+        "reference": "PVsyst — perte par salissure",
         "mensuel": true,
         "societe": {
           "cles": ["salissure_mensuelle_pct"],
@@ -126,7 +126,7 @@
       {
         "poste": "ohmique_dc",
         "libelle": "Pertes ohmiques DC",
-        "reference": "PVsyst — DC wiring loss",
+        "reference": "PVsyst — pertes dans les câbles côté panneaux",
         "mensuel": false,
         "societe": null
       }
