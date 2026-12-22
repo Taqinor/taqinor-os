@@ -423,9 +423,10 @@ def onduleur_retenu_a_ranger(calepinage, conception, materiel, *substitutions):
 def _onduleur_range_pour_la_liste(calepinage, cle):
     """``(identifiant,)`` : sous le jugement « simulation à jour » de la LISTE (``devis_retenu.jugement_de_liste``),
     l'onduleur du devis RANGÉ par la simulation, sans composer, quand ses entrées
-    (:func:`_empreinte_des_entrees_onduleur` : pose, entrée électrique, colonnes du lead lues pour le matériel, marques épinglées) sont celles d'aujourd'hui,
-    qu'aucun brouillon réutilisable n'était rangé ni n'existe (:func:`_brouillon_de_la_page`) et que l'onduleur rangé
-    est encore ACTIF au catalogue (lu une fois par page) ; sinon ``None`` : la composition, comme avant.
+    (:func:`_empreinte_des_entrees_onduleur` : pose, entrée électrique, colonnes du lead lues pour le matériel,
+    marques épinglées) sont celles d'aujourd'hui, qu'aucun brouillon réutilisable n'était rangé ni n'existe
+    (:func:`_brouillon_de_la_page`) et que l'onduleur rangé est encore ACTIF au catalogue (lu une fois par page) ;
+    sinon ``None`` : la composition, comme avant.
 
     Trous restants — la liste ne les voit pas, seule la fiche (``GET resultat/``, la composition à chaque lecture) :
     * le CATALOGUE (onduleur ajouté, prix, stock, fiche) qui ferait retenir un AUTRE onduleur, entrées inchangées ;
