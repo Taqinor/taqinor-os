@@ -4,3 +4,9 @@
 /* P90-2 — « Ajuster » : cible de 44 px. */
 .csch-zoom button.csch-ajuster { width: auto; min-width: 44px; height: 44px; padding: 0 12px; font-size: 0.8125rem; font-weight: 600; }
 .csch-deborde { margin: 8px 24px 0; font-size: 0.8125rem; line-height: 18px; color: var(--cal-texte-2); }
+
+/* P90-8 — bandeau « Brouillon non enregistré » hors téléphone (`data-pl` garde sa grille) : replié, la ligne passe à la
+   ligne au lieu de pousser ses deux actions sous « En savoir plus » ou hors de l'écran. */
+.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { flex-wrap: wrap; row-gap: 4px; }
+.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > p[data-testid='cal-brouillon-detail'] { flex: 1 1 200px; }
+.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; }

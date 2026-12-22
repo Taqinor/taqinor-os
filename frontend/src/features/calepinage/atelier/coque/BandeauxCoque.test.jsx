@@ -1441,3 +1441,29 @@ describe('Lot 73 — thème sombre : la pastille d’état de la carte garde un 
     expect(vu('#rp9-status').color).toBe('var(--muted-foreground)')
   })
 })
+
+/* Lot 69, P90-8 — à 768 et 1024, « Effacer ce brouillon » passait sous « En savoir plus » ou hors de l'écran : la rangée
+   des actions ne rétrécissait pas. jsdom ne mesure rien : on prouve les règles qui l'autorisent à passer à la ligne,
+   avec les VRAIES feuilles en lice ; le recouvrement se revoit à l'écran. */
+describe('P90-8 — bandeau du brouillon hors téléphone : les deux actions restent dans la ligne', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  it('replié : le bandeau passe à la ligne et les actions peuvent rétrécir et se replier', () => {
+    for (const f of ['styles/calepinage/50-coque-atelier.css', 'styles/calepinage/56-coque-responsive.css', 'features/calepinage/atelier/coque/tablette.css']) {
+      const s = document.createElement('style')
+      s.textContent = readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
+      document.head.appendChild(s)
+    }
+    document.body.innerHTML = `<div class="cal-coque"><div class="cal-coque-alertes" data-deplie="0"><div class="cal-coque-alertes-contenu">
+      <div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon non enregistré</p><p data-testid="cal-brouillon-detail">Un brouillon…</p>
+      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon</button><button class="cal-brouillon-bouton">Effacer ce brouillon</button></div>
+      </div></div></div></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-brouillon-bandeau').flexWrap).toBe('wrap')
+    const actions = vu('.cal-brouillon-actions')
+    expect(actions.flexWrap).toBe('wrap')
+    expect(actions.flexShrink).toBe('1')
+    expect(actions.minWidth).toBe('0px')
+    expect(actions.maxWidth).toBe('100%')
+    expect(vu('[data-testid="cal-brouillon-detail"]').flexBasis).toBe('200px')
+  })
+})
