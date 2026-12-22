@@ -1497,6 +1497,27 @@ class MiseEnPageTest(unittest.TestCase):
         self.assertNotIn('Villa Anfa · 23/09/2026', lie)
         self.assertIn('@bottom-left{content:element(gabarit-pied)', self.html)
 
+    def test_la_garde_d_un_projet_sans_titre_n_imprime_aucun_numero(self):
+        sans_titre = SimpleNamespace(**dict(vars(NU), titre='', pk=7))
+        lue = dict(IDENTITE, projet='Calepinage #7')
+        devis = ('apps.calepinage.services.equipements.'
+                 'reference_du_devis_lie')
+        for reference, client, langue, attendu in (
+                ('DEV-2026-0042', 'Mme Bennani', 'fr', 'DEV-2026-0042'),
+                ('', 'Mme Bennani', 'fr', 'Mme Bennani'),
+                ('', '', 'fr', 'Étude photovoltaïque'),
+                ('', '', 'en', 'Photovoltaic study')):
+            with self.subTest(attendu=attendu), mock.patch(
+                    'apps.calepinage.services.documents.gabarit_document.'
+                    'identite_du_calepinage',
+                    return_value=dict(lue, client=client)), mock.patch(
+                    devis, return_value=reference):
+                construit = construire_rapport(
+                    sans_titre, langue=langue, resultat=resultat(),
+                    resultat_stocke=POMPAGE_STOCKE, site=SITE, styles=STYLES)
+                self.assertEqual(construit['identite']['projet'], attendu)
+                self.assertNotIn('Calepinage #', html_de_rapport(construit))
+
     def test_aucun_mot_de_montant_aucun_acces_reseau(self):
         texte = re.sub(r'<style>.*?</style>', '', self.html, flags=re.S)
         texte = re.sub(r'<[^>]+>', ' ', texte)

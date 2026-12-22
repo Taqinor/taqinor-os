@@ -581,6 +581,25 @@ def _reference_du_pied(calepinage, identite):
     return ' · '.join(t for t in (nom, (identite or {}).get('produit_le')) if t)
 
 
+#: Le « projet » de la garde quand ni titre, ni devis, ni client ne le nomment.
+PROJET_NEUTRE = {'fr': 'Étude photovoltaïque', 'en': 'Photovoltaic study'}
+
+
+def _projet_de_garde(calepinage, identite, langue):
+    """La ligne « Projet » de la garde : le titre saisi, sinon sans numéro interne.
+
+    Même décision du 22/12/2026 que le pied : à défaut de titre, la référence
+    du devis lié, sinon le nom du client (ou du lead) déjà lu pour le rapport,
+    sinon un libellé neutre.
+    """
+    from ..equipements import reference_du_devis_lie
+
+    if str(getattr(calepinage, 'titre', '') or '').strip():
+        return identite.get('projet')
+    return (reference_du_devis_lie(calepinage) or identite.get('client')
+            or PROJET_NEUTRE[langue])
+
+
 def construire_rapport(calepinage, *, langue=None, sections=None,
                        resultat=None, resultat_stocke=None, site=None,
                        identite=None, styles=None, mentions=None, etat=None,
@@ -632,6 +651,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
     if identite is None:
         identite = identite_du_calepinage(
             calepinage, titre_document=libelle(CODE_DOCUMENT, langue_servie))
+        identite = dict(identite, projet=_projet_de_garde(
+            calepinage, identite, langue_servie))
     if styles is None:
         styles = styles_de_societe(getattr(calepinage, 'company', None))
     if etat is None:
