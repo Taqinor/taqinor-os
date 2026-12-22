@@ -1475,7 +1475,8 @@ describe('ACAL2143 — téléphone : le « N à régler » sur la poignée du ti
       ligne.textContent = phrase
       const carte = screen.getByTestId('cal-sur-carte-resume')
       expect(await within(carte).findByText(phrase, {}, { timeout: DELAI_PANNEAU })).toBeInTheDocument()
-      expect(within(poignee).getByText(`14 panneaux · 8,12 kWc · 11 480 kWh / an · estimation · ${court}`)).toBeVisible()
+      // La carte se rend d'abord ; la poignée la suit d'un rendu (publication en effet, `usePublierResume`) : on l'attend.
+      await waitFor(() => expect(within(poignee).getByText(`14 panneaux · 8,12 kWc · 11 480 kWh / an · estimation · ${court}`)).toBeVisible(), { timeout: DELAI_PANNEAU })
       expect(poignee).toHaveAccessibleDescription(new RegExp(`Calcul : ${phrase}$`))
       // Le recalcul revient : la ligne du constructeur ne dit plus « hors ligne », la phrase s'en va partout.
       ligne.textContent = 'au dernier enregistrement'
