@@ -3788,7 +3788,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // re-résout/re-rend (recalc gère plat ET pente) ; le cap besoin (facture) reste intact.
   overhangInputEl?.addEventListener('input', () => {
     const { valueM, warning } = readSetbackInput(overhangInputEl.value, overhangM); // virgule OU point ; illisible ⇒ débord précédent gardé
-    overhangM = valueM; if (warning) setStatus(`Débord : ${warning.replace(/retrait/g, 'débord')}`);
+    overhangM = valueM; if (warning) setStatus(`Débord : ${warning}`.replace('Débord : Retrait', 'Débord').replace(/retrait/g, 'débord'));
     if (closed) recalc();
   });
 

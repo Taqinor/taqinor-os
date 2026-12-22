@@ -636,6 +636,9 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     debord.value = 'abc'; debord.dispatchEvent(new Event('input'));
     expect(ctx.overhangM).toBe(0.4); // jamais 0 en silence
     expect(document.getElementById('rp9-status')!.textContent).toBe('Débord : Valeur illisible — le débord précédent est conservé.');
+    debord.value = '3,5'; debord.dispatchEvent(new Event('input'));
+    expect(ctx.overhangM).toBe(3.5);
+    expect(document.getElementById('rp9-status')!.textContent).toBe('Débord inhabituel (3.5 m) — appliqué tel quel, vérifiez la valeur.');
   });
 
   // ACAL2072 (persistance) — la pose alignée est celle que le document enregistre, et celle qu'il rend au rechargement.
