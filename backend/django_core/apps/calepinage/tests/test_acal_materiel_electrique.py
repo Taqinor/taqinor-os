@@ -348,6 +348,119 @@ class ConceptionSurUnePoseDAutreTaille(BaseMateriel):
         self.assertEqual({chaine.nb_modules for chaine in conception.chaines}, {6})
 
 
+class ConceptionDUneAutreTailleSurCettePose(BaseMateriel):
+    """Lot 69 (onduleur-sol) — la conception du lead a été calculée pour CETTE pose (son ``empreinte_pose`` est
+    le ``layout_hash`` du calepinage) mais porte un autre nombre de panneaux (3, dimensionnée sur la facture,
+    contre 408 posés au sol) : son onduleur n'est pas proposé, l'onduleur est dit « non désigné » avec le
+    geste et la raison ; comptes égaux : rien ne change. Lecture seule, aucun devis modifié."""
+
+    EMPREINTE = 'f' * 64
+
+    def _cette_pose(self, *, prevus, poses, devis=None, entree=None):
+        from apps.ventes.models import ConceptionLead
+
+        ranger_conception(lead=self.lead, nb=prevus, watt=710, module=self.module_devis.nom,
+                          module_produit=self.module_devis.pk,
+                          onduleur={'produit': self.onduleur.pk, 'designation': self.onduleur.nom, 'quantite': 1})
+        ConceptionLead.objects.filter(lead=self.lead).update(empreinte_pose=self.EMPREINTE)
+        zone = dict(LAYOUT['zones'][0], neededPanels=poses, result={'count': poses})
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, client=self.client_a, devis=devis, titre='Champ au sol',
+            roof_layout={**LAYOUT, 'zones': [zone]}, resultat={CLE_ENTREE: dict(TEMPERATURES, **(entree or {}))})
+        Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash=self.EMPREINTE)
+        return Calepinage.objects.get(pk=calepinage.pk)
+
+    def test_conception_de_3_pose_de_408_onduleur_non_propose_geste_servi_conseil_absent(self):
+        from apps.calepinage.services.equipements import MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE
+
+        grand = self._produit(nom='Onduleur 150 kW', type_fiche='onduleur', ond_n_mppt=10, ond_mppt_v_min=200.0,
+                              ond_mppt_v_max=1000.0, ond_v_max_abs=1100.0, ond_i_max_mppt_a=30.0,
+                              ond_ac_kw=150.0, ond_phases=3)
+        calepinage = self._cette_pose(prevus=3, poses=408, devis=self._devis(self.module_devis, grand))
+        _c, materiel, _d, _doc = conception_du_calepinage(calepinage)
+        self.assertIsNone(materiel['produits']['onduleur'])  # mutant « onduleur de la conception servi » : 10 kW
+        self.assertIsNone(materiel['provenances']['onduleur'])
+        self.assertEqual(materiel['provenances']['module'], 'moteur')
+        self.assertIn(MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE % (3, 408), materiel['absents'])
+        self.assertIn("onduleur non désigné — désignez-le dans l'onglet Matériel électrique", materiel['absents'])
+        self.assertIn('la conception du lead porte 3 panneaux, la pose en compte 408', ' | '.join(materiel['absents']))
+        apercu = self.api.get(f'{url_detail(calepinage.pk)}apercu-devis/')
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        self.assertNotIn('imposer celui de la conception', json.dumps(apercu.data, ensure_ascii=False, default=str))
+
+    def test_comptes_egaux_rien_ne_change_memes_cles(self):
+        _c, egal, _d, _doc = conception_du_calepinage(self._cette_pose(prevus=12, poses=12))
+        self.assertEqual((egal['produits']['onduleur'], egal['provenances']['onduleur']), (self.onduleur.pk, 'moteur'))
+        self.assertNotIn('non proposé', ' | '.join(egal['absents']))
+        _c, autre, _d, _doc = conception_du_calepinage(self._cette_pose(prevus=3, poses=12))
+        self.assertEqual(sorted(egal), sorted(autre))  # aucune clé servie en plus ni en moins
+
+    def test_onduleur_designe_a_la_main_inchange_sans_la_phrase(self):
+        calepinage = self._cette_pose(prevus=3, poses=408, entree={'onduleur_produit': self.onduleur.pk})
+        _c, materiel, _d, _doc = conception_du_calepinage(calepinage)
+        self.assertEqual((materiel['produits']['onduleur'], materiel['provenances']['onduleur']),
+                         (self.onduleur.pk, PROVENANCE_EXPLICITE))
+        self.assertNotIn('non proposé', ' | '.join(materiel['absents']))
+
+
+class OnduleurDUneAutreTailleEnLecturePure(SimpleTestCase):
+    """Lot 69 (onduleur-sol) — la même règle sans base : l'onduleur de la conception n'est retiré que pour une
+    conception de CETTE pose aux comptes différents, et l'aperçu ne conseille alors jamais de l'imposer."""
+
+    LU = {'produits': {'module': 7, 'onduleur': 9, 'optimiseur': None}, 'nombre_onduleurs': 1, 'longueur': 3}
+
+    def _retenu(self, *, empreinte_pose='f' * 64, ecart=(408, 3), layout_hash='f' * 64):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import equipements
+
+        with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                        return_value={'empreinte_pose': empreinte_pose}), \
+                mock.patch.object(equipements, 'comptes_differents', return_value=ecart):
+            return equipements._sans_onduleur_d_une_autre_taille(SimpleNamespace(layout_hash=layout_hash), self.LU)
+
+    def test_conception_de_cette_pose_d_une_autre_taille_sans_onduleur(self):
+        self.assertEqual(self._retenu(), {
+            'produits': {'module': 7, 'optimiseur': None}, 'nombre_onduleurs': None, 'longueur': None,
+            'onduleur_non_propose': 'onduleur de la conception du lead non proposé : la conception du lead porte '
+                                    '3 panneaux, la pose en compte 408'})
+
+    def test_sinon_le_materiel_de_la_conception_inchange(self):
+        for cas in ({'ecart': None}, {'empreinte_pose': ''}, {'empreinte_pose': 'a' * 64}, {'layout_hash': ''}):
+            with self.subTest(**cas):
+                self.assertIs(self._retenu(**cas), self.LU)
+
+    def _ecart(self, ecart, *, brouillon=False):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import equipements
+        from apps.calepinage.services.devis_apercu import _ecart_onduleur_de_la_conception
+
+        options = [{'option': None, 'onduleur_produit': 5, 'onduleur': 'Onduleur 150 kW'}]
+        with mock.patch.object(equipements, 'materiel_de_la_conception', return_value=self.LU), \
+                mock.patch.object(equipements, 'option_que_le_devis_porte', return_value=None), \
+                mock.patch.object(equipements, 'comptes_differents', return_value=ecart), \
+                mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage', return_value={}):
+            return _ecart_onduleur_de_la_conception(
+                SimpleNamespace(company=None), options, {}, lambda _c, _pk: SimpleNamespace(nom='Onduleur 5 kW'),
+                brouillon=brouillon)[0]['message']
+
+    def test_apercu_comptes_differents_le_constat_sans_le_conseil(self):
+        for brouillon in (False, True):
+            with self.subTest(brouillon=brouillon):
+                message = self._ecart((408, 3), brouillon=brouillon)
+                self.assertIn('la pose compte 408 panneaux, la conception en prévoyait 3', message)
+                self.assertNotIn('imposer celui de la conception', message)
+                self.assertNotIn('désignez-le', message)
+
+    def test_apercu_comptes_egaux_le_conseil_reste(self):
+        from apps.calepinage.services.devis_apercu import MESSAGE_ECART_CONCEPTION
+
+        self.assertEqual(self._ecart(None), MESSAGE_ECART_CONCEPTION % ('Onduleur 5 kW', 'Onduleur 150 kW', ''))
+
+
 class ConceptionEnRecalcul(BaseMateriel):
     """Lot 67 (état intermédiaire) — après un enregistrement, la conception du lead est PÉRIMÉE et
     sa relance est en file : ``GET resultat/`` sert encore l'onduleur de l'ANCIENNE version, puis

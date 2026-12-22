@@ -1108,8 +1108,8 @@ def resoudre_materiel(company, entree, *, calepinage=None):
             provenance = PROVENANCE_MOTEUR if provenance == PROVENANCE_DEVIS else provenance
         if identifiant in (None, ''):
             if role != 'optimiseur':
-                absents.append('%s non désigné — %s'
-                               % (LIBELLES_ROLES[role], GESTE_DESIGNATION))
+                absents += [*filter(None, [role == 'onduleur' and lu.get('onduleur_non_propose')]),  # lot 69
+                            '%s non désigné — %s' % (LIBELLES_ROLES[role], GESTE_DESIGNATION)]
             continue
         produit = (get_produit_scoped(company, identifiant)
                    if company is not None else None)

@@ -67,15 +67,19 @@ LIBELLE_OPTION = {'': 'Devis', 'sans': 'Sans batterie', 'avec': 'Avec batterie'}
 #: R100-ONDULEUR — aucun onduleur saisi à l'étape Électrique : l'étape Électrique, l'en-tête et le schéma disent
 #: l'onduleur de la CONCEPTION DU LEAD (``electrique.resoudre_materiel``, provenance « moteur »), la composition du
 #: devis choisit le sien d'après la pose (inchangé). Quand ce n'est pas le même, l'aperçu le dit et dit le geste.
-MESSAGE_ECART_CONCEPTION = ('L’onduleur de la conception du lead (« %s ») n’est pas celui que le devis portera '
-                            '(« %s ») : %sle devis choisit son onduleur d’après la pose. Pour lui imposer celui de '
-                            'la conception, désignez-le à l’étape Électrique.')
+#: Lot 69 (onduleur-sol) — les deux comptes diffèrent (la conception n'est pas celle de cette pose : 3 panneaux pour
+#: un champ au sol de 408) : le CONSTAT seul, jamais le conseil d'imposer l'onduleur de la conception.
+CONSTAT_ECART_CONCEPTION = ('L’onduleur de la conception du lead (« %s ») n’est pas celui que le devis portera '
+                            '(« %s ») : %sle devis choisit son onduleur d’après la pose.')
+MESSAGE_ECART_CONCEPTION = (CONSTAT_ECART_CONCEPTION + ' Pour lui imposer celui de la conception, désignez-le à '
+                            'l’étape Électrique.')
 #: Rejeu 29 (f) — R100 sur un BROUILLON existant (D-ACAL-148 : son onduleur n'est jamais re-choisi, ni par le suivi
 #: de la conception ni par « Mettre à jour ») : l'écart dit, avec le geste qui le lève selon le brouillon.
-MESSAGE_ECART_CONCEPTION_BROUILLON = ('L’onduleur de la conception du lead (« %s ») n’est pas celui que porte ce devis '
+CONSTAT_ECART_CONCEPTION_BROUILLON = ('L’onduleur de la conception du lead (« %s ») n’est pas celui que porte ce devis '
                                       '(« %s ») : %sce devis brouillon, composé avant, garde son onduleur (il n’est '
-                                      'pas re-choisi). Pour lui imposer celui de la conception, désignez-le à l’étape '
-                                      'Électrique : %s.')
+                                      'pas re-choisi).')
+MESSAGE_ECART_CONCEPTION_BROUILLON = (CONSTAT_ECART_CONCEPTION_BROUILLON + ' Pour lui imposer celui de la conception, '
+                                      'désignez-le à l’étape Électrique : %s.')
 GESTE_BROUILLON_SOUS_LA_REGLE = '« Resynchroniser le devis » le lui appliquera'
 GESTE_BROUILLON_AVANT_LA_REGLE = ('ce brouillon, créé avant que le devis suive la désignation, garde ses produits ; '
                                   'un nouveau devis généré depuis le calepinage la suivra')
@@ -172,11 +176,11 @@ def _ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_sc
     le schéma servent, ``equipements.materiel_de_la_conception``) contre celui que la composition pose, jugé sur
     l'option que la conception retient (ou le devis à une option). Aucune phrase sans conception complète, ni
     quand les deux coïncident. Les comptes (pose du ``layout`` composé, ``nb_panneaux`` de la conception) ne sont
-    dits que lus tous les deux et différents."""
+    dits que lus tous les deux et différents (``equipements.comptes_differents``) ; lot 69 (onduleur-sol) : alors
+    la conception n'est pas celle de cette pose, le constat seul est dit, jamais le conseil de lui imposer son
+    onduleur (suivi, il mettait un onduleur de 5 kW sur un devis de 292 kWc)."""
     from .devis_retenu import conception_du_calepinage
-    from .equipements import (
-        _panneaux_de_la_conception, _panneaux_poses, materiel_de_la_conception, option_que_le_devis_porte,
-    )
+    from .equipements import comptes_differents, materiel_de_la_conception, option_que_le_devis_porte
 
     onduleur = (materiel_de_la_conception(calepinage).get('produits') or {}).get('onduleur')
     if onduleur in (None, ''):
@@ -188,9 +192,11 @@ def _ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_sc
     produit = get_produit_scoped(calepinage.company, onduleur)
     nom = getattr(produit, 'nom', None) or 'produit inconnu'
     porte = ' / '.join(sorted({o['onduleur'] or 'aucun' for o in autres}))
-    poses, prevus = _panneaux_poses(calepinage, layout), _panneaux_de_la_conception(calepinage)
-    comptes = (MESSAGE_COMPTES_CONCEPTION % (poses, prevus)
-               if isinstance(poses, int) and isinstance(prevus, int) and poses != prevus else '')
+    ecart = comptes_differents(calepinage, layout)
+    comptes = MESSAGE_COMPTES_CONCEPTION % ecart if ecart else ''
+    if ecart:  # lot 69 (onduleur-sol) : la conception d'une autre taille, jamais imposée
+        constat = CONSTAT_ECART_CONCEPTION_BROUILLON if brouillon else CONSTAT_ECART_CONCEPTION
+        return [{'champ': 'onduleur_produit', 'message': constat % (nom, porte, comptes)}]
     if brouillon:  # rejeu 29 (f) — le brouillon garde son onduleur : dit, jamais tu
         geste = GESTE_BROUILLON_SOUS_LA_REGLE if sous_la_regle else GESTE_BROUILLON_AVANT_LA_REGLE
         return [{'champ': 'onduleur_produit', 'message': MESSAGE_ECART_CONCEPTION_BROUILLON % (

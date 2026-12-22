@@ -356,12 +356,17 @@ def materiel_retenu(calepinage, lire=None):
     que « Générer le devis » prendrait (``devis_apercu.onduleur_du_devis``) quand il le dit : la carte, ses
     verdicts, les en-têtes et le devis jugent le même. Le nombre et la longueur de la conception ne valent
     alors plus (ils sont ceux d'un autre onduleur). Lecture seule. ``lire`` : le lecteur de la conception de
-    l'appelant (``electrique.materiel_de_la_conception``, que les tests remplacent)."""
+    l'appelant (``electrique.materiel_de_la_conception``, que les tests remplacent).
+
+    Lot 69 (onduleur-sol) — sans onduleur du devis, l'onduleur d'une conception calculée pour CETTE pose mais
+    d'un autre nombre de panneaux n'est pas proposé (:func:`_sans_onduleur_d_une_autre_taille`)."""
     from .devis_apercu import onduleur_du_devis
 
     lu = (lire or materiel_de_la_conception)(calepinage)
     pris = onduleur_du_devis(calepinage) if calepinage is not None else None
-    if pris is None or str((lu.get('produits') or {}).get('onduleur')) == str(pris):
+    if pris is None:
+        return _sans_onduleur_d_une_autre_taille(calepinage, lu)
+    if str((lu.get('produits') or {}).get('onduleur')) == str(pris):
         return lu
     return {**lu, 'produits': {**(lu.get('produits') or {}), 'onduleur': pris}, 'nombre_onduleurs': None,
             'longueur': None}
@@ -397,6 +402,47 @@ def _panneaux_poses(calepinage, document):
 
     document = document if document is not None else getattr(calepinage, 'roof_layout', None)
     return mesures_du_document(document)['modules'] if isinstance(document, dict) and document else None
+
+
+def comptes_differents(calepinage, document=None):
+    """``(posés, prévus)`` quand le compte de la pose (``document``, sinon celle du calepinage) et celui de la
+    conception courante (:func:`_panneaux_de_la_conception`) sont lus tous les deux et diffèrent, sinon
+    ``None`` : LE prédicat « la conception n'est pas celle de cette pose » (les comptes de l'aperçu du devis,
+    l'onduleur non proposé de :func:`materiel_retenu`). Jamais un nombre supposé."""
+    poses, prevus = _panneaux_poses(calepinage, document), _panneaux_de_la_conception(calepinage)
+    if isinstance(poses, int) and isinstance(prevus, int) and poses != prevus:
+        return poses, prevus
+    return None
+
+
+#: Lot 69 (onduleur-sol) — la conception du lead calculée pour CETTE pose en compte un autre nombre de panneaux
+#: (dimensionnée sur la facture, ex. 3 panneaux pour un champ au sol de 408) : son onduleur n'est pas proposé.
+MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE = (
+    'onduleur de la conception du lead non proposé : la conception du lead porte %d panneaux, la pose en compte %d')
+
+
+def _sans_onduleur_d_une_autre_taille(calepinage, lu):
+    """Lot 69 (onduleur-sol) — ``lu`` (le matériel de la conception) sans son onduleur, la phrase
+    :data:`MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE` en ``onduleur_non_propose``, quand la conception a été calculée
+    pour CETTE pose (son ``empreinte_pose`` est le ``layout_hash`` du calepinage) et que les comptes diffèrent
+    (:func:`comptes_differents`) : ``resoudre_materiel`` sert alors l'onduleur absent (la phrase, puis
+    « onduleur non désigné — » et le geste), sauf onduleur désigné. Une conception d'une AUTRE pose (relance à
+    venir) garde son onduleur : la lecture de la pose
+    par le moteur (``pose_pour_moteur.pose_servie``) doit y trouver un onduleur pour que la relance prenne la
+    taille de la pose. Lecture seule."""
+    if calepinage is None or (lu.get('produits') or {}).get('onduleur') in (None, ''):
+        return lu
+    from .devis_retenu import conception_du_calepinage
+
+    empreinte = str(getattr(calepinage, 'layout_hash', None) or '').strip()
+    if not empreinte or (conception_du_calepinage(calepinage) or {}).get('empreinte_pose') != empreinte:
+        return lu
+    ecart = comptes_differents(calepinage)
+    if ecart is None:
+        return lu
+    produits = {role: pk for role, pk in lu['produits'].items() if role != 'onduleur'}
+    return {**lu, 'produits': produits, 'nombre_onduleurs': None, 'longueur': None,
+            'onduleur_non_propose': MESSAGE_CONCEPTION_D_UNE_AUTRE_TAILLE % (ecart[1], ecart[0])}
 
 
 def options_de_la_conception(options, calepinage, donnees, document=None):
