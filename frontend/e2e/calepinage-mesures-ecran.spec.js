@@ -660,8 +660,7 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
   await carteRefusee(page.context())
   await amorcerSession(page)
   // Lead + calepinage par l'API (le formulaire dépasse parfois 15 s sous charge : le chemin par formulaire reste joué par ACAL385).
-  const id = await calepinageParApi(page.request, 'ACAL478')
-  await poserToitParApi(page.request, id) // Lot 72 (ACAL2168) : sans toit tracé, les étapes après le Toit restent fermées
+  const id = await calepinageParApi(page.request, 'ACAL478'); await poserToitParApi(page.request, id) // Lot 72 (ACAL2168) : sans toit tracé, les étapes après le Toit restent fermées
   await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
   await attendreAtelierPret(page)
 
@@ -695,8 +694,7 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
   }
 
   // ACAL1286 : premier écran dans l'état de la maquette v2 (toit 12,4 × 8,6 m créé à la main puis enregistré, sur un calepinage NEUF : `id` a déjà son toit par l'API), atelier ROUVERT, sans bandeau d'alerte (ACAL1293).
-  const neuf = await calepinageParApi(page.request, 'ACAL478 Maquette')
-  await ouvrirAtelier(page, neuf, { largeur: 1280, hauteur: 720 })
+  const neuf = await calepinageParApi(page.request, 'ACAL478 Maquette'); await ouvrirAtelier(page, neuf, { largeur: 1280, hauteur: 720 })
   await attendreAtelierPret(page)
   await poserToitDeLaMaquette(page)
   await ouvrirAtelier(page, neuf, { largeur: 1280, hauteur: 720 })
