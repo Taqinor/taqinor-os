@@ -4,13 +4,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { formatDate } from '../../../lib/format'
+import { formatDate, formatDateTime } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
     calepinages: {
       resultat: vi.fn(), exportCsv: vi.fn(), simuler: vi.fn(), diagrammeEnergie: vi.fn(), explications: vi.fn(),
-      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(),
+      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), designContext: vi.fn(), cibleFactures: vi.fn(),
     },
     moteur: { resultat: vi.fn() },
     parametres: { get: vi.fn(), update: vi.fn(), profilDepart: vi.fn() },
@@ -372,5 +372,38 @@ describe('PanneauProduction — total des pertes partiel (lot 66)', () => {
     rendre()
     await screen.findByTestId('cal236-panneau')
     expect(screen.queryByTestId('lot66-pertes-partielles')).toBeNull()
+  })
+})
+
+/* Lot 73 (P87-4) — un refus qui nomme un champ de la fiche du lead dit où le corriger et y mène. */
+describe('Refus de la conception qui nomme un champ de la fiche (P87-4)', () => {
+  it('« (à corriger : …) Ouvrir la fiche du lead » pointe la fiche sur ce champ', async () => {
+    const { data } = reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_champ')
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: { id: 78, lead: 12 } } })
+    render(<MemoryRouter><AlerteConceptionRefusee calepinageId={78}
+      donnees={{ conception_refusee: { champ: '', motif: `Recalcul impossible : ${data.refus}` } }} /></MemoryRouter>)
+    const correction = await screen.findByTestId('cal-correction-fiche')
+    expect(correction).toHaveTextContent(`(à corriger : ${data.refus_objet})`)
+    expect(within(correction).getByRole('link', { name: 'Ouvrir la fiche du lead' }))
+      .toHaveAttribute('href', '/crm/leads/12?champ=jours_ouverture')
+  })
+})
+
+/* Lot 73 (P87-2) — un échec dit QUAND, propose « Réessayer » (la même simulation), et un second échec se voit. */
+describe('Échec de simulation : heure et nouvel essai (P87-2)', () => {
+  it('PVGIS injoignable : heure servie, « Réessayer » relance, la nouvelle heure remplace l’ancienne', async () => {
+    const motif = 'PVGIS est injoignable ou trop lent à répondre.'
+    const echec = (le) => ({ data: { job_id: 5, statut: 'failed', progress_pct: 5, resultat: null, message_erreur: motif,
+      termine_le: le, elements: [{ statut: 'failed', champ: 'production', motif }] } })
+    const [premier, second] = ['2026-12-22T19:35:12+01:00', '2026-12-22T19:41:40+01:00']
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 5, kind: 'calepinage', nature: 'simulation' } })
+    calepinageApi.moteur.resultat.mockResolvedValueOnce(echec(premier)).mockResolvedValueOnce(echec(second))
+    render(<MemoryRouter><BoutonCalculer calepinageId={44} intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    expect(await screen.findByTestId('cal-echec-heure')).toHaveTextContent(formatDateTime(premier))
+    fireEvent.click(screen.getByTestId('calx48-reessayer'))
+    await waitFor(() => expect(screen.getByTestId('cal-echec-heure')).toHaveTextContent(formatDateTime(second)))
+    expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(44, { forcer: true })
   })
 })

@@ -254,4 +254,8 @@
   font-size: 0.75rem; line-height: 16px; color: var(--cal-texte-3); white-space: nowrap; cursor: pointer;
 }
 .cal-coque .cal-pan-puce .cal-pan-puce-omise .cal-pan-puce-raison { cursor: default; }
-.cal-coque .cal-pan-puce .cal-pan-puce-motif { display: block; max-width: 220px; font-size: 0.75rem; line-height: 1.4; color: var(--cal-texte-2); white-space: normal; }
+/* Lot 73 (P87-1) — un motif déplié fait grandir la bande (jamais un débordement sous le bandeau), et défile au-delà. */
+.cal-coque .cal-pan-puce:has(details[open]) { height: auto; min-height: 62px; padding-block: 8px; align-items: flex-start; }
+.cal-coque .cal-prix ul { margin: 0; padding-left: 18px; max-height: 140px; overflow: auto; list-style: disc; }
+.cal-coque .cal-prix summary { cursor: pointer; }
+.cal-coque .cal-pan-puce .cal-pan-puce-motif { display: block; max-height: 40vh; overflow: auto; max-width: 220px; font-size: 0.75rem; line-height: 1.4; color: var(--cal-texte-2); white-space: normal; }

@@ -19,7 +19,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
 // ACAL1347 — pour COMPTER les relevés, les autres lecteurs périodiques du document (résumé 1 s, pose vivante 1,5 s,
 // minuterie du brouillon) se coupent le temps d'un test ; partout ailleurs ils restent les vrais.
-const isoler = vi.hoisted(() => ({ lecteurs: false, brouillon: false }))
+const isoler = vi.hoisted(() => ({ lecteurs: false, brouillon: false, ticBrouillon: null }))
 vi.mock('../../features/calepinage/atelier/ResumeAtelier', async (original) => {
   const vrai = await original()
   return { ...vrai, default: (props) => (isoler.lecteurs ? null : vrai.default(props)) }
@@ -30,7 +30,7 @@ vi.mock('../../features/calepinage/atelier/coque/etapes/panneaux/constructeur', 
 })
 vi.mock('../../features/calepinage/brouillon', async (original) => {
   const vrai = await original()
-  const minuteurCoupe = { definir: () => 1, annuler: () => {} }
+  const minuteurCoupe = { definir: (tic) => { isoler.ticBrouillon = tic; return 1 }, annuler: () => {} }
   return { ...vrai, creerGestionnaireBrouillon: (o) => vrai.creerGestionnaireBrouillon(isoler.brouillon ? { ...o, minuteur: minuteurCoupe } : o) }
 })
 
@@ -67,7 +67,7 @@ function servirConceptionDevis(reponse = reponseContrat('calepinage', 'calepinag
 beforeEach(() => {
   reinitialiserBoot()
 })
-afterEach(() => { cleanup(); vi.clearAllMocks(); isoler.lecteurs = false; isoler.brouillon = false })
+afterEach(() => { cleanup(); vi.clearAllMocks(); isoler.lecteurs = false; isoler.brouillon = false; isoler.ticBrouillon = null })
 
 describe('ToitureDesign — mode devis (PV20)', () => {
   it('résout le calepinage lié puis boote sur SON design-context (ACAL37)', async () => {
@@ -385,6 +385,31 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       await attendre(4600)
       expect(serializeLayout).not.toHaveBeenCalled()
       expect(beforeunloadArme()).toBe(true)
+    }, 40000)
+
+    /* Lot 69 — « Voir » (bouton par pan de l'outil) consulte : le pan consulté entre dans le document (sa géométrie est
+       relevée), rien n'est pourtant modifié. Mutant : écoute de « Voir » retirée ⇒ rouge. */
+    it('Lot 69 — « Voir » un pan posé automatiquement : ni « non enregistrées » ni brouillon ; une retouche ensuite, si', async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      bootHydrate()
+      const voir = document.body.appendChild(document.createElement('button'))
+      voir.setAttribute('data-area-select', 'z1')
+      voir.addEventListener('click', () => serializeLayout.mockReturnValue(RETOUCHE))
+      try {
+        rendreCalepinage(CTX_CAL.calepinage.id)
+        const barre = await screen.findByTestId('cal-enregistrer-calepinage')
+        await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+        await userEvent.click(voir) // geste complet : pointeur puis clic
+        await attendre(9600) // six tics du relevé, deux du sondage de brouillon
+        expect(beforeunloadArme()).toBe(false)
+        expect(barre).not.toHaveTextContent('Modifications non enregistrées')
+        expect(calepinageApi.calepinages.envoyerBrouillon).not.toHaveBeenCalled()
+        fireEvent.pointerDown(document.body) // la retouche suit son propre geste (ACAL1347 : il rouvre le relevé)
+        serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 12 }] })
+        await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
+      } finally {
+        voir.remove()
+      }
     }, 40000)
 
     it('scène inchangée → Fermer sans confirmation, beforeunload désarmé', async () => {
@@ -1599,6 +1624,7 @@ describe('ACAL1661 — visite des onglets sans geste', () => {
 
   it('ACAL1661 — ouverture puis onglets Batterie, Documents, Résultats sans geste ⇒ « Enregistré à HH:MM » inchangé, rien écrit', async () => {
     window.localStorage.setItem(CLE_EXPERT, '1') // tous les onglets du rail sont à l'écran
+    isoler.brouillon = true // Lot 69 — le sondage du brouillon (4 s) se déclenche à la main : la durée réelle du cas ne décide plus
     calepinageApi.calepinages.designContext.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_design_context'))
     calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: new Date().toISOString() } } })
@@ -1618,6 +1644,7 @@ describe('ACAL1661 — visite des onglets sans geste', () => {
     }
     // Plus de deux sondages (1,5 s) après la dernière visite.
     await new Promise((r) => { setTimeout(r, 3300) })
+    act(() => { isoler.ticBrouillon() }) // un sondage du brouillon, comme dans la fenêtre de 3,3 s ci-dessus
     expect(etat()).toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/)
     expect(etat().textContent).toBe(avant)
     expect(within(barre).queryByRole('button')).toBeNull() // D-ACAL-180 : aucun bouton tant que rien n'a changé

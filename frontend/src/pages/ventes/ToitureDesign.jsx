@@ -438,6 +438,21 @@ function AtelierToiture({
     gestesRef.current = suivi
     return () => { suivi.arreter(); gestesRef.current = null }
   }, [builderReady, sceneHydratee, hacherScene])
+  useEffect(() => { // Lot 69 — « Voir » un pan (bouton de l'outil) consulte : un document propre avant le clic le reste après
+    if (!builderReady || !sceneHydratee) return undefined
+    let suite = null
+    const surVoir = (e) => e.target?.closest?.('[data-area-select]')
+    const avant = (e) => { // en capture : AVANT que l'outil ne change de pan
+      if (!surVoir(e)) return
+      const propre = !sceneEstModifiee()
+      const brouillon = gestionnaireBrouillonRef.current?.preparerConsultation()
+      suite = () => { if (propre) hashSceneReferenceRef.current = hacherScene(); brouillon?.() }
+    }
+    const apres = (e) => { if (surVoir(e)) { suite?.(); suite = null } }
+    document.addEventListener('click', avant, true)
+    document.addEventListener('click', apres)
+    return () => { document.removeEventListener('click', avant, true); document.removeEventListener('click', apres) }
+  }, [builderReady, sceneHydratee, hacherScene, sceneEstModifiee])
   useEffect(() => { // ACAL1347 — la garde du relevé vit avec la scène hydratée
     if (!builderReady || !sceneHydratee) return undefined
     const garde = creerGardeReleve(document, window)
@@ -1012,6 +1027,7 @@ function AtelierToiture({
         // plus récent, il s'efface (repli sur `layout` si `serializeLayout()`
         // n'est déjà plus joignable).
         gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
+        setBrouillonPropose(null) // Lot 73 (P87-3) — le brouillon n'existe plus : son bandeau non plus
         setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon) // ACAL84
         if (!silencieux) toastInfo('Aucun changement')
         setGenStatus(null)
@@ -1038,6 +1054,7 @@ function AtelierToiture({
       // ce qui fait démarrer une minuterie/clé neuve pour la suite de la
       // session (l'effet dédié plus haut réagit à `hashBaseBrouillon`).
       gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
+      setBrouillonPropose(null) // P87-3
       // ACAL84 — la clé suivante est l'empreinte SERVEUR rendue par l'écriture.
       setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon)
       setGenStatus(null)
@@ -1119,6 +1136,7 @@ function AtelierToiture({
       const nouvelle = res?.data?.empreinte_document
       if (nouvelle) setEmpreinteEcrite(nouvelle)
       gestionnaireBrouillonRef.current?.effacer()
+      setBrouillonPropose(null) // P87-3
       setHashBaseBrouillon(nouvelle || hashBaseBrouillon)
       marquerSceneEnregistree(layout)
       setEnregistreLe(res?.headers?.date || new Date().toISOString())
@@ -1221,6 +1239,7 @@ function AtelierToiture({
         // ACAL1816 — la même remise à zéro qu'« Enregistrer le calepinage » : le brouillon s'efface, la scène écrite
         // devient sa référence, la clé suit l'empreinte servie. Sans cela, le sondage de repli l'écrit et l'envoie.
         gestionnaireBrouillonRef.current?.effacerEtAmorcer()
+        setBrouillonPropose(null) // P87-3
         setHashBaseBrouillon(empreinteApres)
       },
     }, cle, valeur, empreinteApres),

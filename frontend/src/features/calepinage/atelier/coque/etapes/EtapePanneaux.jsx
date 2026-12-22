@@ -28,6 +28,9 @@ import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le 
 import { GESTES, estCalepinageAuSol, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 import { useCarteSoleilALEntree } from '../../carteSoleilALEntree' // ACAL1981 / ACAL1984
 import { PARAM_ONGLET } from '../../onglets'
+import PrixARenseigner from '../../../commun/PrixARenseigner'
+import CorrectionFiche from '../../../commun/CorrectionFiche'
+import { phrasePrixARenseigner, postesDuMotif } from '../../../commun/prixARenseigner.helpers'
 
 /* Lot 69 (parcours-suite) — le code servi par `cible-factures/` quand un prix de prestation manque
    (`apps/ventes/domain/etude_ci.py::CODE_PRIX_A_RENSEIGNER`) et la ligne courte que la carte dit à sa place. */
@@ -148,6 +151,8 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     motifFacture: facture.refus || facture.motif,
     refusFacture: facture.refus,
     refusCode: facture.refusCode, // Lot 69 (parcours-suite)
+    prixManquants: facture.prixManquants ?? [], // Lot 73 (P87-1)
+    refusChamp: facture.refusChamp, refusObjet: facture.refusObjet, // Lot 73 (P87-4)
     tailleSouhaitee: facture.tailleSouhaitee, // R6-N4
     factureSaisie: facture.factureSaisie,
     entrees: Array.isArray(catalogue?.modules) ? catalogue.modules : [],
@@ -562,14 +567,17 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
           carte (jamais posée sur la bande de chiffres) ; la phrase servie, entière, reste dans le détail replié. */}
       {servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && servi.refusCode === REFUS_PRIX_A_RENSEIGNER && (
         <div className="cal-pan-note" data-zone="chiffrage-indisponible" data-testid="cal-panneaux-prix-manquant">
-          <p>{LIGNE_PRIX_A_RENSEIGNER}</p>
-          <RefusReplie texte={servi.refusFacture} testId="cal-panneaux-prix-manquant-plus" />
+          <p>{servi.prixManquants.length ? `Chiffrage indisponible : ${phrasePrixARenseigner(servi.prixManquants.length)}` : LIGNE_PRIX_A_RENSEIGNER}</p>
+          {servi.prixManquants.length
+            ? <PrixARenseigner postes={servi.prixManquants} titre={false} testId="cal-panneaux-prix-manquant-plus" />
+            : <RefusReplie texte={servi.refusFacture} testId="cal-panneaux-prix-manquant-plus" />}
         </div>
       )}
       {servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && servi.refusCode !== REFUS_PRIX_A_RENSEIGNER && (
         <p className="cal-pan-note">
           {raison}
-          {servi.leadId && !(servi.refusFacture && servi.factureSaisie) && !factureSansCause && !servi.tailleSouhaitee && (
+          <CorrectionFiche leadId={servi.leadId} champ={servi.refusChamp} objet={servi.refusObjet} />
+          {servi.leadId && !servi.refusObjet && !(servi.refusFacture && servi.factureSaisie) && !factureSansCause && !servi.tailleSouhaitee && (
             <>{' '}<Link to={`/crm/leads/${servi.leadId}`} className="cal-pan-lien">Renseigner la facture du lead</Link></>
           )}
         </p>
@@ -787,7 +795,7 @@ function AlerteOmbre({ ombre, g, calepinageId = null }) {
 /** Rejeu 24 (ACAL2028) — la part de la bande sans valeur : un tiret, la raison courte (une ligne) et le motif replié. La raison
     vient du servi : la simulation a trouvé une autre installation (T4-X7-002), sinon la part n'est pas calculée — motif de la
     simulation (R77) ou de `couverture/?kwc=` à la taille posée ; sans motif servi, rien n'est replié. */
-function PartPuceOmise({ resultat = null, partDeLaConception = true, motif, court = null }) {
+function PartPuceOmise({ resultat = null, partDeLaConception = true, motif, court = null, postes = [] }) {
   const autre = !court && !partDeLaConception && resultat?.autoconsommation?.taux_source === 'autre_installation'
   const detail = court ? motif : autre
     ? 'La simulation de cette pose a trouvé un écart réel avec la conception du lead (autre puissance, ou batterie d’un seul côté) : la part de la conception ne vaut pas pour elle.'
@@ -795,7 +803,9 @@ function PartPuceOmise({ resultat = null, partDeLaConception = true, motif, cour
   return (
     <span className="cal-valeur-texte cal-pan-puce-omise">
       <span aria-hidden="true">—</span>
-      {detail ? <details><summary>{court ?? (autre ? 'pas pour cette pose' : 'non calculée')}</summary><span className="cal-pan-puce-motif">{detail}</span></details>
+      {detail ? <details><summary>{court ?? (autre ? 'pas pour cette pose' : 'non calculée')}</summary>{postesDuMotif(detail, postes).length
+        ? <div className="cal-pan-puce-motif"><PrixARenseigner postes={postes} testId="cal-puce-prix-manquant" /></div>
+        : <span className="cal-pan-puce-motif">{detail}</span>}</details>
         : <span className="cal-pan-puce-raison">{court ?? 'non calculée'}</span>}
     </span>
   )
@@ -823,7 +833,7 @@ function productionDeLaPuce(production) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
@@ -899,8 +909,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
         <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
-          : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} />
-            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart}
+          : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} postes={prixManquants} />
+            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart} postes={prixManquants}
               court={calculEnCours ? 'calcul en cours' : null} />)
             : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
@@ -1095,6 +1105,7 @@ export default function EtapePanneaux({
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
           echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}
+          prixManquants={servi.prixManquants}
           motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null}
           partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} chiffrage={contexte?.chiffrage ?? null} />
       </SurCarte>

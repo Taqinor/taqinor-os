@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
-import { formatDate, formatNumber, formatPercent } from '../../../lib/format'
+import { formatDateTime, formatDate, formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
 import RetourAtelier from '../atelier/RetourAtelier'
@@ -41,6 +41,10 @@ import useExpertParUrl from './useExpertParUrl'
 import CarteFluxEnergie from './CarteFluxEnergie'
 import ChargesAjoutees from './ChargesAjoutees'
 import Pourquoi from '../commun/Pourquoi'
+import PrixARenseigner from '../commun/PrixARenseigner'
+import CorrectionFiche from '../commun/CorrectionFiche'
+import { phrasePrixARenseigner, postesDuMotif } from '../commun/prixARenseigner.helpers'
+import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 
 /* ============================================================================
    CAL236 — LE PANNEAU « PRODUCTION » DU MODULE.
@@ -146,6 +150,27 @@ export function LienHorsReglages({ calepinageId, champ, cible = null, motif = ''
    où se règle le champ, le lien qui y mène. Jamais la clé du champ ni un numéro. Rien sans refus. */
 // R42-1 (préparation) — `donnees` : le résultat déjà lu par l'écran ; sa clé servie `conception_refusee` (présente, même
 // `null`) gagne sur l'état publié en mémoire après un job ; absente, la mémoire seule (comportement d'avant).
+/* Lot 73 (P87-1) — un motif qui nomme des postes sans prix est dit court, la liste repliée ; tout autre, tel quel. */
+function CorrectionDuLead({ calepinageId, champ, objet }) {
+  const { donnees } = useLectureServie('contexte', calepinageId)
+  return <CorrectionFiche leadId={donnees?.calepinage?.lead} champ={champ} objet={objet} />
+}
+
+function MotifRefus({ calepinageId, motif }) {
+  const { donnees } = useLectureServie('cible', calepinageId)
+  const postes = postesDuMotif(motif, donnees?.prix_manquants)
+  if (!postes.length) {
+    const nommeLeChamp = donnees?.refus_objet && String(motif ?? '').includes(donnees.refus)
+    return nommeLeChamp ? <>{motif}<CorrectionDuLead calepinageId={calepinageId} champ={donnees.refus_champ} objet={donnees.refus_objet} /></> : motif
+  }
+  return (
+    <>
+      {`Conception non recalculée : ${phrasePrixARenseigner(postes.length)}.`}
+      <PrixARenseigner postes={postes} titre={false} testId="cal-conception-prix-manquant" />
+    </>
+  )
+}
+
 export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', donnees = null }) {
   const enMemoire = useConceptionRefusee(calepinageId)
   const servie = conceptionRefuseeServie(donnees)
@@ -165,10 +190,10 @@ export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut', don
     <div role="status" data-testid="cal-conception-refusee" data-nature="alerte"
       className={`flex items-start gap-2 rounded-md border border-warning/40 p-3 text-sm ${variante === 'carte' ? 'bg-card text-card-foreground' : 'bg-warning/10'}`}>
       <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-      <span>
-        {refus.motif}
+      <div className="min-w-0">
+        <MotifRefus calepinageId={calepinageId} motif={refus.motif} />
         {champLien && <LienHorsReglages calepinageId={calepinageId} champ={champLien} />}
-      </span>
+      </div>
     </div>
   )
 }
@@ -203,7 +228,7 @@ export function BoutonCalculer({
   // après un rechargement, le motif et le bon bouton reviennent (jamais « Calcul en cours »). Elle part dès que le
   // serveur ne la sert plus (calcul réussi, entrée changée).
   const echecServi = data?.simulation_automatique?.dernier_echec || null
-  const cleEchecServi = echecServi ? `${echecServi.champ || ''}|${echecServi.motif || ''}` : ''
+  const cleEchecServi = echecServi ? `${echecServi.champ || ''}|${echecServi.motif || ''}|${echecServi.le || ''}` : ''
   const [refus, setRefus] = useState(() => refusDuDernierEchec(echecServi))
   const [cleEchecVue, setCleEchecVue] = useState(cleEchecServi)
   if (cleEchecVue !== cleEchecServi) {
@@ -436,7 +461,8 @@ export function BoutonCalculer({
       ) : refus && (
         <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-destructive' : 'text-sm text-destructive'}
           role="alert" data-testid="calx48-refus">
-          {refus.motif}
+          <MotifRefus calepinageId={calepinageId} motif={refus.motif} />
+          {refus.le && <span data-testid="cal-echec-heure">{` Échec du ${formatDateTime(refus.le)}.`}</span>}
           <LienHorsReglages calepinageId={calepinageId} champ={refus.champ} cible={refus.cible} motif={refus.motif} />
           {refusRenvoieAuxReglages(refus) && (
             <>
