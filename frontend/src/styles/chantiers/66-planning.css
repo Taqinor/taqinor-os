@@ -91,6 +91,16 @@
   background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none;
 }
 .chantiers-v2 .pl-carte[data-conflit='oui'] { border-left-color: var(--ch-refus); }
+/* Chantier daté sans intervention (rejeu lot 2 V1) : la carte et son bouton
+   « Planifier » forment une seule tuile de la case, qui grandit avec elle ;
+   le bouton garde ses 44 px au doigt et ne déborde jamais de la case. */
+.chantiers-v2 .pl-carte-bloc {
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-bottom: 4px;
+  border-radius: var(--ch-rayon-puce); background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface));
+}
+.chantiers-v2 .pl-carte-bloc > .pl-bouton {
+  min-width: 0; margin: 0 4px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .chantiers-v2 .pl-carte__client { font-size: 13px; font-weight: 600; }
 .chantiers-v2 .pl-carte__detail { font-size: 12px; color: var(--ch-texte-2); }
 /* Jamais de césure au milieu d'un mot (« Casa-blanca ») : le nom tient sur une

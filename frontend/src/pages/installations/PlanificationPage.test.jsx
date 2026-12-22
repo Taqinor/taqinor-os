@@ -228,6 +228,20 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(await screen.findByText('Planifier la pose · Sans pose 0')).toBeInTheDocument()
   })
 
+  it('rejeu lot 2 V1 · « Planifier » vit dans la tuile de la carte, dans sa case du jour, et reste cliquable', async () => {
+    avecCartesSansIntervention(1)
+    renderPage('responsable', droits)
+    await screen.findByText('Sans pose 0')
+    const bouton = screen.getByRole('button', { name: 'Planifier Sans pose 0' })
+    const bloc = bouton.closest('.pl-carte-bloc')
+    expect(bloc).not.toBeNull()
+    expect(bloc.closest('.pl-case')).not.toBeNull()
+    expect(bloc.querySelector('.pl-carte')).toHaveTextContent('Sans pose 0')
+    expect(bouton).toHaveClass('pl-bouton')
+    await userEvent.click(bouton)
+    expect(await screen.findByText('Planifier la pose · Sans pose 0')).toBeInTheDocument()
+  })
+
   it('lot 2 · deux cartes sans intervention : aucun avertissement de clé React', async () => {
     avecCartesSansIntervention(2)
     const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
