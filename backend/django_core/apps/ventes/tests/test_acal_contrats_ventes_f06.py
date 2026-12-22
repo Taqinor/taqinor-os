@@ -92,6 +92,10 @@ class Contrats(SimpleTestCase):
         self.assertEqual(set(source), CLES_SOURCE_ENTREE)
         for valeur in source.values():
             self.assertIn(valeur, ('calepinage', 'surcharge', 'defaut'))
+        # ACAL2159 (D1) — la clé facultative servie pour un champ au sol, et sa seule valeur.
+        from apps.ventes.electrical_service import GROUPES_SURFACES
+        self.assertEqual(electrique['source_entree_facultatif'], {'groupes': [GROUPES_SURFACES]})
+        self.assertFalse(set(electrique['source_entree_facultatif']) & CLES_SOURCE_ENTREE)
 
         # ACAL991 — chiffrage : quatre clés par grandeur, option de
         # l'économie, trois marchés, grandeur non servie motivée, aucun prix.
