@@ -42,6 +42,7 @@ export const CARTE_PAR_DEFAUT = 'plan_pose'
     (`services/equipements.py::MENTION_EN_RECALCUL`) ; l'écran la répète sur les cartes concernées. */
 export const MENTION_EN_RECALCUL = 'Provisoire — conception en recalcul'
 const CARTES_PROVISOIRES = new Set(['schema', 'dxf'])
+const PEREMPTION = /périmée|Simulation à jour de la conception/i
 
 /** ACAL1931 — le motif d'une pièce de `sorties/` quand l'inventaire entier n'a pas pu être lu : la carte
     reste à l'écran, grisée, au lieu de disparaître en silence (aucune donnée du serveur n'est inventée). */
@@ -74,8 +75,11 @@ function avisDeLaCarte(carte, enRecalcul, cause, motif) {
     `chainesDansLeDxf(resultat servi)` (ou la clé `dxf_porte_les_chaines` de `sorties/`, quand le serveur la sert) — la carte DXF ne promet la chaîne que si le fichier la porte. */
 export function cartesGuide(documents, sorties, {
   sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
-  motifSansChaine = null,
+  motifSansChaine = null, simulationEnCours = false,
 } = {}) {
+  // UN seul signal « en recalcul » : le flag de `resultat/` OU la cause servie par `sorties/` (relue avec les cartes) ;
+  // la mention « Provisoire » et l'avis du DXF ne peuvent plus diverger (ACAL2155).
+  const recalcul = enRecalcul || causeSansChaine === 'en_recalcul'
   return CARTES.flatMap((carteBrute) => {
     let carte = carteBrute
     const liste = carte.source === 'document' ? documents : sorties
@@ -91,7 +95,7 @@ export function cartesGuide(documents, sorties, {
         ...carte,
         description: carte.descriptionSansChaine,
         // ACAL1726 — l'avis (« enregistrez… ») est celui du DXF ; le plan de pose se contente d'un texte juste.
-        ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, enRecalcul, causeSansChaine, motifSansChaine) } : {}),
+        ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, recalcul, causeSansChaine, motifSansChaine) } : {}),
       }
       // ACAL2154 — sans chaîne affectée, la carte n'est pas « Prête » en vert : elle dit le geste et y mène.
       // Lot 73 (E) — « Affecter les chaînes » sur le seul signal `sans_affectation` ; une autre cause mène à SON geste.
@@ -100,7 +104,12 @@ export function cartesGuide(documents, sorties, {
         carte = { ...carte, reglage: { geste: motifSansChaine?.geste || '', onglet: motifSansChaine?.cible?.onglet || '' } }
       }
     }
-    if (enRecalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
+    if (recalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
+    // ACAL2155 — une pièce que le serveur refuse pour « simulation périmée » (note de calcul, rapport d'étude : même règle
+    // servie) dit où en est la simulation : en cours quand le serveur la dit en cours (`simulation_automatique.en_cours`, le signal de l'étape Résultats), à relancer sinon ; la conception du lead en recalcul est dite comme telle. Le plan de pose, qui ne
+    // dépend que de la pose, n'est jamais touché.
+    const peremption = !entree.disponible && PEREMPTION.test(`${entree.motif_indisponible || ''} ${entree.manque?.[0]?.libelle || ''}`)
+    if (peremption) carte = { ...carte, simulation: simulationEnCours ? 'en_cours' : (recalcul ? 'conception_en_recalcul' : 'a_relancer') }
     let apercu = null
     if (carte.livre === 'schema_unifilaire') apercu = 'pdf'
     else if (carte.source === 'document' && entree.apercu) apercu = 'html'

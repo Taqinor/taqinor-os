@@ -2195,15 +2195,15 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
 
   it('sousTitrePose : la pose vivante prime sur la servie ; un retrait total dit « Aucun panneau posé »', () => {
     expect(sousTitrePose(servi)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
-    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' })).toBe('non enregistré : 5 panneaux · 3,60 kWc · enregistré : 16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
-    expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('non enregistré : 1 panneau · enregistré : 16 panneaux · 11,36 kWc · 1 onduleur 5 kW') // rien d’inventé : pas de kWc lu
-    expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('non enregistré : aucun panneau · enregistré : 16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' })).toBe('5 panneaux · 3,60 kWc · 1 onduleur 5 kW — enregistré : 16 panneaux · 11,36 kWc')
+    expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('1 panneau · 1 onduleur 5 kW — enregistré : 16 panneaux · 11,36 kWc') // rien d’inventé : pas de kWc lu
+    expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('aucun panneau — enregistré : 16 panneaux · 11,36 kWc')
     expect(sousTitrePose(servi, null)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
   })
 
   it('R70 — l’en-tête d’un lead de pompage ne dit jamais « onduleur » (un devis de pompage n’en a pas)', () => {
     expect(sousTitrePose(servi, null, { pompage: true })).toBe('16 panneaux · 11,36 kWc')
-    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('non enregistré : 5 panneaux · 3,60 kWc · enregistré : 16 panneaux · 11,36 kWc')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('5 panneaux · 3,60 kWc — enregistré : 16 panneaux · 11,36 kWc')
     expect(sousTitrePose(servi, null, { pompage: true })).not.toMatch(/onduleur/)
     // hors pompage, rien ne change : l'onduleur servi reste dit
     expect(sousTitrePose(servi, null, { pompage: false })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
@@ -2222,7 +2222,7 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
     expect(result.current).toEqual({ panneaux: 40, kwc: '28,40 kWc' })
     doc = { zones: [pan], poseSurfaces: [sol, omb] } // « Enregistrer l'ombrière » : la carte du pan ne bouge pas
     await waitFor(() => expect(result.current).toEqual({ panneaux: 56, kwc: '39,76 kWc' }), { timeout: 3000 })
-    expect(sousTitrePose({ pose: { total_modules: 54, kwc: 38.34 } }, result.current)).toBe('non enregistré : 56 panneaux · 39,76 kWc · enregistré : 54 panneaux · 38,34 kWc')
+    expect(sousTitrePose({ pose: { total_modules: 54, kwc: 38.34 } }, result.current)).toBe('56 panneaux · 39,76 kWc — enregistré : 54 panneaux · 38,34 kWc')
   })
 
   it('usePoseVivante : lit la carte du constructeur, la suit quand le module change, se tait hors scène modifiée', async () => {
