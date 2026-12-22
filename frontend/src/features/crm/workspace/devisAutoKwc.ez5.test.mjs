@@ -39,7 +39,11 @@ test('le champ « Puissance cible (kWc) » existe sur le CTA du workspace', () =
 
 test('la saisie n’est JAMAIS rejetée ni arrondie (garde du générateur, portée ici)', () => {
   const champ = tab.slice(tab.indexOf('id="lw-devis-kwc"'), tab.indexOf('id="lw-devis-kwc"') + 400)
-  assert.match(champ, /step="any"/)
+  // 1ee2d72025 — saisie en texte (`ChampDecimal`, virgule ou point) : ni pas, ni rejet du navigateur, ni arrondi.
+  assert.match(tab, /<ChampDecimal\s*\n\s*id="lw-devis-kwc"/)
+  const decimal = read('ChampDecimal.jsx')
+  assert.match(decimal, /type="text" inputMode="decimal"/)
+  assert.doesNotMatch(decimal, /Math\.(round|floor|ceil)|toFixed|parseInt|step="(?!any")/)
   assert.doesNotMatch(champ, /step="0\.\d+"/)
   // Aucun `required`/`pattern` : le champ est FACULTATIF, vide = comportement
   // historique — le trajet à 1 clic du commercial reste à 1 clic.
