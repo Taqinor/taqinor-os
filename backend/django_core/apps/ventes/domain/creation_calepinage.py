@@ -1342,7 +1342,8 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
     # mono-option. Le catalogue qui ne la sert pas est un REFUS NOMMÉ
     # (``hors_reseau``), prononcé AVANT toute écriture — comme le devis
     # automatique (``creation_auto``).
-    scenario = (COMPOSITION_LES_DEUX if deux_options else scenario_du_layout(layout, lead=lead))  # D-ACAL-109
+    scenario = (COMPOSITION_LES_DEUX if deux_options
+                else scenario_du_layout(layout, lead=lead, company=company))  # D-ACAL-109
     if hors_reseau:
         scenario = COMPOSITION_AVEC
         refus_isole = verifier(IntentionComposition(

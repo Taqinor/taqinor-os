@@ -1834,7 +1834,7 @@ def option_du_devis_pour_la_pose(company, lead_id, layout):
         from apps.crm.selectors import get_company_lead
 
         lead = get_company_lead(company, lead_id, avec_corbeille=True)
-    return scenario_du_layout(layout, lead=lead)
+    return scenario_du_layout(layout, lead=lead, company=company)
 
 
 #: Rejeu 29 (d) — LA raison d'un onduleur triphasé plus gros que la pose, servie à l'étape Électrique et à

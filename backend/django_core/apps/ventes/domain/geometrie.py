@@ -474,22 +474,42 @@ def souhait_explicite(lead):
     return COMPOSITION_AVEC if choix == 'avec' else None
 
 
-def scenario_du_layout(layout, lead=None):
+def _option_du_lead_pour_la_pose(lead, company):
+    """Lot 73 (D3) — l'option d'une pose MUETTE : ``option_de_la_pose`` (D-ACAL-109). Les DEUX options d'un
+    lead sans souhait écrit valent pour le seul marché résidentiel, et seulement quand ``company`` sait composer
+    l'option batterie (:func:`verifier`) : une option non composée n'est pas proposée, le devis sort en réseau.
+    Un souhait écrit n'est jamais retiré ici : sans batterie au catalogue, il reste un refus nommé."""
+    from apps.ventes.conception.autre_option import option_de_la_pose
+    from apps.ventes.domain.etude_schema import MARCHES_CI
+
+    option = option_de_la_pose(lead)
+    if option != COMPOSITION_LES_DEUX:
+        return option
+    marche = (getattr(lead, 'type_installation', '') or '').strip().lower()
+    company = company if company is not None else getattr(lead, 'company', None)
+    if marche in MARCHES_CI + ('agricole',) or verifier(IntentionComposition(
+            company=company, nb_panneaux=1, scenario=COMPOSITION_AVEC)):
+        return COMPOSITION_SANS
+    return option
+
+
+def scenario_du_layout(layout, lead=None, company=None):
     """QJR82 — le scénario du pipeline (``'sans'``/``'avec'``/``'les_deux'``)
     lu dans un layout 3D.
 
     MÊME lecture que ``build_devis_from_layout`` — mots-clés « batterie » /
     « hybride » dans ``scenario``, ou la clé ``battery`` — plus le libellé
     ``'les_deux'`` que le calepinage sait désormais porter. Layout muet ⇒
-    l'option du ``lead`` (D-ACAL-109), sans lead ``'sans'``, le défaut d'hier ;
+    l'option du ``lead`` (:func:`_option_du_lead_pour_la_pose`, jugée au catalogue de
+    ``company``), sans lead ``'sans'``, le défaut d'hier ;
     ``'reseau'`` sans marque de choix (:func:`scenario_ambigu`) ⇒ le souhait
     EXPLICITE du ``lead``, sinon le document.
     """
     brut = str((layout or {}).get('scenario') or '').lower()
     if lead is not None and not brut and not (layout or {}).get('battery'):
         # D-ACAL-109 — un layout MUET ne dit aucune option : celle du lead (la règle de la conception).
-        from apps.ventes.conception.autre_option import option_de_la_pose
-        brut = {'avec': 'batterie'}.get(option_de_la_pose(lead), option_de_la_pose(lead) or '')
+        option = _option_du_lead_pour_la_pose(lead, company)
+        brut = {'avec': 'batterie'}.get(option, option or '')
     elif lead is not None and scenario_ambigu(layout) and souhait_explicite(lead):
         return souhait_explicite(lead)
     if brut in (COMPOSITION_LES_DEUX, 'les deux', 'les-deux'):
@@ -856,7 +876,7 @@ def validate_composition_for_layout(layout, company, *, lead=None):
     erreurs = verifier(IntentionComposition(
         company=company,
         nb_panneaux=lecture.compte,
-        scenario=(COMPOSITION_AVEC if hors_reseau else scenario_du_layout(layout, lead=lead)),
+        scenario=(COMPOSITION_AVEC if hors_reseau else scenario_du_layout(layout, lead=lead, company=company)),
         phase=phase,
         hors_reseau=hors_reseau,
         # ACAL63 — un module DÉSIGNÉ non tarifé est refusé dès le pré-vol.

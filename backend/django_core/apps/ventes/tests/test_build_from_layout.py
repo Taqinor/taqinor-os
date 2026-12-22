@@ -125,6 +125,39 @@ class TestBuildFromLayout(TestCase):
         Produit.objects.filter(company=self.company, nom__startswith='Batterie').delete()
         self.assertIn('atterie', str(validate_composition_for_layout(layout, self.company, lead=lead)))
 
+    def test_d3_pose_muette_et_lead_sans_souhait_deux_options_si_elles_se_composent(self):
+        """Lot 73 (D3) — rien de dit sur la batterie : deux options au résidentiel quand le catalogue sait
+        composer l'option batterie, sinon UNE option réseau et aucun refus ; commercial et industriel gardent
+        l'option réseau. Le pré-vol, la création et l'atelier répondent pareil. Un lead qui DEMANDE la batterie
+        garde son refus nommé. Mutant « muet ⇒ deux options » partout : rouge."""
+        from apps.ventes.domain import scenario as sc
+        from apps.ventes.domain.geometrie import validate_composition_for_layout
+        from apps.ventes.selectors_calepinage import option_du_devis_pour_la_pose
+        layout = {'result': {'panels': 12, 'kwc': 6.6}}
+
+        def verifier_le_devis(option, **champs):
+            lead = self._lead(raccordement='monophase', **champs)
+            self.assertFalse(validate_composition_for_layout(layout, self.company, lead=lead))
+            self.assertEqual(option_du_devis_pour_la_pose(self.company, lead.pk, layout), option)
+            devis = build_devis_from_layout(layout=dict(layout), user=self.user, company=self.company, lead=lead)
+            desigs = [li.designation for li in devis.lignes.all()]
+            self.assertEqual(devis.etude_params.get('scenario') == sc.SCENARIO_LES_DEUX, option == 'les_deux')
+            self.assertEqual(any('Batterie' in d for d in desigs), option == 'les_deux', desigs)
+            self.assertTrue(any('réseau' in d for d in desigs), desigs)
+
+        for marche, option in (('', 'les_deux'), ('residentiel', 'les_deux'), ('commercial', 'sans'),
+                               ('industriel', 'sans')):
+            with self.subTest(marche=marche):
+                verifier_le_devis(option, type_installation=marche)
+        batteries = Produit.objects.filter(company=self.company, nom__startswith='Batterie')
+        for cas, retirer in (('sans prix', lambda: batteries.update(prix_vente=Decimal('0'))),
+                             ('absente', batteries.delete)):
+            with self.subTest(batterie=cas):
+                retirer()
+                verifier_le_devis('sans')
+                demande = self._lead(batterie_souhaitee='avec')
+                self.assertIn('atterie', str(validate_composition_for_layout(layout, self.company, lead=demande)))
+
     def test_lead_structure_produit_fallback_chemin_3d(self):
         # STKCAT8/STKCAT9 (bis) — sans choix explicite, le chemin 3D lit la
         # structure épinglée sur le lead : une pergola typée « structure »,
