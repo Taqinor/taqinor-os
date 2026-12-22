@@ -281,6 +281,28 @@ describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)',
   })
 })
 
+describe('en-tête du projet — onduleur à désigner (lot 69, onduleur-sol)', () => {
+  const pose = { total_modules: 408, kwc: 292.2 }
+  const sansOnduleur = { onduleurs: [], manquantes: ['onduleur de la conception du lead non proposé : la conception du lead porte 3 panneaux, la pose en compte 408', 'onduleur non désigné — désignez-le dans l’onglet Matériel électrique'] }
+
+  it('pose présente, aucun onduleur servi, « non désigné » servi : l’en-tête le dit, sans séparateur orphelin', () => {
+    const ligne = sousTitrePose({ pose, electrique: sansOnduleur })
+    expect(ligne).toBe('408 panneaux · 292,20 kWc · onduleur à désigner')
+    expect(ligne).not.toMatch(/undefined|· ·|·\s*$/)
+  })
+
+  it('rien de servi sur l’onduleur : l’en-tête se tait ; pas de pose : rien ; pompage : jamais', () => {
+    expect(sousTitrePose({ pose, electrique: { onduleurs: [] } })).toBe('408 panneaux · 292,20 kWc')
+    expect(sousTitrePose({ pose: { total_modules: 0, kwc: 0 }, electrique: sansOnduleur })).toBe('')
+    expect(sousTitrePose({ pose, electrique: sansOnduleur }, null, { pompage: true })).toBe('408 panneaux · 292,20 kWc')
+  })
+
+  it('un onduleur servi garde son texte', () => {
+    const servi = { pose, electrique: { onduleurs: [{ nombre: 2, taille_kw: 150 }], manquantes: sansOnduleur.manquantes } }
+    expect(sousTitrePose(servi)).toBe('408 panneaux · 292,20 kWc · 2 onduleurs 150 kW')
+  })
+})
+
 describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part (ACAL2079)', () => {
   // Le serveur tient 23 panneaux et un onduleur de 5 kW ; la scène non enregistrée en porte 27.
   const servi = { pose: { total_modules: 23, kwc: 16.56 }, electrique: { onduleurs: [{ nombre: 1, taille_kw: 5 }] } }
