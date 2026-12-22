@@ -1411,11 +1411,12 @@ class CalepinageApiGoldenTests(unittest.TestCase):
     # porte ``catalogueMateriel`` (GET calepinages/catalogue-materiel/).
     # ACAL628 + la porte ``controleChaine`` (POST calepinages/controle-chaine/,
     # écran electrique/ControleChaine.jsx) ; ACAL871 + ``explications`` (GET
-    # calepinages/explications/, fragment simulation.js, lu par commun/useExplications.js).
+    # calepinages/explications/, fragment simulation.js, lu par commun/useExplications.js). Lot 73 + ``duLead`` (GET
+    # calepinages/du-lead/, CALA3).
     RESOLUES = [
         "appliquerProfilDepart", "calculer", "catalogueMateriel", "comparerProjets",
         "controleChaine", "creer", "depuisLead",
-        "depuisModele", "enregistrerProfilsTypes", "explications", "get", "importerProjet",
+        "depuisModele", "duLead", "enregistrerProfilsTypes", "explications", "get", "importerProjet",
         "liste", "modeles", "modifier", "pose", "profilDepart", "profilsTypes",
         "recalculerSimulations", "resultat", "retirerProfilDepart", "suggererPentesIGN",
         "suggestionPenteDisponible", "supprimer", "update", "zonesLestage",

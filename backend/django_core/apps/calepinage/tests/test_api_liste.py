@@ -722,6 +722,11 @@ class DuLeadTest(BaseAssistantCalepinage):
         if reponse.status_code == 200:
             self.assertIsNone(reponse.data['calepinage'])
             self.assertEqual(reponse.data['a_faire'], 'rien')
+            # Contrat : la forme servie hors vue est `exemple_hors_vue`.
+            hors_vue = echantillon('calepinage_assistant_du_lead.json', 'exemple_hors_vue')
+            self.assertEqual(set(reponse.data), set(hors_vue))
+            self.assertEqual(set(reponse.data['visite']), set(hors_vue['visite']))
+            self.assertEqual(reponse.data['lien'], f'/crm/leads/{self.lead.pk}')
 
 
 #: Entrées qu'aucune action de l'assistant ne déclare jamais.

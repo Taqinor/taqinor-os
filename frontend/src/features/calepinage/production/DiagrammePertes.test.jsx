@@ -320,6 +320,19 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     expect(source.textContent).not.toBe('texte')
   })
 
+  it('ACAL2170 — la ligne « Référence » dépliée ne dit ni « fondateur » ni numéro de décision', async () => {
+    const d = donneesAvecCascadeDetaillee()
+    const brute = 'Profil de départ — valeur supposée, acceptée par le fondateur (D-ACAL-82)'
+    d.cascade = { ...d.cascade, etapes: d.cascade.etapes.map((e) => (e.etape === 'thermique' ? { ...e, reference: brute } : e)) }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    rendre()
+    const lignes = within(await screen.findByTestId('calx48-cascade-detaillee')).getByTestId('acal444-lignes')
+    fireEvent.click(within(within(lignes).getByTestId('acal444-ligne-thermique')).getByRole('button'))
+    const reference = within(within(lignes).getByTestId('acal444-detail-thermique')).getByText('Référence').nextElementSibling
+    expect(reference.textContent).not.toMatch(/fondateur|D-ACAL/i)
+    expect(reference).toHaveTextContent('Profil de départ — valeur supposée, retenue')
+  })
+
   /* ACAL1671 / ACAL1968 — la mention SERVIE d'une entrée (pose retenue du thermique, valeur supposée d'une perte)
      s'affiche telle quelle sous la ligne dépliée ; une entrée non supposée et sans mention n'ajoute rien. */
   const avecEntrees = (entrees) => {

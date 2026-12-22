@@ -148,8 +148,8 @@ def plan_range(devis):
 
 def plan_du_bloc(bloc):
     """Le plan que décrit un bloc rangé (angle, source, inclinaison de la fiche)."""
-    autres = {} if bloc.get('inclinaison_fiche_deg') is None else {
-        'inclinaison_fiche_deg': bloc['inclinaison_fiche_deg']}
+    autres = {cle: bloc[cle] for cle in ('inclinaison_fiche_deg', 'orientation_ecartee')
+              if bloc.get(cle) is not None}
     return _plan(bloc['inclinaison_deg'], bloc.get('inclinaison_source') or SOURCE_SUPPOSEE, **autres)
 
 
@@ -218,6 +218,38 @@ def _lieu(devis):
     return toit.get('ville'), toit.get('gps_lat'), toit.get('gps_lng')
 
 
+#: Écart (°) au plein sud au-delà duquel un pan est dit « orienté » ailleurs (est, ouest, nord) : le
+#: calcul de repli suppose le plein sud (mesuré : production surestimée de 15 à 17 % à l'est ou à l'ouest).
+SEUIL_ORIENTATION_ECARTEE_DEG = 45
+
+
+def orientation_ecartee(pans):
+    """Les pans (``azimut_deg`` boussole, 180 = sud) à plus de ``SEUIL_ORIENTATION_ECARTEE_DEG`` du
+    plein sud, dits en clair : ``'est'``, ``'ouest'``, ``'nord'``, ``'est-ouest'`` (ou « est et nord »…),
+    précédé de « en partie » quand d'autres pans restent proches du sud ; ``None`` si aucun pan
+    n'est écarté ou si l'azimut n'est pas saisi (rien n'est deviné)."""
+    cotes, proches = [], 0
+    for pan in pans:
+        try:
+            azimut = float(pan.get('azimut_deg')) % 360
+        except (TypeError, ValueError):
+            continue
+        ecart = abs(azimut - 180)
+        if ecart <= SEUIL_ORIENTATION_ECARTEE_DEG:
+            proches += 1
+            continue
+        cote = 'nord' if ecart > 135 else ('est' if azimut < 180 else 'ouest')
+        if cote not in cotes:
+            cotes.append(cote)
+    if not cotes:
+        return None
+    if set(cotes) == {'est', 'ouest'}:
+        texte = 'est-ouest'
+    else:
+        texte = ' et '.join(cotes)
+    return 'en partie ' + texte if proches else texte
+
+
 def plan_des_surfaces_de_pose(devis, angle_suppose):
     """ACAL2159 — le plan d'un devis dont TOUS les modules sont sur des surfaces de
     pose (champ au sol, ombrière…, ``poseSurfaces`` lues par
@@ -240,14 +272,16 @@ def plan_des_surfaces_de_pose(devis, angle_suppose):
     if not pans or any(p.get('kind') == 'toit' for p in pans):
         return None
     angles = {inclinaison_declaree(p.get('inclinaison_deg'), None) for p in pans}
+    ecartee = orientation_ecartee(pans)
+    autres = {} if ecartee is None else {'orientation_ecartee': ecartee}
     if len(angles) != 1 or None in angles:
-        return _plan(angle_suppose, SOURCE_SUPPOSEE)
+        return _plan(angle_suppose, SOURCE_SUPPOSEE, **autres)
     saisie = angles.pop()
     if saisie not in TABLES_PAR_ANGLE:
         lieu = _lieu(devis)
         if not _pvgis_repond(saisie, *lieu) and _pvgis_repond(angle_suppose, *lieu):
-            return _plan(angle_suppose, SOURCE_REPLI_PVGIS_CALEPINAGE, inclinaison_fiche_deg=saisie)
-    return _plan(saisie, SOURCE_CALEPINAGE)
+            return _plan(angle_suppose, SOURCE_REPLI_PVGIS_CALEPINAGE, inclinaison_fiche_deg=saisie, **autres)
+    return _plan(saisie, SOURCE_CALEPINAGE, **autres)
 
 
 def plan_du_devis(devis):

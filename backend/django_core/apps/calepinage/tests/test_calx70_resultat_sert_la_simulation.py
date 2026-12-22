@@ -821,3 +821,164 @@ class ModuleSuiviParLaPoseNommeSaCauseTest(SimpleTestCase):
                 relu = _relire(layout, _aller_retour_base(pivot.resultat))
                 self.assertEqual(relu['motif'], 'simulation périmée : le module de la pose et les saisies '
                                                 'électriques ont changé depuis le calcul du 21/12/2026')
+
+    def test_le_materiel_qui_suit_le_module_n_est_pas_blame(self):
+        """Lot 69 (perimee-variantes) — en production le matériel est RÉSOLU depuis ``module_produit``
+        (``_entrees_de_simulation`` → ``resoudre_materiel``, aucun ``materiel=`` injecté) : après un suivi,
+        la partie « le matériel » change AUSSI, du seul fait du module suivi. Le motif ne la blâme pas ;
+        une vraie saisie après le suivi reste dite."""
+        from unittest import mock
+
+        def _resoudre(company, entree, *, calepinage=None):
+            materiel = copy.deepcopy(MATERIEL)
+            if str((entree or {}).get('module_produit')) != '710':
+                materiel['module'] = dict(MODULE, pmax_wc=715.0)
+                materiel['designations']['module'] = 'Module 715'
+            return materiel
+
+        for nom, layout in POSES_ACAL447:
+            for cas, saisie, attendu in (
+                    ('suivi seul', {}, 'le module de la pose a changé'),
+                    ('saisie après le suivi', {'dc_m': 20},
+                     'le module de la pose et les saisies électriques ont changé')):
+                with self.subTest(pose=nom, cas=cas):
+                    pivot = self._pivot_simule(layout)
+                    self._suivre(pivot, layout)
+                    if saisie:
+                        self._saisir(pivot, **saisie)
+                    with mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                                    side_effect=_resoudre):
+                        relu = _relire(layout, _aller_retour_base(pivot.resultat), materiel=None)
+                    self.assertIs(relu['simulation_perimee'], True)
+                    self.assertEqual(relu['motif'], 'simulation périmée : %s depuis le calcul du 21/12/2026'
+                                     % attendu)
+
+    def test_les_pans_qui_portent_le_module_suivi_ne_blament_pas_le_materiel(self):
+        """Lot 69 (perimee-variantes, revue) — la pose passe TOUS les pans de 710 à 715 (``modules[].produitId``) :
+        rejoué avec le module d'avant, le défaut redevient 710 et les pans à 715 en DIFFÈRENT, la lecture leur
+        ajouterait une fiche (``fiches_modules``) que la simulation rangée n'avait pas. Le rejeu garde les fiches
+        d'AUJOURD'HUI : seul le module suivi change le matériel, il n'est pas blâmé. La lecture des fiches par la
+        base (``get_produit_scoped``) est remplacée par la même règle sans base : ``produits_des_pans`` réel."""
+        from unittest import mock
+
+        from apps.calepinage.services.modules_pans import produits_des_pans
+
+        def _pose(produit):
+            layout = copy.deepcopy(LAYOUT)
+            layout['modules'] = [{'id': 'm', 'produitId': produit, 'pmaxWc': float(produit),
+                                  'libelle': 'Module %s' % produit}]
+            for zone in layout['zones']:
+                zone['geometry']['moduleId'] = 'm'
+            return layout
+
+        def _resoudre(company, entree, *, calepinage=None):
+            produit = int((entree or {}).get('module_produit') or 710)
+            materiel = copy.deepcopy(MATERIEL)
+            materiel['produits'] = {'module': produit}
+            if produit != 710:
+                materiel['module'] = dict(MODULE, pmax_wc=715.0)
+                materiel['designations']['module'] = 'Module 715'
+            return materiel
+
+        def _fiches(company, document, materiel):
+            return {produit: {'specs': dict(MODULE, pmax_wc=715.0), 'designation': 'Module %s' % produit}
+                    for produit in produits_des_pans(document, materiel)}
+
+        pivot = self._pivot_simule(_pose(710))
+        self._suivre(pivot, _pose(715))
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=_resoudre), \
+                mock.patch('apps.calepinage.services.electrique._fiches_modules_du_document', side_effect=_fiches):
+            relu = _relire(_pose(715), _aller_retour_base(pivot.resultat), materiel=None)
+        self.assertIs(relu['simulation_perimee'], True)
+        self.assertEqual(relu['motif'], 'simulation périmée : le plan de pose et le module de la pose ont changé '
+                                        'depuis le calcul du 21/12/2026')
+
+    def test_une_variante_nomme_aussi_le_module_suivi(self):
+        """Lot 69 (perimee-variantes) — une variante lit l'entrée de SON calepinage (``_entrees_de_simulation``,
+        vue ``variante.resultat`` : ``porteur_simulation=variante``) : le suivi du module sur le calepinage
+        périme la simulation de la variante, et son motif nomme la même cause. Une simulation de variante que
+        le suivi n'a pas vue (rangée après lui) n'est jamais prêtée à la pose."""
+        from unittest import mock
+
+        from apps.calepinage.services import suivi_module_pose
+
+        for cas, vues, attendu in (
+                ('simulée avant le suivi', True, 'le module de la pose a changé'),
+                ('inconnue du suivi', False, 'les saisies électriques ont changé')):
+            with self.subTest(cas=cas):
+                pivot = self._pivot_simule(LAYOUT)
+                variante = self._pivot_simule(LAYOUT_MODIFIE)  # même site, un module de plus
+                variante.resultat.pop('entree_electrique')
+                empreinte = variante.resultat[CLE_SIMULATION]['hash_entree']
+                self.assertNotEqual(empreinte, pivot.resultat[CLE_SIMULATION]['hash_entree'])
+                with mock.patch.object(suivi_module_pose, '_simulations_des_variantes',
+                                       return_value=[empreinte] if vues else []):
+                    self._suivre(pivot, LAYOUT)
+                relu = resultat_calepinage(
+                    _Calepinage(_aller_retour_base(LAYOUT), resultat=_aller_retour_base(pivot.resultat)),
+                    layout=_aller_retour_base(LAYOUT_MODIFIE), materiel=MATERIEL,
+                    porteur_simulation=_Calepinage(_aller_retour_base(LAYOUT_MODIFIE),
+                                                   resultat=_aller_retour_base(variante.resultat)))
+                self.assertIs(relu['simulation_perimee'], True)
+                self.assertEqual(relu['motif'], 'simulation périmée : %s depuis le calcul du 21/12/2026' % attendu)
+
+    def test_une_saisie_du_module_eteint_le_suivi(self):
+        """Lot 69 (perimee-variantes) — après un suivi, l'utilisateur tape un autre module puis RETAPE celui
+        du suivi, sans nouvelle simulation : c'est SA saisie, le motif ne la prête jamais à la pose."""
+        from unittest import mock
+
+        attendu = 'simulation périmée : les saisies électriques ont changé depuis le calcul du 21/12/2026'
+        for nom, layout in POSES_ACAL447:
+            with self.subTest(pose=nom):
+                pivot = self._pivot_simule(layout)
+                self._suivre(pivot, layout)
+                with mock.patch('apps.calepinage.services.electrique._valider_produits_designes'):
+                    enregistrer_entree(pivot, {'module_produit': 720})
+                    enregistrer_entree(pivot, {'module_produit': 715})
+                self.assertEqual(pivot.resultat['entree_electrique']['module_produit'], 715)
+                relu = _relire(layout, _aller_retour_base(pivot.resultat))
+                self.assertEqual(relu['motif'], attendu)
+
+    def test_le_meme_module_renvoye_avec_l_onduleur_garde_la_note(self):
+        """Lot 69 (perimee-variantes, revue) — « reprendre le matériel » (``PanneauProduction.jsx``) renvoie
+        ``module_produit`` INCHANGÉ avec ``onduleur_produit`` : changer l'onduleur n'éteint pas la note du suivi.
+        L'onduleur change le matériel, et il le dit ; la cause de la partie électrique reste la pose."""
+        from unittest import mock
+
+        pivot = self._pivot_simule(LAYOUT)
+        self._suivre(pivot, LAYOUT)
+        with mock.patch('apps.calepinage.services.electrique._valider_produits_designes'):
+            enregistrer_entree(pivot, {'module_produit': 715})
+        self.assertIn('module_pose_suivi', pivot.resultat)
+        relu = _relire(LAYOUT, _aller_retour_base(pivot.resultat))
+        self.assertEqual(relu['motif'], 'simulation périmée : le module de la pose a changé depuis le calcul '
+                                        'du 21/12/2026')
+
+    def test_une_erreur_du_recalcul_est_journalisee_jamais_fatale(self):
+        """Lot 69 (perimee-variantes, revue) — la phrase de péremption est une information : une erreur levée
+        PENDANT le recalcul ne fait jamais tomber ``GET resultat/`` ; elle est journalisée avec le pk et la
+        phrase générale est dite, jamais une cause devinée. Un ``parties`` sans argument garde la phrase d'avant."""
+        from unittest import mock
+
+        from apps.calepinage.services import simulation
+        from apps.calepinage.services.suivi_module_pose import parties_changees_dites
+
+        vrai = simulation.empreinte_et_parties
+
+        def _casse(calepinage, **lire):
+            if str((lire.get('donnees') or {}).get('module_produit')) == '710':
+                raise TypeError('erreur du calcul')
+            return vrai(calepinage, **lire)
+
+        pivot = self._pivot_simule(LAYOUT)
+        self._suivre(pivot, LAYOUT)
+        with mock.patch.object(simulation, 'empreinte_et_parties', side_effect=_casse), \
+                self.assertLogs('apps.calepinage.services.suivi_module_pose', level='ERROR') as journal:
+            relu = _relire(LAYOUT, _aller_retour_base(pivot.resultat))
+        self.assertEqual(relu['motif'], 'simulation périmée : les saisies électriques ont changé '
+                                        'depuis le calcul du 21/12/2026')
+        self.assertIn('calepinage 1', journal.output[0])
+        self.assertEqual(str(journal.records[0].exc_info[1]), 'erreur du calcul')
+        rangees = pivot.resultat[CLE_SIMULATION]['parties']
+        self.assertEqual(parties_changees_dites(rangees, lambda: dict(rangees, electrique='autre'), pivot.resultat),
+                         ['les saisies électriques'])

@@ -115,7 +115,7 @@ function causesLisibles(causes, materiel) {
    « Déplacer l'onduleur » n'est PAS proposé : aucune position d'onduleur n'est enregistrée (D-ACAL-70). */
 export function BarreRaccordement({
   calepinageId, manuelles = false, nonEnregistre = false, lectureSeule = false, onRaccorde, onModifier, onduleur = null,
-  enregistrerAvant = null, aDesRetouches = null, onOuvrirFiches = null,
+  enregistrerAvant = null, aDesRetouches = null, onOuvrirFiches = null, sansPanneau = false, onAllerAuxPanneaux = null,
 }) {
   const [arme, setArme] = useState(false)
   const [enCours, setEnCours] = useState(false)
@@ -186,6 +186,15 @@ export function BarreRaccordement({
   }
   return (
     <div className="cel-barre" data-testid="cal-elec-actions-carte">
+      {/* Relecture 65 — sans panneau posé, la cause est celle-là : rien n'est demandé au serveur, le renvoi mène aux panneaux. */}
+      {sansPanneau && (
+        <div className="cel-barre-message" role="status">
+          <p>Aucun panneau n’est posé : posez les panneaux à l’étape Panneaux.</p>
+          {typeof onAllerAuxPanneaux === 'function' && (
+            <button type="button" className="cel-barre-texte" onClick={onAllerAuxPanneaux}>Aller à l’étape Panneaux</button>
+          )}
+        </div>
+      )}
       {aEnregistrer && (
         <div className="cel-barre-message" role="alert">
           <p className="cel-refus font-semibold">{PHRASE_ENREGISTRER_POSE}</p>
@@ -215,7 +224,7 @@ export function BarreRaccordement({
       <div role="toolbar" aria-label="Outils du raccordement" className="cel-barre-outils"
         onKeyDown={onduleur?.disponible ? (e) => toucheAnnulation(e, onduleur) : undefined}>
         <button type="button" className="cel-barre-principal" onClick={raccorder}
-          disabled={lectureSeule || enCours} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
+          disabled={lectureSeule || enCours || sansPanneau} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
           {arme ? (nonEnregistre && !manuelles ? 'Confirmer : perdre mes modifications' : 'Confirmer : effacer l’affectation manuelle') : 'Raccorder automatiquement'}
         </button>
         <span className="cel-barre-filet" aria-hidden="true" />{/* ACAL1804 — filet et crayon de la maquette v2 (Electrique.dc.html) */}

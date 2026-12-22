@@ -12,6 +12,7 @@ import { publierResultat } from '../atelier/simulationFraiche'
 import OutilPosePompage from '../commun/OutilPosePompage'
 import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
+import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { PARAM_CHAMP, attendreElement } from '../atelier/ouvrirChamp'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 import {
@@ -238,7 +239,8 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
     colore), la barre d'actions du bas. */
 function CalquesCarte({
   id, resultat, couleursDessinees, lectureSeule, nonEnregistre = false, onRaccorde, onModifier, builderApi = null,
-  enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true, atelier = {}, perime = false,
+  enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true, atelier = {}, perime = false, sansPanneau = false,
+  onAllerAuxPanneaux = null,
 }) {
   // ACAL1317 — l'onduleur posé sur la carte (document), ses gestes et la provenance du tracé de son câble.
   const onduleur = useOnduleurSurCarte({
@@ -287,7 +289,8 @@ function CalquesCarte({
         </CarteFlottante>
       )}
       <BarreRaccordement calepinageId={id} manuelles={manuelles} nonEnregistre={nonEnregistre} lectureSeule={lectureSeule}
-        onRaccorde={onRaccorde} onModifier={onModifier} onduleur={onduleur} {...atelier} />
+        onRaccorde={onRaccorde} onModifier={onModifier} onduleur={onduleur} sansPanneau={sansPanneau}
+        onAllerAuxPanneaux={onAllerAuxPanneaux} {...atelier} />
     </SurCarte>
   )
 }
@@ -376,6 +379,15 @@ export default function EtapeElectrique(props) {
     setParametres(suivants)
   }
 
+  // Relecture 65 — aucun panneau posé : la pose vivante (si elle en compte) prime, sinon le compte servi du résultat.
+  const sansPanneau = (poseVivante?.panneaux ?? resultat?.pose?.total_modules) === 0
+  const allerAuxPanneaux = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, premierOngletEtape('panneaux'))
+    suivants.delete(PARAM_CHAMP)
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
+
   const demandee = ouvert !== OUVERTURE && SECTIONS_ELECTRIQUES.some((s) => s.cle === ouvert) ? ouvert : null
   /* T4-U4-007 — « Régler » mène au point : la section demandée (par l'URL, ou par « Régler » sur « Dossier électrique »
      dont la cible est l'onglet d'OUVERTURE, que l'URL ne peut pas redemander) est dépliée sous « Réglages avancés »,
@@ -413,6 +425,7 @@ export default function EtapeElectrique(props) {
     <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} nonEnregistre={editeur && editeurModifie}
       onRaccorde={() => { setEditeur(false); setEditeurModifie(false); relire() }} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
       nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} perime={masque}
+      sansPanneau={sansPanneau} onAllerAuxPanneaux={allerAuxPanneaux}
       atelier={{ enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
   )
 

@@ -1189,17 +1189,22 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
 
     def pan_plein(self, rng, azimut=180.0):
         """Lot 69 — un pan de taille tirée dont les modules (grille) touchent les rives : ``(svg, modules)``."""
-        from apps.calepinage.services.planche_pan import _feuille_de_pan
-
         pose = rng.choice(['portrait', 'landscape'])
         demi = (0.55, 0.85) if pose == 'portrait' else (0.85, 0.55)
         largeur, hauteur = round(rng.uniform(1.3, 16), 2), round(rng.uniform(3, 12), 2)
-        pan = dict(pan_de_10_sur_6(pose), azimut_deg=azimut,
-                   points=[(0, 0), (largeur, 0), (largeur, hauteur), (0, hauteur)])
         colonnes = min(max(1, int(largeur // (2 * demi[0]))), rng.randint(1, 6))
         rangees = min(max(1, int(hauteur // (2 * demi[1]))), rng.randint(1, 5))
         ox = rng.choice([0, 0, largeur - colonnes * 2 * demi[0]])
         oy = rng.choice([0, 0, hauteur - rangees * 2 * demi[1]])
+        return self.pan_grille(pose, largeur, hauteur, colonnes, rangees, ox, oy, azimut)
+
+    def pan_grille(self, pose, largeur, hauteur, colonnes, rangees, ox, oy, azimut):
+        """ACAL2162 — le pan rectangulaire et sa grille de modules donnés, sans tirage : ``(svg, modules)``."""
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        demi = (0.55, 0.85) if pose == 'portrait' else (0.85, 0.55)
+        pan = dict(pan_de_10_sur_6(pose), azimut_deg=azimut,
+                   points=[(0, 0), (largeur, 0), (largeur, hauteur), (0, hauteur)])
         centres = [(round(ox + demi[0] * (2 * i + 1), 3), round(oy + demi[1] * (2 * j + 1), 3))
                    for i in range(colonnes) for j in range(rangees)]
         modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None, module='z1#%d' % (i + 1))
@@ -1253,7 +1258,7 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         restes, avec_rappel = [], 0
         for k in range(40):
             svg, _nombre = self.pan_plein(rng)
-            avec_rappel += 'stroke-dasharray="0.8 0.8"' in svg
+            avec_rappel += 'data-rappel="1"' in svg
             reste = self.problemes_de_cotes(svg)
             if reste:
                 restes.append((k, reste))
@@ -1289,7 +1294,7 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         for _ in range(40):
             svg, _nombre = self.pan_plein(rng)
             for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
-                if 'stroke-dasharray="0.8 0.8"' not in groupe:
+                if 'data-rappel="1"' not in groupe:
                     continue
                 lignes = re.findall(r'<line [^>]*>', groupe)
                 self.assertEqual(len(lignes), 2, groupe)
@@ -1299,12 +1304,13 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_lot70_acal2162_cote_sortie_du_cadre_ni_sur_le_titre_ni_sur_la_rose_et_rappel_continu(self):
         """ACAL2162 — pour quatre orientations (les quatre cotes), aucune boîte de lettre ou de valeur ne recoupe le
         titre de la page ni la rose des vents ; le trait de rappel va, sans coupure, du trait de la cote au bord de
-        la boîte de sa valeur (écart de 0,6 mm au plus)."""
+        la boîte de sa valeur (écart de 0,6 mm au plus). Le rappel se trouve par sa marque ``data-rappel`` : pointillé
+        (4 mm et plus) ou plein (plus court), les deux formes sont couvertes."""
         import random
 
         titre = next(b for b in boites_de_textes(self.pan_plein(random.Random(7))[0]) if b[4].endswith('plan de pose'))
         rose = (270.0, 148.0, 290.0, 168.0)  # la flèche (x = 281, y = 150 à 162) et sa lettre N
-        fautes, rappels = [], 0
+        fautes, rappels, formes = [], 0, set()
         for azimut in (0.0, 90.0, 180.0, 270.0):
             rng = random.Random(7)
             for k in range(40):
@@ -1315,11 +1321,15 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                         for nom, zone in (('titre', titre[:4]), ('rose', rose)):
                             if boite[0] < zone[2] and zone[0] < boite[2] and boite[1] < zone[3] and zone[1] < boite[3]:
                                 fautes.append((azimut, k, nom, boite[4]))
-                    rappel = re.findall(r'<line ([^>]*stroke-dasharray[^>]*)>', groupe)
+                    rappel = re.findall(r'<line ([^>]*data-rappel="1"[^>]*)>', groupe)
                     if not rappel:
                         continue
                     rappels += 1
+                    formes.add('stroke-dasharray' in rappel[0])
                     a = {n: float(v) for n, v in re.findall(r'([xy]\d)="([^"]*)"', rappel[0])}
+                    longueur = math.hypot(a['x2'] - a['x1'], a['y2'] - a['y1'])
+                    if (longueur < 4.0) == ('stroke-dasharray' in rappel[0]):  # < 4 mm plein, pointillé >= 4 mm
+                        fautes.append((azimut, k, 'rappel de %.2f mm, forme contraire' % longueur, rappel[0]))
                     valeur = next((b for b in boites if b[4].endswith(' m')), None)
                     if valeur is None:
                         fautes.append((azimut, k, 'rappel sans valeur', groupe))
@@ -1330,7 +1340,22 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                     if ecart > 0.6:
                         fautes.append((azimut, k, 'rappel coupé de %.1f mm' % ecart, valeur[4]))
         self.assertEqual(fautes, [])
-        self.assertGreater(rappels, 0)
+        self.assertEqual(formes, {True, False})
+
+    def test_lot72_acal2162_un_rappel_court_est_un_trait_plein_jusqu_a_sa_valeur(self):
+        """ACAL2162 (763, « 0,50 m ») — un rappel pointillé (0,8 / 0,8) de moins de 4 mm n'est qu'un tiret, illisible :
+        un rappel court est tracé en trait plein, du trait de sa cote jusqu'à la boîte de sa valeur. Cas fixe, sans
+        tirage : pan de 3,04 × 6,76 m plein sud, 2 × 2 modules portrait au coin, rappel de la cote sud ≈ 1 mm."""
+        svg, _nombre = self.pan_grille('portrait', 3.04, 6.76, 2, 2, 0, 0, 180.0)
+        groupe = re.search(r'<g data-cote="\w">(?:(?!</g>).)*data-rappel="1".*?</g>', svg).group(0)
+        rappel = re.findall(r'<line ([^>]*data-rappel="1"[^>]*)>', groupe)
+        self.assertEqual(len(rappel), 1, groupe)
+        a = {n: float(v) for n, v in re.findall(r'([xy]\d)="([^"]*)"', rappel[0])}
+        self.assertLess(math.hypot(a['x2'] - a['x1'], a['y2'] - a['y1']), 4.0, rappel[0])
+        self.assertNotIn('stroke-dasharray', rappel[0])
+        valeur = next(b for b in boites_de_textes(groupe) if b[4].endswith(' m'))
+        self.assertTrue(valeur[0] - 0.01 <= a['x2'] <= valeur[2] + 0.01
+                        and valeur[1] - 0.01 <= a['y2'] <= valeur[3] + 0.01, (a, valeur))
 
     def test_lot69_aucune_cote_ni_lettre_dans_la_colonne_de_la_legende(self):
         """Lot 69 — ACAL1935 : une cote sur un pan qui remplit la largeur du dessin (valeur et lettre poussées vers
