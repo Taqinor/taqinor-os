@@ -287,6 +287,25 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual(sans['motif'], 'nombre de modules par chaîne non saisi')
         self.assertEqual(sans['champ'], 'modules_en_serie')
 
+    def test_lot69_modules_poses_lus_sur_la_pose_courante_pas_sur_la_variante_rangee(self):
+        """D-ACAL-278 — en-tête et onglet Variantes disent 12 modules ; le ``resultat`` rangé de la variante retenue
+        décrit une pose d'avant (20). Le pompage dit 12 et ne signale aucun écart pour 1 chaîne de 12."""
+        from apps.calepinage.models import CalepinageVariante
+        from apps.calepinage.services.variantes import bascule_autorisee
+
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout={'result': {'panels': 12, 'kwc': 8.52}},
+            resultat={'entree_electrique': {'module_produit': self.panneau.pk}})
+        with bascule_autorisee():
+            CalepinageVariante.objects.create(
+                company=self.co, calepinage=self.calepinage, nom='p63-variante', retenue=True,
+                roof_layout={'result': {'panels': 20}},
+                resultat={'pose': {'total_modules': 20, 'kwc': 14.2}})
+        donnees = self._calepinage({'hmt_saisie': self._preview()['hmt']['valeur_m'], 'debit_souhaite_m3h': 1,
+                                    'modules_en_serie': 12, 'chaines_paralleles': 1})
+        self.assertEqual(donnees['chaines_variateur']['modules_poses'], 12)
+        self.assertEqual([a for a in donnees['avertissements'] if 'ne font pas' in a], [])
+
     def test_acal810_module_non_designe_non_verifiable(self):
         donnees = self._calepinage({'hmt_saisie': self._preview()['hmt']['valeur_m'],
                                     'debit_souhaite_m3h': 1, 'modules_en_serie': 12})
