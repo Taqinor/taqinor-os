@@ -164,10 +164,11 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
           {/* Rejeu lot 2 R6 — la pose a commencé : « Planifier la pose » n'a plus
               cours, « Replanifier la pose » ouvre le même dialogue (titre dédié),
               pour qui peut planifier seulement. */}
+          {/* Rejeu 2 N3 — le dialogue part de la date que l'en-tête affiche (date de pose servie), pas du champ figé. */}
           {enPose && (
             <GestePlanifier sansRepli libelle="Replanifier la pose" className="ch-fiche__replanifier" onFait={chargerFil}
               cible={{ installation_id: id, reference: installation.reference ?? null, client: entete.client || nomClient,
-                date: installation.date_pose_prevue || '', replanifier: true }} />
+                date: pose?.date_debut || installation.date_pose_prevue || '', replanifier: true }} />
           )}
           <div className="ch-fiche__bas">
             <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus}

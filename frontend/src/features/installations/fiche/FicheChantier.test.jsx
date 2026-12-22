@@ -167,7 +167,9 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     expect(screen.queryByRole('button', { name: 'Planifier la pose' })).toBeNull()
     await userEvent.click(bouton)
     expect(await screen.findByText(/^Replanifier la pose · /)).toBeInTheDocument()
-    expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-24')
+    // Rejeu 2 N3 — la date de l'en-tête (equipe_pose.date_debut), jamais le champ figé date_pose_prevue.
+    expect(screen.getByLabelText('Date de pose')).toHaveValue(detail.equipe_pose.date_debut)
+    expect(detail.equipe_pose.date_debut).not.toBe('2026-12-24')
   })
 
   it('rejeu lot 2 R6 — ni avant la pose, ni pour un technicien : aucun « Replanifier la pose »', async () => {
