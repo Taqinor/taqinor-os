@@ -943,7 +943,7 @@ export const ALL_HOOKS = [
   'cal-elec-onduleur-annuler',
   'cal-elec-onduleur-choix',
   'cal-elec-onduleur-message',
-  'cal-elec-onduleur-non-repris',
+  'cal-elec-onduleur-non-repris', 'cal-elec-onduleur-propose',
   'cal-panneaux-part-omise',
   'cal-elec-cable-provenance',
   'cal-elec-cable-simulation',
