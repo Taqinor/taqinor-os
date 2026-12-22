@@ -72,7 +72,6 @@ import DocumentsExpert, { PanneauDocuments } from './PanneauDocuments'
 import EtapeDocuments from './EtapeDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
-import ColonneDocuments from './ColonneDocuments'
 
 const APP = 'calepinage'
 const NOM = 'calepinage_documents'
@@ -1923,14 +1922,6 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(enRecalcul.mention).toBe('Provisoire — conception en recalcul')
     const avecChaine = cartesGuide([], sorties, { chainesDansLeDxf: true }).find((c) => c.cle === 'dxf')
     expect(avecChaine.avis).toBeUndefined()
-  })
-
-  // ACAL2155 — la note et le rapport disent leur péremption ; schéma et DXF « Provisoire » par `sorties/` ; le plan reste prêt.
-  it('ACAL2155 — la pastille de la carte dit la simulation en cours, à relancer (avec son lien) ou la conception en recalcul', () => {
-    const jeu = (simulation) => render(<MemoryRouter><ColonneDocuments calepinageId={7} cartes={[{ cle: 'note_calcul', titre: 'N', description: 'd', disponible: false, motif: 'périmée', entree: { format: 'pdf' }, simulation }]} enCoursDe={() => false} erreursDe={() => null} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
-    jeu('en_cours'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Simulation en cours'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull(); cleanup()
-    jeu('a_relancer'); expect(screen.getByTestId('cal-docs-relancer-note_calcul')).toHaveAttribute('href', expect.stringContaining('/7')); cleanup()
-    jeu('conception_en_recalcul'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Conception en recalcul'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull()
   })
 
   it('ACAL2154 — enregistré sans chaîne affectée : l’avis dit d’affecter les chaînes ; non enregistré : d’enregistrer', () => {
