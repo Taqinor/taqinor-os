@@ -3,7 +3,7 @@
 // clic, sélecteur créé par le module, écriture dans `ctx.areas[].edges`, survie de la
 // correction à la sérialisation, et couleur 3D qui suit le type RETENU.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeMaps, loadTool, setupDom, traceRoof } from '../../../tests/estimatorRuntimePro11.harnais'; // ACAL2080
+import { fakeMaps, loadTool, setupDom, squareCorners, traceRoof } from '../../../tests/estimatorRuntimePro11.harnais'; // ACAL2080
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // ACAL2080
 import { areteAuPoint, createEdgesUi, EDGE_PICK_TOL_M, type EdgeMapLike } from './edgesUi';
 import { EDGE_COLOR_BY_TYPE, EDGE_TYPE_LABELS, fusionnerAretesSaisies, type SerializedEdge } from './edges';
@@ -675,5 +675,76 @@ describe('ACAL1739 — un seul chiffre d’inclinaison : le bloc « recommandé 
     (document.querySelector('[data-rooftype="flat"]') as HTMLButtonElement).click();
     expect(plat.hidden).toBe(false);
     expect(pente.hidden).toBe(true);
+  });
+});
+
+// Face et égout — l'OUTIL monté : la note de face ne parle de l'égout que s'il a été DÉSIGNÉ (`manuel: true`, à l'écran ou
+// dans le document). Un égout déduit est rangé sans `manuel` : il vient de l'ancienne face, et ne prouve rien contre la neuve.
+describe('Face et égout — la note de face suit l’égout désigné, jamais un égout déduit', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; outilPris.ctx = null;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+  const note = () => document.getElementById('rp9-facing-note')!.textContent ?? '';
+  const face = (az: string) => (document.querySelector(`[data-facing="${az}"]`) as HTMLButtonElement).click();
+  async function rouvrir(facingAzimuthDeg: number, edges: SerializedEdge[]) {
+    const doc = {
+      version: 2, pin: { lat: 33.59, lng: -7.62 }, outline: [], billKwh: null, activeAreaId: 'z1',
+      zones: [{ id: 'z1', label: 'Toit', vertices: squareCorners(16), obstacles: [], roofType: 'pitched', pitchDeg: 30,
+        facingAzimuthDeg, facingManual: true, neededPanels: 12, neededAuto: false, edges }],
+    };
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+      hydrate: { devis: { id: 9, geometrie: { roof_layout: doc as never }, cibleVendue: false } } } as Parameters<typeof init>[0]);
+    fakeMaps[0].fire('load', {});
+    return outilPris.ctx!;
+  }
+  /** Le geste de l'utilisateur : « Corriger le type d'une arête », clic sur le côté sud, choix dans la liste. */
+  function typerCoteSud(ctx: Ctx, type: string) {
+    const mode = document.getElementById('rp9-edge-mode') as HTMLButtonElement;
+    if (mode.getAttribute('aria-pressed') !== 'true') mode.click();
+    const [a, b] = ctx.vertices;
+    fakeMaps[0].fire('click', { lngLat: { lng: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2 }, point: { x: 0, y: 0 } });
+    const liste = document.getElementById('rp9-edge-type') as HTMLSelectElement;
+    liste.value = type; liste.dispatchEvent(new Event('change'));
+  }
+
+  it('égout déduit et rangé dans le document : la face corrigée à 90° ou 270° n’affiche rien sur l’égout', async () => {
+    await rouvrir(180, [{ index: 0, type: 'egout' }, { index: 1, type: 'inconnue' }, { index: 2, type: 'inconnue' }, { index: 3, type: 'inconnue' }]);
+    for (const az of ['90', '270', '135']) { face(az); expect(note()).toBe('Face réglée à la main (votre choix est tenu pour cette zone).'); }
+  });
+
+  it('égout désigné et rangé dans le document : dite à l’ouverture, sans nombre de panneaux ; muette à 180°', async () => {
+    await rouvrir(135, [{ index: 0, type: 'egout', manuel: true }]);
+    expect(note()).toContain('n’est pas perpendiculaire à l’égout (écart de 45°)');
+    expect(note()).not.toMatch(/panneau|au lieu de/);
+    face('180');
+    expect(note()).not.toContain('égout');
+  });
+
+  it('la note suit aussitôt le type d’une arête et le déplacement d’un coin', async () => {
+    const ctx = await rouvrir(135, []);
+    expect(note()).not.toContain('égout');
+    typerCoteSud(ctx, 'egout');
+    expect(note()).toContain('(écart de 45°)');
+    typerCoteSud(ctx, 'rive');
+    expect(note()).not.toContain('égout');
+    face('180');
+    typerCoteSud(ctx, 'egout');
+    expect(note()).not.toContain('égout');
+    (document.getElementById('rp9-edge-mode') as HTMLButtonElement).click(); // mode refermé : le coin redevient saisissable
+    const { poserEtapeAtelier } = await import('./presentationCarte');
+    poserEtapeAtelier(fakeMaps[0] as never, 'toit');
+    // Le coin sud-est monte de 8 m : le côté sud tourne de 27° (8 m sur 16 m), la face restée à 180° s'en écarte d'autant.
+    const [lng, lat] = ctx.vertices[1]; const haut = { lng, lat: lat + 8 / 111320 };
+    fakeMaps[0].queryHits['rp9-pts'] = [{ properties: { idx: 1 } }];
+    fakeMaps[0].fire('mousedown', { lngLat: { lng, lat }, point: { x: 0, y: 0 }, originalEvent: {}, preventDefault() {} });
+    fakeMaps[0].fire('mousemove', { lngLat: haut, point: { x: 5, y: 5 } });
+    fakeMaps[0].fire('mouseup', { lngLat: haut, point: { x: 5, y: 5 } });
+    expect(ctx.vertices[1][1]).toBeCloseTo(haut.lat, 12);
+    expect(note()).toContain('(écart de 27°)');
   });
 });

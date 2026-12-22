@@ -49,7 +49,8 @@ __all__ = ['ETAT_A_JOUR', 'ETAT_EN_FILE', 'ETAT_IGNOREE', 'ETAT_INCOMPLETE',
            'relancer_sur_designation',
            'simulation_automatique_en_cours', 'soumettre_relance_du_moteur',
            'coupure_pvgis', 'oublier_reprise_pvgis', 'programmer_reprise_pvgis', 'reprise_pvgis',
-           'noter_dernier_echec', 'oublier_dernier_echec']
+           'noter_dernier_echec', 'oublier_dernier_echec',
+           'pose_a_resimuler_pour_la_conso', 'noter_pose_resimulee']
 
 ETAT_LANCEE = 'lancee'
 ETAT_A_JOUR = 'a_jour'
@@ -210,6 +211,57 @@ def _relance_de_la_conso(calepinage, motif):
     except Exception:  # noqa: BLE001 — une lecture ne tombe jamais pour la relance (D-ENF22-BLE001)
         logger.exception('R28-1 : relance de la consommation non remise en file (calepinage %s)', calepinage.pk)
         return False
+
+
+def _conso_de_la_conception_a_simuler(calepinage):
+    """Lot 69 — l'empreinte de la consommation de la conception du lead quand la simulation RANGÉE de
+    la pose a été faite SANS conception (lead neuf : simulée avant que le calcul de repli, en file, la
+    range) ; ``''`` sinon (pose non simulée, sans lead, consommation imposée, simulée sur une
+    conception : R27-5 la compare, ``motif_conso_de_la_conception_changee``). Lecture pure."""
+    from .consommation import document_avec_conso_de_la_conception
+    from .etapes.autoconsommation import CLE_CONSO_SIMULEE
+    from .simulation import CLE_SIMULATION
+
+    resultat = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
+    if not getattr(calepinage, 'lead_id', None) or not resultat.get(CLE_SIMULATION):
+        return ''
+    bloc = resultat.get('autoconsommation')
+    if isinstance(bloc, dict) and isinstance(bloc.get(CLE_CONSO_SIMULEE), dict):
+        return ''
+    document = calepinage.roof_layout if isinstance(calepinage.roof_layout, dict) else {}
+    source = ((document_avec_conso_de_la_conception(calepinage, document) or {}).get('consumption') or {}).get(
+        'source') or {}
+    if source.get('origine') != 'conception' or not source.get('empreinte'):
+        return ''
+    return str(source['empreinte'])
+
+
+def pose_a_resimuler_pour_la_conso(calepinage):
+    """Lot 69 — la clé de la consommation à suivre quand la pose fut simulée SANS la conception du
+    lead (:func:`_conso_de_la_conception_a_simuler`) ; ``''`` sinon, sur un calepinage figé (devis
+    accepté, e-signé compris) ou dont le devis est ENVOYÉ, et une fois la clé notée
+    (:func:`noter_pose_resimulee`, posée APRÈS une simulation refaite). Ne lève jamais."""
+    from core import cache as cache_tenant
+
+    from .verrou import apres_envoi, est_verrouille
+
+    try:
+        conso = _conso_de_la_conception_a_simuler(calepinage)
+        if not conso or est_verrouille(calepinage) or apres_envoi(calepinage):
+            return ''
+        cle = 'conso_de_la_conception_suivie:%s:%s' % (calepinage.pk, conso)
+        return '' if cache_tenant.get(calepinage.company_id, cle) else cle
+    except Exception:  # noqa: BLE001 — la conception rangée reste rangée (D-ENF22-BLE001)
+        logger.exception('Lot 69 : pose à re-simuler illisible (calepinage %s)', getattr(calepinage, 'pk', None))
+        return ''
+
+
+def noter_pose_resimulee(calepinage, cle):
+    """Lot 69 — la pose a été RÉELLEMENT re-simulée (forcée, complète) pour ``cle`` : plus de relance
+    sur cette consommation pendant :data:`DUREE_MARQUEUR_S`. Une relance ratée ne la pose jamais."""
+    from core import cache as cache_tenant
+
+    cache_tenant.set(calepinage.company_id, cle, True, timeout=DUREE_MARQUEUR_S)
 
 
 def lancer_simulation_automatique(calepinage, *, user, emettre_pose=True):

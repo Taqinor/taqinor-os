@@ -689,6 +689,16 @@ function PanneauDocumentsDuCalepinage({
     const arret = ecouterResultat(id, (r) => { if (vivant && r) setResultatServi(r) })
     return () => { vivant = false; arret() }
   }, [guide, id, enregistreLe])
+  // ACAL2155 — un changement de matériel ne change pas `enregistreLe` : les deux inventaires se relisent quand la fraîcheur
+  // servie de la simulation, ou l'état « en recalcul » de la conception, change (sinon une carte reste « Prêt »).
+  const empreinteFraicheur = resultatServi
+    ? `${resultatServi.simulation_perimee === true}|${resultatServi.conception?.en_recalcul === true}|${resultatServi.simulation_automatique?.en_cours === true}` : null
+  const derniereFraicheur = useRef(null)
+  useEffect(() => {
+    if (empreinteFraicheur === null) return
+    if (derniereFraicheur.current !== null && derniereFraicheur.current !== empreinteFraicheur) { refetch(); relireSorties() }
+    derniereFraicheur.current = empreinteFraicheur
+  }, [empreinteFraicheur, refetch, relireSorties])
   const [enCoursSortie, setEnCoursSortie] = useState(null)
   const [enRemiseSortie, setEnRemiseSortie] = useState(null)
   const [erreursSorties, setErreursSorties] = useState({})
@@ -707,6 +717,7 @@ function PanneauDocumentsDuCalepinage({
   // téléchargement relancé depuis la carte invalide celui qui tardait, POUR LA MÊME PIÈCE (`jetons`, un par code).
   const [apercuEnVol, setApercuEnVol] = useState(null)
   const jetons = useRef({})
+  const enVol = useRef({}) // code -> vrai tant que SA requête de téléchargement n'a pas fini : un second geste n'en lance pas une autre
   // Les adresses d'aperçu à révoquer : leurs minuteries sont annulées au démontage (l'adresse est alors révoquée tout de suite).
   const revocations = useRef(new Set())
   useEffect(() => () => {
@@ -770,7 +781,8 @@ function PanneauDocumentsDuCalepinage({
 
   async function telecharger(code) {
     const entree = parCode.get(code)
-    if (!entree) return
+    if (!entree || enVol.current[code]) return
+    enVol.current[code] = true
     const jeton = (jetons.current[code] ?? 0) + 1
     jetons.current[code] = jeton
     const courant = () => jeton === jetons.current[code]
@@ -800,6 +812,7 @@ function PanneauDocumentsDuCalepinage({
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
+      enVol.current[code] = false
       if (courant()) marquerEnCours(code, false)
     }
   }
@@ -1075,6 +1088,7 @@ function PanneauDocumentsDuCalepinage({
       sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
       chainesDansLeDxf: chainesServies === true,
       enRecalcul: resultatServi?.conception?.en_recalcul === true,
+      simulationEnCours: resultatServi?.simulation_automatique?.en_cours === true,
       causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
       motifSansChaine: inventaireSorties?.dxf_sans_chaines_motif ?? null,
     })
@@ -1155,6 +1169,7 @@ function PanneauDocumentsDuCalepinage({
   return (
     <>
       <ColonneDocuments
+        calepinageId={id}
         cartes={cartes}
         enregistreLe={enregistreLe}
         enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}

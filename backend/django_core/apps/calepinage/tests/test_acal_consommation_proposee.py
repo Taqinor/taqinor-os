@@ -1352,3 +1352,102 @@ class FactureCorrigeeApresLaSimulationTest(_Base):
         self.assertEqual(servi['simulation_automatique']['raison'], RAISON_CONSO_DU_LEAD)
         self.assertTrue(encore['simulation_automatique']['en_cours'])
         self.assertFalse(apres_echec['simulation_automatique']['en_cours'])  # « Calcul à refaire » et le bouton
+
+    def test_lot69_pose_simulee_sans_conception_re_simulee_vraiment_sur_sa_conso(self):
+        """Lot 69 — lead neuf : la pose simulée AVANT que la conception soit rangée n'a lu aucune de ses
+        consommations. La tâche qui la range la re-simule VRAIMENT (forcée : l'empreinte d'entrée ne compte
+        pas la conception, « déjà calculé » sinon), une fois. Seuls le matériel, les réglages et la météo
+        sont doublés, comme R27-5 : la simulation de production tourne et ÉCRIT."""
+        from unittest import mock
+
+        from django.core.cache import cache
+
+        from apps.calepinage.services.etapes.autoconsommation import CLE_CONSO_SIMULEE
+        from apps.ventes.conception.porte_calepinage import contexte_de_pose, resimuler_si_la_conso_a_change
+
+        from . import test_calx5_simulation as calx5
+
+        def bloc():
+            self.calepinage.refresh_from_db()
+            lu = (self.calepinage.resultat or {}).get('autoconsommation')
+            return lu if isinstance(lu, dict) else {}
+        cache.clear()
+        self.addCleanup(cache.clear)
+        reglages = dict(calx5.REGLAGES, imagerie={'fuseau': 'Africa/Casablanca'})
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=calx5.MATERIEL), \
+                mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value=reglages), \
+                mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue):
+            self._simuler_et_relire()  # aucune conception rangée : lead neuf
+            self.assertNotIn(CLE_CONSO_SIMULEE, bloc())
+            hash_sans = self._hash_entree()
+            self._ranger('residentiel', self._blocs(1.0))  # le calcul de repli range la conception
+            with contexte_de_pose(simuler=True):
+                self.assertTrue(resimuler_si_la_conso_a_change(self.company, self.calepinage.pk))
+                self.assertFalse(resimuler_si_la_conso_a_change(self.company, self.calepinage.pk))  # une fois
+            apres = self._relire()
+        simulee = bloc().get(CLE_CONSO_SIMULEE)
+        self.assertIsInstance(simulee, dict)  # rouge : « déjà calculé », rien de re-simulé
+        self.assertTrue(simulee.get('empreinte'))
+        self.assertEqual(self._hash_entree(), hash_sans)  # la preuve : c'est le forçage, pas l'empreinte
+        self.assertFalse(apres['simulation_perimee'], apres['motif'])
+        self.assertIsNotNone(apres['consommation'], apres['avertissements'])
+
+
+class PoseSimuleeAvantLaConceptionTest(SimpleTestCase):
+    """Lot 69 — lead neuf : la pose simulée AVANT que le calcul de repli (en file) range la conception
+    n'a lu aucune consommation (« autoconsommation non calculée ») et la relance n'y revenait jamais
+    (R27-5 ne compare que deux empreintes). La tâche qui range la conception re-simule la pose UNE fois."""
+
+    SOURCE = {'origine': 'conception', 'version': 1, 'empreinte': 'e' * 64}
+
+    def _relancer(self, *, simulee=None, verrous=(False, False), fois=1, rendu=None):
+        import types
+        from unittest import mock
+
+        from django.core.cache import cache
+
+        from apps.ventes.conception import porte_calepinage as porte
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        bloc = {'consommation_de_la_conception': simulee} if simulee else None
+        calepinage = types.SimpleNamespace(pk=7, company_id=5, lead_id=3, roof_layout={'consumption': None},
+                                           resultat={'simulation': {'hash_entree': 'h'}, 'autoconsommation': bloc})
+        lu = {'consumption': {'source': dict(self.SOURCE)}}
+        with mock.patch('apps.ventes.selectors_calepinage.calepinage_de_societe', return_value=calepinage), \
+                mock.patch('apps.calepinage.services.consommation.document_avec_conso_de_la_conception',
+                           return_value=lu), \
+                mock.patch('apps.calepinage.services.verrou.est_verrouille', return_value=verrous[0]), \
+                mock.patch('apps.calepinage.services.verrou.apres_envoi', return_value=verrous[1]), \
+                mock.patch.object(porte, 'simuler_la_pose', side_effect=rendu or (lambda *_a, **_k: {
+                    'complete': True})) as simuler, porte.contexte_de_pose(simuler=True):
+            rendus = [porte.resimuler_si_la_conso_a_change(object(), 7) for _ in range(fois)]
+        # Forcée pour la pose simulée sans conception seule ; R27-5 (simulée sur une autre conception) : non.
+        self.assertTrue(all(appel.kwargs == {'forcer': simulee is None} for appel in simuler.call_args_list))
+        return simuler.call_count, rendus
+
+    def test_pose_simulee_sans_conso_re_simulee_une_fois(self):
+        self.assertEqual(self._relancer(), (1, [True]))  # rouge : 0 — « relancez la simulation » sans fin
+
+    def test_relance_ratee_ou_incomplete_ne_bloque_pas_la_suivante(self):
+        # La clé n'est posée qu'APRÈS une simulation refaite : un arrêt (limite de temps) ou une pose
+        # incomplète laisse le rangement suivant relancer.
+        self.assertEqual(self._relancer(fois=2, rendu=RuntimeError('limite')), (2, [False, False]))
+        self.assertEqual(self._relancer(fois=2, rendu=lambda *_a, **_k: {'complete': False}), (2, [False, False]))
+
+    def test_pose_deja_simulee_avec_cette_conso_rien(self):
+        self.assertEqual(self._relancer(simulee=dict(self.SOURCE))[0], 0)
+
+    def test_devis_envoye_ou_accepte_rien(self):
+        self.assertEqual(self._relancer(verrous=(False, True))[0], 0)  # devis envoyé
+        self.assertEqual(self._relancer(verrous=(True, False))[0], 0)  # devis accepté (e-signé compris) : figé
+
+    def test_r27_5_inchange_devis_envoye_re_simule_comme_avant(self):
+        # La garde « devis envoyé / accepté » ne vaut que pour le cas neuf : R27-5 (autre conception lue)
+        # re-simule comme avant le Lot 69, à chaque rangement, et R28-1 dit vrai (« la simulation se refait »).
+        autre = dict(self.SOURCE, version=0, empreinte='a' * 64)
+        self.assertEqual(self._relancer(simulee=autre, verrous=(False, True), fois=2), (2, [True, True]))
+
+    def test_deux_rangements_identiques_une_seule_relance(self):
+        # Refaite mais le résultat doublé inchangé : le second rangement ne relance pas — jamais une boucle.
+        self.assertEqual(self._relancer(fois=2), (1, [True, False]))

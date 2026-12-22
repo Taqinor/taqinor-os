@@ -66,7 +66,7 @@ import {
   type PerimeterSetbacks,
 } from '../lib/roofPro2';
 import {
-  reoptimize, phraseFaceDeBiais, // face incompatible — la note de face dit la pose de biais
+  reoptimize, phraseFaceDeBiais, // face incompatible — la note de face dit l'écart à l'égout
   type FlatPins,
   type PitchedRecommendation,
 } from '../lib/estimatorBrainV3';
@@ -1624,7 +1624,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     redraw: () => {
       redrawTrace();
       renderActive();
-      if (roofType === 'pitched' && closed) pitchedRecompute(); // CALX99 câblage
+      if (roofType === 'pitched' && closed) { pitchedRecompute(); syncFacingNote(); } // CALX99 câblage ; la note de face suit l'arête
     },
   });
 
@@ -2260,7 +2260,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre d'un autre pan n'est jamais capturé ici
     ctx.poseRejouee = null; // Lot 69 (reprise) — goulot : un recalcul peut re-paver le pan ; « Voir » capturera la pose
     const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin, planAvant = layoutPlan; // ACAL2032 — le placement libre aussi, même panneau fermé
-    if (roofType === 'pitched') pitchedRecompute();
+    if (roofType === 'pitched') { pitchedRecompute(); syncFacingNote(); } // la note de face suit un coin déplacé
     else recompute();
     // W79 — après le re-pavage, on RE-ENTRE la disposition personnalisée : re-snap de chaque
     // centre capturé vers la cellule valide la plus proche de la NOUVELLE lattice (les
@@ -3722,8 +3722,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     appliquerHypotheses(h, facingNoteEl); // ACAL417 — puces pressées seulement si confirmées + mention de pente
     if (!facingNoteEl) return;
     if (!h.pitched) facingNoteEl.textContent = '';
-    else facingNoteEl.textContent = `${facingManual ? 'Face réglée à la main (votre choix est tenu pour cette zone).' : etatHypotheses(h).noteFace} ${closed && vertices.length >= 3 ? phraseFaceDeBiais({ ring: [...vertices], pitchDeg, facingAzimuthDeg, obstructions: obstructionRings() }, activeArea()?.edges?.find((e) => e.type === 'egout')?.index,
-      { overhangM, setbacksM: setbacks, obstructionClearancesM: obstructionClearances() }) : ''}`.trim(); // face incompatible — écart > 20° à la perpendiculaire de l'égout connu : pavage inchangé, la note le dit
+    // Face incompatible — écart > 20° à la perpendiculaire de l'égout désigné : la pose est inchangée, la note dit l'écart (aucun nombre de panneaux).
+    else facingNoteEl.textContent = `${facingManual ? 'Face réglée à la main (votre choix est tenu pour cette zone).' : etatHypotheses(h).noteFace} ${closed ? phraseFaceDeBiais([...vertices], facingAzimuthDeg, activeArea()?.edges) : ''}`.trim();
   }
   const confirmerPente = (avantDeg: number = pitchDeg) => { confirmerPenteDuPan(areas as never, idsDecoupe, activeAreaId, avantDeg, pitchDeg, sourcePenteClic(pitchDeg) as Record<string, unknown>); }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
@@ -3788,7 +3788,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // re-résout/re-rend (recalc gère plat ET pente) ; le cap besoin (facture) reste intact.
   overhangInputEl?.addEventListener('input', () => {
     const { valueM, warning } = readSetbackInput(overhangInputEl.value, overhangM); // virgule OU point ; illisible ⇒ débord précédent gardé
-    overhangM = valueM; if (warning) setStatus(`Débord : ${warning.replace(/retrait/g, 'débord')}`);
+    overhangM = valueM; if (warning) setStatus(`Débord : ${warning}`.replace('Débord : Retrait', 'Débord').replace(/retrait/g, 'débord'));
     if (closed) recalc();
   });
 

@@ -124,10 +124,12 @@ def pose_servie(company, calepinage_id):
             'module_produit': module_produit}
 
 
-def simuler_pose(calepinage, *, materiel=None, client=None):
+def simuler_pose(calepinage, *, materiel=None, client=None, forcer=False):
     """La production de la simulation de la pose, pour ``materiel`` (``{module,
     onduleur}`` : identifiants produit du moteur ; un rôle absent, ou désigné à
-    l'étape Électrique, garde la résolution du calepinage). Rend ``{complete: False, manquants}`` sans
+    l'étape Électrique, garde la résolution du calepinage). ``forcer`` : recalcule même sur une
+    empreinte inchangée (Lot 69 : la consommation de la conception n'y compte pas).
+    Rend ``{complete: False, manquants}`` sans
     simuler quand la pose est incomplète, sinon ``{complete: True,
     production_annuelle, production_mensuelle, hash_entree}``."""
     from .devis_retenu import lecture_de_liste
@@ -162,7 +164,7 @@ def simuler_pose(calepinage, *, materiel=None, client=None):
         if manquants:
             return {'complete': False, 'manquants': manquants}
         try:
-            rendu = simuler_calepinage(calepinage, materiel=resolu, client=client)
+            rendu = simuler_calepinage(calepinage, materiel=resolu, client=client, forcer=forcer)
         except SimulationRefusee as refus:
             if coupure_pvgis(refus):  # R27-1 — PVGIS muet : la simulation est reprise seule, plus tard
                 programmer_reprise_pvgis(calepinage, (_meta or {}).get('hash_entree'))

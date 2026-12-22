@@ -1102,6 +1102,14 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     ctx.obstacles.some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
     (ctx.environment ?? []).some((o) => typeof o.heightM === 'number' && o.heightM > 0 && o.supposeCoupe !== true); // ACAL502
 
+  /** Lot 73 (d) — sans obstruction sur le pan actif : celles des AUTRES pans sont comptées, sans prétendre qu'elles
+   *  entrent dans le calcul (`activeShadeEntries` ne lit que `ctx.obstacles`, ceux du pan actif). */
+  const sansObstructionSaisie = (): string => {
+    const n = (ctx.areas ?? []).reduce((s, a) => s + (a.id === ctx.activeAreaId ? 0 : (a.obstacles ?? []).length), 0);
+    return n > 0 ? `aucune obstruction sur ce pan ; ${n} sur le reste du toit, non prise(s) en compte dans le calcul de ce pan`
+      : 'aucune obstruction n’a été saisie';
+  };
+
   /** Nombre d'obstructions RETENUES au dernier calcul (après retrait de la hauteur de
    *  toit) — pilote le libellé honnête de la note, cf. `renderList`. */
   let lastEntryCount = 0;
@@ -1459,7 +1467,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       // retenue (plus basse que le toit, sans emprise) : la phrase dit alors cette raison, jamais « aucun module posé ».
       const posesSansOmbre = ctx.vertices.length >= 3 && pointsPosesDuPan(ctx).length > 0 && activeShadeEntries().length === 0;
       el.textContent = !hasShadeSources()
-        ? 'Accès solaire : non renseigné — aucune obstruction n’a été saisie et l’horizon lointain n’est pas modélisé. Le chiffre est volontairement ABSENT plutôt qu’estimé.'
+        ? `Accès solaire : non renseigné — ${sansObstructionSaisie()} et l’horizon lointain n’est pas modélisé. Le chiffre est volontairement ABSENT plutôt qu’estimé.`
         : posesSansOmbre
           ? 'Accès solaire : non calculé — aucune obstruction saisie n’est retenue pour ce pan (plus basse que le toit, ou sans emprise saisie).'
           : 'Accès solaire : non calculé (aucun module posé sur ce pan).';
@@ -1548,7 +1556,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!readings) {
       return teteInfoBulleModule(null, chaine) + (hasShadeSources()
         ? 'Ombrage : non calculé (aucun module posé sur ce pan).'
-        : 'Ombrage : non renseigné — aucune obstruction n’a été saisie.');
+        : `Ombrage : non renseigné — ${sansObstructionSaisie()}.`);
     }
     const r = cellIndex >= 0 && cellIndex < readings.length ? readings[cellIndex] : null;
     if (!r) return null;
@@ -1581,7 +1589,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!readings) {
       el.textContent = hasShadeSources()
         ? 'Ombrage par module : non calculé (aucun module posé sur ce pan).'
-        : 'Ombrage par module : non renseigné — aucune obstruction n’a été saisie. Le nombre d’heures est volontairement ABSENT plutôt qu’estimé à zéro.';
+        : `Ombrage par module : non renseigné — ${sansObstructionSaisie()}. Le nombre d’heures est volontairement ABSENT plutôt qu’estimé à zéro.`;
       return;
     }
     // Item 14 (T4-U1-023) — sur les panneaux POSÉS (cellules rendues), jamais toutes les cellules du pavage.

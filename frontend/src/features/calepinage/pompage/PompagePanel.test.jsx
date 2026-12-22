@@ -864,6 +864,22 @@ describe('T4-U3-012 — préremplissage depuis la fiche du lead', () => {
     expect(screen.getByTestId('cal-pompage-champ-niveau_statique_m')).toHaveTextContent('Repris de la fiche du lead · Mesuré en visite')
     expect(screen.getByTestId('cal-pompage-champ-debit_exploitation_m3h')).toHaveTextContent('Repris de la fiche du lead · Essai de pompage')
     expect(screen.getByTestId('cal-pompage-champ-debit_souhaite_m3h')).toHaveTextContent(/^.*Repris de la fiche du lead$/)
+    // Lot 69 — le besoin déclaré sur la fiche (80 m³/j) est repris ; les heures de pompage restent vides (7 h du serveur).
+    expect(screen.getByLabelText(/Besoin en eau/)).toHaveValue(80)
+    expect(screen.getByTestId('cal-pompage-champ-besoin_m3_jour')).toHaveTextContent('Repris de la fiche du lead · Déclaré par le client')
+    expect(screen.getByLabelText(/Heures de pompage par jour/)).toHaveValue(null)
+  })
+
+  it('lot 69 — un besoin tapé dans l’atelier n’est jamais écrasé par celui du lead', async () => {
+    servirPrefill()
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    await screen.findByDisplayValue('40')
+    fireEvent.change(screen.getByLabelText(/Besoin en eau/), { target: { value: '55' } })
+    expect(screen.getByTestId('cal-pompage-champ-besoin_m3_jour')).not.toHaveTextContent('Repris de la fiche du lead')
+    calculer()
+    expect(pompage.mock.calls[0][1]).toMatchObject({ besoin_m3_jour: '55' })
+    expect(pompage.mock.calls[0][1]).not.toHaveProperty('heures_pompage')
   })
 
   it('une valeur tapée l’emporte (la mention s’efface) ; le calcul envoie les valeurs du lead et la saisie', async () => {

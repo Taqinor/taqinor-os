@@ -1459,7 +1459,9 @@ function AtelierToiture({
                 data-testid="cal-brouillon-reprendre"
                 className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
               >
-                {`Reprendre le brouillon du ${libelleBrouillonPropose(brouillonPropose).quand}`}
+                {/* ACAL2155 — l'étiquette et la date sont deux lignes de la MÊME case : au téléphone la date ne passe plus sous le bouton. */}
+                <span className="cal-brouillon-bouton-libelle">Reprendre le brouillon</span>{' '}
+                <span className="cal-brouillon-bouton-date">{`du ${libelleBrouillonPropose(brouillonPropose).quand}`}</span>
               </button>
               <button
                 type="button"

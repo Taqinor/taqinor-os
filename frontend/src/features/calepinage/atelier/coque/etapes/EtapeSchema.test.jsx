@@ -36,6 +36,7 @@ import EtapeResultats from './EtapeResultats'
 import EtapePanneaux from './EtapePanneaux'
 import { oublierLecturesServies } from './panneaux/lectures'
 import CoqueAtelier from '../CoqueAtelier'
+import { declarerSource } from '../../simulationFraiche'
 import { premierOngletEtape } from '../../parcoursGuide'
 import { coqueSurRoute } from '../../../__tests__/montageCoque'
 
@@ -1023,5 +1024,34 @@ describe('Étape Résultats — réponse lente de 17 s (ACAL1905)', () => {
     expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/connexion a expiré|Calcul en cours…/)
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ACAL2171 — la phrase « N points électriques restent à régler » sous le chiffre de l'étape Résultats.
+let versionDeTest = 0
+const isolerLesLectures = () => { versionDeTest += 1; for (let i = 1; i <= 12; i += 1) declarerSource(i, `pe-${versionDeTest}`) }
+const Lieu = () => { const l = useLocation(); return <p data-testid="lieu">{l.search}</p> }
+const rendrePoints = (props = {}) => render(
+  <MemoryRouter><EtapeResultats calepinageId={1} {...props} /><Lieu /></MemoryRouter>,
+)
+describe('Étape Résultats — points électriques à régler (ACAL2171)', () => {
+  beforeEach(() => {
+    isolerLesLectures(); oublierLecturesServies()
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+  })
+  it('ACAL2171 — la phrase, le bouton, le chiffre gardé ; 1 au singulier, 0 rien', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))) })
+    const manque = (nombre) => ({ parcours: { manque: [{ code: 'materiel_designe', etape: 'electrique', gravite: 'a_regler', nombre, message: 'm' }] } })
+    rendrePoints(manque(3))
+    expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('3 points électriques restent à régler : le résultat peut changer')
+    expect(screen.getAllByText(/kWh/).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByTestId('cal-res-points-electriques-aller'))
+    expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=/)
+    cleanup(); rendrePoints(manque(1))
+    expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
+    cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)
+    expect(screen.queryByTestId('cal-res-points-electriques')).toBeNull()
   })
 })

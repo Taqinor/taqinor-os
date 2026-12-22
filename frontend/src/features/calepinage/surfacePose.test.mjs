@@ -186,6 +186,16 @@ test('totalPose — un pan compte ses modules posés (geometry.panels), comme la
   assert.deepEqual(totalPose({ zones: [sain], poseSurfaces: [] }).toit, { panneaux: 12, kwc: 8.64 })
 })
 
+/* Lot 73 (e) — toit à deux pans, 14 modules du MÊME module (715 Wc), 7 par pan : la somme des pans vaut la puissance
+   du serveur (14 × 715 Wc), jamais un pan compté au 720 W par défaut. */
+test('totalPose — deux pans de 7 modules 715 Wc : 14 panneaux, la somme des pans vaut 14 × 715 Wc', () => {
+  const pose = (n) => Array.from({ length: n }, (_, i) => ({ cx: i, cy: 0 }))
+  const pan = (id) => ({ id, vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 7, kwc: 7 * 0.715, moduleId: 'produit-715', panels: pose(7) } })
+  const t = totalPose({ zones: [pan('z1'), pan('z2')], poseSurfaces: [] })
+  assert.equal(t.panneaux, 14)
+  assert.equal(Math.round(t.kwc * 1000), 14 * 715)
+})
+
 test('totalPose — aucun document : null', () => {
   assert.equal(totalPose(null), null)
 })
