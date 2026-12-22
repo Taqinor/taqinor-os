@@ -31,7 +31,7 @@ import { isSimplePolygon, type LngLat } from '../../lib/roof'; // ACAL77
 import { OBSTACLE_TAP_PX, VERTEX_GRAB_PX, DEG2RAD, DEG2M } from './constants';
 import { coinLePlusProche, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
 import { montreALEtape } from './presentationCarte'; // ACAL2080
-import { insertionSurContour, supprimerSommet, metresParPixel, rayonCotePx0, ancreCoteObstacle } from './snap';
+import { insertionSurContour, supprimerSommet, metresParPixel, rayonCotePx0, ancreCoteObstacle } from './snap'; import { aretesApresInsertion, aretesApresSuppression } from './edges';
 import { $, esc } from './dom';
 import { type Ctx } from './context';
 import {
@@ -1825,8 +1825,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     if (!trouve) return false;
     ctx.pushWorkshopHistory?.(); // CAL100 — un pas d'historique par geste
     ctx.vertices.splice(trouve.index + 1, 0, trouve.point);
-    redrawTrace();
-    recalc();
+    const pan = ctx.areas.find((a) => a.id === ctx.activeAreaId); if (pan?.edges) pan.edges = aretesApresInsertion(pan.edges, trouve.index); // la désignation suit son côté
+    redrawTrace(); recalc();
     setStatus('Sommet inséré sur le côté — glissez-le pour ajuster le contour.');
     return true;
   }
@@ -1839,10 +1839,10 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       return false;
     }
     ctx.pushWorkshopHistory?.(); // CAL100 — un pas d'historique par geste
-    ctx.vertices.splice(0, ctx.vertices.length, ...verdict.anneau);
-    redrawTrace();
-    recalc();
-    setStatus(`Sommet supprimé — le contour garde ${ctx.vertices.length} sommets.`);
+    const pan = ctx.areas.find((a) => a.id === ctx.activeAreaId); const suite = aretesApresSuppression(pan?.edges ?? [], idx, ctx.vertices.length);
+    ctx.vertices.splice(0, ctx.vertices.length, ...verdict.anneau); if (pan?.edges) pan.edges = suite.edges;
+    redrawTrace(); recalc();
+    setStatus(`Sommet supprimé — le contour garde ${ctx.vertices.length} sommets.${suite.typeTombe ? ' Le type choisi sur ce côté est retiré : désignez-le à nouveau.' : ''}${suite.retraitTombe ? ' Le retrait réglé sur ce côté est retiré.' : ''}`);
     return true;
   }
 

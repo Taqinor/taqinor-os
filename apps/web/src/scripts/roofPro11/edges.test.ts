@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { deduceEdgeDetails, deduceEdgeTypes, EDGE_COLOR_BY_TYPE, EDGE_TYPES, reinitialiserDepuisTraceClient, type EdgeDeductionZone } from './edges';
 import { lireTableRetraits, poserRetraitsSociete } from './retraitsSociete'; // ACAL562
-import { fusionnerAretesSaisies } from './edges';
+import { aretesApresInsertion, aretesApresSuppression, fusionnerAretesSaisies } from './edges';
 import { TRIANGLE_SUD, TRIANGLE_EST, DIAGONALE_SUD, ctxDeBase, panDeTest } from './harnaisAtelier';
 import { poserRetraitsPuisRecalculer } from './fermetureDuPan'; // demande croisée ACAL562
 import { type Ctx } from './context';
@@ -320,5 +320,33 @@ describe('ACAL562 — retraits de la société posés sur les arêtes typées', 
     expect(poserRetraitsPuisRecalculer(ctx, () => { recalculs += 1; }, true)).toBeNull();
     expect(recalculs).toBe(1);
     expect(JSON.stringify(pan.edges ?? null)).toBe(avant);
+  });
+});
+
+describe('Insérer ou supprimer un sommet — la désignation d’une arête suit son côté', () => {
+  const egout = { index: 1, type: 'egout' as const, manuel: true };
+  it('insertion : avant, sur et après l’arête désignée', () => {
+    expect(aretesApresInsertion([egout], 0)).toEqual([{ ...egout, index: 2 }]);
+    expect(aretesApresInsertion([egout], 1)).toEqual([egout, { ...egout, index: 2 }]); // les deux moitiés du même côté
+    expect(aretesApresInsertion([egout], 3)).toEqual([egout]);
+  });
+  it('suppression : un sommet étranger décale, un sommet qui borde l’arête fait tomber la désignation', () => {
+    const aucun = { typeTombe: false, retraitTombe: false };
+    expect(aretesApresSuppression([egout], 0, 5)).toEqual({ edges: [{ ...egout, index: 0 }], ...aucun });
+    expect(aretesApresSuppression([egout], 3, 5)).toEqual({ edges: [egout], ...aucun });
+    for (const k of [1, 2]) {
+      const r = aretesApresSuppression([egout], k, 5);
+      expect(r.typeTombe).toBe(true);
+      expect(r.edges.some((e) => e.manuel)).toBe(false);
+    }
+  });
+  it('suppression du premier sommet : la dernière arête et la première n’en font qu’une, au dernier rang', () => {
+    expect(aretesApresSuppression([{ index: 4, type: 'rive', manuel: true }, { index: 3, type: 'egout', manuel: true }], 0, 5))
+      .toEqual({ edges: [{ index: 2, type: 'egout', manuel: true }, { index: 3, type: 'inconnue' }], typeTombe: true, retraitTombe: false });
+  });
+  it('un retrait réglé ne reste que si les deux côtés réunis portaient le même', () => {
+    const r = (a: number, b: number) => aretesApresSuppression([{ index: 0, type: 'rive', retraitM: a }, { index: 1, type: 'rive', retraitM: b }], 1, 5);
+    expect(r(0.5, 0.5)).toEqual({ edges: [{ index: 0, type: 'inconnue', retraitM: 0.5 }], typeTombe: false, retraitTombe: false });
+    expect(r(0.5, 0.3)).toEqual({ edges: [{ index: 0, type: 'inconnue' }], typeTombe: false, retraitTombe: true });
   });
 });
