@@ -8309,6 +8309,17 @@ decisions:
     date: "2026-12-21"
     source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
     taches: [ACAL2158]
+  - id: D-ACAL-321
+    question: "Atelier d'un calepinage lié à un devis brouillon : l'atelier juge-t-il l'onduleur que porte ce devis ?"
+    options:
+      - cle: juger_le_devis_lie
+        texte: "Oui : l'atelier juge l'onduleur du devis lié et le nomme à l'écran (recommandé)"
+      - cle: garder_la_conception
+        texte: "Non : l'atelier garde l'onduleur de la conception du lead et dit lequel il juge"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "question relevée pendant le lot 73 (22/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    taches: [ACAL2178]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
