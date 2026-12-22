@@ -162,10 +162,10 @@ describe('MaterielChantiers — rejeu 4 F2', () => {
     }))
     expect(container.querySelector('.mat-tuile--pose b').textContent).toBe('à dater')
     expect(container.textContent).not.toMatch(/jour à renseigner/)
-    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour de pose/)
+    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour où une pose commence/)
     cleanup()
     const deux = await rendre(reponse((d) => { d.poses_7_jours.jours = 2 }))
-    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours de pose/)
+    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours où une pose commence/)
   })
 })
 
@@ -177,6 +177,16 @@ describe('MaterielChantiers — NEUF-5 rejeu 3', () => {
     const tuile = container.querySelector('.mat-tuile--pose')
     expect(tuile.textContent).not.toMatch(/à dater/)
     expect(tuile.textContent).toMatch(/^pose24\s*déc/)
+  })
+})
+
+describe('MaterielChantiers — NEUF-4 rejeu 3', () => {
+  it('le bandeau compte des JOURS de début de pose et le dit : jamais « prêt » (mot des chantiers prêts à poser)', async () => {
+    const { container } = await rendre()
+    const bandeau = container.querySelector('.mat-sept')
+    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 au matériel complet et 2 avec un manque$/)
+    expect(bandeau.textContent).not.toMatch(/prêt/)
+    expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/complet$/)
   })
 })
 
