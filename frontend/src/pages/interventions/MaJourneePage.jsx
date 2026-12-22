@@ -251,16 +251,16 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
   const depuis = fr(surSite ? stop.arrivee_site_le : stop.depart_depot_le, { hour: '2-digit', minute: '2-digit' })
   const { checklist: ck, series, bilan_du_jour: bilan } = stop
   const restants = ck ? ck.total - ck.faits : null
-  // ACHT1342 — la carte dit « Check-list du jour » quand le serveur sert les
-  // points cochés CE jour (`bilan_du_jour.checklist_jour`, ACHT1416) ; sinon
-  // le compte du chantier, nommé comme tel. Information seule.
+  // NEUF-B (rejeu 4) — un seul compte fait foi : celui du chantier (`checklist`),
+  // le même qu'Aujourd'hui, la feuille ouverte et le Responsable. Les points
+  // cochés CE jour (`checklist_jour`, ACHT1416) se disent à part, sans « / total ».
   const ckJour = bilan?.checklist_jour
-  const ckCarte = ckJour ?? ck
+  const duJour = ckJour?.faits > 0 ? ` · ${pluriel(ckJour.faits, 'point', 'coché')} aujourd’hui` : ''
   // Valeur d'une ligne : le nombre en gras, l'unité en petit (maquette).
   const val = (n, unite, ton) => ({ n, unite, ton })
   const lignes = [
     { Icon: Camera, label: 'Photos du jour', tab: 'photos', valeur: bilan?.photos == null ? null : val(bilan.photos, bilan.photos > 1 ? 'prises' : 'prise') },
-    { Icon: ListChecks, label: 'Check-list', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
+    { Icon: ListChecks, label: 'Check-list du chantier', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
     { Icon: ScanBarcode, label: 'Numéros de série', tab: 'serials', valeur: !series ? null : series.total != null ? val(series.faits, `sur ${series.total}`) : val(series.faits, series.faits > 1 ? 'saisis' : 'saisi') },
   ]
   return (
@@ -279,14 +279,14 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
         <h2 className="ch-journee__nom"><button type="button" onClick={() => onToit(stop)}>{nom}</button></h2>
         <p className="ch-journee__lieu">{[stop.site_ville, stop.type_intervention && [typeLabel(stop.type_intervention).toLowerCase(), libelleJour(stop.jour_chantier)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
         <div className="ch-journee__ck">
-          <span>{ckJour ? 'Check-list du jour' : 'Check-list du chantier'}</span>
-          <span className="ch-journee__ck-val" data-vide={!ckCarte || undefined}>
-            {ckCarte ? <><strong>{ckCarte.faits}</strong> <span>/ {ckCarte.total}</span></> : A_RENSEIGNER}</span>
+          <span>{`Check-list du chantier${duJour}`}</span>
+          <span className="ch-journee__ck-val" data-vide={!ck || undefined}>
+            {ck ? <><strong>{ck.faits}</strong> <span>/ {ck.total}</span></> : A_RENSEIGNER}</span>
         </div>
-        {ckCarte?.total > 0 && (
-          <div className="ch-journee__barre" role="progressbar" aria-label={ckJour ? 'Check-list du jour' : 'Check-list du chantier'}
-            aria-valuemin={0} aria-valuemax={ckCarte.total} aria-valuenow={ckCarte.faits}>
-            <span style={{ width: `${Math.round((ckCarte.faits / ckCarte.total) * 100)}%` }} />
+        {ck?.total > 0 && (
+          <div className="ch-journee__barre" role="progressbar" aria-label="Check-list du chantier"
+            aria-valuemin={0} aria-valuemax={ck.total} aria-valuenow={ck.faits}>
+            <span style={{ width: `${Math.round((ck.faits / ck.total) * 100)}%` }} />
           </div>)}
         {(tel || maps) && (
           <div className="ch-journee__liens">
@@ -1164,7 +1164,8 @@ export function FinDeJourneePage() {
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>
       ) : (
         <FinDeJournee stop={stop} date={today} indiceStatut={indiceStatut}
-          onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged} />
+          onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged}
+          onCompleter={(s) => navigate(`/ma-journee/sur-le-toit/${s.id}`)} />
       )}
     </>
   )

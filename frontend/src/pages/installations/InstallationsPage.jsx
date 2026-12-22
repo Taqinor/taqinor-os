@@ -541,14 +541,19 @@ export default function InstallationsPage() {
         <h2 className="flex flex-wrap items-center gap-2">
           Chantiers
           <Badge tone="primary">{filtered.length}</Badge>
+          {/* NEUF-D (rejeu 4) — les pastilles héritaient du titre la police
+              d'affichage (Archivo : espace de 0,2 em) et son interlettrage
+              négatif calculé à 36 px (−0,9 px) : à 12 px l'espace tombait à
+              ~1,5 px, mots collés. Police du corps, interlettrage normal, un
+              seul nœud de texte. */}
           {aVenir.length > 0 && (
             <button
               type="button"
-              className="inline-flex items-center gap-1 rounded-full bg-info/10 px-2 py-0.5 text-xs font-semibold text-info"
+              className="inline-flex items-center gap-1 rounded-full bg-info/10 px-2 py-0.5 font-brand text-xs font-semibold tracking-normal text-info"
               onClick={() => setFilters((f) => ({ ...f, statut: 'planifie' }))}
               title="Filtrer les chantiers planifiés"
             >
-              {aVenir.length} pose(s) à venir (≤ 7 j)
+              {`${aVenir.length} pose(s) à venir (≤ 7 j)`}
             </button>
           )}
           {/* VX218 — raccourci « Mes nouveaux chantiers » : chantiers qui
@@ -556,12 +561,12 @@ export default function InstallationsPage() {
           {nouveaux.length > 0 && (
             <button
               type="button"
-              className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success"
+              className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-brand text-xs font-semibold tracking-normal text-success"
               onClick={() => setFilters((f) => ({ ...f, mine: 'only', nouveaux: true }))}
               title="Filtrer mes chantiers nouvellement assignés"
               data-testid="chantiers-nouveaux-shortcut"
             >
-              {nouveaux.length} nouveau(x) chantier(s)
+              {`${nouveaux.length} nouveau(x) chantier(s)`}
             </button>
           )}
         </h2>

@@ -120,6 +120,21 @@ afterEach(() => {
 })
 
 describe('InstallationsPage (CHT28)', () => {
+  it('NEUF-D — la pastille « poses à venir » se lit avec ses espaces, en un seul nœud de texte', async () => {
+    const dans3j = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
+    mocks.getInstallations.mockResolvedValue({
+      data: {
+        count: 1,
+        results: [{ id: 21, reference: 'CH-NEUFD-021', client_nom: 'Client D', statut: 'planifie', date_pose_prevue: dans3j }],
+      },
+    })
+    renderPage()
+    const puce = await screen.findByRole('button', { name: '1 pose(s) à venir (≤ 7 j)' })
+    expect(puce.childNodes).toHaveLength(1)
+    expect(puce.childNodes[0].nodeType).toBe(Node.TEXT_NODE)
+    expect(puce).toHaveClass('tracking-normal')
+  })
+
   it('rendu liste : les chantiers chargés apparaissent, le titre reflète le total', async () => {
     mocks.getInstallations.mockResolvedValue({
       data: {

@@ -41,6 +41,15 @@ def nb_series_attendues_chantiers(company, installations):
     return out
 
 
+def dates_de_pose_chantiers(installations, jour=None):
+    """Rejeu 4 NEUF-A — ``{installation_id: date de pose qui fait foi | None}``
+    EN LOT (``date_de_pose.dates_de_pose`` : la pose replanifiée prime sur
+    ``Installation.date_pose_prevue``), pour les apps qui ne lisent les
+    Chantiers que par leurs sélecteurs. Une requête."""
+    from .date_de_pose import dates_de_pose
+    return dates_de_pose(installations, jour)
+
+
 def chantiers_en_retard_qs(company, aujourd_hui):
     """ACHT1992 — chantiers EN RETARD de ``company`` au jour ``aujourd_hui``,
     selon la règle unique ``retard_chantier.retard_du_chantier`` traduite en

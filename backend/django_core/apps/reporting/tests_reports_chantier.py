@@ -305,3 +305,22 @@ class TestChantiersEnRetard(ChantierReportBase):
         self.assertEqual(par_id[sans_debut.id]['jours_retard'], 4)
         self.assertEqual(par_id[sans_debut.id]['date_pose_prevue'],
                          str(aujourd_hui - timedelta(days=4)))
+
+    def test_pose_prevue_est_la_date_de_pose_qui_fait_foi(self):
+        """Rejeu 4 NEUF-A — chantier dont la pose a été replanifiée par une
+        intervention (hier) alors que ``date_pose_prevue`` est restée à une
+        date future : « Pose prévue » dit la pose qui fait foi (hier), la même
+        date que celle d'où part « Retard 1 j » (``fin_retenue_sql``)."""
+        aujourd_hui = date.today()
+        inst = self._installation(
+            statut=Installation.Statut.PLANIFIE,
+            date_pose_prevue=aujourd_hui + timedelta(days=6))
+        Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention=Intervention.Type.POSE,
+            date_prevue=aujourd_hui - timedelta(days=1))
+        retard = self.api.get(URL).data['chantiers_en_retard']
+        self.assertEqual(retard['total'], 1)
+        item = retard['items'][0]
+        self.assertEqual(item['date_pose_prevue'], str(aujourd_hui - timedelta(days=1)))
+        self.assertEqual(item['jours_retard'], 1)
