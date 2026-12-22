@@ -156,13 +156,12 @@ class SimulerVarianteTest(BaseApiCalepinage):
         # Lot 2 critique #30 — SIMULÉE, la variante garde ses modules / kWc
         # (lus dans sa conception, les blocs de simulation n'en portent pas).
         self.assertEqual(lignes['A']['total_modules'], 14)
-        # Le document de A ne déclare AUCUNE fiche module : son kWc n'est
-        # pas supposé (mesures_du_document, jamais panelWatt) — la ligne
-        # rend exactement la lecture de la conception.
-        from apps.calepinage.services.mesures import mesures_du_document
-        self.a.refresh_from_db()
-        self.assertEqual(lignes['A']['kwc'],
-                         mesures_du_document(self.a.roof_layout)['kwc'])
+        # Lot 69 — le document de A ne déclare AUCUNE fiche module : son kWc
+        # est celui de la pose du moteur (module du calepinage), comme pour le
+        # calepinage principal — simulée ou non, jamais « — » ni panelWatt.
+        puissance = MATERIEL['module']['pmax_wc']
+        self.assertEqual(lignes['A']['kwc'], round(14 * puissance / 1000, 3))
+        self.assertEqual(lignes['B']['kwc'], round(10 * puissance / 1000, 3))
         self.assertFalse(lignes['B']['simulee'])
         self.assertEqual(lignes['B']['source_mesures'], 'conception')
         self.assertEqual(lignes['B']['total_modules'], 10)

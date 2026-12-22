@@ -36,7 +36,11 @@ le comparatif n'a pas à savoir quel chemin a produit le chiffre.
 Module PUR : aucune base, aucun réseau, aucun prix.
 """
 from __future__ import annotations
+
+import logging
 from .valeurs import nombre as _nombre
+
+logger = logging.getLogger(__name__)
 
 __all__ = ['CLES_PRODUCTION', 'MOTIF_NON_SIMULEE', 'MOTIF_PERIMEE',
            'NOMBRE_PERTES_DOMINANTES', 'colonnes_production',
@@ -105,6 +109,36 @@ def empreinte_pose_du_porteur(porteur):
     MAINTENANT : son ``layout_hash`` enregistré, ``''`` s'il n'en a pas."""
     valeur = getattr(porteur, 'layout_hash', None)
     return valeur if isinstance(valeur, str) else ''
+
+
+def mesures_de_conception(variante):
+    """Modules et kWc LUS dans la conception d'une ligne du comparatif.
+
+    Lot 69 — un document qui ne déclare aucune fiche module donnait « — »
+    alors que ses panneaux sont posés : le kWc est alors celui de la pose du
+    moteur (``chaines.bloc_pose``, module de chaque pan), LE calcul du
+    calepinage principal. Il reste ``None`` quand aucune puissance n'est
+    connue ou que les deux comptes de modules diffèrent : jamais deviné.
+    """
+    from .chaines import bloc_pose
+    from .electrique import conception_du_calepinage
+    from .mesures import mesures_du_document
+
+    mesures = mesures_du_document(variante.roof_layout)
+    calepinage = getattr(variante, 'calepinage', None)
+    if mesures.get('kwc') is not None or not mesures.get('modules') \
+            or calepinage is None:
+        return mesures
+    try:
+        pose = bloc_pose(conception_du_calepinage(
+            calepinage, layout=variante.roof_layout)[0])
+    except Exception:  # entrées illisibles : « — », jamais une liste en panne
+        logger.warning('comparatif : pose illisible (calepinage #%s)',
+                       calepinage.pk, exc_info=True)
+        return mesures
+    if pose.get('total_modules') != mesures['modules']:
+        return mesures
+    return dict(mesures, kwc=pose.get('kwc'))
 
 
 def rafraichir_empreinte_pose(calepinage, variante=None):
