@@ -31,6 +31,11 @@ Sorti de ``electrique.py`` et ``layout.py`` (le premier est un fichier mur).
 """
 from __future__ import annotations
 
+import inspect
+import logging
+
+logger = logging.getLogger(__name__)
+
 #: La phrase du chatter — celle de la décision D-ACAL-169, mot pour mot.
 PHRASE_SUIVI = ("Le module de l'étape Électrique suivait « %s » ; il suit "
                 "maintenant « %s », posé sur le toit.")
@@ -49,9 +54,11 @@ def _hash_simule(resultat):
     return (simulation or {}).get('hash_entree') if isinstance(simulation, dict) else None
 
 
-def _marque_du_suivi(resultat):
+def _marque_du_suivi(resultat, simule=None):
     """La trace du dernier suivi si elle décrit ENCORE l'entrée et la simulation rangées, sinon ``None``
-    (une saisie du module ou une nouvelle simulation depuis le suivi l'éteignent)."""
+    (une saisie du module ou une nouvelle simulation depuis le suivi l'éteignent). ``simule`` : l'empreinte
+    de la simulation SERVIE (une variante, perimee-variantes), par défaut celle de ``resultat`` ; elle doit
+    être une de celles que le suivi a vues (``simulation`` du calepinage, ``variantes``)."""
     from .electrique import CLE_ENTREE
 
     marque = resultat.get(CLE_MODULE_SUIVI) if isinstance(resultat, dict) else None
@@ -60,9 +67,36 @@ def _marque_du_suivi(resultat):
         return None
     if str(entree.get('module_produit')) != str(marque.get('nouveau')):
         return None
-    if not marque.get('simulation') or marque['simulation'] != _hash_simule(resultat):
+    simule = _hash_simule(resultat) if simule is None else simule
+    if not simule or simule not in (marque.get('simulation'), *(marque.get('variantes') or ())):
         return None
     return marque
+
+
+def _simulations_des_variantes(calepinage):
+    """perimee-variantes — les empreintes des simulations RANGÉES des variantes de ``calepinage`` : elles
+    lisent son entrée électrique, le suivi du module les périme aussi. Un pivot hors base n'en a aucune."""
+    from ..selectors import variantes
+    from .resultat import _est_un_modele
+
+    if not _est_un_modele(calepinage):
+        return []
+    return [empreinte for empreinte in variantes(calepinage).values_list(
+        'resultat__simulation__hash_entree', flat=True) if empreinte]
+
+
+def eteindre_le_suivi(resultat, saisie, entree):
+    """Lot 69 (perimee-variantes) — appelé par ``electrique.enregistrer_entree`` sous verrou, AVANT que
+    ``resultat`` reçoive ``entree`` : une saisie qui CHANGE ``module_produit`` éteint la trace du suivi ; le
+    module est alors celui de l'utilisateur (retaper ensuite la valeur du suivi ne la rallume pas). Revue : le
+    même module renvoyé avec l'onduleur (« reprendre le matériel ») ne change rien et garde la trace. Rend
+    ``entree``, inchangée."""
+    from .electrique import CLE_ENTREE
+
+    if isinstance(resultat, dict) and 'module_produit' in (saisie or {}) and str(saisie['module_produit']) != str(
+            (resultat.get(CLE_ENTREE) or {}).get('module_produit')):
+        resultat.pop(CLE_MODULE_SUIVI, None)
+    return entree
 
 
 def parties_changees_dites(rangees, parties, stocke=None):
@@ -73,12 +107,14 @@ def parties_changees_dites(rangees, parties, stocke=None):
     avec le module d'AVANT le suivi : si la partie électrique redevient celle du calcul, c'est la pose
     (« le module de la pose ») et non une saisie ; sinon les deux sont dites. Sans suivi valable, rien
     ne change (aucune empreinte n'est recalculée autrement)."""
-    from .simulation import PARTIES_EMPREINTE, parties_changees
+    from .simulation import parties_changees
 
     if not rangees or not callable(parties):
         return []
     changees = parties_changees(rangees, parties())
-    marque = _marque_du_suivi(stocke) if _LIBELLE_SAISIES in changees else None
+    # perimee-variantes : la trace vit sur le calepinage qui porte l'entrée, la simulation sur le porteur servi.
+    source = parties.calepinage.resultat if isinstance(parties, PartiesDuJour) else stocke
+    marque = _marque_du_suivi(source, _hash_simule(stocke) or '') if _LIBELLE_SAISIES in changees else None
     if marque is None:
         return changees
 
@@ -89,16 +125,54 @@ def parties_changees_dites(rangees, parties, stocke=None):
             donnees.update(marque['avant'])
         return donnees
 
-    partie = next(nom for nom, _cles, libelle in PARTIES_EMPREINTE if libelle == _LIBELLE_SAISIES)
-    try:
-        sans_suivi = parties(_avant)
-    except TypeError:  # un appelant qui ne sait pas recalculer : la phrase d'avant, inchangée
+    if not inspect.signature(parties).parameters:  # un appelant qui ne sait pas recalculer : la phrase d'avant
         return changees
-    remplace = [LIBELLE_MODULE_SUIVI] if (isinstance(sans_suivi, dict) and isinstance(rangees, dict)
-                                          and sans_suivi.get(partie) == rangees.get(partie)) \
-        else [LIBELLE_MODULE_SUIVI, _LIBELLE_SAISIES]
-    position = changees.index(_LIBELLE_SAISIES)
-    return changees[:position] + remplace + changees[position + 1:]
+    # Une partie qui redevient celle du calcul sans le suivi (les saisies, le matériel RÉSOLU depuis le module)
+    # ne changeait que par lui. Revue : la phrase est une information, elle ne fait jamais tomber un écran ;
+    # une erreur du recalcul est JOURNALISÉE (pk compris) et la phrase générale est dite.
+    try:
+        restent = parties_changees(rangees, parties(_avant))
+    except Exception:
+        logger.exception('Recalcul de la péremption sans le suivi du module en échec (calepinage %s)',
+                         getattr(getattr(parties, 'calepinage', None), 'pk', None))
+        return changees
+    dues = [libelle for libelle in changees if libelle not in restent]
+    position = changees.index(dues[0] if dues else _LIBELLE_SAISIES)
+    return ([libelle for libelle in changees[:position] if libelle in restent] + [LIBELLE_MODULE_SUIVI]
+            + [libelle for libelle in changees[position:] if libelle in restent])
+
+
+class PartiesDuJour:
+    """ACAL447 / lot 69 — les parties d'empreinte d'AUJOURD'HUI (``simulation.empreinte_et_parties``),
+    calculées seulement à l'appel (simulation périmée). ``changer`` (défaut ``dict``) s'applique aux saisies
+    électriques ; quand il les change et que l'appelant n'a pas injecté de matériel, le matériel est RÉSOLU à
+    nouveau sur les saisies changées (``electrique._entrees_de_simulation``, la lecture de production) : le
+    matériel qui suit ``module_produit`` suit le module d'avant le suivi. ``calepinage`` porte l'entrée et la
+    trace du suivi — une variante lit l'entrée de son calepinage. Aucune empreinte n'est calculée autrement."""
+
+    def __init__(self, calepinage, *, document, donnees, materiel, reglages, materiel_injecte=None):
+        self.calepinage = calepinage
+        self._lecture = {'document': document, 'donnees': donnees, 'materiel': materiel, 'reglages': reglages}
+        self._resoudre = materiel_injecte is None
+
+    def __call__(self, changer=dict):
+        from .simulation import empreinte_et_parties
+
+        lecture = dict(self._lecture, donnees=changer(self._lecture['donnees']))
+        if changer is not dict and self._resoudre:
+            from .electrique import _entrees_de_simulation
+
+            donnees = lecture['donnees']
+            # ``None`` efface la désignation stockée : une clé absente la laisserait revenir à la fusion.
+            resolu = dict(_entrees_de_simulation(
+                self.calepinage, entree=dict(donnees, module_produit=donnees.get('module_produit')),
+                layout=lecture['document'])[2])
+            # Revue : les fiches des pans restent celles d'AUJOURD'HUI. Rejouées avec l'ancien défaut, les pans
+            # qui portent le module suivi en différeraient et ajouteraient une fiche que le calcul n'avait pas.
+            resolu.pop('fiches_modules', None)
+            fiches = (self._lecture['materiel'] or {}).get('fiches_modules')
+            lecture['materiel'] = {**resolu, **({'fiches_modules': fiches} if fiches else {})}
+        return empreinte_et_parties(self.calepinage, **lecture)[1]
 
 
 def _module_a_suivre(document, entree, conception=None):
@@ -177,6 +251,7 @@ def suivre_le_module_pose(calepinage, document, *, user=None):
     produit = _produit(company, identifiant)
     if produit is None:
         return None
+    variantes = _simulations_des_variantes(calepinage)  # perimee-variantes : leur simulation lit cette entrée
 
     def _suivre(frais):
         courante = dict(frais.get(CLE_ENTREE) or {})
@@ -188,7 +263,7 @@ def suivre_le_module_pose(calepinage, document, *, user=None):
         courante['module_produit'] = produit.pk
         frais[CLE_ENTREE] = courante
         frais[CLE_MODULE_SUIVI] = {'avant': avant, 'nouveau': produit.pk,
-                                   'simulation': _hash_simule(frais)}
+                                   'simulation': _hash_simule(frais), 'variantes': variantes}
         return produit.pk
 
     if modifier_resultat(calepinage, _suivre) is None:

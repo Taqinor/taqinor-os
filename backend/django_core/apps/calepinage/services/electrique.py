@@ -67,6 +67,7 @@ from .ecart_devis import cles_ecart_devis  # ACAL1915 : extrait
 from .devis_retenu import bloc_conception, bloc_devis_retenu, bloc_production_devis  # ACAL1952-1956, 2015
 from .equipements import (PROVENANCE_MOTEUR, designation_retenue, materiel_de_la_conception, materiel_retenu,  # R33
                           options_de_la_conception)  # ACAL2013
+from .suivi_module_pose import PartiesDuJour, eteindre_le_suivi, parties_changees_dites  # lot 69
 
 __all__ = [
     'SOURCE_SAISIE', 'SOURCE_TMY', 'MENTION_NON_SOURCEE',
@@ -1012,11 +1013,11 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
     def _poser(resultat):
         # ACAL57 — fusion sur l'entrée RELUE sous verrou, jamais sur la
         # copie lue au début de la requête.
-        entree = dict(resultat.get(CLE_ENTREE) or {})
-        entree.update(reglages)
+        entree = {**(resultat.get(CLE_ENTREE) or {}), **reglages}
         if traces is not None:
             _ajouter_au_fil(resultat, CLE_FIL_DEROGATIONS, traces)
-        resultat[CLE_ENTREE] = entree
+        # Lot 69 (perimee-variantes) — une saisie de ``module_produit`` éteint la trace du suivi de la pose.
+        resultat[CLE_ENTREE] = eteindre_le_suivi(resultat, reglages, entree)
         return entree
 
     posee = modifier_resultat(calepinage, _poser)
@@ -1583,7 +1584,6 @@ def _motif_perimee(simulation, reglages, parties, stocke=None):
     la phrase d'avant, inchangée.
     """
     from .simulation import _reglages_utilises
-    from .suivi_module_pose import parties_changees_dites  # lot 69 : le module suivi par la pose est nommé
 
     date = _date_de_calcul(simulation)
     suite = ('depuis le calcul '
@@ -1765,11 +1765,11 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     lever ce chemin aussi.
     """
     from .chaines import bloc_electrique, bloc_pose
-    from .simulation import empreinte_et_parties, empreinte_simulation
+    from .simulation import empreinte_simulation
     from .tensions_chaines import conception_cablee
 
     conception, materiel, donnees, document = conception_du_calepinage(
-        calepinage, entree=entree, layout=layout, materiel=materiel)
+        calepinage, entree=entree, layout=layout, materiel=(injecte := materiel))
     # Les réglages société sont LUS UNE FOIS par lecture du résultat (budget
     # CALX390) ; chaque section en est tirée sans relire la base.
     societe = parametres_societe(calepinage)
@@ -1847,10 +1847,10 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     blocs, perimee, motif, calcule_le = _simulation_servie(
         porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages,
         # ACAL447 — les parties d'aujourd'hui, calculées SEULEMENT si la simulation rangée
-        # est périmée et porte les siennes : le motif dit alors ce qui a changé.
-        parties=lambda changer=dict: empreinte_et_parties(
-            calepinage, document=document, donnees=changer(donnees), materiel=materiel,
-            reglages=reglages)[1])
+        # est périmée et porte les siennes : le motif dit alors ce qui a changé. Lot 69 : le matériel
+        # non injecté est RÉSOLU à nouveau quand les saisies sont rejouées sans le suivi de la pose.
+        parties=PartiesDuJour(calepinage, document=document, donnees=donnees, materiel=materiel,
+                              reglages=reglages, materiel_injecte=injecte))
     if not perimee and publication_croisee:
         # R95 n° 2 — l'empreinte de simulation ne compte pas la conception du lead : recalculée
         # après la simulation, elle laissait « Pourquoi ce chiffre ? » nommer l'ANCIENNE version
