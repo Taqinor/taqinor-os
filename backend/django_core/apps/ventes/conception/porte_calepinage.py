@@ -253,14 +253,14 @@ def productible_de_la_pose(company, calepinage_id, materiel):
     raise SimulationEnCours(MESSAGE_SIMULATION_EN_COURS, field='calepinage')
 
 
-def simuler_la_pose(company, calepinage_id, materiel):
+def simuler_la_pose(company, calepinage_id, materiel, *, forcer=False):
     """La production de LA simulation de la pose pour le matériel du moteur
     (``{module, onduleur}`` : identifiants produit) ; ``None`` sans calepinage."""
     from apps.calepinage.services.pose_pour_moteur import simuler_pose
     from apps.ventes.selectors_calepinage import calepinage_de_societe
 
     calepinage = calepinage_de_societe(calepinage_id, company) if calepinage_id else None
-    return simuler_pose(calepinage, materiel=materiel) if calepinage is not None else None
+    return simuler_pose(calepinage, materiel=materiel, forcer=forcer) if calepinage is not None else None
 
 
 def resimuler_si_la_conso_a_change(company, calepinage_id):
@@ -269,23 +269,33 @@ def resimuler_si_la_conso_a_change(company, calepinage_id):
     pose AVANT de ranger la nouvelle version), la pose est re-simulée ICI, dans la tâche
     (``contexte_de_pose(simuler=True)``), sur la consommation du jour ; la production n'en dépend pas.
     Une requête ne simule jamais : la lecture sert alors la simulation périmée, dite. Rend vrai si
-    la pose a été re-simulée. Ne lève jamais : la version rangée reste rangée. Lot 69 : de même pour la
-    pose simulée SANS conception (lead neuf, calcul de repli en file) ; une fois par consommation, jamais
-    sur un devis envoyé ou accepté (``simulation_auto.pose_a_resimuler_pour_la_conso``)."""
+    la pose a été re-simulée. Ne lève jamais : la version rangée reste rangée. Lot 69 : la pose simulée
+    SANS conception (lead neuf, calcul de repli en file) est re-simulée FORCÉE (l'empreinte d'entrée
+    ne compte pas la consommation de la conception), une fois par consommation, jamais sur un devis
+    envoyé ou accepté (``simulation_auto.pose_a_resimuler_pour_la_conso``) ; R27-5 inchangé."""
     if not calepinage_id or not (_CONTEXTE_POSE.get() or {}).get('simuler'):
         return False
-    from apps.calepinage.services.simulation_auto import pose_a_resimuler_pour_la_conso
+    from apps.calepinage.services.etapes.autoconsommation import motif_conso_de_la_conception_changee
+    from apps.calepinage.services.simulation_auto import noter_pose_resimulee, pose_a_resimuler_pour_la_conso
     from apps.ventes.selectors_calepinage import calepinage_de_societe
 
     calepinage = calepinage_de_societe(calepinage_id, company)
-    if calepinage is None or not pose_a_resimuler_pour_la_conso(calepinage):
+    if calepinage is None:
+        return False
+    r27_5 = motif_conso_de_la_conception_changee(calepinage.resultat, calepinage.roof_layout, calepinage)
+    cle = '' if r27_5 else pose_a_resimuler_pour_la_conso(calepinage)
+    if not r27_5 and not cle:
         return False
     try:
-        simuler_la_pose(company, calepinage_id, None)
+        rendu = simuler_la_pose(company, calepinage_id, None, forcer=bool(cle))
     except Exception:  # noqa: BLE001 — la conception rangée ne se perd pas (D-ENF22-BLE001) ; lue « périmée »
         logging.getLogger(__name__).warning('R27-5 : pose du calepinage #%s non re-simulée', calepinage_id,
                                             exc_info=True)
         return False
+    if cle:  # Lot 69 — la clé APRÈS une simulation refaite : un échec ou un arrêt ne bloque rien
+        if not (rendu or {}).get('complete'):
+            return False
+        noter_pose_resimulee(calepinage, cle)
     return True
 
 
