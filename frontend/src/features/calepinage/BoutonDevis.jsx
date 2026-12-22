@@ -380,10 +380,10 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, ca
         <div className="mt-3 text-sm text-destructive" role="alert" data-testid="cal-devis-resync-refus">
           <p>{refusAnnonce.detail}</p>
           {(refusAnnonce.bloquants ?? []).map((b, i) => <p key={i} className="text-xs">{texteBloquant(b)}</p>)}
-          <Link {...destinationRegler(calepinageId, refusAnnonce.bloquants?.[0])} data-testid="cal-devis-resync-regler"
+          {calepinageId != null && <Link {...destinationRegler(calepinageId, refusAnnonce.bloquants?.[0])} data-testid="cal-devis-resync-regler"
             className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline">
             {etapeDuPoint(refusAnnonce.bloquants?.[0]) ? `Régler dans ${etapeDuPoint(refusAnnonce.bloquants[0])}` : 'Régler'}
-          </Link>
+          </Link>}
         </div>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

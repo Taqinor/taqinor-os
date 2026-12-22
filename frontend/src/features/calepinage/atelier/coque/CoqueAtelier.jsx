@@ -197,7 +197,7 @@ function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
             refusDevis: rep?.data?.devis_refus_connu || null, lu: Boolean(rep?.data), relecture })
         }
       })
-      .catch(() => { if (vivant) setDetail({ le: null, panneaux: null, refusDevis: null, lu: false, relecture }) })
+      .catch(() => { if (vivant) setDetail({ le: null, panneaux: null, refusDevis: null, lu: false, echec: true, relecture }) })
     return () => { vivant = false }
   }, [calepinageId, relecture])
   // T4-U4-015 — l'heure lue AVANT le dernier enregistrement n'est jamais servie pour lui (aucun « 16:10 » le temps
@@ -210,9 +210,9 @@ function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
   // qu'elle revienne, au lieu de reproposer « Enregistrer le calepinage ». Une scène modifiée puis enregistrée attend, elle,
   // la relecture (T4-U4-015, lot 23 / O-1).
   const garde = !courant && detail.lu && !sceneModifiee && modifieeApres !== detail.relecture
-  if (garde) return { le: detail.le, panneaux: detail.panneaux, refusDevis: detail.refusDevis, lu: true }
+  if (garde) return { le: detail.le, panneaux: detail.panneaux, refusDevis: detail.refusDevis, lu: true, echec: false }
   return { le: courant ? detail.le : null, panneaux: courant ? detail.panneaux : null,
-    refusDevis: courant ? detail.refusDevis : null, lu: courant && detail.lu }
+    refusDevis: courant ? detail.refusDevis : null, lu: courant && detail.lu, echec: courant && detail.echec === true }
 }
 
 /** Le vrai bouton de devis du bloc, quand il est monté et à l'écran (hors `hidden`). */
@@ -221,15 +221,26 @@ function boutonDevisVisible() {
   return bouton && !bouton.closest('[hidden]') ? bouton : null
 }
 
+/** Lot 69 (v2-reserves) — la durée MAX pendant laquelle un clic du haut attend la fin de la lecture de la fiche : au-delà, le
+    clic en attente est abandonné (jamais un « Générer le devis » parti seul bien plus tard, sans que rien ait dit qu'il attendait). */
+export const ATTENTE_LECTURE_MAX_MS = 30000
+
 /** ACAL2078 — le bouton du haut, cliqué hors de l'étape Documents : on attend que le vrai bouton y soit monté et ACTIF, puis on le
     clique UNE fois (même route que le bloc). `etat.minuterie` garde un seul lancement en attente ; s'il reste désactivé, on lui
-    donne le focus (il dit lui-même pourquoi) au lieu de rien lancer. */
-function cliquerBoutonDevisQuandPret(etat, essais = 30) {
+    donne le focus (il dit lui-même pourquoi) au lieu de rien lancer. Lot 69 — pendant la lecture de la fiche (`data-lecture`), l'attente
+    est BORNÉE (`ATTENTE_LECTURE_MAX_MS`), s'arrête dès que la lecture échoue (`etat.echec`) et se DIT (`etat.signaler(true)`). */
+function cliquerBoutonDevisQuandPret(etat, essais = 30, debut = Date.now()) {
   const bouton = boutonDevisVisible()
-  if (bouton && !bouton.disabled) { etat.minuterie = null; bouton.click(); return }
-  // Lot 69 — pendant la première lecture de la fiche, le bouton dit qu'il LIT (`data-lecture`) : le clic attend la fin de la lecture, il ne se perd pas.
-  if (essais > 0 || bouton?.dataset.lecture === 'oui') { etat.minuterie = window.setTimeout(() => cliquerBoutonDevisQuandPret(etat, essais - 1), 100); return }
+  if (bouton && !bouton.disabled) { etat.minuterie = null; etat.signaler?.(false); bouton.click(); return }
+  const enLecture = bouton?.dataset.lecture === 'oui'
+  const abandon = enLecture && (etat.echec === true || Date.now() - debut >= ATTENTE_LECTURE_MAX_MS)
+  if (!abandon && (essais > 0 || enLecture)) {
+    etat.signaler?.(enLecture)
+    etat.minuterie = window.setTimeout(() => cliquerBoutonDevisQuandPret(etat, essais - 1, debut), 100)
+    return
+  }
   etat.minuterie = null
+  etat.signaler?.(false)
   bouton?.focus()
 }
 
@@ -459,6 +470,10 @@ export default function CoqueAtelier({
   const attenteSimulation = useSyncExternalStore(abonnerIssuesDevis, // ACAL2096 — 409 « simulation en cours » : la phrase, aussi en haut
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
   const lancementDevis = useRef({ minuterie: null })
+  const [attenteLecture, setAttenteLecture] = useState(false) // Lot 69 — un clic attend la lecture de la fiche : le haut le DIT
+  useEffect(() => { lancementDevis.current.signaler = setAttenteLecture }, [])
+  const lectureEnEchec = detailServi.echec
+  useEffect(() => { lancementDevis.current.echec = lectureEnEchec }, [lectureEnEchec])
   const onDevis = () => {
     if (devisEnCours) return
     const bouton = boutonDevisVisible()
@@ -509,7 +524,7 @@ export default function CoqueAtelier({
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
-          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} onDevis={devisPossible ? onDevis : null}
+          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} onDevis={devisPossible ? onDevis : null}
           devisFige={devisFige}
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />

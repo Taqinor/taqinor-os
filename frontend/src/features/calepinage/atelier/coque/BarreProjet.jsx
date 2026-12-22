@@ -19,6 +19,8 @@ import { BoutonMarine, Icone, Segmente } from './primitives'
 
 // R41-11 — au plus le temps que la coque attend le bouton de l'étape Documents (3 s) : au-delà, rien n'est parti.
 const FENETRE_CLIC_MS = 5000
+// Lot 69 — un clic du haut attend que la fiche soit lue (BoutonDevis::DevisFicheNonLue) : le bouton et un statut le disent.
+const MOTIF_ATTENTE_LECTURE = 'Lecture de la fiche…'
 const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert' }]
 // R26-6 — en deçà, le nom du projet ne se lit plus : la pièce suivante passe dans « Plus » (ACAL2139 : il passe à la ligne).
 const TITRE_MIN_PX = 96
@@ -128,7 +130,7 @@ function EntreeVisite({ id }) {
 
 export default function BarreProjet({
   retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
-  libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false, attenteSimulation = false,
+  libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
   // R41-8 — `{id, reference}` du brouillon lié À JOUR (serveur : `devis_lie.a_jour`), scène non modifiée ; sinon `null`.
   devisAJour = null,
   // ACAL2112 — motif servi (`devis_refus_connu`) : le devis serait refusé ; bouton désactivé, motif dit à côté.
@@ -152,7 +154,7 @@ export default function BarreProjet({
     const minuterie = setTimeout(() => setClicEnAttente(false), FENETRE_CLIC_MS)
     return () => clearTimeout(minuterie)
   }, [clicEnAttente])
-  const occupe = gesteParti || clicEnAttente
+  const occupe = gesteParti || clicEnAttente || attenteLecture
   // ACAL2078 — le libellé du bouton AU REPOS fait foi pour tout le geste : après le 201 le devis est lié, `libelleDevis` passe à
   // « Resynchroniser » alors que le geste lancé était une génération (le bas dit encore « Génération du devis… »).
   const [libelleAuRepos, setLibelleAuRepos] = useState(libelleDevis)
@@ -160,8 +162,9 @@ export default function BarreProjet({
   const cliquer = () => { if (occupe) return; setClicEnAttente(true); marquerClicDevisHaut(); onDevis() }
   // R41-13 — le MÊME libellé que le bouton du bas pour le même état (`libelleDevisOccupe`, partagé).
   // Le clic du haut précède la publication du bas : la première phase du geste est l'enregistrement.
-  const libelleOccupe = libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
-    { attente: attenteSimulation, resynchro: libelleAuRepos === 'Resynchroniser le devis' })
+  const libelleOccupe = attenteLecture && !gesteParti ? MOTIF_ATTENTE_LECTURE
+    : libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
+      { attente: attenteSimulation, resynchro: libelleAuRepos === 'Resynchroniser le devis' })
   const attenteDiteEnHaut = useAttenteDiteEnHaut()
   // Lot 69 (parcours-suite) — la règle du bouton du pied (BoutonDevis, `bloqueAvant`) : un point que « Prêt à envoyer ? » sert
   // BLOQUANT refuserait le devis (409) ; sans droit de dérogation (`calepinage_approuver`, le droit que le serveur sert en
@@ -230,6 +233,9 @@ export default function BarreProjet({
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut" title={PHRASE_ATTENTE_SIMULATION}>
           {PHRASE_ATTENTE_SIMULATION}
         </p>
+      )}
+      {onDevis && peutDevis && attenteLecture && !gesteParti && (
+        <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-lecture-haut">{MOTIF_ATTENTE_LECTURE}</p>
       )}
       {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
         <p className="cal-barre-attente" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>

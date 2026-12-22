@@ -15,7 +15,11 @@ Lot 69 : sur un devis envoyé, l'aperçu annonce la version suivante (``version_
 """
 from __future__ import annotations
 
+import logging
+
 __all__ = ['apercu_resynchronisation']
+
+logger = logging.getLogger(__name__)
 
 #: D-ACAL-106 — les montants d'une ligne retenus pour qui ne lit pas les devis.
 CHAMPS_MONTANTS = ('prix_unitaire', 'total_ht', 'prix_unitaire_avant', 'prix_unitaire_apres',
@@ -84,5 +88,10 @@ def apercu_resynchronisation(calepinage, *, user=None, devis_id=None, surfaces_c
     # Lot 69 (version2-fin) — l'identifiant du devis lu : après une confirmation restée sans réponse,
     # l'écran relit l'aperçu et, si la version suivante existe, ouvre CE devis (référence + lien).
     reponse['devis_id'] = devis.pk
-    reponse['refus_confirmation'] = _refus_de_la_confirmation(calepinage, user)
+    try:
+        reponse['refus_confirmation'] = _refus_de_la_confirmation(calepinage, user)
+    except Exception:  # noqa: BLE001 — annonce seulement : son échec ne prive pas l'aperçu (le POST garde sa porte)
+        logger.exception('apercu-resync : verdict électrique illisible, refus_confirmation à null (calepinage %s)',
+                         getattr(calepinage, 'pk', None))
+        reponse['refus_confirmation'] = None
     return reponse if lit_les_devis else _caviarder(reponse)

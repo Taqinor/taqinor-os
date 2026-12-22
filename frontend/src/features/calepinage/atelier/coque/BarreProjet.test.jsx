@@ -223,6 +223,70 @@ describe('ACAL2078 — le bouton « Générer le devis » du haut lance la gén�
   })
 })
 
+/* Lot 69 (v2-reserves) — le clic du haut qui attend la lecture de la fiche : il se DIT, il a une borne dure (30 s) et une lecture
+   en échec l'arrête tout de suite ; jamais un « Générer le devis » parti seul bien plus tard. */
+describe('lot 69 — l’attente du clic pendant la lecture de la fiche est dite, bornée et arrêtée par un échec', () => {
+  const monterEnLecture = async (lectureFiche) => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    api.resultat.mockResolvedValue({ data: {} })
+    api.get.mockImplementation(lectureFiche)
+    const vrai = Object.assign(document.createElement('button'), { disabled: true })
+    vrai.setAttribute('data-testid', 'cal-generer-devis')
+    vrai.setAttribute('data-lecture', 'oui')
+    const lance = vi.fn()
+    vrai.addEventListener('click', lance)
+    document.body.appendChild(vrai)
+    vi.useFakeTimers()
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={<CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) } }} />} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    return { vrai, lance }
+  }
+
+  it('le bouton du haut dit « Lecture de la fiche… » (annoncé en statut) tant que le clic attend', async () => {
+    const { vrai } = await monterEnLecture(() => Promise.resolve({ data: {} }))
+    try {
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      act(() => { vi.advanceTimersByTime(200) })
+      expect(screen.getByTestId('cal-generer-devis-haut')).toHaveTextContent('Lecture de la fiche…')
+      expect(screen.getByTestId('cal-devis-attente-lecture-haut')).toHaveAttribute('role', 'status')
+    } finally { vi.useRealTimers(); vrai.remove() }
+  })
+
+  it('au-delà de 30 s le clic en attente est abandonné : la fiche arrivant après ne lance rien', async () => {
+    const { vrai, lance } = await monterEnLecture(() => Promise.resolve({ data: {} }))
+    try {
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      act(() => { vi.advanceTimersByTime(31000) })
+      expect(screen.queryByTestId('cal-devis-attente-lecture-haut')).toBeNull()
+      expect(screen.getByTestId('cal-generer-devis-haut')).toHaveTextContent('Générer le devis')
+      vrai.disabled = false
+      act(() => { vi.advanceTimersByTime(1000) })
+      expect(lance).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers(); vrai.remove() }
+  })
+
+  it('une lecture de la fiche en échec arrête l’attente tout de suite', async () => {
+    const { vrai, lance } = await monterEnLecture(() => Promise.reject(new Error('réseau')))
+    try {
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      act(() => { vi.advanceTimersByTime(500) })
+      expect(screen.queryByTestId('cal-devis-attente-lecture-haut')).toBeNull()
+      vrai.disabled = false
+      act(() => { vi.advanceTimersByTime(1000) })
+      expect(lance).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers(); vrai.remove() }
+  })
+})
+
 describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)', () => {
   it('sans `calepinage_gerer` (Technicien) le bouton n\'est pas proposé ; avec, il l\'est', async () => {
     const { Provider } = await import('react-redux')

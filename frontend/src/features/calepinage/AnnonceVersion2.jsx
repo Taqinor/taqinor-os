@@ -6,7 +6,7 @@ import { ApercuResync, MESSAGE_RIEN_A_CHANGER } from './BoutonDevis'
    d'aperçu de l'atelier : ce qui change, « Créer la version 2 », « Annuler ». Au succès : la phrase servie et le lien de
    la version créée (sans le droit de lire les devis, le serveur ne sert ni référence ni identifiant : rien n'est ajouté). */
 export default function AnnonceVersion2({ version }) {
-  const { etat, confirmer, annuler } = version
+  const { etat, confirmer, annuler, calepinageId } = version
   if (!etat) return null
   if (etat.creee) {
     const creee = etat.creee
@@ -41,7 +41,7 @@ export default function AnnonceVersion2({ version }) {
   return (
     <div className="mt-3" data-testid="cal-devis-version-annonce">
       <ApercuResync apercu={etat.apercu} avis={etat.avis} enCours={etat.enCours === true}
-        onConfirmer={() => confirmer()} onAnnuler={annuler} />
+        calepinageId={calepinageId} peutDeroger={etat.peutDeroger === true} onConfirmer={() => confirmer()} onAnnuler={annuler} />
       {refus}
     </div>
   )
