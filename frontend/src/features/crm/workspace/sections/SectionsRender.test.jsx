@@ -1286,3 +1286,45 @@ describe('Saisie décimale — virgule ou point, jamais une autre valeur', () =>
     expect(screen.getByRole('alert')).toHaveTextContent('la valeur 60.5 est conservée')
   })
 })
+
+// « 6,5 » dans un compte entier ne devient jamais 65 : rien n'est enregistré.
+describe('Saisie entière — « 6,5 » n’est jamais lu comme 65', () => {
+  let brouillon
+  function Fiche() {
+    const [state, dispatch] = useReducer(reducer, undefined, () => initState({ lead: { id: 7 }, mode: 'edit' }))
+    brouillon = state.draft
+    return <SectionPompage state={state} {...base} setField={(key, value) => dispatch({ type: 'SET_FIELD', key, value })} />
+  }
+  // Frappe par frappe : le « 6 » tapé en chemin ne doit pas rester.
+  const taper = (...frappes) => {
+    const champ = document.getElementById('lf-pompe-actuelle-tension')
+    for (const value of frappes) fireEvent.change(champ, { target: { value } })
+    fireEvent.blur(champ)
+    return champ
+  }
+  const envoye = () => toPayload(brouillon).pompe_actuelle_tension_v
+
+  it.each([['6,5'], ['6.5']])('« %s » n’enregistre rien et le dit sous le champ', (tape) => {
+    render(<Fiche />)
+    const champ = taper('6', tape.slice(0, 2), tape)
+    expect(envoye() ?? null).toBeNull()
+    expect(champ).toHaveValue('')
+    expect(screen.getByRole('alert')).toHaveTextContent(`« ${tape} » : nombre entier attendu, rien n’est enregistré.`)
+  })
+
+  it('après un entier valide, « 6,5 » retapé conserve la valeur d’avant', () => {
+    render(<Fiche />)
+    taper('3', '38', '380')
+    const champ = taper('6', '6,', '6,5')
+    expect(envoye()).toBe('380')
+    expect(champ).toHaveValue('380')
+    expect(screen.getByRole('alert')).toHaveTextContent('la valeur 380 est conservée')
+  })
+
+  it('« 380,0 » est l’entier 380', () => {
+    render(<Fiche />)
+    taper('380,0')
+    expect(envoye()).toBe('380')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})

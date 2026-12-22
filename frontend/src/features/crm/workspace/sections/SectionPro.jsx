@@ -6,7 +6,7 @@ import fieldLabels from '../fieldLabels'
 import { COMMERCIAL_CATEGORY_QUESTIONS } from '../../../ventes/solar'
 import SelectEnum from './SelectEnum'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
-import ChampDecimal, { SaisieNombre } from '../ChampDecimal'
+import ChampDecimal from '../ChampDecimal'
 
 /* CIQ418 — « Professionnel » : la fiche d'un lead COMMERCIAL ou INDUSTRIEL.
    Contrat partagé `lead_pro.json` (CIQ1, check_api_shapes) : chaque colonne
@@ -242,7 +242,7 @@ function Nombre({ 'data-field-anchor': id, cle, ctx, placeholder }) {
   const { state, setField, errors } = ctx
   return (
     <Champ id={id} cle={cle} ctx={ctx}>
-      <SaisieNombre
+      <ChampDecimal
         entier={ENTIERS.has(cle)}
         id={id} placeholder={placeholder} invalid={!!errors[cle]}
         value={getField(state, cle)} onValue={(x) => setField(cle, x)}
@@ -347,14 +347,10 @@ function ReponsesCategorie({ ctx }) {
           return (
             <label key={q.key} htmlFor={idQ} className="form-label">
               {q.label}{' '}
-              {ENTIERS.has(q.key) ? (
-                <Input
-                  id={idQ} type="number" step="any" value={v ?? ''}
-                  onChange={(e) => poser(q.key, e.target.value === '' ? null : e.target.value)}
-                />
-              ) : (
-                <ChampDecimal id={idQ} value={v} onValue={(x) => poser(q.key, x === '' ? null : x)} />
-              )}
+              <ChampDecimal
+                entier={ENTIERS.has(q.key)}
+                id={idQ} value={v} onValue={(x) => poser(q.key, x === '' ? null : x)}
+              />
             </label>
           )
         })}

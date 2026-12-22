@@ -16,18 +16,20 @@ function lireDecimal(brut) {
   return normaliserSaisie({ nature: 'nombre' }, texte).valeur ?? null
 }
 
-/* Un champ d'une liste numérique : les comptes entiers gardent le `type="number"` (`step="any"`, jamais un
-   arrondi), les autres grandeurs sont des décimaux. */
-export function SaisieNombre({ entier, value, onValue, ...props }) {
-  return entier ? (
-    <Input {...props} type="number" step="any" value={value ?? ''} onChange={(e) => onValue(e.target.value)} />
-  ) : (
-    <ChampDecimal {...props} value={value} onValue={onValue} />
-  )
+// Un compte entier : « 6,0 » vaut 6 ; « 6,5 » n'est ni arrondi ni recollé en 65.
+function lireEntier(brut) {
+  const lu = lireDecimal(brut)
+  if (lu === null || lu === '') return lu
+  return /^-?\d+(\.0*)?$/.test(lu) ? lu.replace(/\..*$/, '') : null
 }
 
-export default function ChampDecimal({ value, onValue, invalid, onBlur, ...props }) {
+/* `entier` : un compte entier (`type="number"` lit « 6,5 » comme 65 lui aussi).
+   Une saisie refusée rend au champ sa valeur d'avant la frappe : le « 6 » tapé
+   en chemin vers « 6,5 » ne s'enregistre pas. */
+export default function ChampDecimal({ value, onValue, invalid, onBlur, entier = false, ...props }) {
+  const lire = entier ? lireEntier : lireDecimal
   const [brouillon, setBrouillon] = useState(null)
+  const [depart, setDepart] = useState('') // valeur à l'entrée dans la frappe
   const [refus, setRefus] = useState(null) // { texte, pour : valeur gardée }
   const gardee = String(value ?? '')
   // Le refus ne vaut que pour la valeur qu'il accompagne (autre lead, autre
@@ -35,15 +37,18 @@ export default function ChampDecimal({ value, onValue, invalid, onBlur, ...props
   const erreur = refus && refus.pour === gardee ? refus : null
   const saisir = (e) => {
     const tape = e.target.value
-    const lu = lireDecimal(tape)
+    const lu = lire(tape)
+    const avant = brouillon === null ? gardee : depart
+    setDepart(avant)
     setBrouillon(tape)
     // Un signe ou un séparateur seul : la suite de la frappe décidera.
-    setRefus(lu === null && !/^-?[.,]?$/.test(tape.trim())
-      ? { texte: tape, pour: gardee } : null)
+    const refuse = lu === null && !/^-?[.,]?$/.test(tape.trim())
+    setRefus(refuse ? { texte: tape, pour: entier ? avant : gardee } : null)
     if (lu !== null) onValue(lu)
+    else if (refuse && entier && avant !== gardee) onValue(avant)
   }
   const sortir = (e) => {
-    if (brouillon !== null && lireDecimal(brouillon) === null) {
+    if (brouillon !== null && lire(brouillon) === null) {
       setRefus({ texte: brouillon, pour: gardee })
     }
     setBrouillon(null)
@@ -52,14 +57,15 @@ export default function ChampDecimal({ value, onValue, invalid, onBlur, ...props
   return (
     <>
       <Input
-        {...props} type="text" inputMode="decimal" dir="ltr"
+        {...props} type="text" inputMode={entier ? 'numeric' : 'decimal'} dir="ltr"
         invalid={invalid || !!erreur}
         value={brouillon ?? value ?? ''} onChange={saisir} onBlur={sortir}
       />
       {erreur && (
         <span role="alert" className="block text-xs text-destructive">
-          « {erreur.texte} » n’est pas un nombre
-          {gardee === '' ? ' : rien n’est enregistré.' : ` : la valeur ${gardee} est conservée.`}
+          « {erreur.texte} » {entier ? ': nombre entier attendu' : 'n’est pas un nombre'}
+          {entier ? ', ' : ' : '}
+          {gardee === '' ? 'rien n’est enregistré.' : `la valeur ${gardee} est conservée.`}
         </span>
       )}
     </>

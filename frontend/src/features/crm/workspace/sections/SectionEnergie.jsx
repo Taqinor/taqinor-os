@@ -9,7 +9,7 @@ import { NON_COMPTE_PLAQUE, NON_COMPTE_TRANCHE_ONEE } from '../../relances/appel
 import { ChampSite } from './SectionDivers'
 import { enumOptions } from './enumOptions'
 import SelectEnum from './SelectEnum'
-import ChampDecimal, { SaisieNombre } from '../ChampDecimal'
+import ChampDecimal from '../ChampDecimal'
 
 // CAD157 — une valeur de grandeur réellement saisie (0 compris : c'est une
 // réponse, pas un silence ; `''`/null = rien de saisi).
@@ -423,10 +423,10 @@ export function SectionEquipements({ state, setField, errors = {} }) {
             htmlFor="lf-equip-ve-km"
             error={errors.equip_ve_km_semaine}
           >
-            <Input
-              id="lf-equip-ve-km" type="number" step="any" placeholder="ex: 150" invalid={!!errors.equip_ve_km_semaine}
+            <ChampDecimal
+              entier id="lf-equip-ve-km" placeholder="ex: 150" invalid={!!errors.equip_ve_km_semaine}
               value={v('equip_ve_km_semaine')}
-              onChange={(e) => setField('equip_ve_km_semaine', e.target.value)}
+              onValue={(x) => setField('equip_ve_km_semaine', x)}
             />
           </FormField>
         )}
@@ -487,11 +487,11 @@ export function SectionEquipements({ state, setField, errors = {} }) {
             label="Combien de pièces/unités climatisées ?" htmlFor="lf-equip-clim-pieces"
             error={errors.equip_clim_pieces}
           >
-            <Input
-              id="lf-equip-clim-pieces" type="number" step="any" min="0" placeholder="ex: 2"
+            <ChampDecimal
+              entier id="lf-equip-clim-pieces" placeholder="ex: 2"
               invalid={!!errors.equip_clim_pieces}
               value={v('equip_clim_pieces')}
-              onChange={(e) => setField('equip_clim_pieces', e.target.value)}
+              onValue={(x) => setField('equip_clim_pieces', x)}
             />
           </FormField>
         )}
@@ -751,7 +751,7 @@ function PompNombre({ 'data-field-anchor': id, cle, ctx, label, placeholder }) {
   const { state, setField, errors } = ctx
   return (
     <ChampPompage data-field-anchor={id} cle={cle} ctx={ctx} label={label}>
-      <SaisieNombre
+      <ChampDecimal
         entier={cle === 'pompe_actuelle_tension_v'}
         id={id} placeholder={placeholder} invalid={!!errors[cle]}
         value={getField(state, cle)} onValue={(x) => setField(cle, x)}

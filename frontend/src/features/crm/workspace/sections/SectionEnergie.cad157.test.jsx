@@ -66,6 +66,9 @@ describe('CAD157 — la fiche dit ce qui n’est pas compté', () => {
     expect(select.options[0]).toHaveTextContent('— (pas encore demandé)')
     unmount()
     render(<SectionEquipements state={etat({ equip_clim: true })} setField={vi.fn()} errors={{}} />)
-    expect(document.getElementById('lf-equip-clim-pieces')).toHaveAttribute('step', 'any')
+    const pieces = document.getElementById('lf-equip-clim-pieces')
+    // Saisie en texte : aucun pas ni arrondi du navigateur.
+    expect(pieces).toHaveAttribute('type', 'text')
+    expect(pieces).toHaveAttribute('inputmode', 'numeric')
   })
 })
