@@ -378,7 +378,7 @@ function AtelierToiture({
   } = useAtelierVues({ builderApi, calepinageId, devisId })
 
   // ── Boot : charge lead + config carte, puis initialise le builder ──────────
-  useAtelierBoot({
+  const { brouillonEnLecture } = useAtelierBoot({
     builderApi,
     calepinageId,
     cibleId,
@@ -1674,8 +1674,8 @@ function AtelierToiture({
           // D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » range d'abord la pose (le serveur lit l'enregistré).
           enregistrerAvant: enregistrerCalepinage, aDesRetouches: () => sceneHydratee && sceneEstModifiee(),
           onToitDansOutil: setToitDansOutil, // lot 64
-          // Lot 73 (A) — la garde des étapes sans toit attend ces sources de toit ; un chargement raté ne refuse jamais.
-          brouillonPropose: brouillonPropose != null, brouillonRepris: repriseBrouillon, chargementEchoue: Boolean(loadError),
+          // Lot 73 (A), lot 69 — la garde sans toit attend ces sources de toit (et la lecture du brouillon) ; un chargement raté ne refuse jamais.
+          brouillonPropose: brouillonPropose != null, brouillonRepris: repriseBrouillon, chargementEchoue: Boolean(loadError), brouillonEnLecture,
         }}
         alertes={(
           <>

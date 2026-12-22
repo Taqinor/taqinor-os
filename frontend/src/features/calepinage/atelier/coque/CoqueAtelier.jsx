@@ -348,8 +348,11 @@ export default function CoqueAtelier({
   // dont le serveur sert un dessin (pans, relevé, modèle, champ au sol) n'est donc jamais retenu ni renvoyé au Toit.
   const geometrieServie = ecranProps.contexte?.geometrie
   // Lot 73 (A) — un brouillon PROPOSÉ (pas encore repris) donnera peut-être un toit au rechargement : garde inerte.
+  // Lot 69 (onduleur-sol, relecture) — de même tant que la lecture du brouillon SERVEUR est en cours (`useAtelierBoot`) :
+  // il arrive après le premier rendu, la garde l'attend au lieu de refuser puis de perdre l'étape demandée.
   const gardeArmable = !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
     && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout) && ecranProps.brouillonPropose !== true
+    && ecranProps.brouillonEnLecture !== true
   // Tant que l'outil n'a pas hydraté (`hydratee === false`) rien n'a pu y être tracé : le refus tombe sans attendre l'outil
   // (5 à 7 s d'écran interdit « Chargement… » sinon) SEULEMENT si aucune source de toit n'attend l'hydratation (lot 73 A) :
   // ni contour servi (`geometrie.outline`, celui du client ou du format v1, que l'outil hydrate en pan), ni brouillon
@@ -364,12 +367,26 @@ export default function CoqueAtelier({
   const rangDeLEtape = ETAPES.findIndex((e) => e.cle === cleEtape)
   const horsToit = sansToit && rangDeLEtape > 0
   if (horsToit && !refusSansToit) setRefusSansToit(true) // arrivée par l'adresse : le refus se dit aussi
+  // Lot 69 (onduleur-sol, relecture) — l'onglet DEMANDÉ que le refus remplace par le Toit est retenu (jamais écrasé) : quand
+  // le refus tombe parce qu'un toit apparaît (brouillon proposé, toit tracé), l'adresse y revient — si elle est restée au Toit.
+  const ongletRemplace = useRef(null)
   useEffect(() => {
     if (!horsToit) return
+    const toit = premierOngletEtape('toit', false)
+    ongletRemplace.current ??= { demande: parametres.get(PARAM_ONGLET), toit }
     const suivants = new URLSearchParams(parametres)
-    suivants.set(PARAM_ONGLET, premierOngletEtape('toit', false))
+    suivants.set(PARAM_ONGLET, toit)
     setParametres(suivants, { replace: true, state: { etapeChoisie: true } })
   }, [horsToit, parametres, setParametres])
+  useEffect(() => {
+    const retenu = ongletRemplace.current
+    if (sansToit || !retenu) return
+    ongletRemplace.current = null
+    if (!retenu.demande || parametres.get(PARAM_ONGLET) !== retenu.toit) return
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, retenu.demande)
+    setParametres(suivants, { replace: true, state: { etapeChoisie: true } })
+  }, [sansToit, parametres, setParametres])
 
   const choisirEtape = (cle) => {
     const premier = premierOngletEtape(cle, expert)
