@@ -204,7 +204,7 @@ export default function ContextRail({
     <aside className="lw-zone lw-rail-context" data-testid="lw-context-rail">
       {dansRouteur && <RetirerOngletDuLien />}
       {/* ALEA71 — la conception RANGÉE du lead (moteur unique), lue, jamais calculée. */}
-      <CarteConception key={leadId} leadId={leadId} creeLe={state.server?.date_creation ?? null} />
+      <CarteConception key={leadId} leadId={leadId} creeLe={state.server?.date_creation ?? null} calepinage={state.server?.conception?.calepinage ?? null} />
       <Tabs value={tab} onValueChange={changeTab}>
         <TabsList className="lw-context-tabs">
           <TabsTrigger value="historique">Historique</TabsTrigger>
