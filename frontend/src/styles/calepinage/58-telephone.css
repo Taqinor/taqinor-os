@@ -271,6 +271,22 @@
 .cal-tel-saisie-compacte input { font-size: 1rem; }
 .cal-tel-unite { font-size: 0.875rem; color: var(--cal-texte-2); }
 /* T4-X8-004 — « Notes de terrain » : même boîte que les saisies, sur plusieurs lignes. */
+/* Lot 69 — la carte des obstacles : un bloc par obstacle, listes et champs à 44 px au moins. */
+.cal-tel-obstacles { display: flex; flex-direction: column; gap: 8px; }
+.cal-tel-obstacles h3 { margin: 0; }
+.cal-tel-obstacle { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 8px 12px 12px;
+  border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-tuile); }
+.cal-tel-saisie select {
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  min-height: 44px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 600 1rem var(--cal-police-texte);
+  color: var(--cal-texte-1);
+}
 .cal-tel-notes {
   width: 100%; box-sizing: border-box; min-height: 88px; padding: 10px 14px; resize: vertical;
   background: var(--cal-surface); border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-tuile);

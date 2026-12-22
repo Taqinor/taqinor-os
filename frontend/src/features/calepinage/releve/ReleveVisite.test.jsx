@@ -1507,3 +1507,69 @@ describe('ACAL1319 / D-ACAL-68 — « Terminer le relevé » enregistre puis rev
     await waitFor(() => expect(allerA).toHaveBeenCalledWith('/calepinage/1'))
   })
 })
+
+describe('Lot 69 — les obstacles du toit', () => {
+  const pret = async () => {
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+  }
+  const ajouter = () => fireEvent.click(screen.getByTestId('releve-obstacle-ajouter'))
+
+  it('saisis avec la virgule, ils partent dans le corps ; une cote non relevée vaut null', async () => {
+    await pret()
+    ajouter()
+    taper('releve-obstacle-0-type', 'cheminee')
+    taper('releve-obstacle-0-largeur_m', '0,6')
+    taper('releve-obstacle-0-longueur_m', '0,6')
+    taper('releve-obstacle-0-distance_gauche_m', '2,1')
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(api.corrigerReleve).toHaveBeenCalledTimes(1))
+    expect(api.corrigerReleve.mock.calls[0][2].obstacles).toEqual([{
+      type: 'cheminee', largeur_m: 0.6, longueur_m: 0.6, hauteur_m: null, distance_gauche_m: 2.1,
+      distance_bas_m: null, note: '',
+    }])
+  })
+
+  it('un type, une cote manquante ou illisible : refus sous le champ, rien ne part', async () => {
+    await pret()
+    ajouter()
+    taper('releve-obstacle-0-longueur_m', '0,6')
+    taper('releve-obstacle-0-hauteur_m', 'un mètre')
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    for (const champ of ['type', 'largeur_m', 'hauteur_m']) {
+      expect(await screen.findByTestId(`releve-obstacle-0-${champ}-erreur`)).toBeInTheDocument()
+    }
+    expect(screen.queryByTestId('releve-obstacle-0-longueur_m-erreur')).toBeNull()
+    expect(api.corrigerReleve).not.toHaveBeenCalled()
+  })
+
+  it('relus du serveur, puis retirés : la liste vide part ; sans obstacle touché ni servi, la clé est absente', async () => {
+    api.releve.mockResolvedValue({ data: { releve_courant_id: 9, releves: [{
+      ...RELEVE_COURANT,
+      obstacles: [{ type: 'antenne', largeur_m: 0.3, longueur_m: 0.3, hauteur_m: null,
+        distance_gauche_m: null, distance_bas_m: null, note: 'sur mât' }],
+    }] } })
+    await pret()
+    expect((await screen.findByTestId('releve-obstacle-0-largeur_m')).value).toBe('0,3')
+    fireEvent.click(screen.getByTestId('releve-obstacle-0-retirer'))
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(api.corrigerReleve).toHaveBeenCalledTimes(1))
+    expect(api.corrigerReleve.mock.calls[0][2].obstacles).toEqual([])
+    cleanup()
+    api.releve.mockResolvedValue({ data: { releves: [RELEVE_COURANT], releve_courant_id: 9 } })
+    await pret()
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(api.corrigerReleve).toHaveBeenCalledTimes(2))
+    expect(api.corrigerReleve.mock.calls[1][2]).not.toHaveProperty('obstacles')
+  })
+
+  it('tapé puis écran fermé : l’obstacle est encore là à la réouverture', async () => {
+    await pret()
+    ajouter()
+    taper('releve-obstacle-0-largeur_m', '1,2')
+    cleanup()
+    await pret()
+    expect(screen.getByTestId('releve-obstacle-0-largeur_m').value).toBe('1,2')
+  })
+})
