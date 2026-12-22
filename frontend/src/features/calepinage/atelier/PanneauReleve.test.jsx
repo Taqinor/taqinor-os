@@ -358,6 +358,14 @@ describe('ACAL205 — le relevé courant est relu, corrigé, ou doublé', () => 
     expect(enregistrerReleve).not.toHaveBeenCalled()
   })
 
+  it('P89-3 — droit de relever sans droit de modifier : le relevé se saisit, supprimer reste fermé', async () => {
+    render(<MemoryRouter><PanneauReleve calepinageId={1} lectureSeule saisieReleveOuverte /></MemoryRouter>)
+    await screen.findByDisplayValue(lectureContrat().data.releves[0].releve_le)
+    expect(screen.getByTestId('cal-releve-envoyer')).toBeEnabled()
+    expect(screen.getByTestId('cal-releve-nouveau')).toBeEnabled()
+    expect(screen.getByTestId('cal-releve-supprimer')).toBeDisabled()
+  })
+
   it('sans relevé courant, le bouton crée (POST) et il n’y a ni Nouveau ni Supprimer', async () => {
     releve.mockResolvedValue({ data: { releves: [], releve_courant_id: null } })
     rendre()

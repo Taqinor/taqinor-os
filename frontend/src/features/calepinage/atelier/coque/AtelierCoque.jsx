@@ -45,7 +45,8 @@ export default function AtelierCoque({
         outils: <BuilderOutils {...proprietesBuilder} />,
         toit: <BuilderToit {...proprietesBuilder} />,
         // La recommandation du constructeur (`rp9-results`, cible, besoin) accompagne la pose (étape Panneaux).
-        pose: <><BuilderPose {...proprietesBuilder} sansReseau={estAtelierPompage(contexte)} /><InspecteurBuilder estCalepinage sansReseau={estAtelierPompage(contexte)} /></>,
+        // P89-3 — en lecture seule, les gestes de pose sont inertes ; les résultats du constructeur restent lisibles.
+        pose: <><div className="contents" data-zone="gestes-pose" inert={lectureSeule || undefined}><BuilderPose {...proprietesBuilder} sansReseau={estAtelierPompage(contexte)} /></div><InspecteurBuilder estCalepinage sansReseau={estAtelierPompage(contexte)} /></>,
       }}
       alertes={alertes}
       avance={avance}

@@ -937,6 +937,36 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     expect(await screen.findByTestId('releve-cotes-aucun-rectangle')).toHaveTextContent('(vues de dessus)')
   })
 
+  /* P89-2 — le toit de l'atelier (12,4 × 8,6) était dessiné sous les cotes du relevé (12,6 × 8,1). */
+  it('P89-2 — le dessin est à l’échelle des cotes relevées ; un toit dessiné debout porte sa longueur sur son grand côté', async () => {
+    const boite = () => {
+      const pts = screen.getByTestId('client-plan').querySelector('.cal-client-pan').getAttribute('points').split(' ').map((p) => p.split(',').map(Number))
+      const cote = (i) => Math.max(...pts.map((p) => p[i])) - Math.min(...pts.map((p) => p[i]))
+      return [cote(0), cote(1)]
+    }
+    api.releve.mockResolvedValue({ data: { releves: [{ ...RELEVE_COURANT, chaines: [
+      { nom: 'Longueur', total_mesure: null, tolerance_m: null, cotes: [{ nom: 'Longueur', valeur: 12.6 }] },
+      { nom: 'Largeur', total_mesure: null, tolerance_m: null, cotes: [{ nom: 'Largeur', valeur: 8.1 }] },
+    ] }], releve_courant_id: 9 } })
+    avecToit(rectangle())
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-cote-longueur')).toHaveTextContent('12,6'))
+    await screen.findByTestId('client-plan')
+    expect(screen.getByTestId('releve-cote-largeur')).toHaveTextContent('8,1')
+    expect(boite()[0]).toBeCloseTo(12.6, 2)
+    expect(boite()[1]).toBeCloseTo(8.1, 2)
+    // Une seule des deux cotes connue : le plan de l'atelier reste, sans une cote qui n'est pas la sienne.
+    taper('releve-largeur', '')
+    expect(boite()[0]).toBeCloseTo(12.4, 1)
+    expect(screen.queryByTestId('releve-cote-longueur')).toBeNull()
+    cleanup()
+    api.releve.mockResolvedValue({ data: { releves: [RELEVE_COURANT], releve_courant_id: 9 } })
+    avecToit(pan(0, 0, 8.6, 12.4))
+    rendre()
+    expect(await screen.findByTestId('releve-cote-longueur')).toHaveClass('cal-tel-cote-largeur') // à droite, contre le côté vertical
+    expect(screen.getByTestId('releve-cote-largeur')).toHaveClass('cal-tel-cote-longueur')
+  })
+
   it('une mesure déjà relevée prime sur le toit dessiné', async () => {
     api.releve.mockResolvedValue({ data: { releves: [{ ...RELEVE_COURANT, chaines: [
       { nom: 'Longueur', total_mesure: null, tolerance_m: null, cotes: [{ nom: 'Longueur', valeur: 13.1 }] },

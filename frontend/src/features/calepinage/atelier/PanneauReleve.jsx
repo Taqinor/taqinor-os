@@ -525,7 +525,9 @@ function AppliquerAzimutAuPan({
 
 export default function PanneauReleve({
   calepinageId: idPropose, lectureSeule = false, documentVivant = null,
+  saisieReleveOuverte = false, // P89-3 — droit de RELEVER sans celui de modifier : le relevé se saisit, la conception non
 }) {
+  const saisieFermee = lectureSeule && !saisieReleveOuverte
   const { id: idUrl } = useParams()
   const calepinageId = idPropose ?? idUrl
   const { confirmDelete } = useConfirmDialog()
@@ -750,7 +752,7 @@ export default function PanneauReleve({
         </fieldset>
       )}
 
-      {lectureSeule && ( /* ACON10 — aucun bouton d'écriture actif, la raison dite */
+      {saisieFermee && ( /* ACON10 — aucun bouton d'écriture actif, la raison dite */
         <p className="mt-4 text-xs text-muted-foreground" data-testid="cal-releve-lecture-seule">
           {RAISON_LECTURE_SEULE}
         </p>
@@ -759,7 +761,7 @@ export default function PanneauReleve({
         <button
           type="button"
           onClick={() => enregistrer(releveAfficheId ? 'corriger' : 'creer')}
-          disabled={enCours || lectureSeule}
+          disabled={enCours || saisieFermee}
           data-testid="cal-releve-envoyer"
           className="block rounded bg-brass-500/20 px-4 py-2 text-sm font-semibold text-primary-text"
         >
@@ -772,7 +774,7 @@ export default function PanneauReleve({
             <button
               type="button"
               onClick={() => enregistrer('creer')}
-              disabled={enCours || lectureSeule}
+              disabled={enCours || saisieFermee}
               data-testid="cal-releve-nouveau"
               className="block rounded border border-border px-4 py-2 text-sm text-muted-foreground"
             >

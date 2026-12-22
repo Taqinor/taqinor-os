@@ -38,6 +38,7 @@ import crmApi from '../../api/crmApi'
 // commentaire de `bootCalepinage` plus bas.
 import calepinageApi from '../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from '../../features/calepinage/cleIdempotence'
+import { RAISON_SANS_DROIT_MODIFIER } from '../../features/calepinage/conflitEcriture'
 // Lot 2 critique #27 — lecture du calepinage d'un devis (fiche devis) quand la
 // porte de résolution est refusée (403, droit de VOIR seulement).
 import ventesApi from '../../api/ventesApi'
@@ -81,6 +82,7 @@ import { etatSimulation } from '../../features/calepinage/production/chiffresSer
 import { partDeLaConsommation } from '../../features/calepinage/client/vueClient.helpers' // lot 69 — une règle d'ordre de la part
 import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
+import BandeauReleveToit from '../../features/calepinage/atelier/BandeauReleveToit' // P89-1
 import { useDirtyGuard, confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
@@ -113,6 +115,8 @@ import { useAtelierVues } from '../../features/calepinage/atelier/useAtelierVues
 import { useAtelierBoot, pousserAffectationAtelier, MESSAGE_ACCES_REFUSE } from '../../features/calepinage/atelier/useAtelierBoot.js'
 import '../../styles/roofbuilder.css'
 const MESSAGE_INTROUVABLE = 'Calepinage introuvable.' // = le texte posé par useAtelierBoot sur un 404
+// P89-4 — le serveur ne dit pas si le dossier existe : l'écran nomme les DEUX causes, sans rien révéler.
+const PHRASE_INTROUVABLE = 'Ce calepinage n’existe pas, ou vous n’y avez pas accès (les techniciens voient les calepinages de leurs visites).'
 // T4-U4-027 — l'écriture du document : l'écran dit lui-même chaque refus (bannière 409, message sous la barre) — pas de toast.
 const HASH_SCENE_VIDE = 'scene-vide' // Lot 11 — la référence « modifié ? » d'un toit neuf (aucun layout au premier geste)
 /* ACAL1661 — tourner ou incliner la carte / la 3D n'est pas une modification. Seuls les gestes qui NE PEUVENT QUE régler la vue :
@@ -526,8 +530,10 @@ function AtelierToiture({
   // l'atelier reste alors ouvert, le refus marqué propose « Passer outre ».
   const gelFranchiParDirecteur = estCalepinage
     && contexte?.calepinage?.devis_lie?.conception_franchissable === true
+  // P89-3 — le DROIT d'enregistrer, servi par le serveur : sans lui l'atelier s'ouvre en lecture seule (jamais dessiner puis 403).
+  const sansDroitModifier = estCalepinage && contexte?.permissions?.peut_modifier === false
   const lectureSeuleContexte = (contexte != null && !contexte.modifiable && !gelFranchiParDirecteur)
-    || lectureSeuleImposee
+    || lectureSeuleImposee || sansDroitModifier
 
   // CALX68 — le planificateur d'écriture du brouillon : démarre une fois le
   // constructeur prêt (`builderReady`) et une empreinte de base connue
@@ -1274,6 +1280,7 @@ function AtelierToiture({
   const lectureSeule = estCalepinage && lectureSeuleContexte
   const raisonLectureSeule = (contexte?.raison_lecture_seule ?? '').trim()
     || (lectureSeuleImposee ? RAISON_LECTURE_SEULE_DROIT : '')
+    || (sansDroitModifier ? RAISON_SANS_DROIT_MODIFIER : '')
   const avertissements = avertissementsDuContexte(contexte, { toitDansOutil }) // lot 64 — sans la phrase « aucune géométrie » dès qu'un toit existe
   // ACAL192 (D-ACAL-13) — le GPS du lead a été corrigé APRÈS le tracé et l'épingle a été
   // posée à la main (ou sa provenance est inconnue) : le serveur dit « a_decider », la
@@ -1432,7 +1439,8 @@ function AtelierToiture({
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-        <p className="mt-6 text-sm text-destructive" role="alert" data-testid={loadError === MESSAGE_ACCES_REFUSE ? 'cal-acces-refuse' : 'cal-introuvable'}>{loadError}</p>
+        <p className="mt-6 text-sm text-destructive" role="alert" data-testid={loadError === MESSAGE_ACCES_REFUSE ? 'cal-acces-refuse' : 'cal-introuvable'}>{loadError === MESSAGE_ACCES_REFUSE ? loadError : PHRASE_INTROUVABLE}</p>
+        <Link to="/calepinage" className="mt-4 inline-flex min-h-[44px] items-center text-sm text-primary underline">Retour aux calepinages</Link>
       </div>
     )
   }
@@ -1552,7 +1560,7 @@ function AtelierToiture({
             )}
             {/* ACAL93 — le serveur dit que la révision est possible : le
                 bandeau l'OFFRE (jamais masquée par rôle, jamais refusée). */}
-            {contexte?.revision_possible && devisARevise && (
+            {contexte?.revision_possible && devisARevise && !sansDroitModifier && (
               <button
                 type="button"
                 onClick={() => reviser(devisARevise.id, devisARevise.reference)}
@@ -1690,6 +1698,7 @@ function AtelierToiture({
         ecranProps={{
           builderApi: builderApiActuel, onRecharger: rechargerAtelier,
           lectureSeule: lectureSeule || !!varianteId, documentVivant, contexte,
+          outilsFermes: lectureSeule, // P89-3 — les outils de dessin (une variante, elle, se dessine)
           // L'atelier charge (ou relance) encore son design-context : les étapes attendent, sans lecture à elles.
           contexteEnCours: contexte == null && !loadError,
           // D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » range d'abord la pose (le serveur lit l'enregistré).
@@ -1708,6 +1717,7 @@ function AtelierToiture({
             {noteAuto}
             <BandeauConceptionRapide calepinageId={calepinageId} rechargerLe={enregistreLe} pret={builderReady && sceneHydratee}
               onVerifier={lectureSeule || varianteId ? null : enregistrerCalepinage} />
+            {!varianteId && <BandeauReleveToit calepinageId={calepinageId} rechargerLe={`${enregistreLe}|${empreinteDocument}`} />}
             {!lectureSeule && (
               <AlertesEnregistrement bloquageSync={bloquageSync} motifDerogation={motifDerogation}
                 setMotifDerogation={setMotifDerogation} motifDerogationErreur={motifDerogationErreur}

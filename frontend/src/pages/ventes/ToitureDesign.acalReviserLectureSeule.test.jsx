@@ -100,4 +100,44 @@ describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
     await screen.findByTestId('pv20-lecture-seule')
     expect(screen.queryByTestId('acal-reviser-lecture-seule')).toBeNull()
   })
+
+  // P89-3 — le Technicien dessinait, puis « Enregistrer » répondait 403. Le droit est SERVI (`permissions.peut_modifier`).
+  it.each([true, false])('P89-3 — droit de modifier servi : %s → atelier ouvert ou en lecture seule', async (peut) => {
+    expect(CTX.modifiable).toBe(true)
+    expect(CTX.permissions.peut_modifier).toBe(true)
+    calepinageApi.calepinages.designContext.mockResolvedValue({
+      data: { ...CTX, permissions: { peut_modifier: peut, peut_relever: true } } })
+    rendreCalepinage(CTX.calepinage.id)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    await screen.findByTestId('cal-barre-projet')
+    const inerte = (id) => document.getElementById(id).closest('[inert]') != null
+    const enregistrer = () => screen.queryByRole('button', { name: /Enregistrer le calepinage/ })
+    if (peut) {
+      expect(screen.queryByTestId('pv20-lecture-seule')).toBeNull()
+      expect(enregistrer()).not.toBeNull()
+      expect(['rp9-clear', 'rp9-obstacle', 'rp9-layout-toggle'].map(inerte)).toEqual([false, false, false])
+      return
+    }
+    expect(await screen.findByTestId('pv20-lecture-seule')).toHaveTextContent(
+      'Vous consultez ce calepinage : seul un compte qui gère les calepinages (commercial ou direction) peut le modifier.')
+    expect(enregistrer()).toBeNull()
+    // Dessiner et poser : inertes. Mesurer et regarder le soleil : ouverts.
+    expect(['rp9-clear', 'rp9-obstacle', 'rp9-layout-toggle'].map(inerte)).toEqual([true, true, true])
+    expect(['rp9-mesure-distance', 'rp9-sun-hour'].map(inerte)).toEqual([false, false])
+  })
+
+  // P89-1 — le bandeau est BRANCHÉ dans l'atelier : le relevé 12,6 × 8,1 d'un toit dessiné 12 × 8 s'y dit.
+  it('P89-1 — un relevé qui diffère du toit dessiné se dit dans l’atelier', async () => {
+    const cote = (nom, valeur) => ({ nom, total_mesure: null, tolerance_m: null, cotes: [{ nom, valeur }] })
+    const [lng, lat] = [1 / (111320 * Math.cos((33.5 * Math.PI) / 180)), 1 / 111320]
+    Object.assign(calepinageApi.calepinages, {
+      releve: vi.fn().mockResolvedValue({ data: { releve_courant_id: 9,
+        releves: [{ id: 9, releve_le: '2026-12-18', chaines: [cote('Longueur', 12.6), cote('Largeur', 8.1)] }] } }),
+      layout: vi.fn().mockResolvedValue({ data: { roof_layout: { zones: [{ id: 'z1',
+        vertices: [[0, 0], [12, 0], [12, 8], [0, 8]].map(([x, y]) => [-7.6 + x * lng, 33.5 + y * lat]) }] } } }),
+    })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: CTX })
+    rendreCalepinage(CTX.calepinage.id)
+    expect(await screen.findByTestId('cal-releve-differe')).toHaveTextContent('le toit dessiné fait 12,0 × 8,0 m')
+  })
 })

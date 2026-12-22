@@ -690,6 +690,10 @@ describe('Étape Toit — sur la carte', () => {
     } finally { style.remove() }
   })
 
+  it('P89-3 — outils fermés : dessiner est inactif avec sa raison ; sélectionner, mesurer et changer de vue restent ouverts', () => {
+    rendre({ outilsFermes: true }, (h) => { h.querySelector('#rp9-layout-undo').disabled = false })
+    expect(within(surCarte).getAllByRole('button').filter((b) => b.disabled && /^Lecture seule/.test(b.title)).map((b) => b.getAttribute('aria-label'))).toEqual(['Ajouter un pan', 'Ajouter un obstacle', 'Annuler', 'Rétablir'])
+  })
   it('chaque outil clique le VRAI contrôle du constructeur', async () => {
     rendre()
     const barre = within(surCarte).getByRole('toolbar')

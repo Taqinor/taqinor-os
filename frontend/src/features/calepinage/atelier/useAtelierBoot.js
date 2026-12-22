@@ -500,7 +500,7 @@ export function useAtelierBoot(ctx) {
       // (translation versionnée), puis le contexte est relu AVANT de booter le
       // constructeur — la carte s'ouvre sur la géométrie corrigée. Aucune translation
       // décidée ici ; un refus (verrou…) est DIT et l'atelier boote sur l'existant.
-      if (ctx?.geometrie?.derive?.etat === 'automatique' && ctx?.modifiable) {
+      if (ctx?.geometrie?.derive?.etat === 'automatique' && ctx?.modifiable && ctx?.permissions?.peut_modifier !== false) {
         try {
           await calepinageApi.calepinages.recentrerSurLead(calepinageId)
           const relu = await lireContexte()
@@ -625,7 +625,7 @@ export function useAtelierBoot(ctx) {
         const adresse = adresseSansDoublon(ctx?.calepinage?.client_adresse, ctx?.calepinage?.client_ville)
         if (addrEl && adresse) addrEl.value = adresse
         const titre = (ctx?.calepinage?.titre ?? '').trim()
-        setStatus(phraseCalepinageCharge(titre, calepinageId, ctx?.modifiable))
+        setStatus(phraseCalepinageCharge(titre, calepinageId, ctx?.modifiable && ctx?.permissions?.peut_modifier !== false))
       }
 
       // CALX68 — brouillon local : détecté AVANT de booter le constructeur,

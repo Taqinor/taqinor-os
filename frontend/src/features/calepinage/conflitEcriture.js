@@ -14,6 +14,9 @@ export const MOTIF_VERROU_PAR_DEFAUT = 'Conception en lecture seule : elle ne pe
 /** Phrase de la lecture seule passée par l'atelier (prop `lectureSeule`). */
 export const RAISON_LECTURE_SEULE = 'Lecture seule : la conception ne peut pas être modifiée.'
 
+/** P89-3 — le compte n'a pas le droit d'enregistrer (`permissions.peut_modifier` du design-context). */
+export const RAISON_SANS_DROIT_MODIFIER = 'Vous consultez ce calepinage : seul un compte qui gère les calepinages (commercial ou direction) peut le modifier.'
+
 /**
  * `null` quand l'erreur n'est pas un conflit d'écriture ; sinon
  * `{documentModifie: true}` ou `{documentModifie: false, motif}`.
