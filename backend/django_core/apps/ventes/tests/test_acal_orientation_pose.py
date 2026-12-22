@@ -422,14 +422,15 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
     def test_champ_au_sol_brouillon_sans_etude_rangee_la_range_avant_la_bascule(self):
         """ACAL2159 (D1) — brouillon champ au sol envoyé sans étude rangée (fiche complétée après
         l'enregistrement des lignes) : l'envoi la range AVANT la bascule, marque comprise, et l'autre
-        option est figée sur les mêmes surfaces que l'aperçu du brouillon."""
+        option est figée sur les mêmes surfaces que l'aperçu du brouillon. Par ``geler_document_engage`` :
+        l'étude est lue à l'instant où le statut est écrit (rouge si l'appel manque ou suit la bascule)."""
         from apps.ventes import conceptions_options as co
-        from apps.ventes.domain import envoi
 
         devis = self._au_sol_deux_options()
         self.assertIsNone(devis.electrical_design)
-        envoi.ranger_etude_avant_envoi(devis)
-        self.assertEqual(devis.electrical_design['source_entree']['groupes'], 'surfaces')
+        vu = self._geler_jusqu_a_la_bascule(devis)
+        self.assertEqual(vu['design']['source_entree']['groupes'], 'surfaces')
+        self.assertTrue(vu['empreinte'])
         devis.statut, devis.date_envoi = 'envoye', '2026-12-22'
         sans = co.figer_conceptions_des_options(devis)['sans_batterie']['design']
         self.assertIn('pan « Parking + Verger » (azimut 180°, inclinaison 20°)', ' '.join(sans['note']))
