@@ -431,7 +431,7 @@ function DevisFicheNonLue({ actionEtape = false, fleche = actionEtape }) {
   const idMotif = useId()
   return (
     <div className="space-y-2">
-      <button type="button" disabled data-testid="cal-generer-devis" aria-describedby={idMotif}
+      <button type="button" disabled data-testid="cal-generer-devis" data-lecture="oui" aria-describedby={idMotif}
         className={actionEtape ? 'cal-bouton-or cal-bouton-or-grand' : CLASSE_BOUTON_DEVIS}>
         Générer le devis{fleche ? <Icone nom="suivant" taille={18} epaisseur={2.2} /> : null}
       </button>
