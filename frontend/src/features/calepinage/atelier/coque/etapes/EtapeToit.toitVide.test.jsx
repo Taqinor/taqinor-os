@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, renderHook, screen, cleanup, within, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import * as H from './EtapeToit.helpers'
+import calepinageApi from '../../../../../api/calepinageApi'
 
 const layout = vi.fn()
 vi.mock('../../../../../api/calepinageApi', () => ({
@@ -15,11 +16,13 @@ vi.mock('../../../../../api/calepinageApi', () => ({
       cibleFactures: vi.fn(async () => ({ data: { cible_factures: { panneaux: 11, kwc: 6.93, module_wc: 630 } } })),
       enregistrerSectionLayout: vi.fn(),
       releveVisite: vi.fn(async () => ({ data: null })),
+      modulesDisponibles: vi.fn(), entreeElectrique: vi.fn(), resultat: vi.fn(), explications: vi.fn(), couverture: vi.fn(),
     },
     parametres: { suggestionPenteDisponible: vi.fn(async () => ({ data: { disponible: false } })) },
   },
 }))
 const { default: EtapeToit } = await import('./EtapeToit')
+const { default: EtapePanneaux } = await import('./EtapePanneaux')
 const { ContexteCoque } = await import('../contexteCoque')
 const { oublierLecturesServies } = await import('./panneaux/lectures')
 
@@ -181,5 +184,45 @@ describe('Lot 69 (toit neuf) — un tracé refusé (plus de 10 hectares, carte n
     expect(screen.queryByTestId('cal-sur-carte-resume')).toBeNull() // la puce n'imprime pas le long refus de surface
     expect(screen.queryByText('À confirmer')).toBeNull()
     expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
+  })
+})
+
+describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
+  const SOL = { kind: 'sol', id: 'sol-1', engine: { modules: 408 }, moduleWc: 715 }
+  function rendrePanneaux(layout) {
+    const surCarte = document.createElement('div')
+    document.body.appendChild(surCarte)
+    return render(
+      <MemoryRouter>
+        <ContexteCoque.Provider value={{ noeuds: { surCarte }, prendrePied: () => () => {} }}>
+          <EtapePanneaux calepinageId={7} builderApi={{ serializeLayout: () => layout }} />
+          <SondeUrl />
+        </ContexteCoque.Provider>
+      </MemoryRouter>,
+    )
+  }
+  beforeEach(() => {
+    const c = calepinageApi.calepinages
+    c.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' } } })
+    c.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 5, kwc: 3.58, module_wc: 715 } } })
+    c.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
+    c.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
+    c.resultat.mockResolvedValue({ data: { simule: false } })
+    c.explications.mockResolvedValue({ data: { entrees: [] } })
+    c.couverture.mockResolvedValue({ data: null })
+  })
+  it('pas de « Couvrir la facture » : la phrase du champ et le bouton vers l’onglet « Terrain »', async () => {
+    rendrePanneaux({ zones: [], poseSurfaces: [SOL] })
+    const note = await screen.findByTestId('cal-panneaux-champ-sol')
+    expect(note).toHaveTextContent('Champ au sol : 408 panneaux posés par l’onglet « Terrain ».')
+    expect(screen.queryByTestId('cal-panneaux-option-facture')).toBeNull()
+    expect(screen.queryByText('Couvrir la facture')).toBeNull()
+    fireEvent.click(screen.getByTestId('cal-panneaux-champ-sol-ouvrir'))
+    expect(screen.getByTestId('sonde-url')).toHaveTextContent('onglet=terrain')
+  })
+  it('un toit tracé en plus du champ : la carte « Couvrir la facture » reste', async () => {
+    rendrePanneaux({ zones: [{ id: 'z1', vertices: [[0, 0], [10, 0], [10, 6]], geometry: { count: 5, kwc: 3.58 } }], poseSurfaces: [SOL] })
+    expect(await screen.findByTestId('cal-panneaux-option-facture')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-panneaux-champ-sol')).toBeNull()
   })
 })
