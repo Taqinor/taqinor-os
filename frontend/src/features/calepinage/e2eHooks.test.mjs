@@ -1036,6 +1036,8 @@ export const ALL_HOOKS = [
   'cal-res-devis-sans-ecart',
   'cal-res-suppose-pertes',
   'cal-res-suppose-bloc',
+  'cal-res-points-electriques',
+  'cal-res-points-electriques-aller',
   'cal-res-suppose',
   'cal-res-suppose-legende',
   'cal-res-postes-legende',

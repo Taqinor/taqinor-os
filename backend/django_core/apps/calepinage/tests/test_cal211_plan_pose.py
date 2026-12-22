@@ -880,10 +880,13 @@ class FeuilleCoteeTest(SimpleTestCase):
                        modules_aux_marges(pan, [(0.55, 5.15), (1.65, 5.15)]))]
         svg = _feuille_de_pan(pan, modules, [], [pan], '', [])
         texte = texte_de_svg(svg)
-        for ligne in ('N : 0,00 m', 'O : 0,00 m', 'E : 7,80 m', 'S : 4,30 m'):
+        for ligne in ('Nord : 0,00 m', 'Ouest : 0,00 m', 'Est : 7,80 m', 'Sud : 4,30 m'):
             self.assertIn(ligne, texte)
         self.assertNotIn('−0,00', texte)
         self.assertNotIn('-0,00', texte)
+        # ACAL2172 — la légende est en toutes lettres, la lettre seule reste sur le dessin.
+        for ancien in ('N : 0,00 m', 'O : 0,00 m', 'E : 7,80 m', 'S : 4,30 m'):
+            self.assertNotIn('>%s<' % ancien, svg)
         lettres = dict(
             (cote, (float(x), float(y))) for cote, x, y in re.findall(
                 r'<g data-cote="(\w)">.*?<text x="([-\d.]+)" y="([-\d.]+)" '

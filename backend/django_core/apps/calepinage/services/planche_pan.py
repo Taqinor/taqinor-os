@@ -769,11 +769,15 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
     return morceaux + des_zones
 
 
+#: ACAL2172 — la légende écrit le sens en toutes lettres ; le dessin garde la lettre.
+SENS_EN_TOUTES_LETTRES = {'N': 'Nord', 'S': 'Sud', 'E': 'Est', 'O': 'Ouest'}
+
+
 def _lignes_de_mesures(distances, motif, zones):
     lignes = [(None, MENTION_PROJECTION)]
     if motif:
         lignes.append((None, motif))
-    lignes += [(None, '%s : %s' % (cote, texte_de_longueur(m['distance'])))
+    lignes += [(None, '%s : %s' % (SENS_EN_TOUTES_LETTRES.get(cote, cote), texte_de_longueur(m['distance'])))
                for cote, m in distances.items()]
     for zone in zones:
         nom = zone['libelle'] or zone['repere']
