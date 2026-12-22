@@ -248,6 +248,19 @@ class RemiseDocumentTest(TestCase):
                                    {'langue': 'fr'})
         self.assertEqual(lecture.content, b'%PDF-rendu-a-neuf')
 
+    def test_l_ombrage_ne_relit_le_toit_que_dans_la_societe_du_rapport(self):
+        from apps.calepinage.services.rapport.ombrage import (
+            _calepinage_et_roof_layout)
+
+        resultat = {'calepinage': self.calepinage.pk}
+        autre = Company.objects.create(
+            nom='Autre', slug='acal222-autre-%s' % uuid.uuid4().hex[:8])
+        self.assertEqual(
+            _calepinage_et_roof_layout(resultat, self.societe.pk),
+            self.calepinage)
+        self.assertIsNone(_calepinage_et_roof_layout(resultat, autre.pk))
+        self.assertIsNone(_calepinage_et_roof_layout(resultat, None))
+
     def test_regenerer_rend_a_neuf_pour_qui_peut_remettre(self):
         """``?regenerer=1`` ignore la version remise, encore à jour ; il est
         refusé à qui ne peut que voir."""
