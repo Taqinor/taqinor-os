@@ -471,7 +471,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     survoler(0);
     expect(bulle.texte()).not.toMatch(/chaîne|raccordé/i);
     expect(bulle.texte()).not.toBe('');
-    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641');
+    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage);');
     expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
   });
 

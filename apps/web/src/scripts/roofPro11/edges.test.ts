@@ -344,6 +344,16 @@ describe('Insérer ou supprimer un sommet — la désignation d’une arête sui
     expect(aretesApresSuppression([{ index: 4, type: 'rive', manuel: true }, { index: 3, type: 'egout', manuel: true }], 0, 5))
       .toEqual({ edges: [{ index: 2, type: 'egout', manuel: true }, { index: 3, type: 'inconnue' }], typeTombe: true, retraitTombe: false });
   });
+  it('insertion sur l’arête de fermeture : ses deux moitiés gardent la désignation, aux deux derniers rangs', () => {
+    const premiere = { index: 0, type: 'egout' as const, manuel: true };
+    const fermeture = { index: 4, type: 'rive' as const, manuel: true }; // contour de 5 sommets : du dernier au premier
+    expect(aretesApresInsertion([premiere, fermeture], 4)).toEqual([premiere, fermeture, { ...fermeture, index: 5 }]);
+  });
+  it('suppression du dernier sommet : l’avant-dernière arête et celle de fermeture n’en font qu’une, la première ne bouge pas', () => {
+    const premiere = { index: 0, type: 'egout' as const, manuel: true };
+    expect(aretesApresSuppression([premiere, { index: 3, type: 'rive', manuel: true }, { index: 4, type: 'faitage', manuel: true }], 4, 5))
+      .toEqual({ edges: [premiere, { index: 3, type: 'inconnue' }], typeTombe: true, retraitTombe: false });
+  });
   it('un retrait réglé ne reste que si les deux côtés réunis portaient le même', () => {
     const r = (a: number, b: number) => aretesApresSuppression([{ index: 0, type: 'rive', retraitM: a }, { index: 1, type: 'rive', retraitM: b }], 1, 5);
     expect(r(0.5, 0.5)).toEqual({ edges: [{ index: 0, type: 'inconnue', retraitM: 0.5 }], typeTombe: false, retraitTombe: false });
