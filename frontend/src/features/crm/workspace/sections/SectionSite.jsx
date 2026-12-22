@@ -12,6 +12,7 @@ import TraceToitClient from './TraceToitClient'
 import StructureSelector from '../../../stock/StructureSelector'
 import { enumOptions } from './enumOptions'
 import { CHOIX_BATTERIE_SOUHAITEE } from '../fieldLabels'
+import ChampDecimal from '../ChampDecimal'
 
 const TYPES_TOITURE = {
   terrasse_beton: 'Terrasse béton', tole_metal: 'Tôle/Métal', tuiles: 'Tuiles',
@@ -119,15 +120,15 @@ export default function SectionSite({ state, setField, errors = {} }) {
           </select>
         </FormField>
         <FormField label="Surface (m²)" htmlFor="lf-surface-toiture" error={errors.surface_toiture_m2}>
-          <Input
-            id="lf-surface-toiture" type="number" step="any" invalid={!!errors.surface_toiture_m2}
-            value={v('surface_toiture_m2')} onChange={(e) => setField('surface_toiture_m2', e.target.value)}
+          <ChampDecimal
+            id="lf-surface-toiture" invalid={!!errors.surface_toiture_m2}
+            value={v('surface_toiture_m2')} onValue={(x) => setField('surface_toiture_m2', x)}
           />
         </FormField>
         <FormField label="Taille souhaitée (kWc)" htmlFor="lf-taille-souhaitee" error={errors.taille_souhaitee_kwc}>
-          <Input
-            id="lf-taille-souhaitee" type="number" step="any" invalid={!!errors.taille_souhaitee_kwc}
-            value={v('taille_souhaitee_kwc')} onChange={(e) => setField('taille_souhaitee_kwc', e.target.value)}
+          <ChampDecimal
+            id="lf-taille-souhaitee" invalid={!!errors.taille_souhaitee_kwc}
+            value={v('taille_souhaitee_kwc')} onValue={(x) => setField('taille_souhaitee_kwc', x)}
           />
         </FormField>
         <FormField label="Batterie" htmlFor="lf-batterie" error={errors.batterie_souhaitee}>
@@ -151,9 +152,9 @@ export default function SectionSite({ state, setField, errors = {} }) {
           </select>
         </FormField>
         <FormField label="Inclinaison / pente (°)" htmlFor="lf-inclinaison" error={errors.inclinaison_deg}>
-          <Input
-            id="lf-inclinaison" type="number" step="any" invalid={!!errors.inclinaison_deg}
-            value={v('inclinaison_deg')} onChange={(e) => setField('inclinaison_deg', e.target.value)}
+          <ChampDecimal
+            id="lf-inclinaison" invalid={!!errors.inclinaison_deg}
+            value={v('inclinaison_deg')} onValue={(x) => setField('inclinaison_deg', x)}
           />
         </FormField>
         <FormField label="Ombrage" htmlFor="lf-ombrage" error={errors.ombrage}>
@@ -200,9 +201,9 @@ export default function SectionSite({ state, setField, errors = {} }) {
           )}
         />
         <FormField label="Étages / hauteur" htmlFor="lf-nb-etages" error={errors.nb_etages}>
-          <Input
-            id="lf-nb-etages" type="number" step="any" invalid={!!errors.nb_etages}
-            value={v('nb_etages')} onChange={(e) => setField('nb_etages', e.target.value)}
+          <ChampDecimal
+            id="lf-nb-etages" invalid={!!errors.nb_etages}
+            value={v('nb_etages')} onValue={(x) => setField('nb_etages', x)}
           />
         </FormField>
       </div>

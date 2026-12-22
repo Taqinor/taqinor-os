@@ -4,7 +4,7 @@ import {
   Zap, FileText, Eye, Send, Pencil,
 } from 'lucide-react'
 import {
-  Button, Checkbox, Input, StatusPill,
+  Button, Checkbox, StatusPill,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '../../../ui'
@@ -38,6 +38,7 @@ import { libelleStatutDevis } from '../../ventes/devisStatuts'
 import SalleVenteAnalyticsBadge from '../../../pages/crm/leads/SalleVenteAnalyticsBadge'
 // AGEN12 — les brouillons datés d'avant le dernier calcul de la fiche (conception servie).
 import { AVIS_BROUILLON_AVANT_CALCUL, useBrouillonsConception } from './useBrouillonsConception'
+import ChampDecimal from './ChampDecimal'
 
 // LW21/LW22 — Onglet Devis : la chaîne document en cartes (StatusPill statut
 // devis — JAMAIS le funnel lead, règle #2) + le CTA « Devis automatique » qui
@@ -333,17 +334,13 @@ export default function DevisTab({
             <label htmlFor="lw-devis-kwc" className="lw-devis-kwc-label">
               Puissance cible (kWc)
             </label>
-            <Input
+            <ChampDecimal
               id="lw-devis-kwc"
               data-testid="lw-devis-kwc"
-              type="number"
-              min="0"
-              step="any"
-              inputMode="decimal"
               placeholder="auto"
               className="lw-devis-kwc-input"
               value={kwcCible}
-              onChange={(e) => setKwcCible(e.target.value)}
+              onValue={setKwcCible}
             />
           </div>}
         </div>

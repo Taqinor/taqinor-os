@@ -9,6 +9,7 @@ import { NON_COMPTE_PLAQUE, NON_COMPTE_TRANCHE_ONEE } from '../../relances/appel
 import { ChampSite } from './SectionDivers'
 import { enumOptions } from './enumOptions'
 import SelectEnum from './SelectEnum'
+import ChampDecimal from '../ChampDecimal'
 
 // CAD157 — une valeur de grandeur réellement saisie (0 compris : c'est une
 // réponse, pas un silence ; `''`/null = rien de saisi).
@@ -121,9 +122,9 @@ export default function SectionEnergie({ state, setField, errors = {} }) {
           error={errors.facture_hiver}
           hint={indiceMensuel('facture_hiver')}
         >
-          <Input
-            id="lf-facture-hiver" type="number" step="any" placeholder="ex: 650" invalid={!!errors.facture_hiver}
-            value={valeurFacture('facture_hiver')} onChange={(e) => saisirFacture('facture_hiver', e.target.value)}
+          <ChampDecimal
+            id="lf-facture-hiver" placeholder="ex: 650" invalid={!!errors.facture_hiver}
+            value={valeurFacture('facture_hiver')} onValue={(x) => saisirFacture('facture_hiver', x)}
           />
         </FormField>
         <FormField label="La facture couvre" htmlFor="lf-facture-periode" error={errors.facture_periodicite}>
@@ -156,18 +157,18 @@ export default function SectionEnergie({ state, setField, errors = {} }) {
             label={bimestrielle ? 'Facture Été — montant pour 2 mois (MAD)' : 'Facture Été (MAD/mois)'}
             htmlFor="lf-facture-ete" error={errors.facture_ete} hint={indiceMensuel('facture_ete')}
           >
-            <Input
-              id="lf-facture-ete" type="number" step="any" placeholder="ex: 420" invalid={!!errors.facture_ete}
-              value={valeurFacture('facture_ete')} onChange={(e) => saisirFacture('facture_ete', e.target.value)}
+            <ChampDecimal
+              id="lf-facture-ete" placeholder="ex: 420" invalid={!!errors.facture_ete}
+              value={valeurFacture('facture_ete')} onValue={(x) => saisirFacture('facture_ete', x)}
             />
           </FormField>
         )}
       </div>
       <div className="form-row">
         <FormField label="Conso mensuelle (kWh)" htmlFor="lf-conso-mensuelle" error={errors.conso_mensuelle_kwh}>
-          <Input
-            id="lf-conso-mensuelle" type="number" step="any" invalid={!!errors.conso_mensuelle_kwh}
-            value={v('conso_mensuelle_kwh')} onChange={(e) => setField('conso_mensuelle_kwh', e.target.value)}
+          <ChampDecimal
+            id="lf-conso-mensuelle" invalid={!!errors.conso_mensuelle_kwh}
+            value={v('conso_mensuelle_kwh')} onValue={(x) => setField('conso_mensuelle_kwh', x)}
           />
         </FormField>
         {/* ALEA53 — un lead C&I n'a ni « tranche ONEE » (résidentiel : texte libre
@@ -260,9 +261,9 @@ export default function SectionEnergie({ state, setField, errors = {} }) {
           state={state} champ="bill_kwh" label="Consommation déclarée sur le site (kWh)" htmlFor="lf-bill-kwh"
           error={errors.bill_kwh}
           renderControl={() => (
-            <Input
-              id="lf-bill-kwh" type="number" step="any" invalid={!!errors.bill_kwh}
-              value={v('bill_kwh')} onChange={(e) => setField('bill_kwh', e.target.value)}
+            <ChampDecimal
+              id="lf-bill-kwh" invalid={!!errors.bill_kwh}
+              value={v('bill_kwh')} onValue={(x) => setField('bill_kwh', x)}
             />
           )}
         />
@@ -363,11 +364,11 @@ export function SectionEquipements({ state, setField, errors = {} }) {
             error={errors.equip_piscine_pompe_kw}
             hint={saisi(v('equip_piscine_pompe_kw')) ? undefined : NON_COMPTE_PLAQUE}
           >
-            <Input
-              id="lf-equip-piscine-kw" type="number" step="any" invalid={!!errors.equip_piscine_pompe_kw}
+            <ChampDecimal
+              id="lf-equip-piscine-kw" invalid={!!errors.equip_piscine_pompe_kw}
               placeholder="plaque signalétique du moteur"
               value={v('equip_piscine_pompe_kw')}
-              onChange={(e) => setField('equip_piscine_pompe_kw', e.target.value)}
+              onValue={(x) => setField('equip_piscine_pompe_kw', x)}
             />
           </FormField>
         )}
@@ -382,11 +383,11 @@ export function SectionEquipements({ state, setField, errors = {} }) {
             label="Heures de filtration par jour" htmlFor="lf-equip-piscine-heures"
             error={errors.equip_piscine_heures_jour}
           >
-            <Input
-              id="lf-equip-piscine-heures" type="number" step="any" min="0" max="24" placeholder="ex: 6"
+            <ChampDecimal
+              id="lf-equip-piscine-heures" placeholder="ex: 6"
               invalid={!!errors.equip_piscine_heures_jour}
               value={v('equip_piscine_heures_jour')}
-              onChange={(e) => setField('equip_piscine_heures_jour', e.target.value)}
+              onValue={(x) => setField('equip_piscine_heures_jour', x)}
             />
           </FormField>
           <FormField
@@ -436,11 +437,11 @@ export function SectionEquipements({ state, setField, errors = {} }) {
             label="Puissance du chargeur/borne (kW)" htmlFor="lf-equip-ve-chargeur-kw"
             error={errors.equip_ve_chargeur_kw}
           >
-            <Input
-              id="lf-equip-ve-chargeur-kw" type="number" step="any" placeholder="ex: 7.4"
+            <ChampDecimal
+              id="lf-equip-ve-chargeur-kw" placeholder="ex: 7.4"
               invalid={!!errors.equip_ve_chargeur_kw}
               value={v('equip_ve_chargeur_kw')}
-              onChange={(e) => setField('equip_ve_chargeur_kw', e.target.value)}
+              onValue={(x) => setField('equip_ve_chargeur_kw', x)}
             />
           </FormField>
           <FormField
@@ -503,10 +504,10 @@ export function SectionEquipements({ state, setField, errors = {} }) {
             hint={saisi(v('equip_clim_kw')) || saisi(v('equip_clim_pieces'))
               ? undefined : NON_COMPTE_PLAQUE}
           >
-            <Input
-              id="lf-equip-clim-kw" type="number" step="any" placeholder="ex: 2.8" invalid={!!errors.equip_clim_kw}
+            <ChampDecimal
+              id="lf-equip-clim-kw" placeholder="ex: 2.8" invalid={!!errors.equip_clim_kw}
               value={v('equip_clim_kw')}
-              onChange={(e) => setField('equip_clim_kw', e.target.value)}
+              onValue={(x) => setField('equip_clim_kw', x)}
             />
           </FormField>
           <FormField
@@ -544,11 +545,11 @@ export function SectionEquipements({ state, setField, errors = {} }) {
             error={errors.equip_chauffe_eau_kw}
             hint={saisi(v('equip_chauffe_eau_kw')) ? undefined : NON_COMPTE_PLAQUE}
           >
-            <Input
-              id="lf-equip-chauffe-eau-kw" type="number" step="any" placeholder="ex: 2.4"
+            <ChampDecimal
+              id="lf-equip-chauffe-eau-kw" placeholder="ex: 2.4"
               invalid={!!errors.equip_chauffe_eau_kw}
               value={v('equip_chauffe_eau_kw')}
-              onChange={(e) => setField('equip_chauffe_eau_kw', e.target.value)}
+              onValue={(x) => setField('equip_chauffe_eau_kw', x)}
             />
           </FormField>
           <FormField
@@ -750,10 +751,17 @@ function PompNombre({ 'data-field-anchor': id, cle, ctx, label, placeholder }) {
   const { state, setField, errors } = ctx
   return (
     <ChampPompage data-field-anchor={id} cle={cle} ctx={ctx} label={label}>
-      <Input
-        id={id} type="number" step="any" placeholder={placeholder} invalid={!!errors[cle]}
-        value={getField(state, cle) ?? ''} onChange={(e) => setField(cle, e.target.value)}
-      />
+      {cle === 'pompe_actuelle_tension_v' ? (
+        <Input
+          id={id} type="number" step="any" placeholder={placeholder} invalid={!!errors[cle]}
+          value={getField(state, cle) ?? ''} onChange={(e) => setField(cle, e.target.value)}
+        />
+      ) : (
+        <ChampDecimal
+          id={id} placeholder={placeholder} invalid={!!errors[cle]}
+          value={getField(state, cle)} onValue={(x) => setField(cle, x)}
+        />
+      )}
     </ChampPompage>
   )
 }

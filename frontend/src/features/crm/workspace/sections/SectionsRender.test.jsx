@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
-import { initState, dirtyKeys, reducer } from '../draftCore'
+import { initState, dirtyKeys, reducer, toPayload } from '../draftCore'
 import fieldLabels from '../fieldLabels'
 import { sectionDuChamp } from '../missingFields'
 import { nettoyerSectionsPane, sectionsPaneBase } from '../../../../test/sectionsPaneSetup'
@@ -740,8 +740,8 @@ describe('AGR415 — SectionPompage : chaque colonne du contrat a son champ', ()
 
   it('toutes les saisies numériques sont step="any" (jamais d’arrondi forcé)', () => {
     monter()
+    expect(document.querySelectorAll('input[inputmode="decimal"]').length).toBeGreaterThan(10)
     const nombres = document.querySelectorAll('input[type="number"]')
-    expect(nombres.length).toBeGreaterThan(10)
     for (const n of nombres) expect(n.getAttribute('step'), n.id).toBe('any')
   })
 
@@ -1240,5 +1240,49 @@ describe('CIQ666 — contrat d’électricité du lead pro', () => {
   it('la provenance servie de l’entrée `contrat_electricite` s’affiche', () => {
     monter(contrat.exemple)
     expect(document.querySelector('[data-provenance="contrat_electricite"]').textContent).toContain('déclaré')
+  })
+})
+
+// Un `type="number"` lit « 60,5 » comme 605 hors navigateur français : les
+// décimaux se tapent en texte, virgule ou point, et partent avec un point.
+describe('Saisie décimale — virgule ou point, jamais une autre valeur', () => {
+  let brouillon
+  function Fiche() {
+    const [state, dispatch] = useReducer(reducer, undefined, () => initState({ lead: { id: 7 }, mode: 'edit' }))
+    brouillon = state.draft
+    return <SectionPompage state={state} {...base} setField={(key, value) => dispatch({ type: 'SET_FIELD', key, value })} />
+  }
+  const taper = (texte) => {
+    const champ = document.getElementById('lf-pompe-hmt')
+    fireEvent.change(champ, { target: { value: texte } })
+    return champ
+  }
+  const envoye = () => toPayload(brouillon).pompe_hmt_m
+
+  it.each([['60,5', '60.5'], ['60.5', '60.5'], ['1 250,75', '1250.75']])('« %s » envoie %s et reste affiché tel que tapé', (tape, attendu) => {
+    render(<Fiche />)
+    const champ = taper(tape)
+    expect(envoye()).toBe(attendu)
+    expect(champ).toHaveValue(tape)
+    fireEvent.blur(champ)
+    expect(champ).toHaveValue(attendu)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('« abc » n’envoie rien et le dit sous le champ', () => {
+    render(<Fiche />)
+    fireEvent.blur(taper('abc'))
+    expect(brouillon).not.toHaveProperty('pompe_hmt_m')
+    expect(screen.getByRole('alert')).toHaveTextContent('« abc » n’est pas un nombre : rien n’est enregistré.')
+  })
+
+  it('après une valeur valide, une saisie illisible la conserve', () => {
+    render(<Fiche />)
+    const champ = taper('60,5')
+    taper('abc')
+    fireEvent.blur(champ)
+    expect(envoye()).toBe('60.5')
+    expect(champ).toHaveValue('60.5')
+    expect(screen.getByRole('alert')).toHaveTextContent('la valeur 60.5 est conservée')
   })
 })
