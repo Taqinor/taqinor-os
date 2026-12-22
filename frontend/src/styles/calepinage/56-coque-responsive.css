@@ -1722,6 +1722,15 @@
   }
 }
 
+/* Y-6 / Y-7 (390 px) — rien de coupé : la production (« … · hors ombres proches ») passe à la ligne dans la puce (Panneaux et
+   Puissance gardent leur largeur), et le motif d'une carte de Documents se lit en entier. */
+@media all and (max-width: 639px) {
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce { height: auto; min-height: 62px; }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > :nth-child(-n + 2) { flex: 0 0 auto; }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > :nth-child(3) .cal-indicateur-valeur { white-space: normal; overflow-wrap: break-word; }
+  .cdoc-carte-motif { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+}
+
 /* Lot 69 (déplacé de 54-etape-resultats.css : les requêtes de largeur sont ici, garde ACAL1312) — la zone qui défile devient le
    conteneur de hauteur du milieu de Résultats (`100cqh`, voir 54). Cette feuille se charge après la 54 : même cascade. */
 @media (min-width: 640px) {
