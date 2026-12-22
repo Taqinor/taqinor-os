@@ -1046,6 +1046,7 @@ export const ALL_HOOKS = [
   'cal-compte-reessayer',
   'cal-elec-pose-changee',
   'cal-elec-en-recalcul',
+  'cal-elec-section-masquee',
   'cal-periode-meteo',
   'cal-periode-meteo-resultat',
   'cal-sur-non-raccordes',
