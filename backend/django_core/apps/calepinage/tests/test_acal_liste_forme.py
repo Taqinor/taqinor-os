@@ -17,6 +17,7 @@ Run :
 import json
 import pathlib
 from types import SimpleNamespace
+from unittest import mock
 
 from django.db import connection
 from django.test import SimpleTestCase
@@ -25,6 +26,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.presentation import reference_calepinage
 
+from . import test_calx390_budgets_requetes as calx390
 from .test_api_liste import URL, BaseApiCalepinage, url_detail
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
@@ -906,3 +908,98 @@ class ValeursRangeesDeLaListeTest(BaseApiCalepinage):
         with CaptureQueriesContext(connection) as sans_trace:
             self.api.get(URL)
         self.assertEqual(len(un_trace), len(sans_trace))
+
+
+class OnduleurRangeDeLaListeTest(BaseApiCalepinage):
+    """Lot 69 — la liste des calepinages juge « à jour » sur l'onduleur RANGÉ par la simulation
+    (``devis_apercu._onduleur_range_pour_la_liste``) : ce que la composition lit doit entrer dans l'empreinte
+    rangée sous ``entrees``. Les lignes semées et le catalogue viennent de ``test_calx390_budgets_requetes``."""
+
+    _devis = calx390.LignesLuesUneFoisTest._devis
+    _produits_reels = calx390.LignesLuesUneFoisTest._produits_reels
+    _semer_reelles = calx390.LignesLuesUneFoisTest._semer_reelles
+    _semer_libres = calx390.LignesLuesUneFoisTest._semer_libres
+    _ranger_l_onduleur = staticmethod(calx390.LignesLuesUneFoisTest._ranger_l_onduleur)
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+        from apps.ventes import tasks
+
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self._rang = 0
+        cache.clear()
+        self.addCleanup(cache.clear)
+        relance = mock.patch.object(tasks.task_relancer_conception, 'apply_async')  # jamais le courtier
+        relance.start()
+        self.addCleanup(relance.stop)
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+
+    def test_a17_la_composition_ne_lit_du_lead_que_l_empreinte_du_materiel(self):
+        """La composition à blanc RÉELLE (``composer_a_blanc_depuis_layout``), sur un catalogue qu'elle classe, ne
+        lit du lead QUE les colonnes de ``ventes.domain.taille.CHAMPS_DU_LEAD_POUR_LE_MATERIEL``, pour un lead
+        résidentiel monophasé et un commercial triphasé (elle DOIT aboutir : des lignes) et un agricole (le refus
+        nommé ``type_installation`` DOIT être levé ; rien n'est avalé). Hors mesure : identifiant et société, et
+        l'étape 1 (``pipeline.resoudre_entrees``), que les specs à blanc ne lisent pas (cible imposée par la pose)."""
+        import contextlib
+        import copy
+
+        from apps.crm.models import Lead
+        from apps.ventes.domain import pipeline
+        from apps.ventes.domain.creation_calepinage import composer_a_blanc_depuis_layout
+        from apps.ventes.domain.taille import CHAMPS_DU_LEAD_POUR_LE_MATERIEL, AutoDevisError
+
+        from .acal_livrables_helpers import LAYOUT_SIMULABLE
+
+        calx390._catalogue_composable(self.company, 'a17')
+        sans = {'batterie_souhaitee': 'sans'}
+        profils = (('residentiel', dict(sans, type_installation='residentiel', raccordement='monophase')),
+                   ('commercial', dict(sans, type_installation='commercial', raccordement='triphase')),
+                   ('agricole', {'type_installation': 'agricole'}))
+        leads = {nom: Lead.objects.create(company=self.company, nom='Lecture a17 %s' % nom, **champs)
+                 for nom, champs in profils}
+        lues, mesure, composees = set(), [True], {}
+
+        class _Espion:
+            def __init__(self, nom):
+                self.nom = nom
+
+            def __get__(self, instance, proprietaire=None):
+                if instance is None:
+                    return self
+                if mesure[0]:
+                    lues.add(self.nom)
+                try:
+                    return instance.__dict__[self.nom]
+                except KeyError:
+                    raise AttributeError(self.nom)
+
+            def __set__(self, instance, valeur):
+                instance.__dict__[self.nom] = valeur
+
+        etape_1 = pipeline.resoudre_entrees
+
+        def hors_mesure(*args, **kwargs):
+            mesure[0] = False
+            try:
+                return etape_1(*args, **kwargs)
+            finally:
+                mesure[0] = True
+
+        with contextlib.ExitStack() as pile:
+            for champ in Lead._meta.concrete_fields:
+                pile.enter_context(mock.patch.object(Lead, champ.attname, _Espion(champ.attname)))
+            pile.enter_context(mock.patch.object(pipeline, 'resoudre_entrees', side_effect=hors_mesure))
+            for nom in ('residentiel', 'commercial'):
+                composees[nom] = composer_a_blanc_depuis_layout(
+                    layout=copy.deepcopy(LAYOUT_SIMULABLE), company=self.company, lead=leads[nom])
+            with self.assertRaises(AutoDevisError) as refus:
+                composer_a_blanc_depuis_layout(
+                    layout=copy.deepcopy(LAYOUT_SIMULABLE), company=self.company, lead=leads['agricole'])
+        self.assertTrue(composees['residentiel'] and composees['commercial'], composees)
+        self.assertEqual(refus.exception.field, 'type_installation')
+        self.assertIn('type_installation', lues)  # la mesure a vu la composition
+        self.assertEqual(lues - set(CHAMPS_DU_LEAD_POUR_LE_MATERIEL) - {'id', 'company_id'}, set())

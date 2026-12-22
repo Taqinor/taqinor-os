@@ -563,6 +563,32 @@ def _sans_memoire():
     return mock.patch('apps.calepinage.selectors._memoire', return_value=None)
 
 
+def _catalogue_composable(company, etiquette):
+    """Un catalogue que la composition RÉELLE classe (``ventes.domain.catalogue.classer_produit``) : un panneau 710 W,
+    un onduleur réseau monophasé 8 kW et un triphasé 10 kW, prix de vente, stock et fiche : ``{rôle: pk}``."""
+    from apps.stock.models import FicheTechnique, Produit
+
+    onduleur = dict(type_fiche='onduleur', ond_n_mppt=2, ond_mppt_v_min=Decimal('125'), ond_bat_aucune=True,
+                    ond_mppt_v_max=Decimal('800'), ond_v_max_abs=Decimal('1000'), ond_v_demarrage_v=Decimal('125'),
+                    ond_rendement_euro_pct=Decimal('97'), ond_i_max_mppt_a=Decimal('25'),
+                    ond_isc_max_mppt_a=Decimal('32'))
+    produits = {}
+    for role, nom, fiche in (
+            ('module', 'Panneau Canadien Solar 710W', dict(
+                type_fiche='module', noct_c=Decimal('45'), temp_coeff_voc_pct_c=Decimal('-0.27'),
+                pmax_wc=Decimal('710'),
+                temp_coeff_pmax_pct_c=Decimal('-0.35'), voc_v=Decimal('48.3'), vmp_v=Decimal('40.4'),
+                isc_a=Decimal('18.59'), imp_a=Decimal('17.59'))),
+            ('onduleur', 'Onduleur réseau 8kW Monophasé', dict(onduleur, ond_phases=1, ond_ac_kw=Decimal('8'))),
+            ('tri', 'Onduleur réseau 10kW Triphasé', dict(onduleur, ond_phases=3, ond_ac_kw=Decimal('10')))):
+        produit = Produit.objects.create(
+            company=company, nom='%s %s' % (nom, etiquette), sku='C69-%s-%s' % (role, etiquette),
+            prix_achat=Decimal('1'), prix_vente=Decimal('12000'), quantite_stock=100)
+        FicheTechnique.objects.create(company=company, produit=produit, **fiche)
+        produits[role] = produit.pk
+    return produits
+
+
 class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
     """Lot 25 — ``selectors.lignes_lues_une_fois`` : dans une lecture, la ligne d'un calepinage
     n'est chargée (et son ``resultat`` décodé) qu'UNE fois ; rien ne survit au bloc, la société
@@ -1106,61 +1132,6 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual((liste[lignes['a_jour']], liste[lignes['designe_a_la_main']], liste[lignes['pose_changee']]),
                          ('simulation', 'simulation', 'simulation_perimee'))
         self.assertEqual({appel.args[0].pk for appel in compose.call_args_list}, {lignes['onduleur_archive']})
-
-    def test_a17_la_composition_ne_lit_du_lead_que_l_empreinte_du_materiel(self):
-        """Liste sans composition — la composition à blanc RÉELLE (``composer_a_blanc_depuis_layout``) ne lit du
-        lead QUE les colonnes de ``ventes.domain.taille.CHAMPS_DU_LEAD_POUR_LE_MATERIEL`` (l'empreinte rangée sous
-        ``entrees``) : une colonne lue hors de la liste fait échouer (la liste ne verrait pas son changement). Hors
-        mesure : identifiant et société, et l'étape 1 (``pipeline.resoudre_entrees``), que les specs à blanc ne
-        lisent pas (cible imposée par la pose)."""
-        import contextlib
-        import copy
-
-        from apps.crm.models import Lead
-        from apps.ventes.domain import pipeline
-        from apps.ventes.domain.creation_calepinage import composer_a_blanc_depuis_layout
-        from apps.ventes.domain.taille import CHAMPS_DU_LEAD_POUR_LE_MATERIEL
-
-        from .acal_livrables_helpers import LAYOUT_SIMULABLE
-
-        self._produits_reels(self.company, 'a17')
-        lead = Lead.objects.create(company=self.company, nom='Lecture a17')
-        lues, mesure = set(), [True]
-
-        class _Espion:
-            def __init__(self, nom):
-                self.nom = nom
-
-            def __get__(self, instance, proprietaire=None):
-                if instance is None:
-                    return self
-                if mesure[0]:
-                    lues.add(self.nom)
-                try:
-                    return instance.__dict__[self.nom]
-                except KeyError:
-                    raise AttributeError(self.nom)
-
-            def __set__(self, instance, valeur):
-                instance.__dict__[self.nom] = valeur
-
-        etape_1 = pipeline.resoudre_entrees
-
-        def hors_mesure(*args, **kwargs):
-            mesure[0] = False
-            try:
-                return etape_1(*args, **kwargs)
-            finally:
-                mesure[0] = True
-
-        with contextlib.ExitStack() as pile:
-            for champ in Lead._meta.concrete_fields:
-                pile.enter_context(mock.patch.object(Lead, champ.attname, _Espion(champ.attname)))
-            pile.enter_context(mock.patch.object(pipeline, 'resoudre_entrees', side_effect=hors_mesure))
-            with contextlib.suppress(Exception):  # un refus de composer : ce qui a été lu avant compte
-                composer_a_blanc_depuis_layout(layout=copy.deepcopy(LAYOUT_SIMULABLE), company=self.company, lead=lead)
-        self.assertIn('type_installation', lues)  # la mesure a vu la composition
-        self.assertEqual(lues - set(CHAMPS_DU_LEAD_POUR_LE_MATERIEL) - {'id', 'company_id'}, set())
 
     def test_a18_liste_et_fiche_jugent_pareil_quand_le_lead_ou_un_brouillon_change(self):
         """Suite de a16, avec la composition RÉELLE (jamais doublée) : l'en-tête rangé comme la simulation le range
