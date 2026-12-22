@@ -8250,9 +8250,9 @@ decisions:
         texte: "Garder les numéros servis (état actuel, recommandé)"
       - cle: sans_trou
         texte: "Numéroter sans trou à l'affichage"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: sans_trou
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: []
   - id: D-ACAL-316
     question: "Fiche sans Uc ni NOCT, ou série météo sans température : la simulation se déclare-t-elle aussi incomplète ?"
@@ -8261,9 +8261,9 @@ decisions:
         texte: "Oui, même règle que le coefficient de température (recommandé)"
       - cle: non
         texte: "Non, garder le calcul actuel"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: oui_meme_regle
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: [ACAL2144]
   - id: D-ACAL-317
     question: "Obstacle à cheval sur deux pans : à quel pan appartient-il ?"
@@ -8272,9 +8272,9 @@ decisions:
         texte: "Rangé au pan de son centre (état actuel, recommandé)"
       - cle: refuse
         texte: "Refusé"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: pan_de_son_centre
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: []
   - id: D-ACAL-318
     question: "Besoin enregistré d'un pan en automatique (0 puis 17 à la sortie du pan) : le garde-t-on dans le document ?"
@@ -8283,9 +8283,9 @@ decisions:
         texte: "Garder la mémoire du document (recommandé)"
       - cle: ne_rien_stocker
         texte: "Ne rien stocker"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: ne_rien_stocker
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: [ACAL2167]
   - id: D-ACAL-319
     question: "Titre « Écrêtage de l'onduleur » ou « Panneaux pour l'onduleur » ?"
@@ -8305,9 +8305,9 @@ decisions:
         texte: "Ne plus l'imprimer dans ce cas (recommandé)"
       - cle: l_imprimer
         texte: "L'imprimer quand même"
-    reponse: ouverte
-    date: "2026-12-21"
-    source: "question relevée pendant le lot 69 (21/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    reponse: ne_plus_l_imprimer
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: [ACAL2158]
   - id: D-ACAL-321
     question: "Atelier d'un calepinage lié à un devis brouillon : l'atelier juge-t-il l'onduleur que porte ce devis ?"
@@ -8316,10 +8316,34 @@ decisions:
         texte: "Oui : l'atelier juge l'onduleur du devis lié et le nomme à l'écran (recommandé)"
       - cle: garder_la_conception
         texte: "Non : l'atelier garde l'onduleur de la conception du lead et dit lequel il juge"
-    reponse: ouverte
+      - cle: montrer_l_ecart_et_choisir
+        texte: "Ni l'un ni l'autre en silence : l'atelier montre les anciens et les nouveaux éléments et demande lequel garder ; un seul devis reste, celui choisi"
+    reponse: montrer_l_ecart_et_choisir
     date: "2026-12-22"
-    source: "question relevée pendant le lot 73 (22/12/2026), recommandation en premier ; aucun défaut appliqué au-delà de l'état actuel du code, rien n'est changé avant la réponse du fondateur"
+    source: "fondateur (Reda), 22/12/2026 : « si le calepinage n'est pas d'accord avec l'onduleur du devis ou quoi que ce soit du devis, il me le demande en me montrant les nouveaux et les anciens éléments, pour qu'un seul devis soit gardé, celui que je choisis »"
     taches: [ACAL2178]
+  - id: D-ACAL-322
+    question: "Lead agricole qui a déjà son devis agricole : quelle pompe l'atelier affiche-t-il quand son calcul en trouve une autre ?"
+    options:
+      - cle: montrer_l_ecart_et_choisir
+        texte: "Même règle que D-ACAL-321 : l'atelier montre la pompe du devis et celle du calcul et demande laquelle garder"
+      - cle: pompe_du_calcul
+        texte: "L'atelier garde sa propre sélection"
+    reponse: montrer_l_ecart_et_choisir
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026 : « même réponse que pour l'onduleur »"
+    taches: []
+  - id: D-ACAL-323
+    question: "Pied de page du rapport d'étude remis au client : garde-t-on les numéros internes (calepinage, lead) ?"
+    options:
+      - cle: reference_du_devis_seule
+        texte: "Référence du devis et date ; plus de numéros internes"
+      - cle: garder_les_numeros_internes
+        texte: "Garder les numéros internes"
+    reponse: reference_du_devis_seule
+    date: "2026-12-22"
+    source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
