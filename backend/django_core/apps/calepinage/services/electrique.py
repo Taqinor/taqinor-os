@@ -1093,19 +1093,19 @@ def resoudre_materiel(company, entree, *, calepinage=None):
     blocs = {'module': {}, 'onduleur': {}, 'optimiseur': None}
     designations, familles = {role: '' for role in ROLES_MATERIEL}, {}  # D-HYB-1 : familles du produit lu
     produits = {role: None for role in ROLES_MATERIEL}
-    provenances = {role: None for role in ROLES_MATERIEL}
+    provenances, fines = {role: None for role in ROLES_MATERIEL}, {}  # lot 69 : la provenance AVANT l'aplatissement
     skus = {role: None for role in ROLES_MATERIEL}  # ACAL662
     absents, du_moteur = [], None
     for role in ROLES_MATERIEL:
         identifiant = designation_retenue(calepinage, entree, role)  # rejeu 33 : un repris que le devis ne prend pas
-        provenance = PROVENANCE_EXPLICITE
+        provenance = fine = PROVENANCE_EXPLICITE
         if identifiant in (None, ''):
             if du_moteur is None:  # relecture E5 m4 : un produit de la conception perdu est DIT
                 lu = materiel_retenu(calepinage, materiel_de_la_conception)  # rejeu 33 : l'onduleur du devis
                 du_moteur = lu.get('produits') or {}
                 absents += lu.get('avertissements') or ()
             identifiant, provenance = repli_materiel(role, du_moteur, calepinage)
-            provenance = PROVENANCE_MOTEUR if provenance == PROVENANCE_DEVIS else provenance
+            fine, provenance = provenance, (PROVENANCE_MOTEUR if provenance == PROVENANCE_DEVIS else provenance)
         if identifiant in (None, ''):
             if role != 'optimiseur':
                 absents += [*filter(None, [role == 'onduleur' and lu.get('onduleur_non_propose')]),  # lot 69
@@ -1121,7 +1121,7 @@ def resoudre_materiel(company, entree, *, calepinage=None):
         designations[role], familles[role] = _designation(produit), famille_de_l_onduleur(produit)
         produits[role] = produit.pk
         skus[role] = getattr(produit, 'sku', None) or None
-        provenances[role] = provenance
+        provenances[role], fines[role] = provenance, fine
     from .micro_onduleurs import est_micro_onduleur
 
     if not blocs['onduleur'] and est_micro_onduleur(blocs['optimiseur']):
@@ -1130,7 +1130,7 @@ def resoudre_materiel(company, entree, *, calepinage=None):
         absents = [texte for texte in absents
                    if not texte.startswith(LIBELLES_ROLES['onduleur'] + ' ')]
     return {**blocs, 'designations': designations, 'familles': familles, 'produits': produits,
-            'provenances': provenances, 'absents': tuple(absents),
+            'provenances': provenances, 'provenances_fines': fines, 'absents': tuple(absents),
             'skus': skus}
 
 
@@ -1797,11 +1797,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         conception, optimiseur, nom_optimiseur,
         reglages=electrique_societe, onduleur_sku=sku_onduleur,
         bornes_ratio=_bornes_ratio(**bornes_ratio), conception_ratio=cablee)
-    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur,
-                                  sku_onduleur)
-    electrique, avertissements = bloc_electrique(conception,
-                                                 verdicts=verdicts,
-                                                 imposee=imposee, cablee=cablee)
+    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur, sku_onduleur)
+    electrique, avertissements = bloc_electrique(conception, verdicts=verdicts, imposee=imposee, cablee=cablee)
     # CALX16 — la chaîne la plus faible en ombrage, LUE sur le document et
     # posée à côté de l'affectation qu'elle désigne. Clé OMISE (et motif
     # publié) quand le document ne porte aucun accès solaire.
@@ -1837,6 +1834,9 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         calepinage, document=document, donnees=donnees, materiel=materiel,
         reglages=reglages)
     pose = bloc_pose(conception)
+    # Lot 69 (onduleur-sol) — pose présente, aucun onduleur de chaîne retenu (ni désigné ni proposé ; micro à part).
+    electrique['onduleur_a_designer'] = (bool(pose.get('total_modules')) and micro['bloc'] is None
+                                         and not (materiel.get('produits') or {}).get('onduleur'))
     # ACAL312 (D-ACAL-20) — le chiffrage des zones d'exclusion du document
     # (aire retirée INTERDITE, RESERVEE chiffrée à part, PREFEREE à 0),
     # recalculé à CHAQUE lecture par ``services.zones`` (calcul du noyau).

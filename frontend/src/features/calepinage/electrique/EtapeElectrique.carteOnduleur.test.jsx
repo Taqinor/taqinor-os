@@ -421,8 +421,8 @@ describe('Étape Électrique — « Régler » vers une section masquée par une
 })
 
 describe('CarteOnduleur : le catalogue des onduleurs n’est jamais une liste vide muette (F4)', () => {
-  const rendre = (entree, etat, configurations = []) => render(<CarteOnduleur id={1} entree={entree} entreeEtat={etat}
-    configs={{ configurations }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
+  const rendre = (entree, etat, configurations = [], retenue = null) => render(<CarteOnduleur id={1} entree={entree} entreeEtat={etat}
+    configs={{ retenue, configurations }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
 
   it('pendant la lecture : un état d’attente dans le sélecteur, pas « — à désigner — » seul', () => {
     rendre(null, { enCours: true, erreur: null, relire: () => {} })
@@ -463,14 +463,32 @@ describe('CarteOnduleur : le catalogue des onduleurs n’est jamais une liste vi
     expect(relire).toHaveBeenCalledTimes(1)
   })
 
+  // Lot 69 (onduleur-sol) — la provenance de l'onduleur retenu est celle que configurations/ sert (forme de l'exemple de contrat).
+  const retenueServie = (provenance) => ({ ...exempleContrat('calepinage', 'calepinage_configurations_onduleur').retenue,
+    produit_id: 7, libelle: 'Onduleur désigné 5 kW', provenance })
+
   it('première lecture en échec : l’onduleur retenu servi reste la valeur, pas « — à désigner — »', () => {
-    rendre(null, { enCours: false, erreur: 'Échec.', relire: () => {} }, RETENUE)
+    rendre(null, { enCours: false, erreur: 'Échec.', relire: () => {} }, RETENUE, retenueServie('explicite'))
     attendreLeDesigne()
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy()
   })
 
   it('pendant la lecture : l’onduleur retenu servi reste la valeur', () => {
-    rendre(null, { enCours: true, erreur: null, relire: () => {} }, RETENUE)
+    rendre(null, { enCours: true, erreur: null, relire: () => {} }, RETENUE, retenueServie('explicite'))
     attendreLeDesigne()
+  })
+
+  it('onduleur proposé par le calcul (provenance « moteur ») : jamais la valeur, nommé à côté', () => {
+    expect(exempleContrat('calepinage', 'calepinage_configurations_onduleur', 'exemple_indetermine').retenue.provenance).toBe('moteur')
+    for (const etat of [{ enCours: true, erreur: null, relire: () => {} }, { enCours: false, erreur: 'Échec.', relire: () => {} }]) {
+      const { unmount } = rendre(null, etat, RETENUE, retenueServie('moteur'))
+      const choix = document.getElementById('cel-onduleur-choix')
+      expect(choix.value).toBe('')
+      expect(choix.textContent).not.toContain('Onduleur désigné 5 kW')
+      expect(choix.textContent).toContain(etat.enCours ? 'Chargement des onduleurs' : '— à désigner —')
+      expect(document.querySelector('.cel-choix-nom').textContent).toBe('Onduleur à désigner')
+      expect(screen.getByTestId('cal-elec-onduleur-propose').textContent).toBe('proposé par le calcul : Onduleur désigné 5 kW')
+      unmount()
+    }
   })
 })

@@ -210,6 +210,9 @@ class VerdictUnique(BaseApiCalepinage):
             self.assertEqual(ligne['alertes'][:len(attendu['alertes'])], attendu['alertes'])
             self.assertIn(ligne['verdict'], {attendu['verdict'], 'alerte'})
         self.assertEqual(servi['retenue']['produit_id'], six.pk)
+        # Lot 69 (onduleur-sol) — l'onduleur désigné dans l'entrée est servi « explicite » (forme de l'exemple).
+        self.assertEqual(sorted(servi['retenue']), sorted(echantillon['retenue']))
+        self.assertEqual(servi['retenue']['provenance'], 'explicite')
         self.assertIn(sans.pk, [f['produit_id']
                                 for f in servi['fiches_incompletes']])
         self.assertIsNone(servi['motif_vide'])

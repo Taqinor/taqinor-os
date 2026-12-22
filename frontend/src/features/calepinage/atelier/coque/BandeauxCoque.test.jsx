@@ -1225,19 +1225,52 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     adresses.length = 0
     refusVus.length = 0
     const api = { serializeLayout: () => (typeof outil === 'function' ? outil() : outil) }
-    const props = (h) => ({
+    const props = (h, s) => ({
       calepinageId, titre: 'Pose', retour: { to: '/calepinage', libelle: 'Calepinages' },
       enregistrement: { ...ENREGISTREMENT, hydratee: h },
-      ecranProps: ecran ?? { builderApi: api, contexte: { geometrie: { source: 'calepinage', roof_layout: servi, ...geo } }, ...sources },
+      ecranProps: ecran ?? { builderApi: api, contexte: { geometrie: { source: 'calepinage', roof_layout: servi, ...geo } }, ...s },
     })
-    const arbre = (h) => (
+    const arbre = (h, s = sources) => (
       <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
         <Adresse />
-        <CoqueAtelier {...props(h)} />
+        <CoqueAtelier {...props(h, s)} />
       </MemoryRouter>)
     const r = render(arbre(hydratee))
-    return { ...r, hydrater: () => r.rerender(arbre(true)) }
+    // `servir` : les sources de toit changent après le premier rendu (lecture du brouillon serveur finie, brouillon proposé).
+    return { ...r, hydrater: () => r.rerender(arbre(true)), servir: (s) => r.rerender(arbre(hydratee, s)) }
   }
+
+  // Lot 69 (onduleur-sol, relecture) — le brouillon SERVEUR se lit après le premier rendu (`useAtelierBoot`).
+  it('brouillon serveur en lecture puis proposé : la garde attend, l’étape demandée s’ouvre, aucun refus', async () => {
+    const obs = observer()
+    const { servir } = monter('?onglet=fiches', { servi: null, hydratee: false, sources: { brouillonEnLecture: true } })
+    await act(async () => { await Promise.resolve() })
+    servir({ brouillonEnLecture: false, brouillonPropose: true })
+    await act(async () => { await Promise.resolve() })
+    obs.disconnect()
+    expect(refusVus).toEqual([])
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+    expect(adresses.at(-1)).toBe('?onglet=fiches')
+  })
+
+  it('le refus tombe parce qu’un toit apparaît : l’adresse revient à l’onglet DEMANDÉ, pas au Toit', async () => {
+    const { servir } = monter('?onglet=fiches', { servi: null, hydratee: false })
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+    expect(adresses.at(-1)).not.toBe('?onglet=fiches')
+    servir({ brouillonPropose: true })
+    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux'))
+    expect(adresses.at(-1)).toBe('?onglet=fiches')
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+  })
+
+  it('lecture du brouillon finie sans brouillon, aucun toit nulle part : le refus tombe (inchangé)', async () => {
+    const { servir } = monter('?onglet=fiches', { servi: null, hydratee: false, sources: { brouillonEnLecture: true } })
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+    servir({ brouillonEnLecture: false })
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+  })
 
   it('dossier existant ouvert sur Résultats : l’hydratation ne renvoie pas au Toit, aucun refus à aucun rendu', async () => {
     const obs = observer()
