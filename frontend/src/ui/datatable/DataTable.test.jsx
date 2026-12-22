@@ -189,7 +189,7 @@ describe('H131 — affordances de ligne', () => {
       { wrapper },
     )
     const cellule = (i) => container.querySelectorAll('[data-dt-table] [data-row-quick-actions]')[i].closest('td')
-    // repos et survol : fond opaque + calque de survol repris de la ligne
+    // repos et survol : fond opaque, et calque de survol de la même teinte que la ligne
     expect(cellule(1).className).toContain('bg-card')
     expect(cellule(1).className).toContain('group-hover:before:bg-muted/40')
     // sélection : la ligne passe en bg-primary/5, la cellule aussi, sans survol
