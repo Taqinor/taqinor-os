@@ -966,11 +966,14 @@ def _garde_module_substitue(devis, layout):
                     if 'panneau' in (ligne['designation'] or '').lower()), '')
     vendus = [p for p in pans if p['modules'] > 0 and not p.get('existant')]
     champ = 'zones.0.geometry.moduleId'
-    if vendus and not toit_resume and all(p['kind'] != 'toit' for p in vendus):
+    fautif = None
+    if vendus and all(p['kind'] != 'toit' for p in vendus):
         # Le pan en faute : le PREMIER vendu dont la puissance n'est pas parmi les modules composés.
         fautif = next((p for p in vendus if p.get('module_wc') and not any(
             w and abs(float(w) - float(p['module_wc'])) <= TOLERANCE_WATT_LU + 1e-9
             for _n, w in composees)), None)
+    # Un toit résumé ne prend le texte d'un toit que si AUCUN champ au sol n'est en faute.
+    if vendus and all(p['kind'] != 'toit' for p in vendus) and not (toit_resume and fautif is None):
         if fautif is None:
             # Puissances au catalogue, seul l'écart de compte/total : on ne met pas la puissance en cause.
             detail = ("Le dessin porte %s ; le catalogue compose %s%s : le nombre de modules chiffré ne "

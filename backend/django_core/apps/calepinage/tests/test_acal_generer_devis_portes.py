@@ -371,6 +371,13 @@ class ModuleSubstitueSurfacesFideliteSansBaseTest(SimpleTestCase):
         self.assertIn("Choisissez le module du catalogue dans l'atelier", refus.donnees['detail'])
         self.assertEqual(refus.donnees['champ'], 'zones.0.geometry.moduleId')
 
+    def test_toit_resume_plus_champ_au_sol_hors_catalogue_nomme_le_champ_et_sa_puissance(self):
+        doc = {'schema_version': 2, 'result': {'kwc': 5.0}, 'poseSurfaces': [self._sol('s1', 720)]}
+        refus = self._refus(doc, 20)
+        self.assertEqual(refus.donnees['champ'], 'poseSurfaces.0.moduleWc')
+        self.assertIn('Champ s1 : la puissance saisie (720 W)', refus.donnees['detail'])
+        self.assertNotIn("Choisissez le module du catalogue dans l'atelier", refus.donnees['detail'])
+
     def test_deux_champs_le_second_fautif_est_le_seul_cite(self):
         doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710), self._sol('s2', 720)]}
         refus = self._refus(doc, 20)
