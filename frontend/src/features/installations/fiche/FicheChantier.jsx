@@ -15,6 +15,8 @@ import ClientChantier from './ClientChantier'
 import ApercuClient from './ApercuClient'
 import { dateLongue } from './dates'
 import usePeutLireVentes from '../usePeutLireVentes'
+import { canonicalStatus } from '../statuses'
+import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 /* ACHT1200 — fiche chantier v2 (maquette Fiche) rendue DANS le dialogue de
    InstallationDetail, au-dessus de « Tout le détail » (les 7 onglets) : rien
@@ -130,6 +132,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
 
   // Sans `entete` servi : le nom du client et la ville du site, la ville
   // n'étant pas redite quand le nom la porte déjà (« Villa Bennani — Casablanca »).
+  const enPose = !installation.annule && canonicalStatus(installation.statut) === 'en_cours'
   const nomClient = installation.client_nom || null
   const ville = installation.site_ville || null
   const entete = installation.entete ?? {
@@ -158,6 +161,14 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
             <ProchaineAction action={installation.prochaine_action ?? null}
               gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes })} />
           </div>
+          {/* Rejeu lot 2 R6 — la pose a commencé : « Planifier la pose » n'a plus
+              cours, « Replanifier la pose » ouvre le même dialogue (titre dédié),
+              pour qui peut planifier seulement. */}
+          {enPose && (
+            <GestePlanifier sansRepli libelle="Replanifier la pose" className="ch-fiche__replanifier" onFait={chargerFil}
+              cible={{ installation_id: id, reference: installation.reference ?? null, client: entete.client || nomClient,
+                date: installation.date_pose_prevue || '', replanifier: true }} />
+          )}
           <div className="ch-fiche__bas">
             <FilChantier fil={fil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus}
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}

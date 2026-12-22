@@ -161,6 +161,26 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     expect(dialogue.querySelector('.ch-frise__sous').textContent).toMatch(/pose le mercredi 23 décembre$/)
   })
 
+  it('rejeu lot 2 R6 — chantier en pose : « Replanifier la pose » ouvre le dialogue « Replanifier la pose », pour qui planifie', async () => {
+    ouvrir({ servi: { ...detail, statut: 'en_cours', date_pose_prevue: '2026-12-24' }, auth: { role: 'responsable', permissions: [] } })
+    const bouton = await screen.findByRole('button', { name: 'Replanifier la pose' })
+    expect(screen.queryByRole('button', { name: 'Planifier la pose' })).toBeNull()
+    await userEvent.click(bouton)
+    expect(await screen.findByText(/^Replanifier la pose · /)).toBeInTheDocument()
+    expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-24')
+  })
+
+  it('rejeu lot 2 R6 — ni avant la pose, ni pour un technicien : aucun « Replanifier la pose »', async () => {
+    ouvrir({ servi: { ...detail, statut: 'planifie' }, auth: { role: 'responsable', permissions: [] } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-fiche__haut')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: 'Replanifier la pose' })).toBeNull()
+    cleanup()
+    ouvrir({ servi: { ...detail, statut: 'en_cours' }, auth: { role: 'normal', permissions: ['installation_voir'] } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-fiche__haut')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: 'Replanifier la pose' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Ouvrir le planning' })).toBeNull()
+  })
+
   it('« … » du bandeau : « Annuler ce chantier… » ouvre la même confirmation ; « Ce que voit le client » ouvre l’aperçu', async () => {
     api.getSuiviClient = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_suivi_client')))
     ouvrir()

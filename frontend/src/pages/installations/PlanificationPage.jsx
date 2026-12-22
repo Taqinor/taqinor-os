@@ -1077,11 +1077,11 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
 
 // Le geste « planifier ce chantier » pour les autres vues (Aujourd'hui, Matériel) :
 // le bouton ouvre CE dialogue ; sans les droits (ou au téléphone), il devient le
-// lien « Ouvrir le planning », qui dit ce qu'il fait.
-export function GestePlanifier({ cible, libelle, className, onFait }) {
+// lien « Ouvrir le planning », qui dit ce qu'il fait — ou rien (`sansRepli`).
+export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = false }) {
   const peut = usePeutPlanifier()
   const [ouvert, setOuvert] = useState(false)
-  if (!peut) return <Link to="/planification" className={className}>Ouvrir le planning</Link>
+  if (!peut) return sansRepli ? null : <Link to="/planification" className={className}>Ouvrir le planning</Link>
   return (
     <>
       <button type="button" className={className} onClick={() => setOuvert(true)}>{libelle}</button>
