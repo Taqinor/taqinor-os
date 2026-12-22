@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { readFileSync } from 'node:fs'
 import { formatDateTime } from '../../../lib/format'
@@ -1533,6 +1533,25 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     } finally {
       style.remove()
     }
+  })
+
+  /* ACAL2154 (écran, lot 73) — la carte DXF dont le fichier sortira SANS chaînes ne dit pas « Prêt » en vert : pastille d'avertissement
+     (celle des autres cartes qui manquent de quelque chose), et son invitation est un bouton qui mène à l'affectation des chaînes. */
+  it('ACAL2154 — carte DXF sans chaîne : pastille d’avertissement (pas « Prêt » vert) et bouton « Affecter les chaînes » vers l’affectation', async () => {
+    servir() // le contrat sert `dxf_porte_les_chaines: false`, cause `sans_affectation`
+    const Ou = () => <output data-testid="ou">{useLocation().search}</output>
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<><EtapeDocuments calepinageId={1} /><Ou /></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const pastille = await screen.findByTestId('cal-docs-pastille-dxf')
+    expect(pastille).toHaveAttribute('data-ton', 'manque')
+    expect(pastille.textContent).not.toMatch(/^Prêt/)
+    await userEvent.click(within((await screen.findByTestId('cal-docs-avis-dxf')).closest('article')).getByRole('button', { name: 'Affecter les chaînes' }))
+    expect(screen.getByTestId('ou')).toHaveTextContent('?onglet=affectation')
   })
 
   it('ACAL1301 — deux pièces servies sur cinq : les cartes gardent 148 px de haut, elles ne s’étirent pas à la colonne ; cinq pièces : rangées égales qui remplissent', async () => {

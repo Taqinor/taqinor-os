@@ -767,6 +767,17 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/204?onglet=materiel-electrique')
   })
 
+  it('ACAL2154 : chaînes non calculées SANS cause nommée — la ligne invite à les affecter, et le bouton mène à l’affectation', async () => {
+    const sansCause = { ...SANS_CHAINE, cause: '', geste: '', cible: undefined }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([sansCause]))
+    monterRoutes(206)
+    const ligneFroid = await screen.findByTestId('cal-pret-ligne-tension_froid')
+    expect(ligneFroid).toHaveTextContent('Non évaluée : chaînes non calculées')
+    await userEvent.click(within(ligneFroid).getByRole('button', { name: 'Affecter les chaînes' }))
+    expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/206?onglet=affectation')
+    expect(ongletParCle('affectation')).not.toBeNull()
+  })
+
   it('les pertes : la page des réglages, jamais `?onglet=reglages` (qui retombait sur « Plan importé »)', async () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
       aRegler('un_seul_chiffre', { etape: 'resultats', onglet: 'reglages', champ: '' })]))
