@@ -1,5 +1,6 @@
 import { type Ctx } from './context';
 import { type SerializedZone } from './prefill';
+import { documentVierge } from './tailleAuto';
 import { type PanAuChoix } from './zones';
 
 /**
@@ -12,6 +13,19 @@ import { type PanAuChoix } from './zones';
  */
 export function modeDuBesoinApresChargement(etaitAuto: boolean, estAutoApres: boolean): boolean {
   return etaitAuto ? true : estAutoApres;
+}
+
+/**
+ * Dossier relu : un pan automatique dont la pose est ENREGISTRÉE se recharge à la taille de cette pose. Une facture tapée
+ * depuis dicterait un autre nombre, donc une autre grille où la pose rejouée ne tiendrait plus : des panneaux enregistrés
+ * seraient perdus rien qu'en regardant le pan. (Pose retouchée à la main, ou saisie ordinaire sans dossier : inchangé.)
+ */
+export function chargerSansRetailler(ctx: Pick<Ctx, 'documentRelu'>, a: Pick<PanAuChoix, 'neededAuto' | 'neededPanels' | 'geometrieEnregistree'>, charger: () => void): void {
+  const pose = a.geometrieEnregistree;
+  if (!ctx.documentRelu || !a.neededAuto || !pose?.panels?.length || pose.poseManuelle) { charger(); return; }
+  a.neededPanels = pose.panels.length;
+  a.neededAuto = false;
+  try { charger(); } finally { a.neededAuto = true; }
 }
 
 /**
@@ -35,15 +49,18 @@ function empreinteDuPan(ctx: Ctx, a: PanAuChoix, zone: SerializedZone, choixConc
   ]);
 }
 
-/** Fin de « Voir » : note le pan s'il est sans géométrie au document (`serialiser` relève aussitôt l'empreinte). */
-export function noterPanVu(ctx: Ctx, id: string, serialiser: () => unknown): void {
+/** Fin de « Voir », ou de l'ouverture du document : note le pan s'il est sans géométrie au document (`serialiser` relève
+ *  aussitôt l'empreinte) et dit s'il l'est. Un document VIERGE (aucun pan posé) garde sa première pose automatique
+ *  (`tailleAuto.ts`) : elle est comptée à l'écran et enregistrée. */
+export function noterPanVu(ctx: Ctx, id: string, serialiser: () => unknown): boolean {
   const lues = ctx.documentRelu?.zones;
   const lue = Array.isArray(lues) ? (lues as SerializedZone[]).find((z) => z?.id === id) : undefined;
   const { [id]: _ancien, ...autres } = ctx.pansVus ?? {};
   void _ancien;
-  const sansPose = !!lue && !lue.geometry && lue.vertices?.length >= 3 && !ctx.areas.find((a) => a.id === id)?.geometrieEnregistree;
+  const sansPose = !!lue && !documentVierge(ctx.documentRelu) && !lue.geometry && lue.vertices?.length >= 3 && !ctx.areas.find((a) => a.id === id)?.geometrieEnregistree;
   ctx.pansVus = sansPose ? { ...autres, [id]: { empreinte: null, intact: true } } : autres;
   if (sansPose) serialiser();
+  return sansPose;
 }
 
 /** Retire des zones émises la géométrie des pans seulement regardés ; rend leurs ids (leur production ne s'écrit pas non plus). */
@@ -70,4 +87,26 @@ export function panActifSeulementVu(ctx: Ctx, serialiser: () => unknown): boolea
   if (!ctx.pansVus?.[ctx.activeAreaId]) return false;
   serialiser();
   return ctx.pansVus[ctx.activeAreaId].intact && !ctx.areas.find((a) => a.id === ctx.activeAreaId)?.geometrieEnregistree;
+}
+
+/** La pose de ce pan n'est-elle qu'une PROPOSITION ? Ce que l'écran compte comme posé est ce que le document émet : une
+ *  proposition n'est ni comptée ni écrite. (`actifVu` : la réponse de `panActifSeulementVu` pour le pan actif.) */
+export function poseSeulementProposee(ctx: Ctx, a: Pick<PanAuChoix, 'id' | 'geometrieEnregistree'>, actifVu: () => boolean): boolean {
+  if (a.id === ctx.activeAreaId) return actifVu();
+  return !!ctx.pansVus?.[a.id]?.intact && !a.geometrieEnregistree;
+}
+
+/** Quitter le pan actif : s'il n'a été que regardé, sa proposition s'efface (ni résultat, ni plan dessiné) et rien ne s'écrit. */
+export function quitterPanVu(ctx: Ctx, serialiser: () => unknown): boolean {
+  if (!panActifSeulementVu(ctx, serialiser)) return false;
+  const a = ctx.areas.find((x) => x.id === ctx.activeAreaId);
+  if (a) { a.result = null; a.renderPlan = null; }
+  return true;
+}
+
+/** « Garder cette pose » : un geste — la proposition devient la pose du pan, comptée et enregistrée. */
+export function garderPoseProposee(ctx: Ctx, id: string): void {
+  const { [id]: _garde, ...autres } = ctx.pansVus ?? {};
+  void _garde;
+  ctx.pansVus = autres;
 }

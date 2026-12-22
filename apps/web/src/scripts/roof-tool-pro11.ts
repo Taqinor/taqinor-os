@@ -238,7 +238,7 @@ import {
 import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
 import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, poseVivanteIntacte, empreintePoseVivante, referenceContourRing, deserializeHorizonProfileFromLayout, documentPorteUnePose } from './roofPro11/prefill';
-import { modeDuBesoinApresChargement, noterPanVu, panActifSeulementVu } from './roofPro11/besoinDuPanVu';
+import { chargerSansRetailler, modeDuBesoinApresChargement, noterPanVu, panActifSeulementVu, quitterPanVu } from './roofPro11/besoinDuPanVu';
 import { deplacerEpingleALaMain, latitudeDuCalcul, localiserSiTraceVisible, oublierEpingleDeplacee } from './roofPro11/provenanceEpingle'; // ACAL593 — sorti de prefill.ts ; T4-U4-013, T4-X2-005
 import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; // ACAL972
 import { createReperesUi } from './roofPro11/reperesChantier'; // ACAL593
@@ -1177,7 +1177,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     apresRendu: () => { formesToit.rafraichir(); toitParCotes.rafraichir(); }, // ACAL410 · ACAL422
     selectArea: (id: string) => selectArea(id), // ACAL554
     accesVivant: () => shadingUi.solarAccess()?.average ?? null, // ACAL728
-    etatCarte: () => optimizer.etatCarte(), // ACAL853
+    etatCarte: () => optimizer.etatCarte(), actifSeulementVu: () => panActifSeulementVu(ctx, () => geometrieZoneActive(ctx)), // ACAL853, ACAL2167
   });
   // ACAL422 — « Créer le toit » : longueur × largeur × orientation saisies, contour fermé par `close`.
   const toitParCotes = monterToitParCotes({
@@ -1867,7 +1867,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       ? applyDevisHydration(opts.hydrate.devis)
       : opts.hydrate?.lead
         ? applyHydration(opts.hydrate.lead)
-        : false;
+        : false; if (seeded) noterVu(); // ACAL2167 — pan ouvert sans pose au document
     // W93 — `initialQuery` est programmatique : on auto-sélectionne le 1ᵉʳ résultat (vol
     // direct), au lieu d'ouvrir la liste de suggestions. On ne géocode pas si on a déjà
     // hydraté un contour/pin (le vol vers le lead l'emporte).
@@ -2707,7 +2707,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
    *  liste des zones conservées). N'agit que si la zone active est fermée. */
   function addArea() {
     if (!closed || vertices.length < 3) return;
-    if (!seulementVu()) { capturerGeometrieActive(); snapshotActiveAreaGeometry(); snapshotActiveAreaResult(); } // ACAL28, ACAL2167
+    if (!quitterVu()) { capturerGeometrieActive(); snapshotActiveAreaGeometry(); snapshotActiveAreaResult(); } // ACAL28, ACAL2167
     const fresh = newAreaRecord();
     // ACAL308 (D-ACAL-20) — le jeu de réglages mémorisé du document se pose sur le pan NEUF,
     // avant son pavage ; les pans existants ne sont jamais touchés.
@@ -2767,8 +2767,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     poserValeursJeuVives(appliquerJeuAuPan(actif, jeu));
   }
 
-  /** ACAL2167 — le pan actif, sans pose au document, n'a été que regardé : le quitter n'écrit rien sur lui. */
-  const seulementVu = () => panActifSeulementVu(ctx, () => geometrieZoneActive(ctx));
+  /** ACAL2167 — pan sans pose au document, chargé (ouverture, « Voir ») : sa pose n'est que proposée ; le quitter alors n'écrit rien. */
+  function noterVu() { if (noterPanVu(ctx, activeAreaId, () => geometrieZoneActive(ctx))) renderAreasPanel(); } function quitterVu() { return quitterPanVu(ctx, () => geometrieZoneActive(ctx)); }
   /** « Voir » une zone : fige la zone active d'abord, puis charge la zone choisie. */
   function selectArea(id: string, garderCamera = false) {
     if (id === activeAreaId) return;
@@ -2777,15 +2777,15 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     const actif = activeArea();
     const geoVive = actif && closed && vertices.length >= 3 ? geometrieZoneActive(ctx, activeSolarAccessMeta() ?? undefined) : null;
     // Lot 69 (reprise) — le document n'est gardé tel quel que si la pose vivante est encore EXACTEMENT celle rejouée (`poseVivanteIntacte`).
-    if (!seulementVu() && !(actif && selectionSansChangement(actif, { vertices, obstacles, roofType, pitchDeg, facingAzimuthDeg, facingManual, neededPanels, neededAuto }, geoVive, poseVivanteIntacte(ctx, geoVive)))) { // ACAL1916 — « Voir » ne réécrit pas un pan intact
+    if (!quitterVu() && !(actif && selectionSansChangement(actif, { vertices, obstacles, roofType, pitchDeg, facingAzimuthDeg, facingManual, neededPanels, neededAuto }, geoVive, poseVivanteIntacte(ctx, geoVive)))) { // ACAL1916 — « Voir » ne réécrit pas un pan intact
       capturerGeometrieActive(); // ACAL28
       snapshotActiveAreaGeometry();
       snapshotActiveAreaResult();
     }
     activeAreaId = id;
-    const besoinEtaitAuto = target.neededAuto; loadArea(target, garderCamera);
+    const besoinEtaitAuto = target.neededAuto; chargerSansRetailler(ctx, target, () => loadArea(target, garderCamera));
     neededAuto = modeDuBesoinApresChargement(besoinEtaitAuto, neededAuto); // « Voir » ne fige pas le besoin du pan regardé (calcul de chargement)
-    noterPanVu(ctx, id, () => geometrieZoneActive(ctx)); // ACAL2167 — sans pose au document : calculée pour l'écran, jamais émise
+    noterVu(); // ACAL2167 — sans pose au document : calculée pour l'écran, jamais émise
   }
 
   /** Supprime une zone. Si c'était l'active, on bascule sur la première restante (chargée),
@@ -2804,7 +2804,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (wasActive) {
       const next = areas[0];
       activeAreaId = next.id;
-      loadArea(next);
+      const auto = next.neededAuto; chargerSansRetailler(ctx, next, () => loadArea(next)); neededAuto = modeDuBesoinApresChargement(auto, neededAuto); noterVu();
     } else {
       renderAreasPanel();
     }
@@ -4311,7 +4311,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       }
       if (!closed && vertices.length === 0) { // ACAL421 — le pan vide de départ n'est pas gardé
         areas.splice(areas.findIndex((a) => a.id === activeAreaId), 1);
-      } else if (!seulementVu()) {
+      } else if (!quitterVu()) {
         if (closed && vertices.length >= 3) capturerGeometrieActive();
         snapshotActiveAreaGeometry();
         snapshotActiveAreaResult();

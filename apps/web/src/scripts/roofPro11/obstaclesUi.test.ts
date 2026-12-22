@@ -1854,6 +1854,57 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     voir(p2);
     expect(JSON.stringify(pose().geometry)).toBe(posee); // et le quitter ensuite la garde
   });
+  // Ce que l'écran compte comme POSÉ est ce que le document enregistre, à tout moment.
+  const enregistres = () => { const d = api.doc(); const n = d.zones.reduce((t, z) => t + (z.geometry?.count ?? 0), 0); expect(d.result!.panels).toBe(n); return n; };
+  async function pan1SansPose(actif?: 'p1') {
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    const sans = doc.zones.find((z) => z.id === p1)!;
+    delete sans.geometry; delete sans.result; delete (doc as { result?: unknown }).result; // le total stocké comptait les deux pans
+    if (actif) doc.activeAreaId = p1;
+    return { ...(await rouvrir(doc)), p1, p2 };
+  }
+  const garder = (id: string) => document.querySelector<HTMLElement>(`[data-area-garder="${id}"]`);
+  it.each([null, '3000'])('ACAL2167 — pan sans pose regardé (facture tapée : %s) : total affiché == total du document, avant et après « Garder cette pose »', async (facture) => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await pan1SansPose();
+    const avant = total();
+    expect(avant).toBeGreaterThan(0); expect(avant).toBe(enregistres());
+    voir(p1);
+    if (facture) setBill(facture);
+    expect(total()).toBe(enregistres());
+    if (!facture) {
+      expect(total()).toBe(avant);
+      expect(document.querySelector(`[data-area-row="${p1}"]`)!.textContent).toMatch(/Aucune pose enregistrée · proposition de \d+ panneaux, non comptée/);
+    }
+    garder(p1)?.click();
+    expect(garder(p1)).toBeNull();
+    expect(total()).toBe(enregistres());
+    expect(total()).toBeGreaterThan(facture ? 0 : avant);
+    expect(zone(null as never, p1).geometry!.count).toBeGreaterThan(0); // la pose du pan est enregistrée
+    voir(p2);
+    expect(total()).toBe(enregistres());
+    expect(zone(null as never, p1).geometry!.count).toBeGreaterThan(0);
+  });
+  it('ACAL2167 — pan sans pose déjà actif à l’ouverture : ouvrir n’écrit rien et ne compte rien, le quitter non plus', async () => {
+    outilMonte.plan = true;
+    const { ctx, p1, p2 } = await pan1SansPose('p1');
+    expect(ctx.activeAreaId).toBe(p1);
+    const ouvert = texteDoc();
+    expect(zone(ctx, p1)).not.toHaveProperty('geometry');
+    expect(total()).toBe(enregistres()); expect(garder(p1)).not.toBeNull();
+    voir(p2);
+    expect(texteDoc()).toBe(ouvert); expect(total()).toBe(enregistres());
+    expect(ctx.areas.find((a) => a.id === p1)).toMatchObject({ result: null, renderPlan: null }); // la carte ne le dessine pas posé
+  });
+  it('ACAL2167 — document vierge (aucun pan posé) : sa première pose automatique est comptée ET enregistrée', async () => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    for (const z of doc.zones) { delete z.geometry; delete z.result; }
+    await rouvrir(doc);
+    for (const id of [p1, p2]) { voir(id); expect(total()).toBeGreaterThan(0); expect(total()).toBe(enregistres()); }
+  });
 });
 
 // Rejeu 32 — toit à deux pans fermé : un clic (souris, ou tap au doigt, même `click` de MapLibre) sur l'AUTRE pan ne le
