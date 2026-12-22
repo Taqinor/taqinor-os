@@ -1,13 +1,13 @@
 // Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi) ; la carte de l'étape Électrique ne dit
 // plus « Onduleur à désigner » sans rien d'autre : elle dit que le calcul compte cet onduleur et qu'aucun modèle n'est désigné.
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 vi.mock('../../../api/calepinageApi', () => ({ default: { calepinages: {} } }))
 
 import { sousTitrePose } from '../atelier/coque/projet'
-import { CarteOnduleur } from './EtapeElectrique'
+import { AvisSectionMasquee, CarteOnduleur } from './EtapeElectrique'
 import { publierLecturePret } from '../commun/lecturePretAEnvoyer'
 import CarteBatterie from './CarteBatterie'
 import { ligneCalculSansModele } from './entreeElectrique'
@@ -343,5 +343,20 @@ describe('Rejeu 33 — la carte, l’en-tête et « Le devis portera » nomment 
     expect(sousTitrePose(resultat)).toBe('8 panneaux · 5,68 kWc · 1 onduleur 10 kW')
     expect(await screen.findByText(`Module 580 Wc · ${nom}`)).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/5 ?kW Monophasé/)
+  })
+})
+
+describe('Lien d\u2019un refus vers une section masquée (pose changée depuis le raccordement)', () => {
+  it('dit la vraie première étape puis le geste demandé, et le bouton refait le raccordement', () => {
+    const onRefaire = vi.fn()
+    render(<AvisSectionMasquee champ="acal154-champ-justification_continuite" onRefaire={onRefaire} />)
+    expect(screen.getByText('La pose a changé depuis le raccordement : refaites le raccordement, puis cochez la justification de la continuité de la terre (« Mise à la terre »).')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la pose et refaire le raccordement' }))
+    expect(onRefaire).toHaveBeenCalledTimes(1)
+  })
+
+  it('en lecture seule le geste est grisé', () => {
+    render(<AvisSectionMasquee champ="acal154-champ-justification_continuite" onRefaire={() => {}} lectureSeule />)
+    expect(screen.getByRole('button', { name: /refaire le raccordement/ }).disabled).toBe(true)
   })
 })

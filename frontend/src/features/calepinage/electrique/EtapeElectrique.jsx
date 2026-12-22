@@ -57,9 +57,28 @@ const SECTIONS_SUR_LE_CABLAGE = ['verdict-electrique', 'cheminement-cables', 'ra
 const OUVERTURE = 'verdict-electrique'
 const nb = (v, decimals = 0) => formatNumber(v, { decimals, locale: 'fr' })
 
+// Lot 69 (refus-section-masquee) — ce que « Régler » (`?champ=`) demandait, dit en clair quand la section qui le porte est masquée.
+const GESTE_DU_CHAMP = {
+  'acal154-champ-justification_continuite': 'cochez la justification de la continuité de la terre (« Mise à la terre »)',
+}
+
+/** La vraie première étape quand le lien d'un refus mène à une section masquée (pose changée depuis le raccordement) :
+    refaire le raccordement, puis le geste demandé. Le bouton enregistre la pose et relit le raccordement. */
+export function AvisSectionMasquee({ champ, onRefaire, enCours = false, lectureSeule = false }) {
+  const suite = GESTE_DU_CHAMP[champ] || 'réglez ensuite le point demandé'
+  return (
+    <div role="alert" data-testid="cal-elec-section-masquee" className="cel-refus">
+      <p>{`La pose a changé depuis le raccordement : refaites le raccordement, puis ${suite}.`}</p>
+      <button type="button" className="cel-bouton-contour" disabled={lectureSeule || enCours} onClick={onRefaire}>
+        Enregistrer la pose et refaire le raccordement
+      </button>
+    </div>
+  )
+}
+
 /* Les props du rail (calepinageId, builderApi, onRecharger, lectureSeule, documentVivant) sont
    relayées TELLES QUELLES à chaque section avancée. */
-function Section({ cle, libelle, propsDuRail, surEnregistre, perime = false }) {
+function Section({ cle, libelle, propsDuRail, surEnregistre, perime = false, arrivee = null }) {
   const Composant = perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) ? null : ongletParCle(cle)?.composant
   return (
     <AccordionItem value={cle} data-testid={`cal-electrique-section-${cle}`}>
@@ -68,7 +87,8 @@ function Section({ cle, libelle, propsDuRail, surEnregistre, perime = false }) {
         <ErrorBoundary fallback={<p role="alert" className="text-sm text-destructive">{`La section « ${libelle} » n’a pas pu s’afficher.`}</p>}>
           <Suspense fallback={<Spinner />}>
             {Composant && <Composant {...propsDuRail} surEnregistre={surEnregistre} />}
-            {perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) && (
+            {perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) && arrivee && <AvisSectionMasquee {...arrivee} />}
+            {perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) && !arrivee && (
               <p className="cel-refus">Le câblage date d’avant le dernier changement de la pose : recalculez-le pour le lire ici.</p>
             )}
           </Suspense>
@@ -482,7 +502,8 @@ export default function EtapeElectrique(props) {
           <AccordionTrigger className="cel-avances-lien">Réglages avancés</AccordionTrigger>
           <AccordionContent>
             <Accordion type="multiple" value={sections} onValueChange={setSections}>
-              {SECTIONS_ELECTRIQUES.map((s) => <Section key={s.cle} {...s} propsDuRail={propsDuRail} surEnregistre={relire} perime={perime} />)}
+              {SECTIONS_ELECTRIQUES.map((s) => <Section key={s.cle} {...s} propsDuRail={propsDuRail} surEnregistre={relire} perime={perime}
+                arrivee={champArrivee && s.cle === demandee ? { champ: champArrivee, onRefaire: recalculer, enCours: recalcul.enCours, lectureSeule } : null} />)}
             </Accordion>
           </AccordionContent>
         </AccordionItem>
