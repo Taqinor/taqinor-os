@@ -4,7 +4,7 @@
 Une version remise est resservie tant que son empreinte tient
 (:mod:`services.empreinte_livrable`). Un rapport imprimé AUTREMENT doit donc
 monter ``VERSION_RENDU`` ; pour que l'oubli se voie, la valeur
-:func:`empreinte_du_rendu` est figée à côté de la version et un test les
+:func:`_empreinte_du_rendu` est figée à côté de la version et un test les
 compare.
 
 Ce qui est gardé : le code et les données qui font le TEXTE ou le DESSIN du
@@ -24,7 +24,7 @@ import hashlib
 import re
 from pathlib import Path
 
-__all__ = ['COMMANDE', 'empreinte_du_rendu', 'figer']
+__all__ = ['COMMANDE', 'figer']
 
 #: La commande citée par le test quand la valeur ne tient plus.
 COMMANDE = ('python backend/django_core/apps/calepinage/services/'
@@ -136,7 +136,7 @@ def _definitions(chemin, noms):
                      for nom in noms).encode('utf-8')
 
 
-def empreinte_du_rendu():
+def _empreinte_du_rendu():
     """Le SHA-256 de tout ce qui met le rapport d'étude en page."""
     pieces = {chemin: _contenu(chemin) for chemin in FICHIERS}
     for fichier in (_SERVICES / 'rapport').glob('*.py'):
@@ -159,7 +159,7 @@ def figer():
     texte = module.read_bytes().decode('utf-8')
     fin = '\r\n' if '\r\n' in texte else '\n'
     version = int(re.search(r'^VERSION_RENDU = (\d+)', texte, re.M).group(1))
-    valeur = empreinte_du_rendu()
+    valeur = _empreinte_du_rendu()
     ligne = "    %d: '%s'," % (version, valeur)
     texte, remplacees = re.subn(r"^    %d: '[0-9a-f]*'," % version, ligne,
                                 texte, flags=re.M)
