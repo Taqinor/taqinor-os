@@ -111,6 +111,7 @@ retiré plus un hook ajouté.
 | `cal-devis-generation-continue` | génération longue : l’écran dit que le calcul continue (ACAL1972). |
 | `cal-devis-attente-simulation` | « Générer le devis » : phrase d’attente sous le bouton du bas pendant le 409 « simulation en cours » (jusqu’au 201). |
 | `cal-devis-attente-simulation-haut` | coque : la même phrase, sous le bouton du haut. |
+| `cal-devis-attente-lecture-haut` | coque : sous le bouton du haut, la phrase « Lecture de la fiche… » tant que la lecture du devis attend, geste non parti. |
 | `cal-devis-refus` | devis refus serveur. |
 | `cal-devis-refus-connu` | devis : refus servi dès l’ouverture (« panneaux déjà en place »), dit sous le bouton désactivé (ACAL2112). |
 | `cal-devis-refus-connu-haut` | coque : la même phrase, sous le bouton du haut (ACAL2112). |
@@ -1189,6 +1190,8 @@ retiré plus un hook ajouté.
 | `cal-res-devis-sans-ecart` | étape Résultats : ligne sourdine « Devis lié : … » quand le devis lié n'a pas d'écart servi (motif servi, rien d'inventé). |
 | `cal-res-suppose` | étape Résultats, mode Guidé : bloc unique « Ce que ce résultat suppose » (pertes appliquées, replis servis avec le lien vers leur champ, détail à déplier). |
 | `cal-res-suppose-bloc` | étape Résultats, mode Expert : bloc « Ce que ce résultat suppose » limité aux pertes ; absent si aucune n'est servie. |
+| `cal-res-suppose-legende` | étape Résultats, bloc « Ce que ce résultat suppose » : la ligne de légende sous la liste des pertes (réglages). |
+| `cal-res-postes-legende` | étape Résultats, carte des postes de pertes (Guidé et Expert) : la ligne de légende des effets, sous le total et avant la liste des postes. |
 | `cal-res-suppose-pertes` | étape Résultats : bloc « Ce que ce résultat suppose », les pertes réellement appliquées et servies (salissure, vieillissement, écarts entre panneaux) ; absent si aucune n'est servie. |
 | `cal-res-mois-sans-conso` | étape Résultats : ligne « Consommation non tracée » de « Mois par mois » (motif d’absence servi, sinon phrase fixe). |
 | `cal-resultats-pied-motif` | étape Résultats : motif servi de la durée affiché dans le pied, avec son lien vers la donnée manquante. |
