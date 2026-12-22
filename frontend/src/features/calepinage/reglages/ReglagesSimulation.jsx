@@ -9,6 +9,7 @@ import { useFormSafety } from '../../../ui/useFormSafety'
 import ReglagesSite from './ReglagesSite'
 import ReglagesGabaritsObstacle from './ReglagesGabaritsObstacle'
 import DemarrageRapide from './DemarrageRapide'
+import { referenceLisible } from './profilDepart'
 import ReglagesNorme from './ReglagesNorme'
 import ReglagesLestage from './ReglagesLestage'
 import ReglagesRetraitsAretes from './ReglagesRetraitsAretes'
@@ -263,7 +264,7 @@ function LigneReglage({ r, ligne, erreur, disabled, onChange }) {
       </legend>
       {r.reference && (
         <p className="text-xs text-muted-foreground" data-testid={`calx69-aide-${r.cle}`}>
-          {r.reference}
+          {referenceLisible(r.reference)}
         </p>
       )}
       {aide && (
@@ -301,9 +302,9 @@ function LigneReglage({ r, ligne, erreur, disabled, onChange }) {
           <span className="text-xs text-muted-foreground">Référence (facultatif)</span>
           <input
             type="text"
-            value={ligne.reference}
+            value={ligne.referenceTapee ? ligne.reference : referenceLisible(ligne.reference)}
             disabled={disabled}
-            onChange={(e) => majer('reference', e.target.value)}
+            onChange={(e) => { majer('reference', e.target.value); majer('referenceTapee', true) }}
             className={CLASSE_CHAMP}
           />
         </label>
