@@ -724,6 +724,65 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             for pk in prechargees:
                 self.assertEqual(lecture_liste.production_servie(lignes[pk])[1], lecture_liste.NATURE_SIMULATION)
 
+    #: Lot 73 (E2, point 3) — requêtes AJOUTÉES par ligne jugée quand le matériel est RÉEL :
+    #: ``electrique.resoudre_materiel`` lit chaque produit désigné par
+    #: ``apps.stock.selectors.get_produit_scoped`` (sans mémo) puis sa fiche
+    #: (``specs_for_produit``), module et onduleur : au plus 2 × (produit + fiche + famille)
+    #: + 2 de marge. Les supprimer demande un mémo de page dans ``stock.selectors`` ou un
+    #: lecteur injecté dans ``resoudre_materiel`` (``electrique.py``, gelé : ≥ 2 000 lignes).
+    _REQUETES_PAR_LIGNE_MATERIEL_REEL = 8
+
+    def test_a5_liste_jugee_sur_materiel_reel_croissance_bornee(self):
+        """Lot 73 (E2) — témoin SANS ``patch_materiel`` : le jugement « à jour » lit le VRAI
+        matériel du catalogue (produits et fiches en base). À 8 puis 16 lignes jugées, le
+        ``resultat`` entier n'est jamais transféré et la croissance du nombre de requêtes reste
+        bornée par ``_REQUETES_PAR_LIGNE_MATERIEL_REEL`` par ligne ajoutée (voir sa note)."""
+        import copy
+
+        from apps.calepinage.services.electrique import CLE_ENTREE, enregistrer_fournisseur_temperatures
+        from apps.crm.models import Lead
+        from apps.stock.models import FicheTechnique, Produit
+
+        from .acal_livrables_helpers import LAYOUT_SIMULABLE, calepinage_simule_reel
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        produits = {}
+        for role, champs in (('module', {'vmp_v': 41.4, 'voc_v': 49.3, 'isc_a': 18.59, 'imp_a': 17.59,
+                                         'pmax_wc': 710.0}),
+                             ('onduleur', {'ond_n_mppt': 2, 'ond_mppt_v_min': 160.0, 'ond_mppt_v_max': 950.0,
+                                           'ond_v_max_abs': 1100.0, 'ond_i_max_mppt_a': 26.0,
+                                           'ond_ac_kw': 10.0, 'ond_phases': 3})):
+            produit = Produit.objects.create(
+                company=self.company, nom='Témoin lot 73 %s' % role, sku='LOT73-%s' % role,
+                prix_achat=Decimal('999'), prix_vente=Decimal('1500'), quantite_stock=1)
+            FicheTechnique.objects.create(company=self.company, produit=produit, type_fiche=role, **champs)
+            produits[role] = produit.pk
+        simule = calepinage_simule_reel()
+
+        def semer(nombre):
+            for rang in range(nombre):
+                resultat = copy.deepcopy(simule.resultat)
+                resultat[CLE_ENTREE] = {**resultat[CLE_ENTREE], 'module_produit': produits['module'],
+                                        'onduleur_produit': produits['onduleur']}
+                lead = Lead.objects.create(company=self.company, nom='Réelle %d-%d' % (nombre, rang))
+                Calepinage.objects.create(
+                    company=self.company, lead_id=lead.pk, devis=self._devis(), titre='Réelle %d' % rang,
+                    roof_layout=copy.deepcopy(LAYOUT_SIMULABLE), resultat=resultat)
+
+        semer(8)
+        _lire_liste(self)  # à blanc : caches de processus
+        lignes_8, capture_8 = _lire_liste(self)
+        semer(8)
+        lignes_16, capture_16 = _lire_liste(self)
+        self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
+        self.assertTrue(any('"stock_produit"' in requete['sql'] for requete in capture_16.captured_queries),
+                        'le jugement doit lire le catalogue réel (sinon le témoin ne mesure rien)')
+        self.assertEqual((_resultat_entier_charge(capture_8), _resultat_entier_charge(capture_16)), (0, 0))
+        croissance = len(capture_16.captured_queries) - len(capture_8.captured_queries)
+        self.assertLessEqual(croissance, 8 * self._REQUETES_PAR_LIGNE_MATERIEL_REEL,
+                             '%d requêtes de plus pour 8 lignes' % croissance)
+
     def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
         from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi
 
