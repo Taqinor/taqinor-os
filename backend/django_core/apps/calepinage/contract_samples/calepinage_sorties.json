@@ -8,6 +8,7 @@
     "version_moteur": "calepinage-1.0.0",
     "dxf_porte_les_chaines": false,
     "dxf_sans_chaines_cause": "sans_affectation",
+    "dxf_sans_chaines_motif": null,
     "sorties": [
       {
         "code": "planche_pdf",
@@ -135,6 +136,7 @@
     "version_moteur": null,
     "dxf_porte_les_chaines": false,
     "dxf_sans_chaines_cause": "non_enregistre",
+    "dxf_sans_chaines_motif": null,
     "sorties": [
       {
         "code": "planche_pdf",

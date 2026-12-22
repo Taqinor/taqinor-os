@@ -467,6 +467,15 @@ def _pourquoi_sans_chaine(conception, resolu):
     return '', '', None
 
 
+def pourquoi_sans_chaine_du_calepinage(calepinage):
+    """Lot 73 (E) — LA cause d'un calepinage sans chaîne, UNE lecture pour la carte DXF (``sorties/`` ›
+    ``dxf_sans_chaines_cause``) et pour les lignes de chaîne de l'étape Électrique (:func:`controles_electriques`) :
+    ``(cause, geste, cible)`` quand le calcul nomme ce qui empêche les chaînes (matériel, fiche, aucun module posé),
+    ``('', '', None)`` sinon — seul ce cas vide veut dire « aucune chaîne affectée »."""
+    _publication, conception, resolu = _rapport(calepinage)
+    return _pourquoi_sans_chaine(conception, resolu)
+
+
 def _sans_chaine(code, libelle, pourquoi):
     """La ligne d'un verdict de chaîne absent : le texte reste celui d'aujourd'hui,
     la CAUSE et le geste qui la lèvent sont dits quand le calcul les nomme.
@@ -796,7 +805,7 @@ def controles_electriques(calepinage):
     poly = [m for m in motifs if m['code'] in (
         CODE_POLYSTRING, 'CH_PANS_PARTAGENT_UNE_ENTREE')]
     terre = [m for m in motifs if str(m['code']).startswith('TERRE_')]
-    pourquoi = _pourquoi_sans_chaine(conception, resolu)  # ACAL2013 : la cause, pas un « non calculé » muet
+    pourquoi = pourquoi_sans_chaine_du_calepinage(calepinage)  # ACAL2013 ; lot 73 (E) : celle de la carte DXF
     detail = [
         materiel,
         _tension_froid(verdicts, pourquoi), _tension_chaud(verdicts, pourquoi),

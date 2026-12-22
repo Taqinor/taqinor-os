@@ -59,9 +59,11 @@ export function chainesDansLeDxf(resultat) {
 }
 
 /** ACAL2154 — l'avis de la carte DXF sans chaîne : recalcul, sinon la cause servie (`sorties/` › `dxf_sans_chaines_cause`). */
-function avisDeLaCarte(carte, enRecalcul, cause) {
+function avisDeLaCarte(carte, enRecalcul, cause, motif) {
   if (enRecalcul || cause === 'en_recalcul') return carte.avisSansChaineEnRecalcul
   if (cause === 'planche_refusee' && carte.avisPlanRefuse) return carte.avisPlanRefuse
+  // Lot 73 (E) — chaînes non calculables : la cause nommée, celle des lignes de chaîne de l'étape Électrique.
+  if (cause === 'chaines_non_calculables' && motif?.cause) return `Le plan ne porte pas les chaînes : ${motif.cause}`
   return cause === 'sans_affectation' && carte.avisSansAffectation ? carte.avisSansAffectation : carte.avisSansChaine
 }
 
@@ -72,6 +74,7 @@ function avisDeLaCarte(carte, enRecalcul, cause) {
     `chainesDansLeDxf(resultat servi)` (ou la clé `dxf_porte_les_chaines` de `sorties/`, quand le serveur la sert) — la carte DXF ne promet la chaîne que si le fichier la porte. */
 export function cartesGuide(documents, sorties, {
   sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
+  motifSansChaine = null,
 } = {}) {
   return CARTES.flatMap((carteBrute) => {
     let carte = carteBrute
@@ -88,10 +91,14 @@ export function cartesGuide(documents, sorties, {
         ...carte,
         description: carte.descriptionSansChaine,
         // ACAL1726 — l'avis (« enregistrez… ») est celui du DXF ; le plan de pose se contente d'un texte juste.
-        ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, enRecalcul, causeSansChaine) } : {}),
+        ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, enRecalcul, causeSansChaine, motifSansChaine) } : {}),
       }
       // ACAL2154 — sans chaîne affectée, la carte n'est pas « Prête » en vert : elle dit le geste et y mène.
+      // Lot 73 (E) — « Affecter les chaînes » sur le seul signal `sans_affectation` ; une autre cause mène à SON geste.
       if (carte.avis && carte.avis === carte.avisSansAffectation && !enRecalcul) carte = { ...carte, aAffecter: true }
+      else if (carte.avisSansChaine && causeSansChaine === 'chaines_non_calculables' && !enRecalcul) {
+        carte = { ...carte, reglage: { geste: motifSansChaine?.geste || '', onglet: motifSansChaine?.cible?.onglet || '' } }
+      }
     }
     if (enRecalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
     let apercu = null
