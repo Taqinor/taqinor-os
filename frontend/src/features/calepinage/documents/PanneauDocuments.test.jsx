@@ -72,6 +72,7 @@ import DocumentsExpert, { PanneauDocuments } from './PanneauDocuments'
 import EtapeDocuments from './EtapeDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
+import ColonneDocuments from './ColonneDocuments'
 
 const APP = 'calepinage'
 const NOM = 'calepinage_documents'
@@ -1926,6 +1927,22 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(enRecalcul.mention).toBe('Provisoire — conception en recalcul')
     const avecChaine = cartesGuide([], sorties, { chainesDansLeDxf: true }).find((c) => c.cle === 'dxf')
     expect(avecChaine.avis).toBeUndefined()
+  })
+
+  // ACAL2155 — la note et le rapport disent leur péremption ; schéma et DXF « Provisoire » par `sorties/` ; le plan reste prêt.
+  it('ACAL2155 — simulation périmée et conception en recalcul : chaque carte dépendante le dit, le plan de pose reste prêt', () => {
+    const motif = 'Note de calcul : simulation périmée : le matériel a changé depuis le calcul du 22/12/2026.'
+    const servi = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: false, motif_indisponible: motif, format: 'pdf' }, { code: 'dxf', disponible: true, format: 'dxf' }]
+    const docs = [{ code: 'plan_cablage', disponible: true }, { code: 'rapport_etude', disponible: false, manque: [{ libelle: 'Simulation à jour de la conception enregistrée' }] }]
+    const par = (cause) => Object.fromEntries(cartesGuide(docs, servi, { chainesDansLeDxf: false, enRecalcul: false, causeSansChaine: cause }).map((c) => [c.cle, c]))
+    const recalcul = par('en_recalcul')
+    expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
+    expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
+    expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined])
+    expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
+    const jeu = (simulation) => render(<MemoryRouter><ColonneDocuments calepinageId={7} cartes={[{ cle: 'note_calcul', titre: 'N', description: 'd', disponible: false, motif: 'périmée', entree: { format: 'pdf' }, simulation }]} enCoursDe={() => false} erreursDe={() => null} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+    jeu('en_cours'); expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Simulation en cours'); expect(screen.queryByTestId('cal-docs-relancer-note_calcul')).toBeNull(); cleanup()
+    jeu('a_relancer'); expect(screen.getByTestId('cal-docs-relancer-note_calcul')).toHaveAttribute('href', expect.stringContaining('/7'))
   })
 
   it('ACAL2154 — enregistré sans chaîne affectée : l’avis dit d’affecter les chaînes ; non enregistré : d’enregistrer', () => {
