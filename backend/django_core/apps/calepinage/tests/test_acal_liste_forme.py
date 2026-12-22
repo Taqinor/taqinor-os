@@ -1072,3 +1072,25 @@ class OnduleurRangeDeLaListeTest(BaseApiCalepinage):
             servies, _capture = calx390._lire_liste(self)
         self.assertEqual(compose.call_count, 0)
         self.assertNotEqual(servies[0]['production_nature'], fiche)  # le trou que l'empreinte ferme
+
+    def test_lead_mis_a_la_corbeille_apres_la_simulation_la_liste_recompose(self):
+        """Corbeille — ``services.devis._lead_et_client`` refuse de composer pour un lead à la corbeille : l'onduleur
+        du devis passe de l'onduleur rangé à ``None``. Composition RÉELLE (catalogue composable, lead résidentiel
+        monophasé sans batterie) : l'onduleur rangé n'est pas ``None`` ; le lead mis à la corbeille après la
+        simulation change l'empreinte rangée, la liste recompose la ligne et rend le verdict de la fiche."""
+        from apps.calepinage.services import devis_apercu
+        from apps.crm.models import Lead
+
+        produits = calx390._catalogue_composable(self.company, 'corbeille')
+        pk, = self._semer_libres(produits, 1, 'corbeille')
+        lead_id = Calepinage.objects.get(pk=pk).lead_id
+        Lead.all_objects.filter(pk=lead_id).update(
+            raccordement='monophase', type_installation='residentiel', batterie_souhaitee='sans')
+        self.assertIsNotNone(self._ranger_comme_la_simulation(pk)['devis'])
+        Lead.all_objects.filter(pk=lead_id).update(is_deleted=True)
+        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
+        with espion as compose:
+            servies, _capture = calx390._lire_liste(self)
+        self.assertEqual({ligne['id']: ligne['production_nature'] for ligne in servies}, {pk: self._fiche(pk)})
+        self.assertIn(pk, {appel.args[0].pk for appel in compose.call_args_list})
+        self.assertIsNone(devis_apercu.onduleur_du_devis(Calepinage.objects.get(pk=pk)))

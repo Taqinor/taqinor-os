@@ -381,10 +381,11 @@ def _cle_de_l_onduleur_du_devis(calepinage):
 def _empreinte_des_entrees_onduleur(calepinage, cle=None):
     """L'empreinte (sha256) rangée sous ``entrees`` : la clé du mémo (:func:`_cle_de_l_onduleur_du_devis`), plus ce
     que la composition lit du LEAD pour le matériel (``ventes.domain.taille.empreinte_du_lead_pour_le_materiel``, le
-    lead par ``selectors.lead_lu`` : une requête pour toute la page de liste), les marques épinglées de la société
-    (``ventes.domain.catalogue.empreinte_des_marques_preferees``, une lecture par page) et le vivier onduleurs et
-    batteries du catalogue (``empreinte_du_vivier_onduleurs_batteries`` : prix, archivage, stock batterie ; une lecture
-    par page)."""
+    lead par ``selectors.lead_lu`` : une requête pour toute la page de liste) et sa mise à la corbeille
+    (``services.devis._lead_et_client`` refuse alors de composer : plus d'onduleur du devis), les marques épinglées
+    de la société (``ventes.domain.catalogue.empreinte_des_marques_preferees``, une lecture par page) et le vivier
+    onduleurs et batteries du catalogue (``empreinte_du_vivier_onduleurs_batteries`` : prix, archivage, stock
+    batterie ; une lecture par page)."""
     import hashlib
 
     from apps.ventes.domain.catalogue import empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries
@@ -399,8 +400,9 @@ def _empreinte_des_entrees_onduleur(calepinage, cle=None):
     vivier = None if company is None else selectors.lu_pour_la_page(
         ('vivier_onduleurs_batteries', calepinage.company_id), lambda: empreinte_du_vivier_onduleurs_batteries(company))
     cle = _cle_de_l_onduleur_du_devis(calepinage) if cle is None else cle
-    return hashlib.sha256('|'.join((cle, str(empreinte_du_lead_pour_le_materiel(lead)), str(marques), str(vivier)))
-                          .encode('utf-8')).hexdigest()
+    corbeille = str(getattr(lead, 'is_deleted', None))
+    return hashlib.sha256('|'.join((cle, str(empreinte_du_lead_pour_le_materiel(lead)), corbeille, str(marques),
+                                    str(vivier))).encode('utf-8')).hexdigest()
 
 
 def onduleur_retenu_a_ranger(calepinage, conception, materiel, *substitutions):
