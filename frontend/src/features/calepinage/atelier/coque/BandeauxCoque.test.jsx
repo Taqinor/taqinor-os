@@ -1467,3 +1467,34 @@ describe('P90-8 — bandeau du brouillon hors téléphone : les deux actions res
     expect(vu('[data-testid="cal-brouillon-detail"]').flexBasis).toBe('200px')
   })
 })
+
+/* Lot 69, P90-12 — à 1024 × 768, le lecteur du soleil partait à droite de la légende avec un curseur à largeur fixe : « Été »
+   passait sous le volet de l'étape. jsdom n'évalue pas `@media` : on lit la requête dans le CSSOM, puis on pose ses règles
+   sur les VRAIES feuilles ; la largeur se revoit à l'écran. */
+describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur, curseur rétrécissable', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  it('le lecteur est borné à droite, son curseur rétrécit, la légende se pose au-dessus', () => {
+    const poser = (texte) => {
+      const s = document.createElement('style')
+      s.textContent = texte
+      document.head.appendChild(s)
+      return s
+    }
+    const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
+    const feuille = poser(lire('features/calepinage/atelier/coque/tablette.css'))
+    const tablette = [...feuille.sheet.cssRules].find((r) => r.media?.mediaText.includes('1279px'))
+    expect(tablette?.media.mediaText).toContain('1024px')
+    const regles = [...tablette.cssRules].map((r) => r.cssText).join('\n')
+    poser(lire('styles/calepinage/52-etape-panneaux.css'))
+    poser(lire('styles/calepinage/56-coque-responsive.css'))
+    poser(regles)
+    document.body.innerHTML = `<div class="cal-coque"><div class="cal-carte-soleil"><div class="cal-pan-legende"></div>
+      <div class="cal-pan-lecteur"><div class="cal-pan-curseur"></div></div></div></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-pan-lecteur').left).toBe('16px')
+    expect(vu('.cal-pan-lecteur').right).toBe('16px')
+    expect(vu('.cal-pan-curseur').flexShrink).toBe('1')
+    expect(vu('.cal-pan-curseur').minWidth).toBe('0px')
+    expect(vu('.cal-pan-legende').bottom).toBe('calc(96px)')
+  })
+})
