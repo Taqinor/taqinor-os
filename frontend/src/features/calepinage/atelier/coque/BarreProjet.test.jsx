@@ -190,6 +190,37 @@ describe('ACAL2078 — le bouton « Générer le devis » du haut lance la gén�
       expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', etape)
     } finally { vrai.remove() }
   })
+
+  it('lot 69 — un clic pendant la lecture de la fiche n’est pas perdu : le bouton lit, le clic attend, puis part une fois', async () => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    api.resultat.mockResolvedValue({ data: {} })
+    api.get.mockResolvedValue({ data: {} })
+    const vrai = Object.assign(document.createElement('button'), { disabled: true })
+    vrai.setAttribute('data-testid', 'cal-generer-devis')
+    vrai.setAttribute('data-lecture', 'oui')
+    const lance = vi.fn()
+    vrai.addEventListener('click', lance)
+    document.body.appendChild(vrai)
+    vi.useFakeTimers()
+    try {
+      render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={['/calepinage/1']}>
+            <Routes><Route path="/calepinage/:id" element={<CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) } }} />} /></Routes>
+          </MemoryRouter>
+        </Provider>,
+      )
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      act(() => { vi.advanceTimersByTime(20000) })
+      expect(lance).not.toHaveBeenCalled()
+      vrai.disabled = false
+      act(() => { vi.advanceTimersByTime(200) })
+      expect(lance).toHaveBeenCalledTimes(1)
+    } finally { vi.useRealTimers(); vrai.remove() }
+  })
 })
 
 describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)', () => {
