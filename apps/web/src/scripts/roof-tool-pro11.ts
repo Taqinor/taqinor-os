@@ -66,7 +66,7 @@ import {
   type PerimeterSetbacks,
 } from '../lib/roofPro2';
 import {
-  reoptimize,
+  reoptimize, phraseFaceDeBiais, // face incompatible — la note de face dit la pose de biais
   type FlatPins,
   type PitchedRecommendation,
 } from '../lib/estimatorBrainV3';
@@ -161,7 +161,7 @@ import { bandesDuPan, enveloppeAccesSolaire, type MemoAcces } from './roofPro11/
 import { etiquette, registreAtelier } from './roofPro11/numerotation'; // CALX403 câblage — le repère d'un module vient du DOCUMENT
 import { poserSourceCellulesSurAllees } from './roofPro11/teinteAllees'; // CALX403 câblage
 import { creerInfoBulleOmbrage } from './roofPro11/infoBulleOmbrage'; // CALX122 câblage
-import { brancherSurvolModules, poserAffectationChaines } from './roofPro11/survolModules'; // ACAL1641 — survol et affectation, testables
+import { brancherSurvolModules, poserAffectationChaines } from './roofPro11/survolModules'; import { brancherPoseDuPanActif } from './roofPro11/motifPanVide'; // ACAL1641 — survol et affectation, testables ; pan ouest
 import { fondDuDocument, motifFondRefuse, semerFondDepuisDocument } from './roofPro11/fondDocument'; // CALX107 câblage
 import { monterAtelierPose } from './roofPro11/poseSurfaces'; // ACAL26 — liste rafraîchie après hydratation
 import {
@@ -233,7 +233,7 @@ import {
   type PrioriteRemplissage,
   type EntreeDepartage,
   clampNeeded, // ACAL79 — la borne unique
-  besoinVendu, // ACAL79
+  besoinVendu, poseDessineeDuPanActif, // ACAL79 ; pan ouest — la pose tenue du pan actif
 } from './roofPro11/optimizer';
 import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
@@ -1664,7 +1664,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // Sans mesure d'ombrage, `moduleShadeTooltip` DIT que rien n'est renseigné : l'info-bulle
   // affiche cette phrase, jamais un chiffre à la place d'une mesure absente.
   const infoBulleOmbrage = creerInfoBulleOmbrage({ hote: map.getContainer?.() ?? null });
-  brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641
+  brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); brancherPoseDuPanActif(() => poseDessineeDuPanActif(ctx)); // ACAL1641 ; pan ouest — jamais « 0 » sous une pose
 
   const updateCompass = () => {
     if (compassArrow) compassArrow.style.transform = `rotate(${-map.getBearing()}deg)`;
@@ -2492,7 +2492,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // W106 — pan en pente adjacent à un autre : auto-oriente sa face vers la faîtière
     // commune (sauf override manuel). Les puces « Face du pan » reflètent la valeur déduite.
     autoInferFacing();
-    syncFacingChips();
+    syncFacingChips(); syncFacingSlider(); // libellé de la face : la face déduite ou restaurée (rouverture), jamais l'ancienne lecture
     const infoRetraits = poserRetraitsPuisRecalculer(ctx, recalc, planRejoue); // ACAL562 — retraits de la société AVANT le premier pavage (pas sur un plan rejoué, ACAL1330)
     if (infoRetraits) setStatus(infoRetraits);
   }
@@ -3538,7 +3538,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       label.textContent = `${f.label} `;
       const input = document.createElement('input');
       input.id = f.id;
-      input.type = 'number';
+      input.type = 'text'; // un champ nombre efface « 0,6 » dans Chromium : texte, lu virgule OU point
       input.step = 'any'; // jamais de « snap » : toute décimale est acceptée
       input.inputMode = 'decimal';
       input.className = 'rp9-input';
@@ -3702,19 +3702,19 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     syncFacingNote();
   }
   // Boussole 8 points (FR) : nom cardinal de l'azimut courant pour la lecture vivante.
-  const facingName = (az: number): string => {
+  function facingName(az: number): string {
     const names = ['Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ouest', 'Ouest', 'Nord-Ouest'];
     const a = ((az % 360) + 360) % 360;
     return names[Math.round(a / 45) % 8];
-  };
+  }
   // Aligne le curseur fin + sa lecture sur l'azimut courant (clic bouton, zone
   // restaurée/sélectionnée, ou réglage cardinal). Changer de zone active montre
   // ainsi le sens de pente PROPRE à cette zone.
-  const syncFacingSlider = () => {
+  function syncFacingSlider() { // déclarée (hissée) : appelée dès la fermeture du tracé à la rouverture
     const az = ((facingAzimuthDeg % 360) + 360) % 360;
     if (facingRangeEl) facingRangeEl.value = String(az);
     if (facingValueEl) facingValueEl.textContent = `${facingName(az)} · ${Math.round(az)}°`;
-  };
+  }
   /** W106 — note honnête sous « Face du pan » : auto-orientée vers une faîtière voisine,
    *  réglée à la main, ou défaut (sud / pan isolé). Vide en mode plat. */
   function syncFacingNote() {
@@ -3722,8 +3722,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     appliquerHypotheses(h, facingNoteEl); // ACAL417 — puces pressées seulement si confirmées + mention de pente
     if (!facingNoteEl) return;
     if (!h.pitched) facingNoteEl.textContent = '';
-    else if (facingManual) facingNoteEl.textContent = 'Face réglée à la main (votre choix est tenu pour cette zone).';
-    else facingNoteEl.textContent = etatHypotheses(h).noteFace;
+    else facingNoteEl.textContent = `${facingManual ? 'Face réglée à la main (votre choix est tenu pour cette zone).' : etatHypotheses(h).noteFace} ${closed && vertices.length >= 3 ? phraseFaceDeBiais({ ring: [...vertices], pitchDeg, facingAzimuthDeg, obstructions: obstructionRings() }, activeArea()?.edges?.find((e) => e.type === 'egout')?.index,
+      { overhangM, setbacksM: setbacks, obstructionClearancesM: obstructionClearances() }) : ''}`.trim(); // face incompatible — écart > 20° à la perpendiculaire de l'égout connu : pavage inchangé, la note le dit
   }
   const confirmerPente = (avantDeg: number = pitchDeg) => { confirmerPenteDuPan(areas as never, idsDecoupe, activeAreaId, avantDeg, pitchDeg, sourcePenteClic(pitchDeg) as Record<string, unknown>); }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
@@ -3787,8 +3787,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // côté logique seulement. Change la CAPACITÉ géométrique (plus de panneaux aux rives) puis
   // re-résout/re-rend (recalc gère plat ET pente) ; le cap besoin (facture) reste intact.
   overhangInputEl?.addEventListener('input', () => {
-    const v = Number(overhangInputEl.value);
-    overhangM = Number.isFinite(v) && v > 0 ? v : 0;
+    const { valueM, warning } = readSetbackInput(overhangInputEl.value, overhangM); // virgule OU point ; illisible ⇒ débord précédent gardé
+    overhangM = valueM; if (warning) setStatus(`Débord : ${warning.replace(/retrait/g, 'débord')}`);
     if (closed) recalc();
   });
 

@@ -621,6 +621,23 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     expect(refus('rp9-setback-parapet')).toMatch(/^Retrait d’acrotère : /);
   });
 
+  it('Virgule — « 0,6 » dans un retrait et dans le débord est lu 0,6 m ; « abc » garde la valeur précédente et le dit', async () => {
+    const ctx = await monterOutil();
+    const lateral = document.getElementById('rp9-setback-lateral') as HTMLInputElement;
+    expect(lateral.type).toBe('text'); // un champ nombre efface la virgule dans Chromium
+    lateral.value = '0,6'; lateral.dispatchEvent(new Event('change'));
+    expect(lateral.value).toBe('0,6');
+    expect(document.getElementById('rp9-setback-note')!.textContent).not.toMatch(/vide|illisible/);
+    const debord = document.getElementById('rp9-overhang-input') as HTMLInputElement;
+    debord.value = '0,6'; debord.dispatchEvent(new Event('input'));
+    expect(ctx.overhangM).toBe(0.6);
+    debord.value = '0.4'; debord.dispatchEvent(new Event('input')); // le point reste lu comme avant
+    expect(ctx.overhangM).toBe(0.4);
+    debord.value = 'abc'; debord.dispatchEvent(new Event('input'));
+    expect(ctx.overhangM).toBe(0.4); // jamais 0 en silence
+    expect(document.getElementById('rp9-status')!.textContent).toBe('Débord : Valeur illisible — le débord précédent est conservé.');
+  });
+
   // ACAL2072 (persistance) — la pose alignée est celle que le document enregistre, et celle qu'il rend au rechargement.
   it('ACAL2072 — Pleine rive puis Centre : le document écrit les abscisses alignées en pose libre, relues telles quelles', async () => {
     const ctx = await monterOutil();
