@@ -2144,3 +2144,14 @@ describe('ACAL1839 — la scène montre les ouvertures en présentation seulemen
     expect((mur.material as THREE.MeshStandardMaterial).color.getHex()).not.toBe(TEINTES_PRESENTATION.mur);
   });
 });
+
+describe('D-ACAL-315 — la légende et la bulle affichent le numéro sans trou', () => {
+  it('numéros 1, 2, 4 servis affichés 1, 2, 3 : les clés gardent l’identifiant', () => {
+    const table: AffectationRow[] = [1, 2, 4].map((chaine, i) => (
+      { module: `PAN-A#${i + 1}`, chaine, chaine_affichee: i + 1, mppt: 1, couleur_chaine: BLEU }));
+    const { legend, labelByModule } = buildAffectationColoring(table, 'chaine');
+    expect(legend.map((e) => e.label)).toEqual(['Chaîne 1', 'Chaîne 2', 'Chaîne 3']);
+    expect(legend.map((e) => e.key)).toEqual(['c1', 'c2', 'c4']);
+    expect(labelByModule.get('PAN-A#3')).toBe('chaîne 3');
+  });
+});
