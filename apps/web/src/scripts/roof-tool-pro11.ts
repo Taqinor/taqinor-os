@@ -3538,7 +3538,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       label.textContent = `${f.label} `;
       const input = document.createElement('input');
       input.id = f.id;
-      input.type = 'number';
+      input.type = 'text'; // un champ nombre efface « 0,6 » dans Chromium : texte, lu virgule OU point
       input.step = 'any'; // jamais de « snap » : toute décimale est acceptée
       input.inputMode = 'decimal';
       input.className = 'rp9-input';
@@ -3787,8 +3787,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // côté logique seulement. Change la CAPACITÉ géométrique (plus de panneaux aux rives) puis
   // re-résout/re-rend (recalc gère plat ET pente) ; le cap besoin (facture) reste intact.
   overhangInputEl?.addEventListener('input', () => {
-    const v = Number(overhangInputEl.value);
-    overhangM = Number.isFinite(v) && v > 0 ? v : 0;
+    const { valueM, warning } = readSetbackInput(overhangInputEl.value, overhangM); // virgule OU point ; illisible ⇒ débord précédent gardé
+    overhangM = valueM; if (warning) setStatus(`Débord : ${warning.replace(/retrait/g, 'débord')}`);
     if (closed) recalc();
   });
 
