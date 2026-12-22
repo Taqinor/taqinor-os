@@ -8,6 +8,7 @@ import {
   statusOrder,
   canMoveStatus,
   canonicalStatus,
+  equipeDe,
   INSTALLATION_STATUSES,
 } from '../../../features/installations/statuses'
 import {
@@ -217,9 +218,10 @@ export default function ListView({
       },
       {
         id: 'technicien_nom',
-        header: 'Technicien',
+        header: 'Équipe',
         width: 150,
-        accessor: (r) => r.technicien_nom ?? '',
+        // Rejeu 2 N4 — l'équipe de pose servie (comme la fiche), jamais le compte qui a accepté le devis.
+        accessor: (r) => equipeDe(r) ?? 'à choisir',
       },
       {
         id: 'date_pose_prevue',

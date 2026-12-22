@@ -25,6 +25,7 @@ import {
   PARC_GARANTIE_LABELS,
   DOSSIER_STATUT_LABELS,
   isNewlyAssigned,
+  equipeDe,
 } from './statuses.js'
 
 test('les 7 statuts chantier canoniques, dans l\'ordre d\'entonnoir', () => {
@@ -303,4 +304,14 @@ test('isNewlyAssigned : jamais fabriqué sans userId ni sans date_creation', () 
   assert.equal(isNewlyAssigned({ technicien_responsable: 7, date_creation: '2026-07-10T12:00:00Z' }, null, null), false)
   assert.equal(isNewlyAssigned({ technicien_responsable: 7 }, 7, null), false)
   assert.equal(isNewlyAssigned(null, 7, null), false)
+})
+
+test('rejeu 2 N4 : la colonne Équipe lit l\'équipe de pose servie, pas le créateur du chantier', () => {
+  const omar = { technicien_nom: 'demo_admin', equipe_nom: 'Hamza Chef', statut: 'planifie' }
+  const sansEquipe = { technicien_nom: 'demo_admin', equipe_nom: null, statut: 'planifie' }
+  assert.equal(equipeDe(omar), 'Hamza Chef')
+  assert.equal(equipeDe(sansEquipe), null)
+  assert.equal(equipeDe({ technicien_nom: 'Ali' }), 'Ali')
+  assert.deepEqual(filterInstallations([omar, sansEquipe], { technicien: 'Hamza Chef' }), [omar])
+  assert.deepEqual(filterInstallations([omar, sansEquipe], { q: 'demo_admin' }), [])
 })

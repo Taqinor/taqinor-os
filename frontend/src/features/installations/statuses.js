@@ -100,6 +100,11 @@ export function adjacentStatuses(from) {
   return INSTALLATION_STATUSES.filter((s) => canMoveStatus(from, s) || s === from)
 }
 
+// Rejeu 2 N4 — la liste lit la MÊME source que l'entête de la fiche (« Date et équipe ») et le kanban :
+// `equipe_nom` servi EN LOT par carte_chantier. Repli sur le champ du chantier seulement quand
+// la clé n'est pas servie ; une clé servie nulle reste nulle (équipe à choisir), jamais le créateur du chantier.
+export const equipeDe = (it) => (it?.equipe_nom !== undefined ? it.equipe_nom : it?.technicien_nom) ?? null
+
 // Un chantier est « en retard » de pose quand la date prévue est passée, que la
 // pose réelle n'est pas saisie, et qu'il n'a pas encore atteint « Installé »
 // (donc ni installé/réceptionné/clôturé) et n'est pas annulé. Calcul à la
@@ -153,7 +158,7 @@ export function upcomingPoses(items, days = 7, today = new Date()) {
 export function installerLoad(items, days = 14, today = new Date()) {
   const counts = new Map()
   for (const it of upcomingPoses(items, days, today)) {
-    const nom = it.technicien_nom || 'Non assigné'
+    const nom = equipeDe(it) || 'Non assigné'
     counts.set(nom, (counts.get(nom) ?? 0) + 1)
   }
   return [...counts.entries()]
@@ -410,7 +415,7 @@ export function filterInstallations(items, filters) {
     // un « a_planifier » sous « Signé » (compteur de puce = liste filtrée).
     if (f.statut && canonicalStatus(it.statut) !== canonicalStatus(f.statut)) return false
     if (f.type_installation && it.type_installation !== f.type_installation) return false
-    if (f.technicien && (it.technicien_nom ?? '') !== f.technicien) return false
+    if (f.technicien && (equipeDe(it) ?? '') !== f.technicien) return false
     if (f.regime && (it.regime_8221 ?? '') !== f.regime) return false
     if (f.art33 === 'seuls' && !it.art33_regularisation) return false
     if (f.annule === 'sans' && it.annule) return false
@@ -421,7 +426,7 @@ export function filterInstallations(items, filters) {
       (it.client_nom ?? '').toLowerCase().includes(q) ||
       (it.site_ville ?? '').toLowerCase().includes(q) ||
       (it.devis_reference ?? '').toLowerCase().includes(q) ||
-      (it.technicien_nom ?? '').toLowerCase().includes(q)
+      (equipeDe(it) ?? '').toLowerCase().includes(q)
     )
   })
 }
