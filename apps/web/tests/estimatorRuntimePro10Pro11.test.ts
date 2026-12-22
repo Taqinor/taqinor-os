@@ -212,20 +212,6 @@ describe('runtime — correction fine du sens de la pente (curseur facing)', () 
     expect(txt('rp9-reco-title')).toMatch(/pente/i);
   });
 
-  it('libellé de la face : un document rouvert sur un pan ouest (270°) affiche « Ouest · 270° », jamais l’ancienne lecture', async () => {
-    const init = await loadTool();
-    const doc = {
-      version: 2, pin: { lat: 33.59, lng: -7.62 }, outline: [], billKwh: null, activeAreaId: 'z1',
-      zones: [{ id: 'z1', label: 'Toit', vertices: squareCorners(16), obstacles: [], roofType: 'pitched', pitchDeg: 30,
-        facingAzimuthDeg: 270, facingManual: true, neededPanels: 12, neededAuto: false }],
-    };
-    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
-      hydrate: { devis: { id: 9, geometrie: { roof_layout: doc as never }, cibleVendue: false } } });
-    fakeMaps[0].fire('load', {});
-    expect(txt('rp9-facing-value')).toBe('Ouest · 270°');
-    expect((document.getElementById('rp9-facing-range') as HTMLInputElement).value).toBe('270');
-  });
-
   it('le curseur accepte une direction NORD (0°) — impossible via les 5 boutons cardinaux', async () => {
     const init = await loadTool();
     init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document) });

@@ -134,3 +134,31 @@ describe('Lot 66 — pas de pose automatique sur un document déjà posé', () =
     expect(pansTraces(await ouvrir(vide, CHAMP.outline))).toBe(1);
   });
 });
+
+// Libellé de la face — à la rouverture, la lecture et le curseur suivent la face restaurée (azimut tel que le serveur le range).
+describe('libellé de la face — document rouvert', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('un pan ouest rangé à 270,0000238° affiche « Ouest · 270° », jamais l’ancienne lecture', async () => {
+    const doc = {
+      version: 2, pin: { lat: 33.59, lng: -7.62 }, outline: [], billKwh: null, activeAreaId: 'z1',
+      zones: [{ id: 'z1', label: 'Toit', vertices: squareCorners(16), obstacles: [], roofType: 'pitched', pitchDeg: 30,
+        facingAzimuthDeg: 270.0000238, facingManual: true, neededPanels: 12, neededAuto: false }],
+    };
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+      hydrate: { devis: { id: 9, geometrie: { roof_layout: doc as never }, cibleVendue: false } } } as Parameters<typeof init>[0]);
+    fakeMaps[0].fire('load', {});
+    expect(txt('rp9-facing-value')).toBe('Ouest · 270°');
+    expect(Number((document.getElementById('rp9-facing-range') as HTMLInputElement).value)).toBeCloseTo(270, 3);
+  });
+});
