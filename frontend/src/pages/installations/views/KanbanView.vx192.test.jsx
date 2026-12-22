@@ -14,7 +14,23 @@ import {
    mouvement — remplacé par un bandeau role="status" ; (4) annonces FR pour le
    lecteur d'écran. */
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+// Rejeu 3 F — jsdom ne mesure rien : dnd-kit n'y résout jamais de colonne
+// survolée. `glisse` force, pour un seul test, la carte saisie et la colonne
+// survolée ; sinon `useDroppable` est le vrai, inchangé.
+const glisse = vi.hoisted(() => ({ inst: null, sur: null }))
+vi.mock('@dnd-kit/core', async (importOriginal) => {
+  const vrai = await importOriginal()
+  return {
+    ...vrai,
+    useDroppable: (args) => {
+      const r = vrai.useDroppable(args)
+      if (!glisse.inst) return r
+      return { ...r, isOver: args.id === glisse.sur, active: { id: glisse.inst.id, data: { current: { inst: glisse.inst } } } }
+    },
+  }
+})
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); glisse.inst = null; glisse.sur = null })
 
 const inst = { id: 3, reference: 'CH-0003', statut: 'en_cours', client_nom: 'X' }
 
@@ -248,5 +264,27 @@ describe('Vue par étape · feuille et légende (ACHT1440, ACHT1441)', () => {
     unmount()
     rendre(true)
     expect(screen.getByText(/Glisser une carte/)).toBeInTheDocument()
+  })
+})
+
+describe('Vue par étape · rejeu 3 F : la colonne refusée ne s’allume pas', () => {
+  const synthese = reponseContrat('installations', 'chantiers_synthese').data
+  const signe = { ...inst, id: 79, reference: 'CH-0079', statut: 'signe' }
+  const colonne = (cle) => document.getElementById(`cte-col-${cle}`)
+
+  it('Signé glissée sur Installé : pas de style de cible, colonne marquée refusée', () => {
+    glisse.inst = signe
+    glisse.sur = 'installe'
+    render(<VueParEtape items={[signe]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(colonne('installe')).not.toHaveClass('cte-col--survol')
+    expect(colonne('installe')).toHaveAttribute('data-depot', 'refuse')
+  })
+
+  it('Signé glissée sur l’étape voisine : style de cible, aucune marque de refus', () => {
+    glisse.inst = signe
+    glisse.sur = 'materiel_commande'
+    render(<VueParEtape items={[signe]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(colonne('materiel_commande')).toHaveClass('cte-col--survol')
+    expect(colonne('materiel_commande')).not.toHaveAttribute('data-depot')
   })
 })

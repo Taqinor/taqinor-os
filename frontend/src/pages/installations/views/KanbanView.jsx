@@ -375,7 +375,10 @@ function CarteGlissable({ inst, onOpen }) {
 }
 
 function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, children }) {
-  const { setNodeRef, isOver } = useDroppable({ id: cle })
+  const { setNodeRef, isOver, active } = useDroppable({ id: cle })
+  // Rejeu 3 F — même règle que le dépôt (refusDuGlisser) : une colonne à plus
+  // d'un pas de la carte saisie ne prend jamais l'allure d'une cible acceptée.
+  const refusee = !!active && refusDuGlisser(active.data?.current?.inst, cle) != null
   const libelle = statusLabel(cle)
   const n = Number.isInteger(ligne?.nombre) ? ligne.nombre : null
   const ttc = ligne?.a_encaisser_ttc
@@ -384,7 +387,8 @@ function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, childre
   const Chevron = replie ? ChevronRight : ChevronLeft
   return (
     <section ref={setNodeRef} id={`cte-col-${cle}`}
-      className={`cte-col${replie ? ' cte-col--repliee' : ''}${sansCarte ? ' cte-col--sans-carte' : ''}${isOver ? ' cte-col--survol' : ''}`}
+      className={`cte-col${replie ? ' cte-col--repliee' : ''}${sansCarte ? ' cte-col--sans-carte' : ''}${isOver && !refusee ? ' cte-col--survol' : ''}`}
+      data-depot={refusee ? 'refuse' : undefined}
       aria-label={`${libelle}${n == null ? '' : `, ${n} chantier${n > 1 ? 's' : ''}`}${replie ? ', colonne repliée' : ''}`}>
       <div className="cte-col-tete">
         <div className="cte-col-titre"><h2>{libelle}</h2>{n != null && <span className="cte-compte">{n}</span>}</div>
