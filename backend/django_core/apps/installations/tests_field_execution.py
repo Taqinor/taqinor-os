@@ -124,6 +124,28 @@ class TestPreparation(TestCase):
         self.assertEqual(r.data['nb_manques'], 0)
         self.assertIsNotNone(r.data['completion'])
 
+    def test_prestation_jamais_dans_la_preparation(self):
+        """Rejeu V2 — « Il me manque » (technicien) lit ``materiel`` de la
+        préparation : une prestation (catégorie de type service) n'y est
+        jamais, même déjà matérialisée avant ce correctif."""
+        from apps.installations.models import PreparationMaterielLigne
+        from apps.stock.models import Categorie
+        service = Categorie.objects.create(
+            company=self.company, nom='Prestations', type_equipement='service')
+        pose = make_produit(self.company, 'Installation et mise en service', stock=0)
+        pose.categorie = service
+        pose.save(update_fields=['categorie'])
+        inst = make_chantier(self.company, self.user, [(self.panneau, 4), (pose, 1)])
+        interv = make_intervention(inst, self.company, self.user)
+        prep = field_services.ensure_preparation(interv)
+        PreparationMaterielLigne.objects.create(  # ligne d'avant le correctif
+            company=self.company, preparation=prep, produit=pose,
+            designation=pose.nom, quantite_requise=1, ordre=9)
+        r = self.api.get(f'/api/django/installations/interventions/{interv.id}/preparation/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual([li['designation'] for li in r.data['materiel']], ['Panneau 550W'])
+        self.assertEqual(r.data['nb_manques'], 0)
+
     def test_completion_and_confirm_flow(self):
         prep = field_services.ensure_preparation(self.interv)
         # Au départ rien n'est chargé → 0 %.
