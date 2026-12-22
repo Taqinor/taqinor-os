@@ -165,6 +165,18 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
     expect(screen.getByTestId('lw-lien-devis')).toHaveAttribute('href', '/ventes/devis?devis=71')
   })
 
+  // Lot 69 (toit neuf) — la porte du rail dit ce qu'elle fait : un calepinage existe ⇒ « Ouvrir le calepinage », sinon « Dessiner le toit ».
+  it('Lot 69 — calepinage existant : le bouton du rail s’appelle « Ouvrir le calepinage » ; sans calepinage : « Dessiner le toit »', () => {
+    const { unmount } = render(
+      <IdentityRail state={makeState({ conception: { kwc: 5.5, image_url: null, calepinage: { id: 25, statut: 'brouillon' } } })} onAction={vi.fn()} users={[]} />,
+    )
+    expect(screen.getByRole('button', { name: /Ouvrir le calepinage/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Dessiner le toit/ })).toBeNull()
+    unmount()
+    render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
+    expect(screen.getByRole('button', { name: /Dessiner le toit/ })).toBeInTheDocument()
+  })
+
   it('lead sans calepinage : aucune ligne Calepinage', () => {
     render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
     expect(screen.queryByTestId('lw-lien-calepinage')).toBeNull()

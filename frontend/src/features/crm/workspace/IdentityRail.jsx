@@ -874,7 +874,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
             ? `Ouvrir le calepinage ${conceptionCalepinage.reference || `CAL-${conceptionCalepinage.id}`} de ce lead`
             : 'Ouvrir le calepinage de ce lead pour dessiner son toit'}
         >
-          Dessiner le toit{hasGps ? ' 📍' : ''}
+          {conceptionCalepinage ? 'Ouvrir le calepinage' : `Dessiner le toit${hasGps ? ' 📍' : ''}`}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
