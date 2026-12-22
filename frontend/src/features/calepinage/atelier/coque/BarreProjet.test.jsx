@@ -346,24 +346,32 @@ describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)',
 })
 
 describe('en-tête du projet — onduleur à désigner (lot 69, onduleur-sol)', () => {
-  const pose = { total_modules: 408, kwc: 292.2 }
-  const sansOnduleur = { onduleurs: [], manquantes: ['onduleur de la conception du lead non proposé : la conception du lead porte 3 panneaux, la pose en compte 408', 'onduleur non désigné — désignez-le dans l’onglet Matériel électrique'] }
+  // La forme SERVIE (contrat `calepinage_resultat.json`) : `electrique.onduleur_a_designer`, posé par le serveur ;
+  // `exemple_vide` = posé, aucun onduleur retenu ; `exemple` = un onduleur servi.
+  const vide = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'))
+  const servi = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
 
-  it('pose présente, aucun onduleur servi, « non désigné » servi : l’en-tête le dit, sans séparateur orphelin', () => {
-    const ligne = sousTitrePose({ pose, electrique: sansOnduleur })
-    expect(ligne).toBe('408 panneaux · 292,20 kWc · onduleur à désigner')
+  it('pose présente, `onduleur_a_designer` servi vrai : l’en-tête le dit, sans séparateur orphelin', () => {
+    expect(vide().electrique.onduleur_a_designer).toBe(true)
+    const ligne = sousTitrePose(vide())
+    expect(ligne).toBe('12 panneaux · 8,64 kWc · onduleur à désigner')
     expect(ligne).not.toMatch(/undefined|· ·|·\s*$/)
   })
 
-  it('rien de servi sur l’onduleur : l’en-tête se tait ; pas de pose : rien ; pompage : jamais', () => {
-    expect(sousTitrePose({ pose, electrique: { onduleurs: [] } })).toBe('408 panneaux · 292,20 kWc')
-    expect(sousTitrePose({ pose: { total_modules: 0, kwc: 0 }, electrique: sansOnduleur })).toBe('')
-    expect(sousTitrePose({ pose, electrique: sansOnduleur }, null, { pompage: true })).toBe('408 panneaux · 292,20 kWc')
+  it('drapeau faux ou absent : l’en-tête se tait, même si la phrase « non désigné » est dans les avertissements', () => {
+    const r = vide()
+    r.electrique.onduleur_a_designer = false
+    r.avertissements = ['onduleur non désigné — désignez-le dans l’onglet Matériel électrique']
+    expect(sousTitrePose(r)).toBe('12 panneaux · 8,64 kWc')
+    delete r.electrique.onduleur_a_designer
+    expect(sousTitrePose(r)).toBe('12 panneaux · 8,64 kWc')
   })
 
-  it('un onduleur servi garde son texte', () => {
-    const servi = { pose, electrique: { onduleurs: [{ nombre: 2, taille_kw: 150 }], manquantes: sansOnduleur.manquantes } }
-    expect(sousTitrePose(servi)).toBe('408 panneaux · 292,20 kWc · 2 onduleurs 150 kW')
+  it('pas de pose : rien ; pompage : jamais ; un onduleur servi garde son texte', () => {
+    expect(sousTitrePose({ ...vide(), pose: { ...vide().pose, total_modules: 0, kwc: 0 } })).toBe('')
+    expect(sousTitrePose(vide(), null, { pompage: true })).toBe('12 panneaux · 8,64 kWc')
+    expect(servi().electrique.onduleur_a_designer).toBe(false)
+    expect(sousTitrePose(servi())).toMatch(/^12 panneaux · 8,64 kWc · .*10 kW/)
   })
 })
 

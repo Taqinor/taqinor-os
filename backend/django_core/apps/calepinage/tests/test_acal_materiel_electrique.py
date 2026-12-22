@@ -413,6 +413,25 @@ class ConceptionDUneAutreTailleSurCettePose(BaseMateriel):
                          (self.onduleur.pk, PROVENANCE_EXPLICITE))
         self.assertNotIn('non proposé', ' | '.join(materiel['absents']))
 
+    def test_resultat_sert_onduleur_a_designer(self):
+        """Lot 69 (onduleur-sol, relecture) — le résultat SERVI porte ``electrique.onduleur_a_designer`` (l'en-tête de
+        l'atelier le lit) : pose et aucun onduleur retenu ⇒ vrai ; onduleur proposé ou désigné ⇒ faux ;
+        pas de pose ⇒ faux."""
+        from apps.calepinage.services.electrique import resultat_calepinage
+
+        def drapeau(calepinage):
+            return resultat_calepinage(calepinage)['electrique']['onduleur_a_designer']
+
+        # Pas de pose (aucun pan, aucune conception, aucun onduleur) : faux — mutant « sans la pose » ⇒ vrai, rouge.
+        vide = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, client=self.client_a,
+                                         titre='Sans pose', roof_layout={'pin': LAYOUT['pin'], 'zones': []},
+                                         resultat={CLE_ENTREE: dict(TEMPERATURES)})
+        self.assertIs(drapeau(vide), False)
+        self.assertIs(drapeau(self._cette_pose(prevus=3, poses=408)), True)  # onduleur non proposé, rien de désigné
+        self.assertIs(drapeau(self._cette_pose(prevus=12, poses=12)), False)  # proposé par la conception
+        designe = self._cette_pose(prevus=3, poses=408, entree={'onduleur_produit': self.onduleur.pk})
+        self.assertIs(drapeau(designe), False)  # désigné à la main
+
 
 class OnduleurDUneAutreTailleEnLecturePure(SimpleTestCase):
     """Lot 69 (onduleur-sol) — la même règle sans base : l'onduleur de la conception n'est retiré que pour une

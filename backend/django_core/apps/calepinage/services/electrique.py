@@ -1797,11 +1797,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         conception, optimiseur, nom_optimiseur,
         reglages=electrique_societe, onduleur_sku=sku_onduleur,
         bornes_ratio=_bornes_ratio(**bornes_ratio), conception_ratio=cablee)
-    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur,
-                                  sku_onduleur)
-    electrique, avertissements = bloc_electrique(conception,
-                                                 verdicts=verdicts,
-                                                 imposee=imposee, cablee=cablee)
+    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur, sku_onduleur)
+    electrique, avertissements = bloc_electrique(conception, verdicts=verdicts, imposee=imposee, cablee=cablee)
     # CALX16 — la chaîne la plus faible en ombrage, LUE sur le document et
     # posée à côté de l'affectation qu'elle désigne. Clé OMISE (et motif
     # publié) quand le document ne porte aucun accès solaire.
@@ -1837,6 +1834,9 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         calepinage, document=document, donnees=donnees, materiel=materiel,
         reglages=reglages)
     pose = bloc_pose(conception)
+    # Lot 69 (onduleur-sol) — pose présente, aucun onduleur de chaîne retenu (ni désigné ni proposé ; micro à part).
+    electrique['onduleur_a_designer'] = (bool(pose.get('total_modules')) and micro['bloc'] is None
+                                         and not (materiel.get('produits') or {}).get('onduleur'))
     # ACAL312 (D-ACAL-20) — le chiffrage des zones d'exclusion du document
     # (aire retirée INTERDITE, RESERVEE chiffrée à part, PREFEREE à 0),
     # recalculé à CHAQUE lecture par ``services.zones`` (calcul du noyau).
