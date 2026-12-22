@@ -424,7 +424,7 @@
           "type": "boolean"
         },
         "neededPanels": {
-          "description": "Compte SOUHAITÉ (dimensionnement). À ne pas confondre avec `geometry.count`, le compte POSÉ, qui prime.",
+          "description": "Compte SOUHAITÉ (dimensionnement). À ne pas confondre avec `geometry.count`, le compte POSÉ, qui prime. Enregistré seulement s'il est CHOISI (`neededAuto` faux) : sur un pan en automatique, il est ignoré, jamais rangé, et servi égal au nombre de modules posés (D-ACAL-318).",
           "type": "number"
         },
         "neededAuto": {

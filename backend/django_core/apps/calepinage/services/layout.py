@@ -630,6 +630,7 @@ def enregistrer_layout(calepinage, roof_layout, *, user=None,
 
     from apps.ventes.services import layout_hash
 
+    from .besoin_auto import document_a_ranger
     from .versions import enregistrer_version
 
     if calepinage is None or not getattr(calepinage, 'pk', None):
@@ -680,6 +681,8 @@ def enregistrer_layout(calepinage, roof_layout, *, user=None,
         ancien_layout = calepinage.roof_layout
         # ERR-ACAL351 — un nombre inchangé garde son type stocké (15.0 / 15).
         roof_layout = garder_types_numeriques(ancien_layout, roof_layout)
+        # D-ACAL-318 — le besoin d'un pan resté en automatique ne se range pas.
+        roof_layout = document_a_ranger(ancien_layout, roof_layout)
         nouvelle = layout_hash(roof_layout) or ''
         # ACAL76 — un contour NOUVELLEMENT croisé (nœud papillon) est refusé
         # en nommant son chemin ; rien n'est écrit.

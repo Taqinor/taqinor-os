@@ -24,7 +24,9 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services import layout
+from apps.calepinage.services.besoin_auto import document_a_ranger, document_servi
 from apps.calepinage.services.layout import LayoutRefuse, enregistrer_layout
+from apps.calepinage.services.pose_pour_moteur import _a_la_main
 from apps.calepinage.services.variantes import creer_variante, retenir_variante
 from apps.crm.models import Client
 from apps.ventes.models import Devis
@@ -354,3 +356,51 @@ class JetonManquantTest(unittest.TestCase):
         for phrase in (layout.MESSAGE_JETON_MANQUANT, layout.MESSAGE_ZONE_MANQUANTE):
             for cle in ('base_empreinte', 'zone_id'):
                 self.assertNotIn(cle, phrase)
+
+
+# --- D-ACAL-318 (ACAL2167) : le besoin d'un pan resté en automatique ne se range jamais.
+
+def _document_auto(besoin=17, poses=9, **pan):
+    auto = {'id': 'z1', 'neededAuto': True, 'geometry': {'count': poses}, **pan}
+    if besoin is not None:
+        auto['neededPanels'] = besoin
+    return {'zones': [auto, {'id': 'z2', 'neededAuto': False, 'neededPanels': 5, 'geometry': {'count': 4}}]}
+
+
+class BesoinAutomatiqueTest(SimpleTestCase):
+    def test_un_nombre_automatique_n_est_pas_range_un_nombre_choisi_l_est(self):
+        for besoin in (0, 17):
+            with self.subTest(besoin=besoin):
+                range_ = document_a_ranger(None, _document_auto(besoin))
+                self.assertEqual(range_, _document_auto(None))
+                self.assertEqual(range_['zones'][1]['neededPanels'], 5)
+
+    def test_regarder_un_pan_ne_change_pas_un_document_ancien(self):
+        ancien = _document_auto(0)
+        self.assertEqual(document_a_ranger(ancien, _document_auto(17)), ancien)
+        self.assertEqual(document_a_ranger(ancien, _document_auto(None)), ancien)
+        # Une vraie retouche range le document sans le nombre.
+        self.assertEqual(document_a_ranger(ancien, _document_auto(17, poses=8)), _document_auto(None, poses=8))
+
+    def test_l_atelier_part_des_modules_poses_jamais_du_nombre_range(self):
+        for range_ in (_document_auto(17), _document_auto(None)):
+            servi = document_servi(range_)
+            self.assertEqual([z['neededPanels'] for z in servi['zones']], [9, 5])
+            self.assertEqual(document_a_ranger(range_, servi), range_)
+        self.assertEqual(document_servi(_document_auto(17, geometry=None))['zones'][0]['neededPanels'], 0)
+        self.assertIsNone(document_servi(None))
+
+    def test_un_document_ancien_en_automatique_n_est_pas_une_pose_a_la_main(self):
+        document = {'zones': [_document_auto(17)['zones'][0]]}
+        self.assertFalse(_a_la_main(document, 9))
+        # Le pan au nombre choisi (5) n'en porte que 4 : la pose a été ajustée.
+        self.assertTrue(_a_la_main(_document_auto(17), 13))
+
+
+class BesoinAutomatiqueEnBaseTest(BaseLayout):
+    def test_voir_un_pan_n_ecrit_ni_nombre_ni_version(self):
+        enregistrer_layout(self.pivot, _document_auto(0))
+        rendu = enregistrer_layout(self.pivot, _document_auto(17))
+        self.assertTrue(rendu['inchange'])
+        self.assertEqual(Calepinage.objects.get(pk=self.pivot.pk).roof_layout, _document_auto(None))
+        self.assertEqual(self.pivot.versions.count(), 1)
