@@ -697,6 +697,43 @@ export interface PitchedRecommendation {
   skippedNorth: number;
 }
 
+/** Face incompatible — au-delà de cet écart (deg) entre la face choisie et la perpendiculaire à l'égout, la pose est de biais. */
+export const FACE_BIAIS_SEUIL_DEG = 20;
+
+/** Azimut (deg, [0, 360[) de la perpendiculaire à l'égout `egoutIndex` (arête ring[i] → ring[i+1]), tournée vers
+ *  l'extérieur du pan : la face qui suit l'égout. `null` si l'arête n'existe pas ou est nulle. */
+export function azimutFaceEgout(ring: LngLat[], egoutIndex: number): number | null {
+  if (ring.length < 3 || !Number.isInteger(egoutIndex) || egoutIndex < 0 || egoutIndex >= ring.length) return null;
+  const { ringENU } = projectRingENU(ring);
+  const [ax, ay] = ringENU[egoutIndex];
+  const [bx, by] = ringENU[(egoutIndex + 1) % ringENU.length];
+  const cx = ringENU.reduce((s, p) => s + p[0], 0) / ringENU.length;
+  const cy = ringENU.reduce((s, p) => s + p[1], 0) / ringENU.length;
+  let nx = by - ay;
+  let ny = -(bx - ax);
+  if (Math.hypot(nx, ny) < 1e-9) return null;
+  if (nx * ((ax + bx) / 2 - cx) + ny * ((ay + by) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+  return (((Math.atan2(nx, ny) / DEG2RAD) % 360) + 360) % 360;
+}
+
+let dernierBiais: { cle: string; phrase: string } | null = null;
+/** Face incompatible — la phrase de la note de face quand la face choisie s'écarte de plus de `FACE_BIAIS_SEUIL_DEG` de la
+ *  perpendiculaire à l'égout connu : le pavage est inchangé, la note dit la pose de biais et les deux comptes, calculés par
+ *  le MÊME pavage (face choisie, puis face de l'égout) avec les mêmes options. Égout inconnu ou écart faible : ''. */
+export function phraseFaceDeBiais(plane: RoofPlane, egoutIndex: number | null | undefined, opts: Parameters<typeof packFlushPlane>[1] = {}): string {
+  const faceEgout = egoutIndex == null ? null : azimutFaceEgout(plane.ring, egoutIndex);
+  if (faceEgout == null) return '';
+  const ecart = Math.abs(((((plane.facingAzimuthDeg - faceEgout) % 360) + 540) % 360) - 180);
+  if (ecart <= FACE_BIAIS_SEUIL_DEG) return '';
+  const cle = JSON.stringify([plane, egoutIndex, opts]);
+  if (dernierBiais?.cle === cle) return dernierBiais.phrase;
+  const n = packFlushPlane(plane, opts).best.count;
+  const m = packFlushPlane({ ...plane, facingAzimuthDeg: faceEgout }, opts).best.count;
+  const phrase = `Cette orientation ne suit pas l'égout du pan : les panneaux sont posés de biais${m > n ? ` (${n} au lieu de ${m})` : ''}.`;
+  dernierBiais = { cle, phrase };
+  return phrase;
+}
+
 /**
  * Recommandation TOIT EN PENTE multi-pans. On classe les pans par rendement/panneau
  * (meilleure face/pente d'abord), on SAUTE les pans orientés nord, puis on remplit

@@ -17,6 +17,8 @@ import {
   evalFlatConfig,
   betterFlat,
   packFlushPlane,
+  phraseFaceDeBiais,
+  azimutFaceEgout,
   recommendPitched,
   flushPlaneYield,
   PITCH_PRESETS_DEG,
@@ -267,6 +269,20 @@ describe('V3 toit en pente — pente=inclinaison, face=azimut (imposés, non bal
     expect(nord(89.7)).toBe(false);
     expect(nord(271.5)).toBe(true);
     expect(nord(88.5)).toBe(true);
+  });
+
+  it('face incompatible : une face à 45° de la perpendiculaire à l’égout est dite « de biais », avec les deux comptes', () => {
+    // 20 m (est-ouest) × 8 m (nord-sud) ; arête 0 = côté sud (égout) ⇒ la face qui suit l'égout est le sud (180°).
+    const dLat = 8 / 111320; const dLng = 20 / (111320 * Math.cos(LAT * DEG));
+    const ring: LngLat[] = [[-7.62, LAT], [-7.62 + dLng, LAT], [-7.62 + dLng, LAT + dLat], [-7.62, LAT + dLat]];
+    expect(azimutFaceEgout(ring, 0)).toBeCloseTo(180, 3);
+    const nDeBiais = packFlushPlane({ ring, pitchDeg: 30, facingAzimuthDeg: 135 }).best.count;
+    const mAligne = packFlushPlane({ ring, pitchDeg: 30, facingAzimuthDeg: 180 }).best.count;
+    expect(mAligne).toBeGreaterThan(nDeBiais);
+    expect(phraseFaceDeBiais({ ring, pitchDeg: 30, facingAzimuthDeg: 135 }, 0))
+      .toBe(`Cette orientation ne suit pas l'égout du pan : les panneaux sont posés de biais (${nDeBiais} au lieu de ${mAligne}).`);
+    expect(phraseFaceDeBiais({ ring, pitchDeg: 30, facingAzimuthDeg: 195 }, 0)).toBe(''); // 15° d'écart : rien à dire
+    expect(phraseFaceDeBiais({ ring, pitchDeg: 30, facingAzimuthDeg: 135 }, undefined)).toBe(''); // égout inconnu : rien d'inventé
   });
 });
 
