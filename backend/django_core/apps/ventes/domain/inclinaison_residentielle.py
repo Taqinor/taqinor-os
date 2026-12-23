@@ -50,6 +50,8 @@ SOURCE_SUPPOSEE = 'supposee'
 SOURCE_REPLI_PVGIS = 'supposee_pvgis_indisponible'
 #: La production vient de la pose réelle du calepinage : la fiche ne s'applique pas.
 SOURCE_POSE_REELLE = 'supposee_pose_reelle'
+#: D-ACAL-325 — la production est estimée aux pans DESSINÉS (``pose_dessinee.SOURCE_POSE_DESSINEE``).
+SOURCE_POSE_DESSINEE = 'pose_dessinee'
 #: ACAL2159 — l'inclinaison SAISIE des surfaces de pose (champ au sol, ombrière…)
 #: qui portent tous les modules : rien de supposé.
 SOURCE_CALEPINAGE = 'calepinage'
@@ -164,9 +166,10 @@ def _toiture(devis):
 
 
 def _base_sert(devis):
+    """La base de production servie (vraie), sinon ``None`` ou ``False``."""
     from apps.ventes.horaire.productible_pose import base_de_production
     try:
-        return bool(base_de_production(devis))
+        return base_de_production(devis)
     except Exception:  # noqa: BLE001 — base illisible : chemin d'aujourd'hui (D-ENF22-BLE001)
         logger.warning('base de la pose illisible', exc_info=True)
         return False
@@ -297,7 +300,14 @@ def plan_du_devis(devis):
         return _plan(angle, SOURCE_SUPPOSEE)
     if a_quitte_le_brouillon(devis):
         return plan_range(devis) or _plan(angle, SOURCE_SUPPOSEE)
-    if _base_sert(devis):  # constat 4 : la pose réelle sert, la fiche ne s'applique pas
+    base = _base_sert(devis)
+    if isinstance(base, dict) and base.get('source') == SOURCE_POSE_DESSINEE:
+        from apps.parametres.pvgis_profils import TABLES_PAR_ANGLE
+
+        from .pose_dessinee import angle_de_la_forme
+        return _plan(angle_de_la_forme(base, angle, lambda a: a in TABLES_PAR_ANGLE
+                                       or _pvgis_repond(a, *_lieu(devis))), SOURCE_POSE_DESSINEE)
+    if base:  # constat 4 : la pose réelle sert, la fiche ne s'applique pas
         return _plan(angle, SOURCE_POSE_REELLE)
     surfaces = plan_des_surfaces_de_pose(devis, angle)
     if surfaces is not None:
@@ -359,6 +369,7 @@ LIBELLES_SOURCE = {
     SOURCE_FICHE: 'inclinaison de la fiche',
     SOURCE_REPLI_PVGIS: 'inclinaison supposée, PVGIS n’a pas répondu',
     SOURCE_POSE_REELLE: 'inclinaison supposée, pose réelle du calepinage',
+    SOURCE_POSE_DESSINEE: 'production estimée à la pose dessinée au calepinage',
     SOURCE_CALEPINAGE: 'inclinaison saisie au calepinage',
     SOURCE_REPLI_PVGIS_CALEPINAGE: 'inclinaison supposée, PVGIS n’a pas répondu à l’inclinaison du calepinage',
 }
