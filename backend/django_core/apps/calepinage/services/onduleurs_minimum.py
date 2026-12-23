@@ -4,13 +4,18 @@ Le noyau ne connaît que le plafond de dossier (« sans plafond, un seul
 onduleur »). Quand les pans dépassent les entrées MPPT d'un onduleur sans
 polystring, la conception le dit en alerte sans jamais proposer un second
 onduleur. Ici, on relance la conception avec ``n_mppt × k`` entrées pour
-k = 1, 2, … et on retient le plus petit k où les TROIS signaux réels sont au
-vert : (a) aucun dépassement des entrées MPPT, (b) aucune surcharge de courant
-d'entrée, (c) plus aucun module hors chaîne.
+k = 1, 2, … et on retient le plus petit k où les signaux réels sont au vert :
+(a) aucun dépassement des entrées MPPT, (b) aucune surcharge de courant
+d'entrée, (c) plus aucun module hors chaîne, et (d) P100-07 — la puissance des
+panneaux face à celle des onduleurs (ratio DC/AC). (d) ne dépend d'aucun nombre
+de pans : une terrasse d'un seul pan de 250 panneaux demande plusieurs onduleurs
+comme un toit à dix pans. Il se déclenche au seuil d'alerte (``ratio_devis.
+seuil_hors_usage``) et se règle à la borne qui juge le ratio partout ailleurs.
 
 Aucun coût ici (l'argent reste dans ``apps/ventes``) ; le noyau n'est pas
 modifié ; rien n'est écrit.
 """
+import math
 
 #: Codes du noyau qui disent une surcharge de courant d'entrée (``core/
 #: electrique/chaines.py`` : Isc cumulé hors spécification, Imp cumulé qui
@@ -36,6 +41,31 @@ def signaux(conception):
     return lignes
 
 
+def _puissance(conception, bornes, reglages, *, au_seuil=False):
+    """P100-07 — ``(phrase, facteur)`` quand les panneaux dépassent la puissance des onduleurs
+    de CETTE conception (``facteur`` : par combien multiplier leur nombre), ``('', 1.0)`` sinon.
+    ``au_seuil`` : seul un ratio « bien au-delà de l'usage » compte (le déclenchement) ;
+    un hybride est jugé à sa capacité publiée (D-HYB-1), sans seuil."""
+    from core.electrique.types import fr
+
+    from .chaines import evaluer_onduleurs
+    from .ratio_devis import SOURCE_BORNE_CAPACITE, bornes_du_verdict, seuil_hors_usage
+
+    evaluation = evaluer_onduleurs(conception, reglages=reglages)
+    valeur = evaluation.ratio_dc_ac.valeur if evaluation is not None else None
+    if valeur is None:
+        return '', 1.0
+    limites = bornes_du_verdict(bornes, evaluation, conception)
+    borne, source = limites[0], limites[2]
+    seuil = (seuil_hors_usage(borne, limites[1])
+             if au_seuil and source != SOURCE_BORNE_CAPACITE else borne)
+    if valeur <= seuil + 1e-9:
+        return '', 1.0
+    return ("%s kWc de panneaux pour %s kW d'onduleur : ratio %s pour %s au plus (%s)"
+            % (fr(evaluation.puissance_dc_kwc, 1), fr(evaluation.puissance_ac_kw, 1),
+               fr(valeur, 2), fr(borne, 2), source)), valeur / borne
+
+
 def _avec_nombre(calepinage, materiel, entree, layout, nombre):
     """La conception relancée avec ``nombre`` onduleurs ACCEPTÉS (ACAL633 :
     ``nombre_onduleurs`` multiplie les entrées MPPT et le compte d'onduleurs)."""
@@ -50,31 +80,74 @@ def onduleurs_suggeres(calepinage, conception, materiel, *, entree=None,
                        layout=None):
     """``{nombre, motif, signaux_avec_1}``, ou ``None`` si rien à juger.
 
-    ``nombre`` vaut ``None`` quand aucun nombre d'onduleurs jusqu'au nombre de
-    pans ne lève les signaux : le ``motif`` nomme alors l'obstacle.
+    ``nombre`` vaut ``None`` quand aucun nombre d'onduleurs jusqu'au plus grand
+    utile (une entrée par pan, une entrée par chaîne, la puissance tenue) ne
+    lève les signaux : le ``motif`` nomme alors l'obstacle.
     """
     if (conception.fiche_incomplete or conception.resultat is None
             or not conception.chaines):
         return None
+    from .electrique import _parametres_electriques, _reglages_electrique_societe, parametres_societe
+    from .ratio_devis import bornes_ratio
+
     base = (conception if conception.nombre_onduleurs in (None, 1)
             else _avec_nombre(calepinage, materiel, entree, layout, 1))
-    avec_un = signaux(base)
+    societe = parametres_societe(calepinage)
+    reglages = _reglages_electrique_societe(calepinage, parametres=societe)
+    bornes = bornes_ratio(
+        exigence_marche=_exigence_marche(calepinage, entree),
+        parametres_societe=_parametres_electriques(calepinage, parametres=societe),
+        reglages=reglages)
+    # La puissance n'entre en jeu que si le nombre d'onduleurs EN PLACE (celui du
+    # devis compris) ne la tient pas : quatre onduleurs déjà retenus et suffisants
+    # ne font proposer rien de plus.
+    puissance, facteur = (_puissance(base, bornes, reglages)
+                          if _puissance(conception, bornes, reglages, au_seuil=True)[0]
+                          else ('', 1.0))
+    avec_un = signaux(base) + ([puissance] if puissance else [])
     if not avec_un:
         return {'nombre': 1, 'motif': '', 'signaux_avec_1': []}
-    pans = [pan.label for pan in conception.pans]
-    reste = avec_un
-    for facteur in range(2, len(pans) + 1):
-        reste = signaux(_avec_nombre(calepinage, materiel, entree, layout,
-                                     facteur))
-        if not reste:
-            entrees = max(1, int(materiel['onduleur'].get('n_mppt') or 1))
-            return {
-                'nombre': facteur,
-                'motif': "%d onduleurs sont nécessaires : %d pans pour %d "
-                         "entrées par onduleur (pans : %s)"
-                         % (facteur, len(pans), entrees, ', '.join(pans)),
+
+    def restants(nombre):
+        essai = _avec_nombre(calepinage, materiel, entree, layout, nombre)
+        encore = _puissance(essai, bornes, reglages)[0] if puissance else ''
+        return signaux(essai) + ([encore] if encore else [])
+
+    pans = [pan.label for pan in base.pans]
+    entrees = max(1, int(base.entree.onduleur.n_mppt or 1))
+    # Au-delà d'une entrée par pan et par chaîne, un onduleur de plus ne change
+    # plus ni les courants ni les orientations.
+    bas = max(1, math.ceil(facteur - 1e-9)) if puissance else 1
+    haut = max(bas, len(pans), math.ceil(len(base.chaines) / entrees))
+    reste = restants(haut) if haut > 1 else avec_un
+    if reste:
+        return {'nombre': None,
+                'motif': "aucun nombre d'onduleurs jusqu'à %d ne lève : %s"
+                         % (haut, ' ; '.join(reste)),
                 'signaux_avec_1': avec_un}
-    return {'nombre': None,
-            'motif': "aucun nombre d'onduleurs jusqu'à %d ne lève : %s"
-                     % (max(len(pans), 1), ' ; '.join(reste)),
+    # Un onduleur de plus n'aggrave aucun signal : le plus petit nombre qui tient
+    # se trouve par moitiés (un grand champ en demanderait sinon des dizaines).
+    bas = max(2, bas)
+    while bas < haut:
+        milieu = (bas + haut) // 2
+        if restants(milieu):
+            bas = milieu + 1
+        else:
+            haut = milieu
+    raisons = ([puissance] if puissance else [])
+    if len(pans) > entrees:
+        raisons.insert(0, "%d pans pour %d entrées par onduleur (pans : %s)"
+                       % (len(pans), entrees, ', '.join(pans)))
+    return {'nombre': haut,
+            'motif': '%d onduleurs sont nécessaires : %s'
+                     % (haut, ' ; '.join(raisons or avec_un)),
             'signaux_avec_1': avec_un}
+
+
+def _exigence_marche(calepinage, entree):
+    """L'exigence de marché (CPS) de l'entrée en vigueur : celle proposée à chaud, sinon l'enregistrée."""
+    from .electrique import entree_stockee
+
+    if 'exigence_marche' in (entree or {}):
+        return entree['exigence_marche']
+    return (entree_stockee(calepinage) or {}).get('exigence_marche')
