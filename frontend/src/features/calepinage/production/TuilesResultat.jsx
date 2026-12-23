@@ -108,6 +108,13 @@ const CIRCONFERENCE = 2 * Math.PI * RAYON
 function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimulee = null, resultat = null, leadId = null }) {
   const [ouvert, setOuvert] = useState(false)
   const taux = autoconsommation?.taux_couverture
+  /* P94-02 — le devis lié vend une batterie que ce taux ne compte pas : la phrase et le geste SERVIS.
+     R104-11 — dits sur CHAQUE état de la tuile (anneau, phrase des deux tailles, « — »), jamais perdus en silence. */
+  const batterieDuDevis = batterieNonSimulee?.phrase ? (
+    <span className="cal-res-tuile-note" data-tuile="batterie-du-devis">
+      {[batterieNonSimulee.phrase, batterieNonSimulee.geste].filter(Boolean).join(' ')}
+    </span>
+  ) : null
   // ACAL1631 — la part n'est pas servie : la tuile reste, « — » et le MOTIF servi (la phrase de la tuile jumelle
   // `TuileCouverture` à défaut), jamais un 0 % ni une tuile qui disparaît en laissant un trou à droite.
   if (!nombre(taux)) {
@@ -126,6 +133,7 @@ function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimul
             {champ.lien && <>{' '}<Link to={champ.lien} className="cal-res-lien-devis">{champ.libelle}</Link></>}
           </span>
         )}
+        {batterieDuDevis}
       </div>
     )
   }
@@ -136,6 +144,7 @@ function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimul
       <div className="cal-res-tuile" data-tuile="couverture">
         <span className="cal-res-tuile-label">De la consommation</span>
         <p className="cal-res-tuile-note">{phraseTailles}</p>
+        {batterieDuDevis}
       </div>
     )
   }
@@ -153,12 +162,7 @@ function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimul
         </svg>
         <span className="cal-res-tuile-valeur"><GrosChiffre valeur={pct} decimals={0} unite="%" /></span>
       </span>
-      {/* P94-02 — le devis lié vend une batterie que ce taux ne compte pas : la phrase et le geste SERVIS. */}
-      {batterieNonSimulee?.phrase && (
-        <span className="cal-res-tuile-note" data-tuile="batterie-du-devis">
-          {[batterieNonSimulee.phrase, batterieNonSimulee.geste].filter(Boolean).join(' ')}
-        </span>
-      )}
+      {batterieDuDevis}
       {definition && (
         <>
           <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start', minHeight: 0 }}

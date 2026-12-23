@@ -778,6 +778,13 @@ export default function EtapeResultats({
       {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
           `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
       {simule && <RendementHorsPlage parcours={parcours} />}
+      {/* R104-11 — résultat incomplet (pas de tuiles) : la batterie du devis lié que la simulation ne compte pas reste dite
+          (phrase et geste SERVIS, ceux de la tuile « De la consommation » du résultat complet). */}
+      {incomplet && data?.batterie_du_devis_non_simulee?.phrase && (
+        <p className="cal-res-carte m-0" data-zone="batterie-du-devis" role="status">
+          {[data.batterie_du_devis_non_simulee.phrase, data.batterie_du_devis_non_simulee.geste].filter(Boolean).join(' ')}
+        </p>
+      )}
       {complet && (
         <>
           <TuilesResultat data={data} nomProduction={autrePose ? 'Production la première année · pose enregistrée' : null}

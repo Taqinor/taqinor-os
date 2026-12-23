@@ -402,3 +402,28 @@ describe('R104-4 / R104-6 — une part absente dit pourquoi et quel champ la dé
     expect(tuile(base(), { leadId: 77 }).querySelector('[data-tuile="champ-a-renseigner"]')).toBeNull()
   })
 })
+
+/* R104-11 — le devis lié vend une batterie que la simulation ne compte pas : la phrase et le geste SERVIS
+   (`batterie_du_devis_non_simulee`) se lisent sur CHAQUE état de la tuile, pas seulement à côté de l'anneau (à une autre
+   taille que la conception, ou sans part servie, ils étaient perdus en silence). */
+describe('R104-11 — la batterie du devis non simulée est dite sur chaque état de la tuile', () => {
+  const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
+  const base = () => ({ ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))), batterie_du_devis_non_simulee: servie })
+  const tuile = (data, props = {}) => {
+    render(<MemoryRouter><TuilesResultat data={data} {...props} /></MemoryRouter>)
+    return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]')
+  }
+
+  it('part d’une autre taille (phrase des deux tailles) : la phrase et le geste servis restent', () => {
+    const t = tuile(base(), { phraseCouverture: 'Part de la consommation : calculée pour 8,64 kWc — votre pose en compte 5,50 kWc.' })
+    expect(t.querySelector('[data-tuile="batterie-du-devis"]')).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
+  })
+
+  it('part non servie (« — ») : la phrase et le geste servis restent', () => {
+    const d = base()
+    d.autoconsommation = { ...d.autoconsommation, taux_couverture: null, motif_absence: 'Aucune courbe de consommation horaire pour ce calepinage.' }
+    const t = tuile(d)
+    expect(t.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
+    expect(t.querySelector('[data-tuile="batterie-du-devis"]')).toHaveTextContent(servie.phrase)
+  })
+})

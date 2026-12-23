@@ -520,3 +520,25 @@ describe('Étape Résultats — pose à l’écran différente de la pose simul�
     expect(document.querySelector('[data-tuile="heros"]')).not.toHaveTextContent('pose enregistrée')
   })
 })
+
+/* R104-11 — résultat INCOMPLET (aucune tuile) : la batterie du devis lié que la simulation ne compte pas reste dite. */
+describe('Étape Résultats — batterie du devis non simulée, résultat incomplet (R104-11)', () => {
+  beforeEach(() => {
+    configure({ asyncUtilTimeout: 8000 })
+    oublierLecturesServies()
+    declarerSource(1, `r104-11-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  })
+  afterEach(() => { configure({ asyncUtilTimeout: 1000 }) })
+
+  it('la phrase et le geste servis sont à l’écran sans les tuiles', async () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
+    d.production.total = { ...d.production.total, complete: false }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...d, simule: true, simulation_perimee: false, batterie_du_devis_non_simulee: servie } })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    await waitFor(() => expect(document.querySelector('[data-zone="batterie-du-devis"]')).not.toBeNull())
+    expect(document.querySelector('[data-zone="batterie-du-devis"]')).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
+    expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
+  })
+})
