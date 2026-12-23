@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ecartEstNul, formatNumber } from '../../../lib/format'
 import { lectureMensuelle } from './GraphiqueMensuel.helpers'
 import { lecturesSurLaDuree } from './lecturesSurLaDuree'
-import { MOTIF_PRODUCTION_NULLE, motifSelonLeVerdict, productionNulleAvecPanneaux } from './chiffresServis'
+import { champDeLaConsommation, MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux, raisonPartAbsente } from './chiffresServis'
 
 /* LA RANGÉE DE QUATRE TUILES de l'étape Résultats (maquette v2 Resultats.dc.html) :
    « Production la première année » (héros bleu nuit à mini-barres mensuelles), « De la consommation » (anneau),
@@ -104,19 +105,27 @@ function Heros({ total, data, nom }) {
 const RAYON = 38
 const CIRCONFERENCE = 2 * Math.PI * RAYON
 
-function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimulee = null, resultat = null }) {
+function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimulee = null, resultat = null, leadId = null }) {
   const [ouvert, setOuvert] = useState(false)
   const taux = autoconsommation?.taux_couverture
   // ACAL1631 — la part n'est pas servie : la tuile reste, « — » et le MOTIF servi (la phrase de la tuile jumelle
   // `TuileCouverture` à défaut), jamais un 0 % ni une tuile qui disparaît en laissant un trou à droite.
   if (!nombre(taux)) {
     // R104-3 — servie « à jour », la simulation n'est pas à relancer : le motif suit le verdict servi.
-    const motif = motifSelonLeVerdict(autoconsommation?.motif_absence, resultat) || 'Aucune consommation connue.'
+    // R104-4 / R104-6 — la raison (bloc non servi, ou son motif) et le champ de la fiche qui débloque la valeur.
+    const motif = raisonPartAbsente(resultat ?? { autoconsommation })
+    const champ = champDeLaConsommation(resultat, leadId)
     return (
       <div className="cal-res-tuile" data-tuile="couverture">
         <span className="cal-res-tuile-label">De la consommation</span>
         <span className="cal-res-tuile-corps"><span className="cal-res-tuile-valeur">—</span></span>
         <span className="cal-res-tuile-note">{motif}</span>
+        {champ && (
+          <span className="cal-res-tuile-note" data-tuile="champ-a-renseigner">
+            {champ.texte}
+            {champ.lien && <>{' '}<Link to={champ.lien} className="cal-res-lien-devis">{champ.libelle}</Link></>}
+          </span>
+        )}
       </div>
     )
   }
@@ -249,14 +258,14 @@ function EcartPvgis({ validation }) {
 
 /** `nomProduction` (relecture E5 M1) : le nom exact de la production du héros quand une AUTRE production est à
     l'écran (la conception) — `null` : le libellé historique. */
-export default function TuilesResultat({ data, nomProduction = null, phraseCouverture = null }) {
+export default function TuilesResultat({ data, nomProduction = null, phraseCouverture = null, leadId = null }) {
   // La tuile d'écart n'est rendue que si l'écart est servi : la grille suit le nombre de tuiles réellement rendues.
   const nbTuiles = nombre(data?.validation?.ecart_pct) ? 4 : 3
   return (
     <section className="cal-res-tuiles" data-tuiles={nbTuiles} data-testid="cal-resultats-tuiles" aria-label="Résultats en un coup d'œil">
       <Heros total={data?.production?.total} data={data} nom={nomProduction} />
       <Consommation autoconsommation={data?.autoconsommation} phraseTailles={phraseCouverture}
-        batterieNonSimulee={data?.batterie_du_devis_non_simulee} resultat={data} />
+        batterieNonSimulee={data?.batterie_du_devis_non_simulee} resultat={data} leadId={leadId} />
       <Pertes total={data?.production?.total} plages={data?.cascade?.plages} />
       <EcartPvgis validation={data?.validation} />
     </section>

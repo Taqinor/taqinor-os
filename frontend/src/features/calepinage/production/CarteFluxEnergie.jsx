@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
-import { motifSelonLeVerdict } from './chiffresServis'
+import { raisonPartAbsente } from './chiffresServis'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
 
 /* ACAL762 — « Où va l'énergie » (niveau expert, repliée d'office) : le schéma
@@ -19,7 +19,8 @@ function fluxServis(data) {
   const energie = data?.autoconsommation?.energie
   const plafond = data?.autoconsommation?.plafond
   const batterie = data?.batterie?.total
-  const motifAbsence = motifSelonLeVerdict(data?.autoconsommation?.motif_absence, data) // R104-3 — le motif suit le verdict servi
+  // R104-3 / R104-4 — la raison suit le verdict servi ; bloc non servi : dit, jamais « non calculé » seul.
+  const motifAbsence = energie ? '' : raisonPartAbsente(data)
   const liste = [{ code: 'soleil', nom: 'Soleil reçu', valeur: lisibles?.depart_kwh }]
   for (const p of lisibles?.postes ?? []) {
     const compte = p.statut !== 'non_compte'

@@ -781,7 +781,8 @@ export default function EtapeResultats({
       {complet && (
         <>
           <TuilesResultat data={data} nomProduction={autrePose ? 'Production la première année · pose enregistrée' : null}
-            phraseCouverture={phraseCouvertureConception(data, contexte)} />
+            phraseCouverture={phraseCouvertureConception(data, contexte)}
+            leadId={contexteAtelier?.calepinage?.lead ?? (contexte.etat === 'ok' ? contexte.donnees?.calepinage?.lead : null) ?? null} />
           {paves}
           <PointsElectriquesARegler parcours={parcours} />
           <ChutesTension resultat={data} className="cal-res-carte flex flex-col gap-1"
