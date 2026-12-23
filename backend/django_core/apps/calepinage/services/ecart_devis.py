@@ -235,3 +235,11 @@ def ligne_comparee_au_calepinage(devis, element, produit_id, nom):
     from apps.ventes.services import ligne_comparee_au_calepinage as ligne
 
     return ligne(devis, element, produit_id, nom)
+
+
+def onduleur_du_devis_sur_la_pose(devis, calepinage):
+    """R104 — la phrase sur l'onduleur du devis trop petit pour la pose
+    (``apps.ventes.selectors_conception.onduleur_du_devis_sur_la_pose``). Même cliquet."""
+    from apps.ventes.selectors_conception import onduleur_du_devis_sur_la_pose as juger
+
+    return juger(devis, calepinage)

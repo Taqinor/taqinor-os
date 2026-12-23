@@ -334,6 +334,17 @@ def ecart_du_devis_lie(devis, calepinage, a_jour):
     return ecart_d_economie(devis, calepinage) if a_jour else None
 
 
+def onduleur_du_devis_sur_la_pose(devis, calepinage):
+    """R104 — la phrase qui juge l'onduleur VENDU d'un brouillon sur la pose du calepinage, seule (la même que
+    l'``ecart`` de la page du devis), ou ``None`` : il la tient, ou la pose ne se compare pas. Lecture seule."""
+    from .domain.choix_article import ecart_avec_onduleur
+    from .selectors_calepinage import _conception_a_jour, _pose_comparee_au_devis
+
+    pose = _conception_a_jour(devis, calepinage)
+    pose = _pose_comparee_au_devis(devis, calepinage) if pose is None else pose
+    return ecart_avec_onduleur(devis, calepinage, pose, pose, None)
+
+
 #: R104-12 — la source de consommation que l'étude RANGÉE du devis nomme (``horaire.conso.profil_depuis_factures``), en
 #: mots : la saisie du devis ou le champ de la fiche du lead. Une source inconnue garde ``CONSO_ETUDE_DU_DEVIS``.
 CHAMPS_CONSOMMATION_DU_DEVIS = {

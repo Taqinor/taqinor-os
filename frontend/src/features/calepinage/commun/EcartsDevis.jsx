@@ -5,7 +5,9 @@
    arbitrer-devis/`, puis l'hôte relance la mise à jour (`onChoisi`) — l'aperçu reste le seul chemin qui écrit le devis.
    Un choix par article : l'onduleur du devis et la batterie du calepinage, par exemple ; le serveur n'en fait qu'un devis.
    `demande` `{n, detail}` : le 409 `choix_article` (ou son annonce par l'aperçu) — relu et amené à l'écran, jamais
-   montré comme une erreur. */
+   montré comme une erreur.
+   R104 — `onduleur_du_devis` : l'onduleur vendu est trop petit pour la pose, même sans aucun écart ; dit sans choix à
+   faire. `dejaDit` : la phrase que l'hôte montre déjà au-dessus, pour ne pas la répéter. */
 import { useEffect, useId, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ecouterMateriel, publierMateriel } from '../../../api/calepinageMateriel'
@@ -34,8 +36,8 @@ const caracteristiques = (element, cle) => {
   ].filter(Boolean)
 }
 
-export default function EcartsDevis({ calepinageId, signature = '', desactive = false, demande = null, onChoisi,
-  onDifferences }) {
+export default function EcartsDevis({ calepinageId, signature = '', desactive = false, demande = null, dejaDit = '',
+  onChoisi, onDifferences }) {
   const [lu, setLu] = useState({ cle: null, donnees: null })
   const [tour, setTour] = useState(0)
   const [enCours, setEnCours] = useState(false)
@@ -62,7 +64,10 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   // P98-03 — l'écran hôte apprend qu'un choix est attendu, et sur quel devis : il ne dit plus « à jour ».
   const devisEnEcart = ecarts.length ? donnees.devis?.id ?? null : null
   useEffect(() => { onDifferences?.(devisEnEcart) }, [devisEnEcart, onDifferences])
-  const visible = ecarts.length > 0 || (Boolean(demande?.detail) && lu.cle === cle)
+  const juge = donnees?.onduleur_du_devis
+  const onduleurJuge = juge && !dejaDit?.includes(juge) ? juge : null
+  const question = donnees?.phrase || demande?.detail
+  const visible = ecarts.length > 0 || Boolean(onduleurJuge) || (Boolean(demande?.detail) && lu.cle === cle)
   useEffect(() => {
     if (numeroDemande && visible) cadre.current?.scrollIntoView?.({ block: 'nearest' })
   }, [numeroDemande, visible])
@@ -113,7 +118,8 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
     <section ref={cadre} className="space-y-2 rounded-md border border-border p-3 text-sm text-foreground"
       aria-labelledby={titre} data-testid="cal-ecarts-devis">
       <h3 id={titre} className="font-semibold">Quel matériel garder ?</h3>
-      <p role="status">{donnees?.phrase || demande?.detail}</p>
+      {question && <p role="status">{question}</p>}
+      {onduleurJuge && <p role="status" data-testid="cal-ecart-onduleur-juge">{onduleurJuge}</p>}
       <ul className="space-y-2">
         {ecarts.map((e) => (
           <li key={e.element} data-testid={`cal-ecart-${e.element}`}>
