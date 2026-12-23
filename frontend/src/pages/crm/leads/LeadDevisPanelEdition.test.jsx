@@ -55,8 +55,16 @@ describe('QJR534 — LeadDevisPanel : Édition complète ou Réviser selon le se
     rendre()
     const reviser = await screen.findByRole('button', { name: /Réviser/ })
     expect(screen.queryByRole('button', { name: /Édition complète/ })).toBeNull()
+    // P95-04 — un accepté se confirme : « non » n'envoie rien.
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
     await userEvent.click(reviser)
-    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(414))
+    await waitFor(() => expect(confirmer).toHaveBeenCalledWith(expect.stringContaining('reste signé et consultable')))
+    expect(ventesApi.reviserDevis).not.toHaveBeenCalled()
+    // Le bouton ignore un second clic pendant la fenêtre d'un double-tap (ui/Button) : on reclique après.
+    await waitFor(async () => {
+      await userEvent.click(reviser)
+      expect(ventesApi.reviserDevis).toHaveBeenCalledWith(414)
+    }, { timeout: 4000 })
   })
 
   it('envoyé → « Édition complète » ; le clic monte DevisGenerator avec editId', async () => {

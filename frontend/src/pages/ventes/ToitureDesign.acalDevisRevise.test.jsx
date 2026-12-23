@@ -9,7 +9,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
    révisé » et redirection vers `/ventes/devis/<V2>/design`, sans écriture.
    ========================================================================== */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true, useIsAdmin: () => false }))
 vi.mock('../../lib/toast', async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual, toastInfo: vi.fn() }

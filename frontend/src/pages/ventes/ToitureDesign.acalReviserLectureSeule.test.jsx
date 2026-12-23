@@ -9,7 +9,7 @@ import { exempleContrat } from '../../test/fixtures/contractSamples'
    (features/ventes/reviserDevis.js) — jamais masquée par rôle, jamais refusée.
    La charge vient de l'exemple COMMITTÉ `exemple_accepte` (PACT13). */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true, useIsAdmin: () => false }))
 const reviserMock = vi.hoisted(() => vi.fn())
 vi.mock('../../features/ventes/reviserDevis', () => ({
   reviserEtOuvrir: (...a) => reviserMock(...a),

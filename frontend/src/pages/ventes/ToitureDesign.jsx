@@ -1091,7 +1091,7 @@ function AtelierToiture({
     let v2 = null
     try {
       await reviserEtOuvrir({
-        devis: { id: idDevis, reference },
+        devis: { id: idDevis, reference, statut: contexte?.calepinage?.devis_lie?.statut ?? contexte?.devis?.statut }, // P95-04
         onApres: (nouveau) => { v2 = nouveau; setConflit(null) },
         navigate: () => { if (v2?.id != null) navigate(`/ventes/devis/${v2.id}/design`) },
       })

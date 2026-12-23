@@ -85,7 +85,7 @@ function useReviser(devis, { surLaConception = false } = {}) {
     let v2 = null
     try {
       await reviserEtOuvrir({
-        devis: { id: devis.devis, reference: devis.reference },
+        devis: { id: devis.devis, reference: devis.reference, statut: devis.statut },
         surLaConception,
         onRefus: setRefus,
         onApres: (nouveau) => { v2 = nouveau },
