@@ -1064,12 +1064,18 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <button key={s.cle} type="button" className="ch-toit__tuile" data-etat="prise"
             aria-label={`Voir la photo ${s.libelle}`}
             onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle })}>
-            <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span><Check aria-hidden="true" />
+            {/* lot 3 (ACHT1407) — maquette : libellé sur un dégradé en bas, coche
+                blanche dans une pastille verte cerclée, en haut à droite. */}
+            <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span>
+            <i className="ch-toit__pastille" data-role="prise"><Check aria-hidden="true" /></i>
           </button>
         ) : (
           <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy}
             data-etat={enFile.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
             onClick={() => prendre(s)}>
+            {enFile.includes(s.cle)
+              ? <i className="ch-toit__pastille" data-role="a-envoyer"><CloudUpload aria-hidden="true" /></i>
+              : <Camera aria-hidden="true" />}
             <span>{s.libelle}</span>
             {enFile.includes(s.cle) ? <small>à envoyer</small> : s === suivante && <small>suivante</small>}
           </button>
@@ -1089,9 +1095,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         </label>
       ))}
       <div className="ch-toit__series" data-compteur="series">
-        <span><span>Numéros de série</span>
-          <span><b>{se?.faits ?? 0}</b> / {se?.total ?? 'à renseigner'}</span>
-          <small>{se?.jour ?? 0} aujourd'hui</small></span>
+        {/* lot 3 (ACHT1407) — deux lignes comme la maquette : le libellé, puis
+            « 96 / 216 ». Le compte du jour se lit en Fin de journée. « panneaux »
+            de la maquette omis : le total compte TOUS les produits à numéro. */}
+        <span><small>Numéros de série</small>
+          <span><b>{se?.faits ?? 0}</b> / {se?.total ?? 'à renseigner'}</span></span>
         <button type="button" onClick={() => setVolet('serials')}><ScanLine aria-hidden="true" /> Scanner</button>
       </div>
     </>

@@ -19,7 +19,8 @@
   min-height: 64px;
   padding: 0 12px 0 4px;
   background: var(--ch-surface);
-  border-bottom: 1px solid var(--ch-filet);
+  /* lot 3 (ACHT1407) — bandeau posé par une ombre, comme la maquette (pas un filet). */
+  box-shadow: 0 1px 0 var(--ch-filet), var(--ch-ombre-posee);
 }
 .chantiers-v2 .ch-toit__retour {
   display: inline-flex;
@@ -28,9 +29,15 @@
   width: var(--toit-cible);
   height: var(--toit-cible);
   color: var(--ch-texte-1);
+  border-radius: 12px;
 }
+.chantiers-v2 .ch-toit__retour svg { width: 22px; height: 22px; }
 .chantiers-v2 .ch-toit__titre { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
-.chantiers-v2 .ch-toit__titre strong { font: 700 18px/1.2 var(--ch-police-titre); }
+.chantiers-v2 .ch-toit__titre strong {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font: 600 17px/1.2 var(--ch-police-titre); letter-spacing: -0.01em;
+}
+.chantiers-v2 .ch-toit__titre small { white-space: nowrap; }
 .chantiers-v2 .ch-toit__titre small,
 .chantiers-v2 .ch-toit small { font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-toit__envoi {
@@ -46,23 +53,31 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.chantiers-v2 .ch-toit__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; padding: 12px; }
-.chantiers-v2 .ch-toit__progression { display: flex; align-items: center; gap: 10px; }
+.chantiers-v2 .ch-toit__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; padding: 10px 12px; }
+.chantiers-v2 .ch-toit__progression { display: flex; align-items: center; gap: 12px; min-height: 22px; }
 .chantiers-v2 .ch-toit__barres { display: flex; flex: 1 1 auto; gap: 4px; }
 .chantiers-v2 .ch-toit__barres span { flex: 1 1 0; height: 5px; border-radius: 3px; background: var(--ch-a-venir); }
 .chantiers-v2 .ch-toit__barres [data-etat='fait'] { background: var(--ch-ok); }
-.chantiers-v2 .ch-toit__barres [data-etat='courant'] { background: var(--ch-navy); }
-.chantiers-v2 .ch-toit__compte { margin: 0; white-space: nowrap; text-align: right; font-size: 13px; color: var(--ch-texte-2); }
-.chantiers-v2 .ch-toit__compte b { color: var(--ch-texte-1); }
+.chantiers-v2 .ch-toit__barres [data-etat='courant'] {
+  background: var(--ch-navy); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ch-navy) 14%, transparent);
+}
+.chantiers-v2 .ch-toit__compte { margin: 0; white-space: nowrap; text-align: right; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__compte b { font: 700 14px var(--ch-police-titre); color: var(--ch-texte-1); }
 .chantiers-v2 .ch-toit__liste {
   margin: 0;
-  padding: 0 14px;
+  padding: 0 14px 0 12px;
   list-style: none;
-  border-radius: var(--ch-rayon-panneau);
+  border-radius: var(--ch-rayon-entete);
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
 }
-.chantiers-v2 .ch-toit__liste[data-a-venir] { border: 1px dashed var(--ch-filet-fort); background: transparent; box-shadow: none; }
+.chantiers-v2 .ch-toit__liste[data-a-venir] {
+  border: 1.5px dashed color-mix(in srgb, var(--ch-navy) 20%, transparent);
+  background: color-mix(in srgb, var(--ch-surface) 50%, transparent); box-shadow: none; color: var(--ch-texte-2);
+}
+/* lot 3 (ACHT1407) — « à venir » en 13 px normal ; seule une valeur faite est en gras vert. */
+.chantiers-v2 .ch-toit__ligne[data-etat='a-venir'] em { font-weight: 400; }
+.chantiers-v2 .ch-toit__ligne[data-etat='a-venir'] .ch-toit__puce { font-family: var(--ch-police-titre); color: var(--ch-texte-2); }
 .chantiers-v2 .ch-toit__ligne { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 4px 0; }
 .chantiers-v2 .ch-toit__ligne + .ch-toit__ligne { border-top: 1px solid var(--ch-filet); }
 /* lot 2 (ACHT1407, écart F) — le temps 4 est un lien plein rang vers « Fin de journée ». */
@@ -96,92 +111,146 @@
   background: color-mix(in srgb, var(--ch-ok) 14%, var(--ch-surface));
   color: var(--ch-ok);
 }
-.chantiers-v2 .ch-toit__puce svg { width: 18px; height: 18px; }
+.chantiers-v2 .ch-toit__puce svg { width: 16px; height: 16px; stroke-width: 3; }
+/* lot 3 (ACHT1407) — le temps en cours : carte de 12 px de marge, rayon 18,
+   cernée de 2 px (anneau, pas une bordure qui mange la largeur) et portée par
+   une ombre ; titre 18 / 24, pastille de 24 px, « En cours » à point doré. */
 .chantiers-v2 .ch-toit__courante {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border: 2px solid var(--ch-navy);
-  border-radius: var(--ch-rayon-panneau);
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
   background: var(--ch-surface);
+  box-shadow: 0 0 0 2px var(--ch-navy), 0 14px 34px color-mix(in srgb, var(--ch-navy) 16%, transparent);
 }
-.chantiers-v2 .ch-toit__courante h1 { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 20px/1.2 var(--ch-police-titre); }
-.chantiers-v2 .ch-toit__courante h1 .ch-toit__puce { border: 0; background: var(--ch-navy); color: var(--ch-or); }
+.chantiers-v2 .ch-toit__courante h1 {
+  display: flex; align-items: center; gap: 10px; min-height: 24px; margin: 0 0 2px;
+  font: 600 18px/24px var(--ch-police-titre); letter-spacing: -0.01em;
+}
+.chantiers-v2 .ch-toit__courante h1 .ch-toit__puce {
+  width: 24px; height: 24px; border: 0; background: var(--ch-navy); color: var(--ch-or);
+  font: 700 13px var(--ch-police-titre);
+}
 .chantiers-v2 .ch-toit__courante h1 small {
+  display: inline-flex; align-items: center; gap: 6px;
   margin-left: auto;
-  padding: 4px 10px;
-  border-radius: 999px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
   background: var(--ch-navy);
   color: var(--ch-navy-texte);
-  font-family: inherit;
+  font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1;
 }
-.chantiers-v2 .ch-toit__rang { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 0; font-size: 13px; font-weight: 700; }
-.chantiers-v2 .ch-toit__rang > span:first-child { flex: 1 1 auto; }
-.chantiers-v2 .ch-toit__rang b { font-size: 16px; }
+.chantiers-v2 .ch-toit__courante h1 small::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ch-or);
+}
+/* Rang de compteur : libellé 13 / 600, le reste en 13 normal, le chiffre en 14 / 700. */
+.chantiers-v2 .ch-toit__rang {
+  display: flex; align-items: center; gap: 8px; min-height: 18px; margin: 2px 0 0;
+  font-size: 13px; color: var(--ch-texte-2);
+}
+.chantiers-v2 .ch-toit__rang > span:first-child { flex: 1 1 auto; font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-toit__rang b { font: 700 14px var(--ch-police-titre); color: var(--ch-texte-1); }
+.chantiers-v2 .ch-toit__rang + .ch-toit__rang, .chantiers-v2 .ch-toit__grille + .ch-toit__rang { margin-top: 4px; }
 .chantiers-v2 .ch-toit__a-envoyer { display: inline-flex; align-items: center; gap: 4px; color: var(--ch-or-texte); }
 .chantiers-v2 .ch-toit__a-envoyer svg,
 .chantiers-v2 .ch-toit__envoi svg,
 .chantiers-v2 .ch-toit__pied p svg { flex: 0 0 auto; width: 16px; height: 16px; }
-.chantiers-v2 .ch-toit__grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chantiers-v2 .ch-toit__grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 62px; gap: 6px; }
+/* lot 3 (ACHT1407) — tuiles de 62 px, rayon 12 : à prendre = appareil photo au
+   trait doré et libellé ; « suivante » = tirets pleins de 2 px ; prise = la
+   photo, son libellé sur un dégradé, la coche dans une pastille verte. */
 .chantiers-v2 .ch-toit__tuile {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 56px;
+  gap: 2px;
+  height: 62px;
   overflow: hidden;
-  padding: 6px;
-  border: 1px dashed var(--ch-filet-fort);
-  border-radius: var(--ch-rayon-tuile);
+  padding: 0 4px;
+  border: 1.5px dashed color-mix(in srgb, var(--ch-navy) 30%, transparent);
+  border-radius: 12px;
   background: var(--ch-surface);
   color: var(--ch-texte-1);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 15px;
   text-align: center;
 }
-.chantiers-v2 .ch-toit__tuile[data-etat='prise'] { justify-content: flex-end; border-style: solid; background: var(--ch-navy); color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-toit__tuile > svg { flex: none; width: 22px; height: 22px; color: var(--ch-or-texte); }
+.chantiers-v2 .ch-toit__tuile > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chantiers-v2 .ch-toit__tuile[data-etat='prise'] { padding: 0; border: 0; background: var(--ch-navy); color: var(--ch-navy-texte); }
 .chantiers-v2 .ch-toit__tuile[data-etat='prise'] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.chantiers-v2 .ch-toit__tuile[data-etat='prise'] > span { position: relative; }
-.chantiers-v2 .ch-toit__tuile[data-etat='prise'] > svg { position: absolute; top: 6px; right: 6px; color: var(--ch-ok); background: var(--ch-surface); border-radius: 50%; }
+.chantiers-v2 .ch-toit__tuile[data-etat='prise'] > span {
+  position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; height: 26px; padding: 9px 4px 4px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ch-navy) 82%, transparent));
+  line-height: 13px;
+}
+.chantiers-v2 .ch-toit__pastille {
+  position: absolute; top: 5px; display: inline-flex; align-items: center; justify-content: center;
+  height: 22px; font-style: normal;
+}
+.chantiers-v2 .ch-toit__pastille[data-role='prise'] {
+  right: 5px; width: 22px; border-radius: 50%; background: var(--ch-ok); color: var(--ch-surface);
+  box-shadow: 0 0 0 2px var(--ch-surface);
+}
+.chantiers-v2 .ch-toit__pastille[data-role='prise'] svg { width: 13px; height: 13px; stroke-width: 3.4; }
+.chantiers-v2 .ch-toit__pastille[data-role='a-envoyer'] {
+  left: 5px; width: 24px; border-radius: 8px; color: var(--ch-or-texte);
+  background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
+}
+.chantiers-v2 .ch-toit__pastille[data-role='a-envoyer'] svg { width: 15px; height: 15px; }
 .chantiers-v2 .ch-toit__tuile[data-etat='suivante'] {
   border: 2px dashed var(--ch-navy);
-  background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface));
+  background: color-mix(in srgb, var(--ch-fond) 60%, var(--ch-surface));
 }
+.chantiers-v2 .ch-toit__tuile[data-etat='suivante'] > svg { width: 18px; height: 18px; }
 .chantiers-v2 .ch-toit__tuile[data-etat='en-file'] { border-style: solid; border-color: var(--ch-or); }
-.chantiers-v2 .ch-toit__tuile small { color: var(--ch-texte-1); }
+.chantiers-v2 .ch-toit__tuile small { font-size: 13px; font-weight: 700; line-height: 14px; color: var(--ch-or-texte); }
 .chantiers-v2 .ch-toit__case {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-height: var(--toit-cible);
   font-weight: 600;
+  line-height: 1.25;
 }
+.chantiers-v2 .ch-toit__case + .ch-toit__case { margin-top: -4px; }
 .chantiers-v2 .ch-toit__case button[role='checkbox'] {
   width: var(--toit-cible);
   height: var(--toit-cible);
   border-radius: var(--ch-rayon-bouton);
 }
+/* lot 3 (ACHT1407) — numéros de série : libellé 13 px, « 96 / 216 » en 20 / 700,
+   sans filet au-dessus ; « Scanner » fait 48 px, fond de page, 15 / 600. */
 .chantiers-v2 .ch-toit__series {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--ch-filet);
+  gap: 12px;
+  min-height: 48px;
+  margin-top: 4px;
 }
-.chantiers-v2 .ch-toit__series > span { display: flex; flex: 1 1 auto; flex-direction: column; font-size: 13px; }
-.chantiers-v2 .ch-toit__series b { font-size: 20px; }
-.chantiers-v2 .ch-toit__series button,
+.chantiers-v2 .ch-toit__series > span { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.chantiers-v2 .ch-toit__series > span > small { line-height: 18px; }
+.chantiers-v2 .ch-toit__series > span > span { font-size: 14px; line-height: 24px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__series b { font: 700 20px var(--ch-police-titre); letter-spacing: -0.01em; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-toit__series button {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px;
+  height: 48px; padding: 0 18px 0 14px; border-radius: 13px;
+  background: var(--ch-fond); color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-toit__series button svg { width: 20px; height: 20px; }
 .chantiers-v2 .ch-toit__detail {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 56px;
   padding: 0 16px;
   border-radius: var(--ch-rayon-tuile);
-  background: var(--ch-surface-2);
   color: var(--ch-texte-1);
   font-weight: 700;
 }
@@ -201,14 +270,16 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  padding: 8px 12px max(14px, env(safe-area-inset-bottom));
   background: var(--ch-surface);
-  border-top: 1px solid var(--ch-filet);
+  /* lot 3 (ACHT1407) — pied posé par une ombre vers le haut, comme la maquette. */
+  box-shadow: 0 -1px 0 var(--ch-filet), 0 -10px 28px color-mix(in srgb, var(--ch-navy) 8%, transparent);
 }
 .chantiers-v2 .ch-toit__pied p {
   display: flex; align-items: center; justify-content: center; gap: 6px;
-  margin: 0; text-align: center; font-size: 13px; color: var(--ch-texte-2);
+  margin: 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--ch-texte-2);
 }
+.chantiers-v2 .ch-toit__pied p svg { color: var(--ch-ok); }
 .chantiers-v2 .ch-toit__pied > div { display: flex; gap: 10px; }
 .chantiers-v2 .ch-toit__micro {
   display: inline-flex;
@@ -216,10 +287,12 @@
   justify-content: center;
   width: 56px;
   height: 56px;
-  border: 1px solid var(--ch-filet-fort);
+  flex: none;
+  border: 0;
   border-radius: 50%;
   background: var(--ch-fond);
   color: var(--ch-texte-1);
+  box-shadow: inset 0 0 0 1px var(--ch-filet);
 }
 .chantiers-v2 .ch-toit__or {
   display: inline-flex;
@@ -228,12 +301,14 @@
   justify-content: center;
   gap: 10px;
   min-height: 56px;
-  border-radius: var(--ch-rayon-tuile);
+  border-radius: 16px;
   background: var(--ch-or);
   color: var(--ch-action-texte);
   box-shadow: var(--ch-action-ombre);
-  font: 700 16px/1 var(--ch-police-titre);
+  /* lot 3 (ACHT1407) — le libellé du bouton or est en police de texte (maquette), pas de titre. */
+  font-size: 16px; font-weight: 700; line-height: 1;
 }
+.chantiers-v2 .ch-toit__or svg { width: 22px; height: 22px; }
 .chantiers-v2 .ch-toit button:disabled { opacity: 0.6; }
 /* fin-tel — la croix des volets (manque, séries…) fait 48 px, pas 24. */
 .chantiers-v2.ch-volet > button[aria-label='Fermer'] {

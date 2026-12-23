@@ -337,6 +337,37 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByRole('link', { name: /Fin de journée/ })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
   })
 
+  it('lot 3 (ACHT1407) — « Pose et photos » dépliée : tuiles, pastilles, compteurs et Scanner comme la maquette', async () => {
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    // Photo prise : l'image, le libellé, la coche dans une pastille (plus un svg nu).
+    const prise = screen.getByRole('button', { name: 'Voir la photo Rails' })
+    expect(prise.querySelector('img')).toBeInTheDocument()
+    expect(prise.querySelector('.ch-toit__pastille[data-role="prise"] svg')).toBeInTheDocument()
+    expect(prise.querySelector(':scope > svg')).toBeNull()
+    // En file : pastille « à envoyer » ; à prendre : un appareil photo au-dessus du libellé.
+    const tuiles = [...container.querySelectorAll('.ch-toit__tuile')]
+    const enFile = tuiles.find((t) => t.dataset.etat === 'en-file')
+    expect(enFile.querySelector('.ch-toit__pastille[data-role="a-envoyer"]')).toBeInTheDocument()
+    const suivante = tuiles.find((t) => t.dataset.etat === 'suivante')
+    expect(suivante.firstElementChild.tagName.toLowerCase()).toBe('svg')
+    expect(suivante).toHaveTextContent("Vue d'ensemblesuivante")
+    // Numéros de série : deux lignes (libellé, « 148 / 216 »), sans troisième ligne.
+    const series = container.querySelector('[data-compteur="series"] > span')
+    expect([...series.children].map((e) => e.textContent)).toEqual(['Numéros de série', '148 / 216'])
+    // La feuille : tuiles de 62 px, carte cernée par un anneau, Scanner de 48 px, plus de filet au-dessus des séries.
+    const { readFileSync } = await import('node:fs')
+    const feuilleToit = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/68-sur-le-toit.css`, 'utf8')
+    const regle = (selecteur) => feuilleToit.split('}').find((r) => r.trim().split('{')[0].trim().endsWith(selecteur)) ?? ''
+    expect(regle('.chantiers-v2 .ch-toit__tuile')).toMatch(/height: 62px/)
+    expect(regle('.chantiers-v2 .ch-toit__grille')).toMatch(/grid-auto-rows: 62px/)
+    expect(regle('.chantiers-v2 .ch-toit__courante')).toMatch(/box-shadow: 0 0 0 2px var\(--ch-navy\)/)
+    expect(regle('.chantiers-v2 .ch-toit__courante')).not.toMatch(/border:/)
+    expect(regle('.chantiers-v2 .ch-toit__series button')).toMatch(/height: 48px/)
+    expect(regle('.chantiers-v2 .ch-toit__series')).not.toMatch(/border-top/)
+    expect(regle('.chantiers-v2 .ch-toit__courante h1 small::before')).toMatch(/background: var\(--ch-or\)/)
+  })
+
   it('lot 2 (ACHT1407, écart F) — le temps 4 « Fin de journée » mène à l’écran Fin de journée', async () => {
     const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
