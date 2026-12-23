@@ -5,8 +5,9 @@ import crmApi from '../../../api/crmApi'
 import calepinageApi from '../../../api/calepinageApi'
 import { store } from '../../../store'
 import { normaliserTextureToit } from '../../crm/workspace/photoToit'
-import { construireCle, effacerBrouillon, memoriserReprise } from '../brouillon'
-import { effacerBrouillonsPerimes, rebaserBrouillonPerime } from '../brouillonPerime.js'
+import { construireCle, lireBrouillon, memoriserReprise } from '../brouillon'
+import { mettreEnAttente, oublierEnAttente, rangerEnAttente, retirerCopies } from '../brouillonGarde.js'
+import { rebaserBrouillonPerime } from '../brouillonPerime.js'
 import { creerStockageMiroir, formaterDateHeureBrouillon } from '../brouillonServeur.js'
 import { resumerBrouillon } from '../brouillonResume.js'
 import { ETAPES } from './parcoursGuide.js'
@@ -56,6 +57,8 @@ export function useReprisesBrouillon({
     window.addEventListener(SESSION_RESTORED_EVENT, lever)
     return () => window.removeEventListener(SESSION_RESTORED_EVENT, lever)
   }, [setGenError])
+  const ids = { calepinageId, utilisateurId: utilisateurCourantId }
+  const cleCourante = construireCle({ ...ids, hashBase: hashBaseBrouillon })
   const reprendreBrouillon = async () => {
     const brouillon = brouillonPropose
     if (!brouillon) return
@@ -69,7 +72,7 @@ export function useReprisesBrouillon({
       })
       if (!ok) return
     }
-    const ok = memoriserReprise(stockageSessionLocal(), { calepinageId, utilisateurId: utilisateurCourantId }, brouillon.layout,
+    const ok = memoriserReprise(stockageSessionLocal(), ids, brouillon.layout,
       { base: hashBaseBrouillon, horodatage: brouillon.horodatage })
     if (!ok) {
       setGenError('Reprise impossible : le stockage local de ce navigateur est indisponible.')
@@ -77,12 +80,19 @@ export function useReprisesBrouillon({
     }
     // R105-2 — brouillon d'avant un changement fait ailleurs : re-rangé sous l'empreinte SERVIE (copie serveur comprise),
     // pour qu'un second rechargement le propose encore tant qu'il n'est pas enregistré.
+    // Constats 3 et 4 — jamais par-dessus le travail en cours déjà rangé là : il garde sa place, le brouillon repris la sienne.
     if (brouillon.perime) {
       const base = stockageBrouillonLocal()
-      rebaserBrouillonPerime({
-        storage: base, calepinageId, utilisateurId: utilisateurCourantId, hashBase: hashBaseBrouillon,
-        miroir: creerStockageMiroir({ base, calepinageId, envoyer: calepinageApi.calepinages.envoyerBrouillon }),
-      }, brouillon)
+      const range = lireBrouillon(base, cleCourante)
+      oublierEnAttente(ids, brouillon.horodatage) // il va avoir sa place : pas de copie à part
+      if ((!range || range.horodatage === brouillon.horodatage) && rangerEnAttente(base, ids)) {
+        rebaserBrouillonPerime({
+          storage: base, ...ids, hashBase: hashBaseBrouillon,
+          miroir: creerStockageMiroir({ base, calepinageId, envoyer: calepinageApi.calepinages.envoyerBrouillon }),
+        }, brouillon)
+      }
+      // La page qui se ferme écrit encore le travail en cours : le brouillon repris sera rangé à part avant.
+      mettreEnAttente(ids, { ...brouillon, base: hashBaseBrouillon })
     }
     setBrouillonPropose(null)
     rechargerSansGarde() // déjà confirmé ci-dessus : le navigateur ne redemande pas
@@ -93,14 +103,16 @@ export function useReprisesBrouillon({
     let layout = null
     try { layout = builderApi.current?.serializeLayout?.() ?? null } catch { layout = null }
     // Constat 2 — le tracé est gardé pour la reprise : rien à demander. Sans cette copie, la garde du navigateur demande.
-    if (layout != null && memoriserReprise(stockageSessionLocal(), { calepinageId, utilisateurId: utilisateurCourantId }, layout,
+    if (layout != null && memoriserReprise(stockageSessionLocal(), ids, layout,
       { base: hashBaseBrouillon })) rechargerSansGarde()
     else window.location.reload()
   }
   const ignorerBrouillon = async () => {
     // R105-5 — effacer un brouillon est sans retour : UNE confirmation, qui redit ce qu'il contient.
-    if (brouillonPropose && typeof confirm === 'function') {
-      const contenu = [formaterDateHeureBrouillon(brouillonPropose.horodatage), resumerBrouillon(brouillonPropose, ETAPES).texte].filter(Boolean).join(' — ')
+    const propose = brouillonPropose
+    if (!propose) return
+    if (typeof confirm === 'function') {
+      const contenu = [formaterDateHeureBrouillon(propose.horodatage), resumerBrouillon(propose, ETAPES).texte].filter(Boolean).join(' — ')
       const ok = await confirm({
         title: 'Effacer ce brouillon ?',
         description: `Le brouillon non enregistré${contenu ? ` du ${contenu}` : ''} sera effacé pour de bon. La conception enregistrée n’est pas touchée.`,
@@ -108,19 +120,23 @@ export function useReprisesBrouillon({
       })
       if (!ok) return
     }
-    // R105-2 — le brouillon d'avant un changement fait ailleurs s'efface sous son ancienne clé (geste choisi).
-    if (brouillonPropose?.perime) {
-      effacerBrouillonsPerimes({
-        storage: stockageBrouillonLocal(), calepinageId, utilisateurId: utilisateurCourantId, hashBase: hashBaseBrouillon,
-      }, brouillonPropose)
+    // T4-X8-010 — « Effacer ce brouillon » efface CE brouillon pour de bon, reconnu par son horodatage : toutes ses copies de
+    // ce navigateur (clé courante, R105-2 ancienne clé, rangée à part) et, ACAL400, la copie SERVEUR. Constats 3 et 4 — le
+    // travail fait depuis l'ouverture porte une autre date : il reste rangé, ici et sur le serveur.
+    const base = stockageBrouillonLocal()
+    retirerCopies(base, ids, [propose.horodatage])
+    oublierEnAttente(ids, propose.horodatage)
+    setBrouillonPropose((actuel) => (actuel?.horodatage === propose.horodatage ? null : actuel))
+    try {
+      const auServeur = (await calepinageApi.calepinages.brouillon?.(calepinageId))?.data
+      if (auServeur && auServeur.horodatage !== propose.horodatage) return
+      await calepinageApi.calepinages.effacerBrouillon?.(calepinageId)
+    } catch { return /* serveur injoignable : sa copie n'est pas touchée, le bandeau la proposera à nouveau */ }
+    // Le travail en cours a pu partir entre la lecture et l'effacement : sa copie serveur est renvoyée.
+    const enCours = lireBrouillon(base, cleCourante)
+    if (enCours) {
+      creerStockageMiroir({ base, calepinageId, envoyer: calepinageApi.calepinages.envoyerBrouillon }).setItem(cleCourante, JSON.stringify(enCours))
     }
-    setBrouillonPropose(null)
-    // T4-X8-010 — « Effacer ce brouillon » efface CE brouillon pour de bon : la copie locale (sa clé, empreinte serveur de
-    // l'ouverture) — sinon le bandeau revenait à chaque ouverture — et, ACAL400, la copie SERVEUR. De nouveaux gestes
-    // écrivent un brouillon plus récent, qui relève le bandeau à l'ouverture suivante.
-    effacerBrouillon(stockageBrouillonLocal(),
-      construireCle({ calepinageId, utilisateurId: utilisateurCourantId, hashBase: hashBaseBrouillon }))
-    Promise.resolve(calepinageApi.calepinages.effacerBrouillon?.(calepinageId)).catch(() => {})
   }
   return { reprendreBrouillon, reessayerCatalogue, ignorerBrouillon }
 }

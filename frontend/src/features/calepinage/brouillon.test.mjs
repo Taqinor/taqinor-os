@@ -606,6 +606,53 @@ test('Constat 9 — « Effacer » ou « Reprendre » UN brouillon périmé ne re
   }
 })
 
+test('Constats 3 et 4 — le brouillon trouvé à l’ouverture, non choisi, n’est ni écrasé par le travail en cours ni effacé par un enregistrement', async () => {
+  const base = stockageFactice()
+  const appels = []
+  const storage = creerStockageMiroir({
+    base, calepinageId: 31, envoyer: (_id, corps) => { appels.push(`PUT ${corps.layout.zones[0].id}`) }, effacer: () => { appels.push('DELETE') },
+  })
+  const { minuteur } = minuteurFactice()
+  let layout = { zones: [] }
+  const gestionnaire = creerGestionnaireBrouillon({ storage, calepinageId: 31, utilisateurId: 7, hashBase: 'E1', obtenirLayout: () => layout, minuteur, fenetre: null })
+  ecrireBrouillon(base, gestionnaire.cle, { zones: [{ id: 'propose' }] }, '2026-10-05T09:00:00.000Z', 'toit')
+  const copies = (id) => [...base._donnees].filter(([, v]) => v.includes(`"${id}"`)).map(([cle]) => cle)
+  gestionnaire.demarrer()
+  assert.deepEqual(copies('propose'), [gestionnaire.cle], 'ouvrir n’écrit rien')
+  for (const id of ['courant-1', 'courant-2']) { layout = { zones: [{ id }] }; assert.equal(gestionnaire.notifierGeste(), true) }
+  assert.deepEqual(copies('courant-2'), [gestionnaire.cle], 'le travail en cours garde son filet normal')
+  assert.equal(copies('courant-1').length, 0)
+  assert.equal(copies('propose').length, 1, 'le proposé est rangé à part')
+  assert.equal(gestionnaire.effacerEtAmorcer(layout), true)
+  assert.equal(copies('courant-2').length, 0)
+  assert.equal(copies('propose').length, 1, 'enregistrer n’efface pas un brouillon non choisi')
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(appels.filter((a) => a.includes('propose')), [], 'la copie à part ne part jamais au serveur')
+  assert.equal(appels.at(-1), 'DELETE')
+})
+
+test('Constats 3 et 4 — stockage plein : le brouillon proposé ne peut pas être rangé à part ⇒ il n’est pas écrasé, et c’est dit', () => {
+  const base = stockageFactice()
+  const ecrireVraiment = base.setItem
+  let plein = true
+  base.setItem = (cle, valeur) => { if (plein && cle.includes('_garde:')) throw new Error('QuotaExceededError'); ecrireVraiment(cle, valeur) }
+  const dits = []
+  const storage = creerStockageMiroir({ base, calepinageId: 32, signaler: (m) => dits.push(m) })
+  const { minuteur } = minuteurFactice()
+  let layout = { zones: [] }
+  const gestionnaire = creerGestionnaireBrouillon({ storage, calepinageId: 32, utilisateurId: 7, hashBase: 'E1', obtenirLayout: () => layout, minuteur, fenetre: null })
+  ecrireBrouillon(base, gestionnaire.cle, { zones: [{ id: 'propose' }] }, '2026-10-05T09:00:00.000Z')
+  gestionnaire.demarrer()
+  layout = { zones: [{ id: 'courant' }] }
+  assert.equal(gestionnaire.notifierGeste(), false)
+  assert.equal(lireBrouillon(base, gestionnaire.cle).layout.zones[0].id, 'propose')
+  assert.match(dits.at(-1), /stockage de ce navigateur est plein/)
+  plein = false // de la place : le même travail part, la phrase est levée
+  assert.equal(gestionnaire.notifierGeste(), true)
+  assert.equal(lireBrouillon(base, gestionnaire.cle).layout.zones[0].id, 'courant')
+  assert.equal(dits.at(-1), null)
+})
+
 test('R105-2 — enregistrer dans un onglet n’efface pas le brouillon écrit par un AUTRE onglet (même navigateur, même clé)', () => {
   const storage = stockageFactice()
   const commun = { storage, calepinageId: 41, utilisateurId: 7, hashBase: 'srv', intervalleSecondes: null }

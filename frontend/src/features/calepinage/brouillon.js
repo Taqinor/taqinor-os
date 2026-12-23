@@ -67,6 +67,7 @@
      mémorise le brouillon (`memoriserReprise`, sessionStorage) puis recharge —
      le boot suivant le consomme (`consommerReprise`) comme document de départ.
    ========================================================================== */
+import { horodatagesSuivis, mettreEnAttente, rangerEnAttente, retirerCopies, suivre } from './brouillonGarde.js'
 
 const PREFIXE_CLE = 'calepinage_brouillon'
 const PREFIXE_REPRISE = 'calepinage_reprise'
@@ -74,6 +75,9 @@ const PREFIXE_REPRISE = 'calepinage_reprise'
 // Repli sans réglage utilisateur — granularité de DÉTECTION d'un changement,
 // PAS une cadence de sauvegarde annoncée à l'utilisateur (voir l'en-tête).
 const PERIODE_SONDAGE_REPLI_MS = 4000
+
+// Constats 3 et 4 — le brouillon proposé n'a pas pu être rangé à part : rien n'est écrit par-dessus, et l'écran le dit.
+const PHRASE_STOCKAGE_PLEIN = 'Votre travail en cours n’est plus gardé en brouillon : le stockage de ce navigateur est plein, et l’écrire effacerait le brouillon proposé. Reprenez ou effacez ce brouillon, ou enregistrez la conception.'
 
 /** La clé de stockage — TOUJOURS les trois mêmes segments, dans cet ordre. */
 export function construireCle({ calepinageId, utilisateurId, hashBase }) {
@@ -223,7 +227,8 @@ export function creerGestionnaireBrouillon({
   // P88-Y2 — la page qui se ferme (rechargement, onglet, application quittée) : la fenêtre à écouter.
   fenetre = typeof window === 'undefined' ? null : window,
 }) {
-  const cle = construireCle({ calepinageId, utilisateurId, hashBase })
+  const ids = { calepinageId, utilisateurId }
+  const cle = construireCle({ ...ids, hashBase })
   const intervalleActif = Number.isFinite(intervalleSecondes) && intervalleSecondes > 0
   let idMinuteur = null
   // ACAL84 — `null` tant qu'aucune sérialisation n'a été vue : la PREMIÈRE
@@ -235,12 +240,34 @@ export function creerGestionnaireBrouillon({
   // R105-2 — les brouillons que CE gestionnaire connaît sous sa clé : celui trouvé à l'ouverture et ceux qu'il a écrits.
   // Tout autre (écrit par un autre onglet du même navigateur) n'est pas à lui : un enregistrement ne l'efface pas.
   const horodatagesConnus = new Set()
-  const ecrire = (layout) => {
+  /* Constats 3 et 4 — un brouillon proposé et non choisi se range à part AVANT d'être écrasé (`brouillonGarde.js`). Faute de
+     place : `false`, rien n'est touché, l'écran le dit ; le prochain tic réessaie. */
+  let stockagePleinDit = false
+  const proteger = () => {
+    const ok = rangerEnAttente(storage, ids)
+    if (ok === stockagePleinDit) storage?.prevenir?.(ok ? null : PHRASE_STOCKAGE_PLEIN)
+    stockagePleinDit = !ok
+    return ok
+  }
+  const ecrire = (layout, h) => {
+    if (!proteger()) return false
+    dernierHashEcrit = h
     const horodatage = new Date().toISOString()
     horodatagesConnus.add(horodatage)
     let etape = ''
     try { etape = obtenirEtape() ?? '' } catch { etape = '' }
-    return ecrireBrouillon(storage, cle, layout, horodatage, etape)
+    if (!ecrireBrouillon(storage, cle, layout, horodatage, etape)) return false
+    retirerCopies(storage, ids, horodatagesSuivis(ids), { sauf: cle }) // ce travail continue le brouillon repris : il le remplace
+    suivre(ids, horodatage, { ecrit: true })
+    return true
+  }
+  /* L'effacement après un enregistrement : jamais le brouillon d'un AUTRE onglet (R105-2, ni écrit ici, ni vu à
+     l'ouverture), ni un brouillon non choisi (rangé à part, il sera proposé). */
+  const effacerLeNotre = () => {
+    const range = lireBrouillon(storage, cle)
+    retirerCopies(storage, ids, horodatagesSuivis(ids), { sauf: cle })
+    if (range && !horodatagesConnus.has(range.horodatage)) return false
+    return proteger() ? effacerBrouillon(storage, cle) : false
   }
 
   const lireLayout = () => {
@@ -264,8 +291,7 @@ export function creerGestionnaireBrouillon({
     }
     if (aucunGeste()) { dernierHashEcrit = h; return false }
     if (h === dernierHashEcrit) return false
-    dernierHashEcrit = h
-    return ecrire(layout)
+    return ecrire(layout, h)
   }
 
   const enregistrerMaintenant = () => ecrireSiChange()
@@ -302,8 +328,7 @@ export function creerGestionnaireBrouillon({
       return false
     }
     hashEnAttente = null
-    dernierHashEcrit = h
-    return ecrire(layout)
+    return ecrire(layout, h)
   }
 
   /* P88-Y2 — à la fermeture, on n'attend pas le sondage (jusqu'à 8 s avec l'anti-rebond) : ce qui a changé s'écrit
@@ -320,7 +345,10 @@ export function creerGestionnaireBrouillon({
       if (idMinuteur != null) return
       for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.addEventListener?.(nom, aLaFermeture)
       const dejaLa = lireBrouillon(storage, cle)
-      if (dejaLa) horodatagesConnus.add(dejaLa.horodatage) // R105-2 — vu à l'ouverture (le bandeau l'a proposé)
+      if (dejaLa) {
+        horodatagesConnus.add(dejaLa.horodatage) // R105-2 — vu à l'ouverture (le bandeau l'a proposé)
+        mettreEnAttente(ids, { ...dejaLa, base: hashBase }) // sauf si ce travail le continue
+      }
       // ACAL84 — amorce la référence sur la scène d'ouverture (aucune écriture).
       if (dernierHashEcrit === null) {
         const reference = referenceInitiale()
@@ -353,16 +381,14 @@ export function creerGestionnaireBrouillon({
         if (apres != null) dernierHashEcrit = hacher(apres)
       }
     },
-    effacer: () => effacerBrouillon(storage, cle),
+    effacer: effacerLeNotre,
     /* ACAL1248 — après un enregistrement RÉUSSI : le brouillon s'efface ET le document courant devient la
        référence. Sans cela, la minuterie de l'ANCIEN gestionnaire (encore vivante jusqu'au prochain rendu) voit « un
        document changé » depuis son dernier tic, le réécrit et le renvoie au serveur APRÈS le DELETE : un brouillon
        fantôme qui revient comme « brouillon d'un autre poste ». (`effacer` seul garde la référence : le renvoi
        après panne réseau doit, lui, laisser re-brouillonner ce qui a été modifié depuis.) */
     effacerEtAmorcer(layoutEnregistre) {
-      // R105-2 — le brouillon d'un AUTRE onglet (ni écrit ici, ni vu à l'ouverture) reste rangé : il sera proposé.
-      const range = lireBrouillon(storage, cle)
-      const ok = range && !horodatagesConnus.has(range.horodatage) ? false : effacerBrouillon(storage, cle)
+      const ok = effacerLeNotre()
       hashEnAttente = null
       // T4-U4-025 — la référence est le document ENREGISTRÉ quand l'appelant le donne : ce qui a changé pendant
       // l'enregistrement part au tic suivant. Sans lui, la scène courante (comportement ACAL1248).

@@ -12,7 +12,8 @@
    Logique PURE (stockage injecté), testée par `brouillon.test.mjs`.
    ========================================================================== */
 import { construireCle, ecrireBrouillon, lireBrouillon } from './brouillon.js'
-import { memeDocument } from './brouillonServeur.js'
+import { lireGardes, retirerCopies } from './brouillonGarde.js'
+import { brouillonLocalAProposer, memeDocument } from './brouillonServeur.js'
 
 /** Les clés de brouillon de CE calepinage et de CET utilisateur rangées sous une AUTRE empreinte que `hashBase`. */
 function clesDesAutresEmpreintes({ storage, calepinageId, utilisateurId, hashBase }) {
@@ -51,6 +52,28 @@ export function brouillonPerimeAProposer({ storage, calepinageId, utilisateurId,
   if (!meilleur) return null
   const { layout, horodatage, etape } = meilleur.brouillon
   return { layout, horodatage, perime: true, ...(typeof etape === 'string' && etape ? { etape } : {}) }
+}
+
+/**
+ * Constats 3 et 4 — LE brouillon de ce navigateur à proposer, ou `null` : le plus récent entre celui de la clé courante
+ * (`courant`), celui d'avant un changement fait ailleurs, et ceux rangés à part faute de choix (`brouillonGarde.js`) —
+ * `perime` quand ils portent une autre empreinte. Une copie rangée à part identique au document servi est retirée.
+ */
+export function brouillonLocalLePlusRecent({ courant, storage, calepinageId, utilisateurId, hashBase, layoutServi = null }) {
+  const ids = { calepinageId, utilisateurId }
+  const candidats = [brouillonLocalAProposer(courant, layoutServi), brouillonPerimeAProposer({ storage, ...ids, hashBase, layoutServi })]
+  for (const { base, ...brouillon } of lireGardes(storage, ids)) {
+    if (layoutServi && memeDocument(brouillon.layout, layoutServi)) retirerCopies(storage, ids, [brouillon.horodatage])
+    else candidats.push(base === hashBase ? brouillon : { ...brouillon, perime: true })
+  }
+  return candidats.reduce(lePlusRecent, null)
+}
+
+/** Le plus récent des deux ; à égalité (ou date illisible) le premier. */
+export function lePlusRecent(a, b) {
+  if (!a || !b) return a ?? b ?? null
+  const date = ({ horodatage }) => { const t = Date.parse(horodatage); return Number.isFinite(t) ? t : -Infinity }
+  return date(b) > date(a) ? b : a
 }
 
 /**

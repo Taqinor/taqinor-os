@@ -215,6 +215,10 @@ export function creerStockageMiroir({ base, calepinageId, envoyer, effacer, sign
         silencieux(() => effacer(calepinageId))
       }
     },
+    /** Retire une clé de CE navigateur seulement : aucun effacement ne part au serveur (`brouillonGarde.js`). */
+    removeLocal(cle) { local.removeItem(cle) },
+    /** Dit une phrase par `signaler` (`null` la lève) : le brouillon ne peut plus être écrit ICI. */
+    prevenir(phrase) { dire(phrase || '') },
     get length() { return local.length },
     key: (i) => local.key?.(i) ?? null,
   }
