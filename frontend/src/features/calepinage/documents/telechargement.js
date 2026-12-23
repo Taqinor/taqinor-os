@@ -1,4 +1,4 @@
-import { refusServeur } from '../commun/refusServeur'
+import { messageRefus, refusServeur } from '../commun/refusServeur'
 
 /* Le téléchargement d'un document : décodage du refus serveur (corps BLOB compris), délai
    et options partagés par « Documents » et chaque écran qui télécharge un fichier. */
@@ -93,15 +93,16 @@ export async function erreurDeTelechargement(erreur, { delai = false } = {}) {
   return [{ champ: '', message: 'Le serveur est resté injoignable.' }]
 }
 
-/** DOC-ECHEC-FIN-CHANTIER — la composition du dossier de fin de chantier (POST) sans réponse exploitable (délai, réseau,
-    panne du serveur) se dit en une phrase, jamais un numéro ni une durée que cet appel ne tient pas. Un refus du serveur
-    (400, 403, 409…) reste dit tel qu'il est servi. */
+/** DOC-ECHEC-FIN-CHANTIER / DOC-ECHEC-2 — l'échec de la composition du dossier de fin de chantier (POST), dit selon sa
+    cause : « à temps » pour un vrai dépassement du délai seulement, coupure réseau, ou panne du serveur (son motif s'il en
+    sert un). Jamais un numéro d'erreur. Un refus du serveur (400, 403, 409…) reste dit tel qu'il est servi. */
 export async function erreurDeComposition(erreur) {
   const statut = erreur?.response?.status
   if (statut && statut < 500) return erreurDeTelechargement(erreur)
-  return [{
-    champ: '',
-    message: 'Le dossier n’a pas pu être composé à temps. Il a peut-être quand même été rangé : '
-      + 'vérifiez la GED, puis réessayez.',
-  }]
+  const peutEtre = ' Le dossier a peut-être quand même été rangé : vérifiez la GED, puis réessayez.'
+  let cause
+  if (erreur?.code === 'ECONNABORTED') cause = 'Le dossier n’a pas pu être composé à temps.'
+  else if (!statut) cause = 'Connexion interrompue avant la réponse du serveur.'
+  else cause = messageRefus(erreur, 'Le serveur n’a pas pu composer ce document.')
+  return [{ champ: '', message: cause + peutEtre }]
 }

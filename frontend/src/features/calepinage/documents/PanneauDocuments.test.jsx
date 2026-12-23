@@ -658,19 +658,19 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
         documents: [{ ...doc, disponible: true, manque: [], motif_indisponible: null }],
       },
     })
-    calepinageApi.calepinages.declencherDocument.mockRejectedValueOnce({ code: 'ECONNABORTED' }).mockResolvedValue({
-      data: {
-        document: 9, nom: 'Dossier de fin de chantier',
-        pieces: [{ code: 'plan_pose', libelle: 'Plan de pose', pages: 2 }],
-        pages_attendues: 2, signalements: ['Recette IEC 62446-1 : à fournir par le chantier.'],
-      },
-    })
+    calepinageApi.calepinages.declencherDocument.mockRejectedValueOnce({ code: 'ECONNABORTED' })
+      .mockRejectedValueOnce({ code: 'ERR_NETWORK' }).mockRejectedValueOnce({ response: { status: 500, data: '<h1>Server Error</h1>' } })
+      .mockResolvedValue({ data: {
+        document: 9, nom: 'Dossier de fin de chantier', pieces: [{ code: 'plan_pose', libelle: 'Plan de pose', pages: 2 }],
+        pages_attendues: 2, signalements: ['Recette IEC 62446-1 : à fournir par le chantier.'] } })
     const utilisateur = userEvent.setup()
-
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-dossier_fin_chantier'))
-    // DOC-ECHEC-FIN-CHANTIER : dit en clair (ni numéro, ni durée inventée), avec le geste de reprise.
     expect(await screen.findByTestId('cal-doc-erreurs')).toHaveTextContent('n’a pas pu être composé à temps')
+    for (const phrase of [/connexion interrompue/i, /le serveur n’a pas pu composer ce document/i]) { // DOC-ECHEC-2 : en clair, avec le geste de reprise
+      await utilisateur.click(screen.getByRole('button', { name: 'Réessayer' }))
+      await waitFor(() => expect(screen.getByTestId('cal-doc-erreurs')).toHaveTextContent(phrase))
+    }
     await utilisateur.click(screen.getByRole('button', { name: 'Réessayer' }))
 
     expect(await screen.findByTestId('cal-doc-post-signalements'))
@@ -1303,8 +1303,8 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   })
 
   it('ACAL1726 : chaque carte porte sa pastille « Prêt · PDF » ou « Il manque : … » (le libellé servi)', async () => {
-    const recu = exempleContrat(APP, 'calepinage_resultat', 'exemple_ecart_devis')
-    calepinageApi.calepinages.resultat.mockResolvedValueOnce({ data: { ...recu, conception: { ...recu.conception, devis_lie: null } } })
+    const recu = reponseContrat(APP, 'calepinage_resultat', 'exemple_ecart_devis'); recu.data.conception.devis_lie = null // non lié
+    calepinageApi.calepinages.resultat.mockResolvedValueOnce(recu)
     servir()
     monter()
     await screen.findByTestId('cal-docs-liste')
