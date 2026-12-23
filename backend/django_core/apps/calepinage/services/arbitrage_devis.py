@@ -4,7 +4,7 @@ Décision du fondateur (22/12/2026) : ni l'atelier ni le devis ne gagne en silen
 les deux portent (onduleur, panneaux, batterie ; pas la structure), sert la liste des écarts sans aucun prix,
 et applique le choix : garder le devis (le calepinage reprend ses éléments, par ``electrique.enregistrer_entree`` et ses
 contrôles) ou garder le calepinage (l'écran ouvre ensuite l'aperçu de la resynchronisation, qui reste le SEUL
-chemin d'écriture du devis). Le choix se fait ARTICLE PAR ARTICLE (:func:`choix_par_article`) : l'onduleur du
+chemin d'écriture du devis). Le choix se fait ARTICLE PAR ARTICLE (:func:`_choix_par_article`) : l'onduleur du
 devis et la batterie du calepinage, par exemple. Un devis envoyé n'est pas concerné : sa mise à jour crée une
 version 2.
 """
@@ -299,8 +299,7 @@ def _brouillon_a_arbitrer(calepinage):
 
 
 def _ecarts(calepinage, devis, *, entree=None, layout=None):
-    from apps.ventes.services import ligne_comparee_au_calepinage
-
+    from .ecart_devis import ligne_comparee_au_calepinage  # la porte de ventes (cliquet des imports croisés)
     from .electrique import entree_stockee
 
     lignes = _lignes_du_devis(devis)
@@ -341,8 +340,9 @@ def ecarts_avec_le_devis(calepinage, user):
     """Le document servi (contrat ``calepinage_ecarts_devis.json``). Lecture PURE, sans aucun prix."""
     from .devis import lit_les_devis
     from .devis_apercu import MOTIF_LECTURE_VENTES
+    from .ecart_devis import onduleur_du_devis_sur_la_pose  # la porte de ventes (cliquet des imports croisés)
 
-    servi = {'ecarts': [], 'devis': None, 'phrase': None, 'jeton': None, 'motif': None}
+    servi = {'ecarts': [], 'devis': None, 'phrase': None, 'jeton': None, 'onduleur_du_devis': None, 'motif': None}
     devis = _brouillon_a_arbitrer(calepinage)
     if devis is None:
         return servi
@@ -352,7 +352,8 @@ def ecarts_avec_le_devis(calepinage, user):
     noms = ', '.join(ecart['libelle'].lower() for ecart in ecarts)
     return {**servi, 'ecarts': _avec_caracteristiques(calepinage.company, ecarts),
             'devis': {'id': devis.pk, 'reference': devis.reference},
-            'phrase': PHRASE % noms if ecarts else None, 'jeton': _jeton(ecarts)}
+            'phrase': PHRASE % noms if ecarts else None, 'jeton': _jeton(ecarts),
+            'onduleur_du_devis': onduleur_du_devis_sur_la_pose(devis, calepinage)}
 
 
 def _signaler_au_verdict(evaluation, ecarts):
@@ -432,7 +433,7 @@ def erreur_de_forme(garde):
     return None
 
 
-def choix_par_article(ecarts, garde):
+def _choix_par_article(ecarts, garde):
     """``{element: côté gardé}`` pour les écarts VUS. Fonction PURE. Un seul côté (l'ancienne forme) vaut pour
     tous : ce que le devis ne sait pas rendre reste alors au calepinage, comme avant. Un côté par article doit
     couvrir chaque écart affiché, aucun autre, et ne demande au devis que ce qui peut en être repris."""
@@ -470,7 +471,7 @@ def _refuser_l_hybride_sans_batterie(calepinage, ecarts, choix):
 @transaction.atomic
 def arbitrer(calepinage, garde, jeton, *, user):
     """Applique le choix du vendeur sur les écarts qu'il a VUS, puis rend les écarts relus. ``garde`` : un côté
-    pour tous, ou un côté par article (:func:`choix_par_article`). Un refus ne laisse rien d'écrit.
+    pour tous, ou un côté par article (:func:`_choix_par_article`). Un refus ne laisse rien d'écrit.
 
     Raises:
         ArbitrageRefuse: écarts changés depuis l'affichage, choix incomplet, ou rien à reprendre.
@@ -485,7 +486,7 @@ def arbitrer(calepinage, garde, jeton, *, user):
     vus = ecarts_avec_le_devis(calepinage, user)
     if not vus['ecarts'] or vus['jeton'] != jeton:
         raise ArbitrageRefuse(MESSAGE_PERIME, champ='jeton')
-    choix = choix_par_article(vus['ecarts'], garde)
+    choix = _choix_par_article(vus['ecarts'], garde)
     _refuser_l_hybride_sans_batterie(calepinage, vus['ecarts'], choix)
     du_devis, du_calepinage = ([ecart for ecart in vus['ecarts'] if choix[ecart['element']] == cote]
                                for cote in (GARDER_DEVIS, GARDER_CALEPINAGE))

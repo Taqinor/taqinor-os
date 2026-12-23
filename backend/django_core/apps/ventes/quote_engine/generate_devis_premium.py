@@ -397,7 +397,7 @@ VISITE_AVANT_SIGNATURE = False
 # client d'une économie estimée sur un tarif de référence. Défaut False =
 # rendu inchangé pour tout appel sans la clé.
 SAVINGS_ESTIMATED = False
-ECONOMIES_SANS_ANCRAGE = RENDUS_2511 = UNE_OPTION_SANS_NUMERO = False  # ACAL1033 (D-ACAL-45) — niveau 15 sans donnée réelle : une page sans économie ; T4-X1-002 — niveau 15
+ECONOMIES_SANS_ANCRAGE = RENDUS_2511 = ETUDE_SAISIE_REQUISE = UNE_OPTION_SANS_NUMERO = False  # ACAL1033 (D-ACAL-45) — niveau 15 sans donnée réelle : une page sans économie ; T4-X1-002 — niveau 15
 
 # ── DC1 — identité société (multi-tenant) ──────────────────────────────────────
 # Chaque littéral d'identité (nom de marque du footer, coordonnées, ligne légale
@@ -2818,7 +2818,7 @@ def page3():
   </div><!-- end content wrapper -->
 
   <!-- BON POUR ACCORD — dans le flux, en bas, au-dessus du pied (absolu) -->
-  <div style="flex-shrink:0;margin-top:auto;margin-bottom:{'28' if DEVIS_FINAL else '43'}px;padding:0 24px;">
+  <div style="flex-shrink:0;margin-top:auto;margin-bottom:43px;padding:0 24px;">
     <div style="border-left:4px solid {CA};padding-left:10px;margin-bottom:{'4' if DEVIS_FINAL else '6'}px;">
       <div style="font-size:10pt;font-weight:700;color:{CN};text-transform:uppercase;letter-spacing:1.5px;">{_doc_text_langue("bpa_titre", "bon_pour_accord")}</div>
     </div>{_acceptance_stamp_html()}
@@ -3105,7 +3105,7 @@ def page_calepinage():
 
 
 def build_html():
-    from .legacy_etude import page_etude, etude_rendue, css_document_arabe  # SPL169 — import local (cycle)
+    from .legacy_etude import page_etude, page_confiance, etude_rendue, css_document_arabe  # SPL169 — import local (cycle)
     print("  Generating charts...")
     # M5 — la GARDE MOYENNE TENSION s'étend à la page 2. Un dossier MT n'a
     # aucun chiffre d'économies légitime (ceux disponibles sortent du barème
@@ -3145,7 +3145,7 @@ def build_html():
 {etude_html}
 {annexe_html}
 {calepinage_html}
-{page3()}
+{page_confiance()}
 {domicile_html}
 </body></html>"""
 
@@ -3811,8 +3811,8 @@ def apply_quote_data(data: dict) -> None:
     _dl = data.get("delais") or {}
     from .residential.theme import delai_doc as _dd  # RPDF : délais dans la langue du document
     DELAI_VISITE, DELAI_INSTALLATION = (_dd(data, (_dl.get(k) or "").strip()) for k in ("visite_technique", "installation"))
-    global SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611, VISITE_AVANT_SIGNATURE  # M10 ; ACAL1033 ; niveau 15 ; D-ACAL-114 ; ACAL1221 ; visite avant signature (03/12/2026)
-    SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611, VISITE_AVANT_SIGNATURE = bool(data.get("savings_estimated")), _economies_sans_ancrage(data), bool(data.get("regles_pose_reelle") or data.get("phrases_pdf_2511")), bool(data.get("phrases_pdf_2511")) and data.get("scenario") in ("Avec batterie", "Sans batterie"), bool(data.get("phrases_pdf_2611")), bool(data.get("visite_avant_signature"))
+    global SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611, VISITE_AVANT_SIGNATURE, ETUDE_SAISIE_REQUISE  # M10 ; ACAL1033 ; niveau 15 ; D-ACAL-114 ; ACAL1221 ; visite avant signature (03/12/2026)
+    SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611, VISITE_AVANT_SIGNATURE, ETUDE_SAISIE_REQUISE = bool(data.get("savings_estimated")), _economies_sans_ancrage(data), bool(data.get("regles_pose_reelle") or data.get("phrases_pdf_2511")), bool(data.get("phrases_pdf_2511")) and data.get("scenario") in ("Avec batterie", "Sans batterie"), bool(data.get("phrases_pdf_2611")), bool(data.get("visite_avant_signature")), bool(data.get("etude_saisie_requise"))
     # XSAL14/XSAL5 — structure (sections/notes) + options proposées (rendu seul,
     # hors totaux). Absents → byte-identique. Escapés à l'ingestion (ERR37).
     global LIGNES_STRUCTURE, OPTIONS_PROPOSEES

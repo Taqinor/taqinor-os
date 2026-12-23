@@ -295,6 +295,21 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
       expect(module).toHaveTextContent('Aucun panneau choisi sur le pan Zone 2')
       expect(module).not.toHaveTextContent('720')
     })
+    // R104-2 — des panneaux POSÉS sans module écrit sur le pan : la carte dit le module de la pose, jamais « 720 Wc » par défaut.
+    const POSES = { id: 'a2', label: 'Zone 2', vertices: T, geometry: { count: 5, kwc: 3.58 } }
+    it.each([
+      ['servi pour ce pan', 'Zone 2', 'Panneau 715', '715 Wc'],
+      ['servi pour un autre pan seulement', 'Zone 1', 'Modèle des panneaux posés non choisi', '5 panneaux posés'],
+    ])('panneaux posés, module %s', async (_cas, pan, nom, ligne) => {
+      document.getElementById('rp9-reco-panels').textContent = '5 × 720 W'
+      calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [{ module: { id: 'produit-9', libelle: 'Panneau 715', pmaxWc: 715 } }] } })
+      calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { modules_par_pan: [{ pan, designation: 'Panneau 715', produit_id: 9 }] } } })
+      rendrePanneaux({ activeAreaId: 'a2', zones: [Z1, POSES] })
+      const module = screen.getByTestId('cal-panneaux-module')
+      await waitFor(() => expect(module.querySelector('.cal-pan-module-nom')?.textContent).toBe(nom))
+      expect(module.querySelector('.cal-pan-module-ligne')?.textContent).toBe(ligne)
+      expect(module).not.toHaveTextContent(/720|Module par défaut|Aucun panneau choisi/)
+    })
     it('un seul pan tracé : « ce toit » reste la phrase', async () => {
       rendrePanneaux({ activeAreaId: 'a2', zones: [Z2] })
       const max = await screen.findByTestId('cal-panneaux-option-max')

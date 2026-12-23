@@ -24,6 +24,7 @@ import { resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../l
 import { modeExpertActif } from './orientationOmbre';
 import { rangeesDeModules } from './numerotation';
 import { type Ctx } from './context';
+import { avecAutresPans } from './poseCommune'; // P102-01
 
 export type ModeAlignement = 'gauche' | 'centre' | 'droite' | 'justifie';
 export const MODES_ALIGNEMENT: readonly { id: ModeAlignement; label: string }[] = [
@@ -41,7 +42,7 @@ interface Pose {
   rangee?: string;
 }
 const MOTIF: Record<FreeViolation, string> = {
-  outline: 'contour', overlap: 'autre panneau', obstacle: 'obstacle', setback: 'retrait', gap: 'écart',
+  outline: 'contour', overlap: 'autre panneau', obstacle: 'obstacle', pan: 'autre pan', setback: 'retrait', gap: 'écart',
 };
 const PAS_M = 0.05;
 
@@ -408,7 +409,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     panAffiche = panActif();
     const avant = etat.courant;
     etat.courant = mode;
-    const g = freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx));
+    const g = avecAutresPans(freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx)), d.ctx);
     const poses = d.pose();
     if (!g || !poses.length) {
       note.textContent = 'Aucun module posé : rien à aligner.';

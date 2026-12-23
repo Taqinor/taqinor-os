@@ -1,9 +1,9 @@
 """P102-01 — la partie commune de deux contours tracés (PUR, stdlib seulement).
 
 Deux pans, ou un pan et un champ au sol, tracés au même endroit y compteraient
-leurs panneaux deux fois. Jumeau de l'atelier :
-``apps/web/src/scripts/roofPro11/recouvrementPans.ts::partieCommune`` (même
-algorithme, mêmes seuils, mêmes cas de test).
+leurs panneaux deux fois. Jumeau de l'atelier : ``partieCommune`` du module
+``recouvrementPans.ts`` de l'outil de toit (même algorithme, mêmes seuils,
+mêmes cas de test).
 """
 from __future__ import annotations
 

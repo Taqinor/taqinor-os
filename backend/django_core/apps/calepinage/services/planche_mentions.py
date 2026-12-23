@@ -121,6 +121,12 @@ def _nom_d_obstacle(obstacle, vers_feuille):
                    % (x, y + 2.9 * rang, texte) for rang, texte in enumerate(lignes))
 
 
+def _cases(cadre, pas=10.0):
+    """Les cases de la grille (pas en mm) que touche le cadre ``(x0, y0, x1, y1)``."""
+    return [(colonne, ligne) for colonne in range(int(cadre[0] // pas), int(cadre[2] // pas) + 1)
+            for ligne in range(int(cadre[1] // pas), int(cadre[3] // pas) + 1)]
+
+
 def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
     """P102-17 — sur un toit à plusieurs pans, le nom de chaque pan, écrit dans son contour là où il ne recouvre aucun
     module (à défaut juste au-dessus ou au-dessous). Un seul pan : ``''``."""
@@ -135,6 +141,16 @@ def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
         for centre in pan['modules']:
             coins = coins_du_module(pan, centre)
             modules.append([vers_feuille(c) for c in (coins or (centre,) * 4)])
+    # Une grille de 10 mm range les modules : un essai ne relit que ceux de ses cases, jamais les 2 000.
+    grille = {}
+    for rang, coins in enumerate(modules):
+        for case in _cases((min(c[0] for c in coins), min(c[1] for c in coins),
+                            max(c[0] for c in coins), max(c[1] for c in coins))):
+            grille.setdefault(case, []).append(rang)
+
+    def voisins(cadre):
+        return [modules[rang] for rang in sorted({r for case in _cases(cadre) for r in grille.get(case, ())})]
+
     textes, poses = [], []
     for pan in pans:
         nom = str(pan.get('libelle') or pan.get('repere') or '')
@@ -153,7 +169,7 @@ def _noms_des_pans(geometrie, vers_feuille, coins_du_module):
                   if point_dans_polygone((x, y), points)]
         essais = sorted(dedans + [(cx, cy)], key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2)
         essais += [(cx, min(ys) - 1.5), (cx, max(ys) + 4.0)]
-        x, y = next((e for e in essais if _libre(boite(e), poses, (), modules)), (cx, min(ys) - 1.5))
+        x, y = next((e for e in essais if _libre(boite(e), poses, (), voisins(boite(e)))), (cx, min(ys) - 1.5))
         poses.append(boite((x, y)))
         textes.append('<text class="nom-de-pan" x="%.2f" y="%.2f" font-size="3.5" font-weight="bold" '
                       'text-anchor="middle" fill="#000000">%s</text>' % (x, y, escape(nom)))
