@@ -538,6 +538,14 @@ def liaison_dc_tracee_ouverte(jour=None):
     return ouverte(jour)
 
 
+def longueurs_saisies_ouvertes(jour=None):
+    """Lot 73 (D4) — la coupure des longueurs ``dc_m`` / ``ac_m`` saisies, lue par la porte
+    ``apps.ventes.selectors_calepinage.longueurs_saisies_ouvertes`` (cliquet ACAL1009)."""
+    from apps.ventes.selectors_calepinage import longueurs_saisies_ouvertes as ouvertes
+
+    return ouvertes(jour)
+
+
 def pans_du_document(document):
     """D-ACAL-169 — les pans d'un document de pose, lus par la porte
     ``apps.ventes.services.pans_du_document`` (cliquet ACAL1009 :
