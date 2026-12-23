@@ -489,6 +489,13 @@ def effectifs_de_la_liste(lignes):
     return {(groupe['statut_derive'], groupe['etape_commerciale']): groupe['n'] for groupe in groupes}
 
 
+def joindre_les_lignes(lignes):
+    """Les lignes de chaque devis de la page chargées d'avance, leur produit joint."""
+    from apps.ventes.selectors_listes import prefetch_lignes_avec_produit
+
+    return lignes.prefetch_related(*prefetch_lignes_avec_produit())
+
+
 def effectif_filtre(effectifs, statut=None, etape_commerciale=None):
     """Nombre de lignes de :func:`effectifs_de_la_liste` que les deux filtres retiennent
     (vide ou ``None`` : pas de filtre)."""

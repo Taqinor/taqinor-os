@@ -39,12 +39,14 @@ import re
 from decimal import Decimal
 from unittest import mock
 
+from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.calepinage.models import Calepinage, CalepinageVersion
 from apps.calepinage.services.variantes import creer_variante
 from apps.calepinage.views.calepinages import CalepinageViewSet
+from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis
 from core.test_utils import AssertQueryBudgetMixin
 
@@ -267,6 +269,25 @@ class BudgetsRequetesCalepinageEnBaseTest(
         page = self.api.get(LISTE + '?page_size=2&page=2').data
         self.assertEqual((page['count'], len(page['results'])), (3, 1))
         self.assertEqual(self.api.get(LISTE + '?page_size=2&page=3').status_code, 404)
+
+    def test_le_pire_cas_page_simulee_et_produit_au_devis_tient_le_plafond(self):
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau témoin 710 W', sku='CALX390-PIRE',
+            prix_achat=Decimal('1'), prix_vente=Decimal('1000'))
+
+        def devis_avec_produit():
+            devis = self._devis()
+            LigneDevis.objects.filter(devis=devis).update(produit=produit)
+            return devis
+
+        for _ in range(3):
+            semer_file_simulee(self, devis_avec_produit)
+        _lire_liste(self)  # caches de processus
+        cache.clear()
+        lignes, capture = _lire_liste(self)
+        self.assertEqual(len(lignes), 24)
+        self.assertLessEqual(len(capture.captured_queries), budget_du_manifeste(LISTE)[0],
+                             '\n'.join(q['sql'][:200] for q in capture.captured_queries))
 
     def test_la_garde_mord_sans_le_prefetch_des_lignes(self):
         """Témoin : sans ``prefetch_related('devis__lignes')``, ça grandit."""
@@ -695,8 +716,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         semer_file_simulee(self, self._devis)
         lignes_16, capture_16 = self._lire_a_froid()
         chaudes, capture_chaude = _lire_liste(self)
-        # Premier affichage d'une page SIMULÉE : le plafond, plus les réglages et le tarif lus une fois par page.
-        self.assertLessEqual(len(capture_16.captured_queries), budget_du_manifeste(LISTE)[0] + 2)
+        self.assertLessEqual(len(capture_16.captured_queries), budget_du_manifeste(LISTE)[0])
         self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
         natures = {ligne['production_nature'] for ligne in lignes_16}
         self.assertTrue({'simulation_non_verifiee', 'simulation_perimee'} <= natures, natures)
@@ -845,7 +865,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         lignes_8, capture_8 = lire()
         semer('a5-16')
         lignes_16, capture_16 = lire()
-        self.assertLessEqual(len(capture_16.captured_queries), budget_du_manifeste(LISTE)[0] + 1)
+        self.assertLessEqual(len(capture_16.captured_queries), budget_du_manifeste(LISTE)[0])
         self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
         self.assertEqual(len(capture_16.captured_queries), len(capture_8.captured_queries))
         for table in ('"stock_produit"', '"stock_fichetechnique"', '"ventes_conceptionlead"'):
