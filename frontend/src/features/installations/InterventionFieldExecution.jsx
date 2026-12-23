@@ -892,8 +892,8 @@ const PANNEAUX_DETAIL = [
   ['plan', 'Plan'], ['photos', 'Photos'], ['serials', 'N° de série'], ['conso', 'Consommation'],
   ['memos', 'Notes vocales'], ['reserves', 'Réserves'], ['signature', 'Signature'], ['outils', 'Outils'],
 ]
-function DetailSurLeToit({ intervention: stop, onChanged, onRetour }) {
-  const [onglet, setOnglet] = useState('prep')
+function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitial = 'prep' }) {
+  const [onglet, setOnglet] = useState(ongletInitial)
   const p = { intervention: stop, onChanged }
   return (
     <div className="chantiers-v2 ch-toit ch-toit-detail">
@@ -951,7 +951,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [volet, setVolet] = useState(null)
   // fin-tel — visionneuse d'une photo prise, et « Tout le détail » plein écran.
   const [vue, setVue] = useState(null)
-  const [detail, setDetail] = useState(false)
+  // lot 3 (ACHT1407 écart 3) — `detail` = l'onglet ouvert (null = fermé).
+  const [detail, setDetail] = useState(null)
   const { online, pending, pendingPhotos } = useFieldOutbox()
 
   const load = useCallback(() => Promise.all([
@@ -1015,6 +1016,12 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // lot 2 (ACHT1407) — maquette : nom et valeur sur la 1re ligne, la
   // description dessous sur toute la largeur (une ligne) ; le temps 4 mène à
   // « Fin de journée » (il ne restait qu'un texte mort).
+  // lot 3 (ACHT1407 écart 3) — maquette : un temps FAIT se rouvre d'un appui
+  // (« Arrivée, faite à 08:12. Rouvrir ») ; il ouvre « Tout le détail » sur sa
+  // partie, d'où les 12 parties restent atteignables. Le lien « Tout le détail
+  // de l'intervention », absent de la maquette, ne reste que tant qu'aucun
+  // temps n'est fait (rien d'autre n'y mènerait).
+  const ROUVRIR = ['trajet', 'safety']
   const ligne = (i) => {
     const contenu = (
       <>
@@ -1033,7 +1040,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         data-etat={i < courant ? 'fait' : 'a-venir'}>
         {i === 3
           ? <Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__ligne-lien">{contenu}</Link>
-          : contenu}
+          : i < courant && ROUVRIR[i] ? (
+            <button type="button" className="ch-toit__ligne-lien"
+              aria-label={`${ETAPES_TOIT[i][0]}, faite${valeurs[i]?.[0] ? ` : ${valeurs[i][0]}` : ''}. Rouvrir`}
+              onClick={() => setDetail(ROUVRIR[i])}>{contenu}</button>
+          ) : contenu}
       </li>
     )
   }
@@ -1082,7 +1093,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   )
 
   if (detail) {
-    return <DetailSurLeToit intervention={stop} onChanged={recharger} onRetour={() => setDetail(false)} />
+    return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={() => setDetail(null)} />
   }
   return (
     <div className="chantiers-v2 ch-toit">
@@ -1112,9 +1123,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} />}
           {courant === 2 && pose}
         </section>
-        {/* fin-tel A — lien discret SOUS l'étape en cours (jamais sous le pied
-            fixe) ; le détail s'ouvre ICI, en plein écran, avec un retour. */}
-        <button type="button" className="ch-toit__detail" onClick={() => setDetail(true)}>Tout le détail de l’intervention</button>
+        {/* fin-tel A — le détail s'ouvre ICI, en plein écran, avec un retour.
+            lot 3 (ACHT1407 écart 3) — dès qu'un temps est fait, on y entre en le
+            rouvrant : le lien, absent de la maquette, n'est plus rendu. */}
+        {courant === 0 && (
+          <button type="button" className="ch-toit__detail" onClick={() => setDetail('prep')}>Tout le détail de l’intervention</button>)}
         <ol className="ch-toit__liste" data-a-venir="">{[0, 1, 2, 3, 4].slice(courant + 1).map(ligne)}</ol>
       </main>
       <footer className="ch-toit__pied">

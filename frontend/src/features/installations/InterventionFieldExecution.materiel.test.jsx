@@ -58,7 +58,13 @@ const api = vi.hoisted(() => ({
   getSerials: vi.fn(() => Promise.resolve({ data: [] })),
   getSerialsAttendus: vi.fn(() => Promise.resolve({ data: [] })),
   getMemos: vi.fn(() => Promise.resolve({ data: [] })),
+  getInstallation: vi.fn(() => Promise.resolve({ data: {} })),
 }))
+// « Arrivée » (TrajetPanel) lit le résumé client du SAV : rien à servir ici.
+vi.mock('../../api/savApi', () => ({ default: {
+  getEquipements: vi.fn(() => Promise.resolve({ data: [] })),
+  getTickets: vi.fn(() => Promise.resolve({ data: [] })),
+} }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
@@ -235,18 +241,20 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByText('Pose et photos')).toBeInTheDocument()
   })
 
-  it('fin-tel A — « Tout le détail » s’ouvre ICI en plein écran, avec un retour « Sur le toit »', async () => {
+  it('lot 3 (ACHT1407 écart 3) — un temps fait se rouvre : « Tout le détail » s’ouvre ICI sur sa partie, retour « Sur le toit »', async () => {
     const user = userEvent.setup()
-    const { container } = render(<MemoryRouter initialEntries={['/ma-journee/sur-le-toit/31']}>
+    render(<MemoryRouter initialEntries={['/ma-journee/sur-le-toit/31']}>
       <SurLeToit intervention={STOP} retour="/ma-journee" /></MemoryRouter>)
     await screen.findByText('3 sur 3')
-    // Le lien est sous l'étape en cours, avant les étapes à venir (jamais en bas, sous le pied fixe).
-    const detail = screen.getByRole('button', { name: /Tout le détail/ })
-    expect(detail.previousElementSibling).toBe(container.querySelector('.ch-toit__courante'))
-    expect(detail.nextElementSibling).toHaveAttribute('data-a-venir')
-    await user.click(detail)
+    // Le lien « Tout le détail de l'intervention » n'est pas dans la maquette : plus rendu.
+    expect(screen.queryByText(/Tout le détail de l’intervention/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Arrivée, faite : 08:12. Rouvrir' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sécurité, faite : 3 sur 3. Rouvrir' }))
     expect(screen.getByText('Tout le détail')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Préparation' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Sécurité' })).toHaveAttribute('aria-pressed', 'true')
+    // Les 12 parties restent atteignables d'ici.
+    expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' }).querySelectorAll('button')).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Préparation' }))
     await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id))
     // Pas de saut vers la page bureau des demandes d'achat (champ « Prix estimé ») depuis le téléphone.
     expect(await screen.findByRole('button', { name: 'Confirmer « Tout est chargé »' })).toBeInTheDocument()
@@ -257,6 +265,17 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     await user.click(screen.getByRole('button', { name: 'Sur le toit' }))
     expect(screen.getByText('Pose et photos')).toBeInTheDocument()
     expect(screen.queryByText('Tout le détail')).not.toBeInTheDocument()
+  })
+
+  it('lot 3 (ACHT1407 écart 3) — avant l’arrivée (aucun temps fait), le lien vers le détail reste, sous l’étape en cours', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, arrivee_site_le: null }} /></MemoryRouter>)
+    const detail = await screen.findByRole('button', { name: /Tout le détail de l’intervention/ })
+    expect(detail.previousElementSibling).toBe(container.querySelector('.ch-toit__courante'))
+    expect(detail.nextElementSibling).toHaveAttribute('data-a-venir')
+    await user.click(detail)
+    expect(screen.getByRole('button', { name: 'Préparation' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('fix-tel S2 — « Scanner » ouvre la saisie des séries SUR l’écran', async () => {
