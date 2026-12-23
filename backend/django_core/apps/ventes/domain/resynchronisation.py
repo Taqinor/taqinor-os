@@ -124,22 +124,16 @@ def _refus_resynchro(devis):
     Passe-outre du directeur (vague 2, 03/12/2026) — le gel par statut d'un
     devis ACTIF accepté, refusé ou expiré tombe quand le geste de CETTE
     requête l'a déjà franchi pour ce devis : une conception
-    (``modifiabilite.passe_outre_conception``, accordée à l'entrée du geste —
-    :func:`ecrire_conception_du_devis`, « Resynchroniser le devis » du
-    calepinage — jamais un devis multi-villa) ou une taille
-    d'offre. Ce refus ne s'accorde rien lui-même : un autre geste qui
-    resynchronise en passant (« Reprendre les valeurs du lead ») garde la
-    règle de l'équipe. Sinon le refus est celui de l'équipe, marqué
-    ``passe_outre`` pour le seul Directeur (``SyncLayoutError.passe_outre``).
-
+    (``modifiabilite.passe_outre_conception``, accordée à l'entrée du geste,
+    jamais un devis multi-villa) ou une taille d'offre. Ce refus ne s'accorde
+    rien lui-même : un autre geste qui resynchronise en passant garde la règle
+    de l'équipe, marquée ``passe_outre`` pour le seul Directeur.
     D-AGR-16 — un devis AGRICOLE ne se resynchronise JAMAIS, à aucun statut ni
-    pour aucun compte : son kit est choisi par le calcul de pompage, le
-    calepinage lié n'écrit pas ses lignes. Refus nommé, non marqué."""
+    pour aucun compte : le calepinage lié n'écrit pas ses lignes."""
     from apps.ventes.domain.modifiabilite import (
-        CALEPINAGE, RAISON_LIGNES_AGRICOLE, TAILLE, apercu_en_cours,
+        CALEPINAGE, RAISON_LIGNES_AGRICOLE, TAILLE, _est_agricole, apercu_en_cours,
         gel_par_statut, marques_conception, passe_outre_deja_accorde, verdict)
-    from apps.ventes.models import Devis
-    if devis.mode_installation == Devis.ModeInstallation.AGRICOLE:
+    if _est_agricole(devis):
         return SyncLayoutError(RAISON_LIGNES_AGRICOLE)
     v = verdict(devis, CALEPINAGE)
     if v['modifiable']:
