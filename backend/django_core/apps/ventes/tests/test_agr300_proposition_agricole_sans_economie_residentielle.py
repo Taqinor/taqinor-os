@@ -19,11 +19,13 @@ from django.test import Client as DjangoClient, SimpleTestCase, TestCase
 
 from apps.crm.models import Client
 from apps.stock.models import Produit
+from apps.ventes import selectors_deploiement as sd
 from apps.ventes.models import Devis, LigneDevis, ShareLink
 from apps.ventes.public_views import (
     BLOCS_ECONOMIES_RESIDENTIELLES, CLES_ECONOMIES_RESIDENTIELLES,
     _data_pour_taille_detail, _vider_economies_residentielles,
 )
+from core.models import IdempotencyKey
 
 User = get_user_model()
 
@@ -151,6 +153,11 @@ class Agr300PropositionReelleTests(TestCase):
                  'message': 'Champ hors bande'},
                 {'code': 'variateur_suivant', 'champ': 'variateur',
                  'message': 'Variateur publiable'}])
+        # D7 (2d4d7a43b5) — un envoi d'APRÈS la mise en service du retrait :
+        # l'instant est posé avant le devis (sinon il garde sa page d'hier).
+        sd.oublier_instant_retrait_coupures()
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+        IdempotencyKey.objects.create(cle=sd.CLE_NOTE_RATIO_CHAMP)
         devis = self._devis('DEV-AGR300-F3', 'agricole', LIGNES_POMPAGE, etude)
         p = self._payload(self._lien(devis))
         blob = json.dumps(p, ensure_ascii=False)
@@ -166,7 +173,7 @@ class Agr300PropositionReelleTests(TestCase):
         devis.refresh_from_db()
         self.assertEqual(devis.etude_params['kit']['inclus'][0]['hypothese'],
                          phrase)
-        self.assertEqual(len(devis.etude_params['alertes_pompage']), 2)
+        self.assertEqual(len(devis.etude_params['alertes_pompage']), 3)
 
     def test_preparation_jumelle_taille_detail_meme_garde(self):
         devis = self._devis('DEV-AGR300-TWIN', 'agricole', LIGNES_POMPAGE,
