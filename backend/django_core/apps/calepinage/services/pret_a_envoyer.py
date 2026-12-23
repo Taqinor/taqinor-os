@@ -927,9 +927,10 @@ def controles_electriques(calepinage):
     en est le seul calcul : son matériel est gardé pour ACAL906)."""
     if _pompage(calepinage):
         return []  # lot 11 — ni onduleur, ni chaînes MPPT : le variateur n'est pas un onduleur
-    from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING
+    from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING, entree_stockee
     from .devis_retenu import conception_du_devis_lie  # ACAL1954
     from .equipements import conception_en_recalcul  # lot 69 : la seule source
+    from .onduleurs_minimum import nombre_saisi
     from .troncons import troncons_du_calepinage
 
     publication, conception, resolu = _rapport(calepinage)
@@ -957,6 +958,9 @@ def controles_electriques(calepinage):
         # ACAL858 — la MÊME parole que l'étape Électrique (``CarteOnduleur`` : « Onduleur à désigner » tant que rien
         # n'est désigné à la main) : un onduleur qui vient du calcul n'est pas « Désigné ». Information seulement.
         cause = 'L’onduleur vient du calcul, pas d’un choix de la commerciale.'
+        saisi = nombre_saisi(entree_stockee(calepinage))[0]
+        if saisi is not None:  # lot 74 : ce nombre va au devis avec l'onduleur proposé
+            cause += ' Nombre d’onduleurs saisi à l’étape Électrique : %d.' % saisi
         if conception_en_recalcul(calepinage):
             cause += ' La conception se recalcule : il peut encore changer.'
         materiel = _controle('materiel_designe', 'Matériel électrique désigné',

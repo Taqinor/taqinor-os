@@ -253,7 +253,9 @@ def _onduleur_retenu(calepinage, entree, a_chaud):
         nombre = brut if isinstance(brut, int) and not isinstance(brut, bool) and brut >= 1 else None
     else:
         designe = _onduleur_designe(calepinage) or {}
-        nombre = designe.get('nombre') if str(designe.get('produit_id')) == str(identifiant) else None
+        # Lot 74 — ``calcule`` : le nombre saisi vaut pour l'onduleur proposé, quel qu'il soit.
+        nombre = (designe.get('nombre') if designe.get('calcule')
+                  or str(designe.get('produit_id')) == str(identifiant) else None)
     return {'produit': identifiant, 'designation': resolu['designations'].get('onduleur') or '', 'quantite': nombre}
 
 
