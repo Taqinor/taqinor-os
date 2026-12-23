@@ -187,3 +187,14 @@ export function brancherCotes(
   brancher(champs.hauteur, 'La hauteur', OBSTACLE_MIN_HEIGHT_M, OBSTACLE_MAX_HEIGHT_M, true,
     (o) => o.heightM, (o, v) => withHeight(o, v));
 }
+
+/** OBS-ROTATION — le document ne porte aucun angle d'obstacle : la fiche dit comment saisir un biais. */
+export function direAideBiais(dims: HTMLElement | null): void {
+  const rangee = dims?.parentElement;
+  if (!rangee || rangee.ownerDocument.getElementById('rp9-obs-biais')) return;
+  const p = rangee.ownerDocument.createElement('p');
+  p.id = 'rp9-obs-biais';
+  p.className = 'mt-1 text-xs';
+  p.textContent = 'Obstacle de biais ? Tracez-le avec « Obstacle polygonal ».';
+  rangee.after(p);
+}

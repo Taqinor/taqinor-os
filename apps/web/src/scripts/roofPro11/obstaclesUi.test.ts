@@ -1078,6 +1078,10 @@ describe('OBS-DEGAGEMENT — champ « Dégagement (m) » et pointillé sur le pl
     expect(m.source()).toBe('valeur du type');
     expect(m.champ().value).toBe('0,5');
   });
+  it('OBS-ROTATION — sans angle au document, la fiche renvoie au tracé polygonal par son vrai nom', () => {
+    monter();
+    expect(document.getElementById('rp9-obs-biais')!.textContent).toBe(`Obstacle de biais ? Tracez-le avec « ${document.getElementById('rp9-obs-polygone')!.textContent} ».`);
+  });
   it.each(['-1', '80', 'abc'])('« %s » est refusé sous le champ, la valeur reste', (saisie) => {
     const m = monter();
     m.saisir(saisie);

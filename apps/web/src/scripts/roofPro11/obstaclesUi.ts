@@ -92,7 +92,7 @@ import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN } from './ban
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic, obstaclesDuPan, motifApresGeste, panQuiRecoit } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32, D-ACAL-317
-import { brancherCotes, direSousChamp, peindreAvis, purgerRefus, refusDeRayon } from './obstacleSaisie'; // OBS-VAL
+import { brancherCotes, direAideBiais, direSousChamp, peindreAvis, purgerRefus, refusDeRayon } from './obstacleSaisie'; // OBS-VAL
 import { brancherDegagement, monterChampDegagement, peindreChampDegagement, peindreDegagements, phraseDegagement } from './obstacleDegagement'; // OBS-DEGAGEMENT
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
@@ -390,6 +390,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   const obsWidthEl = $<HTMLInputElement>('rp9-obs-width');
   const obsDimsEl = $('rp9-obs-dims');
   const obsDegEl = monterChampDegagement(obsEditPanel, obsDimsEl); // OBS-DEGAGEMENT
+  direAideBiais(obsDimsEl); // OBS-ROTATION
   const obsDeleteBtn = $<HTMLButtonElement>('rp9-obs-delete');
   const obsPlusBtn = $<HTMLButtonElement>('rp9-obs-plus');
   const obsMinusBtn = $<HTMLButtonElement>('rp9-obs-minus');
