@@ -1018,10 +1018,14 @@
    défiler : sur téléphone la colonne centrale défile EN ENTIER, pied compris (il suit le contenu, il n'est plus épinglé). Et les
    12 boutons de « Mois par mois » (22 px chacun, ils se recouvraient : Juillet interceptait le toucher sur Juin) gardent
    44 px : la zone graphe + noms des mois défile à l'horizontale (`.cal-res-defile`, display: contents au-dessus de 640 px). */
-@media (max-width: 639px) {
+/* P101-12 — tablette aussi (768 × 1 024, 1 024 × 768) : le pied épinglé prenait 40 % de l'écran. Il ne reste collé que s'il tient
+   sous ~20 % de la hauteur, soit à partir de 1 280 de large ET 760 de haut ; sinon il suit la page. */
+@media (max-width: 1279px), (max-height: 759px) {
   .cal-coque[data-etape='resultats'] .cal-coque-centre { overflow-y: auto; }
   .cal-coque[data-etape='resultats'] .cal-coque-plein { flex: none; overflow: visible; }
   .cal-coque[data-etape='resultats'] .cal-coque-plein-pied { max-height: none; overflow: visible; }
+}
+@media (max-width: 639px) {
   .cal-res-defile { display: block; overflow-x: auto; overscroll-behavior-x: contain; }
   .cal-res-defile > .cal-res-graphe, .cal-res-defile > .cal-res-mois-noms { min-width: calc(36px + 12 * 44px); }
 }
@@ -1585,6 +1589,9 @@
   /* Le nom réclame 6rem avant de céder (il tombait à 0 px, base 0, dès que la phrase d'attente était là) : la phrase
      (facteur 8, R41-12) cède d'abord, et le repli dans « Plus » rend la place aux deux. */
   .cal-coque .cal-barre-projet .cal-projet { flex: 1 1 6rem; min-width: 0; }
+  /* P101-01 — « non enregistré : … — enregistré : … » passait sur 5 lignes à 1024 et poussait le nom hors de l'écran : une
+     ligne en « … » (texte entier en infobulle). */
+  .cal-coque .cal-barre-projet .cal-projet-sous-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Lot 64 — le nom prend TOUTE la place libre : l'entretoise (flex: 1 au 50) en gardait la moitié (150 px vides à 1 440, 50 à
      1 180) alors que le nom était coupé. Elle ne grandit plus ; sa largeur de repli (0) ne change pas le calcul de BarreProjet. */
   .cal-coque .cal-barre-projet .cal-barre-espace { flex: 0 0 0; }
