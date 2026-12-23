@@ -7,7 +7,7 @@
 | Tâche | État |
 |---|---|
 | T1 — tests Django | Environnement monté sans Docker (PostgreSQL 16 + pgvector, Redis, MinIO). La base rejoue ses 2 423 migrations : 1 196 faites à 00 h 45. AUCUN test Django exécuté avec base à cette heure. |
-| T2 — vitest | FINI, tout vert sur machine propre (détail ci-dessous). Une lane cherche sous charge CPU la cause des rouges du portable. |
+| T2 — vitest | FINI, tout vert sur machine propre (détail ci-dessous). Sous charge : 0 rouge reproduit, 1 défaut du produit trouvé (ACAL1661, fichier réservé). |
 | T3 — note « relancer la simulation » | Poussée : `lot69/cloud-note-relance` @ `72b0f1e5d0`. Tests avec base NON rejoués (attendent T1). |
 | T4 — gardes hôte | Voir ci-dessous. |
 
@@ -18,7 +18,23 @@
 - `node --test e2eHooks.test.mjs themeAtelier.test.mjs` → 128 / 128.
 - Cas du portable, tous verts en suite complète puis 3 fois seuls (0 rouge sur 3) : `ToitureDesign.test.jsx` ACAL1661 (« ouverture puis onglets », « course comprise ») et ACAL945 (« délai dépassé », 6,8 s en suite complète) ; `EtapeSchema` ACAL2077 ; `cablageHooks2.test.ts` ACAL1641 ; dossier `apps/web/src/scripts/roofPro11` entier (62 fichiers, 2 438 tests).
 - `villeStatut is not a function` (LeadWorkspaceCreate) : absent du journal ; aucune section « Unhandled Errors ». À noter : la config vitest du frontend porte `dangerouslyIgnoreUnhandledErrors: true`. Le journal contient d'autres `TypeError … is not a function` venant de doublures partielles (`getLeadPhotoToit`, `getRelanceEtapesLead`), sans test rouge.
-- Conclusion provisoire : les rouges du portable ne se reproduisent pas sans charge. Vrai défaut ou test fragile : pas encore tranché, lane en cours sous charge.
+### Sous charge CPU (11 à 20 sur 4 cœurs) : 12 exécutions, 0 rouge
+
+`ToitureDesign.test`, `ToitureDesign.calepinage.test`, `EtapeSchema.test`, `cablageHooks2.test`, 3 tours chacun (3 au lieu des 5 prévus : la charge étranglait le banc Django). Les rouges du portable ne sont donc PAS reproduits ici, même chargé.
+
+| Cas | Verdict | Cause |
+|---|---|---|
+| ACAL1661 « ouverture puis onglets » | **Défaut du produit**, fichier réservé, non corrigé | Voir ci-dessous. |
+| ACAL1661 « course comprise » | Non reproduit ; test sensible au temps (lecture) | Attentes réelles de 3,3 s et minuterie réelle de 1,5 s. |
+| ACAL945 « délai dépassé » | Non reproduit ; test sensible au temps (lecture) | L'écouteur de geste est bien posé dès le `pointerDown` (6 passages de sonde) : pas de retouche perdue observée. Budget de 15 s serré : tic réel de 1,5 s + `findByText` jusqu'à 8 s. |
+| ACAL2077, ACAL1641 | Non reproduits (lecture) | Budget de rendu (20 s / 30 s) et import dynamique du vrai outil. |
+
+**Défaut ACAL1661 — un brouillon peut s'écrire sans geste.**
+- Preuve : en ajoutant un 2e `isoler.ticBrouillon()` au test « ouverture puis onglets », il rougit sans aucun geste : `envoyerBrouillon` appelé 1 fois, brouillon écrit en localStorage.
+- Cause : `creerGestionnaireBrouillon` (`frontend/src/features/calepinage/…/brouillon.js`, fonction `sonder`) écrit tout changement stable sur 2 tics de 4 s, sans savoir s'il y a eu un geste ; `ToitureDesign.jsx` (≈ l.535-575) ne lui passe que `referenceInitiale`. Le suivi des gestes (`ToitureDesign.jsx:430`) ne protège que l'indicateur « modifié ».
+- Scénario : ouvrir l'écran sans rien toucher ; si l'outil réécrit seul la conception (normalisation), un brouillon part en local et au serveur, peut écraser celui d'un autre poste et fait surgir le bandeau à la réouverture. Non vérifié : ce que le vrai constructeur 3D réécrit spontanément.
+- Le test actuel est aveugle depuis `d0e587b8b0` : un seul tic manuel ne peut jamais écrire.
+- Correction proposée (non appliquée, non vérifiée) : option `aucunGeste = () => false` dans `brouillon.js` ; dans `ecrireSiChange` et `sonder`, après le hachage, `if (aucunGeste()) { hashEnAttente = null; dernierHashEcrit = h; return false }` ; dans `ToitureDesign.jsx` (RÉSERVÉ), passer `aucunGeste: () => !!gestesRef.current && !gestesRef.current.aGeste()` ; ajouter le 2e tic au test. Rien poussé : sans la ligne du fichier réservé, le test durci serait rouge.
 
 ## T3 — une seule vérité pour « relancer la simulation »
 
@@ -38,6 +54,6 @@ Rouges (les deux sont traités par une lane du portable, non corrigés ici) :
 - `check_forme_code --base origin/main` : `frontend/src/pages/ventes/ToitureDesign.jsx`, 2 007 lignes, +30 lignes logiques nettes (budget 0).
 - `check_services_appeles` : `backend/django_core/apps/calepinage/services/garde_rendu.py:139` `empreinte_du_rendu` sans appelant hors test (commit `d316c30d`).
 
-`eslint` du frontend (`npm run lint`) : vert.
+`eslint` du frontend (`npm run lint`) : vert. `lint-imports` (depuis `backend/django_core`) : 22 contrats tenus, 0 cassé. `node --test "src/**/*.test.mjs"` : vert.
 
-Pas encore exécutés : `flake8`, `lint-imports`.
+En cours : `flake8 backend --max-line-length=120 --exclude=migrations,parked`.
