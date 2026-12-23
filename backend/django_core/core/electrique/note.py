@@ -15,6 +15,9 @@ grandeurs et leurs unités, et elle finit par les refus et les alertes — un
 lecteur qui s'arrête à la première page doit quand même voir ce qui coince.
 """
 
+from core.electrique.nomenclature import (
+    MENTION_CHUTE_NON_CALCULEE, SPEC_LONGUEUR_NON_CALCULEE,
+)
 from core.electrique.types import fr, fr_a, fr_v
 
 __all__ = ["note_de_calcul"]
@@ -154,6 +157,16 @@ def note_de_calcul(entree, resultat_chaines=None, evaluation=None,
                protection.quantite, protection.regle_source))
 
     for cable in (resultat_cables.cables if resultat_cables else ()):
+        if (cable.longueur_m or 0) <= 0:
+            # P95-13 — sans longueur, « 0,0 m » et « 0,00 % » seraient inventés.
+            lignes.append(
+                "câble %s — %s : %s mm², Ib %s, In %s, Iz %s ; %s, %s"
+                % (cable.repere, cable.designation, fr(cable.section_mm2, 1),
+                   fr_a(cable.ib_a),
+                   fr_a(cable.in_a) if cable.in_a is not None else "sans objet",
+                   fr_a(cable.iz_a), SPEC_LONGUEUR_NON_CALCULEE,
+                   MENTION_CHUTE_NON_CALCULEE))
+            continue
         lignes.append(
             "câble %s — %s : %s mm² sur %s m, Ib %s, In %s, Iz %s, chute de "
             "tension %s %% pour une cible de %s %% (critère dimensionnant : %s)"

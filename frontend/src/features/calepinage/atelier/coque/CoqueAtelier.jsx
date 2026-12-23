@@ -21,6 +21,7 @@ import {
 } from '../../commun/lecturePretAEnvoyer'
 import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
+import { simulationPartielle } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
@@ -133,7 +134,7 @@ function useFermetureFeuille(feuille, fermer, cleLieu) {
 }
 
 const etatSimulation = (data) => (data?.calcule_le && data?.simulation_perimee === false
-  ? `Simulation à jour · ${formaterMomentCalcul(data.calcule_le)}` : null)
+  ? `Simulation ${simulationPartielle(data) ? 'partielle' : 'à jour'} · ${formaterMomentCalcul(data.calcule_le)}` : null)
 
 /** Le résultat SERVI (`resultat/`) à toute étape : « Simulation à jour · HH:MM » à
     Résultats, et la ligne « N panneaux · x kWc (· onduleur) » du bandeau (maquettes). `null` tant qu'il n'est pas lu. */

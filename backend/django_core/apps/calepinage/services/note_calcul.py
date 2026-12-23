@@ -304,6 +304,50 @@ def _source_lisible(code):
     return LIBELLE_SOURCE.get(texte, str(code))
 
 
+def _pertes_retenues(resultat):
+    """Lot 69 (P95-14) — les pertes que la simulation a RÉELLEMENT comptées,
+    lues dans sa cascade (même forme que ``pertes``) : ni étape omise, ni
+    gain, ni perte nulle à la précision imprimée. Rien n'est calculé."""
+    from .rapport.champs_lisibles import SOURCES_LISIBLES, libelle_de_poste
+
+    cascade = resultat.get('cascade')
+    etapes = cascade.get('etapes') if isinstance(cascade, dict) else None
+    retenues = []
+    for etape in etapes or ():
+        if not isinstance(etape, dict) or etape.get('motif_omission') or etape.get('gain'):
+            continue
+        pct = etape.get('perte_pct')
+        if isinstance(pct, bool) or not isinstance(pct, (int, float)) or round(pct, 1) <= 0:
+            continue
+        code = str(etape.get('source') or '').strip()
+        poste = etape.get('etape')
+        retenues.append({
+            'poste': poste,
+            'libelle': etape.get('libelle') or libelle_de_poste(poste) or poste,
+            'pct': pct,
+            'source': SOURCES_LISIBLES.get(code.lower()) or _source_lisible(code),
+        })
+    return retenues
+
+
+def _section_pertes(note):
+    """Lot 69 (P95-14) — les postes déclarés ; sans eux, les pertes retenues
+    par la simulation ; sans rien, aucun bloc : jamais un tableau vide."""
+    titre, pertes = 'Pertes déclarées', note['pertes']
+    if not pertes:
+        titre, pertes = 'Pertes retenues par la simulation', note.get('pertes_retenues')
+    if not pertes:
+        return ''
+    return (
+        '<h2>%s</h2><table><tr><th>Poste</th><th>Part</th><th>Source</th></tr>%s</table>'
+        % (titre, ''.join(
+            '<tr><td>%s</td><td>%s</td><td>%s</td></tr>'
+            % (escape(str(perte['libelle'] or '')),
+               _nombre_fr(perte['pct'], 1, '%'),
+               escape(str(perte['source'])))
+            for perte in pertes)))
+
+
 def _resultat_servi_et_stocke(calepinage):
     """``(servi, stocke)`` — LE lecteur strict, refus converti en ``NoteRefusee``.
 
@@ -457,6 +501,7 @@ def _construire_note_calcul(resultat, *, site=None, identite=None, styles=None,
             for perte in (resultat.get('pertes') or [])
             if isinstance(perte, dict)
         ],
+        'pertes_retenues': _pertes_retenues(resultat),
         'production': {
             'p50_kwh': total.get('p50_kwh'),
             'p75_kwh': total.get('p75_kwh'),
@@ -692,13 +737,6 @@ def _html_de_note_calcul(note, *, garde=True):
            _nombre_fr(onduleur.get('ratio_dc_ac'), 3))
         for onduleur in note['electrique']['onduleurs'])
 
-    lignes_pertes = ''.join(
-        '<tr><td>%s</td><td>%s</td><td>%s</td></tr>'
-        % (escape(str(perte['libelle'] or '')),
-           _nombre_fr(perte['pct'], 1, '%'),
-           escape(str(perte['source'])))
-        for perte in note['pertes'])
-
     # Lot 69 D2/D3 : ni clé technique ni point décimal dans un avertissement imprimé.
     from .rapport import texte_aux_nombres_lisibles
     from .rapport.champs_lisibles import motif_lisible
@@ -735,9 +773,7 @@ def _html_de_note_calcul(note, *, garde=True):
         '<h2>Chaînes et onduleurs</h2><table>%(chainage)s</table>'
         '<table><tr><th>Onduleur</th><th>Calibre</th><th>Nombre</th>'
         '<th>Ratio DC/AC</th></tr>%(onduleurs)s</table>'
-        '<h2>Pertes déclarées</h2>'
-        '<table><tr><th>Poste</th><th>Part</th><th>Source</th></tr>'
-        '%(pertes)s</table>'
+        '%(pertes)s'
         '<h2>Production attendue</h2><table>%(production)s</table>'
         '%(verdict)s'
         '%(avertissements)s'
@@ -767,7 +803,7 @@ def _html_de_note_calcul(note, *, garde=True):
             _ligne('Modules hors chaîne', _nombre_fr(chainage.get('reste'), 0)),
         ]),
         'onduleurs': lignes_onduleurs,
-        'pertes': lignes_pertes,
+        'pertes': _section_pertes(note),
         'production': ''.join([
             _ligne('Production annuelle P50',
                    _nombre_fr(production['p50_kwh'], 0, 'kWh')),
