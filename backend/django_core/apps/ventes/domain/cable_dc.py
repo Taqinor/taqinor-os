@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from .catalogue import (
     PHRASE_LONGUEUR_DC_SUPPOSEE, _arrondi_js, _est_au_metre, _is_cable_dc, _is_hybrid_inverter,
-    _is_offgrid_inverter, _is_panel, _is_reseau_inverter,
+    _is_offgrid_inverter, _is_panel, _is_reseau_inverter, avertissements_de_longueur_dc, en_metres,
     metre_cable_dc, metre_cable_dc_par_paires)
 
 #: Début des phrases d'écart de câble : ``brouillon_production_a_reprendre`` les reconnaît.
@@ -71,18 +71,14 @@ def ecarts_du_cable(devis, lignes, liaison, *, kwc, nb, nb_avec=None):
     return ecarts
 
 
-def _en_metres(valeur):
-    return f'{float(valeur):.2f}'.rstrip('0').rstrip('.').replace('.', ',')
-
-
 def phrases_du_cable(ecarts, liaison):
     """Pourquoi la ligne de câble DC change : une phrase par écart de :func:`ecarts_du_cable`."""
     from .lignes import VARIANTE_AVEC, VARIANTE_SANS
 
     options = {VARIANTE_SANS: ', option sans batterie', VARIANTE_AVEC: ', option avec batterie'}
     return ['%s%s : %s m au devis, %s m au calepinage (liaison de %s m par sens).' % (
-        DEBUT_ECART_CABLE, options.get(variante, ''), _en_metres(au_devis), _en_metres(voulus),
-        _en_metres(liaison['dc_m'])) for variante, au_devis, voulus in ecarts]
+        DEBUT_ECART_CABLE, options.get(variante, ''), en_metres(au_devis), en_metres(voulus),
+        en_metres(liaison['dc_m'])) for variante, au_devis, voulus in ecarts]
 
 
 def apercu_confirme(intention):
@@ -93,8 +89,12 @@ def apercu_confirme(intention):
 
 
 def raisons_du_cable(ecarts, liaison, reporte):
-    """Les phrases de l'écart, plus celle du report en attente quand rien n'est écrit."""
-    return phrases_du_cable(ecarts, liaison) + ([] if reporte or not ecarts else [PHRASE_CABLE_A_CONFIRMER])
+    """Les phrases de l'écart, celle de la longueur (inhabituelle ou absente), et celle du report en attente quand
+    rien n'est écrit."""
+    if not ecarts:
+        return []
+    return [*phrases_du_cable(ecarts, liaison), *avertissements_de_longueur_dc(liaison['dc_m']),
+            *([] if reporte else [PHRASE_CABLE_A_CONFIRMER])]
 
 
 def suivre_le_cable_dc(devis, lignes, liaison, porter, avertissements, *, kwc, nb, nb_avec, panneaux_ont_change,

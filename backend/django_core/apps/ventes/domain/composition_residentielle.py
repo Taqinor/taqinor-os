@@ -39,7 +39,7 @@ from apps.ventes.domain.catalogue import (
     _sans_accents,
     classer_produit,
     est_article_pompage,
-    PHRASE_LONGUEUR_DC_SUPPOSEE,
+    avertissements_de_longueur_dc,
     metre_cable_dc_par_paires,
     metre_cable_terre,
     paires_mppt_du_champ,
@@ -484,10 +484,12 @@ class _Recueil(list):
 
 def _metre_cable_dc_dit(nb_paires, pose_cablee, avertir):
     """Le métré de câble DC par la longueur de liaison de la pose ; une pose lue SANS longueur garde la règle
-    de départ (30 m par sens), et ``avertir`` (``None`` sans câble au devis) la dit."""
+    de départ (30 m par sens). ``avertir`` (``None`` sans câble au devis) la dit, comme une longueur
+    inhabituelle."""
     pose = pose_cablee or {}
-    if avertir is not None and pose.get('longueur_dc_m', 0) is None:
-        avertir(PHRASE_LONGUEUR_DC_SUPPOSEE)
+    if avertir is not None:
+        for phrase in avertissements_de_longueur_dc(pose.get('longueur_dc_m', 0)):
+            avertir(phrase)
     return metre_cable_dc_par_paires(nb_paires, pose.get('longueur_dc_m'))
 
 

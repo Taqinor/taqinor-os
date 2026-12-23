@@ -1199,6 +1199,25 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self._resynchroniser()
         self.assertEqual(self._metres(), depart // 60 * 24)
 
+    def test_longueur_inhabituelle_avertit_sans_bloquer(self):
+        def dits(avertissements):
+            return [a for a in avertissements if 'inhabituel' in a]
+
+        self._saisir(dc_m=99)
+        self.assertEqual(dits(self._generer()), [])
+        depart = self._metres()
+        self._saisir(dc_m=900)
+        (dit,) = dits(self._apercu()['avertissements'])
+        self.assertIn('900 m par sens', dit)
+        self.assertIn('« Longueur de liaison DC (m) »', dit)
+        self._resynchroniser()  # averti, jamais bloqué
+        self.assertEqual(self._metres(), depart // 198 * 1800)
+
+    def test_longueur_inhabituelle_est_dite_a_la_generation(self):
+        self._saisir(dc_m=100)
+        self.assertEqual(len([a for a in self._generer() if '100 m par sens' in a]), 1)
+        self.assertEqual(self._metres() % 200, 0)
+
     def test_resynchronisation_d_un_brouillon_porte_la_longueur_saisie_apres(self):
         self._generer()
         depart = self._metres()

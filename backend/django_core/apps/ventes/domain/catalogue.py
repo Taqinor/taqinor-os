@@ -252,6 +252,26 @@ PHRASE_LONGUEUR_DC_SUPPOSEE = (
     'Câble solaire DC compté à 30 m par sens et par entrée MPPT, faute de longueur au calepinage : '
     'saisissez « Longueur de liaison DC (m) » à l’étape Électrique.')
 
+#: À partir de cette longueur par sens, le vendeur est averti (jamais bloqué) : une faute de frappe multiplie le prix.
+LONGUEUR_DC_INHABITUELLE_M = 100
+PHRASE_LONGUEUR_DC_INHABITUELLE = (
+    'Longueur de liaison DC de %s m par sens au calepinage : c’est inhabituel et le câble est chiffré sur cette '
+    'longueur. Vérifiez « Longueur de liaison DC (m) » à l’étape Électrique.')
+
+
+def en_metres(valeur):
+    """Une longueur écrite à la française, au plus deux décimales."""
+    return f'{float(valeur):.2f}'.rstrip('0').rstrip('.').replace('.', ',')
+
+
+def avertissements_de_longueur_dc(longueur_m):
+    """Ce que le vendeur doit savoir de la longueur de liaison lue au calepinage (``None`` : aucune)."""
+    if longueur_m is None:
+        return [PHRASE_LONGUEUR_DC_SUPPOSEE]
+    if longueur_m >= LONGUEUR_DC_INHABITUELLE_M:
+        return [PHRASE_LONGUEUR_DC_INHABITUELLE % en_metres(longueur_m)]
+    return []
+
 
 def metre_cable_dc(paliers):
     """Longueur (m) de câble solaire DC pour ``paliers`` blocs de 5 kWc."""
