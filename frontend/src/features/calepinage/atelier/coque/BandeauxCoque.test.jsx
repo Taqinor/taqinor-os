@@ -1500,6 +1500,23 @@ describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur,
   })
 })
 
+/* P101-09 — jsdom n'évalue pas `@media` : on lit les règles « au doigt » dans le CSSOM. */
+describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()) })
+  it('les règles existent sous `pointer: coarse`, et la zone de 44 px vaut aussi au téléphone', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/features/calepinage/atelier/coque/tablette.css`, 'utf8')
+    document.head.appendChild(s)
+    const dans = (requete) => [...s.sheet.cssRules].filter((r) => r.media?.mediaText === requete)
+      .flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
+    const doigt = dans('(pointer: coarse)')
+    for (const cible of ['cel-avances-lien', 'cal-panneaux-disposition', 'cal-res-legende > button', 'cal-brouillon-bouton']) {
+      expect(doigt).toContain(cible)
+    }
+    expect(dans('(pointer: coarse) and (max-width: 639px)')).toContain('.cal-cible-tactile::after')
+  })
+})
+
 describe('Lecture seule — l’inspecteur du constructeur est inerte comme les gestes de pose (AtelierCoque)', () => {
   const BLOCS = ['#rp9-results', '#rp9-areas-window', '#rp9-cons-window', '[data-cons-charges]']
   const inertes = (lectureSeule) => {
