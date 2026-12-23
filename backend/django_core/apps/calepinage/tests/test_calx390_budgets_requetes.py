@@ -777,8 +777,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                                            'ond_v_max_abs': 1100.0, 'ond_i_max_mppt_a': 26.0,
                                            'ond_ac_kw': 10.0, 'ond_phases': 3})):
             produit = Produit.objects.create(
-                company=company, nom='Témoin lot 69 %s %s' % (role, etiquette), sku='LOT69-%s-%s' % (role, etiquette),
-                prix_achat=Decimal('999'), prix_vente=Decimal('1500'), quantite_stock=1)
+                company=company, nom='Témoin %s %s' % (role.replace('onduleur', 'onduleur réseau'), etiquette),
+                sku='L9-%s-%s' % (role, etiquette), prix_achat=Decimal(999), prix_vente=Decimal(1500), quantite_stock=1)
             FicheTechnique.objects.create(company=company, produit=produit, type_fiche=role, **champs)
             produits[role] = produit.pk
         return produits

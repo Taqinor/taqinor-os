@@ -2051,10 +2051,10 @@ def calepinages_a_traiter(user, *, limite=10):
     ``user`` : ``{total, limite, lignes}``, forme du contrat
     ``calepinage_assistant_a_traiter.json``. Public : lu par la route
     ``a-traiter/`` et par crm (point du matin). Lecture pure, bornée par
-    ``calepinages_visibles`` ; détail dans ``services.assistant.file_a_traiter``."""
+    ``calepinages_visibles`` ; réglages et lead lus une fois (``services.assistant.file_a_traiter``)."""
     from .services.assistant import file_a_traiter
 
-    return file_a_traiter(user, limite=limite)
+    return detail_lu_une_fois(lambda: file_a_traiter(user, limite=limite))
 
 
 #: CALA11 — au plus N lignes dans le bloc du point du matin.
