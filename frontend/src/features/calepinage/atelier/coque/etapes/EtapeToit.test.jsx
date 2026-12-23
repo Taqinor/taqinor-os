@@ -686,10 +686,7 @@ describe('Étape Toit — sur la carte', () => {
       expect(getComputedStyle(vue).flexShrink).toBe('0')
       for (const b of outils) expect(ordre(vue)).toBeLessThan(ordre(b))
       expect(ordre(vue)).toBeLessThan(ordre(filets[filets.length - 1]))
-      for (const b of outils) expect(ordre(filets[filets.length - 1])).toBeLessThan(ordre(b))
-      // P101-03 — « Annuler » passe devant les autres outils : visible sans défiler pendant le dessin.
-      const annuler = within(barre).getByRole('button', { name: 'Annuler' })
-      expect(ordre(annuler)).toBeLessThan(ordre(within(barre).getByRole('button', { name: 'Sélectionner' })))
+      for (const b of outils) expect(ordre(filets[filets.length - 1])).toBeLessThan(ordre(b)); expect(ordre(outils.find((b) => b.getAttribute('aria-label') === 'Annuler'))).toBeLessThan(ordre(outils[0])) // P101-03 : « Annuler » devant
     } finally { style.remove() }
   })
 
