@@ -389,6 +389,35 @@ class LiaisonDcTraceeTest(SimpleTestCase):
                 resultat = _cables(LAYOUT, {}, jour, saisie)
                 self.assertEqual([c['repere'] for c in resultat['cables']], attendus)
 
+    def test_la_liaison_ac_tracee_passe_avant_les_longueurs_saisies(self):
+        """Onduleur → coffret AC (4 m) → TGBT (13 m) : 17 m, contre 12 m (cheminement) et 10 m (``ac_m``)
+        saisis. La veille de la coupure, ou un tracé qui n'atteint pas le tableau : la saisie, comme avant."""
+        import dataclasses
+        import datetime
+
+        from apps.ventes.domain.regles_calcul import COUPURE_LIAISON_AC_TRACEE
+
+        base = _conception()
+        saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
+        jour = datetime.date(*COUPURE_LIAISON_AC_TRACEE)
+        organes = EQUIPEMENTS + [_organe('eq3', 'coffret_ac', 12.0, -14.0), _organe('eq4', 'tgbt', 25.0, -14.0)]
+        vers_coffret = dict(_trace('chC', 'eq1', 'eq3', _point(12.0, -10.0), _point(12.0, -14.0)), cote='ac')
+        vers_tgbt = dict(_trace('chD', 'eq3', 'eq4', _point(12.0, -14.0), _point(25.0, -14.0)), cote='ac')
+        a_l_envers = dict(vers_tgbt, de='eq4', vers='eq3')
+        deux_onduleurs = organes + [_organe('eq5', 'onduleur', 0.0, -10.0)]
+        for nom, equipements, ac, date, attendu, origine in (
+                ('trace', organes, [vers_coffret, vers_tgbt], jour, 17.0, 'plan'),
+                ('trace depuis le tableau', organes, [vers_coffret, a_l_envers], jour, 17.0, 'plan'),
+                ('veille', organes, [vers_coffret, vers_tgbt], jour - datetime.timedelta(days=1), 12.0, 'saisie'),
+                ('sans tableau', organes, [vers_coffret], jour, 12.0, 'saisie'),
+                ('un onduleur non relie', deux_onduleurs, [vers_coffret, vers_tgbt], jour, 12.0, 'saisie')):
+            with self.subTest(nom=nom):
+                resultat = _cables(_avec_electrique(equipements, TRACES + ac), AVEC_DESCENTE, date, saisie)
+                w2 = {c['repere']: c for c in resultat['cables']}['W2']
+                self.assertAlmostEqual(w2['longueur_m'], attendu, delta=0.05)
+                self.assertEqual(w2['longueur_origine'], origine)
+                self.assertAlmostEqual(resultat['longueurs']['ac']['valeur_m'], attendu, delta=0.05)
+
     def test_sans_trace_les_chiffres_d_aujourd_hui_octet_pour_octet(self):
         import json
 

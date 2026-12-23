@@ -518,12 +518,19 @@ def _option_du_lead_pour_la_pose(lead, company):
     return option
 
 
+#: Un pompage ne compose jamais de batterie : dit à l'écran interne quand la fiche en demande une.
+POMPAGE_SANS_BATTERIE = 'Pompage : pas de batterie dans la composition'
+
+
 def batterie_demandee_non_proposee(layout, lead, company=None):
     """P93-07 — la phrase INTERNE d'une fiche qui demande « Les deux options » quand le devis de ``layout`` sort
     sans batterie parce que le catalogue ne la compose pas ; ``None`` sinon (rien de demandé, option choisie dans
-    le document, batterie composable, site isolé)."""
+    le document, batterie composable, site isolé). Fiche agricole : :data:`POMPAGE_SANS_BATTERIE`, jamais le
+    silence."""
     if lead is None or not deux_options_ecrites(lead) or not scenario_ambigu(layout):
         return None
+    if str(getattr(lead, 'type_installation', None) or '').strip().lower() == 'agricole':
+        return POMPAGE_SANS_BATTERIE
     from apps.ventes.conception.autre_option import option_de_la_pose
 
     raisons = _refus_de_l_option_batterie(lead, company) if option_de_la_pose(lead) else None

@@ -23,6 +23,7 @@ import { useRef, useState } from 'react'
 import { todayLocalIso } from '../../../../lib/dateLocale.js'
 import { withKeys } from '../ligneFabrique.js'
 import { titreAjustementsEnregistrement } from '../../autoQuote'
+import calepinageApi from '../../../../api/calepinageApi'
 
 // AGNR33 — les champs d'en-tête dont un refus 400 se lit sous le champ.
 // ERR-AGNR40-IDEMPOTENCE-EN-VOL — reprise d'une création encore en vol côté
@@ -58,6 +59,35 @@ const champsEntete = (err) => {
 const lignesEcartees = (lines) => lignesNonEnvoyees(lines).sansProduit
   .filter(l => (l.designation || '').trim() && !/prix à renseigner/i.test(l.designation || ''))
 
+// D-AGR-16 — le devis agricole créé depuis l'atelier est LIÉ au calepinage
+// qui l'a produit, comme les autres marchés. La liaison est celle du serveur
+// (`depuis-modele` : le calepinage de l'atelier, même si le lead en a plusieurs).
+/* L'arrivée depuis l'atelier : `?lead=&calepinage=`, sinon `null`. */
+export function arriveeAtelier(parametres) {
+  const calepinage = parametres.get('calepinage')
+  const lead = parametres.get('lead')
+  return calepinage && lead ? { calepinage, lead } : null
+}
+
+/* Lie le devis qui vient d'être créé. Rend `''` (lié, ou rien à lier) ou la
+   phrase à montrer : le devis, lui, est déjà enregistré. */
+export async function lierDevisALAtelier({ atelier, mode, leadId, devisId }) {
+  if (!atelier || mode !== 'agricole' || devisId == null) return ''
+  if (String(atelier.lead) !== String(leadId)) return '' // le vendeur a changé de lead
+  try {
+    const { data } = await calepinageApi.calepinages.depuisModele(
+      { devis_id: devisId, calepinage_id: Number(atelier.calepinage) },
+      { idempotencyKey: `lien-devis-${devisId}` })
+    return String(data?.id) === String(atelier.calepinage) ? ''
+      : 'Devis enregistré, mais rattaché à un autre calepinage que celui de l’atelier.'
+  } catch (err) {
+    const detail = err?.response?.data?.detail
+    return typeof detail === 'string'
+      ? `Devis enregistré, mais non rattaché à son calepinage : ${detail}`
+      : 'Devis enregistré, mais il n’a pas pu être rattaché à son calepinage.'
+  }
+}
+
 export function usePersistanceDevis(ctx) {
   const {
     navigate, confirm, setClients, setLeads, setSaving, setErrors, setWarnings,
@@ -78,6 +108,7 @@ export function usePersistanceDevis(ctx) {
     provenanceMois = [], fHiver = '', fEte = '',
     // EDC7 (contrat EDC) — rester dans l'éditeur après l'enregistrement.
     embedded = false, onEnregistre = null,
+    atelier = null, // D-AGR-16 — l'atelier d'où vient ce devis (`?lead=&calepinage=`)
   } = ctx
 
   // ── Sauvegarde ──
@@ -599,6 +630,12 @@ export function usePersistanceDevis(ctx) {
           if (refusDistant(errOv)) reserve = reserve || message
           toast.error(message)
         }
+      }
+
+      // D-AGR-16 — à la création seulement, une fois le devis entièrement écrit.
+      if (!editDevis) {
+        const nonLie = await lierDevisALAtelier({ atelier, mode: modeInstallation, leadId, devisId })
+        if (nonLie) toast.error(nonLie)
       }
 
       setReserveEnregistrement(reserve)

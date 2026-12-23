@@ -155,7 +155,7 @@ class AucunRepliSilencieuxTest(unittest.TestCase):
         transport = TransportEnregistre(erreur=OSError('réseau coupé'))
         with self.assertRaises(PvgisIndisponible) as capture:
             appel(client(transport))
-        self.assertIn('aucune production', str(capture.exception).lower())
+        self.assertIn('source météo ne répond pas', str(capture.exception))
 
     def test_r95_le_refus_parle_en_clair_jamais_un_nom_technique(self):
         """R95 n° 5 (D-ACAL-228) — le motif servi ne nomme jamais une exception
@@ -180,7 +180,7 @@ class AucunRepliSilencieuxTest(unittest.TestCase):
                 with self.assertRaises(PvgisIndisponible) as capture:
                     appel(client(transport))
                 motif = str(capture.exception)
-                self.assertIn('aucune production', motif)
+                self.assertIn('rien n\'est perdu', motif)
                 for technique in ('Error', 'HTTP', 'JSON', '503', '529', '('):
                     self.assertNotIn(technique, motif)
 
@@ -189,7 +189,7 @@ class AucunRepliSilencieuxTest(unittest.TestCase):
         with self.assertRaises(PvgisIndisponible) as capture:
             appel(client(transport, retentatives_529=2))
         self.assertEqual(len(transport.appels), 3)  # 1 essai + 2 retentatives
-        self.assertIn('surchargé', str(capture.exception))
+        self.assertIn('source météo ne répond pas', str(capture.exception))
 
     def test_reponse_sans_serie_refusee(self):
         transport = TransportEnregistre({'outputs': {'hourly': []}})
@@ -255,7 +255,7 @@ class RepriseSurCoupurePassagereTest(unittest.TestCase):
                     appel(self._client(transport))
                 self.assertEqual(len(transport.appels), 3)  # 1 essai + 2 reprises
                 self.assertEqual(self.attentes, [2.0, 5.0])
-                self.assertIn('aucune production', str(capture.exception))
+                self.assertIn('rien n\'est perdu', str(capture.exception))
 
     def test_r27_1_un_vrai_refus_n_est_jamais_retente(self):
         for statut in (400, 404, 422):

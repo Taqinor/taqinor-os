@@ -12,7 +12,7 @@ const appeler = (body, config) => (typeof ventesApi.economieCiPreview === 'funct
 
 export function useApercuEconomieCi(corps, { delai = 500 } = {}) {
   return useApercuServeur(corps, {
-    appeler, delai, erreurParDefaut: "Aperçu de l'économie C&I indisponible pour le moment.",
+    appeler, delai, erreurParDefaut: "Aperçu de l'économie commerce et industrie indisponible pour le moment.",
   })
 }
 

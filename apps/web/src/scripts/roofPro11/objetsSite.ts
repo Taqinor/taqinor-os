@@ -6,7 +6,7 @@ import { areaLabel } from '../../lib/roofAreas';
 import { $, esc } from './dom';
 import type { Ctx } from './context';
 import { OBSTACLE_TYPES } from './types';
-import { obstacleHorsDesPans, pansDuToit, phraseObstacleHorsToit } from './obstacleHorsToit'; // ACAL2143
+import { obstacleHorsDesPans, panDuCentre, pansDuToit, pansVivants, phraseObstacleHorsToit } from './obstacleHorsToit'; // ACAL2143, D-ACAL-317
 
 export interface LigneObjet {
   id: string;
@@ -41,11 +41,12 @@ const fr1 = (n: number): string => n.toLocaleString('fr-FR', { minimumFractionDi
 
 /** Les obstacles de tous les pans, les provenances NON mesurées d'abord (ordre d'origine sinon). */
 export function lignesObjetsSite(
-  ctx: Pick<Ctx, 'obstacles' | 'areas' | 'activeAreaId'>,
+  ctx: Pick<Ctx, 'obstacles' | 'areas' | 'activeAreaId'> & Partial<Pick<Ctx, 'closed' | 'vertices'>>,
   filtres: FiltresObjets = {},
 ): LigneObjet[] {
   const lignes: LigneObjet[] = [];
-  (ctx.areas ?? []).forEach((a, i) => {
+  const pans = pansVivants(ctx);
+  (ctx.areas ?? []).forEach((a) => {
     const obstacles: Obstacle[] = (a.id === ctx.activeAreaId ? ctx.obstacles : a.obstacles) ?? [];
     for (const o of obstacles) {
       const type = o.type ?? '';
@@ -53,7 +54,8 @@ export function lignesObjetsSite(
       lignes.push({
         id: o.id,
         panId: a.id,
-        pan: areaLabel(i), // ACAL1430 — le nom d'un pan est son rang
+        // ACAL1430 — le nom d'un pan est son rang ; D-ACAL-317 — l'étiquette nomme le pan du CENTRE (`panId` : rangement).
+        pan: areaLabel(pans.findIndex((p) => p.id === panDuCentre(o, pans, a.id))),
         type,
         typeLabel: OBSTACLE_TYPES.find((t) => t.id === type)?.label ?? 'Obstacle',
         cotes: `${fr1(o.lengthM)} × ${fr1(o.widthM)} m`,

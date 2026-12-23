@@ -181,7 +181,8 @@ def quote_publique(data):
     :func:`_sans_cles_internes`, puis le POMPAGE interne retiré de
     ``etude`` — ``alertes_pompage`` réduites aux codes publiables au client
     (``agricole.synthese.codes_notes_client``, la liste blanche du document ;
-    les alertes stockées ne portent plus leur drapeau ``interne``) et la clé
+    les alertes stockées ne portent plus leur drapeau ``interne``), sans leur
+    ``message`` (phrase d'écran vendeur), et la clé
     ``hypothese`` des lignes du kit (D-ACAL-124, phrase d'écran). La page
     publique ne lit ni l'une ni l'autre (elle lit ``synthese_agricole``) ;
     ``data`` et ``devis.etude_params`` ne sont jamais mutés (copie par
@@ -194,7 +195,8 @@ def quote_publique(data):
     codes = codes_notes_client(quote)
     if isinstance(etude.get('alertes_pompage'), list):
         etude['alertes_pompage'] = [
-            a for a in etude['alertes_pompage']
+            {k: v for k, v in a.items() if k != 'message'}
+            for a in etude['alertes_pompage']
             if isinstance(a, dict) and a.get('code') in codes]
     kit = etude.get('kit')
     if isinstance(kit, dict):

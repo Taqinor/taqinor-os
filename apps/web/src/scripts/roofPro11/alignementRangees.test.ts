@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
-import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type FreeGeom } from '../../lib/freeLayout';
@@ -660,5 +660,17 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     const relue = deserializeLayout(doc).find((p) => p.geometrieEnregistree)?.geometrieEnregistree;
     expect(relue?.mode).toBe('free');
     expect(relue?.panels.map((p) => p.cx)).toEqual(alignee);
+  });
+});
+
+describe('Toit terrasse (Guidé) — les reculs appliqués sont publiés sur le bloc des retraits', () => {
+  it('marge gardée : les valeurs saisies ; pleine rive : 0', () => {
+    document.body.innerHTML = '<div class="rp9-setbacks"></div>';
+    const d = () => document.querySelector<HTMLElement>('.rp9-setbacks')!.dataset;
+    peindreMargeAppliquee(document, 'keep', { lateralM: 0.6, extremityM: 0.7, parapetM: 0.8 });
+    expect([d().reculLateralM, d().reculExtremiteM, d().reculAcrotereM]).toEqual(['0.6', '0.7', '0.8']);
+    peindreMargeAppliquee(document, 'remove', { lateralM: 0.6 });
+    expect([d().reculLateralM, d().reculExtremiteM, d().reculAcrotereM]).toEqual(['0', '0', '0']);
+    document.body.innerHTML = '';
   });
 });

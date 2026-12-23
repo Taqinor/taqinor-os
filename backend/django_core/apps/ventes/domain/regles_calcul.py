@@ -893,3 +893,20 @@ def longueurs_saisies_ouvertes(jour) -> bool:
     :data:`COUPURE_LONGUEURS_SAISIES`."""
     from datetime import date
     return jour >= date(*COUPURE_LONGUEURS_SAISIES)
+
+
+#: Liaison AC tracée — le tracé AC du plan (onduleur → coffret AC → TGBT) donne
+#: la longueur du câble ``W2`` dans la SIMULATION et la vérification de chute du
+#: calepinage, avant les longueurs saisies
+#: (``services/liaison_dc_tracee.py::liaison_ac_tracee``). Même règle de date que
+#: :data:`COUPURE_LONGUEURS_SAISIES` : calculs faits à partir de ce jour
+#: seulement, une simulation rangée d'avant se LIT avec l'ancienne règle. À
+#: repousser avec elle si le lot 73 n'est pas déployé le 23/12 au plus tard.
+COUPURE_LIAISON_AC_TRACEE = (2026, 12, 24)
+
+
+def liaison_ac_tracee_ouverte(jour) -> bool:
+    """Un calcul du calepinage fait le ``jour`` (``datetime.date``) prend-il le
+    tracé AC du plan ? Voir :data:`COUPURE_LIAISON_AC_TRACEE`."""
+    from datetime import date
+    return jour >= date(*COUPURE_LIAISON_AC_TRACEE)

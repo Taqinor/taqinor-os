@@ -17,7 +17,7 @@ export default function PrixARenseigner({ postes, testId, titre = true }) {
         <ul>{postes.map((poste) => <li key={poste}>{poste}</li>)}</ul>
       </details>
       {admin || (palier && modifie)
-        ? <Link className="cal-pan-lien underline" to={ROUTE_PARAMETRES_PRESTATIONS_CI}>Les renseigner : Paramètres › Devis › Prestations C&I</Link>
+        ? <Link className="cal-pan-lien underline" to={ROUTE_PARAMETRES_PRESTATIONS_CI}>Les renseigner : Paramètres › Devis › Prestations commerce et industrie</Link>
         : <p>À régler par un administrateur.</p>}
     </div>
   )

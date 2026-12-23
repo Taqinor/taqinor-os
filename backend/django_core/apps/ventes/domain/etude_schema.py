@@ -230,6 +230,10 @@ SCHEMA = {
                                   'ACAL2148 (D-ACAL-311) — le bilan batterie du calepinage imprimé par le '
                                   'brouillon, rangé à l’envoi ; relu par `horaire/batterie_servie._bilan_range`. '
                                   'Hors empreinte (dérivée).'),
+    'bilan_sans_batterie_envoi': _cle((dict,), ENVOI, DERIVEE,
+                                      'D-ACAL-324 — dossier sans batterie : le bilan de la simulation du '
+                                      'calepinage imprimé par le brouillon, rangé à l’envoi ; relu par '
+                                      '`horaire/bilan_sans_batterie._bilan_range`. Hors empreinte (dérivée).'),
     'etude_horaire_sans': _cle((dict,), MOTEUR_HORAIRE, DERIVEE,
                                'I7 — le bloc horaire de l’option SANS, posé '
                                'SEULEMENT quand les deux options portent des '
