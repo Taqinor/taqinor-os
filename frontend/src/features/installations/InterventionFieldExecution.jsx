@@ -928,6 +928,10 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour }) {
   )
 }
 
+// lot 3 (ACHT1407 écart 2) — « jour 2 sur 4 » : rang servi par `jour_chantier`
+// {n, total} (contrat ma_tournee_journee, même règle que Ma journée) ; absent
+// ou null = rien d'affiché, jamais un rang inventé.
+const libelleJour = (j) => (j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null)
 const heureDe = (iso) => (iso
   ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null)
 
@@ -1086,7 +1090,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {retour && <Link to={retour} className="ch-toit__retour" aria-label="Retour à Ma journée"><ChevronLeft aria-hidden="true" /></Link>}
         <span className="ch-toit__titre">
           <strong>{stop.client_nom || stop.installation_reference || `Intervention ${id}`}</strong>
-          <small>{stop.type_intervention_display || 'Intervention'}</small>
+          <small>{[stop.type_intervention_display || 'Intervention', libelleJour(stop.jour_chantier)].filter(Boolean).join(' · ')}</small>
         </span>
         <span className="ch-toit__envoi" role="status">
           <CloudUpload aria-hidden="true" />{attente ? `${attente} à envoyer` : 'Tout est envoyé'}</span>

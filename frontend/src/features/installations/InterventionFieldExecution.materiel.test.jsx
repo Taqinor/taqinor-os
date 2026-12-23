@@ -292,6 +292,18 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     boucliers.forEach((b) => expect(b).toHaveClass('size-4', 'shrink-0'))
   })
 
+  it('lot 3 (ACHT1407 écart 2) — le bandeau dit « Pose · jour 2 sur 4 » ; sans rang servi, le type seul', async () => {
+    const stop = { ...STOP, type_intervention_display: 'Pose' }
+    const { container, unmount } = render(<MemoryRouter><SurLeToit intervention={stop} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(container.querySelector('.ch-toit__titre small')).toHaveTextContent(
+      `Pose · jour ${STOP.jour_chantier.n} sur ${STOP.jour_chantier.total}`)
+    unmount()
+    const sans = render(<MemoryRouter><SurLeToit intervention={{ ...stop, jour_chantier: null }} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(sans.container.querySelector('.ch-toit__titre small').textContent).toBe('Pose')
+  })
+
   it('lot 2 (ACHT1407, écart F) — le temps 4 « Fin de journée » mène à l’écran Fin de journée', async () => {
     const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
