@@ -140,7 +140,7 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
     rendre()
     expect(await screen.findByTestId('releve-hors-ligne')).toHaveTextContent('Hors ligne')
     await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne'))
-      .toHaveTextContent('2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.'))
+      .toHaveTextContent('2 photos gardées sur cet appareil. Elles partiront dès le retour du réseau.'))
     // Lot 64 (B62-G4-F2, ACAL1313 c7) — la note vit HORS du corps qui défile, juste au-dessus du pied : visible sans défiler.
     const note = screen.getByTestId('releve-note-hors-ligne')
     expect(note.closest('.cal-tel-corps')).toBeNull()
@@ -155,8 +155,8 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
   // phrase « le relevé est gardé… et partira » était fausse) ; relevé terminé en file, il partira au retour du réseau.
   it('R82 O4 — hors ligne, la flèche « Retour » reste sur le relevé et dit l’état RÉEL de la file ; en ligne, elle ramène', async () => {
     const RIEN_EN_FILE = 'Vous êtes hors ligne : le relevé n’est pas encore enregistré, vos saisies restent sur cet écran. '
-      + '« Terminer le relevé » garde le relevé sur ce téléphone jusqu’au retour du réseau.'
-    const EN_FILE = 'Vous êtes hors ligne. Le relevé terminé est gardé sur ce téléphone : il partira dès le retour du réseau.'
+      + '« Terminer le relevé » garde le relevé sur cet appareil jusqu’au retour du réseau.'
+    const EN_FILE = 'Vous êtes hors ligne. Le relevé terminé est gardé sur cet appareil : il partira dès le retour du réseau.'
     const rendreAvecFiche = () => render(
       <MemoryRouter initialEntries={['/calepinage/1/releve']}>
         <Routes>
@@ -466,11 +466,11 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     remplir()
     fireEvent.click(screen.getByTestId('releve-terminer'))
     await waitFor(() => expect(screen.getByTestId('releve-message'))
-      .toHaveTextContent('Relevé gardé sur ce téléphone : il partira au retour du réseau.'))
+      .toHaveTextContent('Relevé gardé sur cet appareil : il partira au retour du réseau.'))
     expect(api.corrigerReleve).not.toHaveBeenCalled()
     expect(api.enregistrerReleve).not.toHaveBeenCalled()
     expect(await releveEnAttente('1')).toBe(true)
-    expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé sur ce téléphone')
+    expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé sur cet appareil')
 
     enLigne = true
     window.dispatchEvent(new Event('online'))
@@ -495,7 +495,7 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     enLigne = false
     remplir()
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     expect(await releveEnAttente('1')).toBe(true)
 
     api.corrigerReleve.mockRejectedValueOnce({ response: { status: 502, data: {} } })
@@ -517,11 +517,11 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     await waitFor(() => expect(api.releve).toHaveBeenCalled())
     remplir()
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     cleanup()
     enLigne = false
     rendre() // rechargement hors ligne : rien ne part, la file garde le relevé et l’écran le dit
-    await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé sur cet appareil'))
     expect(api.corrigerReleve).toHaveBeenCalledTimes(1)
     expect(await releveEnAttente('1')).toBe(true)
   })
@@ -535,7 +535,7 @@ describe('Relevé de visite — terminé hors ligne : gardé sur le téléphone,
     await waitFor(() => expect(api.releve).toHaveBeenCalled())
     remplir()
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     expect(await releveEnAttente('1')).toBe(true)
 
     api.enregistrerReleve.mockResolvedValueOnce({ data: { releve: { id: 12 } } }) // la réponse mémorisée du serveur
@@ -1069,7 +1069,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     taper('releve-azimut-main', '170')
     fireEvent.click(screen.getByTestId('releve-terminer'))
     await waitFor(() => expect(screen.getByTestId('releve-message'))
-      .toHaveTextContent('Relevé gardé sur ce téléphone : il partira au retour du réseau. La pente et l’orientation du toit partiront avec lui.'))
+      .toHaveTextContent('Relevé gardé sur cet appareil : il partira au retour du réseau. La pente et l’orientation du toit partiront avec lui.'))
     expect(api.enregistrerSectionLayout).not.toHaveBeenCalled()
     expect(screen.getByTestId('releve-envois')).toHaveTextContent('Pente et orientation du toit : en attente')
     expect(screen.getByTestId('releve-envois')).toHaveTextContent('Relevé : en attente')
@@ -1113,7 +1113,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
       expect(screen.queryByTestId('releve-stockage-indisponible')).toBeNull()
       taper('releve-longueur', '9,5')
       expect(await screen.findByTestId('releve-stockage-indisponible'))
-        .toHaveTextContent('Ce téléphone ne peut pas garder vos mesures : terminez le relevé tant que vous avez du réseau.')
+        .toHaveTextContent('Cet appareil ne peut pas garder vos mesures : terminez le relevé tant que vous avez du réseau.')
     } finally {
       refus.mockRestore()
     }
@@ -1126,7 +1126,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     taper('releve-longueur', '9,5')
     taper('releve-largeur', '6,2')
     expect(screen.getByTestId('releve-note-hors-ligne'))
-      .toHaveTextContent('2 mesures gardées sur ce téléphone : elles s’enregistrent avec « Terminer le relevé ».')
+      .toHaveTextContent('2 mesures gardées sur cet appareil : elles s’enregistrent avec « Terminer le relevé ».')
     cleanup()
     rendre()
     await screen.findByTestId('releve-projet')
@@ -1301,7 +1301,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     expect(screen.getByTestId('releve-longueur')).toHaveValue('12,4')
     taper('releve-longueur', '12,6')
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     enLigne = true
     await act(async () => { window.dispatchEvent(new Event('online')) })
     await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé envoyé.'))
@@ -1350,7 +1350,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     await waitFor(() => expect(api.releve).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.getByLabelText('Notes de terrain')).toHaveValue('Tuiles fragiles côté rue'))
     fireEvent.click(screen.getByTestId('releve-terminer'))
-    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur ce téléphone'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé gardé sur cet appareil'))
     enLigne = true
     await act(async () => { window.dispatchEvent(new Event('online')) })
     await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Relevé envoyé.'))

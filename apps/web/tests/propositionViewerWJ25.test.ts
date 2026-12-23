@@ -196,8 +196,15 @@ describe('WJ25 — buildViewerModel', () => {
     expect(buildViewerModel(null)).toBeNull();
   });
 
+  it('pan automatique sans pose servie : aucun panneau dessiné (D-ACAL-318)', () => {
+    const model = buildViewerModel(parseRoofLayout(validRawLayout())!)!;
+    expect(model.zones).toHaveLength(1);
+    expect(model.totalPanels).toBe(0);
+  });
+
   it('construit zones ENU + rayon + total panneaux', () => {
-    const layout = parseRoofLayout(validRawLayout())!;
+    const saisie = (validRawLayout().zones as Array<Record<string, unknown>>).map((z) => ({ ...z, neededAuto: false }));
+    const layout = parseRoofLayout(validRawLayout({ zones: saisie }))!;
     const model = buildViewerModel(layout)!;
     expect(model).not.toBeNull();
     expect(model.zones).toHaveLength(1);

@@ -18,3 +18,8 @@
   .cal-coque .cal-carte-soleil .cal-pan-lecteur { left: 16px; right: 16px; }
   .cal-coque .cal-carte-soleil .cal-pan-curseur { flex: 1 1 0; width: auto; min-width: 0; }
 }
+
+/* P89-9 — « Plus : d'où viennent ces chiffres ? » de la carte résumé : cibles de 44 px. */
+.cal-coque .cal-pan-puce-sources { flex-basis: 100%; }
+.cal-coque .cal-pan-puce-sources > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.cal-coque .cal-pan-puce-source { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0; }

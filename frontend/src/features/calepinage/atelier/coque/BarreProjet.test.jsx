@@ -61,6 +61,17 @@ describe('BarreProjet — ACAL2176 : au doigt, « Montrer au client » s’attei
       expect(client).toHaveClass('cal-barre-entree') // la règle 58-telephone.css lui donne 44 × 44
     } finally { restaurer() }
   })
+  it('tablette (P89-9) : « Relevé » et « Montrer au client » sont rangés dans « Plus », les deux liens restent', () => {
+    const avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })
+    try {
+      rendre()
+      const plus = screen.getByText('Plus').closest('details')
+      expect(within(plus).getByTestId('cal-barre-releve')).toHaveAttribute('href', '/calepinage/7/releve')
+      expect(within(plus).getByTestId('cal-barre-montrer-client')).toHaveAttribute('href', '/calepinage/7/client')
+      expect(screen.getAllByTestId('cal-barre-montrer-client')).toHaveLength(1)
+    } finally { window.matchMedia = avant }
+  })
   it('à la souris : « Montrer au client » seul, pas de « Relevé »', () => {
     rendre()
     expect(screen.getByTestId('cal-barre-montrer-client')).toBeInTheDocument()

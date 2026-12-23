@@ -140,7 +140,12 @@ def lignes_sans(d, cle, fmt, fmt_mad, invest_ttc):
             d, nombre_ou_none(d.get(f"{cle}_production")), fmt, True))
     if not d.get(f"{cle}_masquer_economies"):
         economie = d.get(f"{cle}_economies")
-        if economie is not None:
+        en_ttc = couverture.economie_en_avant_ttc(d, cle)
+        if economie is not None and en_ttc is not None:
+            lignes.append(_ligne_economie(  # R92-16 — même base que le prix
+                d, en_ttc, "TTC", fmt, False,
+                couverture.soit_ht(d, fmt(economie))))
+        elif economie is not None:
             lignes.append(_ligne_economie(
                 d, economie, d.get(f"{cle}_economie_base"), fmt, True,
                 couverture.economie_ttc(d, cle, fmt)))
@@ -174,6 +179,10 @@ def lignes_avec(d, cle, fmt, fmt_mad):
         if ttc and d.get(f"{cle}_economie_base") == "TTC" and not d.get("regles_0411_historique"):
             # AMOT123 — base « ttc » servie : l'économie TTC de l'option, comme la carte Sans.
             lignes.append(_ligne_economie(d, ttc, "TTC", fmt, False))
+        elif economie and ttc and couverture.economie_en_avant_ttc(d, cle) is not None:
+            lignes.append(_ligne_economie(  # R92-16
+                d, ttc, "TTC", fmt, False, f'{libelle(d, "ci_soit", "soit")} '
+                f'{fmt(economie)}&nbsp;MAD&nbsp;{libelle(d, "ci_ht", "HT")}'))
         elif economie:
             lignes.append(_ligne_economie(d, economie, "HT", fmt, False, couverture.economie_ttc(
                 d, cle, fmt, ttc) if ttc else ""))
