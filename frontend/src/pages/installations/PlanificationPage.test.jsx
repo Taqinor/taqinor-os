@@ -200,7 +200,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     api.getPlanningSemaine.mockResolvedValue({ data: fige })
   }
 
-  it('rejeu lot 2 R3 · la case du conflit porte ses deux cartes et l’alerte, jamais « Aucun chantier »', async () => {
+  it('rejeu lot 2 R3 · la case du conflit porte ses deux cartes et l’alerte, jamais « Libre »', async () => {
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
     const cases = [...document.querySelectorAll('.pl-case')]
@@ -213,6 +213,15 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
       const vide = c.querySelectorAll('.pl-case__vide').length
       expect(vide).toBe(c.querySelector('.pl-carte') ? 0 : 1)
     }
+  })
+
+  it('ACHT1404 écart 1 · une case sans chantier dit « Libre » (maquette), plus « Aucun chantier »', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const vides = [...document.querySelectorAll('.pl-case')].filter((c) => !c.querySelector('.pl-carte'))
+    expect(vides.length).toBeGreaterThan(0)
+    for (const c of vides) expect(c.querySelector('.pl-case__vide')).toHaveTextContent(/^Libre$/)
+    expect(screen.queryByText('Aucun chantier')).toBeNull()
   })
 
   it('lot 2 · carte sans intervention : rendue, non glissable, sans « jour N sur M », ouvre Planifier', async () => {

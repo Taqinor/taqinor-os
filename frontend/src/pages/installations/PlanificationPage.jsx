@@ -1209,7 +1209,7 @@ export function PlanningSemaine() {
                 <div key={cle} className="pl-case" data-conflit={double ? 'oui' : undefined} {...depot(cle, j.date)}>
                   {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
                   {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
-                  {j.cartes.length === 0 && <span className="pl-case__vide">Aucun chantier</span>}
+                  {j.cartes.length === 0 && <span className="pl-case__vide">Libre</span>}
                 </div>
               )
             }),
