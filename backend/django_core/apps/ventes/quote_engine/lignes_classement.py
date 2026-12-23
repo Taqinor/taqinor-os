@@ -266,6 +266,24 @@ _GARANTIE_PERFORMANCE_RE = re.compile(
     r"(\([^)]*%[^)]*\))?", re.IGNORECASE)
 _GARANTIE_PRODUIT_RE = re.compile(
     r"(\d{1,2})(\s*ans\s+produit\b)", re.IGNORECASE)
+#: R104-8 — la même durée écrite après son objet : « performance garantie 25 ans ».
+_GARANTIE_PERFORMANCE_APRES_RE = re.compile(
+    r"(\bperformance\b[^·;,\n(\d]*)(\d{1,2})(\s*ans\b)(?!\s*produit)(\s*\([^)]*%[^)]*\))?", re.IGNORECASE)
+
+
+def durees_de_la_fiche(texte, garantie_mois, garantie_production_mois) -> tuple:
+    """R104-8 — ``(garantie_mois, garantie_production_mois)`` de la fiche : la
+    durée structurée quand elle est renseignée, sinon celle que SON texte
+    ``garantie`` écrit (une seule ; deux en désaccord : le champ reste vide).
+    Les badges ne prennent donc plus le repli « 30 ans » du panneau par défaut
+    sous un tableau qui en annonce 25."""
+    def lue(mois, *lectures):
+        ecrites = {int(n) for motif, rang in lectures for n in
+                   (m.group(rang) for m in motif.finditer(texte or ""))}
+        return ecrites.pop() * 12 if not mois and len(ecrites) == 1 else mois
+
+    return (lue(garantie_mois, (_GARANTIE_PRODUIT_RE, 1)),
+            lue(garantie_production_mois, (_GARANTIE_PERFORMANCE_RE, 1), (_GARANTIE_PERFORMANCE_APRES_RE, 2)))
 
 
 def garantie_concordante(texte, garantie_mois, garantie_production_mois) -> str:
@@ -287,7 +305,12 @@ def garantie_concordante(texte, garantie_mois, garantie_production_mois) -> str:
                        else (annees + m.group(2)).rstrip()), chaine)
 
     texte = aligne(garantie_mois, _GARANTIE_PRODUIT_RE, texte)
-    return aligne(garantie_production_mois, _GARANTIE_PERFORMANCE_RE, texte)
+    texte = aligne(garantie_production_mois, _GARANTIE_PERFORMANCE_RE, texte)
+    if not garantie_production_mois or int(garantie_production_mois) % 12:
+        return texte
+    annees = str(int(garantie_production_mois) // 12)
+    return _GARANTIE_PERFORMANCE_APRES_RE.sub(
+        lambda m: m.group(0) if m.group(2) == annees else m.group(1) + annees + m.group(3), texte)
 
 
 #: ADVS7 — les champs de fiche produit figés à l'envoi (ADVS2).
@@ -479,6 +502,8 @@ def _item_du_devis(ligne, taux_tva: Decimal, devis) -> dict:
         item["garantie"] = garantie_concordante(
             item["garantie"], item["garantie_mois"],
             item["garantie_production_mois"])
+        item["garantie_mois"], item["garantie_production_mois"] = durees_de_la_fiche(
+            item["garantie"], item["garantie_mois"], item["garantie_production_mois"])
     return item
 
 

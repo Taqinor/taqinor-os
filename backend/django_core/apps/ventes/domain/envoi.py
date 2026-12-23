@@ -165,7 +165,7 @@ def figer_reglages_rendu(devis):
     from apps.parametres.models_tariff import TariffSettings
     from apps.parametres.selectors import company_identity, residential_tranches_for, tariff_for
     from apps.ventes.models import LigneDevis
-    from apps.ventes.quote_engine.lignes_classement import garantie_concordante
+    from apps.ventes.quote_engine.lignes_classement import durees_de_la_fiche, garantie_concordante
 
     company = devis.company
     redevance = TariffSettings.get(company=company).redevance_compteur_mad_mois
@@ -176,15 +176,17 @@ def figer_reglages_rendu(devis):
         produit = ligne.produit
         if produit is None:
             continue
+        texte = garantie_concordante(produit.garantie, produit.garantie_mois, produit.garantie_production_mois)
+        garantie_mois, garantie_production_mois = durees_de_la_fiche(
+            texte, produit.garantie_mois, produit.garantie_production_mois)
         produits[str(produit.pk)] = {
             'marque': produit.marque or '',
             'description': produit.description or '',
             # P94-03 — le texte que le brouillon imprimait (durées de la fiche).
-            'garantie': garantie_concordante(
-                produit.garantie, produit.garantie_mois,
-                produit.garantie_production_mois),
-            'garantie_mois': produit.garantie_mois,
-            'garantie_production_mois': produit.garantie_production_mois,
+            'garantie': texte,
+            # R104-8 — les durées des badges du brouillon : la fiche, sinon son texte.
+            'garantie_mois': garantie_mois,
+            'garantie_production_mois': garantie_production_mois,
             # T4-V2-010 — la PREUVE du jour de l'envoi : la description figée
             # n'imprime « protection marche à sec » que si elle la publiait.
             'protection_marche_a_sec': getattr(

@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.ventes.quote_engine.commercial import (
     render as c_render, renderer as c_renderer, sample_data as c_sample)
@@ -205,17 +205,17 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
 
     TEXTE = '12 ans produit · 30 ans performance linéaire (87,4 %)'
 
-    def _item(self, statut, mois=144, production=300):
+    def _item(self, statut, mois=144, production=300, texte=None, nom='Panneau Jinko 710W'):
         from decimal import Decimal
         from types import SimpleNamespace
 
         from apps.ventes.quote_engine.lignes_classement import _item_du_devis
         produit = SimpleNamespace(
-            pk=5, nom='Panneau Jinko 710W', marque='Jinko', description='',
-            garantie=self.TEXTE, garantie_mois=mois,
+            pk=5, nom=nom, marque='', description='',
+            garantie=self.TEXTE if texte is None else texte, garantie_mois=mois,
             garantie_production_mois=production, fiche_technique=None)
         ligne = SimpleNamespace(
-            designation='Panneau Jinko 710W', produit=produit,
+            designation=nom, produit=produit,
             quantite=Decimal('4'), prix_unitaire=Decimal('100'), remise=0,
             taux_tva=None)
         devis = SimpleNamespace(statut=statut, clauses_appliquees=[],
@@ -236,6 +236,60 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
 
     def test_devis_envoye_garde_le_texte_recu(self):
         self.assertEqual(self._item('envoye')['garantie'], self.TEXTE)
+
+    def test_r104_8_un_pdf_n_imprime_qu_une_duree_de_performance(self):
+        """La fiche du produit fait foi : son champ structuré, sinon le texte
+        qu'elle porte, jamais le repli « 30 ans » du panneau par défaut sous un
+        tableau qui en annonce 25."""
+        from apps.ventes.quote_engine import generate_devis_premium as G
+        from apps.ventes.tests import _moteur_fixtures as F
+
+        defaut = 'Panneau Canadian Solar 710W'
+        textes = ('12 ans produit · 25 ans performance linéaire', self.TEXTE,
+                  '12 ans produit, performance garantie 25 ans')
+        cas = [(nom, texte, production, '30' if texte == self.TEXTE and production is None else '25')
+               for nom in (defaut, 'Panneau Jinko 710W') for texte in textes for production in (300, None)]
+        for nom, texte, production, attendue in cas:
+            with self.subTest(nom=nom, texte=texte, production=production):
+                item = self._item('brouillon', production=production, texte=texte, nom=nom)
+                badges = [w[0] for w in theme.warranties_for({'items': [item]}) if w[2] == 'Performance']
+                self.assertEqual(badges, [attendue])
+                html = G.render_html_for(F.donnees_legacy(
+                    pdf_mode='full', scenario='Sans batterie', sans_items=[item], avec_items=[]))
+                autre = '25' if attendue == '30' else '30'
+                self.assertRegex(html, attendue + r'\s*(ans|ANS)\b')
+                self.assertNotRegex(html, autre + r'\s*(ans|ANS)\b(?=[^·;,\n(\d]*performance)')
+                self.assertNotRegex(html, r'performance garantie ' + autre)
+        # Envoyé : la fiche figée ou reçue ne bouge pas.
+        self.assertIsNone(self._item('envoye', production=None)['garantie_production_mois'])
+
+
+class TestR1048DureesDuBrouillonALEnvoi(TestCase):
+    """R104-8 — le devis envoyé fige les durées que son brouillon imprimait."""
+
+    def test_le_badge_ne_change_pas_a_l_envoi(self):
+        from apps.ventes.domain.envoi import figer_reglages_rendu
+        from apps.ventes.models import Devis
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.tests._quote_engine_common import make_client, make_company, make_devis, make_user
+
+        company = make_company()
+        devis = make_devis(company, make_user(company), make_client(company), [
+            ('Panneau Canadian Solar 710W', '10', '1272.73', '10'),
+            ('Onduleur réseau Huawei 8kW', '1', '14000', '20')], reference='DEV-R1048-001')
+        produit = devis.lignes.get(designation__startswith='Panneau').produit
+        produit.garantie, produit.garantie_production_mois = '12 ans produit · 25 ans performance linéaire', None
+        produit.save()
+
+        def performance():
+            data = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            return [w[0] for w in theme.warranties_for(data) if w[2] == 'Performance']
+        self.assertEqual(performance(), ['25'])
+        figer_reglages_rendu(devis)
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+        self.assertEqual(performance(), ['25'])
+        produit.refresh_from_db()
+        self.assertIsNone(produit.garantie_production_mois)  # la fiche n'est jamais écrite
 
 
 class TestVnt37GarantiesDeLaVente(SimpleTestCase):
