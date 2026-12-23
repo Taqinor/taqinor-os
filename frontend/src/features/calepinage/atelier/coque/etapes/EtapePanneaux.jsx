@@ -196,7 +196,7 @@ function moduleAffiche(module, fiches, servis, pan = null) {
   const fiche = (id) => fiches.get(id)?.module ?? null
   if (module.valeur) {
     const o = module.options.find((x) => x.valeur === module.valeur)
-    return { nom: fiche(module.valeur)?.libelle ?? o?.libelle ?? '', ligne: ligneModule(fiche(module.valeur)) }
+    return { nom: fiche(module.valeur)?.libelle ?? o?.libelle ?? '', ligne: ligneModule(fiche(module.valeur)), enStock: fiches.get(module.valeur)?.en_stock === true }
   }
   const defaut = ligneModule(MODULE_PAR_DEFAUT_ATELIER)
   const utilise = servis.length > 1
@@ -242,7 +242,12 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
           <Vignette />
           <span className="cal-pan-module-texte">
             <span className="cal-pan-module-nom">{affiche.nom}</span>
-            {affiche.ligne && <span className="cal-pan-module-ligne">{affiche.ligne}</span>}
+            {/* ACAL1298 — maquette v2 : point vert et « En stock » devant la ligne, seulement quand le stock SERVI le dit (D-ACAL-71). */}
+            {affiche.ligne && (
+              <span className="cal-pan-module-ligne" data-en-stock={affiche.enStock ? '1' : undefined}>
+                {[affiche.enStock ? 'En stock' : '', affiche.ligne].filter(Boolean).join(' · ')}
+              </span>
+            )}
           </span>
           <Icone nom="chevron" taille={18} epaisseur={2} />
         </button>
@@ -343,6 +348,8 @@ function ChampAuSolPose({ panneaux }) {
     </p>
   )
 }
+
+const KWC_CHIFFRE = /^\d.*kWc$/ // une puissance, jamais une phrase (« module à choisir ») : elle, elle reste affichée
 
 function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null, poseModifiee = false, chiffrage = null, solPose = null, pompage = false }) {
   const solSeul = solPose != null
@@ -473,8 +480,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   const lueMax = useCouvertureALaTaille(calepinageId, simuleeMax ? null : kwcMax)
   const partMax = partSelonLaSimulation(simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
     ?? partNonLue(lueMax, kwcMax), servi.resultat)
-  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, partMax?.texte]
-    .filter(Boolean).join(' · ') : ''
+  // ACAL1298 — maquette v2 : la mention de la consommation se lit à droite du titre de la carte, les chiffres seuls dessous.
+  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc].filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   // Tant qu'une source peut encore répondre (`resultat/`, ou le calcul de l'outil de pose), la carte dit « calcul en cours » :
   // la phrase de repli ne s'affiche que lorsque toutes ont répondu sans chiffre.
@@ -512,7 +519,9 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         <h2 className="cal-pan-titre">Combien de panneaux ?</h2>
         {!factureChoisie && !max && figures.panneaux > 0 && (
           <p className="cal-pan-note" data-zone="pose-actuelle">
-            {['Pose actuelle : ' + compte(figures.panneaux), figures.kwc].filter(Boolean).join(' · ')}
+            {'Pose actuelle : ' + compte(figures.panneaux)}
+            {/* ACAL1298 — la puissance posée est déjà dans la puce de la carte ; ici elle repoussait la mention sous le titre. */}
+            {figures.kwc && <span className={KWC_CHIFFRE.test(figures.kwc) ? 'sr-only' : undefined}>{` · ${figures.kwc}`}</span>}
           </p>
         )}
       </div>
@@ -596,7 +605,10 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       )}
       <button type="button" className="cal-pan-option-pose" aria-pressed={max}
         disabled={lectureSeule || !besoin} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
-        <span className="cal-pan-option-nom">Le plus de panneaux</span>
+        <span className="cal-pan-option-tete cal-pan-option-tete-part">
+          <span className="cal-pan-option-nom">Le plus de panneaux</span>
+          {ligneMax && partMax?.texte && <span className="cal-pan-option-part">{partMax.texte}</span>}
+        </span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
         {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
@@ -1010,7 +1022,7 @@ function accesServisPose(builderApi) {
 const ETENDUE_MIN_RAMPE = 0.3 // premier arrêt de la rampe : en dessous, les couleurs ne se distinguent plus
 
 /** La borne chiffrée : l'accès solaire (0,6 = 60 % du soleil reçu), le mot de la carte d'accès solaire. */
-const borneAcces = (a) => (Math.round(a * 100) >= 100 ? 'plein soleil 100 %' : `accès solaire ${Math.round(a * 100)} %`)
+const borneAcces = (a) => <>{Math.round(a * 100) >= 100 ? 'plein soleil ' : 'accès solaire '}<b>{`${Math.min(100, Math.round(a * 100))} %`}</b></>
 
 /** La légende de la maquette ; son titre est LE bouton de la carte d'accès solaire. Éteinte, le bouton reste là (sans
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
@@ -1049,7 +1061,7 @@ function LecteurSoleil({ soleil, g }) {
     <CarteFlottante className="cal-pan-lecteur">
       <button type="button" className="cal-pan-lecture" aria-label="Lire la journée" aria-pressed={!!lecture?.active}
         disabled={!lecture} onClick={g.lecture}>
-        <Icone nom="lecture" taille={18} epaisseur={2} />
+        <Icone nom="lecture" taille={16} epaisseur={2} />
       </button>
       <div className="cal-pan-curseur">
         <div className="cal-pan-curseur-tete"><span>{`${min} h`}</span><strong>{quand}</strong><span>{`${max} h`}</span></div>

@@ -882,14 +882,14 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(max).not.toHaveTextContent('%') // la réponse n'est pas arrivée : rien de faux, pas de « 0 % »
     expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, 11.6)
     repondre({ data: couvertureServie('exemple_couverture') })
-    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
+    await waitFor(() => expect(max).toHaveTextContent('≈ 68 % de la consommation20 panneaux · 11,60 kWc'))
     // Rechargement sur la pose « Le plus de panneaux » enregistrée : la carte recommandée garde SA part, et la part que le
     // constructeur lit pour la pose posée (105 %) n'est pas celle de la carte (une seule source : le serveur).
     cleanup(); document.body.innerHTML = ''; oublierLecturesServies()
     constructeur({ besoin: '12', lePlus: true, panneaux: '20 × 580 W', kwc: '11,60 kWc', cover: '105 %' })
     const rouverte = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture') }))
     await waitFor(() => expect(rouverte.facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
-    await waitFor(() => expect(rouverte.max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
+    await waitFor(() => expect(rouverte.max).toHaveTextContent('≈ 68 % de la consommation20 panneaux · 11,60 kWc'))
     expect(rouverte.max).not.toHaveTextContent('105')
   })
 
@@ -908,7 +908,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(max).not.toHaveTextContent('%')
     calepinageApi.calepinages.couverture.mockReturnValue(Promise.resolve({ data: couvertureServie('exemple_couverture') }))
     fireEvent.click(screen.getByRole('button', { name: 'réessayer' }))
-    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
+    await waitFor(() => expect(max).toHaveTextContent('≈ 68 % de la consommation20 panneaux · 11,60 kWc'))
     expect(screen.queryByTestId('cal-panneaux-part-non-lue-max')).toBeNull()
   })
 
@@ -921,7 +921,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
   // ACAL1917 (rejeu) — la carte porte « ≈ » comme l'autre carte : deux cartes côte à côte disent leur part de la même façon.
   it.each([
     ['« Le plus de panneaux »', { besoin: '14', lePlus: true, panneaux: '20 × 720 W', kwc: '14,40 kWc', cover: '40 %' }, {}, 'max',
-      '12 panneaux · 8,64 kWc · ≈ 71 % de la consommation', '≈ 40 % · estimation'],
+      '≈ 71 % de la consommation12 panneaux · 8,64 kWc', '≈ 40 % · estimation'],
     ['« Couvrir la facture »', { besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc', cover: '40 %' }, { kwc: 6.96 }, 'facture',
       '12 panneaux · 6,96 kWc · Factures du lead · ≈ 71 % de la consommation', 'De la consommation71 %'],
   ])('Lot 60 — carte %s posée, simulation à jour à sa taille : la part de Résultats, une seule', async (_c, dom, pose, carte, attendu, bande) => {
@@ -942,7 +942,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     constructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '40 %', tiennent: 12 })
     const resultat = contrat('calepinage_resultat', 'exemple')
     const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture_omise', 8.52) }), resultat)
-    await waitFor(() => expect(max).toHaveTextContent(`${resultat.pose.total_modules} panneaux · 8,52 kWc · ≈ 71 % de la consommation`))
+    await waitFor(() => expect(max).toHaveTextContent(`≈ 71 % de la consommation${resultat.pose.total_modules} panneaux · 8,52 kWc`))
     expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
   })
 
