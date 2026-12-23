@@ -16,7 +16,7 @@
         "iz_a": 70.0,
         "chute_pct": 0.42,
         "chute_cumulee_pct": 0.42,
-        "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+        "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
         "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
       },
       {
@@ -32,7 +32,7 @@
         "iz_a": 70.0,
         "chute_pct": 0.28,
         "chute_cumulee_pct": 0.7,
-        "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+        "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
         "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
       },
       {

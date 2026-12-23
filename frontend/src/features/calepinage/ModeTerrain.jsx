@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLatitudeDuSite } from './useDocumentCalepinage'
 import calepinageApi from '../../api/calepinageApi'
 import RetourAtelier from './atelier/RetourAtelier'
@@ -187,7 +187,28 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
   // enregistrement/suppression PAR id) vient de `useSurfacePose`, l'UNIQUE
   // copie partagée entre le terrain et l'ombrière.
   const pose = useSurfacePose({ idPropose, persister, documentVivant, ...POSE_TERRAIN })
-  const { calepinageId, saisie, reponse, placeur, placeurAbsent, plan, majChamp } = pose
+  const { calepinageId, saisie, reponse, placeur, placeurAbsent, plan, majChamp, proposer } = pose
+
+  // P99-04 — champ neuf : le module est celui du panneau retenu sur la conception (sa fiche), jamais un défaut.
+  const panneauRetenu = pose.doc.document?.zones?.map((z) => z?.geometry?.moduleId).find(Boolean) ?? null
+  const champNeuf = pose.doc.etat === 'ok' && (pose.surfaces || []).length === 0
+  useEffect(() => {
+    if (!champNeuf || !panneauRetenu) return undefined
+    let annule = false
+    Promise.resolve()
+      .then(() => calepinageApi.calepinages.modulesDisponibles(calepinageId))
+      .then((res) => {
+        const fiche = res?.data?.modules?.find((m) => m.module?.id === panneauRetenu)?.module
+        if (annule || !(fiche?.longueurMm > 0 && fiche?.largeurMm > 0 && fiche?.pmaxWc > 0)) return
+        proposer({
+          moduleLongM: String(Math.max(fiche.longueurMm, fiche.largeurMm) / 1000),
+          moduleCourtM: String(Math.min(fiche.longueurMm, fiche.largeurMm) / 1000),
+          puissanceWc: String(fiche.pmaxWc),
+        })
+      })
+      .catch(() => {}) // catalogue illisible : les cases restent à saisir
+    return () => { annule = true }
+  }, [calepinageId, champNeuf, panneauRetenu, proposer])
 
   // ACAL609 — la latitude de l'épingle part avec la pose (`sol`, HORS de `demande`).
   const latitude = useLatitudeDuSite(calepinageId, pose.doc.document)

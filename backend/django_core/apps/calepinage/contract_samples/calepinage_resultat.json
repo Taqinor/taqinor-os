@@ -1043,7 +1043,7 @@
         "designation": "Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) 6,0 mm²",
         "quantite": 120.0,
         "unite": "m",
-        "spec": "chute de tension 0,42 % (cible 1,0 %), Iz 70 A, critère dimensionnant : plancher DC 6 mm² (décision fondateur 19/08/2026)",
+        "spec": "chute de tension 0,42 % (cible 1,0 %), Iz 70 A, critère dimensionnant : section minimale DC de 6 mm² retenue",
         "produit_id": null,
         "reference": null
       },
@@ -1072,7 +1072,7 @@
           "iz_a": 70.0,
           "chute_pct": 0.42,
           "chute_cumulee_pct": 0.42,
-          "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+          "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
           "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
         },
         {
@@ -1088,7 +1088,7 @@
           "iz_a": 70.0,
           "chute_pct": 0.28,
           "chute_cumulee_pct": 0.7,
-          "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+          "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
           "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
         },
         {
@@ -2691,7 +2691,7 @@
         "designation": "Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) 6,0 mm²",
         "quantite": 120.0,
         "unite": "m",
-        "spec": "chute de tension 0,42 % (cible 1,0 %), Iz 70 A, critère dimensionnant : plancher DC 6 mm² (décision fondateur 19/08/2026)",
+        "spec": "chute de tension 0,42 % (cible 1,0 %), Iz 70 A, critère dimensionnant : section minimale DC de 6 mm² retenue",
         "produit_id": null,
         "reference": null
       },
@@ -2720,7 +2720,7 @@
           "iz_a": 70.0,
           "chute_pct": 0.42,
           "chute_cumulee_pct": 0.42,
-          "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+          "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
           "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
         },
         {
@@ -2736,7 +2736,7 @@
           "iz_a": 70.0,
           "chute_pct": 0.28,
           "chute_cumulee_pct": 0.7,
-          "critere_dimensionnant": "plancher DC 6 mm² (décision fondateur 19/08/2026)",
+          "critere_dimensionnant": "section minimale DC de 6 mm² retenue",
           "regle_source": "UTE C 15-712-1 — chute DC (core/electrique/cables.py)"
         },
         {

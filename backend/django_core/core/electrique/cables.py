@@ -147,7 +147,7 @@ SECTION_MIN_DC_MM2 = 6.0
 CRITERE_ECHAUFFEMENT = "échauffement (Iz)"
 CRITERE_CHUTE = "chute de tension"
 CRITERE_LES_DEUX = "échauffement et chute de tension"
-CRITERE_PLANCHER = "plancher DC 6 mm² (décision fondateur 19/08/2026)"
+CRITERE_PLANCHER = "section minimale DC de 6 mm² retenue"
 #: CIQ139 — l'exigence thermique dépasse la DERNIÈRE ligne relevée du barème :
 #: aucune section ne la tient, le verdict est NON CONFORME (jamais extrapolé).
 CRITERE_HORS_BAREME_THERMIQUE = ("échauffement hors barème relevé — NON "
@@ -551,8 +551,8 @@ def dimensionner_cables(entree, resultat_chaines=None,
                 "EN 50618 (Iz H1Z2Z2-K) + IEC 62548 §7.3 (Ib = 1,25 × Isc = "
                 "%s) + NF C 15-100 §433.1 (Ib ≤ In ≤ Iz) ; chute u = 2 × %s × "
                 "L × I / S, cible %s %%, maximum %s %% (UTE C 15-712-1) ; "
-                "plancher %s mm² (décision fondateur 19/08/2026 — TAQINOR "
-                "n'installe pas moins)"
+                "jamais moins de %s mm² en courant continu, même quand le "
+                "calcul en autorise une plus fine"
                 % (fr_a(ib_dc), fr(RHO_CUIVRE_20C, 5),
                    fr(CHUTE_CIBLE_DC_PCT, 1), fr(CHUTE_MAX_DC_PCT, 1),
                    fr(SECTION_MIN_DC_MM2, 1))),

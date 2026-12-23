@@ -204,6 +204,12 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
     expect(screen.getByRole('button', { name: /Dessiner le toit/ })).toBeInTheDocument()
   })
 
+  it('P99-03 — lead de pompage : « Dessiner le champ au sol »', () => {
+    render(<IdentityRail state={makeState({ type_installation: 'agricole' })} onAction={vi.fn()} users={[]} />)
+    expect(screen.getByRole('button', { name: /Dessiner le champ au sol/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Dessiner le toit/ })).toBeNull()
+  })
+
   it('lead sans calepinage : aucune ligne Calepinage', () => {
     render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
     expect(screen.queryByTestId('lw-lien-calepinage')).toBeNull()

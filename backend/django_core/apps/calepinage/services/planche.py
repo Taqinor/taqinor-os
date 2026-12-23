@@ -50,6 +50,9 @@ from html import escape
 
 from core.calepinage.pans_poses import POSES, pans_poses
 
+from .feuille_surface_terrain import (
+    centres_des_tables, reglages_de_terrain, titre_de_surface,
+)
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import _date_du_pied, _nom_d_obstacle, _par_chaine, _texte_d_orientation, _versants_est_ouest
@@ -497,8 +500,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
 
 #: La mention gravée d'une feuille de surface : le repère est celui du
 #: moteur, en mètres, et le champ n'est pas géoréférencé (aucun nord).
-MENTION_REPERE_LOCAL = ("Repère local (m) — surface non "
-                        "géoréférencée, aucun nord dessiné.")
+MENTION_REPERE_LOCAL = ("Cotes en mètres ; le nord n’est "
+                        "pas dessiné.")
 
 #: Les libellés des genres de surface (``poseSurfaces[].kind``).
 LIBELLE_GENRE_SURFACE = {'sol': 'champ au sol', 'ombriere': 'ombrière',
@@ -582,6 +585,7 @@ def _surfaces_de_pose(roof_layout):
             # le DIT (une ligne), sans rien changer au dessin.
             'a_recalculer': est_a_recalculer(surface),
             'modules': int(modules) if modules is not None else None,
+            'reglages': reglages_de_terrain(surface),
             'etendue': (min(xs), min(ys), max(xs), max(ys)),
         })
     return surfaces
@@ -1317,6 +1321,10 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
                 coins, vers_feuille,
                 contour=VERT_MODULE, remplissage=VERT_MODULE_FOND,
                 trait=TRAIT_MODULE))
+        morceaux.extend(
+            '<text x="%s" y="%s" font-size="2.6" fill="%s" text-anchor="middle">%s</text>'
+            % (_n(vers_feuille(c)[0]), _n(vers_feuille(c)[1] + 0.9), NOIR, repere)
+            for repere, c in centres_des_tables(surface['coins_tables']))
     if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
         morceaux.extend(_reperes_de_poteaux(poteaux, surface['contour'], vers_feuille))
     x0, y0, x1, y1 = etendue
@@ -1328,10 +1336,11 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
     morceaux.append(_mention_d_echelle_svg(cadre, echelle, piece_client))
     modules = surface['modules']
     lignes = [
-        'Surface de pose : %s (%s)' % (surface['libelle'], genre),
+        'Surface de pose : %s' % titre_de_surface(surface['libelle'], genre),
         'Modules posés : %s' % (
             modules if modules is not None else 'non publié'),
         'Tables posées : %d' % len(surface['tables']),
+        *surface.get('reglages', ()),
     ] + ([ligne_poteaux] if ligne_poteaux else []) + [MENTION_REPERE_LOCAL]
     if interne and surface.get('a_recalculer'):  # consigne de l'atelier, jamais sur le PDF client
         # APRÈS les lignes d'avant : aucune ne change de place.

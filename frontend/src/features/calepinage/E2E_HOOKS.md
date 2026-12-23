@@ -1071,6 +1071,8 @@ retiré plus un hook ajouté.
 | `cal-toit-obstacles` | étape Toit : liste des obstacles et « + Ajouter ». |
 | `cal-toit-champ-sol` | étape Toit, mode Guidé, champ au sol : phrase qui renvoie à l'onglet « Terrain ». |
 | `cal-toit-champ-sol-ouvrir` | étape Toit, mode Guidé, champ au sol : bouton qui ouvre l'onglet « Terrain ». |
+| `cal-toit-entree-terrain` | étape Toit, mode Guidé, ni contour ni champ : entrée « champ au sol ». |
+| `cal-toit-entree-terrain-ouvrir` | même entrée : bouton qui ouvre l'onglet « Terrain ». |
 | `cal-toit-creer-replie` | étape Toit, champ au sol sans toit : le formulaire « Créer le toit » replié derrière « Ce calepinage est un champ au sol. Ajouter aussi un toit ? ». |
 | `cal-toit-soleil` | étape Toit : bloc « Soleil » (jour et heure du soleil du constructeur) à droite de la barre d’outils. |
 | `cal-panneaux-champ-sol` | étape Panneaux, champ au sol sans toit : phrase « Champ au sol : N panneaux posés par l'onglet « Terrain » » (remplace « Couvrir la facture »). |

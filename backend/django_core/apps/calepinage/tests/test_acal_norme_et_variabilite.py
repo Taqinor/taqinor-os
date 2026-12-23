@@ -89,7 +89,9 @@ class CoefficientsPubliesTest(SimpleTestCase):
         self.assertIn('saisi par la société', html)
         # Les coefficients du NOYAU sont cités aussi, avec leur texte.
         self.assertIn('UTE C 15-712-1', html)
-        self.assertIn('jeu du moteur', html)
+        self.assertIn('valeur du calcul électrique', html)
+        for interne in ('jeu du moteur', 'fondateur', 'jamais normatif', 'plancher'):
+            self.assertNotIn(interne, html)
 
     def test_sans_norme_l_annexe_le_dit(self):
         norme = norme_applicable({'imagerie': {'pays': 'ma'},
