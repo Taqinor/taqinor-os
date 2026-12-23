@@ -7,7 +7,8 @@ Ici, chaque pan est calculé à SON plan et la production est pondérée par ses
 moyenne d'azimuts : est et ouest donneraient « plein sud »).
 
 * Inclinaison : la fiche du lead quand elle la dit, sinon celle du pan dessiné, sinon la supposée.
-* Orientation : celle du pan dessiné (elle passe devant l'azimut unique de la fiche), sinon plein sud.
+* Orientation : celle du pan dessiné (elle passe devant l'azimut unique de la fiche), sinon celle que la
+  fiche déclare, sinon plein sud, dit supposé.
 * Une surface de pose (champ au sol, ombrière) garde son inclinaison : la fiche parle du toit.
 
 Reste une ESTIMATION, dite. Nouveaux calculs seulement : :func:`ouvert` refuse un devis envoyé,
@@ -75,19 +76,32 @@ def pans_dessines(devis):
             for nombre, pan, toit in lus if (_angle(nombre) or 0) > 0]
 
 
-def plans_de_la_pose(pans, *, pente_fiche, angle_suppose):
+def plans_de_la_pose(pans, *, pente_fiche, angle_suppose, aspect_fiche=None):
     """``[{angle_deg, aspect_deg, part}]`` (azimut PVGIS : 0 = sud, −90 = est), parts de somme 1,
-    un plan par couple distinct. Pure."""
-    groupes = {}
+    un plan par couple distinct. Un pan du toit dessiné sans azimut prend ``aspect_fiche`` ; à défaut,
+    plein sud, et le plan porte ``orientation_supposee``. Pure."""
+    groupes, supposes = {}, set()
     for pan in pans:
         fiche = pente_fiche if pan['toit'] else None
         pente = next((v for v in (fiche, pan['pente_deg'], angle_suppose) if v is not None))
-        aspect = pan['aspect_deg'] if pan['aspect_deg'] is not None else 0.0
-        cle = (round(float(pente), 1), round(float(aspect), 1))
+        aspect = next((v for v in (pan['aspect_deg'], aspect_fiche if pan['toit'] else None) if v is not None), None)
+        cle = (round(float(pente), 1), round(float(aspect or 0.0), 1))
+        if aspect is None:
+            supposes.add(cle)
         groupes[cle] = groupes.get(cle, 0.0) + pan['poids']
     total = sum(groupes.values())
-    return [{'angle_deg': angle, 'aspect_deg': aspect, 'part': round(poids / total, 6)}
-            for (angle, aspect), poids in sorted(groupes.items())]
+    return [dict({'angle_deg': cle[0], 'aspect_deg': cle[1], 'part': round(poids / total, 6)},
+                 **({'orientation_supposee': True} if cle in supposes else {}))
+            for cle, poids in sorted(groupes.items())]
+
+
+def _aspect_de_la_fiche(devis, pans):
+    """L'orientation déclarée du lead (azimut PVGIS), lue seulement quand un pan du toit est dessiné sans
+    azimut ; ``None`` : rien de déclaré (« autre » compris)."""
+    if not any(pan['toit'] and pan['aspect_deg'] is None for pan in pans):
+        return None
+    from apps.crm.devis_selectors import _CI_AZIMUT_PVGIS, lead_du_devis
+    return _CI_AZIMUT_PVGIS.get(getattr(lead_du_devis(devis), 'orientation', None))
 
 
 def est_le_plan(plans, angle, aspect):
@@ -105,8 +119,9 @@ def texte_des_plans(plans):
     """La source dite : « pose dessinée au calepinage : 10° est (azimut 90°, 50 %), … » (boussole)."""
     from apps.ventes.moteur_ci.production import SOURCE_ANGLE_POSE_DESSINEE
     return SOURCE_ANGLE_POSE_DESSINEE + ' : ' + ', '.join(
-        '%g° %s (azimut %g°, %g %%)' % (p['angle_deg'], _cote(p['aspect_deg']),
-                                        (p['aspect_deg'] + 180) % 360, round(100 * p['part'], 1))
+        '%g° %s (azimut %g°, %g %%%s)' % (p['angle_deg'], _cote(p['aspect_deg']),
+                                          (p['aspect_deg'] + 180) % 360, round(100 * p['part'], 1),
+                                          ', orientation supposée' if p.get('orientation_supposee') else '')
         for p in plans)
 
 
@@ -124,7 +139,8 @@ def plans_residentiels(devis):
     toit = _toiture(devis) or {}
     fiche = inclinaison_declaree(toit.get('inclinaison_deg'), toit.get('type_toiture'))
     suppose = angle_suppose_du_devis(devis)
-    plans = plans_de_la_pose(pans, pente_fiche=fiche, angle_suppose=suppose)
+    plans = plans_de_la_pose(pans, pente_fiche=fiche, angle_suppose=suppose,
+                             aspect_fiche=_aspect_de_la_fiche(devis, pans))
     if any(p['toit'] for p in pans):
         aujourd_hui = suppose if fiche is None else fiche
     else:  # ACAL2159 — tous les modules hors du toit : l'inclinaison saisie, la même partout, sert déjà
@@ -212,7 +228,8 @@ def plan_dessine_ci(devis, toit):
         return None
     toit = toit or {}
     repli = plan_de_production(toit)
-    plans = plans_de_la_pose(pans, pente_fiche=_pente(toit.get('pente_deg')), angle_suppose=angle_suppose_deg())
+    plans = plans_de_la_pose(pans, pente_fiche=_pente(toit.get('pente_deg')), angle_suppose=angle_suppose_deg(),
+                             aspect_fiche=_angle(toit.get('azimut_deg')))
     if est_le_plan(plans, repli['angle_deg'], repli['aspect_deg']):
         return None
     seul = len(plans) == 1
