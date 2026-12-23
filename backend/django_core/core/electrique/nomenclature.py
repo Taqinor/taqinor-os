@@ -27,10 +27,15 @@ __all__ = [
     "CATEGORIE_PAR_COTE", "REPERE_PAR_COTE", "LIBELLE_PAR_COTE",
     "ResultatNomenclature", "nomenclature", "nomenclature_dict",
     "SPEC_LONGUEUR_NON_CALCULEE", "MENTION_TRONCONS_A_MESURER",
+    "MENTION_CHUTE_NON_CALCULEE",
 ]
 
 #: Ce que dit la spécification d'un câble dont aucune longueur n'est connue.
 SPEC_LONGUEUR_NON_CALCULEE = "longueur non calculée"
+
+#: P95-13 — la chute d'un câble sans longueur : jamais « 0,00 % ».
+MENTION_CHUTE_NON_CALCULEE = (
+    "chute de tension non calculée : liaison non tracée")
 
 #: Ce que dit la spécification d'un métré PARTIEL, précédé du nombre.
 MENTION_TRONCONS_A_MESURER = "tronçon(s) à mesurer à la visite"
@@ -342,8 +347,9 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
             if longueur_inconnue_sans_quantite and cable.longueur_m <= 0:
                 # Sans longueur, la chute « 0,00 % » serait aussi inventée.
                 quantite = None
-                spec = ("%s ; chute de tension non vérifiée, Iz %s A"
-                        % (SPEC_LONGUEUR_NON_CALCULEE, fr(cable.iz_a, 0)))
+                spec = ("%s ; %s, Iz %s A"
+                        % (SPEC_LONGUEUR_NON_CALCULEE,
+                           MENTION_CHUTE_NON_CALCULEE, fr(cable.iz_a, 0)))
             ajouter(categorie,
                     "%s %s mm²" % (cable.designation,
                                    fr(cable.section_mm2, 1)),

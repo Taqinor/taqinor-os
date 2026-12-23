@@ -516,8 +516,10 @@ def _dessin_du_calepinage(calepinage):
         _reglages_electrique_societe, conception_du_calepinage,
     )
 
-    conception, _materiel, donnees, _document = conception_du_calepinage(
-        calepinage)
+    from .troncons import noyau_des_longueurs_servies
+
+    lecture = conception_du_calepinage(calepinage)
+    conception, _materiel, donnees, _document = lecture
     if (list(getattr(conception, 'manquantes', ()) or ())
             or list(bloquants_du_cablage(conception, donnees) or ())
             or getattr(conception, 'micro_seul', False)
@@ -529,7 +531,8 @@ def _dessin_du_calepinage(calepinage):
     # réduit à la check-list DÉCIDÉE.
     resultat, gabarit = resultat_et_gabarit_decides(
         conception, donnees, norme,
-        reglages=_reglages_electrique_societe(calepinage))
+        reglages=_reglages_electrique_societe(calepinage),
+        noyau=noyau_des_longueurs_servies(calepinage, lecture, norme))
     return rendu_du_schema(getattr(conception, 'entree', None), resultat,
                            edition=edition_sld(calepinage),
                            gabarit=gabarit,
@@ -539,11 +542,14 @@ def _dessin_du_calepinage(calepinage):
 
 
 def resultat_et_gabarit_decides(conception, donnees, norme, *,
-                                gabarit=None, reglages=None):
+                                gabarit=None, reglages=None, noyau=None):
     """ACAL159 — ``(ResultatElectrique, gabarit)`` de la check-list DÉCIDÉE.
 
     ``reglages`` : la section « electrique_societe » (REP-676b) — la planche
     lit la MÊME check-list que le résultat électrique (réglage foudre…).
+
+    ``noyau`` (P95-13) : celui des longueurs que l'écran montre
+    (``troncons.noyau_des_longueurs_servies``) ; absent, l'entrée de la conception.
 
     Le résultat ne porte que les organes RETENUS (un organe écarté n'est
     plus dessiné) ; un organe AJOUTÉ par la société, qu'aucun bloc du noyau
@@ -556,7 +562,7 @@ def resultat_et_gabarit_decides(conception, donnees, norme, *,
     checklist, _avis = checklist_decidee(conception, donnees, norme,
                                          reglages=reglages)
     resultat = resultat_electrique_complet(conception, norme=norme,
-                                           checklist=checklist)
+                                           noyau=noyau, checklist=checklist)
     # Lot 51 (rejeu 20) — les amorces MPPT du dessin (SVG, PDF, DXF) sont celles du câblage EFFECTIF que le
     # verdict juge (``conception_cablee``), jamais la répartition automatique refaite par le noyau.
     from .tensions_chaines import conception_cablee, imposee_et_refus
@@ -1017,9 +1023,10 @@ def document_electrique_du_calepinage(calepinage, *, lecture=None):
     from .electrique import (
         _reglages_electrique_societe, conception_du_calepinage,
     )
+    from .troncons import noyau_des_longueurs_servies
 
-    conception, materiel, donnees, document = (
-        lecture or conception_du_calepinage(calepinage))
+    lecture = lecture or conception_du_calepinage(calepinage)
+    conception, materiel, donnees, document = lecture
     if (getattr(conception, 'manquantes', ()) or bloquants_du_cablage(conception, donnees)
             or getattr(conception, 'micro_seul', False)
             or motif_sans_dessin(conception)):
@@ -1027,7 +1034,8 @@ def document_electrique_du_calepinage(calepinage, *, lecture=None):
     norme = _norme_du_calepinage(calepinage)
     resultat, gabarit = resultat_et_gabarit_decides(
         conception, donnees, norme,
-        reglages=_reglages_electrique_societe(calepinage))
+        reglages=_reglages_electrique_societe(calepinage),
+        noyau=noyau_des_longueurs_servies(calepinage, lecture, norme))
     return _document_electrique_tolerant(
         calepinage, conception, materiel, donnees, document, resultat, gabarit,
         edition_sld(calepinage), norme)
@@ -1047,9 +1055,10 @@ def schema_du_calepinage(calepinage):
     from .electrique import (
         _reglages_electrique_societe, conception_du_calepinage,
     )
+    from .troncons import noyau_des_longueurs_servies
 
-    conception, materiel, donnees, document = conception_du_calepinage(
-        calepinage)
+    lecture = conception_du_calepinage(calepinage)
+    conception, materiel, donnees, document = lecture
     manquantes = list(getattr(conception, 'manquantes', ()) or ())
     bloquants = list(bloquants_du_cablage(conception, donnees) or ())
     reponse = {
@@ -1082,7 +1091,8 @@ def schema_du_calepinage(calepinage):
     # — réduit à la check-list décidée, ajouts signalés au bandeau.
     resultat, gabarit = resultat_et_gabarit_decides(
         conception, donnees, norme,
-        reglages=_reglages_electrique_societe(calepinage))
+        reglages=_reglages_electrique_societe(calepinage),
+        noyau=noyau_des_longueurs_servies(calepinage, lecture, norme))
     dessin = rendu_du_schema(
         getattr(conception, 'entree', None), resultat,
         edition=edition,

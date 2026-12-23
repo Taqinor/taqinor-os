@@ -1146,23 +1146,48 @@ def _document_aux_longueurs_saisies(document, conception, branches_ac=(), chemin
     return dict(document or {}, electrical=dict(electrique, cheminements=traces)), manques + ecarts
 
 
-def _saisies_comptees(calepinage, porteur, document, donnees, materiel, reglages):
-    """Lot 73 (D4) — les longueurs saisies comptent-elles pour CETTE lecture ? La MÊME décision que les câbles de
-    ``GET resultat/`` : la date de la simulation rangée ENCORE servie (``jour_du_calcul_servi``), passée à
-    ``longueurs_saisies_ouvertes``. Sans résultat rangé, ou périmé : la règle d'un calcul d'aujourd'hui.
+def _jour_de_la_lecture(calepinage, porteur, document, donnees, materiel, reglages):
+    """Lot 73 (D4) — la date qui commande les longueurs de CETTE lecture, la MÊME que les câbles de
+    ``GET resultat/`` : celle de la simulation rangée ENCORE servie (``jour_du_calcul_servi``). Sans résultat
+    rangé, ou périmé : ``None``, la règle d'un calcul d'aujourd'hui.
     ``porteur`` porte le résultat jugé : le calepinage, ou la VARIANTE dont ``document`` est le dessin."""
     from .cables import jour_du_calcul_servi
     from .electrique import CLE_SIMULATION, _simulation_servie
-    from .equipements import longueurs_saisies_ouvertes
     from .simulation import empreinte_simulation
 
     stocke = getattr(porteur, 'resultat', None)
     if not (isinstance(stocke, dict) and stocke.get(CLE_SIMULATION)):
-        return longueurs_saisies_ouvertes()
+        return None
     empreinte = empreinte_simulation(
         calepinage, document=document, donnees=donnees, materiel=materiel, reglages=reglages)
     _, perimee, _, calcule_le = _simulation_servie(porteur, empreinte)
-    return longueurs_saisies_ouvertes(jour_du_calcul_servi(porteur, perimee, calcule_le))
+    return jour_du_calcul_servi(porteur, perimee, calcule_le)
+
+
+def _saisies_comptees(*lecture):
+    """Les longueurs saisies comptent-elles pour CETTE lecture (:func:`_jour_de_la_lecture`) ?"""
+    from .equipements import longueurs_saisies_ouvertes
+
+    return longueurs_saisies_ouvertes(_jour_de_la_lecture(*lecture))
+
+
+def noyau_des_longueurs_servies(calepinage, lecture, norme):
+    """P95-13 — le ``noyau`` des câbles que ``GET resultat/`` montre, pour les planches (SVG, DXF, document).
+
+    Le schéma lisait la longueur de la conception (``dc_m``) quand l'écran la disait non tracée : 56 m sur la
+    planche, « non tracé » à l'écran. Il part donc du MÊME calcul (``cables_du_calepinage``, même date).
+    ``lecture`` : le 4-uplet de ``conception_du_calepinage``. ``None`` : rien à dimensionner."""
+    from .cables import cables_du_calepinage
+    from .electrique import parametres_societe
+
+    conception, materiel, donnees, document = lecture
+    if not getattr(conception, 'chaines', None):
+        return None
+    jour = _jour_de_la_lecture(
+        calepinage, calepinage, document, donnees, materiel, parametres_societe(calepinage))
+    return cables_du_calepinage(
+        conception, cheminement=(donnees or {}).get('cheminement'), norme=norme, layout=document, jour=jour,
+        branches_ac=_branches_micro_du_champ(conception, materiel) or None)['noyau']
 
 
 def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False, porteur_simulation=None):

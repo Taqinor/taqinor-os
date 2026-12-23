@@ -116,6 +116,27 @@ class LeBordereauSuitLesCables(unittest.TestCase):
         self.assertNotEqual(court.designation, long_.designation)
         self.assertGreater(long_.quantite, court.quantite)
 
+    def test_p95_13_sans_longueur_ni_metre_ni_chute_au_bordereau_et_dans_la_note(self):
+        from core.electrique.note import note_de_calcul
+
+        entree = _entree(dc_m=0.0, ac_m=0.0)
+        chaines, protections, cables = _tout(entree)
+        self.assertTrue(cables.cables)
+        bordereau = nomenclature(entree, chaines, protections, cables,
+                                 longueur_inconnue_sans_quantite=True)
+        lignes = [ligne.spec for ligne in bordereau.lignes
+                  if ligne.categorie.startswith("Câblage")]
+        lignes += [ligne for ligne in note_de_calcul(
+            entree, chaines, None, protections, cables)
+            if ligne.startswith("câble ")]
+        self.assertEqual(len(lignes), 2 * len(cables.cables))
+        for texte in lignes:
+            self.assertIn("longueur non calculée", texte)
+            self.assertIn("chute de tension non calculée : liaison non tracée",
+                          texte)
+            self.assertNotIn("0,0 m,", texte)
+            self.assertNotIn("0,00 %", texte)
+
 
 class StructureCoffretsEtStockage(unittest.TestCase):
     def test_la_structure_suit_le_nombre_de_modules(self):
