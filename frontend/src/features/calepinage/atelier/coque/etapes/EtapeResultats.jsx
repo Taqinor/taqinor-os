@@ -33,6 +33,7 @@ import { relireResultatPartage, erreurDefinitive, raisonDeRelance } from '../../
 import { publierRefus } from '../../../production/refusPublie'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
+import ChutesTension from '../../../electrique/ChutesTension'
 import { useLectureServie } from './panneaux/lectures'
 import { usePoseVivante } from './panneaux/constructeur'
 
@@ -751,6 +752,8 @@ export default function EtapeResultats({
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
           {paves}
           <PointsElectriquesARegler parcours={parcours} />
+          <ChutesTension resultat={data} className="cal-res-carte flex flex-col gap-1"
+            classeTitre="cal-res-sourdine font-medium" />
           {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous
               les tuiles. Une seule à l'écran : la ligne de l'écart servi (ACAL1638) la remplace quand elle est rendue plus haut. */}
           {!((!uniqueChiffre && typeof data?.ecart_devis?.production_devis_kwh === 'number') || (uniqueChiffre && !!data?.conception?.devis_lie)) && (

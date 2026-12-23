@@ -436,6 +436,52 @@ class LongueursSaisiesSansTraceTest(SimpleTestCase):
                 self.assertEqual(len(cables), 2 if comptees else 0)
                 self.assertEqual(_chutes(paquet)['etat'], 'ok' if comptees else 'a_regler')  # Prêt à envoyer ?
 
+    @patch('apps.calepinage.services.simulation.empreinte_simulation', return_value='abc')
+    def test_p102_03_une_longueur_pas_encore_comptee_est_dite(self, _empreinte, conception, _reglages):
+        from apps.calepinage.services.equipements import coupure_longueurs_saisies
+
+        coupure = coupure_longueurs_saisies()
+        veille = coupure - datetime.timedelta(days=1)
+        porteur = SimpleNamespace(roof_layout=None, resultat={
+            'simulation': {'hash_entree': 'abc', 'calcule_le': '%sT12:00:00+00:00' % veille.isoformat()}})
+        self._paquet(conception, dc_m=80.0, ac_m=10.0)
+        for aujourd_hui, suite in ((veille, coupure.strftime('%d/%m/%Y')), (coupure, 'relancez le calcul')):
+            with self.subTest(aujourd_hui=aujourd_hui), patch(
+                    'django.utils.timezone.localdate', return_value=aujourd_hui):
+                paquet = service.troncons_du_calepinage(porteur, longueurs_saisies=True)
+                self.assertEqual([(o['troncon'], o['champ']) for o in paquet['omissions']],
+                                 [('liaison DC', 'longueur_m'), ('liaison AC', 'longueur_m')])
+                motif = paquet['omissions'][0]['motif']
+                for morceau in ('longueur saisie : 80,0 m', 'longueur utilisée : aucune', suite):
+                    self.assertIn(morceau, motif)
+                ligne = _chutes(paquet)
+                self.assertEqual((ligne['etat'], ligne['cause']), ('a_regler', motif))
+
+    def test_p102_03_la_chute_et_sa_longueur_sont_dites(self, conception, _reglages):
+        paquet = self._paquet(conception, dc_m=15.0, ac_m=10.0)
+        dc = next(v for v in paquet['verdicts'] if v['cote'] == 'dc')
+        texte = _chutes(paquet)['valeur_texte']
+        self.assertIn('courant continu : %s %% sur 15,0 m' % ('%.2f' % dc['valeur_pct']).replace('.', ','), texte)
+        self.assertIn('courant alternatif : ', texte)
+
+    def test_p102_03_au_dela_du_seuil_le_verdict_dit_quoi_faire(self, conception, _reglages):
+        # La plus grosse section ne suffit pas : la longueur donnée tient la cible.
+        paquet = self._paquet(conception, dc_m=20000.0, ac_m=10.0)
+        detail = next(v for v in paquet['verdicts'] if v['cote'] == 'dc')['detail']
+        self.assertIn('ramener la liaison à ', detail)
+        admise = float(detail.split('ramener la liaison à ')[1].split(' m ')[0].replace('\u202f', '').replace(
+            '\xa0', '').replace(' ', '').replace(',', '.'))
+        tenu = next(v for v in self._paquet(conception, dc_m=admise, ac_m=10.0)['verdicts'] if v['cote'] == 'dc')
+        self.assertTrue(tenu['conforme'], tenu)
+
+    def test_p102_03_le_remede_nomme_la_section_qui_suffit(self, _conception, _reglages):
+        troncon = {'id': 'liaison DC', 'cote': 'dc', 'longueur_m': 80.0, 'section_mm2': 6.0, 'chute_pct': 2.0}
+        with patch.object(service, '_cumuler_les_chutes', side_effect=lambda ts: {'dc': ts[0]['chute_pct']}):
+            self.assertIn('Passer en 10 mm² ramène la chute à 1,20 %',
+                          service._remede_de_chute('dc', 2.0, [troncon], 1.5))
+            self.assertIn('2,5 mm²', service._remede_de_chute(
+                'dc', 2.0, [dict(troncon, section_mm2=1.5)], 1.5))
+
     def test_d4_le_controle_juge_la_longueur_que_la_simulation_compte(self, conception, _reglages):
         from apps.calepinage.services.cables import cables_du_calepinage
         from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES

@@ -796,6 +796,23 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
                        devis_recu=devis_recu, cause=cause)
 
 
+def _chutes_dites(troncons):
+    """P102-03 — « courant continu : 1,42 % sur 80,0 m » par côté jugé : la chute du verdict et sa longueur
+    (somme des tronçons du côté). Rien sans verdict."""
+    from core.electrique.types import fr
+
+    dites = []
+    for verdict in (troncons or {}).get('verdicts') or ():
+        longueurs = [t.get('longueur_m') for t in (troncons or {}).get('troncons') or ()
+                     if t.get('cote') == verdict.get('cote')]
+        if verdict.get('valeur_pct') is None or not longueurs or None in longueurs:
+            continue
+        dites.append('%s : %s %% sur %s m' % (
+            {'dc': 'courant continu', 'ac': 'courant alternatif'}.get(verdict.get('cote'), verdict.get('libelle')),
+            fr(verdict['valeur_pct'], 2), fr(sum(longueurs), 1)))
+    return ' ; '.join(dites)
+
+
 def _chutes(troncons):
     libelle = 'Chutes de tension des câbles'
     lignes = [{'statut': 'bloquant' if v.get('bloquant') else 'alerte',
@@ -806,9 +823,12 @@ def _chutes(troncons):
                for o in (troncons or {}).get('omissions') or ()]
     # M3 — des longueurs saisies sans tracé lèvent le point, et l'écran le dit.
     servis = (troncons or {}).get('troncons') or ()
-    if not lignes and servis and all(t.get('longueur_origine') == 'saisie' for t in servis):
-        return _elec('chutes_tension', libelle, 'ok',
-                     'Aucun point relevé (longueurs saisies, non tracées sur le plan)')
+    if not lignes and servis:
+        valeur = 'Aucun point relevé%s' % (
+            ' (longueurs saisies, non tracées sur le plan)'
+            if all(t.get('longueur_origine') == 'saisie' for t in servis) else '')
+        dites = _chutes_dites(troncons)
+        return _elec('chutes_tension', libelle, 'ok', '%s — %s' % (valeur, dites) if dites else valeur)
     return _depuis_motifs('chutes_tension', libelle, lignes,
                           geste='Revoir les sections de câble')
 

@@ -420,6 +420,32 @@ def longueur_ou_saisie(longueur, manques, entree, cle):
                      composantes=((liaison, saisie, ORIGINE_SAISIE),)), ())
 
 
+def _saisies_non_comptees(entree, dc, ac):
+    """P102-03 — ``[{liaison, champ, phrase}]`` : les longueurs ``dc_m`` / ``ac_m`` SAISIES que ce calcul ne compte pas
+    encore (il précède ``regles_calcul.COUPURE_LONGUEURS_SAISIES``) : la longueur saisie, celle qui est utilisée, et ce
+    qui la fera compter. Rien n'est changé au calcul : une saisie ignorée l'était sans un mot."""
+    from core.electrique.types import fr
+
+    from .equipements import coupure_longueurs_saisies, longueurs_saisies_ouvertes
+
+    suite = ('relancez le calcul pour la compter' if longueurs_saisies_ouvertes() else
+             'elle comptera pour tout calcul fait à partir du %s'
+             % coupure_longueurs_saisies().strftime('%d/%m/%Y'))
+    phrases = []
+    for cle, liaison, relie, retenue in (('dc_m', 'liaison DC', 'panneaux → onduleur', dc),
+                                         ('ac_m', 'liaison AC', 'onduleur → tableau', ac)):
+        saisie = _nombre(getattr(entree, cle, None))
+        if saisie is None or saisie <= 0 or (
+                retenue is not None and round(retenue.valeur_m, 1) == round(saisie, 1)):
+            continue
+        utilisee = ('%s m (%s)' % (fr(retenue.valeur_m, 1), retenue.detail) if retenue is not None
+                    else "aucune, la chute de tension n'est pas calculée")
+        phrases.append({'liaison': liaison, 'champ': cle, 'phrase': (
+            '%s (%s) — longueur saisie : %s m ; longueur utilisée : %s. La longueur saisie ne compte pas encore : %s.'
+            % (liaison, relie, fr(saisie, 1), utilisee, suite))})
+    return phrases
+
+
 def _cable_publie(cable, longueur):
     """Un câble du noyau, publié AVEC l'origine de sa longueur."""
     return {
@@ -499,6 +525,8 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
         français, POURQUOI un câble n'a pas de section. Aucune valeur par
         défaut n'est jamais substituée à une longueur manquante : seules
         ``dc_m`` / ``ac_m`` SAISIES le sont (:func:`longueur_ou_saisie`).
+        ``longueurs.saisies_non_comptees`` (P102-03) : les longueurs saisies
+        que ce calcul ne compte pas encore, chacune avec sa phrase.
 
         ``noyau`` porte les TROIS objets purs qui ont produit les lignes
         ci-dessus (``{entree, protections, cables}`` de ``core.electrique``),
@@ -551,6 +579,8 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
         if liaisons_uniques:
             ac, manques_ac = longueur_ou_saisie(ac, manques_ac, conception.entree, 'ac_m')
     omissions.extend(manques_ac)
+    non_comptees = [] if (saisies_comptees or branches_ac or getattr(conception, 'micro_seul', False)) \
+        else _saisies_non_comptees(conception.entree, dc, ac)
 
     entree = dataclasses.replace(
         conception.entree,
@@ -594,7 +624,9 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
                       # plus. La clé reste PRÉSENTE, à ``null``.
                       'ac': (None if branches
                              else (ac.en_dict() if ac is not None else None)),
-                      'source_dc': _source_dc(dc)},
+                      'source_dc': _source_dc(dc),
+                      # P102-03 — servie seulement quand une longueur saisie n'est pas comptée.
+                      **({'saisies_non_comptees': non_comptees} if non_comptees else {})},
         'omissions': omissions,
         'noyau': {'entree': entree, 'protections': protections,
                   'cables': resultat},

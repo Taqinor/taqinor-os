@@ -28,6 +28,7 @@ import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
 import {
   CASE_CABLE, casesPastille, chainesServies, conceptionEnRecalcul, libelleChaine, provenanceLiaisonDc,
 } from './resumeRaccordement'
+import ChutesTension from './ChutesTension'
 import { useOnduleurSurCarte } from './onduleurSurCarte'
 
 /* ============================================================================
@@ -546,6 +547,10 @@ export default function EtapeElectrique(props) {
         </span>
         <button type="button" className="cel-bouton-contour" onClick={() => ouvrirOnglet('schema')}>Voir</button>
       </section>
+      {!masque && (
+        <ChutesTension resultat={resultat} className="cel-schema flex-col" style={{ alignItems: 'stretch', gap: 4 }}
+          classeTitre="cel-schema-titre" classeLigne="cel-schema-detail" />
+      )}
       {/* Le sélecteur de batterie n'est pas dans la maquette : il garde sa fonction mais passe en zone secondaire,
           SOUS la carte Schéma et au-dessus des réglages avancés (question posée au fondateur). */}
       <CarteBatterie id={id} entree={entree} lectureSeule={lectureSeule} onApplique={relire} />

@@ -452,6 +452,16 @@ def _perimee(version, lu=_NON_LU):
 MOTIF_A_RECALCULER = 'conception à recalculer'
 
 
+def coupure_longueurs_saisies():
+    """P102-03 — le jour (``datetime.date``) à partir duquel un calcul compte les longueurs de liaison saisies
+    (``domain.regles_calcul.COUPURE_LONGUEURS_SAISIES``). Lecture pure, pour le DIRE à l'écran."""
+    from datetime import date
+
+    from .domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+
+    return date(*COUPURE_LONGUEURS_SAISIES)
+
+
 def verdicts_pour_le_calepinage(company, conception, pose):
     """Relecture E6 M4 + m3 — ``(verdicts | None, note, a_recalculer)`` que « Prêt à
     envoyer ? » montre pour la POSE ``pose`` (``{nb_panneaux, kwc, ratio, onduleur_produit,
