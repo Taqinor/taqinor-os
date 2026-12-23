@@ -48,7 +48,7 @@ from core.electrique.types import (
     NATURE_FONCTIONNELLE, NATURE_MATERIELLE, STATUT_ALERTE, STATUT_BLOQUANT,
     TEMP_CHAUD_DEFAUT_C, VerdictElectrique, froid_de_dimensionnement, libelle_entree_mppt,
 )
-from ..champs_entree import refuser_liaison_trop_longue
+from ..champs_entree import valider_nombres_saisis
 from .chaine_la_plus_faible import _chaine_la_plus_faible  # ACAL646 — extraite
 # REP-alias — appelées par leur MODULE (un alias masque l'appelant à la garde
 # ``check_services_appeles``).
@@ -802,18 +802,7 @@ def _valider_entree(calepinage, fusionnee, postee):
             raise EntreeInvalide(
                 "Nombre de phases « %s » refusé : 1 (monophasé) ou 3 "
                 "(triphasé)." % postee.get('phases'), champ='phases')
-    for cle, libelle, strict, entiere in NOMBRES_ENTREE:
-        brut = postee.get(cle)
-        if brut in (None, ''):
-            continue
-        valeur = _nombre(brut)
-        if (not _fini(valeur) or valeur < 0 or (strict and valeur <= 0)
-                or (entiere and valeur != int(valeur))):
-            raise EntreeInvalide(
-                "%s illisible ou hors plage (« %s ») : saisissez un nombre %s%s, ou laissez le champ vide." % (
-                    libelle, brut, 'strictement positif' if strict else 'positif ou nul',
-                    ' entier' if entiere else ''), champ=cle)
-        refuser_liaison_trop_longue(cle, libelle, valeur)
+    valider_nombres_saisis(postee, NOMBRES_ENTREE)
     for cle in OBJETS_ENTREE:
         valeur = postee.get(cle)
         if valeur is not None and not isinstance(valeur, dict):
