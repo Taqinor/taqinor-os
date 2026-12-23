@@ -309,6 +309,7 @@ import { NON_RENTABILISE_25, libellesEconomie, libellesRetour, phraseRentabilise
 import { garantieBatterieAns, garantieOnduleurAns, garantiesPanneauxAns } from '../../lib/proposition/garanties';
 import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/proposition/cumulOption';
 import { ctaEstUnStatut, libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
+import { lienDevisActualise, libellesHorsSignature } from '../../lib/proposition/horsSignature';
 import { libellesVue3d, modulesHorsToiture } from '../../lib/proposition/champSol'; // P97-01
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
 // fiche du panneau RÉELLEMENT devisé (catégorie « Panneaux photovoltaïques »).
@@ -573,11 +574,14 @@ const offerState = ok ? resolveOfferState(data!) : 'live';
 // CADV136 — « visite d'abord » : signature fermée par le serveur (clé `visite_client` absente = ouverte, la page d'avant).
 const visiteClient = ok ? lireVisiteClient(data) : null, visiteFermee = visiteClient?.signature_ouverte === false && offerState === 'live';
 const ctaStatut = ctaEstUnStatut(visiteFermee, visiteClient?.etat); // T2-06 — visite faite, devis final pas prêt : une ligne d'état, pas un bouton.
-const versSigner = libellesVersSigner(visiteFermee, visiteClient?.etat); // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR536 — version REMPLACÉE : « remplacée par <référence> » + lien vers la
 // version en vigueur quand elle a été envoyée (jamais une redirection, jamais
 // le contenu de la nouvelle version sous ce jeton).
 const remplacement = ok ? resolveRemplacement(data!) : null;
+// P97-06 — une offre qui ne se signe plus (nouvelle version, date passée, refus, retrait) le dit dès le haut
+// de la page et n'invite nulle part à signer.
+const horsSignature = ok ? libellesHorsSignature(offerState, remplacement, data?.reference || q?.ref || '') : null;
+const versSigner = { ...libellesVersSigner(visiteFermee, visiteClient?.etat), ...horsSignature }; // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR627 (D-QJR5-6) — le texte CLIENT du champ « Notes » du devis, le même que
 // le PDF imprime ; absent ou vide → aucun bloc.
 const noteClient = ok ? resolveNoteClient(data!) : null;
@@ -1800,7 +1804,7 @@ const callbackHref = ok ? `tel:${TAQINOR_TEL}` : '';
 // point de décision de la page lisent comme du remplissage. Prérempli DISTINCT
 // par intention (voir whatsappLinkForIntent) ; waLinkVoice sert l'invitation
 // à la note vocale (canal natif WhatsApp, plus rapide pour beaucoup de clients).
-const waLinkDiscuss = ok ? whatsappLinkForIntent(reference, 'discuss') : '';
+const waLinkDiscuss = horsSignature?.action.externe ? horsSignature.action.href : ok ? whatsappLinkForIntent(reference, 'discuss') : '';
 const waLinkQuestion = ok ? whatsappLinkForIntent(reference, 'question') : '';
 const waLinkVoice = ok ? whatsappLinkForIntent(reference, 'voice') : '';
 
@@ -2211,7 +2215,9 @@ const estPreVisite = ok && !heroHasRealPrice;
 // Devis final C&I (visite faite, `synthese_ci.devis_final`) : la visite technique n’est plus annoncée.
 // Fondateur 03/12/2026 (`quote.visite_avant_signature`, lu aussi par le PDF) et CADV137 (signature fermée) : la visite d'abord.
 const steps = nextSteps(installMode, synth?.etapesSuivantes ?? null, data?.quote?.visite_avant_signature === true || visiteFermee)
-  .filter((st) => !(isAutoconso && ci?.devisFinal && st.id === 'visite'));
+  .filter((st) => !(isAutoconso && ci?.devisFinal && st.id === 'visite'))
+  .map((st) => (st.id === 'signature' && horsSignature?.etape
+    ? { ...st, body: horsSignature.etape.fr, bodyEn: horsSignature.etape.en, bodyAr: horsSignature.etape.ar } : st));
 const assumptions = ok ? proposalAssumptions(data!) : [];
 // (fondateur 2026-08-18) « Suivi de production via l'application de votre
 // onduleur » n'est plus un point inconditionnel : il n'est dit que si le devis
@@ -2635,7 +2641,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               place est CONTRE le prix, pas dix lignes plus bas avec la
               référence. Date backend réelle uniquement, jamais un
               compte-à-rebours. */}
-          {validity.fromBackend && validity.label && !validity.expired && (
+          {validity.fromBackend && validity.label && !validity.expired && !horsSignature && (
             /* PREVIEW-V3-FIX (audit C4) — le MOIS suit la langue : `label`
                (français) était injecté tel quel dans `data-en`/`data-ar`. */
             <p class="cine-in cine-in-3 mt-3 text-sm text-brass-300" data-i18n
@@ -2659,7 +2665,17 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               contact plus bas) : aucun nouveau lien, aucun nouveau numéro. */}
           <div class="cine-in cine-in-3 mt-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {heroHasRealPrice && ctaStatut ? (
+            {horsSignature ? (horsSignature.enTete && (
+              <a
+                id="prop-fold-cta-suite"
+                href={horsSignature.action.href}
+                target={horsSignature.action.externe ? '_blank' : undefined}
+                rel={horsSignature.action.externe ? 'noopener noreferrer' : undefined}
+                class="btn-pill inline-flex w-full items-center justify-center sm:w-auto"
+                style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
+                data-i18n data-fr={horsSignature.action.texte.fr} data-en={horsSignature.action.texte.en} data-ar={horsSignature.action.texte.ar}
+              >{horsSignature.action.texte.fr}</a>
+            )) : heroHasRealPrice && ctaStatut ? (
               <p id="prop-fold-cta-statut" class="fig text-lg text-brass-300" role="status"
                 data-i18n data-fr={versSigner.cta.fr} data-en={versSigner.cta.en} data-ar={versSigner.cta.ar}>{versSigner.cta.fr}</p>
             ) : heroHasRealPrice ? (
@@ -6441,7 +6457,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                     : 'Ce devis a été retiré. Contactez votre conseiller Taqinor pour toute question.'}
               </p>
               <a
-                href={waLink}
+                href={lienDevisActualise(reference)}
                 target="_blank"
                 rel="noopener noreferrer"
                 class="btn-pill mt-5 inline-flex items-center justify-center gap-2"
@@ -7576,15 +7592,24 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                 Prix communiqué par votre conseiller
               </p>
             )}
-            {validity.fromBackend && validity.label && !validity.expired && (
+            {validity.fromBackend && validity.label && !validity.expired && !horsSignature && (
               <p class="truncate text-xs text-lune-faint">
                 <span data-i18n data-fr="Valable jusqu’au" data-en="Valid until" data-ar="صالح حتى">Valable jusqu’au</span> <span data-i18n data-fr={validity.label} data-en={validity.labelEn ?? validity.label} data-ar={validity.labelAr ?? validity.label}>{validity.label}</span>
               </p>
             )}
           </div>
-          {isOfferDead(offerState) ? (
+          {horsSignature ? (
             <a
-              href={waLink}
+              href={horsSignature.action.href}
+              target={horsSignature.action.externe ? '_blank' : undefined}
+              rel={horsSignature.action.externe ? 'noopener noreferrer' : undefined}
+              class="btn-pill shrink-0 whitespace-nowrap"
+              style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
+              data-i18n data-fr={horsSignature.action.texte.fr} data-en={horsSignature.action.texte.en} data-ar={horsSignature.action.texte.ar}
+            >{horsSignature.action.texte.fr}</a>
+          ) : isOfferDead(offerState) ? (
+            <a
+              href={lienDevisActualise(reference)}
               target="_blank"
               rel="noopener noreferrer"
               class="btn-pill shrink-0 whitespace-nowrap"
