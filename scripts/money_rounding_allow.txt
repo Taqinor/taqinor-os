@@ -25,3 +25,4 @@
 # se fait fichier par fichier ensuite.
 #
 # Regenerer apres une revue : python scripts/check_money_rounding.py --regenerate
+backend/django_core/apps/ventes/domain/pose_dessinee.py::plans_de_la_pose::132137077b67 | D-ACAL-325 : PAS un montant — fraction de panneaux d'un plan (panneaux du plan / panneaux de la pose), poids de la somme PVGIS ; 6 decimales, aucun panneau reparti en entiers.
