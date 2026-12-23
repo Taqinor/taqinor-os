@@ -43,15 +43,17 @@
   color: var(--ch-navy-texte);
   box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
 }
-.chantiers-v2 .ch-journee__hero-haut { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* ACHT1341 (lot 3, écart 1) — hauteurs de ligne de la maquette (pastille 22,
+   lieu 19, check-list 19) : la carte fait 212 px avec ses deux boutons, plus 232. */
+.chantiers-v2 .ch-journee__hero-haut { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 22px; }
 .chantiers-v2 .ch-journee__pastille {
-  padding: 2px 10px; border-radius: 11px; font-size: 13px; font-weight: 700;
+  padding: 2px 9px; line-height: 18px; border-radius: 11px; font-size: 13px; font-weight: 700;
   background: color-mix(in srgb, var(--ch-or) 20%, transparent);
   color: color-mix(in srgb, var(--ch-or) 70%, var(--ch-navy-texte));
 }
 .chantiers-v2 .ch-journee__depuis {
   display: inline-flex; align-items: center; gap: 4px; margin-left: auto;
-  font-size: 13px; font-weight: 600;
+  font-size: 13px; font-weight: 600; line-height: 18px;
   color: color-mix(in srgb, var(--ch-ok) 45%, var(--ch-navy-texte));
 }
 .chantiers-v2 .ch-journee__nom {
@@ -60,10 +62,10 @@
 }
 /* ACHT1342 — cible de 48 px sans gonfler la carte (titre de 30 px à la maquette). */
 .chantiers-v2 .ch-journee__nom button { min-height: 48px; margin: -9px 0; text-align: left; }
-.chantiers-v2 .ch-journee__lieu { margin-top: 2px; font-size: 15px; color: var(--ch-navy-detail); }
+.chantiers-v2 .ch-journee__lieu { margin-top: 2px; font-size: 15px; line-height: 19px; color: var(--ch-navy-detail); }
 .chantiers-v2 .ch-journee__ck {
-  display: flex; justify-content: space-between; align-items: baseline;
-  margin: 10px 0 6px; font-size: 14px; color: var(--ch-navy-detail);
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  margin: 0 0 6px; font-size: 14px; line-height: 19px; color: var(--ch-navy-detail);
 }
 .chantiers-v2 .ch-journee__ck-val { font-size: 13px; }
 .chantiers-v2 .ch-journee__ck-val strong {
@@ -90,6 +92,12 @@
   padding: 0 4px; letter-spacing: -0.01em; line-height: 20px;
   font-family: var(--ch-police-titre); font-size: 18px; font-weight: 600; color: var(--ch-texte-1);
 }
+/* ACHT1341 (lot 3, écart 1) — rang du titre : la puce de suivi GPS à droite,
+   sans hauteur ajoutée (elle passe à la ligne seulement si son texte est long). */
+.chantiers-v2 .ch-journee__h2-rang {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px;
+}
+.chantiers-v2 .ch-journee__h2-rang .ch-journee__gps { margin-left: auto; padding-right: 4px; }
 .chantiers-v2 .ch-journee__liste {
   display: flex; flex-direction: column; border-radius: 18px;
   background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
@@ -240,6 +248,9 @@
     background: var(--ch-fond);
   }
   .chantiers-v2.ch-journee .ch-barre { margin: 0 -16px; }
+  /* ACHT1341 (lot 3, écart 1) — le pli ouvert depuis « Plus » : amené sous le
+     haut de l'écran, jamais collé au bord. */
+  .chantiers-v2 .ch-journee__jour { margin-top: 0; scroll-margin-top: 14px; }
   .chantiers-v2 .ch-journee__zone-or::after { display: none; }
 }
 .chantiers-v2 .ch-barre {
@@ -259,7 +270,8 @@
 .chantiers-v2 .ch-barre__onglet.is-actif { color: var(--ch-texte-1); font-weight: 700; }
 .chantiers-v2 .ch-barre__onglet.is-actif .ch-barre__pastille { background: var(--ch-actif); color: var(--ch-actif-picto); }
 .chantiers-v2 .ch-barre__plus { display: flex; flex-direction: column; padding: 0 16px 16px; }
-.chantiers-v2 .ch-barre__plus a {
+.chantiers-v2 .ch-barre__plus :is(a, button) {
+  width: 100%; text-align: left;
   display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 4px;
   font-size: 16px; font-weight: 600; color: var(--ch-texte-1);
 }
@@ -278,7 +290,8 @@
 }
 /* ACHT1342 — puce de suivi GPS (figé 14 : visible) à 13 px, « Pourquoi ? »
    cible de 48 px sans épaissir la ligne. */
-.chantiers-v2 .ch-journee__gps [data-testid='gps-tracking-toggle'] button { min-height: 48px; margin: -15px 0; }
+.chantiers-v2 .ch-journee__gps [data-testid='gps-tracking-toggle'] button { min-height: 48px; margin: -14px 0; }
+.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] { line-height: 20px; }
 /* ACHT1342 (écart B) — saisie des séries dans la feuille : champs de 48 px,
    texte ≥ 13 px, bouton de fichier à la taille d'une cible. */
 .chantiers-v2 .ch-journee__series :is(input:not([type='file']), select) { min-height: 48px; font-size: 16px; }

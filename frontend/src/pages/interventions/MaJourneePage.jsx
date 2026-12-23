@@ -338,11 +338,16 @@ function resumeCharge(charge) {
 
 // `demain` : undefined = inconnu (cache, clé non servie), null = rien demain ;
 // `a_charger` null = aucune préparation (jamais lu comme « rien à charger »).
-function Ensuite({ demain }) {
+// ACHT1341 (lot 3, écart 1) — `aCote` : la puce de suivi GPS, posée dans le rang
+// du titre (visible, figé 14) sans prendre de hauteur au premier écran.
+function Ensuite({ demain, aCote = null }) {
   const charge = demain?.a_charger
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
-      <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+      <div className="ch-journee__h2-rang">
+        <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+        {aCote}
+      </div>
       <div className="ch-journee__liste">
         <div className="ch-journee__ligne ch-journee__ligne--demain">
           <span className="ch-journee__tuile"><CalendarDays className="size-5" aria-hidden="true" /></span>
@@ -592,6 +597,11 @@ export default function MaJourneePage() {
   }, [])
   // fix-tel S1 — « Carte et liste du jour » : fermé par défaut.
   const [jourOuvert, setJourOuvert] = useState(false)
+  // ACHT1341 (lot 3, écart 1) — sur téléphone le pli (absent de la maquette) ne
+  // prend plus de place au premier écran : « Plus » → « Carte et liste du jour »
+  // l'ouvre SOUS le chantier et y amène l'écran. Rien n'est retiré.
+  const jourRef = useRef(null)
+  const ouvrirJour = () => setJourOuvert(true)
   // fin-tel — la visite guidée ne s'impose plus : un lien la propose.
   const [visite, setVisite] = useState(0)
   const revoirVisite = () => {
@@ -601,6 +611,9 @@ export default function MaJourneePage() {
   // fin-tel — sur téléphone l'écran est plein (ni barre du haut ni barre
   // d'onglets de l'ERP, masquées en CSS) et porte sa propre barre du bas.
   const telephone = useEstTelephone()
+  useEffect(() => {
+    if (telephone && jourOuvert) jourRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [telephone, jourOuvert])
   const finDeJournee = courant ? `/ma-journee/fin-de-journee/${courant.id}` : null
   // ACHT1342 (écart D) — la carte du pli lit `gps_lat`/`gps_lng` ; un arrêt de
   // « Ma tournée » porte le GPS du chantier en `site_lat`/`site_lng` (celui
@@ -660,23 +673,23 @@ export default function MaJourneePage() {
       <DonneesHorsLigneBanner cachedAt={cachedAt} />
 
       {courant && <ChantierEnCours stop={courant} onToit={versLeToit} onLigne={ouvrirLigne} />}
-      {!loading && <Ensuite demain={demain} />}
+      {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
+          COURS (en route / sur site) : démarre seul ; fondateur 27/10/2026 —
+          puce discrète « ● Suivi actif » (l'accord est demandé en pleine page
+          ci-dessus). Rien hors session. ACHT1342 — la puce reste visible
+          (figé 14 : aucun suivi caché), à 13 px ; lot 3 (écart 1) — dans le
+          rang du titre « Ensuite » : elle ne prend plus de hauteur. */}
+      {!loading && (
+        <Ensuite demain={demain} aCote={sessionGps && (
+          <div className="ch-journee__gps">
+            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} />
+          </div>)} />)}
       {courant && (
         <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
           <PackageX className="size-5" aria-hidden="true" /> Il me manque du matériel
         </button>
       )}
       {courant && manqueInfo && <p role="status" className="ch-journee__info">{manqueInfo}</p>}
-      {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
-          COURS (en route / sur site) : démarre seul ; fondateur 27/10/2026 —
-          puce discrète « ● Suivi actif » (l'accord est demandé en pleine page
-          ci-dessus). Rien hors session. ACHT1342 — la puce reste visible
-          (figé 14 : aucun suivi caché), à 13 px ; fid-tel-2 — sous les gestes
-          du chantier : elle ne décale plus la carte « Maintenant ». */}
-      {sessionGps && (
-        <div className="ch-journee__gps">
-          <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} />
-        </div>)}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)
           passe dans « Plus » de la barre du bas : le geste reste joignable. */}
       {courant && !telephone && (
@@ -741,7 +754,8 @@ export default function MaJourneePage() {
           le chantier en cours : rien n'est retiré, tout est rangé derrière UN
           accès (fix-tel S1 — plus de « seconde page » ni de visite guidée
           par-dessus l'écran du chantier). */}
-      <section className="ch-journee__jour" aria-labelledby="mj-jour-titre">
+      {(!telephone || jourOuvert) && (
+      <section ref={jourRef} className="ch-journee__jour" aria-labelledby="mj-jour-titre">
       <h2 id="mj-jour-titre" className="ch-journee__h2-plus">
         <button type="button" className="ch-journee__plus" aria-expanded={jourOuvert}
           aria-controls="mj-jour-contenu" onClick={() => setJourOuvert((o) => !o)}>
@@ -885,6 +899,7 @@ export default function MaJourneePage() {
       </div>
       )}
       </section>
+      )}
 
       {/* ERR103 — dériver la fiche de l'état VIVANT (rows), pas du snapshot
           capturé au tap : les changements de statut/photos faits dans la fiche
@@ -911,8 +926,10 @@ export default function MaJourneePage() {
               Continuer le chantier <ArrowRight className="size-5" aria-hidden="true" />
             </button>)}
           {telephone && (
-            <BarreJournee actions={courant
-              ? [{ to: finDeJournee, label: 'Fin de journée', icon: <MoonStar className="size-5" /> }] : []} />)}
+            <BarreJournee actions={[
+              ...(courant ? [{ to: finDeJournee, label: 'Fin de journée', icon: <MoonStar className="size-5" /> }] : []),
+              { label: 'Carte et liste du jour', icon: <MapIcon className="size-5" />, onClick: ouvrirJour },
+            ]} />)}
         </div>
       )}
     </div>

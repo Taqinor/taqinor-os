@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -440,6 +442,17 @@ describe('MaJourneePage (ADRG151)', () => {
    contrat `ma_tournee_journee` (jamais un chiffre écrit en dur), `null` se lit
    « à renseigner », et l'écran porte UN SEUL bouton or. */
 describe('MaJourneePage (ACHT1341)', () => {
+  it('lot 3, écart 1 — feuille : carte aux hauteurs de ligne de la maquette, puce GPS dans le rang du titre', () => {
+    // Géométrie pure (212 px, tout tient en 844 px) : à juger à l'écran ; jsdom
+    // ne lit que la règle de la feuille.
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chantiers/67-ma-journee.css'), 'utf8')
+    const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
+    expect(regle('.chantiers-v2 .ch-journee__lieu')).toMatch(/line-height: 19px/)
+    expect(regle('.chantiers-v2 .ch-journee__ck')).toMatch(/margin: 0 0 6px/)
+    expect(regle('.chantiers-v2 .ch-journee__ck')).toMatch(/line-height: 19px/)
+    expect(regle('.chantiers-v2 .ch-journee__h2-rang')).toMatch(/justify-content: space-between/)
+  })
+
   const arret = (exemple) => ({
     ...exemple,
     stops: exemple.stops.map((s) => ({
@@ -694,13 +707,22 @@ describe('MaJourneePage (ACHT1341)', () => {
         </Provider>)
       await screen.findByRole('region', { name: 'Maintenant' })
       expect(screen.queryByRole('button', { name: /Fin de journée/ })).not.toBeInTheDocument()
-      // L'arrêt sans gps_lat porte site_lat : la carte du jour le place.
-      await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
-      expect(await screen.findByTestId('carte-tournee')).toHaveTextContent('1 repère')
-      expect(container.querySelector('[data-testid="tournee-sans-gps"]')).toBeNull()
       await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
       expect(await screen.findByRole('link', { name: /Fin de journée/ }))
         .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[0].id}`)
+      // ACHT1341 (lot 3, écart 1) — le pli « Carte et liste du jour » (absent de
+      // la maquette) ne prend aucune place au premier écran du téléphone : il
+      // s'ouvre depuis « Plus », sous le chantier. Rien n'est retiré.
+      expect(container.querySelector('.ch-journee__jour')).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plus' })).not.toBeInTheDocument())
+      expect(container.querySelector('.ch-journee__jour')).not.toBeNull()
+      expect(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+        .toHaveAttribute('aria-expanded', 'true')
+      // L'arrêt sans gps_lat porte site_lat : la carte du jour le place.
+      expect(await screen.findByTestId('carte-tournee')).toHaveTextContent('1 repère')
+      expect(container.querySelector('[data-testid="tournee-sans-gps"]')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Photo rapide' })).toBeInTheDocument()
     } finally {
       useEstTelephone.mockReturnValue(false)
     }
