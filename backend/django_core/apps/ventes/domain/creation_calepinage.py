@@ -1166,12 +1166,12 @@ def _batterie_a_la_resynchro(verrou, brute, scenario, veut_batterie, stocke, ave
     retirée et ``reconcilier`` pose son choix automatique — seulement quand le devis veut une batterie
     (« sans » : ``reconcilier`` la retire lui-même, la phrase « sans batterie » suffit). Rend
     ``(décision, n, changée à la main)``."""
-    from apps.ventes.domain.catalogue import _is_battery
+    from apps.ventes.domain.choix_article import est_batterie_a_comparer
     from apps.ventes.domain.composition import _est_au_prix_catalogue
-    from apps.ventes.domain.lignes import _classe_ligne, _lignes_produit
+    from apps.ventes.domain.lignes import _lignes_produit
 
     lignes = _lignes_produit(verrou)
-    batteries = [li for li in lignes if _classe_ligne(li, _is_battery)]
+    batteries = [li for li in lignes if est_batterie_a_comparer(li)]
     effectif = (COMPOSITION_LES_DEUX if scenario == COMPOSITION_LES_DEUX
                 else COMPOSITION_AVEC if veut_batterie else COMPOSITION_SANS)
     hybride = _hybride_de_la_resynchro(verrou, lignes, veut_batterie, scenario, layout, phase)

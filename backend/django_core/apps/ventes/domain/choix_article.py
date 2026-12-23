@@ -75,15 +75,47 @@ def ligne_comparee(lignes, produit_id, famille=None, *, les_deux=False):
             or next((li for li in retenues if li in de_la_famille), None) or next(iter(retenues), None))
 
 
+def batterie_par_son_seul_nom(ligne):
+    """B73-D2 — la ligne n'est « batterie » que par un mot de son nom (« Support batterie au sol ») : ni rôle déclaré,
+    ni fiche ni catégorie de batterie sur son produit, ni capacité lue dans le nom (celle que le PDF compte). Le rôle
+    RANGÉ ne prouve rien ici : à défaut du reste, l'écriture de la ligne l'a déduit de ce même nom. « Batterie … »
+    nomme l'article lui-même : sans fiche, elle reste une batterie. LA règle, servie aussi à ``calepinage``."""
+    from apps.stock.selectors import type_fiche_produit
+
+    from .catalogue import _parse_kwh, classer_produit
+
+    nom = (ligne.designation or '').strip()
+    if nom.lower().startswith('batterie') or _parse_kwh(nom) or classer_produit(nom) != 'batterie':
+        return False
+    produit = ligne.produit if ligne.produit_id else None
+    return produit is None or not (
+        produit.role_devis == 'batterie' or type_fiche_produit(produit) == 'batterie'
+        or getattr(produit.categorie, 'type_equipement', None) == 'batterie')
+
+
+def est_batterie_a_comparer(ligne):
+    """La ligne porte LA batterie du choix par article : sa classe (rôle rangé, puis nom), sauf un accessoire que
+    seul son nom y range ; une ligne que ni rôle ni nom ne classent (« Pack 10 kWh ») l'est quand sa FICHE le dit."""
+    from apps.stock.selectors import type_fiche_produit
+
+    from .catalogue import _is_battery, classer_produit
+    from .classe_ligne import role_de_ligne
+    from .lignes import _classe_ligne
+
+    if _classe_ligne(ligne, _is_battery):
+        return not batterie_par_son_seul_nom(ligne)
+    return bool(ligne.produit_id and role_de_ligne(ligne, lambda: classer_produit(ligne.designation or '')) is None
+                and type_fiche_produit(ligne.produit) == 'batterie')
+
+
 def ligne_de_l_article(devis, element, produit_id, nom):
     """:func:`ligne_comparee` parmi les lignes d'``element`` du ``devis`` ; ``None`` quand il n'en porte pas."""
-    from .catalogue import _is_battery
     from .creation_calepinage import _est_onduleur, famille_lue_au_nom, forme_du_devis
-    from .lignes import _classe_ligne, _lignes_produit
+    from .lignes import _lignes_produit
 
     onduleur = element == 'onduleur'
     portees = [li for li in _lignes_produit(devis) if (_est_onduleur(li) if onduleur
-                                                       else _classe_ligne(li, _is_battery))]
+                                                       else est_batterie_a_comparer(li))]
     if not portees:
         return None
     return ligne_comparee(portees, produit_id, famille_lue_au_nom(nom) if onduleur else None,

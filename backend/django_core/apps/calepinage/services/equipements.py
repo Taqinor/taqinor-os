@@ -762,12 +762,12 @@ def classer_produit_nom(nom):
     return classer(nom)
 
 
-def kwh_du_nom(nom):
-    """La capacité (kWh) écrite dans un NOM d'article, la lecture du devis PDF (``apps.ventes.services._parse_kwh``) ;
-    ``None`` sans elle. Passée par ce module déjà importateur de ventes (même cliquet)."""
-    from apps.ventes.services import _parse_kwh
+def batterie_par_son_seul_nom(ligne):
+    """La ligne de devis que seul un mot de son nom dit « batterie » (``apps.ventes.services``, la règle que la mise
+    à jour du devis applique), passée par ce module déjà importateur de ventes (même cliquet)."""
+    from apps.ventes.services import batterie_par_son_seul_nom as seul_nom
 
-    return _parse_kwh(nom)
+    return seul_nom(ligne)
 
 
 def compatibilite_du_materiel(module, onduleur, company, batterie_id=None):

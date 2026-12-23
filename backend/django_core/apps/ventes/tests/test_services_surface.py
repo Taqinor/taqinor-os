@@ -145,6 +145,8 @@ SURFACE_PUBLIQUE = (
     "avertissement_vivier_batterie_vide",
     # ACAL1320 — les avertissements sans montant (lus par calepinage).
     "avertissements_sans_montant",
+    # Lot 74 — la règle « batterie par son seul nom », lue par apps/calepinage/services/equipements.py.
+    "batterie_par_son_seul_nom",
     "battery_du_document",
     "bcf_share_url",
     "build_devis_auto",

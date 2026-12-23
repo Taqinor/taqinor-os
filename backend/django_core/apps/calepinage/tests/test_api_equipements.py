@@ -31,6 +31,7 @@ from apps.crm.models import Client
 from apps.stock.models import FicheTechnique, Produit
 from apps.ventes.models import Devis, LigneDevis
 
+from . import test_acal_resync_annonce as annonce
 from .test_api_liste import BaseApiCalepinage, url_detail
 
 
@@ -467,3 +468,113 @@ class EcartsAvecLeDevisTest(BaseEquipements):
 
     def test_sans_droit_403(self):
         self.assertEqual(self.api_sans.get(self.url).status_code, 403)
+
+
+class ChoixLigneParLigneTest(BaseApiCalepinage):
+    """Lot 74 — les restes du choix par article : devis né de l'atelier, retouché dans son éditeur, choix, puis mise
+    à jour réelle. Ce que le devis VEND après le geste est lu sur ses lignes."""
+
+    RESEAU = 'Onduleur réseau Huawei 5kW Monophasé'
+    HYBRIDE = 'Onduleur hybride Deye 5kW Monophasé'
+    DYNESS = 'Batterie Dyness 5 kWh'
+
+    def _ne_de_l_atelier(self, onduleur, *, nombre=1, packs=None):
+        """Le brouillon généré d'une pose qui désigne ``onduleur`` × ``nombre`` (et la Dyness × ``packs``)."""
+        from apps.calepinage.services.layout import enregistrer_layout
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        from .test_acal_cible_lead import ranger_conception
+
+        seed_catalogue(self.company)
+        self.lead.taille_souhaitee_kwc = Decimal('5')
+        self.lead.save(update_fields=['taille_souhaitee_kwc'])
+        ranger_conception(lead=self.lead, nb=9)
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Lot 74')
+        enregistrer_layout(self.calepinage, annonce.copy.deepcopy(annonce.TOIT), user=self.user)
+        entree = {'onduleur_produit': self._article(onduleur).pk, 'nombre_onduleurs': nombre}
+        if packs:
+            entree['batterie'] = {'produit': self._article(self.DYNESS).pk, 'packs': packs}
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={'entree_electrique': entree})
+        self.base = url_detail(self.calepinage.pk)
+        genere = self.api.post(f'{self.base}generer-devis/', {}, format='json')
+        self.assertEqual(genere.status_code, 201, genere.data)
+        self.devis = Devis.objects.get(pk=genere.data['devis'])
+
+    def _article(self, nom, prix=None, type_fiche=None):
+        if prix is not None:
+            produit = Produit.objects.create(company=self.company, nom=nom, sku=f'L74-{nom}', prix_vente=Decimal(prix),
+                                             prix_achat=Decimal('1'), quantite_stock=5)
+            if type_fiche:
+                FicheTechnique.objects.create(company=self.company, produit=produit, type_fiche=type_fiche)
+        return Produit.objects.get(company=self.company, nom=nom)
+
+    def _ligne_de(self, nom):
+        return self.devis.lignes.get(designation=nom)
+
+    def _changer(self, ancien, produit):
+        """L'éditeur du devis : l'article d'une ligne remplacé à la main."""
+        ligne = self._ligne_de(ancien)
+        LigneDevis.objects.filter(pk=ligne.pk).update(produit=produit, designation=produit.nom,
+                                                      prix_unitaire=produit.prix_vente)
+
+    def _ajouter(self, produit, quantite=1, **champs):
+        """L'éditeur du devis : une ligne de plus, par l'écrivain des lignes (il range son rôle)."""
+        from apps.ventes.domain.lignes import creer_ligne
+
+        return creer_ligne(self.devis, produit=produit, designation=produit.nom, quantite=Decimal(quantite),
+                           prix_unitaire=produit.prix_vente, remise=Decimal('0'), **{'ordre': 90, **champs})
+
+    def _ecarts(self):
+        servi = self.api.get(f'{self.base}ecarts-devis/')
+        self.assertEqual(servi.status_code, 200, servi.data)
+        self.assertNotIn('prix_achat', str(servi.data))
+        return servi.data
+
+    def _choisir(self, garde):
+        choix = self.api.post(f'{self.base}arbitrer-devis/', {'garde': garde, 'jeton': self._ecarts()['jeton']},
+                              format='json')
+        self.assertEqual(choix.status_code, 200, choix.data)
+        return choix.data
+
+    def _mettre_a_jour(self):
+        reponse = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def _vendu(self, *mots):
+        """``[(désignation, quantité, prix)]`` des lignes dont le nom porte un des ``mots``, dans l'ordre du devis."""
+        return [(li.designation, int(li.quantite), int(li.prix_unitaire))
+                for li in self.devis.lignes.order_by('ordre', 'pk') if any(mot in li.designation for mot in mots)]
+
+    # ── (c) un accessoire n'est pas une batterie parce que son nom en porte le mot ──
+    def _support_devant_la_batterie_changee(self):
+        self._ne_de_l_atelier(self.HYBRIDE, packs=1)
+        self._changer(self.DYNESS, self._article('Batterie Lithium 7 kWh', 21000, 'batterie'))
+        support = self._ajouter(self._article('Support batterie au sol', 350), ordre=0)
+        self.assertEqual(support.role_devis, 'batterie')  # le rôle rangé vient du NOM : il ne prouve rien
+
+    def test_le_support_batterie_n_est_pas_la_batterie_comparee(self):
+        from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+        self._support_devant_la_batterie_changee()
+        ecart, = self._ecarts()['ecarts']
+        self.assertEqual((ecart['element'], ecart['devis']['designation']), ('batterie', 'Batterie Lithium 7 kWh'))
+        article, = calepinage_du_devis(Devis.objects.get(pk=self.devis.pk))['articles']
+        self.assertEqual(article['devis']['designation'], 'Batterie Lithium 7 kWh')
+
+    def test_garder_la_batterie_du_calepinage_ne_remplace_pas_le_support(self):
+        self._support_devant_la_batterie_changee()
+        self._choisir('calepinage')
+        self._mettre_a_jour()
+        self.assertEqual(self._vendu('atterie'), [('Support batterie au sol', 1, 350), (self.DYNESS, 1, 17000)])
+        self.assertEqual(self._ecarts()['ecarts'], [])
+
+    def test_un_pack_reconnu_par_sa_fiche_est_remplace_jamais_double(self):
+        """Ni rôle ni mot du nom : seule la fiche dit la batterie. Le choix la remplace, il n'en ajoute pas une."""
+        self._ne_de_l_atelier(self.HYBRIDE, packs=1)
+        self._ligne_de(self.DYNESS).delete()
+        pack = self._ajouter(self._article('Pack 10 kWh', 30000, 'batterie'))
+        self.assertIsNone(pack.role_devis)
+        self._choisir('calepinage')
+        self._mettre_a_jour()
+        self.assertEqual(self._vendu('atterie', 'Pack'), [(self.DYNESS, 1, 17000)])

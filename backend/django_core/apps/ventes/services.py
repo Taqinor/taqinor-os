@@ -540,6 +540,14 @@ def ligne_comparee_au_calepinage(devis, element, produit_id, nom):
     return getattr(ligne_de_l_article(devis, element, produit_id, nom), 'pk', None)
 
 
+def batterie_par_son_seul_nom(ligne):
+    """Lot 74 — la ligne n'est « batterie » que par un mot de son nom, ni rôle déclaré ni fiche (« Support batterie ») :
+    une seule règle pour les deux côtés du choix par article (``domain/choix_article.py``). Lecture seule."""
+    from apps.ventes.domain.choix_article import batterie_par_son_seul_nom as seul_nom
+
+    return seul_nom(ligne)
+
+
 def refus_choix_article(articles):
     """P98-03 — l'annonce, à l'aperçu, du refus que la mise à jour opposerait ; ``None`` sans écart."""
     from apps.ventes.domain.choix_article import CODE_CHOIX_ARTICLE, phrase_des_articles
