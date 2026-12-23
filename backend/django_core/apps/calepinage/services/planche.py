@@ -52,7 +52,7 @@ from core.calepinage.pans_poses import POSES, pans_poses
 
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
-from .planche_mentions import _date_du_pied, _nom_d_obstacle, _texte_d_orientation, _versants_est_ouest
+from .planche_mentions import _date_du_pied, _nom_d_obstacle, _par_chaine, _texte_d_orientation, _versants_est_ouest
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -1885,9 +1885,9 @@ def _lignes_de_chaines(resultat):
     lignes = []
     if chainage.get('chaines') is not None:
         lignes.append('Chaînes : %s' % chainage['chaines'])
-    if chainage.get('modules_par_chaine') is not None:
+    if (par_chaine := _par_chaine(electrique)) is not None:
         lignes.append('Modules par chaîne : %s'
-                      % chainage['modules_par_chaine'])
+                      % par_chaine)
     if chainage.get('reste'):
         lignes.append('Modules hors chaîne : %s' % chainage['reste'])
     for onduleur in electrique.get('onduleurs') or []:

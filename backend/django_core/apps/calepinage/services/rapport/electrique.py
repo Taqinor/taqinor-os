@@ -37,6 +37,7 @@ from __future__ import annotations
 import re
 from html import escape
 
+from ..planche_mentions import _chainage_lu
 from . import nombre_tel_que_servi
 
 __all__ = [
@@ -201,7 +202,7 @@ def html_de_section(contexte):
     langue = contexte.get('langue') or 'fr'
     electrique = resultat.get('electrique') or {}
 
-    blocs = [_table_chainage(electrique.get('chainage'), langue)]
+    blocs = [_table_chainage(_chainage_lu(electrique), langue)]
     onduleurs = [o for o in electrique.get('onduleurs') or ()
                  if isinstance(o, dict)]
     if onduleurs:

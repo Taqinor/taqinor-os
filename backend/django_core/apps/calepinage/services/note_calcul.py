@@ -462,6 +462,7 @@ def _construire_note_calcul(resultat, *, site=None, identite=None, styles=None,
     electrique = _lire(resultat, 'electrique') or {}
 
     from .documents.gabarit_document import mentions_d_etat
+    from .planche_mentions import _chainage_lu
     from .rapport.production import mention_borne_haute, texte_non_publie
 
     note = {
@@ -487,7 +488,7 @@ def _construire_note_calcul(resultat, *, site=None, identite=None, styles=None,
             'pans': list(pose.get('pans') or []),
         },
         'electrique': {
-            'chainage': electrique.get('chainage') or {},
+            'chainage': _chainage_lu(electrique),
             'onduleurs': list(electrique.get('onduleurs') or []),
             'verdicts': list(electrique.get('verdicts') or []),
         },

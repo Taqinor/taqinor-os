@@ -152,7 +152,9 @@ def _table_chaines(resultat):
     """Le chaînage PUBLIÉ par le moteur — aucune chaîne n'est recomposée ici."""
     entetes = ['Grandeur', 'Valeur']
     electrique = (resultat or {}).get('electrique') or {}
-    chainage = electrique.get('chainage') or {}
+    from .planche_mentions import _chainage_lu
+
+    chainage = _chainage_lu(electrique)
     lignes = [
         ['Modules chaînés', chainage.get('modules')],
         ['Modules par chaîne', chainage.get('modules_par_chaine')],
