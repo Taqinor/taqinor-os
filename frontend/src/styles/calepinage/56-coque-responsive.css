@@ -1026,6 +1026,8 @@
   .cal-coque[data-etape='resultats'] .cal-coque-plein-pied { max-height: none; overflow: visible; }
 }
 @media (max-width: 639px) {
+  /* P101-13 — les douze mini-barres, posées en absolu, passaient sur « 11 531 kWh » : dans le flux, sous les chiffres. */
+  .cal-res-heros .cal-res-minibarres { position: static; align-self: flex-end; }
   .cal-res-defile { display: block; overflow-x: auto; overscroll-behavior-x: contain; }
   .cal-res-defile > .cal-res-graphe, .cal-res-defile > .cal-res-mois-noms { min-width: calc(36px + 12 * 44px); }
 }
