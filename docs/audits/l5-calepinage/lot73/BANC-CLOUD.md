@@ -71,9 +71,13 @@ Rouges restants, par cause présumée (hypothèses tant que la lane n'a pas rend
 | `apps.ventes` | 12 099 | 4 | `test_empreintes_html_identiques` (environnement) + 3 nouveaux, lane en cours. |
 | `apps.crm` | 5 979 | 0 | |
 | `apps.stock` | 3 514 | 0 | Sur base fraîche. |
-| `core` | 3 591 | 1 | `test_endpoint_permission_inventory.test_inventory_artifact_is_in_sync`, lane en cours. |
+| `core` | 3 591 | 0 réel | 1 rouge d'environnement, expliqué ci-dessous. |
 
 Erreur du banc, corrigée : un premier passage enchaînait les labels sur la même base de test et donnait 107 erreurs dans `apps.stock` et 127 dans `core` (clés étrangères sur les types de contenu). Rejoués sur base fraîche, ce sont les chiffres ci-dessus.
+
+`core.tests.test_endpoint_permission_inventory.test_inventory_artifact_is_in_sync` — **environnement, rien à régénérer**. Le fichier comparé, `backend/docs/rbac-endpoint-inventory.md`, n'est pas suivi par git (retiré par `19228dcaf7`) : le test l'écrit s'il manque, sinon le compare. Un reste d'un passage précédent du banc le faisait rougir ; reste retiré, le test est vert (5 tests, OK, rejoué par le banc). Deux fragilités du produit relevées, non corrigées :
+- le rendu dépend des requêtes déjà jouées dans le même processus : DRF ajoute `head` au dictionnaire `actions` à la première requête servie, et `core/rbac_inventory.py:250` lit ce dictionnaire (1 584 « head » dans le reste, 0 dans une génération isolée). Correction possible, non testée : exclure `head` à cette ligne ;
+- sur un checkout neuf, ce contrôle de dérive ne contrôle rien : sans fichier suivi, le test crée l'artefact puis le compare à lui-même. À décider : suivre l'artefact ou retirer le contrôle.
 
 Trois rouges `apps.ventes` nouveaux, **prouvés rouges sur `e7222f7256` pure** (lane `lot69/cloud-ventes-nouveaux` en cours) :
 - `test_build_from_layout.TestBuildFromLayout.test_d3_pose_muette_et_lead_sans_souhait_deux_options_si_elles_se_composent` (erreur) ;
