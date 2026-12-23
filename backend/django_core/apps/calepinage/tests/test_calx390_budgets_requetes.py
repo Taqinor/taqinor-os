@@ -1095,9 +1095,11 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         import copy
 
         from apps.calepinage.services import devis_apercu, lecture_liste
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
         from apps.calepinage.services.electrique import (CLE_SIMULATION, empreinte_simulation_du_jour,
                                                          enregistrer_fournisseur_temperatures)
         from apps.stock.models import Produit
+        from apps.ventes.services import layout_hash
 
         from .acal_livrables_helpers import LAYOUT_SIMULABLE
         from .test_acal_empreinte_simulation import _tmy_rejoue
@@ -1106,6 +1108,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         lignes, choisis = {}, {}
         for cas in ('a_jour', 'pose_changee', 'onduleur_archive', 'designe_a_la_main'):
             produits = self._produits_reels(self.company, 'a16' + cas)
+            # Classé « onduleur réseau » : il est au vivier que la composition lit (61855f7c1e).
+            Produit.objects.filter(pk=produits['onduleur']).update(nom='Onduleur réseau témoin a16 %s' % cas)
             pk, = self._semer_libres(produits, 1, 'a16' + cas, garder_onduleur=cas == 'designe_a_la_main')
             lignes[cas], choisis[pk] = pk, produits['onduleur']
 
@@ -1120,7 +1124,11 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                 self._ranger_l_onduleur(pk, None if cas == 'designe_a_la_main' else choisis[pk], a_jour=True)
         pose = copy.deepcopy(LAYOUT_SIMULABLE)
         pose['zones'][0]['geometry']['count'] = 60
-        Calepinage.objects.filter(pk=lignes['pose_changee']).update(roof_layout=pose)
+        # Comme l'écrivain réel : la simulation a nommé sa pose, le nouveau document change ``layout_hash``.
+        resultat = copy.deepcopy(Calepinage.objects.get(pk=lignes['pose_changee']).resultat)
+        resultat[CLE_EMPREINTE_POSE] = layout_hash(LAYOUT_SIMULABLE)
+        Calepinage.objects.filter(pk=lignes['pose_changee']).update(
+            roof_layout=pose, layout_hash=layout_hash(pose), resultat=resultat)
         with composition as compose:
             _lire_liste(self)
         self.assertEqual(compose.call_count, 0, compose.call_args_list)  # catalogue inchangé : l'onduleur rangé sert
