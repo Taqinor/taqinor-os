@@ -175,4 +175,21 @@ describe('P97 — relecture d’écran de la page client', () => {
     expect(await rendre('exemple', { ...image, roof_layout: { ...layout, exclusionZones: [] } })).toContain('data-hero-plan');
     expect(await rendre('exemple', { ...image, roof_layout: { ...layout, exclusionZones: [zone] } })).not.toContain('data-hero-plan');
   });
+
+  it('P97-05 : sans économie annuelle servie, ni titre « Vos économies » ni cumul année par année', async () => {
+    const serie = Array.from({ length: 25 }, (_, i) => -40000 + 6000 * i);
+    const quote = { ...contrat.exemple.quote, cashflow_sans: serie, cashflow_avec: serie };
+    const chiffre = await rendre('exemple', { quote });
+    expect(chiffre).toContain('data-cumul-annuel');
+    expect(chiffre).toContain('Vos économies</h2>');
+    const muet = await rendre('exemple', {
+      quote: {
+        ...quote, eco_s_ann: null, eco_a_ann: null, eco_a_cumul: null, roi_s: null, roi_a: null,
+        economies_annuelles: null, payback: null,
+      },
+      economies_cumul_25_ans: null, gain_net_25_ans: null, pct_cut: null, annual_before: null, annual_after: null,
+    });
+    expect(muet).not.toContain('data-cumul-annuel');
+    expect(muet).not.toContain('Vos économies</h2>');
+  });
 });

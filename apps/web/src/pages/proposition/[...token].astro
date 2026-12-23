@@ -2313,9 +2313,15 @@ const equipmentResume = (() => {
 const delaiPose = steps.find((st) => st.id === 'installation') ?? null;
 const showEconomiesChapitre =
   !isAgricole && !!headline && !!(headline.gainNet !== null || headline.cumulative || headline.annual || paybackHero || prodKwh || synthese || showCouvertureDonut);
+// P97-05 — le chapitre ne s'appelle « Vos économies » que s'il en CHIFFRE une. Sans facture lue, il ne reste que
+// la production : le titre le dit, et le cumul année par année (qui supposerait une économie jamais annoncée) est omis.
+const economiesChiffrees = !!headline
+  && !!(headline.gainNet !== null || headline.cumulative || headline.annual || paybackHero || synthese);
 const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   ...(showInstallationChapitre ? [{ href: '#installation', fr: 'Matériel', en: 'Equipment', ar: 'المعدات' }] : []),
-  ...(showEconomiesChapitre ? [{ href: '#economies', fr: 'Économies', en: 'Savings', ar: 'التوفير' }] : []),
+  ...(showEconomiesChapitre ? [economiesChiffrees
+    ? { href: '#economies', fr: 'Économies', en: 'Savings', ar: 'التوفير' }
+    : { href: '#economies', fr: 'Production', en: 'Production', ar: 'الإنتاج' }] : []),
   { href: '#options', fr: 'Options', en: 'Options', ar: 'الخيارات' },
   { href: '#confiance', fr: 'Taqinor', en: 'Taqinor', ar: 'تاقينور' },
   { href: '#signer', ...versSigner.nav },
@@ -3448,8 +3454,13 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       {!isAgricole && headline && (headline.gainNet !== null || headline.cumulative || headline.annual || paybackHero || prodKwh || synthese || showCouvertureDonut) && (
         <section id="financing-headline" class="mx-auto max-w-4xl px-5 pt-12 sm:px-8 sm:pt-16" data-track-section="economies">
           <span id="economies" aria-hidden="true"></span>
-          <h2 class="tech-label rule-brass mb-5 text-brass-300" data-i18n
-            data-fr="Vos économies" data-en="Your savings" data-ar="توفيراتكم">Vos économies</h2>
+          {economiesChiffrees ? (
+            <h2 class="tech-label rule-brass mb-5 text-brass-300" data-i18n
+              data-fr="Vos économies" data-en="Your savings" data-ar="توفيراتكم">Vos économies</h2>
+          ) : (
+            <h2 class="tech-label rule-brass mb-5 text-brass-300" data-i18n
+              data-fr="Une journée de production" data-en="A day of production" data-ar="يوم من الإنتاج">Une journée de production</h2>
+          )}
           {/* Accroche « coût de ne rien faire » : le cumul phare. */}
           {headline.gainNet !== null || headline.cumulative ? (
             <div class="cine-card cine-in rounded-2xl p-6 shadow-premium sm:p-8" style="border-color: rgb(232 181 74 / 0.35)" {...(headline.gainNet !== null ? { 'data-detail-gain-net-card': '' } : { 'data-detail-cumul-card': '' })}>
@@ -3623,9 +3634,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             || (curveMode === 'residentiel' && (clientOccupancyChoice || occScenarios || joursTypes))) && (
             <details class="prop-fold mt-4">
               <summary class="prop-fold-summary cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden" data-i18n
-                data-fr="Comment ces économies sont-elles calculées ?"
-                data-en="How are these savings calculated?"
-                data-ar="كيف تُحتسب هذه التوفيرات؟">Comment ces économies sont-elles calculées ?</summary>
+                data-fr={economiesChiffrees ? 'Comment ces économies sont-elles calculées ?' : 'Voir votre production en détail'}
+                data-en={economiesChiffrees ? 'How are these savings calculated?' : 'See your production in detail'}
+                data-ar={economiesChiffrees ? 'كيف تُحتسب هذه التوفيرات؟' : 'عرض تفاصيل إنتاجكم'}>{economiesChiffrees ? 'Comment ces économies sont-elles calculées ?' : 'Voir votre production en détail'}</summary>
       {/* ── PV80 · CHAPITRE 4 — VOTRE PRODUCTION (UN SEUL GRAPHIQUE) ────────
            Trois blocs graphiques se disputaient la même histoire : les barres
            mensuelles (« Production estimée »), la courbe journalière (« Votre
@@ -4427,7 +4438,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
 
                  La note d'hypothèse est AU-DESSUS du tableau, jamais en bas de
                  page : « à tarif constant » doit se lire AVANT les chiffres. */}
-          {cumul25.length > 0 && (
+          {economiesChiffrees && cumul25.length > 0 && (
             <div class="mt-6" data-cumul-annuel>
               <p class="tech-label text-lune-faint" data-i18n
                 data-fr="Année par année" data-en="Year by year" data-ar="سنة بسنة">Année par année</p>
