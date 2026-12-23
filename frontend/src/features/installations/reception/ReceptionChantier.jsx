@@ -324,7 +324,7 @@ export default function ReceptionChantier() {
         </section>
         <hr className="ch-reception__separateur" />
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
-          <h2 id="reception-signature-titre" className="ch-reception__titre">Signature de la réception</h2>
+          <h2 id="reception-signature-titre" className="ch-reception__cache">Signature de la réception</h2>
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
           {tropTot ? (
             <p className="ch-reception__refus" role="status">
@@ -350,9 +350,19 @@ export default function ReceptionChantier() {
               <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>Faire signer la réception</button>
             </>
           )}
-          {explication ? <p className="ch-reception__note">{explication}</p> : null}
+          {/* ACHT1405 écart 2 — UN paragraphe sous le bouton doré, comme la maquette :
+              ce qui se passe à la signature, puis le reste à régler SERVI (rien sinon). */}
+          {explication || reste !== null ? (
+            <p className="ch-reception__note ch-reception__apres">
+              {explication}{explication && reste !== null ? ' ' : null}
+              {reste !== null ? (
+                <span data-solde="">Reste à régler sur la vente : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
+                  {argent?.prochaine_echeance?.a_facturer === true && argent.prochaine_echeance.libelle ? ` · à facturer : ${argent.prochaine_echeance.libelle}` : ''}.</span>
+              ) : null}
+            </p>
+          ) : null}
           {lisible && !annule ? (
-            <p className="ch-reception__note">
+            <p className="ch-reception__note ch-reception__liens">
               {acte.sans_montant ? <strong data-sans-montant="">Version sans montant · </strong> : null}
               <button type="button" className="ch-reception__lien" disabled={occupe} onClick={apercuActe}>Aperçu du procès-verbal (PDF)</button>
               {acte.peut_envoyer ? <> · <button type="button" className="ch-reception__lien" disabled={occupe} onClick={envoyer}>{libelleAction('whatsapp', acte)}</button></> : null}
@@ -360,10 +370,6 @@ export default function ReceptionChantier() {
           ) : null}
           {suite ? <p className="ch-reception__note" role="status">{suite}</p> : null}
           {refusDe('acte')}
-          {reste !== null && (
-            <p className="ch-reception__note" data-solde="">Reste à régler sur la vente : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
-              {argent?.prochaine_echeance?.a_facturer === true && argent.prochaine_echeance.libelle ? ` · à facturer : ${argent.prochaine_echeance.libelle}` : ''}.</p>
-          )}
           {/* ACHT1405 (T1-10) — plus de « Tout le détail du chantier » : le retour du bandeau mène à la fiche. */}
         </section>
       </aside>

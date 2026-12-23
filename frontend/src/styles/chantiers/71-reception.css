@@ -22,7 +22,7 @@
 .chantiers-v2 .ch-reception__gauche { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 /* Colonne droite : UNE carte (pièces remises, filet, signature), comme la maquette. */
 .chantiers-v2 .ch-reception__droite {
-  min-width: 0; box-sizing: border-box; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px;
+  min-width: 0; box-sizing: border-box; padding: 16px 20px; display: flex; flex-direction: column; gap: 0;
   border-radius: var(--ch-rayon-carte); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
 }
 .chantiers-v2 .ch-reception__docs { display: flex; flex-direction: column; gap: 8px; }
@@ -42,7 +42,7 @@
 .chantiers-v2 .ch-reception__pieces small { display: block; font-size: 12px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-reception__piece .ch-reception__mot { flex: none; font-size: 13px; font-weight: 600; color: var(--ch-ok); }
 .chantiers-v2 .ch-reception__piece[data-present='non'] .ch-reception__mot { color: var(--ch-refus); }
-.chantiers-v2 .ch-reception__separateur { margin: 4px 0; border: 0; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .ch-reception__separateur { width: 100%; margin: 14px 0; border: 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-reception__cache {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
@@ -180,6 +180,12 @@
   min-height: var(--ch-cible); display: flex; align-items: center; justify-content: center;
   color: var(--ch-texte-1); font-weight: 600; font-size: 13px; text-decoration: underline;
 }
+/* écart 2 — sous le bouton doré : un paragraphe, puis les liens du procès-verbal sur UNE ligne. */
+.chantiers-v2 .ch-reception__signature .ch-reception__apres { margin-top: -2px; }
+.chantiers-v2 .ch-reception__liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; margin-top: -8px; }
+.chantiers-v2 .ch-reception__liens .ch-reception__lien {
+  display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit;
+}
 /* fin-ecrans — fenêtres ouvertes depuis la réception (émettre, lever, signer) :
    le `.safe-top` global écrase leur marge haute (titre collé au bord) ; la
    marge de la maquette revient, l'encoche reste respectée. */
@@ -215,9 +221,15 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__reserves { flex: 1 1 0; min-height: 336px; }
   .chantiers-v2 .ch-reception__reserves > * { flex: none; }
   .chantiers-v2 .ch-reception__reserves > .ch-reception__liste { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-  .chantiers-v2 .ch-reception__droite { min-height: 0; overflow-y: auto; }
+  /* écart 2 — la colonne de droite ne défile plus : la signature (zone, bouton
+     doré, paragraphe) garde toujours sa place en bas, jamais coupée ; seule la
+     liste des pièces remises défile si elle déborde. */
+  .chantiers-v2 .ch-reception__droite { min-height: 0; overflow: hidden; }
+  .chantiers-v2 .ch-reception__docs { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .chantiers-v2 .ch-reception__separateur,
+  .chantiers-v2 .ch-reception__signature { flex: none; }
   .chantiers-v2 .ch-reception__pieces li { min-height: 44px; padding: 4px 0; }
-  .chantiers-v2 .ch-reception__droite { gap: 10px; }
+  .chantiers-v2 .ch-reception__droite { gap: 0; }
 }
 @media (max-width: 960px) {
   .chantiers-v2.ch-reception { grid-template-columns: minmax(0, 1fr); }

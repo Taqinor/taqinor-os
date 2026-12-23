@@ -344,4 +344,19 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(regle(tablette, '.chantiers-v2 .ch-reception__reserves > .ch-reception__liste')).toMatch(/overflow-y: auto/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__reserves')).toMatch(/flex: 1 1 0/)
   })
+
+  // ACHT1405 écart 2 — la colonne de droite ne défile plus : la signature et son paragraphe sont
+  // hors de la zone qui défile (les pièces remises), donc jamais coupés. À juger à l'écran.
+  it('ACHT1405 écart 2 · colonne de droite sans défilement : la note et le bouton doré sont hors de la liste des pièces', async () => {
+    preparer()
+    monter()
+    const note = await screen.findByText(/le procès-verbal de réception est préparé, puis le client le signe ici/)
+    expect(note.closest('.ch-reception__docs')).toBeNull()
+    expect(note.closest('.ch-reception__signature')).not.toBeNull()
+    // Un seul paragraphe : ce qui se passe à la signature, puis le reste à régler servi.
+    expect(note.querySelector('[data-solde]').textContent).toMatch(/Reste à régler sur la vente : 43\s?400 DH/)
+    expect(screen.getByRole('button', { name: 'Faire signer la réception' }).closest('.ch-reception__docs')).toBeNull()
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__droite')).toMatch(/overflow: hidden/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/overflow-y: auto/)
+  })
 })
