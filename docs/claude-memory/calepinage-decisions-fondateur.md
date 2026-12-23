@@ -204,3 +204,10 @@ Aucune n'a été dite par le fondateur ; détail et options : `docs/audits/decis
 - Lot 69 = PR #1715 fusionnée et déployée. Lot 70 = PR #1716 fusionnée le 21/12 à 13 h 36 UTC ; déploiement lancé dans la foulée par la session du calepinage (exception du 06/12).
 - Plan : 48 tâches `[ ]` et 68 `[BLOCKED` restantes sur 1 624. Lot 71 en préparation (branches `lot69/*` relues, en attente d'assemblage).
 - Méthode : (a) à chaque retour d'agent, le PREMIER geste est de lancer son remplaçant (8 agents en permanence, 2 à 4 relecteurs sur la pile) ; (b) une passe de coches rouvre chaque preuve et refuse au moindre doute : 8 candidates sur 8 refusées le 21/12, dont 2 vrais défauts trouvés au rejeu ; (c) un fichier enregistré hors UTF-8 par une lane casse le build et trois gardes : vérifier l'encodage avant chaque commit.
+
+## 23/12/2026 : décisions prises par l'orchestrateur, à confirmer
+
+Demande du 23/12 : plus de questions pendant la campagne ; l'orchestrateur tranche avec l'option recommandée (`docs/audits/decisions.yml`).
+- Prises, à confirmer : D-ACAL-326 à 335 et D-ACAL-339 à 341.
+- OUVERTES (rien de tranché) : D-ACAL-336, 337, 338.
+- D-ACAL-324 et 325 sont cités dans le code mais absents du registre.
