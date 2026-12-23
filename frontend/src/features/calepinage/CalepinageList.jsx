@@ -381,7 +381,9 @@ export default function CalepinageList() {
   // Lot 69 — la pagination part de la page AFFICHÉE, jamais de la page demandée ; elle attend pendant une
   // lecture, et se ferme quand les lignes affichées répondent à un autre filtre que celui posé.
   const pageAffichee = lecture?.demande?.page || 1
-  const memeFiltre = JSON.stringify({ ...lecture?.demande, page: 0 }) === JSON.stringify({ ...params, page: 0 })
+  // Comparaison à ordre de clés FIXE et sans la page : deux objets aux mêmes clés rangées autrement sont le même filtre.
+  const cleFiltre = (o) => JSON.stringify(Object.entries(o || {}).filter(([k]) => k !== 'page').sort(([a], [b]) => a.localeCompare(b)))
+  const memeFiltre = cleFiltre(lecture?.demande) === cleFiltre(params)
   const paginationFermee = loading || !memeFiltre
   // Redemander la page qui vient d'échouer ne change pas `params` : on relit.
   const allerPage = (cible) => (cible === page ? refetch() : setPage(cible))
