@@ -1095,6 +1095,15 @@ def devis_est_signe(devis):
     return getattr(devis, 'signature', None) is not None
 
 
+def devis_fige_par_statut(devis):
+    """P95-09 — le mot du statut (« accepté », « refusé », « expiré ») d'un
+    devis ACTIF que ``domain/modifiabilite`` gèle par son statut, ``''`` sinon.
+    Un tel devis ne se resynchronise pas : il se révise. Lecture pure."""
+    from .domain.modifiabilite import _libelle_statut, gel_par_statut
+
+    return _libelle_statut(devis).lower() if gel_par_statut(devis) else ''
+
+
 #: ACAL2055 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
 NIVEAU_POSE_REELLE_DECLARE_LE = (2026, 11, 21)
 

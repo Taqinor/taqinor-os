@@ -1925,3 +1925,33 @@ class ApercuResyncSansBaseTest(SimpleTestCase):
         from apps.ventes.domain.lignes import avertissement_forfait_verrouille
         chiffre = dict(complet, avertissements=[avertissement_forfait_verrouille('Pose', 14, '4 200,00')])
         self.assertNotIn('MAD', ' '.join(_caviarder(chiffre)['avertissements']))
+
+
+class ResynchroniserUnDevisFigeTest(SimpleTestCase):
+    """P95-09 — un devis accepté ne se resynchronise pas : la liste le dit et renvoie à « Réviser », sans bouton."""
+
+    def _lignes(self, **etat):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import pret_a_envoyer as liste
+        devis = SimpleNamespace(pk=41, **etat)
+        lu = {'regles_a_jour': True, 'servie': False, 'signe': False, 'cree_apres_le_niveau': False,
+              'motif': 'puissances différentes'}
+        ventes = 'apps.ventes.selectors_calepinage.'
+        calepinage = SimpleNamespace(devis=devis, company=object(), lead_id=3)
+        with mock.patch('apps.calepinage.serializers.peremption_du_calepinage', return_value={'layout_stale': True}), \
+                mock.patch(ventes + 'refus_kwh_declare_du_devis', return_value=None), \
+                mock.patch.object(liste, '_pompage', return_value=False), \
+                mock.patch(ventes + 'production_annoncee_du_devis', return_value=lu):
+            return liste._devis_lie(calepinage)[0], liste.controle_un_seul_chiffre(calepinage)
+
+    def test_devis_accepte_informe_et_renvoie_a_reviser(self):
+        for ligne in self._lignes(statut='accepte', is_active=True, get_statut_display=lambda: 'Accepté'):
+            self.assertEqual(ligne['etat'], 'info', ligne)
+            self.assertIn('Devis accepté : ', ligne['valeur_texte'])
+            self.assertIn('révisez-le (nouvelle version)', ligne['valeur_texte'])
+            self.assertEqual(ligne['geste'], 'Réviser le devis (nouvelle version)')
+
+    def test_brouillon_garde_resynchroniser(self):
+        for ligne in self._lignes(statut='brouillon', is_active=True):
+            self.assertEqual((ligne['etat'], ligne['geste']), ('a_regler', 'Resynchroniser le devis'))
