@@ -24,11 +24,21 @@ export const STYLE_STATUT = {
 
 const FR = (valeur, decimales) => formatNumber(Number(valeur), { decimals: decimales })
 
-/** « 6,96 kWc · 12 panneaux · 11 480 kWh/an » — CHAQUE morceau seulement quand
-    le serveur le sert (`kwc`, `layout_nb_panneaux`, `production_kwh_an` ; `production_nature` dit si la simulation est périmée), jamais
-    un chiffre fabriqué. Rend `[{ texte, fort }]` ; le kWc (`fort`) porte aussi `nombre` et `unite`,
+/** « JJ/MM » à l'heure du Maroc, l'année en plus quand ce n'est pas celle du jour ; '' pour un instant illisible. */
+function jourMoisMaroc(instant, maintenant) {
+  const d = new Date(instant || NaN)
+  if (Number.isNaN(d.getTime())) return ''
+  const [an, mois, jour] = todayLocalIso(d, fuseauMaroc(d)).split('-')
+  const cetteAnnee = todayLocalIso(maintenant, fuseauMaroc(maintenant)).startsWith(an)
+  return `${jour}/${mois}${cetteAnnee ? '' : `/${an}`}`
+}
+
+/** « 6,96 kWc · 12 panneaux · 11 480 kWh/an, simulation du 02/10 » — CHAQUE morceau seulement quand
+    le serveur le sert (`kwc`, `layout_nb_panneaux`, `production_kwh_an`), jamais un chiffre fabriqué.
+    La liste ne juge pas toute la simulation : son kWh/an n'est JAMAIS écrit nu, il porte la date de son
+    calcul (`production_calculee_le`), à défaut « simulation non vérifiée ». Rend `[{ texte, fort }]` ; le kWc (`fort`) porte aussi `nombre` et `unite`,
     dessinés en grand chiffre et petite unité (langage v2). */
-export function morceauxMesures(ligne) {
+export function morceauxMesures(ligne, maintenant = new Date()) {
   const morceaux = []
   const kwc = ligne?.kwc
   if (typeof kwc === 'number' && kwc > 0) {
@@ -37,10 +47,12 @@ export function morceauxMesures(ligne) {
   const nb = ligne?.layout_nb_panneaux
   if (typeof nb === 'number' && nb > 0) morceaux.push({ texte: `${nb} panneau${nb > 1 ? 'x' : ''}`, fort: false })
   const prod = ligne?.production_kwh_an
-  if (typeof prod === 'number' && prod > 0) morceaux.push({ texte: `${FR(prod, 0)} kWh/an`, fort: false })
-  // Une simulation existe mais ne décrit plus la pose ou le matériel : le serveur n'en sert pas le
-  // chiffre (`production_kwh_an` nul) et le dit — la carte aussi, jamais un ancien chiffre muet.
-  else if (ligne?.production_nature === 'simulation_perimee') {
+  if (typeof prod === 'number' && prod > 0) {
+    const jour = jourMoisMaroc(ligne?.production_calculee_le, maintenant)
+    morceaux.push({ texte: `${FR(prod, 0)} kWh/an, simulation ${jour ? `du ${jour}` : 'non vérifiée'}`, fort: false })
+  // Une simulation existe mais ne décrit plus le dossier : le serveur n'en sert pas le chiffre
+  // (`production_kwh_an` nul) et le dit — la carte aussi, jamais un ancien chiffre muet.
+  } else if (ligne?.production_nature === 'simulation_perimee') {
     morceaux.push({ texte: 'simulation à refaire', fort: false })
   }
   return morceaux
