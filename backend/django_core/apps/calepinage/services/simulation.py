@@ -53,7 +53,7 @@ from .chaine_pertes import (
     appliquer_chaine,
     bloc_serie_horaire, completude_de_la_chaine, decision_meteo,
 )
-from . import consommation as _conso
+from . import batterie_du_devis as _bat, consommation as _conso
 from .etapes.autoconsommation import (CLE_TAUX_CONCEPTION, bloc_autoconsommation, taux_de_la_conception,
                                       motif_conso_de_la_conception_changee as conso_changee)
 from .etapes.batterie import bloc_batterie
@@ -363,7 +363,7 @@ def _site_du_calepinage(calepinage, document, imagerie):
     }
 
 
-def _declaration_batterie(calepinage, donnees, materiel, company):
+def _declaration_batterie(calepinage, donnees, materiel, company, document=None):
     """La batterie DÉCLARÉE et les specs de son pack, ou ``{}``.
 
     ACAL166 — la déclaration vit sur l'ENTRÉE électrique enregistrée
@@ -373,8 +373,8 @@ def _declaration_batterie(calepinage, donnees, materiel, company):
     la ligne batterie du devis lié — la provenance (``explicite`` | ``devis``)
     voyage dans ``provenance`` ; les grandeurs viennent de la FICHE du
     produit, résolue ici parce que ce module est le seul à avoir accès au
-    stock. AUCUNE stratégie n'est supposée : sans stratégie saisie, CALX188
-    omet le bloc et le DIT.
+    stock. Sans stratégie saisie, la batterie DU DEVIS suit celle du devis
+    (``batterie_du_devis``) ; un produit SAISI est omis en le disant.
 
     ACAL56 — l'onduleur est celui du RÉSOLVEUR (``materiel``, rendu par
     ``services/electrique.py::resoudre_materiel`` : désignation explicite,
@@ -394,7 +394,7 @@ def _declaration_batterie(calepinage, donnees, materiel, company):
         'specs': batterie['specs'],
     }]
     declaration['provenance'] = batterie['provenance']
-    return declaration
+    return _bat.completer_la_declaration(declaration, batterie, calepinage, document)
 
 
 def _capacites_batterie_du_stock(company):
@@ -876,7 +876,7 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
             # ACAL1608 — repli : la facture du lead (B3 : ou les kWh déclarés, dits comme tels)
             facture_lead=_conso.proposition_facture_du_lead(calepinage, dire_la_source=True)),
         'batterie': _declaration_batterie(calepinage, donnees,
-                                          materiel_resolu, company),
+                                          materiel_resolu, company, document),
         # ACAL155 — LA saisie de raccordement (cos φ imposé, plafond
         # d'injection), écrite par ``POST raccordement/`` : jamais une
         # section du document qu'aucun écrivain ne produit.
@@ -1303,14 +1303,14 @@ def motif_resultat_a_relancer(resultat, document, porteur=None, *, lie=None):
     servie, donc ``productible_de_la_pose`` des devis),
     ``assistant._simulation_stockee`` et
     ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
-    variantes). Trois causes, ciblées, sans toucher ``VERSION_SIMULATION`` (qui périmerait tout) :
+    variantes). Quatre causes, ciblées, sans toucher ``VERSION_SIMULATION`` (qui périmerait tout) :
     une période partielle publiée comme une année (R62), une chaleur de champ au sol ou d'ombrière
-    non comptée (R69), conso de la conception changée (R27-5, ``porteur``). ``lie`` : porte le devis."""
+    non comptée (R69), conso de la conception (R27-5) ou batterie du devis changée. ``lie`` : porte le devis."""
     from .etapes.thermique import motif_chaleur_non_comptee
     from .periode_meteo import motif_range_comme_annuel
 
     return (motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)
-            or conso_changee(resultat, document, porteur))
+            or conso_changee(resultat, document, porteur) or _bat.motif_batterie_changee(resultat, document, porteur))
 
 
 def _ajouter_avertissement(blocs, texte):
@@ -1843,7 +1843,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         # ACAL146 — le fichier météo RETENU (identité + empreinte du contenu), ``null`` quand la source est PVGIS.
         'meteo_fichier': ({'piece_jointe': identite.get('piece_jointe'), 'sha256': identite.get('sha256')}
                           if identite else None),
-        **meta.get('onduleur_retenu', {}),  # liste sans composition : devis_apercu.CLE_ONDULEUR_RETENU
+        **meta.get('onduleur_retenu', {}), **_bat.trace_simulee(contexte, blocs),
         'version_moteur': _version_moteur(),
         'calcule_le': calcule_le,
         'duree_s': round(time.monotonic() - depart, 3),
