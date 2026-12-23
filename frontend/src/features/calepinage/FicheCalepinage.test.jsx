@@ -13,8 +13,11 @@ vi.mock('./commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true
 
 // ACAL2107 — le droit de lister les responsables assignables (route réservée du CRM, `IsResponsableOrAdmin` + un code
 // `crm_*`) est celui que le serveur sert au front : ici il est accordé par défaut, retiré dans le cas « sans droit ».
-const droits = vi.hoisted(() => ({ assignables: true }))
-vi.mock('../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => droits.assignables }))
+const droits = vi.hoisted(() => ({ assignables: true, admin: true }))
+vi.mock('../../hooks/useHasPermission', () => ({
+  useCanListAssignableUsers: () => droits.assignables,
+  useIsAdmin: () => droits.admin,
+}))
 
 vi.mock('../../api/calepinageApi', () => ({
   default: {
@@ -262,6 +265,22 @@ describe('FicheCalepinage — l’agrégat CAL17 est lu EN ENTIER', () => {
       .toHaveAttribute('href', `/ventes/devis/${DETAIL.devis.id}/design`)
     expect(screen.getByRole('link', { name: 'Voir l’aperçu' }))
       .toHaveAttribute('href', DETAIL.image.url)
+  })
+
+  it('R92-03 — sans administration, aucun champ interne ; la divergence reste dite', () => {
+    droits.admin = false
+    try {
+      rendre({ ...DETAIL, layout_stale: false })
+      for (const cle of ['layout_hash', 'layout_schema_version', 'version_moteur', 'layout_stale']) {
+        expect(screen.queryByTestId(`cal-fiche-${cle}`)).toBeNull()
+      }
+      expect(screen.getByTestId('cal-fiche-layout_present')).toBeInTheDocument()
+      cleanup()
+      rendre({ ...DETAIL, layout_stale: true })
+      expect(screen.getByTestId('cal-fiche-layout_stale')).toHaveTextContent('Resynchroniser')
+    } finally {
+      droits.admin = true
+    }
   })
 
   // ACAL47 — la péremption compare la conception du calepinage au devis : la

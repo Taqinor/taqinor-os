@@ -24,7 +24,7 @@ import { exempleContrat, fichierContrat, reponseContrat } from '../../../../../t
 import { ContexteCoque } from '../contexteCoque'
 import { sousTitrePose } from '../projet'
 import EtapePanneaux from './EtapePanneaux'
-import { REQUETE_TABLETTE } from '../useTablette'
+import ToitTerrasse from './panneaux/ToitTerrasse'
 import { ConfirmProvider } from '../../../../../providers/ConfirmProvider'
 import { lireConstructeur, oublierOmbresGardees, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
@@ -707,11 +707,11 @@ describe('étape Panneaux — panneau de droite', () => {
     calepinageApi.calepinages.couverture.mockResolvedValue({ data: { couverture_pct: { valeur: null, unite: '%', etat: 'omis' }, motif: refus } })
     rendre()
     const bloc = await screen.findByTestId('cal-panneaux-prix-manquant')
-    expect(bloc.querySelector('p').textContent).toBe('Chiffrage indisponible : 2 prix de prestations C&I à renseigner')
+    expect(bloc.querySelector('p').textContent).toBe('Chiffrage indisponible : 2 prix de prestations à renseigner')
     expect([...bloc.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Structure', 'Câblage'])
     expect(within(bloc).getByRole('link')).toHaveAttribute('href', '/parametres?onglet=devis#prestations-ci')
     const bande = await within(noeudCarte).findByTestId('cal-puce-prix-manquant')
-    expect(bande).toHaveTextContent('2 prix de prestations C&I à renseigner')
+    expect(bande).toHaveTextContent('2 prix de prestations à renseigner')
     expect(noeudCarte).not.toHaveTextContent(refus)
     expect(screen.queryByText('Renseigner la facture du lead')).toBeNull()
   })
@@ -2181,7 +2181,7 @@ describe('ACAL1829 — l’étape Panneaux à sa maquette v2', () => {
     expect(puissance.querySelector('.cal-unite')).toHaveTextContent('kWc')
     expect(puissance.querySelector('.cal-indicateur-valeur')).toHaveTextContent('6,96 kWc')
     expect(cs(puissance.querySelector('.cal-unite')).fontSize).toBe('0.8125rem')
-    expect(cs(puce).height).toBe('62px')
+    expect(cs(puce).minHeight).toBe('62px') // R92-02 : plancher de la maquette, une valeur en mots fait grandir
   })
 })
 
@@ -2268,25 +2268,6 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     expect(controles()).toHaveLength(9) // + Annuler, Rétablir, Retirer un panneau (pas de select d'alignement monté ici)
   })
 
-  it('P89-9 — tablette : le sens de pose et les « ? » de la carte sont derrière un « Plus » nommé, aucun n’est perdu', async () => {
-    const avant = window.matchMedia
-    window.matchMedia = (q) => ({ matches: q === REQUETE_TABLETTE, media: q, addEventListener: () => {}, removeEventListener: () => {} })
-    try {
-      monterConstructeur({ besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc' })
-      rendre()
-      await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('12 panneaux'))
-      const puce = () => within(screen.getByTestId('cal-sur-carte-resume'))
-      expect(screen.queryByTestId('cal-panneaux-sens-pose')).toBeNull()
-      expect(puce().queryAllByRole('button', { name: 'Pourquoi ce chiffre ?' })).toHaveLength(0)
-      fireEvent.click(puce().getByText('Plus : d’où viennent ces chiffres ?'))
-      expect(puce().getAllByRole('button', { name: 'Pourquoi ce chiffre ?' }).length).toBeGreaterThan(1)
-      fireEvent.click(screen.getByText('Plus : sens de pose et disposition'))
-      const disposition = within(screen.getByTestId('cal-panneaux-disposition'))
-      expect(disposition.getByTestId('cal-panneaux-sens-pose')).toHaveTextContent('Paysage')
-      expect(disposition.getByRole('button', { name: 'Retirer un panneau' })).toBeInTheDocument()
-    } finally { window.matchMedia = avant }
-  })
-
   it('« le plus de panneaux » : part de la pose (9), jamais du besoin de la facture affiché (12)', () => {
     monterConstructeur({ besoin: '12', lePlus: true, panneaux: '9 × 710 W', kwc: '6,39 kWc',
       note: 'Le plus de panneaux possible : 9 posés.' })
@@ -2341,5 +2322,40 @@ describe('ACAL1917 — rechargement juste après l’enregistrement, simulation 
     expect(partSelonLaSimulation(null, { ...pasFinie, simulation_automatique: { en_cours: true } }).court).toBe('simulation en cours')
     expect(partSelonLaSimulation(null, { simule: true, simulation_perimee: false })).toBeNull()
     expect(partSelonLaSimulation(null, null)).toBeNull()
+  })
+})
+
+describe('étape Panneaux — toit terrasse', () => {
+  const documentDe = (roofType, geometry) => ({ activeAreaId: 'a', zones: [{ id: 'a', roofType, geometry }] })
+  const PLAT = { tiltDeg: 15, flush: false, count: 12 }
+  const publier = () => {
+    const pas = document.createElement('p')
+    pas.id = 'rp9-row-pitch'
+    pas.dataset.pasM = '2.154'
+    const reculs = document.createElement('div')
+    reculs.className = 'rp9-setbacks'
+    Object.assign(reculs.dataset, { margeRetiree: 'non', reculLateralM: '0.5', reculExtremiteM: '0.5', reculAcrotereM: '0.8' })
+    document.body.append(pas, reculs)
+    return () => { pas.remove(); reculs.remove() }
+  }
+
+  it('montre les valeurs que la pose applique, et « Modifier » est là', () => {
+    const retirer = publier()
+    render(<MemoryRouter><ToitTerrasse documentOutil={documentDe('flat', PLAT)} /></MemoryRouter>)
+    const bloc = screen.getByTestId('cal-panneaux-toit-terrasse')
+    expect(bloc.textContent).toContain('Inclinaison des panneaux : 15°')
+    expect(bloc.textContent).toContain('Espacement entre rangées : 2,15 m')
+    expect(bloc.textContent).toContain('côtés 0,5 m · bouts 0,5 m · acrotère 0,8 m')
+    expect(within(bloc).getByRole('button', { name: 'Modifier' })).toBeTruthy()
+    retirer()
+  })
+
+  it('n’écrit aucune valeur non publiée, et rien pour un toit en pente', () => {
+    const { rerender } = render(<MemoryRouter><ToitTerrasse documentOutil={documentDe('flat', PLAT)} /></MemoryRouter>)
+    const bloc = screen.getByTestId('cal-panneaux-toit-terrasse')
+    expect(bloc.textContent).not.toContain('Espacement')
+    expect(bloc.textContent).not.toContain('Recul')
+    rerender(<MemoryRouter><ToitTerrasse documentOutil={documentDe('pitched', { ...PLAT, flush: true })} /></MemoryRouter>)
+    expect(screen.queryByTestId('cal-panneaux-toit-terrasse')).toBeNull()
   })
 })

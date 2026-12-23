@@ -14,6 +14,7 @@ import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
 import useTablette from '../useTablette'
 import { BESOIN_MAX, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import ToitTerrasse from './panneaux/ToitTerrasse'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
@@ -1125,6 +1126,7 @@ export default function EtapePanneaux({
       {/* Lot 64 (ACAL1296 / ACAL1829) — maquette v2 : l'alerte suit « Sens de pose » ; plus bas, elle tombait sous le pli à 1440 × 900. */}
       <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} />
       {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
+      <ToitTerrasse documentOutil={documentOutil} />
       <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g}
         sens={tablette ? choixSens : null} />
       <AvisOmbresNonComptees manque={parcours?.manque} />

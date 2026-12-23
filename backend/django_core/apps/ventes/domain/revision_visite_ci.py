@@ -36,8 +36,8 @@ logger = logging.getLogger(__name__)
 
 MODES_CI = ('commercial', 'industriel')
 MESSAGE_PAS_CI = ("Seul un devis commercial ou industriel se révise après la "
-                  "visite technique C&I.")
-MESSAGE_SANS_VISITE = ("Aucune visite technique C&I validée sur ce lead : "
+                  "visite technique commerce et industrie.")
+MESSAGE_SANS_VISITE = ("Aucune visite technique commerce et industrie validée sur ce lead : "
                        "validez la visite (bureau d'études) avant de préparer "
                        "le devis révisé.")
 MESSAGE_INACTIF = ("Ce devis a été remplacé ou archivé : révisez sa version "
@@ -179,7 +179,7 @@ def reviser_devis_apres_visite(devis, *, user=None):
         else:
             lignes, scenario = lignes_des_options(etude, lead)
         if not any(ligne['produit_id'] for ligne in lignes):
-            raise RevisionVisiteError('Aucun article C&I chiffré à composer.', 'composition')
+            raise RevisionVisiteError('Aucun article commerce et industrie chiffré à composer.', 'composition')
 
         avant = _photo_lignes(cible)
         composition = [

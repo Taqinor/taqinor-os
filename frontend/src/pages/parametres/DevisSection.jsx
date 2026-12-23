@@ -310,7 +310,7 @@ export default function DevisSection({
               par kWc, par panneau, source, date). Champ vide = « prix à
               renseigner », aucune valeur suggérée ; saisie libre step="any". */}
           <div id="prestations-ci" className="mb-1 mt-4 text-xs font-semibold text-foreground">
-            Prestations C&amp;I
+            Prestations commerce et industrie
           </div>
           <p className="mb-2 text-[11px] text-muted-foreground">
             Prix d&apos;une prestation = fixe + par kWc × puissance + par panneau ×
@@ -320,14 +320,14 @@ export default function DevisSection({
           </p>
           <p className="mb-2 text-[11px] text-muted-foreground">
             Forfaits HT des prestations commerciales et industrielles. Une
-            prestation sans montant reste « prix à renseigner » sur le devis C&amp;I
+            prestation sans montant reste « prix à renseigner » sur le devis commerce et industrie
             (jamais le barème résidentiel) ; tout montant exige sa source.
           </p>
           <PrestationsCiTable forfaits={forfaitsCi} onChange={setForfaitCi} />
           {/* CIQ106 — contrôle INTERNE du prix au kWc (QXG6(b)) : jamais
               imprimé au client, servi au vendeur seulement. */}
           <div className="mb-1 mt-4 text-xs font-semibold text-foreground">
-            Contrôle interne du prix au kWc (C&amp;I)
+            Contrôle interne du prix au kWc (commerce et industrie)
           </div>
           <p className="mb-2 text-[11px] text-muted-foreground">
             Jamais imprimé au client. Bande issue de trois offres réelles ;

@@ -370,7 +370,7 @@ export function useCompositionEcran(ctx) {
     const corps = corpsCiDepuisProfil(profilCi, ctxProfilCi)
     if (!corps) {
       setErrors(e => ({ ...e, autofill: 'Renseignez la consommation du site (ou une taille '
-        + 'explicite) : le moteur C&I en a besoin pour composer le devis.' }))
+        + 'explicite) : le moteur commerce et industrie en a besoin pour composer le devis.' }))
       return
     }
     setAutoFillLoading(true)
@@ -378,7 +378,7 @@ export function useCompositionEcran(ctx) {
       const { data } = await ventesApi.etudeCiPreview(corps)
       const generated = lignesDepuisCompositionCi(data?.composition, produits, tvaStandard)
       if (!generated.length) {
-        setErrors(e => ({ ...e, autofill: 'Le moteur C&I n\'a retenu aucune taille : '
+        setErrors(e => ({ ...e, autofill: 'Le moteur commerce et industrie n\'a retenu aucune taille : '
           + 'voir la raison d\'arrêt sous le profil.' }))
         return
       }
@@ -398,7 +398,7 @@ export function useCompositionEcran(ctx) {
       const detail = err?.response?.data?.detail
       setCompositionErreur(typeof detail === 'string' && detail
         ? detail
-        : 'Le moteur C&I n\'a pas pu composer ce devis (réseau ou serveur '
+        : 'Le moteur commerce et industrie n\'a pas pu composer ce devis (réseau ou serveur '
           + 'indisponible) — les lignes n\'ont pas changé.')
     } finally {
       setAutoFillLoading(false)

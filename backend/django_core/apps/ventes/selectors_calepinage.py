@@ -21,18 +21,44 @@ def bilan_batterie_du_calepinage(devis_id, company):
     return bilan_batterie_servi(devis_id, company)
 
 
+def bilan_sans_batterie_du_calepinage(devis_id, company):
+    """D-ACAL-324 — le bilan heure par heure du calepinage SANS batterie qui porte le devis
+    (``calepinage.services.batterie_devis``), en lecture seule ; ``None`` sinon."""
+    from apps.calepinage.services.batterie_devis import bilan_sans_batterie_servi
+    return bilan_sans_batterie_servi(devis_id, company)
+
+
+def bilan_sans_batterie_de_la_pose(calepinage_id, company):
+    """D-ACAL-324 — le même bilan lu par la conception du lead (aucun devis encore), sur le
+    calepinage de la société ; ``None`` sinon. Lecture seule."""
+    from apps.calepinage.services.batterie_devis import bilan_sans_batterie_de_la_pose as lire
+    return lire(calepinage_de_societe(calepinage_id, company) if calepinage_id else None)
+
+
+def lecture_sans_relance():
+    """D-ACAL-324 — le bloc ``with`` d'un contrôle en LECTURE SEULE : le calepinage est lu tel
+    que rangé, sans aucune relance mise en file (``devis_retenu.lecture_de_liste``)."""
+    from apps.calepinage.services.devis_retenu import lecture_de_liste
+    return lecture_de_liste()
+
+
 def refus_batterie_du_devis(devis_id, company):
     """C1 (lot 69, D-ACAL-311) — pour le contrôle avant envoi du calepinage, à côté de
     « un seul chiffre » : ``{cause, geste}`` quand le BROUILLON n'a pas pu lire la batterie
     du calepinage (ligne à régler, non bloquante), ``None`` sinon ou devis d'une autre
-    société. Lecture seule de l'étude rangée, rien n'est recalculé."""
+    société. D-ACAL-324 : ou, sans batterie, le bilan de la simulation (``sans_batterie``).
+    Lecture seule de l'étude rangée, rien n'est recalculé."""
     from .horaire.batterie_servie import refus_a_regler
+    from .horaire.bilan_sans_batterie import refus_sans_a_regler
     from .models import Devis
 
     if company is None or not devis_id:
         return None
     devis = Devis.objects.filter(company=company, pk=devis_id).first()
-    return refus_a_regler(devis) if devis is not None else None
+    if devis is None:
+        return None
+    sans = refus_sans_a_regler(devis)
+    return refus_a_regler(devis) or (dict(sans, sans_batterie=True) if sans else None)
 
 
 def conception_pour_lead(lead, company):
@@ -1404,17 +1430,19 @@ def devis_concevables(qs):
 
     La règle de statut est LUE dans la table de ``domain/modifiabilite``
     (geste CALEPINAGE, devis actif) — jamais recopiée ici ; s'y ajoutent les
-    deux exclusions propres à l'écran 3D : un devis agricole (pompage) et un
-    devis multi-villa (une ligne ``groupe_index >= 1``). Ne borne pas la
+    deux exclusions propres à l'écran 3D : un devis agricole ENVOYÉ (D-AGR-16 :
+    brouillon, il se conçoit) et un devis multi-villa (une ligne ``groupe_index >= 1``). Ne borne pas la
     société : l'appelant passe un queryset déjà scopé. Présence ici ⇔
     ``contexte_conception_devis(...)['modifiable']``.
     """
     from django.db.models import Exists, OuterRef
 
-    from .domain.modifiabilite import CALEPINAGE, GESTES
+    from .domain.modifiabilite import (
+        CALEPINAGE, GESTES, STATUTS_CONCEPTION_AGRICOLE_FIGEE)
     from .models import Devis, LigneDevis
     return (qs.filter(is_active=True, statut__in=GESTES[CALEPINAGE])
-            .exclude(mode_installation=Devis.ModeInstallation.AGRICOLE)
+            .exclude(mode_installation=Devis.ModeInstallation.AGRICOLE,
+                     statut__in=STATUTS_CONCEPTION_AGRICOLE_FIGEE)
             .exclude(Exists(LigneDevis.objects.filter(
                 devis=OuterRef('pk'), groupe_index__gte=1))))
 
@@ -1446,8 +1474,8 @@ def raison_lecture_seule_conception(devis):
 
 def passe_outre_conception(devis):
     """``True`` quand le Directeur franchit le gel par statut de la
-    conception de ce devis (en-tête, devis actif, ni agricole ni
-    multi-villa, vue qui suit la trace) — noté pour sa trace."""
+    conception de ce devis (en-tête, devis actif, pas multi-villa, vue qui
+    suit la trace) — noté pour sa trace."""
     from .domain.modifiabilite import passe_outre_conception as _franchie
     return _franchie(devis)
 
@@ -1461,14 +1489,15 @@ def marques_refus_conception(devis):
 
 def conception_franchissable(devis, user):
     """L'atelier s'ouvre-t-il à ``user`` sur ce devis figé ? ``True`` ssi son
-    seul gel est un gel par statut (devis ACTIF accepté, refusé ou expiré, ni
-    agricole ni multi-villa) ET que ``user`` est Directeur — l'écran lit ce
+    seul gel est un gel par statut (devis ACTIF accepté, refusé ou expiré, ou
+    agricole envoyé ; jamais multi-villa) ET que ``user`` est Directeur — l'écran lit ce
     booléen, il ne redéduit jamais la règle."""
     if devis is None:
         return False
     from core import passe_outre
-    from .domain.modifiabilite import conception_hors_statut, gel_par_statut
-    return bool(gel_par_statut(devis) and passe_outre.est_directeur(user)
+    from .domain.modifiabilite import (
+        CALEPINAGE, conception_hors_statut, gel_du_geste)
+    return bool(gel_du_geste(devis, CALEPINAGE) and passe_outre.est_directeur(user)
                 and not conception_hors_statut(devis))
 
 
@@ -1535,7 +1564,7 @@ def contexte_conception_devis(devis, company):
     ``'lead'`` (repli sur l'épingle/le contour posés au diagnostic) ou
     ``'none'``. ``modifiable`` est faux — avec une raison FRANÇAISE dans
     ``raison_lecture_seule`` — pour un devis sorti du cycle d'édition
-    (accepté/refusé/expiré), un devis agricole (pompage) et un devis
+    (accepté/refusé/expiré), un devis agricole envoyé et un devis
     multi-villa. ``raison_lecture_seule`` vaut ``''`` quand le devis est
     modifiable, jamais ``None``.
     """

@@ -199,7 +199,8 @@ function tailleDeLaConception(contexte, bloc = null) {
     et formateur uniques de l'atelier) remplace le chiffre ; `null` sinon (même taille, ou taille inconnue). */
 function phraseCouvertureConception(data, contexte) {
   // T4-X7-002 — le serveur a trouvé un écart réel et publié les taux de la POSE simulée (`autre_installation`) : le chiffre
-  // est celui de cette pose, de ses énergies ; aucune phrase ne le remplace. `'pose'` (aucun taux de conception) : comme avant.
+  // est celui de cette pose, de ses énergies ; aucune phrase ne le remplace. `'pose'` (sans batterie : la simulation
+  // fait foi, D-ACAL-324 ; ou aucun taux de conception) : son chiffre est montré, sauf taille différente connue.
   // Lot 23 — LE sélecteur partagé avec « Montrer au client » (`partDAutreTaille`), qui tait la part dans le même cas.
   const chiffrage = contexte?.etat === 'ok' ? contexte.donnees?.chiffrage : null
   return partDAutreTaille(data, chiffrage, tailleDifferente)

@@ -1092,7 +1092,7 @@ class EteDeLaFicheDciq28(_Base):
                    for mad in serie_mad_mensuelle(Decimal('5000'), Decimal('7000'), True)]
         self.assertEqual(conso, attendu)
         source = next(h['source'] for h in hypotheses if h['cle'] == 'consommation')
-        self.assertTrue(source.startswith('factures MAD converties au tarif C&I'))
+        self.assertTrue(source.startswith('factures MAD converties au tarif commerce et industrie'))
         self.assertIn(etude_ci.SOURCE_ETE_LUE, source)
         # La table est LUE, jamais recopiée : la changer change les mois C&I.
         with mock.patch('apps.ventes.horaire.conso.MOIS_ETE_FACTURE', frozenset({0, 11})):

@@ -122,3 +122,24 @@ export function lieuDeRepli(ctx: Ctx): { lat: number; libelle: string } | null {
 export function latitudeDuCalcul(ctx: Ctx, latitudeDuTrace: number): number {
   return lieuDeRepli(ctx)?.lat ?? latitudeDuTrace;
 }
+
+/** Zoom d'ouverture sur une ville : ses quartiers se voient, sous le seuil du « toit vu » (rien n'est localisé). */
+const ZOOM_VILLE = 12;
+
+/** Ni repère ni tracé, mais une ville de référence SERVIE : la carte s'ouvre sur elle (jamais sur le centre du pays), sans
+ *  repère, et le dit. Rend `false` sans rien toucher sinon (site public sans suivi, pas de ville, repère GPS de la fiche). */
+export function cadrerSurLeRepli(
+  ctx: Ctx,
+  map: { resize: () => unknown; jumpTo: (o: { center: [number, number]; zoom: number; pitch: number }) => unknown; once: (e: 'idle', f: () => void) => unknown },
+  setStatus: (texte: string) => void,
+): boolean {
+  const repli = (ctx.opts as { suiviSite?: { repli?: { lat?: unknown; lon?: unknown; libelle?: unknown } | null } }).suiviSite?.repli;
+  const libelle = typeof repli?.libelle === 'string' ? repli.libelle : '';
+  if (!/\(ville de référence( la plus proche)?\)$/.test(libelle) || !Number.isFinite(repli?.lat) || !Number.isFinite(repli?.lon)) return false;
+  const cible = { center: [repli!.lon, repli!.lat] as [number, number], zoom: ZOOM_VILLE, pitch: 0 };
+  const poser = () => { map.resize(); map.jumpTo(cible); };
+  poser();
+  map.once('idle', poser); // W113 — un redimensionnement tardif de la page ne ramène pas la carte au pays
+  setStatus(`Position approximative : centre de ${libelle.replace(/ \(ville de référence\)$/, '')}. Placez le toit.`);
+  return true;
+}

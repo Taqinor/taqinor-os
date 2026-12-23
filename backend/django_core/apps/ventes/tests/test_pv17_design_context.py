@@ -280,13 +280,15 @@ class TestDesignContext(TestCase):
                 self.assertIn('Réviser', data['raison_lecture_seule'])
 
     def test_lecture_seule_devis_agricole(self):
+        """D-AGR-16 — brouillon : il se conçoit ; envoyé : lecture seule."""
         devis = self._devis(mode=Devis.ModeInstallation.AGRICOLE)
         data = self._get(devis).data
+        self.assertTrue(data['modifiable'])
+        self.assertEqual(data['raison_lecture_seule'], '')
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+        data = self._get(devis).data
         self.assertFalse(data['modifiable'])
-        self.assertEqual(
-            data['raison_lecture_seule'],
-            'Devis agricole (pompage) — le calepinage de toiture ne '
-            's\'applique pas.')
+        self.assertIn('Réviser', data['raison_lecture_seule'])
 
     def test_lecture_seule_multi_villa(self):
         devis = self._devis()

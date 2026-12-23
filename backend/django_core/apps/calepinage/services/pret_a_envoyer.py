@@ -1357,7 +1357,8 @@ def controle_un_seul_chiffre(calepinage):
     Lot 69 (D-ACAL-311) — un seul calcul de batterie : production servie mais
     brouillon qui n'a pas pu lire la batterie du calepinage → « à régler » (non
     bloquant) avec la cause servie par ventes. Une production à régler passe
-    d'abord : la batterie se relit à la simulation suivante."""
+    d'abord : la batterie se relit à la simulation suivante. D-ACAL-324 : même
+    ligne quand un devis sans batterie n'a pas lu le bilan de la simulation."""
     controle = _un_seul_chiffre_production(calepinage)
     if not isinstance(controle, dict) or controle['etat'] != 'ok':
         return controle
@@ -1370,8 +1371,9 @@ def controle_un_seul_chiffre(calepinage):
         return controle
     return _controle(
         'un_seul_chiffre', controle['libelle'], 'a_regler',
-        'Le devis imprimera la production de cette pose, mais pas la '
-        'batterie du calepinage',
+        'Le devis imprimera la production de cette pose, mais pas '
+        + ("l'autoconsommation de sa simulation" if refus.get('sans_batterie')
+           else 'la batterie du calepinage'),
         cause=refus.get('cause') or '',
         geste='Régler ce qui est indiqué puis relancer la simulation',
         cible=CIBLE_PRODUCTION)

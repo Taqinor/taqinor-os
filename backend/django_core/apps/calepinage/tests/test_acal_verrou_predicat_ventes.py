@@ -13,8 +13,10 @@ Ce qui est prouvé ici, par HTTP réel sur des devis réels :
   le calepinage lié (seul écrivain : enregistrer_layout) puis resynchronise ;
 * ``design-context.modifiable == not est_verrouille`` (devis résidentiels) ;
 * ACAL373 — ``design-context.modifiable`` == « la porte d'écriture passe »,
-  y compris pour un devis BROUILLON agricole ou multi-villa : 409 avec la
-  raison de l'écran mot pour mot (layout/ ET sync-devis/), rien d'écrit.
+  y compris pour un devis BROUILLON multi-villa : 409 avec la raison de
+  l'écran mot pour mot (layout/ ET sync-devis/), rien d'écrit ;
+* D-AGR-16 — un devis agricole se conçoit en brouillon, est en lecture seule
+  une fois envoyé, le Directeur passe outre ; ses LIGNES ne suivent jamais.
 
 Run :
     python manage.py test apps.calepinage.tests.test_acal_verrou_predicat_ventes -v2
@@ -113,9 +115,9 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
                 self.assertEqual(reponse.data['modifiable'],
                                  not est_verrouille(self.calepinage))
 
-    def test_design_context_egal_a_la_porte_agricole_et_multi_villa(self):
+    def test_design_context_egal_a_la_porte_multi_villa(self):
         """ACAL373 (sonde C-ACAL-VER2-51) — l'écran et la porte d'écriture
-        disent la même chose : agricole et multi-villa refusés en 409 avec la
+        disent la même chose : multi-villa refusé en 409 avec la
         raison de ``design-context``, sans rien écrire ; résidentiel inchangé."""
         produit = Produit.objects.create(
             company=self.company, nom='Panneau mono 550W', sku='A373-550',
@@ -123,46 +125,37 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
             quantite_stock=10)
         self.calepinage.roof_layout = _layout(8)
         self.calepinage.save(update_fields=['roof_layout'])
-        for cas in ('agricole', 'multi_villa'):
-            with self.subTest(cas=cas):
-                self.devis.mode_installation = (
-                    Devis.ModeInstallation.AGRICOLE if cas == 'agricole'
-                    else Devis.ModeInstallation.RESIDENTIEL)
-                self.devis.save(update_fields=['mode_installation'])
-                LigneDevis.objects.filter(devis=self.devis).delete()
-                if cas == 'multi_villa':
-                    for groupe in (0, 1):
-                        LigneDevis.objects.create(
-                            devis=self.devis, produit=produit,
-                            designation=produit.nom, quantite=4,
-                            prix_unitaire=Decimal('2290'),
-                            groupe_index=groupe)
-                self._statut(Devis.Statut.BROUILLON)
-                self.assertFalse(est_verrouille(self.calepinage))
-                contexte = self.api.get(
-                    f'{url_detail(self.calepinage.pk)}design-context/')
-                self.assertEqual(contexte.status_code, 200, contexte.data)
-                self.assertFalse(contexte.data['modifiable'])
-                raison = contexte.data['raison_lecture_seule']
-                self.assertTrue(raison)
-                avant = (self.calepinage.roof_layout,
-                         self.calepinage.layout_hash,
-                         CalepinageVersion.objects.filter(
-                             calepinage=self.calepinage).count())
-                reponse = self._poster_layout({'panels': 4})
-                self.assertEqual(reponse.status_code, 409, reponse.data)
-                self.assertEqual(reponse.data['roof_layout'], [raison])
-                resync = self.api.post(
-                    f'{url_detail(self.calepinage.pk)}sync-devis/', {},
-                    format='json')
-                self.assertEqual(resync.status_code, 409, resync.data)
-                self.assertEqual(resync.data['roof_layout'], [raison])
-                # Persistance : rien n'a été écrit.
-                self.calepinage.refresh_from_db()
-                self.assertEqual(
-                    (self.calepinage.roof_layout, self.calepinage.layout_hash,
-                     CalepinageVersion.objects.filter(
-                         calepinage=self.calepinage).count()), avant)
+        for groupe in (0, 1):
+            LigneDevis.objects.create(
+                devis=self.devis, produit=produit,
+                designation=produit.nom, quantite=4,
+                prix_unitaire=Decimal('2290'), groupe_index=groupe)
+        self._statut(Devis.Statut.BROUILLON)
+        self.assertFalse(est_verrouille(self.calepinage))
+        contexte = self.api.get(
+            f'{url_detail(self.calepinage.pk)}design-context/')
+        self.assertEqual(contexte.status_code, 200, contexte.data)
+        self.assertFalse(contexte.data['modifiable'])
+        raison = contexte.data['raison_lecture_seule']
+        self.assertTrue(raison)
+        avant = (self.calepinage.roof_layout,
+                 self.calepinage.layout_hash,
+                 CalepinageVersion.objects.filter(
+                     calepinage=self.calepinage).count())
+        reponse = self._poster_layout({'panels': 4})
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(reponse.data['roof_layout'], [raison])
+        resync = self.api.post(
+            f'{url_detail(self.calepinage.pk)}sync-devis/', {},
+            format='json')
+        self.assertEqual(resync.status_code, 409, resync.data)
+        self.assertEqual(resync.data['roof_layout'], [raison])
+        # Persistance : rien n'a été écrit.
+        self.calepinage.refresh_from_db()
+        self.assertEqual(
+            (self.calepinage.roof_layout, self.calepinage.layout_hash,
+             CalepinageVersion.objects.filter(
+                 calepinage=self.calepinage).count()), avant)
         # Résidentiel : comportement d'ACAL42 inchangé (brouillon s'écrit).
         LigneDevis.objects.filter(devis=self.devis).delete()
         self.devis.mode_installation = Devis.ModeInstallation.RESIDENTIEL
@@ -308,8 +301,8 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
         self.assertEqual(self.devis.statut, Devis.Statut.ACCEPTE)
         self.assertEqual(lignes_passe_outre(self.devis.pk).count(), 1)
 
-    def test_passe_outre_jamais_franchi_agricole_ni_multi_villa(self):
-        """Devis figé AGRICOLE ou à PLUSIEURS VILLAS : sa conception ne se
+    def test_passe_outre_jamais_franchi_multi_villa(self):
+        """Devis figé à PLUSIEURS VILLAS : sa conception ne se
         réécrit pas depuis le calepinage (``conception_hors_statut``) — le
         Directeur avec l'en-tête reçoit un 409 NON marqué, sur la porte du
         calepinage comme sur ``ventes/devis/<id>/layout/`` ; rien d'écrit,
@@ -322,55 +315,161 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
             quantite_stock=10)
         self.calepinage.roof_layout = _layout(8)
         self.calepinage.save(update_fields=['roof_layout'])
-        for cas in ('agricole', 'multi_villa'):
-            with self.subTest(cas=cas):
-                self.devis.mode_installation = (
-                    Devis.ModeInstallation.AGRICOLE if cas == 'agricole'
-                    else Devis.ModeInstallation.RESIDENTIEL)
-                self.devis.save(update_fields=['mode_installation'])
-                LigneDevis.objects.filter(devis=self.devis).delete()
-                if cas == 'multi_villa':
-                    for groupe in (0, 1):
-                        LigneDevis.objects.create(
-                            devis=self.devis, produit=produit,
-                            designation=produit.nom, quantite=4,
-                            prix_unitaire=Decimal('2290'),
-                            groupe_index=groupe)
-                self._statut(Devis.Statut.ACCEPTE)
-                avant = (self.calepinage.roof_layout,
-                         self.calepinage.layout_hash,
-                         CalepinageVersion.objects.filter(
-                             calepinage=self.calepinage).count())
-                lignes_avant = list(LigneDevis.objects.filter(
-                    devis=self.devis).order_by('pk').values_list(
-                        'groupe_index', 'quantite'))
-                contexte = self.api.get(
-                    f'{url_detail(self.calepinage.pk)}design-context/')
-                self.assertIs(contexte.data['calepinage']['devis_lie'][
-                    'conception_franchissable'], False)
-                reponse = self._poster_layout_par(
-                    self.api, {'panels': 4}, **ENTETE_PASSE_OUTRE)
+        for groupe in (0, 1):
+            LigneDevis.objects.create(
+                devis=self.devis, produit=produit,
+                designation=produit.nom, quantite=4,
+                prix_unitaire=Decimal('2290'), groupe_index=groupe)
+        self._statut(Devis.Statut.ACCEPTE)
+        avant = (self.calepinage.roof_layout,
+                 self.calepinage.layout_hash,
+                 CalepinageVersion.objects.filter(
+                     calepinage=self.calepinage).count())
+        lignes_avant = list(LigneDevis.objects.filter(
+            devis=self.devis).order_by('pk').values_list(
+                'groupe_index', 'quantite'))
+        contexte = self.api.get(
+            f'{url_detail(self.calepinage.pk)}design-context/')
+        self.assertIs(contexte.data['calepinage']['devis_lie'][
+            'conception_franchissable'], False)
+        reponse = self._poster_layout_par(
+            self.api, {'panels': 4}, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('roof_layout', reponse.data)
+        self.assertNotIn('passe_outre', reponse.data)
+        self.assertNotIn('passe_outre_effet', reponse.data)
+        reponse = self.api.post(
+            f'/api/django/ventes/devis/{self.devis.pk}/layout/',
+            _layout(4), format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertNotIn('passe_outre', reponse.data)
+        self.assertNotIn('passe_outre_effet', reponse.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(
+            (self.calepinage.roof_layout, self.calepinage.layout_hash,
+             CalepinageVersion.objects.filter(
+                 calepinage=self.calepinage).count()), avant)
+        self.assertEqual(list(LigneDevis.objects.filter(
+            devis=self.devis).order_by('pk').values_list(
+                'groupe_index', 'quantite')), lignes_avant)
+        self.devis.refresh_from_db()
+        self.assertEqual(self.devis.statut, Devis.Statut.ACCEPTE)
+        self.assertFalse(lignes_passe_outre(self.devis.pk).exists())
+
+    # ── D-AGR-16 — le devis agricole suit son calepinage, jamais ses lignes ──
+    def _agricole(self):
+        """Le devis du test, agricole, avec un kit de pompage de deux lignes."""
+        for nom, sku, quantite in (('Pompe immergée 7,5 kW', 'AGR16-POM', 1),
+                                   ('Panneau mono 550W', 'AGR16-550', 20)):
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku=sku,
+                prix_vente=Decimal('2290'), prix_achat=Decimal('1'),
+                quantite_stock=100)
+            LigneDevis.objects.create(
+                devis=self.devis, produit=produit, designation=nom,
+                quantite=quantite, prix_unitaire=Decimal('2290'))
+        self.devis.mode_installation = Devis.ModeInstallation.AGRICOLE
+        self.devis.save(update_fields=['mode_installation'])
+        self.calepinage.roof_layout = _layout(8)
+        self.calepinage.save(update_fields=['roof_layout'])
+
+    def _lignes(self):
+        return list(LigneDevis.objects.filter(devis=self.devis).order_by(
+            'pk').values_list('pk', 'designation', 'quantite',
+                              'prix_unitaire'))
+
+    def _contexte(self, api=None):
+        reponse = (api or self.api).get(
+            f'{url_detail(self.calepinage.pk)}design-context/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_agricole_brouillon_se_concoit_sans_toucher_ses_lignes(self):
+        self._agricole()
+        self._statut(Devis.Statut.BROUILLON)
+        lignes = self._lignes()
+        self.assertFalse(est_verrouille(self.calepinage))
+        contexte = self._contexte()
+        self.assertTrue(contexte['modifiable'])
+        self.assertEqual(contexte['raison_lecture_seule'], '')
+        reponse = self._poster_layout(_layout(6))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.roof_layout['result']['panels'], 6)
+        # Aucune porte de resynchronisation n'écrit le kit de pompage.
+        reponse = self.api.post(
+            f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('pompage', str(reponse.data['detail']))
+        self.assertNotIn('passe_outre', reponse.data)
+        for porte in ('layout', 'sync-layout'):
+            with self.subTest(porte=porte):
+                reponse = self.api.post(
+                    f'/api/django/ventes/devis/{self.devis.pk}/{porte}/',
+                    _layout(12), format='json',
+                    **en_tete_jeton(self.devis.pk))
                 self.assertEqual(reponse.status_code, 409, reponse.data)
-                self.assertIn('roof_layout', reponse.data)
+                self.assertIn('pompage', str(reponse.data['detail']))
+        self.assertEqual(self._lignes(), lignes)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.roof_layout['result']['panels'], 6)
+
+    def test_agricole_envoye_en_lecture_seule(self):
+        self._agricole()
+        self._statut(Devis.Statut.ENVOYE)
+        self.assertTrue(est_verrouille(self.calepinage))
+        equipe = self._non_directeur()
+        contexte = self._contexte(equipe)
+        self.assertFalse(contexte['modifiable'])
+        self.assertIn('Réviser', contexte['raison_lecture_seule'])
+        self.assertIs(contexte['calepinage']['devis_lie'][
+            'conception_franchissable'], False)
+        reponse = self._poster_layout_par(equipe, _layout(6))
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertNotIn('passe_outre', reponse.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.roof_layout, _layout(8))
+
+    def test_agricole_fige_le_directeur_passe_outre(self):
+        """Envoyé ou accepté : même passe-outre que les autres marchés, sur la
+        CONCEPTION seule — les lignes restent celles du calcul de pompage."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre)
+        self._agricole()
+        lignes = self._lignes()
+        equipe = self._non_directeur()
+        for rang, statut in enumerate(
+                (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE), start=1):
+            with self.subTest(statut=statut):
+                self._statut(statut)
+                self.assertIs(self._contexte()['calepinage']['devis_lie'][
+                    'conception_franchissable'], True)
+                document = _layout(8 + rang)
+                reponse = self._poster_layout(document)
+                self.assertEqual(reponse.status_code, 409, reponse.data)
+                self.assertEqual(reponse.data['passe_outre'], 'directeur')
+                self.assertIn('calepinage', reponse.data['passe_outre_effet'])
+                reponse = self._poster_layout_par(
+                    equipe, document, **ENTETE_PASSE_OUTRE)
+                self.assertEqual(reponse.status_code, 409, reponse.data)
                 self.assertNotIn('passe_outre', reponse.data)
-                self.assertNotIn('passe_outre_effet', reponse.data)
+                reponse = self._poster_layout_par(
+                    self.api, document, **ENTETE_PASSE_OUTRE)
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(
+                    lignes_passe_outre(self.devis.pk).count(), rang)
                 reponse = self.api.post(
                     f'/api/django/ventes/devis/{self.devis.pk}/layout/',
-                    _layout(4), format='json', **ENTETE_PASSE_OUTRE)
+                    _layout(4), format='json',
+                    **en_tete_jeton(self.devis.pk), **ENTETE_PASSE_OUTRE)
                 self.assertEqual(reponse.status_code, 409, reponse.data)
-                self.assertNotIn('passe_outre', reponse.data)
-                self.assertNotIn('passe_outre_effet', reponse.data)
+                self.assertEqual(self._lignes(), lignes)
                 self.calepinage.refresh_from_db()
-                self.assertEqual(
-                    (self.calepinage.roof_layout, self.calepinage.layout_hash,
-                     CalepinageVersion.objects.filter(
-                         calepinage=self.calepinage).count()), avant)
-                self.assertEqual(list(LigneDevis.objects.filter(
-                    devis=self.devis).order_by('pk').values_list(
-                        'groupe_index', 'quantite')), lignes_avant)
+                self.assertEqual(self.calepinage.roof_layout, document)
                 self.devis.refresh_from_db()
-                self.assertEqual(self.devis.statut, Devis.Statut.ACCEPTE)
-                self.assertFalse(lignes_passe_outre(self.devis.pk).exists())
+                self.assertEqual(self.devis.statut, statut)
+                self.assertEqual(
+                    lignes_passe_outre(self.devis.pk).count(), rang)
 
 
 class MiroirEnvoyeTest(BaseApiCalepinage):
