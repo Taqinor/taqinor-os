@@ -74,6 +74,35 @@ def _kwh(valeur, langue, code):
 _CODE_DE_REGLE = re.compile(r'\s*\(règle\s+COUV-AUTO\)')
 
 
+def taux_du_rapport(resultat):
+    """R92-07 — un seul chiffre par valeur dans le rapport.
+
+    Quand le bloc servi porte les taux de la conception du lead, ils ne sont
+    pas ceux des énergies du résultat rangé, imprimées sur la même page : le
+    rapport lit alors les taux de CES énergies (mêmes formules et arrondi que
+    le service). La définition, qui citait la conception, redevient celle des
+    formules. Rend une copie ; le résultat rangé et l'écran ne bougent pas.
+    """
+    from ..etapes.autoconsommation import (
+        DEFINITION_TAUX, TAUX_DE_LA_CONCEPTION, _taux_des_energies,
+    )
+
+    bloc = resultat.get('autoconsommation')
+    if not isinstance(bloc, dict) or bloc.get('motif_absence'):
+        return resultat
+    definition = str(bloc.get('definition') or '')
+    if 'conception du lead' not in definition \
+            and bloc.get('taux_source') != TAUX_DE_LA_CONCEPTION:
+        return resultat
+    bloc = dict(bloc, definition=DEFINITION_TAUX)
+    if bloc.get('taux_source') == TAUX_DE_LA_CONCEPTION:
+        taux = _taux_des_energies(bloc.get('energie'))
+        # Sans les énergies, aucun taux d'une autre source à leur place.
+        bloc['taux_autoconsommation'], bloc['taux_couverture'] = \
+            taux or (None, None)
+    return dict(resultat, autoconsommation=bloc)
+
+
 def _table(entetes, lignes):
     tete = ''.join('<th>%s</th>' % escape(e) for e in entetes)
     corps = ''.join('<tr>%s</tr>' % ''.join(

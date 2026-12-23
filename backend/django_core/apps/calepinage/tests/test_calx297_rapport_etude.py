@@ -1040,6 +1040,22 @@ class AutoconsommationTest(unittest.TestCase):
             total['energie']['pertes_batterie_kwh']), page)
         self.assertIn('BAT-ESSAI-1', page)
 
+    def test_r92_07_les_taux_sont_ceux_des_energies_imprimees(self):
+        res = resultat()
+        bloc = res['autoconsommation']
+        bloc.update(taux_source='conception', taux_autoconsommation=0.186,
+                    taux_couverture=0.546,
+                    definition='Taux lus sur la conception du lead (version 6).')
+        bloc['energie'].update(autoconsomme_kwh=3223.0, production_kwh=18006.0,
+                               consommation_kwh=6124.0)
+        page = html_du_rapport(NU, resultat=res, site=SITE, identite=IDENTITE,
+                               styles=STYLES, paginer=False)
+        for attendu in ('17,9 %', '52,6 %'):
+            self.assertIn(attendu, page)
+        for autre in ('18,6 %', '54,6 %', 'conception du lead', 'COUV-AUTO'):
+            self.assertNotIn(autre, page)
+        self.assertEqual(bloc['taux_couverture'], 0.546)  # rangé intact
+
     def test_autoconsommation_et_consommation_suivent_la_langue(self):
         from apps.calepinage.services.rapport import (autoconsommation,
                                                       consommation)
