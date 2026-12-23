@@ -12,6 +12,7 @@ import {
   upcomingPoses,
   installerLoad,
   isNewlyAssigned,
+  datePoseDe,
 } from '../../features/installations/statuses'
 import importApi from '../../api/importApi'
 import installationsApi from '../../api/installationsApi'
@@ -102,14 +103,14 @@ const serverParams = (filters) => {
   return p
 }
 
-// ── Calendrier (inline) — miroir de la vue CRM, posé sur date_pose_prevue ──
+// ── Calendrier (inline) — miroir de la vue CRM, posé sur la date de pose servie ──
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 const MAX_CHIPS_PER_DAY = 3
 const pad2 = (n) => String(n).padStart(2, '0')
 const localKey = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`
 
 function poseKey(it) {
-  const raw = it?.date_pose_prevue
+  const raw = datePoseDe(it) // ACHT1522 — la même date que la liste et la fiche
   if (!raw || typeof raw !== 'string') return null
   const [y, m, d] = raw.split('-').map((p) => parseInt(p, 10))
   if (!y || !m || !d) return null

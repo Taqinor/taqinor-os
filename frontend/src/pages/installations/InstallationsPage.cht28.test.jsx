@@ -477,4 +477,20 @@ describe('InstallationsPage (CHT28)', () => {
     expect(await screen.findByText('Aucun chantier')).toBeInTheDocument()
     expect(mocks.getChantiersSynthese).not.toHaveBeenCalled()
   })
+
+  // ACHT1522 — le calendrier lit LA date de pose servie (`date_pose`), la même
+  // que la liste et la fiche, jamais la seule date saisie (`date_pose_prevue`).
+  it('calendrier : le chantier paraît au jour de `date_pose`, pas de `date_pose_prevue`', async () => {
+    localStorage.setItem('taqinor.chantiers.view', 'calendrier')
+    const now = new Date()
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [
+      { id: 52, reference: 'CH-ACHT1522', client_nom: 'Client P', statut: 'planifie',
+        date_pose: `${ym}-24`, date_pose_prevue: `${ym}-10` },
+    ] } })
+    const { container } = renderPage()
+    await waitFor(() => expect(container.querySelector('.cal-chip')).not.toBeNull())
+    const jour = container.querySelector('.cal-chip').closest('.cal-cell').querySelector('.cal-day-number')
+    expect(jour.textContent).toBe('24')
+  })
 })

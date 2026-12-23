@@ -16,6 +16,7 @@ import {
   canMoveStatus,
   adjacentStatuses,
   refusDuGlisser,
+  datePoseDe,
 } from '../../../features/installations/statuses'
 import {
   buildKanbanAnnouncements,
@@ -100,9 +101,9 @@ const libelleRetard = (retard) => {
 }
 
 function ChantierCard({ inst, isNew }) {
-  // rejeu C1 — la date de pose servie par la liste (date_de_pose.py) ; repli
-  // sur la date saisie pour un appelant qui ne la sert pas.
-  const datePose = inst.date_pose !== undefined ? inst.date_pose : inst.date_pose_prevue
+  // rejeu C1 — la date de pose servie par la liste (date_de_pose.py), lue par
+  // la même fonction que la liste, la fiche et le calendrier (ACHT1522).
+  const datePose = datePoseDe(inst)
   return (
     <div className="kb-card kc-card" style={{ '--kb-accent': STATUS_COLORS[canonicalStatus(inst.statut)] }}>
       <div className="kc-card-top">
