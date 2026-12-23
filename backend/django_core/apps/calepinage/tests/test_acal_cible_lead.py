@@ -546,6 +546,8 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
             cible, factures = self._cibles(calepinage)
         self.assertIsNone(cible['panneaux'])
         self.assertIn('Conception du lead pas encore calculée', cible['refus'])
+        self.assertIn('à partir de sa fiche', cible['refus'])
+        self.assertNotIn('moteur', cible['refus'])
         self.assertFalse(cible['calcul_en_cours'])
         self.assertIsNone(factures['cible_factures'])
 
