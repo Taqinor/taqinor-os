@@ -445,7 +445,8 @@ class CalepinageDeLeadTest(unittest.TestCase):
 
         taux, lu = self._lire(types.SimpleNamespace(lead_id=7), self.CONCEPTION)
         self.assertEqual(taux, {'taux_autoconsommation': 0.42, 'taux_couverture': 0.61,
-                                'version': 3, 'panneaux': 6, 'kwc': None, 'batterie': True})
+                                'version': 3, 'panneaux': 6, 'kwc': None, 'batterie': True,
+                                'marche': 'residentiel'})
         lu.assert_called_once()
 
     def test_sans_lead_ou_sans_conception_complete_rien_n_est_lu(self):
@@ -457,7 +458,9 @@ class CalepinageDeLeadTest(unittest.TestCase):
         for conception in (None, dict(self.CONCEPTION, etat='refus'), dict(self.CONCEPTION, marche='agricole')):
             self.assertIsNone(self._lire(types.SimpleNamespace(lead_id=7), conception)[0])
 
-    def test_le_bloc_publie_les_taux_de_la_conception_et_le_dit(self):
+    def test_sans_batterie_le_bloc_publie_les_taux_de_la_simulation_et_le_dit(self):
+        """D-ACAL-324 — sans batterie, la simulation heure par heure fait foi (avant : les taux des douze
+        journées moyennes de la conception, ACAL2024) ; un marché professionnel garde ACAL2024."""
         from apps.calepinage.services.etapes import autoconsommation as etape
         from apps.calepinage.tests.test_calx190_autoconsommation import contexte_de_test, serie_de_test
 
@@ -466,11 +469,28 @@ class CalepinageDeLeadTest(unittest.TestCase):
             'taux_autoconsommation': 0.42, 'taux_couverture': 0.61, 'version': 3, 'panneaux': 6}})
         _serie, lu = etape.bloc_autoconsommation(serie_de_test(), contexte)
         self.assertNotEqual(propre['taux_couverture'], 0.61)
-        self.assertEqual((lu['taux_autoconsommation'], lu['taux_couverture']), (0.42, 0.61))
-        self.assertIn('conception du lead (version 3, 6 panneaux)', lu['definition'])
+        self.assertEqual((lu['taux_autoconsommation'], lu['taux_couverture']),
+                         (propre['taux_autoconsommation'], propre['taux_couverture']))
+        self.assertIn('simulation heure par heure', lu['definition'])
+        self.assertIn('la fiche du lead et le devis', lu['definition'])
         self.assertEqual(lu['energie'], propre['energie'])  # les énergies restent celles de la pose
         self.assertEqual(propre['definition'], etape.DEFINITION_TAUX)
-        self.assertEqual((propre['taux_source'], lu['taux_source']), ('pose', 'conception'))
+        self.assertEqual((propre['taux_source'], lu['taux_source']), ('pose', 'pose'))
+        contexte[etape.CLE_TAUX_CONCEPTION]['marche'] = 'commercial'
+        _serie, pro = etape.bloc_autoconsommation(serie_de_test(), contexte)
+        self.assertEqual((pro['taux_autoconsommation'], pro['taux_couverture'], pro['taux_source']),
+                         (0.42, 0.61, 'conception'))
+
+    def test_avec_batterie_les_taux_restent_ceux_de_la_conception_et_le_disent(self):
+        """ACAL2024 tient avec batterie : D-ACAL-324 ne touche que les dossiers sans batterie."""
+        from apps.calepinage.services.etapes import autoconsommation as etape
+
+        conception = {'taux_autoconsommation': 0.42, 'taux_couverture': 0.61, 'version': 3,
+                      'panneaux': 6, 'kwc': 3.55, 'batterie': True, 'marche': 'residentiel'}
+        lu = etape._taux_publies((0.5, 0.7), conception, 3.55, True)
+        self.assertEqual((lu['taux_autoconsommation'], lu['taux_couverture'], lu['taux_source']),
+                         (0.42, 0.61, 'conception'))
+        self.assertIn('conception du lead (version 3, 6 panneaux)', lu['definition'])
 
     def _bloc_de_lead(self, conception, kwc_pose=None):
         from apps.calepinage.services.etapes import autoconsommation as etape
@@ -506,12 +526,17 @@ class CalepinageDeLeadTest(unittest.TestCase):
         self.assertEqual(lu['taux_source'], 'autre_installation')
         self.assertIn('7 panneaux, 3,85 kWc)', lu['definition'])
 
-    def test_t4_x7_002_meme_installation_les_taux_de_la_conception(self):
-        """Même puissance, aucune batterie des deux côtés : la règle ACAL2024 tient (taux de la conception)."""
+    def test_t4_x7_002_meme_installation_sans_batterie_les_taux_de_la_simulation(self):
+        """Même puissance, aucune batterie des deux côtés : la simulation fait foi (D-ACAL-324 ; avant,
+        les taux de la conception), et ses taux sont ceux des énergies publiées à côté."""
         lu = self._bloc_de_lead({'taux_autoconsommation': 0.42, 'taux_couverture': 0.61, 'version': 3,
                                  'panneaux': 7, 'kwc': 3.55, 'batterie': False}, kwc_pose=3.55)
-        self.assertEqual((lu['taux_couverture'], lu['taux_source']), (0.61, 'conception'))
-        self.assertIn('conception du lead (version 3, 7 panneaux)', lu['definition'])
+        energie = lu['energie']
+        self.assertEqual(lu['taux_source'], 'pose')
+        self.assertNotEqual(lu['taux_couverture'], 0.61)
+        self.assertAlmostEqual(lu['taux_couverture'],
+                               energie['autoconsomme_kwh'] / energie['consommation_kwh'], places=3)
+        self.assertNotIn('conception du lead', lu['definition'])
 
     def test_t4_x7_002_aucun_taux_de_conception_pose_et_jamais_autre_installation(self):
         """Revue du 25/11 — sans taux de conception (pas de lead, conception incomplète au moment de
@@ -544,14 +569,23 @@ class CalepinageDeLeadTest(unittest.TestCase):
         range_ = self._bloc_de_lead(ancienne, kwc_pose=11.36)
         self.assertEqual(range_['taux_source'], 'autre_installation')
 
+        # D-ACAL-324 — la conception du jour décrit cette pose sans batterie : la simulation fait foi.
         servi = etape.relire_les_taux_a_la_conception(copy.deepcopy(range_), courante, 11.36)
         self.assertEqual((servi['taux_source'], servi['taux_autoconsommation'], servi['taux_couverture']),
-                         ('conception', 0.38, 0.66))
-        self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
+                         ('pose', range_['taux_autoconsommation'], range_['taux_couverture']))
+        self.assertEqual(servi['definition'], etape.DEFINITION_TAUX_SIMULATION)
         self.assertNotIn('version 3', servi['definition'])
         self.assertEqual(servi['energie'], range_['energie'])  # les énergies restent celles de la pose
 
-        # Sens inverse : rangé « conception », la conception change de puissance — les taux redeviennent
+        # Un bloc rangé AVANT la décision porte les taux de la conception : ceux de ses énergies sont servis.
+        ancien = dict(copy.deepcopy(range_), taux_source='conception', taux_autoconsommation=0.42,
+                      taux_couverture=0.61)
+        relu = etape.relire_les_taux_a_la_conception(ancien, courante, 11.36)
+        self.assertEqual(relu['taux_source'], 'pose')
+        self.assertAlmostEqual(relu['taux_couverture'], range_['taux_couverture'], places=3)
+        self.assertAlmostEqual(relu['taux_autoconsommation'], range_['taux_autoconsommation'], places=3)
+
+        # Sens inverse : rangé « pose », la conception change de puissance — les taux redeviennent
         # ceux des énergies publiées (jamais les anciens taux de la conception).
         meme = dict(ancienne, kwc=11.36)
         range_ = self._bloc_de_lead(meme, kwc_pose=11.36)
@@ -586,17 +620,22 @@ class CalepinageDeLeadTest(unittest.TestCase):
         return servi['autoconsommation']
 
     def test_r95_reprise_le_service_relit_la_conception_d_aujourd_hui(self):
-        """R95 n° 2 par l'appelant de production : ``resultat_calepinage`` sert les taux de la
-        conception COURANTE (version 5) à côté d'un bloc rangé sur la version 3. Mutant : retirer
+        """R95 n° 2 par l'appelant de production : ``resultat_calepinage`` relit la conception COURANTE
+        (version 5) à côté d'un bloc rangé sur la version 3 d'une autre puissance. D-ACAL-324 : sans
+        batterie, il sert les taux de la simulation (avant : ceux de la conception). Mutant : retirer
         l'appel à ``relire_les_taux_a_la_conception`` ⇒ le bloc rangé est servi, échec."""
+        from apps.calepinage.services.etapes import autoconsommation as etape
+
         ancienne = {'taux_autoconsommation': 0.42, 'taux_couverture': 0.61, 'version': 3,
                     'panneaux': 8, 'kwc': 5.68, 'batterie': False}
         courante = {'taux_autoconsommation': 0.38, 'taux_couverture': 0.66, 'version': 5,
                     'panneaux': 16, 'kwc': None, 'batterie': False}
         range_ = self._bloc_de_lead(ancienne, kwc_pose=11.36)
+        self.assertEqual(range_['taux_source'], 'autre_installation')
         servi = self._servi_par_resultat_calepinage(range_, courante)
         self.assertEqual((servi['taux_source'], servi['taux_autoconsommation'], servi['taux_couverture']),
-                         ('conception', 0.38, 0.66))
+                         ('pose', range_['taux_autoconsommation'], range_['taux_couverture']))
+        self.assertEqual(servi['definition'], etape.DEFINITION_TAUX_SIMULATION)
 
     def test_r95_reprise_une_autre_consommation_sert_la_part_du_jour_et_le_dit(self):
         """ACAL2083, décision du lot 26 voie (a) — la source unique de la part est la conception DU
@@ -609,7 +648,9 @@ class CalepinageDeLeadTest(unittest.TestCase):
         simulation (ce bloc, sans empreinte, ne se compare pas). (Avant la décision, ce test figeait
         l'inverse : le bloc de la version simulée, 53 % servis à côté d'un chiffrage à 55 %.)
         Mutants : rétablir le ``return`` de la garde ⇒ taux de la version 3, échec ; ne plus
-        ajouter la note ⇒ échec."""
+        ajouter la note ⇒ échec.
+        D-ACAL-324 — sans batterie, cette règle ne reste que pour un résultat ANCIEN, sans l'empreinte
+        de la consommation lue ; avec elle, la simulation à jour fait foi, sans note."""
         import copy
 
         from apps.calepinage.services.etapes import autoconsommation as etape
@@ -641,10 +682,12 @@ class CalepinageDeLeadTest(unittest.TestCase):
         self.assertEqual(relu['definition'].count(note), 1)
         self.assertEqual(relu['taux_couverture'], 0.66)
 
-        # Même version : la relecture d'aujourd'hui s'applique (aucune note).
-        servi = self._servi_par_resultat_calepinage(range_, dict(courante, version=3))
-        self.assertEqual(servi['taux_source'], 'conception')
-        self.assertNotIn("aujourd'hui en version", servi['definition'])
+        # Même version, ou empreinte de la consommation lue : la simulation fait foi (aucune note).
+        avec_empreinte = dict(range_, **{etape.CLE_CONSO_SIMULEE: {'version': 3, 'empreinte': 'a' * 64}})
+        for bloc, conception in ((range_, dict(courante, version=3)), (avec_empreinte, courante)):
+            servi = self._servi_par_resultat_calepinage(copy.deepcopy(bloc), conception)
+            self.assertEqual((servi['taux_source'], servi['taux_couverture']), ('pose', range_['taux_couverture']))
+            self.assertNotIn("aujourd'hui en version", servi['definition'])
 
     def test_acal2083_une_conception_recalculee_une_seule_part_celle_du_chiffrage(self):
         """ACAL2083 — MESURE des deux parts d'une même conception de lead, puis parité. Les deux
@@ -658,7 +701,9 @@ class CalepinageDeLeadTest(unittest.TestCase):
         simulation à jour, ``simulation_perimee`` False) ; correctif retenu à la lecture (lot 26,
         voie (a)), l'empreinte ne change pas. Mutant : ``relire_les_taux_a_la_conception`` rend le
         bloc rangé ⇒ 0,53 servi à côté de 55,3, échec. Mêmes nombres que l'écran
-        (``EtapeResultats.test.jsx``, ACAL2083)."""
+        (``EtapeResultats.test.jsx``, ACAL2083).
+        D-ACAL-324 — sans batterie, la simulation range désormais SES taux ; la parité ci-dessous reste
+        celle d'un résultat ancien (sans l'empreinte de la consommation lue)."""
         import types
 
         from apps.calepinage.services.etapes import autoconsommation as etape
@@ -677,7 +722,8 @@ class CalepinageDeLeadTest(unittest.TestCase):
         contexte['consommation'] = dict(contexte['consommation'], source={'origine': 'conception', 'version': 3})
         contexte['plans_poses'] = [{'kwc': 11.36}]
         _serie, range_ = etape.bloc_autoconsommation(serie_de_test(), contexte)
-        self.assertEqual((range_['taux_source'], range_['taux_couverture']), ('conception', 0.53))  # le 53 %
+        self.assertEqual(range_['taux_source'], 'pose')  # D-ACAL-324 : jamais le 53 % de la conception
+        self.assertNotEqual(range_['taux_couverture'], 0.53)
         chiffrage = _depuis_conception(v5, 'residentiel')['couverture_pct']
         self.assertEqual(chiffrage['valeur'], 55.3)  # le 55 %, celui de la carte
 
@@ -687,11 +733,17 @@ class CalepinageDeLeadTest(unittest.TestCase):
         self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
         self.assertEqual(servi['energie'], range_['energie'])
 
+        # Empreinte de la consommation rangée : la simulation à jour fait foi, sa part reste.
+        range_[etape.CLE_CONSO_SIMULEE]['empreinte'] = 'a' * 64
+        servi = self._servi_par_resultat_calepinage(range_, self._lire(lead, v5)[0])
+        self.assertEqual((servi['taux_source'], servi['taux_couverture']), ('pose', range_['taux_couverture']))
+
     def test_acal2083_la_note_et_l_etat_servi_suivent_la_meme_empreinte(self):
         """Une seule vérité entre le rapport et l'écran. Conception recalculée (version 3 → 5) à
         consommation ÉGALE : la simulation reste servie et le bloc ne parle ni de relancer ni d'une
         autre version. Consommation différente : la simulation est périmée (l'écran le dit et propose le
         calcul), pour le calepinage comme pour sa VARIANTE, qui lit le lead de son calepinage."""
+        import copy
         import types
         from unittest import mock
 
@@ -707,10 +759,18 @@ class CalepinageDeLeadTest(unittest.TestCase):
         contexte['consommation'] = dict(contexte['consommation'],
                                         source={'origine': 'conception', 'version': 3, 'empreinte': 'a' * 64})
         _serie, range_ = etape.bloc_autoconsommation(serie_de_test(), contexte)
-        servi = self._servi_par_resultat_calepinage(range_, conception(5))
-        self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
-        self.assertNotIn("aujourd'hui en version", servi['definition'])
-        self.assertNotIn('relancer la simulation', servi['definition'])
+        # D-ACAL-324 — sans batterie, les taux servis sont ceux de la simulation ; avec batterie, ceux de
+        # la conception du jour. Dans les deux cas, ni autre version ni relance dans la définition.
+        avec = copy.deepcopy(range_)
+        avec['energie']['apres_batterie'] = True
+        servi_avec = self._servi_par_resultat_calepinage(avec, dict(conception(5), batterie=True))
+        self.assertEqual((servi_avec['taux_source'], servi_avec['taux_couverture']), ('conception', 0.66))
+        self.assertIn('conception du lead (version 5, 16 panneaux)', servi_avec['definition'])
+        servi = self._servi_par_resultat_calepinage(copy.deepcopy(range_), conception(5))
+        self.assertEqual((servi['taux_source'], servi['taux_couverture']), ('pose', range_['taux_couverture']))
+        for lu in (servi_avec, servi):
+            self.assertNotIn("aujourd'hui en version", lu['definition'])
+            self.assertNotIn('relancer la simulation', lu['definition'])
 
         pivot = types.SimpleNamespace(lead_id=7, roof_layout={},
                                       resultat={'simulation': {'hash_entree': 'h'}, 'autoconsommation': range_})

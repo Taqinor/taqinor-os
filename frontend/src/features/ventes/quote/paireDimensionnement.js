@@ -92,7 +92,7 @@ export function issueRecalculDimensionnement({
   const t = apercuCi?.conseil ?? apercuCi?.donnees?.taille
   if (!marcheCi || !(Number(t?.nb_panneaux) > 0)) {
     return {
-      erreur: 'Le moteur C&I n\'a pas encore retenu de taille : complétez le '
+      erreur: 'Le moteur commerce et industrie n\'a pas encore retenu de taille : complétez le '
         + 'profil de consommation du site, puis réessayez.',
     }
   }

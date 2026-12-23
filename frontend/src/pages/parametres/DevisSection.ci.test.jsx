@@ -124,7 +124,7 @@ describe('CCAT102 — état enregistré des prestations C&I', () => {
     const journal = rendre()
     await waitFor(() => expect(getPretDevisCi).toHaveBeenCalledTimes(1))
     expect(screen.queryByTestId('prestations-ci-resume')).toBeNull()
-    fireEvent.change(screen.getByLabelText('Transport C&I — Par panneau HT'), { target: { value: '9' } })
+    fireEvent.change(screen.getByLabelText('Transport commerce et industrie — Par panneau HT'), { target: { value: '9' } })
     expect(journal.at(-1).forfaits_ci.transport_ci.par_panneau_ht).toBe('9')
   })
 })
@@ -134,7 +134,7 @@ describe('CIQ106 — prestations C&I et bande prix/kWc', () => {
     rendre()
     const ancre = document.getElementById('prestations-ci')
     expect(ancre).not.toBeNull()
-    expect(ancre).toHaveTextContent('Prestations C&I')
+    expect(ancre).toHaveTextContent('Prestations commerce et industrie')
   })
 
   // CCAT103 — tableau compact : en-têtes une fois, intro de calcul, effet de la bande.
@@ -159,13 +159,13 @@ describe('CIQ106 — prestations C&I et bande prix/kWc', () => {
 
   it('CCAT103 — la saisie envoie la même forme forfaits_ci qu’avant (montant, source, date)', () => {
     const journal = rendre()
-    fireEvent.change(screen.getByLabelText('Transport C&I — Par panneau HT'), { target: { value: '12.5' } })
-    fireEvent.change(screen.getByLabelText('Transport C&I — source'), { target: { value: 'Offre transporteur' } })
-    fireEvent.change(screen.getByLabelText('Transport C&I — date'), { target: { value: '2026-10-01' } })
+    fireEvent.change(screen.getByLabelText('Transport commerce et industrie — Par panneau HT'), { target: { value: '12.5' } })
+    fireEvent.change(screen.getByLabelText('Transport commerce et industrie — source'), { target: { value: 'Offre transporteur' } })
+    fireEvent.change(screen.getByLabelText('Transport commerce et industrie — date'), { target: { value: '2026-10-01' } })
     expect(journal.at(-1).forfaits_ci).toEqual({
       transport_ci: { par_panneau_ht: '12.5', source: 'Offre transporteur', date: '2026-10-01' },
     })
-    expect(screen.getByLabelText('Transport C&I — Par panneau HT')).toHaveAttribute('step', 'any')
+    expect(screen.getByLabelText('Transport commerce et industrie — Par panneau HT')).toHaveAttribute('step', 'any')
   })
 
   it('aucune valeur pré-remplie : chaque prestation est « prix à renseigner »', () => {

@@ -1970,9 +1970,9 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
                 calepinage, 'appel_offre_id', None) else 'à la conception', reconciliation['ecart']))
     if terre['justification_requise'] and not terre['justification_fournie']:
         messages.append(
-            "prise de terre non fournie au marché : la justification de "
-            "continuité de la terre existante (NF C 15-100 §542) reste à "
-            "cocher avant publication")
+            "Aucune prise de terre n'est vendue sur ce dossier : cochez "
+            "« Justification de la continuité de la terre existante » "
+            "(NF C 15-100 §542) avant de publier.")
     messages.extend(conception.manquantes)
     messages.extend(materiel['absents'])
     if conception.temperatures is not None and conception.temperatures.mention:
@@ -2765,8 +2765,8 @@ def _motifs_de_la_terre(terre):
 
         motifs.append(_motif_publication(
             'TERRE_JUSTIFICATION_MANQUANTE', STATUT_BLOQUANT,
-            "prise de terre non fournie au marché : la justification de "
-            "continuité de la terre existante reste à cocher",
+            "Aucune prise de terre n'est vendue sur ce dossier : cochez "
+            "« Justification de la continuité de la terre existante ».",
             'NF C 15-100 §542'))
     motifs.extend(_motif_publication('TERRE_OMISE', STATUT_MOTIF_OMIS, motif)
                   for motif in terre.get('omissions') or ())

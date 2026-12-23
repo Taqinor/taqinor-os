@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
 import { render, screen, act, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import crmApi from '../../../api/crmApi'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -131,6 +132,25 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
   }
   const lancerPalette = () => act(() => { actions.find((a) => a.id === 'lw-devis-auto').run() })
   const nettoyer = () => { window.removeEventListener('taqinor:lead-workspace-actions', ecoute); sessionStorage.clear() }
+
+  it('cible refusée (« 1.234,5 ») → la palette retient le devis et remontre le champ, même onglet quitté', async () => {
+    const user = userEvent.setup()
+    const champ = await monter()
+    fireEvent.change(champ, { target: { value: '3.5' } })
+    fireEvent.blur(champ)
+    fireEvent.change(champ, { target: { value: '1.234,5' } })
+    fireEvent.blur(champ)
+    await user.click(screen.getByRole('tab', { name: /Historique/ }))
+    expect(document.getElementById('lw-devis-kwc')).toBeNull()
+    lancerPalette()
+    expect(screen.queryByTestId('devis-panel')).toBeNull()
+    expect(await screen.findByText(/Écrivez par exemple 1234,5/)).toBeInTheDocument()
+    // La saisie corrigée libère le devis.
+    fireEvent.change(document.getElementById('lw-devis-kwc'), { target: { value: '4' } })
+    lancerPalette()
+    expect(screen.getByTestId('devis-panel')).toHaveAttribute('data-kwc', '4')
+    nettoyer()
+  })
 
   it('taille tapée → la palette ouvre le devis automatique avec cette taille', async () => {
     const champ = await monter()

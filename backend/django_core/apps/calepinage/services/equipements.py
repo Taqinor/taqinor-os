@@ -546,6 +546,14 @@ def longueurs_saisies_ouvertes(jour=None):
     return ouvertes(jour)
 
 
+def liaison_ac_tracee_ouverte(jour=None):
+    """Liaison AC tracée — la coupure du tracé AC, lue par la porte
+    ``apps.ventes.selectors_calepinage.liaison_ac_tracee_ouverte`` (cliquet ACAL1009)."""
+    from apps.ventes.selectors_calepinage import liaison_ac_tracee_ouverte as ouverte
+
+    return ouverte(jour)
+
+
 def pans_du_document(document):
     """D-ACAL-169 — les pans d'un document de pose, lus par la porte
     ``apps.ventes.services.pans_du_document`` (cliquet ACAL1009 :

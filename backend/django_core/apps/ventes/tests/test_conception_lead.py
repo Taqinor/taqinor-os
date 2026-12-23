@@ -50,7 +50,7 @@ CLES_SUPPOSITION = {'code', 'champ', 'valeur', 'source', 'message'}
 CLES_DECLENCHEUR = {'raison', 'champs', 'origine'}
 CLES_CHAMP_MODIFIE = {'champ', 'avant', 'apres'}
 ORIGINES = {'lead_entrees_modifiees', 'pose_enregistree', 'regles',
-            'remplissage', 'manuel', 'filet'}
+            'remplissage', 'manuel', 'filet', 'calepinage_simule'}
 CLES_ECART = {'valeur', 'devis', 'conception', 'devis_ref',
               'reviser_possible', 'mise_a_jour_proposee', 'courante_refusee'}
 CLES_REFUS = {'code', 'champ', 'message'}

@@ -620,11 +620,15 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     # d'abord recalculée sur le calepinage d'aujourd'hui, puis relue (re-contrôlée au rangement).
     from apps.ventes.horaire.batterie_servie import (
         CLE_BATTERIE_ENVOI, batterie_servie_a_jour, bilan_a_ranger_a_l_envoi)
+    from apps.ventes.horaire.bilan_sans_batterie import (
+        CLE_SANS_ENVOI, bilan_sans_a_jour, bilan_sans_a_ranger_a_l_envoi)
     bloc_etude = (devis.etude_params or {}).get('etude_horaire')
-    if isinstance(bloc_etude, dict) and not batterie_servie_a_jour(devis, bloc_etude):
+    if isinstance(bloc_etude, dict) and not (
+            batterie_servie_a_jour(devis, bloc_etude) and bilan_sans_a_jour(devis, bloc_etude)):
         from apps.ventes.domain.etudes import rafraichir_etude_horaire_devis
         rafraichir_etude_horaire_devis(devis, force=True)
     batterie_envoi = bilan_a_ranger_a_l_envoi(devis)
+    sans_envoi = bilan_sans_a_ranger_a_l_envoi(devis)  # D-ACAL-324 : le dossier sans batterie
     naissance = _naissance_ecretage_demandee(devis)  # lot 69 : décidée en brouillon, avant la bascule
     champs = ['date_envoi']
     if statut is not None:
@@ -638,6 +642,9 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     if batterie_envoi or CLE_BATTERIE_ENVOI in (devis.etude_params or {}):
         from apps.ventes.domain.etude_schema import ENVOI, ecrire
         ecrire(devis, proprietaire=ENVOI, **{CLE_BATTERIE_ENVOI: batterie_envoi})
+    if sans_envoi or CLE_SANS_ENVOI in (devis.etude_params or {}):
+        from apps.ventes.domain.etude_schema import ENVOI, ecrire
+        ecrire(devis, proprietaire=ENVOI, **{CLE_SANS_ENVOI: sans_envoi})
     # QX23be — fige la marge interne au moment de l'envoi (manager-only).
     refresh_marge_snapshot(devis)
     # QJR668 — fige les clauses/CGV de l'affaire au moment de l'envoi.

@@ -516,15 +516,16 @@ class DevisAutoCITests(_Base):
         CompanyProfile.objects.filter(company=self.co).update(forfaits_ci={})
         erreur = self._refus(self._lead(conso_mensuelle_kwh=Decimal('6000')))
         self.assertEqual(erreur.field, 'composition')
-        self.assertIn('Études et ingénierie C&I', erreur.message)
-        self.assertIn('Pose des modules C&I', erreur.message)
-        self.assertIn('Paramètres › Devis › Prestations C&I', erreur.message)
+        self.assertIn('Études et ingénierie', erreur.message)
+        self.assertIn('Pose des modules', erreur.message)
+        self.assertNotIn('C&I', erreur.message)  # R92-04
+        self.assertIn('Paramètres › Devis › Prestations commerce et industrie', erreur.message)
 
     def test_coffret_ac_sans_prix_refus(self):
         Produit.objects.filter(company=self.co, role_ci='coffret_ac').update(prix_vente=0)
         erreur = self._refus(self._lead(conso_mensuelle_kwh=Decimal('6000')))
         self.assertEqual(erreur.field, 'composition')
-        self.assertIn('Coffret AC C&I', erreur.message)
+        self.assertIn('Coffret AC', erreur.message)
 
     def test_type_de_toit_inconnu_structure_et_cables_chiffres_d_office(self):
         # Fondateur 26/10/2026 — jamais de prix vide : toit inconnu ⇒ structure

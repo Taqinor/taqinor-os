@@ -504,7 +504,7 @@ function AtelierToiture({
       enPause: () => builderApi.current?.ajoutDePanEnCours?.() === true // ACAL1329 — rien avant le dernier point
         || releveRef.current?.glisseEnCours() === true, // ACAL1347 — ni pendant un glissé : écrit après le relâchement
       hacher: empreinteSansVue, // ACAL1345 — choisir un pan dans la liste n'écrit aucun brouillon
-      enregistrementEnCours: () => enregistrementEnVolRef.current, // T4-U4-025
+      enregistrementEnCours: () => enregistrementEnVolRef.current, aucunGeste: () => gestesRef.current?.aGeste() === false, // T4-U4-025, ACAL1661
       referenceInitiale: () => hashSceneReferenceRef.current, // T4-U4-025 — clé neuve : référence = document enregistré
     })
     gestionnaireBrouillonRef.current = gestionnaire

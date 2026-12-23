@@ -387,13 +387,15 @@ def longueur_dc(layout, cheminement, *, tracees=None):
         )), ())
 
 
-def longueur_ac(cheminement):
-    """``(Longueur | None, manques)`` — la liaison onduleur → TGBT, SAISIE.
+def longueur_ac(cheminement, *, tracee=None):
+    """``(Longueur | None, manques)`` — la liaison onduleur → TGBT.
 
-    Aucun plan de toiture ne porte le chemin jusqu'au tableau général : cette
-    longueur est saisie, et son absence empêche toute section AC (jamais un
-    forfait de 15 m).
+    ``tracee`` (:func:`_ac_tracee`) l'emporte quand le plan porte le chemin
+    jusqu'au tableau général ; sinon cette longueur est SAISIE, et son absence
+    empêche toute section AC (jamais un forfait de 15 m).
     """
+    if tracee is not None:
+        return (tracee, ())
     valeur = _nombre((cheminement or {}).get('onduleur_vers_tgbt_m'))
     if valeur is None:
         return (None, ("liaison onduleur → TGBT non saisie (m) : aucun plan "
@@ -488,7 +490,9 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
             (:func:`jour_du_calcul_servi`). La même date commande les
             longueurs saisies : avant
             ``regles_calcul.COUPURE_LONGUEURS_SAISIES``, ``dc_m`` / ``ac_m``
-            ne servent pas et ``dc_m`` éteint le tracé (règle d'alors).
+            ne servent pas et ``dc_m`` éteint le tracé (règle d'alors). De
+            même le tracé AC du plan passe avant les longueurs AC saisies à
+            partir de ``regles_calcul.COUPURE_LIAISON_AC_TRACEE``.
 
     Returns:
         ``{cables, longueurs, omissions, noyau}`` — ``omissions`` dit, en
@@ -542,7 +546,8 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
         # manque (CALX210).
         ac, manques_ac = None, ()
     else:
-        ac, manques_ac = longueur_ac(cheminement)
+        ac, manques_ac = longueur_ac(
+            cheminement, tracee=None if getattr(conception, 'micro_seul', False) else _ac_tracee(document, jour))
         if liaisons_uniques:
             ac, manques_ac = longueur_ou_saisie(ac, manques_ac, conception.entree, 'ac_m')
     omissions.extend(manques_ac)
@@ -658,6 +663,16 @@ def _tracees(document, jour=None):
     if not liaison_dc_tracee_ouverte(jour):
         return None
     return courses_tracees(document) or None
+
+
+def _ac_tracee(document, jour=None):
+    """Liaison AC tracée — la ``Longueur`` onduleur → TGBT du plan, ou ``None`` (rien de
+    tracé, ou calcul d'avant ``regles_calcul.COUPURE_LIAISON_AC_TRACEE``, lu avec la
+    règle des longueurs saisies)."""
+    from .equipements import liaison_ac_tracee_ouverte
+    from .liaison_dc_tracee import liaison_ac_tracee
+
+    return liaison_ac_tracee(document) if liaison_ac_tracee_ouverte(jour) else None
 
 
 #: Liaison DC tracée (revue, point 3) — le préfixe des messages du câble ``W1``

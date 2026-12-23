@@ -85,13 +85,13 @@ class ManqueSansNomTechniqueTest(unittest.TestCase):
 
     def test_terre_a_cocher_dite_une_seule_fois_quand_le_controle_bloque(self):
         # Même demande, deux sources : le contrôle bloquant et l'avertissement d'information — une seule ligne.
-        info = ('prise de terre non fournie au marché : la justification de continuité de la terre existante '
-                '(NF C 15-100 §542) reste à cocher avant publication')
+        info = ('Aucune prise de terre n\'est vendue sur ce dossier : cochez « Justification de la continuité '
+                'de la terre existante » (NF C 15-100 §542) avant de publier.')
         autre = 'quelque chose de neuf'
         controle = {'code': 'terre_protections', 'etat': 'bloquant', 'libelle': 'Terre et protections',
                     'cible': {'onglet': 'electrique', 'champ': ''}, 'valeur_texte': 'à régler',
-                    'cause': 'Prise de terre non fournie au marché : la justification de continuité de la terre '
-                             'existante reste à cocher'}
+                    'cause': 'Aucune prise de terre n\'est vendue sur ce dossier : cochez « Justification de la '
+                             'continuité de la terre existante ».'}
         avec = regrouper_manque([autre, info], controles_electriques=[controle])
         self.assertEqual([ligne['code'] for ligne in avec], ['terre_protections', 'divers'])
         self.assertEqual(avec[1]['message'], autre)

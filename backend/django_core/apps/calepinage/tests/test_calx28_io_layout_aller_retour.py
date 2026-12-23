@@ -17,7 +17,6 @@ Needs the ORM (TestCase) — NON EXÉCUTÉ dans cette session (aucune base
 disponible sur cet hôte, voir LANE_RULES_CALX.md §3). À lancer avec :
     python manage.py test apps.calepinage.tests.test_calx28_io_layout_aller_retour -v2
 """
-import copy
 import json
 from pathlib import Path
 
@@ -39,10 +38,8 @@ _SCHEMA = (Path(__file__).resolve().parents[1] / 'contract_samples'
 with open(_SCHEMA, encoding='utf-8') as _fichier:
     _DOCUMENT_VALIDE = json.load(_fichier)['exemple']
 
-#: Le même document une fois RANGÉ : le premier pan est en taille automatique, son besoin ne s'enregistre pas
-#: (D-ACAL-318) ; celui du second, choisi à la main, reste.
-_DOCUMENT_RANGE = copy.deepcopy(_DOCUMENT_VALIDE)
-del _DOCUMENT_RANGE['zones'][0]['neededPanels']
+#: Le même document une fois RANGÉ : l'exemple ne porte déjà aucun besoin sur son pan automatique (D-ACAL-318).
+_DOCUMENT_RANGE = _DOCUMENT_VALIDE
 
 
 class AllerRetourHttpTest(TestCase):

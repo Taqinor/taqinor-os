@@ -355,7 +355,7 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None, ma
 
 
 #: Le sujet « justification de la terre existante » : début de la phrase d'avertissement (``electrique.py``).
-_SUJET_TERRE_A_COCHER = 'prise de terre non fournie au marché'
+_SUJET_TERRE_A_COCHER = "aucune prise de terre n'est vendue sur ce dossier"
 
 
 def _meme_phrase(texte):
