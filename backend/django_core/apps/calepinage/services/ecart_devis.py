@@ -133,18 +133,16 @@ def _batterie_du_devis_non_simulee(calepinage, blocs):
     taux = (blocs.get('autoconsommation') or {}).get('taux_couverture')
     if not isinstance(taux, (int, float)) or isinstance(taux, bool) or (blocs.get('batterie') or {}).get('groupes'):
         return None
-    from .arbitrage_devis import _lignes_du_devis
     from .batterie_du_devis import geste_pour_la_compter
-    from .devis import _devis_lie_actif
+    from .batterie_du_dossier import devis_et_lignes
 
-    devis = _devis_lie_actif(calepinage)
-    lignes = _lignes_du_devis(devis) if devis is not None else []
+    devis, lignes = devis_et_lignes(calepinage)
     if not any(ligne['element'] == 'batterie' for ligne in lignes):
         return None
     reference = devis.reference or ''
     return {'reference': reference,
             'phrase': PHRASE_SANS_LA_BATTERIE_DU_DEVIS % (' ' + reference if reference else ''),
-            'geste': geste_pour_la_compter(blocs.get('batterie'), lignes, getattr(calepinage, 'roof_layout', None))}
+            'geste': geste_pour_la_compter(blocs.get('batterie'), calepinage)}
 
 
 def _ecart_devis(calepinage, p50):

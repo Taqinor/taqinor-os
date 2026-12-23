@@ -595,7 +595,7 @@ const emetteur = identiteEmetteur(data && 'emetteur' in data ? data.emetteur : u
 // ACAL314 — chemin du proxy Django ; ASEC53 — chargé par le relais same-origin (preuve OTP).
 // P97-03 — l'image d'étude d'un toit qui porte une zone réservée a été prise avec son repère interne écrit
 // dessus (« Bande technique — interdite ») : elle n'est pas montrée au client, la vue 3D suffit.
-const roofImg = urlAfficheToiture(API_BASE, data?.roof_image_url) && !data?.roof_layout?.exclusionZones?.length
+const roofImg = urlAfficheToiture(API_BASE, data?.roof_image_url) && !(data?.roof_layout as { exclusionZones?: unknown[] } | null | undefined)?.exclusionZones?.length
   ? relaisAfficheToiture(token) : null;
 const clientName = data?.client_name || q?.client_name || 'Client';
 const reference = data?.reference || q?.ref || '';
@@ -5257,7 +5257,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                           {va.prixParKwcTtc !== null && (
                             <p class="mt-1 text-xs text-lune-faint">
                               <span data-i18n data-fr="soit" data-en="i.e." data-ar="أي">soit</span>{' '}
-                              <span dir="ltr">{formatMAD(va.prixParKwcTtc)}/kWc</span>
+                              <span dir="ltr">{formatMAD(va.prixParKwcTtc)}</span>{' '}
+                              <span data-i18n data-fr="par kWc installé" data-en="per installed kWp" data-ar="لكل kWc مركّب">par kWc installé</span>
                             </p>
                           )}
 

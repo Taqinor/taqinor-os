@@ -629,13 +629,13 @@ describe('détail électrique — les groupes viennent du serveur (jamais du lib
 
 describe('détail électrique — libellés affichés', () => {
   it('la chaîne est le SEUL libellé traduit (un calibre ne se traduit pas)', () => {
-    expect(chaineLabel({ nb_modules: 16, mppt: 1, pan: 2 }, 'fr')).toBe('16 modules · MPPT 1 · pan 2');
-    expect(chaineLabel({ nb_modules: 16, mppt: 1, pan: 2 }, 'en')).toBe('16 modules · MPPT 1 · roof section 2');
-    expect(chaineLabel({ nb_modules: 16, mppt: 1, pan: 2 }, 'ar')).toContain('MPPT 1');
+    expect(chaineLabel({ nb_modules: 16, mppt: 1, pan: 2 }, 'fr')).toBe('16 panneaux · entrée onduleur 1 · zone 2');
+    expect(chaineLabel({ nb_modules: 16, mppt: 1, pan: 2 }, 'en')).toBe('16 panels · inverter input 1 · area 2');
+    expect(chaineLabel({ nb_modules: 16, mppt: 1, pan: 2 }, 'ar')).not.toContain('MPPT');
   });
 
-  it('un morceau absent disparaît du libellé (jamais « MPPT — »)', () => {
-    expect(chaineLabel({ nb_modules: 12 }, 'fr')).toBe('12 modules');
+  it('un morceau absent disparaît du libellé (jamais « entrée onduleur — »)', () => {
+    expect(chaineLabel({ nb_modules: 12 }, 'fr')).toBe('12 panneaux');
     expect(protectionLabel({ designation: 'Coffret AC' })).toBe('Coffret AC');
     expect(cableLabel({ section_mm2: 6 })).toBe('6 mm²');
     expect(cableLabel({})).toBe('');
@@ -643,7 +643,7 @@ describe('détail électrique — libellés affichés', () => {
 
   it('l’organe porte son repère, sa désignation et son calibre — jamais sa quantité', () => {
     const o = { repere: 'Q1', designation: 'Disjoncteur DC chaîne 1', calibre: '16 A', quantite: 2 };
-    expect(protectionLabel(o)).toBe('Q1 · Disjoncteur DC chaîne 1 · 16 A');
+    expect(protectionLabel(o)).toBe('Disjoncteur DC chaîne 1 · 16 A · Q1');
   });
 
   it('la liaison porte ce qu’elle relie, sa section et sa longueur (virgule décimale)', () => {

@@ -578,12 +578,12 @@ def _chaines_max_par_mppt(specs):
 
 
 # ───────────────────────────────────────────────────────── la batterie
-def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None):
+def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None, ligne=None):
     """ACAL166/ACAL168 — LA résolution de la batterie d'un calepinage.
 
     UNE fonction pour deux lecteurs : la simulation (``simulation._declaration_
     batterie``) et le dessin du schéma (``entree_electrique``) lisent la MÊME
-    déclaration, jamais deux copies qui divergeraient.
+    déclaration (``batterie_du_dossier.batterie_resolue`` décide et passe ``ligne``, celle du devis).
 
     La déclaration est celle de l'ENTRÉE électrique enregistrée
     (``donnees['batterie']``). Le PRODUIT et les PACKS prennent, à défaut de
@@ -609,7 +609,7 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None):
         donnees, dict) else None
     saisie = dict(saisie) if isinstance(saisie, dict) else {}
 
-    equipements = equipements_du_calepinage(calepinage)
+    equipements = {'batterie': ligne} if ligne is not None else equipements_du_calepinage(calepinage)
     bloc = equipements.get('batterie') if isinstance(equipements,
                                                      dict) else None
     produit_devis = None
@@ -655,7 +655,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
                       zone_keraunique=False, inclure_prise_terre=False,
                       plafond_kwc_par_onduleur=None, regime=None,
                       batterie=False, batterie_designation='',
-                      batterie_kwh=None, batterie_v_nominal=None, batterie_unites=0,
+                      batterie_kwh=None, batterie_v_nominal=None, batterie_unites=0, batterie_lignes=(),
                       tolerance_orientation_deg=None):
     """L'``EntreeElectrique`` du noyau, construite depuis le CALEPINAGE.
 
@@ -683,12 +683,12 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
         # le « TT » par défaut du noyau.
         regime=regime or None,
         # ACAL168 — le parc de stockage DÉCLARÉ : le schéma dessine le bloc
-        # « Batterie » et nomme son matériel. Le booléen est la seule chose
-        # qui pilote les règles ; l'identité, elle, est descriptive.
+        # « Batterie » et nomme son matériel. Seul le booléen pilote les règles.
         batterie=bool(batterie),
         batterie_designation=str(batterie_designation or ''),
         batterie_kwh=float(batterie_kwh or 0.0),
         batterie_v_nominal=float(batterie_v_nominal or 0.0), batterie_unites=int(batterie_unites or 0),
+        batterie_lignes=tuple(batterie_lignes),
         # Le calepinage câble des chaînes INÉGALES d'une entrée MPPT à l'autre
         # quand la partition égale ne tient pas (Isc d'entrée dépassé,
         # modules hors chaîne) ; une conception valide reste celle d'avant.
