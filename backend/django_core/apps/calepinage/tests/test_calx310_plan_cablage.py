@@ -250,6 +250,22 @@ class PlanDeCablageTest(unittest.TestCase):
         self.assertIn('calepinage abababababab', self.svg)
 
 
+class NumerosDesModulesTest(unittest.TestCase):
+    def test_p102_15_chaque_module_porte_le_numero_du_plan_de_pose(self):
+        toit = layout()
+        for rang, panneau in enumerate(
+                toit['zones'][0]['geometry']['panels']):
+            panneau['n'] = 13 + rang
+        plan = _plan_de_cablage(toit, [ligne(n, 1) for n in range(13, 25)])
+        racine = ET.fromstring(svg_de(plan).split('?>', 1)[1])
+        groupe = [e for e in racine.iter()
+                  if e.get('class') == 'numeros-modules']
+        self.assertEqual(len(groupe), 1)
+        self.assertEqual(
+            sorted(int(e.text) for e in groupe[0]
+                   if e.tag.endswith('text')), list(range(13, 25)))
+
+
 class EmpriseVraieDesModulesTest(unittest.TestCase):
     """ACAL605 — plan et calque CHAINES dessinent l'emprise VRAIE."""
 
