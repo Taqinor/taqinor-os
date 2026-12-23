@@ -124,10 +124,11 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     rendre()
     // fin-ecrans T2-5 — en route, la carte du haut dit l'arrivée (minutes du serveur)
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Votre équipe arrive, dans environ 12 minutes')
-    // compact : technicien + distance, sans répéter l'arrivée, le statut, le site ni le créneau
+    // ACHT1406 écart 2 — la distance servie est dite dans la carte du haut, sans bloc ni nom de compte
     expect(screen.queryByTestId('suivi-statut')).toBeNull()
-    expect(screen.getByTestId('suivi-eta')).toHaveTextContent('Le technicien est à environ 4 km.')
-    expect(screen.queryByText(/Arrivée estimée/)).toBeNull()
+    expect(screen.getByText(/^Votre équipe est à environ 4\skm\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Votre intervention' })).toBeNull()
+    expect(screen.queryByText(/Technicien|Arrivée estimée/)).toBeNull()
   })
 
   it('fid-tel-2 — la fenêtre servie à la racine est dite quand la pose ne la sert pas', async () => {

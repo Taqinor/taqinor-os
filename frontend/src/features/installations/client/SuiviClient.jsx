@@ -1,4 +1,4 @@
-import { normalizePhoneE164 } from '../../../lib/format'
+import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
@@ -54,6 +54,15 @@ function ligneFenetre(intervention) {
   const quand = jour ? ` ${jour},` : ''
   return fin ? `Arrivée prévue${quand} entre ${debut} et ${fin}.` : `Arrivée prévue${quand} à partir de ${debut}.`
 }
+// Distance à la française (« 4,2 km ») ; rien sans valeur servie.
+function lignesArrivee(arrivee, enRoute) {
+  if (!arrivee) return []
+  const km = arrivee.distance_km != null ? `${formatNumber(arrivee.distance_km, { maxDecimals: 1 })}${NB}km` : null
+  return [
+    !enRoute && arrivee.eta_minutes != null ? `Arrivée estimée dans environ ${arrivee.eta_minutes} minutes.` : null,
+    km ? `Votre équipe est à environ ${km}.` : null,
+  ].filter(Boolean)
+}
 const enLettres = (n) => (n >= 0 && n <= 10 ? NOMBRES[n] : String(n))
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const entierPositif = (n) => Number.isInteger(n) && n > 0
@@ -98,9 +107,11 @@ const Icone = ({ d }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
 )
 
-/* fin-ecrans T2-5 — `arrivee` (facultatif) : l'équipe du jour est EN ROUTE.
-   La carte du haut le dit d'abord ; les minutes ne viennent que du serveur
-   (`eta_minutes`), jamais d'une estimation de la page. */
+/* fin-ecrans T2-5 — `arrivee` (facultatif) : { en_route, eta_minutes, distance_km }
+   de l'intervention du jour. En route (défaut quand `en_route` n'est pas dit), la
+   carte du haut le dit d'abord ; minutes et distance ne viennent que du serveur,
+   jamais d'une estimation de la page. ACHT1406 écart 2 : ces lignes vivaient dans
+   un bloc « Votre intervention » ajouté, avec le nom d'un compte : bloc retiré. */
 /* fid-tel-2 — `intervention` (facultatif) : { date_prevue, fenetre_debut,
    fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
 export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null }) {
@@ -122,8 +133,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   useDocumentTitle(niveauTitre === 1
     ? `Suivi de votre installation${s.societe?.nom ? ` · ${s.societe.nom}` : ''}` : null)
 
+  const enRoute = !!arrivee && arrivee.en_route !== false
   let titre
-  if (arrivee) {
+  if (enRoute) {
     titre = arrivee.eta_minutes != null
       ? `Votre équipe arrive, dans environ ${arrivee.eta_minutes} minutes`
       : 'Votre équipe est en route'
@@ -134,8 +146,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   else titre = 'Votre installation solaire'
   // Rejeu N3 — l'étape est celle du statut ; une arrivée du jour ajoute seulement
   // cette ligne, et la date de pose reste dite jusqu'à la fin de la pose.
-  const surPlace = !arrivee && s.pose?.equipe_sur_place === true
+  const surPlace = !enRoute && s.pose?.equipe_sur_place === true
   const lignes = [
+    ...lignesArrivee(arrivee, enRoute),
     surPlace ? "Votre équipe est sur place aujourd'hui." : null,
     rang === 4 && datePose ? `Date de votre pose : ${datePose}.` : null,
     ...(avantPose ? lignesEquipe(s.pose, s.equipe) : []),
