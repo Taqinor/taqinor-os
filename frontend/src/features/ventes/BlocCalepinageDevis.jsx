@@ -4,6 +4,8 @@ import ventesApi from '../../api/ventesApi'
 import calepinageApi from '../../api/calepinageApi'
 import { ECRITURE_LENTE, relireApresEcriture } from '../calepinage/delaiReseau'
 import AnnonceVersion2 from '../calepinage/AnnonceVersion2'
+import EcartsDevis from '../calepinage/commun/EcartsDevis'
+import { ApercuResync } from '../calepinage/BoutonDevis'
 import useVersion2AConfirmer from '../calepinage/useVersion2AConfirmer'
 
 /* ============================================================================
@@ -58,6 +60,9 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
   const [enCours, setEnCours] = useState(false)
   const [retour, setRetour] = useState(null)
 
+  const [devisEnEcart, setDevisEnEcart] = useState(null)
+  const [apercu, setApercu] = useState(null)
+
   const lire = useCallback(() => Promise.resolve(ventesApi.getDevisById(devisId))
     .then((r) => r?.data ?? null)
     .catch(() => null), [devisId])
@@ -77,7 +82,9 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
   })
   if (!calepinage?.id) return null
 
-  const aJour = calepinage.a_jour
+  // P98-03 — un matériel différent attend un choix : le devis n'est pas « à jour ».
+  const enEcart = devisEnEcart != null && String(devisEnEcart) === String(devisId)
+  const aJour = enEcart && calepinage.a_jour === true ? null : calepinage.a_jour
   const bandeau = aJour === false && statut === 'brouillon'
 
   const resynchroniser = async () => {
@@ -103,6 +110,40 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
         onResynchronise?.()
       } else setRetour(RESYNC_REFUSEE)
     } finally {
+      setEnCours(false)
+    }
+  }
+
+  const relireDevis = async () => { setDevis(await lire()); onResynchronise?.() }
+
+  // P98-03 — « Mettre à jour le devis » : l'aperçu d'abord, rien n'est écrit sans confirmation.
+  const apercevoir = async () => {
+    setEnCours(true)
+    setRetour(null)
+    try {
+      const choix = selectionDuDevis(devis).surfaces_chiffrees
+      const res = await calepinageApi.calepinages.apercuResync(calepinage.id,
+        { ...(choix ? { params: { surfaces: choix.join(',') } } : {}), suppressErrorToast: true })
+      if (res?.data?.inchange) setRetour(RESYNC_INCHANGEE)
+      else setApercu(res?.data ?? null)
+    } catch {
+      setRetour(RESYNC_REFUSEE)
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  const confirmer = async () => {
+    setEnCours(true)
+    try {
+      const res = await calepinageApi.calepinages.syncDevis(calepinage.id,
+        { ...selectionDuDevis(devis), apercu_confirme: true, jeton_apercu: apercu.jeton }, ECRITURE_LENTE)
+      setRetour(res?.data?.inchange ? RESYNC_INCHANGEE : RESYNC_FAITE)
+      await relireDevis()
+    } catch (err) {
+      setRetour(err?.response?.data?.detail || RESYNC_REFUSEE)
+    } finally {
+      setApercu(null)
       setEnCours(false)
     }
   }
@@ -136,10 +177,22 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
         <div role="status" data-testid="devis-bandeau-conception-changee"
           className="mt-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
           <p>{calepinage.ecart || 'La conception a changé depuis ce devis.'}</p>
-          <button type="button" onClick={resynchroniser} disabled={enCours}
+          <button type="button" onClick={resynchroniser} disabled={enCours || enEcart}
             className="mt-2 rounded-md border border-border bg-background px-3 py-1 text-sm font-medium text-foreground">
             Resynchroniser
           </button>
+        </div>
+      )}
+      {statut === 'brouillon' && !apercu && (
+        <div className="mt-2">
+          <EcartsDevis calepinageId={calepinage.id} signature={calepinage.layout_hash ?? ''} desactive={enCours}
+            onDifferences={setDevisEnEcart} onGarderCalepinage={apercevoir} onDevisGarde={relireDevis} />
+        </div>
+      )}
+      {apercu && (
+        <div className="mt-2">
+          <ApercuResync apercu={apercu} enCours={enCours} onConfirmer={confirmer} onAnnuler={() => setApercu(null)}
+            calepinageId={calepinage.id} />
         </div>
       )}
       {retour && <p className="mt-1 text-sm text-muted-foreground" role="status">{retour}</p>}

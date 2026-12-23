@@ -23,7 +23,10 @@ vi.mock('../../api/ventesApi', () => ({
   default: { getDevisById: vi.fn() },
 }))
 vi.mock('../../api/calepinageApi', () => ({
-  default: { calepinages: { syncDevis: vi.fn(), apercuResync: vi.fn() } },
+  default: { calepinages: {
+    syncDevis: vi.fn(), apercuResync: vi.fn(), arbitrerDevis: vi.fn(),
+    ecartsDevis: vi.fn(() => Promise.resolve({ data: { ecarts: [] } })),
+  } },
 }))
 
 import ventesApi from '../../api/ventesApi'
@@ -375,5 +378,18 @@ describe('useVersion2AConfirmer — délai dépassé à la création de la versi
     expect(calepinageApi.calepinages.syncDevis.mock.calls[1][1]).toMatchObject({ apercu_confirme: true, jeton_apercu: contratResync('exemple').jeton })
     expect(result.current.etat.refus).toBeNull()
     expect(onCreee).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('P98-03 — matériel différent', () => {
+  const ECARTS = exempleContrat(APP, 'calepinage_ecarts_devis')
+
+  it('P98-03 — un onduleur différent : plus de « à jour », les deux sont montrés et le choix demandé', async () => {
+    ventesApi.getDevisById.mockResolvedValue(reponseContrat(APP, NOM, 'exemple'))
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
+    render(<MemoryRouter><BlocCalepinageDevis devisId={ECARTS.devis.id} statut="brouillon" /></MemoryRouter>)
+
+    expect(await screen.findByTestId('cal-ecarts-devis')).toHaveTextContent('Quel matériel garder ?')
+    await waitFor(() => expect(screen.queryByTestId('cal-badge-a-jour')).toBeNull())
   })
 })
