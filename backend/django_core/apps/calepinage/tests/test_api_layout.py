@@ -262,7 +262,7 @@ class BrouillonServeurTest(BaseApiCalepinage):
 
     def test_base_perimee_brouillon_toujours_rendu(self):
         """R105-2 — le document a changé ailleurs : le brouillon n'est pas caché (il était rendu ``null``, donc
-        perdu sans un mot) ; il revient avec SA base, différente de l'empreinte servie — l'écran dit « modifié depuis »."""
+        perdu sans un mot) ; il revient avec SA base, différente de l'empreinte servie : l'écran le dit."""
         url = url_brouillon(self.calepinage.pk)
         base = self._base()
         self.api.put(url, self._corps(base), format='json')

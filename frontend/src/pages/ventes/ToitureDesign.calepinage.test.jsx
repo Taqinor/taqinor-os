@@ -1380,7 +1380,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
     fireEvent.click(libelle.closest('button'))
   }
 
-  it('réseau coupé : « Pas de réseau — enregistré sur ce téléphone », jamais « erreur 0 » ; `online` ⇒ UN seul second appel, même empreinte', async () => {
+  it('réseau coupé : « Pas de réseau — enregistré sur cet appareil » (R105-9 : jamais « ce téléphone » sans téléphone ; jsdom ne dit pas l’appareil), jamais « erreur 0 » ; `online` ⇒ UN seul second appel, même empreinte', async () => {
     amorcer()
     const enregistrer = calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
     enregistrer.mockRejectedValueOnce({ code: 'ERR_NETWORK', message: 'Network Error' })
@@ -1388,7 +1388,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
     rendreCalepinage(CTX.calepinage.id)
     await modifierPuisEnregistrer()
 
-    expect(await screen.findByText(/Pas de réseau — enregistré sur ce téléphone, envoi automatique au retour du réseau\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Pas de réseau — enregistré sur cet appareil, envoi automatique au retour du réseau\./)).toBeInTheDocument()
     expect(screen.queryByText(/erreur 0/)).toBeNull()
     expect(enregistrer).toHaveBeenCalledTimes(1)
 

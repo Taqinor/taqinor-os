@@ -83,6 +83,7 @@ import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
 import BandeauReleveToit from '../../features/calepinage/atelier/BandeauReleveToit' // P89-1
 import { useDirtyGuard, confirmLeaveIfDirty, rechargerSansGarde } from '../../ui/useDirtyGuard'
+import { nomDeCetAppareil } from '../../features/calepinage/commun/appareil.js'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
 import useVersion2AConfirmer, { donneesVersionAConfirmer } from '../../features/calepinage/useVersion2AConfirmer'
@@ -897,7 +898,7 @@ function AtelierToiture({
           // ACAL945 — aucune réponse : le brouillon est écrit, jamais « erreur 0 », l'envoi repart au retour du réseau.
           gestionnaireBrouillonRef.current?.enregistrerMaintenant()
           setRenvoiReseau({ layout, empreinte: empreinteDocument })
-          setGenStatus('Pas de réseau — enregistré sur ce téléphone, envoi automatique au retour du réseau.')
+          setGenStatus(`Pas de réseau — enregistré sur ${nomDeCetAppareil()}, envoi automatique au retour du réseau.`) // R105-9
           return false
         }
         if (code === 409 && data?.code === 'document_modifie') {

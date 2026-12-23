@@ -21,6 +21,7 @@ import {
 } from './brouillon.js'
 import { brouillonPerimeAProposer, effacerBrouillonsPerimes, rebaserBrouillonPerime } from './brouillonPerime.js'
 import { resumerBrouillon } from './brouillonResume.js'
+import { nomDeCetAppareil } from './commun/appareil.js'
 import { baseServeur, brouillonEcritParCePoste, brouillonLocalAProposer, creerStockageMiroir, empreinteSansVue, lireBrouillonServeur, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, suivreGestes } from './brouillonServeur.js'
 import { documentContrat } from '../../test/fixtures/contractSamples.js'
 
@@ -1185,4 +1186,15 @@ test('R105-5 — l’étape voyage avec le brouillon : écrite par le gestionnai
   assert.equal(propose.etape, 'panneaux')
   rebaserBrouillonPerime({ storage: base, calepinageId: 41, utilisateurId: 7, hashBase: 'E2' }, propose)
   assert.equal(lireBrouillon(base, construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: 'E2' })).etape, 'panneaux')
+})
+
+/* ── R105-9 — le mot juste selon l'appareil ───────────────────────────────── */
+test('R105-9 — « ce téléphone » ne se dit que sur un téléphone : ordinateur, tablette, ou « cet appareil » quand rien ne le dit', () => {
+  const fenetre = (vraies) => ({ matchMedia: (requete) => ({ matches: vraies.some((v) => requete.includes(v)) && !(requete.includes('min-width') && !vraies.includes('large')) }) })
+  assert.equal(nomDeCetAppareil(fenetre([])), 'cet ordinateur') // souris : pas « au doigt »
+  assert.equal(nomDeCetAppareil(fenetre(['pointer: coarse'])), 'ce téléphone')
+  assert.equal(nomDeCetAppareil(fenetre(['pointer: coarse', 'min-width', 'large'])), 'cette tablette')
+  assert.equal(nomDeCetAppareil({}), 'cet appareil')
+  assert.equal(nomDeCetAppareil(null), 'cet appareil')
+  assert.equal(nomDeCetAppareil({ matchMedia: () => { throw new Error('refusé') } }), 'cet ordinateur')
 })
