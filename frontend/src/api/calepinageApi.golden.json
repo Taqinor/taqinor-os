@@ -297,6 +297,7 @@
   "calepinages.declencherDocument": [
     {
       "config": {
+        "k": 1,
         "params": 3
       },
       "data": null,

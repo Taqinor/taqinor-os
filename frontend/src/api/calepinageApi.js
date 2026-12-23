@@ -336,7 +336,7 @@ const calepinageApi = {
     // ACAL223 — une pièce de méthode POST (dossier de fin de chantier) : l'`endpoint` vient
     // TOUJOURS de l'entrée servie ; `params` (ex. `{langue}`) voyagent en query.
     // chemins-requete: /calepinage/calepinages/{id}/dossier-fin-chantier/
-    declencherDocument: (endpoint, params) => api.post(endpoint, null, { params }), // ACAL
+    declencherDocument: (endpoint, params, options) => api.post(endpoint, null, { params, ...options }), // ACAL
     // ACAL223 — l'aperçu HTML EXACT d'une pièce (`apercu-document?code=&langue=`), texte brut.
     // Réponse text/html décrite par contract_samples/calepinage_apercu_document.json (ENF15).
     apercuDocument: (id, code, params) => api.get(`${pivot(id)}apercu-document/`, // ACAL

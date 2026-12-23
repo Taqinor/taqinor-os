@@ -819,7 +819,7 @@ function PanneauDocumentsDuCalepinage({
         // Le dossier de fin de chantier (seule pièce POST) ne lit aucun
         // `?langue=` : rien n'est transmis en query (D1 — un paramètre non
         // déclaré est refusé par le serveur).
-        const reponse = await calepinageApi.calepinages.declencherDocument(entree.endpoint)
+        const reponse = await calepinageApi.calepinages.declencherDocument(entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
         setResultatsPost((precedent) => ({ ...precedent, [code]: reponse.data }))
       } else {
         // ACAL2174 — « en cours » (202) s'interroge jusqu'au fichier ; l'écran quitté, l'interrogation s'arrête.
