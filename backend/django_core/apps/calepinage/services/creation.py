@@ -241,7 +241,7 @@ def _exiger_societe(company):
 
 
 def obtenir_ou_creer_pour_devis(devis_id, company, *, user=None, titre='',
-                                preset_id=None):
+                                preset_id=None, calepinage_id=None):
     """Le calepinage de ce devis — le même à chaque appel (IDEMPOTENT).
 
     ACAL35 — ADAPTATEUR de :func:`adopter_ou_creer_pour_devis` (signature
@@ -252,6 +252,8 @@ def obtenir_ou_creer_pour_devis(devis_id, company, *, user=None, titre='',
     (``services/presets.py``) appliqué aux pans du document de DÉPART, à la
     création seulement : un calepinage déjà existant n'est jamais retouché.
 
+    D-AGR-16 — ``calepinage_id`` : voir :func:`adopter_ou_creer_pour_devis`.
+
     Returns:
         ``(calepinage, cree)``.
 
@@ -261,7 +263,8 @@ def obtenir_ou_creer_pour_devis(devis_id, company, *, user=None, titre='',
             jeu de réglages inconnu (``preset_id``).
     """
     calepinage, origine = adopter_ou_creer_pour_devis(
-        devis_id, company, user=user, titre=titre, preset_id=preset_id)
+        devis_id, company, user=user, titre=titre, preset_id=preset_id,
+        calepinage_id=calepinage_id)
     return calepinage, origine == ORIGINE_CREE
 
 
@@ -302,7 +305,7 @@ def _ouverts_sans_devis(company, lead_id):
 
 
 def adopter_ou_creer_pour_devis(devis_id, company, *, user=None, titre='',
-                                preset_id=None):
+                                preset_id=None, calepinage_id=None):
     """ACAL35 — LE calepinage de ce devis : déjà lié, ADOPTÉ, ou créé.
 
     D-ACAL-1 — le calepinage est l'unique conception d'un devis. Un devis né
@@ -316,6 +319,10 @@ def adopter_ou_creer_pour_devis(devis_id, company, *, user=None, titre='',
     * aucun, ou PLUSIEURS (aucun choix silencieux : ils sont nommés au
       journal applicatif) ⇒ création, ``'cree'`` — le document de départ
       est celui du devis SANS ses clés privées.
+
+    D-AGR-16 — ``calepinage_id`` : le calepinage OUVERT d'où vient le geste
+    (l'atelier). Le devis s'y rattache même si le lead en a plusieurs ;
+    introuvable ou en conflit, il est refusé et RIEN n'est créé.
 
     Course : même verrou consultatif que la porte lead (ACAL182) ; une
     liaison perdue (contrainte ``calepinage_un_par_devis``) est relue.
@@ -373,9 +380,14 @@ def adopter_ou_creer_pour_devis(devis_id, company, *, user=None, titre='',
         # Lot 2 critique #4 — un ARCHIVÉ qui tient déjà ce devis : refus
         # nommé (409, « restaurez-le »), jamais un IntegrityError en 500.
         _refuser_si_un_archive_tient_le_devis(company, devis.pk)
-        adopte = (_adopter_l_ouvert_du_lead(devis, company, lead_id, user=user)
-                  or _variante_de_l_ouvert_lie(devis, company, lead_id,
-                                               user=user))
+        if calepinage_id:
+            adopte = _rattacher_au_designe(devis, company, lead_id,
+                                           calepinage_id, user=user)
+        else:
+            adopte = (
+                _adopter_l_ouvert_du_lead(devis, company, lead_id, user=user)
+                or _variante_de_l_ouvert_lie(devis, company, lead_id,
+                                             user=user))
         if adopte is not None:
             _marquer_l_adopte(adopte, devis)
             return adopte
@@ -466,31 +478,76 @@ def _adopter_l_ouvert_du_lead(devis, company, lead_id, *, user=None):
     return calepinage, ORIGINE_ADOPTE
 
 
+def _rattacher_au_designe(devis, company, lead_id, calepinage_id, *, user=None):
+    """D-AGR-16 — ``(calepinage, origine)`` : le devis se rattache au calepinage
+    DÉSIGNÉ par le geste, un ouvert de SON lead que ``user`` voit, sinon refus
+    nommé (404, aucun oracle). Lié à un autre devis actif, il porte ce devis en
+    variante (D-ACON-2) ; son document n'est jamais réécrit."""
+    from django.db import transaction
+
+    from ..selectors import calepinage_du_devis, liste_calepinages
+    from .liens import LiaisonRefusee, lier_devis
+    from .modeles import est_modele
+
+    designe = (liste_calepinages(company, lead_id=lead_id)
+               .filter(pk=calepinage_id).first() if lead_id else None)
+    if (designe is None or est_modele(designe)
+            or (user is not None and not _visible(designe, user))):
+        raise RattachementIntrouvable(
+            f"Calepinage introuvable (#{calepinage_id}) parmi les calepinages "
+            "ouverts du lead de ce devis.", champ='calepinage_id')
+    if _lie_a_un_autre_devis_actif(designe, devis):
+        return _variante_pour_le_devis(designe, devis, user=user)
+    try:
+        with transaction.atomic():
+            return lier_devis(designe, devis.pk, user=user), ORIGINE_ADOPTE
+    except LiaisonRefusee as refus:
+        # Course : un autre rattachement du MÊME devis a gagné — relecture.
+        gagnant = calepinage_du_devis(devis.pk, company)
+        if gagnant is None:
+            raise RattachementEnConflit(
+                str(refus), champ='calepinage_id') from None
+        return gagnant, ORIGINE_EXISTANT
+
+
+def _lie_a_un_autre_devis_actif(calepinage, devis):
+    """Le calepinage porte-t-il un AUTRE devis actif, dont ``devis`` n'est pas
+    la révision (ACAL92) ?"""
+    lie = getattr(calepinage, 'devis', None)
+    return not (lie is None or lie.pk == devis.pk
+                or not getattr(lie, 'is_active', True)
+                or getattr(lie, 'superseded_by_id', None) == devis.pk)
+
+
+def _variante_pour_le_devis(calepinage, devis, *, user=None):
+    """``(calepinage, 'variante')`` : le devis naît comme variante liée (copie
+    du document sans clés privées)."""
+    import copy
+
+    from .variantes import creer_variante
+
+    reference = (getattr(devis, 'reference', '') or '').strip()
+    creer_variante(calepinage, nom=f'Devis {reference or devis.pk}',
+                   roof_layout=copy.deepcopy(
+                       _sans_cles_privees(calepinage.roof_layout)),
+                   user=user, devis=devis)
+    return calepinage, ORIGINE_VARIANTE
+
+
 def _variante_de_l_ouvert_lie(devis, company, lead_id, *, user=None):
     """ACON6 (D-ACON-2) — ``(C1, 'variante')`` quand l'UNIQUE ouvert du lead
     est lié à un AUTRE devis actif : le devis naît comme variante liée de C1
     (copie de son document sans clés privées), jamais un second calepinage."""
-    import copy
-
     from ..selectors import liste_calepinages
     from .modeles import est_modele
-    from .variantes import creer_variante
 
     if not lead_id:
         return None
     ouverts = [c for c in liste_calepinages(company, lead_id=lead_id)
                if not est_modele(c)]
-    lie = getattr(ouverts[0], 'devis', None) if len(ouverts) == 1 else None
-    if (lie is None or lie.pk == devis.pk
-            or not getattr(lie, 'is_active', True)
-            or getattr(lie, 'superseded_by_id', None) == devis.pk):
+    if len(ouverts) != 1 or not _lie_a_un_autre_devis_actif(ouverts[0], devis):
         return None  # pas d'autre devis ACTIF (ou B est sa révision, ACAL92)
-    reference = (getattr(devis, 'reference', '') or '').strip()
-    creer_variante(ouverts[0], nom=f'Devis {reference or devis.pk}',
-                   roof_layout=copy.deepcopy(
-                       _sans_cles_privees(ouverts[0].roof_layout)),
-                   user=user, devis=devis)
-    return ouverts[0], ORIGINE_VARIANTE
+    return _variante_pour_le_devis(ouverts[0], devis, user=user)
 
 
 def _titre_du_devis(devis):
