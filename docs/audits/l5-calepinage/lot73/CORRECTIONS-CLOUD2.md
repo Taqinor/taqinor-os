@@ -328,6 +328,32 @@ rejeu). Aucune suite de tests relancée sur l'assemblage.
 - À SAVOIR : `check_decisions.py` ne voit pas un identifiant en double (un essai fautif de ma part, annulé avant commit,
   avait deux D-ACAL-324 et le contrôle disait OK).
 
+## Cinquième vague (23/12 nuit), base `ad735f0c03e3`
+
+| Lot | Branche | Tête | État |
+|---|---|---|---|
+| 1. Choix « Quel matériel garder ? », restes | `lot69/cloud2-choix-article-restes` | — | en cours (opus) |
+| 2. Parcours Guidé, restes | `lot69/cloud2-guide-restes` | `cad077a484d` | FINI, partiel |
+| 3. Limite de « Remplir automatiquement » | `lot69/cloud2-perf-grand` | — | en cours |
+
+### Lot 2 — parcours Guidé (`lot69/cloud2-guide-restes`, tête `cad077a484d`, quatre commits)
+- PARCOURS JOUÉ POUR DE VRAI par la lane : Django local + vite + Chromium, de Toit à Documents ; Résultats seulement vu.
+  LIMITES du rejeu : carte et clé MapTiler simulées, AUCUNE simulation lancée, AUCUN devis généré.
+- m1, m2, m4, Y4 : texte INTROUVABLE dans le dépôt (`git grep` sous `docs/`) → non traités.
+- ACAL2166 (`85dc514c46a`, test déplacé par `56fa4b1c6`) : cause = `bottom:136px` sur la barre du tracé. Rouge puis vert ;
+  aucun recouvrement mesuré à 1100×800, 1440×900, 768×1024. RESTE : à 1100×650 (carte de 89 px de haut) le bouton touche
+  encore la consigne. La raison de l'annulation de l'ancien correctif (`0c864d022bf`) n'est écrite nulle part.
+- Motifs d'attente affichés avec « . ; » (ponctuation doublée) : `6db36d35fef` (test déplacé par `cad077a484d`), rouge puis vert.
+- Exécuté : vitest `BandeauxCoque` + `EtapePanneaux` 244/244, eslint propre, `check_forme_code` et `check_test_placement` OK.
+- VUS au rejeu, HORS périmètre, NON corrigés (à ranger) :
+  - bandeau « Position approximative … avant de le tracer » qui reste après le tracé (`atelier/contexteAtelier.js:457`) ;
+  - Documents : « Facture ou taille … le toit est rempli » en avertissement sans bouton (`services/pret_a_envoyer.py:1410`) ;
+  - jargon « calculée par le moteur » (`services/devis_retenu.py:91`).
+- À ARBITRER, non modifiés : « Calcul prêt. Comparez les configurations… » affiché à l'étape Raccordement
+  (`roofPro11/etatVide.ts`, formulation testée du lot 22) ; réglages météo demandés sans contrôle à l'étape Panneaux.
+- Pas vérifié : CI, build, suite complète. La base locale `test_erp_t3` porte maintenant des données de démonstration
+  (elle ne sert plus aux tests ici).
+
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
 La base de test (2 453 migrations) n'a été prête qu'après le retour des agents ; chaque branche a ensuite été rejouée par l'orchestrateur de cette session sur son clone, `python manage.py test <modules> --keepdb --parallel 2|3`.
