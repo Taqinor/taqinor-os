@@ -25,7 +25,7 @@ from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.arbitrage_devis import (
-    ArbitrageRefuse, _comparer, _reprises_du_devis, _signaler_au_verdict, choix_par_article,
+    ArbitrageRefuse, _comparer, _reprises_du_devis, _signaler_au_verdict, _choix_par_article,
 )
 from apps.crm.models import Client
 from apps.stock.models import FicheTechnique, Produit
@@ -279,13 +279,13 @@ class ComparerAuDevisTest(SimpleTestCase):
     def test_un_cote_par_article_couvre_chaque_ecart_et_rien_d_autre(self):
         ecarts = _comparer([_ligne('onduleur', 11, 'Onduleur 8 kW', 1), _ligne('panneau', 21, 'Module', 12)],
                            {'onduleur': _retenu(12, 'Onduleur 5 kW', 1), 'panneau': _retenu(21, 'Module', 10)})
-        self.assertEqual(choix_par_article(ecarts, 'devis'), {'onduleur': 'devis', 'panneau': 'devis'})
+        self.assertEqual(_choix_par_article(ecarts, 'devis'), {'onduleur': 'devis', 'panneau': 'devis'})
         mixte = {'onduleur': 'devis', 'panneau': 'calepinage'}
-        self.assertEqual(choix_par_article(ecarts, mixte), mixte)
+        self.assertEqual(_choix_par_article(ecarts, mixte), mixte)
         for garde, nomme in (({'onduleur': 'devis'}, 'Panneaux'), ({**mixte, 'panneau': 'devis'}, 'étape Panneaux'),
                              ({**mixte, 'batterie': 'devis'}, 'Batterie')):
             with self.subTest(garde=garde), self.assertRaisesRegex(ArbitrageRefuse, nomme):
-                choix_par_article(ecarts, garde)
+                _choix_par_article(ecarts, garde)
 
     def test_le_verdict_dit_l_ecart_sans_masquer_un_bloquant(self):
         ecarts = _comparer([_ligne('onduleur', 11, 'Onduleur 8 kW', 1)], {'onduleur': _retenu(12, 'Onduleur 5 kW', 1)})
