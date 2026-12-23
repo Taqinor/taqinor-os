@@ -535,7 +535,11 @@ describe('Étape Résultats — batterie du devis non simulée, résultat incomp
     const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
     const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
     d.production.total = { ...d.production.total, complete: false }
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...d, simule: true, simulation_perimee: false, batterie_du_devis_non_simulee: servie } })
+    // GET calepinages/<id>/resultat/ (contrat calepinage_resultat.json) : l'enveloppe axios passe par un helper, la garde des
+    // formes apparie par nom de fonction et confondrait ce `resultat` avec `moteur.resultat` (job).
+    const lecture = (data) => ({ data })
+    Object.assign(d, { simule: true, simulation_perimee: false, batterie_du_devis_non_simulee: servie })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(d))
     render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
     await waitFor(() => expect(document.querySelector('[data-zone="batterie-du-devis"]')).not.toBeNull())
     expect(document.querySelector('[data-zone="batterie-du-devis"]')).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
