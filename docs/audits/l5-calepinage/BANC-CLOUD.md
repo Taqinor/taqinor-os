@@ -74,3 +74,12 @@ Une section par branche, ajoutée à chaque verdict.
 - **Lecture** : rien de bloquant (pas de `prix_achat` en sortie, aucun test retiré ; l'aperçu d'un devis envoyé crée la V+1 puis l'annule dans une transaction).
 - **Optionnel, lu sans rejeu** : `cable_dc.py::attente_de_l_apercu` ne compare pas les quantités (une liaison ≥ 100 m déjà portée fait attendre l'aperçu à toute resynchro) ; `concordance_calepinage.py::ecart_de_chiffres` : un autre écart passe devant et masque la phrase « Câble DC » ; `catalogue.py::metre_cable_dc_par_paires` se dit miroir exact de `solar.js::metreCableDcParPaires`, qui n'a pas la longueur.
 - **Non vérifié** : suite complète, parcours navigateur, PDF relu à l'œil.
+
+### `lot69/grande-toiture-74` @ `2b5d40e5fd`, fusionnée sur `ffbd2de254` — **PEUT ENTRER**
+
+- **Conflit** : un seul, mécanique, `frontend/src/features/calepinage/atelier/coque/BandeauxCoque.test.jsx` — la base et la branche ajoutent chacune un `describe` en fin de fichier. Résolution jouée : garder les deux blocs (refermer celui de la base).
+- **Migrations** : aucune.
+- **Tests rejoués sur Postgres** : 38 modules Django calepinage + ventes (dont `test_acal_empreinte_livrable`) → 1 499 tests, 0 rouge ; vitest (PanneauMasseLestage, BandeauxCoque, EtapeElectrique, AffectationChaines) 261/261 ; `node --test` 4 737 tests, 0 échec ; `apps/web` vitest `layoutEditor` 107/107 et `npm run check` sans dépassement ; eslint, flake8, `lint-imports` (22/0), forme du code, placement, OpenAPI, arrondis, dérogations, erreurs et paramètres frontend : verts.
+- **Rouges apportés** : aucun. **Hérités** : aucun.
+- **Lecture** : rien de bloquant. Deux changements de borne à connaître : `ventes/conception/brouillons.py::_imposition_de_la_version` exempte de la borne de 200 le compte d'une version rangée (suppose que le moteur a borné avant de ranger) ; `ventes/domain/composition_imposee.py::_refuser_modes` plafonne maintenant à 2 000 le compte d'une pose réelle (aucune borne haute avant).
+- **Non vérifié** : 29 modules repérés par recherche et écartés par le plafond de 40 (dont `test_calx390_budgets_requetes`, `test_acal_liste_forme`, `test_etude_horaire`, `test_regles_calcul_nouveaux_rendus`) ; rendu à l'écran et au PDF (tracé des chaînes, grille) ; les diffs de tests n'ont pas été relus un à un.
