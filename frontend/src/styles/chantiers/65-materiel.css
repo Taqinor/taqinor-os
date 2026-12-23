@@ -81,14 +81,20 @@
   box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
 }
 .chantiers-v2 .mat-sept > span { font-size: 13px; font-weight: 500; color: var(--ch-navy-detail); }
-.chantiers-v2 .mat-sept__total { margin: 4px 0 0; display: flex; align-items: baseline; gap: 10px; color: var(--ch-navy-detail); }
+/* ACHT1403 écart 3 (lot 3) : si la phrase passe quand même à la ligne (écran
+   étroit), sa DERNIÈRE ligne reste sur la ligne de base du chiffre : le bloc
+   ne grandit pas. */
+.chantiers-v2 .mat-sept__total { margin: 4px 0 0; display: flex; align-items: baseline; align-items: last baseline; gap: 10px; color: var(--ch-navy-detail); }
 .chantiers-v2 .mat-sept__total > strong { font: 700 58px/1 var(--ch-police-titre); letter-spacing: -0.025em; color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-sept__total b { font-weight: 600; color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-sept__total b.mat-sept__manque,
 .chantiers-v2 .mat-sept__jour--manque span { color: color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte)); }
 .chantiers-v2 .mat-sept ul { margin: auto 0 0; padding: 0; list-style: none; display: flex; gap: 8px; font-size: 12px; }
 .chantiers-v2 .mat-sept__jour {
-  flex: 1;
+  /* ACHT1403 écart 3 (lot 3) : une pastille garde la largeur de la maquette
+     (un cinquième de la rangée) même quand deux jours seulement sont servis ;
+     au-delà de cinq jours elles se resserrent. */
+  flex: 0 1 calc((100% - 32px) / 5);
   min-width: 0;
   height: 42px;
   box-sizing: border-box;

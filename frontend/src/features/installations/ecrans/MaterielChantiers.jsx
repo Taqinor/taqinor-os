@@ -304,10 +304,13 @@ export default function MaterielChantiers(props) {
         </>)}
         {d && d.poses_7_jours && (<>
           <div className="mat-rangee">
+            {/* ACHT1403 écart 3 (lot 3) : la phrase tient sur UNE ligne dans les 500 px
+                de la maquette. « complets » est le mot des pastilles de jour juste
+                dessous ; jamais « prêt » (NEUF-4 : mot des chantiers prêts à poser). */}
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} où une pose commence : <b>{p7.prets} au matériel complet</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} où une pose commence : <b>{plur(p7.prets, 'complet', 'complets')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
               <ul>{p7.par_jour.map((j) => (
                 <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'complet' : 'manque'}</span></li>

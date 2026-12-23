@@ -188,7 +188,7 @@ describe('MaterielChantiers — NEUF-4 rejeu 3', () => {
   it('le bandeau compte des JOURS de début de pose et le dit : jamais « prêt » (mot des chantiers prêts à poser)', async () => {
     const { container } = await rendre()
     const bandeau = container.querySelector('.mat-sept')
-    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 au matériel complet et 2 avec un manque$/)
+    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 complets et 2 avec un manque$/)
     expect(bandeau.textContent).not.toMatch(/prêt/)
     expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/complet$/)
   })
@@ -288,6 +288,20 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 1 : l’action principale
     expect(bouton.closest('ul')).toBeNull()
     expect(bouton.parentElement).toBe(colonne.querySelector('.mat-commande'))
     expect([...colonne.children].map((e) => e.getAttribute('aria-label'))).toEqual(['À commander maintenant', 'À charger demain matin'])
+  })
+})
+
+describe('MaterielChantiers — ACHT1403 lot 3, écart 3 : le bandeau des 7 jours', () => {
+  it('phrase courte, accordée : « 1 complet », « 0 complet », jamais « au matériel complet » ni « prêt »', async () => {
+    const { container } = await rendre(reponse((d) => { d.poses_7_jours.prets = 1 }))
+    const phrase = container.querySelector('.mat-sept__total').textContent
+    expect(phrase).toMatch(/: 1 complet et 2 avec un manque$/)
+    expect(phrase).not.toMatch(/au matériel|prêt/)
+  })
+
+  it('une pastille de jour garde un cinquième de la rangée (plus « flex: 1 » qui l’étirait à deux jours)', () => {
+    expect(regle('.chantiers-v2 .mat-sept__jour').flex).toBe('0 1 calc((100% - 32px) / 5)')
+    expect(regle('.chantiers-v2 .mat-sept__total')['align-items']).toBe('last baseline')
   })
 })
 
