@@ -190,7 +190,7 @@ function phraseDuDevis(conception, devisLie) {
   if (lie.statut === 'brouillon' && lie.a_jour === true) return { annonce: null, silence: true }
   const nom = lie.reference ? `Le devis ${lie.reference}` : 'Le devis lié'
   if (lie.a_jour === true) return { annonce: `${nom} annonce` }
-  return { annonce: null, suite: lie.a_jour === false ? `${nom} ne porte pas la pose enregistrée (à resynchroniser).` : `Devis lié : ${lie.reference || 'sans référence'}.` }
+  return { annonce: null, suite: lie.a_jour === false ? (lie.ecart ? `${nom} : ${lie.ecart}` : `${nom} ne porte pas la pose enregistrée (à resynchroniser).`) : `Devis lié : ${lie.reference || 'sans référence'}.` }
 }
 
 /* ACAL995 — l'étape Résultats (Guidé comme Expert, niveau essentiel) monte `AnnonceDuDevis` : tant qu'elle est montée pour un

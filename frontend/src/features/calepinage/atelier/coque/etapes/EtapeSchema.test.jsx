@@ -656,6 +656,25 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     if (devisLie) expect(document.querySelector('[data-zone="devis-lie-pose"]')).toHaveTextContent('ne porte pas votre pose')
   })
 
+  it('R104-7 — l’écart servi du devis lié est dit tel quel ; le geste n’est proposé que sur un brouillon à revoir', async () => {
+    const lie = exempleContrat('calepinage', 'calepinage_resultat', 'r104_7_devis_lie')
+    const ligne = async (devisLie) => {
+      const d = resultat()
+      d.conception.devis_lie = devisLie
+      await ouvrir(d)
+      const texte = document.querySelector('[data-zone="devis-lie-pose"]')?.textContent ?? ''
+      cleanup()
+      return texte.replace(/\s/g, ' ')
+    }
+    const brouillon = await ligne(lie)
+    expect(brouillon).toContain(`Le devis lié ${lie.reference} : ${lie.ecart}`.replace(/\s/g, ' '))
+    expect(brouillon).toContain('« Resynchroniser le devis »')
+    expect(brouillon).not.toContain('ne porte pas votre pose')
+    const envoye = await ligne({ ...lie, statut: 'envoye', a_jour: true })
+    expect(envoye).toContain('9 229 MAD par an au devis')
+    expect(envoye).not.toContain('Resynchroniser')
+  })
+
   // D-ACAL-275 — « jamais pour un brouillon lié » ne dépend ni de la taille ni de la complétude : la conception d'une AUTRE
   // taille, ou un résultat incomplet (plafond « au plus »), ne font pas revenir « Le devis annonce » d'un brouillon.
   it.each([['autre taille', false], ['résultat incomplet', true]])('D-ACAL-275 — brouillon lié, %s : toujours aucun « Le devis annonce »', async (_nom, incomplet) => {

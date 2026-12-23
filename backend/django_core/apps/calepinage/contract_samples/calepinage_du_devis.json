@@ -38,6 +38,18 @@
       "articles": []
     }
   },
+  "exemple_onduleur_trop_petit": {
+    "calepinage": {
+      "id": 1,
+      "titre": "Toiture d'essai — bâtiment principal",
+      "reference": "CAL-2611-0001",
+      "layout_hash": "abababababababababababababababababababababababababababababababab",
+      "a_jour": true,
+      "ecart": "L'onduleur du devis (« Onduleur réseau 5kW Monophasé ») écrête 12,3 % de la production de cette pose. Choisissez un modèle plus puissant à l'étape Électrique, puis dites quel matériel garder.",
+      "non_reprise": null,
+      "articles": []
+    }
+  },
   "exemple_inconnu": {
     "calepinage": {
       "id": 1,
