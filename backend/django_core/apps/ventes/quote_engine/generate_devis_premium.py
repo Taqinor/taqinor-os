@@ -2818,7 +2818,7 @@ def page3():
   </div><!-- end content wrapper -->
 
   <!-- BON POUR ACCORD — dans le flux, en bas, au-dessus du pied (absolu) -->
-  <div style="flex-shrink:0;margin-top:auto;margin-bottom:{'28' if DEVIS_FINAL else '43'}px;padding:0 24px;">
+  <div style="flex-shrink:0;margin-top:auto;margin-bottom:43px;padding:0 24px;">
     <div style="border-left:4px solid {CA};padding-left:10px;margin-bottom:{'4' if DEVIS_FINAL else '6'}px;">
       <div style="font-size:10pt;font-weight:700;color:{CN};text-transform:uppercase;letter-spacing:1.5px;">{_doc_text_langue("bpa_titre", "bon_pour_accord")}</div>
     </div>{_acceptance_stamp_html()}
@@ -3105,7 +3105,7 @@ def page_calepinage():
 
 
 def build_html():
-    from .legacy_etude import page_etude, etude_rendue, css_document_arabe  # SPL169 — import local (cycle)
+    from .legacy_etude import page_etude, page_confiance, etude_rendue, css_document_arabe  # SPL169 — import local (cycle)
     print("  Generating charts...")
     # M5 — la GARDE MOYENNE TENSION s'étend à la page 2. Un dossier MT n'a
     # aucun chiffre d'économies légitime (ceux disponibles sortent du barème
@@ -3145,7 +3145,7 @@ def build_html():
 {etude_html}
 {annexe_html}
 {calepinage_html}
-{page3()}
+{page_confiance()}
 {domicile_html}
 </body></html>"""
 

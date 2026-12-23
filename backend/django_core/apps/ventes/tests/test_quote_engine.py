@@ -334,6 +334,120 @@ class RpdfLegacyMiseEnPageTest(SimpleTestCase):
         # Le pied reste absolu au bas de la feuille ; seule la page 3 change.
         self.assertIn('position:absolute;bottom:0;left:0;right:0;', p3)
 
+    #: R104-14 — les textes réels de la page 4 du devis 767.
+    _HYPOTHESES = [
+        "Tarif électricité : barème national par tranche",
+        "Revente du surplus non ouverte en basse tension à ce jour — ANRE décision 04/26 ; "
+        "installation dimensionnée pour l'autoconsommation. Seuls les kWh autoconsommés "
+        "réduisent la facture.",
+        "Production estimée : ≈ 1 353 kWh par kWc et par an, calepinage enregistré (pertes et "
+        "ombrage de la pose réelle inclus).",
+        "Autoconsommation retenue : 33 % sans batterie · 61 % avec batterie.",
+        "Dégradation panneau 0,5 %/an intégrée ; aucune hausse du tarif électrique supposée — "
+        "projection à tarif constant, toute hausse réelle améliore votre résultat ; coûts "
+        "d'exploitation (nettoyage, maintenance, assurance) non déduits de ce résultat.",
+        "Stockage : rendement aller-retour batterie 98 % appliqué aux kWh qui transitent par la "
+        "batterie (valeur publiée sur la fiche technique du produit chiffré). Aucune perte de "
+        "capacité ni remplacement de la batterie n'est provisionné sur les 25 ans.",
+        "Provision de remplacement de l'onduleur en année 12 : 28 000 MAD (le prix de l'onduleur "
+        "de ce devis) — c'est le palier visible sur la courbe de rentabilité.",
+        "Estimations non contractuelles."]
+
+    @classmethod
+    def _donnees_767(cls, langue='fr', hypotheses=8, **surcharges):
+        from apps.ventes.quote_engine import i18n_labels
+        from apps.ventes.tests import _moteur_fixtures as F
+        d = F.donnees_legacy(
+            pdf_mode='full', include_etude=True, langue_sortie=langue,
+            libelles_document=i18n_labels.libelles(langue), phrases_pdf_2511=True,
+            factures_source='etude_horaire',
+            etude={'production_annuelle': 9609, 'conso_annuelle': 8000},
+            hypotheses={'titre': 'Nos hypothèses',
+                        'items': cls._HYPOTHESES[:hypotheses]},
+            savings_method={
+                'ligne_methode': (
+                    "Économies intégrées heure par heure : la production solaire de votre site "
+                    "(fichier météo déposé) confrontée à votre courbe de consommation, mois par "
+                    "mois, chaque mois valorisé au barème réel du distributeur. Le point de départ "
+                    "est VOTRE facture — c'est la méthode la plus fine de ce document."),
+                'exemple': ("Facture actuelle ≈ 9 977 MAD/an → avec solaire ≈ 748 MAD/an → "
+                            "économie ≈ 9 229 MAD/an")}, **surcharges)
+        for cle in ('sans_items', 'avec_items'):
+            d[cle] = [dict(i) for i in d[cle]]
+            for item in d[cle]:
+                nom = item['designation'].lower()
+                if 'onduleur' in nom:
+                    item['garantie_mois'] = 60
+                elif 'panneau' in nom:
+                    item.update(garantie_mois=144, garantie_production_mois=300)
+                elif 'batterie' in nom:
+                    item['garantie_mois'] = 120
+        return d
+
+    _TRANCHES = {b: {'acompte': 18518.52, 'materiel': 37037.04, 'solde': 6172.84,
+                     'pct_a': 30, 'pct_m': 60, 'pct_s': 10, 'solde2': 43209.88, 'pct_s2': 70}
+                 for b in ('sans', 'avec')}
+
+    def test_r104_14_page_dense_a_l_echelle_page_qui_tient_intacte(self):
+        """Devis 767, page 4 : le contenu (879 px pour 809 px de place) passait
+        sous « Bon pour accord » et « Prochaines étapes » sortait rognée. Il est
+        réduit jusqu'à tenir ; les textes et le compte de pages ne changent pas."""
+        import re
+        from apps.ventes.quote_engine import densite_confiance as D
+        from apps.ventes.quote_engine import generate_devis_premium as G
+
+        def corps(html):
+            return [float(v) for v in re.findall(r'font-size:([\d.]+)pt', html)]
+
+        for nom, d in (('devis', self._donnees_767()),
+                       ('final', self._donnees_767(devis_final=True,
+                                                   montants_tranches=self._TRANCHES))):
+            with self.subTest(document=nom):
+                html = G.render_html_for(d)
+                rendue = html[html.rindex('<div class="page"'):]
+                brute = G.page3().strip()
+                self.assertEqual(G.PAGES_TOTAL, 4)
+                self.assertNotIn(brute, html)
+                self.assertLess(sum(corps(rendue)), sum(corps(brute)))
+                self.assertGreaterEqual(min(corps(rendue)), 4.5)
+                textes = [re.sub(r'<[^>]+>|\s+', ' ', t).split()
+                          for t in (rendue.partition('</body>')[0], brute)]
+                self.assertEqual(*textes)
+                # Le « Bon pour accord » et le pied ne sont pas touchés.
+                self.assertIn(brute.partition(D.FIN_CADRE)[2], rendue)
+        # Test-du-test : trois hypothèses tiennent, la page sort octet pour octet.
+        html = G.render_html_for(self._donnees_767(hypotheses=3))
+        self.assertIn(G.page3().strip(), html)
+
+    @tag('pdf')  # rendu WeasyPrint + PyMuPDF réel (WOW5)
+    def test_r104_14_prochaines_etapes_entieres_au_dessus_du_bon_pour_accord(self):
+        """Sur la feuille RÉELLE : les quatre étapes sont imprimées, au-dessus de
+        « Bon pour accord », et la signature au-dessus du pied de page. Rouge
+        avant le correctif (étapes sous le titre, ou rognées)."""
+        import fitz
+        from weasyprint import HTML
+        from apps.ventes.quote_engine import generate_devis_premium as G
+        final = {'devis_final': True, 'montants_tranches': self._TRANCHES}
+        deux = {'scenario': 'Les deux (Sans + Avec)'}
+        for langue, options in (('fr', {}), ('fr', deux), ('fr', final),
+                                ('fr', {**final, **deux}), ('en', {})):
+            with self.subTest(langue=langue, options=sorted(options)):
+                pdf = HTML(string=G.render_html_for(
+                    self._donnees_767(langue, **options))).write_pdf()
+                with fitz.open(stream=pdf, filetype='pdf') as doc:
+                    self.assertEqual(len(doc), 4)
+                    page = doc[3]
+                    accord = page.search_for(G._doc_text_langue('bpa_titre', 'bon_pour_accord'))
+                    etape = page.search_for(G._L('res_mise_en_service'))
+                    cachet = page.search_for(G._L('lg_cachet_societe'))
+                    pied = page.rect.height - 40 * 0.75  # pied : 40 px
+                    self.assertTrue(accord and etape and cachet)
+                    # Le premier « Bon pour accord » est l'en-tête, le dernier la mention.
+                    titre = min((r for r in accord if r.y0 > page.rect.height / 2),
+                                key=lambda r: r.y0)
+                    self.assertLess(etape[-1].y1, titre.y0)
+                    self.assertLess(cachet[-1].y1 + 2, pied)
+
 
 @tag('pdf')  # rendu WeasyPrint + PyMuPDF réel (WOW5)
 class RibDevisFinalPagesTest(SimpleTestCase):

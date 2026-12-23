@@ -542,6 +542,14 @@ def etude_rendue():
     return bool(_g.INCLUDE_ETUDE and _g.ETUDE) and etude_a_contenu()
 
 
+def page_confiance():
+    """R104-14 — ``page3`` (Confiance, garanties & Bon pour accord), son contenu
+    à l'échelle de la place que laisse le « Bon pour accord » : « Prochaines
+    étapes » n'est plus rognée. Contenu qui tient : octet pour octet ``page3``."""
+    from .densite_confiance import a_l_echelle
+    return a_l_echelle(_g.page3())
+
+
 def page_etude():
     """\u00c9tude d'autoconsommation (industriel) : param\u00e8tres, taux, graphique."""
     e = _g.ETUDE
