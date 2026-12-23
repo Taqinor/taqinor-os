@@ -2132,7 +2132,9 @@ const cumul25Avec = ok ? cumulAnnuelServi(data, true) : [];
  *  seconde série à côté du prix officiel. Vide ⇒ aucun tableau. */
 const cumul25 = recoVariante === 'avec' ? cumul25Avec : cumul25Sans;
 /** P97-08 — la baisse du cumul l'année où l'onduleur est remplacé, expliquée depuis les hypothèses servies. */
-const cumul25Onduleur = phraseRemplacementOnduleur(data, cumul25);
+// Deux options, ou un devis réduit à « sans » dont l'équipement sert aussi « avec » : le coût unique servi peut être celui de l'autre.
+const coutOnduleurAmbigu = twoOptions || (recoVariante === 'sans' && variantesServables(data).includes('avec'));
+const cumul25Onduleur = phraseRemplacementOnduleur(data, cumul25, recoVariante, coutOnduleurAmbigu);
 /** « aucune hausse tarifaire supposée » : le drapeau est SERVI (`escalade_
  *  tarifaire_pct === 0`). Absent ⇒ pas de note — on n'affirme pas une
  *  hypothèse qu'on ne lit pas. */
