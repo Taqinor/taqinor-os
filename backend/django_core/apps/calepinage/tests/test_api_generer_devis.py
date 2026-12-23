@@ -1159,6 +1159,26 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self.assertEqual(self._confirmer(self._apercu()['jeton']).status_code, 200)
         self.assertEqual(self._metres(), depart // 40 * 1200)
 
+    def _concordance(self):
+        from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+        lu = calepinage_du_devis(Devis.objects.get(pk=self.calepinage.devis_id))
+        return lu['a_jour'], lu['ecart']
+
+    def test_longueur_seule_changee_le_devis_n_est_plus_a_jour_et_l_apercu_dit_pourquoi(self):
+        self._generer()
+        depart = self._metres()
+        self.assertEqual(self._concordance(), (True, None))
+        self._saisir(dc_m=41.2)
+        phrase = (f'Câble DC : {depart} m au devis, {depart // 60 * 84} m au calepinage '
+                  '(liaison de 41,2 m par sens).')
+        self.assertEqual(self._concordance(), (False, phrase))
+        apercu = self._apercu()
+        self.assertFalse(apercu['inchange'])
+        self.assertIn(phrase, apercu['avertissements'])
+        self._resynchroniser()
+        self.assertEqual(self._concordance(), (True, None))
+
     def test_resynchronisation_d_un_brouillon_porte_la_longueur_saisie_apres(self):
         self._generer()
         depart = self._metres()

@@ -663,7 +663,7 @@ def reconcilier(devis, intention):
         liaison = (None if _kit_hors_composition_residentielle(verrou, agricole, multi_villa)
                    else liaison_dc_du_devis(verrou, layout))
         if (nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok and not a_rendre and not a_retirer
-                and not cable_dc_a_porter(
+                and not ecarts_du_cable(
                     verrou, lignes, liaison, nb=total_panneaux, nb_avec=total_panneaux_avec if devis_variante else None,
                     kwc=kwc_vendu_du_layout(layout, toiture) or _kwc_des_panneaux(total_panneaux, watt))):
             return {
@@ -1220,18 +1220,9 @@ def reconcilier(devis, intention):
 
         # P98-08 — le câble DC par la règle de la composition (paires MPPT de
         # l'onduleur FINALEMENT vendu), garde AU MÈTRE comprise.
-        nb_avec = total_panneaux_avec if devis_variante else None
-        if kwc > 0 and (panneaux_ont_change or cable_dc_a_porter(
-                verrou, lignes, liaison, kwc=kwc, nb=total_panneaux, nb_avec=nb_avec)):
-            for variante, metres in metres_dc_du_devis(
-                    verrou, kwc=kwc, paliers=max(1, _arrondi_js(kwc / 5)), nb=total_panneaux,
-                    nb_avec=nb_avec, longueur_m=(liaison or {}).get('dc_m')):
-                if _resynchroniser_quantite(
-                        lambda n: _is_cable_dc(n) and _est_au_metre(n),
-                        metres, variante=variante):
-                    lignes_modifiees += 1
-                    if liaison and not liaison['dc_m'] and PHRASE_LONGUEUR_DC_SUPPOSEE not in avertissements:
-                        avertissements.append(PHRASE_LONGUEUR_DC_SUPPOSEE)
+        lignes_modifiees += suivre_le_cable_dc(
+            verrou, lignes, liaison, _resynchroniser_quantite, avertissements, kwc=kwc, nb=total_panneaux,
+            nb_avec=total_panneaux_avec if devis_variante else None, panneaux_ont_change=panneaux_ont_change)
 
         # ``result``/``kwc`` sont déjà résolus plus haut (F8, juste après le
         # bloc panneaux) — le kit ci-dessous et l'étude plus bas les
@@ -1669,7 +1660,8 @@ def brouillon_production_a_reprendre(devis):
     écrans) dit faux. La resynchronisation refait alors ses études au lieu de répondre « rien à
     changer ». Un devis envoyé, accepté ou signé : jamais (le client a reçu ses chiffres). P94-01 : un devis
     qui ne chiffre volontairement qu'une partie des surfaces n'a pas la production du calepinage entier : rien
-    à reprendre. P98-03 : un article différent n'est pas une production à reprendre. Lecture seule."""
+    à reprendre. P98-03 : un article différent n'est pas une production à reprendre, un câble DC non plus.
+    Lecture seule."""
     from apps.ventes.models import Devis
     from apps.ventes.selectors_calepinage import calepinage_du_devis, surfaces_chiffrees_du_devis
 
@@ -1682,6 +1674,7 @@ def brouillon_production_a_reprendre(devis):
 
     articles = (lie or {}).get('articles')
     return (bool(lie) and lie.get('a_jour') is False
+            and not str(lie.get('ecart') or '').startswith(DEBUT_ECART_CABLE)
             and not (articles and lie.get('ecart') == phrase_des_articles(articles)))
 
 
@@ -1914,15 +1907,13 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
 # Imports EN BAS DE FICHIER, visant le module qui PORTE chaque corps.
 from apps.ventes.domain.bordereau import concevoir_electrique_du_devis  # noqa: E402 — anti-cycle (D-ENF22)
 from apps.ventes.domain.cable_dc import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    cable_dc_a_porter, liaison_dc_du_devis, metres_dc_du_devis)
+    DEBUT_ECART_CABLE, ecarts_du_cable, liaison_dc_du_devis, suivre_le_cable_dc)
 from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    PHRASE_LONGUEUR_DC_SUPPOSEE,
     SOCLES_PAR_PANNEAU,
     STRUCTURES_PAR_PANNEAU,
     _arrondi_js,
     _est_au_metre,
     _is_battery,
-    _is_cable_dc,
     _is_cable_terre,
     _is_hybrid_inverter,
     _is_panel,

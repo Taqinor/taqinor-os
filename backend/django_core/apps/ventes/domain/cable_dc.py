@@ -10,8 +10,12 @@ remplace les 30 m par sens de cette règle ; sans elle, la règle de départ res
 from decimal import Decimal
 
 from .catalogue import (
-    _est_au_metre, _is_cable_dc, _is_hybrid_inverter, _is_offgrid_inverter, _is_panel, _is_reseau_inverter,
+    PHRASE_LONGUEUR_DC_SUPPOSEE, _arrondi_js, _est_au_metre, _is_cable_dc, _is_hybrid_inverter,
+    _is_offgrid_inverter, _is_panel, _is_reseau_inverter,
     metre_cable_dc, metre_cable_dc_par_paires)
+
+#: Début des phrases d'écart de câble : ``brouillon_production_a_reprendre`` les reconnaît.
+DEBUT_ECART_CABLE = 'Câble DC'
 
 
 def _suit_les_paires(devis):
@@ -41,22 +45,100 @@ def liaison_dc_du_devis(devis, layout=None):
     return None if longueurs is None else {'dc_m': longueurs.get('dc_m')}
 
 
-def cable_dc_a_porter(devis, lignes, liaison, *, kwc, nb, nb_avec=None):
-    """Vrai quand la longueur du calepinage changerait un métré de câble DC du devis (ligne vendue au mètre,
-    quantité non tapée par le vendeur) : le même choix de ligne que la resynchronisation."""
+def ecarts_du_cable(devis, lignes, liaison, *, kwc, nb, nb_avec=None):
+    """``[(variante, mètres au devis, mètres voulus)]`` : les métrés de câble DC que la longueur du calepinage
+    changerait (ligne vendue au mètre, quantité non tapée par le vendeur). Même choix de ligne que la
+    resynchronisation ; ``[]`` quand tout concorde ou que rien n'est à suivre."""
     from .lignes import _classe_ligne
 
     if not (liaison and liaison['dc_m'] and nb > 0 and kwc and kwc > 0):
-        return False
+        return []
     cables = [li for li in lignes if li.produit is not None and not getattr(li, 'quantite_manuelle', False)
               and _classe_ligne(li, lambda nom: _is_cable_dc(nom) and _est_au_metre(nom))]
+    if not cables:
+        return []
+    ecarts = []
     for variante, metres in metres_dc_du_devis(devis, kwc=kwc, paliers=1, nb=nb, nb_avec=nb_avec,
                                                longueur_m=liaison['dc_m']):
         siens = [Decimal(str(li.quantite or 0)) for li in cables
                  if variante is None or (li.variante or '') == variante]
         if siens and max(siens) != metres:
-            return True
-    return False
+            ecarts.append((variante, max(siens), metres))
+    return ecarts
+
+
+def _en_metres(valeur):
+    return f'{float(valeur):.2f}'.rstrip('0').rstrip('.').replace('.', ',')
+
+
+def phrases_du_cable(ecarts, liaison):
+    """Pourquoi la ligne de câble DC change : une phrase par écart de :func:`ecarts_du_cable`."""
+    from .lignes import VARIANTE_AVEC, VARIANTE_SANS
+
+    options = {VARIANTE_SANS: ', option sans batterie', VARIANTE_AVEC: ', option avec batterie'}
+    return ['%s%s : %s m au devis, %s m au calepinage (liaison de %s m par sens).' % (
+        DEBUT_ECART_CABLE, options.get(variante, ''), _en_metres(au_devis), _en_metres(voulus),
+        _en_metres(liaison['dc_m'])) for variante, au_devis, voulus in ecarts]
+
+
+def suivre_le_cable_dc(devis, lignes, liaison, porter, avertissements, *, kwc, nb, nb_avec, panneaux_ont_change):
+    """Le câble DC de la resynchronisation, quand la pose ou la longueur de liaison a changé ; la raison va aux
+    ``avertissements``. ``porter(prédicat, mètres, variante=)`` écrit la ligne. Rend le nombre de lignes portées."""
+    if kwc <= 0:
+        return 0
+    ecarts = ecarts_du_cable(devis, lignes, liaison, kwc=kwc, nb=nb, nb_avec=nb_avec)
+    if not (ecarts or panneaux_ont_change):
+        return 0
+    raisons = phrases_du_cable(ecarts, liaison)
+    portees = 0
+    for variante, metres in metres_dc_du_devis(
+            devis, kwc=kwc, paliers=max(1, _arrondi_js(kwc / 5)), nb=nb, nb_avec=nb_avec,
+            longueur_m=(liaison or {}).get('dc_m')):
+        portees += bool(porter(lambda nom: _is_cable_dc(nom) and _est_au_metre(nom), metres, variante=variante))
+    if portees and liaison and not liaison['dc_m']:
+        raisons.append(PHRASE_LONGUEUR_DC_SUPPOSEE)
+    avertissements.extend(phrase for phrase in raisons if phrase not in avertissements)
+    return portees
+
+
+def ecart_du_cable(devis, calepinage):
+    """La phrase d'un BROUILLON résidentiel dont le câble DC ne suit pas la longueur de liaison de son
+    calepinage, sinon ``None`` : les entrées sont celles de la resynchronisation. Lecture seule."""
+    from apps.ventes.coherence.regles_calepinage import _document_chiffre
+
+    from .geometrie import extract_roof_config
+    from .lignes import _lignes_produit
+    from .resynchronisation import (
+        _cible_panneaux_du_layout, _kit_hors_composition_residentielle, _kwc_des_panneaux, _watt_du_layout,
+        kwc_vendu_du_layout)
+
+    if not _suit_les_paires(devis):
+        return None
+    layout = _document_chiffre(devis, calepinage)
+    if not isinstance(layout, dict) or not layout:
+        return None
+    lignes = _lignes_produit(devis)
+    if _kit_hors_composition_residentielle(
+            devis, False, any((getattr(li, 'groupe_index', None) or 0) >= 1 for li in lignes)):
+        return None
+    nb, nb_avec = _comptes_par_option(lignes)
+    toiture = extract_roof_config(layout) or {}
+    kwc = kwc_vendu_du_layout(layout, toiture) or _kwc_des_panneaux(
+        nb, _watt_du_layout(layout, toiture, _cible_panneaux_du_layout(layout, toiture)))
+    liaison = liaison_dc_du_devis(devis, layout)
+    return ' '.join(phrases_du_cable(
+        ecarts_du_cable(devis, lignes, liaison, kwc=kwc, nb=nb, nb_avec=nb_avec), liaison)) or None
+
+
+def _comptes_par_option(lignes):
+    """``(panneaux, panneaux de l'option avec)`` ; le second vaut ``None`` quand le champ est commun."""
+    from .lignes import VARIANTE_AVEC, VARIANTE_SANS, _classe_ligne
+
+    panneaux = [li for li in lignes if _classe_ligne(li, _is_panel)]
+    if not any(li.variante for li in panneaux):
+        return sum(int(li.quantite or 0) for li in panneaux), None
+    return tuple(sum(int(li.quantite or 0) for li in panneaux if (li.variante or '') in ('', option))
+                 for option in (VARIANTE_SANS, VARIANTE_AVEC))
 
 
 def pose_pour_le_kit(devis, pose, presentes):
