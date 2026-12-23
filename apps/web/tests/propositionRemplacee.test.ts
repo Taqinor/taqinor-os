@@ -74,8 +74,8 @@ describe('QJR536 — une version remplacée n’est plus signable', () => {
 const JETON = 'Zx8kq2Lm9Pq4Rt6Vw1Yb3Nc5Df7Gh0Jk';
 const PHRASE = 'Une nouvelle version de ce devis est en préparation.';
 
-async function rendre(remplacePar: unknown): Promise<string> {
-  const corps = { ...(CONTRAT.exemple as Record<string, unknown>), remplace_par: remplacePar };
+async function rendre(remplacePar: unknown, change: Record<string, unknown> = {}): Promise<string> {
+  const corps = { ...(CONTRAT.exemple as Record<string, unknown>), remplace_par: remplacePar, ...change };
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(corps), {
     status: 200, headers: { 'content-type': 'application/json' },
   })));
@@ -119,5 +119,16 @@ describe('version en préparation — la page se lit, rien ne s’y signe', () =
     const html = await rendre(ENVOYE);
     expect(html).toContain('Cette proposition a été remplacée par DEV-202609-0012');
     expect(html).not.toContain(PHRASE);
+  });
+});
+
+describe('P97-14 — « Demander un rappel » en aperçu interne', () => {
+  const bouton = (html: string): string => /<button\b[^>]*data-contact-channel="rappel"[^>]*>/.exec(html)?.[0] ?? '';
+
+  it('désactivé pour l’équipe, actif chez le client', async () => {
+    expect(bouton(await rendre(null, { apercu_interne: true }))).toMatch(/\sdisabled(?=[\s=>])/);
+    const client = bouton(await rendre(null));
+    expect(client).toContain('data-contact-channel="rappel"');
+    expect(client).not.toMatch(/\sdisabled(?=[\s=>])/);
   });
 });
