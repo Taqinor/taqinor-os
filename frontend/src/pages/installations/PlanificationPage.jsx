@@ -1336,31 +1336,39 @@ export function PlanningSemaine() {
           </section>
         )}
         <section className="pl-placer" aria-label="À placer">
-          <h2 className="pl-cote__titre">À placer <span>sans date de pose</span></h2>
-          {placables.length > 0 && <p className="pl-placer__aide">Glissez une carte sur un jour libre de la grille.</p>}
+          <h2 className="pl-cote__titre">À placer <span>prêts à poser, sans date</span></h2>
           {(data.a_placer ?? []).length === 0 && <p className="pl-placer__detail">Aucun chantier sans date.</p>}
           {(data.a_placer ?? []).map((p) => {
             const manques = (p.manques ?? []).map((m) => MANQUES[m]).filter(Boolean)
             const placable = placables.includes(p)
+            const points = <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5, 12, 19].flatMap((y) => [9, 15].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" />))}</svg>
             return (
-              <div key={p.installation_id} className="pl-placer__item" data-prete={p.prete ? 'oui' : 'non'} data-hors-recherche={correspond(q, p.client, p.ville, p.reference) ? undefined : 'oui'} draggable={placable || undefined}
+              <div key={p.installation_id} className="pl-placer__item" data-prete={p.prete ? 'oui' : 'non'} aria-disabled={p.prete ? undefined : 'true'} data-hors-recherche={correspond(q, p.client, p.ville, p.reference) ? undefined : 'oui'} draggable={placable || undefined}
                 onDragStart={placable ? (e) => { e.dataTransfer.setData('text/plain', String(p.installation_id)); e.dataTransfer.effectAllowed = 'move' } : undefined}>
+                {/* ACHT1404 écart 5 — maquette : poignée à gauche d'une carte prête, cadenas sur celle qui attend. */}
                 {placable && (
-                  <button type="button" className="pl-placer__poignee" aria-label={`Planifier ${p.client}`} title="Glisser sur un jour de la grille, ou toucher pour choisir la date" onClick={() => viser(p)}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5, 12, 19].flatMap((y) => [9, 15].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" />))}</svg>
-                  </button>
+                  <button type="button" className="pl-placer__poignee" aria-label={`Planifier ${p.client}`} title="Glisser sur un jour de la grille, ou toucher pour choisir la date" onClick={() => viser(p)}>{points}</button>
                 )}
-                <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__titre">{p.ville ? `${p.client} — ${p.ville}` : p.client}</Link>
-                <span className="pl-placer__detail">{kwc(p.puissance_kwc) ?? 'Puissance à renseigner'}</span>
-                {p.prete
-                  ? <span className="pl-placer__ok">✓ Prête : matériel, acompte et dossier 82-21 en règle</span>
-                  : <span className="pl-placer__manque">{`Attend ${manques.join(' et ') || 'sa préparation'}`}</span>}
-                {!p.prete && manques.length > 0 && (
-                  <span className="pl-placer__detail">{`Se place dès que ${manques.join(' et ')} ${manques.length > 1 ? 'sont' : 'est'} en règle.`}</span>
+                {!placable && p.prete && <span className="pl-placer__poignee" aria-hidden="true">{points}</span>}
+                {!p.prete && (
+                  <span className="pl-placer__cadenas" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                  </span>
                 )}
+                <div className="pl-placer__texte">
+                  <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__titre">{p.ville ? `${p.client} — ${p.ville}` : p.client}</Link>
+                  <span className="pl-placer__detail">{kwc(p.puissance_kwc) ?? 'Puissance à renseigner'}</span>
+                  {p.prete
+                    ? <span className="pl-placer__ok"><Coche taille={12} />Prête : matériel, acompte et dossier 82-21 en règle</span>
+                    : <span className="pl-placer__manque">{`Attend ${manques.join(' et ') || 'sa préparation'}`}</span>}
+                  {!p.prete && manques.length > 0 && (
+                    <span className="pl-placer__detail">{`Se place dès que ${manques.join(' et ')} ${manques.length > 1 ? 'sont' : 'est'} en règle.`}</span>
+                  )}
+                </div>
               </div>
             )
           })}
+          <p className="pl-placer__aide">Glissez une carte sur un jour libre de la grille.</p>
         </section>
         <section className="pl-charge" aria-label="Charge de la semaine">
           <h2 className="pl-cote__titre">Charge de la semaine</h2>

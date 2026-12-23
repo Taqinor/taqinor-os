@@ -2,7 +2,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { resolve } from 'node:path'
+import process from 'node:process'
 
 /* WR10 — PlanificationPage : câble les surfaces de scheduling/logistique
    (calendrier techniciens FG68, ma tournée FG73, plan de charge / conflits /
@@ -23,6 +24,9 @@ import PlanificationPage, { OutilsChantierTab } from './PlanificationPage'
 import { moveInterventionLocal } from './PlanificationPage.helpers'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
+
+// La feuille du Planning, lue à la source : jsdom ne mesure aucun pixel.
+const feuille = () => readFileSync(resolve(process.cwd(), 'src', 'styles', 'chantiers', '66-planning.css'), 'utf8')
 
 // ACHT1331 — la vue « Planning » rend des liens vers la fiche : routeur requis.
 const renderPage = (role = 'responsable', permissions = []) => renderAvecAuth(<PlanificationPage />, { role, permissions })
@@ -189,7 +193,8 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.queryByRole('button', { name: /^Régler le conflit/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Planifier/ })).toBeNull()
     expect(document.querySelector('.pl-placer__item[draggable="true"]')).toBeNull()
-    expect(screen.queryByText('Glissez une carte sur un jour libre de la grille.')).toBeNull()
+    // Sans le droit, la carte prête montre la poignée de la maquette mais elle n'est pas un bouton.
+    expect(document.querySelector('button.pl-placer__poignee')).toBeNull()
   })
 
   // Lot 2 cohérence 3 : chantier daté SANS intervention (intervention_id / jour_* à null).
@@ -234,14 +239,14 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     // Aucun « · » précédé d'une espace sécable : le retour à la ligne se fait APRÈS le point.
     for (const d of details) expect(d).not.toMatch(/ ·/)
     expect(document.querySelector('.pl-carte__morceau')).toBeNull()
-    const css = readFileSync(join(process.cwd(), 'src/styles/chantiers/66-planning.css'), 'utf8')
+    const css = feuille()
     const regle = css.slice(css.indexOf('.chantiers-v2 .pl-carte__client,\n.chantiers-v2 .pl-carte__detail {'))
     expect(regle.slice(0, regle.indexOf('}'))).toMatch(/white-space: normal/)
     expect(regle.slice(0, regle.indexOf('}'))).not.toMatch(/ellipsis|nowrap/)
   })
 
   it('ACHT1404 écart 3 · en plein cadre, ni la grille ni la colonne de côté ne défilent à l’intérieur', () => {
-    const css = readFileSync(join(process.cwd(), 'src/styles/chantiers/66-planning.css'), 'utf8')
+    const css = feuille()
     const plein = css.split('\n').filter((l) => l.includes("[data-cadre='plein']"))
     expect(plein.length).toBeGreaterThan(0)
     // Aucune hauteur fixe ni défilement interne : l'écran fait au moins la fenêtre et grandit.
@@ -339,6 +344,29 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Planifier Villa Idrissi' }))
     expect(await screen.findByText('Planifier la pose · Villa Idrissi')).toBeInTheDocument()
     expect(screen.getByLabelText('Date de pose')).toHaveValue('')
+  })
+
+  it('ACHT1404 écart 5 · « À placer » : poignée sur la carte prête, cadenas sur celle qui attend, phrase « Glissez… » toujours dite', async () => {
+    const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
+    const sansPrete = JSON.parse(JSON.stringify(data))
+    sansPrete.a_placer = sansPrete.a_placer.filter((p) => !p.prete)
+    api.getPlanningSemaine.mockResolvedValue({ data: sansPrete })
+    renderPage('responsable', droits)
+    // Aucune carte prête (la pile de revue du lot 2) : la phrase reste, le cadenas est là.
+    expect(await screen.findByText('Glissez une carte sur un jour libre de la grille.')).toBeInTheDocument()
+    expect(screen.getByText('prêts à poser, sans date')).toBeInTheDocument()
+    const attente = screen.getByText('Boulangerie Nour — Salé').closest('.pl-placer__item')
+    expect(attente.querySelector('.pl-placer__cadenas')).not.toBeNull()
+    expect(attente.querySelector('.pl-placer__poignee')).toBeNull()
+    expect(attente).toHaveAttribute('aria-disabled', 'true')
+    cleanup()
+    api.getPlanningSemaine.mockResolvedValue({ data })
+    renderPage('responsable', droits)
+    const prete = (await screen.findByText('Villa Idrissi — Mohammedia')).closest('.pl-placer__item')
+    expect(prete.querySelector('.pl-placer__poignee')).not.toBeNull()
+    expect(prete.querySelector('.pl-placer__cadenas')).toBeNull()
+    // La poignée précède le texte, comme la maquette (icône à gauche).
+    expect(prete.firstElementChild).toHaveClass('pl-placer__poignee')
   })
 
   it('ACHT1404 · déposer une carte « À placer » sur un jour ouvre le dialogue à cette date', async () => {
