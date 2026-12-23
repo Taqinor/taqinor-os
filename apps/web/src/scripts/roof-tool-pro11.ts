@@ -1182,7 +1182,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // ACAL422 — « Créer le toit » : longueur × largeur × orientation saisies, contour fermé par `close`.
   const toitParCotes = monterToitParCotes({
     ancre: addAreaBtn, vide: () => !closed && vertices.length === 0, setStatus: (m) => setStatus(m),
-    centre: () => { const c = map.getCenter?.(); return c ? [c.lng, c.lat] : null; },
+    centre: () => { const c = map.getCenter?.(); return c ? [c.lng, c.lat] : null; }, hydratation: opts.hydrate, zoom: () => map.getZoom?.() ?? Number.NaN, // P93-01
     creer: (anneau) => { localiserSiTraceVisible(ctx, typeof map.getZoom === 'function' ? map.getZoom() : Number.NaN); vertices = anneau; close(); }, // T4-U4-013 — créé sur le toit VU : site localisé
     // Critique D1 — l'enveloppe (à 1e-6°, ~10 cm) de tous les pans FERMÉS tels que dessinés : le pan actif se lit vivant, les autres
     // dans leur enregistrement. Elle ne bouge pas à la découpe d'un pan, bouge à un ajout, un recotage, un effacement.
@@ -1877,7 +1877,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // ACAL68 — « hydratation terminée » : la page hôte pose le fond du document ICI, quand
     // `fondDuDocument()` décrit le document ouvert — jamais depuis `onApiReady` (appelé en
     // fin d'init, avant l'hydratation, quand il vaut null ou le fond du document PRÉCÉDENT).
-    opts.onHydrationTerminee?.();
+    toitParCotes.siteCharge(); opts.onHydrationTerminee?.(); // P93-01 — la carte est sur le site : « Créer le toit » s'ouvre
   });
 
   /** W120 — atterrissage fiable (même garde que le pin, W113) pour un CONTOUR complet
