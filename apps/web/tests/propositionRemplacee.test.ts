@@ -132,3 +132,29 @@ describe('P97-14 — « Demander un rappel » en aperçu interne', () => {
     expect(client).not.toMatch(/\sdisabled(?=[\s=>])/);
   });
 });
+
+describe('P97-06 — un devis déjà accepté ne demande plus de signature', () => {
+  const INVITE = /href="#signer"[^>]*data-fr="(?:Signer|Signer en ligne|C’est mon devis — aller à la signature)"/;
+  const accepte = { accepted: true, statut: 'accepte', date_acceptation: '05/12/2026', avenant: null };
+
+  it('l’en-tête dit qu’il est accepté, à la date servie, et mène au suivi', async () => {
+    const html = await rendre(null, accepte);
+    expect(html).toContain('Vous l’avez acceptée le 5 décembre 2026 : il n’y a plus rien à signer.');
+    expect(html).toMatch(new RegExp(`id="prop-fold-cta-suite"[^>]*href="/suivi/${JETON}/"`));
+    expect(html).not.toMatch(INVITE);
+    expect(html).not.toContain('vous pouvez la signer en ligne');
+    expect(html).not.toContain('Vous signez en ligne ci-dessus');
+    expect(html).not.toContain('avant%20de%20signer');
+  });
+
+  it('sans date servie, aucune date n’est dite', async () => {
+    const html = await rendre(null, { ...accepte, date_acceptation: '' });
+    expect(html).toContain('Vous l’avez acceptée : il n’y a plus rien à signer.');
+  });
+
+  it('un avenant à signer garde l’invitation à signer', async () => {
+    const html = await rendre(null, { ...accepte, visite_client: null, avenant: { a_signer: true, remplace: { reference: 'DEV-1' }, signe_le: null } });
+    expect(html).toMatch(INVITE);
+    expect(html).not.toContain('plus rien à signer');
+  });
+});
