@@ -178,6 +178,27 @@ class RpdfLegacyMiseEnPageTest(SimpleTestCase):
         self.assertEqual(G.PAGES_TOTAL, 4)
         self.assertIn(G._L('lg_etude_pied').format(ref=G.REF), html)
 
+    def test_r104_15_page_etude_sans_donnee_saisie_ni_nombre_colle(self):
+        """Devis 767, page 3 : production (déjà en page 1), prix par kWc et tranche
+        actuelle, le reste blanc, et « 9609 kWh », « 11268 MAD » collés. La page ne
+        sort plus sans donnée d'étude ; avec, ses nombres portent leur séparateur."""
+        seule = {'production_annuelle': 9609, 'prix_kwc': 11268}
+        titre = 'lg_etude_pied'
+        G, html = self._html(include_etude=True, etude=seule)  # reçu avant : inchangé
+        self.assertEqual(G.PAGES_TOTAL, 4)
+        self.assertIn('9609\u00a0kWh', html)
+        G, html = self._html(include_etude=True, etude=seule, etude_saisie_requise=True)
+        self.assertEqual(G.PAGES_TOTAL, 3)
+        self.assertNotIn(G._L(titre).format(ref=G.REF), html)
+        G, html = self._html(include_etude=True, etude_saisie_requise=True,
+                             etude=dict(seule, conso_annuelle=8000))
+        self.assertEqual(G.PAGES_TOTAL, 4)
+        self.assertIn(G._L(titre).format(ref=G.REF), html)
+        for nombre in ('9\u202f609\u00a0kWh', '8\u202f000\u00a0kWh', '11\u202f268\u00a0MAD'):
+            self.assertIn(nombre, html)
+        for colle in ('9609\u00a0kWh', '8000\u00a0kWh', '11268\u00a0MAD'):
+            self.assertNotIn(colle, html)
+
     @tag('pdf')  # rendu WeasyPrint réel (WOW5)
     def test_rhor8_la_langue_n_ajoute_aucune_page_avec_l_etude(self):
         """ERR-RHOR8-PDF-AR-PAGES-ETUDE (devis 2007 / 2300 du rejeu RHOR8) :

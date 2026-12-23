@@ -520,8 +520,12 @@ def etude_a_contenu():
     e = getattr(_g, "ETUDE", None)
     if not isinstance(e, dict) or not e:
         return False
-    if any(e.get(k) not in (None, "") for k in (
-            "production_annuelle", "conso_annuelle", "prix_kwc", "economies_annuelles")):
+    # R104-15 — production et prix par kWc sont répétés de la page 1 : seuls, ils ne
+    # font pas une étude (devis 767, page 3 aux trois quarts blanche).
+    _cles = ("conso_annuelle", "economies_annuelles")
+    if not _g.ETUDE_SAISIE_REQUISE:
+        _cles += ("production_annuelle", "prix_kwc")
+    if any(e.get(k) not in (None, "") for k in _cles):
         return True
     if len(e.get("prod_mensuelle") or []) == 12 and len(e.get("conso_mensuelle") or []) == 12:
         return True
@@ -573,6 +577,8 @@ def page_etude():
         v = e.get(key)
         if v in (None, ""):
             return ""
+        if _g.ETUDE_SAISIE_REQUISE and key != "payback":
+            v = _g.fnum(v)  # R104-15 — « 9 609 kWh », jamais « 9609 kWh »
         return card(label, f"{v}{suffix}", accent=accent, fig=fig)
 
     # Sans consommation r\u00e9elle, les taux n'ont pas de sens : on les omet
