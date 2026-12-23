@@ -235,6 +235,13 @@
   background: var(--ch-or); color: var(--ch-action-texte);
   box-shadow: var(--ch-action-ombre); font-size: 17px; font-weight: 700;
 }
+/* ACHT1521 (R5-3) — journée finie : accès neutre au bilan, jamais or. */
+.chantiers-v2 .ch-journee__bilan {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  min-height: 56px; border-radius: var(--ch-rayon-entete);
+  background: var(--ch-surface-2); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 17px; font-weight: 700; text-decoration: none;
+}
 /* fin-tel — cadre téléphone de « Ma journée » (< 768 px) : écran plein comme
    « Sur le toit » et « Fin de journée ». La barre du haut et la barre
    d'onglets de l'ERP sont masquées (la coquille reste montée : verrou,
@@ -296,6 +303,7 @@
 @media (hover: hover) {
   .chantiers-v2 .ch-journee__ligne:is(button):hover,
   .chantiers-v2 .ch-journee__manque:hover,
+  .chantiers-v2 .ch-journee__bilan:hover,
   .chantiers-v2 .ch-journee__plus:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
 }
 /* ACHT1342 — puce de suivi GPS (figé 14 : visible) à 13 px, « Pourquoi ? »

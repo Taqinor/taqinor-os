@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import MaJourneePage from './MaJourneePage'
+import MaJourneePage, { etatJournee } from './MaJourneePage'
 
 // Lot 3 — la feuille de l'écran, lue comme texte (jsdom ne calcule pas la mise en page).
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'styles', 'chantiers', '67-ma-journee.css'), 'utf8')
@@ -520,6 +520,78 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(or[0]).toHaveAccessibleName(/Continuer le chantier/)
     // Écran technicien : aucune donnée de vente.
     expect(container.textContent).not.toMatch(/MAD|DH|prix|marge/i)
+  })
+
+  // ACHT1521 (R5-3) — après « Terminer la journée », Ma journée dit la même chose
+  // que la Fin de journée : plus de « Continuer le chantier », pastille d'état.
+  describe('ACHT1521 (R5-3) — journée terminée', () => {
+    const avec = (data, champs) => ({ ...arret(data), stops: arret(data).stops.map((s) => ({ ...s, ...champs })) })
+    const monter = (data) => {
+      installationsApi.getMaTournee.mockResolvedValue({ data })
+      return render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    }
+
+    it('etatJournee : même lecture que « Fin de journée »', () => {
+      const retour = { retour_depot_le: '2026-12-22T17:42:00Z' }
+      expect(etatJournee({ statut: 'sur_site' })).toBeNull()
+      expect(etatJournee({ statut: 'sur_site', ...retour, jour_chantier: { n: 3, total: 4 } })).toBe('finie')
+      expect(etatJournee({ statut: 'sur_site', ...retour, jour_chantier: { n: 4, total: 4 } })).toBe('retour')
+      expect(etatJournee({ statut: 'sur_site', ...retour, jour_chantier: null })).toBe('retour')
+      expect(etatJournee({ statut: 'terminee', ...retour, jour_chantier: { n: 4, total: 4 } })).toBe('finie')
+      expect(etatJournee(null)).toBeNull()
+    })
+
+    it('retour au dépôt noté un jour intermédiaire : « Journée terminée », plus de bouton or', async () => {
+      useEstTelephone.mockReturnValue(true)
+      try {
+        const { data } = reponseContrat('installations', 'ma_tournee_journee')
+        // La barre du téléphone lit les écrans du profil : magasin fourni.
+        installationsApi.getMaTournee.mockResolvedValue({
+          data: avec(data, { retour_depot_le: '2026-12-22T17:42:00Z' }) }) // jour 2 sur 4
+        const auth = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }
+        const { container } = render(
+          <Provider store={configureStore({ reducer: { auth: (e = auth) => e } })}>
+            <MemoryRouter initialEntries={['/ma-journee']}><MaJourneePage /></MemoryRouter>
+          </Provider>)
+        const carte = await screen.findByRole('region', { name: 'Journée terminée' })
+        expect(carte).toHaveTextContent(/Retour au dépôt à \d{2}:\d{2}/)
+        expect(carte).not.toHaveTextContent(/Maintenant|Prochaine intervention|Sur site depuis/)
+        expect(screen.queryByText(/Continuer le chantier/)).not.toBeInTheDocument()
+        expect(container.querySelector('.ch-journee__or')).toBeNull()
+        expect(screen.getByRole('link', { name: 'Voir le bilan du jour' }))
+          .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[0].id}`)
+      } finally { useEstTelephone.mockReturnValue(false) }
+    })
+
+    it('intervention « Terminée » : même état, sans dépendre du retour', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const { container } = monter(avec(data, { statut: 'terminee' }))
+      await screen.findByRole('region', { name: 'Journée terminée' })
+      expect(container.querySelector('.ch-journee__or')).toBeNull()
+      // Au bureau, « Fin de journée » reste le seul accès (pas de doublon).
+      expect(screen.getByRole('button', { name: /Fin de journée/ })).toBeInTheDocument()
+      expect(container.querySelector('.ch-journee__bilan')).toBeNull()
+    })
+
+    it('dernier jour, retour noté mais intervention pas « Terminée » : dit ce qui est noté, jamais « Journée terminée »', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const { container } = monter(avec(data, {
+        retour_depot_le: '2026-12-22T17:42:00Z', jour_chantier: { n: 4, total: 4 } }))
+      await screen.findByRole('region', { name: 'Retour au dépôt noté' })
+      expect(screen.queryByText('Journée terminée')).not.toBeInTheDocument()
+      expect(container.querySelector('.ch-journee__or')).toBeNull()
+    })
+
+    it('un arrêt fini cède la place au suivant, qui garde son bouton or', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const base = arret(data).stops[0]
+      const fini = { ...base, retour_depot_le: '2026-12-22T12:05:00Z' }
+      const suivant = { ...base, id: base.id + 1, client_nom: 'Villa Bennani', statut: 'prete', retour_depot_le: null }
+      const { container } = monter({ ...arret(data), stops: [fini, suivant] })
+      const carte = await screen.findByRole('region', { name: 'Prochaine intervention' })
+      expect(carte).toHaveTextContent('Villa Bennani')
+      expect(container.querySelectorAll('.ch-journee__or')).toHaveLength(1)
+    })
   })
 
   it('le bouton or ouvre l\u2019écran « Sur le toit » de l\u2019intervention courante', async () => {
