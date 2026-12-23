@@ -560,7 +560,7 @@ def resultat_et_gabarit_decides(conception, donnees, norme, *,
     from .protections import ORIGINE_SOCIETE, organes_retenus
 
     checklist, _avis = checklist_decidee(conception, donnees, norme,
-                                         reglages=reglages)
+                                         reglages=reglages, noyau=noyau)
     resultat = resultat_electrique_complet(conception, norme=norme,
                                            noyau=noyau, checklist=checklist)
     # Lot 51 (rejeu 20) — les amorces MPPT du dessin (SVG, PDF, DXF) sont celles du câblage EFFECTIF que le

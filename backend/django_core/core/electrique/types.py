@@ -855,6 +855,9 @@ class ResultatElectrique:
     cables: Tuple[Cable, ...] = ()
     bom: Tuple[LigneNomenclature, ...] = ()
     note: Tuple[str, ...] = ()
+    #: Les organes que la règle ne tranche pas, faute d'une longueur relevée
+    #: (``protections.OrganeAConfirmer``) : jamais dans ``protections``.
+    a_confirmer: Tuple = ()
     #: Projection PRÊTE À AFFICHER pour les tiroirs de l'écran (PV38).
     #: NB : ``default_factory`` obligatoire — Python 3.11 (la CI) refuse un
     #: ``MappingProxyType`` comme défaut direct de dataclass (3.12+ l'accepte,

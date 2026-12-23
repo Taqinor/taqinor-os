@@ -307,7 +307,8 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     ``longueur_inconnue_sans_quantite`` — un câble de longueur nulle n'a pas
     été mesuré : sa ligne sort avec ``quantite=None`` et le dit, jamais
     « 0 m ». De même la terre dès qu'une des longueurs de sa formule manque,
-    et le câble de la batterie, dont la longueur n'est jamais relevée.
+    et le câble de la batterie, dont la longueur n'est jamais relevée. Un
+    organe « à confirmer » (parafoudre DC sans longueur) y a aussi sa ligne.
     Le calepinage le demande ; le devis garde sa forme numérique.
     """
     lignes = []
@@ -364,6 +365,12 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
                 protection.quantite, "u",
                 "%s ; %s" % (protection.calibre, protection.regle_source),
                 repere=protection.repere)
+    if longueur_inconnue_sans_quantite and resultat_protections is not None:
+        # Un organe que rien ne permet de trancher : nommé, sans quantité.
+        for organe in resultat_protections.a_confirmer:
+            ajouter(_categorie(organe.repere),
+                    "%s — %s" % (organe.repere, organe.designation),
+                    None, "u", organe.mention, repere=organe.repere)
 
     # ── Coffrets DC — CALX230 : leur nombre suit les coffrets RÉELLEMENT
     # posés dans le plan (``electrical.equipements[]``), jamais un comptage

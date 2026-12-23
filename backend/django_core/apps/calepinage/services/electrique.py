@@ -67,6 +67,7 @@ from .ecart_devis import cles_ecart_devis  # ACAL1915 : extrait
 from .devis_retenu import bloc_conception, bloc_devis_retenu, bloc_production_devis  # ACAL1952-1956, 2015
 from .equipements import (PROVENANCE_MOTEUR, designation_retenue, materiel_de_la_conception, materiel_retenu,  # R33
                           options_de_la_conception)  # ACAL2013
+from .protections import aux_longueurs_servies  # P96-14 — une seule longueur décide
 from .suivi_module_pose import PartiesDuJour, eteindre_le_suivi, parties_changees_dites  # lot 69
 
 __all__ = [
@@ -844,14 +845,16 @@ def _valider_entree(calepinage, fusionnee, postee):
     from .polystring import PolystringRefuse, _saisie_normalisee
     from .protections import DecisionInvalide, checklist_protections
     from .terre import TerreInvalide, checklist_terre
+    from .troncons import noyau_des_longueurs_servies
 
-    conception, _materiel, _donnees, _doc = conception_du_calepinage(
-        calepinage, entree=fusionnee)
+    lecture = conception_du_calepinage(calepinage, entree=fusionnee)
+    conception = lecture[0]
     norme = norme_applicable(parametres_societe(calepinage))
     try:
         if postee.get('protections'):
             checklist_protections(
-                conception, decisions=postee.get('protections'),
+                aux_longueurs_servies(conception, noyau_des_longueurs_servies(calepinage, lecture, norme)),
+                decisions=postee.get('protections'),
                 norme=norme,
                 reglages=_reglages_electrique_societe(calepinage))
         if postee.get('terre'):
@@ -1475,9 +1478,10 @@ def resultat_electrique_complet(conception, *, norme=None, noyau=None,
     resultat = concevoir(entree)
     if noyau and noyau.get('protections') is not None:
         resultat = dataclasses.replace(
-            resultat, protections=tuple(noyau['protections'].protections))
+            resultat, protections=tuple(noyau['protections'].protections),
+            a_confirmer=tuple(noyau['protections'].a_confirmer))
     if isinstance(norme, dict) and not norme.get('applicable', False):
-        resultat = dataclasses.replace(resultat, protections=())
+        resultat = dataclasses.replace(resultat, protections=(), a_confirmer=())
     elif checklist is not None:
         # ACAL159 — la check-list DÉCIDÉE (écarts, ajouts) : la même que
         # le bordereau, jamais la liste brute du noyau. Le tableau (``bom``)
@@ -1489,7 +1493,7 @@ def resultat_electrique_complet(conception, *, norme=None, noyau=None,
 
         from .protections import resultat_protections_retenues
 
-        source = ResultatProtections(protections=resultat.protections)
+        source = ResultatProtections(protections=resultat.protections, a_confirmer=resultat.a_confirmer)
         if noyau and noyau.get('protections') is not None:
             source = noyau['protections']
         decidees = resultat_protections_retenues(source, checklist)
@@ -1503,11 +1507,11 @@ def resultat_electrique_complet(conception, *, norme=None, noyau=None,
     return resultat
 
 
-def checklist_decidee(conception, donnees, norme, reglages=None):
+def checklist_decidee(conception, donnees, norme, reglages=None, noyau=None):
     """ACAL159 — la check-list de protections DÉCIDÉE, lue sans jamais
     lever : ``(checklist, avertissements)`` (décision périmée nommée)."""
     return _checklist_protections_tolerante(
-        conception, (donnees or {}).get('protections'), norme, reglages)
+        aux_longueurs_servies(conception, noyau), (donnees or {}).get('protections'), norme, reglages)
 
 
 def _avec_resultat(conception, resultat):
@@ -1888,7 +1892,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     # ACAL150 — lecture TOLÉRANTE : une décision périmée devient un
     # avertissement nommé, jamais un 500.
     protections, avis_decisions = _checklist_protections_tolerante(
-        conception, donnees.get('protections'), norme,
+        aux_longueurs_servies(conception, cables.get('noyau')), donnees.get('protections'), norme,
         reglages=electrique_societe)
 
     # CALX224-228 — le CHEMINEMENT mesuré, tronçon par tronçon. Calculé UNE

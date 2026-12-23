@@ -66,6 +66,21 @@ class LeBordereauSuitLesProtections(unittest.TestCase):
         for protection in protections.protections:
             self.assertIn(protection.repere, designations)
 
+    def test_le_parafoudre_dc_sans_longueur_est_a_confirmer(self):
+        entree = _entree(dc_m=0.0)
+        chaines, protections, cables = _tout(entree)
+        resultat = nomenclature(entree, chaines, protections, cables,
+                                longueur_inconnue_sans_quantite=True)
+        (ligne,) = [item for item in resultat.lignes
+                    if item.designation.startswith("PDC1")]
+        self.assertIsNone(ligne.quantite)
+        self.assertEqual(
+            ligne.spec,
+            "à confirmer à la visite — longueur de la liaison DC non relevée")
+        # La forme du devis, elle, ne porte aucune ligne sans quantité.
+        self.assertFalse([item for item in _bordereau(entree).lignes
+                          if item.quantite is None])
+
     def test_le_calibre_et_la_source_sont_repris_en_spec(self):
         entree = _entree(dc_m=30.0)
         chaines, protections, cables = _tout(entree)

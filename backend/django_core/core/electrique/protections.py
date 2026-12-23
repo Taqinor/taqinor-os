@@ -51,6 +51,7 @@ __all__ = [
     "SEUIL_CHAINES_PARALLELES_FUSIBLE", "FACTEUR_FUSIBLE_MIN",
     "FACTEUR_FUSIBLE_MAX", "FACTEUR_FUSIBLE_PLANCHER",
     "LONGUEUR_DC_SANS_PARAFOUDRE_M", "SENSIBILITE_DDR_MA",
+    "MENTION_A_CONFIRMER_VISITE", "OrganeAConfirmer",
     "MOTIF_REGIME_NON_PRECISE",
     "ResultatProtections", "ResultatBranchesAc", "calibre_fusible_chaine",
     "calibre_disjoncteur", "courant_emploi_ac", "concevoir_protections",
@@ -100,6 +101,34 @@ MOTIF_REGIME_NON_PRECISE = (
 #: Sensibilité du différentiel de tête en régime TT (NF C 15-100 §531.2).
 SENSIBILITE_DDR_MA = 300
 
+#: Ce qui tient lieu de quantité à un organe que rien ne permet de décider.
+MENTION_A_CONFIRMER_VISITE = "à confirmer à la visite"
+
+
+@dataclass(frozen=True)
+class OrganeAConfirmer:
+    """Un organe dont la règle attend une grandeur que personne n'a relevée.
+
+    Ni retenu (il n'est pas dans ``protections`` : aucun calibre, aucune
+    quantité), ni écarté (aucune justification ne le dit « non exigé »).
+    """
+
+    repere: str
+    cote: str
+    designation: str
+    #: Le nom court de la phrase (« parafoudre DC »).
+    nom: str
+    #: La grandeur qui manque (« longueur de la liaison DC non relevée »).
+    motif: str
+
+    @property
+    def mention(self):
+        return "%s — %s" % (MENTION_A_CONFIRMER_VISITE, self.motif)
+
+    @property
+    def texte(self):
+        return "%s : %s" % (self.nom, self.mention)
+
 
 @dataclass(frozen=True)
 class ResultatProtections:
@@ -116,6 +145,8 @@ class ResultatProtections:
     bloquants: Tuple[str, ...] = ()
     alertes: Tuple[str, ...] = ()
     justifications: Tuple[str, ...] = ()
+    #: Les organes que la règle ne peut pas trancher, faute d'une mesure.
+    a_confirmer: Tuple[OrganeAConfirmer, ...] = ()
     #: Calibre du disjoncteur AC retenu (A) — repris par le calcul de câble.
     calibre_ac_a: Optional[float] = None
     #: Courant d'emploi AC (A) — Ib de la vérification Ib ≤ In ≤ Iz.
@@ -292,6 +323,7 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
     alertes = []
     bloquants = []
     justifications = []
+    a_confirmer = []
 
     nb_chaines = resultat_chaines.nb_chaines if resultat_chaines else 0
     paralleles = _chaines_paralleles_max(resultat_chaines)
@@ -343,7 +375,10 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
             % (paralleles, SEUIL_CHAINES_PARALLELES_FUSIBLE))
 
     # ── 2. Parafoudre DC Type 2 — liaison > 10 m ou zone kéraunique ──────────
+    # Une longueur nulle n'a pas été relevée (même convention que le câble) :
+    # elle ne prouve pas que la liaison est sous le seuil.
     dc_m = float(entree.dc_m or 0.0)
+    designation_dc = "Parafoudre DC Type 2 (coffret de chaînes)"
     if nb_chaines and (dc_m > LONGUEUR_DC_SANS_PARAFOUDRE_M
                        or entree.zone_keraunique):
         raison = ("zone kéraunique déclarée" if entree.zone_keraunique
@@ -352,11 +387,16 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
         protections.append(Protection(
             repere="PDC1",
             cote=COTE_DC,
-            designation="Parafoudre DC Type 2 (coffret de chaînes)",
+            designation=designation_dc,
             calibre="1000 V DC, In 20 kA, Up ≤ 4 kV",
             quantite=max(1, nb_onduleurs),
             regle_source="UTE C 15-712-1 — %s" % raison,
         ))
+    elif nb_chaines and dc_m <= 0:
+        a_confirmer.append(OrganeAConfirmer(
+            repere="PDC1", cote=COTE_DC, designation=designation_dc,
+            nom="parafoudre DC",
+            motif="longueur de la liaison DC non relevée"))
     elif nb_chaines:
         justifications.append(
             "parafoudre DC non exigé : liaison DC de %s m sous le seuil de %s m "
@@ -542,6 +582,7 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
         calibre_ac_a=calibre_ac,
         courant_ac_ib_a=ib_ac,
         justifications=tuple(justifications),
+        a_confirmer=tuple(a_confirmer),
         calibre_fusible_a=calibre_fusible,
         fusibles_exiges=fusibles_exiges,
     )
