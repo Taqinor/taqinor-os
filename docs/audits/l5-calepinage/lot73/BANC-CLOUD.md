@@ -79,7 +79,7 @@ Total 52 771 tests, 6 rouges, aucun lot avorté. **Non rejoué en entier sur `9c
 | `test_qx11_beat_reachability…test_every_shared_task_is_scheduled_or_allowlisted` | tâche `calculer_etudes_revision` non déclarée (34c6eb6fd7) | déclarée « à la demande », `bf901f1b0a` |
 | `test_split_devis_domaine` et `test_split_devis_public` `…test_regions_deplacees_fideles` | régions changées exprès (34c6eb6fd7, bf85f708f1) | deux régions recapturées, `9bcb82083c` |
 
-Vérifié sur `add655c94e` : modules des 7 rouges + `test_devis_sent`, `test_payload_paliers_batterie`, `test_etude_horaire`, `test_error_fixes`, `test_refus`, `test_qx33_deposit_success`, `test_qjr134_acceptation_atomique`, `test_acal_reviser_relie`, `test_yopsb13`… → `Ran 535 tests … OK`. Suite complète des trois apps sur `add655c94e` : EN COURS au moment d'écrire (résultat ajouté ci-dessous).
+Vérifié sur `add655c94e` : modules des 7 rouges + `test_devis_sent`, `test_payload_paliers_batterie`, `test_etude_horaire`, `test_error_fixes`, `test_refus`, `test_qx33_deposit_success`, `test_qjr134_acceptation_atomique`, `test_acal_reviser_relie`, `test_yopsb13`… → `Ran 535 tests … OK`. Suite complète des trois apps sur `add655c94e` (Postgres, `--parallel 4`) : `Ran 27504 tests … FAILED (failures=19, errors=1)` ; **les 20 rouges sont tous ceux de la base `3e4deb6565`** (aucun nouveau par rapport à `187cc0bf75`, les 7 propres à la branche ont disparu) ; ils sont fermés dans la tête actuelle du lot, sauf `split_devis_solar` (propre au banc) et `test_calx390` ×4 (voir plus haut). Reste à fusionner la tête du lot dans la branche pour le constater.
 
 ### 3. Deux « Réviser » simultanés sur Postgres : CONFORME (hérité)
 
