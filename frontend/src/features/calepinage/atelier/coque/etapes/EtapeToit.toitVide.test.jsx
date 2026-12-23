@@ -6,6 +6,7 @@ import { render, renderHook, screen, cleanup, within, waitFor, fireEvent } from 
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import * as H from './EtapeToit.helpers'
 import calepinageApi from '../../../../../api/calepinageApi'
+import ToitTerrasse from './panneaux/ToitTerrasse'
 
 const layout = vi.fn()
 vi.mock('../../../../../api/calepinageApi', () => ({
@@ -257,5 +258,40 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
       await waitFor(() => expect(max).toHaveTextContent('Aucun panneau ne tient sur ce toit : le retrait vide ce pan'))
       expect(max).not.toHaveTextContent('posés sur')
     })
+  })
+})
+
+describe('étape Panneaux — toit terrasse', () => {
+  const documentDe = (roofType, geometry) => ({ activeAreaId: 'a', zones: [{ id: 'a', roofType, geometry }] })
+  const PLAT = { tiltDeg: 15, flush: false, count: 12 }
+  const publier = () => {
+    const pas = document.createElement('p')
+    pas.id = 'rp9-row-pitch'
+    pas.dataset.pasM = '2.154'
+    const reculs = document.createElement('div')
+    reculs.className = 'rp9-setbacks'
+    Object.assign(reculs.dataset, { margeRetiree: 'non', reculLateralM: '0.5', reculExtremiteM: '0.5', reculAcrotereM: '0.8' })
+    document.body.append(pas, reculs)
+    return () => { pas.remove(); reculs.remove() }
+  }
+
+  it('montre les valeurs que la pose applique, et « Modifier » est là', () => {
+    const retirer = publier()
+    render(<MemoryRouter><ToitTerrasse documentOutil={documentDe('flat', PLAT)} /></MemoryRouter>)
+    const bloc = screen.getByTestId('cal-panneaux-toit-terrasse')
+    expect(bloc.textContent).toContain('Inclinaison des panneaux : 15°')
+    expect(bloc.textContent).toContain('Espacement entre rangées : 2,15 m')
+    expect(bloc.textContent).toContain('côtés 0,5 m · bouts 0,5 m · acrotère 0,8 m')
+    expect(within(bloc).getByRole('button', { name: 'Modifier' })).toBeTruthy()
+    retirer()
+  })
+
+  it('n’écrit aucune valeur non publiée, et rien pour un toit en pente', () => {
+    const { rerender } = render(<MemoryRouter><ToitTerrasse documentOutil={documentDe('flat', PLAT)} /></MemoryRouter>)
+    const bloc = screen.getByTestId('cal-panneaux-toit-terrasse')
+    expect(bloc.textContent).not.toContain('Espacement')
+    expect(bloc.textContent).not.toContain('Recul')
+    rerender(<MemoryRouter><ToitTerrasse documentOutil={documentDe('pitched', { ...PLAT, flush: true })} /></MemoryRouter>)
+    expect(screen.queryByTestId('cal-panneaux-toit-terrasse')).toBeNull()
   })
 })
