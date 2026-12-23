@@ -508,18 +508,17 @@ class LongueursSaisiesSansTraceTest(SimpleTestCase):
             with patch.object(service, '_branches_micro_du_champ', return_value=('BR1',)):
                 self.assertEqual(cible(paquet), ('cheminement-cables', ''))
 
-    def test_p102_03_la_case_visee_existe_a_l_ecran(self, _conception, _reglages):
-        for parent in pathlib.Path(__file__).resolve().parents:
-            dossier = parent / 'frontend' / 'src' / 'features' / 'calepinage' / 'electrique'
-            if dossier.is_dir():
-                break
-        else:
-            self.skipTest('front absent de ce montage')
-        self.assertIn('`%s${cle}`' % service.PREFIXE_CASE_LONGUEUR,
-                      (dossier / 'SaisiesElectriques.jsx').read_text(encoding='utf-8'))
-        champs = (dossier / 'SaisiesElectriques.helpers.js').read_text(encoding='utf-8')
-        for cle in ('dc_m', 'ac_m', *service.CASE_DU_DETAIL.values()):
-            self.assertIn("{ cle: '%s'," % cle, champs)
+    def test_p102_03_les_cases_visees_sont_les_quatre_de_l_ecran(self, _conception, _reglages):
+        """Tout ce que le serveur peut viser tient en quatre cases, celles que le test de l'écran rend et
+        retrouve par leur ``id`` (``SaisiesElectriques.test.jsx``, « les cases que le serveur vise existent »)."""
+        visees = {service.cible_de_l_omission({'troncon': repere, 'champ': 'longueur_m'})['champ']
+                  for _cote, _cle, repere, _relie in service.LIAISONS_SAISIES}
+        visees.add(service.cible_de_l_omission({'champ': service.CHAMP_CHEMINEMENTS})['champ'])
+        for cote, _cle, repere, _relie in service.LIAISONS_SAISIES:
+            visees.add(service.cible_du_verdict({'cote': cote}, [{'cote': cote, 'id': repere, 'longueur_m': 5.0}],
+                                                SimpleNamespace(entree=SimpleNamespace(dc_m=0.0, ac_m=0.0)))['champ'])
+        self.assertEqual(visees, {'acal153-champ-dc_m', 'acal153-champ-ac_m',
+                                  'acal153-champ-coffret_vers_onduleur_m', 'acal153-champ-onduleur_vers_tgbt_m'})
 
     def test_d4_le_controle_juge_la_longueur_que_la_simulation_compte(self, conception, _reglages):
         from apps.calepinage.services.cables import cables_du_calepinage

@@ -1,6 +1,6 @@
 /* Lot 69, relecture 90 — règles de tablette de l'atelier. Feuille posée à côté de la coque (importée par
    `BandeauxCoque.jsx`) ; les règles passent devant les feuilles `styles/calepinage/` par leur spécificité.
-   ACAL1312 (D-ACAL-349) : ses règles `@media` vivent à la fin de `styles/calepinage/56-coque-responsive.css`. */
+   ACAL1312 (D-ACAL-359) : ses règles `@media` vivent à la fin de `styles/calepinage/56-coque-responsive.css`. */
 
 /* P90-2 — « Ajuster » : cible de 44 px. */
 .csch-zoom button.csch-ajuster { width: auto; min-width: 44px; height: 44px; padding: 0 12px; font-size: 0.8125rem; font-weight: 600; }

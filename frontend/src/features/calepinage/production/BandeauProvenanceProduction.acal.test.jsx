@@ -333,3 +333,97 @@ describe('Résultats avant simulation — chiffre d’estimation ou « pas encor
     expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Production pas encore calculée')
   })
 })
+
+/* R104-3 — UNE vérité sur la fraîcheur : quand le serveur dit la simulation À JOUR (`simule`, `simulation_perimee: false`),
+   aucun texte de l'étape ne demande de la relancer « si la consommation est déjà saisie » (le motif servi par le calcul le
+   proposait, à côté de « Simulation à jour »). Périmée : le motif servi reste entier. */
+describe('R104-3 — une simulation servie « à jour » ne demande pas d’être relancée', () => {
+  const MOTIF = "L'autoconsommation n'est pas calculée : saisissez la consommation, ou relancez la simulation si elle l'est déjà."
+  const sansConso = (perimee) => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    return { ...d, simule: true, simulation_perimee: perimee, consommation: null,
+      autoconsommation: { ...d.autoconsommation, taux_couverture: null, taux_autoconsommation: null, energie: null, par_mois: null, motif_absence: MOTIF } }
+  }
+  const tuile = (data) => {
+    render(<MemoryRouter><TuilesResultat data={data} /></MemoryRouter>)
+    return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]')
+  }
+
+  it('à jour : la tuile « De la consommation » dit la raison sans « relancez la simulation »', () => {
+    const t = tuile(sansConso(false))
+    expect(t.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
+    expect(t).toHaveTextContent('L\'autoconsommation n\'est pas calculée : saisissez la consommation.')
+    expect(t.textContent).not.toMatch(/relancez la simulation/i)
+  })
+
+  it('périmée : le motif servi reste entier (la relance est alors la bonne réponse)', () => {
+    expect(tuile(sansConso(true))).toHaveTextContent(MOTIF)
+  })
+})
+
+/* R104-4 / R104-6 — autoconsommation et surplus absents : l'écran dit POURQUOI (consommation inconnue, simulation sans
+   profil) et QUEL CHAMP de la fiche débloque la valeur, avec le lien quand le lead est connu. Rien n'est calculé. */
+describe('R104-4 / R104-6 — une part absente dit pourquoi et quel champ la débloque', () => {
+  const base = () => JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+  const sansConso = () => {
+    const d = base()
+    return { ...d, simule: true, simulation_perimee: false, consommation: null,
+      autoconsommation: { ...d.autoconsommation, taux_couverture: null, taux_autoconsommation: null, energie: null, par_mois: null,
+        motif_absence: "L'autoconsommation n'est pas calculée : saisissez la consommation, ou relancez la simulation si elle l'est déjà." } }
+  }
+  const tuile = (data, props = {}) => {
+    render(<MemoryRouter><TuilesResultat data={data} {...props} /></MemoryRouter>)
+    return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]')
+  }
+
+  it('consommation inconnue, lead connu : la tuile nomme le champ de la fiche et y mène', () => {
+    const t = tuile(sansConso(), { leadId: 77 })
+    const champ = t.querySelector('[data-tuile="champ-a-renseigner"]')
+    expect(champ).toHaveTextContent('autoconsommation')
+    expect(champ).toHaveTextContent('surplus')
+    expect(champ).toHaveTextContent('facture mensuelle')
+    expect(within(champ).getByRole('link', { name: 'Ouvrir la fiche du lead' })).toHaveAttribute('href', '/crm/leads/77?champ=facture_hiver')
+  })
+
+  it('consommation inconnue, sans lead : le champ est nommé, sans lien inventé', () => {
+    const champ = tuile(sansConso()).querySelector('[data-tuile="champ-a-renseigner"]')
+    expect(champ).toHaveTextContent('consommation du site')
+    expect(within(champ).queryByRole('link')).toBeNull()
+  })
+
+  it('bloc d’autoconsommation non servi du tout : jamais « Aucune consommation connue » affirmé, la raison dit ce qui manque', () => {
+    const t = tuile({ ...base(), autoconsommation: null })
+    expect(t.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
+    expect(t).toHaveTextContent('non servis par cette simulation')
+    expect(t).not.toHaveTextContent('Aucune consommation connue')
+  })
+
+  it('part servie : aucune ligne « à renseigner »', () => {
+    expect(tuile(base(), { leadId: 77 }).querySelector('[data-tuile="champ-a-renseigner"]')).toBeNull()
+  })
+})
+
+/* R104-11 — le devis lié vend une batterie que la simulation ne compte pas : la phrase et le geste SERVIS
+   (`batterie_du_devis_non_simulee`) se lisent sur CHAQUE état de la tuile, pas seulement à côté de l'anneau (à une autre
+   taille que la conception, ou sans part servie, ils étaient perdus en silence). */
+describe('R104-11 — la batterie du devis non simulée est dite sur chaque état de la tuile', () => {
+  const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
+  const base = () => ({ ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))), batterie_du_devis_non_simulee: servie })
+  const tuile = (data, props = {}) => {
+    render(<MemoryRouter><TuilesResultat data={data} {...props} /></MemoryRouter>)
+    return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]')
+  }
+
+  it('part d’une autre taille (phrase des deux tailles) : la phrase et le geste servis restent', () => {
+    const t = tuile(base(), { phraseCouverture: 'Part de la consommation : calculée pour 8,64 kWc — votre pose en compte 5,50 kWc.' })
+    expect(t.querySelector('[data-tuile="batterie-du-devis"]')).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
+  })
+
+  it('part non servie (« — ») : la phrase et le geste servis restent', () => {
+    const d = base()
+    d.autoconsommation = { ...d.autoconsommation, taux_couverture: null, motif_absence: 'Aucune courbe de consommation horaire pour ce calepinage.' }
+    const t = tuile(d)
+    expect(t.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
+    expect(t.querySelector('[data-tuile="batterie-du-devis"]')).toHaveTextContent(servie.phrase)
+  })
+})

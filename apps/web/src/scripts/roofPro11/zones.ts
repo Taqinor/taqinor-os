@@ -36,7 +36,7 @@ import {
   redimensionnerRectangle,
 } from './snap';
 import { memoriserSensDuPan } from './orientationDocument'; // lot 21
-import { signalerSuperpositions } from './recouvrementPans'; // P102-01
+import { mentionDoublons, signalerPansSuperposes } from './panneauxEnDouble'; // P102-01
 import { panDejaRange } from './epingleSite'; // lot 69 — un pan démesuré déjà rangé est gardé
 import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
@@ -583,7 +583,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   function renderAreasPanel() {
     syncAddAreaButton();
     syncBoutonDisposition(); // ACAL574 — à chaque redessin (changement de pan actif compris)
-    signalerSuperpositions(ctx); // P102-01
+    signalerPansSuperposes(ctx); // P102-01
     signalerPanActif(); // ACAL1523 - champs chassis, coupures et pieds relus a l'hydratation et au changement de pan
     const { areasWindowEl, areasListEl, areasTotalPanelsEl, areasTotalKwcEl, areasTotalProdEl, areasTotalSavingsEl } = ctx.dom;
     if (!areasWindowEl) return;
@@ -630,7 +630,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     }).filter((p) => p.r != null && p.r.panels > 0);
     const watts = new Set(poses.map((p) => (p.module ?? MODULE_PAR_DEFAUT_ATELIER).pmaxWc));
     const watt = watts.size > 1 ? null : watts.size ? [...watts][0] : MODULE_PAR_DEFAUT_ATELIER.pmaxWc;
-    if (areasTotalPanelsEl) areasTotalPanelsEl.textContent = watt ? `${fmt(total.panels)} × ${fmt(watt)} W` : `${fmt(total.panels)} panneaux`;
+    if (areasTotalPanelsEl) areasTotalPanelsEl.textContent = (watt ? `${fmt(total.panels)} × ${fmt(watt)} W` : `${fmt(total.panels)} panneaux`) + mentionDoublons(ctx);
     // W97 §2 — 2 décimales : la somme des zones affichées == le total affiché (cf. optimizer.ts).
     const kwcTotal = poses.some((p) => p.module) ? (poses.some((p) => p.kwc == null) ? null
       : poses.reduce((s, p) => s + (p.kwc as number), 0)) : total.kwc;

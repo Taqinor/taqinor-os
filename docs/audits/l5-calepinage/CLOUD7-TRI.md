@@ -13,7 +13,7 @@ Classes : (a) déjà construite, il ne manque que la preuve en direct (ou tâche
 - (d) : ACAL384, ACAL1606, ACAL2147, ACAL2148, ACAL2149
 - (e) : ACAL1316, ACAL1350, ACAL1923, ACAL1951, ACAL1952, ACAL2024
 
-Parcours de preuve des tâches (a) : `CLOUD7-PREUVES-A-JOUER.md`. Décisions prises pour les (c) : D-ACAL-348 (ACAL765), D-ACAL-349 (ACAL1312), D-ACAL-350 (ACAL1675), D-ACAL-351 (ACAL1720), dans `docs/audits/decisions.yml`.
+Parcours de preuve des tâches (a) : `CLOUD7-PREUVES-A-JOUER.md`. Décisions prises pour les (c) : D-ACAL-358 (ACAL765), D-ACAL-359 (ACAL1312), D-ACAL-360 (ACAL1675), D-ACAL-361 (ACAL1720), dans `docs/audits/decisions.yml`.
 
 ## Tableau
 

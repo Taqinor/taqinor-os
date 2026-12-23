@@ -8609,6 +8609,116 @@ decisions:
     source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible ; branche hors du lot 73 tant qu'une vraie base ne l'a pas jugée"
     taches: []
   - id: D-ACAL-348
+    question: "Documents du calepinage sans titre saisi : quel nom de fichier ?"
+    options:
+      - cle: sans_nom_de_client
+        texte: "Sans nom de client dans le nom du fichier quand aucun titre n'a été saisi"
+      - cle: nom_du_client
+        texte: "Le nom du client entre dans le nom du fichier"
+    reponse: sans_nom_de_client
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-349
+    question: "Onduleur du devis trop petit pour la pose dessinée : que faire ?"
+    options:
+      - cle: ecart_signale
+        texte: "Signalé comme un écart sur un brouillon (« l'onduleur du devis écrête N % de la production de cette pose ») au-delà de 2 % d'écrêtage simulé ; rien n'est écrit au devis ; devis envoyés et agricoles exclus"
+      - cle: corriger_le_devis
+        texte: "L'onduleur du devis est remplacé automatiquement"
+    reponse: ecart_signale
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-350
+    question: "Longueur de câble tracée au calepinage qui chiffre le devis : quand demander confirmation ?"
+    options:
+      - cle: apercu_au_dela_de_100_m
+        texte: "Au-delà de 100 m par sens, l'écriture au devis exige un aperçu confirmé"
+      - cle: ecrire_sans_apercu
+        texte: "La longueur tracée est écrite au devis sans aperçu, quelle qu'elle soit"
+    reponse: apercu_au_dela_de_100_m
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-351
+    question: "Schéma électrique : quel dessin pour un devis antérieur à la mise en service des textes entiers ?"
+    options:
+      - cle: ancien_pour_signe_ou_accepte
+        texte: "Un devis signé ou accepté avant la mise en service garde l'ancien dessin à l'identique ; un devis envoyé non signé reçoit le dessin du jour ; un devis accepté à la main le jour même de la mise en service garde l'ancien dessin"
+      - cle: dessin_du_jour_partout
+        texte: "Tous les devis reçoivent le dessin du jour"
+    reponse: ancien_pour_signe_ou_accepte
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-352
+    question: "Lot 73 et les quatre corrections du choix d'article : dans quel ordre fusionner et déployer ?"
+    options:
+      - cle: lot73_d_abord_deploiement_ensemble
+        texte: "Lot 73 fusionné avant les quatre corrections (elles ne touchent ni prix ni devis envoyés) ; déploiement des lots 73 et 74 ensemble"
+      - cle: attendre_les_corrections
+        texte: "Le lot 73 attend les quatre corrections avant d'être fusionné"
+    reponse: lot73_d_abord_deploiement_ensemble
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-353
+    question: "Étape Panneaux : quel module afficher ?"
+    options:
+      - cle: module_pose
+        texte: "Celui réellement posé dès que des panneaux sont posés ; « Module par défaut » seulement quand rien n'est posé"
+      - cle: module_par_defaut
+        texte: "Toujours le module par défaut"
+    reponse: module_pose
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-354
+    question: "Saisies électriques hors ligne : faut-il une file de renvoi ?"
+    options:
+      - cle: pas_de_file_reessayer
+        texte: "Pas de file de renvoi ; l'écran dit « Non enregistré : pas de réseau », garde la saisie et propose « Réessayer »"
+      - cle: file_de_renvoi
+        texte: "La saisie est mise en file et renvoyée au retour du réseau"
+    reponse: pas_de_file_reessayer
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-355
+    question: "Page « Étude » du PDF résidentiel réduite à la production et au prix par kWc : la garder ?"
+    options:
+      - cle: retirer_sauf_devis_envoye
+        texte: "Elle ne sort plus quand elle n'a que la production et le prix par kWc ; un devis envoyé avant la mise en service garde sa page"
+      - cle: garder
+        texte: "La page sort comme avant"
+    reponse: retirer_sauf_devis_envoye
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-356
+    question: "Durée de garantie imprimée au PDF : quelle source ?"
+    options:
+      - cle: champ_puis_texte_puis_30_ans
+        texte: "Le champ structuré de la fiche produit d'abord, sinon le texte de la fiche, sinon 30 ans ; un devis envoyé ne change pas"
+      - cle: texte_de_la_fiche
+        texte: "Le texte de la fiche d'abord"
+    reponse: champ_puis_texte_puis_30_ans
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-357
+    question: "Page « Bon pour accord » du PDF dont le contenu déborde : que faire ?"
+    options:
+      - cle: mettre_a_l_echelle
+        texte: "Mise à l'échelle quand son contenu déborde, y compris pour un devis déjà envoyé (mise en page seule, aucun texte ni chiffre ne change)"
+      - cle: nouveaux_rendus_des_brouillons
+        texte: "La mise à l'échelle ne touche pas les devis déjà envoyés"
+    reponse: mettre_a_l_echelle
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-358
     question: "Quel facteur d'émission du réseau le rapport d'étude du calepinage lit-il pour le CO₂ évité ?"
     options:
       - cle: reglage_societe_existant
@@ -8619,7 +8729,7 @@ decisions:
     date: "2026-12-23"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le tri : un seul chiffre par valeur ; le motif GATED d'ACAL765 tombe (aucun facteur n'est choisi par nous)"
     taches: [ACAL765]
-  - id: D-ACAL-349
+  - id: D-ACAL-359
     question: "La clause d'ACAL1312 « toutes les @media de la coque dans la feuille 56 » couvre-t-elle `tablette.css`, `58-telephone.css` et `roofbuilder.css` ?"
     options:
       - cle: mise_en_page_de_la_coque
@@ -8630,7 +8740,7 @@ decisions:
     date: "2026-12-23"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par la trace docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/coque.md"
     taches: [ACAL1312]
-  - id: D-ACAL-350
+  - id: D-ACAL-360
     question: "Quel code HTTP pour une plage de plafond d'injection inversée ou qui en chevauche une autre (ACAL828, ACAL1675) ?"
     options:
       - cle: garder_409
@@ -8641,7 +8751,7 @@ decisions:
     date: "2026-12-23"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; le texte d'ACAL1675 prévoit ce cas (corriger ACAL828, pas le code) ; D-ENF11-CRENEAU-400 et D-ENF11-WORKFLOW-BOUCLE-400 ne visent que leurs propres routes ; l'écran lit la clé d'erreur, pas le code"
     taches: [ACAL1675]
-  - id: D-ACAL-351
+  - id: D-ACAL-361
     question: "Après un repavage complet d'un pan, les numéros des panneaux repartent-ils de 1 à N (ACAL1720) ?"
     options:
       - cle: invariant_si_cable
