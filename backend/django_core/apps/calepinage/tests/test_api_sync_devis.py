@@ -16,6 +16,8 @@ Run :
 from decimal import Decimal
 from unittest import mock
 
+from django.test import SimpleTestCase
+
 from apps.calepinage.models import Calepinage
 from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis, LigneDevis
@@ -341,3 +343,193 @@ class SyncDevisEnvoyeCreeUneVersionTest(SyncDevisTest):
     test_devis_envoye_rend_409_revision_possible_vrai = None
     test_devis_accepte_rend_409_revision_possible_faux = None
     test_sans_devis_lie_le_refus_nomme_le_geste = None
+
+
+class ApercuResyncSansBaseTest(SimpleTestCase):
+    """ACAL1320 — sans base : le caviardage D-ACAL-106 de l'aperçu de resynchronisation."""
+
+    def test_caviardage_retire_reference_montants_et_totaux_garde_la_pose(self):
+        import json
+        import pathlib
+
+        from apps.calepinage.services.devis_resync_apercu import _caviarder
+
+        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
+        complet = contrat['exemple']
+        cache = _caviarder(complet)
+        self.assertEqual(set(cache), set(complet))
+        self.assertEqual((cache['reference'], cache['totaux']), (None, None))
+        self.assertEqual(cache['statut'], complet['statut'])  # le vendeur doit savoir qu'il corrige un envoyé
+        for ligne, origine in zip(cache['changements'], complet['changements']):
+            self.assertEqual(set(ligne), set(origine))
+            self.assertEqual((ligne['designation_apres'], ligne['quantite_apres']),
+                             (origine['designation_apres'], origine['quantite_apres']))
+            self.assertEqual({ligne[c] for c in ligne if c.startswith(('prix_', 'total_'))}, {None})
+        # La forme caviardée est celle que le contrat publie pour ce cas.
+        attendu = contrat['exemple_sans_lecture_devis']
+        self.assertEqual(set(cache), set(attendu))
+        self.assertEqual(set(cache['changements'][0]), set(attendu['changements'][0]))
+        self.assertEqual(cache['etude'], attendu['etude'])  # P98-04 : la production reste, ni économies ni retour
+        self.assertIsNot(cache, complet)
+        # Lot 69 — l'annonce de la version 2 : même règle de droit que le serveur, sans référence ni identifiant.
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.devis import annonce_de_version
+        devis = SimpleNamespace(pk=1, reference='DEV-202611-0001')
+        self.assertEqual(annonce_de_version(devis, 2, False, 'la mise à jour'), attendu['version_creee'])
+        self.assertEqual(annonce_de_version(devis, 2, True, 'la mise à jour'), complet['version_creee'])
+        self.assertEqual(complet['reference'], 'DEV-202611-0001')  # l'entrée n'est pas modifiée
+        # Revue du 26/11 (D-ACAL-165) — l'avertissement au montant de vente (vraie fonction de ventes).
+        from apps.ventes.domain.lignes import avertissement_forfait_verrouille
+        chiffre = dict(complet, avertissements=[avertissement_forfait_verrouille('Pose', 14, '4 200,00')])
+        self.assertNotIn('MAD', ' '.join(_caviarder(chiffre)['avertissements']))
+
+
+class ResynchroniserUnDevisFigeTest(SimpleTestCase):
+    """P95-09 — un devis accepté ne se resynchronise pas : la liste le dit et renvoie à « Réviser », sans bouton."""
+
+    def _lignes(self, **etat):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import pret_a_envoyer as liste
+        devis = SimpleNamespace(pk=41, **etat)
+        lu = {'regles_a_jour': True, 'servie': False, 'signe': False, 'cree_apres_le_niveau': False,
+              'motif': 'puissances différentes'}
+        ventes = 'apps.ventes.selectors_calepinage.'
+        calepinage = SimpleNamespace(devis=devis, company=object(), lead_id=3)
+        with mock.patch('apps.calepinage.serializers.peremption_du_calepinage', return_value={'layout_stale': True}), \
+                mock.patch(ventes + 'refus_kwh_declare_du_devis', return_value=None), \
+                mock.patch.object(liste, '_pompage', return_value=False), \
+                mock.patch(ventes + 'production_annoncee_du_devis', return_value=lu):
+            return liste._devis_lie(calepinage)[0], liste.controle_un_seul_chiffre(calepinage)
+
+    def test_devis_accepte_informe_et_renvoie_a_reviser(self):
+        for ligne in self._lignes(statut='accepte', is_active=True, get_statut_display=lambda: 'Accepté'):
+            self.assertEqual(ligne['etat'], 'info', ligne)
+            self.assertIn('Devis accepté : ', ligne['valeur_texte'])
+            self.assertIn('révisez-le (nouvelle version)', ligne['valeur_texte'])
+            self.assertEqual(ligne['geste'], 'Réviser le devis (nouvelle version)')
+
+    def test_brouillon_garde_resynchroniser(self):
+        for ligne in self._lignes(statut='brouillon', is_active=True):
+            self.assertEqual((ligne['etat'], ligne['geste']), ('a_regler', 'Resynchroniser le devis'))
+
+
+class ApercuBrouillonLibreSansBaseTest(SimpleTestCase):
+    """Lot 8 (B2) — sans base : le rôle d'une ligne de brouillon et la phrase R2-22."""
+
+    def test_d_acal_148_point_4_chaque_issue_dit_sa_raison(self):
+        """Relecture, point 4 — jamais « la désignation n'y entre pas » pour l'onduleur : la phrase de
+        la décision (la même que la génération, produite par la VRAIE fonction de ventes), rien
+        quand il est posé, et une raison vraie quand l'imposé n'est pas posé."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis_apercu as service
+        from apps.ventes.domain.creation_calepinage import decision_onduleur_designe, repli_onduleur_designe
+
+        nom = 'Onduleur hybride Deye 5kW'
+        bascule = decision_onduleur_designe(produit_id=9, nom=nom, etat='tarife', famille='onduleur_hybride',
+                                            famille_au_nom='onduleur_hybride', scenario='sans',
+                                            hors_reseau=False, nombre=1)
+        repli = repli_onduleur_designe(nom, 'sans_prix')
+        impose = dict(bascule, message=None)
+        porte = [{'option': None, 'onduleur': nom, 'onduleur_produit': 9, 'module': None, 'module_produit': None}]
+        autre = [dict(porte[0], onduleur='Onduleur réseau Huawei 5kW', onduleur_produit=3)]
+        calepinage = SimpleNamespace(company=None)
+        with (mock.patch('apps.calepinage.services.electrique.entree_stockee', return_value={'onduleur_produit': 9}),
+              mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage', return_value={}),
+              mock.patch('apps.stock.selectors.get_produit_scoped', return_value=SimpleNamespace(nom=nom))):
+            self.assertEqual(service._ecarts(calepinage, porte, bascule),
+                             [{'champ': 'onduleur_produit', 'message': bascule['message']}])
+            self.assertEqual(service._ecarts(calepinage, autre, repli),
+                             [{'champ': 'onduleur_produit', 'message': repli['message']}])
+            self.assertEqual(service._ecarts(calepinage, porte, impose), [])
+            non_pose = service._ecarts(calepinage, autre, impose)
+        self.assertIn(service.RAISON_IMPOSE_NON_POSE, non_pose[0]['message'])
+        # Round 4, point 6 a — le brouillon rendu : la raison vraie selon qu'il est né sous la règle.
+        with (mock.patch('apps.calepinage.services.electrique.entree_stockee', return_value={'onduleur_produit': 9}),
+              mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage', return_value={}),
+              mock.patch('apps.stock.selectors.get_produit_scoped', return_value=SimpleNamespace(nom=nom))):
+            for sous, attendue in ((True, service.RAISON_BROUILLON_SOUS_LA_REGLE),
+                                   (False, service.RAISON_BROUILLON_AVANT_LA_REGLE)):
+                message = service._ecarts(calepinage, autre, None, brouillon=True, sous_la_regle=sous)[0]['message']
+                self.assertIn(attendue, message)
+                self.assertNotIn('ne vaut que pour un devis neuf', message)
+        self.assertNotIn(service.RAISON_PAR_DEFAUT, non_pose[0]['message'])
+
+    def test_role_fige_puis_mots_cles_et_aucun_onduleur(self):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.devis_apercu import _role_de_ligne
+
+        def ligne(role, designation, produit=None):
+            return SimpleNamespace(role_devis=role, designation=designation, produit=produit)
+        self.assertEqual(_role_de_ligne(ligne('onduleur_hybride', 'Désignation libre')), 'onduleur_hybride')
+        produit = SimpleNamespace(role_devis='onduleur_reseau')
+        self.assertEqual(_role_de_ligne(ligne(None, 'Désignation libre', produit)), 'onduleur_reseau')
+        self.assertEqual(_role_de_ligne(ligne(None, 'Onduleur réseau Huawei 20 kW')), 'onduleur_reseau')
+        self.assertEqual(_role_de_ligne(ligne('', 'Onduleur hybride Deye 5kW Monophasé')), 'onduleur_hybride')
+        self.assertFalse(str(_role_de_ligne(ligne(None, 'Pompe immergée 4 pouces')) or '').startswith('onduleur_'))
+
+    def test_phrase_ne_dit_jamais_aucun_onduleur(self):
+        from apps.calepinage.services.devis_apercu import _phrase_brouillon_libre
+
+        avec = _phrase_brouillon_libre('DEV-1', ['Onduleur réseau Huawei 20 kW', None])
+        self.assertIn('(onduleur « Onduleur réseau Huawei 20 kW »)', avec)
+        sans = _phrase_brouillon_libre('DEV-1', [None])
+        self.assertIn('DEV-1', sans)
+        self.assertNotIn('onduleur', sans)
+        self.assertNotIn('aucun', sans)
+
+    def test_d_acal_106_caviardage_trois_cas_avec_et_sans_droit(self):
+        """Lot 8 (D-ACAL-106) — brouillon rendu, devis lié du refus, brouillon libre : avec le droit de
+        lire les devis la réponse est l'OBJET même du calcul complet ; sans, aucune référence, aucun
+        statut, aucun onduleur lu sur un devis — la composition et les désignations du calepinage restent."""
+        from unittest import mock
+
+        from apps.calepinage.services import devis_apercu as service
+        from apps.calepinage.services.devis import ISSUE_BROUILLON_LIBRE, ISSUE_DEJA_RATTACHE, ISSUE_RENDU
+
+        option = {'option': None, 'libelle': 'Devis', 'module': 'Module 715 Wc', 'onduleur': 'Onduleur A'}
+        designe = {'champ': 'onduleur_produit', 'message': 'L’onduleur désigné (« Onduleur A ») : raison.'}
+        libre = {'champ': 'rattacher_devis', 'message': service._phrase_brouillon_libre('DEV-1', ['Onduleur du devis'])}
+        cas = {
+            ISSUE_RENDU: {'options': [dict(option, onduleur='Onduleur du devis')], 'ecarts': [designe],
+                          'refus': None, 'source': 'brouillon_existant', 'reference': 'DEV-1'},
+            ISSUE_DEJA_RATTACHE: {'options': [], 'ecarts': [], 'source': None, 'reference': None,
+                                  'refus': 'Ce calepinage est déjà rattaché au devis DEV-1 (Envoyé) : utilisez …'},
+            ISSUE_BROUILLON_LIBRE: {'options': [option], 'ecarts': [designe, libre], 'refus': None,
+                                    'source': 'composition', 'reference': None},
+        }
+        for issue, complet in cas.items():
+            with self.subTest(issue=issue), \
+                    mock.patch.object(service, '_apercu_complet', return_value=(complet, issue)):
+                self.assertIs(service.apercu_materiel_du_devis(object()), complet)
+                cache = service.apercu_materiel_du_devis(object(), lit_les_devis=False)
+                self.assertEqual(set(cache), set(complet))
+                self.assertIsNone(cache['reference'])
+                for nomme in ('DEV-1', 'Onduleur du devis', 'Envoyé'):
+                    self.assertNotIn(nomme, str(cache))
+        cache = service._caviarder(cas[ISSUE_BROUILLON_LIBRE], ISSUE_BROUILLON_LIBRE)
+        self.assertEqual(cache['options'], [option])
+        self.assertIn(designe, cache['ecarts'])
+
+    def test_d_acal_106_lit_les_devis_suit_la_garde_des_devis(self):
+        """``ventes.selectors_assistant.lit_les_devis`` = ``LectureVentes`` de ``DevisViewSet`` : le
+        Technicien (aucun code ``ventes_*``) ne lit pas, le Commercial et le Directeur lisent."""
+        from types import SimpleNamespace
+
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, DIRECTEUR_PERMISSIONS, TECHNICIEN_PERMISSIONS,
+        )
+        from apps.ventes.selectors_assistant import lit_les_devis
+
+        def compte(permissions):
+            return SimpleNamespace(is_authenticated=True, is_superuser=False, is_admin_role=False,
+                                   portee='interne', role_id=1, role=SimpleNamespace(permissions=list(permissions)))
+        self.assertFalse(lit_les_devis(compte(TECHNICIEN_PERMISSIONS)))
+        self.assertTrue(lit_les_devis(compte(COMMERCIAL_PERMISSIONS)))
+        self.assertTrue(lit_les_devis(compte(DIRECTEUR_PERMISSIONS)))
+        self.assertFalse(lit_les_devis(None))

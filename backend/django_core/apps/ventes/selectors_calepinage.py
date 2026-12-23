@@ -205,12 +205,10 @@ def calepinage_visible_pour(user, company, calepinage_id):
 def calepinage_du_devis(devis, company=None):
     """CAL28 — le calepinage qui PILOTE ce devis, ou ``None``.
 
-    Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un
-    calepinage la pilote, alors que c'est lui qui porte les versions, les
-    variantes et la planche. Cette fonction est le pont — MINCE, en lecture
-    seule, et passant par ``apps.calepinage.selectors`` (import FONCTION-LOCAL
-    pour éviter le cycle au chargement) : ``ventes`` n'importe JAMAIS
-    ``apps.calepinage.models``.
+    Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un calepinage la pilote, alors que c'est lui
+    qui porte les versions, les variantes et la planche. Cette fonction est le pont — MINCE, en lecture seule, et
+    passant par ``apps.calepinage.selectors`` (import FONCTION-LOCAL pour éviter le cycle au chargement) :
+    ``ventes`` n'importe JAMAIS ``apps.calepinage.models``.
 
     ``a_jour`` est une COMPARAISON DES DEUX EMPREINTES, jamais un recalcul de
     géométrie : le devis et son calepinage portent la même empreinte tant que
@@ -221,6 +219,7 @@ def calepinage_du_devis(devis, company=None):
     """
     from apps.calepinage.selectors import calepinage_du_devis as _lire
     from apps.calepinage.selectors import reference_calepinage
+    from .domain.choix_article import articles_en_ecart
 
     if devis is None:
         return None
@@ -242,6 +241,7 @@ def calepinage_du_devis(devis, company=None):
         'ecart': _ecart_en_mots(devis, calepinage, pose, a_jour),
         # Rejeu 23 — devis sorti du brouillon : la pose de l'atelier diffère et pourquoi elle n'a pas été reprise.
         'non_reprise': _non_reprise(devis, calepinage) if a_jour is False and devis.statut != 'brouillon' else None,
+        'articles': articles_en_ecart(devis, calepinage) if a_jour is False else [],  # P98-03 : devis / calepinage
     }
 
 
