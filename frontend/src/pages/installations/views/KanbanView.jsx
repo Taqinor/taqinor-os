@@ -293,7 +293,11 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
 // calculée par le serveur sur TOUS les chantiers : rien n'est recompté ici.
 // Cartes = clés servies de `GET chantiers/` ; absente ⇒ « à renseigner » ou omise.
 const NIVEAUX = { a_regler: 'à régler', a_surveiller: 'à surveiller', tout_va_bien: 'tout va bien' }
-const SOUS_TITRES = { signe: 'Acompte, puis commande', materiel_commande: 'En attente de livraison', en_cours: 'Sur le toit' }
+// Repli quand aucun montant « à encaisser » n'est servi (le montant garde la priorité).
+const SOUS_TITRES = {
+  signe: 'Acompte, puis commande', materiel_commande: 'En attente de livraison', planifie: 'Pose à venir',
+  en_cours: 'Sur le toit cette semaine', installe: 'Réception à faire', receptionne: 'Solde, puis clôture',
+}
 const FILTRES = [
   { cle: 'tous', libelle: 'Tous', garde: () => true },
   { cle: 'en_retard', libelle: 'En retard', forme: 'a_regler', garde: (it) => it.retard?.en_retard === true },

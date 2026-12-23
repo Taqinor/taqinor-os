@@ -297,3 +297,24 @@ describe('Vue par étape · ACHT1400 écart 3 : la puissance ne se coupe pas', (
     expect(container.querySelector('.cte-type').textContent).toBe('Commerce · 37\u00a0kWc')
   })
 })
+
+describe('Vue par étape · ACHT1400 écart 5 : chaque colonne a son sous-titre', () => {
+  const ligne = (cle, ttc = null) => ({ cle, nombre: 1, a_encaisser_ttc: ttc })
+  const tete = (cle) => document.querySelector(`#cte-col-${cle} .cte-col-tete`)
+
+  it.each([
+    ['en_cours', 'Sur le toit cette semaine'],
+    ['planifie', 'Pose à venir'],
+    ['installe', 'Réception à faire'],
+    ['receptionne', 'Solde, puis clôture'],
+  ])('%s sans montant servi : « %s »', (cle, sousTitre) => {
+    render(<VueParEtape items={[]} synthese={{ par_etape: [ligne(cle)] }} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(within(tete(cle)).getByText(sousTitre)).toBeInTheDocument()
+  })
+
+  it.each(['planifie', 'installe', 'receptionne'])('%s : le montant servi garde la priorité', (cle) => {
+    render(<VueParEtape items={[]} synthese={{ par_etape: [ligne(cle, '1500')] }} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(tete(cle)).toHaveTextContent('DH à encaisser')
+    expect(tete(cle)).not.toHaveTextContent(/Pose à venir|Réception à faire|puis clôture/)
+  })
+})
