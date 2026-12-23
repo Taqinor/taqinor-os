@@ -1136,7 +1136,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(within(cartes[0]).queryByRole('button', { name: 'Aperçu' })).toBeNull()
     const apercu = within(droite).getByTestId('cal-docs-colonne-apercu')
     expect(within(apercu).getByRole('button', { name: 'Aperçu' })).toBeTruthy()
-    expect(droite).toHaveTextContent('Le devis remis au client ne se fait pas ici : il est créé à part, avec ses prix.')
+    expect(droite).toHaveTextContent('Ces documents ne sont pas le devis : le devis du client, avec ses prix, est un document à part.')
     expect(droite.textContent).not.toContain('prépare ce devis')
     expect(droite.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
   })
@@ -1654,7 +1654,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       </Provider>,
     )
     const note = await screen.findByTestId('cal-docs-info-devis')
-    expect(note).toHaveTextContent('Le devis remis au client ne se fait pas ici.')
+    expect(note).toHaveTextContent('Ces documents ne sont pas le devis remis au client.')
     expect(note.textContent).not.toMatch(/prix|Générer le devis/)
   })
 

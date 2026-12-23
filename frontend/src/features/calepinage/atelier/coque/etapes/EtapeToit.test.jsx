@@ -138,15 +138,15 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
   })
 
   it('ACAL1410 — retrait à chaud : un contour fermé sans démontage retire data-sans-toit ; sa disparition le repose', async () => {
+    vi.useFakeTimers() // horloge simulée : la relecture (500 ms) ne dépend plus de la charge de la suite
     rendre({}, (hote) => hote.querySelector('#rp9-add-area').remove())
     const coque = document.querySelector('.cal-coque')
     expect(coque.dataset.sansToit).toBe('1')
-    const ajouter = document.createElement('button')
-    ajouter.id = 'rp9-add-area'
+    const ajouter = Object.assign(document.createElement('button'), { id: 'rp9-add-area' })
     coque.appendChild(ajouter) // le constructeur rend « Ajouter une zone » dès qu'un contour est fermé
-    await vi.waitFor(() => expect(coque.dataset.sansToit).toBeUndefined())
+    await act(() => vi.advanceTimersByTimeAsync(500)); expect(coque.dataset.sansToit).toBeUndefined()
     ajouter.remove()
-    await vi.waitFor(() => expect(coque.dataset.sansToit).toBe('1'))
+    await act(() => vi.advanceTimersByTimeAsync(500)); expect(coque.dataset.sansToit).toBe('1')
   })
 
   // ACAL1945 — le moteur lit ce drapeau pour ne montrer aucun panneau posé à l'étape Toit du Guidé ; Expert : la 3D reste.
@@ -384,7 +384,7 @@ describe('Étape Toit — « Pente et orientation »', () => {
     fireEvent.click(screen.getByTestId('cal-toit-pente-inconnue'))
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
     expect(screen.getByText('À confirmer')).toBeInTheDocument()
-    expect(within(screen.getByTestId('cal-toit-pente-carte')).getByRole('status')).toHaveTextContent('elle sera vérifiée à la visite. Rien n’est enregistré.')
+    expect(within(screen.getByTestId('cal-toit-pente-carte')).getByRole('status')).toHaveTextContent('elle sera vérifiée à la visite. Votre toit ne change pas.')
     expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
   })
 

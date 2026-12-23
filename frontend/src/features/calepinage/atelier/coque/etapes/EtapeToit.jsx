@@ -250,7 +250,7 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
             )}
             {aConfirmer && inconnue && (
               <p className="cal-toit-pente-texte" role="status">
-                Valeur de départ gardée, toujours à confirmer : elle sera vérifiée à la visite. Rien n’est enregistré.
+                Valeur de départ gardée, toujours à confirmer : elle sera vérifiée à la visite. Votre toit ne change pas.
                 {' '}
                 {/* R41 — « Je ne la connais pas » n'est pas à sens unique : on peut la confirmer après coup. */}
                 <button type="button" className="cal-bouton-contour" data-testid="cal-toit-pente-revenir"

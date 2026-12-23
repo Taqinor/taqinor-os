@@ -244,6 +244,10 @@
 .cel-schema-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cel-schema-titre { font-family: var(--cal-police-titre, var(--font-display)); font-weight: 600; }
 .cel-schema-detail { font-size: 0.75rem; color: var(--cal-texte-2); }
+/* Lot 69 (Y7) — les bandeaux d'avis : le bouton passe sous la phrase dès qu'elle aurait moins de 16rem. */
+.cel-schema[role='status'] { flex-wrap: wrap; }
+.cel-schema[role='status'] .cel-schema-texte { flex-basis: 16rem; }
+.cel-schema[role='status'] .cel-bouton-contour { max-width: 100%; }
 .cel-bouton-contour {
   flex: none;
   min-height: 44px;
