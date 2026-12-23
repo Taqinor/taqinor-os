@@ -1959,20 +1959,6 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(relue).toHaveTextContent('La simulation comptera 33 m')
   })
 
-  it('P102-03 — l’étape affiche la chute avec sa longueur et la longueur saisie qui ne compte pas encore ; masquée en recalcul', async () => {
-    const r = { ...resultat(), ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'longueurs_saisies_non_comptees')) }
-    servirEtape({ r })
-    rendreEtape()
-    const carte = await screen.findByTestId('cal-chutes-tension')
-    expect(carte).toHaveTextContent('1,62 % sur 28 m, câble 6 mm² — au-dessus de la cible de 1,5 %')
-    expect(carte).toHaveTextContent('longueur saisie : 80,0 m ; longueur utilisée : aucune')
-    cleanup()
-    servirEtape({ r: { ...r, conception: { ...(r.conception ?? {}), en_recalcul: true } } })
-    rendreEtape()
-    await screen.findByTestId('cal-elec-en-recalcul')
-    expect(screen.queryByTestId('cal-chutes-tension')).toBeNull()
-  })
-
   it('L66R-G1-02 — conception en recalcul : ni chaînes ni onduleur de l’ancienne version, « en cours de calcul », puis le résultat relu seul', async () => {
     // Juste après « Enregistrer » : la conception est périmée et sa relance tourne — l'affectation servie (2 chaînes) et
     // l'onduleur « moteur » sont ceux de l'ANCIENNE version ; ils basculeraient seuls ~20 s plus tard.

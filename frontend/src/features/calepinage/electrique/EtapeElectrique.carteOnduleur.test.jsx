@@ -554,3 +554,40 @@ describe('CarteOnduleur : l\u2019enregistrement d\u2019un onduleur est annoncé,
     expect(choix.textContent).not.toContain('à désigner')
   })
 })
+
+/* P102-03 — la chute de tension servie se lit avec sa longueur ; la longueur saisie qui ne compte pas encore est dite. */
+describe('Étape Électrique — la chute de tension et sa longueur', () => {
+  const rendreEtape = (resultat) => {
+    const api = calepinageApi.calepinages
+    api.resultat = vi.fn().mockResolvedValue({ data: resultat })
+    api.entreeElectrique = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_entree_electrique')) })
+    api.configurationsOnduleur = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_configurations_onduleur')) })
+    api.pretAEnvoyer = vi.fn().mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_pret_a_envoyer')) })
+    api.explications = vi.fn().mockResolvedValue({ data: { entrees: [] } })
+    const surCarte = document.createElement('div')
+    document.body.appendChild(surCarte)
+    const coque = { noeuds: { surCarte, panneau: null, pied: null }, prendrePied: () => () => {} }
+    return render(
+      <MemoryRouter initialEntries={['/calepinage/7?onglet=verdict-electrique']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<ContexteCoque.Provider value={coque}><EtapeElectrique calepinageId={7} builderApi={null}
+            ouvert="verdict-electrique" action={{ libelle: 'Voir les résultats', onClick: () => {} }} /></ContexteCoque.Provider>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+  const servi = () => ({ ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat')),
+    ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'longueurs_saisies_non_comptees')) })
+
+  it('P102-03 — l’étape affiche la chute avec sa longueur et la longueur saisie qui ne compte pas encore ; masquée en recalcul', async () => {
+    const r = servi()
+    const { unmount } = rendreEtape(r)
+    const carte = await screen.findByTestId('p102-chutes-tension')
+    expect(carte).toHaveTextContent('1,62 % sur 28 m, câble 6 mm² — au-dessus de la cible de 1,5 %')
+    expect(carte).toHaveTextContent('longueur saisie : 80,0 m ; longueur utilisée : aucune')
+    unmount()
+    rendreEtape({ ...r, conception: { ...(r.conception ?? {}), en_recalcul: true } })
+    await screen.findByTestId('cal-elec-en-recalcul')
+    expect(screen.queryByTestId('p102-chutes-tension')).toBeNull()
+  })
+})

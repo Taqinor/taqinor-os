@@ -330,12 +330,12 @@ describe('Étape Résultats — chutes de tension (P102-03)', () => {
   it('la chute avec la longueur utilisée, et la longueur saisie pas encore comptée ; rien sans câble servi', async () => {
     servir({ ...COMPLET(), ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'longueurs_saisies_non_comptees')) })
     rendre()
-    const bloc = await screen.findByTestId('cal-chutes-tension')
+    const bloc = await screen.findByTestId('p102-chutes-tension')
     expect(bloc).toHaveTextContent('Courant continu (panneaux → onduleur) : 1,62 % sur 28 m, câble 6 mm²')
-    expect(within(bloc).getByTestId('cal-longueur-non-comptee')).toHaveTextContent('Liaison AC (onduleur → tableau) — longueur saisie : 80,0 m ; longueur utilisée : aucune')
+    expect(within(bloc).getByTestId('p102-longueur-non-comptee')).toHaveTextContent('Liaison AC (onduleur → tableau) — longueur saisie : 80,0 m ; longueur utilisée : aucune')
     cleanup(); isolerLesLectures(); servir(COMPLET()); rendre()
     await screen.findByText('Ce que ce résultat suppose')
-    expect(screen.queryByTestId('cal-chutes-tension')).toBeNull()
+    expect(screen.queryByTestId('p102-chutes-tension')).toBeNull()
   })
 })
 

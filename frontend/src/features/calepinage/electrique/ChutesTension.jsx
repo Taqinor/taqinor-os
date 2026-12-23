@@ -7,15 +7,15 @@ export default function ChutesTension({ resultat, className = '', classeTitre = 
   const nonComptees = saisiesNonComptees(resultat)
   if (!lignes.length && !nonComptees.length) return null
   return (
-    <section className={className} data-testid="cal-chutes-tension" {...reste}>
+    <section className={className} data-testid="p102-chutes-tension" {...reste}>
       <h3 className={`m-0 ${classeTitre}`.trim()}>Chutes de tension des câbles</h3>
       {lignes.map((l) => (
-        <p key={l.cle} className={`m-0 ${classeLigne}`.trim()} data-testid="cal-chute-ligne">
+        <p key={l.cle} className={`m-0 ${classeLigne}`.trim()} data-testid="p102-chute-ligne">
           {l.texte}{l.ecart && <strong>{` — ${l.ecart}`}</strong>}
         </p>
       ))}
       {nonComptees.map((s) => (
-        <p key={s.champ} className={`m-0 ${classeLigne}`.trim()} data-testid="cal-longueur-non-comptee">
+        <p key={s.champ} className={`m-0 ${classeLigne}`.trim()} data-testid="p102-longueur-non-comptee">
           {`${s.phrase.charAt(0).toUpperCase()}${s.phrase.slice(1)}`}
         </p>
       ))}
