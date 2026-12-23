@@ -432,7 +432,8 @@ describe('ACAL1209 — le distributeur du lead est repris tant que le commercial
       facturesProtegeesRef: { current: false }, reinitialiserFactures: vi.fn(), setAvisFactures: vi.fn(),
       consoMensuelle: '', baremeSociete: null, distributeurChoisi, setDistributeur,
     })
-    const { result, rerender } = renderHook((p) => useLeadClientEcran(p), { initialProps: ctx(false) })
+    const { MemoryRouter } = await import('react-router-dom') // le hook lit `?calepinage=`
+    const { result, rerender } = renderHook((p) => useLeadClientEcran(p), { initialProps: ctx(false), wrapper: MemoryRouter })
     act(() => { result.current.applyLead('1') })
     expect(setDistributeur).toHaveBeenLastCalledWith('lydec')
     setDistributeur.mockClear()

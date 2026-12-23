@@ -679,7 +679,8 @@ describe('alertes du devis automatique (AGQ25)', () => {
       return 615
     })
     const contexte = ctx()
-    const { result } = renderHook(() => useLeadClientEcran(contexte))
+    // Le hook lit `?calepinage=` (arrivée depuis l'atelier) : il vit sous un routeur.
+    const { result } = renderHook(() => useLeadClientEcran(contexte), { wrapper: MemoryRouter })
     await act(async () => {
       await result.current.runAutoQuote({ id: 91, type_installation: 'agricole' }, '0')
     })
