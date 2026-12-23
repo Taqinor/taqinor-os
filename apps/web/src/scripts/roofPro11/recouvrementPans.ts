@@ -128,13 +128,22 @@ function traces(ctx: Atelier): Trace[] {
   ].filter((t) => t.vertices.length >= 3 && isSimplePolygon(t.vertices));
 }
 
-/** Toutes les paires qui se recouvrent ; dans une paire du pan actif, il est toujours `a`. */
+const dernieres = new WeakMap<object, { cle: string; paires: Superposition[] }>();
+/** Toutes les paires qui se recouvrent ; dans une paire du pan actif, il est toujours `a`. Relue par chaque pavage, chaque liste
+ *  et chaque redessin : la recherche n'est refaite que si un contour, un nom ou le pan ouvert a changé (un sommet se déplace
+ *  SUR PLACE : la clé porte les coordonnées, jamais la référence). */
 export function superpositions(ctx: Atelier): Superposition[] {
+  const cle = JSON.stringify([ctx.activeAreaId, ctx.vertices, ctx.areas?.map((p) => [p.id, p.id === ctx.activeAreaId ? null : p.vertices]),
+    ctx.surfacesPose?.filter((s) => s.kind === 'sol').map((s) => [s.id, s.label, s.vertices])]);
+  const deja = dernieres.get(ctx);
+  if (deja?.cle === cle) return deja.paires;
   const t = traces(ctx);
-  return t.flatMap((x, i) => t.slice(i + 1).flatMap((y) => {
+  const paires = t.flatMap((x, i) => t.slice(i + 1).flatMap((y) => {
     const commune = partieCommune(x.vertices, y.vertices);
     return commune ? [{ ...commune, ...(y.actif ? { a: y, b: x } : { a: x, b: y }) }] : [];
   }));
+  dernieres.set(ctx, { cle, paires });
+  return paires;
 }
 
 /** La phrase dite pour une paire. */
