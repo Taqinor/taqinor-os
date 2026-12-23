@@ -281,5 +281,5 @@
     "materiel": {"onduleur": null},
     "onduleur_provenance": {"produit_id": null, "designation": "Onduleur réseau 10 kW (exemple)", "mot": "choisi au catalogue pour le devis, à confirmer"}
   },
-  "acal1952_note": "ACAL1952 — `devis_retenu` : le matériel électrique que le devis LIÉ a retenu (`conception_retenue_du_devis`, contrat `calepinage_conception_retenue.json`) — onduleur de l'option retenue, nombre d'onduleurs, longueur de chaîne (null quand le devis n'en porte pas), `provenance: devis` — qui servent le calcul quand rien n'est saisi ; `ecarts` = les phrases d'une saisie CONTRAIRE au devis (information, la saisie reste permise). `null` sans devis lié."
+  "acal1952_note": "ACAL1952 — `devis_retenu` : le matériel électrique que le devis LIÉ a retenu (`conception_retenue_du_devis`, contrat `calepinage_conception_retenue.json`) — onduleur de l'option retenue, nombre d'onduleurs, longueur de chaîne (null quand le devis n'en porte pas), `provenance: devis` — qui servent le calcul quand rien n'est saisi ; `ecarts` = les phrases d'une saisie CONTRAIRE au devis (information, la saisie reste permise) ; devis ENVOYÉ dont l'onduleur n'est pas celui que la simulation a câblé : « Le devis envoyé porte <B> ; ce calepinage est câblé sur <A>. Révisez le devis en version 2 pour les aligner. » `null` sans devis lié."
 }

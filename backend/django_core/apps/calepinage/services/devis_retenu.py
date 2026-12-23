@@ -474,6 +474,27 @@ def _longueur_du_devis(conception):
     return ((conception or {}).get('chaines') or {}).get('longueur') or None
 
 
+def _phrase_du_devis_envoye(calepinage, conception, onduleur, resolu):
+    """Lot 69 — la phrase interne d'un devis ENVOYÉ dont l'onduleur n'est pas celui que la simulation a câblé, ou
+    ``None``. L'arbitrage (``arbitrage_devis``) ne se pose que sur un brouillon : ici rien n'est à choisir, le devis
+    reçu ne change pas, seule une version 2 l'aligne. Muette sans simulation rangée, ou quand l'onduleur servi
+    n'est plus celui qu'elle a câblé."""
+    from .devis_apercu import CLE_ONDULEUR_RETENU
+
+    if conception.get('statut') != 'envoye' or not onduleur:
+        return None
+    resultat = getattr(calepinage, 'resultat', None)
+    en_tete = resultat.get('simulation') if isinstance(resultat, dict) else None
+    range_ = en_tete.get(CLE_ONDULEUR_RETENU) if isinstance(en_tete, dict) else None
+    cable = range_.get('produit') if isinstance(range_, dict) else None
+    servi = ((resolu or {}).get('produits') or {}).get('onduleur')
+    nom = ((resolu or {}).get('designations') or {}).get('onduleur')
+    if not cable or not nom or str(cable) != str(servi) or str(cable) == str(onduleur['produit']):
+        return None
+    return (f'Le devis envoyé porte {onduleur["designation"]} ; ce calepinage est câblé sur {nom}. '
+            'Révisez le devis en version 2 pour les aligner.')
+
+
 def bloc_devis_retenu(calepinage, stockee, resolu):
     """ACAL1952 — le bloc ``devis_retenu`` de ``GET entree-electrique/`` : le
     matériel électrique que le devis lié a retenu (provenance « devis ») et les
@@ -488,7 +509,10 @@ def bloc_devis_retenu(calepinage, stockee, resolu):
     reference = conception['reference']
     ecarts = []
     saisi = saisie.get('onduleur_produit')
-    if onduleur and saisi not in (None, '') and str(saisi) != str(onduleur['produit']):
+    envoye = _phrase_du_devis_envoye(calepinage, conception, onduleur, resolu)
+    if envoye:
+        ecarts.append(envoye)
+    elif onduleur and saisi not in (None, '') and str(saisi) != str(onduleur['produit']):
         designe = ((resolu or {}).get('designations') or {}).get('onduleur') or 'un autre onduleur'
         from .variantes import onduleur_designe_a_la_main  # revue du 26/11 : un onduleur repris n'est pas « désigné »
         mot = 'désigné' if onduleur_designe_a_la_main(calepinage) else 'repris de l’original'
