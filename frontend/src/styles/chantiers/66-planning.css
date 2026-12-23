@@ -31,6 +31,31 @@
    l'encart système (0 sur bureau) : le titre collait au bord. Marge de la maquette rendue. */
 .chantiers-v2.pl-dialogue { padding-top: max(20px, env(safe-area-inset-top)); }
 
+/* ACHT1404 écart 4 — en-tête de la maquette : recherche, « Tout est à jour · heure »,
+   puis l'accès aux autres vues (rangé en dernier). Sélecteur « Affichage » de la barre. */
+.chantiers-v2 .pl-ajour { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; }
+.chantiers-v2 .ch-entete__outils .pl-autres { order: 3; }
+.chantiers-v2 .pl-outils { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.chantiers-v2 .pl-vues { margin-left: auto; box-sizing: border-box; height: 44px; display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: var(--ch-fond); }
+.chantiers-v2 .pl-vues__choix {
+  height: 36px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 600; color: var(--ch-texte-2);
+}
+.chantiers-v2 .pl-vues__choix[aria-pressed='true'] { background: var(--ch-navy); color: var(--ch-navy-texte); box-shadow: var(--ch-ombre-posee); }
+.chantiers-v2 [data-hors-recherche='oui'] { opacity: 0.35; }
+/* Vue « Mois » : une colonne par jour servi (lun. au sam.), une ligne par semaine. */
+.chantiers-v2 .pl-mois { flex: 1 1 auto; display: grid; margin-top: 16px; grid-template-columns: repeat(var(--pl-jours), minmax(0, 1fr)); grid-template-rows: 32px; grid-auto-rows: minmax(88px, auto); align-content: start; }
+.chantiers-v2 .pl-mois__tete { padding-left: 10px; font-size: 12px; font-weight: 600; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); line-height: 32px; }
+.chantiers-v2 .pl-mois__jour { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 4px 5px 8px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-mois__jour[data-hors-mois='oui'] { background: var(--ch-fond); }
+.chantiers-v2 .pl-mois__jour[data-conflit='oui'] { outline: 2px solid var(--ch-refus); outline-offset: -3px; border-radius: var(--ch-rayon-tuile); }
+.chantiers-v2 .pl-mois__numero { min-width: var(--ch-cible); min-height: var(--ch-cible); padding: 0 8px; border: 0; border-radius: var(--ch-rayon-bouton); background: transparent; cursor: pointer; text-align: left; font: 600 16px var(--ch-police-titre); color: var(--ch-texte-1); }
+.chantiers-v2 .pl-mois__carte {
+  max-width: 100%; box-sizing: border-box; padding: 3px 6px 3px 7px; border-radius: 6px; border-left: 3px solid var(--ch-navy);
+  background: color-mix(in srgb, var(--ch-navy) 9%, var(--ch-surface)); color: var(--ch-texte-1); text-decoration: none;
+  font-size: 12px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere;
+}
+
 .chantiers-v2 .pl-planning { display: flex; gap: 16px; align-items: stretch; }
 .chantiers-v2 .pl-semaine {
   flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
@@ -186,6 +211,8 @@
 
 @media (hover: hover) {
   .chantiers-v2 .pl-nav:hover,
+  .chantiers-v2 .pl-mois__numero:hover,
+  .chantiers-v2 .pl-vues__choix[aria-pressed='false']:hover,
   .chantiers-v2 .pl-bouton--doux:hover,
   .chantiers-v2 .pl-autres__bouton:hover,
   .chantiers-v2 .pl-autres__choix:hover,

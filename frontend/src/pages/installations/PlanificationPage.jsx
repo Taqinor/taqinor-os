@@ -48,7 +48,7 @@ import { TableauLignes } from '../../ui/TableauDefilant'
 // Après la planification : le message au client, prêt, jamais envoyé seul.
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
-import { DansEnteteModule } from '../../features/installations/coque/EnteteModule'
+import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
 
 function todayISO() {
   return todayLocalIso()
@@ -1097,7 +1097,80 @@ export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = 
   )
 }
 
-function CartePlanning({ c, onPlanifier }) {
+// ACHT1404 écart 4 — recherche de l'en-tête (maquette : « Chantier, équipe, ville ou
+// référence ») : sans accent ni casse. Une carte qui ne correspond pas est ESTOMPÉE,
+// jamais retirée : une case occupée ne doit pas se lire « Libre ».
+const norme = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+const correspond = (q, ...champs) => !q || champs.some((c) => norme(c).includes(q))
+const Coche = ({ taille = 14 }) => (
+  <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+)
+const lundiDe = (iso) => decaler(iso, -((utc(iso).getUTCDay() + 6) % 7))
+function lundisDuMois(mois) {
+  const out = []
+  for (let l = lundiDe(`${mois}-01`); l <= `${mois}-31`; l = decaler(l, 7)) out.push(l)
+  return out
+}
+const titreMois = (mois) => `${majuscule(MOIS_FR[Number(mois.slice(5, 7)) - 1])} ${mois.slice(0, 4)}`
+const moisVoisin = (mois, n) => {
+  const d = new Date(Date.UTC(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 1 + n, 1))
+  return `${d.getUTCFullYear()}-${deuxChiffres(d.getUTCMonth() + 1)}`
+}
+
+// Le sélecteur de la maquette (« Affichage » : Semaine, Mois, Carte). « Carte » ne
+// s'affiche que le jour où le serveur sert la position des chantiers (ACHT1511) :
+// d'ici là le bouton est omis plutôt que mort.
+function SelecteurAffichage({ affichage, choisir }) {
+  return (
+    <div className="pl-vues" role="group" aria-label="Affichage">
+      {[['semaine', 'Semaine'], ['mois', 'Mois']].map(([cle, libelle]) => (
+        <button key={cle} type="button" className="pl-vues__choix" aria-pressed={affichage === cle} onClick={() => choisir(cle)}>{libelle}</button>
+      ))}
+    </div>
+  )
+}
+
+// Vue « Mois » : les semaines (lun. au sam.) qui couvrent le mois, lues par la MÊME
+// route que la semaine (une lecture par semaine, aucune clé nouvelle). Un jour dit ses
+// chantiers, toutes équipes confondues ; son numéro ouvre la semaine.
+function PlanningMois({ mois, q, onSemaine }) {
+  const [semaines, setSemaines] = useState(null)
+  const [erreur, setErreur] = useState(false)
+  useEffect(() => {
+    let vivant = true
+    Promise.all(lundisDuMois(mois).map((l) => installationsApi.getPlanningSemaine(l)))
+      .then((rs) => { if (vivant) setSemaines(rs.map((r) => r.data)) })
+      .catch(() => { if (vivant) setErreur(true) })
+    return () => { vivant = false }
+  }, [mois])
+  if (erreur) return <p role="alert" className="pl-refus">Le planning du mois n’a pas pu être lu.</p>
+  if (!semaines) return <Spinner />
+  const jours0 = semaines[0]?.jours ?? []
+  return (
+    <div className="pl-mois" style={{ '--pl-jours': jours0.length || 6 }} data-testid="planning-mois">
+      {jours0.map((j) => <span key={j.date} className="pl-mois__tete">{majuscule(abrege(j.date))}</span>)}
+      {semaines.flatMap((sem) => (sem.jours ?? []).map((j) => {
+        const cartes = (sem.equipes ?? []).flatMap((eq) => (eq.jours ?? []).filter((x) => x.date === j.date)
+          .flatMap((x) => (x.cartes ?? []).map((c) => ({ ...c, equipe: eq.nom }))))
+        const double = (sem.conflits ?? []).some((k) => k.date === j.date)
+        return (
+          <div key={j.date} className="pl-mois__jour" data-hors-mois={j.date.slice(0, 7) === mois ? undefined : 'oui'} data-conflit={double ? 'oui' : undefined}>
+            <button type="button" className="pl-mois__numero" aria-label={`${majuscule(dateLongue(j.date))} : ouvrir la semaine`} onClick={() => onSemaine(sem.debut)}>{quantieme(j.date)}</button>
+            {cartes.map((c) => (
+              <Link key={c.intervention_id ?? `inst-${c.installation_id}`} to={`/chantiers?id=${c.installation_id}`} className="pl-mois__carte"
+                data-hors-recherche={correspond(q, c.client, c.ville, c.reference, c.equipe) ? undefined : 'oui'}
+                title={[c.client, c.ville, c.type_libelle, c.equipe].filter(Boolean).join(' · ')}>{c.client}</Link>
+            ))}
+            {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
+          </div>
+        )
+      }))}
+    </div>
+  )
+}
+
+function CartePlanning({ c, onPlanifier, estompe = false }) {
   const morceaux = [c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean)
   const detail = morceaux.join(' · ')
   // ACHT1404 écart 2 — UNE phrase qui passe à la ligne comme un texte : l'espace
@@ -1108,7 +1181,7 @@ function CartePlanning({ c, onPlanifier }) {
   // réaffectation, ni « jour N sur M » ; son seul geste est « Planifier ».
   const sansIntervention = c.intervention_id == null
   const lien = (
-    <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined}
+    <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
       title={[c.client, detail].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{c.client}</span>
       {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
@@ -1142,12 +1215,21 @@ export function PlanningSemaine() {
   const [erreur, setErreur] = useState(null)
   const [cible, setCible] = useState(null)
   const [survol, setSurvol] = useState(null)
+  // ACHT1404 écart 4 — affichage (Semaine / Mois), recherche et heure de la dernière lecture.
+  const [mois, setMois] = useState(null)
+  const [recherche, setRecherche] = useState('')
+  const [luA, setLuA] = useState(null)
+  const plein = useCadrePlein()
   const isMobile = useIsMobile()
   const peutPlanifier = usePeutPlanifier()
   useEffect(() => {
     let vivant = true
     installationsApi.getPlanningSemaine(debut)
-      .then(({ data: d }) => { if (vivant) { setData(d); setErreur(null) } })
+      .then(({ data: d }) => {
+        if (!vivant) return
+        const h = new Date()
+        setData(d); setErreur(null); setLuA(`${deuxChiffres(h.getHours())}:${deuxChiffres(h.getMinutes())}`)
+      })
       .catch(() => { if (vivant) setErreur('Le planning de la semaine n’a pas pu être lu.') })
     return () => { vivant = false }
   }, [debut, tour])
@@ -1184,16 +1266,31 @@ export function PlanningSemaine() {
       if (p) viser(p, date)
     },
   } : {})
+  const q = norme(recherche)
+  const choisirAffichage = (cle) => setMois(cle === 'mois' ? decaler(data.debut, 3).slice(0, 7) : null)
+  // En-tête de la maquette : la recherche puis « Tout est à jour · heure » (l'heure de
+  // la dernière lecture réussie du planning). En plein cadre ils se rangent dans
+  // l'en-tête du module ; sinon au-dessus de la grille.
+  const outils = (
+    <>
+      <ChampRechercheModule valeur={recherche} onChange={setRecherche} libelle="Rechercher dans le planning" placeholder="Chantier, équipe, ville ou référence" />
+      {luA && <span className="pl-ajour"><Coche />{`Tout est à jour · ${luA}`}</span>}
+    </>
+  )
   return (
     <div className="pl-planning">
-      <section className="pl-semaine" aria-label="Planning de la semaine">
+      {plein ? <DansEnteteModule>{outils}</DansEnteteModule> : null}
+      <section className="pl-semaine" aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
+        {!plein && <div className="pl-outils">{outils}</div>}
         <div className="pl-barre">
-          <button type="button" className="pl-nav" aria-label="Semaine précédente" onClick={() => setDebut(decaler(data.debut, -7))}><Fleche d="M15 18l-6-6 6-6" /></button>
-          <button type="button" className="pl-nav" aria-label="Semaine suivante" onClick={() => setDebut(decaler(data.debut, 7))}><Fleche d="M9 18l6-6-6-6" /></button>
-          <h2 className="pl-barre__titre">{`Semaine du ${quantieme(data.debut)} ${moisFr(data.debut)}`}</h2>
-          <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipes.length} ${pluriel(equipes.length, 'équipe')}`}</span>
+          <button type="button" className="pl-nav" aria-label={mois ? 'Mois précédent' : 'Semaine précédente'} onClick={() => (mois ? setMois(moisVoisin(mois, -1)) : setDebut(decaler(data.debut, -7)))}><Fleche d="M15 18l-6-6 6-6" /></button>
+          <button type="button" className="pl-nav" aria-label={mois ? 'Mois suivant' : 'Semaine suivante'} onClick={() => (mois ? setMois(moisVoisin(mois, 1)) : setDebut(decaler(data.debut, 7)))}><Fleche d="M9 18l6-6-6-6" /></button>
+          <h2 className="pl-barre__titre">{mois ? titreMois(mois) : `Semaine du ${quantieme(data.debut)} ${moisFr(data.debut)}`}</h2>
+          {!mois && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipes.length} ${pluriel(equipes.length, 'équipe')}`}</span>}
+          <SelecteurAffichage affichage={mois ? 'mois' : 'semaine'} choisir={choisirAffichage} />
         </div>
-        <div className="pl-grille" style={{ '--pl-jours': jours.length }}>
+        {mois && <PlanningMois key={mois} mois={mois} q={q} onSemaine={(lundi) => { setDebut(lundi); setMois(null) }} />}
+        {!mois && <div className="pl-grille" style={{ '--pl-jours': jours.length }}>
           <span className="pl-grille__coin">Équipes</span>
           {jours.map((j) => (
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>
@@ -1209,14 +1306,14 @@ export function PlanningSemaine() {
               const cle = `${eq.equipe_id}t${eq.technicien_id ?? ''}${j.date}`
               return (
                 <div key={cle} className="pl-case" data-conflit={double ? 'oui' : undefined} {...depot(cle, j.date)}>
-                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
+                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
                   {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
                   {j.cartes.length === 0 && <span className="pl-case__vide">Libre</span>}
                 </div>
               )
             }),
           ])}
-        </div>
+        </div>}
         <div className="pl-legende">
           <span><span className="pl-legende__plein" aria-hidden="true" />Plein : planifié</span>
           <span><span className="pl-legende__conflit" aria-hidden="true" />Bordure orange et ⚠ : deux chantiers le même jour</span>
@@ -1246,7 +1343,7 @@ export function PlanningSemaine() {
             const manques = (p.manques ?? []).map((m) => MANQUES[m]).filter(Boolean)
             const placable = placables.includes(p)
             return (
-              <div key={p.installation_id} className="pl-placer__item" data-prete={p.prete ? 'oui' : 'non'} draggable={placable || undefined}
+              <div key={p.installation_id} className="pl-placer__item" data-prete={p.prete ? 'oui' : 'non'} data-hors-recherche={correspond(q, p.client, p.ville, p.reference) ? undefined : 'oui'} draggable={placable || undefined}
                 onDragStart={placable ? (e) => { e.dataTransfer.setData('text/plain', String(p.installation_id)); e.dataTransfer.effectAllowed = 'move' } : undefined}>
                 {placable && (
                   <button type="button" className="pl-placer__poignee" aria-label={`Planifier ${p.client}`} title="Glisser sur un jour de la grille, ou toucher pour choisir la date" onClick={() => viser(p)}>

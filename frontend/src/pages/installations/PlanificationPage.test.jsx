@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -248,6 +248,47 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     for (const l of plein) expect(l).not.toMatch(/overflow|[^-]height: calc/)
     expect(plein.join('\n')).toMatch(/\.pl-planning \{ min-height: calc\(100vh - 104px\)/)
     expect(plein.join('\n')).toMatch(/\.pl-legende \{ position: sticky; bottom: 0/)
+  })
+
+  it('ACHT1404 écart 4 · sélecteur « Affichage » Semaine / Mois ; « Autres vues » reste joignable ; « Carte » attend les positions', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const groupe = screen.getByRole('group', { name: 'Affichage' })
+    expect(within(groupe).getByRole('button', { name: 'Semaine' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(groupe).queryByRole('button', { name: 'Carte' })).toBeNull()
+    expect(screen.getByText('Autres vues')).toBeInTheDocument()
+    await userEvent.click(within(groupe).getByRole('button', { name: 'Mois' }))
+    expect(await screen.findByTestId('planning-mois')).toBeInTheDocument()
+    expect(screen.getByText('Décembre 2026')).toBeInTheDocument()
+    // Décembre 2026 : du lundi 30 novembre au lundi 28 décembre, cinq lectures de la même route.
+    const lus = api.getPlanningSemaine.mock.calls.map((c) => c[0])
+    expect(lus).toEqual(expect.arrayContaining(['2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28']))
+    expect(document.querySelector('.pl-grille')).toBeNull()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Lundi 21 décembre : ouvrir la semaine' })[0])
+    expect(await screen.findByText('Semaine du 21 décembre')).toBeInTheDocument()
+    expect(api.getPlanningSemaine).toHaveBeenLastCalledWith('2026-12-21')
+  })
+
+  it('ACHT1404 écart 4 · recherche de l’en-tête : la carte qui ne correspond pas est estompée, jamais retirée ; « Tout est à jour · heure »', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.getByText(/^Tout est à jour · \d{2}:\d{2}$/)).toBeInTheDocument()
+    const champ = screen.getByRole('searchbox', { name: 'Rechercher dans le planning' })
+    expect(champ).toHaveAttribute('placeholder', 'Chantier, équipe, ville ou référence')
+    await userEvent.type(champ, 'fes')
+    expect(screen.getByText('Riad Fassi').closest('.pl-carte')).not.toHaveAttribute('data-hors-recherche')
+    expect(screen.getByText('Usine Atlas Plast').closest('.pl-carte')).toHaveAttribute('data-hors-recherche', 'oui')
+    expect(screen.getByText('Villa Idrissi — Mohammedia').closest('.pl-placer__item')).toHaveAttribute('data-hors-recherche', 'oui')
+    await userEvent.clear(champ)
+    await userEvent.type(champ, 'équipe hamza')
+    expect(document.querySelector('.pl-carte[data-hors-recherche]')).toBeNull()
+  })
+
+  it('ACHT1404 écart 4 · lecture en échec : pas de « Tout est à jour »', async () => {
+    api.getPlanningSemaine.mockRejectedValue(new Error('réseau'))
+    renderPage('responsable', droits)
+    expect(await screen.findByRole('alert')).toHaveTextContent('n’a pas pu être lu')
+    expect(screen.queryByText(/Tout est à jour/)).toBeNull()
   })
 
   it('lot 2 · carte sans intervention : rendue, non glissable, sans « jour N sur M », ouvre Planifier', async () => {
