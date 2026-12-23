@@ -441,13 +441,14 @@ export function nudgeAzimuthDeg(currentDeg: number, deltaDeg: number): number {
 export function hasManualEdits(state: LayoutState | null | undefined, optimalCount: number): boolean {
   if (!state) return false;
   const n = Math.max(0, Math.min(state.cells.length, Math.trunc(Number.isFinite(optimalCount) ? optimalCount : 0)));
-  const premieres = (cells: readonly LatticeCell[]) => {
-    const m = Math.min(n, cells.length);
-    return state.occupied.size === m && cells.slice(0, m).every((c) => state.occupied.has(c.index));
+  // les `n` premiers rangs du pavage (hors `sauf`) sont-ils exactement les rangs occupés ?
+  const premiers = (sauf?: ReadonlySet<number>) => {
+    const rangs: number[] = [];
+    for (let i = 0; i < state.cells.length && rangs.length < n; i++) if (!sauf?.has(i)) rangs.push(i);
+    return state.occupied.size === rangs.length && rangs.every((i) => state.occupied.has(i));
   };
-  if (premieres(state.cells)) return false;
-  const interdites = state.interdites; // P102-01 — l'optimum laisse vides les emplacements d'un autre pan
-  return !interdites?.size || !premieres(state.cells.filter((c) => !interdites.has(c.index)));
+  if (premiers()) return false;
+  return !state.interdites?.size || !premiers(state.interdites); // P102-01 — l'optimum laisse vides les emplacements d'un autre pan
 }
 
 /**
