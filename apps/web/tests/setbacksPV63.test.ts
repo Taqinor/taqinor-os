@@ -339,6 +339,23 @@ describe('O106-3 — réduire le retrait d’extrémité ne fait jamais perdre d
     expect(new Set(portrait.panels.map((p) => p.cy.toFixed(3))).size).toBe(2);
   });
 
+  it.each(['portrait', 'landscape'] as const)('toit plat plein sud, %s : à toute marge et toute profondeur, autant de rangées que la profondeur en loge', (sens) => {
+    const longueur = sens === 'portrait' ? 2.384 : 1.303;
+    const fautes: string[] = [];
+    for (const profondeur of [5, 6.4, 7.7, 8.9, 10.1, 12.6, 15.3]) {
+      const comptes = LATERAUX_O106.map((extremityM) => {
+        const r = packConfig(rect(9, profondeur), LAT0, { family: 'south', tiltDeg: 13, setbacksM: { lateralM: 0.5, parapetM: 0, extremityM } })[sens];
+        const rangees = new Set(r.panels.map((p) => p.cy.toFixed(3))).size;
+        const libre = profondeur - 2 * extremityM - longueur * Math.cos(13 * DEG2RAD);
+        const attendues = libre < 0 ? 0 : Math.floor(libre / r.rowPitchM + 1e-6) + 1;
+        if (rangees !== attendues) fautes.push(`${profondeur} m à ${extremityM} m : ${rangees} rangées au lieu de ${attendues}`);
+        return r.count;
+      });
+      if (comptes.some((n, i) => i > 0 && n < comptes[i - 1])) fautes.push(`${profondeur} m : ${comptes.join(' ')}`);
+    }
+    expect(fautes).toEqual([]);
+  });
+
   it('l’écart entre deux rangées (ombre portée) reste celui de la grille : jamais resserré', () => {
     for (const t of TOITS_O106) {
       for (const extremityM of LATERAUX_O106) {
