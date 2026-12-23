@@ -7,7 +7,7 @@
  * bandes libres exactes : réduire la marge n'enlève aucune suite et ne rétrécit aucune bande.
  */
 import { makeCellTests, makeClearanceAt } from './estimatorBrainGeom';
-import { bandesDansLeToit, horsObstacles, type Bande, type ToitEnBandes } from './bandesLibres';
+import { bandesDansLeToit, horsObstacles, obstacleEnBandes, type Bande, type ToitEnBandes } from './bandesLibres';
 import type { CelluleDePavage, DemandeDePavage } from './phasePavage';
 import { ringUVBounds, uvToENU } from './roofGrid';
 import { extremityTotalM } from './roofPro2';
@@ -72,7 +72,7 @@ export function mieuxQueLeMixte(historique: PanneauMixte[], d: Demande): Panneau
   const jeu = d.overhangM + d.epsM;
   const toit: ToitEnBandes = {
     ring: d.ringENU.map(enUV),
-    obstacles: d.obstructionsENU.map((o) => o.map(enUV)),
+    obstacles: d.obstructionsENU.map((o) => obstacleEnBandes(o.map(enUV))),
     degagementDe: makeClearanceAt(d.clearancesM, d.clearanceM),
     margeM: d.setbacks.parapetM - jeu,
     gauche: b.uMin + d.setbacks.lateralM - jeu,

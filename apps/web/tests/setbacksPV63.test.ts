@@ -267,3 +267,58 @@ describe('O106-3 — réduire le retrait latéral ne fait jamais perdre de panne
     expect([...new Set(fautes)]).toEqual([]);
   });
 });
+
+describe('O106-3 — réduire le retrait d’extrémité ne fait jamais perdre de panneaux', () => {
+  type Retraits = { extremityM?: number; parapetM?: number; jointM?: number };
+  const plat = (t: (typeof TOITS_O106)[number], setbacksM: Retraits, family: 'south' | 'eastwest' = 'south') =>
+    packConfig(t.ring, LAT0, { family, tiltDeg: 13, obstructions: t.obstacles, setbacksM });
+  const pente = (t: (typeof TOITS_O106)[number], setbacksM: Retraits) =>
+    packFlushPlane({ ring: t.ring, pitchDeg: 25, facingAzimuthDeg: 180, obstructions: t.obstacles, setbacksM });
+  const poses = (t: (typeof TOITS_O106)[number], r: Retraits): Record<string, PoseO106> => ({
+    'pente portrait': pente(t, r).portrait, 'pente paysage': pente(t, r).landscape,
+    'plat portrait': plat(t, r).portrait, 'plat paysage': plat(t, r).landscape,
+    'est-ouest portrait': plat(t, r, 'eastwest').portrait, 'est-ouest paysage': plat(t, r, 'eastwest').landscape,
+  });
+
+  it.each(['extremityM', 'parapetM', 'jointM'] as const)('%s : le compte ne baisse jamais quand la marge diminue', (cle) => {
+    const baisses: string[] = [];
+    for (const t of TOITS_O106) {
+      const parMarge = LATERAUX_O106.map((m) => poses(t, { [cle]: m }));
+      for (const nom of Object.keys(parMarge[0])) {
+        const comptes = parMarge.map((p) => p[nom].count);
+        if (comptes.some((n, i) => i > 0 && n < comptes[i - 1])) baisses.push(`${t.nom}, ${nom} : ${comptes.join(' ')}`);
+      }
+    }
+    expect(baisses).toEqual([]);
+  });
+
+  it('chaque panneau respecte le retrait d’extrémité et le joint, en haut comme en bas', () => {
+    const cos = { pente: Math.cos(25 * DEG2RAD), plat: Math.cos(13 * DEG2RAD) };
+    const fautes: string[] = [];
+    for (const t of TOITS_O106) {
+      const ring = plat(t, {}).ringENU;
+      for (const extremityM of LATERAUX_O106) {
+        for (const [nom, pose] of Object.entries(poses(t, { extremityM, jointM: 0.1 }))) {
+          const axe = nom.startsWith('est-ouest') ? 0 : 1;
+          const demi = ((nom.endsWith('portrait') ? 2.384 : 1.303) * (nom.startsWith('pente') ? cos.pente : cos.plat)) / 2;
+          const bords = ring.map((p) => p[axe]);
+          for (const p of pose.panels) {
+            const c = axe ? p.cy : p.cx;
+            if (c - demi < Math.min(...bords) + extremityM + 0.1 - 0.002 || c + demi > Math.max(...bords) - extremityM - 0.1 + 0.002) fautes.push(`${t.nom}, ${nom} à ${extremityM} m`);
+          }
+        }
+      }
+    }
+    expect([...new Set(fautes)]).toEqual([]);
+  });
+
+  it('l’écart entre deux rangées (ombre portée) reste celui de la grille : jamais resserré', () => {
+    for (const t of TOITS_O106) {
+      for (const extremityM of LATERAUX_O106) {
+        const r = plat(t, { extremityM });
+        const ys = [...new Set(r.portrait.panels.map((p) => p.cy.toFixed(4)))].map(Number).sort((a, b) => a - b);
+        for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThan(r.portrait.rowPitchM - 0.001);
+      }
+    }
+  });
+});
