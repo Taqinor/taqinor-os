@@ -1183,8 +1183,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (typeof document !== 'undefined') document.dispatchEvent(new Event(EVT_POSE_RELUE));
   }
   function syncUndoRedoButtons() {
-    if (layoutUndoBtn) layoutUndoBtn.disabled = !workshopHistory.canUndo();
-    if (layoutRedoBtn) layoutRedoBtn.disabled = !workshopHistory.canRedo();
+    for (const b of [layoutUndoBtn, typeof document === 'undefined' ? null : document.querySelector<HTMLButtonElement>('[data-geste-atelier="annuler"]')]) if (b) b.disabled = !workshopHistory.canUndo();
+    for (const b of [layoutRedoBtn, typeof document === 'undefined' ? null : document.querySelector<HTMLButtonElement>('[data-geste-atelier="retablir"]')]) if (b) b.disabled = !workshopHistory.canRedo(); // R105-13 : les deux paires
   }
   /** ACAL1527 — vider l'historique de l'atelier éteint ↶ / ↷ dans le même geste (jamais un bouton allumé sur une pile vide). */
   function viderHistoriqueAtelier() {

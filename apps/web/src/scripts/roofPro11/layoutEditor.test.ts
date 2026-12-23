@@ -760,6 +760,30 @@ describe('ACAL412 — Ctrl+Z hors mode disposition restaure le sommet et redessi
     expect(a.annuler()).toBe(true); // la photo est restée intacte
   });
 
+  // R105-13 — les ↶ ↷ du panneau de droite et ceux de la barre lisent la MÊME pile.
+  it('les deux paires Annuler / Rétablir ont toujours le même état', () => {
+    document.body.innerHTML = '<div><button id="ancre"></button></div>';
+    const ctx = makeFreeCtx(makePlan(40), []);
+    Object.assign(ctx, { layoutMode: false, vertices: [[0, 0], [1, 0], [1, 1]] });
+    const editor = createLayoutEditor(ctx, makeDeps(makeMap().map));
+    creerAnnulerAtelier({
+      ancre: document.getElementById('ancre'), editeur: editor, ctx,
+      modeDisposition: () => false, apres: () => {}, setStatus: () => {},
+    });
+    const etat = (selecteur: string) => (document.querySelector(selecteur) as HTMLButtonElement).disabled;
+    const paires = () => [
+      [etat('[data-geste-atelier="annuler"]'), etat('[data-geste-atelier="retablir"]')],
+      [etat('#rp9-layout-undo'), etat('#rp9-layout-redo')],
+    ];
+    expect(paires()).toEqual([[true, true], [true, true]]);
+    ctx.pushWorkshopHistory?.();
+    expect(paires()).toEqual([[false, true], [false, true]]);
+    (document.querySelector('[data-geste-atelier="annuler"]') as HTMLButtonElement).click();
+    expect(paires()).toEqual([[true, false], [true, false]]);
+    (document.getElementById('rp9-layout-redo') as HTMLButtonElement).click();
+    expect(paires()).toEqual([[false, true], [false, true]]);
+  });
+
   // Lot 66 (Rejeu 31) — Ctrl+Z après « Poser en série » sans effet défait le geste RÉEL d'avant (la hauteur tapée) : il le dit.
   it('Ctrl+Z qui défait une hauteur d’obstacle nomme l’obstacle et les deux valeurs', () => {
     const { ctx, a, statuts } = monter();
