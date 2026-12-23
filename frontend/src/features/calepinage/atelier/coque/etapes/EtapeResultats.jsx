@@ -8,11 +8,13 @@ import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { AnnonceDuDevis, Suppose } from '../../../production/BandeauProvenanceProduction'
 import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
 import {
-  batterieDuDevis, etatSimulation, kwcDeLaConception, MOTIF_PRODUCTION_NULLE, partDAutreTaille, productionComptee, productionNulleAvecPanneaux,
+  batterieDuDevis, champDeLaConsommation, etatSimulation, kwcDeLaConception, MOTIF_PRODUCTION_NULLE, partDAutreTaille, partServie, productionComptee,
+  productionNulleAvecPanneaux, raisonPartAbsente,
 } from '../../../production/chiffresServis'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
 import { LEGENDE_REGLAGES } from '../../../production/nomsPertes'
 import DiagrammePertes from '../../../production/DiagrammePertes'
+import { lienManque } from '../../../production/lienManque'
 import { MoisParMois } from '../../../production/GraphiqueMensuel'
 import { NoteValeursPubliees } from '../../../production/LigneValeursPubliees'
 import { reglagesPublies } from '../../../production/LigneValeursPubliees.helpers'
@@ -658,6 +660,23 @@ function PoseEcranDifferente({ enregistres, ecran }) {
   )
 }
 
+/** R104-11 — sans tuiles : POURQUOI la part de la consommation manque et quel champ la débloque (lectures de la tuile). */
+function ConsommationAbsente({ data, calepinageId, leadId }) {
+  const champ = champDeLaConsommation(data, leadId)
+  const lien = champ?.cible ? lienManque(calepinageId, champ.cible) : champ?.lien
+  return (
+    <section className="cal-res-carte" data-zone="consommation-a-renseigner" role="status">
+      <p className="m-0">{raisonPartAbsente(data)}</p>
+      {champ && (
+        <p className="cal-res-sourdine m-0">
+          {champ.texte}
+          {lien && <>{' '}<Link to={lien} className="cal-res-lien-devis">{champ.libelle}</Link></>}
+        </p>
+      )}
+    </section>
+  )
+}
+
 export default function EtapeResultats({
   calepinageId = null, lectureSeule = false, parcours = null, action = null, intervalleMs = 2000, contexte: contexteAtelier = null,
   builderApi = null, // la pose à l'écran : dite quand l'enregistrée est vide (R40 D3)
@@ -712,6 +731,9 @@ export default function EtapeResultats({
   // Lot 23 — LA lecture partagée avec « Montrer au client » : la vue client montre le même chiffre dans le même état.
   const { simule, incomplet, complet } = etatSimulation(data)
   const total = data?.production?.total
+  const leadId = contexteAtelier?.calepinage?.lead ?? (contexte.etat === 'ok' ? contexte.donnees?.calepinage?.lead : null) ?? null
+  // R104-11 — période météo partielle (aucun P50 annuel) : ni tuiles ni état « incomplet », les notes restent dues.
+  const periodePartielle = simule && !complet && !!periodeMeteo(data)
   const ouvert = avanceOuvert ?? expert
   const publiees = reglagesPublies(data?.simulation)
   const voirSources = () => { setSourcesOuvertes(true); setAvanceOuvert(true) }
@@ -809,16 +831,17 @@ export default function EtapeResultats({
       {simule && <RendementHorsPlage parcours={parcours} />}
       {/* R104-11 — résultat incomplet (pas de tuiles) : la batterie du devis (lié, ou reçu du lead) que la simulation ne compte pas reste dite
           (phrase et geste SERVIS, ceux de la tuile « De la consommation » du résultat complet). */}
-      {incomplet && batterieDuDevis(data) && (
+      {(incomplet || periodePartielle) && batterieDuDevis(data) && (
         <p className="cal-res-carte m-0" data-zone="batterie-du-devis" role="status">
           {batterieDuDevis(data)}
         </p>
       )}
+      {periodePartielle && partServie(data?.autoconsommation) === null && <ConsommationAbsente data={data} calepinageId={id} leadId={leadId} />}
       {complet && (
         <>
           <TuilesResultat data={data} nomProduction={autrePose ? 'Production la première année · pose enregistrée' : null}
             phraseCouverture={phraseCouvertureConception(data, contexte)}
-            leadId={contexteAtelier?.calepinage?.lead ?? (contexte.etat === 'ok' ? contexte.donnees?.calepinage?.lead : null) ?? null} />
+            leadId={leadId} />
           {paves}
           <PointsElectriquesARegler parcours={parcours} />
           <ChutesTension resultat={data} className="cal-res-carte flex flex-col gap-1"

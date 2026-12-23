@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { resultat: vi.fn() }, parametres: { get: vi.fn() } },
+  default: { calepinages: { resultat: vi.fn(), pertes: vi.fn() }, parametres: { get: vi.fn() } },
 }))
 
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
@@ -26,7 +26,9 @@ import TuilesResultat from './TuilesResultat'
 import { MoisParMois } from './GraphiqueMensuel'
 import PiedResultats from './PiedResultats'
 import LigneSurLaDuree from './LigneSurLaDuree'
-import { ProductionDuDevis, ProductionDeLaConception } from '../atelier/coque/etapes/EtapeResultats'
+import EtapeResultats, { ProductionDuDevis, ProductionDeLaConception } from '../atelier/coque/etapes/EtapeResultats'
+import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
+import { declarerSource } from '../atelier/simulationFraiche'
 import ResultatAvantSimulation from './ResultatAvantSimulation'
 import { etatSimulation, mentionSimulation, natureSimulation, simulationAJour } from './chiffresServis'
 import { productionPubliee } from '../atelier/coque/etapes/panneaux/sources'
@@ -544,5 +546,38 @@ describe('Part de la consommation — une seule raison en Guidé (R104-6)', () =
     const { raison } = d.consommation_a_renseigner
     expect(document.querySelector('[data-tuile="couverture"]')).toHaveTextContent(raison)
     expect(screen.getByTestId('cal-res-mois-sans-conso').textContent).toBe(`Consommation non tracée : ${raison}`)
+  })
+})
+
+/* R104-11 — période météo partielle (aucun P50 annuel) : ni tuiles ni « incomplet », mais la batterie du devis et la
+   consommation à renseigner restent dites. */
+describe('Étape Résultats — période météo partielle : batterie et consommation dites (R104-11)', () => {
+  beforeEach(() => {
+    oublierLecturesServies()
+    declarerSource(1, `r104-11-periode-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  })
+
+  it('la phrase de la batterie, la raison, le champ et le lien de la fiche sont à l’écran', async () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    const batterie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis')
+    const conso = exempleContrat('calepinage', 'calepinage_resultat', 'consommation_a_renseigner')
+    Object.assign(d, {
+      simule: true, simulation_perimee: false, conception: null, batterie_du_devis: batterie, consommation_a_renseigner: conso,
+      periode_meteo: { mois: [1, 2], manquants: [3], perimee: false, message: 'Le fichier météo ne couvre que 2 mois.' },
+    })
+    d.autoconsommation = { ...d.autoconsommation, taux_couverture: null }
+    Object.assign(d.production.total, { p50_kwh: null, complete: false })
+    const lecture = (data) => ({ data })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(d))
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId('cal-periode-meteo-resultat', {}, { timeout: 8000 })
+    expect(document.querySelector('[data-zone="batterie-du-devis"]').textContent).toBe(`${batterie.phrase} ${batterie.geste}`)
+    const bloc = document.querySelector('[data-zone="consommation-a-renseigner"]')
+    expect(bloc).toHaveTextContent(conso.raison)
+    expect(bloc).toHaveTextContent(conso.champ)
+    expect(within(bloc).getByRole('link', { name: 'Ouvrir la fiche du lead' }))
+      .toHaveAttribute('href', '/crm/leads/1742?champ=facture_hiver')
+    expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
   })
 })
