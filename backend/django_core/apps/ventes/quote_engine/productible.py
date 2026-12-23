@@ -14,8 +14,10 @@ moteur 1600/1240) → jusqu'à ~28 % d'écart écran↔PDF. Désormais :
     force cette valeur »), PAS un modèle physique concurrent : renseigné, il
     prime TEL QUEL (1 600 compris — AMOT64, D-AMOT-3 = a) ; vide (NULL), on
     lit le productible PVGIS de la ville.
-  • un devis sans ville connue retombe sur ``DEFAULT_PRODUCTIBLE`` (Casablanca,
-    centre de la zone de service) — jamais un chiffre inventé.
+  • une ville hors table lit le productible de son ancre de référence
+    (``domain/ville_production.py``, lot 69) ; ``DEFAULT_PRODUCTIBLE``
+    (Casablanca) ne sert plus qu'aux devis envoyés avant et au brouillon sans
+    ville lisible, où l'écran interne le DIT.
 
 Le module est PUR (aucun accès DB, aucun I/O) : il se contente de mapper une
 ville → un productible. Le builder l'appelle avec la ville du lead/devis.

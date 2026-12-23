@@ -279,6 +279,35 @@ def _ouvert_aux_nouveaux_rendus(devis, niveau, coupure) -> bool:
     return jour >= date(*coupure)
 
 
+def instant_ville_ancree():
+    """Lot 69 (ville-inconnue) — l'instant RÉEL de mise en service de
+    :func:`ville_ancree_ouverte` (``apps.ventes.selectors_deploiement``, clé propre) ;
+    ``None`` : pas encore en service. Import local : ce module est importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_ville_ancree as lire
+    return lire()
+
+
+def ville_ancree_ouverte(devis) -> bool:
+    """Lot 69 (ville-inconnue) — « nouveaux rendus seulement » (même portée que
+    :func:`_ouvert_aux_nouveaux_rendus`, sur l'instant RÉEL de mise en service, jamais une date
+    écrite d'avance) : le productible d'une ville hors table se lit sur son ancre pour ``None``
+    (aperçu), une doublure sans champ, un BROUILLON jamais envoyé et un devis envoyé depuis cet
+    instant. Un devis sorti du brouillon avant (repère : ``date_envoi``, à défaut
+    ``date_creation``), ou tant que l'instant n'est pas posé, garde le chiffre qu'il a imprimé."""
+    envoi = getattr(devis, 'date_envoi', None)
+    if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
+        return True
+    repere = envoi or getattr(devis, 'date_creation', None)
+    if repere is None:
+        return True
+    instant = instant_ville_ancree()
+    if instant is None:
+        return False
+    if getattr(repere, 'tzinfo', None) is None:
+        repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
+    return repere >= instant
+
+
 #: Mise en service du retrait des coupures du lot 20 (D-ACAL-194) ; ne concerne QUE les signatures
 #: électroniques. Lot 20 fusionné sur main le 05/12/2026 à 23:02 UTC (23:02 à Casablanca aussi, en UTC+0
 #: avec la tzdata épinglée : la date ci-dessous tombe 58 min APRÈS la fusion) : date
