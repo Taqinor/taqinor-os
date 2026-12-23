@@ -205,8 +205,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
   })
 
   it('ACAL1275 — « Générer le devis » sur une retouche que le serveur dit inchangée : aucun toast « Aucun changement » ; « Enregistrer » le garde', async () => {
-    calepinageApi.calepinages.designContext.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockResolvedValue(

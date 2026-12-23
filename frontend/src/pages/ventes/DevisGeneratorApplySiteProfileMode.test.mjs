@@ -23,7 +23,8 @@ import { dirname, join } from 'node:path'
 import { lireSourceGenerateur } from './DevisGeneratorSource.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const DG = lireSourceGenerateur()
+// Fins de ligne normalisées : un poste Windows extrait le source en CRLF.
+const DG = lireSourceGenerateur().replace(/\r\n/g, '\n')
 
 // QJR99 — la BASCULE a déplacé les écritures gardées d'`applySiteProfile` dans
 // la transition `PROFIL_SITE_APPLIQUE` du reducer (le garde-fou `touche.mode`
