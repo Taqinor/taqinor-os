@@ -573,6 +573,7 @@ class GelEnvoiNaissanceEcretageTests(SimpleTestCase):
         from apps.ventes.horaire.productible_pose import CLE_BASE_ENVOI
         ordre = []
         devis = SimpleNamespace(pk=5, company_id=2, company=None, reference='DEV-GEL',
+                                mode_installation='residentiel', version_parent_id=None,
                                 statut=Devis.Statut.BROUILLON, etude_params={})
         devis.save = mock.Mock(side_effect=lambda **k: ordre.append(('save', devis.statut)))
 

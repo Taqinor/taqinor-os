@@ -986,7 +986,7 @@ class EcretageEmpreinteStableALEngagementTests(SimpleTestCase):
     def _devis(self):
         import datetime
         return SimpleNamespace(pk=41, company=SimpleNamespace(pk=3), company_id=3, reference='DEV-F1',
-                               statut=Devis.Statut.BROUILLON, date_envoi=None, mode_installation='residentiel',
+                               version_parent_id=None, statut=Devis.Statut.BROUILLON, date_envoi=None, mode_installation='residentiel',
                                taux_tva=Decimal('20'), date_creation=datetime.date(2026, 12, 1),
                                etude_params={}, save=mock.Mock())
 

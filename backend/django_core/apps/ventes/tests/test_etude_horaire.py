@@ -2715,6 +2715,7 @@ class BatterieCalculUniqueTest(SimpleTestCase):
             fige = dict.fromkeys(noms, mock.DEFAULT)
             with mock.patch('apps.ventes.domain.tarification.exiger_approbation_remise'), \
                     mock.patch('apps.ventes.electrical_service.synchroniser_batterie_avant_gel'), \
+                    mock.patch('apps.ventes.domain.etudes_revision.terminer_avant_envoi'), \
                     mock.patch('apps.ventes.horaire.productible_pose.base_a_ranger_a_l_envoi', return_value=None), \
                     mock.patch('apps.ventes.domain.etude_schema.ecrire', ecrire), \
                     mock.patch('apps.ventes.domain.etudes.rafraichir_etude_horaire_devis', rafraichir), \
