@@ -1128,6 +1128,24 @@ def _document_aux_longueurs_saisies(document, conception, branches_ac=(), chemin
     return dict(document or {}, electrical=dict(electrique, cheminements=traces)), manques + ecarts
 
 
+def _saisies_comptees(calepinage, document, donnees, materiel, reglages):
+    """Lot 73 (D4) — les longueurs saisies comptent-elles pour CETTE lecture ? La MÊME décision que les câbles de
+    ``GET resultat/`` : la date de la simulation rangée ENCORE servie (``jour_du_calcul_servi``), passée à
+    ``longueurs_saisies_ouvertes``. Sans résultat rangé, ou périmé : la règle d'un calcul d'aujourd'hui."""
+    from .cables import jour_du_calcul_servi
+    from .electrique import CLE_SIMULATION, _simulation_servie
+    from .equipements import longueurs_saisies_ouvertes
+    from .simulation import empreinte_simulation
+
+    stocke = getattr(calepinage, 'resultat', None)
+    if not (isinstance(stocke, dict) and stocke.get(CLE_SIMULATION)):
+        return longueurs_saisies_ouvertes()
+    empreinte = empreinte_simulation(
+        calepinage, document=document, donnees=donnees, materiel=materiel, reglages=reglages)
+    _, perimee, _, calcule_le = _simulation_servie(calepinage, empreinte)
+    return longueurs_saisies_ouvertes(jour_du_calcul_servi(calepinage, perimee, calcule_le))
+
+
 def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
     """CALX224-226 — le métré et la chute, tronçon par tronçon, de CE
     calepinage.
@@ -1144,17 +1162,24 @@ def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
     ``longueurs_saisies`` (M3, D4) : sans tracé, les longueurs saisies comptent comme
     deux tronçons saisis. Demandé par ce qui JUGE ou AFFICHE la chute (« Prêt à
     envoyer ? », verdict, onglet des câbles) ; jamais par le métré ni par le
-    raccordement, qui ne lisent que les tronçons du plan.
+    raccordement, qui ne lisent que les tronçons du plan. Même demandées, elles suivent
+    la date du résultat rangé (:func:`_saisies_comptees`).
     """
     from .electrique import conception_du_calepinage, parametres_societe
 
-    norme = norme_des_troncons(parametres_societe(calepinage))
+    reglages = parametres_societe(calepinage)
+    norme = norme_des_troncons(reglages)
     conception, materiel, donnees, document = conception_du_calepinage(
         calepinage, layout=layout)
     branches = _branches_micro_du_champ(conception, materiel)
     manques = []
     if longueurs_saisies:
-        document, manques = _document_aux_longueurs_saisies(
+        complete, manques = _document_aux_longueurs_saisies(
             document, conception, branches, (donnees or {}).get('cheminement'))
+        # La date n'est lue que si les saisies changeraient quelque chose.
+        if (complete is not document or manques) and not _saisies_comptees(
+                calepinage, document, donnees, materiel, reglages):
+            complete, manques = document, []
+        document = complete
     paquet = troncons_de_la_conception(conception, document, norme, branches)
     return dict(paquet, omissions=[*paquet['omissions'], *manques]) if manques else paquet
