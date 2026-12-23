@@ -13,7 +13,8 @@ import {
 } from '../../lib/obstacles';
 import { pointInPolygon, type LngLat } from '../../lib/roof';
 import { DEG2M, DEG2RAD } from './constants';
-import { pansDuToit } from './obstacleHorsToit';
+import { anneauxSeChevauchent, panDuCentre, pansDuToit, pansVivants } from './obstacleHorsToit';
+import { anneauObstacle, type ObstacleEtendu } from './types';
 
 /** Lecture d'un nombre tapé, virgule ou point. */
 export const lireSaisie = (s: string): number => parseFloat((s || '').replace(/\s/g, '').replace(',', '.'));
@@ -54,20 +55,48 @@ export function refusPlusGrand(avant: Obstacle, apres: Obstacle, toit: Toit): st
   return `Refusé. L’obstacle serait plus grand que le pan sur ses deux côtés (environ ${nombre(pan.nsM)} m du nord au sud, ${nombre(pan.eoM)} m d’est en ouest).`;
 }
 
-/** Ce qui est à dire de l'obstacle choisi (dessiné, tracé ou posé par gabarit compris). */
-export function avisObstacle(o: Obstacle, toit: Toit): string[] {
+type Atelier = {
+  activeAreaId?: string; obstacles?: Obstacle[]; closed?: boolean; vertices?: LngLat[];
+  areas?: readonly { id: string; vertices: LngLat[]; verrouille?: boolean; obstacles?: Obstacle[] }[];
+};
+
+function avisDeTaille(o: Obstacle, toit: Toit): string | null {
   const pan = panSous(o, toit);
-  if (!pan) return [];
+  if (!pan) return null;
   const demiNs = o.lengthM / 2 / DEG2M;
   const demiEo = o.widthM / 2 / (DEG2M * Math.cos(o.centerLat * DEG2RAD));
   const couvre = pan.sommets.every(([lng, lat]) => Math.abs(lng - o.centerLng) <= demiEo && Math.abs(lat - o.centerLat) <= demiNs);
-  if (couvre) return ['Cet obstacle couvre tout le pan. Aucun panneau n’y tiendra.'];
-  if (o.lengthM > pan.nsM || o.widthM > pan.eoM) return ['Cet obstacle est plus grand que le pan. Vérifiez ses cotes.'];
-  return [];
+  if (couvre) return 'Cet obstacle couvre tout le pan. Aucun panneau n’y tiendra.';
+  return o.lengthM > pan.nsM || o.widthM > pan.eoM ? 'Cet obstacle est plus grand que le pan. Vérifiez ses cotes.' : null;
+}
+
+/** OBS-CHEVAUCHE — le centre de l'un dans l'autre couvre aussi deux emprises exactement superposées. */
+function recouvre(a: Obstacle, b: Obstacle): boolean {
+  const [ra, rb] = [anneauObstacle(a as ObstacleEtendu), anneauObstacle(b as ObstacleEtendu)];
+  return pointInPolygon([a.centerLng, a.centerLat], rb as [number, number][]) || anneauxSeChevauchent(ra, rb);
+}
+
+/** Le débord sur un pan voisin : `obstaclesDuPan` ne compte l'obstacle que sur le pan de son centre (D-ACAL-317). */
+function deborde(o: Obstacle, atelier: Atelier): boolean {
+  const pans = pansVivants(atelier as Parameters<typeof pansVivants>[0]).filter((p) => (p.vertices?.length ?? 0) >= 3);
+  if (pans.length < 2) return false;
+  const sien = panDuCentre(o, pans, atelier.activeAreaId ?? '');
+  const emprise = anneauObstacle(o as ObstacleEtendu);
+  return pans.some((p) => p.id !== sien && anneauxSeChevauchent(emprise, p.vertices as LngLat[]));
+}
+
+/** Ce qui est à dire de l'obstacle choisi (dessiné, tracé ou posé par gabarit compris). */
+export function avisObstacle(o: Obstacle, atelier: Atelier): string[] {
+  const tous = [...(atelier.obstacles ?? []), ...(atelier.areas ?? []).flatMap((a) => (a.id === atelier.activeAreaId ? [] : a.obstacles ?? []))];
+  return [
+    avisDeTaille(o, atelier),
+    tous.some((x) => x.id !== o.id && recouvre(o, x)) ? 'Cet obstacle en recouvre un autre.' : null,
+    deborde(o, atelier) ? 'Cet obstacle déborde sur le pan voisin. Il est compté sur ce pan seulement.' : null,
+  ].filter((p): p is string => p !== null);
 }
 
 /** Les phrases d'information de l'obstacle choisi, au bas de son panneau d'édition. */
-export function peindreAvis(hote: HTMLElement | null, o: Obstacle | null, toit: Toit): void {
+export function peindreAvis(hote: HTMLElement | null, o: Obstacle | null, toit: Atelier): void {
   if (!hote) return;
   const phrases = o ? avisObstacle(o, toit) : [];
   let el = hote.querySelector<HTMLElement>('#rp9-obs-avis');

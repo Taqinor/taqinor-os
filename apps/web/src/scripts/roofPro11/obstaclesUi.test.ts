@@ -1886,3 +1886,30 @@ describe('OBS-GRAND — un obstacle plus grand que son pan est dit, ou refusé �
     expect(ctx.obstacles[0].widthM).toBe(6);
   });
 });
+
+// OBS-CHEVAUCHE — deux obstacles superposés, ou un obstacle à cheval sur deux pans, étaient acceptés sans un mot.
+describe('OBS-CHEVAUCHE — un recouvrement ou un débord sur le pan voisin est dit', () => {
+  const cos = Math.cos(33.5 * DEG2RAD);
+  const pt = (x: number, y: number): LngLat => [-7.6 + x / (DEG2M * cos), 33.5 + y / DEG2M];
+  const pan = (x0: number, x1: number): LngLat[] => [pt(x0, -3), pt(x1, -3), pt(x1, 3), pt(x0, 3)];
+  const obs = (id: string, x: number) => ({ id, centerLng: pt(x, 0)[0], centerLat: pt(x, 0)[1], lengthM: 1, widthM: 1 });
+  const avis = (...xs: number[]) => {
+    document.body.innerHTML = '<div id="rp9-obs-edit"></div>';
+    const obstacles = xs.map((x, i) => obs(`obs-${i + 1}`, x));
+    const areas = [{ id: 'a1', vertices: pan(-6, 0), obstacles: [] }, { id: 'a2', vertices: pan(0, 6), obstacles: [] }];
+    const ctx = { obstacles, selectedObsId: 'obs-1', obstacleMode: false, environment: [], closed: true, vertices: pan(-6, 0), activeAreaId: 'a1', areas } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} }).selectObstacle('obs-1');
+    return document.getElementById('rp9-obs-avis')?.textContent ?? '';
+  };
+  it('seuls et entiers sur leur pan : rien', () => {
+    expect(avis(-3, -1.5)).toBe('');
+  });
+  it('deux obstacles qui se recouvrent, même exactement superposés', () => {
+    expect(avis(-3, -2.5)).toBe('Cet obstacle en recouvre un autre.');
+    expect(avis(-3, -3)).toBe('Cet obstacle en recouvre un autre.');
+  });
+  it('à cheval sur deux pans : compté sur un seul, et c’est dit', () => {
+    expect(avis(-0.2)).toBe('Cet obstacle déborde sur le pan voisin. Il est compté sur ce pan seulement.');
+  });
+});
