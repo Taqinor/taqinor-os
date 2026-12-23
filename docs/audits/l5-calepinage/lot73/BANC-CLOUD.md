@@ -79,10 +79,13 @@ Erreur du banc, corrigée : un premier passage enchaînait les labels sur la mê
 - le rendu dépend des requêtes déjà jouées dans le même processus : DRF ajoute `head` au dictionnaire `actions` à la première requête servie, et `core/rbac_inventory.py:250` lit ce dictionnaire (1 584 « head » dans le reste, 0 dans une génération isolée). Correction possible, non testée : exclure `head` à cette ligne ;
 - sur un checkout neuf, ce contrôle de dérive ne contrôle rien : sans fichier suivi, le test crée l'artefact puis le compare à lui-même. À décider : suivre l'artefact ou retirer le contrôle.
 
-Trois rouges `apps.ventes` nouveaux, **prouvés rouges sur `e7222f7256` pure** (lane `lot69/cloud-ventes-nouveaux` en cours) :
-- `test_build_from_layout.TestBuildFromLayout.test_d3_pose_muette_et_lead_sans_souhait_deux_options_si_elles_se_composent` (erreur) ;
-- `test_agr300_proposition_agricole_sans_economie_residentielle.Agr300PropositionReelleTests.test_r3_f3_pompage_interne_jamais_dans_la_charge_publique` ;
-- `test_split_devis_domaine.DeplacementsDomaineTests.test_regions_deplacees_fideles` (région `cal`, `SPL266`).
+**`lot69/cloud-ventes-nouveaux` @ `af3014d697`** (3 commits, tests seuls) — les trois rouges `apps.ventes` nouveaux, prouvés rouges sur `e7222f7256` pure, tous « test en retard ». Aucune fuite de `prix_achat`.
+- `test_agr300_…test_r3_f3_pompage_interne_jamais_dans_la_charge_publique`, commit `54403c2d1f` : D7 `2d4d7a43b5` (lot). Le devis du test est « envoyé » sans instant de mise en service en base de test, donc `drapeau_note_ratio_conservee` (`domain/regles_calcul.py:557`) le traite comme un envoi d'avant le retrait et garde l'alerte (voulu). Le test pose la clé `CLE_NOTE_RATIO_CHAMP` avant le devis ; le compte final d'alertes passe de 2 à 3 (D7 avait ajouté une 3e alerte).
+- `test_build_from_layout…test_d3_pose_muette…`, commit `bb08365e61` : défaut du TEST introduit par `37bece6f44` — `ProtectedError` sur `batteries.delete()` parce que des devis des cas précédents référencent ces produits. Le test supprime ces lignes avant les produits ; assertions inchangées.
+- `test_split_devis_domaine…test_regions_deplacees_fideles` (`cal` / `SPL266`), commit `af3014d697` : seul `37bece6f44` change `build_devis_from_layout` (`scenario_du_layout` reçoit `company=`) ; empreinte de ce seul symbole recapturée. **À relire** : c'est une empreinte refigée.
+- 157 tests, OK.
+
+**Observation de la lane, lue dans le code, non testée — à vérifier par l'orchestrateur** : pour un devis envoyé avant le retrait, `public/noyau.py:196` garde le dictionnaire d'alerte entier ; le `message` brut de `core/pompage/champ.py:864` (« … hors de la bande …× (alerte seule) ») sort donc dans `quote.etude.alertes_pompage` de la charge publique. D'après le docstring la page ne le lit pas. Correction possible : retirer la clé `message` des alertes publiées, après avoir vérifié qu'aucun lecteur ne l'utilise.
 
 ### T3 rejouée avec la base
 
