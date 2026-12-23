@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { renderHook, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
-import { DELAI_ATTENTE_CHIFFRE_MS, accorderNote, chiffreMaxEnAttente, contextePan, garderOmbre, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, useAttenteBornee, usePoseVivante } from './constructeur'
+import { DELAI_ATTENTE_CHIFFRE_MS, accorderNote, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, useAttenteBornee, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
@@ -372,5 +372,16 @@ describe('M1 — contextePan : le pan ouvert et ce que portent les autres', () =
     expect(contextePan({ activeAreaId: 'a1', zones: [Z1, { id: 'a2', label: 'Zone 2', vertices: [] }] })).toBeNull()
     expect(contextePan({ activeAreaId: 'a2', zones: [Z1, { ...Z2, label: ' ' }] })).toBeNull()
     for (const d of [null, undefined, {}, { zones: 'x' }]) expect(contextePan(d)).toBeNull()
+  })
+})
+
+describe('P98-07 — « Ajouter un panneau » : le besoin du script, un de plus que la pose', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('écrit pose + 1 dans le champ ; sans pose lue, rien', () => {
+    document.body.innerHTML = '<input id="rp9-need-input" value="12">'
+    gestes.ajouterUnPanneau(9)
+    expect(document.getElementById('rp9-need-input').value).toBe('10')
+    expect(gestes.ajouterUnPanneau(undefined)).toBe(false)
   })
 })

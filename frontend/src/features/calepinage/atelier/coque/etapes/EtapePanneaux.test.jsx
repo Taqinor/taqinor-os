@@ -2275,16 +2275,6 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     expect(document.getElementById('rp9-need-input').value).toBe('8')
   })
 
-  it('P98-07 — « Ajouter un panneau » part de la pose, et se grise en lecture seule', () => {
-    monterConstructeur({ besoin: '12', panneaux: '9 × 710 W', kwc: '6,39 kWc' })
-    rendre()
-    fireEvent.click(within(ouvrirDisposition()).getByTestId('cal-panneaux-ajouter-un'))
-    expect(document.getElementById('rp9-need-input').value).toBe('10')
-    cleanup()
-    rendre({ lectureSeule: true })
-    expect(within(ouvrirDisposition()).getByTestId('cal-panneaux-ajouter-un')).toBeDisabled()
-  })
-
   it('grisé avec sa raison : lecture seule, aucun panneau, un seul panneau, aucune taille choisie', () => {
     const cas = [
       [{}, { lectureSeule: true }, 'Ce calepinage est en lecture seule : la pose ne se modifie pas ici.'],
