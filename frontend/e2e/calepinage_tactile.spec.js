@@ -1050,3 +1050,28 @@ test.describe('TEL-COUCHE — téléphone couché 844×390', () => {
     }
   })
 })
+
+test.describe('TEL-FACTURE — facture manquante au téléphone 390×844', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('la raison passe sous les chiffres, rien ne déborde de l’écran', async ({ page }) => {
+    test.setTimeout(600_000)
+    await page.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+      const reelle = await route.fetch()
+      const corps = await reelle.json()
+      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-tel', mapboxToken: null }
+      const c = corps.chiffrage
+      c.recalcul_en_cours = false
+      c.production_annuelle_kwh = { valeur: null, unite: 'kWh/an', source: null, etat: 'indisponible' }
+      c.omissions = [{ grandeur: 'production_annuelle_kwh', motif: 'renseignez la facture' }]
+      await route.fulfill({ response: reelle, json: corps })
+    })
+    await ouvrirAuTelephone(page)
+    await page.getByTestId('cal-etape-panneaux').click()
+    const phrase = page.locator('.cal-tiroir-phrase')
+    await expect(phrase).toContainText('renseignez la facture')
+    const b = await phrase.boundingBox()
+    expect(b.x).toBeGreaterThanOrEqual(0)
+    expect(b.x + b.width).toBeLessThanOrEqual(390.5)
+    expect(b.y, 'la raison est sous les chiffres').toBeGreaterThan((await boite(page, '.cal-tiroir-resume')).y + 8)
+  })
+})

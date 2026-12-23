@@ -112,7 +112,8 @@ export default function PanneauEtape({
           {/* ACAL2138 — les trois valeurs de la carte résumé, telles qu'elle les affiche (court : par l'unité) ; nommées au lecteur d'écran. */}
           {resume?.length > 0 && (
             <span id={idResume} className="cal-tiroir-resume" data-testid="cal-tiroir-resume">
-              <span aria-hidden="true">{resume.map((v) => v.court ?? v.valeur).join(' · ')}</span>
+              <span aria-hidden="true">{resume.filter((v) => !v.phrase).map((v) => v.court ?? v.valeur).join(' · ')}</span>
+              {resume.filter((v) => v.phrase).map((v) => <span key={v.libelle} className="cal-tiroir-phrase" aria-hidden="true">{`${v.libelle} ${v.valeur}`}</span>)}
               <span className="sr-only">{resume.map((v) => `${v.libelle} : ${v.valeur}`).join(' ; ')}</span>
             </span>
           )}

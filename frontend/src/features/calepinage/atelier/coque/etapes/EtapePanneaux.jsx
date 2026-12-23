@@ -937,9 +937,11 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
+  // TEL-FACTURE — une raison écrite à la place d'un chiffre (« non calculée : renseignez la facture ») prend sa propre ligne.
+  const enPhrase = (t) => t.length > 20 && !/^[≈\d]/.test(t)
   // ACAL2138 — Panneaux / Puissance / Production, les valeurs MÊMES de la carte, publiées pour la poignée du tiroir (téléphone).
   const resumeTiroir = lus.filter(([libelle]) => libelle !== 'Total du site' && libelle !== 'De la consommation')
-    .map(([libelle, valeur], i) => ({ libelle, valeur, court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
+    .map(([libelle, valeur], i) => ({ libelle, valeur, phrase: enPhrase(valeur), court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
       // ACAL1501 — sur la poignée (téléphone), l'estimation reste nommée, en un mot : jamais un chiffre nu pris pour une production ombrée.
       : libelle === 'Production · estimation' ? valeur.replace(/ · hors ombres proches$/, ' · estimation') : valeur }))
   // ACAL2029 — les chiffres du constructeur sont ceux de son dernier calcul (recalcul injoignable) : DIT à côté d'eux, dans la
@@ -975,7 +977,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
-        <Indicateur key={libelle} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
+        <Indicateur key={libelle} className={libelle === 'De la consommation' ? '' : libelle === 'Total du site' || enPhrase(valeur) ? 'cal-pan-puce-garde cal-pan-puce-ligne' : 'cal-pan-puce-garde'} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
           : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} postes={prixManquants} />
             : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart} postes={prixManquants}
               court={calculEnCours ? 'calcul en cours' : null} />)

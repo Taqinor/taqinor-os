@@ -1582,3 +1582,17 @@ describe('TEL-COUCHE — téléphone couché : la feuille de réglages monte à 
     expect(bloc).toContain('.cal-progression-etapes { display: none; }')
   })
 })
+
+describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous les chiffres', () => {
+  it('les chiffres restent sur la première ligne, la phrase a la sienne, la feuille la laisse revenir à la ligne', async () => {
+    const { default: PanneauEtape } = await import('./PanneauEtape')
+    render(<PanneauEtape titre="Les panneaux" tiroir refCorps={() => {}} refPied={() => {}} resume={[
+      { libelle: 'Panneaux', valeur: '2', court: '2 panneaux' },
+      { libelle: 'Production', valeur: 'non calculée : renseignez la facture', phrase: true },
+    ]} />)
+    const resume = screen.getByTestId('cal-tiroir-resume')
+    expect(resume.querySelector('span[aria-hidden]').textContent).toBe('2 panneaux')
+    expect(resume.querySelector('.cal-tiroir-phrase').textContent).toBe('Production non calculée : renseignez la facture')
+    expect(FEUILLE_COQUE()).toContain('.cal-coque .cal-tiroir-phrase { display: block; white-space: normal; }')
+  })
+})

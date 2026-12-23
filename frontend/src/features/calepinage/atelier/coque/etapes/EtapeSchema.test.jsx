@@ -893,6 +893,16 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(rouverte.max).not.toHaveTextContent('105')
   })
 
+  it('TEL-FACTURE : la raison de la production prend sa ligne, les chiffres gardent la leur', async () => {
+    constructeur()
+    document.body.insertAdjacentHTML('beforeend', '<p id="rp9-reco-prod">production non calculée : renseignez la facture</p>')
+    ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture') }))
+    const puce = await screen.findByTestId('cal-sur-carte-resume')
+    const phrase = await waitFor(() => { const n = puce.querySelector('.cal-pan-puce-ligne'); expect(n).toHaveTextContent('renseignez la facture'); return n })
+    expect(phrase).toHaveClass('cal-pan-puce-garde')
+    expect([...puce.querySelectorAll('.cal-pan-puce-garde:not(.cal-pan-puce-ligne)')].map((n) => n.textContent).join(' ')).toContain('2,90')
+  })
+
   // Lot 69 (parcours, point 14) — la part de « Le plus de panneaux » pas encore lue : sous la carte, une phrase le dit (en vol
   // « lecture en cours… », en échec la lecture ratée et « réessayer ») ; jamais une carte sans part et sans raison.
   it('Lot 69 — part de « Le plus de panneaux » en vol puis en échec : la carte dit pourquoi, réessayer la sert', async () => {

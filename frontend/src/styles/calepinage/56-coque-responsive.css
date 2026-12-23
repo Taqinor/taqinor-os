@@ -539,7 +539,7 @@
     white-space: normal;
   }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) > * { flex: 1 1 auto; min-width: 0; }
-  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > :nth-child(n + 4) { display: none; } /* « De la consommation » : sous le pli, à l'étape Résultats */
+  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > :nth-child(n + 4):not(.cal-pan-puce-garde) { display: none; } /* « De la consommation » : sous le pli, à l'étape Résultats */
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur { padding: 0 10px; min-width: 0; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur-valeur { font-size: 1rem; white-space: nowrap; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-sur-carte-resume-filet { height: 24px; }
@@ -888,7 +888,7 @@
     left: 16px; right: 16px; width: auto; max-width: none; height: auto; justify-content: space-between; white-space: normal;
   }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) > * { flex: 1 1 auto; min-width: 0; }
-  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > :nth-child(n + 4) { display: none; }
+  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > :nth-child(n + 4):not(.cal-pan-puce-garde) { display: none; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur { padding: 0 10px; min-width: 0; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur-valeur { white-space: nowrap; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { display: none; }
@@ -1814,4 +1814,16 @@
   .cal-coque .cal-panneau-etape-titre { margin: 0; font-size: 1.125rem; }
   .cal-coque .cal-panneau-etape-corps { padding: 0 16px 8px; }
   .cal-coque .cal-panneau-etape-pied { padding: 8px 16px; }
+}
+
+/* TEL-FACTURE — au téléphone, une raison (« Production non calculée : renseignez la facture ») ou le total du site prend
+   sa propre ligne sous les chiffres, au lieu de les écraser ou de déborder de la poignée. */
+@media (max-width: 1023px) {
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce:has(> .cal-pan-puce-ligne) { flex-wrap: wrap; row-gap: 4px; }
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > .cal-pan-puce-ligne { flex: 1 0 100%; order: 1; border-left: 0; }
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > .cal-pan-puce-ligne .cal-indicateur-valeur { white-space: normal; overflow-wrap: anywhere; }
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p { order: 2; }
+  .cal-coque .cal-tiroir-resume { max-width: 100%; min-width: 0; text-align: center; }
+  .cal-coque .cal-tiroir-phrase { display: block; white-space: normal; }
+  .rp9-host.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-phrase) { height: auto; min-height: 44px; margin-bottom: 0; }
 }
