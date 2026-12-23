@@ -497,3 +497,33 @@ class RapportOmbrageApiTest(BaseApiCalepinage):
         self.assertIn('déposée le', html)
         reponse = self.api.get(self._url(self.calepinage))
         self.assertEqual(reponse.status_code, 200)
+
+
+class ChampAuSolSansToitTest(unittest.TestCase):
+    """Un champ au sol seul n'est pas un « toit » dans le rapport d'ombrage."""
+
+    def test_le_genre_sans_toit(self):
+        from apps.calepinage.services.feuille_surface_terrain import (
+            genre_sans_toit,
+        )
+
+        champ = {'poseSurfaces': [{'id': 's1', 'kind': 'sol'}]}
+        ombriere = {'poseSurfaces': [{'id': 's1', 'kind': 'ombriere'}]}
+        pan = {'zones': [{'id': 'z', 'vertices': [[0, 0], [1, 0], [1, 1]]}]}
+        self.assertEqual(genre_sans_toit(champ), 'sol')
+        self.assertEqual(genre_sans_toit(ombriere), 'ombriere')
+        self.assertIsNone(genre_sans_toit(dict(champ, **pan)))
+        self.assertIsNone(genre_sans_toit({}))
+
+    def test_la_chaine_la_plus_faible_dit_le_champ(self):
+        from apps.calepinage.services.rapport_ombrage import _table_blocs
+
+        bloc = {'libelle': 'A', 'acces_solaire': None, 'tof': None, 'tsrf': None,
+                'motif_omission_tof': '', 'methode_acces': '',
+                'chaine_la_plus_faible': {'chaine': 1, 'raison': 'x'}}
+        cles = {'pan': 'A', 'modules': 4, 'kwc': 2.2, 'azimut_deg': 180,
+                'inclinaison_deg': 20, 'acces_solaire_moyen_pct': None,
+                'acces_solaire_min_pct': None}
+        html = _table_blocs([dict(cles, **bloc)], 'fr', 'du champ au sol')
+        self.assertIn('la plus faible du champ au sol', html)
+        self.assertNotIn('du toit', html)

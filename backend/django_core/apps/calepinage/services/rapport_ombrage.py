@@ -256,6 +256,8 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
     )
     from .documents.libelles_document import libelle, resolution_langue
     from .electrique import TemperaturesInvalides, resultat_calepinage
+    from .etapes.thermique import SURFACES_DITES, SURFACES_DITES_DE
+    from .feuille_surface_terrain import genre_sans_toit
     from .rapport import RapportRefuse, verifier_etancheite
 
     roof_layout = getattr(calepinage, 'roof_layout', None)
@@ -287,10 +289,14 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
 
     pans = [p for p in (resultat.get('pose') or {}).get('pans') or ()
             if isinstance(p, dict)]
+    # Un champ au sol ou une ombrière seuls ne sont pas un « toit ».
+    genre = genre_sans_toit(roof_layout)
+    ce_lieu = SURFACES_DITES.get(genre, 'ce toit')
+    de_ce_lieu = SURFACES_DITES_DE.get(genre, 'de ce toit')
     if not pans:
         raise RapportOmbrageRefuse(
-            'Aucun pan posé : le rapport d’ombrage se rend par pan, et ce '
-            'toit n’en porte aucun.', champ='pose')
+            'Aucun pan posé : le rapport d’ombrage se rend par pan, et %s '
+            'n’en porte aucun.' % ce_lieu, champ='pose')
 
     acces_module = _ombrage_chaines.acces_par_module(roof_layout)
     ombrage_par_pan = {
@@ -311,12 +317,12 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
     methodes = {b['methode_acces'] for b in blocs if b['methode_acces']}
     if len(methodes) > 1:
         raise RapportOmbrageRefuse(
-            "Les pans de ce toit publient leur accès solaire par deux "
+            "Les pans %s publient leur accès solaire par deux "
             'méthodes qui ne se comparent pas (%s) : le rapport refuse de '
             'les imprimer côte à côte plutôt que de laisser croire à une '
             'mesure homogène.'
-            % ' / '.join(sorted(LIBELLE_METHODE_ACCES.get(m, m)
-                                for m in methodes)),
+            % (de_ce_lieu, ' / '.join(sorted(LIBELLE_METHODE_ACCES.get(m, m)
+                                             for m in methodes))),
             champ='methode_acces')
 
     horizon = roof_layout.get('horizonProfile')
@@ -362,7 +368,7 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
     }
 
 
-def _table_blocs(blocs, langue_libelle):
+def _table_blocs(blocs, langue_libelle, du_lieu='du toit'):
     from .rapport import nombre_tel_que_servi, valeur_imprimable
 
     lignes = []
@@ -380,9 +386,10 @@ def _table_blocs(blocs, langue_libelle):
         bloc_chaine = ''
         if chaine:
             bloc_chaine = (
-                '<p class="note">Chaîne la plus faible du toit : chaîne %s '
+                '<p class="note">Chaîne la plus faible %s : chaîne %s '
                 '— accès solaire %s %% (raison : %s)</p>'
-                % (escape(str(chaine.get('chaine_affichee', chaine.get('chaine', '')))),
+                % (escape(du_lieu),
+                   escape(str(chaine.get('chaine_affichee', chaine.get('chaine', '')))),
                    valeur_imprimable(_en_pourcent(chaine.get('acces_solaire'))),
                    escape(str(chaine.get('raison', '')))))
         lignes.append(
@@ -564,6 +571,8 @@ def _html_du_rapport_ombrage(calepinage, **options):
     """L'UNIQUE mise en page du rapport d'ombrage."""
     from .documents.gabarit_document import document_html, page_de_garde_html
     from .documents.libelles_document import libelle, libelles_de_garde
+    from .etapes.thermique import SURFACES_DITES_DE
+    from .feuille_surface_terrain import genre_sans_toit
 
     rapport = _construire_rapport_ombrage(calepinage, **options)
     langue = rapport['langue']
@@ -580,7 +589,9 @@ def _html_du_rapport_ombrage(calepinage, **options):
            escape(LIBELLE_METHODE_ACCES.get(rapport['methode_acces'],
                                             'non disponible')),
            escape(matrice_dite), escape(horizon_dit),
-           _table_blocs(rapport['blocs'], langue)))
+           _table_blocs(rapport['blocs'], langue, SURFACES_DITES_DE.get(
+               genre_sans_toit(getattr(calepinage, 'roof_layout', None)),
+               'du toit'))))
 
     corps.append('<section><h2>Matrice d’ombrage horaire (12 × 24)</h2>%s%s'
                  '</section>' % (_note(notes.get('matrice')),
