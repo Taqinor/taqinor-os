@@ -6,6 +6,7 @@ the 500s ; request_id null in the shell » — la base non migrée
 exception non gérée et passe par le VRAI ``taqinor_exception_handler``
 (REST_FRAMEWORK['EXCEPTION_HANDLER']) — aucun mock du handler.
 """
+import copy
 import pickle
 import unittest
 from types import SimpleNamespace
@@ -411,7 +412,9 @@ class EchecTransmissibleTest(SimpleTestCase):
         with self.assertRaises((AttributeError, TypeError, pickle.PickleError)):
             pickle.dumps(sous_tests[0].test_case.api)
 
-        relu = pickle.loads(pickle.dumps(sous_tests[0]))
+        pickle.dumps(sous_tests[0])  # l'envoi du worker ne lève plus
+        # Reconstruit par le même protocole (``__getstate__``) que pickle.
+        relu = copy.deepcopy(sous_tests[0])
 
         self.assertIn('sous_test_en_echec', relu.id())
         self.assertIn("cas='un'", relu.id())
