@@ -281,6 +281,17 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     await waitFor(() => expect(api.getMemos).toHaveBeenCalled())
   })
 
+  it('lot 3 (ACHT1407 écart 1) — consignes : le bouclier ne s’écrase jamais (16 × 16, sans rétrécir)', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: [
+      { cle: 'epi', libelle: 'EPI portés', coche: false },
+      { cle: 'extincteur', libelle: 'Extincteur à poudre à moins de dix mètres de la zone de travail, vérifié ce matin', coche: false }] } })
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('EPI portés')
+    const boucliers = [...container.querySelectorAll('.ch-toit__courante label > svg')]
+    expect(boucliers).toHaveLength(2)
+    boucliers.forEach((b) => expect(b).toHaveClass('size-4', 'shrink-0'))
+  })
+
   it('lot 2 (ACHT1407, écart F) — le temps 4 « Fin de journée » mène à l’écran Fin de journée', async () => {
     const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
