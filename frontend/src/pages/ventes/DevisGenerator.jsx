@@ -187,7 +187,7 @@ import PanneauAgricole from './generator/PanneauAgricole'
 // HT déjà livré) ; jamais un calcul local ici. `puRemise` (P.U. après remise)
 // est utilisé par `DevisLineRow`, pas ici.
 // ATOT25 — désormais via `solar.lignesRemiseesParPanier` (répartition par panier).
-import { usePersistanceDevis } from '../../features/ventes/quote/hooks/usePersistanceDevis'
+import { arriveeAtelier, usePersistanceDevis } from '../../features/ventes/quote/hooks/usePersistanceDevis'
 import { normaliserNombreEntete } from '../../features/ventes/quote/etatDevis'
 import { lignesNonEnvoyees } from '../../features/ventes/quote/lignesEcran'
 import { useChargeurEdition } from '../../features/ventes/quote/hooks/useChargeurEdition'
@@ -1637,6 +1637,7 @@ export default function DevisGenerator({
     consoCiConnue, aujourdhuiIso, ecoAvecCalendrier,
     setEditDevis, setReserveEnregistrement,
     setErreursChamps, baremeSociete, embedded, onEnregistre, kpiTotal, provenanceMois, fHiver, fEte,
+    atelier: embedded ? null : arriveeAtelier(searchParams),
   })
 
   // EDC5 (fondateur 09/10/2026 — « revient d'un coup au devis ») — clavier
