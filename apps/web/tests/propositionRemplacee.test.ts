@@ -98,6 +98,23 @@ describe('version en préparation — la page se lit, rien ne s’y signe', () =
     expect(html).toMatch(/114[\s\u00a0\u202f]000/);
   });
 
+  it('P97-06 : la phrase est dite dès le haut, et plus rien n’invite à signer', async () => {
+    const html = await rendre(BROUILLON);
+    expect(html.indexOf(PHRASE)).toBeLessThan(html.indexOf('id="prop-fold-figures"'));
+    expect(html).not.toContain('vous pouvez la signer en ligne');
+    expect(html).not.toMatch(/href="#signer"[^>]*data-fr="(?:Signer|Signer en ligne|C’est mon devis — aller à la signature)"/);
+    expect(html).not.toContain('Valable jusqu’au');
+    const collant = html.slice(html.indexOf('id="sticky-cta"'));
+    expect(collant).toContain('data-fr="Écrire à mon conseiller"');
+    expect(collant).not.toContain('Demander un devis actualisé');
+  });
+
+  it('P97-06 : nouvelle version envoyée — le haut de page et la barre y mènent', async () => {
+    const html = await rendre({ ...(ENVOYE as object), url: '/proposition/k2/abc' });
+    expect(html).toMatch(/id="prop-fold-cta-suite"[^>]*href="\/proposition\/k2\/abc"[^>]*data-fr="Voir la proposition en vigueur"/);
+    expect(html).not.toContain('vous pouvez la signer en ligne');
+  });
+
   it('successeur envoyé : le message de remplacement d’avant, sans la phrase', async () => {
     const html = await rendre(ENVOYE);
     expect(html).toContain('Cette proposition a été remplacée par DEV-202609-0012');

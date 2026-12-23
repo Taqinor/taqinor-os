@@ -124,6 +124,24 @@ class OrientationPoseeTest(SimpleTestCase):
                          [('annexe (sans _pans_geometry)', (0, 180), (10, 90))])
         self.assertEqual(_comparer(SimpleNamespace(roof_layout=_layout(_zone_plate_inclinee()))), [])
 
+    def test_annexe_client_d_un_champ_au_sol_dit_le_sol(self):
+        """P97-02 — panneaux tous au sol, tracé de toit vide : l'annexe client dit l'orientation et la pente
+        des tables posées et « sol » ; avec des modules en toiture, elle décrit toujours le toit."""
+        from apps.ventes.calepinage_options import parametres_site_publics
+
+        pan = {'label': 'Zone 2', 'orientation': 'Nord', 'azimut_deg': 0, 'inclinaison_deg': 22,
+               'nb_panneaux': 0, 'kwc': 0, 'roof_type': 'pitched'}
+        sol = {'kind': 'sol', 'tiltDeg': 25, 'rowAzimuthDeg': 180, 'engine': {'modules': 28}}
+        layout = {'pans': [pan], 'zones': [{'roofType': 'pitched', 'neededPanels': 0}], 'poseSurfaces': [sol]}
+        self.assertEqual(parametres_site_publics(None, layout), {
+            'orientation_deg': 180.0, 'inclinaison_deg': 25.0, 'orientation': 'Sud', 'type_toit': 'sol'})
+        # Azimut des rangées absent : la ligne d'orientation disparaît, elle n'est pas reprise du toit.
+        sans_azimut = dict(layout, poseSurfaces=[{k: v for k, v in sol.items() if k != 'rowAzimuthDeg'}])
+        self.assertEqual(parametres_site_publics(None, sans_azimut),
+                         {'inclinaison_deg': 25.0, 'type_toit': 'sol'})
+        sur_toit = dict(layout, pans=[dict(pan, nb_panneaux=6, kwc=4.2)])
+        self.assertEqual(parametres_site_publics(None, sur_toit)['type_toit'], 'pitched')
+
     def test_annexe_client_branche_zones_lit_la_pose(self):
         pan = _pan_principal({'zones': [_zone_plate_inclinee()]})
         self.assertEqual(pan['inclinaison_deg'], 10)

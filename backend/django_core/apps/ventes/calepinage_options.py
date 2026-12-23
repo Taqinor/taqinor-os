@@ -1257,6 +1257,34 @@ def _pan_principal(layout_public, pose_reelle=False, toit_plat_corrige=False):
     return None
 
 
+def _surface_principale(layout_public):
+    """P97-02 — la surface de pose (champ au sol, ombrière, façade) qui porte le plus de modules, dite
+    comme un pan, quand la toiture n'en porte AUCUN ; ``None`` sinon.
+
+    Un devis tout au sol garde souvent un tracé de toit vide : l'annexe annonçait alors l'orientation et la
+    pente de ce toit (« Nord », « Toiture en pente ») pour des panneaux posés plein sud sur le terrain.
+    Azimut et inclinaison sont ceux des tables posées ; une mesure absente reste absente."""
+    layout = layout_public or {}
+    sur_toit = [pan.get('nb_panneaux') for pan in layout.get('pans') or [] if isinstance(pan, dict)]
+    for zone in layout.get('zones') or []:
+        if isinstance(zone, dict):
+            geo = zone.get('geometry')
+            sur_toit += [zone.get('neededPanels'), geo.get('count') if isinstance(geo, dict) else None]
+    if any((_fini(nb) or 0) > 0 for nb in sur_toit):
+        return None
+    posees = [(_fini((s.get('engine') or {}).get('modules')) or 0, s)
+              for s in layout.get('poseSurfaces') or [] if isinstance(s, dict)]
+    modules, surface = max(posees, key=lambda p: p[0], default=(0, None))
+    if modules <= 0:
+        return None
+    from .domain.geometrie import _aspect_to_orientation, _azimut_boussole_vers_aspect
+
+    azimut = _fini(surface.get('rowAzimuthDeg'))
+    return {'azimut_deg': azimut, 'inclinaison_deg': _fini(surface.get('tiltDeg')),
+            'orientation': _aspect_to_orientation(_azimut_boussole_vers_aspect(azimut)),
+            'roof_type': surface.get('kind')}
+
+
 def _sans_inclinaison_supposee(pan):
     """D-ACAL-149 (ii) / D-ACAL-168 (relecture round 4, point 3) — un pan dont l'inclinaison est la
     valeur SUPPOSÉE de la production (20°, drapeau privé ``geometrie.CLE_INCLINAISON_SUPPOSEE`` posé
@@ -1391,8 +1419,9 @@ def parametres_site_publics(devis, layout_public, hypotheses=None,
         from .domain.regles_calcul import REGLES_POSE_REELLE_2111, regles_au_moins, toit_plat_ouvert
 
         annexe = {}
-        pan = _pan_principal(layout_public, pose_reelle=regles_au_moins(devis, REGLES_POSE_REELLE_2111),
-                             toit_plat_corrige=toit_plat_ouvert(devis))
+        pan = _surface_principale(layout_public) or _pan_principal(
+            layout_public, pose_reelle=regles_au_moins(devis, REGLES_POSE_REELLE_2111),
+            toit_plat_corrige=toit_plat_ouvert(devis))
         if pan:
             azimut = _fini(pan.get('azimut_deg'))
             if azimut is not None:

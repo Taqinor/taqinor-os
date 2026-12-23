@@ -3207,9 +3207,7 @@ export const VIEWER_MAX_PANELS = 2000;
 const VIEWER_DEG2RAD = Math.PI / 180;
 import { DEG2M_GEO as VIEWER_DEG2M, meanVertex } from './geo';
 import type { JourTypeMonth } from './jourTypeData';
-import {
-  dateJjMmAaaa,
-} from '../components/proposition/agricole/syntheseAgricole';
+import { dateJjMmAaaa } from '../components/proposition/agricole/syntheseAgricole';
 import {
   argentCiCalcule,
   economieCiHero,
@@ -3217,6 +3215,7 @@ import {
   syntheseCi,
   type SyntheseCi,
 } from '../components/proposition/ci/syntheseCi';
+import { modeleChampSol, modulesHorsToiture, zonesSolSituees } from './proposition/champSol';
 import { libellesRetour, type Libelles } from './proposition/retour';
 
 /** Point-dans-polygone (ray casting) en coordonnées planes. */
@@ -3242,7 +3241,7 @@ export interface ViewerPanel {
    * dans le sens OPPOSÉ pour la face 'E' (roofPro11/scene3d.ts : `signedTilt =
    * face === 'E' ? -tilt : tilt`). Absente en famille sud (tilt simple).
    */
-  face?: RoofLayoutPanelFace;
+  face?: RoofLayoutPanelFace; /** P97-01 — montée (m) d'un module au-dessus du bas de sa table au sol. */ z?: number;
 }
 
 /** Pose d'un panneau dans le calepinage : grand côté dans la pente (portrait)
@@ -3276,7 +3275,7 @@ export interface ViewerZone {
   /** WJ130 — Famille de config posée : 'eastwest' = chevrons dos à dos. */
   family: 'south' | 'eastwest';
   /** WJ130 — Pose affleurante (panneaux coplanaires au pan) ? */
-  flush: boolean;
+  flush: boolean; /** P97-01 — champ posé au sol : ni bâtiment ni dalle de toit. */ auSol?: boolean;
 }
 
 /** Modèle complet consommé par roofPro11/viewerOnly.ts. JSON pur. */
@@ -3506,6 +3505,8 @@ export function realZonePanels(
  */
 export function buildViewerModel(layout: RoofLayout | null): ViewerModel | null {
   if (!layout || layout.zones.length === 0) return null;
+  const champSol = modeleChampSol(layout), horsToiture = modulesHorsToiture(layout); // P97-01 — modules posés au sol
+  if (champSol !== undefined) return champSol;
   // Centroïde global (tous sommets confondus) = origine de la scène.
   const c0 = meanVertex(layout.zones.map((z) => z.vertices));
   if (!c0) return null;
@@ -3518,7 +3519,6 @@ export function buildViewerModel(layout: RoofLayout | null): ViewerModel | null 
 
   const zones: ViewerZone[] = [];
   let radiusM = 0;
-  let totalPanels = 0;
   for (const z of layout.zones) {
     const ringENU = z.vertices.map(toENU);
     for (const [x, y] of ringENU) radiusM = Math.max(radiusM, Math.hypot(x, y));
@@ -3534,8 +3534,7 @@ export function buildViewerModel(layout: RoofLayout | null): ViewerModel | null 
     const tiltDeg = real && z.geometry ? z.geometry.tiltDeg : z.roofType === 'pitched' ? z.pitchDeg : VIEWER_FLAT_TILT_DEG;
     const azimuthDeg = real && z.geometry ? z.geometry.azimuthDeg : z.facingAzimuthDeg;
     const packed = real ?? packZonePanels(ringENU, azimuthDeg, tiltDeg, z.roofType, z.neededPanels, obstaclesENU);
-    const panels = !real && z.neededAuto ? [] : packed.panels; // pan automatique sans pose servie : aucun panneau inventé ; ACON93 — plafond PAR ZONE (fin du budget partagé de 600)
-    totalPanels += panels.length;
+    const panels = !real && (z.neededAuto || (horsToiture > 0 && z.neededPanels === 0)) ? [] : packed.panels; // pan automatique sans pose servie : aucun panneau inventé ; ACON93 — plafond PAR ZONE (fin du budget partagé de 600)
     zones.push({
       ringENU,
       obstaclesENU,
@@ -3554,9 +3553,10 @@ export function buildViewerModel(layout: RoofLayout | null): ViewerModel | null 
       flush: real && z.geometry ? z.geometry.flush : z.roofType === 'pitched',
     });
   }
-  if (zones.length === 0) return null;
-  const simplifie = layout.zones.some((z, i) => (z.geometry?.count ?? 0) > zones[i].panels.length);
-  return { zones, radiusM: Math.max(radiusM, 6), totalPanels, simplifie };
+  const auSol = zonesSolSituees(layout, toENU), dessinesSol = auSol.reduce((n, z) => n + z.panels.length, 0);
+  radiusM = Math.max(radiusM, ...auSol.flatMap((z) => z.ringENU.map(([x, y]) => Math.hypot(x, y))));
+  const simplifie = horsToiture > dessinesSol || layout.zones.some((z, i) => (z.geometry?.count ?? 0) > zones[i].panels.length);
+  return { zones: [...zones, ...auSol], radiusM: Math.max(radiusM, 6), totalPanels: zones.reduce((n, z) => n + z.panels.length, dessinesSol), simplifie };
 }
 
 /**

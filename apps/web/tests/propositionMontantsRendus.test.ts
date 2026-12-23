@@ -26,8 +26,8 @@ const ici = (chemin: string) => fileURLToPath(new URL(chemin, import.meta.url));
 const contrat = JSON.parse(readFileSync(ici('../src/contract_samples/proposal_data.json'), 'utf-8'));
 const JETON = 'Zx8kq2Lm9Pq4Rt6Vw1Yb3Nc5Df7Gh0Jk';
 
-async function rendre(cle: string): Promise<string> {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(contrat[cle]), {
+async function rendre(cle: string, change: Record<string, unknown> = {}): Promise<string> {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...contrat[cle], ...change }), {
     status: 200, headers: { 'content-type': 'application/json' },
   })));
   const container = await AstroContainer.create({ astroConfig: { site: 'https://taqinor.ma' } } as never);
@@ -164,5 +164,44 @@ describe('ATST5 — montants formatMAD de /proposition, page RENDUE', () => {
     expect([...sites].filter((s) => !COUVERTS.has(s) && !NON_RENDUS.has(s))).toEqual([]);
     expect([...NON_RENDUS].filter((s) => !sites.has(s))).toEqual([]); // liste qui ne fait que rétrécir
     expect([...COUVERTS].filter((s) => !sites.has(s) || NON_RENDUS.has(s))).toEqual([]);
+  });
+});
+
+describe('P97 — relecture d’écran de la page client', () => {
+  it('P97-03 : l’image d’étude d’un toit à zone réservée n’est pas montrée (son nom interne y est écrit)', async () => {
+    const image = { roof_image_url: '/api/django/ventes/proposal/x/roof-image/' };
+    const zone = { nature: 'INTERDITE', vertices: [[-7.6, 33.5], [-7.59, 33.5], [-7.59, 33.51]] };
+    const layout = contrat.exemple.roof_layout ?? {};
+    expect(await rendre('exemple', { ...image, roof_layout: { ...layout, exclusionZones: [] } })).toContain('data-hero-plan');
+    expect(await rendre('exemple', { ...image, roof_layout: { ...layout, exclusionZones: [zone] } })).not.toContain('data-hero-plan');
+  });
+
+  it('P97-05 : sans économie annuelle servie, ni titre « Vos économies » ni cumul année par année', async () => {
+    const serie = Array.from({ length: 25 }, (_, i) => -40000 + 6000 * i);
+    const quote = { ...contrat.exemple.quote, cashflow_sans: serie, cashflow_avec: serie };
+    const chiffre = await rendre('exemple', { quote });
+    expect(chiffre).toContain('data-cumul-annuel');
+    expect(chiffre).toContain('Vos économies</h2>');
+    const muet = await rendre('exemple', {
+      quote: {
+        ...quote, eco_s_ann: null, eco_a_ann: null, eco_a_cumul: null, roi_s: null, roi_a: null,
+        economies_annuelles: null, payback: null,
+      },
+      economies_cumul_25_ans: null, gain_net_25_ans: null, pct_cut: null, annual_before: null, annual_after: null,
+    });
+    expect(muet).not.toContain('data-cumul-annuel');
+    expect(muet).not.toContain('Vos économies</h2>');
+  });
+
+  it('P97-08 : la baisse du cumul est expliquée par le remplacement servi de l’onduleur, et seulement si elle existe', async () => {
+    const montante = Array.from({ length: 25 }, (_, i) => -40000 + 6000 * i);
+    const enBaisse = montante.map((v, i) => (i >= 11 ? v - 28000 : v));
+    const rendu = (serie: number[], hypotheses: unknown) => rendre('exemple', {
+      quote: { ...contrat.exemple.quote, cashflow_sans: serie, cashflow_avec: serie, cashflow_assumptions: hypotheses },
+    });
+    const servi = { inverter_replace_year: 12, inverter_replace_cost: 28000 };
+    expect(await rendu(enBaisse, servi)).toMatch(/En année 12, le cumul baisse parce que nous comptons le remplacement de l’onduleur : 28\s000 MAD\./);
+    expect(await rendu(montante, servi)).not.toContain('data-cumul-onduleur');
+    expect(await rendu(enBaisse, null)).not.toContain('data-cumul-onduleur');
   });
 });
