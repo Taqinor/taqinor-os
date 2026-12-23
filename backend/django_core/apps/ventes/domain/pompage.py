@@ -1040,6 +1040,12 @@ def etudier_pompage(company, entrees, *, devis=None, lead=None,
                                          'agricole_salissure_supp_pct'),
                   agricole_pump_hours=heures_repli, coordonnees=coordonnees,
                   plafond_m3h=plafond_m3h)
+    # P99-12 — le champ DESSINÉ dans l'atelier fait foi sur la règle de départ ;
+    # un système FACTURÉ (lignes du devis) décrit déjà le sien.
+    if facture is None:
+        pose = (entrees or {}).get('champ')
+        commun['nb_impose'] = _num(pose.get('nb_panneaux_pose')
+                                   if isinstance(pose, dict) else None)
     alertes_moteur, hypotheses_moteur = [], []
     if panneau is None:
         alertes_moteur.append(_alerte(

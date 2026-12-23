@@ -235,6 +235,8 @@ export function construireCorpsPompage(etat) {
     options_cochees: Array.isArray(e.options_cochees)
       ? [...e.options_cochees] : [],
     taille: TAILLES.includes(e.taille) ? e.taille : 'recommandee',
+    // P99-12 — les panneaux dessinés dans l'atelier : le champ du devis.
+    champ: { nb_panneaux_pose: nombreOuNull(e.champ?.nb_panneaux_pose) },
   }
   if (nombreOuNull(e.lead) !== null) corps.lead = nombreOuNull(e.lead)
   if (nombreOuNull(e.devis) !== null) corps.devis = nombreOuNull(e.devis)
@@ -327,6 +329,7 @@ export function etatPompageEcran(saisie, ecran = {}) {
     alim: e.pompeAlim || '',
     type_pompe: e.pompeType || '',
     // AGQ26 — ville ET GPS du lead quand l'écran les a (jamais inventés).
+    champ: { nb_panneaux_pose: e.panneauxPose ?? null },
     localisation: { ville: e.ville || '', lat: e.lat ?? '', lon: e.lon ?? '' },
     distance_champ_m: e.pompeDistance ?? '',
     options_cochees: [...(s.options_cochees || [])],
@@ -432,5 +435,5 @@ export function messagePompeSansPrix(donnees) {
 
 /** AGQ26 (C-AGQ-025) — le site du lead pour l'aperçu : ville de calcul + GPS, jamais inventés. */
 export function siteDuLead(villeCalcul, lead) {
-  return { ville: villeCalcul || '', lat: lead?.gps_lat ?? '', lon: lead?.gps_lng ?? '' }
+  return { ville: villeCalcul || '', lat: lead?.gps_lat ?? '', lon: lead?.gps_lng ?? '', panneauxPose: lead?.panneaux_atelier ?? null }
 }

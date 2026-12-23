@@ -161,7 +161,7 @@ def proposer_tailles(*, mode_pompe="neuve", choix_pompe=None, plaque=None,
                      e_d_kwh_kwc_mois=None, temperatures=None,
                      salissure_pct=None, agricole_pump_hours=None,
                      kit=None, coordonnees=None, reponse_pvgis=None,
-                     plafond_m3h=None):
+                     plafond_m3h=None, nb_impose=None):
     """AGR120 — ``{tailles, tailles_omises, defaut, alertes}``.
 
     * mode ``neuve`` : ``choix_pompe`` = sortie de
@@ -170,6 +170,10 @@ def proposer_tailles(*, mode_pompe="neuve", choix_pompe=None, plaque=None,
     * mode ``existante`` : ``plaque`` (+ ``debit_declare_m3h``) — une taille ;
     * ``kit`` : paramètres de :func:`core.pompage.kit.composer_kit` autres que
       ``mode_pompe``/``pompe``/``variateur``/``panneau``/``nb_panneaux``.
+
+    * ``nb_impose`` (P99-12) : panneaux DESSINÉS dans l'atelier. Le choix de
+      la pompe reste celui de la règle de départ ; seuls le champ et son kit
+      suivent la pose.
 
     ``tailles`` est ordonnée du plus petit au plus gros palier.
     """
@@ -187,7 +191,7 @@ def proposer_tailles(*, mode_pompe="neuve", choix_pompe=None, plaque=None,
             plaque=plaque, variateurs=variateurs, panneau=panneau,
             besoin_m3_jour_mois=besoin_m3_jour_mois, hmt_m=hmt_m,
             debit_declare_m3h=debit_declare_m3h, type_pompe=type_pompe,
-            **commun)
+            nb_impose=nb_impose, **commun)
         champ = res["champ"] or {}
         # D-ACAL-118 — protections choisies sur la plaque relevée (phases,
         # courant) ; sans phases, l'alimentation demandée.
@@ -231,9 +235,9 @@ def proposer_tailles(*, mode_pompe="neuve", choix_pompe=None, plaque=None,
         (choix_pompe.get("couverture") or {}).get("debit_demande_m3h"))
     cache = {}
 
-    def evaluer(i):
-        if i in cache:
-            return cache[i]
+    def evaluer(i, impose=None):
+        if (i, impose) in cache:
+            return cache[(i, impose)]
         produit = paliers[i]
         kw, source_kw = kw_pompe(produit)
         fiche = produit.get("fiche") if isinstance(produit.get("fiche"),
@@ -253,7 +257,7 @@ def proposer_tailles(*, mode_pompe="neuve", choix_pompe=None, plaque=None,
             besoin_m3_jour_mois=besoin_m3_jour_mois, hmt_m=hmt_m,
             panneau=panneau, variateurs_candidats=choix_var["candidats"],
             pompe=produit if etape == "courbe" else None, p_plaque_kw=kw,
-            recherche_bornee=insuffisante, **commun)
+            recherche_bornee=insuffisante, nb_impose=impose, **commun)
         if etape != "courbe":
             champ = dict(champ, production=None)
         sortie = _sortie_pompe(produit, kw=kw, debit_hmt=debit, hmt=hmt_m)
@@ -272,8 +276,8 @@ def proposer_tailles(*, mode_pompe="neuve", choix_pompe=None, plaque=None,
                                           if source_kw == "cv" else None),
             tension_pompe_v=produit.get("tension_v"), **kit)
         mois = mois_critique or champ.get("mois_critique")
-        cache[i] = (sortie, champ, composition, mois, choix_var)
-        return cache[i]
+        cache[(i, impose)] = (sortie, champ, composition, mois, choix_var)
+        return cache[(i, impose)]
 
     recommande = index
     if etape == "courbe":
@@ -303,7 +307,8 @@ def proposer_tailles(*, mode_pompe="neuve", choix_pompe=None, plaque=None,
                                                  if cle == "inferieure"
                                                  else MOTIF_SUPERIEURE)})
             continue
-        sortie, champ, composition, mois, _var = evaluer(j)
+        sortie, champ, composition, mois, _var = evaluer(
+            j, nb_impose)
         motif = None
         if etape != "courbe":
             motif = _motif_sans_courbe(paliers[j],
