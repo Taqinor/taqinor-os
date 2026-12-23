@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BuilderStatut } from '../BuilderPose'
 import './tablette.css'
 import {
-  ECART_PX, HAUTEUR_STATUT_PX, PIECES_BAS, PIECES_HAUT, hauteurSceneUtile, hauteurSuffisante, placementPile, placementTelephone, sceneEstCourte,
+  ECART_PX, HAUTEUR_STATUT_DOUBLE_PX, HAUTEUR_STATUT_PX, PIECES_BAS, PIECES_HAUT, hauteurSceneUtile, hauteurSuffisante, placementPile, placementTelephone, sceneEstCourte,
 } from './cadrageZoneLibre'
 
 /* ============================================================================
@@ -89,7 +89,9 @@ function lirePieces(coque, cache) {
     if (nom === 'statut') {
       const texte = el.querySelector('#rp9-status')
       const present = el.getAttribute('data-masque') === '0' && Boolean(texte?.textContent?.trim()) && texte.getAttribute('data-contredit') !== '1'
-      if (present) pieces.statut = { present, hauteur: HAUTEUR_STATUT_PX }
+      // TEL-ENTETE — avec l'avertissement de pans superposés, la pastille porte deux textes empilés : bande haute (CSS 56).
+      const deux = el.querySelector('#rp9-superposition:not([hidden]):not(:empty)')
+      if (present) pieces.statut = { present, hauteur: deux ? HAUTEUR_STATUT_DOUBLE_PX : HAUTEUR_STATUT_PX }
       continue
     }
     const r = el.getBoundingClientRect()

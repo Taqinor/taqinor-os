@@ -184,6 +184,7 @@ export const ZONE_TOIT_MIN_PX = Math.ceil(TOIT_MIN_PX / PART_CADRAGE_TELEPHONE)
 export const ECART_PX = 8
 export const HAUTEUR_PUCE_PX = 44
 export const HAUTEUR_STATUT_PX = 44
+export const HAUTEUR_STATUT_DOUBLE_PX = 112 // TEL-ENTETE : statut + avertissement de superposition, empilés
 export const HAUTEUR_STATUT_COMPACTE_PX = 28
 // `consigne` : la consigne du tracé du constructeur (#rp9-etat-vide, « 1 · Localisez le toit… ») — ACAL1824, CI 50498196658 :
 // hors du placement, elle passait sous la barre d'outils.

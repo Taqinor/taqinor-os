@@ -1670,6 +1670,36 @@
   .cal-nouveau-actions button[type='submit'], .cal-nouveau-actions [data-testid='cal-nouveau-ouvrir-existant'] { flex: 1 1 auto; }
 }
 
+/* TEL-ENTETE (390 × 844) — bandeau du projet sur deux rangées de 44 px sans marge perdue ; la bande des alertes en
+   petit texte, ENTIÈRE (jamais bornée à deux lignes), son lien reste dans la phrase avec une zone tactile de 44 px.
+   La scène courte (ACAL1807) garde sa ligne unique et « En savoir plus ». */
+@media (max-width: 639px) {
+  .cal-coque .cal-barre-projet { gap: 2px 8px; padding: 2px 8px; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes { padding: 2px 12px; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only) {
+    display: block; min-height: 0; margin: 0; padding: 6px 0; font-size: 0.75rem; line-height: 16px;
+  }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p:first-child {
+    display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; font-size: 0.75rem; line-height: 16px;
+  }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes-contenu > p a { display: inline; min-height: 0; position: relative; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes-contenu > p a::after { content: ''; position: absolute; inset: -28px 0 0; }
+}
+
+/* TEL-ENTETE (suite) — calepinage modifié : « Enregistrer » reste sur la rangée du titre, son état au-dessus en petit ;
+   et l'avertissement de pans superposés prend une bande haute, en colonne, au lieu de deux textes coupés côte à côte. */
+@media (max-width: 639px) {
+  .cal-coque .cal-barre-enregistrement { flex-direction: column; align-items: flex-end; gap: 0; max-width: 11.5rem; }
+  .cal-coque .cal-etat-modifie { margin: 0; font-size: 0.6875rem; line-height: 14px; }
+  .cal-coque .cal-barre-enregistrement .cal-bouton-enregistrer { padding: 0 8px; font-size: 0.75rem; }
+  .cal-coque:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut:has(> #rp9-superposition:not([hidden]):not(:empty)) {
+    flex-direction: column; align-items: stretch; justify-content: center;
+  }
+  .cal-coque:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut:has(> #rp9-superposition:not([hidden]):not(:empty)) > p {
+    flex: none; margin: 0; padding: 2px 12px; border: 0; font-size: 0.75rem; line-height: 16px;
+  }
+}
+
 /* Réglages › Systèmes de fixation (retour d'écran à 390 px) — « Composants et règle de quantité » : les champs Rôle, Libellé, Unité,
    Grandeur de base mesuraient 538 px dans un écran de 390 (le fieldset ne cède pas sous sa largeur minimale) : coupés à droite. Sous 640 px
    chaque composant devient une carte empilée : un champ par ligne, pleine largeur, zone tactile de 44 px. Au-dessus de 640 px rien ne change. */
@@ -1826,20 +1856,4 @@
   .cal-coque .cal-tiroir-resume { max-width: 100%; min-width: 0; text-align: center; }
   .cal-coque .cal-tiroir-phrase { display: block; white-space: normal; }
   .rp9-host.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-phrase) { height: auto; min-height: 44px; margin-bottom: 0; }
-}
-
-/* TEL-ENTETE (390 × 844) — bandeau du projet sur deux rangées de 44 px sans marge perdue ; la bande des alertes en
-   petit texte, ENTIÈRE (jamais bornée à deux lignes), son lien reste dans la phrase avec une zone tactile de 44 px.
-   La scène courte (ACAL1807) garde sa ligne unique et « En savoir plus ». */
-@media (max-width: 639px) {
-  .cal-coque .cal-barre-projet { gap: 2px 8px; padding: 2px 8px; }
-  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes { padding: 2px 12px; }
-  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only) {
-    display: block; min-height: 0; margin: 0; padding: 6px 0; font-size: 0.75rem; line-height: 16px;
-  }
-  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p:first-child {
-    display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; font-size: 0.75rem; line-height: 16px;
-  }
-  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes-contenu > p a { display: inline; min-height: 0; position: relative; }
-  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes-contenu > p a::after { content: ''; position: absolute; inset: -28px 0 0; }
 }

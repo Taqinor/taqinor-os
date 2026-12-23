@@ -1187,6 +1187,13 @@ describe('TEL-ENTETE — l’en-tête compact au téléphone', () => {
     expect(bloc).toContain('-webkit-line-clamp: unset')
     expect(bloc).toContain('inset: -28px 0 0')
   })
+
+  it('calepinage modifié : « Enregistrer » reste sur la rangée du titre, l’avertissement de superposition a sa bande', () => {
+    const css = FEUILLE_COQUE()
+    const bloc = css.slice(css.indexOf('TEL-ENTETE (suite)'))
+    expect(bloc).toContain('max-width: 11.5rem')
+    expect(bloc).toContain('flex-direction: column; align-items: stretch; justify-content: center;')
+  })
 })
 
 describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en hauteur (lot 69, constat 6a)', () => {
