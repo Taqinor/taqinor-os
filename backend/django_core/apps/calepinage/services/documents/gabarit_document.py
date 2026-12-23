@@ -344,6 +344,22 @@ def reference_du_dossier(calepinage, *, produit_le=None):
     return _reference_du_pied(calepinage, {'produit_le': produit_le})
 
 
+def titre_du_dossier(calepinage):
+    """LE nom du dossier dans le titre d'une pièce remise, jamais un numéro.
+
+    Le titre saisi ; sans lui, la même règle que la ligne « Projet » de la
+    garde du rapport : devis lié, sinon client, sinon libellé neutre.
+    """
+    from ..rapport import _projet_de_garde
+
+    titre = _texte(getattr(calepinage, 'titre', ''))
+    if titre:
+        return titre
+    client = (client_du_calepinage(calepinage)
+              if getattr(calepinage, 'company', None) is not None else '')
+    return _projet_de_garde(calepinage, {'client': client}, 'fr')
+
+
 def _css_du_gabarit(styles, *, format_page='A4'):
     """La feuille du gabarit : boîtes de marge, pagination, typographie.
 

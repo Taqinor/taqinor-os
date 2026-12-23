@@ -63,7 +63,7 @@ COEFFICIENTS = (
     ('coeff_isc_dimensionnement', 'COEFF_ISC_DIMENSIONNEMENT',
      'IEC 62548 §7.3 — courant de dimensionnement des câbles DC'),
     ('section_min_dc_mm2', 'SECTION_MIN_DC_MM2',
-     'décision fondateur 19/08/2026 — plancher commercial, jamais normatif'),
+     'Règle de pose de l’installateur : jamais en dessous de cette section'),
 )
 
 

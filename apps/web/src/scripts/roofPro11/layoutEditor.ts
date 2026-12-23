@@ -1203,7 +1203,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     workshopHistory.clear();
     syncUndoRedoButtons();
   }
-  ctx.pushWorkshopHistory = pushWorkshopHistory; // auto-enregistrement — cf. commentaire ci-dessus
+  ctx.pushWorkshopHistory = pushWorkshopHistory; ctx.jeterPhotoAtelier = () => { workshopHistory.drop(); syncUndoRedoButtons(); }; // auto-enregistrement ; P101-00
 
   function layoutCap(): number {
     const fit = ctx.layoutPlan ? ctx.layoutPlan.grid.panels.length : 0;
@@ -2978,7 +2978,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     }
   }
   map.on('touchstart', (e) => {
-    if (e.points && e.points.length > 1) return; // multi-touch (pinch) → pas un glissé panneau
+    if (e.points && e.points.length > 1) { cancelLongPress(); return; } // multi-touch (pinch) → pas un glissé panneau, ni un appui long (P101-00)
     if (atelierEnLectureSeule()) return;
     if (beginLayoutDrag(e.point)) {
       e.preventDefault();
@@ -3005,7 +3005,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     }
   });
   map.on('touchmove', (e) => {
-    if (!layoutDrag && !marquee && !lasso) return;
+    if ((!layoutDrag && !marquee && !lasso) || (e.points?.length ?? 1) > 1) return; // P101-00
     e.preventDefault();
     moveLayoutDrag(e.point);
     if (layoutDrag?.moved) cancelLongPress(); // un glissé annule l'appui long (c'est un déplacement)

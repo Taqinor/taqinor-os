@@ -627,6 +627,14 @@ _POUR_L_EQUIPE = re.compile(
 _FIN_DE_PHRASE = re.compile(r'(?<=[.!?])\s+(?=[A-ZÀ-Ý])')
 
 _JARGON_IMPRIME = (
+    # P99-07 — un résultat rangé AVANT porte encore ces tournures : la règle, sans son histoire.
+    (re.compile(r'plancher DC ([\d,.]+) mm² \(décision fondateur [0-9/]+\)'),
+     r'section minimale DC de \1 mm² retenue'),
+    (re.compile(r'(?:décision fondateur [0-9/]+ — )?plancher commercial, jamais normatif'),
+     'Règle de pose de l’installateur : jamais en dessous de cette section'),
+    (re.compile(r'plancher ([\d,.]+) mm² \(décision fondateur [0-9/]+ — TAQINOR '
+                r'n(?:&#x27;|.)installe pas moins\)'),
+     r'jamais moins de \1 mm² en courant continu'),
     (re.compile(r'\s*\(décision fondateur [0-9/]+\)'), ''),
     (re.compile(r'décision fondateur [0-9/]+ — '), ''),
     (re.compile(r'(cible|maximum|minimum) jeu du moteur'), r'\1 de calcul'),

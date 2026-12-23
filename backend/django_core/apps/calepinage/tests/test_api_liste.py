@@ -1721,7 +1721,8 @@ class ProductionPerimeeParUneSaisieTest(BaseApiCalepinage):
         calepinage = Calepinage.objects.create(
             company=self.company, client=self.client_a, titre='Simulé',
             resultat={'production': {'total': {'p50_kwh': 10106.4}},
-                      'simulation': {'hash_entree': 'e' * 64, 'parties': {'pertes': 'e' * 64}}})
+                      'simulation': {'hash_entree': 'e' * 64, 'parties': {'pertes': 'e' * 64},
+                                     'calcule_le': '2026-10-02T14:20:00Z'}})
         with mock.patch('apps.calepinage.services.lecture_liste._parties_du_jour',
                         return_value={'pertes': pertes_du_jour}):
             reponse = self.api.get(URL, {'page_size': 50})
@@ -1733,12 +1734,14 @@ class ProductionPerimeeParUneSaisieTest(BaseApiCalepinage):
 
         self.assertIsNone(ligne['production_kwh_an'])
         self.assertEqual(ligne['production_nature'], 'simulation_perimee')
+        self.assertIsNone(ligne['production_calculee_le'])
 
-    def test_simulation_a_jour_le_p50_est_inchange(self):
+    def test_rien_ne_contredit_le_calcul_le_p50_est_servi_non_verifie_avec_sa_date(self):
         ligne = self._ligne(pertes_du_jour='e' * 64)
 
         self.assertEqual(ligne['production_kwh_an'], 10106)
-        self.assertEqual(ligne['production_nature'], 'simulation')
+        self.assertEqual(ligne['production_nature'], 'simulation_non_verifiee')
+        self.assertEqual(ligne['production_calculee_le'], '2026-10-02T14:20:00Z')
 
     def test_sans_simulation_ni_p50_la_nature_est_nulle(self):
         calepinage = Calepinage.objects.create(company=self.company, client=self.client_a, titre='Nu')

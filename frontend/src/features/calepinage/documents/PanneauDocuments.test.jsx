@@ -1424,6 +1424,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(2))
     expect(telecharger).toBeDisabled()
     expect(telecharger).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByText('Préparation de l’aperçu, patientez…')).toBeInTheDocument() // P101-15
     await act(async () => { finApercu({ data: new Blob(['%PDF']), headers: {} }) })
     await waitFor(() => expect(telecharger).not.toBeDisabled())
     await utilisateur.click(telecharger)

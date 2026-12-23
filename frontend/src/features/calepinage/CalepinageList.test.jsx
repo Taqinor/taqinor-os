@@ -23,7 +23,7 @@ import { mocks } from '../../test/calepinageListMocks'
 
 import CalepinageList from './CalepinageList'
 import {
-  STATUTS_CALEPINAGE, apercuVide, identiteCarte, initiales, modifieDe,
+  STATUTS_CALEPINAGE, apercuVide, identiteCarte, initiales, modifieDe, morceauxMesures,
 } from './CalepinageList.helpers'
 import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
@@ -650,7 +650,7 @@ describe('CalepinageList — maquette Liste', () => {
   })
 
   it('la ligne « kWc · panneaux · kWh/an » n’affiche que les morceaux servis', async () => {
-    const complete = { ...AVEC_IMAGE, id: 301, kwc: 6.96, layout_nb_panneaux: 12, production_kwh_an: 11480 }
+    const complete = { ...AVEC_IMAGE, id: 301, kwc: 6.96, layout_nb_panneaux: 12, production_kwh_an: 11480, production_calculee_le: null }
     const partielle = { ...SANS_IMAGE, id: 302, kwc: null, layout_nb_panneaux: 8, production_kwh_an: null }
     const nulle = { ...SANS_IMAGE, id: 303, kwc: null, layout_nb_panneaux: null, production_kwh_an: null }
     mocks.list.mockResolvedValue({
@@ -660,11 +660,25 @@ describe('CalepinageList — maquette Liste', () => {
     const c1 = await screen.findByTestId('cal-vignette-301')
     // Le séparateur de milliers français est une espace fine insécable : on compare à l'espace simple.
     // ACAL1310 (langage v2) — le kWc en grand chiffre, panneaux et production à côté.
-    expect(c1.textContent.replace(/\s/g, ' ')).toContain('6,96 kWc12 panneaux · 11 480 kWh/an')
+    expect(c1.textContent.replace(/\s/g, ' ')).toContain('6,96 kWc12 panneaux · 11 480 kWh/an, simulation non vérifiée')
     expect(within(c1).getByText('kWc').className).toContain('cliste-unite')
     expect(screen.getByTestId('cal-vignette-302')).toHaveTextContent('8 panneaux')
     expect(screen.getByTestId('cal-vignette-302')).not.toHaveTextContent('kWc')
     expect(screen.getByTestId('cal-vignette-303').textContent).not.toMatch(/panneau|kWc|kWh/)
+  })
+
+  it('un kWh/an n’est jamais écrit nu : la date de la simulation le suit, au jour du Maroc', () => {
+    const ligne = AVEC_IMAGE
+    expect(ligne.production_nature).toBe('simulation_non_verifiee')
+    const lire = (sur, maintenant = new Date('2026-12-23T10:00:00Z')) =>
+      morceauxMesures({ ...ligne, ...sur }, maintenant).at(-1).texte.replace(/\s/g, ' ')
+    expect(lire({})).toBe('11 480 kWh/an, simulation du 02/10')
+    // 23:30 UTC : déjà le lendemain à Casablanca (UTC+1 à cette date).
+    expect(lire({ production_calculee_le: '2026-03-31T23:30:00Z' })).toBe('11 480 kWh/an, simulation du 01/04')
+    expect(lire({}, new Date('2027-01-05T10:00:00Z'))).toBe('11 480 kWh/an, simulation du 02/10/2026')
+    for (const illisible of [null, undefined, '', 'hier']) {
+      expect(lire({ production_calculee_le: illisible })).toBe('11 480 kWh/an, simulation non vérifiée')
+    }
   })
 
   it('simulation périmée (`production_nature`) : aucun kWh/an, la carte dit « simulation à refaire »', async () => {
@@ -675,7 +689,7 @@ describe('CalepinageList — maquette Liste', () => {
     }
     const fraiche = {
       ...AVEC_IMAGE, id: 322, kwc: 6.96, layout_nb_panneaux: 12,
-      production_kwh_an: 11480, production_nature: 'simulation',
+      production_kwh_an: 11480, production_nature: 'simulation_non_verifiee', production_calculee_le: '2026-10-02T14:20:00Z',
     }
     mocks.list.mockResolvedValue({ data: { count: 2, next: null, previous: null, results: [perimee, fraiche] } })
     rendre()
@@ -683,7 +697,7 @@ describe('CalepinageList — maquette Liste', () => {
     expect(c1).toHaveTextContent('simulation à refaire')
     expect(c1.textContent).not.toMatch(/kWh\/an/)
     const c2 = screen.getByTestId('cal-vignette-322')
-    expect(c2.textContent.replace(/\s/g, ' ')).toContain('11 480 kWh/an')
+    expect(c2.textContent.replace(/\s/g, ' ')).toContain('11 480 kWh/an, simulation du 02/10')
     expect(c2).not.toHaveTextContent('simulation à refaire')
   })
 

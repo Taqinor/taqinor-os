@@ -27,7 +27,7 @@ import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
-import { documentServiVide, estObjet, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
+import { documentServiVide, estObjet, useCalepinageAuSol, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { sousTitrePose } from './projet'
 import { ContexteCoque, ContextePresentation } from './contexteCoque'
 import PanneauEtape from './PanneauEtape'
@@ -401,6 +401,7 @@ export default function CoqueAtelier({
   const toitEnAttente = contourServi(geometrieServie) || ecranProps.brouillonRepris === true
   const refusImmediat = enregistrement?.hydratee === false && !toitEnAttente && ecranProps.chargementEchoue !== true
   const outilADeQuoiPoser = useDocumentADeQuoiPoser(gardeArmable && outilHydrate ? (ecranProps.builderApi ?? null) : null)
+  const champAuSol = useCalepinageAuSol(ecranProps.builderApi ?? null) // P99-02 — le titre du panneau suit la surface
   const sansToit = gardeArmable && (refusImmediat || (outilHydrate && outilADeQuoiPoser === false))
   const [refusSansToit, setRefusSansToit] = useState(false)
   if (refusSansToit && !sansToit) setRefusSansToit(false) // de quoi poser (ou garde inerte) : le refus tombe
@@ -647,7 +648,7 @@ export default function CoqueAtelier({
               <div ref={setNoeudPiedPlein} className="cal-coque-plein-pied" />
             </>)}
           </main>
-          <PanneauEtape numero={rang >= 0 ? rang + 1 : null} total={TOTAL} titre={ecran?.titre ?? null}
+          <PanneauEtape numero={rang >= 0 ? rang + 1 : null} total={TOTAL} titre={champAuSol && cleEtape === 'toit' ? 'Le champ au sol' : (ecran?.titre ?? null)}
             cache={(pleine && !avance) || !!presentation} refCorps={setNoeudPanneau} refPied={setNoeudPiedPanneau}
             pied={piedParDefaut} tiroir={tiroir} deplie={deplie} onDeplier={setDeplie} refControle={setNoeudControle} aRegler={aReglerTiroir}
             resume={resumeTiroir}

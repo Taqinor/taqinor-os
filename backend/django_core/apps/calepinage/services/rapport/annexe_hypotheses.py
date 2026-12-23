@@ -202,6 +202,17 @@ def _non_calcule(resultat, pompage=False, sans_simulation=False):
     return lignes + _etapes_omises(resultat)
 
 
+def _pompage_non_calcule(contexte):
+    """P99-07 — les grandeurs que la synthèse d'une pompe imprime « non calculé »
+    faute de dimensionnement enregistré : listées ici aussi, jamais « aucune »."""
+    if (contexte.get('resultat_stocke') or {}).get('pompage_dernier'):
+        return []
+    langue = contexte.get('langue') or 'fr'
+    motif = libelle('syn_sans_pompage', langue)
+    return [(libelle(code, langue), motif)
+            for code in ('syn_debit', 'syn_hmt', 'syn_volume_jour')]
+
+
 def _etapes_omises(resultat):
     """ACAL1626 — chaque étape de ``cascade.etapes`` omise, UNE fois, avec son
     libellé et ``motif_lisible`` de son motif (jamais de code interne)."""
@@ -246,7 +257,7 @@ def _table_non_calcule(lignes, langue='fr'):
 #: ACAL313 — la provenance d'un coefficient de norme, en clair.
 SOURCES_COEFFICIENT = {
     'societe': 'saisi par la société',
-    'noyau': 'jeu du moteur (calcul électrique)',
+    'noyau': 'valeur du calcul électrique',
 }
 
 #: ACAL313 — la phrase imprimée quand aucune norme n'est applicable.
@@ -287,7 +298,7 @@ def _source_du_coefficient(source, langue):
     return source
 
 
-def _coefficients_appliques(resultat):
+def _coefficients_appliques(resultat, pompage=False):
     """``[(clé, valeur, référence, source)]`` des coefficients APPLIQUÉS.
 
     ACAL313 — lus sur ``resultat['norme']['coefficients']``, c'est-à-dire la
@@ -301,8 +312,8 @@ def _coefficients_appliques(resultat):
         return [], str(norme.get('motif') or MOTIF_SANS_NORME)
     lignes = []
     for cle, entree in sorted((norme.get('coefficients') or {}).items()):
-        if not isinstance(entree, dict):
-            continue
+        if not isinstance(entree, dict) or (pompage and '_ac_' in cle):
+            continue  # P99-07 — une pompe n'a pas de liaison AC d'onduleur
         lignes.append((cle, entree.get('valeur'),
                        motif_lisible(str(entree.get('reference') or '')),
                        SOURCES_COEFFICIENT.get(entree.get('source'),
@@ -368,7 +379,10 @@ def html_de_section(contexte):
     postes = _postes_employes(resultat)
     non_calcule = _non_calcule(resultat, bool(contexte.get('pompage')),
                                bool(contexte.get('sans_simulation')))
-    coefficients, motif_norme = _coefficients_appliques(resultat)
+    coefficients, motif_norme = _coefficients_appliques(
+        resultat, bool(contexte.get('pompage')))
+    if contexte.get('pompage'):
+        non_calcule += _pompage_non_calcule(contexte)
 
     return (
         '<p class="grandeur">%s</p>%s'

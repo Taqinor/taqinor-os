@@ -228,7 +228,7 @@ def creer_variante_de_taille(source, echelle, *, user, version,
 
     ``quantite_manuelle`` ne se recopie pas (QJR84) : la quantité n'est plus
     celle que le vendeur avait tapée."""
-    from apps.calepinage.selectors import calepinage_du_devis
+    from apps.ventes.conception.porte_calepinage import calepinage_lie_au_devis
 
     from .creation_clone import cloner_devis, echeancier_pour_copie
     from .etudes import rafraichir_etudes_du_devis
@@ -251,6 +251,6 @@ def creer_variante_de_taille(source, echelle, *, user, version,
             echeancier_pour_copie(copie)
     copie.refresh_from_db()
     rafraichir_etudes_du_devis(copie, force=True)
-    if source.roof_layout or calepinage_du_devis(source.pk, source.company):
+    if source.roof_layout or calepinage_lie_au_devis(source.pk, source.company):
         phrases.append(PHRASE_NON_LIEE)
     return copie, phrases

@@ -216,7 +216,7 @@ import { type FacteurVueCiel } from './roofPro11/vueCiel'; // ACAL460
 import { consigneTrace, creerEtatVide, pointeurTactile, statutCalculPret } from './roofPro11/etatVide'; // ACAL420
 import { creerBandeauAnnuler, demanderEffacer, fermerAuProchainGeste } from './roofPro11/bandeauAnnuler'; // ACAL413
 import { CLE_COTES_TOIT, avecCotesToit, monterToitParCotes } from './roofPro11/toitParCotes'; // ACAL422 · ACAL1706
-import { optionsGestesCarte, geleDefilementPendantGeste } from './roofPro11/gestesCarte'; // ACAL952
+import { optionsGestesCarte, geleDefilementPendantGeste, poserGardeDeuxDoigts } from './roofPro11/gestesCarte'; // ACAL952, P101-00
 import { coinsDuPlanCale, type RessourceFond } from './roofPro11/underlay'; // CALX108 câblage
 import {
   createCalageFondUi,
@@ -2838,6 +2838,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
 
   // — Interactions carte —
+  poserGardeDeuxDoigts(map, ctx, { sommet: doVertexMove, obstacle: doMove, apercu: clearPreview }); // P101-00 — avant les écouteurs tactiles
   map.on('mousedown', (e) => {
     suppressClick = false;
     const lngLatAppui: LngLat = [e.lngLat.lng, e.lngLat.lat];
@@ -2896,8 +2897,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   map.on('touchstart', (e) => {
     suppressClick = false;
     if (atelierEnLectureSeule()) return;
-    if (obstacleMode) { beginDraw([e.lngLat.lng, e.lngLat.lat], e.point); return; }
-    if (!e.points || e.points.length === 1) {
+    if (!e.points || e.points.length === 1) { // P101-00 — deux doigts ne commencent aucun geste
+      if (obstacleMode) { beginDraw([e.lngLat.lng, e.lngLat.lat], e.point); return; }
       // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
       if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
       tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point);
@@ -2961,10 +2962,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       endDraw([e.lngLat.lng, e.lngLat.lat], e.point);
       return;
     }
-    if (moveObs) {
-      endMove();
-      return;
-    }
+    if (moveVertex || moveObs) { if (moveVertex) endVertexMove(); else endMove(); return; } // P101-00 — sans ce relâché, le coin restait saisi et suivait le pincement suivant
     // W77 — double-tap tactile = « terminer » (le dblclick desktop ne se déclenche pas au
     // doigt de façon fiable). On ne finit QUE si le tap précédent est proche dans le temps
     // ET l'espace ; sinon ce sont deux coins distincts (le synthétique `click` les posera).

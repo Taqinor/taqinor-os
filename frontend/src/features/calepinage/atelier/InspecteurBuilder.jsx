@@ -119,7 +119,8 @@ export default function InspecteurBuilder({ estCalepinage = false, sansReseau = 
 
         {/* ACAL780 — charges à venir (voiture électrique, pompe à chaleur) : niveau expert, monté par
             `consumption.ts` ; `hidden` tant que le Mode expert n'est pas actif. */}
-        <div data-cons-charges inert={inerte} hidden className="mt-2" />
+        {/* P99-14 — pompage : aucun hôte, donc aucune charge de consommation montée en Expert. */}
+        {!sansReseau && <div data-cons-charges inert={inerte} hidden className="mt-2" />}
     </>
   )
 }

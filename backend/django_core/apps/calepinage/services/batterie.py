@@ -173,7 +173,7 @@ def specs_batterie(produit_batterie, *, produit_onduleur=None, nb_packs=1):
         Une grandeur inconnue vaut ``None`` avec sa raison — jamais un
         forfait muet.
     """
-    from apps.stock.selectors import specs_for_produit
+    from .produits_de_page import specs_for_produit
 
     fiche = specs_for_produit(produit_batterie) if produit_batterie else {}
     fiche = fiche if isinstance(fiche, dict) else {}

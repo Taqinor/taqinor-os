@@ -57,12 +57,18 @@ def ecart_de_chiffres(devis, calepinage):
     """P94-01 — la phrase de ce que « Resynchroniser » corrigerait entre un BROUILLON et son calepinage à pose
     égale, ``None`` quand tout concorde ou que rien n'est mesurable (une partie seulement des panneaux : la
     production de la pose entière n'est pas la sienne, :func:`ecart_de_selection` le dit). Un devis sorti du
-    brouillon garde le verdict d'avant : son client a reçu ses chiffres. Lecture seule, aucune requête."""
+    brouillon garde le verdict d'avant : son client a reçu ses chiffres. Lecture seule ; les lignes ne sont lues
+    que si le calepinage désigne un article, ou pour un pompage (ni onduleur ni batterie : ses panneaux seuls)."""
+    if getattr(devis, 'statut', None) != 'brouillon':
+        return None
     if getattr(devis, 'mode_installation', None) == 'agricole':
         return ecart_agricole(devis, calepinage)
-    if getattr(devis, 'statut', None) != 'brouillon' or ecart_de_selection(devis, calepinage):
-        return None
-    return None if _production_concorde(devis, calepinage) is not False else ECART_PRODUCTION_DEVIS
+    if not ecart_de_selection(devis, calepinage) and _production_concorde(devis, calepinage) is False:
+        return ECART_PRODUCTION_DEVIS
+    # P98-03 — en dernier, pour toute sélection : pas le même onduleur ou la même batterie.
+    from .choix_article import articles_en_ecart, phrase_des_articles
+
+    return phrase_des_articles(articles_en_ecart(devis, calepinage))
 
 
 def _production_concorde(devis, calepinage):

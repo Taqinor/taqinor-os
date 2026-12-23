@@ -2107,6 +2107,9 @@ class PompageSansOnduleurNiSimulationTest(SimpleTestCase):
             self.assertEqual(m.controles_electriques(_Calepinage()), [])
             self.assertEqual(m.controle_compatibilite(_Calepinage()), [])
             self.assertEqual(m.controle_un_seul_chiffre(_Calepinage()), [])
+            # P99-10 — ni facture ni pente de toit à vide sur un champ au sol de pompage.
+            self.assertEqual(m.controle_taille_sans_facture(_Calepinage()), [])
+            self.assertEqual(m.controle_pentes_confirmees(_Document([])), [])
             with mock.patch(DOSSIERS, return_value={'dossiers': []}):
                 codes = [c['code'] for c in m.controles_du_resultat(_Calepinage())]
         self.assertEqual(codes, ['dossier_pieces'])
