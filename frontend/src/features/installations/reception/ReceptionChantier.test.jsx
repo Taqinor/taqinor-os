@@ -328,4 +328,20 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(page).toMatch(/overflow: hidden/)
     expect(page).not.toMatch(/100vh/)
   })
+
+  // ACHT1405 écart 1 — la colonne de gauche ne défile plus : seule la LISTE des réserves défile,
+  // « Ajouter une réserve » et « Aucune autre réserve » sont hors de la zone qui défile.
+  it('ACHT1405 écart 1 · colonne de gauche sans défilement : le champ et « Aucune autre réserve » restent hors de la liste', async () => {
+    preparer()
+    monter()
+    const carte = (await screen.findByRole('heading', { name: 'Réserves' })).closest('section')
+    expect(carte.parentElement).toHaveClass('ch-reception__gauche')
+    const enfants = [...carte.children].map((e) => e.className)
+    expect(enfants).toEqual(expect.arrayContaining(['ch-reception__liste', 'ch-reception__ajout', 'ch-reception__pied']))
+    expect(screen.getByLabelText('Ajouter une réserve').closest('.ch-reception__liste')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Aucune autre réserve' }).closest('.ch-reception__liste')).toBeNull()
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__gauche')).not.toMatch(/overflow/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__reserves > .ch-reception__liste')).toMatch(/overflow-y: auto/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__reserves')).toMatch(/flex: 1 1 0/)
+  })
 })

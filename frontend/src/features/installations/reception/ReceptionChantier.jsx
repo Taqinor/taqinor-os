@@ -6,7 +6,6 @@ import { formatDate, formatNumber, toNumber } from '../../../lib/format'
 import { downloadBlob } from '../../../utils/downloadBlob'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import BandeauChantier from '../coque/BandeauChantier'
-import Carte from '../coque/Carte'
 import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
@@ -31,6 +30,12 @@ const dateFr = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('f
 const lire = (r) => (r.status === 'fulfilled' ? r.value?.data ?? null : null)
 
 const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
+// Pictos de la maquette (traits, couleur du texte courant).
+const Svg = ({ children, taille = 16, trait = 2 }) => (
+  <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={trait}
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{children}</svg>
+)
+const Coche = () => <Svg trait={2.6}><path d="M20 6L9 17l-5-5" /></Svg>
 
 // Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
 const RANG_INSTALLE = canonicalRank('installe')
@@ -207,11 +212,20 @@ export default function ReceptionChantier() {
             ))}
           </ol>
         </nav>
-        <div id="reception-verifier" data-courant={marque('verifier')}><Carte titre="Ce que nous avons vérifié ensemble" className="ch-reception__verifs"
-          compteur={juges.length ? { fait: conformes, total: juges.length } : null}>
-          {fiche && (resultat || dateEssai) ? (
-            <p className="ch-reception__note">{[resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}</p>
-          ) : null}
+        {/* ACHT1405 écart 1 — les deux cartes de gauche sont des éléments de la
+            colonne (plus d'enveloppe) : la colonne ne défile plus, seules la grille
+            des essais et la liste des réserves défilent si elles débordent. */}
+        <section id="reception-verifier" className="ch-carte ch-reception__verifs" data-courant={marque('verifier')}
+          data-dense={points.length > 6 ? 'oui' : 'non'} aria-label="Ce que nous avons vérifié ensemble">
+          <div className="ch-reception__tete">
+            <h2 className="ch-reception__titre">Ce que nous avons vérifié ensemble</h2>
+            {juges.length || resultat || dateEssai ? (
+              <span className="ch-reception__bilan" data-fait={juges.length > 0 && conformes === juges.length ? 'oui' : 'non'}>
+                {juges.length > 0 && conformes === juges.length ? <Coche /> : null}
+                {[juges.length ? `${conformes} sur ${juges.length}` : resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}
+              </span>
+            ) : null}
+          </div>
           {points.length ? (
             <ul className="ch-reception__grille">
               {points.map((p) => (
@@ -230,9 +244,12 @@ export default function ReceptionChantier() {
               <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}`}>Saisir les essais (fiche du chantier, onglet Jalons)</a>
             </div>
           )}
-        </Carte></div>
-        <div id="reception-reserves" data-courant={marque('reserves')}><Carte titre="Réserves" className="ch-reception__reserves">
-          <p className="ch-reception__note">{reserves.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} sur ${reserves.length} notée${reserves.length > 1 ? 's' : ''}.` : 'Aucune réserve notée.'}</p>
+        </section>
+        <section id="reception-reserves" className="ch-carte ch-reception__reserves" data-courant={marque('reserves')} aria-label="Réserves">
+          <div className="ch-reception__tete">
+            <h2 className="ch-reception__titre">Réserves</h2>
+            <span className="ch-reception__compte-reserves">{reserves.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} sur ${reserves.length} notée${reserves.length > 1 ? 's' : ''}` : 'Aucune réserve notée'}</span>
+          </div>
           <ul className="ch-reception__liste">
             {reserves.map((r) => (
               <li key={r.id} className="ch-reception__reserve" data-statut={r.statut}>
@@ -271,7 +288,7 @@ export default function ReceptionChantier() {
             <span>Rien d'autre à noter ? Passez aux documents remis, à droite.</span>
             <button type="button" className="ch-reception__bouton" onClick={versDocuments}>Aucune autre réserve</button>
           </div>
-        </Carte></div>
+        </section>
       </div>
       <aside className="ch-reception__droite" aria-label="Remise et signature" data-courant={courant === 'documents' || courant === 'signature' ? 'oui' : 'non'}>
         {/* Une seule carte, comme la maquette : les pièces du pack, puis la signature.
