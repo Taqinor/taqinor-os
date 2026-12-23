@@ -162,8 +162,16 @@ export default function DevisPdfDialog({
               T4-U3-009 — jamais proposé pour un devis AGRICOLE : son document
               de 3 pages n'a pas de page calepinage (CLAUDE.md « Quote PDFs »,
               builder.py : `include_calepinage` sans effet). L'étude suit la même
-              règle plus haut (sans effet en commercial / industriel / agricole). */}
-          {pdfMode === 'full' && !targetIsAgricole && (
+              règle plus haut (sans effet en commercial / industriel / agricole).
+              R92-15 — ni pour un devis COMMERCIAL ou INDUSTRIEL : ses documents
+              de 3 et 4 pages n'ont pas non plus de page calepinage. Une phrase
+              le dit, au lieu d'un choix « Automatique » sans effet. */}
+          {pdfMode === 'full' && !batchPdf && targetIsCi && (
+            <p className="text-xs text-muted-foreground" data-testid="pdf-ci-sans-calepinage">
+              Le document {targetMode === 'industriel' ? 'industriel' : 'commercial'} n’a pas de page calepinage.
+            </p>
+          )}
+          {pdfMode === 'full' && !targetIsAgricole && !targetIsCi && (
             <div className="grid gap-2" data-testid="cal184-calepinage">
               <Label>Calepinage</Label>
               <RadioGroup
