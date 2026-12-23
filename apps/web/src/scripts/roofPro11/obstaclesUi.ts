@@ -11,6 +11,7 @@
  * reste dans l'entrée car il est PARTAGÉ avec le tracé ; il route vers les
  * fonctions exportées ici (beginDraw/moveDraw/endDraw/tryBeginMove/doMove/endMove).
  */
+import { poserCalquesEnvironnement } from './calquesCarte';
 import * as maplibregl from 'maplibre-gl';
 import {
   obstacleFromDrag,
@@ -563,41 +564,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
 
   // CALX105 — MARQUEURS des objets d'environnement sur la carte (sans marqueur, rien à saisir).
   // Source et couche créées ICI, défensivement (style pas chargé, mode capture… = no-op).
-  function ensureEnvLayer(): boolean {
-    if (typeof map.getSource !== 'function' || typeof map.addSource !== 'function') return false;
-    try {
-      // R72 D9 — la ligne d'une haie / d'un mur, sous les marqueurs (qui restent saisissables).
-      if (!map.getSource('rp9-env-lignes')) map.addSource('rp9-env-lignes', { type: 'geojson', data: empty } as never);
-      if (!map.getLayer?.('rp9-env-lignes')) {
-        map.addLayer({
-          id: 'rp9-env-lignes',
-          type: 'line',
-          source: 'rp9-env-lignes',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#84cc16', 'line-width': 5, 'line-opacity': 0.9 },
-        } as never);
-      }
-      if (!map.getSource('rp9-env')) map.addSource('rp9-env', { type: 'geojson', data: empty } as never);
-      if (!map.getLayer?.('rp9-env')) {
-        map.addLayer({
-          id: 'rp9-env',
-          type: 'circle',
-          source: 'rp9-env',
-          paint: {
-            'circle-radius': 7,
-            // Vert pour un arbre, gris pour un bâtiment : deux objets qu'on ne doit pas
-            // confondre à l'œil, et deux couleurs distinctes de celles des obstacles/zones.
-            'circle-color': ['case', ['==', ['get', 'kind'], 'arbre'], '#22c55e', '#94a3b8'],
-            'circle-stroke-width': 2,
-            'circle-stroke-color': '#0f172a',
-          },
-        } as never);
-      }
-      return true;
-    } catch {
-      return false; // style pas prêt : le prochain appel retrouvera la carte
-    }
-  }
+  const ensureEnvLayer = (): boolean => poserCalquesEnvironnement(map, empty);
 
   /** R72 D9 — une haie / un mur (`ligne`) se dessine comme sa LIGNE, à sa vraie longueur (son tracé SAISI) ;
    *  le point du marqueur reste la poignée de déplacement. Un tracé de moins de 2 points ne dessine rien. */

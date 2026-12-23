@@ -8,6 +8,7 @@
  * panneaux change ; le rendement par panneau et le pavage restent ceux de
  * l'optimiseur (recompute par COMPTAGE via la fenêtre de production).
  */
+import { creerCalqueCadre } from './calquesCarte';
 import { rendreGlissePanneaux } from './gestesCarte'; // P101-00
 import { afficherRefusRemplir, limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
 import * as maplibregl from 'maplibre-gl';
@@ -407,18 +408,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (marqueeEl) return marqueeEl;
     const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
     if (!container) return null;
-    const el = document.createElement('div');
-    el.id = 'rp9-marquee';
-    el.setAttribute('aria-hidden', 'true'); // pur retour visuel : le compte est annoncé en texte
-    el.style.cssText = [
-      'position:absolute',
-      'pointer-events:none', // ne vole jamais un événement à la carte
-      'z-index:6',
-      'display:none',
-      'border:2px dashed #e0b25c',
-      'background:rgba(224,178,92,0.18)',
-      'box-shadow:0 0 0 1px rgba(0,0,0,0.55)', // lisible aussi sur une photo satellite claire
-    ].join(';');
+    const el = creerCalqueCadre();
     container.appendChild(el);
     marqueeEl = el;
     return el;
