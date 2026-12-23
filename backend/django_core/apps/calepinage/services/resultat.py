@@ -25,7 +25,7 @@ version (``services/layout.py``) n'est pas un écrivain de clé : il reste à pa
 """
 from __future__ import annotations
 
-__all__ = ['CLES_SAISIES', 'CLES_SORTIES', 'appliquer_en_memoire',
+__all__ = ['CLES_SAISIES', 'CLES_SORTIES', 'CLE_SAISIE_LE', 'appliquer_en_memoire',
            'ecrire_cle_sans_date', 'ecrire_resultat_variante',
            'modifier_resultat', 'poser_resultat_variante']
 
@@ -46,6 +46,12 @@ CLES_SORTIES = (
     'journal_longueur_chaine',   # CAL170 — fil des écarts de longueur
     'simulation',                # CALX5 — en-tête de la simulation
 )
+
+
+#: ACAL2177 — instant SERVEUR de la dernière saisie électrique (ISO 8601), servi
+#: par le détail. HORS de ``CLES_SAISIES`` : ce n'est pas une saisie, il ne doit
+#: pas changer l'empreinte d'un livrable.
+CLE_SAISIE_LE = 'saisie_electrique_le'
 
 
 def _est_un_modele(calepinage):

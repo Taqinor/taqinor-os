@@ -965,7 +965,9 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         _valider_cheminement(calepinage, donnees.get('cheminement'))
     _valider_produits_designes(calepinage, donnees)
 
-    from .resultat import modifier_resultat
+    from django.utils import timezone
+
+    from .resultat import CLE_SAISIE_LE, modifier_resultat
 
     saisies = donnees.get(CLE_DEROGATIONS)
     reglages = {cle: valeur for cle, valeur in donnees.items()
@@ -1018,6 +1020,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
             _ajouter_au_fil(resultat, CLE_FIL_DEROGATIONS, traces)
         # Lot 69 (perimee-variantes) — une saisie de ``module_produit`` éteint la trace du suivi de la pose.
         resultat[CLE_ENTREE] = eteindre_le_suivi(resultat, reglages, entree)
+        resultat[CLE_SAISIE_LE] = timezone.now().isoformat()  # ACAL2177
         return entree
 
     posee = modifier_resultat(calepinage, _poser)

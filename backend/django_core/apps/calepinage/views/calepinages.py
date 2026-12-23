@@ -1714,6 +1714,7 @@ def detail_calepinage(calepinage, request=None):
         'layout_stale': peremption['layout_stale'],
         'layout_nb_panneaux': peremption['layout_nb_panneaux'],
         'versions': _compteur_versions(calepinage),
+        'saisie_electrique_le': _saisie_electrique_le(calepinage),
         'variantes': variantes,
         'image': image_apercu(calepinage),
         'contexte_geographique': cal_selectors.contexte_geographique(
@@ -1898,6 +1899,14 @@ def _schema_version(layout):
         if isinstance(valeur, int) and not isinstance(valeur, bool):
             return valeur
     return None
+
+
+def _saisie_electrique_le(calepinage):
+    """ACAL2177 — l'instant de la dernière saisie électrique, ou ``None``."""
+    from ..services.resultat import CLE_SAISIE_LE
+
+    resultat = getattr(calepinage, 'resultat', None)
+    return resultat.get(CLE_SAISIE_LE) if isinstance(resultat, dict) else None
 
 
 def _compteur_versions(calepinage):
