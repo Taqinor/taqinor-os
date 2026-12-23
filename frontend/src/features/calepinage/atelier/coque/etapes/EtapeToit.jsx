@@ -73,27 +73,34 @@ function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = fal
     champs, nommés « du pan », qui se modifient comme avant : même geste (`appliquerCotes`). */
 function Dimensions({ cotes, relire, pans = null }) {
   const [brouillon, setBrouillon] = useState(null)
+  const [tente, setTente] = useState(false) // Y2 — un champ vide ne se dit qu'après avoir demandé à poser la cote
   const toitEntier = cotes.mode === 'pan' && pans > 1
   const valeurs = brouillon ?? cotes
   const desactive = cotes.mode === 'aucun' || cotes.desactive
   const changer = (cle) => (e) => setBrouillon({ longueur: valeurs.longueur, largeur: valeurs.largeur, [cle]: e.target.value })
   const appliquer = (e) => {
     e?.preventDefault?.()
+    const saisie = brouillon ?? { longueur: valeurs.longueur, largeur: valeurs.largeur }
+    if (!desactive && [saisie.longueur, saisie.largeur].some((v) => !String(v ?? '').trim()) && (brouillon || cotes.mode === 'creer')) {
+      setTente(true)
+      return
+    }
     if (!brouillon) return
     // M1 — une cote refusée reste dans son champ, sa phrase dessous : rien ne part au script.
     if (refusCote('longueur', brouillon.longueur) || refusCote('largeur', brouillon.largeur)) return
     appliquerCotes(document, brouillon.longueur, brouillon.largeur)
     setBrouillon(null)
+    setTente(false)
     relire()
   }
   const surSortie = cotes.mode === 'pan' ? appliquer : undefined
   // Y3 — le bandeau nomme les champs refusés ; chacun porte sa phrase dessous.
   const fautifs = [['longueur', 'Longueur'], ['largeur', 'Largeur']]
-    .filter(([cle]) => !desactive && refusCote(cle, valeurs[cle])).map(([, nom]) => nom)
+    .filter(([cle]) => !desactive && refusCote(cle, valeurs[cle], tente)).map(([, nom]) => nom)
   const paire = (id, v, suffixe, off, lecture = false) => ['longueur', 'largeur'].map((cle) => (
     <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
       onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture}
-      erreur={lecture ? '' : refusCote(cle, v[cle])} />))
+      erreur={lecture || off ? '' : refusCote(cle, v[cle], tente)} />))
   return (
     <div className="cal-toit-bloc cal-toit-bloc-dimensions">
       <SectionEtape titre="Dimensions">

@@ -284,10 +284,11 @@ export function ajoutTermine(racine, ajout) {
 export const COTE_TOIT_MAX_M = 1000
 
 /** La phrase à écrire sous le champ fautif (`''` sans faute). Rien n'est corrigé ni arrondi. */
-export function refusCote(cle, texteSaisi) {
+export function refusCote(cle, texteSaisi, requis = false) {
   const saisi = String(texteSaisi ?? '').trim()
   const n = Number(saisi.replace(',', '.'))
   const champ = cle === 'longueur' ? 'Longueur' : 'Largeur'
+  if (requis && !saisi) return `${champ} : à remplir, en mètres.`
   if (saisi && !(n > 0)) return `${champ} : écrivez un nombre de mètres supérieur à 0.`
   if (n > COTE_TOIT_MAX_M) {
     return `${champ} : ${COTE_TOIT_MAX_M.toLocaleString('fr-FR')} m au maximum — vérifiez la valeur et l’unité (des mètres).`

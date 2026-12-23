@@ -424,3 +424,16 @@ describe('Y3 (lot 69) — une cote nulle ou négative se dit sous le champ, le b
     expect(coter).not.toHaveBeenCalled()
   })
 })
+
+describe('Y2 (lot 69) — « Créer le toit » avec des champs vides', () => {
+  it('chaque champ vide dit qu’il est à remplir', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'jeton-1' } })
+    rendre({}, (hote) => {
+      hote.insertAdjacentHTML('beforeend', '<form id="rp9-toit-cotes"><input name="longueur" value=""><input name="largeur" value=""></form>')
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Créer le toit' }))
+    expect(screen.getAllByTestId('cal-toit-erreur-cote').map((n) => n.textContent))
+      .toEqual(['Longueur : à remplir, en mètres.', 'Largeur : à remplir, en mètres.'])
+    expect(screen.getByText('À corriger dans Dimensions : Longueur et Largeur.')).toBeInTheDocument()
+  })
+})
