@@ -195,6 +195,11 @@ def contexte_de_pose(*, simuler=False, auteur=None):
         _CONTEXTE_POSE.reset(jeton)
 
 
+def etat_du_contexte_de_pose():
+    """L'état du contexte de pose en cours (:func:`contexte_de_pose`), ``{}`` hors contexte."""
+    return _CONTEXTE_POSE.get() or {}
+
+
 def contexte_de_la_relance(auteur):
     """Le contexte d'une relance : celui de l'appelant s'il en a posé un (tâche, commande),
     sinon celui d'une REQUÊTE au nom d'``auteur`` (aucune simulation, mise en file)."""

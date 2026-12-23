@@ -29,7 +29,8 @@ logger = logging.getLogger(__name__)
 #: les colonnes en kWh portent déjà l'unité dans leur libellé.
 UNITES = {'facture_hiver': 'MAD', 'facture_ete': 'MAD'}
 #: Origines admises d'un déclencheur (contrat, clé ``declencheur.origine``).
-ORIGINES = ('lead_entrees_modifiees', 'pose_enregistree', 'regles', 'remplissage', 'manuel', 'filet')
+ORIGINES = ('lead_entrees_modifiees', 'pose_enregistree', 'regles', 'remplissage', 'manuel', 'filet',
+            'calepinage_simule')
 #: La fin de la phrase « pourquoi » quand aucun champ n'est nommé.
 MOTIFS_ORIGINE = {
     'lead_entrees_modifiees': 'fiche du lead modifiée',
@@ -38,6 +39,7 @@ MOTIFS_ORIGINE = {
     'remplissage': 'premier calcul',
     'manuel': 'recalcul demandé',
     'filet': 'entrées du lead changées hors du chemin habituel',
+    'calepinage_simule': 'simulation du calepinage refaite',
 }
 
 
