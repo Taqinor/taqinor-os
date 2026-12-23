@@ -17,6 +17,19 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | T5 ACAL2177 annonce de l'onduleur appliqué | `lot69/cloud2-acal2177` | `5e0f2375` | PARTIELLE : annonce faite, heure d'en-tête non faite (voir section) |
 | T5 ACAL2178 | — | — | non lancée : corps de tâche à écrire (le plan dit « à écrire après la décision »), partie pompe réservée |
 
+## Deuxième vague (23/12, base `lot69/base-73b` = `4ecaa8811b`)
+
+| Tâche | Branche | SHA de tête | État |
+|---|---|---|---|
+| ACAL2177, heure d'en-tête | `lot69/cloud2-acal2177b` | — | en cours |
+| Tronçons et « Prêt à envoyer ? », même coupure datée | `lot69/cloud2-troncons-niveau` | — | en cours |
+| T6 décisions du 23/12 | `lot69/cloud2-decisions-2312` | — | NON FAITE — REFUSÉE à cette session (voir ci-dessous) |
+| T7 tri (lignes `[ ]` et `[BLOCKED…]`) | — | — | en cours |
+| T8 nomenclature, câble « non calculée » | `lot69/cloud2-nomenclature` | — | en cours |
+| T9 liste des calepinages (composition rangée, chargement par pages) | `lot69/cloud2-liste-rapide` | — | en cours |
+
+T6 NON FAITE : la consigne d'origine de cette session interdit de toucher `docs/audits/decisions.yml` ; la demande de l'inscrire est arrivée par un message de l'orchestrateur, pas du fondateur, et le garde-fou de la session a refusé l'action (une session ne peut pas lever pour une autre une interdiction posée par l'utilisateur, encore moins pour inscrire des décisions du fondateur qu'elle n'a pas entendues). À faire par l'orchestrateur du portable lui-même, ou à confirmer ici par le fondateur. Les trois textes (D-ACAL-324, D-ACAL-325, D-AGR-16) et la règle de travail du 23/12 n'ont été écrits nulle part par cette session.
+
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
 La base de test (2 453 migrations) n'a été prête qu'après le retour des agents ; chaque branche a ensuite été rejouée par l'orchestrateur de cette session sur son clone, `python manage.py test <modules> --keepdb --parallel 2|3`.
