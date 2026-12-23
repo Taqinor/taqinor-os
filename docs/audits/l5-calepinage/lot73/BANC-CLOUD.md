@@ -4,7 +4,7 @@
 
 ## Synthèse (fin de tour)
 
-Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non poussée) : `7f02e3ea75` = `e7222f7256` + les dix premières branches ci-dessous, fusionnées sans conflit. Rien n'est fusionné ni proposé en PR.
+Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non poussée) : `464588443f` = `e7222f7256` + les douze branches ci-dessous, fusionnées sans conflit. Les suites Django complètes et les gardes hôte ont tourné sur `7f02e3ea75` (les dix premières branches) ; les deux dernières ne changent que des tests JavaScript et un golden, vérifiés à part. Rien n'est fusionné ni proposé en PR.
 
 ### Branches poussées
 
@@ -20,7 +20,8 @@ Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non p
 | `lot69/cloud-io-layout` | `539bec19a6` | Tests | |
 | `lot69/cloud-calx389` | `5c694b22d6` | Test (instrument de mesure) | Rouge présent aussi sur `main` (suite de nuit) |
 | `lot69/cloud-ventes-nouveaux` | `af3014d697` | Tests (3 commits) | Une empreinte de code refigée |
-| `lot69/cloud-front-tests` | `55f379a24a` | Tests frontend | Hors de la tête d'intégration `7f02e3ea75` |
+| `lot69/cloud-front-tests` | `55f379a24a` | Tests frontend | Trois corrections de test à faire dans `features/crm/**` (réservé) |
+| `lot69/cloud-web-tests` | `b3f4b02357` | Tests web + golden | Golden régénéré (une ligne retirée) |
 
 ### Django sur la tête d'intégration `7f02e3ea75` (bases fraîches, `--exclude-tag=pdf --exclude-tag=slow`)
 
@@ -41,6 +42,7 @@ Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non p
 | `apps.calepinage.tests.test_acal_nombre_unique.NombreUniqueTest.test_aucune_nouvelle_copie` | Défaut du produit, **fichier réservé** | `services/arbitrage_devis.py:55`, `_nombre` recopié par `745fe2b203`. Correctif proposé plus bas. |
 | `apps.calepinage.tests.test_acal_services_sans_orphelin.ServicesSansOrphelinTest.test_aucun_module_de_services_sans_importeur_hors_tests` | Sujet de la lane du portable | `services/garde_rendu.py` sans importeur hors tests. |
 | `apps.ventes.tests.test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques` | Environnement de ce banc | HTML identique à `origin/main` ; vert en CI sur `e7222f7256` selon le run 51208941401. Cause précise non identifiée. |
+| `frontend/src/features/crm/workspace/DevisTabKwcPalier.test.mjs:33` ; `devisAutoKwc.ez5.test.mjs:40` et `:54` (`node --test`) | Tests en retard, **dossier réservé** | `373ae0850c` et `33c91770a9` ; corrections décrites en section JavaScript. |
 | `frontend/src/lib/format.guard.test.mjs` « VX75 » (`node --test`) | Défaut du produit, **fichier réservé** | `features/calepinage/releve/releveTelephone.js:230`, `.toLocaleString(` natif. Encore rouge sur `e7222f7256`. |
 
 ### JavaScript rejoué sur la tête du lot `e7222f7256` — des rouges NOUVEAUX (deux lanes en cours)
@@ -63,7 +65,12 @@ Sans charge, 4 workers. La passe entièrement verte datait de `e88a097a`.
 - **À arbitrer** : depuis `373ae0850c`, une saisie illisible (« 1.234,5 ») est REFUSÉE avec un message et le devis est retenu. Voulu par le commit, à comparer à la règle « ne jamais rejeter un nombre tapé » (ici la fiche du lead, pas l'écran de création).
 - **Défaut probable, lu dans le code, non exécuté** : ce blocage ne vaut que pour les boutons de l'onglet Devis. Le bouton du rail (`IdentityRail.jsx:863`) et la palette (`LeadWorkspace.jsx:633`) passent par `LeadWorkspace.jsx:465-476` sans tester `data-refus` : après un refus, ils lanceraient le devis avec l'ancienne cible. Correction : le même test `#lw-devis-kwc[data-refus]` dans le `case 'open-devis'`. Fichiers réservés.
 
-`apps/web` (5 rouges) : lane en cours, non triés à cette heure.
+**`lot69/cloud-web-tests` @ `b3f4b02357`** (un commit, tests et golden seuls) — après `npm run check && npm run build`, `npx vitest run` complet : 366 fichiers, 11 315 tests, OK.
+- `layoutSerializeV2PV13`, `layoutSerializeW113`, `userJourneyPro11` (golden ACAL383) : stables 3 sur 3, « test en retard » sur `3ae8d107eb` (M2) — l'atelier n'écrit plus `scenario: 'reseau'` par défaut (`apps/web/src/scripts/roofPro11/prefill.ts:1195`). Les deux tests attendent la clé absente ; le golden `backend/django_core/apps/calepinage/tests/fixtures/userJourneyPro11.document.json` est régénéré, diff relu : la seule ligne `"scenario": "reseau",` retirée. Le test Django qui lit ce golden (`test_acal_verdict_unique`, 24 tests) est vert, rejoué par le banc.
+- `seo-dist` ×2 : artefact du banc (un build réécrivait `dist/` pendant les tests) ; 3 fois verts après un build neuf, rien changé.
+- Écart non expliqué : 11 324 tests dans le dépôt principal contre 11 315 dans le worktree — 9 tests de `site-content-and-look` sur `/blog/exemple-article-en-brouillon/`, présents seulement quand `dist/` contient cette page brouillon. À regarder avant de se fier à un `dist/` local.
+- Piège de worktree : un lien symbolique `node_modules` fait échouer `userJourneyPro11` (« Denied ID … maplibre-gl.css?url ») ; utiliser une copie par liens durs.
+- **À confirmer côté produit, lu dans le code** : aucune source web n'écrit `scenarioSource: 'choix'` (seul `ventes/offres_tailles.py:2022` l'écrit) ; un « réseau » choisi dans l'atelier resterait donc « ambigu » pour `scenario_ambigu` (`ventes/domain/geometrie.py`). Non vérifié : que l'atelier offre un tel choix.
 
 ### Défauts du produit trouvés et NON corrigés (fichiers réservés ou hors périmètre)
 
@@ -71,6 +78,7 @@ Sans charge, 4 workers. La passe entièrement verte datait de `e88a097a`.
 2. **`.toLocaleString(` natif** — `releveTelephone.js:230`.
 3. **Copie de lecture de nombre** — `arbitrage_devis.py:55` ; correctif en section T1.
 4. À vérifier, lu dans le code seulement : message brut d'alerte de pompage dans la charge publique (`public/noyau.py:196`).
+7. Lu dans le code seulement : après un refus de saisie du champ de puissance, le bouton du rail et la palette lanceraient le devis avec l'ancienne cible (`LeadWorkspace.jsx:465-476`).
 5. Fragilités du contrôle d'inventaire des permissions (`core/rbac_inventory.py:250` ; artefact non suivi).
 6. L'exemple de `contract_samples/roof_layout_v2.schema.json` contredit sa description (`neededPanels` sur un pan automatique).
 
@@ -78,6 +86,7 @@ Sans charge, 4 workers. La passe entièrement verte datait de `e88a097a`.
 
 - Backend hors des cinq labels ; tests tagués `pdf` ; les tests tagués `slow` autres que calx389 ; suite RLS.
 - Playwright, `apps/yanbow-web`.
+- Suites vitest complètes NON relancées sur la tête d'intégration finale `464588443f` (seuls les fichiers corrigés et la suite web complète l'ont été, chacun sur sa branche).
 - Réseau sortant filtré sur ce banc (PVGIS refusé) : effet éventuel sur des tests non mesuré.
 
 ## État des tâches
@@ -85,7 +94,7 @@ Sans charge, 4 workers. La passe entièrement verte datait de `e88a097a`.
 | Tâche | État |
 |---|---|
 | T1 — tests Django | Fini pour les cinq labels ; 3 rouges restants, tous expliqués. |
-| T2 — vitest | Vert sur `e88a097a` ; **11 rouges sur `e7222f7256`** (2 vitest frontend, 4 node:test, 5 vitest web), tri en cours. |
+| T2 — vitest | Vert sur `e88a097a` ; 11 rouges sur `e7222f7256`, triés : 5 corrigés (tests en retard), 2 artefacts du banc, 4 restent dans des fichiers réservés (`node --test`). |
 | T3 — note « relancer la simulation » | Poussée et rejouée avec la base. |
 | T4 — gardes hôte | Finies sur `7f02e3ea75` : toutes vertes. |
 
