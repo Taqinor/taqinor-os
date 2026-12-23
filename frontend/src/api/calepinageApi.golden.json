@@ -584,7 +584,7 @@
   ],
   "calepinages.entreeElectrique": [
     {
-      "config": null,
+      "config": 3,
       "data": null,
       "url": "/calepinage/calepinages/7/entree-electrique/",
       "verbe": "get"
