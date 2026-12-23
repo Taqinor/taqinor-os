@@ -104,7 +104,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; // O106-6
+import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; // O106-6
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
@@ -3136,7 +3136,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (billTimer != null) clearTimeout(billTimer);
     billTimer = setTimeout(() => {
       billTimer = null;
-      recalc(false); // Lot 69 (reprise, Q5) — la facture n'est pas un geste de pose
+      recalculerEnTenant(ctx, () => recalc(false), () => layoutEditor.renderCustomLayout()); // O106-6 ; Lot 69 (reprise, Q5) — la facture n'est pas un geste de pose
     }, 320);
   });
   updateBillKwh();

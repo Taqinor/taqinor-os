@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020';
 import { racineDepot } from './harnaisAtelier';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
-import { FakeMap, fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
+import { FakeMap, fakeMaps, loadTool, setBill, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 
 
 const EXEMPLE = exempleRoofLayoutV2();
@@ -306,7 +306,7 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
       for (const i of [0, 1]) expect(centres(relu, i)).toEqual(centres(enregistre, i));
     });
 
-    it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'} : un ombrage relu ne re-pave pas la pose rouverte (retouchée à la main)`, async () => {
+    it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'} : ni un ombrage relu ni une facture tapée ne re-pavent la pose rouverte (retouchée à la main)`, async () => {
       const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', toit, rectangle(8, 6))]), '2500'));
       const g = enregistre.zones[0].geometry;
       g.panels.splice(2, 2);
@@ -315,6 +315,9 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
       const api = await ouvrir(enregistre, '900');
       expect(centres(enregistrer(api))).toEqual(centres(enregistre));
       api.appliquerSection('horizonProfile', { points: [{ azimuthDeg: 90, elevationDeg: 5 }, { azimuthDeg: 270, elevationDeg: 8 }] });
+      expect(centres(enregistrer(api))).toEqual(centres(enregistre));
+      setBill('700');
+      await new Promise((r) => setTimeout(r, 450));
       expect(centres(enregistrer(api))).toEqual(centres(enregistre));
       expect(enregistrer(api).zones[0].geometry.poseManuelle).toBe(true);
     });

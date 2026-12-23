@@ -16,7 +16,7 @@ import { hasManualEdits } from '../../lib/layoutVariability';
 import { DEG2M, DEG2RAD } from './constants';
 import type { Ctx } from './context';
 import { freeGeomFrom } from './freeMode';
-import { poseTenue } from './panExistant';
+import { poseTenue, redessinerSansReposer } from './panExistant';
 import { sansInterdire } from './recouvrementPans';
 import type { LayoutPlan } from './types';
 
@@ -237,4 +237,11 @@ export function redessinerEnTenant(ctx: Ctx, resoudre: () => void): void {
     tiltDeg: plan.tiltDeg, family: plan.family, flush: plan.flush, poseManuelle: hasManualEdits(etat, ctx.layoutOptimalCount),
     kwc: plan.grid.panels.length ? (plan.grid.kwc / plan.grid.panels.length) * panels.length : undefined,
   }, resoudre, resoudre, margeVue(ctx));
+}
+
+/** Un recalcul qui n'est pas un geste de pose (la facture ne fait que proposer) : panneau de disposition fermé, la pose
+ *  affichée est remise à sa place après le pavage. Ouvert, ou en placement libre, `recalc` la reprend déjà lui-même. */
+export function recalculerEnTenant(ctx: Ctx, recalculer: () => void, rendrePoseTenue: () => void): void {
+  if (ctx.layoutMode || ctx.freeMode) return recalculer();
+  redessinerSansReposer(ctx, () => redessinerEnTenant(ctx, recalculer), rendrePoseTenue);
 }
