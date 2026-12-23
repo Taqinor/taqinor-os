@@ -330,31 +330,6 @@ def _retirer_accessoires_huawei_orphelins(verrou, lignes_avant, avertissements):
     return retirees
 
 
-#: ``Produit.role_ci`` des articles qui ne servent qu'à une batterie (HT24, ``core.product_roles``).
-ROLES_ACCESSOIRES_BATTERIE = ('boitier_batterie_ht', 'rack_batterie_ht')
-
-
-def _retirer_accessoires_batterie(verrou, avertissements):
-    """Lot 73 — la dernière batterie d'un BROUILLON vient de partir : son boîtier de contrôle et son rack ne
-    servent plus à rien et partent avec elle, sauf une ligne au prix ou à la quantité saisis à la main, gardée
-    et dite (même garde que la batterie). Rend les désignations retirées."""
-    if verrou.statut != verrou.Statut.BROUILLON:
-        return []
-    retires = []
-    for ligne in list(verrou.lignes.select_related('produit')):
-        if getattr(ligne.produit, 'role_ci', '') not in ROLES_ACCESSOIRES_BATTERIE:
-            continue
-        nom = ligne.designation or 'ligne sans désignation'
-        if _est_au_prix_catalogue(ligne) and not _quantite_verrouillee(ligne):
-            ligne.delete()
-            retires.append(nom)
-        else:
-            avertissements.append(
-                'La batterie a été retirée, mais « %s » porte un prix ou une quantité saisis à la main : la ligne '
-                'est conservée. Retirez-la à la main, elle ne sert qu\'avec une batterie.' % nom)
-    return retires
-
-
 def _kit_hors_composition_residentielle(devis, agricole, multi_villa):
     """Le kit de ce devis ne se déduit-il PAS d'une composition résidentielle ?
 
@@ -1076,29 +1051,8 @@ def reconcilier(devis, intention):
             # — prix_manuel, remise, prix ≠ catalogue, pas de prix) ou à
             # QUANTITÉ FIGÉE (D12) n'est jamais supprimée en silence ; elle
             # reste, l'écran le dit, et elle ne compte pas comme modifiée.
-            batteries_conservees, retirees = [], []
-            for ligne in lignes_batterie:
-                if (not _est_au_prix_catalogue(ligne)
-                        or _quantite_verrouillee(ligne)):
-                    batteries_conservees.append(ligne)
-                    avertissements.append(
-                        'Le calepinage ne prévoit plus de batterie, mais '
-                        '« %s » porte un prix ou une quantité saisis à la '
-                        'main : elle a été CONSERVÉE — retirez-la à la main '
-                        's\'il n\'a rien à y faire.'
-                        % (ligne.designation or 'ligne sans désignation'))
-                    continue
-                retirees.append(ligne.designation or 'ligne sans désignation')
-                ligne.delete()
-                lignes_modifiees += 1
-            a_batterie = bool(batteries_conservees)
-            # Lot 73 — ses accessoires partent avec la dernière batterie, et le résumé du geste le dit.
-            if not a_batterie:
-                accessoires = _retirer_accessoires_batterie(verrou, avertissements)
-                lignes_modifiees += len(accessoires)
-                retirees += accessoires
-            if retirees:
-                avertissements.append('Batterie retirée : %s.' % ', '.join('« %s »' % nom for nom in retirees))
+            a_batterie, enlevees = retirer_les_batteries(verrou, lignes_batterie, avertissements)
+            lignes_modifiees += enlevees
 
         # ── L'ONDULEUR DOIT S'ACCORDER AU SCÉNARIO (batterie fantôme) ──
         #
@@ -1995,6 +1949,7 @@ from apps.ventes.domain.scenario import (  # noqa: E402 — fin de module (anti-
     scenario_effectif,
     scenario_servable,
 )
+from apps.ventes.domain.resynchro_batterie import retirer_les_batteries  # noqa: E402 — fin de module
 # COP2-V3 — le marqueur de composition imposée (abstentions de la resynchro).
 from apps.ventes.domain.composition_imposee import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     abstention_onduleur,

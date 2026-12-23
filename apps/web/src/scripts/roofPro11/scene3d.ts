@@ -22,7 +22,7 @@ import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; import
 import * as THREE from 'three';
 import { enuSharedEdgeOverlapM } from './edgeOverlap'; import { lieuDeRepli } from './provenanceEpingle'; // T4-X2-005
 import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, TROIS_ETIQUETTES, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
-import { PANEL2_THICK_M, sunDirection, describeRowPitch } from '../../lib/roofPro2';
+import { PANEL2_THICK_M, sunDirection, publierPas } from '../../lib/roofPro2';
 import { rowSelfShading } from '../../lib/shadingEngine';
 import {
   type PackResult,
@@ -2537,8 +2537,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       el.className = 'rp9-note';
       host.appendChild(el);
     }
-    el.dataset.pasM = String(grid.rowPitchM); // « Toit terrasse » (Guidé) lit le pas appliqué
-    const d = describeRowPitch({
+    const d = publierPas(el, {
       rowPitchM: grid.rowPitchM,
       latitudeDeg: ctx.centroidLat, lieu: lieuDeRepli(ctx)?.libelle ?? null, // T4-X2-005 — le lieu de la simulation, nommé
       flush,

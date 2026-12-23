@@ -24,6 +24,8 @@ import {
   type Obstacle,
 } from '../src/lib/obstacles';
 import type { LngLat } from '../src/lib/roof';
+import { panDuCentre, obstaclesDuPan } from '../src/scripts/roofPro11/obstacleHorsToit'; // D-ACAL-317
+import { DEG2M, DEG2RAD } from '../src/scripts/roofPro11/constants'; // D-ACAL-317
 
 const at = (lng: number, lat: number, lengthM: number, widthM: number): Obstacle => ({
   id: 'o1',
@@ -201,5 +203,41 @@ describe('CAL73 — duplicatedObstacle + gridPositions', () => {
 
   it('gridPositions : 20 lanterneaux (4×5) en une trame', () => {
     expect(gridPositions([-7.62, 33.59], 3, 4, 5)).toHaveLength(20);
+  });
+});
+
+// D-ACAL-317 (fondateur, 22/12/2026) — à cheval sur deux pans : rangé au pan de son CENTRE.
+describe('D-ACAL-317 — le pan d’un obstacle est celui de son centre', () => {
+  const m = (x: number, y: number): LngLat => [-7.62 + x / (DEG2M * Math.cos(33.59 * DEG2RAD)), 33.59 + y / DEG2M];
+  const carre = (id: string, x0: number) => ({ id, vertices: [m(x0, 0), m(x0 + 10, 0), m(x0 + 10, 10), m(x0, 10)] });
+  const A = carre('A', 0), B = carre('B', 10); // faîtage commun à x = 10
+  const a = (x: number, y = 5) => ({ id: 'o', centerLng: m(x, y)[0], centerLat: m(x, y)[1], lengthM: 2, widthM: 2 });
+
+  it('à cheval, centre côté A → A ; déplacé côté B → B ; d’où qu’il vienne', () => {
+    for (const origine of ['A', 'B']) {
+      expect(panDuCentre(a(9.5), [A, B], origine)).toBe('A');
+      expect(panDuCentre(a(10.5), [A, B], origine)).toBe('B');
+    }
+  });
+  it('centre hors de tout pan : le plus proche ; à égalité, le pan d’origine', () => {
+    expect(panDuCentre(a(-3), [A, B], 'B')).toBe('A');
+    expect(panDuCentre(a(23), [A, B], 'A')).toBe('B');
+    expect(panDuCentre(a(10, 14), [A, B], 'B')).toBe('B');
+    expect(panDuCentre(a(10, 14), [A, B], 'A')).toBe('A');
+  });
+  it('un pan verrouillé ne reçoit rien et garde les siens ; un tracé en cours garde le sien hors de tout pan', () => {
+    expect(panDuCentre(a(9.5), [{ ...A, verrouille: true }, B], 'B')).toBe('B');
+    expect(panDuCentre(a(10.5), [{ ...A, verrouille: true }, B], 'A')).toBe('B');
+    expect(panDuCentre(a(-3), [{ ...A, verrouille: true }, B], 'A')).toBe('A');
+    expect(panDuCentre(a(-3), [A, { id: 'C', vertices: [] }], 'C')).toBe('C');
+  });
+  it('relecture : la liste qui compte pour chaque pan suit le centre ; toit à un pan : la liste telle quelle', () => {
+    const o = a(9.5);
+    const ctx = { activeAreaId: 'B', closed: true, vertices: B.vertices, obstacles: [o], areas: [{ ...A, obstacles: [] }, { ...B, obstacles: [] }] };
+    expect(obstaclesDuPan(ctx, 'A')).toEqual([o]);
+    expect(obstaclesDuPan(ctx)).toEqual([]);
+    expect(ctx.obstacles).toEqual([o]); // lecture seule
+    const seul = { ...ctx, areas: [{ ...B, obstacles: [] }] };
+    expect(obstaclesDuPan(seul)).toBe(seul.obstacles);
   });
 });
