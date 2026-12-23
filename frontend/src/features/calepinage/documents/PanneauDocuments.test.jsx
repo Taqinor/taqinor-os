@@ -134,7 +134,8 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     expect(screen.queryByTestId('cal-doc-motif-rapport_etude')).toBeNull()
     expect(screen.queryByTestId('cal-doc-manque-rapport_etude')).toBeNull()
     expect(screen.getByTestId('cal-doc-sortie-rapport_etude')).toHaveTextContent('Pour : le client') // DOC-PUBLIC
-    expect(await screen.findByText('Devis DEV-202610-0042 envoyé au client.')).toBeInTheDocument() // DOC-DEVIS-ENVOYE
+    await act(async () => {}) // DOC-DEVIS-ENVOYE-2 — le devis LIÉ est déjà dit par la coque : pas de doublon ici
+    expect(screen.queryByText(/DEV-202610-0042/)).toBeNull()
   })
 
   it('sans conception (exemple_vide) : les DIX boutons sont inactifs, motif ET manque lisibles', async () => {
@@ -1302,7 +1303,8 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   })
 
   it('ACAL1726 : chaque carte porte sa pastille « Prêt · PDF » ou « Il manque : … » (le libellé servi)', async () => {
-    calepinageApi.calepinages.resultat.mockResolvedValueOnce(reponseContrat(APP, 'calepinage_resultat', 'exemple_ecart_devis'))
+    const recu = exempleContrat(APP, 'calepinage_resultat', 'exemple_ecart_devis')
+    calepinageApi.calepinages.resultat.mockResolvedValueOnce({ data: { ...recu, conception: { ...recu.conception, devis_lie: null } } })
     servir()
     monter()
     await screen.findByTestId('cal-docs-liste')
@@ -1312,7 +1314,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
     expect(documentDe('exemple', 'plan_cablage').manque[0].libelle).toBe('Schéma unifilaire (chaînage électrique)')
     expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent('Pour : le poseur et le distributeur') // DOC-PUBLIC
-    expect(await screen.findByText('Devis DEV-202610-0042 envoyé au client.')).toBeInTheDocument() // DOC-DEVIS-ENVOYE
+    expect(await screen.findByText('Le devis DEV-202610-0042 envoyé du lead n’est pas lié à ce calepinage.')).toBeInTheDocument()
   })
 
   it('N2 : la carte « Schéma électrique » d’un pompage est « sans objet », jamais « Il manque » ni un bouton de téléchargement actif', async () => {
