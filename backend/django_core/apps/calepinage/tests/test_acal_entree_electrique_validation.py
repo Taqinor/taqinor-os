@@ -37,7 +37,7 @@ LAYOUT = {
     }],
 }
 
-#: Les huit saisies refusées, et le champ que le refus doit NOMMER.
+#: Les dix saisies refusées, et le champ que le refus doit NOMMER.
 SAISIES_REFUSEES = (
     ({'temperature_min_c': -10}, 'temperature_max_c'),
     ({'terre': {'continuite_structure_barrette_ohm': 0.2}},
@@ -47,6 +47,8 @@ SAISIES_REFUSEES = (
     ({'phases': 7}, 'phases'),
     ({'dc_m': -5}, 'dc_m'),
     ({'dc_m': 'NaN'}, 'dc_m'),
+    ({'dc_m': 1001}, 'dc_m'),
+    ({'ac_m': 1000.5}, 'ac_m'),
     ({'protections': {'ecartes': [{'repere': 'ZZ9', 'motif': 'm'}]}},
      'protections.ecartes.repere'),
 )
@@ -153,6 +155,14 @@ class Ecriture(BaseValidation):
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_ENTREE],
                          self.entree_initiale)
+
+    def test_liaison_de_plus_de_1000_m_refusee_en_disant_la_borne(self):
+        self.assertEqual(self.api.post(url_entree(self.calepinage.pk), {'dc_m': 1000}, format='json').status_code, 200)
+        reponse = self.api.post(url_entree(self.calepinage.pk), {'dc_m': 1001}, format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn('Longueur de liaison DC (m) : 1 000 m au plus', str(reponse.data['dc_m']))
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_ENTREE]['dc_m'], 1000)
 
     def test_un_accord_se_relit_a_l_identique(self):
         reponse = self.api.post(url_entree(self.calepinage.pk),

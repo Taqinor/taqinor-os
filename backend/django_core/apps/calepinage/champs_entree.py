@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, MOTIF_SANS_NUL
 
-__all__ = ['corps_entree_resserre', 'refuser_caractere_interdit',
+__all__ = ['corps_entree_resserre', 'refuser_caractere_interdit', 'refuser_liaison_trop_longue',
            'REGLE_TEMPERATURES']
 
 #: Identifiant de produit : entier de clé primaire, ou ``null`` (efface la
@@ -42,6 +42,18 @@ _VIDE_LISTE = {'type': 'array', 'maxItems': 0}
 
 #: Une liaison saisie (``dc_m`` / ``ac_m``) au-delà est refusée ; lue aussi par le devis.
 LONGUEUR_LIAISON_MAX_M = 1000
+
+
+def refuser_liaison_trop_longue(cle, libelle, valeur):
+    """Refuse ``dc_m`` / ``ac_m`` au-delà de :data:`LONGUEUR_LIAISON_MAX_M`, en nommant le champ : rangée, une telle
+    longueur ne serait comptée nulle part. Les autres nombres de l'entrée ne sont pas jugés ici."""
+    if cle not in ('dc_m', 'ac_m') or valeur <= LONGUEUR_LIAISON_MAX_M:
+        return
+    from .services.electrique import EntreeInvalide
+
+    raise EntreeInvalide(
+        '%s : 1 000 m au plus (« %s »). Vérifiez la longueur saisie, ou laissez le champ vide.' % (
+            libelle, ('%.2f' % valeur).rstrip('0').rstrip('.').replace('.', ',')), champ=cle)
 
 
 def _positif(maximum, *, strict=False):
