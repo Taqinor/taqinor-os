@@ -7,6 +7,7 @@ import { DELAI_PREPARATION_LONGUE_MS, MINUTES_DE_DELAI } from './telechargement'
 import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
 import { CARTE_PAR_DEFAUT } from './cartesGuide'
+import { publicDe } from './publics'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { lienEtape } from '../production/lienManque'
@@ -106,9 +107,13 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
           {carte.titre}
         </button>
         <p className="cdoc-carte-description">{carte.description}</p>
-        <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
-          <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
-        </span>
+        {/* DOC-PUBLIC — sur la ligne de la pastille : la carte ne grandit pas (les cinq tiennent à 1440 × 900). */}
+        <div className="cdoc-carte-etat">
+          <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
+            <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
+          </span>
+          <span className="cdoc-carte-public" data-zone="public">{publicDe(carte.livre === 'schema_unifilaire' ? carte.livre : carte.code)}</span>
+        </div>
         <AvisDeCarte carte={carte} />
         {carte.simulation === 'a_relancer' && calepinageId ? (
           <Link className="cdoc-carte-lien" to={lienEtape(calepinageId, 'resultats')} data-testid={`cal-docs-relancer-${carte.cle}`}>

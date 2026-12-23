@@ -19,6 +19,7 @@ import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
 import { attendLeCalcul, cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
+import { publicDe } from './publics'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 /* ============================================================================
@@ -276,6 +277,7 @@ function CarteDocument({
         <div>
           <p className="text-sm font-medium text-foreground">{entree.libelle}</p>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{entree.format}</p>
+          <p className="text-xs text-muted-foreground" data-zone="public">{publicDe(entree.code)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -563,6 +565,7 @@ function SectionSorties({
                 <div>
                   <p className="text-sm text-foreground">{sortie.libelle}</p>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{sortie.format}</p>
+                  <p className="text-xs text-muted-foreground" data-zone="public">{publicDe(sortie.code)}</p>
                   {/* Lot 69 (ACAL1721) — la ligne DXF dit ce que dit la carte guidée : même description, même avis
                       (`cartesGuide`, `AvisDeCarte`), au lieu de l'ancienne carte qui taisait « Enregistrez le calepinage… ». */}
                   {sortie.code === 'dxf' && carteDxf ? (

@@ -132,6 +132,7 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     expect(bouton).toBeEnabled()
     expect(screen.queryByTestId('cal-doc-motif-rapport_etude')).toBeNull()
     expect(screen.queryByTestId('cal-doc-manque-rapport_etude')).toBeNull()
+    expect(screen.getByTestId('cal-doc-sortie-rapport_etude')).toHaveTextContent('Pour : le client') // DOC-PUBLIC
   })
 
   it('sans conception (exemple_vide) : les DIX boutons sont inactifs, motif ET manque lisibles', async () => {
@@ -949,6 +950,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     for (const code of ['planche_pdf', 'plan_pose_pdf', 'note_calcul_pdf', 'dxf', 'tableur_csv', 'pack_technique']) {
       expect(await screen.findByTestId(`cal-doc-bouton-${code}`)).toBeInTheDocument()
     }
+    expect(screen.getByTestId('cal-doc-sorties-carte-plan_pose_pdf')).toHaveTextContent('Pour : le poseur') // DOC-PUBLIC
     // sortie indisponible : motif servi, bouton inactif
     expect(screen.getByTestId('cal-doc-bouton-plan_masse_pdf')).toBeDisabled()
     expect(screen.getByTestId('cal-doc-sorties-motif-plan_masse_pdf'))
@@ -1302,6 +1304,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     // `plan_cablage` n'est pas prêt dans l'exemple du contrat : son manque est celui du serveur, mot pour mot
     expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
     expect(documentDe('exemple', 'plan_cablage').manque[0].libelle).toBe('Schéma unifilaire (chaînage électrique)')
+    expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent('Pour : le poseur et le distributeur') // DOC-PUBLIC
   })
 
   it('N2 : la carte « Schéma électrique » d’un pompage est « sans objet », jamais « Il manque » ni un bouton de téléchargement actif', async () => {
