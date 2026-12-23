@@ -7,15 +7,48 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 
 | Tâche | Branche | SHA de tête | État |
 |---|---|---|---|
-| T1 rapport PDF lent | `lot69/cloud2-rapport-rapide` | `022394f4` | FAIT ; un test voisin rouge à départager sur Postgres (voir section) |
-| T2 ville inconnue | `lot69/cloud2-ville-inconnue` | `b675ce85` | FAIT ; DES CHIFFRES CHANGENT pour les nouveaux devis (voir section) ; pas encore rejoué sur base migrée |
-| T3 câbles, date de coupure | `lot69/cloud2-cables-niveau` | `605b06d4` | FAIT ; 3 modules à base non encore exécutés ; DATE de coupure à confirmer (voir section) |
-| T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | `73116640` | FAIT ; pas encore rejoué sur base migrée (voir section) |
+| T1 rapport PDF lent | `lot69/cloud2-rapport-rapide` | `e78f71aa` | FAIT, rejoué sur Postgres migré, base `e7222f72` fusionnée |
+| T2 ville inconnue | `lot69/cloud2-ville-inconnue` | `d3222795` | FAIT, rejoué sur Postgres migré (844 tests OK), base `e7222f72` fusionnée ; DES CHIFFRES CHANGENT pour les nouveaux devis |
+| T3 câbles, date de coupure | `lot69/cloud2-cables-niveau` | `605b06d4` | FAIT, rejoué sur Postgres migré (273 OK) ; DATE de coupure à confirmer |
+| T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | `73116640` | FAIT, rejoué sur Postgres migré (119 OK) |
 | T5 tri des 56 lignes `[ ]` | — | — | fait (lecture du code seulement, section T5 ci-dessous) |
 | T5 ACAL2174 rapport d'étude avec état servi | `lot69/cloud2-acal2174` | `886b06c4` | FAIT (non cochée) ; e2e et écran non joués ; exige un travailleur Celery (voir section) |
-| T5 ACAL2175 pose au sol vers la conception | `lot69/cloud2-acal2175` | `13d30ede` | PARTIELLE — NE PAS FUSIONNER SEULE (voir section) |
+| T5 ACAL2175 pose au sol vers la conception | `lot69/cloud2-acal2175` | `13d30ede` | PARTIELLE — NE PAS FUSIONNER SEULE ; rejouée sur Postgres migré (68 OK) |
 | T5 ACAL2177 annonce de l'onduleur appliqué | `lot69/cloud2-acal2177` | `5e0f2375` | PARTIELLE : annonce faite, heure d'en-tête non faite (voir section) |
 | T5 ACAL2178 | — | — | non lancée : corps de tâche à écrire (le plan dit « à écrire après la décision »), partie pompe réservée |
+
+## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
+
+La base de test (2 453 migrations) n'a été prête qu'après le retour des agents ; chaque branche a ensuite été rejouée par l'orchestrateur de cette session sur son clone, `python manage.py test <modules> --keepdb --parallel 2|3`.
+
+| Branche | Modules rejoués | Résultat |
+|---|---|---|
+| T1 `e78f71aa` | `test_acal_empreinte_livrable`, `test_calx300_section_pertes`, `test_calx297_rapport_etude`, `test_calx306_pages_rapport` | 182 tests, 1 échec : `test_insensible_aux_champs_volatils` — ÉCHOUE AUSSI sur la base seule (`e5151fc3` et `e7222f72`) |
+| T2 `d3222795` | `test_devis_sent`, `test_pdf_ville_figee` + les 26 modules ventes / calepinage qui lisent la mise en service | 844 tests, OK |
+| T2 (avant fusion de la base) | + `test_calx390_budgets_requetes`, `test_conception_lead` | 305 tests, 3 échecs + 4 erreurs, les 7 MÊMES que la base seule (`a16`, `a19`, `adev151`, 4 de `ContratConceptionLeadTests`) |
+| T3 `605b06d4` | ses 2 modules + `test_calx228_api_troncons`, `test_regles_calcul_nouveaux_rendus`, `test_regles_calcul_rendu_origine`, `calx70`, `calx391` | 273 tests, OK |
+| T4 `73116640` | `test_calx163_etape_thermique`, verrou (3 modules), `test_prod2_modele_thermique`, `test_acal_simuler_variante` | 119 tests, OK |
+| ACAL2174 `886b06c4` | `test_cal223_contrats`, `test_calx297_rapport_etude`, `test_acal_rapport_etude_servi` | 167 tests, 1 échec : `test_forme_des_tensions_par_chaine` — ÉCHOUE AUSSI sur la base seule |
+| ACAL2175 `13d30ede` | `test_moteur_async`, `test_acal_compte_surfaces_pose_partout` | 68 tests, OK |
+
+ROUGES DE LA BASE ELLE-MÊME (témoin sans aucune branche de cette session, à passer au banc de test ; cause non cherchée, et cet environnement n'a pas accès à `re.jrc.ec.europa.eu`) : `test_acal_empreinte_livrable::test_insensible_aux_champs_volatils`, `test_cal223_contrats::test_forme_des_tensions_par_chaine` (sur `e7222f72`) ; `test_calx390_budgets_requetes` a16 et a19, `test_conception_lead` adev151 + 4 de `ContratConceptionLeadTests` (sur `e5151fc3`, non rejoués sur `e7222f72`).
+
+Conflits avec la base avancée, RÉSOLUS sur les branches (un commit de fusion chacune, pas de force-push) :
+- T1 : `empreinte_livrable.py` (garde refigée des deux côtés) → version 3 = valeur de la base, version 4 refigée sur le code fusionné.
+- T2 : `selectors_deploiement.py` (deux clés de mise en service ajoutées au même endroit) → les deux gardées (`CLE_NOTE_RATIO_CHAMP`, `CLE_VILLE_ANCREE`).
+
+ASSEMBLAGE D'ESSAI (worktree jetable, rien poussé) : les 7 branches fusionnent SANS conflit sur `e7222f72`, dans l'ordre T1, T2, T3, T4, ACAL2174, ACAL2177, ACAL2175. Sur l'arbre assemblé : `check_forme_code` OK, `check_test_placement` OK, `lint-imports` 22 contrats tenus. LA GARDE DE RENDU EST À REFIGER APRÈS L'ASSEMBLAGE (`python backend/django_core/apps/calepinage/services/garde_rendu.py`) : sur cet arbre elle donne `VERSION_RENDU 4 : a2bd208c908fd47bb9967fcb351932dd96a7e16f0f983c4ccaa4a8e188ec5350`, différente de la valeur de la branche T1 seule (`998fbc37…`), une autre branche touchant du code gardé.
+
+## Ce qui attend une décision ou une autre lane
+
+1. T3 : la date `COUPURE_LONGUEURS_SAISIES = 24/12/2026` doit être le jour du déploiement du lot 73.
+2. T3 : dater aussi le contrôle « Prêt à envoyer » (`services/pret_a_envoyer.py`, réservé) avec `longueurs_saisies_ouvertes(...)`.
+3. T2 : ville VIDE ou devis sans lead (Casablanca dite à l'écran, envoi non bloqué) ; alias des 15 villes ; `selectors_conception.py:574` et `remplir_conceptions.py:151` sans `situe_par_la_pose` ; acceptation directe d'un brouillon ; agricole.
+4. ACAL2175 : ne pas fusionner sans `moteur.py::_calculer` (une ligne) ET une décision sur `NB_PANNEAUX_MAX = 200`.
+5. ACAL2177 : l'heure d'en-tête (horodater la saisie électrique ou créer une version).
+6. ACAL2174 : travailleur Celery à redémarrer au déploiement ; e2e et écran à jouer ; texte « jusqu'à 2 minutes ».
+7. ACAL2178 : corps de tâche à écrire.
+8. Rien n'a été vu dans un navigateur par cette session (pas de pile) : toutes les preuves à l'écran restent à faire.
 
 ## Environnement de test de cette session
 
