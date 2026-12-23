@@ -101,15 +101,44 @@ reste 4, garde refigée (`5cac505003…` après la fusion de la base). Aucun gel
 - `check_duplicats_litteraux.py` : un doublon reste, déjà dans la base et hors de cette branche
   (`EtapeResultats.test.jsx` / `EtapeSchema.test.jsx`).
 
-## Rejeu à l'écran
+## Rejeu à l'écran (joué, pas raisonné)
 
-En cours (pile locale de l'ERP, Playwright) : résultat inscrit ici dès qu'il est rendu.
+Pile locale de l'ERP construite depuis cette branche (Django + base de démonstration + frontend bâti),
+Chromium piloté par Playwright à 1440 × 900, toit tracé à la souris en mode expert, carte sans fond
+(aucune requête hors de la machine). Lectures : `#rp9-reco-panels` et la puce `[data-margin]`.
+
+- **O106-6, TIENT.** Rectangle 8 × 6 m, lu avant enregistrement, après rechargement, puis dans un onglet
+  neuf au stockage local vidé. Pente : « Pleine rive » 12 → 12 → 12, « Garder la marge » 10 → 10 → 10, sans
+  toucher 12 → 12 → 12. Plat : mêmes chiffres. 10 × 8 m, « Garder », retraits saisis 0,3 / 0,8 : 12 → 12,
+  champs relus. Les dossiers d'origine (18 → 12, 15 → 5) n'ont pas été rejoués : ce sont d'autres dossiers.
+- **O106-3, TIENT.** Pente, « Garder », retraits 1,5 / 1,0 / 0,8 / 0,5 / 0,3 / 0,2 / 0, besoin automatique.
+  7,3 × 7 m : latéral 6, 8, 8, 8, 8, 8, 8 ; extrémité 6, 8, 8, 8, 8, 8, 8. 8 × 6 m : latéral 6, 8, 8, 10,
+  10, 10, 10 ; extrémité 5, 6, 6, 10, 10, 10, 10. Jamais de baisse.
+- Parcours Guidé non rejoué à l'écran. Captures gardées hors dépôt (session).
+
+Défauts vus pendant ce rejeu :
+- Après réouverture, le compte posé devenait un plafond (pente 10 × 8 m : « Pleine rive » donne 21 avant
+  enregistrement, reste 12 après réouverture ; le champ du besoin passe de « — » à « 12 »). Suite d'O106-6,
+  en cours de correction.
+- Toit plat 8 × 6 m + « Garder » : le titre dit « Plein sud 0° · portrait » alors que le curseur
+  d'inclinaison commence à 5°. En cours d'examen.
+- Au premier coin posé, la carte passe de 547 à 495 px de haut : le sol glisse de 26 px sous le curseur.
+  Non traité.
 
 ## Tour 2 (en cours)
 
 Téléphone (feuille de réglages à 844 × 390, « facture manquante » à 390 px, en-tête, « Annuler / Rétablir »
-hors écran, zones tactiles sous 44 px) ; « Annuler » grisé après « Retirer un panneau » (coordonné avec
-`lot69/cloud5-brouillon`) ; restes du pavage (points 2 et 3 des restes).
+hors écran, zones tactiles sous 44 px) : en cours. Restes du pavage (points 2 et 3 des restes) : en cours.
+
+« Annuler » grisé après « Retirer un panneau » : la cause est `roof-tool-pro11.ts::setNeeded`, qui ne pousse
+aucune photo d'historique ; la branche `lot69/cloud5-brouillon` le corrige déjà (R105-12, `gesteReglage.ts`),
+prouvé par un essai joué sur les deux branches. Reste corrigé ici (`de8cd62791`) : le retrait du Guidé ne
+disait que « input », deux retraits d'affilée ne faisaient qu'un pas d'« Annuler » ; il dit maintenant
+« input » puis « change ». Non vérifié par un clic réel dans l'ERP.
+
+Serveur : la suite complète du calepinage n'est pas concluante dans ce conteneur (pas de stockage MinIO,
+limite de connexions, code fusionné pendant le run). Rejoués en série sur la vraie base : 12 modules
+proches des changements, 344 verts sur 347, les 3 échecs sont des dépôts de fichier vers MinIO absent.
 
 ## Restes
 
@@ -137,10 +166,11 @@ hors écran, zones tactiles sous 44 px) ; « Annuler » grisé après « Retirer
    (déjà vrai pour les gabarits de société) : avec le champ neuf, l'atelier et le serveur peuvent différer.
 5. Borne du champ « Dégagement » : 0 à 5 m, choisie faute de borne dans le code, à confirmer.
 6. Rotation d'obstacle : chantier à part (types et schéma, géométrie, traduction serveur, 3D, ombre, plan).
-7. Plan de pose : ronds et polygones restent dessinés en rectangle ; chevauchement possible des libellés
-   de deux obstacles proches (aucun PDF regardé à l'œil).
-8. `releve_obstacles.py` et `corpsReleve.js` (sous-ensemble fermé des types du relevé) non étendus aux
-   deux types neufs.
+7. Plan de pose : ronds et polygones dessinés à leur vraie forme (`0d542926bd`), libellés décalés quand ils
+   recouvriraient un voisin ou un module (`b04ed80c0b`) ; s'il n'y a aucune place libre le libellé reste
+   dessous. Positions lues dans le SVG, aucun PDF regardé à l'œil.
+8. `releve_obstacles.py` et `corpsReleve.js` : liste fermée VOULUE des types du relevé de terrain (contrat
+   `calepinage_releve.json`), rien n'y passe depuis l'atelier ; non étendue aux deux types neufs.
 9. O106-6 : un trou connu (pavage vide et `kwc` absent du document : rien n'est complété ni dit) ;
    retraits ne laissant aucune place : le total du site s'affiche vide ; `appliquerSection('environment')`
    re-pave encore (aucun appelant trouvé dans `frontend`) ; la tenue ne vaut que dans l'ERP.
