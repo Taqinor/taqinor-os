@@ -214,6 +214,8 @@ class PlancheCalepinage(SimpleTestCase):
                      calepinage_svg=SVG, calepinage_empreinte="calepinage ab12")
         self.assertIn(TITRE_CALEPINAGE, html)
         self.assertIn(SVG, html)
+        # P94-04 — l'empreinte de conception n'est plus imprimée au client.
+        self.assertNotIn("calepinage ab12", html)
         self.assertEqual(html.count('<div class="page">'),
                          base.count('<div class="page">') + 1)
         # Avant la page d'engagement.

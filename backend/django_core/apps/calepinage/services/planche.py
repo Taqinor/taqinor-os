@@ -978,13 +978,19 @@ def _mention_d_echelle(echelle):
             'se reporter à la barre d\'échelle.' % denominateur)
 
 
-def _mention_d_echelle_svg(cadre, echelle):
+#: La planche imprimée DANS le devis client (page A4) : la fraction et « tirage
+#: A3 » y seraient fausses, seule la barre reste juste à toute taille.
+MENTION_ECHELLE_REDUITE = "Se reporter à la barre d'échelle."
+
+
+def _mention_d_echelle_svg(cadre, echelle, piece_client=False):
     """R3-21 — la mention d'échelle, AU-DESSUS de la barre : sous elle, les
     graduations de la barre (à 5 mm, corps 3) étaient chevauchées par cette
     mention posée à 2 mm d'écart."""
     return ('<text x="%s" y="%s" font-size="3" fill="%s">%s</text>'
             % (_n(cadre[0] + 2.0), _n(cadre[1] + cadre[3] - 8.0 - 2.5),
-               GRIS_TEXTE, escape(_mention_d_echelle(echelle))))
+               GRIS_TEXTE, escape(MENTION_ECHELLE_REDUITE if piece_client
+                                  else _mention_d_echelle(echelle))))
 
 
 #: ACAL601 — la légende d'un module dont l'orientation n'est pas enregistrée.
@@ -1280,7 +1286,8 @@ def _pied_svg(texte):
 
 
 def svg_de_planche(geometrie, *, titre='', sous_titre='', bandeau=(), pied='',
-                   contenu=CONTENU_IMPLANTATION, interne=False):
+                   contenu=CONTENU_IMPLANTATION, interne=False,
+                   piece_client=False):
     """Compose le SVG A3 paysage de la planche. Ne recalcule aucune grandeur.
 
     ``bandeau`` est une suite de lignes de texte DÉJÀ composées par l'appelant
@@ -1304,10 +1311,12 @@ def svg_de_planche(geometrie, *, titre='', sous_titre='', bandeau=(), pied='',
     if geometrie.get('etendue') or not surfaces:
         feuilles.append(_corps_feuille_toit(
             geometrie, titre=titre, sous_titre=sous_titre, bandeau=bandeau,
-            pied=pied, contenu=contenu, interne=interne))
+            pied=pied, contenu=contenu, interne=interne,
+            piece_client=piece_client))
     for surface in surfaces:
         feuilles.append(_corps_feuille_surface(
-            surface, titre=titre, pied=pied, contenu=contenu, interne=interne))
+            surface, titre=titre, pied=pied, contenu=contenu, interne=interne,
+            piece_client=piece_client))
     if len(feuilles) == 1:
         return _svg_a3(feuilles[0])
     return _svg_empile(feuilles)
@@ -1357,7 +1366,8 @@ def _svg_empile(feuilles):
 
 
 def _corps_feuille_surface(surface, *, titre='', pied='',
-                           contenu=CONTENU_IMPLANTATION, interne=False):
+                           contenu=CONTENU_IMPLANTATION, interne=False,
+                           piece_client=False):
     """ACAL260 — la feuille DÉDIÉE d'une surface de pose : son contour, ses
     tables posées par le moteur (sauf plan de toiture), cotée, à l'échelle,
     dans le repère local du moteur — jamais projetée sur le toit."""
@@ -1391,7 +1401,7 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
     cadre = _cadre_de_dessin()
     morceaux.append(_barre_echelle_svg(cadre[0] + 2.0,
                                        cadre[1] + cadre[3] - 8.0, echelle))
-    morceaux.append(_mention_d_echelle_svg(cadre, echelle))
+    morceaux.append(_mention_d_echelle_svg(cadre, echelle, piece_client))
     modules = surface['modules']
     lignes = [
         'Surface de pose : %s (%s)' % (surface['libelle'], genre),
@@ -1478,7 +1488,8 @@ TITRE_FEUILLE_SURFACE = 'Surface de pose (feuille dédiée)'
 
 
 def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
-                        pied='', contenu=CONTENU_IMPLANTATION, interne=False):
+                        pied='', contenu=CONTENU_IMPLANTATION, interne=False,
+                        piece_client=False):
     """La feuille du TOIT — le dessin d'avant ACAL260, inchangé."""
     etendue = geometrie.get('etendue')
     if not etendue:
@@ -1555,7 +1566,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
                                        cadre[1] + cadre[3] - 8.0, echelle))
     # CAL194 — l'échelle NOMMÉE, avec sa condition de validité. Elle ne
     # remplace jamais la barre : elle la complète.
-    morceaux.append(_mention_d_echelle_svg(cadre, echelle))
+    morceaux.append(_mention_d_echelle_svg(cadre, echelle, piece_client))
 
     morceaux.extend(_bandeau_svg(titre, sous_titre, bandeau, geometrie,
                                  contenu, interne))
@@ -1744,7 +1755,10 @@ def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
     ACAL92 — ``document=`` rend un AUTRE document que la conception courante
     (l'instantané figé d'un devis remplacé,
     ``selectors.conception_figee_du_devis``) ; l'appelant fournit alors son
-    ``pied``. ACAL248 — ``roof_layout`` : même rôle (l'instantané accepté que
+    ``pied``. ``piece_client=True`` — la planche imprimée dans le devis remis
+    au client (page A4) : ni empreinte ni version du moteur au pied, ni source
+    interne d'une zone (« note de calcul société »), ni échelle d'un tirage
+    A3. ACAL248 — ``roof_layout`` : même rôle (l'instantané accepté que
     le chantier a reçu, pour l'as-built) ; ``document`` l'emporte si les deux
     sont donnés.
     """
@@ -1760,15 +1774,22 @@ def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
         else getattr(calepinage, 'roof_layout', None),
         # D-ACAL-149 — faux pour un devis envoyé avant la coupure seulement.
         toit_plat_corrige=options.pop('toit_plat_corrige', True))
+    piece_client = options.pop('piece_client', False)
+    if piece_client:
+        geometrie = {**geometrie, 'zones_interdites': [
+            {**zone, 'source': ''}
+            for zone in geometrie.get('zones_interdites') or ()]}
     return svg_de_planche(
         geometrie,
         titre=options.pop('titre', None) or str(calepinage),
         sous_titre=options.pop('sous_titre', ''),
         bandeau=options.pop('bandeau', ()),
-        pied=options.pop('pied', None)
-        or pied_du_calepinage(calepinage, moment=moment),
+        pied='' if piece_client else (
+            options.pop('pied', None)
+            or pied_du_calepinage(calepinage, moment=moment)),
         # ACAL1003 — vrai SEULEMENT pour l'atelier (views/sorties.py).
-        interne=options.pop('interne', False))
+        interne=options.pop('interne', False),
+        piece_client=piece_client)
 
 
 def planche_svg_ou_vide(calepinage, *, roof_layout=None):

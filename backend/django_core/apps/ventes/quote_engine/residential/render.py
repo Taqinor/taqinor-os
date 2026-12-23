@@ -109,10 +109,6 @@ def page_calepinage(ctx) -> str:
     mesurer. AUCUN montant (ni prix, ni marge) n'y figure."""
     d, C = ctx["d"], ctx["C"]
     serif = ctx["fonts"]["serif"]
-    empreinte = (d.get("calepinage_empreinte") or "").strip()
-    empreinte_html = (
-        f'<div class="pc-emp">{theme._esc(empreinte)}</div>'
-        if empreinte else "")
     return f"""
 <style>
 .pc-wrap {{ padding:11mm 14mm 0 14mm; }}
@@ -126,7 +122,6 @@ def page_calepinage(ctx) -> str:
 .pc-planche svg {{ max-width:100%; height:auto; }}
 .pc-note {{ margin-top:9px; font-size:7.2pt; color:{C['muted']};
   font-style:italic; }}
-.pc-emp {{ margin-top:6px; font-size:6.6pt; color:{C['muted_2']}; }}
 </style>
 <div class="pc-wrap">
   <div class="pc-kicker">{cover.libelle_cat(d, "rpdf_cal_kicker")}</div>
@@ -134,7 +129,6 @@ def page_calepinage(ctx) -> str:
   <div class="pc-intro">{cover.libelle_cat(d, "rpdf_cal_intro")}</div>
   <div class="pc-planche">{d.get("calepinage_svg") or ""}</div>
   <div class="pc-note">{cover.libelle_cat(d, "rpdf_cal_note")}</div>
-  {empreinte_html}
 </div>
 """
 
