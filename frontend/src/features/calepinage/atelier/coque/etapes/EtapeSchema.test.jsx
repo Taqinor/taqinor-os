@@ -1037,13 +1037,14 @@ const Lieu = () => { const l = useLocation(); return <p data-testid="lieu">{l.se
 const rendrePoints = (props = {}) => render(
   <MemoryRouter><EtapeResultats calepinageId={1} {...props} /><Lieu /></MemoryRouter>,
 )
+const preparerResultats = () => {
+  isolerLesLectures(); oublierLecturesServies()
+  calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+  calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+}
 describe('Étape Résultats — points électriques à régler (ACAL2171)', () => {
-  beforeEach(() => {
-    isolerLesLectures(); oublierLecturesServies()
-    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
-    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
-    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
-  })
+  beforeEach(preparerResultats)
   it('ACAL2171 — la phrase, le bouton, le chiffre gardé ; 1 au singulier, 0 rien', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))) })
     const manque = (nombre) => ({ parcours: { manque: [{ code: 'materiel_designe', etape: 'electrique', gravite: 'a_regler', nombre, message: 'm' }] } })
@@ -1056,6 +1057,33 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
     cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)
     expect(screen.queryByTestId('cal-res-points-electriques')).toBeNull()
+  })
+})
+
+// Ici car `EtapeResultats.test.jsx` dépasse 2 000 lignes.
+describe('Étape Résultats — chutes de tension (P102-03)', () => {
+  beforeEach(preparerResultats)
+  const complet = () => {
+    const base = contrat('calepinage_resultat', 'exemple')
+    base.cascade.postes_lisibles = {
+      depart_kwh: 16800, arrivee_kwh: 13700, arrivee_pct: 81.4, total_pct: 18.6, motif_absence: '',
+      postes: [
+        { poste: 'ombres_proches', libelle: 'Ombres proches', perte_kwh: 504, perte_pct: 3.0, statut: 'compte', etapes: [] },
+        { poste: 'poussiere', libelle: 'Poussière', perte_kwh: null, perte_pct: null, statut: 'non_compte', etapes: [] },
+        { poste: 'chaleur', libelle: 'Chaleur', perte_kwh: 1075, perte_pct: 6.4, statut: 'compte', etapes: [] },
+      ],
+    }
+    return base
+  }
+  it('la chute avec la longueur utilisée, et la longueur saisie pas encore comptée ; rien sans câble servi', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...complet(), ...contrat('calepinage_resultat', 'longueurs_saisies_non_comptees') } })
+    rendrePoints()
+    const bloc = await screen.findByTestId('p102-chutes-tension', {}, { timeout: 8000 })
+    expect(bloc).toHaveTextContent('Courant continu (panneaux → onduleur) : 1,62 % sur 28 m, câble 6 mm²')
+    expect(within(bloc).getByTestId('p102-longueur-non-comptee')).toHaveTextContent('Liaison AC (onduleur → tableau) — longueur saisie : 80,0 m ; longueur utilisée : aucune')
+    cleanup(); isolerLesLectures(); calepinageApi.calepinages.resultat.mockResolvedValue({ data: complet() }); rendrePoints()
+    await screen.findByText('Ce que ce résultat suppose', {}, { timeout: 8000 })
+    expect(screen.queryByTestId('p102-chutes-tension')).toBeNull()
   })
 })
 
