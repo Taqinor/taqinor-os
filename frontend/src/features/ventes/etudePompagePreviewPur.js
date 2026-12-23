@@ -433,6 +433,17 @@ export function messagePompeSansPrix(donnees) {
     + (autres.length ? ` Autres pompes qui conviendraient, aussi sans prix : ${autres.join(', ')}.` : '')
 }
 
+/** P99-16 — le devis en cours a des articles mais plus de variateur (rôle déclaré, sinon nom, comme le serveur). */
+export const PHRASE_SANS_VARIATEUR = 'Ce devis n’a plus de variateur : les chaînes ne peuvent pas être vérifiées.'
+export function devisSansVariateur(lignes, produits) {
+  const parId = new Map((produits || []).map((p) => [String(p.id), p]))
+  const articles = (lignes || [])
+    .filter((l) => l?.produit && !l.optionnelle && (l.typeLigne ?? 'produit') === 'produit')
+    .map((l) => parId.get(String(l.produit))).filter(Boolean)
+  return articles.length > 0 && !articles.some((p) => (p.role_pompage
+    ? p.role_pompage === 'variateur_pompage' : /variateur/i.test(p.nom || '')))
+}
+
 /** AGQ26 (C-AGQ-025) — le site du lead pour l'aperçu : ville de calcul + GPS, jamais inventés. */
 export function siteDuLead(villeCalcul, lead) {
   return { ville: villeCalcul || '', lat: lead?.gps_lat ?? '', lon: lead?.gps_lng ?? '', panneauxPose: lead?.panneaux_atelier ?? null }

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { manquesAtelierPompage } from '../../ventes/quote/entreesPompageLead'
+import { PHRASE_SANS_VARIATEUR } from '../../ventes/etudePompagePreviewPur'
 import { totalPose } from '../surfacePose'
 
 /* ACAL1268 (D-ACAL-66 = outil_pose) — l'atelier d'un lead de POMPAGE est un outil de pose : le renvoi clair vers le devis
@@ -62,6 +63,7 @@ export default function OutilPosePompage({ contexte, phrase }) {
       <p className="cal-res-sourdine m-0">Le pompage se chiffre depuis le devis agricole.</p>
       <PrealablesDevisAgricole contexte={contexte} />
       <EcartDevisPompage contexte={contexte} />
+      {contexte?.devis_pompage?.variateur === false && <p role="alert" className="m-0">{PHRASE_SANS_VARIATEUR}</p>}
       {/* Le parcours Guidé n'a pas d'étape Pompage : son entrée est ici, que le pompage soit déjà calculé ou non. */}
       {(contexte?.pompage_saisie || contexte?.cible?.devis_agricole?.id != null) && <Link to="?onglet=pompage" className="cal-res-lien" style={{ alignSelf: 'flex-start' }}>Ouvrir le calcul du pompage</Link>}
       <LienDevisAgricole contexte={contexte} />

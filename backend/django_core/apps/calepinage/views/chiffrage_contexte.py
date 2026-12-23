@@ -65,7 +65,7 @@ def _devis_agricole_du_lead(contexte, calepinage, requis):
     par le sélecteur de ventes, aucun prix). Quand le lead exige le devis
     agricole mais que la conception rangée ne le dit pas encore,
     ``cible.devis_agricole`` est complété : l'atelier ouvre le devis existant.
-    ``devis_pompage`` (P99-15) : ``{panneaux, brouillon, lie}`` de CE devis, pour dire l'écart
+    ``devis_pompage`` (P99-15) : ``{panneaux, brouillon, variateur, lie}`` de CE devis, pour dire l'écart
     avec la pose ; aucune référence, donc servi à tous."""
     if requis is None:
         requis = (contexte.get('chiffrage') or {}).get('marche') == 'agricole'

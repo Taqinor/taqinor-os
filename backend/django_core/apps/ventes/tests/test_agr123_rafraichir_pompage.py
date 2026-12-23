@@ -592,3 +592,23 @@ class DevisAgricoleSuitLaPoseTests(_Base):
         with self.assertRaises(SyncLayoutError):
             sync_devis_from_layout(devis, self._pose(14), self.user)
         self.assertEqual(self._quantites(devis)[self.panneau.pk], 22)
+
+
+class VariateurSupprimeTests(_Base):
+    """P99-16 — la ligne variateur supprimée : l'étude le dit et ne vérifie plus aucune chaîne."""
+
+    def test_sans_variateur_aucune_chaine_verifiee(self):
+        phrase = "Ce devis n'a plus de variateur : les chaînes ne peuvent pas être vérifiées."
+        facture = {'pompe': {'nom': 'P', 'pompe_kw': 5.5}, 'nb_pompes': 1, 'variateur': None,
+                   'nb_variateurs': 0, 'nb_panneaux': 15, 'modeles_panneaux': 1,
+                   'panneau': {'pmax_wc': 710, 'voc_v': 48.7, 'vmp_v': 40.8, 'isc_a': 18.5,
+                               'imp_a': 17.4, 'coef_voc_pct_c': -0.25}}
+        for mode in ('neuve', 'existante'):
+            with self.subTest(mode=mode):
+                _p, _kw, variateur, champ, alertes = pompage._systeme_facture(
+                    facture, mode_pompe=mode, hmt_m=80, serie=None, plaque_kw=5.5,
+                    debit_declare=None, commun={}, pompe_actuelle={'kw': 5.5},
+                    puissance_actuelle={'kw': 5.5, 'cv': 7.5})
+                self.assertIsNone(variateur['nom'])
+                self.assertIn(phrase, [a['message'] for a in alertes])
+                self.assertFalse(((champ or {}).get('chaines') or {}).get('verifiable'))

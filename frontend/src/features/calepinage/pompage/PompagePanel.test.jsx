@@ -1038,6 +1038,11 @@ describe('P99-15 — l’atelier de pompage dit l’écart avec le devis', () =>
     expect(screen.getByRole('link', { name: 'Mettre à jour le devis' })).toHaveAttribute('href', '/ventes/devis/77')
   })
 
+  it('P99-16 — variateur supprimé du devis : la phrase est dite à l’atelier', () => {
+    monter({ ...servi(), variateur: false }, 22)
+    expect(screen.getByRole('alert')).toHaveTextContent('Ce devis n’a plus de variateur : les chaînes ne peuvent pas être vérifiées.')
+  })
+
   it('devis non lié : l’écart se lit, sans geste sans issue', () => {
     monter({ ...servi(), lie: false }, 17)
     expect(screen.getByRole('alert')).toHaveTextContent('17 posés')

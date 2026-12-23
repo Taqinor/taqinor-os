@@ -156,7 +156,7 @@
     }
   },
   "exemple_devis_pompage": {
-    "devis_pompage": {"panneaux": 22, "brouillon": true, "lie": true}
+    "devis_pompage": {"panneaux": 22, "brouillon": true, "variateur": true, "lie": true}
   },
   "exemple_pompe_devis": {
     "pompe_devis": {

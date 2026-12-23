@@ -407,7 +407,28 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual(self._par_designation(), (1, 6))
         self.assertEqual(self._contexte()['devis_pompage'],
-                         {'panneaux': 6, 'brouillon': True, 'lie': True})
+                         {'panneaux': 6, 'brouillon': True, 'variateur': False, 'lie': True})
+
+    def test_agricole_sans_variateur_bloque_l_envoi_en_mots_clairs(self):
+        """P99-16 — la ligne variateur manque : contrôle bloquant nommé ; elle revient : plus rien."""
+        from apps.calepinage.services.pret_a_envoyer import controles_de_porte
+        self._agricole()
+        self._sur_un_lead_agricole()
+        self._statut(Devis.Statut.BROUILLON)
+
+        def lire():
+            return {c['code']: c for c in controles_de_porte(self.calepinage)}
+
+        controle = lire()['variateur_devis']
+        self.assertEqual((controle['etat'], controle['cause']), (
+            'bloquant',
+            "Ce devis n'a plus de variateur : les chaînes ne peuvent pas être vérifiées."))
+        variateur = Produit.objects.create(
+            company=self.company, nom='Variateur solaire 5,5 kW', sku='AGR16-VAR',
+            role_pompage='variateur_pompage', prix_vente=Decimal('5000'), quantite_stock=1)
+        LigneDevis.objects.create(devis=self.devis, produit=variateur, designation=variateur.nom,
+                                  quantite=1, prix_unitaire=Decimal('5000'))
+        self.assertNotIn('variateur_devis', lire())
 
     def _sur_un_lead_agricole(self):
         from apps.crm.models import Lead

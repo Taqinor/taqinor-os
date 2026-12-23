@@ -2093,7 +2093,7 @@ class PompageSansOnduleurNiSimulationTest(SimpleTestCase):
 
         with mock.patch.object(m, '_portes', return_value=[]), \
                 mock.patch.object(m, '_devis_lie', return_value=[]):
-            with mock.patch(EST_POMPAGE, return_value=True):
+            with mock.patch(EST_POMPAGE, return_value=True), mock.patch.object(m, '_variateur_du_devis', lambda c: []):
                 codes = [c['code'] for c in controles_de_porte(_Calepinage(resultat=None))]
             self.assertNotIn('simulation_fraiche', codes)
             with mock.patch(EST_POMPAGE, return_value=False):
