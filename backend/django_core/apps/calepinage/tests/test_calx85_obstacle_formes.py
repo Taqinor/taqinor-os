@@ -418,6 +418,18 @@ class PansSuperposesTest(SimpleTestCase):
             with self.subTest(b=b, attendue=attendue):
                 self.assertAlmostEqual(aire_commune_m2(a, b), attendue, places=1)
 
+    def test_un_creux_pose_sur_une_diagonale_ne_fausse_pas_la_decoupe(self):
+        """Toit en L dont le creux tombe exactement sur une diagonale : la découpe rendait 14,82 m² de trop."""
+        from core.calepinage import recouvrement
+
+        en_l = [(0, 8), (-8, 8), (-8, -8), (0, -8), (0, 0), (8, 0), (8, 8)]
+        for sens in (en_l, en_l[::-1]):
+            for depart in range(len(sens)):
+                contour = sens[depart:] + sens[:depart]
+                with self.subTest(contour=contour):
+                    triangles = recouvrement._trianguler(contour)
+                    self.assertAlmostEqual(sum(recouvrement._aire_signee(t) for t in triangles), 192.0, places=9)
+
     def test_deux_pans_superposes_bloquent_et_sont_nommes(self):
         controle = self._controle([{'label': 'A', 'vertices': self._rect(0, 0, 10, 10)},
                                    {'label': 'B', 'vertices': self._rect(6, 5, 10, 10)}])
