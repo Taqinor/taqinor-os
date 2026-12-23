@@ -2,14 +2,70 @@
 
 État au 22/12/2026, 23 h 59 UTC. Tête testée : `e88a097a` = `lot69/base-73b` (`e5151fc3`) + `lot69/ci73-serveur` fusionnée.
 
+## Synthèse (fin de tour)
+
+Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non poussée) : `7f02e3ea75` = `e7222f7256` + les dix branches ci-dessous, fusionnées sans conflit. Rien n'est fusionné ni proposé en PR.
+
+### Branches poussées
+
+| Branche | SHA | Contenu | À relire |
+|---|---|---|---|
+| `lot69/cloud-note-relance` | `72b0f1e5d0` | T3 : produit + test | Variante désormais périmée comme son calepinage |
+| `lot69/cloud-imports-croises` | `556911af68` | Produit : import regroupé derrière le module-pont | |
+| `lot69/cloud-chaines-dxf` | `9ac44b5efc` | Tests | |
+| `lot69/cloud-chaines-saisie` | `16a5134e2a` | Tests (2 commits) | Second commit : un refus cite le numéro affiché, pas le numéro tapé |
+| `lot69/cloud-ombrage-image` | `8e8b431335` | Tests | |
+| `lot69/cloud-empreinte-budgets` | `5eda8ed596` | Tests (2 commits) | Fixtures changées ; date du calcul dans l'empreinte |
+| `lot69/cloud-retard-ventes` | `6111e10132` | Tests (2 commits) | |
+| `lot69/cloud-io-layout` | `539bec19a6` | Tests | |
+| `lot69/cloud-calx389` | `5c694b22d6` | Test (instrument de mesure) | Rouge présent aussi sur `main` (suite de nuit) |
+| `lot69/cloud-ventes-nouveaux` | `af3014d697` | Tests (3 commits) | Une empreinte de code refigée |
+
+### Django sur la tête d'intégration `7f02e3ea75` (bases fraîches, `--exclude-tag=pdf --exclude-tag=slow`)
+
+| Label | Exécutés | Rouges |
+|---|---|---|
+| `apps.calepinage` | 9 280 | 2 |
+| `apps.ventes` | 12 099 | 1 |
+| `apps.crm` | 5 979 | 0 (passé sur l'intégration à sept branches ; non rejoué après les trois dernières, qui ne touchent pas crm) |
+| `apps.stock` | 3 514 | 0 (idem) |
+| `core` | 3 591 | 0 réel (idem ; un faux rouge d'environnement expliqué plus bas) |
+
+`test_calx389_budget_simulation` (tag `slow`) : vert.
+
+### Rouges restants
+
+| Test | Classement | Cause |
+|---|---|---|
+| `apps.calepinage.tests.test_acal_nombre_unique.NombreUniqueTest.test_aucune_nouvelle_copie` | Défaut du produit, **fichier réservé** | `services/arbitrage_devis.py:55`, `_nombre` recopié par `745fe2b203`. Correctif proposé plus bas. |
+| `apps.calepinage.tests.test_acal_services_sans_orphelin.ServicesSansOrphelinTest.test_aucun_module_de_services_sans_importeur_hors_tests` | Sujet de la lane du portable | `services/garde_rendu.py` sans importeur hors tests. |
+| `apps.ventes.tests.test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques` | Environnement de ce banc | HTML identique à `origin/main` ; vert en CI sur `e7222f7256` selon le run 51208941401. Cause précise non identifiée. |
+| `frontend/src/lib/format.guard.test.mjs` « VX75 » (`node --test`) | Défaut du produit, **fichier réservé** | `features/calepinage/releve/releveTelephone.js:230`, `.toLocaleString(` natif. Vu sur `e88a097a` ; rejeu sur `e7222f7256` en cours. |
+
+### Défauts du produit trouvés et NON corrigés (fichiers réservés ou hors périmètre)
+
+1. **Brouillon écrit sans geste** (ACAL1661) — `brouillon.js` + `ToitureDesign.jsx` ; détail en section T2.
+2. **`.toLocaleString(` natif** — `releveTelephone.js:230`.
+3. **Copie de lecture de nombre** — `arbitrage_devis.py:55` ; correctif en section T1.
+4. À vérifier, lu dans le code seulement : message brut d'alerte de pompage dans la charge publique (`public/noyau.py:196`).
+5. Fragilités du contrôle d'inventaire des permissions (`core/rbac_inventory.py:250` ; artefact non suivi).
+6. L'exemple de `contract_samples/roof_layout_v2.schema.json` contredit sa description (`neededPanels` sur un pan automatique).
+
+### Non exécuté
+
+- Backend hors des cinq labels ; tests tagués `pdf` ; les tests tagués `slow` autres que calx389 ; suite RLS.
+- vitest sur `e7222f7256` : rejeu en cours (la passe complète verte date de `e88a097a`, 813 fichiers ont changé depuis).
+- Playwright, `apps/yanbow-web`.
+- Réseau sortant filtré sur ce banc (PVGIS refusé) : effet éventuel sur des tests non mesuré.
+
 ## État des tâches
 
 | Tâche | État |
 |---|---|
-| T1 — tests Django | Exécutés (détail ci-dessous). 26 rouges restent sur la tête `e7222f7256` ; six lanes de correction en cours. |
-| T2 — vitest | FINI, tout vert sur machine propre (détail ci-dessous). Sous charge : 0 rouge reproduit, 1 défaut du produit trouvé (ACAL1661, fichier réservé). |
-| T3 — note « relancer la simulation » | Poussée : `lot69/cloud-note-relance` @ `72b0f1e5d0`. Tests avec base NON rejoués (attendent T1). |
-| T4 — gardes hôte | Voir ci-dessous. |
+| T1 — tests Django | Fini pour les cinq labels ; 3 rouges restants, tous expliqués. |
+| T2 — vitest | Fini sur `e88a097a` (tout vert, 1 rouge `node --test`) ; rejeu sur `e7222f7256` en cours. |
+| T3 — note « relancer la simulation » | Poussée et rejouée avec la base. |
+| T4 — gardes hôte | Finies sur `7f02e3ea75` : toutes vertes. |
 
 ## T1 — tests Django
 
@@ -194,19 +250,10 @@ Branche `lot69/cloud-note-relance` @ `72b0f1e5d0` (un commit, 2 fichiers : `serv
 - Ajout à relire par l'orchestrateur : une VARIANTE (sans lead à elle) est maintenant comparée avec le lead de son calepinage, donc périmée comme lui. Non vérifié : qu'une variante périmée est bien relancée seule (le motif dit « la simulation est refaite »).
 - Exécuté : 3 modules sans base, 133 tests verts ; les 2 tests visés rouges sur l'ancien produit. NON exécuté : les 26 modules liés qui demandent la base.
 
-## T4 — gardes hôte (sur `e88a097a`)
+## T4 — gardes hôte
 
-Verts : `check_test_placement --base origin/main`, `check_tests_source_regex`, `check_frontend_errors`, `check_api_shapes`, `check_resultat_ecrivain_unique`, `check_ownership`, `check_taches_cablage`, `check_ancres_taches`.
+Sur la tête d'intégration `7f02e3ea75` : **toutes vertes** — `check_forme_code --base origin/main`, `check_test_placement --base origin/main`, `check_tests_source_regex`, `check_frontend_errors`, `check_api_shapes`, `check_services_appeles`, `check_resultat_ecrivain_unique`, `check_ownership`, `check_taches_cablage`, `check_ancres_taches`, `flake8 backend --max-line-length=120 --exclude=migrations,parked`, `lint-imports` (22 contrats tenus, 0 cassé).
 
-Rouge NOUVEAU (job CI `frontend-static`, fichier réservé, non corrigé ici) :
+Les deux gardes rouges de la première passe (`e88a097a`) sont vertes sur la tête actuelle : `check_forme_code` (`ToitureDesign.jsx`) et `check_services_appeles` (`empreinte_du_rendu`). Le TEST Django jumeau `test_acal_services_sans_orphelin` reste rouge (module `garde_rendu.py` sans importeur).
 
-- `node --test "src/**/*.test.mjs"` (frontend) : 4 730 tests, 4 726 verts, 3 sautés, **1 rouge** — `src/lib/format.guard.test.mjs:82` « VX75 — aucun nouveau .toLocaleString( hors lib/format.js » : `frontend/src/features/calepinage/releve/releveTelephone.js:230` appelle un `.toLocaleString(` natif. Défaut du produit (garde non relevable). Correction : passer par `formatNumber` / `formatDate` de `lib/format.js` à cette ligne. Dossier `releve/**` réservé.
-
-Rouges déjà connus (traités par une lane du portable, non corrigés ici) :
-
-- `check_forme_code --base origin/main` : `frontend/src/pages/ventes/ToitureDesign.jsx`, 2 007 lignes, +30 lignes logiques nettes (budget 0).
-- `check_services_appeles` : `backend/django_core/apps/calepinage/services/garde_rendu.py:139` `empreinte_du_rendu` sans appelant hors test (commit `d316c30d`).
-
-`eslint` du frontend (`npm run lint`) : vert. `lint-imports` (depuis `backend/django_core`) : 22 contrats tenus, 0 cassé.
-
-En cours : `flake8 backend --max-line-length=120 --exclude=migrations,parked`.
+`eslint` du frontend et `node --test "src/**/*.test.mjs"` : passés sur `e88a097a` (eslint vert ; node:test 4 730 tests, 1 rouge VX75, 3 sautés) ; rejeu sur `e7222f7256` en cours.
