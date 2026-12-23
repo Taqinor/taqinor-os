@@ -103,6 +103,7 @@ import {
   formatNumber,
   hasTwoOptions,
   showVariantSelector,
+  variantesServables,
   recommendedOption,
   optionTtc,
   hasRealPrice,
@@ -751,7 +752,11 @@ const dimAvec: DimensionnementOption | null = divergentSizing ? dimensionnementO
 // résolue par `reco` — jamais un second calcul de « quelle option recommander »).
 const recoVariante: VarianteServable = reco === 'avec_batterie' ? 'avec' : 'sans';
 const dimReco = recoVariante === 'avec' ? dimAvec : dimSans;
-const dimOther = recoVariante === 'avec' ? dimSans : dimAvec;
+// P97-07 — « l'autre option » n'existe que si le client peut la LIRE : servie par le contrat, et avec des
+// panneaux. Un devis à une seule option sert l'autre côté à zéro panneau ; ce n'est pas une option.
+const dimAutreCote = recoVariante === 'avec' ? dimSans : dimAvec;
+const dimOther = dimAutreCote !== null && dimAutreCote.nbPanneaux !== 0
+  && variantesServables(data).includes(recoVariante === 'avec' ? 'sans' : 'avec') ? dimAutreCote : null;
 // Le chiffre « phare » (kWc/panneaux) devient celui de l'option AFFICHÉE
 // (recommandée) quand les deux options divergent — jamais un mélange des
 // deux tailles. Repli sur le scalaire historique quand ce côté-là ne porte
@@ -2918,7 +2923,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               on le dit sobrement, avec un renvoi vers #options pour le
               dimensionnement de l'autre option — jamais un mélange muet des
               deux tailles. Rien de neuf quand `divergentSizing` est faux. */}
-          {divergentSizing && (heroKwc || heroNbPanneaux) && (
+          {dimOther && (heroKwc || heroNbPanneaux) && (
             <p class="mt-1 text-xs text-lune-faint">
               <span data-i18n
                 data-fr={`Dimensionnement de l’option ${optionLabel(reco ?? 'sans_batterie')}. `}
@@ -4549,7 +4554,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                       ce dimensionnement (falaise tarifaire) est celui de
                       l'option AFFICHÉE : une clause sobre le précise, sans
                       refonte du bloc. */}
-                  {divergentSizing && (
+                  {dimOther && (
                     <p class="mt-2 text-xs text-lune-faint" data-i18n
                       data-fr={`Dimensionnement décrit ici : l’option ${optionLabel(reco ?? 'sans_batterie')}.`}
                       data-en={`Sizing described here: the ${optionLabelEn(reco ?? 'sans_batterie')} option.`}
