@@ -7,6 +7,7 @@ import { DELAI_PREPARATION_LONGUE_MS, MINUTES_DE_DELAI } from './telechargement'
 import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
 import { CARTE_PAR_DEFAUT } from './cartesGuide'
+import { publicDeLaPiece } from './publicDesPieces'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { lienEtape } from '../production/lienManque'
@@ -97,6 +98,7 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
     return () => { clearTimeout(minuterie); setLongue(false) }
   }, [preparation])
   const etat = etatDeLaCarte(carte)
+  const destinataire = publicDeLaPiece(carte.livre || carte.code) // D107-9 — le public de ce que la carte LIVRE
   return (
     <article data-testid="cal-docs-carte" data-document={carte.cle} data-disponible={disponible ? 'oui' : 'non'}
       data-choisie={choisie ? 'oui' : 'non'} className="cdoc-carte">
@@ -106,9 +108,12 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
           {carte.titre}
         </button>
         <p className="cdoc-carte-description">{carte.description}</p>
-        <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
-          <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
-        </span>
+        <div className="cdoc-carte-etat">
+          <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
+            <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
+          </span>
+          {destinataire ? <span className="cdoc-carte-public" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
+        </div>
         <AvisDeCarte carte={carte} />
         {carte.simulation === 'a_relancer' && calepinageId ? (
           <Link className="cdoc-carte-lien" to={lienEtape(calepinageId, 'resultats')} data-testid={`cal-docs-relancer-${carte.cle}`}>

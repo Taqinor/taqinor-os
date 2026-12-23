@@ -19,6 +19,7 @@ import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
 import { attendLeCalcul, cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
+import { publicDeLaPiece } from './publicDesPieces'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 /* ============================================================================
@@ -254,6 +255,13 @@ function ResultatPost({ resultat }) {
   )
 }
 
+/** D107-9 — le destinataire d'une pièce de la vue Expert ; rien quand son code n'est pas au registre. */
+function PublicDeLaPiece({ code }) {
+  const destinataire = publicDeLaPiece(code)
+  return destinataire
+    ? <p className="text-xs text-muted-foreground" data-testid={`cal-doc-public-${code}`}>{destinataire}</p> : null
+}
+
 /** Une carte de document (contrat `calepinage_documents.json`) : libellé,
     format, bouton de téléchargement (actif seulement si `disponible`), le
     motif SOUS le bouton quand il ne l'est pas — suivi de la liste `manque[]`
@@ -276,6 +284,7 @@ function CarteDocument({
         <div>
           <p className="text-sm font-medium text-foreground">{entree.libelle}</p>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{entree.format}</p>
+          <PublicDeLaPiece code={entree.code} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -563,6 +572,7 @@ function SectionSorties({
                 <div>
                   <p className="text-sm text-foreground">{sortie.libelle}</p>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{sortie.format}</p>
+                  <PublicDeLaPiece code={sortie.code} />
                   {/* Lot 69 (ACAL1721) — la ligne DXF dit ce que dit la carte guidée : même description, même avis
                       (`cartesGuide`, `AvisDeCarte`), au lieu de l'ancienne carte qui taisait « Enregistrez le calepinage… ». */}
                   {sortie.code === 'dxf' && carteDxf ? (
@@ -630,6 +640,7 @@ function SectionSorties({
         {expert && dxf && (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm text-foreground">Export pour Google Earth (KML)</p>
+            <PublicDeLaPiece code="kml" />
             <Button
               size="sm"
               variant="outline"

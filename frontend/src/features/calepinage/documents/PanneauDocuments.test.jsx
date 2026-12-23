@@ -71,6 +71,9 @@ import { annoncerDevisGenere } from '../atelier/contexteAtelier'
 import { OPTIONS_TELECHARGEMENT } from './telechargement'
 import DocumentsExpert, { PanneauDocuments } from './PanneauDocuments'
 import EtapeDocuments from './EtapeDocuments'
+import {
+  PUBLIC_CLIENT, PUBLIC_DISTRIBUTEUR, PUBLIC_INTERNE, PUBLIC_POSE, publicDeLaPiece,
+} from './publicDesPieces'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 const APP = 'calepinage'
@@ -976,6 +979,25 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     else expect(texteAvis).toBeNull()
   })
 
+  /* D107-9 — chaque pièce des deux inventaires dit à qui elle s'adresse ; un code neuf sans public fait échouer ce test. */
+  it('D107-9 — vue Expert : chaque pièce servie dit à qui elle s’adresse', async () => {
+    servirSorties()
+    rendre()
+    await screen.findByTestId('cal-doc-sorties-carte-dxf')
+    const publics = new Set([PUBLIC_CLIENT, PUBLIC_POSE, PUBLIC_DISTRIBUTEUR, PUBLIC_INTERNE])
+    const codes = [
+      ...exempleContrat(APP, NOM, 'exemple').documents, ...exempleContrat(APP, 'calepinage_sorties', 'exemple').sorties,
+    ].map((e) => e.code)
+    for (const code of codes) {
+      const carte = screen.queryByTestId(`cal-doc-sortie-${code}`) ?? screen.getByTestId(`cal-doc-sorties-carte-${code}`)
+      expect(publics.has(within(carte).getByTestId(`cal-doc-public-${code}`).textContent), code).toBe(true)
+    }
+    expect(screen.getByTestId('cal-doc-public-manuel_proprietaire')).toHaveTextContent('Pour le client')
+    expect(screen.getByTestId('cal-doc-public-plan_pose_pdf')).toHaveTextContent('Pour l’équipe de pose')
+    expect(screen.getByTestId('cal-doc-public-presentation_compacte')).toHaveTextContent('Usage interne')
+    expect(publicDeLaPiece('piece_inconnue')).toBeNull() // jamais un destinataire au hasard
+  })
+
   it('telecharge l’endpoint servi tel quel', async () => {
     servirSorties()
     calepinageApi.calepinages.telechargerSortie.mockResolvedValue({ data: new Blob(['x']), headers: {} })
@@ -1175,6 +1197,20 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(droite).toHaveTextContent('Ces documents ne sont pas le devis : le devis du client, avec ses prix, est un document à part.')
     expect(droite.textContent).not.toContain('prépare ce devis')
     expect(droite.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
+  })
+
+  it('D107-9 — écran guidé : chaque carte dit à qui elle s’adresse', async () => {
+    servir()
+    monter()
+    const cartes = await screen.findAllByTestId('cal-docs-carte')
+    expect(cartes.map((c) => [c.dataset.document, within(c).getByTestId(`cal-docs-public-${c.dataset.document}`).textContent]))
+      .toEqual([
+        ['plan_pose', 'Pour l’équipe de pose'],
+        ['schema', 'Pour le distributeur d’électricité'], // ce que la carte livre : le schéma unifilaire
+        ['note_calcul', 'Pour le distributeur d’électricité'],
+        ['rapport_etude', 'Pour le client'],
+        ['dxf', 'Usage interne'],
+      ])
   })
 
   it('ACAL1931 : inventaire des plans illisible — les cinq cartes restent, les pièces de sorties grisées avec leur motif', async () => {
