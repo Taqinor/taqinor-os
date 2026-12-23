@@ -264,7 +264,8 @@ def checklist_protections(conception, *, decisions=None, norme=None,
         norme: le verdict de ``services.norme.norme_applicable``.
 
     Returns:
-        ``{organes, omissions, justifications}``. Un organe écarté reste dans
+        ``{organes, omissions, justifications}``. Un organe que rien ne permet
+        de trancher (longueur non relevée) est dit dans ``omissions``. Un organe écarté reste dans
         la liste avec ``retenu: False`` et son motif : barré, jamais effacé.
 
     Raises:
@@ -320,9 +321,21 @@ def checklist_protections(conception, *, decisions=None, norme=None,
     return {
         'organes': organes,
         'justifications': list(resultat.justifications),
-        'omissions': [],
+        'omissions': [organe.texte for organe in resultat.a_confirmer],
         'questions': questions_du_dossier(decisions, reglages),
     }
+
+
+def aux_longueurs_servies(conception, noyau):
+    """La ``conception`` jugée sur les longueurs du ``noyau`` des câbles
+    (``cables_du_calepinage``) : la check-list, le bordereau et la planche
+    décident alors le parafoudre DC sur la MÊME liaison, tracée ou saisie."""
+    import dataclasses
+
+    entree = (noyau or {}).get('entree')
+    if entree is None or not dataclasses.is_dataclass(conception):
+        return conception
+    return dataclasses.replace(conception, entree=entree)
 
 
 def resultat_protections_retenues(resultat_protections, checklist):

@@ -120,8 +120,14 @@ class UneSeuleFonctionTest(unittest.TestCase):
         objet = calepinage()
         attendues = lignes_de_provenance(objet)
         self.assertEqual(len(attendues), 8)
-        self.assertEqual(lignes_xlsx(exporter_xlsx(objet)), attendues)
-        self.assertEqual(lignes_dxf(exporter_dxf(objet)), attendues)
+        # Le calque DXF et le classeur sont REMIS : ni version ni empreinte.
+        remises = provenance_document.sans_les_internes(attendues)
+        self.assertEqual(len(remises), 5)
+        for libelle, _valeur in remises:
+            self.assertNotIn('Empreinte', libelle)
+            self.assertNotIn('moteur', libelle)
+        self.assertEqual(lignes_xlsx(exporter_xlsx(objet)), remises)
+        self.assertEqual(lignes_dxf(exporter_dxf(objet)), remises)
         self.assertEqual(lignes_du_json(objet), attendues)
 
     def test_la_composition_reprend_celle_du_csv(self):
@@ -239,7 +245,9 @@ class FormeDesSortiesTest(unittest.TestCase):
                         'source': 'automatique'} for rang in (1, 2)]
         objet = calepinage()
         octets = exporter_plan_cablage_dxf(objet, affectation=affectation)
-        self.assertEqual(lignes_dxf(octets), lignes_de_provenance(objet))
+        self.assertEqual(lignes_dxf(octets),
+                         provenance_document.sans_les_internes(
+                             lignes_de_provenance(objet)))
 
     def test_sans_le_parametre_cal178_et_cal179_sont_inchanges(self):
         geometrie = geometrie_de_planche(LAYOUT)

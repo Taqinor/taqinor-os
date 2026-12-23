@@ -1,0 +1,233 @@
+"""Les variantes « plus petite / plus grande » d'un devis (« Dupliquer en
+variantes »).
+
+Une variante de taille ne se fait pas par règle de trois sur les lignes : elle
+vendait « 9,6 panneaux » et « 0,8 onduleur ». Elle se compose pour un nombre
+ENTIER de panneaux, par le chemin qui change déjà la taille d'un devis en place
+(``taille_assistant._reconcilier_au_compte`` : le mode « réconcilier » du
+pipeline), puis l'onduleur est repris par la règle du composeur
+(``catalogue.choisir_onduleur_permutation``) à la nouvelle puissance.
+
+Hors du résidentiel à un seul site (pompage, commercial / industriel, plusieurs
+villas ou lots) et sans ligne de panneaux, le kit n'est pas celui de cette
+composition : les quantités sont ajustées ligne par ligne, toujours entières
+pour ce qui se vend à l'unité, et la variante le dit au vendeur.
+"""
+from decimal import ROUND_HALF_UP, Decimal
+from types import SimpleNamespace
+
+from django.db import transaction
+
+PHRASE_NON_LIEE = (
+    'Cette variante n\'est pas liée au calepinage du devis d\'origine.')
+PHRASE_LIGNE_A_LIGNE = (
+    'Quantités ajustées ligne par ligne : vérifiez l\'onduleur et les '
+    'protections avant l\'envoi.')
+
+
+def _entier(valeur):
+    """L'entier le plus proche, jamais moins d'un (on ne vend pas 0,8 pièce)."""
+    return max(1, int(Decimal(str(valeur)).quantize(
+        Decimal('1'), rounding=ROUND_HALF_UP)))
+
+
+def _quantite_ajustee(ligne, echelle):
+    """La quantité mise à l'échelle d'une ligne : entière dès que la source
+    l'est (vendu à l'unité), au centième sinon (un métrage saisi). Un forfait
+    et un article de pompage ne suivent pas la taille."""
+    from .catalogue import est_article_pompage, porte_bareme_par_panneau
+
+    produit = getattr(ligne, 'produit', None)
+    if ligne.quantite is None or est_article_pompage(produit) \
+            or porte_bareme_par_panneau(produit):
+        return ligne.quantite
+    brute = Decimal(str(ligne.quantite)) * Decimal(str(echelle))
+    if ligne.quantite == ligne.quantite.to_integral_value():
+        return Decimal(_entier(brute))
+    return max(Decimal('0.01'),
+               brute.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
+
+def _se_compose(devis):
+    """Vrai pour un devis résidentiel d'un seul site qui porte des panneaux."""
+    from apps.ventes.models import Devis
+
+    from .etude_schema import MARCHES_CI
+    mode = (devis.mode_installation or '').strip().lower()
+    return not (mode in MARCHES_CI
+                or devis.mode_installation == Devis.ModeInstallation.AGRICOLE
+                or devis.lots.exists()
+                or devis.lignes.filter(groupe_index__gte=1).exists())
+
+
+def _watt_du_panneau(devis, lignes_panneau):
+    from .catalogue import _parse_watt
+    from .scenario import puissance_kwc_du_devis
+
+    dominante = max(lignes_panneau, key=lambda li: li.quantite or 0)
+    for nom in (dominante.designation,
+                getattr(dominante.produit, 'nom', '') if dominante.produit else ''):
+        if _parse_watt(nom):
+            return _parse_watt(nom)
+    kwc = puissance_kwc_du_devis(devis)
+    total = sum(int(li.quantite or 0) for li in lignes_panneau)
+    return round(float(kwc) * 1000 / total) if kwc and total else 0
+
+
+def _porter_l_option(copie, variante, avant, cible):
+    """Un devis à deux options de tailles différentes : la réconciliation vient
+    de porter les DEUX au compte de la plus grande ; l'autre reprend le sien
+    (panneaux, structures et socles qui lui sont propres)."""
+    from .catalogue import (
+        SOCLES_PAR_PANNEAU, STRUCTURES_PAR_PANNEAU, _is_panel, _is_socle,
+        _is_structure)
+    from .lignes import _classe_ligne, _lignes_produit, porter_quantite
+
+    propres = [li for li in _lignes_produit(copie) if li.variante == variante]
+    for predicat, ecart in (
+            (_is_panel, avant - cible),
+            (_is_structure, (avant - cible) * STRUCTURES_PAR_PANNEAU),
+            (_is_socle, (avant - cible) * SOCLES_PAR_PANNEAU)):
+        famille = [li for li in propres if li.produit_id
+                   and _classe_ligne(li, predicat)]
+        if famille:
+            dominante = max(famille, key=lambda li: li.quantite or 0)
+            porter_quantite(dominante, max(
+                Decimal('1'), Decimal(str(dominante.quantite)) - ecart))
+
+
+def _porter_les_onduleurs(copie, comptes, watt):
+    """L'onduleur de chaque famille à la nouvelle puissance : le modèle que
+    prendrait le composeur, au nombre qu'il prendrait. Un onduleur imposé ou
+    au prix négocié reste en place ; rend les phrases à dire au vendeur."""
+    from .catalogue import (
+        _is_hybrid_inverter, _is_reseau_inverter, _parse_kw,
+        _pas_micro_onduleur, choisir_onduleur_permutation)
+    from .composition import _est_au_prix_catalogue
+    from .composition_imposee import marqueur
+    from .composition_residentielle import _quantite_onduleur
+    from .gammes import gamme_nom
+    from .lignes import (
+        VARIANTE_AVEC, VARIANTE_SANS, _classe_ligne, _lignes_produit,
+        porter_quantite, poser_prix_unitaire)
+    from .onduleur_du_client import phase_du_client
+
+    impose = ((marqueur(copie) or {}).get('produits') or {}).get('onduleur')
+    phrases = []
+    for predicat, role, option in (
+            (_is_reseau_inverter, 'onduleur_reseau', VARIANTE_SANS),
+            (_is_hybrid_inverter, 'onduleur_hybride', VARIANTE_AVEC)):
+        lignes = [li for li in _lignes_produit(copie)
+                  if li.produit is not None and _classe_ligne(li, predicat)
+                  and _pas_micro_onduleur(li.produit)]
+        if len(lignes) != 1:
+            continue
+        ligne, kwc = lignes[0], comptes[option] * watt / 1000.0
+        if kwc <= 0:
+            continue
+        kw = _parse_kw(ligne.designation) or _parse_kw(ligne.produit.nom)
+        choisi = choisir_onduleur_permutation(
+            copie.company, predicat, kwc=kwc, role=role,
+            phase=phase_du_client(copie, ligne), gamme=gamme_nom(copie))
+        kw_choisi = _parse_kw(choisi.nom) if choisi is not None else None
+        if kw_choisi and kw_choisi != kw:
+            if impose or ligne.prix_manuel or not _est_au_prix_catalogue(ligne):
+                phrases.append(
+                    'L\'onduleur « %s » a été gardé (imposé ou prix négocié) : '
+                    'pour cette taille, le calcul prendrait « %s ».'
+                    % (ligne.designation, choisi.nom))
+            else:
+                ligne.produit, ligne.designation = choisi, choisi.nom
+                poser_prix_unitaire(ligne, Decimal(choisi.prix_vente))
+                ligne.save(update_fields=[
+                    'produit', 'designation', 'prix_unitaire'])
+                kw = kw_choisi
+        if kw:
+            nombre = Decimal(_quantite_onduleur(None, kw, 0.8 * kwc, kwc))
+            if nombre != ligne.quantite:
+                porter_quantite(ligne, nombre)
+    return phrases
+
+
+def _recomposer(copie, echelle, user):
+    """Porte la copie au nouveau compte ; rend les phrases, ou ``None`` quand
+    ce devis ne se compose pas (l'appelant ajuste alors ligne par ligne)."""
+    from .catalogue import _is_panel
+    from .composition_imposee import marqueur, marqueur_retaille, poser_marqueur
+    from .lignes import (
+        VARIANTE_AVEC, VARIANTE_SANS, _classe_ligne, _lignes_produit,
+        comptes_panneaux_du_devis, retarifer_forfaits_par_panneau)
+    from .taille_assistant import TailleRefusee, _reconcilier_au_compte
+
+    panneaux = [li for li in _lignes_produit(copie)
+                if _classe_ligne(li, _is_panel)]
+    avant = comptes_panneaux_du_devis(copie) or {}
+    if not _se_compose(copie) or not panneaux \
+            or not avant.get(VARIANTE_SANS) or not avant.get(VARIANTE_AVEC):
+        return None
+    watt = _watt_du_panneau(copie, panneaux)
+    cibles = {option: _entier(Decimal(avant[option]) * Decimal(str(echelle)))
+              for option in (VARIANTE_SANS, VARIANTE_AVEC)}
+    grande = max(cibles.values())
+    en_place = set(copie.lignes.values_list('pk', flat=True))
+    try:
+        with transaction.atomic():
+            _reconcilier_au_compte(
+                copie, SimpleNamespace(panel_watt=watt, nb_panneaux=grande),
+                None, user)
+            # Les variantes se comparent entre elles : une ligne que le devis
+            # d'origine n'a pas n'apparaît pas sur une seule d'entre elles.
+            copie.lignes.exclude(pk__in=en_place).delete()
+            for option, cible in cibles.items():
+                if cible != grande:
+                    _porter_l_option(copie, option, grande, cible)
+            phrases = _porter_les_onduleurs(copie, cibles, watt)
+            retarifer_forfaits_par_panneau(copie, avertissements=phrases)
+    except TailleRefusee:
+        return None
+    # La copie n'a pas de calepinage : le document de travail de la
+    # réconciliation n'en devient pas un.
+    copie.refresh_from_db()
+    copie.roof_layout, copie.layout_hash = None, None
+    copie.save(update_fields=['roof_layout', 'layout_hash'])
+    if marqueur(copie) is not None:
+        ancien = marqueur(copie)
+        poser_marqueur(copie, marqueur_retaille(copie, SimpleNamespace(
+            nb_panneaux=cibles[VARIANTE_SANS],
+            marqueur={'par': ancien.get('par'), 'le': ancien.get('le')})))
+    return phrases
+
+
+def creer_variante_de_taille(source, echelle, *, user, version,
+                             version_parent):
+    """Une variante de ``source`` à l'échelle donnée : ``(copie, phrases)``.
+
+    ``quantite_manuelle`` ne se recopie pas (QJR84) : la quantité n'est plus
+    celle que le vendeur avait tapée."""
+    from apps.calepinage.selectors import calepinage_du_devis
+
+    from .creation_clone import cloner_devis, echeancier_pour_copie
+    from .etudes import rafraichir_etudes_du_devis
+    from .lignes import retarifer_forfaits_par_panneau
+
+    identique = abs(echelle - 1.0) < 1e-9
+    phrases = []
+    with transaction.atomic():
+        copie = cloner_devis(
+            source, user=user, note=None, version=version,
+            version_parent=version_parent, etudes=False,
+            remplacements=lambda _ligne: {'quantite_manuelle': False})
+        if not identique:
+            phrases = _recomposer(copie, echelle, user)
+            if phrases is None:
+                phrases = [PHRASE_LIGNE_A_LIGNE]
+                for ligne in copie.lignes.select_related('produit'):
+                    ligne.quantite = _quantite_ajustee(ligne, echelle)
+                    ligne.save(update_fields=['quantite'])
+                retarifer_forfaits_par_panneau(copie, avertissements=phrases)
+            echeancier_pour_copie(copie)
+    copie.refresh_from_db()
+    rafraichir_etudes_du_devis(copie, force=True)
+    if source.roof_layout or calepinage_du_devis(source.pk, source.company):
+        phrases.append(PHRASE_NON_LIEE)
+    return copie, phrases

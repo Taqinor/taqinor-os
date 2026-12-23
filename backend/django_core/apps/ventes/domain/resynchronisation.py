@@ -1111,21 +1111,6 @@ def reconcilier(devis, intention):
             else:
                 lignes_hybride = conserves
 
-        def _phase_du_client(ligne):
-            """ADEV29 — raccordement DÉCLARÉ du lead, sinon la phase de
-            l'onduleur en place (le client a déjà ce raccordement)."""
-            from apps.ventes.compatibilites import (
-                PHASE_MONO, PHASE_TRI, est_triphase_produit)
-            from apps.ventes.domain.taille import phase_et_isolement_pour_composer
-            lead = getattr(verrou, 'lead', None)
-            phase = phase_et_isolement_pour_composer(lead)[0] if lead else None
-            if phase:
-                return phase
-            produit = getattr(ligne, 'produit', None)
-            if produit is None:
-                return None
-            return PHASE_TRI if est_triphase_produit(produit) else PHASE_MONO
-
         def _permuter_onduleur(ligne, predicat, role, motif_absence):
             # ADEV29 (C-ADEV-039) — la règle du composeur (≥ 0,8 × kWc, phase
             # du client), plus jamais « le moins cher de la marque préférée ».
@@ -1134,7 +1119,7 @@ def reconcilier(devis, intention):
             # COP2-V3 — un onduleur IMPOSÉ n'est jamais permuté (abstention DITE).
             if abstention_onduleur(verrou, ligne, avertissements):
                 return False
-            phase = _phase_du_client(ligne)
+            phase = phase_du_client(verrou, ligne)
             remplacant = choisir_onduleur_permutation(
                 verrou.company, predicat, kwc=kwc, phase=phase, role=role,
                 gamme=gamme)
@@ -1914,6 +1899,7 @@ from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (an
     _v_txt,
 )
 from apps.ventes.domain.gammes import gamme_nom  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+from apps.ventes.domain.onduleur_du_client import phase_du_client  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.regles_calcul import toit_plat_ouvert  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     _cible_panneaux_du_layout,

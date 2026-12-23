@@ -2264,7 +2264,7 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     const titre = screen.getByText('Personnaliser la disposition'); titre.focus() // atteint au Tab ; Entrée sur un <summary> = ce clic
     expect(document.activeElement).toBe(titre); fireEvent.click(titre)
     expect(within(screen.getByTestId('cal-panneaux-disposition')).getByRole('button', { name: 'Retirer un panneau' })).toBeEnabled()
-    expect(controles()).toHaveLength(9) // + Annuler, Rétablir, Retirer un panneau (pas de select d'alignement monté ici)
+    expect(controles()).toHaveLength(10) // + Annuler, Rétablir, Ajouter et Retirer un panneau (pas de select d'alignement monté ici)
   })
 
   it('« le plus de panneaux » : part de la pose (9), jamais du besoin de la facture affiché (12)', () => {
@@ -2273,6 +2273,16 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     rendre()
     fireEvent.click(within(ouvrirDisposition()).getByTestId('cal-panneaux-retirer-un'))
     expect(document.getElementById('rp9-need-input').value).toBe('8')
+  })
+
+  it('P98-07 — « Ajouter un panneau » part de la pose, et se grise en lecture seule', () => {
+    monterConstructeur({ besoin: '12', panneaux: '9 × 710 W', kwc: '6,39 kWc' })
+    rendre()
+    fireEvent.click(within(ouvrirDisposition()).getByTestId('cal-panneaux-ajouter-un'))
+    expect(document.getElementById('rp9-need-input').value).toBe('10')
+    cleanup()
+    rendre({ lectureSeule: true })
+    expect(within(ouvrirDisposition()).getByTestId('cal-panneaux-ajouter-un')).toBeDisabled()
   })
 
   it('grisé avec sa raison : lecture seule, aucun panneau, un seul panneau, aucune taille choisie', () => {

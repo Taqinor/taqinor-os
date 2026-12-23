@@ -35,7 +35,7 @@ vi.mock('../../features/calepinage/commun/useReglagesSociete', async (importOrig
   ...(await importOriginal()), usePeutReglerSociete: () => true,
 }))
 
-vi.mock('../../hooks/useHasPermission', () => ({ useCanListAssignableUsers: () => true })) // hors Provider (ACAL2107)
+vi.mock('../../hooks/useHasPermission', () => ({ useIsAdmin: () => false, useCanListAssignableUsers: () => true })) // hors Provider (ACAL2107)
 import '../../test/toitureDesignHarnessCalepinage'
 import '../../test/toitureDesignHarnessNavigation'
 import {

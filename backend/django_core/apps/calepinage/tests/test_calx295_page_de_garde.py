@@ -6,7 +6,7 @@ Ce qui est prouvé ici :
   balise vide : chaque valeur absente est imprimée avec son libellé BARRÉ et
   « non renseigné », jamais remplacée ;
 * une identité COMPLÈTE produit exactement un ``<h1>`` et la mention
-  d'empreinte (empreinte d'entrée COURTE + version du moteur) ;
+  d'identité, sans empreinte ni version de moteur (R92-10) ;
 * la note de calcul s'ouvre désormais sur cette garde (``garde=False`` rend
   la note d'avant) ;
 * ``@tag('pdf')`` : le PDF de la note gagne EXACTEMENT une page
@@ -63,13 +63,12 @@ class GardeVideTest(unittest.TestCase):
                           % (BALISE_VIDE.search(self.html) or [''])[0])
 
     def test_chaque_valeur_absente_est_barree_et_dite(self):
-        for champ in ('societe', 'client', 'adresse', 'produit_le',
-                      'empreinte', 'version_moteur'):
+        for champ in ('societe', 'client', 'adresse', 'produit_le'):
             with self.subTest(champ=champ):
                 self.assertIn('<s>%s</s>' % escape(LIBELLES_GARDE_FR[champ]),
                               self.html)
         self.assertEqual(self.html.count(LIBELLES_GARDE_FR['non_renseigne']),
-                         8)
+                         6)
 
     def test_le_titre_n_est_jamais_vide(self):
         self.assertEqual(self.html.count('<h1>'), 1)
@@ -84,12 +83,15 @@ class GardeCompleteTest(unittest.TestCase):
     def setUp(self):
         self.html = page_de_garde_html(IDENTITE, SITE, PROVENANCE, STYLES)
 
-    def test_exactement_un_h1_et_la_mention_d_empreinte(self):
+    def test_exactement_un_h1_et_aucune_mention_interne(self):
         self.assertEqual(len(re.findall(r'<h1[\s>]', self.html)), 1)
-        self.assertIn(escape(LIBELLES_GARDE_FR['empreinte']), self.html)
-        self.assertIn('abababababab', self.html)        # empreinte COURTE
-        self.assertNotIn('ab' * 32, self.html)          # jamais l'entière
-        self.assertIn('calepinage-1.0.0', self.html)
+        for interne in ('abababababab', 'calepinage-1.0.0', 'Empreinte',
+                        'Version du moteur'):
+            self.assertNotIn(interne, self.html)
+        # Le repli « Calepinage #N » est un numéro interne : jamais imprimé.
+        sans_titre = page_de_garde_html(
+            dict(IDENTITE, projet='Calepinage #7'), SITE, PROVENANCE, STYLES)
+        self.assertNotIn('Calepinage #', sans_titre)
 
     def test_l_identite_est_imprimee_telle_que_lue(self):
         for attendu in ('Soleil Atlas', 'Villa Anfa', 'Mme Bennani',

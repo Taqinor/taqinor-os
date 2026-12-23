@@ -125,17 +125,25 @@ def _motif_sans_verdict(resultat, langue='fr'):
                 libelle('syn_sans_chaine', langue))
 
 
-def _controles(resultat, langue='fr'):
+def _controles(resultat, langue='fr', bloquants=()):
     verdicts = [v for v in (resultat.get('electrique') or {}).get('verdicts')
                 or () if isinstance(v, dict)]
-    if not verdicts:
-        return _valeur(None, _motif_sans_verdict(resultat, langue),
-                       langue=langue, code='syn_controles')
     faux = [str(v.get('libelle') or v.get('code') or '—') for v in verdicts
             if v.get('conforme') is False]
+    # P96-16 — les mêmes blocages que l'écran ; les tensions et courants ne
+    # sont repris que si aucun verdict ne les nomme déjà (pas de doublon).
+    faux += [c['libelle'] for c in bloquants or ()
+             if not faux or c['code'] in _BLOCAGES_HORS_VERDICTS]
+    if not faux and not verdicts:
+        return _valeur(None, _motif_sans_verdict(resultat, langue),
+                       langue=langue, code='syn_controles')
     if not faux:
         return libelle('syn_aucun_controle', langue)
     return '<br>'.join(escape(libelle_) for libelle_ in faux)
+
+
+#: Les contrôles de l'écran qu'aucun verdict moteur ne porte.
+_BLOCAGES_HORS_VERDICTS = ('orientation_mppt', 'chutes_tension', 'terre_protections')
 
 
 #: Le libellé de la ligne où chaque grandeur servie s'imprime (l'accord de
@@ -281,7 +289,8 @@ def _lignes_pompage(contexte, pose, pertes):
             _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue,
                                          code='syn_pertes'), langue),
             _ligne('syn_controles',
-                   _controles(contexte.get('resultat') or {}, langue),
+                   _controles(contexte.get('resultat') or {}, langue,
+                              contexte.get('controles_bloquants')),
                    langue)]),
     ]
 
@@ -369,7 +378,8 @@ def html_de_section(contexte):
         _ligne('syn_pr', _quantile(total, 'performance_ratio', '', langue),
                langue),
         _ligne('syn_pertes', _pertes_totales(pertes, total, langue), langue),
-        _ligne('syn_controles', _controles(resultat, langue), langue),
+        _ligne('syn_controles', _controles(
+            resultat, langue, contexte.get('controles_bloquants')), langue),
         _ligne('syn_ecart', _ecart(resultat, langue), langue),
         _ligne('syn_couverture', couverture, langue),
         _ligne('syn_autoconso',

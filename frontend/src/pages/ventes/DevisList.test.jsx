@@ -367,6 +367,15 @@ describe('DevisList — U7 : révisions remplacées masquées par défaut', () =
     // Le lien « remplacé par DEV-V2 » est présent dans la ligne remplacée.
     expect(within(row).getByText('DEV-V2')).toBeVisible()
   })
+
+  it('P95-04 — la recherche montre le devis ACCEPTÉ en cours de révision, jamais un autre remplacé', () => {
+    const [v1, v2] = data()
+    renderList({ loading: false, devis: [{ ...v1, statut: 'accepte' }, v2, { ...v1, id: 3, reference: 'DEV-V1-ENVOYE' }] })
+    expect(screen.queryByText('DEV-V1')).toBeNull()
+    fireEvent.change(screen.getByPlaceholderText(/Rechercher/i), { target: { value: 'DEV-V1' } })
+    expect(within(screen.getByText('DEV-V1').closest('tr')).getByText('Remplacé')).toBeVisible()
+    expect(screen.queryByText('DEV-V1-ENVOYE')).toBeNull()
+  })
 })
 
 describe('DevisList — WR1/QX26 : refus passe par l\'action dédiée refuser() avec motif obligatoire', () => {

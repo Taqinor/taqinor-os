@@ -75,8 +75,8 @@ LIBELLES = {
     'ombrage': {'fr': 'Ombrage', 'en': 'Shading'},
     'electrique': {'fr': 'Électrique', 'en': 'Electrical'},
     'nomenclature': {'fr': 'Nomenclature', 'en': 'Bill of materials'},
-    'preuve': {'fr': 'Régime de preuve et empreinte',
-               'en': 'Proof regime and fingerprint'},
+    'preuve': {'fr': 'Régime de preuve',
+               'en': 'Proof regime'},
     'validation': {'fr': 'Note de validation', 'en': 'Validation note'},
     'hypotheses': {'fr': 'Hypothèses, sources et omissions',
                    'en': 'Assumptions, sources and omissions'},
@@ -91,10 +91,6 @@ LIBELLES = {
     'garde_ville': {'fr': 'Ville', 'en': 'City'},
     'garde_produit_le': {'fr': 'Date de production',
                          'en': 'Date of issue'},
-    'garde_empreinte': {'fr': "Empreinte d'entrée",
-                        'en': 'Input fingerprint'},
-    'garde_version_moteur': {'fr': 'Version du moteur',
-                             'en': 'Engine version'},
     'non_renseigne': {'fr': 'non renseigné', 'en': 'not provided'},
 
     # ── Phrases fixes du rapport ──────────────────────────────────────────
@@ -557,7 +553,7 @@ for _code, _fr, _en in (
          'Annual difference vs PVcalc (%)'),
         ('val_ecart_pvlib', 'Écart annuel contre pvlib (%)',
          'Annual difference vs pvlib (%)'),
-        ('val_total_moteur', 'Total du moteur (kWh)', 'Engine total (kWh)'),
+        ('val_total_moteur', 'Total de notre calcul (kWh)', 'Our calculation total (kWh)'),
         ('val_ecart_mensuel', 'Écart mensuel contre PVcalc (%)',
          'Monthly difference vs PVcalc (%)'),
         ('val_informatif',
@@ -603,7 +599,7 @@ for _code, _fr, _en in (
         ('hyp_source_societe', 'saisi par la société',
          'entered by the company'),
         ('hyp_source_noyau', 'jeu du moteur (calcul électrique)',
-         'engine default set (electrical calculation)'),
+         'default value of the electrical calculation'),
         ('hyp_sans_norme',
          "aucune norme électrique applicable : aucun coefficient de section "
          "ni de chute n'a été employé",
@@ -754,7 +750,5 @@ def libelles_de_garde(langue):
         'adresse': libelle('garde_adresse', langue),
         'ville': libelle('garde_ville', langue),
         'produit_le': libelle('garde_produit_le', langue),
-        'empreinte': libelle('garde_empreinte', langue),
-        'version_moteur': libelle('garde_version_moteur', langue),
         'non_renseigne': libelle('non_renseigne', langue),
     }

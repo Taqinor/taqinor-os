@@ -241,6 +241,27 @@ describe('Production de la conception — devis envoyé déjà révisé (R27-2),
     expect(document.body).toHaveTextContent(`Devis ${bloc(null).devis_envoye.reference} envoyé le 10/11/2026`)
   })
 
+  // P95-06 — devis ACCEPTÉ puis révisé, même chiffre : la carte disait « Le devis envoyé DEV-…-0044 porte le même chiffre »
+  // pendant que l'en-tête nommait la nouvelle version.
+  it.each([['accepte', 'accepté'], ['envoye', 'envoyé']])('P95-06 — même chiffre, statut servi %s : « %s », et la version qui le remplace', (statut, mot) => {
+    const v2 = exempleContrat('calepinage', 'calepinage_resultat', 'r27_2_version_plus_recente')
+    const b = bloc(v2)
+    const ref = b.devis_envoye.reference
+    const memeChiffre = { ...b.devis_envoye, statut, production_annuelle_kwh: b.production_annuelle_kwh }
+    const { unmount } = montrer({ ...b, devis_envoye: memeChiffre })
+    expect(document.body).toHaveTextContent(`Le devis ${mot} ${ref}, remplacé par ${v2.reference}, porte le même chiffre.`)
+    unmount()
+    montrer({ ...b, devis_envoye: { ...memeChiffre, version_plus_recente: null } })
+    expect(document.body).toHaveTextContent(`Le devis ${mot} ${ref} porte le même chiffre.`)
+  })
+
+  it('P95-06 — devis accepté, chiffres différents : dit accepté, et la révision ne le modifie pas', () => {
+    const b = bloc(null)
+    montrer({ ...b, devis_envoye: { ...b.devis_envoye, statut: 'accepte' } })
+    expect(document.body).toHaveTextContent(`Devis ${b.devis_envoye.reference} accepté, envoyé le 10/11/2026`)
+    expect(document.body).toHaveTextContent('Le devis accepté n’est pas modifié')
+  })
+
   it('R28-3 — la raison de l’écart SERVIE (`devis_envoye.raison_ecart.phrase`) est dite, version plus récente ou non', () => {
     const raison = exempleContrat('calepinage', 'calepinage_resultat', 'r28_3_raison_ecart')
     const v2 = exempleContrat('calepinage', 'calepinage_resultat', 'r27_2_version_plus_recente')

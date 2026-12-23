@@ -13,9 +13,15 @@ Run :
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest import mock
 
-from apps.calepinage.services.electrique import enregistrer_entree
+from apps.calepinage.models import Calepinage
+from apps.calepinage.services.electrique import (
+    conception_du_calepinage, enregistrer_entree, resultat_electrique_complet,
+)
+from apps.calepinage.services.sld import rendu_du_schema
 from apps.stock.models import FicheTechnique, Produit
+from apps.ventes.models import Devis, LigneDevis
 
 from .test_acal_sld_conception_reelle import (
     BaseConceptionReelle, ParametresCalepinage, url_schema,
@@ -68,3 +74,156 @@ class SchemaBatterie(BaseConceptionReelle):
                          [bloc['clef'] for bloc in avant['blocs']])
         # Une lecture de plus rend le MÊME dessin (déterministe).
         self.assertEqual(avant['svg'], self._schema()['svg'])
+
+    def _pack_de_5(self):
+        """Une seconde batterie du catalogue, d'une AUTRE fiche : 5 kWh nominaux."""
+        produit = Produit.objects.create(
+            company=self.company, nom='Pack 5 kWh', marque='Marque', sku='P94-B5', prix_achat=Decimal('500'),
+            prix_vente=Decimal('800'), quantite_stock=1)
+        FicheTechnique.objects.create(company=self.company, produit=produit, type_fiche='batterie', **dict(
+            FICHE_BATTERIE, bat_kwh_nominal=5.0, bat_kwh_usable=4.5, bat_rendement_ar_pct=90.0))
+        return produit
+
+    def _lier_un_devis_avec_batterie(self, *autres, **champs):
+        """Le devis lié vend la batterie (et ``autres`` : ``(produit, quantité)``, avec ``champs``) ; rien n'est
+        déclaré dans l'entrée électrique."""
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='DEV-P96-01')
+        LigneDevis.objects.create(
+            devis=devis, produit=self.batterie, designation=self.batterie.nom,
+            quantite=Decimal('2'), prix_unitaire=Decimal('100'), type_ligne='produit')
+        for produit, quantite in autres:
+            LigneDevis.objects.create(devis=devis, produit=produit, designation=getattr(produit, 'nom', produit),
+                                      quantite=Decimal(quantite), prix_unitaire=Decimal('100'), type_ligne='produit',
+                                      **champs)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis_id=devis.pk)
+        return devis
+
+    def _conception_retenue(self, option):
+        """La conception rangée du lead retient ``option`` (seule doublure : la porte de lecture de ventes)."""
+        return mock.patch('apps.ventes.services.conception_ou_calcul',
+                          return_value=({'etat': 'complet', 'option_retenue': option, 'valeurs': {}}, False))
+
+    def test_batterie_du_devis_lie_meme_dessin_seul_et_embarque(self):
+        """P96-01 — la batterie du devis est dans le schéma seul, dans la planche et dans l'entrée du
+        moteur dont descendent le rapport et le bordereau. Option « sans » : nulle part."""
+        self._lier_un_devis_avec_batterie()
+        for option, attendue in (('avec', True), ('sans', False)):
+            with self.subTest(option=option), self._conception_retenue(option):
+                calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+                conception, _m, _d, _doc = conception_du_calepinage(calepinage)
+                embarque = rendu_du_schema(conception.entree, resultat_electrique_complet(conception))
+                seul = self._schema()
+                self.assertEqual(conception.entree.batterie, attendue)
+                self.assertEqual(seul['schema_electrique']['batterie'] is not None, attendue)
+                # P96-02 — et au bordereau servi, nommée et comptée.
+                bordereau = self.api.get(url_schema(self.calepinage.pk).replace('schema-unifilaire', 'resultat'))
+                self.assertEqual([(li['designation'], li['quantite']) for li in bordereau.data['nomenclature']
+                                  if li['categorie'] == 'Stockage'], [('Marque Pack 10 kWh', 2)] if attendue else [])
+                for dessin in (embarque, seul):
+                    blocs = [b for b in dessin['blocs'] if b['clef'] == 'batterie']
+                    self.assertEqual(len(blocs), int(attendue))
+                    self.assertEqual('Stockage' in dessin['svg'], attendue)
+                    if attendue:
+                        self.assertIn('Pack 10 kWh', blocs[0]['titre'])
+                        self.assertIn('20,0 kWh', blocs[0]['sous_titre'])  # 2 packs de 10 kWh nominaux
+
+    def _vues(self):
+        """``(bordereau, schéma, simulation)`` du même dossier : ``(désignation, packs)`` du stockage chez chacun."""
+        from apps.calepinage.services.electrique import entree_stockee
+        from apps.calepinage.services.simulation import _declaration_batterie
+
+        calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+        bordereau = self.api.get(url_schema(calepinage.pk).replace('schema-unifilaire', 'resultat')).data
+        schema = self._schema()['schema_electrique']['batterie']
+        simulee = _declaration_batterie(calepinage, entree_stockee(calepinage), {'produits': {}}, self.company)
+        return ([(li['designation'], li['quantite']) for li in bordereau['nomenclature']
+                 if li['categorie'] == 'Stockage'], schema,
+                [('Marque ' + groupe['groupe'], groupe['packs']) for groupe in simulee.get('groupes', [])])
+
+    def test_p94_02_bordereau_schema_et_simulation_voient_la_meme_batterie(self):
+        """UNE décision (``batterie_du_dossier``) : option « avec », « sans », ou aucune conception rangée ; le même
+        produit sur deux lignes est additionné partout."""
+        from contextlib import nullcontext
+
+        self._lier_un_devis_avec_batterie((self.batterie, '1'))
+        for option, attendue in (('avec', True), ('sans', False), (None, True)):
+            with self.subTest(option=option), self._conception_retenue(option) if option else nullcontext():
+                bordereau, schema, simulation = self._vues()
+                self.assertEqual(bordereau, [('Marque Pack 10 kWh', 3)] if attendue else [])
+                self.assertEqual(simulation, bordereau)
+                self.assertEqual(schema is not None, attendue)
+
+    def test_p94_02_deux_batteries_de_fiches_differentes_sont_toutes_comptees(self):
+        """2 × 10 kWh et 3 × 5 kWh vendus : deux lignes au bordereau, 35 kWh au schéma, le parc entier simulé."""
+        from apps.calepinage.services.rapport.systeme import annexes_pdf
+
+        self._lier_un_devis_avec_batterie((self._pack_de_5(), '3'))
+        with self._conception_retenue('avec'):
+            bordereau, schema, simulation = self._vues()
+            annexes = annexes_pdf(Calepinage.objects.get(pk=self.calepinage.pk))
+        self.assertEqual(bordereau, [('Marque Pack 10 kWh', 2), ('Marque Pack 5 kWh', 3)])
+        self.assertEqual(simulation, bordereau)
+        self.assertEqual((schema['unites'], schema['capacite_kwh'], schema['designation']),
+                         (5, 35.0, '2 × Marque Pack 10 kWh + 3 × Marque Pack 5 kWh'))
+        self.assertIn('35,0 kWh', self._schema()['svg'])
+        self.assertEqual([a['designation'] for a in annexes if a['famille'] == 'batterie'],
+                         ['Pack 10 kWh', 'Pack 5 kWh'])
+
+    def test_p94_02_une_batterie_hors_total_non_activee_n_est_nulle_part(self):
+        """La « batterie supplémentaire » proposée hors total n'est pas vendue ; activée, elle est comptée."""
+        devis = self._lier_un_devis_avec_batterie((self._pack_de_5(), '3'), optionnelle=True)
+        with self._conception_retenue('avec'):
+            bordereau, schema, simulation = self._vues()
+            self.assertEqual((bordereau, simulation), ([('Marque Pack 10 kWh', 2)],) * 2)
+            self.assertEqual(schema['capacite_kwh'], 20.0)
+            devis.lignes.filter(optionnelle=True).update(optionnelle=False)
+            bordereau, schema, simulation = self._vues()
+            self.assertEqual((len(bordereau), len(simulation), schema['capacite_kwh']), (2, 2, 35.0))
+            devis.lignes.update(optionnelle=True)
+            self.assertEqual(self._vues(), ([], None, []))
+
+    def test_p94_02_sans_batterie_choisi_au_calepinage_n_en_montre_aucune(self):
+        from apps.calepinage.services.rapport.systeme import annexes_pdf
+
+        self._lier_un_devis_avec_batterie()
+        calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+        calepinage.roof_layout = dict(calepinage.roof_layout, scenario='reseau', scenarioSource='choix')
+        calepinage.save()
+        with self._conception_retenue('avec'):
+            self.assertEqual(self._vues(), ([], None, []))
+            self.assertEqual([a for a in annexes_pdf(calepinage) if a['famille'] == 'batterie'], [])
+
+    def test_p94_02_le_parc_simule_ne_depasse_pas_le_port_de_l_onduleur(self):
+        """Deux fiches derrière un même port : les capacités s'additionnent, la puissance reste celle du port."""
+        from apps.calepinage.services.batterie import specs_batterie
+        from apps.calepinage.services.etapes import batterie as etape
+
+        onduleur = Produit.objects.create(company=self.company, nom='Hybride', sku='P94-O', quantite_stock=1,
+                                          prix_achat=Decimal('1'), prix_vente=Decimal('2'))
+        FicheTechnique.objects.create(company=self.company, produit=onduleur, type_fiche='onduleur',
+                                      ond_bat_max_charge_kw=6.0, ond_bat_max_decharge_kw=6.0)
+        groupes = [{'groupe': produit.nom, 'packs': packs,
+                    'specs': specs_batterie(produit, produit_onduleur=onduleur, nb_packs=packs)}
+                   for produit, packs in ((self.batterie, 2), (self._pack_de_5(), 3))]
+        self.assertEqual(etape._banque(etape._groupes_declares({'groupes': groupes})),
+                         {'capacite_utile_kwh': 31.5, 'puissance_charge_kw': 6.0, 'puissance_decharge_kw': 6.0,
+                          'rendement_ar_pct': 90.0})
+
+    def test_p94_02_une_batterie_sans_fiche_la_simulation_le_dit(self):
+        """Une ligne libre (sans produit) est au bordereau ; la simulation ne compte pas un parc dont elle ignore
+        une partie : elle n'en choisit pas une en silence, la clé servie dit quoi faire."""
+        from apps.calepinage.services.batterie_du_devis import GESTE_DESIGNER
+        from apps.calepinage.services.ecart_devis import cles_ecart_devis
+
+        devis = self._lier_un_devis_avec_batterie()
+        LigneDevis.objects.create(devis=devis, designation='Batterie de récupération', quantite=Decimal('1'),
+                                  prix_unitaire=Decimal('100'), type_ligne='produit')
+        bordereau, schema, simulation = self._vues()
+        self.assertEqual((bordereau, simulation),
+                         ([('Marque Pack 10 kWh', 2), ('Batterie de récupération', 1)], []))
+        self.assertIsNone(schema['capacite_kwh'])  # jamais un total partiel
+        calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+        blocs = {'autoconsommation': {'taux_couverture': 0.5}, 'batterie': None}
+        self.assertEqual(cles_ecart_devis(calepinage, None, blocs=blocs)['batterie_du_devis_non_simulee']['geste'],
+                         GESTE_DESIGNER)

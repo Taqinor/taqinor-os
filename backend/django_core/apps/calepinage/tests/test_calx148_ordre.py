@@ -312,7 +312,7 @@ class PostesDePertesTest(unittest.TestCase):
         omise = postes['ombres_proches']['etapes'][0]
         self.assertEqual(omise['motif_omission'], motif_ombre)
         self.assertEqual(postes['ombres_proches']['cause'],
-                         'déjà compté : aucun obstacle saisi')
+                         "déjà compté : dans l'ombre par panneau")
         self.assertEqual(postes['ombres_proches']['cause'],
                          _cause_courte(omise))
         self.assertEqual(postes['autres']['cause'],

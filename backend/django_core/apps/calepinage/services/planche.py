@@ -52,7 +52,7 @@ from core.calepinage.pans_poses import POSES, pans_poses
 
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
-from .planche_mentions import _date_du_pied, _texte_d_orientation, _versants_est_ouest
+from .planche_mentions import _date_du_pied, _nom_d_obstacle, _par_chaine, _texte_d_orientation, _versants_est_ouest
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -62,7 +62,6 @@ __all__ = [
     'PlancheRefusee', 'geometrie_de_planche',
     'svg_de_planche', 'html_de_planche', 'rendre_planche_svg',
     'rendre_planche_pdf', 'nom_de_fichier',
-    'hash_court', 'texte_d_empreinte',
     'CONTENU_IMPLANTATION', 'CONTENU_TOITURE', 'CONTENU_MASSE',
     'CONTENU_POSE', 'CONTENUS',
     'rendre_plan_pdf', 'PlanDePoseRefuse',
@@ -453,8 +452,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
     brutes = (roof_layout or {}).get('exclusionZones')
     for rang, zone in enumerate(brutes if isinstance(brutes, (list, tuple))
                                 else [], start=1):
-        if not isinstance(zone, dict):
-            continue
+        if not isinstance(zone, dict) or zone.get('nature') == 'PREFEREE':
+            continue  # une zone préférée porte des modules : jamais « libre »
         points = [local(lat, lng)
                   for lat, lng in _points_geo(zone.get('vertices'), 'lnglat')]
         if len(points) < 3:
@@ -498,7 +497,7 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
 
 #: La mention gravée d'une feuille de surface : le repère est celui du
 #: moteur, en mètres, et le champ n'est pas géoréférencé (aucun nord).
-MENTION_REPERE_LOCAL = ("Repère local du moteur (m) — surface non "
+MENTION_REPERE_LOCAL = ("Repère local (m) — surface non "
                         "géoréférencée, aucun nord dessiné.")
 
 #: Les libellés des genres de surface (``poseSurfaces[].kind``).
@@ -1071,14 +1070,14 @@ def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
     if any(o['provenance'] not in ('RELEVE', 'MESURE', '') for o in obstacles):
         entrees.append((ORANGE, '#ffffff', 'Obstacle à confirmer'))
     if geometrie.get('zones_interdites'):
-        entrees.append((ORANGE, 'none', 'Zone interdite ou réservée'))
+        entrees.append((ORANGE, 'none', 'Zone laissée libre (sans panneau)'))
         vues = []
         for zone in geometrie['zones_interdites']:
             source = zone.get('source')
             if source and source not in vues:
                 vues.append(source)
                 entrees.append((ORANGE, 'none',
-                                'Zone interdite ou réservée — %s' % source))
+                                'Zone laissée libre (sans panneau) — %s' % source))
     return tuple(entrees)
 
 
@@ -1166,47 +1165,10 @@ def _legende_svg(x, y, entrees):
     return morceaux, courant
 
 
-# ── CAL173 — l'empreinte, sur la planche elle-même ──────────────────────────
+# ── CAL173 — le pied d'une planche ─────────────────────────────────────────
 #
-# ``PlancheAO`` incrémente son indice SUR CHANGEMENT D'EMPREINTE et la fabrique
-# AO reporte un SHA-256 de contexte sur chaque pièce ; le calepinage ventes a
-# bien un ``layout_hash``, mais il ne l'imprimait NULLE PART. Une planche sans
-# provenance n'est pas rejouable : devant deux tirages du même toit, personne ne
-# peut dire lequel correspond à la conception d'aujourd'hui.
-#
-# La mention est un PIED DE PLANCHE. Chaque terme est OMIS quand sa donnée
-# manque (une version de moteur inventée serait pire que pas de version) ; la
-# date, elle, est toujours là — c'est le minimum d'un document remis.
-
-#: Longueur du hash COURT imprimé. 12 caractères hexadécimaux : assez pour
-#: distinguer deux conceptions d'un même dossier, assez court pour être recopié
-#: à la main au téléphone depuis un chantier.
-TAILLE_HASH_COURT = 12
-
-
-def hash_court(empreinte):
-    """Les ``TAILLE_HASH_COURT`` premiers caractères d'une empreinte, ou ``''``."""
-    texte = (empreinte or '').strip()
-    return texte[:TAILLE_HASH_COURT] if texte else ''
-
-
-def texte_d_empreinte(layout_hash, version_moteur, moment):
-    """« calepinage <hash court> · moteur <version> · <date> » — termes ABSENTS omis.
-
-    ``moment`` est fourni par l'appelant (jamais lu d'une horloge cachée) :
-    c'est ce qui rend deux rendus de la même conception reproductibles au
-    caractère près, donc comparables.
-    """
-    termes = []
-    court = hash_court(layout_hash)
-    if court:
-        termes.append('calepinage %s' % court)
-    version = (version_moteur or '').strip()
-    if version:
-        termes.append('moteur %s' % version)
-    if moment is not None:
-        termes.append(moment.strftime('%d/%m/%Y'))
-    return ' · '.join(termes)
+# R92-10 : aucun plan n'imprime l'empreinte ni la version du moteur (pied =
+# date et mentions d'état, ``pied_du_calepinage``).
 
 
 def pied_du_calepinage(calepinage, *, moment=None):
@@ -1367,7 +1329,7 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
     modules = surface['modules']
     lignes = [
         'Surface de pose : %s (%s)' % (surface['libelle'], genre),
-        'Modules posés (moteur) : %s' % (
+        'Modules posés : %s' % (
             modules if modules is not None else 'non publié'),
         'Tables posées : %d' % len(surface['tables']),
     ] + ([ligne_poteaux] if ligne_poteaux else []) + [MENTION_REPERE_LOCAL]
@@ -1507,7 +1469,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
             releve = obstacle['provenance'] in ('RELEVE', 'MESURE', '')
             morceaux.append(_polygone(
                 coins, vers_feuille, contour=NOIR if releve else ORANGE,
-                remplissage='#ffffff', tirets='' if releve else '1.2 0.8'))
+                remplissage='#ffffff', tirets='' if releve else '1.2 0.8') + _nom_d_obstacle(obstacle, vers_feuille))
 
     # Les cotes d'ENCOMBREMENT, mesurées sur la géométrie projetée. ACAL603 —
     # elles mesurent le TOIT seul (contour et pans), jamais la boîte qui
@@ -1743,7 +1705,7 @@ def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
             for zone in geometrie.get('zones_interdites') or ()]}
     return svg_de_planche(
         geometrie,
-        titre=options.pop('titre', None) or str(calepinage),
+        titre=options.pop('titre', None) or getattr(calepinage, 'titre', ''),
         sous_titre=options.pop('sous_titre', ''),
         bandeau=options.pop('bandeau', ()),
         pied='' if piece_client else (
@@ -1885,9 +1847,9 @@ def _lignes_de_chaines(resultat):
     lignes = []
     if chainage.get('chaines') is not None:
         lignes.append('Chaînes : %s' % chainage['chaines'])
-    if chainage.get('modules_par_chaine') is not None:
+    if (par_chaine := _par_chaine(electrique)) is not None:
         lignes.append('Modules par chaîne : %s'
-                      % chainage['modules_par_chaine'])
+                      % par_chaine)
     if chainage.get('reste'):
         lignes.append('Modules hors chaîne : %s' % chainage['reste'])
     for onduleur in electrique.get('onduleurs') or []:

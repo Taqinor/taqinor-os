@@ -594,6 +594,12 @@ def _lignes_sans_norme(entree, blocs, protections):
     return lignes
 
 
+def _textes_a_confirmer(resultat):
+    """P96-23 — les organes que la règle n'a pas pu trancher, en une phrase."""
+    return tuple(organe.texte
+                 for organe in getattr(resultat, "a_confirmer", ()) or ())
+
+
 def lignes_tableau(resultat, standard=False, entree=None, blocs=None,
                    protections_sans_norme=()):
     """Le tableau d'équipements — MÊME source que le bordereau.
@@ -609,7 +615,8 @@ def lignes_tableau(resultat, standard=False, entree=None, blocs=None,
     (:func:`_lignes_sans_norme`) ; absentes, le tableau d'avant.
 
     Une ligne par protection retenue, puis une par câble dimensionné :
-    ``(repère, désignation, calibre ou section, quantité)``.
+    ``(repère, désignation, calibre ou section, quantité)``. Entre les deux,
+    un organe « à confirmer » (longueur non relevée) a sa ligne de note.
 
     ``standard`` (L-NIV) — le niveau « standard » garde le tableau (repères,
     désignations, quantités : le client doit pouvoir NOMMER ce qu'il a) et lui
@@ -634,6 +641,8 @@ def lignes_tableau(resultat, standard=False, entree=None, blocs=None,
         lignes.append((protection.repere, protection.designation,
                        "" if standard else protection.calibre,
                        "%d u" % protection.quantite))
+    lignes.extend(("", texte, "", "")
+                  for texte in _textes_a_confirmer(resultat))
     if standard:
         return tuple(lignes)
     for cable in resultat.cables:
@@ -1191,7 +1200,7 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
         'Schéma unifilaire — installation photovoltaïque</text>'
         % (_n(_MARGE), _n(_MARGE + 14), _TRAIT),
         '<text x="%s" y="%s" font-size="10" fill="#888888">'
-        'Brouillon — dossier technique</text>'
+        'Schéma de principe</text>'
         % (_n(_MARGE), _n(_MARGE + 32)),
     ]
 
@@ -1213,7 +1222,7 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
     svg.append(_tableau(resultat, largeur, standard=standard, entree=entree,
                         blocs=blocs,
                         protections_sans_norme=protections_sans_norme))
-    svg.append(_cartouche(entree, resultat, largeur, hauteur, cartouche))
+    svg.append(_cartouche(entree, largeur, hauteur, cartouche))
     if bandeau:
         svg.append(_bandeau_svg(bandeau, hauteur, largeur))
     svg.append("</svg>")
@@ -1398,13 +1407,15 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
     vérité » lit les premiers, et un câble ne se fait donc jamais compter pour
     un organe. Les équipements d'une planche sans norme (ACAL1713) portent
     ``data-equipement`` : ils ne sont pas des organes du bordereau. Une ligne
-    de note (ce qui reste à calculer, ACAL1713 c2) court sur toute la largeur.
+    de note (ce qui reste à calculer, ACAL1713 c2) court sur toute la largeur ;
+    celle d'un organe à confirmer porte ``data-note``.
     """
     lignes = lignes_tableau(resultat, standard=standard, entree=entree,
                             blocs=blocs,
                             protections_sans_norme=protections_sans_norme)
     nb_equipements = len(lignes) - len(lignes_tableau(resultat, standard))
     nb_protections = nb_equipements + len(resultat.protections)
+    a_confirmer = _textes_a_confirmer(resultat)
     x = largeur - _MARGE - _TABLEAU_L
     y = _MARGE + 54.0
     hauteur_ligne = 17.0
@@ -1440,11 +1451,14 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
         ligne_y += hauteur_ligne
         if rang < nb_equipements:
             morceaux.append('<g data-equipement="%d">' % (rang + 1))
+        elif ligne[1] in a_confirmer:
+            morceaux.append('<g data-note="a-confirmer">')
         else:
             attribut = ('data-repere' if rang < nb_protections
                         else 'data-cable')
             morceaux.append('<g %s="%s">' % (attribut, _esc(ligne[0])))
-        if ligne[1] in (NOTE_SANS_NORME, NOTE_BATTERIE_SANS_NORME):
+        if ligne[1] in (NOTE_SANS_NORME, NOTE_BATTERIE_SANS_NORME,
+                        *a_confirmer):
             morceaux.append(
                 '<text x="%s" y="%s" font-size="8" fill="%s">%s</text></g>'
                 % (_n(colonnes[0]), _n(ligne_y), _TEXTE_SECONDAIRE,
@@ -1495,7 +1509,7 @@ def _ajuster(texte, largeur, taille):
     return "…"
 
 
-def _cartouche(entree, resultat, largeur, hauteur, cartouche):
+def _cartouche(entree, largeur, hauteur, cartouche):
     """Cartouche technique — client, référence, puissance, date, indice.
 
     Aucun montant : ce document part au bureau de contrôle et au gestionnaire de
@@ -1524,7 +1538,6 @@ def _cartouche(entree, resultat, largeur, hauteur, cartouche):
             "triphasé" if int(entree.phases or 1) == 3 else "monophasé")),
         ("Date", donnees.get("date", "—")),
         ("Indice", donnees.get("indice", "A")),
-        ("Moteur", "v%s" % resultat.version_moteur),
     ])
     hauteur_cartouche = 14.0 + 13.0 * len(lignes) + 8.0
     y = hauteur - _MARGE - hauteur_cartouche
@@ -1533,7 +1546,7 @@ def _cartouche(entree, resultat, largeur, hauteur, cartouche):
         'stroke="%s" stroke-width="1.5"/>'
         % (_n(x), _n(y), _n(_TABLEAU_L), _n(hauteur_cartouche), _TRAIT),
         '<text x="%s" y="%s" font-size="9" font-weight="700" fill="#888888">'
-        'Brouillon — dossier technique</text>' % (_n(x + 8), _n(y + 14)),
+        'Schéma de principe</text>' % (_n(x + 8), _n(y + 14)),
     ]
     ligne_y = y + 14
     for intitule, valeur in lignes:

@@ -749,11 +749,12 @@ def exporter_plan_cablage_dxf(calepinage, *, affectation=None):
     """Le DXF de pose AVEC le calque ``CHAINES`` (``export_dxf``, paramètre
     explicite ``chaines=``) — et, CALX314, le calque ``PROVENANCE``."""
     from ..export_dxf import octets_dxf
-    from ..provenance_document import lignes_de_provenance
+    from ..provenance_document import (
+        lignes_de_provenance, sans_les_internes)
 
     from ..equipements import MENTION_EN_RECALCUL
 
     plan = _plan_du_calepinage(calepinage, affectation=affectation)
     return octets_dxf(plan['geometrie'], chaines=plan['modules'],
-                      provenance=lignes_de_provenance(calepinage),
+                      provenance=sans_les_internes(lignes_de_provenance(calepinage)),
                       mention=MENTION_EN_RECALCUL if plan.get('provisoire') else None)

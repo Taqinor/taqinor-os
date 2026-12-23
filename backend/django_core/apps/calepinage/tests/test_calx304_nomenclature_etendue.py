@@ -147,6 +147,19 @@ class TableNomenclatureEtendueTest(unittest.TestCase):
         self.assertEqual([ligne[1] for ligne in lignes[-2:]],
                          ['à mesurer à la visite'] * 2)
 
+    def test_organe_a_confirmer_s_imprime_pas_omis(self):
+        # Le parafoudre DC d'une liaison non relevée : nommé, sans quantité.
+        resultat = dict(RESULTAT_BASE, nomenclature=[{
+            'categorie': 'Protection DC',
+            'designation': 'PDC1 — Parafoudre DC Type 2 (coffret de chaînes)',
+            'quantite': None, 'unite': 'u',
+            'spec': 'à confirmer à la visite — longueur de la liaison DC '
+                    'non relevée',
+            'produit_id': None, 'reference': None}])
+        _entetes, lignes = table_nomenclature(resultat)
+        self.assertEqual(lignes[-1][1], 'à confirmer à la visite')
+        self.assertIn('PDC1', _designations(lignes)[-1])
+
     def test_metre_partiel_s_imprime_comme_partiel_jamais_comme_total(self):
         resultat = dict(RESULTAT_BASE, nomenclature=[{
             'categorie': 'Câblage DC', 'designation': 'Câble solaire DC 6 mm²',

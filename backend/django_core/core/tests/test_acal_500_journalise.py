@@ -6,10 +6,13 @@ the 500s ; request_id null in the shell » — la base non migrée
 exception non gérée et passe par le VRAI ``taqinor_exception_handler``
 (REST_FRAMEWORK['EXCEPTION_HANDLER']) — aucun mock du handler.
 """
+import copy
+import pickle
+import unittest
 from types import SimpleNamespace
 
 from django.db import ProgrammingError, IntegrityError
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import AccessToken
@@ -381,3 +384,39 @@ class UniciteParSocieteApiTests(TestCase):
         response = self.api.get('/api/django/stock/marques/999999/')
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()['error']['code'], 'not_found')
+
+
+class _CasQuiEchoue(SimpleTestCase):
+    """Jamais découvert seul (aucune méthode ``test_*``) : lancé ci-dessous."""
+
+    def sous_test_en_echec(self):
+        self.api = Client()
+        # Ce que fait la première requête : la chaîne des middlewares est une
+        # fonction locale, que pickle refuse.
+        self.api.handler.load_middleware()
+        self.repere = 'gardé'
+        with self.subTest(cas='un'):
+            self.fail('échec voulu')
+
+
+class EchecTransmissibleTest(SimpleTestCase):
+    """``core.test_runner`` — même exigence pour la suite elle-même : un sous-test
+    en échec se transmet d'un worker ``--parallel`` au processus principal, au lieu
+    de faire tomber le shard avec tous ses autres résultats."""
+
+    def test_un_sous_test_en_echec_se_serialise_une_fois_le_test_fini(self):
+        resultat = unittest.TestResult()
+        _CasQuiEchoue('sous_test_en_echec').run(resultat)
+        sous_tests = [cas for cas, _trace in resultat.failures]
+        self.assertEqual(len(sous_tests), 1)
+        with self.assertRaises((AttributeError, TypeError, pickle.PickleError)):
+            pickle.dumps(sous_tests[0].test_case.api)
+
+        pickle.dumps(sous_tests[0])  # l'envoi du worker ne lève plus
+        # Reconstruit par le même protocole (``__getstate__``) que pickle.
+        relu = copy.deepcopy(sous_tests[0])
+
+        self.assertIn('sous_test_en_echec', relu.id())
+        self.assertIn("cas='un'", relu.id())
+        self.assertEqual(relu.test_case.repere, 'gardé')
+        self.assertFalse(hasattr(relu.test_case, 'api'))

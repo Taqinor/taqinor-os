@@ -77,6 +77,60 @@ def _texte_d_orientation(pan):
         else ' · '.join(mentions)
 
 
+#: P96-12 — le nom d'un obstacle sur un plan (mêmes mots que l'atelier).
+NOMS_D_OBSTACLES = {
+    'cheminee': 'Cheminée', 'ventilation': 'VMC',
+    'chien_assis': 'Chien-assis', 'edicule': 'Édicule', 'antenne': 'Antenne',
+    'lanterneau': 'Lanterneau', 'exutoire': 'Exutoire',
+    'climatiseur': 'Climatiseur', 'citerne': 'Citerne',
+    'garde_corps': 'Garde-corps', 'joint_dilatation': 'Joint de dilatation',
+}
+
+
+def _coins_d_obstacle(obstacle):
+    x, y = obstacle['x'], obstacle['y']
+    x1, y1 = x + obstacle['largeur'], y + obstacle['hauteur']
+    return ((x, y), (x1, y), (x1, y1), (x, y1))
+
+
+def _nom_d_obstacle(obstacle, vers_feuille):
+    """Le nom écrit sous l'obstacle dessiné ; type inconnu : « Obstacle »."""
+    points = [vers_feuille(c) for c in _coins_d_obstacle(obstacle)]
+    return ('<text x="%.2f" y="%.2f" font-size="2.6" text-anchor="middle" '
+            'fill="#000000">%s</text>'
+            % (sum(p[0] for p in points) / 4.0,
+               max(p[1] for p in points) + 2.8,
+               NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle')))
+
+
+def _par_chaine(electrique):
+    """P96-04 — les modules par chaîne : le nombre publié, sinon la répartition
+    lue sur l'affectation (« 6 et 5 »), sinon ``None``."""
+    electrique = electrique if isinstance(electrique, dict) else {}
+    publie = (electrique.get('chainage') or {}).get('modules_par_chaine')
+    if publie is not None:
+        return publie
+    comptes = {}
+    for ligne in electrique.get('affectation') or ():
+        if ligne.get('chaine') is not None:
+            cle = (ligne.get('onduleur'), ligne['chaine'])
+            comptes[cle] = comptes.get(cle, 0) + 1
+    longueurs = [str(n) for n in sorted(set(comptes.values()), reverse=True)]
+    if not longueurs:
+        return None
+    return ' et '.join(filter(None, (', '.join(longueurs[:-1]), longueurs[-1])))
+
+
+def _chainage_lu(electrique):
+    """Le chaînage publié, sa ligne « Modules par chaîne » toujours dite
+    (« non relevé » à défaut) ; ``{}`` quand rien n'est publié."""
+    chainage = (electrique or {}).get('chainage') or {}
+    if not chainage:
+        return {}
+    lu = _par_chaine(electrique)
+    return dict(chainage, modules_par_chaine='non relevé' if lu is None else lu)
+
+
 def _date_du_pied(moment=None):
     """R92-10 — la date d'émission, seule ligne technique d'un plan remis.
 
@@ -87,4 +141,4 @@ def _date_du_pied(moment=None):
         from django.utils import timezone
 
         moment = timezone.localtime(timezone.now())
-    return moment.strftime('%d/%m/%Y')
+    return 'Émis le %s' % moment.strftime('%d/%m/%Y')

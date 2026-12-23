@@ -81,14 +81,14 @@ class CheminVariante(_Base):
                     self.assertEqual(ligne.lot_id, lots[0].pk)
 
     def test_les_echelles_de_quantite_sont_inchangees(self):
-        """Non-régression : 0,8 / 1,0 / 1,2 au centime, plancher compris."""
+        """0,8 / 1,0 / 1,2, au panneau entier (P98-12)."""
         source_qte = self._panneau(self.source).quantite
         quantites = sorted(self._panneau(v).quantite
                            for v in self._variantes())
         self.assertEqual(quantites, [
-            (source_qte * Decimal('0.8')).quantize(Decimal('0.01')),
+            (source_qte * Decimal('0.8')).quantize(Decimal('1')),
             source_qte,
-            (source_qte * Decimal('1.2')).quantize(Decimal('0.01')),
+            (source_qte * Decimal('1.2')).quantize(Decimal('1')),
         ])
 
     def test_quantite_manuelle_nest_pas_recopiee(self):

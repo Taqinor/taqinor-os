@@ -16,7 +16,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 
 // ACAL37 — l'atelier ouvert sur un devis monte les panneaux du MODULE (droits lus
 // sur le store) : on fige le droit, comme les autres tests de l'atelier.
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 // ACAL1347 — pour COMPTER les relevés, les autres lecteurs périodiques du document (résumé 1 s, pose vivante 1,5 s,
 // minuterie du brouillon) se coupent le temps d'un test ; partout ailleurs ils restent les vrais.
 const isoler = vi.hoisted(() => ({ lecteurs: false, brouillon: false, ticBrouillon: null }))

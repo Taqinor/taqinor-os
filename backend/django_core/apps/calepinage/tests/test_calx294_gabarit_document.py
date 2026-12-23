@@ -134,13 +134,16 @@ class MiseEnPageTest(unittest.TestCase):
         self.assertLess(html.index('gabarit-pied">'),
                         html.index('<p id="corps">'))
 
-    def test_le_pied_porte_l_empreinte_puis_les_mentions_sans_doublon(self):
+    def test_le_pied_porte_la_date_puis_les_mentions_sans_doublon(self):
         pied = pied_html(PROVENANCE, mentions=('Mention A', 'Mention A',
                                                '', 'Mention B'))
-        self.assertIn('entrée abababababab', pied)
-        self.assertIn('moteur calepinage-1.0.0', pied)
+        for interne in ('entrée', 'abababababab', 'moteur', '1.0.0'):
+            self.assertNotIn(interne, pied)
         self.assertEqual(pied.count('Mention A'), 1)
-        self.assertLess(pied.index('entrée'), pied.index('Mention B'))
+        dateur = pied_html(dict(PROVENANCE, calcule_le='2026-07-01T10:05:00Z'),
+                           mentions=('Mention B',))
+        self.assertLess(dateur.index('calculé le 01/07/2026'),
+                        dateur.index('Mention B'))
 
     def test_rien_a_dire_rien_d_imprime(self):
         self.assertEqual(_entete_html({}), '')

@@ -13,7 +13,11 @@ ROLES_ACCESSOIRES_BATTERIE = ('boitier_batterie_ht', 'rack_batterie_ht')
 def _retirer_accessoires_batterie(verrou, avertissements):
     """Lot 73 — la dernière batterie d'un BROUILLON vient de partir : son boîtier de contrôle et son rack ne
     servent plus à rien et partent avec elle, sauf une ligne au prix ou à la quantité saisis à la main, gardée
-    et dite (même garde que la batterie). Rend les désignations retirées."""
+    et dite (même garde que la batterie). Rend les désignations retirées.
+
+    ``verrou`` est le devis déjà verrouillé par l'appelant (``resynchronisation.reconcilier``). Les lignes sont
+    relues SOUS VERROU : le prix et la quantité qui décident du retrait sont encore ceux de la base quand la
+    ligne part."""
     from apps.ventes.domain.composition import _est_au_prix_catalogue
     from apps.ventes.domain.resynchronisation import _quantite_verrouillee
 
@@ -21,7 +25,7 @@ def _retirer_accessoires_batterie(verrou, avertissements):
     if not type(verrou).objects.select_for_update().filter(pk=verrou.pk, statut=verrou.Statut.BROUILLON).exists():
         return []
     retires = []
-    for ligne in list(verrou.lignes.select_related('produit')):
+    for ligne in list(verrou.lignes.select_for_update(of=('self',)).select_related('produit')):
         if getattr(ligne.produit, 'role_ci', '') not in ROLES_ACCESSOIRES_BATTERIE:
             continue
         nom = ligne.designation or 'ligne sans désignation'

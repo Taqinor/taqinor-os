@@ -179,6 +179,9 @@ def note_de_calcul(entree, resultat_chaines=None, evaluation=None,
     for justification in (resultat_protections.justifications
                           if resultat_protections is not None else ()):
         lignes.append("Règle examinée, sans objet — %s" % justification)
+    for organe in (resultat_protections.a_confirmer
+                   if resultat_protections is not None else ()):
+        lignes.append("Règle à trancher — %s" % organe.texte)
 
     if resultat_nomenclature is not None and resultat_nomenclature.lignes:
         lignes.append("bordereau : %d ligne(s) de fournitures et quantités"
