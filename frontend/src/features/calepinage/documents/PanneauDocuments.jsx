@@ -11,12 +11,12 @@ import { useModeExpert } from '../atelier/modeExpert'
 import { ecouterDevisGenere } from '../atelier/contexteAtelier'
 import EntreeFichierJson from '../commun/EntreeFichierJson'
 import {
-  MINUTES_DE_DELAI, OPTIONS_TELECHARGEMENT, erreurDeTelechargement,
+  MINUTES_DE_DELAI, OPTIONS_TELECHARGEMENT, attendreLeDocument, erreurDeTelechargement,
 } from './telechargement'
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
-import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
+import { attendLeCalcul, cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
@@ -724,6 +724,12 @@ function PanneauDocumentsDuCalepinage({
     for (const { minuterie, url } of revocations.current) { clearTimeout(minuterie); URL.revokeObjectURL(url) }
     revocations.current.clear()
   }, [])
+  // ACAL2174 — panneau démonté : l'attente d'un document « en cours » s'arrête.
+  const quitte = useRef(false)
+  useEffect(() => {
+    quitte.current = false
+    return () => { quitte.current = true }
+  }, [])
   const [erreurs, setErreurs] = useState({})
   // CALX28 — export/import du document de conception : 'export' | 'import' |
   // null, sa liste d'erreurs (`{champ,message}`, `champ` = chemin JSON du
@@ -797,13 +803,13 @@ function PanneauDocumentsDuCalepinage({
         const reponse = await calepinageApi.calepinages.declencherDocument(entree.endpoint)
         setResultatsPost((precedent) => ({ ...precedent, [code]: reponse.data }))
       } else {
-        const reponse = params
-          ? await calepinageApi.calepinages.telechargerDocument(
-            entree.endpoint, params, OPTIONS_TELECHARGEMENT)
-          : await calepinageApi.calepinages.telechargerDocument(
-            entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
+        // ACAL2174 — « en cours » (202) s'interroge jusqu'au fichier ; l'écran quitté, l'interrogation s'arrête.
+        const reponse = await attendreLeDocument(() => (params
+          ? calepinageApi.calepinages.telechargerDocument(entree.endpoint, params, OPTIONS_TELECHARGEMENT)
+          : calepinageApi.calepinages.telechargerDocument(entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
+        ), { abandon: () => quitte.current })
         // Cette même pièce relancée pendant que celui-ci tardait : seule la réponse du dernier appel livre un fichier.
-        if (!courant()) return
+        if (!courant() || !reponse) return
         downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code)))
       }
       await refetch()
@@ -1072,6 +1078,18 @@ function PanneauDocumentsDuCalepinage({
     }
   }
 
+  // P93-04 — la carte du schéma livre `schema-unifilaire.pdf/` : quand l'inventaire la dit en attente du calcul,
+  // on demande à la source d'Électrique > Voir si le schéma se dessine déjà.
+  const schemaEnAttente = guide && attendLeCalcul((data?.documents || []).find((d) => d.code === 'plan_cablage'))
+  const [schemaDessine, setSchemaDessine] = useState(false)
+  useEffect(() => {
+    if (!schemaEnAttente || !id) return undefined
+    let vivant = true
+    calepinageApi.calepinages.schemaUnifilaire(id)
+      .then((rep) => { if (vivant) setSchemaDessine(Boolean(rep?.data?.svg)) })
+      .catch(() => { if (vivant) setSchemaDessine(false) })
+    return () => { vivant = false }
+  }, [schemaEnAttente, id, enregistreLe])
   // ACAL942 — une relecture (après un enregistrement, une remise…) ne vide jamais la liste déjà lue : l'attente et l'erreur
   // ne remplacent l'écran que tant qu'il n'y a encore RIEN à montrer.
   if (loading && !data) return <Spinner />
@@ -1091,6 +1109,7 @@ function PanneauDocumentsDuCalepinage({
       simulationEnCours: resultatServi?.simulation_automatique?.en_cours === true,
       causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
       motifSansChaine: inventaireSorties?.dxf_sans_chaines_motif ?? null,
+      schemaDessine: schemaEnAttente && schemaDessine,
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 

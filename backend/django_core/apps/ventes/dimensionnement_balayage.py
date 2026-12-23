@@ -25,6 +25,9 @@ logger = logging.getLogger("apps.ventes.dimensionnement")
 AVERTISSEMENT_BASE_AUTRES_TAILLES = (
     'production par kWc de la pose réelle du calepinage, supposée valoir pour '
     'cette taille (seule la taille du calepinage a été simulée)')
+#: D-ACAL-325 — la même supposition, quand la base est estimée aux pans dessinés (rien de simulé).
+AVERTISSEMENT_POSE_DESSINEE_AUTRES_TAILLES = (
+    'production par kWc estimée à la pose dessinée au calepinage, supposée valoir pour cette taille')
 
 
 def _tranche_du_residuel(residuel_kwh_mois, tranches):
@@ -75,7 +78,9 @@ def _avertissements_de_depart(avert_sans, base_pose):
     base de la pose réelle sert."""
     avertissements = list(avert_sans)
     if base_pose:
-        avertissements.append(AVERTISSEMENT_BASE_AUTRES_TAILLES)
+        avertissements.append(
+            AVERTISSEMENT_POSE_DESSINEE_AUTRES_TAILLES if base_pose.get('source') == 'pose_dessinee'
+            else AVERTISSEMENT_BASE_AUTRES_TAILLES)
     return avertissements
 
 

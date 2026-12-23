@@ -722,10 +722,13 @@ def _serie_horaire(lat, lon, toit):
         return None
     from apps.parametres.pvgis_profils import serie_horaire_annee_type
     from apps.ventes.moteur_ci.production import plan_de_production
-    plan = plan_de_production(toit)
+
+    from .pose_dessinee import serie_ponderee
+    dessin = (toit or {}).get('plan_dessine')  # D-ACAL-325 : les pans dessinés, pondérés
+    plan = dessin or plan_de_production(toit)
     try:
-        serie = serie_horaire_annee_type(lat, lon, angle_deg=plan['angle_deg'],
-                                         aspect_deg=plan['aspect_deg'], montage=plan['montage'])
+        serie = serie_ponderee(lat, lon, dessin) if dessin else serie_horaire_annee_type(
+            lat, lon, angle_deg=plan['angle_deg'], aspect_deg=plan['aspect_deg'], montage=plan['montage'])
     except Exception:  # noqa: BLE001 — série absente : repli dit, jamais l'étude omise
         logger.warning('AMOT99 — série horaire PVGIS indisponible', exc_info=True)
         return None
@@ -1419,11 +1422,15 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
     from apps.ventes import tarif_ci
     from apps.ventes.moteur_ci.composition import composer_ci
     from apps.ventes.moteur_ci.onduleurs import combiner_onduleurs
+    from apps.parametres.pvgis_profils import plan_suppose
     from apps.ventes.moteur_ci.production import (
-        bloc_production_ci, plan_de_production, production_pour_bilan, traces_production,
+        MESSAGE_ORIENTATION, bloc_production_ci, plan_de_production, production_pour_bilan, traces_production,
     )
     from apps.ventes.moteur_ci.taille import dimensionner_ci
     from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
+
+    from .pose_dessinee import figee_d_un_autre_dessin, plan_dessine_ci, production_dessinee
+    from .regles_calcul import angle_suppose_du_devis
 
     alertes, hypotheses = [], []
     res = resoudre_entrees(entrees, devis=devis, lead=lead, provenance_corps=provenance_corps)
@@ -1451,6 +1458,18 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
 
     site = res.valeur('site') or {}
     toit_declare, toit_serie = _toit_declare(res)
+    # D-ACAL-325 — sans pose simulée, la production se calcule aux pans DESSINÉS (brouillon seulement).
+    dessin = None if base_production else plan_dessine_ci(devis, toit_serie)
+    if not base_production and figee_d_un_autre_dessin(devis, production_figee, dessin):
+        with plan_suppose(angle_suppose_du_devis(devis)):
+            redessinee = etudier_ci(
+                company, entrees, devis=devis, lead=lead, onduleurs_imposes=onduleurs_imposes,
+                option_avec_imposee=option_avec_imposee, verdict_creation=verdict_creation,
+                provenance_corps=provenance_corps)
+        if redessinee.get('production'):  # sinon PVGIS n'a rien rendu : la production figée reste
+            return redessinee
+    if dessin:
+        toit_serie = dict(toit_serie, plan_dessine=dessin)
     lecture = None if production_figee else lire_production(site, toit=toit_serie)
     if lecture is None and not production_figee:
         alertes.append(_alerte('production_indisponible', 'production',
@@ -1480,10 +1499,16 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
             calepinage=base_production and {'id': base_production['source'],
                                             'kwh_kwc_mensuel': base_production['kwh_kwc_mensuel']},
             plan=(serie or {}).get('plan') or plan_de_production(toit_serie))
+        if dessin and serie is None and not any(
+                a['code'] == 'orientation_non_prise_en_compte' for a in al_prod):
+            # La série des pans dessinés manque : le repli plein sud reste, et c'est dit.
+            al_prod = list(al_prod) + [_alerte('orientation_non_prise_en_compte', 'toit', MESSAGE_ORIENTATION)]
         alertes.extend(al_prod)
         hypotheses.extend(hyp_prod)
     if production is None:
         return _sans_cles_interdites(_vide_etude(res, alertes, hypotheses))
+    if production_dessinee(production):  # l'inclinaison dessinée sert : pas de seconde série en pose rasante
+        toit_serie = dict(toit_serie, pente_deg=production.get('inclinaison_deg'))
     rasante = _serie_rasante(site, toit_serie, toit_declare, production, figee=bool(production_figee),
                              bloc_figee=production_figee_rasante, source_figee=source_production_figee)
 

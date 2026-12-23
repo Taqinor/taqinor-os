@@ -11,7 +11,8 @@ nommant la clé si :
       (jamais une dette ; seule `"x-hors-exemple": true` dans le schéma l'exempte) ;
   (b) une clé racine n'a aucun écrivain : ni `serializeLayout` / `prefill.ts`
       / un onglet de `frontend/src/features/calepinage`, ni un service
-      d'`apps/calepinage` qui la nomme                      -> `ecrivain::<clé>`.
+      d'`apps/calepinage` qui la nomme, ni une FONCTION de
+      `ECRIVAINS_HORS_CALEPINAGE` qui la pose               -> `ecrivain::<clé>`.
 
 Les écrivains sont reconnus par REGEX d'identifiant de clé (mot entier) dans
 les sources réelles ; la sortie dit combien de sources ont été lues.
@@ -25,6 +26,7 @@ Usage :
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import sys
@@ -44,6 +46,12 @@ SOURCES_FRONT = (
     (Path("apps") / "web" / "src" / "scripts", (".ts",)),
 )
 SOURCES_BACK = (Path("backend") / "django_core" / "apps" / "calepinage" / "services",)
+#: Les fonctions d'une AUTRE app qui écrivent le document : `(fichier, fonction)`. Seul le corps de la
+#: fonction nommée est lu : un simple lecteur du même fichier ne vaut jamais écrivain.
+#: `_layout_de_la_taille` pose `scenario` / `scenarioSource` quand une taille est appliquée au devis.
+ECRIVAINS_HORS_CALEPINAGE = (
+    (Path("backend") / "django_core" / "apps" / "ventes" / "offres_tailles.py", "_layout_de_la_taille"),
+)
 ENTETE = (
     "# Base de reference de check_calepinage_cles_document.py (ACAL343).\n"
     "# `exemple::<cle>` = cle racine du schema absente de `exemple` ;\n"
@@ -65,6 +73,17 @@ def lire_schema(root: Path = ROOT) -> tuple:
             {k for k, v in props.items() if v.get("x-hors-exemple")})
 
 
+def corps_fonction(chemin: Path, nom: str) -> str:
+    """Le code de la fonction `nom` de `chemin`, sans sa docstring ni ses commentaires ; "" si absente."""
+    if not chemin.is_file():
+        return ""
+    for noeud in ast.parse(chemin.read_text(encoding="utf-8")).body:
+        if isinstance(noeud, ast.FunctionDef) and noeud.name == nom:
+            corps = noeud.body[1:] if ast.get_docstring(noeud) else noeud.body
+            return chr(10).join(ast.unparse(instruction) for instruction in corps)
+    return ""
+
+
 def corpus_ecrivains(root: Path = ROOT) -> tuple:
     """(texte concaténé, nombre de fichiers lus)."""
     morceaux, n = [], 0
@@ -81,6 +100,11 @@ def corpus_ecrivains(root: Path = ROOT) -> tuple:
                     n += 1
                 except (OSError, UnicodeDecodeError):
                     continue
+    for fichier, fonction in ECRIVAINS_HORS_CALEPINAGE:
+        corps = corps_fonction(root / fichier, fonction)
+        if corps:
+            morceaux.append(corps)
+            n += 1
     return chr(10).join(morceaux), n
 
 

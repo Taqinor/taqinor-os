@@ -520,6 +520,49 @@ class OnduleurDUneAutreTailleEnLecturePure(SimpleTestCase):
         self.assertEqual(servi['produits'], {'module': 7, 'onduleur': 5, 'optimiseur': None})
         self.assertNotIn('onduleur_non_propose', servi)
 
+    def _lie(self, *, onduleurs=((5, 'Onduleur 50 kW'),), prevus=72, poses=72, cable=None, lu=None, **attributs):
+        """R92-12 — le matériel d'un calepinage LIÉ à son devis, sa conception ne donnant pas d'onduleur."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import equipements
+
+        lu = lu or {'produits': {'module': 7, 'optimiseur': None}, 'nombre_onduleurs': None, 'longueur': None}
+        porteur = SimpleNamespace(**{
+            'pk': 1, 'company_id': 1, 'company': object(), 'devis_id': 862, 'layout_hash': '',
+            'resultat': {'simulation': {'onduleur_retenu': cable}} if cable else {}, **attributs})
+        devis = {'module': {'quantite': prevus},
+                 'onduleurs': [{'produit': pk, 'designation': nom, 'quantite': 1} for pk, nom in onduleurs]}
+        with mock.patch.object(equipements, '_panneaux_poses', return_value=poses), \
+                mock.patch.object(equipements, '_produit_actif', side_effect=lambda _c, pk, _t: pk), \
+                mock.patch('apps.calepinage.services.devis_retenu.conception_du_devis_lie', return_value=devis):
+            servi = equipements.materiel_retenu(porteur, lire=lambda _c: lu)
+        return (servi.get('produits') or {}).get('onduleur'), servi.get('onduleur_non_propose')
+
+    def test_r92_12_devis_genere_l_onduleur_n_est_jamais_vide(self):
+        """Une fois le devis lié, la composition à blanc ne se rejoue plus : l'onduleur du devis reste servi, et
+        celui déjà câblé par la simulation passe devant (l'écart avec le devis est alors demandé)."""
+        self.assertEqual(self._lie(), (5, None))
+        self.assertEqual(self._lie(cable={'produit': 8, 'modules': 72}), (8, None))
+        self.assertEqual(self._lie(cable={'produit': 8, 'modules': 60}), (5, None))  # câblé pour une autre pose
+        self.assertEqual(self._lie(cable={'produit': 8, 'modules': None}), (5, None))  # désignation retirée depuis
+        self.assertEqual(self._lie(lu=self.LU), (9, None))  # la conception du lead garde la main (ACAL2013)
+
+    def test_r92_12_rien_d_invente_et_l_autre_taille_est_dite(self):
+        self.assertEqual(self._lie(prevus=60), (
+            None, 'onduleur du devis lié (« Onduleur 50 kW ») non proposé : le devis porte 60 panneaux, '
+                  'la pose en compte 72'))
+        for cas in ({'poses': 0}, {'onduleurs': ()}, {'onduleurs': ((5, 'A'), (6, 'B'))},
+                    {'onduleurs': ((None, 'Hors catalogue'),)}):
+            with self.subTest(**cas):
+                self.assertEqual(self._lie(**cas), (None, None))
+
+    def test_r92_12_pendant_la_decision_du_devis_le_devis_lie_n_est_pas_lu(self):
+        from apps.calepinage.services.devis_apercu import sans_onduleur_du_devis
+
+        with sans_onduleur_du_devis():
+            self.assertEqual(self._lie(), (None, None))
+
     def _ecart(self, ecart, *, brouillon=False):
         from types import SimpleNamespace
         from unittest import mock

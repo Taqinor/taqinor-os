@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Cpu } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
+import { toastSuccess } from '../../../lib/toast'
 import { Badge, Button, Card, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { refusParChamp } from './entreeElectrique'
@@ -66,6 +67,13 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
           : { materiel: 'Matériel non enregistré : le serveur n’a pas accepté la désignation.' })
       })
       .finally(() => setEnregistrement(false))
+  }
+
+  // ACAL2177 — « Appliquer » de la comparaison a déjà écrit : il l'ANNONCE (le même toast que la carte de l'étape
+  // électrique), relit l'entrée, puis la liste « Prêt à envoyer ? » comme un choix dans la liste.
+  const apresApplication = () => {
+    toastSuccess('Onduleur enregistré')
+    return lire().then(() => surEnregistre?.())
   }
 
   if (erreurLecture) {
@@ -173,7 +181,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
                     calepinageId={id}
                     designations={Object.fromEntries(ROLES.map((r) => [r.champ, valeur(r)]))}
                     lectureSeule={lectureSeule}
-                    apresApplication={lire}
+                    apresApplication={apresApplication}
                   />
                 )}
               </div>

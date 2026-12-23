@@ -1111,7 +1111,8 @@ def production_annoncee_du_devis(devis_id, company):
     cree = getattr(devis, 'date_creation', None)
     jour = cree.date() if hasattr(cree, 'date') else cree
     return {'regles_a_jour': regles_au_moins(devis, REGLES_POSE_REELLE_2111),
-            'servie': base is not None, 'motif': motif,
+            # D-ACAL-325 : une base ESTIMÉE aux pans dessinés n'est pas une pose simulée servie
+            'servie': base is not None and base.get('source') != 'pose_dessinee', 'motif': motif,
             # D-ACAL-310 : base servie mais simulation incomplète (borne haute), lu sur le fait
             'incomplete': isinstance(base, dict) and base.get('complete') is False,
             'signe': devis_est_signe(devis),
@@ -1140,6 +1141,17 @@ def liaison_dc_tracee_ouverte(jour=None):
     from .domain.regles_calcul import liaison_dc_tracee_ouverte as ouverte
 
     return ouverte(jour if jour is not None else timezone.localdate())
+
+
+def longueurs_saisies_ouvertes(jour=None):
+    """Lot 73 (D4) — un calcul du calepinage fait le ``jour`` (aujourd'hui, fuseau du
+    projet, par défaut) compte-t-il les longueurs ``dc_m`` / ``ac_m`` saisies ? Voir
+    ``domain.regles_calcul.COUPURE_LONGUEURS_SAISIES``. Lecture pure."""
+    from django.utils import timezone
+
+    from .domain.regles_calcul import longueurs_saisies_ouvertes as ouvertes
+
+    return ouvertes(jour if jour is not None else timezone.localdate())
 
 
 def production_imprimee_detaillee(devis):

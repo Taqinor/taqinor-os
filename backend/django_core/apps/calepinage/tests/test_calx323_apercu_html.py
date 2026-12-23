@@ -26,6 +26,7 @@ from unittest import mock
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.documents import mise_en_page
 from apps.calepinage.services.rapport import html_du_rapport
+from .acal_livrables_helpers import get_apres_preparation
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_cal171_planche import LAYOUT
 from .test_calx308_diagramme_pertes_svg import RESULTAT
@@ -177,8 +178,8 @@ class ApercuDocumentEnBaseTest(BaseApiCalepinage):
                 return_value=(html_simule, None)) as espion,
             mock.patch('core.pdf.render_pdf', return_value=b'%PDF-simule'),
         ):
-            reponse_pdf = self.api.get(
-                f'{url_detail(self.calepinage.pk)}rapport-etude.pdf/')
+            reponse_pdf = get_apres_preparation(
+                self.api, f'{url_detail(self.calepinage.pk)}rapport-etude.pdf/')
             reponse_apercu = self.api.get(
                 f'{url_detail(self.calepinage.pk)}apercu-document/'
                 '?code=rapport_etude')

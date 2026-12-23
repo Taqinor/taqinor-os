@@ -42,6 +42,8 @@ from apps.roles.permissions_registre import (
 )
 from authentication.models import Company
 
+from .acal_livrables_helpers import get_apres_preparation
+
 User = get_user_model()
 
 URL = '/api/django/calepinage/calepinages/'
@@ -90,6 +92,10 @@ class BaseApiCalepinage(TestCase):
                                           nom='Toiture Maârif')
         self.client_a = Client.objects.create(company=self.company,
                                               nom='Bâtiment Atlas')
+
+    def get_prepare(self, url, api=None):
+        """ACAL2174 — le GET mené jusqu'à l'issue de la préparation."""
+        return get_apres_preparation(api or self.api, url)
 
     @staticmethod
     def _client(user):

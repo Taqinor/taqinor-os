@@ -621,13 +621,15 @@ def _rangees(doc, langue):
 #: planche reste bornée sur sa page d'annexe, aucune chaîne n'est perdue
 #: (le document, lui, les porte toutes). Convention de mise en page.
 _RANGEES_MAX = 4
+#: P93-03 — le PDF du schéma (A3) détaille chaque chaîne jusqu'à ce nombre ; au-delà, le résumé.
+_RANGEES_MAX_DETAILLEES = 12
 
 
 def _chaines_visibles(doc):
     """``(chaînes dessinées, reste)`` — ``reste`` ``{nombre, nb_panneaux,
     couleurs}`` des chaînes résumées sur la ligne de suite, ou ``None``."""
     chaines = list(doc.get("chaines") or [])
-    if len(chaines) <= _RANGEES_MAX:
+    if len(chaines) <= (_RANGEES_MAX_DETAILLEES if doc.get("detailler") else _RANGEES_MAX):
         return chaines, None
     visibles, autres = chaines[:_RANGEES_MAX - 1], chaines[_RANGEES_MAX - 1:]
     return visibles, {"nombre": len(autres),
@@ -997,7 +999,8 @@ def _motif_cote_reseau(doc):
 
 
 def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None,
-                                 traits_distincts=False, motif_cote_reseau=False):
+                                 traits_distincts=False, motif_cote_reseau=False,
+                                 detailler_les_chaines=False):
     """SCHEL-B4 — le dessin en blocs du document, en SVG (texte), ou ``""``.
 
     Même dessin que l'écran du calepinage : bande « Côté panneaux · courant
@@ -1017,6 +1020,7 @@ def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None,
     if not isinstance(doc, dict) or not doc.get("onduleurs"):
         return ""
     langue = langue if langue in _LANGUES else "fr"
+    doc = dict(doc, detailler=bool(detailler_les_chaines))
     rangees_svg, fils, coffret_h, h_dc = _geometrie(doc, langue)
     y_ac = h_dc + 16.0
     bas_ac = y_ac + 44.0 + _hauteur_bande_ac(doc)

@@ -137,4 +137,17 @@ LIBELLES_CI = {
         'ar': 'خاص بالخيار'},
     'ci_opt_option': {
         'fr': 'Option', 'en': 'Option', 'ar': 'الخيار'},
+    # R92-11 — total imprimé, mais un prix (ou les panneaux) manque au devis.
+    'ci_invest_incomplet_1': {
+        'fr': 'Investissement incomplet (1 article sans prix)',
+        'en': 'Incomplete investment (1 item without a price)',
+        'ar': 'الاستثمار غير مكتمل (بند واحد بدون سعر)'},
+    'ci_invest_incomplet_n': {
+        'fr': 'Investissement incomplet ({n} articles sans prix)',
+        'en': 'Incomplete investment ({n} items without a price)',
+        'ar': 'الاستثمار غير مكتمل ({n} بنود بدون سعر)'},
+    'ci_invest_incomplet_panneau': {
+        'fr': 'Investissement incomplet (aucun panneau au devis)',
+        'en': 'Incomplete investment (no panel in the quote)',
+        'ar': 'الاستثمار غير مكتمل (لا ألواح في العرض)'},
 }

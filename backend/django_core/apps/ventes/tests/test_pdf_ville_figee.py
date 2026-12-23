@@ -10,7 +10,10 @@ dans ``etude_params['ville_calcul']`` et le builder la lit.
 Run :
     python manage.py test apps.ventes.tests.test_pdf_ville_figee -v 2
 """
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -188,3 +191,123 @@ class VilleFigeeAuChiffrage(TestCase):
         avant = self._chiffres(devis)
         self._changer_reglages()
         self.assertNotEqual(self._chiffres(devis)['prod_kwh'], avant['prod_kwh'])
+
+    # ── Lot 69 (ville-inconnue) — hors table, l'ancre tracée ; jamais Casablanca en silence ──
+    INSTANT = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
+    #: Productible annuel à 20° de l'ancre (somme arrondie de ``PRODUCTIBLE_MENSUEL_VILLE``).
+    OUARZAZATE, BOUZNIKA, CASABLANCA = 1848, 1676, 1651
+
+    def _hors_table(self, ville, statut='brouillon', envoye_le=None, gps=None):
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(self.company)
+        profil.productible_kwh_kwc = None
+        profil.save()
+        lead, devis = self._devis(ville, '', statut=statut)
+        if gps:
+            Lead.objects.filter(pk=lead.pk).update(gps_lat=gps[0], gps_lng=gps[1])
+        if envoye_le:
+            Devis.objects.filter(pk=devis.pk).update(date_envoi=envoye_le)
+        return lead, Devis.objects.get(pk=devis.pk)
+
+    def _imprime(self, devis, instant=None):
+        with mock.patch('apps.ventes.selectors_deploiement._instant_en_service', return_value=instant):
+            chiffres = self._chiffres(devis)
+        return chiffres['productible'], chiffres['prod_kwh']
+
+    def _attendu(self, productible):
+        from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
+        return productible, round(5.5 * productible * PRODUCTION_DERATE)
+
+    def test_ville_hors_table_lit_le_productible_de_son_ancre(self):
+        for ville, attendu in (('Ouarzazate', self.OUARZAZATE), ('Skhirat', self.BOUZNIKA),
+                               ('Casablanca', self.CASABLANCA), ('Settat', self.CASABLANCA)):
+            with self.subTest(ville=ville):
+                _lead, devis = self._hors_table(ville)
+                self.assertEqual(self._imprime(devis), self._attendu(attendu))
+
+    def test_ville_illisible_suit_le_point_gps_du_lead(self):
+        _lead, devis = self._hors_table('Xyzzyville', gps=(Decimal('30.92'), Decimal('-6.89')))
+        self.assertEqual(self._imprime(devis), self._attendu(self.OUARZAZATE))
+
+    def test_un_devis_envoye_avant_la_mise_en_service_ne_change_pas(self):
+        """Portée « nouveaux rendus seulement » : envoyé (ou accepté) avant l'instant réel, ou instant
+        non posé, le chiffre imprimé reste celui d'hier ; envoyé depuis, il garde l'ancre qu'il a
+        imprimée. Mutant « tous les devis » : rouge."""
+        avant, apres = self.INSTANT - timedelta(days=3), self.INSTANT + timedelta(days=3)
+        for statut in ('envoye', 'accepte'):
+            with self.subTest(statut=statut):
+                _lead, ancien = self._hors_table('Ouarzazate', statut=statut, envoye_le=avant)
+                self.assertEqual(self._imprime(ancien, self.INSTANT), self._attendu(self.CASABLANCA))
+                self.assertEqual(self._imprime(ancien, None), self._attendu(self.CASABLANCA))
+                _lead, neuf = self._hors_table('Ouarzazate', statut=statut, envoye_le=apres)
+                self.assertEqual(self._imprime(neuf, self.INSTANT), self._attendu(self.OUARZAZATE))
+
+    def test_le_productible_de_la_societe_prime_sur_l_ancre(self):
+        from apps.parametres.models import CompanyProfile
+        _lead, devis = self._hors_table('Ouarzazate')
+        profil = CompanyProfile.get(self.company)
+        profil.productible_kwh_kwc = 1200
+        profil.save()
+        self.assertEqual(self._imprime(devis), self._attendu(1200))
+
+    def test_l_envoi_fige_l_ancre_lue_sur_le_point_gps(self):
+        """Déplacer le point du lead après l'envoi ne change plus la production du devis envoyé."""
+        from apps.ventes.domain.envoi import mark_devis_sent
+        lead, devis = self._hors_table('Xyzzyville', gps=(Decimal('30.92'), Decimal('-6.89')))
+        mark_devis_sent(devis=devis, user=self.user)
+        devis.refresh_from_db()
+        self.assertEqual(devis.etude_params['ville_calcul']['ancre_gps'], 'ouarzazate')
+        instant = devis.date_envoi - timedelta(days=1)
+        Lead.objects.filter(pk=lead.pk).update(gps_lat=Decimal('35.76'), gps_lng=Decimal('-5.83'))
+        self.assertEqual(self._imprime(devis, instant), self._attendu(self.OUARZAZATE))
+
+    def _alerte(self, devis):
+        from apps.ventes.serializers import DevisSerializer
+        return DevisSerializer(devis).data['alerte_ville_production']
+
+    def test_l_ecran_interne_dit_la_ville_de_reference(self):
+        for ville, phrase in (
+                ('Skhirat', 'Production estimée sur Bouznika, ville du lead « Skhirat » non reconnue : '
+                            'corrigez la ville de la fiche.'),
+                ('Xyzzyville', 'Production estimée sur Casablanca, ville du lead « Xyzzyville » non reconnue : '
+                               'corrigez la ville de la fiche ou posez le point GPS (envoi bloqué d’ici là).'),
+                ('', 'Production estimée sur Casablanca, ville du lead non renseignée : '
+                     'renseignez la ville de la fiche.')):
+            with self.subTest(ville=ville):
+                _lead, devis = self._hors_table(ville)
+                self.assertEqual(self._alerte(devis), {
+                    'code': 'ville_reference', 'champ_lead': 'ville', 'message': phrase})
+        for ville in ('Ouarzazate', 'Casablanca', 'Settat'):
+            with self.subTest(ville=ville):
+                self.assertIsNone(self._alerte(self._hors_table(ville)[1]))
+        self.assertIsNone(self._alerte(self._hors_table('Skhirat', statut='envoye')[1]))
+
+    def test_portee_ville_ancree(self):
+        from apps.ventes.domain import regles_calcul as RC
+        avant, apres = self.INSTANT - timedelta(days=1), self.INSTANT + timedelta(days=1)
+
+        def ouverte(devis, instant=self.INSTANT):
+            with mock.patch.object(RC, 'instant_ville_ancree', return_value=instant):
+                return RC.ville_ancree_ouverte(devis)
+
+        def devis(**champs):
+            return SimpleNamespace(**dict({'statut': 'envoye', 'date_envoi': None, 'date_creation': avant}, **champs))
+        for ouvert in (None, SimpleNamespace(), devis(statut='brouillon'), devis(date_envoi=apres)):
+            self.assertTrue(ouverte(ouvert))
+        for ferme in (devis(), devis(date_envoi=avant), devis(statut='accepte'), devis(statut='refuse')):
+            self.assertFalse(ouverte(ferme))
+        self.assertFalse(ouverte(devis(date_envoi=apres), None))
+
+    def test_le_moteur_de_conception_refuse_une_ville_illisible_en_nommant_le_champ(self):
+        from apps.ventes.conception.moteur import calculer_conception, refus_localisation
+        lead, _devis = self._hors_table('Xyzzyville')
+        refus = calculer_conception(Lead.objects.get(pk=lead.pk), self.company).refus
+        self.assertEqual((refus['code'], refus['champ']), ('localisation_inconnue', 'ville'))
+        self.assertEqual(refus['message'], 'Ville du lead « Xyzzyville » non reconnue : corrigez la ville '
+                                           'de la fiche ou posez le point GPS.')
+        for ville, gps in (('Ouarzazate', None), ('Skhirat', None),
+                           ('Xyzzyville', (Decimal('30.92'), Decimal('-6.89')))):
+            with self.subTest(ville=ville, gps=gps):
+                lead, _devis = self._hors_table(ville, gps=gps)
+                self.assertIsNone(refus_localisation(Lead.objects.get(pk=lead.pk)))
+        self.assertIsNone(refus_localisation(lead, situe_par_la_pose=True))

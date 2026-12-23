@@ -117,7 +117,7 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
         ) : null}
         {carte.livre ? (
           // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
-          <button type="button" className="cdoc-carte-lien" disabled={!disponible || enCours}
+          <button type="button" className="cdoc-carte-lien" disabled={!disponible || !carte.entree?.disponible || enCours}
             data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
             Plan de câblage
           </button>

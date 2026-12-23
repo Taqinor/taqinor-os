@@ -1409,10 +1409,22 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
     annonces += suppositions + ([phrase_phase] if phrase_phase else [])
     if journal is not None and suppositions:  # la même phrase à l'aperçu (round 4)
         journal['suppositions_toit'] = suppositions
+    # P93-07 — la batterie demandée sur la fiche et non proposée est DITE, avant (aperçu) et après le geste.
+    non_proposee = (batterie_demandee_non_proposee(layout, lead, company)
+                    if intention.scenario == COMPOSITION_SANS else None)
+    if non_proposee:
+        annonces.append(non_proposee)
     if a_blanc:
+        from apps.ventes.domain.composition import avertissement_option_avec_retiree
         from apps.ventes.domain.pipeline import composer_l_intention, specs_de_composition
 
-        return specs_de_composition(composer_l_intention(None, intention, [])[2])
+        dites = []
+        composition = composer_l_intention(None, intention, dites)[2]
+        retiree = avertissement_option_avec_retiree()  # l'option retirée par la composition elle-même (stock…)
+        non_proposee = non_proposee or (retiree if retiree in dites else None)
+        if journal is not None and non_proposee:
+            journal['batterie_non_proposee'] = non_proposee
+        return specs_de_composition(composition)
     resultat = appliquer(None, intention)
     devis = resultat['devis']
     line_specs = resultat['composition']
@@ -1488,6 +1500,7 @@ from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti
 )
 from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     arbitrer_compte_calepinage,
+    batterie_demandee_non_proposee,
     lire_layout,
     modeles_designes,
     scenario_ambigu,

@@ -13,7 +13,11 @@ __all__ = ['NOTE_MAX', 'OBSTACLES_MAX', 'TYPES_OBSTACLE',
            'obstacles_du_document']
 
 TYPES_OBSTACLE = ('cheminee', 'lanterneau', 'antenne', 'climatiseur', 'autre')
+#: Borne d'une saisie sur le toit (notre choix, pas une règle de métier) :
+#: au-delà, la fiche n'est plus lisible sur un téléphone.
 OBSTACLES_MAX = 30
+#: Longueur d'une note de chantier, en caractères (notre choix) : une phrase
+#: ou deux, jamais un rapport.
 NOTE_MAX = 200
 
 #: (clé, nom à l'écran, borne haute en mètres, obligatoire, strictement > 0).

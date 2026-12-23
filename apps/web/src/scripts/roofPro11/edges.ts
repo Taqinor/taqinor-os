@@ -128,6 +128,36 @@ export function fusionnerAretesSaisies(
   });
 }
 
+/** Insérer un sommet sur l'arête `index` : les arêtes d'après avancent d'un rang ; les deux moitiés gardent ce qui était
+ *  désigné ou réglé sur l'arête coupée (c'est le même côté du toit). Fonction pure. */
+export function aretesApresInsertion(edges: readonly SerializedEdge[], index: number): SerializedEdge[] {
+  return edges.flatMap((e) => (e.index < index ? [{ ...e }] : e.index === index ? [{ ...e }, { ...e, index: index + 1 }] : [{ ...e, index: e.index + 1 }]));
+}
+
+/**
+ * Supprimer le sommet `sommet` d'un contour de `n` sommets : ses deux arêtes n'en font plus qu'une. Le type désigné à la main
+ * sur l'une ou l'autre tombe (`typeTombe`) : le nouveau côté n'est pas celui qu'on avait désigné. Le retrait réglé ne reste que
+ * si les deux portaient le même (`retraitTombe` sinon). Les autres arêtes suivent leur côté. Fonction pure.
+ */
+export function aretesApresSuppression(
+  edges: readonly SerializedEdge[], sommet: number, n: number,
+): { edges: SerializedEdge[]; typeTombe: boolean; retraitTombe: boolean } {
+  const precedente = (sommet - 1 + n) % n;
+  const bordent = [precedente, sommet].map((i) => edges.find((e) => e.index === i));
+  const [r0, r1] = bordent.map(retraitValide);
+  const garde = r0 !== undefined && r0 === r1 && bordent[0]?.retraitOrigine === bordent[1]?.retraitOrigine;
+  const fusionnee: SerializedEdge = {
+    index: sommet === 0 ? n - 2 : sommet - 1, type: 'inconnue',
+    ...(garde ? { retraitM: r0, ...(bordent[0]?.retraitOrigine ? { retraitOrigine: bordent[0].retraitOrigine } : {}) } : {}),
+  };
+  const autres = edges.filter((e) => e.index !== precedente && e.index !== sommet).map((e) => ({ ...e, index: e.index > sommet ? e.index - 1 : e.index }));
+  return {
+    edges: [...autres, ...(bordent.some(Boolean) ? [fusionnee] : [])].sort((a, b) => a.index - b.index),
+    typeTombe: bordent.some((e) => e?.manuel === true),
+    retraitTombe: !garde && (r0 !== undefined || r1 !== undefined),
+  };
+}
+
 /** ACAL78 — un pan, vu de « Recommencer depuis le tracé client ». */
 export interface PanReinitialisable {
   id: string;

@@ -603,9 +603,9 @@ def _safe_roof_layout(devis) -> dict | None:
     for z in (layout.get("zones") or []):
         if not isinstance(z, dict):
             continue
-        zone = {k: z.get(k) for k in _ZONE_KEYS if k in z}
-        # WJ24 — la pose RÉELLE, sans quoi le client voit un calepinage
-        # recalculé (donc un autre toit que celui qui lui a été vendu).
+        # ACAL2167 — pan automatique : sans pose, la 3D ne dessine rien.
+        zone = {k: z.get(k) for k in _ZONE_KEYS if k in z} | {k: True for k in ("neededAuto",) if z.get(k) is True}
+        # WJ24 — la pose RÉELLE, jamais un calepinage recalculé (un autre toit que celui vendu).
         geometrie = _safe_zone_geometry(z.get("geometry"))
         if geometrie:
             zone["geometry"] = geometrie

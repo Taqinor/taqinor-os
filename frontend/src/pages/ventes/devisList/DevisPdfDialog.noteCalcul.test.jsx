@@ -185,9 +185,9 @@ describe('AMOT68 — note de calcul FDA demandable', () => {
     expect(screen.queryByTestId('cal184-calepinage')).toBeNull()
     expect(screen.queryByText(/Inclure l.étude/)).toBeNull()
     r1.unmount()
-    // Commercial / industriel : étude intégrée (pas de case), calepinage proposé.
+    // Commercial / industriel : étude intégrée (pas de case) et, R92-15, aucune page calepinage au document.
     const r2 = dialogue({ targetIsAgricole: false, targetIsCi: true, targetMode: 'commercial' })
-    expect(screen.getByTestId('cal184-calepinage')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal184-calepinage')).toBeNull()
     expect(screen.queryByText(/Inclure l.étude/)).toBeNull()
     r2.unmount()
     // Résidentiel : les deux, et l'étude dit ce qu'elle ajoute (plus « devis industriel »).

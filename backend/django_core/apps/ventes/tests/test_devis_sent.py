@@ -344,6 +344,35 @@ class TestMarkDevisSentService(TestCase):
         devis.refresh_from_db()
         self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
 
+    def test_ville_illisible_refuse_l_envoi_en_nommant_la_ville(self):
+        """Lot 69 — ville tapée que rien ne situe, sans point GPS : 409 qui nomme le champ et sa
+        valeur, le devis reste brouillon ; ville corrigée : il part ; déjà envoyé : jamais refusé."""
+        from decimal import Decimal
+
+        from apps.ventes.models import LigneDevis
+        from core.conflit_etat import ConflitEtat
+        Lead.objects.filter(pk=self.lead.pk).update(ville='Xyzzyville')
+        devis = self._devis(lead=self.lead)
+        LigneDevis.objects.create(devis=devis, designation='Panneau Jinko 550W',
+                                  quantite=Decimal('10'), prix_unitaire=Decimal('900'))
+        devis = Devis.objects.get(pk=devis.pk)
+        with self.assertRaises(ConflitEtat) as refus:
+            mark_devis_sent(devis=devis, user=None)
+        self.assertEqual(str(refus.exception.detail['code']), 'ville_introuvable')
+        self.assertEqual(str(refus.exception.detail['champ']), 'ville')
+        self.assertIn('« Xyzzyville »', str(refus.exception.detail['detail']))
+        self.assertIn('Corrigez « Ville »', str(refus.exception.detail['detail']))
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.BROUILLON)
+        Lead.objects.filter(pk=self.lead.pk).update(ville='Ouarzazate')
+        mark_devis_sent(devis=Devis.objects.get(pk=devis.pk), user=None)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+        Lead.objects.filter(pk=self.lead.pk).update(ville='Xyzzyville')
+        mark_devis_sent(devis=Devis.objects.get(pk=devis.pk), user=None)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+
     def test_brouillon_flips_to_envoye_and_stamps_date(self):
         devis = self._devis()
         self.assertIsNone(devis.date_envoi)

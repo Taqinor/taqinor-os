@@ -279,6 +279,35 @@ def _ouvert_aux_nouveaux_rendus(devis, niveau, coupure) -> bool:
     return jour >= date(*coupure)
 
 
+def instant_ville_ancree():
+    """Lot 69 (ville-inconnue) — l'instant RÉEL de mise en service de
+    :func:`ville_ancree_ouverte` (``apps.ventes.selectors_deploiement``, clé propre) ;
+    ``None`` : pas encore en service. Import local : ce module est importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_ville_ancree as lire
+    return lire()
+
+
+def ville_ancree_ouverte(devis) -> bool:
+    """Lot 69 (ville-inconnue) — « nouveaux rendus seulement » (même portée que
+    :func:`_ouvert_aux_nouveaux_rendus`, sur l'instant RÉEL de mise en service, jamais une date
+    écrite d'avance) : le productible d'une ville hors table se lit sur son ancre pour ``None``
+    (aperçu), une doublure sans champ, un BROUILLON jamais envoyé et un devis envoyé depuis cet
+    instant. Un devis sorti du brouillon avant (repère : ``date_envoi``, à défaut
+    ``date_creation``), ou tant que l'instant n'est pas posé, garde le chiffre qu'il a imprimé."""
+    envoi = getattr(devis, 'date_envoi', None)
+    if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
+        return True
+    repere = envoi or getattr(devis, 'date_creation', None)
+    if repere is None:
+        return True
+    instant = instant_ville_ancree()
+    if instant is None:
+        return False
+    if getattr(repere, 'tzinfo', None) is None:
+        repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
+    return repere >= instant
+
+
 #: Mise en service du retrait des coupures du lot 20 (D-ACAL-194) ; ne concerne QUE les signatures
 #: électroniques. Lot 20 fusionné sur main le 05/12/2026 à 23:02 UTC (23:02 à Casablanca aussi, en UTC+0
 #: avec la tzdata épinglée : la date ci-dessous tombe 58 min APRÈS la fusion) : date
@@ -567,17 +596,48 @@ def drapeau_note_ratio_conservee(devis, etude) -> dict:
     alertes = etude.get('alertes_pompage') if isinstance(etude, dict) else None
     if not any(isinstance(a, dict) and a.get('code') == 'ratio_champ_pompe' for a in alertes or []):
         return {}
+    if not _sorti_du_brouillon_avant(devis, instant_retrait_note_ratio_champ):
+        return {}
+    return {'note_ratio_champ_conservee': True}
+
+
+def _sorti_du_brouillon_avant(devis, lire_instant) -> bool:
+    """Le devis était-il déjà envoyé (ou accepté) quand la règle dont
+    ``lire_instant`` rend la mise en service a commencé à servir ? Repère :
+    ``date_envoi``, à défaut ``date_creation``. Un brouillon jamais envoyé :
+    non, sans lire l'instant. Instant ``None`` (pas en service) : oui."""
     envoi = getattr(devis, 'date_envoi', None)
     if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
-        return {}
+        return False
     repere = envoi or getattr(devis, 'date_creation', None)
-    instant = instant_retrait_note_ratio_champ()
-    if repere is not None and instant is not None:
-        if getattr(repere, 'tzinfo', None) is None:
-            repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
-        if repere >= instant:
-            return {}
-    return {'note_ratio_champ_conservee': True}
+    instant = lire_instant()
+    if repere is None or instant is None:
+        return True
+    if getattr(repere, 'tzinfo', None) is None:
+        repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
+    return repere < instant
+
+
+def instant_sans_prix_du_devis():
+    """R92-11 — l'instant RÉEL où « sans prix » a commencé à se lire sur les
+    lignes du devis (``apps.ventes.selectors_deploiement``, clé propre) ;
+    ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_sans_prix_du_devis as lire
+    return lire()
+
+
+def garde_sans_prix_de_l_etude(devis) -> bool:
+    """R92-11 (23/12/2026) — ce devis garde-t-il le motif « non encore chiffré
+    (N articles sans prix) » compté sur la composition de l'étude ? Seulement
+    un devis sorti du brouillon avant :func:`instant_sans_prix_du_devis` : son
+    client a reçu ce document. Étude sans article à renseigner : la question
+    ne se pose pas (l'instant n'est pas lu)."""
+    params = getattr(devis, 'etude_params', None)
+    etude = params.get('etude_ci') if isinstance(params, dict) else None
+    composition = etude.get('composition') if isinstance(etude, dict) else None
+    if not isinstance(composition, dict) or not composition.get('prix_a_renseigner'):
+        return False
+    return _sorti_du_brouillon_avant(devis, instant_sans_prix_du_devis)
 
 
 def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
@@ -813,3 +873,23 @@ def liaison_dc_tracee_ouverte(jour) -> bool:
     :data:`COUPURE_LIAISON_DC_TRACEE`."""
     from datetime import date
     return jour >= date(*COUPURE_LIAISON_DC_TRACEE)
+
+
+#: Lot 73 (D4, M3) — les longueurs de liaison SAISIES (``dc_m`` / ``ac_m``)
+#: comptent dans la SIMULATION et la vérification de chute du calepinage quand
+#: ni tracé ni cheminement ne donnent la longueur, et ``dc_m`` n'éteint plus le
+#: tracé (``services/cables.py::longueur_ou_saisie``). Calculs faits à partir de
+#: ce jour seulement : une simulation rangée d'avant n'est jamais réécrite et se
+#: LIT avec l'ancienne règle (ses câbles restent d'accord avec sa perte). Un
+#: devis non brouillon lit la base de production RANGÉE à l'envoi : rien n'y
+#: change. Date = lendemain du déploiement du lot 73, posée le 23/12 : à
+#: repousser si le lot 73 n'est pas déployé le 23/12 au plus tard.
+COUPURE_LONGUEURS_SAISIES = (2026, 12, 24)
+
+
+def longueurs_saisies_ouvertes(jour) -> bool:
+    """Lot 73 (D4) — un calcul du calepinage fait le ``jour`` (``datetime.date``)
+    compte-t-il les longueurs ``dc_m`` / ``ac_m`` saisies ? Voir
+    :data:`COUPURE_LONGUEURS_SAISIES`."""
+    from datetime import date
+    return jour >= date(*COUPURE_LONGUEURS_SAISIES)

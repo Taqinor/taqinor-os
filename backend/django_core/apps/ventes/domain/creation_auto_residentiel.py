@@ -413,10 +413,10 @@ def plan_de_la_ligne(devis):
 def alerte_inclinaison(plan):
     """Revue du 03/12/2026 (constat 3) — LA ligne d'inclinaison du journal pour un
     plan (celui d'un bloc rangé ou d'un calcul) : ``{code, message, champ_lead}``,
-    ou ``None`` quand la pose réelle sert (rien de supposé sur l'inclinaison).
+    ou ``None`` quand la pose réelle ou dessinée sert (rien de supposé sur l'inclinaison).
     Une seule fabrique, pour la création ET chaque bloc rangé ensuite."""
-    from apps.ventes.domain.inclinaison_residentielle import SOURCE_POSE_REELLE
-    if plan['source'] == SOURCE_POSE_REELLE:
+    from apps.ventes.domain.inclinaison_residentielle import SOURCE_POSE_DESSINEE, SOURCE_POSE_REELLE
+    if plan['source'] in (SOURCE_POSE_REELLE, SOURCE_POSE_DESSINEE):
         return None
     code, texte = SUPPOSITIONS_RESIDENTIEL['inclinaison_deg']
     champ = 'inclinaison_deg'

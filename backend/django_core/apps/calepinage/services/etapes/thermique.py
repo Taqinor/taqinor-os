@@ -845,8 +845,9 @@ def motif_chaleur_non_comptee(resultat, document, porteur=None):
     R69 est la plus juste), sans Uc ni NOCT ou sans température météo.
 
     Cette seule cause ne périme JAMAIS le résultat d'un ``porteur`` dont le
-    devis est envoyé ou accepté : la relance y est refusée et le client a
-    reçu ce chiffre (:func:`note_chaleur_gardee` le dit en interne).
+    devis est envoyé (le client a reçu ce chiffre) ou refuse la relance
+    (accepté, refusé, expiré, remplacé) : :func:`note_chaleur_gardee` le dit
+    en interne.
     """
     if not isinstance(resultat, dict):
         return ''
@@ -856,13 +857,13 @@ def motif_chaleur_non_comptee(resultat, document, porteur=None):
 
 
 def _chaleur_a_relancer(resultat, champs, porteur):
-    """:func:`_chaleur_dite_complete`, ``''`` quand le client a reçu le
-    chiffre. Le devis n'est lu que si la chaleur manque (aucune requête de
+    """:func:`_chaleur_dite_complete`, ``''`` quand le devis lié garde le
+    résultat. Le devis n'est lu que si la chaleur manque (aucune requête de
     plus pour un résultat sain)."""
-    from ..verrou import devis_recu_par_le_client
+    from ..verrou import devis_garde_le_resultat
 
     motif = _chaleur_dite_complete(resultat, champs)
-    return '' if motif and devis_recu_par_le_client(porteur) else motif
+    return '' if motif and devis_garde_le_resultat(porteur) else motif
 
 
 #: La note INTERNE d'un résultat gardé malgré sa chaleur non comptée : jamais
@@ -874,16 +875,16 @@ NOTE_CHALEUR_GARDEE = (
 
 def note_chaleur_gardee(porteur):
     """La note interne du résultat rangé sur ``porteur`` (calepinage ou
-    variante), ``''`` s'il compte la chaleur ou si son devis n'est ni envoyé
-    ni accepté (il est alors à relancer). Lecture pure."""
-    from ..verrou import devis_recu_par_le_client
+    variante), ``''`` s'il compte la chaleur ou si son devis ne le garde pas
+    (brouillon ou aucun devis : à relancer). Lecture pure."""
+    from ..verrou import devis_garde_le_resultat
 
     resultat = getattr(porteur, 'resultat', None)
     if not isinstance(resultat, dict):
         return ''
     faits = [fait for champ, fait in DONNEES_DE_CHALEUR.items()
              if _chaleur_dite_complete(resultat, (champ,))]
-    if not faits or not devis_recu_par_le_client(porteur):
+    if not faits or not devis_garde_le_resultat(porteur):
         return ''
     return NOTE_CHALEUR_GARDEE.format(fait=' ; '.join(faits))
 
