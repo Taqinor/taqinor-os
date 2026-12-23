@@ -21,8 +21,11 @@ le dit (``ecarts`` champ ``rattacher_devis``) au lieu d'annoncer la composition 
 """
 from __future__ import annotations
 
+import hashlib
 from contextlib import contextmanager
 from contextvars import ContextVar
+
+from core import cache as cache_societe
 
 #: Les deux rôles désignables à l'étape Électrique (clés de l'entrée stockée).
 ROLES_DESIGNES = (('module_produit', 'module', 'Le module'), ('onduleur_produit', 'onduleur', "L'onduleur"))
@@ -353,12 +356,44 @@ def onduleur_du_devis(calepinage):
     range_ = _onduleur_range_pour_la_liste(calepinage, cle)
     if range_ is not None:  # liste des calepinages : l'onduleur rangé par la simulation, sans composer
         return range_[0]
+    nom, lu = _onduleur_en_cache_pour_la_liste(calepinage, cle)
+    if lu is not None:  # liste : déjà composé à un affichage précédent, rien de changé depuis
+        return lu[0]
     reponse, _issue = _apercu_complet(calepinage, None, ids=True)
     pris = ({o.get('onduleur_produit') for o in reponse['options']}
             if reponse.get('source') == 'composition' else set())
     pris = pris.pop() if len(pris) == 1 and None not in pris else None
     calepinage.__dict__['_onduleur_du_devis'] = (cle, pris, reponse.get('source'))
+    if nom is not None and reponse.get('source') != 'brouillon_existant':  # ses lignes changent sans l'empreinte
+        cache_societe.set(calepinage.company_id, nom, [pris], DUREE_ONDULEUR_EN_CACHE_S)
     return pris
+
+
+#: Durée du cache de la liste : borne ce que la clé ne voit pas (les « trous » de
+#: :func:`_onduleur_range_pour_la_liste`, hors catalogue : réglages société, câblage, drapeau).
+DUREE_ONDULEUR_EN_CACHE_S = 3600
+
+
+def _onduleur_en_cache_pour_la_liste(calepinage, cle):
+    """``(nom, lu)`` : sous le jugement de la LISTE seulement (la fiche compose à chaque lecture), l'onduleur
+    qu'un affichage précédent a composé pour une ligne sans devis ni onduleur rangé. ``nom`` (clé PAR SOCIÉTÉ,
+    ``core.cache``) porte la ligne, sa date d'écriture, :func:`_empreinte_des_entrees_onduleur` (pose, entrée, lead,
+    marques, vivier) et l'empreinte du catalogue ENTIER, fiches techniques comprises
+    (``ventes.conception.societe.empreinte_catalogue``, une lecture par page) : ce qui change y change la clé.
+    ``lu`` : ``[identifiant]`` ou ``None`` ; jamais servi quand un brouillon réutilisable existe."""
+    from .. import selectors
+    from .devis_retenu import en_jugement_de_liste
+    from .equipements import empreintes_du_materiel
+
+    if not en_jugement_de_liste() or getattr(calepinage, 'company', None) is None:
+        return None, None
+    empreinte_du_catalogue = empreintes_du_materiel()[3]
+    catalogue = selectors.lu_pour_la_page(
+        ('catalogue_entier', calepinage.company_id), lambda: empreinte_du_catalogue(calepinage.company))
+    etat = '|'.join((_empreinte_des_entrees_onduleur(calepinage, cle), catalogue, str(calepinage.updated_at)))
+    nom = 'calepinage:onduleur_liste:%s:%s' % (calepinage.pk, hashlib.sha256(etat.encode('utf-8')).hexdigest())
+    lu = cache_societe.get(calepinage.company_id, nom)
+    return nom, None if lu is None or _brouillon_de_la_page(calepinage) else lu
 
 
 #: R92-12 — l'onduleur du devis lié ne vaut que pour SON champ : la pose compte aujourd'hui un autre nombre de panneaux.
@@ -434,12 +469,10 @@ def _empreinte_des_entrees_onduleur(calepinage, cle=None):
     de la société (``ventes.domain.catalogue.empreinte_des_marques_preferees``, une lecture par page) et le vivier
     onduleurs et batteries du catalogue (``empreinte_du_vivier_onduleurs_batteries`` : prix, archivage, stock
     batterie ; une lecture par page)."""
-    import hashlib
-
     from .. import selectors
     from .equipements import empreintes_du_materiel
 
-    empreinte_des_marques, empreinte_du_vivier, empreinte_du_lead = empreintes_du_materiel()
+    empreinte_des_marques, empreinte_du_vivier, empreinte_du_lead = empreintes_du_materiel()[:3]
     company, lead_id = getattr(calepinage, 'company', None), getattr(calepinage, 'lead_id', None)
     lead = selectors.lead_lu(company, lead_id) if company is not None and lead_id else None
     marques = None if company is None else selectors.lu_pour_la_page(
