@@ -1176,13 +1176,13 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     return { annonce, pose, enregistre: posesDu(enregistre)[actif], rouvert: rouvert[actif], autres: posesDu(enregistre).filter((_, i) => i !== actif) };
   }
   it('un pan en pose libre enregistrée (5 panneaux) : le clic pose, enregistre et rouvre ce que la carte annonce', async () => {
-    const d = await docUnPan(6.6, 5, '5');
+    const d = await docUnPan(6.5, 5, '5');
     const r = await verifier({ ...d, zones: [libre(d.zones[0])] }, 0);
     expect(r.annonce).toBeGreaterThan(5);
     expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce });
   }, 120000);
   it('une pose libre figée en portrait : l’annonce (sens figé) reste ce que le clic pose et ce qui rouvre', async () => {
-    const d = await docUnPan(6.6, 5, '5');
+    const d = await docUnPan(6.5, 5, '5');
     const r = await verifier({ ...d, zones: [libre(d.zones[0], { panelOrientation: 'portrait' })] }, 0);
     expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce });
   }, 120000);
@@ -1196,7 +1196,7 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     expect(r).toMatchObject({ pose: r.annonce, enregistre: r.annonce, rouvert: r.annonce, autres: [5] });
   }, 120000);
   it('la taille automatique de l’ERP (EtapePanneaux, sans geste) ne part jamais sur une pose libre enregistrée rouverte : elle reste entière', async () => {
-    const d = await docUnPan(6.6, 5, '5');
+    const d = await docUnPan(6.5, 5, '5');
     const api = await ouvrirErp({ ...d, zones: [libre(d.zones[0])] }, 71); await flush();
     expect(api().tailleAutoPermise?.()).toBe(false); // l'effet d'EtapePanneaux n'appelle `besoin` que si elle vaut `true`
     const relu = copie(api().serializeLayout()) as DocPans;
@@ -1227,7 +1227,7 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
   const annonceOuverte = () => Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
   // (a) Mutant dit : `noteLePlus(placed, besoinFacture(), tient)` rendu à `noteLePlus(placed, besoinFacture())` ⇒ rouge (« possible : 5 posés » à côté de 7).
   it('(a) pose LIBRE de 5 rouverte au plafond quand davantage tient : la note dit le « plus possible » de la carte, pas les 5 posés', async () => {
-    const d = await docUnPan(6.6, 5, '5');
+    const d = await docUnPan(6.5, 5, '5');
     await ouvrirErp({ ...d, zones: [{ ...libre(d.zones[0]), neededPanels: 400, neededAuto: false }] }, 71); await flush();
     const annonce = annonceOuverte(), note = txt('rp9-need-note');
     expect(annonce).toBeGreaterThan(5);
