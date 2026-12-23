@@ -288,3 +288,12 @@ describe('Vue par étape · rejeu 3 F : la colonne refusée ne s’allume pas', 
     expect(colonne('materiel_commande')).not.toHaveAttribute('data-depot')
   })
 })
+
+describe('Vue par étape · ACHT1400 écart 3 : la puissance ne se coupe pas', () => {
+  it('« 37 kWc » est un seul segment à espace insécable', () => {
+    const { container } = render(<VueParEtape items={[{ ...inst, type_libelle: 'Commerce', puissance_kwc: 37 }]}
+      synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(container.querySelector('.cte-puissance').textContent).toBe('37\u00a0kWc')
+    expect(container.querySelector('.cte-type').textContent).toBe('Commerce · 37\u00a0kWc')
+  })
+})

@@ -353,8 +353,15 @@ export function EtatCarte({ inst }) {
 // « type · puissance » servis ; rien de servi ⇒ omis.
 export function TypePuissance({ inst }) {
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
-  const type = [inst.type_libelle ?? inst.type_installation_display, kwc != null && kwc !== '' && `${nombreFr(kwc)} kWc`].filter(Boolean).join(' · ')
-  return type ? <span className="cte-type">{type}</span> : null
+  const type = inst.type_libelle ?? inst.type_installation_display
+  // ACHT1400 écart 3 — le nombre et « kWc » ne se séparent jamais à la coupure de ligne.
+  const puissance = kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
+  if (!type && !puissance) return null
+  return (
+    <span className="cte-type">
+      {type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
+    </span>
+  )
 }
 
 function CarteEtape({ inst }) {

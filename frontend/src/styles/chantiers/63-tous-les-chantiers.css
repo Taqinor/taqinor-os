@@ -222,6 +222,7 @@
 .chantiers-v2 .cte-nom { font-weight: 600; font-size: 14px; line-height: 18px; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-ville { font-size: 13px; line-height: 17px; color: var(--ch-texte-2); }
 .chantiers-v2 .cte-type { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--ch-texte-3); }
+.chantiers-v2 .cte-puissance { white-space: nowrap; }
 .chantiers-v2 .cte-etat {
   display: flex;
   align-items: flex-start;
