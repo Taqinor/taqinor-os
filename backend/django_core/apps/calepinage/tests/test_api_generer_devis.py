@@ -1320,6 +1320,36 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self.assertEqual(self._confirmer(apercu['jeton']).status_code, 200)
         self.assertEqual(apercu['totaux']['apres']['ttc'], str(etat()[0].quantize(Decimal('0.01'))))
 
+    def test_brouillon_rattache_une_longueur_inhabituelle_reste_a_confirmer(self):
+        import datetime
+
+        from apps.ventes.domain.cable_dc import PHRASE_RIEN_SANS_APERCU
+
+        self._poser(14)
+        self._saisir(dc_m=12)
+        self._generer()
+        devis = Devis.objects.get(pk=self.calepinage.devis_id)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
+        # Un brouillon libre, né avant le calepinage.
+        Devis.objects.filter(pk=devis.pk).update(
+            date_creation=self.calepinage.created_at - datetime.timedelta(days=1))
+        self._poser(16)
+        self._saisir(dc_m=600)
+        reponse = self.api.post(url_generer(self.calepinage.pk),
+                                {'rattacher_devis': devis.pk, 'confirmer_taille': True}, format='json')
+        self.assertIn(reponse.status_code, (200, 201), reponse.data)
+        self.assertIn(PHRASE_RIEN_SANS_APERCU, reponse.data['avertissements'])
+        self.calepinage.refresh_from_db()
+        relu = Devis.objects.get(pk=self.calepinage.devis_id)
+        # Rien d'écrit, et le devis ne se dit pas à la pose qu'il n'a pas reçue.
+        self.assertEqual((relu.pk, relu.total_ttc, relu.layout_hash), (devis.pk, devis.total_ttc, devis.layout_hash))
+        self.assertIs(self._concordance()[0], False)
+        apercu = self._apercu()
+        self.assertIs(apercu['inchange'], False, apercu)
+        self.assertEqual(self._confirmer(apercu['jeton']).status_code, 200)
+        self.assertEqual(apercu['totaux']['apres']['ttc'], str(
+            Devis.objects.get(pk=devis.pk).total_ttc.quantize(Decimal('0.01'))))
+
     def test_brouillon_sous_le_seuil_ou_par_l_assistant_s_ecrit_comme_avant(self):
         from apps.calepinage.services.devis import resynchroniser_devis
 

@@ -1327,7 +1327,8 @@ def _rattacher_au_brouillon(calepinage, layout, devis, lead, montants,
     if (resultat or {}).get('inchange'):
         rafraichir_etudes_du_devis(devis)  # ACON85 — l'ombrage lié est servi
     _garde_taille(devis, calepinage, confirmer_taille)  # R2-17
-    poser_layout_hash(devis, empreinte)
+    if not (resultat or {}).get('inchange'):  # rien d'écrit : le devis garde l'empreinte de ce qu'il porte
+        poser_layout_hash(devis, empreinte)
     _poser_affiche(calepinage, devis)
     if journal is not None:
         journal['avertissements'] = list((resultat or {}).get('avertissements') or ())
