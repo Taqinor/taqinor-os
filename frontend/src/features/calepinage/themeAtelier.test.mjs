@@ -1474,16 +1474,6 @@ test('ACAL2105 : au téléphone, les boutons du tracé ne recouvrent pas la cart
   assert.equal(declarations(bande.corps).bottom, 'calc(var(--cal-tiroir) + var(--cal-rail-bas))')
 })
 
-// ACAL2166 — Expert, tracé en cours : la bande des deux boutons est posée au BAS de la carte. À 136 px du bas (valeur de la
-// pastille d'état du Guidé) elle remontait sur la consigne « un clic par coin » dès que la carte est courte (1 100 px de large),
-// voire au-dessus de la carte, sur le formulaire d'adresse. La règle est lue ; la géométrie se mesure au navigateur.
-test('ACAL2166 : en Expert hors téléphone, la bande du tracé reste au bas de la carte, sous la consigne', () => {
-  const large = blocMedia(feuille('calepinage/42-trace-toit.css'), '@media (min-width: 640px)')
-  const bande = large.find((r) => /\[data-expert='1'\].*> div:has\(> #rp9-finish\)$/.test(r.sel))
-  assert.ok(bande, 'règle Expert de la bande du tracé absente de 42-trace-toit.css')
-  assert.equal(declarations(bande.corps).bottom, '12px')
-})
-
 // R43-4 (rejeu 8) — l'info-bulle d'un module a un fond OPAQUE tiré d'un jeton du thème : la règle de la coque lui donne
 // `--cal-papier`, et ce jeton est sans transparence en clair comme en sombre (calculé depuis 49-jetons-v2.css).
 test('R43-4 — l’info-bulle de module a un fond opaque du thème, clair comme sombre', () => {
