@@ -187,10 +187,12 @@ describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre e
     calepinageApi.calepinages.designContext.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_design_context'))
     // Détail servi : aucune version enregistrée, aucun panneau (la scène chargée n'en pose pas) — l'heure « Enregistré à »
-    // ne peut donc venir que de l'enregistrement de la section.
+    // ne peut donc venir que de l'enregistrement de la section. ACAL2177 : aucune saisie électrique horodatée non plus
+    // (l'en-tête afficherait « Enregistré » à sa date, sans bouton).
     const detail = exempleContrat('calepinage', 'calepinage_detail')
     calepinageApi.calepinages.get.mockResolvedValue({
-      data: { ...detail, layout_nb_panneaux: 0, versions: { ...detail.versions, derniere_le: null } } })
+      data: { ...detail, layout_nb_panneaux: 0, saisie_electrique_le: null,
+        versions: { ...detail.versions, derniere_le: null } } })
     const points = [0, 45, 90, 135, 180, 225, 270, 315].map((azimuthDeg) => ({ azimuthDeg, heightDeg: 5 }))
     // Le document servi EST la scène chargée : la scène est propre au départ.
     const servi = { ...LAYOUT, horizonProfile: { source: 'saisie', points } }
@@ -341,7 +343,9 @@ describe('Lot 56 — un « Enregistrer » cliqué pendant un enregistrement en v
     // quand même faire relire le document servi (compte de panneaux, heure), sinon la barre compare la scène au compte
     // relu après le PREMIER et reste « Modifications non enregistrées » (banc CI du lot 56, 4 passes sur 5).
     const date = 'Sun, 20 Dec 2026 06:30:00 GMT'
-    const version = (n) => { const j = new Date(); j.setHours(9, n, 0, 0); return n ? j.toISOString() : null } // 0 : rien d'écrit
+    // L'écran dit l'heure du Maroc (GMT depuis le 20/09/2026, P94-08), jamais celle du poste : l'instant servi est posé
+    // en UTC. 0 : rien d'écrit.
+    const version = (n) => { const j = new Date(); j.setUTCHours(9, n, 0, 0); return n ? j.toISOString() : null }
     const detail = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
     calepinageApi.calepinages.get.mockImplementation(() => Promise.resolve({ ...detail,
       data: { ...detail.data, versions: { ...detail.data.versions, derniere_le: version(abouties) } } }))
