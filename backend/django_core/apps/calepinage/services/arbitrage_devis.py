@@ -4,12 +4,16 @@ Décision du fondateur (22/12/2026) : ni l'atelier ni le devis ne gagne en silen
 les deux portent (onduleur, panneaux, batterie ; pas la structure), sert la liste des écarts sans aucun prix,
 et applique le choix : garder le devis (le calepinage reprend ses éléments, par ``electrique.enregistrer_entree`` et ses
 contrôles) ou garder le calepinage (l'écran ouvre ensuite l'aperçu de la resynchronisation, qui reste le SEUL
-chemin d'écriture du devis). Un devis envoyé n'est pas concerné : sa mise à jour crée une version 2.
+chemin d'écriture du devis). Le choix se fait ARTICLE PAR ARTICLE (:func:`choix_par_article`) : l'onduleur du
+devis et la batterie du calepinage, par exemple. Un devis envoyé n'est pas concerné : sa mise à jour crée une
+version 2.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+
+from django.db import transaction
 
 from .valeurs import nombre
 
@@ -45,6 +49,15 @@ MESSAGE_PERIME = ('Le devis ou le calepinage a changé depuis l’affichage : re
                   'choisissez de nouveau.')
 MESSAGE_RIEN_A_REPRENDRE = ('Aucun de ces éléments ne peut être repris du devis automatiquement : modifiez le '
                             'calepinage, ou mettez à jour le devis.')
+MESSAGE_CHOIX = 'Choisissez « devis » ou « calepinage ».'
+MESSAGE_CHOIX_VIDE = 'Choisissez « devis » ou « calepinage » pour chaque article affiché.'
+MESSAGE_CHOIX_INCONNU = '« %s » n’est pas un article à choisir : onduleur, panneau ou batterie.'
+MESSAGE_CHOIX_COTE = '%s : choisissez « devis » ou « calepinage ».'
+MESSAGE_CHOIX_SANS_ECART = '%s : le devis et le calepinage sont d’accord, il n’y a rien à choisir.'
+MESSAGE_CHOIX_MANQUANT = '%s : dites aussi ce que vous gardez, le devis ou le calepinage.'
+MESSAGE_NON_REPRIS = '%s : le choix « devis » ne peut pas être repris. %s'
+MESSAGE_HYBRIDE_SANS_BATTERIE = ('Batterie : « %s » est un onduleur hybride, le devis le vend avec une batterie. '
+                                 'Gardez aussi la batterie, ou gardez l’autre onduleur.')
 
 
 class ArbitrageRefuse(ValueError):
@@ -352,11 +365,63 @@ def _choisir_sans_batterie(calepinage, ecarts, user):
     calepinage.refresh_from_db()
 
 
+def erreur_de_forme(garde):
+    """La phrase du 400 quand ``garde`` n'est ni un côté, ni un côté par article ; ``None`` quand il se lit."""
+    cotes = (GARDER_DEVIS, GARDER_CALEPINAGE)
+    if not isinstance(garde, dict):
+        return None if isinstance(garde, str) and garde in cotes else MESSAGE_CHOIX
+    if not garde:
+        return MESSAGE_CHOIX_VIDE
+    for element, cote in garde.items():
+        if element not in LIBELLES:
+            return MESSAGE_CHOIX_INCONNU % element
+        if not isinstance(cote, str) or cote not in cotes:
+            return MESSAGE_CHOIX_COTE % LIBELLES[element]
+    return None
+
+
+def choix_par_article(ecarts, garde):
+    """``{element: côté gardé}`` pour les écarts VUS. Fonction PURE. Un seul côté (l'ancienne forme) vaut pour
+    tous : ce que le devis ne sait pas rendre reste alors au calepinage, comme avant. Un côté par article doit
+    couvrir chaque écart affiché, aucun autre, et ne demande au devis que ce qui peut en être repris."""
+    if not isinstance(garde, dict):
+        return {ecart['element']: garde for ecart in ecarts}
+    vus = {ecart['element']: ecart for ecart in ecarts}
+    for element in garde:
+        if element not in vus:
+            raise ArbitrageRefuse(MESSAGE_CHOIX_SANS_ECART % LIBELLES[element], champ='garde')
+    for element, ecart in vus.items():
+        if element not in garde:
+            raise ArbitrageRefuse(MESSAGE_CHOIX_MANQUANT % ecart['libelle'], champ='garde')
+        if garde[element] == GARDER_DEVIS and not ecart['reprise_possible']:
+            raise ArbitrageRefuse(MESSAGE_NON_REPRIS % (ecart['libelle'], ecart['geste']), champ='garde')
+    return dict(garde)
+
+
+def _refuser_l_hybride_sans_batterie(calepinage, ecarts, choix):
+    """Un choix MÊLÉ qui garde l'onduleur hybride d'un côté et l'absence de batterie de l'autre : la mise à jour
+    composerait une batterie quand même (D-ACAL-159). On le dit avant, au lieu de ne pas suivre le choix."""
+    from .produits_de_page import get_produit_scoped, specs_for_produit
+    from .ratio_devis import famille_de_l_onduleur, onduleur_designe_est_hybride
+
+    vus = {ecart['element']: ecart for ecart in ecarts}
+    if (not {'onduleur', 'batterie'} <= set(vus) or choix['onduleur'] == choix['batterie']
+            or vus['batterie'][choix['batterie']] is not None):
+        return
+    garde = vus['onduleur'][choix['onduleur']] or {}
+    produit = get_produit_scoped(calepinage.company, garde['produit']) if garde.get('produit') else None
+    if produit is not None and onduleur_designe_est_hybride(specs_for_produit(produit), produit.nom,
+                                                            famille_de_l_onduleur(produit)):
+        raise ArbitrageRefuse(MESSAGE_HYBRIDE_SANS_BATTERIE % produit.nom, champ='garde')
+
+
+@transaction.atomic
 def arbitrer(calepinage, garde, jeton, *, user):
-    """Applique le choix du vendeur sur les écarts qu'il a VUS, puis rend les écarts relus.
+    """Applique le choix du vendeur sur les écarts qu'il a VUS, puis rend les écarts relus. ``garde`` : un côté
+    pour tous, ou un côté par article (:func:`choix_par_article`). Un refus ne laisse rien d'écrit.
 
     Raises:
-        ArbitrageRefuse: écarts changés depuis l'affichage, ou rien à reprendre.
+        ArbitrageRefuse: écarts changés depuis l'affichage, choix incomplet, ou rien à reprendre.
         EntreeInvalide: l'élément du devis ne passe pas les contrôles de l'étape Électrique.
         VerrouilleRefuse: calepinage en lecture seule.
     """
@@ -368,23 +433,24 @@ def arbitrer(calepinage, garde, jeton, *, user):
     vus = ecarts_avec_le_devis(calepinage, user)
     if not vus['ecarts'] or vus['jeton'] != jeton:
         raise ArbitrageRefuse(MESSAGE_PERIME, champ='jeton')
-    donnees = {}
-    if garde == GARDER_DEVIS:
-        donnees = _reprises_du_devis(vus['ecarts'], entree_stockee(calepinage).get('batterie'))
-        if not donnees:
-            raise ArbitrageRefuse(MESSAGE_RIEN_A_REPRENDRE, champ='garde')
-    else:
-        if not onduleur_designe_a_la_main(calepinage):
-            # La resynchronisation ne porte au devis qu'un onduleur DÉSIGNÉ : celui qui est jugé le devient.
-            donnees = {'onduleur_produit': ecart['calepinage']['produit'] for ecart in vus['ecarts']
-                       if ecart['element'] == 'onduleur'}
-        _choisir_sans_batterie(calepinage, vus['ecarts'], user)
+    choix = choix_par_article(vus['ecarts'], garde)
+    _refuser_l_hybride_sans_batterie(calepinage, vus['ecarts'], choix)
+    du_devis, du_calepinage = ([ecart for ecart in vus['ecarts'] if choix[ecart['element']] == cote]
+                               for cote in (GARDER_DEVIS, GARDER_CALEPINAGE))
+    donnees = _reprises_du_devis(du_devis, entree_stockee(calepinage).get('batterie'))
+    if du_devis and not donnees:
+        raise ArbitrageRefuse(MESSAGE_RIEN_A_REPRENDRE, champ='garde')
+    if du_calepinage and not onduleur_designe_a_la_main(calepinage):
+        # La resynchronisation ne porte au devis qu'un onduleur DÉSIGNÉ : celui qui est jugé le devient.
+        donnees.update({'onduleur_produit': ecart['calepinage']['produit'] for ecart in du_calepinage
+                        if ecart['element'] == 'onduleur'})
+    _choisir_sans_batterie(calepinage, du_calepinage, user)
     if donnees:
         enregistrer_entree(calepinage, donnees, user=user)
         calepinage.refresh_from_db()
-    if garde != GARDER_DEVIS:
+    if du_calepinage:
         # P98-03 — la mise à jour posera l'article choisi, même sur une ligne du devis changée à la main.
         from apps.ventes.services import suivre_le_calepinage
 
-        suivre_le_calepinage(_brouillon_a_arbitrer(calepinage), [ecart['element'] for ecart in vus['ecarts']])
+        suivre_le_calepinage(_brouillon_a_arbitrer(calepinage), [ecart['element'] for ecart in du_calepinage])
     return ecarts_avec_le_devis(calepinage, user)
