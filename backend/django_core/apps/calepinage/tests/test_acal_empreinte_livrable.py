@@ -434,6 +434,23 @@ class EmpreinteLivrableTest(TestCase):
         modifier_resultat(self.calepinage, redater)
         self.assertEqual(avant, self._empreinte())
 
+    def test_la_phrase_d_une_simulation_perimee_ne_compte_pas_sa_date(self):
+        """La date du calcul est aussi DITE (« a changé depuis le calcul du … ») : la phrase compte, sa date non.
+        Mutant « la phrase entière » : rouge ; mutant « aucune phrase » : rouge."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import empreinte_livrable
+
+        def imprime(jour, phrase='le document a changé'):
+            porteur = SimpleNamespace(resultat={'simulation': {'calcule_le': '2026-12-%02dT09:00:00Z' % jour}})
+            motif = 'simulation périmée : %s depuis le calcul du %02d/12/2026' % (phrase, jour)
+            return empreinte_livrable._resultat_imprime(
+                {'motif': motif, 'avertissements': [motif], 'simule': False}, porteur)
+
+        self.assertEqual(imprime(3), imprime(21))
+        self.assertIn('depuis le calcul', imprime(3)['motif'])
+        self.assertNotEqual(imprime(3), imprime(3, 'un réglage de la société a changé'))
+
     # ── points de sauvegarde (un cas n'en contamine pas un autre) ───────
     @staticmethod
     def _savepoint():
