@@ -273,3 +273,30 @@ Compte : a = 10, b = 2, c = 0, d = 3, e = 0.
 - Taille : petite. Après cela, C4 (menu et alerte d'ombre), C6 (nombre de commandes, D-ACAL-328) et C9 (spec tactile avec carte) restent des preuves à jouer.
 ## Blocs CONSTRUIRE
 Aucun : 16 tâches en (a), 0 en (b)/(c)/(d)/(e).
+
+## Phrases à mettre au plan — tâches bloquées (d) et périmées (e)
+
+Écrites pour être collées telles quelles dans `docs/plans/PLAN_AUDIT_CALEPINAGE.md` par l'orchestrateur. Cette session n'a pas touché au plan.
+
+### Bloquées par l'extérieur (d)
+
+- **ACAL384** — `[BLOCKED: code livré (spec calepinage-visuel.spec.js et workflow calepinage-visuel-images.yml) ; les 8 images de référence ne sont pas rangées. Levée par : lancer le workflow calepinage-visuel-images.yml sur la tête ASSEMBLÉE du lot, en dernier (toute tâche d'écran fusionnée après périme les images), faire relire les 8 images par un relecteur neuf (écran complet, aucune donnée de client), les ranger sous frontend/e2e/calepinage-visuel.spec.js-snapshots/. Même geste qu'ACAL1426 : le faire une seule fois pour les deux.]`
+- **ACAL1426** (classée b, même geste) — `[BLOCKED: aucun code à écrire ; attend le geste d'ACAL384 (workflow d'images sur la tête assemblée du lot, relecture, rangement des 8 images). L'artefact du 20/12 (lot 66) précède les lots 67 à 74 : ne pas le ranger.]`
+- **ACAL1606** — `[BLOCKED: code livré (services/validation.py, services/simulation.py, TuilesResultat.jsx) ; la preuve exige une vraie valeur PVcalc et le service PVGIS est fermé jusqu'au 4 janvier 2027. Levée par : rejouer après le 4 janvier une simulation avec comparaison PVGIS sur la pile de revue. Le « fini quand » cite une phrase remplacée par ACAL1933 : juger sur la phrase d'ACAL1933.]`
+- **ACAL2147** — `[BLOCKED: code livré (75a725afe : un brouillon prend la production du rapport, un devis émis garde la sienne) ; la source de D-ACAL-310 dit encore « rien construit » : la corriger. Levée par : la liste d'ACAL2149 jouée à blanc sur une copie des données de production et relue (double contrôle de la règle du 21/12/2026 : gros écart = arrêt, devis signés exclus), puis la preuve en direct.]`
+- **ACAL2148** — `[BLOCKED: code livré (8b8a4a01a et suite : l'option « avec batterie » lit la simulation du calepinage, repli dit quand elle manque) ; la source de D-ACAL-311 dit encore « rien construit » : la corriger. Levée par : la liste lister_devis_batterie_unique (option --company) jouée à blanc sur une copie des données de production et relue (même double contrôle), puis la preuve en direct.]`
+- **ACAL2149** — `[BLOCKED: commande livrée (lister_devis_deux_productions, garde SQL de lecture seule, test présent) ; reste la seconde moitié du « fini quand » : la liste jouée sur les données de production. Levée par : une session qui a l'accès en lecture à la production la lance sur une COPIE (incident du 21/12/2026 : cette commande a mis des recalculs en file sur la production ; vérifier par le code qu'elle ne met plus rien en file avant tout nouveau lancement) et verse la liste relue.]`
+
+### Périmées ou contredites (e)
+
+- **ACAL1316** — `[SKIP: sans objet depuis D-ACAL-67 = garder_depart (fondateur, 26/11/2026) : « Je ne la connais pas » n'enregistre rien de neuf ; rien à construire.]`
+- **ACAL1350** — `[SKIP: sans objet depuis D-ACAL-79 = valides (fondateur, 15/12/2026) : les trois listes de mots sont gardées telles quelles ; aucune correction à appliquer.]`
+- **ACAL1923** — `[SKIP: l'enregistrement d'un pan plat sans pitchDeg est écarté par D-ACAL-145 = lecture_seulement (26/11/2026) ; les lecteurs sont construits (services/valeurs.py::pente_du_pan, ventes/domain/geometrie.py::orientation_du_pan) et D-ACAL-149 = a_nouveaux_rendus est appliquée ; rien d'autre à construire.]`
+- **ACAL1951** — `[SKIP: remplacée par ACAL2012 (cochée) et ACAL2025, D-ACAL-255 (fondateur, 15/12/2026).]`
+- **ACAL1952** — `[SKIP: contredite par D-ACAL-97 (fondateur, 23/11/2026, un seul moteur) : le matériel électrique par défaut vient de la conception, pas du devis (ACAL2013 cochée ; test_acal_materiel_electrique.py asserte que le devis n'est pas lu).]`
+- **ACAL2024** — `[SKIP pour le résidentiel sans batterie : D-ACAL-324 = simulation_fait_foi (23/12/2026) garde l'appel. À RÉÉCRIRE pour la batterie et le professionnel : les taux de la conception y sont publiés, mais les énergies heure par heure restent calculées par le bilan local car le moteur ne les range pas ; nouveau « fini quand » à écrire avant toute construction.]`
+
+### Décisions sans code prises par cette session (c)
+
+- **ACAL1675** — D-ACAL-360 (`garder_409`, prise par l'orchestrateur, à confirmer). Phrase : `[x-prêt après confirmation : le code rend déjà 409, épinglé par test_calx190_autoconsommation.py ; corriger le texte d'ACAL828 (400 → 409 pour une règle qui lie plusieurs valeurs ; 400 reste pour un format invalide). Aucun code.]`
+- **ACAL1720** — D-ACAL-361 (`invariant_si_cable`, prise par l'orchestrateur, à confirmer). Phrase : `[code livré : un pan câblé garde ses numéros engagés, les autres repartent de 1 ; le « fini quand » d'origine (1…N après tout repavage) est amendé par D-ACAL-361 ; preuve en direct due sur un pan non câblé (repart de 1) et un pan câblé (numéros gardés).]`
