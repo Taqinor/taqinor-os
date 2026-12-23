@@ -19,6 +19,7 @@ import {
 import {
   DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, suiteDeRelectures, useAReglerPret, useEtatLecturePret, useLecturePretInitiale,
 } from '../../commun/lecturePretAEnvoyer'
+import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
@@ -339,7 +340,8 @@ export default function CoqueAtelier({
   const lecturePret = useAReglerPret(calepinageId)
   const refusPublie = useRefusPublie(calepinageId)
   const chargementPret = useLecturePretInitiale(calepinageId)
-  const aReglerTiroir = useEtatLecturePret(calepinageId) ? 0
+  const devisSigne = ecranProps.contexte?.calepinage?.devis_lie?.statut === 'accepte' // P95-03
+  const aReglerTiroir = useEtatLecturePret(calepinageId) || devisSigne ? 0
     : totalARegler({ pret: lecturePret, refus: refusPublie, manque: parcours.manque, chargement: chargementPret })
   const cleActive = resoudreOnglet(parametres.get(PARAM_ONGLET))?.cle ?? null
   const { cleEtape } = vueParcours(cleActive, parcours.etats, expert, parcours.memorisee)
@@ -580,6 +582,7 @@ export default function CoqueAtelier({
   ) : null
 
   return (
+    <ContexteDevisSigne.Provider value={devisSigne}>
     <ContexteCoque.Provider value={valeurCoque}>
       <div className="rp9-host cal-coque" data-testid="cal-coque" data-etape={cleEtape} data-cadre={cadre}
         data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={ecranProps.outilsFermes === true ? '1' : undefined}
@@ -670,5 +673,6 @@ export default function CoqueAtelier({
         })}
       </div>
     </ContexteCoque.Provider>
+    </ContexteDevisSigne.Provider>
   )
 }
