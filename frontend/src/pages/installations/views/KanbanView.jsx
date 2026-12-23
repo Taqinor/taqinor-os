@@ -307,8 +307,9 @@ const IconeEtape = (props) => (
   </svg>
 )
 // ACHT1400 — la maquette propose « Par étape / Liste / Carte ». « Carte » n'est pas
-// construite : aucune coordonnée servie par chantier (contrat chantiers_liste_carte).
-// Kanban et Calendrier restent servis depuis la Liste (son sélecteur), rien n'est retiré.
+// construite : aucune position servie par chantier (contrat chantiers_liste_carte).
+// L'ancien écran (tableau, export, actions groupées, Kanban, Calendrier) reste entier
+// sous la vue « Tableau », ouverte par le lien du pied des deux vues de la maquette.
 const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: List }]
 const nombreFr = (n) => formatNumber(n, { maxDecimals: 2 })
 const jourCourt = (iso) => {
@@ -325,7 +326,7 @@ function Forme({ niveau, taille = 12 }) {
   )
 }
 
-function MaterielCarte({ inst }) {
+export function MaterielCarte({ inst }) {
   const m = inst.materiel_resume
   const livraison = inst.livraison_prevue ? jourCourt(inst.livraison_prevue) : null
   if (m?.manques > 0) return <span>Manque <strong className="cte-refus">{m.manques}</strong></span>
@@ -334,25 +335,36 @@ function MaterielCarte({ inst }) {
   return <span>Matériel <strong className={['complet', 'pose'].includes(m.etat) ? 'cte-ok' : undefined}>{m.libelle}</strong></span>
 }
 
-function CarteEtape({ inst }) {
+// Phrase d'état SERVIE (`etat_carte`), préfixée du retard servi — carte et ligne.
+export function EtatCarte({ inst }) {
   const etat = inst.etat_carte
   const retard = libelleRetard(inst.retard)
   const niveau = retard ? 'a_regler' : etat?.niveau
   const phrase = retard && !etat?.libelle?.includes(retard) ? [retard, etat?.libelle].filter(Boolean).join(' · ') : etat?.libelle
+  if (!phrase) return null
+  return (
+    <span className={`cte-etat cte-etat--${niveau || 'neutre'}`}>
+      <Forme niveau={niveau} />
+      {NIVEAUX[niveau] && <span className="sr-only">{NIVEAUX[niveau]} : </span>}{phrase}
+    </span>
+  )
+}
+
+// « type · puissance » servis ; rien de servi ⇒ omis.
+export function TypePuissance({ inst }) {
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
   const type = [inst.type_libelle ?? inst.type_installation_display, kwc != null && kwc !== '' && `${nombreFr(kwc)} kWc`].filter(Boolean).join(' · ')
+  return type ? <span className="cte-type">{type}</span> : null
+}
+
+function CarteEtape({ inst }) {
   return (
     <span className="cte-carte">
       <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>
       <span className="cte-ville">{inst.ville || inst.site_ville || 'Ville à renseigner'}</span>
-      {type && <span className="cte-type">{type}</span>}
+      <TypePuissance inst={inst} />
       <span className="sr-only">{inst.reference}</span>
-      {phrase && (
-        <span className={`cte-etat cte-etat--${niveau || 'neutre'}`}>
-          <Forme niveau={niveau} />
-          {NIVEAUX[niveau] && <span className="sr-only">{NIVEAUX[niveau]} : </span>}{phrase}
-        </span>
-      )}
+      <EtatCarte inst={inst} />
       <span className="cte-pied">
         <MaterielCarte inst={inst} />
         {inst.equipe_initiale
@@ -417,11 +429,10 @@ const pluriel = (n) => `${n} chantier${n > 1 ? 's' : ''}`
 // n'est masqué : les colonnes vides restent, plus étroites (63-tous-les-chantiers.css).
 const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoView?.({ inline: 'start', block: 'nearest' })
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false }) {
-  const prefersReducedMotion = usePrefersReducedMotion()
-  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
+// ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
+// sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
+export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, bandeau, aide, children }) {
   const [filtre, setFiltre] = useState('tous')
-  const [clotureOuverte, setClotureOuverte] = useState(false)
   const colonnes = useMemo(() => {
     const prets = new Set((synthese?.prets_a_poser?.chantiers ?? []).map((c) => c.installation_id))
     const garde = FILTRES.find((f) => f.cle === filtre)?.garde ?? (() => true)
@@ -433,11 +444,9 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
   }, [items, synthese, filtre])
   const enCours = synthese?.en_cours
   const actif = filtre !== 'tous' || restreint
-  const comptes = actif ? comptesAffiches(colonnes) : null
   const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
   let titre = 'Tous les chantiers'
   if (Number.isInteger(enCours)) titre = actif ? `${pluriel(affiches)} affiché${affiches > 1 ? 's' : ''} sur ${enCours} en cours` : `${pluriel(enCours)} en cours`
-  const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
   // lot 2 (G1) — « Tous » retire TOUT : le filtre de la vue et, via la page,
   // « Mes chantiers » et la recherche. Il n'est pressé que si rien ne restreint.
   const choisir = (cle) => { setFiltre(cle); if (cle === 'tous') onTous?.() }
@@ -459,10 +468,10 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
         </div>
         {onVue && (
           <div role="group" aria-label="Choisir la vue" className="cte-vues">
-            {VUES.map((vue) => {
-              const { value, label, Icone } = vue
+            {VUES.map((choix) => {
+              const { value, label, Icone } = choix
               return (
-                <button key={value} type="button" aria-pressed={value === 'etape'} onClick={() => onVue(value)}>
+                <button key={value} type="button" aria-pressed={value === vue} onClick={() => onVue(value)}>
                   <Icone aria-hidden="true" />{label}
                 </button>
               )
@@ -470,55 +479,79 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
           </div>
         )}
       </div>
-      <BandeauRefus msg={refusMsg} />
+      {bandeau}
       {actif && affiches === 0 && (
         <p className="cte-vide cte-vide--filtre" role="status">
           Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
         </p>
       )}
-      {remplies.length > 0 && remplies.length < INSTALLATION_STATUSES.length && (
-        <nav className="cte-saut" aria-label="Aller à une étape">
-          <span>Chantiers dans :</span>
-          {remplies.map((cle) => (
-            <button key={cle} type="button" className="cte-lien" onClick={() => allerA(cle)}>
-              {`${statusLabel(cle)} · ${colonnes[cle].length}`}
-            </button>
-          ))}
-        </nav>
-      )}
-      <DndContext {...dndProps}>
-        <div className="cte-board">
-          {INSTALLATION_STATUSES.map((cle) => (
-            <ColonneEtape key={cle} cle={cle} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
-              replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}
-              onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
-              vide={cle === 'cloture' && colonnes[cle].length === 0 ? (
-                // Fin de lot L5 — Clôturé déplié sans carte chargée : jamais muet.
-                <p className="cte-vide">
-                  Aucun chantier clôturé chargé dans ce tableau.
-                  {onListeStatut && (
-                    <button type="button" className="cte-lien" onClick={() => onListeStatut('cloture')}>
-                      Ouvrir la liste des chantiers clôturés
-                    </button>
-                  )}
-                </p>
-              ) : null}>
-              {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} />)}
-            </ColonneEtape>
-          ))}
-        </div>
-        <DragOverlay dropAnimation={prefersReducedMotion ? DROP_ANIMATION_REDUCED : DROP_ANIMATION}>
-          {active ? <div className="cte-ouvrir cte-ouvrir--glisse"><CarteEtape inst={active} /></div> : null}
-        </DragOverlay>
-      </DndContext>
+      {children({ colonnes, actif })}
       <div className="cte-legende">
-        {(items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
-          <span className="cte-legende-texte">
-            Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
-          </span>
-        )}
+        {aide}
         {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
+        {onVue && (
+          <button type="button" className="cte-lien cte-tableau" onClick={() => onVue('tableau')}>
+            Tableau complet : export Excel, actions groupées, calendrier
+          </button>
+        )}
       </div>
     </div>
+  )
+}
+
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false }) {
+  const prefersReducedMotion = usePrefersReducedMotion()
+  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus)
+  const [clotureOuverte, setClotureOuverte] = useState(false)
+  const aide = (items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
+    <span className="cte-legende-texte">
+      Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
+    </span>
+  )
+  return (
+    <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine}
+      onTous={onTous} onVue={onVue} restreint={restreint} bandeau={<BandeauRefus msg={refusMsg} />} aide={aide}>
+      {({ colonnes, actif }) => {
+        const comptes = actif ? comptesAffiches(colonnes) : null
+        const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
+        return (<>
+          {remplies.length > 0 && remplies.length < INSTALLATION_STATUSES.length && (
+            <nav className="cte-saut" aria-label="Aller à une étape">
+              <span>Chantiers dans :</span>
+              {remplies.map((cle) => (
+                <button key={cle} type="button" className="cte-lien" onClick={() => allerA(cle)}>
+                  {`${statusLabel(cle)} · ${colonnes[cle].length}`}
+                </button>
+              ))}
+            </nav>
+          )}
+          <DndContext {...dndProps}>
+            <div className="cte-board">
+              {INSTALLATION_STATUSES.map((cle) => (
+                <ColonneEtape key={cle} cle={cle} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
+                  replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}
+                  onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
+                  vide={cle === 'cloture' && colonnes[cle].length === 0 ? (
+                    // Fin de lot L5 — Clôturé déplié sans carte chargée : jamais muet.
+                    <p className="cte-vide">
+                      Aucun chantier clôturé chargé dans ce tableau.
+                      {onListeStatut && (
+                        <button type="button" className="cte-lien" onClick={() => onListeStatut('cloture')}>
+                          Ouvrir la liste des chantiers clôturés
+                        </button>
+                      )}
+                    </p>
+                  ) : null}>
+                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} />)}
+                </ColonneEtape>
+              ))}
+            </div>
+            <DragOverlay dropAnimation={prefersReducedMotion ? DROP_ANIMATION_REDUCED : DROP_ANIMATION}>
+              {active ? <div className="cte-ouvrir cte-ouvrir--glisse"><CarteEtape inst={active} /></div> : null}
+            </DragOverlay>
+          </DndContext>
+        </>)
+      }}
+    </CadreTousLesChantiers>
   )
 }

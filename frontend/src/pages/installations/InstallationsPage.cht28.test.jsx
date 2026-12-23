@@ -328,9 +328,10 @@ describe('InstallationsPage (CHT28)', () => {
     await waitFor(() => expect(container.querySelector('.cte-ecran')).not.toBeNull())
     expect(localStorage.getItem('taqinor.chantiers.view')).toBeNull()
     fireEvent.click(within(screen.getByRole('group', { name: 'Choisir la vue' })).getByRole('button', { name: 'Liste' }))
-    await waitFor(() => expect(container.querySelector('.cte-ecran')).toBeNull())
+    await waitFor(() => expect(container.querySelector('.cte-liste')).not.toBeNull())
     expect(localStorage.getItem('taqinor.chantiers.view')).toBe('liste')
     cleanup()
+    localStorage.clear() // ACHT1400 — navigateur neuf hors cadre : « Tableau »
     const hors = renderPage('/chantiers')
     await waitFor(() => expect(mocks.getInstallations).toHaveBeenCalled())
     expect(hors.container.querySelector('.cte-ecran')).toBeNull()
@@ -408,7 +409,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(colonne).toHaveTextContent('Aucun chantier clôturé chargé dans ce tableau.')
     fireEvent.click(within(colonne).getByRole('button', { name: 'Ouvrir la liste des chantiers clôturés' }))
     await waitFor(() => expect(container.querySelector('.cte-ecran')).toBeNull())
-    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('liste')
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('tableau')
     // La Liste est filtrée sur Clôturé : le chantier « Signé » n'y figure pas.
     expect(screen.queryAllByText('CH-L5-071')).toHaveLength(0)
   })
@@ -492,5 +493,55 @@ describe('InstallationsPage (CHT28)', () => {
     await waitFor(() => expect(container.querySelector('.cal-chip')).not.toBeNull())
     const jour = container.querySelector('.cal-chip').closest('.cal-cell').querySelector('.cal-day-number')
     expect(jour.textContent).toBe('24')
+  })
+
+  // ACHT1400 — « Liste » ouvre la liste de la maquette ; l'ancien écran est « Tableau ».
+  it('« Liste » : une ligne par chantier en ordre d’étape, sans Exporter Excel ; « Tableau » garde tout l’ancien écran', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: [
+      { id: 61, reference: 'CH-L-061', client_nom: 'Posé Bis', statut: 'installe', date_pose: null, equipe_nom: null },
+      { id: 62, reference: 'CH-L-062', client_nom: 'Signé Un', statut: 'signe', ville: 'Ville Essai', type_libelle: 'Commerce',
+        puissance_kwc: 37, date_pose: '2027-03-12', equipe_nom: 'Équipe Essai', materiel_resume: { libelle: 'complet', etat: 'complet', manques: 0 },
+        etat_carte: { niveau: 'a_surveiller', libelle: 'Acompte attendu' } },
+    ] } })
+    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['installation_export'] }, { plein: true })
+    await screen.findByText('Signé Un')
+    fireEvent.click(within(screen.getByRole('group', { name: 'Choisir la vue' })).getByRole('button', { name: 'Liste' }))
+    const lignes = await waitFor(() => {
+      const l = container.querySelectorAll('.cte-ligne')
+      expect(l).toHaveLength(2)
+      return l
+    })
+    for (const texte of ['Signé Un', 'Ville Essai', 'Commerce · 37', 'Signé', 'Acompte attendu', 'Pose 12/03/2027', 'Matériel complet', 'Équipe Essai']) {
+      expect(lignes[0]).toHaveTextContent(texte)
+    }
+    for (const texte of ['Posé Bis', 'Ville à renseigner', 'Pose à fixer', 'Matériel à renseigner', 'Équipe à choisir']) {
+      expect(lignes[1]).toHaveTextContent(texte)
+    }
+    const vues = screen.getByRole('group', { name: 'Choisir la vue' })
+    expect(within(vues).getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: /Exporter Excel/ })).toBeNull()
+    expect(screen.queryByText(/Entonnoir/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tableau complet : export Excel, actions groupées, calendrier' }))
+    expect(await screen.findByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
+    expect(container.querySelector('.cte-ecran')).toBeNull()
+    for (const vue of ['Par étape', 'Liste', 'Tableau', 'Kanban', 'Calendrier']) {
+      expect(screen.getByRole('radio', { name: vue })).toBeInTheDocument()
+    }
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('tableau')
+  })
+
+  it('« Liste » : une ligne ouvre la fiche ; les pastilles filtrent ; rien à montrer ⇒ une phrase', async () => {
+    localStorage.setItem('taqinor.chantiers.view', 'liste')
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [
+      { id: 63, reference: 'CH-L-063', client_nom: 'Sans Retard', statut: 'signe' },
+    ] } })
+    const { container } = renderPage()
+    await screen.findByText('Sans Retard')
+    fireEvent.click(screen.getByRole('button', { name: /^En retard/ }))
+    expect(container.querySelectorAll('.cte-ligne')).toHaveLength(0)
+    expect(screen.getByText(/Aucun chantier en cours ne correspond/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Tous/ }))
+    fireEvent.click(container.querySelector('.cte-ligne'))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 })

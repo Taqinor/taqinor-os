@@ -12,6 +12,7 @@ import {
   equipeDe,
   INSTALLATION_STATUSES,
 } from '../../../features/installations/statuses'
+import { CadreTousLesChantiers, EtatCarte, MaterielCarte, TypePuissance } from './KanbanView'
 import {
   DataTable, StatusPill, Button, Badge,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -322,5 +323,45 @@ export default function ListView({
         />
       )}
     </>
+  )
+}
+
+// ACHT1400 — vue « Liste » de la maquette : mêmes en-tête, filtres et pied que
+// « Par étape », une ligne par chantier en ordre d'étape. Clés SERVIES seulement
+// (`GET chantiers/`) ; absente ⇒ « à renseigner » ou omise. Le tableau ci-dessus
+// (export, actions groupées) reste la vue « Tableau ».
+function LigneChantier({ inst, onOpen }) {
+  const pose = datePoseDe(inst)
+  return (
+    <button type="button" className="cte-ligne" onClick={() => onOpen?.(inst)}>
+      <span className="cte-ligne-client">
+        <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>
+        <span className="cte-ville">{inst.ville || inst.site_ville || 'Ville à renseigner'}</span>
+        <span className="sr-only">{inst.reference}</span>
+      </span>
+      <span><TypePuissance inst={inst} /></span>
+      <span>{statusLabel(canonicalStatus(inst.statut))}</span>
+      <span><EtatCarte inst={inst} /></span>
+      <span>{pose ? `Pose ${formatDate(pose)}` : 'Pose à fixer'}</span>
+      <MaterielCarte inst={inst} />
+      <span>{equipeDe(inst) || 'Équipe à choisir'}</span>
+    </button>
+  )
+}
+
+export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint }) {
+  return (
+    <CadreTousLesChantiers vue="liste" items={items} synthese={synthese} mine={mine} onMine={onMine}
+      onTous={onTous} onVue={onVue} restreint={restreint}>
+      {({ colonnes, actif }) => {
+        const lignes = INSTALLATION_STATUSES.flatMap((s) => colonnes[s])
+        return (
+          <div className="cte-liste">
+            {lignes.map((inst) => <LigneChantier key={inst.id} inst={inst} onOpen={onOpen} />)}
+            {lignes.length === 0 && !actif && <p className="cte-vide">Aucun chantier à afficher dans cette liste.</p>}
+          </div>
+        )
+      }}
+    </CadreTousLesChantiers>
   )
 }

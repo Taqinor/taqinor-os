@@ -24,7 +24,7 @@ import PageErreurChargement from '../../components/PageErreurChargement'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useStatutConfig from '../../features/parametres/useStatutConfig'
 import FilterBar from './FilterBar'
-import ListView from './views/ListView'
+import ListView, { ListeChantiers } from './views/ListView'
 import KanbanView, { VueParEtape } from './views/KanbanView'
 import InstallationsSkeleton from './views/InstallationsSkeleton'
 import { useConfirmDialog } from '../../ui/confirm'
@@ -45,7 +45,7 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
 const VIEW_KEY = 'taqinor.chantiers.view'
-const VALID_VIEWS = ['etape', 'liste', 'kanban', 'calendrier']
+const VALID_VIEWS = ['etape', 'liste', 'tableau', 'kanban', 'calendrier']
 
 // VX218 — horodatage de la dernière visite de l'écran (localStorage), pour
 // distinguer un chantier NOUVELLEMENT confié d'un ancien (badge « Nouveau »).
@@ -300,10 +300,12 @@ export default function InstallationsPage() {
   // lot 2 — sur téléphone aussi, « Par étape » d'abord : la Liste (ancien écran)
   // y montrait les filtres avant le chantier du technicien.
   const telephone = useEstTelephone()
-  const view = vueChoisie ?? (plein || telephone ? 'etape' : 'liste')
+  const view = vueChoisie ?? (plein || telephone ? 'etape' : 'tableau')
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
+  // ACHT1400 — les deux vues de la maquette partagent le cadre (sans l'ancien en-tête).
+  const enCadre = enEtape || view === 'liste'
 
   // VX218 — badge « Nouveau » : chantiers assignés à moi depuis ma dernière
   // visite (lue UNE fois au montage — figée pour la session, sinon le badge
@@ -347,9 +349,9 @@ export default function InstallationsPage() {
   }, [peutListerUsers, vueComplete])
   const setView = (v) => {
     setVueChoisie(v)
-    // « Par étape » n'a pas de filtre de statut visible (ses colonnes SONT les
-    // statuts) : un statut choisi en Liste n'y vide jamais des colonnes en silence.
-    if (v === 'etape') setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
+    // Les vues de la maquette n'ont pas de filtre de statut visible : un statut
+    // choisi en « Tableau » n'y cache jamais des chantiers en silence.
+    if (v === 'etape' || v === 'liste') setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
     try { localStorage.setItem(VIEW_KEY, v) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
   }
 
@@ -537,7 +539,7 @@ export default function InstallationsPage() {
           <Button size="sm" variant="outline" onClick={refetch}>Réessayer</Button>
         </div>
       )}
-      {!enEtape && (<>
+      {!enCadre && (<>
       <div className="page-header lp-header">
         <h2 className="flex flex-wrap items-center gap-2">
           Chantiers
@@ -605,6 +607,7 @@ export default function InstallationsPage() {
             options={[
               { value: 'etape', label: 'Par étape' },
               { value: 'liste', label: 'Liste' },
+              { value: 'tableau', label: 'Tableau' },
               { value: 'kanban', label: 'Kanban' },
               { value: 'calendrier', label: 'Calendrier' },
             ]} />
@@ -616,7 +619,7 @@ export default function InstallationsPage() {
 
       {/* L5 coque-cadre — vue par étape en plein cadre : la recherche de la liste
           (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
-      {enEtape && (
+      {enCadre && (
         <DansEnteteModule>
           {/* ACHT1400 — maquette « Client, ville, référence ou numéro de série » : le filtre
               `q` ne lit pas le numéro de série, la phrase ne le promet donc pas. */}
@@ -639,7 +642,7 @@ export default function InstallationsPage() {
 
       {/* N14 — synthèse par étape + nb en retard, lus dans la synthèse SERVIE
           (L5 coque-cadre) ; rien de servi → la rangée est omise (aucun chiffre inventé). */}
-      {!enEtape && Array.isArray(syntheseServeur?.par_etape) && syntheseServeur.par_etape.length > 0 && (
+      {!enCadre && Array.isArray(syntheseServeur?.par_etape) && syntheseServeur.par_etape.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 py-1 text-xs" data-testid="chantiers-synthese-liste">
           {syntheseServeur.par_etape.map((l) => (
             <button
@@ -682,17 +685,23 @@ export default function InstallationsPage() {
             <span className="sr-only" role="status" aria-live="polite">
               Chargement des chantiers…
             </span>
-            <InstallationsSkeleton view={view} />
+            <InstallationsSkeleton view={view === 'tableau' ? 'liste' : view} />
           </>
         )}
         {!showSkeleton && enEtape && (
           <VueParEtape items={filtered} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
             mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('liste') }}
+            onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
             onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
         )}
         {!showSkeleton && view === 'liste' && (
+          <ListeChantiers items={filtered} synthese={syntheseServeur} onOpen={onOpen}
+            mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
+            restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
+            onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
+        )}
+        {!showSkeleton && view === 'tableau' && (
           <ListView items={filtered} onOpen={onOpen} users={users}
                     onChangeStatus={onChangeStatus} onReassign={peutAffecter ? onReassign : undefined}
                     onChangeStatusStrict={changeStatusStrict}

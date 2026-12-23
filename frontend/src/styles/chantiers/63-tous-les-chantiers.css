@@ -280,6 +280,39 @@
   border: 1.5px dashed var(--ch-texte-3);
 }
 
+/* ---- ACHT1400 — vue « Liste » : une ligne par chantier ---- */
+.chantiers-v2 .cte-liste { display: flex; flex: 1; flex-direction: column; gap: 6px; }
+.chantiers-v2 .cte-ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1.4fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: var(--ch-cible);
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+  color: var(--ch-texte-2);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 17px;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.chantiers-v2 .cte-ligne:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
+.chantiers-v2 .cte-ligne > span { min-width: 0; overflow-wrap: anywhere; }
+.chantiers-v2 .cte-ligne-client { display: flex; flex-direction: column; }
+.chantiers-v2 .cte-ligne .cte-type,
+.chantiers-v2 .cte-ligne .cte-etat { margin-top: 0; }
+.chantiers-v2 .cte-ligne strong { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .cte-ligne strong.cte-refus { color: var(--ch-refus); }
+.chantiers-v2 .cte-ligne strong.cte-ok { color: var(--ch-ok); }
+/* Lien du pied vers l'ancien écran : cible tactile sans grandir la légende. */
+.chantiers-v2 .cte-legende .cte-tableau { min-height: var(--ch-cible); margin-block: -12px; margin-inline-start: auto; }
+
 /* ---- Légende ---- */
 .chantiers-v2 .cte-legende {
   display: flex;
@@ -307,7 +340,8 @@
 @media (hover: hover) {
   .chantiers-v2 .cte-pilule:not([aria-pressed='true']):hover,
   .chantiers-v2 .cte-vues button:not([aria-pressed='true']):hover { color: var(--ch-texte-1); background: var(--ch-surface); }
-  .chantiers-v2 .cte-ouvrir:hover .cte-carte { box-shadow: var(--ch-actif-ombre); }
+  .chantiers-v2 .cte-ouvrir:hover .cte-carte,
+  .chantiers-v2 .cte-ligne:hover { box-shadow: var(--ch-actif-ombre); }
   .chantiers-v2 .cte-deplier:hover { background: var(--ch-fond); }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -322,6 +356,7 @@
 @media (max-width: 767px) {
   .chantiers-v2 .cte-col { flex: 0 0 auto; min-width: 240px; }
   .chantiers-v2 .cte-col--repliee { min-width: 0; }
+  .chantiers-v2 .cte-ligne { grid-template-columns: minmax(0, 1fr); }
   /* lot 2 — une colonne sans carte reste (rien ne disparaît), plus étroite. */
   .chantiers-v2 .cte-col--sans-carte:not(.cte-col--repliee) { min-width: 132px; }
   .chantiers-v2 .cte-saut {
