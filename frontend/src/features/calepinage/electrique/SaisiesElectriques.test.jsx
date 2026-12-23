@@ -438,7 +438,7 @@ describe('R105-8 : sans réseau, l’écran dit que rien n’est enregistré et 
     expect(avis).toHaveTextContent('Non enregistré : pas de réseau.')
     expect(avis.textContent).not.toMatch(/repartir|conservées/)
     expect(champ('dc_m')).toHaveValue(33)
-    // Le message général (« … repartiront dès le retour du réseau ») est coupé pour l'écriture comme pour la lecture.
+    // Le message général de l’ERP (« Connexion perdue ») est coupé pour l'écriture comme pour la lecture.
     expect(envois()[0][2].suppressErrorToast).toBe(true)
     expect(calepinageApi.calepinages.entreeElectrique.mock.calls[0][1]).toMatchObject({ suppressErrorToast: true })
 
