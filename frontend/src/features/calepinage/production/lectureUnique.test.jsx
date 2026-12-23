@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { formatDate, formatDateTime } from '../../../lib/format'
+import { formatDate, dateHeureMaroc } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -401,9 +401,9 @@ describe('Échec de simulation : heure et nouvel essai (P87-2)', () => {
     calepinageApi.moteur.resultat.mockResolvedValueOnce(echec(premier)).mockResolvedValueOnce(echec(second))
     render(<MemoryRouter><BoutonCalculer calepinageId={44} intervalleMs={5} /></MemoryRouter>)
     fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
-    expect(await screen.findByTestId('cal-echec-heure')).toHaveTextContent(formatDateTime(premier))
+    expect(await screen.findByTestId('cal-echec-heure')).toHaveTextContent(dateHeureMaroc(premier))
     fireEvent.click(screen.getByTestId('calx48-reessayer'))
-    await waitFor(() => expect(screen.getByTestId('cal-echec-heure')).toHaveTextContent(formatDateTime(second)))
+    await waitFor(() => expect(screen.getByTestId('cal-echec-heure')).toHaveTextContent(dateHeureMaroc(second)))
     expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(44, { forcer: true })
   })
 })

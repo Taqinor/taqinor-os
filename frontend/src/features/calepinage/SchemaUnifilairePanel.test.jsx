@@ -29,6 +29,7 @@ import {
   motifDuRefusDxf, corpsEdition, couperTexte, designationAffichee, ECHELLE_LISIBLE_MIN, echelleAjustee, echelleDeDepart, estHorsReseau, lignesCartouche, lignesLegende, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
 } from './SchemaUnifilairePanel.helpers'
 import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
+import { fuseauMaroc, heureMaroc } from '../../lib/dateLocale'
 import { OPTIONS_TELECHARGEMENT } from './documents/telechargement'
 
 const servir = (data) => {
@@ -730,10 +731,10 @@ describe('PlancheSchema, légende et cartouche (ACAL1301)', () => {
   it('le cartouche lit le détail SERVI ; un champ non servi est omis (jamais une valeur inventée)', () => {
     const detail = structuredClone(exempleContrat('calepinage', 'calepinage_detail'))
     const le = detail.versions.derniere_le
-    const heure = new Date(le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    const heure = heureMaroc(le) // P94-08 — l'heure du Maroc, celle des documents
     expect(lignesCartouche(detail)).toEqual([
       { libelle: 'Projet', valeur: 'Toiture — bâtiment principal — Casablanca' },
-      { libelle: 'Date', valeur: new Date(le).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) },
+      { libelle: 'Date', valeur: new Date(le).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: fuseauMaroc(le) }) },
       { libelle: 'Version', valeur: `Enregistrée à ${heure}` }, // l'empreinte technique n'est plus montrée quand l'heure est servie
       { libelle: 'Auteur', valeur: "Utilisateur d'essai" },
     ])

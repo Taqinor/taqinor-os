@@ -8,6 +8,20 @@
 
 const FUSEAU_MAROC = 'Africa/Casablanca'
 
+/* P94-08 — le Maroc est à l'heure GMT toute l'année depuis le 20/09/2026, 01:00 UTC (décret n° 2.26.530, la règle que le
+   serveur applique avec tzdata). Un navigateur dont la base de fuseaux est plus ancienne rendrait encore UTC+1. */
+const RETOUR_GMT_MAROC = Date.UTC(2026, 8, 20, 1)
+
+/** P94-08 — le fuseau à demander à `Intl` pour lire `instant` à l'heure du Maroc, quelle que soit la base du navigateur. */
+export const fuseauMaroc = (instant) => (new Date(instant).getTime() >= RETOUR_GMT_MAROC ? 'UTC' : FUSEAU_MAROC)
+
+/** P94-08 — « HH:MM » à l'heure du Maroc (celle des documents), jamais celle du poste ; '' pour un instant illisible. */
+export function heureMaroc(instant) {
+  const d = new Date(instant)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: fuseauMaroc(d) })
+}
+
 /**
  * Date du jour `AAAA-MM-JJ` a Casablanca.
  * @param {Date} [maintenant] instant de reference (defaut : maintenant) - injectable en test.

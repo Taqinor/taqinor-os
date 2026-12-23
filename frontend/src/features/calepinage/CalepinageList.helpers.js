@@ -1,6 +1,7 @@
 // ENF22 — helpers extraits de CalepinageList.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
 
 import { formatNumber } from '../../lib/format'
+import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 
 /* ACAL197 — LES STATUTS SERVIS (contrat `calepinage_liste.json`,
    `statuts_publies`) : le filtre les propose TOUJOURS, pas seulement ceux de la
@@ -47,8 +48,8 @@ export function morceauxMesures(ligne) {
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
   'septembre', 'octobre', 'novembre', 'décembre']
-const heure = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-const jourDe = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+/* P94-08 — le jour lu au Maroc, comme sur les documents, jamais dans le fuseau du poste. */
+const jourDe = (d) => new Date(todayLocalIso(d, fuseauMaroc(d))) // minuit UTC de ce jour
 
 /** « Modifié aujourd'hui à 14:41 » · « Modifié hier à 17:20 » · « Modifié 18 novembre »
     (l'année s'ajoute hors de l'année courante). `null` sans date servie. */
@@ -56,10 +57,12 @@ export function modifieDe(iso, maintenant = new Date()) {
   const d = iso ? new Date(iso) : null
   if (!d || Number.isNaN(d.getTime())) return null
   const ecart = Math.round((jourDe(maintenant) - jourDe(d)) / 86400000)
-  if (ecart === 0) return `Modifié aujourd'hui à ${heure(d)}`
-  if (ecart === 1) return `Modifié hier à ${heure(d)}`
-  const annee = d.getFullYear() === maintenant.getFullYear() ? '' : ` ${d.getFullYear()}`
-  return `Modifié ${d.getDate()} ${MOIS[d.getMonth()]}${annee}`
+  if (ecart === 0) return `Modifié aujourd'hui à ${heureMaroc(d)}`
+  if (ecart === 1) return `Modifié hier à ${heureMaroc(d)}`
+  const jour = jourDe(d)
+  const an = jour.getUTCFullYear()
+  const annee = an === jourDe(maintenant).getUTCFullYear() ? '' : ` ${an}`
+  return `Modifié ${jour.getUTCDate()} ${MOIS[jour.getUTCMonth()]}${annee}`
 }
 
 /** Initiales (2 lettres au plus) d'un nom complet ; `null` sans nom. */

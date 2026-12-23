@@ -4,7 +4,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { LECTURE_LENTE } from '../../../api/calepinage/simulation'
 import useResource from '../../../hooks/useResource'
 import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
-import { formatDateTime } from '../../../lib/format'
+import { dateHeureMaroc } from '../../../lib/format'
 import { Button, Card, Spinner } from '../../../ui'
 import { PARAM_ONGLET, ONGLETS } from '../atelier/onglets'
 import { useModeExpert } from '../atelier/modeExpert'
@@ -189,7 +189,7 @@ function LigneVersion({ code, version, etiquette }) {
       data-testid={`cal-doc-version-${code}-${version.numero}`}
     >
       <span>
-        {etiquette} v{version.numero} — {formatDateTime(version.produit_le)}
+        {etiquette} v{version.numero} — {dateHeureMaroc(version.produit_le)}
         {version.produit_par_utilisateur?.nom_complet
           ? ` · ${version.produit_par_utilisateur.nom_complet}` : ''}
         {version.perimee === true ? ' — périmée' : version.perimee === false ? ' — à jour' : ''}
@@ -491,7 +491,7 @@ function SectionImages({
       )}
       {deposeLe?.genre === 'ombrage' && (
         <p role="status" className="mt-2 text-xs text-foreground" data-testid="cal-doc-images-confirmation">
-          Carte de chaleur jointe ({formatDateTime(deposeLe.deposeLe)}).
+          Carte de chaleur jointe ({dateHeureMaroc(deposeLe.deposeLe)}).
         </p>
       )}
       <ErreursSortie erreurs={erreurs} />
@@ -499,7 +499,7 @@ function SectionImages({
         <ul className="mt-2 space-y-1 text-xs text-muted-foreground" data-testid="cal-doc-images-jointes">
           {images.map((img) => (
             <li key={`${img.genre}-${img.attachment}`} data-testid={`cal-doc-image-${img.genre}-${img.attachment}`}>
-              {LIBELLE_GENRE_IMAGE[img.genre] || img.genre} — {formatDateTime(img.depose_le)}
+              {LIBELLE_GENRE_IMAGE[img.genre] || img.genre} — {dateHeureMaroc(img.depose_le)}
               {img.perimee === true && (
                 <>
                   {' — '}

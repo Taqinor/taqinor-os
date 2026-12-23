@@ -20,6 +20,7 @@
    ========================================================================== */
 import { construireCle, hacherLayout } from './brouillon.js'
 import { messageRefus } from './commun/refusServeur.js'
+import { dateHeureSociete, fuseauMaroc } from '../../lib/dateLocale.js'
 
 const AUCUN_DOCUMENT = 'aucun-document'
 
@@ -241,15 +242,11 @@ export async function lireBrouillonServeur({ lire, calepinageId, hashBase, layou
   }
 }
 
-/* Lot 69 — la date ET l'heure locales d'un brouillon (jamais une heure seule : un brouillon de la veille se lirait comme
+/* Lot 69 — la date ET l'heure (du Maroc, P94-08) d'un brouillon (jamais une heure seule : un brouillon de la veille se lirait comme
    celui d'aujourd'hui). Horodatage illisible : rien plutôt qu'une date fabriquée. */
 export function formaterDateHeureBrouillon(horodatageIso) {
   const t = Date.parse(horodatageIso)
-  if (!Number.isFinite(t)) return ''
-  const d = new Date(t)
-  const jour = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-  const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-  return `${jour} à ${heure}`
+  return Number.isFinite(t) ? dateHeureSociete(t, fuseauMaroc(t)) : ''
 }
 
 /** Le nom complet d'un utilisateur du store d'authentification, ou '' s'il n'est pas connu (jamais inventé). */

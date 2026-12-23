@@ -803,13 +803,13 @@ describe('CalepinageList — maquette Liste', () => {
 })
 
 describe('CalepinageList.helpers — modifieDe / initiales', () => {
-  const MAINTENANT = new Date(2026, 10, 22, 16, 0)
+  const MAINTENANT = new Date('2026-11-22T16:00:00Z')
 
   it('modifieDe : aujourd’hui, hier, puis la date', () => {
-    expect(modifieDe(new Date(2026, 10, 22, 14, 41).toISOString(), MAINTENANT)).toBe("Modifié aujourd'hui à 14:41")
-    expect(modifieDe(new Date(2026, 10, 21, 17, 20).toISOString(), MAINTENANT)).toBe('Modifié hier à 17:20')
-    expect(modifieDe(new Date(2026, 9, 18, 9, 0).toISOString(), MAINTENANT)).toBe('Modifié 18 octobre')
-    expect(modifieDe(new Date(2025, 10, 18, 9, 0).toISOString(), MAINTENANT)).toBe('Modifié 18 novembre 2025')
+    expect(modifieDe('2026-11-22T14:41:00Z', MAINTENANT)).toBe("Modifié aujourd'hui à 14:41")
+    expect(modifieDe('2026-11-21T17:20:00Z', MAINTENANT)).toBe('Modifié hier à 17:20')
+    expect(modifieDe('2026-10-18T09:00:00Z', MAINTENANT)).toBe('Modifié 18 octobre')
+    expect(modifieDe('2025-11-18T09:00:00Z', MAINTENANT)).toBe('Modifié 18 novembre 2025')
     expect(modifieDe(null, MAINTENANT)).toBeNull()
   })
 
