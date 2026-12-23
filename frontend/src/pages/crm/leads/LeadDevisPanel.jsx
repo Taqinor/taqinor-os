@@ -30,13 +30,14 @@ import { estGesteHorsPanneau } from './gesteHorsPanneau'
 import { jumpToField } from '../../../features/crm/workspace/jumpToField'
 // ALEA52 — la MÊME boîte « Envoyer au client » que la carte devis de l'onglet Devis.
 import EnvoiDevisDialog from '../../../features/crm/workspace/EnvoiDevisDialog'
+import ChampDecimal from '../../../features/crm/workspace/ChampDecimal'
 import { useEnvoiDevis } from '../../../features/crm/workspace/useEnvoiDevis'
 import { missingFieldTarget } from '../../../features/crm/workspace/missingFields'
 import fieldLabels from '../../../features/crm/workspace/fieldLabels'
 // AGQ25 — le journal du devis automatique, même rendu que le générateur.
 import AlertesDevisAuto from './AlertesDevisAuto'
 import {
-  Button, Input, Spinner, Segmented, Checkbox, Sheet, SheetContent, StatusPill,
+  Button, Spinner, Segmented, Checkbox, Sheet, SheetContent, StatusPill,
 } from '../../../ui'
 
 // L'aperçu PDF vient de usePdfPreview + PdfPreviewBody (le même moteur que
@@ -573,16 +574,18 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
               </p>
               <div className="form-group" style={{ maxWidth: 220 }}>
                 <label className="form-label">Remise (%)</label>
-                <Input type="number" min="0" max="100" step="any"
-                       value={discount} autoFocus
-                       onChange={e => setDiscount(e.target.value)} />
+                <ChampDecimal value={discount} autoFocus aria-label="Remise (%)"
+                              onValue={setDiscount} />
               </div>
               <div className="ldp-actions">
                 <Button type="button" variant="outline" onClick={onClose}>
                   Annuler
                 </Button>
                 <Button type="button"
-                        onClick={() => { startedRef.current = true; doCreateAuto(discount || '0') }}>
+                        onClick={(e) => {
+                          if (e.currentTarget.closest('.ldp-center').querySelector('[data-refus]')) return
+                          startedRef.current = true; doCreateAuto(discount || '0')
+                        }}>
                   <Zap /> Créer le devis
                 </Button>
               </div>

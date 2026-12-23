@@ -27,6 +27,7 @@ import {
 import crmApi from '../../../api/crmApi'
 import { toastSuccess, toastWarning } from '../../../lib/toast'
 import MicDicteeButton from '../../../components/MicDicteeButton'
+import ChampDecimal from '../workspace/ChampDecimal'
 
 // SUIVI-BLOCAGE — ce que fait chacun des deux boutons quand la modale vient
 // de la réponse « Visite acceptée » : dit AVANT le clic (règle CAD17, jamais
@@ -149,6 +150,7 @@ export default function PlanifierVisiteModal({
   const soumettre = async (e) => {
     e?.preventDefault?.()
     if (!leadId || !date) return
+    if (e?.currentTarget?.querySelector('[data-refus]')) return // durée illisible
     setSaving(true)
     setErreurs({})
     setErreurGenerale('')
@@ -235,10 +237,9 @@ export default function PlanifierVisiteModal({
               />
             </FormField>
             <FormField label="Durée (minutes)" htmlFor="pv-duree" error={erreurs.duree_minutes?.[0]}>
-              <Input
-                id="pv-duree" type="number" inputMode="numeric" step="any" className="min-h-12"
-                invalid={!!erreurs.duree_minutes} value={duree}
-                onChange={(e) => setDuree(e.target.value)}
+              <ChampDecimal
+                entier id="pv-duree" className="min-h-12"
+                invalid={!!erreurs.duree_minutes} value={duree} onValue={setDuree}
               />
             </FormField>
           </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import crmApi from '../../api/crmApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
+import ChampDecimal from '../../features/crm/workspace/ChampDecimal'
 import PageHeader from '../../components/layout/PageHeader'
 import {
   Button, Card, CardContent, Checkbox, Combobox, EmptyState,
@@ -143,10 +144,11 @@ export default function SiteProfilePage() {
   }, [clientId, essai])
 
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }))
-  const setInput = (k) => (e) => { set(k)(e.target.value); clearField(k) }
+  const setNombre = (k) => (v) => { set(k)(v); clearField(k) }
 
   const submit = async (e) => {
     e.preventDefault()
+    if (e.currentTarget.querySelector('[data-refus]')) return // saisie illisible
     if (!clientId || lectureEchec) return
     setSaving(true)
     clearAll()
@@ -216,14 +218,14 @@ export default function SiteProfilePage() {
             <CardContent className="grid gap-4 p-4 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="sp-hiver">Facture hiver (MAD)</Label>
-                <Input id="sp-hiver" type="number" step="any"
-                  value={form.facture_hiver} onChange={setInput('facture_hiver')} />
+                <ChampDecimal id="sp-hiver"
+                  value={form.facture_hiver} onValue={setNombre('facture_hiver')} />
                 <ErreurChamp msg={errors.facture_hiver} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="sp-ete">Facture été (MAD)</Label>
-                <Input id="sp-ete" type="number" step="any"
-                  value={form.facture_ete} onChange={setInput('facture_ete')} />
+                <ChampDecimal id="sp-ete"
+                  value={form.facture_ete} onValue={setNombre('facture_ete')} />
                 <ErreurChamp msg={errors.facture_ete} />
               </div>
               <div className="flex items-center gap-2">
@@ -234,9 +236,9 @@ export default function SiteProfilePage() {
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="sp-conso">Consommation mensuelle (kWh)</Label>
-                <Input id="sp-conso" type="number" step="any"
+                <ChampDecimal id="sp-conso"
                   value={form.conso_mensuelle_kwh}
-                  onChange={setInput('conso_mensuelle_kwh')} />
+                  onValue={setNombre('conso_mensuelle_kwh')} />
                 <ErreurChamp msg={errors.conso_mensuelle_kwh} />
               </div>
               <div className="grid gap-1.5">
@@ -272,20 +274,20 @@ export default function SiteProfilePage() {
             <CardContent className="grid gap-4 p-4 sm:grid-cols-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="sp-cv">Pompe actuelle (CV, information)</Label>
-                <Input id="sp-cv" type="number" step="any"
-                  value={form.pompe_actuelle_cv} onChange={setInput('pompe_actuelle_cv')} />
+                <ChampDecimal id="sp-cv"
+                  value={form.pompe_actuelle_cv} onValue={setNombre('pompe_actuelle_cv')} />
                 <ErreurChamp msg={errors.pompe_actuelle_cv} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="sp-hmt">HMT (m)</Label>
-                <Input id="sp-hmt" type="number" step="any"
-                  value={form.pompe_hmt_m} onChange={setInput('pompe_hmt_m')} />
+                <ChampDecimal id="sp-hmt"
+                  value={form.pompe_hmt_m} onValue={setNombre('pompe_hmt_m')} />
                 <ErreurChamp msg={errors.pompe_hmt_m} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="sp-debit">Débit (m³/h)</Label>
-                <Input id="sp-debit" type="number" step="any"
-                  value={form.pompe_debit_m3h} onChange={setInput('pompe_debit_m3h')} />
+                <ChampDecimal id="sp-debit"
+                  value={form.pompe_debit_m3h} onValue={setNombre('pompe_debit_m3h')} />
                 <ErreurChamp msg={errors.pompe_debit_m3h} />
               </div>
             </CardContent>
@@ -308,16 +310,16 @@ export default function SiteProfilePage() {
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="sp-surface">Surface toiture (m²)</Label>
-                <Input id="sp-surface" type="number" step="any"
+                <ChampDecimal id="sp-surface"
                   value={form.surface_toiture_m2}
-                  aria-invalid={errors.surface_toiture_m2 ? true : undefined}
-                  onChange={setInput('surface_toiture_m2')} />
+                  invalid={!!errors.surface_toiture_m2}
+                  onValue={setNombre('surface_toiture_m2')} />
                 <ErreurChamp msg={errors.surface_toiture_m2} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="sp-incl">Inclinaison (°)</Label>
-                <Input id="sp-incl" type="number" step="any"
-                  value={form.inclinaison_deg} onChange={setInput('inclinaison_deg')} />
+                <ChampDecimal id="sp-incl"
+                  value={form.inclinaison_deg} onValue={setNombre('inclinaison_deg')} />
                 <ErreurChamp msg={errors.inclinaison_deg} />
               </div>
             </CardContent>
