@@ -10,12 +10,35 @@ ECART_PARTIEL = "Ce devis chiffre %d des %d panneaux posés dans le calepinage."
 ECART_PRODUCTION_DEVIS = "La production annoncée par ce devis n'est pas celle de la simulation du calepinage."
 
 
+#: P99-15 — le devis de pompage et sa pose ne comptent pas les mêmes panneaux.
+ECART_AGRICOLE = "%d panneaux au devis, %d posés dans l'atelier."
+
+
+def ecart_agricole(devis, calepinage):
+    """P99-15 — la phrase d'un BROUILLON agricole dont les lignes ne comptent pas les panneaux posés,
+    ``None`` quand les deux comptes concordent, que l'un manque ou que le devis n'est pas concerné."""
+    if (getattr(devis, 'statut', None) != 'brouillon'
+            or getattr(devis, 'mode_installation', None) != 'agricole'):
+        return None
+    from apps.ventes.quote_engine.builder import _compte_du_layout
+
+    from .comparaison_pose import nombre_de_panneaux
+
+    au_devis = nombre_de_panneaux(devis)
+    poses = _compte_du_layout(getattr(calepinage, 'roof_layout', None))
+    if not (au_devis and poses) or au_devis == poses:
+        return None
+    return ECART_AGRICOLE % (au_devis, poses)
+
+
 def ecart_de_chiffres(devis, calepinage):
     """P94-01 — la phrase de ce qui diffère entre un BROUILLON et son calepinage à pose égale, ``None`` quand tout
     concorde ou que rien n'est mesurable. Un devis sorti du brouillon garde le verdict d'avant : son client a reçu
     ses chiffres. Lecture seule, aucune requête."""
     if getattr(devis, 'statut', None) != 'brouillon':
         return None
+    if getattr(devis, 'mode_installation', None) == 'agricole':
+        return ecart_agricole(devis, calepinage)
     from apps.ventes.selectors_calepinage import surfaces_chiffrees_du_devis
 
     from .geometrie import pans_du_document, pans_vendus

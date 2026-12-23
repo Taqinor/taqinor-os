@@ -962,6 +962,13 @@ def _production_du_champ(champ_complet, plan_irr, alertes_moteur):
     return production
 
 
+def _panneaux_dessines(entrees, facture):
+    """P99-12 — le champ DESSINÉ dans l'atelier fait foi sur la règle de départ ; ``None`` sans
+    pose, ou quand un système FACTURÉ (lignes du devis) décrit déjà le sien."""
+    pose = (entrees or {}).get('champ') if facture is None else None
+    return _num(pose.get('nb_panneaux_pose')) if isinstance(pose, dict) else None
+
+
 def etudier_pompage(company, entrees, *, devis=None, lead=None,
                     facture=None, sans_tmy=False, client=None):
     """AGR121 — l'étude de pompage complète, forme EXACTE du contrat
@@ -1039,13 +1046,8 @@ def etudier_pompage(company, entrees, *, devis=None, lead=None,
                   salissure_pct=_reglage(reglages,
                                          'agricole_salissure_supp_pct'),
                   agricole_pump_hours=heures_repli, coordonnees=coordonnees,
-                  plafond_m3h=plafond_m3h)
-    # P99-12 — le champ DESSINÉ dans l'atelier fait foi sur la règle de départ ;
-    # un système FACTURÉ (lignes du devis) décrit déjà le sien.
-    if facture is None:
-        pose = (entrees or {}).get('champ')
-        commun['nb_impose'] = _num(pose.get('nb_panneaux_pose')
-                                   if isinstance(pose, dict) else None)
+                  plafond_m3h=plafond_m3h,
+                  nb_impose=_panneaux_dessines(entrees, facture))
     alertes_moteur, hypotheses_moteur = [], []
     if panneau is None:
         alertes_moteur.append(_alerte(

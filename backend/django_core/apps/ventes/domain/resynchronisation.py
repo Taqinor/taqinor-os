@@ -128,12 +128,12 @@ def _refus_resynchro(devis):
     jamais un devis multi-villa) ou une taille d'offre. Ce refus ne s'accorde
     rien lui-même : un autre geste qui resynchronise en passant garde la règle
     de l'équipe, marquée ``passe_outre`` pour le seul Directeur.
-    D-AGR-16 — un devis AGRICOLE ne se resynchronise JAMAIS, à aucun statut ni
-    pour aucun compte : le calepinage lié n'écrit pas ses lignes."""
+    P99-15 — un devis AGRICOLE en brouillon suit la pose
+    (``pompage_resync``) ; sorti du brouillon, il garde ses lignes."""
     from apps.ventes.domain.modifiabilite import (
         CALEPINAGE, RAISON_LIGNES_AGRICOLE, TAILLE, _est_agricole, apercu_en_cours,
         gel_par_statut, marques_conception, passe_outre_deja_accorde, verdict)
-    if _est_agricole(devis):
+    if _est_agricole(devis) and devis.statut != 'brouillon':
         return SyncLayoutError(RAISON_LIGNES_AGRICOLE)
     v = verdict(devis, CALEPINAGE)
     if v['modifiable']:
@@ -362,10 +362,6 @@ def _avertissements_de_depart(verrou):
     # Cohérence avec PV17 : ces deux cas y sont déclarés NON modifiables.
     agricole = (
         verrou.mode_installation == Devis.ModeInstallation.AGRICOLE)
-    if agricole:
-        avertissements.append(
-            'Devis agricole (pompage) — le calepinage de toiture ne '
-            's\'applique pas.')
     multi_villa = verrou.lignes.filter(groupe_index__gte=1).exists()
     if multi_villa:
         avertissements.append(
@@ -610,6 +606,12 @@ def reconcilier(devis, intention):
         if refus is not None:
             raise refus
         agricole, multi_villa, avertissements = _avertissements_de_depart(verrou)
+        if agricole:
+            from .pompage_resync import suivre_la_pose
+            resultat = suivre_la_pose(verrou, layout, toiture, nb_dessines=cible_panneaux,
+                                      empreinte=nouveau_hash, comptes_avant=comptes_avant)
+            _resynchroniser_instance_appelante(devis, verrou)
+            return resultat
         # D-ACAL-148 / 159 / 164 (relecture, A) — la MÊME décision que la création, AVANT que les
         # lignes soient lues ici : les règles PV18 ci-dessous relisent ce qu'elle a écrit.
         veut_batterie, a_rendre = _scenario_voulu(verrou, layout, cible_exacte)

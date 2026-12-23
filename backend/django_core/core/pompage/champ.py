@@ -476,6 +476,10 @@ def _chaines_pour(variateur, module, nb, temperatures, compte_fixe=False):
                 "%d chaînes en parallèle (%s A) dépassent le courant MPPT de "
                 "%s (%s A)." % (paralleles, _fr(paralleles * module.imp_a),
                                 nom, _fr(i_max))))
+            if compte_fixe:  # le compte reste : ses chaînes se lisent, jamais « vérifiées »
+                return nb, dict(_chaines_vides(
+                    "%d chaînes en parallèle dépassent le courant admis par %s"
+                    % (paralleles, nom)), paralleles=paralleles), alertes, True
             return nb, None, alertes, True
         if i_max <= 0:
             alertes.append(_alerte(

@@ -347,16 +347,17 @@ ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été rac
 
 def _ecart_en_mots(devis, calepinage, pose, a_jour):
     """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
-    a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
-    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon les chiffres (P94-01). Lecture seule,
-    aucun nombre inventé."""
+    a changé (le nombre de panneaux, si les deux documents le disent et que le devis chiffre tout), sinon le
+    câblage (:func:`_cablage_a_jour`), sinon les chiffres (P94-01). Lecture seule, aucun nombre inventé."""
+    from .domain.concordance_calepinage import ecart_agricole, ecart_de_chiffres
     if a_jour is not False:
         return None
+    if dit := ecart_agricole(devis, calepinage):
+        return dit
     if pose is not False:
         # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : le nombre de panneaux ou la production.
         if not _cablage_a_jour(devis, calepinage):
             return ECART_PRODUCTION
-        from .domain.concordance_calepinage import ecart_de_chiffres
         return ecart_de_chiffres(devis, calepinage)
     from apps.ventes.quote_engine.builder import _compte_du_layout
 
