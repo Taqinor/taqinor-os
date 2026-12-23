@@ -1160,8 +1160,8 @@ def _jour_de_la_lecture(calepinage, porteur, document, donnees, materiel, reglag
         return None
     empreinte = empreinte_simulation(
         calepinage, document=document, donnees=donnees, materiel=materiel, reglages=reglages)
-    _, perimee, _, calcule_le = _simulation_servie(porteur, empreinte)
-    return jour_du_calcul_servi(porteur, perimee, calcule_le)
+    blocs, perimee, _, calcule_le = _simulation_servie(porteur, empreinte)
+    return jour_du_calcul_servi(porteur, perimee and not blocs['production'], calcule_le)
 
 
 def _saisies_comptees(*lecture):

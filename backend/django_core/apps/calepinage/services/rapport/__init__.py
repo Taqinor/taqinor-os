@@ -265,7 +265,19 @@ def resultat_du_rapport(calepinage):
         raise RapportRefuse(str(refus),
                             champ=refus.champ or 'temperatures') from refus
     verifier_etancheite(servi)
-    return servi, stocke
+    return _sans_les_chiffres_perimes(servi), stocke
+
+
+def _sans_les_chiffres_perimes(servi):
+    """P94-02 — l'écran garde la production d'une simulation dont la batterie du devis a changé, dite périmée ; un
+    document remis n'imprime aucun chiffre périmé : ses blocs sont omis, avec le motif servi, comme pour toute
+    autre simulation périmée."""
+    if not (servi.get('simulation_perimee') and servi.get('simule')):
+        return servi
+    from ..electrique import BLOCS_LISTE, BLOCS_SIMULATION
+
+    return dict(servi, simule=False, calcule_le=None, ecart_devis=None,
+                **{cle: [] if cle in BLOCS_LISTE else None for cle in BLOCS_SIMULATION})
 
 
 def _lecture_sans_simulation(calepinage, stocke):

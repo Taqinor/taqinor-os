@@ -348,15 +348,15 @@ ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été rac
 def _ecart_en_mots(devis, calepinage, pose, a_jour):
     """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
     a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
-    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon les chiffres (P94-01). Lecture seule,
-    aucun nombre inventé."""
+    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon la production (P94-01). À jour : un brouillon
+    qui chiffre une partie des panneaux le dit. Lecture seule, aucun nombre inventé."""
+    from .domain.concordance_calepinage import ecart_de_chiffres, ecart_de_selection
     if a_jour is not False:
-        return None
+        return ecart_de_selection(devis, calepinage) if a_jour else None
     if pose is not False:
-        # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : le nombre de panneaux ou la production.
+        # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : la production.
         if not _cablage_a_jour(devis, calepinage):
             return ECART_PRODUCTION
-        from .domain.concordance_calepinage import ecart_de_chiffres
         return ecart_de_chiffres(devis, calepinage)
     from apps.ventes.quote_engine.builder import _compte_du_layout
 
@@ -1477,14 +1477,15 @@ def raison_lecture_seule_conception(devis):
     d'écriture du calepinage (``verrou.verifier_ecriture_autorisee``)."""
     from .domain.modifiabilite import (
         CALEPINAGE, RAISON_CONCEPTION_MULTI_VILLA, conception_hors_statut,
-        verdict as _verdict)
+        phrase_du_refus, verdict as _verdict)
     from .models import Devis
     if devis_concevables(Devis.objects.filter(pk=devis.pk)).exists():
         return ''
     if not _verdict(devis, CALEPINAGE)['modifiable']:
-        return ('Devis « %s » : le calepinage n\'est plus modifiable. Utilisez '
-                '« Réviser » pour en créer une nouvelle version.'
-                % devis.get_statut_display())
+        return phrase_du_refus(devis, (
+            'Devis « %s » : le calepinage n\'est plus modifiable. Utilisez '
+            '« Réviser » pour en créer une nouvelle version.'
+        ) % devis.get_statut_display())
     return conception_hors_statut(devis) or RAISON_CONCEPTION_MULTI_VILLA
 
 

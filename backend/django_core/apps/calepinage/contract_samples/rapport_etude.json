@@ -164,7 +164,7 @@
       },
       {
         "code": "preuve",
-        "titre": "Régime de preuve et empreinte",
+        "titre": "Régime de preuve",
         "ordre": 90,
         "obligatoire": true,
         "entrees_exigees": [

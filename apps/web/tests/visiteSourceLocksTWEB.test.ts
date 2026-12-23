@@ -65,10 +65,14 @@ describe('proposition/[...token].astro — bandeau + désactivation aperçu inte
     expect(src).toContain("disabled={offerState === 'expired' || apercuInterne}");
   });
 
-  it('les 4 boutons de contact perdent leur href et deviennent non cliquables sous apercuInterne', () => {
+  it('les 3 liens de contact perdent leur href et deviennent non cliquables sous apercuInterne', () => {
+    // P97-14 — « Demander un rappel » est un bouton : son état est lu sur la page rendue, dans
+    // `propositionRemplacee.test.ts` (désactivé en aperçu interne, actif chez le client).
     const contactHrefGuards = src.match(/href=\{apercuInterne \? undefined : \w+\}/g) ?? [];
-    expect(contactHrefGuards.length).toBe(4);
+    expect(contactHrefGuards.length).toBe(3);
     expect(src).toMatch(/pointer-events-none opacity-50/);
+    const rappel = src.match(/<button\b[^>]*data-contact-channel="rappel"/)?.[0] ?? '';
+    expect(rappel).toContain('disabled={apercuInterne || undefined}');
   });
 
   it('les formulaires « Demander une modification » et « Décliner » sont désactivés sous apercuInterne (4 puces + textarea + submit, puis motifs + textarea + envoi)', () => {

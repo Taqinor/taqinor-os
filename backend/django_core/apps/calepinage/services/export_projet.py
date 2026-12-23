@@ -346,6 +346,8 @@ def document_de_projet(calepinage, *, moment=None, resultat=_LIRE,
     simule = isinstance(servi, dict) and servi.get('simule') is True
     if layout['roof_layout'] and not simule:
         avertissements.append(MOTIF_NON_SIMULE)
+    elif simule and servi.get('simulation_perimee'):  # P94-02 : la batterie du devis a changé, c'est dit
+        avertissements.append(str(servi.get('motif') or ''))
     if isinstance(servi, dict):
         avertissements.extend(str(a) for a in servi.get('avertissements') or ()
                               if str(a).strip())

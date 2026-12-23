@@ -239,10 +239,9 @@ _is_battery = _sc.is_battery
 # — miroir exact de ``solar.js`` (CABLE_TERRE_M_BASE/CABLE_TERRE_M_PAR_PALIER),
 # 40 m pour 5 kWc, 55 m pour 10 kWc. Pour le câble solaire DC, la COMPOSITION
 # (``solar.js``, C4 du 19/08/2026) chiffre désormais 60 m × nb de PAIRES MPPT
-# descendantes ; cette resynchro de calepinage, qui n'a pas de compte MPPT
-# frais sous la main, garde l'approximation historique 60 m par palier de
-# 5 kWc (≈ une paire par tranche de 5 kWc) — et ne touche que des lignes
-# vendues AU MÈTRE (garde ``_est_au_metre`` ci-dessous).
+# descendantes, et la resynchro de calepinage aussi (P98-08, ``cable_dc.py``) ;
+# seul un devis aux règles d'avant le 27/10/2026 garde 60 m par palier de
+# 5 kWc. On ne touche que des lignes vendues AU MÈTRE (``_est_au_metre``).
 CABLE_DC_M_PAR_PALIER = 60
 CABLE_TERRE_M_BASE = 25
 CABLE_TERRE_M_PAR_PALIER = 15
@@ -259,9 +258,9 @@ def metre_cable_dc_par_paires(nb_paires=1):
 
     Miroir EXACT de ``solar.js::metreCableDcParPaires`` : 30 m rouge + 30 m
     noir descendent du toit par PAIRE de MPPT réellement utilisée, soit 60 m.
-    La règle « 60 m par palier de 5 kWc » (``metre_cable_dc`` ci-dessus) reste
-    l'approximation des chemins qui n'ont pas de compte MPPT frais sous la main
-    (resynchro de calepinage) ; la COMPOSITION, elle, chiffre par paire.
+    La règle « 60 m par palier de 5 kWc » (``metre_cable_dc`` ci-dessus) ne
+    vaut plus que pour resynchroniser un devis aux règles d'origine ; la
+    COMPOSITION et la resynchro (``cable_dc.py``) chiffrent par paire.
 
     Le nombre de paires est un paramètre EXPLICITE : il vit dans le moteur
     électrique (``solar_design.string_design``) et exige des données que la

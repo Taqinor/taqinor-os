@@ -530,6 +530,76 @@ class LeBoutonSimulerCompteLaBatterieDuDevisTest(TestCase):
         self.assertEqual(job.statut, 'done', job.message_erreur)
         self.assertEqual(self._servi()['batterie']['groupes'][0]['packs'], 2)
 
+    def _simuler_puis_vendre_un_pack_de_plus(self):
+        self._lier_un_devis()
+        _reponse, job = self._simuler()
+        self.assertEqual(job.statut, 'done', job.message_erreur)
+        avant = self._servi()
+        self.ligne.quantite = Decimal(3)
+        self.ligne.save()
+        return avant
+
+    def test_a2_la_batterie_du_devis_change_le_resultat_reste_servi_et_dit_perime(self):
+        from apps.calepinage.selectors_devis import productible_pose_du_calepinage
+        from apps.calepinage.services.pret_a_envoyer import controles_de_porte
+        from apps.ventes.horaire.productible_pose import base_depuis_servi
+
+        avant = self._simuler_puis_vendre_un_pack_de_plus()
+        servi = self._servi()
+        self.assertEqual((servi['simule'], servi['simulation_perimee'], servi['motif']),
+                         (True, True, batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE))
+        self.assertEqual(servi['production'], avant['production'])
+
+        with patch_materiel():
+            contrat = productible_pose_du_calepinage(self.calepinage, tolerance_kwc_ratio=0.02)
+            controles = {c['code']: c for c in controles_de_porte(self.calepinage)}
+        self.assertTrue(contrat['perime'])
+        self.assertIn(batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE, contrat['motif'])
+        self.assertGreater(contrat['kwh_kwc_annuel'], 0)
+        # Le document d'essai n'a pas de kWc lisible (``kwc_document`` 0) : la couverture des surfaces est posée ici.
+        base, motif = base_depuis_servi(dict(contrat, couvre_toutes_les_surfaces=True))
+        self.assertEqual(base['kwh_kwc_annuel'], contrat['kwh_kwc_annuel'])
+        self.assertIn('la batterie du devis lié a changé', motif)
+        # L'envoi suit la règle d'une simulation périmée : le contrôle est à régler.
+        self.assertEqual(controles['simulation_fraiche']['etat'], 'a_regler')
+
+        # « Simuler » refait le calcul avec les trois packs, sans rien forcer à la main.
+        _reponse, job = self._simuler()
+        self.assertEqual(job.statut, 'done', job.message_erreur)
+        apres = self._servi()
+        self.assertEqual((apres['simulation_perimee'], apres['batterie']['groupes'][0]['packs']), (False, 3))
+
+    def test_a2_un_document_remis_n_imprime_aucun_chiffre_perime(self):
+        from apps.calepinage.services.rapport import resultat_du_rapport
+
+        self._simuler_puis_vendre_un_pack_de_plus()
+        self.calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+        with patch_materiel():
+            servi, _stocke = resultat_du_rapport(self.calepinage)
+        self.assertEqual((servi['simule'], servi['production'], servi['batterie']), (False, None, None))
+        self.assertEqual(servi['motif'], batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE)
+
+    def test_a3_l_assistant_et_le_comparatif_voient_la_batterie_changee(self):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.assistant import _simulation_stockee
+        from apps.calepinage.services.comparaison import simulation_perimee_de_la_variante
+
+        def lus():
+            calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+            variante = SimpleNamespace(resultat=calepinage.resultat, roof_layout=calepinage.roof_layout,
+                                       calepinage=calepinage, company=calepinage.company)
+            with patch_materiel():
+                return (_simulation_stockee(calepinage)['simulation_perimee'],
+                        simulation_perimee_de_la_variante(variante))
+
+        self._lier_un_devis()
+        self._simuler()
+        self.assertEqual(lus(), (False, False))
+        self.ligne.quantite = Decimal(3)
+        self.ligne.save()
+        self.assertEqual(lus(), (True, True))
+
 
 class SecoursEtCommandeAdmisTest(SimpleTestCase):
     """ACAL786 — sans base : les cinq clés sont admises et jugées par les
