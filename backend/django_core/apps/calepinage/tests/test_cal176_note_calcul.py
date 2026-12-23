@@ -214,11 +214,12 @@ class MiseEnPageTest(SimpleTestCase):
         # Aucun poste déclaré : les pertes comptées par la simulation, seulement elles.
         donnees = resultat()
         donnees['pertes'] = []
+        part_salissure, part_nulle, part_gain = 2.04, 0.0, 3.0
         etape = {'gain': False, 'motif_omission': '', 'source': 'societe'}
         donnees['cascade']['etapes'] = [
-            dict(etape, etape='salissure', libelle='Salissure', perte_pct=2.04),
-            dict(etape, etape='iam', libelle='Incidence', perte_pct=0.0),
-            dict(etape, etape='bifacial', libelle='Face arrière', perte_pct=3.0, gain=True),
+            dict(etape, etape='salissure', libelle='Salissure', perte_pct=part_salissure),
+            dict(etape, etape='iam', libelle='Incidence', perte_pct=part_nulle),
+            dict(etape, etape='bifacial', libelle='Face arrière', perte_pct=part_gain, gain=True),
             dict(etape, etape='spectral', libelle='Correction spectrale', perte_pct=None,
                  motif_omission='Effet non modélisé.')]
         retenues = html(donnees)
