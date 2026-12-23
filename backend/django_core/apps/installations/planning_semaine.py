@@ -12,7 +12,7 @@ from django.db.models import Exists, OuterRef, Q
 from . import selectors
 from .models import Equipe, Intervention
 from .prochaine_action import preparations_chantiers
-from .carte_chantier import initiale_equipe
+from .carte_chantier import initiale_equipe, position_du_site
 from .permissions import peut_modifier_la_fiche
 from .selectors_lot import (
     jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
@@ -57,13 +57,15 @@ def _dates_sans_intervention(installations, debut, fin):
 def _carte_sans_intervention(inst, peut_modifier):
     """Carte d'une pose datée sans intervention : ``intervention_id`` et
     « jour N sur M » ``null`` (rien à compter), jamais en conflit (pas d'équipe)."""
+    latitude, longitude = position_du_site(inst)
     return {'intervention_id': None, 'installation_id': inst.id,
             'reference': inst.reference, 'client': _client(inst),
             'ville': inst.site_ville, 'type': Intervention.Type.POSE.value,
             'type_libelle': Intervention.Type.POSE.label,
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': None, 'jour_total': None, 'conflit': False,
-            'peut_modifier': peut_modifier}
+            'peut_modifier': peut_modifier,
+            'latitude': latitude, 'longitude': longitude}
 
 
 def _a_placer(installations, user, peut=True):
@@ -130,6 +132,7 @@ def _noms_techniciens(company, par_equipe):
 def _carte(iv, jours_pose, en_conflit, peut_modifier):
     inst = iv.installation
     jour = jour_sur_total(iv, jours_pose) or {}
+    latitude, longitude = position_du_site(inst)
     return {'intervention_id': iv.id, 'installation_id': inst.id,
             'reference': inst.reference, 'client': _client(inst),
             'ville': inst.site_ville, 'type': iv.type_intervention,
@@ -137,7 +140,8 @@ def _carte(iv, jours_pose, en_conflit, peut_modifier):
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': jour.get('n'), 'jour_total': jour.get('total'),
             'conflit': iv.id in en_conflit,
-            'peut_modifier': peut_modifier}
+            'peut_modifier': peut_modifier,
+            'latitude': latitude, 'longitude': longitude}
 
 
 def planning_semaine(company, installations, user, debut):

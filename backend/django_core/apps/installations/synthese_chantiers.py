@@ -29,7 +29,7 @@ from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
-from .carte_chantier import initiale_equipe, resumes_materiel
+from .carte_chantier import initiale_equipe, position_du_site, resumes_materiel
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
 from .models import Equipe, Installation, Intervention
 from .prochaine_action import voit_montants_vente
@@ -168,6 +168,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
         'badge_materiel': len(manquants),
         'retards': retards,
         'prets_a_poser': {'nombre': len(prets), 'chantiers': prets},
+        'positions': [_position(c) for c in actifs],
     }
     if droit_ventes:
         out['a_encaisser'] = {
@@ -177,6 +178,15 @@ def synthese(queryset, user, company, aujourd_hui=None):
     out['_actifs'] = actifs
     out['_materiel'] = materiel
     return out
+
+
+def _position(chantier):
+    """ACHT1511 — un point de la vue « Carte » ; position absente → ``null``."""
+    latitude, longitude = position_du_site(chantier)
+    return {'installation_id': chantier.pk, 'reference': chantier.reference,
+            'client': _client(chantier), 'ville': chantier.site_ville or None,
+            'statut': Installation.canonical_statut(chantier.statut),
+            'latitude': latitude, 'longitude': longitude}
 
 
 def _prets_a_poser(avant, user):

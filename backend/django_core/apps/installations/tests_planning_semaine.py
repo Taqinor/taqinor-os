@@ -278,3 +278,17 @@ class ContratLot3PlanningTests(TestCase):
         self.assertIs(r.data['peut_saisir_indisponibilite'], True)
         self.assertIsNone(r.data['meteo'])   # aucune prévision en cache
         self.assertIsNone(r.data['a_confirmer_par_client'])
+
+    def test_acht1511_position_sur_les_cartes(self):
+        """ACHT1511 — la carte d'une intervention ET la carte d'une pose datée
+        sans intervention portent la position du site."""
+        from decimal import Decimal
+        a = self._chantier('Usine', gps_lat=Decimal('33.686100'), gps_lng=Decimal('-7.382800'))
+        self._interv(a, LUNDI)
+        b = self._chantier('Villa', statut='planifie', date_pose_prevue=LUNDI,
+                           gps_lat=Decimal('34.033100'), gps_lng=Decimal('-5.000300'))
+        r = self._get()
+        cartes = {c['installation_id']: c for e in r.data['equipes']
+                  for j in e['jours'] for c in j['cartes']}
+        self.assertEqual((cartes[a.pk]['latitude'], cartes[a.pk]['longitude']), (33.6861, -7.3828))
+        self.assertEqual((cartes[b.pk]['latitude'], cartes[b.pk]['longitude']), (34.0331, -5.0003))

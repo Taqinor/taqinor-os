@@ -496,3 +496,18 @@ class ContratLot3SyntheseTests(TestCase):
         self.assertEqual(vide['positions'], SYNTHESE['exemple_vide']['positions'])
         self.assertEqual(vide['clients_sans_nouvelle'],
                          SYNTHESE['exemple_vide']['clients_sans_nouvelle'])
+
+    def test_acht1511_position_servie_ou_null(self):
+        """ACHT1511 — la position du site est servie en nombres ; une moitié
+        de position (latitude seule) ou aucune → ``null`` les deux."""
+        avec = self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                              gps_lng=Decimal('-5.000300'))
+        moitie = self._chantier(gps_lat=Decimal('33.5'))
+        cloture = self._chantier(statut=Installation.Statut.CLOTURE,
+                                 gps_lat=Decimal('33.5'), gps_lng=Decimal('-7.6'))
+        par = {p['installation_id']: p for p in self._get('synthese')['positions']}
+        self.assertEqual((par[avec.pk]['latitude'], par[avec.pk]['longitude']),
+                         (34.0331, -5.0003))
+        self.assertEqual((par[avec.pk]['ville'], par[avec.pk]['statut']), ('Fès', 'planifie'))
+        self.assertEqual((par[moitie.pk]['latitude'], par[moitie.pk]['longitude']), (None, None))
+        self.assertNotIn(cloture.pk, par)

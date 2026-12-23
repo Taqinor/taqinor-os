@@ -41,6 +41,17 @@ def initiale_equipe(nom):
     return mots[0][:1].upper() if mots else None
 
 
+def position_du_site(chantier):
+    """ACHT1511 — ``(latitude, longitude)`` du site (``gps_lat`` / ``gps_lng``
+    de la fiche) en nombres décimaux ; ``(None, None)`` dès qu'une des deux
+    manque : jamais une moitié de position, jamais une position devinée depuis
+    la ville. Lue par la synthèse (``positions``) et les cartes du planning."""
+    lat, lng = chantier.gps_lat, chantier.gps_lng
+    if lat is None or lng is None:
+        return None, None
+    return float(lat), float(lng)
+
+
 def _equipe_du_chantier(chantier):
     """``(nom, initiale)`` de l'équipe de pose du chantier : ACHT1423, la même
     règle que l'entête de la fiche (``entete_chantier.equipe_du_chantier``) ;
