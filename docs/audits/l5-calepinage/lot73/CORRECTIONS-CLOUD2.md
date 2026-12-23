@@ -313,6 +313,21 @@ Ordre serveur, outil, écrans : trois fusions sans conflit. `check_forme_code` O
 fonction neuve sans appelant), `lint-imports` 22 tenus, garde de rendu stable (`VERSION_RENDU 4`, arbre inchangé après
 rejeu). Aucune suite de tests relancée sur l'assemblage.
 
+## T6 — décisions du 23/12 au registre — FAIT (accord du fondateur donné dans la session le 23/12)
+
+- Branche `lot69/cloud2-decisions-2312`, tête `ab408e1d48b`, coupée de la base `92cf61fe847`. Un commit, docs seulement.
+- CONSTAT sur cette base : D-ACAL-324, D-ACAL-325 et la règle de travail « plus de questions pendant la campagne » sont
+  DÉJÀ au registre et à la mémoire (inscrites après coup par l'orchestrateur, « libellé à confirmer par le fondateur »).
+  Je ne les ai PAS réécrites. Écart de libellé à trancher par qui les a inscrites : le registre dit pour D-ACAL-325
+  « devis sans simulation servie : pente et orientation des pans dessinés » ; la consigne T6 disait « fiche du lead muette
+  sur la pente : pente du pan dessiné au lieu des 20° supposés ». Les deux gardent la priorité de la fiche remplie.
+- AJOUTÉ : D-AGR-16 seule (absente du registre, déjà citée par le code et ses tests) dans `docs/audits/decisions.yml`,
+  une ligne dans `docs/claude-memory/calepinage-decisions-fondateur.md`, la ligne d'index de `MEMORY.md`. Source écrite :
+  « fondateur, 23/12, rapportée par l'orchestrateur du lot 73 » — je ne l'ai pas entendue du fondateur lui-même.
+- Exécuté : `python scripts/check_decisions.py` OK (0 signalement), le fichier se charge en YAML.
+- À SAVOIR : `check_decisions.py` ne voit pas un identifiant en double (un essai fautif de ma part, annulé avant commit,
+  avait deux D-ACAL-324 et le contrôle disait OK).
+
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
 La base de test (2 453 migrations) n'a été prête qu'après le retour des agents ; chaque branche a ensuite été rejouée par l'orchestrateur de cette session sur son clone, `python manage.py test <modules> --keepdb --parallel 2|3`.
