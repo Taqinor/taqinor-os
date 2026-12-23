@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = ['CLES_PRODUCTION', 'MOTIF_NON_SIMULEE', 'MOTIF_PERIMEE',
            'NOMBRE_PERTES_DOMINANTES', 'colonnes_production',
-           'hypotheses_comparees', 'verdict_electrique_de_la_variante']
+           'hypotheses_comparees', 'retours_servis', 'verdict_electrique_de_la_variante']
 
 
 def verdict_electrique_de_la_variante(variante):
@@ -404,3 +404,11 @@ def hypotheses_comparees(resultats):
                                 'valeurs': valeurs})
     return {'identiques': not differences, 'comparees': len(lues),
             'differences': differences}
+
+
+def retours_servis(calepinage, retenue):
+    """R104-10 — les deux clés que le comparatif sert sur « Ne plus retenir » : ``retour_possible`` et
+    ``dernier_retour`` (``services.variantes``)."""
+    from .variantes import dernier_retour, retour_possible
+
+    return {'retour_possible': retour_possible(calepinage, retenue), 'dernier_retour': dernier_retour(calepinage)}

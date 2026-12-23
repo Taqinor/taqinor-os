@@ -867,8 +867,7 @@ def comparer_variantes(calepinage):
     * aucune grandeur n'est recalculée ici : tout est LU dans le ``resultat``
       déposé par le moteur. Ce comparatif compare, il ne calcule pas.
     """
-    from .services.comparaison import hypotheses_comparees
-    from .services.variantes import dernier_retour, retour_possible
+    from .services.comparaison import hypotheses_comparees, retours_servis
 
     lignes = list(variantes(calepinage))
     retenue = next((v for v in lignes if v.retenue), None)
@@ -897,8 +896,7 @@ def comparer_variantes(calepinage):
         'hypotheses': hypotheses_comparees({
             v.pk: v.resultat for v in lignes
             if _production_comparee(v)[0]}),
-        'retour_possible': retour_possible(calepinage, retenue),  # R104-10
-        'dernier_retour': dernier_retour(calepinage),
+        **retours_servis(calepinage, retenue),  # R104-10 : retour_possible, dernier_retour
     }
 
 
