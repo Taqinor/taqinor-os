@@ -849,12 +849,16 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** Hauteur EFFECTIVE (m) de la zone active — saisie si présente, sinon l'hypothèse.
    *  CALX115 — une SEULE règle de hauteur, partagée avec l'optimiseur. */
   const roofHeightM = (): number => hauteurToitPourOmbrageM(ctx.batiments, ctx.activeArea()?.buildingId);
+  let hauteurRefusee: { cle: string; texte: string } | null = null;
   function syncHeightUi() {
     const bat = batimentActif();
     const lu = hauteurExtrusion(bat);
     const override = lu.origine === 'saisie' ? lu.hauteurM : null;
-    if (heightEl && document.activeElement !== heightEl) heightEl.value = override != null ? fmt1(override) : '';
-    if (heightNoteEl) heightNoteEl.textContent = lu.mention;
+    // BAT-HAUTEURS — une hauteur refusée (sans provenance) RESTE dans son champ, la phrase dessous.
+    const refusee = hauteurRefusee?.cle === buildingKey() ? hauteurRefusee.texte : null;
+    if (heightEl && document.activeElement !== heightEl) heightEl.value = refusee ?? (override != null ? fmt1(override) : '');
+    if (heightNoteEl) heightNoteEl.textContent = refusee == null ? lu.mention
+      : 'Hauteur gardée ici, pas encore enregistrée : dites d’où elle vient dans « Provenance de la hauteur ».';
     syncPanneauBatiment(bat);
   }
 
@@ -886,9 +890,10 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const box = document.createElement('div');
     box.id = 'rp11-batiment';
     box.className = 'mt-2 space-y-1 text-xs text-lune-soft';
-    const champ = (id: string, label: string, aide: string, type = 'number', step = '0.1') =>
+    // BAT-HAUTEURS — les mètres en champ TEXTE : un champ « number » vide « 2,8 », que `fmt1` y remet.
+    const champ = (id: string, label: string, aide: string, type = 'decimal', step = '1') =>
       `<label class="block"><span class="text-lune-faint">${esc(label)}</span>
-        <input id="${id}" type="${type}"${type === 'number' ? ` step="${step}" min="0"` : ''}
+        <input id="${id}" type="${type === 'number' ? type : 'text'}"${type === 'number' ? ` step="${step}" min="0"` : type === 'decimal' ? ' inputmode="decimal"' : ''}
           class="mt-0.5 w-full rounded border border-white/20 bg-nuit-900/60 px-2 py-1 text-xs text-lune-soft"
           placeholder="${esc(aide)}" /></label>`;
     box.innerHTML = [
@@ -954,6 +959,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const res = appliquerPropositionOsm(ctx.batiments, buildingKey(), propositionOsmCourante);
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme toute saisie de bâtiment
     ctx.batiments = res.batiments;
+    hauteurRefusee = null;
     if (batErreurEl) batErreurEl.textContent = res.refus.map((r) => r.message).join(' ');
     syncHeightUi();
     recalcDisplays();
@@ -989,6 +995,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       setStatus('Hauteur non enregistrée — champ « Provenance de la hauteur » à renseigner.');
       batSourceEl?.focus?.();
     }
+    hauteurRefusee = res.refus.length && nombreSaisi(heightEl) !== (batimentActif()?.hauteurM ?? null)
+      ? { cle: buildingKey(), texte: heightEl?.value ?? '' } : null;
     syncHeightUi();
     recalcDisplays(); // la 3D extrude désormais cette hauteur : elle doit se re-dessiner
     if (hasShadeSources()) recomputeShading();

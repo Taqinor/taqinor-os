@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // CALX100/101/102 — le bâtiment vient du DOCUMENT (`buildings[]`, contrat CALX84), pas
 // d'une constante : hauteur saisie + provenance, bandeau d'acrotère, lucarne qui perce le
 // pan. Tout est testé HORS DOM et hors carte (les fonctions de `batiment.ts` sont pures).
@@ -29,6 +30,7 @@ import {
   type Batiment,
   type BatimentOsmServeur,
 } from './batiment';
+import { createShadingUi } from './shadingUi';
 import { serializeLayout } from './prefill';
 import { panDeTest, ctxDeBase, racineDepot } from './harnaisAtelier';
 import { CLEARANCE_BY_TYPE } from './types';
@@ -543,5 +545,52 @@ describe('creerLiberationDifferee (ACAL1347)', () => {
     expect(liberes).toEqual(['a']);
     liberation.apresRendu();
     expect(liberes).toEqual(['a', 'b', 'c']);
+  });
+});
+
+// BAT-HAUTEURS — les champs du panneau « Bâtiment », joués comme à l'écran (saisie puis `change`).
+describe('BAT-HAUTEURS — une saisie ne vide ni son champ ni celui d’à côté', () => {
+  function monter() {
+    document.body.innerHTML =
+      '<div id="rp9-shade-batiment"><input id="rp9-shade-height" type="text"><p id="rp9-shade-height-note"></p></div>';
+    const zone = { id: 'z1', label: 'Toit', vertices: [], obstacles: [], buildingId: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: [], closed: false, obstacles: [], batiments: [],
+      shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    return { ctx, ui };
+  }
+  const champ = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const saisir = (id: string, v: string) => {
+    champ(id).value = v;
+    champ(id).dispatchEvent(new Event('change'));
+  };
+
+  it.each([
+    ['étage puis acrotère', ['rp11-bat-hauteur-etage', 'rp11-bat-acrotere']],
+    ['acrotère puis étage', ['rp11-bat-acrotere', 'rp11-bat-hauteur-etage']],
+  ])('%s : les deux restent dans leurs champs et dans le document', (_nom, ordre) => {
+    const { ctx, ui } = monter();
+    const valeurs: Record<string, string> = { 'rp11-bat-hauteur-etage': '2,8', 'rp11-bat-acrotere': '0.5' };
+    for (const id of ordre) saisir(id, valeurs[id]);
+    ui.syncHeightUi();
+    expect(champ('rp11-bat-hauteur-etage').value).toBe('2,8');
+    expect(champ('rp11-bat-acrotere').value).toBe('0,5');
+    expect(emettreBatiments(ctx.batiments).buildings).toMatchObject([{ hauteurEtageM: 2.8, hauteurAcrotereM: 0.5 }]);
+  });
+
+  it('hauteur du bâtiment sans provenance : elle reste dans son champ, la phrase est dessous, puis elle s’écrit', () => {
+    const { ctx, ui } = monter();
+    saisir('rp9-shade-height', '6,5');
+    ui.syncHeightUi();
+    expect(champ('rp9-shade-height').value).toBe('6,5');
+    expect(document.getElementById('rp9-shade-height-note')?.textContent).toContain('Provenance de la hauteur');
+    saisir('rp11-bat-source', 'mesurée au télémètre');
+    expect(champ('rp9-shade-height').value).toBe('6,5');
+    expect(emettreBatiments(ctx.batiments).buildings).toMatchObject([{ hauteurM: 6.5, source: 'mesurée au télémètre' }]);
+    expect(document.getElementById('rp9-shade-height-note')?.textContent).toContain('Hauteur saisie');
   });
 });
