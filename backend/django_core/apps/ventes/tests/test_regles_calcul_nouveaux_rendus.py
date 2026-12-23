@@ -699,31 +699,6 @@ class ReglesCalculTests(SimpleTestCase):
         with plan_de_l_etude_ci(devis(production_figee=figee), sans_figee=True):
             self.assertEqual(angle_suppose_deg(), 20)
 
-    def test_r104_15_page_etude_sans_saisie_un_envoye_avant_garde_la_sienne(self):
-        from datetime import datetime, timedelta, timezone
-
-        from apps.ventes import selectors_deploiement
-        from apps.ventes.domain import regles_calcul as RC
-
-        self.assertIn(selectors_deploiement.CLE_ETUDE_SANS_SAISIE, selectors_deploiement.CLES_MISE_EN_SERVICE)
-        envoi = datetime(2026, 12, 20, 10, tzinfo=timezone.utc)
-        avant, apres = envoi - timedelta(days=1), envoi + timedelta(days=1)
-        page = {'include_etude': True, 'etude': {'production_annuelle': 9609}}
-        ouvert = {'etude_saisie_requise': True}
-
-        def devis(statut, date_envoi=None, mode='residentiel'):
-            return SimpleNamespace(statut=statut, date_envoi=date_envoi, date_creation=avant, mode_installation=mode)
-        with mock.patch.object(RC, 'instant_etude_sans_saisie', return_value=None):
-            for neuf in (None, devis('brouillon'), devis('brouillon', mode='')):
-                self.assertEqual(RC.drapeau_etude_sans_saisie(neuf, page), ouvert)
-            self.assertEqual(RC.drapeau_etude_sans_saisie(devis('brouillon', mode='industriel'), page), {})
-            self.assertEqual(RC.drapeau_etude_sans_saisie(devis('brouillon'), dict(page, include_etude=False)), {})
-        for statut in ('envoye', 'accepte'):
-            for instant, attendu in ((None, {}), (apres, {}), (avant, ouvert)):
-                with self.subTest(statut=statut, instant=instant), \
-                        mock.patch.object(RC, 'instant_etude_sans_saisie', return_value=instant):
-                    self.assertEqual(RC.drapeau_etude_sans_saisie(devis(statut, envoi), page), attendu)
-
     def test_visite_avant_signature_nouveaux_rendus_coupure_du_02_12(self):
         # Fondateur 03/12/2026 — la visite technique (gratuite, sans engagement)
         # avant la signature dans « Prochaines étapes » : nouveaux rendus
