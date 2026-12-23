@@ -1824,32 +1824,20 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     const avant = texteDoc();
     for (const id of [p1, p2, p1]) { voir(id); expect(texteDoc()).toBe(avant); }
   });
-  it('ACAL2167 — un document ancien qui porte ce nombre est lu sans effet, et le garde tel quel tant que le pan n’est pas édité', async () => {
+  it.each([0, 4e-14])('ACAL2167 — un document ancien qui porte ce nombre (poussière de kWc : %s) est lu sans effet, et le garde tel quel tant que le pan n’est pas édité', async (ecart) => {
     outilMonte.plan = true;
     const { p1, p2 } = await deuxPans();
     const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
     const ancien = JSON.parse(JSON.stringify(doc)) as ReturnType<typeof serializeLayout>;
-    for (const z of ancien.zones) z.neededPanels = 3;
+    for (const z of ancien.zones) { z.neededPanels = 3; z.geometry!.kwc += ecart; } // 16,560000000000002 kWc pour 16,56 : la même pose
     const { map, ctx } = await rouvrir(ancien);
     const nombres = () => api.doc().zones.map((z) => [z.id, z.neededPanels]);
     const ouvert = texteDoc(); // sans geste : le document relu, donc la même empreinte au serveur
-    expect(JSON.parse(ouvert).zones).toEqual(JSON.parse(JSON.stringify(ancien.zones, (k, v) => (['result', 'computedAt'].includes(k) ? undefined : v))));
+    if (!ecart) expect(JSON.parse(ouvert).zones).toEqual(JSON.parse(JSON.stringify(ancien.zones, (k, v) => (['result', 'computedAt'].includes(k) ? undefined : v))));
     for (const id of [p1, p2, p1]) { voir(id); expect(ctx.neededAuto).toBe(true); expect(ctx.neededPanels).not.toBe(3); expect(texteDoc()).toBe(ouvert); }
     expect(nombres()).toEqual([[p1, 3], [p2, 3]]);
     dessiner(map, CENTRES[0]); // un vrai geste sur ce pan : son ancien nombre part, celui de l'autre reste
     expect(nombres()).toEqual([[p1, undefined], [p2, 3]]);
-  });
-  it('ACAL2167 — document ancien au kWc écrit avec une poussière de calcul (16,560000000000002) : son nombre est gardé aussi', async () => {
-    outilMonte.plan = true;
-    const { p1, p2 } = await deuxPans();
-    const ancien = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
-    for (const z of ancien.zones) { z.neededPanels = 3; z.geometry!.kwc += 4e-14; }
-    const { map } = await rouvrir(ancien);
-    const nombres = () => api.doc().zones.map((z) => z.neededPanels);
-    for (const id of [p2, p1, p2]) { if (outilMonte.ctx!.activeAreaId !== id) voir(id); expect(nombres()).toEqual([3, 3]); }
-    dessiner(map, CENTRES[0]);
-    expect(outilMonte.ctx!.activeAreaId).toBe(p1);
-    expect(nombres()).toEqual([undefined, 3]);
   });
   it('ACAL2167 — un nombre choisi à la main reste écrit et relu tel quel', async () => {
     outilMonte.plan = true;
@@ -1927,25 +1915,18 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(texteDoc()).toBe(ouvert); expect(total()).toBe(enregistres());
     expect(ctx.areas.find((a) => a.id === p1)).toMatchObject({ result: null, renderPlan: null }); // la carte ne le dessine pas posé
   });
-  // Un nombre TAPÉ (`rp9-need-input`) : le plan vivant du pan actif prime sur son dernier plan de rendu, plus ancien.
   it.each(['relu, pan regardé', 'relu, obstacle posé', 'neuf'])('ACAL2167 — nombre de panneaux tapé (dossier %s) : total affiché == total du document', async (cas) => {
     outilMonte.plan = true;
-    let monte = await deuxPans();
-    const { p1, p2 } = monte;
-    if (cas !== 'neuf') monte = { ...(await rouvrir(JSON.parse(JSON.stringify(api.doc())))), p1, p2 };
-    const { map, ctx } = monte;
-    if (cas === 'relu, obstacle posé') dessiner(map, CENTRES[0]);
-    if (ctx.activeAreaId !== p1) voir(p1);
-    expect(total()).toBe(enregistres());
-    for (const n of ['5', '3']) {
-      const champ = document.getElementById('rp9-need-input') as HTMLInputElement;
-      champ.value = n; champ.dispatchEvent(new Event('input'));
-      expect(zone(ctx, p1)).toMatchObject({ neededAuto: false, neededPanels: Number(n), geometry: { count: Number(n) } });
+    const neuf = await deuxPans(), { p1, p2 } = neuf;
+    const { map, ctx } = cas === 'neuf' ? neuf : await rouvrir(JSON.parse(JSON.stringify(api.doc())));
+    if (cas === 'relu, obstacle posé') dessiner(map, CENTRES[0]); else voir(p1);
+    const champ = document.getElementById('rp9-need-input') as HTMLInputElement;
+    champ.value = '5'; champ.dispatchEvent(new Event('input'));
+    for (const id of [p1, p2]) {
+      if (ctx.activeAreaId !== id) voir(id);
+      expect(zone(ctx, p1)).toMatchObject({ neededAuto: false, neededPanels: 5, geometry: { count: 5 } });
       expect(total()).toBe(enregistres());
     }
-    voir(p2);
-    expect(total()).toBe(enregistres());
-    expect(zone(ctx, p1).geometry!.count).toBe(3);
   });
   it('ACAL2167 — document vierge (aucun pan posé) : sa première pose automatique est comptée ET enregistrée', async () => {
     outilMonte.plan = true;
