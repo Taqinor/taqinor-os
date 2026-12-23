@@ -69,6 +69,7 @@ import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { ONGLETS } from '../atelier/onglets'
 import { annoncerDevisGenere } from '../atelier/contexteAtelier'
 import { OPTIONS_TELECHARGEMENT } from './telechargement'
+import { publicDeLaPiece } from './publicDesPieces'
 import DocumentsExpert, { PanneauDocuments } from './PanneauDocuments'
 import EtapeDocuments from './EtapeDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
@@ -1985,4 +1986,13 @@ describe('PanneauDocuments — changer de calepinage (reprise 9609fe480)', () =>
     expect(document.querySelectorAll('[data-testid^="cal-doc-sortie-"]')).toHaveLength(0)
     expect(screen.queryByTestId('cal-doc-empreinte')).toBeNull()
   })
+})
+
+it('D107-9 — chaque pièce des deux inventaires servis dit à qui elle s’adresse, sans jamais le deviner', () => {
+  const pieces = [...exempleContrat('calepinage', 'calepinage_documents', 'exemple').documents,
+    ...exempleContrat('calepinage', 'calepinage_sorties', 'exemple').sorties]
+  expect(pieces.length).toBeGreaterThan(0)
+  for (const { code } of pieces) expect(publicDeLaPiece(code), code).toMatch(/^(Pour |Usage interne$)/)
+  expect(['manuel_proprietaire', 'schema_unifilaire', 'piece_inconnue'].map(publicDeLaPiece))
+    .toEqual(['Pour le client', 'Pour le distributeur d’électricité', null])
 })
