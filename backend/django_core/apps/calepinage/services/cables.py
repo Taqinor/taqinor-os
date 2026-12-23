@@ -420,6 +420,32 @@ def longueur_ou_saisie(longueur, manques, entree, cle):
                      composantes=((liaison, saisie, ORIGINE_SAISIE),)), ())
 
 
+def longueurs_des_liaisons(document, cheminement, entree, jour=None, *, branches_ac=None, micro_seul=False):
+    """``(dc, manques_dc, ac, manques_ac)`` — LA longueur retenue de chaque liaison (tracé, cheminement, sinon
+    ``dc_m`` / ``ac_m`` saisi), selon les coupures datées de ``jour``. Lue par le calcul des câbles et par le
+    devis (``selectors_devis.longueurs_de_cable_du_calepinage``) : une seule règle."""
+    from .equipements import longueurs_saisies_ouvertes
+
+    saisies_comptees = longueurs_saisies_ouvertes(jour)
+    dc_eteint_le_trace = not saisies_comptees and (_nombre(getattr(entree, 'dc_m', None)) or 0) > 0
+    dc, manques_dc = longueur_dc(document, cheminement,
+                                 tracees=None if dc_eteint_le_trace else _tracees(document, jour))
+    # Micro-onduleurs : ni liaison DC ni liaison AC unique, donc aucune longueur globale à reprendre.
+    liaisons_uniques = saisies_comptees and not branches_ac and not micro_seul
+    if liaisons_uniques:
+        dc, manques_dc = longueur_ou_saisie(dc, manques_dc, entree, 'dc_m')
+    if branches_ac:
+        # Régime micro-onduleurs : il n'y a pas de liaison « onduleur → TGBT »
+        # à mesurer, donc rien à réclamer — chaque branche porte SA longueur,
+        # et c'est elle que ``dimensionner_branches_ac`` nomme quand elle
+        # manque (CALX210).
+        return dc, manques_dc, None, ()
+    ac, manques_ac = longueur_ac(cheminement, tracee=None if micro_seul else _ac_tracee(document, jour))
+    if liaisons_uniques:
+        ac, manques_ac = longueur_ou_saisie(ac, manques_ac, entree, 'ac_m')
+    return dc, manques_dc, ac, manques_ac
+
+
 def _cable_publie(cable, longueur):
     """Un câble du noyau, publié AVEC l'origine de sa longueur."""
     return {
@@ -513,7 +539,6 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
     from core.electrique.protections import concevoir_protections
 
     from .chaines import evaluer_onduleurs
-    from .equipements import longueurs_saisies_ouvertes
 
     omissions = []
     if norme is not None and not norme.get('applicable', False):
@@ -528,28 +553,10 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
                 'noyau': None}
 
     document = layout if layout is not None else _document(conception)
-    saisies_comptees = longueurs_saisies_ouvertes(jour)
-    dc_eteint_le_trace = (not saisies_comptees
-                          and (_nombre(getattr(conception.entree, 'dc_m', None)) or 0) > 0)
-    dc, manques_dc = longueur_dc(document, cheminement,
-                                 tracees=None if dc_eteint_le_trace else _tracees(document, jour))
-    # Micro-onduleurs : ni liaison DC ni liaison AC unique, donc aucune longueur globale à reprendre.
-    liaisons_uniques = (saisies_comptees and not branches_ac
-                        and not getattr(conception, 'micro_seul', False))
-    if liaisons_uniques:
-        dc, manques_dc = longueur_ou_saisie(dc, manques_dc, conception.entree, 'dc_m')
+    dc, manques_dc, ac, manques_ac = longueurs_des_liaisons(
+        document, cheminement, conception.entree, jour, branches_ac=branches_ac,
+        micro_seul=getattr(conception, 'micro_seul', False))
     omissions.extend(manques_dc)
-    if branches_ac:
-        # Régime micro-onduleurs : il n'y a pas de liaison « onduleur → TGBT »
-        # à mesurer, donc rien à réclamer — chaque branche porte SA longueur,
-        # et c'est elle que ``dimensionner_branches_ac`` nomme quand elle
-        # manque (CALX210).
-        ac, manques_ac = None, ()
-    else:
-        ac, manques_ac = longueur_ac(
-            cheminement, tracee=None if getattr(conception, 'micro_seul', False) else _ac_tracee(document, jour))
-        if liaisons_uniques:
-            ac, manques_ac = longueur_ou_saisie(ac, manques_ac, conception.entree, 'ac_m')
     omissions.extend(manques_ac)
 
     entree = dataclasses.replace(

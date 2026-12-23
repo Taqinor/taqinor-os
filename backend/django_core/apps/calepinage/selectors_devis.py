@@ -319,6 +319,29 @@ def phase_saisie_du_calepinage(calepinage):
     return {'1': 'monophase', '3': 'triphase'}.get(str(saisie).split('.')[0])
 
 
+def longueurs_de_cable_du_calepinage(calepinage, layout=None):
+    """Les longueurs de liaison RETENUES du dossier (aller simple, en mètres), pour le devis :
+    ``{'dc_m': float | None, 'ac_m': float | None}``, ou ``None`` quand il n'en porte aucune. La règle est
+    celle du calcul des câbles (``services.cables.longueurs_des_liaisons`` : tracé, cheminement, sinon
+    saisie). Une longueur nulle, négative, illisible ou au-delà de la borne de l'étape Électrique
+    (``LONGUEUR_LIAISON_MAX_M``) n'en est pas une. ``layout`` : le document chiffré. Lecture pure."""
+    from types import SimpleNamespace
+
+    from .champs_entree import LONGUEUR_LIAISON_MAX_M
+    from .services.cables import longueurs_des_liaisons
+    from .services.electrique import entree_stockee
+
+    entree = entree_stockee(calepinage)
+    document = layout if isinstance(layout, dict) else getattr(calepinage, 'roof_layout', None)
+    dc, _dc, ac, _ac = longueurs_des_liaisons(
+        document if isinstance(document, dict) else {}, entree.get('cheminement'),
+        SimpleNamespace(dc_m=entree.get('dc_m'), ac_m=entree.get('ac_m')))
+    dc_m, ac_m = (round(longueur.valeur_m, 2)
+                  if longueur is not None and 0 < longueur.valeur_m <= LONGUEUR_LIAISON_MAX_M else None
+                  for longueur in (dc, ac))
+    return None if dc_m is None and ac_m is None else {'dc_m': dc_m, 'ac_m': ac_m}
+
+
 def phase_saisie_du_lead(company, lead_id):
     """:func:`phase_saisie_du_calepinage` du calepinage OUVERT du lead (D-ACAL-12 : un seul, le plus
     récent sinon — le même que le moteur lit) ; ``None`` sans calepinage. Lue par la composition de

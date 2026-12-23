@@ -1067,3 +1067,67 @@ class VuesCalepinageOccupeTest(BaseApiCalepinage):
                 self.assertEqual(reponse.status_code, 500)
                 self.assertEqual(reponse.data['error']['code'], 'server_error')
                 self.assertNotEqual(reponse.data.get('code'), 'calepinage_occupe')
+
+
+class LongueurDeCableAuDevisTest(BaseApiCalepinage):
+    """Le câble solaire DC du devis suit la longueur de liaison du calepinage ; sans elle, la règle de
+    départ (30 m par sens et par entrée MPPT) reste, et elle est dite avec le champ à remplir."""
+
+    def setUp(self):
+        import datetime
+
+        from apps.stock.models import Produit
+        from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        from .test_acal_cible_lead import ranger_conception
+
+        super().setUp()
+        # Les longueurs saisies comptent à partir de leur coupure, au calepinage comme au devis.
+        jour = mock.patch('django.utils.timezone.localdate',
+                          return_value=datetime.date(*COUPURE_LONGUEURS_SAISIES))
+        jour.start()
+        self.addCleanup(jour.stop)
+        seed_catalogue(self.company)
+        Produit.objects.create(
+            company=self.company, nom='Câble solaire Nexans 6 mm² (au mètre)', sku='CAB-DC-M',
+            prix_vente=Decimal('14.40'), prix_achat=Decimal('1'), quantite_stock=1000)
+        self.lead.taille_souhaitee_kwc = Decimal('5')
+        self.lead.save(update_fields=['taille_souhaitee_kwc'])
+        ranger_conception(lead=self.lead, nb=9)
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Câble')
+        enregistrer_layout(self.calepinage, copy.deepcopy(TOIT), user=self.user)
+
+    def _saisir(self, **entree):
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={'entree_electrique': entree})
+
+    def _generer(self):
+        reponse = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.calepinage.refresh_from_db()
+        return reponse.data['avertissements']
+
+    def _metres(self):
+        return int(Devis.objects.get(pk=self.calepinage.devis_id).lignes.get(
+            designation__startswith='Câble solaire').quantite)
+
+    def test_generation_chiffre_la_longueur_saisie(self):
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_SUPPOSEE
+
+        self._saisir(dc_m=41.2)
+        avertissements = self._generer()
+        # 42 m (mètre supérieur) x 2 sens, par entrée MPPT ; la règle de départ compte 60 m par entrée.
+        self.assertEqual(self._metres() % 84, 0, self._metres())
+        self.assertNotIn(PHRASE_LONGUEUR_DC_SUPPOSEE, avertissements)
+
+    def test_sans_longueur_ou_longueur_absurde_la_regle_de_depart_reste_dite(self):
+        from apps.calepinage.selectors_devis import longueurs_de_cable_du_calepinage
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_SUPPOSEE
+
+        for absurde in (None, 0, -12, 1000.5, 'long', float('nan')):
+            with self.subTest(absurde=absurde):
+                self.calepinage.resultat = {'entree_electrique': {'dc_m': absurde, 'ac_m': absurde}}
+                self.assertIsNone(longueurs_de_cable_du_calepinage(self.calepinage))
+        self._saisir(dc_m=5000)
+        self.assertIn(PHRASE_LONGUEUR_DC_SUPPOSEE, self._generer())
+        self.assertEqual(self._metres() % 60, 0, self._metres())

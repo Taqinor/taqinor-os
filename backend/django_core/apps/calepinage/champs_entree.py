@@ -40,6 +40,10 @@ _VIDE_OBJET = {'type': 'object', 'maxProperties': 0}
 _VIDE_LISTE = {'type': 'array', 'maxItems': 0}
 
 
+#: Une liaison saisie (``dc_m`` / ``ac_m``) au-delà est refusée ; lue aussi par le devis.
+LONGUEUR_LIAISON_MAX_M = 1000
+
+
 def _positif(maximum, *, strict=False):
     regle = {'type': 'number', 'maximum': maximum}
     if strict:
@@ -168,8 +172,8 @@ def corps_entree_resserre():
         'optimiseur_produit': _ID_PRODUIT,
         'temperature_min_c': _TEMP_MIN,
         'temperature_max_c': _TEMP_MAX,
-        'dc_m': _positif(1000),
-        'ac_m': _positif(1000),
+        'dc_m': _positif(LONGUEUR_LIAISON_MAX_M),
+        'ac_m': _positif(LONGUEUR_LIAISON_MAX_M),
         # Le cheminement par pan se juge sur le document : le schéma n'annonce
         # que l'objet vide (aucun pan à vérifier).
         'cheminement': _VIDE_OBJET,

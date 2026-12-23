@@ -39,6 +39,7 @@ from apps.ventes.domain.catalogue import (
     _sans_accents,
     classer_produit,
     est_article_pompage,
+    PHRASE_LONGUEUR_DC_SUPPOSEE,
     metre_cable_dc_par_paires,
     metre_cable_terre,
     paires_mppt_du_champ,
@@ -1357,7 +1358,9 @@ def composition_residentielle(produits, *, kwc, panel_watt, nb_panneaux=0,
         [(o, quantite_onduleur(k)) for o, k in (
             ((onduleur_reseau, kw_reseau), (onduleur_hybride, kw_hybride))
             if deux_options else ((onduleur, kw_onduleur),))
-         if o is not None])))
+         if o is not None]), (pose_cablee or {}).get('longueur_dc_m')))
+    if cable_dc is not None and (pose_cablee or {}).get('longueur_dc_m', 0) is None:
+        _avertir(PHRASE_LONGUEUR_DC_SUPPOSEE)  # la pose est lue et ne porte aucune longueur : règle de départ, dite
     ajouter('cable_terre', cable_terre, metre_cable_terre(blocs))
     # L-FORFAIT — une SEULE ligne par forfait, quantité 1, dont le prix
     # unitaire EST le total du barème (désignations inchangées). Barème absent
