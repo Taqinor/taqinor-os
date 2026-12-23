@@ -38,6 +38,7 @@ import {
   aireRetireeM2,
   anneauObstacle,
   champsFormeObstacle,
+  poserDegagementsSociete,
   clearanceForType,
   degagementObstacle,
   lireGabaritsObstacle,
@@ -1055,8 +1056,8 @@ describe('OBS-DEGAGEMENT — champ « Dégagement (m) » et pointillé sur le pl
     expect(m.ecart()).toBeCloseTo(0.5, 3);
   });
   it('une valeur réglée par la société est dite comme telle', () => {
-    poserDegagementsSociete({ fenetre_toit: 0.8 });
     const m = monter();
+    poserDegagementsSociete({ fenetre_toit: 0.8 }); // après le montage, qui lit la section de la page
     m.ctx.obstacles[0].type = 'fenetre_toit';
     m.redire();
     expect(m.champ().value).toBe('0,8');
