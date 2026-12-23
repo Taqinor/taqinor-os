@@ -150,6 +150,28 @@ def _porter_les_onduleurs(copie, comptes, watt):
     return phrases
 
 
+def _porter_le_cable(copie, comptes, watt):
+    """Le câble DC suit l'onduleur finalement vendu (règle de la composition)."""
+    from .cable_dc import metres_dc_du_devis
+    from .catalogue import _arrondi_js, _est_au_metre, _is_cable_dc
+    from .lignes import (
+        VARIANTE_AVEC, VARIANTE_SANS, _classe_ligne, _lignes_produit,
+        porter_quantite)
+
+    sans, avec = comptes[VARIANTE_SANS], comptes[VARIANTE_AVEC]
+    kwc = sans * watt / 1000.0
+    cables = [li for li in _lignes_produit(copie) if li.produit is not None
+              and _classe_ligne(li, lambda n: _is_cable_dc(n) and _est_au_metre(n))]
+    for variante, metres in metres_dc_du_devis(
+            copie, kwc=kwc, paliers=max(1, _arrondi_js(kwc / 5)), nb=sans,
+            nb_avec=avec if avec != sans else None):
+        siens = [li for li in cables
+                 if variante is None or (li.variante or '') == variante]
+        if siens:
+            porter_quantite(max(siens, key=lambda li: li.quantite or 0),
+                            Decimal(metres))
+
+
 def _recomposer(copie, echelle, user):
     """Porte la copie au nouveau compte ; rend les phrases, ou ``None`` quand
     ce devis ne se compose pas (l'appelant ajuste alors ligne par ligne)."""
@@ -183,6 +205,7 @@ def _recomposer(copie, echelle, user):
                 if cible != grande:
                     _porter_l_option(copie, option, grande, cible)
             phrases = _porter_les_onduleurs(copie, cibles, watt)
+            _porter_le_cable(copie, cibles, watt)
             retarifer_forfaits_par_panneau(copie, avertissements=phrases)
     except TailleRefusee:
         return None

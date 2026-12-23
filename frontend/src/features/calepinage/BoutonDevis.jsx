@@ -1046,6 +1046,9 @@ function BoutonDevisCalepinageRendu({
       setRetour({ messages: [...phraseVersion, ...messages], manquantes, etatTitre, lignes, inchange: false,
         devisId: null, suite: 'recharger', version })
       toastSuccess(phraseSucces) // la page reste jusqu'à « J'ai lu »
+      // Les points à lire restent ; le devis et l'atelier sont relus tout de suite (sans recharger la page).
+      onRelire?.()
+      annoncerDevisGenere(calepinageId)
       return
     }
     annoncerSuccesDevis(calepinageId, phraseSucces)

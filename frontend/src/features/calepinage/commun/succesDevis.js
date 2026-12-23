@@ -5,6 +5,8 @@ import { formatMAD, formatNumber } from '../../../lib/format'
 
 const cle = (calepinageId) => `taqinor.calepinage.succes-devis.${calepinageId}`
 const DUREE_MS = 60000
+// Stockage refusé par le navigateur (navigation privée) : la phrase n'est alors dite qu'une fois.
+const sansStockage = (erreur) => console.debug('Succès du devis non gardé', erreur)
 
 /** La phrase, faite des seules valeurs SERVIES (aperçu confirmé, version créée) : une valeur absente est omise. */
 export function phraseSuccesDevis(apercu, version) {
@@ -18,23 +20,19 @@ export function phraseSuccesDevis(apercu, version) {
   return `Devis ${reference ? `${reference} ` : ''}mis à jour${detail.length ? ` : ${detail.join(', ')}` : ''}.`
 }
 
-/** Le stockage d'onglet, s'il répond : indisponible ou illisible rend `null` (le message a déjà été montré). */
-function surSession(action) {
-  try { return action(window.sessionStorage) } catch { return null }
-}
-
 export function annoncerSuccesDevis(calepinageId, phrase) {
   toastSuccess(phrase)
-  surSession((s) => s.setItem(cle(calepinageId), JSON.stringify({ phrase, a: Date.now() })))
+  try { sessionStorage.setItem(cle(calepinageId), JSON.stringify({ phrase, a: Date.now() })) } catch (erreur) { sansStockage(erreur) }
 }
 
 /** Oublie la phrase gardée : la page ne s'est pas rechargée, elle a déjà été lue. */
 export function oublierSuccesDevis(calepinageId) {
-  surSession((s) => s.removeItem(cle(calepinageId)))
+  try { sessionStorage.removeItem(cle(calepinageId)) } catch (erreur) { sansStockage(erreur) }
 }
 
 export function redireSuccesDevis(calepinageId) {
-  const garde = surSession((s) => JSON.parse(s.getItem(cle(calepinageId))))
+  let garde = null
+  try { garde = JSON.parse(sessionStorage.getItem(cle(calepinageId))) } catch (erreur) { sansStockage(erreur) }
   oublierSuccesDevis(calepinageId)
   if (garde?.phrase && Date.now() - garde.a < DUREE_MS) toastSuccess(garde.phrase)
 }

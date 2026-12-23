@@ -106,6 +106,21 @@ def _url(modele, pk):
 CAS_FILE_SIMULEE = ('frais', 'perime', 'jamais', 'grand', 'frais', 'sans_resultat', 'perime', 'frais')
 
 
+def ranger_la_simulation_du_jour(pk):
+    """L'en-tête que la simulation rangerait AUJOURD'HUI sur la ligne ``pk`` (empreinte ET parties, par la
+    fonction de la simulation), sans la rejouer."""
+    from apps.calepinage.services.electrique import CLE_SIMULATION, _entrees_de_simulation, parametres_societe
+    from apps.calepinage.services.simulation import empreinte_et_parties
+
+    ligne = Calepinage.objects.get(pk=pk)
+    donnees, document, materiel, _ = _entrees_de_simulation(ligne)
+    empreinte, parties = empreinte_et_parties(ligne, document=document, donnees=donnees, materiel=materiel,
+                                              reglages=parametres_societe(ligne))
+    ligne.resultat[CLE_SIMULATION].update(hash_entree=empreinte, parties=parties)
+    Calepinage.objects.filter(pk=pk).update(resultat=ligne.resultat)
+    return ligne
+
+
 def semer_file_simulee(test, devis):
     """Lane I4 — huit calepinages de huit leads, chacun avec un document posé, une entrée
     électrique et (sauf « jamais » / « sans_resultat ») la simulation déposée par les VRAIS
@@ -113,7 +128,6 @@ def semer_file_simulee(test, devis):
     posés pour toute la durée de l'essai ; températures : le TMY rejoué (aucun appel PVGIS)."""
     import copy
 
-    from apps.calepinage.selectors import resultat_servi
     from apps.calepinage.services.electrique import CLE_SIMULATION, enregistrer_fournisseur_temperatures
     from apps.crm.models import Lead
 
@@ -132,14 +146,13 @@ def semer_file_simulee(test, devis):
         resultat = {'sans_resultat': {}, 'jamais': {'entree_electrique': simule.resultat['entree_electrique']}}.get(
             cas, copy.deepcopy(simule.resultat))
         if cas == 'perime':
-            resultat[CLE_SIMULATION]['hash_entree'] = 'e' * 64
+            resultat[CLE_SIMULATION].update(hash_entree='e' * 64, parties={'pertes': 'e' * 64})
         lead = Lead.objects.create(company=test.company, nom='Simulée %d' % rang)
         calepinage = Calepinage.objects.create(
             company=test.company, lead_id=lead.pk, devis=devis(), titre='Simulée %d' % rang,
             roof_layout=copy.deepcopy(grand if cas == 'grand' else LAYOUT_SIMULABLE), resultat=resultat)
         if cas in ('frais', 'grand'):  # la simulation décrit ENCORE ce document
-            resultat[CLE_SIMULATION]['hash_entree'] = resultat_servi(calepinage)['hash_entree']
-            Calepinage.objects.filter(pk=calepinage.pk).update(resultat=resultat)
+            calepinage.resultat = ranger_la_simulation_du_jour(calepinage.pk).resultat
         calepinages.append(calepinage)
     return calepinages
 
@@ -534,8 +547,9 @@ def _lignes_chargees(capture):
 
 
 #: Lot 73 (E2) — la colonne ``resultat`` ENTIÈRE dans le SELECT (pas une clé extraite par
-#: ``->`` / ``->>`` / ``#>`` : celles-là ne transfèrent que la clé).
-_RESULTAT_ENTIER = re.compile(r'"calepinage_calepinage"\."resultat"(?!\s*(?:->|#>))')
+#: ``->`` / ``->>`` / ``#>``, ou par ``JSON_EXTRACT`` / ``JSON_TYPE`` sous SQLite : celles-là ne
+#: transfèrent que la clé).
+_RESULTAT_ENTIER = re.compile(r'(?<!JSON_EXTRACT\()(?<!JSON_TYPE\()"calepinage_calepinage"\."resultat"(?!\s*(?:->|#>))')
 
 
 def _resultat_entier_charge(capture):
@@ -646,56 +660,59 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         with _sans_memoire():  # mutant : la ligne relue à CHAQUE lecture
             self.assertGreaterEqual(self._lectures(pivot.devis_id, 3)[0], 3 * une)
 
+    def _lire_a_froid(self):
+        """Le PREMIER affichage de la liste : aucun résumé de ligne en cache."""
+        from django.core.cache import cache
+
+        cache.clear()
+        return _lire_liste(self)
+
     def test_a2_la_liste_simulee_ne_grandit_pas_avec_les_lignes(self):
-        """Lot 73 (E1) — la LISTE des calepinages dont la simulation est rangée (le jugement
-        « à jour » du lot 69 par ligne) : même nombre de requêtes à 8 et à 16 lignes, le
-        ``resultat`` jamais rechargé ligne par ligne, aucun champ lourd servi, et les valeurs
-        de la carte identiques sans le préchargement (témoin : sans lui, le compte grandit)."""
+        """Lot 73 (E1) — la LISTE des calepinages dont la simulation est rangée : même nombre de requêtes à 8 et
+        à 16 lignes au premier affichage, une de moins au suivant (les documents ne sont plus lus), aucun champ
+        lourd servi, les mêmes lignes à froid et à chaud (témoin : sans préchargement, le compte grandit)."""
         from apps.calepinage.services import lecture_liste
 
-        def lire():
-            with CaptureQueriesContext(connection) as capture:
-                reponse = self.api.get(LISTE)
-            self.assertEqual(reponse.status_code, 200, getattr(reponse, 'data', None))
-            donnees = reponse.data
-            lignes = donnees['results'] if isinstance(donnees, dict) and 'results' in donnees else donnees
-            return [dict(ligne) for ligne in lignes], capture
-
         semer_file_simulee(self, self._devis)
-        lire()  # à blanc : caches de processus
-        lignes_8, capture_8 = lire()
+        _lire_liste(self)  # à blanc : caches de processus
+        lignes_8, capture_8 = self._lire_a_froid()
         semer_file_simulee(self, self._devis)
-        lignes_16, capture_16 = lire()
+        lignes_16, capture_16 = self._lire_a_froid()
+        chaudes, capture_chaude = _lire_liste(self)
+        # Premier affichage d'une page SIMULÉE : le plafond, plus les réglages et le tarif lus une fois par page.
+        self.assertLessEqual(len(capture_16.captured_queries), budget_du_manifeste(LISTE)[0] + 2)
         self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
         natures = {ligne['production_nature'] for ligne in lignes_16}
         self.assertTrue({'simulation', 'simulation_perimee'} <= natures, natures)
         for ligne in lignes_16:
             self.assertFalse({'resultat', 'roof_layout', 'custom_data'} & set(ligne), sorted(ligne))
-        self.assertEqual(_lignes_chargees(capture_16), _lignes_chargees(capture_8))
         self.assertEqual(len(capture_16.captured_queries), len(capture_8.captured_queries))
+        self.assertEqual(len(capture_chaude.captured_queries), len(capture_16.captured_queries) - 1)
+        self.assertEqual(chaudes, lignes_16)
+        self.assertEqual(_resultat_entier_charge(capture_16), 0)
         with mock.patch.object(lecture_liste, 'precharger_la_page'):  # mutant : rien de préchargé
-            sans, capture_sans = lire()
-        self.assertEqual(sorted(sans, key=lambda x: x['id']), sorted(lignes_16, key=lambda x: x['id']))
-        self.assertGreater(len(capture_sans.captured_queries), len(capture_16.captured_queries))
+            _sans, capture_sans = self._lire_a_froid()
+        self.assertGreater(len(capture_sans.captured_queries), len(capture_16.captured_queries) + 8)
 
-    def test_a3_le_jugement_ne_lit_que_les_cles_du_resultat_qu_il_juge(self):
-        """Lot 73 (E2) — le jugement « simulation à jour » de la liste ne transfère plus le
-        ``resultat`` ENTIER (série horaire) des lignes jugées : seules les clés qu'il lit
-        (``lecture_liste._cles_lues_par_le_jugement``) sont extraites en SQL. Le verdict de chaque
-        ligne est STRICTEMENT celui de la lecture d'avant (``resultat`` entier, sans préchargement)
-        sur une ligne à jour, puis périmée par le matériel, puis par les réglages."""
-        import contextlib
-        import copy
-
+    def test_a3_une_saisie_ou_un_reglage_change_perime_la_ligne_a_la_lecture_suivante(self):
+        """La liste compare les empreintes par partie rangées par la simulation à celles des saisies du jour : une
+        perte, une entrée électrique, un onduleur désigné, un raccordement ou un réglage de la société changés se
+        voient à la lecture SUIVANTE, sans attendre un cache, et la ligne redevient à jour quand la saisie revient."""
         from apps.calepinage.services import lecture_liste
+        from apps.calepinage.services.electrique import CLE_ENTREE
+        from apps.calepinage.services.raccordement import CLE_SAISIE
 
-        from .acal_livrables_helpers import MATERIEL, _reglages_du_cas
+        from .acal_livrables_helpers import _reglages_du_cas
 
         calepinages = semer_file_simulee(self, self._devis)
-        frais = sorted(c.pk for c, cas in zip(calepinages, CAS_FILE_SIMULEE) if cas == 'frais')
-        _lire_liste(self)  # à blanc : caches de processus
-        materiel = copy.deepcopy(MATERIEL)
-        materiel['designations'] = {**materiel['designations'], 'module': 'Module changé (témoin lot 73)'}
+        pk = calepinages[0].pk
+        origine = Calepinage.objects.get(pk=pk)
+        entree = origine.resultat[CLE_ENTREE]
+
+        def nature():
+            lignes, capture = _lire_liste(self)
+            self.assertEqual(_resultat_entier_charge(capture), 0)
+            return next(ligne['production_nature'] for ligne in lignes if ligne['id'] == pk)
 
         def reglages_changes(calepinage):
             reglages = _reglages_du_cas(calepinage)
@@ -703,72 +720,42 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                                       'temoin_lot73': {'valeur': 1, 'source': 'essai', 'reference': ''}}
             return reglages
 
-        cas = {
-            'a_jour': ((), lecture_liste.NATURE_SIMULATION),
-            'materiel': ((mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
-                                     return_value=materiel),), lecture_liste.NATURE_SIMULATION_PERIMEE),
-            'reglages': ((mock.patch('apps.calepinage.services.electrique.parametres_societe',
-                                     side_effect=reglages_changes),), lecture_liste.NATURE_SIMULATION_PERIMEE),
-        }
-        for nom, (seams, nature) in cas.items():
-            with contextlib.ExitStack() as pile:
-                for seam in seams:
-                    pile.enter_context(seam)
-                nouvelles, capture = _lire_liste(self)
-                with mock.patch.object(lecture_liste, 'precharger_la_page'):  # la lecture d'avant
-                    anciennes, capture_ancienne = _lire_liste(self)
-            self.assertEqual(nouvelles, anciennes, nom)
-            servies = {ligne['id']: ligne for ligne in nouvelles}
-            self.assertEqual({servies[pk]['production_nature'] for pk in frais}, {nature}, nom)
-            self.assertEqual(_resultat_entier_charge(capture), 0, nom)
-            self.assertGreater(_resultat_entier_charge(capture_ancienne), 0, nom)  # témoin : l'entier, à la ligne
+        self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION)
+        for nom, change in {
+                'pertes': {'pertes': [{'poste': 'salissure', 'valeur': 4.0}]},
+                'electrique': {'resultat': {**origine.resultat, CLE_ENTREE: {**entree, 'temperature_min_c': -7.0}}},
+                'onduleur': {'resultat': {**origine.resultat, CLE_ENTREE: {**entree, 'onduleur_produit': 987654}}},
+                'raccordement': {'resultat': {**origine.resultat, CLE_SAISIE: {'cos_phi': 0.95}}}}.items():
+            with self.subTest(nom):
+                Calepinage.objects.filter(pk=pk).update(**change)
+                self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION_PERIMEE)
+                Calepinage.objects.filter(pk=pk).update(resultat=origine.resultat, pertes=origine.pertes)
+                self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION)
+        with mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=reglages_changes):
+            self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION_PERIMEE)
 
-    def test_a4_la_ligne_perimee_par_la_pose_n_est_pas_prechargee(self):
-        """Lot 73 (E2) — une ligne déjà périmée par sa POSE (empreinte de pose rangée qui n'est plus
-        celle du document) n'est jamais jugée : le préchargement ne lit pas son ``resultat``, et
-        sa carte reste « simulation périmée ». Les autres lignes fraîches restent préchargées."""
-        from apps.calepinage.selectors import page_de_liste
+    def test_a4_la_ligne_perimee_par_la_pose_n_est_pas_jugee(self):
+        """Lot 73 (E2) — une ligne déjà périmée par sa POSE (empreinte de pose rangée qui n'est plus celle du
+        document) reste « simulation périmée » sans que ses parties soient comparées ; les autres le sont."""
         from apps.calepinage.services import lecture_liste
         from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
 
         calepinages = semer_file_simulee(self, self._devis)
-        frais = sorted(c.pk for c, cas in zip(calepinages, CAS_FILE_SIMULEE) if cas == 'frais')
+        frais = [c.pk for c, cas in zip(calepinages, CAS_FILE_SIMULEE) if cas == 'frais']
         posee_ailleurs = frais[-1]
-        ligne = Calepinage.objects.get(pk=posee_ailleurs)
-        resultat = dict(ligne.resultat, **{CLE_EMPREINTE_POSE: 'f' * 64})
-        Calepinage.objects.filter(pk=posee_ailleurs).update(resultat=resultat)
-        with page_de_liste():
-            lignes = {ligne.pk: ligne for ligne in lecture_liste.annoter(
-                Calepinage.objects.filter(company=self.company, pk__in=frais)).defer('resultat')}
-            lecture_liste.precharger_la_page(list(lignes.values()), self.company)
-            prechargees = {pk for pk, ligne in lignes.items()
-                           if hasattr(ligne, lecture_liste._ATTR_RESULTAT_JUGE)}
-            self.assertEqual(prechargees, set(frais) - {posee_ailleurs})
-            self.assertEqual(lecture_liste.production_servie(lignes[posee_ailleurs]),
-                             (None, lecture_liste.NATURE_SIMULATION_PERIMEE))
-            self.assertIn('resultat', lignes[posee_ailleurs].get_deferred_fields())  # jamais chargé
-            for pk in prechargees:
-                self.assertEqual(lecture_liste.production_servie(lignes[pk])[1], lecture_liste.NATURE_SIMULATION)
+        resultat = dict(Calepinage.objects.get(pk=posee_ailleurs).resultat, **{CLE_EMPREINTE_POSE: 'f' * 64})
+        Calepinage.objects.filter(pk=posee_ailleurs).update(resultat=resultat, layout_hash='a' * 64)
+        with mock.patch.object(lecture_liste, '_parties_du_jour', wraps=lecture_liste._parties_du_jour) as juge:
+            lignes, _capture = _lire_liste(self)
+        jugees = {appel.args[0].pk for appel in juge.call_args_list}
+        self.assertEqual(jugees & set(frais), set(frais[:-1]))
+        natures = {ligne['id']: ligne['production_nature'] for ligne in lignes}
+        self.assertEqual([natures[pk] for pk in frais],
+                         [lecture_liste.NATURE_SIMULATION] * (len(frais) - 1)
+                         + [lecture_liste.NATURE_SIMULATION_PERIMEE])
 
-    #: Lot 69 (liste des calepinages) — requêtes AJOUTÉES par ligne jugée quand le matériel est RÉEL.
-    #: Compte par lecture du chemin ``_simulation_a_jour`` -> ``electrique._entrees_de_simulation`` ->
-    #: ``resoudre_materiel`` pour une ligne dont l'entrée DÉSIGNE module et onduleur (``_semer_reelles``) ;
-    #: ``ROLES_MATERIEL`` compte aussi l'OPTIMISEUR, que la fixture ne désigne pas : une fois par ligne,
-    #: ``materiel_retenu`` -> ``materiel_de_la_conception`` -> ``devis_retenu._lire_conception`` ->
-    #: ``conception_ou_calcul(company, lead_id)`` : hors mémo de page (un lead par ligne), 1 requête sur
-    #: ``ventes_conceptionlead`` (``conception_courante``, ``.first()``) ; sans version rangée la conception
-    #: est ``None`` : ni ``option_que_le_devis_porte`` ni ``_produit_actif`` ne sont atteints, et
-    #: ``onduleur_du_devis`` rend ``None`` sans requête (onduleur désigné). Le reste ne coûte rien par ligne :
-    #: ``get_produit_scoped`` et ``specs_for_produit`` passent par ``produits_de_page`` (mémo de page), les
-    #: autres lectures portent sur le document ou un produit déjà lu. Soit 1 requête par ligne ajoutée
-    #: (``ventes_conceptionlead``, jamais ``stock_*``), + 1 de marge (un compte exact casserait au moindre
-    #: ajout légitime) : le RESTE DE LENTEUR est cette lecture du lead par ligne (voir le rapport du lot).
-    #: Le mutant « sans mémo » ajoute 4 requêtes ``stock_*`` par ligne : ``test_a9`` le prouve.
-    _REQUETES_PAR_LIGNE_MATERIEL_REEL = 2
-
-    def _produits_reels(self, company, etiquette, nom_onduleur='onduleur'):
-        """Un module et un onduleur RÉELS (produit + fiche technique) de ``company`` : ``{rôle: pk}``.
-        ``nom_onduleur`` : « onduleur réseau » le fait entrer au vivier de la composition (``classer_produit``)."""
+    def _produits_reels(self, company, etiquette):
+        """Un module et un onduleur RÉELS (produit + fiche technique) de ``company`` : ``{rôle: pk}``."""
         from apps.stock.models import FicheTechnique, Produit
 
         produits = {}
@@ -779,7 +766,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                                            'ond_ac_kw': 10.0, 'ond_phases': 3})):
             produit = Produit.objects.create(
                 company=company, sku='LOT69-%s-%s' % (role, etiquette),
-                nom='Témoin lot 69 %s %s' % (nom_onduleur if role == 'onduleur' else role, etiquette),
+                nom='Témoin lot 69 %s %s' % (role, etiquette),
                 prix_achat=Decimal('999'), prix_vente=Decimal('1500'), quantite_stock=1)
             FicheTechnique.objects.create(company=company, produit=produit, type_fiche=role, **champs)
             produits[role] = produit.pk
@@ -810,54 +797,77 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         return sum(1 for requete in capture.captured_queries
                    if '"stock_produit"' in requete['sql'] or '"stock_fichetechnique"' in requete['sql'])
 
-    def test_a5_liste_jugee_sur_materiel_reel_croissance_bornee(self):
-        """Lot 73 (E2) — témoin SANS ``patch_materiel`` : le jugement « à jour » lit le VRAI
-        matériel du catalogue (produits et fiches en base). À 8 puis 16 lignes jugées, le
-        ``resultat`` entier n'est jamais transféré et la croissance du nombre de requêtes reste
-        bornée par ``_REQUETES_PAR_LIGNE_MATERIEL_REEL`` par ligne ajoutée (voir sa note)."""
-        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+    def test_a5_le_premier_affichage_ne_compose_rien(self):
+        """Au PREMIER affichage (cache vide), 8 puis 16 lignes SANS devis ni onduleur désigné, dont des leads à la
+        conception rangée périmée : aucune composition, aucune empreinte de simulation du jour, aucun calcul mis en
+        file, ni catalogue ni conception lus, et le même nombre de requêtes."""
+        from apps.calepinage.services import devis_apercu, electrique
+        from apps.crm.models import Lead
 
+        from .test_acal_cible_lead import ranger_conception
         from .test_acal_empreinte_simulation import _tmy_rejoue
 
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        self.addCleanup(electrique.enregistrer_fournisseur_temperatures,
+                        electrique.enregistrer_fournisseur_temperatures(_tmy_rejoue))
         produits = self._produits_reels(self.company, 'a5')
-        self._semer_reelles(produits, 8, 'a5-8')
+
+        def semer(etiquette):
+            self._semer_libres(produits, 8, etiquette)
+            for lead in Lead.objects.filter(company=self.company, nom__startswith='Réelle %s-' % etiquette)[:3]:
+                ranger_conception(lead=lead, nb=19, watt=710)  # empreinte 'c' * 64 : périmée au jour
+
+        def lire():
+            with mock.patch.object(devis_apercu, '_apercu_complet') as compose, \
+                    mock.patch.object(electrique, '_entrees_de_simulation') as empreinte, \
+                    mock.patch('apps.ventes.conception.receivers.mettre_en_file') as file:
+                lignes, capture = self._lire_a_froid()
+            self.assertEqual((compose.call_count, empreinte.call_count, file.call_count), (0, 0, 0))
+            return lignes, capture
+
+        semer('a5-8')
         _lire_liste(self)  # à blanc : caches de processus
-        lignes_8, capture_8 = _lire_liste(self)
-        self._semer_reelles(produits, 8, 'a5-16')
-        lignes_16, capture_16 = _lire_liste(self)
+        lignes_8, capture_8 = lire()
+        semer('a5-16')
+        lignes_16, capture_16 = lire()
+        self.assertLessEqual(len(capture_16.captured_queries), budget_du_manifeste(LISTE)[0] + 1)
         self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
-        self.assertTrue(self._requetes_du_catalogue(capture_16),
-                        'le jugement doit lire le catalogue réel (sinon le témoin ne mesure rien)')
-        self.assertEqual((_resultat_entier_charge(capture_8), _resultat_entier_charge(capture_16)), (0, 0))
-        croissance = len(capture_16.captured_queries) - len(capture_8.captured_queries)
-        self.assertLessEqual(croissance, 8 * self._REQUETES_PAR_LIGNE_MATERIEL_REEL,
-                             '%d requêtes de plus pour 8 lignes' % croissance)
+        self.assertEqual(len(capture_16.captured_queries), len(capture_8.captured_queries))
+        for table in ('"stock_produit"', '"stock_fichetechnique"', '"ventes_conceptionlead"'):
+            self.assertFalse([requete for requete in capture_16.captured_queries if table in requete['sql']], table)
 
-    def test_a9_le_catalogue_est_lu_une_fois_par_page_pas_une_fois_par_ligne(self):
-        """Lot 69 — 8 puis 16 lignes qui partagent le MÊME module et le MÊME onduleur : le nombre de
-        requêtes sur le catalogue (tables ``stock_produit`` et ``stock_fichetechnique`` seules : la lecture
-        de la conception du lead par ligne, sur ``ventes_conceptionlead``, ne compte pas ici) est ÉGAL
-        (celui de la page, pas des lignes) ; mutant « sans mémo de page » : il grandit avec les lignes."""
-        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+    def test_a9_une_ecriture_se_voit_a_la_lecture_suivante(self):
+        """R3 — le résumé rangé d'une ligne est tenu par l'empreinte de ce qu'il résume : une écriture du document,
+        d'une ligne du devis lié ou de la pose simulée, même par ``update()`` (ni signal ni ``updated_at``), se voit
+        à la lecture SUIVANTE ; sans écriture, le document n'est pas relu."""
+        import copy
 
-        from .test_acal_empreinte_simulation import _tmy_rejoue
+        from apps.calepinage.services import mesures
 
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
-        produits = self._produits_reels(self.company, 'a9')
-        self._semer_reelles(produits, 8, 'a9-8')
-        _lire_liste(self)  # à blanc : caches de processus
-        lignes_8, capture_8 = _lire_liste(self)
-        self._semer_reelles(produits, 8, 'a9-16')
-        lignes_16, capture_16 = _lire_liste(self)
-        self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
-        catalogue_8, catalogue_16 = self._requetes_du_catalogue(capture_8), self._requetes_du_catalogue(capture_16)
-        self.assertGreater(catalogue_8, 0, 'le jugement doit lire le catalogue réel')
-        self.assertEqual(catalogue_16, catalogue_8)
-        self.assertLessEqual(catalogue_16, 8)  # module + onduleur : produit et fiche (2 requêtes chacun au plus)
-        with mock.patch('apps.calepinage.selectors.lu_pour_la_page', side_effect=lambda cle, lire: lire()):
-            _lignes, capture_sans = _lire_liste(self)  # mutant : lu à chaque ligne
-        self.assertGreater(self._requetes_du_catalogue(capture_sans), catalogue_16)
+        self._semer_reelles(self._produits_reels(self.company, 'a9'), 2, 'a9')
+        ligne, voisine = Calepinage.objects.filter(company=self.company).order_by('pk')
+
+        def servie():
+            with mock.patch.object(mesures, 'mesures_du_document', wraps=mesures.mesures_du_document) as lit:
+                lignes, _capture = _lire_liste(self)
+            return {servie['id']: servie for servie in lignes}, lit.call_count
+
+        servie()
+        avant, documents_lus = servie()
+        self.assertEqual(documents_lus, 0)
+        pose = copy.deepcopy(ligne.roof_layout)
+        pose['zones'][0]['geometry']['count'] += 5
+        Calepinage.objects.filter(pk=ligne.pk).update(roof_layout=pose)
+        apres, _lus = servie()
+        self.assertEqual(apres[ligne.pk]['layout_nb_panneaux'], avant[ligne.pk]['layout_nb_panneaux'] + 5)
+        self.assertEqual(apres[voisine.pk], avant[voisine.pk])
+        Devis.objects.filter(pk=voisine.devis_id).update(roof_layout=copy.deepcopy(voisine.roof_layout))
+        poses = avant[voisine.pk]['layout_nb_panneaux']
+        LigneDevis.objects.filter(devis_id=voisine.devis_id).update(quantite=Decimal(poses))
+        accordee, _lus = servie()
+        self.assertIs(accordee[voisine.pk]['layout_stale'], False)
+        LigneDevis.objects.filter(devis_id=voisine.devis_id).update(quantite=Decimal(poses + 2))
+        changee, _lus = servie()
+        self.assertIs(changee[voisine.pk]['layout_stale'], True)
 
     def test_a10_le_memo_de_page_ne_traverse_pas_deux_societes(self):
         """Lot 69 — la société est dans chaque clé : le produit et la fiche lus pour une société ne
@@ -905,111 +915,6 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertGreater(self._requetes_du_catalogue(premiere), 0)
         self.assertEqual(self._requetes_du_catalogue(seconde), self._requetes_du_catalogue(premiere))
 
-    @staticmethod
-    def _lectures_de_conception(capture):
-        """Les lectures de la version COURANTE à la forme du contrat : ``conception_courante`` (une par lead)
-        ou ``versions_courantes_des_leads`` (une par page), les seules qui joignent la société
-        (``select_related('company')``). La relance du filet (``receivers.mettre_en_file``) relit la version
-        sans jointure : elle ne compte pas ici."""
-        return sum(1 for requete in capture.captured_queries
-                   if 'FROM "ventes_conceptionlead" INNER JOIN' in requete['sql'])
-
-    def test_a12_la_conception_des_leads_est_lue_une_fois_par_page(self):
-        """Lot 69 — 8 puis 16 lignes jugées, chacune avec son lead et la conception COURANTE de ce lead, lue
-        pour le rôle optimiseur que l'entrée ne désigne pas (note de ``_REQUETES_PAR_LIGNE_MATERIEL_REEL``).
-        Bornes par lecture : ``produits_de_page.conception_de_la_page`` lit les versions de tous les leads de la
-        page en UNE requête jointe, donc le même nombre à 8 et à 16 lignes ; le mutant « la page ne sert rien »
-        relit par ``conception_courante`` une version par lead, soit 16 au lieu d'une (au moins 15 de plus).
-        Les lignes servies sont identiques à l'octet."""
-        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
-        from apps.crm.models import Lead
-
-        from .test_acal_cible_lead import ranger_conception
-        from .test_acal_empreinte_simulation import _tmy_rejoue
-
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
-        produits = self._produits_reels(self.company, 'a12')
-
-        def semer(etiquette):
-            self._semer_reelles(produits, 8, etiquette)
-            for lead in Lead.objects.filter(company=self.company, nom__startswith='Réelle %s-' % etiquette):
-                ranger_conception(lead=lead, nb=19, watt=710)
-
-        semer('a12-8')
-        _lire_liste(self)  # à blanc : caches de processus
-        lignes_8, capture_8 = _lire_liste(self)
-        semer('a12-16')
-        lignes_16, capture_16 = _lire_liste(self)
-        self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
-        avec = self._lectures_de_conception(capture_16)
-        self.assertGreaterEqual(avec, 1, 'la conception doit être lue (sinon le témoin ne mesure rien)')
-        self.assertEqual(self._lectures_de_conception(capture_8), avec)
-        with mock.patch('apps.calepinage.services.produits_de_page.conception_de_la_page', return_value=None):
-            lignes_sans, capture_sans = _lire_liste(self)  # mutant : une lecture par lead
-        self.assertGreaterEqual(self._lectures_de_conception(capture_sans), avec + 15)
-        self.assertEqual(lignes_sans, lignes_16)
-
-    def test_a13_la_liste_ne_met_jamais_un_calcul_en_file(self):
-        """Lot 69 (liste sans aperçu) — un ``GET`` de liste reste une lecture : sur une page dont les conceptions
-        rangées sont PÉRIMÉES (empreinte d'entrées ``c…c`` ≠ celle du jour : le filet ADEV140 relancerait) et dont
-        des leads n'ont AUCUNE version (le premier calcul partirait en file), ``receivers.mettre_en_file`` n'est
-        jamais appelé. Mutant « jugement sans son bloc » (``jugement_de_liste`` neutre) : la relance part ; les
-        lignes servies sont identiques à l'octet dans les deux cas (rien du moteur n'entre dans le verdict)."""
-        import contextlib
-
-        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
-        from apps.crm.models import Lead
-
-        from .test_acal_cible_lead import ranger_conception
-        from .test_acal_empreinte_simulation import _tmy_rejoue
-
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
-        self._semer_reelles(self._produits_reels(self.company, 'a13'), 6, 'a13')
-        for lead in Lead.objects.filter(company=self.company, nom__startswith='Réelle a13-')[:3]:
-            ranger_conception(lead=lead, nb=19, watt=710)  # empreinte 'c' * 64 : périmée au jour
-        file = mock.patch('apps.ventes.conception.receivers.mettre_en_file', return_value='lancee')
-        with file as relance:
-            lignes, _capture = _lire_liste(self)
-        self.assertEqual(len(lignes), 6)
-        self.assertEqual(relance.call_count, 0, relance.call_args_list)
-        with file as relance, mock.patch('apps.calepinage.services.devis_retenu.jugement_de_liste',
-                                         contextlib.nullcontext):
-            lignes_mutant, _capture = _lire_liste(self)
-        self.assertGreater(relance.call_count, 0, 'le mutant doit relancer (sinon le témoin ne mesure rien)')
-        self.assertEqual(lignes_mutant, lignes)
-
-    def test_a14_la_composition_a_blanc_ne_sert_que_les_lignes_qui_en_dependent(self):
-        """Lot 69 (liste sans aperçu) — CONSTAT, verdict inchangé. L'onduleur que « Générer le devis » prendrait
-        (``devis_apercu.onduleur_du_devis`` → ``_apercu_complet``) entre dans la part ``materiel`` de l'empreinte
-        de simulation ; un résultat d'avant ``devis_apercu.CLE_ONDULEUR_RETENU`` (celui-ci) ne le range pas : le
-        jugement exact d'une ligne SANS devis lié et SANS onduleur désigné à la main exige donc sa composition. Bornes :
-        devis lié ou onduleur désigné ⇒ 0 composition ; sans l'un ni l'autre ⇒ au plus UNE par ligne (mémo
-        ``_onduleur_du_devis`` partagé par ``materiel_retenu`` et ``designation_retenue``), jamais deux."""
-        import copy
-
-        from apps.calepinage.services import devis_apercu
-        from apps.calepinage.services.electrique import CLE_ENTREE, enregistrer_fournisseur_temperatures
-
-        from .test_acal_empreinte_simulation import _tmy_rejoue
-
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
-        produits = self._produits_reels(self.company, 'a14')
-        self._semer_reelles(produits, 3, 'a14-lie')  # devis lié, onduleur désigné
-        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
-        with espion as compose:
-            lignes, _capture = _lire_liste(self)
-        self.assertEqual((len(lignes), compose.call_count), (3, 0))
-        libres = Calepinage.objects.filter(company=self.company, titre__startswith='Réelle')[:2]
-        for ligne in libres:  # sans devis lié, l'onduleur de l'entrée retiré : la composition le décide
-            resultat = copy.deepcopy(ligne.resultat)
-            resultat[CLE_ENTREE] = {k: v for k, v in resultat[CLE_ENTREE].items() if k != 'onduleur_produit'}
-            Calepinage.objects.filter(pk=ligne.pk).update(devis=None, resultat=resultat)
-        with espion as compose:
-            lignes, _capture = _lire_liste(self)
-        self.assertEqual(len(lignes), 3)
-        self.assertTrue(0 < compose.call_count <= 2, compose.call_count)  # le constat : une par ligne libre
-        self.assertEqual(len({appel.args[0].pk for appel in compose.call_args_list}), compose.call_count)
-
     def test_a20_les_lignes_d_une_ancienne_version_ne_se_recomposent_pas(self):
         """P93-02 — simulations rangées sous une version antérieure, sans empreinte de pose, sans devis ni onduleur
         désigné : périmées sans composition, et le nombre de requêtes de la liste ne dépend pas de leur nombre."""
@@ -1029,16 +934,15 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         semer('a20-un')
         _lire_liste(self)  # à blanc : caches de processus
         with mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet) as compose:
-            lignes_8, capture_8 = _lire_liste(self)
+            lignes_8, capture_8 = self._lire_a_froid()
             semer('a20-deux')
-            lignes_16, capture_16 = _lire_liste(self)
+            lignes_16, capture_16 = self._lire_a_froid()
         self.assertEqual((len(lignes_8), len(lignes_16), compose.call_count), (8, 16, 0))
         self.assertEqual({ligne['production_nature'] for ligne in lignes_16}, {'simulation_perimee'})
         self.assertEqual(len(capture_16.captured_queries), len(capture_8.captured_queries))
 
-    def _semer_libres(self, produits, nombre, etiquette, *, garder_onduleur=False):
-        """``nombre`` lignes réelles SANS devis lié ; sans ``garder_onduleur``, l'onduleur de l'entrée retiré (la
-        composition le décide) ; avec, il reste désigné à la main. Rend leurs pk, dans l'ordre des leads."""
+    def _semer_libres(self, produits, nombre, etiquette):
+        """``nombre`` lignes réelles SANS devis lié ni onduleur désigné. Rend leurs pk, dans l'ordre des leads."""
         import copy
 
         from apps.calepinage.services.electrique import CLE_ENTREE
@@ -1049,185 +953,15 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         lignes = list(Calepinage.objects.filter(company=self.company, lead_id__in=[lead.pk for lead in leads]))
         for ligne in lignes:
             resultat = copy.deepcopy(ligne.resultat)
-            if not garder_onduleur:
-                resultat[CLE_ENTREE] = {k: v for k, v in resultat[CLE_ENTREE].items() if k != 'onduleur_produit'}
+            resultat[CLE_ENTREE] = {k: v for k, v in resultat[CLE_ENTREE].items() if k != 'onduleur_produit'}
             Calepinage.objects.filter(pk=ligne.pk).update(devis=None, resultat=resultat)
         return [ligne.pk for ligne in sorted(lignes, key=lambda ligne: ligne.lead_id)]
 
-    @staticmethod
-    def _ranger_l_onduleur(pk, devis, *, a_jour=False):
-        """L'en-tête que la simulation range (``devis_apercu.onduleur_retenu_a_ranger``, l'écrivain : mémo de
-        l'onduleur du devis posé par le calcul quand ``devis`` n'est pas ``None``) sur la ligne ``pk`` ; ``a_jour`` :
-        son empreinte est celle du jour, lue comme la FICHE la lit (composition comprise)."""
-        from apps.calepinage.services import devis_apercu
-        from apps.calepinage.services.electrique import CLE_SIMULATION, empreinte_simulation_du_jour
-
-        ligne = Calepinage.objects.get(pk=pk)
-        if devis is not None:
-            ligne.__dict__['_onduleur_du_devis'] = (devis_apercu._cle_de_l_onduleur_du_devis(ligne), devis)
-        range_ = devis_apercu.onduleur_retenu_a_ranger(
-            ligne, None, {'produits': {'onduleur': devis}, 'provenances': {'onduleur': 'moteur'}})
-        resultat = ligne.resultat
-        resultat[CLE_SIMULATION].update(range_)
-        if a_jour:
-            resultat[CLE_SIMULATION]['hash_entree'] = empreinte_simulation_du_jour(Calepinage.objects.get(pk=pk))
-        Calepinage.objects.filter(pk=pk).update(resultat=resultat)
-        return range_[devis_apercu.CLE_ONDULEUR_RETENU]
-
-    def test_a15_une_page_de_50_lignes_a_l_onduleur_range_ne_compose_jamais(self):
-        """Liste sans composition — 25 puis 50 lignes (une page) SANS devis lié ni onduleur désigné, dont la
-        simulation a RANGÉ l'onduleur retenu (``devis_apercu.CLE_ONDULEUR_RETENU``) : ZÉRO composition à blanc,
-        le catalogue lu le même nombre de fois à 25 et à 50 lignes (l'onduleur rangé vérifié actif une fois par
-        page), la croissance totale bornée comme a5. Témoin « clé ignorée » : la composition revient."""
-        from apps.calepinage.services import devis_apercu
-        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
-
-        from .test_acal_empreinte_simulation import _tmy_rejoue
-
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
-        produits = self._produits_reels(self.company, 'a15')
-        for pk in self._semer_libres(produits, 25, 'a15-25'):
-            range_ = self._ranger_l_onduleur(pk, produits['onduleur'])
-        self.assertEqual((range_['devis'], range_['produit'], range_['brouillon'], 'provenance' in range_),
-                         (produits['onduleur'], produits['onduleur'], False, False))
-        self.assertTrue(range_['entrees'])
-        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
-        _lire_liste(self)  # à blanc : caches de processus
-        with espion as compose_25:
-            lignes_25, capture_25 = _lire_liste(self)
-        for pk in self._semer_libres(produits, 25, 'a15-50'):
-            self._ranger_l_onduleur(pk, produits['onduleur'])
-        with espion as compose_50:
-            lignes_50, capture_50 = _lire_liste(self)
-        self.assertEqual((len(lignes_25), len(lignes_50)), (25, 50))
-        self.assertEqual((compose_25.call_count, compose_50.call_count), (0, 0))
-        self.assertEqual(self._requetes_du_catalogue(capture_50), self._requetes_du_catalogue(capture_25))
-        for table in ('"crm_lead"', '"ventes_parametresgammes"', '"ventes_devis"'):  # lead, marques, brouillons
-            self.assertEqual(*(sum(table in requete['sql'] for requete in capture.captured_queries)
-                               for capture in (capture_25, capture_50)), table)
-        croissance = len(capture_50.captured_queries) - len(capture_25.captured_queries)
-        self.assertLessEqual(croissance, 25 * self._REQUETES_PAR_LIGNE_MATERIEL_REEL, croissance)
-        with espion as temoin, mock.patch.object(devis_apercu, '_onduleur_range_pour_la_liste', return_value=None):
-            _lire_liste(self)
-        self.assertTrue(0 < temoin.call_count <= 50, temoin.call_count)
-
-    def test_a16_liste_et_fiche_jugent_pareil_avec_l_onduleur_range(self):
-        """Liste sans composition — parité liste / fiche sur quatre lignes à l'onduleur RANGÉ : à jour, pose
-        changée (60 modules), onduleur rangé archivé au catalogue, onduleur désigné à la main. La fiche juge
-        comme ``GET resultat/`` (empreinte du jour HORS du bloc de liste : la composition à chaque lecture). La
-        composition (doublée : elle prend l'onduleur de la ligne tant qu'il est actif) ne sert AUCUNE ligne tant que
-        le catalogue ne bouge pas ; un onduleur archivé change le vivier de la société, donc l'empreinte des entrées
-        de chaque ligne que la composition décide (61855f7c1e, voulu) : la ligne à jour et celle à l'onduleur archivé
-        recomposent, jamais la pose changée ni l'onduleur désigné à la main. Hors parité, documenté : une fiche
-        technique changée qui ferait retenir un AUTRE onduleur (``devis_apercu._onduleur_range_pour_la_liste``)."""
-        import copy
-
-        from apps.calepinage.services import devis_apercu, lecture_liste
-        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
-        from apps.calepinage.services.electrique import (CLE_SIMULATION, empreinte_simulation_du_jour,
-                                                         enregistrer_fournisseur_temperatures)
-        from apps.stock.models import Produit
-        from apps.ventes.services import layout_hash
-
-        from .acal_livrables_helpers import LAYOUT_SIMULABLE
-        from .test_acal_empreinte_simulation import _tmy_rejoue
-
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
-        lignes, choisis = {}, {}
-        for cas in ('a_jour', 'pose_changee', 'onduleur_archive', 'designe_a_la_main'):
-            produits = self._produits_reels(self.company, 'a16' + cas, nom_onduleur='onduleur réseau')
-            pk, = self._semer_libres(produits, 1, 'a16' + cas, garder_onduleur=cas == 'designe_a_la_main')
-            lignes[cas], choisis[pk] = pk, produits['onduleur']
-
-        def composer(calepinage, _options, ids=False):
-            onduleur = choisis.get(calepinage.pk)
-            actif = Produit.objects.filter(pk=onduleur, is_archived=False).exists()
-            return {'source': 'composition', 'options': [{'onduleur_produit': onduleur if actif else None}]}, None
-
-        composition = mock.patch.object(devis_apercu, '_apercu_complet', side_effect=composer)
-        with composition:
-            for cas, pk in lignes.items():
-                self._ranger_l_onduleur(pk, None if cas == 'designe_a_la_main' else choisis[pk], a_jour=True)
-        pose = copy.deepcopy(LAYOUT_SIMULABLE)
-        pose['zones'][0]['geometry']['count'] = 60
-        # Comme en production : la simulation range l'empreinte de la pose simulée, l'écrivain du calepinage remet
-        # ``layout_hash`` à jour avec la pose ; la liste sait alors la ligne périmée sans rien composer.
-        changee = Calepinage.objects.get(pk=lignes['pose_changee'])
-        Calepinage.objects.filter(pk=changee.pk).update(
-            roof_layout=pose, layout_hash=layout_hash(pose),
-            resultat={**changee.resultat, CLE_EMPREINTE_POSE: layout_hash(LAYOUT_SIMULABLE)})
-        with composition as compose:
-            _lire_liste(self)
-        self.assertEqual(compose.call_count, 0, compose.call_args_list)  # catalogue inchangé : l'onduleur rangé sert
-        Produit.objects.filter(pk=choisis[lignes['onduleur_archive']]).update(is_archived=True)
-        with composition as compose:
-            servies, _capture = _lire_liste(self)
-        liste = {ligne['id']: ligne['production_nature'] for ligne in servies}
-        with composition:
-            fiche = {pk: lecture_liste.NATURE_SIMULATION
-                     if empreinte_simulation_du_jour(Calepinage.objects.get(pk=pk))
-                     == Calepinage.objects.get(pk=pk).resultat[CLE_SIMULATION]['hash_entree']
-                     else lecture_liste.NATURE_SIMULATION_PERIMEE for pk in lignes.values()}
-        self.assertEqual(liste, fiche)
-        self.assertEqual((liste[lignes['a_jour']], liste[lignes['designe_a_la_main']], liste[lignes['pose_changee']]),
-                         ('simulation', 'simulation', 'simulation_perimee'))
-        self.assertEqual({appel.args[0].pk for appel in compose.call_args_list},
-                         {lignes['a_jour'], lignes['onduleur_archive']})
-
-    def test_a18_liste_et_fiche_jugent_pareil_quand_le_lead_ou_un_brouillon_change(self):
-        """Suite de a16, avec la composition RÉELLE (jamais doublée) : l'en-tête rangé comme la simulation le range
-        (l'onduleur du devis lu par la vraie composition), puis le lead passe avec batterie, de mono en tri, change
-        de type d'installation, ou un brouillon réutilisable du lead apparaît à l'empreinte de la pose. La liste juge
-        chaque ligne comme la fiche, et ne recompose QUE les quatre lignes changées (le témoin garde l'onduleur
-        rangé). Catalogue que la composition classe : l'onduleur rangé n'est jamais nul, et un verdict au moins
-        diffère du témoin."""
-        from apps.calepinage.services import devis_apercu, lecture_liste
-        from apps.calepinage.services.electrique import (CLE_SIMULATION, empreinte_simulation_du_jour,
-                                                         enregistrer_fournisseur_temperatures)
-        from apps.crm.models import Lead
-        from apps.ventes.services import layout_hash
-
-        from .test_acal_empreinte_simulation import _tmy_rejoue
-
-        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
-        cas = ('temoin', 'batterie', 'mono_tri', 'type_installation', 'brouillon')
-        lignes = dict(zip(cas, self._semer_libres(_catalogue_composable(self.company, 'a18'), len(cas), 'a18')))
-        Lead.objects.filter(pk__in=Calepinage.objects.filter(pk__in=lignes.values()).values('lead_id')).update(
-            raccordement='monophase', type_installation='residentiel', batterie_souhaitee='sans')
-        for pk in lignes.values():
-            ligne = Calepinage.objects.get(pk=pk)
-            range_ = devis_apercu.onduleur_retenu_a_ranger(
-                ligne, None, {'produits': {'onduleur': devis_apercu.onduleur_du_devis(ligne)}})
-            self.assertIsNotNone(range_[devis_apercu.CLE_ONDULEUR_RETENU]['devis'], pk)
-            ligne.resultat[CLE_SIMULATION].update(range_)
-            ligne.resultat[CLE_SIMULATION]['hash_entree'] = empreinte_simulation_du_jour(ligne)
-            Calepinage.objects.filter(pk=pk).update(resultat=ligne.resultat)
-        leads = {cas: Calepinage.objects.get(pk=pk).lead_id for cas, pk in lignes.items()}
-        Lead.objects.filter(pk=leads['batterie']).update(batterie_souhaitee='avec')
-        Lead.objects.filter(pk=leads['mono_tri']).update(raccordement='triphase')
-        Lead.objects.filter(pk=leads['type_installation']).update(type_installation='commercial')
-        ligne = Calepinage.objects.get(pk=lignes['brouillon'])
-        Devis.objects.create(company=self.company, client=self.client_a, lead_id=ligne.lead_id,
-                             reference='CALX390-A18', roof_layout=ligne.roof_layout, statut=Devis.Statut.BROUILLON,
-                             layout_hash=ligne.layout_hash or layout_hash(ligne.roof_layout))
-        espion = mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet)
-        with espion as compose:
-            servies, _capture = _lire_liste(self)
-        liste = {ligne['id']: ligne['production_nature'] for ligne in servies if ligne['id'] in lignes.values()}
-        fiche = {pk: lecture_liste.NATURE_SIMULATION
-                 if empreinte_simulation_du_jour(Calepinage.objects.get(pk=pk))
-                 == Calepinage.objects.get(pk=pk).resultat[CLE_SIMULATION]['hash_entree']
-                 else lecture_liste.NATURE_SIMULATION_PERIMEE for pk in lignes.values()}
-        self.assertEqual(liste, fiche)
-        self.assertEqual(liste[lignes['temoin']], lecture_liste.NATURE_SIMULATION)
-        self.assertTrue(any(liste[pk] != liste[lignes['temoin']] for pk in lignes.values()), liste)
-        self.assertEqual({appel.args[0].pk for appel in compose.call_args_list},
-                         {pk for cas, pk in lignes.items() if cas != 'temoin'})
-
     def test_a19_la_vraie_simulation_range_l_onduleur_retenu_et_ses_entrees(self):
         """Le VRAI ``simuler_calepinage`` (seule la composition de l'aperçu est doublée : elle prend l'onduleur
-        réel de la ligne) range dans l'en-tête l'onduleur retenu, celui du devis, l'empreinte de ses entrées telle
-        que la liste la recalcule, ``brouillon`` faux, et AUCUNE provenance (personne ne la lit). Réglages : le mode
+        réel de la ligne) range dans l'en-tête l'onduleur retenu, celui du devis, l'empreinte de ses entrées,
+        ``brouillon`` faux, et AUCUNE provenance (personne ne la lit). La liste sert alors le P50 rangé, « à jour »,
+        sans composer ; une perte changée ensuite le dit périmé, sans P50. Réglages : le mode
         météo saisi du cas (``_reglages_du_cas``), sans lui la simulation refuse ; le matériel reste réel."""
         from apps.calepinage.services import devis_apercu
         from apps.calepinage.services.electrique import CLE_SIMULATION, enregistrer_fournisseur_temperatures
@@ -1249,120 +983,15 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual((range_['produit'], range_['devis'], range_['brouillon'], 'provenance' in range_),
                          (produits['onduleur'], produits['onduleur'], False, False))
         self.assertEqual(range_['entrees'], devis_apercu._empreinte_des_entrees_onduleur(ligne))
-
-    # ── Témoins par clé de ``_cles_lues_par_le_jugement`` (Lot 73, E2) ──────────────────────────
-    def _semer_frais_sous_marqueur(self):
-        """Les lignes « frais » de la file, l'entrée portant un ``onduleur_produit`` (SANS marqueur
-        ``onduleur_repris``), leur empreinte rangée recalculée sous le seam « matériel selon marqueur » :
-        ``(pks frais, seam)``. Le seam imite ``equipements.designation_retenue`` : l'onduleur du matériel
-        résolu dépend de ``variantes.onduleur_repris_valide`` (le matériel réel lit la base, absente ici)."""
-        import copy
-
-        from apps.calepinage.selectors import resultat_servi
-        from apps.calepinage.services.electrique import CLE_ENTREE, CLE_SIMULATION
-        from apps.calepinage.services.variantes import onduleur_repris_valide
-
-        from .acal_livrables_helpers import MATERIEL
-
-        def materiel_selon_marqueur(company, donnees, calepinage=None, **_):
-            materiel = copy.deepcopy(MATERIEL)
-            if onduleur_repris_valide(getattr(calepinage, 'resultat', None)):
-                materiel['designations'] = {**materiel['designations'], 'onduleur': 'Onduleur repris (témoin)'}
-            return materiel
-
-        seam = mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
-                          side_effect=materiel_selon_marqueur)
-        calepinages = semer_file_simulee(self, self._devis)
-        frais = sorted(c.pk for c, cas in zip(calepinages, CAS_FILE_SIMULEE) if cas == 'frais')
-        with seam:
-            for pk in frais:
-                ligne = Calepinage.objects.get(pk=pk)
-                resultat = copy.deepcopy(ligne.resultat)
-                resultat[CLE_ENTREE] = {**resultat[CLE_ENTREE], 'onduleur_produit': 7}
-                Calepinage.objects.filter(pk=pk).update(resultat=resultat)
-                ligne.resultat = resultat
-                resultat[CLE_SIMULATION]['hash_entree'] = resultat_servi(ligne)['hash_entree']
-                Calepinage.objects.filter(pk=pk).update(resultat=resultat)
-        return frais, seam
-
-    def _temoin_cle_du_jugement(self, ajout):
-        """La clé ajoutée au ``resultat`` des lignes fraîches change leur verdict : la liste (jugement sur
-        les seules clés lues) rend la MÊME carte que la lecture d'avant (``resultat`` entier), « périmée »."""
-        import contextlib
-
-        from apps.calepinage.services import lecture_liste
-
-        frais, seam = self._semer_frais_sous_marqueur()
-        with contextlib.ExitStack() as pile:
-            pile.enter_context(seam)
-            _lire_liste(self)  # à blanc : caches de processus
-            avant, _capture = _lire_liste(self)
-            self.assertEqual({ligne['production_nature'] for ligne in avant if ligne['id'] in frais},
-                             {lecture_liste.NATURE_SIMULATION}, 'précondition : les lignes fraîches sont à jour')
-            for pk in frais:
-                ligne = Calepinage.objects.get(pk=pk)
-                Calepinage.objects.filter(pk=pk).update(resultat={**ligne.resultat, **ajout(ligne.resultat)})
-            nouvelles, capture = _lire_liste(self)
-            with mock.patch.object(lecture_liste, 'precharger_la_page'):  # la lecture d'avant
-                anciennes, _capture = _lire_liste(self)
-        self.assertEqual(nouvelles, anciennes)
-        self.assertEqual({ligne['production_nature'] for ligne in nouvelles if ligne['id'] in frais},
-                         {lecture_liste.NATURE_SIMULATION_PERIMEE})
-        self.assertEqual(_resultat_entier_charge(capture), 0)
-        return frais
-
-    def test_a6_temoin_onduleur_repris_la_liste_juge_comme_la_lecture_entiere(self):
-        """Lot 73 (E2) — l'onduleur REPRIS d'une variante (``onduleur_repris``) change le matériel jugé :
-        retirer cette clé de ``_cles_lues_par_le_jugement`` rendrait la carte « à jour » ici, « périmée »
-        à la lecture entière."""
-        from apps.calepinage.services.electrique import CLE_ENTREE
-        from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS
-
-        self._temoin_cle_du_jugement(lambda resultat: {CLE_ONDULEUR_REPRIS: {
-            'onduleur_produit': resultat[CLE_ENTREE]['onduleur_produit'], 'provenance': 'original'}})
-
-    def test_a7_temoin_raccordement_saisi_la_liste_juge_comme_la_lecture_entiere(self):
-        """Lot 73 (E2) — un raccordement saisi à la main (``raccordement_saisie``) entre dans l'empreinte :
-        retirer cette clé de la liste rendrait la carte « à jour » ici, « périmée » à la lecture entière."""
-        from apps.calepinage.services.raccordement import CLE_SAISIE
-
-        self._temoin_cle_du_jugement(lambda resultat: {CLE_SAISIE: {'cos_phi': 0.95}})
-
-    def test_a8_la_liste_des_cles_lues_est_exactement_celles_des_trois_lecteurs(self):
-        """Lot 73 (E2) — ``_cles_lues_par_le_jugement`` = les trois clés lues par ``electrique.entree_stockee``,
-        ``variantes.onduleur_repris_valide`` et ``raccordement.saisie_du_calepinage`` ; par comportement, un
-        ``resultat`` réduit à ces trois clés donne le même jugement que l'entier (à jour, onduleur repris,
-        raccordement saisi)."""
-        import copy
-
-        from apps.calepinage.services import lecture_liste
-        from apps.calepinage.services.electrique import CLE_ENTREE, CLE_SIMULATION
-        from apps.calepinage.services.raccordement import CLE_SAISIE
-        from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS
-
-        cles = lecture_liste._cles_lues_par_le_jugement()
-        self.assertEqual(sorted(cles), sorted(('entree_electrique', 'onduleur_repris', 'raccordement_saisie')))
-        self.assertEqual(sorted(cles), sorted((CLE_ENTREE, CLE_ONDULEUR_REPRIS, CLE_SAISIE)))
-        frais, seam = self._semer_frais_sous_marqueur()
-        ligne = Calepinage.objects.get(pk=frais[0])
-        variantes = {
-            'a_jour': {},
-            'onduleur_repris': {CLE_ONDULEUR_REPRIS: {
-                'onduleur_produit': ligne.resultat[CLE_ENTREE]['onduleur_produit']}},
-            'raccordement': {CLE_SAISIE: {'cos_phi': 0.95}},
-        }
-        jugements = {}
-        with seam:
-            for nom, ajout in variantes.items():
-                entier = copy.copy(ligne)
-                entier.resultat = {**ligne.resultat, **ajout}
-                reduit = copy.copy(ligne)
-                reduit.resultat = {cle: entier.resultat[cle] for cle in cles if cle in entier.resultat}
-                for porteur in (entier, reduit):
-                    setattr(porteur, lecture_liste._ATTR_HASH_SIMULATION, ligne.resultat[CLE_SIMULATION]['hash_entree'])
-                jugements[nom] = (lecture_liste._simulation_a_jour(entier), lecture_liste._simulation_a_jour(reduit))
-        self.assertEqual(jugements, {'a_jour': (True, True), 'onduleur_repris': (False, False),
-                                     'raccordement': (False, False)})
+        with mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=_reglages_du_cas), \
+                mock.patch.object(devis_apercu, '_apercu_complet') as compose:
+            (fraiche,), _capture = self._lire_a_froid()
+            Calepinage.objects.filter(pk=pk).update(pertes=[{'poste': 'salissure', 'valeur': 4.0}])
+            (changee,), _capture = _lire_liste(self)
+        self.assertEqual(compose.call_count, 0)
+        self.assertEqual((fraiche['production_nature'], fraiche['production_kwh_an']),
+                         ('simulation', int(round(ligne.resultat['production']['total']['p50_kwh']))))
+        self.assertEqual((changee['production_nature'], changee['production_kwh_an']), ('simulation_perimee', None))
 
     def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
         from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi
