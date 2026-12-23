@@ -35,9 +35,10 @@
  */
 import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, type LngLat } from './roof';
 import { obstructionOverlapM2 } from './recouvrementObstacles';
-import { makeClearanceAt, makeHitsObstruction, makeCellInside, makeCellTests, latticeDims } from './estimatorBrainGeom';
+import { makeClearanceAt, makeHitsObstruction, makeCellInside } from './estimatorBrainGeom';
+import { paverUniforme } from './phasePavage';
 import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
-import { projectRingENU, ringUVBounds, uvToENU } from './roofGrid';
+import { projectRingENU, ringUVBounds } from './roofGrid';
 import { chassisApplicable, dimensionsChassis, developperChassis, panVide, type ChassisPose, type OptionChassis } from './estimatorBrainV2Blocs'; // ACAL583
 import { YIELD_TABLE } from './yieldTable';
 import { PRODUCTION_NET_FACTOR } from './systemLoss';
@@ -997,23 +998,6 @@ function packCells(
   obstacleRule: ObstacleRule = 'footprint',
   clearancesM?: number[],
 ): PackedPanel[] {
-  if (ringENU.length < 3) return [];
-  const azRad = azimuthDeg * DEG2RAD;
-  const f: [number, number] = [Math.sin(azRad), Math.cos(azRad)];
-  const s = f; // empilement vers la visée
-  const u: [number, number] = [-f[1], f[0]]; // axe long des rangées
-
-  const { uMin, uMax, vMin, vMax } = ringUVBounds(ringENU, u, s);
-
-  const colPitch = p.rowWidthM + p.colGapM;
-  // W108 — débord : on étend la fenêtre de balayage d'un nombre ENTIER de pas de
-  // chaque côté (la PHASE du lattice reste inchangée → panneaux intérieurs
-  // identiques au pixel près). overhangM=0 → ohRows=ohCols=0 → tout est identique.
-  const dims = latticeDims({ uMin, uMax, vMin, vMax }, p.pitchM, colPitch, overhangM, MAX_CELLS);
-  if (!dims) return [];
-  const { ohRows, ohCols, rows, cols } = dims;
-
-  const toENU = uvToENU(u, s);
   // Un panneau est retiré si l'un des POINTS SONDÉS tombe DANS un obstacle OU à moins
   // de `clearanceM` de son bord (zone d'exclusion + dégagement) — une seule règle qui
   // couvre l'union d'obstacles superposés et la part qui chevauche le toit.
@@ -1041,44 +1025,10 @@ function packCells(
   // PV63 — l'ACROTÈRE (distance minimale à toute rive) borne chaque coin de cellule ; le
   // LATÉRAL et l'EXTRÉMITÉ décalent le DÉPART du balayage (u et v). Trois retraits égaux
   // → règle et séquence identiques au retrait unique historique.
-  const { hitsObstruction, cellInside } = makeCellTests(ringENU, obstructionsENU, clearancesM, clearanceM, setbacks.parapetM, overhangM, EDGE_EPS_M);
-
-  // Départ décalé de ohRows/ohCols pas entiers vers l'extérieur ; borne haute
-  // étendue du débord. overhangM=0 : vStart=vMin+extrémité, séquence et borne identiques.
-  // CAL76 — c'est le TOTAL extrémité+joint (`extremityTotalM`) qui borne l'empilement,
-  // exactement comme le moteur (`Rives.extremite_totale_m`) ; joint=0 (défaut) → identique
-  // à l'extrémité seule, donc comportement historique inchangé.
-  const extremityTotal = extremityTotalM(setbacks);
-  const vStart = vMin + extremityTotal - ohRows * p.pitchM;
-  const uStart = uMin + setbacks.lateralM - ohCols * colPitch;
-  const panels: PackedPanel[] = [];
-  for (let r = 0; r < rows; r++) {
-    const v0 = vStart + r * p.pitchM;
-    const v1 = v0 + p.cellDepthM;
-    if (v1 > vMax - extremityTotal + overhangM + EDGE_EPS_M) break;
-    for (let c = 0; c < cols; c++) {
-      const u0 = uStart + c * colPitch;
-      const u1 = u0 + p.rowWidthM;
-      const corners: [number, number][] = [toENU(u0, v0), toENU(u1, v0), toENU(u1, v1), toENU(u0, v1)];
-      if (!cellInside(corners)) continue;
-      const uMid = u0 + p.rowWidthM / 2;
-      for (let k = 0; k < p.panelsPerCell; k++) {
-        const va = v0 + p.panelDepthM * k;
-        const vb = va + p.panelDepthM;
-        const center = toENU(uMid, va + p.panelDepthM / 2);
-        // PV60 — empreinte RÉELLE du panneau k de la cellule (u0..u1 × va..vb).
-        const probe: [number, number][] =
-          obstacleRule === 'center'
-            ? [center]
-            : [toENU(u0, va), toENU(u1, va), toENU(u1, vb), toENU(u0, vb), center];
-        if (hitsObstruction(probe)) continue;
-        const panel: PackedPanel = { cx: center[0], cy: center[1] };
-        if (p.panelsPerCell === 2) panel.face = k === 0 ? 'W' : 'E';
-        panels.push(panel);
-      }
-    }
-  }
-  return panels;
+  // O106-3 — le balayage vit dans `phasePavage.ts`, partagé avec le toit en pente.
+  return paverUniforme({ ringENU, obstructionsENU, azimuthDeg, setbacks, cell: p, clearanceM, clearancesM, overhangM, centreSeul: obstacleRule === 'center', epsM: EDGE_EPS_M, maxCells: MAX_CELLS }).map(
+    ({ cx, cy, k }) => (p.panelsPerCell === 2 ? { cx, cy, face: k === 0 ? 'W' : 'E' } : { cx, cy }),
+  );
 }
 
 /**

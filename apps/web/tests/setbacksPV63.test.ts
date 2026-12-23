@@ -173,3 +173,57 @@ describe('PV63 — le solveur vivant honore les retraits saisis', () => {
     expect(withInputs.winner.fitCount).toBe(without.winner.fitCount);
   });
 });
+
+// ═══════════ O106-3 — toits d'essai des marges latérales ═══════════
+const tourne = (pts: [number, number][], deg: number): LngLat[] => {
+  const [c, s] = [Math.cos(deg * DEG2RAD), Math.sin(deg * DEG2RAD)];
+  return pts.map(([x, y]) => at(x * c - y * s, x * s + y * c));
+};
+const boite = (w: number, h: number, x = 0, y = 0): [number, number][] => [
+  [x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2],
+];
+const EN_L: [number, number][] = [[-7, -5], [7, -5], [7, 1], [1, 1], [1, 6], [-7, 6]];
+const TOITS_O106: { nom: string; ring: LngLat[]; obstacles: LngLat[][] }[] = [
+  { nom: 'rectangle', ring: rect(8.3, 7), obstacles: [] },
+  { nom: 'rectangle tourné de 4°', ring: tourne(boite(9.4, 7), 4), obstacles: [] },
+  { nom: 'rectangle tourné de 17°', ring: tourne(boite(12, 9), 17), obstacles: [] },
+  { nom: 'trapèze', ring: tourne([[-7, -4], [7, -4], [3.2, 4], [-4.5, 4]], 0), obstacles: [] },
+  { nom: 'toit en L', ring: tourne(EN_L, 0), obstacles: [] },
+  { nom: 'toit en L tourné', ring: tourne(EN_L, 9), obstacles: [] },
+  { nom: 'rectangle avec cheminée', ring: rect(11, 8), obstacles: [tourne(boite(0.8, 0.8, 1.1, 0.4), 0)] },
+  { nom: 'rectangle tourné, deux obstacles', ring: tourne(boite(13, 10), 6), obstacles: [tourne(boite(1, 0.6, -2, 1), 20), tourne(boite(0.4, 0.4, 3, -2), 0)] },
+];
+const LATERAUX_O106 = [1.5, 1.2, 1.0, 0.75, 0.5, 0.4, 0.3, 0.15, 0];
+type PoseO106 = { count: number; panels: { cx: number; cy: number }[] };
+const posesPlat = (t: (typeof TOITS_O106)[number], lateralM: number, family: 'south' | 'eastwest' = 'south') =>
+  packConfig(t.ring, LAT0, { family, tiltDeg: 13, obstructions: t.obstacles, setbacksM: { lateralM } });
+const posesPente = (t: (typeof TOITS_O106)[number], lateralM: number) =>
+  packFlushPlane({ ring: t.ring, pitchDeg: 25, facingAzimuthDeg: 180, obstructions: t.obstacles, setbacksM: { lateralM } });
+const SENS_O106: { nom: string; pose: (t: (typeof TOITS_O106)[number], l: number) => PoseO106 }[] = [
+  { nom: 'toit en pente, portrait', pose: (t, l) => posesPente(t, l).portrait },
+  { nom: 'toit en pente, paysage', pose: (t, l) => posesPente(t, l).landscape },
+  { nom: 'toit plat, portrait', pose: (t, l) => posesPlat(t, l).portrait },
+  { nom: 'toit plat, paysage', pose: (t, l) => posesPlat(t, l).landscape },
+  { nom: 'toit plat est-ouest, portrait', pose: (t, l) => posesPlat(t, l, 'eastwest').portrait },
+  { nom: 'toit plat est-ouest, paysage', pose: (t, l) => posesPlat(t, l, 'eastwest').landscape },
+];
+const largeurO106 = (sens: string) => (sens.endsWith('portrait') ? 1.303 : 2.384);
+
+describe('O106-3 — la marge latérale demandée est respectée des deux côtés', () => {
+  it.each(SENS_O106)('$nom : chaque panneau respecte la marge latérale demandée, à gauche comme à droite', ({ nom, pose }) => {
+    const demi = largeurO106(nom) / 2;
+    const fautes: string[] = [];
+    for (const t of TOITS_O106) {
+      const xs = packConfig(t.ring, LAT0, { family: 'south', tiltDeg: 13 }).ringENU.map((p) => p[0]);
+      const ys = packConfig(t.ring, LAT0, { family: 'south', tiltDeg: 13 }).ringENU.map((p) => p[1]);
+      const axe = nom.includes('est-ouest') ? ys : xs;
+      for (const l of LATERAUX_O106) {
+        for (const p of pose(t, l).panels) {
+          const c = nom.includes('est-ouest') ? p.cy : p.cx;
+          if (c - demi < Math.min(...axe) + l - 0.002 || c + demi > Math.max(...axe) - l + 0.002) fautes.push(`${t.nom} à ${l} m`);
+        }
+      }
+    }
+    expect([...new Set(fautes)]).toEqual([]);
+  });
+});
