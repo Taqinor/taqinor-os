@@ -38,14 +38,15 @@ def longueur_dc_du_calepinage(devis, layout=None):
     return (longueurs_de_cable_du_devis(devis, layout) or {}).get('dc_m')
 
 
-def liaison_dc_du_devis(devis, layout=None):
+def liaison_dc_du_devis(devis, layout=None, source=None):
     """``{'dc_m': float | None}`` : la longueur de liaison DC (aller simple) du calepinage lié ; ``None``
-    quand ce devis n'a pas à la suivre (:func:`_suit_les_paires`) ou n'a pas de calepinage lié."""
+    quand ce devis n'a pas à la suivre (:func:`_suit_les_paires`) ou n'a pas de calepinage lié. ``source`` : le
+    devis dont ``devis`` est une copie sans calepinage, quel que soit son statut."""
     if not _suit_les_paires(devis):
         return None
     from apps.ventes.conception.porte_calepinage import longueurs_de_cable_du_devis
 
-    longueurs = longueurs_de_cable_du_devis(devis, layout)
+    longueurs = longueurs_de_cable_du_devis(source or devis, layout)
     return None if longueurs is None else {'dc_m': longueurs.get('dc_m')}
 
 

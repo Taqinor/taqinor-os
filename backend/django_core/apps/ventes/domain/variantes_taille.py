@@ -150,10 +150,11 @@ def _porter_les_onduleurs(copie, comptes, watt):
     return phrases
 
 
-def _porter_le_cable(copie, comptes, watt):
-    """Le câble DC suit l'onduleur finalement vendu (règle de la composition)."""
-    from .cable_dc import metres_dc_du_devis
-    from .catalogue import _arrondi_js, _est_au_metre, _is_cable_dc
+def _porter_le_cable(copie, comptes, watt, source):
+    """Le câble DC suit l'onduleur finalement vendu (règle de la composition) et la longueur de liaison du
+    calepinage de ``source`` (la copie n'en a pas). Rend ce que le vendeur doit en savoir."""
+    from .cable_dc import liaison_dc_du_devis, metres_dc_du_devis
+    from .catalogue import _arrondi_js, _est_au_metre, _is_cable_dc, avertissements_de_longueur_dc
     from .lignes import (
         VARIANTE_AVEC, VARIANTE_SANS, _classe_ligne, _lignes_produit,
         porter_quantite)
@@ -162,18 +163,20 @@ def _porter_le_cable(copie, comptes, watt):
     kwc = sans * watt / 1000.0
     cables = [li for li in _lignes_produit(copie) if li.produit is not None
               and _classe_ligne(li, lambda n: _is_cable_dc(n) and _est_au_metre(n))]
+    liaison = liaison_dc_du_devis(copie, source=source) if cables else None
     for variante, metres in metres_dc_du_devis(
             copie, kwc=kwc, paliers=max(1, _arrondi_js(kwc / 5)), nb=sans,
-            nb_avec=avec if avec != sans else None):
+            nb_avec=avec if avec != sans else None, longueur_m=(liaison or {}).get('dc_m')):
         siens = [li for li in cables
                  if variante is None or (li.variante or '') == variante]
         if siens:
             porter_quantite(max(siens, key=lambda li: li.quantite or 0),
                             Decimal(metres))
+    return avertissements_de_longueur_dc(liaison['dc_m']) if liaison else []
 
 
-def _recomposer(copie, echelle, user):
-    """Porte la copie au nouveau compte ; rend les phrases, ou ``None`` quand
+def _recomposer(copie, echelle, user, source):
+    """Porte la copie de ``source`` au nouveau compte ; rend les phrases, ou ``None`` quand
     ce devis ne se compose pas (l'appelant ajuste alors ligne par ligne)."""
     from .catalogue import _is_panel
     from .composition_imposee import marqueur, marqueur_retaille, poser_marqueur
@@ -205,7 +208,7 @@ def _recomposer(copie, echelle, user):
                 if cible != grande:
                     _porter_l_option(copie, option, grande, cible)
             phrases = _porter_les_onduleurs(copie, cibles, watt)
-            _porter_le_cable(copie, cibles, watt)
+            phrases += _porter_le_cable(copie, cibles, watt, source)
             retarifer_forfaits_par_panneau(copie, avertissements=phrases)
     except TailleRefusee:
         return None
@@ -242,7 +245,7 @@ def creer_variante_de_taille(source, echelle, *, user, version,
             version_parent=version_parent, etudes=False,
             remplacements=lambda _ligne: {'quantite_manuelle': False})
         if not identique:
-            phrases = _recomposer(copie, echelle, user)
+            phrases = _recomposer(copie, echelle, user, source)
             if phrases is None:
                 phrases = [PHRASE_LIGNE_A_LIGNE]
                 for ligne in copie.lignes.select_related('produit'):

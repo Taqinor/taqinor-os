@@ -1235,6 +1235,23 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self._resynchroniser()
         self.assertEqual((self._metres(), self._concordance()), (neuf, (True, None)))
 
+    def test_les_variantes_de_taille_suivent_la_longueur_du_calepinage(self):
+        self._saisir(dc_m=12)
+        self._generer()
+        for longueur, par_paire, dit in ((12, 24, None), (120, 240, '120 m par sens'), (None, 60, '30 m par sens')):
+            with self.subTest(longueur=longueur):
+                self._saisir(**({'dc_m': longueur} if longueur else {}))
+                reponse = self.api.post(
+                    f'/api/django/ventes/devis/{self.calepinage.devis_id}/dupliquer-variante/',
+                    {'scales': [0.8, 1.25]}, format='json')
+                self.assertEqual(reponse.status_code, 201, reponse.content)
+                for rendue in reponse.data:
+                    copie = Devis.objects.get(pk=rendue['id'])
+                    metres = int(copie.lignes.get(designation__startswith='Câble solaire').quantite)
+                    self.assertIn(metres, (par_paire, 2 * par_paire))
+                    notes = ' '.join(copie.activites.values_list('body', flat=True))
+                    self.assertIn(dit or '', notes)
+
     def test_resynchronisation_d_un_brouillon_porte_la_longueur_saisie_apres(self):
         self._generer()
         depart = self._metres()
