@@ -965,7 +965,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         _valider_cheminement(calepinage, donnees.get('cheminement'))
     _valider_produits_designes(calepinage, donnees)
 
-    from .resultat import modifier_resultat
+    from .resultat import modifier_saisie_electrique
 
     saisies = donnees.get(CLE_DEROGATIONS)
     reglages = {cle: valeur for cle, valeur in donnees.items()
@@ -1020,7 +1020,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         resultat[CLE_ENTREE] = eteindre_le_suivi(resultat, reglages, entree)
         return entree
 
-    posee = modifier_resultat(calepinage, _poser)
+    posee = modifier_saisie_electrique(calepinage, _poser)  # ACAL2177
     from .journal import noter
     from .layout import simuler_apres_enregistrement
     from .simulation_auto import relancer_sur_designation
