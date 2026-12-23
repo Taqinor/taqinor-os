@@ -77,6 +77,9 @@ Rouges restants, par cause présumée (hypothèses tant que la lane n'a pas rend
 | `test_acal_nombre_unique.test_aucune_nouvelle_copie` ; `test_acal_services_sans_orphelin.test_aucun_module_de_services_sans_importeur_hors_tests` | `lot69/cloud-gardes-code` |
 | `test_calx389_budget_simulation` (4 : `test_le_travail_est_exactement_celui_du_releve` ×3, `test_un_doublement_du_cout_par_pan_fait_rougir_le_budget`) — hors de la passe ordinaire (tag exclu), peut-être lié au réseau filtré de ce banc | `lot69/cloud-calx389` |
 
+- **`lot69/cloud-calx389` @ `5c694b22d6`** (un commit, test seul) — les 4 rouges de `test_calx389_budget_simulation`. Pas l'environnement (météo doublée, aucun appel réseau pendant la mesure). `BudgetSimulationTest` est tagué `slow` : exclu de la CI ordinaire (`ci.yml:1379`), joué seulement la nuit par `release-verify.yml` (`backend-full`). Cause : `041f3a9dcf` (lot 59, mémoire du préfixe, **déjà sur `origin/main`**, donc ce rouge existe aussi sur main) fait passer `simulation_modules.py` par `chaine_reprise.prefixe` / `reprendre` ; le compteur du test ne voyait plus ce chemin (1/6/14 passages au lieu de 3/14/38) et la garde était devenue aveugle (un coût doublé restait sous le plafond). Correction : une reprise compte comme un passage ; relevés `passages` et `points` inchangés, nouvelle grandeur gardée `prefixes` = 1/4/12. Aucun plafond relevé. 47 tests, OK. À relire : c'est l'instrument de mesure du test qui change.
+  Piste notée par la lane, non creusée : sur ce cas d'essai, les modules à accès solaire 100 % et 95 % sortent le même `p50_kwh` (39,876).
+
 Environnement seulement : `core.tests.test_startapp_erp` rougissait parce qu'un `black` présent sur cette machine réécrivait les guillemets ; retiré du PATH, vert.
 
 Non exécuté : le backend hors de ces cinq labels, les tests tagués `pdf` et `slow`, la suite RLS. Le réseau sortant est filtré ici (PVGIS refusé) ; effet sur des tests non vérifié.
