@@ -851,6 +851,15 @@
   }
 }
 
+/* P101-06 (1 024 × 768) — les 372 px ci-dessus sont ceux de la barre en quatre rangées (820 px). En paysage elle en a deux :
+   la note d'état montait au MILIEU de la carte, `margesCouvertes` la comptait en haut et le toit se cadrait dans ce qui
+   restait (125 × 90 px). Elle revient juste au-dessus de la barre, sous la légende des chaînes (bas à 300 px). */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .cal-coque.cal-coque.cal-coque.cal-coque[data-etape='electrique'][data-cadre='carte']:not([data-presentation='1']):not(:has(.cel-barre-message)) .cal-coque-statut {
+    bottom: calc(28px + 56px + 12px + 104px);
+  }
+}
+
 @media (min-width: 640px) and (max-width: 1279px) {
   .cal-coque .cel-barre { left: 16px; right: 16px; transform: none; bottom: calc(28px + 56px + 12px); }
   .cal-coque .cel-barre-message { max-width: 100%; }
