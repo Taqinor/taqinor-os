@@ -76,6 +76,13 @@ ETAT_PAR_CAUSE = (
     (('saisi', 'renseign', 'fiche', 'déclar'), 'non renseigné'),
 )
 
+#: P96-10 — « déjà compté » dit OÙ l'effet est compté, jamais ce qui manque.
+DEJA_COMPTE_PAR = {
+    'ombrage_proche': "dans l'ombre par panneau",
+    'inter_rangees': "dans l'ombre par panneau",
+    'horizon': 'dans la météo',
+}
+
 
 def cause_courte(etape):
     """« <état> : <ce qui manque> » — jamais le motif servi recopié."""
@@ -84,6 +91,8 @@ def cause_courte(etape):
                  if any(indice in motif for indice in indices)),
                 'non calculé')
     cause = CAUSE_PAR_ETAPE.get(etape.get('etape'))
+    if etat == 'déjà compté':
+        cause = DEJA_COMPTE_PAR.get(etape.get('etape'), cause)
     if cause is None:  # étape neuve : son libellé, rendu lisible
         cause = motif_lisible(etape.get('libelle') or 'donnée manquante')
     return '%s : %s' % (etat, cause)

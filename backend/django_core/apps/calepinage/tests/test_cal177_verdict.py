@@ -138,14 +138,14 @@ class SectionImprimeeTest(SimpleTestCase):
         self.assertIn('programmation_dynamique', html)
         self.assertIn('Optimum prouvé', html)
 
-    def test_une_grandeur_non_mesuree_s_affiche_non_mesure(self):
+    def test_une_grandeur_non_mesuree_n_est_pas_imprimee(self):
+        # P96-07 : ni « 0 cm » ni une ligne « non mesuré » par grandeur absente.
         note = _construire_note_calcul(
             dict(copy.deepcopy(echantillon('calepinage_resultat')['exemple']),
                  marges={'troncon_min_cm': None, 'bande_min_cm': None,
                          'rangee_critique': None, 'obstacle_critique': None}),
             site={})
         html = _html_de_note_calcul(note)
-        # « 0 cm » signifierait « au ras » — ce n'est pas « non mesuré ».
         for libelle in ('Marge minimale de tronçon (cm)',
-                        'Marge minimale de bande (cm)'):
-            self.assertIn('<th>%s</th><td>non mesuré</td>' % libelle, html)
+                        'Marge minimale de bande (cm)', 'non mesuré'):
+            self.assertNotIn(libelle, html)

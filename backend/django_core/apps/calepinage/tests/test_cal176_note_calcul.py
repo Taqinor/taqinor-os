@@ -14,8 +14,8 @@ Ce qui est prouvé :
 * chaque hypothèse paraît avec sa source, et une source absente est AVOUÉE
   plutôt qu'inventée ;
 * aucune grandeur de coût (``prix_achat``, marge…) ne franchit la fabrique ;
-* l'empreinte d'entrée et la version du moteur sont dans la marge de CHAQUE
-  page, pas seulement sur la première.
+* la date du calcul est dans la marge de CHAQUE page, sans empreinte ni
+  version de moteur (P96-08).
 
 Run :
     python manage.py test apps.calepinage.tests.test_cal176_note_calcul -v2
@@ -181,7 +181,13 @@ class MiseEnPageTest(SimpleTestCase):
 
     def test_la_provenance_est_dans_la_marge_de_chaque_page(self):
         self.assertIn('@bottom-left', self.html)
-        self.assertIn('entrée abababababab', self.html)
+        # P96-08 : ni empreinte ni version de moteur dans la pièce remise.
+        for interne in ('abababababab', 'entrée ab', 'Version du moteur'):
+            self.assertNotIn(interne, self.html)
+        from ..services.rapport.electrique import _svg_pour_le_client
+
+        self.assertEqual(_svg_pour_le_client(
+            '<text x="1">Moteur</text><text x="2">v3.1.0</text><g/>'), '<g/>')
         self.assertIn('counter(page)', self.html)
 
     def test_les_sources_paraissent_a_cote_des_hypotheses(self):
@@ -243,6 +249,20 @@ class MiseEnPageTest(SimpleTestCase):
         self.assertIn('consommation par saison', html)
         self.assertIn('×1,2', html)
         self.assertIn('coordonnées GPS du lead', html)
+
+    def test_p96_05_un_avertissement_pour_l_equipe_ne_s_imprime_pas(self):
+        donnees = resultat()
+        donnees['avertissements'] = [
+            'Longueur de chaîne calculée 6 contre 11 à la conception '
+            '(écart -5) — information : le devis n’est pas modifié.']
+        html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
+        self.assertNotIn('devis', html)
+        from ..services.rapport.champs_lisibles import motif_pour_le_client
+
+        self.assertEqual(
+            motif_pour_le_client('Aucune batterie. À renseigner : Stratégie.'),
+            'Aucune batterie.')
+        self.assertNotIn('Avertissements du moteur', html)
 
     def test_le_pied_de_page_est_a_l_heure_du_maroc_et_les_milliers_espaces(self):
         from ..services import note_calcul
