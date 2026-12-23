@@ -4,8 +4,10 @@ import { render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import postcss from 'postcss'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
-import feuilleMateriel from '../../../styles/chantiers/65-materiel.css?raw'
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), peutAcheter: true }))
 
@@ -248,7 +250,7 @@ describe('MaterielChantiers — réponse réduite et plafond (variantes du contr
 /* Géométrie : jsdom ne calcule aucune position. Ces tests lisent les RÈGLES de
    la feuille (postcss) et la structure rendue ; les pixels restent « à juger à
    l'écran ». */
-const FEUILLE = postcss.parse(feuilleMateriel)
+const FEUILLE = postcss.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../styles/chantiers/65-materiel.css'), 'utf8'))
 /* Déclarations d'un sélecteur exact ; `dans` = paramètres de la règle @ qui l'enveloppe (null : aucune). */
 const regle = (selecteur, dans = null) => {
   const decls = {}
