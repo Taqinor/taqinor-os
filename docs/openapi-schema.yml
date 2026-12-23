@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5395, operations: 8265, components: 4159}
+counts: {paths: 5395, operations: 8265, components: 4160}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -10571,6 +10571,7 @@ components:
 - CalepinagePublicationDevis
 - CalepinageRaccordement
 - CalepinageRaccordementCorpsRequest
+- CalepinageRapportPreparation
 - CalepinageRecalculSimulations
 - CalepinageRecalculSimulationsDemandeRequest
 - CalepinageRegistreReponse
