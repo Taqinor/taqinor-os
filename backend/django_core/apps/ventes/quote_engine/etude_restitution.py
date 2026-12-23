@@ -355,6 +355,12 @@ def restituer_etude(*, _client_city, _co_productible, _corrige, _utility,
                 f"Production estimée : ≈ {_fr_int(_prod_net_kwc)} kWh par kWc "
                 "et par an, calepinage enregistré (pertes et ombrage de la "
                 "pose réelle inclus).")
+        elif roi.get("productible_source") == "pose_dessinee":
+            # D-ACAL-325 — plan de la pose dessinée, sans simulation à jour.
+            hypotheses.append(
+                f"Production estimée : ≈ {_fr_int(_prod_net_kwc)} kWh par kWc "
+                "et par an, selon la pente et l'orientation des panneaux "
+                "dessinés, pertes déduites.")
         else:
             hypotheses.append(
                 f"Production estimée : ≈ {_fr_int(_prod_net_kwc)} "
@@ -382,7 +388,10 @@ def restituer_etude(*, _client_city, _co_productible, _corrige, _utility,
         # productible : ce n'est plus une donnée PVGIS ⇒ la phrase s'omet.
         _force_societe = bool(_co_productible and float(_co_productible) > 0)
         _ref = _ville_ref(_client_city)
-        if _ref and not _force_societe:
+        # D-ACAL-325 — la valeur de la pose dessinée n'est pas la donnée PVGIS
+        # de la ville (plein sud) : la phrase s'omet.
+        _pose_dessinee = roi.get("productible_source") == "pose_dessinee"
+        if _ref and not _force_societe and not _pose_dessinee:
             # QJR18 — MÊME valeur nette que la ligne d'hypothèse ci-dessus :
             # deux phrases du même document ne peuvent pas annoncer deux
             # productibles différents pour la même installation.

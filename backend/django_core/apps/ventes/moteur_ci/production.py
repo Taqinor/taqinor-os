@@ -96,6 +96,9 @@ ANGLE_POSE_RASANTE_DEG = 10.0
 SOURCE_ANGLE_POSE_RASANTE = ('toit plat sans inclinaison déclarée : pose rasante 10° pour loger '
                              'la taille retenue (décision fondateur du 28/10/2026), modifiable '
                              'dans le générateur')
+#: D-ACAL-325 (fondateur, 23/12/2026) — début de la source d'une production calculée aux pans DESSINÉS
+#: du calepinage, pondérée par leurs panneaux (``domain/pose_dessinee.py``) : une estimation, dite.
+SOURCE_ANGLE_POSE_DESSINEE = 'pose dessinée au calepinage'
 #: Marqueur du ``toit`` de la série rasante (``toit_rasant``), lu par
 #: :func:`plan_de_production` — jamais une pente DÉCLARÉE.
 CLE_POSE_RASANTE = 'pose_rasante'
@@ -174,8 +177,14 @@ def traces_production(production, *, source=None, toit=None):
     aspect = production.get('azimut_deg', PVGIS_ASPECT_DEG)
     # CMP5 — la source de l'angle voyage avec le bloc (pose estimée comprise).
     defaut_angle = production.get('inclinaison_source') or 'pvgis_profils.PVGIS_ANGLE_DEG'
+    defaut_aspect = 'pvgis_profils.PVGIS_ASPECT_DEG'
+    if str(defaut_angle).startswith(SOURCE_ANGLE_POSE_DESSINEE):
+        # D-ACAL-325 — les plans servis sont ceux du dessin, nommés par leur source (la pente de la
+        # fiche y est déjà quand elle la dit) : ni « toit déclaré », ni écart avec l'azimut de la fiche.
+        pente = azimut = None
+        defaut_aspect = defaut_angle
     for cle, valeur, declare, defaut in (('inclinaison_deg', angle, pente, defaut_angle),
-                                         ('azimut_deg', aspect, azimut, 'pvgis_profils.PVGIS_ASPECT_DEG')):
+                                         ('azimut_deg', aspect, azimut, defaut_aspect)):
         # R1 (P4) — une valeur DÉCLARÉE est celle servie, série ou repli.
         # ADEV124 — non déclarée, elle est SUPPOSÉE, repli compris (plein sud).
         lu = declare is not None

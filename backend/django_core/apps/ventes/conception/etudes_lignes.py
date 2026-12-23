@@ -308,6 +308,7 @@ def etude_ci_calculee(devis, preparation, lignes=None, *, entrees=None):
         CLE_PRODUCTION_FIGEE, CLE_PRODUCTION_FIGEE_RASANTE, CLE_TAILLE_CREATION, VERSION_MOTEUR,
         _source_production, bloc_etude_ci_stocke, etudier_ci, provenance_lignes_du_devis)
     from apps.ventes.domain.inclinaison_etudes import plan_de_l_etude_ci
+    from apps.ventes.domain.pose_dessinee import production_dessinee
     devis = avec_lignes(devis, lignes)
     params, base = preparation['params'], preparation['base']
     corps = dict(entrees or {}, mode=preparation['mode'], taille_explicite_kwc=preparation['kwc'])
@@ -323,7 +324,11 @@ def etude_ci_calculee(devis, preparation, lignes=None, *, entrees=None):
             verdict_creation=params.get(CLE_TAILLE_CREATION),
             provenance_corps=None if entrees else provenance_lignes_du_devis(), base_production=base)
     if preparation['hyp_base'] and etude.get('bilan') is not None:
-        etude['hypotheses'] = list(etude.get('hypotheses') or []) + [preparation['hyp_base']]
+        hyp = preparation['hyp_base']
+        if not base and production_dessinee(etude.get('production')):
+            hyp = dict(hyp, source=str(hyp['source']).replace(
+                'production de la ville', 'production estimée à la pose dessinée au calepinage', 1))
+        etude['hypotheses'] = list(etude.get('hypotheses') or []) + [hyp]
     if etude.get('bilan') is None:
         return etude, None
     return etude, dict(bloc_etude_ci_stocke(etude, mono=preparation['mono']), version=VERSION_MOTEUR,

@@ -1085,7 +1085,8 @@ def production_annoncee_du_devis(devis_id, company):
     cree = getattr(devis, 'date_creation', None)
     jour = cree.date() if hasattr(cree, 'date') else cree
     return {'regles_a_jour': regles_au_moins(devis, REGLES_POSE_REELLE_2111),
-            'servie': base is not None, 'motif': motif,
+            # D-ACAL-325 : une base ESTIMÉE aux pans dessinés n'est pas une pose simulée servie
+            'servie': base is not None and base.get('source') != 'pose_dessinee', 'motif': motif,
             # D-ACAL-310 : base servie mais simulation incomplète (borne haute), lu sur le fait
             'incomplete': isinstance(base, dict) and base.get('complete') is False,
             'signe': devis_est_signe(devis),
