@@ -30,7 +30,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 const mocks = vi.hoisted(() => ({ hasPermission: vi.fn(() => false) }))
 vi.mock('../../hooks/useHasPermission', () => ({
   useHasPermission: (code) => mocks.hasPermission(code),
-  useCanListAssignableUsers: () => true,
+  useIsAdmin: () => false, useCanListAssignableUsers: () => true,
 }))
 
 /* ACAL1293 — la VRAIE coque (étape Toit guidée) lit d'autres routes (parcours, layout, résultat…) : toute méthode non

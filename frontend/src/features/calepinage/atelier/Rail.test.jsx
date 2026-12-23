@@ -48,7 +48,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
   useHasPermission: (code) => mocks.hasPermission(code),
-  useCanListAssignableUsers: () => true,
+  useIsAdmin: () => false, useCanListAssignableUsers: () => true,
 }))
 
 import AtelierPanneaux from '../AtelierPanneaux'
