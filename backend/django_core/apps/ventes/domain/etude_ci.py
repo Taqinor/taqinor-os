@@ -938,10 +938,9 @@ def _serie_rasante(site, toit_serie, toit_declare, production, *, figee, bloc_fi
     jamais rappelé — seule la série rasante FIGÉE du devis
     (``production_figee_rasante``, B2) sert, avec ses traces ; ni une pente
     déclarée, ni une autre pose (``toit_rasant``) n'ouvrent de seconde série."""
+    from apps.parametres.pvgis_profils import plan_suppose
     from apps.ventes.moteur_ci.production import (
-        bloc_production_ci, plan_de_production, production_pour_bilan, toit_rasant,
-        traces_production,
-    )
+        bloc_production_ci, plan_de_production, production_pour_bilan, toit_rasant, traces_production)
     from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
     etat = {'lire': None}
     if figee:
@@ -957,7 +956,8 @@ def _serie_rasante(site, toit_serie, toit_declare, production, *, figee, bloc_fi
     def lire():
         if 'bloc' not in etat:
             etat['bloc'] = None
-            lecture = lire_production(site, toit=rasant)
+            with plan_suppose(production.get('inclinaison_supposee_deg')):  # le plan de SA production
+                lecture = lire_production(site, toit=rasant)
             if lecture:
                 prod_r, formes_r, source_r, serie_r = (tuple(lecture) + (None,))[:4]
                 bloc, hyp, al = bloc_production_ci(
@@ -1447,15 +1447,13 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
     site = res.valeur('site') or {}
     toit_declare, toit_serie = _toit_declare(res)
     # D-ACAL-325 — sans pose simulée, la production se calcule aux pans DESSINÉS (brouillon seulement).
-    toit_serie, redessinee = reprendre_au_dessin(
-        devis, toit_serie, production_figee, base_production, lambda: etudier_ci(
-            company, entrees, devis=devis, lead=lead, onduleurs_imposes=onduleurs_imposes,
-            option_avec_imposee=option_avec_imposee, verdict_creation=verdict_creation,
-            provenance_corps=provenance_corps))
-    if redessinee:
-        return redessinee
-    lecture = None if production_figee else lire_production(site, toit=toit_serie)
-    if lecture is None and not production_figee:
+    toit_serie, refaite = reprendre_au_dessin(
+        devis, toit_serie, production_figee, base_production, site=site, toit_declare=toit_declare,
+        lire=lire_production)
+    if refaite:
+        production_figee = production_figee_rasante = None
+    lecture = None if production_figee or refaite else lire_production(site, toit=toit_serie)
+    if lecture is None and not production_figee and not refaite:
         alertes.append(_alerte('production_indisponible', 'production',
                                'Profil PVGIS indisponible : production non calculée, étude omise.',
                                niveau='bloquant'))
@@ -1467,7 +1465,7 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
         hyp_prod, al_prod = traces_production(
             production, source=source_production_figee, toit=toit_declare)
     else:
-        production, hyp_prod, al_prod = production_calculee(
+        production, hyp_prod, al_prod = refaite or production_calculee(
             lecture, site=site, toit=toit_declare, toit_serie=toit_serie, base=base_production)
     alertes.extend(al_prod)
     hypotheses.extend(hyp_prod)

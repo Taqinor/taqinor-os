@@ -267,24 +267,33 @@ def serie_du_toit(lat, lon, toit):
     return dict(serie, plan=plan) if serie else None
 
 
-def reprendre_au_dessin(devis, toit, production_figee, base_production, etudier):
-    """``(toit de la série, étude refaite | None)`` pour ``etude_ci.etudier_ci``.
+def reprendre_au_dessin(devis, toit, production_figee, base_production, *, site, toit_declare, lire):
+    """``(toit de la série, production refaite | None)`` pour ``etude_ci.etudier_ci``.
 
     Sans pose simulée (``base_production``), la production se calcule aux pans dessinés : le toit les
-    porte. Une production figée d'un AUTRE dessin se refait (``etudier`` : la même étude sans elle) ;
-    si PVGIS ne rend rien, la production figée reste."""
+    porte. Une production figée d'un AUTRE dessin se relit (``lire`` : ``etude_ci.lire_production``),
+    au plan supposé du devis, et revient sous la forme de :func:`production_calculee` ; si PVGIS ne
+    rend rien, la production figée reste."""
     from apps.parametres.pvgis_profils import plan_suppose
 
     from .regles_calcul import angle_suppose_du_devis
     if base_production:
         return toit, None
-    dessin = plan_dessine_ci(devis, toit)
+
+    def au_dessin():
+        dessin = plan_dessine_ci(devis, toit)
+        return dessin, dict(toit, plan_dessine=dessin) if dessin else toit
+
+    dessin, toit_du_dessin = au_dessin()
     if figee_d_un_autre_dessin(devis, production_figee, dessin):
         with plan_suppose(angle_suppose_du_devis(devis)):
-            refaite = etudier()
-        if refaite.get('production'):
-            return toit, refaite
-    return (dict(toit, plan_dessine=dessin) if dessin else toit), None
+            toit_relu = au_dessin()[1]
+            lecture = lire(site, toit=toit_relu)
+            refaite = production_calculee(
+                lecture, site=site, toit=toit_declare, toit_serie=toit_relu, base=None) if lecture else None
+        if refaite and refaite[0]:
+            return toit_relu, refaite
+    return toit_du_dessin, None
 
 
 def production_calculee(lecture, *, site, toit, toit_serie, base):
