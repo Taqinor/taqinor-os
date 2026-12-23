@@ -1028,3 +1028,25 @@ test('ACAL988 — WebKit iPhone 13 : tap coin, « + » / « − », plein écran
     await navigateur.close()
   }
 })
+
+// Téléphone (lot téléphone, TEL-*) : mesures réelles que jsdom ne sait pas faire.
+async function ouvrirAuTelephone(page) {
+  await carteRefusee(page.context())
+  const id = await calepinageVide(page.request, { layout: true, site: true })
+  await page.goto(`/calepinage/${id}`)
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible({ timeout: 240_000 })
+}
+const boite = (page, selecteur) => page.locator(selecteur).first().boundingBox()
+
+test.describe('TEL-COUCHE — téléphone couché 844×390', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+  test('le corps de la feuille de réglages a au moins la moitié de l’écran et la carte reste visible', async ({ page }) => {
+    test.setTimeout(600_000)
+    await ouvrirAuTelephone(page)
+    for (const etape of ['cal-etape-toit', 'cal-etape-panneaux']) {
+      await page.getByTestId(etape).click()
+      await expect.poll(async () => (await boite(page, '.cal-coque .cal-panneau-etape-corps'))?.height ?? 0).toBeGreaterThanOrEqual(195)
+      expect((await boite(page, '.cal-coque .cal-coque-centre')).width, 'la carte reste visible').toBeGreaterThanOrEqual(300)
+    }
+  })
+})

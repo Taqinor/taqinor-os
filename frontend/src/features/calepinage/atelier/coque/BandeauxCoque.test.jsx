@@ -1569,3 +1569,16 @@ describe('Attente de la simulation — plusieurs motifs servis, chacun fini par 
     expect(dite.motif).toBe('Part de la consommation non calculée : la simulation attend ceci — Choisissez le mode météo ; Choisissez la fenêtre d’années.')
   })
 })
+
+const FEUILLE_COQUE = () => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+
+describe('TEL-COUCHE — téléphone couché : la feuille de réglages monte à côté du bandeau d’alertes', () => {
+  it('au-dessous de 520 px de haut, le panneau reprend la hauteur des alertes et sa tête se tasse', () => {
+    const css = FEUILLE_COQUE()
+    const debut = css.indexOf('@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px)')
+    expect(debut).toBeGreaterThan(-1)
+    const bloc = css.slice(debut, css.indexOf('\n}', debut))
+    expect(bloc).toContain('margin-top: min(0px, calc(8px - var(--cal-alertes-h, 0px)))')
+    expect(bloc).toContain('.cal-progression-etapes { display: none; }')
+  })
+})

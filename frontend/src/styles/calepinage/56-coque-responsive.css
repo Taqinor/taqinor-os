@@ -1799,3 +1799,19 @@
 @media (min-width: 640px) and (max-width: 899px) {
   .cal-coque .cal-barre-projet .cal-etat-modifie { white-space: normal; max-width: 7rem; line-height: 1.2; }
 }
+
+/* TEL-COUCHE — téléphone couché (844 × 390) : sous le bandeau et les alertes, le corps du panneau tombait à 29 px. Marges et
+   bandeau tassés ; le panneau monte à côté des alertes (qui lui laissent sa colonne) et sa tête tient sur une ligne. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
+  .rp9-host.cal-coque:not([data-presentation='1']) { padding: 8px; gap: 8px; --cal-haut-barre: 68px; --cal-libre-haut: calc(68px + var(--cal-alertes-h, 0px)); }
+  .cal-coque .cal-barre-projet { height: 52px; }
+  .cal-coque .cal-coque-corps { gap: 8px; }
+  .rp9-host.cal-coque:not([data-presentation='1']):not([data-expert='1'][data-etape='resultats']):has(.cal-panneau-etape:not([hidden]):not([data-replie='1'])) .cal-coque-alertes { margin-right: 352px; }
+  .rp9-host.cal-coque:not([data-presentation='1']):not([data-expert='1'][data-etape='resultats']) .cal-panneau-etape:not([data-replie='1']) { margin-top: min(0px, calc(8px - var(--cal-alertes-h, 0px))); }
+  .cal-coque .cal-panneau-etape > .cal-tiroir-poignee[data-bord='gauche'] { top: 112px; }
+  .cal-coque .cal-progression-etapes { display: none; }
+  .cal-coque .cal-panneau-etape-tete { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; padding: 10px 16px 6px; }
+  .cal-coque .cal-panneau-etape-titre { margin: 0; font-size: 1.125rem; }
+  .cal-coque .cal-panneau-etape-corps { padding: 0 16px 8px; }
+  .cal-coque .cal-panneau-etape-pied { padding: 8px 16px; }
+}
