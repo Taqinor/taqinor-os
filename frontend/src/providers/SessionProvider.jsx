@@ -105,7 +105,11 @@ export function SessionProvider({ children }) {
     confirmLeaveIfDirty(isAnyFormDirty()).then((ok) => {
       if (!ok) return
       dismiss()
-      window.location.href = '/login'
+      // R105-11 — même `?next=` que les loaders du routeur (VX65) : Login y revient.
+      const { pathname, search, hash } = window.location
+      const retour = pathname + search + hash
+      window.location.href = retour === '/' || pathname === '/login'
+        ? '/login' : `/login?next=${encodeURIComponent(retour)}`
     })
   }, [dismiss])
 
