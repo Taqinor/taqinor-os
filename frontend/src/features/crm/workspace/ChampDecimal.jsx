@@ -36,11 +36,18 @@ const enCours = (texte) => /^-?[.,]?$|^-?\d{1,3}(\s\d{3})*\s\d{1,2}$/.test(texte
 /* `entier` : un compte entier (`type="number"` lit « 6,5 » comme 65 lui aussi).
    Une saisie refusée rend au champ sa valeur d'avant la frappe : le « 6 » tapé
    en chemin vers « 6,5 » ne s'enregistre pas. */
-export default function ChampDecimal({ value, onValue, invalid, onBlur, entier = false, ...props }) {
+export default function ChampDecimal({
+  value, onValue, invalid, onBlur, entier = false, refus: refusPorte, onRefus, ...props
+}) {
   const lire = entier ? lireEntier : lireDecimal
   const [brouillon, setBrouillon] = useState(null)
   const [depart, setDepart] = useState('') // valeur à l'entrée dans la frappe
-  const [refus, setRefus] = useState(null) // { texte, pour : valeur gardée }
+  // { texte, pour : valeur gardée } — porté par l'écran quand il fournit
+  // `onRefus` : le refus survit alors au démontage du champ.
+  const [refusLocal, setRefusLocal] = useState(null)
+  const porte = typeof onRefus === 'function'
+  const refus = porte ? refusPorte : refusLocal
+  const setRefus = porte ? onRefus : setRefusLocal
   const gardee = String(value ?? '')
   // Le refus ne vaut que pour la valeur qu'il accompagne (autre lead, autre
   // source qui écrit le champ : il disparaît).

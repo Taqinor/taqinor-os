@@ -118,6 +118,23 @@ describe("D-ACAL-154 — onAction('open-devis', 'auto') du rail reprend la taill
     sessionStorage.clear()
   })
 
+  it('cible refusée (« 1.234,5 ») → le bouton du rail retient le devis', async () => {
+    crmApi.getLead.mockImplementation((id) => Promise.resolve({
+      data: { id, nom: 'Ali', prenom: 'Ben', stage: 'NEW', is_archived: false, devis_auto: { pret: true, manquants: [] } },
+    }))
+    sessionStorage.setItem('taqinor.lw.contextTab', 'devis')
+    renderEdit()
+    const champ = await screen.findByTestId('lw-devis-kwc')
+    fireEvent.change(champ, { target: { value: '4.2' } })
+    fireEvent.blur(champ)
+    fireEvent.change(champ, { target: { value: '1.234,5' } })
+    fireEvent.blur(champ)
+    fireEvent.click(screen.getByText('open-devis-auto'))
+    expect(screen.queryByTestId('panneau-devis')).toBeNull()
+    expect(screen.getByText(/Écrivez par exemple 1234,5/)).toBeInTheDocument()
+    sessionStorage.clear()
+  })
+
   it('rien tapé → aucune taille (comportement d’avant)', async () => {
     renderEdit()
     fireEvent.click(screen.getByText('open-devis-auto'))
