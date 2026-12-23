@@ -7,7 +7,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 
 | Tâche | Branche | SHA de tête | État |
 |---|---|---|---|
-| T1 rapport PDF lent | `lot69/cloud2-rapport-rapide` | — | en cours |
+| T1 rapport PDF lent | `lot69/cloud2-rapport-rapide` | `022394f4` | FAIT ; un test voisin rouge à départager sur Postgres (voir section) |
 | T2 ville inconnue | `lot69/cloud2-ville-inconnue` | — | en cours |
 | T3 câbles, niveau de règles | `lot69/cloud2-cables-niveau` | — | en cours |
 | T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | — | en cours |
@@ -25,6 +25,17 @@ fermé) avec les deux buckets, base de test migrée à froid puis clonée une fo
 
 À noter : T1 à T4 ont été lancées ensemble (consigne de l'orchestrateur du portable, huit agents). T3 et T4 peuvent
 toutes deux toucher `apps/calepinage/services/simulation.py` (lignes différentes) : conflit possible à l'assemblage.
+
+## T1 — `lot69/cloud2-rapport-rapide` @ `022394f4aadb139bcf0a17ffa8a53fcd3c9b41e6` — FAIT
+
+- Correction, un seul fichier produit (`apps/calepinage/services/rapport/pertes.py::CSS_SECTION`) : `table-layout:fixed`, colonnes 6/20/8/12/12 %, la source prend le reste (à 5 %, « Étape » touchait la bordure) ; `overflow-wrap:anywhere` gardé ; en-têtes kWh à la ligne ; table IAM en `width:auto` ; liste plate (`pertes-plates`) à 34/11/reste.
+- Mesure (même machine, autres agents actifs, données synthétiques avec sources et URL longues) : AVANT 30,9 s et 25 pages (charge 2,4) ; APRÈS 8,9 s et 24 pages (charge 4,0). Les 127 s du constat ne sont pas reproduites ici (données d'essai plus légères) ; le rapport est ×3,5 plus rapide sous une charge plus forte.
+- Images regardées (agent, puis orchestrateur de cette session sur la page 7 avant / après et la liste plate après) : après, tout tient dans les marges, les URL se coupent dans leur cellule, colonnes lisibles, « Poste » plus large qu'avant. AVANT, la liste plate sortait de la page (source tronquée, « Part (%) » une lettre par ligne) : ce défaut-là est corrigé aussi.
+- Tests : cas neuf `test_la_table_des_pertes_a_des_largeurs_fixes` dans `test_calx300_section_pertes.py`, rouge sur l'ancien CSS (36 tests, 1 échec), vert après. `test_calx297`, `test_calx300*`, `test_calx306` verts, tests existants non modifiés.
+- Garde de rendu : `VERSION_RENDU` 3 → 4 (le document imprimé change) et valeur refigée par `garde_rendu.py` ; l'assertion qui épingle la version dans `test_acal_empreinte_livrable.py` passe de 3 à 4, comme au commit `452a7759cb`. À refiger à l'assemblage si une autre lane touche le rendu.
+- À DÉPARTAGER : `test_acal_empreinte_livrable.py::test_insensible_aux_champs_volatils` est rouge dans le run de l'agent, et il dit qu'il l'est aussi avec les deux fichiers de la base ; mais ce run tournait sur une base SANS migrations (base Postgres de la session pas prête). Rejeu sur la base migrée : résultat ajouté plus bas quand il sera fait.
+- Gardes : `lint-imports`, `check_test_placement`, `py_compile` OK ; `check_forme_code` et `check_services_appeles` : seuls les deux constats de la base.
+- Hors périmètre, vu : dans le diagramme de cascade (`services/diagramme_pertes.py`), un libellé long est tronqué (« mbrage proche… »), avant comme après.
 
 ## Constat sur la base (pas de cette session)
 
