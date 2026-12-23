@@ -179,8 +179,8 @@ MOTIF_VIEILLISSEMENT_PLUSIEURS = (
 
 MENTION_PLUSIEURS_GROUPES = (
     'Plusieurs groupes de batteries sont déclarés : ils sont dispatchés comme '
-    'UNE banque (c’est le même point de livraison). L’énergie restituée et le '
-    'nombre de cycles ne sont donc PAS publiés groupe par groupe — les '
+    'une seule banque (c’est le même point de livraison). L’énergie restituée et le '
+    'nombre de cycles ne sont donc pas publiés groupe par groupe — les '
     'répartir au prorata serait un chiffre inventé.')
 
 MOTIF_RESERVE_EN_DOUBLE = (

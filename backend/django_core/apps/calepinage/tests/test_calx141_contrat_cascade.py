@@ -1005,6 +1005,8 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
 
     SIGLES = frozenset(('PVGIS', 'PVSYST', 'MPPT', 'HTTP', 'HTML', 'NASA', 'STC', 'NOCT', 'TSRF', 'IEC', 'NREL',
                         'ASHRAE', 'IANA', 'NOAA', 'ACAL', 'CALX', 'TGBT', 'DISC', 'ERBS', 'PERC'))
+    # Liste fermée : un seuil plus bas que quatre lettres prendrait les sigles (PV, MPP, DC, AC…).
+    MOTS_COURTS = ('UNE', 'UN', 'PAS', 'NON', 'NE', 'NI', 'OU', 'ET', 'OR')
 
     def test_aucune_reference_ni_motif_d_etape_n_est_en_capitales(self):
         import importlib
@@ -1013,7 +1015,8 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
 
         from apps.calepinage.services import etapes
 
-        mot = re.compile(r'(?<![\w/_.-])[A-ZÉÈÀÙÂÊÎÔÛÇ]{4,}(?![\w/_.-])')
+        courts = '|'.join(self.MOTS_COURTS)
+        mot = re.compile(rf'(?<![\w/_.-])(?:[A-ZÉÈÀÙÂÊÎÔÛÇ]{{4,}}|{courts})(?![\w/_.-])')
         trouves = []
         for info in pkgutil.iter_modules(etapes.__path__):
             module = importlib.import_module(f'{etapes.__name__}.{info.name}')

@@ -36,7 +36,7 @@ LIBELLE = 'Couverture de neige'
 
 REFERENCE = (
     'Aurora — System Losses : « Shading, snow, and soiling losses can all be '
-    'specified on an annual OR monthly basis. » ; neige par défaut 0 % chez '
+    'specified on an annual or monthly basis. » ; neige par défaut 0 % chez '
     'Aurora, jamais supposée ici '
     '(https://help.aurorasolar.com/hc/en-us/articles/220450107-System-Losses)'
     '.')
