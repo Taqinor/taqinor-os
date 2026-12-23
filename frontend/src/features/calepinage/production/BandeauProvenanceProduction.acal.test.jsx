@@ -441,7 +441,7 @@ describe('R104-4 / R104-6 — une part absente dit pourquoi et quel champ la dé
     expect(t).not.toHaveTextContent('saisissez la consommation')
     const champ = t.querySelector('[data-tuile="champ-a-renseigner"]')
     expect(champ).toHaveTextContent(attendu.champ)
-    expect(within(champ).getByRole('link', { name: 'Ouvrir la fiche du lead' })).toHaveAttribute('href', `/crm/leads/${attendu.cible.lead}`)
+    expect(within(champ).getByRole('link', { name: 'Ouvrir la fiche du lead' })).toHaveAttribute('href', `/crm/leads/${attendu.cible.lead}?champ=facture_hiver`)
   })
 
   it('servie sans cible : le champ sans lien ; sans champ (hors réseau) : la raison seule', () => {

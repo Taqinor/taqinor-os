@@ -3,12 +3,19 @@ import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { manqueClair } from './nomsPertes'
 
+const CHAMPS_FICHE_LEAD = { facture: 'facture_hiver' }
+
 /* Lien vers le champ exact d'une cible de parcours (ACAL397) : onglet +
    `champ`, ou l'écran des réglages. Partagé par « Ce qui manque encore »
    et l'état « résultat incomplet ». */
 export function lienManque(calepinageId, cible) {
   // Critique O (A3) — la facture du lead se renseigne sur SA fiche (`suppositions.py::cible_fiche_du_lead`).
-  if (cible?.lead) return `/crm/leads/${encodeURIComponent(cible.lead)}`
+  // R104-4 — la fiche s'ouvre SUR le champ servi (`LeadDetailPage` lit `?champ=<champ du lead>`) : « facture » est le
+  // nom que le serveur donne à la facture mensuelle de la fiche (`facture_hiver`), tout autre champ passe tel quel.
+  if (cible?.lead) {
+    const champLead = CHAMPS_FICHE_LEAD[cible.champ] ?? cible.champ
+    return `/crm/leads/${encodeURIComponent(cible.lead)}${champLead ? `?champ=${encodeURIComponent(champLead)}` : ''}`
+  }
   // R44-8 (rejeu 9) — la fiche technique d'un produit sans fiche s'ouvre sur SA fiche du catalogue (`StockList` lit
   // `?produit=`), comme « Pour un résultat complet » des Résultats ; pas sur l'onglet Matériel électrique.
   if (cible?.produit_id != null) return `/stock?produit=${encodeURIComponent(cible.produit_id)}`
