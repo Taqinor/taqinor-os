@@ -1924,8 +1924,12 @@ def _rendre_plan_pose_svg(calepinage, *, moment=None, **options):
     # ACAL231 - la garde ne porte que sur les textes du catalogue / du moteur
     # (le bandeau), jamais sur le titre ou les libellés de pan SAISIS.
     _verifier_absence_d_argent('\n'.join(bandeau))
-    return _rendre_plan_svg(calepinage, contenu=CONTENU_POSE, moment=moment, bandeau=bandeau,
-                            affectation=affectation_servie(resultat), **options)
+    from .documents.legende_suite import plan_pose_avec_suite
+    return plan_pose_avec_suite(
+        lambda lignes, **plus: _rendre_plan_svg(calepinage, contenu=CONTENU_POSE, moment=moment, bandeau=lignes,
+                                                affectation=affectation_servie(resultat), **options, **plus),
+        bandeau, titre=options.get('titre') or 'Plan de pose — %s' % calepinage,
+        sous_titre=options.get('sous_titre', ''), pied=options.get('pied') or pied_du_calepinage(calepinage, moment=moment))
 
 
 def rendre_plan_pose_pdf(calepinage, *, company=None, **options):
@@ -1952,6 +1956,10 @@ def _rendre_plan_svg(calepinage, *, contenu=CONTENU_IMPLANTATION, moment=None,
     geometrie = teinter_geometrie(calepinage, contenu, options.get('affectation'))  # ACAL1726
     if contenu == CONTENU_MASSE and not geometrie.get('parcelle'):
         raise PlancheRefusee(MOTIF_SANS_PARCELLE, champ='parcelle')
+    reportees, legende = options.pop('chaines_reportees', None), geometrie.get('legende_chaines')
+    if reportees is not None and legende:  # la légende des chaînes passe à la suite
+        reportees.extend(legende['chaines'])
+        geometrie = dict(geometrie, legende_chaines=dict(legende, chaines=[]))
     titre = options.pop('titre', None) or '%s — %s' % (
         TITRE_DE_CONTENU.get(contenu, 'Plan'), calepinage)
     return svg_de_planche(

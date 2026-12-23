@@ -33,6 +33,7 @@ from html import escape
 
 from django.test import SimpleTestCase
 
+from apps.calepinage.services import planche
 from apps.calepinage.services.rangees import rangees_du_pan
 from apps.calepinage.services.planche import (
     CARACTERES_PAR_LIGNE_LEGENDE, CONTENU_IMPLANTATION, CONTENU_POSE, CONTENU_TOITURE, GRIS_MODULE,
@@ -1768,3 +1769,40 @@ class PlancheTeinteeParChaineTest(SimpleTestCase):
         table = affectation((1, ['z1#1', 'z1#2', 'z1#3', 'z1#4', 'z1#5', 'z1#6']))
         base = geometrie_de_planche(calepinage.roof_layout)
         self.assertEqual(teinter_geometrie(calepinage, CONTENU_IMPLANTATION, table), base)
+
+
+class BandeauDUneGrandeToiturePoseTest(SimpleTestCase):
+    """P100 — à 400 modules, les chaînes ne sortent plus de la feuille."""
+
+    def _rendre(self, nombre):
+        cles = ['z1#%d' % (k + 1) for k in range(nombre)]
+        chaines = [(c + 1, cles[c * 18:(c + 1) * 18])
+                   for c in range((nombre + 17) // 18)]
+        servies = {c: {'voc_froid_v': 650.5, 'temperature_froide_c': -5.0,
+                       'temperature_source': 'saisie', 'chaine_affichee': c}
+                   for c, _cles in chaines}
+        resultat = {'electrique': {'affectation': affectation(*chaines)}}
+        calepinage = FauxCalepinage(
+            roof_layout=layout_en_grille(nombre, 40, 1.8, 1.2))
+        with mock.patch('apps.calepinage.selectors.resultat_servi',
+                        return_value=resultat), \
+                mock.patch('apps.calepinage.services.tensions_chaines.'
+                           'chaines_servies', return_value=servies), \
+                mock.patch('apps.calepinage.services.documents.plan_cablage.'
+                           '_consigne_dc_de_societe', return_value=''):
+            return planche._rendre_plan_pose_svg(calepinage, moment=MOMENT), \
+                len(chaines)
+
+    def test_tout_tient_sur_les_feuilles_et_rien_ne_manque(self):
+        for nombre in (400, 2000):
+            svg, chaines = self._rendre(nombre)
+            for y in re.findall(r'<text x="[-\d.]+" y="([-\d.]+)"', svg):
+                self.assertLessEqual(float(y), 297.0)
+            for numero in range(1, chaines + 1):
+                self.assertIn('>Chaîne %d — ' % numero, svg)
+                self.assertIn('>Chaîne %d : ' % numero, svg)
+            self.assertIn('suite 1/', svg)
+
+    def test_une_petite_toiture_reste_sur_une_feuille(self):
+        svg, _chaines = self._rendre(60)
+        self.assertEqual(svg.count('<svg '), 1)

@@ -249,6 +249,30 @@ def _colonne_de_legende(chaines, sans_chaine):
     return lignes
 
 
+#: Bas de la colonne A4 : la barre d'échelle commence dessous.
+_BAS_COLONNE_MM = 178.0
+
+
+def _colonne_a_la_suite(lignes, chaines, sans_chaine):
+    """``(lignes, blocs)`` : les lignes de chaîne de ``lignes`` (toujours en
+    tête) remplacées par le renvoi, et leurs blocs pour les feuilles de
+    suite."""
+    de_chaines = _colonne_de_legende(chaines, sans_chaine)
+    debut = 1 if sans_chaine else 0
+    groupes = []
+    for couleur, texte in de_chaines[debut:]:
+        if couleur or not groupes:
+            groupes.append([])
+        groupes[-1].append((couleur, texte))
+    blocs = []
+    for groupe in groupes:
+        _m, bas = _legende_a4(groupe, 0.0, 0.0)
+        blocs.append((bas - 6.0, lambda x, y, g=groupe: ''.join(
+            _legende_a4(g, x, y - 6.0)[0][1:])))
+    renvoi = [(None, 'Légende des chaînes : voir à la suite.')]
+    return lignes[:debut] + renvoi + lignes[len(de_chaines):], blocs
+
+
 def _legende_a4(lignes, x, y):
     morceaux = ['<text x="%s" y="%s" font-size="3.6" font-weight="bold" '
                 'fill="%s">LÉGENDE</text>' % (_n(x), _n(y), NOIR)]
@@ -948,7 +972,7 @@ def _pied_a4(texte):
 
 
 def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
-                    fixation=None, reperes=(), hors_pan=(), obstacles=()):
+                    fixation=None, reperes=(), hors_pan=(), obstacles=(), suites=None):
     """Le SVG A4 d'UN pan posé."""
     from .documents.plan_cablage import LEGENDE_SENS
 
@@ -1013,11 +1037,24 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
     lignes += _encart_fixation(fixation)
     lignes += _legende_des_reperes(reperes, hors_pan)
     _verifier_absence_d_argent('\n'.join(t for _c, t in lignes))
-    legende, _y = _legende_a4(lignes, COLONNE_X_MM, 28.0)
+    legende, bas = _legende_a4(lignes, COLONNE_X_MM, 28.0)
+    reportes = []
+    if suites is not None and bas > _BAS_COLONNE_MM and len(chaines) > 1:
+        lignes, reportes = _colonne_a_la_suite(lignes, chaines, not entrees)
+        legende, bas = _legende_a4(lignes, COLONNE_X_MM, 28.0)
     corps += legende
     corps.append(_fleche_nord_svg(FORMAT_A4_MM[0] - 16.0, 150.0))
     corps.append(_barre_echelle_svg(COLONNE_X_MM, 182.0, echelle))
     corps += _pied_a4(pied)
+    if reportes:
+        from .documents.legende_suite import feuilles_de_suite
+        suites.extend(_svg_a4(f) for f in feuilles_de_suite(
+            reportes, titre=titre, pied_morceaux=_pied_a4(pied),
+            format_mm=FORMAT_A4_MM, colonnes=3))
+    return _svg_a4(corps)
+
+
+def _svg_a4(corps):
     largeur, hauteur = FORMAT_A4_MM
     return ('<svg xmlns="http://www.w3.org/2000/svg" version="1.1" '
             'width="%smm" height="%smm" viewBox="0 0 %s %s">%s</svg>'
@@ -1040,13 +1077,18 @@ def _svgs_de_pans(roof_layout, affectation, *, pied='', fixation=None):
     garnis = [pan for pan in pans if pan['modules']]
     par_pan, hors_pan = _repartition_des_reperes(
         _reperes_locaux(roof_layout), pans)
-    return [_feuille_de_pan(pan, modules, entrees, pans, pied,
-                            geometrie.get('zones_interdites') or (),
-                            (fixation or {}).get(pan['repere']),
-                            par_pan.get(pan['repere'], ()),
-                            hors_pan if pan is garnis[-1] else (),
-                            geometrie.get('obstacles') or ())
-            for pan in garnis]
+    feuilles = []
+    for pan in garnis:
+        suites = []
+        feuilles.append(_feuille_de_pan(
+            pan, modules, entrees, pans, pied,
+            geometrie.get('zones_interdites') or (),
+            (fixation or {}).get(pan['repere']),
+            par_pan.get(pan['repere'], ()),
+            hors_pan if pan is garnis[-1] else (),
+            geometrie.get('obstacles') or (), suites=suites))
+        feuilles += suites
+    return feuilles
 
 
 def feuilles_de_pans(calepinage, *, moment=None):
