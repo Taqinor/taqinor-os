@@ -78,6 +78,24 @@ def _sur_calepinage_simule_batterie(sender, calepinage=None, company_id=None, **
 calepinage_simule.connect(_sur_calepinage_simule_batterie, dispatch_uid='ventes_batterie_brouillons_simule')
 
 
+def _sur_calepinage_simule_conception(sender, calepinage=None, company_id=None, **kwargs):
+    """D-ACAL-324 — sans batterie, le bilan de la simulation fait foi aussi sur la fiche du lead :
+    après validation de la transaction, la conception qui ne l'a pas lu est relancée. Ne lève jamais."""
+    try:
+        from django.db import transaction
+
+        from .conception.receivers import suivre_la_simulation
+        calepinage_id, lead_id = getattr(calepinage, 'pk', None), getattr(calepinage, 'lead_id', None)
+        if company_id and calepinage_id and lead_id:
+            transaction.on_commit(lambda: suivre_la_simulation(company_id, calepinage_id, lead_id), robust=True)
+    except Exception:  # noqa: BLE001 — un abonné ne casse jamais la simulation (D-ENF22-BLE001)
+        logging.getLogger(__name__).warning(
+            'conception du lead : suivi de la simulation raté', exc_info=True)
+
+
+calepinage_simule.connect(_sur_calepinage_simule_conception, dispatch_uid='ventes_conception_bilan_simule')
+
+
 def _vider_catalogue_ci_pret(sender, instance, **kwargs):
     """CAD177 (nocturne e2e CIQ127) — « catalogue C&I prêt » (ALEA50, cache
     5 min par société) : un article ou des forfaits C&I enregistrés le rendent
