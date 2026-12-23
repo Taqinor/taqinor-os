@@ -702,6 +702,7 @@ def _obstacles_du_pan(zone, local, rang_pan):
             'largeur': est_ouest,
             'hauteur': nord_sud,
             'hauteur_m': _nombre(obstacle.get('heightM')),
+            'rayon_m': _nombre(obstacle.get('rayonM')) if obstacle.get('forme') == 'cercle' else None,
             'provenance': str(obstacle.get('provenance') or ''),
         })
     return obstacles

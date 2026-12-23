@@ -80,14 +80,28 @@ def _texte_d_orientation(pan):
         else ' · '.join(mentions)
 
 
-#: P96-12 — le nom d'un obstacle sur un plan (mêmes mots que l'atelier).
+#: P96-12 — le nom d'un obstacle sur un plan : les libellés de l'atelier (``OBSTACLE_TYPES``).
+#: Sans type, type inconnu ou « autre » : « Obstacle ».
 NOMS_D_OBSTACLES = {
-    'cheminee': 'Cheminée', 'ventilation': 'VMC',
-    'chien_assis': 'Chien-assis', 'edicule': 'Édicule', 'antenne': 'Antenne',
-    'lanterneau': 'Lanterneau', 'exutoire': 'Exutoire',
-    'climatiseur': 'Climatiseur', 'citerne': 'Citerne',
+    'cheminee': 'Cheminée', 'ventilation': 'Ventilation / VMC',
+    'chien_assis': 'Chien-assis / lucarne', 'edicule': 'Édicule / local technique',
+    'antenne': 'Antenne / parabole', 'lanterneau': 'Lanterneau', 'exutoire': 'Exutoire de fumée',
+    'climatiseur': 'Climatiseur / groupe de clim', 'citerne': 'Citerne / réservoir',
     'garde_corps': 'Garde-corps', 'joint_dilatation': 'Joint de dilatation',
 }
+
+
+def _cotes_d_obstacle(obstacle):
+    """Les cotes ENREGISTRÉES : diamètre d'un rond, sinon les deux côtés ; la hauteur seulement si elle est connue."""
+    from .planche import texte_de_longueur
+
+    if obstacle.get('rayon_m'):
+        cotes = 'Ø %s' % texte_de_longueur(2 * obstacle['rayon_m'])
+    else:
+        cotes = '%s × %s' % (texte_de_longueur(obstacle['largeur']), texte_de_longueur(obstacle['hauteur']))
+    if (obstacle.get('hauteur_m') or 0) > 0:
+        cotes += ' · haut. %s' % texte_de_longueur(obstacle['hauteur_m'])
+    return cotes
 
 
 def _coins_d_obstacle(obstacle):
@@ -97,13 +111,13 @@ def _coins_d_obstacle(obstacle):
 
 
 def _nom_d_obstacle(obstacle, vers_feuille):
-    """Le nom écrit sous l'obstacle dessiné ; type inconnu : « Obstacle »."""
+    """Le nom puis les cotes, écrits sous l'obstacle dessiné (les deux plans)."""
     points = [vers_feuille(c) for c in _coins_d_obstacle(obstacle)]
-    return ('<text x="%.2f" y="%.2f" font-size="2.6" text-anchor="middle" '
-            'fill="#000000">%s</text>'
-            % (sum(p[0] for p in points) / 4.0,
-               max(p[1] for p in points) + 2.8,
-               NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle')))
+    x = sum(p[0] for p in points) / 4.0
+    y = max(p[1] for p in points) + 2.8
+    lignes = (NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'), _cotes_d_obstacle(obstacle))
+    return ''.join('<text x="%.2f" y="%.2f" font-size="2.6" text-anchor="middle" fill="#000000">%s</text>'
+                   % (x, y + 2.9 * rang, texte) for rang, texte in enumerate(lignes))
 
 
 def _noms_des_pans(geometrie, vers_feuille, coins_du_module):

@@ -451,6 +451,21 @@ class CotesDuToitSeulTest(SimpleTestCase):
                       svg_de_planche(geometrie_de_planche(LAYOUT)))
         self.assertIn('>Cheminée</text>', ''.join(_svgs_de_pans(LAYOUT, [])))
 
+    def test_plan_obstacle_porte_son_nom_et_ses_cotes(self):
+        import copy
+
+        layout = copy.deepcopy(LAYOUT)
+        obstacle = layout['zones'][0]['obstacles'][0]
+        svg = svg_de_planche(geometrie_de_planche(layout))
+        self.assertIn('>Cheminée</text>', svg)
+        self.assertIn('>1,20 m × 0,80 m</text>', svg)  # hauteur inconnue : pas de cote
+        obstacle.update(type='ventilation', heightM=0.6, forme='cercle', rayonM=0.4)
+        svg = svg_de_planche(geometrie_de_planche(layout))
+        self.assertIn('>Ventilation / VMC</text>', svg)
+        self.assertIn('>Ø 0,80 m · haut. 0,60 m</text>', svg)
+        del obstacle['type']
+        self.assertIn('>Obstacle</text>', svg_de_planche(geometrie_de_planche(layout)))
+
     def test_p102_20_la_feuille_du_pan_cote_l_obstacle(self):
         import re
 

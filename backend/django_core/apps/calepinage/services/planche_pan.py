@@ -27,7 +27,7 @@ from core.calepinage.geometrie import point_dans_polygone
 from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
 from .planche_mentions import (
-    NOMS_D_OBSTACLES, _coins_d_obstacle, _nom_d_obstacle,
+    NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _nom_d_obstacle,
 )
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
@@ -813,10 +813,8 @@ def _cotes_des_obstacles(pan, obstacles):
     for obstacle in obstacles[:_OBSTACLES_COTES_MAXI]:
         distances, _motif = _distances_aux_rives(
             pan, [{'coins': _coins_d_obstacle(obstacle)}])
-        texte = '%s %s × %s' % (
-            NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'),
-            texte_de_longueur(obstacle['largeur']),
-            texte_de_longueur(obstacle['hauteur']))
+        texte = '%s %s' % (NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'),
+                           _cotes_d_obstacle(obstacle))
         if obstacle.get('provenance') not in ('RELEVE', 'MESURE', ''):
             texte += ', à confirmer'
         if distances:
