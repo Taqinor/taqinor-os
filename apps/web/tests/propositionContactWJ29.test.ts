@@ -3,13 +3,14 @@
 // la dégradation est TOUJOURS propre (404 backend pas encore construit / 5xx /
 // panne réseau -> même message honnête qui renvoie vers WhatsApp), jamais une
 // erreur technique brute affichée au client.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   contactEndpoint,
   buildContactBody,
   normalizeContactResponse,
 } from '../src/lib/proposition';
+import { prevenirEquipe } from '../src/lib/proposition/contactEquipe';
 import {
   corpsDemandeVisite,
   creneauxProposes,
@@ -78,6 +79,28 @@ describe('WJ29 — buildContactBody (normalisation du canal + message)', () => {
 
   it('message absent → chaîne vide (jamais undefined)', () => {
     expect(buildContactBody({ channel: 'rappel' }).message).toBe('');
+  });
+});
+
+describe('P97-14 — prevenirEquipe : le message montré vient du résultat de l’envoi', () => {
+  const reponse = (status: number, corps: unknown) => vi.fn(async () => new Response(JSON.stringify(corps), { status }));
+
+  it('rappel accepté : la demande est postée au proxy, puis confirmée', async () => {
+    const envoyer = reponse(200, { ok: true, detail: 'Merci — nous vous rappelons très vite.' });
+    expect(await prevenirEquipe('jeton', 'rappel', envoyer)).toEqual({ ok: true, message: 'Merci — nous vous rappelons très vite.' });
+    const [url, init] = envoyer.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/proposition-contact');
+    expect(JSON.parse(String(init.body))).toEqual({ token: 'jeton', channel: 'rappel', message: '' });
+  });
+
+  it('rappel non passé : jamais « Merci », mais WhatsApp en secours', async () => {
+    const panne = vi.fn(async () => { throw new Error('réseau'); });
+    for (const envoyer of [panne, reponse(200, { ok: false }), reponse(502, {})]) {
+      const r = await prevenirEquipe('jeton', 'rappel', envoyer as unknown as typeof fetch);
+      expect(r.ok).toBe(false);
+      expect(r.message).toMatch(/WhatsApp/);
+    }
+    expect(await prevenirEquipe('jeton', 'whatsapp', panne as unknown as typeof fetch)).toEqual({ ok: false, message: null });
   });
 });
 

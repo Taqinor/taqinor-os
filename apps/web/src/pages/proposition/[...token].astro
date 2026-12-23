@@ -1767,8 +1767,6 @@ const ecoRetourAns = (variante: 'sans' | 'avec') =>
 // « Demander un rappel » = appeler le numéro TAQINOR (NAP), jamais le numéro du
 // client. Numéro réel (= lib/nap NAP.phone), affiché tel quel.
 const waLink = ok ? whatsappLink(reference) : '';
-const TAQINOR_TEL = '+212661850410';
-const callbackHref = ok ? `tel:${TAQINOR_TEL}` : '';
 // WJ85 — « Discuter » et « Poser une question » pointaient vers le MÊME
 // waLink (un seul message générique) : deux boutons faisant la même chose au
 // point de décision de la page lisent comme du remplissage. Prérempli DISTINCT
@@ -5991,7 +5989,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         )}
 
       {/* ── WJ12/WJ29 · CONTACT AU MOINDRE DOUTE (avant la signature) ─────── */}
-      {/* WJ29 — les trois boutons gardent leur lien instantané (wa.me / tel:)
+      {/* WJ29 — les boutons WhatsApp gardent leur lien instantané (wa.me)
           intact, ET notifient l'équipe en interne via le proxy same-origin
           /api/proposition-contact (dégrade toujours proprement — voir script
           ci-dessous). `data-contact-channel` pilote le canal envoyé.
@@ -6047,18 +6045,18 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               </svg>
               <span data-i18n data-fr="Discuter sur WhatsApp" data-en="Chat on WhatsApp" data-ar="الدردشة على واتساب">Discuter sur WhatsApp</span>
             </a>
-            {callbackHref ? (
-              <a
-                href={apercuInterne ? undefined : callbackHref}
-                aria-disabled={apercuInterne || undefined}
+            {ok ? (
+              <button
+                type="button"
+                disabled={apercuInterne || undefined}
                 data-contact-channel="rappel"
-                class={`btn-pill inline-flex items-center justify-center gap-2${apercuInterne ? ' pointer-events-none opacity-50' : ''}`}
+                class={`btn-pill inline-flex items-center justify-center gap-2 disabled:opacity-50${apercuInterne ? ' pointer-events-none' : ''}`}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/>
                 </svg>
                 <span data-i18n data-fr="Demander un rappel" data-en="Request a callback" data-ar="طلب معاودة الاتصال">Demander un rappel</span>
-              </a>
+              </button>
             ) : null}
             <a
               href={apercuInterne ? undefined : waLinkQuestion}
@@ -9337,8 +9335,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
 
 <script>
   // ── WJ29 — « Être contacté » / « Demander un rappel » : notifie l'équipe EN
-  // PLUS du lien instantané (wa.me / tel:), sans jamais le bloquer. On laisse
-  // le navigateur suivre le lien normalement (tel:/wa.me s'ouvrent tout de
+  // PLUS du lien instantané (wa.me), sans jamais le bloquer. On laisse
+  // le navigateur suivre le lien normalement (wa.me s'ouvre tout de
   // suite) et on poste en parallèle vers le proxy same-origin — un échec ne
   // gêne jamais le client, il garde de toute façon son canal instantané.
   // PV80 — l'échéancier « comptant / échelonné » a été retiré de la page (aucune
@@ -9350,9 +9348,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   // longueur d'arc de l'anneau vivent maintenant dans les `peindre` de
   // `lib/proposition/liaisons.ts`, qui appelle les MÊMES fonctions que le
   // rendu serveur — jamais un second formatage maison.
+  import { prevenirEquipe } from '../../lib/proposition/contactEquipe';
   import { ERREUR_TYPE_MODIFICATION, messageEnLangue } from '../../lib/proposition/messagesSignature';
   import {
-    buildContactBody,
     formatMAD,
     formatNumber,
     normalizeOptionResponse,
@@ -9428,27 +9426,14 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       }, 8000);
     }
 
-    async function notifyTeam(channel: ContactChannel): Promise<void> {
-      try {
-        const body = buildContactBody({ channel });
-        const res = await fetch('/api/proposition-contact', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ token, ...body }),
-        });
-        const data = (await res.json()) as { detail?: string };
-        if (data.detail) showConfirm(data.detail);
-      } catch {
-        // Best-effort : le lien instantané (wa.me / tel:) a déjà fait son travail,
-        // on ne montre rien d'alarmant si la notification interne échoue.
-      }
-    }
-
-    contactSection.querySelectorAll<HTMLAnchorElement>('[data-contact-channel]').forEach((el) => {
-      el.addEventListener('click', () => {
+    contactSection.querySelectorAll<HTMLElement>('[data-contact-channel]').forEach((el) => {
+      el.addEventListener('click', async () => {
         const channel = (el.dataset.contactChannel as ContactChannel) || 'rappel';
-        void notifyTeam(channel);
-        if (channel === 'rappel') showConfirm('Merci — nous vous rappelons très vite.');
+        // P97-14 — le rappel n'a pas de lien : le bouton attend le résultat, et reste inactif une fois la demande passée.
+        if (el instanceof HTMLButtonElement) el.disabled = true;
+        const { ok, message } = await prevenirEquipe(token, channel);
+        if (el instanceof HTMLButtonElement) el.disabled = ok;
+        if (message) showConfirm(message);
       });
     });
   }
