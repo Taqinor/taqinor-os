@@ -32,7 +32,7 @@ import {
 } from './batiment';
 import { createShadingUi } from './shadingUi';
 import { serializeLayout } from './prefill';
-import { panDeTest, ctxDeBase, racineDepot } from './harnaisAtelier';
+import { panDeTest, ctxDeBase, racineDepot, atelierPanneauBatiment } from './harnaisAtelier';
 import { CLEARANCE_BY_TYPE } from './types';
 import { FLOORS, FLOOR_HEIGHT_M } from './constants';
 import { type Obstacle } from '../../lib/obstacles';
@@ -553,13 +553,7 @@ describe('BAT-HAUTEURS — une saisie ne vide ni son champ ni celui d’à côt�
   function monter() {
     document.body.innerHTML =
       '<div id="rp9-shade-batiment"><input id="rp9-shade-height" type="text"><p id="rp9-shade-height-note"></p></div>';
-    const zone = { id: 'z1', label: 'Toit', vertices: [], obstacles: [], buildingId: null };
-    const ctx = {
-      areas: [zone], activeAreaId: 'z1', vertices: [], closed: false, obstacles: [], batiments: [],
-      shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
-      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
-    } as unknown as Ctx;
-    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const { ctx, map } = atelierPanneauBatiment('Toit');
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
     return { ctx, ui };
   }
