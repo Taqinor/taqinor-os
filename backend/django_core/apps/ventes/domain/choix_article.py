@@ -112,6 +112,50 @@ def articles_en_ecart(devis, calepinage):
     return ecarts
 
 
+#: Lot 69 (décision d'orchestration, à confirmer par le fondateur) — l'onduleur du devis trop petit pour la pose.
+ONDULEUR_ECRETE = ("L'onduleur du devis (« %s ») écrête %s %% de la production de cette pose. Choisissez un modèle "
+                   "plus puissant à l'étape Électrique, puis dites quel matériel garder.")
+ONDULEUR_NON_REJUGE = ("La pose a changé et l'onduleur du devis n'a pas été rejugé : relancez la simulation du "
+                       "calepinage.")
+
+
+def _onduleur_juge(devis, calepinage, pose):
+    """La phrase sur l'onduleur VENDU d'un brouillon : jugé par l'écrêtage de la simulation (``ecretage_onduleur``,
+    gardé jusqu'à ``SEUIL_PALIER_PCT``), jamais par un rapport de puissances. ``None`` : il tient la pose, ou rien
+    ne dit qu'elle a changé depuis qu'il a été jugé."""
+    from . import ecretage_onduleur as ecretage
+    from .concordance_calepinage import ecart_de_selection
+
+    range_ = (devis.etude_params or {}).get(ecretage.CLE)
+    options = (range_ if isinstance(range_, dict) else {}).get('options')
+    options = {cle: bloc for cle, bloc in (options if isinstance(options, dict) else {}).items()
+               if isinstance(bloc, dict)}
+    champ = 'kwc_option' if ecart_de_selection(devis, calepinage) else 'kwc_calepinage'
+    pertes = [(lu['pct'], (bloc.get('onduleur') or {}).get('designation') or '') for bloc in options.values()
+              if (lu := ecretage.ecretage_au_champ(bloc, bloc.get(champ))) and lu.get('pct') is not None]
+    pct, designation = max(pertes, default=(None, ''))
+    pose_changee = pose is False or any(bloc.get('panneaux') not in (None, ecretage._champ_de_l_option(devis, cle)[0])
+                                        for cle, bloc in options.items())
+    if not pose_changee and (pct is None or pct <= ecretage.SEUIL_PALIER_PCT):
+        return None
+    if pct is not None and ecretage.bloc_frais(devis) is not None:
+        if pct <= ecretage.SEUIL_PALIER_PCT:
+            return None
+        return ONDULEUR_ECRETE % (designation, ('%.1f' % pct).replace('.', ','))
+    vendu = any(ecretage.onduleur_de_l_option(devis, option) for option in ecretage._options_du_devis(devis))
+    return ONDULEUR_NON_REJUGE if pose_changee and vendu else None
+
+
+def ecart_avec_onduleur(devis, calepinage, pose, a_jour, dit):
+    """Ce que l'écart ``dit`` déjà, suivi du jugement de l'onduleur du devis (:func:`_onduleur_juge`), même quand
+    l'étape Électrique désigne toujours le même. BROUILLON seulement ; ``a_jour`` ne change pas : mettre le devis à
+    jour ne changerait pas son onduleur, le choix reste à l'utilisateur. Lecture seule."""
+    if (getattr(devis, 'statut', None) != 'brouillon' or a_jour is None
+            or getattr(devis, 'mode_installation', None) == 'agricole'):
+        return dit
+    return ' '.join(phrase for phrase in (dit, _onduleur_juge(devis, calepinage, pose)) if phrase) or None
+
+
 def articles_a_trancher(devis, resultat):
     """RETIRE du ``resultat`` de la resynchronisation les articles gardés contre le calepinage et rend ceux
     sur lesquels il faut choisir (jamais dans la réponse d'une API)."""

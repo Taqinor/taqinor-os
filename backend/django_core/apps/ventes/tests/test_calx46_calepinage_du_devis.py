@@ -81,6 +81,7 @@ class ContratCalepinageDuDevisTest(SimpleTestCase):
                                  ('exemple_a_rejouer', False),
                                  ('exemple_inconnu', None),
                                  ('exemple_articles', False),
+                                 ('exemple_onduleur_trop_petit', True),
                                  ('exemple_non_repris', False)):
             self.assertIn(variante, doc, variante)
             bloc = doc[variante]['calepinage']
@@ -319,6 +320,56 @@ class CalepinageDuDevisServiTest(TestCase):
         for a_jour in (True, False):
             with mock.patch('apps.ventes.domain.etudes._blocs_horaires_deja_a_jour', return_value=a_jour):
                 self.assertIs(brouillon_production_a_reprendre(devis), not a_jour)
+
+    def _onduleur_du_devis(self, pct=None, *, frais=True, meme_pose=True, panneaux=22, statut='brouillon'):
+        """Lot 69 — le bloc servi d'un devis au 5 kW : ``pct`` d'écrêtage rangé pour la pose simulée de 22 panneaux
+        (``frais`` : l'empreinte rangée est celle du jour), le même onduleur restant désigné."""
+        from apps.ventes.domain import ecretage_onduleur
+
+        devis = self._devis(roof_layout={'result': {'count': 22 if meme_pose else 8}})
+        nom = 'Onduleur réseau 5kW Monophasé'
+        LigneDevisFactory(devis=devis, designation=nom, quantite=1, prix_unitaire=9000,
+                          produit=(ProduitFactory._meta.model.objects.filter(company=self.company, nom=nom).first()
+                                   or ProduitFactory(company=self.company, nom=nom)))
+        if pct is not None:
+            devis.etude_params = {ecretage_onduleur.CLE: {'empreinte': 'du-jour', 'options': {'sans': {
+                'onduleur': {'designation': 'Onduleur réseau 5kW Monophasé'}, 'panneaux': panneaux,
+                'kwc_option': 12.1, 'kwc_calepinage': 12.1, 'histogramme': None, 'vendu': {'pct': pct, 'kwh_an': 9}}}}}
+        devis.statut = statut
+        devis.save(update_fields=['statut', 'etude_params'])
+        calepinage = self._calepinage(devis, empreinte=EMPREINTE if meme_pose else EMPREINTE_AUTRE,
+                                      roof_layout={'result': {'count': 22}})
+        avant = type(devis).objects.filter(pk=devis.pk).values().get()
+        with mock.patch.object(ecretage_onduleur, 'empreinte', return_value='du-jour' if frais else 'autre'), \
+                mock.patch.object(ecretage_onduleur, '_champ_de_l_option', return_value=(22, 550.0)):
+            servi = self._servi(devis)
+            from apps.ventes.selectors_conception import ecart_du_devis_lie
+            if statut == 'brouillon':  # le calepinage dit la même phrase que la page du devis
+                self.assertEqual(ecart_du_devis_lie(devis, calepinage, servi['a_jour']), servi['ecart'])
+        self.assertEqual(type(devis).objects.filter(pk=devis.pk).values().get(), avant)  # rien n'est écrit
+        return [servi['a_jour'], servi['ecart']]
+
+    def test_lot69_l_onduleur_trop_petit_est_dit_par_son_ecretage(self):
+        """Pose passée de 8 à 22 panneaux, le 5 kW toujours désigné : l'écrêtage de la simulation le juge (2 %)."""
+        attendu = bloc_du_contrat('exemple_onduleur_trop_petit')['ecart']
+        self.assertIn('écrête 12,3 %', attendu)
+        self.assertEqual(self._onduleur_du_devis(12.34), [True, attendu])
+        self.assertEqual(self._onduleur_du_devis(2.0), [True, None])
+        panneaux = selectors_calepinage.ECART_PANNEAUX % (22, 8)
+        self.assertEqual(self._onduleur_du_devis(12.34, meme_pose=False), [False, f'{panneaux} {attendu}'])
+        self.assertEqual(self._onduleur_du_devis(1.5, meme_pose=False), [False, panneaux])
+        self.assertEqual(self._onduleur_du_devis(12.34, statut='envoye'), [True, None])  # envoyé : inchangé
+
+    def test_lot69_sans_simulation_a_jour_l_onduleur_n_est_pas_rejuge(self):
+        from apps.ventes.domain.choix_article import ONDULEUR_NON_REJUGE
+
+        panneaux = selectors_calepinage.ECART_PANNEAUX % (22, 8)
+        for options in ({}, {'pct': 1.5, 'frais': False}, {'pct': 12.34, 'frais': False}):
+            self.assertEqual(self._onduleur_du_devis(meme_pose=False, **options),
+                             [False, f'{panneaux} {ONDULEUR_NON_REJUGE}'], options)
+        # Devis déjà mis à jour à 22 panneaux, écrêtage rangé quand il en portait 8 : pas rejugé non plus.
+        self.assertEqual(self._onduleur_du_devis(1.5, frais=False, panneaux=8), [True, ONDULEUR_NON_REJUGE])
+        self.assertEqual(self._onduleur_du_devis(12.34, frais=False), [True, None])  # même pose : rien n'est affirmé
 
     # Rejeu 23 — devis ENVOYÉ 0162 : la pose corrigée dans l'atelier, la resynchronisation refusée par le contrôle
     # électrique. La page du devis le dit (la pose diffère, pourquoi elle n'a pas été reprise) ; le devis garde ses

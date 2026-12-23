@@ -1677,7 +1677,7 @@ def brouillon_production_a_reprendre(devis):
         # R104-7 — l'économie seule diffère : rien à reprendre quand l'étude est déjà celle de ses entrées.
         return not _blocs_horaires_deja_a_jour(devis, *puissances_etude_horaire(devis))
     return (bool(lie) and lie.get('a_jour') is False
-            and not (articles and lie.get('ecart') == phrase_des_articles(articles)))
+            and not (articles and str(lie.get('ecart') or '').startswith(phrase_des_articles(articles))))
 
 
 def _relever_regles_du_brouillon(devis):

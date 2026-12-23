@@ -323,12 +323,14 @@ def ecart_du_devis_lie(devis, calepinage, a_jour):
     """R104-7 — POURQUOI le devis LIÉ n'est pas celui du calepinage, pour l'équipe : la phrase que la page du devis
     sert (``selectors_calepinage._ecart_en_mots``) pour un brouillon ; pour un devis sorti du brouillon, dont le
     verdict et les chiffres ne bougent pas, l'écart d'économie seul. ``None`` : rien à dire. Lecture seule."""
+    from .domain.choix_article import ecart_avec_onduleur
     from .domain.concordance_calepinage import ecart_d_economie
     from .selectors_calepinage import _conception_a_jour, _ecart_en_mots
 
     if getattr(devis, 'statut', None) == 'brouillon':
-        return (_ecart_en_mots(devis, calepinage, _conception_a_jour(devis, calepinage), a_jour)
-                if a_jour is False else None)
+        pose = _conception_a_jour(devis, calepinage)
+        dit = _ecart_en_mots(devis, calepinage, pose, a_jour) if a_jour is False else None
+        return ecart_avec_onduleur(devis, calepinage, pose, a_jour, dit)
     return ecart_d_economie(devis, calepinage) if a_jour else None
 
 
