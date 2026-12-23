@@ -292,6 +292,25 @@ describe('O106-3 — réduire le retrait d’extrémité ne fait jamais perdre d
     expect(baisses).toEqual([]);
   });
 
+  it.each(['extremityM', 'parapetM', 'jointM'] as const)('%s, pose mixte : le compte ne baisse jamais, et chaque panneau respecte la marge', (cle) => {
+    const fautes: string[] = [];
+    for (const t of TOITS_O106) {
+      const parMarge = LATERAUX_O106.map((m) => plat(t, { [cle]: m }));
+      const comptes = parMarge.map((p) => p.mixed!.count);
+      if (comptes.some((n, i) => i > 0 && n < comptes[i - 1])) fautes.push(`${t.nom} : ${comptes.join(' ')}`);
+      if (cle === 'parapetM') continue;
+      const ys = parMarge[0].ringENU.map((p) => p[1]);
+      parMarge.forEach((pose, i) => {
+        const marge = LATERAUX_O106[i] + (cle === 'jointM' ? 0.5 : 0);
+        for (const p of pose.mixed!.panels) {
+          const demi = (((p.orient ?? pose.mixed!.panelOrientation) === 'portrait' ? 2.384 : 1.303) * Math.cos(13 * DEG2RAD)) / 2;
+          if (p.cy - demi < Math.min(...ys) + marge - 0.002 || p.cy + demi > Math.max(...ys) - marge + 0.002) fautes.push(`${t.nom} à ${LATERAUX_O106[i]} m`);
+        }
+      });
+    }
+    expect([...new Set(fautes)]).toEqual([]);
+  });
+
   it('chaque panneau respecte le retrait d’extrémité et le joint, en haut comme en bas', () => {
     const cos = { pente: Math.cos(25 * DEG2RAD), plat: Math.cos(13 * DEG2RAD) };
     const fautes: string[] = [];

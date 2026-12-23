@@ -30,18 +30,19 @@ export function plafondDeRangee(t: ToitEnBandes, v0: number, v1: number, largeur
   for (const v of [v0, v1]) {
     let a = Infinity;
     let b = -Infinity;
-    t.ring.forEach((p, i) => {
+    for (let i = 0; i < t.ring.length; i++) {
+      const p = t.ring[i];
       const q = t.ring[(i + 1) % t.ring.length];
       // Bande d'altitude élargie du débord : un coin toléré hors du toit reste compté.
-      const [bas, haut] = [Math.min(p[1], q[1]), Math.max(p[1], q[1])];
-      if (bas > v + debord || haut < v - debord) return;
-      for (const y of [Math.max(bas, v - debord), Math.min(haut, v + debord)]) {
-        const f = haut > bas ? (y - p[1]) / (q[1] - p[1]) : 0;
-        const xs = haut > bas ? [p[0] + f * (q[0] - p[0])] : [p[0], q[0]];
-        a = Math.min(a, ...xs);
-        b = Math.max(b, ...xs);
-      }
-    });
+      const bas = Math.max(Math.min(p[1], q[1]), v - debord);
+      const haut = Math.min(Math.max(p[1], q[1]), v + debord);
+      if (bas > haut) continue;
+      const pente = p[1] === q[1] ? 0 : (q[0] - p[0]) / (q[1] - p[1]);
+      const x0 = p[1] === q[1] ? p[0] : p[0] + pente * (bas - p[1]);
+      const x1 = p[1] === q[1] ? q[0] : p[0] + pente * (haut - p[1]);
+      a = Math.min(a, x0, x1);
+      b = Math.max(b, x0, x1);
+    }
     gauche = Math.max(gauche, a + t.margeM);
     droite = Math.min(droite, b - t.margeM);
   }

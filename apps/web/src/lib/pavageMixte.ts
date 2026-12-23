@@ -4,15 +4,19 @@
  * Le pavage mixte historique (`packMixedCells`) choisit la pose la plus dense rangée après rangée, sur
  * des bandes échantillonnées tous les 20 cm depuis la marge latérale : une marge plus petite pouvait
  * donc lui faire perdre un panneau ou deux. Ici chaque suite possible de rangées est comptée, sur les
- * bandes libres exactes : réduire la marge n'enlève aucune suite et ne rétrécit aucune bande.
+ * bandes libres exactes : réduire la marge n'enlève aucune suite et ne rétrécit aucune bande. La première
+ * rangée essaie les mêmes départs que les poses uniformes, fixes par rapport au toit (`departRangees.ts`).
  */
 import { makeCellTests, makeClearanceAt } from './estimatorBrainGeom';
 import { bandesDansLeToit, horsObstacles, obstacleEnBandes, type Bande, type ToitEnBandes } from './bandesLibres';
 import type { CelluleDePavage, DemandeDePavage } from './phasePavage';
+import { departsDeRangee, plafondDeRangee } from './departRangees';
 import { ringUVBounds, uvToENU } from './roofGrid';
 import { extremityTotalM } from './roofPro2';
 
 type Pt = [number, number];
+/** Plus de rangées que n'en tient aucun toit : (i, j) en une seule clé. */
+const RANGS = 1e6;
 type Pose = 'portrait' | 'landscape';
 export interface PanneauMixte {
   cx: number;
@@ -38,9 +42,9 @@ const remplir = (bandes: Bande[], pas: number): number[] => {
 
 /** La suite de rangées qui loge le plus de panneaux à partir de l'extrémité haute du pan. */
 function meilleureSuite(d: Demande, toit: ToitEnBandes, vDebut: number, vFin: number): Etape | null {
-  const memo = new Map<string, Etape | null>();
+  const memo = new Map<number, Etape | null>();
   const depuis = (i: number, j: number): Etape | null => {
-    const cle = `${i}|${j}`;
+    const cle = i * RANGS + j;
     const vu = memo.get(cle);
     if (vu !== undefined) return vu;
     const v0 = vDebut + i * d.portrait.pitchM + j * d.landscape.pitchM;
@@ -60,8 +64,44 @@ function meilleureSuite(d: Demande, toit: ToitEnBandes, vDebut: number, vFin: nu
   return depuis(0, 0);
 }
 
-/** Rend `historique`, sauf si une autre suite de rangées loge STRICTEMENT plus de panneaux. */
-export function mieuxQueLeMixte(historique: PanneauMixte[], d: Demande): PanneauMixte[] {
+/** Panneaux au plus dans une suite partant de `vDebut` : le toit seul, sans les obstacles. */
+function plafondDeSuite(d: Demande, toit: ToitEnBandes, vDebut: number, vFin: number): number {
+  const memo = new Map<number, number>();
+  const depuis = (i: number, j: number): number => {
+    const cle = i * RANGS + j;
+    const vu = memo.get(cle);
+    if (vu !== undefined) return vu;
+    const v0 = vDebut + i * d.portrait.pitchM + j * d.landscape.pitchM;
+    let n = 0;
+    for (const orient of ['portrait', 'landscape'] as const) {
+      const c = d[orient];
+      const v1 = v0 + c.cellDepthM;
+      if (v1 > vFin || !(c.pitchM > 0)) continue;
+      const suite = orient === 'portrait' ? depuis(i + 1, j) : depuis(i, j + 1);
+      n = Math.max(n, plafondDeRangee(toit, v0, v1, c.rowWidthM, c.rowWidthM + c.colGapM) + suite);
+    }
+    memo.set(cle, n);
+    return n;
+  };
+  return depuis(0, 0);
+}
+
+/** La meilleure suite, départ historique d'abord : un autre départ ne l'emporte qu'avec STRICTEMENT plus que `aBattre` et qu'elle. */
+function meilleurDepartMixte(d: Demande, toit: ToitEnBandes, vMin: number, vDebut: number, vFin: number, aBattre: number): Etape | null {
+  let suite = meilleureSuite(d, toit, vDebut, vFin);
+  let n = Math.max(aBattre, suite?.n ?? 0);
+  // Un départ plus tardif d'un entraxe paysage laisserait la place d'une rangée de plus : inutile de l'essayer.
+  const departs = departsDeRangee(vMin, vDebut - d.epsM, d.landscape.pitchM).map((v) => ({ v, plafond: plafondDeSuite(d, toit, v, vFin) }));
+  for (const x of departs.sort((p, q) => q.plafond - p.plafond || p.v - q.v)) {
+    if (x.plafond <= n) break;
+    const autre = meilleureSuite(d, toit, x.v, vFin);
+    if (autre && autre.n > n) [suite, n] = [autre, autre.n];
+  }
+  return suite;
+}
+
+/** Rend `historique`, sauf si une autre suite de rangées loge STRICTEMENT plus de panneaux que `aBattre` (la meilleure pose connue). */
+export function mieuxQueLeMixte(historique: PanneauMixte[], d: Demande, aBattre = historique.length): PanneauMixte[] {
   if (d.ringENU.length < 3) return historique;
   const az = (d.azimuthDeg * Math.PI) / 180;
   const s: Pt = [Math.sin(az), Math.cos(az)];
@@ -78,7 +118,7 @@ export function mieuxQueLeMixte(historique: PanneauMixte[], d: Demande): Panneau
     gauche: b.uMin + d.setbacks.lateralM - jeu,
     droite: b.uMax - d.setbacks.lateralM + jeu,
   };
-  const suite = meilleureSuite(d, toit, b.vMin + extremite - d.overhangM, b.vMax - extremite + jeu);
+  const suite = meilleurDepartMixte(d, toit, b.vMin, b.vMin + extremite - d.overhangM, b.vMax - extremite + jeu, Math.max(aBattre, historique.length));
   if (!suite || suite.n <= historique.length) return historique;
   const toENU = uvToENU(u, s);
   const { hitsObstruction, cellInside } = makeCellTests(d.ringENU, d.obstructionsENU, d.clearancesM, d.clearanceM, d.setbacks.parapetM, d.overhangM, d.epsM);

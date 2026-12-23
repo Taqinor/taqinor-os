@@ -1336,7 +1336,7 @@ export function packConfig(ring: LngLat[], latitudeDeg: number, opts: PackOption
     if (eastWest) return (mixedMemo = best);
     const cP = cellFor(moduleLongM, moduleCourtM);
     const cL = cellFor(moduleCourtM, moduleLongM);
-    const panels: PackedPanel[] = mieuxQueLeMixte(packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM), { ringENU, obstructionsENU, azimuthDeg, setbacks, portrait: cP, landscape: cL, clearanceM, clearancesM: opts.obstructionClearancesM, overhangM, epsM: EDGE_EPS_M }); // O106-3
+    const panels: PackedPanel[] = mieuxQueLeMixte(packMixedCells(ringENU, obstructionsENU, azimuthDeg, setbacks, cP, cL, clearanceM, overhangM, opts.obstructionClearancesM), { ringENU, obstructionsENU, azimuthDeg, setbacks, portrait: cP, landscape: cL, clearanceM, clearancesM: opts.obstructionClearancesM, overhangM, epsM: EDGE_EPS_M }, best.count); // O106-3
     if (panels.length <= best.count) return (mixedMemo = best);
     // Pose DOMINANTE = celle du plus grand nombre de panneaux : elle porte les
     // dimensions/pas de la grille ; chaque panneau garde SA pose dans `orient`.
