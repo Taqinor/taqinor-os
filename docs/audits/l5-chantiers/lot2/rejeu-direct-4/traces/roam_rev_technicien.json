@@ -1,0 +1,227 @@
+{
+ "name": "roam_rev_technicien",
+ "user": "rev_technicien",
+ "failed": [
+  {
+   "step": "/chantiers?id=71",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/71/"
+  },
+  {
+   "step": "/chantiers?id=72",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/72/"
+  },
+  {
+   "step": "/chantiers?id=75",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/75/"
+  },
+  {
+   "step": "/chantiers?id=77",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/77/"
+  },
+  {
+   "step": "/chantiers?id=79",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/79/"
+  },
+  {
+   "step": "/chantiers?id=82",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/82/"
+  }
+ ],
+ "console": [
+  {
+   "step": "/chantiers?id=71",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "step": "/chantiers?id=72",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "step": "/chantiers?id=75",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "step": "/chantiers?id=77",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "step": "/chantiers?id=79",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "step": "/chantiers?id=82",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  }
+ ],
+ "pageerror": [],
+ "mutations": [
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/token/"
+  },
+  {
+   "step": "init",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/crm/appareils-equipe/ce-navigateur/"
+  },
+  {
+   "step": "/ma-journee",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/ma-journee",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers/demandes-achat",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/interventions",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/planification",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/parc",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/atelier",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/production",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/outillage",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers/aujourdhui",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers/materiel",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/apps",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=68",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=71",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=72",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=73",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=75",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=77",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=79",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=81",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "/chantiers?id=82",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  }
+ ],
+ "dialogs": [],
+ "notes": [],
+ "measures": {},
+ "api": {},
+ "afterLogin": "http://127.0.0.1:5261/apps",
+ "welcome": 1
+}

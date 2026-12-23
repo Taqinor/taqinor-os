@@ -325,7 +325,7 @@ export default function GpsTrackingToggle({ intervention }) {
 
   if (consentement !== 'actif') {
     return (
-      <p className="flex items-center gap-1 text-[12px] text-muted-foreground"
+      <p className="flex items-center gap-1 text-[13px] text-muted-foreground"
         data-testid="gps-non-active">
         <LocateFixed className="size-3.5" aria-hidden="true" />
         Suivi de position non activé pour vous
@@ -344,7 +344,7 @@ export default function GpsTrackingToggle({ intervention }) {
 
   return (
     <div className="flex flex-col gap-0.5" data-testid="gps-tracking-toggle">
-      <p className={`flex w-fit flex-wrap items-center gap-1 text-[11px] ${interrompu ? 'text-warning' : 'text-muted-foreground'}`}
+      <p className={`flex w-fit flex-wrap items-center gap-1 text-[13px] ${interrompu ? 'text-warning' : 'text-muted-foreground'}`}
         role="status" data-testid="gps-suivi-puce"
         title={`${interrompu ? 'Suivi de position interrompu' : 'Suivi de position actif'} — intervention ${ref}`}>
         <span aria-hidden="true"
@@ -356,7 +356,7 @@ export default function GpsTrackingToggle({ intervention }) {
         </button>
       </p>
       {geoDisponible && erreur && (
-        <p className="flex items-center gap-1 text-[11px] text-warning">
+        <p className="flex items-center gap-1 text-[13px] text-warning">
           <ShieldAlert className="size-3" aria-hidden="true" /> {erreur}
         </p>
       )}

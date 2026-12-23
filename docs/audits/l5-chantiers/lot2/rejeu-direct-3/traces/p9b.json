@@ -1,0 +1,47 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "par etape",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p9_par_etape_390_resp.png"
+  },
+  {
+   "etape": "reception390",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p9_reception_390.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "etape": {
+   "sw": 390,
+   "glisser": true,
+   "scrollers": [
+    "cte-board sw=1721 cw=345"
+   ],
+   "cols": [
+    "Signé x=37 w=271",
+    "Matériel commandé x=348 w=231",
+    "Planifié x=619 w=284",
+    "En cours x=943 w=210",
+    "Installé x=1193 w=210",
+    "Réceptionné x=1443 w=210",
+    "Clôturé x=1687 w=47"
+   ]
+  },
+  "rec": {
+   "btn": [
+    277,
+    358
+   ],
+   "carte": [
+    32,
+    358
+   ],
+   "vw": 390,
+   "sw": 390
+  }
+ }
+}

@@ -185,22 +185,23 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     expect(await screen.findByText('3 sur 3')).toBeInTheDocument()
     expect([...container.querySelectorAll('[data-etape]')].map((e) => e.dataset.etape))
-      .toEqual(['Arrivée sur le chantier', 'Sécurité', 'Pose et photos',
+      .toEqual(['Arrivée', 'Sécurité', 'Pose et photos',
         'Fin de journée', 'Signature du client'])
     expect(container.querySelector('.ch-toit__compte').textContent).toBe("3 sur 5 aujourd'hui")
     expect(screen.queryByText(/Étape/)).not.toBeInTheDocument()
     const or = container.querySelectorAll('.ch-toit__or')
     expect(or).toHaveLength(1)
     expect(or[0]).toHaveTextContent('Prendre la photo suivante')
-    // Compteurs servis par le contrat ; le total de séries non servi se lit « à renseigner ».
+    // Compteurs servis par le contrat (le total des séries est servi : 216).
     expect(screen.getByText('08:12')).toBeInTheDocument()
     expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('5 sur 6')
     expect(container.querySelector('[data-compteur="checklist"]')).toHaveTextContent('11 / 11')
-    expect(container.querySelector('[data-compteur="series"]')).toHaveTextContent('148 / à renseigner')
+    expect(container.querySelector('[data-compteur="series"]')).toHaveTextContent('148 / 216')
     expect(screen.getByRole('button', { name: /Scanner/ })).toBeInTheDocument()
     // État d'envoi : la photo en file est marquée sur sa vignette.
     expect(await screen.findByText('à envoyer', { selector: '.ch-toit__tuile *' })).toBeInTheDocument()
-    expect(screen.getByText(/Tout est gardé sur le téléphone, même sans réseau/)).toBeInTheDocument()
+    // lot 2 (ACHT1407, écart C) — la phrase de la maquette, sans réserve contradictoire.
+    expect(screen.getByText('Tout est gardé sur le téléphone, même sans réseau.')).toBeInTheDocument()
     // Les deux points de check-list suivants, cochables ici.
     expect(screen.getByRole('checkbox', { name: 'Câbles attachés' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Terre raccordée' })).toBeInTheDocument()
@@ -243,8 +244,6 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     const detail = screen.getByRole('button', { name: /Tout le détail/ })
     expect(detail.previousElementSibling).toBe(container.querySelector('.ch-toit__courante'))
     expect(detail.nextElementSibling).toHaveAttribute('data-a-venir')
-    // Le pied ne promet plus le hors-ligne pour la note vocale.
-    expect(screen.getByText('Tout est gardé sur le téléphone, même sans réseau (sauf les notes vocales).')).toBeInTheDocument()
     await user.click(detail)
     expect(screen.getByText('Tout le détail')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Préparation' })).toHaveAttribute('aria-pressed', 'true')
@@ -270,13 +269,26 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     await waitFor(() => expect(api.getSerials).toHaveBeenCalled())
   })
 
-  it('fix-tel S2 — le micro ouvre la note vocale SUR l’écran et dit qu’elle demande du réseau', async () => {
+  it('fix-tel S2 — le micro ouvre la note vocale SUR l’écran ; elle part dès la fin de l’enregistrement', async () => {
     const user = userEvent.setup()
     render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     await user.click(screen.getByRole('button', { name: 'Note vocale' }))
     const volet = await screen.findByRole('dialog', { name: 'Note vocale' })
-    expect(volet).toHaveTextContent('La note vocale demande du réseau')
+    // lot 2 (ACHT1407, écart C) — plus de « demande du réseau » sous un pied qui dit « même sans réseau ».
+    expect(volet).toHaveTextContent('Elle part dès la fin de l’enregistrement.')
+    expect(volet).not.toHaveTextContent(/demande du réseau/)
     await waitFor(() => expect(api.getMemos).toHaveBeenCalled())
+  })
+
+  it('lot 2 (ACHT1407, écart F) — le temps 4 « Fin de journée » mène à l’écran Fin de journée', async () => {
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    const lien = screen.getByRole('link', { name: /Fin de journée/ })
+    expect(lien).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+    // Nom et « à venir » sur la même ligne ; la description dessous.
+    const temps4 = container.querySelector('[data-etape="Fin de journée"]')
+    expect(temps4.querySelector('.ch-toit__ligne-tete')).toHaveTextContent('Fin de journéeà venir')
+    expect(temps4.querySelector('small')).toHaveTextContent('Chantier nettoyé, photo, note pour demain')
   })
 })

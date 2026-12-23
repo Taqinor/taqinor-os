@@ -1,0 +1,140 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "ma journee",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4_majournee.png"
+  },
+  {
+   "etape": "sur le toit",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4_sur_le_toit.png"
+  },
+  {
+   "etape": "fin de journee",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4_fin_de_journee.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [
+   {
+    "etape": "login rev_technicien",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/token/",
+    "b": "{}"
+   },
+   {
+    "etape": "login rev_technicien",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   },
+   {
+    "etape": "login rev_technicien",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/crm/appareils-equipe/ce-navigateur/",
+    "b": "{\"id\":38,\"appareil_id\":\"46fa2650-f7b1-47b6-9a10-bdd45191e6e6\",\"libelle\":\"Hamza Chef — Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)\",\"cree_par\":6166,\"cree_par_nom\":\"Hamza Chef\",\"created_at\":\"2026-12-22T01:34:43.258138Z\"}"
+   },
+   {
+    "etape": "ma journee",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   }
+  ],
+  "mj": {
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nBonjour Hamza\nLundi 21 décembre\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\nMohammedia · pose, jour 2 sur 4\nCheck-list du jour\n6 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list\n5\npoints restants\nNuméros de série\n97\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus",
+   "logins": [],
+   "montants": [],
+   "boutons": [
+    "Aller au contenu",
+    "CHANTIERS",
+    "Ma journée",
+    "Chantiers",
+    "Demandes d'achat",
+    "Interventions",
+    "Planification",
+    "Parc installé",
+    "Atelier",
+    "Production",
+    "Outillage",
+    "Aujourd'hui",
+    "Matériel",
+    "Toutes les apps",
+    "Déconnexion",
+    "Tout est envoyé",
+    "Usine Atlas Plast",
+    "Itinéraire",
+    "Photos du jour 6 prises",
+    "Check-list 5 points restants",
+    "Numéros de série 97 sur 222",
+    "Voir la liste",
+    "Il me manque du matériel",
+    "Pourquoi ?",
+    "Carte et liste du jour",
+    "Continuer le chantier",
+    "Ma journée",
+    "Mes chantiers",
+    "Plus"
+   ],
+   "sw": [
+    390,
+    390
+   ]
+  },
+  "toit_url": "http://127.0.0.1:5261/ma-journee/sur-le-toit/4",
+  "toit": {
+   "texte": "Usine Atlas Plast\nPose\nTout est envoyé\n2 sur 5 aujourd'hui\nArrivée\n09:12\nArrivée déclarée, sans position\n2\nSécurité\nEn cours\nEPI portés (casque, gants, chaussures, harnais si hauteur)\nConsignation électrique effectuée (VAT)\nZone de travail balisée et sécurisée\nÉchelle / échafaudage stable et vérifié\nProtections collectives ou harnais, et formation au travail en hauteur\nLevage (nacelle, grue) : périmètre balisé\nToiture fragile (fibrociment, lanterneaux) : cheminements protégés\nPlan de prévention et coactivité avec l'exploitant\nHabilitation électrique du personnel (référentiel à confirmer)\nCoupure et consignation coordonnées avec l'exploitant\nPermis de feu en cas de point chaud\nExtincteur à portée\nSigner les consignes\nTout le détail de l’intervention\n3\nPose et photos\nà venir\nPhotos demandées, check-list, numéros de série\n4\nFin de journée\nà venir\nChantier nettoyé, photo, note pour demain\n5\nSignature du client\nà venir\nLe dernier jour seulement\nTout est gardé sur le téléphone, même sans réseau.\nPrendre la photo suivante",
+   "logins": [],
+   "montants": [],
+   "boutons": [
+    "Retour à Ma journée",
+    "Signer les consignes [disabled]",
+    "Tout le détail de l’intervention",
+    "4 Fin de journée à venir Chantier nettoyé, photo, note pour ",
+    "Note vocale",
+    "Prendre la photo suivante"
+   ]
+  },
+  "fin": {
+   "texte": "Fin de journée\nUsine Atlas Plast\nLun. 21 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n6\nphotos\nCheck-list du jour : 6 sur 11\nNuméros de série relevés aujourd'hui : 97\nAu total : 97 sur 222 numéros relevés\nUn mot pour demain\nDicter\nTout est envoyé.\nTerminer la journée\nEnregistre votre retour au dépôt et le mot pour demain.",
+   "logins": [],
+   "montants": [],
+   "boutons": [
+    "Retour à Ma journée",
+    "Dicter",
+    "Terminer la journée"
+   ]
+  },
+  "fin_largeurs": {
+   "doc_sw": 390,
+   "inner": 390,
+   "conteneurs": [
+    " w=390 x=0",
+    "chantiers-v2 ch-coque w=390 x=0",
+    "ch-coque__ecran w=390 x=0",
+    "chantiers-v2 ch-fin w=390 x=0",
+    "ch-fin__entete w=366 x=12",
+    "ch-fin__retour w=48 x=16",
+    "ch-fin__titre w=214 x=72",
+    "ch-fin__sous w=214 x=72",
+    "ch-fin__jour w=70 x=294",
+    "ch-fin__corps w=366 x=12",
+    "ch-fin__carte w=358 x=16",
+    "ch-fin__tete w=326 x=32"
+   ]
+  }
+ },
+ "erreurs_script": [
+  "check-list: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Check-list/i }).first()\u001b[22m\n",
+  "series: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /série/i }).first()\u001b[22m\n",
+  "photos: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Photos/i }).first()\u001b[22m\n",
+  "il me manque: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Il me manque/i }).first()\u001b[22m\n"
+ ]
+}

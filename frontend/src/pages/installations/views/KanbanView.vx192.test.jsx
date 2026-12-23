@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import KanbanView, { StatusMover, VueParEtape } from './KanbanView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -14,7 +14,23 @@ import {
    mouvement — remplacé par un bandeau role="status" ; (4) annonces FR pour le
    lecteur d'écran. */
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+// Rejeu 3 F — jsdom ne mesure rien : dnd-kit n'y résout jamais de colonne
+// survolée. `glisse` force, pour un seul test, la carte saisie et la colonne
+// survolée ; sinon `useDroppable` est le vrai, inchangé.
+const glisse = vi.hoisted(() => ({ inst: null, sur: null }))
+vi.mock('@dnd-kit/core', async (importOriginal) => {
+  const vrai = await importOriginal()
+  return {
+    ...vrai,
+    useDroppable: (args) => {
+      const r = vrai.useDroppable(args)
+      if (!glisse.inst) return r
+      return { ...r, isOver: args.id === glisse.sur, active: { id: glisse.inst.id, data: { current: { inst: glisse.inst } } } }
+    },
+  }
+})
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); glisse.inst = null; glisse.sur = null })
 
 const inst = { id: 3, reference: 'CH-0003', statut: 'en_cours', client_nom: 'X' }
 
@@ -117,6 +133,73 @@ describe('Vue par étape (ACHT1301)', () => {
     expect(onOpen).toHaveBeenCalledWith(enRetard)
   })
 
+  // ACHT1400 (N1) — filtre actif : titre et colonnes comptent les cartes affichées,
+  // le montant servi « à encaisser » (tous chantiers) n'est plus montré.
+  it('les compteurs suivent le filtre En retard', () => {
+    const items = [carte(1, 'planifie', 'exemple', 'Villa Bennani'),
+      carte(4, 'en_cours', 'exemple_en_retard', 'Hôtel Al Kasbah')]
+    render(<VueParEtape items={items} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /^En retard/ }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`1 chantier affiché sur ${synthese.en_cours} en cours`)
+    expect(screen.getByRole('region', { name: /^En cours, 1 chantier$/ })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /^Planifié, 0 chantier$/ })).toBeInTheDocument()
+    expect(screen.queryByText(/DH à encaisser/)).toBeNull()
+  })
+
+  it('recherche ou « Mes chantiers » (restreint) : mêmes comptes affichés', () => {
+    render(<VueParEtape items={[carte(1, 'planifie', 'exemple', 'Villa Bennani')]} synthese={synthese} restreint
+      onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`1 chantier affiché sur ${synthese.en_cours} en cours`)
+    expect(screen.getByRole('region', { name: /^Planifié, 1 chantier$/ })).toBeInTheDocument()
+  })
+
+  // lot 2 (G1) — « Tous » après « Mes chantiers » retire TOUT (via la page) et
+  // n'est pressé que si rien ne restreint ; un résultat vide le dit.
+  it('« Tous » retire « Mes chantiers » et la recherche ; zéro carte affichée : une phrase', () => {
+    const onTous = vi.fn()
+    const items = [carte(1, 'planifie', 'exemple', 'Villa Bennani')]
+    const { rerender } = render(<VueParEtape items={[]} synthese={synthese} mine restreint onMine={vi.fn()} onTous={onTous}
+      onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const groupe = screen.getByRole('group', { name: 'Filtrer les chantiers' })
+    expect(within(groupe).getByRole('button', { name: /^Tous/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(groupe).getByRole('button', { name: 'Mes chantiers' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Aucun chantier en cours ne correspond à ces filtres ou à cette recherche. « Tous » les retire.')).toHaveAttribute('role', 'status')
+    fireEvent.click(within(groupe).getByRole('button', { name: /^Tous/ }))
+    expect(onTous).toHaveBeenCalledTimes(1)
+    rerender(<VueParEtape items={items} synthese={synthese} onMine={vi.fn()} onTous={onTous} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(within(groupe).getByRole('button', { name: /^Tous/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(groupe).getByRole('button', { name: 'Mes chantiers' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByText(/ne correspond à ces filtres/)).toBeNull()
+  })
+
+  // lot 2 — téléphone : le tableau défile de côté ; un raccourci nomme les colonnes
+  // qui ont des cartes, et aucune colonne vide ne disparaît.
+  it('« Aller à une étape » nomme les colonnes non vides ; les vides restent', () => {
+    const items = [carte(4, 'en_cours', 'exemple_en_retard', 'Usine Atlas Plast')]
+    render(<VueParEtape items={items} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const saut = screen.getByRole('navigation', { name: 'Aller à une étape' })
+    expect(within(saut).getAllByRole('button').map((b) => b.textContent)).toEqual(['En cours · 1'])
+    const colonne = screen.getByRole('region', { name: /^En cours/ })
+    colonne.scrollIntoView = vi.fn()
+    fireEvent.click(within(saut).getByRole('button'))
+    expect(colonne.scrollIntoView).toHaveBeenCalled()
+    expect(screen.getByRole('region', { name: /^Planifié/ })).toHaveClass('cte-col--sans-carte')
+    expect(colonne).not.toHaveClass('cte-col--sans-carte')
+  })
+
+  // ACHT1400 — sélecteur de la maquette : Par étape / Liste (Carte omise : aucune coordonnée servie).
+  it('le sélecteur de vue propose Par étape et Liste, ni Kanban ni Calendrier', () => {
+    render(<VueParEtape items={[]} synthese={synthese} onVue={vi.fn()} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const groupe = screen.getByRole('group', { name: 'Choisir la vue' })
+    expect(within(groupe).getAllByRole('button').map((b) => b.textContent)).toEqual(['Par étape', 'Liste'])
+  })
+
+  // ACHT1400 — « Prêts à poser » : la forme porte la clé servie `tout_va_bien`, que le CSS colore.
+  it('point vert : la forme porte la clé `tout_va_bien` servie', () => {
+    const { container } = render(<VueParEtape items={[]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(container.querySelector('.cte-pilule .cte-forme--tout_va_bien')).not.toBeNull()
+  })
+
   it('kanban : lit `retard` servi, plus la date de pose dépassée', () => {
     const passee = { ...inst, date_pose_prevue: '2020-01-01', retard: { en_retard: false, jours: null } }
     const { unmount } = render(<KanbanView items={[passee]} onOpen={vi.fn()} />)
@@ -168,5 +251,40 @@ describe('KanbanView chantiers · ACHT1426 peut_modifier servi', () => {
     expect(screen.getByLabelText(/Changer le statut du chantier CH-A/)).toBeTruthy()
     expect(screen.queryByLabelText(/Changer le statut du chantier CH-B/)).toBeNull()
     expect(screen.getAllByLabelText('Installateur')).toHaveLength(1)
+  })
+})
+
+describe('Vue par étape · feuille et légende (ACHT1440, ACHT1441)', () => {
+  it('la légende de glisser est absente quand aucune carte ne peut être déplacée', () => {
+    const synthese = reponseContrat('installations', 'chantiers_synthese').data
+    const rendre = (peut) => render(<VueParEtape items={[{ ...inst, peut_modifier: peut }]} synthese={synthese}
+      onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const { unmount } = rendre(false)
+    expect(screen.queryByText(/Glisser une carte/)).toBeNull()
+    unmount()
+    rendre(true)
+    expect(screen.getByText(/Glisser une carte/)).toBeInTheDocument()
+  })
+})
+
+describe('Vue par étape · rejeu 3 F : la colonne refusée ne s’allume pas', () => {
+  const synthese = reponseContrat('installations', 'chantiers_synthese').data
+  const signe = { ...inst, id: 79, reference: 'CH-0079', statut: 'signe' }
+  const colonne = (cle) => document.getElementById(`cte-col-${cle}`)
+
+  it('Signé glissée sur Installé : pas de style de cible, colonne marquée refusée', () => {
+    glisse.inst = signe
+    glisse.sur = 'installe'
+    render(<VueParEtape items={[signe]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(colonne('installe')).not.toHaveClass('cte-col--survol')
+    expect(colonne('installe')).toHaveAttribute('data-depot', 'refuse')
+  })
+
+  it('Signé glissée sur l’étape voisine : style de cible, aucune marque de refus', () => {
+    glisse.inst = signe
+    glisse.sur = 'materiel_commande'
+    render(<VueParEtape items={[signe]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(colonne('materiel_commande')).toHaveClass('cte-col--survol')
+    expect(colonne('materiel_commande')).not.toHaveAttribute('data-depot')
   })
 })

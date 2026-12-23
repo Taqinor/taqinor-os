@@ -1,54 +1,24 @@
-# Prompt de la session suivante — Chantiers L5, lot 2 (à coller tel quel)
+# Chantiers L5 — prompt de la session suivante (lot 3), écrit le 22/12/2026
 
-go L5 — module Chantiers, lot 2. Le lot 1 et ses suites sont sur `main` (PR #1683, #1693, #1694, #1696, 19-20/12/2026) :
-ne refais ni la recherche, ni l'inventaire, ni les dix écrans — rapproche-les de la maquette. Lis d'abord, dans cet
-ordre : `docs/audits/l5-chantiers/ETAT.md` (point de reprise, dont la section « Après le lot 1 »),
-`contrat-de-sortie.md` (§4 journal), `lot1/GEL-K10.md`, `lot1/BRIEF-COMMUN.md`, `lot1/BRIEF-ECRANS.md`,
-`lot1/BRIEF-RELECTEUR.md`, puis le groupe ACHT ouvert de `docs/plans/PLAN_AUDIT_CHANTIERS.md`. La maquette de
-`docs/audits/l5-chantiers/maquettes/` fait foi (Reda, 19/12).
+go L5 — module Chantiers, lot 3. Les lots 1 et 2 sont sur `main` (lot 2 : PR #1719). Ne refais ni la recherche, ni
+l'inventaire, ni les données : ferme les écarts de fidélité.
 
-État au départ : 9 écrans jugés PROCHE, « Ma journée » ÉLOIGNÉ, aucun FIDÈLE (tour 2 de relecteurs neufs, sur API
-simulée). P1 à P7 passés en direct sur une vraie pile (enregistrements `docs/audits/acceptation/ACHT/2026-12-19-*`).
-Vérifie d'abord si Reda a déployé (`scripts/deploy-prod.ps1` est son geste) : le dire dans le premier rapport.
+Lis dans cet ordre : `docs/audits/l5-chantiers/ETAT.md` (sections « Lot 2 », « Ce qui reste après le lot 2 »,
+« Leçons du lot 2 »), puis `docs/audits/l5-chantiers/lot2/verdicts-2/` (un fichier par écran, écarts mesurés),
+`lot2/BRIEF-LOT2.md` (règles des lanes), `lot2/BRIEF-REJEU-LOT2.md` et `lot2/BRIEF-RELECTEUR-LOT2.md`.
 
-Ce lot, dans cet ordre, UNE fusion à la fin :
-1. Repères : `git fetch`, quota hebdomadaire (s'il est lisible), claims des plans (`scripts/plan_claims.py`).
-   Travaille sur une branche `dev-*` (une branche `claude/*` n'a qu'une CI légère). Monte la pile de revue dès le
-   début (sur un poste : Docker ; dans le cloud : Postgres 16 + pgvector sans Docker, migrations à froid ≈ 2 h 40,
-   et `moto_server` sur le port 9000 à la place du stockage de fichiers).
-2. Données d'abord (une lane par groupe, au plus 5 tâches) : ACHT1410, 1413, 1414, 1416, 1421, 1423, 1424, 1425
-   (un seul verdict « prêt à poser »), 1430 (nom d'équipe, « Sans équipe », identifiant au lieu d'un nom), 1431
-   (date de pose stockée deux fois).
-3. Fidélité ensuite : ACHT1341, 1342, 1400 à 1408, « Ma journée » en premier. Preuve d'un écran : capture à la
-   taille de la maquette posée à côté, sur la pile RÉELLE (pas seulement l'API simulée : elle a masqué des clés non
-   servies au lot 1), verdict FIDÈLE / PROCHE / ÉLOIGNÉ / ABSENT d'un relecteur neuf.
-4. Restes vus aux rejeux du 19-20/12, à écrire en tâches v3 puis à construire (liste dans `ETAT.md`, section
-   « Après le lot 1 ») : vue « Par étape » illisible à 390 px et qui dit encore au technicien de glisser ; bouton
-   « Ajouter » d'une réserve hors écran à 390 px ; « Livré le » vide après une signature à distance ; deux cartes
-   « Livraison du matériel » de même référence ; « Pas de chantier aujourd'hui » pour un technicien rentré au dépôt ;
-   nom du client inversé selon l'écran ; trois appels SAV refusés à Admin Ventes sur une fiche ; à vérifier : quelle
-   version le bureau voit comme signée après régénération puis signature sur place.
-5. Transverse et autres plans : ACHT1990 à 1993 (`PLAN_AUDIT_TRANSVERSE.md`), ACHT1433 (`PLAN_AUDIT_DOCUMENTS.md`),
-   ACHT1434 (`PLAN_AUDIT_SECURITE.md`), test instable `frontend/src/features/calepinage/atelier/PoseReelle.test.jsx`.
-6. Avant la fusion : critique adverse du diff serveur (au lot 1 elle a trouvé 2 bloquants), rejeu en direct P1 à P7
-   + les cinq profils (Directeur, Responsable, Technicien, Commercial, Admin Ventes) par un relecteur neuf,
-   enregistrement d'acceptation écrit par l'orchestrateur, jamais par une lane, puis `scripts/check_acceptation.py`.
+Avant tout code : `git fetch`, dernier commit de `main`, PR ouvertes et claims sur les Chantiers, le lot 2 est-il
+déployé (le déploiement est le geste de Reda). Pile de revue : `bash C:/dev/taqinor-pile-chl5/batir.sh origin/main`,
+puis re-semer la base à neuf (ACHT1434).
 
-Règles propres à cette campagne : rien n'est supprimé ; les 48 comportements figés et le gel K10
-(`backend/django_core/apps/installations/test_gel_l5_chantiers.py`, jamais modifié) tiennent ; le Directeur n'est
-jamais bloqué ; un chiffre sans donnée dit « à renseigner » ; aucun prix de vente pour un profil sans le droit
-(figé n° 13), aucun prix d'achat nulle part. Décisions de Reda du 19/12, à ne pas défaire : le Technicien remplit les
-cases, ne modifie ni n'annule (D-CHL5-19, garde `FicheReserveeAuBureau`) ; Commercial et Commercial responsable
-lisent l'état seulement, Admin Ventes garde tout (D-CHL5-20) ; bon de livraison et PV en version sans montant pour
-le technicien, contrat et quitus fermés (D-CHL5-18). Restent à faire confirmer par Reda : D-CHL5-6 à 14 (défauts pris
-par l'orchestrateur) ; les tâches GATED (ACHT1428, ACHT1900-1908) attendent sa réponse. Gestes laissés ouverts au
-technicien par prudence, à lui demander : note de chantier, créer / modifier / annuler une intervention, supprimer
-un relevé, interventions standard, réserver du stock, dossier de remise.
+Ordre du travail :
+1. Rejouer P4 (technicien, 390×844) en entier par un relecteur neuf ; fermer R5-3.
+2. Fidélité, un écran par lane, « Ma journée » d'abord, puis Réception, Planning, Matériel, Chantiers, et les autres ;
+   après chaque pli, rebâtir la pile et faire rejuger l'écran par un relecteur neuf. Cocher ACHT1341, 1342, 1400 à 1408
+   seulement à FIDÈLE.
+3. Les restes listés au point 5 de « Ce qui reste après le lot 2 », écrits en tâches v3 avant d'être construits.
+4. Avant la fusion : rejeu P1 à P7 par un relecteur neuf, enregistrement d'acceptation écrit par l'orchestrateur.
 
-Pièges du lot 1 : une garde d'accès posée dans `get_permissions` casse le garde AUD421 (la poser dans
-`check_permissions`) ; un champ nommé `*montant*` entre au registre mono-devise (`check_money_monodevise.py
---write`) ; chaque poussée annule la CI en cours (attendre la fin d'un passage avant de pousser la correction
-suivante) ; deux PR qui touchent `docs/CODEMAP.md` se retirent l'une l'autre de la file (une seule PR par lot). Lanes
-légères (`lane-legere`, `relecteur-leger`, `verificateur-leger`), `model:` explicite, au plus 8 agents à la fois sur
-4 cœurs avec un navigateur. Aucun déploiement. À la fin : `ETAT.md` à jour, fusion par la file, rapport à Reda en
-langage simple.
+Ne pas défaire : D-CHL5-18, 19, 20 (Reda, 19/12) ; le gel K10 et `test_regime.py` ne se modifient pas ; GATED
+(ACHT1428, ACHT1900 à 1908) et D-CHL5-6 à 14, 21 à 25 attendent Reda. Une seule fusion à la fin, par la file. Aucun
+déploiement. Rapport en langage simple.

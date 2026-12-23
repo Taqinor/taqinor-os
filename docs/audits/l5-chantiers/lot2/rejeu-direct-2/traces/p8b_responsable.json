@@ -1,0 +1,79 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "aujourdhui",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8b_responsable_aujourdhui.png"
+  },
+  {
+   "etape": "planning",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8b_responsable_planning.png"
+  },
+  {
+   "etape": "materiel",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8b_responsable_materiel.png"
+  },
+  {
+   "etape": "parc",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8b_responsable_parc.png"
+  }
+ ],
+ "mesures": {
+  "ecrans": [
+   {
+    "nom": "aujourdhui",
+    "url": "/chantiers/aujourdhui",
+    "logins": [],
+    "montants": [
+     "40 000\nDH"
+    ],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Chantiers Lundi 21 décembre Chantier, équipe, ville ou référence Ctrl K Tout est à jour · 10:30 Aujourd'hui Chantiers Planning Matériel 1 chantier avec un manque Parc posé Plus Chantiers Chantiers en cours 13 dont 11 à l'heure et 2 en retard 3 Signé 1 Matériel"
+   },
+   {
+    "nom": "planning",
+    "url": "/planification",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Planning Lundi 21 décembre Autres vues Aujourd'hui Chantiers Planning Matériel Parc posé Plus Planning Semaine du 21 décembre lun. 21 au sam. 26 · 6 équipes Équipes Lun. 21 Mar. 22 Mer. 23 Jeu. 24 Ven. 25 Sam. 26 H Équipe Hamza 3 poseurs Usine Atlas Plast Moha"
+   },
+   {
+    "nom": "materiel",
+    "url": "/chantiers/materiel",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Matériel Lundi 21 décembre Tout est à jour · 10:30 Aujourd'hui Chantiers Planning Matériel 1 chantier avec un manque Parc posé Plus Matériel Poses des 7 prochains jours 2 jours de pose, 0 prêt et 2 avec un manque Mer. 23 ! manque Ven. 25 ! manque Complets 5 ch"
+   },
+   {
+    "nom": "parc",
+    "url": "/parc",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     1440,
+     1440
+    ],
+    "debut": "Parc posé Lundi 21 décembre Aujourd'hui Chantiers Planning Matériel Parc posé Plus Parc installé 2 2 système(s) installé(s) Exporter Excel Liste Carte Toutes les villes Toutes les marques Toutes puissances Toutes années Tous les régimes Tous les dossiers Toute"
+   }
+  ],
+  "mutations": []
+ },
+ "erreurs_script": [
+  "vue Kanban: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Kanban', { exact: true }).first()\u001b[22m\n",
+  "vue Calendrier: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Calendrier', { exact: true }).first()\u001b[22m\n"
+ ]
+}

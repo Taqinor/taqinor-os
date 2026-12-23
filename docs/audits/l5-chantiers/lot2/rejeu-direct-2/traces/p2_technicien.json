@@ -1,0 +1,323 @@
+{
+ "requetes_en_echec": [
+  {
+   "etape": "reception",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/75/"
+  }
+ ],
+ "console": [
+  {
+   "etape": "reception",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  }
+ ],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "liste",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_technicien_liste.png"
+  },
+  {
+   "etape": "fiche69",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_technicien_fiche69.png"
+  },
+  {
+   "etape": "contrats69",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_technicien_contrats69.png"
+  },
+  {
+   "etape": "fiche73",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_technicien_contrats73.png"
+  },
+  {
+   "etape": "aujourdhui",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_technicien_aujourdhui.png"
+  },
+  {
+   "etape": "materiel",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_technicien_materiel.png"
+  },
+  {
+   "etape": "planning",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_technicien_planning.png"
+  },
+  {
+   "etape": "reception",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_technicien_reception.png"
+  },
+  {
+   "etape": "demandes",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_technicien_demandes.png"
+  }
+ ],
+ "mesures": {
+  "liste": {
+   "url": "http://127.0.0.1:5261/chantiers",
+   "logins": [],
+   "montants": [],
+   "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n1 chantier en cours\nTous\n1\nEn retard\n0\nMatériel manquant\n0\nPrêts à poser\n0\nMes chantiers\nPar étape\nListe\nSigné\n0\nAcompte, puis commande\nMatériel commandé\n0\nEn attente de livraison\nPlanifié\n0\nEn cours\n1\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nInstallé\n0\nRéceptionné\n0\nClôturé\n0\nà régler\nà surveiller\ntout va bien",
+   "boutons": [
+    "Toutes les applications",
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Tous 1",
+    "En retard 0",
+    "Matériel manquant 0",
+    "Prêts à poser 0",
+    "Mes chantiers",
+    "Par étape",
+    "Liste",
+    "Usine Atlas Plast Mohammedia Industriel / Commercial · 120 k",
+    "Déplier la colonne Clôturé"
+   ],
+   "toasts": []
+  },
+  "menu": [
+   "Aujourd'hui",
+   "Chantiers",
+   "Planning",
+   "Matériel",
+   "Parc posé"
+  ],
+  "menu_demandes": [],
+  "fiche69": {
+   "url": "http://127.0.0.1:5261/chantiers?id=69",
+   "logins": [
+    "demo_admin"
+   ],
+   "montants": [],
+   "texte": "Chantiers\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\n1 chantier en cours\nTous\n1\nEn retard\n0\nMatériel manquant\n0\nPrêts à poser\n0\nMes chantiers\nPar étape\nListe\nSigné\n0\nAcompte, puis commande\nMatériel commandé\n0\nEn attente de livraison\nPlanifié\n0\nEn cours\n1\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nInstallé\n0\nRéceptionné\n0\nClôturé\n0\nà régler\nà surveiller\ntout va bien\nChantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\nPoser le 25 déc.\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nMar. 22\n01:25\nRejeu L2 direct n°2 : note de test du relecteur (à ignorer)\npar Directeur\nMar. 22\n00:37\nRejeu L2 direct : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n23:18\nRelecture lot 2 : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n22:23\nPortail : sonner deux fois, chien dans la cour.\npar un membre de l'équipe\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar un membre de l'équipe\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar un membre de l'équipe\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar un membre de l'équipe\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar un membre de l'équipe\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar un membre de l'équipe\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar un membre de l'équipe\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar un membre de l'équipe\nLun. 21\n22:23\nRéservation OND-5KH soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).\npar un membre de l'équipe\nLun. 21\n22:23\nRéservation PAN-550M soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).\npar un membre de l'équipe\nLun. 21\n22:23\nChantier créé\nChantier créé à l'acceptation du devis",
+   "boutons": [
+    "Toutes les applications",
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Tous 1",
+    "En retard 0",
+    "Matériel manquant 0",
+    "Prêts à poser 0",
+    "Mes chantiers",
+    "Par étape",
+    "Liste",
+    "Usine Atlas Plast Mohammedia Industriel / Commercial · 120 k",
+    "Déplier la colonne Clôturé",
+    "Retour aux chantiers",
+    "Ce que voit le client",
+    "Autres actions : toutes les commandes du chantier",
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Ouvrir le planning",
+    "Matériel 6 / 6",
+    "Photos 0",
+    "Documents 0",
+    "Plan de pose",
+    "Tout le détail",
+    "Noter [disabled]",
+    "Appeler",
+    "WhatsApp",
+    "Itinéraire",
+    "Ouvrir tout le détail"
+   ],
+   "toasts": []
+  },
+  "detail_onglets69": [
+   "Aperçu",
+   "Jalons & gates",
+   "Matériel",
+   "Photos",
+   "Interventions",
+   "Documents & historique",
+   "Contrats"
+  ],
+  "contrats69": {
+   "livraison_titres": [
+    "Livraison du matériel"
+   ],
+   "LIV": [
+    "LIV-202612-0002"
+   ],
+   "logins": [],
+   "montants": [],
+   "texte": "Youssef Bennani\nDocuments :\nFrançais\nالعربية\nLe contrat est suivi par le bureau.\n1\nÉtape 1 sur 4\nContrat d'installation\nCTR-202612-0002\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil.\n2\nÉtape 2 sur 4\nLivraison du matériel\nLIV-202612-0002\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nTélécharger\n3\nÉtape 3 sur 4\nRéception des travaux\nREC-202612-0002\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nTélécharger\n4\nÉtape 4 sur 4\nQuitus et certificat de garantie\nCLO-202612-0002\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil.",
+   "boutons": [
+    "Français",
+    "العربية",
+    "Aperçu (PDF)",
+    "Télécharger",
+    "Aperçu (PDF)",
+    "Télécharger"
+   ]
+  },
+  "detail_onglets73": [
+   "Aperçu",
+   "Jalons & gates",
+   "Matériel",
+   "Photos",
+   "Interventions",
+   "Documents & historique",
+   "Contrats"
+  ],
+  "contrats73": {
+   "livraison_titres": [
+    "Livraison du matériel"
+   ],
+   "LIV": [
+    "LIV-202612-0006"
+   ],
+   "logins": [],
+   "montants": [],
+   "texte": "Usine Atlas Plast\nDocuments :\nFrançais\nالعربية\nLe contrat est suivi par le bureau.\n1\nÉtape 1 sur 4\nContrat d'installation\nCTR-202612-0006\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil.\n2\nÉtape 2 sur 4\nLivraison du matériel\nLIV-202612-0006\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nÉmettre\nTélécharger\n3\nÉtape 3 sur 4\nRéception des travaux\nREC-202612-0006\nBrouillon — le PDF porte la mention PROJET\nVersion sans montant\nAperçu (PDF)\nÉmettre\nTélécharger\n4\nÉtape 4 sur 4\nQuitus et certificat de garantie\nCLO-202612-0006\nBrouillon — le PDF porte la mention PROJET\nCe document porte des montants : il n’est pas visible avec votre profil.",
+   "boutons": [
+    "Français",
+    "العربية",
+    "Aperçu (PDF)",
+    "Émettre",
+    "Télécharger",
+    "Aperçu (PDF)",
+    "Émettre",
+    "Télécharger"
+   ]
+  },
+  "aujourdhui": {
+   "url": "http://127.0.0.1:5261/chantiers/aujourdhui",
+   "logins": [],
+   "montants": [],
+   "texte": "Chantiers\nLundi 21 décembre\nChantier, équipe, ville ou référence\nCtrl K\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nChantiers\nChantiers en cours\n1\ndont 1 à l'heure et 0 en retard\n0\nSigné\n0\nMatériel commandé\n0\nPlanifié\n1\nEn cours\n0\nInstallé\n0\nRéceptionné\n0\nClôturé\nÉquipes sorties\n0\néquipe sur 1\nPrêts à poser\n0\nchantier\nÀ régler maintenant\nRien à régler pour l'instant.\nUne ligne disparaît dès qu'elle est réglée. Rien d'autre ne demande votre attention.\nSur le terrain aujourd'hui\nH\nÉquipe Hamza · 3 poseurs\nUsine Atlas Plast — Mohammedia · Pose, jour 3 sur 4\nPas encore parti\nCheck-list 6 / 11\nPhotos 0\nNuméros de série 97 / 222\nLes 7 prochains jours\nMer. 23\nUsine Atlas Plast, Pose\nOuvrir le planning",
+   "boutons": [
+    "Toutes les applications",
+    "Chantier, équipe, ville ou référence Ctrl K",
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Usine Atlas Plast — Mohammedia · Pose, jour 3 sur 4",
+    "Ouvrir le planning"
+   ],
+   "toasts": []
+  },
+  "materiel": {
+   "url": "http://127.0.0.1:5261/chantiers/materiel",
+   "logins": [],
+   "montants": [],
+   "texte": "Matériel\nLundi 21 décembre\nTout est à jour · 10:30\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nMatériel\nVous voyez le chargement du lendemain ; le reste du matériel est réservé aux personnes qui gèrent l’approvisionnement.\nÀ charger demain matin\nmer. 23\nAucun chargement prévu.",
+   "boutons": [
+    "Toutes les applications",
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus"
+   ],
+   "toasts": []
+  },
+  "planning": {
+   "url": "http://127.0.0.1:5261/planification",
+   "logins": [],
+   "montants": [],
+   "texte": "Planning\nLundi 21 décembre\nAutres vues\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanning\nSemaine du 21 décembre\nlun. 21 au sam. 26 · 3 équipes\nÉquipes\nLun.\n21\nMar.\n22\nMer.\n23\nJeu.\n24\nVen.\n25\nSam.\n26\nH\nÉquipe Hamza\n3 poseurs\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 2 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 3 sur 4\nUsine Atlas Plast\nMohammedia\n· Pose\n· 120 kWc\nJour 4 sur 4\nAucun chantier\nAucun chantier\nAucun chantier\nK\nÉquipe Karim\n3 poseurs\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nY\nÉquipe Youssef\n2 poseurs\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nAucun chantier\nPlein : planifié\nBordure orange et ⚠ : deux chantiers le même jour\nÀ placer sans date de pose\nAucun chantier sans date.\nCharge de la semaine\nÉquipe Hamza\n3\njours · 3 interventions\nÉquipe Karim\n0\njour · 0 intervention\nÉquipe Youssef\n0\njour · 0 intervention",
+   "boutons": [
+    "Toutes les applications",
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Semaine précédente",
+    "Semaine suivante",
+    "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour 2 sur 4",
+    "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour 3 sur 4",
+    "Usine Atlas Plast Mohammedia · Pose · 120 kWc Jour 4 sur 4"
+   ],
+   "toasts": []
+  },
+  "reception": {
+   "url": "http://127.0.0.1:5261/chantiers/reception?id=75",
+   "logins": [],
+   "montants": [],
+   "texte": "Ce chantier est introuvable ou vous n'y avez pas accès.",
+   "boutons": [],
+   "toasts": [
+    "Ce chantier est introuvable ou vous n'y avez pas accès."
+   ]
+  },
+  "demandes": {
+   "url": "http://127.0.0.1:5261/chantiers/demandes-achat",
+   "logins": [
+    "rev_technicien"
+   ],
+   "montants": [],
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\nFR\nClair\nSystème\nSombre\nR\nrev_technicien\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nDemandes d'achat\nRéquisitions de matériel chantier soumises à approbation.\nNouvelle demande\nColonnes\n7/7\nRÉFÉRENCE\n\t\nOBJET\n\t\nCHANTIER\n\t\nSTATUT\n\t\nPRIORITÉ\n\t\nMONTANT ESTIMÉ\n\t\nBESOIN LE\nAucune demande d'achat\nCréez une réquisition avec « Nouvelle demande ».\nNouvelle demande",
+   "boutons": [
+    "Aller au contenu",
+    "Réduire le menu",
+    "CHANTIERS",
+    "Ma journée",
+    "Chantiers",
+    "Demandes d'achat",
+    "Interventions",
+    "Planification",
+    "Parc installé",
+    "Atelier",
+    "Production",
+    "Outillage",
+    "Aujourd'hui",
+    "Matériel",
+    "Toutes les apps",
+    "Déconnexion",
+    "Accueil — ERP",
+    "CHANTIERS",
+    "Ouvrir la recherche",
+    "Toutes les apps",
+    "Ouvrir le Copilote",
+    "Notifications : 0",
+    "FR",
+    "Clair",
+    "Système",
+    "Sombre",
+    "R rev_technicien",
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Nouvelle demande",
+    "Colonnes 7/7",
+    "RÉFÉRENCE",
+    "Options de la colonne Référence",
+    "OBJET",
+    "Options de la colonne Objet",
+    "CHANTIER",
+    "Options de la colonne Chantier",
+    "STATUT",
+    "Options de la colonne Statut",
+    "PRIORITÉ",
+    "Options de la colonne Priorité",
+    "MONTANT ESTIMÉ",
+    "Options de la colonne Montant estimé",
+    "BESOIN LE",
+    "Options de la colonne Besoin le",
+    "Nouvelle demande"
+   ],
+   "toasts": []
+  }
+ }
+}

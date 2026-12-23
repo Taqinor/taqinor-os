@@ -1,6 +1,6 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import FilChantier from './FilChantier'
@@ -13,6 +13,31 @@ const titres = () => within(screen.getByRole('list')).getAllByRole('listitem')
   .map((li) => li.querySelector('span + div > span').textContent)
 
 describe('ACHT1201 — FilChantier', () => {
+  it('ACHT1413 — une entrée photo rend ses vignettes servies (au plus quatre) ; les autres entrées aucune image', () => {
+    render(<FilChantier fil={fil} />)
+    const photo = fil.entrees.find((e) => e.genre === 'photo')
+    const li = screen.getByText(photo.titre).closest('li')
+    const images = within(li).getAllByRole('img')
+    expect(images).toHaveLength(Math.min(4, photo.vignettes.length))
+    expect(images[0]).toHaveAttribute('src', photo.vignettes[0].url)
+    expect(within(screen.getByRole('list')).getAllByRole('img')).toHaveLength(images.length)
+  })
+
+  it('passe 2 bureau — date ISO dite en mots ; pastille Matériel nourrie par « Prêt à poser » quand le fil n’a pas de compteur', () => {
+    const f = structuredClone(fil)
+    f.compteurs.materiel = null
+    f.entrees[0].titre = 'Date de pose prévue : — → 2026-12-21'
+    render(<FilChantier fil={f} materielPret="6 / 6" />)
+    expect(screen.getByText('Date de pose prévue : — → 21 déc. 2026')).toBeInTheDocument()
+    expect(screen.queryByText(/2026-12-21/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Matériel 6 / 6' })).toBeInTheDocument()
+  })
+
+  it('passe 2 bureau — valeur « Prêt à poser » non chiffrée ⇒ aucun nombre sur la pastille', () => {
+    render(<FilChantier fil={vide} materielPret="en attente" />)
+    expect(screen.getByRole('button', { name: 'Matériel' })).toBeInTheDocument()
+  })
+
   it('exemple_vide ⇒ phrase vide explicite, aucun compteur matériel inventé', () => {
     render(<FilChantier fil={vide} />)
     expect(screen.getByText(/Rien dans le fil pour l’instant/)).toBeInTheDocument()
@@ -81,6 +106,31 @@ describe('ACHT1201 — FilChantier', () => {
     await userEvent.click(photos)
     expect(onPastille).toHaveBeenCalledWith('photos')
     expect(titres()).toHaveLength(fil.entrees.length)
+  })
+
+  it('ACHT1401 — vignettes à droite de l’entrée (44 px), hors du bloc de texte', () => {
+    render(<FilChantier fil={fil} />)
+    const photo = fil.entrees.find((e) => e.genre === 'photo')
+    const li = screen.getByText(photo.titre).closest('li')
+    const zone = li.querySelector('.ch-fil__vignettes')
+    expect(zone.parentElement).toBe(li)
+    expect(zone.querySelector('img')).toHaveStyle({ width: '44px', height: '44px' })
+  })
+
+  it('ACHT1401 — avec un geste de dépôt, l’aide dit « glisser » et un fichier déposé est envoyé', async () => {
+    const onDeposer = vi.fn().mockResolvedValue(undefined)
+    const { container } = render(<FilChantier fil={fil} onNoter={vi.fn()} onDeposer={onDeposer} />)
+    const champ = screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })
+    expect(champ).toHaveAttribute('placeholder', 'Écrire une note, ou glisser une photo ou un document ici')
+    const fichier = new File(['x'], 'toit.jpg', { type: 'image/jpeg' })
+    fireEvent.drop(container.querySelector('form'), { dataTransfer: { files: [fichier] } })
+    expect(onDeposer).toHaveBeenCalledWith([fichier])
+    expect(await screen.findByText('Fichier ajouté au chantier.')).toBeInTheDocument()
+  })
+
+  it('sans geste de dépôt, l’aide ne promet pas de glisser', () => {
+    render(<FilChantier fil={fil} onNoter={vi.fn()} />)
+    expect(screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })).toHaveAttribute('placeholder', 'Écrire une note…')
   })
 
   it('« Noter » passe le texte saisi au geste de note puis vide la zone', async () => {

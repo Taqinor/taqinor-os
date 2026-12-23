@@ -14,14 +14,22 @@ from django.utils import timezone
 from apps.achats.selectors import bcf_du_chantier
 from apps.ventes.selectors import factures_de_la_vente, paiements_des_factures
 
+from .nom_client import nom_personne as _nom_personne
 from .prochaine_action import voit_montants_vente
 from .selectors import chantier_photos
 
 TAILLE_PAGE = 20
+MAX_VIGNETTES = 4  # ACHT1413 : au plus quatre vignettes par entrée photo
 
 
-def _nom(user):
-    return (user.first_name or user.username) if user else None
+def nom_personne(user):
+    """ACHT1430 — prénom et nom, à défaut un libellé neutre ; jamais
+    l'identifiant ni le courriel. Règle unique : ``nom_client.nom_personne``
+    (module léger, lisible par le journal d'activité sans cycle d'import)."""
+    return _nom_personne(user)
+
+
+_nom = nom_personne
 
 
 def _moment(valeur):
@@ -33,9 +41,18 @@ def _moment(valeur):
     return valeur if timezone.is_aware(valeur) else timezone.make_aware(valeur)
 
 
-def _entree(id_, genre, moment, titre, detail=None, auteur=None, lien=None):
+def _entree(id_, genre, moment, titre, detail=None, auteur=None, lien=None,
+            vignettes=None):
     return {'id': id_, 'genre': genre, 'date_heure': _moment(moment),
-            'titre': titre, 'detail': detail or None, 'auteur': auteur, 'lien': lien}
+            'titre': titre, 'detail': detail or None, 'auteur': auteur,
+            'lien': lien, 'vignettes': vignettes}
+
+
+def _auteur_hors_corps(corps, user):
+    """Rejeu 2 R1 — le corps d'une création écrit déjà « … par <auteur> »
+    (``activity``, ``nom_personne_trace``) : l'auteur n'est pas redit à côté
+    (ni « par demo_admin · par un membre de l'équipe »)."""
+    return None if ' par ' in f' {corps or ""}' else _nom(user)
 
 
 def _journal(installation):
@@ -45,14 +62,19 @@ def _journal(installation):
                           auteur=_nom(a.user))
         elif a.kind == 'creation':
             yield _entree(f'creation-{a.id}', 'creation', a.created_at,
-                          'Chantier créé', a.body, _nom(a.user))
+                          'Chantier créé', a.body, _auteur_hors_corps(a.body, a.user))
         else:
             titre = f"{a.field_label or a.field} : {a.old_value or '—'} → {a.new_value or '—'}"
             yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre, auteur=_nom(a.user))
 
 
 def _photos(photos):
-    """Une entrée par jour et par auteur : « 9 photos ajoutées »."""
+    """Une entrée par jour et par auteur : « 9 photos ajoutées » + au plus
+    ``MAX_VIGNETTES`` vignettes (ACHT1413). L'URL est celle que sert
+    ``records`` (``AttachmentSerializer``, même origine, lisible par tout rôle
+    qui lit la fiche), jamais une adresse fabriquée ici ; le compte reste ``n``."""
+    from apps.records.serializers import AttachmentSerializer
+    url_de = AttachmentSerializer().get_url
     groupes = {}
     for p in photos:  # le plus récent d'abord : la tête de groupe date l'entrée
         cle = (timezone.localdate(p.created_at), p.uploaded_by_id)
@@ -61,7 +83,10 @@ def _photos(photos):
         n = len(lot)
         yield _entree(f'photo-{lot[0].id}', 'photo', lot[0].created_at,
                       f"{n} photo{'s' if n > 1 else ''} ajoutée{'s' if n > 1 else ''}",
-                      auteur=_nom(lot[0].uploaded_by))
+                      auteur=_nom(lot[0].uploaded_by),
+                      vignettes=[{'id': p.id, 'url': url_de(p),
+                                  'nom': p.filename}
+                                 for p in lot[:MAX_VIGNETTES]])
 
 
 def _materiel(bons):
@@ -73,13 +98,19 @@ def _materiel(bons):
                           ' · '.join(x for x in (b['reference'], b['fournisseur_nom']) if x))
 
 
+def _en_dh(montant):
+    """« 18 600 DH » (contrat ``chantier_fil.json``) : espace des milliers,
+    centimes après une virgule seulement s'il y en a."""
+    texte = '{:,.2f}'.format(Decimal(montant)).replace(',', ' ').replace('.', ',')
+    return f"{texte.removesuffix(',00')} DH"
+
+
 def _paiements(installation):
     factures = {f.id: f.reference for f in factures_de_la_vente(installation.devis, emises=True)}
     for p in paiements_des_factures(factures):
-        montant = '{:.2f}'.format(Decimal(p['montant']))
         ref = factures.get(p['facture_id'])
         yield _entree(f"pay-{p['id']}", 'paiement', p['date_paiement'],
-                      f'Paiement reçu : {montant} DH',
+                      f"Paiement reçu : {_en_dh(p['montant'])}",
                       ' · '.join(x for x in (p['mode_libelle'], ref) if x), lien=ref)
 
 

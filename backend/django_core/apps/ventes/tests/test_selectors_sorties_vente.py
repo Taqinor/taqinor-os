@@ -123,3 +123,38 @@ class SortiesDeLaVenteTests(TestCase):
             nom='Autre ASTK257', slug=f'autre-astk257-{_nxt()}')
         self.assertEqual(sorties_de_la_vente(devis.id, autre), {})
         self.assertEqual(sorties_de_la_vente(999999999, self.company), {})
+
+    def test_en_lot_meme_chiffre_que_par_devis(self):
+        """ACHT1424 — ``sorties_des_ventes`` rend, devis par devis, le chiffre
+        de ``sorties_de_la_vente`` (chantier, BC, version remplacée, entrée
+        nettée, devis d'une autre société absent)."""
+        from apps.stock.services import mouvement_type_entree
+        from apps.ventes.domain.revision import reviser_devis
+        from apps.ventes.selectors_sorties_vente import sorties_des_ventes
+        avec, inst = self._devis()
+        self._sortie(avec.reference, 10)
+        self._sortie(inst.reference, 3)
+        sans, _ = self._devis(chantier=False)
+        bc = BonCommande.objects.create(
+            company=self.company, reference=f'BC-ASTK257-{_nxt()}',
+            devis=sans, client=self.client_obj,
+            statut=BonCommande.Statut.CONFIRME)
+        self._sortie(bc.reference, 2)
+        nette, _ = self._devis(chantier=False)
+        self._sortie(nette.reference, 5)
+        MouvementStock.objects.create(
+            company=self.company, produit=self.panneau,
+            type_mouvement=mouvement_type_entree(), quantite=5,
+            quantite_avant=0, quantite_apres=0, reference=nette.reference)
+        v1, _ = self._devis(chantier=False)
+        self._sortie(v1.reference, 7)
+        v2 = reviser_devis(v1, user=self.user)
+        ids = [avec.id, sans.id, nette.id, v1.id, v2.id]
+        lot = sorties_des_ventes(ids, self.company)
+        for devis_id in ids:
+            self.assertEqual(lot.get(devis_id, {}),
+                             sorties_de_la_vente(devis_id, self.company))
+        self.assertEqual(lot[v2.id], {self.panneau.id: Decimal('7')})
+        autre = Company.objects.create(
+            nom='Autre ASTK257 lot', slug=f'autre-astk257-{_nxt()}')
+        self.assertEqual(sorties_des_ventes(ids, autre), {})

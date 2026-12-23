@@ -203,3 +203,18 @@ describe('SerialsPanel — AERR78 lecture rejetée', () => {
     await waitFor(() => expect(screen.queryByText('Numéros de série non chargés.')).not.toBeInTheDocument())
   })
 })
+
+describe('SerialsPanel — photo de la plaque en français (lot 2, fid-tel)', () => {
+  it('un bouton « Choisir une photo », jamais le champ de fichier natif ; le nom choisi s’affiche', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<SerialsPanel intervention={INTERVENTION} />)
+    await screen.findByRole('combobox', { name: 'Composant' })
+    const champ = container.querySelector('input[type="file"]')
+    expect(champ).toHaveClass('sr-only')
+    expect(screen.getByTestId('serie-plaque-nom')).toHaveTextContent('Aucune photo choisie')
+    const bouton = screen.getByRole('button', { name: 'Choisir une photo' })
+    expect(bouton).toBeInTheDocument()
+    await user.upload(champ, new File(['x'], 'plaque.jpg', { type: 'image/jpeg' }))
+    expect(screen.getByTestId('serie-plaque-nom')).toHaveTextContent('plaque.jpg')
+  })
+})

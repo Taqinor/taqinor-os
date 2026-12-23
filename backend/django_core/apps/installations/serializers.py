@@ -21,6 +21,7 @@ from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerM
 from core.unicite import UniciteEn409Mixin
 
 from .listes_prechargees import totaux_temps_memo
+from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .serializers_blocs import (
     MasqueBudgetProjet, MasqueCoutPrevu, MasqueCoutTransport, MasqueLandedCost, MasqueMontant, MasqueMontantApprouve,
     MasquePrixConvenu, MasquePrixNegocie, SansJetonsPublicsMixin, bloc_avertissements_cloture, bloc_calepinage,
@@ -230,7 +231,7 @@ class FicheInterventionReleveSerializer(SameCompanyFKSerializerMixin, serializer
 
 
 class ChantierChecklistItemSerializer(serializers.ModelSerializer):
-    fait_par_nom = serializers.CharField(source='fait_par.username', read_only=True, allow_null=True)
+    fait_par_nom = NomPersonneLu(source='fait_par')  # rejeu 2 R1 : ACHT1430, jamais `username`
     # NTMOB11 — nombre de photos déjà capturées pour cette étape (pellicule
     # côté client), sans requête séparée. `source='photos.count'` : DRF
     # appelle automatiquement la méthode du related manager.
@@ -291,10 +292,10 @@ class InstallationActivitySerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_user_nom(self, obj):
-        return getattr(obj.user, 'username', None)
+        return nom_personne(obj.user)  # ACHT1430
 
 
-class InterventionSerializer(SansJetonsPublicsMixin,  # ALEC37
+class InterventionSerializer(ClientNomInterventionMixin, SansJetonsPublicsMixin,  # ALEC37
                              InterventionGpsChampsMixin, IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                              ChampsTexteStrictsMixin,  # api-fuzz-full 26/10 : NUL
                              VerrouOptimisteSerializerMixin,  # NTPLT17 — opt-in
@@ -397,18 +398,11 @@ class InterventionSerializer(SansJetonsPublicsMixin,  # ALEC37
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_technicien_nom(self, obj):
-        return getattr(obj.technicien, 'username', None)
+        return nom_personne(obj.technicien)  # ACHT1430
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_equipe_noms(self, obj):
-        return [u.username for u in obj.equipe.all()]
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_client_nom(self, obj):
-        c = getattr(obj.installation, 'client', None)
-        if not c:
-            return None
-        return f"{c.nom} {c.prenom or ''}".strip()
+        return [nom_personne(u) for u in obj.equipe.all()]
 
     @extend_schema_field(serializers.FloatField(allow_null=True))
     def get_distance_site_km(self, obj):
@@ -565,7 +559,7 @@ class InterventionActivitySerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_user_nom(self, obj):
-        return getattr(obj.user, 'username', None)
+        return nom_personne(obj.user)  # ACHT1430
 
 
 #: Clés du DÉTAIL servies par ``entete_chantier.complements_detail``.
@@ -580,8 +574,8 @@ _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action'
                           'peut_remplir', *_CLES_COMPLEMENTS_DETAIL)
 
 
-class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
-                             SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
+class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
+                             ChampsStrictsEntiersMixin, SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
                              serializers.ModelSerializer):
     # ASEC32 — technicien responsable d'une autre société = id absent (400).
     # ENF17 — + client, lead (FK cross-app bornées).
@@ -946,15 +940,8 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
         return round(100 * done / len(items))
 
     @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_client_nom(self, obj):
-        c = obj.client
-        if not c:
-            return None
-        return f"{c.nom} {c.prenom or ''}".strip()
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_technicien_nom(self, obj):
-        return getattr(obj.technicien_responsable, 'username', None)
+        return nom_personne(obj.technicien_responsable)  # ACHT1430
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_lead_nom(self, obj):
@@ -1512,11 +1499,7 @@ class EquipeSerializer(
 
     @staticmethod
     def _nom(user):
-        if user is None:
-            return None
-        getter = getattr(user, 'get_full_name', None)
-        nom = (getter() or '').strip() if callable(getter) else ''
-        return nom or getattr(user, 'username', None)
+        return nom_personne(user)  # ACHT1430 : jamais l'identifiant
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField(allow_null=True)))
     def get_membres_noms(self, obj):
@@ -2577,10 +2560,7 @@ class RevisionKitSerializer(SameCompanyFKSerializerMixin, serializers.ModelSeria
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_user_nom(self, obj):
-        u = obj.user
-        if u is None:
-            return None
-        return (f'{u.first_name} {u.last_name}'.strip() or u.username)
+        return nom_personne(obj.user)  # ACHT1430
 
 
 class OrdreAssemblageLigneSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin, serializers.ModelSerializer):
@@ -2684,7 +2664,7 @@ class OrdreAssemblageActivitySerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_user_nom(self, obj):
-        return getattr(obj.user, 'username', None)
+        return nom_personne(obj.user)  # ACHT1430
 
 
 class SerieAssemblageSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerializer):

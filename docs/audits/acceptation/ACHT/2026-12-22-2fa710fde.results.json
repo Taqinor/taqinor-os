@@ -1,0 +1,80 @@
+{
+ "sha": "2fa710fde199a790b549505f592a8894c11f687f",
+ "date": "2026-12-22",
+ "groupe": "ACHT",
+ "verdict": "PASS",
+ "couvre": [
+  "ACHT1413",
+  "ACHT1443",
+  "ACHT1444"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "T1413",
+   "taches": [
+    "ACHT1413"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-4/traces/r5.json, docs/audits/l5-chantiers/lot2/rejeu-direct-4/traces/r5_r.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "notes": "Photo téléversée (201) sur le chantier 69 ; la pastille dit « Photos 1 » et le fil montre la vignette."
+  },
+  {
+   "id": "T1443",
+   "taches": [
+    "ACHT1443"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-4/traces/p4a_r.json",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "notes": "Aujourd'hui, technicien 390 px : le bloc d'outils (y 104,9 à 148,9) tient dans la carte d'en-tête (y 67,4 à 158,9)."
+  },
+  {
+   "id": "T1444",
+   "taches": [
+    "ACHT1444"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-4/traces/a1444a.json, docs/audits/l5-chantiers/lot2/rejeu-direct-4/traces/a1444b.json",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "PASS"
+   },
+   "notes": "Arrivée puis « Terminer la journée » sur l'intervention 5 ; Aujourd'hui affiche « Rentré au dépôt » pour l'équipe (statut servi `rentre`). Le 409 qui suivait ce geste un jour intermédiaire (NEUF-C) a été corrigé ensuite et vu corrigé au rejeu n° 5."
+  }
+ ]
+}

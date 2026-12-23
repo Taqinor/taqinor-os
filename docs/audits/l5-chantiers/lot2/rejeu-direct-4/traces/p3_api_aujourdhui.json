@@ -1,0 +1,280 @@
+{
+ "date": "2026-12-22",
+ "jour_libelle": "Mardi 22 décembre",
+ "synthese": {
+  "date": "2026-12-22",
+  "en_cours": 13,
+  "a_l_heure": 11,
+  "en_retard": 2,
+  "par_etape": [
+   {
+    "cle": "signe",
+    "libelle": "Signé",
+    "nombre": 3,
+    "a_encaisser_ttc": null
+   },
+   {
+    "cle": "materiel_commande",
+    "libelle": "Matériel commandé",
+    "nombre": 1,
+    "a_encaisser_ttc": null
+   },
+   {
+    "cle": "planifie",
+    "libelle": "Planifié",
+    "nombre": 3,
+    "a_encaisser_ttc": null
+   },
+   {
+    "cle": "en_cours",
+    "libelle": "En cours",
+    "nombre": 2,
+    "a_encaisser_ttc": null
+   },
+   {
+    "cle": "installe",
+    "libelle": "Installé",
+    "nombre": 2,
+    "a_encaisser_ttc": null
+   },
+   {
+    "cle": "receptionne",
+    "libelle": "Réceptionné",
+    "nombre": 2,
+    "a_encaisser_ttc": "40000.00"
+   },
+   {
+    "cle": "cloture",
+    "libelle": "Clôturé",
+    "nombre": 0,
+    "a_encaisser_ttc": null
+   }
+  ],
+  "filtres": {
+   "tous": 13,
+   "en_retard": 2,
+   "materiel_manquant": 1,
+   "prets_a_poser": 1
+  },
+  "badge_materiel": 1,
+  "retards": [
+   {
+    "installation_id": 68,
+    "reference": "CHT-202612-0001",
+    "client": "Omar Tazi",
+    "ville": "Casablanca",
+    "jours_retard": 1,
+    "fin_prevue": "2026-12-21",
+    "cause": null
+   },
+   {
+    "installation_id": 71,
+    "reference": "CHT-202612-0004",
+    "client": "Villa Idrissi",
+    "ville": "Mohammedia",
+    "jours_retard": 1,
+    "fin_prevue": "2026-12-21",
+    "cause": null
+   }
+  ],
+  "prets_a_poser": {
+   "nombre": 1,
+   "chantiers": [
+    {
+     "installation_id": 69,
+     "reference": "CHT-202612-0002",
+     "client": "Youssef Bennani",
+     "ville": "Casablanca",
+     "resume": "Matériel complet, acompte reçu, date et équipe fixées"
+    }
+   ]
+  },
+  "a_encaisser": {
+   "montant_ttc": "40000.00",
+   "nb_etapes": 2
+  }
+ },
+ "equipes_sorties": {
+  "sorties": 0,
+  "total": 3,
+  "detail": [
+   {
+    "equipe_id": 1,
+    "technicien_id": null,
+    "nom": "Équipe Hamza",
+    "initiale": "H",
+    "statut": "dispo",
+    "motif": null,
+    "jusquau": null
+   },
+   {
+    "equipe_id": 3,
+    "technicien_id": null,
+    "nom": "Équipe Karim",
+    "initiale": "K",
+    "statut": "dispo",
+    "motif": null,
+    "jusquau": null
+   },
+   {
+    "equipe_id": 2,
+    "technicien_id": null,
+    "nom": "Équipe Youssef",
+    "initiale": "Y",
+    "statut": "dispo",
+    "motif": null,
+    "jusquau": null
+   }
+  ]
+ },
+ "a_regler": [
+  {
+   "genre": "retard",
+   "installation_id": 68,
+   "reference": "CHT-202612-0001",
+   "titre": "Omar Tazi — Casablanca",
+   "detail": "En retard de 1 jour.",
+   "bouton": "Replanifier et prévenir",
+   "geste": "replanifier_prevenir"
+  },
+  {
+   "genre": "retard",
+   "installation_id": 71,
+   "reference": "CHT-202612-0004",
+   "titre": "Villa Idrissi — Mohammedia",
+   "detail": "En retard de 1 jour.",
+   "bouton": "Replanifier et prévenir",
+   "geste": "replanifier_prevenir"
+  },
+  {
+   "genre": "manque",
+   "installation_id": 81,
+   "reference": "CHT-202612-0013",
+   "titre": "Riad Fassi — Fès",
+   "detail": "2 articles manquent, et l'Équipe Hamza est déjà prise mercredi.",
+   "bouton": null,
+   "geste": null
+  },
+  {
+   "genre": "reception",
+   "installation_id": 74,
+   "reference": "CHT-202612-0007",
+   "titre": "Coopérative Agdal — Meknès",
+   "detail": "Installé depuis 4 jours, réception pas encore faite.",
+   "bouton": "Fixer la réception",
+   "geste": "fixer_reception"
+  },
+  {
+   "genre": "reception",
+   "installation_id": 75,
+   "reference": "CHT-202612-0008",
+   "titre": "Omar Chraibi — Rabat",
+   "detail": "Installé depuis 9 jours, réception pas encore faite.",
+   "bouton": "Fixer la réception",
+   "geste": "fixer_reception"
+  }
+ ],
+ "sur_le_terrain": [
+  {
+   "equipe": "Équipe Hamza",
+   "initiale": "H",
+   "nb_poseurs": 3,
+   "installation_id": 73,
+   "chantier": "Usine Atlas Plast — Mohammedia",
+   "libelle": "Pose",
+   "jour": 3,
+   "jours_total": 4,
+   "statut": "pas_parti",
+   "depuis": null,
+   "arrivee_prevue": null,
+   "client_prevenu_a": null,
+   "a_faire": null,
+   "checklist": {
+    "faits": 8,
+    "total": 11
+   },
+   "photos": 0,
+   "series": {
+    "releves": 99,
+    "attendues": 222
+   }
+  }
+ ],
+ "meteo_a_risque": [],
+ "jours": [
+  {
+   "date": "2026-12-23",
+   "lignes": [
+    {
+     "libelle": "Usine Atlas Plast, Pose",
+     "installation_id": 73,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": true
+    },
+    {
+     "libelle": "Omar Chraibi, Contrôle",
+     "installation_id": 75,
+     "equipe": "Équipe Youssef",
+     "a_deplacer": false
+    },
+    {
+     "libelle": "Riad Fassi, Pose",
+     "installation_id": 81,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": true
+    }
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "lignes": [
+    {
+     "libelle": "Hôtel Al Kasbah, Pose",
+     "installation_id": 72,
+     "equipe": "Équipe Karim",
+     "a_deplacer": false
+    },
+    {
+     "libelle": "Riad Fassi, Raccordement",
+     "installation_id": 81,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "lignes": [
+    {
+     "libelle": "Youssef Bennani, Pose",
+     "installation_id": 69,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": false
+    },
+    {
+     "libelle": "Hôtel Al Kasbah, Pose",
+     "installation_id": 72,
+     "equipe": "Équipe Karim",
+     "a_deplacer": false
+    },
+    {
+     "libelle": "Ferme Aït Lahcen, Pose",
+     "installation_id": 82,
+     "equipe": "Solo Poseur",
+     "a_deplacer": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "lignes": [
+    {
+     "libelle": "Youssef Bennani, Pose",
+     "installation_id": 69,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": false
+    }
+   ]
+  }
+ ]
+}

@@ -20,7 +20,8 @@
         "titre": "Message envoyé au client : « Votre pose est prévue le mercredi 23 »",
         "detail": "WhatsApp · lu, pas encore de réponse",
         "auteur": "Salma",
-        "lien": null
+        "lien": null,
+        "vignettes": null
       },
       {
         "id": "mat-1",
@@ -29,7 +30,8 @@
         "titre": "Matériel reçu en entier : 14 lignes sur 14",
         "detail": "12 panneaux, 1 onduleur, structure, coffrets, câbles · rangé pour l'Équipe Hamza",
         "auteur": null,
-        "lien": null
+        "lien": null,
+        "vignettes": null
       },
       {
         "id": "stat-1",
@@ -38,7 +40,8 @@
         "titre": "Pose planifiée : mercredi 23 et jeudi 24 décembre, Équipe Hamza",
         "detail": null,
         "auteur": "Reda",
-        "lien": null
+        "lien": null,
+        "vignettes": null
       },
       {
         "id": "pay-1",
@@ -47,7 +50,8 @@
         "titre": "Acompte reçu : 18 600 DH",
         "detail": "Virement · facture d'acompte FAC-202612-0031",
         "auteur": null,
-        "lien": "FAC-202612-0031"
+        "lien": "FAC-202612-0031",
+        "vignettes": null
       },
       {
         "id": "mat-0",
@@ -56,7 +60,23 @@
         "titre": "Matériel commandé : 14 lignes",
         "detail": "Liste reprise du devis signé",
         "auteur": "Reda",
-        "lien": null
+        "lien": null,
+        "vignettes": null
+      },
+      {
+        "id": "photo-1",
+        "genre": "photo",
+        "date_heure": "2026-12-03T16:00:00+01:00",
+        "titre": "9 photos ajoutées",
+        "detail": null,
+        "auteur": "Karim",
+        "lien": null,
+        "vignettes": [
+          {"id": 41, "url": "/api/django/records/attachments/41/download/", "nom": "avant-toit.jpg"},
+          {"id": 42, "url": "/api/django/records/attachments/42/download/", "nom": "compteur.jpg"},
+          {"id": 43, "url": "/api/django/records/attachments/43/download/", "nom": "tableau.jpg"},
+          {"id": 44, "url": "/api/django/records/attachments/44/download/", "nom": "acces.jpg"}
+        ]
       },
       {
         "id": "vis-1",
@@ -65,7 +85,8 @@
         "titre": "Visite technique faite : 9 photos, toit en tuiles, pente 10°",
         "detail": "Accès par l'escalier extérieur · compteur au rez-de-chaussée",
         "auteur": "Karim",
-        "lien": null
+        "lien": null,
+        "vignettes": null
       }
     ],
     "suite": 7,
@@ -89,7 +110,8 @@
         "titre": "Matériel reçu en entier : 14 lignes sur 14",
         "detail": "12 panneaux, 1 onduleur, structure, coffrets, câbles · rangé pour l'Équipe Hamza",
         "auteur": null,
-        "lien": null
+        "lien": null,
+        "vignettes": null
       },
       {
         "id": "stat-1",
@@ -98,7 +120,8 @@
         "titre": "Pose planifiée : mercredi 23 et jeudi 24 décembre, Équipe Hamza",
         "detail": null,
         "auteur": "Reda",
-        "lien": null
+        "lien": null,
+        "vignettes": null
       },
       {
         "id": "mat-0",
@@ -107,7 +130,8 @@
         "titre": "Matériel commandé : 14 lignes",
         "detail": "Liste reprise du devis signé",
         "auteur": "Reda",
-        "lien": null
+        "lien": null,
+        "vignettes": null
       },
       {
         "id": "vis-1",
@@ -116,7 +140,8 @@
         "titre": "Visite technique faite : 9 photos, toit en tuiles, pente 10°",
         "detail": "Accès par l'escalier extérieur · compteur au rez-de-chaussée",
         "auteur": "Karim",
-        "lien": null
+        "lien": null,
+        "vignettes": null
       }
     ],
     "suite": 7,

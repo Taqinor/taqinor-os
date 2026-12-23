@@ -1,0 +1,54 @@
+{
+ "manque": {
+  "text": "Il me manque du matériel\n\nVotre responsable reçoit la demande. Le chantier et l’intervention sont déjà renseignés.\n\nChantier\nUsine Atlas Plast · CHT-202612-0006\nIntervention\nPose du lundi 21 décembre\nChoisir dans le matériel du chantier\n— Choisir —\nPanneau mono 550W\nOnduleur réseau 10kW\nKit fixation toiture\nCrochets de toit inox\nStructures acier\nTableau De Protection AC/DC\nDésignation\nQuantité\nNote\nAnnuler\nEnvoyer la demande",
+  "selects": [
+   [
+    "— Choisir —",
+    "Panneau mono 550W",
+    "Onduleur réseau 10kW",
+    "Kit fixation toiture",
+    "Crochets de toit inox",
+    "Structures acier",
+    "Tableau De Protection AC/DC"
+   ]
+  ],
+  "options": [
+   "Choisir dans le matériel du chantier — Choisir — Panneau mono 550W Onduleur réseau 10kW Kit fixation toiture Crochets de toit inox Structures acier Tableau De Protection AC/DC",
+   "Désignation",
+   "Quantité",
+   "Note"
+  ]
+ },
+ "manqueSelectVal": "",
+ "checklist": {
+  "url": "http://127.0.0.1:5261/ma-journee",
+  "text": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nBonjour Hamza\n\nLundi 21 décembre\n\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\n\nMohammedia · pose, jour 2 sur 4\n\nCheck-list du jour\n6 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list\n3\npoints restants\nNuméros de série\n99\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\n\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\n\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus",
+  "checks": []
+ },
+ "series": {
+  "url": "http://127.0.0.1:5261/ma-journee",
+  "text": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nBonjour Hamza\n\nLundi 21 décembre\n\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\n\nMohammedia · pose, jour 2 sur 4\n\nCheck-list du jour\n6 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list\n3\npoints restants\nNuméros de série\n99\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\n\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\n\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus\nNuméros de série\n\nScannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.\n\nN° de série : 99/222 relevés\nPanneau mono 550W 96/216\nOnduleur réseau 10kW 3/6\n\nChoisissez le composant, scannez ou saisissez son numéro de série et photographiez la plaque. Le numéro peut rester vide — il ne bloque jamais la suite.\n\nChoisir le composant…\nPanneau mono 550W (96/216)\nOnduleur réseau 10kW (3/6)\nAutre composant\nScanner\nCaractéristiques\nPhoto de la plaque\nChoisir une photo\nAucune photo choisie\nAjouter le relevé\nPanneau 550 W\nSN-ATLAS-0001\nPanneau 550 W\nSN-ATLAS-0002\nPanneau 550 W\nSN-ATLAS-0003\nPanneau 550 W\nSN-ATLAS-0004\nPanneau 550 W\nSN-ATLAS-0005\nPanneau 550 W\nSN-ATLAS-0006\nPanneau 550 W\nSN-ATLAS-0007\nPanneau 550 W\nSN-ATLAS-0008\nPanneau 550 W\nSN-ATLAS-0009\nPanneau 550 W\nSN-ATLAS-0010\nPanneau 550 W\nSN-ATLAS-0011\nPanneau 550 W\nSN-ATLAS-0012\nPanneau 550 W\nSN-ATLAS-0013\nPanneau 550 W\nSN-ATLAS-0014\nPanneau 550 W\nSN-ATLAS-0015\nPanneau 550 W\nSN-ATLAS-0016\nPanneau 550 W\nSN-ATLAS-0017\nPanneau 550 W\nSN-ATLAS-0018\nPanneau 550 W\nSN-ATLAS-0019\nPanneau 550 W\nSN-ATLAS-0020\nPanneau 550 W\nSN-ATLAS-0021\nPanneau 550 W\nSN-ATLAS-0022\nPanneau 550 W\nSN-ATLAS-0023\nPanneau 550 W\nSN-ATLAS-0024\nPanneau 550 W\nSN-ATLAS-0025\nPanneau 550 W\nSN-ATLAS-0026\nPanneau 550 W\nSN-ATLAS-0027\nPanneau 550 W\nSN-ATLAS-0028\nPanneau 550 W\nSN-ATLAS-0029\nPanneau 550 W\nSN-ATLAS-0030\nPanneau 550 W\nSN-ATLAS-0031\nPanneau 550 W\nSN-ATLAS-0032\nPanneau 550 W\nSN-ATLAS-0033\nPanneau 550 W\nSN-ATLAS-0034\nPanneau 550 W\nSN-ATLAS-0035\nPanneau 550 W\nSN-ATLAS-0036\nPanneau 550 W\nSN-ATLAS-0037\nPanneau 550 W\nSN-ATLAS-0038\nPanneau 550 W\nSN-ATLAS-0039\nPanneau 550 W\nSN-ATLAS-0040\nPanneau 550 W\nSN-ATLAS-0041\nPanneau 550 W\nSN-ATLAS-0042\nPanneau 550 W\nSN-ATLAS-0043\nPanneau 550 W\nSN-ATLAS-0044\nPanneau 550 W\nSN-ATLAS-0045\nPanneau 550 W\nSN-ATLAS-0046\nPanneau 550 W\nSN-ATLAS-0047\nPanneau 550 W\nSN-ATLAS-0048\nPanneau 550 W\nSN-ATLAS-0049\nPanneau 550 W\nSN-ATLAS-0050\nPanneau 550 W\nSN-ATLAS-0051\nPanneau 550 W\nSN-ATLAS-0052\nPanneau 550 W\nSN-ATLAS-0053\nPanneau 550 W\nSN-ATLAS-0054\nPanneau 550 W\nSN-ATLAS-0055\nPanneau 550 W\nSN-ATLAS-0056\nPanneau 550 W\nSN-ATLAS-0057\nPanneau 550 W\nSN-ATLAS-0058\nPanneau 550 W\nSN-ATLAS-0059\nPannea",
+  "checks": []
+ },
+ "photos": {
+  "url": "http://127.0.0.1:5261/ma-journee",
+  "text": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nBonjour Hamza\n\nLundi 21 décembre\n\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\n\nMohammedia · pose, jour 2 sur 4\n\nCheck-list du jour\n6 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list\n3\npoints restants\nNuméros de série\n99\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\n\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\n\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus\nPhotos du jour\n\nLes photos du chantier : touchez un emplacement pour prendre la photo.\n\nVoir aussi les photos du chantier\nPhotos obligatoires manquantes\nToiture avant pose\nTableau électrique (avant)\nToiture après pose\nOnduleur installé et raccordé\nTableau électrique (après)\nVue d'ensemble de l'installation\n\nRequises avant de passer l'intervention à « Terminée ».\n\nAvant\nToiture avant pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nEmplacement onduleur (avant)\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (avant)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nPendant\nStructure de fixation posée\nPhoto\nRafale\nCaméra\nAucune photo.\nPose des panneaux\nPhoto\nRafale\nCaméra\nAucune photo.\nCâblage DC/AC\nPhoto\nRafale\nCaméra\nAucune photo.\nAprès\nToiture après pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nOnduleur installé et raccordé\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (après)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nCompteur / point de comptage\nPhoto\nRafale\nCaméra\nAucune photo.\nVue d'ensemble de l'installation\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.",
+  "checks": []
+ },
+ "dem1440": [
+  {
+   "cls": "ch-rail",
+   "r": {
+    "x": 16,
+    "y": 88,
+    "width": 76,
+    "height": 796,
+    "top": 88,
+    "right": 92,
+    "bottom": 884,
+    "left": 16
+   },
+   "t": "Aujourd'hui Chantiers Planning Matériel Parc posé Plus"
+  }
+ ]
+}

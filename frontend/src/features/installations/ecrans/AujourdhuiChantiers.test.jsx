@@ -85,9 +85,14 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     d.sur_le_terrain = d.sur_le_terrain.map((t) => ({ ...t, checklist: null, photos: null, series: null, client_prevenu_a: null }))
     d.meteo_a_risque = []
     const { container } = rendre(d)
-    expect(container.querySelector('.ch-auj__progression')).toBeNull()
+    // lot 2 — barre et ligne restent (maquette), vides et « à renseigner » : aucun chiffre.
+    const barres = screen.getAllByRole('img', { name: 'Check-list du jour : à renseigner' })
+    expect(barres).toHaveLength(d.sur_le_terrain.length)
+    barres.forEach((b) => expect(b.children).toHaveLength(0))
+    const ligne = container.querySelector('.ch-auj__faits')
+    expect([...ligne.children].slice(0, 3).map((s) => s.textContent))
+      .toEqual(['Check-list à renseigner', 'Photos à renseigner', 'Numéros de série à renseigner'])
     expect(container.querySelector('.ch-auj__meteo')).toBeNull()
-    expect(container.textContent).not.toContain('Check-list')
     expect(screen.getByRole('region', { name: 'Équipes sorties' }).textContent).toContain('motif à renseigner')
   })
 
@@ -98,6 +103,15 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     const etat = container.querySelector('.ch-auj__etat[data-statut="pas_parti"]')
     expect(etat.textContent).toBe('Pas encore parti')
     expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('En route')
+  })
+
+  it('ACHT1444 — arrivée puis retour au dépôt : « Rentré au dépôt », jamais « Pas de chantier aujourd\'hui »', () => {
+    const d = exemple()
+    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'rentre', depuis: null, arrivee_prevue: null }]
+    const { container } = rendre(d)
+    const etat = container.querySelector('.ch-auj__etat[data-statut="rentre"]')
+    expect(etat.textContent).toBe('Rentré au dépôt')
+    expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('Pas de chantier')
   })
 
   it('technicien sans droit ventes : pas de carte à encaisser servie, pas de bouton de facturation', () => {
@@ -122,6 +136,33 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(await screen.findByRole('heading', { name: 'À régler maintenant' })).toBeInTheDocument()
     const rail = screen.getByRole('navigation', { name: 'Vues du module' })
     expect(within(rail).getByRole('link', { name: /Aujourd'hui/ })).toHaveAttribute('aria-current', 'page')
+    // ACHT1402 (T1-8) — onglet nommé comme la maquette, plus le titre générique de l'ERP.
+    expect(document.title).toBe('Chantiers — Aujourd\'hui')
+  })
+
+  it('lot 2 · la carte de l\'équipe sur site affiche check-list, photos et séries servis ; « à renseigner » seulement pour un null', () => {
+    const d = exemple()
+    d.sur_le_terrain = [
+      { ...d.sur_le_terrain[0], checklist: { faits: 6, total: 11 }, photos: 14, series: { releves: 96, attendues: 216 } },
+      { ...d.sur_le_terrain[0], installation_id: 999, checklist: { faits: 3, total: 5 }, photos: 0, series: null },
+    ]
+    const { container } = rendre(d)
+    const lignes = [...container.querySelectorAll('.ch-auj__faits')].map((l) => [...l.children].slice(0, 3).map((s) => s.textContent))
+    expect(lignes[0]).toEqual(['Check-list 6 / 11', 'Photos 14', 'Numéros de série 96 / 216'])
+    expect(lignes[1]).toEqual(['Check-list 3 / 5', 'Photos 0', 'Numéros de série à renseigner'])
+    expect(screen.getAllByRole('img', { name: 'Check-list du jour : 6 points sur 11' })).toHaveLength(1)
+  })
+
+  it('lot 2 · ligne de manque servie sans bouton (sans achats_commander) : la ligne est là, aucun bouton « Commander les manques »', () => {
+    const d = exemple()
+    const manque = d.a_regler.find((l) => l.genre === 'manque')
+    manque.bouton = null
+    manque.geste = null
+    rendre(d)
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    expect(within(regler).getByText(manque.titre)).toBeTruthy()
+    expect(within(regler).queryByRole('button', { name: 'Commander les manques' })).toBeNull()
+    expect(within(regler).queryByRole('link', { name: 'Commander les manques' })).toBeNull()
   })
 
   it('« Replanifier et prévenir » ouvre le geste du planning, pas un simple lien ; « Commander les manques » ouvre « Préparer la commande »', async () => {

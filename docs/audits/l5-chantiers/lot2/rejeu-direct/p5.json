@@ -1,0 +1,52 @@
+{
+ "p5.json": {
+  "requetes_en_echec": [
+   {
+    "etape": "mauvais_jeton",
+    "status": 404,
+    "method": "GET",
+    "url": "/api/django/public/installations/intervention/jeton-invalide-rejeu-l2-0000000000000000000/"
+   }
+  ],
+  "console": [
+   {
+    "etape": "mauvais_jeton",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   }
+  ],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "suivi",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p5_suivi.png"
+   },
+   {
+    "etape": "suivi",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p5_suivi_full.png"
+   },
+   {
+    "etape": "mauvais_jeton",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p5_mauvais_jeton.png"
+   }
+  ],
+  "mesures": {
+   "lien_trouve": true,
+   "suivi": {
+    "texte": "TAQINOR DÉMO\nVotre installation solaire\nBonjour\nVotre équipe est en route\nArrivée prévue lundi 21 décembre, entre 9 h et 10 h.\nLes étapes\nétape 5 sur 7\nDevis signé\nMatériel commandé · 21 déc.\nPose planifiée\nPose · 18 déc.\nMise en service\nVous êtes ici\nRéception avec vous\nDossier complet et garanties\nVotre intervention\nTechnicien : Youssef Technicien\nVos documents\nAucun document à consulter pour le moment.\nTAQINOR Démo\nvotre installateur\nWhatsApp\nAppeler",
+    "montants": [],
+    "main": 0,
+    "arrivee": "Arrivée prévue lundi 21 décembre, entre 9 h et 10 h.",
+    "installateur": true,
+    "sw": [
+     390,
+     390
+    ]
+   },
+   "mauvais": {
+    "texte": "Suivi de votre intervention\nCe lien n'est plus valide\nCe lien de suivi est introuvable ou a expiré.\nPour en recevoir un nouveau, répondez simplement au message qui vous a transmis ce lien : votre installateur vous renverra un lien à jour.",
+    "url": "http://127.0.0.1:5261/intervention/jeton-invalide-rejeu-l2-0000000000000000000"
+   }
+  }
+ }
+}

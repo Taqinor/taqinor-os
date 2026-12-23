@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
-import { usePermissionAchats } from '../../features/stock/useVoitPrixAchat'
+import { useSelector } from 'react-redux'
+import { useCanLireInterventions, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
+import { usePermissionAchats, useVoitPrixAchat } from '../../features/stock/useVoitPrixAchat'
 import { Plus, Trash2, Send, Check, X } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import stockApi from '../../api/stockApi'
@@ -17,6 +18,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { AlerteErreur } from '../../ui/AlertesServeur'
+import { RefusDeDroit, estRefusDeDroit } from '../../ui/Forbidden'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { TableauLignes } from '../../ui/TableauDefilant'
 
@@ -71,6 +73,8 @@ const emptyForm = () => ({
 export default function DemandesAchatList() {
   const isManager = useIsAdminOrResponsable()
   // F3 — « Générer le BCF » crée un bon de commande : réservé à `achats_commander`.
+  // ACHT1421 — sans le droit de voir les prix d'achat : ni préremplissage ni champ.
+  const voitPrixAchat = useVoitPrixAchat()
   const peutCommander = usePermissionAchats('achats_commander')
   // ADRG86 — Approuver/Refuser : la route exige `approuver_demande_achat` (repli hérité sans codes).
   const aDroitApprobation = usePermissionAchats('approuver_demande_achat')
@@ -82,6 +86,13 @@ export default function DemandesAchatList() {
 
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
+  // Rejeu lot 2 R4 — un 403 n'est jamais une liste vide qui invite à créer : l'écran dit le refus.
+  const [refus, setRefus] = useState(false)
+  // Rejeu 2 R4 — même règle que la garde serveur `LectureDuModule` et les autres écrans du module : un profil
+  // SERVI (`portee` connue) sans code du module n'appelle rien (ni 403 en console, ni toast qui double le refus).
+  const profilServi = useSelector((s) => s.auth.user?.portee) != null
+  const lectureModule = useCanLireInterventions()
+  const refusConnu = profilServi && !lectureModule
   const [produits, setProduits] = useState([])
   // NTP2P22 — ids produits à remonter en tête du picker (épinglés + récents).
   const [favoris, setFavoris] = useState([])
@@ -113,6 +124,8 @@ export default function DemandesAchatList() {
     setLoading(true)
     try {
       setItems(await lireToutesLesPages((p) => installationsApi.getDemandesAchat(p)))
+    } catch (e) {
+      if (estRefusDeDroit(e)) setRefus(true)
     } finally {
       setLoading(false)
     }
@@ -122,11 +135,12 @@ export default function DemandesAchatList() {
     // Chargement initial + listes de référence du formulaire (produits pour le
     // picker, chantiers pour le rattachement). L'état n'est posé que dans les
     // callbacks asynchrones (pas de setState synchrone dans le corps d'effet).
+    if (refusConnu) return undefined
     let alive = true
     // ACHT62 — toutes les pages (liste + choix du chantier), jamais les 50 premières.
     lireToutesLesPages((p) => installationsApi.getDemandesAchat(p)).then(
       (rows) => { if (alive) { setItems(rows); setLoading(false) } },
-      () => { if (alive) setLoading(false) },
+      (e) => { if (alive) { setRefus(estRefusDeDroit(e)); setLoading(false) } },
     )
     // NTP2P3 — le picker de la demande d'achat lit le CATALOGUE D'ACHAT
     // (jamais `/stock/produits/`) : pas de `prix_vente`, donc pas de marge
@@ -149,7 +163,7 @@ export default function DemandesAchatList() {
       () => {},
     )
     return () => { alive = false }
-  }, [])
+  }, [refusConnu])
 
   // VX227 — un lien « Autre besoin non prévu → Nouvelle demande d'achat »
   // depuis la préparation d'une intervention navigue vers
@@ -225,7 +239,7 @@ export default function DemandesAchatList() {
         if (l._key !== key) return l
         const patch = { produit: produitId || null }
         if (p && !(l.designation || '').trim()) patch.designation = p.nom
-        if (p && !String(l.prix_estime || '').trim()
+        if (voitPrixAchat && p && !String(l.prix_estime || '').trim()
             && p.prix_achat_dernier != null) {
           patch.prix_estime = String(p.prix_achat_dernier)
         }
@@ -422,16 +436,26 @@ export default function DemandesAchatList() {
       id: 'priorite', header: 'Priorité', accessor: (d) => d.priorite, width: 110,
       cell: (v) => PRIORITE_LABEL[v] || v,
     },
-    {
+    // Rejeu 2 R4 — sans `prix_achat_voir` le serveur retire `montant_estime` : pas de colonne vide.
+    ...(voitPrixAchat ? [{
       id: 'montant_estime', header: 'Montant estimé', accessor: (d) => d.montant_estime,
       align: 'right', width: 150,
       cell: (v) => formatMAD(v),
-    },
+    }] : []),
     {
       id: 'date_besoin', header: 'Besoin le', accessor: (d) => d.date_besoin, width: 120,
       cell: (v) => (v ? formatDate(v) : '—'),
     },
-  ], [chantiers])
+  ], [chantiers, voitPrixAchat])
+
+  if (refus || refusConnu) {
+    return (
+      <div className="ui-root space-y-4 p-4">
+        <h1 className="text-xl font-semibold text-foreground">Demandes d'achat</h1>
+        <RefusDeDroit objet="les demandes d'achat : ce profil n'a pas accès à cette page" />
+      </div>
+    )
+  }
 
   return (
     <div className="ui-root space-y-4 p-4">
@@ -558,13 +582,15 @@ export default function DemandesAchatList() {
                       {ligneErreur === l._key && champErreurs.quantite && (
                         <p role="alert" className="mt-1 text-xs text-destructive">{champErreurs.quantite}</p>)}
                     </div>
-                    <div className="col-span-3 sm:col-span-2">
-                      <Input
-                        aria-label="Prix estimé" type="number" step="any" min="0"
-                        placeholder="Prix est." value={l.prix_estime}
-                        onChange={(e) => setLigne(l._key, { prix_estime: e.target.value })}
-                      />
-                    </div>
+                    {voitPrixAchat && (
+                      <div className="col-span-3 sm:col-span-2">
+                        <Input
+                          aria-label="Prix estimé" type="number" step="any" min="0"
+                          placeholder="Prix est." value={l.prix_estime}
+                          onChange={(e) => setLigne(l._key, { prix_estime: e.target.value })}
+                        />
+                      </div>
+                    )}
                     <div className="col-span-12 flex justify-end sm:col-span-1">
                       <IconButton
                         type="button" label="Supprimer la ligne"
@@ -669,7 +695,7 @@ export default function DemandesAchatList() {
                       ? <Link className="underline" to={`/chantiers?id=${detail.chantier}`}>{libelleChantier(chantiers.find((c) => c.id === detail.chantier))}</Link>
                       : '—'}
                   </span></div>
-                  <div>Montant estimé : <span className="text-foreground">{detail.montant_estime == null ? '—' : formatMAD(detail.montant_estime)}</span></div>
+                  {voitPrixAchat && <div>Montant estimé : <span className="text-foreground">{detail.montant_estime == null ? '—' : formatMAD(detail.montant_estime)}</span></div>}
                 </div>
 
                 <TableauLignes enveloppe="overflow-x-auto" className="w-full text-sm"

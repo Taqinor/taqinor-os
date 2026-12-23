@@ -2,6 +2,7 @@ import { createElement, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Anchor, Cable, Check, FileText, Package, Printer, Search, Server, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
+import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useCadrePlein } from '../coque/contexteCoque'
 import { DansEnteteModule } from '../coque/EnteteModule'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
@@ -20,8 +21,26 @@ const Passe = ({ children }) => children
 const jour = (iso, o) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...o })
 const maj = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const minus = (s) => (/^[A-ZÀ-Ý][a-zà-ÿ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
-const unite = (l) => (l.unite && l.unite !== 'u' ? ` ${l.unite}` : '')
-const deLigne = (l) => `${l.quantite}${unite(l)} ${unite(l) ? (/^[aeiouyéèêh]/i.test(l.designation) ? 'd’' : 'de ') : ''}${minus(l.designation)}`
+// lot 2 — l'unité s'accorde avec la quantité : « unité » servie en toutes
+// lettres prend le pluriel (2 et plus) ; un article vendu « (au mètre) » se
+// compte en mètres (« 20 m de câble »), la mention quitte alors la désignation.
+// Le code « u » reste omis. Seules la quantité, l'unité et la désignation
+// SERVIES sont lues : rien n'est deviné d'ailleurs.
+const AU_METRE = /\s*\((?:au|le|par) m[eè]tre\)\s*$/i
+const EN_LETTRES = new Set(['unité', 'unite', 'unités', 'unites'])
+const mesure = (l) => {
+  const auMetre = AU_METRE.test(l.designation ?? '')
+  const designation = auMetre ? l.designation.replace(AU_METRE, '') : (l.designation ?? '')
+  const code = String(l.unite ?? '').trim()
+  const lettres = EN_LETTRES.has(code.toLowerCase())
+  if (auMetre && (!code || code === 'u' || lettres)) return { unite: 'm', designation }
+  if (!code || code === 'u') return { unite: '', designation }
+  if (lettres) return { unite: Math.abs(Number(l.quantite)) >= 2 ? 'unités' : 'unité', designation }
+  return { unite: code, designation }
+}
+const unite = (l) => { const u = mesure(l).unite; return u ? ` ${u}` : '' }
+const de = (l) => (unite(l) ? (/^[aeiouyéèêh]/i.test(mesure(l).designation) ? 'd’' : 'de ') : '')
+const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${minus(mesure(l).designation)}`
 const plur = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
 const fiche = (id) => `/chantiers?id=${id}`
 const filtre = (q, ...champs) => !q || champs.some((c) => String(c ?? '').toLowerCase().includes(q))
@@ -102,11 +121,19 @@ function LigneChantier({ c, onFait }) {
   )
 }
 
+/* NEUF-5 — sans pose ce jour-là, la tuile dit LA date de pose servie
+   (`date_pose`) ; « à dater » seulement quand aucune pose n'est datée. */
+function TuileEnPose({ p }) {
+  if (Number.isInteger(p.jour) && Number.isInteger(p.jours_total)) return <><span>jour</span><strong>{p.jour}<small> / {p.jours_total}</small></strong></>
+  if (!p.date_pose) return <><span>jour</span><b>à dater</b></>
+  return <><span>pose</span><strong>{jour(p.date_pose, { day: 'numeric' })}<small> {jour(p.date_pose, { month: 'short' })}</small></strong></>
+}
+
 function LigneEnPose({ p }) {
   const s = p.series
   return (
     <li className="mat-ligne">
-      <div className="mat-tuile mat-tuile--pose"><span>jour</span>{Number.isInteger(p.jour) && Number.isInteger(p.jours_total) ? <strong>{p.jour}<small> / {p.jours_total}</small></strong> : <b>à dater</b>}</div>
+      <div className="mat-tuile mat-tuile--pose"><TuileEnPose p={p} /></div>
       <div className="mat-ligne__texte">
         <div><Link to={fiche(p.installation_id)}>{p.client}{p.ville ? ` — ${p.ville}` : ''}</Link><span>{p.equipe || 'équipe à choisir'}</span></div>
         {p.demande?.libelle && <p>{p.demande.libelle}</p>}
@@ -224,7 +251,7 @@ function SectionCharger({ a_charger }) {
       <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
       {a_charger.equipes.length === 0 ? <p className="mat-vide">Aucun chargement prévu.</p> : a_charger.equipes.map((e) => (
         <div key={`${e.equipe_id}-${e.chantier}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale}</span>
-          <div><strong>{e.equipe} · {e.chantier}</strong><span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {minus(l.designation)}</span>)}</span></div></div>
+          <div><strong>{e.equipe} · {e.chantier}</strong><span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span></div></div>
       ))}
       {a_charger.equipes.length > 0 && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
     </section>
@@ -244,6 +271,7 @@ function phraseTronque(tr) {
 
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
+  useDocumentTitle('Chantiers — Matériel')
   const peutAcheter = usePermissionAchats('achats_commander')
   const [etat, setEtat] = useState({ data: null, erreur: null, a: null })
   const [q, setQ] = useState('')
@@ -275,15 +303,14 @@ export default function MaterielChantiers(props) {
           <SectionCharger a_charger={d.a_charger} />
         </>)}
         {d && d.poses_7_jours && (<>
-          {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
           <div className="mat-rangee">
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} de pose, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} où une pose commence : <b>{p7.prets} au matériel complet</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
               <ul>{p7.par_jour.map((j) => (
-                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
+                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'complet' : 'manque'}</span></li>
               ))}</ul>
             </section>
             <Compte titre="Complets" nombre={d.complets.nombre} un="chantier" plusieurs="chantiers" pied={d.complets.chantiers.length > 0 && <><Check size={14} aria-hidden="true" className="mat-ok" />{d.complets.chantiers.map((c) => c.client).join(', ')}</>} />
@@ -292,7 +319,10 @@ export default function MaterielChantiers(props) {
           </div>
           <div className="mat-rangee mat-rangee--bas">
             <section className="mat-carte mat-liste" aria-label="Par chantier, dans l'ordre des poses">
-              <div className="mat-titre"><h2>Par chantier, dans l&apos;ordre des poses</h2><span>{d.chantiers.length} à venir, {d.deja_sur_chantier.length} sur le chantier</span></div>
+              <div className="mat-titre"><h2>Par chantier, dans l&apos;ordre des poses</h2><span>{t ? `${chantiers.length} à venir, ${enPose.length} sur le chantier, selon la recherche` : `${d.chantiers.length} à venir, ${d.deja_sur_chantier.length} sur le chantier`}</span></div>
+              {/* ACHT1403 (Materiel-N3) : la limite de la liste est dite DANS la
+                  liste, pas au-dessus des comptes (la maquette n'a rien là). */}
+              {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
               <ul>
                 {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} onFait={charger} />)}
                 {chantiers.length === 0 && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
@@ -307,7 +337,7 @@ export default function MaterielChantiers(props) {
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
                 <ul>{aCommander.map((a) => (
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
-                    <div><strong>{a.designation} × {a.quantite}{unite(a)}</strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
+                    <div><strong>{mesure(a).designation} × {a.quantite}{unite(a)}</strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
                 ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</ul>
                 {nbArticles > 0 && (peutAcheter ? (<>

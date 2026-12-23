@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { CalendarClock, HardHat, LayoutGrid, MoreHorizontal } from 'lucide-react'
+import { LayoutGrid, MoreHorizontal, SquareKanban, Sun } from 'lucide-react'
 import { useActiveApp, HOME_MENU_PATH } from '../../../lib/apps/ActiveAppContext'
 import { VoletSurPlace } from '../InterventionFieldExecution'
 
@@ -10,35 +10,39 @@ import { VoletSurPlace } from '../InterventionFieldExecution'
    n'apparaît que si sa destination EXISTE pour ce profil (mêmes entrées de
    navigation que l'ERP, `useActiveApp`) : sans « Chantiers » dans ses écrans,
    « Mes chantiers » n'est pas rendu. « Plus » liste TOUS les autres écrans de
-   l'app et la sortie vers toutes les apps : rien n'est retiré. */
+   l'app et la sortie vers toutes les apps : rien n'est retiré.
+   ACHT1342 — pictos de la maquette (soleil, colonnes), l'onglet courant porte
+   sa pastille navy ; `actions` = gestes de l'écran rangés en tête de « Plus »
+   (« Fin de journée », absent de la maquette, y reste joignable). */
 const JOURNEE = '/ma-journee'
 const CHANTIERS = '/chantiers'
 
-export default function BarreJournee() {
+export default function BarreJournee({ actions = [] }) {
   const app = useActiveApp()
   const [plus, setPlus] = useState(false)
   const items = app?.items ?? []
   const chantiers = items.some((i) => i.to === CHANTIERS)
   const autres = items.filter((i) => i.to !== JOURNEE && !(chantiers && i.to === CHANTIERS))
   const onglet = ({ isActive }) => `ch-barre__onglet${isActive ? ' is-actif' : ''}`
+  const picto = (icone) => <span className="ch-barre__pastille" aria-hidden="true">{icone}</span>
   return (
     <>
       <nav className="ch-barre" aria-label="Navigation du téléphone">
         <NavLink to={JOURNEE} end className={onglet}>
-          <CalendarClock className="size-6" aria-hidden="true" /><span>Ma journée</span>
+          {picto(<Sun className="size-5" />)}<span>Ma journée</span>
         </NavLink>
         {chantiers && (
           <NavLink to={CHANTIERS} end className={onglet}>
-            <HardHat className="size-6" aria-hidden="true" /><span>Mes chantiers</span>
+            {picto(<SquareKanban className="size-5" />)}<span>Mes chantiers</span>
           </NavLink>)}
         <button type="button" className="ch-barre__onglet" aria-haspopup="dialog" onClick={() => setPlus(true)}>
-          <MoreHorizontal className="size-6" aria-hidden="true" /><span>Plus</span>
+          {picto(<MoreHorizontal className="size-5" />)}<span>Plus</span>
         </button>
       </nav>
       <VoletSurPlace titre="Plus" ouvert={plus} onFermer={() => setPlus(false)}
         description={app?.label ? `Les autres écrans de ${app.label}.` : 'Les autres écrans.'}>
         <ul className="ch-barre__plus">
-          {autres.map((i) => (
+          {[...actions, ...autres].map((i) => (
             <li key={i.to}>
               <Link to={i.to} onClick={() => setPlus(false)}>
                 <span className="ch-barre__picto" aria-hidden="true">{i.icon}</span>{i.label}

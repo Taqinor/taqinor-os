@@ -1,0 +1,311 @@
+{
+ "pages": [
+  {
+   "label": "liste",
+   "url": "http://127.0.0.1:5261/chantiers",
+   "dh": [],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 1834
+  },
+  {
+   "label": "/chantiers?id=70",
+   "url": "http://127.0.0.1:5261/chantiers?id=70",
+   "dh": [],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 1927
+  },
+  {
+   "label": "/chantiers?id=71",
+   "url": "http://127.0.0.1:5261/chantiers?id=71",
+   "dh": [
+    "14 400 DH",
+    "14 400 DH",
+    "48 000 DH",
+    "14 400 DH",
+    "33 600 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 3975
+  },
+  {
+   "label": "/chantiers?id=71 Ce que voit le client",
+   "url": "http://127.0.0.1:5261/chantiers?id=71",
+   "dh": [
+    "14 400 DH",
+    "14 400 DH",
+    "48 000 DH",
+    "14 400 DH",
+    "33 600 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 4459
+  },
+  {
+   "label": "/chantiers?id=71 Tout le détail",
+   "url": "http://127.0.0.1:5261/chantiers?id=71",
+   "dh": [
+    "14 400 DH",
+    "14 400 DH",
+    "48 000 DH",
+    "14 400 DH",
+    "33 600 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 5249
+  },
+  {
+   "label": "/chantiers?id=75",
+   "url": "http://127.0.0.1:5261/chantiers?id=75",
+   "dh": [
+    "32 400 DH",
+    "24 300 DH",
+    "56 700 DH",
+    "81 000 DH",
+    "56 700 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 4654
+  },
+  {
+   "label": "/chantiers?id=75 Ce que voit le client",
+   "url": "http://127.0.0.1:5261/chantiers?id=75",
+   "dh": [
+    "32 400 DH",
+    "24 300 DH",
+    "56 700 DH",
+    "81 000 DH",
+    "56 700 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 5145
+  },
+  {
+   "label": "/chantiers?id=75 Tout le détail",
+   "url": "http://127.0.0.1:5261/chantiers?id=75",
+   "dh": [
+    "32 400 DH",
+    "24 300 DH",
+    "56 700 DH",
+    "81 000 DH",
+    "56 700 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 5948
+  },
+  {
+   "label": "/chantiers?id=77",
+   "url": "http://127.0.0.1:5261/chantiers?id=77",
+   "dh": [
+    "57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 4823
+  },
+  {
+   "label": "/chantiers?id=77 Ce que voit le client",
+   "url": "http://127.0.0.1:5261/chantiers?id=77",
+   "dh": [
+    "57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 5318
+  },
+  {
+   "label": "/chantiers?id=77 Tout le détail",
+   "url": "http://127.0.0.1:5261/chantiers?id=77",
+   "dh": [
+    "57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 6169
+  },
+  {
+   "label": "/chantiers?id=79",
+   "url": "http://127.0.0.1:5261/chantiers?id=79",
+   "dh": [
+    "125 000 DH",
+    "0 DH",
+    "125 000 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 2857
+  },
+  {
+   "label": "/chantiers?id=79 Ce que voit le client",
+   "url": "http://127.0.0.1:5261/chantiers?id=79",
+   "dh": [
+    "125 000 DH",
+    "0 DH",
+    "125 000 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 3320
+  },
+  {
+   "label": "/chantiers?id=79 Tout le détail",
+   "url": "http://127.0.0.1:5261/chantiers?id=79",
+   "dh": [
+    "125 000 DH",
+    "0 DH",
+    "125 000 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 4131
+  },
+  {
+   "label": "/chantiers?id=82",
+   "url": "http://127.0.0.1:5261/chantiers?id=82",
+   "dh": [
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 3085
+  },
+  {
+   "label": "/chantiers?id=82 Ce que voit le client",
+   "url": "http://127.0.0.1:5261/chantiers?id=82",
+   "dh": [
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 3619
+  },
+  {
+   "label": "/chantiers?id=82 Tout le détail",
+   "url": "http://127.0.0.1:5261/chantiers?id=82",
+   "dh": [
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 4369
+  },
+  {
+   "label": "/chantiers/reception",
+   "url": "http://127.0.0.1:5261/chantiers/reception",
+   "dh": [],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 121
+  },
+  {
+   "label": "/suivi-gps",
+   "url": "http://127.0.0.1:5261/suivi-gps",
+   "dh": [],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 281
+  },
+  {
+   "label": "/approvisionnement",
+   "url": "http://127.0.0.1:5261/approvisionnement",
+   "dh": [],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 281
+  },
+  {
+   "label": "/reporting",
+   "url": "http://127.0.0.1:5261/reporting",
+   "dh": [
+    "0 DH",
+    "0 DH",
+    "3\t0 DH",
+    "0\t0 DH",
+    "0\t0 DH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 2087
+  },
+  {
+   "label": "/ma-journee",
+   "url": "http://127.0.0.1:5261/ma-journee",
+   "dh": [],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 616
+  },
+  {
+   "label": "/chantiers/aujourdhui",
+   "url": "http://127.0.0.1:5261/chantiers/aujourdhui",
+   "dh": [
+    "40 000\nDH"
+   ],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 1720
+  },
+  {
+   "label": "/planification",
+   "url": "http://127.0.0.1:5261/planification",
+   "dh": [],
+   "achat": [],
+   "sw": 1440,
+   "crash": false,
+   "len": 2159
+  }
+ ],
+ "puceVenir": {
+  "inner": "3 pose(s) à venir (≤ 7 j)",
+  "txt": "3 pose(s) à venir (≤ 7 j)"
+ },
+ "duree_s": 86
+}

@@ -1,0 +1,133 @@
+{
+ "sha": "09294b97f",
+ "date": "2026-12-22",
+ "groupe": "ACHT",
+ "etapes": [
+  {
+   "id": "P1",
+   "verdict": "FAIL",
+   "trace": "p1.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "FAIL",
+    "9": "PASS",
+    "10": "NA"
+   },
+   "raison": "Filtres, Tous, recherche, vues, note persistée, aperçu client + Échap tenus, 0 erreur ; mais « Date et équipe : demo_admin » (R1) et Villa Idrissi « prête à poser 4/4 » sans équipe (R2)."
+  },
+  {
+   "id": "P2",
+   "verdict": "FAIL",
+   "trace": "p2.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "FAIL",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "FAIL",
+    "9": "PASS",
+    "10": "NA"
+   },
+   "raison": "Aucun montant chez le technicien, contrat/quitus fermés ; mais 403 sous une liste vide « Créez une réquisition » (R4, commercial et admin ventes) et deux cartes Livraison chez le technicien (R7, ACHT1446)."
+  },
+  {
+   "id": "P3",
+   "verdict": "FAIL",
+   "trace": "p3.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "FAIL",
+    "9": "PASS",
+    "10": "NA"
+   },
+   "raison": "Conflit Riad Fassi bien sous « À régler maintenant », Matériel « attend l'acompte » sans Fixer la date ; mais chevauchement au Planning (R3), Omar Tazi incohérent entre écrans (R5), trois dates de pose et pas de Replanifier (R6)."
+  },
+  {
+   "id": "P4",
+   "verdict": "FAIL",
+   "trace": "p4.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "FAIL",
+    "9": "PASS",
+    "10": "NA"
+   },
+   "raison": "Feuilles en place, Il me manque au-dessus du bouton or, À charger sur une ligne, chiffres = Fin de journée ; mais Fin de journée large de 354 px sur 390 (R8)."
+  },
+  {
+   "id": "P5",
+   "verdict": "PASS",
+   "trace": "p5.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "NA"
+   },
+   "raison": "« Arrivée prévue lundi 21 décembre, entre 9 h et 10 h », pied « votre installateur », aucun montant, lien faux = page propre."
+  },
+  {
+   "id": "P6",
+   "verdict": "PASS",
+   "trace": "p6.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "5": "PASS",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "NA"
+   },
+   "raison": "Tablette 1180x820 : réserve ajoutée, persistée au rechargement, levée après confirmation, « Levée » persistée ; « Remis au client 1 sur 6 prêt »."
+  },
+  {
+   "id": "P7",
+   "verdict": "NON JOUABLE",
+   "trace": "p7.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "raison": "Aucune étape configurée sur chl5 (GET /etapes/ vide, POST avancer-etape = 409 « Aucune étape configurée ») et aucune commande de changement d'étape sur la fiche ni pour le Responsable ni pour le Directeur : le gel n'est pas atteignable."
+  }
+ ]
+}

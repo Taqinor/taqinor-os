@@ -1,0 +1,441 @@
+{
+ "pages": [
+  {
+   "label": "lien /apps",
+   "url": "/apps",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/aujourdhui",
+   "url": "/chantiers/aujourdhui",
+   "achat": [],
+   "dh": [
+    "40 000\nDH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers",
+   "url": "/chantiers",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /planification",
+   "url": "/planification",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/materiel",
+   "url": "/chantiers/materiel",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /parc",
+   "url": "/parc",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers?id=68",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers?id=71",
+   "url": "/chantiers?id=71",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 14 400 DH",
+    "14 400 DH",
+    "48 000 DH",
+    "14 400 DH",
+    "33 600 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers?id=81",
+   "url": "/chantiers?id=81",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "54 000 DH",
+    "0 DH",
+    "54 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers?id=74",
+   "url": "/chantiers?id=74",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 45 000 DH",
+    "45 000 DH",
+    "150 000 DH",
+    "45 000 DH",
+    "105 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers?id=75",
+   "url": "/chantiers?id=75",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 32 400 DH",
+    "Paiement reçu : 24 300 DH",
+    "56 700 DH",
+    "81 000 DH",
+    "56 700 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers?id=73",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Tout le détail",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 71",
+   "url": "/chantiers?id=71",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 14 400 DH",
+    "14 400 DH",
+    "48 000 DH",
+    "14 400 DH",
+    "33 600 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 71 / Tout le détail",
+   "url": "/chantiers?id=71",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 14 400 DH",
+    "14 400 DH",
+    "48 000 DH",
+    "14 400 DH",
+    "33 600 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72 / Tout le détail",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Tout le détail",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 75",
+   "url": "/chantiers?id=75",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 32 400 DH",
+    "Paiement reçu : 24 300 DH",
+    "56 700 DH",
+    "81 000 DH",
+    "56 700 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 75 / Tout le détail",
+   "url": "/chantiers?id=75",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 32 400 DH",
+    "Paiement reçu : 24 300 DH",
+    "56 700 DH",
+    "81 000 DH",
+    "56 700 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77 / Tout le détail",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 79",
+   "url": "/chantiers?id=79",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "125 000 DH",
+    "0 DH",
+    "125 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 79 / Tout le détail",
+   "url": "/chantiers?id=79",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "125 000 DH",
+    "0 DH",
+    "125 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 81",
+   "url": "/chantiers?id=81",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "54 000 DH",
+    "0 DH",
+    "54 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 81 / Tout le détail",
+   "url": "/chantiers?id=81",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "54 000 DH",
+    "0 DH",
+    "54 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82 / Tout le détail",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  }
+ ],
+ "links": [
+  "/apps",
+  "/chantiers/aujourdhui",
+  "/chantiers",
+  "/planification",
+  "/chantiers/materiel",
+  "/parc",
+  "/chantiers?id=68",
+  "/chantiers?id=71",
+  "/chantiers?id=81",
+  "/chantiers?id=74",
+  "/chantiers?id=75",
+  "/chantiers?id=73"
+ ],
+ "elapsed": 86
+}

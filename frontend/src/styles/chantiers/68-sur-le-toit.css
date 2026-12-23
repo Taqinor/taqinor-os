@@ -14,8 +14,10 @@
 .chantiers-v2 .ch-toit__tete {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 6px;
+  /* lot 2 (ACHT1407) — bandeau de 64 px, comme la maquette. */
+  min-height: 64px;
+  padding: 0 12px 0 4px;
   background: var(--ch-surface);
   border-bottom: 1px solid var(--ch-filet);
 }
@@ -32,7 +34,11 @@
 .chantiers-v2 .ch-toit__titre small,
 .chantiers-v2 .ch-toit small { font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-toit__envoi {
-  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px 0 9px;
   border: 1px solid var(--ch-or);
   border-radius: 999px;
   background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
@@ -57,19 +63,28 @@
   box-shadow: var(--ch-ombre-posee);
 }
 .chantiers-v2 .ch-toit__liste[data-a-venir] { border: 1px dashed var(--ch-filet-fort); background: transparent; box-shadow: none; }
-.chantiers-v2 .ch-toit__ligne { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; }
+.chantiers-v2 .ch-toit__ligne { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 4px 0; }
 .chantiers-v2 .ch-toit__ligne + .ch-toit__ligne { border-top: 1px solid var(--ch-filet); }
+/* lot 2 (ACHT1407, écart F) — le temps 4 est un lien plein rang vers « Fin de journée ». */
+.chantiers-v2 .ch-toit__ligne-lien {
+  display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0;
+  min-height: var(--toit-cible); color: inherit; text-decoration: none;
+}
 .chantiers-v2 .ch-toit__ligne-texte { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
-.chantiers-v2 .ch-toit__ligne em { flex-shrink: 0; white-space: nowrap; font-style: normal; font-size: 13px; font-weight: 700; color: var(--ch-texte-2); }
-.chantiers-v2 .ch-toit__ligne[data-etat='fait'] em { font-size: 15px; color: var(--ch-texte-1); }
+/* Nom et valeur sur une ligne ; la description dessous, sur UNE ligne (maquette). */
+.chantiers-v2 .ch-toit__ligne-tete { display: flex; align-items: baseline; gap: 8px; }
+.chantiers-v2 .ch-toit__ligne-tete strong { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 600; line-height: 20px; }
+.chantiers-v2 .ch-toit__ligne-texte small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 18px; }
+.chantiers-v2 .ch-toit__ligne em { flex-shrink: 0; white-space: nowrap; font-style: normal; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__ligne[data-etat='fait'] em { font: 600 14px/20px var(--ch-police-titre); color: var(--ch-ok); }
 .chantiers-v2 .ch-toit__puce {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--ch-filet-fort);
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--ch-texte-3);
   border-radius: 50%;
   font-size: 13px;
   font-weight: 700;
@@ -102,6 +117,10 @@
 .chantiers-v2 .ch-toit__rang { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 0; font-size: 13px; font-weight: 700; }
 .chantiers-v2 .ch-toit__rang > span:first-child { flex: 1 1 auto; }
 .chantiers-v2 .ch-toit__rang b { font-size: 16px; }
+.chantiers-v2 .ch-toit__a-envoyer { display: inline-flex; align-items: center; gap: 4px; color: var(--ch-or-texte); }
+.chantiers-v2 .ch-toit__a-envoyer svg,
+.chantiers-v2 .ch-toit__envoi svg,
+.chantiers-v2 .ch-toit__pied p svg { flex: 0 0 auto; width: 16px; height: 16px; }
 .chantiers-v2 .ch-toit__grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .chantiers-v2 .ch-toit__tuile {
   position: relative;
@@ -184,7 +203,10 @@
   background: var(--ch-surface);
   border-top: 1px solid var(--ch-filet);
 }
-.chantiers-v2 .ch-toit__pied p { margin: 0; text-align: center; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-toit__pied p {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 0; text-align: center; font-size: 13px; color: var(--ch-texte-2);
+}
 .chantiers-v2 .ch-toit__pied > div { display: flex; gap: 10px; }
 .chantiers-v2 .ch-toit__micro {
   display: inline-flex;
@@ -216,6 +238,13 @@
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 48px; min-height: 48px; top: 4px; right: 4px;
 }
+/* lot 2 (ACHT1407, écart D) — dans les volets (séries, note vocale), les champs
+   font 48 px comme toute cible du téléphone. */
+.chantiers-v2.ch-volet :is(select, input:not([type='checkbox'], [type='radio'], [type='file'])) { min-height: 48px; }
+.chantiers-v2.ch-volet button:not([aria-label='Fermer']) { min-height: 48px; }
+/* lot 2 (ACHT1407, écart E) — sur le toit, un toast du haut se pose SOUS le
+   bandeau de 64 px (le nom du chantier reste lisible). */
+body:has(.ch-toit) [data-sonner-toaster][data-y-position='top'] { top: 72px; }
 /* fin-tel A — « Tout le détail » plein écran sur le téléphone, retour « Sur le toit ». */
 /* La rangée d'onglets défile seule : sa largeur ne doit pas élargir la coque
    (élément flex à largeur de contenu) au-delà des 390 px du téléphone ; sur le
@@ -315,4 +344,22 @@
   .chantiers-v2 .ch-toit__series button:hover,
   .chantiers-v2 .ch-toit__detail:hover { background: var(--ch-a-venir); }
   .chantiers-v2 .ch-toit__corps > .ch-toit__detail:hover { background: transparent; color: var(--ch-texte-1); }
+}
+/* fid-tel-2 — maquette TelIntervention : chaque case (consignes de sécurité,
+   check-list) est un carré de 48 × 48, bordure 2 px, rayon 12 px, libellé
+   15 px / 600 ; jamais une barre étirée par la hauteur de la ligne. */
+:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2.ch-volet) label:has(> button[role='checkbox']) {
+  gap: 14px; min-height: 48px; font-size: 15px; font-weight: 600;
+}
+:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2.ch-volet) button[role='checkbox'],
+.chantiers-v2 .ch-toit__case button[role='checkbox'] {
+  flex: none; width: 48px; min-width: 48px; height: 48px;
+  border: 2px solid color-mix(in srgb, var(--ch-navy) 30%, transparent); border-radius: 12px;
+}
+:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2.ch-volet) button[role='checkbox'] svg,
+.chantiers-v2 .ch-toit__case button[role='checkbox'] svg { width: 24px; height: 24px; }
+/* fid-tel-2 — « Signer les consignes », « Ajouter le relevé » et les autres
+   boutons d'étape : 48 px, 15 px / 600 (maquette), jamais le 12 px du bureau. */
+:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2.ch-volet) button:not([role='checkbox'], [aria-label='Fermer'], .ch-toit__tuile) {
+  min-height: 48px; font-size: 15px; font-weight: 600;
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
 import { formatDate, formatNumber, toNumber } from '../../../lib/format'
@@ -34,6 +34,23 @@ const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
 
 // Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
 const RANG_INSTALLE = canonicalRank('installe')
+// Rejeu 2 N2 — une page sans chantier (absent, hors portée) garde toujours une sortie :
+// la liste des chantiers, ou l'écran d'où l'on vient.
+function SansChantier({ children }) {
+  const navigate = useNavigate()
+  return (
+    <main className="chantiers-v2 ch-reception">
+      <div className="ch-reception__sans">
+        <p role="alert">{children}</p>
+        <p className="ch-reception__sortie">
+          <Link to="/chantiers">Retour aux chantiers</Link>
+          <button type="button" onClick={() => navigate(-1)}>Revenir en arrière</button>
+        </p>
+      </div>
+    </main>
+  )
+}
+
 export default function ReceptionChantier() {
   const [params] = useSearchParams()
   const id = Number(params.get('id')) || null
@@ -49,12 +66,16 @@ export default function ReceptionChantier() {
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
 
-  const charger = useCallback(() => Promise.allSettled([
-    installationsApi.getInstallation(id), installationsApi.getReservesChantier(id),
+  // Rejeu lot 2 V6 — le chantier d'abord : s'il n'est pas lisible pour ce
+  // profil (404), les lectures qui en dépendent ne partent pas (elles
+  // répondaient 403 et empilaient chacune le même toast).
+  const charger = useCallback(() => installationsApi.getInstallation(id).then((x) => Promise.allSettled([
+    x, installationsApi.getReservesChantier(id),
     installationsApi.getPackRemise(id), documentsApi.dossierContrats(id),
     // Rejeu direct 5 — sans le droit de lire les ventes, l'argent n'est pas demandé (pas de 403 en console).
     peutLireVentes ? installationsApi.getChantierArgent(id) : Promise.resolve({ data: null }),
-  ]).then(async (r) => {
+  ]), () => null).then(async (r) => {
+    if (!r) { const etat = { inst: null }; setD(etat); return etat }
     const inst = lire(r[0])
     const recette = inst ? await (inst.type_installation === 'agricole'
       ? installationsApi.getRecettePompage(id) : installationsApi.getRecette(id)).then((x) => x.data, () => null) : null
@@ -80,9 +101,9 @@ export default function ReceptionChantier() {
   }, [refus])
   const refusDe = (zone) => (messages[zone] ? <p className="ch-reception__refus" role="alert">{messages[zone]}</p> : null)
 
-  if (!id) return <main className="chantiers-v2 ch-reception"><p role="alert">Aucun chantier indiqué : ouvrez la réception depuis l'onglet Jalons du chantier.</p></main>
+  if (!id) return <SansChantier>Aucun chantier indiqué : ouvrez la réception depuis l'onglet Jalons du chantier.</SansChantier>
   if (!d) return <main className="chantiers-v2 ch-reception"><p role="status">Chargement de la réception…</p></main>
-  if (!d.inst) return <main className="chantiers-v2 ch-reception"><p role="alert">Ce chantier est introuvable ou vous n'y avez pas accès.</p></main>
+  if (!d.inst) return <SansChantier>Ce chantier est introuvable ou vous n'y avez pas accès.</SansChantier>
 
   const { inst, reserves, pack, dossier, argent } = d
   const annule = !!(inst.annule || dossier?.chantier?.annule)
@@ -148,7 +169,7 @@ export default function ReceptionChantier() {
   const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
   const explication = tropTot ? null : action === 'emettre'
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
-    : action === 'signer' ? "La signature du client s'ouvre ici ; une fois signé, l'acte est figé." : null
+    : action === 'signer' ? "Après la signature : le procès-verbal est figé et rangé dans l'onglet Contrats du chantier." : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
   const etapes = [
     ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'Aucun essai saisi'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
@@ -168,9 +189,12 @@ export default function ReceptionChantier() {
   return (
     <main className="chantiers-v2 ch-reception">
       <h1 className="ch-reception__cache">Réception avec le client</h1>
+      {/* ACHT1405 (T1-7) — devant le client, le bandeau ne lit pas la référence
+          interne (maquette : panneaux · kWc · date · équipe). Date et équipe ne
+          sont pas servies dans `entete` : omises (clés manquantes). */}
       <div className="ch-reception__bandeau">
         <BandeauChantier entete={{ ...entete, client: `Réception — ${entete.client || inst.reference || 'chantier'}` }}
-          reference={inst.reference} retard={inst.retard ?? null} annule={annule} retourVers={`/chantiers?id=${id}`} />
+          retard={inst.retard ?? null} annule={annule} retourVers={`/chantiers?id=${id}`} />
       </div>
       <div className="ch-reception__gauche">
         <nav className="ch-reception__etapes" aria-label="Étapes de la réception">
@@ -262,7 +286,9 @@ export default function ReceptionChantier() {
             <ul className="ch-reception__pieces">
               {pieces.map((p) => (
                 <li key={p.type} className="ch-reception__piece" data-present={p.present ? 'oui' : 'non'}>
-                  <span className="ch-reception__puce" aria-hidden="true">{p.present ? '✓' : '!'}</span>
+                  {/* lot 2 — une CASE comme la maquette : cochée si la pièce est servie
+                      présente (`present`), vide sinon ; jamais cochée d'office. */}
+                  <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{p.present ? '✓' : ''}</span>
                   <span><strong>{p.libelle}</strong>
                     {(p.present ? p.reference : p.detail) ? <small>{p.present ? p.reference : p.detail}</small> : null}</span>
                   <span className="ch-reception__mot">{p.present ? 'Prêt' : (p.obligatoire ? 'Manquant' : 'Manquant · facultatif')}</span>
@@ -321,7 +347,7 @@ export default function ReceptionChantier() {
             <p className="ch-reception__note" data-solde="">Reste à régler sur la vente : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
               {argent?.prochaine_echeance?.a_facturer === true && argent.prochaine_echeance.libelle ? ` · à facturer : ${argent.prochaine_echeance.libelle}` : ''}.</p>
           )}
-          <a className="ch-reception__lien" href={`/chantiers?id=${id}`}>Tout le détail du chantier</a>
+          {/* ACHT1405 (T1-10) — plus de « Tout le détail du chantier » : le retour du bandeau mène à la fiche. */}
         </section>
       </aside>
       {/* fin-ecrans T2-2 — lue devant le client : une phrase simple, le même

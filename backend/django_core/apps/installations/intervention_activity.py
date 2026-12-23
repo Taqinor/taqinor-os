@@ -7,6 +7,7 @@ Le statut suivi ici est celui PROPRE de l'intervention (Intervention.Statut) ;
 il n'a aucun lien avec le statut chantier ni avec STAGES.py.
 """
 from .models import Intervention, InterventionActivity
+from .nom_client import nom_personne_trace
 
 # Champ suivi → libellé français affiché dans l'Historique de l'intervention.
 TRACKED_FIELDS = {
@@ -49,7 +50,7 @@ def _display(field: str, value):
         choices = dict(Intervention._meta.get_field(field).choices or [])
         return str(choices.get(value, value))
     if field == 'technicien':
-        return getattr(value, 'username', str(value))
+        return nom_personne_trace(value) or str(value)
     if field in ('camionnette', 'equipe_ref'):
         return getattr(value, 'nom', str(value))
     return str(value)
@@ -59,7 +60,7 @@ def capturer_equipe(interv: Intervention) -> Intervention:
     """ACHT35 — fige sur `interv` (l'état « avant ») les noms de l'équipe M2M,
     à appeler AVANT `serializer.save()` ; `log_changes` compare ensuite."""
     interv._equipe_avant = sorted(
-        interv.equipe.values_list('username', flat=True))
+        nom_personne_trace(u) for u in interv.equipe.all())
     return interv
 
 
@@ -67,7 +68,7 @@ def log_creation(interv: Intervention, user):
     InterventionActivity.objects.create(
         company=interv.company, intervention=interv, user=user,
         kind=InterventionActivity.Kind.CREATION,
-        body=f"Intervention créée par {getattr(user, 'username', '?')}",
+        body=f"Intervention créée par {nom_personne_trace(user) or '?'}",
     )
 
 
@@ -87,7 +88,7 @@ def log_changes(old: Intervention, new: Intervention, user):
         )
     avant = getattr(old, '_equipe_avant', None)
     if avant is not None:
-        apres = sorted(new.equipe.values_list('username', flat=True))
+        apres = sorted(nom_personne_trace(u) for u in new.equipe.all())
         if avant != apres:
             InterventionActivity.objects.create(
                 company=new.company, intervention=new, user=user,

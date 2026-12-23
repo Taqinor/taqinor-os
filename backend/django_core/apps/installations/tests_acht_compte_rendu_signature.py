@@ -79,5 +79,5 @@ class CompteRenduSignatureTests(TestCase):
     def test_non_signee_case_vide(self):
         iv = self._intervention()
         texte, _images = _pdf(compte_rendu_pdf(iv))
-        self.assertIn('Benali Karim', texte)
+        self.assertIn('Karim Benali', texte)
         self.assertNotIn('Signé le', texte)

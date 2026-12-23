@@ -1,0 +1,257 @@
+{
+ "p7.json": {
+  "requetes_en_echec": [
+   {
+    "etape": "resp_api",
+    "status": 409,
+    "method": "POST",
+    "url": "/api/django/installations/chantiers/79/avancer-etape/"
+   }
+  ],
+  "console": [
+   {
+    "etape": "resp_api",
+    "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   }
+  ],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "planifier",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p7_planifier.png"
+   },
+   {
+    "etape": "resp_jalons",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p7_resp_jalons.png"
+   },
+   {
+    "etape": "dir_jalons",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p7_dir_jalons.png"
+   }
+  ],
+  "mesures": {
+   "planifier": [
+    {
+     "txt": "Planifier",
+     "aria": "Planifier Villa Idrissi",
+     "y": 853,
+     "h": 44,
+     "vh": 900,
+     "on_top": false
+    }
+   ],
+   "resp_jalons_txt": "",
+   "resp_jalons_btns": [
+    "Ouvrir la fiche de recette",
+    "Générer le pack de remise",
+    "Imprimer la checklist",
+    "Matériel reçu",
+    "Photos — Matériel reçu",
+    "Plan de prévention et analyse de risques signés [disabled]",
+    "Photos — Plan de prévention et analyse de risques signés",
+    "Accès et protections collectives en place [disabled]",
+    "Photos — Accès et protections collectives en place",
+    "Structure posée et étanchéité contrôlée [disabled]",
+    "Photos — Structure posée et étanchéité contrôlée",
+    "Panneaux posés",
+    "Photos — Panneaux posés",
+    "— Produit —",
+    "Chaînes DC repérées et étiquetées [disabled]",
+    "Photos — Chaînes DC repérées et étiquetées",
+    "Onduleurs posés (photo de la plaque signalétique) [disabled]",
+    "Photos — Onduleurs posés (photo de la plaque signalétique)",
+    "— Produit —",
+    "Raccordement au tableau général [disabled]",
+    "Photos — Raccordement au tableau général",
+    "Supervision et compteur de production en service",
+    "Photos — Supervision et compteur de production en service",
+    "Recette enregistrée",
+    "Photos — Recette enregistrée",
+    "Client formé",
+    "Photos — Client formé",
+    "Photos prises",
+    "Photos — Photos prises",
+    "PV de réception signé",
+    "Photos — PV de réception signé",
+    "Schéma électrique validé",
+    "Photos — Schéma électrique validé",
+    "Prononcer la réception définitive"
+   ],
+   "etapes79": {
+    "status": 200,
+    "body": "{\"installation\":79,\"reference\":\"CHT-202612-0012\",\"etape_courante\":null,\"etapes\":[]}"
+   },
+   "cles": [],
+   "skip_cible": "en_cours",
+   "resp_skip_api": {
+    "status": 409,
+    "body": "{\"detail\":\"Aucune étape configurée.\"}"
+   },
+   "post_etape": [
+    {
+     "etape": "resp_skip_ecran",
+     "status": 409,
+     "body": "{\"detail\":\"Aucune étape configurée.\"}"
+    }
+   ],
+   "statut_apres_resp": "signe",
+   "dir_jalons_txt": "",
+   "dir_jalons_btns": [
+    "Ouvrir la fiche de recette",
+    "Générer le pack de remise",
+    "Imprimer la checklist",
+    "Matériel reçu",
+    "Photos — Matériel reçu",
+    "Plan de prévention et analyse de risques signés [disabled]",
+    "Photos — Plan de prévention et analyse de risques signés",
+    "Accès et protections collectives en place [disabled]",
+    "Photos — Accès et protections collectives en place",
+    "Structure posée et étanchéité contrôlée [disabled]",
+    "Photos — Structure posée et étanchéité contrôlée",
+    "Panneaux posés",
+    "Photos — Panneaux posés",
+    "— Produit —",
+    "",
+    "Chaînes DC repérées et étiquetées [disabled]",
+    "Photos — Chaînes DC repérées et étiquetées",
+    "Onduleurs posés (photo de la plaque signalétique) [disabled]",
+    "Photos — Onduleurs posés (photo de la plaque signalétique)",
+    "— Produit —",
+    "",
+    "Raccordement au tableau général [disabled]",
+    "Photos — Raccordement au tableau général",
+    "Supervision et compteur de production en service",
+    "Photos — Supervision et compteur de production en service",
+    "Recette enregistrée",
+    "Photos — Recette enregistrée",
+    "Client formé",
+    "Photos — Client formé",
+    "Photos prises",
+    "Photos — Photos prises",
+    "PV de réception signé",
+    "Photos — PV de réception signé",
+    "Schéma électrique validé",
+    "Photos — Schéma électrique validé",
+    "",
+    "",
+    "",
+    "",
+    "Prononcer la réception définitive"
+   ]
+  }
+ },
+ "p7a.json": {
+  "requetes_en_echec": [],
+  "console": [],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "menu72",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p7a_menu72.png"
+   },
+   {
+    "etape": "resp_menu79",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p7a_resp_menu79.png"
+   }
+  ],
+  "mesures": {
+   "menu72": [
+    "Retour aux chantiers",
+    "Ce que voit le client",
+    "Autres actions : annuler ce chantier…, toutes les commandes du chantier",
+    "Annuler ce chantier…",
+    "Toutes les commandes du chantier",
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Écrire sur WhatsApp",
+    "Matériel 6 / 6",
+    "Photos 0",
+    "Documents 0",
+    "Plan de pose",
+    "Tout le détail",
+    "Noter",
+    "à facturer",
+    "Appeler",
+    "WhatsApp",
+    "Itinéraire",
+    "Ouvrir tout le détail"
+   ],
+   "frise79": [
+    "Signé étape 1 sur 7",
+    "Signé",
+    "étape 1 sur 7",
+    "Signé — étape en cours Vous êtes ici Matériel commandé — étape à venir Planifié ",
+    "Signé — étape en cours Vous êtes ici",
+    "",
+    "Signé — étape en cours",
+    "— étape en cours",
+    "Vous êtes ici",
+    "Matériel commandé — étape à venir",
+    "",
+    "Matériel commandé — étape à venir",
+    "— étape à venir",
+    "",
+    "Planifié — étape à venir",
+    "",
+    "Planifié — étape à venir",
+    "— étape à venir",
+    "",
+    "En cours — étape à venir",
+    "",
+    "En cours — étape à venir",
+    "— étape à venir",
+    "",
+    "Installé — étape à venir",
+    "",
+    "Installé — étape à venir",
+    "— étape à venir",
+    "",
+    "Réceptionné — étape à venir",
+    "",
+    "Réceptionné — étape à venir",
+    "— étape à venir",
+    "",
+    "Clôturé — étape à venir",
+    "",
+    "Clôturé — étape à venir",
+    "— étape à venir",
+    "",
+    "Lun. 21 22:23 Chantier créé Chantier créé à l'acceptation du devis DEV-L5-11 par"
+   ],
+   "resp_menu79": [
+    "Retour aux chantiers",
+    "Ce que voit le client",
+    "Autres actions : annuler ce chantier…, toutes les commandes du chantier",
+    "Annuler ce chantier…",
+    "Toutes les commandes du chantier",
+    "Aujourd'hui",
+    "Chantiers",
+    "Planning",
+    "Matériel",
+    "Parc posé",
+    "Plus",
+    "Ouvrir la vente",
+    "Matériel 5 / 5",
+    "Photos 0",
+    "Documents 0",
+    "Plan de pose",
+    "Tout le détail",
+    "Noter",
+    "à facturer",
+    "Appeler",
+    "WhatsApp",
+    "Itinéraire",
+    "Ouvrir tout le détail"
+   ]
+  },
+  "erreurs_script": [
+   "planifier: TimeoutError: locator.scrollIntoViewIfNeeded: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Planifier$/ }).first()\u001b[22m\n"
+  ]
+ }
+}

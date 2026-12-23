@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* WR10 — PlanificationPage : câble les surfaces de scheduling/logistique
@@ -185,7 +185,101 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     renderPage('responsable', droits)
     expect(await screen.findByText('Semaine du 21 décembre')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Régler le conflit/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Planifier/ })).toBeNull()
+    expect(document.querySelector('.pl-placer__item[draggable="true"]')).toBeNull()
+    expect(screen.queryByText('Glissez une carte sur un jour libre de la grille.')).toBeNull()
+  })
+
+  // Lot 2 cohérence 3 : chantier daté SANS intervention (intervention_id / jour_* à null).
+  const avecCartesSansIntervention = (n) => {
+    const fige = JSON.parse(JSON.stringify(reponseContrat('installations', 'chantiers_planning_semaine').data))
+    const cartes = fige.equipes[0].jours[0].cartes
+    for (let i = 0; i < n; i += 1) {
+      cartes.push({ intervention_id: null, installation_id: 900 + i, reference: `CHT-900${i}`, client: `Sans pose ${i}`, ville: 'Rabat', type: 'pose', type_libelle: 'Pose', puissance_kwc: null, statut: 'confirmee', jour_rang: null, jour_total: null, conflit: false, peut_modifier: true })
+    }
+    api.getPlanningSemaine.mockResolvedValue({ data: fige })
+  }
+
+  it('rejeu lot 2 R3 · la case du conflit porte ses deux cartes et l’alerte, jamais « Aucun chantier »', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const cases = [...document.querySelectorAll('.pl-case')]
+    const conflit = cases.filter((c) => c.getAttribute('data-conflit') === 'oui')
+    expect(conflit).toHaveLength(1)
+    expect(conflit[0].querySelectorAll('.pl-carte')).toHaveLength(2)
+    expect(conflit[0]).toHaveTextContent('Deux chantiers le même jour')
+    // Une case qui porte une carte ne dit jamais l'état vide ; une case vide le dit une fois.
+    for (const c of cases) {
+      const vide = c.querySelectorAll('.pl-case__vide').length
+      expect(vide).toBe(c.querySelector('.pl-carte') ? 0 : 1)
+    }
+  })
+
+  it('lot 2 · carte sans intervention : rendue, non glissable, sans « jour N sur M », ouvre Planifier', async () => {
+    avecCartesSansIntervention(1)
+    renderPage('responsable', droits)
+    const lien = await screen.findByText('Sans pose 0')
+    const bloc = lien.closest('[data-sans-intervention]')
+    expect(bloc).not.toBeNull()
+    expect(bloc.querySelector('[draggable="true"]')).toBeNull()
+    expect(bloc).not.toHaveAttribute('draggable')
+    expect(bloc.textContent).not.toMatch(/Jour \d+ sur/)
+    await userEvent.click(screen.getByRole('button', { name: 'Planifier Sans pose 0' }))
+    expect(await screen.findByText('Planifier la pose · Sans pose 0')).toBeInTheDocument()
+  })
+
+  it('rejeu lot 2 V1 · « Planifier » vit dans la tuile de la carte, dans sa case du jour, et reste cliquable', async () => {
+    avecCartesSansIntervention(1)
+    renderPage('responsable', droits)
+    await screen.findByText('Sans pose 0')
+    const bouton = screen.getByRole('button', { name: 'Planifier Sans pose 0' })
+    const bloc = bouton.closest('.pl-carte-bloc')
+    expect(bloc).not.toBeNull()
+    expect(bloc.closest('.pl-case')).not.toBeNull()
+    expect(bloc.querySelector('.pl-carte')).toHaveTextContent('Sans pose 0')
+    expect(bouton).toHaveClass('pl-bouton')
+    await userEvent.click(bouton)
+    expect(await screen.findByText('Planifier la pose · Sans pose 0')).toBeInTheDocument()
+  })
+
+  it('lot 2 · deux cartes sans intervention : aucun avertissement de clé React', async () => {
+    avecCartesSansIntervention(2)
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderPage('responsable', droits)
+    expect(await screen.findByText('Sans pose 1')).toBeInTheDocument()
+    expect(screen.getByText('Sans pose 0')).toBeInTheDocument()
+    const cle = erreurs.mock.calls.filter((a) => String(a[0]).includes('same key') || String(a[0]).includes('unique "key"'))
+    erreurs.mockRestore()
+    expect(cle).toHaveLength(0)
+  })
+
+  it('ACHT1404 · « À placer » : poignée de glisser au lieu du bouton « Planifier », aide au glisser', async () => {
+    renderPage('responsable', droits)
+    expect(await screen.findByText('Glissez une carte sur un jour libre de la grille.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Planifier' })).toBeNull()
+    const carte = screen.getByText('Villa Idrissi — Mohammedia').closest('.pl-placer__item')
+    expect(carte).toHaveAttribute('draggable', 'true')
+    expect(screen.getByText('Boulangerie Nour — Salé').closest('.pl-placer__item')).not.toHaveAttribute('draggable')
+    await userEvent.click(screen.getByRole('button', { name: 'Planifier Villa Idrissi' }))
+    expect(await screen.findByText('Planifier la pose · Villa Idrissi')).toBeInTheDocument()
+    expect(screen.getByLabelText('Date de pose')).toHaveValue('')
+  })
+
+  it('ACHT1404 · déposer une carte « À placer » sur un jour ouvre le dialogue à cette date', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Glissez une carte sur un jour libre de la grille.')
+    const cases = document.querySelectorAll('.pl-case')
+    fireEvent.dragOver(cases[2], { dataTransfer: { getData: () => '' } })
+    expect(cases[2]).toHaveAttribute('data-survol', 'oui')
+    fireEvent.drop(cases[2], { dataTransfer: { getData: () => '102' } })
+    expect(await screen.findByText('Planifier la pose · Villa Idrissi')).toBeInTheDocument()
+    expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-23')
+    expect(api.planifierPose).not.toHaveBeenCalled()
+  })
+
+  it('ACHT1404 · une carte non prête dit quand elle se place, depuis `manques`', async () => {
+    renderPage('responsable', droits)
+    expect(await screen.findByText('Se place dès que le matériel est en règle.')).toBeInTheDocument()
   })
 
   it('régler le conflit passe par planifier-pose et dit le refus en clair', async () => {
@@ -194,10 +288,39 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
     await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue('5'))
     expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-24')
-    await userEvent.click(screen.getByRole('button', { name: 'Planifier la pose' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
     await waitFor(() => expect(api.planifierPose).toHaveBeenCalledWith(103, { date_pose_prevue: '2026-12-24', technicien: 5 }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Date de pose : L'acompte n'est pas encaissé.")
     expect(screen.queryByText('karim.b')).toBeNull()
+  })
+
+  it('lot 2 · régler un conflit REplanifie ; deux comptes au même prénom se distinguent', async () => {
+    crm.getAssignableUsers.mockResolvedValue({ data: [
+      { id: 8, username: 'youssef.a', first_name: 'Youssef', poste: 'Chef d’équipe' },
+      { id: 9, username: 'youssef.t', first_name: 'Youssef', poste: 'Technicien' },
+      { id: 10, username: 'karim.b', first_name: 'Karim', poste: 'Technicien' },
+    ] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
+    expect(await screen.findByRole('heading', { name: /^Replanifier la pose · / })).toBeInTheDocument()
+    await screen.findByRole('option', { name: 'Karim' })
+    const options = [...screen.getByLabelText('Technicien').querySelectorAll('option')].map((o) => o.textContent)
+    expect(options).toEqual(['Garder le technicien actuel', 'Youssef · Chef d’équipe', 'Youssef · Technicien', 'Karim'])
+  })
+
+  it('rejeu 3 G · deux Youssef : prénom + nom, puis courriel ; jamais l’identifiant de connexion', async () => {
+    crm.getAssignableUsers.mockResolvedValue({ data: [
+      { id: 8, username: 'demo_tech', first_name: 'Youssef', last_name: 'Alaoui', poste: 'Technicien' },
+      { id: 9, username: 'demo_tech2', first_name: 'Youssef', last_name: 'Technicien', poste: 'Technicien' },
+      { id: 10, username: 'demo_k', first_name: 'Karim', email: 'k@exemple.ma' },
+      { id: 11, username: 'demo_k2', first_name: 'Karim', email: 'k2@exemple.ma' },
+    ] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
+    await screen.findByRole('option', { name: 'Youssef Alaoui' })
+    const options = [...screen.getByLabelText('Technicien').querySelectorAll('option')].map((o) => o.textContent)
+    expect(options).toEqual(['Garder le technicien actuel', 'Youssef Alaoui', 'Youssef Technicien', 'Karim · k@exemple.ma', 'Karim · k2@exemple.ma'])
+    expect(options.join(' ')).not.toMatch(/demo_/)
   })
 
   it('le technicien proposé est dit « à confirmer » et le client n’est pas prévenu seul', async () => {
@@ -217,7 +340,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
     await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue('5'))
     expect(screen.getByText('Technicien proposé : Karim, présélectionné — technicien à confirmer.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Planifier la pose' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
     expect(await screen.findByText(/la pose de votre installation solaire est planifiée le jeudi 24 décembre/)).toBeInTheDocument()
     expect(api.getLienWhatsappChantier).toHaveBeenCalledWith(103, expect.stringContaining('planifiée'))
     expect(ouvrir).not.toHaveBeenCalled()

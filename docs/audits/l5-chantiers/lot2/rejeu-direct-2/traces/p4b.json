@@ -1,0 +1,349 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "ma journee",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_majournee.png"
+  },
+  {
+   "etape": "sur le toit",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_sur_le_toit.png"
+  },
+  {
+   "etape": "securite",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_securite_coche.png"
+  },
+  {
+   "etape": "securite",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_securite_reload.png"
+  },
+  {
+   "etape": "check-list",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_checklist_avant.png"
+  },
+  {
+   "etape": "check-list",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_checklist_apres.png"
+  },
+  {
+   "etape": "series",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_series_avant.png"
+  },
+  {
+   "etape": "series",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_series_saisi.png"
+  },
+  {
+   "etape": "series",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_series_apres.png"
+  },
+  {
+   "etape": "photos",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_photos.png"
+  },
+  {
+   "etape": "il me manque",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_il_me_manque.png"
+  },
+  {
+   "etape": "fin de journee",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p4b_fin_de_journee.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [
+   {
+    "etape": "login rev_technicien",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/token/",
+    "b": "{}"
+   },
+   {
+    "etape": "login rev_technicien",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   },
+   {
+    "etape": "login rev_technicien",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/crm/appareils-equipe/ce-navigateur/",
+    "b": "{\"id\":39,\"appareil_id\":\"34509265-79bf-4daa-a2da-65d82d207f81\",\"libelle\":\"Hamza Chef — Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)\",\"cree_par\":6166,\"cree_par_nom\":\"Hamza Chef\",\"created_at\":\"2026-12-22T01:37:41.428500Z\"}"
+   },
+   {
+    "etape": "ma journee",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   },
+   {
+    "etape": "securite",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/installations/interventions/4/cocher-safety/",
+    "b": "{\"id\":1,\"intervention\":4,\"signe\":false,\"signe_par_nom\":null,\"signe_le\":null,\"items\":[{\"id\":1,\"cle\":\"epi_portes\",\"libelle\":\"EPI portés (casque, gants, chaussures, harnais si hauteur)\",\"ordre\":0,\"coche\":true,\"coche_par_nom\":\"rev_technicien\",\"coche_le\":\"2026-12-22T01:37:53.406528Z\"},{\"id\":2,\"cle\":\"cons"
+   },
+   {
+    "etape": "securite",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/installations/interventions/4/cocher-safety/",
+    "b": "{\"id\":1,\"intervention\":4,\"signe\":false,\"signe_par_nom\":null,\"signe_le\":null,\"items\":[{\"id\":1,\"cle\":\"epi_portes\",\"libelle\":\"EPI portés (casque, gants, chaussures, harnais si hauteur)\",\"ordre\":0,\"coche\":false,\"coche_par_nom\":null,\"coche_le\":null},{\"id\":2,\"cle\":\"consignation_electrique\",\"libelle\":\"Cons"
+   },
+   {
+    "etape": "check-list",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   },
+   {
+    "etape": "check-list",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/installations/chantiers/73/cocher-checklist/",
+    "b": "{\"items\":[{\"id\":1,\"cle\":\"l5_01\",\"libelle\":\"Repérage du toit\",\"ordre\":1,\"capture_serie\":false,\"photo_obligatoire\":false,\"fait\":true,\"fait_par_nom\":\"rev_technicien\",\"fait_le\":\"2026-12-21T08:00:00Z\",\"photos_count\":0},{\"id\":2,\"cle\":\"l5_02\",\"libelle\":\"Pose des rails\",\"ordre\":2,\"capture_serie\":false,\"phot"
+   },
+   {
+    "etape": "check-list",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   },
+   {
+    "etape": "series",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   },
+   {
+    "etape": "photos",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   },
+   {
+    "etape": "il me manque",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   }
+  ],
+  "mj": {
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nBonjour Hamza\nLundi 21 décembre\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\nMohammedia · pose, jour 2 sur 4\nCheck-list du jour\n6 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list\n5\npoints restants\nNuméros de série\n97\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus",
+   "logins": [],
+   "montants": [],
+   "boutons": [
+    "Aller au contenu",
+    "CHANTIERS",
+    "Ma journée",
+    "Chantiers",
+    "Demandes d'achat",
+    "Interventions",
+    "Planification",
+    "Parc installé",
+    "Atelier",
+    "Production",
+    "Outillage",
+    "Aujourd'hui",
+    "Matériel",
+    "Toutes les apps",
+    "Déconnexion",
+    "Tout est envoyé",
+    "Usine Atlas Plast",
+    "Itinéraire",
+    "Photos du jour 6 prises",
+    "Check-list 5 points restants",
+    "Numéros de série 97 sur 222",
+    "Voir la liste",
+    "Il me manque du matériel",
+    "Pourquoi ?",
+    "Carte et liste du jour",
+    "Continuer le chantier",
+    "Ma journée",
+    "Mes chantiers",
+    "Plus"
+   ],
+   "sw": [
+    390,
+    390
+   ]
+  },
+  "toit_url": "http://127.0.0.1:5261/ma-journee/sur-le-toit/4",
+  "toit": {
+   "texte": "Usine Atlas Plast\nPose\nTout est envoyé\n2 sur 5 aujourd'hui\nArrivée\n09:12\nArrivée déclarée, sans position\n2\nSécurité\nEn cours\nEPI portés (casque, gants, chaussures, harnais si hauteur)\nConsignation électrique effectuée (VAT)\nZone de travail balisée et sécurisée\nÉchelle / échafaudage stable et vérifié\nProtections collectives ou harnais, et formation au travail en hauteur\nLevage (nacelle, grue) : périmètre balisé\nToiture fragile (fibrociment, lanterneaux) : cheminements protégés\nPlan de prévention et coactivité avec l'exploitant\nHabilitation électrique du personnel (référentiel à confirmer)\nCoupure et consignation coordonnées avec l'exploitant\nPermis de feu en cas de point chaud\nExtincteur à portée\nSigner les consignes\nTout le détail de l’intervention\n3\nPose et photos\nà venir\nPhotos demandées, check-list, numéros de série\n4\nFin de journée\nà venir\nChantier nettoyé, photo, note pour demain\n5\nSignature du client\nà venir\nLe dernier jour seulement\nTout est gardé sur le téléphone, même sans réseau.\nPrendre la photo suivante",
+   "logins": [],
+   "montants": [],
+   "boutons": [
+    "Retour à Ma journée",
+    "Signer les consignes [disabled]",
+    "Tout le détail de l’intervention",
+    "4 Fin de journée à venir Chantier nettoyé, photo, note pour ",
+    "Note vocale",
+    "Prendre la photo suivante"
+   ]
+  },
+  "secu_avant": {
+   "tag": "BUTTON",
+   "checked": null,
+   "aria": "false"
+  },
+  "secu_apres_clic": {
+   "tag": "BUTTON",
+   "checked": null,
+   "aria": "true"
+  },
+  "secu_signer": true,
+  "secu_apres_reload": {
+   "tag": "BUTTON",
+   "checked": null,
+   "aria": "true"
+  },
+  "secu_decoche": {
+   "tag": "BUTTON",
+   "checked": null,
+   "aria": "false"
+  },
+  "cl_scope": "[role=dialog]",
+  "cl_avant": "Check-list\nCochez chaque point fait : c'est gardé sur le téléphone, même sans réseau.\n55%\nRepérage du toit\npar rev_technicien le 21/12/2026\nPose des rails\npar rev_technicien le 21/12/2026\nPose des crochets\npar rev_technicien le 21/12/2026\nPose des panneaux\npar rev_technicien le 21/12/2026\nCâblage DC\npar rev_technicien le 21/12/2026\nMise à la terre\npar rev_technicien le 21/12/2026\nCoffret DC\nOnduleur\nCâblage AC\nTests de mise en tension\nNettoyage du site",
+  "cl_inputs": [
+   "BUTTON type=button role=checkbox name= ph= aria=Repérage du toit checked=true dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Pose des rails checked=true dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Pose des crochets checked=true dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Pose des panneaux checked=true dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Câblage DC checked=true dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Mise à la terre checked=true dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Coffret DC checked=false dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Onduleur checked=false dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Câblage AC checked=false dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Tests de mise en tension checked=false dis=false",
+   "BUTTON type=button role=checkbox name= ph= aria=Nettoyage du site checked=false dis=false"
+  ],
+  "cl_boutons": [
+   "Repérage du toit par rev_technicien le 21/12/2026",
+   "Repérage du toit",
+   "Photos — Repérage du toit",
+   "Pose des rails par rev_technicien le 21/12/2026",
+   "Pose des rails",
+   "Photos — Pose des rails",
+   "Pose des crochets par rev_technicien le 21/12/2026",
+   "Pose des crochets",
+   "Photos — Pose des crochets",
+   "Pose des panneaux par rev_technicien le 21/12/2026",
+   "Pose des panneaux",
+   "Photos — Pose des panneaux",
+   "Câblage DC par rev_technicien le 21/12/2026",
+   "Câblage DC",
+   "Photos — Câblage DC",
+   "Mise à la terre par rev_technicien le 21/12/2026",
+   "Mise à la terre",
+   "Photos — Mise à la terre",
+   "Coffret DC",
+   "Coffret DC",
+   "Photos — Coffret DC",
+   "Onduleur",
+   "Onduleur",
+   "Photos — Onduleur",
+   "Câblage AC",
+   "Câblage AC",
+   "Photos — Câblage AC",
+   "Tests de mise en tension",
+   "Tests de mise en tension",
+   "Photos — Tests de mise en tension",
+   "Nettoyage du site",
+   "Nettoyage du site",
+   "Photos — Nettoyage du site",
+   "Fermer"
+  ],
+  "cl_non_cochees": 5,
+  "cl_cochee": "Coffret DC",
+  "cl_apres": "Check-list\nCochez chaque point fait : c'est gardé sur le téléphone, même sans réseau.\n64%\nRepérage du toit\npar rev_technicien le 21/12/2026\nPose des rails\npar rev_technicien le 21/12/2026\nPose des crochets\npar rev_technicien le 21/12/2026\nPose des panneaux\npar rev_technicien le 21/12/2026\nCâblage DC\npar rev_technicien le 21/12/2026\nMise à la terre\npar rev_technicien le 21/12/2026\nCoffret DC\npar rev_technicien le 22/12/2026\nOnduleur\nCâblage AC\nTests de mise en tension\nNettoyage du site",
+  "toit_apres_reload": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nBonjour Hamza\nLundi 21 décembre\nTout est envoyé\nMaintenant\nSur site depuis 09:12\nUsine Atlas Plast\nMohammedia · pose, jour 2 sur 4\nCheck-list du jour\n6 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list\n4\npoints restants\nNuméros de série\n97\nsur 222\nEnsuite\nDemain mardi 22 · Usine Atlas Plast, jour 3 sur 4\nÀ charger demain matin\n216 panneaux mono 550W, 6 onduleurs réseau 10kW et 5 autres\nVoir la liste\nIl me manque du matériel\nSuivi interrompu — autorisez la géolocalisation\nPourquoi ?\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus",
+  "se_scope": "[role=dialog]",
+  "se_avant": "Numéros de série\nScannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.\nN° de série : 97/222 relevés\nPanneau mono 550W 96/216\nOnduleur réseau 10kW 1/6\nChoisissez le composant, scannez ou saisissez son numéro de série et photographiez la plaque. Le numéro peut rester vide — il ne bloque jamais la suite.\nChoisir le composant…\nPanneau mono 550W (96/216)\nOnduleur réseau 10kW (1/6)\nAutre composant\nScanner\nCaractéristiques\nPhoto de la plaque\nChoisir une photo\nAucune photo choisie\nAjouter le relevé\nPanneau 550 W\nSN-ATLAS-0001\nPanneau 550 W\nSN-ATLAS-0002\nPanneau 550 W\nSN-ATLAS-0003\nPanneau 550 W\nSN-ATLAS-0004\nPanneau 550 W\nSN-ATLAS-0005\nPanneau 550 W\nSN-ATLAS-0006\nPanneau 550 W\nSN-ATLAS-0007\nPanneau 550 W\nSN-ATLAS-0008\nPanneau 550 W\nSN-ATLAS-0009\nPanneau 550 W\nSN-ATLAS-0010\nPanneau 550 W\nSN-ATLAS-0011\nPanneau 550 W\nSN-ATLAS-0012\nPanneau 550 W\nSN-ATLAS-0013\nPanneau 550 W\nSN-ATLAS-0014\nPanneau 550 W\nSN-ATLAS-0015\nPanneau 550 W\nSN-ATLAS-0016\nPanneau 550 W\nSN-ATLAS-0017\nPanneau 550 W\nSN-ATLAS-0018\nPanneau 550 W\nSN-ATLAS-0019\nPanneau 550 W\nSN-ATLAS-0020\nPanneau 550 W\nSN-ATLAS-0021\nPanneau 550 W\nSN-ATLAS-0022\nPanneau 550 W\nSN-ATLAS-0023\nPanneau 550 W\nSN-ATLAS-0024\nPanneau 550 W\nSN-ATLAS-0025\nPanneau 550 W\nSN-ATLAS-0026\nPanneau 550 W\nSN-ATLAS-0027\nPanneau 550 W\nSN-ATLAS-0028\nPanneau 550 W\nSN-ATLAS-0029\nPanneau 550 W\nSN-ATLAS-0030\nPanneau 550 W\nSN-ATLAS-0031\nPanneau 550 W\nSN-ATLAS-0032\nPanneau 550 W\nSN-ATLAS-0033\nPanneau 550 W\nSN-ATLAS-0034\nPanneau 550 W\nSN-ATLAS-0035\nPanneau 550 W\nSN-ATLAS-0036\nPanneau 550 W\nSN-ATLAS-0037\nPanneau 550 W\nSN-ATLAS-0038\nPanneau 550 W\nSN-ATLAS-0039\nPanneau 550 W\nSN-ATLAS-0040\nPanneau 550 W\nSN-ATLAS-0041\nPanneau 550 W\nSN-ATLAS-0042\nPanneau 550 W\nSN-ATLAS-0043\nPanneau 550 W\nSN-ATLAS-0044\nPanneau 550 W\nSN-ATLAS-0045\nPanneau 550 W\nSN-ATLAS-0046\nPanneau 550 W\nSN-ATLAS-0047\nPanneau 550 W\nSN-ATLAS-0048\nPanneau 550 W\nSN-ATLAS-0049\nPanneau 550 W\nSN-ATLAS-0050\nPanneau 550 W\nSN-ATLAS-0051\nPanneau 550 W\nSN-ATLAS-0052\nPanneau 550 W\nSN-ATL",
+  "se_inputs": [
+   "SELECT type=select-one role= name= ph= aria=Composant checked=null dis=false",
+   "INPUT type=text role= name= ph=N° de série (optionnel) aria=N° de série checked=false dis=false",
+   "INPUT type=text role= name= ph=Modèle aria=Modèle checked=false dis=false",
+   "INPUT type=text role= name= ph=Puissance (Wc) aria=Puissance (Wc) checked=false dis=false",
+   "INPUT type=text role= name= ph=Fabricant aria=Fabricant checked=false dis=false",
+   "INPUT type=file role= name= ph= aria= checked=false dis=false"
+  ],
+  "se_boutons": [
+   "Scanner",
+   "Choisir une photo",
+   "Ajouter le relevé",
+   "Fermer"
+  ],
+  "se_apres": "Numéros de série\nScannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.\nN° de série : 97/222 relevés\nPanneau mono 550W 96/216\nOnduleur réseau 10kW 1/6\nChoisissez le composant, scannez ou saisissez son numéro de série et photographiez la plaque. Le numéro peut rester vide — il ne bloque jamais la suite.\nChoisir le composant…\nPanneau mono 550W (96/216)\nOnduleur réseau 10kW (1/6)\nAutre composant\nChoisissez le composant\nScanner\nCaractéristiques\nPhoto de la plaque\nChoisir une photo\nAucune photo choisie\nAjouter le relevé\nPanneau 550 W\nSN-ATLAS-0001\nPanneau 550 W\nSN-ATLAS-0002\nPanneau 550 W\nSN-ATLAS-0003\nPanneau 550 W\nSN-ATLAS-0004\nPanneau 550 W\nSN-ATLAS-0005\nPanneau 550 W\nSN-ATLAS-0006\nPanneau 550 W\nSN-ATLAS-0007\nPanneau 550 W\nSN-ATLAS-0008\nPanneau 550 W\nSN-ATLAS-0009\nPanneau 550 W\nSN-ATLAS-0010\nPanneau 550 W\nSN-ATLAS-0011\nPanneau 550 W\nSN-ATLAS-0012\nPanneau 550 W\nSN-ATLAS-0013\nPanneau 550 W\nSN-ATLAS-0014\nPanneau 550 W\nSN-ATLAS-0015\nPanneau 550 W\nSN-ATLAS-0016\nPanneau 550 W\nSN-ATLAS-0017\nPanneau 550 W\nSN-ATLAS-0018\nPanneau 550 W\nSN-ATLAS-0019\nPanneau 550 W\nSN-ATLAS-0020\nPanneau 550 W\nSN-ATLAS-0021\nPanneau 550 W\nSN-ATLAS-0022\nPanneau 550 W\nSN-ATLAS-0023\nPanneau 550 W\nSN-ATLAS-0024\nPanneau 550 W\nSN-ATLAS-0025\nPanneau 550 W\nSN-ATLAS-0026\nPanneau 550 W\nSN-ATLAS-0027\nPanneau 550 W\nSN-ATLAS-0028\nPanneau 550 W\nSN-ATLAS-0029\nPanneau 550 W\nSN-ATLAS-0030\nPanneau 550 W\nSN-ATLAS-0031\nPanneau 550 W\nSN-ATLAS-0032\nPanneau 550 W\nSN-ATLAS-0033\nPanneau 550 W\nSN-ATLAS-0034\nPanneau 550 W\nSN-ATLAS-0035\nPanneau 550 W\nSN-ATLAS-0036\nPanneau 550 W\nSN-ATLAS-0037\nPanneau 550 W\nSN-ATLAS-0038\nPanneau 550 W\nSN-ATLAS-0039\nPanneau 550 W\nSN-ATLAS-0040\nPanneau 550 W\nSN-ATLAS-0041\nPanneau 550 W\nSN-ATLAS-0042\nPanneau 550 W\nSN-ATLAS-0043\nPanneau 550 W\nSN-ATLAS-0044\nPanneau 550 W\nSN-ATLAS-0045\nPanneau 550 W\nSN-ATLAS-0046\nPanneau 550 W\nSN-ATLAS-0047\nPanneau 550 W\nSN-ATLAS-0048\nPanneau 550 W\nSN-ATLAS-0049\nPanneau 550 W\nSN-ATLAS-0050\nPanneau 550 W\nSN-ATLAS-0051\nPanneau 550 W\nSN-ATLAS-0",
+  "ph": {
+   "texte": "Photos du jour\nLes photos du chantier : touchez un emplacement pour prendre la photo.\nVoir aussi les photos du chantier\nPhotos obligatoires manquantes\nToiture avant pose\nTableau électrique (avant)\nToiture après pose\nOnduleur installé et raccordé\nTableau électrique (après)\nVue d'ensemble de l'installation\nRequises avant de passer l'intervention à « Terminée ».\nAvant\nToiture avant pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nEmplacement onduleur (avant)\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (avant)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nPendant\nStructure de fixation posée\nPhoto\nRafale\nCaméra\nAucune photo.\nPose des panneaux\nPhoto\nRafale\nCaméra\nAucune photo.\nCâblage DC/AC\nPhoto\nRafale\nCaméra\nAucune photo.\nAprès\nToiture après pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nOnduleur installé et raccordé\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (après)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nCompteur / point de comptage\nPhoto\nRafale\nCaméra\nAucune photo.\nVue d'ensemble de l'installation\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.",
+   "imgs": []
+  },
+  "manque": {
+   "texte": "Il me manque du matériel\nVotre responsable reçoit la demande. Le chantier et l’intervention sont déjà renseignés.\nChantier\nUsine Atlas Plast · CHT-202612-0006\nIntervention\nPose du lundi 21 décembre\nChoisir dans le matériel du chantier\n— Choisir —\nPanneau mono 550W\nOnduleur réseau 10kW\nKit fixation toiture\nCrochets de toit inox\nStructures acier\nTableau De Protection AC/DC\nInstallation et mise en service\nDésignation\nQuantité\nNote\nAnnuler\nEnvoyer la demande",
+   "options": [
+    "— Choisir —",
+    "Panneau mono 550W",
+    "Onduleur réseau 10kW",
+    "Kit fixation toiture",
+    "Crochets de toit inox",
+    "Structures acier",
+    "Tableau De Protection AC/DC",
+    "Installation et mise en service",
+    "Annuler",
+    "Envoyer la demande"
+   ],
+   "prestation": true
+  },
+  "manque_select": [
+   "— Choisir —",
+   "Panneau mono 550W",
+   "Onduleur réseau 10kW",
+   "Kit fixation toiture",
+   "Crochets de toit inox",
+   "Structures acier",
+   "Tableau De Protection AC/DC",
+   "Installation et mise en service"
+  ],
+  "fin": {
+   "texte": "Fin de journée\nUsine Atlas Plast\nLun. 21 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n6\nphotos\nCheck-list du jour : 6 sur 11\nNuméros de série relevés aujourd'hui : 97\nAu total : 97 sur 222 numéros relevés\nUn mot pour demain\nDicter\nTout est envoyé.\nTerminer la journée\nEnregistre votre retour au dépôt et le mot pour demain.",
+   "logins": [],
+   "montants": [],
+   "boutons": [
+    "Retour à Ma journée",
+    "Dicter",
+    "Terminer la journée"
+   ]
+  },
+  "fin_largeurs": {
+   "doc_sw": 390,
+   "inner": 390,
+   "conteneurs": [
+    " w=390 x=0",
+    "chantiers-v2 ch-coque w=390 x=0",
+    "ch-coque__ecran w=390 x=0",
+    "chantiers-v2 ch-fin w=390 x=0",
+    "ch-fin__entete w=366 x=12",
+    "ch-fin__retour w=48 x=16",
+    "ch-fin__titre w=214 x=72",
+    "ch-fin__sous w=214 x=72",
+    "ch-fin__jour w=70 x=294",
+    "ch-fin__corps w=366 x=12",
+    "ch-fin__carte w=358 x=16",
+    "ch-fin__tete w=326 x=32"
+   ]
+  }
+ }
+}

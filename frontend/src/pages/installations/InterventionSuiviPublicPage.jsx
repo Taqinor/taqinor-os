@@ -90,7 +90,8 @@ export default function InterventionSuiviPublicPage() {
     // fin-ecrans T2-5 — en route, la carte du haut porte déjà l'arrivée : le
     // bloc ne la répète pas (technicien et distance seulement).
     return (
-      <SuiviClient suivi={data.suivi_client} arrivee={enRoute ? { eta_minutes: data.eta_minutes } : null}>
+      <SuiviClient suivi={data.suivi_client} arrivee={enRoute ? { eta_minutes: data.eta_minutes } : null}
+        intervention={{ date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}>
         {apporte && (
           <section className="ch-suivi__carte" aria-label="Votre intervention">
             <h2 className="ch-suivi__h2">Votre intervention</h2>
