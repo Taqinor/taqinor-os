@@ -214,6 +214,13 @@ class FeuilleNonCalculeeTest(unittest.TestCase):
         self.assertIsNone(ligne['valeur'])
         self.assertIn('surface_module_m2', ligne['manquants'])
 
+    def test_la_mention_nomme_les_donnees_en_mots_jamais_en_cles(self):
+        feuille = _feuille_de_lestage({}, societe='Taqinor')
+        mentions = ' '.join(ligne['mention'] for ligne in feuille['lignes'])
+        self.assertNotIn('_', mentions)
+        for mots in ('Surface d’un module posé', 'Masse résistante (module + structure)'):
+            self.assertIn(mots, mentions)
+
 
 class FeuilleCalculeeTest(unittest.TestCase):
     """Sur un jeu SAISI, le calcul est celui des formules publiées."""

@@ -92,6 +92,15 @@ PARAMETRES_TEXTE = ('categorie_terrain',)
 #: de la fiche produit (CAL164) ou de la géométrie du pan.
 ENTREES_CALEPINAGE = ('surface_module_m2', 'masse_module_kg')
 
+#: Les mots de l'écran pour les entrées qui ne sont pas des réglages société
+#: (``PanneauMasseLestage.helpers.js::ENTREES_DU_CALEPINAGE``) : une mention
+#: servie ne montre jamais une clé.
+LIBELLES_DU_CALEPINAGE = {
+    'surface_module_m2': 'Surface d’un module posé',
+    'masse_module_kg': 'Masse d’un module posé',
+    'masse_resistante_kg': 'Masse résistante (module + structure)',
+}
+
 #: Les nombres de FORME admis dans ce fichier — aucun n'est un coefficient
 #: normatif : ``0``/``1`` sont des bornes, ``2`` l'exposant du carré de la
 #: vitesse, ``0.5`` le ½ de la pression dynamique et ``1000`` la conversion
@@ -330,8 +339,8 @@ def _ligne(code, libelle, unite, formule, entrees, calcul, valeurs):
     """
     manquants = [cle for cle in entrees if valeurs.get(cle) is None]
     if manquants:
-        libelles = [PARAMETRES[cle][0] if cle in PARAMETRES else cle
-                    for cle in manquants]
+        libelles = [PARAMETRES[cle][0] if cle in PARAMETRES
+                    else LIBELLES_DU_CALEPINAGE[cle] for cle in manquants]
         return {
             'code': code, 'libelle': libelle, 'valeur': None, 'unite': unite,
             'formule': formule, 'entrees': list(entrees),
