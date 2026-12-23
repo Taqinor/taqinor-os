@@ -233,10 +233,21 @@ describe('ToitureDesign — mode devis (PV20)', () => {
     const fermer = await screen.findByTestId('cal-retour-liste') // Coque (22/11) : « ‹ Devis » du bandeau referme l'atelier
     expect(fermer).toBeInstanceOf(HTMLButtonElement)
     await userEvent.click(fermer)
-    // `navigate(-1)` : on referme exactement comme le geste qui a ouvert cet
-    // écran (lead, liste des devis, générateur…) l'a amené — jamais une
-    // cible en dur.
-    expect(navigateMock).toHaveBeenCalledWith(-1)
+    // R105-3 — le bouton mène où il le DIT (« ‹ Devis » → le devis) : `navigate(-1)` n'était qu'un Retour du navigateur,
+    // qui revenait à l'étape précédente de l'atelier au lieu de le quitter.
+    expect(fermer).toHaveTextContent('Devis')
+    expect(navigateMock).toHaveBeenCalledWith(`/ventes/devis/${DEVIS_ID}`)
+    expect(navigateMock).not.toHaveBeenCalledWith(-1)
+  })
+
+  it('R105-3 — « ‹ Calepinages » mène à la liste des calepinages, jamais un Retour du navigateur', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    const retour = await screen.findByTestId('cal-retour-liste')
+    expect(retour).toHaveTextContent('Calepinages')
+    await userEvent.click(retour)
+    expect(navigateMock).toHaveBeenCalledWith('/calepinage')
+    expect(navigateMock).not.toHaveBeenCalledWith(-1)
   })
 
   it('R105-2 — brouillon d’avant un enregistrement fait ailleurs : proposé avec « le dossier a été modifié depuis », jamais purgé en silence', async () => {
@@ -297,10 +308,12 @@ describe('ToitureDesign — mode devis (PV20)', () => {
         await userEvent.click(fermer)
         await waitFor(() => expect(confirmMock).toHaveBeenCalledWith(
           expect.objectContaining({ title: 'Quitter sans enregistrer ?' })))
-        expect(navigateMock).not.toHaveBeenCalledWith(-1)
+        expect(navigateMock).not.toHaveBeenCalled() // « Rester » : on reste
 
+        // R105-3 — « Quitter » quitte : vers le devis que le bouton nomme, jamais l'étape précédente de l'atelier.
         await userEvent.click(fermer)
-        await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(-1))
+        await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(`/ventes/devis/${DEVIS_ID}`))
+        expect(navigateMock).not.toHaveBeenCalledWith(-1)
         expect(natif).not.toHaveBeenCalled()
       } finally {
         natif.mockRestore()
@@ -445,7 +458,7 @@ describe('ToitureDesign — mode devis (PV20)', () => {
         await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
         await userEvent.click(fermer)
         expect(confirmer).not.toHaveBeenCalled()
-        expect(navigateMock).toHaveBeenCalledWith(-1)
+        expect(navigateMock).toHaveBeenCalledWith(`/ventes/devis/${DEVIS_ID}`)
         expect(beforeunloadArme()).toBe(false)
       } finally {
         confirmer.mockRestore()
@@ -475,7 +488,7 @@ describe('ToitureDesign — mode devis (PV20)', () => {
         await waitFor(() => expect(beforeunloadArme()).toBe(false))
         await userEvent.click(fermer)
         expect(confirmer).not.toHaveBeenCalled()
-        expect(navigateMock).toHaveBeenCalledWith(-1)
+        expect(navigateMock).toHaveBeenCalledWith(`/ventes/devis/${DEVIS_ID}`)
       } finally {
         confirmer.mockRestore()
       }

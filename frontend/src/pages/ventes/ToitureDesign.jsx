@@ -1108,20 +1108,15 @@ function AtelierToiture({
     ? { id: contexte.calepinage.devis_lie.id, reference: contexte.calepinage.devis_lie.reference ?? '' }
     : null
 
-  // Fondateur 18/08 — bouton Fermer (X, haut-droite) : cette fenêtre de
-  // calepinage 3D n'avait aucune sortie visible une fois ouverte (lead,
-  // liste des devis, générateur, ou la nouvelle entrée « Conception 3D » du
-  // nav Ventes en amènent tous ici par un `navigate()` SPA). `navigate(-1)`
-  // referme exactement comme le geste qui a ouvert l'écran l'a amené — jamais
-  // une cible en dur qui pourrait diverger d'un appelant à l'autre. Le tracé
-  // en cours n'est jamais perdu silencieusement : rien n'est envoyé ici, on
-  // quitte seulement la vue (comme un retour navigateur).
-  // ACAL85 — une conception NON enregistrée n'est plus perdue en silence :
-  // « Fermer » confirme d'abord (calcul frais au clic, pas seulement le sondage).
-  const fermer = () => {
+  // Fondateur 18/08 — Fermer : la fenêtre de conception a toujours une sortie visible. ACAL85 — une conception NON
+  // enregistrée n'est jamais perdue en silence : on confirme d'abord (calcul frais au clic, pas seulement le sondage).
+  // R105-3 — un bouton qui NOMME sa destination (« ‹ Calepinages », « ‹ Devis » du bandeau) y mène : `navigate(-1)` n'était
+  // qu'un Retour du navigateur, qui revenait à l'étape précédente de l'atelier (et « Quitter » ne quittait pas). Le X sans
+  // destination (lead, appel d'offres : écran sans étapes) referme comme le geste qui l'a ouvert.
+  const fermer = (destination) => {
     const modifiee = sceneHydratee && !lectureSeuleContexte && sceneEstModifiee()
-    confirmLeaveIfDirty(modifiee,
-      'La conception porte des modifications non enregistrées — fermer quand même ?').then((ok) => ok && navigate(-1))
+    confirmLeaveIfDirty(modifiee, 'La conception porte des modifications non enregistrées — fermer quand même ?')
+      .then((ok) => ok && navigate(typeof destination === 'string' ? destination : -1))
   }
 
   // ACAL23 — L'UNIQUE rechargement de l'atelier (relayé par le Rail à chaque
