@@ -185,6 +185,11 @@ function Equipe({ t }) {
   )
 }
 
+/* ACHT1901 (lot 3, contrat srv-syntheses) — `causes` ⊆ [pluie, vent] : un risque de vent
+   SEUL ne porte pas le nuage de pluie. La phrase (`texte`) est servie prête, jamais recomposée ;
+   `causes` absent (ancien contrat) = le pictogramme de la maquette. */
+const ventSeul = (m) => Array.isArray(m.causes) && m.causes.includes('vent') && !m.causes.includes('pluie')
+
 function Terrain({ terrain, equipes, meteo, voirPlanning }) {
   const dehors = new Set(terrain.map((t) => t.equipe))
   const restees = equipes.filter((e) => !dehors.has(e.nom) && (e.statut === 'indisponible' || e.statut === 'dispo'))
@@ -212,9 +217,11 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
       {meteo.length ? (
         <div className="ch-auj__meteo-zone">
           {meteo.map((m) => (
-            <p key={`${m.jour}-${m.installation_id}`} className="ch-auj__meteo">
+            <p key={`${m.jour}-${m.installation_id}`} className="ch-auj__meteo" data-cause={ventSeul(m) ? 'vent' : 'pluie'}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                <path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.6A3.3 3.3 0 0117.5 18z" /><path d="M9 21l1-2M13 21l1-2" />
+                {ventSeul(m)
+                  ? <path d="M12.8 19.6A2 2 0 1014 16H2M17.5 8a2.5 2.5 0 112 4H2M9.8 4.4A2 2 0 1111 8H2" />
+                  : <><path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.6A3.3 3.3 0 0117.5 18z" /><path d="M9 21l1-2M13 21l1-2" /></>}
               </svg>
               {m.texte}
             </p>

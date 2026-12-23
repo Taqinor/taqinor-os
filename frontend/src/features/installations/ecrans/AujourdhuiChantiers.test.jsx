@@ -297,8 +297,9 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
 
 /* ACHT1900 / ACHT1901 / ACHT1904 (affichage) — verrou sur le contrat ACTUEL
    (chantiers_aujourdhui.json) : ces trois décisions du 23/12 s'affichent déjà dès que
-   leurs clés sont servies. Le contrat du lot serveur (lane/l5ch3-srv-syntheses) n'était
-   pas poussé quand ce test a été écrit : rien n'est inventé ici, aucune clé nouvelle. */
+   leurs clés sont servies. Le contrat du lot serveur (lane/l5ch3-srv-syntheses, commit
+   5a4f14dc61) est ADDITIF : mêmes clés d'affichage, plus `nature` et `causes` sur la météo
+   (seule clé nouvelle lue ici), `positions` et `clients_sans_nouvelle` dans la synthèse. */
 describe('lot 3 temps B — affichage sur le contrat actuel', () => {
   it('ACHT1900 — indisponibilité d\'équipe : carte « Équipes sorties » et carte en pointillés, là où la maquette les montre', () => {
     const { container } = rendre(exemple())
@@ -315,6 +316,19 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     const d = exemple()
     delete d.meteo_a_risque
     expect(rendre(d).container.querySelector('.ch-auj__meteo')).toBeNull()
+  })
+  it('ACHT1901 — contrat du lot serveur (`nature`, `causes`) : la phrase servie reste telle quelle ; un risque de vent seul ne porte pas le nuage de pluie', () => {
+    const d = exemple()
+    // Forme lue sur origin/lane/l5ch3-srv-syntheses (commit 5a4f14dc61, chantiers_aujourdhui.json).
+    d.meteo_a_risque = [
+      { jour: '2026-12-22', ville: 'Fès', installation_id: 103, texte: 'Pluie annoncée mardi 22 à Fès : l\'électricité du Riad Fassi est à revoir.', nature: 'electricite', causes: ['pluie'] },
+      { jour: '2026-12-23', ville: 'Rabat', installation_id: 106, texte: 'Vent fort annoncé mercredi 23 à Rabat : la pose de la Villa Bennani est à revoir.', nature: 'pose', causes: ['vent'] },
+      { jour: '2026-12-24', ville: 'Fès', installation_id: 103, texte: 'Pluie et vent annoncés jeudi 24 à Fès.', nature: 'pose', causes: ['pluie', 'vent'] },
+    ]
+    const lignes = [...rendre(d).container.querySelectorAll('.ch-auj__meteo')]
+    expect(lignes.map((l) => l.textContent)).toEqual(d.meteo_a_risque.map((m) => m.texte))
+    expect(lignes.map((l) => l.getAttribute('data-cause'))).toEqual(['pluie', 'vent', 'pluie'])
+    lignes.forEach((l) => expect(l.querySelector('svg')).toHaveAttribute('aria-hidden', 'true'))
   })
   it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » vers la fiche', () => {
     rendre(exemple())
