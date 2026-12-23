@@ -112,6 +112,13 @@ class ChecklistDecidee(BaseApiCalepinage):
             self.assertIsNone(ligne['quantite'])
             self.assertIn('longueur non calculée', ligne['spec'])
 
+    def test_terre_sans_longueur_non_calculee(self):
+        (terre,) = [ligne for ligne in self._resultat()['nomenclature']
+                    if ligne['categorie'] == 'Mise à la terre'
+                    and ligne['unite'] == 'm']
+        self.assertIsNone(terre['quantite'])
+        self.assertIn('longueur non calculée', terre['spec'])
+
     def test_export_tableur_suit_le_bordereau(self):
         _entetes, lignes = table_nomenclature(self._resultat())
         designations = [str(ligne[0]) for ligne in lignes]

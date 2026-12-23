@@ -76,7 +76,8 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: nombres et textes lisibles) et le pied du rapport d'étude, sans numéro
 #: interne.
 #: 4 (23/12/2026) : un métré de terre sans longueur connue s'imprime « à
-#: mesurer à la visite », plus « 0 m ».
+#: mesurer à la visite », plus « 0 m » ; de même la terre forfaitaire quand
+#: une longueur manque.
 VERSION_RENDU = 4
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).

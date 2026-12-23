@@ -247,11 +247,35 @@ class NomenclatureLitLeMetreTest(unittest.TestCase):
                                     metre_cable=couples,
                                     longueur_inconnue_sans_quantite=True)
             lignes = [ligne for ligne in resultat.lignes if ligne.unite == 'm']
-            self.assertEqual(len(lignes), 2)
+            # Deux câbles (ou couples du métré) et la terre forfaitaire.
+            self.assertEqual(len(lignes), 3)
             for ligne in lignes:
                 self.assertIsNone(ligne.quantite)
                 self.assertIn('longueur non calculée', ligne.spec)
                 self.assertNotIn('0,00', ligne.spec)
+
+    def test_terre_forfaitaire_non_calculee_si_une_longueur_manque(self):
+        # dc_m × 0,6 + ac_m : un côté inconnu compté 0 donne un métré partiel.
+        entree, chaines, protections, cables = _pieces()
+
+        def terre(dc_m, ac_m, sans_quantite=True):
+            resultat = nomenclature(
+                replace(entree, dc_m=dc_m, ac_m=ac_m), chaines, protections,
+                cables, longueur_inconnue_sans_quantite=sans_quantite)
+            return [ligne for ligne in resultat.lignes
+                    if ligne.categorie == 'Mise à la terre'
+                    and ligne.unite == 'm']
+
+        for dc_m, ac_m in ((30.0, 0.0), (0.0, 12.0), (0.0, 0.0)):
+            (ligne,) = terre(dc_m, ac_m)
+            self.assertIsNone(ligne.quantite)
+            self.assertIn('longueur non calculée', ligne.spec)
+        (ligne,) = terre(30.0, 12.0)
+        self.assertAlmostEqual(ligne.quantite, 30.0, places=1)
+        self.assertNotIn('non calculée', ligne.spec)
+        # Le devis (option non demandée) garde sa forme numérique.
+        (ligne,) = terre(30.0, 0.0, sans_quantite=False)
+        self.assertAlmostEqual(ligne.quantite, 18.0, places=1)
 
     def test_un_couple_sans_conducteurs_homogenes_publie_le_cheminement(self):
         metre = metre_de_cable([

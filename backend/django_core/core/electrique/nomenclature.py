@@ -293,7 +293,8 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
 
     ``longueur_inconnue_sans_quantite`` — un câble de longueur nulle n'a pas
     été mesuré : sa ligne sort avec ``quantite=None`` et le dit, jamais
-    « 0 m ». Le calepinage le demande ; le devis garde sa forme numérique.
+    « 0 m ». De même la terre dès qu'une des longueurs de sa formule manque.
+    Le calepinage le demande ; le devis garde sa forme numérique.
     """
     lignes = []
     alertes = []
@@ -415,10 +416,16 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     # ── Mise à la terre — le conducteur, en plus des organes ci-dessus ───────
     longueur_terre = round(float(entree.dc_m or 0.0) * 0.6
                            + float(entree.ac_m or 0.0), 1)
-    if longueur_terre > 0:
+    spec_terre = ("liaison équipotentielle structure + masses "
+                  "(NF C 15-100 §542)")
+    if longueur_inconnue_sans_quantite and (
+            (entree.dc_m or 0) <= 0 or (entree.ac_m or 0) <= 0):
+        # Une longueur inconnue comptée 0 donnerait un métré partiel.
+        longueur_terre = None
+        spec_terre = "%s ; %s" % (spec_terre, SPEC_LONGUEUR_NON_CALCULEE)
+    if longueur_terre is None or longueur_terre > 0:
         ajouter("Mise à la terre", "Câble de terre cuivre nu 25 mm²",
-                longueur_terre, "m",
-                "liaison équipotentielle structure + masses (NF C 15-100 §542)")
+                longueur_terre, "m", spec_terre)
 
     # ── Structure — CALX247 : conditionnée à une règle de bordereau SOCIÉTÉ
     # portant sa source ; sans elle, OMISE en le disant (décision fondateur
