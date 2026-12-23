@@ -134,11 +134,11 @@ class TestSavingsMethodRendersAndKeepsPageCounts(TestCase):
         self.user = make_user(self.company)
         self.client_obj = make_client(self.company)
 
-    def _render(self, devis, pdf_options=None):
+    def _render(self, devis, pdf_options=None, **surcharges):
         from weasyprint import HTML
         from apps.ventes.quote_engine.builder import build_quote_data
         from apps.ventes.quote_engine import generate_devis_premium as G
-        data = build_quote_data(devis, pdf_options)
+        data = {**build_quote_data(devis, pdf_options), **surcharges}
         cap = {}
         orig = G._render_pdf_weasyprint
         G._render_pdf_weasyprint = lambda html, out: cap.update(html=html)
@@ -161,8 +161,17 @@ class TestSavingsMethodRendersAndKeepsPageCounts(TestCase):
     def test_full_still_three_pages_without_bill_data(self):
         devis = make_devis(self.company, self.user, self.client_obj,
                            FULL_LINES, reference='DEV-QF3-PDF2')
+        # 20/12/2026 (règle 5, D-ACAL-45) — sans facture ni consommation, le
+        # document n'imprime aucune économie, donc pas la méthode qui la décrit.
         html, doc = self._render(devis)
+        self.assertNotIn('Comment nous calculons vos', html)
+        self.assertNotIn('economie_annuelle', html)
+        self.assertEqual(len(doc.pages), 3)
+        # Un rendu d'AVANT cette règle garde son bloc, toujours sur 3 pages.
+        html, doc = self._render(
+            devis, regles_pose_reelle=False, une_page_sans_economie=False)
         self.assertIn('Comment nous calculons vos', html)
+        self.assertIn('economie_annuelle', html)
         self.assertEqual(len(doc.pages), 3)
 
     def test_onepage_still_one_page(self):

@@ -968,7 +968,7 @@ function AtelierToiture({
       setGenStatus('Capture de la vue 3D…')
       // ACON80 — l'aperçu d'une VARIANTE n'écrase jamais celui du calepinage.
       setApercuMessage(varianteId ? null : await capturerEtEnvoyerApercu(apiTool, `calepinage-${calepinageId}.png`,
-        (form) => calepinageApi.calepinages.envoyerImage(calepinageId, form, ...(passeOutre ? [avecPasseOutre()] : [])))) // P95-08 : un seul dialogue
+        (form) => calepinageApi.calepinages.envoyerImage(calepinageId, form, passeOutre ? avecPasseOutre() : undefined))) // P95-08 : un seul dialogue
       // CALX68 — enregistrement réussi : le brouillon local ne porte plus
       // rien de plus récent que le serveur, il s'efface. Le layout SERVEUR
       // vient de changer (nouvelle version) : son empreinte change avec lui,

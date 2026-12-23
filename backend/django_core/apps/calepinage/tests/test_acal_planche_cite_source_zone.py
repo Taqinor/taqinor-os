@@ -30,9 +30,9 @@ def calepinage(**zone):
 class SourceDeZoneTest(SimpleTestCase):
     def test_la_legende_cite_la_source_de_la_zone(self):
         svg = rendre_planche_svg(calepinage(source=SOURCE), moment=MOMENT)
-        # La légende passe à la ligne : on relit le texte des lignes.
-        self.assertIn('Zone laissée libre (sans panneau) — Arrêté X', texte_des_lignes_svg(svg))
-        self.assertIn('bande coupe-feu', svg)
+        # La légende va à la ligne : le libellé se lit d'un bout à l'autre.
+        self.assertIn('Zone laissée libre (sans panneau) — ' + SOURCE,
+                      texte_des_lignes_svg(svg))
 
     def test_zone_sans_source_sans_citation(self):
         svg = rendre_planche_svg(calepinage(), moment=MOMENT)

@@ -193,7 +193,8 @@ class LigneDevisViewSet(SansMontantsVenteMixin, CompanyScopedModelViewSet):
         # avec l'en-tête : la ligne s'écrit par le chemin normal (re-tarif,
         # échéancier re-basé). Un devis remplacé ou archivé : jamais.
         from ..domain.modifiabilite import (
-            LIGNES, marquer_refus_edition, passe_outre_edition, verdict)
+            LIGNES, marquer_refus_edition, passe_outre_edition,
+            phrase_du_refus, verdict)
         if devis is None:
             return
         v = verdict(devis, LIGNES)
@@ -201,7 +202,8 @@ class LigneDevisViewSet(SansMontantsVenteMixin, CompanyScopedModelViewSet):
             if passe_outre_edition(devis, LIGNES, self.request):
                 return
             raise ConflitEtat(marquer_refus_edition({'devis': (
-                'Devis figé — révisez-le (reviser) pour le modifier.'
+                phrase_du_refus(devis, 'Devis figé — révisez-le (reviser) '
+                                       'pour le modifier.')
                 if devis.is_active else v['raison_non_modifiable'])},
                 devis, self.request))
 

@@ -187,9 +187,11 @@ class NoteDeValidationTest(unittest.TestCase):
         en = validation.html_de_section({'resultat': res, 'langue': 'en'})
         self.assertIn('Cette étude : écart de 3,25 % contre PVcalc', fr)
         self.assertIn('This study: difference of 3.25 % vs PVcalc', en)
+        self.assertIn('Total de notre calcul (kWh)', fr)
         self.assertIn('Our calculation total (kWh)', en)
+        self.assertNotIn('Total du moteur', fr)
+        self.assertNotIn('Engine total', en)
         self.assertNotIn('Total de notre calcul', en)
-        self.assertNotIn('Total du moteur', en)
         self.assertEqual(libelle('val_informatif', 'fr'),
                          validation.MENTION_ECART_INFORMATIF)
         self.assertIn('informative', en)

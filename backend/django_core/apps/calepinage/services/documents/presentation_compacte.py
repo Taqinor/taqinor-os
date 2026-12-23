@@ -129,7 +129,7 @@ def _construire_presentation(calepinage, *, resultat=_LIRE, roof_layout=None,
         verifier_etancheite(servi)
         if servi.get('simulation_perimee'):
             motif_perime = str(servi.get('motif') or '')
-        if servi.get('simule'):
+        if servi.get('simule') and not servi.get('simulation_perimee'):
             resultat = servi
             empreinte_servie = servi.get('hash_entree') or ''
         else:

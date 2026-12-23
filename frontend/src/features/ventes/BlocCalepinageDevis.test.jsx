@@ -214,6 +214,17 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
         expect(screen.queryByRole('button', { name: 'Resynchroniser' })).toBeNull()
       })
 
+    // C1 — le brouillon chiffre 9 des 14 panneaux par CHOIX : la phrase reste, sans « à rejouer » ni bouton sans effet.
+    it('c1_brouillon_partiel_dit_combien_de_panneaux_sans_a_rejouer_ni_bouton', async () => {
+      servirContrat('exemple_partiel')
+      rendreStatut('brouillon')
+      expect(await screen.findByTestId('cal-devis-partiel')).toHaveTextContent(bloc('exemple_partiel').ecart)
+      expect(bloc('exemple_partiel').ecart).toMatch(/9 des 14 panneaux/)
+      expect(screen.getByTestId('cal-badge-a-jour')).toBeInTheDocument()
+      expect(screen.queryByTestId('cal-badge-a-rejouer')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Resynchroniser' })).toBeNull()
+    })
+
     it.each(['exemple', 'exemple_inconnu'])(
       'lot53_aucun_bandeau_quand_le_brouillon_n_est_pas_perime (%s)', async (variante) => {
         servirContrat(variante)

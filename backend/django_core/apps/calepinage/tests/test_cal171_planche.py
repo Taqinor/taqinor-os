@@ -256,9 +256,9 @@ class ConceptionRapideTest(SimpleTestCase):
         self.assertEqual(capture.exception.champ, 'etat_conception')
         self.assertEqual(planche_svg_ou_vide(_Pivot('rapide')), '')
         complet = rendre_planche_svg(_Pivot('complet'), pied='pied')
-        # Sans titre saisi, la planche n'imprime aucun numéro interne.
-        self.assertEqual(complet, svg_de_planche(geometrie_de_planche(LAYOUT), titre='', pied='pied'))
+        # c3ed00b2f6 : sans titre saisi, aucun numéro interne en titre.
         self.assertNotIn('Calepinage 9', complet)
+        self.assertEqual(complet, svg_de_planche(geometrie_de_planche(LAYOUT), pied='pied'))
         titre = _Pivot('complet')
         titre.titre = 'Villa Atlas'
         self.assertEqual(rendre_planche_svg(titre, pied='pied'),

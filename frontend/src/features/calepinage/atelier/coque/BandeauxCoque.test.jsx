@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
+import AtelierCoque from './AtelierCoque'
 
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
@@ -1496,5 +1497,25 @@ describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur,
     expect(vu('.cal-pan-curseur').flexShrink).toBe('1')
     expect(vu('.cal-pan-curseur').minWidth).toBe('0px')
     expect(vu('.cal-pan-legende').bottom).toBe('calc(96px)')
+  })
+})
+
+describe('Lecture seule — l’inspecteur du constructeur est inerte comme les gestes de pose (AtelierCoque)', () => {
+  const BLOCS = ['#rp9-results', '#rp9-areas-window', '#rp9-cons-window', '[data-cons-charges]']
+  const inertes = (lectureSeule) => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <AtelierCoque calepinageId={null} contexte={null} lectureSeule={lectureSeule}
+          proprietesBuilder={{}} ecranProps={{ lectureSeule, outilsFermes: lectureSeule }} />
+      </MemoryRouter>)
+    return BLOCS.map((bloc) => Boolean(document.querySelector(bloc).closest('[inert]')))
+  }
+
+  it('devis figé, compte sans passe-outre : aucun geste de l’inspecteur n’est atteignable', () => {
+    expect(inertes(true)).toEqual(BLOCS.map(() => true))
+  })
+
+  it('compte qui passe outre (l’écran n’est pas en lecture seule) : l’inspecteur reste actif', () => {
+    expect(inertes(false)).toEqual(BLOCS.map(() => false))
   })
 })
