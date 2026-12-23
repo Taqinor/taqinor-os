@@ -519,3 +519,15 @@ describe('R104-11 — la batterie du devis non simulée est dite sur chaque éta
     expect(tuile(d).querySelector('[data-tuile="batterie-du-devis"]').textContent).toBe(`${neuve.phrase} ${neuve.geste}`)
   })
 })
+
+/* R104-4 — facture saisie mais non convertie : le lien ouvre la fiche sur le champ NOMMÉ (le kWh mensuel déclaré). */
+describe('Part de la consommation — la cible vise le champ nommé (R104-4)', () => {
+  it('le lien de la tuile ouvre la fiche sur conso_mensuelle_kwh', () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    d.autoconsommation = { ...d.autoconsommation, taux_couverture: null }
+    d.consommation_a_renseigner = exempleContrat('calepinage', 'calepinage_resultat', 'consommation_a_renseigner_fiche_non_lue')
+    render(<MemoryRouter><TuilesResultat data={d} /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche du lead' }))
+      .toHaveAttribute('href', '/crm/leads/1742?champ=conso_mensuelle_kwh')
+  })
+})

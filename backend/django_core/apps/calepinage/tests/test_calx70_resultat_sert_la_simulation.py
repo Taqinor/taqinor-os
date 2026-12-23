@@ -42,6 +42,7 @@ from apps.calepinage.services.electrique import (
 )
 from apps.calepinage.services.fraicheur import avec_nature, nature_de_la_simulation
 from apps.calepinage.tests._m0_en_attente import EN_ATTENTE_RESULTAT
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
                 / 'contract_samples')
@@ -575,6 +576,9 @@ class ConsommationARenseignerTest(SimpleTestCase):
         servie = self._servie(lead=SimpleNamespace(facture_hiver=900))
         self.assertEqual(servie['champ'], 'fiche du lead : consommation mensuelle déclarée (kWh)')
         self.assertNotIn('ne donne ni facture', servie['raison'])
+        # R104-4 — la cible vise le champ NOMMÉ, jamais la facture déjà saisie.
+        self.assertEqual(servie['cible'], {'lead': 1742, 'champ': 'conso_mensuelle_kwh'})
+        self.assertEqual(servie, CONTRAT['consommation_a_renseigner_fiche_non_lue'])
 
     def test_rien_a_renseigner_la_raison_seule(self):
         from apps.calepinage.services.etapes.autoconsommation import MOTIF_HORS_RESEAU, MOTIF_SANS_PRODUCTION

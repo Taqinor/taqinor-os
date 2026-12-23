@@ -39,9 +39,9 @@ CIBLE_ALLEE = {'onglet': 'reglages', 'champ': 'allees'}
 CIBLE_ONDULEUR_ATELIER = {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''}
 
 
-def _cible_fiche_du_lead(lead_id):
+def _cible_fiche_du_lead(lead_id, champ='facture'):
     """La cible de la fiche du lead ``lead_id`` (``None`` sans lead : aucun lien inventé)."""
-    return {'lead': lead_id, 'champ': 'facture'} if lead_id else None
+    return {'lead': lead_id, 'champ': champ} if lead_id else None
 
 
 def reference_de_longueur(calepinage):
@@ -175,7 +175,8 @@ def _champ_de_la_consommation(calepinage):
         return RAISON_FICHE_VIDE, champ_facture_du_lead(lead), _cible_fiche_du_lead(lead_id)
     if champ_facture_du_lead(lead, calepinage.company) == CHAMP_KWH_DECLARE:
         return RAISON_FICHE_NON_LUE, None, None
-    return RAISON_FICHE_NON_LUE, CHAMP_KWH_DECLARE, _cible_fiche_du_lead(lead_id)
+    # La cible vise le champ NOMMÉ : la facture est déjà saisie, on ouvre la fiche sur le kWh mensuel déclaré.
+    return RAISON_FICHE_NON_LUE, CHAMP_KWH_DECLARE, _cible_fiche_du_lead(lead_id, 'conso_mensuelle_kwh')
 
 
 def avec_consommation_a_renseigner(servi, calepinage):
