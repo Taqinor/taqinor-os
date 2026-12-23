@@ -1651,12 +1651,11 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
     # est périmé, et la relance publie la période sous son nom. Reprise R69 —
     # même porte pour une chaleur de champ au sol ou d'ombrière non comptée.
     # P94-02 — la batterie du devis ne change pas la production de la pose.
-    from .batterie_du_devis import MOTIF_BATTERIE_DU_DEVIS_CHANGEE
-    from .simulation import motif_resultat_a_relancer
+    from . import batterie_du_devis as _bat, simulation as _simulation
 
-    motif_a_relancer = motif_resultat_a_relancer(
+    motif_a_relancer = _simulation.motif_resultat_a_relancer(
         stocke, getattr(calepinage, 'roof_layout', None), calepinage)
-    if motif_a_relancer and motif_a_relancer != MOTIF_BATTERIE_DU_DEVIS_CHANGEE:
+    if motif_a_relancer and motif_a_relancer != _bat.MOTIF_BATTERIE_DU_DEVIS_CHANGEE:
         return ({cle: ([] if cle in BLOCS_LISTE else None)
                  for cle in BLOCS_SIMULATION},
                 True, motif_a_relancer, None)
