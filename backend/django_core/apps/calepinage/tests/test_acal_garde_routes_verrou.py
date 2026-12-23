@@ -74,6 +74,8 @@ ROUTES_SOUS_VERROU = {
     ('PATCH', VARIANTE): '_sonde_modifier_variante',
     ('DELETE', VARIANTE): '_sonde_supprimer_variante',
     ('POST', VARIANTE + '/retenir'): '_sonde_retenir',
+    # R104-10 — l'inverse de « Retenir », même verrou.
+    ('POST', VARIANTE + '/ne-plus-retenir'): '_sonde_ne_plus_retenir',
     ('POST', 'enregistrer-pertes'): '_sonde_pertes',
     ('POST', 'entree-electrique'): '_sonde_entree_electrique',
     ('POST', 'arbitrer-devis'): '_sonde_arbitrer_devis',  # ACAL2178
@@ -296,6 +298,9 @@ class GardeRoutesVerrouTest(BaseApiCalepinage):
 
     def _sonde_retenir(self):
         return self._post(f'variantes/{self.b.pk}/retenir/', {})
+
+    def _sonde_ne_plus_retenir(self):
+        return self._post(f'variantes/{self.b.pk}/ne-plus-retenir/', {})
 
     def _sonde_pertes(self):
         return self._post('enregistrer-pertes/',

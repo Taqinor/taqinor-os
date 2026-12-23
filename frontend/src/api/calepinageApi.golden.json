@@ -934,6 +934,16 @@
       "verbe": "get"
     }
   ],
+  "calepinages.nePlusRetenirVariante": [
+    {
+      "config": {
+        "k": 1
+      },
+      "data": null,
+      "url": "/calepinage/calepinages/7/variantes/3/ne-plus-retenir/",
+      "verbe": "post"
+    }
+  ],
   "calepinages.parcours": [
     {
       "config": {

@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5395, operations: 8265, components: 4160}
+counts: {paths: 5397, operations: 8267, components: 4161}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -697,6 +697,7 @@ operations:
 - delete /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ -> django_calepinage_calepinages_variantes_destroy
 - get /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ -> django_calepinage_calepinages_variantes_retrieve
 - patch /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ -> django_calepinage_calepinages_variantes_partial_update
+- post /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ne-plus-retenir/ -> django_calepinage_calepinages_variantes_ne_plus_retenir_create
 - post /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/retenir/ -> django_calepinage_calepinages_variantes_retenir_create
 - get /api/django/calepinage/calepinages/{id}/versions/ -> django_calepinage_calepinages_versions_list
 - get /api/django/calepinage/calepinages/{id}/versions/{version_id}/diff/ -> django_calepinage_calepinages_versions_diff_retrieve
@@ -4874,6 +4875,7 @@ operations:
 - delete /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ -> v1_calepinage_calepinages_variantes_destroy
 - get /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ -> v1_calepinage_calepinages_variantes_retrieve
 - patch /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ -> v1_calepinage_calepinages_variantes_partial_update
+- post /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ne-plus-retenir/ -> v1_calepinage_calepinages_variantes_ne_plus_retenir_create
 - post /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/retenir/ -> v1_calepinage_calepinages_variantes_retenir_create
 - get /api/v1/calepinage/calepinages/{id}/versions/ -> v1_calepinage_calepinages_versions_list
 - get /api/v1/calepinage/calepinages/{id}/versions/{version_id}/diff/ -> v1_calepinage_calepinages_versions_diff_retrieve
@@ -10606,6 +10608,7 @@ components:
 - CalepinageTroncons
 - CalepinageVariante
 - CalepinageVarianteCorpsRequest
+- CalepinageVarianteNePlusRetenir
 - CalepinageVariantesParModule
 - CalepinageVersionLigne
 - CalepinageVersionRestauree

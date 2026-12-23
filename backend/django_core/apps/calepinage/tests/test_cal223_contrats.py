@@ -84,6 +84,8 @@ AVEC_PRODUCTEUR_PUR = ('calepinage_equipements.json',
 SANS_PRODUCTEUR_PUR = {
     # ENF15 (routes_sous_contrat) — formes lues en base ou rendues par une vue :
     # chacune a sa route vérifiée par ``CheminDeclareTest``.
+    'calepinage_variante_ne_plus_retenir.json':
+        'réponse de « Ne plus retenir », lue en base après le retour à la conception d\'avant (R104-10)',
     'calepinage_apercu_document.json':
         'HTML du document, mis en page depuis le calepinage en base (CALX323)',
     'calepinage_export_kml.json':
