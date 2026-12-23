@@ -1024,9 +1024,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const ROUVRIR = ['trajet', 'safety']
   // lot 3 (ACHT1521, R5-3) — la journée terminée (retour au dépôt noté) : le
   // temps 4 ne dit plus « à venir », il dit l'heure du retour.
-  const retour = heureDe(stop.retour_depot_le)
+  const retourLe = heureDe(stop.retour_depot_le)
   const ligne = (i) => {
-    const fini = i === 3 && !!retour
+    const fini = i === 3 && !!retourLe
     const fait = i < courant || fini
     const contenu = (
       <>
@@ -1034,7 +1034,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <span className="ch-toit__ligne-texte">
           <span className="ch-toit__ligne-tete">
             <strong>{ETAPES_TOIT[i][0]}</strong>
-            <em>{fini ? retour : fait ? valeurs[i]?.[0] : 'à venir'}</em>
+            <em>{fini ? retourLe : fait ? valeurs[i]?.[0] : 'à venir'}</em>
           </span>
           <small>{fini ? 'Journée terminée, retour au dépôt noté' : valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
         </span>
