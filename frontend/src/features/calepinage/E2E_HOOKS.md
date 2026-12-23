@@ -1194,6 +1194,13 @@ retiré plus un hook ajouté.
 | `cal-brouillon-reprendre` | bandeau de brouillon : « Reprendre le brouillon » (ou « Reprendre mon brouillon sur la nouvelle version »). |
 | `cal-brouillon-resume` | bandeau de brouillon : ce qu’il contient (« 14 panneaux posés · étape Panneaux », R105-5). |
 
+## BandeauxAtelier — déplacés de `ToitureDesign.jsx` (`atelier/BandeauxAtelier.jsx`)
+
+| Hook | Sémantique |
+|---|---|
+| `cal-erreur-chargement` | le chargement a échoué : le message, « Rien n’a été modifié » en mode calepinage. |
+| `cal-reessayer-chargement` | « Réessayer » de ce message (recharge la page). |
+
 ## AlertesEnregistrement — déplacées de `ToitureDesign.jsx` (`atelier/AlertesEnregistrement.jsx`)
 
 | Hook | Sémantique |

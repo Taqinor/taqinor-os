@@ -912,6 +912,9 @@ export const ALL_HOOKS = [
   'cal-document-modifie',
   'cal-document-modifie-recharger',
   'cal-conflit-lecture-seule',
+  // ── atelier/BandeauxAtelier.jsx (déplacés de pages/ventes/ToitureDesign.jsx) ──
+  'cal-erreur-chargement',
+  'cal-reessayer-chargement',
   // ── atelier/coque/** + écrans d'étape (refonte maquettes 22/11, enregistrés par L0) ──
   'cal-coque',
   'cal-barre-projet',

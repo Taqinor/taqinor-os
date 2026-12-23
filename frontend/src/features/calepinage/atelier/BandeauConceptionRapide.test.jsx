@@ -14,6 +14,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import BandeauConceptionRapide from './BandeauConceptionRapide'
 import BandeauReleveToit from './BandeauReleveToit'
+import BandeauxAtelier from './BandeauxAtelier'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 
 const COMPLET = exempleContrat('calepinage', 'calepinage_detail')
@@ -189,5 +190,37 @@ describe('Lot 66 — conception rapide : jamais repliée derrière une autre ale
     expect(bouton).toHaveTextContent('Conception en cours de chargement…')
     fireEvent.click(bouton)
     expect(onVerifier).not.toHaveBeenCalled()
+  })
+})
+
+describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', () => {
+  const rendre = (props) => render(<MemoryRouter><BandeauxAtelier status="Prêt" {...props} /></MemoryRouter>)
+
+  it('lecture seule sans droit : le motif, aucun bouton de révision', () => {
+    rendre({ estCalepinage: true, lectureSeule: true, sansDroitModifier: true,
+      contexte: { revision_possible: true }, devisARevise: { id: 1, reference: 'D' } })
+    expect(screen.getByTestId('pv20-lecture-seule')).toHaveTextContent('Lecture seule')
+    expect(screen.queryByTestId('acal-reviser-lecture-seule')).toBeNull()
+  })
+
+  it('motif du serveur et révision offerte : le clic passe le devis lié', () => {
+    const reviser = vi.fn()
+    rendre({ estCalepinage: true, lectureSeule: true, reviser,
+      contexte: { raison_lecture_seule: 'Devis accepté.', revision_possible: true }, devisARevise: { id: 9, reference: 'D-9' } })
+    expect(screen.getByTestId('pv20-lecture-seule')).toHaveTextContent('Devis accepté.')
+    fireEvent.click(screen.getByTestId('acal-reviser-lecture-seule'))
+    expect(reviser).toHaveBeenCalledWith(9, 'D-9')
+  })
+
+  it('chargement raté : le message et « Réessayer », jamais « pas de position GPS »', () => {
+    rendre({ estLead: true, lead: {}, loadError: 'Panne.' })
+    expect(screen.getByTestId('cal-erreur-chargement')).toHaveTextContent('Panne.')
+    expect(screen.queryByTestId('cal-reessayer-chargement')).toBeNull()
+    expect(screen.queryByTestId('pv-sans-gps')).toBeNull()
+  })
+
+  it('lead sans repère : la carte au niveau Maroc est dite', () => {
+    rendre({ estLead: true, lead: {} })
+    expect(screen.getByTestId('pv-sans-gps')).toHaveTextContent('carte au niveau Maroc')
   })
 })
