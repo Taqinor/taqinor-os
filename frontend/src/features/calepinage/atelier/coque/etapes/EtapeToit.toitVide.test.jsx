@@ -372,9 +372,25 @@ describe('étape Panneaux — toit terrasse', () => {
     const { rerender } = render(<MemoryRouter><ToitTerrasse documentOutil={documentDe('flat', PLAT)} /></MemoryRouter>)
     const bloc = screen.getByTestId('cal-panneaux-toit-terrasse')
     expect(bloc.textContent).not.toContain('Espacement')
-    expect(bloc.textContent).not.toContain('Recul')
+    expect(bloc.textContent).not.toContain('Marge')
     rerender(<MemoryRouter><ToitTerrasse documentOutil={documentDe('pitched', { ...PLAT, flush: true })} /></MemoryRouter>)
     expect(screen.queryByTestId('cal-panneaux-toit-terrasse')).toBeNull()
+  })
+
+  it.each([
+    ['flat', PLAT, 'côtés 0,5 m · bouts 0,5 m · acrotère 0,8 m'],
+    ['pitched', { ...PLAT, flush: true }, 'côtés 0,5 m · bouts 0,5 m'],
+  ])('GUIDE-RIVE — toit %s : la marge gardée et la pleine rive sont dites en clair', (roofType, geometry, marges) => {
+    const retirer = publier()
+    const element = () => <MemoryRouter><ToitTerrasse documentOutil={documentDe(roofType, { ...geometry })} /></MemoryRouter>
+    const { rerender, container } = render(element())
+    expect(container.textContent).toContain(`Marge gardée : ${marges}`)
+    if (roofType === 'pitched') expect(container.textContent).not.toContain('acrotère')
+    Object.assign(document.querySelector('.rp9-setbacks').dataset,
+      { margeRetiree: 'oui', reculLateralM: '0', reculExtremiteM: '0', reculAcrotereM: '0' })
+    rerender(element())
+    expect(container.textContent).toContain('Pleine rive : les panneaux vont jusqu’au bord du toit.')
+    retirer()
   })
 })
 
