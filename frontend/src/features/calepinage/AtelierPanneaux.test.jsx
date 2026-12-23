@@ -1105,7 +1105,8 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: APERCU_2178 })
     const onRelire = vi.fn()
     const onRecharger = vi.fn()
-    monter(brouillon(2178), { onRelire, onRecharger })
+    const onRafraichir = vi.fn(() => Promise.resolve())
+    monter(brouillon(2178), { onRelire, onRecharger, onRafraichir })
     const carte = await screen.findByTestId('cal-ecarts-devis')
     expect(carte).toHaveTextContent(ECARTS.phrase)
     const onduleur = within(carte).getByTestId('cal-ecart-onduleur')
@@ -1124,6 +1125,8 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0].slice(0, 2)).toEqual([2178,
       { garde: { onduleur: 'devis', panneau: 'calepinage', batterie: 'calepinage' }, jeton: ECARTS.jeton }])
     expect(onRelire).toHaveBeenCalled()
+    expect(onRafraichir).toHaveBeenCalledTimes(1) // le dossier de l'atelier est relu, avant la mise à jour relancée
+    expect(onRafraichir.mock.invocationCallOrder[0]).toBeLessThan(calepinageApi.calepinages.apercuResync.mock.invocationCallOrder.at(-1))
     expect(onRecharger).not.toHaveBeenCalled() // la page rechargée perdrait la mise à jour relancée
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
