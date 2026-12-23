@@ -495,7 +495,7 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
 
     def _devis(self, **champs):
         return SimpleNamespace(**dict(dict(
-            pk=1, company=None, regles_calcul=15, statut='brouillon',
+            pk=1, company=None, regles_calcul=15, statut='brouillon', version_parent_id=None,
             mode_installation='residentiel', etude_params={}), **champs))
 
     def _diag(self, devis, servi=_SERVI_POSE, kwc=71.0):

@@ -601,6 +601,8 @@ class ToitPlatPartieDeuxTest(SimpleTestCase):
             raise Bascule
 
         devis.etude_params, devis.save = {}, bascule
+        # Champs du vrai modèle que le contrôle d'étude avant l'envoi lit (bf85f708f1).
+        devis.mode_installation, devis.version_parent_id = 'residentiel', None
         with ExitStack() as pile:
             pile.enter_context(mock.patch('apps.ventes.domain.tarification.exiger_approbation_remise'))
             pile.enter_context(mock.patch('apps.ventes.horaire.productible_pose.base_a_ranger_a_l_envoi',
