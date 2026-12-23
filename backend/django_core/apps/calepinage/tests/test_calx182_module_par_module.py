@@ -386,15 +386,15 @@ class TableDAccesPerimee(SimpleTestCase):
             self.assertTrue(motif.startswith('simulation périmée : '))
             # Un calcul d'aujourd'hui dit « Ombrage à recalculer » : jamais redemandé en boucle.
             refait = self._range(ombrage_chaines.motifs_acces_perime(layout)[0])
-            self.assertEqual(agregation_electrique.motif_absents_a_relancer(refait, layout), '')
+            self.assertEqual(agregation_electrique.motif_absents(refait, layout), '')
             # Table à la bonne taille, ou aucun absent : cette cause ne joue pas.
             a_jour = pose_de([0.9] * 12)['ombrage']['layout']
-            self.assertEqual(agregation_electrique.motif_absents_a_relancer(self._range(), a_jour), '')
+            self.assertEqual(agregation_electrique.motif_absents(self._range(), a_jour), '')
             for sain in (None, {}, {'avertissements': None}, {'avertissements': ['Autre phrase.']}):
-                self.assertEqual(agregation_electrique.motif_absents_a_relancer(sain, layout), '')
+                self.assertEqual(agregation_electrique.motif_absents(sain, layout), '')
         # Le client a reçu ce chiffre : le résultat est gardé.
         with mock.patch(GARDE, return_value=True):
-            self.assertEqual(agregation_electrique.motif_absents_a_relancer(self._range(), layout, object()), '')
+            self.assertEqual(agregation_electrique.motif_absents(self._range(), layout, object()), '')
 
     def test_p95_12_une_simulation_partielle_n_est_jamais_dite_a_jour(self):
         from apps.calepinage.services import pret_a_envoyer

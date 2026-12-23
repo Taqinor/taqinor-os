@@ -53,7 +53,7 @@ from .chaine_pertes import (
     appliquer_chaine,
     bloc_serie_horaire, completude_de_la_chaine, decision_meteo,
 )
-from . import consommation as _conso
+from . import agregation_electrique as _agr, consommation as _conso
 from .etapes.autoconsommation import (CLE_TAUX_CONCEPTION, bloc_autoconsommation, taux_de_la_conception,
                                       motif_conso_de_la_conception_changee as conso_changee)
 from .etapes.batterie import bloc_batterie
@@ -1305,12 +1305,11 @@ def motif_resultat_a_relancer(resultat, document, porteur=None, *, lie=None):
     ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
     variantes). Causes ciblées (``VERSION_SIMULATION`` périmerait tout) : période partielle (R62), chaleur non
     comptée (R69), panneaux absents (P95-12), conso changée (R27-5, ``porteur``). ``lie`` : porte le devis."""
-    from .agregation_electrique import motif_absents_a_relancer as motif_absents
     from .etapes.thermique import motif_chaleur_non_comptee
     from .periode_meteo import motif_range_comme_annuel
 
     return (motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)
-            or motif_absents(resultat, document, lie or porteur) or conso_changee(resultat, document, porteur))
+            or _agr.motif_absents(resultat, document, lie or porteur) or conso_changee(resultat, document, porteur))
 
 
 def _ajouter_avertissement(blocs, texte):

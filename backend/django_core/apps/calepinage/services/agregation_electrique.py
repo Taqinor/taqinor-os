@@ -56,7 +56,7 @@ from .valeurs import nombre as _nombre
 
 __all__ = [
     'ETAPE_MISMATCH', 'ETAPE_ECRETAGE', 'affectation_du_calepinage',
-    'simulation_partielle', 'motif_absents_a_relancer',
+    'simulation_partielle', 'motif_absents',
     'agregation_production', 'phrase_non_raccordes', 'plans_raccordes',
 ]
 
@@ -285,7 +285,7 @@ def simulation_partielle(resultat):
     return ''
 
 
-def motif_absents_a_relancer(resultat, document, porteur=None):
+def motif_absents(resultat, document, porteur=None):
     """Lot 69 (P95-12) — le motif de péremption d'un résultat rangé avant que
     la table d'accès d'une autre pose cesse d'être lue, ``''`` sinon.
 
