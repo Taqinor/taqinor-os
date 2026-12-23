@@ -868,20 +868,18 @@ def comparer_variantes(calepinage):
       déposé par le moteur. Ce comparatif compare, il ne calcule pas.
     """
     from .services.comparaison import hypotheses_comparees
+    from .services.variantes import dernier_retour, retour_possible
 
     lignes = list(variantes(calepinage))
     retenue = next((v for v in lignes if v.retenue), None)
-    # ACAL978 — la CONCEPTION COURANTE est comparée d'office, en tête : un
-    # calepinage à une seule variante montre deux colonnes. Les écarts se
-    # lisent contre la retenue, sinon contre la courante.
+    # ACAL978 — la CONCEPTION COURANTE est comparée d'office, en tête. Les écarts
+    # se lisent contre la retenue, sinon contre la courante.
     courante = _courante_comme_variante(calepinage)
     colonnes = ([courante] if courante is not None else []) + lignes
     pivot = retenue if retenue is not None else courante
     reference = _mesures_variante(pivot) if pivot is not None else {}
-    # CAL145 — la RÉFÉRENCE de production est calculée par le même chemin de
-    # lecture que les autres lignes : une retenue périmée ne sert donc pas de
-    # référence, et l'écart des autres vaut ``None`` plutôt qu'un écart
-    # mesuré contre un chiffre qui ne décrit plus ce toit.
+    # CAL145 — la RÉFÉRENCE de production se lit comme les autres lignes : une retenue
+    # périmée ne sert pas de référence, l'écart des autres vaut alors ``None``.
     reference_p50 = None
     if pivot is not None:
         simulee_ref, production_ref, _ = _production_comparee(pivot)
@@ -899,6 +897,8 @@ def comparer_variantes(calepinage):
         'hypotheses': hypotheses_comparees({
             v.pk: v.resultat for v in lignes
             if _production_comparee(v)[0]}),
+        'retour_possible': retour_possible(calepinage, retenue),  # R104-10
+        'dernier_retour': dernier_retour(calepinage),
     }
 
 

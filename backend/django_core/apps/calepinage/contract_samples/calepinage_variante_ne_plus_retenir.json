@@ -1,0 +1,28 @@
+{
+  "endpoint": "POST /api/django/calepinage/calepinages/<int:pk>/variantes/<int:variante_id>/ne-plus-retenir/",
+  "pourquoi": "R104-10 — défait « Retenir » : la conception d'avant (dessin ET entrée électrique) redevient la courante et la variante retenue avant l'est de nouveau (`retenue: null` si aucune ne l'était, ou si elle a été supprimée ou modifiée depuis). Aucun corps. Mêmes droits, même `Idempotency-Key` et mêmes refus 409 que `variantes/<id>/retenir/` : devis lié figé, calepinage archivé, verdict électrique bloquant de la variante à retenir de nouveau ; en plus 409 `retenue` (la variante n'est pas la retenue) et 409 `version` (la conception d'avant n'est plus gardée). Variante d'un autre calepinage : 404 `{detail: 'Variante introuvable.'}` ; calepinage d'une autre société : 404. L'historique n'est ni effacé ni réécrit : l'état quitté et le retour y ajoutent chacun une version. `version` = la version à laquelle on est revenu ; `empreinte_avant` / `empreinte_courante` couvrent le dessin et l'entrée électrique, `exacte` = elles sont égales.",
+  "exemple": {
+    "calepinage": 1,
+    "variante_quittee": {
+      "id": 11,
+      "nom": "Variante retenue — portrait plein sud"
+    },
+    "retenue": {
+      "id": 12,
+      "nom": "Variante — paysage, allée élargie"
+    },
+    "version": {
+      "id": 77,
+      "libelle": "Avant de retenir « Variante retenue — portrait plein sud »"
+    },
+    "empreinte_avant": "abababababababababababababababababababababababababababababababab",
+    "empreinte_courante": "abababababababababababababababababababababababababababababababab",
+    "exacte": true
+  },
+  "refus_pas_retenue": {
+    "retenue": "« Variante — paysage, allée élargie » n'est pas la variante retenue : il n'y a rien à défaire. Rechargez le comparatif."
+  },
+  "refus_introuvable": {
+    "detail": "Variante introuvable."
+  }
+}
