@@ -828,7 +828,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
 
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
-    expect(await screen.findByTestId('acal769-attente')).toHaveTextContent("jusqu'à 2 minutes")
+    expect(await screen.findByTestId('acal769-attente')).toHaveTextContent("jusqu'à 2 minutes. Écoulé : 0 s") // DOC-ATTENTE
     expect(calepinageApi.calepinages.telechargerDocument.mock.calls[0][2])
       .toEqual({ timeout: 120000, suppressErrorToast: true })
     rejeter({ code: 'ECONNABORTED' })
@@ -1082,11 +1082,12 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
 
   it('R3-20 : un dépassement de délai sur une sortie dit quoi faire, en français', async () => {
     servirSorties()
-    calepinageApi.calepinages.telechargerSortie.mockRejectedValue(
-      Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }))
+    calepinageApi.calepinages.telechargerSortie.mockImplementation(() => new Promise((_ok, ko) => setTimeout(() => ko(
+      Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })), 300)))
     const utilisateur = userEvent.setup()
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-note_calcul_pdf'))
+    expect(await screen.findByTestId('acal769-attente')).toHaveTextContent("jusqu'à 2 minutes. Écoulé :") // DOC-ATTENTE
     const texte = await screen.findByText(/n'a pas fini de préparer ce document en 2 minutes/)
     expect(texte).toBeInTheDocument()
     expect(screen.queryByText(/timeout of/)).toBeNull()
@@ -1510,7 +1511,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(1)
       expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent(/Préparation en cours/)
       await act(async () => { vi.advanceTimersByTime(91000) })
-      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('elle continue, patientez')
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('elle continue, patientez. Écoulé : 1 min 31 s') // DOC-ATTENTE
       expect(screen.queryByTestId('cal-docs-attente-relancer')).toBeNull()
       await act(async () => { echoue({ code: 'ECONNABORTED' }) })
       vi.useRealTimers() // `findBy` sonde par minuterie : elle doit redevenir réelle

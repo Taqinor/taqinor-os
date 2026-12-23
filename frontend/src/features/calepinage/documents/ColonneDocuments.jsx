@@ -8,6 +8,7 @@ import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
 import { CARTE_PAR_DEFAUT } from './cartesGuide'
 import { publicDe } from './publics'
+import Attente from './Attente'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { lienEtape } from '../production/lienManque'
@@ -131,11 +132,10 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
           <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}>{carte.motif}</p>
         ) : null}
         {preparation ? (
-          <p className="cdoc-carte-motif" role="status" data-testid="cal-docs-attente">
-            {longue
+          <Attente className="cdoc-carte-motif cdoc-carte-mention" role="status" data-testid="cal-docs-attente"
+            texte={longue
               ? 'La préparation dure plus longtemps que prévu : elle continue, patientez.'
-              : `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`}
-          </p>
+              : `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`} />
         ) : null}
         <Erreurs erreurs={erreurs} />
         {!enCours && erreurs?.length && carte.source === 'document' && !carte.livre ? (

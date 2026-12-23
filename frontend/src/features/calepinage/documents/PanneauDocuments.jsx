@@ -20,6 +20,7 @@ import { attendLeCalcul, cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
 import { publicDe } from './publics'
+import Attente from './Attente'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 /* ============================================================================
@@ -93,11 +94,16 @@ function retourDeRemise(donnees) {
     : `Document remis : ${version} est enregistrée.`) + quand
 }
 
+const TEXTE_ATTENTE = `Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`
+
 /** L62A-G2-03 — dit à l'écran pendant l'attente : la remise rend le document (jusqu'à deux minutes). */
 const REMISE_EN_COURS = `Remise en cours : le document est rendu puis rangé, cela peut prendre jusqu'à ${MINUTES_DE_DELAI} minutes.`
 
 function RetourRemise({ retour, code }) {
   if (!retour) return null
+  if (retour === REMISE_EN_COURS) {
+    return <Attente texte={retour} role="status" className="mt-2 text-xs text-foreground" data-testid={`cal-doc-remise-retour-${code}`} />
+  }
   return (
     <p role="status" className="mt-2 text-xs text-foreground" data-testid={`cal-doc-remise-retour-${code}`}>
       {retour}
@@ -293,10 +299,8 @@ function CarteDocument({
           >
             {estPost ? 'Composer' : 'Télécharger'}
           </Button>
-          {enCours && !estPost && (
-            <p className="w-full text-xs text-muted-foreground" data-testid="acal769-attente">
-              {`Préparation en cours : jusqu'à ${MINUTES_DE_DELAI} minutes.`}
-            </p>
+          {enCours && (
+            <Attente texte={TEXTE_ATTENTE} className="w-full text-xs text-muted-foreground" data-testid="acal769-attente" />
           )}
           {entree.apercu && (
             <Button
@@ -624,6 +628,9 @@ function SectionSorties({
                   {sortie.motif_indisponible}
                 </p>
               )}
+              {enCours === sortie.code && (
+                <Attente texte={TEXTE_ATTENTE} className="mt-1 text-xs text-muted-foreground" data-testid="acal769-attente" />
+              )}
               {pack && <ResultatPost resultat={resultatPack} />}
               <ErreursSortie erreurs={erreurs[sortie.code]} />
               <RetourRemise retour={retoursRemise?.[sortie.code]} code={sortie.code} />
@@ -646,6 +653,7 @@ function SectionSorties({
             >
               Exporter pour Google Earth
             </Button>
+            {enCours === 'kml' && <Attente texte={TEXTE_ATTENTE} className="text-xs text-muted-foreground" />}
             <ErreursSortie erreurs={erreurs.kml} />
           </div>
         )}
