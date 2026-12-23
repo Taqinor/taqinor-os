@@ -1,6 +1,113 @@
 # Banc de test cloud — lot 73
 
-Dernière mise à jour : 23/12/2026, 12 h 15 UTC (tour 3 en tête, tours 2 et 1 archivés dessous).
+Dernière mise à jour : 23/12/2026, 17 h UTC (état courant en tête ; « Réviser rapide » juste dessous ; tours 3, 2 et 1 archivés ensuite).
+
+## ÉTAT COURANT — `lot69/cloud-vert2` = `9cf9574989`
+
+`9cf9574989` = tête du lot `d59b8e8dc3` + quatre commits du banc (7 fichiers, +40 −8). **Aucun chiffre client changé.** Tout ce que le banc avait poussé avant (`1b927a444d`) est déjà dans votre tête.
+
+### Ce que `cloud-vert2` ajoute à `d59b8e8dc3`
+
+| Rouge fermé (sur `dae5b2ee99`) | Nature | Fichiers | Commit |
+|---|---|---|---|
+| `test_imports_croises_ventes…test_aucune_hausse` (26 fichiers importeurs, cliquet) | Produit : `ventes/domain/variantes_taille.py` (540b77a1f5) lisait calepinage en direct ; passe par `ventes/selectors_calepinage` | `variantes_taille.py` | `847170b432` |
+| `test_acal_liste_forme…test_s_les_totaux_perimes_se_recalculent_par_paquets` (140 requêtes, plafond 60) | Produit : depuis 6bd815fa06 la décision de batterie relisait devis, lignes, produit et fiche par devis ; lecture groupée. **60 pour 60, sans marge** (restent UPDATE devis, `ventes_boncommande`, `ventes_conceptionlead`) | `calepinage/services/batterie.py`, `batterie_du_dossier.py`, `chaines.py`, `produits_de_page.py` | `9daf2eb1ad` |
+| `test_acal_compte_surfaces_pose_partout.ConventionFaceTest` ×3 (`'_Calepinage' object has no attribute 'company_id'`) | Test : doublures complétées de `company_id` et de lignes vides, lus depuis 6bd815fa06 | deux fichiers de test | `970491a95c`, `2638366ac3` |
+
+Rejoué sur `9cf9574989` : `test_imports_croises_ventes test_acal_liste_forme test_acal_compte_surfaces_pose_partout test_acal_empreinte_livrable test_calx5_simulation test_qg9_variante_pct` → `Ran 214 tests … OK`. `lint-imports` : 22 kept, 0 broken.
+
+### Suite Django complète, huit lots comme la CI — sur `efaadcd664` (tête `a11671b689` + banc), `--parallel 4`, une base fraîche par lot
+
+| Lot | Tests | Échecs | Erreurs | Rouges |
+|---|---|---|---|---|
+| 0 | 7 312 | 1 | 0 | `test_acal_liste_forme…par_paquets` (fermé depuis, ci-dessus) |
+| 1 | 7 328 | 1 | 0 | `test_imports_croises_ventes…test_aucune_hausse` (fermé depuis) |
+| 2 | 7 416 | 0 | 3 | `ConventionFaceTest` ×3 (fermés depuis) |
+| 3 | 7 224 | 0 | 0 | — |
+| 4 | 959 | 1 | 0 | `test_split_devis_solar…test_empreintes_html_identiques` (propre au banc) |
+| 5 | 7 040 | 0 | 0 | — |
+| 6 | 7 776 | 0 | 0 | — |
+| 7 | 7 716 | 0 | 0 | — |
+| `--tag=pdf` (calepinage, ventes, crm) | 321 | 2 | 0 | voir « reste rouge » |
+
+Total 52 771 tests, 6 rouges, aucun lot avorté. **Non rejoué en entier sur `9cf9574989`** (36 commits de plus côté lot) : seuls les modules rouges et leurs voisins l'ont été.
+
+### Reste rouge sur ce banc (liste nominative)
+
+1. `apps.ventes.tests.test_quote_engine_snapshot.TestQuoteEngineGoldenSnapshots.test_full_format_three_pages` — image de référence `residentiel_full_p3.png` en retard (18,4 % d'écart, page 3 seule, montants identiques, toujours 3 pages) sur quatre changements voulus : f135522915 (visite gratuite avant signature), ad518d8463 (« barème national de référence »), 0a34874414 (QR sans logo), 94dd6e273a (options insécables). Déjà rouge au nocturne du 22/12 sur `main`. **À régénérer dans l'image CI** (`manage.py update_pdf_baselines`, ne committer que ce PNG) : ici la flèche « → » sort dans une police de repli, l'image serait fausse.
+2. `apps.ventes.tests.test_moteur_golden_legacy…test_render_html_for_identique_au_golden` — un cas sur 21 (`etude_production_unique`), pixels du graphe matplotlib ; texte et chiffres identiques ; rouge aussi au commit de capture rejoué ici, vert en CI. **Propre au banc.**
+3. `apps.ventes.tests.test_split_devis_solar…test_empreintes_html_identiques` — **propre au banc** (connu).
+4. `test_nightly_qa_scripts` (garde) — `pwsh` absent, **propre au banc**.
+5. À surveiller : `test_calx390_budgets_requetes` ×4 (`resultat/` 16 requêtes pour 15 ; « 2 != 1 ») rouges quand le module tourne **après** d'autres modules batterie dans le même processus (`--parallel 1`, vu par deux lanes, y compris sur votre base 3e4deb6565), **verts** seul (`Ran 28 … OK`) et dans le passage complet. Dépendance à l'ordre (cache ?), cause non cherchée.
+
+### Ce que le banc a fermé depuis `880ccfe312` et que vous avez repris
+
+- 13 tests en retard sur des changements voulus (3197f33c69 mentions internes retirées, 6c4b070e8b zone « laissée libre », c3ed00b2f6 ni numéro interne ni empreinte, 7a4f66ae0d marges non mesurées, 268a1a1cbc cartouche sans « Moteur », aacd439dff / D-ACAL-45 pas de méthode des économies sans consommation) ; contrat `rapport_etude.json` (« Régime de preuve ») et `EMPREINTE_DU_RENDU` refigée (`VERSION_RENDU` 4 inchangée).
+- Gardes : `check_money_rounding` (variantes_taille.py:74, `total` → `nb_panneaux`), `check_override_registry` (quantité écrite par `porter_quantite`), `check_frontend_query_params` (`ToitureDesign.jsx:971`, zéro ligne nette). `check_frontend_errors` et `check_forme_code` : vos versions gardées.
+
+### JavaScript et gardes sur `9cf9574989`
+
+| Suite | Résultat |
+|---|---|
+| vitest `frontend` | 1 150 fichiers, 14 563 tests, tous verts |
+| `node --test "src/**/*.test.mjs"` | 4 736 tests, 0 échec |
+| `apps/web` : `npm run check`, `npm run build`, vitest | verts ; 366 fichiers, 11 423 tests |
+| `check_openapi_schema.py` | OK, 8 265 opérations, instantané à jour |
+| `check_forme_code`, `check_test_placement` (`--base origin/main`), `codemap_fingerprint --check` | OK |
+
+`ci_guards.py stage-names` et `backend-lint-fast` : joués en entier sur `a70d0ea036` seulement (rouges d'alors tous fermés sauf `pwsh`) ; **pas rejoués en entier sur `9cf9574989`**.
+
+### À trancher (non corrigé)
+
+- `quote_engine/residential/trust.py:526-536` : le PDF résidentiel imprime « Comment nous calculons vos économies » en page 3 quand aucune économie n'y figure (devis sans facture) ; pas de garde `ancrage_reel_absent`, contrairement au moteur legacy. Contredit D-ACAL-45 ; à décider avant de régénérer l'image de la page 3.
+- `contract_samples/rapport_etude.json` : `motif_si_absent` de « preuve » dit encore « Aucune empreinte d'entrée publiée… », terme interne que 3197f33c69 retirait ailleurs. Non vérifié s'il peut s'imprimer chez un client.
+- Aucun test ne nomme `creer_variante_de_taille` : les deux retouches de `variantes_taille.py` sont couvertes par les modules de vues seulement.
+- Défaut hérité (identique sur 3e4deb6565) : après modification du lead, 113 valeurs de la page publique d'un devis ENVOYÉ bougent (`jours_types`, `offres_tailles`, ex. `jours_types.1.conso_jour_kwh` 33,0 → 48,9), alors que `etude_params` et le bloc `quote` restent figés.
+
+## RÉVISER RAPIDE — `origin/lot69/reviser-rapide` (`187cc0bf75`), base `3e4deb6565`
+
+**Verdict : `187cc0bf75` NON FUSIONNABLE. `lot69/cloud-reviser` (`add655c94e`, poussée) ferme les 7 rouges et l'essentiel du budget, mais ne tient pas le critère « un GET sur un brouillon à jour ne gagne aucune requête » (+5 / +6 en résidentiel, ≈ +40 sur un devis relié à un calepinage) et pose deux choix de comportement à trancher par vous : NON FUSIONNABLE en l'état, fusionnable si vous acceptez ces écarts chiffrés.** Aucun chiffre client changé par `cloud-reviser`.
+
+### 1. Suite `apps.ventes apps.calepinage apps.crm` sur Postgres (27 498 tests, hors `pdf`/`slow`)
+
+`187cc0bf75` : 23 échecs, 4 erreurs. 20 existent aussi sur sa base `3e4deb6565` (tous fermés depuis dans le lot, sauf `split_devis_solar`). **Rouges sur la branche et verts sur la base (7)** — les « 71 échecs » de la lane étaient son harnais :
+
+| Test | Cause | Sort dans `cloud-reviser` |
+|---|---|---|
+| `test_acal_ombrage_etude_devis…test_acal1237_geler_range_la_base_lue_avant_la_bascule` ; `test_acal_orientation_pose.ToitPlatPartieDeuxTest` ×2 | faux devis sans `version_parent_id`, lu depuis bf85f708f1 (voulu) | tests alignés, `b702709b30` |
+| `test_qjr_pipeline_appliquer…test_aucun_chemin_de_production_n_appelle_appliquer` | faux positif : alias `etude_schema as schema` | produit renommé, comportement identique, `513b65144d` |
+| `test_qx11_beat_reachability…test_every_shared_task_is_scheduled_or_allowlisted` | tâche `calculer_etudes_revision` non déclarée (34c6eb6fd7) | déclarée « à la demande », `bf901f1b0a` |
+| `test_split_devis_domaine` et `test_split_devis_public` `…test_regions_deplacees_fideles` | régions changées exprès (34c6eb6fd7, bf85f708f1) | deux régions recapturées, `9bcb82083c` |
+
+Vérifié sur `add655c94e` : modules des 7 rouges + `test_devis_sent`, `test_payload_paliers_batterie`, `test_etude_horaire`, `test_error_fixes`, `test_refus`, `test_qx33_deposit_success`, `test_qjr134_acceptation_atomique`, `test_acal_reviser_relie`, `test_yopsb13`… → `Ran 535 tests … OK`. Suite complète des trois apps sur `add655c94e` : EN COURS au moment d'écrire (résultat ajouté ci-dessous).
+
+### 3. Deux « Réviser » simultanés sur Postgres : CONFORME (hérité)
+
+`TransactionTestCase`, deux threads, une connexion chacun, vrai `POST /devis/<id>/reviser/`, trois campagnes de 25 (départ commun ; barrière après `get_object()` ; étude périmée). **75 / 75** : un 201 et un 409 `version_remplacee`, une seule V2, études copiées une fois, aucun 500 ; attente de verrou vue dans `pg_stat_activity`. Même résultat sur la base : la protection est le `select_for_update` de `domain/revision.py:250`. Non couvert : `sur_la_conception=1` en concurrence ; un rendu et le job simultanés sur une V2 périmée.
+
+### 4. Budget de requêtes des GET (devis à jour, après un GET de chauffe ; base / `187cc0bf75` / `cloud-reviser`, rendu PDF simulé)
+
+| Cas | détail | `/proposal/` | `/pdf-partage/` | page (jeton interne) |
+|---|---|---|---|---|
+| V1 brouillon | 18 / 18 / 18 | 15 / 48 / 21 | 18 / 51 / 24 | 151 / 185 / 158 |
+| V2 à jour | 23 / 55 / 28 | 15 / 48 / 21 | 18 / 51 / 24 | 169 / 203 / 176 |
+| V2 deux options | 26 / 71 / 31 | 15 / 61 / 21 | 18 / 64 / 24 | 461 / 515 / 475 |
+| V2 reliée à un calepinage | 25 / 236 / 65 | 15 / 227 / 56 | 16 / 228 / 57 | 348 / 559 / 388 |
+| V2 agricole | 23 / 23 / 23 | 15 / 66 / 15 | — | — |
+| V2 C&I sans conso | 24 / 24 / 24 | 15 / 63 / 15 | — | — |
+| V2 résidentiel sans panneau | 23 / 32 / 26 | 15 / 86 / 19 | — | — |
+
+Liste : 20 / 20 / 20. Aucun INSERT/UPDATE en plus sur un devis à jour. (Première mesure, PDF réel, base → branche : détail V2 23 → 55, `/proposal/` 40 → 72, `/pdf-partage/` 44 → 76.)
+
+- **Défaut 1 (`187cc0bf75`)** : `etudes_perimees` (`domain/etudes_revision.py:109`) relisait calepinage, variante, devis ×10 et lignes ×2 par bloc. `fb4463072f` lit une fois. Reste +5 (détail) / +6 (rendus) : l'empreinte relit lignes, calepinage, variante, devis, lead. Devis relié : ≈ +40, deux passages du résultat servi (`ombrage_servi`, `productible_pose_servi`) ; les fusionner demande de toucher `calepinage/selectors` — non fait.
+- **Défaut 2 (`187cc0bf75`)** : `_recalcul_a_faire` (`etudes_revision.py:165-180`) relançait le calcul à CHAQUE rendu d'une V2 brouillon agricole, C&I sans `etude_ci`, résidentielle sans panneau (3 rendus = 3 recalculs). `add655c94e` : 3 → 0.
+- **Choix à trancher dans `add655c94e`** : (a) mémoire de 10 min (`DUREE_SANS_ETUDE_S`) : si le calcul n'a rien produit, un rendu ne le relance pas (PVGIS revenu, un brouillon peut rester sans étude jusqu'à 10 min ; une saisie le relance, l'envoi l'ignore) ; (b) étude agricole ou C&I présente = à jour : un lead ou un calepinage changé ensuite n'est repris qu'à l'enregistrement suivant.
+- Brouillon périmé (facture du lead 1 800 → 2 600) : détail et liste sans écriture ; le premier `/proposal/` recalcule (40 → 309 requêtes, écrit `etude_params`, `lock_version`, `prix_par_kwc` ; économie rangée 10 773,75 → 13 566,99 MAD), le second retombe. Sur la base, ce brouillon gardait 10 773,75.
+- Devis envoyé ou accepté périmé : mêmes requêtes que la base, `etude_params` et bloc `quote` inchangés par un GET.
+- Six tests de budget ajoutés dans `test_acal_devis_revise_evenement.py` (733 lignes) ; 5 sont rouges sur `187cc0bf75`. Les tests de budget existants (yopsb13, aprf3/4/7, perf_n1_devis, amot13, nplus1_acceptation) ne voyaient rien : 27 tests verts sur `187cc0bf75`.
+- `cloud-reviser` touche aussi `ventes/domain/etudes.py`, `profils_comparatifs.py`, `horaire/ombrage.py`, `horaire/productible_pose.py`. Non vérifié : rendu PDF réel après `fb4463072f`, exécution par un vrai worker Celery, fusion avec la tête actuelle du lot (la branche part de `3e4deb6565`).
+
+---
 
 ## TOUR 3 — branche d'intégration `lot69/cloud-vert2`
 
