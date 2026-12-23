@@ -35,6 +35,10 @@ def specs_for_produit(produit):
     return lu_pour_la_page(cle, lambda: stock.specs_for_produit(produit))
 
 
+#: La page a lu les versions de ce lead : il n'en a aucune (rendu au jugement de liste seul).
+SANS_VERSION = object()
+
+
 def conception_de_la_page(company, lead_id, *, sans_moteur=False):
     """Lot 69 — la conception COURANTE du lead, sous la page de liste : celle que
     ``conception_ou_calcul(company, lead_id)`` rend quand une version est rangée (forme du contrat, sans
@@ -58,6 +62,8 @@ def conception_de_la_page(company, lead_id, *, sans_moteur=False):
         versions = versions_courantes_des_leads(company, ids)
         lues.update({pk: [versions.get(pk), None, None] for pk in ids})
     lue, rang = lues[str(lead_id)], 2 if sans_moteur else 1
+    if lue[0] is None and sans_moteur:
+        return SANS_VERSION  # rien à relire lead par lead : la lecture sans moteur rendrait « aucune »
     if lue[0] is not None and lue[rang] is None:
         lue[rang] = conception_de_la_version(lue[0], suivi_des_devis=False, peremption=not sans_moteur,
                                              payback=not sans_moteur)
