@@ -51,7 +51,12 @@ export function AvisRetrouvees({ visibles, onAbandonner }) {
       data-testid="acal153-retrouvees"
     >
       <p>Ce que vous aviez saisi ici n’est pas enregistré. Vérifiez, puis enregistrez.</p>
-      <Button type="button" size="sm" variant="outline" onClick={onAbandonner} data-testid="acal153-abandonner">
+      {/* Le champ en cours ne perd pas le curseur au clic (Safari ne nomme pas le bouton visé) : sa sortie
+          enverrait la saisie qu'on abandonne. */}
+      <Button
+        type="button" size="sm" variant="outline" data-sans-envoi data-testid="acal153-abandonner"
+        onMouseDown={(evenement) => evenement.preventDefault()} onClick={onAbandonner}
+      >
         Abandonner ma saisie
       </Button>
     </div>

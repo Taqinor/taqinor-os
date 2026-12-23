@@ -98,9 +98,11 @@ function FormulaireSaisies({ id, lectureSeule }) {
     evenement.preventDefault()
     enregistrer()
   }
-  // R105-1 — comme à l'étape Toit : le champ quitté s'enregistre. Le clic sur « Enregistrer » le fait déjà.
+  // R105-1 — comme à l'étape Toit : le champ quitté s'enregistre. Le clic sur « Enregistrer » le fait déjà ;
+  // « Abandonner ma saisie » (`data-sans-envoi`) ne doit rien écrire, même parti d'un champ.
   const surSortie = ({ target, relatedTarget, currentTarget }) => {
     if (!target.matches('input, select') || relatedTarget?.type === 'submit') return
+    if (relatedTarget?.closest?.('[data-sans-envoi]')) return
     quitterChamp([...currentTarget.elements].some((el) => el.validity?.badInput))
   }
 
