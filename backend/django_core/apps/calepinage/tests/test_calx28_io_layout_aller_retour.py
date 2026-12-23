@@ -17,6 +17,7 @@ Needs the ORM (TestCase) — NON EXÉCUTÉ dans cette session (aucune base
 disponible sur cet hôte, voir LANE_RULES_CALX.md §3). À lancer avec :
     python manage.py test apps.calepinage.tests.test_calx28_io_layout_aller_retour -v2
 """
+import copy
 import json
 from pathlib import Path
 
@@ -26,9 +27,11 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.calepinage.models import Calepinage
+from apps.calepinage.services.versions import enregistrer_version
 from apps.crm.models import Client
 from apps.roles.models import Role
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+from apps.ventes.services import layout_hash
 from authentication.models import Company
 
 User = get_user_model()
@@ -37,6 +40,12 @@ _SCHEMA = (Path(__file__).resolve().parents[1] / 'contract_samples'
            / 'roof_layout_v2.schema.json')
 with open(_SCHEMA, encoding='utf-8') as _fichier:
     _DOCUMENT_VALIDE = json.load(_fichier)['exemple']
+
+# D-ACAL-318 (7bb6a09892) — le besoin d'un pan resté en AUTOMATIQUE (ici le
+# premier de l'exemple) ne se range pas : voici le document que le serveur
+# enregistre et exporte.
+_DOCUMENT_RANGE = copy.deepcopy(_DOCUMENT_VALIDE)
+del _DOCUMENT_RANGE['zones'][0]['neededPanels']
 
 
 class AllerRetourHttpTest(TestCase):
@@ -76,7 +85,7 @@ class AllerRetourHttpTest(TestCase):
         export = self.api.get(self.url + 'export-layout/')
         self.assertEqual(export.status_code, 200)
         self.assertEqual(export.data['layout_hash'], premier_hash)
-        self.assertEqual(export.data['roof_layout'], _DOCUMENT_VALIDE)
+        self.assertEqual(export.data['roof_layout'], _DOCUMENT_RANGE)
 
         # Le bouton « Importer une conception » repose EXACTEMENT ce que
         # l'export a rendu (le round-trip du panneau) : l'empreinte ne bouge
@@ -108,7 +117,27 @@ class AllerRetourHttpTest(TestCase):
         self.assertTrue(reimport.data['inchange'])
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.layout_hash, hash_avant)
+        self.assertEqual(self.calepinage.roof_layout, _DOCUMENT_RANGE)
+
+    def test_aller_retour_d_un_document_ancien_ne_le_modifie_pas(self):
+        """D-ACAL-318 — une conception rangée AVANT, qui porte encore le
+        nombre d'un pan automatique, ne change ni d'octets ni d'empreinte
+        quand on l'exporte puis la réimporte."""
+        self.calepinage.roof_layout = copy.deepcopy(_DOCUMENT_VALIDE)
+        self.calepinage.layout_hash = layout_hash(_DOCUMENT_VALIDE)
+        self.calepinage.save(update_fields=['roof_layout', 'layout_hash'])
+        enregistrer_version(self.calepinage, user=self.user)
+
+        export = self.api.get(self.url + 'export-layout/')
+        reimport = self.api.post(
+            self.url + 'import-layout/', export.data['roof_layout'],
+            format='json')
+        self.assertEqual(reimport.status_code, 200, reimport.data)
+        self.assertTrue(reimport.data['inchange'])
+        self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.roof_layout, _DOCUMENT_VALIDE)
+        self.assertEqual(self.calepinage.layout_hash,
+                         layout_hash(_DOCUMENT_VALIDE))
 
     def test_document_sans_toit_sur_conception_dessinee_refuse_sans_ecrire(self):
         """T4-X5-009 — un document qui ne décrit aucun toit n'écrase jamais

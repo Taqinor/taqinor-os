@@ -36,6 +36,12 @@ _SCHEMA = (Path(__file__).resolve().parents[1] / 'contract_samples'
 with open(_SCHEMA, encoding='utf-8') as _fichier:
     _DOCUMENT_VALIDE = json.load(_fichier)['exemple']
 
+# D-ACAL-318 (7bb6a09892) — le besoin d'un pan resté en AUTOMATIQUE (ici le
+# premier de l'exemple) ne se range pas : voici le document que le serveur
+# enregistre et exporte.
+_DOCUMENT_RANGE = copy.deepcopy(_DOCUMENT_VALIDE)
+del _DOCUMENT_RANGE['zones'][0]['neededPanels']
+
 
 class ExportLayoutTest(TestCase):
     def setUp(self):
@@ -55,7 +61,7 @@ class ExportLayoutTest(TestCase):
         importer_layout(self.calepinage, _DOCUMENT_VALIDE)
         self.calepinage.refresh_from_db()
         resultat = exporter_layout(self.calepinage)
-        self.assertEqual(resultat['roof_layout'], _DOCUMENT_VALIDE)
+        self.assertEqual(resultat['roof_layout'], _DOCUMENT_RANGE)
         self.assertTrue(resultat['layout_hash'])
 
 
@@ -129,7 +135,7 @@ class ImporterLayoutTest(TestCase):
                     'porteeEntrePieds'):
             self.assertNotIn(cle, _DOCUMENT_VALIDE['zones'][0])
         self.assertEqual(self._hash_importe(_DOCUMENT_VALIDE),
-                         layout_hash(_DOCUMENT_VALIDE))
+                         layout_hash(_DOCUMENT_RANGE))
 
     def test_pente_hors_bornes_refusee_en_clair_a_l_import(self):
         """Lot 50 (rejeu 18) — mutant : retirer la borne de ``_controles_croises`` ⇒ import accepté, rouge."""
@@ -205,11 +211,12 @@ class ImporterLayoutTest(TestCase):
         importer_layout(self.calepinage, copy.deepcopy(ancien))
         self.calepinage.refresh_from_db()
         stocke = self.calepinage.roof_layout
-        self.assertEqual(stocke['zones'], ancien['zones'])
+        attendu = copy.deepcopy(_DOCUMENT_RANGE)  # D-ACAL-318
+        self.assertEqual(stocke['zones'], attendu['zones'])
         self.assertEqual(stocke['plafondsNumerotation'],
                          {pan['id']: max(poses) + 50})
-        self.assertEqual(empreinte_document(stocke), empreinte_document(ancien))
-        self.assertEqual(self.calepinage.layout_hash, layout_hash(ancien))
+        self.assertEqual(empreinte_document(stocke), empreinte_document(attendu))
+        self.assertEqual(self.calepinage.layout_hash, layout_hash(attendu))
 
 
 class ContratDePanSansBaseTest(SimpleTestCase):
