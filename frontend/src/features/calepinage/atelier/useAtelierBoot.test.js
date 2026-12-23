@@ -873,9 +873,9 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
     moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
   }
   const etendue = (points, i) => Math.max(...points.map((p) => p[i])) - Math.min(...points.map((p) => p[i]))
-  const demandePour = async (surface) => {
+  const demandePour = async (surface, partage) => {
     calepinageApi.moteur = { pose: vi.fn(() => Promise.resolve({ data: { total_modules: 1 } })) }
-    await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface)
+    await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface, partage)
     return calepinageApi.moteur.pose.mock.calls[0][0].demande
   }
 
@@ -894,6 +894,16 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
     const ombriere = await demandePour({ ...CHAMP, kind: 'ombriere', modulesParTable: 2 })
     expect(ombriere.kits[0].modules_par_table).toBe(2)
     expect(ombriere.kits[0]).not.toHaveProperty('modules_par_rang')
+  })
+
+  it('P102-01 — la partie commune avec un pan part en zone interdite, tournée comme le contour', async () => {
+    const partage = { phrase: 'dite par l’atelier', morceauxM: [[[0, -5], [20, -5], [20, 5], [0, 5]]] }
+    const sud = await demandePour({ ...CHAMP, rowAzimuthDeg: 180 }, partage)
+    expect(sud.zones).toEqual([{ repere: 'PARTIE-COMMUNE-1', nature: 'INTERDITE', sommets: partage.morceauxM[0], hauteur_m: null, retrait_m: 0 }])
+    const est = await demandePour({ ...CHAMP, rowAzimuthDeg: 90 }, partage)
+    // la partie commune est la moitié est du champ : ses deux coins est restent ceux du contour tourné
+    expect(est.zones[0].sommets.slice(1, 3)).toEqual(est.contour.slice(1, 3))
+    expect((await demandePour({ ...CHAMP, rowAzimuthDeg: 90 })).zones).toEqual([])
   })
 
   it('plein sud (180°) : le contour tracé part tel quel', async () => {
