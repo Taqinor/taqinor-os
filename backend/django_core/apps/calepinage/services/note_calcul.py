@@ -638,24 +638,25 @@ LIBELLE_MARGE = {
 
 
 def _valeur_verdict(valeur):
-    """Une valeur de régime, telle quelle. ``None`` = NON MESURÉ, pas zéro."""
-    if valeur is None:
-        return 'non mesuré'
+    """Une valeur de régime, telle quelle (``None`` est filtré en amont)."""
     if isinstance(valeur, bool):
         return 'oui' if valeur else 'non'
     return str(valeur)
 
 
 def _section_verdict(verdict):
-    """CAL177 — la section « verdict de preuve », RECOPIÉE du résultat."""
+    """CAL177 — la section « verdict de preuve », RECOPIÉE du résultat.
+
+    P96-07 — une grandeur non mesurée est omise (jamais 13 lignes « non
+    mesuré ») ; sans aucune mesure, la section n'est pas imprimée."""
     if not verdict:
         return ''
     lignes = [_ligne(LIBELLE_VERDICT[cle], _valeur_verdict(valeur))
               for cle, valeur in (verdict.get('regime') or {}).items()
-              if cle in LIBELLE_VERDICT]
+              if cle in LIBELLE_VERDICT and valeur is not None]
     lignes += [_ligne(LIBELLE_MARGE[cle], _valeur_verdict(valeur))
                for cle, valeur in (verdict.get('marges') or {}).items()
-               if cle in LIBELLE_MARGE]
+               if cle in LIBELLE_MARGE and valeur is not None]
     if not lignes:
         return ''
     blocs = ['<h2>Verdict de preuve</h2>',
