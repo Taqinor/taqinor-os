@@ -113,6 +113,9 @@ retiré plus un hook ajouté.
 | `cal-devis-attente-simulation-haut` | coque : la même phrase, sous le bouton du haut. |
 | `cal-devis-attente-lecture-haut` | coque : sous le bouton du haut, la phrase « Lecture de la fiche… » tant que la lecture du devis attend, geste non parti. |
 | `cal-devis-refus` | devis refus serveur. |
+| `cal-devis-envoye` | coque : bandeau « Devis envoyé » affiché sur les cinq étapes quand le devis lié est envoyé (P95-02). |
+| `cal-devis-fige-directeur` | coque : bandeau du directeur sur un devis figé, avec « Réviser » et « Passer outre » (P95-10). |
+| `cal-passer-outre-bandeau` | coque : bouton « Passer outre » du bandeau du directeur (P95-10). |
 | `cal-devis-refus-connu` | devis : refus servi dès l’ouverture (« panneaux déjà en place »), dit sous le bouton désactivé (ACAL2112). |
 | `cal-devis-refus-connu-haut` | coque : la même phrase, sous le bouton du haut (ACAL2112). |
 | `cal-devis-bloque-avant-haut` | coque : « Devis bloqué : … » près du bouton du haut désactivé (point bloquant connu, sans droit de dérogation). |

@@ -112,7 +112,7 @@ def cles_ecart_devis(calepinage, p50, complete=True, blocs=None):
 
     ecart, motif = _ecart_devis_et_motif(calepinage, p50, complete)
     lie = devis_lie_et_pose(calepinage)
-    non_simulee = batterie_du_devis_non_simulee(calepinage, blocs)
+    non_simulee = _batterie_du_devis_non_simulee(calepinage, blocs)
     return {'ecart_devis': ecart, 'ecart_devis_motif': motif,
             'devis_lie_reference': (lie or {}).get('reference') or '',
             **({'batterie_du_devis_non_simulee': non_simulee} if non_simulee else {})}
@@ -124,7 +124,7 @@ PHRASE_SANS_LA_BATTERIE_DU_DEVIS = (
     "Simulation faite sans la batterie du devis%s : la couverture et l'autoconsommation ne la comptent pas.")
 
 
-def batterie_du_devis_non_simulee(calepinage, blocs):
+def _batterie_du_devis_non_simulee(calepinage, blocs):
     """``{reference, phrase, geste}`` quand les taux SERVIS (``blocs``) sont calculés sans batterie alors que
     le devis lié en porte une ligne ; sinon ``None``. Lecture pure, sans aucun prix : le devis, brouillon ou
     envoyé, n'est pas modifié. Le devis n'est lu que si des taux sans batterie sont servis."""

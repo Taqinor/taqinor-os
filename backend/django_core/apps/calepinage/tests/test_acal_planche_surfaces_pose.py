@@ -84,7 +84,7 @@ class ChampSeulTest(SimpleTestCase):
         svg = svg_de_planche(self.geometrie, titre='Champ')
         self.assertNotIn(DEBUT_FEUILLE, svg)  # UNE feuille, A3
         self.assertIn(MENTION_REPERE_LOCAL, texte_des_lignes_svg(svg))
-        self.assertIn('Modules posés (moteur) : 24', svg)
+        self.assertIn('Modules posés : 24', svg)
         # Cotée : l'encombrement du champ en mètres.
         self.assertIn(texte_de_longueur(20.0), svg)
         self.assertIn(texte_de_longueur(10.0), svg)

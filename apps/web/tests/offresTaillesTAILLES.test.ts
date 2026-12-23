@@ -298,7 +298,7 @@ describe('peutSigner — le lien de signature n’existe que sur l’état OFFIC
   });
 
   // TROU DÉFENSIF (corrigé le 26/08) — `varianteAffichee` se rabat volontairement
-  // sur l'autre variante quand celle demandée manque : c'est le bon
+  // sur la variante « sans » quand « avec » manque : c'est le bon
   // comportement pour AFFICHER une carte, mais un mensonge sous un bouton de
   // signature. Sur une carte « avec » incomplète, le repli aurait montré le prix
   // SANS batterie au-dessus d'« aller à la signature ».
@@ -309,6 +309,13 @@ describe('peutSigner — le lien de signature n’existe que sur l’état OFFIC
     expect(peutSigner(sansManquante, false, 'sans')).toBe(false);
     // …alors que l'AFFICHAGE, lui, se rabat toujours (comportement voulu).
     expect(varianteAffichee(avecManquante, true)).not.toBeNull();
+  });
+
+  it('P97-10 : « sans batterie » sur une taille qui n’existe qu’avec batterie ne montre jamais les chiffres « avec »', () => {
+    const sansManquante = { ...reco, sans: null };
+    expect(varianteAffichee(sansManquante, false)).toBeNull();
+    expect(varianteAffichee(sansManquante, true)).toBe(reco.avec);
+    expect(messageDemandeTaille(sansManquante, false)).not.toMatch(/kWh/);
   });
 });
 

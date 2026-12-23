@@ -191,7 +191,8 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
     """
     from . import ombrage_chaines as _ombrage_chaines
     from .documents.gabarit_document import (
-        etat_de_conception, identite_du_calepinage, styles_de_societe,
+        etat_de_conception, identite_du_calepinage, reference_du_dossier,
+        styles_de_societe,
     )
     from .documents.libelles_document import libelle, resolution_langue
     from .electrique import TemperaturesInvalides, resultat_calepinage
@@ -278,6 +279,8 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
 
     return {
         'code': CODE_DOCUMENT,
+        'reference_pied': reference_du_dossier(
+            calepinage, produit_le=(identite or {}).get('produit_le')),
         'calepinage': getattr(calepinage, 'pk', None),
         'langue': langue_servie,
         'resolution_langue': resolution,
@@ -536,7 +539,7 @@ def _html_du_rapport_ombrage(calepinage, **options):
         ''.join(corps), titre=libelle(CODE_DOCUMENT, langue),
         styles=rapport['styles'], provenance=rapport['provenance'],
         mentions=[rapport['resolution_langue']['mention']],
-        langue=langue, etat=rapport.get('etat'))
+        reference=rapport.get('reference_pied'), langue=langue, etat=rapport.get('etat'))
 
 
 def rendre_rapport_ombrage(calepinage, *, company=None, **options):

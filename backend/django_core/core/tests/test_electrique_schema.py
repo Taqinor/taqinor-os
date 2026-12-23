@@ -824,10 +824,15 @@ class CartoucheEtSurcharges(unittest.TestCase):
             "date": "14/08/2026", "indice": "B"})
         textes = _textes(svg)
         for attendu in ("Client", "Référence", "Puissance crête", "Date",
-                        "Indice", "Brouillon — dossier technique",
+                        "Indice", "Schéma de principe",
                         "SARL Exemple", "DEV-2026-0042", "14/08/2026", "B",
                         "4,40 kWc"):
             self.assertIn(attendu, textes)
+        # Aucune mention interne sur un document remis (R92-10) : ni ligne
+        # « Moteur », ni version, ni « Brouillon ».
+        self.assertNotIn("Moteur", textes)
+        self.assertNotIn("v%s" % concevoir(entree).version_moteur, textes)
+        self.assertNotIn("Brouillon", svg)
 
     def test_sans_cartouche_le_rendu_reste_valide(self):
         entree = _mono_reseau()

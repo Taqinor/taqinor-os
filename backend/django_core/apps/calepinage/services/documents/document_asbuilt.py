@@ -155,7 +155,8 @@ def _construire_document(calepinage, *, ecarts=None, photos=None,
                                           roof_layout=conception[0])
 
     from .gabarit_document import (
-        etat_de_conception, identite_du_calepinage, styles_de_societe,
+        etat_de_conception, identite_du_calepinage,
+        reference_du_dossier, styles_de_societe,
     )
 
     company = getattr(calepinage, 'company', None)
@@ -184,6 +185,8 @@ def _construire_document(calepinage, *, ecarts=None, photos=None,
 
     return {
         'code': CODE_DOCUMENT,
+        'reference_pied': reference_du_dossier(
+            calepinage, produit_le=(identite or {}).get('produit_le')),
         'ecarts': ecarts,
         'photos': list(photos or ()),
         'svg_planche': svg_planche or '',
@@ -323,7 +326,7 @@ def _html_de_document(document):
     return document_html(
         ''.join(corps), titre='Document as-built', styles=document['styles'],
         provenance=document['provenance'], langue='fr', css=CSS_ASBUILT,
-        etat=document.get('etat'))
+        etat=document.get('etat'), reference=document.get('reference_pied'))
 
 
 def html_du_document_asbuilt(calepinage, *, langue=None, **options):

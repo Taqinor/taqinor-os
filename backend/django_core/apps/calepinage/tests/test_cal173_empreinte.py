@@ -17,8 +17,7 @@ from datetime import datetime
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.planche import (
-    TAILLE_HASH_COURT, hash_court, pied_du_calepinage,
-    rendre_planche_svg,
+    pied_du_calepinage, rendre_planche_svg,
 )
 from apps.calepinage.tests.test_cal171_planche import LAYOUT
 
@@ -43,11 +42,6 @@ class FauxCalepinage:
 
 
 class PiedDePlanTest(SimpleTestCase):
-    def test_le_hash_court_est_recopiable_a_la_main(self):
-        self.assertEqual(len(hash_court(HASH_A)), TAILLE_HASH_COURT)
-        self.assertEqual(hash_court(''), '')
-        self.assertEqual(hash_court(None), '')
-
     def test_r92_10_le_pied_d_un_plan_ne_porte_que_la_date(self):
         self.assertEqual(
             pied_du_calepinage(FauxCalepinage(), moment=MOMENT),

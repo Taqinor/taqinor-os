@@ -927,7 +927,7 @@ class FeuilleCoteeTest(SimpleTestCase):
             'vertices': [[-7.59995, 33.50005], [-7.59992, 33.50005],
                          [-7.59992, 33.50007], [-7.59995, 33.50007]]}]
         texte = texte_de_svg(_svgs_de_pans(layout, [])[0])
-        self.assertRegex(texte, r'Zone interdite Edicule : \d+,\d{2} m × '
+        self.assertRegex(texte, r'Zone laissée libre : \d+,\d{2} m × '
                                 r'\d+,\d{2} m — à \d+,\d{2} m du module')
 
     def test_acal591_la_feuille_dit_qu_une_zone_recouvre_un_module(self):
