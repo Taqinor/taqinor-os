@@ -115,6 +115,14 @@ function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimul
       {[batterieNonSimulee.phrase, batterieNonSimulee.geste].filter(Boolean).join(' ')}
     </span>
   ) : null
+  // R104-12 — la simulation et le devis n'ont pas lu la même consommation : la phrase SERVIE (les deux valeurs et leurs champs).
+  const autreConsommation = resultat?.consommation_autre_que_le_devis?.phrase
+  const notesDuDevis = (
+    <>
+      {batterieDuDevis}
+      {autreConsommation && <span className="cal-res-tuile-note" data-tuile="consommation-du-devis">{autreConsommation}</span>}
+    </>
+  )
   // ACAL1631 — la part n'est pas servie : la tuile reste, « — » et le MOTIF servi (la phrase de la tuile jumelle
   // `TuileCouverture` à défaut), jamais un 0 % ni une tuile qui disparaît en laissant un trou à droite.
   if (!nombre(taux)) {
@@ -133,7 +141,7 @@ function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimul
             {champ.lien && <>{' '}<Link to={champ.lien} className="cal-res-lien-devis">{champ.libelle}</Link></>}
           </span>
         )}
-        {batterieDuDevis}
+        {notesDuDevis}
       </div>
     )
   }
@@ -144,7 +152,7 @@ function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimul
       <div className="cal-res-tuile" data-tuile="couverture">
         <span className="cal-res-tuile-label">De la consommation</span>
         <p className="cal-res-tuile-note">{phraseTailles}</p>
-        {batterieDuDevis}
+        {notesDuDevis}
       </div>
     )
   }
@@ -162,7 +170,7 @@ function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimul
         </svg>
         <span className="cal-res-tuile-valeur"><GrosChiffre valeur={pct} decimals={0} unite="%" /></span>
       </span>
-      {batterieDuDevis}
+      {notesDuDevis}
       {definition && (
         <>
           <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start', minHeight: 0 }}

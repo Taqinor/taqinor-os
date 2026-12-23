@@ -334,6 +334,43 @@ def ecart_du_devis_lie(devis, calepinage, a_jour):
     return ecart_d_economie(devis, calepinage) if a_jour else None
 
 
+#: R104-12 — la source de consommation que l'étude RANGÉE du devis nomme (``horaire.conso.profil_depuis_factures``), en
+#: mots : la saisie du devis ou le champ de la fiche du lead. Une source inconnue garde ``CONSO_ETUDE_DU_DEVIS``.
+CHAMPS_CONSOMMATION_DU_DEVIS = {
+    'kwh_mensuels_saisis': 'douze mois de consommation saisis au devis',
+    'kwh_mensuel_saisi': 'fiche du lead : consommation mensuelle déclarée (kWh)',
+    'factures_mensuelles_reelles': 'douze factures saisies au devis',
+    'facture_hiver': "fiche du lead : facture d'hiver",
+    'facture_hiver_ete': "fiche du lead : facture d'hiver et facture d'été",
+}
+#: Les mêmes factures quand elles sont TAPÉES au devis (``factures_hiver_ete``, AGNR6) : elles priment sur la fiche.
+FACTURES_TAPEES_AU_DEVIS = {
+    'facture_hiver': "facture d'hiver saisie au devis",
+    'facture_hiver_ete': "facture d'hiver et facture d'été saisies au devis",
+}
+CONSO_ETUDE_DU_DEVIS = 'étude du devis'
+
+
+def consommation_du_devis(devis):
+    """R104-12 — ``(kWh par an, d'où ils viennent en mots)`` : la consommation que l'étude RANGÉE du devis a lue, ou
+    ``None`` sans étude rangée (devis agricole compris). Lecture pure : rien n'est recalculé ni relu sur le lead."""
+    from types import SimpleNamespace
+
+    from .conception.valeurs import _bilan
+    from .domain.etude_schema import factures_hiver_ete_saisies
+
+    params = getattr(devis, 'etude_params', None)
+    if not isinstance(params, dict):
+        return None
+    etude = params.get('etude_horaire')
+    kwh = _bilan(SimpleNamespace(marche='residentiel' if etude else 'industriel', etude_params=params), 'sans')[5]
+    if not isinstance(kwh, (int, float)) or isinstance(kwh, bool) or not kwh > 0:
+        return None
+    source = (etude or {}).get('source_consommation')
+    tapees = FACTURES_TAPEES_AU_DEVIS if factures_hiver_ete_saisies(params) else {}
+    return float(kwh), (tapees.get(source) or CHAMPS_CONSOMMATION_DU_DEVIS.get(source) or CONSO_ETUDE_DU_DEVIS)
+
+
 def _ecart_au_devis_range(devis, option, table, retour):
     """R27-6 (D-ACAL-228) — « d'après le devis X » seulement avec les chiffres RANGÉS de X : quand
     l'économie que X porte (ses études, celles de son PDF : ``valeurs._bilan``) n'est plus celle

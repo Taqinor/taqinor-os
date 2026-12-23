@@ -403,6 +403,30 @@ describe('R104-4 / R104-6 — une part absente dit pourquoi et quel champ la dé
   })
 })
 
+/* R104-12 — la simulation et le devis lié n'ont pas lu la même consommation : la phrase SERVIE (les deux valeurs et le
+   champ d'où chacune vient) se lit sur chaque état de la tuile ; rien quand la clé est absente. */
+describe('R104-12 — la consommation qui n’est pas celle du devis est dite', () => {
+  const servie = exempleContrat('calepinage', 'calepinage_resultat', 'consommation_autre_que_le_devis')
+  const base = (plus = { consommation_autre_que_le_devis: servie }) => ({
+    ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')), ...plus })
+  const note = (data, props = {}) => {
+    render(<MemoryRouter><TuilesResultat data={data} {...props} /></MemoryRouter>)
+    return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="consommation-du-devis"]')
+  }
+
+  it.each([
+    ['part servie', base(), {}],
+    ['part d’une autre taille', base(), { phraseCouverture: 'Part calculée pour une autre taille.' }],
+    ['part non servie', { ...base(), autoconsommation: { taux_couverture: null } }, {}],
+  ])('%s : la phrase servie est lisible, mot pour mot', (_etat, data, props) => {
+    expect(note(data, props).textContent).toBe(servie.phrase)
+  })
+
+  it('même consommation (clé absente) : aucune phrase', () => {
+    expect(note(base({}))).toBeNull()
+  })
+})
+
 /* R104-11 — le devis lié vend une batterie que la simulation ne compte pas : la phrase et le geste SERVIS
    (`batterie_du_devis_non_simulee`) se lisent sur CHAQUE état de la tuile, pas seulement à côté de l'anneau (à une autre
    taille que la conception, ou sans part servie, ils étaient perdus en silence). */
