@@ -27,6 +27,14 @@
 .chantiers-v2 .ch-auj__rangee { display: flex; gap: 16px; min-width: 0; }
 .chantiers-v2 .ch-auj__rangee--haut { min-height: 176px; }
 .chantiers-v2 .ch-auj__rangee--bas { flex: 1 1 auto; min-height: 520px; }
+/* ACHT1402 (lot 3, écart 1) — maquette : la rangée basse descend jusqu'à 16 px du bas de la
+   fenêtre (y = 884 à 1440 × 900). En plein cadre, l'écran prend la hauteur de la fenêtre moins
+   l'en-tête du module (56 + écart 16 + marges 32 = 104 px, le même calcul que « Tous les
+   chantiers ») ; la rangée basse (flex 1) prend le reste. `min-height` : un contenu plus long
+   pousse toujours la page, rien n'est rogné. Sous 1100 px les panneaux s'empilent : sans objet. */
+@media (min-width: 1100px) {
+  .ch-coque[data-cadre='plein'] .ch-auj { min-height: calc(100vh - 104px); }
+}
 .chantiers-v2 .ch-auj__surtitre { display: block; font-size: 13px; font-weight: 500; color: var(--ch-texte-2); }
 
 /* Bloc navy : chantiers en cours et répartition par étape. */

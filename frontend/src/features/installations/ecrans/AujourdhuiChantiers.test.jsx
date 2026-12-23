@@ -1,5 +1,6 @@
 // Nouveau fichier car : vue neuve
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
@@ -210,5 +211,26 @@ describe('fin-ecrans — bandeau d\'Aujourd\'hui', () => {
   it('heure inconnue : aucun « à jour » affiché', () => {
     rendre(exemple())
     expect(screen.queryByText(/Tout est à jour/)).toBeNull()
+  })
+})
+
+/* ACHT1402 (lot 3) — écarts de forme mesurés sur la pile réelle (lot2/verdicts-2/Main.md).
+   jsdom ne calcule aucune géométrie : ces tests lisent la RÈGLE de la feuille ; le rendu
+   en pixels reste « à juger à l'écran ». */
+const FEUILLE = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/64-aujourdhui.css`, 'utf8')
+const sansCommentaires = FEUILLE.replace(/\/\*[\s\S]*?\*\//g, '')
+const regle = (selecteur) => {
+  const i = sansCommentaires.indexOf(`${selecteur} {`)
+  return i < 0 ? null : sansCommentaires.slice(i, sansCommentaires.indexOf('}', i))
+}
+
+describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
+  it('écart 1 — en plein cadre l\'écran prend la hauteur de la fenêtre : la rangée basse (flex 1) descend jusqu\'en bas', () => {
+    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj")).toMatch(/min-height:\s*calc\(100vh - 104px\)/)
+    expect(regle('.chantiers-v2 .ch-auj__rangee--bas')).toMatch(/flex:\s*1 1 auto/)
+    expect(regle('.chantiers-v2 .ch-auj')).toMatch(/flex-direction:\s*column/)
+    const { container } = rendre(exemple())
+    const bas = container.querySelector('.ch-auj > .ch-auj__rangee--bas')
+    expect(bas.querySelectorAll(':scope > .ch-auj__panneau')).toHaveLength(3)
   })
 })
