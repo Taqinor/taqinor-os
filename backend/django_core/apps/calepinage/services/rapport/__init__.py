@@ -562,9 +562,6 @@ def _section_generique(contexte):
 
 # ── L'assemblage ────────────────────────────────────────────────────────────
 
-#: R92-08 — la garde du rapport client ne porte aucun numéro interne.
-MASQUES_DE_GARDE = ('empreinte', 'version_moteur')
-
 
 def _codes_retenus(sections, declarees):
     if sections is None:
@@ -824,8 +821,7 @@ def html_de_rapport(rapport):
         if section['code'] == 'garde':
             corps.append(page_de_garde_html(
                 rapport['identite'], rapport['site'], rapport['provenance'],
-                rapport['styles'], libelles=libelles_de_garde(langue),
-                masques=MASQUES_DE_GARDE))
+                rapport['styles'], libelles=libelles_de_garde(langue)))
         else:
             corps.append(_html_section(rapport, section))
             feuilles.append(feuille_de_section(section['code']))

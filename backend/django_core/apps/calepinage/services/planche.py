@@ -62,7 +62,6 @@ __all__ = [
     'PlancheRefusee', 'geometrie_de_planche',
     'svg_de_planche', 'html_de_planche', 'rendre_planche_svg',
     'rendre_planche_pdf', 'nom_de_fichier',
-    'hash_court',
     'CONTENU_IMPLANTATION', 'CONTENU_TOITURE', 'CONTENU_MASSE',
     'CONTENU_POSE', 'CONTENUS',
     'rendre_plan_pdf', 'PlanDePoseRefuse',
@@ -1166,21 +1165,10 @@ def _legende_svg(x, y, entrees):
     return morceaux, courant
 
 
-# ── CAL173 — le hash court d'une conception ────────────────────────────────
+# ── CAL173 — le pied d'une planche ─────────────────────────────────────────
 #
 # R92-10 : aucun plan n'imprime l'empreinte ni la version du moteur (pied =
-# date et mentions d'état, ``pied_du_calepinage``). Le hash court reste lu par
-# ``documents.gabarit_document`` (page de garde).
-
-#: Longueur du hash COURT. 12 caractères hexadécimaux : assez pour distinguer
-#: deux conceptions d'un même dossier, assez court pour être recopié à la main.
-TAILLE_HASH_COURT = 12
-
-
-def hash_court(empreinte):
-    """Les ``TAILLE_HASH_COURT`` premiers caractères d'une empreinte, ou ``''``."""
-    texte = (empreinte or '').strip()
-    return texte[:TAILLE_HASH_COURT] if texte else ''
+# date et mentions d'état, ``pied_du_calepinage``).
 
 
 def pied_du_calepinage(calepinage, *, moment=None):
@@ -1717,7 +1705,7 @@ def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
             for zone in geometrie.get('zones_interdites') or ()]}
     return svg_de_planche(
         geometrie,
-        titre=options.pop('titre', None) or str(calepinage),
+        titre=options.pop('titre', None) or getattr(calepinage, 'titre', ''),
         sous_titre=options.pop('sous_titre', ''),
         bandeau=options.pop('bandeau', ()),
         pied='' if piece_client else (

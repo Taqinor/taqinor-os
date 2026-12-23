@@ -91,10 +91,6 @@ LIBELLES = {
     'garde_ville': {'fr': 'Ville', 'en': 'City'},
     'garde_produit_le': {'fr': 'Date de production',
                          'en': 'Date of issue'},
-    'garde_empreinte': {'fr': "Empreinte d'entrée",
-                        'en': 'Input fingerprint'},
-    'garde_version_moteur': {'fr': 'Version du moteur',
-                             'en': 'Engine version'},
     'non_renseigne': {'fr': 'non renseigné', 'en': 'not provided'},
 
     # ── Phrases fixes du rapport ──────────────────────────────────────────
@@ -754,7 +750,5 @@ def libelles_de_garde(langue):
         'adresse': libelle('garde_adresse', langue),
         'ville': libelle('garde_ville', langue),
         'produit_le': libelle('garde_produit_le', langue),
-        'empreinte': libelle('garde_empreinte', langue),
-        'version_moteur': libelle('garde_version_moteur', langue),
         'non_renseigne': libelle('non_renseigne', langue),
     }
