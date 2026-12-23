@@ -448,7 +448,7 @@ export default function ReleveVisite() {
     } catch (err) {
       const refus = (texte, champ = null) => setMessage({ texte, ton: 'refus', champ })
       if (!err?.response) {
-        try { await garderSurLeTelephone() } catch (e) { refus(e?.message || 'Le relevé n’a pas pu être gardé sur ce téléphone.') }
+        try { await garderSurLeTelephone() } catch (e) { refus(e?.message || 'Le relevé n’a pas pu être gardé sur cet appareil.') }
       } else if (lireConflit(err)?.documentModifie) { refus('Le calepinage a changé ailleurs : il est relu, recommencez.'); doc.recharger() } else {
         const { champs } = refusServeur(err)
         setErreurs(champs)
@@ -628,7 +628,7 @@ export default function ReleveVisite() {
           <AnciennesEnFile calepinageId={id} onApres={() => { Promise.resolve(fileReleve.renvoyer()).catch(() => {}); photos.envoyer() }} />
           {brouillons.stockageIndisponible && (
             <section className="cal-tel-note" data-testid="releve-stockage-indisponible" role="status">
-              <span>Ce téléphone ne peut pas garder vos mesures : terminez le relevé tant que vous avez du réseau.</span>
+              <span>Cet appareil ne peut pas garder vos mesures : terminez le relevé tant que vous avez du réseau.</span>
             </section>
           )}
           {lignesEnvois.length > 0 && (
@@ -638,7 +638,7 @@ export default function ReleveVisite() {
           )}
         </div>
 
-        {/* Lot 64 (B62-G4-F2, ACAL1313 c7) — la note « … gardées sur ce téléphone » vit hors du corps défilant, juste
+        {/* Lot 64 (B62-G4-F2, ACAL1313 c7) — la note « … gardées sur cet appareil » vit hors du corps défilant, juste
             au-dessus du pied : au téléphone, elle se lit sans défiler (dans le corps, elle tombait sous le pied). */}
         {(photos.enAttente > 0 || fileReleve.enAttente || !enLigne || mesuresGardees > 0) && (
           <section className="cal-tel-note" data-testid="releve-note-hors-ligne">

@@ -87,7 +87,7 @@ export default function usePhotosReleve(calepinageId) {
       const enFile = [...new Set([...(genres ?? []), ...enFileRef.current])]
       enFileRef.current = enFile
       setGenresEnFile(enFile)
-    }).catch(() => setMessage('Les photos gardées sur ce téléphone n’ont pas pu être relues.'))
+    }).catch(() => setMessage('Les photos gardées sur cet appareil n’ont pas pu être relues.'))
     Promise.resolve(apercusEnAttente(calepinageId)).then((m) => Object.entries(m ?? {}).forEach(([g, b]) => poserApercu(g, b))).catch(() => {})
     envoyerLaFile()
     window.addEventListener('online', envoyerLaFile)

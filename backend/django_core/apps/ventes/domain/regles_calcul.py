@@ -636,6 +636,25 @@ def garde_sans_prix_de_l_etude(devis) -> bool:
     return _sorti_du_brouillon_avant(devis, instant_sans_prix_du_devis)
 
 
+def instant_mise_en_avant_meme_base():
+    """R92-16 — l'instant RÉEL de la mise en avant en une seule base ;
+    ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_mise_en_avant_meme_base as lire
+    return lire()
+
+
+def drapeaux_mise_en_avant(devis) -> dict:
+    """R92-16 — ``{'mise_en_avant_meme_base': True}`` pour un devis commerce ou
+    industrie (avec son étude) pas encore sorti du brouillon avant
+    :func:`instant_mise_en_avant_meme_base`, ``{}`` sinon."""
+    params = getattr(devis, 'etude_params', None)
+    if not (isinstance(params, dict) and isinstance(params.get('etude_ci'), dict)):
+        return {}
+    if _sorti_du_brouillon_avant(devis, instant_mise_en_avant_meme_base):
+        return {}
+    return {'mise_en_avant_meme_base': True}
+
+
 def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
     """Les drapeaux de rendu « nouveaux rendus seulement » posés par le builder
     (D-ACAL-102, D-ACAL-111 à 114, lot 8 : :func:`drapeaux_pdf_2611`,
@@ -644,7 +663,7 @@ def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
     technique ; le builder ne le passe pas (l'annexe pose le sien elle-même),
     sa charge reste donc identique."""
     return {**drapeaux_phrases_profil(devis), **drapeaux_pdf_2511(devis), **drapeaux_pdf_2611(devis),
-            **drapeaux_visite_avant_signature(devis),
+            **drapeaux_visite_avant_signature(devis), **drapeaux_mise_en_avant(devis),
             **(drapeaux_schema_electrique(devis) if annexe else {})}
 
 

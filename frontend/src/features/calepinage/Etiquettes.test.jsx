@@ -161,7 +161,7 @@ describe('CalepinageList — filtre par étiquette (CALX344)', () => {
   it('filtre vide ⇒ liste inchangée : aucun paramètre `etiquette`, aucun vocabulaire lu', async () => {
     rendreListe()
     await waitFor(() => expect(mocks.list).toHaveBeenCalled())
-    expect(derniersParams()).toEqual({})
+    expect(derniersParams()).toEqual({ page_size: 24 })
     expect(mocks.getTags).not.toHaveBeenCalled()
   })
 
@@ -170,14 +170,14 @@ describe('CalepinageList — filtre par étiquette (CALX344)', () => {
     await waitFor(() => expect(mocks.list).toHaveBeenCalled())
     fireEvent.click(screen.getByTestId('cal-filtre-etiquettes-ouvrir'))
     fireEvent.click(await screen.findByTestId(`cal-filtre-etiquettes-option-${PREMIERE.id}`))
-    await waitFor(() => expect(derniersParams()).toEqual({ etiquette: String(PREMIERE.id) }))
+    await waitFor(() => expect(derniersParams()).toEqual({ etiquette: String(PREMIERE.id), page_size: 24 }))
     fireEvent.click(await screen.findByTestId(`cal-filtre-etiquettes-option-${SECONDE.id}`))
     await waitFor(() => expect(derniersParams())
-      .toEqual({ etiquette: `${PREMIERE.id},${SECONDE.id}` }))
+      .toEqual({ etiquette: `${PREMIERE.id},${SECONDE.id}`, page_size: 24 }))
 
     const jeton = screen.getByTestId(`cal-filtre-etiquette-${PREMIERE.id}`)
     fireEvent.click(within(jeton).getByRole('button', { name: `Retirer l’étiquette ${PREMIERE.nom}` }))
-    await waitFor(() => expect(derniersParams()).toEqual({ etiquette: String(SECONDE.id) }))
+    await waitFor(() => expect(derniersParams()).toEqual({ etiquette: String(SECONDE.id), page_size: 24 }))
     expect(screen.queryByTestId(`cal-filtre-etiquette-${PREMIERE.id}`)).toBeNull()
     // La liste est RELUE par la ressource, l'écran n'est jamais démonté.
     expect(screen.getByTestId('cal-filtre-etiquettes')).toBeInTheDocument()

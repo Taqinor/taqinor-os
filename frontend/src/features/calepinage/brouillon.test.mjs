@@ -1049,3 +1049,24 @@ test('ACAL400 — deux miroirs successifs partageant le même `signaler` : le pr
   await new Promise((r) => setTimeout(r, 0))
   assert.deepEqual(dits, [phrase, null])
 })
+
+test('P88-Y2 — page fermée avant le sondage : le brouillon est écrit tout de suite, plus rien après arreter()', () => {
+  const storage = stockageFactice()
+  const { minuteur } = minuteurFactice()
+  const fenetre = Object.assign(new EventTarget(), { document: { visibilityState: 'visible' } })
+  let layout = { zones: [] }
+  const gestionnaire = creerGestionnaireBrouillon({
+    storage, calepinageId: 1, utilisateurId: 2, hashBase: 'h', obtenirLayout: () => layout, minuteur, fenetre,
+  })
+  gestionnaire.demarrer()
+  layout = { zones: [{ id: 'z1' }] } // le tracé vient d'être fermé : aucun tic n'a encore passé
+  fenetre.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(storage._donnees.size, 0, 'page toujours visible : rien')
+  fenetre.dispatchEvent(new Event('pagehide'))
+  assert.equal(storage._donnees.size, 1)
+  gestionnaire.arreter()
+  gestionnaire.effacer()
+  layout = { zones: [{ id: 'z2' }] }
+  fenetre.dispatchEvent(new Event('pagehide'))
+  assert.equal(storage._donnees.size, 0)
+})
