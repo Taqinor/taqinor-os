@@ -601,16 +601,8 @@ def _instant_du_maroc(texte):
 
 
 def _pied_de_page(provenance):
-    """La mention de provenance, posée dans la marge de CHAQUE page."""
+    """La date du calcul, seule mention de provenance imprimée (R92-10)."""
     termes = []
-    if provenance.get('hash_entree'):
-        termes.append('entrée %s' % provenance['hash_entree'][:12])
-    if provenance.get('version_moteur'):
-        termes.append('moteur %s' % provenance['version_moteur'])
-    if provenance.get('version_simulation'):
-        # ACAL145 — la version du modèle de simulation (en-tête
-        # ``resultat.simulation``), quand le livrable la porte.
-        termes.append('simulation %s' % provenance['version_simulation'])
     if provenance.get('calcule_le'):
         termes.append('calculé le %s' % _instant_du_maroc(provenance['calcule_le']))
     return ' · '.join(termes)
@@ -663,9 +655,7 @@ def _section_verdict(verdict):
     if not lignes:
         return ''
     blocs = ['<h2>Verdict de preuve</h2>',
-             '<p class="note">Régime reporté du résultat du moteur, clé par '
-             'clé : il est identique à celui qu\'affiche la comparaison des '
-             'variantes pour ce même résultat.</p>',
+             '<p class="note">Régime établi par le calcul de pose.</p>',
              '<table>%s</table>' % ''.join(lignes)]
     controles = verdict.get('controles') or []
     if controles:
@@ -691,22 +681,19 @@ TITRE_NOTE = 'Note de calcul'
 def _garde_de_note(note):
     """CALX295 — la page de garde de la note (identité société et projet)."""
     from .documents.gabarit_document import page_de_garde_html
-    from .rapport import MASQUES_DE_GARDE
 
     identite = dict(note.get('identite') or {})
     identite.setdefault('titre_document', TITRE_NOTE)
-    # P96-08 — remise au client : ni empreinte ni version de moteur.
     return page_de_garde_html(identite, note.get('site') or {},
                               note.get('provenance') or {},
-                              note.get('styles') or {},
-                              masques=MASQUES_DE_GARDE)
+                              note.get('styles') or {})
 
 
 def _html_de_note_calcul(note, *, garde=True):
     """La note en HTML autonome (aucune police distante).
 
     CALX295 — la note s'ouvre sur une page de GARDE (société, projet, client,
-    date, empreinte) ; ``garde=False`` rend la note d'avant, et sert au
+    date) ; ``garde=False`` rend la note d'avant, et sert au
     contrôle « la note gagne exactement une page ». Aucune image n'est posée
     sans logo SAISI par la société (``TenantTheme``).
     """
@@ -794,11 +781,10 @@ def _html_de_note_calcul(note, *, garde=True):
         'mentions_etat': ''.join(
             '<p class="note">%s</p>' % escape(mention)
             for mention in note.get('mentions_etat') or ()),
-        # P96-08 — la seule date du calcul, aucune mention interne.
-        'pied': escape(_pied_de_page({'calcule_le': provenance.get('calcule_le')}),
+        'pied': escape(_pied_de_page(provenance),
                        quote=True).replace('"', ''),
         'mention_simulee': escape(
-            'Grandeurs lues du résultat du moteur — aucune n\'est saisie dans '
+            'Grandeurs issues du calcul — aucune n\'est saisie à la main dans '
             'cette pièce. Chaque hypothèse paraît avec sa source.'),
         'site': ''.join(lignes_site),
         'totaux': ''.join([
@@ -834,7 +820,7 @@ def _html_de_note_calcul(note, *, garde=True):
                               'kWh/kWc')),
         ]),
         'verdict': verdict,
-        'avertissements': ('<h2>Avertissements du moteur</h2><ul>%s</ul>'
+        'avertissements': ('<h2>Avertissements du calcul</h2><ul>%s</ul>'
                            % avertissements) if avertissements else '',
     }
     return sans_jargon_interne(html)

@@ -129,7 +129,8 @@ def html_de_pertes_en_postes(calepinage, *, langue=None, resultat=_LIRE,
     accepté pour la forme commune : cette pièce n'est servie qu'en français.
     ``resultat`` : ``_LIRE`` lit le résultat SERVI ; un ``dict`` (essai pur)."""
     from .gabarit_document import (
-        document_html, etat_de_conception, styles_de_societe,
+        document_html, etat_de_conception, reference_du_dossier,
+        styles_de_societe,
     )
 
     empreinte = ''
@@ -158,7 +159,7 @@ def html_de_pertes_en_postes(calepinage, *, langue=None, resultat=_LIRE,
     return document_html(
         corps, titre=TITRE, styles=styles, provenance=provenance,
         mentions=[MENTION_ETUDE], langue='fr', css=CSS_FICHE,
-        etat=dict(etat or {}))
+        etat=dict(etat or {}), reference=reference_du_dossier(calepinage))
 
 
 def rendre_pertes_en_postes(calepinage, *, company=None, **options):

@@ -133,12 +133,10 @@ def _pages_du_bloc(rapport, corps, *, css_extra='', cache=None):
 def _corps_garde(rapport):
     from ..documents.gabarit_document import page_de_garde_html
     from ..documents.libelles_document import libelles_de_garde
-    from . import MASQUES_DE_GARDE
 
     return page_de_garde_html(
         rapport['identite'], rapport['site'], rapport['provenance'],
-        rapport['styles'], libelles=libelles_de_garde(rapport['langue']),
-        masques=MASQUES_DE_GARDE)
+        rapport['styles'], libelles=libelles_de_garde(rapport['langue']))
 
 
 def _pages_attendues(rapport):

@@ -56,7 +56,6 @@ from collections.abc import Mapping
 from html import escape
 
 from ..note_calcul import _pied_de_page
-from ..planche import hash_court
 
 import logging
 
@@ -309,16 +308,15 @@ def _entete_html(styles, *, titre=''):
 
 
 def pied_html(provenance, *, mentions=(), etat=None, reference=None):
-    """Le pied courant : l'empreinte (entrée · moteur · date), puis les mentions.
+    """Le pied courant : la référence et la date, puis les mentions.
 
-    L'empreinte reprend la graphie de la note de calcul (``_pied_de_page``) :
-    une troisième façon d'écrire la même empreinte serait une troisième vérité.
-    Les ``mentions`` (repli de langue…) puis celles de l'``etat`` de la
+    Aucune mention interne (ni empreinte, ni moteur, R92-10). Les
+    ``mentions`` (repli de langue…) puis celles de l'``etat`` de la
     conception (CALX325 : verrouillée, archivée) s'impriment une fois
     chacune, dans l'ordre reçu, sans doublon.
 
-    ``reference`` (rapport d'étude remis au client) REMPLACE la ligne
-    technique, même vide : ce pied-là ne porte aucun numéro interne.
+    ``reference`` (``reference_du_dossier``) REMPLACE la seule date du calcul,
+    même vide.
     """
     lignes = []
     premiere = (_pied_de_page(provenance or {}) if reference is None
@@ -333,6 +331,17 @@ def pied_html(provenance, *, mentions=(), etat=None, reference=None):
         return ''
     return '<div class="gabarit-pied">%s</div>' % ''.join(
         '<div>%s</div>' % escape(ligne) for ligne in lignes)
+
+
+def reference_du_dossier(calepinage, *, produit_le=None):
+    """La première ligne du pied : devis lié (sinon titre saisi) et date."""
+    from django.utils import timezone
+
+    from ..rapport import _reference_du_pied
+
+    produit_le = produit_le or timezone.localtime(
+        timezone.now()).strftime('%d/%m/%Y')
+    return _reference_du_pied(calepinage, {'produit_le': produit_le})
 
 
 def _css_du_gabarit(styles, *, format_page='A4'):
@@ -423,14 +432,12 @@ LIBELLES_GARDE_FR = {
     'adresse': 'Adresse du site',
     'ville': 'Ville',
     'produit_le': 'Date de production',
-    'empreinte': "Empreinte d'entrée",
-    'version_moteur': 'Version du moteur',
     'non_renseigne': 'non renseigné',
 }
 
 #: Les lignes de la garde, dans l'ordre d'impression.
 CHAMPS_GARDE = ('societe', 'projet', 'client', 'adresse', 'ville',
-                'produit_le', 'empreinte', 'version_moteur')
+                'produit_le')
 
 
 def _texte(valeur):
@@ -440,27 +447,28 @@ def _texte(valeur):
     return str(valeur).strip()
 
 
-def page_de_garde_html(identite, site, provenance, styles, *, libelles=None,
-                       masques=()):
-    """La page de garde : UN ``<h1>``, puis une table identité / empreinte.
+#: Le nom de repli d'un calepinage sans titre : un numéro interne.
+_NUMERO_INTERNE = re.compile(r'^Calepinage #\d+$')
+
+
+def page_de_garde_html(identite, site, provenance, styles, *, libelles=None):
+    """La page de garde : UN ``<h1>``, puis une table identité / site.
 
     Args:
         identite: ``{titre_document, projet, client, produit_le}`` — composée
             par ``identite_du_calepinage`` ; aucune clé n'est obligatoire.
         site: le contexte géographique (``selectors.contexte_geographique`` :
             ``adresse``, ``ville``) — des données de SITE, jamais recalculées.
-        provenance: ``{hash_entree, version_moteur}`` — l'empreinte est
-            imprimée COURTE (``planche.hash_court``, la graphie des planches).
+        provenance: gardée pour la signature ; RIEN n'en est imprimé (ni
+            empreinte ni version de moteur sur un document remis).
         styles: la marque (``styles_de_societe``) — nom affiché et logo.
         libelles: la table de libellés d'une autre langue (CALX296).
-        masques: les champs de ``CHAMPS_GARDE`` que la pièce n'imprime pas.
 
     La garde se termine par un saut de page : le corps de la pièce commence
     toujours sur la page suivante.
     """
     identite = identite if isinstance(identite, Mapping) else {}
     site = site if isinstance(site, Mapping) else {}
-    provenance = provenance if isinstance(provenance, Mapping) else {}
     styles = styles if isinstance(styles, Mapping) else {}
     textes = dict(LIBELLES_GARDE_FR)
     textes.update({cle: valeur for cle, valeur in (libelles or {}).items()
@@ -468,19 +476,14 @@ def page_de_garde_html(identite, site, provenance, styles, *, libelles=None,
 
     valeurs = {
         'societe': _texte(styles.get('nom_affiche')),
-        'projet': _texte(identite.get('projet')),
+        'projet': _NUMERO_INTERNE.sub('', _texte(identite.get('projet'))),
         'client': _texte(identite.get('client')),
         'adresse': _texte(site.get('adresse')),
         'ville': _texte(site.get('ville')),
         'produit_le': _texte(identite.get('produit_le')),
-        'empreinte': hash_court(_texte(provenance.get('hash_entree')
-                                       or provenance.get('entree_hash'))),
-        'version_moteur': _texte(provenance.get('version_moteur')),
     }
     lignes = []
     for champ in CHAMPS_GARDE:
-        if champ in masques:
-            continue
         libelle = escape(textes[champ])
         valeur = valeurs[champ]
         if valeur:

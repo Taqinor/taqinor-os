@@ -782,9 +782,9 @@ def _lignes_de_mesures(distances, motif, zones):
     lignes += [(None, '%s : %s' % (SENS_EN_TOUTES_LETTRES.get(cote, cote), texte_de_longueur(m['distance'])))
                for cote, m in distances.items()]
     for zone in zones:
-        nom = zone['libelle'] or zone['repere']
-        texte = 'Zone interdite %s : %s × %s' % (
-            nom, texte_de_longueur(zone['largeur_m']),
+        # P97-03 — ni le nom d'atelier ni « interdite » sur la feuille remise.
+        texte = 'Zone laissée libre : %s × %s' % (
+            texte_de_longueur(zone['largeur_m']),
             texte_de_longueur(zone['hauteur_m']))
         if zone['recouvre']:
             texte += ' — recouvre un module'

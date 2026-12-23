@@ -168,7 +168,7 @@ class EchelleNommeeTest(SimpleTestCase):
         # La source est coupée en lignes dans la légende : on cherche un mot.
         self.assertIn('société', interne)
         self.assertNotIn('société', client)
-        self.assertIn('Zone interdite ou réservée', client)
+        self.assertIn('Zone laissée libre (sans panneau)', client)
         self.assertIn('barre d&#x27;échelle', client)
 
     def test_une_echelle_absente_ne_produit_aucune_mention(self):
