@@ -1164,6 +1164,14 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
 
+    def test_p96_16_un_blocage_de_l_ecran_n_est_pas_tu(self):
+        from apps.calepinage.services.rapport import synthese
+        page = synthese.html_de_section({
+            'resultat': resultat(), 'controles_bloquants': [
+                {'code': 'terre_protections', 'libelle': 'Terre et protections'}]})
+        self.assertIn('<td>Terre et protections</td>', page)
+        self.assertNotIn('aucun contrôle non conforme', page)
+
     def test_acal756_chaque_ligne_lit_sa_grandeur_servie(self):
         """ACAL756 — chaque ligne de la synthèse lit SA grandeur (valeurs de
         l'exemple du contrat) : une ligne qui lirait la grandeur voisine

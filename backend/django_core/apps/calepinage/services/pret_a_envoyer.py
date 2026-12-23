@@ -236,6 +236,26 @@ def _simulation(calepinage):
                      cible=CIBLE_PRODUCTION)
 
 
+#: P95-09 — le seul geste offert sur un devis accepté, refusé ou expiré : le
+#: resynchroniser serait refusé, la ligne informe donc sans bouton.
+GESTE_REVISER = 'Réviser le devis (nouvelle version)'
+
+
+def _controle_devis_fige(code, libelle, devis, constat, cible=CIBLE_DOCUMENTS):
+    """La ligne « info » d'un devis gelé par son statut, ou ``None`` : elle dit
+    ce que le devis garde et renvoie à « Réviser », jamais à « Resynchroniser »
+    (le serveur le refuserait)."""
+    from apps.ventes.selectors_libelles import devis_fige_par_statut
+
+    statut = devis_fige_par_statut(devis)
+    if not statut:
+        return None
+    return _controle(
+        code, libelle, 'info',
+        'Devis %s : %s. Pour le changer, révisez-le (nouvelle version)'
+        % (statut, constat), geste=GESTE_REVISER, cible=cible)
+
+
 def _devis_lie(calepinage):
     libelle_conception = 'Devis à jour de la conception'
     libelle_kwh = 'Consommation déclarée cohérente avec les factures'
@@ -253,7 +273,9 @@ def _devis_lie(calepinage):
         # T4-X7-006 : « cette version reprend les lignes de la V(n-1) » n'est PAS dite ici : aucun fait servi
         # par apps/ventes ne prouve que les lignes sont encore la copie (resynchronisée puis périmée de
         # nouveau, ou recomposée par reviser_sur_la_conception). Il faudra un marqueur servi par ventes.
-        conception = _controle(
+        conception = _controle_devis_fige(
+            'conception_perimee', libelle_conception, devis,
+            'il ne suit plus la conception et reste tel quel') or _controle(
             'conception_perimee', libelle_conception, 'a_regler',
             'Le devis ne suit plus la conception',
             cause='La conception a changé depuis la dernière mise à jour '
@@ -1405,12 +1427,15 @@ def _un_seul_chiffre_production(calepinage):
     # le client a signé ne change pas, la ligne informe sans geste.
     signe = _controle('un_seul_chiffre', libelle, 'info', SIGNE_GARDE_LA_VILLE,
                       cible=CIBLE_PRODUCTION)
+    fige = _controle_devis_fige(
+        'un_seul_chiffre', libelle, devis,
+        'il garde la production standard de la ville', cible=CIBLE_PRODUCTION)
     if not lu['regles_a_jour'] and lu.get('signe'):
         return signe
     if not lu['regles_a_jour'] and lu['cree_apres_le_niveau']:
         # ACAL1709 — créé après la déclaration du niveau (D-ACAL-36), il devrait
         # imprimer la pose : jamais « info » sans geste.
-        return _controle(
+        return fige or _controle(
             'un_seul_chiffre', libelle, 'a_regler',
             'Le devis retombera sur le standard de la ville',
             cause='devis créé après le 21/11 mais resté aux règles d’avant',
@@ -1440,8 +1465,8 @@ def _un_seul_chiffre_production(calepinage):
     etat, geste, cible = next(
         ((e, g, c) for mot, e, g, c in _MOTIFS_UN_SEUL_CHIFFRE if mot in motif),
         ('a_regler', 'Relancer la simulation', CIBLE_PRODUCTION))
-    if geste == 'Resynchroniser le devis' and lu.get('signe'):
-        return signe
+    if geste == 'Resynchroniser le devis' and (lu.get('signe') or fige):
+        return signe if lu.get('signe') else fige
     pertes = re.search(r'(\d+) pertes?', motif)
     if pertes and geste.startswith('Renseigner'):
         geste = 'Renseigner les %s pertes manquantes' % pertes.group(1)

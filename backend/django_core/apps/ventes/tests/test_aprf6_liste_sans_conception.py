@@ -240,6 +240,23 @@ class ListeLegereT4X4005Tests(TestCase):
         self.assertEqual(
             self.api.get(URL, {'statut_effectif': 'zz'}).status_code, 400)
 
+    def test_p95_04_la_recherche_montre_l_accepte_en_cours_de_revision(self):
+        """P95-04 — un devis accepté révisé reste trouvable tant que sa version 2
+        n'est pas acceptée ; hors recherche, la liste ne change pas."""
+        (v2,) = self._creer(1)
+        (v1,) = self._creer(1, statut=Devis.Statut.ACCEPTE, is_active=False, superseded_by=v2)
+        (brouillon_remplace,) = self._creer(1, is_active=False, superseded_by=v2)
+
+        def ids(**p):
+            return {r['id'] for r in self._page(actifs='1', **p).json()['results']}
+
+        self.assertEqual(ids(q=v1.reference), {v1.pk})
+        self.assertEqual(ids(q=brouillon_remplace.reference), set())
+        self.assertNotIn(v1.pk, ids())
+        v2.statut = Devis.Statut.ACCEPTE
+        v2.save(update_fields=['statut'])
+        self.assertEqual(ids(q=v1.reference), set())
+
     # ADEV162 — le total affiché RANGÉ sur le devis (cache de ``display_totals``
     # + empreinte de ce dont il a été calculé) remplace le cache de 6 h.
     def _synthese_espionnee(self):

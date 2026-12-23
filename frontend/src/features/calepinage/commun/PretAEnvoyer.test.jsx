@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -1181,6 +1181,17 @@ describe('PretAEnvoyer — pastille de « Un seul chiffre de production » (ACAL
     expect(pastille.querySelector('path').getAttribute('fill')).toContain('--cal-production')
     // le bouton dit le geste servi (la tâche : « Resynchroniser le devis »), pas « Régler dans … »
     expect(within(li).getByTestId('cal-pret-regler-un_seul_chiffre')).toHaveTextContent('Resynchroniser le devis')
+  })
+
+  it('P95-09 — devis accepté : la ligne dit pourquoi et renvoie à « Réviser », sans bouton « Resynchroniser »', async () => {
+    const fige = { ...unSeul('info'), geste: 'Réviser le devis (nouvelle version)',
+      valeur_texte: 'Devis accepté : il garde la production standard de la ville. Pour le changer, révisez-le (nouvelle version)' }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([fige]))
+    render(<MemoryRouter><PretAEnvoyer calepinageId={203} groupes /></MemoryRouter>)
+    await screen.findByTestId('cal-pret-groupes')
+    document.querySelectorAll('details:not([open])').forEach((pli) => fireEvent.click(pli.querySelector('summary')))
+    expect(await screen.findByText(/révisez-le \(nouvelle version\)/)).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-pret-regler-un_seul_chiffre')).toBeNull()
   })
 
   it('état ok : la pastille verte (coche)', async () => {

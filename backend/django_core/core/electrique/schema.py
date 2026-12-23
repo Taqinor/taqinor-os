@@ -594,6 +594,12 @@ def _lignes_sans_norme(entree, blocs, protections):
     return lignes
 
 
+def _textes_a_confirmer(resultat):
+    """P96-23 — les organes que la règle n'a pas pu trancher, en une phrase."""
+    return tuple(organe.texte
+                 for organe in getattr(resultat, "a_confirmer", ()) or ())
+
+
 def lignes_tableau(resultat, standard=False, entree=None, blocs=None,
                    protections_sans_norme=()):
     """Le tableau d'équipements — MÊME source que le bordereau.
@@ -609,7 +615,8 @@ def lignes_tableau(resultat, standard=False, entree=None, blocs=None,
     (:func:`_lignes_sans_norme`) ; absentes, le tableau d'avant.
 
     Une ligne par protection retenue, puis une par câble dimensionné :
-    ``(repère, désignation, calibre ou section, quantité)``.
+    ``(repère, désignation, calibre ou section, quantité)``. Entre les deux,
+    un organe « à confirmer » (longueur non relevée) a sa ligne de note.
 
     ``standard`` (L-NIV) — le niveau « standard » garde le tableau (repères,
     désignations, quantités : le client doit pouvoir NOMMER ce qu'il a) et lui
@@ -634,6 +641,8 @@ def lignes_tableau(resultat, standard=False, entree=None, blocs=None,
         lignes.append((protection.repere, protection.designation,
                        "" if standard else protection.calibre,
                        "%d u" % protection.quantite))
+    lignes.extend(("", texte, "", "")
+                  for texte in _textes_a_confirmer(resultat))
     if standard:
         return tuple(lignes)
     for cable in resultat.cables:
@@ -1398,13 +1407,15 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
     vérité » lit les premiers, et un câble ne se fait donc jamais compter pour
     un organe. Les équipements d'une planche sans norme (ACAL1713) portent
     ``data-equipement`` : ils ne sont pas des organes du bordereau. Une ligne
-    de note (ce qui reste à calculer, ACAL1713 c2) court sur toute la largeur.
+    de note (ce qui reste à calculer, ACAL1713 c2) court sur toute la largeur ;
+    celle d'un organe à confirmer porte ``data-note``.
     """
     lignes = lignes_tableau(resultat, standard=standard, entree=entree,
                             blocs=blocs,
                             protections_sans_norme=protections_sans_norme)
     nb_equipements = len(lignes) - len(lignes_tableau(resultat, standard))
     nb_protections = nb_equipements + len(resultat.protections)
+    a_confirmer = _textes_a_confirmer(resultat)
     x = largeur - _MARGE - _TABLEAU_L
     y = _MARGE + 54.0
     hauteur_ligne = 17.0
@@ -1440,11 +1451,14 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
         ligne_y += hauteur_ligne
         if rang < nb_equipements:
             morceaux.append('<g data-equipement="%d">' % (rang + 1))
+        elif ligne[1] in a_confirmer:
+            morceaux.append('<g data-note="a-confirmer">')
         else:
             attribut = ('data-repere' if rang < nb_protections
                         else 'data-cable')
             morceaux.append('<g %s="%s">' % (attribut, _esc(ligne[0])))
-        if ligne[1] in (NOTE_SANS_NORME, NOTE_BATTERIE_SANS_NORME):
+        if ligne[1] in (NOTE_SANS_NORME, NOTE_BATTERIE_SANS_NORME,
+                        *a_confirmer):
             morceaux.append(
                 '<text x="%s" y="%s" font-size="8" fill="%s">%s</text></g>'
                 % (_n(colonnes[0]), _n(ligne_y), _TEXTE_SECONDAIRE,

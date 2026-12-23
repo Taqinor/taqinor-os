@@ -113,7 +113,8 @@ def _table(entetes, lignes):
 
 
 def _motif(texte):
-    return '<p class="motif">%s</p>' % escape(motif_pour_le_client(texte))
+    lu = motif_pour_le_client(texte)
+    return '<p class="motif">%s</p>' % escape(lu) if lu else ''
 
 
 def _bloc_autoconsommation(bloc, langue='fr'):

@@ -306,7 +306,9 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
 
     ``longueur_inconnue_sans_quantite`` — un câble de longueur nulle n'a pas
     été mesuré : sa ligne sort avec ``quantite=None`` et le dit, jamais
-    « 0 m ». De même la terre dès qu'une des longueurs de sa formule manque.
+    « 0 m ». De même la terre dès qu'une des longueurs de sa formule manque,
+    et le câble de la batterie, dont la longueur n'est jamais relevée. Un
+    organe « à confirmer » (parafoudre DC sans longueur) y a aussi sa ligne.
     Le calepinage le demande ; le devis garde sa forme numérique.
     """
     lignes = []
@@ -363,6 +365,12 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
                 protection.quantite, "u",
                 "%s ; %s" % (protection.calibre, protection.regle_source),
                 repere=protection.repere)
+    if longueur_inconnue_sans_quantite and resultat_protections is not None:
+        # Un organe que rien ne permet de trancher : nommé, sans quantité.
+        for organe in resultat_protections.a_confirmer:
+            ajouter(_categorie(organe.repere),
+                    "%s — %s" % (organe.repere, organe.designation),
+                    None, "u", organe.mention, repere=organe.repere)
 
     # ── Coffrets DC — CALX230 : leur nombre suit les coffrets RÉELLEMENT
     # posés dans le plan (``electrical.equipements[]``), jamais un comptage
@@ -453,8 +461,22 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
 
     # ── Stockage ─────────────────────────────────────────────────────────────
     if entree.batterie:
-        ajouter("Batterie", "Câble batterie DC 25 mm²", 6.0, "m",
-                "section forte intensité, cosses serties")
+        spec_cable = "section forte intensité, cosses serties"
+        metres = 6.0
+        if longueur_inconnue_sans_quantite:
+            # P96-02 — le bordereau du calepinage nomme et compte la batterie,
+            # et ne métre pas un câble que personne n'a mesuré.
+            metres = None
+            spec_cable = "%s ; %s" % (spec_cable, SPEC_LONGUEUR_NON_CALCULEE)
+            if entree.batterie_unites > 0:
+                ajouter("Stockage",
+                        entree.batterie_designation or "Batterie de stockage",
+                        entree.batterie_unites, "u",
+                        "capacité nominale totale %s kWh"
+                        % fr(entree.batterie_kwh, 1)
+                        if entree.batterie_kwh > 0 else "")
+        ajouter("Batterie", "Câble batterie DC 25 mm²", metres, "m",
+                spec_cable)
 
     if resultat_chaines is not None and resultat_chaines.reste_total:
         alertes.append(

@@ -560,7 +560,7 @@ def resultat_et_gabarit_decides(conception, donnees, norme, *,
     from .protections import ORIGINE_SOCIETE, organes_retenus
 
     checklist, _avis = checklist_decidee(conception, donnees, norme,
-                                         reglages=reglages)
+                                         reglages=reglages, noyau=noyau)
     resultat = resultat_electrique_complet(conception, norme=norme,
                                            noyau=noyau, checklist=checklist)
     # Lot 51 (rejeu 20) — les amorces MPPT du dessin (SVG, PDF, DXF) sont celles du câblage EFFECTIF que le
@@ -819,39 +819,6 @@ MOTIF_COTE_RESEAU_A_CALCULER = (
     "dans les réglages, puis lancez la simulation.")
 
 
-def _batterie_du_document(calepinage, donnees, materiel):
-    """SCHEL-B2 — ``(batterie, option)`` du document : la batterie DÉCLARÉE, ou celle de
-    l'option « avec » que la conception du calepinage retient — résolue par
-    ``chaines.batterie_du_calepinage`` (la ligne du devis lié comprise). Capacité =
-    ``kwh_nominal`` de la fiche × packs, jamais la capacité utile supposée. Lecture
-    seule : l'entrée électrique (et son empreinte) n'est pas touchée."""
-    from apps.stock.selectors import specs_for_produit
-
-    from .chaines import batterie_du_calepinage
-    from .devis_retenu import conception_du_calepinage as conception_retenue
-    from .devis_retenu import lecture_de_liste, option_retenue
-
-    declaree = isinstance((donnees or {}).get('batterie'), dict) and bool(donnees['batterie'])
-    option = None
-    if not declaree:
-        # Lecture de LISTE : la version rangée telle quelle, sans relance en file ni
-        # péremption — ce dessin ne déclenche jamais de calcul.
-        with lecture_de_liste():
-            option, _valeurs = option_retenue(conception_retenue(calepinage))
-        if option != 'avec':
-            return None, option
-    trouvee = batterie_du_calepinage(calepinage, donnees, materiel)
-    if trouvee is None:
-        return None, option
-    packs = trouvee.get('packs') or 1
-    nominal = (((trouvee.get('specs') or {}).get('grandeurs') or {})
-               .get('kwh_nominal') or {}).get('valeur')
-    fiche = specs_for_produit(trouvee.get('produit')) or {}
-    return {'designation': trouvee.get('designation'), 'unites': packs,
-            'capacite_kwh': round(float(nominal) * packs, 3) if nominal else None,
-            'tension_v': fiche.get('v_nominal') if isinstance(fiche, dict) else None}, option
-
-
 def _document_electrique(calepinage, conception, materiel, donnees, document,
                          resultat, gabarit, edition, norme):
     """SCHEL-B2 — le document « schéma électrique » de CE calepinage (contrat
@@ -861,10 +828,11 @@ def _document_electrique(calepinage, conception, materiel, donnees, document,
         SOURCE_CALEPINAGE, document_schema_electrique,
     )
 
+    from .batterie_du_dossier import batterie_du_dossier
     from .chaines import evaluer_onduleurs
     from .troncons import troncons_de_la_conception
 
-    batterie, option = _batterie_du_document(calepinage, donnees, materiel)
+    batterie, option = batterie_du_dossier(calepinage, donnees, materiel)
     hors_reseau = bool(((donnees or {}).get('hors_reseau') or {}).get('actif'))
     evaluation = evaluer_onduleurs(conception)
     troncons = troncons_de_la_conception(conception, document, norme).get('troncons') or ()

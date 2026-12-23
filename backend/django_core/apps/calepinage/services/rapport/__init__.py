@@ -617,7 +617,7 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
                        resultat=None, resultat_stocke=None, site=None,
                        identite=None, styles=None, mentions=None, etat=None,
                        fiches_sans_pdf=None, motif_schema='', photos=None,
-                       pompage=None):
+                       pompage=None, controles_bloquants=None):
     """Le rapport, prêt à mettre en page — aucune grandeur recalculée.
 
     Args:
@@ -728,6 +728,7 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         'company_id': getattr(calepinage, 'company_id', None),
         'pompage': pompage,
         'sans_simulation': bool(pompage and sans_sim),
+        'controles_bloquants': list(controles_bloquants or ()),
     }
 
 
@@ -750,6 +751,7 @@ def contexte_de_section(rapport, section):
         'company_id': rapport.get('company_id'),
         'pompage': bool(rapport.get('pompage')),
         'sans_simulation': bool(rapport.get('sans_simulation')),
+        'controles_bloquants': rapport.get('controles_bloquants') or [],
         'libelle': functools.partial(libelle, langue=rapport['langue']),
     }
 
@@ -847,6 +849,18 @@ def html_du_rapport(calepinage, *, paginer=True, **options):
                                      **options)[0]
 
 
+def _controles_bloquants(calepinage):
+    """P96-16 — les contrôles électriques que l'écran dit BLOQUANTS (``code``, ``libelle``)."""
+    try:
+        from ..pret_a_envoyer import controles_electriques
+
+        return [c for c in controles_electriques(calepinage)
+                if c['etat'] == 'bloquant' and c['code'] != 'verdict_electrique']
+    except Exception:  # la lecture ne doit jamais empêcher le rapport
+        logging.getLogger(__name__).warning('contrôles électriques illisibles', exc_info=True)
+        return []
+
+
 def _html_et_pages_du_rapport(calepinage, *, paginer=True, **options):
     """``(html, pages_du_corps)`` — l'HTML de ``html_du_rapport`` et le nombre
     de pages qu'il imprime quand il a été compté (``html_de_rapport_pagine``), sinon
@@ -862,6 +876,8 @@ def _html_et_pages_du_rapport(calepinage, *, paginer=True, **options):
     if 'motif_schema' not in options:
         options['motif_schema'] = _motif_schema(
             _schema_du_calepinage(calepinage))
+    if 'controles_bloquants' not in options:  # P96-16
+        options['controles_bloquants'] = _controles_bloquants(calepinage)
     rapport = construire_rapport(calepinage, **options)
     return (html_de_rapport_pagine(rapport, avec_pages=True) if paginer
             else (html_de_rapport(rapport), None))

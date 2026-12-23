@@ -168,6 +168,9 @@ test('la conséquence annoncée par le serveur est relue entre le refus et la r�
   assert.equal(effetDuPasseOutre(refusDeGel({ passe_outre_effet: ['x'] })), '')
   const t = texteDuDialogue(messageDuRefus(erreur), effetDuPasseOutre(erreur))
   assert.match(t.description, /^Cet acte est émis\. Le contrat sera réémis en version 3\. Ce blocage/)
+  // P95-08 — un point final manquant ne colle pas deux phrases.
+  assert.match(texteDuDialogue('Devis accepté : révisez-le', 'Il reste accepté').description,
+    /^Devis accepté : révisez-le\. Il reste accepté\. Ce blocage/)
 })
 
 test('avecPasseOutre pose l’en-tête sur un objet simple et sur des AxiosHeaders', () => {
