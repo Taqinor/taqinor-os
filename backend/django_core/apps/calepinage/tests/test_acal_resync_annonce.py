@@ -162,46 +162,115 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertEqual(reel.data['avertissements'], apercu['avertissements'])
         self.assertEqual(v1.statut, 'envoye')  # le devis envoyé ne change pas, statut lu jamais écrit (règle #4)
         self.assertFalse(v1.activites.filter(field='correction_apres_envoi').exists())
-        from apps.ventes.domain.apercu_etude import chiffres_du_devis
-        self.assertEqual(apercu['etude']['apres'], chiffres_du_devis(v2))  # P98-04 : annoncé = écrit
+
+    def _chiffres_du_document(self):
+        """P98-04 — production, économies et retour que le PDF du devis lié imprime, option par option."""
+        from apps.ventes.models import Devis
+        from apps.ventes.quote_engine.builder import build_quote_data
+
+        data = build_quote_data(Devis.objects.get(pk=self.calepinage.devis_id), {'pdf_mode': 'onepage'})
+        return {option: {'production_kwh': data['prod_kwh_%s' % option], 'economies_annuelles': data['eco_%s_ann' % c],
+                         'payback_annees': data['roi_%s' % c]} for option, c in (('sans', 's'), ('avec', 'a'))}
+
+    def _pose_de(self, panneaux, **zone):
+        modifie = copy.deepcopy(TOIT)
+        modifie['result']['panels'] = panneaux
+        modifie['areas'][0].update(zone)
+        enregistrer_layout(self.calepinage, modifie, user=self.user)
+        self.calepinage.refresh_from_db()
+
+    def _ranger_l_etude(self):
+        """Un lead qui porte facture et ville : l'étude horaire du devis lié est faite et RANGÉE, hors réseau."""
+        from apps.crm.models import Lead
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        from apps.ventes.models import Devis
+        from apps.ventes.tests.test_devis_auto import VILLE_ANCRE
+
+        Lead.objects.filter(pk=self.lead.pk).update(facture_hiver=Decimal('2500'), ville=VILLE_ANCRE)
+        self.calepinage.refresh_from_db()
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau')):
+            rafraichir_etudes_du_devis(Devis.objects.get(pk=self.calepinage.devis_id), force=True)
+        return Devis.objects.get(pk=self.calepinage.devis_id)
 
     def test_p98_04_l_apercu_montre_production_economies_et_retour_avant_apres(self):
-        """Brouillon, pose 12 → 14 panneaux : l'aperçu sert la production, les économies et le retour avant →
-        après, la mise à jour écrit exactement ceux-là ; sans simulation à jour, il dit « à confirmer ». Rejoué
-        ensuite, rien ne change : les deux côtés sont égaux et rien n'est à confirmer."""
+        """Brouillon, pose 12 → 14 panneaux : l'« avant » est l'étude rangée, au chiffre du document ; l'« après »
+        est le productible rangé × la nouvelle puissance, l'argent n'y est servi que si une étude rangée couvre
+        cette taille. Un masque changé : plus rien ne se déduit. La mise à jour faite, plus rien à confirmer."""
         import json
         import pathlib
 
-        from apps.ventes.domain.apercu_etude import MESSAGE_A_CONFIRMER, chiffres_du_devis
+        from apps.ventes.domain.apercu_etude import MESSAGE_A_CONFIRMER
         from apps.ventes.models import Devis
 
-        modifie = copy.deepcopy(TOIT)
-        modifie['result']['panels'] = 14
-        enregistrer_layout(self.calepinage, modifie, user=self.user)
-        self.calepinage.refresh_from_db()
-        depart, avant = chiffres_du_devis(Devis.objects.get(pk=self.calepinage.devis_id)), self._etat_ecrit()
-        apercu = self._apercu_resync().data
-        self.assertEqual(self._etat_ecrit(), avant)
-        etude = apercu['etude']
+        devis = self._ranger_l_etude()
+        self._pose_de(14)
+        etude = self._apercu_resync().data['etude']
         contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
                               / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))['exemple']['etude']
         self.assertEqual(set(etude), set(contrat))
         self.assertEqual((etude['a_confirmer'], etude['message']), (True, MESSAGE_A_CONFIRMER))
         self.assertEqual(contrat['message'], MESSAGE_A_CONFIRMER)
-        self.assertEqual(etude['avant'], depart)
-        option = next(cle for cle in ('sans', 'avec') if etude['avant'][cle])
-        self.assertEqual(set(etude['apres'][option]), set(contrat['avant']['sans']))
-        self.assertGreater(etude['apres'][option]['production_kwh'], etude['avant'][option]['production_kwh'])
-        self.assertGreater(etude['apres'][option]['economies_annuelles'], 0)
+        document = self._chiffres_du_document()
+        vendues = [cle for cle in ('sans', 'avec') if etude['avant'][cle]]
+        self.assertTrue(vendues, etude)
+        bloc = devis.etude_params['etude_horaire']
+        for option in vendues:
+            self.assertEqual(etude['avant'][option], document[option])
+            self.assertEqual(set(etude['apres'][option]), set(contrat['avant']['sans']))
+            attendue = etude['avant'][option]['production_kwh'] * 14 / (bloc['kwc'] / 0.55)
+            self.assertAlmostEqual(etude['apres'][option]['production_kwh'], attendue, delta=attendue * 0.02)
+        # Sans balayage rangé, aucune étude ne couvre 14 panneaux : l'argent est tu, la production reste.
+        balayage = devis.etude_params.pop('dimensionnement', None)
+        Devis.objects.filter(pk=devis.pk).update(etude_params=devis.etude_params)
+        for chiffres in filter(None, self._apercu_resync().data['etude']['apres'].values()):
+            self.assertGreater(chiffres['production_kwh'], 0)
+            self.assertEqual((chiffres['economies_annuelles'], chiffres['payback_annees']), (None, None))
+        Devis.objects.filter(pk=devis.pk).update(etude_params=dict(devis.etude_params, dimensionnement=balayage))
+        for change in ({'azimuth': 90}, {'obstacles': [{'type': 'cheminee', 'vertices': [[1, 1], [2, 1], [2, 2]]}]}):
+            self._pose_de(14, **change)
+            etude = self._apercu_resync().data['etude']
+            self.assertEqual({v for c in filter(None, etude['apres'].values()) for v in c.values()}, {None}, change)
 
-        reel = self.api.post(f'{self.base}sync-devis/', {'apercu_confirme': True, 'jeton_apercu': apercu['jeton']},
-                             format='json')
+        self._pose_de(14)
+        reel = self.api.post(f'{self.base}sync-devis/', {
+            'apercu_confirme': True, 'jeton_apercu': self._apercu_resync().data['jeton']}, format='json')
         self.assertEqual(reel.status_code, 200, reel.data)
-        ecrit = chiffres_du_devis(Devis.objects.get(pk=self.calepinage.devis_id))
-        self.assertEqual(ecrit, etude['apres'])
         rejoue = self._apercu_resync().data
         self.assertTrue(rejoue['inchange'], rejoue)
-        self.assertEqual(rejoue['etude'], {'avant': ecrit, 'apres': ecrit, 'a_confirmer': False, 'message': None})
+        self.assertEqual((rejoue['etude']['a_confirmer'], rejoue['etude']['message']), (False, None))
+        self.assertEqual(rejoue['etude']['avant'], rejoue['etude']['apres'])
+        for option, chiffres in rejoue['etude']['avant'].items():
+            self.assertIn(chiffres, (None, self._chiffres_du_document()[option]))
+
+    def test_p98_04_l_apercu_est_une_lecture_ni_moteur_ni_pvgis_ni_requete(self):
+        """Le moteur d'étude, le rendu du document et le réseau (PVGIS) LÈVENT s'ils sont appelés : l'aperçu se
+        sert quand même, avec ses chiffres, et ``etude`` n'ajoute aucune requête au budget d'avant."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.calepinage.services.devis_resync_apercu import apercu_resynchronisation
+
+        self._ranger_l_etude()
+        self._pose_de(14)
+        interdits = [mock.patch(cible, side_effect=AssertionError('appelé par l’aperçu : %s' % cible)) for cible in (
+            'apps.ventes.domain.etudes.rafraichir_etudes_du_devis', 'apps.ventes.domain.etudes._quatre_etudes',
+            'apps.ventes.etude_horaire.calculer_etude_horaire', 'apps.ventes.etude_horaire.etude_horaire_pour_devis',
+            'apps.ventes.quote_engine.builder.build_quote_data',
+            'apps.calepinage.services.pvgis_serie._transport_urllib', 'urllib.request.urlopen')]
+        bouchons = [interdit.start() for interdit in interdits]
+        self.addCleanup(mock.patch.stopall)
+
+        def compter():
+            with CaptureQueriesContext(connection) as requetes:
+                servi = apercu_resynchronisation(Calepinage.objects.get(pk=self.calepinage.pk), user=self.user)
+            return servi, requetes.captured_queries
+        apercu, requetes = compter()
+        self.assertEqual([b.call_count for b in bouchons], [0] * len(bouchons))
+        self.assertTrue(any(c and c['production_kwh'] for c in apercu['etude']['apres'].values()), apercu['etude'])
+        with mock.patch('apps.ventes.domain.apercu_etude.etude_de_l_apercu', return_value=None):
+            sans_etude = compter()[1]
+        self.assertEqual(len(requetes), len(sans_etude))
+        self.assertLessEqual(len(requetes), 242)  # mesuré sur ce même devis avant P98-04
 
     def _commercial_sur_devis_envoye(self, panneaux=14):
         """Un compte au rôle Commercial (permissions du registre) qui voit le lead, et le devis lié

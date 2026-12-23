@@ -1,24 +1,30 @@
 """P98-04 — la production, les économies et le retour sur investissement d'un devis AVANT et APRÈS une
 resynchronisation, pour son aperçu (:mod:`apercu_resynchro`).
 
-« Aucune ligne ne change » se lisait à côté d'une production qui passait de 11 490 à 11 071 kWh/an. Aucun
-calcul ici : chaque chiffre est LU sur ``build_quote_data``, la source du PDF et de la page client ; l'« après »
-est lu une fois les études refaites par le geste réel (``etudes.rafraichir_etudes_du_devis``), DANS le point de
-sauvegarde que l'aperçu annule. Un chiffre absent vaut ``None``, jamais un chiffre inventé."""
+Une LECTURE d'écran : ni moteur d'étude, ni PVGIS, ni ``build_quote_data``, ni écriture. L'« avant » est lu sur
+l'étude RANGÉE du devis (``etude_params``), par les lecteurs du document. L'« après » ne sert que ce qui s'en
+déduit : la production quand la pose ne change QUE de taille (productible spécifique rangé × nouvelle puissance),
+les économies et le retour quand une étude rangée couvre déjà cette taille. Le reste vaut ``None`` et l'aperçu dit
+« à confirmer par la simulation » : jamais un chiffre inventé."""
+import json
 import logging
 
-from .concordance_calepinage import _production_concorde
-from .dimensionnement_devis import _payback_servi
-
-__all__ = ['MESSAGE_A_CONFIRMER', 'chiffres_du_devis', 'etude_apres', 'etude_de_l_apercu']
+__all__ = ['MESSAGE_A_CONFIRMER', 'etude_de_l_apercu']
 
 logger = logging.getLogger(__name__)
 
-MESSAGE_A_CONFIRMER = ("Production, économies et retour sur investissement estimés pour la nouvelle composition : "
+MESSAGE_A_CONFIRMER = ("Production, économies et retour sur investissement de la nouvelle composition : "
                        "à confirmer par la simulation.")
+_OPTIONS = ('sans', 'avec')
+#: L'écart relatif au-delà duquel deux chiffres rangés ne décrivent plus la même installation.
+_TOLERANCE = 0.02
+#: Ce qui, dans une zone ou une surface du document, ne dit que la TAILLE ou le nom de la pose. L'orientation
+#: est lue à part (``pans_du_document``) ; toute autre différence (obstacle, masque…) peut changer le productible.
+_CLES_DE_TAILLE = frozenset(('geometry', 'result', 'engine', 'neededPanels', 'neededAuto', 'vertices', 'edges',
+                             'label', 'libelle'))
 
 
-def _positif(valeur, decimales):
+def _positif(valeur, decimales=0):
     try:
         lu = round(float(valeur), decimales)
     except (TypeError, ValueError):
@@ -26,72 +32,210 @@ def _positif(valeur, decimales):
     return (int(lu) if decimales == 0 else lu) if lu > 0 else None
 
 
-def _options(data):
-    if data.get('nb_options') == 2:
-        return ('sans', 'avec')
-    return ('sans',) if data.get('recommended') == 'Sans batterie' else ('avec',)
-
-
-def chiffres_du_devis(devis):
-    """``{sans, avec}`` : production (kWh/an), économies (MAD/an) et retour (années) de chaque option VENDUE,
-    ``None`` pour une option que le devis ne propose pas. ``None`` hors résidentiel (le retour d'un devis
-    professionnel ou d'un pompage vient d'une autre étude) ou si le devis n'est pas lisible."""
-    from django.db import transaction
-
-    from apps.ventes.quote_engine.builder import build_quote_data
-
-    if (getattr(devis, 'mode_installation', None) or '').strip().lower() != 'residentiel':
-        return None
+def _proches(a, b):
     try:
-        with transaction.atomic():
-            data = build_quote_data(devis, {'pdf_mode': 'onepage'})
-    except Exception:  # noqa: BLE001 — l'aperçu se sert sans ces chiffres, jamais avec des faux (D-ENF22-BLE001)
-        logger.warning('P98-04 : chiffres du devis %s illisibles pour son aperçu', getattr(devis, 'pk', None),
-                       exc_info=True)
+        a, b = float(a), float(b)
+    except (TypeError, ValueError):
+        return False
+    return a > 0 and b > 0 and abs(a - b) / b <= _TOLERANCE
+
+
+def _paniers(devis):
+    """``{option: lignes produit}`` des options VENDUES, sur les lignes déjà chargées ; mêmes prédicats que le
+    document (:mod:`utils.options`)."""
+    from apps.ventes.utils.options import (
+        AVEC_BATTERIE, SANS_BATTERIE, deux_options_declarees, familles_des_lignes, familles_servables,
+        filter_lines_for_option, option_du_scenario_mono, scenario_declare)
+
+    lignes = [ligne for ligne in devis.lignes.all() if ligne.type_ligne == 'produit']
+    if deux_options_declarees(devis, lignes=lignes):
+        return {'sans': filter_lines_for_option(lignes, SANS_BATTERIE, devis=devis),
+                'avec': filter_lines_for_option(lignes, AVEC_BATTERIE, devis=devis)}
+    mono = option_du_scenario_mono(scenario_declare(devis))
+    if not mono:
+        sans_ok, avec_ok = familles_servables(**familles_des_lignes(lignes))
+        mono = AVEC_BATTERIE if avec_ok and not sans_ok else SANS_BATTERIE
+    return {'avec' if mono == AVEC_BATTERIE else 'sans': lignes}
+
+
+def _roles(devis, lignes):
+    from .catalogue import classer_produit
+    from .classe_ligne import role_de_ligne
+
+    return [role_de_ligne(li, lambda li=li: classer_produit(getattr(li.produit, 'nom', '') or li.designation),
+                          devis=devis) for li in lignes]
+
+
+def _batteries(devis, lignes):
+    """Les batteries d'un panier : ``[(produit, désignation, quantité)]`` triés."""
+    return sorted((li.produit_id or 0, li.designation or '', float(li.quantite or 0))
+                  for li, role in zip(lignes, _roles(devis, lignes), strict=True) if role == 'batterie')
+
+
+def _taille(devis, lignes):
+    """``(nombre de panneaux, watt, kWc)`` d'un panier, comme le document les imprime."""
+    from apps.ventes.quote_engine.lignes_classement import kwc_des_lignes, panneaux_et_watt_lu
+
+    nombre, watt = panneaux_et_watt_lu(lignes)
+    return nombre, watt, kwc_des_lignes(lignes, nombre, watt, devis)
+
+
+def _bloc_range(devis, kwc, batteries, option):
+    """``(bloc, lu)`` : l'étude horaire rangée qui décrit ``kwc`` et sa lecture par le document ; ``lu`` vaut
+    ``None`` quand le bloc est absent ou d'une autre taille."""
+    from apps.ventes.quote_engine.etude_chiffrage import _etude_horaire_sans_stockage, bloc_horaire_pour_kwc
+    from apps.ventes.quote_engine.pricing import _lire_etude_horaire
+
+    if not kwc:
+        return None, None
+    bloc = bloc_horaire_pour_kwc(devis.etude_params, kwc)
+    if option == 'avec' and not batteries:  # batterie différée : l'option n'autoconsomme que le direct
+        bloc = _etude_horaire_sans_stockage(bloc)
+    return bloc, _lire_etude_horaire(bloc, kwc)
+
+
+def _retour(devis, lignes, option, economie):
+    """Le retour (années) que le document publie pour ce panier et cette économie
+    (``pricing.payback_publiable``, comme ``selectors_conception._payback_servi``)."""
+    from apps.ventes import offres_tailles
+    from apps.ventes.quote_engine.pricing import payback_publiable
+    from apps.ventes.utils.options import option_totaux
+
+    if not economie:
         return None
-    vendues = _options(data)
-    return {option: {
-        'production_kwh': _positif(data.get('prod_kwh_%s' % option), 0),
-        'economies_annuelles': _positif(data.get('eco_s_ann' if option == 'sans' else 'eco_a_ann'), 2),
-        'payback_annees': _positif(_payback_servi(data, option, repli=lambda: None), 1),
-    } if option in vendues else None for option in ('sans', 'avec')}
+    onduleur = offres_tailles._cout_onduleur_ttc(
+        lignes, _roles(devis, lignes), 1 - float(devis.remise_globale or 0) / 100, devis.taux_tva, devis.company,
+        devis)
+    return _positif(payback_publiable(option_totaux(devis, '', lignes=lignes)['ttc'], economie,
+                                      stockage=option == 'avec', cout_onduleur_ttc=onduleur,
+                                      part_batterie=0)['payback_years'], 1)
 
 
-def etude_apres(devis_pk):
-    """``(chiffres, confirmes)`` une fois les études refaites comme le geste réel les refait — à appeler DANS le
-    point de sauvegarde de l'aperçu, lignes déjà écrites. Un devis envoyé se lit comme sa version suivante :
-    règles courantes, études forcées. ``confirmes`` : la production est celle d'une simulation à jour."""
-    from django.db import transaction
+def _chiffres(production=None, economies=None, retour=None):
+    return {'production_kwh': production, 'economies_annuelles': economies, 'payback_annees': retour}
 
-    from apps.ventes.conception.porte_calepinage import calepinage_lie_au_devis
-    from apps.ventes.models import Devis
 
-    from .etudes import rafraichir_etudes_du_devis
+def _saisies(devis):
+    """``(production, économies)`` SAISIES à la main dans l'étude : elles priment dans le document. Celles d'un
+    calepinage portent leur marque et n'y sont pas imprimées."""
+    from .etude_schema import PRODUCTION_CALEPINAGE
+
+    etude = devis.etude_params or {}
+    if etude.get('production_source') == PRODUCTION_CALEPINAGE:
+        return None, None
+    return _positif(etude.get('production_annuelle')), _positif(etude.get('economies_annuelles'))
+
+
+def _avant(devis, paniers):
+    from .regles_calcul import calcul_corrige
+
+    production, economies = _saisies(devis)
+    servis = dict.fromkeys(_OPTIONS)
+    for option, lignes in paniers.items():
+        _bloc, lu = _bloc_range(devis, _taille(devis, lignes)[2], _batteries(devis, lignes), option)
+        lu = lu or {}
+        # Règles d'origine ou économie saisie : le document chiffre l'argent autrement, il est omis.
+        eco = _positif(lu.get('eco_' + option)) if calcul_corrige(devis) and not economies else None
+        servis[option] = _chiffres(production or _positif(lu.get('prod_kwh')), eco,
+                                   _retour(devis, lignes, option, eco))
+    return servis
+
+
+def _pose(layout):
+    """``(parts par orientation, tout ce qui n'est pas la taille)`` d'un document de pose, ou ``None`` s'il n'en
+    porte pas. Une seule orientation n'a pas besoin de compte par pan."""
+    from .geometrie import pans_du_document, pans_vendus
+
+    if not isinstance(layout, dict):
+        return None
+    modules = {}
+    for pan in pans_vendus(pans_du_document(layout)):
+        cle = tuple(str(pan.get(k)) for k in ('kind', 'azimut_deg', 'inclinaison_deg', 'affleurant'))
+        modules[cle] = modules.get(cle, 0) + int(pan.get('modules') or 0)
+    if len(modules) > 1:
+        modules = {cle: compte for cle, compte in modules.items() if compte > 0}
+    total = sum(modules.values())
+    if not modules:
+        return None
+    parts = dict.fromkeys(modules, 1) if len(modules) == 1 else {
+        cle: round(compte / total, 4) for cle, compte in modules.items()}
+    reste = {cle: [{k: v for k, v in zone.items() if k not in _CLES_DE_TAILLE}
+                   for zone in layout.get(cle) or () if isinstance(zone, dict)]
+             for cle in ('zones', 'areas', 'pans', 'poseSurfaces')}
+    reste['pin'] = layout.get('pin')
+    return parts, json.dumps(reste, sort_keys=True, default=str)
+
+
+def _ne_change_que_de_taille(avant, apres):
+    pose = _pose(avant.roof_layout)
+    return pose is not None and pose == _pose(apres.roof_layout)
+
+
+def _economie_rangee(devis, bloc, lu, option, nombre, kwc, production):
+    """L'économie d'une taille que le balayage RANGÉ du devis (``etude_params['dimensionnement']``) couvre
+    déjà, ou ``None``. Il n'est cru que s'il redit l'étude du devis à sa taille actuelle."""
+    lignes = ((devis.etude_params or {}).get('dimensionnement') or {}).get('tableau') or ()
+    cle = 'economie_%s_mad' % option
+
+    def ligne_pour(puissance, attendue):
+        return next((li for li in lignes if isinstance(li, dict) and _proches(li.get('kwc'), puissance)
+                     and _proches(li.get('production_annuelle_kwh'), attendue)
+                     and (option == 'sans'
+                          or _proches(li.get('batterie_kwh'), bloc.get('batterie_kwh_utile')))), None)
+
+    actuelle = ligne_pour(bloc.get('kwc'), lu.get('prod_kwh'))
+    nouvelle = ligne_pour(kwc, production)
+    if actuelle is None or nouvelle is None or nouvelle.get('panneaux') != nombre:
+        return None
+    return _positif(nouvelle.get(cle)) if _proches(actuelle.get(cle), lu.get('eco_' + option)) else None
+
+
+def _apres(depart, paniers_avant, apres):
+    """Ce qui se DÉDUIT des études rangées de ``depart`` pour la composition simulée ``apres``."""
+    paniers = _paniers(apres)
+    servis = {option: _chiffres() if option in paniers else None for option in _OPTIONS}
+    if any(_saisies(depart)) or not _ne_change_que_de_taille(depart, apres):
+        return servis
+    for option, lignes in paniers.items():
+        lignes_avant = paniers_avant.get(option)
+        if lignes_avant is None:
+            continue
+        nombre, watt, kwc = _taille(apres, lignes)
+        _nombre_avant, watt_avant, kwc_avant = _taille(depart, lignes_avant)
+        batteries = _batteries(depart, lignes_avant)
+        bloc, lu = _bloc_range(depart, kwc_avant, batteries, option)
+        if not (lu and kwc and watt == watt_avant):
+            continue
+        production = _positif(float(lu['prod_kwh']) / float(bloc.get('kwc') or kwc_avant) * float(kwc))
+        economie = None
+        if option == 'sans' or batteries == _batteries(apres, lignes):
+            economie = (_positif(lu['eco_' + option]) if kwc == kwc_avant
+                        else _economie_rangee(depart, bloc, lu, option, nombre, kwc, production))
+        servis[option] = _chiffres(production, economie, _retour(apres, lignes, option, economie))
+    return servis
+
+
+def etude_de_l_apercu(depart, apres, *, inchange, a_refaire):
+    """La clé ``etude`` de l'aperçu : ``{avant, apres, a_confirmer, message}``, chaque côté ``{sans, avec}``
+    (``None`` pour une option que le devis ne propose pas). ``depart`` et ``apres`` : les deux devis, lignes et
+    produits PRÉCHARGÉS ; ``inchange`` : aucune ligne ne change ; ``a_refaire`` : le geste réel refait pourtant
+    les études. ``None`` hors résidentiel (l'argent d'un devis professionnel ou d'un pompage vient d'une autre
+    étude) ou si le devis n'est pas lisible."""
     from .regles_calcul import REGLES_COURANTES
-    from .resynchronisation import _relever_regles_du_brouillon
 
-    try:
-        with transaction.atomic():
-            relu = Devis.objects.get(pk=devis_pk)
-            brouillon = relu.statut == Devis.Statut.BROUILLON
-            if brouillon:
-                _relever_regles_du_brouillon(relu)
-            else:
-                relu.regles_calcul = REGLES_COURANTES
-                relu.save(update_fields=['regles_calcul'])
-            rafraichir_etudes_du_devis(relu, force=not brouillon)
-            relu = Devis.objects.get(pk=devis_pk)
-            calepinage = calepinage_lie_au_devis(relu.pk, relu.company)
-            return chiffres_du_devis(relu), _production_concorde(relu, calepinage) is True
-    except Exception:  # noqa: BLE001 — best-effort, comme les études du geste réel (D-ENF22-BLE001)
-        logger.warning('P98-04 : études « après » indisponibles pour l’aperçu du devis %s', devis_pk, exc_info=True)
-        return None, False
-
-
-def etude_de_l_apercu(avant, apres, confirmes):
-    """La clé ``etude`` de l'aperçu ; ``None`` quand rien n'est lisible."""
-    if avant is None and apres is None:
+    if (depart.mode_installation or '').strip().lower() != 'residentiel':
         return None
-    a_confirmer = apres is not None and not confirmes
-    return {'avant': avant, 'apres': apres, 'a_confirmer': a_confirmer,
-            'message': MESSAGE_A_CONFIRMER if a_confirmer else None}
+    try:
+        paniers = _paniers(depart)
+        avant = _avant(depart, paniers)
+        if inchange and not a_refaire:
+            return {'avant': avant, 'apres': avant, 'a_confirmer': False, 'message': None}
+        if inchange:
+            servis = {option: _chiffres() if option in paniers else None for option in _OPTIONS}
+        else:
+            apres.regles_calcul = REGLES_COURANTES  # en mémoire : le geste réel écrit aux règles courantes
+            servis = _apres(depart, paniers, apres)
+    except Exception:  # noqa: BLE001 — l'aperçu se sert sans ces chiffres, jamais avec des faux (D-ENF22-BLE001)
+        logger.warning('P98-04 : étude rangée du devis %s illisible pour son aperçu', depart.pk, exc_info=True)
+        return None
+    return {'avant': avant, 'apres': servis, 'a_confirmer': True, 'message': MESSAGE_A_CONFIRMER}
