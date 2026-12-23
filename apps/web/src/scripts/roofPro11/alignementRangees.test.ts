@@ -687,15 +687,15 @@ describe('OBS-ACROTERE — le relevé d’acrotère du bâtiment selon le toit',
   it('en pente : vide, il est retiré ; rempli (dossier relu), il reste et c’est expliqué', () => {
     document.body.innerHTML = '<label><span>Relevé d’acrotère (m)</span><input id="rp11-bat-acrotere" /></label>';
     const bloc = document.querySelector('label')!;
-    montrerSelonToit(null, null, 'pitched');
+    montrerSelonToit('pitched');
     expect(bloc.hidden).toBe(true);
-    montrerSelonToit(null, null, 'flat');
+    montrerSelonToit('flat');
     expect(bloc.hidden).toBe(false);
     (document.getElementById('rp11-bat-acrotere') as HTMLInputElement).value = '0.4';
-    montrerSelonToit(null, null, 'pitched');
+    montrerSelonToit('pitched');
     expect(bloc.hidden).toBe(false);
     expect(bloc.textContent).toContain('Un toit en pente n’a pas d’acrotère.');
-    montrerSelonToit(null, null, 'flat');
+    montrerSelonToit('flat');
     expect(bloc.querySelector<HTMLElement>('.rp11-bat-acrotere-pente')!.hidden).toBe(true);
     document.body.innerHTML = '';
   });

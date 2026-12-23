@@ -2318,11 +2318,12 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     document.querySelectorAll<HTMLButtonElement>('[data-rooftype]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.rooftype === roofType));
     });
-    refleterTypeDeToit(opts.roofType, roofType); // P1 — « Voir », chargement, hydratation : le sélecteur de la page suit le pan affiché
+    refleterTypeDeToit(opts.roofType, roofType); montrerSelonToit(roofType); // OBS-ACROTERE, P1 — « Voir », chargement, hydratation : le sélecteur de la page suit le pan affiché
     // PV62 — la pose MIXTE n'existe que sur toit plat (en pente, pose affleurante).
     const mixedChip = document.querySelector<HTMLButtonElement>('[data-orient="mixed"]');
     if (mixedChip) mixedChip.hidden = roofType === 'pitched';
-    montrerSelonToit(flatOnlyEl, pitchedControlsEl, roofType); // T4-X2-008, OBS-ACROTERE
+    if (flatOnlyEl) flatOnlyEl.hidden = roofType !== 'flat'; // T4-X2-008 — au boot aussi : un toit en pente rouvert
+    if (pitchedControlsEl) pitchedControlsEl.hidden = roofType !== 'pitched'; // montrait les réglages du plat
   }
   function setRoofType(t: RoofType): boolean {
     if (roofType === t) return true;

@@ -88,10 +88,8 @@ export const motsDuToit = (texte: string, toit: 'flat' | 'pitched'): string =>
     ? texte.replace('rive+acrotère', 'rive+pourtour').replace(/Retrait d’acrotère/g, 'Retrait au pourtour').replace(/acrotère/g, 'pourtour')
     : texte;
 
-/** Les réglages montrés selon le type du toit (plat / pente), et les mots qui vont avec. */
-export function montrerSelonToit(plat: HTMLElement | null, pente: HTMLElement | null, toit: 'flat' | 'pitched'): void {
-  if (plat) plat.hidden = toit !== 'flat'; // T4-X2-008 — au boot aussi : un toit en pente rouvert
-  if (pente) pente.hidden = toit !== 'pitched'; // montrait les réglages du plat
+/** Les mots et le relevé d'acrotère selon le type du toit (plat / pente). */
+export function montrerSelonToit(toit: 'flat' | 'pitched'): void {
   const libelle = document.getElementById('rp9-setback-parapet')?.closest('label')?.firstChild;
   if (libelle) libelle.textContent = `${motsDuToit('Retrait d’acrotère', toit)} (m) `;
   const note = document.getElementById('rp9-setback-note');
