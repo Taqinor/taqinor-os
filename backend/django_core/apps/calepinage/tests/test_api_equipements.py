@@ -710,6 +710,20 @@ class ChoixLigneParLigneTest(BaseApiCalepinage):
         self.api.post(f'{self.base}sync-devis/', {}, format='json')
         self.assertEqual(self._vendu(''), avant)
 
+    def _accepte_et_inchange(self):
+        """Un devis ACCEPTÉ : rien à choisir, la mise à jour est refusée, ni ses lignes ni son total ne bougent."""
+        Devis.objects.filter(pk=self.devis.pk).update(statut='accepte')
+        avant, total = self._vendu(''), Devis.objects.get(pk=self.devis.pk).total_ttc
+        self.assertEqual(self._ecarts()['ecarts'], [])
+        refus = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertEqual((self._vendu(''), Devis.objects.get(pk=self.devis.pk).total_ttc), (avant, total))
+
+    def test_un_devis_accepte_a_deux_lignes_ne_bouge_pas(self):
+        self._deux_lignes_du_meme_onduleur()
+        self._choisir('calepinage')  # choisi quand il était encore en brouillon
+        self._accepte_et_inchange()
+
     def _ne_plus_designer(self, *cles):
         self.calepinage.refresh_from_db()
         resultat = self.calepinage.resultat
@@ -784,3 +798,8 @@ class ChoixLigneParLigneTest(BaseApiCalepinage):
         self.assertEqual(self._ecarts()['ecarts'], [])
         self.api.post(f'{self.base}sync-devis/', {}, format='json')
         self.assertEqual(self._vendu(''), avant)
+
+    def test_un_devis_accepte_garde_son_second_onduleur(self):
+        self._un_autre_onduleur_a_cote()
+        self._choisir('calepinage')
+        self._accepte_et_inchange()
