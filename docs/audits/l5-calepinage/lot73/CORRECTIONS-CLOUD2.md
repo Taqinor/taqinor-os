@@ -13,7 +13,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | — | en cours |
 | T5 tri des 56 lignes `[ ]` | — | — | fait (lecture du code seulement, section T5 ci-dessous) |
 | T5 ACAL2174 rapport d'étude avec état servi | `lot69/cloud2-acal2174` | — | en cours |
-| T5 ACAL2175 pose au sol vers la conception | `lot69/cloud2-acal2175` | — | en cours |
+| T5 ACAL2175 pose au sol vers la conception | `lot69/cloud2-acal2175` | `13d30ede` | PARTIELLE — NE PAS FUSIONNER SEULE (voir section) |
 | T5 ACAL2177 annonce de l'onduleur appliqué | `lot69/cloud2-acal2177` | `5e0f2375` | PARTIELLE : annonce faite, heure d'en-tête non faite (voir section) |
 | T5 ACAL2178 | — | — | non lancée : corps de tâche à écrire (le plan dit « à écrire après la décision »), partie pompe réservée |
 
@@ -38,6 +38,23 @@ toutes deux toucher `apps/calepinage/services/simulation.py` (lignes différente
 - NON FAIT — heure d'en-tête : elle vaut `versions.derniere_le`, le `created_at` de la dernière `CalepinageVersion` (`apps/calepinage/views/calepinages.py:1903-1919`) ; `services/electrique.py:931 enregistrer_entree` ne crée aucune version. Deux voies, à trancher : horodater la saisie électrique et la servir dans le détail (contrat à mettre à jour), ou créer une version à chaque saisie (l'historique change). Dans les deux cas `CoqueAtelier.jsx::useDetailServi` doit relire le détail après une saisie électrique. Le test ne couvre pas l'heure.
 - Effet visible : un toast de plus dans l'onglet Matériel. Le choix par la liste déroulante du même onglet reste sans annonce (hors tâche).
 - À rejouer (bureau puis 390 × 844), calepinage modifiable, étape Électrique : (1) Réglages avancés > Matériel > « Comparer avec d'autres onduleurs » > Appliquer : toast « Onduleur enregistré », « Retenu » déplacé ; (2) carte > « Comparer avec N autres onduleurs » > Appliquer : même toast, heure d'en-tête inchangée (reste ouvert).
+
+## ACAL2175 — `lot69/cloud2-acal2175` @ `13d30ede74cb912b1a7915dfbcc6157d715fdc3f` — PARTIELLE, NE PAS FUSIONNER SEULE
+
+- Fait : `apps/calepinage/services/pose_pour_moteur.py::pose_servie` rend `a_la_main=True` quand tous les panneaux posés sont hors toit (sol, ombrière, façade) et que la pose est encore incomplète pour la simulation. Le compte vient de `mesures_du_document` (qui rendait déjà 408). Pose complète, pose mixte, toit : inchangés.
+- BLOCAGE mesuré avec le vrai moteur (catalogue de test à un seul panneau 550 Wc) : fusionné seul, ce commit fait passer ces leads d'une conception fausse (taille de la facture) à un REFUS, qui bloque le devis automatique :
+  - 408 panneaux → « Composition imposée : 200 panneaux au plus. » (une pose de 408 COMPLÈTE est déjà refusée ainsi aujourd'hui) ;
+  - 10 et 150 panneaux → « Aucun panneau de 710 Wc au catalogue » (une surface n'a pas de `produit_id`).
+- Déblocage (simulé par mock, fichiers non édités ; 10, 150 et 408 sont alors portés, 408 = 224,4 kWc) :
+  1. `apps/ventes/conception/moteur.py::_calculer` : `if taille_de_la_pose and not pose.get('module_produit')` (retirer `not pose['a_la_main'] and`) — vaut aussi pour les toits à la main sans module ; fichier de T2, non touché ici.
+  2. `apps/ventes/domain/composition_imposee.py` : `NB_PANNEAUX_MAX = 200` ne doit pas borner une pose réelle ; c'est aussi la borne publiée de `DevisAutoRequest` → DÉCISION à prendre (plafond non relevé par cette session).
+- Limites : commercial et industriel non couverts (`taille_de_la_pose` exige `residentiel`). Pompage : aucun chiffre modifié (par lecture : `moteur.pose_reelle` rend `None` pour `agricole`). Devis envoyé / accepté à l'abri : `ventes/conception/service.py:22` (aucun devis lu ni écrit), `brouillons.py:44-52` (statut brouillon seulement), `brouillons.py:286-288` (relecture sous verrou, refus).
+- Exécuté : cas neuf `test_acal2175_un_champ_au_sol_porte_le_compte_de_sa_pose` dans `apps/calepinage/tests/test_moteur_async.py::PoseServieKwcTest` (`test_calx5_simulation.py` fait 2 560 lignes) — rouge `(408, False, False) != (408, False, True)`, vert `Ran 5 tests, OK` ; voisins `Ran 78 tests, OK`. ATTENTION : exécuté sur SQLite en mémoire (base Postgres de la session pas encore prête à ce moment) ; rejeu Postgres par l'orchestrateur de cette session noté plus bas quand il sera fait. flake8, py_compile, lint-imports (22 contrats tenus), `check_test_placement` OK ; `check_forme_code` : seul le constat de la base.
+- À rejouer à l'écran, une fois 1 et 2 livrés : lead résidentiel à petite facture, champ au sol seul de 408 panneaux, enregistrer, ouvrir la conception → 408 ; refaire avec 150 ; toit seul inchangé ; devis envoyé inchangé.
+
+## Second constat sur la base
+
+`python scripts/check_services_appeles.py` échoue déjà sur la base : `apps/calepinage/services/garde_rendu.py::empreinte_du_rendu` sans appelant (fichier réservé, non touché ici).
 
 ## T5 — tri des tâches ouvertes de PLAN_AUDIT_CALEPINAGE.md (base e5151fc3)
 
