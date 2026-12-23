@@ -891,6 +891,28 @@ def brouillon_premier(devis):
 
 
 def scenario_de_resynchro(verrou, layout):
+    """:func:`_scenario_de_resynchro_lu`, sauf qu'un devis SANS batterie ni hybride n'en reçoit pas une que la
+    création refuse (client triphasé, aucun hybride triphasé) ; un devis qui en porte une n'est pas touché."""
+    from apps.ventes.domain.catalogue import _is_hybrid_inverter
+    from apps.ventes.domain.lignes import _classe_ligne, _lignes_produit
+
+    option, lead = _scenario_de_resynchro_lu(verrou, layout), getattr(verrou, 'lead', None)
+    if (option != COMPOSITION_SANS and lead is not None and not _a_une_batterie(verrou)
+            and not any(_classe_ligne(li, _is_hybrid_inverter) for li in _lignes_produit(verrou))
+            and _refus_de_l_option_batterie(lead, verrou.company, phase_seule=True)):
+        return COMPOSITION_SANS
+    return option
+
+
+def _dire_la_batterie_non_proposee(verrou, layout, veut_batterie, avertissements):
+    """La phrase de la création, redite par la mise à jour d'un devis resté sans batterie."""
+    lead = getattr(verrou, 'lead', None)
+    phrase = batterie_demandee_non_proposee(layout, lead, verrou.company) if lead and not veut_batterie else None
+    if phrase and not _a_une_batterie(verrou):
+        avertissements.append(phrase)
+
+
+def _scenario_de_resynchro_lu(verrou, layout):
     """Lot 73 (M2) — l'option qu'une resynchronisation compose. Le document quand il porte un choix ; sinon
     (``geometrie.scenario_ambigu``) le souhait EXPLICITE du lead sur un premier brouillon. Un devis envoyé, sa
     version suivante, ou une pose muette sans souhait GARDENT l'option que leurs lignes portent."""
@@ -1008,6 +1030,7 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
             avertissements.append(_phrase_onduleur(MSG_RESYNC_AVANT_LA_REGLE, repris) % quoi)
         elif quoi and getattr(verrou, 'statut', '') == 'envoye':
             avertissements.append(_phrase_onduleur(MSG_RESYNC_ENVOYE_SANS_APERCU, repris) % quoi)
+        _dire_la_batterie_non_proposee(verrou, layout, veut_batterie, avertissements)
         return _resynchro_inchangee(veut_batterie, stocke)
     from apps.ventes.domain.lignes import _lignes_produit
 
@@ -1036,6 +1059,7 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
         verrou, cible.batterie_imposee, scenario, veut_batterie, stocke, avertissements, layout=layout, phase=phase)
     marqueur = dict(marqueur_des_designations(decision, decision_b) or {},
                     **{cle: True for cle, valeur in main.items() if valeur})
+    _dire_la_batterie_non_proposee(verrou, layout, veut_batterie, avertissements)
     return veut_batterie, {'modifiees': modifiees + modifiees_b,
                            'a_ecrire': bool(modifiees + modifiees_b) or marqueur != stocke, 'marqueur': marqueur}
 
@@ -1511,6 +1535,7 @@ from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti
 )
 from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     arbitrer_compte_calepinage,
+    _refus_de_l_option_batterie,
     batterie_demandee_non_proposee,
     lire_layout,
     modeles_designes,

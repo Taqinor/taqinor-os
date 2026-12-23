@@ -227,6 +227,98 @@ class TestBuildFromLayout(TestCase):
                 lead = self._lead(batterie_souhaitee=souhait, type_installation='agricole')
                 self.assertEqual(batterie_demandee_non_proposee(layout, lead, self.company), attendu)
 
+    def _onduleurs_du_devis_triphase(self, layout=None, **champs):
+        """``(lignes onduleur et batterie, journal, devis)`` d'un client triphasé ; le réseau 10 kW triphasé est
+        au catalogue. Aucune batterie ne part sans hybride, et l'aperçu compose les mêmes lignes."""
+        from apps.ventes.domain.geometrie import validate_composition_for_layout
+        from apps.ventes.services import composer_a_blanc_depuis_layout
+        Produit.objects.get_or_create(
+            company=self.company, nom='Onduleur réseau Huawei 10kW Triphasé',
+            defaults={'sku': f'ONDR3-{self.company.pk}', 'prix_vente': Decimal('20000'), 'quantite_stock': 100})
+        layout = dict({'result': {'panels': 12, 'kwc': 6.6}}, **(layout or {}))
+        lead, journal, apercu = self._lead(raccordement='triphase', **champs), {}, {}
+        self.assertFalse(validate_composition_for_layout(layout, self.company, lead=lead))
+        specs = composer_a_blanc_depuis_layout(layout=dict(layout), company=self.company, lead=lead, journal=apercu)
+        devis = build_devis_from_layout(layout=dict(layout), user=self.user, company=self.company, lead=lead,
+                                        journal=journal)
+        noms = sorted(li.designation for li in devis.lignes.all())
+        self.assertEqual(sorted(s['designation'] for s in specs), noms)
+        noms = [n for n in noms if 'nduleur' in n or 'Batterie' in n]
+        self.assertEqual(any('Batterie' in n for n in noms), any('hybride' in n for n in noms), noms)
+        journal['apercu'] = apercu.get('batterie_non_proposee')
+        return noms, journal, devis
+
+    def test_le_juge_de_la_batterie_suit_l_ordre_du_composeur(self):
+        """Client triphasé, « Les deux options » : un hybride triphasé que la composition ÉCARTE (fiche
+        incomplète à côté d'un monophasé complet, ou puissance absente du nom) ne rend pas l'option batterie
+        composable : réseau seul, et la raison est dite. Témoin : le même, lisible, donne les deux options.
+        Mutant « phase filtrée avant la complétude » : rouge (batterie vendue sans hybride)."""
+        from apps.stock.models import FicheTechnique
+        mono = Produit.objects.get(company=self.company, nom='Onduleur hybride Deye 5kW Monophasé')
+        Produit.objects.filter(pk=mono.pk).update(garantie='10 ans')
+        FicheTechnique.objects.create(
+            company=self.company, produit=mono, type_fiche='onduleur', ond_n_mppt=2, ond_mppt_v_min=Decimal('200'),
+            ond_mppt_v_max=Decimal('650'), ond_v_max_abs=Decimal('800'), ond_i_max_mppt_a=Decimal('26'),
+            ond_rendement_euro_pct=Decimal('97'), ond_ac_kw=Decimal('5'), ond_phases=1,
+            ond_bat_v_min=Decimal('40'), ond_bat_v_max=Decimal('60'))
+        FicheTechnique.objects.create(
+            company=self.company, produit=Produit.objects.get(company=self.company, nom='Batterie Dyness 5 kWh'),
+            type_fiche='batterie', bat_v_nominal=Decimal('51.2'), bat_kwh_nominal=Decimal('5'))
+        tri = Produit.objects.create(
+            company=self.company, nom='Onduleur hybride Deye 10kW Triphasé', sku=f'ONDH3-{self.company.pk}',
+            prix_vente=Decimal('30000'), quantite_stock=100)
+        reseau = ['Onduleur réseau Huawei 10kW Triphasé']
+        for cas, nom, fiche_du_mono, retenus in (
+                ('fiche incomplète', 'Onduleur hybride Deye 10kW Triphasé', True, reseau),
+                ('puissance illisible', 'Onduleur hybride Deye Triphasé', False, reseau),
+                ('témoin', 'Onduleur hybride Deye 10kW Triphasé', False,
+                 ['Batterie Dyness 5 kWh', 'Onduleur hybride Deye 10kW Triphasé'] + reseau)):
+            with self.subTest(cas=cas):
+                if not fiche_du_mono:
+                    FicheTechnique.objects.filter(produit=mono).delete()
+                Produit.objects.filter(pk=tri.pk).update(nom=nom)
+                noms, journal, _devis = self._onduleurs_du_devis_triphase(batterie_souhaitee='les_deux')
+                self.assertEqual(noms, retenus)
+                dite = 'aucun onduleur hybride triphasé' in str(journal['avertissements'])
+                self.assertEqual((dite, bool(journal['apercu'])), (retenus == reseau,) * 2, journal)
+
+    def test_aucun_chemin_ne_cote_une_batterie_sans_hybride_triphase(self):
+        """Client triphasé, hybride monophasé seul au catalogue : la batterie demandée par « avec » sur la fiche,
+        par ``avec_batterie`` ou ``les_deux`` dans le document n'est pas cotée, la raison est dite (création et
+        aperçu), l'étape Électrique lit la même option, et la mise à jour ne la rajoute pas et le redit.
+        Témoin : l'hybride triphasé arrive au catalogue, les mêmes demandes sont servies."""
+        from apps.ventes.selectors_calepinage import option_du_devis_pour_la_pose
+        from apps.ventes.services import sync_devis_from_layout
+        chemins = (('avec sur la fiche', {'batterie_souhaitee': 'avec'}, {}, 'sur la fiche', 'avec'),
+                   ('document avec_batterie', {}, {'scenario': 'avec_batterie'}, 'dans le calepinage', 'avec'),
+                   ('document les_deux', {}, {'scenario': 'les_deux'}, 'dans le calepinage', 'les_deux'))
+        reseau = 'Onduleur réseau Huawei 10kW Triphasé'
+        for chemin, champs, document, origine, _option in chemins:
+            with self.subTest(chemin=chemin):
+                noms, journal, devis = self._onduleurs_du_devis_triphase(document, **champs)
+                self.assertEqual(noms, [reseau])
+                phrase = f'Batterie demandée {origine}, non proposée : aucun onduleur hybride triphasé'
+                self.assertIn(phrase, str(journal['avertissements']))
+                self.assertIn(phrase, journal['apercu'])
+                self.assertEqual(option_du_devis_pour_la_pose(self.company, devis.lead_id, document), 'sans')
+                resultat = sync_devis_from_layout(
+                    Devis.objects.get(pk=devis.pk), dict({'result': {'panels': 13, 'kwc': 7.15}}, **document),
+                    self.user)
+                self.assertIn(phrase, str(resultat['avertissements']))
+                noms = [li.designation for li in devis.lignes.all()
+                        if 'nduleur' in li.designation or 'Batterie' in li.designation]
+                self.assertEqual(noms, [reseau])
+        Produit.objects.create(
+            company=self.company, nom='Onduleur hybride Deye 10kW Triphasé', sku=f'ONDH3-{self.company.pk}',
+            prix_vente=Decimal('30000'), quantite_stock=100)
+        for chemin, champs, document, _origine, option in chemins:
+            with self.subTest(temoin=chemin):
+                noms, journal, devis = self._onduleurs_du_devis_triphase(document, **champs)
+                self.assertEqual(noms, ['Batterie Dyness 5 kWh', 'Onduleur hybride Deye 10kW Triphasé']
+                                 + ([reseau] if option == 'les_deux' else []))
+                self.assertIsNone(journal['apercu'])
+                self.assertEqual(option_du_devis_pour_la_pose(self.company, devis.lead_id, document), option)
+
     def test_lead_structure_produit_fallback_chemin_3d(self):
         # STKCAT8/STKCAT9 (bis) — sans choix explicite, le chemin 3D lit la
         # structure épinglée sur le lead : une pergola typée « structure »,

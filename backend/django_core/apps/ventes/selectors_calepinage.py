@@ -1901,12 +1901,13 @@ def phase_saisie_du_lead(company, lead_id):
 def option_du_devis_pour_la_pose(company, lead_id, layout):
     """Rejeu 29 — l'option (``'sans'``, ``'avec'`` ou ``'les_deux'``) que « Générer le devis » compose pour
     ``layout`` : la MÊME lecture que la création (``geometrie.scenario_du_layout``) ; une pose sans choix
-    d'option (``geometrie.scenario_ambigu``) lit le lead (D-ACAL-109, M2), relu dans ce seul cas."""
+    d'option (``geometrie.scenario_ambigu``) lit le lead (D-ACAL-109, M2), et une batterie demandée par le
+    document sa phase ; un « réseau » choisi ne le relit pas."""
     from apps.ventes.domain.geometrie import scenario_ambigu, scenario_du_layout
 
     layout = layout if isinstance(layout, dict) else {}
     lead = None
-    if lead_id and scenario_ambigu(layout):
+    if lead_id and (scenario_ambigu(layout) or scenario_du_layout(layout) != 'sans'):
         from apps.crm.selectors import get_company_lead
 
         lead = get_company_lead(company, lead_id, avec_corbeille=True)
