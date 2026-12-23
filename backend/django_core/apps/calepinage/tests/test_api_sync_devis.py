@@ -662,3 +662,21 @@ class ChoixDuCalepinageTest(BaseApiCalepinage):
         self._mettre_a_jour()
         self.assertEqual(LigneDevis.objects.get(pk=pk).quantite, 1)
         self._plus_rien_a_choisir()
+
+    def test_devis_sans_onduleur_le_calepinage_choisi_l_ajoute_et_le_dit(self):
+        """L'onduleur a été retiré du devis : le choix le remet, au prix du catalogue ; avant, 200 sans effet."""
+        for nom, scenario in ((self.RESEAU_5, 'reseau'), (self.RESEAU_5, 'les_deux'), (self.HYBRIDE_5, 'les_deux')):
+            with self.subTest(nom=nom, scenario=scenario):
+                devis = self._generer(nom, scenario)
+                voulu = self._produit(nom)
+                avant = devis.lignes.get(produit=voulu)
+                devis.lignes.filter(produit=voulu).delete()
+                self.assertEqual(len(self._vus()['ecarts']), 1)
+                self._garder('calepinage')
+                dits = self._mettre_a_jour()['avertissements']
+                ligne = devis.lignes.get(produit=voulu)
+                self.assertEqual((ligne.quantite, ligne.prix_unitaire, ligne.remise, ligne.variante),
+                                 (1, voulu.prix_vente, Decimal('0'), avant.variante))
+                self.assertIn(f'Le devis n’avait plus d’onduleur : « {voulu.nom} », que vous avez choisi, y est '
+                              'ajouté au prix du catalogue.', dits)
+                self._plus_rien_a_choisir()

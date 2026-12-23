@@ -646,6 +646,8 @@ MSG_RESYNC_PRIX_MANUEL = ('Prix saisi à la main sur « %s » : « %s » n’a p
 #: Lot 69 — l'utilisateur a choisi l'article du calepinage : le prix négocié de l'ancien ne se reporte pas.
 MSG_RESYNC_PRIX_NON_REPORTE = ('Le prix de « %s » au devis n’est pas repris pour « %s », que vous avez choisi : '
                                'le prix du catalogue est posé, sans remise sur la ligne.')
+MSG_RESYNC_ONDULEUR_AJOUTE = ('Le devis n’avait plus d’onduleur : « %s », que vous avez choisi, y est ajouté au '
+                              'prix du catalogue.')
 MSG_RESYNC_QUANTITE_MANUELLE = ('Quantité saisie à la main sur « %s » : la ligne est gardée telle quelle '
                                 '— retirez-la à la main s’il le faut.')
 #: Relecture (point 2) — la ligne a été changée À LA MAIN depuis que la désignation a été appliquée.
@@ -1093,15 +1095,26 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
     ligne ne le porte plus : le vendeur l'a changé à la main, la ligne est gardée et la phrase dite
     UNE fois (``onduleur_main`` du marqueur). Rend ``(1 si une ligne a bougé, changé à la main)``.
     ``repris`` (lot 22, C3) : l'onduleur est repris de l'original, les phrases le disent. ``a_trancher``
-    (P98-03) : la liste qui reçoit les deux articles d'une ligne gardée."""
+    (P98-03) : la liste qui reçoit les deux articles d'une ligne gardée. Sans ligne à poser, l'onduleur n'est
+    ajouté que si l'utilisateur l'a CHOISI (``onduleur_choisi``)."""
     from apps.ventes.domain.choix_article import ligne_comparee
     from apps.ventes.domain.etape_composer import _fiche_tarifee
+    from apps.ventes.domain.lignes import creer_ligne
+    from apps.ventes.domain.resynchronisation import _ordre_suivant
 
     produit = _fiche_tarifee(verrou.company, impose['produit_id'])
     ligne = ligne_comparee(onduleurs, impose['produit_id'], impose['categorie'],
                            les_deux=scenario == COMPOSITION_LES_DEUX)
-    if produit is None or ligne is None:
+    choisi = bool(stocke.get('onduleur_choisi'))
+    if produit is None or (ligne is None and not choisi):
         return 0, False
+    if ligne is None:
+        creer_ligne(verrou, produit=produit, designation=produit.nom, quantite=Decimal(impose['nombre']),
+                    prix_unitaire=Decimal(produit.prix_vente), remise=Decimal('0'), ordre=_ordre_suivant(verrou),
+                    **({'variante': 'sans' if impose['categorie'] == 'onduleur_reseau' else 'avec'}
+                       if scenario == COMPOSITION_LES_DEUX else {}))
+        avertissements.append(MSG_RESYNC_ONDULEUR_AJOUTE % produit.nom)
+        return 1, False
     if precedent == produit.pk and ligne.produit_id != produit.pk:
         if not stocke.get('onduleur_main'):
             avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE_A_LA_MAIN, repris) % (
@@ -1110,7 +1123,7 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
         return 0, True
     ancien = ligne.designation or ''
     if not _poser_produit(ligne, produit, impose['categorie'], avertissements, nombre=impose['nombre'],
-                          choisi=bool(stocke.get('onduleur_choisi'))):
+                          choisi=choisi):
         return 0, False
     if ancien != produit.nom:
         avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE if precedent and precedent != produit.pk
