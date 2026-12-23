@@ -267,7 +267,7 @@ class ContratDeLaCarteTest(SimpleTestCase):
 
     def test_chaque_ligne_porte_les_cles_de_la_carte(self):
         for cle, ligne in self._lignes().items():
-            for nom in ('kwc', 'production_kwh_an', 'production_nature', 'points_a_regler',
+            for nom in ('kwc', 'production_kwh_an', 'production_nature', 'production_calculee_le', 'points_a_regler',
                         'points_a_regler_lu_le', 'points_a_regler_perime',
                         'client_apercu', 'lead'):
                 self.assertIn(nom, ligne, cle)
@@ -462,10 +462,12 @@ class LectureDeLaCarteSansBaseTest(SimpleTestCase):
         from unittest import mock
 
         from apps.calepinage.services import lecture_liste
-        from apps.calepinage.services.lecture_liste import production_annuelle, production_nature
+        from apps.calepinage.services.lecture_liste import (production_annuelle, production_calculee_le,
+                                                            production_nature)
 
-        def ligne():
-            return SimpleNamespace(_liste_p50_texte='10106.4', _liste_modules_simules_texte='8',
+        def ligne(calcule_le='2026-10-02T14:20:00Z'):
+            return SimpleNamespace(_liste_simulation_calculee_le=calcule_le, _liste_p50_texte='10106.4',
+                                   _liste_modules_simules_texte='8',
                                    _liste_mesures={'modules': 8},
                                    **{lecture_liste._ATTR_HASH_SIMULATION: 'a' * 64,
                                       lecture_liste._ATTR_PARTIES: {'pertes': 'a' * 64, 'site': 'c' * 64}})
@@ -475,11 +477,15 @@ class LectureDeLaCarteSansBaseTest(SimpleTestCase):
             perimee = ligne()
             self.assertIsNone(production_annuelle(perimee))
             self.assertEqual(production_nature(perimee), 'simulation_perimee')
+            self.assertIsNone(production_calculee_le(perimee))
         with mock.patch(cible, return_value={'pertes': 'a' * 64}) as jour:
             fraiche = ligne()
             self.assertEqual(production_annuelle(fraiche), 10106)
-            self.assertEqual(production_nature(fraiche), 'simulation')
+            self.assertEqual(production_nature(fraiche), 'simulation_non_verifiee')
+            self.assertEqual(production_calculee_le(fraiche), '2026-10-02T14:20:00Z')
             self.assertEqual(jour.call_count, 1)  # jugée UNE fois par ligne
+            for illisible in (None, '', 'hier', '2026-13-40T00:00:00Z'):
+                self.assertIsNone(production_calculee_le(ligne(illisible)), illisible)
 
 
 class CompteursEtCarteDeLaListeTest(BaseApiCalepinage):

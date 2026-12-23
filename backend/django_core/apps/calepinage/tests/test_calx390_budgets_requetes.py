@@ -683,7 +683,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertLessEqual(len(capture_16.captured_queries), budget_du_manifeste(LISTE)[0] + 2)
         self.assertEqual((len(lignes_8), len(lignes_16)), (8, 16))
         natures = {ligne['production_nature'] for ligne in lignes_16}
-        self.assertTrue({'simulation', 'simulation_perimee'} <= natures, natures)
+        self.assertTrue({'simulation_non_verifiee', 'simulation_perimee'} <= natures, natures)
         for ligne in lignes_16:
             self.assertFalse({'resultat', 'roof_layout', 'custom_data'} & set(ligne), sorted(ligne))
         self.assertEqual(len(capture_16.captured_queries), len(capture_8.captured_queries))
@@ -697,7 +697,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
     def test_a3_une_saisie_ou_un_reglage_change_perime_la_ligne_a_la_lecture_suivante(self):
         """La liste compare les empreintes par partie rangées par la simulation à celles des saisies du jour : une
         perte, une entrée électrique, un onduleur désigné, un raccordement ou un réglage de la société changés se
-        voient à la lecture SUIVANTE, sans attendre un cache, et la ligne redevient à jour quand la saisie revient."""
+        voient à la lecture SUIVANTE, sans attendre un cache, et la ligne n'est plus périmée quand la saisie revient."""
         from apps.calepinage.services import lecture_liste
         from apps.calepinage.services.electrique import CLE_ENTREE
         from apps.calepinage.services.raccordement import CLE_SAISIE
@@ -720,7 +720,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                                       'temoin_lot73': {'valeur': 1, 'source': 'essai', 'reference': ''}}
             return reglages
 
-        self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION)
+        self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION_NON_VERIFIEE)
         for nom, change in {
                 'pertes': {'pertes': [{'poste': 'salissure', 'valeur': 4.0}]},
                 'electrique': {'resultat': {**origine.resultat, CLE_ENTREE: {**entree, 'temperature_min_c': -7.0}}},
@@ -730,7 +730,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                 Calepinage.objects.filter(pk=pk).update(**change)
                 self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION_PERIMEE)
                 Calepinage.objects.filter(pk=pk).update(resultat=origine.resultat, pertes=origine.pertes)
-                self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION)
+                self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION_NON_VERIFIEE)
         with mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=reglages_changes):
             self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION_PERIMEE)
 
@@ -751,7 +751,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual(jugees & set(frais), set(frais[:-1]))
         natures = {ligne['id']: ligne['production_nature'] for ligne in lignes}
         self.assertEqual([natures[pk] for pk in frais],
-                         [lecture_liste.NATURE_SIMULATION] * (len(frais) - 1)
+                         [lecture_liste.NATURE_SIMULATION_NON_VERIFIEE] * (len(frais) - 1)
                          + [lecture_liste.NATURE_SIMULATION_PERIMEE])
 
     def _produits_reels(self, company, etiquette):
@@ -960,8 +960,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
     def test_a19_la_vraie_simulation_range_l_onduleur_retenu_et_ses_entrees(self):
         """Le VRAI ``simuler_calepinage`` (seule la composition de l'aperçu est doublée : elle prend l'onduleur
         réel de la ligne) range dans l'en-tête l'onduleur retenu, celui du devis, l'empreinte de ses entrées,
-        ``brouillon`` faux, et AUCUNE provenance (personne ne la lit). La liste sert alors le P50 rangé, « à jour »,
-        sans composer ; une perte changée ensuite le dit périmé, sans P50. Réglages : le mode
+        ``brouillon`` faux, et AUCUNE provenance (personne ne la lit). La liste sert alors le P50 rangé, non vérifié
+        et daté, sans composer ; une perte changée ensuite le dit périmé, sans P50. Réglages : le mode
         météo saisi du cas (``_reglages_du_cas``), sans lui la simulation refuse ; le matériel reste réel."""
         from apps.calepinage.services import devis_apercu
         from apps.calepinage.services.electrique import CLE_SIMULATION, enregistrer_fournisseur_temperatures
@@ -989,9 +989,64 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             Calepinage.objects.filter(pk=pk).update(pertes=[{'poste': 'salissure', 'valeur': 4.0}])
             (changee,), _capture = _lire_liste(self)
         self.assertEqual(compose.call_count, 0)
-        self.assertEqual((fraiche['production_nature'], fraiche['production_kwh_an']),
-                         ('simulation', int(round(ligne.resultat['production']['total']['p50_kwh']))))
+        self.assertEqual((fraiche['production_nature'], fraiche['production_kwh_an'],
+                          fraiche['production_calculee_le']),
+                         ('simulation_non_verifiee', int(round(ligne.resultat['production']['total']['p50_kwh'])),
+                          ligne.resultat[CLE_SIMULATION]['calcule_le']))
         self.assertEqual((changee['production_nature'], changee['production_kwh_an']), ('simulation_perimee', None))
+
+    def test_a21_la_liste_repete_le_verdict_rendu_a_l_ouverture_du_dossier(self):
+        """La liste ne voit pas une fiche technique changée : elle sert le P50 non vérifié avec sa date. Le dossier
+        ouvert (``GET resultat/``, le vrai) dit la simulation périmée : la liste le répète, sans requête de plus,
+        pour CETTE simulation, dans CETTE société ; la fiche revenue et le dossier rouvert lèvent le verdict, une
+        nouvelle simulation n'en hérite pas, et une variante évaluée ne range rien."""
+        from unittest.mock import patch
+
+        from apps.calepinage.services import lecture_liste
+        from apps.calepinage.services.electrique import CLE_SIMULATION, enregistrer_fournisseur_temperatures
+        from apps.stock.models import FicheTechnique
+
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        produits = self._produits_reels(self.company, 'a21')
+        self._semer_reelles(produits, 1, 'a21')
+        pk = Calepinage.objects.get(titre='Réelle 0').pk
+        ranger_la_simulation_du_jour(pk)
+        variante = creer_variante(Calepinage.objects.get(pk=pk), nom='V', roof_layout=LAYOUT, resultat={})
+        p50 = int(round(Calepinage.objects.get(pk=pk).resultat['production']['total']['p50_kwh']))
+        module = FicheTechnique.objects.filter(produit_id=produits['module'])
+
+        def carte():
+            (ligne,), capture = _lire_liste(self)
+            return (ligne['production_nature'], ligne['production_kwh_an']), len(capture.captured_queries)
+
+        def ouvrir(**parametres):
+            reponse = self.api.get(_url(RESULTAT, pk), parametres)
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            return reponse.data['simulation_perimee']
+
+        non_verifiee, perimee = ('simulation_non_verifiee', p50), ('simulation_perimee', None)
+        self.assertFalse(ouvrir())
+        self.assertEqual(carte()[0], non_verifiee)  # jugée à jour à l'instant, jamais promise pour la suite
+        module.update(noct_c=Decimal('51'), temp_coeff_pmax_pct_c=Decimal('-0.45'))
+        _servie, requetes = carte()
+        self.assertEqual(_servie, non_verifiee)
+        ouvrir(variante=variante.pk)
+        self.assertEqual(carte()[0], non_verifiee)
+        self.assertTrue(ouvrir())
+        self.assertEqual(carte(), (perimee, requetes))
+        with patch.object(lecture_liste, '_jugee_perimee', return_value=False):  # mutant : verdict oublié
+            self.assertEqual(carte()[0], non_verifiee)
+        module.update(noct_c=None, temp_coeff_pmax_pct_c=None)
+        self.assertFalse(ouvrir())
+        self.assertEqual(carte()[0], non_verifiee)
+        module.update(noct_c=Decimal('51'), temp_coeff_pmax_pct_c=Decimal('-0.45'))
+        self.assertTrue(ouvrir())
+        ligne = Calepinage.objects.get(pk=pk)
+        ligne.resultat[CLE_SIMULATION]['calcule_le'] = '2026-12-01T08:00:00Z'  # simulée de nouveau
+        Calepinage.objects.filter(pk=pk).update(resultat=ligne.resultat)
+        self.assertEqual(carte()[0], non_verifiee)
 
     def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
         from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi
