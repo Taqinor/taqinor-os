@@ -13,8 +13,9 @@ la simulation heure par heure (après), avec leur propre compte et leur plus gra
 Un devis envoyé, accepté ou signé ne change pas : il n'est pas listé.
 
 LECTURE SEULE. Aucun mode d'écriture n'existe : rien n'est enregistré, rien n'est mis
-en file (``selectors_calepinage.lecture_sans_relance``), aucun statut touché, aucun réglage créé (une société sans réglage tarifaire est listée
-sans écart plutôt que de passer par ``TariffSettings.get``, qui en créerait un).
+en file (``selectors_calepinage.lecture_sans_relance``), aucun statut touché, aucun
+réglage créé (une société sans réglage tarifaire est listée sans écart plutôt que de
+passer par ``TariffSettings.get``, qui en créerait un).
 
     python manage.py lister_devis_batterie_unique [--company <id>]
 """
