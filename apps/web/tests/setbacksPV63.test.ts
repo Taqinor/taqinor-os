@@ -331,6 +331,14 @@ describe('O106-3 — réduire le retrait d’extrémité ne fait jamais perdre d
     expect([...new Set(fautes)]).toEqual([]);
   });
 
+  it('toit plat : la dernière rangée est posée quand sa profondeur tient, sans exiger l’écart qui la suivrait', () => {
+    // 2,384 × cos 13° = 2,323 m par rangée : deux rangées et UN écart entre elles suffisent.
+    const pas = packConfig(rect(8.3, 12), LAT0, { family: 'south', tiltDeg: 13 }).portrait.rowPitchM;
+    const profondeur = pas + 2.384 * Math.cos(13 * DEG2RAD) + 0.02;
+    const { portrait } = packConfig(rect(8.3, profondeur), LAT0, { family: 'south', tiltDeg: 13, setbackM: 0 });
+    expect(new Set(portrait.panels.map((p) => p.cy.toFixed(3))).size).toBe(2);
+  });
+
   it('l’écart entre deux rangées (ombre portée) reste celui de la grille : jamais resserré', () => {
     for (const t of TOITS_O106) {
       for (const extremityM of LATERAUX_O106) {
