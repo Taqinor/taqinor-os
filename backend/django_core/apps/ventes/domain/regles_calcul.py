@@ -466,6 +466,25 @@ def accepte_ou_signe_avant_retrait(devis, retrait) -> bool:
     return _signe_electroniquement_avant_retrait(devis, retrait)
 
 
+def instant_schema_textes_entiers():
+    """P102-12 — l'instant RÉEL de mise en service de
+    :func:`schema_textes_entiers_ouvert` (``apps.ventes.selectors_deploiement``,
+    clé propre) ; ``None`` : pas encore en service. Import local : ce module est
+    importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_schema_textes_entiers as lire
+    return lire()
+
+
+def schema_textes_entiers_ouvert(devis) -> bool:
+    """P102-12 — le schéma unifilaire de ce devis (page du client et annexe du
+    PDF, ``electrical_service.rendre_schema_du_devis``) prend-il le dessin aux
+    textes ENTIERS ? Le dessin est refait à chaque lecture : un devis accepté ou
+    signé avant :func:`instant_schema_textes_entiers` garde, à l'octet, celui
+    qu'il a signé (D-ACAL-194). Tout autre devis, envoyé compris, prend le
+    dessin du jour (D-ACAL-181) ; signé depuis, il garde ce qu'il a lu."""
+    return not accepte_ou_signe_avant_retrait(devis, instant_schema_textes_entiers)
+
+
 def _ouvert_hors_signature_anterieure(devis, niveau, coupure, retrait=RETRAIT_COUPURES_LE) -> bool:
     """D-ACAL-194 (fondateur 05/12/2026) — coupure RETIRÉE : tout devis prend le
     rendu d'aujourd'hui, envoyé compris ; seul un devis que l'ancienne règle

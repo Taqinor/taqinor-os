@@ -16,6 +16,7 @@ import hashlib
 import re
 import uuid
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import Client as DjangoClient, TestCase
@@ -568,6 +569,7 @@ class DevisSigneGardeSonDessinTest(MontageDevisElectrique, TestCase):
     #: cartouche). Une référence d'archive : elle ne se refige pas.
     DESSIN_SIGNE = {
         ShareLink.NIVEAU_CONFIANCE: "b9633526658fe190edd7df7fd24f388647147c5872a1284ba6b8828f232bb59d",
+        "annexe": "08d2682233bd559d845185f6c5e2b0c4899dacceffa78610b56a72ee3cf90c16",
         ShareLink.NIVEAU_STANDARD: "585003ec253e6bb19c1a594600bfd095b211e0f0295261b96ebeffd48e71b98b",
     }
 
@@ -581,12 +583,19 @@ class DevisSigneGardeSonDessinTest(MontageDevisElectrique, TestCase):
         self.devis = Devis.objects.get(pk=self.devis.pk)
         self._concevoir()
 
+    #: Doublure de l'instant de mise en service des textes entiers.
+    INSTANT = datetime.datetime(2026, 12, 20, 9, tzinfo=datetime.timezone.utc)
+
+    def _en_service(self):
+        return mock.patch(
+            "apps.ventes.selectors_deploiement.instant_schema_textes_entiers", return_value=self.INSTANT)
+
     def _dates(self, envoi, *, signe_le=None, **champs):
         """Le devis envoyé le jour ``envoi`` ; signé électroniquement si ``signe_le``."""
         utc = datetime.timezone.utc
         envoi = datetime.datetime(*envoi, 10, tzinfo=utc)
         if signe_le:
-            champs["statut"] = Devis.Statut.ACCEPTE
+            champs.update(statut=Devis.Statut.ACCEPTE, date_acceptation=datetime.date(*signe_le))
             DevisSignature.objects.create(
                 company=self.company, devis=self.devis, signataire_nom="Client PV81",
                 consentement_explicite=True, signed_at=datetime.datetime(*signe_le, 10, tzinfo=utc))
@@ -627,3 +636,69 @@ class DevisSigneGardeSonDessinTest(MontageDevisElectrique, TestCase):
         DevisSignature.objects.filter(devis=self.devis).delete()
         self._dates((2026, 11, 10), signe_le=(2026, 11, 12), regles_calcul=14)
         self._assert_dessin_signe(self._annexe(), "annexe")
+
+    def test_un_devis_accepte_a_la_main_garde_aussi_son_dessin(self):
+        """Accepté sans signature électronique, avant la mise en service."""
+        self._dates((2026, 12, 15), statut=Devis.Statut.ACCEPTE, date_acceptation=datetime.date(2026, 12, 17))
+        with self._en_service():
+            self._assert_dessin_signe(self._page(), ShareLink.NIVEAU_CONFIANCE)
+
+    def test_un_devis_envoye_non_signe_prend_le_dessin_du_jour(self):
+        self._dates((2026, 12, 15), statut=Devis.Statut.ENVOYE)
+        with self._en_service():
+            svg = self._page()
+        self.assertIn("<svg", svg)
+        self.assertEqual(self._coupes(svg), [])
+
+    def test_signe_apres_la_mise_en_service_le_dessin_ne_revient_pas(self):
+        """Le client a lu les textes entiers : signer ne les recoupe pas."""
+        self._dates((2026, 12, 15), statut=Devis.Statut.ENVOYE)
+        with self._en_service():
+            lu = self._page()
+            self._dates((2026, 12, 15), signe_le=(2026, 12, 21))
+            self.assertEqual(self._page(), lu)
+        self.assertEqual(self._coupes(lu), [])
+
+    def test_relie_a_un_calepinage_le_devis_signe_garde_son_dessin(self):
+        from apps.calepinage.models import Calepinage
+        Calepinage.objects.create(
+            company=self.company, devis=self.devis, client=self.crm_client, titre="PV81",
+            roof_layout={"version": 2, "zones": []})
+        self._dates((2026, 11, 10), signe_le=(2026, 11, 12), regles_calcul=14)
+        with self._en_service():
+            self._assert_dessin_signe(self._annexe(), "annexe")
+            self._assert_dessin_signe(self._page(), "annexe")
+
+    def test_le_pdf_signe_stocke_est_remis_sans_etre_refait(self):
+        """« Télécharger » compare les données du jour à celles du fichier
+        stocké : le dessin signé n'a pas bougé, le fichier est remis tel quel."""
+        from apps.ventes.quote_engine import clean_pdf_options
+        from apps.ventes.quote_engine.builder import build_quote_data, empreinte_donnees_pdf
+        self._dates((2026, 11, 10), signe_le=(2026, 11, 12), regles_calcul=14)
+        options = clean_pdf_options({"include_annexe_technique": True})
+        donnees = build_quote_data(
+            self.devis, dict(options, _embed_roof_render=True, _embed_calepinage_planche=True))
+        self._assert_dessin_signe(donnees["sld_svg"], "annexe")
+        cle = "devis/%s/signe.pdf" % self.company.pk
+        Devis.objects.filter(pk=self.devis.pk).update(
+            fichier_pdf=cle, pdf_render_meta={"options": options, "empreinte": empreinte_donnees_pdf(donnees)})
+        from rest_framework.test import APIClient
+        api = APIClient()
+        api.force_authenticate(User.objects.create_user(
+            username="pv81-resp", password="x", role_legacy="responsable", company=self.company))
+        with self._en_service(), \
+                mock.patch("apps.ventes.quote_engine.builder.generate_premium_devis_pdf",
+                           return_value="refait.pdf") as refait, \
+                mock.patch("apps.ventes.utils.pdf.download_pdf", return_value=b"%PDF-1.4 signe") as lecture:
+            resp = api.get("/api/django/ventes/devis/%s/telecharger-pdf/" % self.devis.pk)
+        self.assertEqual(resp.status_code, 200)
+        refait.assert_not_called()
+        lecture.assert_called_once_with(cle)
+
+    def test_l_instant_lu_est_pose_par_la_mise_en_service(self):
+        from apps.ventes import selectors_deploiement as deploiement
+        self.addCleanup(deploiement.oublier_instant_retrait_coupures)
+        deploiement.oublier_instant_retrait_coupures()
+        self.assertIsNone(deploiement.instant_schema_textes_entiers())
+        deploiement.marquer_mise_en_service()
+        self.assertIsNotNone(deploiement.instant_schema_textes_entiers())
