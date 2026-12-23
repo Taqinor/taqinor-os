@@ -17,8 +17,6 @@ import {
   obstacleFromDrag,
   defaultObstacle,
   scaledObstacle,
-  resizedObstacle,
-  withHeight,
   withProvenance,
   duplicatedObstacle,
   gridPositions,
@@ -95,6 +93,7 @@ import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN } from './ban
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { obstacleHorsDesPans, MOTIF_OBSTACLE_HORS_PAN, positionDeCopie, obstacleDansLePan, obstaclesSurLeToit, pansDuToit, panQuiContient, rangerDansLeurPan, panDuClic, obstaclesDuPan, motifApresGeste, panQuiRecoit } from './obstacleHorsToit'; // ACAL2143, lot 65, Rejeu 32, D-ACAL-317
+import { brancherCotes, direSousChamp, purgerRefus, refusDeRayon } from './obstacleSaisie'; // OBS-VAL
 
 /** CAL72 — provenances proposées (vocabulaire `core.calepinage.types.Provenance`), avec
  *  libellé FR + note « bloque le compte » pour PLAN/DEVINE. */
@@ -1063,6 +1062,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   const alleeLargeurEl = $<HTMLInputElement>('rp9-allee-largeur');
   const alleeReglageEl = $('rp9-allee-reglage');
   const formeMotifEl = $('rp9-forme-motif');
+  obsRayonEl?.addEventListener('change', () => direSousChamp(obsRayonEl, refusDeRayon(obsRayonEl.value))); // OBS-VAL
   const alleeBandeauEl = $('rp9-allee-bandeau');
 
   /** Affiche (ou efface) un refus NOMMÉ, dans le panneau ET dans le bandeau de statut. */
@@ -1209,6 +1209,9 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
 
   /** CALX104 — pose l'obstacle circulaire au point cliqué, au rayon SAISI. */
   function poserObstacleCercle(centre: LngLat): boolean {
+    const horsBornes = refusDeRayon(obsRayonEl?.value ?? ''); // OBS-VAL
+    if (obsRayonEl) direSousChamp(obsRayonEl, horsBornes);
+    if (horsBornes) return false;
     const verdict = obstacleCercle(prochainId('obs', tousLesObstacles(ctx)), centre, nombreSaisi(obsRayonEl?.value));
     if (!verdict.ok) {
       direRefusForme(verdict.motif);
@@ -1447,6 +1450,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     const o = ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null;
     if (obsEditPanel) obsEditPanel.hidden = !o;
     syncEngageBanner(); // CAL72 — visible même sans sélection (porte sur TOUS les obstacles)
+    purgerRefus(o?.id ?? null, obsLengthEl, obsWidthEl, obsHeightEl); // OBS-VAL
     if (!o) return;
     if (obsLengthEl && document.activeElement !== obsLengthEl) obsLengthEl.value = fmt1(o.lengthM);
     if (obsWidthEl && document.activeElement !== obsWidthEl) obsWidthEl.value = fmt1(o.widthM);
@@ -1865,23 +1869,10 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   // W81 — on borne (clampDim, snap <0,5 → 0,5) et on recalcule à la VALIDATION
   // (`change` : blur ou Entrée), JAMAIS à chaque frappe. Sur `input`, écraser un
   // « 0. » ou un « 0,7 » en cours de saisie le ramenait à 0,5 au milieu de la
-  // frappe et relançait le re-pavage. Aucune saisie n'est rejetée : la valeur
-  // tapée vit librement dans le champ et n'est bornée qu'au commit.
+  // frappe et relançait le re-pavage. OBS-VAL : au commit, une cote hors bornes est
+  // refusée sous son champ (la valeur précédente reste).
   const parseNum = (s: string): number => parseFloat((s || '').replace(/\s/g, '').replace(',', '.'));
-  obsLengthEl?.addEventListener('change', () => {
-    if (!ctx.selectedObsId) return;
-    const L = parseNum(obsLengthEl.value);
-    if (!Number.isFinite(L)) return;
-    updateSelected((o) => resizedObstacle(o, L, o.widthM));
-  });
-  obsWidthEl?.addEventListener('change', () => {
-    if (!ctx.selectedObsId) return;
-    const w = parseNum(obsWidthEl.value);
-    if (!Number.isFinite(w)) return;
-    updateSelected((o) => resizedObstacle(o, o.lengthM, w));
-  });
-  // PV61 — changer le TYPE ne touche pas la géométrie : il ne change que le dégagement,
-  // donc on re-pave (recalc) pour que le calepinage reflète le nouveau recul.
+  brancherCotes({ longueur: obsLengthEl, largeur: obsWidthEl, hauteur: obsHeightEl }, () => ctx.obstacles.find((x) => x.id === ctx.selectedObsId) ?? null, updateSelected, fmt1); // OBS-VAL
   obsTypeEl?.addEventListener('change', () => {
     if (!ctx.selectedObsId) return;
     const type = obsTypeEl.value as ObstacleType;
@@ -1896,12 +1887,6 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
 
   // CAL66 — hauteur saisie (même règle W81 : au `change`, jamais à chaque frappe ; vide ⇒
   // efface la hauteur, retour à « obstacle plan », jamais un 0 inventé).
-  obsHeightEl?.addEventListener('change', () => {
-    if (!ctx.selectedObsId) return;
-    const raw = obsHeightEl.value.trim();
-    const h = raw ? parseNum(raw) : null;
-    updateSelected((o) => withHeight(o, h));
-  });
   obsHeightEl?.addEventListener('blur', syncObsEdit);
 
   // CAL72 — provenance : ne change ni géométrie ni dégagement, mais peut lever/poser le

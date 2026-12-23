@@ -1780,3 +1780,69 @@ describe('ACAL2152 — le titre d’une zone sur la carte n’emploie aucun mot 
     expect(titreZone({ nature: 'PREFEREE' })).toBe('préférée');
   });
 });
+
+// OBS-VAL — une cote absurde était REMPLACÉE sans un mot (500 m → 30, 0 → 0,5, hauteur négative → effacée).
+describe('OBS-VAL — une cote hors bornes est refusée et dite sous son champ', () => {
+  const champ = (id: string) => `<label class="block"><input type="text" id="${id}" /></label>`;
+  const monter = () => {
+    document.body.innerHTML = `<div><button id="rp9-obstacle"></button></div><div id="rp9-obs-edit">${champ('rp9-obs-length')}${champ('rp9-obs-width')}${champ('rp9-obs-height')}</div>`;
+    const o = { id: 'obs-1', centerLng: -7.6, centerLat: 33.5, lengthM: 2, widthM: 3, heightM: 1.2 };
+    const autre = { ...o, id: 'obs-2' };
+    const compte = { historique: 0, calculs: 0, statuts: [] as string[] };
+    const ctx = { obstacles: [o, autre], selectedObsId: 'obs-1', obstacleMode: false, environment: [], closed: false, vertices: [], activeAreaId: 'a1', areas: [], pushWorkshopHistory: () => { compte.historique += 1; } } as unknown as Ctx;
+    const clics: ((e: unknown) => void)[] = [];
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: (ev: string, fn: (e: unknown) => void) => { if (ev === 'click') clics.push(fn); }, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => { compte.calculs += 1; }, setStatus: (m: string) => compte.statuts.push(m), redrawTrace: () => {} });
+    const el = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const saisir = (id: string, v: string) => { el(id).value = v; el(id).dispatchEvent(new window.Event('change')); };
+    const phrase = (id: string) => el(id).parentElement!.querySelector('[role="alert"]')?.textContent ?? '';
+    const cliquer = () => clics.forEach((f) => f({ lngLat: { lng: -7.6, lat: 33.5 } }));
+    return { ctx, ui, compte, el, saisir, phrase, cliquer };
+  };
+  it.each([
+    ['rp9-obs-length', '500', 'La longueur doit être entre 0,5 m et 30 m.', '2,0'],
+    ['rp9-obs-width', '0', 'La largeur doit être entre 0,5 m et 30 m.', '3,0'],
+    ['rp9-obs-width', '-2', 'La largeur doit être entre 0,5 m et 30 m.', '3,0'],
+    ['rp9-obs-length', '', 'La longueur doit être entre 0,5 m et 30 m.', '2,0'],
+    ['rp9-obs-height', '500', 'La hauteur doit être entre 0,1 m et 30 m.', '1,2'],
+    ['rp9-obs-height', '-1', 'La hauteur doit être entre 0,1 m et 30 m.', '1,2'],
+    ['rp9-obs-height', 'abc', 'La hauteur doit être entre 0,1 m et 30 m.', '1,2'],
+  ])('%s = « %s » : refusé, la valeur reste, rien n’est recalculé', (id, saisie, bornes, garde) => {
+    const { ctx, compte, el, saisir, phrase } = monter();
+    saisir(id, saisie);
+    expect(phrase(id)).toContain(bornes);
+    expect(phrase(id)).toContain('La valeur précédente est gardée.');
+    expect(el(id).value).toBe(garde);
+    expect(el(id).getAttribute('aria-invalid')).toBe('true');
+    expect(ctx.obstacles[0]).toMatchObject({ lengthM: 2, widthM: 3, heightM: 1.2 });
+    expect(compte).toMatchObject({ historique: 0, calculs: 0 });
+  });
+  it('la phrase disparaît à la saisie valide suivante ; la hauteur vidée reste permise', () => {
+    const { ctx, saisir, phrase, el } = monter();
+    saisir('rp9-obs-length', '500');
+    saisir('rp9-obs-length', '4,5');
+    expect(phrase('rp9-obs-length')).toBe('');
+    expect(el('rp9-obs-length').hasAttribute('aria-invalid')).toBe(false);
+    expect(ctx.obstacles[0].lengthM).toBe(4.5);
+    saisir('rp9-obs-height', '');
+    expect(phrase('rp9-obs-height')).toBe('');
+    expect(ctx.obstacles[0].heightM).toBeUndefined();
+  });
+  it('choisir un autre obstacle efface la phrase', () => {
+    const { ui, saisir, phrase } = monter();
+    saisir('rp9-obs-width', '99');
+    ui.selectObstacle('obs-2');
+    expect(phrase('rp9-obs-width')).toBe('');
+  });
+  it('un rayon hors bornes ne pose rien et le dit sous le champ du rayon', () => {
+    const { ctx, ui, el, saisir, cliquer } = monter();
+    ui.armerTrace('cercle');
+    saisir('rp9-obs-rayon', '40');
+    cliquer();
+    expect(ctx.obstacles).toHaveLength(2);
+    const bloc = el('rp9-obs-rayon').closest('label')!.parentElement!;
+    expect(bloc.textContent).toContain('Le rayon doit être entre 0,25 m et 15 m.');
+    saisir('rp9-obs-rayon', '1');
+    expect(bloc.textContent).not.toContain('Le rayon doit être');
+  });
+});
