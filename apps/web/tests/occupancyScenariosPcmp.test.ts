@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { occupancyScenarios } from '../src/lib/proposition';
+import { phraseTailleComportement } from '../src/lib/proposition/tailleComportement';
 import { OCCUPANCY_IDS } from '../src/lib/dayProfiles';
 import { lirePageProposition } from './astroBlocsHelper';
 
@@ -123,10 +124,20 @@ describe('Source pin — la page CÂBLE bien le comparatif serveur', () => {
   });
 
   it('porte le message d’installation optimale dans les trois langues', () => {
-    expect(CODE).toContain('Installation optimale pour ce comportement');
-    expect(CODE).toContain('Optimal system for this behaviour');
-    expect(CODE).toContain('Votre devis est déjà optimal pour ce profil.');
-    expect(CODE).toContain('Your quote is already optimal for this profile.');
+    expect(CODE).toContain('phraseTailleComportement(s.optimal, occScenarios)');
+    const devis = { kwcDevis: 7.1, batterieKwhDevis: 4.6, avecBatterie: true };
+    const opt = { kwc: 4.97, panneaux: 7, batterieKwh: 4.6, avecBatterie: true, economieMad: 5803, identiqueAuDevis: false };
+    const ici = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
+    // P97-09 — jamais « optimale » en contradiction muette avec le devis : la taille du devis est dite à côté.
+    const p = phraseTailleComportement(opt, devis)!;
+    expect(ici(p.fr)).toBe('Pour ce comportement, le meilleur équilibre entre prix et économies se situe à 4,97 kWc + 4,6 kWh de batterie (environ 5 803 MAD économisés par an). Votre devis prévoit 7,1 kWc + 4,6 kWh de batterie.');
+    expect(ici(p.en)).toContain('Your quote provides 7,1 kWp');
+    expect(p.ar).toContain('عرضكم');
+    // Un nombre non servi retire son morceau de phrase, jamais remplacé.
+    expect(phraseTailleComportement({ ...opt, economieMad: null }, { ...devis, kwcDevis: null })!.fr)
+      .toBe('Pour ce comportement, le meilleur équilibre entre prix et économies se situe à 4,97 kWc + 4,6 kWh de batterie.');
+    expect(phraseTailleComportement({ ...opt, identiqueAuDevis: true }, devis)!.en).toBe('Your quote is already optimal for this profile.');
+    expect(phraseTailleComportement(null, devis)).toBeNull();
   });
 
   it('les libellés du comparatif sont traduisibles (data-i18n fr/en/ar)', () => {

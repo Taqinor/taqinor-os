@@ -311,6 +311,7 @@ import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/pr
 import { ctaEstUnStatut, libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
 import { tauxAnnuelsCran } from '../../lib/proposition/batterieAnnee';
 import { phraseRemplacementOnduleur } from '../../lib/proposition/remplacementOnduleur';
+import { phraseTailleComportement } from '../../lib/proposition/tailleComportement';
 import { lienDevisActualise, libellesHorsSignature } from '../../lib/proposition/horsSignature';
 import { libellesVue3d, modulesHorsToiture } from '../../lib/proposition/champSol'; // P97-01
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
@@ -1636,8 +1637,6 @@ const occSelected: OccupancyId | null = occScenarios
      ?? occScenarios.profilReel
      ?? occScenarios.scenarios[0].occupancy)
   : null;
-/** kWh de batterie rendus sans décimale inutile (10 et non 10,0). */
-const occKwh = (v: number) => (Number.isInteger(v) ? String(v) : formatNumber(v, 1));
 /** Un libellé dans les trois langues de la page (data-i18n fr/en/ar). */
 type OccTri = { fr: string; en: string; ar: string };
 /**
@@ -1679,33 +1678,6 @@ const occTauxTri = (s: {
     ar: bouts('الاستهلاك الذاتي', 'التغطية'),
   };
 };
-/**
- * « L'installation optimale pour ce comportement » — LA RECOMMANDATION DU
- * MOTEUR pour cette silhouette, jamais une règle inventée ici. `null` quand le
- * moteur ne recommande rien (catalogue incomplet) : on se tait plutôt que de
- * proposer une taille au hasard.
- */
-const occOptimalTri = (s: {
-  optimal: { kwc: number; batterieKwh: number; avecBatterie: boolean; identiqueAuDevis: boolean | null } | null;
-}): OccTri | null => {
-  const o = s.optimal;
-  if (!o) return null;
-  if (o.identiqueAuDevis === true) {
-    return {
-      fr: 'Votre devis est déjà optimal pour ce profil.',
-      en: 'Your quote is already optimal for this profile.',
-      ar: 'عرضكم مثالي بالفعل لهذا النمط.',
-    };
-  }
-  const kwc = formatNumber(o.kwc, 2);
-  const batt = o.avecBatterie && o.batterieKwh > 0 ? occKwh(o.batterieKwh) : null;
-  return {
-    fr: `Installation optimale pour ce comportement : ${kwc} kWc${batt ? ` + ${batt} kWh de batterie` : ''}.`,
-    en: `Optimal system for this behaviour: ${kwc} kWp${batt ? ` + ${batt} kWh battery` : ''}.`,
-    ar: `النظام الأمثل لهذا السلوك: ${kwc} kWc${batt ? ` + ${batt} kWh بطارية` : ''}.`,
-  };
-};
-
 // ── L-ECO (ordre fondateur, 24/08/2026) — LE BANDEAU D'ÉCONOMIES SOUS LE
 //    GRAPHE « SUR UNE JOURNÉE ». « économies du jour type affiché (qui change
 //    avec la puce saison ET le profil), du mois, de l'année — l'année NE CHANGE
@@ -4712,7 +4684,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                     const eco = occEcoTri(s);
                     const eco2 = occEcoSecondTri(s);
                     const taux = occTauxTri(s);
-                    const optimal = occOptimalTri(s);
+                    const optimal = phraseTailleComportement(s.optimal, occScenarios);
                     return (
                       <div data-occ-panel={s.occupancy} hidden={s.occupancy !== occSelected}
                         class="mt-3 rounded-lg border border-white/10 bg-white/5 p-4">
