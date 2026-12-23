@@ -425,7 +425,7 @@ Trois fusions sans conflit. `check_forme_code` OK, `check_test_placement` OK, `c
 | Lot | Branche | Coupée de | Tête | État |
 |---|---|---|---|---|
 | Batterie classée par son rôle + tests « accepté inchangé » | `lot69/cloud2-batterie-par-role` | `cloud2-choix-article-restes` | — | en cours (opus) |
-| Légende des plans d'une grande toiture + réparation du garde de taille | `lot69/cloud2-plan-grand` | `cloud2-grande-toiture-serveur` | `5350624aba0` puis suite | câblage FAIT ; pose et garde EN COURS |
+| Légende des plans d'une grande toiture + réparation du garde de taille | `lot69/cloud2-plan-grand` | `cloud2-grande-toiture-serveur` | `a0c631e4faa` | FINI — remplace `cloud2-grande-toiture-serveur` |
 | Textes servis en clair | `lot69/cloud2-textes-serveur` | base | `c565ea9d1a0` | FINI |
 | Bandeau « Position approximative », reste ACAL2166 | `lot69/cloud2-bandeau-position` | base | `d062457a12a` | FINI, 1 décision |
 
@@ -489,6 +489,23 @@ Les autres branches non fusionnées (`-ecran`, `-outil`, `choix-article-restes`,
   Soit la masquer hors Toit / Panneaux (en choisissant le sort des messages d'erreur), soit la garder.
 - Gardes `check_forme_code` (rejoué par moi) et `check_test_placement` OK ; aucun `data-testid` neuf ; aucune ligne de test retirée.
 - Pas vérifié : CI ; navigateur avec un toit hydraté ou un long message de statut.
+
+### Plans d'une grande toiture, suite, et garde de taille RÉPARÉ (`lot69/cloud2-plan-grand`, tête `a0c631e4faa`)
+- GARDE RÉPARÉ (`dc1d77ea787`) : les 4 tests de P100-06 sont déplacés tels quels vers
+  `tests/test_elec_ratio_dc_ac.py` (442 lignes). `test_pret_a_envoyer.py` est revenu à son contenu de la base (diff contre
+  `5a2c22c56d1` vide, vérifié par moi). `check_forme_code --base origin/main` et `check_test_placement` : OK, REJOUÉS PAR
+  MOI sur la tête. 144 tests verts sur les deux modules.
+  → Cette branche contient tout `cloud2-grande-toiture-serveur` : la prendre À SA PLACE.
+- Plan de POSE (`ae1f81e3c05`, mise en forme `31c44a315`, empreinte refigée `a0c631e4faa`) : légende reportée en pages de
+  suite, A3 et A4. Test neuf rouge sans le correctif (301,0 > 297,0) puis vert ; `cal211`, `calx310`,
+  `acal_empreinte_livrable` 172 OK sur la tête. Plus aucun texte de pose hors page en hauteur à 400, 800 et 2 000. PDF de
+  pose à 400 / 800 / 2 000 : 4 / 4 / 6 pages (2 avant) — mesuré sur copie par la première lane.
+  SVG de 60 et 180 modules identiques à l'octet (pose A3, A4 par pan, câblage). `planche.py` : 1 997 lignes (sous 2 000,
+  vérifié par moi). `VERSION_RENDU` 4, garde de rendu stable (rejouée par moi, arbre inchangé).
+  ATTENTION : le commit intermédiaire `31c44a315` seul a une empreinte périmée ; la TÊTE est correcte.
+- 69 modules liés à `planche` / `planche_pan` lancés avant la mise en forme : 1 180 tests, 1 ignoré, 5 erreurs dues à des
+  doublons `__pycache__` dans la liste de la lane (dit par elle ; je ne l'ai pas rejoué), aucun autre échec.
+- Pas vérifié : CI, suite calepinage complète, PDF réels d'un vrai calepinage, lisibilité à 800 et 2 000.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
