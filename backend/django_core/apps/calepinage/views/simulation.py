@@ -355,7 +355,8 @@ def simuler(self, request, pk=None):
         if variante is None and par_le_moteur(calepinage):
             # ACAL2019 — niveau 15 : « Relancer le moteur » (relance forcée du moteur unique,
             # qui simule la pose) ; le 202 garde sa forme, l'identifiant est celui de son job.
-            job = soumettre_relance_du_moteur(calepinage, user=request.user, hash_entree=meta['hash_entree'])
+            job = soumettre_relance_du_moteur(calepinage, user=request.user, hash_entree=meta['hash_entree'],
+                                              forcer=forcer)
             return Response(accuse_de_simulation(job), status=status.HTTP_202_ACCEPTED)
 
         job = soumettre_sur_calepinage(

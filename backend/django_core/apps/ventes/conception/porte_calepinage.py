@@ -213,7 +213,8 @@ def productible_de_la_pose(company, calepinage_id, materiel):
     quand son résultat rangé est celui de la pose ; une pose jamais simulée ou dont la
     simulation est périmée est simulée pour ``materiel`` dans une tâche
     (:func:`contexte_de_pose` ``simuler``), mise en file et dite
-    (:class:`SimulationEnCours`) dans une requête. ``None`` sans calepinage."""
+    (:class:`SimulationEnCours`) dans une requête. ``None`` sans calepinage. P94-02 — ``forcer_pose``
+    dans l'état du contexte : la tâche re-simule UNE fois la pose, même à jour."""
     from apps.calepinage.selectors_devis import productible_pose_du_calepinage
     from apps.ventes.coherence.registre import TOLERANCES
     from apps.ventes.selectors_calepinage import calepinage_de_societe
@@ -224,12 +225,12 @@ def productible_de_la_pose(company, calepinage_id, materiel):
 
     def lire():
         return productible_pose_du_calepinage(calepinage, tolerance_kwc_ratio=TOLERANCES['kwc_calepinage_ratio'])
-    servi = lire()
+    servi, contexte = lire(), _CONTEXTE_POSE.get() or {}
+    forcer = bool(contexte.get('simuler') and contexte.get('forcer_pose'))
     # Jamais simulée, ou simulation d'une AUTRE pose (``kwc_simule`` absent) ; un résultat
     # incomplet (pertes non saisies) n'est pas refait : la simulation n'y changerait rien.
-    if servi is not None and not (servi.get('perime') and servi.get('kwc_simule') is None):
+    if servi is not None and not forcer and not (servi.get('perime') and servi.get('kwc_simule') is None):
         return servi
-    contexte = _CONTEXTE_POSE.get() or {}
     if contexte.get('simuler'):
         # Lot 22 (simulation 534) — l'issue dite est celle de la DERNIÈRE simulation de la
         # relance : un refus d'un premier appel (repli d'une désignation, autre option) ne
@@ -238,11 +239,12 @@ def productible_de_la_pose(company, calepinage_id, materiel):
         contexte.pop('manquants_pose', None)
         pose_simulee = calepinage.layout_hash or ''
         try:
-            rendu = simuler_la_pose(company, calepinage_id, materiel)
+            rendu = simuler_la_pose(company, calepinage_id, materiel, **({'forcer': True} if forcer else {}))
         except Exception as exc:
             # Lot 22 (simulation 534) — le moteur tait ce refus : la tâche le lit et le DIT.
             contexte['refus_pose'] = exc
             raise
+        contexte.pop('forcer_pose', None)  # faite : les lectures suivantes de la relance la servent
         if isinstance(rendu, dict) and rendu.get('complete') is False:
             contexte['manquants_pose'] = list(rendu.get('manquants') or [])
         calepinage.refresh_from_db()

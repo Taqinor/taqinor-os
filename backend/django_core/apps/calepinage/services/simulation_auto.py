@@ -418,17 +418,19 @@ def par_le_moteur(calepinage):
     return moteur_simule_la_pose()
 
 
-def soumettre_relance_du_moteur(calepinage, *, user, hash_entree):
+def soumettre_relance_du_moteur(calepinage, *, user, hash_entree, forcer=False):
     """ACAL2019 — le bouton au niveau 15 : UN job du kind ``calepinage`` (même accusé
     202, même suivi ``moteur/resultat/<job_id>/``) dont la tâche relance le moteur unique
     en forçant (``tasks.relancer_moteur_calepinage``). Le marqueur « simulation en cours »
-    porte ce job : l'écran dit « Simulation en cours… » par le même chemin."""
+    porte ce job : l'écran dit « Simulation en cours… » par le même chemin. ``forcer`` (P94-02) : la pose est
+    re-simulée même quand la simulation rangée est à jour (elle a omis la batterie du devis)."""
     from ..tasks import relancer_moteur_calepinage
 
-    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree)
+    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree,
+                            **({'forcer': True} if forcer else {}))
 
 
-def _soumettre_suivi(tache, calepinage, user, hash_entree):
+def _soumettre_suivi(tache, calepinage, user, hash_entree, **options):
     """UN job ``tache`` du kind ``calepinage`` sur ce calepinage, porté par le marqueur
     « simulation en cours » (l'écran dit « Simulation en cours… » par le même chemin)."""
     from core import cache as cache_tenant
@@ -437,7 +439,7 @@ def _soumettre_suivi(tache, calepinage, user, hash_entree):
 
     job = soumettre_sur_calepinage(
         tache, company=calepinage.company, user=user,
-        calepinage_id=calepinage.pk, nature=NATURE_SIMULATION)
+        calepinage_id=calepinage.pk, nature=NATURE_SIMULATION, **options)
     cache_tenant.set(calepinage.company_id, _cle_marqueur(calepinage),
                      {'hash_entree': hash_entree, 'job_id': job.pk}, timeout=DUREE_MARQUEUR_S)
     return job

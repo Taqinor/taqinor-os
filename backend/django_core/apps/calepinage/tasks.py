@@ -751,11 +751,13 @@ def _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec, materiel_m
     Rend le nouvel échec ``(champ, motif)`` ou ``None`` ; tout autre échec est rendu tel quel.
     Lot 69 (parcours-refus) — SEUL le refus « prix à renseigner » (``refus_code`` =
     ``CODE_PRIX_A_RENSEIGNER``) poursuit : un refus du matériel, une incompatibilité, un toit sans pan…
-    gardent l'échec d'avant, motif dit, rien de simulé ni de rangé."""
+    gardent l'échec d'avant, motif dit, rien de simulé ni de rangé. P94-02 — une simulation FORCÉE que ce
+    même refus a empêchée (``forcer_pose`` resté dans l'état) se fait ici aussi, sans échec à relire."""
     from .services.layout import code_prix_a_renseigner
 
-    refus_moteur = _refus_du_moteur(relance)
-    if (refus_moteur is None or echec != (refus_moteur['champ'], refus_moteur['motif'])
+    refus_moteur, forcer = _refus_du_moteur(relance), bool(etat.get('forcer_pose'))
+    if (refus_moteur is None or (echec != (refus_moteur['champ'], refus_moteur['motif'])
+                                 and not (forcer and echec is None))
             or _refus_brut_du_moteur(relance).get('refus_code') != code_prix_a_renseigner()
             or etat.get('refus_pose') is not None or etat.get('manquants_pose')):
         return echec
@@ -764,7 +766,7 @@ def _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec, materiel_m
     from .services.simulation import CLE_SIMULATION, SimulationRefusee
 
     try:
-        rendu = simuler_pose(calepinage)
+        rendu = simuler_pose(calepinage, **({'forcer': True} if forcer else {}))
     except (SimulationRefusee, MeteoIndecise) as refus:  # un refus NOMMÉ de la pose se dit tel quel
         return refus.champ or 'simulation', refus.motif
     if not rendu.get('complete'):
@@ -777,7 +779,7 @@ def _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec, materiel_m
 @shared_task(name='calepinage.relancer_moteur',
              soft_time_limit=LIMITE_DOUCE_SIMULATION_S, time_limit=LIMITE_DURE_SIMULATION_S)
 def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
-                               nature=NATURE_SIMULATION, reprise=None):
+                               nature=NATURE_SIMULATION, reprise=None, forcer=False):
     """ACAL2019 (niveau de règles 15) — le bouton « Relancer le moteur » hors requête :
     UNE relance FORCÉE du moteur unique (``services.layout.relancer_le_moteur``), qui
     exécute la simulation de la pose (ADEV149) et écrit ``Calepinage.resultat`` ; le job
@@ -815,6 +817,7 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         # SIMULE la pose (porte de la vente) ; sans ce contexte la porte de la pose levait
         # ``SimulationEnCours`` et le bouton finissait sur « erreur inattendue ».
         with transaction.atomic(), porte.contexte() as etat, noter_materiel_simule() as materiel_moteur:
+            etat['forcer_pose'] = forcer
             relance = relancer_le_moteur(calepinage, user=job.user)
             if _simulee_avant_la_conception(calepinage, relance, etat):
                 relance = relancer_le_moteur(calepinage, user=job.user)
@@ -850,7 +853,7 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         calepinage.refresh_from_db(fields=['resultat'])
         entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
         echec_de_la_pose = _refus_de_la_pose(calepinage, relance, etat, entete, materiel_moteur=materiel_moteur)
-        if echec_de_la_pose is not None:
+        if echec_de_la_pose is not None or etat.get('forcer_pose'):
             echec_de_la_pose = _pose_malgre_le_refus_du_moteur(calepinage, relance, etat, echec_de_la_pose,
                                                                materiel_moteur=materiel_moteur)
             entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
