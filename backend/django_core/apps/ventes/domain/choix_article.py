@@ -118,16 +118,18 @@ def exiger_le_choix(devis, resultat, *, libre=False):
 
 def suivre_le_calepinage(devis, elements):
     """L'utilisateur garde le CALEPINAGE pour ces ``elements`` (``onduleur``, ``batterie``) : la prochaine mise à
-    jour posera l'article désigné, même sur une ligne changée à la main. Les lignes ne bougent pas ici : l'aperçu
-    puis la mise à jour restent le seul chemin d'écriture. Rend vrai quand le brouillon a été marqué."""
+    jour posera l'article désigné, même sur une ligne changée à la main ou à prix négocié (``<article>_choisi`` du
+    marqueur, que cette mise à jour consomme). Les lignes ne bougent pas ici : l'aperçu puis la mise à jour restent
+    le seul chemin d'écriture. Rend vrai quand le brouillon a été marqué."""
     from django.db import transaction
 
     from apps.ventes.models import Devis
 
     from .creation_calepinage import CLE_DESIGNATIONS
 
-    retirees = {cle for element in elements if element in LIBELLES for cle in (element, f'{element}_main')}
-    if not retirees:
+    choisis = [element for element in elements if element in LIBELLES]
+    retirees = {cle for element in choisis for cle in (element, f'{element}_main')}
+    if not choisis:
         return False
     with transaction.atomic():
         verrou = (Devis.objects.select_for_update()
@@ -136,6 +138,7 @@ def suivre_le_calepinage(devis, elements):
             return False
         ancien = verrou.roof_layout.get(CLE_DESIGNATIONS)
         marqueur = {cle: valeur for cle, valeur in (ancien or {}).items() if cle not in retirees}
+        marqueur.update({f'{element}_choisi': True for element in choisis})
         if marqueur == ancien:
             return False
         verrou.roof_layout = dict(verrou.roof_layout, **{CLE_DESIGNATIONS: marqueur})

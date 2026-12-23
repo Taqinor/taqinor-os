@@ -19,7 +19,10 @@ from unittest import mock
 from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage
+from apps.calepinage.services.electrique import CLE_ENTREE
+from apps.calepinage.services.layout import enregistrer_layout
 from apps.crm.models import Client, Lead
+from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis
 
 from .test_api_liste import BaseApiCalepinage, url_detail
@@ -533,3 +536,94 @@ class ApercuBrouillonLibreSansBaseTest(SimpleTestCase):
         self.assertTrue(lit_les_devis(compte(COMMERCIAL_PERMISSIONS)))
         self.assertTrue(lit_les_devis(compte(DIRECTEUR_PERMISSIONS)))
         self.assertFalse(lit_les_devis(None))
+
+
+class ChoixDuCalepinageTest(BaseApiCalepinage):
+    """Lot 69 — « garder le calepinage » va jusqu'au bout : l'article choisi est posé par la mise à jour, et
+    l'écart montré est celui que la mise à jour demande de trancher. Catalogue tarifé, HTTP réel."""
+
+    RESEAU_5 = 'Onduleur réseau Huawei 5kW Monophasé'
+    HYBRIDE_5 = 'Onduleur hybride Deye 5kW Monophasé'
+
+    def setUp(self):
+        super().setUp()
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        from .test_acal_cible_lead import ranger_conception
+
+        seed_catalogue(self.company)
+        self.lead.taille_souhaitee_kwc = Decimal('5')
+        self.lead.save(update_fields=['taille_souhaitee_kwc'])
+        ranger_conception(lead=self.lead, nb=9)
+
+    def _produit(self, nom, prix=None):
+        if prix is None:
+            return Produit.objects.get(company=self.company, nom=nom)
+        return Produit.objects.create(company=self.company, nom=nom, sku=f'CHOIX-{nom}'[:50],
+                                      prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=5)
+
+    def _generer(self, designe, scenario='reseau', **saisie):
+        """Un devis en brouillon né du calepinage, avec l'onduleur ``designe`` à l'étape Électrique."""
+        toit = {'areas': [{'vertices': [[0, 0], [10, 0], [10, 6], [0, 6]], 'obstacles': [], 'roofType': 'flat',
+                           'pitch': 10, 'azimuth': 180}],
+                'scenario': scenario, 'scenarioSource': 'choix',
+                'result': {'panels': 10, 'kwc': 5.5, 'annualKwh': 9000, 'savings': 7600}}
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Choix')
+        enregistrer_layout(self.calepinage, toit, user=self.user)
+        entree = {'onduleur_produit': self._produit(designe).pk, 'nombre_onduleurs': 1, **saisie}
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            resultat=dict(self.calepinage.resultat or {}, **{CLE_ENTREE: entree}))
+        self.base = url_detail(self.calepinage.pk)
+        genere = self.api.post(f'{self.base}generer-devis/', {}, format='json')
+        self.assertEqual(genere.status_code, 201, genere.data)
+        return Devis.objects.get(pk=genere.data['devis'])
+
+    def _changer(self, devis, debut_du_nom, **valeurs):
+        """La ligne du devis changée à la main, comme le fait l'éditeur du devis."""
+        ligne = next(li for li in devis.lignes.all() if li.designation.startswith(debut_du_nom))
+        if 'produit' in valeurs:
+            valeurs = {'designation': valeurs['produit'].nom, 'prix_unitaire': valeurs['produit'].prix_vente, **valeurs}
+        LigneDevis.objects.filter(pk=ligne.pk).update(**valeurs)
+        return ligne.pk
+
+    def _vus(self):
+        return self.api.get(f'{self.base}ecarts-devis/').data
+
+    def _garder(self, cote):
+        choix = self.api.post(f'{self.base}arbitrer-devis/', {'garde': cote, 'jeton': self._vus()['jeton']},
+                              format='json')
+        self.assertEqual(choix.status_code, 200, choix.data)
+
+    def _mettre_a_jour(self, attendu=200):
+        reponse = self.api.post(f'{self.base}sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, attendu, reponse.data)
+        return reponse.data
+
+    def _plus_rien_a_choisir(self):
+        self.assertEqual(self._vus()['ecarts'], [])
+        self._mettre_a_jour()
+
+    def test_prix_negocie_le_calepinage_choisi_est_pose_au_prix_du_catalogue_et_c_est_dit(self):
+        """Le prix négocié d'un article ne vaut pas pour un autre ; avant, 200 sans effet puis 409, sans fin."""
+        batterie = self._produit('Batterie Dyness 5 kWh')
+        devis = self._generer(self.HYBRIDE_5, 'avec', batterie={'produit': batterie.pk, 'packs': 1})
+        poses = []
+        for nom, autre, prix in ((self.HYBRIDE_5, 'Onduleur hybride Deye 8kW Monophasé', '26000'),
+                                 (batterie.nom, 'Batterie Lithium 7 kWh', '21000')):
+            pk = self._changer(devis, nom, produit=self._produit(autre, prix), prix_unitaire=Decimal('15000'),
+                               prix_manuel=True, remise=Decimal('5'))
+            poses.append((pk, self._produit(nom), autre))
+        self._mettre_a_jour(attendu=409)
+        self._garder('calepinage')
+        annonce = self.api.get(f'{self.base}apercu-resync/').data
+        dits = self._mettre_a_jour()['avertissements']
+        for pk, voulu, ancien in poses:
+            ligne = LigneDevis.objects.get(pk=pk)
+            self.assertEqual((ligne.produit_id, ligne.designation, ligne.prix_unitaire, ligne.remise,
+                              ligne.prix_manuel),
+                             (voulu.pk, voulu.nom, voulu.prix_vente, Decimal('0'), False))
+            phrase = (f'Le prix de « {ancien} » au devis n’est pas repris pour « {voulu.nom} », que vous avez '
+                      'choisi : le prix du catalogue est posé, sans remise sur la ligne.')
+            self.assertIn(phrase, dits)
+            self.assertIn(phrase, annonce['avertissements'])
+        self._plus_rien_a_choisir()
