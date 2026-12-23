@@ -156,8 +156,8 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
         <header className="flex flex-col gap-1">
           <h2 className="text-base font-semibold">Cheminement &amp; câbles</h2>
           <p className="text-sm text-muted-foreground">
-            Le métré et la chute de tension, tronçon par tronçon — recopiés du
-            serveur, aucun calcul refait côté écran.
+            La longueur des câbles et la tension perdue en route, pour chaque
+            partie du trajet.
           </p>
         </header>
 
@@ -257,7 +257,7 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
         {omissions.length > 0
           ? (
             <section className="flex flex-col gap-1" data-testid="calx229-omissions">
-              <p className="text-xs font-medium text-muted-foreground">Ce que le serveur n’a pas pu calculer</p>
+              <p className="text-xs font-medium text-muted-foreground">Ce qui n’a pas pu être calculé</p>
               <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
                 {omissions.map((o, index) => (
                   // Pas d'identifiant stable côté serveur pour une omission.

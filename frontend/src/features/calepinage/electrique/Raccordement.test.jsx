@@ -51,6 +51,9 @@ describe('Raccordement (CALX244)', () => {
     rendre()
 
     await screen.findByTestId('calx244-panneau')
+    // Lot 69 (Y8) — des mots de vendeur, pas de développeur.
+    expect(document.body).toHaveTextContent('Ce que votre contrat avec le distributeur impose')
+    expect(document.body.textContent).not.toMatch(/côté écran|recopié/)
     expect(CHAMPS.map((c) => c.cle).sort())
       .toEqual(Object.keys(CONTRAT.exemple.saisie).sort())
     for (const { cle } of CHAMPS) {

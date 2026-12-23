@@ -135,6 +135,9 @@ describe('CheminementCables (CALX229)', () => {
 
     expect(await screen.findByTestId('calx229-total-dc')).toHaveTextContent('0,70 %')
     expect(screen.getByTestId('calx229-total-ac')).toHaveTextContent('1,18 %')
+    // Lot 69 (Y8) — des mots de vendeur, pas de développeur.
+    expect(document.body).toHaveTextContent('La longueur des câbles et la tension perdue en route')
+    expect(document.body.textContent).not.toMatch(/serveur|côté écran|tronçon par tronçon/)
   })
 
   it('ACAL874 — les chutes DC/AC cumulées, la section et la longueur de chaque tronçon portent leur « ? » (phrase du registre, valeur servie)', async () => {
