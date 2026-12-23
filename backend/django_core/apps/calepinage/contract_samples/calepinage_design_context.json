@@ -140,6 +140,7 @@
     "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null,
     "pompe_devis": null,
+    "ecart_pompe": null,
     "devis_pompage": null,
     "devis_agricole_requis": null,
     "pompage_saisie": null,
@@ -164,6 +165,21 @@
       "produit": 412,
       "designation": "Pompe immergée 5,5 CV triphasée",
       "pompe_kw": 4.0
+    }
+  },
+  "exemple_ecart_pompe": {
+    "ecart_pompe": {
+      "devis": {
+        "id": 77,
+        "reference": "DEV-202611-0077",
+        "produit": 412,
+        "designation": "Pompe immergée 5,5 CV triphasée",
+        "pompe_kw": 4.0
+      },
+      "calepinage": {"produit": 314, "designation": "Pompe immergée OSP 30-8 · 380V", "pompe_kw": 5.5},
+      "garde": null,
+      "calepinage_possible": true,
+      "phrase": "Le devis DEV-202611-0077 et le calcul ne retiennent pas la même pompe : choisissez laquelle garder."
     }
   },
   "exemple_variante": {
@@ -302,6 +318,7 @@
       "devis": 2
     },
     "pompe_devis": null,
+    "ecart_pompe": null,
     "devis_pompage": null,
     "devis_agricole_requis": null,
     "pompage_saisie": null,
@@ -495,6 +512,7 @@
     "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null,
     "pompe_devis": null,
+    "ecart_pompe": null,
     "devis_pompage": null,
     "devis_agricole_requis": null,
     "pompage_saisie": null,

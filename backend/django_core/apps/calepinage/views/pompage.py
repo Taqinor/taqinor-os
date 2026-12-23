@@ -51,6 +51,8 @@ from core.pompage.volumes import bilan_reservoir_journalier, couverture_besoin_e
 from ..permissions import PeutVoirCalepinage
 from ..serializers import forme_du_contrat
 from ..services import pompage as dim
+from ..services.arbitrage_devis import GARDER_CALEPINAGE, GARDER_DEVIS, ecart_pompe, pompe_du_devis_a_garder
+from ..services.devis import lit_les_devis
 from .calepinages import CalepinageViewSet, contexte_conception
 from ..services.valeurs import nombre as _nombre
 
@@ -295,10 +297,54 @@ def _cause_sans_production(volumes, kwc, choix, erreurs):
         return volumes.get('motif_mensuel')
     if erreurs:
         return 'la saisie est incomplète : ' + dim.phrase_des_erreurs(erreurs)  # relecture L66B : dit une fois
+    if choix.get('motif'):
+        return choix['motif']
     if choix.get('sans_prix'):
         return ('des pompes conviennent mais n’ont pas de prix renseigné : '
                 + ', '.join(str(n) for n in choix['sans_prix'] if n))
     return 'aucune pompe à courbe ne délivre le débit demandé à cette HMT'
+
+
+def _choix_de_la_pompe_gardee(produit, hmt_m, debit_souhaite, alim):
+    """ACAL2178 — la pompe du devis, gardée par l'utilisateur, sous la forme de ``selection_pompe`` : son débit vient
+    de SA courbe (``None`` sans courbe, donc aucun volume) ; ce qui ne convient pas est dit, jamais corrigé."""
+    from core.pompage.hydraulique import debit_a_hmt
+    from core.pompage.selection import TENSION_MONO_V, TENSION_TRI_V, kw_pompe
+
+    debit = debit_a_hmt(produit.get('courbe_pompe'), hmt_m)
+    motif, avertissements = None, []
+    if debit is None:
+        motif = 'la pompe gardée n’a pas de courbe constructeur : son débit à cette HMT est inconnu'
+        avertissements.append(motif)
+    elif debit < debit_souhaite:
+        avertissements.append('la pompe gardée débite moins que le débit souhaité à cette HMT')
+        if not debit:
+            motif = 'la pompe gardée ne monte pas l’eau à cette HMT'
+    tension = tension_produit(produit)
+    if tension is not None and tension != (TENSION_MONO_V if alim == 'mono' else TENSION_TRI_V):
+        avertissements.append('la pompe gardée n’est pas à la tension choisie : vérifiez le choix mono/triphasé')
+    return {'pompe': produit, 'debit_hmt_m3h': debit, 'kw': kw_pompe(produit)[0], 'sans_prix': [],
+            'ecart_phase': False, 'motif': motif, 'avertissements': avertissements}
+
+
+def _choix_de_la_pompe(calepinage, corps, erreurs, avertissements, **criteres):
+    """La pompe à dimensionner : celle du devis si l'utilisateur la garde (ACAL2178, D-ACAL-322), sinon celle de
+    ``selection_pompe``. Complète ``avertissements``."""
+    from apps.stock.selectors import produits_par_type_equipement
+
+    pompes = [_produit_pompage(p) for p in produits_par_type_equipement(
+        calepinage.company, 'pompe', avec_prix=False)]
+    a_garder = None if erreurs else pompe_du_devis_a_garder(calepinage, corps.get('choix_pompe'))
+    gardee = next((p for p in pompes if a_garder is not None and p['id'] == a_garder), None)
+    if gardee is not None:
+        choix = _choix_de_la_pompe_gardee(
+            gardee, criteres['hmt'], criteres['debit_souhaite_m3h'], criteres['alim'])
+        avertissements.extend(choix['avertissements'])
+        return choix
+    if a_garder is not None:
+        avertissements.append('la pompe du devis n’est plus dans les pompes du catalogue : le calcul ne peut pas la '
+                              'dimensionner et garde sa propre sélection')
+    return selection_pompe(pompes, **criteres)
 
 
 def _fr(valeur, chiffres=None):
@@ -383,6 +429,11 @@ def _champs_corps():
             'nom': ChaineStricte(required=False, allow_blank=True),
             'kw': FlottantFini(required=False, allow_null=True)})(), required=False, allow_null=True),
         'mode_pompes': ChaineStricte(required=False),
+        # ACAL2178 — quelle pompe garder, et entre quelles deux pompes le choix a été fait (produits).
+        'choix_pompe': type('ChoixPompe', (serializers.Serializer,), {
+            'cote': serializers.ChoiceField(choices=[GARDER_DEVIS, GARDER_CALEPINAGE]),
+            'devis': serializers.IntegerField(),
+            'calepinage': serializers.IntegerField()})(required=False, allow_null=True),
         'appoint': ChaineStricte(required=False, allow_blank=True)}  # ACAL820 — APPOINTS, vide = aucun
 
 
@@ -474,10 +525,8 @@ def pompage(self, request, pk=None):
             'aucune pompe ne peut être choisie sur sa courbe.')
 
     # ── 2. La pompe, puis le variateur assorti ─────────────────────────────
-    choix = selection_pompe(
-        [_produit_pompage(p) for p in produits_par_type_equipement(
-            calepinage.company, 'pompe', avec_prix=False)],
-        hmt=hmt['hmt_m'], debit_souhaite_m3h=debit_souhaite,
+    choix = _choix_de_la_pompe(
+        calepinage, corps, erreurs, avertissements, hmt=hmt['hmt_m'], debit_souhaite_m3h=debit_souhaite,
         type_pompe=type_pompe, alim=alim)
 
     pompe_servie = None
@@ -499,7 +548,8 @@ def pompage(self, request, pk=None):
             # l'écran le trace, il ne le cherche pas sur la courbe.
             'point_fonctionnement': {
                 'debit_m3h': choix['debit_hmt_m3h'],
-                'hmt_m': hmt['hmt_m'],
+                # Sans débit connu (pompe gardée sans courbe), aucun point.
+                'hmt_m': hmt['hmt_m'] if choix['debit_hmt_m3h'] is not None else None,
             },
             'sans_prix': choix['sans_prix'],
             'ecart_phase': choix['ecart_phase'],
@@ -507,7 +557,7 @@ def pompage(self, request, pk=None):
         assorti = selection_variateur(
             [_produit_pompage(p) for p in produits_par_type_equipement(
                 calepinage.company, 'variateur', avec_prix=False)],
-            choix['kw'], alim)
+            choix['kw'], alim) if choix['kw'] else {'variateur': None, 'insuffisant': False}
         if assorti['variateur'] is not None:
             variateur_servi = {
                 'produit': assorti['variateur'].get('id'),
@@ -650,6 +700,8 @@ def pompage(self, request, pk=None):
         'erreurs': erreurs,
         'avertissements': avertissements,
         'alertes': alertes,
+        'ecart_pompe': ecart_pompe(calepinage, pompe_servie, corps.get('choix_pompe'))
+        if lit_les_devis(request.user) else None,
     })
     reponse['enregistre'], reponse['motif_non_enregistre'] = _enregistrer_dernier(
         calepinage, request, reponse,
@@ -705,7 +757,7 @@ def _enregistrer_dernier(calepinage, request, reponse, saisie):
     # l'écran — la colonne JSON ne sait pas les enregistrer telles quelles.
     bloc = json.loads(json.dumps(
         {cle: valeur for cle, valeur in reponse.items()
-         if cle not in ('calepinage', 'erreurs')}, cls=JSONEncoder))
+         if cle not in ('calepinage', 'erreurs', 'ecart_pompe')}, cls=JSONEncoder))
     bloc['enregistre_le'] = timezone.now().isoformat()
 
     def _poser(resultat):

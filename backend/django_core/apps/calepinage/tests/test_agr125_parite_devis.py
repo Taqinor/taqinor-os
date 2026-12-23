@@ -436,6 +436,105 @@ class PariteVolumesDevisCalepinageTest(TestCase):
                          'droit calepinage_gerer manquant')
         self.assertIsNone(self._stocke())
 
+    # ── ACAL2178 (D-ACAL-322) — la pompe du devis et celle du calcul : on demande laquelle garder ──
+    def _devis_avec_pompe(self, **champs):
+        """Le devis agricole du lead vend une AUTRE pompe que celle du calcul (7,5 kW)."""
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, LigneDevis
+
+        vendue = Produit.objects.create(**{**dict(
+            company=self.co, nom='Pompe immergée OSP 46/6 — 11 kW 380V', categorie=self.pompe.categorie,
+            role_pompage='pompe', type_pompe='immergee', alimentation='tri', pompe_kw=Decimal('11'),
+            tension_v=380, courbe_pompe={'debits_m3h': [0, 20, 40, 50], 'hmt_m': [110, 100, 80, 50]},
+            prix_vente=Decimal('2000'), prix_achat=Decimal('900')), **champs})
+        devis = Devis.objects.create(
+            company=self.co, client=Client.objects.create(company=self.co, nom='Ferme 2178'), lead=self.lead,
+            reference='DEV-202612-2178', mode_installation=Devis.ModeInstallation.AGRICOLE)
+        for produit in (self.panneau, vendue):
+            LigneDevis.objects.create(devis=devis, produit=produit, designation=produit.nom,
+                                      quantite=Decimal(8), prix_unitaire=Decimal('1000'))
+        return devis, vendue
+
+    def _choix(self, cote, ecart):
+        return {'cote': cote, 'devis': ecart['devis']['produit'], 'calepinage': ecart['calepinage']['produit']}
+
+    def test_acal2178_ecart_dit_puis_garder_la_pompe_du_devis(self):
+        devis, vendue = self._devis_avec_pompe()
+        donnees = self._calepinage(self._complet())
+        ecart = donnees['ecart_pompe']
+        forme = json.loads((RACINE / 'calepinage' / 'contract_samples' / 'calepinage_design_context.json')
+                           .read_text(encoding='utf-8'))['exemple_ecart_pompe']['ecart_pompe']
+        self.assertEqual(set(ecart), set(forme))
+        self.assertEqual(set(ecart['devis']), set(forme['devis']))
+        self.assertEqual(set(ecart['calepinage']), set(forme['calepinage']))
+        self.assertEqual((ecart['devis']['id'], ecart['devis']['produit'], ecart['calepinage']['produit']),
+                         (devis.pk, vendue.pk, self.pompe.pk))
+        self.assertEqual((ecart['garde'], ecart['calepinage_possible']), (None, True))
+        self.assertNotIn('prix', json.dumps(ecart))
+        self.assertNotIn('ecart_pompe', self._stocke())  # relu à chaque lecture, jamais rangé
+
+        garde = self._calepinage(dict(self._complet(), choix_pompe=self._choix('devis', ecart)))
+        self.assertIsNone(garde['ecart_pompe'])
+        self.assertEqual(garde['pompe']['produit'], vendue.pk)
+        self.assertGreater(garde['pompe']['debit_hmt_m3h'], donnees['pompe']['debit_hmt_m3h'])
+        self.assertIsNotNone(garde['volumes'])
+        # Le rapport imprime ``pompage_dernier`` : c'est la pompe gardée ; le choix est rangé avec la saisie.
+        self.assertEqual(self._stocke()['pompe']['nom'], vendue.nom)
+        self.assertEqual(self.calepinage.resultat['pompage_saisie']['choix_pompe']['cote'], 'devis')
+        # Le devis n'a pas bougé.
+        self.assertEqual(set(devis.lignes.values_list('produit_id', flat=True)), {self.panneau.pk, vendue.pk})
+
+    def test_acal2178_garder_la_pompe_du_calcul_tant_que_rien_ne_change(self):
+        from apps.calepinage.services.arbitrage_devis import autre_pompe_au_devis
+        from apps.ventes.models import Devis
+
+        devis, _vendue = self._devis_avec_pompe()
+        ecart = self._calepinage(self._complet())['ecart_pompe']
+        self.calepinage.refresh_from_db()
+        self.assertTrue(autre_pompe_au_devis(self.calepinage))  # le rapport dit l'écart
+        choix = self._choix('calepinage', ecart)
+        garde = self._calepinage(dict(self._complet(), choix_pompe=choix))
+        self.assertEqual(garde['pompe']['produit'], self.pompe.pk)
+        self.assertEqual(garde['ecart_pompe']['garde'], 'calepinage')
+        self.assertIn('à la main', garde['ecart_pompe']['phrase'])
+        self.calepinage.refresh_from_db()
+        self.assertFalse(autre_pompe_au_devis(self.calepinage))
+        # Un choix fait contre une autre pompe ne vaut plus.
+        perime = self._calepinage(dict(self._complet(), choix_pompe=dict(choix, calepinage=choix['devis'])))
+        self.assertIsNone(perime['ecart_pompe']['garde'])
+        # Un devis parti garde sa pompe : seul un brouillon suit le calepinage.
+        self._calepinage(dict(self._complet(), choix_pompe=choix))
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+        parti = self._calepinage(dict(self._complet(), choix_pompe=choix))['ecart_pompe']
+        self.assertEqual((parti['garde'], parti['calepinage_possible']), (None, False))
+        self.calepinage.refresh_from_db()
+        self.assertTrue(autre_pompe_au_devis(self.calepinage))
+
+    def test_acal2178_pompe_du_devis_sans_courbe_aucun_volume_invente(self):
+        _devis, vendue = self._devis_avec_pompe(courbe_pompe=None)
+        ecart = self._calepinage(self._complet())['ecart_pompe']
+        garde = self._calepinage(dict(self._complet(), choix_pompe=self._choix('devis', ecart)))
+        self.assertEqual(garde['pompe']['produit'], vendue.pk)
+        self.assertEqual(garde['pompe']['point_fonctionnement'], {'debit_m3h': None, 'hmt_m': None})
+        self.assertIsNone(garde['volumes'])
+        self.assertIn('pompe gardée', garde['motif_volumes'])
+        self.assertTrue(any('n’a pas de courbe' in a for a in garde['avertissements']), garde['avertissements'])
+
+    def test_acal2178_seule_la_pompe_du_devis_se_garde_et_un_lecteur_sans_devis_ne_voit_rien(self):
+        self._devis_avec_pompe()
+        ecart = self._calepinage(self._complet())['ecart_pompe']
+        # Un autre produit que la pompe vendue n'est jamais imposé au calcul.
+        autre = self._calepinage(dict(self._complet(), choix_pompe=dict(
+            self._choix('devis', ecart), devis=self.panneau.pk)))
+        self.assertEqual(autre['pompe']['produit'], self.pompe.pk)
+        rep = self.api.post(f'/api/django/calepinage/calepinages/{self.calepinage.pk}/pompage/',
+                            dict(self._complet(), choix_pompe={'cote': 'autre'}), format='json')
+        self.assertEqual(rep.status_code, 400)
+        role = Role.objects.create(company=self.co, nom='Lecteur 2178', permissions=['calepinage_voir'])
+        lecteur = User.objects.create_user(username='agr125_2178', password='x', company=self.co, role=role)
+        self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(lecteur)}')
+        self.assertIsNone(self._calepinage(self._complet())['ecart_pompe'])
+
     def test_corps_json_seul_multipart_415(self):
         """api-fuzz #997 : le schéma ne propose que JSON (un multipart ne sait
         pas porter ``null`` : « None » était lu comme texte → faux 400)."""

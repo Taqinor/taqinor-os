@@ -449,6 +449,15 @@ class PompageTest(unittest.TestCase):
         self.assertNotIn('calculee', page)
         self.assertIn('calcul\u00e9e', page)
 
+    def test_acal2178_le_rapport_dit_que_le_devis_prevoit_une_autre_pompe(self):
+        """D-ACAL-322 : tant que personne n'a choisi, la pièce ne laisse pas croire que les deux sont d'accord."""
+        note = 'Le devis prévoit une autre pompe que celle de ce dimensionnement.'
+        cible = 'apps.calepinage.services.arbitrage_devis.autre_pompe_au_devis'
+        with mock.patch(cible, return_value=True):
+            self.assertIn(note, self.page(copy.deepcopy(POMPAGE_STOCKE)))
+        with mock.patch(cible, return_value=False):
+            self.assertNotIn(note, self.page(copy.deepcopy(POMPAGE_STOCKE)))
+
     def test_reserves_des_volumes_lisibles_sans_cle_ni_formule(self):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
         stocke['pompage_dernier']['avertissements'] = ['m\u00eame r\u00e9serve de test']

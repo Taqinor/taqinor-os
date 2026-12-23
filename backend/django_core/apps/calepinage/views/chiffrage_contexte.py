@@ -37,6 +37,10 @@ def avec_chiffrage(contexte, calepinage, user=None):
     servi['devis_agricole_requis'] = requis
     servi, pompe, servi['devis_pompage'] = _devis_agricole_du_lead(servi, calepinage, requis)
     servi['pompe_devis'] = pompe if _nomme_les_devis(user) else None
+    # ACAL2178 (D-ACAL-322) — la pompe du dernier calcul rangé n'est pas celle du devis : l'écran demande.
+    from ..services.arbitrage_devis import ecart_pompe_range
+
+    servi['ecart_pompe'] = ecart_pompe_range(calepinage) if servi['pompe_devis'] else None
     # La saisie du dernier pompage enregistré : le panneau la recharge.
     servi['pompage_saisie'] = _saisie_du_pompage(getattr(calepinage, 'resultat', None))
     servi['permissions'] = _droits(user)

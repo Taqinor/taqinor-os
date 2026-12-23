@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
+import EcartPompe, { PompeDuDevisGardee } from './EcartPompe'
 import { PHRASE_SANS_VARIATEUR } from '../../ventes/etudePompagePreviewPur'
 import { oublierLecturesServies, useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import { totalPose } from '../surfacePose'
@@ -611,8 +612,8 @@ export default function PompagePanel({ calepinageId: idPropose }) {
   const mentionDe = (cle) => (saisies[cle] === undefined && prefill[cle]
     ? `Repris de la fiche du lead${prefill[cle].libelle ? ` · ${prefill[cle].libelle}` : ''}` : null)
 
-  const calculer = (evenement) => {
-    evenement.preventDefault()
+  const calculer = (evenement, choix = {}) => {
+    evenement?.preventDefault()
     if (!calepinageId) return
     setEnCours(true)
     setRefus(null)
@@ -622,7 +623,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
       Object.entries(p).filter(([, v]) => v !== '' && v != null))).filter((p) => Object.keys(p).length)
     const repris = Object.fromEntries(Object.entries(prefill).map(([cle, p]) => [cle, p.valeur]))
     const corps = Object.fromEntries(
-      Object.entries({ ...repris, ...saisies, pompes_variateur: pompes }).filter(([, v]) => v !== '' && v != null
+      Object.entries({ ...repris, ...saisies, ...choix, pompes_variateur: pompes }).filter(([, v]) => v !== '' && v != null
         && !(Array.isArray(v) && v.length === 0)),
     )
     Promise.resolve(calepinageApi.calepinages.pompage(calepinageId, corps))
@@ -639,6 +640,12 @@ export default function PompagePanel({ calepinageId: idPropose }) {
       .finally(() => setEnCours(false))
   }
 
+  // ACAL2178 — le choix de la pompe se range avec la saisie : il relance le calcul, qui dimensionne la pompe gardée.
+  const garderPompe = (choix_pompe) => {
+    majChamp('choix_pompe', choix_pompe)
+    calculer(null, { choix_pompe })
+  }
+
   const erreurs = resultat?.erreurs ?? {}
   const champsFautifs = Object.keys(erreurs)
   const pompe = resultat?.pompe ?? null
@@ -646,6 +653,9 @@ export default function PompagePanel({ calepinageId: idPropose }) {
   // n'apparaît qu'en proposition distincte, et seulement si elle diffère.
   const pompeDevis = contexte?.pompe_devis ?? null
   const autrePompe = !pompeDevis || (pompe != null && pompe.produit !== pompeDevis.produit)
+  const ecartPompe = (resultat ?? contexte)?.ecart_pompe ?? null
+  const pompeDevisGardee = !ecartPompe && pompeDevis != null && saisies.choix_pompe?.cote === 'devis'
+    && saisies.choix_pompe.devis === pompeDevis.produit
   const variateur = resultat?.variateur ?? null
   const chaines = resultat?.chaines_variateur ?? null
   // ACAL811 — `non_verifiable` nomme le champ à saisir : le motif se pose SOUS lui.
@@ -691,6 +701,8 @@ export default function PompagePanel({ calepinageId: idPropose }) {
           {pompeDevis.pompe_kw != null ? ` · ${formatNumber(pompeDevis.pompe_kw)} kW` : ''}
         </p>
       )}
+      {ecartPompe && <EcartPompe ecart={ecartPompe} enCours={enCours} onGarder={garderPompe} />}
+      {pompeDevisGardee && <PompeDuDevisGardee enCours={enCours} onChoisirDeNouveau={() => garderPompe(null)} />}
       <form onSubmit={calculer} noValidate data-testid="cal-pompage-form">
         {CHAMPS.map(([groupe, titre, champs]) => (
           <fieldset key={groupe} className="mt-4" data-testid={`cal-pompage-groupe-${groupe}`}>

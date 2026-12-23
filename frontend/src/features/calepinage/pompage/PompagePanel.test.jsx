@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { formatNumber as formatNumberBrut } from '../../../lib/format'
@@ -1001,6 +1001,53 @@ describe('Lot 69 — la pompe nommée est celle du devis agricole', () => {
     calculer()
     await screen.findByTestId('cal-pompage-variateur')
     expect(screen.queryByTestId('cal-pompage-pompe')).toBeNull()
+  })
+})
+
+describe('ACAL2178 — la pompe du devis et celle du calcul : l’atelier demande laquelle garder', () => {
+  const ECART = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_ecart_pompe').ecart_pompe
+  const PRODUITS = { devis: ECART.devis.produit, calepinage: ECART.calepinage.produit }
+  const servir = (contexte = {}, resultat = {}) => {
+    designContext.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_design_context', 'exemple_vide'),
+      prefill_lead: null, pompe_devis: { ...ECART.devis, devis: { id: ECART.devis.id, reference: ECART.devis.reference } }, ...contexte } })
+    pompage.mockResolvedValue({ data: { ...RESULTAT, ...resultat } })
+  }
+
+  it('à la réouverture, montre les deux pompes et poste le choix avec la saisie', async () => {
+    servir({ ecart_pompe: ECART, pompage_saisie: { heures_pompage: 6 } })
+    rendre()
+    const question = await screen.findByRole('region', { name: 'Quelle pompe garder ?' })
+    expect(question).toHaveTextContent(ECART.phrase)
+    expect(question).toHaveTextContent(ECART.devis.designation)
+    expect(question).toHaveTextContent(ECART.calepinage.designation)
+    const garder = screen.getByRole('button', { name: 'Garder ce choix' })
+    expect(garder).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: /Pompe du devis/ }))
+    fireEvent.click(garder)
+    expect(pompage).toHaveBeenCalledWith(1, expect.objectContaining({
+      heures_pompage: 6, choix_pompe: { cote: 'devis', ...PRODUITS } }))
+    // Le serveur a gardé la pompe du devis : plus de question, mais le choix se rouvre.
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Quelle pompe garder ?' })).toBeNull())
+  })
+
+  it('après « garder la pompe du devis », dit le choix et permet de choisir de nouveau', async () => {
+    servir({ pompage_saisie: { heures_pompage: 6, choix_pompe: { cote: 'devis', ...PRODUITS } } })
+    rendre()
+    expect(await screen.findByText('Vous gardez la pompe du devis.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir de nouveau' }))
+    expect(pompage).toHaveBeenCalledTimes(1)
+    expect(pompage.mock.calls[0][1]).not.toHaveProperty('choix_pompe')
+    await waitFor(() => expect(screen.queryByText('Vous gardez la pompe du devis.')).toBeNull())
+  })
+
+  it('devis déjà parti : la pompe du calcul ne peut pas être gardée', async () => {
+    servir({}, { ecart_pompe: { ...ECART, calepinage_possible: false, phrase: 'Le devis est déjà parti.' } })
+    rendre()
+    await screen.findByTestId('cal-pompage-pompe-devis')
+    expect(screen.queryByRole('region', { name: 'Quelle pompe garder ?' })).toBeNull()
+    calculer()
+    expect(await screen.findByRole('region', { name: 'Quelle pompe garder ?' })).toHaveTextContent('Le devis est déjà parti.')
+    expect(screen.getByRole('radio', { name: /Pompe du calcul/ })).toBeDisabled()
   })
 })
 

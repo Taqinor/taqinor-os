@@ -89,7 +89,7 @@ VERSION_RENDU = 4
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    4: '9ff7fc10ef6bfae8e3717e4c994818c733d314d6a0a2b693e36a7aaed5b33493',
+    4: '9bf488a688b10256e626257af8998b7c13c68b3e0330a2698cead30818d6c389',
     3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
 }
 
@@ -186,8 +186,13 @@ def _pompage(calepinage):
 
     resultat = getattr(calepinage, 'resultat', None)
     resultat = resultat if isinstance(resultat, dict) else {}
-    return {'marche_pompage': bool(est_pompage(calepinage)),
-            'dernier': resultat.get('pompage_dernier')}
+    imprime = {'marche_pompage': bool(est_pompage(calepinage)),
+               'dernier': resultat.get('pompage_dernier')}
+    # ACAL2178 — la note « le devis prévoit une autre pompe » : la clé n'existe qu'avec elle, une pièce sans
+    # écart garde son empreinte.
+    from .arbitrage_devis import autre_pompe_au_devis
+
+    return dict(imprime, autre_pompe_au_devis=True) if autre_pompe_au_devis(calepinage) else imprime
 
 
 def _annexes(calepinage):

@@ -578,6 +578,14 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         self.assertEqual(contexte['pompe_devis'], {
             'devis': {'id': devis.pk, 'reference': 'DEV-202611-1268'}, 'produit': pompe.pk,
             'designation': 'Pompe immergée 5,5 CV', 'pompe_kw': 4.0})
+        # ACAL2178 — sans calcul rangé, aucun écart ; un calcul qui retient une autre pompe le dit.
+        self.assertIsNone(contexte['ecart_pompe'])
+        Calepinage.objects.filter(pk=calepinage.pk).update(resultat={'pompage_dernier': {
+            'pompe': {'produit': pompe.pk + 1, 'nom': 'Pompe calculée', 'pompe_kw': '5.50'}}})
+        calepinage.refresh_from_db()
+        ecart = self._contexte(calepinage)['ecart_pompe']
+        self.assertEqual((ecart['devis']['produit'], ecart['calepinage']), (
+            pompe.pk, {'produit': pompe.pk + 1, 'designation': 'Pompe calculée', 'pompe_kw': 5.5}))
         cible = contexte['cible']
         self.assertEqual((cible['panneaux'], cible['source'], cible['refus']), (7, 'devis', None))
         self.assertEqual(cible['panel_watt'], 550)
@@ -616,6 +624,7 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         self.assertEqual((lu['panneaux'], lu['source'], lu['devis_agricole']),
                          (7, 'devis', {'id': None, 'reference': None}))
         self.assertIsNone(reponse.data['pompe_devis'])
+        self.assertIsNone(reponse.data['ecart_pompe'])
         # Le droit d'ENREGISTRER est servi : le Technicien relève, il ne modifie pas la conception.
         self.assertEqual(reponse.data['permissions'], {'peut_modifier': False, 'peut_relever': True})
         self.assertEqual(self._contexte(calepinage)['permissions'], {'peut_modifier': True, 'peut_relever': True})

@@ -461,6 +461,9 @@ for _code, _fr, _en in (
          'souhaité à cette HMT : à cette hauteur, elle débite davantage, c’est son point de fonctionnement.',
          'The selected pump is the smallest compatible pump whose curve reaches at least the '
          'desired flow at this head: at this head it delivers more, which is its operating point.'),
+        # ACAL2178 (D-ACAL-322) — ni référence de devis, ni nom, ni prix : le fait seul.
+        ('pmp_autre_pompe_au_devis', 'Le devis prévoit une autre pompe que celle de ce dimensionnement.',
+         'The quote includes a different pump from the one in this sizing.'),
         ('pmp_couverture_au_dessus',
          'Une couverture au-dessus de 100 % veut dire que le volume calculé du mois dépasse le besoin déclaré.',
          "A coverage above 100% means the month's calculated volume exceeds the declared demand."),

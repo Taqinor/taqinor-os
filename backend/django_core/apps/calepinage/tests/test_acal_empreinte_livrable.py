@@ -131,6 +131,14 @@ class EmpreinteLivrableTest(TestCase):
         self._saisie('pompage_dernier', {'enregistre_le': '2026-12-01',
                                          'resultat': {'debit_m3_h': 14}})
 
+    def _autre_pompe_au_devis(self):
+        """ACAL2178 — la note « le devis prévoit une autre pompe » entre et sort de la pièce avec l'écart."""
+        from unittest import mock
+
+        correctif = mock.patch('apps.calepinage.services.arbitrage_devis.autre_pompe_au_devis', return_value=True)
+        correctif.start()
+        self.addCleanup(correctif.stop)
+
     def _sld(self):
         self._saisie('sld_edition', {'notes': ['repère Q1 déplacé']})
 
@@ -228,6 +236,7 @@ class EmpreinteLivrableTest(TestCase):
             'carte_de_chaleur_remplacee': self._carte_de_chaleur_remplacee,
             'pompage_dernier': self._pompage,
             'pompage_redimensionne': self._pompage_redimensionne,
+            'autre_pompe_au_devis': self._autre_pompe_au_devis,
             'pose_reelle_saisie': self._pose_reelle,
             'pose_reelle_corrigee': self._pose_corrigee,
             'gabarit_ajoute': self._gabarit,
