@@ -102,6 +102,21 @@ class OrientationTest(SimpleTestCase):
         self.assertEqual(_texte_d_orientation(pan),
                          'Pan Sud — azimut 180° · inclinaison 15°')
 
+    def test_r92_14_un_pan_est_ouest_s_ecrit_par_versant(self):
+        panneaux = [{'cx': 1.2 * rang, 'cy': 0.0, 'n': rang + 1,
+                     'face': 'E' if rang < 3 else 'W'} for rang in range(5)]
+        layout = {'outline': LAYOUT['outline'], 'panelWatt': 550,
+                  'zones': [{'id': 'eo', 'label': 'Pan EO',
+                             'vertices': LAYOUT['zones'][0]['vertices'],
+                             'geometry': {'family': 'eastwest',
+                                          'azimuthDeg': 90.0, 'tiltDeg': 10.0,
+                                          'count': 5, 'panels': panneaux}}]}
+        texte = _texte_d_orientation(
+            geometrie_de_planche(layout)['pans'][0])
+        self.assertEqual(
+            texte, 'Pan EO — versant Est : 3 panneaux, 1,65 kWc · '
+                   'versant Ouest : 2 panneaux, 1,1 kWc · inclinaison 10°')
+
     def test_un_pan_sans_azimut_n_affiche_jamais_zero_degre(self):
         layout = {'outline': LAYOUT['outline'],
                   'zones': [{'id': 'z1', 'label': 'Pan sans relevé',

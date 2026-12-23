@@ -48,7 +48,9 @@ import math
 import textwrap
 from html import escape
 
-from core.calepinage.pans_poses import POSES, pans_poses
+from core.calepinage.pans_poses import (
+    POSES, lire_pans, orientation_du_pan, pans_poses,
+)
 
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
@@ -290,6 +292,36 @@ def _pans_du_devis(roof_layout):
             for zone in _zones(roof_layout)]
 
 
+#: R92-14 — les huit points cardinaux, en mots, depuis le nord (sens horaire).
+_POINTS_CARDINAUX = ('Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ouest',
+                     'Ouest', 'Nord-Ouest')
+
+
+def _versants_est_ouest(roof_layout, zone):
+    """R92-14 — les versants d'une pose est-ouest, lus comme le devis.
+
+    ``[{'nom', 'modules', 'kwc'}]``. Le compte et les kWc viennent des faces
+    DÉCLARÉES sur les panneaux (``orientation_du_pan``) et du kWc du pan
+    (``lire_pans``). Sans face déclarée, ``modules`` et ``kwc`` valent ``None``
+    (aucun partage supposé n'est imprimé).
+    """
+    faces = orientation_du_pan(zone).get('faces') or ()
+    if not faces:
+        return []
+    seul = dict(roof_layout, zones=[zone], poseSurfaces=[])
+    lus = lire_pans(seul)
+    kwc = lus[0]['kwc'] if lus else None
+    versants = []
+    for face in faces:
+        connu = not face['hypothese']
+        versants.append({
+            'nom': _POINTS_CARDINAUX[int((face['azimut_deg'] + 22.5) // 45) % 8],
+            'modules': face['modules'] if connu else None,
+            'kwc': kwc * face['part'] if connu and kwc else None,
+        })
+    return versants
+
+
 #: ACAL1003 — la marche à suivre, INTERNE : elle n'est imprimée que sur les
 #: pièces de l'atelier (planche A3 servie à l'atelier, DXF, plan de câblage,
 #: fixation), jamais sur une pièce remise au client.
@@ -423,6 +455,10 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
             'existant': zone.get('existant') is True,
             'annee_mise_en_service': _annee(zone.get('anneeMiseEnService')),
         }
+        # R92-14 — une pose est-ouest s'écrit par versant, jamais « azimut 90° ».
+        versants = _versants_est_ouest(roof_layout, zone)
+        if versants:
+            pan['versants'] = versants
         # Un pan garni n'imprime rien, même avec un motif périmé au document.
         motif = motifs.get(pan['repere'])
         message = motif.get('message') if isinstance(motif, dict) else None
@@ -1095,8 +1131,8 @@ def _texte_d_orientation(pan):
     Un pan dont l'azimut n'est pas connu n'affiche PAS « 0° » : il n'affiche
     pas d'azimut. Le zéro d'une mesure absente est un mensonge lisible.
     """
-    mentions = []
-    if pan.get('azimut_deg') is not None:
+    mentions = [_texte_d_un_versant(v) for v in pan.get('versants') or ()]
+    if not mentions and pan.get('azimut_deg') is not None:
         mentions.append('azimut %s' % _degres(pan['azimut_deg']))
     if pan.get('pente_deg') is not None:
         mentions.append('inclinaison %s' % _degres(pan['pente_deg']))
@@ -1105,6 +1141,20 @@ def _texte_d_orientation(pan):
     nom = pan.get('libelle') or pan.get('repere') or ''
     return '%s — %s' % (nom, ' · '.join(mentions)) if nom \
         else ' · '.join(mentions)
+
+
+def _texte_d_un_versant(versant):
+    """« versant Est : 8 panneaux, 4,4 kWc » — les absences OMISES."""
+    chiffres = []
+    if versant.get('modules'):
+        chiffres.append('%d panneau%s' % (versant['modules'],
+                                          'x' if versant['modules'] > 1 else ''))
+    if versant.get('kwc'):
+        chiffres.append('%s kWc' % ('%.2f' % versant['kwc'])
+                        .rstrip('0').rstrip('.').replace('.', ','))
+    if not chiffres:
+        return 'versant %s' % versant['nom']
+    return 'versant %s : %s' % (versant['nom'], ', '.join(chiffres))
 
 
 def _lignes_d_orientation(geometrie):
