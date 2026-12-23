@@ -216,8 +216,11 @@
 .chantiers-v2 .mat-pied { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ch-texte-3); }
 
 /* Colonne droite */
-.chantiers-v2 .mat-colonne { flex: 0 0 400px; display: flex; flex-direction: column; gap: 16px; }
-.chantiers-v2 .mat-commande { flex: 1; display: flex; flex-direction: column; }
+/* ACHT1403 écart 1 (lot 3) : la colonne garde SA hauteur ; elle ne s'étire plus
+   à celle de la liste, le bouton or suit donc les articles au lieu de tomber
+   au bas d'un grand blanc. */
+.chantiers-v2 .mat-colonne { flex: 0 0 400px; align-self: flex-start; display: flex; flex-direction: column; gap: 16px; }
+.chantiers-v2 .mat-commande { flex: none; display: flex; flex-direction: column; }
 .chantiers-v2 .mat-commande .mat-sous { margin-top: 4px; }
 .chantiers-v2 .mat-commande ul { margin: 12px 0 0; padding: 0; list-style: none; }
 .chantiers-v2 .mat-commande li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--ch-filet); }
@@ -228,7 +231,8 @@
 .chantiers-v2 .mat-icone { flex: none; width: 40px; height: 40px; border-radius: var(--ch-rayon-bouton); background: var(--ch-fond); display: flex; align-items: center; justify-content: center; color: var(--ch-texte-2); }
 .chantiers-v2 .mat-stock { flex: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--ch-refus) 78%, var(--ch-texte-1)); }
 .chantiers-v2 .mat-bouton-or {
-  margin-top: auto;
+  flex: none;
+  margin-top: 16px;
   height: 52px;
   display: flex;
   align-items: center;
@@ -261,6 +265,25 @@
   .chantiers-v2 .mat-bouton-or:hover { filter: brightness(1.04); }
 }
 
+/* ACHT1403 écart 1 (lot 3) — en plein cadre au bureau l'écran tient dans la
+   fenêtre, comme la maquette (en-tête 56 + écart 16 + marges 32 = 104 px, même
+   calcul que « Tous les chantiers » et le Planning) : la liste des chantiers
+   et celle des articles défilent CHACUNE dans sa carte ; le bouton or et « À
+   charger demain matin » restent visibles sans défiler. Fenêtre trop basse ou
+   trop étroite : la page défile comme avant, rien n'est rogné. */
+@media (min-width: 1366px) and (min-height: 760px) {
+  .ch-coque[data-cadre='plein'] .mat { height: calc(100vh - 104px); min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-rangee { flex: none; }
+  .ch-coque[data-cadre='plein'] .mat-rangee--bas { flex: 1 1 0; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-liste { min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-liste > ul { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-colonne { align-self: stretch; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-commande { flex: 1 1 0; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-commande ul { flex: 0 1 auto; min-height: 0; margin-bottom: 16px; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-bouton-or { margin-top: auto; }
+  .ch-coque[data-cadre='plein'] .mat-charger { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; }
+}
+
 /* Place réelle de l'écran (menu de l'application ouvert ou non) : quand la
    ligne d'un chantier n'a plus la place, jauge, état et geste passent sous le
    nom ; la colonne de droite reste visible. Plus étroit encore, tout s'empile. */
@@ -268,8 +291,6 @@
   .chantiers-v2 .mat-sept { flex-basis: 440px; padding: 20px 22px; }
   .chantiers-v2 .mat-compte { padding: 18px; }
   .chantiers-v2 .mat-colonne { flex-basis: 340px; }
-  .chantiers-v2 .mat-commande { flex: none; }
-  .chantiers-v2 .mat-bouton-or { margin-top: 16px; }
   /* Une ligne par chantier reste sur UN étage (~78 px, maquette) : colonnes
      resserrées, textes coupés proprement par une ellipse (titre complet au survol). */
   .chantiers-v2 .mat-ligne { gap: 12px; padding: 9px 0; }

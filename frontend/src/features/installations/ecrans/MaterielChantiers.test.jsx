@@ -3,6 +3,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import postcss from 'postcss'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), peutAcheter: true }))
@@ -240,6 +243,50 @@ describe('MaterielChantiers — réponse réduite et plafond (variantes du contr
   it('ACHT1403 : titre d’onglet « Chantiers — Matériel »', async () => {
     await rendre()
     expect(document.title).toBe('Chantiers — Matériel')
+  })
+})
+
+/* Géométrie : jsdom ne calcule aucune position. Ces tests lisent les RÈGLES de
+   la feuille (postcss) et la structure rendue ; les pixels restent « à juger à
+   l'écran ». */
+const FEUILLE = postcss.parse(readFileSync(fileURLToPath(new URL('../../../styles/chantiers/65-materiel.css', import.meta.url)), 'utf8'))
+/* Déclarations d'un sélecteur exact ; `dans` = paramètres de la règle @ qui l'enveloppe (null : aucune). */
+const regle = (selecteur, dans = null) => {
+  const decls = {}
+  FEUILLE.walkRules((r) => {
+    const env = r.parent.type === 'atrule' ? r.parent.params : null
+    if (env !== dans || !r.selectors.includes(selecteur)) return
+    r.walkDecls((d) => { decls[d.prop] = d.value })
+  })
+  return decls
+}
+const PLEIN = '(min-width: 1366px) and (min-height: 760px)'
+const plein = (classe) => regle(`.ch-coque[data-cadre='plein'] ${classe}`, PLEIN)
+
+describe('MaterielChantiers — ACHT1403 lot 3, écart 1 : l’action principale sans défiler', () => {
+  it('la colonne de droite ne s’étire plus à la hauteur de la liste ; le bouton or suit les articles', () => {
+    expect(regle('.chantiers-v2 .mat-colonne')['align-self']).toBe('flex-start')
+    expect(regle('.chantiers-v2 .mat-commande').flex).toBe('none')
+    expect(regle('.chantiers-v2 .mat-bouton-or')['margin-top']).toBe('16px')
+  })
+
+  it('en plein cadre au bureau, l’écran tient dans la fenêtre : chaque liste défile dans sa carte', () => {
+    expect(plein('.mat')).toMatchObject({ height: 'calc(100vh - 104px)', 'min-height': '0' })
+    expect(plein('.mat-rangee--bas')).toMatchObject({ flex: '1 1 0', 'min-height': '0' })
+    expect(plein('.mat-liste > ul')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
+    expect(plein('.mat-commande ul')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
+    // Le bouton or et « À charger demain matin » ne défilent pas avec les articles.
+    expect(plein('.mat-bouton-or')['margin-top']).toBe('auto')
+    expect(plein('.mat-charger')['overflow-y']).toBe('auto')
+  })
+
+  it('le bouton or et « À charger demain matin » sont HORS des deux listes qui défilent', async () => {
+    const { container } = await rendre()
+    const colonne = container.querySelector('.mat-colonne')
+    const bouton = screen.getByRole('button', { name: /Préparer la commande/ })
+    expect(bouton.closest('ul')).toBeNull()
+    expect(bouton.parentElement).toBe(colonne.querySelector('.mat-commande'))
+    expect([...colonne.children].map((e) => e.getAttribute('aria-label'))).toEqual(['À commander maintenant', 'À charger demain matin'])
   })
 })
 
