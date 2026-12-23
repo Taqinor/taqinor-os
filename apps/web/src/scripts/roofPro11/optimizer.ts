@@ -118,7 +118,7 @@ import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
-import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue } from './poseRejouee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
+import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue } from './poseRejouee'; import { tenirLAnnonce } from './poseAnnoncee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
 // Le balayage V6 (`fineGridMatrixV6`) évalue déjà des centaines de configurations, mais
@@ -606,13 +606,13 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   let partPeinte: number | null = null;
   let dernierFit = 0; let maxMemo: { pack: PackResult | null; garde: boolean; n: number | null } | null = null; // rejeu 19 — `garde` = `poseAGarder` du calcul
   let derniereNote: { fit: number; famille: string; motif?: MotifPanVide | null; ecartes?: number; pack?: PackResult | null } | null = null; // R2-13, ACAL1618
+  const BESOIN_PLAFOND = clampNeeded(Number.MAX_SAFE_INTEGER); let plusVivant: LiveSolveResult['winner'] | null = null; const gagnantAuPlafond = () => resoudreVivant({ ...buildFlatLocks(), need: BESOIN_PLAFOND, needImposedZero: false }).winner; // O106-3 — le gagnant « Le plus », et celui de la résolution en cours
   /** ACAL1903 — le maximum que « + » ATTEINT : le gagnant vivant (mêmes verrous, besoin non plafonné) RE-PAVÉ et passé au seuil
    *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte. */
   const maxSensCarte = (): MaxDuToit | null => horsTenue(ctx, () => { // O106-6 — jamais sous les verrous d'une pose rouverte
     if (ctx.roofType === 'pitched') return ctx.closed ? maxDuSolveur(gagnantPlus(), (g) => g.annualKwh * facteurDerateAnnuel(ctx)) : null; // lot 59 — en pente, LE gagnant du clic « Le plus » (`plusEnPente`) : l'objectif en kWh se borne à l'annonce de la carte
-    const w = derniereNote?.pack ? resoudreVivant({ ...buildFlatLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner : null;
-    const grille = w ? paveDuGagnant(w).grid : null; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur
-    const pose = grille ? poseSousSeuil(grille, false, clampNeeded(Number.MAX_SAFE_INTEGER)).placed : undefined; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
+    const w = derniereNote?.pack ? plusVivant ?? gagnantAuPlafond() : null;
+    const pose = w ? poseSousSeuil(paveDuGagnant(w).grid, false, BESOIN_PLAFOND).placed : undefined; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur ; rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
     return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), pose);
   });
   const placedFor = (grid: PanelGrid, besoin = ctx.neededPanels): number =>
@@ -1051,14 +1051,14 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function liveResolveFlat(annoncer = true) {
     if (!ctx.closed || ctx.vertices.length < 3 || ctx.roofType !== 'flat' || refusPanExistant(annoncer) || (!annoncer && poseTenue(ctx))) return; // ACAL1900 — le fond ne re-pose pas une pose tenue
     const locks = buildFlatLocks();
-    const res = resoudreVivant(locks);
+    let res = resoudreVivant(locks); if (ctx.neededAuto) ctx.neededPanels = res.neededPanels > 0 ? clampNeeded(res.neededPanels) : besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill());
+    if (modeErp() && ctx.neededPanels > 0 && !poseTenue(ctx)) ({ res, plus: plusVivant } = tenirLAnnonce(res, locks, ctx.neededPanels, () => (ctx.neededPanels >= BESOIN_PLAFOND ? res.winner : gagnantAuPlafond()), (w, n) => poseSousSeuil(paveDuGagnant(w).grid, false, n).placed)); // O106-3 — annonce = pose
     ctx.liveResult = res; if (modeErp()) { const e = etatEco(ctx); e.chiffrage = chiffrageDeLaPose(e, signatureDePose(res.winner), false); if (ctx.opts) ctx.opts.chiffrage = e.chiffrage; } // lot 64 (ACAL547) — une autre inclinaison/orientation à kWc égal : jamais les chiffres servis d'une autre pose (carte ET Total)
-    if (ctx.neededAuto) ctx.neededPanels = res.neededPanels > 0 ? clampNeeded(res.neededPanels) : besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill());
     const hasLocks = !!(locks.orientation || locks.tiltDeg != null || locks.layout || locks.margin || locks.need != null);
     ctx.useRecommended = !hasLocks;
     mapWinnerToSel(res.winner);
     if (azimuthGroup) azimuthGroup.hidden = !res.hasAlignedChoice;
-    renderLiveWinner(res, !hasLocks);
+    renderLiveWinner(res, !hasLocks); plusVivant = null;
     updateLiveBadges(res);
     syncChips(); peindreMargeAppliquee(document, ctx.sel.margin, keepSetbacks()); // lot 64 (ACAL547) — les retraits disent la marge posée
     marquerSensDePose(ctx.pinned.has('orient') && ctx.sel.orient !== 'auto' ? ctx.sel.orient : null, ctx.sel.orient); // lot 20 — « Au mieux » reste le choix enfoncé

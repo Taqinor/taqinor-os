@@ -1071,6 +1071,22 @@ describe('Rejeu 23 — chaque carte de l’étape Panneaux annonce ce que son cl
       expect(cliquer(400)).toBe(annonces.max);
     });
   }
+  // O106-3 — une famille de L voisins : le gagnant résolu pour la cible posait jusqu'à 3 panneaux de moins que l'annonce, soit
+  // parce que le solveur ignorait l'écart entre modules, soit (écart d'usine) parce qu'il préférait un panneau de moins, mieux orienté.
+  for (const { l, h, ecart, cibles } of [
+    { l: 11.8, h: 10, ecart: 0.1, cibles: [14, 17] }, { l: 12, h: 10, ecart: 0.1, cibles: [14, 17, 19] },
+    { l: 12.2, h: 10.2, ecart: 0.1, cibles: [14, 17] }, { l: 12, h: 10, ecart: undefined, cibles: [14, 17] },
+    { l: 12.4, h: 9.8, ecart: 0, cibles: [17] },
+  ]) {
+    it(`toit en L de ${l} × ${h} m, écart entre modules ${ecart ?? 'd’usine'} : chaque cible pose son annonce`, () => {
+      for (const cible of cibles) {
+        const { annonces, cliquer } = toit([ptM(0, 0), ptM(l, 0), ptM(l, 4), ptM(5, 4), ptM(5, h), ptM(0, h)], { colGapM: ecart }, cible);
+        expect(annonces.max).toBeGreaterThan(0);
+        expect([cible, cliquer(cible)]).toEqual([cible, annonces.facture]);
+        expect([cible, cliquer(400)]).toEqual([cible, annonces.max]);
+      }
+    });
+  }
   it('la cheminée retire bien des emplacements (le troisième toit porte un obstacle réel)', () => {
     const t = toits[2];
     expect(toit(t.ring, {}, t.cible, true).annonces.max).toBeLessThan(toit(t.ring, {}, t.cible, false).annonces.max);
