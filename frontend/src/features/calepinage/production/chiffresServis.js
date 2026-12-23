@@ -72,15 +72,23 @@ export function motifSelonLeVerdict(motif, resultat) {
 }
 
 /* R104-4 / R104-6 — la part couverte, l'autoconsommation et le surplus ne sont pas servis : POURQUOI, et QUEL CHAMP les
-   débloque. Tout est lu : le bloc `autoconsommation` absent ⇒ la simulation ne les sert pas ; son motif servi sinon (suivant
+   débloque. Le serveur les dit (`consommation_a_renseigner` {raison, champ, cible}, `suppositions.py`) : ils sont LUS tels quels.
+   REPLI, pour un serveur qui ne sert pas encore la clé, et pour lui seul — déduit ici : le bloc `autoconsommation` absent ⇒ la simulation ne les sert pas ; son motif servi sinon (suivant
    le verdict, R104-3) ; `consommation` nul ⇒ la simulation n'a eu aucun profil de consommation, et le champ qui le donne est
    la facture (ou les kWh) de la fiche du lead (`consommation.py::champ_facture_du_lead`) — lien seulement si le lead est connu. */
 export const MOTIF_AUTOCONSOMMATION_NON_SERVIE = 'Part couverte, autoconsommation et surplus non servis par cette simulation.'
 export function raisonPartAbsente(resultat) {
+  if (resultat?.consommation_a_renseigner?.raison) return resultat.consommation_a_renseigner.raison
   if (!resultat?.autoconsommation) return MOTIF_AUTOCONSOMMATION_NON_SERVIE
   return motifSelonLeVerdict(resultat.autoconsommation.motif_absence, resultat) || 'Aucune consommation connue.'
 }
+/** `{ texte, libelle, cible }` lus de la clé servie (l'appelant fait le lien : `lienManque`), `{ texte, libelle, lien }` du repli. */
 export function champDeLaConsommation(resultat, leadId = null) {
+  const servie = resultat?.consommation_a_renseigner
+  if (servie) {
+    return servie.champ ? { texte: `À renseigner pour la part couverte, l’autoconsommation et le surplus — ${servie.champ}.`,
+      cible: servie.cible ?? null, lien: null, libelle: servie.cible ? 'Ouvrir la fiche du lead' : null } : null
+  }
   if (!resultat?.autoconsommation || partServie(resultat.autoconsommation) != null || resultat.consommation) return null
   const pour = 'Pour la part couverte, l’autoconsommation et le surplus, renseignez'
   return leadId != null && leadId !== ''

@@ -431,6 +431,31 @@ describe('R104-4 / R104-6 — une part absente dit pourquoi et quel champ la dé
     expect(t).not.toHaveTextContent('Aucune consommation connue')
   })
 
+  /* Le serveur dit la raison, le champ et la cible (`consommation_a_renseigner`) : l'écran les LIT, sans déduire. */
+  const servie = (exemple) => exempleContrat('calepinage', 'calepinage_resultat', exemple)
+
+  it('raison, champ et cible SERVIS : la tuile les dit et mène à la fiche servie, jamais au lead deviné', () => {
+    const attendu = servie('consommation_a_renseigner')
+    const t = tuile({ ...sansConso(), consommation_a_renseigner: attendu }, { leadId: 77 })
+    expect(t).toHaveTextContent(attendu.raison)
+    expect(t).not.toHaveTextContent('saisissez la consommation')
+    const champ = t.querySelector('[data-tuile="champ-a-renseigner"]')
+    expect(champ).toHaveTextContent(attendu.champ)
+    expect(within(champ).getByRole('link', { name: 'Ouvrir la fiche du lead' })).toHaveAttribute('href', `/crm/leads/${attendu.cible.lead}`)
+  })
+
+  it('servie sans cible : le champ sans lien ; sans champ (hors réseau) : la raison seule', () => {
+    const sansLead = servie('consommation_a_renseigner_sans_lead')
+    const champ = tuile({ ...sansConso(), consommation_a_renseigner: sansLead }, { leadId: 77 }).querySelector('[data-tuile="champ-a-renseigner"]')
+    expect(champ).toHaveTextContent(sansLead.champ)
+    expect(within(champ).queryByRole('link')).toBeNull()
+    cleanup()
+    const horsReseau = servie('consommation_a_renseigner_hors_reseau')
+    const t = tuile({ ...sansConso(), consommation_a_renseigner: horsReseau }, { leadId: 77 })
+    expect(t).toHaveTextContent(horsReseau.raison)
+    expect(t.querySelector('[data-tuile="champ-a-renseigner"]')).toBeNull()
+  })
+
   it('part servie : aucune ligne « à renseigner »', () => {
     expect(tuile(base(), { leadId: 77 }).querySelector('[data-tuile="champ-a-renseigner"]')).toBeNull()
   })

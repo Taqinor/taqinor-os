@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ecartEstNul, formatNumber } from '../../../lib/format'
 import { lectureMensuelle } from './GraphiqueMensuel.helpers'
+import { lienManque } from './lienManque'
 import { lecturesSurLaDuree } from './lecturesSurLaDuree'
 import { batterieDuDevis as lireBatterieDuDevis, champDeLaConsommation, MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux, raisonPartAbsente } from './chiffresServis'
 
@@ -120,6 +121,7 @@ function Consommation({ autoconsommation, phraseTailles = null, resultat = null,
     // R104-4 / R104-6 — la raison (bloc non servi, ou son motif) et le champ de la fiche qui débloque la valeur.
     const motif = raisonPartAbsente(resultat ?? { autoconsommation })
     const champ = champDeLaConsommation(resultat, leadId)
+    const lien = champ?.cible ? lienManque(resultat?.calepinage, champ.cible) : champ?.lien
     return (
       <div className="cal-res-tuile" data-tuile="couverture">
         <span className="cal-res-tuile-label">De la consommation</span>
@@ -128,7 +130,7 @@ function Consommation({ autoconsommation, phraseTailles = null, resultat = null,
         {champ && (
           <span className="cal-res-tuile-note" data-tuile="champ-a-renseigner">
             {champ.texte}
-            {champ.lien && <>{' '}<Link to={champ.lien} className="cal-res-lien-devis">{champ.libelle}</Link></>}
+            {lien && <>{' '}<Link to={lien} className="cal-res-lien-devis">{champ.libelle}</Link></>}
           </span>
         )}
         {batterieDuDevis}

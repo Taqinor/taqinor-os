@@ -24,8 +24,8 @@ from core.calepinage.types import Parametres
 
 from .degagements import SECTION, allee_technique
 
-__all__ = ['liste_des_suppositions', 'reference_de_longueur', 'repli_longueur_dossier',
-           'supposition_conso_du_lead', 'suppositions_de_l_onduleur']
+__all__ = ['avec_consommation_a_renseigner', 'liste_des_suppositions', 'reference_de_longueur',
+           'repli_longueur_dossier', 'supposition_conso_du_lead', 'suppositions_de_l_onduleur']
 
 CHAMP_FICHES = 'fiche technique du module et de l\'onduleur'
 CHAMP_ALLEE = ("panneau Allées de l'atelier (largeur de l'allée technique)")
@@ -146,6 +146,62 @@ def supposition_conso_du_lead(consommation, calepinage):
         'valeur': consommation.get('total_base_kwh'),
         'champ': champ,
         'cible': _cible_fiche_du_lead(lead_id)}]
+
+
+#: R104-4 / R104-6 — pourquoi la part de la consommation manque (contrat ``consommation_a_renseigner``).
+_NON_CALCULES = " : la part couverte, l'autoconsommation et le surplus ne sont pas calculés."
+RAISON_SANS_LEAD = "Aucune consommation n'est connue pour ce calepinage" + _NON_CALCULES
+RAISON_FICHE_VIDE = 'La fiche du lead ne donne ni facture ni consommation' + _NON_CALCULES
+RAISON_FICHE_NON_LUE = "La simulation n'a tiré aucune consommation en kWh de la fiche du lead" + _NON_CALCULES
+RAISON_NON_SERVIE = 'Part couverte, autoconsommation et surplus non servis par cette simulation.'
+RAISON_HORS_RESEAU = ("Installation hors réseau : rien n'est échangé avec le réseau, il n'y a donc ni autoconsommation "
+                      'ni surplus à calculer.')
+RAISON_SANS_PRODUCTION = ("La simulation n'a pas de production heure par heure à comparer à la consommation"
+                          + _NON_CALCULES)
+#: Sans lead, l'endroit de l'atelier où la consommation se saisit (aucune cible servie ne l'ouvre).
+CHAMP_CONSO_ATELIER = "« Affiner ma consommation » à l'étape Panneaux"
+
+
+def _champ_de_la_consommation(calepinage):
+    """``(raison, champ, cible)`` d'une consommation inconnue. Une fiche qui porte déjà une facture n'en redemande
+    pas une : le kWh déclaré, qui passe avant elle (:func:`consommation.champ_facture_du_lead`), la débloque."""
+    from .consommation import CHAMP_KWH_DECLARE, _lire_lead, _sans_chiffre, champ_facture_du_lead
+
+    lead_id = getattr(calepinage, 'lead_id', None)
+    lead = _lire_lead(calepinage.company, lead_id) if lead_id else None
+    if lead is None:
+        return RAISON_SANS_LEAD, CHAMP_CONSO_ATELIER, None
+    if _sans_chiffre(lead):
+        return RAISON_FICHE_VIDE, champ_facture_du_lead(lead), _cible_fiche_du_lead(lead_id)
+    if champ_facture_du_lead(lead, calepinage.company) == CHAMP_KWH_DECLARE:
+        return RAISON_FICHE_NON_LUE, None, None
+    return RAISON_FICHE_NON_LUE, CHAMP_KWH_DECLARE, _cible_fiche_du_lead(lead_id)
+
+
+def avec_consommation_a_renseigner(servi, calepinage):
+    """R104-4 / R104-6 — ``servi`` (``GET resultat/``) avec ``consommation_a_renseigner`` ``{raison, champ, cible}``
+    quand une simulation est servie sans la part de la consommation ; ``servi`` inchangé sinon. Posée à la LECTURE
+    par la vue seule : ni résultat rangé, ni empreinte changée. ``autoconsommation.motif_absence`` n'est pas touché."""
+    from .etapes.autoconsommation import MOTIF_HORS_RESEAU, MOTIF_SANS_PRODUCTION
+    from .rapport.champs_lisibles import motif_lisible
+
+    bloc = servi.get('autoconsommation')
+    taux = (bloc or {}).get('taux_couverture')
+    if not servi.get('simule') or (isinstance(taux, (int, float)) and not isinstance(taux, bool)):
+        return servi
+    motif = str((bloc or {}).get('motif_absence') or '').strip()
+    champ = cible = None
+    if not bloc:
+        raison = RAISON_NON_SERVIE
+    elif motif == MOTIF_HORS_RESEAU:
+        raison = RAISON_HORS_RESEAU
+    elif not servi.get('consommation'):
+        raison, champ, cible = _champ_de_la_consommation(calepinage)
+    elif motif == MOTIF_SANS_PRODUCTION:
+        raison = RAISON_SANS_PRODUCTION
+    else:
+        raison = motif_lisible(motif) or RAISON_NON_SERVIE
+    return dict(servi, consommation_a_renseigner={'raison': raison, 'champ': champ, 'cible': cible})
 
 
 #: Le champ où l'onduleur de la production se choisit (étape Électrique de l'atelier).

@@ -50,6 +50,7 @@ from ..services.lecture_liste import ranger_jugement
 from ..services.pret_a_envoyer import points_a_regler
 from ..services.protections import DecisionInvalide
 from ..services.rapport.champs_lisibles import avec_motifs_lisibles
+from ..services.suppositions import avec_consommation_a_renseigner
 from ..services.terre import TerreInvalide
 
 __all__ = ['ElectriqueActionsMixin']
@@ -155,7 +156,7 @@ class ElectriqueActionsMixin:
                 if variante is None:
                     servi = avec_nature(resultat_calepinage(calepinage))
                     ranger_jugement(calepinage, servi)
-                    servi = avec_batterie_du_devis(servi, calepinage)
+                    servi = avec_consommation_a_renseigner(avec_batterie_du_devis(servi, calepinage), calepinage)
                     return Response(_avec_note_interne(_avec_refus_de_conception(
                         avec_motifs_lisibles(servi), calepinage), calepinage))
                 # Lot 2 critique #17 — la simulation servie est celle de LA
@@ -163,7 +164,8 @@ class ElectriqueActionsMixin:
                 servi = avec_nature(resultat_calepinage(
                     calepinage, layout=variante.roof_layout,
                     porteur_simulation=variante))
-                servi = dict(avec_batterie_du_devis(servi, calepinage))
+                servi = dict(avec_consommation_a_renseigner(
+                    avec_batterie_du_devis(servi, calepinage), calepinage))
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
             return Response(_avec_note_interne(
                 _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante))

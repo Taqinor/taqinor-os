@@ -33,6 +33,7 @@ Run :
 import copy
 import json
 import pathlib
+from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
@@ -543,6 +544,53 @@ class NatureDeLaSimulationTest(SimpleTestCase):
         self.assertEqual(nature_de_la_simulation(energie=True, contredite=False), 'simulation_non_verifiee')
         self.assertEqual(nature_de_la_simulation(energie=True, contredite=True), 'simulation_perimee')
         self.assertIsNone(nature_de_la_simulation(energie=False, contredite=False))
+
+
+class ConsommationARenseignerTest(SimpleTestCase):
+    """R104-4 / R104-6 — part de la consommation non servie : le serveur dit pourquoi et quel champ la débloque."""
+
+    def _servie(self, *, lead=None, motif=None, **servi):
+        from unittest import mock
+
+        from apps.calepinage.services.autoconsommation import MOTIF_SANS_COURBE
+        from apps.calepinage.services.suppositions import avec_consommation_a_renseigner
+
+        calepinage = _Calepinage(LAYOUT)
+        calepinage.lead_id = 1742 if lead else None
+        servi = dict({'simule': True, 'consommation': None, 'autoconsommation': {
+            'taux_couverture': None, 'motif_absence': motif or MOTIF_SANS_COURBE}}, **servi)
+        with mock.patch('apps.calepinage.services.consommation._lire_lead', return_value=lead), \
+                mock.patch('apps.calepinage.services.consommation._kwh_declares_du_lead', return_value=None):
+            rendu = avec_consommation_a_renseigner(servi, calepinage)
+        self.assertEqual(rendu['autoconsommation'], servi['autoconsommation'])  # le motif existant reste tel quel
+        return rendu.get('consommation_a_renseigner')
+
+    def test_consommation_inconnue_le_champ_de_la_fiche_et_sa_cible(self):
+        self.assertEqual(self._servie(lead=SimpleNamespace(facture_hiver=None)), CONTRAT['consommation_a_renseigner'])
+
+    def test_sans_lead_l_endroit_de_l_atelier_sans_lien_invente(self):
+        self.assertEqual(self._servie(), CONTRAT['consommation_a_renseigner_sans_lead'])
+
+    def test_facture_connue_mais_non_convertie_jamais_redemandee(self):
+        servie = self._servie(lead=SimpleNamespace(facture_hiver=900))
+        self.assertEqual(servie['champ'], 'fiche du lead : consommation mensuelle déclarée (kWh)')
+        self.assertNotIn('ne donne ni facture', servie['raison'])
+
+    def test_rien_a_renseigner_la_raison_seule(self):
+        from apps.calepinage.services.etapes.autoconsommation import MOTIF_HORS_RESEAU, MOTIF_SANS_PRODUCTION
+
+        self.assertEqual(self._servie(lead=SimpleNamespace(facture_hiver=None), motif=MOTIF_HORS_RESEAU),
+                         CONTRAT['consommation_a_renseigner_hors_reseau'])
+        connue = {'consommation': {'total_kwh': 4200.0}}
+        for servie in (self._servie(motif=MOTIF_SANS_PRODUCTION, **connue), self._servie(autoconsommation=None),
+                       self._servie(motif='Série au pas de 15 min.', **connue)):
+            self.assertTrue(servie['raison'])
+            self.assertEqual((servie['champ'], servie['cible']), (None, None))
+
+    def test_part_servie_ou_jamais_simule_cle_absente(self):
+        self.assertIsNone(self._servie(autoconsommation={'taux_couverture': 0.0}))
+        self.assertIsNone(self._servie(simule=False))
+        self.assertNotIn('consommation_a_renseigner', resultat_calepinage(_Calepinage(LAYOUT), materiel=MATERIEL))
 
 
 class SupposeServiParResultatTest(SimpleTestCase):
