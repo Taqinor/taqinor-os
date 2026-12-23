@@ -22,8 +22,9 @@ export default function CarteBatterie({ id, entree, lectureSeule, onApplique }) 
   const duDevis = entree?.candidats?.batterie_du_devis ?? null
   const choisie = stockee.produit ?? null
   const packsStockes = Number.isInteger(stockee.packs) && stockee.packs >= 1 ? stockee.packs : null
-  // Ce que le dessin compte : les packs stockés, sinon (ancienne entrée) la quantité de la ligne du devis, sinon 1.
-  const packs = packsStockes ?? duDevis?.packs ?? 1
+  // Ce que le dessin compte : les packs stockés, sinon (ancienne entrée) les unités de sa ligne du devis (celles de
+  // toutes ses batteries quand il ne vend pas ce modèle), sinon 1.
+  const packs = packsStockes ?? (duDevis?.lignes?.find((l) => l.produit_id === choisie) ?? duDevis)?.packs ?? 1
   const nom = (produit) => candidats.find((c) => c.id === produit)?.libelle ?? `produit n° ${produit}`
 
   const enregistrer = (batterie) => {

@@ -194,6 +194,69 @@ class SchemaBatterie(BaseConceptionReelle):
             self.assertEqual(self._vues(), ([], None, []))
             self.assertEqual([a for a in annexes_pdf(calepinage) if a['famille'] == 'batterie'], [])
 
+    def _lecteurs_du_devis(self):
+        """``(équipements, étape Électrique, export du projet)`` : la batterie du devis chez chacun."""
+        from apps.calepinage.services.equipements import equipements_du_calepinage
+        from apps.calepinage.services.export_projet import document_de_projet
+        from apps.calepinage.services.validation_batterie import enrichir_candidats
+
+        calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+        return (equipements_du_calepinage(calepinage)['batterie'],
+                enrichir_candidats(calepinage, {'batteries': []}, {'produits': {}})['batterie_du_devis'],
+                document_de_projet(calepinage, resultat=None)['equipements']['batterie'])
+
+    def test_b73_d4_la_batterie_de_l_option_avec_est_celle_du_dossier_quand_elle_est_retenue(self):
+        """Devis à deux options, la batterie est dans la seule option « avec » : retenue, tous les documents la
+        montrent ; option « sans », ou aucune conception qui tranche : aucun."""
+        from contextlib import nullcontext
+
+        devis = self._lier_un_devis_avec_batterie((self._pack_de_5(), '1'))
+        devis.lignes.filter(produit=self.batterie).update(variante='avec')
+        devis.lignes.exclude(produit=self.batterie).update(variante='sans')
+        with self._conception_retenue('avec'):
+            bordereau, schema, simulation = self._vues()
+            lus = self._lecteurs_du_devis()
+        self.assertEqual((bordereau, simulation), ([('Marque Pack 10 kWh', 2)],) * 2)
+        self.assertEqual(schema['capacite_kwh'], 20.0)
+        self.assertEqual([lus[0]['produit'], lus[1]['produit_id'], lus[2]['produit']], [self.batterie.pk] * 3)
+        devis.lignes.exclude(produit=self.batterie).delete()
+        for option in ('sans', None):
+            with self.subTest(option=option), self._conception_retenue(option) if option else nullcontext():
+                self.assertEqual(self._vues(), ([], None, []))
+                self.assertEqual(self._lecteurs_du_devis(), (None, None, None))
+
+    def test_b73_d4_une_strategie_saisie_sans_produit_ne_ramene_pas_la_batterie_de_l_option_sans(self):
+        self._lier_un_devis_avec_batterie()
+        enregistrer_entree(self.calepinage, {'batterie': {'strategie': 'autoconso'}})
+        with self._conception_retenue('sans'):
+            self.assertEqual(self._vues(), ([], None, []))
+        with self._conception_retenue('avec'):
+            self.assertEqual(self._vues()[0], [('Marque Pack 10 kWh', 2)])
+
+    def test_b73_d4_equipements_etape_electrique_et_export_montrent_tout_le_parc_retenu(self):
+        """2 × 10 kWh et 3 × 5 kWh vendus : les trois lecteurs montrent les deux modèles, 35 kWh ; aucun n'en montre
+        avec l'option « sans ». Une désignation sans nombre prend les unités de SA ligne."""
+        from apps.calepinage.services.batterie_du_dossier import batterie_resolue
+
+        pack_de_5 = self._pack_de_5()
+        self._lier_un_devis_avec_batterie((pack_de_5, '3'))
+        with self._conception_retenue('avec'):
+            servie, candidate, exportee = self._lecteurs_du_devis()
+        nom = '2 × Pack 10 kWh + 3 × Pack 5 kWh'
+        self.assertEqual(candidate, {
+            'produit_id': self.batterie.pk, 'designation': nom, 'packs': 5,
+            'lignes': [{'produit_id': self.batterie.pk, 'packs': 2}, {'produit_id': pack_de_5.pk, 'packs': 3}]})
+        for bloc in (servie, exportee):
+            self.assertEqual((bloc['designation'], bloc['quantite']), (nom, 5.0))
+            self.assertEqual(sum(li['quantite'] * float(li['specs']['kwh_nominal']) for li in bloc['lignes']), 35.0)
+            # La capacité diffère d'un modèle à l'autre : jamais celle d'un seul donnée pour le parc.
+            self.assertNotIn('kwh_nominal', bloc['specs'])
+        with self._conception_retenue('sans'):
+            self.assertEqual(self._lecteurs_du_devis(), (None, None, None))
+        self.calepinage.refresh_from_db()
+        designees = batterie_resolue(self.calepinage, {'batterie': {'produit': pack_de_5.pk}})[0]
+        self.assertEqual([(li['produit'].pk, li['packs']) for li in designees], [(pack_de_5.pk, 3)])
+
     def test_p94_02_le_parc_simule_ne_depasse_pas_le_port_de_l_onduleur(self):
         """Deux fiches derrière un même port : les capacités s'additionnent, la puissance reste celle du port."""
         from apps.calepinage.services.batterie import specs_batterie

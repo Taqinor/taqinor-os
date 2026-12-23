@@ -1741,6 +1741,15 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       expect(await screen.findByTestId('cal-elec-batterie-packs')).toHaveTextContent('3 batteries')
     })
 
+    it('devis à deux modèles, ancienne entrée sans packs : la carte compte les unités du modèle désigné, pas le parc', async () => {
+      const e = entreeAvec({ hybride: true, batterie: { produit: 905 } })
+      e.candidats.batterie_du_devis = { produit_id: 904, designation: '2 × A + 3 × B', packs: 5,
+        lignes: [{ produit_id: 904, packs: 2 }, { produit_id: 905, packs: 3 }] }
+      servirEtape({ e })
+      rendreEtape()
+      expect(await screen.findByTestId('cal-elec-batterie-packs')).toHaveTextContent('3 batteries')
+    })
+
     it('une batterie que le juge dit incompatible est grisée avec SES raisons ; « inconnu » reste proposée', async () => {
       const e = entreeAvec({ hybride: true })
       e.candidats.batteries = [
