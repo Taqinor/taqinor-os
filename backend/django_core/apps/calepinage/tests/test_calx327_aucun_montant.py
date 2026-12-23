@@ -275,7 +275,10 @@ def _html_note_calcul():
         _construire_note_calcul, _html_de_note_calcul,
     )
 
-    note = _construire_note_calcul(_resultat(), site=SITE, identite=IDENTITE,
+    # Des marges MESURÉES : sans elles la note omet la section (P96-07) et
+    # les libellés de marge ne seraient plus balayés.
+    resultat = dict(_resultat(), marges={'troncon_min_cm': 12.0, 'bande_min_cm': 8.0})
+    note = _construire_note_calcul(resultat, site=SITE, identite=IDENTITE,
                                    styles=STYLES)
     return _html_de_note_calcul(note)
 
