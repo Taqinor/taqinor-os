@@ -118,7 +118,7 @@ import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
-import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
+import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue } from './poseRejouee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
 // Le balayage V6 (`fineGridMatrixV6`) évalue déjà des centaines de configurations, mais
@@ -608,13 +608,13 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   let derniereNote: { fit: number; famille: string; motif?: MotifPanVide | null; ecartes?: number; pack?: PackResult | null } | null = null; // R2-13, ACAL1618
   /** ACAL1903 — le maximum que « + » ATTEINT : le gagnant vivant (mêmes verrous, besoin non plafonné) RE-PAVÉ et passé au seuil
    *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte. */
-  const maxSensCarte = (): MaxDuToit | null => {
+  const maxSensCarte = (): MaxDuToit | null => horsTenue(ctx, () => { // O106-6 — jamais sous les verrous d'une pose rouverte
     if (ctx.roofType === 'pitched') return ctx.closed ? maxDuSolveur(gagnantPlus(), (g) => g.annualKwh * facteurDerateAnnuel(ctx)) : null; // lot 59 — en pente, LE gagnant du clic « Le plus » (`plusEnPente`) : l'objectif en kWh se borne à l'annonce de la carte
     const w = derniereNote?.pack ? resoudreVivant({ ...buildFlatLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false }).winner : null;
     const grille = w ? paveDuGagnant(w).grid : null; // rejeu 23 — LE re-pavage du clic (écarts réglés compris), jamais le compte du solveur
     const pose = grille ? poseSousSeuil(grille, false, clampNeeded(Number.MAX_SAFE_INTEGER)).placed : undefined; // rejeu 19 — LE filtre de la pose (`poseAGarder` compris) : la carte annonce ce que son clic pose
     return maxDuSolveur(w, (g) => clipDcAcKwh(g.annualKwh, effectiveDcAcRatio(g.family)) * facteurDerateAnnuel(ctx), pose);
-  };
+  });
   const placedFor = (grid: PanelGrid, besoin = ctx.neededPanels): number =>
     besoin > 0
       ? Math.max(0, Math.min(besoin, grid.count))
@@ -1454,7 +1454,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     solveLivePitched(e.ring, e.lat, e.facture, e.pente, e.face, e.obstacles, locks, { ...e.options, yieldFn: (pitch, facing) => ctx.pitchedYieldCache.get(pitchedKey(pitch, facing)) ?? null });
   /** Rejeu 25 — ce que le clic « Le plus » POSE en pente : besoin au plafond, la marge (et le sens) peuvent changer de gagnant ; la capacité du gagnant au besoin courant annonçait 8 pour 9 posés.
    *  Lot 59 — ≈ 30 ms par résolution sur un grand pan : mémorisée sur ce qui change sa réponse (contour, réglages, obstacles, module, verrous, rendement), jamais sur le besoin. */
-  const verrousPlus = () => ({ ...buildPitchedLocks(), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false });
+  const verrousPlus = () => ({ ...horsTenue(ctx, buildPitchedLocks), need: clampNeeded(Number.MAX_SAFE_INTEGER), needImposedZero: false });
   const gagnantPlus = memoParCle(() => [entreesPente(), verrousPlus(), ctx.pitchedYieldCache.get(pitchedKey(ctx.pitchDeg, ctx.facingAzimuthDeg))], () => resoudrePente(verrousPlus()).winner); const plusEnPente = (): number => gagnantPlus().placedCount;
 
   function liveResolvePitched(annoncer = true) {

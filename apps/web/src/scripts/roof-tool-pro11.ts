@@ -104,7 +104,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode';
+import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; // O106-6
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
@@ -1542,7 +1542,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   const shadingUi = createShadingUi(ctx, {
     map,
     setStatus,
-    recalcDisplays: () => renderActive(), renderPoseTenue: () => layoutEditor.renderCustomLayout(), // ACAL1900 — l'ombrage redessine une pose tenue, sans la re-poser
+    recalcDisplays: () => redessinerEnTenant(ctx, renderActive), renderPoseTenue: () => layoutEditor.renderCustomLayout(), // ACAL1900 — l'ombrage redessine une pose tenue, sans la re-poser
     // WJ21 — wrapper paresseux : scene3d est construit plus bas ; cette closure n'est
     // appelée qu'après le boot (jamais pendant la TDZ du const scene3d).
     applyHeatmap: (colorFor) => scene3d.setSolarAccessHeatmap(colorFor),
@@ -2148,7 +2148,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         const zoneGeo = layout?.zones?.find((z) => z.id === activeAreaId) ?? layout?.zones?.[0];
         const posed = zoneGeo?.geometry;
         ctx.poseLibreFigee = poseLibreEnregistree(posed, activeAreaId); // ACAL1528 — le 1er pavage tient le sens et l'inclinaison de la pose libre enregistrée
-        close(Array.isArray(posed?.panels)); // referme le tracé du devis → optimiseur + rendu ; ACAL1330 — plan enregistré (même vide) rejoué : sans retraits ajoutés
+        reprendrePose(ctx, posed); close(Array.isArray(posed?.panels)); // referme le tracé du devis → optimiseur + rendu ; ACAL1330 — plan enregistré (même vide) rejoué : sans retraits ajoutés
         // PV30 — un dossier enregistré en PLACEMENT LIBRE (`geometry.mode === 'free'`)
         // se recharge VERBATIM : le re-snap sur la lattice détruirait précisément les
         // marges réduites à la main que ce dossier enregistrait.
@@ -2261,8 +2261,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre d'un autre pan n'est jamais capturé ici
     ctx.poseRejouee = null; // Lot 69 (reprise) — goulot : un recalcul peut re-paver le pan ; « Voir » capturera la pose
     const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin, planAvant = layoutPlan; // ACAL2032 — le placement libre aussi, même panneau fermé
-    sansInterdire(ctx, !gestePose && !!prevCenters, () => { if (roofType === 'pitched') { pitchedRecompute(); syncFacingNote(); } // la note de face suit un coin déplacé
-    else recompute(); }); // P102-01 — pose tenue, pas un geste : rejouée telle quelle
+    sansInterdire(ctx, !gestePose && !!prevCenters, () => paverEnTenant(ctx, () => { if (roofType === 'pitched') { pitchedRecompute(); syncFacingNote(); } // la note de face suit un coin déplacé
+    else recompute(); }, renderActive, syncChips)); // O106-6 — la pose rouverte tient ; P102-01 — pose tenue, pas un geste : rejouée telle quelle
     // W79 — après le re-pavage, on RE-ENTRE la disposition personnalisée : re-snap de chaque
     // centre capturé vers la cellule valide la plus proche de la NOUVELLE lattice (les
     // panneaux survivent, re-snappés), puis re-rendu panneaux/grille/note (readouts à jour).
@@ -2688,7 +2688,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     syncFacingChips();
     syncFacingSlider();
     if (configPanel) configPanel.hidden = !closed;
-    updateAreaReadout();
+    updateAreaReadout(); reprendrePose(ctx, closed ? a.geometrieEnregistree : null); // O106-6 — le pavage qui suit tient la pose de ce pan
     ctx.poseLibreFigee = poseLibreEnregistree(a.geometrieEnregistree, a.id); // ACAL1528 — avant le re-pavage du pan rouvert
     if (closed) {
       if (!garderCamera) go3DView(); // Rejeu 32 — un pan choisi d'un geste sur la carte ne recadre pas
