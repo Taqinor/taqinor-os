@@ -289,6 +289,38 @@ class BudgetsRequetesCalepinageEnBaseTest(
         self.assertLessEqual(len(capture.captured_queries), budget_du_manifeste(LISTE)[0],
                              '\n'.join(q['sql'][:200] for q in capture.captured_queries))
 
+    def test_une_page_de_50_lignes_tient_le_plafond_sans_composer_ni_mettre_en_file(self):
+        """ACAL2173 — 50 lignes, une sur deux liée à un devis brouillon, des simulations à jour, périmées ou
+        absentes : sous le plafond du manifeste, aucun devis composé, aucune tâche mise en file."""
+        from celery import Celery
+        from celery.app.task import Task
+
+        from apps.calepinage.services import devis_apercu, equipements
+
+        rang = []
+
+        def un_sur_deux():
+            rang.append(1)
+            return self._devis() if len(rang) % 2 else None
+
+        for _ in range(7):
+            semer_file_simulee(self, un_sur_deux)
+        cache.clear()
+        with mock.patch.object(Task, 'apply_async') as file_, mock.patch.object(Celery, 'send_task') as envoi, \
+                mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet) as apercu, \
+                mock.patch.object(equipements, 'composition_a_blanc',
+                                  wraps=equipements.composition_a_blanc) as composition, \
+                self.captureOnCommitCallbacks(execute=True), CaptureQueriesContext(connection) as capture:
+            reponse = self.api.get(LISTE, {'page_size': 50})
+        self.assertEqual(reponse.status_code, 200)
+        lignes = reponse.data['results']
+        self.assertEqual(len(lignes), 50)
+        self.assertEqual(sum(1 for ligne in lignes if ligne['devis']), 25)
+        natures = {ligne['production_nature'] for ligne in lignes}
+        self.assertEqual(natures, {None, 'simulation_non_verifiee', 'simulation_perimee'})
+        self.assertEqual([espion.call_count for espion in (file_, envoi, apercu, composition)], [0, 0, 0, 0])
+        self.assertLessEqual(len(capture.captured_queries), budget_du_manifeste(LISTE)[0])
+
     def test_la_garde_mord_sans_le_prefetch_des_lignes(self):
         """Témoin : sans ``prefetch_related('devis__lignes')``, ça grandit."""
         def sans_prefetch(vue, queryset):
