@@ -928,6 +928,7 @@ export const ALL_HOOKS = [
   'cal-barre-outils-carte',
   'cal-toit-formes',
   'cal-toit-dimensions',
+  'cal-toit-erreur-cote',
   'cal-toit-pente-carte',
   'cal-toit-pente-confirmer',
   'cal-toit-pente-inconnue',

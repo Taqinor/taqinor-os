@@ -1293,3 +1293,15 @@ describe('Prêt à envoyer ? sur un devis signé (P95-03)', () => {
     expect(within(carte).queryByRole('button', { name: /Régler/ })).toBeNull()
   })
 })
+
+describe('M3 (lot 69) — « Terre et protections » : le motif à côté de « Régler »', () => {
+  it('la ligne dit ce qui manque et qui le fait ; « Régler » vise la case', async () => {
+    const terre = { ...ligne(modeleBloquant, 'terre_protections'),
+      cible: { etape: 'electrique', onglet: 'decisions-electriques', champ: 'acal154-champ-justification_continuite' } }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([terre]))
+    monter({ calepinageId: 101, filtre: 'electrique', court: true, unSeulPoint: true })
+    const li = await screen.findByTestId('cal-pret-ligne-terre_protections')
+    expect(li).toHaveTextContent('Aucune prise de terre n’est au devis')
+    expect(li).toHaveTextContent('Un approbateur peut déroger.')
+  })
+})
