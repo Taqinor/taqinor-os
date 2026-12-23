@@ -11,6 +11,7 @@
  * reste dans l'entrée car il est PARTAGÉ avec le tracé ; il route vers les
  * fonctions exportées ici (beginDraw/moveDraw/endDraw/tryBeginMove/doMove/endMove).
  */
+import { poserCalquesEnvironnement } from './calquesCarte';
 import * as maplibregl from 'maplibre-gl';
 import {
   obstacleFromDrag,
@@ -561,47 +562,9 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     recalcWithShading();
   }
 
-  // ————————————————————————————————————————————————————————————————————
-  // CALX105 — MARQUEURS DES OBJETS D'ENVIRONNEMENT SUR LA CARTE
-  // Ils n'existaient nulle part sur la carte (seulement dans la liste et la 3D) : sans
-  // marqueur, il n'y a rien à cliquer ni à glisser. La source et la couche sont créées ICI,
-  // défensivement (style pas encore chargé, mode capture… = no-op silencieux).
-  // ————————————————————————————————————————————————————————————————————
-  function ensureEnvLayer(): boolean {
-    if (typeof map.getSource !== 'function' || typeof map.addSource !== 'function') return false;
-    try {
-      // R72 D9 — la ligne d'une haie / d'un mur, sous les marqueurs (qui restent saisissables).
-      if (!map.getSource('rp9-env-lignes')) map.addSource('rp9-env-lignes', { type: 'geojson', data: empty } as never);
-      if (!map.getLayer?.('rp9-env-lignes')) {
-        map.addLayer({
-          id: 'rp9-env-lignes',
-          type: 'line',
-          source: 'rp9-env-lignes',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#84cc16', 'line-width': 5, 'line-opacity': 0.9 },
-        } as never);
-      }
-      if (!map.getSource('rp9-env')) map.addSource('rp9-env', { type: 'geojson', data: empty } as never);
-      if (!map.getLayer?.('rp9-env')) {
-        map.addLayer({
-          id: 'rp9-env',
-          type: 'circle',
-          source: 'rp9-env',
-          paint: {
-            'circle-radius': 7,
-            // Vert pour un arbre, gris pour un bâtiment : deux objets qu'on ne doit pas
-            // confondre à l'œil, et deux couleurs distinctes de celles des obstacles/zones.
-            'circle-color': ['case', ['==', ['get', 'kind'], 'arbre'], '#22c55e', '#94a3b8'],
-            'circle-stroke-width': 2,
-            'circle-stroke-color': '#0f172a',
-          },
-        } as never);
-      }
-      return true;
-    } catch {
-      return false; // style pas prêt : le prochain appel retrouvera la carte
-    }
-  }
+  // CALX105 — MARQUEURS des objets d'environnement sur la carte (sans marqueur, rien à saisir).
+  // Source et couche créées ICI, défensivement (style pas chargé, mode capture… = no-op).
+  const ensureEnvLayer = (): boolean => poserCalquesEnvironnement(map, empty);
 
   /** R72 D9 — une haie / un mur (`ligne`) se dessine comme sa LIGNE, à sa vraie longueur (son tracé SAISI) ;
    *  le point du marqueur reste la poignée de déplacement. Un tracé de moins de 2 points ne dessine rien. */
@@ -670,14 +633,19 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     redrawEnvironment();
   }
 
+  /** P101-00 — second doigt : le repère retourne à son départ, la photo du glissé est jetée. */
+  function annulerEnvMove() {
+    if (glisseEnv?.moved) { doEnvMove([glisseEnv.startLng, glisseEnv.startLat]); ctx.jeterPhotoAtelier?.(); glisseEnv.moved = false; }
+    endEnvMove();
+  }
+
   function endEnvMove() {
     if (!glisseEnv) return;
     const bouge = glisseEnv.moved;
     glisseEnv = null;
     map.dragPan?.enable?.();
     ctx.suppressClick = true; // pas de pose/désélection parasite au click de synthèse
-    // L'ombrage ne change que si l'objet a RÉELLEMENT bougé.
-    if (bouge) {
+    if (bouge) { // l'ombrage ne change que si l'objet a RÉELLEMENT bougé
       renderEnvList();
       recalcWithShading();
     }
@@ -814,10 +782,8 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     queueMicrotask(() => deps.recomputeShading?.());
   }
 
-  // CALX105 — câblage carte : le clic POSE quand un mode est armé, le glissé DÉPLACE un
-  // marqueur. Enregistré ici (le dispatcher de l'entrée n'est pas modifié) ; ces écouteurs
-  // sont posés AVANT les siens, donc `tryBeginEnvMove` prend la main avant le glissé de
-  // sommet/obstacle — ceux-ci refusent d'ailleurs de démarrer pendant un glissé d'objet.
+  // CALX105 — câblage carte : le clic POSE quand un mode est armé, le glissé DÉPLACE un marqueur.
+  // Posés AVANT les écouteurs de l'entrée : `tryBeginEnvMove` prend la main avant sommet/obstacle.
   map.on?.('click', (e: maplibregl.MapMouseEvent) => {
     if (!poseArmee) return;
     poserEnvironment(poseArmee, [e.lngLat.lng, e.lngLat.lat]);
@@ -830,7 +796,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   });
   map.on?.('mouseup', () => endEnvMove());
   map.on?.('touchstart', (e: maplibregl.MapTouchEvent) => {
-    if (e.points && e.points.length !== 1) return;
+    if (e.points && e.points.length !== 1) { annulerEnvMove(); return; } // P101-00
     tryBeginEnvMove([e.lngLat.lng, e.lngLat.lat], e.point);
   });
   map.on?.('touchmove', (e: maplibregl.MapTouchEvent) => {
@@ -839,6 +805,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     doEnvMove([e.lngLat.lng, e.lngLat.lat]);
   });
   map.on?.('touchend', () => endEnvMove());
+  map.on?.('touchcancel', () => annulerEnvMove());
 
   // ————————————————————————————————————————————————————————————————————
   // CAL69 — TRACÉ DES ZONES INTERDITE / RÉSERVÉE / PRÉFÉRÉE

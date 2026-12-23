@@ -2,7 +2,7 @@
    la zone libre change (hauteurCouverteParTiroir lit le haut du tiroir), et la bulle de cause du glisse (ACAL551)
    lit les marges du DERNIER cadrage. Sans cela, l'une et l'autre gardaient l'ancienne zone. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { act, renderHook, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { exempleContrat } from '../../../../test/fixtures/contractSamples'
@@ -73,6 +73,21 @@ describe('usePlanALEntreeDEtape — la zone libre change avec le tiroir', () => 
     rerender({ tiroir: false, replie: false })
     await laisserPasser()
     expect(cadrerDansZoneLibre.mock.calls.length).toBeGreaterThan(apresRepli)
+  })
+
+  it('P101-04 — la tablette tournée (paysage → portrait) rejoue le cadrage dans la nouvelle zone libre', async () => {
+    let tourner = null
+    const mq = { matches: false, addEventListener: (_t, f) => { tourner = f }, removeEventListener() {} }
+    window.matchMedia = () => mq
+    try {
+      rendre({ tiroir: false })
+      await laisserPasser(9000) // la fenêtre d'entrée est passée
+      const avant = cadrerDansZoneLibre.mock.calls.length
+      mq.matches = true
+      await act(async () => tourner())
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBeGreaterThan(avant)
+    } finally { delete window.matchMedia }
   })
 
   it('une carte touchée par l’utilisateur n’est pas recadrée sous ses doigts', async () => {
