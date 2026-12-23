@@ -2919,7 +2919,7 @@ def _rapport_publication(calepinage, *, layout=None):
         conception, donnees.get('terre'), norme,
         getattr(calepinage, 'company', None))[0]))
     motifs.extend(_motifs_des_troncons(
-        troncons_du_calepinage(calepinage, layout=layout)))
+        troncons_du_calepinage(calepinage, layout=layout, longueurs_saisies=True)))
     # ACAL169 — L'AGRÉGATEUR UNIQUE : affectation imposée, polystring et
     # micro-onduleurs entrent ICI (jusqu'ici seule l'évaluation les voyait,
     # et l'écran affichait « Publiable » sur une chaîne de 20 modules pour

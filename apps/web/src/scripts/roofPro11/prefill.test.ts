@@ -1093,3 +1093,14 @@ describe('ACAL2167 (b) — un tracé refusé (plus de 10 hectares) n’entre pas
     expect(avec.result.panels).toBe(seul.result.panels);
   });
 });
+
+describe('M2 — l’atelier n’écrit un scénario que s’il a été choisi', () => {
+  it('pose neuve : la clé est absente, jamais « reseau »', () => {
+    expect('scenario' in serializeLayout(makeCtx([panDeTest('a')]))).toBe(false);
+  });
+
+  it('un scénario fourni est écrit tel quel', () => {
+    expect(serializeLayout(makeCtx([panDeTest('a')]), null, { scenario: 'reseau' }).scenario).toBe('reseau');
+    expect(serializeLayout(makeCtx([panDeTest('a')]), null, { scenario: 'avec_batterie' }).scenario).toBe('avec_batterie');
+  });
+});

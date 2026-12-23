@@ -321,9 +321,7 @@ class LiaisonDcTraceeTest(SimpleTestCase):
         self.assertAlmostEqual(_w1(resultat)['longueur_m'], COURSE_DANS_LE_PAN_M + 4.0 + 6.0, delta=0.05)
         self.assertEqual(resultat['longueurs']['source_dc'], SOURCE_DC_TRACE_ET_SAISIE)
 
-    def test_tout_saisi_ou_dc_m_saisi_les_chiffres_d_aujourd_hui(self):
-        import dataclasses
-
+    def test_tout_saisi_les_chiffres_d_aujourd_hui(self):
         from apps.calepinage.services.cables import SOURCE_DC_SAISIE
 
         jour = _jour_de_coupure()
@@ -331,10 +329,24 @@ class LiaisonDcTraceeTest(SimpleTestCase):
                          _sans_noyau(_cables(LAYOUT, CHEMINEMENT, jour)))
         self.assertEqual(_cables(LAYOUT_TRACE, CHEMINEMENT, jour)['longueurs']['source_dc'],
                          SOURCE_DC_SAISIE)
-        base = _conception()
-        saisie_dc = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0))
-        self.assertEqual(_sans_noyau(_cables(LAYOUT_TRACE, AVEC_DESCENTE, jour, saisie_dc)),
-                         _sans_noyau(_cables(LAYOUT, AVEC_DESCENTE, jour, saisie_dc)))
+
+    def test_d4_dc_m_et_ac_m_servent_quand_rien_d_autre_ne_donne_la_longueur(self):
+        import dataclasses
+
+        base, jour = _conception(), _jour_de_coupure()
+        saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
+        for layout, cheminement, w1, w2 in (
+                (LAYOUT, {}, 25.0, 10.0),
+                (LAYOUT, CHEMINEMENT, 16.0, 12.0),  # le cheminement saisi passe avant
+                (LAYOUT_TRACE, AVEC_DESCENTE, COURSE_DANS_LE_PAN_M + TRACE_A_M + 6.0, 12.0)):  # le tracé aussi
+            with self.subTest(w1=w1):
+                resultat = _cables(layout, cheminement, jour, saisie)
+                longueurs = {c['repere']: c['longueur_m'] for c in resultat['cables']}
+                self.assertAlmostEqual(longueurs['W1'], w1, delta=0.05)
+                self.assertAlmostEqual(longueurs['W2'], w2, delta=0.05)
+        seules = _cables(LAYOUT, {}, jour, saisie)
+        self.assertEqual({c['longueur_origine'] for c in seules['cables']}, {ORIGINE_SAISIE})
+        self.assertFalse([m for m in seules['omissions'] if 'non saisi' in m], seules['omissions'])
 
     def test_sans_trace_les_chiffres_d_aujourd_hui_octet_pour_octet(self):
         import json
