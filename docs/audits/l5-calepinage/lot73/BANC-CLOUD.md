@@ -48,6 +48,8 @@ Rouges restants, par cause présumée (hypothèses tant que la lane n'a pas rend
 
 - **`lot69/cloud-imports-croises` @ `556911af68`** — plafond d'imports croisés inchangé (46, 5). Défaut du produit : un seul importeur neuf, `calepinage/views/toiture_lead.py:211` (`postes_prix_a_renseigner`, venu de `6c59f8f0ef`). Il passe maintenant par le module-pont `calepinage/services/equipements.py` ; compte ramené à 46 / 5. Aucun nom public ajouté à ventes. `manage.py test test_imports_croises_ventes test_design_context test_ciq112_mode_pose` : 65 tests, OK ; `lint-imports` 22 tenus ; `check_services_appeles` sans nouveau constat.
 
+- **`lot69/cloud-ombrage-image` @ `8e8b431335`** — 5 rouges, « test en retard » (l'hypothèse « défaut du produit » est réfutée). `9e1f8fa1f3` ne relit toit et carte de chaleur que si la société est connue (`services/rapport/ombrage.py::_calepinage_et_roof_layout`, cloisonnement voulu, figé par `test_acal_remise_document`) ; les tests bâtissaient leur contexte sans société. Relu par le banc : la production la fournit bien (`services/rapport/__init__.py:712` et `:734`). Correction : `company_id` ajouté au contexte des deux tests, assertions inchangées. 76 tests, OK. Pas de test de bout en bout par l'assembleur ajouté.
+
 Environnement seulement : `core.tests.test_startapp_erp` rougissait parce qu'un `black` présent sur cette machine réécrivait les guillemets ; retiré du PATH, vert.
 
 Non exécuté : le backend hors de ces cinq labels, les tests tagués `pdf` et `slow`, la suite RLS. Le réseau sortant est filtré ici (PVGIS refusé) ; effet sur des tests non vérifié.
