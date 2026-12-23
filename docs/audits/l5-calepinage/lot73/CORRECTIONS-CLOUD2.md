@@ -9,7 +9,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 |---|---|---|---|
 | T1 rapport PDF lent | `lot69/cloud2-rapport-rapide` | `022394f4` | FAIT ; un test voisin rouge à départager sur Postgres (voir section) |
 | T2 ville inconnue | `lot69/cloud2-ville-inconnue` | — | en cours |
-| T3 câbles, niveau de règles | `lot69/cloud2-cables-niveau` | — | en cours |
+| T3 câbles, date de coupure | `lot69/cloud2-cables-niveau` | `605b06d4` | FAIT ; 3 modules à base non encore exécutés ; DATE de coupure à confirmer (voir section) |
 | T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | — | en cours |
 | T5 tri des 56 lignes `[ ]` | — | — | fait (lecture du code seulement, section T5 ci-dessous) |
 | T5 ACAL2174 rapport d'étude avec état servi | `lot69/cloud2-acal2174` | — | en cours |
@@ -36,6 +36,19 @@ toutes deux toucher `apps/calepinage/services/simulation.py` (lignes différente
 - À DÉPARTAGER : `test_acal_empreinte_livrable.py::test_insensible_aux_champs_volatils` est rouge dans le run de l'agent, et il dit qu'il l'est aussi avec les deux fichiers de la base ; mais ce run tournait sur une base SANS migrations (base Postgres de la session pas prête). Rejeu sur la base migrée : résultat ajouté plus bas quand il sera fait.
 - Gardes : `lint-imports`, `check_test_placement`, `py_compile` OK ; `check_forme_code` et `check_services_appeles` : seuls les deux constats de la base.
 - Hors périmètre, vu : dans le diagramme de cascade (`services/diagramme_pertes.py`), un libellé long est tronqué (« mbrage proche… »), avant comme après.
+
+## T3 — `lot69/cloud2-cables-niveau` @ `605b06d4bf` — FAIT, avec trois points à lire
+
+- À SAVOIR SUR LA BASE : au départ de cette session `lot69/base-73b` était à `e5151fc3`, qui ne contenait PAS `c24cbcf9ba`. L'agent a donc fusionné `lot69/batterie-demandee` dans sa branche (`f6800e23c3`, merge --no-ff) pour avoir la règle à dater. La base a avancé depuis (`e7222f72`) et contient maintenant ces mêmes commits : la fusion est sans effet à l'assemblage, mais la branche montre 7 commits de cette autre lane.
+- Les autres branches de cette session (T1, T2, T4, ACAL2174/2175/2177) partent toutes de `e5151fc3`, pas de `e7222f72`.
+- Règle ajoutée (`apps/ventes/domain/regles_calcul.py`) : `COUPURE_LONGUEURS_SAISIES = (2026, 12, 24)` + `longueurs_saisies_ouvertes()`, sur le modèle de la liaison DC tracée.
+  - Résultat rangé avant la coupure (ou sans date) : `dc_m` / `ac_m` ignorés dans le tableau W1/W2, et `dc_m > 0` éteint le tracé (ancienne règle) → affichage cohérent avec sa perte.
+  - Calcul à partir du 24/12 : la saisie compte sans tracé ni cheminement et n'éteint plus le tracé.
+  - DATE À CONFIRMER PAR L'ORCHESTRATEUR : d'ici le 24/12 les calculs du jour gardent l'ANCIENNE règle. La coupure doit être le jour du déploiement du lot 73 ; à repousser s'il n'est pas déployé le 23/12.
+- Devis envoyé : aucun chiffre ne change (`productible_pose` lit la base figée à l'envoi ; les simulations rangées ne sont pas réécrites) — lu dans le code, pas testé.
+- Exécuté : rouge avant (71 tests, 5 erreurs = ImportError de la constante absente, pas un échec d'assertion) ; vert après (108 tests OK sur 5 modules, aussi avec la coupure avancée au 23/12 ; `calx70` 56, `calx391` 7, `acal_garde_empreintes` 4 OK). `lint-imports` 22/0, flake8, py_compile OK.
+- NON exécutés (base Postgres pas prête) : `test_calx228_api_troncons`, `ventes test_regles_calcul_nouveaux_rendus`, `test_regles_calcul_rendu_origine`. Rejeu par cette session noté plus bas quand il sera fait.
+- Restes : (1) les contrôles tronçons / « Prêt à envoyer » (`longueurs_saisies=True`) ne sont PAS datés et peuvent différer du tableau W1/W2 d'un résultat ancien — `services/pret_a_envoyer.py` est réservé, à dater là par sa lane avec `longueurs_saisies_ouvertes(<date du résultat>)` ; (2) à entrées identiques le résultat en cache n'est pas recalculé, il garde donc l'ancienne règle (déduit, non testé).
 
 ## Constat sur la base (pas de cette session)
 
