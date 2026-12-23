@@ -186,12 +186,14 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__bouton:not(:disabled):hover { background: var(--ch-surface-2); }
   .chantiers-v2 .ch-reception__zone:not(:disabled):hover { border-color: var(--ch-navy); }
 }
-/* lot 2 — tablette 1180 × 820 : la page tient dans la fenêtre (958 px relevés
-   pour 820). Les deux colonnes défilent chacune en interne ; la marge de 3 px
-   garde visible l'anneau marine du temps en cours. Lignes de pièces resserrées. */
+/* ACHT1405 écart 3 — tablette 1180 × 820 : la page EST la fenêtre (maquette :
+   un cadre de 1180 × 820, rien ne défile). Posée en `fixed` sur toute la
+   fenêtre, elle ne pèse plus dans la hauteur du document : plus de bande sous
+   820 px (880 relevés au lot 2). En-tête de 56 px, puis les deux colonnes. */
 @media (min-width: 961px) and (min-height: 640px) {
   .chantiers-v2.ch-reception {
-    height: 100vh; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-items: stretch;
+    position: fixed; inset: 0; min-height: 0; overflow: hidden;
+    grid-template-rows: auto minmax(0, 1fr); align-items: stretch;
   }
   .chantiers-v2 .ch-reception__gauche,
   .chantiers-v2 .ch-reception__droite { min-height: 0; overflow-y: auto; }

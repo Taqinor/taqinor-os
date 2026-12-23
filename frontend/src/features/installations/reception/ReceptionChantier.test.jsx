@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -56,6 +57,14 @@ const monter = (auth = null) => {
   if (!auth) return render(ecran)
   const store = { getState: () => ({ auth }), subscribe: () => () => {}, dispatch: () => {} }
   return render(<Provider store={store}>{ecran}</Provider>)
+}
+
+// Feuille de l'écran : la géométrie (px) ne se lit pas dans jsdom, la RÈGLE si.
+const feuille = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/71-reception.css`, 'utf8')
+const tablette = feuille.slice(feuille.indexOf('@media (min-width: 961px) and (min-height: 640px)'), feuille.indexOf('@media (max-width: 960px)'))
+const regle = (bloc, selecteur) => {
+  const debut = bloc.indexOf(`${selecteur} {`)
+  return debut === -1 ? '' : bloc.slice(debut, bloc.indexOf('}', debut))
 }
 
 describe('ACHT1380 — Réception avec le client', () => {
@@ -310,5 +319,13 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     await waitFor(() => expect(documentsApi.dossierContrats).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('button', { name: /Aperçu du procès-verbal/ })).toBeNull()
+  })
+
+  // ACHT1405 écart 3 — à juger à l'écran ; la règle : la page est la fenêtre, hors du flux du document.
+  it('ACHT1405 écart 3 · tablette : la page est posée sur la fenêtre (fixed, inset 0), sans hauteur propre', () => {
+    const page = regle(tablette, '.chantiers-v2.ch-reception')
+    expect(page).toMatch(/position: fixed; inset: 0;/)
+    expect(page).toMatch(/overflow: hidden/)
+    expect(page).not.toMatch(/100vh/)
   })
 })
