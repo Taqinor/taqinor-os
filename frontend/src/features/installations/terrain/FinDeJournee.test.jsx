@@ -260,6 +260,15 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(sans.container.querySelector('.ch-fin__sous').textContent).toBe('Usine Atlas Plast')
   })
 
+  it('lot 3 (ACHT1408) — la feuille : champ du mot sans bordure ni poignée, pied posé par une ombre vers le haut', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/69-fin-de-journee.css`, 'utf8')
+    const regle = (selecteur) => css.split('}').find((r) => r.trim().split('{')[0].trim().endsWith(selecteur)) ?? ''
+    expect(regle('.chantiers-v2 .ch-fin__saisie textarea')).toMatch(/resize: none/)
+    expect(regle('.chantiers-v2 .ch-fin__saisie textarea')).toMatch(/border: 0/)
+    expect(regle('.chantiers-v2 .ch-fin__pied')).toMatch(/box-shadow: 0 -1px 0 var\(--ch-filet\)/)
+  })
+
   it('ACHT1408 A — après « Terminer », le constat a le rôle status, aucun bouton ne dit « envoyée »', async () => {
     etatFile.courant = { online: true, pending: 0, pendingPhotos: 0, failed: [], flushing: false }
     render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
