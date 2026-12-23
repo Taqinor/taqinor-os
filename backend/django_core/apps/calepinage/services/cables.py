@@ -485,7 +485,10 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
             plan pour sa partie horizontale (``_tracees``) ; ``longueurs.source_dc``
             dit ce qui a servi (``saisie`` / ``trace`` / ``trace_et_saisie`` /
             ``defaut``). Une LECTURE passe la date de la simulation servie
-            (:func:`jour_du_calcul_servi`).
+            (:func:`jour_du_calcul_servi`). La même date commande les
+            longueurs saisies : avant
+            ``regles_calcul.COUPURE_LONGUEURS_SAISIES``, ``dc_m`` / ``ac_m``
+            ne servent pas et ``dc_m`` éteint le tracé (règle d'alors).
 
     Returns:
         ``{cables, longueurs, omissions, noyau}`` — ``omissions`` dit, en
@@ -506,6 +509,7 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
     from core.electrique.protections import concevoir_protections
 
     from .chaines import evaluer_onduleurs
+    from .equipements import longueurs_saisies_ouvertes
 
     omissions = []
     if norme is not None and not norme.get('applicable', False):
@@ -520,10 +524,14 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
                 'noyau': None}
 
     document = layout if layout is not None else _document(conception)
+    saisies_comptees = longueurs_saisies_ouvertes(jour)
+    dc_eteint_le_trace = (not saisies_comptees
+                          and (_nombre(getattr(conception.entree, 'dc_m', None)) or 0) > 0)
     dc, manques_dc = longueur_dc(document, cheminement,
-                                 tracees=_tracees(document, jour))
+                                 tracees=None if dc_eteint_le_trace else _tracees(document, jour))
     # Micro-onduleurs : ni liaison DC ni liaison AC unique, donc aucune longueur globale à reprendre.
-    liaisons_uniques = not branches_ac and not getattr(conception, 'micro_seul', False)
+    liaisons_uniques = (saisies_comptees and not branches_ac
+                        and not getattr(conception, 'micro_seul', False))
     if liaisons_uniques:
         dc, manques_dc = longueur_ou_saisie(dc, manques_dc, conception.entree, 'dc_m')
     omissions.extend(manques_dc)
@@ -639,7 +647,8 @@ def _tracees(document, jour=None):
     ``None`` (la règle des longueurs saisies, inchangée) quand le calcul
     précède la coupure ``regles_calcul.COUPURE_LIAISON_DC_TRACEE`` (lue par le
     sélecteur ventes). Lot 73 (D4) : ``dc_m`` saisi n'éteint plus le tracé, il
-    sert quand rien d'autre ne donne la longueur. Descente et coffret → onduleur saisis
+    sert quand rien d'autre ne donne la longueur (avant
+    ``COUPURE_LONGUEURS_SAISIES``, l'appelant garde l'ancienne extinction). Descente et coffret → onduleur saisis
     n'éteignent PAS le tracé : chacun l'emporte pour SA part
     (``liaison_dc_tracee.liaison_du_pan``).
     """

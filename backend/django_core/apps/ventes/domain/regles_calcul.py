@@ -779,3 +779,23 @@ def liaison_dc_tracee_ouverte(jour) -> bool:
     :data:`COUPURE_LIAISON_DC_TRACEE`."""
     from datetime import date
     return jour >= date(*COUPURE_LIAISON_DC_TRACEE)
+
+
+#: Lot 73 (D4, M3) — les longueurs de liaison SAISIES (``dc_m`` / ``ac_m``)
+#: comptent dans la SIMULATION et la vérification de chute du calepinage quand
+#: ni tracé ni cheminement ne donnent la longueur, et ``dc_m`` n'éteint plus le
+#: tracé (``services/cables.py::longueur_ou_saisie``). Calculs faits à partir de
+#: ce jour seulement : une simulation rangée d'avant n'est jamais réécrite et se
+#: LIT avec l'ancienne règle (ses câbles restent d'accord avec sa perte). Un
+#: devis non brouillon lit la base de production RANGÉE à l'envoi : rien n'y
+#: change. Date = lendemain du déploiement du lot 73, posée le 23/12 : à
+#: repousser si le lot 73 n'est pas déployé le 23/12 au plus tard.
+COUPURE_LONGUEURS_SAISIES = (2026, 12, 24)
+
+
+def longueurs_saisies_ouvertes(jour) -> bool:
+    """Lot 73 (D4) — un calcul du calepinage fait le ``jour`` (``datetime.date``)
+    compte-t-il les longueurs ``dc_m`` / ``ac_m`` saisies ? Voir
+    :data:`COUPURE_LONGUEURS_SAISIES`."""
+    from datetime import date
+    return jour >= date(*COUPURE_LONGUEURS_SAISIES)
