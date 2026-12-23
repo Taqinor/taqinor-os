@@ -1345,10 +1345,10 @@ def ombrage_servi(devis_id, company):
         if _conception_a_jour(devis, variante or calepinage) is False:
             return {'perime': True, 'motif': MOTIF_CONCEPTION_DIVERGENTE,
                     'par_pan': {}, 'global': None}
+    from .services.batterie_du_devis import seule_la_batterie_a_change  # P94-02 : sans effet sur l'ombrage
     servi = resultat_servi(calepinage, variante=variante)
-    if servi.get('simulation_perimee'):
-        return {'perime': True, 'motif': servi.get('motif') or '',
-                'par_pan': {}, 'global': None}
+    if servi.get('simulation_perimee') and not seule_la_batterie_a_change(servi):
+        return {'perime': True, 'motif': servi.get('motif') or '', 'par_pan': {}, 'global': None}
     cascade = servi.get('cascade')
     if not servi.get('simule') or not isinstance(cascade, dict):
         return None

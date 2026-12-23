@@ -1620,7 +1620,8 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
         ``(blocs, perimee, motif, calcule_le)``. ``perimee`` est vrai quand une
         simulation existe mais que le document a changé depuis : les blocs
         valent alors ``null`` — sauf ceux de ``BLOCS_LISTE``, qui restent une
-        liste vide (D-CALX 11) — et ``motif`` nomme la péremption.
+        liste vide (D-CALX 11) — et ``motif`` nomme la péremption. P94-02 —
+        seule la batterie du devis a changé : les blocs restent servis.
 
     Lecture strictement PURE : rien n'est écrit, aucun statut n'est touché.
     """
@@ -1649,11 +1650,13 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
     # (sept mois d'un fichier publiés comme une année) n'est plus servi : il
     # est périmé, et la relance publie la période sous son nom. Reprise R69 —
     # même porte pour une chaleur de champ au sol ou d'ombrière non comptée.
+    # P94-02 — la batterie du devis ne change pas la production de la pose.
+    from .batterie_du_devis import MOTIF_BATTERIE_DU_DEVIS_CHANGEE
     from .simulation import motif_resultat_a_relancer
 
     motif_a_relancer = motif_resultat_a_relancer(
         stocke, getattr(calepinage, 'roof_layout', None), calepinage)
-    if motif_a_relancer:
+    if motif_a_relancer and motif_a_relancer != MOTIF_BATTERIE_DU_DEVIS_CHANGEE:
         return ({cle: ([] if cle in BLOCS_LISTE else None)
                  for cle in BLOCS_SIMULATION},
                 True, motif_a_relancer, None)
@@ -1678,7 +1681,7 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None,
     for cle in BLOCS_SIMULATION:
         if cle in stocke:
             dire_les_mentions_de_chaleur(blocs[cle])
-    return blocs, False, '', simulation.get('calcule_le')
+    return blocs, bool(motif_a_relancer), motif_a_relancer, simulation.get('calcule_le')
 
 
 def _chiffrage_des_zones(document):
@@ -1878,7 +1881,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # Liaison DC tracée — W1 suit la DATE de la simulation servie : ce qui
         # est montré est ce qu'elle a calculé (aujourd'hui sans simulation fraîche).
         jour=jour_du_calcul_servi(porteur_simulation if porteur_simulation is not None
-                                  else calepinage, perimee, calcule_le),
+                                  else calepinage, perimee and not blocs['production'], calcule_le),
         # CALX209/CALX210 (crochet de phase 2) — en régime micro-onduleurs,
         # les ``W2.1 … W2.N`` REMPLACENT la liaison AC unique dans
         # ``resultat['cables']`` : jusqu'ici elles n'existaient que dans le
