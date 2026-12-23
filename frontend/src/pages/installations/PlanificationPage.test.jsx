@@ -240,6 +240,16 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(regle.slice(0, regle.indexOf('}'))).not.toMatch(/ellipsis|nowrap/)
   })
 
+  it('ACHT1404 écart 3 · en plein cadre, ni la grille ni la colonne de côté ne défilent à l’intérieur', () => {
+    const css = readFileSync(join(process.cwd(), 'src/styles/chantiers/66-planning.css'), 'utf8')
+    const plein = css.split('\n').filter((l) => l.includes("[data-cadre='plein']"))
+    expect(plein.length).toBeGreaterThan(0)
+    // Aucune hauteur fixe ni défilement interne : l'écran fait au moins la fenêtre et grandit.
+    for (const l of plein) expect(l).not.toMatch(/overflow|[^-]height: calc/)
+    expect(plein.join('\n')).toMatch(/\.pl-planning \{ min-height: calc\(100vh - 104px\)/)
+    expect(plein.join('\n')).toMatch(/\.pl-legende \{ position: sticky; bottom: 0/)
+  })
+
   it('lot 2 · carte sans intervention : rendue, non glissable, sans « jour N sur M », ouvre Planifier', async () => {
     avecCartesSansIntervention(1)
     renderPage('responsable', droits)

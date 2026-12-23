@@ -193,17 +193,19 @@
   .chantiers-v2 .pl-carte:hover { border-left-width: 6px; }
   .chantiers-v2 .pl-placer__titre:hover { text-decoration: underline; }
 }
-/* Lot 2 (Planning-1) — en plein cadre au bureau, l'écran tient dans la fenêtre
-   (en-tête 56 + écart 16 + marges 32 = 104 px, comme « Tous les chantiers ») :
-   la grille fait défiler SES bandes, la tête des jours reste en haut et la
-   légende reste visible ; rien n'est rogné. */
+/* ACHT1404 écart 3 — en plein cadre au bureau, RIEN ne défile à l'intérieur de la
+   grille ni de la colonne de côté (mesuré au lot 2 : 668 px visibles pour 866,
+   796 pour 921). L'écran fait AU MOINS la fenêtre (en-tête 56 + écart 16 + marges
+   32 = 104 px) : avec trois équipes les bandes se partagent la hauteur comme la
+   maquette ; avec plus d'équipes l'écran grandit et c'est la page qui défile. La
+   tête des jours et la légende restent collées aux bords de la fenêtre. */
 @media (min-width: 1101px) {
-  .ch-coque[data-cadre='plein'] .pl-planning { height: calc(100vh - 104px); min-height: 0; }
-  .ch-coque[data-cadre='plein'] .pl-semaine { min-height: 0; }
-  .ch-coque[data-cadre='plein'] .pl-grille { min-height: 0; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .pl-planning { min-height: calc(100vh - 104px); align-items: flex-start; }
+  .ch-coque[data-cadre='plein'] .pl-semaine { align-self: stretch; }
+  .ch-coque[data-cadre='plein'] .pl-grille { grid-auto-rows: minmax(min-content, 1fr); align-content: stretch; }
   .ch-coque[data-cadre='plein'] .pl-grille__coin,
   .ch-coque[data-cadre='plein'] .pl-grille__jour { position: sticky; top: 0; background: var(--ch-surface); }
-  .ch-coque[data-cadre='plein'] .pl-cote { min-height: 0; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .pl-legende { position: sticky; bottom: 0; background: var(--ch-surface); border-radius: 0 0 var(--ch-rayon-carte) var(--ch-rayon-carte); }
 }
 @media (max-width: 1100px) {
   .chantiers-v2 .pl-planning { flex-direction: column; }
