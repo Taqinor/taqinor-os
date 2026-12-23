@@ -950,10 +950,7 @@ def reconcilier(devis, intention):
             # C4 (fondateur 19/08/2026) — garde AU MÈTRE : la cible est un
             # MÉTRAGE, elle ne s'applique qu'aux lignes dont le produit se
             # vend au mètre. Une ligne ROULEAU (« (100m) ») garde sa quantité.
-            if _resynchroniser_quantite(
-                    lambda n: _is_cable_dc(n) and _est_au_metre(n),
-                    metre_cable_dc(paliers)):
-                lignes_modifiees += 1
+            # Le câble DC, lui, attend l'onduleur final (plus bas).
             if _resynchroniser_quantite(
                     lambda n: _is_cable_terre(n) and _est_au_metre(n),
                     metre_cable_terre(paliers)):
@@ -1210,6 +1207,17 @@ def reconcilier(devis, intention):
         # 07/12/2026 — le duo Smart Meter + clé Wifi suit l'onduleur Huawei.
         lignes_modifiees += _retirer_accessoires_huawei_orphelins(
             verrou, lignes, avertissements)
+
+        # P98-08 — le câble DC par la règle de la composition (paires MPPT de
+        # l'onduleur FINALEMENT vendu), garde AU MÈTRE comprise.
+        if panneaux_ont_change and kwc > 0:
+            for variante, metres in metres_dc_du_devis(
+                    verrou, kwc=kwc, paliers=paliers, nb=total_panneaux,
+                    nb_avec=total_panneaux_avec if devis_variante else None):
+                if _resynchroniser_quantite(
+                        lambda n: _is_cable_dc(n) and _est_au_metre(n),
+                        metres, variante=variante):
+                    lignes_modifiees += 1
 
         # ``result``/``kwc`` sont déjà résolus plus haut (F8, juste après le
         # bloc panneaux) — le kit ci-dessous et l'étude plus bas les
@@ -1871,6 +1879,7 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
 # ── PONTS M3 : noms hébergés ailleurs ────────────────────────────────────────
 # Imports EN BAS DE FICHIER, visant le module qui PORTE chaque corps.
 from apps.ventes.domain.bordereau import concevoir_electrique_du_devis  # noqa: E402 — anti-cycle (D-ENF22)
+from apps.ventes.domain.cable_dc import metres_dc_du_devis  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     SOCLES_PAR_PANNEAU,
     STRUCTURES_PAR_PANNEAU,
@@ -1887,7 +1896,6 @@ from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti
     _pick_batterie,
     _pick_product,
     _plage_batterie_de_l_onduleur,
-    metre_cable_dc,
     metre_cable_terre,
 )
 from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
