@@ -1,0 +1,33 @@
+# Chantiers L5, lot 3 — décisions de Reda du 23/12/2026 (questionnaire interactif)
+
+Ce sont des décisions DE REDA (plus des défauts de l'orchestrateur). Elles se construisent dans ce lot.
+
+| Décision | Réponse de Reda | Conséquence |
+|---|---|---|
+| D-CHL5-6 | Retard = fin de pose prévue, sinon date de pose prévue, passée ; avant Installé ; non annulé | confirmé, rien à changer |
+| D-CHL5-7 | La fiche reste le dialogue `/chantiers?id=` plein cadre | confirmé |
+| D-CHL5-8 | Module plein cadre au bureau | confirmé |
+| D-CHL5-9 | « Par étape » par défaut | confirmé |
+| D-CHL5-10 | Technicien et commercial sans droit d'achat : « à charger » seulement | confirmé |
+| D-CHL5-11 | « à encaisser » = acompte et solde | confirmé |
+| D-CHL5-12 (ACHT1905) | « Nouveau chantier » n'est PAS affiché | l'écart avec la maquette est « gardé », ne compte plus contre FIDÈLE |
+| D-CHL5-13 | découle de D-CHL5-3 et 4 : les deux se construisent | ACHT1902, ACHT1903 |
+| D-CHL5-14 | Pastille à une lettre comme la maquette (première lettre sans « Équipe »), nom complet ailleurs | confirmé |
+| D-CHL5-21 | OUI : le Directeur peut sauter des étapes par « Passer outre », ligne au journal, effets de chaque étape sautée rejoués | ACHT1500 ; tout autre profil garde « un pas à la fois » (409, texte figé) |
+| D-CHL5-22 | Le Technicien émet un acte, version sans montant | confirmé |
+| D-CHL5-23 | Atteindre l'étape marque le jalon : « Matériel commandé » rend la tranche matériel exigible, « Installé » la tranche pose | ACHT1514 |
+| D-CHL5-24 | Pas de promesse « Nous vous écrivons à chaque étape » | la phrase reste omise, écart « gardé » |
+| D-CHL5-25 | Nom d'un compte : prénom et nom, sinon courriel, sinon « un membre de l'équipe » ; journal enregistré : identifiant en repli | confirmé |
+| Bordereau de remise | reste caché au Technicien | confirmé |
+| ACHT1428 | OUI : le serveur refuse d'émettre le PV de réception avant « Installé », en mots clairs ; le Directeur passe outre | à construire |
+| D-CHL5-17 (ACHT1908) | « Matériel commandé » exige un bon de commande fournisseur ENVOYÉ (un brouillon ne suffit plus) | à construire |
+| D-CHL5-1 (ACHT1900) | Indisponibilités d'équipe saisies par le responsable (équipe, du, au, motif), sur Planning et Aujourd'hui | à construire |
+| D-CHL5-2 (ACHT1901) | Météo à risque : pose ou travail électrique un jour de pluie annoncée ou de vent > 40 km/h ; bureau seulement, rien au client | à construire |
+| D-CHL5-3 (ACHT1902) | Confirmation de la date de pose : le client confirme sur son lien (une autre date proposée devient une tâche du responsable) ET le responsable peut cocher une confirmation reçue par téléphone | à construire |
+| D-CHL5-4 (ACHT1903) | Trois photos : le technicien choisit, le bureau relit, puis elles paraissent sur la page de suivi ; AUCUN envoi automatique (le bureau prévient par WhatsApp en un toucher) | à construire |
+| D-CHL5-5 (ACHT1904) | « Client sans nouvelle » : N = 7 jours ; comptent : message au client, appel noté, visite, passage d'étape | à construire |
+| D-CHL5-15 (ACHT1906) | Le technicien de l'intervention peut NOTER ; le lien du rapport reste au bureau | à construire / vérifier |
+| D-CHL5-16 (ACHT1907) | Lien de suivi expiré : page neutre, sans marque | confirmé, rien à construire |
+| Pages « Plus » | passent en plein cadre avec le rail des Chantiers (une seule navigation) | ACHT1523 |
+
+Non tranché (reste fermé, rien à construire) : une route pour SUPPRIMER une réserve.
