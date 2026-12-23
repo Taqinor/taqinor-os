@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cadrerDansZoneLibre, defilerVersLaCarte } from './cadrageZoneLibre'
 
 // Les gestes qui CHOISISSENT une vue (segment Plan/3D de la carte, vues de la feuille « Avancé », boussole) : après
@@ -10,11 +10,28 @@ const ESSAIS_PLAN_MS = [0, 1500, 4000, 8000]
 // Les conteneurs des pièces posées sur la carte, que le cadrage retranche de la zone libre (`cadrageZoneLibre.js`).
 const PIECES_OBSERVEES = '.cal-coque-sur-carte, .cal-coque-statut'
 
+// P101-04 — tablette tournée : la carte et le panneau changent de place, la zone libre avec eux.
+const PORTRAIT = '(orientation: portrait)'
+const mediaPortrait = () => (typeof window.matchMedia === 'function' ? window.matchMedia(PORTRAIT) : null)
+function usePortrait() {
+  const [portrait, setPortrait] = useState(() => !!mediaPortrait()?.matches)
+  useEffect(() => {
+    const mq = mediaPortrait()
+    if (!mq?.addEventListener) return undefined
+    const suivre = () => setPortrait(!!mq.matches)
+    mq.addEventListener('change', suivre)
+    return () => mq.removeEventListener('change', suivre)
+  }, [])
+  return portrait
+}
+
 /** Plan + cadrage à l'entrée d'une étape à carte (caméra seule : rien n'est sérialisé, aucun brouillon). */
 export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, deplie = false, replie = false, builderApiCoque }) {
   // La zone libre dépend de l'étape, du mode tiroir et — en tiroir — de son état déplié / replié (ACAL1422).
   // ACAL2093 — à la tablette, le panneau flottant replié par sa poignée rend sa largeur à la carte : même rejeu.
-  const cle = `${cleEtape}:${tiroir}:${tiroir && deplie ? 'deplie' : 'replie'}:${!tiroir && replie ? 'panneau-replie' : 'panneau'}`
+  // P101-04 — une rotation rejoue le cadrage (caméra seule : rien du tracé n'est touché).
+  const portrait = usePortrait()
+  const cle = `${portrait}:${cleEtape}:${tiroir}:${tiroir && deplie ? 'deplie' : 'replie'}:${!tiroir && replie ? 'panneau-replie' : 'panneau'}`
   const vueChoisie = useRef(false)
   useEffect(() => {
     const noter = (e) => { if (e.target?.closest?.(CHOIX_VUE)) vueChoisie.current = true }

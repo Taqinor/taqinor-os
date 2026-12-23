@@ -134,7 +134,8 @@ def _verdict_batterie(company, resolu, batterie_id):
 def enrichir_candidats(calepinage, candidats, resolu):
     """D-ACAL-157 — les candidats servis, enrichis : chaque batterie porte ``compatibilite`` (le verdict du juge pour
     l'onduleur désigné) et ``batterie_du_devis`` dit la ligne batterie du devis lié que le schéma reprend quand aucune
-    batterie n'est désignée ici (``{produit_id, designation, packs}``, sinon ``None``)."""
+    batterie n'est désignée ici (``{produit_id, designation, packs}``, sinon ``None``) ; à plusieurs modèles,
+    ``designation`` et ``packs`` valent pour le parc entier et ``lignes`` dit les unités de chacun."""
     from .equipements import equipements_du_calepinage
 
     company = getattr(calepinage, 'company', None)
@@ -145,6 +146,9 @@ def enrichir_candidats(calepinage, candidats, resolu):
     candidats['batterie_du_devis'] = ({
         'produit_id': bloc['produit'], 'designation': bloc.get('designation') or '',
         'packs': int(round(quantite)) if quantite is not None and quantite >= 1 else 1} if bloc else None)
+    if bloc and bloc.get('lignes'):
+        candidats['batterie_du_devis']['lignes'] = [
+            {'produit_id': li['produit'], 'packs': max(1, int(round(li['quantite'])))} for li in bloc['lignes']]
     for lignes in candidats.values():  # D-ACAL-71 — « En stock » (stock réel, sans quantité ni prix)
         if isinstance(lignes, list):
             marquer_en_stock(company, lignes, lambda ligne: ligne.get('id'))

@@ -114,3 +114,15 @@ export function poserGardeDeuxDoigts(
   carte.on('touchmove', siDeuxDoigts);
   carte.on('touchcancel', () => annulerGlisseEnCours(carte, etat, reprises));
 }
+
+/** P101-00 — glissé de PANNEAUX coupé : positions libres rendues au départ, photo du geste
+ *  jetée, rendu réel repeint (l'aperçu ne doit rien laisser à l'écran). */
+export function rendreGlissePanneaux(
+  glisse: { freeOrigin?: { index: number; cx: number; cy: number }[]; freePreviewed?: boolean; latticePreviewed?: boolean } | null,
+  atelier: { libres: { cx: number; cy: number }[] | undefined; jeterPhoto: () => void; repeindre: () => void },
+): void {
+  if (!glisse) return;
+  if (glisse.freePreviewed) for (const o of glisse.freeOrigin ?? []) Object.assign(atelier.libres?.[o.index] ?? {}, { cx: o.cx, cy: o.cy });
+  if (glisse.freeOrigin) atelier.jeterPhoto();
+  if (glisse.freePreviewed || glisse.latticePreviewed) atelier.repeindre();
+}

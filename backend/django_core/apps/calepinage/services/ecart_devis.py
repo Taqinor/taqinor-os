@@ -149,3 +149,20 @@ def _ecart_devis(calepinage, p50):
     """ACAL104 (C-ACAL-101) — l'écart seul, ou ``None`` (voir
     :func:`_ecart_devis_et_motif`)."""
     return _ecart_devis_et_motif(calepinage, p50)[0]
+
+
+def suivre_le_calepinage(devis, elements):
+    """P98-03 — la prochaine mise à jour pose l'article désigné au calepinage
+    (``apps.ventes.services.suivre_le_calepinage``), passé par ce module déjà importateur de ventes
+    (cliquet ``test_imports_croises_ventes``)."""
+    from apps.ventes.services import suivre_le_calepinage as suivre
+
+    return suivre(devis, elements)
+
+
+def refus_choix_article(articles):
+    """P98-03 — le refus « le devis et le calepinage ne portent pas le même article »
+    (``apps.ventes.services.refus_choix_article``). Même cliquet."""
+    from apps.ventes.services import refus_choix_article as refus
+
+    return refus(articles)

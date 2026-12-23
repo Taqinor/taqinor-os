@@ -1065,6 +1065,7 @@ retiré plus un hook ajouté.
 | `cal-barre-outils-carte` | étape Toit : barre d’outils flottante au bas de la carte. |
 | `cal-toit-formes` | étape Toit : grille des formes du toit. |
 | `cal-toit-dimensions` | étape Toit : longueur et largeur du toit. |
+| `cal-toit-erreur-cote` | étape Toit : refus d'une cote, sous son champ. |
 | `cal-toit-pente-carte` | étape Toit : carte « Pente et orientation ». |
 | `cal-toit-pente-confirmer` | étape Toit : bouton « Confirmer » de la pente. |
 | `cal-toit-pente-inconnue` | étape Toit : bouton « Je ne la connais pas ». |

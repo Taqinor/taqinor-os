@@ -491,7 +491,7 @@ def effectifs_de_la_liste(lignes):
 
 def joindre_les_lignes(lignes):
     """Les lignes de chaque devis de la page chargées d'avance, leur produit joint."""
-    from apps.ventes.selectors_listes import prefetch_lignes_avec_produit
+    from ..selectors_devis import prefetch_lignes_avec_produit  # la porte de ventes (cliquet des imports croisés)
 
     return lignes.prefetch_related(*prefetch_lignes_avec_produit())
 

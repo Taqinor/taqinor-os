@@ -18,6 +18,7 @@ from django.apps import apps as django_apps
 from django.test import TestCase
 
 from apps.calepinage.models import Calepinage
+from apps.calepinage.services.documents.gabarit_document import nom_de_dossier, titre_du_dossier
 from apps.calepinage.services.pack_technique import (
     construire_dossier_fin_chantier, construire_pack,
 )
@@ -89,11 +90,14 @@ class PackTechniqueVersionneTest(_Base):
         self.assertNotEqual(versions[0].filename, versions[1].filename)
         self.assertTrue(versions[0].file_key)  # l'ancien rendu reste
 
-    def test_sans_titre_le_dossier_prend_le_nom_du_client(self):
+    def test_sans_titre_le_nom_du_fichier_ne_porte_pas_le_nom_du_client(self):
         self.calepinage.titre = ''
         self.calepinage.save(update_fields=['titre'])
         document = self._construire(1, 'a' * 16)['document']
-        self.assertEqual(document.nom, 'Dossier technique — Toiture 62')
+        self.assertEqual(document.nom, 'Dossier technique — Étude photovoltaïque %s' % self.calepinage.pk)
+        # Le titre IMPRIMÉ à l'intérieur garde le nom du client ; le nom rangé est borné au champ.
+        self.assertEqual(titre_du_dossier(self.calepinage), 'Toiture 62')
+        self.assertEqual(len(nom_de_dossier(self.calepinage, 'X' * 300)), 255)
 
 
 class DossierFinChantierVersionneTest(_Base):

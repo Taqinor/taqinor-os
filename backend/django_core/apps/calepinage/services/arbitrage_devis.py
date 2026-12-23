@@ -165,10 +165,25 @@ def _element_du_role(role):
     return 'onduleur' if est_onduleur_devis(role) else role if role in LIBELLES else None
 
 
+def _le_nom_seul_dit_batterie(ligne):
+    """B73-D2 — la ligne n'est « batterie » que par un mot de son nom (« Support batterie au sol ») : ni rôle déclaré
+    ou rangé d'ailleurs, ni fiche ni catégorie de batterie, ni capacité lue dans le nom (celle que le PDF compte).
+    « Batterie … » nomme l'article lui-même : sans fiche, elle reste une batterie, dite non simulée."""
+    from .equipements import classer_produit_nom, kwh_du_nom, type_fiche_produit
+
+    nom = (ligne.designation or '').strip()
+    if nom.lower().startswith('batterie') or kwh_du_nom(nom) or classer_produit_nom(nom) != 'batterie':
+        return False
+    produit = ligne.produit if ligne.produit_id else None
+    return produit is None or not (
+        produit.role_devis == 'batterie' or type_fiche_produit(produit) == 'batterie'
+        or getattr(produit.categorie, 'type_equipement', None) == 'batterie')
+
+
 def _lignes_du_devis(devis, lignes=None):
     """Les lignes COMPTÉES du devis (options non activées et notes exclues), sans aucun prix. P94-02 — une ligne
-    sans rôle, que son nom ne classe pas (« Pack 10 kWh »), est une batterie quand la FICHE de son produit le dit.
-    ``lignes`` : déjà lues par l'appelant."""
+    sans rôle, que son nom ne classe pas (« Pack 10 kWh »), est une batterie quand la FICHE de son produit le dit ;
+    un accessoire que seul son nom dit batterie n'en est pas une. ``lignes`` : déjà lues par l'appelant."""
     from .devis_apercu import _role_de_ligne
     from .equipements import type_fiche_produit
 
@@ -180,7 +195,7 @@ def _lignes_du_devis(devis, lignes=None):
         if (role is None and ligne.compte_dans_totaux and ligne.produit_id
                 and type_fiche_produit(ligne.produit) == 'batterie'):
             element = role = 'batterie'
-        if element:
+        if element and not (element == 'batterie' and _le_nom_seul_dit_batterie(ligne)):
             lues.append({'element': element, 'role': role, 'variante': ligne.variante or '',
                          'produit': ligne.produit_id, 'designation': ligne.designation or '',
                          'quantite': ligne.quantite})
@@ -384,7 +399,7 @@ def arbitrer(calepinage, garde, jeton, *, user):
         calepinage.refresh_from_db()
     if garde != GARDER_DEVIS:
         # P98-03 — la mise à jour posera l'article choisi, même sur une ligne du devis changée à la main.
-        from apps.ventes.services import suivre_le_calepinage
+        from .ecart_devis import suivre_le_calepinage  # la porte de ventes (cliquet des imports croisés)
 
         suivre_le_calepinage(_brouillon_a_arbitrer(calepinage), [ecart['element'] for ecart in vus['ecarts']])
     return ecarts_avec_le_devis(calepinage, user)

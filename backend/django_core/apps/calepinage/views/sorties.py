@@ -196,7 +196,7 @@ def _inventaire_des_sorties(calepinage):
         # Lot 73 (E) — ``chaines_non_calculables`` : la cause nommée et le geste qui la lève, ceux des lignes de
         # chaîne de l'étape Électrique ; ``None`` pour toute autre cause.
         'dxf_sans_chaines_motif': motif_sans_chaines,
-        'sorties': sorties,
+        'sorties': _selon_la_surface(calepinage, sorties),
     }
 
 
@@ -700,3 +700,14 @@ def nom_de_livrable(calepinage, quoi, extension='pdf'):
         assaini = assaini.replace('--', '-')
     assaini = assaini.strip('-')[:60].strip('-')
     return '%s-%s.%s' % (quoi, assaini or getattr(calepinage, 'pk', None) or 'sans-numero', extension)
+
+
+def _selon_la_surface(calepinage, sorties):
+    """Une conception sans aucun pan de toit ne propose pas de « plan de toiture », et dit ses pièces en mots de
+    terrain ; un dossier mixte (toit et sol) garde l'inventaire entier."""
+    from ..services.mesures import sans_pan_de_toit
+
+    if not sans_pan_de_toit(getattr(calepinage, 'roof_layout', None)):
+        return sorties
+    mots = {'plan_masse_pdf': 'Plan de masse (terrain dans sa parcelle)', 'image_3d': 'Rendu 3D du terrain'}
+    return [dict(s, libelle=mots.get(s['code'], s['libelle'])) for s in sorties if s['code'] != 'plan_toiture_pdf']

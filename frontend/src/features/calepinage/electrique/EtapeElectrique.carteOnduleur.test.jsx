@@ -591,3 +591,15 @@ describe('Étape Électrique — la chute de tension et sa longueur', () => {
     expect(screen.queryByTestId('p102-chutes-tension')).toBeNull()
   })
 })
+
+describe('B73-D4 — carte de la batterie, devis à deux modèles', () => {
+  it('ancienne entrée sans packs : la carte compte les unités du modèle désigné, pas celles du parc', () => {
+    render(<CarteBatterie id={1} lectureSeule={false} onApplique={() => {}} entree={{
+      materiel: { onduleur: { hybride: true } },
+      entree: { batterie: { produit: 905 } },
+      candidats: { batteries: [], batterie_du_devis: { produit_id: 904, designation: '2 × A + 3 × B', packs: 5,
+        lignes: [{ produit_id: 904, packs: 2 }, { produit_id: 905, packs: 3 }] } },
+    }} />)
+    expect(screen.getByTestId('cal-elec-batterie-packs').textContent).toBe('3 batteries')
+  })
+})

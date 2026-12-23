@@ -232,22 +232,22 @@ def html_de_section(contexte):
     ombrage_par_pan = [p for p in ombrage.get('par_pan') or ()
                        if isinstance(p, dict)]
     production_par_pan = _production_par_pan(resultat)
+    calepinage = _calepinage_et_roof_layout(
+        resultat, contexte.get('company_id'))
+    roof_layout = getattr(calepinage, 'roof_layout', None) \
+        if calepinage is not None else None
 
     blocs = []
     if ombrage_par_pan:
         blocs.append(_table_orientation(ombrage_par_pan, production_par_pan,
                                         langue))
     else:
-        blocs.append('<p class="note">%s</p>'
-                     % libelle('omb_aucun_acces', langue))
+        blocs.append('<p class="note">%s</p>' % _dit_sur_la_surface(
+            libelle('omb_aucun_acces', langue), roof_layout))
 
     blocs.append(_paragraphe_ombrage_electrique(
         resultat, len(ombrage_par_pan), langue))
 
-    calepinage = _calepinage_et_roof_layout(
-        resultat, contexte.get('company_id'))
-    roof_layout = getattr(calepinage, 'roof_layout', None) \
-        if calepinage is not None else None
     blocs.append(_paragraphe_ciel_et_table(roof_layout, langue))
     matrice = _matrice_12x24(roof_layout)
     if matrice is not None:
@@ -255,8 +255,8 @@ def html_de_section(contexte):
                      % libelle('omb_titre_matrice', langue))
         blocs.append(_table_matrice(matrice))
     else:
-        blocs.append('<p class="note">%s</p>'
-                     % libelle('omb_matrice_absente', langue))
+        blocs.append('<p class="note">%s</p>' % _dit_sur_la_surface(
+            libelle('omb_matrice_absente', langue), roof_layout))
 
     if calepinage is not None:
         blocs.append('<p class="grandeur">%s</p>'
@@ -266,3 +266,16 @@ def html_de_section(contexte):
         blocs.append('<p class="note">%s</p>' % escape(MOTIF_CARTE_ABSENTE))
 
     return ''.join(blocs)
+
+
+def _dit_sur_la_surface(phrase, roof_layout):
+    """Une phrase de la section qui nomme « ce toit » nomme la surface posée quand la conception n'a aucun pan de toit
+    (mots de ``etapes.thermique``, les mêmes que la section des pertes)."""
+    from ..etapes.thermique import SURFACES_DITES, _surfaces_dites
+    from ..mesures import mesures_du_document, sans_pan_de_toit
+
+    if not sans_pan_de_toit(roof_layout):
+        return phrase
+    genres = {pan.get('kind') for pan in mesures_du_document(roof_layout)['pans']}
+    lieu = _surfaces_dites(genres, SURFACES_DITES) or 'cette installation'
+    return phrase.replace('ce toit', lieu).replace('this roof', 'this installation')
