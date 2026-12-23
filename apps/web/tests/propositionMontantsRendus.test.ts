@@ -192,4 +192,16 @@ describe('P97 — relecture d’écran de la page client', () => {
     expect(muet).not.toContain('data-cumul-annuel');
     expect(muet).not.toContain('Vos économies</h2>');
   });
+
+  it('P97-08 : la baisse du cumul est expliquée par le remplacement servi de l’onduleur, et seulement si elle existe', async () => {
+    const montante = Array.from({ length: 25 }, (_, i) => -40000 + 6000 * i);
+    const enBaisse = montante.map((v, i) => (i >= 11 ? v - 28000 : v));
+    const rendu = (serie: number[], hypotheses: unknown) => rendre('exemple', {
+      quote: { ...contrat.exemple.quote, cashflow_sans: serie, cashflow_avec: serie, cashflow_assumptions: hypotheses },
+    });
+    const servi = { inverter_replace_year: 12, inverter_replace_cost: 28000 };
+    expect(await rendu(enBaisse, servi)).toMatch(/En année 12, le cumul baisse parce que nous comptons le remplacement de l’onduleur : 28\s000 MAD\./);
+    expect(await rendu(montante, servi)).not.toContain('data-cumul-onduleur');
+    expect(await rendu(enBaisse, null)).not.toContain('data-cumul-onduleur');
+  });
 });

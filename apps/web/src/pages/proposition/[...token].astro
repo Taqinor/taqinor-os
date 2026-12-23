@@ -309,6 +309,7 @@ import { garantieBatterieAns, garantieOnduleurAns, garantiesPanneauxAns } from '
 import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/proposition/cumulOption';
 import { ctaEstUnStatut, libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
 import { tauxAnnuelsCran } from '../../lib/proposition/batterieAnnee';
+import { phraseRemplacementOnduleur } from '../../lib/proposition/remplacementOnduleur';
 import { lienDevisActualise, libellesHorsSignature } from '../../lib/proposition/horsSignature';
 import { libellesVue3d, modulesHorsToiture } from '../../lib/proposition/champSol'; // P97-01
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
@@ -2153,6 +2154,8 @@ const cumul25Avec = ok ? cumulAnnuelServi(data, true) : [];
 /** La série de L'OPTION RETENUE au devis — jamais un mélange, jamais une
  *  seconde série à côté du prix officiel. Vide ⇒ aucun tableau. */
 const cumul25 = recoVariante === 'avec' ? cumul25Avec : cumul25Sans;
+/** P97-08 — la baisse du cumul l'année où l'onduleur est remplacé, expliquée depuis les hypothèses servies. */
+const cumul25Onduleur = phraseRemplacementOnduleur(data, cumul25);
 /** « aucune hausse tarifaire supposée » : le drapeau est SERVI (`escalade_
  *  tarifaire_pct === 0`). Absent ⇒ pas de note — on n'affirme pas une
  *  hypothèse qu'on ne lit pas. */
@@ -4448,6 +4451,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                 data-ar="الخزينة الصافية التراكمية سنة بعد سنة، بتعريفة ثابتة: دون افتراض أي ارتفاع في التعريفة. وما دام الرقم سالباً، فالتركيب لم يُسترد بعد.">
                 Trésorerie nette cumulée, année après année, à tarif constant : aucune hausse tarifaire supposée. Tant que le chiffre est négatif, l’installation n’est pas encore remboursée.
               </p>
+              {cumul25Onduleur && (
+                <p class="mt-2 text-xs text-lune-faint" data-cumul-onduleur data-i18n
+                  data-fr={cumul25Onduleur.fr} data-en={cumul25Onduleur.en} data-ar={cumul25Onduleur.ar}>{cumul25Onduleur.fr}</p>
+              )}
               <details class="mt-3">
                 <summary class="cursor-pointer text-sm text-brass-300" data-i18n
                   data-fr="Voir le détail année par année"
