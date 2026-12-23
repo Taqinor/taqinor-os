@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { formatNumber, formatPercent } from '../../../lib/format'
@@ -9,6 +9,7 @@ import { messageLectureSimulation } from '../delaiReseau'
 import { celluleLongueur, libelleChamp, libelleCote } from './CheminementCables.helpers'
 import ParcoursDuPan from './ParcoursDuPan'
 import Pourquoi from '../commun/Pourquoi'
+import { lienManque } from '../production/lienManque'
 
 /* ============================================================================
    CALX229 — L'ONGLET « CHEMINEMENT & CÂBLES » DE L'ATELIER.
@@ -187,6 +188,12 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
               data-testid="calx229-vide"
               title="Aucun tronçon mesurable"
               description="Aucun cheminement n’est tracé sur ce plan — tracez les liaisons dans l’atelier 3D, ou saisissez leurs longueurs."
+              action={(
+                // P102-03 — cet écran n'a aucun champ de longueur : le lien mène à la première des deux cases.
+                <Link className="underline" to={lienManque(id, { onglet: 'saisies-electriques', champ: 'acal153-champ-dc_m' })}>
+                  Saisir les longueurs
+                </Link>
+              )}
             />
           )
           : (

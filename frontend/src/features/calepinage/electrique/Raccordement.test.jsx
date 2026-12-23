@@ -17,7 +17,7 @@ import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
-import { provenanceLiaisonDc } from './resumeRaccordement'
+import { lignesChute, provenanceLiaisonDc, saisiesNonComptees } from './resumeRaccordement'
 
 const CONTRAT = documentContrat('calepinage', 'calepinage_raccordement')
 
@@ -775,5 +775,32 @@ describe('provenanceLiaisonDc — quelle longueur la simulation compte', () => {
     expect(provenanceLiaisonDc(inconnue)).toBeNull()
     expect(provenanceLiaisonDc({ troncons: servi().troncons })).toBeNull()
     expect(provenanceLiaisonDc(null)).toBeNull()
+  })
+})
+
+/* P102-03 — la chute de tension avec la longueur qui l'a donnée, et la longueur saisie qui ne compte pas encore. */
+describe('lignesChute / saisiesNonComptees — fragment committé `longueurs_saisies_non_comptees`', () => {
+  const servi = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'longueurs_saisies_non_comptees'))
+
+  it('la chute, sa longueur, sa section, et le seuil servi dépassé', () => {
+    const r = servi()
+    expect(lignesChute(r)).toEqual([{ cle: 'W1', texte: 'Courant continu (panneaux → onduleur) : 1,62 % sur 28 m, câble 6 mm²',
+      ecart: 'au-dessus de la cible de 1,5 %' }])
+    r.cables[0].chute_tension_pct = 3.2
+    expect(lignesChute(r)[0].ecart).toBe('au-dessus du maximum de 3 %')
+    r.cables[0].chute_tension_pct = 1.5
+    expect(lignesChute(r)[0].ecart).toBeNull()
+  })
+
+  it('longueur inconnue ou rien de servi : aucune ligne, jamais « 0,00 % »', () => {
+    const r = servi()
+    Object.assign(r.cables[0], { longueur_m: 0, chute_tension_pct: 0 })
+    expect(lignesChute(r)).toEqual([])
+    expect(lignesChute(null)).toEqual([])
+    expect(saisiesNonComptees({ longueurs: {} })).toEqual([])
+  })
+
+  it('la longueur saisie et la longueur utilisée viennent de la phrase servie', () => {
+    expect(saisiesNonComptees(servi())[0].phrase).toContain('longueur saisie : 80,0 m ; longueur utilisée : aucune')
   })
 })

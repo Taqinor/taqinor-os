@@ -394,9 +394,10 @@ def _depuis_motifs(code, libelle, motifs, *, geste):
     etats = [_ETAT_DU_MOTIF.get(m['statut'], 'a_regler') for m in motifs]
     pire = max(etats, key=_RANG.get)
     defaut = {'etape': 'electrique', 'onglet': _ONGLET_DU_CONTROLE.get(code, 'schema'), 'champ': ''}
+    # P102-03 — un motif qui connaît SA case (``cible``) y mène, avec son geste.
     return _elec(code, libelle, pire, _synthese._points(len(motifs)),
-                 cause=motifs[0]['libelle'], geste=geste,
-                 cible=_cible_du_code(motifs[0].get('code'), defaut))
+                 cause=motifs[0]['libelle'], geste=motifs[0].get('geste') or geste,
+                 cible=motifs[0].get('cible') or _cible_du_code(motifs[0].get('code'), defaut))
 
 
 def _geste_et_onglet(code, libelle, defaut):
@@ -796,19 +797,49 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
                        devis_recu=devis_recu, cause=cause)
 
 
-def _chutes(troncons):
+#: P102-03 — le geste d'un point que la longueur d'une liaison règle (onglet « Saisies électriques »).
+GESTE_LONGUEUR_LIAISON = 'Renseigner la longueur de la liaison'
+
+
+def _chutes_dites(troncons):
+    """P102-03 — « courant continu : 1,42 % sur 80,0 m » par côté jugé : la chute du verdict et sa longueur
+    (somme des tronçons du côté). Rien sans verdict."""
+    from core.electrique.types import fr
+
+    dites = []
+    for verdict in (troncons or {}).get('verdicts') or ():
+        longueurs = [t.get('longueur_m') for t in (troncons or {}).get('troncons') or ()
+                     if t.get('cote') == verdict.get('cote')]
+        if verdict.get('valeur_pct') is None or not longueurs or None in longueurs:
+            continue
+        dites.append('%s : %s %% sur %s m' % (
+            {'dc': 'courant continu', 'ac': 'courant alternatif'}.get(verdict.get('cote'), verdict.get('libelle')),
+            fr(verdict['valeur_pct'], 2), fr(sum(longueurs), 1)))
+    return ' ; '.join(dites)
+
+
+def _chutes(troncons, conception=None, materiel=None):
+    from .troncons import cible_de_l_omission, cible_du_verdict
+
     libelle = 'Chutes de tension des câbles'
+    servis = (troncons or {}).get('troncons') or ()
     lignes = [{'statut': 'bloquant' if v.get('bloquant') else 'alerte',
-               'libelle': v.get('detail') or v.get('libelle') or ''}
+               'libelle': v.get('detail') or v.get('libelle') or '',
+               'cible': cible_du_verdict(v, servis, conception)}
               for v in (troncons or {}).get('verdicts') or ()
               if not v.get('conforme')]
-    lignes += [{'statut': 'omis', 'libelle': o.get('motif') or ''}
+    lignes += [{'statut': 'omis', 'libelle': o.get('motif') or '',
+                'cible': cible_de_l_omission(o, conception, materiel)}
                for o in (troncons or {}).get('omissions') or ()]
+    for ligne in lignes:
+        ligne['geste'] = GESTE_LONGUEUR_LIAISON if ligne['cible'] else ''
     # M3 — des longueurs saisies sans tracé lèvent le point, et l'écran le dit.
-    servis = (troncons or {}).get('troncons') or ()
-    if not lignes and servis and all(t.get('longueur_origine') == 'saisie' for t in servis):
-        return _elec('chutes_tension', libelle, 'ok',
-                     'Aucun point relevé (longueurs saisies, non tracées sur le plan)')
+    if not lignes and servis:
+        valeur = 'Aucun point relevé%s' % (
+            ' (longueurs saisies, non tracées sur le plan)'
+            if all(t.get('longueur_origine') == 'saisie' for t in servis) else '')
+        dites = _chutes_dites(troncons)
+        return _elec('chutes_tension', libelle, 'ok', '%s — %s' % (valeur, dites) if dites else valeur)
     return _depuis_motifs('chutes_tension', libelle, lignes,
                           geste='Revoir les sections de câble')
 
@@ -936,7 +967,7 @@ def controles_electriques(calepinage):
                       verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
          if getattr(calepinage, 'appel_offre_id', None) else
          _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu)),
-        _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True)),
+        _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True), conception, resolu),
         _depuis_motifs('terre_protections', 'Terre et protections', terre,
                        geste='Compléter la check-list de terre'),
     ]

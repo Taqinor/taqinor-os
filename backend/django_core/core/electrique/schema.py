@@ -88,7 +88,6 @@ _BLOC_H = 68.0
 #: libellés saisis (``services/sld.py``).
 _CARACTERES_TITRE = 22
 _CARACTERES_SOUS_TITRE = 28
-_LIGNES_SOUS_TITRE = 2
 _ECART = 34.0
 _PAS = _BLOC_L + _ECART
 _RANGEE_H = 116.0
@@ -841,13 +840,14 @@ def _bloc_svg(x, y, bloc):
             'font-weight="600" fill="%s">%s</text>'
             % (_n(cx), _n(y + 22 + rang * _PAS_TITRE), _n(taille_titre),
                _TRAIT, _esc(ligne)))
-    decalage = (len(lignes_titre) - 1) * _PAS_TITRE
-    for rang, ligne in enumerate(_lignes_sous_titre(bloc.sous_titre)):
+    taille, premiere, pas, lignes = _mise_en_page_sous_titre(
+        bloc.sous_titre, len(lignes_titre))
+    for rang, ligne in enumerate(lignes):
         parties.append(
-            '<text x="%s" y="%s" text-anchor="middle" font-size="9" '
+            '<text x="%s" y="%s" text-anchor="middle" font-size="%s" '
             'fill="%s">%s</text>'
-            % (_n(cx), _n(y + 38 + decalage + rang * 13), _TEXTE_SECONDAIRE,
-               _esc(ligne)))
+            % (_n(cx), _n(y + premiere + rang * pas), _n(taille),
+               _TEXTE_SECONDAIRE, _esc(ligne)))
     parties.append('</g>')
     return "".join(parties)
 
@@ -962,40 +962,68 @@ def _lignes_titre(titre):
     return _mise_en_page_titre(titre)[1]
 
 
-def _lignes_sous_titre(texte):
-    """Découpe la ligne de détail sur ses séparateurs pour TENIR dans la boîte.
+#: Où un texte se replie : à une espace, sauf entre une valeur et son unité ou
+#: son signe (« 20 kA », « ≤ 4 kV », « P + N + T » restent d'un tenant).
+_ESPACE_DE_COUPE = re.compile(r" (?=\()|(?<![\d≤≥×+—]) (?![\d≤≥×+—])")
+#: Après une virgule : la coupe préférée d'un détail sans « · ».
+_VIRGULE_DE_COUPE = re.compile(r"(?<=,) ")
 
-    Un texte plus large que sa boîte déborde sur ses voisins (le SVG ne coupe
-    pas tout seul) : on répartit donc sur deux lignes au maximum, en coupant aux
-    séparateurs « · » plutôt qu'au milieu d'une valeur.
-    """
-    texte = (texte or "").strip()
-    if not texte:
-        return ()
-    if "\n" in texte:
-        # CIQ664 — coupure EXPLICITE (blocs de l'étage MT) : une ligne par
-        # segment, jamais coupée au milieu d'une phrase. Aucun autre bloc n'en
-        # porte : leur rendu ne change pas d'un octet.
-        segments = [seg.strip() for seg in texte.split("\n") if seg.strip()]
-        return tuple(_tronquer(seg, _CARACTERES_SOUS_TITRE)
-                     for seg in segments[:_LIGNES_SOUS_TITRE])
-    if len(texte) <= _CARACTERES_SOUS_TITRE:
-        return (texte,)
-    morceaux = texte.split(" · ")
+
+def _empiler(morceaux, tient):
+    """Les lignes les plus remplies qui ``tient(ligne)``, dans l'ordre des
+    ``morceaux`` ``(joint, texte)`` ; le joint n'est écrit qu'à l'intérieur
+    d'une ligne. Un morceau trop large reste seul sur la sienne."""
     lignes = []
     courante = ""
-    for morceau in morceaux:
-        candidate = ("%s · %s" % (courante, morceau)) if courante else morceau
-        if len(candidate) <= _CARACTERES_SOUS_TITRE or not courante:
-            courante = candidate
-        else:
+    for joint, morceau in morceaux:
+        candidate = courante + joint + morceau if courante else morceau
+        if courante and not tient(candidate):
             lignes.append(courante)
-            courante = morceau
-        if len(lignes) == _LIGNES_SOUS_TITRE:
-            break
-    if len(lignes) < _LIGNES_SOUS_TITRE and courante:
-        lignes.append(courante)
-    return tuple(_tronquer(ligne, _CARACTERES_SOUS_TITRE) for ligne in lignes)
+            candidate = morceau
+        courante = candidate
+    return lignes + [courante] if courante else lignes
+
+
+def _mise_en_page_sous_titre(texte, lignes_titre=1):
+    """``(taille, première ligne de base, interligne, lignes)`` du détail.
+
+    P102-12 — comme le titre, le détail est écrit ENTIER : « Up ≤ 4… » a perdu
+    son unité. Il se replie sur « · » (le séparateur saute en fin de ligne),
+    puis après une virgule, puis à une espace ; s'il ne tient toujours pas sous
+    un titre de ``lignes_titre`` lignes, c'est le corps qui baisse. Un saut de
+    ligne du texte (CIQ664, étage MT) est une coupure imposée.
+    """
+    segments = [seg.strip() for seg in str(texte or "").split("\n")
+                if seg.strip()]
+    bas_du_titre = 22.0 + (lignes_titre - 1) * _PAS_TITRE
+    # Convention de mise en page : corps 9 et interligne 13, puis un demi-point
+    # de moins à chaque essai, interligne resserré à 1,15 corps.
+    for demis in range(18, 0, -1):
+        taille = demis / 2.0
+        premiere, pas = ((bas_du_titre + 16.0, 13.0) if demis == 18 else
+                         (bas_du_titre + 3.5 + taille, 1.15 * taille))
+        place = int((_BLOC_H - 2.0 - premiere) // pas) + 1
+
+        def tient(ligne, corps=taille):
+            return len(ligne) * corps <= _CARACTERES_SOUS_TITRE * 9.0
+
+        for coupe in (None, _VIRGULE_DE_COUPE, _ESPACE_DE_COUPE):
+            lignes = []
+            for segment in segments:
+                lignes.extend(_empiler(
+                    [(" " if rang else " · ", morceau)
+                     for partie in segment.split(" · ")
+                     for rang, morceau in enumerate(
+                         coupe.split(partie) if coupe else (partie,))],
+                    tient))
+            if len(lignes) <= place and all(tient(li) for li in lignes):
+                return taille, premiere, pas, tuple(lignes)
+    return taille, premiere, pas, tuple(lignes)
+
+
+def _lignes_sous_titre(texte, lignes_titre=1):
+    """Les lignes du détail — cf. :func:`_mise_en_page_sous_titre`."""
+    return _mise_en_page_sous_titre(texte, lignes_titre)[3]
 
 
 def _n(valeur):
@@ -1219,10 +1247,11 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
     svg.append(_branches(places))
     svg.append(_amorces_mppt(entree, resultat, places))
     svg.append(_barrette_de_terre(places))
-    svg.append(_tableau(resultat, largeur, standard=standard, entree=entree,
-                        blocs=blocs,
+    cadre, haut_du_cadre = _cartouche(entree, largeur, hauteur, cartouche)
+    svg.append(_tableau(resultat, largeur, haut_du_cadre - _GOUTTIERE_COLONNE,
+                        standard=standard, entree=entree, blocs=blocs,
                         protections_sans_norme=protections_sans_norme))
-    svg.append(_cartouche(entree, largeur, hauteur, cartouche))
+    svg.append(cadre)
     if bandeau:
         svg.append(_bandeau_svg(bandeau, hauteur, largeur))
     svg.append("</svg>")
@@ -1398,7 +1427,7 @@ def _barrette_de_terre(places):
     return "".join(morceaux)
 
 
-def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
+def _tableau(resultat, largeur, bas, standard=False, entree=None, blocs=None,
              protections_sans_norme=()):
     """Tableau d'équipements, à droite — même source que le bordereau.
 
@@ -1409,6 +1438,11 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
     ``data-equipement`` : ils ne sont pas des organes du bordereau. Une ligne
     de note (ce qui reste à calculer, ACAL1713 c2) court sur toute la largeur ;
     celle d'un organe à confirmer porte ``data-note``.
+
+    P102-12 — un texte plus large que sa colonne passe à la ligne dans son
+    ``<g>``, jamais une ellipse. ``bas`` est l'ordonnée que le tableau ne
+    dépasse pas (le haut du cartouche) : l'interligne se resserre, puis le
+    corps baisse.
     """
     lignes = lignes_tableau(resultat, standard=standard, entree=entree,
                             blocs=blocs,
@@ -1418,16 +1452,6 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
     a_confirmer = _textes_a_confirmer(resultat)
     x = largeur - _MARGE - _TABLEAU_L
     y = _MARGE + 54.0
-    hauteur_ligne = 17.0
-    morceaux = [
-        '<rect x="%s" y="%s" width="%s" height="%s" fill="#ffffff" '
-        'stroke="%s" stroke-width="1.5"/>'
-        % (_n(x), _n(y), _n(_TABLEAU_L),
-           _n(hauteur_ligne * (len(lignes) + 2) + 8), _TRAIT),
-        '<text x="%s" y="%s" font-size="11" font-weight="700" fill="%s">'
-        'Nomenclature des équipements</text>'
-        % (_n(x + 8), _n(y + 16), _TRAIT),
-    ]
     entetes = ("Repère", "Désignation",
                "" if standard else "Calibre / section", "Qté")
     colonnes = (x + 8, x + 58, x + 214, x + 296)
@@ -1439,6 +1463,31 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
         min([borne for borne in bornes if borne > colonne]
             or [x + _TABLEAU_L - 4]) - colonne - _GOUTTIERE_COLONNE
         for colonne in colonnes)
+    notes = (NOTE_SANS_NORME, NOTE_BATTERIE_SANS_NORME, *a_confirmer)
+    # Convention de mise en page : corps 8 et interligne 17 ; le corps ne
+    # baisse (jusqu'à 5) que si le tableau resserré touchait le cartouche.
+    for taille in (8.0, 7.0, 6.0, 5.0):
+        cellules = [
+            (_replier(ligne[1], _TABLEAU_L - 16, taille),)
+            if ligne[1] in notes else
+            tuple(_replier(valeur, place, taille) if valeur != "" else ()
+                  for valeur, place in zip(ligne, largeurs))
+            for ligne in lignes]
+        repli = taille + 1.5
+        replis = repli * sum(max(map(len, rangee)) - 1 for rangee in cellules)
+        hauteur_ligne = min(17.0, (bas - y - 8 - replis) / (len(lignes) + 2))
+        if hauteur_ligne >= repli + 1.0:
+            break
+    hauteur_ligne = max(hauteur_ligne, repli)
+    morceaux = [
+        '<rect x="%s" y="%s" width="%s" height="%s" fill="#ffffff" '
+        'stroke="%s" stroke-width="1.5"/>'
+        % (_n(x), _n(y), _n(_TABLEAU_L),
+           _n(hauteur_ligne * (len(lignes) + 2) + replis + 8), _TRAIT),
+        '<text x="%s" y="%s" font-size="11" font-weight="700" fill="%s">'
+        'Nomenclature des équipements</text>'
+        % (_n(x + 8), _n(y + 16), _TRAIT),
+    ]
     ligne_y = y + 16 + hauteur_ligne
     for index, entete in enumerate(entetes):
         if not entete:
@@ -1447,7 +1496,7 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
             '<text x="%s" y="%s" font-size="8" font-weight="700" fill="%s">'
             '%s</text>' % (_n(colonnes[index]), _n(ligne_y), _TRAIT,
                            _esc(entete)))
-    for rang, ligne in enumerate(lignes):
+    for rang, (ligne, rangee) in enumerate(zip(lignes, cellules)):
         ligne_y += hauteur_ligne
         if rang < nb_equipements:
             morceaux.append('<g data-equipement="%d">' % (rang + 1))
@@ -1457,27 +1506,15 @@ def _tableau(resultat, largeur, standard=False, entree=None, blocs=None,
             attribut = ('data-repere' if rang < nb_protections
                         else 'data-cable')
             morceaux.append('<g %s="%s">' % (attribut, _esc(ligne[0])))
-        if ligne[1] in (NOTE_SANS_NORME, NOTE_BATTERIE_SANS_NORME,
-                        *a_confirmer):
-            morceaux.append(
-                '<text x="%s" y="%s" font-size="8" fill="%s">%s</text></g>'
-                % (_n(colonnes[0]), _n(ligne_y), _TEXTE_SECONDAIRE,
-                   _esc(ligne[1])))
-            continue
-        for index, valeur in enumerate(ligne):
-            if valeur == "":
-                continue
-            morceaux.append(
-                '<text x="%s" y="%s" font-size="8" fill="%s">%s</text>'
-                % (_n(colonnes[index]), _n(ligne_y), _TEXTE_SECONDAIRE,
-                   _esc(_ajuster(valeur, largeurs[index], 8.0))))
+        for colonne, textes in zip(colonnes, rangee):
+            for cran, texte in enumerate(textes):
+                morceaux.append(
+                    '<text x="%s" y="%s" font-size="%s" fill="%s">%s</text>'
+                    % (_n(colonne), _n(ligne_y + cran * repli), _n(taille),
+                       _TEXTE_SECONDAIRE, _esc(texte)))
+        ligne_y += repli * (max(map(len, rangee)) - 1)
         morceaux.append('</g>')
     return "".join(morceaux)
-
-
-def _tronquer(texte, taille):
-    texte = str(texte)
-    return texte if len(texte) <= taille else texte[:taille - 1] + "…"
 
 
 #: Convention de mise en page : l'écart laissé entre un texte du tableau et
@@ -1485,32 +1522,38 @@ def _tronquer(texte, taille):
 _GOUTTIERE_COLONNE = 4.0
 
 
-def _ajuster(texte, largeur, taille):
-    """L62A-G2-02 — ``texte`` ENTIER s'il tient dans ``largeur`` px au corps
-    ``taille``, sinon coupé à la fin d'un MOT entier, suivi de « … ».
+def _replier(texte, largeur, taille):
+    """P102-12 — ``texte`` ENTIER, en autant de lignes de ``largeur`` px qu'il
+    en faut au corps ``taille`` ; jamais une ellipse.
 
     La mesure est celle des métriques Helvetica GRASSES (:func:`_largeur_titre`)
-    : un majorant pour un texte maigre, donc un texte déclaré « tient » tient
-    toujours. Compter les caractères coupait « Onduleur hybride Deye 10kW
-    Monophasé » à « Monoph… » alors que la colonne avait la place. Un seul mot
-    trop long pour la place est coupé à la lettre, en dernier recours.
+    : un majorant pour un texte maigre, donc une ligne déclarée « tient » tient
+    toujours. La coupe tombe à une espace (:data:`_ESPACE_DE_COUPE`, puis
+    n'importe laquelle) ; un seul mot plus large que la place est coupé à la
+    lettre, en dernier recours.
     """
     texte = str(texte)
-    if _largeur_titre(texte, taille) <= largeur:
-        return texte
-    mots = texte.split(" ")
-    for nombre in range(len(mots) - 1, 0, -1):
-        debut = " ".join(mots[:nombre]).rstrip(" ,;:·—-")
-        if debut and _largeur_titre(debut + "…", taille) <= largeur:
-            return debut + "…"
-    for fin in range(len(texte) - 1, 0, -1):
-        if _largeur_titre(texte[:fin] + "…", taille) <= largeur:
-            return texte[:fin] + "…"
-    return "…"
+
+    def tient(ligne):
+        return _largeur_titre(ligne, taille) <= largeur
+
+    if tient(texte):
+        return (texte,)
+    mots = []
+    for groupe in _ESPACE_DE_COUPE.split(texte):
+        for mot in ((groupe,) if tient(groupe) else groupe.split(" ")):
+            while len(mot) > 1 and not tient(mot):
+                fin = next((n for n in range(len(mot) - 1, 1, -1)
+                            if tient(mot[:n])), 1)
+                mots.append((" ", mot[:fin]))
+                mot = mot[fin:]
+            mots.append((" ", mot))
+    return tuple(_empiler(mots, tient))
 
 
 def _cartouche(entree, largeur, hauteur, cartouche):
-    """Cartouche technique — client, référence, puissance, date, indice.
+    """``(svg, y du haut)`` du cartouche technique — client, référence,
+    puissance, date, indice.
 
     Aucun montant : ce document part au bureau de contrôle et au gestionnaire de
     réseau, pas au client comme offre commerciale.
@@ -1539,6 +1582,11 @@ def _cartouche(entree, largeur, hauteur, cartouche):
         ("Date", donnees.get("date", "—")),
         ("Indice", donnees.get("indice", "A")),
     ])
+    # P102-12 — une valeur trop longue passe à la ligne : le cartouche monte.
+    lignes = [(intitule if rang == 0 else "", ligne)
+              for intitule, valeur in lignes
+              for rang, ligne in enumerate(
+                  _replier(valeur, _TABLEAU_L - 118 - 8, 8.0))]
     hauteur_cartouche = 14.0 + 13.0 * len(lignes) + 8.0
     y = hauteur - _MARGE - hauteur_cartouche
     morceaux = [
@@ -1551,12 +1599,12 @@ def _cartouche(entree, largeur, hauteur, cartouche):
     ligne_y = y + 14
     for intitule, valeur in lignes:
         ligne_y += 13
-        morceaux.append(
-            '<text x="%s" y="%s" font-size="8" fill="%s">%s</text>'
-            % (_n(x + 8), _n(ligne_y), _TEXTE_SECONDAIRE, _esc(intitule)))
+        if intitule:
+            morceaux.append(
+                '<text x="%s" y="%s" font-size="8" fill="%s">%s</text>'
+                % (_n(x + 8), _n(ligne_y), _TEXTE_SECONDAIRE, _esc(intitule)))
         morceaux.append(
             '<text x="%s" y="%s" font-size="8" font-weight="600" fill="%s">'
             '%s</text>' % (_n(x + 118), _n(ligne_y), _TRAIT,
-                           # L62A-G2-02 — mesuré : jusqu'au bord du cartouche.
-                           _esc(_ajuster(valeur, _TABLEAU_L - 118 - 8, 8.0))))
-    return "".join(morceaux)
+                           _esc(valeur)))
+    return "".join(morceaux), y

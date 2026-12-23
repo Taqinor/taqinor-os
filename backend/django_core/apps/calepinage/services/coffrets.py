@@ -257,15 +257,16 @@ def coffrets_dc(chaines, equipements, *, capacites=None, isc_par_chaine=None):
     Returns:
         ``ResultatCoffretsDc``. Aucun coffret posé et des chaînes à
         raccorder ⇒ ``coffrets`` vide, le motif dans ``omissions`` — la
-        LIGNE de nomenclature est alors omise, jamais devinée.
+        LIGNE de nomenclature sort alors sans quantité, « à confirmer à la
+        visite » (P102-10) : le schéma dessine ce coffret.
     """
     chaines = tuple(chaines or ())
     postes = _entrees_coffret_dc(equipements)
     if not postes:
         if chaines:
             return ResultatCoffretsDc(omissions=(
-                "coffret(s) de chaînes DC omis du bordereau : aucun coffret "
-                "DC n'est posé dans le plan du schéma électrique",))
+                "coffret DC : à confirmer à la visite — aucun coffret DC "
+                "n'est posé dans le plan du schéma électrique",))
         return ResultatCoffretsDc()
 
     profondeurs, exclus, refus = _topologie(postes)

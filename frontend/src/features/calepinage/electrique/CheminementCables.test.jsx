@@ -165,6 +165,9 @@ describe('CheminementCables (CALX229)', () => {
     rendre()
 
     expect(await screen.findByTestId('calx229-vide')).toBeInTheDocument()
+    // P102-03 — aucun champ de longueur ici : le lien mène à la case, dans « Saisies électriques ».
+    expect(screen.getByRole('link', { name: 'Saisir les longueurs' }).getAttribute('href'))
+      .toMatch(/^\/calepinage\/[^/?]+\?onglet=saisies-electriques&champ=acal153-champ-dc_m$/)
     expect(await screen.findByTestId('calx229-omission-0')).toHaveTextContent(
       CONTRAT.exemple_vide.omissions[0].motif,
     )

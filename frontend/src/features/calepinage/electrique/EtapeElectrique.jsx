@@ -22,12 +22,13 @@ import {
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
-import DevisRetenu from './DevisRetenu'
+import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
 import { ligneCalculSansModele, refusParChamp } from './entreeElectrique'
 import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
 import {
   CASE_CABLE, casesPastille, chainesServies, conceptionEnRecalcul, libelleChaine, provenanceLiaisonDc,
 } from './resumeRaccordement'
+import ChutesTension from './ChutesTension'
 import { useOnduleurSurCarte } from './onduleurSurCarte'
 
 /* ============================================================================
@@ -249,6 +250,10 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
       {/* ACAL1952 — le devis dont vient l'onduleur, nommé ici : « Repris du devis DEV-… (option …) », avec l'écart d'une saisie contraire. */}
       {entree?.devis_retenu && (
         <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart" />
+      )}
+      {/* P102-04 — un seul écart à la fois : `devis_retenu` et `onduleur_non_repris` portent déjà le leur. */}
+      {entree && !perime && !enRecalcul && pose?.entree !== entree && !entree.devis_retenu && !entree.onduleur_non_repris?.length && (
+        <EcartOnduleurDuDevis id={id} entree={entree} />
       )}
       {/* ACAL2052 — l'onduleur de l'original non repris : la phrase servie par entree-electrique/ (relue à chaque GET),
           jugée sur la pose servie ⇒ muette quand elle a changé (R73-elec). */}
@@ -546,6 +551,10 @@ export default function EtapeElectrique(props) {
         </span>
         <button type="button" className="cel-bouton-contour" onClick={() => ouvrirOnglet('schema')}>Voir</button>
       </section>
+      {!masque && (
+        <ChutesTension resultat={resultat} className="cel-schema flex-col" style={{ alignItems: 'stretch', gap: 4 }}
+          classeTitre="cel-schema-titre" classeLigne="cel-schema-detail" />
+      )}
       {/* Le sélecteur de batterie n'est pas dans la maquette : il garde sa fonction mais passe en zone secondaire,
           SOUS la carte Schéma et au-dessus des réglages avancés (question posée au fondateur). */}
       <CarteBatterie id={id} entree={entree} lectureSeule={lectureSeule} onApplique={relire} />

@@ -734,6 +734,13 @@ def empreintes_du_materiel():
     return portes()
 
 
+def coupure_longueurs_saisies():
+    """P102-03 — le jour d'effet des longueurs saisies (``apps.ventes.selectors_conception``), même cliquet."""
+    from apps.ventes.selectors_conception import coupure_longueurs_saisies as lue
+
+    return lue()
+
+
 def lecture_des_conceptions_courantes():
     """Lot 69 — ``(conception_de_la_version, versions_courantes_des_leads)`` de ventes, pour la page de liste
     (``produits_de_page.conception_de_la_page``, même cliquet)."""
