@@ -324,12 +324,14 @@ def longueurs_de_cable_du_calepinage(calepinage, layout=None):
     ``{'dc_m': float | None, 'ac_m': float | None}``, ou ``None`` quand il n'en porte aucune. La règle est
     celle du calcul des câbles (``services.cables.longueurs_des_liaisons`` : tracé, cheminement, sinon
     saisie). Une longueur nulle, négative, illisible ou au-delà de la borne de l'étape Électrique
-    (``LONGUEUR_LIAISON_MAX_M``) n'en est pas une. ``layout`` : le document chiffré. Lecture pure."""
+    (``LONGUEUR_LIAISON_MAX_M``) n'en est pas une, ni une liaison DC sous micro-onduleurs seuls (aucune chaîne).
+    ``layout`` : le document chiffré. Lecture pure."""
     from types import SimpleNamespace
 
     from .champs_entree import LONGUEUR_LIAISON_MAX_M
     from .services.cables import longueurs_des_liaisons
     from .services.electrique import entree_stockee
+    from .services.pose_pour_moteur import micro_onduleurs_seuls
 
     entree = entree_stockee(calepinage)
     document = layout if isinstance(layout, dict) else getattr(calepinage, 'roof_layout', None)
@@ -339,6 +341,8 @@ def longueurs_de_cable_du_calepinage(calepinage, layout=None):
     dc_m, ac_m = (round(longueur.valeur_m, 2)
                   if longueur is not None and 0 < longueur.valeur_m <= LONGUEUR_LIAISON_MAX_M else None
                   for longueur in (dc, ac))
+    if dc_m is not None and micro_onduleurs_seuls(calepinage):
+        dc_m = None
     return None if dc_m is None and ac_m is None else {'dc_m': dc_m, 'ac_m': ac_m}
 
 

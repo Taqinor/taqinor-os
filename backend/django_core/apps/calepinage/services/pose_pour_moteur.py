@@ -213,6 +213,23 @@ def _chaines_de_la_pose(electrique):
     return len(chaines), (longueurs.pop() if len(longueurs) == 1 else None), sum(chaines.values())
 
 
+@sans_onduleur_du_devis()  # la même lecture à la génération et une fois le devis lié
+def micro_onduleurs_seuls(calepinage):
+    """Vrai quand le matériel retenu n'a que des micro-onduleurs (règle de ``chaines`` : aucun onduleur de chaîne,
+    une fiche de micro-onduleur) : sans chaîne, aucune liaison DC à chiffrer au devis. Lu sur le matériel et non
+    sur le résultat servi, qui lit lui-même l'écart du devis. Lecture pure."""
+    from .devis_retenu import lecture_de_liste
+    from .electrique import entree_stockee, resoudre_materiel
+    from .micro_onduleurs import est_micro_onduleur
+
+    entree = entree_stockee(calepinage) or {}
+    if entree.get('optimiseur_produit') in (None, ''):  # seule source d'un micro-onduleur
+        return False
+    with lecture_de_liste():
+        materiel = resoudre_materiel(calepinage.company, entree, calepinage=calepinage)
+    return not materiel.get('onduleur') and est_micro_onduleur(materiel.get('optimiseur'))
+
+
 @sans_onduleur_du_devis()  # rejeu 33 : la composition lit la pose pour DÉCIDER son onduleur
 def cablage_de_la_pose(company, calepinage_id, layout=None):
     """R47-3 / R48-1 (D-ACAL-278) — LA lecture de la pose pour qui juge un couple panneau / onduleur :
@@ -241,6 +258,8 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
     lecture = {'nb_panneaux': chiffres, 'nb_chaines': 0, 'longueur_chaine': None, 'raccordes': 0,
                'module': None, 'onduleur': None, 'jugee': False, 'refus': [], 'reserves': [],
                'longueur_dc_m': (longueurs_de_cable_du_calepinage(calepinage, layout) or {}).get('dc_m')}
+    if micro_onduleurs_seuls(calepinage):
+        del lecture['longueur_dc_m']  # aucune liaison DC : ni longueur à chiffrer, ni longueur à réclamer
     if not chiffres or chiffres != nb:
         return lecture if chiffres else None
     with lecture_de_liste():
@@ -250,8 +269,6 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
     verdicts = [v for v in electrique.get('verdicts') or () if v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE]
     nb_chaines, longueur, raccordes = _chaines_de_la_pose(electrique)
     micro_seul = any(v.get('detail') == MOTIF_MICRO_SEUL for v in verdicts)
-    if micro_seul:
-        del lecture['longueur_dc_m']  # aucune liaison DC unique : ni longueur à chiffrer, ni longueur à réclamer
 
     def phrases(bloquant):
         dites = [_phrase_du_verdict(v, v.get('detail') or '') for v in verdicts

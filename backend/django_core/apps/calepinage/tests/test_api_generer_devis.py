@@ -1377,6 +1377,30 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
                 v1 = Devis.objects.get(pk=v1_id)
                 self.assertEqual((v1.total_ttc, list(v1.lignes.order_by('pk').values())), recu)
 
+    def test_micro_onduleurs_seuls_la_longueur_ne_compte_ni_a_la_generation_ni_ensuite(self):
+        from apps.calepinage.services.pose_pour_moteur import micro_onduleurs_seuls
+        from apps.stock.models import FicheTechnique, Produit
+
+        micro = Produit.objects.create(company=self.company, nom='Micro 800', sku='MICRO-800',
+                                       prix_vente=Decimal('1500'), prix_achat=Decimal('1'), quantite_stock=100)
+        FicheTechnique.objects.create(
+            company=self.company, produit=micro, type_fiche='optimiseur', opt_ac_kw=0.8, opt_ac_tension_v=230.0,
+            opt_ac_i_max_a=3.5, opt_ac_unites_max_par_branche=7)
+        for longueur in (12, 600):
+            with self.subTest(longueur=longueur):
+                Devis.objects.filter(lead_id=self.lead.pk).update(is_active=False)
+                Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
+                self._saisir(dc_m=longueur, optimiseur_produit=micro.pk)
+                self.calepinage.refresh_from_db()
+                self.assertIs(micro_onduleurs_seuls(self.calepinage), True)
+                self._generer()
+                self.assertIs(micro_onduleurs_seuls(self.calepinage), True)
+                self.assertEqual(self._metres() % 60, 0, self._metres())
+                self.assertEqual(self._concordance(), (True, None))
+                apercu = self._apercu()
+                self.assertIs(apercu['inchange'], True, apercu)
+                self.assertEqual(apercu['totaux']['avant'], apercu['totaux']['apres'])
+
     def test_devis_envoye_ou_accepte_garde_son_cable(self):
         from apps.ventes.domain.cable_dc import liaison_dc_du_devis
 
