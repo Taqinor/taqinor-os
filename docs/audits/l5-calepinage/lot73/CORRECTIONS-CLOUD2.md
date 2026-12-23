@@ -424,7 +424,7 @@ Trois fusions sans conflit. `check_forme_code` OK, `check_test_placement` OK, `c
 
 | Lot | Branche | Coupée de | Tête | État |
 |---|---|---|---|---|
-| Batterie classée par son rôle + tests « accepté inchangé » | `lot69/cloud2-batterie-par-role` | `cloud2-choix-article-restes` | — | en cours (opus) |
+| Batterie classée par son rôle + tests « accepté inchangé » | `lot69/cloud2-batterie-par-role` | `cloud2-choix-article-restes` | `9b99fe5ace4` | FINI — remplace `cloud2-choix-article-restes` |
 | Légende des plans d'une grande toiture + réparation du garde de taille | `lot69/cloud2-plan-grand` | `cloud2-grande-toiture-serveur` | `a0c631e4faa` | FINI — remplace `cloud2-grande-toiture-serveur` |
 | Textes servis en clair | `lot69/cloud2-textes-serveur` | base | `c565ea9d1a0` | FINI |
 | Bandeau « Position approximative », reste ACAL2166 | `lot69/cloud2-bandeau-position` | base | `d062457a12a` | FINI, 1 décision |
@@ -506,6 +506,39 @@ Les autres branches non fusionnées (`-ecran`, `-outil`, `choix-article-restes`,
 - 69 modules liés à `planche` / `planche_pan` lancés avant la mise en forme : 1 180 tests, 1 ignoré, 5 erreurs dues à des
   doublons `__pycache__` dans la liste de la lane (dit par elle ; je ne l'ai pas rejoué), aucun autre échec.
 - Pas vérifié : CI, suite calepinage complète, PDF réels d'un vrai calepinage, lisibilité à 800 et 2 000.
+
+### Batterie classée par son rôle (`lot69/cloud2-batterie-par-role`, tête `9b99fe5ace4`, cinq commits, opus)
+⚠ PRENDRE CETTE BRANCHE À LA PLACE de `lot69/cloud2-choix-article-restes` (elle la contient). La branche parente seule
+laisse UN TEST ROUGE : `test_api_sync_devis.py::test_deux_onduleurs_au_devis_la_carte_et_la_mise_a_jour_lisent_la_meme_ligne`,
+périmé par son commit `3abd8f31afc` (second onduleur) — vérifié rouge sur `3911d5ec37a` par la lane. Mon rapport du lot 1
+ne le disait pas : la lane d'alors n'avait pas lancé ce module.
+- `ae7f2f03384` + `485fa89089c` — support ≠ batterie : `lignes_batterie`, `_a_une_batterie`, `option_batterie_gardee` passent
+  par le classement par rôle. Rouge 5 échecs → vert (batterie + support ; support seul). À SAVOIR : `ae7f2f03384` seul a le
+  garde de forme ROUGE (+2 lignes dans `reconcilier`) ; corrigé par `485fa89089c` (extraction, sans changement de
+  comportement). La TÊTE passe le garde (rejoué par moi).
+- `d9b444dc78f` — tests « devis ACCEPTÉ inchangé » pour (a) et (b) : verts dès l'écriture (409, lignes et total identiques).
+- `8539f875e94` — ligne commune + ligne de variante du même produit : DÉFAUT RÉEL corrigé. Avant, « garder le devis »
+  passait l'option « avec » de 2 à 3 batteries quand la ligne de variante venait en premier ; « garder le calepinage »
+  laissait l'ancien article à côté du nouveau sans le montrer. Rouge 7 échecs → 18 verts. Règle retenue : si le total d'une
+  option est déjà le nombre désigné, rien ne bouge ; sinon une seule ligne COMMUNE reste, et c'est dit.
+- `9b99fe5ace4` — ATTENTE DE TEST CHANGÉE EXPRÈS, à relire : le test cité plus haut passait de « rien à choisir » à
+  « l'écart nomme les deux modèles, la mise à jour le dit, les deux lignes restent ».
+- Exécuté (lane) : 432 tests OK (9 modules calepinage / ventes) ; forme, placement, services appelés, imports, flake8 OK.
+- EFFETS À CONNAÎTRE : (1) une mise à jour CONFIRMÉE PAR L'UTILISATEUR d'un devis ENVOYÉ suit aussi ces règles
+  (comportement existant QJR557) ; sans ce geste il ne bouge pas. (2) Une batterie que seul un mot du nom désigne (sans
+  fiche, rôle, catégorie ni kWh) n'est plus retirée par « sans batterie ».
+- MOTEUR DE PDF DU DEVIS — DÉFAUTS VUS, NON CORRIGÉS (je l'avais interdit à la lane ; à donner à une lane dédiée) :
+  - `quote_engine/residential/theme.py:552-553` et `:605` : classement par le nom seul. Un « Support batterie » (garantie
+    24 mois) placé avant la batterie (120 mois) fait LIRE AU CLIENT « Batterie 2 ans » au lieu de 10 ; un support seul
+    affiche une garantie batterie. Vérifié par appel des fonctions, aucun PDF rendu.
+  - `quote_engine/builder.py:646` : hybride + support SEUL = option « avec batterie » servie ; `:926` même test (lu).
+  - `quote_engine/conditions_commerciales.py:726` : le support sort dans les puces comme une batterie (lu).
+- RESTES non corrigés (lus, sans test) : onduleur désigné en ligne commune + AUTRE modèle en variante (l'option vend les
+  deux, écart non montré) ; à la CRÉATION, un support peut être choisi comme batterie si l'onduleur n'a pas de plage de
+  tension ; classent encore par rôle rangé ou nom, effet non mesuré : `domain/lignes.py:269`, `overrides.py:564/615`,
+  `pipeline.py:802`, `dimensionnement_devis.py:424/611/673`, `offres_tailles.py:386/2076`,
+  `public/payload_horaire.py:343`, `reparer_devis_deux_options.py:206`.
+- Pas vérifié : suite entière, écran, rendu PDF, CI. `prix_achat` contrôlé absent sur `ecarts-devis` seulement.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
