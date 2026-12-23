@@ -201,18 +201,19 @@ def _recalculer(devis, forcer):
 def _recalculer_ou_retirer(devis, forcer):
     """Comme :func:`_recalculer`, mais un bloc périmé non refait est RETIRÉ de
     l'instance. Rend la note d'historique à poser, ou ``None``."""
-    from apps.ventes.domain import etude_schema as schema
+    from apps.ventes.domain import etude_schema
     avant = copy.deepcopy(devis.etude_params or {})
     try:
         en_echec, retirees = _recalculer(devis, forcer)
     except Exception:  # noqa: BLE001 — l'étude périmée est retirée, jamais servie (D-ENF22-BLE001)
         logger.exception('études de %s non recalculées avant le document client', devis.reference)
-        schema.rendre_en_memoire(devis, avant)
+        etude_schema.rendre_en_memoire(devis, avant)
         en_echec, retirees = etudes_perimees(devis), []
     if en_echec:
         logger.error('études périmées retirées de %s : %s', devis.reference, ', '.join(en_echec))
         for cle in en_echec:
-            schema.appliquer(devis, proprietaire=schema.SCHEMA[cle]['proprietaire'], **{cle: None})
+            etude_schema.appliquer(
+                devis, proprietaire=etude_schema.SCHEMA[cle]['proprietaire'], **{cle: None})
         return NOTE_RETIREE
     return NOTE_INCALCULABLE if retirees else None
 
