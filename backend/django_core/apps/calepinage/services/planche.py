@@ -1224,25 +1224,21 @@ def texte_d_empreinte(layout_hash, version_moteur, moment):
     return ' · '.join(termes)
 
 
-def _empreinte_du_calepinage(calepinage, *, moment=None):
-    """Le pied de planche d'un ``Calepinage``, depuis SES champs stockés.
+def _date_du_pied(moment=None):
+    """R92-10 — la date d'émission, seule ligne technique d'un plan remis.
 
-    L'empreinte n'est jamais RECALCULÉE ici : c'est
-    ``services.layout.enregistrer_layout`` (CAL13) qui la pose, par le
-    ré-export ``apps.ventes.services.layout_hash`` — une seconde façon de
-    calculer la même empreinte est une seconde vérité.
+    L'empreinte de la conception et la version du moteur sont INTERNES (base,
+    écrans d'administration) : aucun plan remis ne les imprime.
     """
     if moment is None:
         from django.utils import timezone
 
         moment = timezone.localtime(timezone.now())
-    return texte_d_empreinte(getattr(calepinage, 'layout_hash', ''),
-                             getattr(calepinage, 'version_moteur', ''),
-                             moment)
+    return moment.strftime('%d/%m/%Y')
 
 
 def pied_du_calepinage(calepinage, *, moment=None):
-    """ACAL235 - le pied de planche : l'empreinte, puis les mentions d'ETAT.
+    """ACAL235 - le pied de planche : la date, puis les mentions d'ETAT.
 
     L'etat de la conception (verrouillee, archivee) est LU par
     ``gabarit_document.etat_de_conception`` - jamais recopie, jamais un second
@@ -1253,7 +1249,7 @@ def pied_du_calepinage(calepinage, *, moment=None):
     Un calepinage sans societe (faux d'essai pur) est courant : l'etat se lit
     en base des que ``pk`` est pose.
     """
-    lignes = [_empreinte_du_calepinage(calepinage, moment=moment)]
+    lignes = [_date_du_pied(moment)]
     if getattr(calepinage, 'company_id', None):
         from .documents.gabarit_document import (
             etat_de_conception, mentions_d_etat,
@@ -1266,7 +1262,7 @@ def pied_du_calepinage(calepinage, *, moment=None):
 def _pied_svg(texte):
     """Le pied de planche, en bas de feuille, sous la zone de dessin.
 
-    La PREMIERE ligne (l'empreinte) est la plus basse ; chaque ligne suivante
+    La PREMIERE ligne (la date) est la plus basse ; chaque ligne suivante
     (mentions d'etat, ACAL235) s'empile au-dessus.
     """
     if not texte:
