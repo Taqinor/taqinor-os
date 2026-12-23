@@ -309,6 +309,7 @@ import { NON_RENTABILISE_25, libellesEconomie, libellesRetour, phraseRentabilise
 import { garantieBatterieAns, garantieOnduleurAns, garantiesPanneauxAns } from '../../lib/proposition/garanties';
 import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/proposition/cumulOption';
 import { ctaEstUnStatut, libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
+import { suiteAuDelaDesBatteries } from '../../lib/proposition/batterieRemplissage';
 import { tauxAnnuelsCran } from '../../lib/proposition/batterieAnnee';
 import { phraseRemplacementOnduleur } from '../../lib/proposition/remplacementOnduleur';
 import { phraseTailleComportement } from '../../lib/proposition/tailleComportement';
@@ -1087,6 +1088,7 @@ const servedUnitCapacityKwh = servedBatteryTotalKwh !== null
 // « autonomie complète ». `null` (clé non servie / illisible) ⇒ tout ce qui
 // suit retombe EXACTEMENT sur le comportement d'avant.
 const batteryCoverage: BatteryCoverageInfo | null = ok ? batteryCoverageInfo(data!) : null;
+const suiteAuDela = suiteAuDelaDesBatteries(batteryCoverage?.autonomie?.nbPacksRemplissables ?? 0);
 // PRÉCISION FONDATEUR (26/08) — « toute figure batterie est dénommée dans le
 // module DES LIGNES DU DEVIS ». `capaciteUtilePackKwh` est exactement cela
 // (règle CAPUTIL : fiche `kwh_usable`, sinon nominal × DoD, le nom en dernier
@@ -4077,10 +4079,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                       data-en="Beyond"
                       data-ar="بعد">Au-delà de</span>
                     <span class="mx-1 font-semibold" dir="ltr"><span id="battery-sim-autonomy-fill">{batteryCoverage.autonomie.nbPacksRemplissables}</span></span>
-                    <span data-i18n
-                      data-fr="batteries, votre toit ne les remplirait pas tous les jours : ce repère est donné à titre d’information, hors de la plage que nous recommandons."
-                      data-en="batteries, your roof would not fill them every day: this marker is shown for information only, outside the range we recommend."
-                      data-ar="بطاريات، لن يملأها سطحكم كل يوم: هذا المؤشر للعلم فقط، خارج النطاق الذي نوصي به.">batteries, votre toit ne les remplirait pas tous les jours : ce repère est donné à titre d’information, hors de la plage que nous recommandons.</span>
+                    <span data-i18n data-fr={suiteAuDela.fr} data-en={suiteAuDela.en} data-ar={suiteAuDela.ar}>{suiteAuDela.fr}</span>
                   </span>
                 </p>
               )}
