@@ -655,7 +655,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
         documents: [{ ...doc, disponible: true, manque: [], motif_indisponible: null }],
       },
     })
-    calepinageApi.calepinages.declencherDocument.mockResolvedValue({
+    calepinageApi.calepinages.declencherDocument.mockRejectedValueOnce({ code: 'ECONNABORTED' }).mockResolvedValue({
       data: {
         document: 9, nom: 'Dossier de fin de chantier',
         pieces: [{ code: 'plan_pose', libelle: 'Plan de pose', pages: 2 }],
@@ -666,6 +666,9 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
 
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-dossier_fin_chantier'))
+    // DOC-ECHEC-FIN-CHANTIER : dit en clair (ni numéro, ni durée inventée), avec le geste de reprise.
+    expect(await screen.findByTestId('cal-doc-erreurs')).toHaveTextContent('n’a pas pu être composé à temps')
+    await utilisateur.click(screen.getByRole('button', { name: 'Réessayer' }))
 
     expect(await screen.findByTestId('cal-doc-post-signalements'))
       .toHaveTextContent('Recette IEC 62446-1')
