@@ -1384,14 +1384,14 @@ describe('Demande croisée — l\'historique de l\'atelier rend le pan actif et 
 
 // R2-09 / R2-05 — LE formateur de puissance (virgule, 2 décimales) et le libellé « Posés ÷ cible » (atelier ERP seulement).
 describe('R2-09 / R2-05 — fenêtre de pose : kWc au format français, « Posés ÷ cible » en ERP seulement', () => {
-  const rendre = (opts: Record<string, unknown>, pourquoi = '') => {
+  const rendre = (opts: Record<string, unknown>, pourquoi = '', suite: Record<string, unknown> = {}) => {
     document.body.innerHTML = `<div id="hote"><dd id="rp9-layout-cover">—</dd><dt id="dt-cover">Couverture besoin${pourquoi}</dt></div>`;
     const { map } = makeMap();
     const plan = makePlan(40);
     (plan.grid as unknown as { panels: unknown[] }).panels = [{ cx: 0, cy: 0 }];
     const ctx = makeFreeCtx(plan, [{ cx: 0, cy: 0 }, { cx: -4, cy: 0 }, { cx: -8, cy: 0 }]);
     (ctx as unknown as { opts: unknown }).opts = opts;
-    (ctx as unknown as { neededPanels: number }).neededPanels = 6;
+    Object.assign(ctx, { neededPanels: 6, ...suite });
     const editor = createLayoutEditor(ctx, makeDeps(map));
     editor.renderLayoutPanel();
     return { kwc: document.getElementById('rp9-layout-kwc')?.textContent, cover: document.getElementById('rp9-layout-cover')?.textContent,
@@ -1414,6 +1414,15 @@ describe('R2-09 / R2-05 — fenêtre de pose : kWc au format français, « Posé
     expect(rendre({ chiffrage: null }).cover).toBe('50 %');
     expect(rendre(servie(4, 550)).cover).toBe('50 %'); // aucun compte servi pour ce module : le nombre à poser, comme avant
     expect(rendre({ hydrate: servie(4).hydrate }).cover).toBe('50 %'); // site public : jamais lu
+  });
+
+  // P102-07 (suite) — la cible est celle du dossier : le pourcentage compte aussi les panneaux des autres pans, et le libellé le dit.
+  it('à plusieurs pans, « Posés ÷ cible » compte tout le dossier ; sans cible servie, le nombre à poser reste celui du pan ouvert', () => {
+    const servie = { chiffrage: null, hydrate: { devis: { origineCible: 'factures', libelleOrigineCible: 'Factures du lead', cible: { panneaux: 12, panel_watt: 720 } } } };
+    const pans = { activeAreaId: 'b', areas: [{ id: 'a', geometrieEnregistree: { panels: [], count: 6, kwc: 0 }, result: null }, { id: 'b', result: null }] };
+    expect(rendre(servie, '', pans)).toMatchObject({ cover: '75 %', dt: 'Posés en tout ÷ cible' }); // (6 + 3) / 12
+    expect(rendre({ chiffrage: null }, '', pans)).toMatchObject({ cover: '50 %', dt: 'Posés ÷ à poser' }); // 3 / 6
+    expect(rendre({}, '', pans).dt).toBe('Couverture besoin');
   });
 
   // Même règle que « N posés / M cible » : « cible » seulement si une cible est servie, sinon « à poser ».

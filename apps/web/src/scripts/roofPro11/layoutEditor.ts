@@ -100,7 +100,7 @@ import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, 
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
-import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, cibleOuABesoin, motDeLaCible, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
+import { motifPanExistant, direEcartALaPose, posesSurCible, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; // ACAL1521
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
 import { estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
@@ -269,7 +269,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   const layoutKwcEl = $('rp9-layout-kwc');
   const layoutFreeEl = $('rp9-layout-free');
   // R2-05 — ce ratio est « posés ÷ cible » : l'ERP ne l'appelle pas « Couverture » (mot du PDF pour l'autoconsommation).
-  // Le mot (« cible » / « à poser ») se pose à chaque rendu : il suit la cible servie dans le module posé (voir `motDeLaCible`).
+  // Le mot (« cible » / « à poser ») se pose à chaque rendu : il suit la cible servie dans le module posé (voir `posesSurCible`).
   const layoutCoverEl = $('rp9-layout-cover');
   const layoutMinusEl = $<HTMLButtonElement>('rp9-layout-minus');
   const layoutPlusEl = $<HTMLButtonElement>('rp9-layout-plus');
@@ -1338,9 +1338,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (layoutCountEl) layoutCountEl.textContent = fmt(count);
     if (layoutKwcEl) layoutKwcEl.textContent = `${fmtKwc(kwc)} kWc`;
     if (layoutFreeEl) layoutFreeEl.textContent = fmt(free);
-    const besoinCouv = cibleOuABesoin(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc); const cover = ctx.neededPanels > 0 && !lePlusErp(ctx) ? Math.round((count / besoinCouv) * 100) : 0; // T4-X8-012 — jamais contre le plafond « le plus »
-    if (opts?.chiffrage !== undefined) renommerDt(layoutCoverEl, `Posés ÷ ${motDeLaCible(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc)}`, true);
-    if (layoutCoverEl) layoutCoverEl.textContent = ctx.neededPanels > 0 && !lePlusErp(ctx) ? `${cover} %` : '—';
+    const cover = posesSurCible(count, ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc); // la cible du dossier face à tous les pans
+    if (opts?.chiffrage !== undefined) renommerDt(layoutCoverEl, cover.libelle, true);
+    if (layoutCoverEl) layoutCoverEl.textContent = ctx.neededPanels > 0 && !lePlusErp(ctx) ? `${cover.pct} %` : '—'; // T4-X8-012 — jamais contre le plafond « le plus »
     if (layoutMinusEl) layoutMinusEl.disabled = count <= 0;
     // PV30 — en libre, « + » n'est jamais bloqué par un stock de cellules : c'est la
     // géométrie qui refusera (ou non) la pose, au moment de la pose.
