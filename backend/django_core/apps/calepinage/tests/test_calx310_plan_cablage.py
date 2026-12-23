@@ -500,11 +500,12 @@ NU = SimpleNamespace(pk=None, company=None, titre='Villa Anfa',
 
 
 class RenduPartageTest(unittest.TestCase):
-    def test_le_svg_du_calepinage_porte_l_empreinte(self):
+    def test_r92_10_le_svg_du_calepinage_date_sans_empreinte(self):
         svg = _rendre_plan_cablage_svg(NU, moment=MOMENT,
                                        affectation=AFFECTATION)
-        self.assertIn('calepinage abababababab', svg)
-        self.assertIn('23/09/2026', svg)
+        self.assertNotIn('calepinage abababababab', svg)
+        self.assertNotIn('moteur ', svg)
+        self.assertIn('>23/09/2026</text>', svg)
 
     def test_conception_en_recalcul_le_plan_porte_la_mention_provisoire(self):
         """Lot 69 — tant que la conception est en recalcul, le plan ne
