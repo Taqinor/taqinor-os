@@ -23,6 +23,21 @@ def get_produit_scoped(company, pk):
     return lu_pour_la_page(('produit', str(company.pk), str(pk)), lambda: stock.get_produit_scoped(company, pk))
 
 
+def memoriser_les_produits(lignes):
+    """Verse à la mémoire de la page les produits que des lignes de devis ont DÉJÀ chargés (avec leur
+    fiche) : :func:`get_produit_scoped` ne les relit pas. La société de la clé est celle du produit ;
+    aucune lecture ici ; sans effet hors de la page."""
+    from ..selectors import memoire_de_la_page
+
+    page = memoire_de_la_page()
+    if page is None:
+        return
+    for ligne in lignes:
+        produit = ligne._state.fields_cache.get('produit') if hasattr(ligne, '_state') else None
+        if produit is not None and produit.company_id is not None:
+            page['societe'].setdefault(('produit', str(produit.company_id), str(produit.pk)), produit)
+
+
 def specs_for_produit(produit):
     """:func:`apps.stock.selectors.specs_for_produit`, lu une fois par page et par ``(société, produit)``."""
     from apps.stock import selectors as stock

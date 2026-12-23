@@ -38,10 +38,11 @@ def devis_et_lignes(calepinage):
     from .devis import _devis_lie_actif
     from .devis_retenu import devis_precharge
     from .equipements import devis_deja_lu
+    from .produits_de_page import memoriser_les_produits
 
     if not getattr(calepinage, 'devis_id', None):
         return None, []
-    devis = devis_precharge(calepinage)
+    devis = devis_precharge(calepinage) or _devis_de_la_page(calepinage)
     lues = list(devis.lignes.all()) if devis is not None else None
     if devis is None:
         devis, lues = devis_deja_lu(calepinage)
@@ -51,7 +52,20 @@ def devis_et_lignes(calepinage):
         return None, []
     if devis is None:
         return None, []
+    if lues is not None:
+        memoriser_les_produits(lues)
     return devis, _lignes_du_devis(devis) if lues is None else _lignes_du_devis(devis, lues)
+
+
+def _devis_de_la_page(calepinage):
+    """Le devis lié que la PAGE de liste (ou le rangement des totaux par paquet) a déjà chargé avec ses
+    lignes, borné à la société du calepinage, ou ``None`` (hors page : aucune lecture)."""
+    from .. import selectors
+
+    if selectors.memoire_de_la_page() is None:
+        return None
+    devis = selectors.devis_lu_par_la_page(calepinage.devis_id, calepinage.company)
+    return devis if 'lignes' in getattr(devis, '_prefetched_objects_cache', {}) else None
 
 
 def lignes_de_batterie_du_devis(calepinage, donnees, document=None):
