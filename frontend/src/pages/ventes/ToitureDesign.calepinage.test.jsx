@@ -1379,7 +1379,9 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
   const modifierPuisEnregistrer = async () => {
     await waitFor(() => expect(serializeLayout).toHaveBeenCalled(), { timeout: 5000 })
     fireEvent.pointerDown(document.body); serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
-    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 5000 }))
+    // Par le texte et `fireEvent` : sur ce DOM, `findByRole` + `userEvent.click` coûtaient ~6 s sous charge et le test dépassait ses 20 s.
+    const libelle = await screen.findByText(/Enregistrer le calepinage/, { selector: 'button, button *' }, { timeout: 5000 })
+    fireEvent.click(libelle.closest('button'))
   }
 
   it('réseau coupé : « Pas de réseau — enregistré sur ce téléphone », jamais « erreur 0 » ; `online` ⇒ UN seul second appel, même empreinte', async () => {
