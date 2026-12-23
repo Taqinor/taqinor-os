@@ -481,8 +481,21 @@ def schema_textes_entiers_ouvert(devis) -> bool:
     textes ENTIERS ? Le dessin est refait à chaque lecture : un devis accepté ou
     signé avant :func:`instant_schema_textes_entiers` garde, à l'octet, celui
     qu'il a signé (D-ACAL-194). Tout autre devis, envoyé compris, prend le
-    dessin du jour (D-ACAL-181) ; signé depuis, il garde ce qu'il a lu."""
-    return not accepte_ou_signe_avant_retrait(devis, instant_schema_textes_entiers)
+    dessin du jour (D-ACAL-181) ; signé depuis, il garde ce qu'il a lu.
+
+    ICI SEULEMENT, un devis accepté à la main (un jour, sans heure) le JOUR même
+    de la mise en service compte comme « avant » : dans le doute, le dessin
+    accepté ne change pas. Une signature électronique du même jour a une heure :
+    elle décide, comme dans :func:`accepte_ou_signe_avant_retrait`."""
+    if accepte_ou_signe_avant_retrait(devis, instant_schema_textes_entiers):
+        return False
+    if getattr(devis, 'statut', None) != 'accepte' or getattr(devis, 'signature', None) is not None:
+        return True
+    # Ni date ni instant absents ici : la fonction partagée les compte comme « avant ».
+    accepte_le = devis.date_acceptation
+    if isinstance(accepte_le, datetime):
+        accepte_le = accepte_le.date()
+    return accepte_le > instant_schema_textes_entiers().astimezone(FUSEAU_SIGNATURE).date()
 
 
 def _ouvert_hors_signature_anterieure(devis, niveau, coupure, retrait=RETRAIT_COUPURES_LE) -> bool:

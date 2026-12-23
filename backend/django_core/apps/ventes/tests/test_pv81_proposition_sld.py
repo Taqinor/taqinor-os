@@ -643,6 +643,46 @@ class DevisSigneGardeSonDessinTest(MontageDevisElectrique, TestCase):
         with self._en_service():
             self._assert_dessin_signe(self._page(), ShareLink.NIVEAU_CONFIANCE)
 
+    def test_accepte_a_la_main_le_jour_de_la_mise_en_service(self):
+        """L'acceptation à la main n'a pas d'heure : le jour même garde
+        l'ancien dessin, le lendemain prend celui du jour."""
+        accepte = {"statut": Devis.Statut.ACCEPTE}
+        with self._en_service():
+            self._dates((2026, 12, 15), date_acceptation=datetime.date(2026, 12, 20), **accepte)
+            self._assert_dessin_signe(self._page(), ShareLink.NIVEAU_CONFIANCE)
+            self._dates((2026, 12, 15), date_acceptation=datetime.date(2026, 12, 21), **accepte)
+            svg = self._page()
+        self.assertIn("<svg", svg)
+        self.assertEqual(self._coupes(svg), [])
+
+    def test_signe_le_jour_de_la_mise_en_service_l_heure_decide(self):
+        """La signature électronique a une heure (10 h) : c'est elle qui compte."""
+        self._dates((2026, 12, 15), signe_le=(2026, 12, 20))
+        with self._en_service():
+            self.assertEqual(self._coupes(self._page()), [])
+        DevisSignature.objects.filter(devis=self.devis).update(signed_at=self.INSTANT - datetime.timedelta(hours=1))
+        self.devis = Devis.objects.get(pk=self.devis.pk)
+        with self._en_service():
+            self._assert_dessin_signe(self._page(), ShareLink.NIVEAU_CONFIANCE)
+
+    def test_les_autres_regles_lisent_toujours_le_jour_meme_comme_apres(self):
+        """Toit plat et une page sans économie : la veille compte comme avant,
+        le jour même comme après."""
+        from apps.ventes.domain.regles_calcul import accepte_ou_signe_avant_retrait, toit_plat_ouvert
+        from apps.ventes.quote_engine.ci.onepage import drapeau_une_page_sans_economie
+        accepte = {"statut": Devis.Statut.ACCEPTE, "regles_calcul": 14}
+        for jour, apres in ((5, False), (6, True)):
+            with self.subTest(regle="toit plat", jour=jour):
+                self._dates((2026, 11, 10), date_acceptation=datetime.date(2026, 12, jour), **accepte)
+                self.assertIs(toit_plat_ouvert(self.devis), apres)
+        for jour, apres in ((19, False), (20, True)):
+            self._dates((2026, 11, 10), date_acceptation=datetime.date(2026, 12, jour), **accepte)
+            with self.subTest(regle="une page", jour=jour), mock.patch(
+                    "apps.ventes.selectors_deploiement.instant_une_page_sans_economie", return_value=self.INSTANT):
+                self.assertIs(accepte_ou_signe_avant_retrait(self.devis, self.INSTANT), not apres)
+                self.assertIs(bool(drapeau_une_page_sans_economie(
+                    self.devis, {"pdf_mode": "onepage", "savings_estimated": True})), apres)
+
     def test_un_devis_envoye_non_signe_prend_le_dessin_du_jour(self):
         self._dates((2026, 12, 15), statut=Devis.Statut.ENVOYE)
         with self._en_service():
