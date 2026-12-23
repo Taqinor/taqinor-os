@@ -480,17 +480,22 @@ def deux_options_ecrites(lead):
     return (getattr(lead, 'batterie_souhaitee', '') or '').strip() == COMPOSITION_LES_DEUX
 
 
-def _refus_de_l_option_batterie(lead, company):
+def _refus_de_l_option_batterie(lead, company, phase_seule=False):
     """Les phrases de :func:`verifier` quand ``company`` ne sait pas composer l'option batterie, sinon ``None`` ;
     un client TRIPHASÉ sans hybride triphasé aussi (la composition refuse de coter un monophasé : sans ce juge,
     la batterie partait au devis sans onduleur). L'hybride est cherché dans l'ORDRE du composeur
-    (:func:`choisir_onduleur_permutation` : fiche complète, marque, phase, puissance lisible)."""
+    (:func:`choisir_onduleur_permutation` : fiche complète, marque, phase, puissance lisible). ``phase_seule`` :
+    ce dernier refus seul, sur un site raccordé ; les autres restent le refus NOMMÉ du devis « avec »."""
     from apps.ventes.domain.catalogue import choisir_onduleur_permutation
     from apps.ventes.domain.taille import phase_et_isolement_pour_composer
 
     company = company if company is not None else getattr(lead, 'company', None)
+    phase, isole = phase_et_isolement_pour_composer(lead)
+    if phase_seule and (isole or phase != 'triphase'):
+        return None
     raisons = verifier(IntentionComposition(company=company, nb_panneaux=1, scenario=COMPOSITION_AVEC))
-    phase = phase_et_isolement_pour_composer(lead)[0]
+    if raisons and phase_seule:
+        return None
     if raisons or phase != 'triphase' or choisir_onduleur_permutation(
             company, _is_hybrid_inverter, kwc=0, phase=phase, role='onduleur_hybride'):
         return raisons
@@ -523,24 +528,40 @@ POMPAGE_SANS_BATTERIE = 'Pompage : pas de batterie dans la composition'
 
 
 def batterie_demandee_non_proposee(layout, lead, company=None):
-    """P93-07 — la phrase INTERNE d'une fiche qui demande « Les deux options » quand le devis de ``layout`` sort
-    sans batterie parce que le catalogue ne la compose pas ; ``None`` sinon (rien de demandé, option choisie dans
+    """P93-07 — la phrase INTERNE quand une batterie demandée (sur la fiche, ou par le document) sort du devis de
+    ``layout`` parce que le catalogue ne la compose pas ; ``None`` sinon (rien de demandé, « réseau » choisi dans
     le document, batterie composable, site isolé). Fiche agricole : :data:`POMPAGE_SANS_BATTERIE`, jamais le
     silence."""
-    if lead is None or not deux_options_ecrites(lead) or not scenario_ambigu(layout):
+    ambigu = scenario_ambigu(layout)
+    deux = ambigu and deux_options_ecrites(lead)
+    fiche = deux or (ambigu and lead is not None and souhait_explicite(lead) == COMPOSITION_AVEC)
+    if lead is None or not (fiche or _scenario_lu(layout) != COMPOSITION_SANS):
         return None
     if str(getattr(lead, 'type_installation', None) or '').strip().lower() == 'agricole':
         return POMPAGE_SANS_BATTERIE
     from apps.ventes.conception.autre_option import option_de_la_pose
 
-    raisons = _refus_de_l_option_batterie(lead, company) if option_de_la_pose(lead) else None
+    raisons = (_refus_de_l_option_batterie(lead, company, phase_seule=not deux)
+               if not deux or option_de_la_pose(lead) else None)
     if not raisons:
         return None
     texte = ' '.join(raisons)
-    return 'Batterie demandée sur la fiche, non proposée : %s' % (texte[:1].lower() + texte[1:])
+    return 'Batterie demandée %s, non proposée : %s' % (
+        'sur la fiche' if fiche else 'dans le calepinage', texte[:1].lower() + texte[1:])
 
 
 def scenario_du_layout(layout, lead=None, company=None):
+    """L'option que le devis de ``layout`` compose : :func:`_scenario_lu`, ramenée à ``'sans'`` quand le client du
+    ``lead`` est triphasé et qu'aucun hybride triphasé ne se compose — d'où que vienne la demande (fiche ou
+    document), une batterie ne part jamais sans hybride ; :func:`batterie_demandee_non_proposee` le dit."""
+    option = _scenario_lu(layout, lead, company)
+    if (lead is not None and option != COMPOSITION_SANS
+            and _refus_de_l_option_batterie(lead, company, phase_seule=True)):
+        return COMPOSITION_SANS
+    return option
+
+
+def _scenario_lu(layout, lead=None, company=None):
     """QJR82 — le scénario du pipeline (``'sans'``/``'avec'``/``'les_deux'``)
     lu dans un layout 3D.
 
