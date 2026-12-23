@@ -7,6 +7,7 @@ import { areaLabel } from '../../lib/roofAreas';
 import type { AreaRecord, CardData } from './types';
 import { annualSavingsMad } from '../../lib/estimatorBrainV2'; // ACAL1900 — économies de la pose tenue, plafonnées
 import type { Ctx } from './context';
+import { sansInterdire } from './recouvrementPans';
 import { cibleDeLAtelier } from './affichageErp'; // T4-X8-012 (une cible)
 import { createLayoutState, type LayoutState } from '../../lib/layoutVariability'; // ACAL1900
 import { resnapEnMasse } from './layoutResnap'; // ACAL1900 — même re-snap que W79
@@ -42,7 +43,7 @@ export function redessinerSansReposer(ctx: Parameters<typeof poseTenue>[0] & Pic
   if (ctx.layoutPlan && motifPanExistant(ctx.areas?.find((a) => a.id === ctx.activeAreaId))) return void rendrePoseTenue?.();
   if (!rendrePoseTenue || !poseTenue(ctx)) return void resoudre();
   const tenue = ctx.layoutState;
-  resoudre();
+  sansInterdire(ctx, true, resoudre); // P102-01
   if (tenue) ctx.layoutState = remettreSurLePlan(tenue, ctx.layoutPlan?.grid.panels ?? []);
   rendrePoseTenue();
 }

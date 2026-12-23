@@ -51,6 +51,8 @@ import { panAuModuleChoisi, remplacerParPanVierge, reprendreModuleChoisi } from 
 import { type Ctx } from './context'; // ACAL64
 import { lireGabaritsZone, lireGabaritsObstacle, type AreaRecord } from './types';
 import { type LngLat } from '../../lib/roof';
+import { avecPartiesCommunes, partieCommune, phraseSuperposition, sansInterdire, signalerSuperpositions, superpositions } from './recouvrementPans'; // P102-01
+import { createOptimizer } from './optimizer';
 import { type Obstacle } from '../../lib/obstacles';
 import { CALQUE_CONTOUR, CALQUE_COTES, cotesDesAretes, monterCotesAretes, texteCote } from './cotesAretes'; // ACAL1328, ACAL2042
 import { CALQUES_EDITION, poserEtapeAtelier, poserPresentation } from './presentationCarte'; // ACAL1328 ; suites v2 — l'étape
@@ -2519,6 +2521,88 @@ describe('Reprise R68 — tableau par pan : surface absurde refusée en clair', 
       expect(fou.at(-1)).toBe('—');
       expect(fou.join(' ')).not.toMatch(/\d{7}/);
       expect(Number(cellules('grand').at(-2))).toBeGreaterThan(4700);
+    } finally { g.document = avant; }
+  });
+});
+
+// P102-01 — deux pans tracés au même endroit étaient acceptés sans un mot, et leurs panneaux comptés deux fois.
+// Les contours et les aires attendues sont ceux du jumeau serveur (`test_calx85_obstacle_formes.py`).
+describe('P102-01 — pans superposés', () => {
+  const contour = (...p: [number, number][]) => p.map(([x, y]) => ptM(x, y));
+  const rect = (x: number, y: number, l: number, h: number) => contour([x, y], [x + l, y], [x + l, y + h], [x, y + h]);
+  const enL = contour([0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]);
+  const aire = (a: LngLat[], b: LngLat[]) => partieCommune(a, b)?.aireM2 ?? 0;
+
+  it('mesure la partie commune, dans les deux sens de tracé et sur un contour en L', () => {
+    expect(aire(rect(0, 0, 10, 10), rect(6, 5, 10, 10))).toBeCloseTo(20, 2);
+    expect(aire([...rect(0, 0, 10, 10)].reverse(), rect(6, 5, 10, 10))).toBeCloseTo(20, 2);
+    expect(aire(rect(0, 0, 10, 10), rect(2, 2, 3, 3))).toBeCloseTo(9, 2);
+    expect(aire(enL, rect(3, 3, 7, 7))).toBeCloseTo(13, 2);
+    expect(aire(enL, enL)).toBeCloseTo(64, 1);
+  });
+  it('une arête, un sommet ou un creux partagé ne recouvre pas ; un éclat sous 1 % non plus', () => {
+    expect(partieCommune(rect(0, 0, 10, 10), rect(10, 0, 10, 10))).toBeNull();
+    expect(partieCommune(rect(0, 0, 10, 10), rect(10, 10, 5, 5))).toBeNull();
+    expect(partieCommune(enL, rect(4, 4, 6, 6))).toBeNull();
+    expect(partieCommune(rect(0, 0, 10, 10), rect(9.95, 0, 10, 10))).toBeNull(); // 0,5 m² sur 100
+    expect(aire(rect(0, 0, 10, 10), rect(9.8, 0, 10, 10))).toBeCloseTo(2, 2);
+  });
+
+  const atelier = (vertices: LngLat[], ferme: boolean, surfacesPose: unknown[] = []) => ({
+    ...ctxDeBase([panDeTest('a', { vertices: rect(0, 0, 10, 10) }), panDeTest('b', { vertices: [] })], 'b'),
+    vertices, closed: ferme, surfacesPose,
+  }) as unknown as Ctx;
+
+  it('le dit dès le tracé, avant la fermeture, surligne les deux pans, et se tait une fois corrigé', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div><p id="rp9-status"></p></div></body>').window.document;
+    try {
+      const poses: Record<string, { features: unknown[] }> = {};
+      const carte = { getSource: (id: string) => (poses[id] ? { setData: (d: { features: unknown[] }) => { poses[id] = d; } } : undefined),
+        addSource: (id: string, s: { data: { features: unknown[] } }) => { poses[id] = s.data; }, addLayer: vi.fn() };
+      const ctx = atelier(rect(6, 5, 10, 10).slice(0, 3), false) as unknown as { vertices: LngLat[] };
+      signalerSuperpositions(ctx, carte as never);
+      const avis = document.getElementById('rp9-superposition');
+      expect(avis?.getAttribute('role')).toBe('alert');
+      expect(avis?.textContent).toMatch(/^Ce pan recouvre le pan « Zone 1 » sur 8 m² : un même endroit du toit ne peut porter qu’un pan/);
+      expect(poses['rp9-superposition'].features).toHaveLength(2);
+      ctx.vertices = rect(10, 0, 10, 10);
+      signalerSuperpositions(ctx);
+      expect(document.getElementById('rp9-superposition')).toBeNull();
+      expect(poses['rp9-superposition'].features).toHaveLength(0);
+    } finally { g.document = avant; }
+  });
+  it('même règle pour un champ au sol sur un pan et pour deux champs ; une ombrière n’est pas comparée', () => {
+    const sol = (id: string, vertices: LngLat[], kind = 'sol') => ({ kind, id, label: id, vertices });
+    expect(superpositions(atelier([], false, [sol('Nord', rect(5, 0, 10, 10))])).map(phraseSuperposition)[0]).toMatch(/^Le pan « Zone 1 » recouvre le champ au sol « Nord » sur 50 m²/);
+    expect(superpositions(atelier([], false, [sol('Nord', rect(50, 0, 10, 10)), sol('Sud', rect(55, 0, 10, 10))]))).toHaveLength(1);
+    expect(superpositions(atelier([], false, [sol('Abri', rect(0, 0, 10, 10), 'ombriere')]))).toHaveLength(0);
+  });
+  it('le pavage du pan actif ne pose aucun panneau dans la partie commune ; une pose enregistrée est rejouée telle quelle', () => {
+    const neuf = rect(4, 0, 16, 10);
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body></body>').window.document;
+    try {
+      const { ctx, deps } = montagePlat(neuf, {}, 200);
+      ctx.areas = [{ ...ctx.areas[0], id: 'a', vertices: rect(0, 0, 10, 10) }, ...ctx.areas];
+      deps.obstructionRings = () => avecPartiesCommunes(ctx, []);
+      deps.obstructionClearances = () => avecPartiesCommunes(ctx, []).map(() => 0);
+      const { liveResolveFlat } = createOptimizer(ctx, deps);
+      const dansLeCommun = () => {
+        const { pack, grid } = ctx.layoutPlan!;
+        const limite = ptM(10, 0)[0];
+        const parDegre = 111319.49 * Math.cos((pack.origin[1] * Math.PI) / 180);
+        return grid.panels.filter((p) => pack.origin[0] + p.cx / parDegre < limite).length;
+      };
+      liveResolveFlat();
+      expect(ctx.layoutPlan!.grid.panels.length).toBeGreaterThan(0);
+      expect(dansLeCommun()).toBe(0);
+      sansInterdire(ctx, true, () => liveResolveFlat());
+      expect(dansLeCommun()).toBeGreaterThan(0);
+      liveResolveFlat();
+      expect(dansLeCommun()).toBe(0);
     } finally { g.document = avant; }
   });
 });
