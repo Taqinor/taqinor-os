@@ -150,5 +150,9 @@ test('chaque code de documents/ et de sorties/ a un public dit en clair', async 
   ]
   for (const code of codes) assert.match(publicDe(code), /^(Pour : (le |les )|Usage interne)/, code)
   assert.equal(publicDe('plan_pose_pdf'), 'Pour : le poseur')
+  // DOC-PUBLIC-1 — la présentation compacte IMPRIME « Présentation technique interne » ; le KML a sa ligne aussi.
+  assert.equal(publicDe('presentation_compacte'), 'Usage interne')
+  assert.equal(publicDe('kml'), 'Usage interne')
+  assert.match(readFileSync(join(here, 'PanneauDocuments.jsx'), 'utf8'), /publicDe\('kml'\)/)
   assert.equal(publicDe('code_inconnu'), '')
 })

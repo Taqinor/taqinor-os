@@ -647,6 +647,7 @@ function SectionSorties({
         {expert && dxf && (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm text-foreground">Export pour Google Earth (KML)</p>
+            <p className="text-xs text-muted-foreground" data-zone="public">{publicDe('kml')}</p>
             <Button
               size="sm"
               variant="outline"
