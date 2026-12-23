@@ -664,8 +664,10 @@ class EcartDevisMotifTest(SimpleTestCase):
 
     def test_p94_02_la_batterie_du_devis_que_la_simulation_ne_compte_pas_est_dite(self):
         """Le devis lié vend une batterie, la simulation n'en compte aucune : la clé du contrat est servie, mot pour
-        mot. Rien à dire (batterie simulée, devis sans batterie, d'une autre société, aucun taux servi) : clé absente."""
-        sans = {'autoconsommation': {'taux_couverture': 0.521}, 'batterie': {'motif_absence': 'Aucune batterie.'}}
+        mot. Rien à dire (batterie simulée, devis sans batterie ou d'une autre société, aucun taux) : clé absente."""
+        from apps.calepinage.services.batterie_du_devis import GESTE_DESIGNER
+        from apps.calepinage.services.etapes.batterie import MOTIF_SANS_DECLARATION, MOTIF_SANS_STRATEGIE
+        sans = {'autoconsommation': {'taux_couverture': 0.521}, 'batterie': {'motif_absence': MOTIF_SANS_DECLARATION}}
         avec = dict(sans, batterie={'groupes': [{'groupe': 'G1'}]})
         sans_taux = dict(sans, autoconsommation={'taux_couverture': None, 'motif_absence': 'Aucune courbe.'})
 
@@ -679,8 +681,14 @@ class EcartDevisMotifTest(SimpleTestCase):
                                return_value=[{'element': e} for e in elements]):
                 return cles_ecart_devis(calepinage, None, blocs=blocs)
 
-        for blocs in (sans, dict(sans, batterie=None)):
+        sans_strategie = dict(sans, batterie={'motif_absence': MOTIF_SANS_STRATEGIE + ' Champ.'})
+        for blocs in (sans, dict(sans, batterie=None), sans_strategie):
             self.assertEqual(cles(blocs)['batterie_du_devis_non_simulee'], CONTRAT['batterie_du_devis_non_simulee'])
+        # Relancer n'y changerait rien : le geste dit quoi faire (deux batteries), ou pourquoi (fiche muette).
+        deux = cles(sans, elements=('batterie', 'batterie'))['batterie_du_devis_non_simulee']
+        self.assertEqual(deux['geste'], GESTE_DESIGNER)
+        muette = cles(dict(sans, batterie={'motif_absence': 'Fiche sans rendement.'}))['batterie_du_devis_non_simulee']
+        self.assertEqual(muette['geste'], 'Fiche sans rendement.')
         for rien in (cles(avec), cles(sans_taux), cles(sans, elements=('panneau',)), cles(sans, societe=9),
                      cles(sans, devis_id=None), cles(None)):
             self.assertNotIn('batterie_du_devis_non_simulee', rien)
