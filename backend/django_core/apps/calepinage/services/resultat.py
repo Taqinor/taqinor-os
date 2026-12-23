@@ -78,19 +78,6 @@ def appliquer_en_memoire(calepinage, modifier):
     return valeur
 
 
-def copie_portant_resultat(calepinage, valeur):
-    """Une COPIE en mémoire de ``calepinage`` dont ``resultat`` est ``valeur`` (ACAL321).
-
-    La ligne d'origine n'est pas touchée (son ``resultat`` différé reste différé) et la copie
-    n'est jamais enregistrée : elle ne sert qu'à un jugement en lecture. L'affectation de
-    ``resultat`` reste ainsi dans le SEUL module écrivain."""
-    import copy
-
-    porteur = copy.copy(calepinage)
-    porteur.resultat = valeur
-    return porteur
-
-
 def modifier_resultat(calepinage, modifier):
     """Applique ``modifier`` au ``resultat`` FRAIS de ``calepinage``.
 

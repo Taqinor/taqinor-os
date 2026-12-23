@@ -2264,7 +2264,7 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     const titre = screen.getByText('Personnaliser la disposition'); titre.focus() // atteint au Tab ; Entrée sur un <summary> = ce clic
     expect(document.activeElement).toBe(titre); fireEvent.click(titre)
     expect(within(screen.getByTestId('cal-panneaux-disposition')).getByRole('button', { name: 'Retirer un panneau' })).toBeEnabled()
-    expect(controles()).toHaveLength(9) // + Annuler, Rétablir, Retirer un panneau (pas de select d'alignement monté ici)
+    expect(controles()).toHaveLength(10) // + Annuler, Rétablir, Ajouter et Retirer un panneau (pas de select d'alignement monté ici)
   })
 
   it('« le plus de panneaux » : part de la pose (9), jamais du besoin de la facture affiché (12)', () => {

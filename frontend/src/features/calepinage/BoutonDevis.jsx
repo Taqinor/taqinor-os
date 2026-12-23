@@ -22,7 +22,8 @@ import {
   DELAI_CREATION_VERSION_MS, libelleCreationVersion, relireCreationVersion, versionCreeeRelue,
 } from './useVersion2AConfirmer'
 import { formatMAD, formatNumber } from '../../lib/format'
-import { toastWarning } from '../../lib/toast'
+import { toastSuccess, toastWarning } from '../../lib/toast'
+import { annoncerSuccesDevis, phraseSuccesDevis } from './commun/succesDevis'
 import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 import { reviserEtOuvrir } from '../ventes/reviserDevis'
 import {
@@ -225,8 +226,8 @@ export const MESSAGE_SYNC_NON_CONFIRMEE = 'Le serveur n’a pas répondu à temp
   + 'pas encore. Patientez un instant, puis cliquez de nouveau sur « Resynchroniser le devis » : l’écran dira ce qui '
   + 'reste à changer.'
 /* Lot 69 (version2-fin) — 409 `calepinage_occupe` sans phrase du serveur : la même chose, en clair. */
-export const MESSAGE_CALEPINAGE_OCCUPE = 'Une simulation est en cours sur ce calepinage : rien n’a été écrit. '
-  + 'Réessayez dans un instant.'
+export const MESSAGE_CALEPINAGE_OCCUPE = 'Une simulation est en cours sur ce calepinage : le devis n’a pas été '
+  + 'créé ni modifié. Réessayez dans un instant.'
 const DELAI_SURVEILLANCE_RETOUCHES_MS = 500
 // D-ACAL-276 (ACAL1239) — le 409 `simulation_en_cours` : la pose se simule d'abord, l'écran relance la génération seul
 // (toutes les 15 s, 3 minutes au plus) ; au-delà, il rend la main, en clair.
@@ -520,6 +521,7 @@ function BoutonDevisCalepinageRendu({
   // Revue du 26/11 — le corps de la dernière resynchro CONFIRMÉE (sans dérogation), rejoué par « Passer outre ».
   const dernierCorpsSync = useRef({})
   const annonceSync = useRef(null) // Lot 69 — l'annonce de version de l'aperçu confirmé (relecture après un délai)
+  const apercuConfirme = useRef(null)
   // ACAL95 — le retour du serveur à LIRE avant de poursuivre :
   // `{messages, lignes, inchange, devisId, suite: 'recharger' | 'ouvrir' | null}`.
   const [retour, setRetour] = useIssueRetenue(calepinageId, 'retour', utilisateurId)
@@ -720,7 +722,9 @@ function BoutonDevisCalepinageRendu({
       // `finally` (le bouton ne redevient jamais cliquable entre deux essais) ; le texte du 409 n'est plus une 3ᵉ phrase.
       // Lot 51 (rejeu 20) — pendant cette attente, une relance sans réponse (statut 0) ou encore en vol (409 « en cours »,
       // clé gardée) est la même attente : ni échec ni conflit, la relance suivante reprend la même demande.
-      const relanceEnVol = attente && (statut === 0 || (statut === 409 && data?.code === 'idempotency_en_cours'))
+      // P98-02 — de même le calepinage encore tenu par cette simulation (409 `calepinage_occupe`) pendant l'attente.
+      const relanceEnVol = attente && (statut === 0
+        || (statut === 409 && ['idempotency_en_cours', 'calepinage_occupe'].includes(data?.code)))
       if (relanceEnVol || (statut === 409 && data?.code === 'simulation_en_cours')) {
         poserIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation'), true,
           { calepinageId, epoque: epoqueIssuesDevis(calepinageId) })
@@ -983,7 +987,10 @@ function BoutonDevisCalepinageRendu({
   }, (relu) => relu != null)
 
   const syncConfirmee = async (corps = {}) => {
-    if (apercuResync) annonceSync.current = apercuResync.version_creee ?? null
+    if (apercuResync) {
+      annonceSync.current = apercuResync.version_creee ?? null
+      apercuConfirme.current = apercuResync // P98-06 — ce qui est écrit, pour le dire au succès
+    }
     setApercuResync(null)
     const { derogation_electrique: _derogation, ...confirmation } = corps
     dernierCorpsSync.current = confirmation
@@ -1029,6 +1036,8 @@ function BoutonDevisCalepinageRendu({
       setRetour({ messages, manquantes, etatTitre, lignes: null, inchange: true, devisId: null, suite: null })
       return
     }
+    // P98-06 — le succès se dit, avant tout rechargement.
+    const phraseSucces = phraseSuccesDevis(apercuConfirme.current, data.version_creee)
     // Lot 69 — une version 2 créée (devis envoyé) se dit toujours, avec sa référence et son lien.
     const version = data.version_creee && typeof data.version_creee === 'object' ? data.version_creee : null
     const phraseVersion = typeof version?.message === 'string' && version.message.trim() ? [version.message] : []
@@ -1036,8 +1045,13 @@ function BoutonDevisCalepinageRendu({
     if (version || messages.length > 0 || manquantes.length > 0 || lignes) {
       setRetour({ messages: [...phraseVersion, ...messages], manquantes, etatTitre, lignes, inchange: false,
         devisId: null, suite: 'recharger', version })
+      toastSuccess(phraseSucces) // la page reste jusqu'à « J'ai lu »
+      // Les points à lire restent ; le devis et l'atelier sont relus tout de suite (sans recharger la page).
+      onRelire?.()
+      annoncerDevisGenere(calepinageId)
       return
     }
+    annoncerSuccesDevis(calepinageId, phraseSucces)
     await relireEtRecharger()
   }
   const resynchroniser = unSeulGeste(syncConfirmee)

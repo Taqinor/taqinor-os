@@ -17,7 +17,7 @@ const elementLisible = (element, cle) => {
   return element.quantite == null ? nom : `${element.quantite} × ${nom}`
 }
 
-export default function EcartsDevis({ calepinageId, signature = '', desactive = false, onGarderCalepinage, onDevisGarde }) {
+export default function EcartsDevis({ calepinageId, signature = '', desactive = false, onGarderCalepinage, onDevisGarde, onDifferences }) {
   const [lu, setLu] = useState({ cle: null, donnees: null })
   const [tour, setTour] = useState(0)
   const [enCours, setEnCours] = useState(false)
@@ -38,6 +38,9 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
 
   const donnees = lu.cle === cle ? lu.donnees : null
   const ecarts = donnees?.ecarts ?? []
+  // P98-03 — l'écran hôte apprend qu'un choix est attendu, et sur quel devis : il ne dit plus « à jour ».
+  const devisEnEcart = ecarts.length ? donnees.devis?.id ?? null : null
+  useEffect(() => { onDifferences?.(devisEnEcart) }, [devisEnEcart, onDifferences])
   if (!ecarts.length) return null
 
   const choisir = async (garde) => {
