@@ -9,7 +9,8 @@ mode « réconcilier » du pipeline, ses refus de statut, ses désignations, sa 
 envoi ») est jouée DANS un point de sauvegarde (``transaction.atomic``) que ce module annule en
 levant :class:`_Annule` : tout ce qu'elle a écrit en base repart, et les rappels ``on_commit``
 posés sous ce point de sauvegarde sont abandonnés avec lui (Django). Aucune seconde
-implémentation : ce qui est montré est ce que le geste réel ferait.
+implémentation : ce qui est montré est ce que le geste réel ferait. Sur un devis envoyé, la cible est la même
+que celle du geste réel : la version suivante, créée puis défaite avec le reste (``version_suivante``).
 
 Ce module ne joue PAS l'enveloppe :func:`resynchronisation.resynchroniser_conception` : ses suites
 (échéancier re-basé, affiche copiée dans le magasin d'objets, annonce ``layout_finalise``, études
@@ -111,10 +112,23 @@ def jeton_de_resynchronisation(devis, layout, designations=None):
     return hashlib.sha256(brut.encode('utf-8')).hexdigest()
 
 
-def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
+def _rapporter_a_la_version_envoyee(depart, version):
+    """``{pk d'une ligne de la version suivante: pk de la ligne envoyée dont elle est la copie}`` : ses écarts
+    sont alors des changements des lignes que le client a reçues. À lire AVANT que la resynchronisation
+    n'écrive (``cloner_lignes`` copie dans l'ordre de lecture)."""
+    envoyees = sorted(depart.lignes.all(), key=lambda li: (li.ordre, li.pk))
+    copies = version.lignes.order_by('ordre', 'pk').values_list('pk', flat=True)
+    return dict(zip(copies, (ligne.pk for ligne in envoyees), strict=False))
+
+
+def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None, version_suivante=None):
     """Ce que ``sync_devis_from_layout(devis, layout, user, designations=…)`` CHANGERAIT, sans rien
     écrire (forme : ``apps/calepinage/contract_samples/calepinage_apercu_resync.json``). ``articles_a_trancher``
     (P98-03) est INTERNE : le pont du calepinage en fait le refus annoncé, il ne sert pas la clé.
+
+    ``version_suivante`` — devis ENVOYÉ que la confirmation ne corrige pas sur place : l'appelable du pont qui
+    crée la version suivante et la rend. Il est joué DANS le point de sauvegarde, et la resynchronisation
+    s'applique à ce brouillon, comme à la confirmation : le total montré est le total qu'elle écrira.
 
     Raises:
         SyncLayoutError: le refus de la resynchronisation réelle (statut, document), TEL QUEL — le
@@ -145,11 +159,16 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
         # Passe-outre du directeur (vague 2) — l'aperçu d'un devis figé par son statut se joue quand le Directeur
         # l'a passé outre (en-tête) ; rien n'est écrit, donc aucune trace : elle est celle de la confirmation.
         with apercu_conception_franchi(devis), transaction.atomic():
-            frais = Devis.objects.get(pk=devis.pk)  # jamais l'instance de l'appelant : elle serait recalée
+            # Jamais l'instance de l'appelant : elle serait recalée.
+            frais = Devis.objects.get(pk=devis.pk) if version_suivante is None else version_suivante()
+            copies = {} if version_suivante is None else _rapporter_a_la_version_envoyee(depart, frais)
             jeu['resultat'] = dict(sync_devis_from_layout(frais, layout, user, designations=designations) or {})
-            jeu['articles'] = articles_a_trancher(frais, jeu['resultat'])
-            relu = jeu['devis'] = lus.get(pk=devis.pk)
+            # La version suivante suit les articles du calepinage : la confirmation n'y pose pas la question.
+            jeu['articles'] = ([] if version_suivante is not None
+                               else articles_a_trancher(frais, jeu['resultat']))
+            relu = jeu['devis'] = lus.get(pk=frais.pk)
             jeu['apres'] = _photo(relu)
+            jeu['apres']['lignes'] = {copies.get(pk, pk): ligne for pk, ligne in jeu['apres']['lignes'].items()}
             # Critique M (B1) — ACAL1709 : sans ligne changée, le geste réel (``resynchroniser_conception``)
             # RELÈVE encore un brouillon resté sous le niveau 15 et refait ses études. L'aperçu le dit
             # (``inchange`` faux, une phrase) : l'écran demande alors la confirmation et appelle ``sync-devis``.
@@ -163,10 +182,12 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
             raise _Annule
     except _Annule:
         pass
-    resultat, apres = jeu['resultat'], jeu['apres']
+    resultat, inchange = jeu['resultat'], bool(jeu['resultat'].get('inchange'))
+    rien = inchange and not (jeu['releve'] or jeu['production'])
+    apres = avant if rien else jeu['apres']  # rien à changer : la version suivante n'est pas gardée non plus
     ajouts, retraits, changements = ecarts_de_lignes(avant['lignes'], apres['lignes'])
     return {
-        'inchange': bool(resultat.get('inchange')) and not (jeu['releve'] or jeu['production']),
+        'inchange': rien,
         'statut': statut,
         'reference': getattr(devis, 'reference', None) or None,
         'corrige_apres_envoi': bool(jeu['trace']),
@@ -177,7 +198,7 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
             else [MESSAGE_PRODUCTION_A_REPRENDRE] if jeu['production'] else []),
         'panneaux': resultat.get('panneaux'), 'kwc': resultat.get('kwc'),
         'scenario': resultat.get('scenario'), 'batterie': resultat.get('batterie'),
-        'etude': etude_de_l_apercu(depart, jeu['devis'], inchange=bool(resultat.get('inchange')),
+        'etude': etude_de_l_apercu(depart, jeu['devis'], inchange=inchange,
                                    a_refaire=jeu['releve'] or jeu['production']),
         'jeton': jeton,
         'articles_a_trancher': jeu['articles'],

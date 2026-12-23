@@ -263,13 +263,13 @@ def avertissements_sans_montant(avertissements):
     return sans_montant(avertissements)
 
 
-def _apercu_de_ventes(devis, layout, user, designations):
+def _apercu_de_ventes(devis, layout, user, designations, **version):
     """ACAL1320 — la resynchronisation jouée puis annulée par ventes (``apercu_de_resynchronisation``) et
     son refus de statut (``SyncLayoutError``), passés par ce module (même cliquet)."""
     from apps.ventes.services import SyncLayoutError, apercu_de_resynchronisation
 
     try:
-        return apercu_de_resynchronisation(devis, layout, user, designations=designations), None
+        return apercu_de_resynchronisation(devis, layout, user, designations=designations, **version), None
     except SyncLayoutError as refus:
         return None, refus
 

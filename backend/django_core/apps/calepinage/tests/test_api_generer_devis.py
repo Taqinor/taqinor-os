@@ -1286,6 +1286,51 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self._resynchroniser()
         self.assertEqual(self._metres(), 75)
 
+    def _poser(self, panneaux):
+        pose = copy.deepcopy(TOIT)
+        pose['result']['panels'] = panneaux
+        self.calepinage.refresh_from_db()
+        enregistrer_layout(self.calepinage, pose, user=self.user)
+
+    def test_devis_envoye_le_total_montre_est_le_total_ecrit_dans_la_version_suivante(self):
+        import datetime
+
+        envoi = datetime.datetime(2026, 12, 20, tzinfo=datetime.timezone.utc)
+        for avant, apres, panneaux in ((12, 12, 16), (12, 24, 16), (12, 120, 16), (12, 600, 16), (None, 80, 16),
+                                       (None, None, 16), (12, 600, 14), (12, None, 14), (12, 12, 14)):
+            with self.subTest(avant=avant, apres=apres, panneaux=panneaux):
+                Devis.objects.filter(lead_id=self.lead.pk).update(is_active=False)
+                Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
+                self._saisir(**({'dc_m': avant} if avant else {}))
+                self._poser(14)
+                self._saisir(**({'dc_m': avant} if avant else {}))
+                self._generer()
+                v1_id = self.calepinage.devis_id
+                Devis.objects.filter(pk=v1_id).update(statut='envoye', date_envoi=envoi)
+                v1 = Devis.objects.get(pk=v1_id)
+                recu = (v1.total_ttc, list(v1.lignes.order_by('pk').values()))
+                self._poser(panneaux)
+                self._saisir(**({'dc_m': apres} if apres else {}))
+                apercu = self._apercu()
+                self.calepinage.refresh_from_db()
+                self.assertEqual((self.calepinage.devis_id, apercu['devis_id']), (v1_id, v1_id))
+                change = panneaux != 14 or avant != apres
+                self.assertIs(apercu['inchange'], not change, apercu)
+                self.assertIs(bool(apercu['version_creee']), change)
+                self.assertEqual(any(a.startswith('Câble DC : ') for a in apercu['avertissements']), avant != apres)
+                if avant != apres:  # la ligne de câble est un CHANGEMENT de la ligne reçue, pas un ajout
+                    self.assertTrue(any(c['designation_apres'].startswith('Câble solaire')
+                                        for c in apercu['changements']), apercu['changements'])
+                reponse = self._confirmer(apercu['jeton'])
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(reponse.data['avertissements'], apercu['avertissements'])
+                self.calepinage.refresh_from_db()
+                self.assertIs(self.calepinage.devis_id != v1_id, change)
+                ecrit = Devis.objects.get(pk=self.calepinage.devis_id)
+                self.assertEqual(apercu['totaux']['apres']['ttc'], str(ecrit.total_ttc.quantize(Decimal('0.01'))))
+                v1 = Devis.objects.get(pk=v1_id)
+                self.assertEqual((v1.total_ttc, list(v1.lignes.order_by('pk').values())), recu)
+
     def test_devis_envoye_ou_accepte_garde_son_cable(self):
         from apps.ventes.domain.cable_dc import liaison_dc_du_devis
 
