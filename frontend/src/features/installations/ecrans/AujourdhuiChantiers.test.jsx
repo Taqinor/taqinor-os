@@ -294,3 +294,33 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
     expect(regle('.chantiers-v2 .ch-auj__progression + .ch-auj__faits')).toMatch(/margin-top:\s*8px/)
   })
 })
+
+/* ACHT1900 / ACHT1901 / ACHT1904 (affichage) — verrou sur le contrat ACTUEL
+   (chantiers_aujourdhui.json) : ces trois décisions du 23/12 s'affichent déjà dès que
+   leurs clés sont servies. Le contrat du lot serveur (lane/l5ch3-srv-syntheses) n'était
+   pas poussé quand ce test a été écrit : rien n'est inventé ici, aucune clé nouvelle. */
+describe('lot 3 temps B — affichage sur le contrat actuel', () => {
+  it('ACHT1900 — indisponibilité d\'équipe : carte « Équipes sorties » et carte en pointillés, là où la maquette les montre', () => {
+    const { container } = rendre(exemple())
+    expect(screen.getByRole('region', { name: 'Équipes sorties' }).textContent)
+      .toContain('Équipe Karim : véhicule au garage jusqu\'à lundi 21')
+    const libre = container.querySelector('.ch-auj__equipe--libre')
+    expect(libre.textContent).toContain('Équipe Karim')
+    expect(libre.textContent).toContain('Pas de chantier : véhicule au garage jusqu\'à lundi 21 inclus')
+  })
+  it('ACHT1901 — météo à risque : la phrase servie, telle quelle, en bas de « Sur le terrain » ; rien si la liste est vide ou absente', () => {
+    const { container } = rendre(exemple())
+    const zone = container.querySelector('.ch-auj__terrain .ch-auj__meteo-zone')
+    expect(zone.textContent).toBe('Pluie annoncée mardi 22 à Fès : l\'électricité du Riad Fassi est à revoir.')
+    const d = exemple()
+    delete d.meteo_a_risque
+    expect(rendre(d).container.querySelector('.ch-auj__meteo')).toBeNull()
+  })
+  it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » vers la fiche', () => {
+    rendre(exemple())
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    const ligne = within(regler).getByText('Client sans nouvelle depuis 9 jours (attente de livraison).').closest('li')
+    expect(ligne.querySelector('.ch-auj__point')).toHaveAttribute('data-genre', 'client_sans_nouvelle')
+    expect(within(ligne).getByRole('link', { name: 'Donner des nouvelles' })).toHaveAttribute('href', '/chantiers?id=107')
+  })
+})
