@@ -268,7 +268,7 @@ describe('P89-9 — tablette : les commandes secondaires de l’étape Panneaux 
     window.matchMedia = (q) => ({ matches: q === REQUETE_TABLETTE, media: q, addEventListener: () => {}, removeEventListener: () => {} })
     calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
     calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { simule: false } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { statut: 'absent' } })
     calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: ['toit.reco_panneaux', 'toit.reco_puissance']
       .map((cle) => ({ cle, phrase: 'Lu sur la pose.' })) } })
     document.body.innerHTML = '<input id="rp9-need-input" value="12"><p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p>'
