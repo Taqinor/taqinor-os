@@ -644,7 +644,8 @@ export function useAtelierBoot(ctx) {
       const idsBrouillon = { calepinageId, utilisateurId: utilisateurCourantId }
       // ACAL84 — « Reprendre » (geste explicite) a mémorisé le brouillon puis
       // rechargé : ce boot-ci part de lui, sans re-proposer le bandeau.
-      const reprise = consommerReprise(stockageSessionLocal(), idsBrouillon)
+      // Constat 2 — seulement si elle porte encore sur le document servi (sinon écartée) ; un boot annulé ne la consomme pas.
+      const reprise = cancelled ? null : consommerReprise(stockageSessionLocal(), idsBrouillon, { base: hashServeur })
       if (reprise) {
         setRepriseBrouillon?.(true) // la scène vient du brouillon : non enregistrée tant qu'un enregistrement n'a pas réussi
         if (!cancelled) setBrouillonEnLecture(false)

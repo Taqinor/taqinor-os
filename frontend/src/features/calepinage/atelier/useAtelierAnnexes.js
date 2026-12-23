@@ -11,6 +11,7 @@ import { creerStockageMiroir, formaterDateHeureBrouillon } from '../brouillonSer
 import { resumerBrouillon } from '../brouillonResume.js'
 import { ETAPES } from './parcoursGuide.js'
 import { httpMessage, stockageBrouillonLocal, stockageSessionLocal } from './contexteAtelier.js'
+import { isAnyFormDirty, rechargerSansGarde } from '../../../ui/useDirtyGuard'
 import { SESSION_RESTORED_EVENT } from '../../../providers/session-bridge'
 
 export function useConsultationPan({
@@ -55,11 +56,21 @@ export function useReprisesBrouillon({
     window.addEventListener(SESSION_RESTORED_EVENT, lever)
     return () => window.removeEventListener(SESSION_RESTORED_EVENT, lever)
   }, [setGenError])
-  const reprendreBrouillon = () => {
+  const reprendreBrouillon = async () => {
     const brouillon = brouillonPropose
     if (!brouillon) return
-    const ok = memoriserReprise(stockageSessionLocal(),
-      { calepinageId, utilisateurId: utilisateurCourantId }, brouillon.layout)
+    // Constat 2 — le travail en cours quitte l'écran : UNE demande, ici, AVANT de rien mémoriser (celle du navigateur,
+    // après coup, laissait la reprise en attente quand on restait). Rester ne laisse donc aucune trace.
+    if (isAnyFormDirty() && typeof confirm === 'function') {
+      const ok = await confirm({
+        title: 'Reprendre ce brouillon ?',
+        description: 'Les modifications non enregistrées à l’écran seront remplacées par ce brouillon. Pour les garder, enregistrez d’abord.',
+        confirmLabel: 'Reprendre le brouillon', cancelLabel: 'Rester', destructive: true,
+      })
+      if (!ok) return
+    }
+    const ok = memoriserReprise(stockageSessionLocal(), { calepinageId, utilisateurId: utilisateurCourantId }, brouillon.layout,
+      { base: hashBaseBrouillon, horodatage: brouillon.horodatage })
     if (!ok) {
       setGenError('Reprise impossible : le stockage local de ce navigateur est indisponible.')
       return
@@ -74,17 +85,17 @@ export function useReprisesBrouillon({
       }, brouillon)
     }
     setBrouillonPropose(null)
-    window.location.reload()
+    rechargerSansGarde() // déjà confirmé ci-dessus : le navigateur ne redemande pas
   }
   // T4-B4-002 — catalogue illisible : « Réessayer » garde le tracé courant pour la reprise (même porte que
   // « Reprendre le brouillon ») puis recharge l'atelier, qui relit le catalogue. Jamais un message mort.
   const reessayerCatalogue = () => {
     let layout = null
     try { layout = builderApi.current?.serializeLayout?.() ?? null } catch { layout = null }
-    if (layout != null) {
-      memoriserReprise(stockageSessionLocal(), { calepinageId, utilisateurId: utilisateurCourantId }, layout)
-    }
-    window.location.reload()
+    // Constat 2 — le tracé est gardé pour la reprise : rien à demander. Sans cette copie, la garde du navigateur demande.
+    if (layout != null && memoriserReprise(stockageSessionLocal(), { calepinageId, utilisateurId: utilisateurCourantId }, layout,
+      { base: hashBaseBrouillon })) rechargerSansGarde()
+    else window.location.reload()
   }
   const ignorerBrouillon = async () => {
     // R105-5 — effacer un brouillon est sans retour : UNE confirmation, qui redit ce qu'il contient.

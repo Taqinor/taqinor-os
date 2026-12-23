@@ -509,6 +509,48 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Modifications non enregistrées', confirmLabel: 'Recharger quand même' }))
     })
 
+    it('Constat 2 — « Reprendre » sur une scène modifiée : une seule confirmation (« Rester » ne laisse aucune reprise en attente), puis le rechargement sans celle du navigateur', async () => {
+      const id = CTX_CAL.calepinage.id
+      const base = CTX_CAL.geometrie.empreinte_document
+      const ancien = { version: 2, zones: [{ id: 'ancien' }] }
+      window.localStorage.setItem(`calepinage_brouillon:${id}:anonyme:${base}`, JSON.stringify({ layout: ancien, horodatage: '2026-10-05T09:00:00.000Z' }))
+      const reprise = () => JSON.parse(window.sessionStorage.getItem(`calepinage_reprise:${id}:anonyme`))
+      try {
+        calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+        bootHydrate()
+        rendreCalepinage(id)
+        const reprendre = await screen.findByTestId('cal-brouillon-reprendre')
+        await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+        fireEvent.pointerDown(document.body)
+        serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
+        await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
+        confirmMock.mockClear()
+        confirmMock.mockResolvedValueOnce(false) // « Rester »
+        await userEvent.click(reprendre)
+        await waitFor(() => expect(confirmMock).toHaveBeenCalledTimes(1))
+        expect(reprise()).toBeNull()
+        expect(rechargerSansGardeMock).not.toHaveBeenCalled()
+        await userEvent.click(screen.getByTestId('cal-brouillon-reprendre'))
+        await waitFor(() => expect(rechargerSansGardeMock).toHaveBeenCalledTimes(1))
+        expect(confirmMock).toHaveBeenCalledTimes(2)
+        expect(reprise()).toEqual({ layout: ancien, base, horodatage: '2026-10-05T09:00:00.000Z' })
+      } finally {
+        window.localStorage.clear(); window.sessionStorage.clear()
+      }
+    }, 20000)
+
+    it('Constat 2 — une reprise restée en attente, puis un enregistrement : l’ouverture suivante part du document servi, pas de l’ancien dessin', async () => {
+      const id = CTX_CAL.calepinage.id
+      window.sessionStorage.setItem(`calepinage_reprise:${id}:anonyme`, JSON.stringify({
+        layout: { version: 2, zones: [{ id: 'ancien-dessin' }] }, base: '0'.repeat(64), horodatage: '2026-10-05T09:00:00.000Z',
+      }))
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      rendreCalepinage(id)
+      await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+      expect(JSON.stringify(initRoofToolPro8.mock.calls[0][0].hydrate)).not.toContain('ancien-dessin')
+      expect(window.sessionStorage.getItem(`calepinage_reprise:${id}:anonyme`)).toBeNull()
+    })
+
     it('scène inchangée → Fermer sans confirmation, beforeunload désarmé', async () => {
       servirConceptionDevis(
         reponseContrat('calepinage', 'calepinage_design_context'))

@@ -445,7 +445,7 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
 
     it('brouillon local REPRIS : la scène vient du brouillon, pas de la version enregistrée ⇒ le bouton reste, et part après l’enregistrement réussi', async () => {
       expect(memoriserReprise(window.sessionStorage, { calepinageId: CTX.calepinage.id, utilisateurId: null },
-        { ...SCENE, result: { panels: 9 } })).toBe(true)
+        { ...SCENE, result: { panels: 9 } }, { base: CTX.geometrie.empreinte_document })).toBe(true)
       ouvrir(SCENE)
       const barre = await screen.findByTestId('cal-enregistrer-calepinage')
       const bouton = await within(barre).findByRole('button', { name: 'Enregistrer le calepinage' }, { timeout: 10000 })

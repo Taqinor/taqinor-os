@@ -389,20 +389,23 @@ function cleReprise({ calepinageId, utilisateurId }) {
   return `${PREFIXE_REPRISE}:${calepinageId ?? 'sans-id'}:${utilisateurId ?? 'anonyme'}`
 }
 
-/** ACAL84 — mémorise le document à reprendre au PROCHAIN boot. `false` sur échec. */
-export function memoriserReprise(storage, { calepinageId, utilisateurId }, layout) {
+/** ACAL84 — mémorise le document à reprendre au PROCHAIN boot. `false` sur échec. Constat 2 — avec l'empreinte du document
+    servi (`base`) et la date du brouillon : une reprise restée en attente se reconnaît quand le document a changé. */
+export function memoriserReprise(storage, { calepinageId, utilisateurId }, layout, { base, horodatage } = {}) {
   const s = stockageUtilisable(storage)
   if (!s || layout == null) return false
   try {
-    s.setItem(cleReprise({ calepinageId, utilisateurId }), JSON.stringify({ layout }))
+    s.setItem(cleReprise({ calepinageId, utilisateurId }), JSON.stringify({ layout, base, horodatage }))
     return true
   } catch {
     return false
   }
 }
 
-/** ACAL84 — lit ET retire la reprise mémorisée : `{layout}` ou `null`. */
-export function consommerReprise(storage, { calepinageId, utilisateurId }) {
+/** ACAL84 — lit ET retire la reprise mémorisée : `{layout, base, horodatage}` ou `null`. Constat 2 — `base` : l'empreinte
+    du document servi MAINTENANT. Une reprise prise sur un autre document (enregistré depuis) est écartée, sinon elle
+    chargerait l'ancien dessin ; le brouillon lui-même reste rangé, le bandeau le propose. */
+export function consommerReprise(storage, { calepinageId, utilisateurId }, { base } = {}) {
   const s = stockageUtilisable(storage)
   if (!s) return null
   const cle = cleReprise({ calepinageId, utilisateurId })
@@ -411,7 +414,7 @@ export function consommerReprise(storage, { calepinageId, utilisateurId }) {
     s.removeItem(cle)
     if (!brut) return null
     const valeur = JSON.parse(brut)
-    return valeur && typeof valeur === 'object' && valeur.layout != null ? valeur : null
+    return valeur && typeof valeur === 'object' && valeur.layout != null && valeur.base === base ? valeur : null
   } catch {
     return null
   }

@@ -573,6 +573,22 @@ test('R105-2 — les deux gestes : « reprendre sur la nouvelle version » re-ra
   assert.ok(lireBrouillon(storage, construireCle({ calepinageId: 41, utilisateurId: 8, hashBase: ancienne })))
 })
 
+test('Constat 2 — la reprise porte son empreinte de base et sa date : consommée sur le même document, écartée après un enregistrement', () => {
+  const storage = stockageFactice()
+  const ids = { calepinageId: 41, utilisateurId: 7 }
+  const layout = { zones: [{ id: 'z9' }] }
+  const horodatage = '2026-12-20T10:00:00.000Z'
+  assert.equal(memoriserReprise(storage, ids, layout, { base: 'a'.repeat(64), horodatage }), true)
+  assert.deepEqual(consommerReprise(storage, ids, { base: 'a'.repeat(64) }), { layout, base: 'a'.repeat(64), horodatage })
+  // Restée en attente pendant qu'un enregistrement change le document servi : l'ANCIEN dessin n'est pas chargé, ni gardé.
+  memoriserReprise(storage, ids, layout, { base: 'a'.repeat(64), horodatage })
+  assert.equal(consommerReprise(storage, ids, { base: 'b'.repeat(64) }), null)
+  assert.equal(consommerReprise(storage, ids, { base: 'a'.repeat(64) }), null, 'écartée pour de bon')
+  // Une reprise d'avant ce champ (sans base) ne prouve pas sur quoi elle porte : écartée aussi.
+  memoriserReprise(storage, ids, layout)
+  assert.equal(consommerReprise(storage, ids, { base: 'a'.repeat(64) }), null)
+})
+
 test('Constat 9 — « Effacer » ou « Reprendre » UN brouillon périmé ne retire que lui : les autres sont proposés à leur tour', () => {
   const ids = { calepinageId: 41, utilisateurId: 7 }
   const [cleA, cleB] = ['b', 'c'].map((c) => construireCle({ ...ids, hashBase: c.repeat(64) }))
