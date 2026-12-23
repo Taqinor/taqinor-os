@@ -93,6 +93,66 @@ AVERTISSEMENT_SANS_COURSE_SOLEIL = (
     'n’est pas encore produit par ce rapport.')
 
 
+#: P102-13 — origines météo qui disent qu'un masque d'horizon est déjà retiré.
+_ORIGINES_EMPLOYEES = ('dem_pvgis', 'profil_mesure', 'saisie')
+
+
+def etape_du_calcul(resultat, code):
+    """P102-13 — ``(appliquée, motif)`` de l'étape ``code`` des cascades servies,
+    ``(None, '')`` quand aucune ne la porte (rien ne s'affirme)."""
+    resultat = resultat if isinstance(resultat, dict) else {}
+    lignes = (resultat.get('ombrage') or {}).get('par_pan') or ()
+    cascades = [resultat.get('cascade')] + [
+        ligne.get('cascade') for ligne in lignes if isinstance(ligne, dict)]
+    etapes = [e for c in cascades if isinstance(c, dict)
+              for e in c.get('etapes') or ()
+              if isinstance(e, dict) and e.get('etape') == code]
+    if any(etape.get('kwh_apres') is not None for etape in etapes):
+        return True, ''
+    motifs = [e['motif_omission'] for e in etapes if e.get('motif_omission')]
+    return (False, str(motifs[0])) if motifs else (None, '')
+
+
+def horizon_de_la_simulation(resultat):
+    """P102-13 — le masque d'horizon que la SIMULATION a employé : son origine
+    météo, ``'conception'`` (étape appliquée sur le profil du document),
+    ``'aucun'``, ou ``None`` quand le résultat n'en dit rien."""
+    meteo = (resultat or {}).get('meteo') if isinstance(resultat, dict) else None
+    meteo = meteo if isinstance(meteo, dict) else {}
+    origine = str((meteo.get('horizon') or {}).get('origine') or '')
+    if origine in _ORIGINES_EMPLOYEES:
+        return origine
+    appliquee, _motif = etape_du_calcul(resultat, 'horizon')
+    if appliquee:
+        return 'conception'
+    return 'aucun' if meteo or appliquee is False else None
+
+
+def _methodes_employees(rapport):
+    """P102-13 — les deux libellés (matrice, horizon) et les notes qui disent ce
+    que la simulation a fait de ce que la conception porte."""
+    from .rapport.champs_lisibles import motif_lisible
+
+    matrice, horizon, notes = LIBELLE_METHODE_MATRICE, LIBELLE_METHODE_HORIZON, {}
+    appliquee, motif = rapport.get('matrice_employee') or (None, '')
+    if appliquee is False:
+        matrice += ' — non employée par la simulation'
+        notes['matrice'] = 'La simulation n’a pas employé cette matrice. %s' % (
+            motif_lisible(motif) if motif else '')
+    employe = rapport.get('horizon_employe')
+    if employe in ('aucun', 'dem_pvgis'):
+        horizon += ' — non employé par la simulation'
+        notes['horizon'] = (
+            'La simulation n’a pas employé ce profil : elle a employé le masque du '
+            'modèle de terrain de PVGIS.' if employe == 'dem_pvgis' else
+            'La simulation n’a employé aucun masque d’horizon.')
+    return matrice, horizon, notes
+
+
+def _note(texte):
+    return '<p class="note">%s</p>' % escape(texte.strip()) if texte else ''
+
+
 class RapportOmbrageRefuse(ValueError):
     """Le rapport refuse de sortir, et il NOMME la donnée en cause."""
 
@@ -296,6 +356,8 @@ def _construire_rapport_ombrage(calepinage, *, langue=None, resultat=None,
         'matrice_12x24': matrice,
         'moyennes_mensuelles': _moyennes_mensuelles(matrice),
         'horizon': horizon,
+        'matrice_employee': etape_du_calcul(resultat, 'ombrage_proche'),
+        'horizon_employe': horizon_de_la_simulation(resultat),
         'avertissements': [AVERTISSEMENT_SANS_COURSE_SOLEIL],
     }
 
@@ -510,22 +572,24 @@ def _html_du_rapport_ombrage(calepinage, **options):
         rapport['identite'], rapport['site'], rapport['provenance'],
         rapport['styles'], libelles=libelles_de_garde(langue))]
 
+    matrice_dite, horizon_dit, notes = _methodes_employees(rapport)
     corps.append(
         '<section><h2>%s</h2><p class="note">Méthode : %s ; matrice : %s ; '
         'horizon : %s.</p>%s</section>'
         % (escape(libelle('ombrage', langue)),
            escape(LIBELLE_METHODE_ACCES.get(rapport['methode_acces'],
                                             'non disponible')),
-           escape(LIBELLE_METHODE_MATRICE), escape(LIBELLE_METHODE_HORIZON),
+           escape(matrice_dite), escape(horizon_dit),
            _table_blocs(rapport['blocs'], langue)))
 
-    corps.append('<section><h2>Matrice d’ombrage horaire (12 × 24)</h2>%s'
-                 '</section>' % _table_matrice(rapport['matrice_12x24']))
+    corps.append('<section><h2>Matrice d’ombrage horaire (12 × 24)</h2>%s%s'
+                 '</section>' % (_note(notes.get('matrice')),
+                                 _table_matrice(rapport['matrice_12x24'])))
     corps.append('<section><h2>Moyennes mensuelles d’accès solaire</h2>%s'
                  '</section>' % _table_moyennes_mensuelles(
                      rapport['moyennes_mensuelles']))
-    corps.append('<section><h2>Profil d’horizon</h2>%s</section>'
-                 % _table_horizon(rapport['horizon']))
+    corps.append('<section><h2>Profil d’horizon</h2>%s%s</section>'
+                 % (_note(notes.get('horizon')), _table_horizon(rapport['horizon'])))
 
     corps.append('<section><h2>Carte de chaleur</h2>%s</section>'
                  % html_carte_de_chaleur(calepinage))

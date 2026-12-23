@@ -33,6 +33,7 @@ Run (essais purs) :
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from apps.calepinage.services import rapport_ombrage
 from apps.calepinage.services.rapport import RapportRefuse
@@ -310,6 +311,34 @@ class AvertissementSansCourseDuSoleilTest(unittest.TestCase):
             calepinage, resultat=resultat, etat={})
         self.assertIn(rapport_ombrage.AVERTISSEMENT_SANS_COURSE_SOLEIL,
                       rapport['avertissements'])
+
+
+class MasquesEmployesTest(unittest.TestCase):
+    """P102-13 — le rapport d'ombrage dit ce que la SIMULATION a employé."""
+
+    def html(self, resultat):
+        calepinage = FauxCalepinage(roof_layout={
+            'shading12x24': MATRICE_12X24, 'zones': [],
+            'horizonProfile': {'points': [{'azimuthDeg': 90, 'heightDeg': 4}]}})
+        with mock.patch.object(rapport_ombrage, 'html_carte_de_chaleur',
+                               return_value=''):
+            return rapport_ombrage._html_du_rapport_ombrage(
+                calepinage, resultat=resultat, etat={}, styles={},
+                identite={'titre_document': 'Ombrage'}, site={})
+
+    def test_matrice_ecartee_et_horizon_non_employe_sont_dits(self):
+        resultat = dict(_resultat(PANS_DEUX), meteo={'horizon': {'origine': 'aucun'}}, cascade={
+            'etapes': [{'etape': 'ombrage_proche', 'kwh_apres': None,
+                        'motif_omission': 'Matrice écartée.'}]})
+        page = self.html(resultat)
+        self.assertIn('non employée par la simulation', page)
+        self.assertIn('La simulation n’a employé aucun masque d’horizon.', page)
+
+    def test_masques_appliques_restent_dits_employes(self):
+        resultat = dict(_resultat(PANS_DEUX), cascade={'etapes': [
+            {'etape': 'ombrage_proche', 'kwh_apres': 900.0},
+            {'etape': 'horizon', 'kwh_apres': 890.0}]})
+        self.assertNotIn('par la simulation', self.html(resultat))
 
 
 # ── ORM/DB/HTTP — exécutés par le job backend-tests (WeasyPrint présent) ───
