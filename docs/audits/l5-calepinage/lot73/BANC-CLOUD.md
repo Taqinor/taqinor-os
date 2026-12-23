@@ -6,10 +6,45 @@
 
 | Tâche | État |
 |---|---|
-| T1 — tests Django | Environnement monté sans Docker (PostgreSQL 16 + pgvector, Redis, MinIO). La base rejoue ses 2 423 migrations : 1 196 faites à 00 h 45. AUCUN test Django exécuté avec base à cette heure. |
+| T1 — tests Django | Exécutés (détail ci-dessous). 26 rouges restent sur la tête `e7222f7256` ; six lanes de correction en cours. |
 | T2 — vitest | FINI, tout vert sur machine propre (détail ci-dessous). Sous charge : 0 rouge reproduit, 1 défaut du produit trouvé (ACAL1661, fichier réservé). |
 | T3 — note « relancer la simulation » | Poussée : `lot69/cloud-note-relance` @ `72b0f1e5d0`. Tests avec base NON rejoués (attendent T1). |
 | T4 — gardes hôte | Voir ci-dessous. |
+
+## T1 — tests Django
+
+Environnement : PostgreSQL 16 + pgvector, Redis, MinIO, Python 3.11, base migrée (2 423 migrations), sans Docker. Commande par app : `manage.py test <label> --exclude-tag=pdf --exclude-tag=slow --parallel 4 --keepdb`.
+
+Première passe complète, tête `e88a097a` :
+
+| Label | Exécutés | Échecs | Erreurs | Sautés |
+|---|---|---|---|---|
+| `apps.calepinage` | 9 239 | 28 | 1 | 1 |
+| `apps.ventes` | 12 091 | 3 | 0 | 0 |
+| `apps.crm` | 5 979 | 0 | 0 | 2 |
+| `apps.stock` | 3 514 | 0 | 0 | 0 |
+| `core` | 3 591 | 1 | 0 | 10 |
+
+33 rouges, tous stables (rejoués seuls, `--parallel 1` : même liste, aucun intermittent).
+
+Les 33 rejoués sur la tête `e7222f7256` : **26 rouges restent**, 7 sont verts (lot51 « recalcul 2 fois », ADEV151, calx299, calx390 a19, `VersionDuRenduTest`, `test_acal_services_sans_orphelin`, `core.test_startapp_erp`). La suite complète n'a PAS encore été rejouée sur `e7222f7256` (813 fichiers ont changé depuis `e88a097a`) : d'autres rouges peuvent exister.
+
+Les neuf rouges connus de la CI précédente : tous verts sauf **calx390 a16** et **imports croisés calepinage → ventes** (au-dessus du plafond 46).
+
+Rouges restants, par cause présumée (hypothèses tant que la lane n'a pas rendu) :
+
+| Groupe | Tests | Lane |
+|---|---|---|
+| Numérotation d'affichage des chaînes (commit `b77fab6475`) — saisie et verdict | `test_acal_entree_electrique_validation` (3), `test_acal_verdict_unique` (1), `test_cal223_contrats` (1), `test_cal234_affectation_manuelle` (2), `test_elec_affectation_chaines` (1) | `lot69/cloud-chaines-saisie` |
+| Même cause — exports DXF | `test_cal178_dxf` (3), `test_calx314_provenance_exports` (4) | `lot69/cloud-chaines-dxf` |
+| Image de carte de chaleur absente de la section ombrage | `test_acal_image_ombrage_fraicheur` (4), `test_calx302_section_ombrage` (1) | `lot69/cloud-ombrage-image` |
+| Empreinte du livrable sensible à un champ volatil ; budget calx390 a16 | `test_acal_empreinte_livrable` (1), `test_calx390_budgets_requetes` (1) | `lot69/cloud-empreinte-budgets` |
+| Tests probablement en retard (`refus_champ` `e2eb662f69`, surface ventes `6c59f8f0ef`, empreintes HTML premium) | `test_acal_cible_lead` (1), `test_services_surface` (1), `test_split_devis_solar` (1) | `lot69/cloud-retard-ventes` |
+| Imports croisés calepinage → ventes au-dessus de 46 | `test_imports_croises_ventes` (1) | `lot69/cloud-imports-croises` |
+
+Environnement seulement : `core.tests.test_startapp_erp` rougissait parce qu'un `black` présent sur cette machine réécrivait les guillemets ; retiré du PATH, vert.
+
+Non exécuté : le backend hors de ces cinq labels, les tests tagués `pdf` et `slow`, la suite RLS. Le réseau sortant est filtré ici (PVGIS refusé) ; effet sur des tests non vérifié.
 
 ## T2 — vitest (tête `e88a097a`, 2 workers)
 
