@@ -1168,6 +1168,27 @@ describe('Rejeu 52 — la re-pose du cadrage ne donne jamais une coordonnée non
   })
 })
 
+describe('TEL-ENTETE — l’en-tête compact au téléphone', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+  it('un message réservé au lecteur d’écran (un pixel) ne fait pas apparaître « En savoir plus »', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function largeur() { return this.classList.contains('sr-only') ? 300 : 100 })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function visible() { return this.classList.contains('sr-only') ? 1 : 100 })
+    render(<BandeauAlertes><p className="sr-only">Fond non affiché.</p><p>Phrase entière.</p></BandeauAlertes>)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'En savoir plus' })).toBeNull()
+  })
+
+  it('le bandeau du projet et la bande des alertes sont resserrés, la phrase reste entière', () => {
+    const css = FEUILLE_COQUE()
+    const bloc = css.slice(css.indexOf('TEL-ENTETE'))
+    expect(bloc).toContain('@media (max-width: 639px)')
+    expect(bloc).toContain('.cal-coque .cal-barre-projet { gap: 2px 8px; padding: 2px 8px; }')
+    expect(bloc).toContain('-webkit-line-clamp: unset')
+    expect(bloc).toContain('inset: -28px 0 0')
+  })
+})
+
 describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en hauteur (lot 69, constat 6a)', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 

@@ -1075,3 +1075,19 @@ test.describe('TEL-FACTURE — facture manquante au téléphone 390×844', () =>
     expect(b.y, 'la raison est sous les chiffres').toBeGreaterThan((await boite(page, '.cal-tiroir-resume')).y + 8)
   })
 })
+
+test.describe('TEL-ENTETE — en-tête compact au téléphone 390×844', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('bandeau du projet et alertes tiennent dans le haut de l’écran, aucune phrase coupée', async ({ page }) => {
+    test.setTimeout(600_000)
+    await ouvrirAuTelephone(page)
+    expect((await boite(page, '.cal-coque .cal-barre-projet')).height).toBeLessThanOrEqual(110)
+    const bande = page.locator('.cal-coque .cal-coque-alertes')
+    if (await bande.isVisible()) {
+      const b = await bande.boundingBox()
+      expect(b.y + b.height, 'fin de la bande des alertes').toBeLessThanOrEqual(200)
+      const coupees = await bande.locator('p:not(.sr-only)').evaluateAll((ps) => ps.filter((p) => p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1).length)
+      expect(coupees).toBe(0)
+    }
+  })
+})

@@ -1827,3 +1827,19 @@
   .cal-coque .cal-tiroir-phrase { display: block; white-space: normal; }
   .rp9-host.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-phrase) { height: auto; min-height: 44px; margin-bottom: 0; }
 }
+
+/* TEL-ENTETE (390 × 844) — bandeau du projet sur deux rangées de 44 px sans marge perdue ; la bande des alertes en
+   petit texte, ENTIÈRE (jamais bornée à deux lignes), son lien reste dans la phrase avec une zone tactile de 44 px.
+   La scène courte (ACAL1807) garde sa ligne unique et « En savoir plus ». */
+@media (max-width: 639px) {
+  .cal-coque .cal-barre-projet { gap: 2px 8px; padding: 2px 8px; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes { padding: 2px 12px; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only) {
+    display: block; min-height: 0; margin: 0; padding: 6px 0; font-size: 0.75rem; line-height: 16px;
+  }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p:first-child {
+    display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; font-size: 0.75rem; line-height: 16px;
+  }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes-contenu > p a { display: inline; min-height: 0; position: relative; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes-contenu > p a::after { content: ''; position: absolute; inset: -28px 0 0; }
+}
