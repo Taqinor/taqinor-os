@@ -82,6 +82,17 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
   }
   afterEach(() => { document.getElementById('rp9-reco-why')?.remove() })
 
+  it('P95-11 — P50 servi à 0 : « non calculée », ni zéro ni écart de −100 % face au devis', async () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_resultat')
+    reponse.data.production.total.p50_kwh = 0
+    reponse.data.ecart_devis = { devis: 7, reference: 'DEV-1', production_devis_kwh: 6744, ecart_pct: -100, recu: true }
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+    rendre()
+    const bandeau = await screen.findByTestId('calx65-bandeau')
+    expect(await within(bandeau).findByTestId('acal-ecart-devis')).toHaveTextContent('écart non calculé')
+    expect(bandeau).not.toHaveTextContent(/P50 0|100/)
+  })
+
   it('table par latitude ⇒ ni PVGIS ni 20 %', async () => {
     carte('(production estimée — table par latitude)')
     servir('exemple_vide')
