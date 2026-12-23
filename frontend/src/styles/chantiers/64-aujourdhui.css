@@ -174,9 +174,9 @@
   min-height: var(--ch-cible);
   font-size: 13px;
   font-weight: 600;
-  color: var(--ch-texte-1);
-  /* ACHT1402 (T1-7) — maquette : sans soulignement. Le bleu de lien de la maquette n'a
-     pas de jeton --ch-* : la couleur reste celle du texte (jeton manquant, rapport). */
+  /* ACHT1402 (lot 3, écart 2) — maquette : bleu de lien (rgb 31,79,216), sans soulignement ;
+     au survol, la couleur du texte. Le jeton existe depuis la fiche : --ch-lien. */
+  color: var(--ch-lien);
   text-decoration: none;
 }
 .chantiers-v2 .ch-auj__meteo-zone { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
@@ -209,6 +209,7 @@
   .chantiers-v2 .ch-auj__lien:hover,
   .chantiers-v2 .ch-auj__lien-discret:hover { text-decoration: underline; }
   .chantiers-v2 .ch-auj__bouton:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .ch-auj__lien-action:hover { color: var(--ch-texte-1); }
   .chantiers-v2 .ch-auj__bouton--or:hover { background: color-mix(in srgb, var(--ch-or) 88%, var(--ch-texte-1)); }
 }
 @media (max-width: 1099px) {

@@ -233,4 +233,15 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
     const bas = container.querySelector('.ch-auj > .ch-auj__rangee--bas')
     expect(bas.querySelectorAll(':scope > .ch-auj__panneau')).toHaveLength(3)
   })
+
+  it('écart 2 — « Voir le planning » porte le bleu de lien de la maquette, par son jeton', () => {
+    rendre(exemple())
+    const lien = screen.getByRole('link', { name: 'Voir le planning' })
+    expect(lien).toHaveClass('ch-auj__lien-action')
+    expect(lien).toHaveAttribute('href', '/planification')
+    const r = regle('.chantiers-v2 .ch-auj__lien-action')
+    expect(r).toMatch(/color:\s*var\(--ch-lien\)/)
+    expect(r).not.toMatch(/color:\s*var\(--ch-texte-1\)/)
+    expect(r).toMatch(/text-decoration:\s*none/)
+  })
 })
