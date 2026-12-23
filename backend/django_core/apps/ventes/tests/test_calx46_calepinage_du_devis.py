@@ -39,6 +39,7 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.models import Calepinage
 from apps.ventes import selectors_calepinage
+from apps.ventes.domain import concordance_calepinage
 from apps.ventes.selectors import calepinage_du_devis
 from apps.ventes.serializers import DevisSerializer
 from testkit.factories import ClientFactory, CompanyFactory, DevisFactory, LigneDevisFactory, ProduitFactory
@@ -255,7 +256,7 @@ class CalepinageDuDevisServiTest(TestCase):
             lu = self._servi(devis)
             return [lu['a_jour'], lu['ecart']]
 
-        self.assertEqual(servi(30532.0), [False, selectors_calepinage.ECART_PRODUCTION_DEVIS])
+        self.assertEqual(servi(30532.0), [False, concordance_calepinage.ECART_PRODUCTION_DEVIS])
         self.assertEqual(servi(17275.0), [True, None])
         self.assertEqual(servi(30532.0, statut='envoye'), [True, None])
         # Simulation faite sur une autre pose : rien n'est mesuré, le verdict de la pose reste.
