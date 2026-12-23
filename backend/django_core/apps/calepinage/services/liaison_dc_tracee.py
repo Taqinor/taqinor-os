@@ -42,6 +42,14 @@ Un tracé qui n'aboutit à aucun onduleur posé, un tracé « orphelin », un
 tronçon sans longueur mesurable, un tronçon AC ou de terre : le pan garde la
 règle d'avant. C'est ``services/cables.py`` qui décide QUAND le tracé sert
 (calcul fait après ``regles_calcul.COUPURE_LIAISON_DC_TRACEE``).
+
+LA LIAISON AC, MÊME MODÈLE
+--------------------------
+``liaison_ac_tracee`` rend la longueur onduleur → TGBT quand elle est tracée
+(coffret AC, compteur de production et parafoudre traversés). C'est la somme
+des longueurs que ``troncons.py`` publie pour ces tronçons : le câble ``W2``,
+la perte ohmique AC et la pastille disent le même nombre. Elle passe avant la
+longueur saisie (``regles_calcul.COUPURE_LIAISON_AC_TRACEE``).
 Lecture pure, sans base et sans effet de bord.
 """
 from __future__ import annotations
@@ -54,16 +62,20 @@ from core.calepinage.geo import projeteur_local
 from .cables import (
     MOTIF_PAN_SANS_TRACE, ORIGINE_MIXTE, ORIGINE_PLAN, ORIGINE_SAISIE, Longueur, course_de_chaine,
 )
-from .troncons import COTE_DC, _cheminements, _longueur_du_troncon, _longueur_polyligne, _point, _repere
+from .troncons import COTE_AC, COTE_DC, _cheminements, _longueur_du_troncon, _longueur_polyligne, _point, _repere
 from .valeurs import nombre as _nombre
 
-__all__ = ['courses_tracees', 'liaison_du_pan', 'liaison_retenue', 'PREFIXE_DETAIL_TRACE']
+__all__ = ['courses_tracees', 'liaison_ac_tracee', 'liaison_du_pan', 'liaison_retenue', 'PREFIXE_DETAIL_TRACE']
 
 TYPE_ONDULEUR = 'onduleur'
 
 #: Les organes qu'un tracé DC TRAVERSE entre le pan et l'onduleur : le coffret
 #: DC (et le parafoudre qui y est posé). Tout autre organe arrête le chemin.
 TYPES_DE_PASSAGE = ('coffret_dc', 'parafoudre')
+
+#: L'arrivée de la liaison AC, et les organes qu'elle traverse depuis l'onduleur.
+TYPE_TGBT = 'tgbt'
+TYPES_DE_PASSAGE_AC = ('coffret_ac', 'compteur_production', 'parafoudre')
 
 #: Le début du ``detail`` d'une liaison où le tracé est ENTRÉ : c'est lui qui
 #: distingue, dans ``cables.py``, une liaison tracée d'une liaison saisie.
@@ -86,23 +98,25 @@ def _texte(valeur):
     return str(valeur).strip() if valeur is not None else ''
 
 
-def _organes(document):
-    """``(onduleurs, passages)`` — les ``id`` des organes POSÉS du document."""
+def _organes(document, arrivee=TYPE_ONDULEUR, types_de_passage=TYPES_DE_PASSAGE):
+    """``(arrivées, passages)`` — les ``id`` des organes POSÉS du document : les
+    onduleurs et les passages DC par défaut."""
     electrique = (document or {}).get('electrical')
     equipements = electrique.get('equipements') if isinstance(electrique, dict) else None
-    onduleurs, passages = set(), set()
+    arrivees, passages = set(), set()
     for organe in equipements if isinstance(equipements, (list, tuple)) else ():
         if not isinstance(organe, dict) or not _texte(organe.get('id')):
             continue
-        if organe.get('type') == TYPE_ONDULEUR:
-            onduleurs.add(_texte(organe.get('id')))
-        elif organe.get('type') in TYPES_DE_PASSAGE:
+        if organe.get('type') == arrivee:
+            arrivees.add(_texte(organe.get('id')))
+        elif organe.get('type') in types_de_passage:
             passages.add(_texte(organe.get('id')))
-    return onduleurs, passages
+    return arrivees, passages
 
 
 def _troncon_mesure(cheminement, rang):
-    """``(repère, points, à plat (m), saisie (m), origine)`` d'un tronçon DC mesurable, ou ``None``.
+    """``(repère, points, à plat (m), saisie (m), origine, longueur publiée (m))`` d'un tronçon
+    mesurable, ou ``None``.
 
     La validité est celle de ``troncons.py`` (même refus : ni tracé ni saisie,
     saisie négative) ; la longueur horizontale ignore les altitudes.
@@ -114,19 +128,22 @@ def _troncon_mesure(cheminement, rang):
     points = [point for point in (_point(brut) for brut in bruts) if point is not None]
     a_plat = _longueur_polyligne([(lng, lat, None) for lng, lat, _alt in points]) or 0.0
     saisie = _nombre(cheminement.get('longueurSaisieM')) or 0.0
-    return (_repere(cheminement, rang), points, a_plat, saisie, longueur.origine)
+    return (_repere(cheminement, rang), points, a_plat, saisie, longueur.origine, longueur.valeur_m)
 
 
-def _graphe_dc(document):
-    """``{de: [(vers, tronçon mesuré)]}`` des tronçons DC du document."""
+def _graphe(document, cote):
+    """``{de: [(vers, tronçon mesuré)]}`` des tronçons ``cote`` du document. Côté AC, un
+    tronçon se suit dans les deux sens : tracé depuis le tableau, c'est le même câble."""
     graphe = {}
     for rang, cheminement in enumerate(_cheminements(document), start=1):
         de, vers = _texte(cheminement.get('de')), _texte(cheminement.get('vers'))
-        if cheminement.get('cote') != COTE_DC or not de or not vers:
+        if cheminement.get('cote') != cote or not de or not vers:
             continue
         mesure = _troncon_mesure(cheminement, rang)
         if mesure is not None:
             graphe.setdefault(de, []).append((vers, mesure))
+            if cote == COTE_AC:
+                graphe.setdefault(vers, []).append((de, mesure))
     return graphe
 
 
@@ -170,7 +187,7 @@ def courses_tracees(document):
     zones = (document or {}).get('zones') if isinstance(document, dict) else None
     if not onduleurs or not isinstance(zones, (list, tuple)):
         return {}
-    graphe = _graphe_dc(document)
+    graphe = _graphe(document, COTE_DC)
     courses = {}
     for rang, zone in enumerate(zones, start=1):
         if not isinstance(zone, dict):
@@ -181,6 +198,41 @@ def courses_tracees(document):
         if chemins:
             courses[cle] = max(chemins, key=lambda c: c.horizontal_m + (c.denivele_m or 0.0))
     return courses
+
+
+def liaison_ac_tracee(document):
+    """``Longueur | None`` — la liaison onduleur → TGBT tracée sur le plan.
+
+    Chaque onduleur POSÉ doit être relié à un TGBT posé ; sinon ``None``, la règle
+    des longueurs saisies reste seule (un tracé partiel ne dit pas la liaison des
+    autres onduleurs). Par onduleur, le chemin le plus long ; la liaison retenue est
+    celle de l'onduleur le plus éloigné.
+    """
+    onduleurs, _passages_dc = _organes(document)
+    tableaux, passages = _organes(document, TYPE_TGBT, TYPES_DE_PASSAGE_AC)
+    if not onduleurs or not tableaux:
+        return None
+    graphe = _graphe(document, COTE_AC)
+
+    def _total(etapes):
+        return sum(mesure[5] for _vers, mesure in etapes)
+
+    retenus = []
+    for onduleur in sorted(onduleurs):
+        chemins = list(_chemins(onduleur, graphe, tableaux, passages, frozenset({onduleur})))
+        if not chemins:
+            return None
+        retenus.append(max(chemins, key=_total))
+    etapes = max(retenus, key=_total)
+    if _total(etapes) <= 0:
+        return None
+    composantes = tuple(('tracé « %s »' % mesure[0], mesure[5], mesure[4]) for _vers, mesure in etapes)
+    origines = {origine for _poste, _valeur, origine in composantes}
+    return Longueur(
+        valeur_m=_total(etapes), origine=origines.pop() if len(origines) == 1 else ORIGINE_MIXTE,
+        detail='%s, de l\'onduleur au TGBT : %s' % (
+            PREFIXE_DETAIL_TRACE, ' + '.join('%s (%s)' % (poste, origine) for poste, _valeur, origine in composantes)),
+        composantes=composantes)
 
 
 def _depart_dans_le_pan(zone, chemin):

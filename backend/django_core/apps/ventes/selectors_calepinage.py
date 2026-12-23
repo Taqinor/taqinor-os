@@ -1127,6 +1127,17 @@ def longueurs_saisies_ouvertes(jour=None):
     return ouvertes(jour if jour is not None else timezone.localdate())
 
 
+def liaison_ac_tracee_ouverte(jour=None):
+    """Liaison AC tracée — un calcul du calepinage fait le ``jour`` (aujourd'hui, fuseau
+    du projet, par défaut) prend-il le tracé AC du plan ? Voir
+    ``domain.regles_calcul.COUPURE_LIAISON_AC_TRACEE``. Lecture pure."""
+    from django.utils import timezone
+
+    from .domain.regles_calcul import liaison_ac_tracee_ouverte as ouverte
+
+    return ouverte(jour if jour is not None else timezone.localdate())
+
+
 def production_imprimee_detaillee(devis):
     """Lot 25 — ``(unique, par_option)`` : la production que le PDF ``/proposal`` imprime pour ce devis
     (instance), lue sur UN rendu. ``unique`` est ``quote_engine.figures.production_imprimee`` (kWh,
