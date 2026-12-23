@@ -145,7 +145,7 @@ def supposition_conso_du_lead(consommation, calepinage):
                     "affinez-la dans « Affiner ma consommation »)"),
         'valeur': consommation.get('total_base_kwh'),
         'champ': champ,
-        'cible': _cible_fiche_du_lead(lead_id)}]
+        'cible': _cible_fiche_du_lead(lead_id, *(['conso_mensuelle_kwh'] if champ == CHAMP_KWH_DECLARE else []))}]
 
 
 #: R104-4 / R104-6 — pourquoi la part de la consommation manque (contrat ``consommation_a_renseigner``).
