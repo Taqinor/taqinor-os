@@ -7554,8 +7554,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         class="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-nuit-800/95 px-4 pt-3 backdrop-blur supports-[backdrop-filter]:bg-nuit-800/80"
         style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));"
       >
-        <div class="mx-auto flex max-w-4xl items-center justify-between gap-4">
-          <div class="min-w-0">
+        <div class="mx-auto flex max-w-4xl items-center justify-between gap-3 sm:gap-4">
+          {/* P97-13 — le texte garde sa largeur et c’est le bouton qui passe sur deux lignes si la place manque :
+               ni « Valable jusqu’au… » coupé, ni prix et « TTC » séparés. */}
+          <div class="shrink-0">
             {/* PREVIEW v2 (fondateur Reda, 2026-09-16) — `truncate` sur une
                 seule ligne coupait le suffixe « TTC » à 390 px : le client
                 lisait un montant SANS savoir s'il était TTC, exactement
@@ -7570,13 +7572,13 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                 « Vous signez 78 000 MAD ». Jamais un montant recalculé. */}
             {heroHasRealPrice ? (
               <>
-                <p class="text-sm leading-tight text-lune-soft">
-                  <span class="lum fig text-lg" dir="ltr" data-sticky-ttc>{formatMAD(stickyTtc ?? 0)}</span>
+                <p class="whitespace-nowrap text-sm leading-tight text-lune-soft">
+                  <span class="lum fig text-base sm:text-lg" dir="ltr" data-sticky-ttc>{formatMAD(stickyTtc ?? 0)}</span>
                   <span class="text-lune-faint" data-i18n data-fr=" TTC" data-en=" incl. tax" data-ar=" شامل الضريبة"> TTC</span>
                 </p>
               </>
             ) : (
-              <p class="truncate text-sm text-lune-soft" data-i18n
+              <p class="max-w-[9rem] text-sm leading-tight text-lune-soft sm:max-w-none" data-i18n
                 data-fr="Prix communiqué par votre conseiller"
                 data-en="Price provided by your advisor"
                 data-ar="السعر يُبلَّغ من طرف مستشاركم">
@@ -7586,7 +7588,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               </p>
             )}
             {validity.fromBackend && validity.label && !validity.expired && !horsSignature && (
-              <p class="truncate text-xs text-lune-faint">
+              <p class="whitespace-nowrap text-xs text-lune-faint">
                 <span data-i18n data-fr="Valable jusqu’au" data-en="Valid until" data-ar="صالح حتى">Valable jusqu’au</span> <span data-i18n data-fr={validity.label} data-en={validity.labelEn ?? validity.label} data-ar={validity.labelAr ?? validity.label}>{validity.label}</span>
               </p>
             )}
@@ -7596,7 +7598,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               href={horsSignature.action.href}
               target={horsSignature.action.externe ? '_blank' : undefined}
               rel={horsSignature.action.externe ? 'noopener noreferrer' : undefined}
-              class="btn-pill shrink-0 whitespace-nowrap"
+              class="btn-pill min-w-0 justify-center text-center leading-tight sm:whitespace-nowrap"
               style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
               data-i18n data-fr={horsSignature.action.texte.fr} data-en={horsSignature.action.texte.en} data-ar={horsSignature.action.texte.ar}
             >{horsSignature.action.texte.fr}</a>
@@ -7605,7 +7607,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               href={lienDevisActualise(reference)}
               target="_blank"
               rel="noopener noreferrer"
-              class="btn-pill shrink-0 whitespace-nowrap"
+              class="btn-pill min-w-0 justify-center text-center leading-tight sm:whitespace-nowrap"
               style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
               data-i18n data-fr="Demander un devis actualisé" data-en="Request an updated quote" data-ar="طلب عرض محدّث"
             >
@@ -7614,7 +7616,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
           ) : heroHasRealPrice ? (
             <a
               href="#signer"
-              class="btn-pill shrink-0 whitespace-nowrap"
+              class="btn-pill min-w-0 justify-center text-center leading-tight sm:whitespace-nowrap"
               style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
               data-i18n data-fr={versSigner.collant.fr} data-en={versSigner.collant.en} data-ar={versSigner.collant.ar}
             >{versSigner.collant.fr}</a>
@@ -7623,7 +7625,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               href={waLink}
               target="_blank"
               rel="noopener noreferrer"
-              class="btn-pill shrink-0 whitespace-nowrap"
+              class="btn-pill min-w-0 justify-center text-center leading-tight sm:whitespace-nowrap"
               style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
               data-i18n data-fr="Contacter mon conseiller" data-en="Contact my advisor" data-ar="التواصل مع مستشاري"
             >
