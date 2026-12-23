@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -7,6 +8,9 @@ import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import MaJourneePage from './MaJourneePage'
+
+// Lot 3 — la feuille de l'écran, lue comme texte (jsdom ne calcule pas la mise en page).
+const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'styles', 'chantiers', '67-ma-journee.css'), 'utf8')
 import useEstTelephone from '../../hooks/useEstTelephone'
 
 // ACHT1342 — jsdom n'a pas matchMedia : bureau par défaut, téléphone à la demande.
@@ -445,7 +449,6 @@ describe('MaJourneePage (ACHT1341)', () => {
   it('lot 3, écart 1 — feuille : carte aux hauteurs de ligne de la maquette, puce GPS dans le rang du titre', () => {
     // Géométrie pure (212 px, tout tient en 844 px) : à juger à l'écran ; jsdom
     // ne lit que la règle de la feuille.
-    const css = readFileSync(resolve(process.cwd(), 'src/styles/chantiers/67-ma-journee.css'), 'utf8')
     const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
     expect(regle('.chantiers-v2 .ch-journee__lieu')).toMatch(/line-height: 19px/)
     expect(regle('.chantiers-v2 .ch-journee__ck')).toMatch(/margin: 0 0 6px/)
@@ -479,7 +482,11 @@ describe('MaJourneePage (ACHT1341)', () => {
     // DU CHANTIER (`checklist`, celle de la ligne, de la feuille et du
     // Responsable) ; les points cochés ce jour se disent à part, sans « / total ».
     const ckJour = stop.bilan_du_jour.checklist_jour
-    expect(within(maintenant).getByText(`Check-list du chantier · ${ckJour.faits} points cochés aujourd’hui`)).toBeInTheDocument()
+    // Lot 3, écart 2 — le libellé tient sur UNE ligne (maquette : « Check-list du
+    // jour ») : « Check-list · N cochés aujourd’hui », jamais coupé en deux.
+    const libelleCk = within(maintenant).getByText(`Check-list · ${ckJour.faits} cochés aujourd’hui`)
+    expect(libelleCk).toHaveClass('ch-journee__ck-libelle')
+    expect(css.slice(css.indexOf('.ch-journee__ck-libelle {')).split('}')[0]).toMatch(/white-space: nowrap/)
     expect(maintenant.querySelector('.ch-journee__ck-val'))
       .toHaveTextContent(`${stop.checklist.faits} / ${stop.checklist.total}`)
     expect(within(maintenant).getByRole('progressbar', { name: 'Check-list du chantier' }))

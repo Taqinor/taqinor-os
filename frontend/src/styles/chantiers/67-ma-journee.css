@@ -67,7 +67,11 @@
   display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
   margin: 0 0 6px; font-size: 14px; line-height: 19px; color: var(--ch-navy-detail);
 }
-.chantiers-v2 .ch-journee__ck-val { font-size: 13px; }
+/* Lot 3 (écart 2) — le libellé de la check-list ne passe jamais à la ligne. */
+.chantiers-v2 .ch-journee__ck-libelle {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.chantiers-v2 .ch-journee__ck-val { flex: none; font-size: 13px; }
 .chantiers-v2 .ch-journee__ck-val strong {
   font-family: var(--ch-police-titre); font-size: 16px; font-weight: 700; color: var(--ch-navy-texte);
 }

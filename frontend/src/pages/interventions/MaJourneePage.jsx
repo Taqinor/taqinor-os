@@ -255,7 +255,8 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
   // le même qu'Aujourd'hui, la feuille ouverte et le Responsable. Les points
   // cochés CE jour (`checklist_jour`, ACHT1416) se disent à part, sans « / total ».
   const ckJour = bilan?.checklist_jour
-  const duJour = ckJour?.faits > 0 ? ` · ${pluriel(ckJour.faits, 'point', 'coché')} aujourd’hui` : ''
+  // Lot 3 (écart 2) — une seule ligne, comme la maquette : libellé court.
+  const duJour = ckJour?.faits > 0 ? ` · ${pluriel(ckJour.faits, 'coché')} aujourd’hui` : ''
   // Valeur d'une ligne : le nombre en gras, l'unité en petit (maquette).
   const val = (n, unite, ton) => ({ n, unite, ton })
   const lignes = [
@@ -279,7 +280,7 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
         <h2 className="ch-journee__nom"><button type="button" onClick={() => onToit(stop)}>{nom}</button></h2>
         <p className="ch-journee__lieu">{[stop.site_ville, stop.type_intervention && [typeLabel(stop.type_intervention).toLowerCase(), libelleJour(stop.jour_chantier)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
         <div className="ch-journee__ck">
-          <span>{`Check-list du chantier${duJour}`}</span>
+          <span className="ch-journee__ck-libelle">{`Check-list${duJour}`}</span>
           <span className="ch-journee__ck-val" data-vide={!ck || undefined}>
             {ck ? <span className="whitespace-nowrap"><strong>{ck.faits}</strong> <span>/ {ck.total}</span></span> : A_RENSEIGNER}</span>
         </div>
