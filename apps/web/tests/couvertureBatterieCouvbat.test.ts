@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { batteryCoverageInfo, batteryDisplayCapacity, type ProposalResponse } from '../src/lib/proposition';
 import { tauxAnnuelsCran } from '../src/lib/proposition/batterieAnnee';
+import { suiteAuDelaDesBatteries } from '../src/lib/proposition/batterieRemplissage';
 import { lirePageProposition } from './astroBlocsHelper';
 
 const read = (rel: string): string =>
@@ -152,6 +153,13 @@ describe('COUVBAT — le repère « autonomie complète » et son honnêteté', 
     expect(auto.seRemplitTousLesJours).toBe(false);
     expect(auto.nbPacksRemplissables).toBeLessThan(auto.nbPacks);
     expect(auto.capaciteRemplissableMaxKwh).toBeGreaterThan(0);
+  });
+
+  it('P97-15 : « Au-delà de 1 batterie » au singulier, « Au-delà de 2 batteries » au pluriel', () => {
+    expect(suiteAuDelaDesBatteries(1).fr).toMatch(/^batterie, /);
+    expect(suiteAuDelaDesBatteries(1).en).toMatch(/^battery, /);
+    expect(suiteAuDelaDesBatteries(2).fr).toMatch(/^batteries, /);
+    expect(suiteAuDelaDesBatteries(2).en).toMatch(/^batteries, /);
   });
 
   it('le cas HEUREUX du contrat : atteignable ET remplissable', () => {

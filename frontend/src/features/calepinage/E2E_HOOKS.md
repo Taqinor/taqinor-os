@@ -113,6 +113,9 @@ retiré plus un hook ajouté.
 | `cal-devis-attente-simulation-haut` | coque : la même phrase, sous le bouton du haut. |
 | `cal-devis-attente-lecture-haut` | coque : sous le bouton du haut, la phrase « Lecture de la fiche… » tant que la lecture du devis attend, geste non parti. |
 | `cal-devis-refus` | devis refus serveur. |
+| `cal-devis-envoye` | coque : bandeau « Devis envoyé » affiché sur les cinq étapes quand le devis lié est envoyé (P95-02). |
+| `cal-devis-fige-directeur` | coque : bandeau du directeur sur un devis figé, avec « Réviser » et « Passer outre » (P95-10). |
+| `cal-passer-outre-bandeau` | coque : bouton « Passer outre » du bandeau du directeur (P95-10). |
 | `cal-devis-refus-connu` | devis : refus servi dès l’ouverture (« panneaux déjà en place »), dit sous le bouton désactivé (ACAL2112). |
 | `cal-devis-refus-connu-haut` | coque : la même phrase, sous le bouton du haut (ACAL2112). |
 | `cal-devis-bloque-avant-haut` | coque : « Devis bloqué : … » près du bouton du haut désactivé (point bloquant connu, sans droit de dérogation). |
@@ -1084,6 +1087,10 @@ retiré plus un hook ajouté.
 | `cal-panneaux-actualiser-conception` | étape Panneaux : « Actualiser » pendant le premier calcul de la conception du lead (relecture E5 B1). |
 | `cal-panneaux-option-max` | étape Panneaux : option « Le plus de panneaux ». |
 | `cal-panneaux-retirer-un` | étape Panneaux : « Retirer un panneau » en Guidé, grisé avec sa raison (T4-X7-012). |
+| `cal-panneaux-ajouter-un` | étape Panneaux : « Ajouter un panneau » en Guidé, grisé avec sa raison (P98-07). |
+| `cal-devis-envoye` | bandeau du devis lié envoyé : il ne change plus que par une nouvelle version. |
+| `cal-devis-fige-directeur` | bandeau de lecture seule du devis lié, vu par le directeur. |
+| `cal-passer-outre-bandeau` | bouton « Passer outre » de ce bandeau. |
 | `cal-panneaux-sens-pose` | étape Panneaux : segmenté Portrait / Paysage / Au mieux. |
 | `cal-panneaux-ombre` | étape Panneaux : alerte des panneaux à l’ombre (seulement quand le constructeur la sert). |
 | `cal-carte-soleil` | étape Panneaux : légende d’ensoleillement et lecteur du soleil sur la carte. |

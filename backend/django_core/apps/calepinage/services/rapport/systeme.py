@@ -315,12 +315,17 @@ def annexes_pdf(calepinage):
     """
     from apps.stock.selectors import get_produit_scoped
 
+    from ..batterie_du_dossier import fiches_de_batterie
     from ..equipements import FAMILLES
 
     equipements = _equipements_pour_rapport(calepinage)
     company = getattr(calepinage, 'company', None)
     annexes = []
     for famille in FAMILLES:
+        if famille == 'batterie':  # P94-02 — LA décision du dossier : chaque batterie du bordereau, pas une de plus
+            annexes.extend(_entree_annexe(famille, batterie['designation'], batterie['produit'])
+                           for batterie in fiches_de_batterie(calepinage))
+            continue
         bloc = equipements.get(famille)
         if not isinstance(bloc, dict) or not bloc.get('produit'):
             continue

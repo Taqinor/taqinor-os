@@ -1263,15 +1263,15 @@ def entree_electrique_servie(calepinage, stockee):
 
 def _options_batterie(calepinage, donnees, materiel):
     """ACAL168 / P96-01 — le parc de stockage du dossier, pour l'entrée du moteur : la planche, le rapport
-    et le bordereau en descendent. La décision est celle du schéma seul (``batterie_du_dossier``) : la
-    batterie déclarée, sinon celle du devis lié. Sans batterie, l'entrée reste ce qu'elle était."""
+    et le bordereau en descendent. Décision de ``batterie_du_dossier``, celle du schéma seul. Sans batterie, ``{}``."""
     from .batterie_du_dossier import batterie_du_dossier
 
     batterie, _option = batterie_du_dossier(calepinage, donnees, materiel)
     if batterie is None:
         return {}
     return {'batterie': True, 'batterie_designation': batterie['designation'], 'batterie_unites': batterie['unites'],
-            'batterie_kwh': batterie['capacite_kwh'], 'batterie_v_nominal': batterie['tension_v']}
+            'batterie_kwh': batterie['capacite_kwh'], 'batterie_v_nominal': batterie['tension_v'],
+            'batterie_lignes': [(li['designation'], li['unites'], li['capacite_kwh']) for li in batterie['lignes']]}
 
 
 def _options_entree(entree):

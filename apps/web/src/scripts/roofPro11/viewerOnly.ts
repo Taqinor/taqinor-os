@@ -57,6 +57,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { ViewerModel, ViewerZone } from '../../lib/proposition';
+import { TEINTE_OBSTACLE } from '../../lib/proposition/champSol';
 // Drapé satellite : on RÉUTILISE la géométrie d'image pure de lib/roofConfig.ts
 // (mêmes fonctions que l'outil interne scene3d.ts — centre+zoom déterministes,
 // étendue calculée, UV Mercator). Module PUR (~200 lignes, zéro dépendance) :
@@ -601,7 +602,7 @@ export function buildZone(
   // Obstacles : boîtes discrètes (lecture seule, non manipulables).
   for (const o of zone.obstaclesENU) {
     const geo = new THREE.BoxGeometry(o.widthM, o.lengthM, 0.9);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x9aa3b4, roughness: 0.8, metalness: 0 });
+    const mat = new THREE.MeshStandardMaterial({ color: TEINTE_OBSTACLE, roughness: 0.8, metalness: 0 });
     const mesh = new THREE.Mesh(geo, mat);
     const zTop = pitched ? pitchedRiseAt(o.x, o.y, f, dEave, tiltRad) : 0;
     mesh.position.set(o.x, o.y, baseM + zTop + 0.45);

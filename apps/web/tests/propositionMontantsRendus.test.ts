@@ -193,6 +193,25 @@ describe('P97 — relecture d’écran de la page client', () => {
     expect(muet).not.toContain('Vos économies</h2>');
   });
 
+  it('P97-07 : l’autre option à zéro panneau, non servie, n’est pas présentée comme une option', async () => {
+    const cote = (nb: number, kwc: number | null) => ({ nb_panneaux: nb, puissance_kwc: kwc, production_annuelle: null });
+    const items = [{ designation: 'Module photovoltaïque 710 Wc', quantite: 10 }];
+    const quote = { ...contrat.exemple.quote, recommended: 'avec_batterie', sans_items: items, avec_items: items };
+    const dims = (sans: unknown) => ({ quote, dimensionnement_options: { divergent: true, sans, avec: cote(10, 7.1) }, option_recommandee: 'avec_batterie' });
+    const seule = await rendre('exemple', { ...dims(cote(0, null)), variantes_servables: ['avec'], nb_options: 1 });
+    expect(seule).not.toContain('compte 0 panneaux');
+    expect(seule).not.toContain('L’autre option a son propre dimensionnement');
+    const deux = await rendre('exemple', { ...dims(cote(8, 5.68)), variantes_servables: ['sans', 'avec'] });
+    expect(deux).toContain('compte 8 panneaux');
+    expect(deux).toContain('L’autre option a son propre dimensionnement');
+  });
+
+  it('P97-11 : le tableau « Ce qui change » n’impose aucune largeur minimale au téléphone', async () => {
+    const tailles = JSON.parse(readFileSync(ici('../../../backend/django_core/apps/ventes/contract_samples/offres_tailles.json'), 'utf-8')).exemple;
+    const table = /<table class="([^"]*)" data-tailles-comparatif/.exec(await rendre('exemple', tailles))!;
+    expect(table[1].split(' ').filter((c) => c.startsWith('min-w-'))).toEqual([]);
+  });
+
   it('P97-08 : la baisse du cumul est expliquée par le remplacement servi de l’onduleur, et seulement si elle existe', async () => {
     const montante = Array.from({ length: 25 }, (_, i) => -40000 + 6000 * i);
     const enBaisse = montante.map((v, i) => (i >= 11 ? v - 28000 : v));
