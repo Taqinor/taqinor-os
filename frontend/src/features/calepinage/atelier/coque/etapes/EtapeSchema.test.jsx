@@ -7,6 +7,7 @@
    câblage de l'inventaire `documents/`) ; « ← Raccordement » rouvre l'étape Électrique. Toutes les charges utiles viennent
    des échantillons de contrat. */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
@@ -872,6 +873,24 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     return { facture: screen.getByTestId('cal-panneaux-option-facture'), max: screen.getByTestId('cal-panneaux-option-max') }
   }
   afterEach(() => oublierLecturesServies())
+
+  it('TEL-ANNULER : Annuler et Rétablir sont sur la carte, au téléphone, avec les gestes du constructeur', () => {
+    constructeur()
+    const annuler = document.createElement('button')
+    annuler.id = 'rp9-layout-undo'
+    const geste = vi.fn()
+    annuler.addEventListener('click', geste)
+    document.body.appendChild(annuler)
+    ouvrir(cibleServie('exemple'), new Promise(() => {}))
+    const barre = screen.getByRole('toolbar', { name: 'Historique de la pose' })
+    fireEvent.click(within(barre).getByRole('button', { name: 'Annuler' }))
+    expect(geste).toHaveBeenCalledOnce()
+    expect(within(barre).getByRole('button', { name: 'Rétablir' })).toBeDisabled()
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(css).toContain('.cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { display: none; }')
+    expect(css).toMatch(/@media \(max-width: 639px\), \(orientation: landscape\)[^{]+\{\s*\.cal-coque [^{]+\.cal-barre-historique\.cal-barre-historique \{ display: flex;/)
+    annuler.remove()
+  })
 
   it('à l’ouverture puis au rechargement, chaque carte dit panneaux · kWc · part servie ; en vol, aucun pourcentage', async () => {
     let repondre

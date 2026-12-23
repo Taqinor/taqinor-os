@@ -27,6 +27,7 @@ import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, 
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { RefusReplie } from '../../../commun/GroupesPretAEnvoyer' // Lot 69 (parcours-suite) — le détail replié d'un refus long
 import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le cadre de confirmation de l'application
+import { Outil } from './EtapeToit'
 import { GESTES, estCalepinageAuSol, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 import { useCarteSoleilALEntree } from '../../carteSoleilALEntree' // ACAL1981 / ACAL1984
 import { PARAM_ONGLET } from '../../onglets'
@@ -726,6 +727,19 @@ function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g, sens = nu
   )
 }
 
+/** TEL-ANNULER — au téléphone, Annuler et Rétablir sur la carte : ceux de « Personnaliser la disposition » sont au fond du
+    tiroir réduit. Mêmes gestes que la barre de l'étape Toit ; la feuille 56 la montre au téléphone seulement. */
+function HistoriqueCarte({ lectureSeule, rafraichir }) {
+  const outils = lireOutils(document)
+  const geste = (nom) => () => { GESTES[nom](document); rafraichir() }
+  return (
+    <CarteFlottante role="toolbar" aria-label="Historique de la pose" className="cal-barre-outils-carte cal-barre-historique">
+      <Outil nom="annuler" libelle="Annuler" desactive={lectureSeule || !outils.annuler} onClick={geste('annuler')} />
+      <Outil nom="retablir" libelle="Rétablir" desactive={lectureSeule || !outils.retablir} onClick={geste('retablir')} />
+    </CarteFlottante>
+  )
+}
+
 const PICTO_PORTRAIT = (
   <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><rect x="0.75" y="0.75" width="8.5" height="14.5" rx="1" /></svg>
 )
@@ -1175,6 +1189,7 @@ export default function EtapePanneaux({
         sens={tablette ? choixSens : null} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
       <SurCarte>
+        <HistoriqueCarte lectureSeule={lectureSeule} rafraichir={rafraichir} />
         {/* ACAL2138 — la carte résumé vient APRÈS la carte d'ensoleillement : à même empilement, le dernier posé est au-dessus, ses trois valeurs ne passent plus dessous. */}
         <CarteSoleil>
           {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}

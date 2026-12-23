@@ -1091,3 +1091,23 @@ test.describe('TEL-ENTETE — en-tête compact au téléphone 390×844', () => {
     }
   })
 })
+
+for (const [largeur, hauteur] of [[390, 844], [844, 390]]) {
+  test.describe(`TEL-ANNULER — Annuler et Rétablir sans balayer (${largeur}×${hauteur})`, () => {
+    test.use({ viewport: { width: largeur, height: hauteur }, hasTouch: true, isMobile: true })
+    test('les deux boutons de l’étape Panneaux sont dans l’écran et sous le doigt', async ({ page }) => {
+      test.setTimeout(600_000)
+      await ouvrirAuTelephone(page)
+      await page.getByTestId('cal-etape-panneaux').click()
+      const barre = page.getByRole('toolbar', { name: 'Historique de la pose' })
+      for (const name of ['Annuler', 'Rétablir']) {
+        const bouton = barre.getByRole('button', { name })
+        await expect(bouton).toBeInViewport({ ratio: 1 })
+        expect(await bouton.evaluate((b) => {
+          const r = b.getBoundingClientRect()
+          return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        }), `${name} n’est recouvert par rien`).toBe(true)
+      }
+    })
+  })
+}

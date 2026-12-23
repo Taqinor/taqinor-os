@@ -1700,6 +1700,17 @@
   }
 }
 
+/* TEL-ANNULER — Annuler / Rétablir de l'étape Panneaux sur la carte, au téléphone (debout et couché) seulement. */
+.cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { display: none; }
+@media (max-width: 639px), (orientation: landscape) and (max-height: 520px) and (max-width: 1023px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { display: flex; -webkit-mask-image: none; mask-image: none; }
+}
+/* Couché : la paire et le lecteur du soleil partagent la même bande basse, côte à côte. */
+@media (max-height: 520px) and (orientation: landscape) and (min-width: 640px) and (max-width: 1023px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { left: 16px; right: auto; margin: 0; transform: none; }
+  .cal-coque .cal-coque-sur-carte:has(> .cal-barre-historique) .cal-carte-soleil .cal-pan-lecteur { left: 130px; }
+}
+
 /* Réglages › Systèmes de fixation (retour d'écran à 390 px) — « Composants et règle de quantité » : les champs Rôle, Libellé, Unité,
    Grandeur de base mesuraient 538 px dans un écran de 390 (le fieldset ne cède pas sous sa largeur minimale) : coupés à droite. Sous 640 px
    chaque composant devient une carte empilée : un champ par ligne, pleine largeur, zone tactile de 44 px. Au-dessus de 640 px rien ne change. */
