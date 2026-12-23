@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 
 import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { readFileSync } from 'node:fs'
 import { formatDateTime } from '../../../lib/format'
 import { join } from 'node:path'
@@ -1756,6 +1756,23 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     await waitFor(() => expect(calepinageApi.calepinages.sldPdf).toHaveBeenCalledWith(1, OPTIONS_TELECHARGEMENT))
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'calepinage-1-schema.pdf'))
     expect(calepinageApi.calepinages.telechargerDocument).not.toHaveBeenCalled()
+  })
+
+  // P94-06 — « Prêt · PDF », puis un refus « pas exportable » au clic : la carte lit la condition servie de l'export.
+  it('schéma que l’export refuserait : pas « Prêt », la raison servie, aucun téléchargement', async () => {
+    const { refuse, exportable } = documentContrat(APP, NOM).schema_unifilaire
+    servirPieceCablagePrete()
+    const inventaire = (await calepinageApi.calepinages.documents()).data
+    calepinageApi.calepinages.documents.mockResolvedValue({ data: { ...inventaire, schema_unifilaire: refuse } })
+    const { unmount } = monter()
+    const pastille = await screen.findByTestId('cal-docs-pastille-schema')
+    expect(pastille).toHaveTextContent('Pas encore prête')
+    expect(screen.getByTestId('cal-docs-motif-schema')).toHaveTextContent(refuse.motif_indisponible)
+    expect(screen.getByTestId('cal-docs-telecharger-schema')).toBeDisabled()
+    unmount()
+    calepinageApi.calepinages.documents.mockResolvedValue({ data: { ...inventaire, schema_unifilaire: exportable } })
+    monter()
+    expect(await screen.findByTestId('cal-docs-pastille-schema')).toHaveTextContent('Prêt · PDF')
   })
 
   it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {

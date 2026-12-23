@@ -1091,6 +1091,7 @@ function PanneauDocumentsDuCalepinage({
       simulationEnCours: resultatServi?.simulation_automatique?.en_cours === true,
       causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
       motifSansChaine: inventaireSorties?.dxf_sans_chaines_motif ?? null,
+      schemaUnifilaire: data?.schema_unifilaire ?? null, // P94-06
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 

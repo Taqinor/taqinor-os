@@ -75,7 +75,7 @@ function avisDeLaCarte(carte, enRecalcul, cause, motif) {
     `chainesDansLeDxf(resultat servi)` (ou la clé `dxf_porte_les_chaines` de `sorties/`, quand le serveur la sert) — la carte DXF ne promet la chaîne que si le fichier la porte. */
 export function cartesGuide(documents, sorties, {
   sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
-  motifSansChaine = null, simulationEnCours = false,
+  motifSansChaine = null, simulationEnCours = false, schemaUnifilaire = null,
 } = {}) {
   // UN seul signal « en recalcul » : le flag de `resultat/` OU la cause servie par `sorties/` (relue avec les cartes) ;
   // la mention « Provisoire » et l'avis du DXF ne peuvent plus diverger (ACAL2155).
@@ -114,6 +114,11 @@ export function cartesGuide(documents, sorties, {
     if (carte.livre === 'schema_unifilaire') apercu = 'pdf'
     else if (carte.source === 'document' && entree.apercu) apercu = 'html'
     else if (entree.format === 'pdf') apercu = 'pdf'
+    // P94-06 — la carte qui livre le schéma lit la condition servie de SON export (`documents/` › `schema_unifilaire`) :
+    // jamais « Prêt » au-dessus d'un clic que le serveur refuse. Sans la clé, l'état de la pièce suffit.
+    if (carte.livre === 'schema_unifilaire' && entree.disponible && schemaUnifilaire?.disponible === false) {
+      return [{ ...carte, entree, disponible: false, nonExportable: true, motif: schemaUnifilaire.motif_indisponible || '', apercu }]
+    }
     return [{ ...carte, entree, disponible: Boolean(entree.disponible), motif: entree.motif_indisponible || '', apercu }]
   })
 }

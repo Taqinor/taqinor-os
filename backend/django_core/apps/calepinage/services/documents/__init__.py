@@ -530,6 +530,17 @@ def inventaire_des_documents(calepinage):
             code, libelle, format_, base + chemin, produit_par,
             disponible, motif, manque, versions, base=base))
 
+    # P94-06 — la carte « Schéma électrique » livre le schéma unifilaire : elle
+    # lit la condition de l'EXPORT, pas celle du plan de câblage seul (« Prêt »
+    # au-dessus d'un clic refusé). ``None`` : l'état du plan de câblage suffit.
+    schema = None
+    if etats['plan_cablage'][0]:
+        from ..sld_export import motif_schema_non_exportable
+
+        motif_schema = motif_schema_non_exportable(calepinage)
+        schema = {'disponible': not motif_schema,
+                  'motif_indisponible': motif_schema or None}
+
     langue = resolution_langue(calepinage)['langue'] if a_conception else None
     return {
         'calepinage': getattr(calepinage, 'pk', None),
@@ -537,6 +548,7 @@ def inventaire_des_documents(calepinage):
         'version_moteur': getattr(calepinage, 'version_moteur', '') or None,
         'langue': langue,
         'documents': documents,
+        'schema_unifilaire': schema,
         # CALX302 : la porte est posée (``POST image-document/``,
         # ``services/images_document.py``) — les images RÉELLEMENT déposées,
         # la plus récente d'abord.

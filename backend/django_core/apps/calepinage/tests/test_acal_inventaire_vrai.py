@@ -73,6 +73,27 @@ class InventaireSurResultatServiTest(SansBase, SimpleTestCase):
         self.assertEqual([m['champ'] for m in document['manque']],
                          ['electrique.chainage'])
 
+    def test_p9406_le_schema_annonce_la_condition_de_l_export(self):
+        """P94-06 — « Prêt · PDF », puis 409 « pas exportable » au clic :
+        l'inventaire porte le refus même de l'export, ou aucun."""
+        from apps.calepinage.services import sld_export
+        from apps.calepinage.services.sld import SldRefuse
+
+        pivot = calepinage_simule_reel()
+        for document, attendu in (({'onduleurs': []}, False),
+                                  ({'onduleurs': [{}]}, True)):
+            with self.subTest(exportable=attendu), patch_materiel(), mock.patch(
+                    'apps.calepinage.services.sld.'
+                    'document_electrique_du_calepinage',
+                    return_value=document):
+                servi = inventaire_des_documents(pivot)['schema_unifilaire']
+                self.assertEqual(servi['disponible'], attendu)
+                if not attendu:
+                    with self.assertRaises(SldRefuse) as refus:
+                        sld_export.exporter_sld_pdf(pivot)
+                    self.assertEqual(servi['motif_indisponible'],
+                                     str(refus.exception))
+
     def test_inventaire_lit_le_servi_apres_simulation_reelle(self):
         pivot = calepinage_simule_reel()
         with patch_materiel(), mock.patch(

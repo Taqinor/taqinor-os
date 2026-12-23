@@ -43,7 +43,7 @@ function etatDeLaCarte(carte) {
   // N2 (lot 11) — « Sans objet » est réservé au schéma d'un POMPAGE (pas d'onduleur) : indisponible sans « manque » servi,
   // avec son motif. Une simulation PÉRIMÉE est à relancer, pas « sans objet » ; tout autre motif sans manque : « Pas encore
   // prête ». Le motif servi est dit sous la carte dans les trois cas.
-  if (!manque && carte.motif && carte.code === 'plan_cablage') return { ton: 'manque', texte: 'Sans objet pour ce projet' }
+  if (!manque && carte.motif && carte.code === 'plan_cablage' && !carte.nonExportable) return { ton: 'manque', texte: 'Sans objet pour ce projet' }
   if (!manque && /périmée/i.test(carte.motif || '')) return { ton: 'manque', texte: 'Simulation à relancer' }
   return { ton: 'manque', texte: manque ? `Il manque : ${manque}` : 'Pas encore prête' }
 }
