@@ -81,6 +81,47 @@ def derniere_version(calepinage):
             .first())
 
 
+def instant_de_la_pose(calepinage, document=None):
+    """D107-14 — quand la pose dessinée a été enregistrée (heure du Maroc).
+
+    ``document`` est la conception réellement dessinée (l'as-built : celle que
+    le chantier a reçue) ; à défaut, la conception courante. ``None`` dès que
+    la dernière version ne porte pas CETTE pose : un instant qui n'est pas le
+    sien n'est jamais imprimé.
+    """
+    from core.dates import TZ_METIER
+
+    from ..models import Calepinage
+    from .layout import empreinte_document
+
+    if not isinstance(calepinage, Calepinage):
+        return None  # pivot d'essai ou de contrat : aucun historique
+    pose = calepinage.roof_layout if document is None else document
+    version = derniere_version(calepinage) if pose else None
+    if version is None or (empreinte_document(version.roof_layout)
+                           != empreinte_document(pose)):
+        return None
+    return version.created_at.astimezone(TZ_METIER)
+
+
+def mention_de_version(calepinage, document=None, *, langue='fr',
+                       code='version_enregistree'):
+    """« Version enregistrée le 01/12/2026 à 10:05 », ``''`` sans instant."""
+    from .documents.libelles_document import libelle
+
+    instant = instant_de_la_pose(calepinage, document)
+    if instant is None:
+        return ''
+    return libelle(code, langue).format(
+        date=instant.strftime('%d/%m/%Y'), heure=instant.strftime('%H:%M'))
+
+
+def suffixe_de_version(calepinage, document=None):
+    """« -2026-12-01-10h05 » pour un nom de fichier, ``''`` sans instant."""
+    instant = instant_de_la_pose(calepinage, document)
+    return instant.strftime('-%Y-%m-%d-%Hh%M') if instant else ''
+
+
 #: CALX366 — marqueur « prendre le résultat du calepinage » (le défaut) : un
 #: ``None`` explicite est une valeur légitime, il ne peut donc pas en tenir lieu.
 _RESULTAT_DU_CALEPINAGE = object()

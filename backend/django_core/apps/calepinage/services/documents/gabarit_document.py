@@ -333,15 +333,17 @@ def pied_html(provenance, *, mentions=(), etat=None, reference=None):
         '<div>%s</div>' % escape(ligne) for ligne in lignes)
 
 
-def reference_du_dossier(calepinage, *, produit_le=None):
-    """La première ligne du pied : devis lié (sinon titre saisi) et date."""
+def reference_du_dossier(calepinage, *, produit_le=None, document=None):
+    """La première ligne du pied : devis lié (sinon titre saisi), date et
+    instant où la pose (``document``, sinon la courante) a été enregistrée."""
     from django.utils import timezone
 
     from ..rapport import _reference_du_pied
 
     produit_le = produit_le or timezone.localtime(
         timezone.now()).strftime('%d/%m/%Y')
-    return _reference_du_pied(calepinage, {'produit_le': produit_le})
+    return _reference_du_pied(calepinage, {'produit_le': produit_le},
+                              document=document)
 
 
 def titre_du_dossier(calepinage):

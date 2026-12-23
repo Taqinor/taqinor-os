@@ -186,7 +186,8 @@ def _construire_document(calepinage, *, ecarts=None, photos=None,
     return {
         'code': CODE_DOCUMENT,
         'reference_pied': reference_du_dossier(
-            calepinage, produit_le=(identite or {}).get('produit_le')),
+            calepinage, produit_le=(identite or {}).get('produit_le'),
+            document=conception[0] if conception else None),
         'ecarts': ecarts,
         'photos': list(photos or ()),
         'svg_planche': svg_planche or '',

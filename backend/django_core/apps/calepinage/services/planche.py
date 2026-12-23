@@ -1160,7 +1160,7 @@ def _legende_svg(x, y, entrees):
 # date et mentions d'état, ``pied_du_calepinage``).
 
 
-def pied_du_calepinage(calepinage, *, moment=None):
+def pied_du_calepinage(calepinage, *, moment=None, document=None):
     """ACAL235 - le pied de planche : la date, puis les mentions d'ETAT.
 
     L'etat de la conception (verrouillee, archivee) est LU par
@@ -1168,11 +1168,16 @@ def pied_du_calepinage(calepinage, *, moment=None):
     texte de mention : une planche, un plan de pose, de toiture, de masse ou de
     cablage remis ne se font plus passer pour la conception courante. Une
     conception courante n'imprime aucune mention. Une ligne par mention.
+    D107-14 - la date est suivie de l'instant ou la pose dessinee
+    (``document``, sinon la courante) a ete enregistree.
 
     Un calepinage sans societe (faux d'essai pur) est courant : l'etat se lit
     en base des que ``pk`` est pose.
     """
-    lignes = [_date_du_pied(moment)]
+    from .versions import mention_de_version
+
+    lignes = [' · '.join(t for t in (
+        _date_du_pied(moment), mention_de_version(calepinage, document)) if t)]
     if getattr(calepinage, 'company_id', None):
         from .documents.gabarit_document import (
             etat_de_conception, mentions_d_etat,
@@ -1634,7 +1639,7 @@ def _assainir(texte):
     return assaini
 
 
-def nom_de_fichier(calepinage, extension, *, quoi=None):
+def nom_de_fichier(calepinage, extension, *, quoi=None, document=None):
     """``calepinage-<pk>-<titre assaini>.<ext>`` — jamais un nom d'utilisateur brut.
 
     ACAL234 — UN constructeur de nom pour tout le module : ``quoi`` (les
@@ -1642,11 +1647,16 @@ def nom_de_fichier(calepinage, extension, *, quoi=None):
     ``calepinage-<pk>-<quoi>.<ext>``, le nom d'avant. Le nom peut porter de
     l'arabe ou des accents : l'en-tête qui le transporte est
     ``views/sorties.py::en_tete_de_telechargement`` (RFC 6266).
+    D107-14 — suivi de l'instant où la pose (``document``, sinon la courante)
+    a été enregistrée : deux versions ne portent plus le même nom.
     """
+    from .versions import suffixe_de_version
+
     assaini = _assainir(quoi if quoi is not None
                         else getattr(calepinage, 'titre', ''))
     base = 'calepinage-%s' % (getattr(calepinage, 'pk', '') or 'sans-numero')
-    return '%s%s.%s' % (base, '-' + assaini[:60] if assaini else '', extension)
+    return '%s%s%s.%s' % (base, '-' + assaini[:60] if assaini else '',
+                          suffixe_de_version(calepinage, document), extension)
 
 
 def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
@@ -1691,7 +1701,8 @@ def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
         bandeau=options.pop('bandeau', ()),
         pied='' if piece_client else (
             options.pop('pied', None)
-            or pied_du_calepinage(calepinage, moment=moment)),
+            or pied_du_calepinage(calepinage, moment=moment,
+                                  document=document)),
         # ACAL1003 — vrai SEULEMENT pour l'atelier (views/sorties.py).
         interne=options.pop('interne', False),
         piece_client=piece_client)
