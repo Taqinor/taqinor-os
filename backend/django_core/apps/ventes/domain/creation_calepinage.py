@@ -771,7 +771,7 @@ def _decision_de_resynchro(verrou, layout, designe):
     phase, isole = phase_et_isolement_pour_composer(lead)
     deux = (getattr(verrou, 'etude_params', None) or {}).get('scenario') == SCENARIO_LES_DEUX
     scenario = (COMPOSITION_AVEC if isole else COMPOSITION_LES_DEUX if deux
-                else scenario_du_layout(layout))
+                else scenario_de_resynchro(verrou, layout))
     decision = (onduleur_designe_pour_le_devis(verrou.company, designe, scenario=scenario,
                                                hors_reseau=isole, phase=phase) if designe else None)
     if decision is not None and decision['impose']:
@@ -882,6 +882,36 @@ def _a_une_batterie(verrou):
     from apps.ventes.domain.lignes import _classe_ligne, _lignes_produit
 
     return any(_classe_ligne(li, _is_battery) for li in _lignes_produit(verrou))
+
+
+def brouillon_premier(devis):
+    """Lot 73 (M2) — un brouillon jamais envoyé (``date_envoi``), qui n'est pas la version suivante d'un devis."""
+    return (devis.statut == devis.Statut.BROUILLON and not getattr(devis, 'version_parent_id', None)
+            and not getattr(devis, 'date_envoi', None))
+
+
+def scenario_de_resynchro(verrou, layout):
+    """Lot 73 (M2) — l'option qu'une resynchronisation compose. Le document quand il porte un choix ; sinon
+    (``geometrie.scenario_ambigu``) le souhait EXPLICITE du lead sur un premier brouillon. Un devis envoyé, sa
+    version suivante, ou une pose muette sans souhait GARDENT l'option que leurs lignes portent."""
+    from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+
+    deux = (getattr(verrou, 'etude_params', None) or {}).get('scenario') == SCENARIO_LES_DEUX
+    if deux or not scenario_ambigu(layout):
+        return scenario_du_layout(layout)
+    souhait = souhait_explicite(getattr(verrou, 'lead', None))
+    if souhait and brouillon_premier(verrou):
+        return souhait
+    if souhait == COMPOSITION_AVEC or not str((layout or {}).get('scenario') or '').strip():
+        return COMPOSITION_AVEC if _a_une_batterie(verrou) else COMPOSITION_SANS
+    return scenario_du_layout(layout)
+
+
+def batterie_a_rendre(verrou, layout):
+    """Lot 73 (M2) — un premier brouillon né « sans » alors que le lead demande « avec » et que la pose n'a
+    fait aucun choix : la mise à jour lui rend sa batterie même sur un dessin inchangé."""
+    return (brouillon_premier(verrou) and scenario_ambigu(layout) and not _a_une_batterie(verrou)
+            and scenario_de_resynchro(verrou, layout) == COMPOSITION_AVEC)
 
 
 def _resynchro_inchangee(veut_batterie, stocke):
@@ -1312,7 +1342,8 @@ def build_devis_from_layout(*, layout, user, company, lead=None, client=None,
     # mono-option. Le catalogue qui ne la sert pas est un REFUS NOMMÉ
     # (``hors_reseau``), prononcé AVANT toute écriture — comme le devis
     # automatique (``creation_auto``).
-    scenario = (COMPOSITION_LES_DEUX if deux_options else scenario_du_layout(layout, lead=lead))  # D-ACAL-109
+    scenario = (COMPOSITION_LES_DEUX if deux_options
+                else scenario_du_layout(layout, lead=lead, company=company))  # D-ACAL-109
     if hors_reseau:
         scenario = COMPOSITION_AVEC
         refus_isole = verifier(IntentionComposition(
@@ -1459,7 +1490,9 @@ from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti
     arbitrer_compte_calepinage,
     lire_layout,
     modeles_designes,
+    scenario_ambigu,
     scenario_du_layout,
+    souhait_explicite,
 )
 from apps.ventes.domain.pipeline import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     ORIGINE_CALEPINAGE,

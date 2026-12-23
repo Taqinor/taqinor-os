@@ -34,7 +34,7 @@ CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                       / 'ma_tournee_journee.json').read_text(encoding='utf-8'))
 MOTS_DE_PRIX = ('prix', 'tarif', 'montant', 'marge', 'cout', 'achat', 'ttc',
                 'budget', 'valeur')
-CLES_ARRET = ('photos_demandees', 'checklist', 'series', 'bilan_du_jour')
+CLES_ARRET = ('jour_chantier', 'photos_demandees', 'checklist', 'series', 'bilan_du_jour')
 
 
 def _cles(valeur):
@@ -76,9 +76,9 @@ class JourneeTerrainTests(TestCase):
     def _iv(self, inst=None, jour=None, **kw):
         return Intervention.objects.create(
             company=self.company, installation=inst or self.inst,
-            type_intervention=Intervention.Type.POSE,
             statut=Intervention.Statut.PRETE, technicien=self.user,
-            date_prevue=jour or self.jour, **kw)
+            date_prevue=jour or self.jour,
+            **{'type_intervention': Intervention.Type.POSE, **kw})
 
     def _photo(self, cible, nom='x.jpg'):
         Attachment.objects.create(
@@ -108,6 +108,19 @@ class JourneeTerrainTests(TestCase):
                          set(exemple['stops'][0]['bilan_du_jour']))
         self.assertEqual(set(stop['series']),
                          set(exemple['stops'][0]['series']))
+
+    def test_client_nom_prenom_puis_nom(self):
+        """ACHT1445 — « Omar Tazi », jamais « Tazi Omar » ; sans prénom, le
+        seul nom, sans espace parasite."""
+        from apps.crm.models import Client
+        client = Client.objects.create(
+            company=self.company, nom='Tazi', prenom='Omar',
+            email=f'jt-{next(_seq)}@example.invalid')
+        Installation.objects.filter(pk=self.inst.pk).update(client=client)
+        self._iv()
+        self.assertEqual(self._lire()['stops'][0]['client_nom'], 'Omar Tazi')
+        Client.objects.filter(pk=client.pk).update(prenom='')
+        self.assertEqual(self._lire()['stops'][0]['client_nom'], 'Tazi')
 
     def test_aucune_cle_de_prix_dans_la_reponse_entiere(self):
         iv = self._iv()
@@ -157,6 +170,90 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual((bilan['series_jour'], bilan['series_total']), (3, 2))
         self.assertIsNone(bilan['panneaux_poses'])
 
+    def test_checklist_du_jour_distincte_de_celle_du_chantier(self):
+        """ACHT1416 : 5 points faits hier + 2 aujourd'hui sur 9 -> 2 le jour,
+        7 pour le chantier ; la clé ``checklist`` garde son sens."""
+        from django.utils import timezone
+        iv = self._iv()
+        maintenant = timezone.now()
+        for n in range(9):
+            ChantierChecklistItem.objects.create(
+                company=self.company, installation=self.inst, cle=f'k{n}',
+                libelle=f'K{n}', fait=n < 7,
+                fait_le=(maintenant if n < 2 else maintenant - timedelta(days=1)
+                         ) if n < 7 else None)
+        stop = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        bilan = stop['bilan_du_jour']
+        self.assertEqual(stop['checklist'], {'faits': 7, 'total': 9})
+        self.assertEqual(bilan['checklist'], {'faits': 7, 'total': 9})
+        self.assertEqual(bilan['checklist_jour'], {'faits': 2, 'total': 9})
+
+    def _nomenclature(self, inst, lignes):
+        from apps.stock.models import Categorie, Produit
+        bom = []
+        for nom, type_eq, qte in lignes:
+            cat, _ = Categorie.objects.get_or_create(
+                company=self.company, nom=f'Cat {type_eq}',
+                defaults={'type_equipement': type_eq})
+            p = Produit.objects.create(
+                company=self.company, nom=nom, sku=f'S-{next(_seq)}',
+                categorie=cat, prix_vente=100)  # prix_vente : NOT NULL en base
+            bom.append({'produit_id': p.pk, 'designation': nom,
+                        'quantite': qte})
+        inst.bom = bom
+        inst.save(update_fields=['bom'])
+
+    def test_total_des_series_attendues_par_arret_comme_l_endpoint(self):
+        """ACHT1414 — 12 panneaux + 1 onduleur attendus (la structure ne porte
+        pas de série) : même chiffre que ``serials-attendus``, null sans
+        nomenclature."""
+        from apps.installations.selectors import serials_attendus_intervention
+        iv = self._iv()
+        self._nomenclature(self.inst, [
+            ('Panneau', 'panneau', 12), ('Onduleur', 'onduleur', 1),
+            ('Rail', 'structure', 30)])
+        sans = self._iv(inst=self._chantier('JT-vide'))
+        stops = {s['id']: s for s in self._lire()['stops']}
+        self.assertEqual(stops[iv.pk]['series']['total'], 13)
+        self.assertEqual(stops[iv.pk]['series']['total'],
+                         serials_attendus_intervention(iv)['nb_attendus'])
+        self.assertIsNone(stops[sans.pk]['series']['total'])
+        self.assertIsNone(stops[sans.pk]['bilan_du_jour']['panneaux_poses'])
+
+    def test_cable_archive_hors_parc_jamais_compte(self):
+        """Critique C3 — un câble ARCHIVÉ (type hors parc) ne porte pas de
+        série : 12 panneaux seulement, le chiffre de ``serials-attendus``."""
+        from apps.installations.selectors import serials_attendus_intervention
+        from apps.stock.models import Produit
+        iv = self._iv()
+        self._nomenclature(self.inst, [
+            ('Panneau', 'panneau', 12), ('Câble', 'cable', 40)])
+        Produit.objects.filter(
+            pk=self.inst.bom[1]['produit_id']).update(is_archived=True)
+        stop = {s['id']: s for s in self._lire()['stops']}[iv.pk]
+        self.assertEqual(stop['series']['total'], 12)
+        self.assertEqual(stop['series']['total'],
+                         serials_attendus_intervention(iv)['nb_attendus'])
+
+    def test_requetes_du_total_independantes_du_nombre_d_arrets(self):
+        """ACHT1414 — les lectures de produits du total ne dépendent pas du
+        nombre d'arrêts (une seule : produits et type de leur catégorie)."""
+        def requetes_produits():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self.api.get(URL, {'date': str(self.jour)}
+                                              ).status_code, 200)
+            return sum(1 for q in ctx.captured_queries
+                       if 'stock_produit' in q['sql'])
+        self._iv()
+        self._nomenclature(self.inst, [('Panneau', 'panneau', 4)])
+        requetes_produits()
+        avec_1 = requetes_produits()
+        for k in range(5):
+            inst = self._chantier(f'JT-t{k}')
+            self._nomenclature(inst, [(f'Pan{k}', 'panneau', 2)])
+            self._iv(inst=inst)
+        self.assertEqual(requetes_produits(), avec_1)
+
     def test_sans_source_le_compteur_est_null_jamais_zero(self):
         ShotListSlot.objects.filter(company=self.company).delete()
         self._iv()
@@ -164,6 +261,7 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stop['photos_demandees'])
         self.assertIsNone(stop['checklist'])
         self.assertIsNone(stop['bilan_du_jour']['checklist'])
+        self.assertIsNone(stop['bilan_du_jour']['checklist_jour'])
         self.assertIsNone(stop['bilan_du_jour']['panneaux_poses'])
 
     def test_duree_sur_site_null_sans_arrivee_declaree(self):
@@ -191,11 +289,59 @@ class JourneeTerrainTests(TestCase):
                 company=self.company, preparation=prep, designation=nom,
                 quantite_requise=qte, charge=charge)
         demain = self._lire()['demain']
+        # ACHT1342 — aucune heure de départ prévue n'est stockée : null.
+        self.assertIsNone(demain['heure_depart_depot'])
         self.assertEqual(demain['installation'], self.inst.pk)
         self.assertEqual(demain['date'], str(self.jour + timedelta(days=1)))
         self.assertEqual(demain['a_charger'], [
             {'designation': 'Panneau', 'quantite': 60},
             {'designation': 'Rail', 'quantite': 4}])
+
+    def test_jour_chantier_rang_parmi_les_jours_de_pose(self):
+        """ACHT1342 — n = rang du jour parmi les jours de pose distincts du
+        chantier (annulée ignorée), total = leur nombre ; hors pose = null."""
+        un = timedelta(days=1)
+        self._iv(jour=self.jour - un)
+        self._iv(jour=self.jour - un)  # même date : un seul jour
+        self._iv()
+        self._iv(jour=self.jour + un)
+        self._iv(jour=self.jour + 2 * un, annulee=True)
+        self._iv(jour=self.jour - 5 * un, type_intervention='controle')
+        data = self._lire()
+        self.assertEqual(data['stops'][0]['jour_chantier'], {'n': 2, 'total': 3})
+        self.assertEqual(data['demain']['jour_chantier'], {'n': 3, 'total': 3})
+
+    def test_jour_chantier_regle_unique_duree_prevue_et_jour_sans_pose(self):
+        """Critique C4 — même scénario que planning et « Aujourd'hui » : pose
+        prévue sur 3 jours dès J-2, poses J-2 et J (J-1 sans pose) → 2 sur 3."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            duree_pose_jours=3, date_pose_prevue=self.jour - timedelta(days=2))
+        self._iv(jour=self.jour - timedelta(days=2))
+        self._iv()
+        self.assertEqual(self._lire()['stops'][0]['jour_chantier'], {'n': 2, 'total': 3})
+
+    def test_jour_chantier_null_hors_pose(self):
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.CONTROLE,
+            statut=Intervention.Statut.PRETE, technicien=self.user,
+            date_prevue=self.jour)
+        self.assertIsNone(self._lire()['stops'][0]['jour_chantier'])
+
+    def test_requetes_jour_chantier_independantes_du_nombre_d_arrets(self):
+        def mesurer():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self.api.get(URL, {'date': str(self.jour)}
+                                              ).status_code, 200)
+            return sum(1 for q in ctx.captured_queries
+                       if 'installations_intervention' in q['sql']
+                       and "'pose'" in q['sql'].replace('"', "'")
+                       and 'date_prevue' in q['sql'])
+        self._iv()
+        avec_1 = mesurer()
+        for _ in range(5):
+            self._iv(inst=self._chantier(f'JT-j{next(_seq)}'))
+        self.assertEqual(mesurer(), avec_1)
 
     def test_demain_d_un_autre_technicien_absent(self):
         autre = User.objects.create_user(

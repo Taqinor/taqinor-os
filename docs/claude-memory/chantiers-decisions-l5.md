@@ -35,3 +35,10 @@ client est la plainte n° 1 des clients d'installateurs solaires.
 - Leçon de méthode : Capterra, G2 et Reddit sont fermés aux outils de recherche ; le flux public des avis de l'App
   Store répond sans limite. Vérifier par une commande les dates et les comptes des données d'exemple avant de lancer
   des lanes de maquette.
+
+## Lot 2 (21-22/12/2026, PR #1719)
+Données, restes du lot 1 et transverse construits (25 tâches cochées) ; une seule date de pose et une seule règle du
+retard partout. Les dix écrans restent PROCHE de la maquette, aucun FIDÈLE : les onze tâches de fidélité restent
+ouvertes. Questions ouvertes pour Reda : D-CHL5-21 à 25 (saut d'étape par le Directeur, acte émis par le technicien,
+« à encaisser » avant la réception, promesse d'un message à chaque étape, nom d'un compte sans prénom ni nom).
+Reprise : `docs/audits/l5-chantiers/ETAT.md` et `PROMPT-SESSION-SUIVANTE.md` (lot 3).

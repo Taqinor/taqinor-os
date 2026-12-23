@@ -258,7 +258,10 @@ class DeuxPansTest(SimpleTestCase):
         socle = [dict(POSTES[0], poste=nom, pct=1.0) for nom in (
             'salissure', 'mismatch', 'lid', 'ohmique_dc', 'ohmique_ac',
             'qualite_module', 'indisponibilite')]
-        deux = _simuler(_layout(_zone(1, 10, 90.0), _zone(2, 6, 270.0)),
+        # D-ACAL-316 : sans Uc ni NOCT, le résultat est incomplet (P90 masqué).
+        materiel = _materiel(30.0)
+        materiel['module']['noct_c'] = 45.0
+        deux = _simuler(_layout(_zone(1, 10, 90.0), _zone(2, 6, 270.0)), materiel=materiel,
                         reglages=REGLAGES_SIGMAS, pertes=socle)
         for ligne in deux['production']['par_pan']:
             self.assertIsNotNone(ligne['p90_kwh'], ligne['pan'])

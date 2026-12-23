@@ -75,7 +75,7 @@ const CHAMPS = [
   ['moduleLongM', 'Module — grand côté (m)'],
   ['moduleCourtM', 'Module — petit côté (m)'],
   ['puissanceWc', 'Module — puissance (Wc)'],
-  ['modulesParTable', 'Modules par table'],
+  ['modulesParTable', 'Modules par table', 'Côte à côte le long de la rangée, grand côté dans la pente.'],
   ['alleeM', 'Allée entre rangées (m)', 'Imposée par vous ; laissée vide, elle est calculée contre l’ombre d’hiver.'],
 ]
 

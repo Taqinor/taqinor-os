@@ -19,9 +19,8 @@ chargement du module — aucune arête d'import statique cross-app depuis
     DEPANNAGE dans les N jours suivant la mise en service. DISTINCT de
     `sav.Ticket.est_recidive` (signal PAR-TICKET, réservé au module SAV) :
     ceci est un indicateur CHANTIER agrégé, ne duplique aucune logique SAV.
-  * `chantiers_en_retard` — chantiers dont `date_pose_prevue` est dépassée
-    alors que la pose n'a pas encore eu lieu (ce champ EST le bon usage ici :
-    contexte de planification, à la différence du sélecteur ci-dessus).
+  * `chantiers_en_retard` — chantiers en retard selon la règle unique du
+    module (ACHT1992 : `installations.selectors_lot.chantiers_en_retard_qs`).
 
 AUCUN prix d'achat / marge d'achat n'entre dans ce module (règle fondateur).
 Adjacence : NTDATA4 (dataset BI chantiers, `core.data_explorer`) reste au plan
@@ -285,36 +284,29 @@ def taux_reprise_post_mes(company, fenetre_jours=30, user=None):
 
 
 def chantiers_en_retard(company, user=None):
-    """CHT27 — chantiers dont `date_pose_prevue` est dépassée alors que la
-    pose n'a pas encore eu lieu (statut canonique strictement avant INSTALLE
-    dans `Installation.STATUT_ORDER` — couvre aussi les alias hérités, ex.
-    'pose_en_cours'/'raccordement_onee' → EN_COURS canonique). Ici
-    `date_pose_prevue` est le bon usage du champ (planification), à la
-    différence de `cycle_time_chantiers` qui l'évite pour les transitions."""
-    from apps.installations.models import Installation
-
-    seuil_index = Installation.STATUT_ORDER.index(Installation.Statut.INSTALLE)
-    statuts_avant_pose = [
-        value for value, _label in Installation.Statut.choices
-        if Installation.STATUT_ORDER.index(
-            Installation.canonical_statut(value)) < seuil_index
-    ]
+    """CHT27 / ACHT1992 — chantiers en retard selon la RÈGLE UNIQUE du module
+    (``installations.retard_chantier.retard_du_chantier`` : fin de pose
+    prévue, à défaut date de pose prévue, passée ; statut avant Installé ; non
+    annulé), lue par ``installations.selectors_lot.chantiers_en_retard_qs`` : le
+    cockpit et la liste des chantiers comptent les mêmes. ``jours_retard`` =
+    jours depuis la fin prévue (comme la règle) ; « Pose prévue » = LA date de
+    pose qui fait foi (rejeu 4 NEUF-A : la pose replanifiée, pas le champ
+    ``date_pose_prevue`` resté à l'ancienne date), lue EN LOT, à défaut la fin."""
+    from apps.installations.selectors_lot import (
+        chantiers_en_retard_qs, dates_de_pose_chantiers)
 
     aujourd_hui = aujourd_hui_local()
-    qs = (
-        borner_portee(Installation.objects.filter(
-            company=company, annule=False, date_pose_prevue__isnull=False,
-            date_pose_prevue__lt=aujourd_hui, statut__in=statuts_avant_pose), user, 'chantiers')
-        .select_related('client')
-        .order_by('date_pose_prevue'))
+    qs = list(borner_portee(chantiers_en_retard_qs(company, aujourd_hui),
+                            user, 'chantiers').select_related('client'))
+    poses = dates_de_pose_chantiers(qs, aujourd_hui)
 
     items = [
         {
             'installation_id': inst.id,
             'reference': inst.reference,
             'client': getattr(inst.client, 'nom', None),
-            'date_pose_prevue': str(inst.date_pose_prevue),
-            'jours_retard': (aujourd_hui - inst.date_pose_prevue).days,
+            'date_pose_prevue': str(poses.get(inst.pk) or inst.fin_prevue_retard),
+            'jours_retard': (aujourd_hui - inst.fin_prevue_retard).days,
         }
         for inst in qs
     ]

@@ -1,0 +1,170 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "majournee",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_majournee.png"
+  },
+  {
+   "etape": "chantiers",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_chantiers.png"
+  },
+  {
+   "etape": "fiche73",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_fiche73.png"
+  },
+  {
+   "etape": "fiche69",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_fiche69.png"
+  },
+  {
+   "etape": "planning",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_planning.png"
+  },
+  {
+   "etape": "materiel",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_materiel.png"
+  },
+  {
+   "etape": "aujourdhui",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_aujourdhui.png"
+  },
+  {
+   "etape": "demandes",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_demandes.png"
+  },
+  {
+   "etape": "toit",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_toit.png"
+  },
+  {
+   "etape": "fin",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8_technicien_fin.png"
+  }
+ ],
+ "mesures": {
+  "ecrans": [
+   {
+    "nom": "majournee",
+    "url": "/ma-journee",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE CHANTIERS TECHNICIEN Ma journée Chantiers Demandes d'achat Interventions Planification Parc installé Atelier Production Outillage Aujourd'hui Matériel Toutes les apps Déconnexion Bonjour Hamza Lundi 21 décembre Tout es"
+   },
+   {
+    "nom": "chantiers",
+    "url": "/chantiers",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE CHANTIERS TECHNICIEN Ma journée Chantiers Demandes d'achat Interventions Planification Parc installé Atelier Production Outillage Aujourd'hui Matériel Toutes les apps Déconnexion Chantiers FR R 1 chantier en cours Tous"
+   },
+   {
+    "nom": "fiche73",
+    "url": "/chantiers?id=73",
+    "logins": [
+     "demo_admin"
+    ],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE CHANTIERS TECHNICIEN Ma journée Chantiers Demandes d'achat Interventions Planification Parc installé Atelier Production Outillage Aujourd'hui Matériel Toutes les apps Déconnexion Chantiers FR R 1 chantier en cours Tous"
+   },
+   {
+    "nom": "fiche69",
+    "url": "/chantiers?id=69",
+    "logins": [
+     "demo_admin"
+    ],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE CHANTIERS TECHNICIEN Ma journée Chantiers Demandes d'achat Interventions Planification Parc installé Atelier Production Outillage Aujourd'hui Matériel Toutes les apps Déconnexion Chantiers FR R 1 chantier en cours Tous"
+   },
+   {
+    "nom": "planning",
+    "url": "/planning",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE TECHNICIEN Choisissez une application pour commencer. Toutes les apps Déconnexion ERP Agentique FR R Page introuvable (404) La page demandée n'existe pas ou a été déplacée. Retour à l'accueil"
+   },
+   {
+    "nom": "materiel",
+    "url": "/materiel",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE TECHNICIEN Choisissez une application pour commencer. Toutes les apps Déconnexion ERP Agentique FR R Page introuvable (404) La page demandée n'existe pas ou a été déplacée. Retour à l'accueil"
+   },
+   {
+    "nom": "aujourdhui",
+    "url": "/aujourdhui",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE TECHNICIEN Choisissez une application pour commencer. Toutes les apps Déconnexion ERP Agentique FR R Page introuvable (404) La page demandée n'existe pas ou a été déplacée. Retour à l'accueil"
+   },
+   {
+    "nom": "demandes",
+    "url": "/chantiers/demandes-achat",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE CHANTIERS TECHNICIEN Ma journée Chantiers Demandes d'achat Interventions Planification Parc installé Atelier Production Outillage Aujourd'hui Matériel Toutes les apps Déconnexion Chantiers FR R Demandes d'achat Réquisi"
+   },
+   {
+    "nom": "toit",
+    "url": "/ma-journee/sur-le-toit/4",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Usine Atlas Plast Pose Tout est envoyé 2 sur 5 aujourd'hui Arrivée 09:12 Arrivée déclarée, sans position 2 Sécurité En cours EPI portés (casque, gants, chaussures, harnais si hauteur) Consignation électrique effectuée (VAT) Zone de travail balisée et sécurisée"
+   },
+   {
+    "nom": "fin",
+    "url": "/ma-journee/fin-de-journee/4",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Fin de journée Usine Atlas Plast Lun. 21 déc. Aujourd'hui rempli par l'appli à renseigner panneaux posés 6 photos Check-list du jour : 6 sur 11 Numéros de série relevés aujourd'hui : 98 Au total : 98 sur 222 numéros relevés Un mot pour demain Dicter Tout est e"
+   }
+  ],
+  "mutations": []
+ },
+ "erreurs_script": [
+  "parc: TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('a:visible, button:visible').filter({ hasText: /Parc (posé|installé)/ }).first()\u001b[22m\n\u001b[2m    - locator resolved to <a href=\"/parc\" data-discover=\"true\" title=\"Parc installé\" class=\"sidebar-nav-item\">…</a>\u001b[2"
+ ]
+}

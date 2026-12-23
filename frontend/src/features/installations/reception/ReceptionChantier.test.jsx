@@ -61,12 +61,35 @@ const monter = (auth = null) => {
 describe('ACHT1380 — Réception avec le client', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
+  it('ACHT1405 · bandeau sans référence interne ; plus de lien « Tout le détail du chantier »', async () => {
+    preparer()
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-bandeau').textContent).not.toMatch(/CHT-\d/)
+    expect(screen.getByRole('link', { name: 'Retour aux chantiers' })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(screen.queryByRole('link', { name: 'Tout le détail du chantier' })).toBeNull()
+  })
+
   it('rejeu 5 — profil sans droit de lire les ventes : argent jamais demandé', async () => {
     preparer()
     monter({ role: 'user', role_nom: 'Technicien', permissions: ['installation_voir'] })
     await waitFor(() => expect(installationsApi.getInstallation).toHaveBeenCalled())
     await waitFor(() => expect(documentsApi.dossierContrats).toHaveBeenCalled())
     expect(installationsApi.getChantierArgent).not.toHaveBeenCalled()
+  })
+
+  it('rejeu lot 2 V6 — chantier hors de portée (404) : seul « introuvable », aucune lecture dépendante ne part', async () => {
+    preparer()
+    installationsApi.getInstallation.mockRejectedValue({ response: { status: 404 } })
+    monter()
+    expect(await screen.findByText("Ce chantier est introuvable ou vous n'y avez pas accès.")).toBeInTheDocument()
+    expect(installationsApi.getReservesChantier).not.toHaveBeenCalled()
+    expect(installationsApi.getPackRemise).not.toHaveBeenCalled()
+    expect(installationsApi.getChantierArgent).not.toHaveBeenCalled()
+    expect(documentsApi.dossierContrats).not.toHaveBeenCalled()
+    // Rejeu 2 N2 — la page garde une sortie : retour aux chantiers et retour arrière.
+    expect(screen.getByRole('link', { name: 'Retour aux chantiers' })).toHaveAttribute('href', '/chantiers')
+    expect(screen.getByRole('button', { name: 'Revenir en arrière' })).toBeInTheDocument()
   })
 
   it('affiche le reste à régler SERVI par argent, tel quel', async () => {
@@ -170,6 +193,9 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(carte.textContent).toMatch(/Manquant · facultatif/)
     expect(carte.textContent).toMatch(/ne se coche pas ici/)
     expect(screen.queryByRole('checkbox')).toBeNull()
+    // lot 2 — la case est cochée pour la pièce servie présente, vide sinon (plus de « ! »).
+    const cases = [...carte.querySelectorAll('li')].map((li) => li.querySelector('[aria-hidden="true"]').textContent)
+    expect(cases).toEqual(['✓', ''])
     expect(screen.getByRole('button', { name: 'Générer le pack de remise' })).toBeEnabled()
   })
 

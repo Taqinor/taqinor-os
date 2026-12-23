@@ -1,0 +1,155 @@
+{
+ "filtreEls": [
+  "BUTTON/null/En retard 2/false/false",
+  "BUTTON/button/Omar Tazi Casablanca CHT-202612-0001 à régler : En retard de 1 jour Matériel 10 / 10 H/null/false",
+  "BUTTON/button/Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT-202612-0004 à régler : En retard de 1 jour Matériel 6 / 6/null/false"
+ ],
+ "filtreRetardRows": [
+  "Omar Tazi Casablanca CHT-202612-0001 à régler : En retard de 1 jour Matériel 10 / 10 H",
+  "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT-202612-0004 à régler : En retard de 1 jour Matériel 6 / 6"
+ ],
+ "filtreReqs": [],
+ "url": "http://127.0.0.1:5261/chantiers",
+ "cols": [
+  "cte-col-signe",
+  "cte-col-materiel_commande",
+  "cte-col-planifie",
+  "cte-col-en_cours",
+  "cte-col-installe",
+  "cte-col-receptionne",
+  "cte-col-cloture"
+ ],
+ "pendantVoisine": [
+  {
+   "id": "cte-col-signe",
+   "depot": null,
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-materiel_commande",
+   "depot": null,
+   "cls": "cte-col cte-col--survol",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgb(12, 19, 53)"
+  },
+  {
+   "id": "cte-col-planifie",
+   "depot": "refuse",
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-en_cours",
+   "depot": "refuse",
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-installe",
+   "depot": "refuse",
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-receptionne",
+   "depot": "refuse",
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-cloture",
+   "depot": "refuse",
+   "cls": "cte-col cte-col--repliee cte-col--sans-carte",
+   "bg": "color(srgb 0.921569 0.913725 0.886274 / 0.6)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(12, 19, 53, 0.14)"
+  }
+ ],
+ "pendantInstalle": [
+  {
+   "id": "cte-col-signe",
+   "depot": null,
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-materiel_commande",
+   "depot": null,
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-planifie",
+   "depot": "refuse",
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-en_cours",
+   "depot": "refuse",
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-installe",
+   "depot": "refuse",
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-receptionne",
+   "depot": "refuse",
+   "cls": "cte-col",
+   "bg": "rgb(235, 233, 226)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "id": "cte-col-cloture",
+   "depot": "refuse",
+   "cls": "cte-col cte-col--repliee cte-col--sans-carte",
+   "bg": "color(srgb 0.921569 0.913725 0.886274 / 0.6)",
+   "outline": "none rgb(12, 19, 53)",
+   "border": "rgba(12, 19, 53, 0.14)"
+  }
+ ],
+ "toasts": [
+  "Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir.",
+  "Carte CHT-202612-0012 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+ ],
+ "writes": [
+  "POST http://127.0.0.1:5261/api/django/adminops/tracker-usage/"
+ ],
+ "api79": "signe",
+ "fiche68": "Chantier — CHT-202612-0001\nOmar Tazi — Casablanca\nCHT-202612-0001 · 14 panneaux · 2 onduleurs\nEn retard de 1 jour\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nSigné\nétape 1 sur 7 · pose le lundi 21 décembre\nSigné\n— étape en cours\nVous êtes ici\nMatériel commandé\n— étape à venir\nPlanifié\n— étape à venir\nEn cours\n— étape à venir\nprévu 21 déc.\nInstallé\n— étape à venir\nprévu 21 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nDemander l'acompte\n\nOuvrir la vente\nLe fil du chantier\nMatériel\n10 / 10\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:09\nChantier créé\nChantier créé à l'acceptation du devis DEV-DEMO-0003 par demo_admin\nPrêt à poser ?\n3 sur 4\nAcompte reçu\nen attente\nMatériel complet\n10 / 10\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n21 déc. · Hamza Chef\nL'argent\nVendu\n110 400 DH\nEncaissé\n0 DH\nReste\n110 400 DH\n\nProchaine échéance : Acompte, à facturer.\n\nOmar Tazi\n\n12 Boulevard Zerktouni, Casablanca\n\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nOuvrir tout le détail",
+ "pilotage": "Chantiers en retard\nCHANTIER\tCLIENT\tPOSE PRÉVUE\tRETARD\nCHT-202612-0001\tTazi\t2026-12-28\t1 j\nCHT-202612-0004\tIdrissi\t2026-12-21\t1 j\nTranches",
+ "apiAuj": [
+  "i 22 décembre\",\"synthese\":{\"date\":\"2026-12-22\",\"en_cours\":13,\"a_l_heure\":11,\"en_retard\":2,\"par_etape\":[{\"cle\":\"signe\",\"libelle\":\"Signé\",\"nombre\":3,\"a_encaisser_ttc\":null},{\"cle\":\"materiel_commande\",\"libelle\":\"Matériel commandé\",\"nombre\":1,\"a_encaisser_ttc\":null},{\"cle\":\"planifie\",\"libe",
+  "libelle\":\"Clôturé\",\"nombre\":0,\"a_encaisser_ttc\":null}],\"filtres\":{\"tous\":13,\"en_retard\":2,\"materiel_manquant\":1,\"prets_a_poser\":1},\"badge_materiel\":1,\"retards\":[{\"installation_id\":68,\"reference\":\"CHT-202612-0001\",\"client\":\"Omar Tazi\",\"ville\":\"Casablanca\",\"jours_retard\":1,\"fin_prevue\":\"",
+  "ference\":\"CHT-202612-0004\",\"client\":\"Villa Idrissi\",\"ville\":\"Mohammedia\",\"jours_retard\":1,\"fin_prevue\":\"2026-12-21\",\"cause\":null}],\"prets_a_poser\":{\"nombre\":1,\"chantiers\":[{\"installation_id\":69,\"reference\":\"CHT-202612-0002\",\"client\":\"Youssef Bennani\",\"ville\":\"Casablanca\",\"resume\":\"Maté",
+  "iale\":\"Y\",\"statut\":\"dispo\",\"motif\":null,\"jusquau\":null}]},\"a_regler\":[{\"genre\":\"retard\",\"installation_id\":68,\"reference\":\"CHT-202612-0001\",\"titre\":\"Omar Tazi — Casablanca\",\"detail\":\"En retard de 1 jour.\",\"bouton\":\"Replanifier et prévenir\",\"geste\":\"replanifier_prevenir\"},{\"genre\":\"retar",
+  "\"reference\":\"CHT-202612-0004\",\"titre\":\"Villa Idrissi — Mohammedia\",\"detail\":\"En retard de 1 jour.\",\"bouton\":\"Replanifier et prévenir\",\"geste\":\"replanifier_prevenir\"},{\"genre\":\"manque\",\"installation_id\":81,\"reference\":\"CHT-202612-0013\",\"titre\":\"Riad Fassi — Fès\",\"detail\":\"2 articles man"
+ ]
+}

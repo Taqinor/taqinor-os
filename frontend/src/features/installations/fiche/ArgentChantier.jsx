@@ -32,7 +32,19 @@ function Montant({ libelle, valeur }) {
   )
 }
 
-export default function ArgentChantier({ argent = null }) {
+// « à facturer » est un lien (maquette, bleu) quand l'appelant sait où facturer
+// (`facturer` = {href, onClick} : la vente du devis lié) ; sinon le mot reste en gras.
+function AFacturer({ facturer }) {
+  if (!facturer?.href) return <strong style={{ color: 'var(--ch-texte-1)' }}>à facturer</strong>
+  const clic = (e) => {
+    if (!facturer.onClick || e.metaKey || e.ctrlKey || e.shiftKey) return
+    e.preventDefault()
+    facturer.onClick()
+  }
+  return <a className="ch-argent__facturer" href={facturer.href} onClick={clic}>à facturer</a>
+}
+
+export default function ArgentChantier({ argent = null, facturer = null }) {
   if (!argent || typeof argent !== 'object' || !('vendu_ttc' in argent)) return null
   const vendu = toNumber(argent.vendu_ttc)
   const encaisse = toNumber(argent.encaisse_ttc)
@@ -55,7 +67,7 @@ export default function ArgentChantier({ argent = null }) {
       <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--ch-texte-2)' }}>
         {'Prochaine échéance : '}
         {echeance?.libelle || A_RENSEIGNER}
-        {echeance?.a_facturer === true ? <>, <strong style={{ color: 'var(--ch-texte-1)' }}>à facturer</strong></> : null}.
+        {echeance?.a_facturer === true ? <>, <AFacturer facturer={facturer} /></> : null}.
       </p>
       {cout && typeof cout === 'object' ? (
         <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--ch-texte-3)' }} data-cout="">

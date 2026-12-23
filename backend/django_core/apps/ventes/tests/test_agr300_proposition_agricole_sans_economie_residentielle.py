@@ -148,7 +148,9 @@ class Agr300PropositionReelleTests(TestCase):
                 {'code': 'calibre_disjoncteur_deduit',
                  'champ': 'kit.disjoncteur_ac', 'message': phrase},
                 {'code': 'ratio_champ_pompe', 'champ': 'champ.kwc',
-                 'message': 'Champ publiable'}])
+                 'message': 'Champ hors bande'},
+                {'code': 'variateur_suivant', 'champ': 'variateur',
+                 'message': 'Variateur publiable'}])
         devis = self._devis('DEV-AGR300-F3', 'agricole', LIGNES_POMPAGE, etude)
         p = self._payload(self._lien(devis))
         blob = json.dumps(p, ensure_ascii=False)
@@ -156,7 +158,8 @@ class Agr300PropositionReelleTests(TestCase):
         self.assertNotIn('calibre_disjoncteur_deduit', blob)
         self.assertNotIn('hypothese', json.dumps(p['quote']['etude']['kit']))
         self.assertEqual([a['code'] for a in p['quote']['etude']['alertes_pompage']],
-                         ['ratio_champ_pompe'])
+                         ['variateur_suivant'])
+        self.assertNotIn('hors de la bande', blob)
         self.assertEqual(p['quote']['etude']['kit']['inclus'][0]['cle'],
                          'disjoncteur_ac')
         self.assertIn('synthese_agricole', p)

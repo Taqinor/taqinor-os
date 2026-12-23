@@ -1,0 +1,78 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "detail72",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p9_detail72.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "api": {
+   "69": {
+    "s": 200,
+    "champs": "{\"devis_reference\":\"DEV-L5-01\",\"lead_nom\":null,\"divergence_devis\":{\"diverge\":false,\"lignes\":[]},\"client_site\":{\"nom\":\"Youssef Bennani\",\"suivi_par\":null,\"adresse\":\"14 rue des Orangers, Californie, Casablanca\",\"acces\":null,\"telephone\":\"+212600000700\",\"itineraire_possible\":true},\"devis\":2280,\"lead\":null}",
+    "devis": {
+     "s": 200,
+     "champs": "{\"lead_nom\":null,\"lead_facture_hiver\":null,\"lead_type_installation\":null,\"lead_meta_ad_id\":null,\"lead_valeurs_modifiees\":null,\"lead\":null,\"created_by\":6165}"
+    }
+   },
+   "72": {
+    "s": 200,
+    "champs": "{\"devis_reference\":\"DEV-L5-04\",\"lead_nom\":null,\"divergence_devis\":{\"diverge\":false,\"lignes\":[]},\"client_site\":{\"nom\":\"Hôtel Al Kasbah\",\"suivi_par\":null,\"adresse\":\"Route de Fès, Marrakech\",\"acces\":null,\"telephone\":\"+212600000703\",\"itineraire_possible\":true},\"devis\":2283,\"lead\":null}",
+    "devis": {
+     "s": 200,
+     "champs": "{\"lead_nom\":null,\"lead_facture_hiver\":null,\"lead_type_installation\":null,\"lead_meta_ad_id\":null,\"lead_valeurs_modifiees\":null,\"lead\":null,\"created_by\":6165}"
+    }
+   },
+   "74": {
+    "s": 200,
+    "champs": "{\"devis_reference\":\"DEV-L5-06\",\"lead_nom\":null,\"divergence_devis\":{\"diverge\":false,\"lignes\":[]},\"client_site\":{\"nom\":\"Coopérative Agdal\",\"suivi_par\":null,\"adresse\":\"Route de Meknès, Agdal, Meknès\",\"acces\":null,\"telephone\":\"+212600000705\",\"itineraire_possible\":true},\"devis\":2285,\"lead\":null}",
+    "devis": {
+     "s": 200,
+     "champs": "{\"lead_nom\":null,\"lead_facture_hiver\":null,\"lead_type_installation\":null,\"lead_meta_ad_id\":null,\"lead_valeurs_modifiees\":null,\"lead\":null,\"created_by\":6165}"
+    }
+   },
+   "75": {
+    "s": 200,
+    "champs": "{\"devis_reference\":\"DEV-L5-07\",\"lead_nom\":null,\"divergence_devis\":{\"diverge\":false,\"lignes\":[]},\"client_site\":{\"nom\":\"Omar Chraibi\",\"suivi_par\":null,\"adresse\":\"Villa Chraibi, Souissi, Rabat\",\"acces\":null,\"telephone\":\"+212600000706\",\"itineraire_possible\":true},\"devis\":2286,\"lead\":null}",
+    "devis": {
+     "s": 200,
+     "champs": "{\"lead_nom\":null,\"lead_facture_hiver\":null,\"lead_type_installation\":null,\"lead_meta_ad_id\":null,\"lead_valeurs_modifiees\":null,\"lead\":null,\"created_by\":6165}"
+    }
+   }
+  },
+  "detail72_onglet1": "Chantier — CHT-202612-0005\nHôtel Al Kasbah — Marrakech\nCHT-202612-0005 · Industriel / Commercial · 64 panneaux · 37 kWc · 3 onduleurs\nEn retard de 3 jours\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nEn cours\nétape 4 sur 7 · pose le jeudi 24 décembre, Équipe Karim\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape faite\n21 déc.\nEn cours\n— étape en cours\nVous êtes ici\nInstallé\n— étape à venir\nprévu 24 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nTerminer la pose\n\nÉcrire sur WhatsApp\nReplanifier la pose\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:23\nCamionnette au garage : reprise prévue mardi, client à prévenir.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Planifié → En cours\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Matériel commandé → Planifié\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Signé → Matériel commandé\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation INST-STD soldée par DEV-L5-04 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation TAB-ACDC soldée par DEV-L5-04 (1 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation STR-AC soldée par DEV-L5-04 (64 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation FIX-KIT soldée par DEV-L5-04 (6 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation OND-10KR soldée par DEV-L5-04 (3 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRéservation PAN-550M soldée par DEV-L5-04 (64 déjà sorti(s) par la vente).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier créé\nChantier créé à l'acceptation du devis DEV-L5-04 par demo_admin\nLun. 7\nPaiement reçu : 93 000 DH\nVirement · FAC-202612-0004\nPrêt à poser ?\n4 sur 4\nAcompte reçu\n93 000 DH\nMatériel complet\n6 / 6\nDossier réseau (loi 82-21)\nNon concerné.\nDate et équipe\n24 déc. · Équipe Karim\nL'argent\nVendu\n310 000 DH\nEncaissé\n93 000 DH\nReste\n217 000 DH\n\nProchaine échéance : Livraison du matériel, à facturer.\n\nCoût prévu 180 860 DH · dépensé à ce jour à renseigner (vous seul le voyez)\n\nHôtel Al Kasbah\n\nRoute de Fès, Marrakech\n\nAppeler\nWhatsApp\nItinéraire\nTout le détail\nReplier le détail\nAperçu\nJalons & gates\nMatériel & BC\nPhotos\nInterventions\nDocuments & historique\nContrats\nPrêt ",
+  "detail72_pose": [
+   "Date de pose prévue : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21",
+   "Pose prévue le\n\nDate de l'intervention de pose : elle fait foi, à modifier dans l'onglet Interventions"
+  ],
+  "detail72_inputs": [
+   "Écrire une note sur ce chantier=",
+   "ch-ref=CHT-202612-0005",
+   "ch-rac=—",
+   "ch-type=Industriel / Commercial",
+   "ch-cli=Hôtel Al Kasbah",
+   "ch-dev=DEV-L5-04",
+   "ch-tec=Karim Poseur",
+   "ch-adr=Route de Fès, Marrakech",
+   "ch-ville=Marrakech",
+   "ch-pp=2026-12-24",
+   "ch-pr=",
+   "ch-kwc=37.00",
+   "ch-je=",
+   "ch-jr=",
+   "ch-contact-nom=",
+   "ch-contact-tel=",
+   "ch-horaires=",
+   "ch-psous=",
+   "ch-dref=",
+   "ch-dop=",
+   "ch-ddep=",
+   "ch-dapp="
+  ]
+ }
+}

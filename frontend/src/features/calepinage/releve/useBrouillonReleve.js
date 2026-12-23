@@ -51,11 +51,12 @@ export const lireBrouillon = (id) => lire(cle(id, 'brouillon')) ?? {}
 /** Le pan en attente (`{ zoneId, champs }`) ou `null`. */
 export const lirePanEnAttente = (id) => lire(cle(id, 'pan'))
 
-/** Le nombre de MESURES gardées (Longueur, Largeur, pente, orientation) — ce que la note compte. */
+/** Le nombre de MESURES gardées (Longueur, Largeur, pente, orientation, chaque obstacle) — ce que la note compte. */
 export function compterMesures(brouillon) {
   const b = brouillon ?? {}
   return ['Longueur', 'Largeur', 'pente'].filter((k) => !videOuNul(b[k])).length
     + (!videOuNul(b.azimutMain) || !videOuNul(b.boussole?.azimutDeg) ? 1 : 0)
+    + (b.obstacles?.length ?? 0)
 }
 
 export default function useBrouillonReleve(calepinageId) {

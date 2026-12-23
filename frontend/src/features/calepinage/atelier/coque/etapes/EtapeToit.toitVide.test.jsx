@@ -225,4 +225,37 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
     expect(await screen.findByTestId('cal-panneaux-option-facture')).toBeInTheDocument()
     expect(screen.queryByTestId('cal-panneaux-champ-sol')).toBeNull()
   })
+  // M1 — à la réouverture l'outil se place sur le pan enregistré comme actif : vide, alors que la pose est sur l'autre.
+  describe('pan ouvert vide, la pose est sur un autre pan', () => {
+    const T = [[0, 0], [10, 0], [10, 6]]
+    const Z1 = { id: 'a1', label: 'Zone 1', vertices: T, geometry: { count: 8, kwc: 5.72, panels: Array.from({ length: 8 }, () => ({})), moduleId: 'p-715' } }
+    const Z2 = { id: 'a2', label: 'Zone 2', vertices: T, geometry: { count: 0, kwc: 0, panels: [] } }
+    function outilVide() {
+      const outil = document.createElement('div')
+      outil.innerHTML = `<input id="rp9-need-input" value="5"><p id="rp9-need-note" data-tiennent="0">5 demandés — Aucun module : le retrait vide ce pan. On pose 0.</p>
+        <span id="rp9-reco-panels">0 × 715 W</span><span id="rp9-reco-kwc">0 kWc</span>
+        <select id="rp9-pan-module-select"><option value="" selected>Module par défaut</option><option value="p-715">Panneau 715</option></select>`
+      document.body.appendChild(outil)
+    }
+    beforeEach(() => {
+      outilVide()
+      calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [{ module: { id: 'p-715', libelle: 'Panneau 715' } }] } })
+    })
+    it('les phrases nomment le pan ouvert et disent où est la pose', async () => {
+      rendrePanneaux({ activeAreaId: 'a2', zones: [Z1, Z2] })
+      const max = await screen.findByTestId('cal-panneaux-option-max')
+      await waitFor(() => expect(max).toHaveTextContent('Sur le pan Zone 2 : aucun panneau ne tient : le retrait vide ce pan · 8 panneaux posés sur Zone 1'))
+      expect(document.body).not.toHaveTextContent(/ne tient sur ce toit/)
+      const module = screen.getByTestId('cal-panneaux-module')
+      await waitFor(() => expect(module).toHaveTextContent('8 panneaux sur Zone 1 : Panneau 715'))
+      expect(module).toHaveTextContent('Aucun panneau choisi sur le pan Zone 2')
+      expect(module).not.toHaveTextContent('720')
+    })
+    it('un seul pan tracé : « ce toit » reste la phrase', async () => {
+      rendrePanneaux({ activeAreaId: 'a2', zones: [Z2] })
+      const max = await screen.findByTestId('cal-panneaux-option-max')
+      await waitFor(() => expect(max).toHaveTextContent('Aucun panneau ne tient sur ce toit : le retrait vide ce pan'))
+      expect(max).not.toHaveTextContent('posés sur')
+    })
+  })
 })

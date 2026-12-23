@@ -1,0 +1,120 @@
+{
+ "requetes_en_echec": [
+  {
+   "etape": "patch",
+   "status": 409,
+   "method": "PATCH",
+   "url": "/api/django/installations/chantiers/79/"
+  }
+ ],
+ "console": [
+  {
+   "etape": "patch",
+   "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  }
+ ],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "par etape",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p7_responsable_avant.png"
+  },
+  {
+   "etape": "glisser",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p7_responsable_pendant.png"
+  },
+  {
+   "etape": "glisser",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p7_responsable_apres.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [
+   {
+    "etape": "login rev_responsable",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/token/",
+    "b": "{}"
+   },
+   {
+    "etape": "login rev_responsable",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/adminops/tracker-usage/",
+    "b": "{\"ok\":true}"
+   },
+   {
+    "etape": "login rev_responsable",
+    "m": "POST",
+    "s": 200,
+    "u": "/api/django/crm/appareils-equipe/ce-navigateur/",
+    "b": "{\"id\":68,\"appareil_id\":\"89362faf-0657-42ba-97fe-b3c9207d4d90\",\"libelle\":\"Responsable — Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)\",\"cree_par\":6165,\"cree_par_nom\":\"Responsable\",\"created_at\":\"2026-12-22T02:56:21.395616Z\"}"
+   },
+   {
+    "etape": "patch",
+    "m": "PATCH",
+    "s": 409,
+    "u": "/api/django/installations/chantiers/79/",
+    "b": "{\"detail\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"statut\":[\"Passage de Signé à Installé refusé : un pas à la fois.\"],\"error\":{\"code\":\"state_conflict\",\"message\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"fields\":null,\"request_id\":\"5c81909be2ae4d73a8f071cbd3856613\"}}"
+   }
+  ],
+  "requetes_ecriture": [
+   "login rev_responsable POST /api/django/token/",
+   "login rev_responsable POST /api/django/adminops/tracker-usage/",
+   "login rev_responsable POST /api/django/crm/appareils-equipe/ce-navigateur/",
+   "patch PATCH /api/django/installations/chantiers/79/"
+  ],
+  "statut_avant": "signe",
+  "legende": "Glisser une carte d'une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l'écran dit quoi.",
+  "colonnes": [
+   "Signé @123,156",
+   "Matériel commandé @326,156",
+   "Planifié @530,156",
+   "En cours @733,156",
+   "Installé @936,156",
+   "Réceptionné @1140,156",
+   "Clôturé @1352,154"
+  ],
+  "drag": {
+   "cb": {
+    "x": 129,
+    "y": 218,
+    "width": 151.328125,
+    "height": 18
+   },
+   "cb2": {
+    "x": 129,
+    "y": 218,
+    "width": 151.328125,
+    "height": 18
+   },
+   "tgt": {
+    "x": 1018.0078125,
+    "y": 293,
+    "txt": "Installé\n2"
+   }
+  },
+  "bandeau_t025": null,
+  "apres_glisser": {
+   "dialog": "ERR locator.innerText: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=dialog], [r",
+   "toasts": [
+    "Carte CHT-202612-0012 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+   ],
+   "refus": [
+    "Par étape",
+    "Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir.",
+    "Carte CHT-202612-0012 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+   ],
+   "boutons_dialog": []
+  },
+  "passer_outre_bouton": 0,
+  "statut_apres_glisser": "signe",
+  "patch": {
+   "status": 409,
+   "body": "{\"detail\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"statut\":[\"Passage de Signé à Installé refusé : un pas à la fois.\"],\"error\":{\"code\":\"state_conflict\",\"message\":\"Passage de Signé à Installé refusé : un pas à la fois.\",\"fields\":null,\"request_id\":\"5c81909be2ae4d73a8f071cbd3856613\"}}"
+  },
+  "statut_apres_patch": "signe"
+ }
+}

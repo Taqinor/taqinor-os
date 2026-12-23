@@ -85,6 +85,28 @@ class PlanningSemaineTests(TestCase):
                 self.assertIs(item['peut_modifier'], attendu)
             self.assertEqual(set(cartes[0]), set(CONTRAT['equipes'][0]['jours'][0]['cartes'][0]))
 
+    def test_jour_n_sur_m_regle_unique(self):
+        """Critique C4 — même scénario que « Ma journée » et « Aujourd'hui » :
+        pose prévue sur 3 jours dès lundi, poses lundi et mercredi → mercredi
+        2 sur 3 ; deux poses le même jour sans durée → 1 sur 1 ; hors pose → null."""
+        mercredi = LUNDI + datetime.timedelta(days=2)
+        a = self._chantier('Usine', duree_pose_jours=3, date_pose_prevue=LUNDI)
+        lundi_a, mercredi_a = self._interv(a, LUNDI), self._interv(a, mercredi)
+        b = self._chantier('Riad')
+        b1, b2 = self._interv(b, LUNDI + datetime.timedelta(days=1)), \
+            self._interv(b, LUNDI + datetime.timedelta(days=1))
+        controle = Intervention.objects.create(
+            company=self.company, installation=b, type_intervention='controle',
+            date_prevue=LUNDI + datetime.timedelta(days=3), equipe_ref=self.equipe)
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        cartes = {c['intervention_id']: (c['jour_rang'], c['jour_total'])
+                  for e in r.data['equipes'] for j in e['jours'] for c in j['cartes']}
+        self.assertEqual(cartes[lundi_a.id], (1, 3))
+        self.assertEqual(cartes[mercredi_a.id], (2, 3))
+        self.assertEqual((cartes[b1.id], cartes[b2.id]), ((1, 1), (1, 1)))
+        self.assertEqual(cartes[controle.id], (None, None))
+
     def test_conflit_d_une_equipe_sur_deux_chantiers_le_meme_jour_servi(self):
         a, b = self._chantier('Usine'), self._chantier('Riad')
         ia, ib = self._interv(a, LUNDI), self._interv(b, LUNDI)
@@ -170,6 +192,59 @@ class PlanningSemaineTests(TestCase):
         self.assertEqual((sans['nb_cartes'], sans['jours_en_double']), (2, []))
         ligne = next(x for x in r.data['equipes'] if x['equipe_id'] is None)
         self.assertFalse(any(c['conflit'] for c in ligne['jours'][0]['cartes']))
+
+    def test_chantier_date_sans_intervention_dans_la_grille(self):
+        """Lot 2, cohérence 3 — Villa Idrissi (Planifié, ``date_pose_prevue``
+        posée par le passage à « Planifié », aucune intervention de pose)
+        n'était ni dans la grille ni dans « À placer ». Il est servi dans la
+        ligne « Sans équipe », sans intervention ni « jour N sur M » inventés."""
+        jour = LUNDI + datetime.timedelta(days=2)
+        idrissi = self._chantier('Idrissi', statut=Installation.Statut.PLANIFIE, date_pose_prevue=jour)
+        self._chantier('Plus tard', statut=Installation.Statut.PLANIFIE,
+                       date_pose_prevue=LUNDI + datetime.timedelta(days=9))
+        # La pose datée par une intervention garde sa seule carte (pas de doublon).
+        couvert = self._chantier('Couvert', statut=Installation.Statut.PLANIFIE, date_pose_prevue=LUNDI)
+        self._interv(couvert, LUNDI + datetime.timedelta(days=1))
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne = next(x for x in r.data['equipes'] if x['equipe_id'] is None and x['technicien_id'] is None)
+        cartes = [(j['date'], c['installation_id'], c['intervention_id'], c['jour_rang'], c['conflit'])
+                  for j in ligne['jours'] for c in j['cartes']]
+        self.assertEqual(cartes, [(jour.isoformat(), idrissi.id, None, None, False)])
+        self.assertNotIn(idrissi.id, [x['installation_id'] for x in r.data['a_placer']])
+        sans = next(x for x in r.data['charge'] if x['equipe_id'] is None and x['technicien_id'] is None)
+        self.assertEqual((sans['nb_cartes'], sans['jours_occupes'], sans['jours_en_double']), (1, 1, []))
+        hamza = [c['installation_id'] for x in r.data['equipes'] if x['equipe_id'] == self.equipe.id
+                 for j in x['jours'] for c in j['cartes']]
+        self.assertEqual(hamza, [couvert.id])
+
+    def test_pose_d_un_technicien_sans_equipe_rangee_sous_son_nom(self):
+        """ACHT1430 — ni « Sans équipe » ni l'identifiant de connexion : le
+        nom (à défaut le courriel) du technicien."""
+        youssef = User.objects.create_user(
+            username=f'acht1430-{next(_seq)}', password='x',
+            company=self.company, first_name='Youssef', last_name='Alami',
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        sans_nom = User.objects.create_user(
+            username=f'acht1430-b-{next(_seq)}', password='x',
+            company=self.company, email='zed@example.invalid',
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        for u, ch in ((youssef, 'Usine'), (sans_nom, 'Riad')):
+            iv = self._interv(self._chantier(ch), LUNDI, equipe=False)
+            iv.technicien = u
+            iv.save(update_fields=['technicien'])
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        lignes = {e['nom']: e for e in r.data['equipes']}
+        self.assertEqual(lignes['Youssef Alami']['technicien_id'], youssef.id)
+        self.assertIsNone(lignes['Youssef Alami']['equipe_id'])
+        self.assertEqual(len(lignes['Youssef Alami']['jours'][0]['cartes']), 1)
+        self.assertIn('zed@example.invalid', lignes)
+        self.assertNotIn('Sans équipe', lignes)
+        self.assertEqual(r.data['conflits'], [])
+        self.assertEqual(
+            {c['nom'] for c in r.data['charge'] if c['technicien_id']},
+            {'Youssef Alami', 'zed@example.invalid'})
 
     def test_equipe_au_nom_blanc_sans_initiale(self):
         """CRITIQUE (facultatif) — un nom d'équipe blanc ne lève plus

@@ -47,6 +47,19 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(texte).not.toMatch(/\b(DH|MAD|HT|TTC)\b|€/)
   })
 
+  it('unité accordée à la quantité : « 20 m de câble… », « 216 unités de panneau »', async () => {
+    const { container } = await rendre(reponse((d) => {
+      d.a_charger.equipes[0].lignes = [
+        { designation: 'Câble solaire 6 mm² (au mètre)', quantite: 20, unite: 'unité' },
+        { designation: 'Panneau', quantite: 216, unite: 'unité' },
+      ]
+    }))
+    const texte = container.querySelector('.mat-equipe').textContent
+    expect(texte).toContain('20 m de câble solaire 6 mm²')
+    expect(texte).toContain('216 unités de panneau')
+    expect(texte).not.toMatch(/au mètre|unité de câble/)
+  })
+
   it('un seul bouton or : « Préparer la commande (3 articles) »', async () => {
     const { container } = await rendre()
     const ors = container.querySelectorAll('.mat-bouton-or')
@@ -85,6 +98,17 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(screen.getByRole('link', { name: 'BCF-2026-0009' })).toBeTruthy()
     expect(mocks.commanderBesoin).toHaveBeenCalledWith(103, { produits: [81, 12] })
     expect(mocks.commanderBesoin).toHaveBeenCalledWith(105, { produits: [82] })
+  })
+
+  it('lot 2 · un chantier complet qui « attend l’acompte » dit le texte servi, sans « Fixer la date »', async () => {
+    await rendre(reponse((d) => {
+      const c = d.chantiers.find((x) => x.etat === 'complet')
+      c.ligne_etat = "Complet, attend l'acompte"
+      c.geste = null
+    }))
+    const ligne = screen.getByText("Complet, attend l'acompte").closest('li')
+    expect(within(ligne).queryByText('Fixer la date')).toBeNull()
+    expect(within(ligne).queryByRole('button')).toBeNull()
   })
 
   it('ligne Riad Fassi : la pastille seule, aucun bouton de ligne (maquette)', async () => {
@@ -133,14 +157,36 @@ describe('MaterielChantiers — rejeu 4 F2', () => {
   it('pastille sans jour : « à dater » en une ligne ; « 1 jour de pose » au singulier, « 2 jours » au pluriel', async () => {
     const { container } = await rendre(reponse((d) => {
       d.deja_sur_chantier[0].jour = null
+      d.deja_sur_chantier[0].date_pose = null
       d.poses_7_jours.jours = 1
     }))
     expect(container.querySelector('.mat-tuile--pose b').textContent).toBe('à dater')
     expect(container.textContent).not.toMatch(/jour à renseigner/)
-    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour de pose/)
+    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour où une pose commence/)
     cleanup()
     const deux = await rendre(reponse((d) => { d.poses_7_jours.jours = 2 }))
-    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours de pose/)
+    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours où une pose commence/)
+  })
+})
+
+describe('MaterielChantiers — NEUF-5 rejeu 3', () => {
+  it('en pose sans pose ce jour-là : la tuile dit la date de pose servie, jamais « à dater »', async () => {
+    const { container } = await rendre(reponse((d) => {
+      Object.assign(d.deja_sur_chantier[0], { jour: null, jours_total: null, date_pose: '2026-12-24' })
+    }))
+    const tuile = container.querySelector('.mat-tuile--pose')
+    expect(tuile.textContent).not.toMatch(/à dater/)
+    expect(tuile.textContent).toMatch(/^pose24\s*déc/)
+  })
+})
+
+describe('MaterielChantiers — NEUF-4 rejeu 3', () => {
+  it('le bandeau compte des JOURS de début de pose et le dit : jamais « prêt » (mot des chantiers prêts à poser)', async () => {
+    const { container } = await rendre()
+    const bandeau = container.querySelector('.mat-sept')
+    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 au matériel complet et 2 avec un manque$/)
+    expect(bandeau.textContent).not.toMatch(/prêt/)
+    expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/complet$/)
   })
 })
 
@@ -173,6 +219,27 @@ describe('MaterielChantiers — réponse réduite et plafond (variantes du contr
     render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
     await screen.findByText('À commander maintenant')
     expect(screen.queryByText(/Liste limitée/)).toBeNull()
+  })
+
+  it('ACHT1403 : la ligne de plafond est dans la liste « Par chantier », pas au-dessus des comptes', async () => {
+    await rendre()
+    const note = screen.getByText(/Liste limitée à 60 chantiers à venir sur 64/)
+    expect(note.closest('section[aria-label="Par chantier, dans l\'ordre des poses"]')).not.toBeNull()
+  })
+
+  it('ACHT1403 : après une recherche, le sous-titre de la liste compte ce qui est listé', async () => {
+    const r = reponse()
+    await rendre(r)
+    const liste = screen.getByRole('region', { name: /Par chantier/ })
+    expect(within(liste).getByText(`${r.data.chantiers.length} à venir, ${r.data.deja_sur_chantier.length} sur le chantier`)).toBeTruthy()
+    await userEvent.setup().type(screen.getByRole('searchbox', { name: /Rechercher/ }), 'Riad')
+    const nb = r.data.chantiers.filter((c) => /riad/i.test(c.client)).length
+    expect(within(liste).getByText(new RegExp(`^${nb} à venir, \\d+ sur le chantier, selon la recherche$`))).toBeTruthy()
+  })
+
+  it('ACHT1403 : titre d’onglet « Chantiers — Matériel »', async () => {
+    await rendre()
+    expect(document.title).toBe('Chantiers — Matériel')
   })
 })
 

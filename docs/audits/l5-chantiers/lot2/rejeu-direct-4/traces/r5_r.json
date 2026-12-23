@@ -1,0 +1,48 @@
+{
+ "after": "Avant (1)\nAjouter\nAvant",
+ "filImgs": [],
+ "filTop": "\nMar. 22\n03:47\n1 photo ajoutée\npar Responsable\nMar. 22\n02:39\nRejeu L2 direct n°3 : note de test du Directeur (à ignorer)\npar Directeur\nMar. 22\n01:25\nRejeu L2 direct n°2 : note de test du relecteur (à ignorer)\npar Directeur\nMar. 22\n00:37\nRejeu L2 direct : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n23:18\nRelecture lot 2 : note de test du relecteur (à ignorer)\npar Directeur\nLun. 21\n22:23\nPortail : sonner deux fois, chien dans la cour.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate",
+ "compteurs": {
+  "materiel": null,
+  "photos": 1,
+  "documents": 0
+ },
+ "entrees": [
+  {
+   "id": "photo-153",
+   "genre": "photo",
+   "date_heure": "2026-12-22T03:47:26+00:00",
+   "titre": "1 photo ajoutée",
+   "detail": null,
+   "auteur": "Responsable",
+   "lien": null,
+   "vignettes": [
+    {
+     "id": 153,
+     "url": "/api/django/records/attachments/153/download/",
+     "nom": "photo_test.png"
+    }
+   ]
+  },
+  {
+   "id": "note-152",
+   "genre": "note",
+   "date_heure": "2026-12-22T02:39:36+00:00",
+   "titre": "Rejeu L2 direct n°3 : note de test du Directeur (à ignorer)",
+   "detail": null,
+   "auteur": "Directeur",
+   "lien": null,
+   "vignettes": null
+  },
+  {
+   "id": "note-148",
+   "genre": "note",
+   "date_heure": "2026-12-22T01:25:52+00:00",
+   "titre": "Rejeu L2 direct n°2 : note de test du relecteur (à ignorer)",
+   "detail": null,
+   "auteur": "Directeur",
+   "lien": null,
+   "vignettes": null
+  }
+ ]
+}

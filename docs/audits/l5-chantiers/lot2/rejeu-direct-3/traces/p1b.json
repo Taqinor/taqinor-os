@@ -1,0 +1,413 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "vue Par étape",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_vue_Partape.png"
+  },
+  {
+   "etape": "fiche76",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_fiche76.png"
+  },
+  {
+   "etape": "fiche77",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_fiche77.png"
+  },
+  {
+   "etape": "pastilles",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_pastille_Matriel.png"
+  },
+  {
+   "etape": "fiche69",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_pastille_Photos.png"
+  },
+  {
+   "etape": "fiche69",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_pastille_Documents.png"
+  },
+  {
+   "etape": "fiche69",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_pastille_Plandepose.png"
+  },
+  {
+   "etape": "detail69",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_detail.png"
+  },
+  {
+   "etape": "detail69",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_detail_Interventions.png"
+  },
+  {
+   "etape": "detail69",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1b_detail_Contrats.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "api": {
+   "ch72": {
+    "s": 200,
+    "champs": {
+     "id": 72,
+     "reference": "CHT-202612-0005",
+     "statut": "en_cours",
+     "date_pose_prevue": "2026-12-16",
+     "retard": {
+      "en_retard": true,
+      "jours": 3
+     },
+     "devis": 2283
+    },
+    "cles_date": [
+     "retard={\"en_retard\":true,\"jours\":3}",
+     "equipe_pose={\"equipe_nom\":\"Équipe Karim\",\"date_debut\":\"2026-12-24\",\"date_fin\":null}",
+     "dossier_date_depot=null",
+     "dossier_date_approbation=null",
+     "date_signature=null",
+     "date_materiel_commande=\"2026-12-21\"",
+     "date_pose_prevue=\"2026-12-16\"",
+     "date_pose_fin_prevue=\"2026-12-19\"",
+     "date_pose_reelle=null",
+     "date_mise_en_service=null",
+     "date_reception=null",
+     "date_reception_definitive=null",
+     "date_cloture=null",
+     "date_creation=\"2026-12-21T22:23:24.501398Z\"",
+     "date_modification=\"2026-12-21T22:27:41.593708Z\""
+    ]
+   },
+   "ch73": {
+    "s": 200,
+    "champs": {
+     "id": 73,
+     "reference": "CHT-202612-0006",
+     "statut": "en_cours",
+     "date_pose_prevue": "2026-12-20",
+     "retard": {
+      "en_retard": false,
+      "jours": null
+     },
+     "devis": 2284
+    },
+    "cles_date": [
+     "retard={\"en_retard\":false,\"jours\":null}",
+     "equipe_pose={\"equipe_nom\":\"Équipe Hamza\",\"date_debut\":\"2026-12-22\",\"date_fin\":\"2026-12-23\"}",
+     "dossier_date_depot=null",
+     "dossier_date_approbation=null",
+     "date_signature=null",
+     "date_materiel_commande=\"2026-12-21\"",
+     "date_pose_prevue=\"2026-12-20\"",
+     "date_pose_fin_prevue=\"2026-12-23\"",
+     "date_pose_reelle=null",
+     "date_mise_en_service=null",
+     "date_reception=null",
+     "date_reception_definitive=null",
+     "date_cloture=null",
+     "date_creation=\"2026-12-21T22:23:24.940837Z\"",
+     "date_modification=\"2026-12-21T22:27:41.609757Z\""
+    ]
+   },
+   "ch69": {
+    "s": 200,
+    "champs": {
+     "id": 69,
+     "reference": "CHT-202612-0002",
+     "statut": "planifie",
+     "date_pose_prevue": "2026-12-25",
+     "retard": {
+      "en_retard": false,
+      "jours": null
+     },
+     "devis": 2280
+    },
+    "cles_date": [
+     "retard={\"en_retard\":false,\"jours\":null}",
+     "equipe_pose={\"equipe_nom\":\"Équipe Hamza\",\"date_debut\":\"2026-12-25\",\"date_fin\":\"2026-12-26\"}",
+     "dossier_date_depot=null",
+     "dossier_date_approbation=null",
+     "date_signature=null",
+     "date_materiel_commande=\"2026-12-21\"",
+     "date_pose_prevue=\"2026-12-25\"",
+     "date_pose_fin_prevue=\"2026-12-26\"",
+     "date_pose_reelle=null",
+     "date_mise_en_service=null",
+     "date_reception=null",
+     "date_reception_definitive=null",
+     "date_cloture=null",
+     "date_creation=\"2026-12-21T22:23:22.875051Z\"",
+     "date_modification=\"2026-12-21T22:27:41.497912Z\""
+    ]
+   },
+   "ch68": {
+    "s": 200,
+    "champs": {
+     "id": 68,
+     "reference": "CHT-202612-0001",
+     "statut": "signe",
+     "date_pose_prevue": "2026-12-28",
+     "retard": {
+      "en_retard": false,
+      "jours": null
+     },
+     "devis": 2277
+    },
+    "cles_date": [
+     "retard={\"en_retard\":false,\"jours\":null}",
+     "equipe_pose={\"equipe_nom\":null,\"date_debut\":\"2026-12-21\",\"date_fin\":null}",
+     "dossier_date_depot=null",
+     "dossier_date_approbation=null",
+     "date_signature=null",
+     "date_materiel_commande=null",
+     "date_pose_prevue=\"2026-12-28\"",
+     "date_pose_fin_prevue=null",
+     "date_pose_reelle=null",
+     "date_mise_en_service=null",
+     "date_reception=null",
+     "date_reception_definitive=null",
+     "date_cloture=null",
+     "date_creation=\"2026-12-21T22:09:26.627063Z\"",
+     "date_modification=\"2026-12-21T22:09:26.627073Z\""
+    ]
+   },
+   "ch76": {
+    "s": 200,
+    "champs": {
+     "id": 76,
+     "reference": "CHT-202612-0009",
+     "statut": "receptionne",
+     "date_pose_prevue": "2026-12-01",
+     "retard": {
+      "en_retard": false,
+      "jours": null
+     },
+     "devis": 2287
+    },
+    "cles_date": [
+     "retard={\"en_retard\":false,\"jours\":null}",
+     "equipe_pose={\"equipe_nom\":null,\"date_debut\":\"2026-12-01\",\"date_fin\":\"2026-12-01\"}",
+     "dossier_date_depot=null",
+     "dossier_date_approbation=null",
+     "date_signature=null",
+     "date_materiel_commande=\"2026-12-21\"",
+     "date_pose_prevue=\"2026-12-01\"",
+     "date_pose_fin_prevue=\"2026-12-01\"",
+     "date_pose_reelle=\"2026-12-01\"",
+     "date_mise_en_service=null",
+     "date_reception=\"2026-12-09\"",
+     "date_reception_definitive=null",
+     "date_cloture=null",
+     "date_creation=\"2026-12-21T22:23:26.549051Z\"",
+     "date_modification=\"2026-12-21T22:27:41.657428Z\""
+    ]
+   },
+   "ch77": {
+    "s": 200,
+    "champs": {
+     "id": 77,
+     "reference": "CHT-202612-0010",
+     "statut": "receptionne",
+     "date_pose_prevue": "2026-11-26",
+     "retard": {
+      "en_retard": false,
+      "jours": null
+     },
+     "devis": 2288
+    },
+    "cles_date": [
+     "retard={\"en_retard\":false,\"jours\":null}",
+     "equipe_pose={\"equipe_nom\":null,\"date_debut\":\"2026-11-26\",\"date_fin\":\"2026-11-26\"}",
+     "dossier_date_depot=null",
+     "dossier_date_approbation=null",
+     "date_signature=null",
+     "date_materiel_commande=\"2026-12-21\"",
+     "date_pose_prevue=\"2026-11-26\"",
+     "date_pose_fin_prevue=\"2026-11-26\"",
+     "date_pose_reelle=\"2026-11-26\"",
+     "date_mise_en_service=null",
+     "date_reception=\"2026-12-11\"",
+     "date_reception_definitive=null",
+     "date_cloture=null",
+     "date_creation=\"2026-12-21T22:23:26.937707Z\"",
+     "date_modification=\"2026-12-21T22:27:41.716019Z\""
+    ]
+   },
+   "ch71": {
+    "s": 200,
+    "champs": {
+     "id": 71,
+     "reference": "CHT-202612-0004",
+     "statut": "planifie",
+     "date_pose_prevue": "2026-12-21",
+     "retard": {
+      "en_retard": true,
+      "jours": 1
+     },
+     "devis": 2282
+    },
+    "cles_date": [
+     "retard={\"en_retard\":true,\"jours\":1}",
+     "equipe_pose={\"equipe_nom\":null,\"date_debut\":\"2026-12-21\",\"date_fin\":null}",
+     "dossier_date_depot=null",
+     "dossier_date_approbation=null",
+     "date_signature=null",
+     "date_materiel_commande=\"2026-12-21\"",
+     "date_pose_prevue=\"2026-12-21\"",
+     "date_pose_fin_prevue=null",
+     "date_pose_reelle=null",
+     "date_mise_en_service=null",
+     "date_reception=null",
+     "date_reception_definitive=null",
+     "date_cloture=null",
+     "date_creation=\"2026-12-21T22:23:23.906753Z\"",
+     "date_modification=\"2026-12-21T22:27:41.577602Z\""
+    ]
+   },
+   "fil73": {
+    "s": 200,
+    "photos": [
+     "{\"installation\":73,\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0},\"entrees\":[{\"id\":\"note-149\",\"genre\":\"note\",\"date_heure\":\"2026-12-22T01:38:04+00:00\",\"titre\":\"Checklist : « Coffret DC » cochée\",\"detail\":null,\"auteur\":\"Hamza Chef\",\"lien\":null,\"vignettes\":null},{\"id\":\"note-134\",\"genre\":\"note\",\"date_heure\":\"2026-12-21T22:23:44+00:00\",\"titre\":\"Troi"
+    ]
+   },
+   "liste": {
+    "s": 200,
+    "n": 0,
+    "ex": []
+   },
+   "synthese": {
+    "s": 200,
+    "extrait": "{\"date\":\"2026-12-22\",\"en_cours\":13,\"a_l_heure\":11,\"en_retard\":2,\"par_etape\":[{\"cle\":\"signe\",\"libelle\":\"Signé\",\"nombre\":3,\"a_encaisser_ttc\":null},{\"cle\":\"materiel_commande\",\"libelle\":\"Matériel commandé\",\"nombre\":1,\"a_encaisser_ttc\":null},{\"cle\":\"planifie\",\"libelle\":\"Planifié\",\"nombre\":3,\"a_encaisser_ttc\":null},{\"cle\":\"en_cours\",\"libelle\":\"En cours\",\"nombre\":2,\"a_encaisser_ttc\":null},{\"cle\":\"installe\",\"libelle\":\"Installé\",\"nombre\":2,\"a_encaisser_ttc\":null},{\"cle\":\"receptionne\",\"libelle\":\"Réceptionné\",\"nombre\":2,\"a_encaisser_ttc\":\"40000.00\"},{\"cle\":\"cloture\",\"libelle\":\"Clôturé\",\"nombre\":0,\"a_encaisser_ttc\":null}],\"filtres\":{\"tous\":13,\"en_retard\":2,\"materiel_manquant\":1,\"prets_a_poser\":1},\"badge_materiel\":1,\"retards\":[{\"installation_id\":72,\"reference\":\"CHT-202612-0005\",\"client\":\"Hôtel Al Kasbah\",\"ville\":\"Marrakech\",\"jours_retard\":3,\"fin_prevue\":\"2026-12-19\",\"cause\":null},{\"installation_id\":71,\"reference\":\"CHT-202612-0004\",\"client\":\"Villa Idrissi\",\"ville\":\"Mohammedia\",\"jours_retard\":1,\"fin_prevue\":\"2026-12-21\",\"cause\":null}],\"prets_a_poser\":{\"nombre\":1,\"chantiers\":[{\"installation_id\":69,\"reference\":\"CHT-202612-0002\",\"client\":\"Youssef Bennani\",\"ville\":\"Casablanca\",\"resume\":\"Matériel complet, acompte reçu, date et équipe fixées\"}]},\"a_encaisser\":{\"montant_ttc\":\"40000.00\",\"nb_etapes\":2}}"
+   },
+   "aujourdhui": {
+    "s": 200,
+    "extrait": "{\"date\":\"2026-12-22\",\"jour_libelle\":\"Mardi 22 décembre\",\"synthese\":{\"date\":\"2026-12-22\",\"en_cours\":13,\"a_l_heure\":11,\"en_retard\":2,\"par_etape\":[{\"cle\":\"signe\",\"libelle\":\"Signé\",\"nombre\":3,\"a_encaisser_ttc\":null},{\"cle\":\"materiel_commande\",\"libelle\":\"Matériel commandé\",\"nombre\":1,\"a_encaisser_ttc\":null},{\"cle\":\"planifie\",\"libelle\":\"Planifié\",\"nombre\":3,\"a_encaisser_ttc\":null},{\"cle\":\"en_cours\",\"libelle\":\"En cours\",\"nombre\":2,\"a_encaisser_ttc\":null},{\"cle\":\"installe\",\"libelle\":\"Installé\",\"nombre\":2,\"a_encaisser_ttc\":null},{\"cle\":\"receptionne\",\"libelle\":\"Réceptionné\",\"nombre\":2,\"a_encaisser_ttc\":\"40000.00\"},{\"cle\":\"cloture\",\"libelle\":\"Clôturé\",\"nombre\":0,\"a_encaisser_ttc\":null}],\"filtres\":{\"tous\":13,\"en_retard\":2,\"materiel_manquant\":1,\"prets_a_poser\":1},\"badge_materiel\":1,\"retards\":[{\"installation_id\":72,\"reference\":\"CHT-202612-0005\",\"client\":\"Hôtel Al Kasbah\",\"ville\":\"Marrakech\",\"jours_retard\":3,\"fin_prevue\":\"2026-12-19\",\"cause\":null},{\"installation_id\":71,\"reference\":\"CHT-202612-0004\",\"client\":\"Villa Idrissi\",\"ville\":\"Mohammedia\",\"jours_retard\":1,\"fin_prevue\":\"2026-12-21\",\"cause\":null}],\"prets_a_poser\":{\"nombre\":1,\"chantiers\":[{\"installation_id\":69,\"reference\":\"CHT-202612-0002\",\"client\":\"Youssef Bennani\",\"ville\":\"Casablanca\",\"resume\":\"Matériel complet, acompte reçu, date et équipe fixées\"}]},\"a_encaisser\":{\"montant_ttc\":\"40000.00\",\"nb_etapes\":2}},\"equipes_sorties\":{\"sorties\":0,\"total\":3,\"detail\":[{\"equipe_id\":1,\"technicien_id\":null,\"nom\":\"Équipe Hamza\",\"initiale\":\"H\",\"statut\":\"dispo\",\"motif\":null,\"jusquau\":null},{\"equipe_id\":3,\"technicien_id\":null,\"nom\":\"Équipe Karim\",\"initiale\":\"K\",\"statut\":\"dispo\",\"motif\":null,\"jusquau\":null},{\"equipe_id\":2,\"technicien_id\":null,\"nom\":\"Équipe Youssef\",\"initiale\":\"Y\",\"statut\":\"dispo\",\"motif\":null,\"jusquau\":null}]},\"a_regler\":[{\"genre\":\"retard\",\"installation_id\":72,\"reference\":\"CHT-202612-0005\",\"titre\":\"Hôtel Al Kasbah — Marrakech\",\"detail\":\"En retard de 3 jours.\",\"bouton\":\"Replanifier et prévenir\",\"geste\":\"replanifier_prevenir\"},{\"genre\":\"retard\",\"installation_id\":71,\"reference\":\"CHT-202612-0004\",\"titre\":\"Villa Idrissi — Mohammedia\",\"detail\":\"En retard de 1 jour.\",\"bouton\":\"Replanifier et prévenir\",\"geste\":\"replanifier_prevenir\"},{\"genre\":\"manque\",\"installation_id\":81,\"reference\":\"CHT-202612-0013\",\"titre\":\"Riad Fassi — Fès\",\"detail\":\"2 articles manquent, et l'Équipe Hamza est déjà prise mercredi.\",\"bouton\":\"Commander les manques\",\"geste\":\"commander_manques\"},{\"genre\":\"reception\",\"installation_id\":74,\"reference\":\"CHT-202612-0007\",\"titre\":\"Coopérative Agdal — Meknès\",\"detail\":\"Installé depuis 4 jours, réception pas encore faite.\",\"bouton\":\"Fixer la réception\",\"geste\":\"fixer_reception\"},{\"genre\":\"reception\",\"installation_id\":75,\"reference\":\"CHT-202612-0008\",\"titre\":\"Omar Chraibi — Rabat\",\"detail\":\"Installé depuis 9 jours, réception pas encore faite.\",\"bouton\":\"Fixer la réception\",\"geste\":\"fixer_reception\"}],\"sur_le_terrain\":[{\"equipe\":\"Équipe Hamza\",\"initiale\":\"H\",\"nb_poseurs\":3,\"installation_id\":73,\"chantier\":\"Usine"
+   },
+   "da": {
+    "s": 200,
+    "extrait": "{\"count\":0,\"next\":null,\"previous\":null,\"results\":[]}"
+   },
+   "cockpit": {
+    "s": 200,
+    "retard": [
+     "e_jours\":30,\"nb_eligibles\":0,\"nb_avec_reprise\":0,\"taux_pct\":null},\"chantiers_en_retard\":{\"total\":2,\"items\":[{\"installation_id\":72,\"reference\":\"CHT-202612-0005\",\"client\":\"Al Kasbah\",\"date_pose_prevue\":\"2026-12-16\",\"jours_retard\":3},{\"installation_id\":71,\"reference\":\"CHT-202612-0004\",\"client\":\"Idrissi\",\"date_pose_prevue\":\"2026-12-21\",\"jours_retard\":1}]}}"
+    ]
+   },
+   "devis69": {
+    "s": 200,
+    "ech": "n\":\"intermediaire\",\"raison_bloquee\":\"\",\"prochaines_echeances\":[{\"cle\":\"materiel\",\"libelle\":\"Livraison du matériel\",\"type\":\"intermediaire\",\"montant_ttc\":\"37200.00\"},{\"cle\":\"solde\",\"libelle\":\"Solde\",\"type\":\"solde\",\"montant_ttc\":\"6200.00\"}],\"peut\":{\"facturer_acompte\":false,\"facturer_solde\":true,\"facturer_complete\":false,\"prix_negocie\":true,\"modifier_echeancier\":true,\"confirmer_avoir_revision\":false}},\"is_expired\":false,\"date_expiration\":\"2027-01-20\",\"superseded_by_ref\":null,\"version_parent_ref\":null,\"a_variantes\":false,\"modifiable\":false,\"raison_non_modifiable\":\"Devis accepté : révisez-le\",\"revision_possible\":true,\"classe_par_role\":true,\"ecart_inclinaison"
+   }
+  },
+  "vue_Par étape": "13 chantiers en cours\nTous\n13\nEn retard\n2\nMatériel manquant\n1\nPrêts à poser\n1\nMes chantiers\nPar étape\nListe\nSigné\n3\nAcompte, puis commande\nBoulangerie Nour\nSalé\nIndustriel / Commercial · 16 kWc\nCHT-202612-0012\ntout va bien :\nSigné\nMatériel 5 / 5\nVilla El Amrani\nTémara\nRésidentiel · 4,6 kWc\nCHT-202612-0011\ntout va bien :\nSigné\nMatériel 4 / 4\nOmar Tazi\nCasablanca\nCHT-202612-0001\nà régler :\nPose prévue le 21 déc., acompte non reçu\nMatériel 10 / 10\nH\nMatériel commandé\n1\nEn attente de livraison\nFerme Aït Lahcen\nBerrechid\nAgricole (pompage) · 7 kWc\nCHT-202612-0014\nà surveiller :\nMatériel en route, livraison 24 déc.\nLivraison jeu. 24\nS\nPlanifié\n3\nRiad Fassi\nFès\nRésidentiel · 6,6 kWc\nCHT-202612-0013\nà régler :\n2 articles manquent pour la pose du 23 déc.\nManque 2\nH\nVilla Idrissi\nMohammedia\nRésidentiel · 5,8 kWc\nCHT-202612-0004\nà régler :\nEn retard de 1 jour\nMatériel 6 / 6\nYoussef Bennani\nCasablanca\nRésidentiel · 6,96 kWc\nCHT-202612-0002\ntout va bien :\nPose prévue le 25 déc.\nMatériel 6 / 6\nH\nEn cours\n2\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nHôtel Al Kasbah\nMarrakech\nIndustriel / Commercial · 37 kWc\nCHT-202612-0005\nà régler :\nEn retard de 3 jours\nMatériel 6 / 6\nK\nInstallé\n2\nOmar Chraibi\nRabat\nRésidentiel · 8,1 kWc\nCHT-202612-0008\ntout va bien :\nInstallé\nMatériel posé\nY\nCoopérative Agdal\nMeknès\nAgricole (pompage) · 8 kWc\nCHT-202612-0007\ntout va bien :\nInstallé\nMatériel posé\nY\nRécept",
+  "fiche76": "Chantier — CHT-202612-0009\nVilla Tazi — Rabat\nCHT-202612-0009 · Résidentiel · 11 panneaux · 6 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nRéceptionné\nétape 6 sur 7 · pose le mardi 1er décembre\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape faite\n21 déc.\nEn cours\n— étape faite\n21 déc.\nInstallé\n— étape faite\n1er déc.\nRéceptionné\n— étape en cours\nVous êtes ici\nClôturé\n— étape à venir\nPROCHAINE ACTION\nFacturer : Solde\nOuvrir la vente\nLe fil du chantier\nMatériel\n5 / 5\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:23\nPack de remise assemblé (pièces manquantes — voir le détail).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRemise de garantie : 2 équipement(s) ajouté(s) au parc — Panneau mono 550W, Onduleur hybride 5kW.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier réceptionné — système ajouté au parc installé.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de réception : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStatut : Installé → Réceptionné\npar demo_admin@taqinor.local\nLun. 21\n22:23\nStock consommé — 5 référence(s) sortie(s) du stock (chantier « Installé »",
+  "fiche77": "Chantier — CHT-202612-0010\nÉcole Al Manar — Kénitra\nCHT-202612-0010 · Industriel / Commercial · 42 panneaux · 23 kWc · 2 onduleurs\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nRéceptionné\nétape 6 sur 7 · pose le jeudi 26 novembre\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape faite\n21 déc.\nEn cours\n— étape faite\n21 déc.\nInstallé\n— étape faite\n26 nov.\nRéceptionné\n— étape en cours\nVous êtes ici\nClôturé\n— étape à venir\nPROCHAINE ACTION\nFacturer : Livraison du matériel\nOuvrir la vente\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nLun. 21\n22:23\nRéserve ajoutée (Réception) : Joint d'étanchéité de la souche de toit à reprendre\npar demo_admin@taqinor.local\nLun. 21\n22:23\nPack de remise assemblé (pièces manquantes — voir le détail).\npar demo_admin@taqinor.local\nLun. 21\n22:23\nRemise de garantie : 2 équipement(s) ajouté(s) au parc — Panneau mono 550W, Onduleur réseau 10kW.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nChantier réceptionné — système ajouté au parc installé.\npar demo_admin@taqinor.local\nLun. 21\n22:23\nDate de réception : — → 21 déc. 2026\npar demo_admin@taqinor.local\nLun",
+  "pastilles": {
+   "Matériel": "Chantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nPoser le 25 déc.\n\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nMar. 22\n01:25\nRejeu L2 direct n°2 : note de tes",
+   "Photos": "Chantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nPoser le 25 déc.\n\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nMar. 22\n01:25\nRejeu L2 direct n°2 : note de tes",
+   "Documents": "Chantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nPoser le 25 déc.\n\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nMar. 22\n01:25\nRejeu L2 direct n°2 : note de tes",
+   "Plan de pose": "Chantier — CHT-202612-0002\nYoussef Bennani — Casablanca\nCHT-202612-0002 · Résidentiel · 12 panneaux · 6,96 kWc · 1 onduleur\nÀ l'heure\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\nParc posé\nPlus\nPlanifié\nétape 3 sur 7 · pose le vendredi 25 décembre, Équipe Hamza\nSigné\n— étape faite\nMatériel commandé\n— étape faite\n21 déc.\nPlanifié\n— étape en cours\nVous êtes ici\nEn cours\n— étape à venir\nprévu 25 déc.\nInstallé\n— étape à venir\nprévu 26 déc.\nRéceptionné\n— étape à venir\nClôturé\n— étape à venir\nPROCHAINE ACTION\n\nPoser le 25 déc.\n\nOuvrir le planning\nLe fil du chantier\nMatériel\n6 / 6\nPhotos\n0\nDocuments\n0\nPlan de pose\nTout le détail\nNoter\nMar. 22\n01:25\nRejeu L2 direct n°2 : note de tes"
+  },
+  "detail_tabs": [
+   "Aperçu",
+   "Jalons & gates",
+   "Matériel & BC",
+   "Photos",
+   "Interventions",
+   "Documents & historique",
+   "Contrats"
+  ],
+  "detail": {
+   "Aperçu": {
+    "n": 1129,
+    "debut": "Prêt à poser ?\nVoir le matériel\nAucun manque\n0 article en commande\n0 article reçu\nMatériel complet\nLiens\nD\nDevis : DEV-L5-01\n·\nC\nChantier : CHT-202612-0002\nVoir le devis (DEV-L5-01)\nVoir le client\n\nPlan de pose : aucun pour ce chantier, son devis n’a pas de calepinage retenu.\n\nVisite technique\n\nAucune visite technique pour ce chantier.\n\nChantier\nRéférence\nRaccordement\nType\nClient\nDevis\nTechnicien\n",
+    "scan": {
+     "logins": [],
+     "montants": []
+    },
+    "doubles": []
+   },
+   "Jalons & gates": {
+    "n": 799,
+    "debut": "Parcours & jalons\n\nAucune étape de cycle de vie configurée pour cette société (Paramètres → Chantiers). Le statut classique reste utilisé.\n\nJALONS DATÉS\nSigné\n—\nMatériel commandé\n21/12/2026\nPose prévue\n25/12/2026\nPose réelle\n—\nMise en service\n—\nRéception\n—\nClôture\n—\nRecette de mise en service (IEC 62446-1)\nAucune fiche\nOuvrir la fiche de recette\nPack de remise client\n1/6 pièce(s)\nGénérer le pack d",
+    "scan": {
+     "logins": [],
+     "montants": []
+    },
+    "doubles": []
+   },
+   "Matériel & BC": {
+    "n": 1049,
+    "debut": "Aucun manque\n0 article en commande\n0 article reçu\nMatériel complet\nBesoin matériel\n\tARTICLE\tREQUIS\tDÉJÀ SORTI\tRÉSERVÉ (CE CHANTIER)\tDISPO\tEN COMMANDE\tREÇU\tMANQUE\tFOURNISSEUR\n\tInstallation\t1\t1\t—\t986\t—\t—\t—\tSunPro Maroc\n\tKit fixation toiture\t1\t1\t—\t113\t—\t—\t—\tSunPro Maroc\n\tOnduleur hybride 5kW\t1\t1\t—\t37\t—\t—\t—\tElectra Distribution\n\tPanneau mono 550W\t12\t12\t—\t625\t—\t—\t—\tSunPro Maroc\n\tStructures acier\t12\t12\t",
+    "scan": {
+     "logins": [],
+     "montants": []
+    },
+    "doubles": []
+   },
+   "Photos": {
+    "n": 260,
+    "debut": "Photos & fichiers\nVoir aussi les photos de l'intervention\n0 photo · 0/3 phase couverte\nGalerie\nComparer\nCompact\nConfortable\nAvant (0)\nÀ compléter\nAjouter\nAucun fichier.\nPendant (0)\nÀ compléter\nAjouter\nAucun fichier.\nAprès (0)\nÀ compléter\nAjouter\nAucun fichier.",
+    "scan": {
+     "logins": [],
+     "montants": []
+    },
+    "doubles": []
+   },
+   "Interventions": {
+    "n": 915,
+    "debut": "Interventions\nCréer les interventions standard\nOuvrir la planification\nTYPE\tPRÉVUE\tRÉALISÉE\tTECHNICIEN\tCOMPTE RENDU\t\nPose\t26/12/2026\t—\tHamza Chef\t—\t\nÉditer\nAnnuler l'intervention\n\nPose\t25/12/2026\t—\tHamza Chef\t—\t\nÉditer\nAnnuler l'intervention\nType\n—\nDate prévue\nTechnicien\n—\nCompte rendu\nAjouter\nInterventions récurrentes\n\nAucune intervention récurrente sur ce chantier.\n\nType\nNettoyage\nPose\nRaccordem",
+    "scan": {
+     "logins": [],
+     "montants": []
+    },
+    "doubles": []
+   },
+   "Documents & historique": {
+    "n": 1805,
+    "debut": "Documents après-vente\nPV de réception\nBon de livraison\nSigner la réception\nDossier de remise\nFiche de remise / garantie\nDisponible une fois le chantier installé et la checklist quasi-complète.\nAttestation d’installation\nAttestation de fin de travaux\nArchive documentaire\nHistorique\nNoter\n📝 Note : Rejeu L2 direct n°2 : note de test du relecteur (à ignorer)— par Directeur · à l'instant\n📝 Note : Rej",
+    "scan": {
+     "logins": [
+      "demo_admin"
+     ],
+     "montants": []
+    },
+    "doubles": [
+     "📝 Note : Portail : sonner deux fois, chien dans la cour.— par demo_admin@taqinor.local · à l'instant",
+     "✏️ Date de pose prévue : — → 2026-12-21— par demo_admin@taqinor.local · à l'instant",
+     "✏️ Statut : Matériel commandé → Planifié— par demo_admin@taqinor.local · à l'instant",
+     "✏️ Statut : Signé → Matériel commandé— par demo_admin@taqinor.local · à l'instant",
+     "📝 Note : Réservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).— par demo_admin@taqinor.local · à l'instant",
+     "📝 Note : Réservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).— par demo_admin@taqinor.local · à l'instant",
+     "📝 Note : Réservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).— par demo_admin@taqinor.local · à l'instant",
+     "📝 Note : Réservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).— par demo_admin@taqinor.local · à l'instant",
+     "📝 Note : Réservation OND-5KH soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).— par demo_admin@taqinor.local · à l'instant",
+     "📝 Note : Réservation PAN-550M soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).— par demo_admin@taqinor.local · à l'instant",
+     "✨ Chantier créé à l'acceptation du devis DEV-L5-01 par demo_admin— par demo_admin@taqinor.local · à l'instant"
+    ]
+   },
+   "Contrats": {
+    "n": 1240,
+    "debut": "Prix\n62 000,00 DH\nRéglé\n18 600,00 DH\nReste\n43 400,00 DH\n\nYoussef Bennani\n\nDocuments :\nFrançais\nالعربية\n\nProchaine action : Envoyer et faire signer le contrat\n\nÉmettre cet acte\n1\n\nÉtape 1 sur 4\n\nContrat d'installation\nCTR-202612-0002\nBrouillon — le PDF porte la mention PROJET\nAperçu (PDF)\nModifier\nÉmettre\nTélécharger\n2\n\nÉtape 2 sur 4\n\nLivraison du matériel — reste à régler\nLIV-202612-0002\nBrouillon",
+    "scan": {
+     "logins": [],
+     "montants": [
+      "62 000,00 DH",
+      "18 600,00 DH",
+      "43 400,00 DH",
+      "37 200,00 DH",
+      "18 600,00 DH",
+      "55 800,00 DH",
+      "43 400,00 DH"
+     ]
+    },
+    "doubles": []
+   }
+  }
+ },
+ "erreurs_script": [
+  "vue Kanban: TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Kanban', exact: true }).first()\u001b[22m\n",
+  "vue Calendrier: TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Calendrier', exact: true }).first()\u001b[22m\n",
+  "note: TimeoutError: locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('textarea[placeholder*=\"Écrire une note\"]:visible').first()\u001b[22m\n"
+ ]
+}

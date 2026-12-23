@@ -60,7 +60,7 @@ function EtatEnvoi() {
   )
 }
 
-export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee }) {
+export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
   const [note, setNote] = useState('')
   // fin-tel — le mot parti reste lu en écho (« Votre mot pour demain : … »).
   const [motGarde, setMotGarde] = useState(null)
@@ -73,7 +73,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const [termine, setTermine] = useState(false)
   const verrou = useRef(false)
   const b = stop.bilan_du_jour ?? {}
-  const ck = b.checklist
+  const ckJour = b.checklist_jour
   const duree = b.duree_sur_site_min
   const jour = date ? new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`)) : null
   const retourLe = heure(stop.retour_depot_le)
@@ -84,7 +84,13 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // l'est pas, et le geste qui débloque.
   const [statutRefuse, setStatutRefuse] = useState(null)
   const [prepOuverte, setPrepOuverte] = useState(false)
-  const nonTermineServeur = !!retourLe && !termine
+  // NEUF-C (rejeu 4) — jour N sur M avec N < M : la pose reprend demain. Le
+  // retour au dépôt est noté, mais « Terminée » n'est PAS tenté (le serveur le
+  // refuse tant que le chantier n'est pas complet : 409) ; le dernier jour (ou
+  // un arrêt d'un seul jour) garde l'essai et son refus dit.
+  const jc = stop.jour_chantier
+  const jourIntermediaire = jc?.n > 0 && jc.n < jc.total
+  const nonTermineServeur = !jourIntermediaire && !!retourLe && !termine
     && interventionStatusRank(stop.statut) < interventionStatusRank('terminee')
   const enSuspens = statutRefuse != null || nonTermineServeur
   const fini = !enSuspens && (termine || !!retourLe)
@@ -118,7 +124,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       const r = await withOfflineFallback(() => installationsApi.retourDepot(stop.id), FIELD_OPS.RETOUR, { intervention: stop.id })
       setEnFile(!!r?.queued)
       setTermine(true)
-      lireIssue(await Promise.resolve(onTerminee?.(stop)).catch(() => null))
+      // Jour intermédiaire : `onTerminee(null)` relit la journée sans dériver de statut.
+      lireIssue(await Promise.resolve(onTerminee?.(jourIntermediaire ? null : stop)).catch(() => null))
     } catch (err) {
       verrou.current = false
       setRefus(`Retour au dépôt non enregistré : ${apiErrorMessage(err, 'réessayez')}.`)
@@ -180,12 +187,21 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               </div>)}
           </div>
           <ul className="ch-fin__lignes">
-            <Ligne fait={ck != null && ck.faits === ck.total}>
-              Check-list du chantier : <strong>{ck ? `${ck.faits} sur ${ck.total}` : A_RENSEIGNER}</strong>
+            {/* Rejeu 5 — un seul compte « N sur M » fait foi, celui du chantier
+                (le même que Ma journée et Aujourd'hui) ; les coches du jour se
+                disent à part, sans total. */}
+            <Ligne fait={ckJour != null && ckJour.faits > 0}>
+              Check-list : <strong>{stop.checklist ? `${stop.checklist.faits} sur ${stop.checklist.total}` : A_RENSEIGNER}</strong>
+              {ckJour ? ` · ${ckJour.faits} cochés aujourd'hui` : ''}
             </Ligne>
             <Ligne fait={b.series_jour > 0}>Numéros de série relevés aujourd'hui : <strong>{b.series_jour ?? A_RENSEIGNER}</strong></Ligne>
-            <Ligne fait={false}>
-              <strong>{b.series_total ?? A_RENSEIGNER}</strong> numéros relevés · total <strong>{stop.series?.total ?? A_RENSEIGNER}</strong>
+            {/* ACHT1408 C (TelPhotos) — le total relevé est un constat : coché dès
+                que le relevé ET le total sont servis ; rond vide sinon. « posés » de
+                la maquette omis : aucun compte de panneaux posés n'est servi. */}
+            <Ligne fait={b.series_total != null && stop.series?.total != null}>
+              {stop.series?.total != null
+                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> numéros relevés</>
+                : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> numéros relevés · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
           </ul>
         </section>
@@ -194,6 +210,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           <h2 className="ch-fin__h2">Un mot pour demain</h2>
           {motGarde ? (
             <p className="ch-fin__echo">Votre mot pour demain&nbsp;: «&nbsp;{motGarde}&nbsp;»</p>
+          ) : fini && !refus ? (
+            /* Rejeu 5 — journée terminée sans mot : plus de champ qui n'envoie rien. */
+            <p className="ch-fin__echo">Aucun mot laissé pour demain.</p>
           ) : (
             <div className="ch-fin__saisie">
               <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}
@@ -221,6 +240,11 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
                 {prepOuverte ? 'Fermer la liste de préparation' : 'Ouvrir la liste de préparation'}
               </button>)}
             {prepOuverte && <PreparationPanel intervention={stop} versDemandeAchat={false} />}
+            {/* NEUF-C — le chemin pour compléter (photos, check-list, séries). */}
+            {onCompleter && stop.statut !== 'a_preparer' && (
+              <button type="button" className="ch-fin__secondaire" onClick={() => onCompleter(stop)}>
+                Compléter sur « Sur le toit »
+              </button>)}
           </section>)}
         {/* fix-tel S2 — écran plein : le statut non appliqué automatiquement
             (EZ6, no-op silencieux) reste dit ici, jamais en toast rouge. C8 : pas
@@ -254,6 +278,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
               : 'Enregistre votre retour au dépôt et le mot pour demain.'}
           </p>)}
+        {jourIntermediaire && (
+          <p className="ch-fin__aide">{`Jour ${jc.n} sur ${jc.total} : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.`}</p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
         {(fini || enSuspens) && (
           <button type="button" className="ch-fin__secondaire" onClick={envoyerCompteRendu}>

@@ -1,0 +1,32 @@
+{
+ "chips": [
+  {
+   "tag": "H2",
+   "cls": "flex flex-wrap items-center gap-2",
+   "inner": "Chantiers\n13\n2 pose(s) à venir (≤ 7 j)",
+   "html": "Chantiers<span class=\"inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium leading-none border-transparent bg-primary/20 text-foreground\">13</span><button type=\"button\" class=\"inline-flex items-center gap-1 rounded-full bg-info/10 px-2 py-0.5 text-xs font-semibold text-"
+  },
+  {
+   "tag": "BUTTON",
+   "cls": "inline-flex items-center gap-1 rounded-full bg-inf",
+   "inner": "2 pose(s) à venir (≤ 7 j)",
+   "html": "2 pose(s) à venir (≤ 7 j)"
+  },
+  {
+   "tag": "SPAN",
+   "cls": "inline-flex items-center gap-1 rounded-full bg-des",
+   "inner": "2 pose(s) en retard",
+   "html": "2 pose(s) en retard"
+  }
+ ],
+ "respFailed": [],
+ "t72": "ntiers\nFR\nR\n\nChantier introuvable\n\nLe chantier de ce lien n'existe plus ou n'est pas accessible.\n\nFermer\n1 chantier en cours\nTous\n1\nEn retard\n0\nMatériel manquant\n0\nPrêts à poser\n0\nMes chantiers\nPar étape\nListe\nChantiers dans :\nEn cours · 1\nSigné\n0\nAcompte, puis commande\nMatériel commandé\n0\nEn attente de livraison\nPlanifié\n0\nEn cours\n1\nSur le toit\nUsine Atlas Plast\nMohammedia\nIndustriel / Commercial · 120 kWc\nCHT-202612-0006\ntout va bien :\nPose prévue le 22 déc.\nMatériel 7 / 7\nH\nInstallé\n0\nRéceptionné\n0\nClôturé\n0\nà régler\nà surveiller\ntout va bien\nApps\nMa journée\nChantiers\nDemandes d'achat\nPlus",
+ "techFailed": [
+  {
+   "step": "/chantiers?id=72",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/72/"
+  }
+ ]
+}

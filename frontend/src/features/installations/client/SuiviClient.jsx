@@ -1,4 +1,5 @@
 import { normalizePhoneE164 } from '../../../lib/format'
+import useDocumentTitle from '../../../hooks/useDocumentTitle'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
    Composant de PRÉSENTATION pur : `suivi` = réponse du contrat
@@ -35,6 +36,23 @@ function heure(hhmm) {
   const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || '')
   if (!m) return null
   return `${Number(m[1])}${NB}h${m[2] === '00' ? '' : `${NB}${m[2]}`}`
+}
+// fid-tel-2 — un « prénom » qui est un rôle (« Responsable », « Admin »…) n'est
+// pas une personne : le pied retombe sur le nom de l'installateur.
+const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratrice', 'commercial', 'commerciale',
+  'technicien', 'technicienne', 'directeur', 'directrice', 'gerant', 'gérant', 'gérante', 'manager',
+  'conseiller', 'conseillère', 'utilisateur', 'utilisatrice', 'support', 'equipe', 'équipe'])
+const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(p.trim().toLowerCase())
+
+// fid-tel-2 — l'intervention du lien (racine de la page publique) porte sa
+// fenêtre d'arrivée : dite quand la pose ne la sert pas déjà. Rien sans heure.
+function ligneFenetre(intervention) {
+  const debut = heure(intervention?.fenetre_debut)
+  if (!debut) return null
+  const fin = heure(intervention?.fenetre_fin)
+  const jour = dateLongue(intervention?.date_prevue)
+  const quand = jour ? ` ${jour},` : ''
+  return fin ? `Arrivée prévue${quand} entre ${debut} et ${fin}.` : `Arrivée prévue${quand} à partir de ${debut}.`
 }
 const enLettres = (n) => (n >= 0 && n <= 10 ? NOMBRES[n] : String(n))
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -83,7 +101,9 @@ const Icone = ({ d }) => (
 /* fin-ecrans T2-5 — `arrivee` (facultatif) : l'équipe du jour est EN ROUTE.
    La carte du haut le dit d'abord ; les minutes ne viennent que du serveur
    (`eta_minutes`), jamais d'une estimation de la page. */
-export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null }) {
+/* fid-tel-2 — `intervention` (facultatif) : { date_prevue, fenetre_debut,
+   fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
+export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null }) {
   const s = suivi || {}
   const etapes = Array.isArray(s.etapes) ? s.etapes : []
   const documents = Array.isArray(s.documents) ? s.documents : []
@@ -94,6 +114,13 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const avantPose = rang != null && rang <= 4
   const Titre = `h${niveauTitre}`
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
+  // ACHT1406 — onglet nommé sur la page publique seulement (niveau 1) ; l'aperçu
+  // interne (niveau 3, fiche) laisse l'onglet de l'ERP tel quel. Marque = nom servi.
+  // Phrase « Nous vous écrivons à chaque étape… » et ligne des garanties de la
+  // maquette OMISES : aucun envoi WhatsApp automatique ni avis de date changée
+  // n'existe (services.py::_notifier_client_jalon_atteint), aucune garantie servie.
+  useDocumentTitle(niveauTitre === 1
+    ? `Suivi de votre installation${s.societe?.nom ? ` · ${s.societe.nom}` : ''}` : null)
 
   let titre
   if (arrivee) {
@@ -112,10 +139,11 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
     surPlace ? "Votre équipe est sur place aujourd'hui." : null,
     rang === 4 && datePose ? `Date de votre pose : ${datePose}.` : null,
     ...(avantPose ? lignesEquipe(s.pose, s.equipe) : []),
+    !surPlace && !(avantPose && heure(s.pose?.fenetre_debut)) ? ligneFenetre(intervention) : null,
   ].filter(Boolean)
 
   const e164 = normalizePhoneE164(s.societe?.telephone)
-  const prenom = s.conseiller?.prenom
+  const prenom = estPrenom(s.conseiller?.prenom) ? s.conseiller.prenom.trim() : null
   const nomContact = prenom ? `${prenom},` : s.societe?.nom || null
   const roleContact = prenom ? 'suit votre dossier' : 'votre installateur'
 

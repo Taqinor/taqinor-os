@@ -801,16 +801,23 @@ class RapportDePompageTest(unittest.TestCase):
         self.assertNotIn('57,4', synthese)
         self.assertIn('section Pompage', synthese)
 
-    def test_plafond_non_atteint_sans_serie_physique_plat_etiquete(self):
-        """Seul le plat est servi : la section imprime m3_mois_plat (= m³/jour
-        plat × jours) ; la synthèse imprime le m³/jour plat, étiqueté."""
+    def test_sans_serie_physique_la_synthese_dit_comme_la_section(self):
+        """D-ACAL-320 — volumes « non calculés » dans la section : la synthèse
+        le dit aussi, avec la même cause, et n'imprime aucun m³/jour."""
+        from apps.calepinage.views.pompage import SANS_VARIANTE
+
         volumes = copy.deepcopy(POMPAGE_STOCKE['pompage_dernier']['volumes'])
-        volumes.update(plafond_atteint=False, m3_mois_pvgis=None)
-        synthese = self.synthese(volumes)
-        self.assertIn('Volume pompé par jour (calcul plat : débit × heures '
-                      'de pompage)</th><td>57,4 m³/jour', synthese)
-        self.assertAlmostEqual(volumes['m3_mois_plat'][0],
-                               volumes['m3_jour_plat'] * 31, places=0)
+        volumes.update(plafond_atteint=False, m3_mois_pvgis=None,
+                       motif_mensuel=SANS_VARIANTE, warnings=[SANS_VARIANTE])
+        for plafond in (False, True):
+            volumes['plafond_atteint'] = plafond
+            synthese = self.synthese(volumes)
+            self.assertNotIn('57,4', synthese)
+            self.assertNotIn('m³/jour', synthese)
+            self.assertNotIn('calcul plat', synthese)
+            self.assertIn('Volume pompé par jour</th><td>non calculé — la '
+                          'puissance du champ solaire n’est pas encore '
+                          'arrêtée', synthese)
 
     def test_sans_volume_servi_aucun_m3_jour(self):
         res = self.resultat_de_pompe()

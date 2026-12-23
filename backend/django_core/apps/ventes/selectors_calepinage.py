@@ -1829,17 +1829,17 @@ def phase_saisie_du_lead(company, lead_id):
 
 def option_du_devis_pour_la_pose(company, lead_id, layout):
     """Rejeu 29 — l'option (``'sans'``, ``'avec'`` ou ``'les_deux'``) que « Générer le devis » compose pour
-    ``layout`` : la MÊME lecture que la création (``geometrie.scenario_du_layout``) ; une pose MUETTE lit
-    l'option du lead (D-ACAL-109), le lead n'est relu que dans ce cas."""
-    from apps.ventes.domain.geometrie import scenario_du_layout
+    ``layout`` : la MÊME lecture que la création (``geometrie.scenario_du_layout``) ; une pose sans choix
+    d'option (``geometrie.scenario_ambigu``) lit le lead (D-ACAL-109, M2), relu dans ce seul cas."""
+    from apps.ventes.domain.geometrie import scenario_ambigu, scenario_du_layout
 
     layout = layout if isinstance(layout, dict) else {}
     lead = None
-    if lead_id and not str(layout.get('scenario') or '').strip() and not layout.get('battery'):
+    if lead_id and scenario_ambigu(layout):
         from apps.crm.selectors import get_company_lead
 
         lead = get_company_lead(company, lead_id, avec_corbeille=True)
-    return scenario_du_layout(layout, lead=lead)
+    return scenario_du_layout(layout, lead=lead, company=company)
 
 
 #: Rejeu 29 (d) — LA raison d'un onduleur triphasé plus gros que la pose, servie à l'étape Électrique et à
@@ -1902,6 +1902,16 @@ def onduleurs_au_raccordement_du_lead(company, lead_id, produits):
     lead = get_company_lead(company, lead_id, avec_corbeille=True) if lead_id and produits else None
     phase = phase_et_isolement_pour_composer(lead)[0] if lead is not None else None
     return _vivier_onduleurs_par_phase(produits, phase)[0], phase
+
+
+def empreintes_du_materiel():
+    """Lot 69 — ``(marques épinglées, vivier onduleurs et batteries, lead)`` : les trois empreintes de ce que la
+    composition lit pour choisir le matériel (``domain.catalogue``, ``domain.taille``), rendues au calepinage
+    par cette porte. Lecture seule, résolues à l'appel."""
+    from .domain.catalogue import empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries
+    from .domain.taille import empreinte_du_lead_pour_le_materiel
+
+    return empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries, empreinte_du_lead_pour_le_materiel
 
 
 def conception_du_devis(devis_pk, company):

@@ -195,6 +195,10 @@ def pv_livraison(contenu):
     chantier = contenu.get('chantier') or {}
     systeme = contenu.get('systeme') or {}
     livraison = contenu.get('livraison') or {}
+    # ACHT1448 : signé à distance sans date saisie, « Livré le » porte le jour
+    # de la signature du client (jamais une date inventée ; vide sinon).
+    signature_client = (contenu.get('signatures') or {}).get('client') or {}
+    date_livree = livraison.get('date') or signature_client.get('signe_le')
 
     # D-CHL5-18 : la version sans montant ne fait pas le point sur le
     # paiement (ni chapeau, ni frise, ni encadré).
@@ -206,7 +210,7 @@ def pv_livraison(contenu):
         contenu.get('reference'), langue)
     corps += c.cartes(
         c.carte(libelle('livre_le', langue),
-                c.esc(c.date_longue(livraison.get('date'), langue)
+                c.esc(c.date_longue(date_livree, langue)
                       or libelle('date_a_porter', langue)),
                 c.esc(chantier.get('adresse') or '')),
         c.carte(libelle('etape_suivante', langue),

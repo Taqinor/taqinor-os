@@ -749,7 +749,10 @@ def _etat_vente(devis, palier, encaisse=False, ecrit=False,
                               if revision is not None else None),
         'prochaine_action': prochaine,
         'raison_bloquee': raison,
+        # ACHT1991 — ``type`` : le type de FACTURE de la tranche (acompte,
+        # intermediaire, solde), jamais la clé de tranche (lire ``cle``).
         'prochaines_echeances': ([{'cle': t['cle'], 'libelle': t['libelle'],
+                                   'type': str(t['type']),
                                    'montant_ttc': _txt(t['montant_ttc'])}
                                   for t in a_venir] if est_tete else []),
         'peut': peut,
@@ -905,6 +908,35 @@ def _autres_du_lot(chaines, directes):
     return autres, sources
 
 
+def _chaines_du_lot(rows):
+    """``({clé: chaîne}, {id(devis): clé})`` des devis de ``rows`` : aucune
+    requête sans révision, sinon une par NIVEAU de chaîne (jamais par
+    devis)."""
+    connus = {d.pk: d for d in rows}
+    complexes = [d for d in rows if d.superseded_by_id is not None
+                 or d.version_parent_id is not None]
+    niveaux = _versions_du_lot(complexes, connus) if complexes else []
+    chaines, cle_de = {}, {}
+    for d in rows:
+        chaine = _chaine_lot(d, connus, niveaux) if d in complexes else [d]
+        cle_de[id(d)] = tuple(v.pk for v in chaine)
+        chaines.setdefault(cle_de[id(d)], chaine)
+    return chaines, cle_de
+
+
+def factures_directes_par_devis(rows) -> dict:
+    """ACHT1991 — ``{devis.pk: factures directes de sa chaîne}`` en lot, SANS
+    les BC/consolidées (``_autres_du_lot``) : leur requête n'a lieu que si une
+    vente acceptée n'a pas de facture émise, un nombre de requêtes qui
+    changerait avec le contenu de la liste."""
+    rows = [d for d in rows if getattr(d, 'pk', None) is not None]
+    if not rows:
+        return {}
+    chaines, cle_de = _chaines_du_lot(rows)
+    directes = _factures_du_lot(chaines)
+    return {d.pk: directes[cle_de[id(d)]] for d in rows}
+
+
 def _precharger(rows) -> list:
     """Pose ``_lot_vente`` (chaîne, factures directes, BC et consolidées) sur
     chaque devis de ``rows`` et sur les versions de leurs chaînes ; rend les
@@ -918,15 +950,7 @@ def _precharger(rows) -> list:
     # requête alors) ; chargé ici en lot pour une autre liste (lead, VNT70).
     from django.db.models import prefetch_related_objects
     prefetch_related_objects(rows, 'company', 'lignes', 'lignes__produit')
-    connus = {d.pk: d for d in rows}
-    complexes = [d for d in rows if d.superseded_by_id is not None
-                 or d.version_parent_id is not None]
-    niveaux = _versions_du_lot(complexes, connus) if complexes else []
-    chaines, cle_de = {}, {}
-    for d in rows:
-        chaine = _chaine_lot(d, connus, niveaux) if d in complexes else [d]
-        cle_de[id(d)] = tuple(v.pk for v in chaine)
-        chaines.setdefault(cle_de[id(d)], chaine)
+    chaines, cle_de = _chaines_du_lot(rows)
     directes = _factures_du_lot(chaines)
     autres, sources = _autres_du_lot(chaines, directes)
     lots = {cle: {'chaine': chaine, 'directes': directes[cle],

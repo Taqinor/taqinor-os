@@ -857,11 +857,11 @@ class FeuilleCoteeTest(SimpleTestCase):
         zone = {'repere': 'ZONE-1', 'libelle': 'Cheminee', 'nature': '',
                 'points': [(4.0, 1.0), (6.0, 1.0), (6.0, 2.0), (4.0, 2.0)]}
         svg = _feuille_de_pan(pan, modules, [], [pan], '', [zone])
-        for cote, valeur in (('N', '0,50 m'), ('S', '0,60 m'),
-                             ('E', '0,40 m'), ('O', '0,30 m')):
+        for cote, nom, valeur in (('N', 'Nord', '0,50 m'), ('S', 'Sud', '0,60 m'),
+                                  ('E', 'Est', '0,40 m'), ('O', 'Ouest', '0,30 m')):
             self.assertIn('data-cote="%s"' % cote, svg)
             # Lot 69 D6 : la valeur est dessinée si une place existe, et toujours lue dans la légende des mesures.
-            self.assertIn('%s : %s' % (cote, valeur), texte_de_svg(svg))
+            self.assertIn('%s : %s' % (nom, valeur), texte_de_svg(svg))
         self.assertIn('Distances mesurées en plan, projection horizontale '
                       'du pan', texte_de_svg(svg))
         self.assertIn('Cheminee', svg)

@@ -5,6 +5,13 @@
   align-items: flex-start;
   gap: 16px;
   color: var(--ch-texte-1);
+  /* Rejeu lot 2 R8 — sur une route `plein: true` (Sur le toit, Fin de journée),
+     la coque n'a plus le cadre de l'ERP : elle est l'enfant direct de #root,
+     qui est en flex ligne (01-base.css). Sans flex-grow elle se rétrécissait à
+     la largeur de son contenu (354 px sur 390) ; elle prend désormais toute la
+     ligne. Dans un parent bloc (cadre de l'ERP), ces deux valeurs sont inertes. */
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .ch-coque .ch-coque__ecran { flex: 1 1 auto; min-width: 0; }
 
@@ -183,6 +190,15 @@
   color: var(--ch-texte-3);
 }
 .ch-coque .ch-entete__champ input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ch-texte-1); }
+@media (max-width: 767px) {
+  /* rejeu 2 N5 — les outils d'un écran sont portés ICI (DansEnteteModule), pas dans
+     .ch-auj__entete-outils : l'en-tête enveloppe, les outils prennent une ligne entière. */
+  .ch-coque .ch-entete { flex-wrap: wrap; row-gap: 8px; padding-block: 6px; }
+  .ch-coque .ch-entete__outils { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; row-gap: 6px; }
+  .ch-coque .ch-entete__champ { width: auto; flex: 1 1 220px; min-width: 0; }
+  .ch-coque .ch-entete__outils .ch-auj__recherche { flex: 1 1 0; min-width: 0; }
+  .ch-coque .ch-entete__outils .ch-auj__touche { display: none; }
+}
 .ch-coque .ch-entete__champ:focus-within { box-shadow: 0 0 0 2px var(--ch-texte-1); }
 .ch-coque .ch-entete__outils .mat-recherche { margin-left: 0; }
 .ch-coque .ch-entete__apps:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }

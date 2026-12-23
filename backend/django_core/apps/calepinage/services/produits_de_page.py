@@ -43,10 +43,10 @@ def conception_de_la_page(company, lead_id, *, sans_moteur=False):
     fois par lead, par page et par mode. ``None`` hors page, sans société ou sans version rangée : l'appelant
     lit alors comme avant. ``sans_moteur`` (le jugement de liste, ``devis_retenu.jugement_de_liste``) : la
     forme SANS péremption (aucune relance en file) ni payback (aucun devis lu) — le jugement n'en lit rien."""
-    from apps.ventes.selectors_conception import conception_de_la_version, versions_courantes_des_leads
-
     from ..selectors import lignes_rangees_de_la_page, memoire_de_la_page
+    from .equipements import lecture_des_conceptions_courantes
 
+    conception_de_la_version, versions_courantes_des_leads = lecture_des_conceptions_courantes()
     page = memoire_de_la_page()
     if page is None or not lead_id or getattr(company, 'pk', None) is None:
         return None

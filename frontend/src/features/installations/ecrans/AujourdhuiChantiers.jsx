@@ -9,6 +9,7 @@ import { formatNumber, toNumber } from '../../../lib/format'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { GesteCommander } from './MaterielChantiers'
+import useDocumentTitle from '../../../hooks/useDocumentTitle'
 
 /* ACHT1311 — vue « Aujourd'hui » (maquette Main.dc.html), l'écran du matin du
    gérant. Rend la réponse de `chantiers/aujourdhui/` (contrat
@@ -102,7 +103,7 @@ function EnCours({ s }) {
 function BoutonRegler({ l, vers, or, onFait }) {
   const classe = or ? 'ch-auj__bouton ch-auj__bouton--or' : 'ch-auj__bouton'
   if (PLANIFIER.has(l.geste)) {
-    return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l) }} libelle={l.bouton} className={classe} onFait={onFait} />
+    return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l), replanifier: l.geste === 'replanifier_prevenir' }} libelle={l.bouton} className={classe} onFait={onFait} />
   }
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
   return <Link to={vers} className={classe}>{l.bouton}</Link>
@@ -140,6 +141,7 @@ function ARegler({ lignes, cible, onFait }) {
 function etatEquipe(t) {
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
   if (t.statut === 'pas_parti') return 'Pas encore parti'
+  if (t.statut === 'rentre') return 'Rentré au dépôt'
   return `En route${t.arrivee_prevue ? ` · arrivée vers ${t.arrivee_prevue}` : ''}`
 }
 
@@ -150,10 +152,13 @@ function Equipe({ t }) {
   const etat = etatEquipe(t)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
   const series = t.series && entier(t.series.releves) && entier(t.series.attendues) ? t.series : null
+  // lot 2 — la barre et la ligne check-list / photos / séries sont TOUJOURS là
+  // (maquette) ; une clé non servie y dit « à renseigner », jamais un chiffre.
+  const vide = <strong className="ch-auj__a-renseigner">{A_RENSEIGNER}</strong>
   const faits = [
-    ck && <span key="ck">Check-list <strong>{ck.faits} / {ck.total}</strong></span>,
-    entier(t.photos) && <span key="ph">Photos <strong>{t.photos}</strong></span>,
-    series && <span key="se">Numéros de série <strong>{series.releves} / {series.attendues}</strong></span>,
+    <span key="ck">Check-list {ck ? <strong>{ck.faits} / {ck.total}</strong> : vide}</span>,
+    <span key="ph">Photos {entier(t.photos) ? <strong>{t.photos}</strong> : vide}</span>,
+    <span key="se">Numéros de série {series ? <strong>{series.releves} / {series.attendues}</strong> : vide}</span>,
     t.client_prevenu_a && <span key="cp">Client prévenu à {t.client_prevenu_a}</span>,
     t.a_faire && <span key="af">{t.a_faire}</span>,
   ].filter(Boolean)
@@ -171,8 +176,8 @@ function Equipe({ t }) {
         <div className="ch-auj__progression" role="img" aria-label={`Check-list du jour : ${ck.faits} points sur ${ck.total}`}>
           <span style={{ width: `${Math.min(100, Math.round((ck.faits / ck.total) * 100))}%` }} />
         </div>
-      ) : null}
-      {faits.length ? <div className="ch-auj__faits">{faits}</div> : null}
+      ) : <div className="ch-auj__progression ch-auj__progression--vide" role="img" aria-label="Check-list du jour : à renseigner" />}
+      <div className="ch-auj__faits">{faits}</div>
     </article>
   )
 }
@@ -328,6 +333,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
 }
 
 export default function AujourdhuiChantiers({ config = null }) {
+  useDocumentTitle('Chantiers — Aujourd\'hui') // ACHT1402 (T1-8) — titre d'onglet de la maquette
   const [etat, setEtat] = useState({ etape: 'chargement', donnees: null, a: null })
   const charger = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getChantiersAujourdhui())

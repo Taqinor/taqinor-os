@@ -1,0 +1,40 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "fiche73",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p9_directeur_fiche73.png"
+  },
+  {
+   "etape": "fiche73",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p9_directeur_fiche73_photos.png"
+  },
+  {
+   "etape": "fiche79",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p9_directeur_menu79.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "chips": [
+   "Matériel manquant 1",
+   "Matériel 7 / 7",
+   "Photos 0",
+   "Documents 0"
+  ],
+  "imgs": [],
+  "fil_photo": [
+   "Photos"
+  ],
+  "imgs_apres": [],
+  "photos_txt": "Photos & fichiers\nVoir aussi les photos de l'intervention\n0 photo · 0/3 phase couverte\nGalerie\nComparer\nCompact\nConfortable\nAvant (0)\nÀ compléter\nAjouter\nAucun fichier.\nPendant (0)\nÀ compléter\nAjouter\nAucun fichier.\nAprès (0)\nÀ compléter\nAjouter\nAucun fichier.",
+  "btn_sans_texte": [
+   "Déplier la colonne Clôturé @1354,205",
+   "Autres actions : annuler ce chantier…, toutes les commandes du chantier @1370,22"
+  ],
+  "menu": []
+ }
+}

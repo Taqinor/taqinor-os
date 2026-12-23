@@ -1773,7 +1773,7 @@ describe('ACAL1268 (D-ACAL-66 = outil_pose) — l’étape Résultats d’un lea
     expect(carte).toHaveTextContent('sans économies ni énergie du réseau')
     // Sans devis agricole servi : la création, dite comme telle.
     expect(within(carte).getByRole('link', { name: 'Créer le devis agricole' }))
-      .toHaveAttribute('href', `/ventes/devis/nouveau?lead=${contexte.calepinage.lead}`)
+      .toHaveAttribute('href', `/ventes/devis/nouveau?lead=${contexte.calepinage.lead}&calepinage=${contexte.calepinage.id}`)
     cleanup()
     servir(COMPLET())
     rendre({ contexte: { ...contexte, cible: { ...contexte.cible, devis_agricole: { id: 42, reference: 'DEV-AGR-42' } } } })

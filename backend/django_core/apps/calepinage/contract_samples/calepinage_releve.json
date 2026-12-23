@@ -1,6 +1,6 @@
 {
   "endpoint": "POST /api/django/calepinage/calepinages/<int:pk>/releve/",
-  "pourquoi": "CALX25 — le relevé terrain (chaînes de cotes, CAL64) est servi et testé côté serveur (`views/releve.py`, `services/releve.py`, `core.calepinage.solveur_cotes`) depuis CAL64, mais AUCUN écran ne le consommait. Cet échantillon fige la forme AVANT le panneau `atelier/PanneauReleve.jsx`. `GET` et `POST` partagent la MÊME action (`url_path='releve'`) : le GET rend `{releves}` (l'historique), le POST rend `{releve, releves}` (le relevé qu'il vient de créer, PLUS l'historique à jour) — cet exemple porte donc les deux clés, l'union des deux verbes. AUCUNE COTE INVENTÉE EN SILENCE : une chaîne à laquelle il manque UNE cote, mais dont le total est mesuré, voit cette cote DÉDUITE par fermeture et marquée `a_confirmer: true` (ici, la cote « b » de « Pignon nord », déduite de 12,40 m − 5,20 m = 7,20 m) — jamais une valeur masquée. Une chaîne dont la fermeture n'est PAS tenue rend `ok: false` avec son `motif` nommé (le point de rupture) : elle REMONTE à l'écran, elle ne fait pas tomber le calcul. Un azimut boussole SANS `precision_azimut_deg` est refusé par le modèle (`ReleveTerrain.clean`) — publier une valeur nue la ferait lire comme une mesure exacte, d'où le `libelle` qui porte toujours le `±`. Toutes les valeurs de ce document (`geometrie`) sont celles RÉELLEMENT rendues par `services/releve.resoudre_chaines` pour la saisie `chaines` ci-dessous — affirmées par `tests/test_calx25_releve_contrat.py` — jamais recalculées à la main. ACAL13 (D-ACAL-28, C-ACAL-010/028) — la réponse gagne `releve_courant_id` (id du relevé en vigueur, null sans relevé) ; PATCH / DELETE releve/<id>/ (corriger / retirer un relevé) ; et l'action POST releve/<id>/appliquer-cote/ {zone_id, cote_index, longueur_m} → {roof_layout, version} (la longueur du côté choisi est recalée par homothétie, l'azimut appliqué) ; 400 nommé : cote A_CONFIRMER, pan croisé.",
+  "pourquoi": "CALX25 — le relevé terrain (chaînes de cotes, CAL64) est servi et testé côté serveur (`views/releve.py`, `services/releve.py`, `core.calepinage.solveur_cotes`) depuis CAL64, mais AUCUN écran ne le consommait. Cet échantillon fige la forme AVANT le panneau `atelier/PanneauReleve.jsx`. `GET` et `POST` partagent la MÊME action (`url_path='releve'`) : le GET rend `{releves}` (l'historique), le POST rend `{releve, releves}` (le relevé qu'il vient de créer, PLUS l'historique à jour) — cet exemple porte donc les deux clés, l'union des deux verbes. AUCUNE COTE INVENTÉE EN SILENCE : une chaîne à laquelle il manque UNE cote, mais dont le total est mesuré, voit cette cote DÉDUITE par fermeture et marquée `a_confirmer: true` (ici, la cote « b » de « Pignon nord », déduite de 12,40 m − 5,20 m = 7,20 m) — jamais une valeur masquée. Une chaîne dont la fermeture n'est PAS tenue rend `ok: false` avec son `motif` nommé (le point de rupture) : elle REMONTE à l'écran, elle ne fait pas tomber le calcul. Un azimut boussole SANS `precision_azimut_deg` est refusé par le modèle (`ReleveTerrain.clean`) — publier une valeur nue la ferait lire comme une mesure exacte, d'où le `libelle` qui porte toujours le `±`. Toutes les valeurs de ce document (`geometrie`) sont celles RÉELLEMENT rendues par `services/releve.resoudre_chaines` pour la saisie `chaines` ci-dessous — affirmées par `tests/test_calx25_releve_contrat.py` — jamais recalculées à la main. ACAL13 (D-ACAL-28, C-ACAL-010/028) — la réponse gagne `releve_courant_id` (id du relevé en vigueur, null sans relevé) ; PATCH / DELETE releve/<id>/ (corriger / retirer un relevé) ; et l'action POST releve/<id>/appliquer-cote/ {zone_id, cote_index, longueur_m} → {roof_layout, version} (la longueur du côté choisi est recalée par homothétie, l'azimut appliqué) ; 400 nommé : cote A_CONFIRMER, pan croisé. LOT 69 — `obstacles` (liste ADDITIVE, vide par défaut) : les obstacles relevés sur le toit. Chaque entrée : `type` (liste fermée : cheminee, lanterneau, antenne, climatiseur, autre), `largeur_m` et `longueur_m` (mètres, > 0, 50 au plus), `hauteur_m` (facultative, > 0, 20 au plus), `distance_gauche_m` et `distance_bas_m` (au bord gauche / bas du toit, facultatives, 0 = au bord, 200 au plus), `note` (200 caractères au plus). Une cote non relevée est `null`, jamais devinée. 30 obstacles au plus. En PATCH, la clé absente laisse la liste en place ; `[]` la vide. Refus nommé `obstacles[i].<champ>` (409, contenu du document). Aucun obstacle n'est ajouté automatiquement au dessin.",
   "exemple": {
     "releve": {
       "id": 1,
@@ -113,6 +113,26 @@
         "Pignon nord / b"
       ],
       "photos": [],
+      "obstacles": [
+        {
+          "type": "cheminee",
+          "largeur_m": 0.6,
+          "longueur_m": 0.6,
+          "hauteur_m": 0.9,
+          "distance_gauche_m": 2.1,
+          "distance_bas_m": 1.4,
+          "note": "souche maçonnée"
+        },
+        {
+          "type": "antenne",
+          "largeur_m": 0.3,
+          "longueur_m": 0.3,
+          "hauteur_m": null,
+          "distance_gauche_m": null,
+          "distance_bas_m": null,
+          "note": ""
+        }
+      ],
       "releve_par": "tech.releve",
       "created_at": "2026-09-18T09:12:00+01:00"
     },
@@ -228,6 +248,26 @@
           "Pignon nord / b"
         ],
         "photos": [],
+        "obstacles": [
+          {
+            "type": "cheminee",
+            "largeur_m": 0.6,
+            "longueur_m": 0.6,
+            "hauteur_m": 0.9,
+            "distance_gauche_m": 2.1,
+            "distance_bas_m": 1.4,
+            "note": "souche maçonnée"
+          },
+          {
+            "type": "antenne",
+            "largeur_m": 0.3,
+            "longueur_m": 0.3,
+            "hauteur_m": null,
+            "distance_gauche_m": null,
+            "distance_bas_m": null,
+            "note": ""
+          }
+        ],
         "releve_par": "tech.releve",
         "created_at": "2026-09-18T09:12:00+01:00"
       }

@@ -1,0 +1,28 @@
+{
+  "sha": "a7d14b3c3",
+  "date": "2026-12-22",
+  "groupe": "ACHT",
+  "etapes": [
+    {"id": "P1", "verdict": "FAIL", "trace": "traces/p1.json, traces/p1b_directeur.json",
+     "oracles": {"1":"PASS","2":"PASS","3":"PASS","4":"PASS","5":"PASS","6":"NA","7":"PASS","8":"FAIL","9":"PASS","10":"NA"},
+     "raison": "Filtres, recherche, note et aperçu client OK ; R1 persiste (demo_admin / « par un membre de l'équipe » dans le fil et l'historique)."},
+    {"id": "P2", "verdict": "FAIL", "trace": "traces/p2_*.json",
+     "oracles": {"1":"PASS","2":"PASS","3":"PASS","4":"PASS","5":"PASS","6":"NA","7":"PASS","8":"FAIL","9":"PASS","10":"NA"},
+     "raison": "R4, R7, V6 corrigés ; fiches 69/73 côté technicien montrent encore demo_admin (R1) ; N2 page nue."},
+    {"id": "P3", "verdict": "FAIL", "trace": "traces/p3.json",
+     "oracles": {"1":"PASS","2":"PASS","3":"PASS","4":"PASS","5":"PASS","6":"NA","7":"PASS","8":"FAIL","9":"PASS","10":"NA"},
+     "raison": "R3, V1, R6 corrigés ; R5 persiste (Omar Tazi 28/12 « un membre de l'équipe » dans la liste vs Lun 21 Hamza Chef ailleurs) ; N3 trois dates de pose pour Hôtel Al Kasbah ; N4 colonne Technicien générique."},
+    {"id": "P4", "verdict": "FAIL", "trace": "traces/p4.json, traces/p4b.json, traces/p4c.json",
+     "oracles": {"1":"PASS","2":"PASS","3":"PASS","4":"PASS","5":"PASS","6":"NA","7":"PASS","8":"FAIL","9":"PASS","10":"NA"},
+     "raison": "R8 corrigé ; case EPI, case Coffret DC et n° de série enregistrés et relus ; R1 persiste (« par rev_technicien ») ; V2 persiste (« Installation et mise en service » dans Il me manque)."},
+    {"id": "P5", "verdict": "PASS", "trace": "traces/p5.json",
+     "oracles": {"1":"PASS","2":"PASS","3":"PASS","4":"PASS","5":"NA","6":"NA","7":"PASS","8":"PASS","9":"PASS","10":"NA"},
+     "raison": "Suivi public sans identifiant ni montant interne, 390 px propre ; jeton inconnu : page propre."},
+    {"id": "P6", "verdict": "PASS", "trace": "traces/p6.json",
+     "oracles": {"1":"PASS","2":"PASS","3":"PASS","4":"PASS","5":"PASS","6":"NA","7":"PASS","8":"PASS","9":"PASS","10":"NA"},
+     "raison": "Réserve ajoutée, relue, levée par dialogue commun, relue ; rien signé."},
+    {"id": "P7", "verdict": "FAIL", "trace": "traces/p7_responsable.json, traces/p7_directeur.json, traces/p7b_directeur.json, traces/p9b_directeur.json",
+     "oracles": {"1":"PASS","2":"PASS","3":"PASS","4":"PASS","5":"NA","6":"NA","7":"PASS","8":"FAIL","9":"PASS","10":"NA"},
+     "raison": "Refus clair sans requête (responsable) et PATCH statut -> 409 attendu, statut inchangé ; mais le Directeur n'a aucun refus marqué « passer outre » ni dialogue commun (N1), ni dans le menu de la fiche."}
+  ]
+}

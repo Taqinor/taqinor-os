@@ -1,0 +1,30 @@
+{
+ "photosApi4": "{\"status\":200,\"body\":{\"intervention\":4,\"groupes\":{\"avant\":[{\"cle\":\"toiture_avant\",\"libelle\":\"Toiture avant pose\",\"phase\":\"avant\",\"obligatoire\":true,\"photos\":[]},{\"cle\":\"zone_onduleur_avant\",\"libelle\":\"Emplacement onduleur (avant)\",\"phase\":\"avant\",\"obligatoire\":false,\"photos\":[]},{\"cle\":\"tableau_electrique_avant\",\"libelle\":\"Tableau électrique (avant)\",\"phase\":\"avant\",\"obligatoire\":true,\"photos\":[]}],\"pendant\":[{\"cle\":\"structure_posee\",\"libelle\":\"Structure de fixation posée\",\"phase\":\"pendant\",\"obligatoire\":false,\"photos\":[]},{\"cle\":\"panneaux_en_pose\",\"libelle\":\"Pose des panneaux\",\"phase\":\"pendant\",\"obligatoire\":false,\"photos\":[]},{\"cle\":\"cablage\",\"libelle\":\"Câblage DC/AC\",\"phase\":\"pendant\",\"obligatoire\":false,\"photos\":[]}],\"apres\":[{\"cle\":\"toiture_apres\",\"libelle\":\"Toiture après pose\",\"phase\":\"apres\",\"obligatoire\":true,\"photos\":[]},{\"cle\":\"onduleur_installe\",\"libelle\":\"Onduleur installé et raccordé\",\"phase\":\"apres\",\"obligatoire\":true,\"photos\":[]},{\"cle\":\"tableau_electrique_apres\",\"libelle\":\"Tableau électrique (après)\",\"phase\":\"apres\",\"obligatoire\":true,\"photos\":[]},{\"cle\":\"compteur\",\"libelle\":\"Compteur / point de comptage\",\"phase\":\"apres\",\"obligatoire\":false,\"photos\":[]},{\"cle\":\"vue_ensemble\",\"libelle\":\"Vue d'ensemble de l'installation\",\"phase\":\"apres\",\"obligatoire\":true,\"photos\":[]}]},\"autres\":[],\"sans_creneau\":[{\"id\":150,\"filename\":\"semis-l5-6.png\",\"url\":\"/api/django/records/attachments/150/download/\",\"mime\":\"image/png\",\"created_at\":\"2026-12-21T22:23:44.101514Z\",\"uploaded_by_",
+ "card0": "Maintenant\nSur site depuis 09:12\nUsine Atlas Plast\n\nMohammedia · pose, jour 2 sur 4\n\nCheck-list du chantier · 6 points cochés aujourd’hui\n8 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list du chantier\n3\npoints restants\nNuméros de série\n99\nsur 222\nEnsuite",
+ "sheetAfterTick": "Check-list\n\nCochez chaque point fait : c'est gardé sur le téléphone, même sans réseau.\n\n82%\nRepérage du toit\npar Hamza Chef le 21/12/2026\nPose des rails\npar Hamza Chef le 21/12/2026\nPose des crochets\npar Hamza Chef le 21/12/2026\nPose des panneaux\npar Hamza Chef le 21/12/2026\nCâblage DC\npar Hamza Chef le 21/12/2026\nMise à la terre\npar Hamza Chef le 21/12/2026\nCoffret DC\npar Hamza Chef le 22/12/2026\nOnduleur\npar Hamza Chef le 22/12/2026\nCâblage AC\npar Hamza Chef le 22/12/2026\nTests de mise en tension\nNettoyage du site",
+ "cardAfterTick": "Maintenant\nSur site depuis 09:12\nUsine Atlas Plast\n\nMohammedia · pose, jour 2 sur 4\n\nCheck-list du chantier · 6 points cochés aujourd’hui\n9 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list du chantier\n2\npoints restants\nNuméros de série\n99\nsur 222\nEnsuite",
+ "sheetAfterUntick": "Check-list\n\nCochez chaque point fait : c'est gardé sur le téléphone, même sans réseau.\n\n73%\nRepérage du toit\npar Hamza Chef le 21/12/2026\nPose des rails\npar Hamza Chef le 21/12/2026\nPose des crochets\npar Hamza Chef le 21/12/2026\nPose des panneaux\npar Hamza Chef le 21/12/2026\nCâblage DC\npar Hamza Chef le 21/12/2026\nMise à la terre\npar Hamza Chef le 21/12/2026\nCoffret DC\npar Hamza Chef le 22/12/2026\nOnduleur\npar Hamza Chef le 22/12/2026\nCâblage AC\nTests de mise en tension\nNettoyage du site",
+ "cardAfterUntick": "Maintenant\nSur site depuis 09:12\nUsine Atlas Plast\n\nMohammedia · pose, jour 2 sur 4\n\nCheck-list du chantier · 6 points cochés aujourd’hui\n8 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n6\nprises\nCheck-list du chantier\n3\npoints restants\nNuméros de série\n99\nsur 222\nEnsuite",
+ "serieAfter": "Numéros de série\n\nScannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.\n\nN° de série : 100/222 relevés\nPanneau mono 550W 96/216\nOnduleur réseau 10kW 4/6\n\nChoisissez le composant, scannez ou saisissez son numéro de série et photographiez la plaque. Le numéro peut rester vide — il ne bloque jamais la suite.\n\nChoisir le composant…\nPanneau mono 550W (96/216)\nOnduleur réseau 10kW (4/6)\nAutre composant\nScanner\nCaractéristiques\nPhoto de la plaque\nChoisir une photo\nAucune photo choisie\nAjouter le relevé\nPanneau 550 W\nSN-ATLAS-0001\nPanneau 550 W\nSN-ATLAS-0002\nPanneau 550 W\nSN-ATLAS-0003\nPanneau 550 W\nSN-ATLAS-0004\nPanneau 550 W\nSN-ATLAS-0005\nPanneau 550 W\nSN-ATLAS-0006\nPan",
+ "serieAlerts": [
+  {
+   "t": "Tout est envoyé",
+   "color": "color(srgb 0.343529 0.279216 0.12549)",
+   "bg": "rgba(0, 0, 0, 0)",
+   "border": "color(srgb 0.343529 0.279216 0.12549)"
+  },
+  {
+   "t": "Suivi interrompu — autorisez la géolocalisation\nPourquoi ?",
+   "color": "rgb(200, 135, 15)",
+   "bg": "rgba(0, 0, 0, 0)",
+   "border": "rgb(200, 135, 15)"
+  },
+  {
+   "t": "N° de série enregistré.",
+   "color": "rgb(12, 19, 53)",
+   "bg": "rgba(0, 0, 0, 0)",
+   "border": "rgb(12, 19, 53)"
+  }
+ ],
+ "homeAfterSerie": "Numéros de série\n100\nsur 222\nEnsuite\nDemain ma"
+}

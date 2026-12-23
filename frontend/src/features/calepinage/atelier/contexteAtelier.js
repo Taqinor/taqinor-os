@@ -438,16 +438,20 @@ export function siteLocaliseInitial(roofLayout, sourceRepere) {
   return sourceRepere ? 'lead' : null
 }
 
-// T4-U4-013 — la phrase du bandeau quand le site n'est pas localisé : le geste à faire, et ce
-// que le calcul fera sans lui. Relecture M1 — ce « sinon » est SERVI (`calepinage.site_de_repli` :
-// libellé de la ville de référence ou de la position GPS de la fiche, `null` = refus) : l'écran
-// ne redérive jamais la ville (il lisait `client_ville`, vide pour un client sans lead).
-export function phraseSiteNonLocalise(siteDeRepli) {
+// T4-U4-013 — la phrase du bandeau quand le site n'est pas localisé : où se fait le calcul et le geste exact. Relecture M1 —
+// le lieu est SERVI (`calepinage.site_de_repli` : libellé de la ville de référence ou de la position GPS de la fiche, `null` =
+// refus) : l'écran ne redérive jamais la ville. Une ville n'est jamais présentée comme le site : « Position approximative ».
+export function phraseSiteNonLocalise(siteDeRepli, { avecLead = true } = {}) {
   const v = typeof siteDeRepli === 'string' ? siteDeRepli.trim() : ''
-  const sinon = v
-    ? `sinon le calcul se fait sur ${v}`
-    : 'sinon le calcul est refusé'
-  return `Site non localisé — carte au niveau Maroc. Cherchez l’adresse du client ou collez un lien Google Maps, puis « Localiser », ou zoomez jusqu’au toit avant de le tracer : ${sinon}.`
+  const geste = '« Localiser », ou zoomez jusqu’au toit avant de le tracer'
+  if (v === 'la position GPS de la fiche') {
+    return `Site non placé sur la carte : le calcul se fait sur ${v}. Placez le repère sur le toit : ${geste}.`
+  }
+  if (v) {
+    return `Position approximative : centre de ${v.replace(/ \(ville de référence\)$/, '')}. Placez le repère sur le toit : ${geste}.`
+  }
+  const champ = avecLead ? 'Remplissez le champ Ville de la fiche du lead, ou placez' : 'Placez'
+  return `Site non localisé : le calcul est refusé. ${champ} le repère sur la carte : ${geste}.`
 }
 
 // ACAL1957 — « Générer le devis » a répondu 201 : l'atelier ouvert sur ce calepinage relit son contexte.

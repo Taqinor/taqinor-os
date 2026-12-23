@@ -116,9 +116,68 @@ class FilChantierTests(TestCase):
         self.assertIn('paiement', self._genres(r))
         paiement = next(e for e in r.data['entrees'] if e['genre'] == 'paiement')
         self.assertEqual(paiement['lien'], 'FAC-202612-0031')
-        self.assertIn('18600.00', paiement['titre'])
+        self.assertEqual(paiement['titre'], 'Paiement reçu : 18 600 DH')  # rejeu 2 : lu, jamais « 18600.00 »
         dates = [e['date_heure'] for e in r.data['entrees']]
         self.assertEqual(dates, sorted(dates, reverse=True))  # plus récent d'abord
+
+    def test_auteur_sans_prenom_dit_son_nom_jamais_son_identifiant(self):
+        """ACHT1430 (rejeu R1) — « demo_admin » n'est jamais servi : nom
+        complet, à défaut le courriel, à défaut un libellé neutre unique."""
+        from apps.installations.nom_client import PERSONNE_SANS_NOM, nom_personne
+        sans = self._user('Directeur')
+        sans.email = 'sans.prenom@example.invalid'
+        sans.save(update_fields=['email'])
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, user=sans,
+            kind=InstallationActivity.Kind.NOTE, body='Passage ce matin')
+        self.directeur.first_name, self.directeur.last_name = 'Reda', 'Kasri'
+        self.directeur.save(update_fields=['first_name', 'last_name'])
+        r = self._fil(self.directeur)
+        auteurs = {e['auteur'] for e in r.data['entrees']}
+        self.assertIn('sans.prenom@example.invalid', auteurs)
+        self.assertIn('Reda Kasri', auteurs)
+        self.assertNotIn(sans.username, auteurs)
+        sans.email = ''
+        self.assertEqual(nom_personne(sans), PERSONNE_SANS_NOM)
+        self.assertIsNone(nom_personne(None))
+
+    def test_rejeu2_r1_auteur_dit_une_fois_et_checklist_par_nom_personne(self):
+        """Rejeu 2 R1 — la création dit déjà « par … » : pas de second auteur ;
+        l'étape de check-list sert ``nom_personne`` (jamais l'identifiant)."""
+        from apps.installations.nom_client import NomPersonneLu
+        from apps.installations.serializers import ChantierChecklistItemSerializer
+        r = self._fil(self.directeur)
+        creation = next(e for e in r.data['entrees'] if e['genre'] == 'creation')
+        self.assertIn(f'par {self.directeur.username}', creation['detail'])
+        self.assertIsNone(creation['auteur'])
+        note = next(e for e in r.data['entrees'] if e['genre'] == 'note')
+        self.assertIsNotNone(note['auteur'])  # une note garde son auteur
+        champ = ChantierChecklistItemSerializer().fields['fait_par_nom']
+        self.assertIsInstance(champ, NomPersonneLu)
+        self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
+        self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
+
+    def test_entree_photo_sert_quatre_vignettes_et_le_compte_entier(self):
+        """ACHT1413 — 9 photos du jour : le titre dit 9, quatre vignettes."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.records.models import Attachment
+        ct = ContentType.objects.get_for_model(self.inst)
+        for n in range(9):
+            Attachment.objects.create(
+                company=self.company, content_type=ct, object_id=self.inst.id,
+                file_key=f'k/1413-{n}', filename=f'p{n}.jpg', mime='image/jpeg',
+                uploaded_by=self.directeur)
+        r = self._fil(self.technicien)
+        self.assertEqual(r.status_code, 200, r.data)
+        photo = next(e for e in r.data['entrees'] if e['genre'] == 'photo')
+        self.assertEqual(photo['titre'], '9 photos ajoutées')
+        self.assertEqual(len(photo['vignettes']), 4)
+        for v in photo['vignettes']:
+            self.assertEqual(
+                v['url'], f"/api/django/records/attachments/{v['id']}/download/")
+        autre = next(e for e in r.data['entrees'] if e['genre'] == 'note')
+        self.assertIsNone(autre['vignettes'])
+        self.assertEqual(r.data['compteurs']['photos'], 9)
 
     def test_technicien_sans_entree_paiement(self):
         a, b = _avec_un_acompte()

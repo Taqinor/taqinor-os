@@ -283,10 +283,12 @@ def _devis_agricole():
 
 def lead_refuse_le_devis(calepinage):
     """LE critère du refus serveur (``devis._refuser_lead_agricole``, lu sur la
-    fiche du lead), jamais recopié : ``True``/``False``, ``None`` sans lead. La
-    porte et l'atelier le lisent, pas le marché d'une conception rangée."""
+    fiche du lead), jamais recopié : ``True``/``False``, ``None`` sans lead lisible
+    (aucun lead, ou société non enregistrée : une copie en mémoire n'a pas de fiche en base,
+    comme ``devis_retenu._lire_conception``). La porte et l'atelier le lisent, pas le
+    marché d'une conception rangée."""
     lead_id = getattr(calepinage, 'lead_id', None)
-    if not lead_id:
+    if not lead_id or getattr(getattr(calepinage, 'company', None), 'pk', None) is None:
         return None
     from apps.crm.selectors import get_company_lead
 
@@ -764,6 +766,11 @@ def _chutes(troncons):
               if not v.get('conforme')]
     lignes += [{'statut': 'omis', 'libelle': o.get('motif') or ''}
                for o in (troncons or {}).get('omissions') or ()]
+    # M3 — des longueurs saisies sans tracé lèvent le point, et l'écran le dit.
+    servis = (troncons or {}).get('troncons') or ()
+    if not lignes and servis and all(t.get('longueur_origine') == 'saisie' for t in servis):
+        return _elec('chutes_tension', libelle, 'ok',
+                     'Aucun point relevé (longueurs saisies, non tracées sur le plan)')
     return _depuis_motifs('chutes_tension', libelle, lignes,
                           geste='Revoir les sections de câble')
 
@@ -891,7 +898,7 @@ def controles_electriques(calepinage):
                       verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
          if getattr(calepinage, 'appel_offre_id', None) else
          _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu)),
-        _chutes(troncons_du_calepinage(calepinage)),
+        _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True)),
         _depuis_motifs('terre_protections', 'Terre et protections', terre,
                        geste='Compléter la check-list de terre'),
     ]

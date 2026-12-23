@@ -1,0 +1,683 @@
+{
+ "pages": [
+  {
+   "label": "lien /apps",
+   "url": "/apps",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/aujourdhui",
+   "url": "/chantiers/aujourdhui",
+   "achat": [],
+   "dh": [
+    "40 000\nDH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers",
+   "url": "/chantiers",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /planification",
+   "url": "/planification",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/materiel",
+   "url": "/chantiers/materiel",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "lien /parc",
+   "url": "/parc",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / client",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Aperçu",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Jalons & gates",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Matériel & BC",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Photos",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Interventions",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Documents & historique",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Contrats",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "110 400 DH",
+    "0 DH",
+    "110 400 DH",
+    "110 400,00 DH",
+    "0,00 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72 / client",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72 / Aperçu",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72 / Jalons & gates",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72 / Matériel & BC",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72 / Photos",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72 / Interventions",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72 / Documents & historique",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 72 / Contrats",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 93 000 DH",
+    "93 000 DH",
+    "310 000 DH",
+    "93 000 DH",
+    "217 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / client",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Aperçu",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Jalons & gates",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Matériel & BC",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Photos",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Interventions",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Documents & historique",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Contrats",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 294 000 DH",
+    "294 000 DH",
+    "980 000 DH",
+    "294 000 DH",
+    "686 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77 / client",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77 / Aperçu",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77 / Jalons & gates",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77 / Matériel & BC",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77 / Photos",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77 / Interventions",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77 / Documents & historique",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 77 / Contrats",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "Paiement reçu : 57 000 DH",
+    "57 000 DH",
+    "190 000 DH",
+    "57 000 DH",
+    "133 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82 / client",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82 / Aperçu",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82 / Jalons & gates",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82 / Matériel & BC",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82 / Photos",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82 / Interventions",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82 / Documents & historique",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  },
+  {
+   "label": "fiche 82 / Contrats",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [
+    "2\n40 000 DH à encaiss",
+    "130 000 DH",
+    "0 DH",
+    "130 000 DH",
+    "130 000,00 DH",
+    "0,00 DH"
+   ],
+   "notfound": false,
+   "sw": 1440,
+   "collé": []
+  }
+ ],
+ "links": [
+  "/apps",
+  "/chantiers/aujourdhui",
+  "/chantiers",
+  "/planification",
+  "/chantiers/materiel",
+  "/parc"
+ ],
+ "elapsed": 112
+}

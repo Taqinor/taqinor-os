@@ -36,6 +36,12 @@ import CelluleCalendrier from '../../ui/CelluleCalendrier'
 import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
 import { useCadrePlein, useCoqueChantiers } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
+import useDocumentTitle from '../../hooks/useDocumentTitle'
+import useEstTelephone from '../../hooks/useEstTelephone'
+
+// ACHT1400 — « Tout est à jour · HH:MM » de la maquette : heure RÉELLE de la fin
+// du dernier chargement réussi, jamais une heure inventée ; rien avant.
+const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
 const VIEW_KEY = 'taqinor.chantiers.view'
 const VALID_VIEWS = ['etape', 'liste', 'kanban', 'calendrier']
@@ -268,6 +274,8 @@ export default function InstallationsPage() {
   useStatutConfig('chantier')
   const dispatch = useDispatch()
   const { items, loading, error, vue, vueLue } = useSelector(s => s.installations)
+  useDocumentTitle('Chantiers — Tous les chantiers') // titre d'onglet de la maquette Chantiers
+  const [chargeA, setChargeA] = useState(null)
   // ACHT1427 — vue SERVIE (`vue: "etat"`) : lecture de l'état seulement. L'écran
   // lit ce drapeau, jamais le rôle ; la coque retire alors le rail des vues.
   const vueEtat = vue === 'etat'
@@ -288,7 +296,10 @@ export default function InstallationsPage() {
       return null
     }
   })
-  const view = vueChoisie ?? (plein ? 'etape' : 'liste')
+  // lot 2 — sur téléphone aussi, « Par étape » d'abord : la Liste (ancien écran)
+  // y montrait les filtres avant le chantier du technicien.
+  const telephone = useEstTelephone()
+  const view = vueChoisie ?? (plein || telephone ? 'etape' : 'liste')
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
@@ -343,7 +354,8 @@ export default function InstallationsPage() {
 
   // Les filtres « annulés » et « Mes chantiers » sont des dimensions SERVEUR :
   // on refait l'appel quand ils changent (les autres filtres restent côté client).
-  const refetch = () => dispatch(fetchInstallations(serverParams(filters)))
+  const refetch = () => Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
+    .then((a) => { if (a && !a.error) setChargeA(new Date()) })
   const { confirm } = useConfirmDialog()
 
   // N2 — glisser une carte change le statut ; un select réassigne l'installateur.
@@ -408,7 +420,8 @@ export default function InstallationsPage() {
     })).catch(() => { toast.error('Replanification impossible.'); refetch() })
   }
   useEffect(() => {
-    dispatch(fetchInstallations(serverParams(filters)))
+    Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
+      .then((a) => { if (a && !a.error) setChargeA(new Date()) })
     // intentionally narrow: only `annule`/`mine` are server-side dimensions
     // (see comment above); the other filter fields are applied client-side
     // and must NOT retrigger a server refetch.
@@ -528,14 +541,19 @@ export default function InstallationsPage() {
         <h2 className="flex flex-wrap items-center gap-2">
           Chantiers
           <Badge tone="primary">{filtered.length}</Badge>
+          {/* NEUF-D (rejeu 4) — les pastilles héritaient du titre la police
+              d'affichage (Archivo : espace de 0,2 em) et son interlettrage
+              négatif calculé à 36 px (−0,9 px) : à 12 px l'espace tombait à
+              ~1,5 px, mots collés. Police du corps, interlettrage normal, un
+              seul nœud de texte. */}
           {aVenir.length > 0 && (
             <button
               type="button"
-              className="inline-flex items-center gap-1 rounded-full bg-info/10 px-2 py-0.5 text-xs font-semibold text-info"
+              className="inline-flex items-center gap-1 rounded-full bg-info/10 px-2 py-0.5 font-brand text-xs font-semibold tracking-normal text-info"
               onClick={() => setFilters((f) => ({ ...f, statut: 'planifie' }))}
               title="Filtrer les chantiers planifiés"
             >
-              {aVenir.length} pose(s) à venir (≤ 7 j)
+              {`${aVenir.length} pose(s) à venir (≤ 7 j)`}
             </button>
           )}
           {/* VX218 — raccourci « Mes nouveaux chantiers » : chantiers qui
@@ -543,12 +561,12 @@ export default function InstallationsPage() {
           {nouveaux.length > 0 && (
             <button
               type="button"
-              className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success"
+              className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-brand text-xs font-semibold tracking-normal text-success"
               onClick={() => setFilters((f) => ({ ...f, mine: 'only', nouveaux: true }))}
               title="Filtrer mes chantiers nouvellement assignés"
               data-testid="chantiers-nouveaux-shortcut"
             >
-              {nouveaux.length} nouveau(x) chantier(s)
+              {`${nouveaux.length} nouveau(x) chantier(s)`}
             </button>
           )}
         </h2>
@@ -599,8 +617,11 @@ export default function InstallationsPage() {
           (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
       {enEtape && (
         <DansEnteteModule>
-          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Rechercher référence, client, ville…"
+          {/* ACHT1400 — maquette « Client, ville, référence ou numéro de série » : le filtre
+              `q` ne lit pas le numéro de série, la phrase ne le promet donc pas. */}
+          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Client, ville ou référence"
             valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
+          {chargeA && <span className="cte-ajour">Tout est à jour · {heureFr(chargeA)}</span>}
         </DansEnteteModule>
       )}
 
@@ -665,7 +686,8 @@ export default function InstallationsPage() {
         )}
         {!showSkeleton && enEtape && (
           <VueParEtape items={filtered} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
-            mine={filters.mine === 'only'} onVue={setView}
+            mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
+            restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('liste') }}
             onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
         )}

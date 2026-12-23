@@ -42,7 +42,9 @@ export default function SupprimerChantierDirecteur({ installation, onDeleted }) 
   }
 
   return (
-    <Button variant="destructive" loading={busy} onClick={supprimer}>
+    // Passe 2 bureau (G2) : geste rare et dangereux, jamais le bouton le plus fort du pied
+    // collant — contour neutre, mot en rouge ; la confirmation porte le rouge plein.
+    <Button variant="outline" className="text-destructive hover:text-destructive" loading={busy} onClick={supprimer}>
       Supprimer le chantier
     </Button>
   )

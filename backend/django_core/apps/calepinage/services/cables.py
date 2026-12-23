@@ -405,6 +405,19 @@ def longueur_ac(cheminement):
                                    ORIGINE_SAISIE),)), ())
 
 
+def longueur_ou_saisie(longueur, manques, entree, cle):
+    """``(Longueur | None, manques)`` — lot 73 (D4), UNE longueur par liaison : celle du tracé ou du cheminement
+    (``longueur``) quand elle est connue, sinon ``dc_m`` / ``ac_m`` (``cle``) saisie dans l'entrée électrique ;
+    ni l'une ni l'autre : ``manques`` inchangés. Lue par le calcul des câbles, donc la simulation, et par le
+    contrôle des chutes (``troncons._document_aux_longueurs_saisies``)."""
+    saisie = _nombre(getattr(entree, cle, None))
+    if longueur is not None or saisie is None or saisie <= 0:
+        return longueur, manques
+    liaison = {'dc_m': 'liaison DC', 'ac_m': 'liaison AC'}[cle]
+    return (Longueur(valeur_m=saisie, origine=ORIGINE_SAISIE, detail='longueur de la %s saisie' % liaison,
+                     composantes=((liaison, saisie, ORIGINE_SAISIE),)), ())
+
+
 def _cable_publie(cable, longueur):
     """Un câble du noyau, publié AVEC l'origine de sa longueur."""
     return {
@@ -477,7 +490,8 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
     Returns:
         ``{cables, longueurs, omissions, noyau}`` — ``omissions`` dit, en
         français, POURQUOI un câble n'a pas de section. Aucune valeur par
-        défaut n'est jamais substituée à une longueur manquante.
+        défaut n'est jamais substituée à une longueur manquante : seules
+        ``dc_m`` / ``ac_m`` SAISIES le sont (:func:`longueur_ou_saisie`).
 
         ``noyau`` porte les TROIS objets purs qui ont produit les lignes
         ci-dessus (``{entree, protections, cables}`` de ``core.electrique``),
@@ -507,7 +521,11 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
 
     document = layout if layout is not None else _document(conception)
     dc, manques_dc = longueur_dc(document, cheminement,
-                                 tracees=_tracees(document, cheminement, conception.entree, jour))
+                                 tracees=_tracees(document, jour))
+    # Micro-onduleurs : ni liaison DC ni liaison AC unique, donc aucune longueur globale à reprendre.
+    liaisons_uniques = not branches_ac and not getattr(conception, 'micro_seul', False)
+    if liaisons_uniques:
+        dc, manques_dc = longueur_ou_saisie(dc, manques_dc, conception.entree, 'dc_m')
     omissions.extend(manques_dc)
     if branches_ac:
         # Régime micro-onduleurs : il n'y a pas de liaison « onduleur → TGBT »
@@ -517,6 +535,8 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
         ac, manques_ac = None, ()
     else:
         ac, manques_ac = longueur_ac(cheminement)
+        if liaisons_uniques:
+            ac, manques_ac = longueur_ou_saisie(ac, manques_ac, conception.entree, 'ac_m')
     omissions.extend(manques_ac)
 
     entree = dataclasses.replace(
@@ -613,20 +633,20 @@ def jour_du_calcul_servi(porteur, perimee, calcule_le):
     return timezone.localtime(instant).date()
 
 
-def _tracees(document, cheminement, entree, jour=None):
+def _tracees(document, jour=None):
     """Liaison DC tracée (suite ACAL1317) — les chemins TRACÉS par pan, ou ``None``.
 
-    ``None`` (la règle des longueurs saisies, inchangée) quand ``dc_m`` est
-    SAISI dans l'entrée (> 0 : il garde son sens d'aujourd'hui) ou que le
-    calcul précède la coupure ``regles_calcul.COUPURE_LIAISON_DC_TRACEE`` (lue
-    par le sélecteur ventes). Descente et coffret → onduleur saisis
+    ``None`` (la règle des longueurs saisies, inchangée) quand le calcul
+    précède la coupure ``regles_calcul.COUPURE_LIAISON_DC_TRACEE`` (lue par le
+    sélecteur ventes). Lot 73 (D4) : ``dc_m`` saisi n'éteint plus le tracé, il
+    sert quand rien d'autre ne donne la longueur. Descente et coffret → onduleur saisis
     n'éteignent PAS le tracé : chacun l'emporte pour SA part
     (``liaison_dc_tracee.liaison_du_pan``).
     """
     from .equipements import liaison_dc_tracee_ouverte
     from .liaison_dc_tracee import courses_tracees
 
-    if (_nombre(getattr(entree, 'dc_m', None)) or 0) > 0 or not liaison_dc_tracee_ouverte(jour):
+    if not liaison_dc_tracee_ouverte(jour):
         return None
     return courses_tracees(document) or None
 

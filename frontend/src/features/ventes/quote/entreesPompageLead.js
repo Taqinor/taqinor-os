@@ -18,6 +18,7 @@
 // sinon le débit souhaité seul (mode laissé vide, parité AGQ41).
 
 import { tensionPlaque } from './sizingReducer.js'
+import { totalPose } from '../../calepinage/surfacePose.js'
 
 // colonne du lead → état d'écran du générateur (texte tel que tapé)
 const ECRAN_PAR_COLONNE = {
@@ -61,6 +62,9 @@ export const LIBELLES_ENTREES_LEAD = {
   besoin_eau_m3j: 'Volume par jour (m³/jour)',
   pompe_actuelle_debit_m3h: 'Débit de la pompe actuelle (m³/h)',
   pompage_heures_jour: 'Heures de pompage actuelles / jour',
+  profondeur_calage_m: 'Profondeur de calage (m)',
+  diametre_tubage_mm: 'Diamètre du tubage (mm)',
+  volume_reservoir_m3: 'Volume du réservoir (m³)',
 }
 
 // ACAL1261 — libellés français des VALEURS (clé machine → libellé), mêmes
@@ -110,6 +114,10 @@ const SAISIE_PAR_COLONNE = {
   pompe_actuelle_kw: 'plaque.kw',
   pompe_actuelle_tension_v: 'plaque.tension_v',
   pompe_actuelle_phases: 'plaque.phases',
+  // Saisies de l'atelier de calepinage seulement (`leadAvecAtelier`).
+  profondeur_calage_m: 'source.profondeur_calage_m',
+  diametre_tubage_mm: 'source.diametre_tubage_mm',
+  volume_reservoir_m3: 'source.volume_reservoir_m3',
 }
 const PHASES_ECRAN = { 1: 'mono', 3: 'tri' }
 
@@ -197,6 +205,7 @@ export function entreesPompageDuLead(lead) {
       libelle: LIBELLES_ENTREES_LEAD[col] || col,
       valeur: libelleValeur(col, e.valeur),
       provenance: provenance(e),
+      ...(e.atelier ? { phrase: `${LIBELLES_ENTREES_LEAD[col] || col} : ${String(e.valeur).replace('.', ',')} — saisi dans l’atelier` } : {}),
     })
   }
   // ACAL1260 (D-ACAL-293, Reda 19/12/2026) — CV seuls : le kW que le SERVEUR
@@ -236,6 +245,7 @@ export function entreesPompageDuLead(lead) {
       }
     }
   }
+  for (const phrase of lead.phrases_atelier || []) provenances.push({ colonne: phrase, phrase })
   if (provenances.length === 0) return null
   if (saisie['besoin.volume_m3_jour']) {
     saisie['besoin.mode'] = 'volume_declare'
@@ -259,4 +269,54 @@ export function appliquerSaisiePompageLead(saisie, libre, poses, poserSaisie) {
     poses[`saisie.${chemin}`] = valeur
     return poserSaisie(suite, chemin, valeur)
   }, s)
+}
+
+// Saisie de l'atelier de calepinage (`pompage_saisie`) → colonne du lead qu'elle remplace. Le type de pompe et
+// l'alimentation n'y sont pas : le serveur y range aussi ses valeurs par défaut, le lead les donne.
+const COLONNE_PAR_SAISIE_ATELIER = {
+  hmt_saisie: 'pompe_hmt_m',
+  debit_souhaite_m3h: 'pompe_debit_m3h',
+  debit_exploitation_m3h: 'debit_forage_m3h',
+  besoin_m3_jour: 'besoin_eau_m3j',
+  profondeur_calage_m: 'profondeur_calage_m',
+  diametre_tubage_mm: 'diametre_tubage_mm',
+  volume_reservoir_m3: 'volume_reservoir_m3',
+}
+
+/** Ce qui manque à l'atelier avant de créer le devis agricole : `{ champ, pompe }` (`contexte` = design-context). */
+export function manquesAtelierPompage(contexte) {
+  return {
+    champ: !(totalPose(contexte?.geometrie?.roof_layout)?.panneaux > 0),
+    pompe: !contexte?.pompage_saisie,
+  }
+}
+
+/**
+ * Le lead dont les entrées de pompage suivent le dimensionnement rangé dans l'atelier (`contexte` = design-context) :
+ * une valeur de l'atelier remplace celle de la fiche, une valeur identique garde la provenance de la fiche. Les
+ * panneaux dessinés, les heures et ce qui manque sont dits en phrases : le générateur n'a pas de champ pour eux.
+ * Un calepinage d'un autre lead ne change rien.
+ */
+export function leadAvecAtelier(lead, contexte) {
+  if (!lead || !contexte || String(contexte.calepinage?.lead ?? '') !== String(lead.id)) return lead
+  const saisie = contexte.pompage_saisie || {}
+  const entrees = [...(lead.entrees_pompage?.entrees || [])]
+  for (const [cle, colonne] of Object.entries(COLONNE_PAR_SAISIE_ATELIER)) {
+    const valeur = saisie[cle]
+    if (vide(valeur)) continue
+    const rang = entrees.findIndex((e) => e?.colonne === colonne)
+    if (rang >= 0 && Number(entrees[rang].valeur) === Number(valeur) && entrees[rang].provenance !== 'derive') continue
+    const entree = { colonne, valeur, atelier: true }
+    if (rang >= 0) entrees[rang] = entree
+    else entrees.push(entree)
+  }
+  const panneaux = totalPose(contexte.geometrie?.roof_layout)?.panneaux || 0
+  const manques = manquesAtelierPompage(contexte)
+  const phrases = [manques.champ ? 'Aucun panneau dessiné dans l’atelier : dessinez le champ dans le calepinage.'
+    : `Panneaux dessinés dans l’atelier : ${panneaux}. Vérifiez que le devis en compte autant.`]
+  if (manques.pompe) phrases.push('Aucun pompage calculé dans l’atelier : les valeurs viennent de la fiche du lead.')
+  else if (!vide(saisie.heures_pompage)) {
+    phrases.push(`Heures de pompage de l’atelier : ${String(saisie.heures_pompage).replace('.', ',')} h par jour. Le devis calcule l’eau avec le soleil du site.`)
+  }
+  return { ...lead, entrees_pompage: { ...lead.entrees_pompage, entrees }, phrases_atelier: phrases }
 }

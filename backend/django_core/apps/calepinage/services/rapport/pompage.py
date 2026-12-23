@@ -24,7 +24,7 @@ from ..documents.libelles_document import libelle
 
 _journal = logging.getLogger(__name__)
 
-__all__ = ['CSS_SECTION', 'html_de_section']
+__all__ = ['CSS_SECTION', 'cause_sans_volumes', 'html_de_section']
 
 CSS_SECTION = '.pompage td.valeur{text-align:right;}'
 
@@ -273,6 +273,16 @@ def _bloc_materiel(pompe, variateur, langue='fr', debit_souhaite=None):
             if paires else '')
 
 
+def cause_sans_volumes(volumes, langue='fr'):
+    """Pourquoi les volumes mensuels ne sont pas calculés, en mots du client
+    (``''`` quand la série physique est servie, ou sans cause connue). Lue par
+    la section ET par la synthèse : une seule phrase (D-ACAL-320)."""
+    volumes = volumes if isinstance(volumes, dict) else {}
+    if volumes.get('m3_mois_pvgis'):
+        return ''
+    return _avertissement_lisible(str(volumes.get('motif_mensuel') or ''), langue)
+
+
 def _bloc_volumes(volumes, besoin, langue='fr'):
     if not volumes:
         return '<p class="motif">%s</p>' % libelle(
@@ -280,7 +290,7 @@ def _bloc_volumes(volumes, besoin, langue='fr'):
     serie = volumes.get('m3_mois_pvgis') or []
     if not serie:
         # Lot 66 — sans série physique, jamais douze volumes plats (débit × heures) ni leur couverture : phrase + cause.
-        cause = _avertissement_lisible(str(volumes.get('motif_mensuel') or ''), langue)
+        cause = cause_sans_volumes(volumes, langue)
         return '<p class="motif">%s</p>' % (
             libelle('pmp_volumes_non_calcules', langue) % escape(cause) if cause
             else libelle('pmp_volumes_absents', langue))
@@ -328,8 +338,7 @@ def html_de_section(contexte):
     avertissements = []
     volumes = bloc.get('volumes') or {}
     # Lot 66 — la cause déjà dite avec « Volumes mensuels : non calculés » ne se répète pas dans les réserves.
-    deja_dite = _avertissement_lisible(str(volumes.get('motif_mensuel') or ''), langue) \
-        if not volumes.get('m3_mois_pvgis') else ''
+    deja_dite = cause_sans_volumes(volumes, langue)
     for brut in (list(bloc.get('avertissements') or ())
                  + list(volumes.get('warnings') or ())):
         texte = _avertissement_lisible(str(brut), langue)

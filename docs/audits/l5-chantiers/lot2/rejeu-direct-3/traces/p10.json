@@ -1,0 +1,14 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [],
+ "mesures": {
+  "mutations": [],
+  "devis_id": 2277,
+  "devis_ref": "DEV-DEMO-0003",
+  "devis": "{\"total_ttc\":\"110400.00\",\"statut\":\"accepte\"}",
+  "argent": "{\"installation\":68,\"reference\":\"CHT-202612-0001\",\"vendu_ttc\":\"110400.00\",\"encaisse_ttc\":\"0.00\",\"reste_ttc\":\"110400.00\",\"prochaine_echeance\":{\"libelle\":\"Acompte\",\"montant_ttc\":\"96.00\",\"a_facturer\":true},\"cout\":{\"prevu\":\"69890.00\",\"depense\":null,\"source\":\"consommation_validee\"}}"
+ }
+}

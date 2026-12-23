@@ -1,0 +1,20 @@
+{
+ "afterCheckinDlg": null,
+ "afterCheckin": "Usine Atlas Plast\nPose\nTout est envoyé\n\n2 sur 5 aujourd'hui\n\nArrivée\n04:44\nPosition enregistrée une fois, à l'arrivée\n2\nSécurité\nEn cours\nEPI portés (casque, gants, chaussures, harnais si hauteur)\nConsignation électrique effectuée (VAT)\nZone de travail balisée et sécurisée\nÉchelle / échafaudage stable et vérifié\nProtections collectives ou harnais, et formation au travail en hauteur\nLevage (nacelle, grue) : périmètre balisé\nToiture fragile (fibrociment, lanterneaux) : cheminements protégés\nPlan de prévention et coactivité avec l'exploitant\nHabilitation électrique du personnel (référentiel à confirmer)\nCoupure et consignation coordonnées avec l'exploitant\nPermis de feu en cas de point chaud\nExtincteur à portée\nSigner les consignes\nTout le détail de l’intervention\n3\nPose et photos\nà venir\nPhotos demandées, check-list, numéros de série\n4\nFin de journée\nà venir\nChantier nettoyé, photo, note pour demain\n5\nSignature du client\nà venir\nLe dernier jour seulement\n\nTout est gardé sur le téléphone, même sans réseau.\n\nPrendre la photo suivante\nArrivée sur site enregistrée.",
+ "finText": "Fin de journée\nUsine Atlas Plast\nMar. 22 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n0\nphotos\nCheck-list du jour : 2 sur 11\nNuméros de série relevés aujourd'hui : 0\nAu total : 99 sur 222 numéros relevés\nUn mot pour demain\nDicter\nTout est envoyé.\nTerminer la journée\n\nEnregistre votre retour au dépôt et le mot pour demain.",
+ "finCtl": [
+  "BUTTON:Retour à Ma journée",
+  "BUTTON:Dicter",
+  "BUTTON:Terminer la journée"
+ ],
+ "terminerDisabled": false,
+ "afterTermDlg": null,
+ "afterTermUrl": "http://127.0.0.1:5261/ma-journee/fin-de-journee/5",
+ "afterTerm": "Fin de journée\nUsine Atlas Plast\nMar. 22 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n0\nphotos\n0 h 00\nsur site\nCheck-list du jour : 2 sur 11\nNuméros de série relevés aujourd'hui : 0\nAu total : 99 sur 222 numéros relevés\nUn mot pour demain\nDicter\n\nRetour au dépôt noté à 04:44. L’intervention n’est pas passée à « Terminée » : Photos obligatoires manquantes avant « Terminée » : Toiture avant pose, Tableau électrique (avant), Toiture après pose, Onduleur installé et raccordé, Tableau électrique (après), Vue d'ensemble de l'installation.\n\nTout est envoyé.\nTerminer l’intervention\n\nLe retour est gardé ; le statut part quand le serveur l’accepte.\n\nEnvoyer le compte rendu au client",
+ "afterTermCtl": [
+  "BUTTON:Retour à Ma journée",
+  "BUTTON:Dicter",
+  "BUTTON:Terminer l’intervention",
+  "BUTTON:Envoyer le compte rendu au client"
+ ]
+}

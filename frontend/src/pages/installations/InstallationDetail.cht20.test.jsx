@@ -22,6 +22,9 @@ const mocks = vi.hoisted(() => ({
   getReglementaire: vi.fn(),
   getVisitesResume: vi.fn(),
   getVisite: vi.fn(),
+  getEquipements: vi.fn(),
+  getTickets: vi.fn(),
+  getContrats: vi.fn(),
 }))
 
 vi.mock('../../api/visitesApi', () => ({
@@ -37,7 +40,13 @@ vi.mock('../../api/installationsApi', async () => ({
   },
 }))
 
-vi.mock('../../api/savApi', async () => (await import('../../test/selectNatif')).savApiMock)
+vi.mock('../../api/savApi', () => ({
+  default: {
+    getEquipements: (...a) => mocks.getEquipements(...a),
+    getTickets: (...a) => mocks.getTickets(...a),
+    getContrats: (...a) => mocks.getContrats(...a),
+  },
+}))
 
 vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif')).crmApiMock)
 
@@ -72,6 +81,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 beforeEach(() => {
   mocks.getReglementaire.mockResolvedValue({ data: { results: [] } })
+  for (const k of ['getEquipements', 'getTickets', 'getContrats']) mocks[k].mockResolvedValue({ data: [] })
 })
 
 describe('InstallationDetail — « Autour de ce chantier » (CHT20)', () => {
@@ -139,5 +149,23 @@ describe('InstallationDetail — AVIS16 : visite technique du chantier', () => {
     renderInstallationDetail(CHANTIER, AUTH)
     await waitFor(() => expect(screen.getByText('Aucune visite technique pour ce chantier.')).toBeInTheDocument())
     expect(mocks.getVisite).not.toHaveBeenCalled()
+  })
+})
+
+// ACHT1447 — pas de refus 403 SAV à l'ouverture pour un profil sans droit de lecture SAV.
+describe('InstallationDetail — ACHT1447 : lectures SAV conditionnées au droit', () => {
+  it('sans droit SAV, la fiche n\'appelle ni getEquipements ni getTickets ni getContrats', async () => {
+    renderInstallationDetail(CHANTIER, { role: 'responsable', role_nom: 'Admin Ventes', permissions: ['installation_gerer'] })
+    await waitFor(() => expect(mocks.getReglementaire).toHaveBeenCalled())
+    expect(mocks.getEquipements).not.toHaveBeenCalled()
+    expect(mocks.getTickets).not.toHaveBeenCalled()
+    expect(mocks.getContrats).not.toHaveBeenCalled()
+  })
+
+  it('avec les droits SAV, les trois lectures partent comme avant', async () => {
+    renderInstallationDetail(CHANTIER, { role: 'responsable', role_nom: 'Responsable SAV', permissions: ['installation_gerer', 'equipement_voir', 'sav_voir'] })
+    await waitFor(() => expect(mocks.getEquipements).toHaveBeenCalled())
+    await waitFor(() => expect(mocks.getTickets).toHaveBeenCalled())
+    await waitFor(() => expect(mocks.getContrats).toHaveBeenCalled())
   })
 })
