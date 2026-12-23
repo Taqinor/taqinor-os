@@ -1,0 +1,66 @@
+# Banc de test cloud — lot 74
+
+Branche du banc : `lot69/cloud-banc74`. Machine : Linux 4 cœurs / 15 Go, PostgreSQL 16 + pgvector, Redis, MinIO, sans Docker, réseau filtré (PVGIS refusé). Le compte rendu du lot 73 reste sur `lot69/cloud-rapport` (`docs/audits/l5-calepinage/lot73/BANC-CLOUD.md`).
+
+## Lot 74 — passage complet sur `ad735f0c03` (23/12/2026, 21 h–23 h UTC)
+
+### Suite serveur, les 8 fragments de la CI
+
+Commande par fragment (celle du job `backend-tests-shard`) : `python manage.py test $(python scripts/ci_shard.py <i> 8) -v 2 --exclude-tag=pdf --exclude-tag=slow --parallel 4 --keepdb`, une base fraîche par fragment (gabarit migré, aucune migration neuve dans le lot).
+
+| Fragment | Tests | Échecs | Erreurs | Rouge |
+|---|---|---|---|---|
+| 0 | 7 338 | 0 | 0 | — |
+| 1 | 7 348 | 1 | 0 | `apps.calepinage.tests.test_cal224_perf.PerfPlancheTest.test_composition_a_2000_modules_reste_sous_la_borne` |
+| 2 | 7 432 | 0 | 0 | — |
+| 3 | 7 243 | 0 | 0 | — |
+| 4 | 960 | 1 | 0 | `apps.ventes.tests.test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques` |
+| 5 | 7 044 | 0 | 0 | — |
+| 6 | 7 778 | 0 | 0 | — |
+| 7 | 7 719 | 0 | 0 | — |
+
+Total : 52 862 tests, 2 rouges, aucun fragment avorté.
+
+- `test_cal224_perf` : borne de temps (30 ms) dépassée sous charge — 74,5 ms dans la suite, 36 ms seul pendant qu'une autre suite tournait ; machine au repos : `OK` trois fois de suite sur `a0d85c8540` ET sur `origin/main` (`d6783e354c`). **Propre au banc (charge), pas au lot.** À savoir : la borne n'a que ×3 de marge sur la mesure d'origine.
+- `test_split_devis_solar…test_empreintes_html_identiques` : rouge sur ce banc depuis le lot 73, sur toutes les têtes jouées. **Propre au banc.** Non rejoué sur `origin/main`.
+
+### Gardes, schéma, statique, JavaScript — sur `ad735f0c03`
+
+| Commande | Résultat |
+|---|---|
+| `python scripts/ci_guards.py backend-lint-fast` | rc 0, tous les gardes verts |
+| `python scripts/ci_guards.py stage-names` | rc 1 : un seul garde rouge, `scripts.tests.test_nightly_qa_scripts` (`pwsh` absent de la machine : propre au banc). `check_tests_sautes_environnement` : `OK — 135 saut(s), tous signés (environnement)` |
+| `python scripts/check_openapi_schema.py` | `OK : instantane docs/openapi-schema.yml a jour du code (8265 operations)` |
+| `lint-imports` (depuis `backend/django_core`) | `Contracts: 22 kept, 0 broken` |
+| `npm run lint` (eslint + `check_no_danger`) | rc 0 |
+| `node --test "src/**/*.test.mjs"` | 4 737 tests, **1 échec** (corrigé, ci-dessous) |
+| `npm run check-hex` | rc 0 |
+| `npx vitest run` (`frontend`) | 1 150 fichiers, 14 621 tests, tous verts |
+| `apps/web` : `npm run check`, `npm run build`, `npx vitest run` | rc 0 ; 366 fichiers, 11 440 tests, tous verts |
+
+### Fuzz de l'API, mode PR — sur `ad735f0c03`
+
+Rejeu des étapes du job `api-fuzz-pr` (spectacular → migrate → seed_demo → seed_catalogue → `prepare_fuzz_env.py` → gunicorn `gunicorn_fuzz.py` → `api_fuzz_scope.py schema --shard i/8 --proprietaires apps.calepinage apps.stock apps.ventes core` → `inventorier_ids_chemin.py` → `schemathesis run --checks all --phases coverage --mode all` 4.28.0 → `api_fuzz_scope.py verdict`).
+
+- Les 8 tranches finissent : `api-fuzz PR : 0 constat(s) NOUVEAU(x), 0 constat(s) de la dette gelée re-vu(s).`
+- `POST /api/django/calepinage/calepinages/{id}/arbitrer-devis/` (tranche 0) : aucun constat (1 requête acceptée, 16 rejetées).
+- Réserve : au premier passage la tranche 1 a rendu 1 constat `Erreur du moteur|Network Error` sur `POST /api/django/ventes/devis/{id}/envoyer-email/` (`Read timed out after 10.0 seconds`, machine chargée). Rejouée sur base neuve : verte ; la même requête répond 502 admis en 7,1 à 7,6 s ici. Route proche du délai de 10 s : risque d'intermittence en CI non mesuré, rien corrigé.
+- Écarts avec la CI : 2 workers gunicorn au lieu de 3, pas de conteneur, PVGIS coupé.
+
+### Corrigé par le banc
+
+| Rouge | Hérité de `origin/main` ? | Correction | Commit |
+|---|---|---|---|
+| `node --test` n° 4307, `frontend/src/router/index.vx65NextParam.test.mjs:38` : « Login.jsx lit '?next=' … seulement s'il est sûr » | Non : apporté par `10b8cebbba` (R105-11), qui remplaçait le refus explicite de `//` par la seule résolution d'URL | Produit : `frontend/src/pages/Login.jsx::safeNextPath` refuse de nouveau `//` dès la première ligne ET garde la résolution d'URL de R105-11 ; aucun comportement changé ; test non modifié | `42f35305f5` (déjà repris dans votre tête) |
+
+### Reste rouge (compte exact au moment d'écrire)
+
+Sur `ad735f0c03` + `42f35305f5` : **0 rouge propre au lot** ; 3 rouges propres au banc (`test_split_devis_solar`, `test_nightly_qa_scripts`, `test_cal224_perf` sous charge). Les tests tagués `pdf`/`slow` ne font pas partie de la commande CI des fragments et n'ont pas été rejoués dans ce passage.
+
+## Rejeu après avancée de la tête (`a0d85c8540`, puis suivantes)
+
+En cours — complété plus bas à chaque avancée.
+
+## Branches en attente — verdicts
+
+Une section par branche, ajoutée à chaque verdict.
