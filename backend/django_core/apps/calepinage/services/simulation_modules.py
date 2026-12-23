@@ -127,8 +127,8 @@ METHODE = (
 
 MOTIF_SANS_PLAN = (
     'Le contexte ne porte aucun pan : il n’y a aucun module à simuler, et '
-    'aucun total n’est publié (un 0 kWh se lirait « ce toit ne produit '
-    'rien »).')
+    'aucun total n’est publié (un 0 kWh se lirait « aucune '
+    'production »).')
 
 MOTIF_SANS_METEO = (
     'Aucune série horaire n’est accessible : ni celle du pan, '

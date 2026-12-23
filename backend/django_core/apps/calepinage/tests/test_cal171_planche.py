@@ -440,6 +440,17 @@ class CotesDuToitSeulTest(SimpleTestCase):
                       svg_de_planche(geometrie_de_planche(LAYOUT)))
         self.assertIn('>Cheminée</text>', ''.join(_svgs_de_pans(LAYOUT, [])))
 
+    def test_p102_20_la_feuille_du_pan_cote_l_obstacle(self):
+        import re
+
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        texte = ' '.join(re.findall(r'>([^<>]+)</text>',
+                                    ''.join(_svgs_de_pans(LAYOUT, []))))
+        texte = ' '.join(texte.split())
+        self.assertIn('Cheminée 1,20 m × 0,80 m ; aux bords', texte)
+        self.assertRegex(texte, r'aux bords : N \d+,\d\d m, S \d+,\d\d m')
+
     def test_p96_17_des_reperes_de_1_a_n_sur_un_seul_pan_sans_mention(self):
         from apps.calepinage.services.planche_pan import _svgs_de_pans
 

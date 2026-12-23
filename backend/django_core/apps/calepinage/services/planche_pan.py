@@ -26,7 +26,9 @@ from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
-from .planche_mentions import _coins_d_obstacle, _nom_d_obstacle
+from .planche_mentions import (
+    NOMS_D_OBSTACLES, _coins_d_obstacle, _nom_d_obstacle,
+)
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
     TRAIT_COTE, TRAIT_MODULE, TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
@@ -795,6 +797,34 @@ def _lignes_de_mesures(distances, motif, zones):
     return lignes
 
 
+#: P102-20 — au-delà, la colonne A4 déborderait : le reste est compté, pas tu.
+_OBSTACLES_COTES_MAXI = 5
+
+
+def _cotes_des_obstacles(pan, obstacles):
+    """P102-20 — chaque obstacle du pan : son emprise et ses distances aux
+    bords, mesurées comme celles des modules (``_distances_aux_rives``)."""
+    lignes = []
+    for obstacle in obstacles[:_OBSTACLES_COTES_MAXI]:
+        distances, _motif = _distances_aux_rives(
+            pan, [{'coins': _coins_d_obstacle(obstacle)}])
+        texte = '%s %s × %s' % (
+            NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'),
+            texte_de_longueur(obstacle['largeur']),
+            texte_de_longueur(obstacle['hauteur']))
+        if obstacle.get('provenance') not in ('RELEVE', 'MESURE', ''):
+            texte += ', à confirmer'
+        if distances:
+            texte += ' ; aux bords : ' + ', '.join(
+                '%s %s' % (cote, texte_de_longueur(m['distance']))
+                for cote, m in distances.items())
+        lignes.append((None, texte))
+    reste = len(obstacles) - _OBSTACLES_COTES_MAXI
+    if reste > 0:
+        lignes.append((None, 'Autres obstacles non cotés ici : %d' % reste))
+    return lignes
+
+
 NOTE_ARRONDI_PAR_PAN = ("Arrondi par pan : la somme peut dépasser la "
                         "commande du projet")
 
@@ -1003,6 +1033,7 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
            for chaine in chaines):
         lignes.append((None, LEGENDE_SENS))
     lignes += _lignes_de_mesures(distances, motif, cotes_de_zones)
+    lignes += _cotes_des_obstacles(pan, obstacles_du_pan)
     # P96-17/25 — les repères sont stables (panneau n°N) : une suite à trous,
     # ou répétée d'un pan à l'autre, est annoncée.
     numeros = sorted(_numero(m) for m in modules_du_pan)
