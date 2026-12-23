@@ -25,7 +25,7 @@ from __future__ import annotations
 import copy
 import math
 
-from core.calepinage.geo import aire_contour_m2
+from core.calepinage.geo import aire_contour_m2, anneau_local
 from core.calepinage.types import INCLINAISON_MAX_DEG
 
 from .valeurs import nombre
@@ -36,6 +36,8 @@ __all__ = ['SURFACE_PAN_MAX_M2', 'enregistrer_layout_borne', 'enregistrer_sectio
 #: ACAL2167 — au-delà de dix hectares, un tracé de pan n'est plus un toit : c'est la borne de
 #: l'écran (``apps/web/src/lib/surfaceToitMax.ts``, ``SURFACE_TOIT_MAX_M2``), gardée ici aussi.
 SURFACE_PAN_MAX_M2 = 100_000
+#: Cote maximale d'un pan (m) : la borne des longueurs de l'étape Électrique et de l'écran.
+COTE_PAN_MAX_M = 1000
 
 
 def _ecrit(valeur):
@@ -111,8 +113,17 @@ def _sommets(zone):
     return sortie
 
 
+def _cote_la_plus_longue(sommets):
+    """La plus longue arête (m) du contour ``[[lng, lat], …]``, ou ``0`` s'il est illisible."""
+    if len(sommets) < 3:
+        return 0.0
+    points = anneau_local(sommets, sommets[0])
+    return max((math.dist(a, b) for a, b in zip(points, points[1:] + points[:1])), default=0.0)
+
+
 def _pan_trop_grand(nouveau, ancien=None, *, refus=None):
-    """ACAL2167 — ``(chemin, message)`` du premier pan au tracé NOUVEAU de plus de 10 hectares.
+    """ACAL2167 — ``(chemin, message)`` du premier pan au tracé NOUVEAU de plus de 10 hectares
+    ou dont un côté dépasse ``COTE_PAN_MAX_M``.
 
     Un tracé refusé à l'écran n'est jamais rangé : le serveur le refuse aussi, en nommant le pan.
     Même règle que les autres bornes : un tracé déjà stocké tel quel ne bloque pas un autre geste.
@@ -121,14 +132,20 @@ def _pan_trop_grand(nouveau, ancien=None, *, refus=None):
     for index, zone in enumerate(_zones(nouveau)):
         if anciens is not None and anciens.get(str(zone.get('id'))) == zone.get('vertices'):
             continue
-        aire = aire_contour_m2(_sommets(zone))
-        if aire is None or round(aire) <= SURFACE_PAN_MAX_M2:
-            continue
+        sommets = _sommets(zone)
+        aire = aire_contour_m2(sommets)
         pan = zone.get('label') or zone.get('id')
         chemin = f'zones.{index}.vertices'
-        message = (f'Le pan « {pan} » n’est pas enregistré : son tracé dépasse '
-                   f'{SURFACE_PAN_MAX_M2 // 10_000} hectares, ses points ne sont pas des positions sur la carte. '
-                   'Zoomez sur le toit, effacez ce pan et retracez-le.')
+        if aire is not None and round(aire) > SURFACE_PAN_MAX_M2:
+            message = (f'Le pan « {pan} » n’est pas enregistré : son tracé dépasse '
+                       f'{SURFACE_PAN_MAX_M2 // 10_000} hectares, ses points ne sont pas des positions sur la carte. '
+                       'Zoomez sur le toit, effacez ce pan et retracez-le.')
+        # 0,5 % de jeu : le rayon terrestre du navigateur et du serveur ne sont pas les mêmes.
+        elif _cote_la_plus_longue(sommets) > COTE_PAN_MAX_M * 1.005:
+            message = (f'Le pan « {pan} » n’est pas enregistré : un de ses côtés dépasse '
+                       f'{COTE_PAN_MAX_M} m. Vérifiez ses cotes (des mètres).')
+        else:
+            continue
         if refus is not None:
             raise refus(message, champ=chemin)
         return chemin, message

@@ -280,6 +280,19 @@ export function ajoutTermine(racine, ajout) {
   return !z || !z.aTracer || lireOutils(racine).ferme
 }
 
+/** Cote maximale d'un toit (m) — même borne que le script (`snap.ts::COTE_TOIT_MAX_M`) et le serveur. */
+export const COTE_TOIT_MAX_M = 1000
+
+/** La phrase à écrire sous le champ fautif (`''` sans faute). Rien n'est corrigé ni arrondi. */
+export function refusCote(cle, texteSaisi) {
+  const n = Number(String(texteSaisi ?? '').trim().replace(',', '.'))
+  const champ = cle === 'longueur' ? 'Longueur' : 'Largeur'
+  if (n > COTE_TOIT_MAX_M) {
+    return `${champ} : ${COTE_TOIT_MAX_M.toLocaleString('fr-FR')} m au maximum — vérifiez la valeur et l’unité (des mètres).`
+  }
+  return ''
+}
+
 /** Pose longueur × largeur dans le vrai contrôle : « Créer le toit » (soumet `#rp9-toit-cotes`) ou les cotes du
     pan actif (« Appliquer les cotes », `#rp9-pan-coter`). Le script valide et dit son refus dans `#rp9-status`. */
 export function appliquerCotes(racine, longueur, largeur) {

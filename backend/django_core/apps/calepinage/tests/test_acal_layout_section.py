@@ -360,6 +360,15 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         stocke = {'zones': [{'id': 'z1', 'vertices': grand}]}
         self.assertIsNone(_pan_trop_grand(copy.deepcopy(stocke), stocke))
 
+    def test_cote_de_pan_de_plus_de_1000_m_refusee_en_nommant_le_pan(self):
+        """M1 (lot 69) — 5 000 × 8 m passe la surface mais pas la cote. Mutant : retirer la cote ⇒ rouge."""
+        from apps.calepinage.services.bornes_saisie import _pan_trop_grand
+
+        long = [[-7.59, 33.5], [-7.536, 33.5], [-7.536, 33.50007], [-7.59, 33.50007]]
+        _, message = _pan_trop_grand({'zones': [{'id': 'z1', 'label': 'A', 'vertices': long}]})
+        self.assertIn('« A »', message)
+        self.assertIn('1000 m', message)
+
     def test_pente_200_refusee_en_clair_par_section(self):
         """Mutant : retirer l'appel de ``bornes_saisie`` dans ``layout_section`` ⇒ 200, rouge."""
         base = self._lire()['empreinte_document']

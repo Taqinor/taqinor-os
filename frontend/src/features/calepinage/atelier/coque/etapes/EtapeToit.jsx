@@ -8,7 +8,7 @@ import useDocumentCalepinage from '../../../useDocumentCalepinage'
 import { PiedEtape, SurCarte } from '../emplacements'
 import { BoutonMarine, BoutonOr, CarteFlottante, Icone, Indicateur, SectionEtape, Segmente } from '../primitives'
 import {
-  GESTES, aUnChampAuSol, estCalepinageAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
+  GESTES, aUnChampAuSol, estCalepinageAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, refusCote, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
   selectionnerObstacle, texteBesoin, useEtatToit,
 } from './EtapeToit.helpers'
 import { jourMois } from './panneaux/formats'
@@ -50,16 +50,18 @@ const DUREE_BULLE_MS = 8000
 /* ACAL1293 — `lecture` : la cote du TOIT ENTIER (plusieurs pans, réponse n° 8) se LIT, elle ne se saisit pas : un <output>
    nommé par son libellé, pas un champ désactivé (deux contrôles de plus à l'écran, sans nom quand la cote est inconnue). Le
    champ saisissable porte son nom en `aria-label` : la mesure de l'écran (`mesurerPremierEcran`) ne lit pas les <label>. */
-function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = false }) {
+function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = false, erreur = '' }) {
   return (
     <div className="cal-toit-champ">
       <label htmlFor={id}>{libelle}</label>
       <div className="cal-toit-saisie">
         {lecture ? <output id={id} className="cal-toit-lecture">{valeur || '—'}</output> : (
           <input id={id} type="text" inputMode="decimal" autoComplete="off" value={valeur} aria-label={libelle}
-            onChange={onChange} onBlur={onBlur} disabled={desactive} />)}
+            onChange={onChange} onBlur={onBlur} disabled={desactive}
+            aria-invalid={erreur ? 'true' : undefined} aria-describedby={erreur ? `${id}-erreur` : undefined} />)}
         {(!lecture || valeur) && <span aria-hidden="true">m</span>}
       </div>
+      {erreur && <p id={`${id}-erreur`} className="cal-toit-erreur" role="alert" data-testid="cal-toit-erreur-cote">{erreur}</p>}
     </div>
   )
 }
@@ -78,6 +80,8 @@ function Dimensions({ cotes, relire, pans = null }) {
   const appliquer = (e) => {
     e?.preventDefault?.()
     if (!brouillon) return
+    // M1 — une cote refusée reste dans son champ, sa phrase dessous : rien ne part au script.
+    if (refusCote('longueur', brouillon.longueur) || refusCote('largeur', brouillon.largeur)) return
     appliquerCotes(document, brouillon.longueur, brouillon.largeur)
     setBrouillon(null)
     relire()
@@ -85,7 +89,8 @@ function Dimensions({ cotes, relire, pans = null }) {
   const surSortie = cotes.mode === 'pan' ? appliquer : undefined
   const paire = (id, v, suffixe, off, lecture = false) => ['longueur', 'largeur'].map((cle) => (
     <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
-      onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture} />))
+      onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture}
+      erreur={lecture ? '' : refusCote(cle, v[cle])} />))
   return (
     <div className="cal-toit-bloc cal-toit-bloc-dimensions">
       <SectionEtape titre="Dimensions">
