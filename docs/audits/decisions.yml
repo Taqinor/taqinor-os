@@ -8344,6 +8344,28 @@ decisions:
     date: "2026-12-22"
     source: "fondateur (Reda), 22/12/2026, réponse à la question posée en séance"
     taches: []
+  - id: D-ACAL-324
+    question: "Dossier résidentiel SANS batterie dont la simulation heure par heure du calepinage est à jour : quel calcul fait foi ?"
+    options:
+      - cle: simulation_fait_foi
+        texte: "Le bilan de la simulation remplace les douze journées moyennes : écran du calepinage, fiche du lead, nouveaux devis, rapport d'étude ; un bilan qui ne tient pas sur l'étude est refusé avec son motif"
+      - cle: conception
+        texte: "Les taux et le calcul de la conception (douze journées moyennes) restent servis"
+    reponse: simulation_fait_foi
+    date: "2026-12-23"
+    source: "reconstituée depuis les commits et leur code, qui l'attribuent au fondateur (23/12/2026) ; inscrite au registre après coup, libellé à confirmer par le fondateur ; code : apps/ventes/horaire/bilan_sans_batterie.py, apps/calepinage/services/etapes/autoconsommation.py ; commits 57a14eefce, 4ab9c414e2, c546fddeb7, a18c94c9c1, 4c5209df34. Un devis sorti du brouillon garde le bilan rangé à l'envoi ; un marché professionnel n'est pas concerné"
+    taches: []
+  - id: D-ACAL-325
+    question: "Devis sans simulation servie : sur quel plan estimer la production quand le calepinage a des pans dessinés ?"
+    options:
+      - cle: pans_dessines
+        texte: "La pente et l'orientation des pans dessinés, chaque pan pondéré par ses panneaux ; la source dit « pose dessinée au calepinage » et le statut reste « estimation »"
+      - cle: plan_suppose
+        texte: "20 degrés plein sud, sans lire les pans"
+    reponse: pans_dessines
+    date: "2026-12-23"
+    source: "reconstituée depuis les commits et leur code, qui l'attribuent au fondateur (23/12/2026) ; inscrite au registre après coup, libellé à confirmer par le fondateur ; code : apps/ventes/domain/pose_dessinee.py, apps/ventes/horaire/productible_pose.py ; commits 6f6480294a, 6fdbabba4a. Résidentiel, commercial et industriel ; la pente de la fiche du lead garde la priorité ; seuls les brouillons jamais envoyés au niveau de règles courant changent"
+    taches: []
   - id: D-ACAL-326
     question: "Devis commerce ou industrie dont le statut de TVA du client est inconnu : quel montant mettre en avant (couverture, format une page, page finance de l'industriel) ?"
     options:
@@ -8519,6 +8541,72 @@ decisions:
     reponse: reperes_stables_et_le_dire
     date: "2026-12-23"
     source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : apps/calepinage/services/planche_pan.py ; commit bd04610a9e"
+    taches: []
+  - id: D-ACAL-342
+    question: "Devis agricole, pose dessinée : quel nombre de panneaux porte le devis ?"
+    options:
+      - cle: pose
+        texte: "Celui de la POSE ; « champ ≈ 1,4 × la puissance de la pompe » reste la règle de DÉPART du devis ; l'écart est dit et ne bloque pas ; un devis existant avec un autre nombre pose la question ancien / nouveau"
+      - cle: regle_de_depart
+        texte: "Le devis garde le nombre de la règle 1,4 × la puissance de la pompe"
+    reponse: pose
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible ; suite de la décision du fondateur du 23/12 : devis agricole lié à la pose comme les autres marchés"
+    taches: []
+  - id: D-ACAL-343
+    question: "Aperçu de resynchronisation d'un devis : que peut-il déclencher ?"
+    options:
+      - cle: lecture_seule
+        texte: "C'est une LECTURE : ni étude, ni appel à la source météo, ni verrou d'écriture ; ce qui ne se déduit pas des valeurs rangées s'affiche « à confirmer par la simulation »"
+      - cle: recalculer
+        texte: "L'aperçu relance l'étude pour montrer les nouveaux chiffres"
+    reponse: lecture_seule
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible"
+    taches: []
+  - id: D-ACAL-344
+    question: "Liste des calepinages : comment dire qu'une production est à jour ou périmée ?"
+    options:
+      - cle: jamais_a_jour
+        texte: "Jamais à jour sans vérification : « simulation du JJ/MM » tant que rien n'est jugé, « périmée » dès qu'un dossier ouvert l'a dit ; la liste n'écrit jamais « à jour »"
+      - cle: dire_a_jour
+        texte: "La liste affiche la production comme à jour"
+    reponse: jamais_a_jour
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible"
+    taches: []
+  - id: D-ACAL-345
+    question: "Calepinage commerce ou industrie : la borne de 200 panneaux de la composition résidentielle l'arrête-t-elle ?"
+    options:
+      - cle: avertir
+        texte: "Non : plafond dur inchangé à 2 000 (décision du 23/10) ; au-delà de 200, avertissement dit"
+      - cle: borne_200
+        texte: "Oui : arrêt à 200 panneaux"
+    reponse: avertir
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible"
+    taches: []
+  - id: D-ACAL-346
+    question: "Inclinaison 0° recommandée sous bacs lestés, et sens par rangée d'un toit Est-Ouest (fonction à construire) : que fait-on ?"
+    options:
+      - cle: corriger_et_construire
+        texte: "Revoir l'inclinaison recommandée sous bacs lestés et construire le sens par rangée"
+      - cle: garder
+        texte: "Garder le comportement actuel"
+    reponse: ouverte
+    date: "2026-12-23"
+    source: "question laissée OUVERTE, aucune réponse prise (23/12/2026, lot 73)"
+    taches: []
+  - id: D-ACAL-347
+    question: "« Réviser » un devis : que deviennent les études copiées de la version précédente ?"
+    options:
+      - cle: comparer_puis_recalculer_ou_retirer
+        texte: "Comparées aux entrées actuelles à chaque rendu client et à l'envoi ; périmées, recalculées sur le moment ou retirées, jamais servies telles quelles"
+      - cle: servir_la_copie
+        texte: "La copie est servie telle quelle"
+    reponse: comparer_puis_recalculer_ou_retirer
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible ; branche hors du lot 73 tant qu'une vraie base ne l'a pas jugée"
     taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
