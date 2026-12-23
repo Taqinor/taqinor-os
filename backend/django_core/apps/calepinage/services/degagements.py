@@ -79,6 +79,8 @@ TYPES_SANS_VALEUR_ATELIER = (
     ('citerne', 'Citerne'),
     ('garde_corps', 'Garde-corps'),
     ('joint_dilatation', 'Joint de dilatation'),
+    ('fenetre_toit', 'Fenêtre de toit'),
+    ('chauffe_eau_solaire', 'Chauffe-eau solaire'),
 )
 
 #: Dégagement de l'atelier pour un obstacle SANS type

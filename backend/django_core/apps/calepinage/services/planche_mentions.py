@@ -88,6 +88,7 @@ NOMS_D_OBSTACLES = {
     'antenne': 'Antenne / parabole', 'lanterneau': 'Lanterneau', 'exutoire': 'Exutoire de fumée',
     'climatiseur': 'Climatiseur / groupe de clim', 'citerne': 'Citerne / réservoir',
     'garde_corps': 'Garde-corps', 'joint_dilatation': 'Joint de dilatation',
+    'fenetre_toit': 'Fenêtre de toit', 'chauffe_eau_solaire': 'Chauffe-eau solaire',
 }
 
 

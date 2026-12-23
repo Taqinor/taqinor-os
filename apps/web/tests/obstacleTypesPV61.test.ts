@@ -248,6 +248,26 @@ describe('PV61 — le type survit à la sérialisation du layout', () => {
     } as unknown as Ctx;
   }
 
+  it('OBS-TYPES : fenêtre de toit et chauffe-eau solaire, proposés, sans valeur inventée, et enregistrés', () => {
+    for (const [id, label, de] of [
+      ['fenetre_toit', 'Fenêtre de toit', 'de la fenêtre de toit'],
+      ['chauffe_eau_solaire', 'Chauffe-eau solaire', 'du chauffe-eau solaire'],
+    ] as const) {
+      expect(OBSTACLE_TYPES.find((t) => t.id === id)).toEqual({ id, label, de });
+      expect(clearanceForType(id)).toBe(OBSTACLE_CLEARANCE_M);
+      expect(motifDegagementType(id)).toBe('recul de base, aucun dégagement société pour ce type');
+      try {
+        poserDegagementsSociete({ [id]: 0.8 });
+        expect(clearanceForType(id)).toBe(0.8);
+      } finally {
+        poserDegagementsSociete(null);
+      }
+      const layout = serializeLayout(makeCtx([obs('o1', 0, 0, 1, id)]));
+      expect(layout.zones[0].obstacles[0].type).toBe(id);
+      expect(deserializeLayout(layout)[0].obstacles[0].type).toBe(id);
+    }
+  });
+
   it('round-trip : un obstacle typé garde son type, un obstacle sans type n’en gagne aucun', () => {
     const typed = obs('o1', 0, 0, 2, 'cheminee');
     const untyped = obs('o2', 4, 0, 2);

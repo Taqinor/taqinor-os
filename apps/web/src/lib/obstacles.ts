@@ -38,6 +38,8 @@ export type ObstacleType =
   | 'cheminee' | 'ventilation' | 'chien_assis' | 'edicule' | 'antenne'
   // ACAL498 — objets courants d'un toit-terrasse (recul de base, voir ACAL499).
   | 'lanterneau' | 'exutoire' | 'climatiseur' | 'citerne' | 'garde_corps' | 'joint_dilatation'
+  // OBS-TYPES — posés sur un toit de maison (recul de base eux aussi).
+  | 'fenetre_toit' | 'chauffe_eau_solaire'
   | 'autre';
 
 /**

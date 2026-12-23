@@ -633,6 +633,8 @@
             "citerne",
             "garde_corps",
             "joint_dilatation",
+            "fenetre_toit",
+            "chauffe_eau_solaire",
             "autre"
           ]
         },
