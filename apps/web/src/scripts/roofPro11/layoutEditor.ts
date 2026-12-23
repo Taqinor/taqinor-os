@@ -94,7 +94,7 @@ import {
   type RectUV,
   type Vec2,
 } from '../../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode';
+import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
@@ -598,7 +598,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   /** Contexte géométrique courant du placement libre (axes, dimensions, contour,
    *  obstacles), ou null si le plan ne permet pas de décrire un panneau. */
   function freeGeom(): FreeGeom | null {
-    return freeGeomFrom(ctx.layoutPlan, ctx.obstacles ?? []);
+    return freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx));
   }
   /** État libre courant (jamais null quand `ctx.freeMode` est vrai). */
   function freeState(): FreeLayoutState | null {

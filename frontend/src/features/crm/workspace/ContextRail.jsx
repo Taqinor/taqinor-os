@@ -71,7 +71,7 @@ function RetirerOngletDuLien() {
 // de secours (D2#6) qui reste inactif tant que `dispatch` n'est pas câblé.
 export default function ContextRail({
   state, users, historique, refreshHistorique, onAction, dispatch,
-  kwcCible, onKwcCibleChange,
+  kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
 }) {
   const leadId = state.leadId
   const [tab, setTab] = useState(readTab)
@@ -114,9 +114,20 @@ export default function ContextRail({
         document.querySelector('.lw-context-devis [role="checkbox"]')?.focus()
       })
     }
+    // Devis retenu par une cible refusée : l'onglet Devis, sur le champ fautif.
+    const montrerCible = () => {
+      changeTab('devis')
+      requestAnimationFrame(() => {
+        const champ = document.getElementById('lw-devis-kwc')
+        champ?.scrollIntoView?.({ block: 'center' })
+        champ?.focus()
+      })
+    }
+    window.addEventListener('lw:show-kwc-cible', montrerCible)
     window.addEventListener('lw:open-note-composer', openNote)
     window.addEventListener('lw:open-whatsapp-composer', openWa)
     return () => {
+      window.removeEventListener('lw:show-kwc-cible', montrerCible)
       window.removeEventListener('lw:open-note-composer', openNote)
       window.removeEventListener('lw:open-whatsapp-composer', openWa)
     }
@@ -248,6 +259,8 @@ export default function ContextRail({
             onWaReset={onWaReset}
             kwcCible={kwcCible}
             onKwcCibleChange={onKwcCibleChange}
+            kwcRefus={kwcRefus}
+            onKwcRefusChange={onKwcRefusChange}
           />
         </TabsContent>
 

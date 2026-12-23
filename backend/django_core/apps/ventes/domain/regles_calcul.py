@@ -279,6 +279,35 @@ def _ouvert_aux_nouveaux_rendus(devis, niveau, coupure) -> bool:
     return jour >= date(*coupure)
 
 
+def instant_ville_ancree():
+    """Lot 69 (ville-inconnue) — l'instant RÉEL de mise en service de
+    :func:`ville_ancree_ouverte` (``apps.ventes.selectors_deploiement``, clé propre) ;
+    ``None`` : pas encore en service. Import local : ce module est importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_ville_ancree as lire
+    return lire()
+
+
+def ville_ancree_ouverte(devis) -> bool:
+    """Lot 69 (ville-inconnue) — « nouveaux rendus seulement » (même portée que
+    :func:`_ouvert_aux_nouveaux_rendus`, sur l'instant RÉEL de mise en service, jamais une date
+    écrite d'avance) : le productible d'une ville hors table se lit sur son ancre pour ``None``
+    (aperçu), une doublure sans champ, un BROUILLON jamais envoyé et un devis envoyé depuis cet
+    instant. Un devis sorti du brouillon avant (repère : ``date_envoi``, à défaut
+    ``date_creation``), ou tant que l'instant n'est pas posé, garde le chiffre qu'il a imprimé."""
+    envoi = getattr(devis, 'date_envoi', None)
+    if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
+        return True
+    repere = envoi or getattr(devis, 'date_creation', None)
+    if repere is None:
+        return True
+    instant = instant_ville_ancree()
+    if instant is None:
+        return False
+    if getattr(repere, 'tzinfo', None) is None:
+        repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
+    return repere >= instant
+
+
 #: Mise en service du retrait des coupures du lot 20 (D-ACAL-194) ; ne concerne QUE les signatures
 #: électroniques. Lot 20 fusionné sur main le 05/12/2026 à 23:02 UTC (23:02 à Casablanca aussi, en UTC+0
 #: avec la tzdata épinglée : la date ci-dessous tombe 58 min APRÈS la fusion) : date
@@ -844,3 +873,40 @@ def liaison_dc_tracee_ouverte(jour) -> bool:
     :data:`COUPURE_LIAISON_DC_TRACEE`."""
     from datetime import date
     return jour >= date(*COUPURE_LIAISON_DC_TRACEE)
+
+
+#: Lot 73 (D4, M3) — les longueurs de liaison SAISIES (``dc_m`` / ``ac_m``)
+#: comptent dans la SIMULATION et la vérification de chute du calepinage quand
+#: ni tracé ni cheminement ne donnent la longueur, et ``dc_m`` n'éteint plus le
+#: tracé (``services/cables.py::longueur_ou_saisie``). Calculs faits à partir de
+#: ce jour seulement : une simulation rangée d'avant n'est jamais réécrite et se
+#: LIT avec l'ancienne règle (ses câbles restent d'accord avec sa perte). Un
+#: devis non brouillon lit la base de production RANGÉE à l'envoi : rien n'y
+#: change. Date = lendemain du déploiement du lot 73, posée le 23/12 : à
+#: repousser si le lot 73 n'est pas déployé le 23/12 au plus tard.
+COUPURE_LONGUEURS_SAISIES = (2026, 12, 24)
+
+
+def longueurs_saisies_ouvertes(jour) -> bool:
+    """Lot 73 (D4) — un calcul du calepinage fait le ``jour`` (``datetime.date``)
+    compte-t-il les longueurs ``dc_m`` / ``ac_m`` saisies ? Voir
+    :data:`COUPURE_LONGUEURS_SAISIES`."""
+    from datetime import date
+    return jour >= date(*COUPURE_LONGUEURS_SAISIES)
+
+
+#: Liaison AC tracée — le tracé AC du plan (onduleur → coffret AC → TGBT) donne
+#: la longueur du câble ``W2`` dans la SIMULATION et la vérification de chute du
+#: calepinage, avant les longueurs saisies
+#: (``services/liaison_dc_tracee.py::liaison_ac_tracee``). Même règle de date que
+#: :data:`COUPURE_LONGUEURS_SAISIES` : calculs faits à partir de ce jour
+#: seulement, une simulation rangée d'avant se LIT avec l'ancienne règle. À
+#: repousser avec elle si le lot 73 n'est pas déployé le 23/12 au plus tard.
+COUPURE_LIAISON_AC_TRACEE = (2026, 12, 24)
+
+
+def liaison_ac_tracee_ouverte(jour) -> bool:
+    """Un calcul du calepinage fait le ``jour`` (``datetime.date``) prend-il le
+    tracé AC du plan ? Voir :data:`COUPURE_LIAISON_AC_TRACEE`."""
+    from datetime import date
+    return jour >= date(*COUPURE_LIAISON_AC_TRACEE)

@@ -33,6 +33,7 @@ from unittest import mock
 from django.contrib.contenttypes.models import ContentType
 from apps.calepinage.models import Calepinage
 from apps.records.models import Attachment
+from .acal_livrables_helpers import get_apres_preparation
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_cal171_planche import LAYOUT
 from .test_calx308_diagramme_pertes_svg import RESULTAT
@@ -142,8 +143,8 @@ class VersionnementEnBaseTest(BaseApiCalepinage):
 
     def _telecharger(self):
         with self._servi():
-            return self.api.get(
-                f'{url_detail(self.calepinage.pk)}rapport-etude.pdf/')
+            return get_apres_preparation(
+                self.api, f'{url_detail(self.calepinage.pk)}rapport-etude.pdf/')
 
     def _remettre(self):
         with self._servi():

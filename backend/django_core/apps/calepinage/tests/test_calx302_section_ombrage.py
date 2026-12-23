@@ -391,7 +391,8 @@ class CalepinageApiTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 201, reponse.data)
         self.assertFalse(reponse.data['perimee'])
         html = section_ombrage.html_de_section(
-            {'resultat': {'calepinage': self.calepinage.pk}})
+            {'resultat': {'calepinage': self.calepinage.pk},
+             'company_id': self.calepinage.company_id})
         self.assertIn('<img class="ombrage-image"', html)
         self.assertIn('data:image/png;base64,', html)
 

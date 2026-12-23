@@ -163,11 +163,14 @@ CLE_CONSO_SIMULEE = 'consommation_de_la_conception'
 
 #: ACAL2083 (voie (a)) — la conception a changé de version depuis la simulation : la part servie est
 #: celle de la conception du jour ; les ÉNERGIES, elles, datent de la consommation de la version simulée.
-#: D-ACAL-324 : sans batterie, une simulation qui porte l'empreinte de la consommation lue fait foi quel
-#: que soit le numéro de version (une consommation changée la périme, R27-5) : ni note, ni taux relus.
+#: Une mention FACTUELLE, jamais un geste : « à relancer » se décide sur l'EMPREINTE seule
+#: (:func:`motif_conso_de_la_conception_changee`, qui périme la simulation et le dit à l'écran). Elle ne
+#: s'écrit que pour un bloc rangé SANS empreinte, qu'on ne sait pas comparer.
+#: D-ACAL-324 : sans batterie, une simulation non périmée qui porte cette empreinte fait foi quel que
+#: soit le numéro de version : ni note, ni taux relus.
 NOTE_CONSO_D_UNE_AUTRE_VERSION = (
     ' Énergies simulées sur la consommation de la conception du lead version {simulee} ; '
-    "la conception est aujourd'hui en version {courante} : relancer la simulation pour les accorder.")
+    "la conception est aujourd'hui en version {courante}.")
 
 
 def _kwc_de_la_pose(contexte):
@@ -474,10 +477,16 @@ def motif_conso_de_la_conception_changee(resultat, document, porteur):
     """R27-5 — ``''`` tant que la consommation que la simulation RANGÉE a lue sur la conception du
     lead (:data:`CLE_CONSO_SIMULEE`, son ``empreinte``) est celle que la simulation lirait aujourd'hui
     (``consommation.document_avec_conso_de_la_conception``, même fonction), sinon le motif. Un
-    résultat rangé sans empreinte, ou un porteur sans lead, n'est jamais périmé ici. Lecture pure."""
+    résultat rangé sans empreinte, ou un porteur sans lead, n'est jamais périmé ici. Une VARIANTE n'a
+    pas de lead à elle : sa simulation lit la conception de celui de son calepinage, comparée de même.
+    Lecture pure."""
     bloc = (resultat or {}).get('autoconsommation') if isinstance(resultat, dict) else None
     simulee = bloc.get(CLE_CONSO_SIMULEE) if isinstance(bloc, dict) else None
-    if not isinstance(simulee, dict) or not simulee.get('empreinte') or not getattr(porteur, 'lead_id', None):
+    if not isinstance(simulee, dict) or not simulee.get('empreinte'):
+        return ''
+    if not getattr(porteur, 'lead_id', None):
+        porteur = getattr(porteur, 'calepinage', None)  # variante : le lead est sur son calepinage
+    if not getattr(porteur, 'lead_id', None):
         return ''
     from apps.calepinage.services.consommation import document_avec_conso_de_la_conception
 
@@ -592,8 +601,10 @@ def relire_les_taux_a_la_conception(bloc, conception, kwc_pose):
     ``taux_source``, omis (``motif_absence``) ou dont les énergies manquent est servi tel quel.
     ACAL2083 (voie (a)) : un bloc simulé sur la consommation d'une AUTRE version de la conception
     (:data:`CLE_CONSO_SIMULEE`) est relu de même — la part servie est celle de la conception du
-    jour — et sa définition dit que les énergies datent de la version simulée
-    (:data:`NOTE_CONSO_D_UNE_AUTRE_VERSION`) ; l'empreinte de simulation ne change pas.
+    jour — et l'empreinte de simulation ne change pas. Le bloc n'est relu ici que NON périmé : avec une
+    empreinte rangée, sa consommation est donc celle du jour et rien n'est à en dire ; sans elle
+    (bloc d'avant R27-5), la définition dit de quelle version datent les énergies
+    (:data:`NOTE_CONSO_D_UNE_AUTRE_VERSION`).
     D-ACAL-324 : sans batterie, la simulation servie à jour garde SES taux ; seul un résultat ancien,
     sans l'empreinte de la consommation lue, suit encore ACAL2083 quand la version a changé.
     Modifie et rend ``bloc`` (l'appelant sert une COPIE)."""
@@ -601,15 +612,16 @@ def relire_les_taux_a_la_conception(bloc, conception, kwc_pose):
         return bloc
     simulee = bloc.get(CLE_CONSO_SIMULEE) if isinstance(bloc.get(CLE_CONSO_SIMULEE), dict) else None
     note, conso_du_jour = '', True
-    if simulee and conception and conception.get('version') != simulee.get('version'):
+    if simulee and not simulee.get('empreinte') and conception \
+            and conception.get('version') != simulee.get('version'):
         # ACAL2083 (décision du lot 26, voie (a)) — les énergies viennent de la consommation d'une
         # AUTRE version : la part servie reste celle de la conception DU JOUR (même règle ci-dessous,
         # une seule part, celle du chiffrage) et la définition dit de quand datent les énergies.
         note = NOTE_CONSO_D_UNE_AUTRE_VERSION.format(simulee=simulee.get('version'),
                                                      courante=conception.get('version'))
-        # R27-5 — avec l'empreinte, une consommation changée périme la simulation : servie ici, elle a
-        # lu la consommation du jour. Sans empreinte (résultat ancien), rien ne le prouve.
-        conso_du_jour = bool(simulee.get('empreinte'))
+        # R27-5 — sans empreinte (résultat ancien), rien ne prouve que la consommation lue est celle du
+        # jour ; avec elle, une consommation changée aurait périmé la simulation, jamais servie ici.
+        conso_du_jour = False
     energie = bloc.get('energie') if isinstance(bloc.get('energie'), dict) else {}
     if bloc['taux_source'] == TAUX_DE_LA_CONCEPTION:
         # Les taux rangés sont ceux de l'ancienne conception : ceux de la pose se relisent.

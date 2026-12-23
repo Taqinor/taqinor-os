@@ -1076,8 +1076,61 @@ def _libelle_obstacle(type_obstacle):
     return libelles.get(type_obstacle) or 'Obstacle'
 
 
+#: Égalité de distance (m) : en deçà, l'obstacle reste au pan qui le range.
+EGALITE_DE_DISTANCE_M = 0.05
+
+
+def _distance_au_contour(point, contour):
+    """Distance (m) d'un point au contour fermé (``[(x, y)]``)."""
+    import math
+
+    distances = []
+    for rang, (ax, ay) in enumerate(contour):
+        bx, by = contour[(rang + 1) % len(contour)]
+        dx, dy = bx - ax, by - ay
+        carre = dx * dx + dy * dy
+        t = max(0.0, min(1.0, ((point[0] - ax) * dx + (point[1] - ay) * dy) / carre)) if carre > 0 else 0.0
+        distances.append(math.hypot(point[0] - ax - t * dx, point[1] - ay - t * dy))
+    return min(distances)
+
+
+def _rang_du_pan_du_centre(obstacle, origine, zones, contours, local):
+    """Le rang du pan de l'obstacle, celui de son CENTRE : MÊME règle que l'atelier
+    (``roofPro11/obstacleHorsToit.ts::panDuCentre``). ``origine`` = le rang du pan qui le range au document.
+
+    Le pan d'origine d'abord, puis le premier autre qui contient le centre ; centre hors de tout pan : le plus
+    proche (à égalité, l'origine). Un pan verrouillé ne reçoit rien et garde les siens. Lecture seule : un document
+    ancien, rangé autrement, n'est pas réécrit.
+    """
+    from core.calepinage.geometrie import point_dans_polygone
+
+    from .valeurs import nombre
+
+    lat, lng = nombre(obstacle.get('centerLat')), nombre(obstacle.get('centerLng'))
+    if lat is None or lng is None:
+        return origine
+    centre = local(lat, lng)
+    ferme = len(contours[origine]) >= 3
+    if ferme and point_dans_polygone(centre, contours[origine]):
+        return origine
+    autres = [rang for rang, contour in enumerate(contours)
+              if rang != origine and len(contour) >= 3 and not zones[rang].get('verrouille')]
+    for rang in autres:
+        if point_dans_polygone(centre, contours[rang]):
+            return rang
+    if not ferme or zones[origine].get('verrouille'):
+        return origine
+    retenu, mini = origine, _distance_au_contour(centre, contours[origine]) - EGALITE_DE_DISTANCE_M
+    for rang in autres:
+        distance = _distance_au_contour(centre, contours[rang])
+        if distance < mini:
+            retenu, mini = rang, distance
+    return retenu
+
+
 def controle_obstacle_hors_pan(calepinage):
-    """ACAL863 — ``obstacle_hors_pan`` : un point hors du contour du pan."""
+    """ACAL863 — ``obstacle_hors_pan`` : un point hors du contour du pan, celui du CENTRE
+    de l'obstacle (:func:`_rang_du_pan_du_centre`), même dans un document ancien."""
     from core.calepinage.geometrie import point_dans_polygone
 
     from .planche import _points_geo, _projection, _zones
@@ -1093,16 +1146,17 @@ def controle_obstacle_hors_pan(calepinage):
 
     def _nom_du_pan(zone):
         return _le_pan(zone.get('label') or zone.get('id') or '—')
-    for zone in _zones(layout):
-        obstacles = [o for o in zone.get('obstacles') or ()
-                     if isinstance(o, dict)]
-        if not obstacles:
-            continue
-        contour = [projection.vers_local(lat, lng) for lat, lng in
-                   _points_geo(zone.get('vertices'), 'lnglat')] \
-            if projection is not None else []
-        for obstacle in obstacles:
+    zones = _zones(layout)
+    contours = [[projection.vers_local(lat, lng) for lat, lng in _points_geo(zone.get('vertices'), 'lnglat')]
+                if projection is not None else [] for zone in zones]
+    for origine, zone_de_rangement in enumerate(zones):
+        for obstacle in zone_de_rangement.get('obstacles') or ():
+            if not isinstance(obstacle, dict):
+                continue
             vus += 1
+            rang = (_rang_du_pan_du_centre(obstacle, origine, zones, contours, projection.vers_local)
+                    if projection is not None else origine)
+            zone, contour = zones[rang], contours[rang]
             points = (_points_de_l_obstacle(obstacle, projection.vers_local)
                       if len(contour) >= 3 else None)
             if points is None:

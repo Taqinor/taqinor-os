@@ -390,6 +390,8 @@ export interface Ctx {
    *  rendu actif, optimum, écriture du plan, annuler / geste). « Voir » ne garde le document que si elle est encore
    *  posée ET égale à l'empreinte de la pose vivante ; dans le doute (null, absente), la pose est capturée. */
   poseRejouee?: string | null;
+  /** ACAL2167 — les pans sans géométrie au document, seulement regardés dans la séance (`besoinDuPanVu.ts`). */
+  pansVus?: Record<string, import('./besoinDuPanVu').PanVu>;
   /** ACAL27 — les entrées `shadeObstructions[]` RELUES que l'atelier ne sait pas recalculer
    *  (un `contour`, un `centre` sans bout d'ombre) : transmises telles quelles au document. */
   shadeObstructionsNonLues?: Array<Record<string, unknown>>;

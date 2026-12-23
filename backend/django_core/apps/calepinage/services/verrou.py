@@ -26,7 +26,7 @@ from rest_framework.exceptions import APIException
 
 __all__ = [
     'VerrouilleRefuse', 'GESTE_CALEPINAGE',
-    'est_verrouille', 'verifier_ecriture_autorisee', 'apres_envoi', 'devis_recu_par_le_client',
+    'est_verrouille', 'verifier_ecriture_autorisee', 'apres_envoi', 'devis_garde_le_resultat',
 ]
 
 #: Le geste ventes que le calepinage interroge (``GESTES`` de ventes).
@@ -120,15 +120,17 @@ def verifier_ecriture_autorisee(calepinage, champ='roof_layout', *,
             raise VerrouilleRefuse(raison, champ=champ)
 
 
-def devis_recu_par_le_client(porteur):
-    """D-ACAL-316 (reprise) — ``True`` quand le devis lié est ENVOYÉ ou ACCEPTÉ : le client a reçu ses chiffres.
-    ``porteur`` : le calepinage, ou une variante (son propre devis, sinon celui de son calepinage)."""
+def devis_garde_le_resultat(porteur):
+    """D-ACAL-316 (reprise) — ``True`` quand le résultat rangé reste servi : devis lié ENVOYÉ (le client a reçu ses
+    chiffres), ou devis qui refuse la relance (:func:`est_verrouille` : accepté, refusé, expiré, remplacé ou
+    archivé). ``porteur`` : le calepinage, ou une variante (son propre devis, sinon celui de son calepinage)."""
     devis = _devis_lie(porteur) or _devis_lie(getattr(porteur, 'calepinage', None))
     if devis is None:
         return False
     from apps.ventes.selectors_calepinage import STATUTS_DEVIS_RECU
 
-    return getattr(devis, 'statut', None) in STATUTS_DEVIS_RECU
+    return (getattr(devis, 'statut', None) in STATUTS_DEVIS_RECU
+            or est_verrouille(porteur, devis=devis))
 
 
 def apres_envoi(calepinage):

@@ -38,6 +38,9 @@ _SCHEMA = (Path(__file__).resolve().parents[1] / 'contract_samples'
 with open(_SCHEMA, encoding='utf-8') as _fichier:
     _DOCUMENT_VALIDE = json.load(_fichier)['exemple']
 
+#: Le même document une fois RANGÉ : l'exemple ne porte déjà aucun besoin sur son pan automatique (D-ACAL-318).
+_DOCUMENT_RANGE = _DOCUMENT_VALIDE
+
 
 class AllerRetourHttpTest(TestCase):
     """``export-layout/`` -> ``import-layout/``, par la porte HTTP que
@@ -76,7 +79,7 @@ class AllerRetourHttpTest(TestCase):
         export = self.api.get(self.url + 'export-layout/')
         self.assertEqual(export.status_code, 200)
         self.assertEqual(export.data['layout_hash'], premier_hash)
-        self.assertEqual(export.data['roof_layout'], _DOCUMENT_VALIDE)
+        self.assertEqual(export.data['roof_layout'], _DOCUMENT_RANGE)
 
         # Le bouton « Importer une conception » repose EXACTEMENT ce que
         # l'export a rendu (le round-trip du panneau) : l'empreinte ne bouge
@@ -108,7 +111,7 @@ class AllerRetourHttpTest(TestCase):
         self.assertTrue(reimport.data['inchange'])
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.layout_hash, hash_avant)
-        self.assertEqual(self.calepinage.roof_layout, _DOCUMENT_VALIDE)
+        self.assertEqual(self.calepinage.roof_layout, _DOCUMENT_RANGE)
 
     def test_document_sans_toit_sur_conception_dessinee_refuse_sans_ecrire(self):
         """T4-X5-009 — un document qui ne décrit aucun toit n'écrase jamais

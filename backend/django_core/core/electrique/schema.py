@@ -635,7 +635,9 @@ def lignes_tableau(resultat, standard=False, entree=None, blocs=None,
     for cable in resultat.cables:
         lignes.append((cable.repere, cable.designation,
                        "%s mm²" % fr(cable.section_mm2, 1),
-                       "%s m" % fr(cable.longueur_m * cable.nb_conducteurs, 1)))
+                       # P93-05 — une longueur inconnue ne s'écrit pas « 0,0 m ».
+                       "%s m" % fr(cable.longueur_m * cable.nb_conducteurs, 1)
+                       if (cable.longueur_m or 0) > 0 else "non calculée"))
     return tuple(lignes)
 
 

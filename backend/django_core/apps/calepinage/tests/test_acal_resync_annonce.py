@@ -652,6 +652,31 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         self.assertFalse(CompanyProfile.objects.filter(company=self.company).exists())
         self.assertFalse(TariffSettings.objects.filter(company=self.company).exists())
 
+    def test_p93_07_apercu_dit_la_batterie_demandee_et_non_proposee(self):
+        """P93-07 — site commercial, fiche « Les deux options » : l'aperçu montre les deux options ; sans batterie
+        au catalogue il dit pourquoi elle n'est pas proposée, AVANT « Générer ». Mutant « écart omis » : rouge."""
+        from apps.stock.models import Produit
+
+        self.lead.type_installation, self.lead.batterie_souhaitee = 'commercial', 'les_deux'
+        self.lead.save(update_fields=['type_installation', 'batterie_souhaitee'])
+        self._nouvelle_pose()
+
+        def apercu():
+            reponse = self.api.get(f'{self.base}apercu-devis/')
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            return reponse.data
+
+        def dites(donnees):
+            return [e['message'] for e in donnees['ecarts'] if e['champ'] == 'batterie_souhaitee']
+
+        donnees = apercu()
+        self.assertEqual((len(donnees['options']), dites(donnees)), (2, []), donnees)
+        Produit.objects.filter(company=self.company, nom__startswith='Batterie').delete()
+        donnees = apercu()
+        self.assertEqual(len(donnees['options']), 1, donnees)
+        self.assertEqual(len(dites(donnees)), 1, donnees)
+        self.assertIn('Batterie demandée sur la fiche, non proposée : aucune batterie', dites(donnees)[0])
+
     def test_e9b_apercu_suit_le_brouillon_que_le_bouton_ouvrirait(self):
         """Lane E9b — « Générer » RENDRAIT le brouillon de même empreinte (lié, ou réutilisable :
         ``devis._brouillon_rendu``) au lieu d'en composer un : l'aperçu lit SES lignes et le dit

@@ -58,7 +58,6 @@
       "pitchDeg": 22,
       "facingAzimuthDeg": 180,
       "facingManual": false,
-      "neededPanels": 10,
       "neededAuto": true,
       "edges": [
         {
@@ -87,7 +86,6 @@
     "annualKwh": 0,
     "savings": null
   },
-  "scenario": "reseau",
   "panelWatt": 720,
   "battery": null,
   "source": "lead",

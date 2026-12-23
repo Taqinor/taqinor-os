@@ -19,7 +19,7 @@ import {
   type FreeViolation,
   type Vec2,
 } from '../../lib/freeLayout';
-import { freeGeomFrom } from './freeMode';
+import { freeGeomFrom } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { modeExpertActif } from './orientationOmbre';
 import { rangeesDeModules } from './numerotation';
@@ -342,7 +342,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     const cle = panActif();
     let etat = memoire.get(cle);
     if (!etat) {
-      const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
+      const g = freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx));
       const poses = d.pose();
       etat = { courant: g && poses.length ? modeAlignementDe(g, poses, d.retraitM()) : 'gauche', origine: null };
       memoire.set(cle, etat);
@@ -362,7 +362,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
   // ACAL1521 — Ctrl+Z / Ctrl+Y / réouverture : la liste redit la pose RÉELLE, la note les modules affichés.
   document.addEventListener(EVT_POSE_RELUE, () => {
     if (enCours || !wrap.isConnected) return;
-    const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
+    const g = freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx));
     const poses = d.pose();
     if (!g || !poses.length) return;
     select.value = modeAlignementDe(g, poses, d.retraitM());
@@ -376,7 +376,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     panAffiche = panActif();
     const avant = etat.courant;
     etat.courant = mode;
-    const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
+    const g = freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx));
     const poses = d.pose();
     if (!g || !poses.length) {
       note.textContent = 'Aucun module posé : rien à aligner.';

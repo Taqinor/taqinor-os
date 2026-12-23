@@ -14,6 +14,7 @@
  */
 import type { LngLat } from '../../lib/roof';
 import { pointDepuisCap } from './snap';
+import { ZOOM_TOIT_VISIBLE } from './provenanceEpingle';
 
 export type VerdictCotes =
   | { ok: true; longueurM: number; largeurM: number; orientationDeg: number }
@@ -66,7 +67,20 @@ export interface ToitParCotesDeps {
   /** ACAL1706 — la clé `cotesToit` du document RELU (`{ longueur, largeur, empreinte }`) : les cotes saisies à la création,
    *  relues telles quelles tant que le dessin rouvert a la même empreinte. Optionnelle : sans elle, rien n'est relu. */
   relues?: () => unknown;
+  /** P93-01 — l'hydratation du dossier ouvert (`opts.hydrate`) ; absente (site public) : aucune attente. */
+  hydratation?: HydratationDuSite | null;
+  /** Zoom de la carte : sans GPS au dossier, un toit créé sans être VU le dit et demande à être placé. */
+  zoom?: () => number;
 }
+
+type Repere = { roof_point?: unknown } | null | undefined;
+export interface HydratationDuSite {
+  devis?: { geometrie?: Repere } | null;
+  lead?: Repere;
+}
+
+const ATTENTE_SITE = 'La position du site se charge encore : créez le toit dès que la carte l’a rejointe.';
+const SITE_A_PLACER = 'Ce dossier n’a pas de position GPS : placez le toit sur la carte (cherchez l’adresse ou zoomez sur le bâtiment).';
 
 /** ACAL1706 — la clé du document qui porte les cotes du toit entier saisies à « Créer le toit » (avec l'empreinte du dessin créé). */
 export const CLE_COTES_TOIT = 'cotesToit';
@@ -99,7 +113,13 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
   creerDepuisSaisie: (longueur: string, largeur: string, orientation: string) => boolean;
   toitEntier: () => CotesToitEntier | null;
   pourDocument: () => CotesCreees | null;
+  /** P93-01 — l'hydratation est finie : la carte est sur le site du dossier (ou le dossier n'en a pas). */
+  siteCharge: () => void;
 } {
+  // P93-01 — avant la fin du chargement, le centre de la carte est le centre PAR DÉFAUT : rien ne s'y crée.
+  const dossier = deps.hydratation;
+  let enAttente = !!dossier;
+  const sansPosition = () => !!dossier && !(dossier.devis?.geometrie?.roof_point ?? dossier.lead?.roof_point) && deps.empreinte?.() === '';
   // ACAL1706 — `undefined` : rien créé dans la séance, les cotes du document relu valent ; une création les remplace.
   let cree: CotesCreees | null | undefined;
   const pourDocument = (): CotesCreees | null => {
@@ -115,6 +135,7 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
       deps.setStatus(motif);
       return false;
     };
+    if (enAttente) return refus(ATTENTE_SITE);
     if (!deps.vide()) return refus('Créer le toit : effacez d’abord le tracé en cours.');
     const v = lireCotes(longueur, largeur, orientation);
     if (!v.ok) return refus(v.motif);
@@ -122,13 +143,20 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
     if (!centre) return refus('Créer le toit : la carte n’a pas encore de centre.');
     // Un pan existe déjà (ajout d'un pan par cotes) : le rectangle créé n'est pas le toit, aucune cote n'en est dite.
     const seul = deps.empreinte?.() === '';
+    const aPlacer = sansPosition() && (deps.zoom?.() ?? NaN) < ZOOM_TOIT_VISIBLE;
     deps.creer(rectangleDepuisCotes(centre, v.longueurM, v.largeurM, v.orientationDeg));
     cree = seul ? { longueur: String(longueur).trim(), largeur: String(largeur).trim(), empreinte: deps.empreinte?.() ?? '' } : null;
-    deps.setStatus(`Toit créé : ${v.longueurM.toLocaleString('fr-FR')} × ${v.largeurM.toLocaleString('fr-FR')} m.`);
+    deps.setStatus(`Toit créé : ${v.longueurM.toLocaleString('fr-FR')} × ${v.largeurM.toLocaleString('fr-FR')} m.${aPlacer ? ` ${SITE_A_PLACER}` : ''}`);
     return true;
   };
+  let montrerAttente = (): void => {};
+  const siteCharge = (): void => {
+    enAttente = false;
+    montrerAttente();
+    if (sansPosition()) deps.setStatus(SITE_A_PLACER);
+  };
   const ancre = deps.ancre;
-  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: () => {}, creerDepuisSaisie, toitEntier, pourDocument };
+  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: () => {}, creerDepuisSaisie, toitEntier, pourDocument, siteCharge };
   const rangee = document.createElement('form');
   rangee.id = 'rp9-toit-cotes';
   rangee.noValidate = true;
@@ -154,8 +182,12 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
   }
   const b = document.createElement('button');
   b.type = 'submit';
-  b.textContent = 'Créer le toit';
   b.className = 'rp9-btn';
+  montrerAttente = () => {
+    b.disabled = enAttente;
+    b.textContent = enAttente ? 'Position du site en cours…' : 'Créer le toit';
+  };
+  montrerAttente();
   rangee.appendChild(b);
   rangee.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -163,5 +195,5 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
   });
   (rangee as HTMLFormElement & { toitEntier?: () => CotesToitEntier | null }).toitEntier = toitEntier;
   ancre.insertAdjacentElement('afterend', rangee);
-  return { rafraichir: () => (rangee.hidden = !deps.vide()), creerDepuisSaisie, toitEntier, pourDocument };
+  return { rafraichir: () => (rangee.hidden = !deps.vide()), creerDepuisSaisie, toitEntier, pourDocument, siteCharge };
 }

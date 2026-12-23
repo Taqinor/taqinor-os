@@ -309,15 +309,17 @@ def _reglages_tarifaires_du_devis(devis):
 def _productible_canonique(devis, client_city, co_productible, mode_ci, *, avec_pose=True):
     """QX38 — ``(productible, co_productible, base de la pose réelle)`` de ``chiffrer_etude``.
 
-    Productible PVGIS de la ville, ``co_productible`` (société) en override ;
+    Productible PVGIS de la ville (lot 69 : hors table, celui de son ancre de
+    référence, ``domain/ville_production.py``), ``co_productible`` (société) en override ;
     repli sûr sur toute erreur : l'ancien productible du tarif.
     ``avec_pose`` faux (lot 24) : la base de la pose réelle n'est pas lue
     (``base_pose`` vaut ``None``, comme pour tout devis sans pose servie).
     """
     try:
+        from apps.ventes.domain.ville_production import productible_de_l_ancre
         from .productible import productible_for_city
-        productible = productible_for_city(
-            client_city, override=co_productible)
+        productible = ((None if co_productible else productible_de_l_ancre(devis, client_city))
+                       or productible_for_city(client_city, override=co_productible))
     except Exception:  # noqa: BLE001 — un PDF ne casse jamais là-dessus (D-ENF22-BLE001)
         # QJR158 (d) — MÊME RAISON : sans société pour le surcharger,
         # ``_co_productible`` vaut ``None`` et c'est le repli de ``pricing``

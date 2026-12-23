@@ -241,6 +241,15 @@ def _jour_de_coupure(decalage_jours=0):
             + datetime.timedelta(days=decalage_jours))
 
 
+def _jour_longueurs_saisies(decalage_jours=0):
+    import datetime
+
+    from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+
+    return (datetime.date(*COUPURE_LONGUEURS_SAISIES)
+            + datetime.timedelta(days=decalage_jours))
+
+
 def _longueurs_des_troncons(document):
     """``{id: longueur_m}`` tels que ``troncons.py`` les PUBLIE (pastille)."""
     from apps.calepinage.services.troncons import troncons_de_la_conception
@@ -333,7 +342,7 @@ class LiaisonDcTraceeTest(SimpleTestCase):
     def test_d4_dc_m_et_ac_m_servent_quand_rien_d_autre_ne_donne_la_longueur(self):
         import dataclasses
 
-        base, jour = _conception(), _jour_de_coupure()
+        base, jour = _conception(), _jour_longueurs_saisies()
         saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
         for layout, cheminement, w1, w2 in (
                 (LAYOUT, {}, 25.0, 10.0),
@@ -347,6 +356,67 @@ class LiaisonDcTraceeTest(SimpleTestCase):
         seules = _cables(LAYOUT, {}, jour, saisie)
         self.assertEqual({c['longueur_origine'] for c in seules['cables']}, {ORIGINE_SAISIE})
         self.assertFalse([m for m in seules['omissions'] if 'non saisi' in m], seules['omissions'])
+
+    def test_d4_un_calcul_d_avant_la_coupure_se_lit_avec_l_ancienne_regle(self):
+        import dataclasses
+
+        base, avant = _conception(), _jour_longueurs_saisies(-1)
+        saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
+        # Rien de tracé ni de détaillé : ni W1 ni W2, comme la perte rangée qui les omettait.
+        seules = _cables(LAYOUT, {}, avant, saisie)
+        self.assertEqual(seules['cables'], [])
+        self.assertEqual((seules['longueurs']['dc'], seules['longueurs']['ac']), (None, None))
+        self.assertTrue(any('non saisie' in m for m in seules['omissions']), seules['omissions'])
+        # ``dc_m`` saisi éteignait le tracé : le calcul d'alors ne publiait pas de W1.
+        self.assertIsNone(_w1(_cables(LAYOUT_TRACE, AVEC_DESCENTE, avant, saisie)))
+        # Le cheminement détaillé, lui, a toujours compté.
+        self.assertEqual(_sans_noyau(_cables(LAYOUT, CHEMINEMENT, avant, saisie)),
+                         _sans_noyau(_cables(LAYOUT, CHEMINEMENT, _jour_longueurs_saisies(), saisie)))
+
+    def test_d4_la_lecture_suit_la_date_de_la_simulation_servie(self):
+        import dataclasses
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.cables import jour_du_calcul_servi
+
+        base = _conception()
+        saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
+        porteur = SimpleNamespace(resultat={'simulation': {'hash_entree': 'x'}})
+        for decalage, attendus in ((-1, []), (0, ['W1', 'W2'])):
+            with self.subTest(decalage=decalage):
+                calcule_le = '%sT12:00:00+00:00' % _jour_longueurs_saisies(decalage).isoformat()
+                jour = jour_du_calcul_servi(porteur, False, calcule_le)
+                resultat = _cables(LAYOUT, {}, jour, saisie)
+                self.assertEqual([c['repere'] for c in resultat['cables']], attendus)
+
+    def test_la_liaison_ac_tracee_passe_avant_les_longueurs_saisies(self):
+        """Onduleur → coffret AC (4 m) → TGBT (13 m) : 17 m, contre 12 m (cheminement) et 10 m (``ac_m``)
+        saisis. La veille de la coupure, ou un tracé qui n'atteint pas le tableau : la saisie, comme avant."""
+        import dataclasses
+        import datetime
+
+        from apps.ventes.domain.regles_calcul import COUPURE_LIAISON_AC_TRACEE
+
+        base = _conception()
+        saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
+        jour = datetime.date(*COUPURE_LIAISON_AC_TRACEE)
+        organes = EQUIPEMENTS + [_organe('eq3', 'coffret_ac', 12.0, -14.0), _organe('eq4', 'tgbt', 25.0, -14.0)]
+        vers_coffret = dict(_trace('chC', 'eq1', 'eq3', _point(12.0, -10.0), _point(12.0, -14.0)), cote='ac')
+        vers_tgbt = dict(_trace('chD', 'eq3', 'eq4', _point(12.0, -14.0), _point(25.0, -14.0)), cote='ac')
+        a_l_envers = dict(vers_tgbt, de='eq4', vers='eq3')
+        deux_onduleurs = organes + [_organe('eq5', 'onduleur', 0.0, -10.0)]
+        for nom, equipements, ac, date, attendu, origine in (
+                ('trace', organes, [vers_coffret, vers_tgbt], jour, 17.0, 'plan'),
+                ('trace depuis le tableau', organes, [vers_coffret, a_l_envers], jour, 17.0, 'plan'),
+                ('veille', organes, [vers_coffret, vers_tgbt], jour - datetime.timedelta(days=1), 12.0, 'saisie'),
+                ('sans tableau', organes, [vers_coffret], jour, 12.0, 'saisie'),
+                ('un onduleur non relie', deux_onduleurs, [vers_coffret, vers_tgbt], jour, 12.0, 'saisie')):
+            with self.subTest(nom=nom):
+                resultat = _cables(_avec_electrique(equipements, TRACES + ac), AVEC_DESCENTE, date, saisie)
+                w2 = {c['repere']: c for c in resultat['cables']}['W2']
+                self.assertAlmostEqual(w2['longueur_m'], attendu, delta=0.05)
+                self.assertEqual(w2['longueur_origine'], origine)
+                self.assertAlmostEqual(resultat['longueurs']['ac']['valeur_m'], attendu, delta=0.05)
 
     def test_sans_trace_les_chiffres_d_aujourd_hui_octet_pour_octet(self):
         import json

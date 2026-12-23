@@ -359,13 +359,23 @@ def materiel_retenu(calepinage, lire=None):
     l'appelant (``electrique.materiel_de_la_conception``, que les tests remplacent).
 
     Lot 69 (onduleur-sol) — sans onduleur du devis, l'onduleur d'une conception calculée pour CETTE pose mais
-    d'un autre nombre de panneaux n'est pas proposé (:func:`_sans_onduleur_d_une_autre_taille`)."""
-    from .devis_apercu import onduleur_du_devis
+    d'un autre nombre de panneaux n'est pas proposé (:func:`_sans_onduleur_d_une_autre_taille`).
+
+    R92-12 — un calepinage LIÉ à son devis garde l'onduleur sur lequel il est câblé, sinon celui du devis, quand la
+    conception n'en donne aucun (``devis_apercu.onduleur_du_calepinage_lie``) : générer le devis ne vide jamais
+    l'étape Électrique. L'onduleur de la conception, quand elle en donne un, garde la main (ACAL2013)."""
+    from .devis_apercu import onduleur_du_calepinage_lie, onduleur_du_devis
 
     lu = (lire or materiel_de_la_conception)(calepinage)
     pris = onduleur_du_devis(calepinage) if calepinage is not None else None
     if pris is None:
-        return _sans_onduleur_d_une_autre_taille(calepinage, lu)
+        servi = _sans_onduleur_d_une_autre_taille(calepinage, lu)
+        if (servi.get('produits') or {}).get('onduleur') not in (None, ''):
+            return servi
+        pris, phrase = onduleur_du_calepinage_lie(calepinage)
+        if pris is None:
+            return {**servi, 'onduleur_non_propose': phrase} if (
+                phrase and not servi.get('onduleur_non_propose')) else servi
     if str((lu.get('produits') or {}).get('onduleur')) == str(pris):
         return lu
     return {**lu, 'produits': {**(lu.get('produits') or {}), 'onduleur': pris}, 'nombre_onduleurs': None,
@@ -528,6 +538,22 @@ def liaison_dc_tracee_ouverte(jour=None):
     return ouverte(jour)
 
 
+def longueurs_saisies_ouvertes(jour=None):
+    """Lot 73 (D4) — la coupure des longueurs ``dc_m`` / ``ac_m`` saisies, lue par la porte
+    ``apps.ventes.selectors_calepinage.longueurs_saisies_ouvertes`` (cliquet ACAL1009)."""
+    from apps.ventes.selectors_calepinage import longueurs_saisies_ouvertes as ouvertes
+
+    return ouvertes(jour)
+
+
+def liaison_ac_tracee_ouverte(jour=None):
+    """Liaison AC tracée — la coupure du tracé AC, lue par la porte
+    ``apps.ventes.selectors_calepinage.liaison_ac_tracee_ouverte`` (cliquet ACAL1009)."""
+    from apps.ventes.selectors_calepinage import liaison_ac_tracee_ouverte as ouverte
+
+    return ouverte(jour)
+
+
 def pans_du_document(document):
     """D-ACAL-169 — les pans d'un document de pose, lus par la porte
     ``apps.ventes.services.pans_du_document`` (cliquet ACAL1009 :
@@ -619,6 +645,15 @@ def panneaux_pour_la_meme_puissance(kwc, watt):
     from apps.ventes.services import panneaux_pour_la_meme_puissance as regle
 
     return regle(kwc, watt)
+
+
+def postes_prix_a_renseigner(message):
+    """Lot 73 (P87-1) — les postes sans prix que nomme un refus du devis (``apps.ventes.services.
+    postes_prix_a_renseigner``), passés par ce module déjà importateur de ventes : aucun importateur de
+    plus (cliquet ``test_imports_croises_ventes``)."""
+    from apps.ventes.services import postes_prix_a_renseigner as postes
+
+    return postes(message)
 
 
 def motif_depart_hors_panneau_par_defaut(calepinage, watt_depart, nom_depart=None):

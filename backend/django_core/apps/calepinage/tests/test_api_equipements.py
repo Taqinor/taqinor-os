@@ -314,6 +314,21 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(ecart['calepinage']['produit'], self.choisi.pk)
         self.assertNotIn('prix', str(reponse.data))
 
+    def test_r92_12_onduleur_cable_autre_que_celui_du_devis_les_deux_sont_montres(self):
+        """R92-12 — rien de désigné à la main : l'onduleur câblé par la simulation reste, et s'il n'est pas celui du
+        devis la question montre les deux ; « Garder le devis » ramène celui du devis. Jamais un vide silencieux."""
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout={'zones': [{'id': 'A', 'label': 'A', 'geometry': {
+                'panels': [{'cx': i, 'cy': 0} for i in range(6)]}}]},
+            resultat={'simulation': {'onduleur_retenu': {'produit': self.choisi.pk, 'nombre': 1, 'modules': 6}}})
+        reponse = self.api.get(self.url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        ecart, = [e for e in reponse.data['ecarts'] if e['element'] == 'onduleur']
+        self.assertEqual((ecart['devis']['produit'], ecart['calepinage']['produit']), (self.vendu.pk, self.choisi.pk))
+        choix = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': reponse.data['jeton']}, format='json')
+        self.assertEqual(choix.status_code, 200, choix.data)
+        self.assertEqual([e for e in choix.data['ecarts'] if e['element'] == 'onduleur'], [])
+
     def test_garder_le_devis_ramene_l_onduleur_du_devis(self):
         jeton = self.api.get(self.url).data['jeton']
         reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': jeton}, format='json')
@@ -328,6 +343,25 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual(len(reponse.data['ecarts']), 1)
         self.assertEqual(self.lie.lignes.get().produit_id, self.vendu.pk)
+
+    def test_garder_le_calepinage_sans_batterie_ecrit_le_choix_dans_le_dessin(self):
+        """Le devis vend une batterie, le calepinage n'en a pas : « Garder le calepinage » marque la pose « sans
+        batterie, choisi », pour que la mise à jour du devis retire la batterie. Mutant « rien d'écrit » : rouge."""
+        batterie = self._produit(nom='Batterie 5 kWh', type_fiche='batterie')
+        LigneDevis.objects.create(devis=self.lie, produit=batterie, designation=batterie.nom, quantite=Decimal('1'),
+                                  prix_unitaire=Decimal('100'), type_ligne='produit', variante='')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout={'version': 2, 'zones': [], 'scenario': 'avec_batterie', 'battery': {'kwh': 5}})
+        servi = self.api.get(self.url).data
+        ecart, = [e for e in servi['ecarts'] if e['element'] == 'batterie']
+        self.assertIsNone(ecart['calepinage'])
+        reponse = self.api.post(self.url_choix, {'garde': 'calepinage', 'jeton': servi['jeton']}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.calepinage.refresh_from_db()
+        dessin = self.calepinage.roof_layout
+        self.assertEqual((dessin['scenario'], dessin['scenarioSource'], 'battery' in dessin),
+                         ('reseau', 'choix', False))
+        self.assertTrue(self.lie.lignes.filter(produit=batterie).exists())
 
     def test_jeton_perime_et_choix_inconnu_refuses(self):
         reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': 'x'}, format='json')

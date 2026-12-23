@@ -1364,6 +1364,26 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual(self._un_onduleur_partout(), (tri15.nom, [15.0], [tri15.nom]))
         self.assertEqual(self._onduleurs_du_devis(), [tri15.nom])
 
+    def test_r92_12_generer_le_devis_garde_l_onduleur_et_les_chaines(self):
+        """R92-12 — la conception du lead ne donne pas d'onduleur : la carte propose celui que le devis prendra et
+        câble ses chaînes. « Générer le devis » ne vide rien : le même onduleur, les mêmes chaînes, celui des lignes
+        du devis. Mutant : ``equipements.materiel_retenu`` sans le devis lié ⇒ « non désigné », chaînes nulles."""
+        self._poser()
+        tri10 = self._client_triphase()
+
+        def electrique():
+            url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+            carte = self.api.get(url + 'entree-electrique/').data['materiel']['onduleur'] or {}
+            bloc = self.api.get(url + 'resultat/').data.get('electrique') or {}
+            return carte.get('designation'), [o['reference'] for o in bloc.get('onduleurs') or ()], bloc.get('chainage')
+
+        avant = electrique()
+        self.assertEqual(avant[:2], (tri10.nom, [tri10.nom]))
+        self.assertTrue(avant[2])
+        self.assertEqual(self._onduleurs_du_devis(), [tri10.nom])
+        self.assertIsNotNone(Calepinage.objects.get(pk=self.calepinage.pk).devis_id)
+        self.assertEqual(electrique(), avant)
+
     def test_r33_copie_dont_le_repris_ne_convient_pas_au_client_triphase(self):
         """Rejeu 33 (copie inadaptée) — l'onduleur repris de l'original (4 kW monophasé, il convient à la pose)
         sur une copie dont le client est triphasé : le devis prend le 10 kW triphasé (L-TRI), la carte nommait

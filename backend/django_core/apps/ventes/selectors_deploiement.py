@@ -50,6 +50,9 @@ CLE_INCLINAISON_20 = 'en-service:ventes.inclinaison_20'
 #: électroniquement avant cet instant garde l'ancien texte ; signé après, il a
 #: lu la mise en page actuelle et sa copie signée la garde.
 CLE_PDF_LOT10 = 'en-service:ventes.pdf_lot10'
+#: Lot 69 (ville-inconnue) — même mécanisme, clé PROPRE au productible lu sur l'ancre d'une
+#: ville hors table : un devis sorti du brouillon avant cet instant garde son chiffre.
+CLE_VILLE_ANCREE = 'en-service:ventes.ville_ancree'
 #: Constat D7 du 22/12/2026 — même mécanisme, clé PROPRE au retrait de la note
 #: « champ hors de la bande usuelle » du document agricole : un devis envoyé ou
 #: accepté avant cet instant garde la page qu'il a reçue.
@@ -60,7 +63,7 @@ CLE_NOTE_RATIO_CHAMP = 'en-service:ventes.note_ratio_champ'
 CLE_SANS_PRIX_DU_DEVIS = 'en-service:ventes.sans_prix_du_devis'
 #: Les clés posées à la mise en service (chacune une fois, la plus ancienne gagne).
 CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE, CLE_INCLINAISON_20, CLE_PDF_LOT10,
-                        CLE_NOTE_RATIO_CHAMP, CLE_SANS_PRIX_DU_DEVIS)
+                        CLE_NOTE_RATIO_CHAMP, CLE_SANS_PRIX_DU_DEVIS, CLE_VILLE_ANCREE)
 
 #: ``dispatch_uid`` du récepteur : un seul branchement par processus.
 UID_MISE_EN_SERVICE = 'ventes_lot22_mise_en_service_retrait_coupures'
@@ -116,6 +119,12 @@ def instant_pdf_lot10():
     """ACAL2059 — l'instant où la marque du lot 10 lue selon la signature a
     commencé à servir, ou ``None`` s'il ne sert pas encore."""
     return _instant_en_service(CLE_PDF_LOT10)
+
+
+def instant_ville_ancree():
+    """Lot 69 (ville-inconnue) — l'instant où le productible d'une ville hors table
+    a commencé à être lu sur son ancre, ou ``None`` s'il ne sert pas encore."""
+    return _instant_en_service(CLE_VILLE_ANCREE)
 
 
 def instant_retrait_note_ratio_champ():

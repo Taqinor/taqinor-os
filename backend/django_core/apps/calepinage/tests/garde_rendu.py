@@ -15,7 +15,9 @@ CETTE définition est gardée.
 
 Refiger la valeur, depuis n'importe quel dossier et sans Django :
 
-    python backend/django_core/apps/calepinage/services/garde_rendu.py
+    python backend/django_core/apps/calepinage/tests/garde_rendu.py
+
+Outil de développement : seuls les tests l'appellent, il vit donc avec eux.
 """
 from __future__ import annotations
 
@@ -27,10 +29,10 @@ from pathlib import Path
 __all__ = ['COMMANDE', 'figer']
 
 #: La commande citée par le test quand la valeur ne tient plus.
-COMMANDE = ('python backend/django_core/apps/calepinage/services/'
+COMMANDE = ('python backend/django_core/apps/calepinage/tests/'
             'garde_rendu.py')
 
-_SERVICES = Path(__file__).resolve().parent
+_SERVICES = Path(__file__).resolve().parents[1] / 'services'
 #: ``backend/django_core`` : les chemins gardés en partent.
 _RACINE = _SERVICES.parents[2]
 _APP = 'apps/calepinage/'
@@ -131,7 +133,7 @@ def _definitions(chemin, noms):
     if absents:
         raise LookupError(
             '%s ne définit plus %s : corrigez DEFINITIONS dans '
-            'services/garde_rendu.py.' % (chemin, ', '.join(absents)))
+            'tests/garde_rendu.py.' % (chemin, ', '.join(absents)))
     return '\n'.join(ast.get_source_segment(source, noeuds[nom])
                      for nom in noms).encode('utf-8')
 

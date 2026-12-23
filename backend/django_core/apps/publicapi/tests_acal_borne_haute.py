@@ -26,7 +26,15 @@ from .public_serializers import (
 )
 
 
-def _pivot_simule(pertes=None):
+def _patch_fiches(materiel):
+    """Les fiches matériel rendues par le stock (``None`` : celles du harnais)."""
+    from apps.calepinage.tests.acal_livrables_helpers import MATERIEL
+
+    return mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                      return_value=materiel or MATERIEL)
+
+
+def _pivot_simule(pertes=None, materiel=None):
     """Un calepinage conçu, désigné puis SIMULÉ par les vrais écrivains."""
     from apps.calepinage.services.electrique import enregistrer_entree
     from apps.calepinage.services.simulation import simuler_calepinage
@@ -39,18 +47,18 @@ def _pivot_simule(pertes=None):
     pivot.pertes = copy.deepcopy(pertes or [])
     catalogue = mock.patch('apps.stock.selectors.get_produit_scoped',
                            side_effect=lambda company, pk: object())
-    with patch_materiel(), catalogue:
+    with patch_materiel(), _patch_fiches(materiel), catalogue:
         enregistrer_entree(pivot, {'module_produit': 1, 'onduleur_produit': 2})
-        simuler_calepinage(pivot, client=_ClientRejoue(), materiel=MATERIEL,
-                           enregistrer=True)
+        simuler_calepinage(pivot, client=_ClientRejoue(),
+                           materiel=materiel or MATERIEL, enregistrer=True)
     return pivot
 
 
-def _servi(pivot):
+def _servi(pivot, materiel=None):
     from apps.calepinage import selectors
     from apps.calepinage.tests.acal_livrables_helpers import patch_materiel
 
-    with patch_materiel():
+    with patch_materiel(), _patch_fiches(materiel):
         return selectors.resultat_servi(pivot)
 
 
@@ -92,11 +100,13 @@ class BorneHautePubliqueTest(SimpleTestCase):
 
     def test_complet_ratio_et_p90_inchanges(self):
         from apps.calepinage.tests.test_acal_completude_simulation import (
-            SOCLE_SAISI,
+            MATERIEL_CHAUD, SOCLE_SAISI,
         )
 
-        pivot = _pivot_simule(pertes=SOCLE_SAISI)
-        servi = _servi(pivot)
+        # D-ACAL-316 — un socle complet demande aussi la chaleur du module :
+        # la fiche porte sa NOCT, au calcul comme à la lecture.
+        pivot = _pivot_simule(pertes=SOCLE_SAISI, materiel=MATERIEL_CHAUD)
+        servi = _servi(pivot, materiel=MATERIEL_CHAUD)
         total = servi['production']['total']
         self.assertIs(total['complete'], True, total.get('socle_manquant'))
 

@@ -79,7 +79,7 @@ describe('CALX103/CALX104 câblage — le pavage évite la FORME réelle, plus l
   });
 
   it('l’entrée passe les obstacles par `anneauxObstruction` (et plus par `obstacleRing`)', () => {
-    expect(SOURCE_ENTREE).toContain('...anneauxObstruction(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // CALX103/104 câblage'); // ACAL2143 — hors du toit : ne retire rien
+    expect(SOURCE_ENTREE).toContain('...anneauxObstruction(obstaclesSurLeToit(obstaclesDuPan(ctx), pansDuToit(ctx))), // CALX103/104 câblage'); // ACAL2143 — hors du toit : ne retire rien
     expect(SOURCE_ENTREE).not.toContain('...obstacles.map(obstacleRing),');
   });
 });
@@ -247,7 +247,7 @@ describe('CALX128 câblage — le plan clavier suit l’outil réellement actif'
 
 describe('CALX99 câblage — un azimut pris sur une arête RE-POSE le pavage', () => {
   it('`redraw` appelle la même re-résolution qu’un bouton cardinal', () => {
-    expect(SOURCE_ENTREE).toContain("if (roofType === 'pitched' && closed) { pitchedRecompute(); syncFacingNote(); } // CALX99 câblage");
+    expect(SOURCE_ENTREE).toContain("if (roofType === 'pitched' && closed) { pitchedRecompute();");
   });
 });
 

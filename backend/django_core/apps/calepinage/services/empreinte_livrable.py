@@ -65,6 +65,10 @@ CHAMPS_VOLATILS = frozenset({'calcule_le', 'saisi_le'})
 #: simulation lancée seule (il bouge sans geste).
 CLES_NON_IMPRIMEES = frozenset({'simulation_automatique'})
 
+#: Ce que dit la phrase « simulation périmée » (``electrique._motif_perimee``)
+#: avant la date du calcul : l'empreinte garde la phrase, jamais cette date.
+DEPUIS_LE_CALCUL = 'depuis le calcul'
+
 #: ACON45 — version de MISE EN PAGE des livrables : à monter à chaque
 #: changement de gabarit de rendu (un document rendu autrement est neuf).
 #: 2 (24/11/2026) : les documents impriment le logo du devis de la société.
@@ -77,9 +81,9 @@ VERSION_RENDU = 3
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
 #: échoue : monter ``VERSION_RENDU`` d'un cran si le document imprimé change
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
-#: avec ``python backend/django_core/apps/calepinage/services/garde_rendu.py``.
+#: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    3: '6674429c949f31460b84ad586f2d63edf76b7dac1fe771c89c6f0058b800aa29',
+    3: '8751d1823967f4d3f75cccbffdaa0f00d1351c9abcc0d224aea2c11e646290ee',
 }
 
 
@@ -93,6 +97,23 @@ def _sans_volatils(valeur):
     return valeur
 
 
+def _sans_date_du_calcul(valeur, date):
+    """``valeur`` dont les phrases ne datent plus le calcul : la date de
+    ``calcule_le``, exclue comme clé (:data:`CHAMPS_VOLATILS`), revient sinon
+    par le texte « a changé depuis le calcul du JJ/MM/AAAA »."""
+    if not date:
+        return valeur
+    if isinstance(valeur, dict):
+        return {cle: _sans_date_du_calcul(v, date)
+                for cle, v in valeur.items()}
+    if isinstance(valeur, list):
+        return [_sans_date_du_calcul(v, date) for v in valeur]
+    if isinstance(valeur, str):
+        return valeur.replace('%s du %s' % (DEPUIS_LE_CALCUL, date),
+                              DEPUIS_LE_CALCUL)
+    return valeur
+
+
 def _resultat_servi(calepinage):
     """Le résultat SERVI, textes de chaleur tels que rangés (voir
     :func:`_simulation_servie`)."""
@@ -103,17 +124,23 @@ def _resultat_servi(calepinage):
         return selectors.resultat_servi(calepinage) or {}
 
 
-def _resultat_imprime(servi):
-    """TOUT le résultat servi, sauf ses dates de calcul, la durée du calcul et
+def _resultat_imprime(servi, calepinage):
+    """TOUT le résultat servi, sauf ses dates de calcul (en clé comme dans la
+    phrase d'une simulation périmée), la durée du calcul et
     :data:`CLES_NON_IMPRIMEES` : ce que les sections du rapport lisent hors
     des blocs de simulation (matériel, câbles, nomenclature, devis)."""
+    from .electrique import CLE_SIMULATION, _date_de_calcul
+
     imprime = {cle: v for cle, v in servi.items()
                if cle not in CLES_NON_IMPRIMEES}
     entete = imprime.get('simulation')
     if isinstance(entete, dict):
         imprime['simulation'] = {cle: v for cle, v in entete.items()
                                  if cle != 'duree_s'}
-    return _sans_volatils(imprime)
+    resultat = getattr(calepinage, 'resultat', None)
+    rangee = resultat.get(CLE_SIMULATION) if isinstance(resultat, dict) else None
+    date = _date_de_calcul(rangee if isinstance(rangee, dict) else None)
+    return _sans_date_du_calcul(_sans_volatils(imprime), date)
 
 
 def _simulation_servie(calepinage, servi=None):
@@ -299,7 +326,7 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
     return {
         'document': empreinte_document(getattr(calepinage, 'roof_layout', None)),
         'simulation': _simulation_servie(calepinage, servi),
-        'resultat': _resultat_imprime(servi),
+        'resultat': _resultat_imprime(servi, calepinage),
         'equipements': _equipements(calepinage),
         'site': contexte_geographique(calepinage),
         'en_recalcul': conception_en_recalcul(calepinage),

@@ -329,7 +329,8 @@ class SansClesInternesTests(SimpleTestCase):
         source = {'_company_id': 3, 'etude': {
             'alertes_pompage': [{'code': 'calibre_disjoncteur_deduit'},
                                 {'code': 'bareme_installation_toiture'},
-                                {'code': 'plafond_forage'}],
+                                {'code': 'plafond_forage',
+                                 'message': 'phrase vendeur'}],
             'kit': {'inclus': [ligne], 'options': []}}}
         propre = quote_publique(source)
         self.assertEqual(propre, {'etude': {
