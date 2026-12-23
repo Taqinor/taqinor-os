@@ -29,7 +29,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | T6 décisions du 23/12 | `lot69/cloud2-decisions-2312` | — | NON FAITE — REFUSÉE à cette session (voir ci-dessous) |
 | T7 tri (lignes `[ ]` et `[BLOCKED…]`) | — | — | FAIT (section T7) |
 | T8 nomenclature, câble « non calculée » | `lot69/cloud2-nomenclature` | `67338227` | FAIT (301 + 218 tests OK) |
-| T8 restes : terre forfaitaire, métré partiel | `lot69/cloud2-nomenclature-restes` | — | en cours |
+| T8 restes : terre forfaitaire, métré partiel | `lot69/cloud2-nomenclature-restes` | `95ddac5c` | FAIT (2 commits, contient `67338227` ; 222 tests OK) |
 | T8 reste : ligne de câble à quantité 0 sur un devis | `lot69/cloud2-cable-devis-zero` | — | en cours (constat à établir d'abord, opus) |
 | T9 liste des calepinages (composition rangée, chargement par pages) | `lot69/cloud2-liste-rapide` | — | en cours |
 
@@ -79,6 +79,13 @@ Sur la base, `services/empreinte_livrable.py` sert `VERSION_RENDU = 3` alors que
 - Garde de rendu : `VERSION_RENDU` 3 → 4 sur cette branche, valeur refigée. ATTENTION À L'ASSEMBLAGE : sur la base `4ecaa8811b` la version est à 3 ; la branche T1 (`rapport-rapide`) la monte AUSSI à 4 avec un autre commentaire → un seul cran, deux lignes de commentaire, puis refiger.
 - Exécuté (Postgres migré) : rouge (46 tests, 2 échecs + 1 erreur, dont `0.0 is not None`), vert 301 OK, voisins 218 OK. `check_test_placement`, `check_services_appeles`, `check_api_shapes`, `lint-imports` 22/0, py_compile, flake8 OK.
 - Restes, lancés : (1) côté devis, `dc_m` / `ac_m` surchargé à 0 → ligne de devis à quantité 0, et `ventes/domain/bordereau.py` ≈ l.370 ferait d'un `None` un 1 (constat par lecture, à établir : `lot69/cloud2-cable-devis-zero`) ; (2) terre forfaitaire `dc_m*0.6 + ac_m` : une longueur inconnue compte pour 0 ; (3) `troncons.metre_de_cable` saute les tronçons sans longueur, somme partielle non dite (2 et 3 : `lot69/cloud2-nomenclature-restes`).
+
+### T8 restes — `lot69/cloud2-nomenclature-restes` @ `95ddac5c159c61b65b15dd8722529f7a61899af8` — FAIT (contient la branche T8)
+
+- A (`50028371`) : la terre forfaitaire sort sans quantité et dit « longueur non calculée » dès que `dc_m` ou `ac_m` manque. Effet : si les deux manquent, la ligne de terre APPARAÎT maintenant (elle disparaissait) ; un test existant passe de 2 à 3 lignes en « m » (assertion alignée, à relire).
+- B (`95ddac5c`) : `metre_de_cable` compte les tronçons sans longueur par côté. Tableur, rapport et pack impriment « 36,8 m mesurés, 1 tronçon(s) à mesurer à la visite » ; dans l'API `quantite` reste le nombre mesuré, la mention est dans `spec`. Seul lecteur : `bordereau_calepinage.py`. Aucune clé de contrat ajoutée.
+- Exécuté (Postgres migré) : rouge (51 tests, 4 échecs + 2 erreurs), vert 222 OK sur 11 modules. Garde de rendu refigée (version inchangée à 4, commentaire complété). Gardes OK ; `check_forme_code` : les 4 constats de la base seulement.
+- Restes NON faits : (1) `troncons._metre_par_section` (`totaux.metre_par_section` de l'API tronçons) saute aussi les tronçons sans longueur — aucun lecteur frontend trouvé ; (2) un côté sans aucune ligne de métré alors que l'autre en a perd sa ligne W1/W2 au bordereau (`core/electrique/nomenclature.py`, branche `if metre_cable`) — lu, pas reproduit ; (3) côté devis, `core/electrique/__init__.py:114` appelle `nomenclature()` sans l'option : la terre y reste partielle, et `ventes/domain/bordereau.py` ≈ l.355-385 lit ces quantités (suivi par `lot69/cloud2-cable-devis-zero`) ; (4) un tronçon mesuré mais sans section calculable reste hors métré (omission nommée).
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
