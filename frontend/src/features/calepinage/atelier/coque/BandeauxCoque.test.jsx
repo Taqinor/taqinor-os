@@ -16,6 +16,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
+import { partSelonLaSimulation } from './etapes/panneaux/sources'
 
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
@@ -1556,5 +1557,15 @@ describe('Lecture seule — l’inspecteur du constructeur est inerte comme les 
 
   it('compte qui passe outre (l’écran n’est pas en lecture seule) : l’inspecteur reste actif', () => {
     expect(inertes(false)).toEqual(BLOCS.map(() => false))
+  })
+})
+
+describe('Attente de la simulation — plusieurs motifs servis, chacun fini par un point', () => {
+  it('la phrase ne porte jamais « . ; »', () => {
+    const motifs = ['Choisissez le mode météo.', 'Choisissez la fenêtre d’années.']
+    const dite = partSelonLaSimulation(null, {
+      simule: false, simulation_automatique: { manquants: motifs.map((motif) => ({ motif })) },
+    })
+    expect(dite.motif).toBe('Part de la consommation non calculée : la simulation attend ceci — Choisissez le mode météo ; Choisissez la fenêtre d’années.')
   })
 })
