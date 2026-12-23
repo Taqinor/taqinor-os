@@ -1003,6 +1003,13 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
            for chaine in chaines):
         lignes.append((None, LEGENDE_SENS))
     lignes += _lignes_de_mesures(distances, motif, cotes_de_zones)
+    # P96-17/25 — les repères sont stables (panneau n°N) : une suite à trous,
+    # ou répétée d'un pan à l'autre, est annoncée.
+    numeros = sorted(_numero(m) for m in modules_du_pan)
+    if numeros and (numeros != sorted(str(i + 1) for i in range(len(numeros)))
+                    or sum(1 for p in pans if p['modules']) > 1):
+        lignes.append((None, '%d panneau%s ; repères propres à ce pan'
+                       % (len(numeros), 'x' if len(numeros) > 1 else '')))
     lignes += _encart_fixation(fixation)
     lignes += _legende_des_reperes(reperes, hors_pan)
     _verifier_absence_d_argent('\n'.join(t for _c, t in lignes))
