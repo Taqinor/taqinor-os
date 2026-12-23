@@ -323,6 +323,20 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(sans.container.querySelector('.ch-toit__titre small').textContent).toBe('Pose')
   })
 
+  it('lot 3 (ACHT1521, R5-3) — journée terminée : le temps 4 ne dit plus « à venir », il dit l’heure du retour', async () => {
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    const temps4 = container.querySelector('[data-etape="Fin de journée"]')
+    expect(temps4).toHaveAttribute('data-etat', 'fait')
+    expect(temps4.querySelector('.ch-toit__ligne-tete')).toHaveTextContent('Fin de journée17:05')
+    expect(temps4).not.toHaveTextContent('à venir')
+    expect(temps4.querySelector('small')).toHaveTextContent('Journée terminée, retour au dépôt noté')
+    // La signature, elle, reste à venir ; le temps 4 mène toujours à l'écran Fin de journée.
+    expect(container.querySelector('[data-etape="Signature du client"]')).toHaveTextContent('à venir')
+    expect(screen.getByRole('link', { name: /Fin de journée/ })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+  })
+
   it('lot 2 (ACHT1407, écart F) — le temps 4 « Fin de journée » mène à l’écran Fin de journée', async () => {
     const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     await screen.findByText('3 sur 3')

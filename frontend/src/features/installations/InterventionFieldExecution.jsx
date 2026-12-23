@@ -1022,22 +1022,27 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // de l'intervention », absent de la maquette, ne reste que tant qu'aucun
   // temps n'est fait (rien d'autre n'y mènerait).
   const ROUVRIR = ['trajet', 'safety']
+  // lot 3 (ACHT1521, R5-3) — la journée terminée (retour au dépôt noté) : le
+  // temps 4 ne dit plus « à venir », il dit l'heure du retour.
+  const retour = heureDe(stop.retour_depot_le)
   const ligne = (i) => {
+    const fini = i === 3 && !!retour
+    const fait = i < courant || fini
     const contenu = (
       <>
-        <span className="ch-toit__puce">{i < courant ? <Check aria-label="Fait" /> : i + 1}</span>
+        <span className="ch-toit__puce">{fait ? <Check aria-label="Fait" /> : i + 1}</span>
         <span className="ch-toit__ligne-texte">
           <span className="ch-toit__ligne-tete">
             <strong>{ETAPES_TOIT[i][0]}</strong>
-            <em>{i < courant ? valeurs[i]?.[0] : 'à venir'}</em>
+            <em>{fini ? retour : fait ? valeurs[i]?.[0] : 'à venir'}</em>
           </span>
-          <small>{valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
+          <small>{fini ? 'Journée terminée, retour au dépôt noté' : valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
         </span>
       </>
     )
     return (
       <li key={i} className="ch-toit__ligne" data-etape={ETAPES_TOIT[i][0]}
-        data-etat={i < courant ? 'fait' : 'a-venir'}>
+        data-etat={fait ? 'fait' : 'a-venir'}>
         {i === 3
           ? <Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__ligne-lien">{contenu}</Link>
           : i < courant && ROUVRIR[i] ? (
