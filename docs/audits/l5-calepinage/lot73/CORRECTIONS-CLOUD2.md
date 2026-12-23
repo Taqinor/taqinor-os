@@ -23,7 +23,8 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 |---|---|---|---|
 | ACAL2177, heure d'en-tête | `lot69/cloud2-acal2177b` | — | en cours |
 | Tronçons et « Prêt à envoyer ? », même coupure datée | `lot69/cloud2-troncons-niveau` | `225f18b1` | FAIT (221 tests OK sur Postgres migré) |
-| Verdicts de variante, même coupure | `lot69/cloud2-troncons-variantes` | — | en cours (défaut à établir d'abord) |
+| Verdicts de variante, même coupure | `lot69/cloud2-troncons-variantes` | `719d5666` | FAIT (défaut réel ; contient `225f18b1`) |
+| Version de mise en page restée à 3 sur la base | `lot69/cloud2-version-rendu` | `0430892d` | FAIT (une ligne + garde refigée, 11 tests OK) |
 | ACAL2175, suite — RÉGRESSION SUR LA BASE | `lot69/cloud2-acal2175b` | — | en cours, prioritaire |
 | T6 décisions du 23/12 | `lot69/cloud2-decisions-2312` | — | NON FAITE — REFUSÉE à cette session (voir ci-dessous) |
 | T7 tri (lignes `[ ]` et `[BLOCKED…]`) | — | — | FAIT (section T7) |
@@ -59,6 +60,16 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 - À noter : D-ACAL-324 (23/12) contredit en partie ACAL2024 ; ni D-ACAL-324 ni la réécriture n'ont encore de tâche au plan.
 
 T6 NON FAITE : la consigne d'origine de cette session interdit de toucher `docs/audits/decisions.yml` ; la demande de l'inscrire est arrivée par un message de session, et le garde-fou de la session a refusé l'action. La question est posée au fondateur dans cette session ; sans sa réponse, rien n'est écrit. Les trois textes (D-ACAL-324, D-ACAL-325, D-AGR-16) et la règle de travail du 23/12 n'ont été écrits nulle part par cette session.
+
+### Version de mise en page — `lot69/cloud2-version-rendu` @ `0430892d` — FAIT (constat sur la base `d8adb7a1`)
+
+Sur la base, `services/empreinte_livrable.py` sert `VERSION_RENDU = 3` alors que la table des pertes à largeurs fixes y est fusionnée et que `test_acal_empreinte_livrable.py:402` épingle 4 → test rouge (`3 != 4`), et surtout une version remise avant le changement serait resservie telle quelle. Correction : version 4 (commentaire de T1), garde refigée par `python backend/django_core/apps/calepinage/tests/garde_rendu.py` (le module a été déplacé sous `tests/` sur la base). `test_acal_empreinte_livrable` : 11 tests OK sur Postgres migré — `test_insensible_aux_champs_volatils`, rouge connu de l'ancienne base, y est vert. À savoir : l'entrée `3:` du dictionnaire figé porte sur la base la même valeur que le code actuel (elle a été refigée sans monter la version) ; laissée telle quelle. La branche T8 monte elle aussi à 4 : à l'assemblage, un seul cran, deux lignes de commentaire, puis refiger.
+
+### Verdicts de variante — `lot69/cloud2-troncons-variantes` @ `719d566689174d8cf062368d35ca2258772937f4` — FAIT
+
+- Défaut RÉEL : comparatif, refus de retenue et assistant dataient la variante sur le résultat du calepinage porteur (même dessin) ou sur aujourd'hui (dessin différent). Correction : `porteur_simulation=` passe de `verdict_de_conception` à `_saisies_comptees` (décision unique inchangée) ; les trois appelants passent la variante ; `resultat/?variante=` était déjà juste. `electrique.py` : 0 ligne nette.
+- Exécuté (Postgres migré) : rouge avant (`test_acal_verdict_variante.py`, 2 sens × 2 dessins : Ran 8, 4 échecs), vert après ; 19 modules voisins : Ran 512, 1 échec = le `3 != 4` de la version de mise en page ci-dessus (rouge de la base). `lint-imports` 22/0, gardes OK.
+- Effet visible : avec des longueurs saisies sans tracé, le verdict d'une variante suit la date de SA simulation. Aucune écriture sur un devis.
 
 ### T8 — `lot69/cloud2-nomenclature` @ `673382276562070c5f8c3dae1ae567bcd0f3decd` — FAIT
 
