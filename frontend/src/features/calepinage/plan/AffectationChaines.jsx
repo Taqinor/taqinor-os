@@ -6,7 +6,7 @@ import { Button, Card, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import {
   affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules, onduleursInexistants,
-  identifiantDeNumero, numerosAffiches, renumeroter,
+  identifiantDeNumero, numerosAffiches, renumeroter, grilleDesModules, positionsDesModules,
 } from './AffectationChaines.helpers'
 import { phrasesChaines } from '../electrique/tensionsChaines'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
@@ -456,6 +456,18 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // Lot 22 (compte-pose-vivante) — le compte du rail périmé (« à relire » / « lecture en cours… ») vaut ici aussi.
   const compteDuRail = useEtatLecturePret(id)
 
+  // P100-04 — le document dessiné, lu par la porte existante `layout/` : il porte le centre de chaque panneau.
+  const [dessin, setDessin] = useState({ lu: false, positions: new Map() })
+  useEffect(() => {
+    let monte = true
+    Promise.resolve()
+      .then(() => calepinageApi.calepinages.layout(id))
+      .then((r) => positionsDesModules(r?.data?.roof_layout))
+      .catch(() => new Map())
+      .then((positions) => { if (monte) setDessin({ lu: true, positions }) })
+    return () => { monte = false }
+  }, [id])
+
   /* ── LE GESTE : GLISSER SUR LES MODULES ─────────────────────────────── */
   const basculer = useCallback((module, additif) => {
     setSelection((precedente) => {
@@ -740,12 +752,12 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         </Button>
       </div>
 
-      {/* LA GRILLE — un bouton par module, teinté par la table SERVEUR. */}
-      {Array.from(parPan.entries()).map(([pan, modules]) => (
-        <section key={pan} className="flex flex-col gap-1" data-testid={`cal234-pan-${pan}`}>
-          <p className="text-xs font-medium text-muted-foreground">{pan}</p>
-          <div className="flex flex-wrap gap-1">
-            {modules.map((ligne) => (
+      {/* LA GRILLE — un bouton par module, teinté par la table SERVEUR ; P100-04 : rangées et colonnes du toit. */}
+      {Array.from(parPan.entries()).map(([pan, modules]) => {
+        const grille = grilleDesModules(modules.map((l) => l.module), dessin.positions)
+        const boutons = modules.map((ligne) => {
+          const place = grille?.cases.get(ligne.module)
+          return (
               <button
                 key={ligne.module}
                 type="button"
@@ -759,7 +771,10 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
                 title={`${ligne.module} — ${libelleGroupe(ligne, mode)} (${ligne.source})${
                   ligne.optimiseur === true ? ' — optimiseur' : ''
                 }${estFaible(ligne) ? ' — chaîne la plus faible en ombrage' : ''}`}
-                style={{ backgroundColor: couleurs.get(ligne.module) || undefined }}
+                style={{
+                  backgroundColor: couleurs.get(ligne.module) || undefined,
+                  ...(place ? { gridRow: place.rang, gridColumn: place.colonne } : {}),
+                }}
                 className={`h-7 w-12 rounded text-xs text-foreground ${
                   selection.has(ligne.module) ? 'ring-2 ring-foreground' : ''
                 } ${ligne.optimiseur === true ? 'border-2 border-solid border-primary' : ''} ${
@@ -783,10 +798,37 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               >
                 {ligne.module.split('#').pop()}
               </button>
-            ))}
-          </div>
-        </section>
-      ))}
+          )
+        })
+        return (
+          <section key={pan} className="flex min-w-0 flex-col gap-1" data-testid={`cal234-pan-${pan}`}>
+            <p className="text-xs font-medium text-muted-foreground">{pan}</p>
+            {grille ? (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  Vu de dessus, comme le toit dessiné ; le bas de la grille est le côté vers lequel le pan est orienté.
+                </p>
+                {/* Grande toiture : la grille garde ses cases lisibles et défile de côté. */}
+                <div className="max-w-full overflow-x-auto p-1">
+                  <div className="grid w-max gap-1" style={{ gridTemplateColumns: `repeat(${grille.colonnes}, 3rem)` }}>
+                    {boutons}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                {dessin.lu && (
+                  <p className="text-xs text-muted-foreground">
+                    La disposition de ces modules sur le toit n’a pas pu être lue : cette liste ne la suit pas,
+                    repérez-les sur le plan du toit.
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1">{boutons}</div>
+              </>
+            )}
+          </section>
+        )
+      })}
 
       <p className="text-xs text-muted-foreground" data-testid="cal234-aide-selection">
         Un clic sélectionne un module. Maj + clic pour ajouter un module à la sélection ; la souris maintenue
