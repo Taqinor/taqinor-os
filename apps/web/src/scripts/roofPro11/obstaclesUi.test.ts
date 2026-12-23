@@ -1899,6 +1899,26 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(texteDoc()).toBe(ouvert); expect(total()).toBe(enregistres());
     expect(ctx.areas.find((a) => a.id === p1)).toMatchObject({ result: null, renderPlan: null }); // la carte ne le dessine pas posé
   });
+  // Un nombre TAPÉ (`rp9-need-input`) : le plan vivant du pan actif prime sur son dernier plan de rendu, plus ancien.
+  it.each(['relu, pan regardé', 'relu, obstacle posé', 'neuf'])('ACAL2167 — nombre de panneaux tapé (dossier %s) : total affiché == total du document', async (cas) => {
+    outilMonte.plan = true;
+    let monte = await deuxPans();
+    const { p1, p2 } = monte;
+    if (cas !== 'neuf') monte = { ...(await rouvrir(JSON.parse(JSON.stringify(api.doc())))), p1, p2 };
+    const { map, ctx } = monte;
+    if (cas === 'relu, obstacle posé') dessiner(map, CENTRES[0]);
+    if (ctx.activeAreaId !== p1) voir(p1);
+    expect(total()).toBe(enregistres());
+    for (const n of ['5', '3']) {
+      const champ = document.getElementById('rp9-need-input') as HTMLInputElement;
+      champ.value = n; champ.dispatchEvent(new Event('input'));
+      expect(zone(ctx, p1)).toMatchObject({ neededAuto: false, neededPanels: Number(n), geometry: { count: Number(n) } });
+      expect(total()).toBe(enregistres());
+    }
+    voir(p2);
+    expect(total()).toBe(enregistres());
+    expect(zone(ctx, p1).geometry!.count).toBe(3);
+  });
   it('ACAL2167 — document vierge (aucun pan posé) : sa première pose automatique est comptée ET enregistrée', async () => {
     outilMonte.plan = true;
     const { p1, p2 } = await deuxPans();

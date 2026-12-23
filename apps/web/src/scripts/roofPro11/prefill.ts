@@ -1022,7 +1022,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
       garderVueCielRelue(zone.geometry, sources); // ACAL460
       return zone;
     }
-    const rp = a.renderPlan;
+    const rp = isActive && ctx.layoutPlan ? null : a.renderPlan; // ACAL2167 — pan actif : le plan VIVANT (l'écran), jamais un rendu plus ancien
     const g = rp
       ? { pack: rp.pack, grid: rp.grid, tiltDeg: rp.tiltDeg, family: rp.family, flush: rp.flush, count: rp.count }
       : isActive && ctx.layoutPlan
