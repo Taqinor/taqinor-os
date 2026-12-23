@@ -103,6 +103,15 @@ class ChecklistDecidee(BaseApiCalepinage):
         texte = json.dumps(resultat['nomenclature'], ensure_ascii=False)
         self.assertNotIn('prix', texte)
 
+    def test_cables_sans_longueur_non_calcules_jamais_zero(self):
+        # Rien de tracé ni de saisi : les lignes W1/W2 n'ont pas de quantité.
+        cables = [ligne for ligne in self._resultat()['nomenclature']
+                  if ligne['categorie'] in ('Câblage DC', 'Câblage AC')]
+        self.assertEqual(len(cables), 2)
+        for ligne in cables:
+            self.assertIsNone(ligne['quantite'])
+            self.assertIn('longueur non calculée', ligne['spec'])
+
     def test_export_tableur_suit_le_bordereau(self):
         _entetes, lignes = table_nomenclature(self._resultat())
         designations = [str(ligne[0]) for ligne in lignes]

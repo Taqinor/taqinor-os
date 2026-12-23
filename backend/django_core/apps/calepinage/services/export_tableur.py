@@ -215,17 +215,21 @@ def _lignes_bordereau_electrique(resultat):
     ``resultat['nomenclature']`` ne publie d'ailleurs déjà QUE des lignes
     dont la quantité est connue (CALX247 — sans règle de bordereau saisie,
     les lignes de structure sont absentes, pas nulles)."""
+    from core.electrique.nomenclature import SPEC_LONGUEUR_NON_CALCULEE
+
     lignes = []
     for entree in (resultat or {}).get('nomenclature') or ():
         if not isinstance(entree, dict):
             continue
         quantite = entree.get('quantite')
-        if quantite is None:
-            continue
-        if (entree.get('unite') == 'm' and str(entree.get('categorie') or '').startswith('Câblage')
-                and not quantite):
+        if entree.get('unite') == 'm' and not quantite and (
+                str(entree.get('categorie') or '').startswith('Câblage')
+                or quantite == 0
+                or SPEC_LONGUEUR_NON_CALCULEE in str(entree.get('spec') or '')):
             # Lot 69 D4 : une longueur inconnue ne s'imprime jamais « 0,0 m ».
             quantite = A_MESURER_A_LA_VISITE
+        if quantite is None:
+            continue
         lignes.append([_designation_bordereau(entree), quantite,
                        entree.get('unite') or ''])
     return lignes

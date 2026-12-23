@@ -75,7 +75,9 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: 3 (22/12/2026) : les changements de rendu de décembre (angles arrondis,
 #: nombres et textes lisibles) et le pied du rapport d'étude, sans numéro
 #: interne.
-VERSION_RENDU = 3
+#: 4 (23/12/2026) : un métré de terre sans longueur connue s'imprime « à
+#: mesurer à la visite », plus « 0 m ».
+VERSION_RENDU = 4
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -83,6 +85,7 @@ VERSION_RENDU = 3
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    4: '07959d78e2982864bf4b5b6855a1f6d733cc5cbae07b5434257927dc8315217f',
     3: '8751d1823967f4d3f75cccbffdaa0f00d1351c9abcc0d224aea2c11e646290ee',
 }
 

@@ -28,6 +28,7 @@ Tests PURS : ni base, ni réseau.
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 from apps.calepinage.services.export_tableur import verifier_absence_de_prix
 from apps.calepinage.services.troncons import (
@@ -233,6 +234,24 @@ class NomenclatureLitLeMetreTest(unittest.TestCase):
         for ligne, cable in zip(lignes, cables.cables):
             self.assertGreater(cable.longueur_m, 0)
             self.assertAlmostEqual(ligne.quantite, cable.longueur_m * 2, places=1)
+
+    def test_longueur_non_calculee_jamais_zero_metre(self):
+        # Ni le tronçon ni le câble n'ont de longueur : rien n'est chiffré.
+        entree, chaines, protections, _cables = _pieces()
+        entree = replace(entree, dc_m=0.0, ac_m=0.0)
+        cables = dimensionner_cables(entree, chaines, protections)
+        metre = metre_de_cable([_troncon('ch1', COTE_DC, 0.0, 6.0),
+                                _troncon('t1', COTE_TERRE, 0.0, 16.0)])
+        for couples in (metre, None):
+            resultat = nomenclature(entree, chaines, protections, cables,
+                                    metre_cable=couples,
+                                    longueur_inconnue_sans_quantite=True)
+            lignes = [ligne for ligne in resultat.lignes if ligne.unite == 'm']
+            self.assertEqual(len(lignes), 2)
+            for ligne in lignes:
+                self.assertIsNone(ligne.quantite)
+                self.assertIn('longueur non calculée', ligne.spec)
+                self.assertNotIn('0,00', ligne.spec)
 
     def test_un_couple_sans_conducteurs_homogenes_publie_le_cheminement(self):
         metre = metre_de_cable([

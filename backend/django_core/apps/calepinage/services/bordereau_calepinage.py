@@ -71,6 +71,7 @@ def bordereau_du_calepinage(calepinage, conception, noyau, *,
         noyau['entree'], conception.resultat, noyau['protections'],
         noyau['cables'], resultat_coffrets, resultat_coffret_ac,
         _regle_structure(valeur_structure, source_structure), references,
-        metre_de_cable(troncons))
+        metre_de_cable(troncons),
+        longueur_inconnue_sans_quantite=True)
     return {'lignes': [_ligne_bordereau(ligne) for ligne in resultat.lignes],
             'alertes': alertes + list(resultat.alertes)}

@@ -134,6 +134,19 @@ class TableNomenclatureEtendueTest(unittest.TestCase):
                       html_de_section(contexte(resultat)))
         self.assertNotIn('0,0', html_de_section(contexte(resultat)))
 
+    def test_cable_sans_quantite_s_imprime_a_mesurer_pas_omis(self):
+        # La ligne reste au bordereau : câble (ou terre du métré) non calculé.
+        resultat = dict(RESULTAT_BASE, nomenclature=[{
+            'categorie': categorie, 'designation': 'Câble %d' % rang,
+            'quantite': None, 'unite': 'm',
+            'spec': 'longueur non calculée', 'produit_id': None,
+            'reference': None}
+            for rang, categorie in enumerate(
+                ('Câblage DC', 'Mise à la terre'))])
+        _entetes, lignes = table_nomenclature(resultat)
+        self.assertEqual([ligne[1] for ligne in lignes[-2:]],
+                         ['à mesurer à la visite'] * 2)
+
     def test_puissance_du_module_sans_decimale_inutile(self):
         # Lot 69 D3 : « 710 Wc », jamais « 710.0 Wc ».
         resultat = dict(RESULTAT_BASE, pose={
