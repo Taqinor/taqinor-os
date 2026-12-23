@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ecartEstNul, formatNumber } from '../../../lib/format'
 import { lectureMensuelle } from './GraphiqueMensuel.helpers'
 import { lecturesSurLaDuree } from './lecturesSurLaDuree'
-import { MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux } from './chiffresServis'
+import { MOTIF_PRODUCTION_NULLE, motifSelonLeVerdict, productionNulleAvecPanneaux } from './chiffresServis'
 
 /* LA RANGÉE DE QUATRE TUILES de l'étape Résultats (maquette v2 Resultats.dc.html) :
    « Production la première année » (héros bleu nuit à mini-barres mensuelles), « De la consommation » (anneau),
@@ -104,14 +104,14 @@ function Heros({ total, data, nom }) {
 const RAYON = 38
 const CIRCONFERENCE = 2 * Math.PI * RAYON
 
-function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimulee = null }) {
+function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimulee = null, resultat = null }) {
   const [ouvert, setOuvert] = useState(false)
   const taux = autoconsommation?.taux_couverture
   // ACAL1631 — la part n'est pas servie : la tuile reste, « — » et le MOTIF servi (la phrase de la tuile jumelle
   // `TuileCouverture` à défaut), jamais un 0 % ni une tuile qui disparaît en laissant un trou à droite.
   if (!nombre(taux)) {
-    const motif = typeof autoconsommation?.motif_absence === 'string' && autoconsommation.motif_absence
-      ? autoconsommation.motif_absence : 'Aucune consommation connue.'
+    // R104-3 — servie « à jour », la simulation n'est pas à relancer : le motif suit le verdict servi.
+    const motif = motifSelonLeVerdict(autoconsommation?.motif_absence, resultat) || 'Aucune consommation connue.'
     return (
       <div className="cal-res-tuile" data-tuile="couverture">
         <span className="cal-res-tuile-label">De la consommation</span>
@@ -256,7 +256,7 @@ export default function TuilesResultat({ data, nomProduction = null, phraseCouve
     <section className="cal-res-tuiles" data-tuiles={nbTuiles} data-testid="cal-resultats-tuiles" aria-label="Résultats en un coup d'œil">
       <Heros total={data?.production?.total} data={data} nom={nomProduction} />
       <Consommation autoconsommation={data?.autoconsommation} phraseTailles={phraseCouverture}
-        batterieNonSimulee={data?.batterie_du_devis_non_simulee} />
+        batterieNonSimulee={data?.batterie_du_devis_non_simulee} resultat={data} />
       <Pertes total={data?.production?.total} plages={data?.cascade?.plages} />
       <EcartPvgis validation={data?.validation} />
     </section>

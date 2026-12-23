@@ -333,3 +333,30 @@ describe('Résultats avant simulation — chiffre d’estimation ou « pas encor
     expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Production pas encore calculée')
   })
 })
+
+/* R104-3 — UNE vérité sur la fraîcheur : quand le serveur dit la simulation À JOUR (`simule`, `simulation_perimee: false`),
+   aucun texte de l'étape ne demande de la relancer « si la consommation est déjà saisie » (le motif servi par le calcul le
+   proposait, à côté de « Simulation à jour »). Périmée : le motif servi reste entier. */
+describe('R104-3 — une simulation servie « à jour » ne demande pas d’être relancée', () => {
+  const MOTIF = "L'autoconsommation n'est pas calculée : saisissez la consommation, ou relancez la simulation si elle l'est déjà."
+  const sansConso = (perimee) => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    return { ...d, simule: true, simulation_perimee: perimee, consommation: null,
+      autoconsommation: { ...d.autoconsommation, taux_couverture: null, taux_autoconsommation: null, energie: null, par_mois: null, motif_absence: MOTIF } }
+  }
+  const tuile = (data) => {
+    render(<MemoryRouter><TuilesResultat data={data} /></MemoryRouter>)
+    return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]')
+  }
+
+  it('à jour : la tuile « De la consommation » dit la raison sans « relancez la simulation »', () => {
+    const t = tuile(sansConso(false))
+    expect(t.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
+    expect(t).toHaveTextContent('L\'autoconsommation n\'est pas calculée : saisissez la consommation.')
+    expect(t.textContent).not.toMatch(/relancez la simulation/i)
+  })
+
+  it('périmée : le motif servi reste entier (la relance est alors la bonne réponse)', () => {
+    expect(tuile(sansConso(true))).toHaveTextContent(MOTIF)
+  })
+})
