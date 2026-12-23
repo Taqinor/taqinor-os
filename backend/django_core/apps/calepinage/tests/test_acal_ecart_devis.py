@@ -563,6 +563,25 @@ class EcartDevisSansRenduTest(SimpleTestCase):
                               ' non renseignées</span></td></tr>' % (titre, p50), html)
 
 
+    def test_d_acal_106_sans_droit_sur_les_devis_la_phrase_d_ecart_n_est_pas_servie(self):
+        """``GET resultat/`` : la phrase d'écart du devis lié porte ses montants (« 9 229 MAD par an au devis »).
+        Un compte qui ne lit pas les devis (le technicien) ne la reçoit pas ; le reste du bloc est inchangé."""
+        from apps.calepinage.views.electrique import _sans_ecart_du_devis
+
+        lie = {'devis': 71, 'reference': 'DEV-202611-0071', 'statut': 'envoye', 'a_jour': True,
+               'ecart': "L'économie annuelle n'est pas la même : 9 229 MAD par an au devis, 8 141 pour la "
+                        'conception du calepinage.'}
+        servi = {'conception': {'option': 'sans', 'devis_lie': dict(lie)}, 'electrique': None}
+        with mock.patch('apps.calepinage.services.devis.lit_les_devis', return_value=False):
+            rendu = _sans_ecart_du_devis(servi, object())
+        self.assertNotIn('MAD', repr(rendu))
+        self.assertEqual(rendu['conception']['devis_lie'], {c: v for c, v in lie.items() if c != 'ecart'})
+        self.assertEqual(servi['conception']['devis_lie'], lie)  # la réponse d'origine n'est pas mutée
+        with mock.patch('apps.calepinage.services.devis.lit_les_devis', return_value=True):
+            self.assertIs(_sans_ecart_du_devis(servi, object()), servi)
+        self.assertEqual(_sans_ecart_du_devis({'conception': None}, object()), {'conception': None})
+
+
 class EcartDevisMotifTest(SimpleTestCase):
     """ACAL1915 — un devis LIÉ sans écart servi : ``ecart_devis_motif`` dit la
     garde en cause, phrase du contrat (``acal1915_motifs``) mot pour mot ;

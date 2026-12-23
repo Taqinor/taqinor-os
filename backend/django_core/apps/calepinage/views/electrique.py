@@ -91,6 +91,19 @@ def _avec_note_interne(servi, porteur):
     return dict(servi, note_interne=note) if note else servi
 
 
+def _sans_ecart_du_devis(servi, user):
+    """D-ACAL-106 — la phrase d'écart du devis lié porte des montants du devis : sans le droit de lire les devis
+    (``lit_les_devis``), la clé ``ecart`` n'est pas servie (absente, comme quand il n'y a rien à dire)."""
+    from ..services.devis import lit_les_devis
+
+    conception = servi.get('conception') or {}
+    lie = conception.get('devis_lie') or {}
+    if 'ecart' not in lie or lit_les_devis(user):
+        return servi
+    sans = {cle: valeur for cle, valeur in lie.items() if cle != 'ecart'}
+    return dict(servi, conception=dict(conception, devis_lie=sans))
+
+
 class ElectriqueActionsMixin:
     """Les ``@action`` électriques du viewset pivot."""
 
@@ -154,16 +167,16 @@ class ElectriqueActionsMixin:
                 if variante is None:
                     servi = resultat_calepinage(calepinage)
                     ranger_jugement(calepinage, servi)
-                    return Response(_avec_note_interne(_avec_refus_de_conception(
-                        avec_motifs_lisibles(servi), calepinage), calepinage))
+                    return Response(_sans_ecart_du_devis(_avec_note_interne(_avec_refus_de_conception(
+                        avec_motifs_lisibles(servi), calepinage), calepinage), request.user))
                 # Lot 2 critique #17 — la simulation servie est celle de LA
                 # variante (ACAL112 l'écrit sur ``variante.resultat``).
                 servi = resultat_calepinage(
                     calepinage, layout=variante.roof_layout,
                     porteur_simulation=variante)
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
-            return Response(_avec_note_interne(
-                _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante))
+            return Response(_sans_ecart_du_devis(_avec_note_interne(
+                _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante), request.user))
         except _REFUS_DE_LECTURE as refus:
             return Response({refus.champ or 'temperatures': str(refus)},
                             status=status.HTTP_400_BAD_REQUEST)
