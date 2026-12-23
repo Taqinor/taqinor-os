@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useModeExpert } from '../../../modeExpert'
 import { PARAM_ONGLET } from '../../../onglets'
+import useTablette from '../../useTablette'
 
 /* Toit terrasse en Guidé : les valeurs que la pose APPLIQUE, lues et jamais recalculées.
    Inclinaison : le document de l'outil. Pas entre rangées et reculs : publiés par l'outil
@@ -24,6 +26,8 @@ function reculAuBord() {
 export default function ToitTerrasse({ documentOutil }) {
   const [, basculerExpert] = useModeExpert()
   const [, setParametres] = useSearchParams()
+  const tablette = useTablette()
+  const [ouvert, setOuvert] = useState(false)
   const zone = documentOutil?.zones?.find((z) => z?.id === documentOutil.activeAreaId)
   const pose = zone?.geometry
   if (zone?.roofType !== 'flat' || !pose || pose.flush || !(pose.count > 0)) return null
@@ -45,16 +49,26 @@ export default function ToitTerrasse({ documentOutil }) {
     })
   }
 
+  const actions = (
+    <div className="cal-pan-alerte-actions">
+      <button type="button" className="underline text-sm" onClick={modifier}>Modifier</button>
+      <button type="button" className="underline text-sm" onClick={voirLestage}>Masse et lestage</button>
+    </div>
+  )
+
   return (
     <section className="cal-pan-section" data-testid="cal-panneaux-toit-terrasse">
       <h2 className="cal-pan-titre">Toit terrasse</h2>
       {inclinaison !== null && <p className="cal-pan-note">{`Inclinaison des panneaux : ${fr(inclinaison)}°`}</p>}
       {pas > 0 && <p className="cal-pan-note">{`Espacement entre rangées : ${fr(pas)} m`}</p>}
       {recul && <p className="cal-pan-note">{`Recul au bord : ${recul}`}</p>}
-      <div className="cal-pan-alerte-actions">
-        <button type="button" className="underline text-sm" onClick={modifier}>Modifier</button>
-        <button type="button" className="underline text-sm" onClick={voirLestage}>Masse et lestage</button>
-      </div>
+      {/* P89-9 — sur tablette, les deux gestes sont derrière un « Plus » nommé ; montés ouvert seulement. */}
+      {!tablette ? actions : (
+        <details open={ouvert}>
+          <summary className="cal-pan-titre" onClick={(e) => { e.preventDefault(); setOuvert((o) => !o) }}>Plus : réglages du toit</summary>
+          {ouvert && actions}
+        </details>
+      )}
     </section>
   )
 }

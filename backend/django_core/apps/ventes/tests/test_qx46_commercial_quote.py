@@ -1160,6 +1160,16 @@ class TestAmot95BaseDeclaree(SimpleTestCase):
         self.assertNotIn("TVA récupérable non déclarée", p1)
         self.assertNotIn("selon votre régime", p1)
 
+    def test_tva_inconnue_mise_en_avant_en_une_seule_base(self):
+        """R92-16 — investissement TTC en avant : l'économie l'est aussi, la HT
+        servie à côté ; sans le drapeau (devis envoyé), la couverture d'avant."""
+        data = dict(_data_ci(), mise_en_avant_meme_base=True)
+        p1 = _texte_ci(_pages_ci(data)[1])
+        self.assertIn("Économies estimées / an (TTC)", p1)
+        self.assertIn("soit 98 931 MAD HT", p1)
+        self.assertNotIn("Économies estimées / an (HT)", p1)
+        self.assertNotIn(self.TTC, p1)
+
     def test_industriel_couverture_et_page_energie(self):
         pages = self._industriel()
         self.assertIn(self.TTC, _texte_ci(pages[1]))

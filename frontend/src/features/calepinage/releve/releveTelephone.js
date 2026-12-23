@@ -306,11 +306,11 @@ export function ligneProjet(detail) {
    les mesures tapées sont au brouillon (`useBrouillonReleve`) et rien ne part au retour du réseau. */
 export const PHRASES_HORS_LIGNE = {
   /** « Terminer » sans réseau : le relevé vient d'entrer dans la file. */
-  garde: 'Relevé gardé sur ce téléphone : il partira au retour du réseau.',
+  garde: 'Relevé gardé sur cet appareil : il partira au retour du réseau.',
   /** Le relevé terminé attend dans la file (`suffixe` : « (2 mesures) », ou rien). */
-  termine: (suffixe = '') => `Le relevé terminé est gardé sur ce téléphone${suffixe} : il partira dès le retour du réseau.`,
+  termine: (suffixe = '') => `Le relevé terminé est gardé sur cet appareil${suffixe} : il partira dès le retour du réseau.`,
   /** Rien en file : seul « Terminer » le garde pour l'envoi. */
-  aTerminer: '« Terminer le relevé » garde le relevé sur ce téléphone jusqu’au retour du réseau.',
+  aTerminer: '« Terminer le relevé » garde le relevé sur cet appareil jusqu’au retour du réseau.',
 }
 
 /** R82 O4 — ce que dit la flèche « Retour » hors ligne (elle garde le technicien sur son relevé), selon l'état RÉEL de
@@ -328,15 +328,15 @@ export function noteHorsLigne(enAttente, enLigne, releveEnFile = false, mesures 
   const n = Number(enAttente) || 0
   const m = Number(mesures) || 0
   const photos = n === 0 ? ''
-    : n === 1 ? '1 photo gardée sur ce téléphone. Elle partira dès le retour du réseau.'
-      : `${n} photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.`
+    : n === 1 ? '1 photo gardée sur cet appareil. Elle partira dès le retour du réseau.'
+      : `${n} photos gardées sur cet appareil. Elles partiront dès le retour du réseau.`
   const compte = m === 1 ? '1 mesure' : `${m} mesures`
   let texte = ''
   if (releveEnFile) {
     texte = PHRASES_HORS_LIGNE.termine(m ? ` (${compte})` : '')
   } else if (m) {
-    texte = m === 1 ? '1 mesure gardée sur ce téléphone : elle s’enregistre avec « Terminer le relevé ».'
-      : `${m} mesures gardées sur ce téléphone : elles s’enregistrent avec « Terminer le relevé ».`
+    texte = m === 1 ? '1 mesure gardée sur cet appareil : elle s’enregistre avec « Terminer le relevé ».'
+      : `${m} mesures gardées sur cet appareil : elles s’enregistrent avec « Terminer le relevé ».`
   } else if (!enLigne) {
     texte = `Hors ligne : ${PHRASES_HORS_LIGNE.aTerminer}`
   }

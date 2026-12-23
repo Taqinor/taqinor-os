@@ -24,6 +24,7 @@ vi.mock('../../../../../api/calepinageApi', () => ({
 const { default: EtapeToit } = await import('./EtapeToit')
 const { default: EtapePanneaux } = await import('./EtapePanneaux')
 const { ContexteCoque } = await import('../contexteCoque')
+const { REQUETE_TABLETTE } = await import('../useTablette')
 const { oublierLecturesServies } = await import('./panneaux/lectures')
 
 function SondeUrl() {
@@ -257,5 +258,44 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
       await waitFor(() => expect(max).toHaveTextContent('Aucun panneau ne tient sur ce toit : le retrait vide ce pan'))
       expect(max).not.toHaveTextContent('posés sur')
     })
+  })
+})
+
+describe('P89-9 — tablette : les commandes secondaires de l’étape Panneaux sont derrière un « Plus » nommé', () => {
+  it('sens de pose, « ? » de la carte et gestes du toit terrasse repliés, aucun n’est perdu', async () => {
+    const avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q === REQUETE_TABLETTE, media: q, addEventListener: () => {}, removeEventListener: () => {} })
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { simule: false } })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: ['toit.reco_panneaux', 'toit.reco_puissance']
+      .map((cle) => ({ cle, phrase: 'Lu sur la pose.' })) } })
+    document.body.innerHTML = '<input id="rp9-need-input" value="12"><p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p>'
+    const surCarte = document.createElement('div')
+    document.body.appendChild(surCarte)
+    const documentOutil = { activeAreaId: 'z1', zones: [{ id: 'z1', roofType: 'flat', geometry: { count: 12, tiltDeg: 15 } }] }
+    try {
+      render(
+        <MemoryRouter>
+          <ContexteCoque.Provider value={{ noeuds: { surCarte }, prendrePied: () => () => {} }}>
+            <EtapePanneaux calepinageId={7} documentVivant={documentOutil}
+              builderApi={{ serializeLayout: () => documentOutil }} />
+          </ContexteCoque.Provider>
+        </MemoryRouter>,
+      )
+      const toit = within(await screen.findByTestId('cal-panneaux-toit-terrasse'))
+      expect(toit.queryByRole('button', { name: 'Modifier' })).toBeNull()
+      fireEvent.click(toit.getByText('Plus : réglages du toit'))
+      expect(toit.getByRole('button', { name: 'Masse et lestage' })).toBeInTheDocument()
+      const puce = within(within(surCarte).getByTestId('cal-sur-carte-resume'))
+      expect(screen.queryByTestId('cal-panneaux-sens-pose')).toBeNull()
+      expect(puce.queryAllByRole('button', { name: 'Pourquoi ce chiffre ?' })).toHaveLength(0)
+      fireEvent.click(puce.getByText('Plus : d’où viennent ces chiffres ?'))
+      expect(puce.getAllByRole('button', { name: 'Pourquoi ce chiffre ?' }).length).toBeGreaterThan(1)
+      fireEvent.click(screen.getByText('Plus : sens de pose et disposition'))
+      const disposition = within(screen.getByTestId('cal-panneaux-disposition'))
+      expect(disposition.getByTestId('cal-panneaux-sens-pose')).toHaveTextContent('Paysage')
+      expect(disposition.getByRole('button', { name: 'Retirer un panneau' })).toBeInTheDocument()
+    } finally { window.matchMedia = avant }
   })
 })

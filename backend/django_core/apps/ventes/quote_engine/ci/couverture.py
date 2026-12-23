@@ -648,6 +648,27 @@ def ligne_surplus(d, cle, prefixe):
     return f'<div class="{prefixe}-mtsrc">{phrase}</div>'
 
 
+def economie_en_avant_ttc(d, cle):
+    """R92-16 — statut TVA du client inconnu (base « deux ») : l'investissement
+    est mis en avant TTC, l'économie l'est donc aussi. Rend la TTC SERVIE
+    (``chiffres_cles``, jamais recalculée ici), ou None : sans TTC servie, ou
+    devis envoyé avant la règle, la présentation d'avant reste."""
+    if not d.get("mise_en_avant_meme_base") \
+            or d.get("regles_ecarts_0111_historique"):
+        return None
+    from .synthese import chiffres_cles
+    return chiffres_cles(d.get(f"{cle}_synthese") or {})[
+        "economie_annuelle_ttc_mad"]
+
+
+def soit_ht(d, texte):
+    """R92-16 — « soit N MAD HT » sous l'économie TTC mise en avant, avec
+    l'ancre ``economie_annuelle`` sur la HT (la valeur servie de la clé)."""
+    from ..figures import ancre
+    return (f'{libelle(d, "ci_soit", "soit")} {texte}&nbsp;MAD&nbsp;'
+            f'{libelle(d, "ci_ht", "HT")}{ancre("economie_annuelle", texte)}')
+
+
 def tuiles_argent(d, cle, kpi, fmt):
     """Tuiles « Économies estimées / an (base) » et « Retour estimé », ou []
     (argent non servi ⇒ tuiles OMISES, jamais un « 0 », QJR119)."""
@@ -657,6 +678,12 @@ def tuiles_argent(d, cle, kpi, fmt):
     economies = d.get(f"{cle}_economies")
     if economies is not None:
         base = d.get(f"{cle}_economie_base")
+        seconde = economie_ttc(d, cle, fmt)
+        figure = "economie_annuelle"
+        ttc = economie_en_avant_ttc(d, cle)
+        if ttc is not None:
+            seconde = soit_ht(d, fmt(economies))
+            economies, base, figure = ttc, "TTC", None
         if base in ("HT", "TTC"):
             base = libelle(d, f"ci_{base.lower()}", base)
         libelle_eco = (libelle(d, "ci_economies_estimees",
@@ -669,11 +696,10 @@ def tuiles_argent(d, cle, kpi, fmt):
                 '<div style="font-size:6.3pt;margin-top:1px;">'
                 + libelle(d, "ci_retour_prix_complet", "retour calculé sur "
                           "le prix complet, après la visite") + "</div>")
-        if economie_ttc(d, cle, fmt):
+        if seconde:
             libelle_eco += ('<div style="font-size:6.3pt;margin-top:1px;">'
-                            + economie_ttc(d, cle, fmt) + "</div>")
-        tuiles.append(kpi(fmt(economies), "&nbsp;MAD", libelle_eco,
-                          "economie_annuelle"))
+                            + seconde + "</div>")
+        tuiles.append(kpi(fmt(economies), "&nbsp;MAD", libelle_eco, figure))
     payback = retour_affiche(d, cle)
     if payback is not None:
         # AMOT80 — la tuile retour dit sa base (celle du flux servi).
