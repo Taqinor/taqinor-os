@@ -1058,3 +1058,26 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
     expect(screen.queryByTestId('cal-res-points-electriques')).toBeNull()
   })
 })
+
+describe('Lot 69 (Y7) — bandeau « La pose a changé » : jamais un mot par ligne', () => {
+  it('le bouton passe à la ligne sous la phrase (bandeaux d’avis seuls, pas la carte « Schéma électrique »)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/53-etape-electrique.css`, 'utf8')
+    document.head.appendChild(style)
+    const boite = document.createElement('div')
+    boite.innerHTML = `<section class="cel-schema" role="status"><span class="cel-schema-texte"></span>
+      <button class="cel-bouton-contour"></button></section><section class="cel-schema"></section>`
+    document.body.appendChild(boite)
+    try {
+      const [avis, carte] = boite.querySelectorAll('section')
+      expect(getComputedStyle(avis).flexWrap).toBe('wrap')
+      expect(getComputedStyle(avis.querySelector('.cel-schema-texte')).flexBasis).toBe('16rem')
+      expect(getComputedStyle(avis.querySelector('.cel-bouton-contour')).maxWidth).toBe('100%')
+      expect(getComputedStyle(carte).flexWrap).not.toBe('wrap')
+    } finally {
+      style.remove()
+      boite.remove()
+    }
+  })
+})
