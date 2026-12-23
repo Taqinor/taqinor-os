@@ -425,7 +425,7 @@ Trois fusions sans conflit. `check_forme_code` OK, `check_test_placement` OK, `c
 | Lot | Branche | Coupée de | Tête | État |
 |---|---|---|---|---|
 | Batterie classée par son rôle + tests « accepté inchangé » | `lot69/cloud2-batterie-par-role` | `cloud2-choix-article-restes` | — | en cours (opus) |
-| Légende du plan de pose d'une grande toiture | `lot69/cloud2-plan-grand` | `cloud2-grande-toiture-serveur` | — | en cours |
+| Légende des plans d'une grande toiture + réparation du garde de taille | `lot69/cloud2-plan-grand` | `cloud2-grande-toiture-serveur` | `5350624aba0` puis suite | câblage FAIT ; pose et garde EN COURS |
 | Textes servis en clair | `lot69/cloud2-textes-serveur` | base | `c565ea9d1a0` | FINI |
 | Bandeau « Position approximative », reste ACAL2166 | `lot69/cloud2-bandeau-position` | base | — | en cours |
 
@@ -447,6 +447,31 @@ Trois fusions sans conflit. `check_forme_code` OK, `check_test_placement` OK, `c
   `PanneauMasseLestage.helpers.js` l.84-92 affiche encore `points_fixation_par_module` et `effort_soulevement_module` ;
   « Paramètres admis : <clés> » (refus d'appel API) laissé.
 - Pas vérifié : écran réel, CI. Des tests ont tenté PVGIS (refusé par le réseau d'ici).
+
+### ⚠ DÉFAUT DE MA BRANCHE `lot69/cloud2-grande-toiture-serveur` (tête `7c5abe310bf`) — NE PAS LA FUSIONNER TELLE QUELLE
+`python scripts/check_forme_code.py --base origin/main` ÉCHOUE dessus (rejoué par moi le 23/12 au soir) :
+`[FICHIER_MUR] apps/calepinage/tests/test_pret_a_envoyer.py : 2166 lignes, +32 lignes logiques nettes > budget 0`. Cause :
+le commit `7ae20079af2` (P100-06) a ajouté 54 lignes de tests dans ce fichier de plus de 2 000 lignes. Mon rapport du lot A
+disait « forme du code OK » : c'était vrai au moment du rejeu sur l'assemblage d'essai et ne l'est plus sur la branche
+seule — je n'ai pas établi pourquoi les deux rejeux diffèrent. RÉPARATION en cours sur `lot69/cloud2-plan-grand` (qui
+contient cette branche) : tests déplacés à l'identique dans un module existant sous 2 000 lignes. PRENDRE
+`lot69/cloud2-plan-grand` À LA PLACE de `cloud2-grande-toiture-serveur`.
+Les autres branches non fusionnées (`-ecran`, `-outil`, `choix-article-restes`, `perf-grand`, `textes-serveur`,
+`decisions-2312`) repassent ce garde : OK (rejoué par moi).
+
+### Plans d'une grande toiture — légende (`lot69/cloud2-plan-grand`, tête `5350624aba0` à ce stade)
+- MESURÉ avant correction (textes hors page, pour 60 / 180 / 400 / 800 / 2 000 modules) : plan de câblage 0 / 0 / 8 / 74 /
+  275 ; plan de pose A3 0 / 0 / 21 / 88 / 288 ; plan de pose A4 par pan 0 / 0 / 0 / 17 / 84. Le contenu était ROGNÉ, sans
+  page de plus.
+- Plan de CÂBLAGE corrigé et poussé (`5350624aba0`) : 0 texte hors marges ; 1 / 1 / 2 / 2 / 3 pages ; chaînes reportées en
+  pages de suite à 4 colonnes, police non réduite (≥ 7,9 pt). Rouge (4 échecs) → 217 tests verts. SVG de 60 et 180 modules
+  identiques à l'octet, pas de refige, `VERSION_RENDU` 4.
+- Plan de POSE : correctif préparé par la lane (hors du périmètre que je lui avais donné), en cours d'application par une
+  seconde lane sur la même branche.
+- LISIBILITÉ à 800 et 2 000 modules, NON corrigée : A4 par pan illisible (numéros à 3 chiffres collés, flèches fondues) ;
+  A3 de pose sans numéros, chaînes distinguables seulement par des couleurs qui se répètent ; câblage à 2 000 : flèches en fouillis.
+- Pas vérifié : vrai calepinage (montages synthétiques), toiture à plusieurs pans, chevauchement légende / flèche nord en A4
+  entre 23 et 29 chaînes, CI.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
