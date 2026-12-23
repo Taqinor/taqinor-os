@@ -629,10 +629,26 @@ class ChoixDuCalepinageTest(BaseApiCalepinage):
         self._plus_rien_a_choisir()
 
     def test_deux_onduleurs_au_devis_la_carte_et_la_mise_a_jour_lisent_la_meme_ligne(self):
-        """La 2e ligne porte l'onduleur désigné : rien à choisir, d'aucun côté."""
+        """La 2e ligne porte l'onduleur désigné : rien à choisir, d'aucun côté. Aucune ne le porte : la mise à
+        jour demande, et la carte montre le même article."""
         devis = self._generer(self.RESEAU_5)
         self._changer(devis, self.RESEAU_5, produit=self._produit('Onduleur réseau Growatt 8kW Monophasé', '16000'))
         voulu = self._produit(self.RESEAU_5)
-        LigneDevis.objects.create(devis=devis, produit=voulu, designation=voulu.nom, quantite=Decimal('1'),
-                                  prix_unitaire=voulu.prix_vente, ordre=99)
+        seconde = LigneDevis.objects.create(devis=devis, produit=voulu, designation=voulu.nom, quantite=Decimal('1'),
+                                            prix_unitaire=voulu.prix_vente, ordre=99)
+        self._plus_rien_a_choisir()
+        troisieme = self._produit('Onduleur réseau Growatt 6kW Monophasé', '15000')
+        LigneDevis.objects.filter(pk=seconde.pk).update(produit=troisieme, designation=troisieme.nom)
+        demande, = self._mettre_a_jour(attendu=409)['ecarts']
+        montre, = self._vus()['ecarts']
+        self.assertEqual(montre['devis']['designation'], demande['devis']['designation'])
+
+    def test_devis_a_deux_options_la_carte_montre_l_hybride_que_la_mise_a_jour_nomme(self):
+        devis = self._generer(self.HYBRIDE_5, 'les_deux')
+        huit = self._produit('Onduleur hybride Deye 8kW Monophasé', '26000')
+        self._changer(devis, self.HYBRIDE_5, produit=huit)
+        demande, = self._mettre_a_jour(attendu=409)['ecarts']
+        montre, = self._vus()['ecarts']
+        self.assertEqual((montre['devis']['designation'], demande['devis']['designation']), (huit.nom, huit.nom))
+        self._garder('devis')
         self._plus_rien_a_choisir()

@@ -75,7 +75,7 @@ def ligne_comparee(lignes, produit_id, famille=None, *, les_deux=False):
             or next((li for li in retenues if li in de_la_famille), None) or next(iter(retenues), None))
 
 
-def _ligne_de_l_article(devis, element, produit_id, nom):
+def ligne_de_l_article(devis, element, produit_id, nom):
     """:func:`ligne_comparee` parmi les lignes d'``element`` du ``devis`` ; ``None`` quand il n'en porte pas."""
     from .catalogue import _is_battery
     from .creation_calepinage import _est_onduleur, famille_lue_au_nom, forme_du_devis
@@ -106,7 +106,7 @@ def articles_en_ecart(devis, calepinage):
     ecarts = []
     for element, lu in designes.items():
         produit = _fiche_tarifee(devis.company, lu['produit_id'])
-        ligne = _ligne_de_l_article(devis, element, produit.pk, produit.nom) if produit is not None else None
+        ligne = ligne_de_l_article(devis, element, produit.pk, produit.nom) if produit is not None else None
         if ligne is not None and ligne.produit_id not in (None, produit.pk):
             ecarts.append(ecart_article(element, ligne, produit, lu['nombre']))
     return ecarts

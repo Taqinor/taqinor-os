@@ -106,14 +106,29 @@ def _cote_devis(lignes):
             'quantite': _compte_lisible(sum(ligne.get('quantite') or 0 for ligne in lignes))}
 
 
-def _ecart(element, lignes, retenu):
-    """L'écart d'UN élément (``{devis, calepinage}``), ``None`` quand une option du devis concorde."""
+def _lignes_montrees(portees, comparee):
+    """``(lignes, seules)`` — les lignes du devis à montrer face au calepinage : celles du produit de la ligne que
+    la mise à jour compare (identifiant ``comparee``), dans son option ; ``seules`` est faux quand un autre produit
+    du même rôle est vendu à côté (« garder le devis » ne saurait le reprendre). Sans ligne : la 1re option."""
+    for option in portees:
+        ligne = next((li for li in option if comparee is not None and li.get('pk') == comparee), None)
+        if ligne is not None:
+            montrees = [li for li in option if li is ligne or (
+                ligne['produit'] is not None and li['produit'] == ligne['produit'])]
+            return montrees, not any(li not in montrees and li.get('role') == ligne.get('role') for li in option)
+    return (portees[0] if portees else []), True
+
+
+def _ecart(element, lignes, retenu, ligne_comparee):
+    """L'écart d'UN élément (``{devis, calepinage, seules}``), ``None`` quand une option du devis concorde."""
     calepinage = {'produit': retenu.get('produit'), 'designation': retenu.get('designation') or '',
                   'quantite': _compte_lisible(retenu.get('quantite'))}
     portees = _portees(lignes)
     concordantes = [option for option in portees if any(_porte(ligne, retenu) for ligne in option)]
     if not concordantes:
-        return {'devis': _cote_devis(portees[0] if portees else []), 'calepinage': calepinage}
+        montrees, seules = _lignes_montrees(portees, None if element == 'panneau' or not lignes
+                                            else ligne_comparee(element, retenu))
+        return {'devis': _cote_devis(montrees), 'calepinage': calepinage, 'seules': seules}
     # Les panneaux se comparent au TOTAL (plusieurs modules possibles), le reste au produit retenu.
     comparees = [option if element == 'panneau' else [ligne for ligne in option if _porte(ligne, retenu)]
                  for option in concordantes]
@@ -137,11 +152,11 @@ def _batterie_du_devis_seul(lignes):
     return {'devis': _cote_devis(options[-1]), 'calepinage': None} if all(options) else None
 
 
-def _reprise(element, devis, calepinage):
+def _reprise(element, devis, calepinage, seules=True):
     """``(reprise_possible, geste)`` — ce que « Garder le devis » sait faire de cet élément."""
     if element == 'panneau':
         return False, GESTE_PANNEAUX
-    unique = bool(devis) and devis['produit'] is not None
+    unique = seules and bool(devis) and devis['produit'] is not None
     if element == 'onduleur':
         return unique, GESTE_ONDULEUR if unique else GESTE_ONDULEUR_A_LA_MAIN
     if devis is None:
@@ -151,22 +166,24 @@ def _reprise(element, devis, calepinage):
     return unique, GESTE_BATTERIE if unique else GESTE_BATTERIE_A_LA_MAIN
 
 
-def _comparer(lignes, retenus):
+def _comparer(lignes, retenus, ligne_comparee=lambda element, retenu: None):
     """Les écarts entre les ``lignes`` du devis (``{element, variante, produit, designation, quantite}``) et
     les éléments ``retenus`` par le calepinage (``{element: {produit, designation, quantite}}``). Fonction
-    PURE. Un onduleur ou des panneaux que le calepinage ne désigne pas ne sont pas un écart (l'étape n'est
-    pas faite) ; une batterie vendue par le devis seul en est un. Un devis vide n'en a aucun."""
+    PURE. ``ligne_comparee(element, retenu)`` : l'identifiant de la ligne que la mise à jour du devis compare à
+    l'article retenu, pour montrer la même. Un onduleur ou des panneaux que le calepinage ne désigne pas ne
+    sont pas un écart (l'étape n'est pas faite) ; une batterie vendue par le devis seul en est un. Un devis
+    vide n'en a aucun."""
     if not lignes:
         return []
     ecarts = []
     for element, libelle in LIBELLES.items():
         retenu = retenus.get(element)
         if retenu:
-            trouve = _ecart(element, [li for li in lignes if li['element'] == element], retenu)
+            trouve = _ecart(element, [li for li in lignes if li['element'] == element], retenu, ligne_comparee)
         else:
             trouve = _batterie_du_devis_seul(lignes) if element == 'batterie' else None
         if trouve:
-            possible, geste = _reprise(element, trouve['devis'], trouve['calepinage'])
+            possible, geste = _reprise(element, trouve['devis'], trouve['calepinage'], trouve.pop('seules', True))
             ecarts.append({'element': element, 'libelle': libelle, **trouve,
                            'reprise_possible': possible, 'geste': geste})
     return ecarts
@@ -194,7 +211,7 @@ def _lignes_du_devis(devis, lignes=None):
                 and type_fiche_produit(ligne.produit) == 'batterie'):
             element = role = 'batterie'
         if element:
-            lues.append({'element': element, 'role': role, 'variante': ligne.variante or '',
+            lues.append({'pk': ligne.pk, 'element': element, 'role': role, 'variante': ligne.variante or '',
                          'produit': ligne.produit_id, 'designation': ligne.designation or '',
                          'quantite': ligne.quantite})
     return lues
@@ -267,6 +284,8 @@ def _brouillon_a_arbitrer(calepinage):
 
 
 def _ecarts(calepinage, devis, *, entree=None, layout=None):
+    from apps.ventes.services import ligne_comparee_au_calepinage
+
     from .electrique import entree_stockee
 
     lignes = _lignes_du_devis(devis)
@@ -277,7 +296,9 @@ def _ecarts(calepinage, devis, *, entree=None, layout=None):
     layout = calepinage.roof_layout if layout is None else layout
     return _comparer(lignes, {'onduleur': _onduleur_retenu(calepinage, entree, a_chaud),
                               'panneau': _panneaux_retenus(calepinage, layout),
-                              'batterie': _batterie_retenue(calepinage, entree)})
+                              'batterie': _batterie_retenue(calepinage, entree)},
+                     lambda element, retenu: ligne_comparee_au_calepinage(devis, element, retenu['produit'],
+                                                                          retenu['designation']))
 
 
 def _jeton(ecarts):
