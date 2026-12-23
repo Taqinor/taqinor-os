@@ -562,7 +562,6 @@ class EcartDevisSansRenduTest(SimpleTestCase):
                 self.assertIn('<tr><th>%s</th><td>%s <span class="detail mention-borne-haute">borne haute — 2 pertes'
                               ' non renseignées</span></td></tr>' % (titre, p50), html)
 
-
     def test_d_acal_106_sans_droit_sur_les_devis_la_phrase_d_ecart_n_est_pas_servie(self):
         """``GET resultat/`` : la phrase d'écart du devis lié porte ses montants (« 9 229 MAD par an au devis »).
         Un compte qui ne lit pas les devis (le technicien) ne la reçoit pas ; le reste du bloc est inchangé."""
