@@ -158,6 +158,10 @@ def _lire_conception(calepinage):
     memoire = getattr(calepinage, _MEMOIRE_CONCEPTION, None)
     if memoire is not None and memoire[0] == cle:
         return memoire[1]
+    # Lecture de liste APRÈS la lecture complète du même dossier (``batterie_du_dossier``
+    # sous ``resultat/``) : la version déjà lue sert, sans requête de plus ni mise en file.
+    if en_liste and memoire is not None and memoire[0] == (lead_id, cle[1], False, False):
+        return memoire[1][0], False
     from .produits_de_page import SANS_VERSION, conception_de_la_page  # lot 69 : une requête par page
 
     lue = None if en_liste or not lead_id else conception_de_la_page(company, lead_id, sans_moteur=jugement)
