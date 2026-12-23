@@ -23,6 +23,7 @@ import ResultatIncomplet from './ResultatIncomplet'
 import ResultatHeros from './ResultatHeros'
 import TuileCouverture from './TuileCouverture'
 import TuilesResultat from './TuilesResultat'
+import { MoisParMois } from './GraphiqueMensuel'
 import PiedResultats from './PiedResultats'
 import LigneSurLaDuree from './LigneSurLaDuree'
 import { ProductionDuDevis, ProductionDeLaConception } from '../atelier/coque/etapes/EtapeResultats'
@@ -529,5 +530,19 @@ describe('Part de la consommation — la cible vise le champ nommé (R104-4)', (
     render(<MemoryRouter><TuilesResultat data={d} /></MemoryRouter>)
     expect(screen.getByRole('link', { name: 'Ouvrir la fiche du lead' }))
       .toHaveAttribute('href', '/crm/leads/1742?champ=conso_mensuelle_kwh')
+  })
+})
+
+/* R104-6 — une seule raison pour la part absente : « Mois par mois » dit celle de la tuile. */
+describe('Part de la consommation — une seule raison en Guidé (R104-6)', () => {
+  it('« Mois par mois » redit la raison servie, pas le motif rangé', () => {
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    d.autoconsommation = { taux_couverture: null, par_mois: null, motif_absence: 'saisissez la consommation' }
+    d.production.mensuel = [{ mois: 6, p50_kwh: 1200 }]
+    d.consommation_a_renseigner = exempleContrat('calepinage', 'calepinage_resultat', 'consommation_a_renseigner')
+    render(<MemoryRouter><TuilesResultat data={d} /><MoisParMois data={d} calepinageId={1} /></MemoryRouter>)
+    const { raison } = d.consommation_a_renseigner
+    expect(document.querySelector('[data-tuile="couverture"]')).toHaveTextContent(raison)
+    expect(screen.getByTestId('cal-res-mois-sans-conso').textContent).toBe(`Consommation non tracée : ${raison}`)
   })
 })
