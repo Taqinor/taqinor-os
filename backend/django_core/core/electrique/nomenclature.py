@@ -26,7 +26,14 @@ __all__ = [
     "CATEGORIE_PAR_REPERE", "MOTIF_STRUCTURE_NON_SOURCEE",
     "CATEGORIE_PAR_COTE", "REPERE_PAR_COTE", "LIBELLE_PAR_COTE",
     "ResultatNomenclature", "nomenclature", "nomenclature_dict",
+    "SPEC_LONGUEUR_NON_CALCULEE", "MENTION_TRONCONS_A_MESURER",
 ]
+
+#: Ce que dit la spécification d'un câble dont aucune longueur n'est connue.
+SPEC_LONGUEUR_NON_CALCULEE = "longueur non calculée"
+
+#: Ce que dit la spécification d'un métré PARTIEL, précédé du nombre.
+MENTION_TRONCONS_A_MESURER = "tronçon(s) à mesurer à la visite"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # CALX246 — RATTACHER CHAQUE LIGNE À UNE RÉFÉRENCE DU CATALOGUE
@@ -231,7 +238,7 @@ def _designation_de_cote(cables, cote):
     return _par_cote(LIBELLE_PAR_COTE, cote, "Câble")
 
 
-def _ligne_de_metre(ajouter, ligne, cables):
+def _ligne_de_metre(ajouter, ligne, cables, sans_quantite=False):
     """UNE ligne de bordereau pour UN couple (côté, section) — CALX227."""
     cote = ligne.get("cote")
     section = ligne.get("section_mm2")
@@ -248,7 +255,10 @@ def _ligne_de_metre(ajouter, ligne, cables):
         longueur = float(cable.longueur_m)
         conducteurs = conducteurs or cable.nb_conducteurs
         detail = "liaison dimensionnée %s" % (cable.repere or "")
-    if conducteurs:
+    if longueur <= 0 and sans_quantite:
+        quantite = None
+        spec = "%s ; %s" % (detail, SPEC_LONGUEUR_NON_CALCULEE)
+    elif conducteurs:
         quantite = round(longueur * int(conducteurs), 1)
         spec = ("%s ; %s m de cheminement × %d conducteur(s)"
                 % (detail, fr(longueur, 2), int(conducteurs)))
@@ -260,6 +270,11 @@ def _ligne_de_metre(ajouter, ligne, cables):
         spec = ("%s ; longueur de cheminement — nombre de conducteurs non "
                 "homogène sur ce couple, quantité à multiplier à la "
                 "commande" % detail)
+    non_mesures = ligne.get("troncons_non_mesures")
+    if non_mesures and quantite is not None \
+            and (ligne.get("longueur_m") or 0) > 0:
+        # La somme ne porte que les tronçons mesurés : elle le dit.
+        spec = "%s ; %d %s" % (spec, non_mesures, MENTION_TRONCONS_A_MESURER)
     ajouter(_par_cote(CATEGORIE_PAR_COTE, cote, "Câblage"),
             "%s %s mm²" % (_designation_de_cote(cables, cote),
                            fr(section, 1)),
@@ -270,7 +285,8 @@ def _ligne_de_metre(ajouter, ligne, cables):
 def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
                  resultat_cables=None, resultat_coffrets_dc=None,
                  resultat_coffret_ac=None, regle_bom_structure=None,
-                 references=None, metre_cable=None):
+                 references=None, metre_cable=None,
+                 longueur_inconnue_sans_quantite=False):
     """PV37 — les lignes de bordereau déduites des calculs amont.
 
     ``references`` (CALX246) — table ``{repère ou catégorie: {produit_id,
@@ -282,6 +298,11 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     (``apps/calepinage/services/troncons.py::metre_de_cable``), une entrée par
     couple (côté, section). Fourni, il REMPLACE les deux lignes forfaitaires
     ``W1``/``W2`` ; absent ou vide, la sortie est celle d'aujourd'hui.
+
+    ``longueur_inconnue_sans_quantite`` — un câble de longueur nulle n'a pas
+    été mesuré : sa ligne sort avec ``quantite=None`` et le dit, jamais
+    « 0 m ». De même la terre dès qu'une des longueurs de sa formule manque.
+    Le calepinage le demande ; le devis garde sa forme numérique.
     """
     lignes = []
     alertes = []
@@ -306,20 +327,26 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
         # forfaitaires : une ligne par couple (côté, section), et les repères
         # des tronçons qui la composent pour que le poseur sache où ça va.
         for ligne in metre_cable:
-            _ligne_de_metre(ajouter, ligne, cables)
+            _ligne_de_metre(ajouter, ligne, cables,
+                            longueur_inconnue_sans_quantite)
     else:
         for cable in cables:
             categorie = "Câblage DC" if cable.repere == "W1" else "Câblage AC"
-            ajouter(categorie,
-                    "%s %s mm²" % (cable.designation,
-                                   fr(cable.section_mm2, 1)),
-                    round(cable.longueur_m * cable.nb_conducteurs, 1), "m",
-                    "chute de tension %s %% (cible %s %%), Iz %s A, critère "
+            quantite = round(cable.longueur_m * cable.nb_conducteurs, 1)
+            spec = ("chute de tension %s %% (cible %s %%), Iz %s A, critère "
                     "dimensionnant : %s"
                     % (fr(cable.chute_tension_pct, 2),
                        fr(cable.chute_cible_pct, 1),
-                       fr(cable.iz_a, 0), cable.critere_dimensionnant),
-                    repere=cable.repere)
+                       fr(cable.iz_a, 0), cable.critere_dimensionnant))
+            if longueur_inconnue_sans_quantite and cable.longueur_m <= 0:
+                # Sans longueur, la chute « 0,00 % » serait aussi inventée.
+                quantite = None
+                spec = ("%s ; chute de tension non vérifiée, Iz %s A"
+                        % (SPEC_LONGUEUR_NON_CALCULEE, fr(cable.iz_a, 0)))
+            ajouter(categorie,
+                    "%s %s mm²" % (cable.designation,
+                                   fr(cable.section_mm2, 1)),
+                    quantite, "m", spec, repere=cable.repere)
 
     # ── Protections, une ligne par organe RETENU par une règle ───────────────
     protections = (resultat_protections.protections
@@ -397,10 +424,16 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     # ── Mise à la terre — le conducteur, en plus des organes ci-dessus ───────
     longueur_terre = round(float(entree.dc_m or 0.0) * 0.6
                            + float(entree.ac_m or 0.0), 1)
-    if longueur_terre > 0:
+    spec_terre = ("liaison équipotentielle structure + masses "
+                  "(NF C 15-100 §542)")
+    if longueur_inconnue_sans_quantite and (
+            (entree.dc_m or 0) <= 0 or (entree.ac_m or 0) <= 0):
+        # Une longueur inconnue comptée 0 donnerait un métré partiel.
+        longueur_terre = None
+        spec_terre = "%s ; %s" % (spec_terre, SPEC_LONGUEUR_NON_CALCULEE)
+    if longueur_terre is None or longueur_terre > 0:
         ajouter("Mise à la terre", "Câble de terre cuivre nu 25 mm²",
-                longueur_terre, "m",
-                "liaison équipotentielle structure + masses (NF C 15-100 §542)")
+                longueur_terre, "m", spec_terre)
 
     # ── Structure — CALX247 : conditionnée à une règle de bordereau SOCIÉTÉ
     # portant sa source ; sans elle, OMISE en le disant (décision fondateur
