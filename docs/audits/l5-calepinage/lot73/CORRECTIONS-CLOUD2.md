@@ -334,7 +334,7 @@ rejeu). Aucune suite de tests relancée sur l'assemblage.
 |---|---|---|---|
 | 1. Choix « Quel matériel garder ? », restes | `lot69/cloud2-choix-article-restes` | — | en cours (opus) |
 | 2. Parcours Guidé, restes | `lot69/cloud2-guide-restes` | `cad077a484d` | FINI, partiel |
-| 3. Limite de « Remplir automatiquement » | `lot69/cloud2-perf-grand` | — | en cours |
+| 3. Limite de « Remplir automatiquement » | `lot69/cloud2-perf-grand` | `5b0168ef28` | FINI, À CONFIRMER |
 
 ### Lot 2 — parcours Guidé (`lot69/cloud2-guide-restes`, tête `cad077a484d`, quatre commits)
 - PARCOURS JOUÉ POUR DE VRAI par la lane : Django local + vite + Chromium, de Toit à Documents ; Résultats seulement vu.
@@ -353,6 +353,37 @@ rejeu). Aucune suite de tests relancée sur l'assemblage.
   (`roofPro11/etatVide.ts`, formulation testée du lot 22) ; réglages météo demandés sans contrôle à l'étape Panneaux.
 - Pas vérifié : CI, build, suite complète. La base locale `test_erp_t3` porte maintenant des données de démonstration
   (elle ne sert plus aux tests ici).
+
+### Lot 3 — limite de « Remplir automatiquement » (`lot69/cloud2-perf-grand`, tête `5b0168ef28`, un commit) — À CONFIRMER
+- Origine du 500 : `limite_modules` de `frontend/e2e/calepinage-perf.limite.json`, seule taille tracée sur le runner de CI
+  (19/12, glissé 216 ms). Ce fichier porte AUSSI le seuil du garde e2e (`mesures[].limite_ms`) : NON modifié (vérifié par
+  moi : aucun fichier de `frontend/e2e` dans le diff).
+- Banc du 20/12 relu (atelier ERP, sans carte graphique, glissé seul, pire médiane, seuil 500 ms) : 500 → 280 ms,
+  2 000 → 400, 5 000 → 496, 10 000 → 760.
+- Banc exécuté ici (conteneur, Chromium SANS carte graphique, moteur `roofPro11` dans la page publique, toit plat) :
+
+| Modules remplis | Remplir (3 passes) | Pire glissé | Tracé → plan (modules posés) |
+|---|---|---|---|
+| 533 | 62 / 59 / 58 ms | 93 ms | 1,7 s (966) |
+| 1 044 | 92 / 88 / 90 ms | 156 ms | 2,2 s (1 888) |
+| 2 158 | 137 / 131 / 132 ms | 152 ms | 3,9 s (3 864) |
+| 5 544 | 266 / 259 / 274 ms | 312 ms | 8,2 s (9 576) |
+
+  NON couvert : atelier ERP (React, enregistrement, électrique), vraie carte graphique, ombrage et obstacles, plusieurs
+  zones, mémoire. Une passe de glissé à 1 044 et une à 2 158 n'ont saisi aucun panneau (écartées).
+- CHANGÉ : `apps/web/src/scripts/roofPro11/limiteModules.ts` — la limite est la constante 2 000 (plafond dur du 23/10) au
+  lieu de la lecture du fichier ; `layoutEditor.ts` et `roof-tool-pro11.ts` intacts. Phrase : « "Remplir automatiquement"
+  est limité à 2 000 panneaux par zone et ce toit en recevrait N : réduisez le contour, ou tracez le toit en plusieurs zones. »
+- EFFETS : dans l'ERP la limite passe de 500 à 2 000 ; l'outil HORS ERP (site public), qui n'avait aucune limite, refuse
+  désormais au-delà de 2 000.
+- À CONFIRMER / À RELIRE : (1) ma consigne dit « aucun plafond relevé » — c'est une limite du PRODUIT qui monte, le seuil du
+  garde ne bouge pas ; (2) ACAL890/891 demandaient une limite LUE d'un fichier mesuré, c'est maintenant un nombre décidé
+  appuyé par les mesures, et `limite_modules` du JSON n'a plus de lecteur dans le produit ; (3) l'attente de l'ancienne
+  phrase dans le test ACAL891 a été REMPLACÉE par la nouvelle.
+- Rouge → vert : `layoutEditor.test.ts -t ACAL891` 2 échecs / 1 réussi → fichier entier 92/92. `check_forme_code` et
+  `check_test_placement` OK ; eslint 0 erreur, 1 avertissement non détaillé.
+- RESTE, non corrigé : le TRACÉ du toit pose jusqu'à 9 576 modules sans aucun plafond ; seul « Remplir » est borné, et par zone.
+- Pas vérifié : e2e `calepinage-perf`, builds, affichage du refus à l'écran à 2 000.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
