@@ -523,7 +523,7 @@ def _avec_consigne_batterie(resultat):
     batterie déclarée retrouve le champ à compléter (« Champ manquant :
     « batterie.groupes » », que ``motif_lisible`` nomme par
     ``INTITULES_CHEMINS``). Le motif RANGÉ n'est que le constat : le rapport
-    d'étude l'imprime tel quel, sans consigne d'installateur. Un autre motif
+    d'étude n'en imprime que le constat (R92-08). Un autre motif
     (ou un ancien résultat qui porte déjà le champ) est rendu tel quel ; le
     résultat STOCKÉ n'est jamais modifié (une copie)."""
     batterie = resultat.get('batterie') if isinstance(resultat, dict) else None
