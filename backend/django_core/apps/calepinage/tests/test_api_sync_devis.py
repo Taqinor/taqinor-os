@@ -629,14 +629,20 @@ class ChoixDuCalepinageTest(BaseApiCalepinage):
         self._plus_rien_a_choisir()
 
     def test_deux_onduleurs_au_devis_la_carte_et_la_mise_a_jour_lisent_la_meme_ligne(self):
-        """La 2e ligne porte l'onduleur désigné : rien à choisir, d'aucun côté. Aucune ne le porte : la mise à
-        jour demande, et la carte montre le même article."""
+        """La 2e ligne porte l'onduleur désigné : la carte montre l'autre modèle vendu à côté (lot 74), la mise à jour
+        le garde et le dit. Aucune ne le porte : la mise à jour demande, et la carte montre le même article."""
         devis = self._generer(self.RESEAU_5)
         self._changer(devis, self.RESEAU_5, produit=self._produit('Onduleur réseau Growatt 8kW Monophasé', '16000'))
         voulu = self._produit(self.RESEAU_5)
         seconde = LigneDevis.objects.create(devis=devis, produit=voulu, designation=voulu.nom, quantite=Decimal('1'),
                                             prix_unitaire=voulu.prix_vente, ordre=99)
-        self._plus_rien_a_choisir()
+        a_cote, = self._vus()['ecarts']
+        self.assertEqual(a_cote['devis']['designation'],
+                         f'1 × {self.RESEAU_5} + 1 × Onduleur réseau Growatt 8kW Monophasé')
+        dits = self._mettre_a_jour()['avertissements']
+        self.assertTrue(any('Le devis vend aussi « Onduleur réseau Growatt 8kW Monophasé »' in dit for dit in dits),
+                        dits)
+        self.assertEqual(devis.lignes.filter(designation__startswith='Onduleur').count(), 2)
         troisieme = self._produit('Onduleur réseau Growatt 6kW Monophasé', '15000')
         LigneDevis.objects.filter(pk=seconde.pk).update(produit=troisieme, designation=troisieme.nom)
         demande, = self._mettre_a_jour(attendu=409)['ecarts']
