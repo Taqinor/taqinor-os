@@ -61,9 +61,13 @@ CLE_NOTE_RATIO_CHAMP = 'en-service:ventes.note_ratio_champ'
 #: lit sur les lignes du devis, pas sur la composition de l'étude » : un devis
 #: commercial / industriel envoyé avant cet instant garde le motif reçu.
 CLE_SANS_PRIX_DU_DEVIS = 'en-service:ventes.sans_prix_du_devis'
+#: R92-16 du 23/12/2026 — statut TVA inconnu : investissement et économies mis
+#: en avant dans la même base (TTC) ; un devis envoyé avant garde son document.
+CLE_MISE_EN_AVANT_TTC = 'en-service:ventes.mise_en_avant_meme_base'
 #: Les clés posées à la mise en service (chacune une fois, la plus ancienne gagne).
 CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE, CLE_INCLINAISON_20, CLE_PDF_LOT10,
-                        CLE_NOTE_RATIO_CHAMP, CLE_SANS_PRIX_DU_DEVIS, CLE_VILLE_ANCREE)
+                        CLE_NOTE_RATIO_CHAMP, CLE_SANS_PRIX_DU_DEVIS, CLE_VILLE_ANCREE,
+                        CLE_MISE_EN_AVANT_TTC)
 
 #: ``dispatch_uid`` du récepteur : un seul branchement par processus.
 UID_MISE_EN_SERVICE = 'ventes_lot22_mise_en_service_retrait_coupures'
@@ -137,6 +141,12 @@ def instant_sans_prix_du_devis():
     """R92-11 — l'instant où « sans prix » a commencé à se lire sur les lignes
     du devis, ou ``None`` s'il ne sert pas encore."""
     return _instant_en_service(CLE_SANS_PRIX_DU_DEVIS)
+
+
+def instant_mise_en_avant_meme_base():
+    """R92-16 — l'instant où la mise en avant en une seule base a commencé à
+    servir, ou ``None`` s'il ne sert pas encore."""
+    return _instant_en_service(CLE_MISE_EN_AVANT_TTC)
 
 
 def marquer_mise_en_service(sender=None, connection=None, **kwargs):

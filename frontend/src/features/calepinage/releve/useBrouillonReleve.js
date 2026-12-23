@@ -46,7 +46,7 @@ function ecrire(k, valeur) {
 
 const videOuNul = (v) => v === undefined || v === null || v === ''
 
-/** Le brouillon gardé sur ce téléphone pour ce calepinage (`{}` sans brouillon). */
+/** Le brouillon gardé sur cet appareil pour ce calepinage (`{}` sans brouillon). */
 export const lireBrouillon = (id) => lire(cle(id, 'brouillon')) ?? {}
 /** Le pan en attente (`{ zoneId, champs }`) ou `null`. */
 export const lirePanEnAttente = (id) => lire(cle(id, 'pan'))

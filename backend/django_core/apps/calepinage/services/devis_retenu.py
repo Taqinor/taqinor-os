@@ -23,12 +23,23 @@ CLE_OPTION_DESSINEE = 'option_dessinee'
 _MEMOIRE = '_acal1950_conception_retenue'
 
 
+def devis_precharge(calepinage):
+    """Le devis lié qu'une LISTE a déjà chargé avec ses lignes (``select_related('devis')`` +
+    ``prefetch_related('devis__lignes__produit')``), borné à la société du calepinage, ou ``None`` :
+    l'appelant fait alors sa lecture habituelle. Aucune requête."""
+    devis = getattr(getattr(calepinage, '_state', None), 'fields_cache', {}).get('devis')
+    if (devis is None or devis.pk != calepinage.devis_id or devis.company_id != calepinage.company_id
+            or 'lignes' not in getattr(devis, '_prefetched_objects_cache', {})):
+        return None
+    return devis
+
+
 @_pret_a_envoyer.une_fois_par_lecture('conception_retenue')
 def conception_du_devis_lie(calepinage, devis=None):
     """ACAL1950 — la conception retenue du devis lié (``devis`` déjà lu par
     l'appelant, sinon lu ici, borné à la société), ou ``None`` sans devis lié.
     Lue UNE fois par instance (budget de requêtes des écrans)."""
-    from .equipements import conception_retenue, conception_retenue_par_id
+    from .equipements import conception_retenue, conception_retenue_par_id, conception_retenue_prechargee
 
     if devis is not None:
         return conception_retenue(devis)
@@ -36,8 +47,12 @@ def conception_du_devis_lie(calepinage, devis=None):
     memoire = getattr(calepinage, _MEMOIRE, None)
     if memoire is not None and memoire[0] == devis_id:
         return memoire[1]
-    valeur = (conception_retenue_par_id(devis_id, getattr(calepinage, 'company', None))
-              if devis_id else None)
+    charge = devis_precharge(calepinage) if devis_id else None
+    if charge is not None:
+        valeur = conception_retenue_prechargee(charge)
+    else:
+        valeur = (conception_retenue_par_id(devis_id, getattr(calepinage, 'company', None))
+                  if devis_id else None)
     try:
         setattr(calepinage, _MEMOIRE, (devis_id, valeur))
     except AttributeError:  # double de test sans attributs libres : relu à chaque appel

@@ -216,6 +216,8 @@ export function creerGestionnaireBrouillon({
     definir: (fn, ms) => setInterval(fn, ms),
     annuler: (id) => clearInterval(id),
   },
+  // P88-Y2 — la page qui se ferme (rechargement, onglet, application quittée) : la fenêtre à écouter.
+  fenetre = typeof window === 'undefined' ? null : window,
 }) {
   const cle = construireCle({ calepinageId, utilisateurId, hashBase })
   const intervalleActif = Number.isFinite(intervalleSecondes) && intervalleSecondes > 0
@@ -290,10 +292,19 @@ export function creerGestionnaireBrouillon({
     return ecrireBrouillon(storage, cle, layout)
   }
 
+  /* P88-Y2 — à la fermeture, on n'attend pas le sondage (jusqu'à 8 s avec l'anti-rebond) : ce qui a changé s'écrit
+     tout de suite dans le stockage local. Un onglet tué sans aucun évènement reste couvert par la seule minuterie. */
+  const aLaFermeture = (e) => {
+    if (e?.type === 'visibilitychange' && fenetre?.document?.visibilityState !== 'hidden') return
+    if (!enregistrementEnCours()) ecrireSiChange()
+  }
+  const EVENEMENTS_DE_FERMETURE = ['pagehide', 'beforeunload', 'visibilitychange']
+
   return {
     cle,
     demarrer() {
       if (idMinuteur != null) return
+      for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.addEventListener?.(nom, aLaFermeture)
       // ACAL84 — amorce la référence sur la scène d'ouverture (aucune écriture).
       if (dernierHashEcrit === null) {
         const reference = referenceInitiale()
@@ -308,6 +319,7 @@ export function creerGestionnaireBrouillon({
         : minuteur.definir(sonder, PERIODE_SONDAGE_REPLI_MS)
     },
     arreter() {
+      for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.removeEventListener?.(nom, aLaFermeture)
       if (idMinuteur != null) {
         minuteur.annuler(idMinuteur)
         idMinuteur = null
