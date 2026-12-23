@@ -340,7 +340,7 @@ export default function MaterielChantiers(props) {
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
                 <ul>{aCommander.map((a) => (
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
-                    <div><strong>{mesure(a).designation} × {a.quantite}{unite(a)}</strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
+                    <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
                 ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</ul>
                 {nbArticles > 0 && (peutAcheter ? (<>

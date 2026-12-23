@@ -305,6 +305,24 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 3 : le bandeau des 7 jour
   })
 })
 
+describe('MaterielChantiers — ACHT1403 lot 3 : écarts de forme relevés face à la maquette', () => {
+  it('« À commander maintenant » : la quantité « × N » est un morceau à part, sur la ligne du nom', async () => {
+    const { container } = await rendre()
+    const fois = [...container.querySelectorAll('.mat-commande li strong .mat-fois')]
+    expect(fois.length).toBe(reponse().data.a_commander.length)
+    fois.forEach((f) => expect(f.textContent).toMatch(/^× \d/))
+    expect(regle('.chantiers-v2 .mat-commande li strong .mat-fois')).toMatchObject({ display: 'inline', 'font-family': 'var(--ch-police-titre)' })
+  })
+
+  it('écran resserré : « Imprimer la liste de chargement » garde la largeur de sa carte', () => {
+    expect(regle('.chantiers-v2 .mat-geste--large', 'mat (max-width: 1239px)').width).toBe('100%')
+  })
+
+  it('tuile « liv. » : le jour a la teinte de la pastille « En route »', () => {
+    expect(regle('.chantiers-v2 .mat-tuile--liv strong').color).toBe(regle('.chantiers-v2 .mat-pastille--en_route').color)
+  })
+})
+
 describe('GesteCommander — « Commander les manques » hors de la vue Matériel', () => {
   it('ouvre le même dialogue « Préparer la commande », limité au chantier', async () => {
     mocks.get.mockResolvedValue(reponse())
