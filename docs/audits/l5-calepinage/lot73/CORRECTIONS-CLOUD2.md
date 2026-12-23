@@ -144,6 +144,13 @@ Base du moment : `lot69/base-73b` = `a84b093e`. Ordre : `cloud2-version-rendu`, 
 6. ACAL2170 (spec e2e) et ACAL2178 (corps à écrire) non lancées ; restes 1, 2 et 4 de la nomenclature.
 7. Aucune preuve à l'écran par cette session.
 
+## Troisième vague (23/12, base `lot69/base-73b` = `3e4deb65`) — lecture seule complète
+
+| Point | Branche | SHA de tête | État |
+|---|---|---|---|
+| 1. Outil de toit et inspecteur : garde centrale de lecture seule | `lot69/cloud2-lecture-seule-complete` | — | en cours |
+| 2. Devis signé électroniquement fermé pour tous ; 3. `releve-visite` sous verrou ; 4. doublon de journal | `lot69/cloud2-lecture-seule-serveur` (sera fusionnée dans `lot69/cloud2-lecture-seule-complete` à la fin) | — | en cours |
+
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
 La base de test (2 453 migrations) n'a été prête qu'après le retour des agents ; chaque branche a ensuite été rejouée par l'orchestrateur de cette session sur son clone, `python manage.py test <modules> --keepdb --parallel 2|3`.
