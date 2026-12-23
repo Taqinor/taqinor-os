@@ -194,7 +194,9 @@ class SensibiliteMonotoneTest(SimpleTestCase):
                                return_value={'sensibilites_ci': SCENARIOS_P90[:1]}), \
                 mock.patch.object(eco, 'lignes_pour_economie_ci', return_value=LIGNES_DEVIS), \
                 mock.patch('apps.ventes.utils.options.option_totaux', return_value=INVESTISSEMENT), \
-                mock.patch('apps.ventes.domain.etude_ci.courbe_degradation_du_devis', return_value=None):
+                mock.patch('apps.ventes.domain.etude_ci.courbe_degradation_du_devis', return_value=None), \
+                mock.patch('apps.ventes.domain.regles_calcul.instant_sans_prix_du_devis',
+                           return_value=None):  # R92-11 — instant de mise en service, lu en base
             return eco.economie_ci_pour_devis(devis, company=None)
 
     def test_devis_envoye_garde_son_tableau_brouillon_corrige(self):
