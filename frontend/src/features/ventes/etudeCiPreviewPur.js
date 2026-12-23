@@ -257,7 +257,7 @@ export const tailleLimiteeToit = (reponse) => texteOuNull(reponse?.taille?.taill
  * retirées. Une alerte sans message garde son code pour rester visible.
  */
 export const alertesAffichables = (reponse) => alertesDuServeur(
-  reponse, 'Alerte du moteur C&I', (a) => ({ niveau: a?.niveau || 'alerte', interne: a?.interne === true }),
+  reponse, 'Alerte du moteur commerce et industrie', (a) => ({ niveau: a?.niveau || 'alerte', interne: a?.interne === true }),
 )
 
 /**

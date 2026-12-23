@@ -661,7 +661,7 @@ export const ROLES_CI_PRESTATION = Object.freeze([
 ])
 
 export const TEXTE_TARIF_PARAMETRES_CI =
-  'tarif réglé dans Paramètres › Devis › Prestations C&I'
+  'tarif réglé dans Paramètres › Devis › Prestations commerce et industrie'
 
 /** CCAT3/CCAT4 — texte d'un article C&I sans prix de vente mais tarifé au barème. */
 export const TEXTE_PRIX_BAREME_CI = 'au barème (par onduleur / par panneau)'

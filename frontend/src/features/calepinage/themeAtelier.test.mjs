@@ -4,7 +4,10 @@
 //   node --test src/features/calepinage/themeAtelier.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync as lireBrut } from 'node:fs'
+
+// Les feuilles se lisent en fins de ligne « LF », quel que soit le poste (Windows les extrait en CRLF).
+const readFileSync = (url, codage) => lireBrut(url, codage).replace(/\r\n/g, '\n')
 
 const css = readFileSync(new URL('../../styles/roofbuilder.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')

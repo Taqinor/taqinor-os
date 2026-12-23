@@ -129,7 +129,7 @@ class PvgisIndisponibleTest(unittest.TestCase):
             erreur=urllib.error.URLError('coupé'))
         with self.assertRaises(PvgisIndisponible) as refus:
             client(transport).profil_horizon(lat=33.5, lon=-7.6)
-        self.assertIn('injoignable', str(refus.exception))
+        self.assertIn('source météo ne répond pas', str(refus.exception))
 
     def test_refus_http_aucun_horizon_publie(self):
         transport = TransportEnregistre({}, statut=400)

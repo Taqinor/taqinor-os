@@ -24,7 +24,7 @@ const appeler = (body, config) => (typeof ventesApi.etudeCiPreview === 'function
 
 export function useEtudeCiPreview(corps) {
   return useApercuServeur(corps, {
-    appeler, erreurParDefaut: 'Aperçu du moteur C&I indisponible pour le moment.',
+    appeler, erreurParDefaut: 'Aperçu du moteur commerce et industrie indisponible pour le moment.',
   })
 }
 

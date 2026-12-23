@@ -20,7 +20,7 @@ import {
   type Vec2,
 } from '../../lib/freeLayout';
 import { freeGeomFrom } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
-import { retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
+import { resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { modeExpertActif } from './orientationOmbre';
 import { rangeesDeModules } from './numerotation';
 import { type Ctx } from './context';
@@ -62,6 +62,11 @@ export function peindreMargeAppliquee(doc: Document, margin: 'keep' | 'remove', 
   if (!wrap) return;
   const retiree = margin === 'remove';
   wrap.dataset.margeRetiree = retiree ? 'oui' : 'non';
+  // « Toit terrasse » (Guidé) — les reculs que le pavage applique, lisibles sans relire les champs de saisie.
+  const applique = resolveSetbacks(retiree ? { lateralM: 0, extremityM: 0, parapetM: 0 } : retraits ?? undefined);
+  wrap.dataset.reculLateralM = String(applique.lateralM);
+  wrap.dataset.reculExtremiteM = String(applique.extremityM);
+  wrap.dataset.reculAcrotereM = String(applique.parapetM);
   for (const champ of Array.from(wrap.querySelectorAll('input'))) champ.classList.toggle('opacity-60', retiree);
   let note = doc.getElementById('rp9-setback-marge');
   if (!note) {

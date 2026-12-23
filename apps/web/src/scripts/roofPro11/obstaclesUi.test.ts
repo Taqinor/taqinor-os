@@ -915,6 +915,17 @@ describe('ACAL1409 — Objets du site à chaque pose et à la réouverture', () 
 // ACAL533 — le tableau « Objets du site ».
 // ═══════════════════════════════════════════════════════════════════════════════
 describe('ACAL533 — lignesObjetsSite', () => {
+  it('D-ACAL-317 — l’étiquette nomme le pan du CENTRE de l’obstacle, `panId` reste le pan de rangement', () => {
+    const anneau = (x: number): [number, number][] => [[x, 33.5], [x + 0.001, 33.5], [x + 0.001, 33.501], [x, 33.501]];
+    const rangeEnA = { id: 'o', centerLng: -7.5985, centerLat: 33.5005, lengthM: 1, widthM: 1 };
+    const ctx = {
+      areas: [{ id: 'A', vertices: anneau(-7.6), obstacles: [rangeEnA] }, { id: 'B', vertices: anneau(-7.599), obstacles: [] }],
+      activeAreaId: 'B', obstacles: [], closed: true, vertices: anneau(-7.599),
+    } as unknown as Parameters<typeof lignesObjetsSite>[0];
+    const [ligne] = lignesObjetsSite(ctx);
+    expect(ligne.pan).toBe('Zone 2');
+    expect(ligne.panId).toBe('A');
+  });
   const obs = (id: string, provenance?: string, type?: string) =>
     ({ id, centerLng: -7.6, centerLat: 33.5, lengthM: 2, widthM: 1.5, ...(provenance ? { provenance } : {}), ...(type ? { type } : {}) });
   // 30 obstacles sur 2 pans : tous les 5e « devinés », le reste relevé.

@@ -86,8 +86,8 @@ VERSION_RENDU = 4
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    4: '8751d1823967f4d3f75cccbffdaa0f00d1351c9abcc0d224aea2c11e646290ee',
-    3: '8751d1823967f4d3f75cccbffdaa0f00d1351c9abcc0d224aea2c11e646290ee',
+    4: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
+    3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
 }
 
 

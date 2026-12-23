@@ -359,7 +359,7 @@ export function lignesDepuisCompositionCi(composition, produits, tvaStandard) {
     if (it?.a_chiffrer_visite === true || !quantiteOk) {
       rows.push({
         produit: '',
-        designation: `${it?.designation || 'Article C&I'} — ${LIBELLE_A_CHIFFRER_VISITE}`,
+        designation: `${it?.designation || 'Article'} — ${LIBELLE_A_CHIFFRER_VISITE}`,
         quantite: quantiteOk ? quantite : 0,
         prix_unit_ttc: 0,
         taux_tva: tva,
@@ -372,7 +372,7 @@ export function lignesDepuisCompositionCi(composition, produits, tvaStandard) {
     // ATOT28 — un produit tarifé : ligne catalogue (HT d'origine porté).
     const row = p ? ligneProduitCatalogue(p, quantite) : {
       produit: '',
-      designation: `${it.designation || 'Article C&I'} — prix à renseigner`,
+      designation: `${it.designation || 'Article'} — prix à renseigner`,
       quantite,
       prix_unit_ttc: 0,
       taux_tva: tva,

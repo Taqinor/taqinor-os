@@ -23,7 +23,7 @@ import { formatNumber } from '../../lib/format'
 
 // CALX27 — le bandeau « lecture seule » de l'atelier lit `useHasPermission`
 // (store Redux) : ce test rend la page sans Provider, on fige le droit à faux.
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import {

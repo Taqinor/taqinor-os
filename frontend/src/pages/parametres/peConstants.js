@@ -19,7 +19,7 @@ export const JALONS_SOCIETE = [
   ['materiel', 'Livraison du matériel'],
   ['solde', 'Solde'],
   ['commande', 'Commande'],
-  ['livraison_materiel', 'Livraison du matériel (C&I)'],
+  ['livraison_materiel', 'Livraison du matériel (commerce et industrie)'],
   ['mise_en_service', 'Mise en service'],
   ['reception_definitive', 'Réception définitive'],
 ]
@@ -363,7 +363,7 @@ export const PRESTATIONS_CI = [
   ['mise_en_service', 'Mise en service'],
   ['dossier_raccordement', 'Dossier de raccordement'],
   ['levage_acces', 'Levage et accès'],
-  ['transport_ci', 'Transport C&I'],
+  ['transport_ci', 'Transport commerce et industrie'],
 ]
 export const MONTANTS_FORFAIT_CI = [
   ['fixe_ht', 'Fixe HT'],

@@ -60,7 +60,7 @@
   },
   "exemple_refus_prix": {
     "cible_factures": null,
-    "refus": "Prix à renseigner avant un devis automatique C&I : Structure, Câblage. À régler par un administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.",
+    "refus": "Prix à renseigner avant un devis automatique commerce et industrie : Structure, Câblage. À régler par un administrateur dans Paramètres › Devis › Prestations commerce et industrie, ou sur la fiche de l'article.",
     "refus_code": "prix_a_renseigner",
     "prix_manquants": ["Structure", "Câblage"],
     "refus_champ": "",

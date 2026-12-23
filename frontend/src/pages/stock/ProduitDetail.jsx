@@ -332,18 +332,18 @@ function OngletFicheTechnique({ produit, onEdit }) {
               C&I, le MOTIF nommé par le serveur. */}
           {produit.etat_ci && (
             <>
-              <Ligne label="Rôle C&I" valeur={produit.etat_ci.libelle} />
+              <Ligne label="Rôle commerce et industrie" valeur={produit.etat_ci.libelle} />
               {produit.type_pose ? <Ligne label="Type de pose" valeur={libelleTypePose(produit.type_pose)} /> : null}
               <Ligne label="Délai d'approvisionnement (jours)" valeur={produit.delai_appro_jours} />
               {/* CCAT12 — « Compléter » ouvre le formulaire d'édition sur le champ à remplir. */}
               {!produit.etat_ci.eligible_ci && (
-                <Ligne label="Exclu du C&I" valeur={produit.etat_ci.motif_exclusion}
+                <Ligne label="Exclu du commerce et industrie" valeur={produit.etat_ci.motif_exclusion}
                        action={boutonCompleter(onEdit, produit, produit.etat_ci.motif_exclusion)} />
               )}
               {/* CCAT4 — une prestation est tarifée dans Paramètres, un coffret au
                   barème : jamais « prix à renseigner » pour eux. */}
               {libellePrixCi(produit) && (
-                <Ligne label="Prix C&I" valeur={libellePrixCi(produit)}
+                <Ligne label="Prix commerce et industrie" valeur={libellePrixCi(produit)}
                        action={boutonCompleter(onEdit, produit, libellePrixCi(produit))} />
               )}
             </>

@@ -15,8 +15,10 @@ du devis (mois manquant, consommation ou production différentes, valeur
 physiquement impossible) est REFUSÉ, avec son motif, et l'étude garde son
 moteur. Mieux vaut pas de lecture du calepinage qu'un mélange.
 
-L'option « sans batterie » reste celle du moteur du devis (grandeur
-différente : aucun calepinage ne simule l'installation sans sa batterie).
+L'option « sans batterie » d'un devis AVEC batterie reste celle du moteur du devis
+(grandeur différente : aucun calepinage ne simule l'installation sans sa
+batterie). Un dossier SANS batterie lit le bilan de la simulation :
+``horaire/bilan_sans_batterie.py`` (D-ACAL-324).
 L'argent est recalculé au barème (les deux factures, au mois), jamais extrapolé.
 
 Mêmes portes que ``productible_pose`` (D-ACAL-181) :
