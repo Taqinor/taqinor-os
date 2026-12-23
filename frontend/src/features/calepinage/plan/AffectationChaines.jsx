@@ -229,7 +229,7 @@ export function BarreRaccordement({
           {arme ? (nonEnregistre && !manuelles ? 'Confirmer : perdre mes modifications' : 'Confirmer : effacer l’affectation manuelle') : 'Raccorder automatiquement'}
         </button>
         <span className="cel-barre-filet" aria-hidden="true" />{/* ACAL1804 — filet et crayon de la maquette v2 (Electrique.dc.html) */}
-        <button type="button" className="cel-barre-texte" onClick={onModifier}>
+        <button type="button" className="cel-barre-texte" onClick={onModifier} disabled={lectureSeule} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
             strokeLinejoin="round" aria-hidden="true"><path d="M4 17h4l10-10-4-4L4 13z" /><path d="M12 5l4 4" /></svg>
           Modifier une chaîne

@@ -252,6 +252,7 @@ import { poserRetraitsSurPansDecoupes } from './roofPro11/retraitsSociete'; // A
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
 import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
 import { changerSensSiPermis, repartirSansSensChoisi, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
+import { atelierEnLectureSeule, gardeRaccourcis } from './roofPro11/lectureSeule';
 
 let booted = false;
 
@@ -2847,6 +2848,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       map.dragPan?.disable?.();
       return;
     }
+    if (atelierEnLectureSeule()) return; // la carte se déplace encore, rien ne se dessine ni ne se déplace
     if (obstacleMode) {
       beginDraw([e.lngLat.lng, e.lngLat.lat], e.point);
       return;
@@ -2894,10 +2896,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   });
   map.on('touchstart', (e) => {
     suppressClick = false;
-    if (obstacleMode) {
-      beginDraw([e.lngLat.lng, e.lngLat.lat], e.point);
-      return;
-    }
+    if (atelierEnLectureSeule()) return;
+    if (obstacleMode) { beginDraw([e.lngLat.lng, e.lngLat.lat], e.point); return; }
     if (!e.points || e.points.length === 1) {
       // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
       if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
@@ -3026,6 +3026,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       return;
     }
     if (obstacleMode) return; // le glissé gère le dessin
+    if (atelierEnLectureSeule() && !mesureUi.isActive()) return;
     const lngLat: LngLat = [e.lngLat.lng, e.lngLat.lat];
     // CAL102 — session de mesure active : le tap pose un point (souris ET tactile, le
     // `click` de MapLibre est synthétisé après un tap sans glissé — même chemin que
@@ -3083,6 +3084,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   });
   map.on('dblclick', (e) => {
     e.preventDefault();
+    if (atelierEnLectureSeule()) return;
     if (parcelleUi.isActive()) return; // ACAL233 — le double-clic ne ferme pas le toit pendant la parcelle
     terminerLeTrace(); // ACAL926 + ACAL1422
   });
@@ -4246,7 +4248,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
 
   /** CALX3 — les huit raccourcis de l'atelier, branchés sur les gestes existants. */
-  const raccourcisAtelier = construireRaccourcis({
+  const raccourcisAtelier = gardeRaccourcis(construireRaccourcis({
     outilTrace: () => {
       setObstacleMode(false);
       ctx.pendingZoneNature = null;
@@ -4266,7 +4268,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     copier: () => { layoutEditor.copierSelection(); }, // ACAL553
     coller: () => { layoutEditor.collerSelection(); },
     pleinEcran: basculerPleinEcran,
-  });
+  }));
 
   // W114/W115 — API de la page de design : layout sérialisé (W113), PNG de la 3D (W115). Boot complet seulement ; absent → aucun effet.
   opts.onApiReady?.({
