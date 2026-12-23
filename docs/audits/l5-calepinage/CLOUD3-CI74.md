@@ -86,10 +86,25 @@ Base : `origin/lot69/base-73b` à ffbd2de254.
 - Revue adverse du diff du lot par dossier (services, documents et `core`, toit `roofPro11`, front calepinage) ; `ventes`, vues calepinage et tests affaiblis encore en cours à l'écriture de ces lignes.
 - Jumeau Python / TypeScript du recouvrement de pans : 20 016 cas comparés, aucun écart d'aire à 0,01 m² près.
 
+### Corrections suivantes de la même branche (revue adverse)
+
+| Commit | Défaut prouvé | Preuve |
+|---|---|---|
+| b1a7cb57aa | R104-14 remettait en page la page « Bon pour accord » de TOUT devis, accepté compris (marge 28 → 43 px au devis final, contenu mis à l'échelle : texte lisible différent sur un devis déjà signé). Un devis dont la date d'acceptation est posée garde maintenant la page d'avant, octet pour octet. | Test neuf rouge sans la correction (2 sous-cas), 25 tests de `test_quote_engine` verts avec. |
+| 42da5c1ca3, acc789c21a | `GET calepinages/<id>/resultat/` servait au technicien (sans droit sur les devis) la phrase d'écart du devis lié, avec ses montants (« 9 229 MAD par an au devis »), contre D-ACAL-106. La clé `ecart` n'est plus servie sans le droit de lire les devis. | Rejeu de bout en bout du relecteur : la phrase a disparu pour le technicien, devis brouillon et envoyé ; 51 tests de `test_acal_ecart_devis` verts ; schéma OpenAPI inchangé. |
+
+Revue des tests du lot : aucun test affaibli trouvé (aucun `skip`, aucune borne relevée, aucun fichier de dette grossi).
+
+Run 51460188377 : seul rouge réel `stage-names` (corrigé ci-dessus). `e2e-shard (2)` a été ANNULÉ après 26 minutes sans sortie (nouvelle poussée sur la PR) : ni vert ni rouge, à relire sur le run suivant (51464971777, tête e363d16df1).
+
+`test_moteur_golden_legacy` (scénario `etude_production_unique`, segment 3) est rouge sur ma machine AVANT comme APRÈS mes commits, et vert en CI : écart d'environnement, pas du lot.
+
 ### Constats non corrigés, à trancher par l'orchestrateur
 
-1. `VERSION_RENDU` reste à 4 alors que le lot change le contenu du rapport d'étude (ligne « Profil d'horizon », section pompage omise) et le dessin des planches. Sans défaut si aucun document du niveau 4 n'a été remis en production avant ce lot ; état de la production non vérifié (hors de mes droits).
-2. Les noms des pans (P102-17) apparaissent sur la planche client ; la coupure « devis signé » de D-ACAL-351 est en cours de vérification.
-3. Libellé de l'atelier : « Aucune prise de terre n'est au devis » (`GroupesPretAEnvoyer.jsx`) alors que la condition du serveur est la case du calepinage (« n'est vendue sur ce dossier »). Choix de mots, non modifié.
-4. `roofPro11/panneauxEnDouble.ts` : `retirerDUnAutrePan` réduit les panneaux sans recalculer `kwc` ; atteignabilité en cours de vérification.
-5. Pour 0,06 m² de recouvrement, le serveur écrit « 0,1 » et l'atelier « 0,06 » (arrondi différent, même calcul).
+1. `VERSION_RENDU` reste à 4 alors que le lot change le contenu du rapport d'étude (section pompage omise : 14 sections au lieu de 15 pour les mêmes entrées) et le dessin des planches. Mécanisme prouvé : une version 4 remise sous `main` serait resservie telle quelle. Sans effet si aucun document n'a été remis en production entre le lot 73 et le lot 74 (D-ACAL-352 : déployés ensemble) ; état de la production non vérifié. Correctif si besoin : passer à 5 et l'assertion `== 4` du test.
+2. Noms des pans (P102-17) sur la planche du devis : prouvé, un devis ACCEPTÉ les reçoit aussi (aucune coupure ; `main` n'en dessine aucun). D-ACAL-351 ne vise que le schéma unifilaire, donc pas une violation écrite, mais le dessin d'un devis accepté change (aucun chiffre). Le PDF signé stocké n'est pas touché ; un accepté à la main ou sans PDF signé est re-rendu avec les noms.
+3. « Next steps » reste rogné en anglais sur la page « Bon pour accord » (4 à 8 hypothèses, 6 cas sur 10 mesurés) : le correctif R104-14 est partiel en anglais, complet en français. Pas une régression (l'ancien code rognait plus).
+4. Libellé de l'atelier : « Aucune prise de terre n'est au devis » (`GroupesPretAEnvoyer.jsx`) alors que la condition du serveur est la case du calepinage. Choix de mots, non modifié.
+5. `roofPro11/panneauxEnDouble.ts` l.88-90 : la branche `renderPlan` seul ne recalcule pas `kwc` ; jugée inatteignable par lecture (tout chemin enregistre ou efface avant), code mort fautif.
+6. `services/arbitrage_devis.py::arbitrer` compare le jeton sans verrou de ligne (antérieur au lot, non prouvé).
+7. Pour 0,06 m² de recouvrement, le serveur écrit « 0,1 » et l'atelier « 0,06 ».
