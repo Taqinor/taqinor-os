@@ -57,7 +57,7 @@ from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
     _date_du_pied, _nom_d_obstacle, _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation,
-    _versants_est_ouest)
+    _versants_est_ouest, legende_au_centre, puissance_du_pan)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -231,7 +231,7 @@ def _dimensions_module(roof_layout, zone=None):
     ACAL263 — avec ``zone``, le module du PAN fait foi : ``modules[]`` résolu
     par ``geometry.moduleId`` (cotes du produit CHOISI). Sans catalogue pour
     ce pan, et pour l'appel global, repli EXPLICITE sur la puissance seule
-    (``panelWatt``) comparée aux kits DÉCLARÉS du moteur
+    (celle du PAN, D107-13, puis ``panelWatt``) comparée aux kits DÉCLARÉS du moteur
     (``core.calepinage.types``) : on ne l'invente pas, on la retrouve quand
     la puissance correspond, et on rend ``None`` sinon. Un module sans
     dimension connue est figuré par son centre (voir ``svg_de_planche``),
@@ -246,12 +246,10 @@ def _dimensions_module(roof_layout, zone=None):
         cotes = _dimensions_du_catalogue(roof_layout, zone)
         if cotes is not None:
             return cotes
-    watt = _nombre((roof_layout or {}).get('panelWatt'))
-    if watt is None:
-        return None
-    for kit in (KIT_VILLA_720, KIT_AO_PORTRAIT, KIT_AO_PAYSAGE):
-        if abs(float(kit.puissance_module_wc) - watt) < 0.5:
-            return (float(kit.module_long_m), float(kit.module_court_m))
+    for watt in (puissance_du_pan(zone), _nombre((roof_layout or {}).get('panelWatt'))):
+        for kit in (KIT_VILLA_720, KIT_AO_PORTRAIT, KIT_AO_PAYSAGE):
+            if watt is not None and abs(float(kit.puissance_module_wc) - watt) < 0.5:
+                return (float(kit.module_long_m), float(kit.module_court_m))
     return None
 
 
@@ -1003,23 +1001,8 @@ def _mention_d_echelle_svg(cadre, echelle, piece_client=False):
                                   else _mention_d_echelle(echelle))))
 
 
-#: ACAL601 — la légende d'un module dont l'orientation n'est pas enregistrée.
-LIBELLE_MODULE_SANS_POSE = (
-    'Module posé — orientation non enregistrée (figuré par son centre) ; '
-    'ouvrir et enregistrer le calepinage')
-
-
 #: ACAL575 — la légende d'un module d'un pan existant.
 LIBELLE_MODULE_EXISTANT = 'Module existant (déjà posé)'
-
-
-def _modules_au_centre(pans):
-    """Vrai si un module aux cotes connues est figuré par son centre faute
-    de pose, d'azimut ou de pente enregistrés."""
-    return any(pan.get('module_m') is not None
-               and coins_du_module(pan, centre) is None
-               for pan in pans
-               for centre in pan['modules'])
 
 
 #: Les contenus de planche qui DESSINENT les modules (``_corps_feuille_toit``) :
@@ -1056,8 +1039,8 @@ def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
     neufs = [pan for pan in geometrie.get('pans') or ()
              if pan['modules'] and pan.get('existant') is not True]
     if contenu in CONTENUS_AVEC_MODULES and neufs:  # ACAL1726 — « Chaîne N » quand le plan est teinté
-        entrees.extend(entrees_de_legende(geometrie, (VERT_MODULE, VERT_MODULE_FOND), _modules_au_centre(neufs),
-                                          LIBELLE_MODULE_SANS_POSE))
+        entrees.extend(entrees_de_legende(geometrie, (VERT_MODULE, VERT_MODULE_FOND),
+                                          *legende_au_centre(neufs, coins_du_module)))
     if contenu in CONTENUS_AVEC_MODULES:
         # ACAL575 — l'entrée « existant », seulement avec un pan existant.
         existants = [pan for pan in geometrie.get('pans') or ()

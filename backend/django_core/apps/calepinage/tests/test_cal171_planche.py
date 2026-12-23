@@ -149,8 +149,10 @@ class LegendeEtEchelleR321Test(SimpleTestCase):
         import re
 
         from apps.calepinage.services.planche import (
-            CARACTERES_PAR_LIGNE_LEGENDE, LIBELLE_MODULE_SANS_POSE,
-            _legende_svg,
+            CARACTERES_PAR_LIGNE_LEGENDE, _legende_svg,
+        )
+        from apps.calepinage.services.planche_mentions import (
+            LIBELLE_MODULE_SANS_POSE,
         )
 
         morceaux, fin = _legende_svg(

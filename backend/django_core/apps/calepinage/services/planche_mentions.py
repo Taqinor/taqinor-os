@@ -10,6 +10,8 @@ from xml.sax.saxutils import escape
 from core.calepinage.geometrie import point_dans_polygone
 from core.calepinage.pans_poses import lire_pans, orientation_du_pan
 
+from .valeurs import nombre
+
 #: R92-14 — les huit points cardinaux, en mots, depuis le nord (sens horaire).
 _POINTS_CARDINAUX = ('Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ouest',
                      'Ouest', 'Nord-Ouest')
@@ -223,3 +225,43 @@ def _date_du_pied(moment=None):
 
         moment = timezone.localtime(timezone.now())
     return 'Émis le %s' % moment.strftime('%d/%m/%Y')
+
+
+#: ACAL601 — la légende d'un module dont l'orientation n'est pas enregistrée.
+LIBELLE_MODULE_SANS_POSE = (
+    'Module posé — orientation non enregistrée (figuré par son centre) ; '
+    'ouvrir et enregistrer le calepinage')
+
+#: D107-13 — la légende d'un module dont les dimensions ne sont pas connues.
+LIBELLE_MODULE_SANS_DIMENSIONS = (
+    'Module posé — dimensions non enregistrées (figuré par son centre) ; '
+    'choisir le panneau de ce pan et enregistrer le calepinage')
+
+#: L'identifiant du module par défaut de l'atelier (``moduleSelect.ts``).
+_MODULE_PAR_DEFAUT = 'atelier-defaut'
+
+
+def puissance_du_pan(zone):
+    """D107-13 — la puissance (Wc) d'un module d'un pan resté sur le module par
+    défaut de l'atelier, ou ``None``.
+
+    Un tel pan n'a pas de ``geometry.moduleId`` : l'atelier l'enregistre avec
+    SON kWc et SON compte, alors que ``panelWatt`` (racine) est la puissance du
+    module MAJORITAIRE du document, donc souvent celle d'un autre pan. Un pan
+    qui désigne un module ne répond pas : ses cotes sont celles du catalogue."""
+    geometrie = zone.get('geometry') if isinstance(zone, dict) else None
+    if not isinstance(geometrie, dict) or geometrie.get('moduleId') not in (None, '', _MODULE_PAR_DEFAUT):
+        return None
+    kwc, compte = nombre(geometrie.get('kwc')), nombre(geometrie.get('count'))
+    if not kwc or not compte or kwc <= 0 or compte <= 0:
+        return None
+    return kwc * 1000.0 / compte
+
+
+def legende_au_centre(pans, coins_du_module):
+    """``(au_centre, libelle)`` : un module au moins est figuré par son centre,
+    et ce qui lui manque (ses dimensions, sinon sa pose, son azimut ou sa pente)."""
+    au_centre = [pan for pan in pans
+                 if any(coins_du_module(pan, centre) is None for centre in pan['modules'])]
+    sans_cotes = any(pan.get('module_m') is None for pan in au_centre)
+    return bool(au_centre), LIBELLE_MODULE_SANS_DIMENSIONS if sans_cotes else LIBELLE_MODULE_SANS_POSE
