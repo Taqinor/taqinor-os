@@ -317,7 +317,7 @@ def _table_surfaces_de_pose(geometrie):
     surfaces = (geometrie or {}).get('surfaces_de_pose') or ()
     if not surfaces:
         return None
-    entetes = ['Surface', 'Genre', 'Modules (moteur)', 'Tables',
+    entetes = ['Surface', 'Genre', 'Modules', 'Tables',
                'Encombrement X (m)', 'Encombrement Y (m)', 'Repère']
     lignes = []
     for surface in surfaces:
@@ -447,10 +447,12 @@ def exporter_xlsx(calepinage):
     ``provenance_document.lignes_de_provenance`` (la fonction PARTAGÉE avec le
     DXF et l'export JSON).
     """
-    from .provenance_document import lignes_de_provenance
+    from .provenance_document import (
+        lignes_de_provenance, sans_les_internes)
 
     return _classeur_octets(_tables_du_calepinage(calepinage),
-                            provenance=lignes_de_provenance(calepinage))
+                            provenance=sans_les_internes(
+                                lignes_de_provenance(calepinage)))
 
 
 def exporter_csv(calepinage, feuille=None):

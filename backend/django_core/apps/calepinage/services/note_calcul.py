@@ -653,9 +653,7 @@ def _section_verdict(verdict):
     if not lignes:
         return ''
     blocs = ['<h2>Verdict de preuve</h2>',
-             '<p class="note">Régime reporté du résultat du moteur, clé par '
-             'clé : il est identique à celui qu\'affiche la comparaison des '
-             'variantes pour ce même résultat.</p>',
+             '<p class="note">Régime établi par le calcul de pose.</p>',
              '<table>%s</table>' % ''.join(lignes)]
     controles = verdict.get('controles') or []
     if controles:
@@ -784,7 +782,7 @@ def _html_de_note_calcul(note, *, garde=True):
         'pied': escape(_pied_de_page(provenance),
                        quote=True).replace('"', ''),
         'mention_simulee': escape(
-            'Grandeurs lues du résultat du moteur — aucune n\'est saisie dans '
+            'Grandeurs issues du calcul — aucune n\'est saisie à la main dans '
             'cette pièce. Chaque hypothèse paraît avec sa source.'),
         'site': ''.join(lignes_site),
         'totaux': ''.join([
@@ -820,7 +818,7 @@ def _html_de_note_calcul(note, *, garde=True):
                               'kWh/kWc')),
         ]),
         'verdict': verdict,
-        'avertissements': ('<h2>Avertissements du moteur</h2><ul>%s</ul>'
+        'avertissements': ('<h2>Avertissements du calcul</h2><ul>%s</ul>'
                            % avertissements) if avertissements else '',
     }
     return sans_jargon_interne(html)

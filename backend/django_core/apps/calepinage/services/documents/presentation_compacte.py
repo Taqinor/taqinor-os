@@ -53,7 +53,7 @@ MENTION_PAS_UN_DEVIS = (
 #: Le motif de la page 2 quand aucun résultat de moteur n'est enregistré —
 #: jamais une page vide, jamais une production inventée.
 MOTIF_SANS_RESULTAT = (
-    "Aucun résultat de moteur enregistré pour ce calepinage : la production "
+    "Aucun calcul enregistré pour ce calepinage : la production "
     "P50 mensuelle, le ratio de performance et le taux d'autoconsommation ne "
     "sont pas encore disponibles. Lancez la simulation pour les voir "
     "apparaître ici."

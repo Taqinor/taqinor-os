@@ -142,7 +142,7 @@ SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION = frozenset({
     'preuve'})
 
 #: Motif servi quand le calepinage n'a jamais été calculé.
-SANS_RESULTAT = ("Aucun résultat de moteur enregistré pour ce calepinage : le "
+SANS_RESULTAT = ("Aucun calcul enregistré pour ce calepinage : le "
                  "rapport d'étude ne se rend pas à partir d'un calcul qui n'a "
                  "pas eu lieu. Calculez la pose, puis lancez la simulation.")
 

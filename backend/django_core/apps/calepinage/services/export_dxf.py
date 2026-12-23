@@ -601,11 +601,13 @@ def exporter_dxf(calepinage, *, affectation=None):
     ``equipements.conception_en_recalcul``), le calque ``PROVISOIRE`` le dit.
     """
     from .equipements import MENTION_EN_RECALCUL, conception_en_recalcul
-    from .provenance_document import lignes_de_provenance
+    from .provenance_document import (
+        lignes_de_provenance, sans_les_internes)
 
     geometrie, modules = _geometrie_et_modules(calepinage, affectation)
     return octets_dxf(
-        geometrie, provenance=lignes_de_provenance(calepinage),
+        geometrie,
+        provenance=sans_les_internes(lignes_de_provenance(calepinage)),
         modules=modules,
         mention=MENTION_EN_RECALCUL if conception_en_recalcul(calepinage) else None)
 

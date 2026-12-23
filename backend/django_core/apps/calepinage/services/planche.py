@@ -497,7 +497,7 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
 
 #: La mention gravée d'une feuille de surface : le repère est celui du
 #: moteur, en mètres, et le champ n'est pas géoréférencé (aucun nord).
-MENTION_REPERE_LOCAL = ("Repère local du moteur (m) — surface non "
+MENTION_REPERE_LOCAL = ("Repère local (m) — surface non "
                         "géoréférencée, aucun nord dessiné.")
 
 #: Les libellés des genres de surface (``poseSurfaces[].kind``).
@@ -1329,7 +1329,7 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
     modules = surface['modules']
     lignes = [
         'Surface de pose : %s (%s)' % (surface['libelle'], genre),
-        'Modules posés (moteur) : %s' % (
+        'Modules posés : %s' % (
             modules if modules is not None else 'non publié'),
         'Tables posées : %d' % len(surface['tables']),
     ] + ([ligne_poteaux] if ligne_poteaux else []) + [MENTION_REPERE_LOCAL]

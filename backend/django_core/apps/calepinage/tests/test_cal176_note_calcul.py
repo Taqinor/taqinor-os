@@ -258,7 +258,7 @@ class MiseEnPageTest(SimpleTestCase):
         self.assertEqual(
             motif_pour_le_client('Aucune batterie. À renseigner : Stratégie.'),
             'Aucune batterie.')
-        self.assertNotIn('Avertissements du moteur', html)
+        self.assertNotIn('Avertissements du calcul', html)
 
     def test_le_pied_de_page_est_a_l_heure_du_maroc_et_les_milliers_espaces(self):
         from ..services import note_calcul
