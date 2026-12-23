@@ -470,7 +470,7 @@ function AtelierToiture({
   const erreurBarre = genError ?? (catalogueIndisponible ? MESSAGE_CATALOGUE_INDISPONIBLE : null) ?? refusBrouillon
   // Passe-outre du directeur (vague 2) — le serveur dit lui-même si CE compte
   // franchit le gel de la conception du devis lié (`devis_lie.conception_franchissable` :
-  // Directeur, devis en vigueur accepté/refusé/expiré, ni agricole ni multi-villa) ;
+  // Directeur, devis en vigueur accepté/refusé/expiré ou agricole envoyé, pas multi-villa) ;
   // l'atelier reste alors ouvert, le refus marqué propose « Passer outre ».
   const gelFranchiParDirecteur = estCalepinage
     && contexte?.calepinage?.devis_lie?.conception_franchissable === true

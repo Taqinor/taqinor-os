@@ -139,7 +139,7 @@ def _source_meteo(etude):
 
 
 def _phrase_production(source, net_kwc):
-    """L'hypothèse de production, dite selon sa source (``net_kwc`` : déjà mis en forme ; ``roi['productible_source']``)."""
+    """L'hypothèse de production, dite selon sa ``source`` (``net_kwc`` : déjà mis en forme)."""
     from .pricing import SYSTEM_LOSS_TOTAL as _LOSS
     tete = f"Production estimée : ≈ {net_kwc} kWh par kWc et par an, "
     if source == "calepinage_enregistre":  # ACAL973

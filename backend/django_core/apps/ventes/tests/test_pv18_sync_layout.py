@@ -1079,10 +1079,10 @@ class TestCompletionDuKit(TestCase):
             mode_installation=Devis.ModeInstallation.AGRICOLE)
         avant = devis.lignes.count()
         resp = self._post(devis, layout(panels=16, kwc=8.8))
-        # ACAL373 — la porte d'écriture du calepinage refuse un devis
-        # agricole avec la raison de l'écran (409), rien n'est écrit.
+        # D-AGR-16 — le kit vient du calcul de pompage : la resynchronisation
+        # est refusée (409, nommé), rien n'est écrit.
         self.assertEqual(resp.status_code, 409, resp.data)
-        self.assertIn('Devis agricole', str(resp.data['roof_layout']))
+        self.assertIn('Devis agricole', str(resp.data['detail']))
         self.assertEqual(devis.lignes.count(), avant)
         self.assertFalse(devis.lignes.filter(designation='Socles').exists())
 
