@@ -154,11 +154,11 @@ def _pose(layout):
         modules[cle] = modules.get(cle, 0) + int(pan.get('modules') or 0)
     if len(modules) > 1:
         modules = {cle: compte for cle, compte in modules.items() if compte > 0}
-    total = sum(modules.values())
+    nb_modules = sum(modules.values())
     if not modules:
         return None
     parts = dict.fromkeys(modules, 1) if len(modules) == 1 else {
-        cle: round(compte / total, 4) for cle, compte in modules.items()}
+        cle: round(compte / nb_modules, 4) for cle, compte in modules.items()}
     reste = {cle: [{k: v for k, v in zone.items() if k not in _CLES_DE_TAILLE}
                    for zone in layout.get(cle) or () if isinstance(zone, dict)]
              for cle in ('zones', 'areas', 'pans', 'poseSurfaces')}

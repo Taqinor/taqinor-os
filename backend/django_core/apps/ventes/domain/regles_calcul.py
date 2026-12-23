@@ -287,6 +287,39 @@ def instant_ville_ancree():
     return lire()
 
 
+def instant_option_non_activee():
+    """B73-D3 — l'instant RÉEL de mise en service de :func:`option_non_activee_ignoree` (même porte) ;
+    ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_option_non_activee as lire
+    return lire()
+
+
+def _ouvert_depuis_la_mise_en_service(devis, lire_instant) -> bool:
+    """« Nouveaux rendus seulement », sur l'instant RÉEL que rend ``lire_instant`` : vrai pour ``None``
+    (aperçu), une doublure sans champ, un BROUILLON jamais envoyé et un devis envoyé depuis cet instant ;
+    faux pour un devis sorti du brouillon avant (repère : ``date_envoi``, à défaut ``date_creation``), ou tant
+    que l'instant n'est pas posé."""
+    envoi = getattr(devis, 'date_envoi', None)
+    if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
+        return True
+    repere = envoi or getattr(devis, 'date_creation', None)
+    if repere is None:
+        return True
+    instant = lire_instant()
+    if instant is None:
+        return False
+    if getattr(repere, 'tzinfo', None) is None:
+        repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
+    return repere >= instant
+
+
+def option_non_activee_ignoree(devis) -> bool:
+    """B73-D3 — « nouveaux rendus seulement » : l'étude ne compte plus la batterie proposée en option NON
+    ACTIVÉE (le client ne l'achète pas). Un devis envoyé ou accepté avant la mise en service garde les
+    chiffres qu'il a reçus."""
+    return _ouvert_depuis_la_mise_en_service(devis, lambda: instant_option_non_activee())
+
+
 def ville_ancree_ouverte(devis) -> bool:
     """Lot 69 (ville-inconnue) — « nouveaux rendus seulement » (même portée que
     :func:`_ouvert_aux_nouveaux_rendus`, sur l'instant RÉEL de mise en service, jamais une date
@@ -294,18 +327,7 @@ def ville_ancree_ouverte(devis) -> bool:
     (aperçu), une doublure sans champ, un BROUILLON jamais envoyé et un devis envoyé depuis cet
     instant. Un devis sorti du brouillon avant (repère : ``date_envoi``, à défaut
     ``date_creation``), ou tant que l'instant n'est pas posé, garde le chiffre qu'il a imprimé."""
-    envoi = getattr(devis, 'date_envoi', None)
-    if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
-        return True
-    repere = envoi or getattr(devis, 'date_creation', None)
-    if repere is None:
-        return True
-    instant = instant_ville_ancree()
-    if instant is None:
-        return False
-    if getattr(repere, 'tzinfo', None) is None:
-        repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
-    return repere >= instant
+    return _ouvert_depuis_la_mise_en_service(devis, lambda: instant_ville_ancree())
 
 
 #: Mise en service du retrait des coupures du lot 20 (D-ACAL-194) ; ne concerne QUE les signatures

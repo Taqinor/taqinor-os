@@ -148,6 +148,8 @@
 .cel-pret-lignes-regler .cdoc-aide { margin: 0 -8px; }
 .cel-pret-lignes-regler .cel-pret-ligne[data-etat='a_regler'] svg,
 .cel-pret-lignes-regler .cel-pret-ligne[data-etat='bloquant'] svg { color: var(--cal-or-texte); flex: none; }
+.cel-pret-ligne:has(> .cel-pret-motif) { flex-wrap: wrap; }
+.cel-pret-motif { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 18px; }
 .cel-pret-coche {
   flex: none;
   box-sizing: content-box;
