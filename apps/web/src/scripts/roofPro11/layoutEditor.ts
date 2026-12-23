@@ -2910,10 +2910,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   });
   map.on('mousemove', (e) => {
     dernierPointSurvol = e.point; // ACAL553 — centre du collage
-    if (layoutDrag || marquee || lasso) {
-      moveLayoutDrag(e.point);
-      return;
-    }
+    if (layoutDrag || marquee || lasso) { moveLayoutDrag(e.point); return; }
     // W88 — survol : surligne (or) le panneau sous le curseur en mode disposition, sinon rien.
     if (!ctx.layoutMode || isObstacleMode() || !ctx.layoutState) return;
     setPanelHighlight(layoutPanelAt(e.point));

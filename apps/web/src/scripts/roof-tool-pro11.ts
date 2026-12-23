@@ -2897,10 +2897,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   map.on('touchstart', (e) => {
     suppressClick = false;
     if (atelierEnLectureSeule()) return;
-    if (obstacleMode) {
-      beginDraw([e.lngLat.lng, e.lngLat.lat], e.point);
-      return;
-    }
+    if (obstacleMode) { beginDraw([e.lngLat.lng, e.lngLat.lat], e.point); return; }
     if (!e.points || e.points.length === 1) {
       // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
       if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
