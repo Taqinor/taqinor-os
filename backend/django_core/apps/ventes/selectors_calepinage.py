@@ -497,7 +497,7 @@ def lignes_produits_calepinage(devis):
         {'produit': ligne.produit, 'designation': ligne.designation,
          'quantite': ligne.quantite}
         for ligne in (devis.lignes
-                      .filter(type_ligne='produit', produit_id__isnull=False)
+                      .filter(type_ligne='produit', produit_id__isnull=False, optionnelle=False)
                       .exclude(variante='avec')
                       .select_related('produit')
                       .order_by('id'))
@@ -618,11 +618,12 @@ def borne_dc_ac_du_moteur_devis(mode_installation=None):
 STATUTS_DEVIS_RECU = ('envoye', 'accepte')
 
 
-def conception_retenue_du_devis_id(devis_id, company):
+def conception_retenue_du_devis_id(devis_id, company, lus=None):
     """ACAL1950 — :func:`conception_retenue_du_devis` du devis ``devis_id``
     de ``company`` (``None`` s'il n'existe pas ou appartient à une autre
     société), en UNE requête quand le devis a des lignes (lignes, produit et
-    devis joints) : budget de requêtes des écrans du calepinage."""
+    devis joints) : budget de requêtes des écrans du calepinage. ``lus`` : la table
+    ``{pk: (devis, lignes)}`` où l'appelant garde ce qui vient d'être lu."""
     from .models import Devis, LigneDevis
 
     if not devis_id or company is None:
@@ -633,6 +634,8 @@ def conception_retenue_du_devis_id(devis_id, company):
              else Devis.objects.filter(pk=devis_id, company=company).first())
     if devis is not None:
         _garder_devis_lu(devis)
+        if lus is not None:
+            lus[devis.pk] = (devis, lignes)
     return conception_retenue_du_devis(devis, lignes=lignes) if devis is not None else None
 
 

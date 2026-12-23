@@ -1263,15 +1263,15 @@ def entree_electrique_servie(calepinage, stockee):
 
 def _options_batterie(calepinage, donnees, materiel):
     """ACAL168 / P96-01 — le parc de stockage du dossier, pour l'entrée du moteur : la planche, le rapport
-    et le bordereau en descendent. La décision est celle du schéma seul (``batterie_du_dossier``) : la
-    batterie déclarée, sinon celle du devis lié. Sans batterie, l'entrée reste ce qu'elle était."""
+    et le bordereau en descendent. Décision de ``batterie_du_dossier``, celle du schéma seul. Sans batterie, ``{}``."""
     from .batterie_du_dossier import batterie_du_dossier
 
     batterie, _option = batterie_du_dossier(calepinage, donnees, materiel)
     if batterie is None:
         return {}
     return {'batterie': True, 'batterie_designation': batterie['designation'], 'batterie_unites': batterie['unites'],
-            'batterie_kwh': batterie['capacite_kwh'], 'batterie_v_nominal': batterie['tension_v']}
+            'batterie_kwh': batterie['capacite_kwh'], 'batterie_v_nominal': batterie['tension_v'],
+            'batterie_lignes': [(li['designation'], li['unites'], li['capacite_kwh']) for li in batterie['lignes']]}
 
 
 def _options_entree(entree):
@@ -1339,8 +1339,7 @@ def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=Non
     """``(donnees, document, materiel, sans_fiche)`` : ce que la conception ET l'empreinte de
     simulation lisent du dossier — l'entrée enregistrée, le document, le matériel résolu par
     le sélecteur du stock (fiche de chaque module de pan comprise). Aucune conception n'est
-    construite ici : c'est la part LÉGÈRE de :func:`conception_du_calepinage`, partagée avec
-    :func:`empreinte_simulation_du_jour` pour qu'il n'y ait qu'une seule lecture."""
+    construite ici : c'est la part LÉGÈRE de :func:`conception_du_calepinage`."""
     donnees = dict(entree_stockee(calepinage))
     if entree:
         donnees.update(entree)
@@ -1363,17 +1362,6 @@ def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=Non
     if fiches:
         materiel = {**materiel, 'fiches_modules': fiches}
     return donnees, document, materiel, sans_fiche
-
-
-def empreinte_simulation_du_jour(calepinage):
-    """L'empreinte de SIMULATION d'aujourd'hui (``simulation.empreinte_simulation``), calculée
-    sur les MÊMES entrées que ``resultat_calepinage`` : sans bâtir la conception. Comparée à
-    ``resultat.simulation.hash_entree``, c'est le verdict de péremption de l'étape Résultats."""
-    from .simulation import empreinte_simulation
-
-    donnees, document, materiel, _ = _entrees_de_simulation(calepinage)
-    return empreinte_simulation(calepinage, document=document, donnees=donnees,
-                                materiel=materiel, reglages=parametres_societe(calepinage))
 
 
 @_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement

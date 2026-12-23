@@ -129,10 +129,25 @@ def conception_retenue(devis):
 
 def conception_retenue_par_id(devis_id, company):
     """ACAL1950 — la même conception, lue par l'identifiant du devis lié
-    (borné société, une requête quand le devis a des lignes)."""
+    (borné société, une requête quand le devis a des lignes). Dans une lecture PURE
+    (``selectors.lignes_lues_une_fois``) le devis et ses lignes sont gardés pour :func:`devis_deja_lu`."""
     from apps.ventes.selectors_calepinage import conception_retenue_du_devis_id
 
-    return conception_retenue_du_devis_id(devis_id, company)
+    from .. import selectors
+
+    memoire = selectors._memoire()
+    if memoire is None:
+        return conception_retenue_du_devis_id(devis_id, company)
+    return conception_retenue_du_devis_id(devis_id, company, lus=memoire.setdefault('devis_lus', {}))
+
+
+def devis_deja_lu(calepinage):
+    """P94-02 — ``(devis, lignes)`` du devis lié que la lecture PURE en cours a déjà lu (société vérifiée), sinon
+    ``(None, None)`` : l'appelant fait sa lecture. Rien ne survit au bloc, ni à une écriture de calepinage."""
+    from .. import selectors
+
+    devis, lignes = ((selectors._memoire() or {}).get('devis_lus') or {}).get(calepinage.devis_id) or (None, None)
+    return (devis, lignes) if devis is not None and devis.company_id == calepinage.company_id else (None, None)
 
 
 def conception_retenue_prechargee(devis):
@@ -688,15 +703,6 @@ def empreintes_du_materiel():
     from apps.ventes.selectors_calepinage import empreintes_du_materiel as portes
 
     return portes()
-
-
-def brouillons_et_empreinte_de_pose():
-    """Lot 69 — ``(brouillons_des_leads, layout_hash)`` de ventes, pour la question « un brouillon porte-t-il
-    déjà cette pose ? » de la liste (``devis_apercu._brouillon_de_la_page``, même cliquet)."""
-    from apps.ventes.selectors_calepinage import brouillons_des_leads
-    from apps.ventes.services import layout_hash
-
-    return brouillons_des_leads, layout_hash
 
 
 def lecture_des_conceptions_courantes():

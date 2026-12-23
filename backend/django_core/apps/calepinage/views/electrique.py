@@ -115,6 +115,8 @@ class ElectriqueActionsMixin:
 
         Lecture PURE : rien n'est écrit, aucun statut n'est touché.
         """
+        from .. import selectors
+
         calepinage = self.get_object()
         # ACAL172 — ``?variante=<id>`` : le résultat (verdict électrique
         # compris) calculé sur le ``roof_layout`` de CETTE variante du même
@@ -122,8 +124,6 @@ class ElectriqueActionsMixin:
         variante = None
         brut = request.query_params.get('variante')
         if brut is not None:
-            from .. import selectors
-
             if not str(brut).strip():
                 # Publié entier : le vide (``?variante=``) n'en est pas un,
                 # il n'est plus lu comme « pas de variante ».
@@ -146,14 +146,16 @@ class ElectriqueActionsMixin:
                                  "dessinez-la avant de l'évaluer."},
                     status=status.HTTP_409_CONFLICT)  # ENF11 : état stocké
         try:
-            if variante is None:
-                return Response(_avec_note_interne(_avec_refus_de_conception(
-                    avec_motifs_lisibles(resultat_calepinage(calepinage)), calepinage), calepinage))
-            # Lot 2 critique #17 — la simulation servie est celle de LA
-            # variante (ACAL112 l'écrit sur ``variante.resultat``).
-            servi = resultat_calepinage(
-                calepinage, layout=variante.roof_layout,
-                porteur_simulation=variante)
+            # Le devis lié et ses lignes, lus une fois pour tout le résultat (comme ``selectors.resultat_servi``).
+            with selectors.lignes_lues_une_fois():
+                if variante is None:
+                    return Response(_avec_note_interne(_avec_refus_de_conception(
+                        avec_motifs_lisibles(resultat_calepinage(calepinage)), calepinage), calepinage))
+                # Lot 2 critique #17 — la simulation servie est celle de LA
+                # variante (ACAL112 l'écrit sur ``variante.resultat``).
+                servi = resultat_calepinage(
+                    calepinage, layout=variante.roof_layout,
+                    porteur_simulation=variante)
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
             return Response(_avec_note_interne(
                 _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante))

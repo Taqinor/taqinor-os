@@ -86,8 +86,11 @@ class Declaration(BaseApiCalepinage):
 
     def _declaration(self, saisie, *, devis=None):
         donnees = {'batterie': saisie} if saisie is not None else {}
-        with mock.patch(CIBLE_EQUIPEMENTS,
-                        return_value={'batterie': devis}):
+        self.calepinage.devis_id = 71 if devis else None
+        with mock.patch(CIBLE_EQUIPEMENTS, return_value={'batterie': devis}), \
+                mock.patch('apps.calepinage.services.devis._devis_lie_actif', return_value=object()), \
+                mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis',
+                           return_value=[dict(devis or {}, element='batterie')]):
             return _declaration_batterie(
                 self.calepinage, donnees, {'produits': {}}, self.company)
 
@@ -140,14 +143,13 @@ class Declaration(BaseApiCalepinage):
         self.assertNotIn('Champ manquant', resultat['motif_absence'])
 
     def _batterie_du_devis(self, *lignes, saisie=None, document=None):
-        """La déclaration d'un calepinage LIÉ dont le devis porte ces lignes batterie ``(quantité, variante)``."""
+        """La déclaration d'un calepinage LIÉ dont le devis porte ces lignes batterie ``(quantité, variante)``
+        (troisième terme facultatif : un autre produit)."""
         self.calepinage.devis_id = 71  # jamais enregistré : le devis lu est la doublure
-        lues = [{'element': 'batterie', 'produit': self.produit.pk, 'variante': variante, 'quantite': quantite}
-                for quantite, variante in lignes]
+        lues = [{'element': 'batterie', 'produit': (autre or [self.produit.pk])[0], 'variante': variante,
+                 'quantite': quantite} for quantite, variante, *autre in lignes]
         with mock.patch('apps.calepinage.services.devis._devis_lie_actif', return_value=object()), \
-                mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis', return_value=lues), \
-                mock.patch(CIBLE_EQUIPEMENTS, return_value={
-                    'batterie': {'produit': self.produit.pk, 'quantite': lignes[0][0]}}):
+                mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis', return_value=lues):
             declaration = _declaration_batterie(self.calepinage, {'batterie': saisie} if saisie else {},
                                                 {'produits': {}}, self.company, document or {'zones': []})
             resultat = {'batterie': self._bloc(declaration)}
@@ -167,10 +169,18 @@ class Declaration(BaseApiCalepinage):
         declaration, _ = self._batterie_du_devis((2, ''), saisie={'strategie': 'backup', 'reserve_backup_kwh': 2.0})
         self.assertEqual(declaration['strategie'], 'backup')
         self.assertNotIn('strategie', declaration['provenance'])
+        # Deux fiches : la trace nomme les deux, dans un ordre qui ne dépend pas de celui des lignes du devis.
+        lignes = [{'produit': 9, 'quantite': 1.0}, {'produit': 4, 'quantite': 3.0}]
+        self.assertEqual(batterie_du_devis._trace(lignes), batterie_du_devis._trace(lignes[::-1]))
+        self.assertEqual(batterie_du_devis._trace(lignes)['lignes'], [{'produit': 4, 'packs': 3},
+                                                                      {'produit': 9, 'packs': 1}])
+        # Le MÊME produit vendu sur deux lignes : un seul parc, comme le devis les additionne.
+        self.assertEqual(self._batterie_du_devis((1, ''), (2, ''))[0]['groupes'][0]['packs'], 3)
 
     def test_p94_02_batterie_du_devis_que_la_simulation_ne_prend_pas(self):
-        """Deux lignes (le devis les additionne), la seule option « avec », ou l'installation CHOISIE sans batterie."""
-        for lignes, document in ((((1, ''), (2, '')), None), (((1, 'avec'),), None),
+        """Une ligne SANS produit (sans fiche), la seule option « avec », ou l'installation CHOISIE sans batterie."""
+        deux_fiches = ((1, ''), (2, '', None))
+        for lignes, document in ((deux_fiches, None), (((1, 'avec'),), None),
                                  (((1, ''),), {'scenario': 'reseau', 'scenarioSource': 'choix'})):
             with self.subTest(lignes=lignes, document=document):
                 declaration, resultat = self._batterie_du_devis(*lignes, document=document)

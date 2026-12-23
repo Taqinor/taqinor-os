@@ -772,6 +772,88 @@ class LesPairesMpptSuiventLeChamp(_Base):
         devis.refresh_from_db()
         self.assertTrue(contexte_sonde_du_devis(devis).regles_2710)
 
+    def _fiches(self):
+        """Six panneaux au plus par chaîne : le septième ouvre une 2e entrée,
+        bien avant le palier de 5 kWc suivant."""
+        from apps.stock.models import FicheTechnique
+        FicheTechnique.objects.create(
+            company=self.company, type_fiche='module',
+            produit=Produit.objects.get(sku='PAN710-%s' % self.company.pk),
+            pmax_wc=Decimal('710'), voc_v=Decimal('49.90'),
+            isc_a=Decimal('14.02'), vmp_v=Decimal('41.80'),
+            imp_a=Decimal('13.16'), noct_c=Decimal('45'),
+            temp_coeff_voc_pct_c=Decimal('-0.27'),
+            temp_coeff_pmax_pct_c=Decimal('-0.35'))
+        for sku in ('ONDR5', 'ONDH5'):
+            FicheTechnique.objects.create(
+                company=self.company, type_fiche='onduleur',
+                produit=Produit.objects.get(sku='%s-%s' % (sku, self.company.pk)),
+                ond_ac_kw=Decimal('5'), ond_phases=1, ond_n_mppt=2,
+                ond_mppt_v_min=Decimal('80'), ond_mppt_v_max=Decimal('330'),
+                ond_v_max_abs=Decimal('340'), ond_i_max_mppt_a=Decimal('20'),
+                ond_rendement_euro_pct=Decimal('97'),
+                # Seul l'onduleur réseau refuse toute batterie.
+                ond_bat_aucune=sku == 'ONDR5')
+
+    def _compose(self, nb, avec_batterie):
+        return services.composition_residentielle(
+            services.catalogue_de_la_societe(self.company), panel_watt=710,
+            kwc=nb * 0.71, nb_panneaux=nb, avec_batterie=avec_batterie,
+            regles_2710=True)
+
+    def _devis_compose(self, nb, avec_batterie):
+        from apps.crm.models import Client
+        from apps.ventes.domain.lignes import creer_ligne
+        from apps.ventes.domain.scenario import (
+            SCENARIO_AVEC_BATTERIE, SCENARIO_SANS_BATTERIE)
+        from apps.ventes.models import Devis
+        client, _ = Client.objects.get_or_create(
+            company=self.company, nom='Câble', prenom='Unique')
+        devis = Devis.objects.create(
+            company=self.company, client=client, statut='brouillon',
+            etude_params={'scenario': SCENARIO_AVEC_BATTERIE if avec_batterie
+                          else SCENARIO_SANS_BATTERIE},
+            reference='DEV-P9808-%s' % Devis.objects.count())
+        for ordre, ligne in enumerate(self._compose(nb, avec_batterie), 1):
+            creer_ligne(devis, produit=ligne.produit,
+                        designation=ligne.designation,
+                        quantite=Decimal(str(ligne.quantite)),
+                        prix_unitaire=Decimal(str(ligne.prix_unitaire)),
+                        remise=Decimal('0'), ordre=ordre)
+        return devis
+
+    def test_composer_n_egale_composer_n_moins_un_puis_resynchroniser(self):
+        """P98-08 — la même pose rend le même devis, ligne par ligne et au
+        total, qu'elle soit composée d'un coup ou atteinte en ajoutant (ou en
+        remettant) un panneau : le câble DC n'a qu'UNE règle."""
+        from types import SimpleNamespace
+
+        from apps.ventes.domain.taille_assistant import _reconcilier_au_compte
+        self._fiches()
+        cables = set()
+        for avec_batterie in (False, True):
+            for nb in range(5, 9):
+                # Au-delà de 8 panneaux la composition prend un 2e onduleur.
+                for depart in {nb - 1, min(nb + 1, 8)} - {nb}:
+                    with self.subTest(nb=nb, depart=depart, avec=avec_batterie):
+                        devis = self._devis_compose(depart, avec_batterie)
+                        _reconcilier_au_compte(
+                            devis, SimpleNamespace(panel_watt=710, nb_panneaux=nb),
+                            1 if avec_batterie else None, self.user)
+                        attendu = self._compose(nb, avec_batterie)
+                        recu = self._empreinte_devis(devis)
+                        self.assertEqual(recu, [
+                            (li.designation, int(li.quantite),
+                             self._sou(li.prix_unitaire)) for li in attendu])
+                        self.assertEqual(
+                            sum(q * p for _d, q, p in recu),
+                            sum(int(li.quantite) * self._sou(li.prix_unitaire)
+                                for li in attendu))
+                        cables.update(q for d, q, _p in recu
+                                      if d.startswith('Câble solaire'))
+        # Le balayage passe bien par un changement de compte de paires.
+        self.assertEqual(cables, {60, 120})
+
 
 class LePanneauParDefautDecideLesChoixAutomatiques(_Base):
     """D-ACAL-169 (fondateur 26/11/2026 : « always use 715w everywhere ») — le

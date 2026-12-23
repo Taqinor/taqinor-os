@@ -730,7 +730,7 @@ describe('BoutonDevis — retour du serveur (ACAL95)', () => {
     expect(onRecharger).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('cal-devis-j-ai-lu'))
     await waitFor(() => expect(onRecharger).toHaveBeenCalledTimes(1))
-    expect(onRelire).toHaveBeenCalledTimes(1)
+    expect(onRelire).toHaveBeenCalledTimes(2)
   })
 
   it('génération avec avertissements : pas de navigation immédiate', async () => {

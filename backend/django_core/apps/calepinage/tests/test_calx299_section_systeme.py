@@ -364,7 +364,8 @@ class AnnexesPdfDeuxModulesTest(unittest.TestCase):
                    'apps.calepinage.services.equipements': faux_equipements}
         lecture = 'apps.calepinage.services.rapport.systeme.'
         lecture += '_equipements_pour_rapport'
-        with mock.patch.dict(sys.modules, modules):
+        batteries = 'apps.calepinage.services.batterie_du_dossier.fiches_de_batterie'
+        with mock.patch.dict(sys.modules, modules), mock.patch(batteries, return_value=[]):
             with mock.patch(lecture, return_value=equipements):
                 with mock.patch('apps.calepinage.services.modules_pans.'
                                 'produits_des_pans', return_value=posés):

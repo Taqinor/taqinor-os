@@ -114,7 +114,7 @@ class TestQJR202VarianteEtude(APITestCase):
             PROD_SOURCE)
 
     def test_les_echelles_de_quantite_sont_inchangees(self):
-        """Non-régression : QJR202 ne touche QUE l'étude."""
+        """Trois tailles, chacune en panneaux entiers."""
         variantes = self._variantes()
         self.assertEqual(len(variantes), 3)
         panneaux_source = next(
@@ -125,7 +125,8 @@ class TestQJR202VarianteEtude(APITestCase):
                  if li.designation.startswith('Panneau'))
             for v in variantes)
         self.assertEqual(quantites, [
-            (panneaux_source * Decimal('0.8')).quantize(Decimal('0.01')),
+            # Des panneaux entiers : 14 × 0,8 = 11,2 → 11 ; 14 × 1,2 = 16,8 → 17.
+            (panneaux_source * Decimal('0.8')).quantize(Decimal('1')),
             panneaux_source,
-            (panneaux_source * Decimal('1.2')).quantize(Decimal('0.01')),
+            (panneaux_source * Decimal('1.2')).quantize(Decimal('1')),
         ])

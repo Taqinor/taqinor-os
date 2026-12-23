@@ -593,7 +593,7 @@ class EmpreinteOnduleurProposeTest(TestCase):
 class EmpreinteOnduleurProposeSansBaseTest(SimpleTestCase):
     """Lot 70 — sans base : le matériel que ``simuler_pose`` passe à la simulation (module 1 du moteur,
     onduleur cédé au devis) et celui que relit le verdict de péremption (``electrique.
-    empreinte_simulation_du_jour``, comparée à ``resultat.simulation.hash_entree``) donnent la MÊME
+    _entrees_de_simulation``, l'empreinte comparée à ``resultat.simulation.hash_entree``) donnent la MÊME
     empreinte quand la conception rangée porte ce module. Seuls le catalogue, la conception, l'onduleur
     du devis et la grille horaire de la société sont des doublures ; la résolution est réelle."""
 
@@ -630,10 +630,12 @@ class EmpreinteOnduleurProposeSansBaseTest(SimpleTestCase):
                 mock.patch.object(pose_pour_moteur, 'onduleur_du_devis', return_value=7), \
                 mock.patch.object(pose_pour_moteur, '_manquants', side_effect=arret):
             pose_pour_moteur.simuler_pose(pivot, materiel={'module': 1, 'onduleur': 2})
-            donnees, document, materiel, _ = electrique._entrees_de_simulation(pivot, materiel=simules[0])
-            rangee = empreinte_simulation(pivot, document=document, donnees=donnees, materiel=materiel,
-                                          reglages=calx5.REGLAGES)
-            relue = electrique.empreinte_simulation_du_jour(pivot)
+            rangee, relue = (
+                empreinte_simulation(pivot, document=document, donnees=donnees, materiel=materiel,
+                                     reglages=calx5.REGLAGES)
+                for donnees, document, materiel, _ in (
+                    electrique._entrees_de_simulation(pivot, materiel=simules[0]),
+                    electrique._entrees_de_simulation(pivot)))
             relu = electrique.resoudre_materiel(pivot.company, {}, calepinage=pivot)
         return simules[0], relu, rangee, relue
 
