@@ -10,7 +10,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | T1 rapport PDF lent | `lot69/cloud2-rapport-rapide` | `022394f4` | FAIT ; un test voisin rouge à départager sur Postgres (voir section) |
 | T2 ville inconnue | `lot69/cloud2-ville-inconnue` | — | en cours |
 | T3 câbles, date de coupure | `lot69/cloud2-cables-niveau` | `605b06d4` | FAIT ; 3 modules à base non encore exécutés ; DATE de coupure à confirmer (voir section) |
-| T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | — | en cours |
+| T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | `73116640` | FAIT ; pas encore rejoué sur base migrée (voir section) |
 | T5 tri des 56 lignes `[ ]` | — | — | fait (lecture du code seulement, section T5 ci-dessous) |
 | T5 ACAL2174 rapport d'étude avec état servi | `lot69/cloud2-acal2174` | — | en cours |
 | T5 ACAL2175 pose au sol vers la conception | `lot69/cloud2-acal2175` | `13d30ede` | PARTIELLE — NE PAS FUSIONNER SEULE (voir section) |
@@ -49,6 +49,15 @@ toutes deux toucher `apps/calepinage/services/simulation.py` (lignes différente
 - Exécuté : rouge avant (71 tests, 5 erreurs = ImportError de la constante absente, pas un échec d'assertion) ; vert après (108 tests OK sur 5 modules, aussi avec la coupure avancée au 23/12 ; `calx70` 56, `calx391` 7, `acal_garde_empreintes` 4 OK). `lint-imports` 22/0, flake8, py_compile OK.
 - NON exécutés (base Postgres pas prête) : `test_calx228_api_troncons`, `ventes test_regles_calcul_nouveaux_rendus`, `test_regles_calcul_rendu_origine`. Rejeu par cette session noté plus bas quand il sera fait.
 - Restes : (1) les contrôles tronçons / « Prêt à envoyer » (`longueurs_saisies=True`) ne sont PAS datés et peuvent différer du tableau W1/W2 d'un résultat ancien — `services/pret_a_envoyer.py` est réservé, à dater là par sa lane avec `longueurs_saisies_ouvertes(<date du résultat>)` ; (2) à entrées identiques le résultat en cache n'est pas recalculé, il garde donc l'ancienne règle (déduit, non testé).
+
+## T4 — `lot69/cloud2-chaleur-statuts` @ `73116640a260ab92bd5e421143d29895a327d0e2` — FAIT (un commit)
+
+- Base : l'exception envoyé / accepté (ACAL2180) n'était pas dans `base-73b` @ `e5151fc3` ; la branche part donc de `origin/lot69/decisions-2212` (`661ba6c7`), désormais contenue dans la base avancée (`e7222f72`). `git merge-tree` avec `dev-lot73` : aucun conflit (dit par l'agent).
+- Règle : `apps/calepinage/services/verrou.py::devis_garde_le_resultat`. Statuts couverts : envoyé et accepté (`STATUTS_DEVIS_RECU`, déjà là), PLUS refusé, expiré, remplacé ou archivé, lus par `verrou.est_verrouille` — le même verdict (côté ventes, geste CALEPINAGE) que celui du refus de relance : une seule source, pas de seconde liste. Brouillon actif ou calepinage sans devis : toujours « à relancer ».
+- Écran : devis couvert → résultat rangé servi, non périmé, avec `note_interne` « Fiche sans donnée de chaleur (…) » ; brouillon → « Simulation à relancer : … ».
+- Fichiers : `verrou.py`, `etapes/thermique.py`, son test ; commentaires ou notes dans `views/electrique.py`, le contrat `calepinage_resultat.json`, `E2E_HOOKS.md`, `PanneauProduction.jsx`.
+- Exécuté : rouge (72 tests, 9 échecs : refusé, expiré, remplacé × 3 données manquantes) puis 72 OK ; voisins 172 OK sans base, 167 OK (verrou, variante, calx5) sur une base SANS migrations. flake8, py_compile, eslint, `lint-imports` 22/0 OK. Rejeu sur base migrée : noté plus bas quand il sera fait.
+- À SAVOIR : (1) un devis ENVOYÉ permet la relance (`views/simulation.py`) : la phrase « relance refusée » d'ACAL2180 est inexacte pour lui ; (2) la note dit « tel que le client l'a reçu » même pour un devis archivé jamais envoyé — texte à revoir si gênant ; (3) calepinage archivé, agricole ou multi-villa refusent aussi la relance sans être couverts (ce ne sont pas des statuts de devis) ; (4) le Directeur peut passer outre sur accepté, refusé, expiré.
 
 ## Constat sur la base (pas de cette session)
 
