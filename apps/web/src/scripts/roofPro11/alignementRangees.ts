@@ -81,6 +81,35 @@ export function peindreMargeAppliquee(doc: Document, margin: 'keep' | 'remove', 
   note.hidden = !note.textContent;
 }
 
+/** OBS-ACROTERE — un acrotère n'existe que sur un toit plat. En pente, le 3ᵉ retrait RESTE appliqué (tout le pourtour) : il
+ *  est nommé « au pourtour », jamais masqué (un retrait invisible mais appliqué serait pire). */
+export const motsDuToit = (texte: string, toit: 'flat' | 'pitched'): string =>
+  toit === 'pitched'
+    ? texte.replace('rive+acrotère', 'rive+pourtour').replace(/Retrait d’acrotère/g, 'Retrait au pourtour').replace(/acrotère/g, 'pourtour')
+    : texte;
+
+/** Les réglages montrés selon le type du toit (plat / pente), et les mots qui vont avec. */
+export function montrerSelonToit(plat: HTMLElement | null, pente: HTMLElement | null, toit: 'flat' | 'pitched'): void {
+  if (plat) plat.hidden = toit !== 'flat'; // T4-X2-008 — au boot aussi : un toit en pente rouvert
+  if (pente) pente.hidden = toit !== 'pitched'; // montrait les réglages du plat
+  const libelle = document.getElementById('rp9-setback-parapet')?.closest('label')?.firstChild;
+  if (libelle) libelle.textContent = `${motsDuToit('Retrait d’acrotère', toit)} (m) `;
+  const note = document.getElementById('rp9-setback-note');
+  if (note && toit === 'pitched') note.textContent = motsDuToit(note.textContent ?? '', toit);
+  const releve = document.getElementById('rp11-bat-acrotere') as HTMLInputElement | null;
+  const bloc = releve?.closest('label');
+  if (!releve || !bloc) return;
+  bloc.hidden = toit === 'pitched' && !releve.value.trim(); // une valeur relue reste visible, et expliquée
+  let dit = bloc.querySelector<HTMLElement>('.rp11-bat-acrotere-pente');
+  if (!dit && toit === 'pitched' && !bloc.hidden) {
+    dit = document.createElement('span');
+    dit.className = 'rp11-bat-acrotere-pente block text-lune-faint';
+    dit.textContent = 'Un toit en pente n’a pas d’acrotère. Cette valeur vient du dossier, videz-la si elle est fausse.';
+    bloc.appendChild(dit);
+  }
+  if (dit) dit.hidden = toit !== 'pitched';
+}
+
 /** R93 — les contraintes DURES, avec la tolérance « pile sur la rive » (1 mm, `FREE_EDGE_EPS_M`) que le pavage et la pose libre
  *  accordent déjà : une rangée plaquée au bord (pleine rive) a un coin EXACTEMENT sur l'arête, que `panelOutsideOutline` (strict)
  *  tranche au hasard de l'arrondi — d'où le faux « ne peut pas bouger — contour » sur une rangée qui ne dépasse pas. */

@@ -141,7 +141,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { avecPartiesCommunes, sansInterdire, zonesCommunes } from './roofPro11/recouvrementPans'; // P102-01
-import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
+import { montrerSelonToit, motsDuToit, monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
 import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
@@ -2322,8 +2322,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // PV62 — la pose MIXTE n'existe que sur toit plat (en pente, pose affleurante).
     const mixedChip = document.querySelector<HTMLButtonElement>('[data-orient="mixed"]');
     if (mixedChip) mixedChip.hidden = roofType === 'pitched';
-    if (flatOnlyEl) flatOnlyEl.hidden = roofType !== 'flat'; // T4-X2-008 — au boot aussi : un toit en pente rouvert
-    if (pitchedControlsEl) pitchedControlsEl.hidden = roofType !== 'pitched'; // montrait les réglages du plat
+    montrerSelonToit(flatOnlyEl, pitchedControlsEl, roofType); // T4-X2-008, OBS-ACROTERE
   }
   function setRoofType(t: RoofType): boolean {
     if (roofType === t) return true;
@@ -3564,8 +3563,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         // valeurs saisies : personne ne les additionne à la main, et l'affichage suit
         // exactement ce que le pavage applique réellement (`lateralTotalM`/`extremityTotalM`).
         note.textContent =
-          (warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
-          describeSetbacks(setbacks);
+          motsDuToit((warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
+          describeSetbacks(setbacks), roofType);
       }
       // On ne réécrit PAS le champ (la frappe de l'utilisateur reste la sienne) ; seul le
       // calepinage suit. Rien à recalculer si la valeur retenue n'a pas bougé.

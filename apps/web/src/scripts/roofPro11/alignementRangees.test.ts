@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
-import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { alignerRangees, montrerSelonToit, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type FreeGeom } from '../../lib/freeLayout';
@@ -641,6 +641,26 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     expect(document.getElementById('rp9-status')!.textContent).toBe('Débord inhabituel (3.5 m) — appliqué tel quel, vérifiez la valeur.');
   });
 
+  it('OBS-ACROTERE — toit en pente : plus un mot d’« acrotère » ; le retrait, qui reste appliqué, est nommé « au pourtour »', async () => {
+    const init = await loadTool();
+    const type = createRoofTypeSelect(document);
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: type });
+    const champ = () => document.getElementById('rp9-setback-parapet') as HTMLInputElement;
+    const libelle = () => champ().closest('label')!.textContent ?? '';
+    const note = () => document.getElementById('rp9-setback-note')!.textContent ?? '';
+    const choisirToit = (t: string) => (document.querySelector(`[data-rooftype="${t}"]`) as HTMLButtonElement).click();
+    choisirToit('pitched');
+    expect(libelle()).toContain('Retrait au pourtour (m)');
+    expect(libelle()).not.toContain('acrotère');
+    champ().value = '-2'; champ().dispatchEvent(new Event('change'));
+    expect(note()).toMatch(/^Retrait au pourtour : /);
+    champ().value = '0,8'; champ().dispatchEvent(new Event('change'));
+    expect(note()).toContain('pourtour 0,8 m');
+    expect(note()).not.toContain('acrotère');
+    choisirToit('flat');
+    expect(libelle()).toContain('Retrait d’acrotère (m)');
+  });
+
   // ACAL2072 (persistance) — la pose alignée est celle que le document enregistre, et celle qu'il rend au rechargement.
   it('ACAL2072 — Pleine rive puis Centre : le document écrit les abscisses alignées en pose libre, relues telles quelles', async () => {
     const ctx = await monterOutil();
@@ -660,6 +680,24 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     const relue = deserializeLayout(doc).find((p) => p.geometrieEnregistree)?.geometrieEnregistree;
     expect(relue?.mode).toBe('free');
     expect(relue?.panels.map((p) => p.cx)).toEqual(alignee);
+  });
+});
+
+describe('OBS-ACROTERE — le relevé d’acrotère du bâtiment selon le toit', () => {
+  it('en pente : vide, il est retiré ; rempli (dossier relu), il reste et c’est expliqué', () => {
+    document.body.innerHTML = '<label><span>Relevé d’acrotère (m)</span><input id="rp11-bat-acrotere" /></label>';
+    const bloc = document.querySelector('label')!;
+    montrerSelonToit(null, null, 'pitched');
+    expect(bloc.hidden).toBe(true);
+    montrerSelonToit(null, null, 'flat');
+    expect(bloc.hidden).toBe(false);
+    (document.getElementById('rp11-bat-acrotere') as HTMLInputElement).value = '0.4';
+    montrerSelonToit(null, null, 'pitched');
+    expect(bloc.hidden).toBe(false);
+    expect(bloc.textContent).toContain('Un toit en pente n’a pas d’acrotère.');
+    montrerSelonToit(null, null, 'flat');
+    expect(bloc.querySelector<HTMLElement>('.rp11-bat-acrotere-pente')!.hidden).toBe(true);
+    document.body.innerHTML = '';
   });
 });
 
