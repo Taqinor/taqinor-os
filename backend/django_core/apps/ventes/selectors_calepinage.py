@@ -360,7 +360,6 @@ def _ecart_en_mots(devis, calepinage, pose, a_jour):
             return ECART_PRODUCTION
         return ecart_de_chiffres(devis, calepinage)
     from apps.ventes.quote_engine.builder import _compte_du_layout
-
     du_devis = _compte_du_layout(getattr(devis, 'roof_layout', None))
     du_calepinage = _compte_du_layout(getattr(calepinage, 'roof_layout', None))
     if (du_devis and du_calepinage and du_devis != du_calepinage
