@@ -480,8 +480,10 @@
   /* T4-X8-009 — la barre d'outils de la carte défile à 390 px (427 px dans 364) : le choix Plan / 3D, LE contrôle dont le
      téléphone a besoin, passe en tête (ordre visuel seul : l'ordre lu reste celui de la maquette), suivi de son filet ;
      les autres outils défilent après lui. */
-  .cal-coque .cal-barre-outils-carte > [role='group'] { order: -2; flex-shrink: 0; }
-  .cal-coque .cal-barre-outils-carte > .cal-barre-outils-separateur:last-of-type { order: -1; }
+  /* P101-03 — la bande défile : « Annuler » / « Rétablir » suivent Plan / 3D en tête, visibles pendant le dessin au doigt. */
+  .cal-coque .cal-barre-outils-carte > .cal-outil-carte:is([aria-label='Annuler'], [aria-label='Rétablir']) { order: -1; }
+  .cal-coque .cal-barre-outils-carte > [role='group'] { order: -3; flex-shrink: 0; }
+  .cal-coque .cal-barre-outils-carte > .cal-barre-outils-separateur:last-of-type { order: -2; }
   .cal-coque .cal-barre-outils-carte > :not([role='group'], .cal-barre-outils-separateur) { flex-shrink: 0; }
   .cal-coque .cal-coque-centre { order: 1; flex: 1; min-height: 0; }
   .cal-coque .cal-rail {
@@ -889,8 +891,10 @@
   .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte {
     left: 16px; right: 16px; width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; transform: none; overflow-x: auto;
   }
-  .cal-coque .cal-barre-outils-carte > [role='group'] { order: -2; flex-shrink: 0; }
-  .cal-coque .cal-barre-outils-carte > .cal-barre-outils-separateur:last-of-type { order: -1; }
+  /* P101-03 — la bande défile : « Annuler » / « Rétablir » suivent Plan / 3D en tête, visibles pendant le dessin au doigt. */
+  .cal-coque .cal-barre-outils-carte > .cal-outil-carte:is([aria-label='Annuler'], [aria-label='Rétablir']) { order: -1; }
+  .cal-coque .cal-barre-outils-carte > [role='group'] { order: -3; flex-shrink: 0; }
+  .cal-coque .cal-barre-outils-carte > .cal-barre-outils-separateur:last-of-type { order: -2; }
   .cal-coque .cal-barre-outils-carte > :not([role='group'], .cal-barre-outils-separateur) { flex-shrink: 0; }
   .cal-coque .cal-coque-sur-carte .cal-toit-soleil { left: 16px; bottom: calc(28px + 56px + 12px); }
   .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { top: calc(var(--cal-libre-haut) + 74px); }
