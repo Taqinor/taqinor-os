@@ -6,7 +6,7 @@
    et « DXF » livrent le schéma unifilaire dessiné (`sldPdf` / `sldDxf`, ACAL1508 — jamais le plan de
    câblage de l'inventaire `documents/`) ; « ← Raccordement » rouvre l'étape Électrique. Toutes les charges utiles viennent
    des échantillons de contrat. */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
@@ -770,6 +770,9 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
    étape Résultats), la feuille réelle est chargée sous jsdom, et le sélecteur LU dans la feuille doit correspondre à l'élément rendu.
    Que l'axe des mois tienne dans 1440 × 900 reste à voir à l'écran. */
 describe('Étape Résultats en Guidé — la règle de hauteur atteint l\u2019élément rendu (ACAL2077)', () => {
+  // Le gros chunk paresseux de la coque se transforme ici, pas sous le délai du test (20 s dépassées sous charge).
+  beforeAll(async () => { await import('../../panneauxAtelier') }, 240_000)
+
   it('le sélecteur de la feuille 54 qui donne `flex-grow: 1` à `.cal-res` correspond au `.cal-res` rendu par la coque', async () => {
     calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
     calepinageApi.calepinages.get.mockResolvedValue({ data: {} })

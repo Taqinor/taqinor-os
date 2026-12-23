@@ -29,6 +29,9 @@ import crmApi from '../../../api/crmApi'
 import LeadsPage from './LeadsPage'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
+// La vue liste est `lazy` : elle se transforme ici, pas sous le délai d'un `findBy` (1 s) du premier test qui l'ouvre.
+await import('./views/ListView')
+
 const [PREMIERE, DEUXIEME] = PIPELINE_STAGES
 // Lignes tirées de l'exemple de contrat committé (crm/lead_list), champs utiles au test surchargés.
 const LISTE = exempleContrat('crm', 'lead_list')
@@ -61,7 +64,8 @@ async function menuPerdu() {
   return screen.queryByRole('menuitem', { name: /Marquer perdu/ })
 }
 
-const pickers = () => screen.findAllByTitle('Assigner un responsable')
+// Le premier montage à froid de la page dépasse la seconde par défaut (~2,1 s mesurées sous charge).
+const pickers = () => screen.findAllByTitle('Assigner un responsable', {}, { timeout: 10000 })
 
 beforeEach(() => {
   crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, results: LEADS, next: null } })
