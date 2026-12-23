@@ -212,6 +212,7 @@ Demande du 23/12 : plus de questions pendant la campagne ; l'orchestrateur tranc
 - OUVERTES (rien de tranché) : D-ACAL-336, 337, 338.
 - D-ACAL-324 (inscrite après coup, attribuée au fondateur par le code, libellé à confirmer) : sans batterie, le bilan de la simulation à jour fait foi (résidentiel).
 - D-ACAL-325 (idem) : sans simulation servie, la production s'estime à la pente et à l'orientation des pans dessinés.
+- D-AGR-16 (Reda, 23/12, rapportée par l'orchestrateur, inscrite au registre le 23/12) : le devis agricole est lié au calepinage qui l'a produit ; lecture seule après l'envoi comme les autres marchés ; le directeur peut passer outre.
 - D-ACAL-342 (à confirmer) : pose dessinée = nombre de panneaux du devis agricole ; 1,4 × la pompe reste la règle de départ ; écart dit, non bloquant ; question ancien / nouveau.
 - D-ACAL-343 (à confirmer) : l'aperçu de resynchronisation est une lecture (ni étude, ni météo, ni verrou) ; sinon « à confirmer par la simulation ».
 - D-ACAL-344 (à confirmer) : la liste des calepinages n'écrit jamais « à jour » : « simulation du JJ/MM » ou « périmée ».

@@ -5342,6 +5342,18 @@ decisions:
     source: "recette en direct du 22/11/2026 ; question Q2 de JUGEMENT-R5 (R5-03, VOULU côté code) ; recommandation : corriger (documentation seule, CLAUDE.md non touché par ce plan)"
     taches: []
 
+  - id: D-AGR-16
+    question: "Devis agricole produit depuis un calepinage : reste-t-il lié à ce calepinage, et que devient le calepinage après l'envoi ?"
+    options:
+      - cle: lie_et_lecture_seule
+        texte: "Le devis agricole est lié au calepinage qui l'a produit ; lecture seule après l'envoi comme les autres marchés ; le directeur peut passer outre"
+      - cle: non_lie
+        texte: "Le devis agricole reste sans lien avec le calepinage"
+    reponse: lie_et_lecture_seule
+    date: "2026-12-23"
+    source: "fondateur (Reda), 23/12/2026, décision rapportée par l'orchestrateur du lot 73 ; inscription demandée par le fondateur dans la session de corrections du 23/12/2026"
+    taches: []
+
   - id: D-ACAL-67
     question: "Étape Toit : que fait « Je ne la connais pas » sur la carte « Pente et orientation » ?"
     options:
