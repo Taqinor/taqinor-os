@@ -522,6 +522,12 @@ def dernier_retour(calepinage):
     version = versions.filter(pk=marque['version']).first()
     actuel = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
     libelle = LIBELLE_RETOUR.format(nom=marque['variante']['nom'])
+    from ..models import CalepinageVariante
+
+    retenue = CalepinageVariante.objects.filter(calepinage_id=calepinage.pk, retenue=True).values_list(
+        'pk', flat=True).first()
+    if 'retenue_apres' in marque and retenue != marque['retenue_apres']:
+        return None  # une autre variante a été retenue depuis : ce verdict ne parle plus d'elle
     if version is None or actuel.get(CLE_SAISIE_LE) != version.resultat.get(CLE_SAISIE_LE) or versions.filter(
             pk__gt=quittee.pk).exclude(libelle=libelle).exists():
         return None
@@ -533,9 +539,14 @@ def dernier_retour(calepinage):
     }
 
 
+#: L'étude de pompage (``views/pompage.py`` : saisie, dernier dimensionnement) : ni remise ni effacée par un retour.
+CLES_POMPAGE_GARDEES = ('pompage_saisie', 'pompage_dernier')
+
+
 def _remettre_le_resultat(calepinage, version):
     """L'entrée électrique et les résultats GELÉS reviennent ; les autres saisies (schéma, raccordement,
-    dérogations) restent celles d'aujourd'hui : revenir n'efface pas un travail étranger au choix de la variante."""
+    dérogations, étude de pompage) restent celles d'aujourd'hui : revenir n'efface pas un travail étranger au choix
+    de la variante."""
     from .electrique import CLE_ENTREE
     from .resultat import CLES_SAISIES, modifier_resultat
 
@@ -543,9 +554,11 @@ def _remettre_le_resultat(calepinage, version):
             if cle not in (CLE_AVANT_RETENUE, CLE_RETOUR_SUR)}
 
     def _remettre(resultat):
-        gardees = {cle: resultat[cle] for cle in CLES_SAISIES if cle != CLE_ENTREE and cle in resultat}
+        gardees = {cle: resultat[cle] for cle in (*CLES_SAISIES, *CLES_POMPAGE_GARDEES)
+                   if cle != CLE_ENTREE and cle in resultat}
         resultat.clear()
-        resultat.update({cle: v for cle, v in gele.items() if cle == CLE_ENTREE or cle not in CLES_SAISIES})
+        resultat.update({cle: v for cle, v in gele.items()
+                         if cle == CLE_ENTREE or cle not in (*CLES_SAISIES, *CLES_POMPAGE_GARDEES)})
         resultat.update(gardees)
 
     modifier_resultat(calepinage, _remettre)
@@ -579,7 +592,8 @@ def ne_plus_retenir(variante, *, user=None):
             raise VarianteRefusee(MESSAGE_SANS_RETOUR.format(nom=variante.nom), champ='version', etat=True)
         precedente, _ = _precedente_a_retenir(calepinage, version)
         _geler(calepinage, libelle=LIBELLE_AVANT_RETOUR.format(nom=variante.nom), cle=CLE_RETOUR_SUR,
-               valeur={'version': version.pk, 'variante': {'id': variante.pk, 'nom': variante.nom}}, user=user)
+               valeur={'version': version.pk, 'variante': {'id': variante.pk, 'nom': variante.nom},
+                       'retenue_apres': getattr(precedente, 'pk', None)}, user=user)
         # Plus AUCUNE retenue pendant l'écriture : ACON25 recopierait le dessin sur la variante retenue.
         with bascule_autorisee():
             CalepinageVariante.objects.filter(pk=variante.pk).update(retenue=False)

@@ -314,6 +314,30 @@ class NePlusRetenirTest(BaseVariantes):
         enregistrer_layout(pivot, _dessin(20))
         self.assertIsNone(dernier_retour(Calepinage.objects.get(pk=self.pivot.pk)))
 
+    def test_le_retour_garde_l_etude_de_pompage_saisie_depuis(self):
+        """Relecture R104-10 — revenir n'efface pas un pompage enregistré après « Retenir »."""
+        from apps.calepinage.services.resultat import modifier_resultat
+
+        self._retenir(self.a)
+        pivot = Calepinage.objects.get(pk=self.pivot.pk)
+        modifier_resultat(pivot, lambda r: r.update(pompage_saisie={'hmt': 40}, pompage_dernier={'debit': 5}))
+        self._revenir(self.a)
+        resultat = Calepinage.objects.get(pk=self.pivot.pk).resultat
+        self.assertEqual((resultat.get('pompage_saisie'), resultat.get('pompage_dernier')),
+                         ({'hmt': 40}, {'debit': 5}))
+
+    def test_le_verdict_du_retour_s_eteint_quand_une_autre_variante_est_retenue(self):
+        """Relecture R104-10 — une variante retenue APRÈS le retour n'est jamais dite « de nouveau retenue »."""
+        from apps.calepinage.services.variantes import creer_variante, dernier_retour
+
+        self._retenir(self.a)
+        self._revenir(self.a)
+        pivot = Calepinage.objects.get(pk=self.pivot.pk)
+        self.assertIsNotNone(dernier_retour(pivot))
+        nouvelle = creer_variante(pivot, nom='Nouvelle', roof_layout=pivot.roof_layout)
+        self._retenir(nouvelle)
+        self.assertIsNone(dernier_retour(Calepinage.objects.get(pk=self.pivot.pk)))
+
     def test_precedente_modifiee_ou_supprimee_n_est_ni_ecrasee_ni_retenue(self):
         self._retenir(self.a)
         self._retenir(self.b)
