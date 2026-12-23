@@ -7,7 +7,7 @@ import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { AnnonceDuDevis, Suppose } from '../../../production/BandeauProvenanceProduction'
 import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
 import {
-  etatSimulation, kwcDeLaConception, MOTIF_PRODUCTION_NULLE, partDAutreTaille, productionComptee, productionNulleAvecPanneaux,
+  batterieDuDevis, etatSimulation, kwcDeLaConception, MOTIF_PRODUCTION_NULLE, partDAutreTaille, productionComptee, productionNulleAvecPanneaux,
 } from '../../../production/chiffresServis'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
 import { LEGENDE_REGLAGES } from '../../../production/nomsPertes'
@@ -779,11 +779,11 @@ export default function EtapeResultats({
       {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
           `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
       {simule && <RendementHorsPlage parcours={parcours} />}
-      {/* R104-11 — résultat incomplet (pas de tuiles) : la batterie du devis lié que la simulation ne compte pas reste dite
+      {/* R104-11 — résultat incomplet (pas de tuiles) : la batterie du devis (lié, ou reçu du lead) que la simulation ne compte pas reste dite
           (phrase et geste SERVIS, ceux de la tuile « De la consommation » du résultat complet). */}
-      {incomplet && data?.batterie_du_devis_non_simulee?.phrase && (
+      {incomplet && batterieDuDevis(data) && (
         <p className="cal-res-carte m-0" data-zone="batterie-du-devis" role="status">
-          {[data.batterie_du_devis_non_simulee.phrase, data.batterie_du_devis_non_simulee.geste].filter(Boolean).join(' ')}
+          {batterieDuDevis(data)}
         </p>
       )}
       {complet && (

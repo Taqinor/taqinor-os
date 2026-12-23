@@ -89,6 +89,14 @@ export function champDeLaConsommation(resultat, leadId = null) {
     : { texte: `${pour} la consommation du site : facture ou kWh par mois sur la fiche du lead, ou « Affiner ma consommation » à l’étape Panneaux.`, lien: null, libelle: null }
 }
 
+/** R104-11 — la batterie que le devis du dossier vend et que la simulation ne compte pas : UNE phrase et son geste, ou `null`.
+    `batterie_du_devis` (devis lié ou reçu du lead, consommation connue ou non) l'emporte ; `batterie_du_devis_non_simulee`
+    (servie avec la seule part couverte) n'est que le repli d'un serveur d'avant : jamais les deux à l'écran. */
+export function batterieDuDevis(resultat) {
+  const servie = resultat?.batterie_du_devis ?? resultat?.batterie_du_devis_non_simulee
+  return servie?.phrase ? [servie.phrase, servie.geste].filter(Boolean).join(' ') : null
+}
+
 /* ---------------------------------------------------------------------------
    LA PART DE LA CONSOMMATION — les trois lectures de l'atelier, une seule fois.
    --------------------------------------------------------------------------- */

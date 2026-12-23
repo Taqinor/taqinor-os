@@ -469,6 +469,22 @@ class EcartDevisTest(BaseApiCalepinage):
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
 
+    def test_r104_11_resultat_servi_dit_la_batterie_le_rapport_ne_la_recoit_pas(self):
+        """Bout en bout : le devis lié vend une batterie, la simulation n'a ni batterie ni consommation."""
+        from apps.ventes.models import LigneDevis
+
+        calepinage = self._calepinage()
+        LigneDevis.objects.create(devis=self.devis, designation='Batterie lithium 5 kWh', quantite=1,
+                                  prix_unitaire=Decimal('100'))
+        servi = resultat_calepinage(Calepinage.objects.get(pk=calepinage.pk), materiel=MATERIEL)
+        self.assertNotIn('batterie_du_devis', servi)
+        with mock.patch('apps.calepinage.views.electrique.resultat_calepinage', return_value=servi):
+            reponse = self.api.get('/api/django/calepinage/calepinages/%d/resultat/' % calepinage.pk)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertNotIn('batterie_du_devis_non_simulee', reponse.data)
+        self.assertEqual((reponse.data['batterie_du_devis']['lie'], reponse.data['batterie_du_devis']['reference']),
+                         (True, 'DEV-202610-0648'))
+
 
 class EcartDevisSansRenduTest(SimpleTestCase):
     """L'écart de l'atelier lit la figure du devis par le sélecteur YSERV8,
@@ -696,6 +712,65 @@ class EcartDevisMotifTest(SimpleTestCase):
         for rien in (cles(avec), cles(sans_taux), cles(sans, elements=('panneau',)), cles(sans, societe=9),
                      cles(sans, devis_id=None), cles(None)):
             self.assertNotIn('batterie_du_devis_non_simulee', rien)
+
+    def _batterie(self, servi, *, lignes=(('batterie', ''),), devis_id=71, option='avec', deux=False,
+                  recu=True, societe=3):
+        """``avec_batterie_du_devis`` sur un devis double : lié (``devis_id``), sinon le dernier reçu du lead."""
+        from apps.calepinage.services.ecart_devis import avec_batterie_du_devis
+
+        devis = SimpleNamespace(pk=71, company_id=societe, reference='DEV-202611-0071', is_active=True)
+        calepinage = SimpleNamespace(devis_id=devis_id, company_id=3, lead_id=5, company=None)
+        conception = {'devis': 71, 'recu': True, 'option': option, 'deux_options': deux}
+        with mock.patch('apps.ventes.selectors.get_devis_by_pk', return_value=devis), \
+                mock.patch('apps.ventes.selectors_calepinage.devis_lu_par_pk', return_value=devis), \
+                mock.patch('apps.calepinage.services.devis_retenu.conception_du_devis_lie', return_value=conception), \
+                mock.patch('apps.calepinage.services.devis_retenu._devis_recu_du_calepinage',
+                           return_value=conception if recu else None), \
+                mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis',
+                           return_value=[{'element': e, 'variante': v, 'produit': i}
+                                         for i, (e, v) in enumerate(lignes, 1)]):
+            return avec_batterie_du_devis(servi, calepinage).get('batterie_du_devis')
+
+    SANS_PART = {'simule': True, 'autoconsommation': {'taux_couverture': None, 'motif_absence': 'Aucune courbe.'},
+                 'batterie': None}
+
+    def test_r104_11_devis_lie_dite_sans_consommation(self):
+        """Aucune part de la consommation : l'ancienne clé se tait, la nouvelle est servie, mot pour mot."""
+        self.assertEqual(self._batterie(self.SANS_PART), CONTRAT['batterie_du_devis'])
+        avec_part = dict(self.SANS_PART, autoconsommation={'taux_couverture': 0.52})
+        self.assertEqual(self._batterie(avec_part), CONTRAT['batterie_du_devis'])
+
+    def test_r104_11_devis_recu_du_lead_non_lie(self):
+        dite = self._batterie(self.SANS_PART, devis_id=None)
+        self.assertIs(dite['lie'], False)
+        self.assertEqual(dite['phrase'], CONTRAT['batterie_du_devis']['phrase'])
+        self.assertEqual(dite['geste'], CONTRAT['batterie_du_devis_option']['geste'])
+
+    def test_r104_11_deux_options_jamais_affirmer_la_batterie_de_l_autre(self):
+        """Option « sans » retenue : la batterie, marquée « avec » ou commune (devis « Les deux »), est une option."""
+        for variante in ('avec', ''):
+            self.assertEqual(self._batterie(self.SANS_PART, devis_id=None, option='sans', deux=True,
+                                            lignes=(('batterie', variante),)), CONTRAT['batterie_du_devis_option'])
+        self.assertIn('comporte une batterie', self._batterie(
+            self.SANS_PART, option='avec', deux=True, lignes=(('batterie', 'avec'),))['phrase'])
+
+    def test_r104_11_rien_a_dire_cle_absente(self):
+        avec = dict(self.SANS_PART, batterie={'groupes': [{'groupe': 'G1'}]})
+        for rien in (self._batterie(avec), self._batterie(dict(self.SANS_PART, simule=False)),
+                     self._batterie(self.SANS_PART, lignes=(('panneau', ''),)),
+                     self._batterie(self.SANS_PART, devis_id=None, recu=False),
+                     self._batterie(self.SANS_PART, devis_id=None, societe=9),
+                     self._batterie(self.SANS_PART, societe=9)):
+            self.assertIsNone(rien)
+
+    def test_r104_11_le_rapport_ne_change_pas(self):
+        """Le rapport lit la clé d'avant ; la nouvelle ne lui parvient pas et n'y changerait aucune phrase."""
+        from apps.calepinage.services.rapport import phrase_batterie_du_devis
+
+        ancienne = {'batterie_du_devis_non_simulee': CONTRAT['batterie_du_devis_non_simulee']}
+        neuve = {'batterie_du_devis': CONTRAT['batterie_du_devis']}
+        self.assertEqual(phrase_batterie_du_devis(dict(ancienne, **neuve)), phrase_batterie_du_devis(ancienne))
+        self.assertEqual(phrase_batterie_du_devis(neuve), phrase_batterie_du_devis({}))
 
     def test_le_contrat_porte_la_cle_dans_chaque_exemple(self):
         for etat in ('exemple', 'exemple_perime', 'exemple_vide', 'exemple_ecart_devis'):

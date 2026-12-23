@@ -151,6 +151,64 @@ def _ecart_devis(calepinage, p50):
     return _ecart_devis_et_motif(calepinage, p50)[0]
 
 
+#: R104-11 — la même batterie dite SANS condition sur la consommation, et pour le devis du lead non lié. Une option
+#: que le devis n'a pas retenue se dit « propose », jamais « comporte ».
+PHRASE_DEVIS_AVEC_BATTERIE = 'Le devis%s comporte une batterie : ces résultats sont calculés sans batterie.'
+PHRASE_DEVIS_OPTION_BATTERIE = (
+    'Le devis%s propose une option avec batterie : ces résultats sont calculés sans batterie.')
+
+
+def _devis_du_dossier(calepinage):
+    """``(devis, lignes, conception retenue, lié)`` : le devis lié, sinon — sans devis lié — le dernier devis reçu
+    du lead (``devis_retenu._devis_recu_du_calepinage``) ; ``(None, [], {}, False)`` sans devis de la société."""
+    from .batterie_du_dossier import devis_et_lignes
+    from .devis_retenu import _devis_recu_du_calepinage, conception_du_devis_lie
+
+    if getattr(calepinage, 'devis_id', None):
+        devis, lignes = devis_et_lignes(calepinage)
+        return devis, lignes, (conception_du_devis_lie(calepinage) if lignes else None) or {}, True
+    retenue = _devis_recu_du_calepinage(calepinage)
+    if not retenue:
+        return None, [], {}, False
+    from apps.ventes.selectors_calepinage import devis_lu_par_pk
+
+    from .arbitrage_devis import _lignes_du_devis
+
+    devis = devis_lu_par_pk(retenue['devis'])
+    if devis is None or devis.company_id != getattr(calepinage, 'company_id', None):
+        return None, [], {}, False
+    return devis, _lignes_du_devis(devis), retenue, False
+
+
+def _batterie_retenue(lignes, conception):
+    """Vrai : l'option retenue du devis (ou sa seule option) porte la batterie. L'option « sans » d'un devis à deux
+    options n'en a jamais, même quand la ligne est commune (scénario « Les deux », ``domain.lignes``)."""
+    option = conception.get('option')
+    if conception.get('deux_options') and option == 'sans':
+        return False
+    return any((ligne.get('variante') or option) == option for ligne in lignes)
+
+
+def avec_batterie_du_devis(servi, calepinage):
+    """R104-11 — ``servi`` (``GET resultat/``) avec ``batterie_du_devis`` ``{reference, lie, phrase, geste}`` quand une
+    simulation SANS batterie est servie alors que le devis du dossier en vend une ; ``servi`` inchangé sinon. Posée par
+    la vue seule : dans ``resultat_calepinage`` elle changerait l'empreinte des documents remis. Lecture pure."""
+    if not servi.get('simule') or (servi.get('batterie') or {}).get('groupes'):
+        return servi
+    devis, lignes, conception, lie = _devis_du_dossier(calepinage)
+    batteries = [ligne for ligne in lignes if ligne['element'] == 'batterie']
+    if not batteries:
+        return servi
+    from .batterie_du_devis import geste_pour_la_compter
+
+    phrase = (PHRASE_DEVIS_AVEC_BATTERIE if _batterie_retenue(batteries, conception)
+              else PHRASE_DEVIS_OPTION_BATTERIE)
+    reference = devis.reference or ''
+    return dict(servi, batterie_du_devis={
+        'reference': reference, 'lie': lie, 'phrase': phrase % (' ' + reference if reference else ''),
+        'geste': geste_pour_la_compter(servi.get('batterie'), calepinage)})
+
+
 def suivre_le_calepinage(devis, elements):
     """P98-03 — la prochaine mise à jour pose l'article désigné au calepinage
     (``apps.ventes.services.suivre_le_calepinage``), passé par ce module déjà importateur de ventes

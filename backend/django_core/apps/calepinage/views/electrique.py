@@ -39,6 +39,7 @@ from ..permissions import (
 from ..champs_entree import corps_entree_resserre, refuser_caractere_interdit
 from ..serializers import forme_du_contrat, forme_reponse
 from ..services.arbitrage_devis import signaler_ecart_devis
+from ..services.ecart_devis import avec_batterie_du_devis
 from ..services.electrique import (
     CLE_PUBLICATION, EntreeInvalide, TemperaturesInvalides, enregistrer_entree,
     entree_electrique_servie, entree_stockee, evaluation_electrique,
@@ -154,6 +155,7 @@ class ElectriqueActionsMixin:
                 if variante is None:
                     servi = avec_nature(resultat_calepinage(calepinage))
                     ranger_jugement(calepinage, servi)
+                    servi = avec_batterie_du_devis(servi, calepinage)
                     return Response(_avec_note_interne(_avec_refus_de_conception(
                         avec_motifs_lisibles(servi), calepinage), calepinage))
                 # Lot 2 critique #17 — la simulation servie est celle de LA
@@ -161,6 +163,7 @@ class ElectriqueActionsMixin:
                 servi = avec_nature(resultat_calepinage(
                     calepinage, layout=variante.roof_layout,
                     porteur_simulation=variante))
+                servi = dict(avec_batterie_du_devis(servi, calepinage))
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
             return Response(_avec_note_interne(
                 _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante))

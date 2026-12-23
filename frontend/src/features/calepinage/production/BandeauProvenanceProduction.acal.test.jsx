@@ -459,4 +459,14 @@ describe('R104-11 — la batterie du devis non simulée est dite sur chaque éta
     expect(t.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
     expect(t.querySelector('[data-tuile="batterie-du-devis"]')).toHaveTextContent(servie.phrase)
   })
+
+  it('`batterie_du_devis` servie (devis du lead, sans consommation) : dite sans l’ancienne clé, et seule quand les deux le sont', () => {
+    const neuve = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_option')
+    const d = { ...base(), batterie_du_devis: neuve }
+    d.autoconsommation = { ...d.autoconsommation, taux_couverture: null }
+    expect(tuile(d).querySelector('[data-tuile="batterie-du-devis"]').textContent).toBe(`${neuve.phrase} ${neuve.geste}`)
+    cleanup()
+    delete d.batterie_du_devis_non_simulee
+    expect(tuile(d).querySelector('[data-tuile="batterie-du-devis"]').textContent).toBe(`${neuve.phrase} ${neuve.geste}`)
+  })
 })

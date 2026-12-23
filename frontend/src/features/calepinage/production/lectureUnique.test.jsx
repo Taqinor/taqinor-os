@@ -531,18 +531,20 @@ describe('Étape Résultats — batterie du devis non simulée, résultat incomp
   })
   afterEach(() => { configure({ asyncUtilTimeout: 1000 }) })
 
-  it('la phrase et le geste servis sont à l’écran sans les tuiles', async () => {
+  // Serveur d'avant (`batterie_du_devis_non_simulee` seule), puis les DEUX clés : une seule phrase, la nouvelle (R104-11).
+  it.each([[['batterie_du_devis_non_simulee']], [['batterie_du_devis_non_simulee', 'batterie_du_devis']]])('la phrase et le geste servis sont à l’écran sans les tuiles (%s)', async (cles) => {
     const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
-    const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
+    const servie = exempleContrat('calepinage', 'calepinage_resultat', cles.at(-1))
     d.production.total = { ...d.production.total, complete: false }
     // GET calepinages/<id>/resultat/ (contrat calepinage_resultat.json) : l'enveloppe axios passe par un helper, la garde des
     // formes apparie par nom de fonction et confondrait ce `resultat` avec `moteur.resultat` (job).
     const lecture = (data) => ({ data })
-    Object.assign(d, { simule: true, simulation_perimee: false, batterie_du_devis_non_simulee: servie })
+    Object.assign(d, { simule: true, simulation_perimee: false },
+      Object.fromEntries(cles.map((cle) => [cle, exempleContrat('calepinage', 'calepinage_resultat', cle)])))
     calepinageApi.calepinages.resultat.mockResolvedValue(lecture(d))
     render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
     await waitFor(() => expect(document.querySelector('[data-zone="batterie-du-devis"]')).not.toBeNull())
-    expect(document.querySelector('[data-zone="batterie-du-devis"]')).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
+    expect(document.querySelector('[data-zone="batterie-du-devis"]').textContent).toBe(`${servie.phrase} ${servie.geste}`)
     expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
   })
 })
