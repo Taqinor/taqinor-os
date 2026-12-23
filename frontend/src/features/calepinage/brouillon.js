@@ -210,6 +210,8 @@ export function creerGestionnaireBrouillon({
   // T4-U4-025 — l'empreinte de référence connue de l'appelant (le dernier document enregistré), prise par `demarrer()`
   // à la place de la scène courante : une modification faite pendant l'enregistrement reste à brouillonner.
   referenceInitiale = () => null,
+  // ACAL1661 — vrai tant que l'utilisateur n'a fait aucun geste : ce que l'outil réécrit seul devient la référence.
+  aucunGeste = () => false,
   minuteur = {
     definir: (fn, ms) => setInterval(fn, ms),
     annuler: (id) => clearInterval(id),
@@ -244,6 +246,7 @@ export function creerGestionnaireBrouillon({
       dernierHashEcrit = h
       return false
     }
+    if (aucunGeste()) { dernierHashEcrit = h; return false }
     if (h === dernierHashEcrit) return false
     dernierHashEcrit = h
     return ecrireBrouillon(storage, cle, layout)
@@ -273,6 +276,7 @@ export function creerGestionnaireBrouillon({
       dernierHashEcrit = h
       return false
     }
+    if (aucunGeste()) { hashEnAttente = null; dernierHashEcrit = h; return false }
     if (h === dernierHashEcrit) {
       hashEnAttente = null
       return false

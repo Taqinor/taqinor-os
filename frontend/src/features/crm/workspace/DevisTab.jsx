@@ -163,7 +163,7 @@ function BlocCatalogueCi({ devisAuto, leadId }) {
 
 export default function DevisTab({
   state, onAction, wa, onWaToggle, onWaLangue, onWaPreview, onWaReset,
-  kwcCible: kwcCiblePortee, onKwcCibleChange,
+  kwcCible: kwcCiblePortee, onKwcCibleChange, kwcRefus, onKwcRefusChange,
 }) {
   // ADRG121 — « Créer le chantier » : la règle de la route (ventes_creer, ou le palier).
   const droitVentesCreer = useDroitMetier('ventes_creer')
@@ -345,6 +345,8 @@ export default function DevisTab({
               className="lw-devis-kwc-input"
               value={kwcCible}
               onValue={setKwcCible}
+              refus={kwcRefus}
+              onRefus={onKwcRefusChange}
             />
           </div>}
         </div>

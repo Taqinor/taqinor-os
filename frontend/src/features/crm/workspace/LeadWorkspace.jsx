@@ -172,9 +172,11 @@ export default function LeadWorkspace({
       const evt = new CustomEvent(e.type, { detail: { ...(e.detail || {}), relayed: true } })
       requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(evt)))
     }
+    window.addEventListener('lw:show-kwc-cible', relay)
     window.addEventListener('lw:open-note-composer', relay)
     window.addEventListener('lw:open-whatsapp-composer', relay)
     return () => {
+      window.removeEventListener('lw:show-kwc-cible', relay)
       window.removeEventListener('lw:open-note-composer', relay)
       window.removeEventListener('lw:open-whatsapp-composer', relay)
     }
@@ -264,6 +266,14 @@ export default function LeadWorkspace({
   const kwcCible = kwcSaisie.leadId === leadId ? kwcSaisie.valeur : ''
   const onKwcCibleChange = useCallback(
     (valeur) => setKwcSaisie({ leadId, valeur }), [leadId])
+  // Une cible refusée (« 1.234,5 ») retient le devis des trois entrées : le
+  // refus est porté ici, l'onglet Devis n'étant pas toujours monté.
+  const [kwcRefusSaisi, setKwcRefusSaisi] = useState({ leadId: null, refus: null })
+  const kwcRefus = kwcRefusSaisi.leadId === leadId ? kwcRefusSaisi.refus : null
+  const onKwcRefusChange = useCallback(
+    (refus) => setKwcRefusSaisi({ leadId, refus }), [leadId])
+  const cibleRefusee = kwcRefus?.pour === kwcCible
+    && state.server?.type_installation !== 'agricole'
   // ALEA55 — format du PDF demandé sur la carte d'un devis EXISTANT ('onepage' |
   // null = premium) : un format, jamais un second devis.
   const [panelPdf, setPanelPdf] = useState(null)
@@ -468,6 +478,10 @@ export default function LeadWorkspace({
         // déjà de l'onglet, avec sa cible.
         const brut = (payload && typeof payload === 'object') ? payload : devisIntent(payload, kwcCible)
         const intent = (brut && typeof brut === 'object') ? brut : { mode: brut }
+        // « edit » ouvre le générateur, qui a son propre champ kWc.
+        if (cibleRefusee && intent.mode !== 'edit') {
+          return window.dispatchEvent(new CustomEvent('lw:show-kwc-cible'))
+        }
         return leaveGuard(() => {
           setDevisKwc(intent.targetKwc || null)
           setDevisPanel(intent.mode || 'auto')
@@ -543,7 +557,7 @@ export default function LeadWorkspace({
       case 'close': return leaveGuard(onClose)
       default: return undefined
     }
-  }, [doArchive, leaveGuard, onClose, setField, leadId, kwcCible,
+  }, [doArchive, leaveGuard, onClose, setField, leadId, kwcCible, cibleRefusee,
     changeStageConfirme, ouvrirConceptionToiture, demanderSaisie, apresGesteRelance, refreshHistorique, draft])
 
   // ── File de rafale (◀▶ + J/K), gardée par leaveGuard (draft flushé) ───────
@@ -942,6 +956,8 @@ export default function LeadWorkspace({
                 dispatch={draft.dispatch}
                 kwcCible={kwcCible}
                 onKwcCibleChange={onKwcCibleChange}
+                kwcRefus={kwcRefus}
+                onKwcRefusChange={onKwcRefusChange}
               />
             )}
           </div>
@@ -961,6 +977,8 @@ export default function LeadWorkspace({
               dispatch={draft.dispatch}
               kwcCible={kwcCible}
               onKwcCibleChange={onKwcCibleChange}
+              kwcRefus={kwcRefus}
+              onKwcRefusChange={onKwcRefusChange}
             />
           </SheetContent>
         </Sheet>
