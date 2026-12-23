@@ -87,6 +87,9 @@ function Dimensions({ cotes, relire, pans = null }) {
     relire()
   }
   const surSortie = cotes.mode === 'pan' ? appliquer : undefined
+  // Y3 — le bandeau nomme les champs refusés ; chacun porte sa phrase dessous.
+  const fautifs = [['longueur', 'Longueur'], ['largeur', 'Largeur']]
+    .filter(([cle]) => !desactive && refusCote(cle, valeurs[cle])).map(([, nom]) => nom)
   const paire = (id, v, suffixe, off, lecture = false) => ['longueur', 'largeur'].map((cle) => (
     <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
       onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture}
@@ -94,6 +97,7 @@ function Dimensions({ cotes, relire, pans = null }) {
   return (
     <div className="cal-toit-bloc cal-toit-bloc-dimensions">
       <SectionEtape titre="Dimensions">
+        {fautifs.length > 0 && <p className="cal-toit-erreur" role="status">{`À corriger dans Dimensions : ${fautifs.join(' et ')}.`}</p>}
         <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-toit-dimensions">
           {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', desactive, toitEntier)}
           {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer" disabled={cotes.desactive}>Créer le toit</button>}

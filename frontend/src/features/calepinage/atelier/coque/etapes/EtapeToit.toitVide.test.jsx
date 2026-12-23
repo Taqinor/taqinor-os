@@ -404,3 +404,23 @@ describe('M2 (lot 69) — une seule pente entre la carte et l’outil', () => {
     expect(screen.getByTestId('cal-toit-pente-carte').textContent).not.toContain('22°')
   })
 })
+
+describe('Y3 (lot 69) — une cote nulle ou négative se dit sous le champ, le bandeau le nomme', () => {
+  it('-5 : rien ne part au script, le champ est marqué', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'jeton-1' } })
+    const coter = vi.fn()
+    rendre({}, (hote) => {
+      hote.insertAdjacentHTML('beforeend', `<div id="rp9-pan-geometry"><input id="rp9-pan-largeur" value="8,6">
+        <input id="rp9-pan-longueur" value="12,4"><button id="rp9-pan-coter">Appliquer les cotes</button></div>`)
+    })
+    document.getElementById('rp9-pan-coter').addEventListener('click', coter)
+    await waitFor(() => expect(document.getElementById('cal-toit-longueur')).not.toBeNull())
+    const champ = document.getElementById('cal-toit-longueur')
+    fireEvent.change(champ, { target: { value: '-5' } })
+    fireEvent.submit(champ.closest('form'))
+    expect(screen.getByTestId('cal-toit-erreur-cote').textContent).toContain('Longueur : écrivez un nombre')
+    expect(screen.getByText('À corriger dans Dimensions : Longueur.')).toBeInTheDocument()
+    expect(champ.getAttribute('aria-invalid')).toBe('true')
+    expect(coter).not.toHaveBeenCalled()
+  })
+})
