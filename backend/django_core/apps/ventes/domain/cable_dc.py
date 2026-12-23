@@ -22,6 +22,14 @@ def _suit_les_paires(devis):
     return devis.statut == 'brouillon' and regles_au_moins(devis, REGLES_CORRIGEES_2710)
 
 
+def longueur_dc_du_calepinage(devis, layout=None):
+    """La longueur de liaison DC (aller simple, en mètres) que retient le calepinage lié, quel que soit le
+    statut du devis ; ``None`` sans longueur ou sans calepinage."""
+    from apps.ventes.conception.porte_calepinage import longueurs_de_cable_du_devis
+
+    return (longueurs_de_cable_du_devis(devis, layout) or {}).get('dc_m')
+
+
 def liaison_dc_du_devis(devis, layout=None):
     """``{'dc_m': float | None}`` : la longueur de liaison DC (aller simple) du calepinage lié ; ``None``
     quand ce devis n'a pas à la suivre (:func:`_suit_les_paires`) ou n'a pas de calepinage lié."""

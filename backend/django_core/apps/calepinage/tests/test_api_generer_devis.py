@@ -1132,10 +1132,32 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self.assertIn(PHRASE_LONGUEUR_DC_SUPPOSEE, self._generer())
         self.assertEqual(self._metres() % 60, 0, self._metres())
 
-    def _resynchroniser(self):
-        reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+    def _apercu(self):
+        reponse = self.api.get(f'{url_detail(self.calepinage.pk)}apercu-resync/')
         self.assertEqual(reponse.status_code, 200, reponse.data)
         return reponse.data
+
+    def _confirmer(self, jeton):
+        return self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/',
+                             {'apercu_confirme': True, 'jeton_apercu': jeton}, format='json')
+
+    def _resynchroniser(self):
+        reponse = self._confirmer(self._apercu()['jeton'])
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_longueur_changee_apres_l_apercu_la_confirmation_est_refusee(self):
+        self._saisir(dc_m=20)
+        self._generer()
+        depart = self._metres()
+        self._saisir(dc_m=41.2)
+        jeton = self._apercu()['jeton']
+        self._saisir(dc_m=600)
+        reponse = self._confirmer(jeton)
+        self.assertEqual((reponse.status_code, reponse.data.get('code')), (409, 'apercu_perime'), reponse.data)
+        self.assertEqual(self._metres(), depart)
+        self.assertEqual(self._confirmer(self._apercu()['jeton']).status_code, 200)
+        self.assertEqual(self._metres(), depart // 40 * 1200)
 
     def test_resynchronisation_d_un_brouillon_porte_la_longueur_saisie_apres(self):
         self._generer()

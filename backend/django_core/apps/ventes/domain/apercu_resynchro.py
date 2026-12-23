@@ -85,7 +85,8 @@ def ecarts_de_lignes(avant, apres):
 
 def jeton_de_resynchronisation(devis, layout, designations=None):
     """Revue du 26/11 — l'empreinte des ENTRÉES d'une resynchronisation (rien n'est stocké) : le document
-    du calepinage (aux surfaces chiffrées), l'onduleur et la batterie désignés, et l'état du devis que
+    du calepinage (aux surfaces chiffrées), sa longueur de liaison DC (elle vit hors du document et fixe
+    le câble chiffré), l'onduleur et la batterie désignés, et l'état du devis que
     ``reconcilier`` lit (statut, empreinte de pose, marqueur des désignations, scénario, lignes). Même
     calcul à l'aperçu et à la confirmation : différent ⇒ l'aperçu ne décrit plus ce qui serait écrit."""
     import hashlib
@@ -93,8 +94,11 @@ def jeton_de_resynchronisation(devis, layout, designations=None):
 
     from apps.ventes.models import Devis
 
+    from .cable_dc import longueur_dc_du_calepinage
+
     frais = Devis.objects.get(pk=devis.pk)
     entrees = {
+        'longueur_dc_m': longueur_dc_du_calepinage(frais, layout),
         'layout': layout if isinstance(layout, dict) else {},
         'designations': {cle: (designations or {}).get(cle) for cle in ('onduleur', 'batterie')},
         'devis': {'statut': frais.statut, 'layout_hash': frais.layout_hash or '',
