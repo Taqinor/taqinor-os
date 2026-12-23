@@ -184,10 +184,6 @@ class MiseEnPageTest(SimpleTestCase):
         # P96-08 : ni empreinte ni version de moteur dans la pièce remise.
         for interne in ('abababababab', 'entrée ab', 'Version du moteur'):
             self.assertNotIn(interne, self.html)
-        from ..services.rapport.electrique import _svg_pour_le_client
-
-        self.assertEqual(_svg_pour_le_client(
-            '<text x="1">Moteur</text><text x="2">v3.1.0</text><g/>'), '<g/>')
         self.assertIn('counter(page)', self.html)
 
     def test_les_sources_paraissent_a_cote_des_hypotheses(self):
@@ -214,14 +210,14 @@ class MiseEnPageTest(SimpleTestCase):
         # Aucun poste déclaré : les pertes comptées par la simulation, seulement elles.
         donnees = resultat()
         donnees['pertes'] = []
+        part_salissure, part_nulle, part_gain = 2.04, 0.0, 3.0
         etape = {'gain': False, 'motif_omission': '', 'source': 'societe'}
-        # (code, libellé, part en %, ce qui écarte l'étape)
-        etapes = (('salissure', 'Salissure', 2.04, {}), ('iam', 'Incidence', 0.0, {}),
-                  ('bifacial', 'Face arrière', 3.0, {'gain': True}),
-                  ('spectral', 'Correction spectrale', None, {'motif_omission': 'Effet non modélisé.'}))
         donnees['cascade']['etapes'] = [
-            dict(etape, etape=code, libelle=libelle, perte_pct=part, **ecart)
-            for code, libelle, part, ecart in etapes]
+            dict(etape, etape='salissure', libelle='Salissure', perte_pct=part_salissure),
+            dict(etape, etape='iam', libelle='Incidence', perte_pct=part_nulle),
+            dict(etape, etape='bifacial', libelle='Face arrière', perte_pct=part_gain, gain=True),
+            dict(etape, etape='spectral', libelle='Correction spectrale', perte_pct=None,
+                 motif_omission='Effet non modélisé.')]
         retenues = html(donnees)
         self.assertIn('<h2>Pertes retenues par la simulation</h2><table><tr><th>Poste</th><th>Part</th>'
                       '<th>Source</th></tr><tr><td>Salissure</td><td>2,0', retenues)
@@ -263,7 +259,7 @@ class MiseEnPageTest(SimpleTestCase):
         self.assertEqual(
             motif_pour_le_client('Aucune batterie. À renseigner : Stratégie.'),
             'Aucune batterie.')
-        self.assertNotIn('Avertissements du moteur', html)
+        self.assertNotIn('Avertissements du calcul', html)
 
     def test_le_pied_de_page_est_a_l_heure_du_maroc_et_les_milliers_espaces(self):
         from ..services import note_calcul

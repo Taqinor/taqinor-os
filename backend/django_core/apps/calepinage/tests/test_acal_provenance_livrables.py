@@ -85,9 +85,10 @@ class ProvenanceLivrablesTest(SimpleTestCase):
         self.assertEqual(provenance['version_simulation'],
                          self.entete['version_simulation'])
         pied = pied_html(provenance)
-        self.assertIn('entrée %s' % self.empreinte[:12], pied)
-        self.assertIn('simulation %s' % self.entete['version_simulation'],
-                      pied)
+        # R92-10 : la provenance reste dans l'application, pas sur le papier.
+        for interne in (self.empreinte[:12], 'entrée ', 'simulation ',
+                        'moteur '):
+            self.assertNotIn(interne, pied)
 
     def test_rapport_imprime_l_empreinte_de_la_simulation(self):
         nu = SimpleNamespace(company=None, client_id=None, lead_id=None,

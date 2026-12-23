@@ -233,10 +233,10 @@ describe('QJW10 — les tables restent celles que la page attend', () => {
     expect((bloc.match(/siKind: '/g) || [])).toHaveLength(2);
   });
 
-  it('PROFONDS déclare sept chapitres (RWEB24 : + la carte « Gain net »), chacun avec son enveloppe', () => {
+  it('PROFONDS déclare huit chapitres (RWEB24 : + la carte « Gain net » ; P97-08 : + la phrase « remplacement de l’onduleur »), chacun avec son enveloppe', () => {
     const bloc = LIAISONS.slice(LIAISONS.indexOf('export const PROFONDS'));
-    expect((bloc.match(/profond</g) || [])).toHaveLength(7);
-    expect((bloc.match(/^\s{4}enveloppe: '/gm) || [])).toHaveLength(7);
+    expect((bloc.match(/profond</g) || [])).toHaveLength(8);
+    expect((bloc.match(/^\s{4}enveloppe: '/gm) || [])).toHaveLength(8);
   });
 
   it('RWEB24 — une autre taille MASQUE la carte « Gain net » (le détail de taille ne sert aucun net), le retour la restaure', () => {

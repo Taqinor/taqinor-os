@@ -39,7 +39,7 @@ __all__ = [
     'NON_CALCULEE', 'NON_PUBLIEE', 'TITRE_FEUILLE', 'ENTETES',
     'LIBELLE_EMPREINTE_LAYOUT', 'LIBELLE_EMPREINTE_SIMULATION',
     'lignes_de_provenance', 'texte_de_ligne', 'lignes_json',
-    'provenance_de_simulation',
+    'provenance_de_simulation', 'sans_les_internes',
 ]
 
 #: La feuille du classeur XLSX, et ses deux colonnes.
@@ -67,6 +67,14 @@ def lignes_de_provenance(calepinage):
         libelle, valeur = ligne[0], ligne[1] if len(ligne) > 1 else ''
         lignes.append((str(libelle), _texte(valeur) or NON_PUBLIEE))
     return lignes
+
+
+def sans_les_internes(lignes):
+    """Les lignes d'un fichier REMIS (calque DXF, classeur XLSX) : ni version
+    de moteur ni empreinte. Elles restent au CSV et au JSON, et à l'écran."""
+    internes = ('Version du moteur', LIBELLE_EMPREINTE_LAYOUT,
+                LIBELLE_EMPREINTE_SIMULATION)
+    return [ligne for ligne in lignes if ligne[0] not in internes]
 
 
 def texte_de_ligne(ligne):

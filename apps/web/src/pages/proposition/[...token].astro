@@ -242,7 +242,6 @@ import {
   HOURS_PER_DAY,
   readFicheBatterie,
   batterySimParamsFromFiche,
-  sliderSelfConsumptionPct,
 } from '../../lib/batterySim';
 import { renderProposalChart, resolveSeries } from '../../lib/proposalChart';
 // PV80 — logique PURE de la refonte : route catch-all (token = dernier segment)
@@ -309,6 +308,10 @@ import { NON_RENTABILISE_25, libellesEconomie, libellesRetour, phraseRentabilise
 import { garantieBatterieAns, garantieOnduleurAns, garantiesPanneauxAns } from '../../lib/proposition/garanties';
 import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/proposition/cumulOption';
 import { ctaEstUnStatut, libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
+import { tauxAnnuelsCran } from '../../lib/proposition/batterieAnnee';
+import { phraseRemplacementOnduleur } from '../../lib/proposition/remplacementOnduleur';
+import { lienDevisActualise, libellesHorsSignature } from '../../lib/proposition/horsSignature';
+import { libellesVue3d, modulesHorsToiture } from '../../lib/proposition/champSol'; // P97-01
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
 // fiche du panneau RÉELLEMENT devisé (catégorie « Panneaux photovoltaïques »).
 import { ficheBySlug } from '../../lib/fiches';
@@ -572,11 +575,14 @@ const offerState = ok ? resolveOfferState(data!) : 'live';
 // CADV136 — « visite d'abord » : signature fermée par le serveur (clé `visite_client` absente = ouverte, la page d'avant).
 const visiteClient = ok ? lireVisiteClient(data) : null, visiteFermee = visiteClient?.signature_ouverte === false && offerState === 'live';
 const ctaStatut = ctaEstUnStatut(visiteFermee, visiteClient?.etat); // T2-06 — visite faite, devis final pas prêt : une ligne d'état, pas un bouton.
-const versSigner = libellesVersSigner(visiteFermee, visiteClient?.etat); // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR536 — version REMPLACÉE : « remplacée par <référence> » + lien vers la
 // version en vigueur quand elle a été envoyée (jamais une redirection, jamais
 // le contenu de la nouvelle version sous ce jeton).
 const remplacement = ok ? resolveRemplacement(data!) : null;
+// P97-06 — une offre qui ne se signe plus (nouvelle version, date passée, refus, retrait) le dit dès le haut
+// de la page et n'invite nulle part à signer.
+const horsSignature = ok ? libellesHorsSignature(offerState, remplacement, data?.reference || q?.ref || '') : null;
+const versSigner = { ...libellesVersSigner(visiteFermee, visiteClient?.etat), ...horsSignature }; // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR627 (D-QJR5-6) — le texte CLIENT du champ « Notes » du devis, le même que
 // le PDF imprime ; absent ou vide → aucun bloc.
 const noteClient = ok ? resolveNoteClient(data!) : null;
@@ -584,7 +590,10 @@ const noteClient = ok ? resolveNoteClient(data!) : null;
 const emetteur = identiteEmetteur(data && 'emetteur' in data ? data.emetteur : undefined);
 
 // ACAL314 — chemin du proxy Django ; ASEC53 — chargé par le relais same-origin (preuve OTP).
-const roofImg = urlAfficheToiture(API_BASE, data?.roof_image_url) ? relaisAfficheToiture(token) : null;
+// P97-03 — l'image d'étude d'un toit qui porte une zone réservée a été prise avec son repère interne écrit
+// dessus (« Bande technique — interdite ») : elle n'est pas montrée au client, la vue 3D suffit.
+const roofImg = urlAfficheToiture(API_BASE, data?.roof_image_url) && !data?.roof_layout?.exclusionZones?.length
+  ? relaisAfficheToiture(token) : null;
 const clientName = data?.client_name || q?.client_name || 'Client';
 const reference = data?.reference || q?.ref || '';
 const proposalDate = data?.date || q?.date || '';
@@ -1254,12 +1263,10 @@ const batteryInitial = showBatterySim && batterySimParams.ok && batteryReadingIn
     })
   : null;
 const coverageBandsInitial = batteryReadingInitial?.bands ?? null;
-// D-ACAL-311 — « Autoconsommation » du curseur : au compteur quand l'étude lit le
-// calepinage (un cran du calepinage est servi), définition du moteur sinon.
-const batteryAuCompteur = !!batteryCoverage?.pas.some((p) => p.source === 'calepinage');
-const batterySliderAutoconsoInitial = batteryInitial && batterySimParams.ok
-  ? sliderSelfConsumptionPct(batteryInitial, batterySimParams.oneWayEfficiency, batteryAuCompteur)
-  : null;
+// P97-04 — les deux taux du bloc sont ceux de l'ANNÉE du cran : une seule valeur par grandeur sur la page.
+const prodAnnuelleBatterieKwh = dimAvec?.productionAnnuelleKwh ?? prodKwh;
+const batteryTauxInitial = tauxAnnuelsCran(
+  batteryCoverage?.pas.find((p) => p.nbPacks === batterySimInitialN), prodAnnuelleBatterieKwh);
 // R4 — le bloc est ATTENDU quand le devis porte une batterie simulable ; il est
 // AFFICHABLE quand sa couverture est lue. Attendu sans être affichable : la phrase
 // (#battery-sim-indisponible) le dit, jamais un bloc qui disparaît en silence. Elle
@@ -1269,13 +1276,10 @@ const batteryBlocState = batteryBlockState({
   affichable: showBatterySim && !!batteryInitial,
   omissionNommee: !!batterySimOmissionMotif,
 });
-// UNE SEULE SOURCE POUR TOUTE LA LIGNE (correction du 26/08/2026). Le dessin,
-// les trois kWh de la journée type ET le taux de couverture viennent TOUS du
-// moteur, ou TOUS du simulateur client — jamais un mélange : un graphe servi
-// à côté de chiffres simulés, c'est une page qui se contredit. Et le taux
-// affiché ici est celui du JOUR dessiné (`couverturePct` du mois servi), pas
-// celui de l'année : le taux annuel n'apparaît que sur le repère d'autonomie,
-// qui le nomme explicitement.
+// UNE SEULE SOURCE POUR TOUTE LA LIGNE (correction du 26/08/2026). Le dessin et
+// les trois kWh de la journée type viennent TOUS du moteur, ou TOUS du simulateur
+// client — jamais un mélange : un graphe servi à côté de chiffres simulés, c'est
+// une page qui se contredit. Les deux taux sont ceux de l'année (P97-04) et le disent.
 // Cran du calepinage : aucune bande horaire servie ⇒ aucun dessin (jamais celui du simulateur).
 const batterySplitSvgInitial = coverageBandsInitial
   ? renderBatterySplitSvg(coverageBandsInitial, undefined, 'fr')
@@ -1283,7 +1287,6 @@ const batterySplitSvgInitial = coverageBandsInitial
 const batteryDayDirectKwh = batteryReadingInitial?.directKwh ?? 0;
 const batteryDayBatteryKwh = batteryReadingInitial?.batteryKwh ?? 0;
 const batteryDayGridKwh = batteryReadingInitial?.gridKwh ?? 0;
-const batteryCoveragePctInitial = batteryReadingInitial?.couverturePct ?? null;
 const batteryAnnualInitial = batteryReadingInitial?.source === 'calepinage';
 // ORDRE FONDATEUR — un palier du balayage RÉEL dont nb_packs == N a un prix
 // TTC RÉEL (cout_ttc), qu'il coïncide ou non avec l'option « avec batterie »
@@ -1386,10 +1389,8 @@ const batterySimConfig = showBatterySim
             pas: batteryCoverage.pas.map((p) => ({
               n: p.nbPacks,
               remplit: p.seRemplitTousLesJours,
-              // Chaque mois porte SON taux de journée : c'est lui qu'affiche la
-              // ligne de chiffres. Le taux ANNUEL du cran n'est pas embarqué —
-              // rien ne le lit ici, et il n'habille que le repère d'autonomie,
-              // rendu côté serveur.
+              // P97-04 — les deux taux de l'année du cran, ceux que la ligne affiche.
+              taux: tauxAnnuelsCran(p, prodAnnuelleBatterieKwh),
               jours: p.joursTypes,
               // D-ACAL-311 — cran du calepinage : ses chiffres de l'année.
               annee: p.source === 'calepinage' && p.jourMoyen
@@ -1796,7 +1797,7 @@ const callbackHref = ok ? `tel:${TAQINOR_TEL}` : '';
 // point de décision de la page lisent comme du remplissage. Prérempli DISTINCT
 // par intention (voir whatsappLinkForIntent) ; waLinkVoice sert l'invitation
 // à la note vocale (canal natif WhatsApp, plus rapide pour beaucoup de clients).
-const waLinkDiscuss = ok ? whatsappLinkForIntent(reference, 'discuss') : '';
+const waLinkDiscuss = horsSignature?.action.externe ? horsSignature.action.href : ok ? whatsappLinkForIntent(reference, 'discuss') : '';
 const waLinkQuestion = ok ? whatsappLinkForIntent(reference, 'question') : '';
 const waLinkVoice = ok ? whatsappLinkForIntent(reference, 'voice') : '';
 
@@ -1848,6 +1849,8 @@ const showPdfVariants = ok ? showVariantSelector(data!) : false;
 const roofLayout = ok ? parseRoofLayout(data?.roof_layout) : null;
 const viewerModel = roofLayout ? buildViewerModel(roofLayout) : null;
 const show3d = !!viewerModel && viewerModel.totalPanels >= 0;
+// P97-01 — un devis tout au sol : la vue montre le champ au sol, et ses textes parlent du terrain.
+const solSeul = !!viewerModel && viewerModel.zones.every((z) => z.auSol), textes3d = libellesVue3d(viewerModel);
 // PVUNI (fondateur 2026-08-18) — LE CALEPINAGE 3D EST-IL PÉRIMÉ ?
 // Servi par le backend, jamais recalculé ici : c'est lui qui compare le compte
 // de panneaux pour lequel la 3D a été jouée à celui des LIGNES du devis (la
@@ -1860,8 +1863,8 @@ const layoutPanneaux = layoutStale ? (data?.layout_nb_panneaux ?? null) : null;
 // WJ118 — contour [lat,lng] (convention captureOutline) pour draper la VRAIE photo
 // satellite (buildPublicRoofImageSpec) ; vide sans roof_layout : aucun appel réseau.
 // ACON93 — « vue simplifiée » : modules dessinés / modules posés (`geometry.count`).
-const vueSimplifiee = viewerModel?.simplifie && roofLayout ? { dessines: formatNumber(viewerModel.totalPanels), poses: formatNumber(roofLayout.zones.reduce((n, z, i) => n + Math.max(z.geometry?.count ?? 0, viewerModel.zones[i].panels.length), 0)) } : null;
-const roofOutlineLatLng = roofLayout ? roofLayoutOutlineLatLng(roofLayout) : [];
+const vueSimplifiee = viewerModel?.simplifie && roofLayout ? { dessines: formatNumber(viewerModel.totalPanels), poses: formatNumber(roofLayout.zones.reduce((n, z, i) => n + Math.max(z.geometry?.count ?? 0, viewerModel.zones[i].panels.length), modulesHorsToiture(roofLayout))) } : null;
+const roofOutlineLatLng = roofLayout && !solSeul ? roofLayoutOutlineLatLng(roofLayout) : [];
 // Absente (lien standard, backend antérieur, forme invalide) → null : configuration et page d'aujourd'hui, au bit près.
 const visionneuseSoleil = show3d ? lireVisionneuseSoleil(data, roofLayout) : null;
 const viewerConfig = show3d ? JSON.stringify({ model: viewerModel, roofOutlineLatLng, layout: roofLayout }) : null;
@@ -2151,6 +2154,8 @@ const cumul25Avec = ok ? cumulAnnuelServi(data, true) : [];
 /** La série de L'OPTION RETENUE au devis — jamais un mélange, jamais une
  *  seconde série à côté du prix officiel. Vide ⇒ aucun tableau. */
 const cumul25 = recoVariante === 'avec' ? cumul25Avec : cumul25Sans;
+/** P97-08 — la baisse du cumul l'année où l'onduleur est remplacé, expliquée depuis les hypothèses servies. */
+const cumul25Onduleur = phraseRemplacementOnduleur(data, cumul25);
 /** « aucune hausse tarifaire supposée » : le drapeau est SERVI (`escalade_
  *  tarifaire_pct === 0`). Absent ⇒ pas de note — on n'affirme pas une
  *  hypothèse qu'on ne lit pas. */
@@ -2186,7 +2191,13 @@ const paramSite = ok ? parametresSite(data) : null;
 const TYPE_TOIT_LABELS: Record<string, { fr: string; en: string; ar: string }> = {
   pitched: { fr: 'Toiture en pente', en: 'Pitched roof', ar: 'سطح مائل' },
   flat: { fr: 'Toiture-terrasse', en: 'Flat roof', ar: 'سطح مستوٍ' },
+  sol: { fr: 'Au sol', en: 'Ground-mounted', ar: 'على الأرض' },
+  ombriere: { fr: 'Ombrière', en: 'Solar carport', ar: 'مظلة شمسية' },
+  facade: { fr: 'Façade', en: 'Façade', ar: 'واجهة' },
 };
+const typeToitTitre = paramSite?.typeToit === 'pitched' || paramSite?.typeToit === 'flat'
+  ? { fr: 'Type de toiture :', en: 'Roof type:', ar: 'نوع السطح:' }
+  : { fr: 'Type de pose :', en: 'Mounting:', ar: 'نوع التركيب:' }; // P97-02 — un champ au sol n'est pas une toiture.
 const typeToitLabel = paramSite?.typeToit ? (TYPE_TOIT_LABELS[paramSite.typeToit] ?? null) : null;
 
 /** PRÉ-VISITE — un lien public SANS prix réel n'est pas une proposition
@@ -2199,7 +2210,9 @@ const estPreVisite = ok && !heroHasRealPrice;
 // Devis final C&I (visite faite, `synthese_ci.devis_final`) : la visite technique n’est plus annoncée.
 // Fondateur 03/12/2026 (`quote.visite_avant_signature`, lu aussi par le PDF) et CADV137 (signature fermée) : la visite d'abord.
 const steps = nextSteps(installMode, synth?.etapesSuivantes ?? null, data?.quote?.visite_avant_signature === true || visiteFermee)
-  .filter((st) => !(isAutoconso && ci?.devisFinal && st.id === 'visite'));
+  .filter((st) => !(isAutoconso && ci?.devisFinal && st.id === 'visite'))
+  .map((st) => (st.id === 'signature' && horsSignature?.etape
+    ? { ...st, body: horsSignature.etape.fr, bodyEn: horsSignature.etape.en, bodyAr: horsSignature.etape.ar } : st));
 const assumptions = ok ? proposalAssumptions(data!) : [];
 // (fondateur 2026-08-18) « Suivi de production via l'application de votre
 // onduleur » n'est plus un point inconditionnel : il n'est dit que si le devis
@@ -2303,9 +2316,15 @@ const equipmentResume = (() => {
 const delaiPose = steps.find((st) => st.id === 'installation') ?? null;
 const showEconomiesChapitre =
   !isAgricole && !!headline && !!(headline.gainNet !== null || headline.cumulative || headline.annual || paybackHero || prodKwh || synthese || showCouvertureDonut);
+// P97-05 — le chapitre ne s'appelle « Vos économies » que s'il en CHIFFRE une. Sans facture lue, il ne reste que
+// la production : le titre le dit, et le cumul année par année (qui supposerait une économie jamais annoncée) est omis.
+const economiesChiffrees = !!headline
+  && !!(headline.gainNet !== null || headline.cumulative || headline.annual || paybackHero || synthese);
 const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   ...(showInstallationChapitre ? [{ href: '#installation', fr: 'Matériel', en: 'Equipment', ar: 'المعدات' }] : []),
-  ...(showEconomiesChapitre ? [{ href: '#economies', fr: 'Économies', en: 'Savings', ar: 'التوفير' }] : []),
+  ...(showEconomiesChapitre ? [economiesChiffrees
+    ? { href: '#economies', fr: 'Économies', en: 'Savings', ar: 'التوفير' }
+    : { href: '#economies', fr: 'Production', en: 'Production', ar: 'الإنتاج' }] : []),
   { href: '#options', fr: 'Options', en: 'Options', ar: 'الخيارات' },
   { href: '#confiance', fr: 'Taqinor', en: 'Taqinor', ar: 'تاقينور' },
   { href: '#signer', ...versSigner.nav },
@@ -2447,7 +2466,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
 
       {/* ── HÉRO (WJ28 — cinéma du chantier : ancré bas, entrée cine-in ; WJ35 —
            rythme rehaussé, cohérent avec l'accueil élevé v3, zéro CLS : min-h). */}
-      <section class="relative min-h-[72dvh] overflow-hidden sm:min-h-[78dvh]" data-track-section="hero">
+      <section class:list={['relative overflow-hidden', roofImg && 'min-h-[72dvh] sm:min-h-[78dvh]']} data-track-section="hero">
         {roofImg ? (
           <>
             {/* WJ34 — poster blur-up : la photo backend (URL dynamique, pas de
@@ -2477,7 +2496,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         {/* Scrim pour garantir le contraste AA du texte par-dessus la photo. */}
         <div class="hero-scrim absolute inset-0" aria-hidden="true"></div>
         {/* 05/12/2026 (fondateur) — la pose n'est plus cachée sous le texte : le fond est flouté, le plan est servi NET dans son cadre, à côté du texte (au-dessus sur téléphone). */}
-        <div class="relative mx-auto flex min-h-[72dvh] w-full max-w-6xl flex-col justify-end px-5 pb-12 pt-24 sm:min-h-[78dvh] sm:px-8 sm:pb-16 sm:pt-32 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12">
+        <div class:list={['relative mx-auto flex w-full max-w-6xl flex-col justify-end px-5 pb-12 pt-24 sm:px-8 sm:pb-16 sm:pt-32', roofImg && 'min-h-[72dvh] sm:min-h-[78dvh] lg:grid lg:grid-cols-2 lg:items-center lg:gap-12']}>
           {roofImg && <figure class="order-first mb-6 overflow-hidden rounded-2xl border border-white/15 shadow-2xl lg:order-last lg:mb-0"><img src={roofImg} alt={`Plan de pose — ${clientName}`} width="1600" height="900" class="aspect-[4/3] w-full scale-150 object-cover" loading="eager" decoding="async" data-hero-plan /></figure>}
           <div class="min-w-0">
           <p class="tech-label rule-brass cine-in text-brass-300" data-i18n
@@ -2623,7 +2642,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               place est CONTRE le prix, pas dix lignes plus bas avec la
               référence. Date backend réelle uniquement, jamais un
               compte-à-rebours. */}
-          {validity.fromBackend && validity.label && !validity.expired && (
+          {validity.fromBackend && validity.label && !validity.expired && !horsSignature && (
             /* PREVIEW-V3-FIX (audit C4) — le MOIS suit la langue : `label`
                (français) était injecté tel quel dans `data-en`/`data-ar`. */
             <p class="cine-in cine-in-3 mt-3 text-sm text-brass-300" data-i18n
@@ -2647,7 +2666,17 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               contact plus bas) : aucun nouveau lien, aucun nouveau numéro. */}
           <div class="cine-in cine-in-3 mt-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {heroHasRealPrice && ctaStatut ? (
+            {horsSignature ? (horsSignature.enTete && (
+              <a
+                id="prop-fold-cta-suite"
+                href={horsSignature.action.href}
+                target={horsSignature.action.externe ? '_blank' : undefined}
+                rel={horsSignature.action.externe ? 'noopener noreferrer' : undefined}
+                class="btn-pill inline-flex w-full items-center justify-center sm:w-auto"
+                style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
+                data-i18n data-fr={horsSignature.action.texte.fr} data-en={horsSignature.action.texte.en} data-ar={horsSignature.action.texte.ar}
+              >{horsSignature.action.texte.fr}</a>
+            )) : heroHasRealPrice && ctaStatut ? (
               <p id="prop-fold-cta-statut" class="fig text-lg text-brass-300" role="status"
                 data-i18n data-fr={versSigner.cta.fr} data-en={versSigner.cta.en} data-ar={versSigner.cta.ar}>{versSigner.cta.fr}</p>
             ) : heroHasRealPrice ? (
@@ -3310,7 +3339,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         <div class="seam-soft" aria-hidden="true"></div>
         <section id="roof3d" class="mx-auto max-w-5xl px-5 pt-14 sm:px-8 sm:pt-20" data-viewer-config={viewerConfig} data-visionneuse-soleil={visionneuseSoleil ? JSON.stringify(visionneuseSoleil) : undefined} data-calepinage-options={calepOptionsPourClient} data-track-section="calepinage">
           <p class="tech-label rule-brass cine-in text-brass-300" data-i18n data-fr="Le centre de votre proposition" data-en="At the heart of your proposal" data-ar="جوهر عرضكم">Le centre de votre proposition</p>
-          <h2 class="display cine-in cine-in-1 mt-3 text-2xl text-lune sm:text-3xl" data-i18n data-fr="Votre toit en 3D" data-en="Your roof in 3D" data-ar="سطحكم بتقنية ثلاثية الأبعاد">Votre toit en 3D</h2>
+          <h2 class="display cine-in cine-in-1 mt-3 text-2xl text-lune sm:text-3xl" data-i18n data-fr={textes3d.titre.fr} data-en={textes3d.titre.en} data-ar={textes3d.titre.ar}>{textes3d.titre.fr}</h2>
           <div class="cine-card cine-in cine-in-2 mt-5 overflow-hidden rounded-2xl p-0 shadow-premium">
             <div id="roof3d-stage" class="roof3d-stage">
               {roofImg ? (
@@ -3319,7 +3348,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                   alt={`Étude de toiture — ${clientName}`}
                   width="1600"
                   height="1000"
-                  class="v3-grade absolute inset-0 h-full w-full object-cover"
+                  class="roof3d-poster v3-grade absolute inset-0 h-full w-full object-cover"
                   loading="lazy"
                   decoding="async"
                 />
@@ -3337,16 +3366,12 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                   type="button"
                   class="btn-pill inline-flex items-center justify-center gap-2"
                   style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
-                  data-i18n data-fr="Explorer votre toit en 3D" data-en="Explore your roof in 3D" data-ar="استكشفوا سطحكم بتقنية ثلاثية الأبعاد"
+                  data-i18n data-fr={textes3d.bouton.fr} data-en={textes3d.bouton.en} data-ar={textes3d.bouton.ar}
                 >
-                  Explorer votre toit en 3D
+                  {textes3d.bouton.fr}
                 </button>
                 <p id="roof3d-note" class="max-w-sm text-sm text-lune-soft" data-i18n
-                  data-fr="Tournez, zoomez : ce sont votre toit et vos panneaux, tels qu’étudiés."
-                  data-en="Rotate, zoom: this is your roof and your panels, exactly as studied."
-                  data-ar="دوّروا، قرّبوا: هذا سطحكم وألواحكم، كما تمت دراستهما.">
-                  Tournez, zoomez : ce sont votre toit et vos panneaux, tels qu’étudiés.
-                </p>
+                  data-fr={textes3d.note.fr} data-en={textes3d.note.en} data-ar={textes3d.note.ar}>{textes3d.note.fr}</p>
               </div>
             </div>
             {visionneuseSoleil && <BarreSoleil soleil={visionneuseSoleil} />}
@@ -3365,13 +3390,13 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               <span data-i18n data-fr="Vos panneaux solaires" data-en="Your solar panels" data-ar="ألواحكم الشمسية">Vos panneaux solaires</span>
             </span>
             <span class="inline-flex items-center gap-2 text-lune-soft">
-              <span class="inline-block h-3 w-3 rounded-sm" style="background: #b9bfca" aria-hidden="true"></span>
-              <span data-i18n data-fr="Votre toiture" data-en="Your roof" data-ar="سطحكم">Votre toiture</span>
+              <span class="inline-block h-3 w-3 rounded-sm" style={`background: ${textes3d.teinteSupport}`} aria-hidden="true"></span>
+              <span data-i18n data-fr={textes3d.support.fr} data-en={textes3d.support.en} data-ar={textes3d.support.ar}>{textes3d.support.fr}</span>
             </span>
-            <span class="inline-flex items-center gap-2 text-lune-soft">
+            {viewerModel!.zones.some((z) => z.obstaclesENU.length > 0) && <span class="inline-flex items-center gap-2 text-lune-soft">
               <span class="inline-block h-3 w-3 rounded-sm" style="background: #9aa3b4" aria-hidden="true"></span>
               <span data-i18n data-fr="Obstacles (cheminée, cage d’escalier…)" data-en="Obstacles (chimney, stairwell…)" data-ar="عوائق (مدخنة، بيت الدرج…)">Obstacles (cheminée, cage d’escalier…)</span>
-            </span>
+            </span>}
           </div>
 
           {/* ── PVUNI · Calepinage à rejouer (fondateur 2026-08-18) ──────────
@@ -3432,8 +3457,13 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       {!isAgricole && headline && (headline.gainNet !== null || headline.cumulative || headline.annual || paybackHero || prodKwh || synthese || showCouvertureDonut) && (
         <section id="financing-headline" class="mx-auto max-w-4xl px-5 pt-12 sm:px-8 sm:pt-16" data-track-section="economies">
           <span id="economies" aria-hidden="true"></span>
-          <h2 class="tech-label rule-brass mb-5 text-brass-300" data-i18n
-            data-fr="Vos économies" data-en="Your savings" data-ar="توفيراتكم">Vos économies</h2>
+          {economiesChiffrees ? (
+            <h2 class="tech-label rule-brass mb-5 text-brass-300" data-i18n
+              data-fr="Vos économies" data-en="Your savings" data-ar="توفيراتكم">Vos économies</h2>
+          ) : (
+            <h2 class="tech-label rule-brass mb-5 text-brass-300" data-i18n
+              data-fr="Une journée de production" data-en="A day of production" data-ar="يوم من الإنتاج">Une journée de production</h2>
+          )}
           {/* Accroche « coût de ne rien faire » : le cumul phare. */}
           {headline.gainNet !== null || headline.cumulative ? (
             <div class="cine-card cine-in rounded-2xl p-6 shadow-premium sm:p-8" style="border-color: rgb(232 181 74 / 0.35)" {...(headline.gainNet !== null ? { 'data-detail-gain-net-card': '' } : { 'data-detail-cumul-card': '' })}>
@@ -3607,9 +3637,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             || (curveMode === 'residentiel' && (clientOccupancyChoice || occScenarios || joursTypes))) && (
             <details class="prop-fold mt-4">
               <summary class="prop-fold-summary cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden" data-i18n
-                data-fr="Comment ces économies sont-elles calculées ?"
-                data-en="How are these savings calculated?"
-                data-ar="كيف تُحتسب هذه التوفيرات؟">Comment ces économies sont-elles calculées ?</summary>
+                data-fr={economiesChiffrees ? 'Comment ces économies sont-elles calculées ?' : 'Voir votre production en détail'}
+                data-en={economiesChiffrees ? 'How are these savings calculated?' : 'See your production in detail'}
+                data-ar={economiesChiffrees ? 'كيف تُحتسب هذه التوفيرات؟' : 'عرض تفاصيل إنتاجكم'}>{economiesChiffrees ? 'Comment ces économies sont-elles calculées ?' : 'Voir votre production en détail'}</summary>
       {/* ── PV80 · CHAPITRE 4 — VOTRE PRODUCTION (UN SEUL GRAPHIQUE) ────────
            Trois blocs graphiques se disputaient la même histoire : les barres
            mensuelles (« Production estimée »), la courbe journalière (« Votre
@@ -4083,21 +4113,17 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               {/* 3 chiffres live : autoconsommation %, autosuffisance %, heures de secours */}
               <div class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <div>
-                  <p class="text-2xl font-bold text-brass-300" id="battery-sim-selfconso" dir="ltr">{batteryAnnualInitial
-                    ? (batteryReadingInitial?.autoconsommationPct != null ? formatPercent(batteryReadingInitial.autoconsommationPct, 0) : '—')
-                    : (batterySliderAutoconsoInitial !== null ? formatPercent(batterySliderAutoconsoInitial, 0) : '—')}</p>
+                  <p class="text-2xl font-bold text-brass-300" id="battery-sim-selfconso" dir="ltr">{batteryTauxInitial?.autoconsoPct != null ? formatPercent(batteryTauxInitial.autoconsoPct, 0) : '—'}</p>
                   <p class="text-xs text-lune-soft" data-i18n data-fr="Autoconsommation" data-en="Self-consumption" data-ar="الاستهلاك الذاتي">Autoconsommation</p>
                   <p class="text-[11px] text-lune-faint" data-i18n data-fr="du solaire produit, gardé chez vous" data-en="of the solar you produce, kept at home" data-ar="من الطاقة الشمسية المنتَجة، تبقى في منزلك">du solaire produit, gardé chez vous</p>
                 </div>
                 {/* COUVBAT — « ce que la batterie choisie COUVRE de ma
-                    consommation ». Le taux vient du MOTEUR (bandes servies du
-                    jour type affiché) dès qu'elles pilotent le graphe ; sinon
-                    du simulateur client, mot pour mot comme avant. Dans les
-                    DEUX cas c'est un taux de la JOURNÉE affichée — le même
-                    sujet que le graphe et que les trois kWh en dessous. Le
-                    sous-libellé n'a donc pas à changer de sens. */}
+                    consommation ». P97-04 : le taux ANNUEL du cran servi, le même
+                    que l'anneau et les cartes ; sur une autre hypothèse du
+                    client, celui du simulateur. La ligne sous les chiffres dit
+                    laquelle des deux bases est affichée. */}
                 <div>
-                  <p class="text-2xl font-bold text-brass-300" id="battery-sim-selfsuff" dir="ltr">{batteryCoveragePctInitial != null ? formatPercent(batteryCoveragePctInitial, 0) : '—'}</p>
+                  <p class="text-2xl font-bold text-brass-300" id="battery-sim-selfsuff" dir="ltr">{batteryTauxInitial ? formatPercent(batteryTauxInitial.couverturePct, 0) : '—'}</p>
                   <p class="text-xs text-lune-soft" data-i18n data-fr="Autosuffisance" data-en="Self-sufficiency" data-ar="الاكتفاء الذاتي">Autosuffisance</p>
                   <p class="text-[11px] text-lune-faint" data-i18n data-fr="de votre consommation couverte par le solaire" data-en="of your consumption covered by solar" data-ar="من استهلاككم مغطى بالطاقة الشمسية">de votre consommation couverte par le solaire</p>
                 </div>
@@ -4107,6 +4133,11 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                   <p class="text-[11px] text-lune-faint" data-i18n data-fr="frigo + éclairage + box, batterie pleine" data-en="fridge + lighting + router, full battery" data-ar="ثلاجة + إنارة + راوتر، بطارية ممتلئة">frigo + éclairage + box, batterie pleine</p>
                 </div>
               </div>
+
+              <p class="mt-3 text-[11px] text-lune-faint">
+                <span id="battery-sim-base-annee" data-i18n data-fr="Autoconsommation et autosuffisance : moyennes sur l’année." data-en="Self-consumption and self-sufficiency: averages over the year." data-ar="الاستهلاك الذاتي والاكتفاء الذاتي: متوسطات على مدار السنة.">Autoconsommation et autosuffisance : moyennes sur l’année.</span>
+                <span id="battery-sim-base-jour" hidden data-i18n data-fr="Autoconsommation et autosuffisance : sur la journée affichée, avec les habitudes que vous avez choisies." data-en="Self-consumption and self-sufficiency: on the day shown, with the habits you selected." data-ar="الاستهلاك الذاتي والاكتفاء الذاتي: لليوم المعروض، حسب العادات التي اخترتموها.">Autoconsommation et autosuffisance : sur la journée affichée, avec les habitudes que vous avez choisies.</span>
+              </p>
 
               {/* Aire empilée style SolarEdge : direct / batterie / réseau, sur 24 h */}
               <div class="mt-6">
@@ -4410,7 +4441,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
 
                  La note d'hypothèse est AU-DESSUS du tableau, jamais en bas de
                  page : « à tarif constant » doit se lire AVANT les chiffres. */}
-          {cumul25.length > 0 && (
+          {economiesChiffrees && cumul25.length > 0 && (
             <div class="mt-6" data-cumul-annuel>
               <p class="tech-label text-lune-faint" data-i18n
                 data-fr="Année par année" data-en="Year by year" data-ar="سنة بسنة">Année par année</p>
@@ -4420,6 +4451,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                 data-ar="الخزينة الصافية التراكمية سنة بعد سنة، بتعريفة ثابتة: دون افتراض أي ارتفاع في التعريفة. وما دام الرقم سالباً، فالتركيب لم يُسترد بعد.">
                 Trésorerie nette cumulée, année après année, à tarif constant : aucune hausse tarifaire supposée. Tant que le chiffre est négatif, l’installation n’est pas encore remboursée.
               </p>
+              {cumul25Onduleur && (
+                <p class="mt-2 text-xs text-lune-faint" data-cumul-onduleur data-i18n
+                  data-fr={cumul25Onduleur.fr} data-en={cumul25Onduleur.en} data-ar={cumul25Onduleur.ar}>{cumul25Onduleur.fr}</p>
+              )}
               <details class="mt-3">
                 <summary class="cursor-pointer text-sm text-brass-300" data-i18n
                   data-fr="Voir le détail année par année"
@@ -6433,7 +6468,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                     : 'Ce devis a été retiré. Contactez votre conseiller Taqinor pour toute question.'}
               </p>
               <a
-                href={waLink}
+                href={lienDevisActualise(reference)}
                 target="_blank"
                 rel="noopener noreferrer"
                 class="btn-pill mt-5 inline-flex items-center justify-center gap-2"
@@ -7428,7 +7463,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                       )}
                       {typeToitLabel && (
                         <li>
-                          <span data-i18n data-fr="Type de toiture :" data-en="Roof type:" data-ar="نوع السطح:">Type de toiture :</span>
+                          <span data-i18n data-fr={typeToitTitre.fr} data-en={typeToitTitre.en} data-ar={typeToitTitre.ar}>{typeToitTitre.fr}</span>
                           <span class="ms-1 text-lune" data-i18n
                             data-fr={typeToitLabel.fr} data-en={typeToitLabel.en} data-ar={typeToitLabel.ar}>{typeToitLabel.fr}</span>
                         </li>
@@ -7568,15 +7603,24 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                 Prix communiqué par votre conseiller
               </p>
             )}
-            {validity.fromBackend && validity.label && !validity.expired && (
+            {validity.fromBackend && validity.label && !validity.expired && !horsSignature && (
               <p class="truncate text-xs text-lune-faint">
                 <span data-i18n data-fr="Valable jusqu’au" data-en="Valid until" data-ar="صالح حتى">Valable jusqu’au</span> <span data-i18n data-fr={validity.label} data-en={validity.labelEn ?? validity.label} data-ar={validity.labelAr ?? validity.label}>{validity.label}</span>
               </p>
             )}
           </div>
-          {isOfferDead(offerState) ? (
+          {horsSignature ? (
             <a
-              href={waLink}
+              href={horsSignature.action.href}
+              target={horsSignature.action.externe ? '_blank' : undefined}
+              rel={horsSignature.action.externe ? 'noopener noreferrer' : undefined}
+              class="btn-pill shrink-0 whitespace-nowrap"
+              style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
+              data-i18n data-fr={horsSignature.action.texte.fr} data-en={horsSignature.action.texte.en} data-ar={horsSignature.action.texte.ar}
+            >{horsSignature.action.texte.fr}</a>
+          ) : isOfferDead(offerState) ? (
+            <a
+              href={lienDevisActualise(reference)}
               target="_blank"
               rel="noopener noreferrer"
               class="btn-pill shrink-0 whitespace-nowrap"
@@ -9135,6 +9179,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
     });
 
     function showFallback(msg: string): void {
+      if (overlay) overlay.hidden = false; // l'affiche revient avec le voile (CSS `.roof3d-poster`)
       if (barreSoleil) barreSoleil.hidden = true;
       if (startBtn) startBtn.hidden = true;
       if (noteEl) noteEl.textContent = msg;
@@ -10366,6 +10411,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         moisDefaut: string;
         pas: Array<{
           n: number; remplit: boolean | null;
+          taux: { couverturePct: number; autoconsoPct: number | null } | null;
           jours: Record<string, {
             direct: number[]; battery: number[]; grid: number[];
             couverturePct: number;
@@ -10617,11 +10663,11 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         oneWayEfficiency: etaFiche,
         depthOfDischarge: dodFiche,
       });
-      // Le dessin, les trois kWh de la journée type et le taux de couverture
+      // Le dessin et les trois kWh de la journée type
       // viennent TOUS de la même source — servie quand elle existe ET qu'elle
       // décrit bien ce qui est affiché, simulateur client sinon. Les mélanger
       // ferait dire à la légende autre chose qu'au graphique juste au-dessus
-      // d'elle. Le taux est celui du JOUR dessiné, comme les trois kWh.
+      // d'elle. P97-04 : les deux TAUX sont ceux de l'année du cran, dits « sur l'année ».
       //
       // D-ACAL-311 — trois cas, jamais un repli silencieux :
       // * cran du calepinage (taille du devis) → l'année du calepinage, sans dessin ;
@@ -10637,16 +10683,17 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       const dash = '—';
       // D-ACAL-311 — « Autoconsommation » au COMPTEUR (÷ solaire livré), comme
       // les cartes, profils, PDF et ERP ; jamais le taux ÷ production brute.
-      const meterAutoconso = sliderSelfConsumptionPct(
-        res, etaFiche, !!cfg.couverture?.pas.some((p) => p.annee));
+      const meterAutoconso = simule ? sliderSelfConsumptionPct(
+        simule, etaFiche, !!cfg.couverture?.pas.some((p) => p.annee)) : null;
+      const taux = hypothese ? null : (cfg.couverture?.pas.find((p) => p.n === n)?.taux ?? null);
+      const autoconso = taux ? taux.autoconsoPct : meterAutoconso;
+      const autosuffisance = taux ? taux.couverturePct : (simule ? simule.selfSufficiencyPct : null);
+      document.getElementById('battery-sim-base-annee')?.toggleAttribute('hidden', hypothese);
+      document.getElementById('battery-sim-base-jour')?.toggleAttribute('hidden', !hypothese);
       showDayLabel(!!annee);
       setText('battery-sim-units', String(n));
-      setText('battery-sim-selfconso', annee
-        ? (annee.autoconsoPct != null ? fmtPct(annee.autoconsoPct) : dash)
-        : (bandes || simule ? (meterAutoconso != null ? fmtPct(meterAutoconso) : dash) : dash));
-      setText('battery-sim-selfsuff', annee ? fmtPct(annee.couverturePct)
-        : bandes ? fmtPct(bandes.couverturePct)
-          : simule ? fmtPct(simule.selfSufficiencyPct) : dash);
+      setText('battery-sim-selfconso', autoconso != null ? fmtPct(autoconso) : dash);
+      setText('battery-sim-selfsuff', autosuffisance != null ? fmtPct(autosuffisance) : dash);
       setText('battery-sim-backup', fmtNum(res.backupHours, 0));
       setText('battery-sim-direct', annee ? fmtNum(annee.direct, 1)
         : bandes ? fmtNum(somme(bandes.direct), 1) : simule ? fmtNum(simule.directKwh, 1) : dash);
@@ -11538,6 +11585,13 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   /* Scrim léger pour la lisibilité du bouton/note posés sur la photo. */
   .roof3d-scrim {
     background: linear-gradient(to top, rgb(7 11 29 / 0.55), rgb(7 11 29 / 0.15));
+  }
+
+  /* P97-03 — la scène 3D est transparente : une fois qu'elle est rendue (voile caché), l'image d'étude
+     restait visible derrière elle et chaque panneau se voyait deux fois. Elle revient avec le voile. */
+  .roof3d-stage:has(> #roof3d-overlay[hidden]) > .roof3d-poster,
+  .roof3d-stage:has(> #roof3d-overlay[hidden]) > .roof3d-scrim {
+    visibility: hidden;
   }
 
   /* WJ26 — étape active de la visite guidée : simple surlignage laiton (aucun
