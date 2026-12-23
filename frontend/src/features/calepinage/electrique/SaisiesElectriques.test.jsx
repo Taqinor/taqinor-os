@@ -64,6 +64,18 @@ describe('SaisiesElectriques (ACAL153)', () => {
     expect('zone_keraunique' in corps).toBe(false)
   })
 
+  it('P102-03 : les cases que le serveur vise existent, chacune une case de saisie', async () => {
+    // Les quatre `champ` que « Régler » peut porter (`services/troncons.py`, affirmés tels quels par
+    // `test_calx225_troncons_sections.py::test_p102_03_les_cases_visees_sont_les_quatre_de_l_ecran`).
+    servir(ENTREE)
+    rendre()
+    await screen.findByTestId('acal153-formulaire')
+    for (const id of ['acal153-champ-dc_m', 'acal153-champ-ac_m',
+      'acal153-champ-coffret_vers_onduleur_m', 'acal153-champ-onduleur_vers_tgbt_m']) {
+      expect(document.getElementById(id), id).toBeInstanceOf(HTMLInputElement)
+    }
+  })
+
   it('refus 400 affiché sous le champ nommé', async () => {
     servir(VIDE.entree)
     const refus = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_refus_400')

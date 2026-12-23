@@ -25,7 +25,7 @@ from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.arbitrage_devis import (
-    ArbitrageRefuse, _comparer, _reprises_du_devis, _signaler_au_verdict, choix_par_article,
+    ArbitrageRefuse, _comparer, _reprises_du_devis, _signaler_au_verdict, _choix_par_article,
 )
 from apps.crm.models import Client
 from apps.stock.models import FicheTechnique, Produit
@@ -279,13 +279,13 @@ class ComparerAuDevisTest(SimpleTestCase):
     def test_un_cote_par_article_couvre_chaque_ecart_et_rien_d_autre(self):
         ecarts = _comparer([_ligne('onduleur', 11, 'Onduleur 8 kW', 1), _ligne('panneau', 21, 'Module', 12)],
                            {'onduleur': _retenu(12, 'Onduleur 5 kW', 1), 'panneau': _retenu(21, 'Module', 10)})
-        self.assertEqual(choix_par_article(ecarts, 'devis'), {'onduleur': 'devis', 'panneau': 'devis'})
+        self.assertEqual(_choix_par_article(ecarts, 'devis'), {'onduleur': 'devis', 'panneau': 'devis'})
         mixte = {'onduleur': 'devis', 'panneau': 'calepinage'}
-        self.assertEqual(choix_par_article(ecarts, mixte), mixte)
+        self.assertEqual(_choix_par_article(ecarts, mixte), mixte)
         for garde, nomme in (({'onduleur': 'devis'}, 'Panneaux'), ({**mixte, 'panneau': 'devis'}, 'étape Panneaux'),
                              ({**mixte, 'batterie': 'devis'}, 'Batterie')):
             with self.subTest(garde=garde), self.assertRaisesRegex(ArbitrageRefuse, nomme):
-                choix_par_article(ecarts, garde)
+                _choix_par_article(ecarts, garde)
 
     def test_le_verdict_dit_l_ecart_sans_masquer_un_bloquant(self):
         ecarts = _comparer([_ligne('onduleur', 11, 'Onduleur 8 kW', 1)], {'onduleur': _retenu(12, 'Onduleur 5 kW', 1)})
@@ -431,6 +431,25 @@ class EcartsAvecLeDevisTest(BaseEquipements):
             with self.subTest(garde=garde):
                 reponse = self.api.post(self.url_choix, {'garde': garde, 'jeton': 'x'}, format='json')
                 self.assertEqual((reponse.status_code, list(reponse.data)), (400, ['garde']))
+
+    def test_le_schema_declare_dit_ce_que_la_vue_valide(self):
+        """CI lot 74 (fuzz) — un corps conforme au schéma déclaré n'est jamais un 400, un corps refusé ne l'est pas."""
+        import jsonschema
+        from drf_spectacular.drainage import get_override
+
+        from apps.calepinage.services.arbitrage_devis import erreur_de_forme
+        from apps.calepinage.views.arbitrage_devis import _ChoixGardeField
+
+        schema = get_override(_ChoixGardeField, 'field')
+        for garde in ('devis', 'calepinage', {'onduleur': 'devis'}, {'panneau': 'calepinage', 'batterie': 'devis'},
+                      {'onduleur': 'devis', 'panneau': 'devis', 'batterie': 'calepinage'},
+                      'autre', '', {}, {'structure': 'devis'}, {'onduleur': 'autre'}, {'onduleur': ['devis']},
+                      {'onduleur': None}, ['devis'], None, 3, True):
+            with self.subTest(garde=garde):
+                conforme = not list(jsonschema.Draft202012Validator(schema).iter_errors(garde))
+                self.assertEqual(conforme, erreur_de_forme(garde) is None)
+                reponse = self.api.post(self.url_choix, {'garde': garde, 'jeton': 'x'}, format='json')
+                self.assertEqual(reponse.status_code == 400, not conforme, reponse.data)
 
     def test_jeton_perime_et_choix_inconnu_refuses(self):
         reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': 'x'}, format='json')
