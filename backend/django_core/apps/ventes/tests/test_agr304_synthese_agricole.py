@@ -12,6 +12,7 @@ partagé ``proposal_data.json`` (AGR4).
 import copy
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
@@ -536,10 +537,12 @@ class SyntheseAgricoleTests(SimpleTestCase):
 
     def test_notes_client_depuis_les_alertes_du_noyau(self):
         """AGQ38 (C-AGQ-032) — les alertes du noyau de la LISTE BLANCHE
-        deviennent des notes client (fr/en/ar) : ratio champ/pompe hors
-        bande (valeur servie + bande de la table), variateur supérieur retenu
+        deviennent des notes client (fr/en/ar) : variateur supérieur retenu
         (ligne du devis, nombre de modèles écartés) ; une alerte interne
         n'est jamais servie ; page 2 les imprime ; sans alerte : rien.
+        Constat D7 (22/12) — « champ hors de la bande usuelle » est une
+        alerte de dimensionnement : jamais chez le client, sauf un devis
+        envoyé avant le retrait (``note_ratio_champ_conservee``).
         Mutant : servir une alerte hors liste blanche ⇒ rouge."""
         from apps.ventes.quote_engine.agricole import pages, renderer
         from apps.ventes.tests.test_agr310_renderer_agricole import (
@@ -565,12 +568,14 @@ class SyntheseAgricoleTests(SimpleTestCase):
         data['etude']['champ']['ratio'] = 1.51
         s = synthese_agricole(data)
         self.assertEqual([n['code'] for n in s['notes']],
-                         ['ratio_champ_pompe', 'variateur_suivant'])
+                         ['variateur_suivant'])
         fr = [n['textes']['fr'] for n in s['notes']]
-        self.assertIn('Champ 1,51× la pompe', fr[0])
-        self.assertIn('bande usuelle 1,2 – 1,5×', fr[0])
+        self.assertNotIn('bande usuelle', json.dumps(s, ensure_ascii=False))
+        # L'écran interne la lit toujours dans l'étude, jamais modifiée.
+        self.assertIn('ratio_champ_pompe',
+                      [a['code'] for a in data['etude']['alertes_pompage']])
         self.assertIn('Pourquoi ce variateur : VARIATEUR VEICHI SI23 7.5KW '
-                      '380V — 2 modèle(s)', fr[1])
+                      '380V — 2 modèle(s)', fr[0])
         for note in s['notes']:
             self.assertEqual(set(note['textes']), {'fr', 'en', 'ar'})
             for texte in note['textes'].values():
@@ -580,10 +585,16 @@ class SyntheseAgricoleTests(SimpleTestCase):
         d['etude'].setdefault('champ', {})['ratio'] = 1.51
         p2 = pages.build_html(renderer._augment(d)).split(
             '<div class="page">')[2]
-        for attendu in ('Notes de dimensionnement', 'Champ 1,51× la pompe',
-                        'Pourquoi ce variateur'):
+        for attendu in ('Notes de dimensionnement', 'Pourquoi ce variateur'):
             with self.subTest(attendu=attendu):
                 self.assertIn(attendu, p2)
+        self.assertNotIn('la pompe : hors', p2)
+        self.assertNotIn('bande usuelle', p2)
+        # Devis envoyé avant le retrait : sa page garde la note reçue.
+        fr = [n['textes']['fr'] for n in synthese_agricole(
+            dict(data, note_ratio_champ_conservee=True))['notes']]
+        self.assertIn('Champ 1,51× la pompe', fr[0])
+        self.assertIn('bande usuelle 1,2 – 1,5×', fr[0])
         self.assertNotIn('plaque à relever', p2)
         self.assertNotIn('borne haute', p2)
         self.assertNotIn('non publié', p2)
@@ -729,3 +740,34 @@ class SyntheseAgricoleTests(SimpleTestCase):
         s = synthese_agricole(data)
         self.assertIn('economies', s)
         self.assertNotIn('depense_declaree', s)
+
+
+class NoteRatioDevisDejaEnvoyeTests(SimpleTestCase):
+    def test_d7_note_ratio_gardee_par_un_devis_deja_envoye_seulement(self):
+        """Constat D7 (22/12/2026) — la note « hors de la bande usuelle »
+        n'est gardée que par un devis agricole envoyé (ou accepté) avant
+        l'instant de mise en service. Mutant : lire la seule présence de
+        ``date_envoi`` ⇒ le devis envoyé après rougit."""
+        from datetime import datetime, timezone
+        from unittest import mock
+
+        from apps.ventes.domain import regles_calcul as rc
+        avant = datetime(2026, 12, 20, 9, 0, tzinfo=timezone.utc)
+        instant = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)
+        apres = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
+        etude = {'alertes_pompage': [{'code': 'ratio_champ_pompe'}]}
+        garde = {'note_ratio_champ_conservee': True}
+
+        def lire(alertes=etude, mode='agricole', **champs):
+            return rc.drapeau_note_ratio_conservee(SimpleNamespace(**dict(
+                {'date_creation': avant, 'mode_installation': mode}, **champs)), alertes)
+        with mock.patch.object(rc, 'instant_retrait_note_ratio_champ', return_value=instant):
+            self.assertEqual(lire(statut='brouillon', date_envoi=None), {})
+            self.assertEqual(lire(statut='envoye', date_envoi=avant), garde)
+            self.assertEqual(lire(statut='accepte', date_envoi=None), garde)
+            self.assertEqual(lire(statut='envoye', date_envoi=apres), {})
+            self.assertEqual(lire(statut='envoye', date_envoi=avant, mode='residentiel'), {})
+            self.assertEqual(lire(alertes={}, statut='envoye', date_envoi=avant), {})
+            self.assertEqual(rc.drapeau_note_ratio_conservee(None, etude), {})
+        with mock.patch.object(rc, 'instant_retrait_note_ratio_champ', return_value=None):
+            self.assertEqual(lire(statut='envoye', date_envoi=apres), garde)

@@ -325,8 +325,9 @@ class FormeDuResultatTest(SimpleTestCase):
     #: ``bloc_electrique`` mais par ``resultat_calepinage`` (elle a besoin du
     #: DOCUMENT, que la conception ne porte plus), et CONDITIONNELLE : sans
     #: accès solaire par module, elle est absente et son motif part dans
-    #: ``avertissements``.
-    POSEE_PAR_LE_RESULTAT = ('chaine_la_plus_faible',)
+    #: ``avertissements``. ``onduleur_a_designer`` (33576390e5) : posée par le même
+    #: ``resultat_calepinage``, l'en-tête « onduleur à désigner » la lit.
+    POSEE_PAR_LE_RESULTAT = ('chaine_la_plus_faible', 'onduleur_a_designer')
 
     def test_le_bloc_electrique_a_les_quatre_cles(self):
         bloc, _ = bloc_electrique(_conception(),

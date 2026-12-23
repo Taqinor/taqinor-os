@@ -183,6 +183,8 @@ from . import pret_a_envoyer as _pret_a_envoyer_action  # noqa: F401 — import 
 from . import production_mesuree as _production_mesuree_action  # noqa: F401 — import d'enregistrement (D-ENF22)
 # H3 (22/11) — même patron : rattache ``cible-factures`` (GET : la taille tirée des factures, hors démarrage).
 from . import toiture_lead as _cible_factures_action  # noqa: F401 — import d'enregistrement (D-ENF22)
+# ACAL2178 — même patron : rattache ``ecarts-devis`` (GET) et ``arbitrer-devis`` (POST).
+from . import arbitrage_devis as _arbitrage_devis_action  # noqa: F401 — import d'enregistrement (D-ENF22)
 # ↑ AJOUTER LA LIGNE SUIVANTE ICI, EN FIN — jamais au milieu, jamais de tri.
 
 #: Les sous-modules de vues rattachés ci-dessus, dans leur ordre d'import.
@@ -236,6 +238,7 @@ MODULES_RATTACHES = (
     'pret_a_envoyer',  # ACAL860
     'production_mesuree',  # ACAL887
     'toiture_lead',  # H3 (cible-factures)
+    'arbitrage_devis',  # ACAL2178
 )
 
 __all__ = ['MODULES_RATTACHES']

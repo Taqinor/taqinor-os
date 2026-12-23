@@ -9049,3 +9049,63 @@ decisions:
     date: "2026-12-19"
     source: "fondateur (Reda), 19/12/2026 : « oui ouvre la lecture des chantiers au commercial mais restreinte juste l'état » ; construit par l'octroi existant `ventes_voir` (registre inchangé), garde serveur LectureDeLEtatSeulement et forme dédiée `vue: \"etat\"` ; la création du chantier depuis le devis (ASEC11) est gardée ; Admin Ventes garde tous ses accès — Reda, 19/12/2026 (distingué par le périmètre `ventes` de son rôle) ; « à facturer » reste servi aux rôles de vente (outil de facturation, servi avant ACHT1427)"
     taches: [ACHT1427]
+
+  - id: D-CHL5-21
+    question: "Le Directeur peut-il sauter une étape du chantier (glisser de « Signé » à « Installé ») en passant outre ?"
+    options:
+      - cle: ordre_sans_passe_outre
+        texte: "Non : « un pas à la fois » est une règle d'ordre (chaque étape déclenche ses effets : stock sorti à « Installé », garantie à « Réceptionné »), pas un gel par statut ; le Directeur avance étape par étape comme tout le monde — comportement actuel, figé par le gel K10"
+      - cle: passe_outre_directeur
+        texte: "Oui : le Directeur peut sauter des étapes par le dialogue « Passer outre », avec une ligne au journal (demande de rejouer les effets de chaque étape sautée)"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "question ouverte par le rejeu en direct n° 2 du lot 2 L5 Chantiers (22/12/2026) ; rien changé : `services.raison_machine_etats` (D-ACHT-2), `test_gel_l5_chantiers.py::test_saut_en_avant_409_texte_exact`, `docs/audits/l5-chantiers/lot1/GEL-K10.md` point 2"
+    taches: []
+
+  - id: D-CHL5-22
+    question: "Le Technicien peut-il ÉMETTRE un acte du dossier (bon de livraison, PV) depuis la fiche ?"
+    options:
+      - cle: statu_quo_emet
+        texte: "Oui, comme aujourd'hui : le droit d'écriture sur le chantier suffit, l'acte émis par lui est la version sans montant (D-CHL5-18) ; un test existant l'attend"
+      - cle: bureau_seul
+        texte: "Non : émettre un acte est un geste du bureau ; le technicien le fait seulement signer"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "question ouverte par le rejeu en direct du lot 2 L5 Chantiers (22/12/2026) au regard de D-CHL5-19 (« juste remplir les cases ») ; rien changé : `ActeEmettreView::_droits`, contrat `peut_emettre: true`"
+    taches: []
+
+  - id: D-CHL5-23
+    question: "Quand une échéance entre-t-elle dans « à encaisser » de la liste des chantiers ?"
+    options:
+      - cle: jalon_atteint_manuel
+        texte: "Comme aujourd'hui : seulement quand son jalon est marqué atteint (seule la réception le marque automatiquement) ; la colonne reste vide avant"
+      - cle: jalon_par_etape
+        texte: "Atteindre l'étape marque le jalon : « matériel commandé » rend la tranche matériel exigible, « installé » la tranche pose — la colonne se remplit dès ces étapes, comme sur la maquette"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "question ouverte par la lane de cohérence du lot 2 L5 Chantiers (22/12/2026) : la maquette montre un montant à encaisser dès « Planifié » ; rien changé (`synthese_chantiers::_a_encaisser`, règle du contrat `chantiers_a_facturer`)"
+    taches: []
+
+  - id: D-CHL5-24
+    question: "La page publique de suivi promet-elle « Nous vous écrivons à chaque étape » ?"
+    options:
+      - cle: pas_de_promesse
+        texte: "Non tant qu'aucun message automatique n'existe : la phrase de la maquette n'est pas reprise — défaut appliqué au lot 2"
+      - cle: construire_les_messages
+        texte: "Oui : construire l'envoi d'un message au client à chaque étape (WhatsApp ou courriel), puis afficher la phrase"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 2 L5 Chantiers (22/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda"
+    taches: []
+
+  - id: D-CHL5-25
+    question: "Comment le module Chantiers nomme-t-il un compte sans prénom ni nom ?"
+    options:
+      - cle: courriel_puis_neutre
+        texte: "À l'écran : prénom et nom, à défaut le courriel, à défaut « un membre de l'équipe » ; jamais l'identifiant de connexion. Dans un journal ENREGISTRÉ (fil, trace d'intervention) : prénom et nom, à défaut l'identifiant, pour ne jamais effacer l'auteur — défaut appliqué au lot 2"
+      - cle: identifiant_partout
+        texte: "L'identifiant de connexion partout, comme avant"
+    reponse: ouverte
+    date: "2026-12-22"
+    source: "décision PRISE PAR L'ORCHESTRATEUR, À CONFIRMER, lot 2 L5 Chantiers (22/12/2026), en l'absence du fondateur ; ce n'est pas une décision de Reda ; `apps/installations/nom_client.py::nom_personne` et `::nom_personne_trace` ; le vrai remède est de renseigner prénom et nom sur les comptes"
+    taches: [ACHT1430]

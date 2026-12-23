@@ -79,6 +79,22 @@ describe('SuiviClient — ACHT1371', () => {
     expect(screen.getByText('Bonjour')).toBeInTheDocument()
   })
 
+  it('ACHT1406 — titre d’onglet : la page publique se nomme ; l’aperçu interne ne touche pas l’onglet', () => {
+    document.title = 'Onglet ERP'
+    const { unmount } = render(<SuiviClient suivi={SUIVI} />)
+    const attendu = SUIVI.societe?.nom ? `Suivi de votre installation · ${SUIVI.societe.nom}` : 'Suivi de votre installation'
+    expect(document.title).toBe(attendu)
+    unmount()
+    expect(document.title).toBe('Onglet ERP')
+    render(<SuiviClient suivi={SUIVI} niveauTitre={3} />)
+    expect(document.title).toBe('Onglet ERP')
+  })
+
+  it('ACHT1406 — aucune promesse d’envoi non tenue (« Nous vous écrivons à chaque étape » absente)', () => {
+    const { container } = render(<SuiviClient suivi={SUIVI} />)
+    expect(container.textContent).not.toMatch(/Nous vous écrivons|le jour même|remises le jour de la réception/)
+  })
+
   it('documents : seulement ceux servis', () => {
     render(<SuiviClient suivi={SUIVI} />)
     const docs = screen.getByRole('region', { name: 'Vos documents' })
@@ -112,6 +128,23 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     expect(screen.queryByTestId('suivi-statut')).toBeNull()
     expect(screen.getByTestId('suivi-eta')).toHaveTextContent('Le technicien est à environ 4 km.')
     expect(screen.queryByText(/Arrivée estimée/)).toBeNull()
+  })
+
+  it('fid-tel-2 — la fenêtre servie à la racine est dite quand la pose ne la sert pas', async () => {
+    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null } }
+    api.getInterventionPublique.mockResolvedValue({ data: {
+      statut: 'planifiee', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null,
+      date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', suivi_client: suivi,
+    } })
+    rendre()
+    expect(await screen.findByText('Arrivée prévue mercredi 23 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
+  })
+
+  it('fid-tel-2 — un rôle servi comme prénom (« Responsable ») n’est pas une personne : le nom de l’installateur', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Responsable' } }} />)
+    const pied = screen.getByRole('contentinfo')
+    expect(pied).not.toHaveTextContent('Responsable')
+    expect(pied).toHaveTextContent('votre installateur')
   })
 
   it('en route sans minutes servies → « Votre équipe est en route », aucun chiffre inventé', async () => {

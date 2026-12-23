@@ -1,0 +1,61 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "planning",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8b_technicien_planning.png"
+  },
+  {
+   "etape": "materiel",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8b_technicien_materiel.png"
+  },
+  {
+   "etape": "aujourdhui",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p8b_technicien_aujourdhui.png"
+  }
+ ],
+ "mesures": {
+  "ecrans": [
+   {
+    "nom": "planning",
+    "url": "/planification",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE CHANTIERS TECHNICIEN Ma journée Chantiers Demandes d'achat Interventions Planification Parc installé Atelier Production Outillage Aujourd'hui Matériel Toutes les apps Déconnexion CHANTIERS ERP Agentique FR R Planning L"
+   },
+   {
+    "nom": "materiel",
+    "url": "/chantiers/materiel",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE CHANTIERS TECHNICIEN Ma journée Chantiers Demandes d'achat Interventions Planification Parc installé Atelier Production Outillage Aujourd'hui Matériel Toutes les apps Déconnexion Chantiers Matériel FR R Matériel Mardi "
+   },
+   {
+    "nom": "aujourdhui",
+    "url": "/chantiers/aujourdhui",
+    "logins": [],
+    "montants": [],
+    "sw": [
+     390,
+     390
+    ],
+    "debut": "Aller au contenu TAQINOR Démo ERP SOLAIRE CHANTIERS TECHNICIEN Ma journée Chantiers Demandes d'achat Interventions Planification Parc installé Atelier Production Outillage Aujourd'hui Matériel Toutes les apps Déconnexion Chantiers Aujourd'hui FR R Chantiers Ma"
+   }
+  ],
+  "mutations": []
+ },
+ "erreurs_script": [
+  "parc: TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('a:visible, button:visible').filter({ hasText: /Parc (posé|installé)/ }).first()\u001b[22m\n\u001b[2m    - locator resolved to <a href=\"/parc\" data-discover=\"true\" title=\"Parc installé\" class=\"sidebar-nav-item\">…</a>\u001b[2"
+ ]
+}

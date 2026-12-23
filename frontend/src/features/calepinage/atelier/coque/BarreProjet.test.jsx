@@ -907,9 +907,9 @@ describe('Lot 66 (B) — étape Toit : la police de l’atelier partout, pas de 
 describe('Lot 69 — lead agricole : le bouton du haut mène au devis agricole', () => {
   it.each([
     [{ id: 7, reference: 'DEV-2026-0007' }, 'Ouvrir le devis agricole DEV-2026-0007', '/ventes/devis/7'],
-    [null, 'Créer le devis agricole', '/ventes/devis/nouveau?lead=12'],
+    [null, 'Créer le devis agricole', '/ventes/devis/nouveau?lead=12&calepinage=1'],
     // Fiche passée en agricole, conception périmée : le critère servi du refus serveur prime.
-    [null, 'Créer le devis agricole', '/ventes/devis/nouveau?lead=12', 'residentiel', true],
+    [null, 'Créer le devis agricole', '/ventes/devis/nouveau?lead=12&calepinage=1', 'residentiel', true],
   ])('devis agricole %o', async (devis, libelle, href, marche = 'agricole', requis = null) => {
     const { Provider } = await import('react-redux')
     const { configureStore } = await import('@reduxjs/toolkit')

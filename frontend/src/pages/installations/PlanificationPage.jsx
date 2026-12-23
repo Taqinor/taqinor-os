@@ -968,6 +968,26 @@ function usePeutPlanifier() {
 // prêt (date seule, rien d'inventé) s'ouvre dans WhatsApp d'un geste, jamais seul.
 const messagePose = (date) => `Bonjour, la pose de votre installation solaire est planifiée le ${dateLongue(date)}. N’hésitez pas à nous répondre ici pour toute question.`
 
+// Deux comptes au même prénom (« Youssef », « Youssef ») : le prénom seul ne dit
+// pas lequel on choisit. Rejeu 3 G — on les départage par le nom (prénom + nom),
+// puis le courriel, puis le poste ; JAMAIS l'identifiant de connexion (même règle
+// que nom_client.nom_personne). Nom et courriel ne servent que s'ils sont servis.
+function nomDistinct(u, comptes) {
+  const prenom = u.first_name.trim()
+  const memes = comptes.filter((x) => x.first_name.trim().toLowerCase() === prenom.toLowerCase())
+  if (memes.length < 2) return prenom
+  const propre = (cle) => {
+    const v = u[cle]?.trim()
+    return v && memes.filter((x) => x[cle]?.trim() === v).length === 1 ? v : null
+  }
+  const nom = propre('last_name')
+  if (nom) return `${prenom} ${nom}`
+  const autre = propre('email') ?? propre('poste')
+  return autre ? `${prenom} · ${autre}` : `${prenom} · homonyme ${memes.indexOf(u) + 1} sur ${memes.length}`
+}
+
+// `cible.replanifier` : le chantier a déjà une date (en cours, en retard, conflit) —
+// le dialogue dit « Replanifier la pose », le geste est le même.
 function DialoguePlanifier({ cible, onFerme, onFait }) {
   const [date, setDate] = useState(cible.date || '')
   const [tech, setTech] = useState('')
@@ -988,6 +1008,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
     }).catch(() => setComptes([]))
   }, [propose, peutLister])
   const retenu = (comptes ?? []).find((u) => String(u.id) === tech)
+  const titre = cible.replanifier ? 'Replanifier la pose' : 'Planifier la pose'
   const envoyer = async (e) => {
     e.preventDefault()
     if (!date) { setRefus({ champ: 'Date de pose', texte: 'choisissez le jour de la pose.' }); return }
@@ -1023,7 +1044,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
     <Dialog open onOpenChange={(o) => { if (!o) onFerme() }}>
       <DialogContent className="chantiers-v2 pl-dialogue">
         <DialogHeader>
-          <DialogTitle>Planifier la pose · {cible.client}</DialogTitle>
+          <DialogTitle>{titre} · {cible.client}</DialogTitle>
           <DialogDescription>{cible.reference} · l’acompte encaissé est exigé ; le statut du chantier ne change pas.</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={envoyer} className="pl-dialogue__form">
@@ -1034,7 +1055,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           <label className="pl-dialogue__champ">Technicien
             <select value={tech} onChange={(e) => setTech(e.target.value)}>
               <option value="">Garder le technicien actuel</option>
-              {(comptes ?? []).map((u) => <option key={u.id} value={u.id}>{u.first_name}</option>)}
+              {(comptes ?? []).map((u) => <option key={u.id} value={u.id}>{nomDistinct(u, comptes)}</option>)}
             </select>
           </label>
           {propose && (
@@ -1053,7 +1074,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           )}
           <div className="pl-dialogue__pied">
             <button type="button" className="pl-bouton pl-bouton--doux" onClick={onFerme}>Annuler</button>
-            <button type="submit" className="pl-bouton" disabled={envoi}>Planifier la pose</button>
+            <button type="submit" className="pl-bouton" disabled={envoi}>{titre}</button>
           </div>
         </form>
       </DialogContent>
@@ -1063,11 +1084,11 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
 
 // Le geste « planifier ce chantier » pour les autres vues (Aujourd'hui, Matériel) :
 // le bouton ouvre CE dialogue ; sans les droits (ou au téléphone), il devient le
-// lien « Ouvrir le planning », qui dit ce qu'il fait.
-export function GestePlanifier({ cible, libelle, className, onFait }) {
+// lien « Ouvrir le planning », qui dit ce qu'il fait — ou rien (`sansRepli`).
+export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = false }) {
   const peut = usePeutPlanifier()
   const [ouvert, setOuvert] = useState(false)
-  if (!peut) return <Link to="/planification" className={className}>Ouvrir le planning</Link>
+  if (!peut) return sansRepli ? null : <Link to="/planification" className={className}>Ouvrir le planning</Link>
   return (
     <>
       <button type="button" className={className} onClick={() => setOuvert(true)}>{libelle}</button>
@@ -1076,18 +1097,30 @@ export function GestePlanifier({ cible, libelle, className, onFait }) {
   )
 }
 
-function CartePlanning({ c }) {
+function CartePlanning({ c, onPlanifier }) {
   const morceaux = [c.ville, c.type_libelle, kwc(c.puissance_kwc)].filter(Boolean)
   const detail = morceaux.join(' · ')
-  return (
+  // Chantier daté SANS intervention (lot 2, cohérence 3) : ni déplacement ni
+  // réaffectation, ni « jour N sur M » ; son seul geste est « Planifier ».
+  const sansIntervention = c.intervention_id == null
+  const lien = (
     <Link to={`/chantiers?id=${c.installation_id}`} className="pl-carte" data-conflit={c.conflit ? 'oui' : undefined}
       title={[c.client, detail].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{c.client}</span>
       <span className="pl-carte__detail">
         {morceaux.map((m, i) => <span key={m} className="pl-carte__morceau">{i ? ` · ${m}` : m}</span>)}
       </span>
-      {c.jour_total > 1 && <span className="pl-carte__detail">{`Jour ${c.jour_rang} sur ${c.jour_total}`}</span>}
+      {!sansIntervention && c.jour_total > 1 && <span className="pl-carte__detail">{`Jour ${c.jour_rang} sur ${c.jour_total}`}</span>}
     </Link>
+  )
+  if (!sansIntervention) return lien
+  return (
+    <div className="pl-carte-bloc" data-sans-intervention="oui">
+      {lien}
+      {onPlanifier && (
+        <button type="button" className="pl-bouton pl-bouton--doux" aria-label={`Planifier ${c.client}`} onClick={() => onPlanifier(c)}>Planifier</button>
+      )}
+    </div>
   )
 }
 
@@ -1106,6 +1139,7 @@ export function PlanningSemaine() {
   const [data, setData] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [cible, setCible] = useState(null)
+  const [survol, setSurvol] = useState(null)
   const isMobile = useIsMobile()
   const peutPlanifier = usePeutPlanifier()
   useEffect(() => {
@@ -1133,6 +1167,21 @@ export function PlanningSemaine() {
   const clientDe = (id) => toutes.find((c) => c.installation_id === id)?.client
   const remede = conflit?.remede
   const fini = () => { setCible(null); setTour((t) => t + 1) }
+  // ACHT1404 (T1-5) — « À placer » se glisse sur un jour de la grille, comme la maquette :
+  // le dépôt ouvre le MÊME dialogue, date du jour déposé pré-remplie (rien n'est écrit
+  // avant « Planifier la pose »). La poignée reste un bouton : clavier et tablette.
+  const placables = (data.a_placer ?? []).filter((p) => p.prete && peutPlanifier && p.peut_modifier !== false)
+  const viser = (p, date) => setCible({ installation_id: p.installation_id, reference: p.reference, client: p.client, ...(date ? { date } : {}) })
+  const depot = (cle, date) => (placables.length ? {
+    'data-survol': survol === cle ? 'oui' : undefined,
+    onDragOver: (e) => { e.preventDefault(); setSurvol(cle) },
+    onDragLeave: () => setSurvol(null),
+    onDrop: (e) => {
+      e.preventDefault(); setSurvol(null)
+      const p = placables.find((x) => String(x.installation_id) === e.dataTransfer?.getData('text/plain'))
+      if (p) viser(p, date)
+    },
+  } : {})
   return (
     <div className="pl-planning">
       <section className="pl-semaine" aria-label="Planning de la semaine">
@@ -1148,16 +1197,17 @@ export function PlanningSemaine() {
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>
           ))}
           {equipes.map((eq) => [
-            <div key={`e${eq.equipe_id}`} className="pl-equipe">
+            <div key={`e${eq.equipe_id}t${eq.technicien_id ?? ''}`} className="pl-equipe">
               <span className="pl-equipe__initiale" aria-hidden="true">{eq.initiale}</span>
               <span className="pl-equipe__nom">{eq.nom}</span>
               {Number.isInteger(eq.nb_membres) && <span className="pl-equipe__membres">{`${eq.nb_membres} ${pluriel(eq.nb_membres, 'poseur')}`}</span>}
             </div>,
             ...eq.jours.map((j) => {
               const double = enConflit.has(`${eq.equipe_id}|${j.date}`)
+              const cle = `${eq.equipe_id}t${eq.technicien_id ?? ''}${j.date}`
               return (
-                <div key={`${eq.equipe_id}${j.date}`} className="pl-case" data-conflit={double ? 'oui' : undefined}>
-                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id} c={c} />)}
+                <div key={cle} className="pl-case" data-conflit={double ? 'oui' : undefined} {...depot(cle, j.date)}>
+                  {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
                   {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
                   {j.cartes.length === 0 && <span className="pl-case__vide">Aucun chantier</span>}
                 </div>
@@ -1179,7 +1229,7 @@ export function PlanningSemaine() {
               ? `Décaler ${clientDe(remede.installation_id) ?? remede.reference} au ${dateLongue(remede.date)} avec ${remede.technicien_nom} : premier créneau libre trouvé.`
               : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}</p>
             {remede && peutPlanifier && (conflit.cartes ?? []).every(peutModifierCarte) && (
-              <button type="button" className="pl-conflit__action" onClick={() => setCible({ ...remede, client: clientDe(remede.installation_id) ?? remede.reference })}>
+              <button type="button" className="pl-conflit__action" onClick={() => setCible({ ...remede, replanifier: true, client: clientDe(remede.installation_id) ?? remede.reference })}>
                 {`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}
@@ -1188,18 +1238,26 @@ export function PlanningSemaine() {
         )}
         <section className="pl-placer" aria-label="À placer">
           <h2 className="pl-cote__titre">À placer <span>sans date de pose</span></h2>
+          {placables.length > 0 && <p className="pl-placer__aide">Glissez une carte sur un jour libre de la grille.</p>}
           {(data.a_placer ?? []).length === 0 && <p className="pl-placer__detail">Aucun chantier sans date.</p>}
           {(data.a_placer ?? []).map((p) => {
             const manques = (p.manques ?? []).map((m) => MANQUES[m]).filter(Boolean)
+            const placable = placables.includes(p)
             return (
-              <div key={p.installation_id} className="pl-placer__item" data-prete={p.prete ? 'oui' : 'non'}>
+              <div key={p.installation_id} className="pl-placer__item" data-prete={p.prete ? 'oui' : 'non'} draggable={placable || undefined}
+                onDragStart={placable ? (e) => { e.dataTransfer.setData('text/plain', String(p.installation_id)); e.dataTransfer.effectAllowed = 'move' } : undefined}>
+                {placable && (
+                  <button type="button" className="pl-placer__poignee" aria-label={`Planifier ${p.client}`} title="Glisser sur un jour de la grille, ou toucher pour choisir la date" onClick={() => viser(p)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5, 12, 19].flatMap((y) => [9, 15].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" />))}</svg>
+                  </button>
+                )}
                 <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__titre">{p.ville ? `${p.client} — ${p.ville}` : p.client}</Link>
                 <span className="pl-placer__detail">{kwc(p.puissance_kwc) ?? 'Puissance à renseigner'}</span>
                 {p.prete
                   ? <span className="pl-placer__ok">✓ Prête : matériel, acompte et dossier 82-21 en règle</span>
                   : <span className="pl-placer__manque">{`Attend ${manques.join(' et ') || 'sa préparation'}`}</span>}
-                {p.prete && peutPlanifier && p.peut_modifier !== false && (
-                  <button type="button" className="pl-bouton pl-placer__bouton" onClick={() => setCible({ installation_id: p.installation_id, reference: p.reference, client: p.client })}>Planifier</button>
+                {!p.prete && manques.length > 0 && (
+                  <span className="pl-placer__detail">{`Se place dès que ${manques.join(' et ')} ${manques.length > 1 ? 'sont' : 'est'} en règle.`}</span>
                 )}
               </div>
             )
@@ -1208,12 +1266,12 @@ export function PlanningSemaine() {
         <section className="pl-charge" aria-label="Charge de la semaine">
           <h2 className="pl-cote__titre">Charge de la semaine</h2>
           {(data.charge ?? []).map((ch) => {
-            const eq = equipes.find((e) => e.equipe_id === ch.equipe_id)
+            const eq = equipes.find((e) => e.equipe_id === ch.equipe_id && (e.technicien_id ?? null) === (ch.technicien_id ?? null))
             const occupes = new Set((eq?.jours ?? []).filter((j) => j.cartes.length).map((j) => j.date))
             const doubles = new Set(ch.jours_en_double ?? [])
             const enDouble = [...doubles].map((d) => `${jourFr(d)} ${quantieme(d)}`).join(', ')
             return (
-              <div key={ch.equipe_id ?? 'sans'} className="pl-charge__equipe" role="img"
+              <div key={ch.equipe_id ?? (ch.technicien_id ? `t${ch.technicien_id}` : 'sans')} className="pl-charge__equipe" role="img"
                 aria-label={`${ch.nom} : ${ch.jours_occupes} ${pluriel(ch.jours_occupes, 'jour')} occupé${ch.jours_occupes > 1 ? 's' : ''}${enDouble ? `, ${enDouble} en double` : ''}`}>
                 <div className="pl-charge__ligne"><span>{ch.nom}</span><strong>{ch.jours_occupes}</strong>
                   <em>{`${pluriel(ch.jours_occupes, 'jour')} · ${ch.nb_cartes} ${pluriel(ch.nb_cartes, 'intervention')}`}</em></div>

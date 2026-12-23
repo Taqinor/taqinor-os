@@ -1259,7 +1259,7 @@ describe('Saisie décimale — virgule ou point, jamais une autre valeur', () =>
   }
   const envoye = () => toPayload(brouillon).pompe_hmt_m
 
-  it.each([['60,5', '60.5'], ['60.5', '60.5'], ['1 250,75', '1250.75']])('« %s » envoie %s et reste affiché tel que tapé', (tape, attendu) => {
+  it.each([['60,5', '60.5'], ['60.5', '60.5'], ['1 250,75', '1250.75'], ['1\u00a0234,5', '1234.5'], ['1\u202f234,5', '1234.5']])('« %s » envoie %s et reste affiché tel que tapé', (tape, attendu) => {
     render(<Fiche />)
     const champ = taper(tape)
     expect(envoye()).toBe(attendu)
@@ -1279,10 +1279,69 @@ describe('Saisie décimale — virgule ou point, jamais une autre valeur', () =>
   it('après une valeur valide, une saisie illisible la conserve', () => {
     render(<Fiche />)
     const champ = taper('60,5')
+    fireEvent.blur(champ)
     taper('abc')
     fireEvent.blur(champ)
     expect(envoye()).toBe('60.5')
     expect(champ).toHaveValue('60.5')
     expect(screen.getByRole('alert')).toHaveTextContent('la valeur 60.5 est conservée')
+  })
+
+  // Frappe par frappe : ni « 1.234 » ni « 6 » ne doivent partir en chemin.
+  it.each([
+    ['1.234,5', ['1', '1.', '1.2', '1.23', '1.234', '1.234,', '1.234,5']],
+    ['1,234.5', ['1', '1,', '1,234', '1,234.', '1,234.5']],
+    ['6 5', ['6', '6 ', '6 5']],
+    ['12 34', ['1', '12', '12 ', '12 3', '12 34']],
+  ])('« %s », ambigu, n’envoie rien et dit quoi écrire', (tape, frappes) => {
+    render(<Fiche />)
+    let champ
+    frappes.forEach((f) => { champ = taper(f) })
+    fireEvent.blur(champ)
+    expect(envoye()).toBeFalsy()
+    expect(champ).toHaveValue('')
+    expect(screen.getByRole('alert')).toHaveTextContent('Écrivez par exemple 1234,5')
+  })
+})
+
+// « 6,5 » dans un compte entier ne devient jamais 65 : rien n'est enregistré.
+describe('Saisie entière — « 6,5 » n’est jamais lu comme 65', () => {
+  let brouillon
+  function Fiche() {
+    const [state, dispatch] = useReducer(reducer, undefined, () => initState({ lead: { id: 7 }, mode: 'edit' }))
+    brouillon = state.draft
+    return <SectionPompage state={state} {...base} setField={(key, value) => dispatch({ type: 'SET_FIELD', key, value })} />
+  }
+  // Frappe par frappe : le « 6 » tapé en chemin ne doit pas rester.
+  const taper = (...frappes) => {
+    const champ = document.getElementById('lf-pompe-actuelle-tension')
+    for (const value of frappes) fireEvent.change(champ, { target: { value } })
+    fireEvent.blur(champ)
+    return champ
+  }
+  const envoye = () => toPayload(brouillon).pompe_actuelle_tension_v
+
+  it.each([['6,5'], ['6.5']])('« %s » n’enregistre rien et le dit sous le champ', (tape) => {
+    render(<Fiche />)
+    const champ = taper('6', tape.slice(0, 2), tape)
+    expect(envoye() ?? null).toBeNull()
+    expect(champ).toHaveValue('')
+    expect(screen.getByRole('alert')).toHaveTextContent(`« ${tape} » : nombre entier attendu, rien n’est enregistré.`)
+  })
+
+  it('après un entier valide, « 6,5 » retapé conserve la valeur d’avant', () => {
+    render(<Fiche />)
+    taper('3', '38', '380')
+    const champ = taper('6', '6,', '6,5')
+    expect(envoye()).toBe('380')
+    expect(champ).toHaveValue('380')
+    expect(screen.getByRole('alert')).toHaveTextContent('la valeur 380 est conservée')
+  })
+
+  it('« 380,0 » est l’entier 380', () => {
+    render(<Fiche />)
+    taper('380,0')
+    expect(envoye()).toBe('380')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

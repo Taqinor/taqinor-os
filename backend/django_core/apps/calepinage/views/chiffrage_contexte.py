@@ -38,11 +38,25 @@ def avec_chiffrage(contexte, calepinage, user=None):
     servi, pompe = _devis_agricole_du_lead(servi, calepinage, requis)
     servi['pompe_devis'] = pompe if _nomme_les_devis(user) else None
     # La saisie du dernier pompage enregistré : le panneau la recharge.
-    resultat = getattr(calepinage, 'resultat', None)
-    saisie = resultat.get('pompage_saisie') if isinstance(resultat, dict) else None
-    servi['pompage_saisie'] = saisie if isinstance(saisie, dict) else None
+    servi['pompage_saisie'] = _saisie_du_pompage(getattr(calepinage, 'resultat', None))
     servi['permissions'] = _droits(user)
     return servi if _nomme_les_devis(user) else _sans_devis_nomme(servi)
+
+
+def _saisie_du_pompage(resultat):
+    """La saisie rangée avec le dernier dimensionnement. Un calcul rangé AVANT que la
+    saisie le soit rend ses propres entrées : le panneau montre ce que le rapport
+    imprime. ``None`` sans dimensionnement."""
+    resultat = resultat if isinstance(resultat, dict) else {}
+    saisie = resultat.get('pompage_saisie')
+    if isinstance(saisie, dict):
+        return saisie
+    dernier = resultat.get('pompage_dernier')
+    entrees = dernier.get('entrees') if isinstance(dernier, dict) else None
+    if not isinstance(entrees, dict):
+        return None
+    return {cle: valeur for cle, valeur in entrees.items()
+            if valeur not in (None, '', [])} or None
 
 
 def _devis_agricole_du_lead(contexte, calepinage, requis):

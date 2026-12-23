@@ -10,24 +10,36 @@ import { normaliserSaisie } from '../relances/appelGuidance'
    la dernière valeur valide est gardée et le champ le dit dessous. */
 function lireDecimal(brut) {
   // « 60, » ou « ,5 » : une frappe en cours, pas une faute.
-  const texte = String(brut ?? '').replace(/\s/g, '')
+  // Un espace n'est compris qu'en séparateur de milliers (« 1 234,5 ») : sinon
+  // « 6 5 » partirait en 65.
+  let texte = String(brut ?? '').trim()
+  if (/\s/.test(texte)) {
+    if (!/^-?\d{1,3}(\s\d{3})+([.,]\d*)?$/.test(texte)) return null
+    texte = texte.replace(/\s/g, '')
+  }
+  texte = texte
     .replace(/^(-?)[.,](?=\d)/, '$10.').replace(/(\d)[.,]$/, '$1')
   if (texte === '') return ''
   return normaliserSaisie({ nature: 'nombre' }, texte).valeur ?? null
 }
 
-/* Un champ d'une liste numérique : les comptes entiers gardent le `type="number"` (`step="any"`, jamais un
-   arrondi), les autres grandeurs sont des décimaux. */
-export function SaisieNombre({ entier, value, onValue, ...props }) {
-  return entier ? (
-    <Input {...props} type="number" step="any" value={value ?? ''} onChange={(e) => onValue(e.target.value)} />
-  ) : (
-    <ChampDecimal {...props} value={value} onValue={onValue} />
-  )
+// Un compte entier : « 6,0 » vaut 6 ; « 6,5 » n'est ni arrondi ni recollé en 65.
+function lireEntier(brut) {
+  const lu = lireDecimal(brut)
+  if (lu === null || lu === '') return lu
+  return /^-?\d+(\.0*)?$/.test(lu) ? lu.replace(/\..*$/, '') : null
 }
 
-export default function ChampDecimal({ value, onValue, invalid, onBlur, ...props }) {
+// Groupe de milliers en cours de frappe (« 1 23 ») : pas encore une erreur.
+const enCours = (texte) => /^-?[.,]?$|^-?\d{1,3}(\s\d{3})*\s\d{1,2}$/.test(texte.trim())
+
+/* `entier` : un compte entier (`type="number"` lit « 6,5 » comme 65 lui aussi).
+   Une saisie refusée rend au champ sa valeur d'avant la frappe : le « 6 » tapé
+   en chemin vers « 6,5 » ne s'enregistre pas. */
+export default function ChampDecimal({ value, onValue, invalid, onBlur, entier = false, ...props }) {
+  const lire = entier ? lireEntier : lireDecimal
   const [brouillon, setBrouillon] = useState(null)
+  const [depart, setDepart] = useState('') // valeur à l'entrée dans la frappe
   const [refus, setRefus] = useState(null) // { texte, pour : valeur gardée }
   const gardee = String(value ?? '')
   // Le refus ne vaut que pour la valeur qu'il accompagne (autre lead, autre
@@ -35,31 +47,40 @@ export default function ChampDecimal({ value, onValue, invalid, onBlur, ...props
   const erreur = refus && refus.pour === gardee ? refus : null
   const saisir = (e) => {
     const tape = e.target.value
-    const lu = lireDecimal(tape)
+    const lu = lire(tape)
+    const avant = brouillon === null ? gardee : depart
+    setDepart(avant)
     setBrouillon(tape)
     // Un signe ou un séparateur seul : la suite de la frappe décidera.
-    setRefus(lu === null && !/^-?[.,]?$/.test(tape.trim())
-      ? { texte: tape, pour: gardee } : null)
+    setRefus(lu === null && !enCours(tape) ? { texte: tape, pour: avant } : null)
+    // Rien de lu : on revient à la valeur d'avant la saisie, jamais au début
+    // déjà parti en chemin (« 1.234 » de « 1.234,5 »).
     if (lu !== null) onValue(lu)
+    else if (avant !== gardee) onValue(avant)
   }
+  const illisible = () => brouillon !== null && lire(brouillon) === null
+  const signaler = () => { if (illisible()) setRefus({ texte: brouillon, pour: gardee }) }
   const sortir = (e) => {
-    if (brouillon !== null && lireDecimal(brouillon) === null) {
-      setRefus({ texte: brouillon, pour: gardee })
-    }
+    signaler()
     setBrouillon(null)
     onBlur?.(e)
   }
   return (
     <>
       <Input
-        {...props} type="text" inputMode="decimal" dir="ltr"
+        {...props} type="text" inputMode={entier ? 'numeric' : 'decimal'} dir="ltr"
         invalid={invalid || !!erreur}
         value={brouillon ?? value ?? ''} onChange={saisir} onBlur={sortir}
+        // « Entrée » dit le refus ; `data-refus` retient l'envoi de l'écran.
+        onKeyDown={(e) => { if (e.key === 'Enter') signaler(); props.onKeyDown?.(e) }}
+        data-refus={erreur || illisible() ? '' : undefined}
       />
       {erreur && (
         <span role="alert" className="block text-xs text-destructive">
-          « {erreur.texte} » n’est pas un nombre
-          {gardee === '' ? ' : rien n’est enregistré.' : ` : la valeur ${gardee} est conservée.`}
+          « {erreur.texte} » {entier ? ': nombre entier attendu' : 'n’est pas un nombre'}
+          {entier ? ', ' : ' : '}
+          {gardee === '' ? 'rien n’est enregistré.' : `la valeur ${gardee} est conservée.`}
+          {!entier && ' Écrivez par exemple 1234,5.'}
         </span>
       )}
     </>

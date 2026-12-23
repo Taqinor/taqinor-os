@@ -1,6 +1,7 @@
 // Nouveau fichier car : composant neuf
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import ArgentChantier from './ArgentChantier'
 
@@ -28,6 +29,19 @@ describe('ACHT1203 — ArgentChantier', () => {
     expect(cout).toMatch(new RegExp(`Coût prévu 41${ESPACE}300 DH · dépensé à ce jour 38${ESPACE}900 DH`))
     expect(cout).toContain('(vous seul le voyez)')
     expect(container.textContent).not.toMatch(/marge/i)
+  })
+
+  it('ACHT1401 — « à facturer » est un lien vers la vente quand l’appelant la donne ; sinon du texte', async () => {
+    const onClick = vi.fn()
+    render(<ArgentChantier argent={directeur} facturer={{ href: '/ventes/devis?devis=7', onClick }} />)
+    const lien = screen.getByRole('link', { name: 'à facturer' })
+    expect(lien).toHaveAttribute('href', '/ventes/devis?devis=7')
+    await userEvent.click(lien)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    cleanup()
+    render(<ArgentChantier argent={directeur} />)
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByText('à facturer')).toBeInTheDocument()
   })
 
   it('sans clé cout aucune ligne de coût', () => {

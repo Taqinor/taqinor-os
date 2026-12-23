@@ -537,6 +537,34 @@ def _avec_consigne_batterie(resultat):
     return dict(resultat, batterie=dict(batterie, motif_absence=motif))
 
 
+#: Ce que l'écran demande quand la fiche du panneau n'a ni NOCT ni Uc.
+CONSIGNE_FICHE_PANNEAU = (" Fiche du panneau : renseignez la température nominale de fonctionnement (NOCT) ou le "
+                          "coefficient d'échange (Uc).")
+
+
+def _avec_consigne_panneau(noeud):
+    """D-ACAL-316 (reprise) — à l'ÉCRAN seul, une chaleur omise faute de NOCT et de Uc dit quoi saisir en clair ; le
+    code machine reste à côté du motif (``champ_manquant``), dans la cascade de la tête comme dans celle de chaque
+    pan. Le STOCKÉ n'est jamais modifié : le MÊME objet si rien ne change."""
+    from ..a_renseigner import FORMAT_CHAMP_MANQUANT
+    from ..etapes.thermique import CHAMP_COEFFICIENTS_POSE
+
+    technique = FORMAT_CHAMP_MANQUANT.format(champ=CHAMP_COEFFICIENTS_POSE)
+
+    def marquer(valeur):
+        if isinstance(valeur, list):
+            lus = [marquer(v) for v in valeur]
+            return lus if any(a is not b for a, b in zip(lus, valeur)) else valeur
+        if not isinstance(valeur, dict):
+            return valeur
+        lus = {c: marquer(v) for c, v in valeur.items()}
+        if technique in str(valeur.get('motif_omission') or ''):
+            return dict(lus, champ_manquant=CHAMP_COEFFICIENTS_POSE)
+        return lus if any(lus[c] is not valeur[c] for c in valeur) else valeur
+
+    return _remplacer_textes(marquer(noeud), ((technique, CONSIGNE_FICHE_PANNEAU),))
+
+
 #: Un nom de champ de fiche cité dans une phrase : « FicheTechnique.opt_rendement_pct ».
 _NOM_DE_FICHE = re.compile(r'FicheTechnique\.(\w+)')
 #: Les clés qui portent un champ comme CLÉ DE LIEN (jamais affichée) : rendues telles quelles.
@@ -571,6 +599,7 @@ def avec_motifs_lisibles(resultat):
     sans motif, rendu tel quel."""
     resultat = sans_pvgis_pour_un_fichier(resultat)  # reprise lot 22 — un fichier météo ne dit jamais « PVGIS »
     resultat = _avec_consigne_batterie(resultat)  # reprise lot 22 — la consigne batterie, à l'écran seul
+    resultat = _avec_consigne_panneau(resultat)  # D-ACAL-316 — NOCT ou Uc à saisir, en clair
     cascade = resultat.get('cascade') if isinstance(resultat, dict) else None
     etapes = cascade.get('etapes') if isinstance(cascade, dict) else None
     if isinstance(etapes, list):

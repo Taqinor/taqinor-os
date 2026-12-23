@@ -4,6 +4,7 @@ import { Badge, Button, toast } from '../../ui'
 import crmApi from '../../api/crmApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { frenchError } from '../../lib/frenchError'
+import ChampDecimal from './workspace/ChampDecimal'
 
 /* ============================================================================
    PACT103 — Concurrents sur affaires perdues (FG242). `crm.ConcurrentPerte`
@@ -69,6 +70,7 @@ export default function ConcurrentsPerte() {
 
   const creer = async (event) => {
     event.preventDefault()
+    if (event.currentTarget.querySelector('[data-refus]')) return // prix illisible
     if (!leadSelectionne) return
     if (!form.concurrent_nom.trim()) {
       setErreurs({ concurrent_nom: 'Le concurrent gagnant est requis.' })
@@ -168,13 +170,12 @@ export default function ConcurrentsPerte() {
                   )}
                 </span>
                 <span>
-                  <input
-                    type="number" step="any"
+                  <ChampDecimal
                     placeholder="Prix du concurrent"
                     value={form.concurrent_prix}
-                    onChange={(e) => setChamp('concurrent_prix', e.target.value)}
+                    onValue={(x) => setChamp('concurrent_prix', x)}
                     aria-label="Prix du concurrent"
-                    aria-invalid={erreurs.concurrent_prix ? 'true' : undefined}
+                    invalid={!!erreurs.concurrent_prix}
                     style={{ width: 130 }}
                   />
                   {erreurs.concurrent_prix && (

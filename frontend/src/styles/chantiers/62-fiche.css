@@ -35,6 +35,14 @@
 }
 .chantiers-v2 .ch-fiche__haut > .ch-frise { flex: 1 1 auto; min-width: 0; justify-content: space-between; border-radius: 0; box-shadow: none; }
 .chantiers-v2 .ch-fiche__haut > .ch-prochaine { flex: 0 0 430px; border-radius: 0; }
+/* Rejeu lot 2 R6 — chantier en pose : « Replanifier la pose » (même dialogue
+   que le Planning), geste secondaire en contour, jamais un second bouton or. */
+.chantiers-v2 .ch-fiche__replanifier {
+  align-self: flex-start; display: inline-flex; align-items: center; min-height: var(--ch-cible); padding: 0 16px;
+  border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton); background: var(--ch-surface);
+  color: var(--ch-texte-1); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none;
+}
+.chantiers-v2 .ch-fiche__replanifier:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
 .chantiers-v2 .ch-fiche__bas { display: flex; align-items: flex-start; gap: 16px; }
 .chantiers-v2 .ch-fiche__bas > .ch-fil { flex: 1 1 auto; min-width: 0; padding: 22px 24px 0; }
 .chantiers-v2 .ch-fiche__colonne { flex: 0 0 430px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -94,7 +102,13 @@
 .chantiers-v2 .ch-fil__noter::after { content: ''; position: absolute; inset: -5px 0; }
 .chantiers-v2 .ch-fil__puce:focus-visible,
 .chantiers-v2 .ch-fil__noter:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+/* ACHT1401 — « à facturer » : lien bleu de la maquette ; zone de note : un
+   fichier tenu au-dessus la cerne (geste de dépôt). */
+.chantiers-v2 .ch-argent__facturer { color: var(--ch-lien); font-weight: 600; text-decoration: none; }
+.chantiers-v2 .ch-argent__facturer:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+.chantiers-v2 .ch-fil__note[data-survol='oui'] { outline: 2px dashed var(--ch-texte-2); outline-offset: -2px; }
 @media (hover: hover) {
+  .chantiers-v2 .ch-argent__facturer:hover { color: var(--ch-texte-1); text-decoration: underline; }
   .chantiers-v2 .ch-fil__puce[aria-pressed='false']:hover,
   .chantiers-v2 .ch-fil__puce:not([aria-pressed]):hover { background: var(--ch-surface-2); }
 }

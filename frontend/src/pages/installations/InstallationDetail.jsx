@@ -11,6 +11,8 @@ import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
+import useDroitsLecturesSav from '../../features/installations/useDroitsLecturesSav'
+import PosePrevueField from '../../features/installations/PosePrevueField'
 import crmApi from '../../api/crmApi'
 import documentsApi from '../../api/documentsApi'
 import ventesApi from '../../api/ventesApi'
@@ -488,14 +490,17 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     installationsApi.getHistorique(id)
       .then(r => setHistorique(r.data)).catch(() => {})
   }
+  const { voitEquipements, voitSav } = useDroitsLecturesSav()
   const loadEquipements = () => {
+    if (!voitEquipements) return
     lireToutesLesPages((p) => savApi.getEquipements({ installation: id, ...p })).then(setEquipements).catch(() => {})
   }
   const loadTickets = () => {
+    if (!voitSav) return
     lireToutesLesPages((p) => savApi.getTickets({ installation: id, ouvert: 'tous', ...p })).then(setTickets).catch(() => {})
   }
   const loadContrats = () => {
-    if (!installation.client) return
+    if (!installation.client || !voitSav) return
     lireToutesLesPages((p) => savApi.getContrats({ client: installation.client, ...p })).then(setContrats).catch(() => {})
   }
   // CHT20 — lecture légère best-effort, endpoint EXISTANT (RegulatoryDossier,
@@ -1353,20 +1358,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Ville" htmlFor="ch-ville">
                   <Input id="ch-ville" value={fields.site_ville ?? ''} onChange={(e) => set('site_ville', e.target.value)} />
                 </FormField>
-                {/* rejeu C1 — la date dite partout est celle de l'intervention de
-                    pose planifiée (date_de_pose.py) : on le dit quand elle diffère.
-                    Rejeu 3, R5 : la phrase nomme les DEUX dates (jour/mois). */}
-                <FormField label="Pose prévue le" htmlFor="ch-pp"
-                           hint={current.equipe_pose?.date_debut
-                             && current.equipe_pose.date_debut !== current.date_pose_prevue
-                             ? `${current.date_pose_prevue
-                               ? `Date saisie ici : ${formatDate(current.date_pose_prevue).slice(0, 5)}`
-                               : 'Aucune date saisie ici'} · l'intervention de pose est planifiée le ${
-                               formatDate(current.equipe_pose.date_debut).slice(0, 5)}, c'est elle qui fait foi`
-                             : undefined}>
-                  <Input id="ch-pp" type="date" value={fields.date_pose_prevue ?? ''}
-                         onChange={(e) => set('date_pose_prevue', e.target.value)} />
-                </FormField>
+                <PosePrevueField current={current} fields={fields} set={set} />
                 <FormField label="Pose réelle le" htmlFor="ch-pr">
                   <Input id="ch-pr" type="date" value={fields.date_pose_reelle ?? ''}
                          onChange={(e) => set('date_pose_reelle', e.target.value)} />

@@ -5,6 +5,15 @@ import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import MaJourneePage from './MaJourneePage'
+import useEstTelephone from '../../hooks/useEstTelephone'
+
+// ACHT1342 — jsdom n'a pas matchMedia : bureau par défaut, téléphone à la demande.
+vi.mock('../../hooks/useEstTelephone', () => ({ default: vi.fn(() => false) }))
+// ACHT1342 — l'arrêt du contrat se place sur la carte (site_lat) : la carte
+// Leaflet (thème, tuiles) est remplacée par un témoin qui compte ses repères.
+vi.mock('../../components/MapView', () => ({
+  default: ({ markers }) => <div data-testid="carte-tournee">{markers.length} repère(s)</div>,
+}))
 
 // jsdom n'implémente pas ResizeObserver (mesuré par certains primitifs UI) —
 // polyfill local pour que l'écran se monte proprement.
@@ -40,6 +49,8 @@ vi.mock('../../api/installationsApi', async () => ({
     createDemandeAchat: vi.fn(),
     createDemandeAchatLigne: vi.fn(),
     soumettreDemandeAchat: vi.fn(),
+    // fid-tel-2 — la ligne « Check-list » ouvre la check-list du chantier.
+    getChecklist: vi.fn(() => Promise.reject(new Error('non mocké'))),
     ...(await import('../../test/mocksMaJournee')).panneauxRejetes(),
   },
 }))
@@ -60,6 +71,7 @@ import installationsApi from '../../api/installationsApi'
 import crmApi from '../../api/crmApi'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
+import { ouvrirFiche } from './ouvrirFiche.aide'
 
 // getMaTournee est désormais partagé par les deux blocs (VX42 + VX226) : sans
 // reset, ses compteurs d'appels s'accumulent d'un test à l'autre et cassent les
@@ -92,7 +104,8 @@ describe('MaJourneePage (VX42)', () => {
 
     await waitFor(() => expect(screen.getByText('Client Un')).toBeInTheDocument())
 
-    expect(screen.getByRole('link', { name: /Appeler le contact sur site/ })).toHaveAttribute(
+    // ACHT1342 — libellé de la maquette (« Appeler le client »), même numéro.
+    expect(screen.getByRole('link', { name: /Appeler le client/ })).toHaveAttribute(
       'href', 'tel:+212612345678')
     expect(screen.getByRole('link', { name: /Ouvrir l'itinéraire/ }))
       .toHaveAttribute('href', expect.stringContaining('33.5731,-7.5898'))
@@ -150,7 +163,7 @@ describe('MaJourneePage (VX42)', () => {
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
 
     await waitFor(() => expect(screen.getByText('Client Trois')).toBeInTheDocument())
-    await user.click(screen.getByText('Client Trois'))
+    await ouvrirFiche(user)
 
     // Rail d'onglets : icône + libellé court (pas seulement l'icône).
     expect(await screen.findByTestId('mj-tab-rail')).toBeInTheDocument()
@@ -182,8 +195,7 @@ describe('MaJourneePage (VX42)', () => {
     })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
 
-    // L'arrêt figure deux fois (bandeau « prochain arrêt » + liste) : l'un ou l'autre ouvre la fiche.
-    await user.click((await screen.findAllByText('Client Plan')).at(-1))
+    await ouvrirFiche(user)
     await screen.findByTestId('mj-tab-rail')
     await user.click(screen.getByRole('tab', { name: /Plan/ }))
 
@@ -344,7 +356,7 @@ describe('MaJourneePage — accord géolocalisation bloquant (27/10/2026)', () =
       },
     })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
-    await user.click(await screen.findByText('Client Neuf'))
+    await ouvrirFiche(user)
     const signal = await screen.findByTestId('mj-suivi-interrompu')
     expect(signal.textContent).toBe('Suivi interrompu depuis 18 min')
     expect(signal.className).toContain('text-warning')
@@ -443,16 +455,37 @@ describe('MaJourneePage (ACHT1341)', () => {
     const stop = data.stops[0]
 
     const afaire = await screen.findByRole('region', { name: 'À faire sur ce chantier' })
-    expect(within(afaire).getByText(`${stop.bilan_du_jour.photos} prises`)).toBeInTheDocument()
-    expect(within(afaire).getByText(`${stop.series.faits} saisis`)).toBeInTheDocument()
-    expect(within(afaire).getByText('Tout est fait')).toBeInTheDocument()
+    // ACHT1342 — le nombre en gras, l'unité à côté (maquette) ; les séries
+    // portent leur total quand le serveur le sert (« 148 sur 216 »).
+    const valeurs = [...afaire.querySelectorAll('.ch-journee__valeur')].map((v) => v.textContent)
+    expect(valeurs).toContain(`${stop.bilan_du_jour.photos}prises`)
+    expect(valeurs).toContain(`${stop.series.faits}sur ${stop.series.total}`)
+    expect(valeurs).toContain('Tout est fait')
     const maintenant = screen.getByRole('region', { name: 'Maintenant' })
-    expect(within(maintenant).getByText(`${stop.checklist.faits} / ${stop.checklist.total}`)).toBeInTheDocument()
+    // NEUF-B (rejeu 4) — un seul compte fait foi : la carte lit la check-list
+    // DU CHANTIER (`checklist`, celle de la ligne, de la feuille et du
+    // Responsable) ; les points cochés ce jour se disent à part, sans « / total ».
+    const ckJour = stop.bilan_du_jour.checklist_jour
+    expect(within(maintenant).getByText(`Check-list du chantier · ${ckJour.faits} points cochés aujourd’hui`)).toBeInTheDocument()
+    expect(maintenant.querySelector('.ch-journee__ck-val'))
+      .toHaveTextContent(`${stop.checklist.faits} / ${stop.checklist.total}`)
+    expect(within(maintenant).getByRole('progressbar', { name: 'Check-list du chantier' }))
+      .toHaveAttribute('aria-valuenow', String(stop.checklist.faits))
+    expect(within(afaire).getByRole('button', { name: /^Check-list du chantier/ })).toBeInTheDocument()
     const ensuite = screen.getByRole('region', { name: 'Ensuite' })
     expect(within(ensuite).getByText(new RegExp(data.demain.client_nom))).toBeInTheDocument()
+    // ACHT1342 — « jour 2 sur 4 » (arrêt) et « jour 3 sur 4 » (demain) : rang servi.
+    expect(maintenant).toHaveTextContent('pose, jour 2 sur 4')
+    expect(ensuite).toHaveTextContent('Usine Atlas Plast, jour 3 sur 4')
+    // ACHT1342 — heure de départ servie => affichée ; null (cas réel) => pas de ligne.
+    expect(ensuite).toHaveTextContent('Départ du dépôt à 07:30')
+    // ACHT1342 — « Voir la liste » mène à la route Matériel déjà ouverte au technicien.
+    expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
+    // ACHT1342 — « 60 panneaux 550 Wc, 4 rails de fixation » (pluriel français).
     const [a, b] = data.demain.a_charger
+    expect([a.designation, b.designation]).toEqual(['Panneau 550 Wc', 'Rail de fixation'])
     expect(within(ensuite).getByText(
-      `${a.quantite} ${a.designation}, ${b.quantite} ${b.designation}`)).toBeInTheDocument()
+      `${a.quantite} panneaux 550 Wc, ${b.quantite} rails de fixation`)).toBeInTheDocument()
 
     const or = container.querySelectorAll('.ch-journee__or')
     expect(or).toHaveLength(1)
@@ -516,13 +549,47 @@ describe('MaJourneePage (ACHT1341)', () => {
     </MemoryRouter>)
   const Lieu = () => { const p = useParams(); return <>{p.id ?? window.location.search}</> }
 
-  it('fix-tel S2 — « Photos du jour » ouvre l’écran photo du chantier courant', async () => {
+  it('fid-tel-2 — « Photos du jour » ouvre les photos du chantier SUR l’écran', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
     render(routes(<Lieu />))
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     await userEvent.click(screen.getByRole('button', { name: /Photos du jour/ }))
+    expect(await screen.findByRole('dialog', { name: 'Photos du jour' })).toBeInTheDocument()
+    expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id)
+    expect(screen.queryByText(/Sur le toit n°/)).not.toBeInTheDocument()
+  })
+
+  it('fid-tel-2 — la ligne « Check-list » ouvre la check-list du chantier de l’arrêt', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    const afaire = await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(within(afaire).getByRole('button', { name: /Check-list/ }))
+    expect(await screen.findByRole('dialog', { name: 'Check-list' })).toBeInTheDocument()
+    expect(installationsApi.getChecklist).toHaveBeenCalledWith(12)
+  })
+
+  it('fid-tel-2 (D-CHL5-19) — le nom de l’arrêt mène à « Sur le toit » de cet arrêt, pas au bureau', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    render(routes(<Lieu />))
+    const maintenant = await screen.findByRole('region', { name: 'Maintenant' })
+    await userEvent.click(within(maintenant).getByRole('button', { name: 'Usine Atlas Plast' }))
     expect(await screen.findByText(`Sur le toit n° ${data.stops[0].id}`)).toBeInTheDocument()
+  })
+
+  it('fid-tel-2 — « À charger demain » résume en une ligne au-delà de deux lignes', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    const [a, b] = data.demain.a_charger
+    const charge = [a, b, { designation: 'Onduleur 50 kW', quantite: 1 }, { designation: 'Câble 6 mm²', quantite: 200 }]
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...arret(data), demain: { ...data.demain, a_charger: charge } } })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
+    expect(within(ensuite).getByText(
+      `${a.quantite} panneaux 550 Wc, ${b.quantite} rails de fixation et 2 autres`)).toBeInTheDocument()
+    expect(ensuite).not.toHaveTextContent('Onduleur')
+    expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
   })
 
   it('fix-tel S2 — « Numéros de série » ouvre la saisie des séries SUR l’écran', async () => {
@@ -610,7 +677,33 @@ describe('MaJourneePage (ACHT1341)', () => {
     const maintenant = screen.getByRole('region', { name: 'Maintenant' })
     expect(within(maintenant).getByText('à renseigner')).toBeInTheDocument()
     expect(within(maintenant).queryByText(/0 \/ 0/)).not.toBeInTheDocument()
+    expect(maintenant).not.toHaveTextContent(/jour \d/) // jour_chantier null : rien d'inventé
     expect(within(screen.getByRole('region', { name: 'Ensuite' }))
       .getByText('Aucune intervention prévue demain')).toBeInTheDocument()
   })
+
+  it('ACHT1342 — sur téléphone, « Fin de journée » passe dans « Plus » ; la carte prend le site', async () => {
+    useEstTelephone.mockReturnValue(true)
+    try {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+      const auth = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }
+      const { container } = render(
+        <Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+          <MemoryRouter initialEntries={['/ma-journee']}><MaJourneePage /></MemoryRouter>
+        </Provider>)
+      await screen.findByRole('region', { name: 'Maintenant' })
+      expect(screen.queryByRole('button', { name: /Fin de journée/ })).not.toBeInTheDocument()
+      // L'arrêt sans gps_lat porte site_lat : la carte du jour le place.
+      await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+      expect(await screen.findByTestId('carte-tournee')).toHaveTextContent('1 repère')
+      expect(container.querySelector('[data-testid="tournee-sans-gps"]')).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
+      expect(await screen.findByRole('link', { name: /Fin de journée/ }))
+        .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[0].id}`)
+    } finally {
+      useEstTelephone.mockReturnValue(false)
+    }
+  })
 })
+

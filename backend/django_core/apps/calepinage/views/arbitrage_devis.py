@@ -1,0 +1,62 @@
+"""ACAL2178 (D-ACAL-321) — ``ecarts-devis`` (GET) et ``arbitrer-devis`` (POST), rattachés à
+``CalepinageViewSet`` (même patron que ``views/pret_a_envoyer.py``). Contrat ``calepinage_ecarts_devis.json``."""
+from __future__ import annotations
+
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from core.parseurs import PARSEURS_JSON
+
+from ..permissions import PeutGererCalepinage, PeutVoirCalepinage
+from ..serializers import corps_obligatoire, corps_objet, forme_du_contrat
+from ..services.arbitrage_devis import (
+    GARDER_CALEPINAGE, GARDER_DEVIS, ArbitrageRefuse, arbitrer, ecarts_avec_le_devis,
+)
+from ..services.devis import lit_les_devis
+from ..services.devis_apercu import MOTIF_LECTURE_VENTES
+from ..services.electrique import EntreeInvalide
+from .calepinages import CalepinageViewSet
+
+_FORME = forme_du_contrat('CalepinageEcartsDevis', 'calepinage_ecarts_devis.json')
+
+
+@extend_schema(responses=_FORME)
+@action(detail=True, methods=['get'], url_path='ecarts-devis',
+        permission_classes=[PeutVoirCalepinage])
+def ecarts_devis(self, request, pk=None):
+    """Ce qui diffère entre le devis en brouillon et le calepinage. Lecture pure, aucun prix."""
+    return Response(ecarts_avec_le_devis(self.get_object(), request.user))
+
+
+@extend_schema(
+    request=inline_serializer('CalepinageArbitrerDevisCorps', {
+        'garde': serializers.ChoiceField(choices=[GARDER_DEVIS, GARDER_CALEPINAGE]),
+        'jeton': serializers.CharField(allow_blank=True)}),
+    responses=_FORME)
+@corps_obligatoire
+@action(detail=True, methods=['post'], url_path='arbitrer-devis',
+        permission_classes=[PeutGererCalepinage], parser_classes=PARSEURS_JSON)
+def arbitrer_devis(self, request, pk=None):
+    """Le choix du vendeur : garder les éléments du devis, ou ceux du calepinage."""
+    calepinage = self.get_object()
+    corps = corps_objet(request)
+    garde, jeton = corps.get('garde'), corps.get('jeton')
+    if garde not in (GARDER_DEVIS, GARDER_CALEPINAGE):
+        return Response({'garde': 'Choisissez « devis » ou « calepinage ».'}, status=status.HTTP_400_BAD_REQUEST)
+    if not isinstance(jeton, str):
+        return Response({'jeton': 'Le jeton des différences affichées est attendu.'},
+                        status=status.HTTP_400_BAD_REQUEST)
+    if not lit_les_devis(request.user):
+        return Response({'detail': MOTIF_LECTURE_VENTES}, status=status.HTTP_403_FORBIDDEN)
+    try:
+        return Response(arbitrer(calepinage, garde, jeton, user=request.user))
+    except ArbitrageRefuse as refus:
+        return Response({refus.champ: str(refus)}, status=status.HTTP_409_CONFLICT)
+    except EntreeInvalide as refus:
+        return Response(refus.refus or {refus.champ or 'garde': str(refus)}, status=status.HTTP_409_CONFLICT)
+
+
+CalepinageViewSet.ecarts_devis = ecarts_devis
+CalepinageViewSet.arbitrer_devis = arbitrer_devis

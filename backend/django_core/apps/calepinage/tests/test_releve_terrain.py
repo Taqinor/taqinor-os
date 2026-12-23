@@ -41,6 +41,7 @@ from apps.calepinage.services.releve import (
     enregistrer_releve,
     resoudre_chaines,
 )
+from apps.calepinage.services.releve_obstacles import obstacles_du_document
 from apps.crm.models import Lead
 from apps.roles.models import Role
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
@@ -86,6 +87,9 @@ CHAINE_FERMEE = {
     'total_mesure': 12.00,
     'cotes': [{'nom': 'a', 'valeur': 5.00}, {'nom': 'b', 'valeur': 7.00}],
 }
+
+
+OBSTACLE_MINIMAL = {'type': 'cheminee', 'largeur_m': 0.6, 'longueur_m': 0.6}
 
 
 class SolveurTest(SimpleTestCase):
@@ -151,6 +155,41 @@ class SolveurTest(SimpleTestCase):
         with self.assertRaises(ReleveRefuse) as capture:
             resoudre_chaines({'nom': 'x'})
         self.assertEqual(capture.exception.champ, 'chaines')
+
+
+class ObstaclesSaisisTest(SimpleTestCase):
+    """Lot 69 — les obstacles relevés : forme stable, bornes, champ nommé."""
+
+    def _lire(self, brut):
+        return obstacles_du_document(brut, erreur=ReleveRefuse)
+
+    def test_forme_stable_et_cote_absente_a_none(self):
+        self.assertEqual(self._lire([OBSTACLE_MINIMAL]), [dict(
+            OBSTACLE_MINIMAL, hauteur_m=None, distance_gauche_m=None,
+            distance_bas_m=None, note='')])
+        self.assertEqual(self._lire(None), [])
+        au_bord = dict(OBSTACLE_MINIMAL, distance_gauche_m=0)
+        self.assertEqual(self._lire([au_bord])[0]['distance_gauche_m'], 0)
+
+    def test_refus_nomment_le_champ(self):
+        for surcharge, champ in (
+                ({'type': 'arbre'}, 'obstacles[0].type'),
+                ({'largeur_m': 0}, 'obstacles[0].largeur_m'),
+                ({'longueur_m': None}, 'obstacles[0].longueur_m'),
+                ({'longueur_m': 51}, 'obstacles[0].longueur_m'),
+                ({'hauteur_m': -1}, 'obstacles[0].hauteur_m'),
+                ({'distance_bas_m': -0.1}, 'obstacles[0].distance_bas_m'),
+                ({'note': 'x' * 201}, 'obstacles[0].note')):
+            with self.assertRaises(ReleveRefuse) as capture:
+                self._lire([dict(OBSTACLE_MINIMAL, **surcharge)])
+            self.assertEqual(capture.exception.champ, champ, surcharge)
+
+    def test_trente_au_plus_et_liste_exigee(self):
+        self.assertEqual(len(self._lire([OBSTACLE_MINIMAL] * 30)), 30)
+        for brut in ([OBSTACLE_MINIMAL] * 31, {'type': 'autre'}):
+            with self.assertRaises(ReleveRefuse) as capture:
+                self._lire(brut)
+            self.assertEqual(capture.exception.champ, 'obstacles')
 
 
 class BaseReleve(TestCase):
@@ -307,7 +346,8 @@ class LectureTest(BaseReleve):
         ligne = releves_terrain(self.calepinage)[0]
         self.assertEqual(sorted(ligne), sorted([
             'id', 'releve_le', 'notes', 'chaines', 'geometrie', 'azimut',
-            'cotes_a_confirmer', 'photos', 'releve_par', 'created_at']))
+            'cotes_a_confirmer', 'photos', 'releve_par', 'created_at',
+            'obstacles']))
         self.assertEqual(ligne['cotes_a_confirmer'], ['façade / cage'])
         self.assertEqual(ligne['notes'], 'vent fort')
 
@@ -346,6 +386,25 @@ class EndpointTest(BaseReleve):
         self.assertEqual(reponse.data['releve']['cotes_a_confirmer'],
                          ['façade / cage'])
         self.assertEqual(len(reponse.data['releves']), 1)
+
+    def test_obstacles_enregistres_relus_corriges_et_refuses(self):
+        reponse = self.api.post(
+            self.url, {'releve_le': HIER.isoformat(),
+                       'obstacles': [OBSTACLE_MINIMAL]}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        servi = reponse.data['releve']['obstacles']
+        self.assertEqual(servi[0]['type'], 'cheminee')
+        self.assertIsNone(servi[0]['hauteur_m'])
+        detail = f"{self.url}{reponse.data['releve']['id']}/"
+        garde = self.api.patch(detail, {'notes': 'ok'}, format='json')
+        self.assertEqual(garde.data['releve']['obstacles'], servi)
+        vide = self.api.patch(detail, {'obstacles': []}, format='json')
+        self.assertEqual(vide.data['releve']['obstacles'], [])
+        refus = self.api.patch(
+            detail, {'obstacles': [dict(OBSTACLE_MINIMAL, largeur_m=-1)]},
+            format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertIn('obstacles[0].largeur_m', refus.data)
 
     def test_rejeu_de_la_meme_cle_ne_cree_pas_un_second_releve(self):
         """ACAL1949 — le relevé gardé hors ligne repart avec SA clé : un rejeu

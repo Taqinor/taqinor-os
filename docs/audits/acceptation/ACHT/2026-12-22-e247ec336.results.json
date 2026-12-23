@@ -1,0 +1,241 @@
+{
+ "sha": "e247ec336718fde2f844b653f7c645ebf7c5c790",
+ "date": "2026-12-22",
+ "groupe": "ACHT",
+ "verdict": "PASS",
+ "couvre": [
+  "ACHT1414",
+  "ACHT1416",
+  "ACHT1421",
+  "ACHT1431",
+  "ACHT1440",
+  "ACHT1441",
+  "ACHT1442",
+  "ACHT1445",
+  "ACHT1446",
+  "ACHT1447"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "T1414",
+   "taches": [
+    "ACHT1414"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p4.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "« Au total : 99 sur 222 » sur Ma journée du technicien."
+  },
+  {
+   "id": "T1416",
+   "taches": [
+    "ACHT1416"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p4.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "Vu à l'écran ; dates des cases au 22/12 = horloge serveur (artefact)."
+  },
+  {
+   "id": "T1421",
+   "taches": [
+    "ACHT1421"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p4.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "Aucun champ prix dans le formulaire de demande d'achat du technicien."
+  },
+  {
+   "id": "T1431",
+   "taches": [
+    "ACHT1431"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p9a.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "Tout le détail de Kasbah : « Pose prévue le » 24/12/2026, « elle fait foi ». Mais le retard reste calculé sur le 16/12 (N3-RESTE)."
+  },
+  {
+   "id": "T1440",
+   "taches": [
+    "ACHT1440"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p9a.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "Par étape à 390 : défile en travers (1721 / 345), colonnes 210 à 284 px."
+  },
+  {
+   "id": "T1441",
+   "taches": [
+    "ACHT1441"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p9a.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "Légende « Glisser … » pour le responsable, absente chez le technicien."
+  },
+  {
+   "id": "T1442",
+   "taches": [
+    "ACHT1442"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p9b.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "Réception 390 : bouton Ajouter dans la carte, scrollWidth 390."
+  },
+  {
+   "id": "T1445",
+   "taches": [
+    "ACHT1445"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p9b.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "Aucun nom inversé (« Tazi Omar », « Bennani Youssef ») sur liste, Ma journée, fiche 73."
+  },
+  {
+   "id": "T1446",
+   "taches": [
+    "ACHT1446"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p9c.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "Le technicien voit une seule carte LIV-202612-0006 sur 73 ; l'existence d'une variante écartée n'est pas prouvée (PASS limité)."
+  },
+  {
+   "id": "T1447",
+   "taches": [
+    "ACHT1447"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "trace": "docs/audits/l5-chantiers/lot2/rejeu-direct-3/traces/p2_adminventes.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "10": "PASS"
+   },
+   "notes": "Admin ventes : aucun 403 SAV, 0 toast."
+  }
+ ]
+}

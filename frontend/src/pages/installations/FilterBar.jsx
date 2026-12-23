@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Search } from 'lucide-react'
 import {
   EMPTY_FILTERS,
+  equipeDe,
   INSTALLATION_STATUSES,
   statusLabel,
   TYPE_LABELS,
@@ -33,7 +34,7 @@ export default function FilterBar({ filters, setFilters, items }) {
   const techniciens = useMemo(() => {
     const set = new Set()
     for (const it of items ?? []) {
-      if (it.technicien_nom) set.add(it.technicien_nom)
+      if (equipeDe(it)) set.add(equipeDe(it))
     }
     return [...set].sort((a, b) => a.localeCompare(b, 'fr'))
   }, [items])

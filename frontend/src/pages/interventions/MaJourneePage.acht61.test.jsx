@@ -35,6 +35,7 @@ import installationsApi from '../../api/installationsApi'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { toastMock } from '../../test/mocksMaJournee'
 import MaJourneePage from './MaJourneePage'
+import { ouvrirFiche } from './ouvrirFiche.aide'
 
 const todayISO = () => {
   const d = new Date()
@@ -72,7 +73,7 @@ describe('MaJourneePage — ACHT61 raison exacte, un seul toast', () => {
   it('le changement manuel affiche la raison sous le Select sans toast doublé', async () => {
     const user = userEvent.setup()
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
-    await user.click(await screen.findByText('Client Sept'))
+    await ouvrirFiche(user)
     await user.selectOptions(await screen.findByLabelText("Statut de l'intervention"), 'prete')
 
     const indice = await screen.findByTestId('mj-indice-statut')

@@ -8,6 +8,7 @@ import {
   etatChampSite, champsSiteAPoser,
 } from '../draftCore'
 import CustomFieldsInput from '../../../../components/CustomFieldsInput'
+import ChampDecimal from '../ChampDecimal'
 
 /* CAD150/CAD159 — UN champ capté par le site, TOUJOURS éditable (décision
    fondateur du 21/09/2026), jamais écrasé sans geste explicite :
@@ -129,9 +130,9 @@ function QualificationSite({ state, setField, errors }) {
           state={state} champ="roof_age" label="Âge de la toiture (ans)" htmlFor="lf-roof-age"
           error={errors.roof_age}
           renderControl={() => (
-            <Input
-              id="lf-roof-age" type="number" step="any" invalid={!!errors.roof_age} value={v('roof_age')}
-              onChange={(e) => setField('roof_age', e.target.value)}
+            <ChampDecimal
+              entier id="lf-roof-age" invalid={!!errors.roof_age} value={v('roof_age')}
+              onValue={(x) => setField('roof_age', x)}
             />
           )}
         />

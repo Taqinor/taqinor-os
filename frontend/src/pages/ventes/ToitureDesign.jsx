@@ -32,7 +32,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import api from '../../api/axios'
 import { store } from '../../store'
-import crmApi from '../../api/crmApi'
 // CAL37 — TROISIÈME mode du MÊME builder : un CALEPINAGE autonome (module
 // `apps/calepinage`), c'est-à-dire sans devis exigé. Voir le bloc de
 // commentaire de `bootCalepinage` plus bas.
@@ -66,7 +65,7 @@ import BandeauProvenanceProduction from '../../features/calepinage/production/Ba
 import { suivreSimulationDuServeur } from '../../features/calepinage/production/simulationAuto' // ACAL1987
 // CALX68 — brouillon LOCAL de l'atelier (mode calepinage) : minuterie/repli +
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
-import { construireCle, creerGestionnaireBrouillon, effacerBrouillon, estPanneReseau, memoriserReprise } from '../../features/calepinage/brouillon'
+import { creerGestionnaireBrouillon, estPanneReseau } from '../../features/calepinage/brouillon'
 import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
 import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
 import { creerStockageMiroir, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
@@ -95,13 +94,12 @@ import { estRefusFranchissable } from '../../lib/passeOutre'
 // la carte du calepinage 3D (voir ToitClientOverlay.jsx pour le pourquoi).
 import { contourExploitable } from '../../features/crm/workspace/traceToit'
 import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
-// VT13 — la photo réelle du toit calée en visite terrain (porte VT12).
-import { normaliserTextureToit } from '../../features/crm/workspace/photoToit'
+import { useConsultationPan, useReprisesBrouillon, usePhotoToit } from '../../features/calepinage/atelier/useAtelierAnnexes.js'
 // CALX129 — bascule plein écran RÉVERSIBLE du conteneur de la scène 3D, MÊME
 // mécanique que celle de `Vue2DPlan.jsx` (CAL104) — voir l'en-tête du module.
 import {
   dataUrlToBlob, repereDuLead, contourUtilisableDuLead, httpMessage,
-  stockageBrouillonLocal, stockageSessionLocal,
+  stockageBrouillonLocal,
   messageRefusRepere, libelleEcartRepere, libelleCibleEstimee, phraseToitureLead,
   cibleActiveDuContexte, phraseSiteNonLocalise, estAtelierPompage, avertissementsDuContexte,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
@@ -372,7 +370,6 @@ function AtelierToiture({
   // texture_calage}, les trois clés nulles quand il n'y a rien à montrer.
   // Elle se drape en calque de fond du contour (ToitClientOverlay) ; la
   // bascule « Photo réelle » la masque quand elle gêne la lecture du tracé.
-  const [photoToitCharge, setPhotoToitCharge] = useState(null)
   const [photoToitVisible, setPhotoToitVisible] = useState(true)
 
   const {
@@ -442,21 +439,7 @@ function AtelierToiture({
     gestesRef.current = suivi
     return () => { suivi.arreter(); gestesRef.current = null }
   }, [builderReady, sceneHydratee, hacherScene])
-  useEffect(() => { // Lot 69 — « Voir » un pan (bouton de l'outil) consulte : un document propre avant le clic le reste après
-    if (!builderReady || !sceneHydratee) return undefined
-    let suite = null
-    const surVoir = (e) => e.target?.closest?.('[data-area-select]')
-    const avant = (e) => { // en capture : AVANT que l'outil ne change de pan
-      if (!surVoir(e)) return
-      const propre = !sceneEstModifiee()
-      const brouillon = gestionnaireBrouillonRef.current?.preparerConsultation()
-      suite = () => { if (propre) hashSceneReferenceRef.current = hacherScene(); brouillon?.() }
-    }
-    const apres = (e) => { if (surVoir(e)) { suite?.(); suite = null } }
-    document.addEventListener('click', avant, true)
-    document.addEventListener('click', apres)
-    return () => { document.removeEventListener('click', avant, true); document.removeEventListener('click', apres) }
-  }, [builderReady, sceneHydratee, hacherScene, sceneEstModifiee])
+  useConsultationPan({ builderReady, sceneHydratee, hacherScene, sceneEstModifiee, gestionnaireBrouillonRef, hashSceneReferenceRef })
   useEffect(() => { // ACAL1347 — la garde du relevé vit avec la scène hydratée
     if (!builderReady || !sceneHydratee) return undefined
     const garde = creerGardeReleve(document, window)
@@ -474,49 +457,10 @@ function AtelierToiture({
     setRepriseBrouillon(false)
   }
 
-  // CALX68 — décision du bandeau de reprise : « Reprendre » substitue le
-  // layout du brouillon AVANT le boot du constructeur (le seul moment où
-  // c'est possible — le builder n'expose aucune méthode de rechargement
-  // post-boot) ; « Ignorer » (T4-X8-010 : « Effacer ce brouillon ») boote avec
-  // le layout SERVEUR, sans y toucher — le document serveur reste intact dans
-  // les deux cas.
-  // ACAL84 — l'atelier a DÉJÀ booté sur la conception serveur (bandeau non
-  // bloquant) : « Reprendre » mémorise le brouillon pour le PROCHAIN boot
-  // (sessionStorage, consommé une fois par `useAtelierBoot`) puis recharge —
-  // le seul moyen d'hydrater le constructeur sur un autre document.
-  // « Effacer ce brouillon » ferme le bandeau ET efface ce brouillon (local et
-  // copie serveur) : la conception serveur est déjà à l'écran (T4-X8-010).
-  const reprendreBrouillon = () => {
-    const brouillon = brouillonPropose
-    if (!brouillon) return
-    const ok = memoriserReprise(stockageSessionLocal(),
-      { calepinageId, utilisateurId: utilisateurCourantId }, brouillon.layout)
-    if (!ok) {
-      setGenError('Reprise impossible : le stockage local de ce navigateur est indisponible.')
-      return
-    }
-    setBrouillonPropose(null)
-    window.location.reload()
-  }
-  // T4-B4-002 — catalogue illisible : « Réessayer » garde le tracé courant pour la reprise (même porte que
-  // « Reprendre le brouillon ») puis recharge l'atelier, qui relit le catalogue. Jamais un message mort.
-  const reessayerCatalogue = () => {
-    let layout = null
-    try { layout = builderApi.current?.serializeLayout?.() ?? null } catch { layout = null }
-    if (layout != null) {
-      memoriserReprise(stockageSessionLocal(), { calepinageId, utilisateurId: utilisateurCourantId }, layout)
-    }
-    window.location.reload()
-  }
-  const ignorerBrouillon = () => {
-    setBrouillonPropose(null)
-    // T4-X8-010 — « Effacer ce brouillon » efface CE brouillon pour de bon : la copie locale (sa clé, empreinte serveur de
-    // l'ouverture) — sinon le bandeau revenait à chaque ouverture — et, ACAL400, la copie SERVEUR. De nouveaux gestes
-    // écrivent un brouillon plus récent, qui relève le bandeau à l'ouverture suivante.
-    effacerBrouillon(stockageBrouillonLocal(),
-      construireCle({ calepinageId, utilisateurId: utilisateurCourantId, hashBase: hashBaseBrouillon }))
-    Promise.resolve(calepinageApi.calepinages.effacerBrouillon?.(calepinageId)).catch(() => {})
-  }
+  // CALX68 — les gestes du bandeau de reprise et du « Réessayer » du catalogue (useAtelierAnnexes).
+  const { reprendreBrouillon, reessayerCatalogue, ignorerBrouillon } = useReprisesBrouillon({
+    builderApi, brouillonPropose, setBrouillonPropose, setGenError, calepinageId, utilisateurCourantId, hashBaseBrouillon,
+  })
 
   // ACAL84 — en lecture seule, aucun brouillon n'est écrit : il n'y aurait
   // rien à reprendre (aucun enregistrement possible).
@@ -597,36 +541,7 @@ function AtelierToiture({
   // (`calepinage.lead` du contexte, nul quand il est né d'un client seul).
   const leadPourPhoto = estCalepinage ? (contexte?.calepinage?.lead ?? null)
     : (leadId || null)
-  // La texture est mémorisée AVEC l'id du lead : aucun `setState` synchrone
-  // dans le corps de l'effet (react-hooks v7) et jamais la photo d'un lead
-  // précédent — un id qui ne correspond plus n'est simplement pas lu.
-  // R5D-N2 — un écran ne demande pas ce qu'il sait refusé : sans le droit de lire les leads (`crm_voir`, la permission de la
-  // porte VT12 — un Technicien ne l'a pas), la photo n'est pas demandée (ni 403, ni toast à chaque ouverture, ni erreur de
-  // console). Lue sur le store comme le reste de l'écran ; liste vide (compte hérité) ou store absent : on demande, le serveur juge.
-  const droitLireLeads = () => {
-    try {
-      const permissions = store.getState()?.auth?.permissions
-      return !Array.isArray(permissions) || permissions.length === 0 || permissions.includes('crm_voir')
-    } catch { return true }
-  }
-  useEffect(() => {
-    if (!leadPourPhoto || !droitLireLeads()) return undefined
-    let annule = false
-    crmApi.getLeadPhotoToit(leadPourPhoto)
-      .then((res) => {
-        if (!annule) {
-          setPhotoToitCharge({
-            leadId: leadPourPhoto, texture: normaliserTextureToit(res?.data),
-          })
-        }
-      })
-      .catch(() => {
-        if (!annule) setPhotoToitCharge({ leadId: leadPourPhoto, texture: null })
-      })
-    return () => { annule = true }
-  }, [leadPourPhoto])
-  const photoToit = photoToitCharge && photoToitCharge.leadId === leadPourPhoto
-    ? photoToitCharge.texture : null
+  const photoToit = usePhotoToit(leadPourPhoto)
 
   // L-MAP — la bascule (rp9-chip) pilote le calque GÉO-RÉFÉRENCÉ du builder,
   // pas seulement la légende React. O3 (revue adversariale 26/08) — sans
@@ -1512,7 +1427,10 @@ function AtelierToiture({
         )}
         {siteNonLocalise && (
           <p className="mt-1 text-sm text-foreground" role="status" data-testid="pv-sans-gps">
-            {phraseSiteNonLocalise(contexte?.calepinage?.site_de_repli)}
+            {phraseSiteNonLocalise(contexte?.calepinage?.site_de_repli, { avecLead: !!contexte?.calepinage?.lead })}
+            {!contexte?.calepinage?.site_de_repli && contexte?.calepinage?.lead && (
+              <> <Link className="inline-flex min-h-11 items-center underline" to={`/crm/leads/${contexte.calepinage.lead}`}>Ouvrir la fiche du lead</Link></>
+            )}
           </p>
         )}
 

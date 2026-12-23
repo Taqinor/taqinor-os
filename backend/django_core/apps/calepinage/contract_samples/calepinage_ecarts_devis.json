@@ -1,0 +1,47 @@
+{
+  "endpoint": "GET /api/django/calepinage/calepinages/<int:pk>/ecarts-devis/",
+  "pourquoi": "ACAL2178 (D-ACAL-321, fondateur, 22/12/2026 : « si le calepinage n'est pas d'accord avec l'onduleur du devis, ou avec quoi que ce soit du devis, il me le demande, en me montrant les nouveaux et les anciens éléments, pour qu'un seul devis soit gardé : celui que je choisis ») — pour un calepinage lié à un devis en BROUILLON, la liste des éléments qui diffèrent entre le devis et le calepinage. Ni l'un ni l'autre ne gagne en silence : tant que le choix n'est pas fait, `evaluer-electrique/` porte dans `alertes` une phrase qui le dit et ne rend plus « conforme ». `ecarts` : au plus un par élément comparé (`onduleur`, `panneau`, `batterie`), `[]` quand tout concorde, sans devis lié, devis non brouillon (envoyé : la mise à jour crée une version 2, chemin inchangé), calepinage archivé ou en lecture seule. La batterie est comparée sur sa présence (d'un côté ou de l'autre), son modèle et son nombre. La structure n'est PAS comparée ici : aucun écart n'en est dit, l'aperçu de la resynchronisation montre ses lignes. `devis` / `calepinage` d'un écart : `{produit, designation, quantite}` ; `devis` vaut null quand le devis ne porte pas cet élément ; `calepinage` vaut null pour la seule batterie, quand le devis en vend une et que le calepinage n'en désigne aucune (pas d'écart si une option du devis se vend sans batterie) ; `quantite` null = non établie (aucun écart de nombre n'est alors affirmé). Un devis à deux options (sans / avec batterie) concorde dès qu'UNE de ses options porte l'élément. `reprise_possible` : « Garder le devis » sait reprendre cet élément dans le calepinage (l'onduleur et la batterie, désignations de l'étape Électrique) ; faux pour les panneaux, qui vivent dans le dessin. `geste` dit ce que « Garder le devis » fera de cet élément, ou ce qu'il reste à faire à la main. `phrase` : la phrase à afficher, null sans écart. `jeton` : l'empreinte des écarts montrés, à renvoyer avec le choix, null sans écart. `motif` : pourquoi rien n'est servi (`accès réservé aux rôles du module Ventes` sans le droit de lire les devis), null sinon. Aucun prix, ni d'achat ni de vente. Lecture pure. LE CHOIX : `POST /api/django/calepinage/calepinages/<int:pk>/arbitrer-devis/` avec `corps` : `garde` = `devis` (le calepinage reprend l'onduleur et la batterie du devis, par l'enregistrement de l'entrée électrique et ses contrôles) ou `calepinage` (l'onduleur du calepinage devient une désignation explicite ; l'écran ouvre ensuite l'aperçu de la resynchronisation, seul chemin qui écrit le devis). Réponse : cette même forme, relue. Refus : 409 `{jeton}` quand les écarts ont changé depuis l'affichage, 409 `{garde}` quand rien ne peut être repris, 409 sur un calepinage en lecture seule, 400 nommé sur un corps mal formé, 403 sans le droit de lire les devis. Valeurs de l'exemple : des PLACEHOLDERS de forme.",
+  "exemple": {
+    "ecarts": [
+      {
+        "element": "onduleur",
+        "libelle": "Onduleur",
+        "devis": {"produit": 11, "designation": "Onduleur réseau 8 kW", "quantite": 1},
+        "calepinage": {"produit": 12, "designation": "Onduleur réseau 5 kW", "quantite": 1},
+        "reprise_possible": true,
+        "geste": "« Garder le devis » désigne cet onduleur dans le calepinage."
+      },
+      {
+        "element": "panneau",
+        "libelle": "Panneaux",
+        "devis": {"produit": 21, "designation": "Module 710 Wc", "quantite": 12},
+        "calepinage": {"produit": 21, "designation": "Module 710 Wc", "quantite": 10},
+        "reprise_possible": false,
+        "geste": "Les panneaux se règlent dans le dessin, à l’étape Panneaux, ou en mettant à jour le devis."
+      },
+      {
+        "element": "batterie",
+        "libelle": "Batterie",
+        "devis": null,
+        "calepinage": {"produit": 31, "designation": "Batterie 5 kWh", "quantite": 2},
+        "reprise_possible": true,
+        "geste": "« Garder le devis » retire la batterie désignée dans le calepinage."
+      }
+    ],
+    "devis": {"id": 1, "reference": "DEV-202612-0001"},
+    "phrase": "Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur, panneaux, batterie. Le contrôle électrique juge ceux du calepinage tant que vous n’avez pas choisi.",
+    "jeton": "0000000000000000000000000000000000000000000000000000000000000000",
+    "motif": null
+  },
+  "exemple_sans_ecart": {
+    "ecarts": [],
+    "devis": {"id": 1, "reference": "DEV-202612-0001"},
+    "phrase": null,
+    "jeton": null,
+    "motif": null
+  },
+  "corps": {
+    "garde": "devis",
+    "jeton": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}

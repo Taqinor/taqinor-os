@@ -1,0 +1,31 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "glisser",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p7b_directeur_t0.png"
+  },
+  {
+   "etape": "glisser",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p7b_directeur_t2.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [],
+  "t0": [
+   "DIV.kb-recul-msg mb-2 rounded-lg b @108,144 1316x34 : Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir.",
+   "DIV. @-1,-1 1x1 : Carte CHT-202612-0011 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+  ],
+  "t2": [
+   "DIV.kb-recul-msg mb-2 rounded-lg b @108,144 1316x34 : Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir.",
+   "DIV. @-1,-1 1x1 : Carte CHT-202612-0011 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+  ],
+  "boutons": [],
+  "t5": [
+   "DIV. @-1,-1 1x1 : Carte CHT-202612-0011 non déplacée : un chantier ne peut avancer ou reculer que d'une étape à la fois dans l'entonnoir ; elle reste dans la colonne Signé."
+  ]
+ }
+}

@@ -48,9 +48,10 @@ class VersionDuRenduTest(SimpleTestCase):
         """Une version remise est resservie tant que l'empreinte tient : un
         rapport mis en page autrement doit donc monter ``VERSION_RENDU``."""
         from apps.calepinage.services import empreinte_livrable as module
-        from apps.calepinage.services.garde_rendu import COMMANDE
+        from apps.calepinage.services.garde_rendu import (
+            COMMANDE, _empreinte_du_rendu)
 
-        actuelle = module.empreinte_du_rendu()
+        actuelle = _empreinte_du_rendu()
         self.assertEqual(
             module.EMPREINTE_DU_RENDU.get(module.VERSION_RENDU), actuelle,
             "Le code de rendu du rapport d'étude a changé. Dans "

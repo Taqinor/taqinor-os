@@ -209,9 +209,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
     def paginate_queryset(self, queryset):
         page = super().paginate_queryset(queryset)
         if page is not None and self.action == 'list' and lit_seulement_l_etat(self.request.user):
-            # ACHT1427 — la date de pose de la page en une requête, rien d'autre.
-            from ..date_de_pose import dates_de_pose
-            self._dates_pose_etat = dates_de_pose(page)
+            # ACHT1427 — les poses de la page en une requête (date et retard).
+            from ..date_de_pose import poses_par_chantier
+            self._poses_etat = poses_par_chantier(page)
         elif page is not None and self.action == 'list':
             # ERR-APRF37-INTERVENTIONS-IMBRIQUEES — pièces jointes de TOUTES
             # les interventions de la page en une requête (la shot-list lit
@@ -237,7 +237,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
     def get_serializer_context(self):
         contexte = super().get_serializer_context()
         contexte['cartes_chantier'] = getattr(self, '_cartes_chantier', None)
-        contexte['dates_pose_etat'] = getattr(self, '_dates_pose_etat', None)
+        contexte['poses_etat'] = getattr(self, '_poses_etat', None)
         return contexte
 
     def get_queryset(self):

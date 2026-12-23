@@ -660,6 +660,9 @@ class ReleveTerrain(TenantModel):
     mesures = models.JSONField('Mesures reprises (telles que saisies)',
                                default=list, blank=True)
 
+    #: Lot 69 — obstacles relevés sur le toit (``services.releve_obstacles``).
+    obstacles = models.JSONField('Obstacles relevés', default=list, blank=True)
+
     class Meta:
         verbose_name = 'Relevé terrain'
         verbose_name_plural = 'Relevés terrain'

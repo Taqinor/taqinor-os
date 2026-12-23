@@ -1251,7 +1251,7 @@ test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390
   for (const [id, toit] of [[vide, false], [avecToit, true]]) {
     for (const taille of TAILLES_LOT48.slice(1)) {
       await ouvrirAtelier(page, id, taille)
-      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: 'Site non localisé' }), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
+      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: 'Position approximative : centre de Casablanca' }), 'le bandeau du site non localisé est posé').toBeVisible({ timeout: 60_000 })
       await page.getByTestId('cal-etape-toit').click()
       await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
       fautes.push(...await mesurerScene(page, `Site non localisé${toit ? ' avec toit' : ''}`, taille, { toit }))

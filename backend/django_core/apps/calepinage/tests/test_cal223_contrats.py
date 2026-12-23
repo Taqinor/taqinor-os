@@ -470,6 +470,9 @@ SANS_PRODUCTEUR_PUR = {
         'dry-run de « Resynchroniser le devis » : joue la resynchronisation réelle sur le devis en base '
         'dans un point de sauvegarde annulé — forme affirmée contre l’exemple committé par '
         'apps/calepinage/tests/test_acal_resync_annonce.py',
+    'calepinage_ecarts_devis.json':  # ACAL2178
+        'compare le calepinage au devis lié, lus en base — la forme est affirmée contre l’exemple committé '
+        'par apps/calepinage/tests/test_api_equipements.py (EcartsAvecLeDevisTest)',
     'calepinage_cible_factures.json':  # H3
         'taille tirée des factures : lit le lead et dimensionne par le moteur de devis '
         '(cible_depuis_lead) en base — la forme est affirmée contre l’exemple committé '

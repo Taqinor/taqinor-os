@@ -1,0 +1,250 @@
+{
+ "requetes_en_echec": [
+  {
+   "etape": "fiche69",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/69/"
+  },
+  {
+   "etape": "fiche69",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/69/"
+  },
+  {
+   "etape": "fiche73",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/73/"
+  },
+  {
+   "etape": "fiche73",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/73/"
+  },
+  {
+   "etape": "reception",
+   "status": 404,
+   "method": "GET",
+   "url": "/api/django/installations/chantiers/75/"
+  },
+  {
+   "etape": "demandes",
+   "status": 403,
+   "method": "GET",
+   "url": "/api/django/installations/demandes-achat/?page=1&page_size=200"
+  }
+ ],
+ "console": [
+  {
+   "etape": "fiche69",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "etape": "fiche69",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "etape": "fiche73",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "etape": "fiche73",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "etape": "reception",
+   "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "etape": "demandes",
+   "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  }
+ ],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "liste",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_commercial_liste.png"
+  },
+  {
+   "etape": "fiche69",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_commercial_fiche69.png"
+  },
+  {
+   "etape": "aujourdhui",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_commercial_aujourdhui.png"
+  },
+  {
+   "etape": "materiel",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_commercial_materiel.png"
+  },
+  {
+   "etape": "planning",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_commercial_planning.png"
+  },
+  {
+   "etape": "reception",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_commercial_reception.png"
+  },
+  {
+   "etape": "demandes",
+   "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/r2/cap/p2_commercial_demandes.png"
+  }
+ ],
+ "mesures": {
+  "liste": {
+   "url": "http://127.0.0.1:5261/chantiers",
+   "logins": [],
+   "montants": [],
+   "texte": "Chantiers\n0\nVous voyez l'état du chantier. Le détail est suivi par le bureau.\nAucun chantier\nAucun chantier issu de vos devis pour l'instant.",
+   "boutons": [],
+   "toasts": []
+  },
+  "menu": [],
+  "menu_demandes": [],
+  "fiche69": {
+   "url": "http://127.0.0.1:5261/chantiers?id=69",
+   "logins": [],
+   "montants": [],
+   "texte": "Retour aux chantiers\nChantier introuvable\nCe chantier n'est pas dans vos chantiers.",
+   "boutons": [
+    "Retour aux chantiers"
+   ],
+   "toasts": []
+  },
+  "aujourdhui": {
+   "url": "http://127.0.0.1:5261/403",
+   "logins": [
+    "rev_commercial"
+   ],
+   "montants": [],
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+   "boutons": [
+    "Aller au contenu",
+    "Réduire le menu",
+    "Toutes les apps",
+    "Déconnexion",
+    "Accueil — ERP",
+    "⌘K",
+    "Toutes les apps",
+    "Ouvrir le Copilote",
+    "Notifications : 0",
+    "FR",
+    "Clair",
+    "Système",
+    "Sombre",
+    "R rev_commercial",
+    "Retour à l'accueil"
+   ],
+   "toasts": []
+  },
+  "materiel": {
+   "url": "http://127.0.0.1:5261/403",
+   "logins": [
+    "rev_commercial"
+   ],
+   "montants": [],
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+   "boutons": [
+    "Aller au contenu",
+    "Réduire le menu",
+    "Toutes les apps",
+    "Déconnexion",
+    "Accueil — ERP",
+    "⌘K",
+    "Toutes les apps",
+    "Ouvrir le Copilote",
+    "Notifications : 0",
+    "FR",
+    "Clair",
+    "Système",
+    "Sombre",
+    "R rev_commercial",
+    "Retour à l'accueil"
+   ],
+   "toasts": []
+  },
+  "planning": {
+   "url": "http://127.0.0.1:5261/403",
+   "logins": [
+    "rev_commercial"
+   ],
+   "montants": [],
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCOMMERCIAL\nChoisissez une application pour commencer.\nToutes les apps\nDéconnexion\nERP Agentique\n⌘K\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nAccès refusé (403)\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nRetour à l'accueil",
+   "boutons": [
+    "Aller au contenu",
+    "Réduire le menu",
+    "Toutes les apps",
+    "Déconnexion",
+    "Accueil — ERP",
+    "⌘K",
+    "Toutes les apps",
+    "Ouvrir le Copilote",
+    "Notifications : 0",
+    "FR",
+    "Clair",
+    "Système",
+    "Sombre",
+    "R rev_commercial",
+    "Retour à l'accueil"
+   ],
+   "toasts": []
+  },
+  "reception": {
+   "url": "http://127.0.0.1:5261/chantiers/reception?id=75",
+   "logins": [],
+   "montants": [],
+   "texte": "Ce chantier est introuvable ou vous n'y avez pas accès.",
+   "boutons": [],
+   "toasts": [
+    "Ce chantier est introuvable ou vous n'y avez pas accès."
+   ]
+  },
+  "demandes": {
+   "url": "http://127.0.0.1:5261/chantiers/demandes-achat",
+   "logins": [
+    "rev_commercial"
+   ],
+   "montants": [],
+   "texte": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nCOMMERCIAL\nChantiers\nParc installé\nAtelier\nProduction\nOutillage\nToutes les apps\nDéconnexion\nCHANTIERS\nChantiers\nFR\nClair\nSystème\nSombre\nR\nrev_commercial\nChantiers\nParc posé\nPlus\nDemandes d'achat\nAccès refusé\nVous n'avez pas le droit d'ouvrir les demandes d'achat : ce profil n'a pas accès à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\nAccès réservé aux rôles du module.\nAccès réservé aux rôles du module.",
+   "boutons": [
+    "Aller au contenu",
+    "Réduire le menu",
+    "CHANTIERS",
+    "Chantiers",
+    "Parc installé",
+    "Atelier",
+    "Production",
+    "Outillage",
+    "Toutes les apps",
+    "Déconnexion",
+    "Accueil — ERP",
+    "CHANTIERS",
+    "Ouvrir la recherche",
+    "Toutes les apps",
+    "Ouvrir le Copilote",
+    "Notifications : 0",
+    "FR",
+    "Clair",
+    "Système",
+    "Sombre",
+    "R rev_commercial",
+    "Chantiers",
+    "Parc posé",
+    "Plus",
+    "Close toast"
+   ],
+   "toasts": [
+    "Accès réservé aux rôles du module."
+   ]
+  }
+ },
+ "erreurs_script": [
+  "contrats69: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Tout le détail/ }).first()\u001b[22m\n",
+  "contrats73: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^Tout le détail/ }).first()\u001b[22m\n"
+ ]
+}

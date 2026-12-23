@@ -813,7 +813,7 @@ export interface SerializedLayout {
   // — PV13, ajouts v2 (tous DÉRIVÉS ou fournis ; `deserializeLayout` les ignore) —
   /** Résultat global cohérent avec les géométries exportées. */
   result?: SerializedResult;
-  /** Scénario commercial (défaut `reseau`). */
+  /** Scénario commercial ; clé absente tant que personne n'a choisi (le devis suit alors le souhait du lead). */
   scenario?: LayoutScenario;
   /** Puissance unitaire du panneau (W). */
   panelWatt?: number;
@@ -1192,7 +1192,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     result: { panels: panelsTotal, kwc: kwcTotal, annualKwh: annualKwhTotal, savings },
     // ACAL31 — sans valeur fournie par l'appelant, l'atelier réémet celle du document RELU
     // (scénario, puissance panneau, batterie, origine) : jamais une valeur inventée.
-    scenario: meta?.scenario ?? (relu?.scenario as LayoutScenario | undefined) ?? 'reseau',
+    ...(meta?.scenario ?? relu?.scenario ? { scenario: (meta?.scenario ?? relu?.scenario) as LayoutScenario } : {}),
     panelWatt: wattDuDocument(ctx, meta),
     battery: meta && 'battery' in meta ? meta.battery ?? null : ((relu?.battery as SerializedBattery | null | undefined) ?? null),
     source: meta?.source ?? (relu?.source === 'devis' || relu?.source === 'lead' ? relu.source : 'lead'),

@@ -1,0 +1,63 @@
+{
+ "name": "a1444b",
+ "user": "rev_technicien",
+ "failed": [
+  {
+   "step": "terminer",
+   "status": 409,
+   "method": "PATCH",
+   "url": "/api/django/installations/interventions/5/"
+  }
+ ],
+ "console": [
+  {
+   "step": "terminer",
+   "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  }
+ ],
+ "pageerror": [],
+ "mutations": [
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/token/"
+  },
+  {
+   "step": "init",
+   "status": 201,
+   "method": "POST",
+   "url": "/api/django/adminops/tracker-usage/"
+  },
+  {
+   "step": "init",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/crm/appareils-equipe/ce-navigateur/"
+  },
+  {
+   "step": "checkin",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/installations/interventions/5/checkin/"
+  },
+  {
+   "step": "terminer",
+   "status": 200,
+   "method": "POST",
+   "url": "/api/django/installations/interventions/5/retour/"
+  },
+  {
+   "step": "terminer",
+   "status": 409,
+   "method": "PATCH",
+   "url": "/api/django/installations/interventions/5/"
+  }
+ ],
+ "dialogs": [],
+ "notes": [],
+ "measures": {},
+ "api": {},
+ "afterLogin": "http://127.0.0.1:5261/apps",
+ "welcome": 1
+}

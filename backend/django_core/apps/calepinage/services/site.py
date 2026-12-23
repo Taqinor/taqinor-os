@@ -672,6 +672,14 @@ def _epingle_posee(document, lire_geo):
     return lat, lon, lu['geo']
 
 
+def point_pose(document, lire_geo):
+    """``(lat, lon)`` de l'épingle POSÉE (document, sinon fiche du lead), sinon
+    ``(None, None)`` : ni centre de carte par défaut, ni ville de référence —
+    pour un calcul qui n'a de sens qu'au toit (masque d'horizon)."""
+    lat, lon, _geo = _epingle_posee(document, lire_geo)
+    return (None, None) if lat is None or lon is None else (lat, lon)
+
+
 def _reference_du_contexte(geo):
     """La ville de référence de la ville du lead, sinon de l'adresse (lead ou
     client) quand elle nomme UNE SEULE ville connue — jamais une ville

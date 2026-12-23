@@ -1,0 +1,186 @@
+{
+ "requetes_en_echec": [],
+ "console": [],
+ "pageerror": [],
+ "dialogs": [],
+ "etapes": [
+  {
+   "etape": "note",
+   "capture": "C:/dev/taqinor-os/.claude/worktrees/vigilant-thompson-62ab76/docs/audits/l5-chantiers/lot2/rejeu-direct-3/captures/p1c_note69.png"
+  }
+ ],
+ "mesures": {
+  "mutations": [
+   {
+    "etape": "note",
+    "m": "POST",
+    "s": 201,
+    "u": "/api/django/installations/chantiers/69/noter/",
+    "b": "{\"id\":152,\"kind\":\"note\",\"field\":null,\"field_label\":null,\"old_value\":null,\"new_value\":null,\"body\":\"Rejeu L2 direct n°3 : note de test du Directeur (à ignorer)\",\"user_nom\":\"Directeur\",\"created_at\":\"2026-12-22T02:39:36.959150Z\"}"
+   }
+  ],
+  "api": {
+   "suivi73": {
+    "s": 200,
+    "m": [
+     "ps_tracking_required\":false,\"gps_consentement\":\"actif\",\"gps_suivi_interrompu_depuis_min\":null,\"type_intervention_display\":\"Pose\",\"statut_display\":\"Prête\",\"statut_ordre\":1,\"technicien_no",
+     "ps_tracking_required\":false,\"gps_consentement\":\"actif\",\"gps_suivi_interrompu_depuis_min\":null,\"type_intervention_display\":\"Pose\",\"statut_display\":\"Prête\",\"statut_ordre\":1,\"technicien_no",
+     "gps_tracking_required\":true,\"gps_consentement\":\"actif\",\"gps_suivi_interrompu_depuis_min\":213,\"type_intervention_display\":\"Pose\",\"statut_display\":\"Sur site\",\"statut_ordre\":3,\"technicien_",
+     "ps_tracking_required\":false,\"gps_consentement\":\"actif\",\"gps_suivi_interrompu_depuis_min\":null,\"type_intervention_display\":\"Pose\",\"statut_display\":\"Terminée\",\"statut_ordre\":4,\"technicien",
+     "in\":\"2026-12-23\"},\"client_site\":{\"nom\":\"Usine Atlas Plast\",\"suivi_par\":null,\"adresse\":\"Zone industrielle, Mohammedia\",\"acces\":null,\"telephone\":\"+212600000704\",\"itineraire_possible\":true"
+    ],
+    "commercial": [
+     "ype_installation_display\":\"Industriel / Commercial\",\"niveau_tension_display\":null,\"statut_ordre\":3,\"statut_canonique\":\"en_cours\",\"",
+     "ohammedia\",\"type_libelle\":\"Industriel / Commercial\",\"resume_materiel\":\"216 panneaux · 120 kWc · 6 onduleurs\"},\"frise\":[{\"cle\":\"sig"
+    ]
+   },
+   "suivi69": {
+    "s": 200,
+    "m": [
+     "ps_tracking_required\":false,\"gps_consentement\":\"actif\",\"gps_suivi_interrompu_depuis_min\":null,\"type_intervention_display\":\"Pose\",\"statut_display\":\"Prête\",\"statut_ordre\":1,\"technicien_no",
+     "ps_tracking_required\":false,\"gps_consentement\":\"actif\",\"gps_suivi_interrompu_depuis_min\":null,\"type_intervention_display\":\"Pose\",\"statut_display\":\"Prête\",\"statut_ordre\":1,\"technicien_no",
+     "_fin\":\"2026-12-26\"},\"client_site\":{\"nom\":\"Youssef Bennani\",\"suivi_par\":null,\"adresse\":\"14 rue des Orangers, Californie, Casablanca\",\"acces\":null,\"telephone\":\"+212600000700\",\"itineraire_"
+    ],
+    "commercial": []
+   },
+   "suivi75": {
+    "s": 200,
+    "m": [
+     "s_tracking_required\":false,\"gps_consentement\":\"absent\",\"gps_suivi_interrompu_depuis_min\":null,\"type_intervention_display\":\"Contrôle\",\"statut_display\":\"Prête\",\"statut_ordre\":1,\"technicie",
+     "ate_fin\":\"2026-12-13\"},\"client_site\":{\"nom\":\"Omar Chraibi\",\"suivi_par\":null,\"adresse\":\"Villa Chraibi, Souissi, Rabat\",\"acces\":null,\"telephone\":\"+212600000706\",\"itineraire_possible\":true"
+    ],
+    "commercial": []
+   },
+   "vignettes": {
+    "68": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "69": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "71": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "72": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "73": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "74": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "75": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "76": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "77": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "78": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "79": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "81": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":null,\"photos\":0,\"documents\":0}",
+     "photos": []
+    },
+    "82": {
+     "s": 200,
+     "compteurs": "\"compteurs\":{\"materiel\":{\"recu\":0,\"total\":2}",
+     "photos": []
+    }
+   },
+   "auj_rentre": [],
+   "auj_sur_terrain": "\"sur_le_terrain\":[{\"equipe\":\"Équipe Hamza\",\"initiale\":\"H\",\"nb_poseurs\":3,\"installation_id\":73,\"chantier\":\"Usine Atlas Plast — Mohammedia\",\"libelle\":\"Pose\",\"jour\":3,\"jours_total\":4,\"statut\":\"pas_parti\",\"depuis\":null,\"arrivee_prevue\":null,\"client_prevenu_a\":null,\"a_faire\":null,\"checklist\":{\"faits\":7,\"total\":11},\"photos\":0,\"series\":{\"releves\":98,\"attendues\":222}}],\"meteo_a_risque\":[],\"jours\":[{\"date\":\"2026-12-23\",\"lignes\":[{\"libelle\":\"Usine Atlas Plast, Pose\",\"installation_id\":73,\"equipe\":\"Équipe Hamza\",\"a_deplacer\":true},{\"libelle\":\"Omar Chraibi, Contrôle\",\"installation_id\":75,\"equipe\":\"Équipe Youssef\",\"a_deplacer\":false},{\"libelle\":\"Riad Fassi, Pose\",\"installation_id\":81,\"equipe\":\"Équipe Hamza\",\"a_deplacer\":true}]},{\"date\":\"2026-12-24\",\"lignes\":[{\"libelle\":\"Hôtel Al Kasbah, Pose\",\"installation_id\":72,\"equipe\":\"Équipe Karim\",\"a_deplacer\":false},{\"libelle\":\"Riad Fassi, Raccordement\",\"installation_id\":81,\"equipe\":\"Équipe Hamza\",\"a_deplacer\":false}]},{\"date\":\"2026-12-25\",\"lignes\":[{\"libelle\":\"Youssef Bennani, Pose\",\"installation_id\":69,\"equipe\":\"Équipe Hamza\",\"a_deplacer\":false},{\"libelle\":\"Hôtel Al Kasbah, Pose\",\"installation_id\":72,\"equipe\":\"Équipe Karim\",\"a_deplacer\":false},{\"libelle\":\"Ferme Aït Lahcen, Pose\",\"installation_id\":82,\"equipe\":\"Solo Poseur\",\"a_deplacer\":false}]},{\"date\":\"2026-12-26\",\"lignes\":[{\"libelle\":\"Youssef Bennani, Pose\",\"installation_id\":69,\"equipe\":\"Équipe Hamza\",\"a_deplacer\":false}]}]}",
+   "ged": {
+    "s": 200,
+    "n": 0,
+    "sources": [],
+    "livr": []
+   }
+  },
+  "vues_btn": [
+   "Toutes les applications",
+   "Aujourd'hui",
+   "Chantiers",
+   "Planning",
+   "Matériel",
+   "Parc posé",
+   "Plus",
+   "Tous 13",
+   "En retard 2",
+   "Matériel manquant 1",
+   "Prêts à poser 1",
+   "Mes chantiers",
+   "Par étape",
+   "Liste",
+   "Boulangerie Nour Salé Industriel / Commercial · 16 kWc CHT-2",
+   "Villa El Amrani Témara Résidentiel · 4,6 kWc CHT-202612-0011",
+   "Omar Tazi Casablanca CHT-202612-0001 à régler : Pose prévue ",
+   "Ferme Aït Lahcen Berrechid Agricole (pompage) · 7 kWc CHT-20",
+   "Riad Fassi Fès Résidentiel · 6,6 kWc CHT-202612-0013 à régle",
+   "Villa Idrissi Mohammedia Résidentiel · 5,8 kWc CHT-202612-00",
+   "Youssef Bennani Casablanca Résidentiel · 6,96 kWc CHT-202612",
+   "Usine Atlas Plast Mohammedia Industriel / Commercial · 120 k",
+   "Hôtel Al Kasbah Marrakech Industriel / Commercial · 37 kWc C",
+   "Omar Chraibi Rabat Résidentiel · 8,1 kWc CHT-202612-0008 tou",
+   "Coopérative Agdal Meknès Agricole (pompage) · 8 kWc CHT-2026",
+   "École Al Manar Kénitra Industriel / Commercial · 23 kWc CHT-",
+   "Villa Tazi Rabat Résidentiel · 6 kWc CHT-202612-0009 tout va",
+   "Déplier la colonne Clôturé"
+  ],
+  "note_tag": "INPUT text vis=1",
+  "note_relue": "pose\nTout le détail\nNoter\nMar. 22\n02:39\nRejeu L2 direct n°3 : note de test du Directeur (à ignorer)\npar Directeur\nMar. 22\n01:25\nRejeu L2 direct n°2 : note de test du relecteur (à ignorer)\npar Directeu",
+  "note_doubles": [
+   "par demo_admin@taqinor.local",
+   "par demo_admin@taqinor.local",
+   "par demo_admin@taqinor.local",
+   "par demo_admin@taqinor.local",
+   "Réservation INST-STD soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).",
+   "par demo_admin@taqinor.local",
+   "Réservation TAB-ACDC soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).",
+   "par demo_admin@taqinor.local",
+   "Réservation STR-AC soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).",
+   "par demo_admin@taqinor.local",
+   "Réservation FIX-KIT soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).",
+   "par demo_admin@taqinor.local",
+   "Réservation OND-5KH soldée par DEV-L5-01 (1 déjà sorti(s) par la vente).",
+   "par demo_admin@taqinor.local",
+   "Réservation PAN-550M soldée par DEV-L5-01 (12 déjà sorti(s) par la vente).",
+   "par demo_admin@taqinor.local",
+   "Chantier créé à l'acceptation du devis DEV-L5-01 par demo_admin"
+  ]
+ },
+ "erreurs_script": [
+  "vue Kanban: TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Kanban', { exact: true }).first()\u001b[22m\n",
+  "vue Calendrier: TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Calendrier', { exact: true }).first()\u001b[22m\n"
+ ]
+}

@@ -15,19 +15,34 @@ from datetime import date, timedelta
 
 from django.db.models import Count, Q
 
+from .nom_client import nom_affiche_client
+from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+
 
 def _paire(faits, total):
     return {'faits': faits, 'total': total} if total else None
 
 
 def _checklists(company, installation_ids):
-    """``{installation_id: {faits, total}}`` — une requête agrégée."""
+    """``({installation_id: {faits, total}}, {(installation_id, jour): faits})``
+    — une requête agrégée par (chantier, jour du point fait) : le compte du
+    chantier somme les groupes, celui du jour lit le groupe ``fait_le`` = jour
+    (ACHT1416)."""
+    from django.db.models.functions import TruncDate
     from .models import ChantierChecklistItem
     lignes = (ChantierChecklistItem.objects
               .filter(company=company, installation_id__in=installation_ids)
-              .values('installation_id')
+              .annotate(jour=TruncDate('fait_le'))
+              .values('installation_id', 'jour')
               .annotate(total=Count('id'), faits=Count('id', filter=Q(fait=True))))
-    return {x["installation_id"]: _paire(x["faits"], x["total"]) for x in lignes}
+    totaux, faits_chantier, par_jour = defaultdict(int), defaultdict(int), {}
+    for x in lignes:
+        totaux[x['installation_id']] += x['total']
+        faits_chantier[x['installation_id']] += x['faits']
+        if x['jour'] is not None and x['faits']:
+            par_jour[(x['installation_id'], x['jour'])] = x['faits']
+    return ({i: _paire(faits_chantier[i], t) for i, t in totaux.items()},
+            par_jour)
 
 
 def _photos(company, interventions):
@@ -69,6 +84,14 @@ def _series(company, interventions):
     return jour, distincts
 
 
+def _attendus(company, interventions):
+    """``{installation_id: séries attendues | None}`` (ACHT1414) — la règle de
+    ``selectors.serials_attendus_intervention`` lue en lot, pas par arrêt."""
+    from .selectors_lot import nb_series_attendues_chantiers
+    chantiers = {i.installation_id: i.installation for i in interventions}
+    return nb_series_attendues_chantiers(company, list(chantiers.values()))
+
+
 def _duree_sur_site(iv):
     """Minutes arrivée -> retour déclarés (check-in, retour dépôt) ; ``None``
     sans les deux heures. Jamais déduite d'une position GPS."""
@@ -82,23 +105,35 @@ def calculer_arrets(company, interventions):
     if not interventions:
         return {}
     obligatoires = [s.cle for s in active_shotlist(company) if s.obligatoire]
-    checklists = _checklists(company, {i.installation_id for i in interventions})
+    checklists, faits_du_jour = _checklists(
+        company, {i.installation_id for i in interventions})
     nb_photos, creneaux = _photos(company, interventions)
     series_jour, series_cumul = _series(company, interventions)
+    attendus = _attendus(company, interventions)
+    # ACHT1342 / critique C4 : « jour N sur M », la règle unique.
+    jours_pose = jours_de_pose_par_chantier(
+        company, {i.installation_id for i in interventions})
     out = {}
     for iv in interventions:
         couverts = sum(1 for c in obligatoires if c in creneaux[iv.pk])
         checklist = checklists.get(iv.installation_id)
         cumul = len(series_cumul[iv.installation_id])
+        # ACHT1416 : points faits CE jour (date de l'arrêt) ; ``None`` sans
+        # check-list, 0 réel sinon. La clé ``checklist`` garde son sens.
+        du_jour = (None if checklist is None else {
+            'faits': faits_du_jour.get((iv.installation_id, iv.date_prevue), 0),
+            'total': checklist['total']})
         out[iv.pk] = {
+            'jour_chantier': jour_sur_total(iv, jours_pose),
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,
-                       'total': None},
+                       'total': attendus.get(iv.installation_id)},
             'bilan_du_jour': {
                 'panneaux_poses': None,
                 'photos': nb_photos[iv.pk],
                 'checklist': checklist,
+                'checklist_jour': du_jour,
                 'series_jour': series_jour[iv.pk],
                 'series_total': cumul,
                 'duree_sur_site_min': _duree_sur_site(iv),
@@ -126,8 +161,15 @@ def demain(company, technicien, jour):
         'date': str(lendemain),
         'installation': iv.installation_id,
         'installation_reference': iv.installation.reference,
-        'client_nom': (f"{client.nom} {client.prenom or ''}".strip()
+        'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else None),
+        'jour_chantier': jour_sur_total(
+            iv, jours_de_pose_par_chantier(company, {iv.installation_id})),
+        # ACHT1342 — AUCUNE heure de départ PRÉVUE n'est stockée : ``depart_depot_le``
+        # est le départ DÉCLARÉ (réel), ``fenetre_debut`` l'arrivée promise au
+        # client. Rien à servir, donc ``None`` (jamais une heure par défaut) ;
+        # l'écran n'affiche alors pas « Départ du dépôt à ».
+        'heure_depart_depot': None,
         'a_charger': None if prep is None else [
             {'designation': m.designation, 'quantite': m.quantite_requise}
             for m in prep.materiel.all() if not m.charge],

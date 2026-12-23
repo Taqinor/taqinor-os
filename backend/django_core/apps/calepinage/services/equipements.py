@@ -639,6 +639,32 @@ def composition_a_blanc():
     return composer_a_blanc_depuis_layout, AutoDevisError
 
 
+def empreintes_du_materiel():
+    """Lot 69 — ``(marques, vivier, lead)`` : les empreintes de ce que la composition lit pour le matériel
+    (``apps.ventes.selectors_calepinage.empreintes_du_materiel``), passées par ce module déjà importateur de
+    ventes (même cliquet)."""
+    from apps.ventes.selectors_calepinage import empreintes_du_materiel as portes
+
+    return portes()
+
+
+def brouillons_et_empreinte_de_pose():
+    """Lot 69 — ``(brouillons_des_leads, layout_hash)`` de ventes, pour la question « un brouillon porte-t-il
+    déjà cette pose ? » de la liste (``devis_apercu._brouillon_de_la_page``, même cliquet)."""
+    from apps.ventes.selectors_calepinage import brouillons_des_leads
+    from apps.ventes.services import layout_hash
+
+    return brouillons_des_leads, layout_hash
+
+
+def lecture_des_conceptions_courantes():
+    """Lot 69 — ``(conception_de_la_version, versions_courantes_des_leads)`` de ventes, pour la page de liste
+    (``produits_de_page.conception_de_la_page``, même cliquet)."""
+    from apps.ventes.selectors_conception import conception_de_la_version, versions_courantes_des_leads
+
+    return conception_de_la_version, versions_courantes_des_leads
+
+
 def classer_produit_nom(nom):
     """Lot 8 (B2) — le classifieur de NOM du catalogue (``apps.ventes.selectors.classer_produit_nom``),
     passé par ce module déjà importateur de ventes (cliquet ``test_imports_croises_ventes``)."""

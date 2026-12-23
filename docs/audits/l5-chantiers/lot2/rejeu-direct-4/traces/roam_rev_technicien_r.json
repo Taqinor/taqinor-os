@@ -1,0 +1,235 @@
+{
+ "pages": [
+  {
+   "label": "lien /ma-journee",
+   "url": "/ma-journee",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers",
+   "url": "/chantiers",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/demandes-achat",
+   "url": "/chantiers/demandes-achat",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /interventions",
+   "url": "/interventions",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /planification",
+   "url": "/planification",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /parc",
+   "url": "/parc",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /atelier",
+   "url": "/atelier",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /production",
+   "url": "/production",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /outillage",
+   "url": "/outillage",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/aujourdhui",
+   "url": "/chantiers/aujourdhui",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /chantiers/materiel",
+   "url": "/chantiers/materiel",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "lien /apps",
+   "url": "/apps",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 68",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 68 / Tout le détail",
+   "url": "/chantiers?id=68",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 71",
+   "url": "/chantiers?id=71",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 72",
+   "url": "/chantiers?id=72",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 73",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 73 / Tout le détail",
+   "url": "/chantiers?id=73",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 75",
+   "url": "/chantiers?id=75",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 77",
+   "url": "/chantiers?id=77",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 79",
+   "url": "/chantiers?id=79",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 81",
+   "url": "/chantiers?id=81",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 81 / Tout le détail",
+   "url": "/chantiers?id=81",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  },
+  {
+   "label": "fiche 82",
+   "url": "/chantiers?id=82",
+   "achat": [],
+   "dh": [],
+   "notfound": false,
+   "sw": 390,
+   "collé": []
+  }
+ ],
+ "links": [
+  "/ma-journee",
+  "/chantiers",
+  "/chantiers/demandes-achat",
+  "/interventions",
+  "/planification",
+  "/parc",
+  "/atelier",
+  "/production",
+  "/outillage",
+  "/chantiers/aujourdhui",
+  "/chantiers/materiel",
+  "/apps"
+ ],
+ "elapsed": 74
+}

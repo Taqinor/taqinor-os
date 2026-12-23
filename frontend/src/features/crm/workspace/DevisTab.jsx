@@ -195,6 +195,11 @@ export default function DevisTab({
   // « puissance cible » n'est pas affiché pour un lead agricole, la cible
   // reste donc vide (le serveur la refuserait en la nommant).
   const agricole = state.server?.type_installation === 'agricole'
+  // Cible illisible (« 1.234,5 ») : aucun devis à une autre taille que celle tapée.
+  const ouvrirAvecCible = (mode) => {
+    if (document.querySelector('#lw-devis-kwc[data-refus]')) return
+    onAction?.('open-devis', devisIntent(mode, kwcCible))
+  }
   // AGQ22 (C-AGQ-021) — la règle de visite D-AGR-4 est repliée DANS le bouton :
   // tant que le relevé du point d'eau est requis, « Devis automatique » reste
   // inactif (le serveur le refuserait en 409) et chaque motif devient une puce
@@ -310,7 +315,7 @@ export default function DevisTab({
           <Button
             type="button"
             variant="default"
-            onClick={() => onAction?.('open-devis', devisIntent('auto', kwcCible))}
+            onClick={() => ouvrirAvecCible('auto')}
           >
             <Zap size={14} aria-hidden="true" /> Devis automatique
           </Button>
@@ -324,12 +329,11 @@ export default function DevisTab({
               {/* ALEA55 — « Devis 1 page » / « Devis premium » CRÉAIENT un second
                   devis (anti-doublon 120 s) : ce sont des FORMATS du PDF d'un devis
                   existant, au menu « PDF » de chaque carte. */}
-              <DropdownMenuItem onSelect={() => onAction?.('open-devis', devisIntent('remise', kwcCible))}>Remise %…</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => ouvrirAvecCible('remise')}>Remise %…</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* EZ5 — cible kWc facultative, en texte (virgule ou point). Aucune validation
-              bloquante : ce champ ne rejette ni n'arrondit jamais une saisie
-              (même garde que le générateur). */}
+          {/* EZ5 — cible kWc facultative, en texte (virgule ou point). Jamais
+              arrondie ; illisible, elle le dit et retient le devis. */}
           {!agricole && <div className="lw-devis-kwc">
             <label htmlFor="lw-devis-kwc" className="lw-devis-kwc-label">
               Puissance cible (kWc)

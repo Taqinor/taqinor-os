@@ -1,0 +1,73 @@
+{
+ "majournee": {
+  "url": "http://127.0.0.1:5261/ma-journee",
+  "text": "Aller au contenu\nTAQINOR Démo\nERP SOLAIRE\nCHANTIERS\nTECHNICIEN\nMa journée\nChantiers\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps\nDéconnexion\nBonjour Hamza\n\nMardi 22 décembre\n\nTout est envoyé\nProchaine intervention\nUsine Atlas Plast\n\nMohammedia · pose, jour 3 sur 4\n\nCheck-list du chantier · 2 points cochés aujourd’hui\n8 / 11\nItinéraire\nÀ faire sur ce chantier\nPhotos du jour\n0\nprise\nCheck-list du chantier\n3\npoints restants\nNuméros de série\n99\nsur 222\nEnsuite\nDemain mercredi 23 · Usine Atlas Plast, jour 4 sur 4\nÀ charger demain matin\nà renseigner\nIl me manque du matériel\nCarte et liste du jour\nContinuer le chantier\nMa journée\nMes chantiers\nPlus",
+  "ctl": [
+   "A:Aller au contenu ->#contenu",
+   "A:CHANTIERS ->/ma-journee",
+   "A:Ma journée ->/ma-journee",
+   "A:Chantiers ->/chantiers",
+   "A:Demandes d'achat ->/chantiers/demandes-achat",
+   "A:Interventions ->/interventions",
+   "A:Planification ->/planification",
+   "A:Parc installé ->/parc",
+   "A:Atelier ->/atelier",
+   "A:Production ->/production",
+   "A:Outillage ->/outillage",
+   "A:Aujourd'hui ->/chantiers/aujourdhui",
+   "A:Matériel ->/chantiers/materiel",
+   "A:Toutes les apps ->/apps",
+   "BUTTON:Déconnexion",
+   "BUTTON:Tout est envoyé",
+   "BUTTON:Usine Atlas Plast",
+   "A:Itinéraire ->https://www.google.com/maps/dir/?api=1&destination=Mohammedia",
+   "BUTTON:Photos du jour 0 prise",
+   "BUTTON:Check-list du chantier 3 points restants",
+   "BUTTON:Numéros de série 99 sur 222",
+   "BUTTON:Il me manque du matériel",
+   "BUTTON:Carte et liste du jour",
+   "BUTTON:Continuer le chantier",
+   "A:Ma journée ->/ma-journee",
+   "A:Mes chantiers ->/chantiers",
+   "BUTTON:Plus"
+  ],
+  "sw": 390
+ },
+ "fin5": {
+  "url": "http://127.0.0.1:5261/ma-journee/fin-de-journee/5",
+  "text": "Fin de journée\nUsine Atlas Plast\nMar. 22 déc.\nAujourd'hui\nrempli par l'appli\nà renseigner\npanneaux posés\n0\nphotos\n0 h 00\nsur site\nCheck-list du jour : 2 sur 11\nNuméros de série relevés aujourd'hui : 0\nAu total : 99 sur 222 numéros relevés\nUn mot pour demain\nDicter\nTout est envoyé.\nJournée terminée\n\nRetour au dépôt enregistré à 04:44.\n\nJour 3 sur 4 : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.\n\nEnvoyer le compte rendu au client",
+  "ctl": [
+   "BUTTON:Retour à Ma journée",
+   "TEXTAREA:Note pour l'équipe de demain",
+   "BUTTON:Dicter",
+   "BUTTON:Journée terminée [dis]",
+   "BUTTON:Envoyer le compte rendu au client"
+  ],
+  "sw": 390
+ },
+ "toit5": {
+  "url": "http://127.0.0.1:5261/ma-journee/sur-le-toit/5",
+  "text": "Usine Atlas Plast\nPose\nTout est envoyé\n\n2 sur 5 aujourd'hui\n\nArrivée\n04:44\nPosition enregistrée une fois, à l'arrivée\n2\nSécurité\nEn cours\nEPI portés (casque, gants, chaussures, harnais si hauteur)\nConsignation électrique effectuée (VAT)\nZone de travail balisée et sécurisée\nÉchelle / échafaudage stable et vérifié\nProtections collectives ou harnais, et formation au travail en hauteur\nLevage (nacelle, grue) : périmètre balisé\nToiture fragile (fibrociment, lanterneaux) : cheminements protégés\nPlan de prévention et coactivité avec l'exploitant\nHabilitation électrique du personnel (référentiel à confirmer)\nCoupure et consignation coordonnées avec l'exploitant\nPermis de feu en cas de point chaud\nExtincteur à portée\nSigner les consignes\nTout le détail de l’intervention\n3\nPose et photos\nà venir\nPhotos demandées, check-list, numéros de série\n4\nFin de journée\nà venir\nChantier nettoyé, photo, note pour demain\n5\nSignature du client\nà venir\nLe dernier jour seulement\n\nTout est gardé sur le téléphone, même sans réseau.\n\nPrendre la photo suivante",
+  "ctl": [
+   "A:Retour à Ma journée ->/ma-journee",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:button",
+   "BUTTON:Signer les consignes [dis]",
+   "BUTTON:Tout le détail de l’intervention",
+   "A:4 Fin de journée à venir Chantier nettoyé, photo, note pour demain ->/ma-journee/fin-de-journee/5",
+   "BUTTON:Note vocale",
+   "BUTTON:Prendre la photo suivante"
+  ],
+  "sw": 390
+ }
+}

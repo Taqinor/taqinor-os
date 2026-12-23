@@ -26,12 +26,15 @@ export default function CoqueChantiers({ config, badgeMateriel = null, children 
     () => ({ config, badgeMateriel, plein: plein && !vueEtat, emplacementRecherche, signalerVueEtat }),
     [config, badgeMateriel, plein, vueEtat, emplacementRecherche],
   )
+  // Plein cadre (bureau) : la route passe par `WithAtelier`, sans `<main>` de l'ERP — l'écran porte le
+  // repère `main` (WCAG 1.3.1 / 2.4.1, règle axe `landmark-one-main`). Ailleurs, le cadre de l'ERP a le sien.
+  const Ecran = plein ? 'main' : 'div'
   return (
     <ContexteCoque.Provider value={coque}>
       <div className="chantiers-v2 ch-coque" data-cadre={plein && !vueEtat ? 'plein' : undefined}>
         {plein && !vueEtat && <EnteteModule chemin={pathname} poserEmplacement={setEmplacement} />}
         {!vueEtat && <RailChantiers config={config} badgeMateriel={badgeMateriel} />}
-        <div className="ch-coque__ecran">{children}</div>
+        <Ecran className="ch-coque__ecran">{children}</Ecran>
       </div>
     </ContexteCoque.Provider>
   )

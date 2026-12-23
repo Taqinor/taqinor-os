@@ -882,6 +882,14 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
       expect(demande.surfaces[0].azimut_deg).toBe(az)
     })
 
+  it('dix modules par table : côte à côte au sol, dans la pente pour une ombrière', async () => {
+    const sol = await demandePour({ ...CHAMP, modulesParTable: 10 })
+    expect(sol.kits[0]).toMatchObject({ modules_par_table: 1, modules_par_rang: 10 })
+    const ombriere = await demandePour({ ...CHAMP, kind: 'ombriere', modulesParTable: 2 })
+    expect(ombriere.kits[0].modules_par_table).toBe(2)
+    expect(ombriere.kits[0]).not.toHaveProperty('modules_par_rang')
+  })
+
   it('plein sud (180°) : le contour tracé part tel quel', async () => {
     const demande = await demandePour({ ...CHAMP, rowAzimuthDeg: 180 })
     expect(demande.contour).toEqual(CHAMP.contourM)

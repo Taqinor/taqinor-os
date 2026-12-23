@@ -1,0 +1,99 @@
+{
+ "p6.json": {
+  "requetes_en_echec": [],
+  "console": [],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "reception",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p6_avant.png"
+   },
+   {
+    "etape": "ajout",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p6_form.png"
+   },
+   {
+    "etape": "reload2",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p6_reload2.png"
+   }
+  ],
+  "mesures": {
+   "avant": "Réception avec le client\nRéception — Omar Chraibi — Rabat\nRésidentiel · 14 panneaux · 8,1 kWc · 1 onduleur\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\n2 ouvertes\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n2 réserves ouvertes sur 3 notées.\nGoulotte du garage à refixer\nResponsable : Équipe Karim\nOuverte · à lever avant le 25 déc.\nLever\nÉtiquetage du tableau AC à compléter\nResponsable : Équipe Hamza\nOuverte · à lever avant le 27 déc.\nLever\nRelecture L2 : réserve de test (à retirer)\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\nDossier as-built / schéma unifilaire\nManquant\nFiches techniques des équipements\nManquant · facultatif\nGaranties matériel & production\nGarantie non renseignée : Panneau mono 550W, Onduleur hybride 5kW\nManquant\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\nAccès monitoring / application\nManquant · facultatif\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\nGénérer le pack de remise\nSignature de la réception\nOmar Chraibi\nle client\nSigner ici\nFaire signer la réception\nDeux temps : le procès-verbal de réception est préparé, puis le client le signe ici.\nAperçu du procès-verbal (PDF)\nReste à régler sur la vente : 24 300 DH · à facturer : Solde.",
+   "champ_visible": true,
+   "form_boutons": [
+    "Lever @665,461 69x44",
+    "Lever @665,546 69x44",
+    "Ajouter @665,684 81x44",
+    "Aucune autre réserve @576,753 170x44",
+    "Générer le pack de remise @804,491 201x44",
+    "Omar Chraibi le client Signer ici @804,598 340x96",
+    "Faire signer la réception @804,706 340x56",
+    "Aperçu du procès-verbal (PDF) @804,824 179x44"
+   ],
+   "inputs": [
+    "INPUT Ajouter une réserve : ce qui reste à faire"
+   ],
+   "persiste_ajout": false,
+   "reload1": "Réception avec le client\nRéception — Omar Chraibi — Rabat\nRésidentiel · 14 panneaux · 8,1 kWc · 1 onduleur\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\n2 ouvertes\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n2 réserves ouvertes sur 3 notées.\nGoulotte du garage à refixer\nResponsable : Équipe Karim\nOuverte · à lever avant le 25 déc.\nLever\nÉtiquetage du tableau AC à compléter\nResponsable : Équipe Hamza\nOuverte · à lever avant le 27 déc.\nLever\nRelecture L2 : réserve de test (à retirer)\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\nDossier as-built / schéma unifilaire\nManquant\nFiches techniques des équipements\nManquant · facultatif\nGaranties matériel & production\nGarantie non renseignée : Panneau mono 550W, Onduleur hybride 5kW\nManquant\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\nAccès monitoring / application\nManquant · facultatif\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\nGénérer le pack de remise\nSignature de la réception\nOmar Chraibi\nle client\nSigner ici\nFaire signer la réception\nDeux temps : le procès-verbal de réception est préparé, puis le client le signe ici.\nAperçu du procès-verbal (PDF)\nReste à régler sur la vente : 24 300 DH · à facturer : Solde.",
+   "reload2": "Réception avec le client\nRéception — Omar Chraibi — Rabat\nRésidentiel · 14 panneaux · 8,1 kWc · 1 onduleur\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\n2 ouvertes\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n2 réserves ouvertes sur 3 notées.\nGoulotte du garage à refixer\nResponsable : Équipe Karim\nOuverte · à lever avant le 25 déc.\nLever\nÉtiquetage du tableau AC à compléter\nResponsable : Équipe Hamza\nOuverte · à lever avant le 27 déc.\nLever\nRelecture L2 : réserve de test (à retirer)\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\nDossier as-built / schéma unifilaire\nManquant\nFiches techniques des équipements\nManquant · facultatif\nGaranties matériel & production\nGarantie non renseignée : Panneau mono 550W, Onduleur hybride 5kW\nManquant\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\nAccès monitoring / application\nManquant · facultatif\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\nGénérer le pack de remise\nSignature de la réception\nOmar Chraibi\nle client\nSigner ici\nFaire signer la réception\nDeux temps : le procès-verbal de réception est préparé, puis le client le signe ici.\nAperçu du procès-verbal (PDF)\nReste à régler sur la vente : 24 300 DH · à facturer : Solde."
+  },
+  "erreurs_script": [
+   "ajout: TimeoutError: locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('textarea:visible, input[type=text]:visible').filter({ hasNot: locator('[type=search]') }).first()\u001b[22m\n",
+   "lever: TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('li, article, div').filter({ hasText: 'Rejeu L2 direct : réserve de test (à lever)' }).filter({ has: getByRole('button', { name: /^Lever$/ }) }).last().getByRole('button', { name: /^Lever$/ })\u001b[22m\n"
+  ]
+ },
+ "p6b.json": {
+  "requetes_en_echec": [],
+  "console": [],
+  "pageerror": [],
+  "dialogs": [],
+  "etapes": [
+   {
+    "etape": "p6_ouvrir",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p6_avant.png"
+   },
+   {
+    "etape": "p6_ajouter",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p6_apres_ajout.png"
+   },
+   {
+    "etape": "p6_reload1",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p6_reload1.png"
+   },
+   {
+    "etape": "p6_lever",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p6_lever_dialog.png"
+   },
+   {
+    "etape": "p6_lever",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p6_apres_lever.png"
+   },
+   {
+    "etape": "p6_reload2",
+    "capture": "C:/Users/kasri/AppData/Local/Temp/claude/s/391295074302/scratchpad/cap/p6_reload2.png"
+   }
+  ],
+  "mesures": {
+   "mains": 1,
+   "doc_w": [
+    1180,
+    1180
+   ],
+   "avant": "Réception avec le client\nRéception — Omar Chraibi — Rabat\nRésidentiel · 14 panneaux · 8,1 kWc · 1 onduleur\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\n2 ouvertes\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n2 réserves ouvertes sur 3 notées.\nGoulotte du garage à refixer\nResponsable : Équipe Karim\nOuverte · à lever avant le 25 déc.\nLever\nÉtiquetage du tableau AC à compléter\nResponsable : Équipe Hamza\nOuverte · à lever avant le 27 déc.\nLever\nRelecture L2 : réserve de test (à retirer)\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\nDossier as-built / schéma unifilaire\nManquant\nFiches techniques des équipements\nManquant · facultatif\nGaranties matériel & production\nGarantie non renseignée : Panneau mono 550W, Onduleur hybride 5kW\nManquant\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\nAccès monitoring / application\nManquant · facultatif\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\nGénérer le pack de remise\nSignature de la réception\nOmar Chraibi\nle client\nSigner ici\nFaire signer la réception\nDeux temps : le procès-verbal de réception est préparé, puis le client le signe ici.\nAperçu du procès-verbal (PDF)\nReste à régler sur la vente : 24 300 DH · à facturer : Solde.",
+   "apres_ajout_visible": 2,
+   "apres_reload1": 1,
+   "row1": "Rejeu L2 direct : réserve de test (à lever) Ouverte Lever",
+   "row1_btns": [
+    "Lever"
+   ],
+   "dialog_lever": [
+    "Annuler",
+    "Lever la réserve"
+   ],
+   "dialog_lever_txt": "Lever cette réserve ?\n« Rejeu L2 direct : réserve de test (à lever) » passera à « Levée » : faites-le une fois le point réglé avec le client.\nAnnuler\nLever la réserve",
+   "row2": "Rejeu L2 direct : réserve de test (à lever) Levée",
+   "apres": "Réception avec le client\nRéception — Omar Chraibi — Rabat\nRésidentiel · 14 panneaux · 8,1 kWc · 1 onduleur\nÀ l'heure\n1 Vérifier ensemble\nEn cours · Aucun essai saisi\n2 Réserves\n2 ouvertes\n3 Documents remis\n1 sur 6 prêts · 5 manquent\n4 Signature\nÀ émettre\nCe que nous avons vérifié ensemble\nAucune fiche de recette : aucun essai n'est encore saisi pour ce chantier.\nSaisir les essais (fiche du chantier, onglet Jalons)\nRéserves\n2 réserves ouvertes sur 4 notées.\nGoulotte du garage à refixer\nResponsable : Équipe Karim\nOuverte · à lever avant le 25 déc.\nLever\nÉtiquetage du tableau AC à compléter\nResponsable : Équipe Hamza\nOuverte · à lever avant le 27 déc.\nLever\nRelecture L2 : réserve de test (à retirer)\nLevée\nRejeu L2 direct : réserve de test (à lever)\nLevée\nAjouter une réserve\nAjouter\nRien d'autre à noter ? Passez aux documents remis, à droite.\nAucune autre réserve\nRemis au client aujourd'hui\n1 sur 6 prêt\nDossier as-built / schéma unifilaire\nManquant\nFiches techniques des équipements\nManquant · facultatif\nGaranties matériel & production\nGarantie non renseignée : Panneau mono 550W, Onduleur hybride 5kW\nManquant\nCertificat de recette IEC 62446-1\nManquant\n✓\nDossier réglementaire loi 82-21\nNon concerné\nPrêt\nAccès monitoring / application\nManquant · facultatif\nCette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici.\nGénérer le pack de remise\nSignature de la réception\nOmar Chraibi\nle client\nSigner ici\nFaire signer la réception\nDeux temps : le procès-verbal de réception est préparé, puis le client le signe ici.\nAperçu du procès-verbal (PDF)\nReste à régler sur la vente : 24 300 DH · à facturer : Solde."
+  }
+ }
+}

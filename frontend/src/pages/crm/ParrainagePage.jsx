@@ -7,6 +7,7 @@ import parametresApi from '../../api/parametresApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { Table } from '../reporting/Table'
 import { formatMAD } from '../../lib/format'
+import ChampDecimal from '../../features/crm/workspace/ChampDecimal'
 
 const STATUTS = [
   ['en_attente', 'En attente'],
@@ -145,11 +146,13 @@ export default function ParrainagePage() {
         <input className="form-control max-w-[200px]"
                placeholder="Nom du filleul" value={form.filleul_nom}
                onChange={e => setForm(f => ({ ...f, filleul_nom: e.target.value }))} />
-        <input className="form-control max-w-[150px]" type="number" min="0" step="any"
-               placeholder="Récompense (défaut)"
-               value={form.recompense}
-               onChange={e => setForm(f => ({ ...f, recompense: e.target.value }))} />
-        <button className="btn btn-primary" onClick={create}>+ Ajouter</button>
+        <div>
+          <ChampDecimal className="form-control max-w-[150px]"
+                        placeholder="Récompense (défaut)"
+                        value={form.recompense}
+                        onValue={x => setForm(f => ({ ...f, recompense: x }))} />
+        </div>
+        <button className="btn btn-primary" onClick={e => { if (!e.currentTarget.parentElement.querySelector('[data-refus]')) create() }}>+ Ajouter</button>
       </div>
 
       {/* P167 — migré vers le moteur de tableau partagé (plus de data-table). */}

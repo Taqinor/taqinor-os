@@ -546,6 +546,40 @@ def drapeaux_schema_electrique(devis) -> dict:
     return {'schema_electrique_annexe': True} if schema_electrique_ouvert(devis) else {}
 
 
+def instant_retrait_note_ratio_champ():
+    """L'instant RÉEL de mise en service du retrait de la note « champ hors de
+    la bande usuelle » (``apps.ventes.selectors_deploiement``, clé propre) ;
+    ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_retrait_note_ratio_champ as lire
+    return lire()
+
+
+def drapeau_note_ratio_conservee(devis, etude) -> dict:
+    """Constat D7 (22/12/2026) — « Champ 0,57× la pompe : hors de la bande
+    usuelle » est une alerte de dimensionnement INTERNE : plus aucun nouveau
+    rendu client ne la porte. Seul un devis agricole sorti du brouillon avant
+    :func:`instant_retrait_note_ratio_champ` garde la page qu'il a reçue :
+    ``{'note_ratio_champ_conservee': True}``. Brouillon, aperçu, devis envoyé
+    depuis, étude sans cette alerte : ``{}`` (charge du moteur identique).
+    Repère : ``date_envoi``, à défaut ``date_creation``."""
+    if devis is None or (getattr(devis, 'mode_installation', None) or '').strip().lower() != 'agricole':
+        return {}
+    alertes = etude.get('alertes_pompage') if isinstance(etude, dict) else None
+    if not any(isinstance(a, dict) and a.get('code') == 'ratio_champ_pompe' for a in alertes or []):
+        return {}
+    envoi = getattr(devis, 'date_envoi', None)
+    if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
+        return {}
+    repere = envoi or getattr(devis, 'date_creation', None)
+    instant = instant_retrait_note_ratio_champ()
+    if repere is not None and instant is not None:
+        if getattr(repere, 'tzinfo', None) is None:
+            repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
+        if repere >= instant:
+            return {}
+    return {'note_ratio_champ_conservee': True}
+
+
 def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
     """Les drapeaux de rendu « nouveaux rendus seulement » posés par le builder
     (D-ACAL-102, D-ACAL-111 à 114, lot 8 : :func:`drapeaux_pdf_2611`,
