@@ -979,8 +979,7 @@ def enregistrer_entree(calepinage, donnees, *, user=None, empreinte=None):
         entree_stockee(calepinage))
     # ACAL150 — TOUTE la saisie est validée AVANT la moindre écriture : un
     # refus laisse ``resultat['entree_electrique']`` intact.
-    fusionnee = dict(entree_stockee(calepinage))
-    fusionnee.update(reglages)
+    fusionnee = {**entree_stockee(calepinage), **reglages}
     _valider_entree(calepinage, fusionnee, reglages)
     traces = None
     if CLE_DEROGATIONS in donnees:
