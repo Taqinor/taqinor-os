@@ -585,7 +585,7 @@ def _consommation(res, tarif, alertes, hypotheses):
                  else _serie_hiver_ete(res, hiver))
         convertis = [_kwh_depuis_mad(mad, tarif, td) for mad in serie]
         if all(v is not None for v in convertis):
-            source = 'factures MAD converties au tarif C&I (%s)' % (
+            source = 'factures MAD converties au tarif commerce et industrie (%s)' % (
                 tarif.get('mention') or tarif.get('origine'))
             if len(montants) != 12 and res.ete_lu and res.valeur('_ete_differente_lead') \
                     and (_num(res.valeur('_facture_ete_lead')) or 0) > 0:
@@ -1327,7 +1327,7 @@ def _jours_types_de_charge(company, res, mode, categorie, rythme, mesuree, regis
 #: l'alerte bloquante (et donc le refus, ADEV78) le DIT avant de nommer les
 #: candidats exclus.
 MESSAGE_MONO_SANS_ONDULEUR = (
-    "Raccordement monophasé déclaré : aucun onduleur C&I monophasé éligible et "
+    "Raccordement monophasé déclaré : aucun onduleur commerce et industrie monophasé éligible et "
     "pricé au catalogue (aucun triphasé n'est proposé à sa place).")
 
 
@@ -1381,7 +1381,7 @@ def _alertes_postes(composition, avec):
     if manquants:
         composition.update(prix_a_renseigner=manquants, incomplet=True)
         alertes.append(_alerte('prix_a_renseigner', 'composition.lignes',
-                               '%d articles C&I sans prix de vente : devis incomplet.'
+                               '%d articles commerce et industrie sans prix de vente : devis incomplet.'
                                % len(manquants)))
     if composition.get('a_chiffrer_visite'):
         alertes.append(_alerte(
@@ -1669,12 +1669,12 @@ CHAMPS_COMPOSITION = frozenset({'composition', 'onduleurs', 'taille_explicite_kw
 #: ADEV78 — refus d'une étude SANS taille et sans alerte bloquante, par
 #: raison d'arrêt : « aucune taille rentable » est réservé à l'horizon.
 MESSAGES_ARRET = {
-    'horizon_marginal': ('Aucune taille C&I rentable dans l’horizon de %d ans.'
+    'horizon_marginal': ('Aucune taille commerce et industrie rentable dans l’horizon de %d ans.'
                          % HORIZON_MARGINAL_CI, 'taille'),
     'toit': ('Contenance du toit inférieure à la première tranche de 5 kWc : '
-             'aucune taille C&I.', 'surface_toiture_m2'),
+             'aucune taille commerce et industrie.', 'surface_toiture_m2'),
     'puissance_souscrite': ('Puissance souscrite déclarée inférieure à la première '
-                            'tranche de 5 kWc : aucune taille C&I.', 'compteur_puissance_kva'),
+                            'tranche de 5 kWc : aucune taille commerce et industrie.', 'compteur_puissance_kva'),
 }
 #: Lot 69 (parcours-suite) — le CODE du refus « prix à renseigner », servi à côté de la phrase (jamais lu dedans) :
 #: ``decider_ci`` le porte sur ``AutoDevisError.code``, le moteur de conception le range en ``refus.refus_code``.
@@ -1692,13 +1692,14 @@ class RefusCI(tuple):
 
 
 MESSAGE_PRIX_A_RENSEIGNER = (
-    "Prix à renseigner avant un devis automatique C&I : %s. À régler par "
-    "un administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.")
+    "Prix à renseigner avant un devis automatique commerce et industrie : %s. "
+    "À régler par un administrateur dans Paramètres › Devis › Prestations "
+    "commerce et industrie, ou sur la fiche de l'article.")
 #: CORC6 (27/10/2026, constat CCAT) — une prestation chiffrée (forfait réglé)
 #: SANS article au catalogue comptait dans l'étude et disparaissait du devis.
 MESSAGE_PRESTATION_SANS_ARTICLE = (
     "Article manquant au catalogue pour : %s. Le prix est réglé dans Paramètres "
-    "› Devis › Prestations C&I, mais aucun article du Stock ne porte ce rôle : "
+    "› Devis › Prestations commerce et industrie, mais aucun article du Stock ne porte ce rôle : "
     "créez-le (ou désarchivez-le) avant un devis automatique.")
 MESSAGE_MAD_SANS_CONTRAT = (
     "Facture en MAD sans contrat d'électricité déclaré : précisez le contrat "
@@ -1760,7 +1761,8 @@ def refus_devis_auto_ci(etude):
     # refuser en nommant les postes et le chemin où les régler (jamais un 0).
     manquants = (etude.get('composition') or {}).get('prix_a_renseigner') or []
     if taille.get('raison_arret') == 'prix_manquants' or manquants:
-        return RefusCI(MESSAGE_PRIX_A_RENSEIGNER % ', '.join(str(m) for m in manquants),
+        from apps.ventes.moteur_ci.composition import nom_client  # R92-04
+        return RefusCI(MESSAGE_PRIX_A_RENSEIGNER % ', '.join(nom_client(str(m)) for m in manquants),
                        'composition', CODE_PRIX_A_RENSEIGNER)
     # CORC6 — une ligne chiffrée sans article ne s'écrit pas au devis (et le
     # regroupement « Installation clé en main » ne la reconnaîtrait pas) :

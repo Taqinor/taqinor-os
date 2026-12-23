@@ -2537,6 +2537,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       el.className = 'rp9-note';
       host.appendChild(el);
     }
+    el.dataset.pasM = String(grid.rowPitchM); // « Toit terrasse » (Guidé) lit le pas appliqué
     const d = describeRowPitch({
       rowPitchM: grid.rowPitchM,
       latitudeDeg: ctx.centroidLat, lieu: lieuDeRepli(ctx)?.libelle ?? null, // T4-X2-005 — le lieu de la simulation, nommé

@@ -94,10 +94,10 @@ class AucunMontantTest(SimpleTestCase):
 
 
 class EmpreinteEtCheminTest(SimpleTestCase):
-    def test_le_plan_de_pose_porte_l_empreinte_du_calepinage(self):
+    def test_r92_10_le_plan_de_pose_tait_l_empreinte_technique(self):
         svg = plan_de_pose_svg(calepinage_de_pose())
-        self.assertIn('calepinage aaaaaaaaaaaa', svg)
-        self.assertIn('moteur calepinage-1.0.0', svg)
+        self.assertNotIn('aaaaaaaaaaaa', svg)
+        self.assertNotIn('moteur ', svg)
 
     def test_le_titre_nomme_la_piece(self):
         svg = plan_de_pose_svg(calepinage_de_pose())
@@ -499,7 +499,7 @@ class FeuilleDePanTest(SimpleTestCase):
         with patch_materiel():
             _, pages = feuilles_de_pans(calepinage, moment=MOMENT)
             pied = pied_du_calepinage(calepinage, moment=MOMENT)
-        self.assertIn('calepinage', pied)
+        self.assertIn(MOMENT.strftime('%d/%m/%Y'), pied)
         for ligne in pied.splitlines():
             self.assertIn(escape(ligne), pages)
 

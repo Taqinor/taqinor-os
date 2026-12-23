@@ -2147,7 +2147,7 @@
         "code": "prix_a_renseigner",
         "champ_lead": null,
         "champ": "composition.lignes",
-        "message": "3 articles C&I sans prix de vente : devis incomplet.",
+        "message": "3 articles commerce et industrie sans prix de vente : devis incomplet.",
         "niveau": "alerte",
         "interne": true
       }
@@ -2912,7 +2912,7 @@
   "exemple_prix_manquants": {
     "devis_auto": {
       "possible": false,
-      "message": "Prix à renseigner avant un devis automatique C&I : Coffret DC, Pose de la structure. À régler par un administrateur dans Paramètres › Devis › Prestations C&I, ou sur la fiche de l'article.",
+      "message": "Prix à renseigner avant un devis automatique commerce et industrie : Coffret DC, Pose de la structure. À régler par un administrateur dans Paramètres › Devis › Prestations commerce et industrie, ou sur la fiche de l'article.",
       "champ": "composition"
     },
     "taille": {

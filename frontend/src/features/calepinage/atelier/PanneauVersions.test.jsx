@@ -33,7 +33,7 @@ vi.mock('../../../api/calepinageApi', () => {
   return { default: doublure() }
 })
 vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
-vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 const { default: PanneauVersions } = await import('./PanneauVersions')
 const { default: AtelierPanneaux } = await import('../AtelierPanneaux')
