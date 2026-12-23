@@ -162,6 +162,17 @@ describe('formats', () => {
   })
 })
 
+describe('P99-05 — pompage : ni carte « Couvrir la facture » ni facture à renseigner', () => {
+  it('la carte facture est absente et la taille suit la pompe', async () => {
+    monterConstructeur()
+    servir({ cible: null, motif: 'facture absente' })
+    rendre({ contexte: { calepinage: { lead: 40 }, devis_agricole_requis: true } })
+    expect(await screen.findByText(/puissance de la pompe/)).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-panneaux-option-facture')).toBeNull()
+    expect(screen.queryByText('Renseigner la facture du lead')).toBeNull()
+  })
+})
+
 /* Item 14 (T4-U1-023) — l'étape Panneaux n'avait « aucune carte d'avis d'ombrage » sur un toit qui porte une cheminée
    et un voisin haut : la phrase servie (`parcours.manque`, code `ombres_non_mesurees`) y est dite. */
 describe('étape Panneaux — ombres posées mais pas encore comptées (T4-U1-023)', () => {

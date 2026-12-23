@@ -13,6 +13,7 @@ import {
 } from './EtapeToit.helpers'
 import { jourMois } from './panneaux/formats'
 import { useCibleFactures } from './panneaux/lectures'
+import { estAtelierPompage } from '../../contexteAtelier'
 import { RAISON_LECTURE_SEULE } from '../../../conflitEcriture'
 import ValeurUnite from './panneaux/ValeurUnite'
 
@@ -651,7 +652,7 @@ export default function EtapeToit({
         </PiedEtape>
       )}
       <SurCarte>
-        {!horsEchelle && <ResumeCarte surface={etat.surface} pans={etat.pans} besoin={besoinAffiche(facture)} />}
+        {!horsEchelle && <ResumeCarte surface={etat.surface} pans={etat.pans} besoin={estAtelierPompage(servi) ? null : besoinAffiche(facture)} />}
         <BulleContour contourFerme={etat.contourFerme} ferme={etat.outils.ferme} historique={etat.outils.annuler} ajout={ajout} horsEchelle={etat.horsEchelle} refuse={etat.traceRefuse} />
         <BarreOutils outils={etat.outils} builderApi={builderApi} relire={relire} ajout={ajout} onAjout={basculerAjout} ferme={outilsFermes} />
         <BlocSoleil soleil={etat.soleil} />
