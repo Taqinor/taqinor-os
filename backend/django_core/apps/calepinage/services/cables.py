@@ -420,29 +420,30 @@ def longueur_ou_saisie(longueur, manques, entree, cle):
                      composantes=((liaison, saisie, ORIGINE_SAISIE),)), ())
 
 
-def _saisies_non_comptees(entree, dc, ac):
+def _saisies_non_comptees(entree, dc, ac, trace_eteint=False):
     """P102-03 — ``[{liaison, champ, phrase}]`` : les longueurs ``dc_m`` / ``ac_m`` SAISIES que ce calcul ne compte pas
-    encore (il précède ``regles_calcul.COUPURE_LONGUEURS_SAISIES``) : la longueur saisie, celle qui est utilisée, et ce
-    qui la fera compter. Rien n'est changé au calcul : une saisie ignorée l'était sans un mot."""
+    encore (il précède ``regles_calcul.COUPURE_LONGUEURS_SAISIES``), et ce qui la fera compter. Une liaison mesurée par
+    le tracé ou le détail (``dc`` / ``ac`` connue) n'a rien à dire : cette longueur-là garde la priorité, avant comme
+    après. ``trace_eteint`` : ``dc_m`` saisi éteint aujourd'hui un tracé qui, ensuite, passera avant lui."""
     from core.electrique.types import fr
 
     from .equipements import coupure_longueurs_saisies, longueurs_saisies_ouvertes
 
-    suite = ('relancez le calcul pour la compter' if longueurs_saisies_ouvertes() else
-             'elle comptera pour tout calcul fait à partir du %s'
-             % coupure_longueurs_saisies().strftime('%d/%m/%Y'))
     phrases = []
     for cle, liaison, relie, retenue in (('dc_m', 'liaison DC', 'panneaux → onduleur', dc),
                                          ('ac_m', 'liaison AC', 'onduleur → tableau', ac)):
         saisie = _nombre(getattr(entree, cle, None))
-        if saisie is None or saisie <= 0 or (
-                retenue is not None and round(retenue.valeur_m, 1) == round(saisie, 1)):
+        if saisie is None or saisie <= 0 or retenue is not None:
             continue
-        utilisee = ('%s m (%s)' % (fr(retenue.valeur_m, 1), retenue.detail) if retenue is not None
-                    else "aucune, la chute de tension n'est pas calculée")
+        du_trace = trace_eteint and cle == 'dc_m'
+        if longueurs_saisies_ouvertes():
+            suite = 'relancez le calcul pour %s' % ('compter la longueur du tracé' if du_trace else 'la compter')
+        else:
+            suite = '%s comptera pour tout calcul fait à partir du %s' % (
+                'la longueur du tracé' if du_trace else 'elle', coupure_longueurs_saisies().strftime('%d/%m/%Y'))
         phrases.append({'liaison': liaison, 'champ': cle, 'phrase': (
-            '%s (%s) — longueur saisie : %s m ; longueur utilisée : %s. La longueur saisie ne compte pas encore : %s.'
-            % (liaison, relie, fr(saisie, 1), utilisee, suite))})
+            "%s (%s) — longueur saisie : %s m ; longueur utilisée : aucune, la chute de tension n'est pas calculée. "
+            "La longueur saisie ne compte pas encore : %s." % (liaison, relie, fr(saisie, 1), suite))})
     return phrases
 
 
@@ -580,7 +581,8 @@ def cables_du_calepinage(conception, *, cheminement=None, norme=None,
             ac, manques_ac = longueur_ou_saisie(ac, manques_ac, conception.entree, 'ac_m')
     omissions.extend(manques_ac)
     non_comptees = [] if (saisies_comptees or branches_ac or getattr(conception, 'micro_seul', False)) \
-        else _saisies_non_comptees(conception.entree, dc, ac)
+        else _saisies_non_comptees(conception.entree, dc, ac, dc_eteint_le_trace and longueur_dc(
+            document, cheminement, tracees=_tracees(document, jour))[0] is not None)
 
     entree = dataclasses.replace(
         conception.entree,
