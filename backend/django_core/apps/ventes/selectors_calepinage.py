@@ -635,6 +635,13 @@ def conception_retenue_du_devis_id(devis_id, company):
     return conception_retenue_du_devis(devis, lignes=lignes) if devis is not None else None
 
 
+def conception_retenue_du_devis_precharge(devis):
+    """:func:`conception_retenue_du_devis_id` d'un devis dont l'appelant (une liste, borné à sa société) a
+    PRÉCHARGÉ les lignes et leur produit : même ordre des lignes, aucune requête pour les lire."""
+    _garder_devis_lu(devis)
+    return conception_retenue_du_devis(devis, lignes=sorted(devis.lignes.all(), key=lambda ligne: ligne.pk))
+
+
 def _cle_devis_lu(devis_id):
     return ('ventes.selectors_calepinage.devis_lu', devis_id)
 

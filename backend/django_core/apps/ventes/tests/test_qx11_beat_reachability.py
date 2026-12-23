@@ -135,6 +135,10 @@ ON_DEMAND_ALLOWLIST = {
     # par ``POST calepinages/<pk>/balayage/`` (``core.jobs.submit`` depuis
     # ``apps/calepinage/views/balayage.py``), jamais par beat.
     'calepinage.balayer',
+    # ACAL2174 — mise en page du rapport d'étude hors requête : soumise à la
+    # demande par ``GET calepinages/<pk>/rapport-etude.pdf/`` (``core.jobs.submit``
+    # depuis ``services/documents/preparation_rapport.py``), jamais par beat.
+    'calepinage.preparer_rapport',
     # ACAL421 (D-ACAL-35, 21/11) — recherche de l'emprise du bâtiment sur
     # OpenStreetMap : soumise à la demande par ``POST crm/leads/<id>/roof-footprint/recherche/``
     # (``core.jobs.submit`` depuis ``apps/crm/roof_views.py``), jamais par beat.
