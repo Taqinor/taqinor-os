@@ -148,8 +148,34 @@ Base du moment : `lot69/base-73b` = `a84b093e`. Ordre : `cloud2-version-rendu`, 
 
 | Point | Branche | SHA de tête | État |
 |---|---|---|---|
-| 1. Outil de toit et inspecteur : garde centrale de lecture seule | `lot69/cloud2-lecture-seule-complete` | — | en cours |
+| 1. Outil de toit et inspecteur : garde centrale de lecture seule | `lot69/cloud2-lecture-seule-complete` | `70a09d55b85` | finie (section plus bas) |
 | 2. Devis signé électroniquement fermé pour tous ; 3. `releve-visite` sous verrou ; 4. doublon de journal | `lot69/cloud2-lecture-seule-serveur` (sera fusionnée dans `lot69/cloud2-lecture-seule-complete` à la fin) | — | en cours |
+
+## Troisième vague — lecture seule, voie ÉCRAN (points 1 et 2 côté outil) — FINIE
+
+- Branche `lot69/cloud2-lecture-seule-complete`, tête `70a09d55b85` (base `3e4deb65`), deux commits :
+  `061f0c28c06` (garde unique des commandes de l'outil) et `70a09d55b85` (inspecteur inerte à l'écran).
+- Ce qui change. `apps/web/src/scripts/roofPro11/lectureSeule.ts` porte maintenant UNE garde en phase de capture sur le
+  document (pointerdown, mousedown, click, dblclick, keydown, beforeinput, input, change, submit) : en lecture seule
+  (`.cal-coque[data-lecture-seule]`), tout geste dans une zone d'écriture (`ZONES_D_ECRITURE`, 28 sélecteurs) est arrêté,
+  sauf les gestes de lecture listés (`GESTES_DE_LECTURE` : choisir un pan, « Pourquoi », mesure, soleil, tri, filtre,
+  `summary`) et les touches Tab / Échap. Une zone neuve qui écrit s'ajoute à la liste ; sans coque (site public) la garde
+  ne fait rien. Côté React, `InspecteurBuilder.jsx` reçoit `lectureSeule` et pose `inert` sur ses blocs
+  (`#rp9-results`, `#rp9-areas-window`, tableau comparatif, consommation, charges).
+- Tailles : `roof-tool-pro11.ts` 11 lignes changées, zéro ligne nette ; `lectureSeule.ts` +33 ; `ToitureDesign.jsx` non touché.
+- Exécuté (par la lane, vitest) : garde vue ROUGE (43 échecs / 27 passés) puis verte, `entreeMoteur` + `Pro10Pro11`
+  145/145, sept autres fichiers de l'outil 618/618, `tsc` 0 erreur ; inspecteur vu ROUGE (1 échec) puis vert, cinq fichiers
+  263/263, `eslint` propre ; `check_forme_code` et `check_test_placement` propres.
+- Relu par moi : `entreeMoteur.test.ts` passe de 27 à 29 tests, aucun `skip` ; les seules lignes retirées sont l'en-tête
+  d'import et quatre lectures du fichier source (`readFileSync`), réécrites — le fichier tourne maintenant sous jsdom.
+  À relire par l'orchestrateur : je n'ai pas comparé assertion par assertion les quatre tests réécrits.
+- EFFET DE BORD À TRANCHER : `inert` sur `#rp9-results` et `#rp9-areas-window` rend aussi inertes À L'ÉCRAN les gestes
+  de lecture de ces blocs (« Voir » un pan, « Pourquoi ») — la garde de l'outil les laisse passer, l'attribut `inert`
+  les ferme. Un lecteur d'un devis figé ne peut donc plus ouvrir « Pourquoi » dans l'inspecteur. Si ce n'est pas voulu :
+  retirer `inert` de ces deux blocs (`InspecteurBuilder.jsx`, les deux lignes `inert={inerte}`), la garde de capture suffit.
+- PAS vérifié : aucun rejeu à l'écran (pas de pile ici) ; sur le vrai script, non essayés un par un : module, arêtes,
+  obstacles, consommation, disposition, fond de carte, double appui, épingle (couverts par la liste des zones, pas par un
+  test dédié chacun).
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
