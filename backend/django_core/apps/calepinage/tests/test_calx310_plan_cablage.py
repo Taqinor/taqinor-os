@@ -744,6 +744,58 @@ class SensDeNumerotationTest(unittest.TestCase):
         self.assertAlmostEqual(bout[0], attendus[-1][0], delta=0.05)
         self.assertAlmostEqual(bout[1], attendus[-1][1], delta=0.05)
 
+    @staticmethod
+    def _grille(rangees, colonnes, *, par_colonne=False, azimut=0.0):
+        """Des centres posés en grille (module 1,13 m × 2,28 m), dans l'ordre du document."""
+        import math
+
+        cases = ([(i, j) for i in range(colonnes) for j in range(rangees)] if par_colonne else
+                 [(i, j) for j in range(rangees) for i in range(colonnes)])
+        cos, sin = math.cos(math.radians(azimut)), math.sin(math.radians(azimut))
+        return [{'cx': 60 + 1.15 * i * cos - 2.3 * j * sin, 'cy': 60 + 1.15 * i * sin + 2.3 * j * cos}
+                for i, j in cases]
+
+    def _pas_de_la_chaine(self, panneaux, table, chaine):
+        """Les distances (m) entre modules successifs de la flèche ``chaine``, lues sur le plan."""
+        import math
+
+        geometrie = dict(LAYOUT['zones'][0]['geometry'], panels=panneaux, count=len(panneaux))
+        plan = _plan_de_cablage(layout(geometry=geometrie), table)
+        lot = sorted((m for m in plan['modules'] if m['chaine'] == chaine), key=lambda m: m['rang'])
+        self.assertEqual([m['rang'] for m in lot], list(range(1, len(lot) + 1)))
+        return [math.dist(a['centre'], b['centre']) for a, b in zip(lot, lot[1:])]
+
+    def test_p100_11_la_fleche_va_de_voisin_en_voisin_sans_traverser_le_champ(self):
+        """P100-11 — 60 modules en 5 rangées de 12, chaînes de 18 (une rangée et demie) : le tracé
+        ne revient plus en début de rangée (13 m de diagonale) mais tourne au bout ; vrai aussi
+        quand le document numérote par COLONNE, et sur un pan tourné."""
+        table = [ligne(r, (r - 1) // 18 + 1) for r in range(1, 55)] + [ligne(r, None) for r in range(55, 61)]
+        for options in ({}, {'par_colonne': True}, {'azimut': 33.0}, {'par_colonne': True, 'azimut': 33.0}):
+            for chaine in (1, 2, 3):
+                with self.subTest(chaine=chaine, **options):
+                    pas = self._pas_de_la_chaine(self._grille(5, 12, **options), table, chaine)
+                    self.assertEqual(len(pas), 17)
+                    self.assertLess(max(pas), 2.6)  # au plus le voisin en diagonale : √(1,15² + 2,30²) = 2,57 m
+
+    def test_p100_11_le_dxf_porte_le_meme_ordre_que_la_fleche(self):
+        """Chaîne 1 = z1#1 à z1#6, rangées de 4 : 6-5-1-2-3-4, un pas de module à chaque fois
+        (avant : 7,06 m de la fin d'une rangée au début de la suivante). Le « N » du DXF relu suit."""
+        pas = self._pas_de_la_chaine(_panneaux(12), AFFECTATION, 1)
+        self.assertLess(max(pas), 2.6)
+        plan = _plan_de_cablage(LAYOUT, AFFECTATION)
+        ordre = sorted((m for m in plan['modules'] if m['chaine'] == 1), key=lambda m: m['rang'])
+        self.assertEqual([m['module'] for m in ordre], ['z1#%d' % r for r in (6, 5, 1, 2, 3, 4)])
+        document = DxfChainesTest.relire(octets_dxf(plan['geometrie'], chaines=plan['modules']))
+        lus = {}
+        for insert in document.modelspace().query('INSERT'):
+            attributs = {a.dxf.tag: a.dxf.text for a in insert.attribs}
+            if attributs.get('CHAINE') == '1':
+                lus[int(attributs['N'])] = (insert.dxf.insert.x, insert.dxf.insert.y)
+        self.assertEqual(sorted(lus), [1, 2, 3, 4, 5, 6])
+        for module in ordre:
+            for lu, attendu in zip(lus[module['rang']], module['centre']):
+                self.assertAlmostEqual(lu, attendu, places=3)
+
     def test_une_chaine_d_un_seul_module_n_a_pas_de_fleche(self):
         table = AFFECTATION[:11] + [ligne(12, 3, mppt=2)]
         plan = _plan_de_cablage(LAYOUT, table)
