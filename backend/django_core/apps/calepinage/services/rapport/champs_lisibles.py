@@ -636,8 +636,12 @@ _JARGON_IMPRIME = (
     (re.compile(r'plancher ([\d,.]+) mm² \(décision fondateur [0-9/]+ — [^()]*?'
                 r'n(?:&#x27;|.)installe pas moins\)'),
      r'jamais moins de \1 mm² en courant continu'),
-    (re.compile(r'\s*\(décision fondateur [0-9/]+\)'), ''),
-    (re.compile(r'décision fondateur [0-9/]+ — '), ''),
+    (re.compile(r'\s*\([Dd]écision fondateur [0-9/]+\)'), ''),
+    (re.compile(r'[Dd]écision fondateur [0-9/]+ — '), ''),
+    # D107-5 — un numéro de tâche ou de décision, une date au format machine (jamais dans une adresse web).
+    (re.compile(r'\s*\(D-A?CALX?-\d+\)'), ''),
+    (re.compile(r',? mesuré par A?CALX?\d+'), ''),
+    (re.compile(r'(?<![\w/.=&?"-])(20\d\d)-(0[1-9]|1[0-2])-([0-3]\d)(?![\w/-])'), r'\3/\2/\1'),
     (re.compile(r'(cible|maximum|minimum) jeu du moteur'), r'\1 de calcul'),
     (re.compile(r'jeu du moteur \(calcul électrique\)'),
      'valeur du calcul électrique'),

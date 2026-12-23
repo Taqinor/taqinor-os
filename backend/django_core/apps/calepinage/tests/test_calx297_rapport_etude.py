@@ -1003,8 +1003,8 @@ class PhotosSiteTest(unittest.TestCase):
     def test_deux_photos_deux_figures_dans_l_ordre_servi(self):
         page = self.html(self.DEUX)
         self.assertEqual(page.count('<figure class="photo-site">'), 2)
-        self.assertLess(page.index('Toiture nord — 2026-09-01'),
-                        page.index('sol — 2026-09-03'))
+        self.assertLess(page.index('Toiture nord — 01/09/2026'),
+                        page.index('sol — 03/09/2026'))
 
     def test_aucune_photo_dit_la_phrase(self):
         page = self.html([])
@@ -1540,6 +1540,28 @@ class SyntheseTest(unittest.TestCase):
         res['electrique']['verdicts'][0]['conforme'] = False
         res['electrique']['verdicts'][0]['libelle'] = 'Voc trop haute'
         self.assertIn('Voc trop haute', self.synthese(res))
+
+
+class SansNoteInterneTest(unittest.TestCase):
+    def test_le_rapport_ne_porte_ni_date_iso_ni_code_interne(self):
+        # D107-5 : « mesure du 2026-11-20 » au pied de la note de validation.
+        texte = re.sub(r'<style.*?</style>|<[^>]+>', ' ', html_de_rapport(rapport()), flags=re.S)
+        self.assertIn('mesure du 20/11/2026', texte)
+        self.assertNotRegex(texte, r'\b20\d\d-\d\d-\d\d\b|fondateur|D-ACAL|CALX\d')
+
+    def test_toute_piece_au_gabarit_perd_ses_notes_internes(self):
+        # D107-2 à 5 : une seule porte, l'habillage commun des documents.
+        from apps.calepinage.services.documents.gabarit_document import document_html
+
+        html = document_html(
+            '<p title="2026-11-20">Tolérance : Décision fondateur 21/09/2026 — aucun verdict sans tolérance saisie</p>'
+            '<p>Valeur supposée de départ (D-ACAL-82) — https://exemple.org/2026-11-20/ — lu le 2026-11-20</p>'
+            '<p>plafond à 5 000 modules, mesuré par CALX389 ; plancher (décision fondateur 19/08/2026)</p>',
+            titre='Essai')
+        self.assertIn('Tolérance : aucun verdict sans tolérance saisie', html)
+        self.assertIn('<p title="2026-11-20">', html)
+        self.assertIn('Valeur supposée de départ — https://exemple.org/2026-11-20/ — lu le 20/11/2026', html)
+        self.assertIn('plafond à 5 000 modules ; plancher</p>', html)
 
 
 class MiseEnPageTest(unittest.TestCase):

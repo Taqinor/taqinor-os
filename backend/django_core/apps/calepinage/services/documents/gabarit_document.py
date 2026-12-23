@@ -426,7 +426,11 @@ def document_html(corps, *, titre, styles=None, provenance=None, mentions=(),
     précéder tout contenu. ``css`` est la feuille propre à la pièce, ajoutée
     APRÈS celle du gabarit. ``etat`` (CALX325, ``etat_de_conception``) fait
     porter au pied de CHAQUE page la mention « verrouillée »/« archivée ».
+    D107-2 à 5 — le corps passe par ``sans_jargon_interne`` : aucune pièce
+    remise ne porte une note interne ni une date au format machine.
     """
+    from ..rapport.champs_lisibles import sans_jargon_interne
+
     styles = styles or _styles_vides()
     return ''.join([
         '<!doctype html><html lang="', escape(langue or 'fr', quote=True),
@@ -436,7 +440,7 @@ def document_html(corps, *, titre, styles=None, provenance=None, mentions=(),
         _entete_html(styles, titre=titre),
         pied_html(provenance, mentions=mentions, etat=etat,
                   reference=reference),
-        corps or '',
+        sans_jargon_interne(corps or ''),
         '</body></html>',
     ])
 

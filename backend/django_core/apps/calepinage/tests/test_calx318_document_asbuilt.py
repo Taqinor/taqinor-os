@@ -122,7 +122,7 @@ class TableEcartsTest(unittest.TestCase):
         self.assertEqual(self.html.count(escape(MENTION_SANS_SAISIE)), 2)
 
     def test_le_pan_relevee_porte_sa_date_et_ses_ecarts_de_position(self):
-        self.assertIn('2026-09-19', self.html)
+        self.assertIn('19/09/2026', self.html)
         self.assertIn('Une rangée décalée vers le faîtage', self.html)
 
     def test_ecart_total_affiche_quand_au_moins_un_pan_est_releve(self):
@@ -149,7 +149,7 @@ class PhotosTest(unittest.TestCase):
                   'prise_le': '2026-09-01', 'url': 'https://minio/x.jpg'}]
         html = _html_de_document(document(photos=photos))
         self.assertIn('Vue toiture', html)
-        self.assertIn('2026-09-01', html)
+        self.assertIn('01/09/2026', html)
         self.assertIn('<img src="https://minio/x.jpg"', html)
 
 
