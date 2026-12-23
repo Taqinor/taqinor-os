@@ -503,7 +503,8 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         self.assertIsNone(cible['panneaux'])
         self.assertEqual(cible['refus'], 'Moteur unique : facture hiver du lead absente (ACAL2012).')
         self.assertEqual(factures, {'cible_factures': None, 'refus': cible['refus'], 'refus_code': '',
-                                    'prix_manquants': [], 'refus_champ': '', 'refus_objet': '',
+                                    'prix_manquants': [], 'refus_champ': 'facture_hiver',
+                                    'refus_objet': 'le champ « Facture hiver » de la fiche du lead',
                                     'calcul_en_cours': False,
                                     'couverture_devis': None})
         from apps.calepinage.services.devis import taille_non_dimensionnee
