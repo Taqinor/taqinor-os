@@ -14,8 +14,8 @@ Ce qui est prouvé :
 * chaque hypothèse paraît avec sa source, et une source absente est AVOUÉE
   plutôt qu'inventée ;
 * aucune grandeur de coût (``prix_achat``, marge…) ne franchit la fabrique ;
-* l'empreinte d'entrée et la version du moteur sont dans la marge de CHAQUE
-  page, pas seulement sur la première.
+* la date du calcul est dans la marge de CHAQUE page, sans empreinte ni
+  version de moteur (P96-08).
 
 Run :
     python manage.py test apps.calepinage.tests.test_cal176_note_calcul -v2
@@ -181,7 +181,13 @@ class MiseEnPageTest(SimpleTestCase):
 
     def test_la_provenance_est_dans_la_marge_de_chaque_page(self):
         self.assertIn('@bottom-left', self.html)
-        self.assertIn('entrée abababababab', self.html)
+        # P96-08 : ni empreinte ni version de moteur dans la pièce remise.
+        for interne in ('abababababab', 'entrée ab', 'Version du moteur'):
+            self.assertNotIn(interne, self.html)
+        from ..services.rapport.electrique import svg_pour_le_client
+
+        self.assertEqual(svg_pour_le_client(
+            '<text x="1">Moteur</text><text x="2">v3.1.0</text><g/>'), '<g/>')
         self.assertIn('counter(page)', self.html)
 
     def test_les_sources_paraissent_a_cote_des_hypotheses(self):

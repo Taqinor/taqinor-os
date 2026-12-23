@@ -687,12 +687,15 @@ TITRE_NOTE = 'Note de calcul'
 def _garde_de_note(note):
     """CALX295 — la page de garde de la note (identité société et projet)."""
     from .documents.gabarit_document import page_de_garde_html
+    from .rapport import MASQUES_DE_GARDE
 
     identite = dict(note.get('identite') or {})
     identite.setdefault('titre_document', TITRE_NOTE)
+    # P96-08 — remise au client : ni empreinte ni version de moteur.
     return page_de_garde_html(identite, note.get('site') or {},
                               note.get('provenance') or {},
-                              note.get('styles') or {})
+                              note.get('styles') or {},
+                              masques=MASQUES_DE_GARDE)
 
 
 def _html_de_note_calcul(note, *, garde=True):
@@ -787,7 +790,9 @@ def _html_de_note_calcul(note, *, garde=True):
         'mentions_etat': ''.join(
             '<p class="note">%s</p>' % escape(mention)
             for mention in note.get('mentions_etat') or ()),
-        'pied': escape(_pied_de_page(provenance), quote=True).replace('"', ''),
+        # P96-08 — la seule date du calcul, aucune mention interne.
+        'pied': escape(_pied_de_page({'calcule_le': provenance.get('calcule_le')}),
+                       quote=True).replace('"', ''),
         'mention_simulee': escape(
             'Grandeurs lues du résultat du moteur — aucune n\'est saisie dans '
             'cette pièce. Chaque hypothèse paraît avec sa source.'),
