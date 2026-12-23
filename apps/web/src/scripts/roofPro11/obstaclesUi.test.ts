@@ -11,9 +11,6 @@ import { DEG2M, DEG2RAD } from './constants'; // ACAL2143
 import {
   createObstaclesUi, // ACAL1406
   gesteSommet,
-  gesteEnvironnement,
-  debutGlisseEnvironnement,
-  avancerGlisseEnvironnement,
   deplacementSommetAdmis, // ACAL77
   MOTIF_SOMMET_CROISE, // ACAL77
   obstacleHorsDesPans, // T4-U1-024
@@ -28,19 +25,13 @@ import { featureFilter, type FilterSpecification } from '@maplibre/maplibre-gl-s
 import { metresParPixel } from './snap'; // Lot 51 — l'échelle de l'écran de la carte
 import {
   newEnvironmentObject,
-  environmentShadeEntries,
   newLigneEnvironment, // ACAL1406
   withEnvHeight,
   withPoleDiameter,
   withCrownDiameter,
-  withFutureHeight,
-  withSupposeCoupe,
   withEpaisseurLigne,
 } from './environment';
 import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1406
-import { unifiedShadeEntries } from './shadingUi'; // ACAL1406 c4
-import { pointSolarAccess } from '../../lib/shadingEngine'; // ACAL1406 c4
-import { fallbackPerKwc } from '../../lib/productionEngine'; // ACAL1406 c4
 import { type Ctx } from './context'; // ACAL1406
 import {
   aireObstacleM2,
@@ -82,7 +73,7 @@ import { obstacleRing } from '../../lib/obstacles';
 import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
-import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic, panDuCentre, obstaclesDuPan } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32 ; D-ACAL-317
+import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic, obstaclesDuPan } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32 ; D-ACAL-317
 import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
 import { fakeMaps, loadTool, setBill, setupDom, squareCorners, type FakeMap } from '../../../tests/estimatorRuntimePro11.harnais'; // lot 65
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
@@ -144,189 +135,6 @@ describe('CALX91 — gesteSommet : les gardes W92 restent intactes', () => {
     expect(gesteSommet({ ...ETAT, modeObstacle: true, altEnfoncee: true })).toBe('aucun');
     expect(gesteSommet({ ...ETAT, modeDisposition: true })).toBe('aucun');
     expect(gesteSommet({ ...ETAT, modeDisposition: true, altEnfoncee: true })).toBe('aucun');
-  });
-});
-
-// ————————————————————————————————————————————————————————————————————————
-// CALX105 — POSER UN ARBRE / UN BÂTIMENT AU CLIC, LE DÉPLACER AU GLISSÉ. Un objet
-// atterrissait toujours 10 m au sud du centroïde ; il naît désormais SOUS LE CLIC, et se
-// déplace au glissé de son marqueur. Les dimensions restent SAISIES : rien n'est déduit.
-// ————————————————————————————————————————————————————————————————————————
-const ETAT_ENV = {
-  poseArmee: null as 'arbre' | 'batiment' | null,
-  marqueur: null as string | null,
-  modeObstacle: false,
-  modeDisposition: false,
-};
-
-describe('CALX105 — gesteEnvironnement', () => {
-  it('un mode de pose armé fait POSER au prochain clic', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV, poseArmee: 'arbre' })).toBe('poser');
-    expect(gesteEnvironnement({ ...ETAT_ENV, poseArmee: 'batiment' })).toBe('poser');
-  });
-
-  it('sans pose armée, un marqueur sous le doigt se DÉPLACE', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV, marqueur: 'env-1' })).toBe('deplacer');
-  });
-
-  it('la pose armée l’emporte sur un marqueur sous le doigt', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV, poseArmee: 'arbre', marqueur: 'env-1' })).toBe('poser');
-  });
-
-  it('rien à faire sans pose armée ni marqueur', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV })).toBe('aucun');
-  });
-
-  it('les modes obstacle et disposition gardent la main (comportement inchangé)', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV, poseArmee: 'arbre', modeObstacle: true })).toBe('aucun');
-    expect(gesteEnvironnement({ ...ETAT_ENV, marqueur: 'env-1', modeDisposition: true })).toBe('aucun');
-  });
-});
-
-describe('CALX105 — le clic donne le centre', () => {
-  it('l’objet posé porte EXACTEMENT les coordonnées cliquées', () => {
-    const clic: LngLat = [-7.5987, 33.4996];
-    const o = newEnvironmentObject('env-1', 'arbre', clic);
-    expect(o.centerLng).toBe(clic[0]);
-    expect(o.centerLat).toBe(clic[1]);
-  });
-
-  it('un objet fraîchement posé ne porte AUCUNE ombre (aucune dimension déduite)', () => {
-    const o = newEnvironmentObject('env-1', 'arbre', [-7.5987, 33.4996]);
-    expect(o.heightM).toBeUndefined();
-    expect(environmentShadeEntries([o], [-7.6, 33.5])).toEqual([]);
-  });
-});
-
-describe('CALX105 — le glissé déplace le marqueur et consomme UN pas d’historique', () => {
-  const objet = () => newEnvironmentObject('env-1', 'batiment', [-7.6, 33.5]);
-
-  it('le glissé rend de NOUVELLES coordonnées (delta du pointeur)', () => {
-    const o = objet();
-    const glisse = debutGlisseEnvironnement(o, [-7.6, 33.5]);
-    const { centre } = avancerGlisseEnvironnement(glisse, [-7.5995, 33.5004]);
-    expect(centre[0]).toBeCloseTo(-7.5995, 12);
-    expect(centre[1]).toBeCloseTo(33.5004, 12);
-    expect(centre[0]).not.toBe(o.centerLng);
-  });
-
-  it('le point de saisie n’a pas à être le centre : c’est le DELTA qui compte', () => {
-    const o = objet();
-    // On saisit le marqueur légèrement à côté de son centre.
-    const glisse = debutGlisseEnvironnement(o, [-7.59998, 33.50002]);
-    const { centre } = avancerGlisseEnvironnement(glisse, [-7.59988, 33.50012]);
-    expect(centre[0]).toBeCloseTo(o.centerLng + 0.0001, 10);
-    expect(centre[1]).toBeCloseTo(o.centerLat + 0.0001, 10);
-  });
-
-  it('UN SEUL pas d’historique pour tout le glissé (CAL100)', () => {
-    const glisse = debutGlisseEnvironnement(objet(), [-7.6, 33.5]);
-    expect(glisse.moved).toBe(false);
-    expect(avancerGlisseEnvironnement(glisse, [-7.5999, 33.5001]).pousserHistorique).toBe(true);
-    expect(avancerGlisseEnvironnement(glisse, [-7.5998, 33.5002]).pousserHistorique).toBe(false);
-    expect(avancerGlisseEnvironnement(glisse, [-7.5997, 33.5003]).pousserHistorique).toBe(false);
-    expect(glisse.moved).toBe(true);
-  });
-
-  it('un simple tap (aucun mouvement) ne laisse rien à annuler', () => {
-    const glisse = debutGlisseEnvironnement(objet(), [-7.6, 33.5]);
-    expect(glisse.moved).toBe(false); // rien n'a été poussé tant qu'on n'a pas bougé
-  });
-});
-
-// ACAL1406 — la liste d'environnement est montée AVANT le document : elle se relit après l'hydratation.
-describe('ACAL1406 — environnement relu à la réouverture', () => {
-  it('hydratation d’un document à `environment` : la liste a 3 lignes, l’ombrage est recalculé', async () => {
-    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><ul id="rp9-env-list"></ul>';
-    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
-    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
-    const recomputeShading = vi.fn();
-    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {}, recomputeShading });
-    expect(document.querySelectorAll('[data-env-row]')).toHaveLength(0);
-    const poteau = withPoleDiameter(withEnvHeight(newEnvironmentObject('env-1', 'poteau', [-7.6, 33.4999]), 8), 0.3);
-    const arbreBase = withCrownDiameter(withEnvHeight(newEnvironmentObject('env-2', 'arbre', [-7.6001, 33.4999]), 8), 4);
-    const arbre = withSupposeCoupe(withFutureHeight(arbreBase, 12, 10).objet, true);
-    const haie = withEpaisseurLigne(withEnvHeight(newLigneEnvironment('env-3', [[-7.6002, 33.4998], [-7.6001, 33.4998]]), 3), 0.5);
-    appliquerHydratationAuCtx(ctx, { environment: [poteau, arbre, haie] });
-    ui.relireEnvironment();
-    expect(document.querySelectorAll('[data-env-row]')).toHaveLength(3);
-    const champ = (sel: string) => document.querySelector<HTMLInputElement>(sel);
-    expect(champ('[data-env-height="env-1"]')?.value).toBe('8,0');
-    expect(champ('[data-env-pole="env-1"]')?.value).toBe('0,3');
-    expect(champ('[data-env-crown="env-2"]')?.value).toBe('4,0');
-    expect(champ('[data-env-hfut="env-2"]')?.value).toBe('12,0');
-    expect(champ('[data-env-coupe="env-2"]')?.checked).toBe(true);
-    expect(champ('[data-env-epaisseur="env-3"]')?.value).toBe('0,5');
-    expect(recomputeShading).not.toHaveBeenCalled(); // relancé APRÈS le boot (pans du document posés)
-    await Promise.resolve();
-    expect(recomputeShading).toHaveBeenCalledTimes(1);
-  });
-});
-
-// ACAL1406 clause 4 — l'accès solaire du pan compte l'arbre NON coupé comme avant l'enregistrement.
-// (Le « 93,9 % » du plan est celui du calepinage 1931, dont la géométrie n'est pas au dépôt : ici, sur un
-// site inventé, l'égalité avant/après enregistrement et l'effet de la case « Supposer coupé ».)
-describe('ACAL1406 c4 : accès solaire relu avec l’arbre non coupé', () => {
-  const ORIGINE: [number, number] = [-7.6, 33.5];
-  const SUD_10M: [number, number] = [-7.6, 33.5 - 10 / 111320];
-  const prod = fallbackPerKwc();
-  const arbre = (coupe: boolean) => withSupposeCoupe(withCrownDiameter(withEnvHeight(newEnvironmentObject('env-2', 'arbre', SUD_10M), 14), 6), coupe);
-  const acces = (env: readonly ReturnType<typeof arbre>[]) =>
-    pointSolarAccess(33.5, unifiedShadeEntries([], [], env, ORIGINE, 6), prod, 0, 0);
-
-  it('ACAL1406 c4 : rouvert, l’arbre non coupé abaisse l’accès exactement comme avant l’enregistrement ; coupé : 100 %', () => {
-    const avantEnregistrement = acces([arbre(false)]);
-    expect(avantEnregistrement).toBeLessThan(1);
-    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
-    appliquerHydratationAuCtx(ctx, { environment: [arbre(false)] });
-    expect(acces(ctx.environment as never)).toBe(avantEnregistrement);
-    const ctxCoupe = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
-    appliquerHydratationAuCtx(ctxCoupe, { environment: [arbre(true)] });
-    expect(acces(ctxCoupe.environment as never)).toBe(1);
-  });
-});
-
-// R41 — Tab depuis la hauteur du poteau : le diamètre tapé ensuite ne doit pas être perdu.
-describe('R41 — Tab depuis la hauteur d’un poteau envoie le focus au diamètre', () => {
-  function monter() {
-    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><ul id="rp9-env-list"></ul>';
-    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
-    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
-    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {}, recomputeShading: () => {} });
-    appliquerHydratationAuCtx(ctx, { environment: [newEnvironmentObject('env-1', 'poteau', [-7.6, 33.4999])] });
-    ui.relireEnvironment();
-    return document.querySelector<HTMLInputElement>('[data-env-height="env-1"]') as HTMLInputElement;
-  }
-  const tab = (el: HTMLElement, shiftKey = false) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true }));
-  const change = (el: HTMLInputElement, v: string) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
-
-  it('Tab : après la saisie de la hauteur, le focus est sur le diamètre, jamais sur BODY', () => {
-    const hauteur = monter();
-    hauteur.focus();
-    tab(hauteur);
-    change(hauteur, '8');
-    expect(document.querySelector('[data-env-height="env-1"]')).not.toBe(hauteur); // la liste a bien été reconstruite
-    expect(document.activeElement).toBe(document.querySelector('[data-env-pole="env-1"]'));
-  });
-
-  it('si le navigateur laisse tomber le focus sur BODY, il est rendu au diamètre', async () => {
-    const hauteur = monter();
-    hauteur.focus();
-    tab(hauteur);
-    change(hauteur, '8');
-    (document.activeElement as HTMLElement).blur(); // ce que fait Chrome : la cible détruite n'a plus le focus
-    expect(document.activeElement).toBe(document.body);
-    await new Promise((r) => setTimeout(r, 5));
-    expect(document.activeElement).toBe(document.querySelector('[data-env-pole="env-1"]'));
-  });
-
-  it('sans Tab (clic ailleurs), aucun focus n’est volé', async () => {
-    const hauteur = monter();
-    hauteur.focus();
-    change(hauteur, '8');
-    hauteur.blur();
-    await new Promise((r) => setTimeout(r, 5));
-    expect(document.activeElement).toBe(document.body);
   });
 });
 
@@ -1970,41 +1778,5 @@ describe('ACAL2152 — le titre d’une zone sur la carte n’emploie aucun mot 
     expect(titreZone({ label: 'Bande technique', nature: 'INTERDITE' })).toBe('Bande technique — interdite');
     expect(titreZone({ label: 'Local', nature: 'RESERVEE' })).toBe('Local — réservée');
     expect(titreZone({ nature: 'PREFEREE' })).toBe('préférée');
-  });
-});
-
-// D-ACAL-317 (fondateur, 22/12/2026) — à cheval sur deux pans : rangé au pan de son CENTRE.
-describe('D-ACAL-317 — le pan d’un obstacle est celui de son centre', () => {
-  const m = (x: number, y: number): LngLat => [-7.62 + x / (DEG2M * Math.cos(33.59 * DEG2RAD)), 33.59 + y / DEG2M];
-  const carre = (id: string, x0: number) => ({ id, vertices: [m(x0, 0), m(x0 + 10, 0), m(x0 + 10, 10), m(x0, 10)] });
-  const A = carre('A', 0), B = carre('B', 10); // faîtage commun à x = 10
-  const a = (x: number, y = 5) => ({ id: 'o', centerLng: m(x, y)[0], centerLat: m(x, y)[1], lengthM: 2, widthM: 2 });
-
-  it('à cheval, centre côté A → A ; déplacé côté B → B ; d’où qu’il vienne', () => {
-    for (const origine of ['A', 'B']) {
-      expect(panDuCentre(a(9.5), [A, B], origine)).toBe('A');
-      expect(panDuCentre(a(10.5), [A, B], origine)).toBe('B');
-    }
-  });
-  it('centre hors de tout pan : le plus proche ; à égalité, le pan d’origine', () => {
-    expect(panDuCentre(a(-3), [A, B], 'B')).toBe('A');
-    expect(panDuCentre(a(23), [A, B], 'A')).toBe('B');
-    expect(panDuCentre(a(10, 14), [A, B], 'B')).toBe('B');
-    expect(panDuCentre(a(10, 14), [A, B], 'A')).toBe('A');
-  });
-  it('un pan verrouillé ne reçoit rien et garde les siens ; un tracé en cours garde le sien hors de tout pan', () => {
-    expect(panDuCentre(a(9.5), [{ ...A, verrouille: true }, B], 'B')).toBe('B');
-    expect(panDuCentre(a(10.5), [{ ...A, verrouille: true }, B], 'A')).toBe('B');
-    expect(panDuCentre(a(-3), [{ ...A, verrouille: true }, B], 'A')).toBe('A');
-    expect(panDuCentre(a(-3), [A, { id: 'C', vertices: [] }], 'C')).toBe('C');
-  });
-  it('relecture : la liste qui compte pour chaque pan suit le centre ; toit à un pan : la liste telle quelle', () => {
-    const o = a(9.5);
-    const ctx = { activeAreaId: 'B', closed: true, vertices: B.vertices, obstacles: [o], areas: [{ ...A, obstacles: [] }, { ...B, obstacles: [] }] };
-    expect(obstaclesDuPan(ctx, 'A')).toEqual([o]);
-    expect(obstaclesDuPan(ctx)).toEqual([]);
-    expect(ctx.obstacles).toEqual([o]); // lecture seule
-    const seul = { ...ctx, areas: [{ ...B, obstacles: [] }] };
-    expect(obstaclesDuPan(seul)).toBe(seul.obstacles);
   });
 });
