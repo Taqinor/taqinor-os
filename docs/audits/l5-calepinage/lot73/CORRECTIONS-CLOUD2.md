@@ -332,7 +332,7 @@ rejeu). Aucune suite de tests relancée sur l'assemblage.
 
 | Lot | Branche | Tête | État |
 |---|---|---|---|
-| 1. Choix « Quel matériel garder ? », restes | `lot69/cloud2-choix-article-restes` | — | en cours (opus) |
+| 1. Choix « Quel matériel garder ? », restes | `lot69/cloud2-choix-article-restes` | `3911d5ec37a` | FINI, 2 décisions à prendre |
 | 2. Parcours Guidé, restes | `lot69/cloud2-guide-restes` | `cad077a484d` | FINI, partiel |
 | 3. Limite de « Remplir automatiquement » | `lot69/cloud2-perf-grand` | `5b0168ef28` | FINI, À CONFIRMER |
 
@@ -384,6 +384,38 @@ rejeu). Aucune suite de tests relancée sur l'assemblage.
   `check_test_placement` OK ; eslint 0 erreur, 1 avertissement non détaillé.
 - RESTE, non corrigé : le TRACÉ du toit pose jusqu'à 9 576 modules sans aucun plafond ; seul « Remplir » est borné, et par zone.
 - Pas vérifié : e2e `calepinage-perf`, builds, affichage du refus à l'écran à 2 000.
+
+### Lot 1 — choix « Quel matériel garder ? », restes (`lot69/cloud2-choix-article-restes`, tête `3911d5ec37a`, quatre commits, opus)
+Rapport de la lane : `/opt/tq/reports/CHOIX-ARTICLE.md` (hors dépôt). Les quatre limites vérifiées par un test rouge.
+- (a) `a359a06c373` — même article sur deux lignes : une seule ligne était comparée et remplacée (ex. 1 + 1 devenait
+  2 + 1 = 3 onduleurs vendus, ou l'ancien et le nouveau vendus ensemble). Rouge 8 échecs sur 9 → 155 tests verts (5 modules).
+- (b) `3abd8f31afc` — second onduleur à côté du désigné : il n'était ni montré ni demandé. Rouge 4 sur 5 → 165 verts.
+  CHIFFRE / ÉTAT QUI CHANGE : un devis à deux onduleurs passe de « conforme » à « alerte ».
+- (c) `4126cb0deeb` — « Support batterie » : l'accessoire était comparé comme une batterie. Rouge 2 sur 2 → vert. À RELIRE :
+  un nom AJOUTÉ à la liste de surface de `ventes/tests/test_services_surface.py` (`batterie_par_son_seul_nom`, nouvelle
+  porte publique de `ventes/services.py`).
+- (d) `3911d5ec37a` — pompe (D-ACAL-322) : l'écran de pompage affiche « Quelle pompe garder ? » quand les deux diffèrent.
+  « Garder la pompe du devis » relance le calcul avec elle (débit, volumes, variateur deviennent les siens ; si elle ne
+  convient pas, la raison est dite et aucune autre ne la remplace). « Garder la pompe du calcul » laisse le devis tel quel
+  et le dit. Rapport d'étude : une ligne et une note en plus SEULEMENT si les pompes diffèrent ; empreinte refigée
+  (`VERSION_RENDU` reste 4). Rouge 8 échecs serveur + 3 écran → 519 tests calepinage verts, 4 085 tests écran verts.
+- Invariants testés : devis ENVOYÉ inchangé (a, b, d) ; ACCEPTÉ inchangé testé pour (d) seulement — pour (a) et (b) le
+  statut accepté n'a PAS de test neuf ; pas de prix d'achat en sortie (b, d) ; moteur PDF du devis non touché.
+- DÉCISIONS À PRENDRE :
+  - (d) « garder la pompe du calcul » n'écrit PAS le devis, même en brouillon : `ventes/domain/pompage_resync.py` interdit
+    de bouger pompe, variateur et prix ; il faut une règle pour le variateur, le câble / kit et le prix.
+  - (b) un calepinage ne tient qu'UN modèle d'onduleur : pour un devis qui en vend deux exprès, la question reste affichée ;
+    la page du devis ne signale pas ce second onduleur.
+- RESTES, non corrigés : une pompe du devis sans prix de vente au catalogue n'est pas dimensionnée ; une ligne commune et
+  une ligne de variante du même produit ne sont pas additionnées ; `ventes/domain/resynchronisation.py` l.624
+  (`lignes_batterie`), `_a_une_batterie`, `option_batterie_gardee` et le moteur PDF classent encore par le NOM
+  (« sans batterie » retirerait la ligne du support).
+- Diff relu par moi : 20 fichiers, +854 / −88, aucun test sauté, aucune ligne retirée dans un fichier de test.
+- Pas vérifié : aucun essai dans un navigateur, suite serveur entière non lancée.
+
+### Assemblage d'essai des trois lots de la cinquième vague sur `ad735f0c03e3` (par moi, non poussé)
+Trois fusions sans conflit. `check_forme_code` OK, `check_test_placement` OK, `check_services_appeles` OK, `lint-imports`
+22 tenus, garde de rendu stable (`VERSION_RENDU 4 : 16bc6bd3…`, arbre inchangé après rejeu). Aucune suite relancée dessus.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
