@@ -401,7 +401,8 @@ export default function CoqueAtelier({
   const toitEnAttente = contourServi(geometrieServie) || ecranProps.brouillonRepris === true
   const refusImmediat = enregistrement?.hydratee === false && !toitEnAttente && ecranProps.chargementEchoue !== true
   const outilADeQuoiPoser = useDocumentADeQuoiPoser(gardeArmable && outilHydrate ? (ecranProps.builderApi ?? null) : null)
-  const champAuSol = useCalepinageAuSol(ecranProps.builderApi ?? null) // P99-02 — le titre du panneau suit la surface
+  const champAuSol = useCalepinageAuSol(ecranProps.builderApi ?? null, // P99-02 — le titre du panneau suit la surface
+    outilHydrate && !presentation && cleEtape === 'toit', geometrieServie?.roof_layout)
   const sansToit = gardeArmable && (refusImmediat || (outilHydrate && outilADeQuoiPoser === false))
   const [refusSansToit, setRefusSansToit] = useState(false)
   if (refusSansToit && !sansToit) setRefusSansToit(false) // de quoi poser (ou garde inerte) : le refus tombe
