@@ -245,6 +245,12 @@ describe('R2-03 / R2-20', () => {
     expect(httpMessage(418, {})).toBe('Le devis n’a pas pu être créé : réessayez dans un instant.')
   })
 
+  // R105-10 — une session expirée se dit, sans parler d’un devis ni d’un numéro.
+  it('httpMessage : un 401 dit la session expirée et le travail gardé', () => {
+    expect(httpMessage(401, { detail: 'Token is invalid or expired' }))
+      .toBe('Votre session a expiré : reconnectez-vous, votre travail est gardé.')
+  })
+
   it('boot d’un calepinage : la ligne d’état d’un 404 ou d’un 500 ne porte aucun numéro', async () => {
     const rien = () => {}
     for (const [code, phrase] of [[404, 'Calepinage introuvable.'], [500, 'Impossible de charger le calepinage — réessayez.']]) {
