@@ -440,6 +440,21 @@ class RpdfLegacyMiseEnPageTest(SimpleTestCase):
         html = G.render_html_for(self._donnees_767(hypotheses=3))
         self.assertIn(G.page3().strip(), html)
 
+    def test_r104_14_un_devis_accepte_garde_la_page_qu_il_avait(self):
+        """Un devis déjà accepté n'est pas remis en page : sa dernière page sort
+        octet pour octet ``page3``, avec la marge d'avant (28 px au devis final)."""
+        from apps.ventes.quote_engine import generate_devis_premium as G
+
+        signe = {'accepte_par_nom': 'Client 767', 'date_acceptation': '12/12/2026'}
+        for nom, options, marge in (
+                ('devis', {}, 43),
+                ('final', {'devis_final': True, 'montants_tranches': self._TRANCHES}, 28)):
+            with self.subTest(document=nom):
+                html = G.render_html_for(self._donnees_767(**options, **signe))
+                self.assertIn(G.page3().strip(), html)
+                self.assertIn('margin-top:auto;margin-bottom:%dpx;' % marge, html)
+                self.assertEqual(G.PAGES_TOTAL, 4)
+
     @tag('pdf')  # rendu WeasyPrint + PyMuPDF réel (WOW5)
     def test_r104_14_prochaines_etapes_entieres_au_dessus_du_bon_pour_accord(self):
         """Sur la feuille RÉELLE : les quatre étapes sont imprimées, au-dessus de

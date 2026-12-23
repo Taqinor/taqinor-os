@@ -549,8 +549,12 @@ def etude_rendue():
 def page_confiance():
     """R104-14 — ``page3`` (Confiance, garanties & Bon pour accord), son contenu
     à l'échelle de la place que laisse le « Bon pour accord » : « Prochaines
-    étapes » n'est plus rognée. Contenu qui tient : octet pour octet ``page3``."""
+    étapes » n'est plus rognée. Contenu qui tient : octet pour octet ``page3``.
+    Un devis ACCEPTÉ (sa date d'acceptation est posée) garde la page qu'il
+    avait : ni mise à l'échelle, ni marge changée."""
     from .densite_confiance import a_l_echelle
+    if _g.DATE_ACCEPTATION:
+        return _g.page3()
     return a_l_echelle(_g.page3())
 
 
