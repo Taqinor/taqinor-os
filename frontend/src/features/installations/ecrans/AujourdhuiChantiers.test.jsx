@@ -244,4 +244,16 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
     expect(r).not.toMatch(/color:\s*var\(--ch-texte-1\)/)
     expect(r).toMatch(/text-decoration:\s*none/)
   })
+
+  it('écart 5 — les boutons de « À régler » sont en 600 14 px (maquette), aucun raccourci `font` invalide', () => {
+    const { container } = rendre(exemple())
+    expect(container.querySelectorAll('.ch-auj__regler .ch-auj__bouton')).toHaveLength(4)
+    const r = regle('.chantiers-v2 .ch-auj__bouton')
+    expect(r).toMatch(/font-weight:\s*600/)
+    expect(r).toMatch(/font-size:\s*14px/)
+    expect(r).toMatch(/font-family:\s*inherit/)
+    // « inherit » dans le raccourci `font` annule toute la déclaration.
+    expect(sansCommentaires).not.toMatch(/font:\s*(?!inherit\s*;)[^;]*\binherit\b/)
+    expect(regle('.chantiers-v2 .ch-auj__bouton--or')).toMatch(/font-weight:\s*700/)
+  })
 })

@@ -123,8 +123,13 @@
   border-radius: 12px;
   background: var(--ch-fond);
   color: var(--ch-texte-1);
-  font: 600 14px/1.2 inherit;
+  /* ACHT1402 (lot 3, écart 5) — maquette : 600 14 px. L'ancien raccourci
+     `font: 600 14px/1.2 inherit` est invalide (« inherit » ne se mélange pas dans le
+     raccourci) : le navigateur l'ignorait, un <button> tombait à 400 / 13,33 px. */
   font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
