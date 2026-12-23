@@ -16,6 +16,7 @@ import { publierLecturePret } from '../commun/lecturePretAEnvoyer'
 import CarteBatterie from './CarteBatterie'
 import { ligneCalculSansModele } from './entreeElectrique'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 
@@ -640,5 +641,50 @@ describe('P102-04 — la carte Onduleur redit l’écart avec le devis', () => {
     render(carte())
     await waitFor(() => expect(calepinageApi.calepinages.apercuDevis).toHaveBeenCalled())
     expect(screen.queryByText(/Écart avec le devis/)).toBeNull()
+  })
+})
+
+describe('Lot 69 — deux onglets sur l’étape Électrique : les cartes écrivent avec le jeton de leur lecture', () => {
+  const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
+  const complet = { ...EXEMPLE, candidats: { ...EXEMPLE.candidats, onduleurs: [
+    { id: 901, libelle: 'Onduleur A', fiche_complete: true }, { id: 902, libelle: 'Onduleur B', fiche_complete: true },
+    { id: 903, libelle: 'Onduleur C', fiche_complete: true }] } }
+  const ouvrir = () => {
+    const api = calepinageApi.calepinages
+    api.entreeElectrique = vi.fn()
+    api.enregistrerEntreeElectrique = vi.fn()
+    return serveurEntree(api, complet, complet.entree)
+  }
+
+  it('onduleur choisi pendant qu’un autre onglet règle un autre champ : les deux restent', async () => {
+    const { etat, ecrireAilleurs, document: servi } = ouvrir()
+    render(<CarteOnduleur id={1} entree={servi()} configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
+    ecrireAilleurs({ dc_m: 40 })
+    fireEvent.change(screen.getByLabelText('Onduleur'), { target: { value: '902' } })
+    await waitFor(() => expect(etat.entree.onduleur_produit).toBe(902))
+    expect(etat.entree.dc_m).toBe(40)
+    expect(screen.queryByTestId('acal153-conflit')).toBeNull()
+  })
+
+  it('le même onduleur changé ailleurs : rien n’est écrasé, l’écran nomme les deux et laisse choisir', async () => {
+    const { etat, ecrireAilleurs, document: servi } = ouvrir()
+    render(<CarteOnduleur id={1} entree={servi()} configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
+    ecrireAilleurs({ onduleur_produit: 903 })
+    fireEvent.change(screen.getByLabelText('Onduleur'), { target: { value: '902' } })
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('Onduleur : Onduleur C enregistré, Onduleur B saisi ici')
+    expect(etat.entree.onduleur_produit).toBe(903)
+    fireEvent.click(screen.getByTestId('acal153-garder'))
+    await waitFor(() => expect(etat.entree.onduleur_produit).toBe(902))
+  })
+
+  it('batterie changée des deux côtés : la valeur de l’autre onglet n’est pas remplacée en silence', async () => {
+    const { etat, ecrireAilleurs, document: servi } = ouvrir()
+    const lue = servi()
+    const materiel = { ...lue.materiel, onduleur: { ...lue.materiel.onduleur, hybride: true } }
+    render(<CarteBatterie id={1} lectureSeule={false} onApplique={() => {}} entree={{ ...lue, materiel }} />)
+    ecrireAilleurs({ batterie: { ...lue.entree.batterie, packs: 5 } })
+    fireEvent.click(screen.getByRole('button', { name: 'Une batterie de plus' }))
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('Batterie')
+    expect(etat.entree.batterie.packs).toBe(5)
   })
 })

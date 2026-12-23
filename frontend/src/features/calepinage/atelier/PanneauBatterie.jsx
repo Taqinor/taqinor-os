@@ -5,7 +5,9 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card, Checkbox, Input, Label, Spinner, Stat } from '../../../ui'
+import { AvisConflit } from '../electrique/AvisSaisies'
 import { refusParChamp } from '../electrique/entreeElectrique'
+import { useEcritureElectrique } from '../electrique/useEcritureElectrique'
 import { BoutonCalculer } from '../production/PanneauProduction'
 import { CHAMPS_BATTERIE, STRATEGIES, avertissementsDeclaration, bandeauRefus, corpsDeclaration, refusLocalDeFenetres, depuisEntree, garderMasques, refusEnMots } from './PanneauBatterie.helpers'
 import { MotifAbsence } from '../MotifAbsence'
@@ -124,13 +126,23 @@ function BandeauNonSimule({ avertissements }) {
 }
 
 
+const VOCABULAIRE = {
+  libelles: {
+    'batterie.produit': 'Batterie',
+    'batterie.strategie': 'Stratégie',
+    'batterie.couplage': 'Couplage',
+    'hors_reseau.jours_autonomie': 'Jours d’autonomie',
+    ...Object.fromEntries(CHAMPS_BATTERIE.map((c) => [`batterie.${c.cle}`, c.libelle])),
+  },
+  mots: { ac: 'AC', dc: 'DC', ...Object.fromEntries(STRATEGIES.map((s) => [s, libelleStrategie(s)])) },
+}
+
 function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, stock = null }) {
   const [entree, setEntree] = useState(null)
   const [servi, setServi] = useState(null) // ACAL1668 — la réponse entière : `candidats`, `materiel`
   const [etat, setEtat] = useState(null)
   const [erreurs, setErreurs] = useState({})
   const [message, setMessage] = useState(null)
-  const [enCours, setEnCours] = useState(false)
   const expert = useExpertParUrl()
 
   const [avertissements, setAvertissements] = useState([])
@@ -146,6 +158,7 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
     .catch(() => { setEntree({}); setEtat(depuisEntree({})) }), [id])
 
   useEffect(() => { lire() }, [lire]) // lecture au montage / changement de calepinage
+  const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: () => lire(), vocabulaire: VOCABULAIRE })
 
   // R41-27 — un enregistrement refusé : le bandeau de synthèse est amené en vue (même défilement que `?champ=`) et reçoit le focus.
   const bandeau = useRef(null)
@@ -160,29 +173,29 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
 
   const enregistrer = (relancer) => (evenement) => {
     evenement.preventDefault()
-    setEnCours(true)
     setErreurs({})
     setMessage(null)
     setAvertissements([])
     const local = refusLocalDeFenetres(etat)
     if (Object.keys(local).length) {
       setErreurs({ ...local, declaration: bandeauRefus(local) })
-      setEnCours(false)
       return
     }
-    let reponse = null
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, corpsDeclaration(etat, entree), { suppressErrorToast: true })
-      .then((res) => { reponse = res; return lire(etat) })
-      .then(() => {
+    ecrire({
+      corps: corpsDeclaration(etat, entree),
+      depart: corpsDeclaration(depuisEntree(entree), entree),
+      lecture: servi,
+      config: { suppressErrorToast: true },
+      apres: (reponse) => lire(etat).then(() => {
         setAvertissements(avertissementsDeclaration(reponse))
         setMessage('Déclaration enregistrée.')
         if (relancer) onRelancer?.()
-      })
-      .catch((err) => {
+      }),
+      refus: (err, phrase) => {
         const parChamp = refusParChamp(err?.response?.data)
-        setErreurs(Object.keys(parChamp).length ? { ...refusEnMots(parChamp, etat), declaration: bandeauRefus(parChamp, etat) } : { declaration: 'Déclaration non enregistrée : le serveur n’a pas accepté la saisie.' })
-      })
-      .finally(() => setEnCours(false))
+        setErreurs(Object.keys(parChamp).length ? { ...refusEnMots(parChamp, etat), declaration: bandeauRefus(parChamp, etat) } : { declaration: phrase ?? 'Déclaration non enregistrée : le serveur n’a pas accepté la saisie.' })
+      },
+    })
   }
 
   const erreur = (cle) => erreurs[`batterie.${cle}`]
@@ -303,6 +316,7 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
           <GroupeAppoint groupe={etat.groupe} erreurs={erreurs} onChange={(v) => poser('groupe', v)} />
         )}
       </fieldset>
+      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={enCours} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={enCours} data-testid="acal167-enregistrer">Enregistrer</Button>
         <Button type="button" size="sm" variant="outline" disabled={enCours} onClick={enregistrer(true)} data-testid="acal167-enregistrer-relancer">

@@ -31,6 +31,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { exempleContrat, fichierContrat } from '../../../test/fixtures/contractSamples'
+import { avecJeton } from '../../../test/fixtures/serveurEntreeElectrique'
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 vi.mock('../../../api/calepinageApi', () => ({
@@ -66,6 +67,9 @@ import {
 } from './VerdictElectrique.helpers'
 import LIBELLES_CODES from './libellesCodesVerdict.json'
 import { pointsServis } from '../commun/PretAEnvoyer.helpers'
+
+// L'exemple du contrat sert `empreinte` : chaque carte la renvoie dans `If-Match` (lot 69).
+const JETON_LU = exempleContrat('calepinage', 'calepinage_entree_electrique').empreinte
 
 const TERRE_SERVIE = 'prise de terre non fournie au marché : la justification de continuité de la terre existante reste à cocher'
 
@@ -1426,7 +1430,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     fireEvent.change(choix, { target: { value: '902' } })
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledWith(7, {
       module_produit: 4112, onduleur_produit: 902, optimiseur_produit: null,
-    }))
+    }, expect.objectContaining(avecJeton(JETON_LU))))
     // L'écran relit ensuite ce que le serveur a stocké.
     await waitFor(() => expect(calepinageApi.calepinages.entreeElectrique).toHaveBeenCalledTimes(2))
   })
@@ -1614,7 +1618,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const carte = rendreEtape()
     fireEvent.click(await within(carte).findByRole('button', { name: 'Raccorder automatiquement' }))
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique)
-      .toHaveBeenCalledWith(7, { affectation_manuelle: [] }))
+      .toHaveBeenCalledWith(7, { affectation_manuelle: [] }, expect.objectContaining(avecJeton(JETON_LU))))
     expect(await within(carte).findByText('Aucun onduleur désigné : chaînage impossible.')).toBeTruthy()
   })
 
@@ -1681,7 +1685,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       const lectures = calepinageApi.calepinages.entreeElectrique.mock.calls.length
       fireEvent.change(choix, { target: { value: '905' } })
       await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledWith(
-        7, { batterie: { packs: 2, strategie: 'autoconsommation', produit: 905 } }))
+        7, { batterie: { packs: 2, strategie: 'autoconsommation', produit: 905 } }, expect.objectContaining(avecJeton(JETON_LU))))
       await waitFor(() => expect(calepinageApi.calepinages.entreeElectrique.mock.calls.length).toBeGreaterThan(lectures))
     })
 
@@ -1703,7 +1707,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
       fireEvent.click(within(carte).getByRole('button', { name: 'Retirer la batterie' }))
       await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique)
-        .toHaveBeenCalledWith(7, { batterie: null }))  // plus rien d'autre de saisi : retour à « jamais désignée »
+        .toHaveBeenCalledWith(7, { batterie: null }, expect.objectContaining(avecJeton(JETON_LU))))  // plus rien d'autre de saisi : retour à « jamais désignée »
     })
 
     it('retirer une batterie dont la déclaration porte d’autres saisies garde ces saisies, sans produit ni packs', async () => {
@@ -1712,7 +1716,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       const carte = await screen.findByTestId('cal-elec-batterie')
       fireEvent.change(within(carte).getByRole('combobox'), { target: { value: '' } })
       await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique)
-        .toHaveBeenCalledWith(7, { batterie: { strategie: 'autoconsommation', produit: null } }))
+        .toHaveBeenCalledWith(7, { batterie: { strategie: 'autoconsommation', produit: null } }, expect.objectContaining(avecJeton(JETON_LU))))
     })
 
     it('première désignation : `packs` part explicitement (1) pour que stocké, écran et dessin comptent pareil', async () => {
@@ -1721,7 +1725,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       const carte = await screen.findByTestId('cal-elec-batterie')
       fireEvent.change(within(carte).getByRole('combobox'), { target: { value: '905' } })
       await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique)
-        .toHaveBeenCalledWith(7, { batterie: { produit: 905, packs: 1 } }))
+        .toHaveBeenCalledWith(7, { batterie: { produit: 905, packs: 1 } }, expect.objectContaining(avecJeton(JETON_LU))))
     })
 
     it('sans batterie désignée mais avec une ligne batterie au devis : la carte le dit, jamais un « Aucune » muet', async () => {
@@ -1768,7 +1772,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       }
       fireEvent.click(within(carte).getByRole('button', { name: 'Une batterie de plus' }))
       await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique)
-        .toHaveBeenCalledWith(7, { batterie: { produit: 905, packs: 3, couplage: 'dc' } }))
+        .toHaveBeenCalledWith(7, { batterie: { produit: 905, packs: 3, couplage: 'dc' } }, expect.objectContaining(avecJeton(JETON_LU))))
     })
   })
 

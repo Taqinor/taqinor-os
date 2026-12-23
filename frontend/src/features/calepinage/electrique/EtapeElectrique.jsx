@@ -20,6 +20,7 @@ import {
   DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, signalerPoseDifferente, suiteDeRelectures, usePhraseDuRefus,
 } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
+import { AvisConflit } from './AvisSaisies'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
@@ -30,6 +31,7 @@ import {
 } from './resumeRaccordement'
 import ChutesTension from './ChutesTension'
 import { useOnduleurSurCarte } from './onduleurSurCarte'
+import { useEcritureElectrique } from './useEcritureElectrique'
 
 /* ============================================================================
    ACAL1299 / ACAL1300 — L'ÉTAPE « ÉLECTRIQUE » DE LA COQUE (maquette `Electrique.dc.html`).
@@ -146,7 +148,7 @@ function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null,
 
 export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false }) {
   const [comparer, setComparer] = useState(false)
-  const [enCours, setEnCours] = useState(false)
+  const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: onApplique })
   const [refus, setRefus] = useState(null)
   // Le modèle qui vient d'être enregistré reste affiché le temps que l'entrée soit relue (jamais l'ancien, jamais « à désigner »).
   // Valable pour l'entrée lue AVANT l'écriture seulement : dès qu'une nouvelle entrée arrive, c'est elle qui parle.
@@ -183,12 +185,11 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.
   const choisir = (evenement) => {
     const produit = evenement.target.value === '' ? null : Number(evenement.target.value)
-    setEnCours(true)
     setRefus(null)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, { ...designations, onduleur_produit: produit })
-      .then(() => apresChoix(produit))
-      .catch((err) => surRefus(err))
-      .finally(() => setEnCours(false))
+    ecrire({
+      corps: { ...designations, onduleur_produit: produit }, depart: designations, lecture: entree,
+      apres: () => apresChoix(produit), refus: surRefus,
+    })
   }
   // Un seul chemin pour le sélecteur et pour « Appliquer » de la comparaison : l'enregistrement est ANNONCÉ (toast unique de
   // l'application) et le modèle choisi reste affiché ; un refus est dit sous le sélecteur, le choix affiché reste l'enregistré.
@@ -198,10 +199,10 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
     toastSuccess('Onduleur enregistré')
     return onApplique()
   }
-  const surRefus = (err) => {
+  const surRefus = (err, phrase) => {
     const parChamp = refusParChamp(err?.response?.data)
     setPose(null)
-    setRefus(parChamp.onduleur_produit || Object.values(parChamp)[0]
+    setRefus(phrase || parChamp.onduleur_produit || Object.values(parChamp)[0]
       || 'Onduleur non enregistré : le serveur a refusé ce choix.')
   }
 
@@ -237,6 +238,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
           ))}
         </select>
       </div>
+      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       {refus && <p role="alert" className="cel-refus">{refus}</p>}
       {proposeServi && (
         <p role="status" data-testid="cal-elec-onduleur-propose" className="cel-devis-retenu">{`proposé par le calcul : ${proposeServi}`}</p>
@@ -273,7 +275,8 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
       )}
       {comparer && !perime && (
         <ConfigurationsOnduleur calepinageId={id} designations={designations} lectureSeule={lectureSeule}
-          ouvertDOffice donneesInitiales={configs} apresApplication={apresChoix} surRefus={surRefus} />
+          ouvertDOffice donneesInitiales={configs} apresApplication={apresChoix} surRefus={surRefus}
+          lecture={entree} surRecharger={onApplique} />
       )}
     </section>
   )
@@ -470,7 +473,7 @@ export default function EtapeElectrique(props) {
       onRaccorde={() => { setEditeur(false); setEditeurModifie(false); relire() }} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
       nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} perime={masque}
       sansPanneau={sansPanneau} onAllerAuxPanneaux={allerAuxPanneaux}
-      atelier={{ enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
+      atelier={{ lecture: entree, enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
   )
 
   // ACAL1268 (D-ACAL-66 = outil_pose) — un pompage n'a ni onduleur ni batterie ni raccordement au réseau : l'étape ne les

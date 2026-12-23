@@ -3,7 +3,7 @@ import { Button } from '../../../ui'
 /* R105-7 — ce que l'écran des saisies électriques dit d'une écriture : faite, sans objet, ou en attente d'un choix parce
    que les mêmes réglages ont changé ailleurs. */
 
-const lisible = (valeur) => (String(valeur ?? '').trim() === '' ? 'vide' : String(valeur).replace('.', ','))
+const lisible = (valeur) => (String(valeur ?? '').trim() === '' ? 'vide' : String(valeur).replace(/^(-?\d+)\.(\d+)$/, '$1,$2'))
 
 /** Les réglages changés des deux côtés, avec les deux gestes ; `conflits` nul : rien à trancher. */
 export function AvisConflit({ conflits, onGarder, onRecharger, lectureSeule }) {

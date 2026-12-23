@@ -5,7 +5,9 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { Button, Card, EmptyState, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
+import { AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 import { TYPES_EQUIPEMENT, libelleProduit, libelleType } from './EquipementsElectriques.helpers'
 
 /* ============================================================================
@@ -73,6 +75,7 @@ export default function EquipementsElectriques({ calepinageId, builderApi, docum
   // ACAL634 — « n onduleurs sont nécessaires » : la suggestion SERVIE (`onduleurs_suggeres`), tant que l'entrée
   // ne porte pas encore `nombre_onduleurs` ; « Prendre n onduleurs » l'enregistre puis relit le verdict.
   const [suggestion, setSuggestion] = useState(null)
+  const [lecture, setLecture] = useState(null)
   const [refusOnduleurs, setRefusOnduleurs] = useState(null)
   const lireSuggestion = useCallback(() => Promise.resolve().then(() => Promise.all([
     calepinageApi.calepinages.evaluerElectrique(id, {}),
@@ -80,15 +83,20 @@ export default function EquipementsElectriques({ calepinageId, builderApi, docum
   ])).then(([evaluation, entree]) => {
     const propose = evaluation?.data?.onduleurs_suggeres
     const accepte = entree?.data?.entree?.nombre_onduleurs
+    setLecture(entree?.data ?? null)
     setSuggestion(propose?.nombre > 1 && (accepte === null || accepte === undefined) ? propose : null)
   }).catch(() => setSuggestion(null)), [id])
   useEffect(() => { lireSuggestion() }, [lireSuggestion])
+  const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: lireSuggestion })
   const prendreOnduleurs = () => {
     setRefusOnduleurs(null)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, { nombre_onduleurs: suggestion.nombre })
-      .then(() => lireSuggestion())
-      .catch((err) => setRefusOnduleurs(Object.values(refusParChamp(err?.response?.data))[0]
-        || 'Nombre d’onduleurs non enregistré : le serveur a refusé ce choix.'))
+    ecrire({
+      corps: { nombre_onduleurs: suggestion.nombre },
+      lecture,
+      apres: () => lireSuggestion(),
+      refus: (err, phrase) => setRefusOnduleurs(phrase || Object.values(refusParChamp(err?.response?.data))[0]
+        || 'Nombre d’onduleurs non enregistré : le serveur a refusé ce choix.'),
+    })
   }
 
   const equipements = data?.roof_layout?.electrical?.equipements
@@ -142,10 +150,11 @@ export default function EquipementsElectriques({ calepinageId, builderApi, docum
           <div role="status" className="flex flex-col gap-2 rounded border border-warning/50 bg-warning/10 p-3" data-testid="acal634-carte">
             <p className="text-sm text-foreground" data-testid="acal634-motif">{suggestion.motif}</p>
             <div>
-              <Button type="button" onClick={prendreOnduleurs} className="min-h-11" data-testid="acal634-prendre">
+              <Button type="button" onClick={prendreOnduleurs} disabled={enCours} className="min-h-11" data-testid="acal634-prendre">
                 Prendre {suggestion.nombre} onduleurs
               </Button>
             </div>
+            <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={enCours} />
             {refusOnduleurs && <p role="alert" className="text-sm text-destructive" data-testid="acal634-refus">{refusOnduleurs}</p>}
           </div>
         )}

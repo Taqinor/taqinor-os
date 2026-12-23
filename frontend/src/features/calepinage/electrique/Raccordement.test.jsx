@@ -32,6 +32,7 @@ import Raccordement from './Raccordement'
 import { CHAMPS, corpsDeSaisie, erreursParChamp, libelleStatut } from './Raccordement.helpers'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
 import { getApiError } from '../../../lib/apiError'
+import { serveurRaccordement } from '../../../test/fixtures/serveurEntreeElectrique'
 
 const servir = (data) => {
   calepinageApi.calepinages.raccordement.mockResolvedValue({ data })
@@ -805,5 +806,33 @@ describe('lignesChute / saisiesNonComptees — fragment committé `longueurs_sai
 
   it('la longueur saisie et la longueur utilisée viennent de la phrase servie', () => {
     expect(saisiesNonComptees(servi())[0].phrase).toContain('longueur saisie : 80,0 m ; longueur utilisée : aucune')
+  })
+})
+
+describe('Raccordement — deux onglets (lot 69)', () => {
+  const champ = (cle) => document.getElementById(`calx244-champ-${cle}`)
+  const ouvrir = async () => {
+    const serveur = serveurRaccordement(calepinageApi.calepinages, CONTRAT.exemple, CONTRAT.exemple.saisie)
+    rendre()
+    await screen.findByTestId('calx244-panneau')
+    return serveur
+  }
+
+  it('champs différents : la valeur de l’autre onglet reste, la mienne est enregistrée', async () => {
+    const { etat, ecrireAilleurs } = await ouvrir()
+    ecrireAilleurs({ puissance_souscrite_kva: 18 })
+    fireEvent.change(champ('tension_nominale_v'), { target: { value: '380' } })
+    fireEvent.click(screen.getByTestId('calx244-enregistrer'))
+    await waitFor(() => expect(String(etat.entree.tension_nominale_v)).toBe('380'))
+    expect(etat.entree.puissance_souscrite_kva).toBe(18)
+  })
+
+  it('le même champ : rien n’est écrasé, l’écran montre les deux valeurs', async () => {
+    const { etat, ecrireAilleurs } = await ouvrir()
+    ecrireAilleurs({ puissance_souscrite_kva: 18 })
+    fireEvent.change(champ('puissance_souscrite_kva'), { target: { value: '9' } })
+    fireEvent.click(screen.getByTestId('calx244-enregistrer'))
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('18 enregistré, 9 saisi ici')
+    expect(etat.entree.puissance_souscrite_kva).toBe(18)
   })
 })

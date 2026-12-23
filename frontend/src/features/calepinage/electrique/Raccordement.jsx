@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { PlugZap } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
@@ -7,6 +7,9 @@ import { formatNumber, formatPercent } from '../../../lib/format'
 import { Badge, Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { messageLectureSimulation } from '../delaiReseau'
+import { AvisConflit } from './AvisSaisies'
+import { PORTE_RACCORDEMENT } from './ecritureElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 import RegimeEtInjection from './RegimeEtInjection'
 import Pourquoi from '../commun/Pourquoi'
 import {
@@ -256,6 +259,8 @@ function Verdict({ verdict }) {
   )
 }
 
+const VOCABULAIRE = { libelles: Object.fromEntries(CHAMPS.map((c) => [c.cle, c.libelle])) }
+
 export default function Raccordement({ calepinageId, lectureSeule = false } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
@@ -271,7 +276,6 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
   const [brouillon, setBrouillon] = useState(null)
   const [blocPoste, setBlocPoste] = useState(null)
   const [erreurs, setErreurs] = useState({})
-  const [enregistrement, setEnregistrement] = useState(false)
   // ACAL1188 — une erreur sur un champ du pli expert l'ouvre et y place le focus.
   const pliExpert = useRef(null)
   useEffect(() => {
@@ -283,6 +287,13 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
 
   const bloc = blocPoste ?? data
   const saisie = brouillon ?? bloc?.saisie ?? {}
+  // R105-7 — le raccordement a son propre jeton (`empreinte` de sa saisie stockée), au même mécanisme que l'entrée électrique.
+  const lecture = useMemo(() => ({ entree: bloc?.saisie ?? {}, empreinte: bloc?.empreinte ?? null }), [bloc])
+  const { ecrire, enCours: enregistrement, conflits, garder, recharger } = useEcritureElectrique(id, {
+    porte: PORTE_RACCORDEMENT,
+    vocabulaire: VOCABULAIRE,
+    relire: () => { setBlocPoste(null); setBrouillon(null); return refetch() },
+  })
   const calcul = bloc?.calcul ?? {}
   const verdicts = Array.isArray(bloc?.verdicts) ? bloc.verdicts : []
   // ACAL1188 — l'alerte demande de déclarer le dispositif : le pli qui porte le champ s'ouvre.
@@ -305,23 +316,25 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
 
   const enregistrer = (evenement) => {
     evenement.preventDefault()
-    setEnregistrement(true)
     setErreurs({})
-    calepinageApi.calepinages
+    ecrire({
+      corps: corpsDeSaisie(saisie),
+      depart: corpsDeSaisie(bloc?.saisie),
+      lecture,
       // ACAL2062 — l'alerte flottante nomme le champ avec le libellé du bandeau, jamais la clé.
-      .enregistrerRaccordement(id, corpsDeSaisie(saisie), { libelleDeChamp: libelleDuRefus })
-      .then((reponse) => {
+      config: { libelleDeChamp: libelleDuRefus },
+      apres: (reponse) => {
         setBlocPoste(reponse?.data ?? null)
         setBrouillon(null)
-      })
-      .catch((err) => {
+      },
+      refus: (err, phrase) => {
         const donnees = err?.response?.data
         const parChamp = erreursParChamp(donnees)
         setErreurs(Object.keys(parChamp).length > 0
           ? parChamp
-          : { raccordement: 'Raccordement non enregistré : le serveur n’a pas accepté la saisie.' })
-      })
-      .finally(() => setEnregistrement(false))
+          : { raccordement: phrase ?? 'Raccordement non enregistré : le serveur n’a pas accepté la saisie.' })
+      },
+    })
   }
 
   if (loading) {
@@ -397,6 +410,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
               ))}
             </div>
           </details>
+          <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />
           <div>
             <Button
               type="submit"

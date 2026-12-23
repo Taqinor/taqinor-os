@@ -20,6 +20,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -1497,5 +1498,19 @@ describe('BarreRaccordement en lecture seule', () => {
     const bouton = screen.getByRole('button', { name: 'Modifier une chaîne' })
     expect(bouton.disabled).toBe(true)
     expect(bouton.title).toMatch(/révisez le devis/i)
+  })
+})
+
+describe('BarreRaccordement — deux onglets (lot 69)', () => {
+  it('chaînes affectées à la main dans un autre onglet : « Raccorder automatiquement » ne les efface pas en silence', async () => {
+    const exemple = exempleContrat('calepinage', 'calepinage_entree_electrique')
+    const { etat, ecrireAilleurs, document: servi } = serveurEntree(
+      calepinageApi.calepinages, exemple, { ...exemple.entree, affectation_manuelle: [] })
+    render(<BarreRaccordement calepinageId={1} lecture={servi()} onRaccorde={() => {}} onModifier={() => {}} />)
+    const ailleurs = [{ module: A1, chaine: 1, mppt: 1, onduleur: 1 }]
+    ecrireAilleurs({ affectation_manuelle: ailleurs })
+    fireEvent.click(screen.getByRole('button', { name: 'Raccorder automatiquement' }))
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('Affectation des chaînes')
+    expect(etat.entree.affectation_manuelle).toEqual(ailleurs)
   })
 })

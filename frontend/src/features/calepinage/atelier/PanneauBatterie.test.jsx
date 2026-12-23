@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import userEvent from '@testing-library/user-event'
 import { formatNumber } from '../../../lib/format'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 import { chiffresSansGrandeur } from '../commun/useExplications'
 
 vi.mock('../../../api/calepinageApi', () => ({
@@ -293,6 +294,18 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
     expect(champ('strategie')).toHaveValue('autoconso')
     expect(champ('packs')).toHaveValue(2)
     expect(calepinageApi.calepinages.entreeElectrique).toHaveBeenCalledTimes(2)
+  })
+
+  it('lot 69 — la batterie changée dans un autre onglet n’est pas remplacée en silence', async () => {
+    const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, VIDE, VIDE.entree)
+    rendre()
+    await screen.findByTestId('acal167-declaration')
+    ecrireAilleurs({ batterie: { strategie: 'secours', packs: 4 } })
+    fireEvent.change(champ('strategie'), { target: { value: 'autoconso' } })
+    fireEvent.change(champ('packs'), { target: { value: '2' } })
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    expect(await screen.findByTestId('acal153-conflit')).toBeInTheDocument()
+    expect(etat.entree.batterie).toEqual({ strategie: 'secours', packs: 4 })
   })
 
   it('paramètre de stratégie manquant refusé sous son champ', async () => {

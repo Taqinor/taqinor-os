@@ -4,7 +4,9 @@ import { ListChecks } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
+import { AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 import { TERRE_CHAMPS, corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
 
 /* ============================================================================
@@ -52,22 +54,22 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
-  const [entree, setEntree] = useState(null)
+  const [lecture, setLecture] = useState(null)
+  const entree = lecture?.entree ?? {}
   const [etat, setEtat] = useState(null)
   const [erreurLecture, setErreurLecture] = useState(null)
-  const [enregistrement, setEnregistrement] = useState(false)
   const [erreurs, setErreurs] = useState({})
 
   const lire = useCallback(() => calepinageApi.calepinages.entreeElectrique(id)
     .then((res) => {
-      const lue = res?.data?.entree ?? {}
-      setEntree(lue)
-      setEtat(depuisEntree(lue))
+      setLecture(res?.data ?? {})
+      setEtat(depuisEntree(res?.data?.entree ?? {}))
       setErreurLecture(null)
     })
     .catch(() => setErreurLecture('Décisions électriques indisponibles.')), [id])
 
   useEffect(() => { lire() }, [lire])
+  const { ecrire, enCours: enregistrement, conflits, garder, recharger } = useEcritureElectrique(id, { relire: lire })
 
   // ACAL1973 — les questions du dossier sont SERVIES (`protections.questions[]` de l'évaluation, corps vide : on lit ce
   // qui est enregistré) ; l'étiquette de l'arrêt rapide est la `question` dont le `champ` est celui de la réponse.
@@ -102,13 +104,14 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
 
   const enregistrer = (evenement) => {
     evenement.preventDefault()
-    setEnregistrement(true)
     setErreurs({})
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, corpsDeDecisions(etat, entree))
-      .then(() => lire())
-      .then(() => surEnregistre?.()) // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
-      .catch((err) => setErreurs(messageErreur(err, 'Décisions non enregistrées : le serveur n’a pas accepté la saisie.')))
-      .finally(() => setEnregistrement(false))
+    ecrire({
+      corps: corpsDeDecisions(etat, entree),
+      depart: corpsDeDecisions(depuisEntree(entree), entree),
+      lecture,
+      apres: () => lire().then(() => surEnregistre?.()), // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
+      refus: (err, phrase) => setErreurs(messageErreur(err, phrase ?? 'Décisions non enregistrées : le serveur n’a pas accepté la saisie.')),
+    })
   }
 
   if (erreurLecture) {
@@ -302,6 +305,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             </div>
           </section>
 
+          <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />
           <div>
             <Button type="submit" disabled={enregistrement || lectureSeule} data-testid="acal154-enregistrer">
               {enregistrement ? 'Enregistrement…' : 'Enregistrer les décisions'}

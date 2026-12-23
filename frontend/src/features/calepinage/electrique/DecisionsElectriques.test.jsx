@@ -7,6 +7,7 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 
 vi.mock('../../../api/calepinageApi', () => {
   const lecture = vi.fn()
@@ -321,5 +322,19 @@ describe('DecisionsElectriques (ACAL154)', () => {
     rendre()
 
     expect(await screen.findByTestId('acal154-erreur')).toBeInTheDocument()
+  })
+})
+
+describe('DecisionsElectriques — deux onglets (lot 69)', () => {
+  it('protections changées ailleurs : la décision de l’autre onglet n’est pas effacée en silence', async () => {
+    const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, EXEMPLE, VIDE.entree)
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-ajouter-ecarte'))
+    await userEvent.type(champ('ecarte-0-repere'), 'PAC1')
+    const ailleurs = { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] }
+    ecrireAilleurs({ protections: ailleurs })
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    expect(await screen.findByTestId('acal153-conflit')).toBeInTheDocument()
+    expect(etat.entree.protections).toEqual(ailleurs)
   })
 })

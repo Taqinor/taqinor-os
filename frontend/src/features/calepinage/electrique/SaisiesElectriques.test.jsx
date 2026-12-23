@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 
 vi.mock('../../../lib/toast', async (importOriginal) => ({ ...(await importOriginal()), toastError: vi.fn() }))
 vi.mock('../../../api/calepinageApi', () => ({
@@ -218,26 +219,7 @@ describe('SaisiesElectriques (ACAL153)', () => {
   })
 })
 
-/* R105-7 — un petit serveur : l'entrée, son jeton, et la règle du vrai (`If-Match` périmé ⇒ 409, rien d'écrit ;
-   fusion par clé de premier niveau). `ecrireAilleurs` est l'autre onglet. */
-const serveur = (entree) => {
-  const refus = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_refus_409')
-  const etat = { entree, version: 1 }
-  const jeton = () => `jeton-${etat.version}`
-  calepinageApi.calepinages.entreeElectrique.mockImplementation(async () => (
-    { data: { ...EXEMPLE, entree: etat.entree, empreinte: jeton() } }))
-  calepinageApi.calepinages.enregistrerEntreeElectrique.mockImplementation(async (id, corps, config) => {
-    const recu = config?.headers?.['If-Match']
-    if (recu !== undefined && recu !== `"${jeton()}"`) {
-      throw Object.assign(new Error('409'), { response: { status: 409, data: { ...refus, empreinte_courante: jeton() } } })
-    }
-    etat.entree = { ...etat.entree, ...corps }
-    etat.version += 1
-    return { data: {} }
-  })
-  const ecrireAilleurs = (corps) => { etat.entree = { ...etat.entree, ...corps }; etat.version += 1 }
-  return { etat, ecrireAilleurs }
-}
+const serveur = (entree) => serveurEntree(calepinageApi.calepinages, EXEMPLE, entree)
 const envois = () => calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls
 const ouvrir = async () => {
   const vue = rendre()
