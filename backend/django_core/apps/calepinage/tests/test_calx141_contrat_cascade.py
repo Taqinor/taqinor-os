@@ -1027,6 +1027,35 @@ class TextesServisDesEtapesSansMajusculeTest(unittest.TestCase):
                                 if m not in self.SIGLES]
         self.assertEqual(trouves, [])
 
+    #: ACAL2153 — (module, constante) : titre de la source et adresse qui restent tels quels.
+    REFERENCES_TRADUITES = {
+        ('neige', 'REFERENCE'): ('System Losses', '220450107-System-Losses'),
+        ('salissure', 'REFERENCE'): ('Soiling loss', 'soiling-loss.html'),
+        ('mismatch_fabricant', 'REFERENCE_AURORA'): ('System Losses', '220450107-System-Losses'),
+        ('thermique', 'REFERENCE'): ('Array thermal losses', 'array-thermal-losses/index.html'),
+        ('iam', 'REFERENCE'): ('Array incidence loss (IAM)', 'array-incidence-loss-iam.html'),
+    }
+    #: Titres propres des sources, en anglais chez leur auteur.
+    TITRES = ('System Losses', 'Soiling loss', 'Array thermal losses', 'Module temperature',
+              'Array incidence loss (IAM)', 'Solar Engineering of Thermal Processes', 'Solar Energy')
+
+    def test_aucune_reference_des_pertes_ne_cite_une_phrase_anglaise(self):
+        import importlib
+        import re
+
+        anglais = re.compile(r'\b(the|and|of|to|is|are|does|not|can|be|or|in|laws|annual|fitted)\b', re.IGNORECASE)
+        trouves = []
+        for (nom_module, nom), (titre, adresse) in self.REFERENCES_TRADUITES.items():
+            texte = getattr(importlib.import_module(f'apps.calepinage.services.etapes.{nom_module}'), nom)
+            with self.subTest(reference=f'{nom_module}.{nom}'):
+                self.assertIn(titre, texte)
+                self.assertIn(adresse, texte)
+            prose = re.sub(r'https?://\S+', '', texte)
+            for propre in self.TITRES:
+                prose = prose.replace(propre, '')
+            trouves += [f'{nom_module}.{nom} : {m}' for m in anglais.findall(prose)]
+        self.assertEqual(trouves, [])
+
 
 if __name__ == '__main__':
     unittest.main()

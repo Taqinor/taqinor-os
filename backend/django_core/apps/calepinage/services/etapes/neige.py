@@ -35,8 +35,8 @@ CLE_REGLAGE = 'neige_mensuelle_pct'
 LIBELLE = 'Couverture de neige'
 
 REFERENCE = (
-    'Aurora — System Losses : « Shading, snow, and soiling losses can all be '
-    'specified on an annual or monthly basis. » ; neige par défaut 0 % chez '
+    'Aurora — System Losses : les pertes dues à l’ombrage, à la neige et à la '
+    'salissure se saisissent par an ou par mois ; neige par défaut 0 % chez '
     'Aurora, jamais supposée ici '
     '(https://help.aurorasolar.com/hc/en-us/articles/220450107-System-Losses)'
     '.')
