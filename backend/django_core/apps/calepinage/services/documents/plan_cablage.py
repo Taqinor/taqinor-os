@@ -716,13 +716,14 @@ def _rendre_plan_cablage_svg(calepinage, *, moment=None, affectation=None):
     from ..planche import pied_du_calepinage
 
     from ..equipements import MENTION_EN_RECALCUL
+    from .gabarit_document import titre_du_dossier
 
     plan = _plan_du_calepinage(calepinage, affectation=affectation)
     sous_titre = 'Modules teintés par chaîne (affectation publiée)'
     if plan.get('provisoire'):
         sous_titre = '%s — %s' % (MENTION_EN_RECALCUL, sous_titre)
     return _svg_de_plan_cablage(
-        plan, titre='Plan de câblage — %s' % calepinage,
+        plan, titre='Plan de câblage — %s' % titre_du_dossier(calepinage),
         sous_titre=sous_titre,
         pied=pied_du_calepinage(calepinage, moment=moment))
 

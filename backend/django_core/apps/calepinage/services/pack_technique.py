@@ -452,6 +452,8 @@ def construire_pack(calepinage, *, company=None, created_by=None,
 
     if empreinte is None:  # AVANT le rendu : jamais un ancien PDF sous l'empreinte neuve
         empreinte = _empreinte_des_dossiers(calepinage)
+    from .documents.gabarit_document import titre_du_dossier
+
     pieces, signalements = _rendre_pieces(calepinage, company=company,
                                           rendus=rendus)
     if not pieces:
@@ -461,7 +463,8 @@ def construire_pack(calepinage, *, company=None, created_by=None,
 
     depot = deposer_et_fusionner(
         calepinage, pieces=pieces, famille='pack_technique',
-        nom='Dossier technique — %s' % calepinage, folder_nom=DOSSIER,
+        nom='Dossier technique — %s' % titre_du_dossier(calepinage),
+        folder_nom=DOSSIER,
         company=company, created_by=created_by,
         empreinte=empreinte)
     decrites = depot.get('pieces') or [(c, l, p) for c, l, _o, p in pieces]
@@ -570,6 +573,8 @@ def construire_dossier_fin_chantier(calepinage, *, company=None,
 
     if empreinte is None:  # AVANT le rendu : jamais un ancien PDF sous l'empreinte neuve
         empreinte = _empreinte_des_dossiers(calepinage)
+    from .documents.gabarit_document import titre_du_dossier
+
     if rendus is None:
         rendus = _rendus_dossier_fin_chantier(calepinage, company)
     pieces, signalements = _rendre_pieces(
@@ -581,7 +586,7 @@ def construire_dossier_fin_chantier(calepinage, *, company=None,
 
     depot = deposer_et_fusionner(
         calepinage, pieces=pieces, famille='dossier_fin_chantier',
-        nom='Dossier de fin de chantier — %s' % calepinage,
+        nom='Dossier de fin de chantier — %s' % titre_du_dossier(calepinage),
         folder_nom=DOSSIER_CHANTIER_GED, company=company,
         created_by=created_by,
         empreinte=empreinte)

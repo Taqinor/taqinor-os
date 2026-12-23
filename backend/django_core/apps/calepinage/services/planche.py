@@ -1952,8 +1952,10 @@ def _rendre_plan_svg(calepinage, *, contenu=CONTENU_IMPLANTATION, moment=None,
     geometrie = teinter_geometrie(calepinage, contenu, options.get('affectation'))  # ACAL1726
     if contenu == CONTENU_MASSE and not geometrie.get('parcelle'):
         raise PlancheRefusee(MOTIF_SANS_PARCELLE, champ='parcelle')
+    from .documents.gabarit_document import titre_du_dossier
+
     titre = options.pop('titre', None) or '%s — %s' % (
-        TITRE_DE_CONTENU.get(contenu, 'Plan'), calepinage)
+        TITRE_DE_CONTENU.get(contenu, 'Plan'), titre_du_dossier(calepinage))
     return svg_de_planche(
         geometrie, titre=titre,
         sous_titre=options.pop('sous_titre', ''),
