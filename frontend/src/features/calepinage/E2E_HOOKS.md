@@ -1193,6 +1193,7 @@ retiré plus un hook ajouté.
 | `cal-terrain-a-recalculer` | terrain — phrase « Ce champ a été calculé avant que son tracé soit orienté selon ses rangées… » (champ tracé sans `engine.repereTables`, lot 25). |
 | `cal-sundiagram-graduation` | diagramme solaire — une graduation d'élévation (0°, 30°, 60°, 90°). |
 | `cal-detection-obstacle-cible` | détection du toit : zone tactile 44 px de la case d'un obstacle proposé. |
+| `cal-panneaux-toit-terrasse` | étape Panneaux — bloc « Toit terrasse » : valeurs appliquées à un toit plat. |
 | `cal-panneaux-disposition` | étape Panneaux — bloc repliable « Disposition » (réglages de pose). |
 | `cal-toit-plat-confirme` | étape Toit — tag « · confirmé » d'un toit plat dont la confirmation est enregistrée (ACAL1922). |
 | `cal-doc-sorties-apercu` | documents — bouton « Aperçu » d'une sortie technique (préfixe, suffixé du code de la sortie). |

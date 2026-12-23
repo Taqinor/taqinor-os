@@ -239,7 +239,7 @@ import { creerCoucheElectrique } from './roofPro11/electrique3d';
 import { bootCaptureOnly, type CaptureOptions } from './roofPro11/captureBoot';
 import { hydrateFromLead, hydrateFromDevis, serializeLayout, geometrieZoneActive, selectionSansChangement, poseVivanteIntacte, empreintePoseVivante, referenceContourRing, deserializeHorizonProfileFromLayout, documentPorteUnePose } from './roofPro11/prefill';
 import { chargerSansRetailler, modeDuBesoinApresChargement, noterPanVu, panActifSeulementVu, quitterPanVu } from './roofPro11/besoinDuPanVu';
-import { deplacerEpingleALaMain, latitudeDuCalcul, localiserSiTraceVisible, oublierEpingleDeplacee } from './roofPro11/provenanceEpingle'; // ACAL593 — sorti de prefill.ts ; T4-U4-013, T4-X2-005
+import { cadrerSurLeRepli, deplacerEpingleALaMain, latitudeDuCalcul, localiserSiTraceVisible, oublierEpingleDeplacee } from './roofPro11/provenanceEpingle'; // ACAL593 — sorti de prefill.ts ; T4-U4-013, T4-X2-005
 import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; // ACAL972
 import { createReperesUi } from './roofPro11/reperesChantier'; // ACAL593
 import { refleterPrioriteRemplissage } from './roofPro11/prioriteRemplissage'; import { REGLAGE_ECART_TEXTE, REGLAGE_TEXTE_ZONE, remonterEtiquettes } from './roofPro11/etiquettesEcran'; import { anneauxCoupuresDuPanActif, monterChampsCoupures } from './roofPro11/coupuresPavage'; import { monterChampPortee } from './roofPro11/piedsChassis'; import { monterChampsChassis } from './roofPro11/chassisPavage'; import { grouperStructurePose } from './roofPro11/structurePose'; // ACAL576, ACAL579, ACAL585, ACAL1522
@@ -1872,7 +1872,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // direct), au lieu d'ouvrir la liste de suggestions. On ne géocode pas si on a déjà
     // hydraté un contour/pin (le vol vers le lead l'emporte).
     if (!seeded && opts.initialQuery) void geocode(opts.initialQuery, true);
-    else if (!seeded) setStatus(consigneTrace('adresse', pointeurTactile(window)));
+    else if (!seeded && !cadrerSurLeRepli(ctx, map, setStatus)) setStatus(consigneTrace('adresse', pointeurTactile(window)));
     shadingUi.relireSeuil(); // ACAL1921 — sans document (ni lead ni devis) le champ du seuil sort aussi de « chargement… »
     // ACAL68 — « hydratation terminée » : la page hôte pose le fond du document ICI, quand
     // `fondDuDocument()` décrit le document ouvert — jamais depuis `onApiReady` (appelé en

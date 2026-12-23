@@ -130,7 +130,7 @@ export function panDuCentre(o: ObstaclePose, pans: readonly PanSite[], origine: 
 }
 
 /** Les pans du site avec le contour VIVANT du pan actif (fermé seulement). */
-const pansVivants = (ctx: Partial<AtelierPans>): PanSite[] =>
+export const pansVivants = (ctx: Partial<AtelierPans>): PanSite[] =>
   (ctx.areas ?? []).map((a) => (a.id === ctx.activeAreaId ? { id: a.id, verrouille: a.verrouille, vertices: ctx.closed ? ctx.vertices : [] } : a));
 
 /** D-ACAL-317 — les obstacles qui COMPTENT pour le pan `panId` (retraits, ombrage, moteur) : ceux dont le centre le désigne,

@@ -31,7 +31,7 @@ import { dateImageCapturee, motifSaisieImageCapture, semerImageCapture } from '.
 import { type Ctx } from './context'; // ACAL68
 import { UNDERLAY_PHOTO_LAYER_ID, UNDERLAY_PLAN_LAYER_ID } from './underlay';
 import { distanceEntreM } from './snap';
-import { activerSuiviSite, emettreProvenanceEpingle, etatSite, ZOOM_TOIT_VISIBLE } from './provenanceEpingle'; // T4-U4-013 ; Rejeu 33
+import { cadrerSurLeRepli, activerSuiviSite, emettreProvenanceEpingle, etatSite, ZOOM_TOIT_VISIBLE } from './provenanceEpingle'; // T4-U4-013 ; Rejeu 33
 import { geodesicAreaM2, layoutPanels, type LngLat } from '../../lib/roof';
 
 describe('CAL49 — pays du géocodage', () => {
@@ -1035,5 +1035,31 @@ describe('Lot 69 — « Localiser » avec le champ adresse vide', () => {
       expect(ADRESSE_VIDE).toMatch(/adresse.*Google Maps/i);
       expect(f).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }
+  });
+});
+
+describe('Carte d’un calepinage sans GPS : elle s’ouvre sur la ville du lead', () => {
+  const monter = (repli: Record<string, unknown> | null | undefined) => {
+    const map = { resize: vi.fn(), jumpTo: vi.fn(), once: vi.fn() };
+    const setStatus = vi.fn();
+    const opts = repli === undefined ? {} : { suiviSite: { initial: null, repli } };
+    return { map, setStatus, fait: cadrerSurLeRepli({ opts } as unknown as Ctx, map, setStatus) };
+  };
+
+  it('ville de référence servie : la carte va sur la ville, sans toit « vu », et le dit', () => {
+    const { map, setStatus, fait } = monter({ lat: 33.573, lon: -7.589, libelle: 'Casablanca (ville de référence)' });
+    expect(fait).toBe(true);
+    expect(map.jumpTo).toHaveBeenCalledWith({ center: [-7.589, 33.573], zoom: 12, pitch: 0 });
+    expect(map.jumpTo.mock.calls[0][0].zoom).toBeLessThan(ZOOM_TOIT_VISIBLE);
+    expect(setStatus).toHaveBeenCalledWith('Position approximative : centre de Casablanca. Placez le toit.');
+  });
+
+  it('site public (aucun suivi), aucune ville, ou repère GPS de la fiche : rien ne change', () => {
+    for (const repli of [undefined, null, { lat: 33.5, lon: -7.6, libelle: 'la position GPS de la fiche' }]) {
+      const { map, setStatus, fait } = monter(repli);
+      expect(fait).toBe(false);
+      expect(map.jumpTo).not.toHaveBeenCalled();
+      expect(setStatus).not.toHaveBeenCalled();
+    }
   });
 });
