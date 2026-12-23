@@ -965,6 +965,38 @@ class ObstacleHorsPanTest(SimpleTestCase):
         self.assertEqual(controle['valeur_texte'],
                          'Cheminée / souche dépasse du pan Sud')
 
+    def test_document_ancien_l_obstacle_est_juge_au_pan_de_son_centre(self):
+        """Rangé au pan A, centré dans le pan B : c'est B qui le juge et qui est nommé, sans réécrire le
+        document. Un pan verrouillé ne reçoit rien ; centre hors de tout pan : le pan le plus proche."""
+        import copy
+
+        from apps.calepinage.services.pret_a_envoyer import (
+            controle_obstacle_hors_pan,
+        )
+
+        pan_b = [[lng + 0.0002, lat] for lng, lat in PAN_A]
+        # (est du pan B, nord-sud m, B verrouillé, texte attendu ou None quand tout va bien).
+        cas = ((-7.58975, 2.0, False, None),
+               (-7.58975, 40.0, False, 'Cheminée / souche dépasse du pan B'),
+               (-7.58975, 2.0, True, 'Cheminée / souche dépasse du pan A'),
+               (-7.58982, 2.0, False, 'Cheminée / souche dépasse du pan B'),
+               (-7.58988, 2.0, False, 'Cheminée / souche dépasse du pan A'))
+        for lng, nord_sud, verrouille, attendu in cas:
+            with self.subTest(lng=lng, nord_sud=nord_sud, verrouille=verrouille):
+                document = _Document([
+                    {'id': 'a', 'label': 'A', 'vertices': PAN_A, 'obstacles': [
+                        {'id': 'o1', 'type': 'cheminee', 'centerLat': 33.57005,
+                         'centerLng': lng, 'lengthM': nord_sud, 'widthM': 1.0}]},
+                    {'id': 'b', 'label': 'B', 'vertices': pan_b, 'verrouille': verrouille}])
+                avant = copy.deepcopy(document.roof_layout)
+                controle = controle_obstacle_hors_pan(document)
+                self.assertEqual(controle['etat'], 'a_regler' if attendu else 'ok')
+                if attendu:
+                    self.assertEqual(controle['valeur_texte'], attendu)
+                    self.assertIn('dans le %s' % attendu[-5:], controle['geste'])
+                    self.assertEqual(controle['cible']['champ'], 'o1')
+                self.assertEqual(document.roof_layout, avant)
+
     def test_polygone_a_cheval_sur_la_rive(self):
         lucarne = {'type': 'chien_assis', 'forme': 'polygone', 'contour': [
             [-7.59002, 33.57003], [-7.58998, 33.57003],
