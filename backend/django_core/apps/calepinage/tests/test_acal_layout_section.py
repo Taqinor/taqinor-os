@@ -337,7 +337,7 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         document = copy.deepcopy(D0)
         document['zones'][0]['pitchDeg'] = 200
         reponse = self._poster_layout(document, if_match=self._lire()['empreinte_document'])
-        self._pente_refusee(reponse, 'zones.0.pitchDeg', 'entre 0 et 90°', '200° n’est pas possible')
+        self._pente_refusee(reponse, 'zones.0.pitchDeg', 'Pente de 200°', 'degrés ou %')
 
     def test_pan_de_plus_de_10_hectares_refuse_a_l_enregistrement_en_nommant_le_pan(self):
         """ACAL2167 — un tracé refusé à l'écran n'est jamais rangé. Mutant : retirer ``_pan_trop_grand`` de
@@ -375,20 +375,17 @@ class LayoutSectionApiTest(BaseApiCalepinage):
         reponse = self.api.post(self.url_section, {
             'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
             'champs': {'pitchDeg': 200, 'pitchSource': {'mode': 'degres', 'degres': 200}}}, format='json')
-        self._pente_refusee(reponse, 'zones.0.pitchDeg', '200° n’est pas possible')
+        self._pente_refusee(reponse, 'zones.0.pitchDeg', 'Pente de 200°')
 
-    def test_pourcentage_negatif_et_borne_90_refuses_par_section(self):
+    def test_pourcentage_negatif_et_61_refuses_par_section(self):
         base = self._lire()['empreinte_document']
         reponse = self.api.post(self.url_section, {
             'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base,
             'champs': {'pitchSource': {'mode': 'pourcentage', 'pourcentage': -5}}}, format='json')
         self._pente_refusee(reponse, 'zones.0.pitchSource.pourcentage', '-5 % n’est pas possible')
         reponse = self.api.post(self.url_section, {
-            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base, 'champs': {'pitchDeg': 90}}, format='json')
-        self._pente_refusee(reponse, 'zones.0.pitchDeg', '90° n’est pas possible')
-        reponse = self.api.post(self.url_section, {
-            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base, 'champs': {'pitchDeg': 89.9}}, format='json')
-        self.assertEqual(reponse.status_code, 200, reponse.data)
+            'cle': 'zones', 'zone_id': 'z1', 'base_empreinte': base, 'champs': {'pitchDeg': 61}}, format='json')
+        self._pente_refusee(reponse, 'zones.0.pitchDeg', 'Pente de 61°')
 
     def test_pente_deja_stockee_hors_bornes_ne_bloque_pas_un_autre_geste(self):
         """Un document déjà stocké n'est jamais rendu illisible : seule une pente NOUVELLE est refusée."""
@@ -470,15 +467,12 @@ class LayoutSectionApiTest(BaseApiCalepinage):
                                 self._lire()['empreinte_document'])
         self.assertEqual(reponse.status_code, 200, reponse.data)
 
-    def test_borne_de_pente_90_exclu(self):
-        """89,9° s'enregistre, 90° est refusé : la même paire que l'écran (``SaisiePente.test.jsx``)."""
-        from core.calepinage.types import INCLINAISON_MAX_DEG
-
+    def test_borne_de_pente_de_toiture_60_incluse(self):
+        """60° s'enregistre, 61° et 85° sont refusés : la même borne que l'écran (``SaisiePente.test.jsx``)."""
         from apps.calepinage.services.bornes_saisie import pente_hors_bornes
-        self.assertEqual(INCLINAISON_MAX_DEG, 90.0)
 
         refusees = [pente_hors_bornes({'zones': [{'id': 'z1', 'label': 'A', 'pitchDeg': pente}]}) is not None
-                    for pente in (0, 89.9, 90, 200)]
+                    for pente in (0, 60, 61, 85)]
         self.assertEqual(refusees, [False, False, True, True])
 
 

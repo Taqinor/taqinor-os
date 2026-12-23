@@ -1,11 +1,10 @@
 """Lot 50 (rejeu 18) — les bornes de SAISIE de la pente d'un pan.
 
 Une pente de pan s'écrit par quatre voies : ``POST layout/``, ``POST
-layout/section/``, le brouillon d'atelier et l'import. Toutes passent ici, et la
-borne n'est PAS recodée : c'est celle que le moteur accepte
-(``core.calepinage.types.INCLINAISON_MAX_DEG``, 0° inclus à 90° exclu). En
-pourcentage de pente, la même borne s'écrit « positif ou nul » (90° serait un
-pourcentage infini).
+layout/section/``, le brouillon d'atelier et l'import. Toutes passent ici. La
+borne est celle d'un pan de TOITURE, de 0 à 60° inclus (M2, lot 69 : au-delà,
+c'est une erreur d'unité, degrés ou %) ; le moteur, lui, accepte jusqu'à 90°.
+En pourcentage de pente, le stocké doit être « positif ou nul ».
 
 Le refus est en clair et nomme le pan et le champ (D-ACAL-228) ; il ne vise
 qu'une valeur NOUVELLE (absente ou différente dans le document déjà stocké,
@@ -26,7 +25,6 @@ import copy
 import math
 
 from core.calepinage.geo import aire_contour_m2, anneau_local
-from core.calepinage.types import INCLINAISON_MAX_DEG
 
 from .valeurs import nombre
 
@@ -38,6 +36,8 @@ __all__ = ['SURFACE_PAN_MAX_M2', 'enregistrer_layout_borne', 'enregistrer_sectio
 SURFACE_PAN_MAX_M2 = 100_000
 #: Cote maximale d'un pan (m) : la borne des longueurs de l'étape Électrique et de l'écran.
 COTE_PAN_MAX_M = 1000
+#: Pente maximale d'un pan de toiture (°), incluse : au-delà c'est une erreur d'unité (M2, lot 69).
+PENTE_TOIT_MAX_DEG = 60.0
 
 
 def _ecrit(valeur):
@@ -65,15 +65,14 @@ def _message(zone, valeur, unite):
     if unite == '%':
         return (f'La pente du pan « {pan} » en pourcentage ne peut pas être '
                 f'négative : {_ecrit(valeur)} % n’est pas possible.')
-    return (f'La pente du pan « {pan} » doit être comprise entre 0 et '
-            f'{_ecrit(INCLINAISON_MAX_DEG)}° ({_ecrit(INCLINAISON_MAX_DEG)}° exclu) : '
-            f'{_ecrit(valeur)}° n’est pas possible.')
+    return (f'Pente de {_ecrit(valeur)}° sur le pan « {pan} » : vérifiez l’unité, degrés ou %. '
+            f'Une toiture va de 0 à {_ecrit(PENTE_TOIT_MAX_DEG)}°.')
 
 
 def _dans_les_bornes(valeur, unite):
     if unite == '%':
         return math.isfinite(valeur) and valeur >= 0.0
-    return 0.0 <= valeur < INCLINAISON_MAX_DEG
+    return 0.0 <= valeur <= PENTE_TOIT_MAX_DEG
 
 
 def pente_hors_bornes(nouveau, ancien=None, *, refus=None):

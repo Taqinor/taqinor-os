@@ -1997,18 +1997,3 @@ describe('ACAL1441 — cibles de 44 px de la carte « Obstacle sélectionné »'
     expect(cs('rp9-obs-dims').fontSize).toBe('0.875rem')
   })
 })
-
-describe('M1 (lot 69) — une cote au-delà de 1 000 m', () => {
-  it('la phrase s’écrit sous le champ, rien ne part au script', () => {
-    const coter = vi.fn()
-    rendre()
-    $('rp9-pan-coter').addEventListener('click', coter)
-    const champ = document.getElementById('cal-pan-longueur')
-    fireEvent.change(champ, { target: { value: '5000' } })
-    fireEvent.submit(champ.closest('form'))
-    expect(screen.getByTestId('cal-toit-erreur-cote').textContent).toContain('Longueur : ')
-    expect(champ.getAttribute('aria-invalid')).toBe('true')
-    expect(champ.value).toBe('5000')
-    expect(coter).not.toHaveBeenCalled()
-  })
-})

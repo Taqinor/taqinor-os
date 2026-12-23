@@ -117,10 +117,19 @@ function Dimensions({ cotes, relire, pans = null }) {
 }
 
 /** La pente du pan ACTIF : celle du document servi quand le pan y est, sinon celle que le script affiche. */
-function penteAffichee(zone, pente, ferme) {
+function penteAffichee(zone, pente, ferme, vivant = null) {
   // Lot 69 (toit-vide) — un pan du document servi sans contour fermé dans l'outil (calepinage neuf, pan par défaut) n'est pas
   // un toit tracé : ni sa pente ni « Toit plat à confirmer » ne s'affichent, rien ne se confirme sur un toit absent.
   if (zone && ferme) {
+    // M2 (lot 69) — la carte et le compte de panneaux lisent la MÊME pente : une pente changée dans l'outil et pas encore
+    // enregistrée s'affiche à la place de celle du document servi, et c'est elle que « Confirmer » confirme.
+    const deg = Number(vivant?.pitchDeg)
+    if (vivant && vivant.roofType !== 'flat' && Number.isFinite(deg) && deg !== Number(zone.pitchDeg)) {
+      return {
+        plat: false, deg, face: nomFace(vivant.facingAzimuthDeg), aConfirmer: !estObjet(vivant.pitchSource), vive: true,
+        azimut: Number.isFinite(Number(vivant.facingAzimuthDeg)) ? Number(vivant.facingAzimuthDeg) : null,
+      }
+    }
     return {
       plat: zone.roofType ? zone.roofType === 'flat' : pente.plat,
       deg: Number.isFinite(Number(zone.pitchDeg)) ? Number(zone.pitchDeg) : null,
@@ -167,14 +176,15 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
   const zone = idActif
     ? zones.find((z) => String(z.id) === idActif) ?? null
     : zones.find((z) => String(z.id) === panParDefaut(doc.document)) ?? null
-  const vue = penteAffichee(zone, pente, ferme)
+  const vivant = zone ? zonesDuDocument(builderApi?.serializeLayout?.()).find((z) => String(z.id) === String(zone.id)) : null
+  const vue = penteAffichee(zone, pente, ferme, vivant)
 
   const confirmer = async () => {
     if (lectureSeule) return
     // ACAL1428 — un toit pas encore dans la conception servie : on confirme le pan VIVANT (le moteur écrit `pitchSource`,
     // « Enregistrer » l'emporte) ; aucune écriture serveur avant « Enregistrer ».
     // Critique — un toit PLAT tracé et pas encore enregistré prend le même chemin (le geste du moteur sur le pan vivant).
-    if (!zone && vue && Number.isFinite(vue.deg) && confirmerPenteVivante(document, vue.deg)) {
+    if ((!zone || vue?.vive) && vue && Number.isFinite(vue.deg) && confirmerPenteVivante(document, vue.deg)) {
       setMessage(vue.plat ? 'Toit plat confirmé : il sera enregistré avec le calepinage.'
         : 'Pente confirmée : elle sera enregistrée avec le calepinage.')
       return
