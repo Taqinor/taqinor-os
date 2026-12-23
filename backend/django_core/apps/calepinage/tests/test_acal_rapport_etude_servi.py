@@ -22,6 +22,7 @@ import unittest
 from html import escape
 from unittest import mock
 
+from django.core.cache import cache
 from django.test import tag
 
 from apps.calepinage.models import Calepinage, ParametresCalepinage
@@ -271,6 +272,9 @@ class PreparationDuRapportEnBaseTest(BaseApiCalepinage):
 
     def setUp(self):
         super().setUp()
+        # SQLite rend les mêmes ids après l'annulation d'un test : sans vidage,
+        # un état resté en cache serait relu. PostgreSQL ne réémet jamais un id.
+        cache.clear()
         self.calepinage = Calepinage.objects.create(
             company=self.company, lead_id=self.lead.pk,
             titre='Villa Anfa', roof_layout=LAYOUT,
