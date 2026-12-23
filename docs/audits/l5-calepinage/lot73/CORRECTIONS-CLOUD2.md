@@ -217,7 +217,7 @@ Base du moment : `lot69/base-73b` = `a84b093e`. Ordre : `cloud2-version-rendu`, 
 |---|---|---|---|
 | A serveur (P100-03, 07, 06, 11) | `lot69/cloud2-grande-toiture-serveur` | — | en cours (opus) |
 | B outil de toit (P100-02) | `lot69/cloud2-grande-toiture-outil` | `fc254c1049a` | FINI |
-| C écrans (P100-01, 04, 07, 14) | `lot69/cloud2-grande-toiture-ecran` | — | en cours |
+| C écrans (P100-01, 04, 07, 14) | `lot69/cloud2-grande-toiture-ecran` | `8fab84ed076` | FINI |
 
 NON LANCÉS faute de description (le tri n'est pas dans le dépôt) : P100-08, P100-10, P100-13. Notés seulement,
 sans décision : P100-09 (inclinaison 0° sous bacs lestés), sens par rangée d'un toit Est-Ouest.
@@ -238,6 +238,27 @@ absent de `main`, sans « Nouveau fichier car : »).
   `check_forme_code` OK. Dossier `roofPro11/` entier : 51 échecs / 2 439 verts AVEC le correctif, 53 / 2 437 avec le
   fichier d'origine, mêmes 51 noms des deux côtés → rouges de cet environnement ou de la base, NON analysés.
 - Pas vérifié : aucun rejeu à l'écran ; eslint non lancé.
+
+### Lot C — écrans (`lot69/cloud2-grande-toiture-ecran`, tête `8fab84ed076`, cinq commits) — FINI
+- P100-01 (`e674457f579`, test déplacé par `8fab84ed076`) : la puce des chiffres avait une rangée fixe de 62 px sans retour
+  à la ligne ; elle passe à la ligne. Rouge « expected 'nowrap' to be 'wrap' » puis vert. CSS : `52-etape-panneaux.css`.
+- P100-04 (`a0b3db6d61b`) : la géométrie était DÉJÀ servie (`layout`) ; la grille d'affectation suit rangées et colonnes
+  du toit dessiné, sinon renvoie au plan. 2 tests rouges puis verts. Aucun champ serveur ajouté.
+- P100-07 part écran (`8f1ac316ddd`) : saisie du nombre d'onduleurs à l'étape Électrique (champ `nombre_onduleurs`,
+  déjà accepté par la route). `data-testid` neuf `cal-elec-nombre-onduleurs`, inscrit dans `e2eHooks.test.mjs` et
+  `E2E_HOOKS.md` (vérifié par moi dans le diff). LIMITE : le serveur ne porte qu'UN modèle d'onduleur plus un nombre ;
+  mélanger deux modèles reste impossible.
+- P100-14 (`0401cdf0d7b`) : le panneau du lestage dit les données en mots. À RELIRE : deux attentes de test EXISTANTES de
+  `PanneauMasseLestage.test.jsx` ont été réécrites (`toHaveTextContent(ligne.mention)` et
+  `toHaveTextContent(CLE_POINTS_FIXATION)` → les nouveaux mots) parce que le texte affiché change exprès ; aucun test
+  retiré ni sauté. RESTE côté serveur, non fait : `calepinage/services/lestage.py` vers l.333 écrit encore
+  `surface_module_m2` et `masse_resistante_kg` dans `mention` (traduit à l'écran seulement) ; les formules
+  (`S_module`, `n_points`) restent en notation.
+- Exécuté (lane) : vitest calepinage + `ToitureDesign.calepinage` 4 141/4 141, puis `BandeauxCoque` + `EtapePanneaux`
+  241/241 après le déplacement du test ; `node --test` 246/0 ; eslint sans erreur ; `check_forme_code` OK.
+- Mon erreur : un `git stash` / `pop` lancé par mégarde dans ce worktree pendant le travail ; rien perdu (pop sans conflit,
+  arbre revérifié par la lane avant commit, arbre propre à la fin vérifié par moi).
+- Pas vérifié : aucun rejeu à l'écran (bureau et 390 px non mesurés), ni build ni CI.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
