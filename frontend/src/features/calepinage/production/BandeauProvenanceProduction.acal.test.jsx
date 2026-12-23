@@ -12,6 +12,7 @@ vi.mock('../../../api/calepinageApi', () => ({
   default: { calepinages: { resultat: vi.fn() }, parametres: { get: vi.fn() } },
 }))
 
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
 
 import calepinageApi from '../../../api/calepinageApi'
@@ -25,6 +26,7 @@ import TuilesResultat from './TuilesResultat'
 import PiedResultats from './PiedResultats'
 import LigneSurLaDuree from './LigneSurLaDuree'
 import { ProductionDuDevis, ProductionDeLaConception } from '../atelier/coque/etapes/EtapeResultats'
+import ResultatAvantSimulation from './ResultatAvantSimulation'
 import { productionPubliee } from '../atelier/coque/etapes/panneaux/sources'
 
 // Charge du contrat partagé (variante nommée), servie par le mock d'API,
@@ -305,5 +307,29 @@ describe('Tuile « Pertes au total » partielle (lot 66)', () => {
     d.production.total.complete = true
     render(<MemoryRouter><TuilesResultat data={d} /></MemoryRouter>)
     expect(document.querySelector('[data-tuile="pertes"]')).not.toHaveTextContent('partiel')
+  })
+})
+
+/* Lot 69 (Y5) — avant simulation : un seul discours sur la production. */
+describe('Résultats avant simulation — chiffre d’estimation ou « pas encore calculée », jamais les deux', () => {
+  const avantSimulation = (chiffreAffiche) => render(
+    <MemoryRouter><ResultatAvantSimulation calepinageId={1} data={{ simule: false }} chiffreAffiche={chiffreAffiche} /></MemoryRouter>)
+
+  it('le chiffre de la conception porte « estimation avant simulation » ; simulé, il ne la porte pas', () => {
+    const bloc = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
+    const { unmount } = render(<MemoryRouter><ProductionDeLaConception bloc={bloc} avant /></MemoryRouter>)
+    expect(document.body).toHaveTextContent('kWh par an — estimation avant simulation')
+    unmount()
+    render(<MemoryRouter><ProductionDeLaConception bloc={bloc} /></MemoryRouter>)
+    expect(document.body).not.toHaveTextContent('estimation avant simulation')
+  })
+
+  it('un chiffre à l’écran : « Simulation à lancer » ; aucun : « Production pas encore calculée »', () => {
+    const { unmount } = avantSimulation(true)
+    expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Simulation à lancer')
+    expect(document.body).not.toHaveTextContent('pas encore calculée')
+    unmount()
+    avantSimulation(false)
+    expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Production pas encore calculée')
   })
 })
