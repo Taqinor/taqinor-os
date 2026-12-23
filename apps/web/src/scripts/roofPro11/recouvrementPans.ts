@@ -173,6 +173,26 @@ export function zonesCommunes(ctx: Atelier): { id: string; nature: 'INTERDITE'; 
   return superpositions(ctx).flatMap((s, i) => s.morceaux.map((vertices, k) => ({ id: `superposition-${i + 1}-${k + 1}`, nature: 'INTERDITE' as const, vertices, setbackM: 0 })));
 }
 
+/** La phrase dite quand la partie commune est laissée vide. */
+export const phrasePartieVide = (noms: readonly string[]): string => `La partie commune avec ${[...new Set(noms)].join(' et ')} reste vide : un même endroit ne porte qu’un panneau.`;
+
+/** Ce qu'un champ au sol partage avec les pans et les autres champs, et la phrase qui le dit. */
+export interface PartageDuChamp { phrase: string; morceauxM: Point[][] }
+
+/** Le moteur remplit un champ au sol sans connaître le reste du site : ce qu'un pan ou un autre champ occupe déjà lui est
+ *  donné, en mètres dans le repère de `contourM` (est/nord, centré sur la moyenne des sommets). `null` sans partie commune. */
+export function partageDuChamp(ctx: Atelier, champ: { id: string; vertices?: readonly LngLat[] | null } | null | undefined): PartageDuChamp | null {
+  const sommets = champ?.vertices ?? [];
+  const paires = superpositions(ctx).filter((s) => [s.a, s.b].some((t) => t.sol && t.id === champ?.id));
+  if (!paires.length || !sommets.length) return null;
+  const [lng0, lat0] = [0, 1].map((k) => sommets.reduce((s, v) => s + v[k], 0) / sommets.length);
+  const cosLat = Math.cos(lat0 * DEG2RAD);
+  return {
+    phrase: phrasePartieVide(paires.map((s) => (s.a.sol && s.a.id === champ?.id ? s.b.nom : s.a.nom))),
+    morceauxM: paires.flatMap((s) => s.morceaux).map((m) => m.map(([lng, lat]) => [(lng - lng0) * DEG2M * cosLat, (lat - lat0) * DEG2M] as Point)),
+  };
+}
+
 const cartes = new WeakMap<object, maplibregl.Map>();
 const SOURCE = 'rp9-superposition';
 

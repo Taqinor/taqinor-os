@@ -10,7 +10,7 @@ import { DEG2M, DEG2RAD } from './constants';
 import { type Ctx } from './context';
 import { freeGeomFrom } from './freeMode';
 import { resnapEnMasse, type CentreASnapper } from './layoutResnap';
-import { superpositions } from './recouvrementPans';
+import { phrasePartieVide, superpositions } from './recouvrementPans';
 import { type LayoutPlan } from './types';
 
 type CtxPose = Pick<Ctx, 'areas' | 'activeAreaId' | 'vertices' | 'surfacesPose' | 'layoutPlan' | 'layoutState'>;
@@ -131,8 +131,7 @@ export function rapporterAuPavage(etat: LayoutState, centres: readonly CentreASn
 export function direPartage(ctx: CtxPose, texte: string): string {
   const etat = ctx.layoutState;
   if (!etat || ![...(etat.interdites ?? [])].some((i) => !etat.occupied.has(i))) return texte;
-  const noms = [...new Set(duPanActif(ctx).map((s) => s.b.nom))].join(' et ');
-  return `${texte} La partie commune avec ${noms} reste vide : un même endroit ne porte qu’un panneau.`;
+  return `${texte} ${phrasePartieVide(duPanActif(ctx).map((s) => s.b.nom))}`;
 }
 
 /** Un panneau lâché sur une case interdite est posé au plus près : la note dit alors pourquoi il n'est pas sous le curseur. */
