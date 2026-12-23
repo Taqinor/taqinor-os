@@ -346,20 +346,20 @@ ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été rac
 
 
 def _ecart_en_mots(devis, calepinage, pose, a_jour):
-    """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
-    a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
-    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon la production (P94-01). À jour : un brouillon
-    qui chiffre une partie des panneaux le dit. Lecture seule, aucun nombre inventé."""
-    from .domain.concordance_calepinage import ecart_de_chiffres, ecart_de_selection
+    """Lot 53 — POURQUOI ``a_jour`` est faux : la pose (le nombre de panneaux, quand les deux documents le disent),
+    sinon le câblage (:func:`_cablage_a_jour`), sinon la production (P94-01). À jour : un brouillon qui chiffre
+    une partie des panneaux le dit. Lecture seule, aucun nombre inventé."""
+    from .domain.concordance_calepinage import ecart_agricole, ecart_de_chiffres, ecart_de_selection
     if a_jour is not False:
         return ecart_de_selection(devis, calepinage) if a_jour else None
+    if dit := ecart_agricole(devis, calepinage):
+        return dit
     if pose is not False:
         # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : la production.
         if not _cablage_a_jour(devis, calepinage):
             return ECART_PRODUCTION
         return ecart_de_chiffres(devis, calepinage)
     from apps.ventes.quote_engine.builder import _compte_du_layout
-
     du_devis = _compte_du_layout(getattr(devis, 'roof_layout', None))
     du_calepinage = _compte_du_layout(getattr(calepinage, 'roof_layout', None))
     if (du_devis and du_calepinage and du_devis != du_calepinage

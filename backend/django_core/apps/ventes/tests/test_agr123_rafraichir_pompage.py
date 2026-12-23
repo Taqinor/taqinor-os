@@ -502,3 +502,113 @@ class PoseReellePompageTests(_Base):
         self.assertEqual(pompage._empreinte(etude, facture, None),
                          pompage._empreinte(etude, facture, None, None))
         self.assertNotIn('plan_irradiation', etude['production'])
+
+
+class DevisAgricoleSuitLaPoseTests(_Base):
+    """P99-15 — des panneaux ajoutés ou retirés dans l'atelier : le brouillon le dit, puis les
+    lignes du champ suivent au geste « Mettre à jour le devis »."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.structure = cls._produit('Structure au sol', role_pompage='structure_sol')
+        cls.coffret_2 = cls._produit('Coffret DC 2 strings', role_pompage='protection_dc',
+                                     prix_vente=Decimal('800'))
+        cls.coffret_1 = cls._produit('Coffret DC 1 string', role_pompage='protection_dc',
+                                     prix_vente=Decimal('500'))
+
+    def _devis_22(self, *, structures=22, **champs):
+        devis = self.devis(panneaux=22)
+        for ordre, (produit, qte) in enumerate(
+                ((self.structure, structures), (self.coffret_2, 1)), start=3):
+            LigneDevis.objects.create(
+                devis=devis, produit=produit, designation=produit.nom, quantite=Decimal(qte),
+                prix_unitaire=produit.prix_vente, remise=Decimal('0'), ordre=ordre)
+        if champs:
+            Devis.objects.filter(pk=devis.pk).update(**champs)
+            devis.refresh_from_db()
+        return devis
+
+    @staticmethod
+    def _pose(panneaux):
+        return {'panelWatt': 710,
+                'result': {'panels': panneaux, 'kwc': round(panneaux * 0.71, 2)}}
+
+    def _quantites(self, devis):
+        return {ligne.produit_id: int(ligne.quantite) for ligne in devis.lignes.all()}
+
+    def test_l_ecart_est_dit_avec_les_deux_nombres(self):
+        from apps.ventes.domain.concordance_calepinage import ecart_de_chiffres
+        devis = self._devis_22()
+        pose = SimpleNamespace(roof_layout=self._pose(17))
+        self.assertEqual(ecart_de_chiffres(devis, pose),
+                         "22 panneaux au devis, 17 posés dans l'atelier.")
+        self.assertIsNone(ecart_de_chiffres(devis, SimpleNamespace(roof_layout=self._pose(22))))
+        devis.statut = 'envoye'
+        self.assertIsNone(ecart_de_chiffres(devis, pose))
+
+    def test_les_lignes_du_champ_suivent_la_pose(self):
+        from apps.ventes.domain.resynchronisation import sync_devis_from_layout
+        devis = self._devis_22()
+        rendu = sync_devis_from_layout(devis, self._pose(14), self.user)
+        quantites = self._quantites(devis)
+        self.assertEqual((rendu['panneaux'], quantites[self.panneau.pk],
+                          quantites[self.structure.pk]), (14, 14, 14))
+        # 14 panneaux tiennent en une chaîne : le coffret suit ; pompe et variateur ne bougent pas.
+        self.assertIn(self.coffret_1.pk, quantites)
+        self.assertNotIn(self.coffret_2.pk, quantites)
+        self.assertEqual((quantites[self.pompe.pk], quantites[self.variateur.pk]), (1, 1))
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, 'brouillon')
+        self.assertAlmostEqual(float(devis.etude_params['puissance_kwc']), 9.94, places=2)
+        self.assertTrue(sync_devis_from_layout(devis, self._pose(14), self.user)['inchange'])
+
+    def test_une_quantite_changee_a_la_main_reste_et_est_dite(self):
+        from apps.ventes.domain.resynchronisation import sync_devis_from_layout
+        devis = self._devis_22(structures=30)
+        rendu = sync_devis_from_layout(devis, self._pose(14), self.user)
+        self.assertEqual(self._quantites(devis)[self.structure.pk], 30)
+        self.assertTrue(any('Structure au sol' in a for a in rendu['avertissements']))
+
+    def test_panneaux_verrouilles_le_devis_reste_en_ecart(self):
+        from apps.ventes.domain.resynchronisation import sync_devis_from_layout
+        devis = self._devis_22(layout_hash='ancienne')
+        devis.lignes.filter(produit=self.panneau).update(quantite_manuelle=True)
+        rendu = sync_devis_from_layout(devis, self._pose(14), self.user)
+        devis.refresh_from_db()
+        self.assertEqual((rendu['panneaux'], devis.layout_hash), (22, 'ancienne'))
+        self.assertTrue(rendu['avertissements'])
+
+    def test_aucun_panneau_dessine_n_ecrit_rien(self):
+        from apps.ventes.domain.resynchronisation import SyncLayoutError, sync_devis_from_layout
+        devis = self._devis_22()
+        with self.assertRaises(SyncLayoutError):
+            sync_devis_from_layout(devis, self._pose(0), self.user)
+        self.assertEqual(self._quantites(devis)[self.panneau.pk], 22)
+
+    def test_un_devis_envoye_garde_ses_lignes(self):
+        from apps.ventes.domain.resynchronisation import SyncLayoutError, sync_devis_from_layout
+        devis = self._devis_22(statut='envoye')
+        with self.assertRaises(SyncLayoutError):
+            sync_devis_from_layout(devis, self._pose(14), self.user)
+        self.assertEqual(self._quantites(devis)[self.panneau.pk], 22)
+
+
+class VariateurSupprimeTests(_Base):
+    """P99-16 — la ligne variateur supprimée : l'étude le dit et ne vérifie plus aucune chaîne."""
+
+    def test_sans_variateur_aucune_chaine_verifiee(self):
+        phrase = "Ce devis n'a plus de variateur : les chaînes ne peuvent pas être vérifiées."
+        facture = {'pompe': {'nom': 'P', 'pompe_kw': 5.5}, 'nb_pompes': 1, 'variateur': None,
+                   'nb_variateurs': 0, 'nb_panneaux': 15, 'modeles_panneaux': 1,
+                   'panneau': {'pmax_wc': 710, 'voc_v': 48.7, 'vmp_v': 40.8, 'isc_a': 18.5,
+                               'imp_a': 17.4, 'coef_voc_pct_c': -0.25}}
+        for mode in ('neuve', 'existante'):
+            with self.subTest(mode=mode):
+                _p, _kw, variateur, champ, alertes = pompage._systeme_facture(
+                    facture, mode_pompe=mode, hmt_m=80, serie=None, plaque_kw=5.5,
+                    debit_declare=None, commun={}, pompe_actuelle={'kw': 5.5},
+                    puissance_actuelle={'kw': 5.5, 'cv': 7.5})
+                self.assertIsNone(variateur['nom'])
+                self.assertIn(phrase, [a['message'] for a in alertes])
+                self.assertFalse(((champ or {}).get('chaines') or {}).get('verifiable'))

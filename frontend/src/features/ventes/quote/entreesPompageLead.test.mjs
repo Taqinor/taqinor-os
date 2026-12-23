@@ -7,7 +7,7 @@ import {
   entreesPompageDuLead, appliquerSaisiePompageLead, leadAvecAtelier,
 } from './entreesPompageLead.js'
 import {
-  POMPAGE_SAISIE_VIDE, poserSaisie, construireCorpsPompage, etatPompageEcran,
+  POMPAGE_SAISIE_VIDE, poserSaisie, construireCorpsPompage, etatPompageEcran, siteDuLead,
 } from '../etudePompagePreviewPur.js'
 
 const lead = (entrees) => ({ entrees_pompage: { entrees, manquants: [] } })
@@ -247,6 +247,12 @@ test('atelier::test_le_dimensionnement_de_l_atelier_prime_sur_la_fiche', () => {
   assert.match(phrases, /28 — saisi dans l’atelier/)
   assert.match(phrases, /Panneaux dessinés dans l’atelier : 10/) // un champ au sol suffit
   assert.match(phrases, /6 h par jour/)
+  // P99-12 : le compte dessiné part à l'étude, qui compose le devis dessus.
+  const corps = construireCorpsPompage(etatPompageEcran(
+    poserSaisie({ ...POMPAGE_SAISIE_VIDE, mode_pompe: 'neuve' }, 'besoin.volume_m3_jour', '60'),
+    { ...res.ecran, ...siteDuLead('Agadir', leadAvecAtelier(fiche, contexte)) }))
+  assert.equal(corps.champ.nb_panneaux_pose, 10)
+  assert.equal(siteDuLead('Agadir', fiche).panneauxPose, null)
   // Rien de dessiné ni de calculé : l'écran le dit ; la fiche du lead reste.
   const nu = entreesPompageDuLead(leadAvecAtelier(fiche, { calepinage: { id: 3, lead: 12 } }))
   assert.equal(nu.ecran.pompeDebit, '30')

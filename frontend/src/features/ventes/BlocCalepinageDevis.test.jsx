@@ -162,6 +162,19 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
       expect(ventesApi.getDevisById).toHaveBeenCalledTimes(2)
     })
 
+    it('P99-15 — devis de pompage : « Mettre à jour le devis » montre l’aperçu, rien n’est écrit', async () => {
+      const ecart = "22 panneaux au devis, 17 posés dans l'atelier."
+      ventesApi.getDevisById.mockResolvedValue({
+        data: { mode_installation: 'agricole', calepinage: { ...bloc('exemple_a_rejouer'), ecart } },
+      })
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { inchange: true } })
+      rendreStatut('brouillon')
+      expect(await screen.findByTestId('devis-bandeau-conception-changee')).toHaveTextContent(ecart)
+      fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour le devis' }))
+      await waitFor(() => expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1))
+      expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    })
+
     it('lot53_bandeau_garde_la_selection_de_surfaces_du_devis', async () => {
       const attendu = bloc('exemple_a_rejouer')
       ventesApi.getDevisById.mockResolvedValue({

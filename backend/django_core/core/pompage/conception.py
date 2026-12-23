@@ -548,9 +548,10 @@ def pompe_existante(*, plaque, variateurs, panneau=None,
                     profils_horaires=None, e_d_kwh_kwc_mois=None,
                     temperatures=None, salissure_pct=None,
                     agricole_pump_hours=None, mois_critique=None,
-                    coordonnees=None, reponse_pvgis=None, plafond_m3h=None):
+                    coordonnees=None, reponse_pvgis=None, plafond_m3h=None, nb_impose=None):
     """AGR118 — pompe existante : aucune ligne pompe, variateur sur la plaque.
 
+    * ``nb_impose`` : panneaux dessinés dans l'atelier (P99-12) ;
     * ``plaque`` : ``{kw, tension_v, phases, cv, courant_a}`` (saisie ou
       relevé de visite D-AGR-4) ;
     * variateur = :func:`core.pompage.champ.choisir_variateur` sur le kW
@@ -688,7 +689,8 @@ def pompe_existante(*, plaque, variateurs, panneau=None,
             salissure_pct=salissure_pct,
             agricole_pump_hours=agricole_pump_hours,
             mois_critique=mois_critique, coordonnees=coordonnees,
-            reponse_pvgis=reponse_pvgis, plafond_m3h=plafond_m3h)
+            reponse_pvgis=reponse_pvgis, plafond_m3h=plafond_m3h,
+            nb_impose=nb_impose)
         production = champ["production"]
         alertes.extend(champ["alertes"])
     if production is not None and derive_en_production:

@@ -345,6 +345,11 @@ def decider_agricole(*, lead, company):
         raise AutoDevisError('Alimentation de la pompe inconnue : renseignez mono ou tri '
                              '(raccordement du lead)', field='raccordement')
     corps['alim'] = alim
+    # P99-12 — un champ déjà dessiné dans l'atelier du lead fait foi.
+    from apps.calepinage.selectors import calepinage_ouvert_du_lead, mesures_du_calepinage
+    dessines = mesures_du_calepinage(calepinage_ouvert_du_lead(company, lead.pk)).get('modules')
+    if dessines:
+        corps['champ'] = {'nb_panneaux_pose': dessines}
     sortie = etudier_pompage(company, corps, lead=lead, sans_tmy=True)
     hmt_m = (sortie.get('hmt') or {}).get('valeur_m')
     debit = (sortie.get('conception') or {}).get('debit_conception_m3h')

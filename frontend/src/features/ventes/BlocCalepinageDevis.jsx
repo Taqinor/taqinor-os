@@ -114,6 +114,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
   const enEcart = devisEnEcart != null && String(devisEnEcart) === String(devisId)
   const aJour = enEcart && calepinage.a_jour === true ? null : calepinage.a_jour
   const bandeau = aJour === false && statut === 'brouillon'
+  const pompage = devis?.mode_installation === 'agricole'
 
   const demanderLeChoix = (refus) => {
     if (refus?.code !== 'choix_article') return false
@@ -221,9 +222,10 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
         <div role="status" data-testid="devis-bandeau-conception-changee"
           className="mt-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
           <p>{calepinage.ecart || 'La conception a changé depuis ce devis.'}</p>
-          <button type="button" onClick={resynchroniser} disabled={enCours || enEcart}
+          {/* P99-15 — devis de pompage : l'aperçu avant → après d'abord, rien n'est écrit sans confirmation. */}
+          <button type="button" onClick={pompage ? apercevoir : resynchroniser} disabled={enCours || enEcart}
             className="mt-2 rounded-md border border-border bg-background px-3 py-1 text-sm font-medium text-foreground">
-            Resynchroniser
+            {pompage ? 'Mettre à jour le devis' : 'Resynchroniser'}
           </button>
         </div>
       )}

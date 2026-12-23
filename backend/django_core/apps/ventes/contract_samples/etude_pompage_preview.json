@@ -15,6 +15,9 @@
     ]
   },
   "corps": {
+    "champ": {
+      "nb_panneaux_pose": null
+    },
     "mode_pompe": "neuve",
     "plaque": null,
     "besoin": {

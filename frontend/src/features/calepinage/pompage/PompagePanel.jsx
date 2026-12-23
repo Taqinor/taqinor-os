@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
+import { PHRASE_SANS_VARIATEUR } from '../../ventes/etudePompagePreviewPur'
 import { oublierLecturesServies, useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import { totalPose } from '../surfacePose'
 import { formatNumber } from '../../../lib/format'
@@ -812,7 +813,9 @@ export default function PompagePanel({ calepinageId: idPropose }) {
           <h3 className="text-xs font-semibold uppercase tracking-wide mt-5 text-muted-foreground">
             Modules en série et variateur
           </h3>
-          <VerdictChaines chaines={chaines} />
+          {contexte?.devis_pompage?.variateur === false
+            ? <p role="alert" className="mt-2 text-sm text-destructive">{PHRASE_SANS_VARIATEUR}</p>
+            : <VerdictChaines chaines={chaines} />}
           <LignePompes bloc={resultat.pompes_variateur} />
 
           {(resultat.avertissements ?? []).length > 0 && (

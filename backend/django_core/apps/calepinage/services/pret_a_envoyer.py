@@ -310,6 +310,15 @@ def _devis_agricole():
                      geste='Ouvrir le devis agricole')
 
 
+def _variateur_du_devis(calepinage):
+    """P99-16 — le devis agricole du lead n'a plus de variateur : aucune chaîne n'est vérifiable. ``[]`` sinon."""
+    from apps.ventes.selectors_pompage import phrase_devis_sans_variateur
+
+    cause = phrase_devis_sans_variateur(getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None))
+    return [_controle('variateur_devis', 'Variateur du devis', 'bloquant', 'Absent du devis', cause=cause,
+                      geste='Ajouter le variateur au devis')] if cause else []
+
+
 def lead_refuse_le_devis(calepinage):
     """LE critère du refus serveur (``devis._refuser_lead_agricole``, lu sur la
     fiche du lead), jamais recopié : ``True``/``False``, ``None`` sans lead lisible
@@ -340,7 +349,7 @@ def controles_de_porte(calepinage):
     agricole = lead_refuse_le_devis(calepinage)
     if agricole is None:
         agricole = _pompage(calepinage)
-    simulation = [_devis_agricole()] if agricole else [_simulation(calepinage)]
+    simulation = [_devis_agricole(), *_variateur_du_devis(calepinage)] if agricole else [_simulation(calepinage)]
     return [*_portes(calepinage), *simulation, *_devis_lie(calepinage)]
 
 
