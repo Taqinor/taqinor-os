@@ -26,6 +26,9 @@ logger = logging.getLogger(__name__)
 VERSION_MOTEUR = 'moteur-unique-3'
 CODE_LOCALISATION = 'localisation_inconnue'
 MESSAGE_LOCALISATION = 'Ville inconnue du moteur : renseigner la ville ou le point GPS du lead.'
+#: Lot 69 (ville-inconnue) — une ville tapée qu'aucune table ne situe.
+MESSAGE_VILLE_INTROUVABLE = ('Ville du lead « %s » non reconnue : corrigez la ville de la fiche ou '
+                             'posez le point GPS.')
 #: T4-X9-013 — le même refus pour un calepinage SANS lead : son entrée ne porte aucun lieu.
 MESSAGE_LOCALISATION_SANS_LEAD = ("Sans lead, l'atelier ne calcule pas de conception : la production "
                                   'vient de la simulation de la pose.')
@@ -212,7 +215,7 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
         resultat.pose_a_produire = (calepinage_id, pose)
     elif plan_par_defaut_ouvert(calepinage_id, entrees.marche):
         resultat.plan_a_produire = lead
-    refus = refus_localisation(lead)
+    refus = refus_localisation(lead, entrees.marche, situe_par_la_pose=bool(pose and pose['complete']))
     if refus is None:
         calcul = {'residentiel': _residentiel, 'agricole': _agricole}.get(entrees.marche, _ci)
         if taille_de_la_pose and not pose['a_la_main'] and not pose.get('module_produit'):
@@ -508,11 +511,18 @@ def lead_du_calepinage(calepinage, company):
     return lead
 
 
-def refus_localisation(lead):
+def refus_localisation(lead, marche=None, *, situe_par_la_pose=False):
+    """Le refus nommé d'un lead sans lieu, ou (lot 69) d'une ville tapée qui ne mène à aucune ville
+    de référence, sans point GPS : le calcul la prenait en silence pour Casablanca. Une pose
+    complète situe le chantier ; l'agricole garde sa règle."""
     from apps.crm.selectors import ville_effective
+    from apps.ventes.domain.ville_production import ville_introuvable
     if ville_effective(lead) or (getattr(lead, 'gps_lat', None) is not None
                                  and getattr(lead, 'gps_lng', None) is not None):
-        return None
+        marche = marche or (getattr(lead, 'type_installation', None) or '').strip().lower()
+        ville = '' if marche == 'agricole' or situe_par_la_pose else ville_introuvable(lead)
+        return ville and {'code': CODE_LOCALISATION, 'champ': 'ville',
+                          'message': MESSAGE_VILLE_INTROUVABLE % ville} or None
     sans_lead = getattr(lead, 'porteur_calepinage', False)  # T4-X9-013 : jamais « du lead » sans lead
     return {'code': CODE_LOCALISATION, 'champ': 'ville',
             'message': MESSAGE_LOCALISATION_SANS_LEAD if sans_lead else MESSAGE_LOCALISATION}
