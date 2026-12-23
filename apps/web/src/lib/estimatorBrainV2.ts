@@ -36,7 +36,7 @@
 import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, type LngLat } from './roof';
 import { obstructionOverlapM2 } from './recouvrementObstacles';
 import { makeClearanceAt, makeHitsObstruction, makeCellInside } from './estimatorBrainGeom';
-import { paverUniforme } from './phasePavage';
+import { paverUniforme, type CelluleDePavage as CellParams } from './phasePavage';
 import { mieuxQueLeMixte } from './pavageMixte';
 import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
 import { projectRingENU, ringUVBounds } from './roofGrid';
@@ -963,23 +963,6 @@ export interface PackResult {
 /** Azimut de visée (degrés, 0=N, 90=E, 180=S, 270=O) pour l'empilement des rangées. */
 function familyAzimuthDeg(family: ConfigFamily): number {
   return family === 'eastwest' ? 90 : 180; // E-O empile vers l'est ; sud vers le sud
-}
-
-interface CellParams {
-  /** Empreinte au sol d'UN panneau dans le sens d'empilement (m) = L·cos β. */
-  panelDepthM: number;
-  /** Profondeur de la cellule posée (m) : Sud = panelDepth ; E-O = 2·panelDepth. */
-  cellDepthM: number;
-  /** Pas cellule-à-cellule dans le sens d'empilement (m). */
-  pitchM: number;
-  /** Largeur le long de la rangée (m). */
-  rowWidthM: number;
-  /** Panneaux par cellule : 1 (Sud) ou 2 (chevron E-O dos à dos). */
-  panelsPerCell: number;
-  /** CAL75 — écart LATÉRAL entre deux panneaux d'une même rangée (m). Défaut
-   *  `PANEL_SIDE_GAP_M` (2 cm, jeu de pose) — champ ajouté pour rester réglable, jamais
-   *  réinventé : `packConfig` le fixe à `PANEL_SIDE_GAP_M` quand `opts.colGapM` est absent. */
-  colGapM: number;
 }
 
 /**

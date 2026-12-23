@@ -20,9 +20,9 @@ type Pt = [number, number];
 const DEG2RAD = Math.PI / 180;
 
 export interface CelluleDePavage {
-  /** Empreinte au sol d'UN panneau dans le sens d'empilement (m). */
+  /** Empreinte au sol d'UN panneau dans le sens d'empilement (m) = L·cos β. */
   panelDepthM: number;
-  /** Profondeur de la cellule posée (m). */
+  /** Profondeur de la cellule posée (m) : Sud = panelDepth ; est-ouest = 2 · panelDepth. */
   cellDepthM: number;
   /** Pas cellule à cellule dans le sens d'empilement (m). */
   pitchM: number;
@@ -30,7 +30,7 @@ export interface CelluleDePavage {
   rowWidthM: number;
   /** Panneaux par cellule : 1, ou 2 pour le chevron est-ouest. */
   panelsPerCell: number;
-  /** Écart latéral entre deux panneaux d'une rangée (m). */
+  /** CAL75 — écart latéral entre deux panneaux d'une rangée (m), 2 cm sauf réglage. */
   colGapM: number;
 }
 
