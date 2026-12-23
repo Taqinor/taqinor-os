@@ -215,7 +215,7 @@ Base du moment : `lot69/base-73b` = `a84b093e`. Ordre : `cloud2-version-rendu`, 
 
 | Lot | Branche | Tête | État |
 |---|---|---|---|
-| A serveur (P100-03, 07, 06, 11) | `lot69/cloud2-grande-toiture-serveur` | — | en cours (opus) |
+| A serveur (P100-03, 07, 06, 11) | `lot69/cloud2-grande-toiture-serveur` | `7c5abe310bf` | FINI, P100-11 PARTIEL, 3 choix à confirmer |
 | B outil de toit (P100-02) | `lot69/cloud2-grande-toiture-outil` | `fc254c1049a` | FINI |
 | C écrans (P100-01, 04, 07, 14) | `lot69/cloud2-grande-toiture-ecran` | `8fab84ed076` | FINI |
 
@@ -259,6 +259,59 @@ absent de `main`, sans « Nouveau fichier car : »).
 - Mon erreur : un `git stash` / `pop` lancé par mégarde dans ce worktree pendant le travail ; rien perdu (pop sans conflit,
   arbre revérifié par la lane avant commit, arbre propre à la fin vérifié par moi).
 - Pas vérifié : aucun rejeu à l'écran (bureau et 390 px non mesurés), ni build ni CI.
+
+### Lot A — serveur (`lot69/cloud2-grande-toiture-serveur`, tête `7c5abe310bf`, quatre commits, opus) — FINI
+Rapport de la lane : `/opt/tq/reports/GT-SERVEUR.md` (hors dépôt). Tests sur Postgres migré.
+
+- **P100-03 (`261182a0c44`) — À CONFIRMER (ma consigne dit « aucun plafond relevé »).** Cause vérifiée : la borne de 200
+  s'appliquait aussi au compte LU SUR LE TOIT quand la pose est incomplète et qu'un panneau ou un onduleur est désigné.
+  - Refusés avant, calculés maintenant (201 à 2 000 panneaux, alerte en clair dès 121) : pose automatique incomplète avec
+    matériel désigné ; aperçu de l'écran devis qui renvoie ce compte ; brouillon qui suit une telle version (ce dernier
+    SANS test dédié).
+  - Toujours refusés : tout nombre TAPÉ > 200, `devis/composition/`, `build_devis_auto_impose` (borne de saisie intacte).
+  - EFFET INVERSE : une pose complète > 2 000 panneaux, calculée jusqu'ici (2 500 vérifié), est maintenant REFUSÉE avec
+    un message clair (plafond dur de 2 000).
+  - Tests : rouge 6 échecs sur 9 → 9 verts ; 339 OK avec les modules voisins. `test_conception_lead.py` : 4 lignes changées.
+- **P100-07 serveur (`3c7f934ddc7`).** La suggestion de plusieurs onduleurs se déclenche sur la puissance : 177,5 kWc pour
+  28 kW sur un seul pan → 5 onduleurs suggérés au lieu de rien. Rouge 4 sur 32 → 32 verts. CHIFFRE QUI CHANGE : la
+  suggestion peut apparaître ou monter sur un calepinage existant de ratio > 1,5.
+- **P100-06 (`7ae20079af2`) — SEUIL À CONFIRMER.** Un ratio DC/AC de 6,34 bloque « Prêt à envoyer », en clair. Rouge 5 sur
+  121 → 121 verts. Seuil retenu : 1,50 = le seuil d'ALERTE déjà dans le code (ou celui de la société), sans source
+  normative. CONSÉQUENCE : il bloque aussi un RÉSIDENTIEL au-delà de 1,50, dont des hybrides à fiche incomplète. La
+  création du devis n'est pas bloquée ; sur un devis déjà reçu, information seulement.
+- **P100-11 (`7c5abe310bf`) — PARTIEL.** La ligne de chaîne suit les voisins (plan de câblage, plan de pose, feuilles de
+  pan, DXF). Rouge 13 sur 53 → vert, 156 OK. `VERSION_RENDU` 4, empreinte du rendu inchangée (garde rejouée par moi sur
+  l'assemblage : stable).
+  - RESTE : une chaîne à cheval sur deux rangées garde une traversée. Calcul sur grille (250 panneaux, rangées de 25,
+    chaînes de 18) : plus long pas ramené de 57,6 m à 19,3 m, 9 chaînes sur 13 encore touchées. Le message du commit ne
+    le dit pas.
+  - À DÉCIDER : passer l'affectation par défaut de `rangee` à `u` (existe dans `services/chaines.py`) ramène ce pas à
+    2,4 m, mais change QUELS panneaux forment chaque chaîne, donc tout calepinage existant recalculé. Non fait.
+  - TEST EXISTANT ADAPTÉ, à relire : `test_cal211_plan_pose.py` (`test_acal1719…`, cas 15/3/5) exigeait des croisements
+    qui ont disparu ; le cas est gardé, la garde est déplacée sur un ordre saisi (17 lignes changées).
+- P100-13 : non décrit, rien fait.
+
+**Temps mesurés sur cette pile** (vraie simulation, météo synthétique de 10 ans, sans réseau — PVGIS refusé ici —, un pan ;
+limite de la tâche 170 s) :
+
+| Panneaux | Simulation, ombrage arrondi à 0,01 | Simulation, une valeur par panneau | Plan de pose PDF | Plan de câblage PDF |
+|---|---|---|---|---|
+| 400 | 4,9 s | 76,4 s | 2,9 s | 1,6 s |
+| 800 | 4,5 s | 178,0 s | 4,1 s | 2,6 s |
+| 2 000 | 5,8 s | 360,9 s | 10,2 s | 4,6 s |
+
+Au pire cas (une valeur d'ombrage par panneau), 800 et 2 000 panneaux DÉPASSENT la limite de 170 s : la tâche serait
+coupée. Lequel des deux cas correspond aux vrais toits n'a pas été établi. Vu aussi à 400 panneaux : la légende des chaînes
+sort de la page du plan de pose. Rien corrigé sur ces deux points.
+
+- Gardes (lane) : forme du code, services appelés, imports, flake8, py_compile OK. Rouges de la base croisés :
+  `test_calx390_budgets_requetes` (4, identiques sur la base intacte), `check_test_placement` (fichier de la base).
+- Pas vérifié : écran, CI, PVGIS réel, PDF client.
+
+### Assemblage d'essai des trois lots sur `5a2c22c56d1` (par moi, non poussé)
+Ordre serveur, outil, écrans : trois fusions sans conflit. `check_forme_code` OK, `check_services_appeles` OK (aucune
+fonction neuve sans appelant), `lint-imports` 22 tenus, garde de rendu stable (`VERSION_RENDU 4`, arbre inchangé après
+rejeu). Aucune suite de tests relancée sur l'assemblage.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
