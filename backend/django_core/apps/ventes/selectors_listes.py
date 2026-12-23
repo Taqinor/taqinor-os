@@ -88,7 +88,10 @@ def _devis_sans_etude():
         return expression
 
     return (Devis.objects
-            .defer('etude_params')
+            # Le verdict d'un devis clos lit sa signature électronique.
+            .select_related('signature')
+            .defer('etude_params', 'signature__signature_image',
+                   'signature__user_agent')
             .annotate(**{annote: _extrait(chemin)
                          for chemin, annote in ANNOTATION_PAR_CLE.items()}))
 

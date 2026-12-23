@@ -187,15 +187,16 @@ class DevisCycleActionsMixin:
         Directeur et franchi avec l'en-tête (jamais un devis remplacé)."""
         from ..domain.modifiabilite import (
             DERIVE, LIGNES, DevisNonModifiable, exiger_modifiable,
-            marquer_refus_edition, passe_outre_edition)
+            marquer_refus_edition, passe_outre_edition, phrase_du_refus)
         try:
             exiger_modifiable(devis, LIGNES)
         except DevisNonModifiable:
             if request is not None and passe_outre_edition(
                     devis, DERIVE, request):
                 return None
-            corps = {'detail': 'Devis figé — révisez-le (reviser) pour le '
-                               'modifier.', 'code': 'devis_fige'}
+            corps = {'detail': phrase_du_refus(devis, (
+                'Devis figé — révisez-le (reviser) pour le modifier.')),
+                'code': 'devis_fige'}
             if request is not None:
                 corps = marquer_refus_edition(corps, devis, request)
             return Response(corps, status=status.HTTP_409_CONFLICT)
