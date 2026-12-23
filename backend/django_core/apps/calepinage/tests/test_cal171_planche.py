@@ -451,6 +451,26 @@ class CotesDuToitSeulTest(SimpleTestCase):
         self.assertIn('Cheminée 1,20 m × 0,80 m ; aux bords', texte)
         self.assertRegex(texte, r'aux bords : N \d+,\d\d m, S \d+,\d\d m')
 
+    def test_p102_22_une_cote_ne_s_ecrit_pas_sur_la_valeur_descendue_de_la_precedente(self):
+        import re
+
+        from apps.calepinage.services.planche_chaines import _boite_du_texte, _se_recoupent
+        from apps.calepinage.services.planche_pan import _cotes_sur_la_feuille
+
+        cotes = {'E': {'distance': 0.17, 'depart': (2.19, 0.0), 'arrivee': (2.36, 0.0)},
+                 'O': {'distance': 0.0, 'depart': (0.0, 0.0), 'arrivee': (0.0, 0.0)}}
+        rives = [((70.4, 24.0), (145.6, 46.5)), ((145.6, 46.5), (70.4, 172.0)),
+                 ((70.4, 172.0), (70.4, 24.0))]
+        modules = [[(70.4, y + 9.1), (70.4, y), (85.7, y), (85.7, y + 9.1)]
+                   for y in (135.3, 126.1, 116.9)]
+        groupes = _cotes_sur_la_feuille(
+            cotes, [], lambda p: (70.4 + 7.0 * p[0], 150.4 - 7.0 * p[1]), [], rives, modules)
+        textes = [(t, _boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', attrs)), t))
+                  for attrs, t in re.findall(r'<text ([^>]*)>([^<]*)</text>', ''.join(groupes))]
+        self.assertIn('0,00 m', [t for t, _ in textes])
+        self.assertEqual([(a[0], b[0]) for i, a in enumerate(textes) for b in textes[i + 1:]
+                          if _se_recoupent(a[1], b[1])], [])
+
     def test_p96_17_des_reperes_de_1_a_n_sur_un_seul_pan_sans_mention(self):
         from apps.calepinage.services.planche_pan import _svgs_de_pans
 
