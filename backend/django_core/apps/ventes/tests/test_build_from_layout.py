@@ -218,6 +218,15 @@ class TestBuildFromLayout(TestCase):
                                                       'batterie disponible'), phrase)
                     self.assertIn(phrase, creation['avertissements'])
 
+    def test_une_fiche_agricole_qui_demande_la_batterie_n_est_jamais_muette(self):
+        """Pompage : la composition n'a pas de batterie, l'écran interne le dit ; rien de demandé, rien de dit."""
+        from apps.ventes.domain.geometrie import batterie_demandee_non_proposee
+        layout = {'result': {'panels': 12, 'kwc': 6.6}}
+        for souhait, attendu in (('les_deux', 'Pompage : pas de batterie dans la composition'), ('', None)):
+            with self.subTest(souhait=souhait):
+                lead = self._lead(batterie_souhaitee=souhait, type_installation='agricole')
+                self.assertEqual(batterie_demandee_non_proposee(layout, lead, self.company), attendu)
+
     def test_lead_structure_produit_fallback_chemin_3d(self):
         # STKCAT8/STKCAT9 (bis) — sans choix explicite, le chemin 3D lit la
         # structure épinglée sur le lead : une pergola typée « structure »,
