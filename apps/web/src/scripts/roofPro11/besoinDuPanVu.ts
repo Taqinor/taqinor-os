@@ -70,6 +70,13 @@ export function garderBesoinRelu(z: Record<string, unknown>, relu: Record<string
   if (poseIntacte && z.neededAuto === true && relu.neededAuto === true && 'neededPanels' in relu) z.neededPanels = relu.neededPanels;
 }
 
+/** La géométrie d'un pan, son kWc arrondi au watt : un document ancien l'écrivait parfois 16,560000000000002 pour 16,56, le
+ *  même nombre. Sert à COMPARER deux poses, jamais à écrire. */
+export function poseAComparer(geometrie: unknown): unknown {
+  const kwc = (geometrie as { kwc?: unknown } | null | undefined)?.kwc;
+  return typeof kwc === 'number' ? { ...(geometrie as object), kwc: Math.round(kwc * 1000) / 1000 } : geometrie;
+}
+
 /** Retire des zones émises la géométrie des pans seulement regardés ; rend leurs ids (leur production ne s'écrit pas non plus). */
 export function retirerPosesVues(ctx: Ctx, zones: SerializedZone[], choixConception: unknown): Set<string> {
   const vues = new Set<string>();

@@ -1823,6 +1823,18 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     dessiner(map, CENTRES[0]); // un vrai geste sur ce pan : son ancien nombre part, celui de l'autre reste
     expect(nombres()).toEqual([[p1, undefined], [p2, 3]]);
   });
+  it('ACAL2167 — document ancien au kWc écrit avec une poussière de calcul (16,560000000000002) : son nombre est gardé aussi', async () => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const ancien = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    for (const z of ancien.zones) { z.neededPanels = 3; z.geometry!.kwc += 4e-14; }
+    const { map } = await rouvrir(ancien);
+    const nombres = () => api.doc().zones.map((z) => z.neededPanels);
+    for (const id of [p2, p1, p2]) { if (outilMonte.ctx!.activeAreaId !== id) voir(id); expect(nombres()).toEqual([3, 3]); }
+    dessiner(map, CENTRES[0]);
+    expect(outilMonte.ctx!.activeAreaId).toBe(p1);
+    expect(nombres()).toEqual([undefined, 3]);
+  });
   it('ACAL2167 — un nombre choisi à la main reste écrit et relu tel quel', async () => {
     outilMonte.plan = true;
     const { p1, p2 } = await deuxPans();
