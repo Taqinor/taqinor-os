@@ -296,6 +296,30 @@ class TestTemoinNegatifDevisMono(_BaseDeuxOptions):
                 self.assertEqual(any(accessoire.designation in a and 'conservée' in a
                                      for a in resp.data['avertissements']), gardee)
 
+    def test_un_ancien_brouillon_sans_batterie_dit_que_la_fiche_demande_les_deux(self):
+        """Lot 69 — brouillon né « sans », fiche « Les deux options » : ses lignes ne changent pas et la mise à
+        jour le dit, avec la raison quand la batterie ne se compose pas. Mutant « écart muet » : rouge."""
+        from apps.crm.models import Lead
+        from apps.ventes.domain.creation_calepinage import MSG_DEUX_OPTIONS_NON_PORTEES
+
+        cas = (('les_deux', 'residentiel', 'monophase', MSG_DEUX_OPTIONS_NON_PORTEES),
+               ('les_deux', 'commercial', '', 'Batterie demandée sur la fiche, non proposée : raccordement non '
+                                              'renseigné sur la fiche.'),
+               ('sans', 'residentiel', 'monophase', None))
+        for souhait, marche, raccordement, phrase in cas:
+            with self.subTest(souhait=souhait, raccordement=raccordement):
+                lead = Lead.objects.create(
+                    company=self.company, nom='L2OPT', prenom='Lead', type_installation=marche,
+                    raccordement=raccordement,
+                    email='l2opt-%s-%s@example.com' % (souhait, raccordement), batterie_souhaitee=souhait)
+                devis = self._devis(scenario_stocke='Sans batterie', hybride=False, batterie=False)
+                Devis.objects.filter(pk=devis.pk).update(lead=lead)
+                resp = self._post(devis, layout(panels=16, kwc=8.8, scenario='reseau'))
+                self.assertEqual(resp.status_code, 200, resp.content)
+                self.assertFalse(devis.lignes.filter(designation__in=(BATTERIE, HYBRIDE)).exists())
+                dites = [a for a in resp.data['avertissements'] if 'fiche' in a and 'batterie' in a.lower()]
+                self.assertEqual(dites, [phrase] if phrase else [], resp.data)
+
     def test_dessin_inchange_la_batterie_part_quand_la_fiche_passe_a_sans(self):
         """Le lead passe de « avec » à « sans » sans que le dessin bouge : le brouillon perd sa batterie, un
         devis envoyé la garde. Mutant « court-circuit sur l'empreinte seule » : rouge."""

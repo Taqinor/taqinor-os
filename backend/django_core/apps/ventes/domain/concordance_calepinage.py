@@ -38,7 +38,8 @@ def _production_concorde(devis, calepinage):
     from apps.ventes.coherence.registre import TOLERANCES
 
     def nombre(valeur):
-        return float(valeur) if isinstance(valeur, (int, float)) and not isinstance(valeur, bool) and valeur > 0 else None
+        nombre = isinstance(valeur, (int, float)) and not isinstance(valeur, bool)
+        return float(valeur) if nombre and valeur > 0 else None
 
     def bloc(porteur, cle):
         lu = porteur.get(cle) if isinstance(porteur, dict) else None

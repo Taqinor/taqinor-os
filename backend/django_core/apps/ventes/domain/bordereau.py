@@ -310,6 +310,34 @@ def _boq_meme_role(devis, lignes_existantes, role, intitule):
     return remplacees, avertissements
 
 
+#: Le champ de l'écran « Conception électrique » dont dépend le métrage de chaque câble.
+_BOQ_CHAMP_DE_FAMILLE = {'cable_solaire': '« Liaison DC (m) »', 'cable_ac': '« Liaison AC (m) »',
+                         'cable_terre': '« Liaison DC (m) » et « Liaison AC (m) »'}
+
+#: Les phrases servies quand la quantité d'une ligne du bordereau manque : la ligne est omise.
+BOQ_LONGUEUR_MANQUANTE = ('« %s » non ajouté au devis : longueur absente ou nulle — renseignez %s '
+                          'dans « Conception électrique », puis « Recalculer »')
+BOQ_QUANTITE_MANQUANTE = ('« %s » non ajouté au devis : quantité absente ou nulle au bordereau — '
+                          'relancez « Conception électrique »')
+
+
+def _boq_quantite(brut):
+    """La quantité d'une ligne de bordereau, ou ``None`` quand elle est absente, illisible, nulle
+    ou négative : jamais un « 1 » fabriqué, jamais une ligne vendue à 0."""
+    try:
+        quantite = Decimal(str(brut))
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+    return quantite if quantite.is_finite() and quantite > 0 else None
+
+
+def _boq_phrase_manquante(designation, famille):
+    """La phrase INTERNE d'une ligne omise ; pour un câble, elle nomme le champ à remplir."""
+    champ = _BOQ_CHAMP_DE_FAMILLE.get(famille)
+    return (BOQ_LONGUEUR_MANQUANTE % (designation, champ) if champ
+            else BOQ_QUANTITE_MANQUANTE % designation)
+
+
 def _boq_prix(produit):
     try:
         return Decimal(str(getattr(produit, 'prix_vente', 0) or 0))
@@ -333,7 +361,9 @@ def ajouter_lignes_boq_electrique(devis, user=None):
     * ``remplacees`` — T4-X6-019 : ``[{ancienne, nouvelle}]``, les lignes du devis de MÊME
       RÔLE (câble DC, câble de terre, tableau) que la ligne du bordereau remplace ;
     * ``avertissements`` — les phrases à montrer quand une telle ligne reste (tapée à la
-      main, d'une option, devis envoyé) : jamais un double compte silencieux.
+      main, d'une option, devis envoyé) : jamais un double compte silencieux — et quand une
+      ligne du bordereau n'a pas de quantité (absente ou nulle) : elle est omise, le champ
+      à remplir est nommé.
 
     N'écrit QUE des lignes : ni statut, ni prix inventé (règle #4). Un produit
     sans prix part à 0 avec « à chiffrer » dans son intitulé — visible à
@@ -362,7 +392,13 @@ def ajouter_lignes_boq_electrique(devis, user=None):
             if not isinstance(item, dict):
                 continue
             designation = (item.get('designation') or '').strip()
-            if not designation or _boq_famille(designation) is None:
+            famille = _boq_famille(designation)
+            if not designation or famille is None:
+                continue
+            # AVANT le retrait de la ligne de même rôle : une ligne omise n'en remplace aucune.
+            quantite = _boq_quantite(item.get('quantite'))
+            if quantite is None:
+                avertissements.append(_boq_phrase_manquante(designation, famille))
                 continue
             spec = item.get('spec') or ''
             produit = _boq_apparier(designation, spec, candidats)
@@ -372,17 +408,11 @@ def ajouter_lignes_boq_electrique(devis, user=None):
             if intitule in existantes:
                 deja.append(designation)
                 continue
-            role = _BOQ_ROLE_DE_FAMILLE.get(_boq_famille(designation))
+            role = _BOQ_ROLE_DE_FAMILLE.get(famille)
             if role:
                 retirees, dites = _boq_meme_role(devis, lignes_existantes, role, intitule)
                 remplacees += retirees
                 avertissements += dites
-            try:
-                quantite = (Decimal(str(item.get('quantite')))
-                            if item.get('quantite') not in (None, '')
-                            else Decimal('1'))
-            except (ArithmeticError, TypeError, ValueError):
-                quantite = Decimal('1')
 
             if produit is None:
                 manques.append({'designation': designation,

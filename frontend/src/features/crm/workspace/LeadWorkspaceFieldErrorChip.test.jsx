@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
-import { screen, fireEvent, waitFor } from '@testing-library/react'
+import { screen, fireEvent, waitFor, act } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import LeadWorkspace from './LeadWorkspace'
 
@@ -35,6 +35,18 @@ async function settled() {
   await waitFor(() => expect(crmApi.getLead).toHaveBeenCalled())
 }
 
+/* Tape la ville puis joue l'autosauvegarde (1,5 s de silence) sur une horloge simulée : le chip est là au retour,
+   quelle que soit la charge de la machine. */
+async function saisirVilleEtLaisserPartir(valeur) {
+  vi.useFakeTimers()
+  try {
+    fireEvent.change(document.querySelector('#lf-ville'), { target: { value: valeur } })
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
 describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde NOMME le champ fautif', () => {
   it('un 400 { equip_clim_kw: [...] } fait apparaître « Puissance totale climatisation » dans le chip, avec « Réessayer » toujours visible', async () => {
     crmApi.updateLead.mockRejectedValueOnce({
@@ -45,7 +57,7 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
     })
     renderEdit()
     await settled()
-    fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
+    await saisirVilleEtLaisserPartir('Rabat')
 
     const chip = await waitFor(
       () => screen.getByRole('button', { name: /Puissance totale climatisation/ }),
@@ -70,7 +82,7 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
     })
     renderEdit()
     await settled()
-    fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Fès' } })
+    await saisirVilleEtLaisserPartir('Fès')
     const chip = await waitFor(
       () => screen.getByRole('button', { name: /Puissance totale climatisation/ }),
       { timeout: 3000 },
@@ -95,7 +107,7 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
     })
     renderEdit()
     await settled()
-    fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Agadir' } })
+    await saisirVilleEtLaisserPartir('Agadir')
     const chip = await waitFor(
       () => screen.getByRole('button', { name: /Puissance totale climatisation/ }),
       { timeout: 3000 },

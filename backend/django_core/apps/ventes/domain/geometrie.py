@@ -480,22 +480,43 @@ def deux_options_ecrites(lead):
     return (getattr(lead, 'batterie_souhaitee', '') or '').strip() == COMPOSITION_LES_DEUX
 
 
-def _refus_de_l_option_batterie(lead, company):
-    """Les phrases de :func:`verifier` quand ``company`` ne sait pas composer l'option batterie, sinon ``None`` ;
-    un client TRIPHASÉ sans hybride triphasé aussi (la composition refuse de coter un monophasé : sans ce juge,
-    la batterie partait au devis sans onduleur)."""
-    from apps.ventes.domain.composition import _vivier_onduleurs_par_phase
-    from apps.ventes.domain.taille import phase_et_isolement_pour_composer
+#: Site commercial ou industriel, raccordement ni sur la fiche ni au calepinage : aucun hybride choisi au hasard.
+RACCORDEMENT_NON_RENSEIGNE = 'Raccordement non renseigné sur la fiche'
+HYBRIDE_TRIPHASE_ABSENT = 'Aucun onduleur hybride triphasé au catalogue'
 
-    company = company if company is not None else getattr(lead, 'company', None)
-    raisons = verifier(IntentionComposition(company=company, nb_panneaux=1, scenario=COMPOSITION_AVEC))
-    phase = phase_et_isolement_pour_composer(lead)[0]
-    if raisons or phase != 'triphase' or _pick_product(
+
+def _refus_du_raccordement(lead, company):
+    """Le raccordement du ``lead`` permet-il un onduleur hybride du catalogue ? La phase DÉCLARÉE (fiche, sinon
+    calepinage), jamais le triphasé supposé d'un site commercial ou industriel : on ne propose pas une batterie
+    sur une supposition. Résidentiel sans phase : aucun triphasé supposé, les deux options restent (D-ACAL-109).
+    Monophasé : repli toléré par la composition, qui le dit. ``None`` : rien à redire (sans lead, ou site isolé,
+    jugé par ses propres règles)."""
+    from apps.ventes.compatibilites import PHASE_TRI, est_site_isole, est_triphase_produit
+    from apps.ventes.domain.etude_schema import MARCHES_CI
+    from apps.ventes.domain.taille import _phase_declaree_du_lead, phase_du_calepinage
+
+    if lead is None or est_site_isole(getattr(lead, 'raccordement', None)):
+        return None
+    phase = _phase_declaree_du_lead(lead) or phase_du_calepinage(lead)
+    if phase is None:
+        marche = (getattr(lead, 'type_installation', '') or '').strip().lower()
+        return RACCORDEMENT_NON_RENSEIGNE if marche in MARCHES_CI else None
+    if phase == PHASE_TRI and _pick_product(
             company, _is_hybrid_inverter, role='onduleur_hybride',
-            produit_predicate=lambda p: bool(_vivier_onduleurs_par_phase([p], phase)[0])):
-        return raisons
-    return ['Aucun onduleur hybride triphasé disponible au catalogue pour ce raccordement triphasé (vérifiez '
-            '« Raccordement » sur la fiche).']
+            produit_predicate=est_triphase_produit) is None:
+        return HYBRIDE_TRIPHASE_ABSENT
+    return None
+
+
+def _refus_de_l_option_batterie(lead, company):
+    """Les phrases qui disent pourquoi ``company`` ne sait pas composer l'option batterie de ``lead`` : le
+    catalogue (:func:`verifier`), puis le raccordement (:func:`_refus_du_raccordement`) ; sinon ``None``."""
+    company = company if company is not None else getattr(lead, 'company', None)
+    refus = verifier(IntentionComposition(company=company, nb_panneaux=1, scenario=COMPOSITION_AVEC))
+    if refus:
+        return refus
+    raccordement = _refus_du_raccordement(lead, company)
+    return [raccordement + '.'] if raccordement else None
 
 
 def _option_du_lead_pour_la_pose(lead, company):
@@ -522,13 +543,31 @@ def _option_du_lead_pour_la_pose(lead, company):
 POMPAGE_SANS_BATTERIE = 'Pompage : pas de batterie dans la composition'
 
 
+def _option_par_defaut_non_proposee(lead, company):
+    """Lot 69 (D) — un lead résidentiel sans souhait écrit reçoit les deux options par défaut : quand son seul
+    raccordement les retire, l'écran interne le dit ; ``None`` sinon (catalogue sans batterie compris)."""
+    from apps.ventes.conception.autre_option import option_de_la_pose
+    from apps.ventes.domain.etude_schema import MARCHES_CI
+
+    marche = (getattr(lead, 'type_installation', '') or '').strip().lower()
+    if marche == 'agricole' or marche in MARCHES_CI or option_de_la_pose(lead) != COMPOSITION_LES_DEUX:
+        return None
+    company = company if company is not None else getattr(lead, 'company', None)
+    raccordement = _refus_du_raccordement(lead, company)
+    if not raccordement or _refus_de_l_option_batterie(lead, company) != [raccordement + '.']:
+        return None
+    return 'Option batterie non proposée : %s.' % (raccordement[:1].lower() + raccordement[1:])
+
+
 def batterie_demandee_non_proposee(layout, lead, company=None):
     """P93-07 — la phrase INTERNE d'une fiche qui demande « Les deux options » quand le devis de ``layout`` sort
     sans batterie parce que le catalogue ne la compose pas ; ``None`` sinon (rien de demandé, option choisie dans
     le document, batterie composable, site isolé). Fiche agricole : :data:`POMPAGE_SANS_BATTERIE`, jamais le
     silence."""
-    if lead is None or not deux_options_ecrites(lead) or not scenario_ambigu(layout):
+    if lead is None or not scenario_ambigu(layout):
         return None
+    if not deux_options_ecrites(lead):
+        return _option_par_defaut_non_proposee(lead, company)
     if str(getattr(lead, 'type_installation', None) or '').strip().lower() == 'agricole':
         return POMPAGE_SANS_BATTERIE
     from apps.ventes.conception.autre_option import option_de_la_pose

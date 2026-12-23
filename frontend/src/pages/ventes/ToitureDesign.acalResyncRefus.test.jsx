@@ -11,7 +11,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
    « Passer outre » à un approbateur (droit servi par le détail).
    ========================================================================== */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true, useIsAdmin: () => false }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { rendreDevis, reinitialiserBootMinimal } from '../../test/toitureDesignHarness'

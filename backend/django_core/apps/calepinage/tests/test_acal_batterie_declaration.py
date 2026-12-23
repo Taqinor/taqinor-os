@@ -8,7 +8,8 @@ doublure de la déclaration) :
   (bloc non nul — jusqu'ici : « aucune stratégie ») ;
 * le produit et les packs par défaut viennent de la ligne batterie du devis lié,
   avec leur provenance ; une saisie explicite l'emporte ;
-* sans stratégie, le bloc est OMIS en la nommant — aucune n'est supposée ;
+* sans stratégie, un produit SAISI est OMIS en la nommant ; la batterie du devis lié suit celle du devis
+  (décision du 21/12, « un seul calcul batterie ») ;
 * le mode hors réseau déclaré est lu dans l'entrée ;
 * une forme refusée NOMME son champ (``batterie.<champ>``).
 
@@ -25,6 +26,7 @@ from unittest import mock
 from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage
+from apps.calepinage.services import batterie_du_devis
 from apps.calepinage.services.batterie_declaration import (
     CLES_BATTERIE, valider_secours,
 )
@@ -125,15 +127,78 @@ class Declaration(BaseApiCalepinage):
 
     def test_sans_strategie_motif_nomme(self):
         declaration = self._declaration(
-            None, devis={'produit': self.produit.pk, 'quantite': 1.0})
+            {'produit': self.produit.pk}, devis={'produit': self.produit.pk, 'quantite': 1.0})
 
         resultat = self._bloc(declaration)
 
-        # Produit et packs viennent du devis, mais AUCUNE stratégie n'est supposée.
+        # Produit SAISI à l'étape Électrique : AUCUNE stratégie n'est supposée (D-CALX 7).
         self.assertNotIn('strategie', declaration)
         self.assertIsNone(resultat['total'])
         self.assertIn('Stratégie', resultat['motif_absence'])
         self.assertNotIn('Champ manquant', resultat['motif_absence'])
+
+    def _batterie_du_devis(self, *lignes, saisie=None, document=None):
+        """La déclaration d'un calepinage LIÉ dont le devis porte ces lignes batterie ``(quantité, variante)``."""
+        self.calepinage.devis_id = 71  # jamais enregistré : le devis lu est la doublure
+        lues = [{'element': 'batterie', 'produit': self.produit.pk, 'variante': variante, 'quantite': quantite}
+                for quantite, variante in lignes]
+        with mock.patch('apps.calepinage.services.devis._devis_lie_actif', return_value=object()), \
+                mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis', return_value=lues), \
+                mock.patch(CIBLE_EQUIPEMENTS, return_value={
+                    'batterie': {'produit': self.produit.pk, 'quantite': lignes[0][0]}}):
+            declaration = _declaration_batterie(self.calepinage, {'batterie': saisie} if saisie else {},
+                                                {'produits': {}}, self.company, document or {'zones': []})
+            resultat = {'batterie': self._bloc(declaration)}
+            resultat['simulation'] = batterie_du_devis.trace_simulee({'batterie': declaration}, resultat)
+            return declaration, resultat
+
+    def test_p94_02_la_batterie_du_devis_est_simulee_comme_le_devis(self):
+        """Le devis vend deux packs, l'étape Électrique ne dit rien : la simulation les compte, en autoconsommation."""
+        declaration, resultat = self._batterie_du_devis((2, ''))
+
+        self.assertEqual(declaration['strategie'], 'autoconso')
+        self.assertEqual(declaration['provenance'], {'produit': 'devis', 'packs': 'devis', 'strategie': 'devis'})
+        self.assertEqual(declaration['groupes'][0]['packs'], 2)
+        self.assertIsNotNone(resultat['batterie']['total'], resultat['batterie']['motif_absence'])
+        self.assertEqual(resultat['simulation'], {'batterie_du_devis': {'produit': self.produit.pk, 'packs': 2}})
+        # Une stratégie SAISIE l'emporte.
+        declaration, _ = self._batterie_du_devis((2, ''), saisie={'strategie': 'backup', 'reserve_backup_kwh': 2.0})
+        self.assertEqual(declaration['strategie'], 'backup')
+        self.assertNotIn('strategie', declaration['provenance'])
+
+    def test_p94_02_batterie_du_devis_que_la_simulation_ne_prend_pas(self):
+        """Deux lignes (le devis les additionne), la seule option « avec », ou l'installation CHOISIE sans batterie."""
+        for lignes, document in ((((1, ''), (2, '')), None), (((1, 'avec'),), None),
+                                 (((1, ''),), {'scenario': 'reseau', 'scenarioSource': 'choix'})):
+            with self.subTest(lignes=lignes, document=document):
+                declaration, resultat = self._batterie_du_devis(*lignes, document=document)
+                self.assertNotIn('strategie', declaration)
+                self.assertIsNone(resultat['batterie']['total'])
+                self.assertEqual(resultat['simulation'], {})
+
+    def test_p94_02_simuler_a_la_main_compte_la_batterie_omise_et_une_seule_fois(self):
+        contexte = {'batterie': self._batterie_du_devis((2, ''))[0]}
+        refaire = batterie_du_devis.a_refaire_a_la_main
+        ancien = {'batterie': {'groupes': [], 'motif_absence': bloc.MOTIF_SANS_STRATEGIE + ' À renseigner.'}}
+        self.assertTrue(refaire(ancien, contexte))
+        self.assertFalse(refaire(ancien, {'batterie': {}}))  # le devis ne vend plus de batterie
+        for fait in ({'groupes': [{'groupe': 'G'}]}, {'groupes': [], 'motif_absence': 'Fiche sans rendement.'}):
+            self.assertFalse(refaire({'batterie': fait}, contexte))
+
+    def test_p94_02_la_batterie_du_devis_changee_perime_la_simulation_qui_la_compte(self):
+        resultat = self._batterie_du_devis((2, ''))[1]
+        document, motif = {'zones': []}, batterie_du_devis.motif_batterie_changee
+
+        def lire(quantite, range_=resultat):
+            lues = [{'element': 'batterie', 'produit': self.produit.pk, 'variante': '', 'quantite': quantite}]
+            with mock.patch('apps.calepinage.services.devis._devis_lie_actif', return_value=object()), \
+                    mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis', return_value=lues):
+                return motif(range_, document, self.calepinage)
+
+        self.assertEqual(lire(Decimal('2.00')), '')
+        self.assertEqual(lire(3), batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE)
+        # Rangé avant cette règle, sans trace : servi, jamais périmé en masse.
+        self.assertEqual(lire(3, {'simulation': {'hash_entree': 'x'}}), '')
 
     def test_sans_batterie_ni_devis_aucune_declaration(self):
         self.assertEqual(self._declaration(None), {})

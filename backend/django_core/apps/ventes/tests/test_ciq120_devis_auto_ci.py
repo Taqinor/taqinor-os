@@ -454,7 +454,7 @@ class DevisAutoCITests(_Base):
         self.assertIn(self.onduleur.nom, erreur.message)
         self.assertNotIn('rentable', erreur.message)
         # ADEV86 (D-ACI-3=b) — le refus dit la cause de phase.
-        self.assertIn('aucun onduleur C&I monophasé éligible', erreur.message)
+        self.assertIn('aucun onduleur commerce et industrie monophasé éligible', erreur.message)
 
     # ── ADEV86 (D-ACI-3=b) : le C&I s'ouvre au monophasé ───────────────────
 

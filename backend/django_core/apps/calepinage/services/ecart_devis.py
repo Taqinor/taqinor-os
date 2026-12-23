@@ -122,7 +122,6 @@ def cles_ecart_devis(calepinage, p50, complete=True, blocs=None):
 #: ``phrase`` accompagne les taux partout où ils se lisent (le client compris), le ``geste`` reste à l'atelier.
 PHRASE_SANS_LA_BATTERIE_DU_DEVIS = (
     "Simulation faite sans la batterie du devis%s : la couverture et l'autoconsommation ne la comptent pas.")
-GESTE_BATTERIE_DU_DEVIS = ("Pour la compter, désignez-la à l'étape Électrique, puis relancez la simulation.")
 
 
 def batterie_du_devis_non_simulee(calepinage, blocs):
@@ -135,15 +134,17 @@ def batterie_du_devis_non_simulee(calepinage, blocs):
     if not isinstance(taux, (int, float)) or isinstance(taux, bool) or (blocs.get('batterie') or {}).get('groupes'):
         return None
     from .arbitrage_devis import _lignes_du_devis
+    from .batterie_du_devis import geste_pour_la_compter
     from .devis import _devis_lie_actif
 
     devis = _devis_lie_actif(calepinage)
-    if devis is None or not any(ligne['element'] == 'batterie' for ligne in _lignes_du_devis(devis)):
+    lignes = _lignes_du_devis(devis) if devis is not None else []
+    if not any(ligne['element'] == 'batterie' for ligne in lignes):
         return None
     reference = devis.reference or ''
     return {'reference': reference,
             'phrase': PHRASE_SANS_LA_BATTERIE_DU_DEVIS % (' ' + reference if reference else ''),
-            'geste': GESTE_BATTERIE_DU_DEVIS}
+            'geste': geste_pour_la_compter(blocs.get('batterie'), lignes, getattr(calepinage, 'roof_layout', None))}
 
 
 def _ecart_devis(calepinage, p50):

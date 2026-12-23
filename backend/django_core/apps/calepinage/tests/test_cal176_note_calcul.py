@@ -198,6 +198,36 @@ class MiseEnPageTest(SimpleTestCase):
         html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
         self.assertIn('<th>Production annuelle P90</th><td>—</td>', html)
 
+    def test_p95_14_jamais_un_tableau_de_pertes_vide(self):
+        def html(donnees):
+            return _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
+
+        # Postes déclarés : le tableau d'avant.
+        self.assertIn('<h2>Pertes déclarées</h2>', self.html)
+        self.assertNotIn('Pertes retenues par la simulation', self.html)
+        # Aucun poste déclaré : les pertes comptées par la simulation, seulement elles.
+        donnees = resultat()
+        donnees['pertes'] = []
+        etape = {'gain': False, 'motif_omission': '', 'source': 'societe'}
+        donnees['cascade']['etapes'] = [
+            dict(etape, etape='salissure', libelle='Salissure', perte_pct=2.04),
+            dict(etape, etape='iam', libelle='Incidence', perte_pct=0.0),
+            dict(etape, etape='bifacial', libelle='Face arrière', perte_pct=3.0, gain=True),
+            dict(etape, etape='spectral', libelle='Correction spectrale', perte_pct=None,
+                 motif_omission='Effet non modélisé.')]
+        retenues = html(donnees)
+        self.assertIn('<h2>Pertes retenues par la simulation</h2><table><tr><th>Poste</th><th>Part</th>'
+                      '<th>Source</th></tr><tr><td>Salissure</td><td>2,0', retenues)
+        self.assertIn('<td>réglage société</td></tr></table>', retenues)
+        for absent in ('Pertes déclarées', 'Incidence', 'Face arrière', 'Correction spectrale'):
+            self.assertNotIn(absent, retenues)
+        # Rien de compté, ou aucune cascade : aucun bloc.
+        for cascade in ({'etapes': []}, None):
+            donnees['cascade'] = cascade
+            vide = html(donnees)
+            self.assertNotIn('Pertes', vide)
+            self.assertIn('<h2>Production attendue</h2>', vide)
+
     def test_les_avertissements_et_la_source_du_repere_sont_en_clair(self):
         # Lot 69 D2/D3 : aucune clé technique, aucun point décimal imprimé.
         donnees = resultat()

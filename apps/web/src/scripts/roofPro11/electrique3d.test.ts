@@ -31,6 +31,7 @@ import {
   creerCoucheElectrique,
   creerMarqueur,
   etiquettesChaines, // ACAL1944
+  ajusterEtiquettesChaines, // R92-05
   calqueElectriqueVisible, // T4-X7-015
   brancherCalqueElectrique, // T4-X7-015
   estTypeEquipement,
@@ -247,6 +248,23 @@ describe('ACAL1944 — chaîne servie ⇒ étiquette « Chaîne n » et pastille
     });
     expect(chevauche(rect(pilules[0]), rect(pilules[1]))).toBe(false); // les deux pilules ne se recouvrent pas non plus
     expect(pilules[1].position.x).toBeCloseTo(1.8, 9); // à l'aplomb de SA chaîne
+  });
+  it('R92-05 — carte dézoomée : les pilules sont grossies jusqu’à la taille lisible, sans se recouvrir ; de près, taille d’origine', () => {
+    const chaines = [0, 1, 2, 3].map((i) => ({ libelle: `Chaîne ${i + 1}`, couleur: { r: 0, g: 0, b: 1 }, points: [[i * 2, 0, 7] as const] }));
+    const groupe = etiquettesChaines(chaines);
+    const [largeurM, hauteurM] = [groupe.children[0].scale.x, groupe.children[0].scale.y];
+    const vue = (pxParMetre: number) => new THREE.Matrix4().makeScale(pxParMetre / 500, pxParMetre / 500, 1).elements; // écran 1000 × 1000 px
+    expect(ajusterEtiquettesChaines(groupe, vue(10), 1000, 1000)).toBe(true);
+    for (const e of groupe.children) {
+      expect(e.scale.x * 10).toBeCloseTo(96, 6);
+      expect(e.scale.y * 10).toBeCloseTo(28, 6);
+    }
+    groupe.children.forEach((a, i) => groupe.children.slice(i + 1).forEach((b) => {
+      expect(Math.abs(a.position.x - b.position.x) < a.scale.x && Math.abs(a.position.y - b.position.y) < a.scale.y).toBe(false);
+    }));
+    expect(ajusterEtiquettesChaines(groupe, vue(10), 1000, 1000)).toBe(false); // même vue : rien à refaire
+    ajusterEtiquettesChaines(groupe, vue(200), 1000, 1000);
+    expect([groupe.children[0].scale.x, groupe.children[0].scale.y]).toEqual([largeurM, hauteurM]);
   });
   it('l’onduleur posé porte la pastille « Onduleur » ; les autres organes gardent leur cartouche', () => {
     const base = { lng: -7.6002, lat: 33.5001, altitudeM: null, source: 'saisie' as const };

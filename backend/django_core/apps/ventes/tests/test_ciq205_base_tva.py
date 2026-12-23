@@ -250,6 +250,37 @@ class InvestissementNonChiffreTest(SimpleTestCase):
             [_ligne('Mise en service offerte', 0.0)])
         self.assertIsNone(_omission_investissement(offert))
 
+    def test_installation_ou_transport_a_zero_retient_le_retour(self):
+        """Lot 69 — un brouillon sans prix d'installation ou de transport imprimait un retour calculé SANS ces
+        postes, même quand l'étude ne les nomme pas ainsi. Chiffrés : le retour est servi."""
+        for noms in (('Installation',), ('Transport C&I',), ('Installation', 'Transport')):
+            with self.subTest(noms=noms):
+                bloc = self._devis_chiffre_etude_sans_prix([_ligne(nom, 0.0) for nom in noms])
+                self._assert_non_chiffre(bloc)
+                self.assertEqual(
+                    _omission_investissement(bloc)['motif'], 'investissement incomplet (%d article%s sans prix)' % (
+                        len(noms), 's' if len(noms) > 1 else ''))
+                chiffre = self._devis_chiffre_etude_sans_prix([_ligne(nom, 1000.0) for nom in noms])
+                self.assertIsNone(_omission_investissement(chiffre))
+
+    def test_onduleur_a_zero_d_un_devis_deja_envoye_garde_son_retour(self):
+        """Lot 69 — étude sans article à renseigner, onduleur du devis à 0 MAD : envoyé avant, le client garde
+        retour et flux ; un brouillon les retient."""
+        from apps.ventes.tests.test_ciq210_branchement import _apercu
+
+        def bloc(**reglages):
+            apercu = _apercu('mt')
+            apercu['composition'].update(prix_a_renseigner=[], a_chiffrer_visite=[])
+            return eco.assembler_economie_ci(
+                apercu, investissement={'ht': 400000.0, 'ttc': 480000.0}, mode_installation='industriel',
+                lignes=[_ligne('Panneau 550W générique', 400000.0, panneau=True),
+                        _ligne('Onduleur 50 kW', 0.0, onduleur=True)],
+                controle_lignes=True, reglages=reglages)
+        self._assert_non_chiffre(bloc())
+        recu = bloc(sans_prix_etude=True)
+        self.assertIsNone(_omission_investissement(recu))
+        self.assertIsNotNone(recu['indicateurs']['retour_ans'])
+
     def test_seul_un_devis_deja_envoye_garde_les_articles_de_l_etude(self):
         """R92-11 — brouillon et devis envoyé après la mise en service lisent
         leurs propres lignes ; envoyé avant, il garde ce qu'il a reçu."""
@@ -275,7 +306,10 @@ class InvestissementNonChiffreTest(SimpleTestCase):
             self.assertTrue(garde(statut='envoye', date_envoi=avant))
             self.assertTrue(garde(statut='accepte'))
             self.assertFalse(garde(statut='envoye', date_envoi=apres))
-            self.assertFalse(garde({}, statut='envoye', date_envoi=avant))
+            # Lot 69 — sans article à renseigner aussi : un onduleur à 0 MAD ne retire pas un retour déjà reçu.
+            self.assertTrue(garde({}, statut='envoye', date_envoi=avant))
+            self.assertFalse(garde({}, statut='brouillon'))
+            self.assertFalse(garde({}, statut='envoye', date_envoi=apres))
         with mock.patch.object(rc, 'instant_sans_prix_du_devis',
                                return_value=None):
             self.assertTrue(garde(statut='envoye', date_envoi=apres))

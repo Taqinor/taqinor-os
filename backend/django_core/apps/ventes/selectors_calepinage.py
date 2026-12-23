@@ -348,7 +348,8 @@ ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été rac
 def _ecart_en_mots(devis, calepinage, pose, a_jour):
     """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
     a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
-    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon les chiffres (P94-01). Lecture seule, aucun nombre inventé."""
+    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon les chiffres (P94-01). Lecture seule,
+    aucun nombre inventé."""
     if a_jour is not False:
         return None
     if pose is not False:
@@ -1976,13 +1977,16 @@ def onduleurs_au_raccordement_du_lead(company, lead_id, produits):
 
 
 def empreintes_du_materiel():
-    """Lot 69 — ``(marques épinglées, vivier onduleurs et batteries, lead)`` : les trois empreintes de ce que la
-    composition lit pour choisir le matériel (``domain.catalogue``, ``domain.taille``), rendues au calepinage
+    """Lot 69 — ``(marques épinglées, vivier onduleurs et batteries, lead, catalogue entier)`` : les empreintes de
+    ce que la composition lit pour choisir le matériel (``domain.catalogue``, ``domain.taille``,
+    ``conception.societe``), rendues au calepinage
     par cette porte. Lecture seule, résolues à l'appel."""
+    from .conception.societe import empreinte_catalogue
     from .domain.catalogue import empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries
     from .domain.taille import empreinte_du_lead_pour_le_materiel
 
-    return empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries, empreinte_du_lead_pour_le_materiel
+    return (empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries,
+            empreinte_du_lead_pour_le_materiel, empreinte_catalogue)
 
 
 def conception_du_devis(devis_pk, company):

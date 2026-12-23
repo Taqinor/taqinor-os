@@ -13,7 +13,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 
 // CALX27 — le bandeau « lecture seule » de l'atelier lit `useHasPermission`
 // (store Redux) : ce test rend la page sans Provider, on fige le droit à faux.
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, reinitialiserBoot, brancherBoot, serializeLayout, LAYOUT } from '../../test/toitureDesignHarness'

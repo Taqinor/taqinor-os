@@ -16,7 +16,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 
 // ACAL37 — l'atelier ouvert sur un devis monte les panneaux du MODULE (droits lus
 // sur le store) : on fige le droit, comme les autres tests de l'atelier.
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 // ACAL1347 — pour COMPTER les relevés, les autres lecteurs périodiques du document (résumé 1 s, pose vivante 1,5 s,
 // minuterie du brouillon) se coupent le temps d'un test ; partout ailleurs ils restent les vrais.
 const isoler = vi.hoisted(() => ({ lecteurs: false, brouillon: false, ticBrouillon: null }))
@@ -339,7 +339,8 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       fireEvent.pointerUp(document.body)
       await waitFor(() => expect(within(barre).getByTestId('cal-etat-enregistrement'))
         .toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
-      expect(beforeunloadArme()).toBe(true)
+      // La phrase s'affiche au rendu ; `useDirtyGuard` pose `beforeunload` dans l'effet qui le SUIT.
+      await waitFor(() => expect(beforeunloadArme()).toBe(true))
       await waitFor(() => expect(calepinageApi.calepinages.envoyerBrouillon).toHaveBeenCalledWith(
         expect.anything(), expect.objectContaining({ layout: expect.objectContaining({ zones: RETOUCHE.zones }) })),
       { timeout: 10000 })

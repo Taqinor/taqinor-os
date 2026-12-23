@@ -20,7 +20,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
    PACT13 — la charge utile vient de l'exemple COMMITTÉ, jamais d'un objet tapé à la main.
    ========================================================================== */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import {

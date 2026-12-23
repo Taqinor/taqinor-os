@@ -205,6 +205,7 @@ def _pompage(calepinage):
 
 
 def _simulation(calepinage):
+    from .agregation_electrique import simulation_partielle
     from .comparaison import (
         _hash_de_simulation, simulation_perimee_du_calepinage,
     )
@@ -225,6 +226,12 @@ def _simulation(calepinage):
             'simulation_fraiche', libelle, 'a_regler', 'Périmée',
             cause=motif[:1].upper() + motif[1:] + '.',
             geste='Relancer la simulation', cible=CIBLE_PRODUCTION)
+    # Lot 69 (P95-12) — des panneaux câblés manquent au calcul : la phrase de la note et du rapport, jamais « À jour ».
+    partielle = simulation_partielle(_resultat(calepinage))
+    if partielle:
+        return _controle('simulation_fraiche', libelle, 'a_regler', 'Partielle',
+                         cause=partielle, geste='Relancer la simulation',
+                         cible=CIBLE_PRODUCTION)
     return _controle('simulation_fraiche', libelle, 'ok', 'À jour',
                      cible=CIBLE_PRODUCTION)
 
