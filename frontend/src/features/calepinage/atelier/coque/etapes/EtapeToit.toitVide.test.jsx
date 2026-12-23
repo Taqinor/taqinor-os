@@ -357,7 +357,7 @@ describe('P99-05 — pompage : ni carte « Couvrir la facture » ni facture à r
   it('la carte facture est absente et la taille suit la pompe', async () => {
     calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
     calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { simule: false } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { statut: 'absent' } })
     calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: {} } })
     const surCarte = document.createElement('div')
     document.body.appendChild(surCarte)
