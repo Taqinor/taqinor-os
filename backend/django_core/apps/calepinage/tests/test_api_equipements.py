@@ -641,6 +641,67 @@ class ChoixLigneParLigneTest(BaseApiCalepinage):
                 self.assertEqual(self._vendu('nduleur'), vendu)
                 transaction.set_rollback(True)
 
+    def _par_option(self, mot):
+        """``{option: [(désignation, total vendu)]}`` : les lignes communes PLUS celles de la variante."""
+        vendu = {}
+        for option in ('sans', 'avec'):
+            totaux = {}
+            for li in self.devis.lignes.filter(designation__contains=mot, variante__in=('', option)):
+                totaux[li.designation] = totaux.get(li.designation, 0) + int(li.quantite)
+            vendu[option] = sorted(totaux.items())
+        return vendu
+
+    def _commune_et_variante(self, mot, *, ordre):
+        """Le même article sur une ligne commune et sur une ligne de l'option « avec » : 1 sans, 2 avec."""
+        batterie = mot == 'atterie'
+        self._ne_de_l_atelier(self.HYBRIDE if batterie else self.RESEAU, packs=1 if batterie else None)
+        ancien, nom, prix, fiche = ((self.DYNESS, self.LITHIUM, 21000, 'batterie') if batterie
+                                    else (self.RESEAU, self.HUIT_KW, 19000, None))
+        article = self._article(nom, prix, fiche)
+        self._changer(ancien, article)
+        self._ajouter(article, variante='avec', ordre=ordre)
+        self.assertEqual(self._par_option(mot), {'sans': [(nom, 1)], 'avec': [(nom, 2)]})
+        return ancien, nom
+
+    def test_une_ligne_commune_et_une_de_variante_se_tranchent_ensemble(self):
+        """Une option vend ses lignes communes PLUS les siennes. Garder le devis n'en change aucun total ; garder le
+        calepinage n'y laisse pas l'ancien article à côté du nouveau. Quel que soit l'ordre des deux lignes."""
+        for mot in ('atterie', 'nduleur'):
+            for ordre in (0, 90):
+                for garde in ('devis', 'calepinage'):
+                    with self.subTest(mot=mot, ordre=ordre, garde=garde), transaction.atomic():
+                        designe, _nom = self._commune_et_variante(mot, ordre=ordre)
+                        avant = self._vendu('')
+                        self._choisir(garde)
+                        self._mettre_a_jour()
+                        if garde == 'devis':
+                            self.assertEqual(self._vendu(''), avant)
+                        else:
+                            self.assertEqual(self._par_option(mot), dict.fromkeys(('sans', 'avec'), [(designe, 1)]))
+                        self.assertEqual(self._ecarts()['ecarts'], [])
+                        transaction.set_rollback(True)
+
+    def test_l_article_retire_l_est_aussi_de_la_ligne_de_variante(self):
+        """Le calepinage ne désigne plus l'onduleur : le remplaçant du catalogue prend les deux lignes, et chaque
+        option garde son nombre."""
+        petit = self._article('Onduleur réseau Huawei 3kW Monophasé', 9000)
+        self._ne_de_l_atelier(petit.nom)
+        self._ajouter(petit, variante='avec')
+        self._ne_plus_designer('onduleur_produit', 'nombre_onduleurs')
+        self._mettre_a_jour()
+        self.assertEqual(self._par_option('nduleur'), {'sans': [(self.RESEAU, 1)], 'avec': [(self.RESEAU, 2)]})
+
+    def test_le_devis_et_l_atelier_disent_le_meme_nombre_pour_une_ligne_de_variante(self):
+        from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+        for ordre, nombre in ((0, 2), (90, 1)):  # la ligne comparée est la première : l'option « avec », ou « sans »
+            with self.subTest(ordre=ordre), transaction.atomic():
+                self._commune_et_variante('atterie', ordre=ordre)
+                article, = calepinage_du_devis(Devis.objects.get(pk=self.devis.pk))['articles']
+                ecart, = self._ecarts()['ecarts']
+                self.assertEqual((article['devis']['quantite'], ecart['devis']['quantite']), (nombre, nombre))
+                transaction.set_rollback(True)
+
     def test_un_devis_envoye_a_deux_lignes_ne_bouge_pas(self):
         self._deux_lignes_du_meme_onduleur()
         Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')

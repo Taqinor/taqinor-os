@@ -34,16 +34,25 @@ def _entier(valeur):
 
 
 def lignes_jumelles(ligne, lignes):
-    """Les AUTRES ``lignes`` comptées du même produit, dans la même option du devis (deux lignes d'une pièce valent
-    une ligne de deux). Fonction PURE."""
-    return [li for li in lignes if li.pk != ligne.pk and ligne.produit_id is not None
-            and li.produit_id == ligne.produit_id and (li.variante or '') == (ligne.variante or '')
-            and getattr(li, 'compte_dans_totaux', True) and li.quantite]
+    """Les AUTRES ``lignes`` comptées du même produit vendues avec la ``ligne`` (deux lignes d'une pièce valent une
+    ligne de deux) : celles de sa variante, et toutes quand l'une est COMMUNE, puisqu'une option vend ses lignes
+    communes plus les siennes. Fonction PURE."""
+    memes = [li for li in lignes if li.pk != ligne.pk and ligne.produit_id is not None
+             and li.produit_id == ligne.produit_id and getattr(li, 'compte_dans_totaux', True) and li.quantite]
+    if ligne.variante and all(li.variante for li in memes):
+        return [li for li in memes if li.variante == ligne.variante]
+    return memes
+
+
+def _total_de_l_option(option, lignes):
+    """Ce que l'``option`` (« sans » ou « avec ») vend de ces ``lignes`` : les communes plus les siennes."""
+    return sum(li.quantite for li in lignes if (li.variante or '') in ('', option))
 
 
 def ecart_article(element, ligne, produit, nombre, lignes=()):
-    """Les deux articles côte à côte : celui de la ``ligne`` du devis (au total de ses :func:`lignes_jumelles` parmi
-    ``lignes``), celui que le calepinage désigne.
+    """Les deux articles côte à côte : celui de la ``ligne`` du devis (au total que son option en vend, ses
+    :func:`lignes_jumelles` parmi ``lignes`` comprises ; une ligne commune se lit dans l'option « sans »), celui que
+    le calepinage désigne.
     Marque, puissance et capacité nominale viennent de la fiche du produit ; la puissance d'un onduleur sans
     fiche est lue à son nom. ``None`` quand rien ne la dit. Aucun prix."""
     from apps.stock.selectors import caracteristiques_materiel
@@ -59,7 +68,7 @@ def ecart_article(element, ligne, produit, nombre, lignes=()):
 
     return {'element': element, 'libelle': LIBELLES[element],
             'devis': cote(ligne.produit, ligne.designation or '',
-                          ligne.quantite + sum(li.quantite for li in lignes_jumelles(ligne, lignes))),
+                          _total_de_l_option(ligne.variante or 'sans', [ligne, *lignes_jumelles(ligne, lignes)])),
             'calepinage': cote(produit, produit.nom, nombre)}
 
 
@@ -164,21 +173,31 @@ def _saisie_a_la_main(ligne):
 
 def poser_l_article(ligne, lignes, produit, famille, avertissements, *, nombre=None, choisi=False):
     """``creation_calepinage._poser_produit`` pour un article que le devis porte peut-être sur PLUSIEURS lignes
-    (:func:`lignes_jumelles` parmi ``lignes``). Le bon produit au bon total : aucune quantité ne bouge. Sinon une
-    seule ligne reste, au ``nombre`` désigné (à défaut au total), et c'est dit ; sauf si l'une porte une saisie à la
-    main que l'utilisateur n'a pas ``choisi`` de remplacer : elles sont gardées, et c'est dit."""
+    (:func:`lignes_jumelles` parmi ``lignes``). Le bon produit au bon total d'une option : aucune quantité ne bouge.
+    Sinon une seule ligne reste, au ``nombre`` désigné (à défaut au total), commune si l'une l'était, et c'est dit ;
+    sauf si l'une porte une saisie à la main que l'utilisateur n'a pas ``choisi`` de remplacer : elles sont gardées,
+    et c'est dit. Sans nombre désigné, des lignes de variantes différentes changent d'article chacune à sa quantité :
+    le total de chaque option est gardé."""
     from .creation_calepinage import _poser_produit
 
     jumelles = lignes_jumelles(ligne, lignes)
     if not jumelles:
         return _poser_produit(ligne, produit, famille, avertissements, nombre=nombre, choisi=choisi)
-    total, ancien, combien = sum(li.quantite for li in (ligne, *jumelles)), ligne.designation or '', len(jumelles) + 1
-    if ligne.produit_id == produit.pk and nombre in (None, total):
+    portent, ancien = [ligne, *jumelles], ligne.designation or ''
+    combien, variantes = len(portent), {li.variante or '' for li in portent}
+    options = ('sans', 'avec') if '' in variantes else variantes
+    totaux = {_total_de_l_option(option, portent) for option in options}
+    if ligne.produit_id == produit.pk and (nombre is None or nombre in totaux):
         return _poser_produit(ligne, produit, famille, avertissements, choisi=choisi)
-    if not choisi and any(_saisie_a_la_main(li) for li in (ligne, *jumelles)):
+    if not choisi and any(_saisie_a_la_main(li) for li in portent):
         avertissements.append(LIGNES_SAISIES_GARDEES % (ancien, combien))
         return False
-    _poser_produit(ligne, produit, famille, avertissements, nombre=nombre or total, choisi=choisi)
+    if not nombre and len(variantes) > 1:
+        return any([_poser_produit(li, produit, famille, avertissements, choisi=choisi) for li in portent])
+    _poser_produit(ligne, produit, famille, avertissements, nombre=nombre or max(totaux), choisi=choisi)
+    if ligne.variante and '' in variantes:
+        ligne.variante = ''
+        ligne.save(update_fields=['variante'])
     for jumelle in jumelles:
         jumelle.delete()
     avertissements.append(UNE_SEULE_LIGNE % (ancien, combien, produit.nom, _entier(ligne.quantite) or ligne.quantite))
