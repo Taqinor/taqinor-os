@@ -494,7 +494,7 @@ def resultat_calepinage_public(calepinage_id, servi):
         'calcule_le': (_texte_ou_null(servi.get('calcule_le'))
                        if simule else None),
         'simulation_perimee': servi.get('simulation_perimee') is True,
-        'motif': ('' if simule else
+        'motif': ('' if simule and not servi.get('simulation_perimee') else
                   (str(servi.get('motif') or '').strip()
                    or MOTIF_RESULTAT_NON_SIMULE)),
         'complet': complet,

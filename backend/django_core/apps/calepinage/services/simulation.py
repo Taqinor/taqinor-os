@@ -1304,7 +1304,7 @@ def motif_resultat_a_relancer(resultat, document, porteur=None, *, lie=None):
 
     return (_periode.motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)
             or _agr.motif_absents(resultat, document, lie or porteur) or conso_changee(resultat, document, porteur)
-            or _bat.motif_batterie_changee(resultat, document, porteur))
+            or _bat.motif_batterie_changee(resultat, document, lie or porteur))
 
 
 def _ajouter_avertissement(blocs, texte):
