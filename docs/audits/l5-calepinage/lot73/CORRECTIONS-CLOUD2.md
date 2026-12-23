@@ -30,7 +30,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | T7 tri (lignes `[ ]` et `[BLOCKED…]`) | — | — | FAIT (section T7) |
 | T8 nomenclature, câble « non calculée » | `lot69/cloud2-nomenclature` | `67338227` | FAIT (301 + 218 tests OK) |
 | T8 restes : terre forfaitaire, métré partiel | `lot69/cloud2-nomenclature-restes` | `95ddac5c` | FAIT (2 commits, contient `67338227` ; 222 tests OK) |
-| T8 reste : ligne de câble à quantité 0 sur un devis | `lot69/cloud2-cable-devis-zero` | — | en cours (constat à établir d'abord, opus) |
+| T8 reste : ligne de câble à quantité 0 sur un devis | `lot69/cloud2-cable-devis-zero` | `54a79730` | FAIT — DES TOTAUX CLIENT CHANGENT sur les nouveaux calculs : À RELIRE avant fusion |
 | T9 liste des calepinages (composition en cache, pagination) | `lot69/cloud2-liste-rapide` | `6e2a4de5` | FAIT avec une limite (premier affichage) ; écran non joué |
 
 ### ALERTE — ACAL2175 fusionnée à moitié
@@ -105,6 +105,16 @@ Sur la base, `services/empreinte_livrable.py` sert `VERSION_RENDU = 3` alors que
 - Gardes : flake8, `lint-imports` 22/0, placement, `check_services_appeles`, `check_api_shapes` OK ; `check_forme_code` : les 4 constats de la base.
 - ROUGES DE LA BASE `4ecaa8811b` reproduits par l'agent sans son code (pour le banc de test) : `test_calx390` a16 ; `test_la_file_a_traiter_ne_calcule_rien_du_moteur` (127 > 122 requêtes) ; `test_la_marque_porte_la_cle_du_logo_jamais_ses_balises` (`3 != 4`, corrigé par `lot69/cloud2-version-rendu`) ; `test_p93_07_apercu_dit_la_batterie_demandee_et_non_proposee` (`(1, []) != (2, [])`).
 - À rejouer : `/calepinage` avec plus de 24 lignes, « Suivant » (lignes gardées, boutons grisés) ; réseau coupé, « Suivant » → liste intacte, message et « Réessayer » ; réseau rétabli, « Réessayer » → page 2 ; réseau coupé, taper une recherche → liste gardée, pagination grisée.
+
+### Câble à 0 m sur un devis — `lot69/cloud2-cable-devis-zero` @ `54a79730e44d1f39dbbc7ae896507ae046216d0c` — FAIT (opus), À RELIRE : des totaux changent
+
+- Constat 1 VRAI (`ventes/electrical_service.py`) : `dc_m` / `ac_m` surchargé à 0 donnait une ligne de câble à 0 m (et −5 donnait −5 m) ; un DC vide ou illisible donnait 10 m PRÉSENTÉS COMME SAISIS, un AC vide 15 m présentés comme saisis. Corrigé (`995c9f53606`, + `ConceptionElectrique.jsx`) par la règle EXISTANTE : longueur du calepinage lié, sinon forfait ANNONCÉ 30 m DC / 15 m AC ; l'écran interne nomme « Liaison DC (m) » / « Liaison AC (m) » et la longueur retenue.
+- Constat 2 VRAI dans le code (`ventes/domain/bordereau.py`, `None` → 1) mais atteignable seulement par un bordereau stocké anormal. Corrigé (`54a79730e44`) : quantité absente, illisible ou ≤ 0 → ligne omise + avertissement interne qui nomme le champ.
+- CHIFFRES QUI CHANGENT, nouveaux calculs seulement (l'annexe technique du PDF imprime ces quantités) : surcharge DC à 0 → la ligne passe de 0 m à 60 m sur le devis d'essai, donc un total client PLUS ÉLEVÉ ; DC vide → 10 m devient 30 m ; AC vide → reste 15 m, seule la provenance est corrigée. Le câble AC C&I à 10 m n'est pas touché. Aucun golden régénéré.
+- Devis figés : un test prouve qu'un devis envoyé ou accepté garde étude à 0, empreinte, ligne et total (il était déjà vert avant : étude stockée relue telle quelle, 409 sur accepté, le bordereau ne retire rien d'un devis envoyé). Un recalcul EXPLICITE sur un devis envoyé reste possible et tracé (règle existante).
+- Exécuté (Postgres migré) : rouge avant (`0.0 != 60.0`), `pv41` + `pv47` + `test_acal_empreinte_livrable` : 82 tests, 1 échec = `3 != 4` de la base. Vitest 32/32, eslint, `lint-imports` 22/0, placement, services appelés OK. Une passe large de 365 tests a été faite AVANT les dernières retouches et non rejouée après. Rendu PDF réel et écran : non vus.
+- Limites : (a) DC et AC partagent une seule provenance : {DC 0, AC 22} reste « surcharge » dans l'étude, seul le message après recalcul dit que le DC est supposé ; (b) un BROUILLON qui stocke déjà 0 n'est corrigé qu'au prochain recalcul — envoyé sans recalcul, il garde 0 ; pour le lever, un contrôle « Prêt à envoyer ? » signalant un câble à 0 m (non fait) ; (c) une ligne à 0 m déjà posée sur un brouillon n'est pas corrigée seule.
+- `check_forme_code` contre `origin/main` : 5 constats hérités de la base `d8adb7a1` (dont `test_pret_a_envoyer`, `resynchronisation`), aucun dans les fichiers de la branche.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
