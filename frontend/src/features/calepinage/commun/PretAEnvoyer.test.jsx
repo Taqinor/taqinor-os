@@ -569,7 +569,7 @@ describe('PretAEnvoyer — lent n’est pas échoué (H3)', () => {
   // du rail, donc rangé par la table).
   const ETAPE_SERVIE = {
     visite_validee: 'documents', approbation_a_jour: 'documents', conception_perimee: 'documents',
-    pentes_confirmees: 'toit', obstacle_hors_pan: 'toit', pans_vides: 'panneaux',
+    pentes_confirmees: 'toit', obstacle_hors_pan: 'toit', pans_superposes: 'toit', pans_vides: 'panneaux',
     kwc_coherent: 'panneaux', taille_sans_facture: 'toit', ombrage_chiffre: 'resultats', un_seul_chiffre: 'resultats',
     kwh_declare: 'resultats', hypotheses_conso: 'resultats',
     verdict_electrique: 'electrique', materiel_designe: 'electrique', tension_froid: 'electrique', tension_chaud: 'electrique',
