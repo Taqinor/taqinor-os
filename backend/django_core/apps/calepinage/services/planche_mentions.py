@@ -87,4 +87,4 @@ def _date_du_pied(moment=None):
         from django.utils import timezone
 
         moment = timezone.localtime(timezone.now())
-    return moment.strftime('%d/%m/%Y')
+    return 'Émis le %s' % moment.strftime('%d/%m/%Y')
