@@ -38,10 +38,13 @@
 .chantiers-v2 .ch-auj__surtitre { display: block; font-size: 13px; font-weight: 500; color: var(--ch-texte-2); }
 
 /* Bloc navy : chantiers en cours et répartition par étape. */
-/* ACHT1402 (N4) — maquette : le bloc navy a la largeur de « À régler maintenant »
-   (500 px chacun) ; même part (5) ici, les chiffres voisins prennent 2,4. */
+/* ACHT1402 (N4, lot 3 écart 6) — maquette à 1440 : bloc navy 500 px, trois chiffres de
+   256 px ; rangée basse 500 / 484 / 300 px. Une part flex se répartit HORS marges
+   intérieures (52 px pour le bloc navy, 44 px pour les autres) : les parts sont donc
+   les largeurs de la maquette moins ces marges (448 et 212 en haut ; 456, 440 et 256
+   en bas), ce qui donne les largeurs exactes à 1440 et les mêmes proportions ailleurs. */
 .chantiers-v2 .ch-auj__encours {
-  flex: 5 1 0;
+  flex: 448 1 0;
   min-width: 0;
   box-sizing: border-box;
   display: flex;
@@ -85,7 +88,7 @@
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
 }
-.chantiers-v2 .ch-auj__chiffre { flex: 2.4 1 0; padding: 20px 22px; }
+.chantiers-v2 .ch-auj__chiffre { flex: 212 1 0; padding: 20px 22px; }
 .chantiers-v2 .ch-auj__valeur { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 0; font-size: 14px; color: var(--ch-texte-3); }
 .chantiers-v2 .ch-auj__valeur strong { font: 700 38px/1 var(--ch-police-titre); letter-spacing: -0.02em; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-auj__vide { font-size: 14px; color: var(--ch-texte-3); }
@@ -93,9 +96,9 @@
 
 /* Rangée basse. */
 .chantiers-v2 .ch-auj__panneau { padding: 22px; }
-.chantiers-v2 .ch-auj__regler { flex: 5 1 0; padding-bottom: 16px; }
-.chantiers-v2 .ch-auj__terrain { flex: 4.2 1 0; gap: 14px; }
-.chantiers-v2 .ch-auj__semaine { flex: 3 1 0; }
+.chantiers-v2 .ch-auj__regler { flex: 456 1 0; padding-bottom: 16px; }
+.chantiers-v2 .ch-auj__terrain { flex: 440 1 0; gap: 14px; }
+.chantiers-v2 .ch-auj__semaine { flex: 256 1 0; }
 .chantiers-v2 .ch-auj__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .chantiers-v2 .ch-auj__tete > .ch-auj__titre { white-space: nowrap; }
 .chantiers-v2 .ch-auj__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; color: var(--ch-texte-1); }
@@ -202,7 +205,7 @@
 /* Les 7 prochains jours. */
 .chantiers-v2 .ch-auj__jours { margin-top: 12px; margin-bottom: 16px; font-size: 13px; }
 .chantiers-v2 .ch-auj__jours > li { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--ch-filet); }
-.chantiers-v2 .ch-auj__jour { flex: none; width: 50px; font-weight: 600; }
+.chantiers-v2 .ch-auj__jour { flex: none; width: 50px; font-weight: 600; white-space: nowrap; }
 .chantiers-v2 .ch-auj__jour-lignes { color: var(--ch-texte-3); }
 .chantiers-v2 .ch-auj__jour-lignes > [data-chantier='oui'] { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__deplacer { font-weight: 600; color: var(--ch-refus); }

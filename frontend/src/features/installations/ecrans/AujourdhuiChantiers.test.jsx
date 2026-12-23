@@ -256,4 +256,17 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
     expect(sansCommentaires).not.toMatch(/font:(?!\s*inherit\s*;)[^;]*\binherit\b/)
     expect(regle('.chantiers-v2 .ch-auj__bouton--or')).toMatch(/font-weight:\s*700/)
   })
+
+  it('écart 6 — largeurs de la maquette à 1440 : 500 + 3 × 256 en haut, 500 / 484 / 300 en bas (parts hors marges intérieures)', () => {
+    // Part flex = largeur de la maquette moins les marges intérieures du bloc (52 px navy, 44 px ailleurs).
+    const part = (sel) => Number(/flex:\s*(\d+) 1 0/.exec(regle(sel))?.[1])
+    expect(part('.chantiers-v2 .ch-auj__encours') + 52).toBe(500)
+    expect(part('.chantiers-v2 .ch-auj__chiffre') + 44).toBe(256)
+    expect(part('.chantiers-v2 .ch-auj__regler') + 44).toBe(500)
+    expect(part('.chantiers-v2 .ch-auj__terrain') + 44).toBe(484)
+    expect(part('.chantiers-v2 .ch-auj__semaine') + 44).toBe(300)
+    // 1440 − 32 (marges) − 76 (rail) − 16 = 1316 px pour l'écran, écarts de 16 px.
+    expect(500 + 3 * 256 + 3 * 16).toBe(1316)
+    expect(500 + 484 + 300 + 2 * 16).toBe(1316)
+  })
 })
