@@ -291,6 +291,39 @@ def _avertir_sans_batterie(avertissements, hybride):
             'batterie tarifée.')
 
 
+def _ajouter_la_batterie(verrou, lignes, gamme, avertissements):
+    """La batterie voulue qui manque au devis : ``(le devis en porte une, lignes ajoutées)``. Sans batterie à poser,
+    la raison est dite. Extrait de :func:`reconcilier`."""
+    hybride = next(
+        (li.produit for li in lignes
+         if _classe_ligne(li, _is_hybrid_inverter)
+         and getattr(li, 'produit', None) is not None), None)
+    if hybride is None:
+        hybride = _pick_product(
+            verrou.company, _is_hybrid_inverter,
+            role='onduleur_hybride', gamme=gamme)
+    # COP2-V3 — un devis à composition IMPOSÉE reprend SA batterie
+    # (jamais le choix catalogue) ; plus tarifée : rien n'est posé.
+    batterie, nombre_impose, imposee_manquante = batterie_de_resynchro(
+        verrou, _pick_batterie(
+            verrou.company, onduleur=hybride, gamme=gamme, accepte=article_est_batterie),
+        avertissements)
+    if batterie is None:
+        if not imposee_manquante:
+            _avertir_sans_batterie(avertissements, hybride)
+        return False, 0
+    if any(li.produit_id == batterie.pk for li in lignes):
+        return True, 0  # déjà au devis, sous un nom que rien d'autre ne dit « batterie »
+    creer_ligne(
+        verrou, produit=batterie, designation=batterie.nom,
+        quantite=Decimal(str(nombre_impose or 1)),
+        prix_unitaire=Decimal(batterie.prix_vente),
+        # QJR226 — même correction que la ligne panneau : la
+        # batterie créée par la resynchro SUIT l'existant.
+        remise=Decimal('0'), ordre=_ordre_suivant(verrou))
+    return True, 1
+
+
 def _onduleur_huawei_present(lignes):
     """Une ligne d'onduleur (réseau ou hybride) Huawei parmi ``lignes`` ?"""
     from apps.ventes.domain.composition import _classe_kit_de_ligne
@@ -1015,34 +1048,8 @@ def reconcilier(devis, intention):
             # (et non celui que la composition aurait choisi — on ne remplace
             # jamais l'onduleur en place). À défaut d'hybride sur le devis, on
             # se rabat sur celui du catalogue, puis sur le mot-clé (PVG4).
-            _hybride_du_devis = next(
-                (li.produit for li in lignes
-                 if _classe_ligne(li, _is_hybrid_inverter)
-                 and getattr(li, 'produit', None) is not None), None)
-            if _hybride_du_devis is None:
-                _hybride_du_devis = _pick_product(
-                    verrou.company, _is_hybrid_inverter,
-                    role='onduleur_hybride', gamme=gamme)
-            # COP2-V3 — un devis à composition IMPOSÉE reprend SA batterie
-            # (jamais le choix catalogue) ; plus tarifée : rien n'est posé.
-            batterie, nombre_impose, imposee_manquante = batterie_de_resynchro(
-                verrou, _pick_batterie(
-                    verrou.company, onduleur=_hybride_du_devis, gamme=gamme, accepte=article_est_batterie),
-                avertissements)
-            if batterie is None and not imposee_manquante:
-                _avertir_sans_batterie(avertissements, _hybride_du_devis)
-            elif batterie is not None and any(li.produit_id == batterie.pk for li in lignes):
-                a_batterie = True  # déjà au devis, sous un nom que rien d'autre ne dit « batterie »
-            elif batterie is not None:
-                creer_ligne(
-                    verrou, produit=batterie, designation=batterie.nom,
-                    quantite=Decimal(str(nombre_impose or 1)),
-                    prix_unitaire=Decimal(batterie.prix_vente),
-                    # QJR226 — même correction que la ligne panneau : la
-                    # batterie créée par la resynchro SUIT l'existant.
-                    remise=Decimal('0'), ordre=_ordre_suivant(verrou))
-                lignes_modifiees += 1
-                a_batterie = True
+            a_batterie, ajoutees = _ajouter_la_batterie(verrou, lignes, gamme, avertissements)
+            lignes_modifiees += ajoutees
         elif not veut_batterie and a_batterie and not devis_deux_options:
             # L-2OPT — sur un devis « Les deux », la batterie EST l'option
             # « avec » : un calepinage qui n'en veut pas décrit l'option
