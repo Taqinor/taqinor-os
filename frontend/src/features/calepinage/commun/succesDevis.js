@@ -18,19 +18,23 @@ export function phraseSuccesDevis(apercu, version) {
   return `Devis ${reference ? `${reference} ` : ''}mis à jour${detail.length ? ` : ${detail.join(', ')}` : ''}.`
 }
 
+/** Le stockage d'onglet, s'il répond : indisponible ou illisible rend `null` (le message a déjà été montré). */
+function surSession(action) {
+  try { return action(window.sessionStorage) } catch { return null }
+}
+
 export function annoncerSuccesDevis(calepinageId, phrase) {
   toastSuccess(phrase)
-  try { sessionStorage.setItem(cle(calepinageId), JSON.stringify({ phrase, a: Date.now() })) } catch { /* indisponible */ }
+  surSession((s) => s.setItem(cle(calepinageId), JSON.stringify({ phrase, a: Date.now() })))
 }
 
 /** Oublie la phrase gardée : la page ne s'est pas rechargée, elle a déjà été lue. */
 export function oublierSuccesDevis(calepinageId) {
-  try { sessionStorage.removeItem(cle(calepinageId)) } catch { /* indisponible */ }
+  surSession((s) => s.removeItem(cle(calepinageId)))
 }
 
 export function redireSuccesDevis(calepinageId) {
-  let garde = null
-  try { garde = JSON.parse(sessionStorage.getItem(cle(calepinageId))) } catch { /* indisponible ou illisible */ }
+  const garde = surSession((s) => JSON.parse(s.getItem(cle(calepinageId))))
   oublierSuccesDevis(calepinageId)
   if (garde?.phrase && Date.now() - garde.a < DUREE_MS) toastSuccess(garde.phrase)
 }
