@@ -14,7 +14,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | T5 tri des 56 lignes `[ ]` | — | — | fait (lecture du code seulement, section T5 ci-dessous) |
 | T5 ACAL2174 rapport d'étude avec état servi | `lot69/cloud2-acal2174` | — | en cours |
 | T5 ACAL2175 pose au sol vers la conception | `lot69/cloud2-acal2175` | — | en cours |
-| T5 ACAL2177 annonce de l'onduleur appliqué | `lot69/cloud2-acal2177` | — | en cours |
+| T5 ACAL2177 annonce de l'onduleur appliqué | `lot69/cloud2-acal2177` | `5e0f2375` | PARTIELLE : annonce faite, heure d'en-tête non faite (voir section) |
 | T5 ACAL2178 | — | — | non lancée : corps de tâche à écrire (le plan dit « à écrire après la décision »), partie pompe réservée |
 
 ## Environnement de test de cette session
@@ -25,6 +25,19 @@ fermé) avec les deux buckets, base de test migrée à froid puis clonée une fo
 
 À noter : T1 à T4 ont été lancées ensemble (consigne de l'orchestrateur du portable, huit agents). T3 et T4 peuvent
 toutes deux toucher `apps/calepinage/services/simulation.py` (lignes différentes) : conflit possible à l'assemblage.
+
+## Constat sur la base (pas de cette session)
+
+`python scripts/check_forme_code.py --base origin/main` échoue déjà sur `lot69/base-73b` (`e5151fc3`) : `[FICHIER_MUR] frontend/src/pages/ventes/ToitureDesign.jsx : fichier de 2007 lignes : +30 lignes logiques nettes > budget 0`. Fichier réservé, non touché ici. Les branches de cette session sont jugées sur « aucun constat de plus ».
+
+## ACAL2177 — `lot69/cloud2-acal2177` @ `5e0f2375044111acabfc49cf632060bc816ff8e1` — PARTIELLE
+
+- Existant relevé : la carte de l'étape annonçait déjà (`toastSuccess('Onduleur enregistré')`, `EtapeElectrique.jsx::apresChoix`) ; l'onglet Matériel n'annonçait rien.
+- Fait : `frontend/src/features/calepinage/electrique/MaterielElectrique.jsx` — même toast après « Appliquer », puis relecture de « Prêt à envoyer ? » (`surEnregistre`, absent de ce chemin). Un refus n'annonce rien. `ConfigurationsOnduleur.jsx` inchangé (sinon double toast sur la carte).
+- Exécuté : `npx vitest run` sur `MaterielElectrique.test.jsx` — rouge avant (`Tests 1 failed | 15 passed (16)`, toast jamais appelé), vert après avec `EtapeElectrique.carteOnduleur.test.jsx` (`Test Files 2 passed`, `Tests 59 passed`) ; eslint OK ; `check_test_placement` OK ; `check_forme_code` : le seul constat est celui de la base.
+- NON FAIT — heure d'en-tête : elle vaut `versions.derniere_le`, le `created_at` de la dernière `CalepinageVersion` (`apps/calepinage/views/calepinages.py:1903-1919`) ; `services/electrique.py:931 enregistrer_entree` ne crée aucune version. Deux voies, à trancher : horodater la saisie électrique et la servir dans le détail (contrat à mettre à jour), ou créer une version à chaque saisie (l'historique change). Dans les deux cas `CoqueAtelier.jsx::useDetailServi` doit relire le détail après une saisie électrique. Le test ne couvre pas l'heure.
+- Effet visible : un toast de plus dans l'onglet Matériel. Le choix par la liste déroulante du même onglet reste sans annonce (hors tâche).
+- À rejouer (bureau puis 390 × 844), calepinage modifiable, étape Électrique : (1) Réglages avancés > Matériel > « Comparer avec d'autres onduleurs » > Appliquer : toast « Onduleur enregistré », « Retenu » déplacé ; (2) carte > « Comparer avec N autres onduleurs » > Appliquer : même toast, heure d'en-tête inchangée (reste ouvert).
 
 ## T5 — tri des tâches ouvertes de PLAN_AUDIT_CALEPINAGE.md (base e5151fc3)
 
