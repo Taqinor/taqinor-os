@@ -361,9 +361,57 @@ def onduleur_du_devis(calepinage):
     return pris
 
 
+#: R92-12 — l'onduleur du devis lié ne vaut que pour SON champ : la pose compte aujourd'hui un autre nombre de panneaux.
+MESSAGE_DEVIS_LIE_D_UNE_AUTRE_TAILLE = (
+    'onduleur du devis lié (« %s ») non proposé : le devis porte %d panneaux, la pose en compte %d')
+
+
+def onduleur_du_calepinage_lie(calepinage):
+    """R92-12 — ``(identifiant, phrase)`` : l'onduleur d'un calepinage LIÉ à son devis quand ni la désignation ni la
+    conception du lead n'en donnent un. Avant « Générer le devis », il venait de la composition à blanc
+    (:func:`onduleur_du_devis`), qui ne se rejoue plus une fois le devis lié : la carte Électrique repassait « à
+    désigner » et les chaînes étaient perdues. Dans l'ordre :
+
+    * l'onduleur CÂBLÉ par la dernière simulation (:data:`CLE_ONDULEUR_RETENU`), pour le même nombre de panneaux
+      (``modules``) : si le devis en porte un autre, ``arbitrage_devis`` demande lequel garder, en montrant les deux ;
+    * sinon celui du devis lié, quand son option retenue n'en porte qu'UN modèle, pour autant de panneaux que la pose.
+
+    Toujours un produit ACTIF de la société. ``(None, phrase)`` : le devis compte un autre nombre de panneaux ;
+    ``(None, None)`` : rien à proposer (pas de devis lié, onduleur désigné à la main, décision en cours). Lecture
+    seule."""
+    from .devis_retenu import conception_du_devis_lie
+    from .electrique import CLE_SIMULATION
+    from .equipements import _panneaux_poses, _produit_actif
+    from .variantes import onduleur_designe_a_la_main
+
+    if _ONDULEUR_EN_DECISION.get() or not getattr(calepinage, 'devis_id', None) \
+            or getattr(calepinage, 'company_id', None) is None or onduleur_designe_a_la_main(calepinage):
+        return None, None
+    poses = _panneaux_poses(calepinage, None)
+    if not poses:
+        return None, None
+    en_tete = (getattr(calepinage, 'resultat', None) or {}).get(CLE_SIMULATION)
+    cable = en_tete.get(CLE_ONDULEUR_RETENU) if isinstance(en_tete, dict) else None
+    if isinstance(cable, dict) and cable.get('modules') == poses:
+        pris = _produit_actif(calepinage.company, cable.get('produit'), 'onduleur')
+        if pris is not None:
+            return pris, None
+    devis = conception_du_devis_lie(calepinage) or {}
+    portes = {ligne.get('produit'): ligne.get('designation') for ligne in devis.get('onduleurs') or ()}
+    prevus = (devis.get('module') or {}).get('quantite')
+    if len(portes) != 1 or None in portes or not prevus:
+        return None, None
+    (identifiant, nom), = portes.items()
+    if prevus != poses:
+        return None, MESSAGE_DEVIS_LIE_D_UNE_AUTRE_TAILLE % (nom, prevus, poses)
+    return _produit_actif(calepinage.company, identifiant, 'onduleur'), None
+
+
 #: Liste sans composition — la clé de ``resultat.simulation`` où la simulation range l'onduleur qu'elle a retenu :
 #: ``{produit, nombre, devis, entrees, brouillon}`` (``devis`` : ce que :func:`onduleur_du_devis` a rendu,
-#: ``entrees`` : :func:`_empreinte_des_entrees_onduleur`, ``brouillon`` : l'aperçu rendait un brouillon). Pas de
+#: ``entrees`` : :func:`_empreinte_des_entrees_onduleur`, ``brouillon`` : l'aperçu rendait un brouillon). ``modules`` :
+#: le nombre de panneaux câblés sur lui, ``None`` pour une désignation du vendeur (elle vit dans l'entrée, et n'a plus
+#: cours une fois retirée) ; lu par :func:`onduleur_du_calepinage_lie`. Pas de
 #: provenance : personne ne la lit (celle du matériel reste dans ses blocs). Absente des résultats d'avant.
 CLE_ONDULEUR_RETENU = 'onduleur_retenu'
 
@@ -411,8 +459,12 @@ def onduleur_retenu_a_ranger(calepinage, conception, materiel, *substitutions):
     lu l'onduleur du devis (son mémo sur l'instance, même clé) ; sinon la liste compose comme avant."""
     if any(valeur is not None for valeur in substitutions) or getattr(calepinage, 'pk', None) is None:
         return {}
+    from .equipements import _panneaux_poses
+    from .variantes import onduleur_designe_a_la_main
+
     range_ = {'produit': ((materiel or {}).get('produits') or {}).get('onduleur'),
-              'nombre': getattr(conception, 'nombre_onduleurs', None)}
+              'nombre': getattr(conception, 'nombre_onduleurs', None),
+              'modules': None if onduleur_designe_a_la_main(calepinage) else _panneaux_poses(calepinage, None)}
     cle, garde = _cle_de_l_onduleur_du_devis(calepinage), calepinage.__dict__.get('_onduleur_du_devis')
     if garde is not None and garde[0] == cle:
         range_.update(devis=garde[1], entrees=_empreinte_des_entrees_onduleur(calepinage, cle),
