@@ -261,7 +261,7 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
   const val = (n, unite, ton) => ({ n, unite, ton })
   const lignes = [
     { Icon: Camera, label: 'Photos du jour', tab: 'photos', valeur: bilan?.photos == null ? null : val(bilan.photos, bilan.photos > 1 ? 'prises' : 'prise') },
-    { Icon: ListChecks, label: 'Check-list du chantier', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
+    { Icon: ListChecks, label: 'Check-list', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
     { Icon: ScanBarcode, label: 'Numéros de série', tab: 'serials', valeur: !series ? null : series.total != null ? val(series.faits, `sur ${series.total}`) : val(series.faits, series.faits > 1 ? 'saisis' : 'saisi') },
   ]
   return (

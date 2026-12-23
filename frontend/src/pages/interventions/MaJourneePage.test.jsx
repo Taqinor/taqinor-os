@@ -491,7 +491,9 @@ describe('MaJourneePage (ACHT1341)', () => {
       .toHaveTextContent(`${stop.checklist.faits} / ${stop.checklist.total}`)
     expect(within(maintenant).getByRole('progressbar', { name: 'Check-list du chantier' }))
       .toHaveAttribute('aria-valuenow', String(stop.checklist.faits))
-    expect(within(afaire).getByRole('button', { name: /^Check-list du chantier/ })).toBeInTheDocument()
+    // Lot 3, écart 3 — la ligne dit « Check-list » (maquette), sur une ligne.
+    expect(within(afaire).getByRole('button', { name: /^Check-list \d|^Check-list Tout/ })).toBeInTheDocument()
+    expect(afaire).not.toHaveTextContent('Check-list du chantier')
     const ensuite = screen.getByRole('region', { name: 'Ensuite' })
     expect(within(ensuite).getByText(new RegExp(data.demain.client_nom))).toBeInTheDocument()
     // ACHT1342 — « jour 2 sur 4 » (arrêt) et « jour 3 sur 4 » (demain) : rang servi.
