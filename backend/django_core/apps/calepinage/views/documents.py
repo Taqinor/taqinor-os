@@ -45,6 +45,8 @@ from rest_framework.renderers import JSONRenderer
 # ── CALX297 — le rapport d'étude (PDF) ──────────────────────────────────────
 @extend_schema(
     responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
+               202: inline_serializer('CalepinageRapportPreparation', {
+                   'etat': drf_serializers.CharField()}),
                409: REPONSE_REFUS_ETAT},
     parameters=[
         OpenApiParameter(
@@ -62,12 +64,18 @@ from rest_framework.renderers import JSONRenderer
 def rapport_etude_pdf(self, request, pk=None):
     """CALX297 — le rapport d'étude : site, système, pertes, production…
 
-    * **200** — le PDF, nommé d'après le calepinage ;
-    * **400** — aucun résultat de moteur, ou une donnée refusée (clé de coût,
-      températures illisibles) : le motif français et le champ NOMMÉ ;
+    ACAL2174 — la mise en page dure : la route répond aussitôt par l'état de la
+    préparation, à redemander jusqu'à l'issue.
+
+    * **200** — PRÊT : le PDF, nommé d'après le calepinage (tout de suite quand
+      la version remise est à jour) ;
+    * **202** — EN COURS : ``{"etat": "en_cours"}`` ;
+    * **409** — ÉCHEC : aucun résultat de moteur, une donnée refusée (clé de
+      coût, températures illisibles) ou une préparation interrompue, motif
+      français sous le champ NOMMÉ ; la demande suivante relance ;
     * **403** — ``?regenerer=1`` sans le droit de remettre un document.
     """
-    from ..services.rapport import RapportRefuse, rendre_rapport
+    from ..services.rapport import RapportRefuse
     from .sorties import MIME_PDF, nom_de_livrable, reponse_de_fichier
 
     calepinage = self.get_object()  # borné société par get_queryset
@@ -78,29 +86,36 @@ def rapport_etude_pdf(self, request, pk=None):
     if regenerer and not PeutGererCalepinage().has_permission(request, self):
         raise PermissionDenied(
             "Vous n'avez pas le droit de régénérer ce rapport.")
-    # CALX307 (clôture M4) — la sélection de sections de la SOCIÉTÉ
-    # s'applique au rendu : ``None`` = toutes les sections, le rapport
-    # d'aujourd'hui octet pour octet ; un réglage invalide est REFUSÉ en
-    # nommant ``sections`` (RapportRefuse, attrapé ci-dessous).
-    from ..selectors import parametres_de_societe
+    from ..services.documents import preparation_rapport
     from ..services.documents.versions_document import (
         octets_de_la_version_a_jour,
     )
     from ..services.documents.libelles_document import resolution_langue
-    from ..services.rapport.sections_societe import sections_retenues
     try:
-        sections = sections_retenues(
-            parametres_de_societe(calepinage.company))
         # Sans ``?langue=``, le rapport suit la langue du client : la version
         # cherchée est celle de cette langue, jamais le français par défaut.
         # Une version déjà REMISE dont les entrées n'ont pas bougé est servie
         # telle quelle : le rapport coûte trop cher à remettre en page.
+        demandee = resolution_langue(calepinage, langue)['demandee']
         octets = None if regenerer else octets_de_la_version_a_jour(
-            calepinage, 'rapport_etude',
-            resolution_langue(calepinage, langue)['demandee'])
-        octets = octets or rendre_rapport(
-            calepinage, company=calepinage.company, langue=langue,
-            sections=sections)
+            calepinage, 'rapport_etude', demandee)
+        # La REMISE (``remise_document``) attend les octets : rendu sur place.
+        if not octets and not getattr(request, 'rendu_immediat', False):
+            etat = preparation_rapport.etat_de_la_preparation(
+                calepinage, user=request.user, langue=langue,
+                langue_demandee=demandee)
+            if etat is not None:
+                if etat['etat'] == preparation_rapport.EN_COURS:
+                    return Response(etat, status=status.HTTP_202_ACCEPTED)
+                if etat['etat'] == preparation_rapport.ECHEC:
+                    return Response({etat['champ']: etat['motif']},
+                                    status=status.HTTP_409_CONFLICT)
+                octets = etat['octets']
+        # CALX307 (clôture M4) — la sélection de sections de la SOCIÉTÉ
+        # s'applique au rendu ; un réglage invalide est REFUSÉ en nommant
+        # ``sections`` (RapportRefuse, attrapé ci-dessous).
+        octets = octets or preparation_rapport.octets_du_rapport(
+            calepinage, langue)
     except RapportRefuse as refus:
         return Response({refus.champ or 'resultat': str(refus)},
                         status=status.HTTP_409_CONFLICT)

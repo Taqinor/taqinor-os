@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 
 import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { readFileSync } from 'node:fs'
 import { formatDateTime } from '../../../lib/format'
 import { join } from 'node:path'
@@ -76,6 +76,10 @@ import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
 const APP = 'calepinage'
 const NOM = 'calepinage_documents'
 
+// ACAL2174 — les états servis de la préparation du rapport, lus dans le même échantillon que le serveur.
+const preparation = () => documentContrat(APP, 'rapport_etude').preparation
+const reponseEnCours = () => ({ status: preparation().en_cours.statut,
+  data: new Blob([JSON.stringify(preparation().en_cours.corps)]), headers: {} })
 const documentDe = (variante, code) =>
   exempleContrat(APP, NOM, variante).documents.find((d) => d.code === code)
 
@@ -1475,6 +1479,47 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('ACAL2174 — « en cours » s’interroge jusqu’au fichier : pas de « Relancer » pendant, un seul téléchargement', async () => {
+    servir()
+    calepinageApi.calepinages.telechargerDocument
+      .mockResolvedValueOnce(reponseEnCours())
+      .mockResolvedValueOnce({ status: 200, data: new Blob(['%PDF']), headers: {} })
+    monter()
+    const icone = await screen.findByTestId('cal-docs-telecharger-rapport_etude')
+    vi.useFakeTimers()
+    try {
+      await act(async () => { fireEvent.click(icone) })
+      expect(downloadBlob).not.toHaveBeenCalled()
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent(/Préparation en cours/)
+      expect(screen.queryByTestId('cal-docs-attente-relancer')).toBeNull()
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
+      expect(downloadBlob).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ACAL2174 — « en cours » puis échec : le motif servi en clair et « Relancer »', async () => {
+    servir()
+    calepinageApi.calepinages.telechargerDocument
+      .mockResolvedValueOnce(reponseEnCours())
+      .mockRejectedValueOnce({ response: { status: preparation().echec.statut,
+        data: new Blob([JSON.stringify(preparation().echec.corps)]) } })
+    monter()
+    const icone = await screen.findByTestId('cal-docs-telecharger-rapport_etude')
+    vi.useFakeTimers()
+    try {
+      await act(async () => { fireEvent.click(icone) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(await screen.findByTestId('cal-docs-attente-relancer')).toBeVisible()
+    expect(screen.getByText(preparation().echec.corps.resultat)).toBeVisible()
+    expect(downloadBlob).not.toHaveBeenCalled()
   })
 
   it('une pièce indisponible est grisée avec son motif servi, jamais un bouton mort', async () => {

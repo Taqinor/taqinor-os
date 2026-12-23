@@ -27,7 +27,12 @@ export function outilsPdfPresents() {
  * Rend { statut, type, taille, debut, fichier } (fichier = null si le corps est vide).
  */
 export async function telecharger(page, chemin, nom) {
-  const reponse = await page.request.get(`${BASE_API}${chemin}`)
+  let reponse = await page.request.get(`${BASE_API}${chemin}`)
+  // ACAL2174 — 202 = préparation en cours : la même route est redemandée.
+  for (let essai = 0; reponse.status() === 202 && essai < 100; essai += 1) {
+    await new Promise((suite) => { setTimeout(suite, 3000) })
+    reponse = await page.request.get(`${BASE_API}${chemin}`)
+  }
   const corps = await reponse.body().catch(() => Buffer.alloc(0))
   const dossierDocs = join(SORTIE, 'documents')
   mkdirSync(dossierDocs, { recursive: true })

@@ -36,7 +36,20 @@ LAYOUT_PLANCHE_SIMULABLE = dict(copy.deepcopy(_LAYOUT_PLANCHE),
 __all__ = ['LAYOUT_SIMULABLE', 'LAYOUT_PLANCHE_SIMULABLE', 'MATERIEL',
            'PivotSansBase', 'exiger_bibliotheques_pdf',
            'calepinage_simule_reel', 'modifier_la_conception',
-           'patch_materiel', 'patch_servi_frais', 'texte_des_lignes_svg']
+           'patch_materiel', 'patch_servi_frais', 'texte_des_lignes_svg',
+           'get_apres_preparation']
+
+
+def get_apres_preparation(api, url, *args, **kwargs):
+    """ACAL2174 — le GET tel que l'écran le mène : si la préparation part
+    (202), la tâche s'exécute sur place (aucun travailleur en test) puis la
+    même route est redemandée. Rend la réponse de l'issue."""
+    with mock.patch('celery.app.task.Task.delay', autospec=True,
+                    side_effect=lambda tache, **kw: tache.apply(kwargs=kw)):
+        reponse = api.get(url, *args, **kwargs)
+        if reponse.status_code == 202:
+            reponse = api.get(url, *args, **kwargs)
+    return reponse
 
 
 class PivotSansBase:

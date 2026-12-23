@@ -34,6 +34,7 @@ import copy
 from django.contrib.contenttypes.models import ContentType
 from apps.calepinage.models import Calepinage
 from apps.records.models import Activity
+from .acal_livrables_helpers import get_apres_preparation
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_cal171_planche import LAYOUT
 from .test_calx308_diagramme_pertes_svg import RESULTAT
@@ -187,8 +188,8 @@ class JournalEnBaseTest(BaseApiCalepinage):
         with mock.patch(
                 'apps.calepinage.services.electrique.resultat_calepinage',
                 return_value=copy.deepcopy(RESULTAT)):
-            reponse = self.api.get(
-                f'{url_detail(self.calepinage.pk)}rapport-etude.pdf/')
+            reponse = get_apres_preparation(
+                self.api, f'{url_detail(self.calepinage.pk)}rapport-etude.pdf/')
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(self._lignes_document(self.calepinage).count(), 0)
 
