@@ -452,8 +452,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
     brutes = (roof_layout or {}).get('exclusionZones')
     for rang, zone in enumerate(brutes if isinstance(brutes, (list, tuple))
                                 else [], start=1):
-        if not isinstance(zone, dict):
-            continue
+        if not isinstance(zone, dict) or zone.get('nature') == 'PREFEREE':
+            continue  # une zone préférée porte des modules : jamais « libre »
         points = [local(lat, lng)
                   for lat, lng in _points_geo(zone.get('vertices'), 'lnglat')]
         if len(points) < 3:
@@ -1070,14 +1070,14 @@ def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
     if any(o['provenance'] not in ('RELEVE', 'MESURE', '') for o in obstacles):
         entrees.append((ORANGE, '#ffffff', 'Obstacle à confirmer'))
     if geometrie.get('zones_interdites'):
-        entrees.append((ORANGE, 'none', 'Zone interdite ou réservée'))
+        entrees.append((ORANGE, 'none', 'Zone laissée libre (sans panneau)'))
         vues = []
         for zone in geometrie['zones_interdites']:
             source = zone.get('source')
             if source and source not in vues:
                 vues.append(source)
                 entrees.append((ORANGE, 'none',
-                                'Zone interdite ou réservée — %s' % source))
+                                'Zone laissée libre (sans panneau) — %s' % source))
     return tuple(entrees)
 
 

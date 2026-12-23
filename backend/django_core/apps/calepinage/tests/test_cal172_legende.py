@@ -32,7 +32,7 @@ class LegendeTest(SimpleTestCase):
         self.assertIn('Module posé', libelles)
         self.assertIn('Obstacle relevé', libelles)
         # Aucune zone interdite dans ce document : aucune entrée non plus.
-        self.assertNotIn('Zone interdite ou réservée', libelles)
+        self.assertNotIn('Zone laissée libre (sans panneau)', libelles)
         self.assertNotIn('Obstacle à confirmer', libelles)
 
     def test_le_plan_de_pose_nomme_ses_modules(self):
