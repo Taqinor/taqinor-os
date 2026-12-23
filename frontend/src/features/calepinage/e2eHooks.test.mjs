@@ -858,6 +858,13 @@ export const ALL_HOOKS = [
   // ── AtelierPanneaux.jsx (complément L5) ──
   'cal-conception-auto',
   'cal-conception-auto-message',
+  // ── atelier/BandeauBrouillon.jsx (R105-2 — sorti de pages/ventes/ToitureDesign.jsx) ──
+  'cal-brouillon-bandeau',
+  'cal-brouillon-detail',
+  'cal-brouillon-detail-toggle',
+  'cal-brouillon-ignorer',
+  'cal-brouillon-perime',
+  'cal-brouillon-reprendre',
   // ── atelier/BandeauConceptionRapide.jsx (ACAL1007) ──
   'cal-conception-rapide',
   'cal-conception-rapide-verifier',

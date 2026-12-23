@@ -6,6 +6,8 @@ import calepinageApi from '../../../api/calepinageApi'
 import { store } from '../../../store'
 import { normaliserTextureToit } from '../../crm/workspace/photoToit'
 import { construireCle, effacerBrouillon, memoriserReprise } from '../brouillon'
+import { effacerBrouillonsPerimes, rebaserBrouillonPerime } from '../brouillonPerime.js'
+import { creerStockageMiroir } from '../brouillonServeur.js'
 import { stockageBrouillonLocal, stockageSessionLocal } from './contexteAtelier.js'
 
 export function useConsultationPan({
@@ -52,6 +54,15 @@ export function useReprisesBrouillon({
       setGenError('Reprise impossible : le stockage local de ce navigateur est indisponible.')
       return
     }
+    // R105-2 — brouillon d'avant un changement fait ailleurs : re-rangé sous l'empreinte SERVIE (copie serveur comprise),
+    // pour qu'un second rechargement le propose encore tant qu'il n'est pas enregistré.
+    if (brouillon.perime) {
+      const base = stockageBrouillonLocal()
+      rebaserBrouillonPerime({
+        storage: base, calepinageId, utilisateurId: utilisateurCourantId, hashBase: hashBaseBrouillon,
+        miroir: creerStockageMiroir({ base, calepinageId, envoyer: calepinageApi.calepinages.envoyerBrouillon }),
+      }, brouillon)
+    }
     setBrouillonPropose(null)
     window.location.reload()
   }
@@ -66,6 +77,12 @@ export function useReprisesBrouillon({
     window.location.reload()
   }
   const ignorerBrouillon = () => {
+    // R105-2 — le brouillon d'avant un changement fait ailleurs s'efface sous ses anciennes clés (geste choisi).
+    if (brouillonPropose?.perime) {
+      effacerBrouillonsPerimes({
+        storage: stockageBrouillonLocal(), calepinageId, utilisateurId: utilisateurCourantId, hashBase: hashBaseBrouillon,
+      })
+    }
     setBrouillonPropose(null)
     // T4-X8-010 — « Effacer ce brouillon » efface CE brouillon pour de bon : la copie locale (sa clé, empreinte serveur de
     // l'ouverture) — sinon le bandeau revenait à chaque ouverture — et, ACAL400, la copie SERVEUR. De nouveaux gestes

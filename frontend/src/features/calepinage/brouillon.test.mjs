@@ -17,8 +17,9 @@ import assert from 'node:assert/strict'
 import {
   construireCle, hacherLayout, lireBrouillon, ecrireBrouillon, effacerBrouillon,
   brouillonPertinent, creerGestionnaireBrouillon,
-  purgerBrouillonsOrphelins, memoriserReprise, consommerReprise, estPanneReseau,
+  memoriserReprise, consommerReprise, estPanneReseau,
 } from './brouillon.js'
+import { brouillonPerimeAProposer, effacerBrouillonsPerimes, rebaserBrouillonPerime } from './brouillonPerime.js'
 import { baseServeur, brouillonEcritParCePoste, brouillonLocalAProposer, creerStockageMiroir, empreinteSansVue, lireBrouillonServeur, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, suivreGestes } from './brouillonServeur.js'
 import { documentContrat } from '../../test/fixtures/contractSamples.js'
 
@@ -506,29 +507,93 @@ test('premier tic sans geste → aucune écriture (les deux modes)', () => {
   }
 })
 
-test('clé = empreinte serveur, purge des autres clés', () => {
+test('R105-2 — le dossier a changé ailleurs : le brouillon n’est plus purgé en silence, il est proposé « modifié depuis »', () => {
   const storage = stockageFactice()
   const empreinte = 'a'.repeat(64)
+  const ids = { calepinageId: 41, utilisateurId: 7 }
   // Le jeton SERVEUR (design-context / réponse d'écriture) est la clé, tel quel.
-  const courante = construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: empreinte })
+  const courante = construireCle({ ...ids, hashBase: empreinte })
   assert.equal(courante, `calepinage_brouillon:41:7:${empreinte}`)
-  const perimee = construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: 'b'.repeat(64) })
+  const perimee = construireCle({ ...ids, hashBase: 'b'.repeat(64) })
+  const plusVieille = construireCle({ ...ids, hashBase: 'e'.repeat(64) })
+  const identique = construireCle({ ...ids, hashBase: 'f'.repeat(64) })
   const autreUtilisateur = construireCle({ calepinageId: 41, utilisateurId: 8, hashBase: 'c'.repeat(64) })
   const autreCalepinage = construireCle({ calepinageId: 42, utilisateurId: 7, hashBase: 'd'.repeat(64) })
-  for (const cle of [courante, perimee, autreUtilisateur, autreCalepinage]) {
-    ecrireBrouillon(storage, cle, { zones: [] })
-  }
-  assert.equal(purgerBrouillonsOrphelins({
-    storage, calepinageId: 41, utilisateurId: 7, hashBase: empreinte,
-  }), 1)
-  assert.ok(lireBrouillon(storage, courante))
-  assert.equal(lireBrouillon(storage, perimee), null)
+  const servi = { zones: [{ id: 'z1' }] }
+  const monTravail = { zones: [{ id: 'z1' }, { id: 'z2' }] }
+  ecrireBrouillon(storage, perimee, monTravail, '2026-12-20T10:00:00.000Z')
+  ecrireBrouillon(storage, plusVieille, { zones: [{ id: 'vieux' }] }, '2026-12-19T10:00:00.000Z')
+  ecrireBrouillon(storage, identique, { zones: [{ id: 'z1' }] }, '2026-12-21T10:00:00.000Z') // rien de non enregistré
+  for (const cle of [autreUtilisateur, autreCalepinage]) ecrireBrouillon(storage, cle, { zones: [] })
+  const propose = brouillonPerimeAProposer({ storage, ...ids, hashBase: empreinte, layoutServi: servi })
+  // Le plus récent qui porte un travail non enregistré ; il dit qu'il date d'avant le changement.
+  assert.deepEqual(propose, { layout: monTravail, horodatage: '2026-12-20T10:00:00.000Z', perime: true })
+  // Rien n'a été retiré sans le dire — sauf la copie IDENTIQUE au document servi, qui ne portait rien.
+  assert.ok(lireBrouillon(storage, perimee))
+  assert.ok(lireBrouillon(storage, plusVieille))
+  assert.equal(lireBrouillon(storage, identique), null)
   assert.ok(lireBrouillon(storage, autreUtilisateur))
   assert.ok(lireBrouillon(storage, autreCalepinage))
-  // Storage défaillant : 0, jamais une exception.
-  assert.equal(purgerBrouillonsOrphelins({
-    storage: stockageQuiLeve(), calepinageId: 41, utilisateurId: 7, hashBase: empreinte,
-  }), 0)
+  // Aucun brouillon d'une autre empreinte : rien à proposer. Storage défaillant : `null`, jamais une exception.
+  assert.equal(brouillonPerimeAProposer({ storage: stockageFactice(), ...ids, hashBase: empreinte, layoutServi: servi }), null)
+  assert.equal(brouillonPerimeAProposer({ storage: stockageQuiLeve(), ...ids, hashBase: empreinte, layoutServi: servi }), null)
+})
+
+test('R105-2 — les deux gestes : « reprendre sur la nouvelle version » re-range le brouillon sous l’empreinte servie, « effacer » retire tout', () => {
+  const ids = { calepinageId: 41, utilisateurId: 7 }
+  const [ancienne, nouvelle] = ['b'.repeat(64), 'a'.repeat(64)]
+  const monTravail = { zones: [{ id: 'z1' }, { id: 'z2' }] }
+  const preparer = () => {
+    const storage = stockageFactice()
+    ecrireBrouillon(storage, construireCle({ ...ids, hashBase: ancienne }), monTravail, '2026-12-20T10:00:00.000Z')
+    ecrireBrouillon(storage, construireCle({ calepinageId: 41, utilisateurId: 8, hashBase: ancienne }), { zones: [] })
+    return storage
+  }
+  // Reprendre : le même brouillon (même date), sous la clé de la version servie ; un rechargement le retrouve.
+  let storage = preparer()
+  const ecrits = []
+  const estBrouillon = (cle) => cle.startsWith('calepinage_brouillon:')
+  const miroir = {
+    getItem: storage.getItem,
+    setItem: (cle, v) => { if (estBrouillon(cle)) ecrits.push(cle); storage.setItem(cle, v) },
+    // Le miroir n'efface AUCUN brouillon : son effacement partirait au serveur après la copie tout juste renvoyée.
+    removeItem: (cle) => { assert.equal(estBrouillon(cle), false); storage.removeItem(cle) },
+  }
+  assert.equal(rebaserBrouillonPerime({ storage, miroir, ...ids, hashBase: nouvelle }, { layout: monTravail, horodatage: '2026-12-20T10:00:00.000Z', perime: true }), true)
+  assert.deepEqual(lireBrouillon(storage, construireCle({ ...ids, hashBase: nouvelle })), { layout: monTravail, horodatage: '2026-12-20T10:00:00.000Z' })
+  assert.deepEqual(ecrits, [construireCle({ ...ids, hashBase: nouvelle })]) // parti par le miroir : la copie serveur suit
+  assert.equal(lireBrouillon(storage, construireCle({ ...ids, hashBase: ancienne })), null)
+  assert.equal(brouillonPerimeAProposer({ storage, ...ids, hashBase: nouvelle, layoutServi: { zones: [] } }), null)
+  // Effacer (geste choisi) : plus aucun brouillon d'une autre empreinte pour ce compte ; celui d'un collègue reste.
+  storage = preparer()
+  assert.equal(effacerBrouillonsPerimes({ storage, ...ids, hashBase: nouvelle }), 1)
+  assert.equal(lireBrouillon(storage, construireCle({ ...ids, hashBase: ancienne })), null)
+  assert.ok(lireBrouillon(storage, construireCle({ calepinageId: 41, utilisateurId: 8, hashBase: ancienne })))
+})
+
+test('R105-2 — enregistrer dans un onglet n’efface pas le brouillon écrit par un AUTRE onglet (même navigateur, même clé)', () => {
+  const storage = stockageFactice()
+  const commun = { storage, calepinageId: 41, utilisateurId: 7, hashBase: 'srv', intervalleSecondes: null }
+  let layoutA = { zones: [{ id: 'z1' }] }
+  let layoutB = { zones: [{ id: 'z1' }] }
+  const ongletA = creerGestionnaireBrouillon({ ...commun, obtenirLayout: () => layoutA })
+  const ongletB = creerGestionnaireBrouillon({ ...commun, obtenirLayout: () => layoutB })
+  ongletA.demarrer(); ongletB.demarrer()
+  layoutA = { zones: [{ id: 'z1' }, { id: 'travail-de-A' }] }
+  assert.equal(ongletA.notifierGeste(), true)
+  // B enregistre SON document (un autre) : le brouillon de A, que B n'a ni écrit ni vu à son ouverture, reste.
+  layoutB = { zones: [{ id: 'z1' }, { id: 'travail-de-B' }] }
+  ongletB.effacerEtAmorcer(layoutB)
+  assert.deepEqual(lireBrouillon(storage, ongletA.cle)?.layout, layoutA)
+  // Témoins : son PROPRE brouillon s'efface à l'enregistrement ; un brouillon déjà là à l'ouverture aussi (P87-3).
+  assert.equal(ongletA.effacerEtAmorcer(layoutA), true)
+  assert.equal(lireBrouillon(storage, ongletA.cle), null)
+  ecrireBrouillon(storage, ongletA.cle, { zones: [{ id: 'vu-a-l-ouverture' }] }, '2026-12-01T08:00:00.000Z')
+  const ongletC = creerGestionnaireBrouillon({ ...commun, obtenirLayout: () => layoutB })
+  ongletC.demarrer()
+  assert.equal(ongletC.effacerEtAmorcer(layoutB), true)
+  assert.equal(lireBrouillon(storage, ongletC.cle), null)
+  for (const g of [ongletA, ongletB, ongletC]) g.arreter()
 })
 
 test('reprise — mémorisée puis consommée UNE fois au boot suivant', () => {
@@ -596,7 +661,7 @@ test('ACAL400 — « aucun-document » part comme l’empreinte vide ; les autre
   assert.deepEqual(envois, [{ layout: { zones: [] }, horodatage: 't', base_empreinte: '' }])
 })
 
-test('ACAL400 — lecture serveur : exemple ⇒ proposé (serveur), exemple_vide ou base différente ⇒ null', async () => {
+test('ACAL400 — lecture serveur : exemple ⇒ proposé (serveur), exemple_vide ⇒ null ; base différente ⇒ proposé « modifié depuis » (R105-2)', async () => {
   const exemple = CONTRAT_BROUILLON.exemple
   const lire = (donnees) => () => Promise.resolve({ data: donnees })
   const propose = await lireBrouillonServeur({
@@ -606,8 +671,12 @@ test('ACAL400 — lecture serveur : exemple ⇒ proposé (serveur), exemple_vide
   assert.equal(await lireBrouillonServeur({
     lire: lire(CONTRAT_BROUILLON.exemple_vide), calepinageId: 41, hashBase: exemple.base_empreinte,
   }), null)
-  assert.equal(await lireBrouillonServeur({
+  // R105-2 — le document a changé ailleurs : le brouillon n'est plus caché, il se dit d'avant le changement.
+  assert.deepEqual(await lireBrouillonServeur({
     lire: lire(exemple), calepinageId: 41, hashBase: 'autre-empreinte',
+  }), { layout: exemple.layout, horodatage: exemple.horodatage, serveur: true, perime: true })
+  assert.equal(await lireBrouillonServeur({
+    lire: lire(exemple), calepinageId: 41, hashBase: 'autre-empreinte', layoutServi: exemple.layout,
   }), null)
   assert.equal(await lireBrouillonServeur({
     lire: () => Promise.reject(new Error('réseau')), calepinageId: 41, hashBase: 'x',

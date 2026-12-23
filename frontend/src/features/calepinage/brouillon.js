@@ -59,8 +59,9 @@
      `calepinage_design_context.json` / `calepinage_layout_section.json`),
      jamais un djb2 de l'objet client (l'ordre des clés jsonb diffère de
      celui de la sérialisation : la clé changeait sans changement réel) ;
-   * à l'ouverture, `purgerBrouillonsOrphelins` retire les autres clés
-     `calepinage_brouillon:<id>:<user>:*` (brouillons d'empreintes périmées) ;
+   * R105-2 — les autres clés `calepinage_brouillon:<id>:<user>:*` (brouillons
+     d'avant un changement fait ailleurs) ne sont plus purgées à l'ouverture :
+     elles sont PROPOSÉES (`brouillonPerime.js`) ;
    * la reprise ne BLOQUE plus le chargement : l'atelier boote sur la
      conception serveur, le bandeau reste non bloquant, et « Reprendre »
      mémorise le brouillon (`memoriserReprise`, sessionStorage) puis recharge —
@@ -228,6 +229,14 @@ export function creerGestionnaireBrouillon({
   // T4-U4-025 — le sondage de repli est ANTI-REBOND : un changement vu à un tic ne s'écrit qu'au tic suivant s'il n'a
   // plus bougé. Un document qui change à chaque lecture (horodatage recalculé) n'envoie donc jamais un PUT par tic.
   let hashEnAttente = null
+  // R105-2 — les brouillons que CE gestionnaire connaît sous sa clé : celui trouvé à l'ouverture et ceux qu'il a écrits.
+  // Tout autre (écrit par un autre onglet du même navigateur) n'est pas à lui : un enregistrement ne l'efface pas.
+  const horodatagesConnus = new Set()
+  const ecrire = (layout) => {
+    const horodatage = new Date().toISOString()
+    horodatagesConnus.add(horodatage)
+    return ecrireBrouillon(storage, cle, layout, horodatage)
+  }
 
   const lireLayout = () => {
     try {
@@ -251,7 +260,7 @@ export function creerGestionnaireBrouillon({
     if (aucunGeste()) { dernierHashEcrit = h; return false }
     if (h === dernierHashEcrit) return false
     dernierHashEcrit = h
-    return ecrireBrouillon(storage, cle, layout)
+    return ecrire(layout)
   }
 
   const enregistrerMaintenant = () => ecrireSiChange()
@@ -289,7 +298,7 @@ export function creerGestionnaireBrouillon({
     }
     hashEnAttente = null
     dernierHashEcrit = h
-    return ecrireBrouillon(storage, cle, layout)
+    return ecrire(layout)
   }
 
   /* P88-Y2 — à la fermeture, on n'attend pas le sondage (jusqu'à 8 s avec l'anti-rebond) : ce qui a changé s'écrit
@@ -305,6 +314,8 @@ export function creerGestionnaireBrouillon({
     demarrer() {
       if (idMinuteur != null) return
       for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.addEventListener?.(nom, aLaFermeture)
+      const dejaLa = lireBrouillon(storage, cle)
+      if (dejaLa) horodatagesConnus.add(dejaLa.horodatage) // R105-2 — vu à l'ouverture (le bandeau l'a proposé)
       // ACAL84 — amorce la référence sur la scène d'ouverture (aucune écriture).
       if (dernierHashEcrit === null) {
         const reference = referenceInitiale()
@@ -344,7 +355,9 @@ export function creerGestionnaireBrouillon({
        fantôme qui revient comme « brouillon d'un autre poste ». (`effacer` seul garde la référence : le renvoi
        après panne réseau doit, lui, laisser re-brouillonner ce qui a été modifié depuis.) */
     effacerEtAmorcer(layoutEnregistre) {
-      const ok = effacerBrouillon(storage, cle)
+      // R105-2 — le brouillon d'un AUTRE onglet (ni écrit ici, ni vu à l'ouverture) reste rangé : il sera proposé.
+      const range = lireBrouillon(storage, cle)
+      const ok = range && !horodatagesConnus.has(range.horodatage) ? false : effacerBrouillon(storage, cle)
       hashEnAttente = null
       // T4-U4-025 — la référence est le document ENREGISTRÉ quand l'appelant le donne : ce qui a changé pendant
       // l'enregistrement part au tic suivant. Sans lui, la scène courante (comportement ACAL1248).
@@ -364,33 +377,6 @@ export function creerGestionnaireBrouillon({
  */
 export function estPanneReseau(err) {
   return !err?.response && err?.code !== 'ECONNABORTED' && err?.code !== 'ETIMEDOUT'
-}
-
-/**
- * ACAL84 — retire les brouillons ORPHELINS de ce calepinage et de cet
- * utilisateur : toute clé `calepinage_brouillon:<id>:<user>:*` autre que celle
- * de l'empreinte serveur courante (`hashBase`). Rend le nombre de clés
- * retirées ; `0` sur tout échec — jamais une exception. Le storage doit
- * exposer `length`/`key(i)` (contrat Web Storage) ; sinon rien n'est purgé.
- */
-export function purgerBrouillonsOrphelins({ storage, calepinageId, utilisateurId, hashBase }) {
-  const s = stockageUtilisable(storage)
-  if (!s || typeof s.key !== 'function') return 0
-  const courante = construireCle({ calepinageId, utilisateurId, hashBase })
-  const prefixe = courante.slice(0, courante.lastIndexOf(':') + 1)
-  try {
-    const aRetirer = []
-    for (let i = 0; i < s.length; i += 1) {
-      const cle = s.key(i)
-      if (typeof cle === 'string' && cle.startsWith(prefixe) && cle !== courante) {
-        aRetirer.push(cle)
-      }
-    }
-    for (const cle of aRetirer) s.removeItem(cle)
-    return aRetirer.length
-  } catch {
-    return 0
-  }
 }
 
 /** ACAL84 — la clé de la reprise demandée (sessionStorage, consommée au boot). */

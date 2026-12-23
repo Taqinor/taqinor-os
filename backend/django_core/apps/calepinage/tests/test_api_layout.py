@@ -175,7 +175,7 @@ class BrouillonServeurTest(BaseApiCalepinage):
 
     Écrire un brouillon ne crée AUCUNE version et ne change ni
     ``layout_hash``, ni l'empreinte « document », ni ``updated_at``, ni le
-    journal (D-ACAL-4/21) ; il est périmé dès que le document change.
+    journal (D-ACAL-4/21) ; il reste rendu quand le document change (R105-2).
     Mutant : ``save()`` au lieu de ``update()`` ⇒ ``updated_at`` bouge, rouge.
     """
 
@@ -260,12 +260,18 @@ class BrouillonServeurTest(BaseApiCalepinage):
                 self.assertIn(phrase, reponse.data[chemin])
                 self.assertIsNone(self.api.get(url).data)
 
-    def test_base_perimee_get_null(self):
+    def test_base_perimee_brouillon_toujours_rendu(self):
+        """R105-2 — le document a changé ailleurs : le brouillon n'est pas caché (il était rendu ``null``, donc perdu sans
+        un mot) ; il revient avec SA base, différente de l'empreinte servie — l'écran dit « modifié depuis »."""
         url = url_brouillon(self.calepinage.pk)
-        self.api.put(url, self._corps(self._base()), format='json')
-        self.assertIsNotNone(self.api.get(url).data)
+        base = self._base()
+        self.api.put(url, self._corps(base), format='json')
         self._poster(self.calepinage.pk, LAYOUT)  # le document change
-        self.assertIsNone(self.api.get(url).data)
+        lu = self.api.get(url).data
+        self.assertIsNotNone(lu)
+        self.assertEqual(lu['layout'], LAYOUT_2)
+        self.assertEqual(lu['base_empreinte'], base)
+        self.assertNotEqual(lu['base_empreinte'], self._base())
 
     def test_un_autre_utilisateur_ne_lit_pas_le_brouillon(self):
         from django.contrib.auth import get_user_model

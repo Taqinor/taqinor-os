@@ -68,7 +68,7 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 import { creerGestionnaireBrouillon, estPanneReseau } from '../../features/calepinage/brouillon'
 import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
 import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
-import { creerStockageMiroir, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
+import { creerStockageMiroir, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
 import { toastInfo } from '../../lib/toast'
@@ -95,6 +95,7 @@ import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 import { contourExploitable } from '../../features/crm/workspace/traceToit'
 import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
 import { useConsultationPan, useReprisesBrouillon, usePhotoToit } from '../../features/calepinage/atelier/useAtelierAnnexes.js'
+import BandeauBrouillon from '../../features/calepinage/atelier/BandeauBrouillon.jsx'
 // CALX129 — bascule plein écran RÉVERSIBLE du conteneur de la scène 3D, MÊME
 // mécanique que celle de `Vue2DPlan.jsx` (CAL104) — voir l'en-tête du module.
 import {
@@ -325,7 +326,6 @@ function AtelierToiture({
   // non bloquant).
   const [hashBaseBrouillon, setHashBaseBrouillon] = useState(null)
   const [brouillonPropose, setBrouillonPropose] = useState(null)
-  const [brouillonDetailOuvert, setBrouillonDetailOuvert] = useState(false) // lot 20 — détail du bandeau, replié au téléphone
   const gestionnaireBrouillonRef = useRef(null)
   const enregistrementEnVolRef = useRef(false) // T4-U4-025 — aucun brouillon pendant un enregistrement réel
   // Lot 56 (rejeu 24) — la file de « Enregistrer le calepinage » : un enregistrement en vol, et AU PLUS UN clic retenu
@@ -1373,51 +1373,7 @@ function AtelierToiture({
           </p>
         )}
 
-        {/* CALX68 — LE BANDEAU DE REPRISE DE BROUILLON. N'existe QUE tant que
-            l'utilisateur n'a pas choisi. ACAL84 — NON BLOQUANT : l'atelier a
-            déjà booté sur la conception serveur ; « Reprendre » recharge sur
-            le brouillon, « Effacer ce brouillon » l'efface — « rien n'est
-            réhydraté sans le geste ». */}
-        {estCalepinage && brouillonPropose && (
-          <div className="cal-brouillon-bandeau rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
-            data-testid="cal-brouillon-bandeau">
-            <p className="cal-brouillon-titre text-xs font-semibold uppercase tracking-wide text-primary-text">
-              {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).titre}
-            </p>
-            <p className={`mt-1 text-sm text-foreground ${brouillonDetailOuvert ? '' : 'hidden'} sm:block`} role="status"
-              data-testid="cal-brouillon-detail">
-              Un brouillon non enregistré du{' '}
-              {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).quand} a été
-              trouvé {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).lieu} — reprendre où vous en étiez, ou
-              l’effacer et garder la dernière conception enregistrée.
-            </p>
-            <button type="button" className="mt-1 text-xs font-semibold text-primary-text underline sm:hidden"
-              data-testid="cal-brouillon-detail-toggle" aria-expanded={brouillonDetailOuvert}
-              onClick={() => setBrouillonDetailOuvert((o) => !o)}>
-              {brouillonDetailOuvert ? 'Masquer le détail' : 'Voir le détail'}
-            </button>
-            <div className="cal-brouillon-actions mt-2 flex flex-wrap gap-2 sm:mt-3 sm:gap-3">
-              <button
-                type="button"
-                onClick={reprendreBrouillon}
-                data-testid="cal-brouillon-reprendre"
-                className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
-              >
-                {/* ACAL2155 — l'étiquette et la date sont deux lignes de la MÊME case : au téléphone la date ne passe plus sous le bouton. */}
-                <span className="cal-brouillon-bouton-libelle">Reprendre le brouillon</span>{' '}
-                <span className="cal-brouillon-bouton-date">{`du ${libelleBrouillonPropose(brouillonPropose).quand}`}</span>
-              </button>
-              <button
-                type="button"
-                onClick={ignorerBrouillon}
-                data-testid="cal-brouillon-ignorer"
-                className="cal-brouillon-bouton inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-muted-foreground sm:px-5 sm:py-3 sm:text-base"
-              >
-                Effacer ce brouillon
-              </button>
-            </div>
-          </div>
-        )}
+        {estCalepinage && <BandeauBrouillon brouillon={brouillonPropose} nom={nomUtilisateurCourant} onReprendre={reprendreBrouillon} onEffacer={ignorerBrouillon} />}
 
         {/* Correction fondateur 24/08 — discret, jamais bloquant : dit
             pourquoi la carte reste au niveau Maroc quand ni épingle ni GPS

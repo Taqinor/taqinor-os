@@ -239,6 +239,27 @@ describe('ToitureDesign — mode devis (PV20)', () => {
     expect(navigateMock).toHaveBeenCalledWith(-1)
   })
 
+  it('R105-2 — brouillon d’avant un enregistrement fait ailleurs : proposé avec « le dossier a été modifié depuis », jamais purgé en silence', async () => {
+    const id = CTX_CAL.calepinage.id
+    const ancienne = `calepinage_brouillon:${id}:anonyme:${'0'.repeat(64)}`
+    window.localStorage.setItem(ancienne, JSON.stringify({ layout: { version: 2, zones: [{ id: 'mon-travail' }] }, horodatage: '2026-10-01T09:00:00.000Z' }))
+    try {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      rendreCalepinage(id)
+      expect(await screen.findByTestId('cal-brouillon-perime')).toHaveTextContent(/le dossier a été modifié depuis/)
+      expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/Brouillon non enregistré du 01\/10\/2026/)
+      expect(screen.getByTestId('cal-brouillon-reprendre')).toHaveTextContent(/Reprendre mon brouillon sur la nouvelle version/)
+      expect(screen.getByTestId('cal-brouillon-detail')).toHaveTextContent(/il remplacera ce qui a été enregistré entre-temps/)
+      expect(window.localStorage.getItem(ancienne)).not.toBeNull() // l'ouverture ne l'a pas retiré
+      await userEvent.click(screen.getByTestId('cal-brouillon-ignorer')) // effacé parce que l'utilisateur l'a choisi
+      expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull()
+      expect(window.localStorage.getItem(ancienne)).toBeNull()
+      expect(calepinageApi.calepinages.effacerBrouillon).toHaveBeenCalledWith(String(id))
+    } finally {
+      window.localStorage.removeItem(ancienne)
+    }
+  })
+
   /* ACAL85 — une conception NON enregistrée ne se perd plus en silence :
      `useDirtyGuard` arme `beforeunload` et « Fermer » confirme d'abord. */
   describe('ACAL85 — garde de sortie de l’atelier', () => {

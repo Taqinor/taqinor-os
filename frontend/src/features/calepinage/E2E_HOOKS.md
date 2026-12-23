@@ -1182,6 +1182,17 @@ retiré plus un hook ajouté.
 | `cal-vue-client` | écran « Montrer au client » (`/calepinage/:id/client`). |
 | `cal-client-moteur-echec` | « Montrer au client » : le moteur du toit n’a pas pu se charger (panneaux non dessinés) — « Réessayer » recharge la page (ACAL1353). |
 
+## BandeauBrouillon — sorti de `ToitureDesign.jsx` (`atelier/BandeauBrouillon.jsx`)
+
+| Hook | Sémantique |
+|---|---|
+| `cal-brouillon-bandeau` | bandeau de reprise d’un brouillon non enregistré (jamais bloquant ; présent tant que l’utilisateur n’a pas choisi). |
+| `cal-brouillon-detail` | bandeau de brouillon : la phrase de détail (repliée au téléphone). |
+| `cal-brouillon-detail-toggle` | bandeau de brouillon : « Voir le détail » / « Masquer le détail » (téléphone). |
+| `cal-brouillon-ignorer` | bandeau de brouillon : « Effacer ce brouillon ». |
+| `cal-brouillon-perime` | bandeau de brouillon : la mention « le dossier a été modifié depuis » (brouillon d’avant un enregistrement fait ailleurs, R105-2). |
+| `cal-brouillon-reprendre` | bandeau de brouillon : « Reprendre le brouillon » (ou « Reprendre mon brouillon sur la nouvelle version »). |
+
 ## AlertesEnregistrement — déplacées de `ToitureDesign.jsx` (`atelier/AlertesEnregistrement.jsx`)
 
 | Hook | Sémantique |

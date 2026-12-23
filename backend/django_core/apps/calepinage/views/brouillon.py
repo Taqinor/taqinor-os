@@ -2,8 +2,9 @@
 
 Le brouillon d'atelier de l'APPELANT (jamais celui d'un autre), rangé côté
 serveur pour être repris depuis un autre poste (contrat
-``contract_samples/calepinage_brouillon.json``). ``GET`` rend le brouillon à
-jour ou ``null`` (absent ou périmé) ; ``PUT`` le range et le rend ; ``DELETE``
+``contract_samples/calepinage_brouillon.json``). ``GET`` rend le brouillon
+(même rangé avant un changement du document, R105-2) ou ``null`` s'il n'y en a
+pas ; ``PUT`` le range et le rend ; ``DELETE``
 l'efface et rend ``null``. Garde PAR MÉTHODE (``PeutLireOuEcrireCalepinage``) ;
 un calepinage d'une autre société est introuvable (404, ``get_object``). Le
 code métier vit dans ``services/brouillon.py``.

@@ -14,7 +14,8 @@ import { lireModulesDisponibles, moduleDeDepart } from '@roofpro/moduleSelect'
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422 — le plafond de la carte, source unique du cadrage
 import { cibleAuModule } from './cibleAuModule'
 import { cadrerDansZoneLibre } from './coque/cadrageZoneLibre' // ACAL1422 — LE cadrage du toit dans la zone libre (le même que la coque)
-import { brouillonPertinent, consommerReprise, purgerBrouillonsOrphelins } from '../brouillon.js'
+import { brouillonPertinent, consommerReprise } from '../brouillon.js'
+import { brouillonPerimeAProposer } from '../brouillonPerime.js'
 import { brouillonLocalAProposer, lireBrouillonServeur } from '../brouillonServeur.js'
 import { lireAvecReprise } from '../delaiReseau'
 import { contourExploitable } from '../../crm/workspace/traceToit.js'
@@ -641,11 +642,6 @@ export function useAtelierBoot(ctx) {
       const hashServeur = ctx?.geometrie?.empreinte_document || 'aucun-document'
       if (!cancelled) setHashBaseBrouillon(hashServeur)
       const idsBrouillon = { calepinageId, utilisateurId: utilisateurCourantId }
-      // ACAL84 — les brouillons d'empreintes PÉRIMÉES de ce calepinage et de
-      // cet utilisateur sont purgés à l'ouverture (jamais réhydratés).
-      purgerBrouillonsOrphelins({
-        storage: stockageBrouillonLocal(), ...idsBrouillon, hashBase: hashServeur,
-      })
       // ACAL84 — « Reprendre » (geste explicite) a mémorisé le brouillon puis
       // rechargé : ce boot-ci part de lui, sans re-proposer le bandeau.
       const reprise = consommerReprise(stockageSessionLocal(), idsBrouillon)
@@ -656,11 +652,15 @@ export function useAtelierBoot(ctx) {
         return
       }
       // T4-U1-013 — un brouillon local IDENTIQUE au document servi (dernier enregistrement) n'est pas proposé.
+      // R105-2 — à défaut, le brouillon rangé sous une AUTRE empreinte (le dossier a été enregistré ailleurs depuis) :
+      // il était purgé ici sans un mot ; il est proposé, marqué `perime` (jamais réhydraté sans le geste).
       const brouillon = brouillonLocalAProposer(brouillonPertinent({
         storage: stockageBrouillonLocal(),
         ...idsBrouillon,
         hashBase: hashServeur,
-      }), ctx?.geometrie?.roof_layout ?? null)
+      }), ctx?.geometrie?.roof_layout ?? null) ?? brouillonPerimeAProposer({
+        storage: stockageBrouillonLocal(), ...idsBrouillon, hashBase: hashServeur, layoutServi: ctx?.geometrie?.roof_layout ?? null,
+      })
       // ACAL400 — sans brouillon LOCAL, le brouillon SERVEUR de l'utilisateur
       // (écrit sur un autre poste) est proposé par le MÊME bandeau, sans
       // retarder le boot.

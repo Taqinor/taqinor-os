@@ -121,7 +121,7 @@ function canonique(valeur) {
   return valeur
 }
 // T4-U1-013, Lot 18 — la MÊME forme que l'écriture du brouillon (`formeComparable`) : vue, dérivé et bruit ignorés.
-const memeDocument = (a, b) => JSON.stringify(formeComparable(a)) === JSON.stringify(formeComparable(b))
+export const memeDocument = (a, b) => JSON.stringify(formeComparable(a)) === JSON.stringify(formeComparable(b))
 
 /** T4-U1-013 — le brouillon LOCAL à proposer au bandeau, ou `null` : un brouillon identique au document que le serveur
     sert (dernier enregistrement) ne porte rien de non enregistré — il n'est jamais proposé. */
@@ -221,9 +221,8 @@ export function creerStockageMiroir({ base, calepinageId, envoyer, effacer, sign
 
 /**
  * Le brouillon SERVEUR à proposer au bandeau de reprise, ou `null` : `{layout,
- * horodatage, serveur: true}` seulement s'il porte l'empreinte d'ouverture
- * (`hashBase`) — le serveur rend déjà `null` pour un brouillon périmé ; ce
- * contrôle couvre la course « document enregistré entre-temps ». R2-04 —
+ * horodatage, serveur: true}` ; R105-2 — `perime: true` quand il ne porte pas
+ * l'empreinte d'ouverture (`hashBase`) : le dossier a changé depuis. R2-04 —
  * `layoutServi` (le document que le serveur sert) : un brouillon IDENTIQUE à lui
  * ne porte rien de non enregistré, il n'est jamais proposé.
  */
@@ -233,10 +232,11 @@ export async function lireBrouillonServeur({ lire, calepinageId, hashBase, layou
     const res = await lire(calepinageId)
     const b = res?.data
     if (!b || typeof b !== 'object' || b.layout == null) return null
-    if ((b.base_empreinte ?? '') !== baseServeur(hashBase)) return null
     if (layoutServi && memeDocument(b.layout, layoutServi)) return null
+    // R105-2 — rangé sur une AUTRE empreinte (le dossier a changé depuis) : proposé quand même, et dit (`perime`).
+    const perime = (b.base_empreinte ?? '') !== baseServeur(hashBase)
     const cePoste = brouillonEcritParCePoste(base, { calepinageId, utilisateurId }, b.horodatage)
-    return { layout: b.layout, horodatage: b.horodatage, serveur: true, ...(cePoste ? { cePoste: true } : {}) }
+    return { layout: b.layout, horodatage: b.horodatage, serveur: true, ...(cePoste ? { cePoste: true } : {}), ...(perime ? { perime: true } : {}) }
   } catch {
     return null
   }
