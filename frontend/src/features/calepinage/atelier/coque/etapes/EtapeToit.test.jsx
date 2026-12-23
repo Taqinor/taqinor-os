@@ -384,7 +384,7 @@ describe('Étape Toit — « Pente et orientation »', () => {
     fireEvent.click(screen.getByTestId('cal-toit-pente-inconnue'))
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
     expect(screen.getByText('À confirmer')).toBeInTheDocument()
-    expect(within(screen.getByTestId('cal-toit-pente-carte')).getByRole('status')).toHaveTextContent('elle sera vérifiée à la visite. Rien n’est enregistré.')
+    expect(within(screen.getByTestId('cal-toit-pente-carte')).getByRole('status')).toHaveTextContent('elle sera vérifiée à la visite. Votre toit ne change pas.')
     expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
   })
 
