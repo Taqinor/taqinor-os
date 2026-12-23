@@ -814,7 +814,7 @@ def _page_des_champs(gabarit, calepinage, lignes):
         'th{width:45%%;background:#f2f2f2}</style></head><body>'
         '<h1>%s</h1><p>%s</p><table>%s</table></body></html>'
         % (escape(getattr(gabarit, 'intitule', '') or ''),
-           escape(str(calepinage)), rangs))
+           escape(getattr(calepinage, 'titre', '') or ''), rangs))
     return render_pdf(html=html)
 
 

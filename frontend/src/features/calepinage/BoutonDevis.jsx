@@ -630,7 +630,7 @@ function BoutonDevisCalepinageRendu({
   const chiffreARegler = usePointARegler(calepinageId, 'un_seul_chiffre')
   const lecturePartielle = useLecturePartielle(calepinageId)
   const rienAResynchroniser = lectureRail != null && !lecturePartielle && !lectureRailPerimee
-    && !conceptionARegler && !chiffreARegler
+    && !conceptionARegler && !chiffreARegler && !devisFige // P95-09 — gelé : la liste ne demande rien, le serveur juge
   const resynchroniserAJour = () => (rienAResynchroniser
     ? setRetour({ messages: [], manquantes: [], etatTitre: null, lignes: null, inchange: true,
       texteInchange: MESSAGE_RIEN_A_CHANGER, devisId: null, suite: null })

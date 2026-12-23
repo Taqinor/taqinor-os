@@ -622,7 +622,8 @@ _CONSIGNE_EN_FIN = re.compile(
 _POUR_L_EQUIPE = re.compile(
     r'à cocher|renseignez|saisissez|lancez|relancez|relancer|complétez|ouvrez'
     r'|réglé par la société|non saisie?\b|conception du lead|fiche du lead'
-    r'|proposition faite au client', re.IGNORECASE)
+    r'|proposition faite au client|le devis n.est pas modifié'
+    r'|à renseigner\s*:', re.IGNORECASE)
 _FIN_DE_PHRASE = re.compile(r'(?<=[.!?])\s+(?=[A-ZÀ-Ý])')
 
 _JARGON_IMPRIME = (

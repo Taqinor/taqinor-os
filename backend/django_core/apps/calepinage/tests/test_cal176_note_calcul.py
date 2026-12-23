@@ -14,8 +14,8 @@ Ce qui est prouvé :
 * chaque hypothèse paraît avec sa source, et une source absente est AVOUÉE
   plutôt qu'inventée ;
 * aucune grandeur de coût (``prix_achat``, marge…) ne franchit la fabrique ;
-* l'empreinte d'entrée et la version du moteur sont dans la marge de CHAQUE
-  page, pas seulement sur la première.
+* la date du calcul est dans la marge de CHAQUE page, sans empreinte ni
+  version de moteur (P96-08).
 
 Run :
     python manage.py test apps.calepinage.tests.test_cal176_note_calcul -v2
@@ -181,7 +181,9 @@ class MiseEnPageTest(SimpleTestCase):
 
     def test_la_provenance_est_dans_la_marge_de_chaque_page(self):
         self.assertIn('@bottom-left', self.html)
-        self.assertIn('entrée abababababab', self.html)
+        # P96-08 : ni empreinte ni version de moteur dans la pièce remise.
+        for interne in ('abababababab', 'entrée ab', 'Version du moteur'):
+            self.assertNotIn(interne, self.html)
         self.assertIn('counter(page)', self.html)
 
     def test_les_sources_paraissent_a_cote_des_hypotheses(self):
@@ -208,11 +210,12 @@ class MiseEnPageTest(SimpleTestCase):
         # Aucun poste déclaré : les pertes comptées par la simulation, seulement elles.
         donnees = resultat()
         donnees['pertes'] = []
+        part_salissure, part_nulle, part_gain = 2.04, 0.0, 3.0
         etape = {'gain': False, 'motif_omission': '', 'source': 'societe'}
         donnees['cascade']['etapes'] = [
-            dict(etape, etape='salissure', libelle='Salissure', perte_pct=2.04),
-            dict(etape, etape='iam', libelle='Incidence', perte_pct=0.0),
-            dict(etape, etape='bifacial', libelle='Face arrière', perte_pct=3.0, gain=True),
+            dict(etape, etape='salissure', libelle='Salissure', perte_pct=part_salissure),
+            dict(etape, etape='iam', libelle='Incidence', perte_pct=part_nulle),
+            dict(etape, etape='bifacial', libelle='Face arrière', perte_pct=part_gain, gain=True),
             dict(etape, etape='spectral', libelle='Correction spectrale', perte_pct=None,
                  motif_omission='Effet non modélisé.')]
         retenues = html(donnees)
@@ -243,6 +246,20 @@ class MiseEnPageTest(SimpleTestCase):
         self.assertIn('consommation par saison', html)
         self.assertIn('×1,2', html)
         self.assertIn('coordonnées GPS du lead', html)
+
+    def test_p96_05_un_avertissement_pour_l_equipe_ne_s_imprime_pas(self):
+        donnees = resultat()
+        donnees['avertissements'] = [
+            'Longueur de chaîne calculée 6 contre 11 à la conception '
+            '(écart -5) — information : le devis n’est pas modifié.']
+        html = _html_de_note_calcul(_construire_note_calcul(donnees, site=SITE))
+        self.assertNotIn('devis', html)
+        from ..services.rapport.champs_lisibles import motif_pour_le_client
+
+        self.assertEqual(
+            motif_pour_le_client('Aucune batterie. À renseigner : Stratégie.'),
+            'Aucune batterie.')
+        self.assertNotIn('Avertissements du calcul', html)
 
     def test_le_pied_de_page_est_a_l_heure_du_maroc_et_les_milliers_espaces(self):
         from ..services import note_calcul

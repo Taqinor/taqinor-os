@@ -880,7 +880,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       // `Date`). Un renvoi à l'identique (« Aucun changement ») n'écrit aucune version : la barre et les Documents disent
       // 16:10 — comme à la réouverture —, jamais l'heure du clic.
       const jour = new Date()
-      const a = (h, m) => new Date(jour.getFullYear(), jour.getMonth(), jour.getDate(), h, m).toISOString()
+      const a = (h, m) => new Date(Date.UTC(jour.getFullYear(), jour.getMonth(), jour.getDate(), h, m)).toISOString()
       calepinageApi.calepinages.designContext.mockResolvedValue(
         reponseContrat('calepinage', 'calepinage_design_context'))
       calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: a(16, 10) } } })
@@ -1752,7 +1752,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
 
   it('Documents : sans enregistrement dans la session, « Faits à partir de la version enregistrée à HH:MM » lit la version servie', async () => {
     amorcer()
-    calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-21T14:41:00' } } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-21T14:41:00Z' } } })
     rendreCalepinage(CTX.calepinage.id)
     await screen.findByTestId('cal-coque')
     await userEvent.click(screen.getByTestId('cal-etape-documents'))

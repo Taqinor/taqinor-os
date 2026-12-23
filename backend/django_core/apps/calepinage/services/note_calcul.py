@@ -305,9 +305,10 @@ def _source_lisible(code):
 
 
 def _pertes_retenues(resultat):
-    """Lot 69 (P95-14) — les pertes que la simulation a RÉELLEMENT comptées,
+    """Les pertes que la simulation a RÉELLEMENT comptées,
     lues dans sa cascade (même forme que ``pertes``) : ni étape omise, ni
-    gain, ni perte nulle à la précision imprimée. Rien n'est calculé."""
+    gain, ni perte nulle à la précision imprimée. Rien n'est calculé.
+    Réf. : lot 69, P95-14."""
     from .rapport.champs_lisibles import SOURCES_LISIBLES, libelle_de_poste
 
     cascade = resultat.get('cascade')
@@ -331,8 +332,9 @@ def _pertes_retenues(resultat):
 
 
 def _section_pertes(note):
-    """Lot 69 (P95-14) — les postes déclarés ; sans eux, les pertes retenues
-    par la simulation ; sans rien, aucun bloc : jamais un tableau vide."""
+    """Les postes déclarés ; sans eux, les pertes retenues
+    par la simulation ; sans rien, aucun bloc : jamais un tableau vide.
+    Réf. : lot 69, P95-14."""
     titre, pertes = 'Pertes déclarées', note['pertes']
     if not pertes:
         titre, pertes = 'Pertes retenues par la simulation', note.get('pertes_retenues')
@@ -462,6 +464,7 @@ def _construire_note_calcul(resultat, *, site=None, identite=None, styles=None,
     electrique = _lire(resultat, 'electrique') or {}
 
     from .documents.gabarit_document import mentions_d_etat
+    from .planche_mentions import _chainage_lu
     from .rapport.production import mention_borne_haute, texte_non_publie
 
     note = {
@@ -487,7 +490,7 @@ def _construire_note_calcul(resultat, *, site=None, identite=None, styles=None,
             'pans': list(pose.get('pans') or []),
         },
         'electrique': {
-            'chainage': electrique.get('chainage') or {},
+            'chainage': _chainage_lu(electrique),
             'onduleurs': list(electrique.get('onduleurs') or []),
             'verdicts': list(electrique.get('verdicts') or []),
         },
@@ -598,16 +601,8 @@ def _instant_du_maroc(texte):
 
 
 def _pied_de_page(provenance):
-    """La mention de provenance, posée dans la marge de CHAQUE page."""
+    """La date du calcul, seule mention de provenance imprimée (R92-10)."""
     termes = []
-    if provenance.get('hash_entree'):
-        termes.append('entrée %s' % provenance['hash_entree'][:12])
-    if provenance.get('version_moteur'):
-        termes.append('moteur %s' % provenance['version_moteur'])
-    if provenance.get('version_simulation'):
-        # ACAL145 — la version du modèle de simulation (en-tête
-        # ``resultat.simulation``), quand le livrable la porte.
-        termes.append('simulation %s' % provenance['version_simulation'])
     if provenance.get('calcule_le'):
         termes.append('calculé le %s' % _instant_du_maroc(provenance['calcule_le']))
     return ' · '.join(termes)
@@ -638,30 +633,29 @@ LIBELLE_MARGE = {
 
 
 def _valeur_verdict(valeur):
-    """Une valeur de régime, telle quelle. ``None`` = NON MESURÉ, pas zéro."""
-    if valeur is None:
-        return 'non mesuré'
+    """Une valeur de régime, telle quelle (``None`` est filtré en amont)."""
     if isinstance(valeur, bool):
         return 'oui' if valeur else 'non'
     return str(valeur)
 
 
 def _section_verdict(verdict):
-    """CAL177 — la section « verdict de preuve », RECOPIÉE du résultat."""
+    """CAL177 — la section « verdict de preuve », RECOPIÉE du résultat.
+
+    P96-07 — une grandeur non mesurée est omise (jamais 13 lignes « non
+    mesuré ») ; sans aucune mesure, la section n'est pas imprimée."""
     if not verdict:
         return ''
     lignes = [_ligne(LIBELLE_VERDICT[cle], _valeur_verdict(valeur))
               for cle, valeur in (verdict.get('regime') or {}).items()
-              if cle in LIBELLE_VERDICT]
+              if cle in LIBELLE_VERDICT and valeur is not None]
     lignes += [_ligne(LIBELLE_MARGE[cle], _valeur_verdict(valeur))
                for cle, valeur in (verdict.get('marges') or {}).items()
-               if cle in LIBELLE_MARGE]
+               if cle in LIBELLE_MARGE and valeur is not None]
     if not lignes:
         return ''
     blocs = ['<h2>Verdict de preuve</h2>',
-             '<p class="note">Régime reporté du résultat du moteur, clé par '
-             'clé : il est identique à celui qu\'affiche la comparaison des '
-             'variantes pour ce même résultat.</p>',
+             '<p class="note">Régime établi par le calcul de pose.</p>',
              '<table>%s</table>' % ''.join(lignes)]
     controles = verdict.get('controles') or []
     if controles:
@@ -699,7 +693,7 @@ def _html_de_note_calcul(note, *, garde=True):
     """La note en HTML autonome (aucune police distante).
 
     CALX295 — la note s'ouvre sur une page de GARDE (société, projet, client,
-    date, empreinte) ; ``garde=False`` rend la note d'avant, et sert au
+    date) ; ``garde=False`` rend la note d'avant, et sert au
     contrôle « la note gagne exactement une page ». Aucune image n'est posée
     sans logo SAISI par la société (``TenantTheme``).
     """
@@ -739,13 +733,17 @@ def _html_de_note_calcul(note, *, garde=True):
 
     # Lot 69 D2/D3 : ni clé technique ni point décimal dans un avertissement imprimé.
     from .rapport import texte_aux_nombres_lisibles
-    from .rapport.champs_lisibles import motif_lisible
-    avertissements = ''.join(
-        '<li>%s</li>' % escape(texte_aux_nombres_lisibles(motif_lisible(str(texte))))
+    from .rapport.champs_lisibles import (
+        avertissement_pour_le_client, motif_lisible,
+    )
+    lus = (avertissement_pour_le_client(
+        texte_aux_nombres_lisibles(motif_lisible(str(texte))))
         for texte in note['avertissements'])
+    avertissements = ''.join('<li>%s</li>' % escape(t) for t in lus if t)
     verdict = _section_verdict(note.get('verdict') or {})
 
-    return (
+    from .rapport.champs_lisibles import sans_jargon_interne
+    html = (
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<title>Note de calcul</title><style>'
         '@page{size:A4;margin:16mm 14mm 18mm 14mm;'
@@ -783,9 +781,10 @@ def _html_de_note_calcul(note, *, garde=True):
         'mentions_etat': ''.join(
             '<p class="note">%s</p>' % escape(mention)
             for mention in note.get('mentions_etat') or ()),
-        'pied': escape(_pied_de_page(provenance), quote=True).replace('"', ''),
+        'pied': escape(_pied_de_page(provenance),
+                       quote=True).replace('"', ''),
         'mention_simulee': escape(
-            'Grandeurs lues du résultat du moteur — aucune n\'est saisie dans '
+            'Grandeurs issues du calcul — aucune n\'est saisie à la main dans '
             'cette pièce. Chaque hypothèse paraît avec sa source.'),
         'site': ''.join(lignes_site),
         'totaux': ''.join([
@@ -821,9 +820,10 @@ def _html_de_note_calcul(note, *, garde=True):
                               'kWh/kWc')),
         ]),
         'verdict': verdict,
-        'avertissements': ('<h2>Avertissements du moteur</h2><ul>%s</ul>'
+        'avertissements': ('<h2>Avertissements du calcul</h2><ul>%s</ul>'
                            % avertissements) if avertissements else '',
     }
+    return sans_jargon_interne(html)
 
 
 def rendre_note_calcul(calepinage, *, company=None, site=None, identite=None,

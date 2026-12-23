@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from html import escape
 
+from ..planche_mentions import _chainage_lu
 from . import nombre_tel_que_servi
 
 __all__ = [
@@ -200,7 +201,7 @@ def html_de_section(contexte):
     langue = contexte.get('langue') or 'fr'
     electrique = resultat.get('electrique') or {}
 
-    blocs = [_table_chainage(electrique.get('chainage'), langue)]
+    blocs = [_table_chainage(_chainage_lu(electrique), langue)]
     onduleurs = [o for o in electrique.get('onduleurs') or ()
                  if isinstance(o, dict)]
     if onduleurs:
@@ -269,9 +270,7 @@ def bloc_schema_unifilaire(calepinage, *, company=None, schema=None):
     if not svg:
         return None, motif_du_schema(schema)
     octets = render_pdf(
-        # R92-08 — dans un rapport client, pas de mention « Brouillon ».
-        html=html_de_planche(svg.replace(
-            'Brouillon — dossier technique', 'Schéma de principe')),
+        html=html_de_planche(svg),
         company=company or getattr(calepinage, 'company', None))
     return octets, None
 

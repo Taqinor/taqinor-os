@@ -300,7 +300,8 @@ def _construire_manuel(calepinage, *, resultat=None, gabarit=_LIRE,
     sections = _sections_du_gabarit(gabarit, variables)
 
     from .gabarit_document import (
-        etat_de_conception, identite_du_calepinage, styles_de_societe,
+        etat_de_conception, identite_du_calepinage,
+        reference_du_dossier, styles_de_societe,
     )
 
     if styles is None:
@@ -317,6 +318,8 @@ def _construire_manuel(calepinage, *, resultat=None, gabarit=_LIRE,
 
     return {
         'code': CODE_DOCUMENT,
+        'reference_pied': reference_du_dossier(
+            calepinage, produit_le=(identite or {}).get('produit_le')),
         'gabarit_intitule': gabarit.intitule,
         'variables': variables,
         'sections': sections,
@@ -352,7 +355,8 @@ def _html_de_manuel(manuel):
     return document_html(
         ''.join(corps), titre='Manuel du propriétaire',
         styles=manuel['styles'], provenance=manuel['provenance'],
-        langue='fr', css=CSS_MANUEL, etat=manuel.get('etat'))
+        langue='fr', css=CSS_MANUEL, etat=manuel.get('etat'),
+        reference=manuel.get('reference_pied'))
 
 
 def html_du_manuel(calepinage, *, langue=None, **options):

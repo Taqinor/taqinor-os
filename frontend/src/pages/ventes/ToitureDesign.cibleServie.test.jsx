@@ -186,11 +186,11 @@ describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre e
     const CTX = exempleContrat('calepinage', 'calepinage_design_context')
     calepinageApi.calepinages.designContext.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_design_context'))
-    // Détail servi : aucune version enregistrée, aucun panneau (la scène chargée n'en pose pas) — l'heure « Enregistré à »
+    // Détail servi : aucune version ni saisie électrique (ACAL2177) enregistrée, aucun panneau (la scène chargée n'en pose pas) — l'heure « Enregistré à »
     // ne peut donc venir que de l'enregistrement de la section.
     const detail = exempleContrat('calepinage', 'calepinage_detail')
     calepinageApi.calepinages.get.mockResolvedValue({
-      data: { ...detail, layout_nb_panneaux: 0, versions: { ...detail.versions, derniere_le: null } } })
+      data: { ...detail, layout_nb_panneaux: 0, versions: { ...detail.versions, derniere_le: null }, saisie_electrique_le: null } })
     const points = [0, 45, 90, 135, 180, 225, 270, 315].map((azimuthDeg) => ({ azimuthDeg, heightDeg: 5 }))
     // Le document servi EST la scène chargée : la scène est propre au départ.
     const servi = { ...LAYOUT, horizonProfile: { source: 'saisie', points } }

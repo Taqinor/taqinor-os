@@ -416,6 +416,30 @@ def _layout_avec_obstacles_hors_rive():
 
 
 class CotesDuToitSeulTest(SimpleTestCase):
+    def test_p96_04_des_chaines_inegales_disent_leur_repartition(self):
+        from apps.calepinage.services.planche_mentions import _chainage_lu
+
+        lignes = [{'chaine': 1}] * 6 + [{'chaine': 2}] * 5 + [{'chaine': None}]
+        electrique = {'chainage': {'chaines': 2, 'modules_par_chaine': None},
+                      'affectation': lignes}
+        self.assertEqual(_chainage_lu(electrique)['modules_par_chaine'], '6 et 5')
+        self.assertEqual(
+            _chainage_lu(dict(electrique, affectation=[]))['modules_par_chaine'],
+            'non relevé')
+
+    def test_p96_12_l_obstacle_est_nomme_sur_les_deux_plans(self):
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        self.assertIn('>Cheminée</text>',
+                      svg_de_planche(geometrie_de_planche(LAYOUT)))
+        self.assertIn('>Cheminée</text>', ''.join(_svgs_de_pans(LAYOUT, [])))
+
+    def test_p96_17_des_reperes_de_1_a_n_sur_un_seul_pan_sans_mention(self):
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        self.assertNotIn('repères propres à ce pan',
+                         ''.join(_svgs_de_pans(LAYOUT, [])))
+
     def test_un_obstacle_a_cheval_sur_la_rive_ne_change_pas_les_cotes(self):
         base = geometrie_de_planche(LAYOUT)
         large = geometrie_de_planche(_layout_avec_obstacles_hors_rive())

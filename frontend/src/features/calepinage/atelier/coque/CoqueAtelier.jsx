@@ -21,6 +21,7 @@ import {
 } from '../../commun/lecturePretAEnvoyer'
 import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
+import BandeauDevisLie from './BandeauDevisLie'
 import { simulationPartielle } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
@@ -324,7 +325,7 @@ export default function CoqueAtelier({
   calepinageId, retour, titre, sousTitre, enregistrement = null, libelleDevis, devisPossible = true, devisAJour = null,
   devisFige = null,
   carte, statut = null, groupes = {}, alertes = null, avance: contenuAvance = null,
-  ecranProps = {}, enregistreLe = null, onEtape = null, renderAtelierPanneaux = null,
+  ecranProps = {}, enregistreLe = null, onEtape = null, onReviser = null, renderAtelierPanneaux = null,
 }) {
   const presentation = useContext(ContextePresentation)
   const groupeToit = useOutilsDessinInertes(ecranProps.outilsFermes === true)
@@ -553,6 +554,14 @@ export default function CoqueAtelier({
     if (cleEtape !== 'documents') allerA('documents')
     cliquerBoutonDevisQuandPret(lancementDevis.current)
   }
+  // P95-10 — « Passer outre » du bandeau : le MÊME bouton que celui d'« Avancé » (ses contrôles, son aperçu, son dialogue).
+  const onPasserOutre = () => {
+    if (lancementDevis.current.minuterie) return
+    // Guidé : la feuille « Avancé » le montre, sauf à l'étape Documents, où seul l'Expert porte ce geste (ACAL351).
+    if (!expert && cleEtape === 'documents') basculerExpert(true)
+    if (tiroir || (!expert && cleEtape !== 'documents')) setAvanceOuvert(true)
+    cliquerBoutonDevisQuandPret(lancementDevis.current, 100)
+  }
   useEffect(() => () => window.clearTimeout(lancementDevis.current.minuterie), [])
 
   const Ecran = ecran?.composant ?? null
@@ -599,6 +608,8 @@ export default function CoqueAtelier({
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={detailServi.enteteLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>
+          <BandeauDevisLie contexte={ecranProps.contexte} lectureSeule={ecranProps.lectureSeule === true}
+            onReviser={onReviser} onPasserOutre={onPasserOutre} />
           <VersionCreee creee={lieu.state?.versionCreee} />
           {refusSansToit && sansToit && (
             <div className="cal-alerte-entiere" data-testid="cal-refus-sans-toit" data-ton="a-regler" role="alert">

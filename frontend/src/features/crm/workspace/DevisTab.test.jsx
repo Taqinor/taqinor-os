@@ -1,5 +1,5 @@
 import { sansRecommande } from '../../../test/fixtures/offresTailles'
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -712,6 +712,7 @@ describe('VNT80 — conflit nommant un autre devis : erreur sous la carte + « O
   it('Réviser refusé (version remplacée) : message sous la carte, Ouvrir défile vers la tête', async () => {
     const refus = documentContrat('ventes', 'devis_prix_negocie').erreurs_409.version_remplacee
     reviserDevis.mockRejectedValueOnce({ response: { status: 409, data: refus } })
+    vi.spyOn(window, 'confirm').mockReturnValue(true) // P95-04 — réviser un accepté se confirme
     const defile = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView')
     const user = userEvent.setup()
     const base = { statut: 'accepte', total_ttc: '49000.00', date_creation: '2026-10-10', chantier: null }
@@ -1692,6 +1693,8 @@ describe('QJ-VUES — compteur de lectures client sur chaque carte devis', () =>
 // QJR534 (D-QJR5-1/2) — « Modifier » (brouillon/envoyé) ou « Réviser » sur la
 // carte, droits LUS du contrat serveur `devis_modifiabilite` (exemples committés).
 describe('QJR534 — cartes devis : Modifier / Réviser', () => {
+  // P95-04 — réviser un accepté se confirme (hors ConfirmProvider : window.confirm).
+  beforeEach(() => { vi.spyOn(window, 'confirm').mockReturnValue(true) })
   const carte = (variante, extra = {}) => ({
     ...exempleContrat('ventes', 'devis_modifiabilite', variante),
     total_ttc: '15000', date_creation: '2026-01-05', chantier: null, ...extra,

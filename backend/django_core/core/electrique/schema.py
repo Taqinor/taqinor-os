@@ -1200,7 +1200,7 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
         'Schéma unifilaire — installation photovoltaïque</text>'
         % (_n(_MARGE), _n(_MARGE + 14), _TRAIT),
         '<text x="%s" y="%s" font-size="10" fill="#888888">'
-        'Brouillon — dossier technique</text>'
+        'Schéma de principe</text>'
         % (_n(_MARGE), _n(_MARGE + 32)),
     ]
 
@@ -1222,7 +1222,7 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
     svg.append(_tableau(resultat, largeur, standard=standard, entree=entree,
                         blocs=blocs,
                         protections_sans_norme=protections_sans_norme))
-    svg.append(_cartouche(entree, resultat, largeur, hauteur, cartouche))
+    svg.append(_cartouche(entree, largeur, hauteur, cartouche))
     if bandeau:
         svg.append(_bandeau_svg(bandeau, hauteur, largeur))
     svg.append("</svg>")
@@ -1509,7 +1509,7 @@ def _ajuster(texte, largeur, taille):
     return "…"
 
 
-def _cartouche(entree, resultat, largeur, hauteur, cartouche):
+def _cartouche(entree, largeur, hauteur, cartouche):
     """Cartouche technique — client, référence, puissance, date, indice.
 
     Aucun montant : ce document part au bureau de contrôle et au gestionnaire de
@@ -1538,7 +1538,6 @@ def _cartouche(entree, resultat, largeur, hauteur, cartouche):
             "triphasé" if int(entree.phases or 1) == 3 else "monophasé")),
         ("Date", donnees.get("date", "—")),
         ("Indice", donnees.get("indice", "A")),
-        ("Moteur", "v%s" % resultat.version_moteur),
     ])
     hauteur_cartouche = 14.0 + 13.0 * len(lignes) + 8.0
     y = hauteur - _MARGE - hauteur_cartouche
@@ -1547,7 +1546,7 @@ def _cartouche(entree, resultat, largeur, hauteur, cartouche):
         'stroke="%s" stroke-width="1.5"/>'
         % (_n(x), _n(y), _n(_TABLEAU_L), _n(hauteur_cartouche), _TRAIT),
         '<text x="%s" y="%s" font-size="9" font-weight="700" fill="#888888">'
-        'Brouillon — dossier technique</text>' % (_n(x + 8), _n(y + 14)),
+        'Schéma de principe</text>' % (_n(x + 8), _n(y + 14)),
     ]
     ligne_y = y + 14
     for intitule, valeur in lignes:
