@@ -43,10 +43,12 @@ def _reponse_non_modifiable(devis, geste, message_statut=None, request=None,
     ``marques`` (vague 2) : les clés de passe-outre déjà calculées par la
     garde (conception d'un devis figé) — elles remplacent le marquage par
     défaut."""
-    from ..domain.modifiabilite import marquer_refus_edition, verdict
+    from ..domain.modifiabilite import (
+        marquer_refus_edition, phrase_du_refus, verdict)
     v = verdict(devis, geste)
     if message_statut and devis.is_active:
-        detail = message_statut % devis.get_statut_display()
+        detail = phrase_du_refus(
+            devis, message_statut % devis.get_statut_display())
     else:
         detail = v['raison_non_modifiable']
     corps = {'detail': detail, 'statut': devis.statut,

@@ -1477,14 +1477,15 @@ def raison_lecture_seule_conception(devis):
     d'écriture du calepinage (``verrou.verifier_ecriture_autorisee``)."""
     from .domain.modifiabilite import (
         CALEPINAGE, RAISON_CONCEPTION_MULTI_VILLA, conception_hors_statut,
-        verdict as _verdict)
+        phrase_du_refus, verdict as _verdict)
     from .models import Devis
     if devis_concevables(Devis.objects.filter(pk=devis.pk)).exists():
         return ''
     if not _verdict(devis, CALEPINAGE)['modifiable']:
-        return ('Devis « %s » : le calepinage n\'est plus modifiable. Utilisez '
-                '« Réviser » pour en créer une nouvelle version.'
-                % devis.get_statut_display())
+        return phrase_du_refus(devis, (
+            'Devis « %s » : le calepinage n\'est plus modifiable. Utilisez '
+            '« Réviser » pour en créer une nouvelle version.'
+        ) % devis.get_statut_display())
     return conception_hors_statut(devis) or RAISON_CONCEPTION_MULTI_VILLA
 
 
