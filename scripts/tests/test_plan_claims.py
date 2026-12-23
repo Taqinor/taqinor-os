@@ -278,5 +278,32 @@ class BoutEnBoutSurUnVraiDepot(unittest.TestCase):
         self.assertEqual(registre.lire('r.jsonl'), {})
 
 
+
+class PoidsDuDemarrageDeSession(unittest.TestCase):
+    """Ce que TOUTE session charge au démarrage ne regrossit pas (audit du coût, 23/12/2026)."""
+
+    PLAFOND_CLAUDE_MD = 32_000   # octets ; 67 341 avant le déplacement vers le skill plan-run
+    PLAFOND_LIGNE_INDEX = 300    # caractères par entrée de l'index de mémoire
+
+    def test_claude_md_reste_sous_son_plafond(self):
+        taille = (ROOT / 'CLAUDE.md').stat().st_size
+        self.assertLessEqual(
+            taille, self.PLAFOND_CLAUDE_MD,
+            "CLAUDE.md est chargé par chaque session : une procédure va dans un skill "
+            "(.claude/skills/), pas ici.")
+
+    def test_la_procedure_des_plans_est_dans_le_skill(self):
+        dossier = ROOT / '.claude/skills/plan-run'
+        self.assertIn('### How a plan run works', (dossier / 'run.md').read_text(encoding='utf-8'))
+        self.assertIn('### "clean the plans"', (dossier / 'commandes.md').read_text(encoding='utf-8'))
+        self.assertIn('plan-run', (ROOT / 'CLAUDE.md').read_text(encoding='utf-8'))
+
+    def test_index_de_memoire_une_ligne_courte_par_entree(self):
+        index = (ROOT / 'docs/claude-memory/MEMORY.md').read_text(encoding='utf-8')
+        longues = [ligne[:60] for ligne in index.splitlines()
+                   if ligne.startswith('- [') and len(ligne) > self.PLAFOND_LIGNE_INDEX]
+        self.assertEqual(longues, [], "Le détail va dans le fichier du sujet, pas dans l'index.")
+
+
 if __name__ == "__main__":
     unittest.main()
