@@ -275,6 +275,7 @@ SURFACE_PUBLIQUE = (
     "poser_layout_hash",
     "poser_puissance_kwc",
     "poser_validite_devis",
+    "postes_prix_a_renseigner",  # P87-1 — les postes sans prix du refus, lus par le calepinage
     "premier_calcul_en_masse",  # lot 41 : « Tout recalculer » (calepinage) met en file la conception absente
     "preuve_lecture_valide",
     "preuve_lecture_valide_pour_lien",
