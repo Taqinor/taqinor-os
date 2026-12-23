@@ -1657,8 +1657,20 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
       `Part de la consommation calculée pour la conception du lead : ${kwc(2.13)} — votre pose en compte ${kwc(d.pose.kwc)}.`))
   })
 
-  it('T4-X9-008 / ACAL2083 — même taille : la jauge garde la part servie (conception du jour, 55 %) et dit sa source, jamais les 53 % des énergies', async () => {
-    const base = COMPLET(), d = { ...base, conception: sans(), autoconsommation: { ...base.autoconsommation, taux_source: 'conception', taux_couverture: 0.553, definition: 'Taux lus sur la conception du lead (version 5, 16 panneaux).', energie: { ...base.autoconsommation.energie, autoconsomme_kwh: 5300, consommation_kwh: 10000 } } } // les nombres de test_conso_couv_auto::test_acal2083_… (énergies de la v3 : 53 %)
+  /* D-ACAL-324 — sans batterie, la simulation à jour fait foi : la jauge montre la part de SES énergies (53 %), pas les 55 %
+     de la conception. Avec batterie (test suivant), la part de la conception du jour reste, avec sa source. */
+  it('D-ACAL-324 — même taille, sans batterie : la jauge montre la part de la simulation (53 %) et le dit', async () => {
+    const base = COMPLET(), d = { ...base, conception: sans(), autoconsommation: { ...base.autoconsommation, taux_source: 'pose', taux_couverture: 0.53, definition: 'Taux d’autoconsommation et couverture de la simulation heure par heure de cette pose.', energie: { ...base.autoconsommation.energie, autoconsomme_kwh: 5300, consommation_kwh: 10000 } } }
+    calepinageApi.calepinages.designContext.mockResolvedValue(contexteDeTaille(d.pose.kwc, d.pose.total_modules))
+    servir(d)
+    rendre()
+    const tuile = await waitFor(() => { expect(calepinageApi.calepinages.designContext).toHaveBeenCalled(); return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="couverture"]') })
+    fireEvent.click(within(tuile).getByRole('button', { name: 'Pourquoi ce chiffre ?' }))
+    expect(tuile).toHaveTextContent(/^De la consommation\s*53\s*%\s*Pourquoi ce chiffre \?\s*Taux d’autoconsommation et couverture de la simulation heure par heure de cette pose\.$/)
+  })
+
+  it('T4-X9-008 / ACAL2083 — même taille, avec batterie : la jauge garde la part servie (conception du jour, 55 %) et dit sa source, jamais les 53 % des énergies', async () => {
+    const base = COMPLET(), d = { ...base, conception: sans(), autoconsommation: { ...base.autoconsommation, taux_source: 'conception', taux_couverture: 0.553, definition: 'Taux lus sur la conception du lead (version 5, 16 panneaux).', energie: { ...base.autoconsommation.energie, apres_batterie: true, autoconsomme_kwh: 5300, consommation_kwh: 10000 } } } // les nombres de test_conso_couv_auto::test_acal2083_… (énergies de la v3 : 53 %)
     calepinageApi.calepinages.designContext.mockResolvedValue(contexteDeTaille(d.pose.kwc, d.pose.total_modules))
     servir(d)
     rendre()

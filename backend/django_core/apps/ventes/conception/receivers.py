@@ -48,6 +48,8 @@ DELAI_REGROUPEMENT_S = 5
 EN_FILE, EN_COURS = 'en_file', 'en_cours'
 #: Origines nées d'un geste sur la fiche ou la pose (dites au chatter).
 ORIGINES_GESTE = ('lead_entrees_modifiees', 'pose_enregistree')
+#: D-ACAL-324 — clé de l'état du contexte de pose : cette relance suit elle-même le bilan simulé.
+CLE_SUIVI_DU_BILAN = 'suit_le_bilan'
 
 
 def cle_marqueur(lead_id=None, calepinage_id=None):
@@ -221,6 +223,57 @@ def _pose_servie(company, lead_id, calepinage_id, empreinte_pose, lead=None):
     return toit, calepinage_id
 
 
+def _bilan_a_suivre(conception, company, calepinage_id):
+    """D-ACAL-324 — l'étude SANS batterie de cette conception résidentielle a-t-elle lu un autre
+    bilan que celui de la simulation à jour du calepinage ? Lecture seule."""
+    from apps.ventes.horaire.bilan_sans_batterie import trace_a_jour
+    from apps.ventes.selectors_calepinage import bilan_sans_batterie_de_la_pose
+
+    blocs = getattr(conception, 'blocs', None)
+    bloc = blocs.get('etude_horaire') if isinstance(blocs, dict) else None
+    if not calepinage_id or getattr(conception, 'marche', None) != 'residentiel' or not isinstance(bloc, dict) \
+            or not isinstance(bloc.get('annuel'), dict) or bloc.get('batterie_kwh_utile'):
+        return False
+    servi = bilan_sans_batterie_de_la_pose(calepinage_id, company)
+    return servi is not None and not servi.get('perime') and not trace_a_jour(bloc, servi)
+
+
+def _suivre_le_bilan_de_la_pose(relance, lead, company, toit, calepinage_id):
+    """D-ACAL-324 — la pose a été simulée APRÈS la conception (bouton « Simuler », consommation du
+    jour) : l'empreinte des entrées n'a pas bougé, mais le bilan qui fait foi, si. UNE version
+    forcée le relit ; jamais deux (la trace du bloc porte l'empreinte du bilan lu)."""
+    from apps.ventes.conception.porte_calepinage import calepinage_du_lead
+    from apps.ventes.conception.service import relancer
+
+    if lead is None or not _bilan_a_suivre(relance.conception, company,
+                                           calepinage_du_lead(company, lead, calepinage_id)[0]):
+        return relance
+    suite = relancer(lead, company=company, declencheur={'origine': 'calepinage_simule', 'champs': []},
+                     toit=toit, calepinage_id=calepinage_id, forcer=True)
+    return suite if suite.ecrite else relance
+
+
+def suivre_la_simulation(company_id, calepinage_id, lead_id):
+    """D-ACAL-324 — une simulation vient d'être rangée : la conception du lead qui n'a pas lu ce
+    bilan est relancée (tâche dédupliquée). Rien à l'intérieur d'une relance : elle le fait
+    elle-même (:func:`_suivre_le_bilan_de_la_pose`). Rend l'issue de la mise en file, ou ``None``."""
+    from authentication.models import Company
+
+    from apps.crm.selectors import get_company_lead, lead_efface
+    from apps.ventes.conception.porte_calepinage import calepinage_du_lead, etat_du_contexte_de_pose
+    from apps.ventes.models import ConceptionLead
+
+    if not (company_id and calepinage_id and lead_id) or etat_du_contexte_de_pose().get(CLE_SUIVI_DU_BILAN):
+        return None
+    courante = ConceptionLead.objects.filter(company_id=company_id, lead_id=lead_id, courante=True).first()
+    company = Company.objects.filter(pk=company_id).first() if courante is not None else None
+    lead = get_company_lead(company, lead_id) if company is not None else None
+    if lead is None or lead_efface(lead) or calepinage_du_lead(company, lead)[0] != calepinage_id \
+            or not _bilan_a_suivre(courante, company, calepinage_id):
+        return None
+    return mettre_en_file(company_id, lead_id=lead_id, origine='calepinage_simule')
+
+
 def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, champs=None,
                      empreinte_pose=None, jeton=None):
     """Corps de ``tasks.task_relancer_conception`` : relit le porteur (de la
@@ -254,7 +307,8 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
         # ici : toute version rangée (tâche, devis demandé, remplissage) met
         # en file ``task_suivre_la_conception`` (``service._annoncer_apres_validation``).
         from apps.ventes.conception.porte_calepinage import contexte_de_pose
-        with contexte_de_pose(simuler=True):  # relecture E6 : la TÂCHE simule la pose, jamais une requête
+        with contexte_de_pose(simuler=True) as etat:  # relecture E6 : la TÂCHE simule la pose, jamais une requête
+            etat[CLE_SUIVI_DU_BILAN] = True
             relance = relancer(lead, company=company, declencheur={'origine': origine, 'champs': champs or []},
                                toit=toit, calepinage_id=calepinage_id)
             if not relance.ecrite:
@@ -262,6 +316,7 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
                 # suit quand même la conception du jour (``relancer`` ne le fait qu'après SON écriture).
                 from apps.ventes.conception.porte_calepinage import calepinage_du_lead, resimuler_si_la_conso_a_change
                 resimuler_si_la_conso_a_change(company, calepinage_du_lead(company, lead, calepinage_id)[0])
+            relance = _suivre_le_bilan_de_la_pose(relance, lead, company, toit, calepinage_id)
         return {'version': getattr(relance.conception, 'version', None), 'ecrite': relance.ecrite}
     except SimulationEnCours:
         # R26-8 — la pose a changé pendant la simulation : rien n'est rangé, la relance suivante range.

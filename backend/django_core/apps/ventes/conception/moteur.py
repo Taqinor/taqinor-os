@@ -23,7 +23,8 @@ logger = logging.getLogger(__name__)
 
 #: D-ACAL-109 / D-ACAL-110 : une conception désignée garde ses deux options et dit l'arrondi
 #: (forme rangée changée : toute conception rangée est périmée et refaite par le filet).
-VERSION_MOTEUR = 'moteur-unique-3'
+#: D-ACAL-324 : sans batterie, le bilan de la simulation à jour remplace la journée moyenne (idem).
+VERSION_MOTEUR = 'moteur-unique-4'
 CODE_LOCALISATION = 'localisation_inconnue'
 MESSAGE_LOCALISATION = 'Ville inconnue du moteur : renseigner la ville ou le point GPS du lead.'
 #: T4-X9-013 — le même refus pour un calepinage SANS lead : son entrée ne porte aucun lieu.
@@ -233,8 +234,9 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
     froid = None if entrees.marche == 'agricole' else froid_du_lead(lead)
     resultat.blocs = blocs_du_moteur(resultat.etude_params)
     from apps.ventes.conception.suppositions import suppositions_de
+    from apps.ventes.horaire.bilan_sans_batterie import supposition_journee_moyenne
     resultat.suppositions = (suppositions_de(resultat, froid=froid) + resultat.designations_ecartees
-                             + resultat.suppositions_plan)
+                             + resultat.suppositions_plan + supposition_journee_moyenne(resultat))
     resultat.option_retenue, options = V.options(resultat)
     resultat.valeurs = {option: V.valeurs(resultat, option, investissement, froid=froid, company=company)
                         for option in options}
@@ -459,6 +461,15 @@ def _base_de_la_pose(resultat, devis, company):
         return
     resultat.productible_pose = servi
     devis.productible_pose_moteur = servi
+    # D-ACAL-324 — sans batterie, l'étude lit aussi le BILAN de cette simulation (ou dit pourquoi non).
+    from apps.ventes.horaire.bilan_sans_batterie import ATTRIBUT_BILAN
+    from apps.ventes.selectors_calepinage import bilan_sans_batterie_de_la_pose
+    try:
+        bilan = bilan_sans_batterie_de_la_pose(calepinage_id, company)
+    except Exception:  # noqa: BLE001 — la journée moyenne reste, et c'est dit (D-ENF22-BLE001)
+        logger.warning('Bilan sans batterie de la pose non lu (moteur unique)', exc_info=True)
+        bilan = None
+    setattr(devis, ATTRIBUT_BILAN, bilan)
 
 
 def sans_cles_interdites(noeud):
