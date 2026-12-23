@@ -21,7 +21,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 
 | Tâche | Branche | SHA de tête | État |
 |---|---|---|---|
-| ACAL2177, heure d'en-tête | `lot69/cloud2-acal2177b` | — | en cours |
+| ACAL2177, heure d'en-tête | `lot69/cloud2-acal2177b` | `14806048` | FAIT (2 commits) ; écran non joué |
 | Tronçons et « Prêt à envoyer ? », même coupure datée | `lot69/cloud2-troncons-niveau` | `225f18b1` | FAIT (221 tests OK sur Postgres migré) |
 | Verdicts de variante, même coupure | `lot69/cloud2-troncons-variantes` | `719d5666` | FAIT (défaut réel ; contient `225f18b1`) |
 | Version de mise en page restée à 3 sur la base | `lot69/cloud2-version-rendu` | `0430892d` | FAIT (une ligne + garde refigée, 11 tests OK) |
@@ -86,6 +86,14 @@ Sur la base, `services/empreinte_livrable.py` sert `VERSION_RENDU = 3` alors que
 - B (`95ddac5c`) : `metre_de_cable` compte les tronçons sans longueur par côté. Tableur, rapport et pack impriment « 36,8 m mesurés, 1 tronçon(s) à mesurer à la visite » ; dans l'API `quantite` reste le nombre mesuré, la mention est dans `spec`. Seul lecteur : `bordereau_calepinage.py`. Aucune clé de contrat ajoutée.
 - Exécuté (Postgres migré) : rouge (51 tests, 4 échecs + 2 erreurs), vert 222 OK sur 11 modules. Garde de rendu refigée (version inchangée à 4, commentaire complété). Gardes OK ; `check_forme_code` : les 4 constats de la base seulement.
 - Restes NON faits : (1) `troncons._metre_par_section` (`totaux.metre_par_section` de l'API tronçons) saute aussi les tronçons sans longueur — aucun lecteur frontend trouvé ; (2) un côté sans aucune ligne de métré alors que l'autre en a perd sa ligne W1/W2 au bordereau (`core/electrique/nomenclature.py`, branche `if metre_cable`) — lu, pas reproduit ; (3) côté devis, `core/electrique/__init__.py:114` appelle `nomenclature()` sans l'option : la terre y reste partielle, et `ventes/domain/bordereau.py` ≈ l.355-385 lit ces quantités (suivi par `lot69/cloud2-cable-devis-zero`) ; (4) un tronçon mesuré mais sans section calculable reste hors métré (omission nommée).
+
+### ACAL2177, seconde moitié — `lot69/cloud2-acal2177b` @ `14806048066` — FAIT (commits `08ef92d62`, `14806048066`)
+
+- L'heure de l'en-tête de l'atelier avance après toute saisie électrique. Heure du SERVEUR, clé servie `resultat['saisie_electrique_le']`, sans migration ; échantillon `calepinage_detail.json` mis à jour. Sans saisie depuis la livraison, l'en-tête montre l'heure de la dernière version, comme avant.
+- Exécuté : rouge puis vert `test_api_detail` (cas acal2177) et `BarreProjet.test.jsx` (49/49) ; cinq autres fichiers front : 467 verts ; eslint propre. Backend voisin : 205 tests, 3 échecs reproduits SANS le code de la branche (version de mise en page `3 != 4`, « file à traiter », `a16`) → rouges de la base. `check_api_shapes`, `check_test_placement`, `check_services_appeles`, `lint-imports` OK.
+- NON vérifié : le parcours à l'écran ; ce que devient la clé `saisie_electrique_le` à la DUPLICATION ou à la RESTAURATION d'un calepinage (à regarder avant de cocher) ; suite complète et build.
+- À rejouer (bureau puis 390 × 844) : ouvrir un calepinage, noter l'heure, attendre 1 min ; étape Électrique > « Comparer avec N autres onduleurs » > Appliquer → toast « Onduleur enregistré » et nouvelle heure ; idem depuis l'onglet Matériel et le sélecteur d'onduleur de la carte ; recharger : même heure.
+- Rouge de la base à passer au banc de test : un test « file à traiter » (nom exact dans le rapport de l'agent, non départagé ici).
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
