@@ -5458,7 +5458,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                           const diff = varianteAffichee(t, avecBatterie)?.famillesDiff ?? null;
                           return (
                             <td class="py-2 text-end text-lune-soft">
-                              {t.estLeDevis && !diff ? (
+                              {t.estLeDevis && !diff && varianteAffichee(t, avecBatterie) ? (
                                 <span class="text-lune-faint" data-i18n data-fr="la référence" data-en="the reference" data-ar="المرجع">la référence</span>
                               ) : (
                                 <>
@@ -5540,6 +5540,13 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                     data-en="Everything below on this page — curves, savings, roof layout, electrical diagram — describes this configuration: it is your quote."
                     data-ar="كل ما يلي في هذه الصفحة — المنحنيات، التوفير، توزيع الألواح، المخطط الكهربائي — يصف هذه التشكيلة: إنه عرضكم.">
                     Toute la suite de cette page — courbes, économies, calepinage, schéma électrique — décrit cette configuration : c’est votre devis.
+                  </p>
+                ) : varianteAffichee(t, v === 'avec') === null ? (
+                  <p class="mt-2 text-lune-soft" data-taille-non-chiffree data-i18n
+                    data-fr="Cette taille n’est pas chiffrée sans batterie : aucun prix ni aucune économie n’est affiché pour ce choix. Demandez-la à votre conseiller."
+                    data-en="This size has not been priced without a battery: no price or savings are shown for this choice. Ask your advisor for it."
+                    data-ar="لم يتم تسعير هذا الحجم بدون بطارية: لا يُعرض أي ثمن أو توفير لهذا الاختيار. اطلبوه من مستشاركم.">
+                    Cette taille n’est pas chiffrée sans batterie : aucun prix ni aucune économie n’est affiché pour ce choix. Demandez-la à votre conseiller.
                   </p>
                 ) : (
                   <p class="mt-2 text-lune-soft" data-i18n

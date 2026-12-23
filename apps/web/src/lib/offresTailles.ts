@@ -329,9 +329,12 @@ export function offresTailles(payload: unknown): OffresTailles | null {
  * La variante à AFFICHER pour une taille, selon l'état de la bascule. Repli
  * honnête sur `sans` quand la taille ne porte pas de variante « avec » (le
  * contrat autorise une taille sans banque servable) — jamais un mélange.
+ *
+ * P97-10 — pas de repli dans l'autre sens : « sans batterie » choisi sur une taille qui n'existe qu'AVEC affichait
+ * le prix, les économies et la batterie de la version « avec ». `null` = la page dit que ce n'est pas chiffré.
  */
 export function varianteAffichee(t: OffreTaille, avecBatterie: boolean): OffreVariante | null {
-  return avecBatterie ? (t.avec ?? t.sans) : (t.sans ?? t.avec);
+  return avecBatterie ? (t.avec ?? t.sans) : t.sans;
 }
 
 /** La taille sélectionnée PAR DÉFAUT : celle du devis officiel, sinon celle
