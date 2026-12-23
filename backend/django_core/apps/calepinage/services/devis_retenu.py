@@ -64,11 +64,6 @@ def conception_du_devis_lie(calepinage, devis=None):
 #: lue telle que rangée, sans rien du moteur (péremption, relance), et le devis reçu comparé
 #: est le seul devis lié (aucun repli sur le lead) — la liste n'en lit que ses signaux.
 _EN_LISTE = __import__('contextvars').ContextVar('calepinage_lecture_de_liste', default=False)
-#: Lot 69 (liste sans aperçu) — vrai pendant le JUGEMENT « simulation à jour » d'une ligne de la liste des
-#: calepinages (``lecture_liste._simulation_a_jour``) : la conception est lue sans relance en file, sans
-#: péremption recalculée ni payback (le jugement ne lit que ``etat``, ``valeurs``, ``option_retenue``) ; le
-#: devis reçu reste celui de la lecture entière (contrairement à :data:`_EN_LISTE`) : verdict inchangé.
-_JUGEMENT_DE_LISTE = __import__('contextvars').ContextVar('calepinage_jugement_de_liste', default=False)
 
 
 def _bloc_vrai(variable):
@@ -87,16 +82,6 @@ def _bloc_vrai(variable):
 def lecture_de_liste():
     """Le bloc ``with`` d'une LISTE de calepinages (voir :data:`_EN_LISTE`)."""
     return _bloc_vrai(_EN_LISTE)
-
-
-def jugement_de_liste():
-    """Le bloc ``with`` du jugement « simulation à jour » d'une ligne de liste (:data:`_JUGEMENT_DE_LISTE`)."""
-    return _bloc_vrai(_JUGEMENT_DE_LISTE)
-
-
-def en_jugement_de_liste():
-    """Vrai sous :func:`jugement_de_liste` (la liste des calepinages, jamais la fiche ni l'atelier)."""
-    return _JUGEMENT_DE_LISTE.get()
 
 
 #: ACAL2012 — mémoire de la conception COURANTE lue, posée sur l'instance (une requête).
@@ -121,6 +106,17 @@ def conception_du_calepinage(calepinage):
     rangée (son premier calcul est alors mis en file : ``calcul_en_cours``) ou pour un
     dossier d'appel d'offres (hors moteur). Lue UNE fois par instance ; rien n'est écrit."""
     return _lire_conception(calepinage)[0]
+
+
+def conception_pour_un_dessin(calepinage):
+    """P94-02 — la même conception, telle que rangée, pour un dessin ou un bordereau : ce que cette instance a déjà
+    lu en entier n'est pas relu ; sinon une lecture de LISTE (ni relance en file, ni péremption)."""
+    memoire = getattr(calepinage, _MEMOIRE_CONCEPTION, None)
+    entiere = (getattr(calepinage, 'lead_id', None), getattr(calepinage, 'pk', None), False, False)
+    if isinstance(memoire, tuple) and memoire[0] == entiere:
+        return memoire[1][0]
+    with lecture_de_liste():
+        return conception_du_calepinage(calepinage)
 
 
 def refus_de_la_conception(calepinage):
@@ -153,19 +149,17 @@ def _lire_conception(calepinage):
     # Une société qui n'est pas une ligne enregistrée (double de calcul pur) ne se lit pas en base.
     if not isinstance(company, Model) or not company.pk or getattr(calepinage, 'appel_offre_id', None):
         return None, False
-    lead_id, en_liste, jugement = getattr(calepinage, 'lead_id', None), _EN_LISTE.get(), _JUGEMENT_DE_LISTE.get()
-    cle = (lead_id, getattr(calepinage, 'pk', None), en_liste, jugement)
+    lead_id, en_liste = getattr(calepinage, 'lead_id', None), _EN_LISTE.get()
+    cle = (lead_id, getattr(calepinage, 'pk', None), en_liste)
     memoire = getattr(calepinage, _MEMOIRE_CONCEPTION, None)
     if memoire is not None and memoire[0] == cle:
         return memoire[1]
-    from .produits_de_page import SANS_VERSION, conception_de_la_page  # lot 69 : une requête par page
+    from .produits_de_page import conception_de_la_page  # lot 69 : une requête par page
 
-    lue = None if en_liste or not lead_id else conception_de_la_page(company, lead_id, sans_moteur=jugement)
-    sans_moteur = en_liste or jugement  # jugement de liste : jamais de relance en file (une lecture reste une lecture)
-    valeur = ((None, False) if lue is SANS_VERSION
-              else (lue, False) if lue is not None
-              else conception_ou_calcul(company, lead_id, en_liste=sans_moteur) if lead_id
-              else conception_ou_calcul(company, calepinage_id=cle[1], en_liste=sans_moteur) if cle[1]
+    lue = None if en_liste or not lead_id else conception_de_la_page(company, lead_id)
+    valeur = ((lue, False) if lue is not None
+              else conception_ou_calcul(company, lead_id, en_liste=en_liste) if lead_id
+              else conception_ou_calcul(company, calepinage_id=cle[1], en_liste=en_liste) if cle[1]
               else (None, False))
     try:
         setattr(calepinage, _MEMOIRE_CONCEPTION, (cle, valeur))

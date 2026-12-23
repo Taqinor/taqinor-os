@@ -582,9 +582,10 @@ const ctaStatut = ctaEstUnStatut(visiteFermee, visiteClient?.etat); // T2-06 —
 // version en vigueur quand elle a été envoyée (jamais une redirection, jamais
 // le contenu de la nouvelle version sous ce jeton).
 const remplacement = ok ? resolveRemplacement(data!) : null;
-// P97-06 — une offre qui ne se signe plus (nouvelle version, date passée, refus, retrait) le dit dès le haut
+// P97-06 — une offre qui ne se signe plus (déjà acceptée, nouvelle version, date passée, refus, retrait) le dit dès le haut
 // de la page et n'invite nulle part à signer.
-const horsSignature = ok ? libellesHorsSignature(offerState, remplacement, data?.reference || q?.ref || '') : null;
+const horsSignature = ok ? libellesHorsSignature(offerState, remplacement, data?.reference || q?.ref || '',
+  { date: data?.date_acceptation, suivi: `/suivi/${encodeURIComponent(token)}/` }) : null;
 const versSigner = { ...libellesVersSigner(visiteFermee, visiteClient?.etat), ...horsSignature }; // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR627 (D-QJR5-6) — le texte CLIENT du champ « Notes » du devis, le même que
 // le PDF imprime ; absent ou vide → aucun bloc.
@@ -595,7 +596,7 @@ const emetteur = identiteEmetteur(data && 'emetteur' in data ? data.emetteur : u
 // ACAL314 — chemin du proxy Django ; ASEC53 — chargé par le relais same-origin (preuve OTP).
 // P97-03 — l'image d'étude d'un toit qui porte une zone réservée a été prise avec son repère interne écrit
 // dessus (« Bande technique — interdite ») : elle n'est pas montrée au client, la vue 3D suffit.
-const roofImg = urlAfficheToiture(API_BASE, data?.roof_image_url) && !data?.roof_layout?.exclusionZones?.length
+const roofImg = urlAfficheToiture(API_BASE, data?.roof_image_url) && !(data?.roof_layout as { exclusionZones?: unknown[] } | null | undefined)?.exclusionZones?.length
   ? relaisAfficheToiture(token) : null;
 const clientName = data?.client_name || q?.client_name || 'Client';
 const reference = data?.reference || q?.ref || '';
@@ -1774,7 +1775,7 @@ const waLink = ok ? whatsappLink(reference) : '';
 // point de décision de la page lisent comme du remplissage. Prérempli DISTINCT
 // par intention (voir whatsappLinkForIntent) ; waLinkVoice sert l'invitation
 // à la note vocale (canal natif WhatsApp, plus rapide pour beaucoup de clients).
-const waLinkDiscuss = horsSignature?.action.externe ? horsSignature.action.href : ok ? whatsappLinkForIntent(reference, 'discuss') : '';
+const waLinkDiscuss = horsSignature?.action.externe ? horsSignature.action.href : ok ? whatsappLinkForIntent(reference, horsSignature ? 'question' : 'discuss') : '';
 const waLinkQuestion = ok ? whatsappLinkForIntent(reference, 'question') : '';
 const waLinkVoice = ok ? whatsappLinkForIntent(reference, 'voice') : '';
 
@@ -2132,7 +2133,9 @@ const cumul25Avec = ok ? cumulAnnuelServi(data, true) : [];
  *  seconde série à côté du prix officiel. Vide ⇒ aucun tableau. */
 const cumul25 = recoVariante === 'avec' ? cumul25Avec : cumul25Sans;
 /** P97-08 — la baisse du cumul l'année où l'onduleur est remplacé, expliquée depuis les hypothèses servies. */
-const cumul25Onduleur = phraseRemplacementOnduleur(data, cumul25);
+// Deux options, ou un devis réduit à « sans » dont l'équipement sert aussi « avec » : le coût unique servi peut être celui de l'autre.
+const coutOnduleurAmbigu = twoOptions || (recoVariante === 'sans' && variantesServables(data).includes('avec'));
+const cumul25Onduleur = phraseRemplacementOnduleur(data, cumul25, recoVariante, coutOnduleurAmbigu);
 /** « aucune hausse tarifaire supposée » : le drapeau est SERVI (`escalade_
  *  tarifaire_pct === 0`). Absent ⇒ pas de note — on n'affirme pas une
  *  hypothèse qu'on ne lit pas. */
@@ -5257,7 +5260,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                           {va.prixParKwcTtc !== null && (
                             <p class="mt-1 text-xs text-lune-faint">
                               <span data-i18n data-fr="soit" data-en="i.e." data-ar="أي">soit</span>{' '}
-                              <span dir="ltr">{formatMAD(va.prixParKwcTtc)}/kWc</span>
+                              <span dir="ltr">{formatMAD(va.prixParKwcTtc)}</span>{' '}
+                              <span data-i18n data-fr="par kWc installé" data-en="per installed kWp" data-ar="لكل kWc مركّب">par kWc installé</span>
                             </p>
                           )}
 

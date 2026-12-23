@@ -65,9 +65,22 @@ def incomplete_seulement(servi):
     elle ne publie aucun chiffre annuel. Pure."""
     if not isinstance(servi, dict):
         return False
+    return servi.get('complete') is False and _annee_de_la_pose(servi)
+
+
+def _annee_de_la_pose(servi):
     mensuel = servi.get('kwh_kwc_mensuel')
-    return (servi.get('complete') is False and servi.get('couvre_toutes_les_surfaces') is True
+    return (servi.get('couvre_toutes_les_surfaces') is True
             and bool(servi.get('kwh_kwc_annuel')) and isinstance(mensuel, list) and len(mensuel) == 12)
+
+
+def batterie_changee_seulement(servi):
+    """P94-02 — vrai quand le productible servi est complet, sur toutes les surfaces, et pourtant périmé : le contrat
+    (``selectors_devis.contrat_depuis_servi``) ne publie alors ses chiffres que si SEULE la batterie du devis a
+    changé depuis la simulation. La production de la pose n'en dépend pas : le brouillon la garde, le motif le dit
+    (jamais un retour silencieux à la ville ou au dessin). Pure."""
+    return (isinstance(servi, dict) and bool(servi.get('perime')) and servi.get('complete') is True
+            and _annee_de_la_pose(servi))
 
 
 def base_depuis_servi(servi, *, kwc=None, produits=None):
@@ -86,8 +99,8 @@ def base_depuis_servi(servi, *, kwc=None, produits=None):
     rapport. Périmé pour une autre raison : ``None`` et son motif, comme avant."""
     if not isinstance(servi, dict):
         return None, 'aucune simulation du calepinage'
-    incomplet = incomplete_seulement(servi)
-    if servi.get('perime') and not incomplet:
+    incomplet, batterie_changee = incomplete_seulement(servi), batterie_changee_seulement(servi)
+    if servi.get('perime') and not (incomplet or batterie_changee):
         return None, servi.get('motif') or 'simulation périmée'
     annuel, mensuel = servi.get('kwh_kwc_annuel'), servi.get('kwh_kwc_mensuel')
     if (not (servi.get('pertes_et_ombrage_inclus') or incomplet) or not annuel
@@ -108,7 +121,7 @@ def base_depuis_servi(servi, *, kwc=None, produits=None):
     if incomplet:  # ACAL2147 — la production du rapport d'étude, dite incomplète
         base['complete'] = False
         return base, MOTIF_INCOMPLET_RETENU % (servi.get('motif') or 'résultat incomplet')
-    return base, ''
+    return base, servi.get('motif') or '' if batterie_changee else ''
 
 
 def _base_rangee(devis):
@@ -285,7 +298,8 @@ def _base_du_brouillon(devis, kwc):
             # garde la base du plan par défaut rangée (aucune simulation au rendu) tant
             # qu'aucune pose n'est servie.
             return rangee, ''
-        if not isinstance(servi, dict) or (servi.get('perime') and not incomplete_seulement(servi)):
+        if not isinstance(servi, dict) or (servi.get('perime') and not incomplete_seulement(servi)
+                                           and not batterie_changee_seulement(servi)):
             # Bascule 15 (budget de requêtes) : verdict rendu avant le kWc et les lignes, que
             # ``base_depuis_servi`` ne lit pas ici — un brouillon sans pose ne les relit plus.
             # ACAL2147 : une simulation seulement incomplète passe, elle, les gardes du kWc et des lignes.

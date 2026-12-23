@@ -235,13 +235,15 @@ class CalepinageDuDevisServiTest(TestCase):
         devis.save(update_fields=['layout_hash', 'statut'])
         return devis
 
-    def test_p9401_brouillon_d_une_partie_des_panneaux_n_est_pas_dit_a_jour(self):
+    def test_p9401_brouillon_d_une_partie_des_panneaux_le_dit_sans_etre_a_rejouer(self):
         from apps.ventes.domain.resynchronisation import brouillon_production_a_reprendre
 
         partiel = self._devis_partiel(['s1'])
         servi = self._servi(partiel)
         self.assertEqual([servi['a_jour'], servi['ecart']],
-                         [False, 'Ce devis chiffre 28 des 33 panneaux posés dans le calepinage.'])
+                         [True, 'Ce devis chiffre 28 des 33 panneaux posés dans le calepinage.'])
+        self.assertEqual(bloc_du_contrat('exemple_partiel')['ecart'], concordance_calepinage.ECART_PARTIEL % (9, 14))
+        self.assertIs(bloc_du_contrat('exemple_partiel')['a_jour'], True)
         self.assertIs(brouillon_production_a_reprendre(partiel), False)  # choix du commercial : rien à reprendre
         self.assertIs(self._servi(self._devis_partiel(['z1', 's1']))['a_jour'], True)
         self.assertIs(self._servi(self._devis_partiel(['s1'], statut='envoye'))['a_jour'], True)  # envoyé : inchangé

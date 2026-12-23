@@ -165,14 +165,21 @@ def _element_du_role(role):
     return 'onduleur' if est_onduleur_devis(role) else role if role in LIBELLES else None
 
 
-def _lignes_du_devis(devis):
-    """Les lignes COMPTÉES du devis (options non activées et notes exclues), sans aucun prix."""
+def _lignes_du_devis(devis, lignes=None):
+    """Les lignes COMPTÉES du devis (options non activées et notes exclues), sans aucun prix. P94-02 — une ligne
+    sans rôle, que son nom ne classe pas (« Pack 10 kWh »), est une batterie quand la FICHE de son produit le dit.
+    ``lignes`` : déjà lues par l'appelant."""
     from .devis_apercu import _role_de_ligne
+    from .equipements import type_fiche_produit
 
     lues = []
-    for ligne in devis.lignes.select_related('produit').order_by('ordre', 'pk'):
+    for ligne in (devis.lignes.select_related('produit').order_by('ordre', 'pk') if lignes is None
+                  else sorted(lignes, key=lambda ligne: (ligne.ordre, ligne.pk))):
         role = _role_de_ligne(ligne) if ligne.compte_dans_totaux else None
         element = _element_du_role(role) if role else None
+        if (role is None and ligne.compte_dans_totaux and ligne.produit_id
+                and type_fiche_produit(ligne.produit) == 'batterie'):
+            element = role = 'batterie'
         if element:
             lues.append({'element': element, 'role': role, 'variante': ligne.variante or '',
                          'produit': ligne.produit_id, 'designation': ligne.designation or '',

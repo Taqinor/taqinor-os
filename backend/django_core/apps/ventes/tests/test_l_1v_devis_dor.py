@@ -295,20 +295,26 @@ class DevisDOr(SimpleTestCase):
                                                       standard=False)))
 
     # ── Estampille (étape 4) ───────────────────────────────────────────────
-    def test_le_cartouche_imprime_la_version_de_l_artefact(self):
+    def test_la_version_est_rangee_dans_l_artefact_jamais_au_cartouche(self):
+        """Lot 69 — la version du moteur reste rangée dans l'étude ; la
+        feuille remise au client n'imprime ni « Moteur » ni version, celle du
+        jour comme celle d'un artefact plus ancien (même MAJEUR ⇒ aucun
+        rejeu). Mutant : remettre la ligne « Moteur » dans ``_cartouche`` ⇒
+        rouge."""
         from core.electrique.version import VERSION_MOTEUR
         self.assertEqual(self.devis.electrical_design["version_moteur"],
                          VERSION_MOTEUR)
-        svg = es.rendre_schema_du_devis(self.devis)
-        self.assertIn("v%s" % VERSION_MOTEUR, svg)
-        # Version de l'ARTEFACT, pas du moteur du jour : on la change dans
-        # l'étude rangée (même MAJEUR ⇒ aucun rejeu) et le cartouche suit.
-        artefact = dict(self.devis.electrical_design)
-        majeur = VERSION_MOTEUR.split(".")[0]
-        artefact["version_moteur"] = "%s.99.99" % majeur
-        self.devis.electrical_design = artefact
-        self.assertIn("v%s.99.99" % majeur,
-                      es.rendre_schema_du_devis(self.devis))
+        autre = "%s.99.99" % VERSION_MOTEUR.split(".")[0]
+        for version in (VERSION_MOTEUR, autre):
+            self.devis.electrical_design = dict(
+                self.devis.electrical_design, version_moteur=version)
+            svg = es.rendre_schema_du_devis(self.devis)
+            self.assertIn("Schéma de principe", svg)
+            self.assertNotIn("Moteur", svg)
+            self.assertNotIn("v%s" % version, svg)
+            # Même MAJEUR : l'artefact rangé n'a pas été rejoué.
+            self.assertEqual(
+                self.devis.electrical_design["version_moteur"], version)
 
     def test_un_artefact_de_majeur_perime_est_rejoue_jamais_melange(self):
         """Un MAJEUR qui bouge invalide l'artefact : on le REJOUE plutôt que

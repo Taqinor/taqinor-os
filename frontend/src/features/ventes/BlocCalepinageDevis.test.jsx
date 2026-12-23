@@ -23,7 +23,10 @@ vi.mock('../../api/ventesApi', () => ({
   default: { getDevisById: vi.fn() },
 }))
 vi.mock('../../api/calepinageApi', () => ({
-  default: { calepinages: { syncDevis: vi.fn(), apercuResync: vi.fn() } },
+  default: { calepinages: {
+    syncDevis: vi.fn(), apercuResync: vi.fn(), arbitrerDevis: vi.fn(),
+    ecartsDevis: vi.fn(() => Promise.resolve({ data: { ecarts: [] } })),
+  } },
 }))
 
 import ventesApi from '../../api/ventesApi'
@@ -211,6 +214,17 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
         expect(screen.queryByRole('button', { name: 'Resynchroniser' })).toBeNull()
       })
 
+    // C1 — le brouillon chiffre 9 des 14 panneaux par CHOIX : la phrase reste, sans « à rejouer » ni bouton sans effet.
+    it('c1_brouillon_partiel_dit_combien_de_panneaux_sans_a_rejouer_ni_bouton', async () => {
+      servirContrat('exemple_partiel')
+      rendreStatut('brouillon')
+      expect(await screen.findByTestId('cal-devis-partiel')).toHaveTextContent(bloc('exemple_partiel').ecart)
+      expect(bloc('exemple_partiel').ecart).toMatch(/9 des 14 panneaux/)
+      expect(screen.getByTestId('cal-badge-a-jour')).toBeInTheDocument()
+      expect(screen.queryByTestId('cal-badge-a-rejouer')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Resynchroniser' })).toBeNull()
+    })
+
     it.each(['exemple', 'exemple_inconnu'])(
       'lot53_aucun_bandeau_quand_le_brouillon_n_est_pas_perime (%s)', async (variante) => {
         servirContrat(variante)
@@ -375,5 +389,29 @@ describe('useVersion2AConfirmer — délai dépassé à la création de la versi
     expect(calepinageApi.calepinages.syncDevis.mock.calls[1][1]).toMatchObject({ apercu_confirme: true, jeton_apercu: contratResync('exemple').jeton })
     expect(result.current.etat.refus).toBeNull()
     expect(onCreee).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('P98-03 / P98-13 — matériel différent, et variante non liée', () => {
+  const ECARTS = exempleContrat(APP, 'calepinage_ecarts_devis')
+
+  it('P98-03 — un onduleur différent : plus de « à jour », les deux sont montrés et le choix demandé', async () => {
+    ventesApi.getDevisById.mockResolvedValue(reponseContrat(APP, NOM, 'exemple'))
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
+    render(<MemoryRouter><BlocCalepinageDevis devisId={ECARTS.devis.id} statut="brouillon" /></MemoryRouter>)
+
+    expect(await screen.findByTestId('cal-ecarts-devis')).toHaveTextContent('Quel matériel garder ?')
+    await waitFor(() => expect(screen.queryByTestId('cal-badge-a-jour')).toBeNull())
+  })
+
+  it('P98-13 — une variante sans calepinage le dit, avec le lien vers celui d’origine', async () => {
+    const origine = reponseContrat(APP, NOM, 'exemple')
+    ventesApi.getDevisById.mockImplementation((id) => Promise.resolve(
+      id === 3 ? origine : { data: { id, calepinage: null, version_parent: 3 } }))
+    render(<MemoryRouter><BlocCalepinageDevis devisId={9} statut="brouillon" /></MemoryRouter>)
+
+    expect(await screen.findByTestId('cal-devis-variante-non-liee')).toHaveTextContent('n’est pas lié')
+    expect(screen.getByRole('link', { name: 'Ouvrir le calepinage' }))
+      .toHaveAttribute('href', `/calepinage/${origine.data.calepinage.id}`)
   })
 })

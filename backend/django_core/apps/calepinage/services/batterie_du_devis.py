@@ -7,6 +7,9 @@ le devis la calcule (``autoconso`` : le surplus la charge, elle sert la maison).
 la FICHE produit (``chaines.batterie_du_calepinage``) : ni capacité ni rendement n'est écrit ici. Une batterie ou
 une stratégie SAISIE l'emporte toujours ; un produit saisi SANS stratégie reste omis en le disant (D-CALX 7).
 
+Ce module ne DÉCIDE pas de la batterie : ``batterie_du_dossier`` décide pour le bordereau, les schémas et le
+rapport ; ici, sa réponse devient les paramètres de la simulation.
+
 ``VERSION_SIMULATION`` n'est pas montée : une simulation rangée sans cette batterie reste servie, annoncée « sans
 la batterie du devis », jusqu'à son recalcul (un geste, ou une pose changée) ; aucun recalcul de masse.
 """
@@ -17,7 +20,8 @@ from .etapes.batterie import MOTIF_SANS_DECLARATION, MOTIF_SANS_STRATEGIE
 #: Comment le devis pilote sa batterie, et la seule stratégie que ``ventes/horaire/batterie_servie.py`` relit.
 STRATEGIE_DU_DEVIS = 'autoconso'
 
-#: Clé de l'en-tête de simulation : ``{produit, packs}``, la ligne du devis que le calcul a comptée.
+#: Clé de l'en-tête de simulation : ``{produit, packs}``, la ligne du devis que le calcul a comptée ; plusieurs
+#: batteries : ``{'lignes': [{produit, packs}, …]}``.
 CLE_TRACE = 'batterie_du_devis'
 
 MOTIF_BATTERIE_DU_DEVIS_CHANGEE = (
@@ -27,43 +31,39 @@ GESTE_RELANCER = 'Pour la compter, relancez la simulation.'
 GESTE_DESIGNER = "Pour la compter, désignez-la à l'étape Électrique, puis relancez la simulation."
 
 
-def _sans_batterie_choisie(document):
-    """Lot 73 — « Garder le calepinage » : l'installation sans batterie est un CHOIX écrit au document."""
-    return (isinstance(document, dict) and document.get('scenario') == 'reseau'
-            and document.get('scenarioSource') == 'choix')
-
-
-def ligne_a_simuler(lignes, document):
-    """``{produit, packs}`` de LA batterie que la simulation prend au devis (``arbitrage_devis._lignes_du_devis``),
-    ou ``None`` : aucune, plusieurs lignes (le calepinage n'en simule qu'une, le devis les additionne), batterie
-    de la seule option « avec » (la pose décrit l'option sans), ou installation choisie sans batterie."""
-    batteries = [ligne for ligne in lignes if ligne.get('element') == 'batterie']
-    if len(batteries) != 1 or batteries[0].get('variante') == 'avec' or _sans_batterie_choisie(document):
+def _trace(lignes):
+    """Ce que la simulation compte du devis (:data:`CLE_TRACE`) ; ``None`` : aucune batterie, ou une ligne sans
+    produit du catalogue (donc sans fiche) : un parc dont on ignore une partie ne se simule pas."""
+    if not lignes or not all(ligne['produit'] for ligne in lignes):
         return None
-    quantite = float(batteries[0].get('quantite') or 0)
-    return {'produit': batteries[0].get('produit'), 'packs': int(round(quantite)) if quantite >= 1 else None}
+    comptees = [{'produit': ligne['produit'],
+                 'packs': int(round(ligne['quantite'])) if ligne['quantite'] >= 1 else None} for ligne in lignes]
+    return comptees[0] if len(comptees) == 1 else {'lignes': sorted(comptees, key=lambda ligne: ligne['produit'])}
 
 
-def _ligne_du_devis_lie(calepinage, document):
-    from .arbitrage_devis import _lignes_du_devis
-    from .devis import _devis_lie_actif
+def batterie_a_simuler(calepinage, donnees, materiel, company, document):
+    """Le parc du dossier (``batterie_du_dossier.batterie_resolue``) pour la simulation : ``{saisie, provenance,
+    groupes}``, un groupe par fiche, et les lignes de devis comptées sous :data:`CLE_TRACE`. Toutes les batteries,
+    ou aucune : ``None`` sans batterie, ou quand l'une n'a pas de produit au catalogue."""
+    from .batterie_du_dossier import batterie_resolue
 
-    devis = _devis_lie_actif(calepinage) if getattr(calepinage, 'devis_id', None) else None
-    return None if devis is None else ligne_a_simuler(_lignes_du_devis(devis), document)
+    batteries, lignes, _option = batterie_resolue(calepinage, donnees, materiel, company, document)
+    if not batteries or None in batteries:
+        return None
+    ligne = _trace(lignes)
+    if ligne and batteries[0]['provenance'].get('packs') == 'explicite':
+        ligne['packs'] = None  # le nombre SAISI fait foi : celui du devis ne périme rien
+    return {'saisie': batteries[0]['saisie'], 'provenance': batteries[0]['provenance'], CLE_TRACE: ligne,
+            'groupes': [{'groupe': str(getattr(batterie['produit'], 'nom', '') or '').strip() or 'Batterie',
+                         'packs': batterie['packs'], 'specs': batterie['specs']} for batterie in batteries]}
 
 
-def completer_la_declaration(declaration, batterie, calepinage, document):
+def completer_la_declaration(declaration, batterie):
     """La déclaration que la simulation lit, complétée quand sa batterie vient du devis lié : la stratégie du
     devis à défaut de saisie (``provenance.strategie = 'devis'``) et la ligne comptée (:data:`CLE_TRACE`)."""
-    if batterie['provenance'].get('produit') != 'devis':
+    ligne = batterie.get(CLE_TRACE)
+    if not ligne:
         return declaration
-    if _sans_batterie_choisie(document) and not declaration.get('strategie'):
-        return {}
-    ligne = _ligne_du_devis_lie(calepinage, document)
-    if ligne is None or str(ligne['produit']) != str(batterie['produit'].pk):
-        return declaration
-    if batterie['provenance'].get('packs') == 'explicite':
-        ligne['packs'] = None  # le nombre SAISI fait foi : celui du devis ne périme rien
     completee = dict(declaration, **{CLE_TRACE: ligne})
     if not declaration.get('strategie'):
         completee.update(strategie=STRATEGIE_DU_DEVIS,
@@ -96,6 +96,14 @@ def a_refaire_a_la_main(resultat, contexte):
     return bool(_du_devis(contexte)) and isinstance(resultat, dict) and _omise_faute_de_choix(resultat.get('batterie'))
 
 
+def _ligne_du_jour(calepinage, document):
+    """Ce que la simulation prendrait au devis AUJOURD'HUI, la saisie électrique enregistrée comprise."""
+    from .batterie_du_dossier import lignes_de_batterie_du_devis
+    from .electrique import entree_stockee
+
+    return _trace(lignes_de_batterie_du_devis(calepinage, entree_stockee(calepinage), document)[0])
+
+
 def motif_batterie_changee(resultat, document, porteur):
     """``''`` tant que la ligne du devis que la simulation RANGÉE a comptée est celle d'aujourd'hui, sinon le
     motif. Sans trace (aucune batterie du devis simulée), rien n'est lu. Une variante lit le devis de son
@@ -104,16 +112,24 @@ def motif_batterie_changee(resultat, document, porteur):
     simulee = entete.get(CLE_TRACE) if isinstance(entete, dict) else None
     if not isinstance(simulee, dict) or porteur is None:
         return ''
-    courante = _ligne_du_devis_lie(getattr(porteur, 'calepinage', None) or porteur, document)
-    if courante is not None and simulee.get('packs') is None:
+    courante = _ligne_du_jour(getattr(porteur, 'calepinage', None) or porteur, document)
+    if courante and 'packs' in courante and simulee.get('packs', 0) is None:
         courante['packs'] = None
     return '' if courante == simulee else MOTIF_BATTERIE_DU_DEVIS_CHANGEE
 
 
-def geste_pour_la_compter(bloc, lignes, document):
+def seule_la_batterie_a_change(servi):
+    """Vrai quand un résultat SERVI (``resultat/``, ou le contrat du productible posé qui en vient) n'est périmé que
+    par la batterie du devis : la pose et sa production n'ont pas bougé, elles restent servies, dites périmées."""
+    servi = servi if isinstance(servi, dict) else {}
+    return bool((servi.get('simulation_perimee') or servi.get('perime'))
+                and MOTIF_BATTERIE_DU_DEVIS_CHANGEE in str(servi.get('motif') or ''))
+
+
+def geste_pour_la_compter(bloc, calepinage):
     """Ce que l'atelier fait pour que la batterie du devis entre dans la simulation : relancer quand elle serait
     prise, la désigner sinon ; omise pour une cause nommée (fiche sans rendement…), le motif du bloc."""
     motif = str((bloc if isinstance(bloc, dict) else {}).get('motif_absence') or '')
     if motif and not _omise_faute_de_choix(bloc):
         return motif
-    return GESTE_RELANCER if ligne_a_simuler(lignes, document) else GESTE_DESIGNER
+    return GESTE_RELANCER if _ligne_du_jour(calepinage, None) else GESTE_DESIGNER

@@ -380,21 +380,15 @@ def _declaration_batterie(calepinage, donnees, materiel, company, document=None)
     ``services/electrique.py::resoudre_materiel`` : désignation explicite,
     sinon ligne du devis lié).
     """
-    from .chaines import batterie_du_calepinage
-
-    batterie = batterie_du_calepinage(calepinage, donnees, materiel, company)
+    # P94-02 — LA décision du dossier (``batterie_du_dossier``), celle du bordereau et des schémas : un groupe par
+    # fiche vendue ; une ligne sans produit du catalogue : ``None``, et ``batterie_du_devis_non_simulee`` le dit.
+    batterie = _bat.batterie_a_simuler(calepinage, donnees, materiel, company, document)
     if batterie is None:
         return {}
     declaration = {cle: valeur for cle, valeur in batterie['saisie'].items()
                    if cle not in ('produit', 'packs') and valeur is not None}
-    nom = str(getattr(batterie['produit'], 'nom', '') or '').strip()
-    declaration['groupes'] = [{
-        'groupe': nom or 'Batterie',
-        'packs': batterie['packs'],
-        'specs': batterie['specs'],
-    }]
-    declaration['provenance'] = batterie['provenance']
-    return _bat.completer_la_declaration(declaration, batterie, calepinage, document)
+    declaration.update(groupes=batterie['groupes'], provenance=batterie['provenance'])
+    return _bat.completer_la_declaration(declaration, batterie)
 
 
 def _capacites_batterie_du_stock(company):
@@ -1310,7 +1304,7 @@ def motif_resultat_a_relancer(resultat, document, porteur=None, *, lie=None):
 
     return (_periode.motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)
             or _agr.motif_absents(resultat, document, lie or porteur) or conso_changee(resultat, document, porteur)
-            or _bat.motif_batterie_changee(resultat, document, porteur))
+            or _bat.motif_batterie_changee(resultat, document, lie or porteur))
 
 
 def _ajouter_avertissement(blocs, texte):

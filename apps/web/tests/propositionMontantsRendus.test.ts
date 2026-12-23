@@ -219,8 +219,32 @@ describe('P97 — relecture d’écran de la page client', () => {
       quote: { ...contrat.exemple.quote, cashflow_sans: serie, cashflow_avec: serie, cashflow_assumptions: hypotheses },
     });
     const servi = { inverter_replace_year: 12, inverter_replace_cost: 28000 };
-    expect(await rendu(enBaisse, servi)).toMatch(/En année 12, le cumul baisse parce que nous comptons le remplacement de l’onduleur : 28\s000 MAD\./);
+    expect(await rendu(enBaisse, servi)).toContain('data-cumul-onduleur');
     expect(await rendu(montante, servi)).not.toContain('data-cumul-onduleur');
     expect(await rendu(enBaisse, null)).not.toContain('data-cumul-onduleur');
   });
+
+  it('P97-08 : le montant dit sous le cumul est celui de l’onduleur de l’option affichée, ou il est tu', async () => {
+    const montante = Array.from({ length: 25 }, (_, i) => -40000 + 6000 * i);
+    const creux = (cout: number) => montante.map((v, i) => (i >= 11 ? v - cout : v));
+    const ancien = { inverter_replace_year: 12, inverter_replace_cost: 28000 }; // coût de l'option avec batterie
+    const parOption = { ...ancien, inverter_replace_cost_sans: 14000, inverter_replace_cost_avec: 28000 };
+    const phrase = async (recommandee: 'sans' | 'avec', hypotheses: unknown, nbOptions = 2) => {
+      const html = await rendre('exemple', {
+        option_totals: { ...contrat.exemple.option_totals, nb_options: nbOptions }, option_recommandee: `${recommandee}_batterie`,
+        quote: {
+          ...contrat.exemple.quote, recommended: `${recommandee}_batterie`,
+          cashflow_sans: creux(14000), cashflow_avec: creux(28000), cashflow_assumptions: hypotheses,
+        },
+      });
+      return (/data-cumul-onduleur[^>]*>([^<]*)</.exec(html)?.[1] ?? '').replace(/\s/g, ' ');
+    };
+    const cause = 'En année 12, le cumul baisse parce que nous comptons le remplacement de l’onduleur';
+    expect(await phrase('sans', parOption)).toBe(`${cause} : 14 000 MAD.`);
+    expect(await phrase('avec', parOption)).toBe(`${cause} : 28 000 MAD.`);
+    expect(await phrase('sans', ancien)).toBe(`${cause}.`);
+    expect(await phrase('avec', ancien)).toBe(`${cause}.`);
+    expect(await phrase('avec', ancien, 1)).toBe(`${cause} : 28 000 MAD.`);
+    expect(await phrase('sans', ancien, 1)).toBe(`${cause}.`); // devis réduit à « sans », équipement servable avec batterie
+  }, 60_000);
 });

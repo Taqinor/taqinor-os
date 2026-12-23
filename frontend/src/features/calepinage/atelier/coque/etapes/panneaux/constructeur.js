@@ -410,6 +410,8 @@ export const gestes = {
       champ affiche le besoin de la facture (T4-X8-012), « − » y laissait la pose inchangée quand ce besoin dépasse ce
       qui tient. Le script ne descend jamais sous 1 (`clampNeeded`). */
   retirerUnPanneau: (pose) => (Number.isInteger(pose) && pose >= 2 ? gestes.besoin(pose - 1) : false),
+  /** P98-07 — un panneau de plus, par le même champ : le script borne à ce qui tient sur le pan. */
+  ajouterUnPanneau: (pose) => (Number.isInteger(pose) && pose >= 0 ? gestes.besoin(pose + 1) : false),
   heure: (h) => {
     const champ = $('rp9-sun-hour')
     if (!champ) return false

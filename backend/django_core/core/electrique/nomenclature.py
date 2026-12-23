@@ -468,13 +468,14 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
             # et ne métre pas un câble que personne n'a mesuré.
             metres = None
             spec_cable = "%s ; %s" % (spec_cable, SPEC_LONGUEUR_NON_CALCULEE)
-            if entree.batterie_unites > 0:
-                ajouter("Stockage",
-                        entree.batterie_designation or "Batterie de stockage",
-                        entree.batterie_unites, "u",
-                        "capacité nominale totale %s kWh"
-                        % fr(entree.batterie_kwh, 1)
-                        if entree.batterie_kwh > 0 else "")
+            parc = entree.batterie_lignes or ((
+                entree.batterie_designation, entree.batterie_unites, entree.batterie_kwh),)
+            for designation, unites, kwh in parc:
+                if unites > 0:
+                    ajouter("Stockage", designation or "Batterie de stockage",
+                            unites, "u",
+                            "capacité nominale totale %s kWh" % fr(kwh, 1)
+                            if kwh else "")
         ajouter("Batterie", "Câble batterie DC 25 mm²", metres, "m",
                 spec_cable)
 

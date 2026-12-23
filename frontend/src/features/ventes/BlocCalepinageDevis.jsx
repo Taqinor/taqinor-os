@@ -4,6 +4,8 @@ import ventesApi from '../../api/ventesApi'
 import calepinageApi from '../../api/calepinageApi'
 import { ECRITURE_LENTE, relireApresEcriture } from '../calepinage/delaiReseau'
 import AnnonceVersion2 from '../calepinage/AnnonceVersion2'
+import EcartsDevis from '../calepinage/commun/EcartsDevis'
+import { ApercuResync } from '../calepinage/BoutonDevis'
 import useVersion2AConfirmer from '../calepinage/useVersion2AConfirmer'
 
 /* ============================================================================
@@ -41,11 +43,16 @@ import useVersion2AConfirmer from '../calepinage/useVersion2AConfirmer'
    Résultats (`sync-devis`), avec la sélection de surfaces que le devis chiffre
    déjà (jamais élargie en silence). Envoyé, accepté, refusé ou expiré : aucun
    bandeau, rien n'est proposé — un devis parti n'est jamais réécrit ici.
+   Un brouillon qui chiffre VOLONTAIREMENT une partie des panneaux est à jour :
+   sa phrase `ecart` se lit seule, sans « à rejouer » ni bouton (rien à changer).
    ========================================================================== */
 
 const RESYNC_FAITE = 'Le devis a été resynchronisé sur sa conception.'
 const RESYNC_INCHANGEE = 'Rien n’a été réécrit : le devis porte déjà cette conception.'
 const RESYNC_REFUSEE = 'La resynchronisation n’a pas abouti. Ouvrez le calepinage pour la relancer.'
+
+const VARIANTE_NON_LIEE = 'Ce devis est une autre version d’un devis calepiné : il n’est pas lié à ce calepinage, '
+  + 'qui ne le met pas à jour. Pour changer ses panneaux, modifiez ses lignes ici.'
 
 /** La sélection de surfaces que le devis chiffre déjà (absente ⇒ tout le calepinage). */
 function selectionDuDevis(devis) {
@@ -57,6 +64,10 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
   const [devis, setDevis] = useState(null)
   const [enCours, setEnCours] = useState(false)
   const [retour, setRetour] = useState(null)
+
+  const [devisEnEcart, setDevisEnEcart] = useState(null)
+  const [apercu, setApercu] = useState(null)
+  const [origine, setOrigine] = useState(null) // P98-13 — le calepinage du devis dont celui-ci dérive
 
   const lire = useCallback(() => Promise.resolve(ventesApi.getDevisById(devisId))
     .then((r) => r?.data ?? null)
@@ -70,14 +81,37 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
   }, [devisId, lire])
 
   const calepinage = devis?.calepinage ?? null
+  const parent = devis && !calepinage ? devis.version_parent ?? null : null
+  useEffect(() => {
+    if (parent == null) return undefined
+    let vivant = true
+    Promise.resolve(ventesApi.getDevisById(parent)).then(
+      (r) => { if (vivant) setOrigine({ parent, calepinage: r?.data?.calepinage ?? null }) },
+      () => {}, // rien n'est affirmé sans lecture
+    )
+    return () => { vivant = false }
+  }, [parent])
   // Lot 69 (D-ACAL-73) — un devis devenu ENVOYÉ depuis la lecture : le serveur n'écrit rien et annonce la version 2.
   const version = useVersion2AConfirmer({
     calepinageId: calepinage?.id,
     onCreee: () => { lire().then((d) => setDevis(d)); onResynchronise?.() },
   })
-  if (!calepinage?.id) return null
+  if (!calepinage?.id) {
+    const autre = parent != null && origine?.parent === parent ? origine.calepinage : null
+    if (!autre?.id) return null
+    return (
+      <div className="border-t border-border pt-4" data-testid="cal-bloc-calepinage-devis">
+        <p className="text-sm text-foreground" role="status" data-testid="cal-devis-variante-non-liee">{VARIANTE_NON_LIEE}</p>
+        <Link to={`/calepinage/${autre.id}`} className="mt-1 inline-block text-sm font-medium underline-offset-4 hover:underline">
+          Ouvrir le calepinage
+        </Link>
+      </div>
+    )
+  }
 
-  const aJour = calepinage.a_jour
+  // P98-03 — un matériel différent attend un choix : le devis n'est pas « à jour ».
+  const enEcart = devisEnEcart != null && String(devisEnEcart) === String(devisId)
+  const aJour = enEcart && calepinage.a_jour === true ? null : calepinage.a_jour
   const bandeau = aJour === false && statut === 'brouillon'
 
   const resynchroniser = async () => {
@@ -103,6 +137,40 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
         onResynchronise?.()
       } else setRetour(RESYNC_REFUSEE)
     } finally {
+      setEnCours(false)
+    }
+  }
+
+  const relireDevis = async () => { setDevis(await lire()); onResynchronise?.() }
+
+  // P98-03 — « Mettre à jour le devis » : l'aperçu d'abord, rien n'est écrit sans confirmation.
+  const apercevoir = async () => {
+    setEnCours(true)
+    setRetour(null)
+    try {
+      const choix = selectionDuDevis(devis).surfaces_chiffrees
+      const res = await calepinageApi.calepinages.apercuResync(calepinage.id,
+        { ...(choix ? { params: { surfaces: choix.join(',') } } : {}), suppressErrorToast: true })
+      if (res?.data?.inchange) setRetour(RESYNC_INCHANGEE)
+      else setApercu(res?.data ?? null)
+    } catch {
+      setRetour(RESYNC_REFUSEE)
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  const confirmer = async () => {
+    setEnCours(true)
+    try {
+      const res = await calepinageApi.calepinages.syncDevis(calepinage.id,
+        { ...selectionDuDevis(devis), apercu_confirme: true, jeton_apercu: apercu.jeton }, ECRITURE_LENTE)
+      setRetour(res?.data?.inchange ? RESYNC_INCHANGEE : RESYNC_FAITE)
+      await relireDevis()
+    } catch (err) {
+      setRetour(err?.response?.data?.detail || RESYNC_REFUSEE)
+    } finally {
+      setApercu(null)
       setEnCours(false)
     }
   }
@@ -136,10 +204,25 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
         <div role="status" data-testid="devis-bandeau-conception-changee"
           className="mt-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
           <p>{calepinage.ecart || 'La conception a changé depuis ce devis.'}</p>
-          <button type="button" onClick={resynchroniser} disabled={enCours}
+          <button type="button" onClick={resynchroniser} disabled={enCours || enEcart}
             className="mt-2 rounded-md border border-border bg-background px-3 py-1 text-sm font-medium text-foreground">
             Resynchroniser
           </button>
+        </div>
+      )}
+      {calepinage.a_jour === true && statut === 'brouillon' && calepinage.ecart && (
+        <p className="mt-1 text-sm text-muted-foreground" data-testid="cal-devis-partiel">{calepinage.ecart}</p>
+      )}
+      {statut === 'brouillon' && !apercu && (
+        <div className="mt-2">
+          <EcartsDevis calepinageId={calepinage.id} signature={calepinage.layout_hash ?? ''} desactive={enCours}
+            onDifferences={setDevisEnEcart} onGarderCalepinage={apercevoir} onDevisGarde={relireDevis} />
+        </div>
+      )}
+      {apercu && (
+        <div className="mt-2">
+          <ApercuResync apercu={apercu} enCours={enCours} onConfirmer={confirmer} onAnnuler={() => setApercu(null)}
+            calepinageId={calepinage.id} />
         </div>
       )}
       {retour && <p className="mt-1 text-sm text-muted-foreground" role="status">{retour}</p>}

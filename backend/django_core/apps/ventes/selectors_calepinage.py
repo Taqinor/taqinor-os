@@ -205,12 +205,10 @@ def calepinage_visible_pour(user, company, calepinage_id):
 def calepinage_du_devis(devis, company=None):
     """CAL28 — le calepinage qui PILOTE ce devis, ou ``None``.
 
-    Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un
-    calepinage la pilote, alors que c'est lui qui porte les versions, les
-    variantes et la planche. Cette fonction est le pont — MINCE, en lecture
-    seule, et passant par ``apps.calepinage.selectors`` (import FONCTION-LOCAL
-    pour éviter le cycle au chargement) : ``ventes`` n'importe JAMAIS
-    ``apps.calepinage.models``.
+    Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un calepinage la pilote, alors que c'est lui
+    qui porte les versions, les variantes et la planche. Cette fonction est le pont — MINCE, en lecture seule, et
+    passant par ``apps.calepinage.selectors`` (import FONCTION-LOCAL pour éviter le cycle au chargement) :
+    ``ventes`` n'importe JAMAIS ``apps.calepinage.models``.
 
     ``a_jour`` est une COMPARAISON DES DEUX EMPREINTES, jamais un recalcul de
     géométrie : le devis et son calepinage portent la même empreinte tant que
@@ -350,15 +348,15 @@ ECART_PRODUCTION = ("La conception a changé : des panneaux posés ont été rac
 def _ecart_en_mots(devis, calepinage, pose, a_jour):
     """Lot 53 — la phrase qui dit POURQUOI ``a_jour`` est faux, ``None`` quand il ne l'est pas : la pose
     a changé (le nombre de panneaux, quand les deux documents le disent et que le devis chiffre tout le
-    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon les chiffres (P94-01). Lecture seule,
-    aucun nombre inventé."""
+    calepinage), sinon le câblage (:func:`_cablage_a_jour`), sinon la production (P94-01). À jour : un brouillon
+    qui chiffre une partie des panneaux le dit. Lecture seule, aucun nombre inventé."""
+    from .domain.concordance_calepinage import ecart_de_chiffres, ecart_de_selection
     if a_jour is not False:
-        return None
+        return ecart_de_selection(devis, calepinage) if a_jour else None
     if pose is not False:
-        # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : le nombre de panneaux ou la production.
+        # Le câblage d'abord (sa phrase dit la cause), puis P94-01 : la production.
         if not _cablage_a_jour(devis, calepinage):
             return ECART_PRODUCTION
-        from .domain.concordance_calepinage import ecart_de_chiffres
         return ecart_de_chiffres(devis, calepinage)
     from apps.ventes.quote_engine.builder import _compte_du_layout
 
@@ -499,7 +497,7 @@ def lignes_produits_calepinage(devis):
         {'produit': ligne.produit, 'designation': ligne.designation,
          'quantite': ligne.quantite}
         for ligne in (devis.lignes
-                      .filter(type_ligne='produit', produit_id__isnull=False)
+                      .filter(type_ligne='produit', produit_id__isnull=False, optionnelle=False)
                       .exclude(variante='avec')
                       .select_related('produit')
                       .order_by('id'))
@@ -620,11 +618,12 @@ def borne_dc_ac_du_moteur_devis(mode_installation=None):
 STATUTS_DEVIS_RECU = ('envoye', 'accepte')
 
 
-def conception_retenue_du_devis_id(devis_id, company):
+def conception_retenue_du_devis_id(devis_id, company, lus=None):
     """ACAL1950 — :func:`conception_retenue_du_devis` du devis ``devis_id``
     de ``company`` (``None`` s'il n'existe pas ou appartient à une autre
     société), en UNE requête quand le devis a des lignes (lignes, produit et
-    devis joints) : budget de requêtes des écrans du calepinage."""
+    devis joints) : budget de requêtes des écrans du calepinage. ``lus`` : la table
+    ``{pk: (devis, lignes)}`` où l'appelant garde ce qui vient d'être lu."""
     from .models import Devis, LigneDevis
 
     if not devis_id or company is None:
@@ -635,6 +634,8 @@ def conception_retenue_du_devis_id(devis_id, company):
              else Devis.objects.filter(pk=devis_id, company=company).first())
     if devis is not None:
         _garder_devis_lu(devis)
+        if lus is not None:
+            lus[devis.pk] = (devis, lignes)
     return conception_retenue_du_devis(devis, lignes=lignes) if devis is not None else None
 
 
@@ -1476,14 +1477,15 @@ def raison_lecture_seule_conception(devis):
     d'écriture du calepinage (``verrou.verifier_ecriture_autorisee``)."""
     from .domain.modifiabilite import (
         CALEPINAGE, RAISON_CONCEPTION_MULTI_VILLA, conception_hors_statut,
-        verdict as _verdict)
+        phrase_du_refus, verdict as _verdict)
     from .models import Devis
     if devis_concevables(Devis.objects.filter(pk=devis.pk)).exists():
         return ''
     if not _verdict(devis, CALEPINAGE)['modifiable']:
-        return ('Devis « %s » : le calepinage n\'est plus modifiable. Utilisez '
-                '« Réviser » pour en créer une nouvelle version.'
-                % devis.get_statut_display())
+        return phrase_du_refus(devis, (
+            'Devis « %s » : le calepinage n\'est plus modifiable. Utilisez '
+            '« Réviser » pour en créer une nouvelle version.'
+        ) % devis.get_statut_display())
     return conception_hors_statut(devis) or RAISON_CONCEPTION_MULTI_VILLA
 
 

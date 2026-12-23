@@ -381,11 +381,12 @@ def _empreinte_sorties(document):
 #: Les sorties produites par le code d'AVANT le lot 25 (planche.py, export_dxf.py,
 #: export_tableur.py de dd5d4f37) pour ``champ_trace(az, marqueur=False)`` —
 #: figées AVANT le correctif ; un document sans marqueur ne doit pas en bouger.
+# Refigées après 3197f33c69 (« moteur » retiré de deux mentions) : aucun autre octet ne change.
 EMPREINTES_AVANT_LOT25 = {
-    180: 'd3be399f8fd7806ec629cb5a4c4ee9b2ce8de47906fadc5aa9e9dc2310fe6692',
-    90: '8bfd50a6b6ecab6130d3c042434e22fc59412c91af692114bbf69560e3eb6ecf',
-    270: '65f105a1472547a73dd99ad268476bbc6a42be53417effd055f32a02f0e9f45e',
-    135: '985f2acae2d6ba1a0c6ca95661f5009f99d055bcfb6696e7c1c1c23ce457d74c',
+    180: 'e89119db2fcfee23553df62ae921cd250ccb00e056401ee55eb9ac7b5e4608db',
+    90: '30f3425fadc9cacead2db29ebe87916c795a3bb350dd8ff461155e202c80e077',
+    270: '7aa9c625b00a35886b715978d624590f50843e1bf49d019ab3fd5e9436028790',
+    135: '2754efbfa80e30586a05ae42eb7a814cc309906c461347ea911706b633cda701',
 }
 
 

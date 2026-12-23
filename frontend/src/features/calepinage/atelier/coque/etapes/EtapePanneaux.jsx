@@ -627,6 +627,28 @@ function raisonSansRetrait(etat, lectureSeule) {
   return null
 }
 
+/** P98-07 — ajouter un panneau en Guidé, le jumeau de « Retirer un panneau » : grisé avec sa raison. */
+function raisonSansAjout(etat, lectureSeule) {
+  if (lectureSeule) return 'Ce calepinage est en lecture seule : la pose ne se modifie pas ici.'
+  if (!etat.besoin?.editable) return 'Choisissez d’abord une taille ci-dessus.'
+  const tiennent = etat.besoin.tiennent
+  if (tiennent != null && etat.figures.panneaux >= tiennent) return 'Aucun panneau de plus ne tient sur ce pan.'
+  return null
+}
+
+function AjouterUnPanneau({ etat, lectureSeule, g }) {
+  const raison = raisonSansAjout(etat, lectureSeule)
+  return (
+    <div>
+      <BoutonMarine disabled={!!raison} title={raison ?? undefined} data-testid="cal-panneaux-ajouter-un"
+        onClick={() => g.ajouterUnPanneau(etat.figures.panneaux ?? 0)}>
+        Ajouter un panneau
+      </BoutonMarine>
+      {raison && <p className="cal-pan-note" data-zone="ajout-impossible">{raison}</p>}
+    </div>
+  )
+}
+
 function RetirerUnPanneau({ etat, lectureSeule, g }) {
   const raison = raisonSansRetrait(etat, lectureSeule)
   return (
@@ -680,6 +702,7 @@ function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g, sens = nu
         <BoutonMarine disabled={lectureSeule || !outils.annuler} onClick={geste(() => GESTES.annuler(document))}>Annuler</BoutonMarine>
         <BoutonMarine disabled={lectureSeule || !outils.retablir} onClick={geste(() => GESTES.retablir(document))}>Rétablir</BoutonMarine>
       </div>
+      <AjouterUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
     </details>
   )

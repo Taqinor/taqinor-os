@@ -25,7 +25,6 @@ import hashlib
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from core import cache as cache_societe
 
 #: Les deux rôles désignables à l'étape Électrique (clés de l'entrée stockée).
 ROLES_DESIGNES = (('module_produit', 'module', 'Le module'), ('onduleur_produit', 'onduleur', "L'onduleur"))
@@ -353,47 +352,12 @@ def onduleur_du_devis(calepinage):
     garde = calepinage.__dict__.get('_onduleur_du_devis')
     if garde is not None and garde[0] == cle:
         return garde[1]
-    range_ = _onduleur_range_pour_la_liste(calepinage, cle)
-    if range_ is not None:  # liste des calepinages : l'onduleur rangé par la simulation, sans composer
-        return range_[0]
-    nom, lu = _onduleur_en_cache_pour_la_liste(calepinage, cle)
-    if lu is not None:  # liste : déjà composé à un affichage précédent, rien de changé depuis
-        return lu[0]
     reponse, _issue = _apercu_complet(calepinage, None, ids=True)
     pris = ({o.get('onduleur_produit') for o in reponse['options']}
             if reponse.get('source') == 'composition' else set())
     pris = pris.pop() if len(pris) == 1 and None not in pris else None
     calepinage.__dict__['_onduleur_du_devis'] = (cle, pris, reponse.get('source'))
-    if nom is not None and reponse.get('source') != 'brouillon_existant':  # ses lignes changent sans l'empreinte
-        cache_societe.set(calepinage.company_id, nom, [pris], DUREE_ONDULEUR_EN_CACHE_S)
     return pris
-
-
-#: Durée du cache de la liste : borne ce que la clé ne voit pas (les « trous » de
-#: :func:`_onduleur_range_pour_la_liste`, hors catalogue : réglages société, câblage, drapeau).
-DUREE_ONDULEUR_EN_CACHE_S = 3600
-
-
-def _onduleur_en_cache_pour_la_liste(calepinage, cle):
-    """``(nom, lu)`` : sous le jugement de la LISTE seulement (la fiche compose à chaque lecture), l'onduleur
-    qu'un affichage précédent a composé pour une ligne sans devis ni onduleur rangé. ``nom`` (clé PAR SOCIÉTÉ,
-    ``core.cache``) porte la ligne, sa date d'écriture, :func:`_empreinte_des_entrees_onduleur` (pose, entrée, lead,
-    marques, vivier) et l'empreinte du catalogue ENTIER, fiches techniques comprises
-    (``ventes.conception.societe.empreinte_catalogue``, une lecture par page) : ce qui change y change la clé.
-    ``lu`` : ``[identifiant]`` ou ``None`` ; jamais servi quand un brouillon réutilisable existe."""
-    from .. import selectors
-    from .devis_retenu import en_jugement_de_liste
-    from .equipements import empreintes_du_materiel
-
-    if not en_jugement_de_liste() or getattr(calepinage, 'company', None) is None:
-        return None, None
-    empreinte_du_catalogue = empreintes_du_materiel()[3]
-    catalogue = selectors.lu_pour_la_page(
-        ('catalogue_entier', calepinage.company_id), lambda: empreinte_du_catalogue(calepinage.company))
-    etat = '|'.join((_empreinte_des_entrees_onduleur(calepinage, cle), catalogue, str(calepinage.updated_at)))
-    nom = 'calepinage:onduleur_liste:%s:%s' % (calepinage.pk, hashlib.sha256(etat.encode('utf-8')).hexdigest())
-    lu = cache_societe.get(calepinage.company_id, nom)
-    return nom, None if lu is None or _brouillon_de_la_page(calepinage) else lu
 
 
 #: R92-12 — l'onduleur du devis lié ne vaut que pour SON champ : la pose compte aujourd'hui un autre nombre de panneaux.
@@ -464,7 +428,7 @@ def _cle_de_l_onduleur_du_devis(calepinage):
 def _empreinte_des_entrees_onduleur(calepinage, cle=None):
     """L'empreinte (sha256) rangée sous ``entrees`` : la clé du mémo (:func:`_cle_de_l_onduleur_du_devis`), plus ce
     que la composition lit du LEAD pour le matériel (``ventes.domain.taille.empreinte_du_lead_pour_le_materiel``, le
-    lead par ``selectors.lead_lu`` : une requête pour toute la page de liste) et sa mise à la corbeille
+    lead par ``selectors.lead_lu``) et sa mise à la corbeille
     (``services.devis._lead_et_client`` refuse alors de composer : plus d'onduleur du devis), les marques épinglées
     de la société (``ventes.domain.catalogue.empreinte_des_marques_preferees``, une lecture par page) et le vivier
     onduleurs et batteries du catalogue (``empreinte_du_vivier_onduleurs_batteries`` : prix, archivage, stock
@@ -489,7 +453,7 @@ def onduleur_retenu_a_ranger(calepinage, conception, materiel, *substitutions):
     """``{CLE_ONDULEUR_RETENU: {...}}`` que l'en-tête de la simulation porte (``simulation.simuler_calepinage``, par
     l'écrivain unique), ou ``{}`` pour une évaluation à chaud (une substitution d'entrée, de pose ou de matériel :
     ce n'est pas le calepinage rangé). Ne compose JAMAIS : ``devis`` et ``entrees`` ne sont rangés que si le calcul a
-    lu l'onduleur du devis (son mémo sur l'instance, même clé) ; sinon la liste compose comme avant."""
+    lu l'onduleur du devis (son mémo sur l'instance, même clé)."""
     if any(valeur is not None for valeur in substitutions) or getattr(calepinage, 'pk', None) is None:
         return {}
     from .equipements import _panneaux_poses
@@ -503,64 +467,6 @@ def onduleur_retenu_a_ranger(calepinage, conception, materiel, *substitutions):
         range_.update(devis=garde[1], entrees=_empreinte_des_entrees_onduleur(calepinage, cle),
                       brouillon=len(garde) > 2 and garde[2] == 'brouillon_existant')
     return {CLE_ONDULEUR_RETENU: range_}
-
-
-def _onduleur_range_pour_la_liste(calepinage, cle):
-    """``(identifiant,)`` : sous le jugement « simulation à jour » de la LISTE (``devis_retenu.jugement_de_liste``),
-    l'onduleur du devis RANGÉ par la simulation, sans composer, quand ses entrées
-    (:func:`_empreinte_des_entrees_onduleur` : pose, entrée électrique, colonnes du lead lues pour le matériel,
-    marques épinglées, vivier onduleurs et batteries du catalogue) sont celles d'aujourd'hui, qu'aucun brouillon
-    réutilisable n'était rangé ni n'existe
-    (:func:`_brouillon_de_la_page`) et que l'onduleur rangé est encore ACTIF au catalogue (lu une fois par page) ;
-    sinon ``None`` : la composition, comme avant.
-
-    Trous restants — la liste ne les voit pas, seule la fiche (``GET resultat/``, la composition à chaque lecture) :
-    * la FICHE TECHNIQUE d'un onduleur ou d'une batterie, et le catalogue des autres rôles (panneau, structure…) ;
-    * la phase saisie d'un AUTRE calepinage ouvert du lead, lue quand le raccordement du lead est vide ou « inconnu »
-      (``ventes.domain.taille.phase_du_calepinage``) ;
-    * le câblage de la pose relu en base (``pose_pour_moteur.cablage_de_la_pose``), hors de la pose rangée ;
-    * les réglages société autres que les marques (tarif, profil : ``conception.moteur.reglages_lus_sans_creer``) ;
-    * le drapeau de déploiement ``USE_MOTEUR_CALEPINAGE`` (``creation_calepinage._arbitrage_du_calepinage``).
-    Le reste de l'empreinte du jour (fiches techniques, réglages de simulation, site…) est toujours recalculé."""
-    from .. import selectors
-    from .devis_retenu import en_jugement_de_liste
-    from .electrique import CLE_SIMULATION
-    from .equipements import _produit_actif
-
-    if not en_jugement_de_liste():
-        return None
-    en_tete = ((getattr(calepinage, 'resultat', None) or {}).get(CLE_SIMULATION) or {})
-    range_ = en_tete.get(CLE_ONDULEUR_RETENU) if isinstance(en_tete, dict) else None
-    if not isinstance(range_, dict) or range_.get('entrees') != _empreinte_des_entrees_onduleur(calepinage, cle) \
-            or range_.get('brouillon', True) or _brouillon_de_la_page(calepinage):
-        return None  # un brouillon réutilisable rangé ou apparu : la composition le tranche (propriété comprise)
-    devis = range_.get('devis')
-    if devis is not None and selectors.lu_pour_la_page(
-            ('onduleur_actif', calepinage.company_id, devis),
-            lambda: _produit_actif(calepinage.company, devis, 'onduleur')) is None:
-        return None
-    return (devis,)
-
-
-def _brouillon_de_la_page(calepinage):
-    """Vrai quand un brouillon ACTIF du lead porte l'empreinte de cette pose : la question de
-    ``devis._brouillon_reutilisable`` (sa propriété exceptée : la composition la tranche), posée pour TOUS les
-    leads de la page en UNE requête (``ventes.selectors_calepinage.brouillons_des_leads``)."""
-    from .. import selectors
-    from .equipements import brouillons_et_empreinte_de_pose
-
-    brouillons_des_leads, layout_hash = brouillons_et_empreinte_de_pose()
-    lead_id, company = getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None)
-    if not lead_id or company is None:
-        return False
-    leads = sorted({str(lead_id)} | {str(ligne.lead_id) for ligne in selectors.lignes_rangees_de_la_page(company)
-                                     if getattr(ligne, 'lead_id', None)})
-    lus = selectors.lu_pour_la_page(('brouillons_des_leads', calepinage.company_id),
-                                    lambda: {'leads': leads, 'paires': brouillons_des_leads(company, leads)})
-    if str(lead_id) not in lus['leads']:  # ligne hors de la page rangée : sa seule question
-        lus = {'paires': brouillons_des_leads(company, [str(lead_id)])}
-    empreinte = getattr(calepinage, 'layout_hash', None) or layout_hash(getattr(calepinage, 'roof_layout', None))
-    return (str(lead_id), empreinte) in lus['paires']
 
 
 def _onduleur_non_repris_servi(calepinage, stockee, reponse=False):
