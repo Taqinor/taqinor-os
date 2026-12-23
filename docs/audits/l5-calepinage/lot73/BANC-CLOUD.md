@@ -2,6 +2,32 @@
 
 État au 22/12/2026, 23 h 59 UTC. Tête testée : `e88a097a` = `lot69/base-73b` (`e5151fc3`) + `lot69/ci73-serveur` fusionnée.
 
+## TOUR 2 — tête `4ecaa8811b`, branche d'intégration `lot69/cloud-vert`
+
+État : en cours. Rien encore poussé sur `lot69/cloud-vert`.
+
+En cours d'exécution sur `4ecaa8811b` : Django (cinq labels, puis `pdf`, puis calx389), vitest `frontend`, `node --test`, `apps/web` (check + build + vitest). Aucun résultat de test à cette heure.
+
+### Gardes des jobs `stage-names` et `backend-lint-fast` (`scripts/ci_guards.py`) sur `4ecaa8811b`
+
+`stage-names` : 169 étapes vertes, 4 rouges. `backend-lint-fast` : 57 vertes, 2 rouges (`lint-imports` vert).
+
+| Garde rouge | Constat | Suite |
+|---|---|---|
+| `check_moteur_unique.py` (+ son test) | Nouvel appel de `etudier_ci` hors du moteur unique : `apps/ventes/domain/etude_ci.py:1465` | Lane en cours |
+| `check_forme_code.py --base origin/main` | `test_calx390_budgets_requetes.py` 2 013 lignes (+513) ; `ventes/domain/etude_ci.py` 2 087 lignes (+17) ; `etudier_ci` 114 lignes logiques (+15) ; `quote_engine/etude_restitution.py::restituer_etude` 101 (+3) | Même lane, après vérification des branches du portable |
+| `check_money_rounding.py` | `ventes/domain/pose_dessinee.py:89`, `round(poids / total)` neuf | Lane en cours |
+| `flake8` | `calepinage/services/electrique.py:1078` : ligne de 131 caractères | Lane en cours |
+| `scripts.tests.test_nightly_qa_scripts…test_message_suit_le_journal_du_serveur` | Environnement de ce banc : `pwsh` absent, et ce test ne se saute pas | Rien à corriger |
+
+`docs/openapi-schema.yml` : régénération par `check_openapi_schema.py --write` confiée à la même lane que les gardes simples.
+
+---
+
+# TOUR 1 (archivé) — tête `e7222f7256`
+
+Les branches `lot69/cloud-*` du tour 1 autres que `cloud-note-relance` et `cloud-calx389` (fusionnées par l'orchestrateur) sont en conflit avec des corrections faites sur le portable : elles ne sont plus à fusionner, leurs constats restent valables comme diagnostic.
+
 ## Synthèse (fin de tour)
 
 Tête du lot testée : `e7222f7256`. Tête d'intégration du banc (locale, non poussée) : `464588443f` = `e7222f7256` + les douze branches ci-dessous, fusionnées sans conflit. Les suites Django complètes et les gardes hôte ont tourné sur `7f02e3ea75` (les dix premières branches) ; les deux dernières ne changent que des tests JavaScript et un golden, vérifiés à part. Rien n'est fusionné ni proposé en PR.
