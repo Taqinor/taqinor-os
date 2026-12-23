@@ -474,6 +474,10 @@ class EntreeElectrique:
     #: P96-02 — le nombre de packs, pour que le bordereau COMPTE la batterie
     #: (``0`` : non transmis, elle n'est pas comptée).
     batterie_unites: int = 0
+    #: P94-02 — le détail quand le parc réunit plusieurs fiches : un triplet
+    #: ``(désignation, unités, kWh)`` par batterie, une ligne de bordereau
+    #: chacun ; vide, les trois champs ci-dessus décrivent la seule batterie.
+    batterie_lignes: tuple = ()
     temp_froid_c: float = TEMP_FROID_DEFAUT_C
     temp_chaud_c: float = TEMP_CHAUD_DEFAUT_C
     #: CALX214 — la PROVENANCE des deux températures ci-dessus, telle que
