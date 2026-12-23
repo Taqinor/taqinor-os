@@ -1645,7 +1645,9 @@ describe('ACAL1661 — visite des onglets sans geste', () => {
     }
     // Plus de deux sondages (1,5 s) après la dernière visite.
     await new Promise((r) => { setTimeout(r, 3300) })
-    act(() => { isoler.ticBrouillon() }) // un sondage du brouillon, comme dans la fenêtre de 3,3 s ci-dessus
+    // Deux sondages : un changement ne s'écrit qu'au second tic où il est stable, un seul ne prouverait rien.
+    act(() => { isoler.ticBrouillon() })
+    act(() => { isoler.ticBrouillon() })
     expect(etat()).toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/)
     expect(etat().textContent).toBe(avant)
     expect(within(barre).queryByRole('button')).toBeNull() // D-ACAL-180 : aucun bouton tant que rien n'a changé
