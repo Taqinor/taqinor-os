@@ -918,6 +918,40 @@ describe('PretAEnvoyer — le bouton d’une fiche incomplète (ACAL1983)', () =
   })
 })
 
+describe('PretAEnvoyer — « Saisir la facture » a son bouton vers la fiche du lead', () => {
+  it('cible servie avec un lead : le bouton dit le geste et ouvre la fiche du lead', async () => {
+    const Ou = () => {
+      const lieu = useLocation()
+      return <output data-testid="ou">{`${lieu.pathname}${lieu.search}`}</output>
+    }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...ligne(modeleARegler, 'taille_sans_facture'), libelle: 'Facture ou taille souhaitée renseignée',
+      valeur_texte: 'le toit est rempli : 9 kWc', geste: 'Saisir la facture',
+      cible: { etape: 'toit', onglet: '', champ: 'facture', lead: 4 },
+    }]))
+    render(
+      <MemoryRouter initialEntries={['/calepinage/210']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<PretAEnvoyer calepinageId={210} groupes testIdCompte="compte" />} />
+          <Route path="*" element={<Ou />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const bouton = await screen.findByTestId('cal-pret-regler-taille_sans_facture')
+    expect(bouton).toHaveTextContent('Saisir la facture')
+    await userEvent.click(bouton)
+    expect(screen.getByTestId('ou')).toHaveTextContent('/crm/leads/4')
+  })
+
+  it('liste simple (sans groupes) : le même point a son « Régler »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...ligne(modeleARegler, 'taille_sans_facture'), cible: { etape: 'toit', onglet: '', champ: 'facture', lead: 4 },
+    }]))
+    monter({ calepinageId: 211 })
+    expect(await screen.findByTestId('cal-pret-regler-taille_sans_facture')).toBeInTheDocument()
+  })
+})
+
 describe('PretAEnvoyer — la ligne d’un obstacle fautif dit le geste (ACAL1971)', () => {
   it('« Sélectionnez l’obstacle … » est écrit sur la ligne ; sans obstacle visé, la ligne ne répète pas le geste', async () => {
     const geste = "Sélectionnez l'obstacle « Cheminée / souche » et ramenez-le dans le pan A"
