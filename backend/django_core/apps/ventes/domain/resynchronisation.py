@@ -409,11 +409,11 @@ def _toiture_rangee(toiture, avertissements):
 
 
 def _designations(verrou, intention, layout, veut_batterie, avertissements):
-    """D-ACAL-148 / 159 — porte de :func:`creation_calepinage.appliquer_designations_a_la_resynchro`
-    (import local : ``creation_calepinage`` lit ce paquet en bas de module)."""
-    from apps.ventes.domain.creation_calepinage import appliquer_designations_a_la_resynchro
-
-    return appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batterie, avertissements)
+    """D-ACAL-148 / 159 — porte de :func:`creation_calepinage.appliquer_designations_a_la_resynchro` (import local)."""
+    from apps.ventes.domain import creation_calepinage as creation
+    rendu = creation.appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batterie, avertissements)
+    avertissements.extend([] if rendu[0] else creation.deux_options_non_portees(verrou, layout))
+    return rendu
 
 
 def _option_gardee(verrou, intention, lignes, veut_batterie, avertissements):

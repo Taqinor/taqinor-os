@@ -480,11 +480,40 @@ def deux_options_ecrites(lead):
     return (getattr(lead, 'batterie_souhaitee', '') or '').strip() == COMPOSITION_LES_DEUX
 
 
+#: Raccordement ni sur la fiche ni au calepinage : aucun hybride n'est choisi au hasard.
+RACCORDEMENT_NON_RENSEIGNE = 'Raccordement non renseigné sur la fiche'
+HYBRIDE_TRIPHASE_ABSENT = 'Aucun onduleur hybride triphasé au catalogue'
+
+
+def _refus_du_raccordement(lead, company):
+    """Le raccordement du ``lead`` permet-il un onduleur hybride du catalogue ? La phase DÉCLARÉE (fiche, sinon
+    calepinage), jamais le triphasé supposé d'un site commercial ou industriel : on ne propose pas une batterie
+    sur une supposition. Monophasé : repli toléré par la composition, qui le dit. ``None`` : rien à redire
+    (sans lead, ou site isolé, jugé par ses propres règles)."""
+    from apps.ventes.compatibilites import PHASE_TRI, est_site_isole, est_triphase_produit
+    from apps.ventes.domain.taille import _phase_declaree_du_lead, phase_du_calepinage
+
+    if lead is None or est_site_isole(getattr(lead, 'raccordement', None)):
+        return None
+    phase = _phase_declaree_du_lead(lead) or phase_du_calepinage(lead)
+    if phase is None:
+        return RACCORDEMENT_NON_RENSEIGNE
+    if phase == PHASE_TRI and _pick_product(
+            company, _is_hybrid_inverter, role='onduleur_hybride',
+            produit_predicate=est_triphase_produit) is None:
+        return HYBRIDE_TRIPHASE_ABSENT
+    return None
+
+
 def _refus_de_l_option_batterie(lead, company):
-    """Les phrases de :func:`verifier` quand ``company`` ne sait pas composer l'option batterie, sinon ``None``."""
-    return verifier(IntentionComposition(
-        company=company if company is not None else getattr(lead, 'company', None),
-        nb_panneaux=1, scenario=COMPOSITION_AVEC))
+    """Les phrases qui disent pourquoi ``company`` ne sait pas composer l'option batterie de ``lead`` : le
+    catalogue (:func:`verifier`), puis le raccordement (:func:`_refus_du_raccordement`) ; sinon ``None``."""
+    company = company if company is not None else getattr(lead, 'company', None)
+    refus = verifier(IntentionComposition(company=company, nb_panneaux=1, scenario=COMPOSITION_AVEC))
+    if refus:
+        return refus
+    raccordement = _refus_du_raccordement(lead, company)
+    return [raccordement + '.'] if raccordement else None
 
 
 def _option_du_lead_pour_la_pose(lead, company):
