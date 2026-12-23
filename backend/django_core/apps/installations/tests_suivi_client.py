@@ -18,7 +18,7 @@ from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -165,3 +165,58 @@ class SuiviClientTests(TestCase):
             username=f'acht1370-{next(_seq)}', password='x', company=autre,
             role=Role.objects.get(company=autre, nom='Directeur'))
         self.assertEqual(self._personnel(user=intrus).status_code, 404)
+
+
+def _contrat(nom):
+    return json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                       / nom).read_text(encoding='utf-8'))
+
+
+class ContratLot3FormeTests(SimpleTestCase):
+    """Lot 3 — forme des contrats écrits AVANT le code (ACHT1519, ACHT1520,
+    ACHT1902) : les écrans lisent ces exemples, ils ne dérivent pas."""
+
+    CLES_CONFIRMATION_CLIENT = {'etat', 'date', 'confirmee_le', 'canal', 'date_proposee'}
+    CLES_BUREAU = CLES_CONFIRMATION_CLIENT | {
+        'installation', 'par', 'proposee_le', 'tache', 'peut_confirmer'}
+
+    def test_suivi_client_cles_du_lot_3(self):
+        exemple = CONTRAT['exemple']
+        self.assertIn('garanties', exemple)
+        self.assertIs(exemple['pose']['a_venir'], True)
+        for cle in ('exemple_confirmation_confirmee', 'exemple_confirmation_autre_date'):
+            self.assertEqual(set(CONTRAT[cle]), self.CLES_CONFIRMATION_CLIENT, cle)
+        self.assertEqual(set(exemple['pose']['confirmation_client']), self.CLES_CONFIRMATION_CLIENT)
+        self.assertEqual(exemple['pose']['confirmation_client']['etat'], 'a_confirmer')
+        for nouvelle in exemple['nouvelles']:
+            self.assertEqual(set(nouvelle), {'type', 'date', 'texte', 'photo_url'})
+            self.assertIn(nouvelle['type'], ('etape', 'photo'))
+            self.assertEqual(nouvelle['photo_url'] is None, nouvelle['type'] == 'etape')
+        dates = [n['date'] for n in exemple['nouvelles']]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        for garantie in exemple['garanties']:
+            self.assertEqual(set(garantie), {'cle', 'libelle', 'duree_mois'})
+        self.assertEqual([g['cle'] for g in exemple['garanties']], ['installation', 'etancheite'])
+
+    def test_suivi_client_aucune_cle_interdite_dans_le_contrat(self):
+        for cle in _cles(CONTRAT['exemple']):
+            for mot in MOTS_INTERDITS:
+                self.assertNotIn(mot, cle.lower())
+
+    def test_confirmation_date_pose_forme_bureau_et_publique(self):
+        contrat = _contrat('chantier_confirmation_date_pose.json')
+        for cle in ('exemple', 'exemple_a_confirmer', 'exemple_autre_date', 'exemple_sans_objet'):
+            self.assertEqual(set(contrat[cle]), self.CLES_BUREAU, cle)
+        self.assertEqual(
+            [contrat[c]['etat'] for c in ('exemple', 'exemple_a_confirmer',
+                                          'exemple_autre_date', 'exemple_sans_objet')],
+            ['confirmee', 'a_confirmer', 'autre_date_proposee', 'sans_objet'])
+        self.assertEqual(set(contrat['exemple_lot']), {'confirmations'})
+        self.assertEqual(set(contrat['exemple_lot']['confirmations'][0]), self.CLES_BUREAU)
+        self.assertEqual(set(contrat['exemple_reponse_publique']['confirmation_client']),
+                         self.CLES_CONFIRMATION_CLIENT)
+        # Route publique : aucun champ libre, trois clés bornées au plus.
+        self.assertEqual(set(contrat['exemple_requete_publique_autre_date']),
+                         {'reponse', 'date', 'date_proposee'})
+        self.assertEqual(set(contrat['exemple_requete_publique_confirmer']), {'reponse', 'date'})
+        self.assertEqual(set(contrat['exemple_requete_telephone']), {'date'})

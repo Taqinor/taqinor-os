@@ -14,7 +14,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.utils.timezone import localdate
@@ -376,3 +376,48 @@ class JourneeTerrainTests(TestCase):
                 company=self.company, intervention=iv, numero_serie='Q')
         self.assertEqual(mesurer(), avec_1)
         self.assertEqual(avec_1, [1, 1])
+
+
+def _contrat(nom):
+    return json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                       / nom).read_text(encoding='utf-8'))
+
+
+class ContratLot3FormeTests(SimpleTestCase):
+    """Lot 3 — forme des contrats écrits AVANT le code (ACHT1516, ACHT1517,
+    ACHT1903) : les écrans lisent ces exemples."""
+
+    def test_arret_cles_du_lot_3(self):
+        plein, vide = (CONTRAT[c]['stops'][0] for c in ('exemple', 'exemple_sans_donnee'))
+        cles_contact = {'nom', 'telephone', 'peut_appeler', 'motif'}
+        self.assertEqual(set(plein['contact_site']), cles_contact)
+        self.assertEqual(set(CONTRAT['exemple_contact_refuse']), cles_contact)
+        self.assertIsNone(CONTRAT['exemple_contact_refuse']['telephone'])
+        self.assertIs(CONTRAT['exemple_contact_refuse']['peut_appeler'], False)
+        self.assertIsNone(vide['contact_site'])
+        for arret in (plein, vide):
+            self.assertEqual(set(arret['photos_client']), {'choisies', 'acceptees', 'max'})
+            self.assertEqual(arret['photos_client']['max'], 3)
+            self.assertIsInstance(arret['bilan_du_jour']['chantier_nettoye'], bool)
+        self.assertIsNone(vide['bilan_du_jour']['panneaux_poses'])
+        self.assertIsInstance(plein['bilan_du_jour']['panneaux_poses'], int)
+
+    def test_aucune_cle_de_prix_dans_les_contrats_du_terrain(self):
+        for nom in ('ma_tournee_journee.json', 'intervention_photos_client.json'):
+            for cle in _cles(_contrat(nom)):
+                for mot in MOTS_DE_PRIX:
+                    self.assertNotIn(mot, cle.lower(), (nom, cle))
+
+    def test_photos_client_forme(self):
+        contrat = _contrat('intervention_photos_client.json')
+        self.assertEqual(set(contrat['exemple']), {'intervention', 'max', 'peut_choisir', 'photos'})
+        self.assertEqual(contrat['exemple']['max'], 3)
+        for photo in contrat['exemple']['photos']:
+            self.assertEqual(set(photo), {'id', 'url', 'creneau', 'etat'})
+            self.assertIn(photo['etat'], (None, 'choisie', 'acceptee', 'retiree'))
+        self.assertLessEqual(len(contrat['exemple_requete_choisir']['photos']), 3)
+        self.assertEqual(set(contrat['exemple_bureau']), {'installation', 'peut_relire', 'photos'})
+        self.assertEqual(set(contrat['exemple_bureau']['photos'][0]), {
+            'id', 'intervention', 'jour', 'etat', 'url', 'choisie_par', 'choisie_le',
+            'relue_par', 'relue_le'})
+        self.assertEqual(set(contrat['exemple_requete_relire']), {'decision'})
