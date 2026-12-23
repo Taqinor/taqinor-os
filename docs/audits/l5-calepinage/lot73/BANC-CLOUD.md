@@ -2,9 +2,25 @@
 
 Dernière mise à jour : 23/12/2026, 12 h 15 UTC (tour 3 en tête, tours 2 et 1 archivés dessous).
 
-## TOUR 3 — tête `8d04eb6c40`, branche d'intégration `lot69/cloud-vert2`
+## TOUR 3 — branche d'intégration `lot69/cloud-vert2`
 
-`lot69/cloud-vert2` = `443363d5cc` = tête du lot `8d04eb6c40` + UN commit (le test de parité, ci-dessous). Ma variante du juge batterie n'y est pas (la vôtre fait foi). Aucun chiffre client changé par le banc dans ce tour.
+**État** : `lot69/cloud-vert2` = `880ccfe312` = tête du lot `9a884cfc90` + trois écarts du banc (ci-dessous). Les sept rouges du passage complet sur `8d04eb6c40` sont verts sur cette intégration (13 modules, 301 tests). Un second passage complet (huit lots, `pdf`, vitest `frontend`, `node --test`, `apps/web`, OpenAPI) tourne sur `880ccfe312` ; rien n'en est lu. Aucun chiffre client changé par le banc dans ce tour.
+
+### Ce que `cloud-vert2` ajoute à la tête `9a884cfc90` (3 fichiers, +8 −7)
+
+| Fichier | Rouge fermé | Nature | Commit |
+|---|---|---|---|
+| `ventes/domain/regles_calcul.py::_sorti_du_brouillon_avant` | Les deux tests `test_ciq231_sensibilites` (`DatabaseOperationForbidden`) | Produit : sans date d'envoi ni de création, l'instant de mise en service n'est plus lu (la réponse était déjà « oui » quel que soit l'instant). Cause : `garde_sans_prix_de_l_etude` (`df3b06b13b`) lit l'instant pour toute étude depuis `22044cb2de`. Tests non modifiés. 36 modules voisins, 886 tests verts | `995b8ff076` |
+| `calepinage/tests/test_calx310_plan_cablage.py` l. 508 | `test_r92_10_le_pied_du_plan_porte_la_date_sans_empreinte` (votre `8b061099ac`, rouge ici) | Test : attendait la date nue, P96-11 (`3871502cd2`) écrit « Émis le 23/09/2026 » | `fcc622fe5d` |
+| `calepinage/services/batterie_du_devis.py` | `test_acal_services_sans_orphelin` | Produit : `ligne_a_simuler` rendue privée (appelée dans son seul module) | `38884bcef1` |
+
+Le reste de ce que le banc a corrigé dans ce tour existe aussi chez vous (parité, pied du plan sans empreinte, docstrings de `note_calcul.py`, liste des devis sans lecture par devis) : vos versions sont reprises telles quelles.
+
+Lu, non corrigé : `regles_calcul.py::ville_ancree_ouverte` lit aussi l'instant pour chaque devis envoyé tant que sa clé est absente ; si la liste l'appelle (ville hors table), le budget de requêtes peut grandir de la même façon. Non mesuré ; la règle décide d'un chiffre, je n'y touche pas.
+
+Garde `check_forme_code --base origin/main` : 1 constat vu par deux lanes, hors de leurs fichiers, `frontend/src/pages/ventes/ToitureDesign.calepinage.test.jsx` 2 099 lignes, +1 ligne nette. Non traité.
+
+## Passage complet précédent, sur `8d04eb6c40`
 
 ### Suite Django complète, huit lots comme la CI (`ci_shard.py <i> 8`, Postgres, `--exclude-tag=pdf --exclude-tag=slow --parallel 4`, une base fraîche par lot)
 
@@ -28,11 +44,11 @@ Aucun lot avorté. Le lot aveugle de la CI est le lot 3 : il passe en entier ici
 
 | Test | Lot | Constat | Suite |
 |---|---|---|---|
-| `ventes…test_yopsb13_devis_query_budget.DevisListQueryBudgetTests.test_devis_ci_requetes_constantes_n_3n` | 0 | 19 requêtes pour 8 devis, 27 pour 24 : une lecture par devis dans la liste C&I | Lane opus en cours |
-| `calepinage…test_calx310_plan_cablage.RenduPartageTest.test_le_svg_du_calepinage_porte_l_empreinte` | 0 | `'calepinage abababababab'` absent du SVG | Lane en cours (probable test en retard sur R92-10) |
-| `calepinage…test_politique_pertes_pvgis.AucunePerteCacheeTest.test_aucun_litteral_de_perte_en_dur` | 0 | 5 lignes prises pour des pertes en dur, la première `note_calcul.py:308` (docstring P95-14) | Lane en cours |
-| `calepinage…test_acal_services_sans_orphelin…test_aucune_fonction_publique_de_service_sans_appelant_hors_module` | 4 | 3 fonctions sans appelant : `batterie_du_devis.py:36 ligne_a_simuler`, `ecart_devis.py:127 batterie_du_devis_non_simulee`, `planche.py:1193 texte_d_empreinte` | Lane en cours |
-| `ventes…test_ciq231_sensibilites.SensibiliteMonotoneTest.test_devis_envoye_garde_son_tableau_brouillon_corrige` | 7 | `DatabaseOperationForbidden` : le calcul des sensibilités lit la base dans un test sans base | Lane opus en cours |
+| `ventes…test_yopsb13_devis_query_budget.DevisListQueryBudgetTests.test_devis_ci_requetes_constantes_n_3n` | 0 | 19 requêtes pour 8 devis, 27 pour 24 : une lecture par devis dans la liste C&I | Corrigé chez vous (`4633e9c68f`, `48b220c412`) |
+| `calepinage…test_calx310_plan_cablage.RenduPartageTest.test_le_svg_du_calepinage_porte_l_empreinte` | 0 | `'calepinage abababababab'` absent du SVG | Corrigé chez vous, puis `fcc622fe5d` |
+| `calepinage…test_politique_pertes_pvgis.AucunePerteCacheeTest.test_aucun_litteral_de_perte_en_dur` | 0 | 5 lignes prises pour des pertes en dur, la première `note_calcul.py:308` (docstring P95-14) | Corrigé (vous ou `38884bcef1`) |
+| `calepinage…test_acal_services_sans_orphelin…test_aucune_fonction_publique_de_service_sans_appelant_hors_module` | 4 | 3 fonctions sans appelant : `batterie_du_devis.py:36 ligne_a_simuler`, `ecart_devis.py:127 batterie_du_devis_non_simulee`, `planche.py:1193 texte_d_empreinte` | Corrigé (vous ou `38884bcef1`) |
+| `ventes…test_ciq231_sensibilites.SensibiliteMonotoneTest.test_devis_envoye_garde_son_tableau_brouillon_corrige` | 7 | `DatabaseOperationForbidden` : le calcul des sensibilités lit la base dans un test sans base | Corrigé, `995b8ff076` |
 | `ventes…test_ciq231_sensibilites.SensibiliteMonotoneTest.test_niveau_14_seul_sert_le_retour_au_dixieme` | 7 | idem | idem |
 | `ventes…test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques` | 4 | Rouge sur ce banc à chaque tour, vert en CI aux tours précédents | Propre au banc, rien à corriger |
 
@@ -278,7 +294,7 @@ Erreur du banc, corrigée : un premier passage enchaînait les labels sur la mê
 
 ### Rouges NOUVEAUX sur `e7222f7256` (absents de la première passe, prouvés rouges sur la tête pure du lot, sans nos branches)
 
-| Tests | Lane en cours |
+| Tests | Corrigé (vous ou `38884bcef1`) |
 |---|---|
 | `test_cal216_import_export` (3 : `test_avec_document_rend_le_document_tel_quel`, `test_import_d_un_export_plus_ancien_garde_le_plafond`, `test_pan_sans_cles_neuves_garde_son_hash`) ; `test_calx28_io_layout_aller_retour` (2 : `test_export_puis_import_laisse_layout_hash_inchange`, `test_reimport_du_fichier_exporte_tel_quel_laisse_la_conception_identique`) | `lot69/cloud-io-layout` |
 | `test_acal_nombre_unique.test_aucune_nouvelle_copie` ; `test_acal_services_sans_orphelin.test_aucun_module_de_services_sans_importeur_hors_tests` | `lot69/cloud-gardes-code` |
