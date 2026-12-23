@@ -707,4 +707,18 @@ describe('ModeTerrain — P99-04 : le module vient du panneau retenu', () => {
     expect(screen.getByTestId('cal-terrain-moduleCourtM').value).toMatch(/^1[.,]303$/)
     expect(screen.getByTestId('cal-terrain-rowAzimuthDeg')).toHaveValue('')
   })
+
+  it('champ au sol seul (aucun pan de toit) : la fiche de `module_de_depart` remplit les trois cases', async () => {
+    espions.layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'E0' } })
+    calepinageApi.calepinages.modulesDisponibles = vi.fn(async () => ({ data: {
+      modules: [
+        { module: { id: 'produit-1', produitId: 1, pmaxWc: 550, longueurMm: 2278, largeurMm: 1134 } },
+        { module: { id: 'produit-2', produitId: 2, pmaxWc: 715, longueurMm: 2384, largeurMm: 1303 } }],
+      module_de_depart: { produitId: 2, origine: 'catalogue', explication: null },
+    } }))
+    monter()
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-puissanceWc')).toHaveValue('715'))
+    expect(screen.getByTestId('cal-terrain-moduleLongM').value).toMatch(/^2[.,]384$/)
+    expect(screen.getByTestId('cal-terrain-moduleCourtM').value).toMatch(/^1[.,]303$/)
+  })
 })
