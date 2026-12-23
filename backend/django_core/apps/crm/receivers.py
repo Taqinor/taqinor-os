@@ -303,8 +303,9 @@ def _noter_conception_on_layout_finalise(sender, devis, user=None, **kwargs):
 
 #: Relecture E3 M3 — origines d'une relance qu'AUCUN geste sur la fiche ou la
 #: pose n'a causée (remplissage des leads existants, filet de la lecture,
-#: règles de calcul) : rien au chatter, qui ne parle que des changements.
-ORIGINES_CONCEPTION_MUETTES = ('remplissage', 'filet', 'regles')
+#: règles de calcul, simulation du calepinage refaite — D-ACAL-324) : rien au
+#: chatter, qui ne parle que des changements.
+ORIGINES_CONCEPTION_MUETTES = ('remplissage', 'filet', 'regles', 'calepinage_simule')
 
 
 @receiver(conception_recalculee, dispatch_uid="crm_note_conception_recalculee")

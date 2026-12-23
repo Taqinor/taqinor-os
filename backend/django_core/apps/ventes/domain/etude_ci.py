@@ -720,19 +720,12 @@ def lire_production(site, toit=None):
 def _serie_horaire(lat, lon, toit):
     if lat is None or lon is None:
         return None
-    from apps.parametres.pvgis_profils import serie_horaire_annee_type
-    from apps.ventes.moteur_ci.production import plan_de_production
-
-    from .pose_dessinee import serie_ponderee
-    dessin = (toit or {}).get('plan_dessine')  # D-ACAL-325 : les pans dessinés, pondérés
-    plan = dessin or plan_de_production(toit)
+    from .pose_dessinee import serie_du_toit
     try:
-        serie = serie_ponderee(lat, lon, dessin) if dessin else serie_horaire_annee_type(
-            lat, lon, angle_deg=plan['angle_deg'], aspect_deg=plan['aspect_deg'], montage=plan['montage'])
+        return serie_du_toit(lat, lon, toit)
     except Exception:  # noqa: BLE001 — série absente : repli dit, jamais l'étude omise
         logger.warning('AMOT99 — série horaire PVGIS indisponible', exc_info=True)
         return None
-    return dict(serie, plan=plan) if serie else None
 
 
 def _toit_declare(res):
@@ -945,10 +938,9 @@ def _serie_rasante(site, toit_serie, toit_declare, production, *, figee, bloc_fi
     jamais rappelé — seule la série rasante FIGÉE du devis
     (``production_figee_rasante``, B2) sert, avec ses traces ; ni une pente
     déclarée, ni une autre pose (``toit_rasant``) n'ouvrent de seconde série."""
+    from apps.parametres.pvgis_profils import plan_suppose
     from apps.ventes.moteur_ci.production import (
-        bloc_production_ci, plan_de_production, production_pour_bilan, toit_rasant,
-        traces_production,
-    )
+        bloc_production_ci, plan_de_production, production_pour_bilan, toit_rasant, traces_production)
     from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
     etat = {'lire': None}
     if figee:
@@ -964,7 +956,8 @@ def _serie_rasante(site, toit_serie, toit_declare, production, *, figee, bloc_fi
     def lire():
         if 'bloc' not in etat:
             etat['bloc'] = None
-            lecture = lire_production(site, toit=rasant)
+            with plan_suppose(production.get('inclinaison_supposee_deg')):  # le plan de SA production
+                lecture = lire_production(site, toit=rasant)
             if lecture:
                 prod_r, formes_r, source_r, serie_r = (tuple(lecture) + (None,))[:4]
                 bloc, hyp, al = bloc_production_ci(
@@ -1422,15 +1415,10 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
     from apps.ventes import tarif_ci
     from apps.ventes.moteur_ci.composition import composer_ci
     from apps.ventes.moteur_ci.onduleurs import combiner_onduleurs
-    from apps.parametres.pvgis_profils import plan_suppose
-    from apps.ventes.moteur_ci.production import (
-        MESSAGE_ORIENTATION, bloc_production_ci, plan_de_production, production_pour_bilan, traces_production,
-    )
+    from apps.ventes.moteur_ci.production import production_pour_bilan, traces_production
     from apps.ventes.moteur_ci.taille import dimensionner_ci
-    from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
 
-    from .pose_dessinee import figee_d_un_autre_dessin, plan_dessine_ci, production_dessinee
-    from .regles_calcul import angle_suppose_du_devis
+    from .pose_dessinee import production_calculee, reprendre_au_dessin, toit_rasant
 
     alertes, hypotheses = [], []
     res = resoudre_entrees(entrees, devis=devis, lead=lead, provenance_corps=provenance_corps)
@@ -1459,19 +1447,13 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
     site = res.valeur('site') or {}
     toit_declare, toit_serie = _toit_declare(res)
     # D-ACAL-325 — sans pose simulée, la production se calcule aux pans DESSINÉS (brouillon seulement).
-    dessin = None if base_production else plan_dessine_ci(devis, toit_serie)
-    if not base_production and figee_d_un_autre_dessin(devis, production_figee, dessin):
-        with plan_suppose(angle_suppose_du_devis(devis)):
-            redessinee = etudier_ci(
-                company, entrees, devis=devis, lead=lead, onduleurs_imposes=onduleurs_imposes,
-                option_avec_imposee=option_avec_imposee, verdict_creation=verdict_creation,
-                provenance_corps=provenance_corps)
-        if redessinee.get('production'):  # sinon PVGIS n'a rien rendu : la production figée reste
-            return redessinee
-    if dessin:
-        toit_serie = dict(toit_serie, plan_dessine=dessin)
-    lecture = None if production_figee else lire_production(site, toit=toit_serie)
-    if lecture is None and not production_figee:
+    toit_serie, refaite = reprendre_au_dessin(
+        devis, toit_serie, production_figee, base_production, site=site, toit_declare=toit_declare,
+        lire=lire_production)
+    if refaite:
+        production_figee = production_figee_rasante = None
+    lecture = None if production_figee or refaite else lire_production(site, toit=toit_serie)
+    if lecture is None and not production_figee and not refaite:
         alertes.append(_alerte('production_indisponible', 'production',
                                'Profil PVGIS indisponible : production non calculée, étude omise.',
                                niveau='bloquant'))
@@ -1482,35 +1464,16 @@ def etudier_ci(company, entrees, *, devis=None, lead=None, production_figee=None
         # ré-enregistrement sans changement, CIQ334/CIQ346).
         hyp_prod, al_prod = traces_production(
             production, source=source_production_figee, toit=toit_declare)
-        alertes.extend(al_prod)
-        hypotheses.extend(hyp_prod)
     else:
-        productibles, formes, source, serie = (tuple(lecture) + (None,))[:4]  # 3 = avant AMOT99
-        production, hyp_prod, al_prod = bloc_production_ci(
-            productible_mensuel=productibles, formes_saison=formes,
-            derate=PRODUCTION_DERATE,
-            # Critique Fable (vague 2) : le point RÉELLEMENT appelé (GPS ou
-            # ville au gazetier), pour une étude reproductible.
-            coordonnees_figees={'lat': _point_du_site(site)[0], 'lon': _point_du_site(site)[1],
-                                'date_appel': _aujourdhui().isoformat()},
-            # R1 (P4) — le plan du toit, série OU repli (pose estimée comprise).
-            source=source, toit=toit_declare, serie=None if base_production else serie,
-            # ACAL1195 (D-ACAL-44) — la pose réelle passe devant PVGIS (12 valeurs, sans derate).
-            calepinage=base_production and {'id': base_production['source'],
-                                            'kwh_kwc_mensuel': base_production['kwh_kwc_mensuel']},
-            plan=(serie or {}).get('plan') or plan_de_production(toit_serie))
-        if dessin and serie is None and not any(
-                a['code'] == 'orientation_non_prise_en_compte' for a in al_prod):
-            # La série des pans dessinés manque : le repli plein sud reste, et c'est dit.
-            al_prod = list(al_prod) + [_alerte('orientation_non_prise_en_compte', 'toit', MESSAGE_ORIENTATION)]
-        alertes.extend(al_prod)
-        hypotheses.extend(hyp_prod)
+        production, hyp_prod, al_prod = refaite or production_calculee(
+            lecture, site=site, toit=toit_declare, toit_serie=toit_serie, base=base_production)
+    alertes.extend(al_prod)
+    hypotheses.extend(hyp_prod)
     if production is None:
         return _sans_cles_interdites(_vide_etude(res, alertes, hypotheses))
-    if production_dessinee(production):  # l'inclinaison dessinée sert : pas de seconde série en pose rasante
-        toit_serie = dict(toit_serie, pente_deg=production.get('inclinaison_deg'))
-    rasante = _serie_rasante(site, toit_serie, toit_declare, production, figee=bool(production_figee),
-                             bloc_figee=production_figee_rasante, source_figee=source_production_figee)
+    rasante = _serie_rasante(site, toit_rasant(toit_serie, production), toit_declare, production,
+                             figee=bool(production_figee), bloc_figee=production_figee_rasante,
+                             source_figee=source_production_figee)
 
     if conso is None:
         alertes.append(_alerte('consommation_absente', 'consommation',  # T4-U2-021 : MT + facture

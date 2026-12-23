@@ -103,6 +103,38 @@ class ChecklistDecidee(BaseApiCalepinage):
         texte = json.dumps(resultat['nomenclature'], ensure_ascii=False)
         self.assertNotIn('prix', texte)
 
+    def test_cables_sans_longueur_non_calcules_jamais_zero(self):
+        # Rien de tracé ni de saisi : les lignes W1/W2 n'ont pas de quantité.
+        cables = [ligne for ligne in self._resultat()['nomenclature']
+                  if ligne['categorie'] in ('Câblage DC', 'Câblage AC')]
+        self.assertEqual(len(cables), 2)
+        for ligne in cables:
+            self.assertIsNone(ligne['quantite'])
+            self.assertIn('longueur non calculée', ligne['spec'])
+
+    def test_terre_sans_longueur_non_calculee(self):
+        (terre,) = [ligne for ligne in self._resultat()['nomenclature']
+                    if ligne['categorie'] == 'Mise à la terre'
+                    and ligne['unite'] == 'm']
+        self.assertIsNone(terre['quantite'])
+        self.assertIn('longueur non calculée', terre['spec'])
+
+    def test_troncon_sans_longueur_le_metre_se_dit_partiel(self):
+        self.calepinage.roof_layout = dict(LAYOUT, electrical={
+            'cheminements': [
+                {'id': 'ch1', 'cote': 'dc', 'longueurSaisieM': 18.4},
+                {'id': 'ch2', 'cote': 'dc'},
+            ]})
+        self.calepinage.save(update_fields=['roof_layout'])
+        resultat = self._resultat()
+        (dc,) = [ligne for ligne in resultat['nomenclature']
+                 if ligne['categorie'] == 'Câblage DC']
+        self.assertIn('1 tronçon(s) à mesurer à la visite', dc['spec'])
+        _entetes, lignes = table_nomenclature(resultat)
+        self.assertIn(
+            '36,8 m mesurés, 1 tronçon(s) à mesurer à la visite',
+            [ligne[1] for ligne in lignes])
+
     def test_export_tableur_suit_le_bordereau(self):
         _entetes, lignes = table_nomenclature(self._resultat())
         designations = [str(ligne[0]) for ligne in lignes]

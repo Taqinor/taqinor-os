@@ -152,7 +152,7 @@ def _bloc_electrique(calepinage, variante=None):
     from .electrique import verdict_de_conception
 
     verdict = verdict_de_conception(
-        calepinage, layout=getattr(variante, 'roof_layout', None))
+        calepinage, layout=getattr(variante, 'roof_layout', None), porteur_simulation=variante)
     bloquants = [_texte(b.get('libelle'))
                  for b in (verdict.get('bloquants') or ())][:MAX_BLOQUANTS]
     signaux = ['bloquant_electrique'] if verdict.get('verdict') == 'bloquant' else []

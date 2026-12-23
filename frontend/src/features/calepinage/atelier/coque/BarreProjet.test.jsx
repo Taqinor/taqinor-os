@@ -7,6 +7,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import BarreProjet from './BarreProjet'
 import { sousTitrePose } from './projet'
 import CoqueAtelier from './CoqueAtelier'
+import { publierMateriel } from '../../../../api/calepinageMateriel'
+import { formaterHeureBrouillon } from '../contexteAtelier'
 import { exempleContrat, reponseContrat } from '../../../../test/fixtures/contractSamples'
 
 /* ACAL2079 — la coque montée lit `resultat/` et `calepinages/<id>/` (relecture de l'enregistrement) ; le reste de l'API est
@@ -933,5 +935,32 @@ describe('Lot 69 — lead agricole : le bouton du haut mène au devis agricole',
     expect(lien).toHaveAttribute('href', href)
     expect(lien).toHaveAttribute('data-testid', 'cal-generer-devis-haut')
     expect(screen.queryByText(/Générer le devis/)).toBeNull()
+  })
+})
+
+/* ACAL2177 — un onduleur enregistré (ou toute saisie électrique) ne crée aucune version : la coque relit le détail et
+   affiche la plus récente des deux heures SERVIES. `publierMateriel` est ce que le client d'API publie après chaque POST
+   `entree-electrique/` réussi, carte de l'étape et onglet Matériel compris. */
+describe('ACAL2177 — l’heure de l’en-tête après une saisie électrique', () => {
+  it('avant : l’heure de la version ; après la saisie publiée : l’heure de saisie servie', async () => {
+    const DETAIL = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
+    const version = '2026-09-19T11:30:00Z'
+    const saisie = '2026-09-19T15:45:00Z'
+    const servi = (le) => ({ data: { ...DETAIL, versions: { ...DETAIL.versions, derniere_le: version }, saisie_electrique_le: le } })
+    api.get.mockResolvedValue(servi(DETAIL.saisie_electrique_le))
+    api.resultat.mockResolvedValue({ data: {} })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null, modifiee: false, hydratee: true }} />
+      </MemoryRouter>,
+    )
+    const barre = () => screen.getByTestId('cal-enregistrer-calepinage')
+    await waitFor(() => expect(barre()).toHaveTextContent(formaterHeureBrouillon(version)))
+    api.get.mockResolvedValue(servi(saisie))
+    act(() => publierMateriel(9999)) // un autre calepinage : rien
+    expect(barre()).toHaveTextContent(formaterHeureBrouillon(version))
+    act(() => publierMateriel(1))
+    await waitFor(() => expect(barre()).toHaveTextContent(formaterHeureBrouillon(saisie)))
   })
 })

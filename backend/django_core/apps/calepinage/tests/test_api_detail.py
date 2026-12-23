@@ -21,6 +21,7 @@ import json
 import pathlib
 
 from django.test import SimpleTestCase
+from django.utils.dateparse import parse_datetime
 
 from apps.calepinage.models import Calepinage, CalepinageVariante
 from apps.calepinage.services.layout import enregistrer_layout
@@ -262,6 +263,28 @@ class DetailContratTest(BaseApiCalepinage):
                                        'Champ au sol 1': True})
         for surface in self._detail(self.neuf)['surfaces_chiffrables']:  # sans devis lié
             self.assertIsNone(surface['chiffree'], surface)
+
+    def test_acal2177_l_heure_de_saisie_electrique_servie_avance(self):
+        url = url_detail(self.rempli.pk)
+        self.assertIsNone(self.api.get(url).data['saisie_electrique_le'])
+        entree = f'{url}entree-electrique/'
+        heures = []
+        for longueur in (25.0, 30.0):
+            reponse = self.api.post(entree, {'dc_m': longueur}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            heures.append(parse_datetime(
+                self.api.get(url).data['saisie_electrique_le']))
+        derniere = parse_datetime(
+            self.api.get(url).data['versions']['derniere_le'])
+        self.assertGreater(heures[0], derniere)
+        self.assertGreater(heures[1], heures[0])
+
+    def test_acal2177_une_autre_societe_n_horodate_rien(self):
+        url = url_detail(self.rempli.pk)
+        reponse = self.api_autre.post(
+            f'{url}entree-electrique/', {'dc_m': 25.0}, format='json')
+        self.assertEqual(reponse.status_code, 404)
+        self.assertIsNone(self.api.get(url).data['saisie_electrique_le'])
 
     def test_autre_societe_introuvable(self):
         reponse = self.api_autre.get(url_detail(self.rempli.pk))

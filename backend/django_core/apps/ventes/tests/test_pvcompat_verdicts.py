@@ -1395,7 +1395,8 @@ class ControleABlancSurLaPoseTest(SimpleTestCase):
             return repli.call_args.args[1]
 
         for etat in ((True, False), (True, True), (False, True)):
-            self.assertEqual(calcul_retenu(*etat).keywords, {'pose_cablee': ('societe', 41)}, etat)
+            self.assertEqual(calcul_retenu(*etat).keywords, {'pose_cablee': ('societe', 41), 'nb_de_la_pose': 12},
+                             etat)
         self.assertIs(calcul_retenu(False, False), M._residentiel)
 
 
