@@ -407,18 +407,19 @@ the merge gate). Every SUBAGENT is dispatched via `Agent` `model:` / `Workflow` 
     a Fable pass — Opus review is enough there.
   The orchestrator still adversarially reviews + locally tests EVERY lane regardless of which model
   built it, so a cheaper builder never lowers the merge bar. Config (`.claude/settings.json`):
-  `"model": "opus"` runs the orchestrator on Opus. **`CLAUDE_CODE_SUBAGENT_MODEL` must stay UNSET
-  (removed 2026-08-24, audit-verified against the official sub-agents docs):** that env var has
-  HIGHEST precedence and silently overrides per-call `model:` AND agent frontmatter — so the old
-  `=sonnet` « floor » was in fact forcing haiku scouts, opus judgment lanes and any subagent Fable
-  pass ALL onto Sonnet. The real protections against inheritance are: (a) NEVER dispatch an
+  `"model": "opus"` runs the orchestrator on Opus. **`CLAUDE_CODE_SUBAGENT_MODEL` stays UNSET
+  (removed 2026-08-24; re-read against the official model-config docs 2026-12-23):** it is now only
+  the DEFAULT for a subagent given no model another way — a per-call `model:` or an agent's
+  frontmatter `model` takes precedence over it (only `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overrides
+  them; never set that one). It protects nothing the tags do not. The real protections against inheritance are: (a) NEVER dispatch an
   untagged subagent (this rule), (b) read each lane's `model=` off `plan_lanes.py`, (c) in a
   `/model fable` session EVERY subagent call carries an explicit `model:` — inheritance at $10/$50
   is the 2026-07-04 ~4× incident. **Effort is the second dial (official levels low→max):** set it
   per role — `low` for haiku scouts, `medium` for routine sonnet lanes (official: Sonnet 5 at
   medium ≈ Sonnet 4.6 at high), `high` for opus judgment/verifiers and Fable passes. NEVER switch
-  `/model` or `/effort` MID-session: both are prompt-cache keys — one switch re-bills the whole
-  transcript uncached; run a Fable critique as a fresh subagent/session instead (also the
+  `/model` MID-session: the model is a prompt-cache key — one switch re-bills the whole
+  transcript uncached (changing `/effort` keeps the cache on Fable 5.1+, Opus 5.5+ and Sonnet 5.5+,
+  official prompt-caching docs read 2026-12-23); run a Fable critique as a fresh subagent/session instead (also the
   documented higher-quality pattern). For a deliberate Fable deep-dive, `/model fable`
   at session start. **AUTOMATIC ROUTING (2026-07-10): `python scripts/plan_lanes.py <planfile>`
   prints the model tier per task AND per lane** (a lane's model = its highest-risk task; an explicit
