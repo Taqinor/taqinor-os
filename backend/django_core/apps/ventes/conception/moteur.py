@@ -225,7 +225,8 @@ def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_
         if taille_de_la_pose:
             # ACAL2095 / D-ACAL-278 — la pose qui donne la taille juge le couple : son compte, SES chaînes.
             from apps.ventes.conception.porte_calepinage import cablage_de_la_pose
-            calcul = partial(calcul, pose_cablee=cablage_de_la_pose(company, calepinage_id))
+            calcul = partial(calcul, pose_cablee=cablage_de_la_pose(company, calepinage_id),
+                             nb_de_la_pose=pose['nb_panneaux'])
         refus = _calcul_et_repli(resultat, calcul, (lead, company, entrees), toit, imposes, designes)
     if refus is not None:
         resultat.etat, resultat.refus = 'refus', refus
@@ -351,6 +352,31 @@ def _compte_designe(lead, company, toit, imposes, dimensionner, scenario=None, a
     if arrondis is not None and porte:  # D-ACAL-110 : le kWc change toujours, le compte parfois
         arrondi(arrondis, scenario, panneau, decision, nombre)
     return dict(imposes, nb_panneaux=nombre, **complets), scenario
+
+
+#: ACAL2175 — des panneaux posés dont aucun produit ne se déduit : ce qui manque, et où le choisir.
+MESSAGE_PANNEAU_DE_LA_POSE = ("Panneau non choisi pour les %d panneaux posés, et aucun panneau du catalogue ne peut "
+                              "être retenu à sa place : choisissez le panneau du champ au sol (ou du toit) dans le "
+                              "calepinage.")
+
+
+def _panneau_de_la_pose(lead, company, toit, imposes, dimensionner):
+    """ACAL2175 — ``imposes`` d'une pose SANS module choisi. La règle en place d'abord (le résolveur : panneau
+    par défaut de la société, sinon 710 Wc) : rien n'est ajouté, ``preparer_imposition`` la refait et la DIT.
+    Là où elle ne trouve rien, le module que le moteur choisirait (:func:`_compte_designe`), le compte reste.
+    Sinon un refus qui dit où choisir le panneau."""
+    from apps.ventes.domain import resolution_catalogue as rc
+    from apps.ventes.domain.taille import AutoDevisError
+
+    if rc.resoudre_panneau(company, rc.vivier(company)).statut == rc.STATUT_UNIQUE:
+        return imposes
+    try:  # lead sans facture : le moteur n'a pas de module à proposer, ce n'est pas le motif à dire
+        module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
+    except AutoDevisError:
+        module = None
+    if not module:
+        raise AutoDevisError(MESSAGE_PANNEAU_DE_LA_POSE % imposes['nb_panneaux'], field='panneau_produit_id')
+    return dict(imposes, panneau_produit_id=module)
 
 
 def pose_reelle(company, calepinage_id, marche):
@@ -576,14 +602,16 @@ def _provenance(devis, contexte, intention):
 
 
 def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=False, scenario=None,
-                 module_du_moteur=False, pose_cablee=None):
+                 module_du_moteur=False, pose_cablee=None, nb_de_la_pose=None):
     """``_build_devis_auto_residentiel`` sans écriture : décision, contrôle à
     blanc, intention, étapes 1-4, lignes de l'écrivain, étapes 6-8. ``completer``
     (relecture E6 B2) : un matériel désigné sans compte reçoit celui du moteur ;
     ``scenario`` (D-ACAL-109) : l'option demandée de ce compte. ``module_du_moteur``
     (D-ACAL-278, pose complète sans module au catalogue) : un compte imposé sans panneau
     reçoit le module que le moteur choisirait (:func:`_compte_designe`), le compte reste.
-    ``pose_cablee`` (ACAL2095, D-ACAL-278) : le couple est jugé sur le compte et les chaînes de la pose."""
+    ``pose_cablee`` (ACAL2095, D-ACAL-278) : le couple est jugé sur le compte et les chaînes de la pose.
+    ``nb_de_la_pose`` (ACAL2175) : le compte réellement posé, que la borne de SAISIE ne juge pas, et dont le
+    panneau non choisi est résolu par :func:`_panneau_de_la_pose`."""
     demande_option = scenario
     from apps.ventes.conception.decisions import decider_taille_residentielle, verifier_composition_residentielle
     from apps.ventes.domain import creation_auto_residentiel as R
@@ -615,11 +643,13 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
         elif module_du_moteur and not imposes.get('panneau_produit_id'):
             module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
             imposes = dict(imposes, **({'panneau_produit_id': module} if module else {}))
+        if nb_de_la_pose and not imposes.get('panneau_produit_id'):
+            imposes = _panneau_de_la_pose(lead, company, toit, imposes, dimensionner)
         from apps.ventes.conception.autre_option import option_de_la_pose
         option = option_de_la_pose(lead, demande or demande_option)  # D-ACAL-109 : la pose garde les options
         imposition, alertes, _phase, _isole = preparer_imposition(
             company=company, lead=lead, imposes=imposes, scenario=None if option == 'les_deux' else option,
-            pose_cablee=pose_cablee)
+            pose_cablee=pose_cablee, nb_de_la_pose=nb_de_la_pose)
         scenario = 'les_deux' if option == 'les_deux' and imposition.scenario == 'sans' else imposition.scenario
         for alerte in alertes:
             _alerter(journal.setdefault('alertes', []), alerte['code'], alerte['message'], alerte.get('champ'))
