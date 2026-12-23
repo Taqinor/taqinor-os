@@ -12,7 +12,7 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | T3 câbles, date de coupure | `lot69/cloud2-cables-niveau` | `605b06d4` | FAIT ; 3 modules à base non encore exécutés ; DATE de coupure à confirmer (voir section) |
 | T4 chaleur, statuts refusé / expiré / remplacé | `lot69/cloud2-chaleur-statuts` | `73116640` | FAIT ; pas encore rejoué sur base migrée (voir section) |
 | T5 tri des 56 lignes `[ ]` | — | — | fait (lecture du code seulement, section T5 ci-dessous) |
-| T5 ACAL2174 rapport d'étude avec état servi | `lot69/cloud2-acal2174` | — | en cours |
+| T5 ACAL2174 rapport d'étude avec état servi | `lot69/cloud2-acal2174` | `886b06c4` | FAIT (non cochée) ; e2e et écran non joués ; exige un travailleur Celery (voir section) |
 | T5 ACAL2175 pose au sol vers la conception | `lot69/cloud2-acal2175` | `13d30ede` | PARTIELLE — NE PAS FUSIONNER SEULE (voir section) |
 | T5 ACAL2177 annonce de l'onduleur appliqué | `lot69/cloud2-acal2177` | `5e0f2375` | PARTIELLE : annonce faite, heure d'en-tête non faite (voir section) |
 | T5 ACAL2178 | — | — | non lancée : corps de tâche à écrire (le plan dit « à écrire après la décision »), partie pompe réservée |
@@ -90,6 +90,17 @@ Chemins relatifs à `backend/django_core/apps/ventes`.
 - NON FAIT — heure d'en-tête : elle vaut `versions.derniere_le`, le `created_at` de la dernière `CalepinageVersion` (`apps/calepinage/views/calepinages.py:1903-1919`) ; `services/electrique.py:931 enregistrer_entree` ne crée aucune version. Deux voies, à trancher : horodater la saisie électrique et la servir dans le détail (contrat à mettre à jour), ou créer une version à chaque saisie (l'historique change). Dans les deux cas `CoqueAtelier.jsx::useDetailServi` doit relire le détail après une saisie électrique. Le test ne couvre pas l'heure.
 - Effet visible : un toast de plus dans l'onglet Matériel. Le choix par la liste déroulante du même onglet reste sans annonce (hors tâche).
 - À rejouer (bureau puis 390 × 844), calepinage modifiable, étape Électrique : (1) Réglages avancés > Matériel > « Comparer avec d'autres onduleurs » > Appliquer : toast « Onduleur enregistré », « Retenu » déplacé ; (2) carte > « Comparer avec N autres onduleurs » > Appliquer : même toast, heure d'en-tête inchangée (reste ouvert).
+
+## ACAL2174 — `lot69/cloud2-acal2174` @ `886b06c401a359100b370f2bfcd2a03b6a99c02e` — FAIT, non cochée (2 commits)
+
+- Contrat, MÊME route : `202 {"etat":"en_cours"}` tant que la préparation tourne, `200` le PDF quand il est prêt, `409 {"resultat": <motif en clair>}` sur échec (seul cas où l'écran offre « Relancer »). Tâche Celery `calepinage.preparer_rapport` ; état en cache, clé par société + calepinage (+ données : une donnée changée ouvre une préparation neuve) ; aucune migration ; rien lu du corps de requête ; autre société : jamais servie. La remise (POST) reste synchrone. `contract_samples/rapport_etude.json` gagne la clé `preparation`.
+- Fichiers produit : `services/documents/preparation_rapport.py` (neuf), `tasks.py`, `views/documents.py`, `views/remise_document.py`, `documents/PanneauDocuments.jsx`, `documents/telechargement.js`.
+- Exécuté (base Postgres MIGRÉE) : rouge avant (`PreparationDuRapportEnBaseTest`, Ran 5, 5 échecs « 200 != 202 ») ; vert après (`test_calx297`, `test_acal_rapport_etude_servi`, `test_api_liste` : Ran 250, OK). Front : 6 cas ACAL2174 rouges avant, 233/233 verts après. eslint, flake8, `lint-imports` 22/0, `check_api_shapes`, `check_openapi_shapes`, `check_test_placement` OK.
+- Tests existants : aucun retiré. Les GET existants passent par un assistant (`get_apres_preparation` / `self.get_prepare` : 202, tâche exécutée sur place, même GET) et gardent leurs assertions sur le PDF. CINQ essais vitest ont été DÉPLACÉS tels quels de `PanneauDocuments.test.jsx` vers `SchemaUnifilairePanel.test.jsx` (cartes guide) et des essais `attendreLeDocument` vers `PanneauProjet.test.jsx` (contrôlé par cette session : 5 titres retirés, les 5 mêmes rajoutés, 11 nouveaux, 0 skip) — placement à juger par l'orchestrateur.
+- Un échec voisin NON départagé : `test_cal223_contrats.test_forme_des_tensions_par_chaine` (clé `chaine_affichee`) dans un run de 11 modules (Ran 265, 1 échec) ; le diff ne touche ni ce code ni cet échantillon ; pas rejoué sur la base par l'agent.
+- NON exécuté : e2e (`acal.spec.js`, `acal7`, `acal8`, `rejeux/lotC-outils.mjs`, `lotD-outils.mjs` adaptés au 202, eslint seulement : il leur faut une pile avec travailleur) ; aucune preuve à l'écran.
+- EFFETS À CONNAÎTRE : (1) sans travailleur Celery, l'écran reste « en cours » puis passe en échec après 15 min → le travailleur doit être redémarré au déploiement ; (2) cache indisponible = rendu synchrone comme avant ; (3) un second onglet relance une préparation ; (4) le texte « jusqu'à 2 minutes » est inchangé et devient inexact au-delà.
+- À rejouer (travailleur sur la file par défaut) : calepinage simulé, `?onglet=documents`, carte « Rapport d'étude », Télécharger → « Préparation en cours » sans « Relancer », puis le fichier ; bureau puis 390 × 844. Échec (travailleur arrêté, ou rendu en panne) → motif en français et « Relancer ».
 
 ## ACAL2175 — `lot69/cloud2-acal2175` @ `13d30ede74cb912b1a7915dfbcc6157d715fdc3f` — PARTIELLE, NE PAS FUSIONNER SEULE
 
