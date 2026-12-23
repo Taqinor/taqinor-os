@@ -164,6 +164,17 @@ def motif_investissement(d, cle):
                        "après la visite technique ({n} postes hors total)",
                        n=visite.group(1))
     n = re.search(r"\((\d+) articles? sans prix\)", motif or "")
+    if (motif or "").startswith("investissement incomplet"):
+        # R92-11 — le devis porte un total : « incomplet », jamais « non
+        # encore chiffré » à côté de lui.
+        if n is None:
+            return libelle(d, "ci_invest_incomplet_panneau", "Investissement "
+                           "incomplet (aucun panneau au devis)")
+        if n.group(1) == "1":
+            return libelle(d, "ci_invest_incomplet_1", "Investissement "
+                           "incomplet (1 article sans prix)")
+        return libelle(d, "ci_invest_incomplet_n", "Investissement incomplet "
+                       "({n} articles sans prix)", n=n.group(1))
     if not motif or n is None:
         return motif and libelle(d, "ci_invest_non_chiffre",
                                  "Investissement non encore chiffré")

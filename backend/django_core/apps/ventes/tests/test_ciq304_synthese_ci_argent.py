@@ -165,9 +165,12 @@ class TestArgentInvestissementNonChiffre(SimpleTestCase):
         lignes = [{"designation": "Smart Meter", "ht": 1000.0,
                    "ttc": 1200.0, "optionnelle": False, "onduleur": False,
                    "panneau": False, "role_ci": None}]
-        cas = (self._economie({"ht": 0.0, "ttc": 0.0}),
-               self._economie({"ht": 1000.0, "ttc": 1200.0}, lignes, True))
-        for economie in cas:
+        # R92-11 — un devis qui porte un total n'est jamais « non chiffré ».
+        cas = ((self._economie({"ht": 0.0, "ttc": 0.0}),
+                "investissement non encore chiffré"),
+               (self._economie({"ht": 1000.0, "ttc": 1200.0}, lignes, True),
+                "investissement incomplet (aucun panneau au devis)"))
+        for economie, attendu in cas:
             for segment in ("commercial", "industriel"):
                 s = synthese_ci(_data(_etude_ci(), mode_installation=segment,
                                       economie_ci=economie))
@@ -177,8 +180,7 @@ class TestArgentInvestissementNonChiffre(SimpleTestCase):
                 motifs = {o.get("cle"): o.get("motif")
                           for o in s["argent"]["omissions"]}
                 self.assertTrue(motifs.get("investissement_mad", "")
-                                .startswith("investissement non encore "
-                                            "chiffré"), motifs)
+                                .startswith(attendu), motifs)
 
 
 def _tuiles(synthese, cle="com"):
@@ -226,6 +228,27 @@ class TestAmot80TuilesArgent(SimpleTestCase):
                       "prix)", texte)
         self.assertNotIn("|payback_ans", texte)
         self.assertIn("|economie_annuelle", texte)
+
+    def test_tuile_retour_investissement_incomplet(self):
+        """R92-11 — total imprimé mais prix manquant AU devis : la tuile dit
+        « incomplet », jamais « non encore chiffré » à côté du total."""
+        for motif, attendu in (
+                ("investissement incomplet (1 article sans prix)",
+                 "Investissement incomplet (1 article sans prix)"),
+                ("investissement incomplet (3 articles sans prix)",
+                 "Investissement incomplet (3 articles sans prix)"),
+                ("investissement incomplet (aucun panneau au devis)",
+                 "Investissement incomplet (aucun panneau au devis)")):
+            economie = self._economie_nulle()
+            for omission in economie["omissions"]:
+                if omission["cle"] == "investissement_mad":
+                    omission["motif"] = motif
+            _d, tuiles = _tuiles(synthese_ci(_data(_etude_ci(),
+                                                   economie_ci=economie)))
+            texte = " ".join(tuiles)
+            with self.subTest(motif=motif):
+                self.assertIn(attendu, texte)
+                self.assertNotIn("non encore chiffré", texte)
 
     def test_tuile_retour_porte_sa_base(self):
         s = synthese_ci(_data(_etude_ci(), economie_ci=_economie()))
