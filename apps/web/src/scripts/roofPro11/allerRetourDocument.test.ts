@@ -289,6 +289,23 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
       }
     }
 
+    it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'}, deux pans : chacun garde sa pose et sa marge, actif ou non`, async () => {
+      let api = await ouvrir(documentDe([pan('z1', toit, rectangle(10, 7)), pan('z2', toit, rectangle(8, 6, 0, 40))]), '2500');
+      choisir('remove');
+      voir('z2');
+      choisir('keep');
+      const enregistre = enregistrer(api);
+      expect(enregistre.zones.map((z) => z.geometry.panels.length).every((n) => n > 3)).toBe(true);
+      api = await ouvrir(enregistre, '900');
+      expect(marge()).toBe('keep');
+      voir('z1');
+      expect(marge()).toBe('remove');
+      voir('z2');
+      expect(marge()).toBe('keep');
+      const relu = enregistrer(api);
+      for (const i of [0, 1]) expect(centres(relu, i)).toEqual(centres(enregistre, i));
+    });
+
     it(`${toit === 'flat' ? 'toit plat' : 'toit en pente'} : un ombrage relu ne re-pave pas la pose rouverte (retouchée à la main)`, async () => {
       const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', toit, rectangle(8, 6))]), '2500'));
       const g = enregistre.zones[0].geometry;
