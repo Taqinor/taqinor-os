@@ -462,7 +462,7 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
     cleanup()
     rendreAgricole(null)
     const creer = within(screen.getByTestId('cal-atelier-actions')).getByRole('link', { name: 'Créer le devis agricole' })
-    expect(creer.getAttribute('href')).toBe(`/ventes/devis/nouveau?lead=${CTX.calepinage.lead}`)
+    expect(creer.getAttribute('href')).toBe(`/ventes/devis/nouveau?lead=${CTX.calepinage.lead}&calepinage=${CTX.calepinage.id}`)
     expect(screen.queryByTestId('cal-generer-devis')).toBeNull()
   })
 })

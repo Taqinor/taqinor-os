@@ -1773,10 +1773,16 @@ describe('ACAL1268 (D-ACAL-66 = outil_pose) — l’étape Résultats d’un lea
     expect(carte).toHaveTextContent('sans économies ni énergie du réseau')
     // Sans devis agricole servi : la création, dite comme telle.
     expect(within(carte).getByRole('link', { name: 'Créer le devis agricole' }))
-      .toHaveAttribute('href', `/ventes/devis/nouveau?lead=${contexte.calepinage.lead}`)
+      .toHaveAttribute('href', `/ventes/devis/nouveau?lead=${contexte.calepinage.lead}&calepinage=${contexte.calepinage.id}`)
+    // Aucun pompage calculé : dit avant le geste, avec l'action.
+    expect(within(carte).getByRole('link', { name: 'calculer le pompage' })).toHaveAttribute('href', expect.stringContaining('onglet=pompage'))
     cleanup()
     servir(COMPLET())
-    rendre({ contexte: { ...contexte, cible: { ...contexte.cible, devis_agricole: { id: 42, reference: 'DEV-AGR-42' } } } })
+    rendre({ contexte: { ...contexte, pompage_saisie: { hmt_saisie: 80 },
+      cible: { ...contexte.cible, devis_agricole: { id: 42, reference: 'DEV-AGR-42' } } } })
+    // Pompage calculé : son entrée reste visible (le Guidé n'a pas d'étape Pompage).
+    expect(await screen.findByRole('link', { name: 'Ouvrir le calcul du pompage' }))
+      .toHaveAttribute('href', expect.stringContaining('onglet=pompage'))
     // Avec le devis agricole servi : le lien ouvre CE devis, jamais un formulaire vierge.
     expect(await screen.findByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-42' }))
       .toHaveAttribute('href', '/ventes/devis/42')
