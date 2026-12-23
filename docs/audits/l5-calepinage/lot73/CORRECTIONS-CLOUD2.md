@@ -211,6 +211,34 @@ Base du moment : `lot69/base-73b` = `a84b093e`. Ordre : `cloud2-version-rendu`, 
 - Inchangé : un devis envoyé puis signé reste modifiable par l'équipe comme avant (dit par la lane, non revérifié par moi).
 - PAS vérifié : écran réel, CI, suite complète ; je n'ai pas rejoué moi-même les tests de la lane après la fusion.
 
+## Quatrième vague — GRANDE TOITURE commerce et industrie (paquet 100), base `5a2c22c56d1`
+
+| Lot | Branche | Tête | État |
+|---|---|---|---|
+| A serveur (P100-03, 07, 06, 11) | `lot69/cloud2-grande-toiture-serveur` | — | en cours (opus) |
+| B outil de toit (P100-02) | `lot69/cloud2-grande-toiture-outil` | `fc254c1049a` | FINI |
+| C écrans (P100-01, 04, 07, 14) | `lot69/cloud2-grande-toiture-ecran` | — | en cours |
+
+NON LANCÉS faute de description (le tri n'est pas dans le dépôt) : P100-08, P100-10, P100-13. Notés seulement,
+sans décision : P100-09 (inclinaison 0° sous bacs lestés), sens par rangée d'un toit Est-Ouest.
+
+GARDE ROUGE SUR LA BASE (pas de mes branches) : `check_test_placement.py --base origin/main` échoue sur `5a2c22c56d1`
+à cause de `frontend/src/features/calepinage/BoutonDevis.succes.test.jsx` (fichier de test neuf, présent sur la base,
+absent de `main`, sans « Nouveau fichier car : »).
+
+### Lot B — P100-02 « Retirer la sélection » laisse le panneau latéral à 180 — FAIT (`fc254c1049a`)
+- Cause vérifiée par la lane : `layoutEditor.ts::removeCells` redessinait la 3D sans `renderLayoutPanel`. Correctif d'une
+  ligne (`renderCustomLayout(); setSelection(selection); renderLayoutPanel();`), zéro ligne nette ; diff relu par moi :
+  `layoutEditor.ts` 1 ligne changée, `layoutEditor.test.ts` +48.
+- Effet visible : après un retrait, compte, kWc et mini-plan suivent le dessin ; les panneaux retirés quittent la
+  sélection (la barre de sélection ne reste plus sur des panneaux disparus).
+- Jumeaux : barre, Suppr, `supprimerSelection`, proposition d'ombrage passent par `removeCells` (couverts) ;
+  Annuler / Rétablir, retrait d'un seul panneau en 3D, fin de lasso, placement libre rendaient déjà le panneau (lecture).
+- Exécuté (lane, vitest) : tests P100-02 vus rouges puis verts dans `layoutEditor.test.ts` ; `tsc` 0 erreur ;
+  `check_forme_code` OK. Dossier `roofPro11/` entier : 51 échecs / 2 439 verts AVEC le correctif, 53 / 2 437 avec le
+  fichier d'origine, mêmes 51 noms des deux côtés → rouges de cet environnement ou de la base, NON analysés.
+- Pas vérifié : aucun rejeu à l'écran ; eslint non lancé.
+
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
 La base de test (2 453 migrations) n'a été prête qu'après le retour des agents ; chaque branche a ensuite été rejouée par l'orchestrateur de cette session sur son clone, `python manage.py test <modules> --keepdb --parallel 2|3`.
