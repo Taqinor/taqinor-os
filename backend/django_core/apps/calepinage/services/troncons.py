@@ -1128,25 +1128,26 @@ def _document_aux_longueurs_saisies(document, conception, branches_ac=(), chemin
     return dict(document or {}, electrical=dict(electrique, cheminements=traces)), manques + ecarts
 
 
-def _saisies_comptees(calepinage, document, donnees, materiel, reglages):
+def _saisies_comptees(calepinage, porteur, document, donnees, materiel, reglages):
     """Lot 73 (D4) — les longueurs saisies comptent-elles pour CETTE lecture ? La MÊME décision que les câbles de
     ``GET resultat/`` : la date de la simulation rangée ENCORE servie (``jour_du_calcul_servi``), passée à
-    ``longueurs_saisies_ouvertes``. Sans résultat rangé, ou périmé : la règle d'un calcul d'aujourd'hui."""
+    ``longueurs_saisies_ouvertes``. Sans résultat rangé, ou périmé : la règle d'un calcul d'aujourd'hui.
+    ``porteur`` porte le résultat jugé : le calepinage, ou la VARIANTE dont ``document`` est le dessin."""
     from .cables import jour_du_calcul_servi
     from .electrique import CLE_SIMULATION, _simulation_servie
     from .equipements import longueurs_saisies_ouvertes
     from .simulation import empreinte_simulation
 
-    stocke = getattr(calepinage, 'resultat', None)
+    stocke = getattr(porteur, 'resultat', None)
     if not (isinstance(stocke, dict) and stocke.get(CLE_SIMULATION)):
         return longueurs_saisies_ouvertes()
     empreinte = empreinte_simulation(
         calepinage, document=document, donnees=donnees, materiel=materiel, reglages=reglages)
-    _, perimee, _, calcule_le = _simulation_servie(calepinage, empreinte)
-    return longueurs_saisies_ouvertes(jour_du_calcul_servi(calepinage, perimee, calcule_le))
+    _, perimee, _, calcule_le = _simulation_servie(porteur, empreinte)
+    return longueurs_saisies_ouvertes(jour_du_calcul_servi(porteur, perimee, calcule_le))
 
 
-def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
+def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False, porteur_simulation=None):
     """CALX224-226 — le métré et la chute, tronçon par tronçon, de CE
     calepinage.
 
@@ -1164,6 +1165,10 @@ def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
     envoyer ? », verdict, onglet des câbles) ; jamais par le métré ni par le
     raccordement, qui ne lisent que les tronçons du plan. Même demandées, elles suivent
     la date du résultat rangé (:func:`_saisies_comptees`).
+
+    ``porteur_simulation`` : la VARIANTE dont ``layout`` est le dessin — c'est la
+    date de SON résultat qui compte (comme ``resultat_calepinage``). Sans
+    ``layout``, c'est le calepinage qui est jugé.
     """
     from .electrique import conception_du_calepinage, parametres_societe
 
@@ -1177,8 +1182,9 @@ def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False):
         complete, manques = _document_aux_longueurs_saisies(
             document, conception, branches, (donnees or {}).get('cheminement'))
         # La date n'est lue que si les saisies changeraient quelque chose.
+        porteur = calepinage if layout is None or porteur_simulation is None else porteur_simulation
         if (complete is not document or manques) and not _saisies_comptees(
-                calepinage, document, donnees, materiel, reglages):
+                calepinage, porteur, document, donnees, materiel, reglages):
             complete, manques = document, []
         document = complete
     paquet = troncons_de_la_conception(conception, document, norme, branches)
