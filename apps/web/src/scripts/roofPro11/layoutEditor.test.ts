@@ -30,6 +30,8 @@ import { margesCarte, retenirMargesCarte } from './zoneLibre'; // ACAL551 (repri
 import type { FreeCheck, FreeGeom } from '../../lib/freeLayout'; // ACAL551
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument'; // ACAL549
 import { reinitialiserNumerotation } from './numerotation'; // ACAL549
+import { mentionDoublons, signalerPansSuperposes } from './panneauxEnDouble'; // P102-01
+import { poserPlansEnregistres } from './poseEnregistree'; // P102-01
 import { serializeLayout } from './prefill'; // ACAL1528 — le document relu après un collage
 import { packFlushPlane } from '../../lib/estimatorBrainV3'; // Lot 69 (R1)
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2'; // Lot 69 (R1)
@@ -1668,5 +1670,65 @@ describe('P102-01 — la pose à la main laisse vide la partie commune à deux p
     expect(editor.collerSelection()).toBe(false);
     expect(editor.freePanels()).toEqual([]);
     expect(note()).toContain('un autre pan occupe déjà cet endroit');
+  });
+
+  // Un dossier déjà superposé garde ses panneaux en double à l'ouverture : le geste de sortie les retire, sur le pan le plus récent.
+  const poseDe = (centres: { cx: number; cy: number }[]) => ({ azimuthDeg: 0, tiltDeg: 0, family: 'south', flush: false, kwc: centres.length * 0.5,
+    count: centres.length, origin: [-7.6, 33.5], panels: centres, solarAccess: { values: centres.map(() => 1) } });
+  type Pan = { id: string; geometrieEnregistree?: ReturnType<typeof poseDe>; renderPlan?: { count: number } | null; annualKwhEnregistre?: number; result?: unknown; verrouille?: boolean };
+  const dossier = (occupees: number[], autre: { cx: number; cy: number }[], ouvertEnPremier = false) => {
+    const r = cases(occupees);
+    const areas = (r.ctx as unknown as { areas: Pan[] }).areas;
+    Object.assign(areas[0], { geometrieEnregistree: poseDe(autre), roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, label: 'Zone', neededPanels: 0, result: null, renderPlan: null, annualKwhEnregistre: 900 });
+    poserPlansEnregistres(areas as never, 'b');
+    if (ouvertEnPremier) areas.reverse();
+    document.body.insertAdjacentHTML('beforeend', '<div><p id="rp9-status"></p></div>');
+    signalerPansSuperposes(r.ctx);
+    return { ...r, autre: () => (r.ctx as unknown as { areas: Pan[] }).areas.find((a) => a.id === 'a')!, dit: () => document.getElementById('rp9-doublons')?.textContent ?? '' };
+  };
+  const retirer = () => clic('rp9-doublons-retirer');
+  it('dossier rouvert superposé : le nombre de doublons est dit, « Retirer » les ôte du pan le plus récent, Annuler les rend', () => {
+    const { ctx, editor, posees, autre, dit } = dossier([0, 1, 2, 3], [{ cx: -8, cy: 0 }, { cx: -12, cy: 0 }, { cx: -30, cy: 0 }]);
+    expect(dit()).toContain('2 panneaux sont posés là où un autre pan en a déjà');
+    expect(mentionDoublons(ctx)).toBe(' (dont 2 en double)');
+    expect(posees()).toEqual([0, 1, 2, 3]); // rien n'est retiré sans geste
+    retirer();
+    expect(posees()).toEqual([0, 1]);
+    expect(autre().geometrieEnregistree!.panels).toHaveLength(3);
+    expect(mentionDoublons(ctx)).toBe('');
+    expect(dit()).toContain('2 panneaux en double retirés (pan « Zone 2 »)');
+    expect(document.getElementById('rp9-doublons-retirer')!.hidden).toBe(true);
+    editor.undo();
+    expect(posees()).toEqual([0, 1, 2, 3]);
+    signalerPansSuperposes(ctx);
+    expect(dit()).toContain('2 panneaux sont posés');
+    expect(dit()).not.toContain('retirés');
+  });
+  it('le pan le plus récent n’est pas ouvert : sa pose enregistrée est allégée, le pan ouvert ne bouge pas, Annuler rend tout', () => {
+    const { editor, posees, autre } = dossier([0, 2], [{ cx: -8, cy: 0 }, { cx: -30, cy: 0 }], true);
+    retirer();
+    expect(posees()).toEqual([0, 2]);
+    expect(autre().geometrieEnregistree).toMatchObject({ panels: [{ cx: -30, cy: 0 }], count: 1, kwc: 0.5, poseManuelle: true });
+    expect(autre().geometrieEnregistree).not.toHaveProperty('solarAccess');
+    expect(autre()).toMatchObject({ annualKwhEnregistre: 450, renderPlan: { count: 1 } });
+    editor.undo();
+    expect(autre().geometrieEnregistree!.panels).toHaveLength(2);
+    expect(autre()).toMatchObject({ annualKwhEnregistre: 900, renderPlan: { count: 2 } });
+  });
+  it('un pan entièrement en double, ou verrouillé, n’est pas vidé : la raison est dite', () => {
+    const vide = dossier([2, 3], [{ cx: -8, cy: 0 }, { cx: -12, cy: 0 }]);
+    retirer();
+    expect(vide.posees()).toEqual([2, 3]);
+    expect(vide.dit()).toContain('Tous les panneaux du pan « Zone 2 » sont en double : supprimez ce pan ou corrigez son contour.');
+    const ferme = dossier([0, 2], [{ cx: -8, cy: 0 }]);
+    (ferme.ctx as unknown as { areas: Pan[] }).areas[1].verrouille = true;
+    retirer();
+    expect(ferme.posees()).toEqual([0, 2]);
+    expect(ferme.dit()).toContain('Le pan « Zone 2 » est verrouillé');
+  });
+  it('pans superposés, panneaux à des endroits différents : aucun panneau en double, aucun bouton', () => {
+    dossier([0, 2], [{ cx: -30, cy: 0 }]);
+    expect(document.getElementById('rp9-superposition')).not.toBeNull();
+    expect(document.getElementById('rp9-doublons')).toBeNull();
   });
 });

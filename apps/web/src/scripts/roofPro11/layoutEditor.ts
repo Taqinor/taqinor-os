@@ -1191,7 +1191,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     workshopHistory.clear();
     syncUndoRedoButtons();
   }
-  ctx.pushWorkshopHistory = pushWorkshopHistory; ctx.jeterPhotoAtelier = () => { workshopHistory.drop(); syncUndoRedoButtons(); }; // auto-enregistrement ; P101-00
+  ctx.pushWorkshopHistory = pushWorkshopHistory; ctx.jeterPhotoAtelier = () => { workshopHistory.drop(); syncUndoRedoButtons(); }; ctx.poseALaMain = { retirer: removeCells, redessiner: () => { ensureLayoutState(); if (ctx.layoutPlan) { renderCustomLayout(); renderLayoutPanel(); } else renderAreasPanel(); } }; // auto-enregistrement ; P101-00 ; P102-01
 
   function layoutCap(): number {
     const fit = ctx.layoutPlan ? ctx.layoutPlan.grid.panels.length : 0;

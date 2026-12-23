@@ -11,7 +11,7 @@ import { avecPartiesCommunes, partieCommune, phraseSuperposition, sansInterdire,
 import { montagePlat } from './montageOptimiseur.testutil'; // P102-01
 import { createOptimizer } from './optimizer'; // P102-01
 import { texteSurDevis } from './affichageErp'; // P102-07
-import { panneauxDesAutresPans } from './poseEnregistree'; // P102-07
+import { panneauxDesAutresPans, poserPlansEnregistres } from './poseEnregistree'; // P102-07
 import { direEcartALaPose } from './panExistant'; // P102-07
 import { type AreaRecord } from './types';
 import { type AreaResult } from '../../lib/roofAreas';
@@ -271,7 +271,7 @@ describe('ACAL851 — deux puissances ⇒ « 14 panneaux » ; module sans puissa
   const m500 = { ...m710, id: 'produit-8', produitId: 8, libelle: 'Module 500 W', pmaxWc: 500 };
   const catalogue = { calepinage: 1, modules: [m710, m500].map((module) => ({ module, selectionnable: true, champs_manquants: [], motif: null })), champs_requis: [], motif_liste_vide: null };
 
-  function totalDe(moduleIds: [string, string]) {
+  function totalDe(moduleIds: [string, string], pose?: AreaRecord['geometrieEnregistree']) {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
     g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="panneaux-total"></dd><dd id="kwc-total"></dd></div></body>').window.document;
@@ -279,6 +279,7 @@ describe('ACAL851 — deux puissances ⇒ « 14 panneaux » ; module sans puissa
       const res = (panels: number) => ({ panels, kwc: panels * 0.72, annualKwh: 0, savingsLow: 0, savingsHigh: 0 }) as unknown as AreaRecord['result'];
       // area-1 est le pan actif, sans pose : les deux autres se lisent sur leur pose enregistrée.
       const areas = [panDeTest('area-1'), panDeTest('area-2', { moduleId: moduleIds[0], result: res(8) }), panDeTest('area-3', { moduleId: moduleIds[1], result: res(6) })];
+      if (pose) { areas[0].vertices = []; areas.forEach((a) => { a.geometrieEnregistree = pose; }); poserPlansEnregistres(areas, 'area-1'); }
       const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, activeArea: () => areas[0], closed: true,
         dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'),
           areasTotalPanelsEl: document.getElementById('panneaux-total'), areasTotalKwcEl: document.getElementById('kwc-total') } } as unknown as Ctx;
@@ -293,6 +294,11 @@ describe('ACAL851 — deux puissances ⇒ « 14 panneaux » ; module sans puissa
 
   it('ACAL851 — deux pans à la même puissance : « 14 × 710 W » (la puissance unique reste dite)', () => {
     expect(totalDe(['produit-7', 'produit-7'])).toBe('14 × 710 W');
+  });
+
+  it('P102-01 — deux pans rouverts superposés : le total dit combien de panneaux sont en double', () => {
+    const pose = { azimuthDeg: 0, tiltDeg: 0, family: 'south', flush: false, kwc: 1, count: 2, origin: panDeTest('x').vertices[0], panels: [{ cx: 4, cy: 4 }, { cx: 7, cy: 4 }] } as unknown as AreaRecord['geometrieEnregistree'];
+    expect(totalDe(['produit-7', 'produit-7'], pose)).toBe('4 × 710 W (dont 2 en double)');
   });
 
   it('ACAL851 — module sans puissance : ni 720 W supposé, kWc « — »', async () => {

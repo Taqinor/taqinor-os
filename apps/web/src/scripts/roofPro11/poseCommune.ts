@@ -3,7 +3,7 @@
  * commune à deux pans, comme le pavage automatique (`avecPartiesCommunes`). Un panneau déjà posé là par un dossier rouvert
  * n'est ni retiré ni déplacé : il peut seulement en sortir.
  */
-import { panelCornersFor, polyOverlap, type FreeGeom, type Vec2 } from '../../lib/freeLayout';
+import { panelCornersFor, polyOverlap, toENU, type FreeGeom, type Vec2 } from '../../lib/freeLayout';
 import { nearestCell, type LayoutState } from '../../lib/layoutVariability';
 import { type LngLat } from '../../lib/roof';
 import { DEG2M, DEG2RAD } from './constants';
@@ -11,6 +11,7 @@ import { type Ctx } from './context';
 import { freeGeomFrom } from './freeMode';
 import { resnapEnMasse, type CentreASnapper } from './layoutResnap';
 import { superpositions } from './recouvrementPans';
+import { type LayoutPlan } from './types';
 
 type CtxPose = Pick<Ctx, 'areas' | 'activeAreaId' | 'vertices' | 'surfacesPose' | 'layoutPlan' | 'layoutState'>;
 
@@ -57,8 +58,28 @@ export function avecAutresPans(g: FreeGeom | null, ctx: CtxPose): FreeGeom | nul
 export function rangsDansLesMorceaux(ctx: Pick<CtxPose, 'layoutPlan'>, centres: readonly { cx: number; cy: number; angleDeg?: number }[], morceaux: readonly LngLat[][]): number[] {
   const g = freeGeomFrom(ctx.layoutPlan, []);
   if (!g || !ctx.layoutPlan || !morceaux.length) return [];
-  const rings = dansLeRepere(morceaux, ctx.layoutPlan.pack.origin);
-  return centres.flatMap((c, i) => { const coins = panelCornersFor(g, c); const uv = (p: Vec2): Vec2 => [p[0] * g.u[0] + p[1] * g.u[1], p[0] * g.s[0] + p[1] * g.s[1]]; return rings.some((r) => polyOverlap(coins, r.map(uv))) ? [i] : []; });
+  const uv = (p: Vec2): Vec2 => [p[0] * g.u[0] + p[1] * g.u[1], p[0] * g.s[0] + p[1] * g.s[1]];
+  // un anneau plus loin que sa portée et celle du module n'est pas comparé (10 000 modules, un petit coin partagé)
+  const anneaux = dansLeRepere(morceaux, ctx.layoutPlan.pack.origin).map((r) => {
+    const centre = [0, 1].map((k) => r.reduce((s, p) => s + p[k], 0) / r.length);
+    const portee = Math.max(...r.map((p) => Math.hypot(p[0] - centre[0], p[1] - centre[1]))) + Math.hypot(g.widthM, g.depthM);
+    return { centre, portee, ring: r.map(uv) };
+  });
+  return centres.flatMap((c, i) => {
+    const proches = anneaux.filter((a) => Math.abs(c.cx - a.centre[0]) <= a.portee && Math.abs(c.cy - a.centre[1]) <= a.portee);
+    if (!proches.length) return [];
+    const coins = panelCornersFor(g, c);
+    return proches.some((a) => polyOverlap(coins, a.ring)) ? [i] : [];
+  });
+}
+
+/** L'empreinte au sol des modules `centres` d'un pavage, en `[lng, lat]`. */
+export function empreintes(plan: LayoutPlan, centres: readonly { cx: number; cy: number; angleDeg?: number }[]): LngLat[][] {
+  const g = freeGeomFrom(plan, []);
+  if (!g) return [];
+  const [lng0, lat0] = plan.pack.origin;
+  const cosLat = Math.cos(lat0 * DEG2RAD);
+  return centres.map((c) => panelCornersFor(g, c).map(([p, q]) => toENU(g, p, q)).map(([x, y]) => [lng0 + x / (DEG2M * cosLat), lat0 + y / DEG2M] as LngLat));
 }
 
 /** Des positions sans celles qui tombent dans ce que le pan ouvert partage avec un autre. */
