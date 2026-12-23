@@ -25,19 +25,27 @@ def _option_du_dossier(calepinage, document):
     """L'option que le dossier retient quand rien n'est déclaré : ``'sans'`` choisi au document, sinon celle
     de la conception rangée (``None`` : aucune conception ne tranche, la ligne du devis décide)."""
     from .devis_retenu import conception_pour_un_dessin, option_retenue
+    from .produits_de_page import options_de_la_page
 
     if _sans_batterie_choisie(document):
         return 'sans'
+    lead_id = getattr(calepinage, 'lead_id', None)
+    lues = {} if getattr(calepinage, 'appel_offre_id', None) else options_de_la_page(
+        getattr(calepinage, 'company', None), lead_id)
+    if str(lead_id) in lues:  # page de liste : les conceptions de tous ses leads sont lues ensemble
+        return lues[str(lead_id)]
     return option_retenue(conception_pour_un_dessin(calepinage))[0]  # ce dessin ne déclenche jamais de calcul
 
 
 def devis_et_lignes(calepinage):
     """``(devis, lignes)`` du devis lié ACTIF, ``(None, [])`` sans lui ; lignes comptées de ``arbitrage_devis``. Ce
     que la lecture en cours (page de liste, résultat servi) a déjà chargé n'est pas relu en base."""
+    from ..selectors import devis_lu_par_la_page
     from .arbitrage_devis import _lignes_du_devis
     from .devis import _devis_lie_actif
     from .devis_retenu import devis_precharge
     from .equipements import devis_deja_lu
+    from .produits_de_page import ranger_les_produits
 
     if not getattr(calepinage, 'devis_id', None):
         return None, []
@@ -45,6 +53,11 @@ def devis_et_lignes(calepinage):
     lues = list(devis.lignes.all()) if devis is not None else None
     if devis is None:
         devis, lues = devis_deja_lu(calepinage)
+    if devis is None:  # liste des devis : celui de la page, avec les lignes qu'elle a préchargées
+        devis = devis_lu_par_la_page(calepinage.devis_id, getattr(calepinage, 'company_id', None))
+        if 'lignes' in getattr(devis, '_prefetched_objects_cache', {}):
+            lues = list(devis.lignes.all())
+            ranger_les_produits(devis.company_id, lues)
     if devis is None:
         devis = _devis_lie_actif(calepinage)
     elif not getattr(devis, 'is_active', True):

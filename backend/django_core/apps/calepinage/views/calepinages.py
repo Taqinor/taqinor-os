@@ -640,7 +640,8 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         if getattr(self, 'action', None) == 'list':
             # ACAL122 — la liste ne charge JAMAIS ``resultat`` (série horaire
             # de 8 760 points par ligne) : le sérialiseur ne l'expose pas.
-            # ``roof_layout`` reste chargé (layout_stale / nb_panneaux). ACAL1343 — le
+            # ``roof_layout`` est différé aussi (``lecture_liste.annoter``) : ``precharger_la_page`` ne le relit
+            # que pour les lignes sans résumé en cache. ACAL1343 — le
             # PRODUIT de chaque ligne aussi (classement panneau : 1 requête par ligne de devis sinon).
             queryset = lecture_liste.annoter(queryset.prefetch_related('devis__lignes__produit').defer('resultat'))
         return queryset

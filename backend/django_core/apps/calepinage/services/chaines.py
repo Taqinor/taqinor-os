@@ -597,10 +597,9 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None, lig
         specs, designation, declaree}`` — ``declaree`` : vrai quand l'entrée
         porte une déclaration de batterie (et pas seulement une ligne de devis).
     """
-    from apps.stock.selectors import get_produit_scoped
-
     from .batterie import specs_batterie
     from .equipements import equipements_du_calepinage
+    from .produits_de_page import get_produit_scoped
 
     company = company or getattr(calepinage, 'company', None)
     if company is None:
