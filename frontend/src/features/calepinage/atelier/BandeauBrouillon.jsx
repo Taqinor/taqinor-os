@@ -47,9 +47,8 @@ export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onE
       <div className="cal-brouillon-actions mt-2 flex flex-wrap gap-2 sm:mt-3 sm:gap-3">
         <button type="button" onClick={onReprendre} data-testid="cal-brouillon-reprendre"
           className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text">
-          {/* ACAL2155 — l'étiquette et la date sont deux lignes de la MÊME case : au téléphone la date ne passe plus sous le bouton. */}
-          <span className="cal-brouillon-bouton-libelle">{perime ? 'Reprendre mon brouillon sur la nouvelle version' : 'Reprendre le brouillon'}</span>{' '}
-          <span className="cal-brouillon-bouton-date">{`du ${quand}`}</span>
+          {/* Téléphone (cycle 108) — la date du brouillon se lit dans le titre du bandeau, jamais sur le bouton. */}
+          {perime ? 'Reprendre mon brouillon sur la nouvelle version' : 'Reprendre le brouillon'}
         </button>
         <button type="button" onClick={onEffacer} data-testid="cal-brouillon-ignorer"
           className="cal-brouillon-bouton inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-muted-foreground sm:px-5 sm:py-3 sm:text-base">

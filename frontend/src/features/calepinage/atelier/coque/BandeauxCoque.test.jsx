@@ -940,7 +940,7 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau" data-testid="cal-brouillon-bandeau">
       <p class="cal-brouillon-titre">Brouillon non enregistré du 05/12/2026 à 14:10</p><p data-testid="cal-brouillon-detail" role="status">Un brouillon…</p>
       <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
-      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton"><span class="cal-brouillon-bouton-libelle">Reprendre le brouillon</span> <span class="cal-brouillon-bouton-date">du 19/12/2026 à 10:42</span></button>
+      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon</button>
       <button class="cal-brouillon-bouton">Effacer ce brouillon</button></div></div></div></div></div>`
     const vu = (s) => getComputedStyle(document.querySelector(s))
     expect(vu('.cal-brouillon-bandeau').display).toBe('grid')
@@ -963,12 +963,8 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     expect(bouton.whiteSpace).toBe('normal')
     expect(bouton.minWidth).toBe('0px')
     expect(bouton.minHeight).toBe('44px')
-    // ACAL2155 — la date reste DANS le bouton : hauteur libre (jamais fixée), contenu en colonne, date d'un bloc non coupé.
+    // ACAL2155 — hauteur libre (jamais fixée) : un libellé long passe à la ligne DANS le bouton. La date, elle, vit dans le titre.
     expect(getComputedStyle(reprendre).height).not.toMatch(/px$/)
-    expect(getComputedStyle(reprendre).display).toBe('flex')
-    expect(getComputedStyle(reprendre).flexDirection).toBe('column')
-    expect(vu('.cal-brouillon-bouton-date').whiteSpace).toBe('nowrap')
-    expect(vu('.cal-brouillon-bouton-date').display).toBe('block')
   })
 
   // CI 50508888148 (ACAL1824, « Site non localisé », 390 × 664) — la carte passait sous le tiroir replié : la marge basse du
