@@ -155,7 +155,7 @@ function Carte({ calepinageId, carte, choisie, enCours, erreurs, onChoisir, onTe
 }
 
 export default function ColonneDocuments({
-  calepinageId = null, cartes, enregistreLe = null, enCoursDe, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null,
+  calepinageId = null, cartes, enregistreLe = null, enCoursDe, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null,
 }) {
   const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
@@ -179,6 +179,7 @@ export default function ColonneDocuments({
       <div className="cdoc-docs-tete">
         <h2 id="cdoc-docs-titre" className="cdoc-titre">Documents du projet</h2>
         {heure ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée à ${heure}.`}</span> : null}
+        {devisEnvoye}
       </div>
       {cartes.length === 0 ? (
         <>

@@ -124,6 +124,7 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
   })
 
   it('un document DISPONIBLE : bouton actif, aucun motif ni manque affichés', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValueOnce(reponseContrat(APP, 'calepinage_resultat', 'exemple_ecart_devis'))
     servirInventaire('exemple') // rapport_etude disponible=true ici
 
     rendre()
@@ -133,6 +134,7 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     expect(screen.queryByTestId('cal-doc-motif-rapport_etude')).toBeNull()
     expect(screen.queryByTestId('cal-doc-manque-rapport_etude')).toBeNull()
     expect(screen.getByTestId('cal-doc-sortie-rapport_etude')).toHaveTextContent('Pour : le client') // DOC-PUBLIC
+    expect(await screen.findByText('Devis DEV-202610-0042 envoyé au client.')).toBeInTheDocument() // DOC-DEVIS-ENVOYE
   })
 
   it('sans conception (exemple_vide) : les DIX boutons sont inactifs, motif ET manque lisibles', async () => {
@@ -1300,6 +1302,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   })
 
   it('ACAL1726 : chaque carte porte sa pastille « Prêt · PDF » ou « Il manque : … » (le libellé servi)', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValueOnce(reponseContrat(APP, 'calepinage_resultat', 'exemple_ecart_devis'))
     servir()
     monter()
     await screen.findByTestId('cal-docs-liste')
@@ -1309,6 +1312,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
     expect(documentDe('exemple', 'plan_cablage').manque[0].libelle).toBe('Schéma unifilaire (chaînage électrique)')
     expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent('Pour : le poseur et le distributeur') // DOC-PUBLIC
+    expect(await screen.findByText('Devis DEV-202610-0042 envoyé au client.')).toBeInTheDocument() // DOC-DEVIS-ENVOYE
   })
 
   it('N2 : la carte « Schéma électrique » d’un pompage est « sans objet », jamais « Il manque » ni un bouton de téléchargement actif', async () => {

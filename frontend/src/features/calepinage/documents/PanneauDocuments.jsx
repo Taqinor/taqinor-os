@@ -21,6 +21,7 @@ import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFra
 import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
 import { publicDe } from './publics'
 import Attente from './Attente'
+import DevisEnvoye from './DevisEnvoye'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 /* ============================================================================
@@ -698,14 +699,15 @@ function PanneauDocumentsDuCalepinage({
   useEffect(() => ecouterDevisGenere(id, () => { refetch(); relireSorties() }), [id, refetch, relireSorties])
   // L62A ACAL1721 c2b — l'affectation PUBLIÉE (`resultat/`), celle que lit l'export DXF : la carte DXF de l'écran guidé
   // ne promet la chaîne que si le fichier la porte. Lecture partagée (`relireResultatPartage`) et résultats publiés.
+  // DOC-DEVIS-ENVOYE — lue aussi en Expert : elle porte le devis que le client a reçu.
   const [resultatServi, setResultatServi] = useState(null)
   useEffect(() => {
-    if (!guide || !id) return undefined
+    if (!id) return undefined
     let vivant = true
     relireResultatPartage(id).then((rep) => { if (vivant) setResultatServi(rep?.data ?? null) }).catch(() => {})
     const arret = ecouterResultat(id, (r) => { if (vivant && r) setResultatServi(r) })
     return () => { vivant = false; arret() }
-  }, [guide, id, enregistreLe])
+  }, [id, enregistreLe])
   // ACAL2155 — un changement de matériel ne change pas `enregistreLe` : les deux inventaires se relisent quand la fraîcheur
   // servie de la simulation, ou l'état « en recalcul » de la conception, change (sinon une carte reste « Prêt »).
   const empreinteFraicheur = resultatServi
@@ -1136,6 +1138,7 @@ function PanneauDocumentsDuCalepinage({
   const vueExpert = (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-doc-panneau">
       <h2 className="text-base font-semibold">Documents</h2>
+      {guide ? null : <DevisEnvoye resultat={resultatServi} className="text-sm text-foreground" />}
       {data?.layout_hash && (
         <p className="text-xs text-muted-foreground" data-testid="cal-doc-empreinte">
           Empreinte de la conception : <code>{data.layout_hash.slice(0, 12)}</code>
@@ -1211,6 +1214,7 @@ function PanneauDocumentsDuCalepinage({
         calepinageId={id}
         cartes={cartes}
         enregistreLe={enregistreLe}
+        devisEnvoye={<DevisEnvoye resultat={resultatServi} className="cdoc-sous" />}
         enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}
         apercuEnVolDe={(c) => apercuEnVol === c.code}
         erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
