@@ -603,3 +603,42 @@ describe('B73-D4 — carte de la batterie, devis à deux modèles', () => {
     expect(screen.getByTestId('cal-elec-batterie-packs').textContent).toBe('3 batteries')
   })
 })
+
+/* P102-04 (reste) — la carte Onduleur redit l'écart avec le devis : la phrase d'`apercu-devis/` (`ecarts`, champ
+   `onduleur_produit`), la même que « Le devis portera » à l'étape Documents, jamais recomposée. */
+describe('P102-04 — la carte Onduleur redit l’écart avec le devis', () => {
+  const ECART = exempleContrat('calepinage', 'calepinage_apercu_devis').ecarts[0]
+  const ENTREE = { materiel: { onduleur: { designation: 'Onduleur hybride 6 kW', produit_id: 7 } }, candidats: { onduleurs: [] } }
+  const carte = (props = {}) => (
+    <CarteOnduleur id={1} entree={ENTREE} configs={{ configurations: [] }} resultat={null} lectureSeule={false} onApplique={() => {}} {...props} />)
+  beforeEach(() => {
+    calepinageApi.calepinages.apercuDevis = vi.fn(() => Promise.resolve({ data: { options: [], refus: null, ecarts: [
+      { champ: 'module_produit', message: 'Le module désigné n’est pas celui du devis.' }, ECART] } }))
+  })
+  afterEach(() => { delete calepinageApi.calepinages.apercuDevis })
+
+  it('la phrase servie de l’onduleur, et elle seule ; muette quand la pose a changé', async () => {
+    const { rerender } = render(carte())
+    expect(await screen.findByText(`Écart avec le devis — ${ECART.message}`)).toBeInTheDocument()
+    expect(screen.getByTestId('cal-elec-onduleur')).not.toHaveTextContent('Le module désigné')
+    rerender(carte({ perime: true }))
+    expect(screen.queryByText(/Écart avec le devis/)).toBeNull()
+  })
+
+  it('devis lié (`devis_retenu`) ou onduleur de l’original écarté : l’écart déjà servi par l’entrée, jamais deux fois', async () => {
+    const lie = exempleContrat('calepinage', 'calepinage_entree_electrique').devis_retenu
+    const { unmount } = render(carte({ entree: { ...ENTREE, devis_retenu: lie } }))
+    expect(screen.getAllByText(/Écart avec le devis/)).toHaveLength(1)
+    unmount()
+    render(carte({ entree: { ...ENTREE, onduleur_non_repris: [{ option: null, note: 'Non repris.', refuse: false }] } }))
+    await Promise.resolve()
+    expect(calepinageApi.calepinages.apercuDevis).not.toHaveBeenCalled()
+  })
+
+  it('lecture en échec : rien n’est affirmé', async () => {
+    calepinageApi.calepinages.apercuDevis = vi.fn(() => Promise.reject(new Error('réseau')))
+    render(carte())
+    await waitFor(() => expect(calepinageApi.calepinages.apercuDevis).toHaveBeenCalled())
+    expect(screen.queryByText(/Écart avec le devis/)).toBeNull()
+  })
+})
