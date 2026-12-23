@@ -581,6 +581,7 @@ retiré plus un hook ajouté.
 | `cal-releve-chaine--retirer` | relevé chaîne retirer. |
 | `cal-releve-champ-notes` | relevé champ notes. |
 | `cal-releve-historique` | relevé : historique des relevés (liste, ligne par relevé). |
+| `cal-releve-obstacles` | relevé : obstacles relevés par le technicien (liste avec cotes, « à dessiner sur le toit »). |
 | `cal-releve-nouveau` | relevé : démarrer un nouveau relevé. |
 | `cal-releve-photo` | relevé : une photo rattachée (ligne). |
 | `cal-releve-photos` | relevé : photos rattachées au relevé. |

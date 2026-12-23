@@ -492,6 +492,7 @@ export const ALL_HOOKS = [
   'cal-releve-chaine--retirer',
   'cal-releve-champ-notes',
   'cal-releve-historique',
+  'cal-releve-obstacles',
   'cal-releve-nouveau',
   'cal-releve-photo',
   'cal-releve-photos',
