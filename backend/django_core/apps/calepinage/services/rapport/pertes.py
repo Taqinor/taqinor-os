@@ -49,6 +49,10 @@ from .champs_lisibles import SOURCES_LISIBLES, libelle_de_poste, motif_lisible
 __all__ = ['CSS_SECTION', 'MENTION_CASCADE_ABSENTE',
            'html_de_section']
 
+#: La largeur imprimée de la 2e colonne (le nom du poste) : une mise en page,
+#: jamais un taux.
+LARGEUR_DU_NOM = '{width:20%;}'
+
 #: La feuille de la section, RAMASSÉE par l'assembleur dans le ``<head>`` —
 #: hachure d'un poste sans source aux gris de la charte d'impression.
 CSS_SECTION = (
@@ -78,6 +82,28 @@ CSS_SECTION = (
     '.pertes-cascade tr:not(.total)>:nth-child(3),'
     '.pertes-cascade .kwh{white-space:nowrap;overflow-wrap:normal;'
     'word-wrap:normal;}'
+    # Largeurs FIXES : en mise en page automatique, « overflow-wrap:anywhere »
+    # sur de longs textes faisait mesurer chaque cellule lettre par lettre
+    # (rapport coupé par le serveur à 120 s). La dernière colonne (source)
+    # prend le reste ; un en-tête kWh passe à la ligne entre deux mots.
+    '.pertes-cascade{table-layout:fixed;}'
+    '.pertes-cascade th:nth-child(1){width:6%;}'
+    '.pertes-cascade th:nth-child(2)' + LARGEUR_DU_NOM +
+    '.pertes-cascade th:nth-child(3){width:8%;}'
+    '.pertes-cascade th.kwh{width:12%;white-space:normal;}'
+    '.pertes-cascade .kwh .detail{white-space:normal;}'
+    # La liste plate a d'autres colonnes (poste, part, source) : ses textes
+    # reviennent à la ligne, une URL ne sort pas de la page.
+    '.pertes-plates th:nth-child(1){width:34%;}'
+    '.pertes-plates th:nth-child(2){width:11%;}'
+    # Jamais de largeur sur la dernière colonne : les marges internes
+    # s'ajoutent aux pourcentages et la table sortirait de la page.
+    '.pertes-plates th:nth-child(3){width:auto;}'
+    '.pertes-cascade.pertes-plates tr>:nth-child(n)'
+    '{white-space:normal;overflow-wrap:anywhere;word-wrap:break-word;}'
+    # La table IAM (deux colonnes de nombres) garde sa largeur naturelle.
+    '.table-iam .pertes-cascade{width:auto;table-layout:auto;}'
+    '.table-iam .pertes-cascade th{width:auto;}'
 )
 
 #: La mention de repli — la cascade n'existe pas, la liste plate si.

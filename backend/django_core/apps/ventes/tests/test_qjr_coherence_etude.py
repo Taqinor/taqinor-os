@@ -81,6 +81,14 @@ DECLARANTS_LEGITIMES = {
     # rejetée en 400. Nommer la clé pour l'interdire, c'est l'inverse d'en
     # dépendre.
     'apps/ventes/domain/overrides.py',
+    # P98-04 — l'aperçu d'une resynchronisation NOMME ainsi la clé de SA réponse
+    # (``_chiffres``). La valeur vient de LA fonction du document
+    # (``pricing.payback_publiable``), sans formule propre ; d'``etude_params``
+    # il ne lit que la production, les économies et les études rangées.
+    'apps/ventes/domain/apercu_etude.py',
+    # P98-04 — la même réponse, servie à qui ne lit pas les devis : la clé est
+    # dans ``CHAMPS_ETUDE``, la liste des champs MIS À ``None``. Aucun calcul.
+    'apps/calepinage/services/devis_resync_apercu.py',
 }
 
 

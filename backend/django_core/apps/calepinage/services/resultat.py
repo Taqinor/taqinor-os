@@ -25,9 +25,10 @@ version (``services/layout.py``) n'est pas un écrivain de clé : il reste à pa
 """
 from __future__ import annotations
 
-__all__ = ['CLES_SAISIES', 'CLES_SORTIES', 'appliquer_en_memoire',
+__all__ = ['CLES_SAISIES', 'CLES_SORTIES', 'CLE_SAISIE_LE', 'appliquer_en_memoire',
            'ecrire_cle_sans_date', 'ecrire_resultat_variante',
-           'modifier_resultat', 'poser_resultat_variante']
+           'modifier_resultat', 'modifier_saisie_electrique',
+           'poser_resultat_variante']
 
 #: Les clés de ``resultat`` qui portent une SAISIE (ou un geste) de
 #: l'utilisateur — par opposition aux sorties du moteur, recalculables.
@@ -46,6 +47,12 @@ CLES_SORTIES = (
     'journal_longueur_chaine',   # CAL170 — fil des écarts de longueur
     'simulation',                # CALX5 — en-tête de la simulation
 )
+
+
+#: ACAL2177 — instant SERVEUR de la dernière saisie électrique (ISO 8601), servi
+#: par le détail. HORS de ``CLES_SAISIES`` : ce n'est pas une saisie, il ne doit
+#: pas changer l'empreinte d'un livrable.
+CLE_SAISIE_LE = 'saisie_electrique_le'
 
 
 def _est_un_modele(calepinage):
@@ -110,6 +117,19 @@ def modifier_resultat(calepinage, modifier):
     if hasattr(calepinage, 'updated_at'):
         calepinage.updated_at = frais.updated_at
     return valeur
+
+
+def modifier_saisie_electrique(calepinage, modifier):
+    """:func:`modifier_resultat` pour une SAISIE électrique : la même
+    écriture, datée par le SERVEUR sous ``CLE_SAISIE_LE`` (ACAL2177)."""
+    from django.utils import timezone
+
+    def _dater(resultat):
+        valeur = modifier(resultat)
+        resultat[CLE_SAISIE_LE] = timezone.now().isoformat()
+        return valeur
+
+    return modifier_resultat(calepinage, _dater)
 
 
 def poser_resultat_variante(variante, valeur):

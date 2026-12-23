@@ -42,6 +42,8 @@ from apps.roles.permissions_registre import (
 )
 from authentication.models import Company
 
+from .acal_livrables_helpers import get_apres_preparation
+
 User = get_user_model()
 
 URL = '/api/django/calepinage/calepinages/'
@@ -91,6 +93,10 @@ class BaseApiCalepinage(TestCase):
         self.client_a = Client.objects.create(company=self.company,
                                               nom='Bâtiment Atlas')
 
+    def get_prepare(self, url, api=None):
+        """ACAL2174 — le GET mené jusqu'à l'issue de la préparation."""
+        return get_apres_preparation(api or self.api, url)
+
     @staticmethod
     def _client(user):
         api = APIClient()
@@ -136,6 +142,19 @@ class FiltresListeTest(BaseApiCalepinage):
         self.assertEqual(
             ids, {self.sur_lead.pk, self.sur_lead_2.pk, self.sur_client.pk})
         self.assertNotIn(self.etranger.pk, ids)
+
+    def test_les_pages_couvrent_la_societe_sans_la_voisine(self):
+        """Lot 69 — l'écran lit la liste par pages : chaque ligne une fois."""
+        lues, compte = [], set()
+        for page in (1, 2):
+            reponse = self.api.get(URL, {'page': page, 'page_size': 2})
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            compte.add(reponse.data['count'])
+            lues += [ligne['id'] for ligne in reponse.data['results']]
+        self.assertEqual(compte, {3})
+        self.assertIsNone(reponse.data['next'])
+        self.assertEqual(sorted(lues), sorted(
+            [self.sur_lead.pk, self.sur_lead_2.pk, self.sur_client.pk]))
 
     def test_filtre_lead(self):
         self.assertEqual(self._ids(lead=self.lead.pk), {self.sur_lead.pk})
@@ -722,6 +741,11 @@ class DuLeadTest(BaseAssistantCalepinage):
         if reponse.status_code == 200:
             self.assertIsNone(reponse.data['calepinage'])
             self.assertEqual(reponse.data['a_faire'], 'rien')
+            # Contrat : la forme servie hors vue est `exemple_hors_vue`.
+            hors_vue = echantillon('calepinage_assistant_du_lead.json', 'exemple_hors_vue')
+            self.assertEqual(set(reponse.data), set(hors_vue))
+            self.assertEqual(set(reponse.data['visite']), set(hors_vue['visite']))
+            self.assertEqual(reponse.data['lien'], f'/crm/leads/{self.lead.pk}')
 
 
 #: Entrées qu'aucune action de l'assistant ne déclare jamais.
@@ -1687,37 +1711,37 @@ class EtapeCommercialeListeTest(BaseApiCalepinage):
         self.assertEqual(self._titres(statut='valide'), set())
 
 
-class ProductionPerimeeParLeMaterielTest(BaseApiCalepinage):
-    """Lot 69 — la carte de la liste juge la péremption par la MÊME règle que l'étape Résultats
-    (empreinte de simulation d'aujourd'hui contre celle de l'en-tête) : un matériel changé depuis
-    le calcul ne laisse jamais servir l'ancien P50 comme un chiffre actuel."""
+class ProductionPerimeeParUneSaisieTest(BaseApiCalepinage):
+    """Lot 69 — la carte de la liste compare les empreintes par partie rangées par la simulation à celles du
+    jour : une saisie changée depuis le calcul ne laisse jamais servir l'ancien P50 comme un chiffre actuel."""
 
-    EMPREINTE = 'e' * 64
-
-    def _ligne(self, *, empreinte_du_jour):
+    def _ligne(self, *, pertes_du_jour):
         from unittest import mock
 
         calepinage = Calepinage.objects.create(
             company=self.company, client=self.client_a, titre='Simulé',
             resultat={'production': {'total': {'p50_kwh': 10106.4}},
-                      'simulation': {'hash_entree': self.EMPREINTE}})
-        with mock.patch('apps.calepinage.services.electrique.empreinte_simulation_du_jour',
-                        return_value=empreinte_du_jour):
+                      'simulation': {'hash_entree': 'e' * 64, 'parties': {'pertes': 'e' * 64},
+                                     'calcule_le': '2026-10-02T14:20:00Z'}})
+        with mock.patch('apps.calepinage.services.lecture_liste._parties_du_jour',
+                        return_value={'pertes': pertes_du_jour}):
             reponse = self.api.get(URL, {'page_size': 50})
         self.assertEqual(reponse.status_code, 200, reponse.data)
         return next(ligne for ligne in self._lignes(reponse) if ligne['id'] == calepinage.pk)
 
-    def test_materiel_change_depuis_le_calcul_aucun_p50_et_la_nature_le_dit(self):
-        ligne = self._ligne(empreinte_du_jour='f' * 64)
+    def test_saisie_changee_depuis_le_calcul_aucun_p50_et_la_nature_le_dit(self):
+        ligne = self._ligne(pertes_du_jour='f' * 64)
 
         self.assertIsNone(ligne['production_kwh_an'])
         self.assertEqual(ligne['production_nature'], 'simulation_perimee')
+        self.assertIsNone(ligne['production_calculee_le'])
 
-    def test_simulation_a_jour_le_p50_est_inchange(self):
-        ligne = self._ligne(empreinte_du_jour=self.EMPREINTE)
+    def test_rien_ne_contredit_le_calcul_le_p50_est_servi_non_verifie_avec_sa_date(self):
+        ligne = self._ligne(pertes_du_jour='e' * 64)
 
         self.assertEqual(ligne['production_kwh_an'], 10106)
-        self.assertEqual(ligne['production_nature'], 'simulation')
+        self.assertEqual(ligne['production_nature'], 'simulation_non_verifiee')
+        self.assertEqual(ligne['production_calculee_le'], '2026-10-02T14:20:00Z')
 
     def test_sans_simulation_ni_p50_la_nature_est_nulle(self):
         calepinage = Calepinage.objects.create(company=self.company, client=self.client_a, titre='Nu')

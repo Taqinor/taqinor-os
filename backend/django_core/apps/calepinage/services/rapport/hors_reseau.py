@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from html import escape
 
-from . import (nombre_entier_si_rond, nombre_tel_que_servi, note_de_periode,
-               texte_aux_nombres_lisibles)
+from . import (energie_kwh_fr, nombre_entier_si_rond, nombre_tel_que_servi,
+               note_de_periode, texte_aux_nombres_lisibles)
 from ..documents.libelles_document import libelle
 from .production import _mois_libelle
 
@@ -31,6 +31,13 @@ def _n(valeur, langue='fr'):
     return nombre_tel_que_servi(valeur, langue)
 
 
+def _kwh(valeur, langue='fr'):
+    """Une énergie à l'unité (D5) — un manque sous 1 kWh n'est jamais « 0 »."""
+    if isinstance(valeur, (int, float)) and 0 < valeur < 1:
+        return '&lt; 1'
+    return energie_kwh_fr(valeur, langue)
+
+
 def _lignes(paires):
     return '<table class="hors-reseau generique">%s</table>' % ''.join(
         '<tr><th>%s</th><td class="valeur">%s</td></tr>' % (
@@ -40,7 +47,7 @@ def _lignes(paires):
 def _annuel(bloc, langue='fr'):
     paires = [
         (libelle('hr_defaillance', langue),
-         _n(bloc.get('defaillance_kwh'), langue)),
+         _kwh(bloc.get('defaillance_kwh'), langue)),
         (libelle('hr_heures', langue),
          _n(bloc.get('heures_defaillantes'), langue)),
         (libelle('hr_taux', langue), _n(bloc.get('taux_defaillance'), langue)),
@@ -59,7 +66,7 @@ def _mois(par_mois, pire, langue='fr'):
             _mois_libelle(m.get('mois'), langue) + (  # ACAL1744
                 libelle('hr_pire_mois', langue)
                 if m.get('mois') == pire else ''),
-            _n(m.get('defaillance_kwh'), langue),
+            _kwh(m.get('defaillance_kwh'), langue),
             _n(m.get('heures_defaillantes'), langue))
         for m in par_mois)
     return ('<table class="hors-reseau generique"><tr><th>%s</th>'

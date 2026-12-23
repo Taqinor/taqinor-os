@@ -662,6 +662,41 @@ class EcartDevisMotifTest(SimpleTestCase):
             cles = cles_ecart_devis(SimpleNamespace(devis_id=None, company_id=3), None)
         self.assertEqual(cles['devis_lie_reference'], '')
 
+    def test_p94_02_la_batterie_du_devis_que_la_simulation_ne_compte_pas_est_dite(self):
+        """Le devis lié vend une batterie, la simulation n'en compte aucune : la clé du contrat est servie, mot pour
+        mot. Rien à dire (batterie simulée, devis sans batterie ou d'une autre société, aucun taux) : clé absente."""
+        from apps.calepinage.services.batterie_du_devis import GESTE_DESIGNER, GESTE_RELANCER
+        from apps.calepinage.services.etapes.batterie import MOTIF_SANS_DECLARATION, MOTIF_SANS_STRATEGIE
+        sans = {'autoconsommation': {'taux_couverture': 0.521}, 'batterie': {'motif_absence': MOTIF_SANS_DECLARATION}}
+        avec = dict(sans, batterie={'groupes': [{'groupe': 'G1'}]})
+        sans_taux = dict(sans, autoconsommation={'taux_couverture': None, 'motif_absence': 'Aucune courbe.'})
+
+        def cles(blocs, elements=('panneau', 'batterie'), societe=3, devis_id=71, libres=()):
+            devis = SimpleNamespace(pk=71, company_id=societe, reference='DEV-202611-0071', is_active=True)
+            calepinage = SimpleNamespace(devis_id=devis_id, company_id=3)
+            with mock.patch('apps.calepinage.services.equipements.devis_lie_et_pose', return_value=None), \
+                    mock.patch('apps.calepinage.services.ecart_devis._ecart_devis_et_motif', return_value=(None, '')), \
+                    mock.patch('apps.ventes.selectors.get_devis_by_pk', return_value=devis), \
+                    mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis',
+                               return_value=[{'element': e, 'produit': None if i in libres else i}
+                                             for i, e in enumerate(elements, 1)]):
+                return cles_ecart_devis(calepinage, None, blocs=blocs)
+
+        sans_strategie = dict(sans, batterie={'motif_absence': MOTIF_SANS_STRATEGIE + ' Champ.'})
+        for blocs in (sans, dict(sans, batterie=None), sans_strategie):
+            self.assertEqual(cles(blocs)['batterie_du_devis_non_simulee'], CONTRAT['batterie_du_devis_non_simulee'])
+        # Deux batteries de fiches différentes : la simulation compte la somme, relancer suffit.
+        deux = cles(sans, elements=('batterie', 'batterie'))['batterie_du_devis_non_simulee']
+        self.assertEqual(deux['geste'], GESTE_RELANCER)
+        # Relancer n'y changerait rien : le geste dit quoi faire (une ligne sans fiche), ou pourquoi (fiche muette).
+        libre = cles(sans, elements=('batterie', 'batterie'), libres=(2,))['batterie_du_devis_non_simulee']
+        self.assertEqual(libre['geste'], GESTE_DESIGNER)
+        muette = cles(dict(sans, batterie={'motif_absence': 'Fiche sans rendement.'}))['batterie_du_devis_non_simulee']
+        self.assertEqual(muette['geste'], 'Fiche sans rendement.')
+        for rien in (cles(avec), cles(sans_taux), cles(sans, elements=('panneau',)), cles(sans, societe=9),
+                     cles(sans, devis_id=None), cles(None)):
+            self.assertNotIn('batterie_du_devis_non_simulee', rien)
+
     def test_le_contrat_porte_la_cle_dans_chaque_exemple(self):
         for etat in ('exemple', 'exemple_perime', 'exemple_vide', 'exemple_ecart_devis'):
             self.assertEqual(CONTRAT[etat]['ecart_devis_motif'], '', etat)

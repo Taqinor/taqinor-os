@@ -145,6 +145,8 @@ export interface Ctx {
    *  AVANT de muter `ctx` pour que le geste devienne annulable. Optionnel : absent (layout
    *  editor pas encore monté, ou tests unitaires isolés) → no-op, comportement inchangé. */
   pushWorkshopHistory?: () => void;
+  /** P101-00 — jette la dernière photo d'« Annuler » (glissé repris par un second doigt). */
+  jeterPhotoAtelier?: () => void;
   /** Dalle vivante — repose la dalle grise (et le volume du bâtiment) du pan actif sur `vertices`, sans re-pavage :
    *  posé par la scène 3D (`dalleVivante.ts`), appelé à chaque pas du glissé d'un coin. Absent = rien. */
   dalleSuitContour?: () => void;
@@ -390,6 +392,8 @@ export interface Ctx {
    *  rendu actif, optimum, écriture du plan, annuler / geste). « Voir » ne garde le document que si elle est encore
    *  posée ET égale à l'empreinte de la pose vivante ; dans le doute (null, absente), la pose est capturée. */
   poseRejouee?: string | null;
+  /** ACAL2167 — les pans sans géométrie au document, seulement regardés dans la séance (`besoinDuPanVu.ts`). */
+  pansVus?: Record<string, import('./besoinDuPanVu').PanVu>;
   /** ACAL27 — les entrées `shadeObstructions[]` RELUES que l'atelier ne sait pas recalculer
    *  (un `contour`, un `centre` sans bout d'ombre) : transmises telles quelles au document. */
   shadeObstructionsNonLues?: Array<Record<string, unknown>>;

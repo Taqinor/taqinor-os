@@ -53,14 +53,21 @@ class DevisConcevableFilterTest(TestCase):
             company=company or self.company, client=client or self.client_a,
             reference=f'DEV-QJR636-{self.n}', created_by=self.user, **extra)
 
+    def _agricole_envoye(self):
+        return self._devis(statut=Devis.Statut.ENVOYE,
+                           mode_installation=Devis.ModeInstallation.AGRICOLE)
+
     def test_filtre_serveur_rend_exactement_brouillon_et_envoye(self):
+        # D-AGR-16 — un agricole se conçoit en brouillon, plus une fois envoyé.
+        self._agricole_envoye()
         resp = self.api.get('/api/django/ventes/devis/',
                             {'concevable': '1', 'page_size': 100})
         self.assertEqual(resp.status_code, 200)
         rows = resp.data['results'] if isinstance(resp.data, dict) \
             else resp.data
         self.assertEqual(sorted(r['id'] for r in rows),
-                         sorted([self.brouillon.id, self.envoye.id]))
+                         sorted([self.brouillon.id, self.envoye.id,
+                                 self.agricole.id]))
 
     def test_parametres_publies_lus_strictement(self):
         """CI #997 (2) (cas g6VsLm) — ``?concevable=AAA`` rendait la liste
@@ -84,13 +91,14 @@ class DevisConcevableFilterTest(TestCase):
         self.assertGreater(resp.data['count'], 2)
 
     def test_presence_equivaut_a_design_context_modifiable(self):
+        agricole_envoye = self._agricole_envoye()
         concevables = set(devis_concevables(
             Devis.objects.filter(company=self.company)).values_list(
                 'id', flat=True))
         un_accepte = Devis.objects.filter(
             company=self.company, statut=Devis.Statut.ACCEPTE).first()
         for devis in (self.brouillon, self.envoye, self.agricole, self.multi,
-                      un_accepte):
+                      agricole_envoye, un_accepte):
             contexte = contexte_conception_devis(devis, self.company)
             self.assertEqual(devis.id in concevables, contexte['modifiable'],
                              devis.reference)

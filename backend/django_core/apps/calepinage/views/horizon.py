@@ -46,6 +46,7 @@ from rest_framework.response import Response
 from ..permissions import PeutVoirCalepinage
 from ..services.horizon import ClientHorizon
 from ..services.pvgis_serie import EntreeInvalide, PvgisIndisponible
+from ..services.site import point_pose
 from .calepinages import CalepinageViewSet
 
 __all__ = ['horizon', 'profil_horizon_pour']
@@ -76,16 +77,17 @@ def profil_horizon_pour(calepinage, *, client=None):
 
     geo = cal_selectors.contexte_geographique(calepinage)
     layout = getattr(calepinage, 'roof_layout', None)
-    pin = (layout.get('pin') if isinstance(layout, dict) else None) or geo['pin']
-    if not isinstance(pin, dict) or pin.get('lat') is None or pin.get('lng') is None:
+    # Une épingle au centre par défaut de la carte n'est pas un site (un horizon y serait faux).
+    lat, lon = point_pose(layout, lambda: geo)
+    if lat is None:
         return _reponse_vide(
             calepinage,
             detail="Aucune épingle n'est posée sur ce calepinage : "
-                   'impossible d’interroger PVGIS sans coordonnées.')
+                   'placez le repère sur le toit pour interroger PVGIS.')
 
     cli = client or ClientHorizon()
     try:
-        profil = cli.profil_horizon(lat=pin['lat'], lon=pin['lng'])
+        profil = cli.profil_horizon(lat=lat, lon=lon)
     except PvgisIndisponible as indispo:
         return _reponse_vide(calepinage, detail=indispo.motif)
     except EntreeInvalide as refus:

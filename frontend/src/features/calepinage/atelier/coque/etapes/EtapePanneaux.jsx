@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
@@ -7,12 +7,14 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { formatKwc, formatNumber, formatPercent } from '../../../../../lib/format'
 import { cibleAuModule } from '../../cibleAuModule'
-import { libelleApresSourceCible, libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
+import { estAtelierPompage, libelleApresSourceCible, libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
-import { BESOIN_MAX, chiffreMaxEnAttente, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import useTablette from '../useTablette'
+import { BESOIN_MAX, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import ToitTerrasse from './panneaux/ToitTerrasse'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
@@ -25,8 +27,13 @@ import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, 
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { RefusReplie } from '../../../commun/GroupesPretAEnvoyer' // Lot 69 (parcours-suite) — le détail replié d'un refus long
 import { useConfirmDialog } from '../../../../../ui/confirm' // ACAL2091 — le cadre de confirmation de l'application
-import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
+import { GESTES, estCalepinageAuSol, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 import { useCarteSoleilALEntree } from '../../carteSoleilALEntree' // ACAL1981 / ACAL1984
+import { PARAM_ONGLET } from '../../onglets'
+import PrixARenseigner from '../../../commun/PrixARenseigner'
+import CorrectionFiche from '../../../commun/CorrectionFiche'
+import { phrasePrixARenseigner, postesDuMotif } from '../../../commun/prixARenseigner.helpers'
+import { RAISON_LECTURE_SEULE } from '../../../conflitEcriture'
 
 /* Lot 69 (parcours-suite) — le code servi par `cible-factures/` quand un prix de prestation manque
    (`apps/ventes/domain/etude_ci.py::CODE_PRIX_A_RENSEIGNER`) et la ligne courte que la carte dit à sa place. */
@@ -147,6 +154,8 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     motifFacture: facture.refus || facture.motif,
     refusFacture: facture.refus,
     refusCode: facture.refusCode, // Lot 69 (parcours-suite)
+    prixManquants: facture.prixManquants ?? [], // Lot 73 (P87-1)
+    refusChamp: facture.refusChamp, refusObjet: facture.refusObjet, // Lot 73 (P87-4)
     tailleSouhaitee: facture.tailleSouhaitee, // R6-N4
     factureSaisie: facture.factureSaisie,
     entrees: Array.isArray(catalogue?.modules) ? catalogue.modules : [],
@@ -183,7 +192,7 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     choisi sur ce toit » + le module par défaut AVEC LEQUEL l'atelier calcule — c'est lui qui fait la puissance de la
     puce) ; ce que l'étude électrique utilise est dit à part, sous la liste (`noteEtude`), quand il est servi — jamais
     le défaut présenté comme le panneau du projet, jamais une phrase qui change selon la vitesse du réseau (H2). */
-function moduleAffiche(module, fiches, servis) {
+function moduleAffiche(module, fiches, servis, pan = null) {
   const fiche = (id) => fiches.get(id)?.module ?? null
   if (module.valeur) {
     const o = module.options.find((x) => x.valeur === module.valeur)
@@ -192,9 +201,12 @@ function moduleAffiche(module, fiches, servis) {
   const defaut = ligneModule(MODULE_PAR_DEFAUT_ATELIER)
   const utilise = servis.length > 1
     ? `${servis.length} modèles (${servis.map((x) => x.designation).join(' · ')})` : (servis[0]?.designation ?? '')
+  // M1 — un autre pan porte la pose : la carte nomme le pan ouvert et dit le module posé là-bas (quand sa fiche est lue),
+  // jamais « Module par défaut · 720 W » seul à côté de panneaux de 715 W posés.
+  const ailleurs = (pan?.autres ?? []).map((a) => [`${compte(a.panneaux)} sur ${a.nom}`, fiche(a.moduleId)?.libelle].filter(Boolean).join(' : '))
   return {
-    nom: 'Aucun panneau choisi sur ce toit',
-    ligne: ['Module par défaut', defaut].filter(Boolean).join(' · '),
+    nom: pan ? `Aucun panneau choisi sur ${pan.designation}` : 'Aucun panneau choisi sur ce toit',
+    ligne: ailleurs.length > 0 ? ailleurs.join(' · ') : ['Module par défaut', defaut].filter(Boolean).join(' · '),
     noteEtude: utilise ? `L’étude électrique utilise : ${utilise}.` : '',
     aucun: true,
   }
@@ -208,7 +220,7 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
     : [{ valeur: '', libelle: MODULE_PAR_DEFAUT_ATELIER.libelle, grise: false }]
   const fiche = (valeur) => (valeur ? fiches.get(valeur)?.module : MODULE_PAR_DEFAUT_ATELIER)
   const nom = (o) => fiches.get(o.valeur)?.module.libelle ?? sansParenthese(o.libelle)
-  const affiche = moduleAffiche(module, fiches, servis)
+  const affiche = moduleAffiche(module, fiches, servis, etat.pan)
   // La mention du script qui répète le module par défaut n'est pas redite ; « à confirmer » et la synthèse le sont.
   // Lot 64 (ACAL1829) — « Module posé : X. » quand X est le nom de la carte ne redit rien (maquette v2 : aucune ligne).
   // Lot 69 (ACAL2159) — aucun pan sélectionné sur la carte : la carte reste visible, désactivée, et dit le geste.
@@ -264,7 +276,7 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
         <p className="cal-pan-note" data-zone="module-sans-pan">Sélectionnez un pan sur la carte pour choisir son module.</p>
       )}
       {affiche.aucun && !lectureSeule && !sansPan && (
-        <p className="cal-pan-note" data-zone="aucun-module">Choisissez le panneau de ce toit dans la liste.</p>
+        <p className="cal-pan-note" data-zone="aucun-module">{`Choisissez le panneau de ${etat.pan ? 'ce pan' : 'ce toit'} dans la liste.`}</p>
       )}
       {mention && <p className="cal-pan-note">{mention}</p>}
       {module.erreur && <p role="alert" className="cal-pan-erreur">{module.erreur}</p>}
@@ -304,13 +316,37 @@ function cibleDuModule(cible, module, entrees, servi, wattPose) {
     (`optimizer.ts::syncNeedControl` : « … — Aucun module : <cause>. On pose 0. », cause sans point final) ; `null` quand la
     note n'en porte aucune (cause « inconnue » : « Aucun module posé — … », ou ancienne note « (toit ou obstacles) »). */
 const CAUSE_TOIT_VIDE = /Aucun module : ([^.]+)/
-const TOIT_VIDE_SANS_CAUSE = 'Aucun panneau ne tient sur ce toit avec les réglages actuels (retraits, obstacles, taille du module)'
+/** M1 — le pan OUVERT est nommé quand le toit en a plusieurs (`contextePan`) : « ce toit » disait faux, un autre pan portait la pose. */
+const rienNeTient = (pan) => (pan ? `Sur ${pan.designation} : aucun panneau ne tient` : 'Aucun panneau ne tient sur ce toit')
+const avecAilleurs = (phrase, pan) => (pan?.ailleurs ? `${phrase.replace(/\.$/, '')} · ${pan.ailleurs}` : phrase)
 function causeDuToitVide(note) {
   const trouve = CAUSE_TOIT_VIDE.exec(note ?? '')
   return trouve ? trouve[1].trim() || null : null
 }
 
-function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null, poseModifiee = false, chiffrage = null }) {
+/** Lot 73 (sol-guide-2) — un calepinage AU SOL : la recommandation de toiture « Couvrir la facture » n'a rien à voir avec le
+    champ posé ; l'écran dit ce qui est posé et mène à l'onglet « Terrain ». Le nombre n'est dit que s'il est connu. */
+function ChampAuSolPose({ panneaux }) {
+  const [parametres, setParametres] = useSearchParams()
+  const ouvrir = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, 'terrain')
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
+  return (
+    <p className="cal-pan-note" data-testid="cal-panneaux-champ-sol">
+      {panneaux > 0 ? `Champ au sol : ${panneaux} panneaux posés par l’onglet « Terrain ».` : 'Champ au sol : les panneaux se posent par l’onglet « Terrain ».'}
+      {' '}
+      <button type="button" className="cal-pan-lien" data-testid="cal-panneaux-champ-sol-ouvrir" onClick={ouvrir}>
+        Ouvrir l’onglet « Terrain »
+      </button>
+    </p>
+  )
+}
+
+function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null, poseModifiee = false, chiffrage = null, solPose = null, pompage = false }) {
+  const solSeul = solPose != null
+  const sansFacture = solSeul || pompage // P99-05 — un pompage n'a pas de facture d'électricité
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
@@ -332,9 +368,9 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // jamais « vérifiez ce contour » sur un contour juste (toit de 3 × 1,5 m vidé par un retrait de 0,80 m).
   const cause = tient === 0 ? causeDuToitVide(besoin?.note) : null
   const ligneTaille = tient == null ? null : tient === 0 ? [
-    cause ? `Aucun panneau ne tient sur ce toit : ${cause}` : TOIT_VIDE_SANS_CAUSE,
-    `${cible.panneaux} cible (${sourceCible})`,
-  ].join(' · ') : [
+    cause ? `${rienNeTient(etat.pan)} : ${cause}` : `${rienNeTient(etat.pan)} avec les réglages actuels (retraits, obstacles, taille du module)`,
+    `${cible.panneaux} cible (${sourceCible})`, etat.pan?.ailleurs || null,
+  ].filter(Boolean).join(' · ') : [
     compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null,
     `${cible.panneaux} cible (${sourceCible})`, `${cible.panneaux - tient} de moins que la cible`,
   ].filter(Boolean).join(' · ')
@@ -450,11 +486,11 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       : (besoin.tiennent === 0 || (max && !(figures.panneaux > 0)))
         // ACAL1504 — la cause SERVIE par l'outil de pose (note du besoin, `causeDuToitVide`) est dite avec ou sans cible de
         // facture (un lead sans facture la voyait seulement dans la carte « Couvrir la facture », qui n'existe pas pour lui).
-        ? (causeDuToitVide(besoin.note) ? `Aucun panneau ne tient sur ce toit : ${causeDuToitVide(besoin.note)}`
+        ? avecAilleurs(causeDuToitVide(besoin.note) ? `${rienNeTient(etat.pan)} : ${causeDuToitVide(besoin.note)}`
           // Aucun besoin posé (lead sans facture, aucune carte choisie) : l'outil de pose ne mesure la cause qu'une fois un
           // besoin posé ; la carte ne l'invente pas, elle dit où elle s'affichera.
-          : !max && !(besoin.valeur > 0) ? 'Aucun panneau ne tient sur ce toit. La cause s’affiche dès que vous choisissez cette carte.'
-            : 'Aucun panneau ne tient sur ce toit avec les réglages actuels.')
+          : !max && !(besoin.valeur > 0) ? `${rienNeTient(etat.pan)}. La cause s’affiche dès que vous choisissez cette carte.`
+            : `${rienNeTient(etat.pan)} avec les réglages actuels.`, etat.pan)
         : 'Ce chiffre se connaît dès que cette carte est choisie.'
   // T4-X9-013 (reste) — sans lead, la phrase de repli ne nomme pas « ce lead ».
   // R6-N4 — un lead qui PORTE une facture ne se voit jamais dire « aucune taille ne se tire des factures » (le serveur nomme
@@ -480,8 +516,12 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
           </p>
         )}
       </div>
-      <button type="button" className="cal-pan-option-pose" aria-pressed={factureChoisie}
-        disabled={lectureSeule || !cible?.panneaux || !besoin} onClick={() => { if (!factureChoisie) g.besoin(cible.panneaux) }}
+      {solSeul && <ChampAuSolPose panneaux={solPose.panneaux} />}
+      {pompage && !solSeul && (
+        <p className="cal-pan-note" data-zone="taille-pompage">Pompage : le champ se dimensionne sur la puissance de la pompe.</p>
+      )}
+      {!sansFacture && <button type="button" className="cal-pan-option-pose" aria-pressed={factureChoisie}
+        disabled={lectureSeule || !cible?.panneaux || !besoin} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined} onClick={() => { if (!factureChoisie) g.besoin(cible.panneaux) }}
         data-testid="cal-panneaux-option-facture">
         <span className="cal-pan-option-tete">
           <span className="cal-pan-option-nom">Couvrir la facture</span>
@@ -494,11 +534,11 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         {!ligneFacture && (servi.facture.calculEnCours || servi.tableEnRelecture) && (
           <span className="cal-pan-option-ligne" data-zone="cible-en-calcul">calcul en cours</span>
         )}
-      </button>
-      {ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" />}
-      {ligneFacture && <PartNonLue part={partFacture} cote="facture" />}
+      </button>}
+      {!sansFacture && ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" />}
+      {!sansFacture && ligneFacture && <PartNonLue part={partFacture} cote="facture" />}
       {/* Lane E9 — la conception a été recalculée depuis l'ouverture : la carte le DIT, jamais en silence. */}
-      {servi.facture.recalculee && (
+      {!pompage && servi.facture.recalculee && (
         <p className="cal-pan-note" data-zone="conception-recalculee" role="status">
           {servi.facture.recalculee.raison ? `Conception recalculée : ${servi.facture.recalculee.raison}`
             : 'Conception recalculée depuis l’ouverture de l’atelier.'}
@@ -506,18 +546,18 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       )}
       {posee && <p className="cal-pan-note" data-zone="pose-posee">{posee}</p>}
       {besoin?.auto && <p className="cal-pan-note" data-zone="taille-auto" role="status">{besoin.note}</p>}
-      {servi.facture.etat === 'chargement' && (
+      {!pompage && servi.facture.etat === 'chargement' && (
         <p className="cal-pan-note cal-pan-note-attente" data-zone="facture-lecture" aria-live="polite">
           Lecture de la facture du lead…
         </p>
       )}
-      {servi.facture.etat === 'echec' && (
+      {!pompage && servi.facture.etat === 'echec' && (
         <p className="cal-pan-note" data-zone="facture-echec" role="alert">
           {`${servi.facture.motifEchec || 'Lecture impossible'} — `}
           <button type="button" className="cal-pan-lien" onClick={servi.facture.reessayer}>réessayer</button>
         </p>
       )}
-      {servi.facture.etat === 'ok' && !cible && servi.facture.calculEnCours && (
+      {!pompage && servi.facture.etat === 'ok' && !cible && servi.facture.calculEnCours && (
         <p className="cal-pan-note" data-zone="conception-en-calcul" role="status" aria-live="polite">
           {servi.facture.calculTropLong
             ? 'La conception du lead n’est toujours pas calculée. Modifiez un champ de la fiche du lead (facture, ville…) '
@@ -537,22 +577,25 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
       )}
       {/* Lot 69 (parcours-suite) — un prix de prestation manque (`refus_code` servi) : une ligne courte, dans le flux de la
           carte (jamais posée sur la bande de chiffres) ; la phrase servie, entière, reste dans le détail replié. */}
-      {servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && servi.refusCode === REFUS_PRIX_A_RENSEIGNER && (
+      {!pompage && servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && servi.refusCode === REFUS_PRIX_A_RENSEIGNER && (
         <div className="cal-pan-note" data-zone="chiffrage-indisponible" data-testid="cal-panneaux-prix-manquant">
-          <p>{LIGNE_PRIX_A_RENSEIGNER}</p>
-          <RefusReplie texte={servi.refusFacture} testId="cal-panneaux-prix-manquant-plus" />
+          <p>{servi.prixManquants.length ? `Chiffrage indisponible : ${phrasePrixARenseigner(servi.prixManquants.length)}` : LIGNE_PRIX_A_RENSEIGNER}</p>
+          {servi.prixManquants.length
+            ? <PrixARenseigner postes={servi.prixManquants} titre={false} testId="cal-panneaux-prix-manquant-plus" />
+            : <RefusReplie texte={servi.refusFacture} testId="cal-panneaux-prix-manquant-plus" />}
         </div>
       )}
-      {servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && servi.refusCode !== REFUS_PRIX_A_RENSEIGNER && (
+      {!pompage && servi.facture.etat === 'ok' && !cible && !servi.facture.calculEnCours && servi.refusCode !== REFUS_PRIX_A_RENSEIGNER && (
         <p className="cal-pan-note">
           {raison}
-          {servi.leadId && !(servi.refusFacture && servi.factureSaisie) && !factureSansCause && !servi.tailleSouhaitee && (
+          <CorrectionFiche leadId={servi.leadId} champ={servi.refusChamp} objet={servi.refusObjet} />
+          {servi.leadId && !servi.refusObjet && !(servi.refusFacture && servi.factureSaisie) && !factureSansCause && !servi.tailleSouhaitee && (
             <>{' '}<Link to={`/crm/leads/${servi.leadId}`} className="cal-pan-lien">Renseigner la facture du lead</Link></>
           )}
         </p>
       )}
       <button type="button" className="cal-pan-option-pose" aria-pressed={max}
-        disabled={lectureSeule || !besoin} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
+        disabled={lectureSeule || !besoin} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
         {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}
@@ -582,10 +625,32 @@ const CONFIRMATION_REMPLIR_LE_TOIT = {
 function raisonSansRetrait(etat, lectureSeule) {
   if (lectureSeule) return 'Ce calepinage est en lecture seule : la pose ne se modifie pas ici.'
   const pose = etat.figures.panneaux
-  if (!(pose > 0)) return 'Aucun panneau posé à retirer.'
+  if (!(pose > 0)) return etat.pan ? avecAilleurs(`Aucun panneau posé à retirer sur ${etat.pan.designation}.`, etat.pan) : 'Aucun panneau posé à retirer.'
   if (pose < 2) return 'Il reste un seul panneau sur ce pan : il ne se retire pas ici.'
   if (!etat.besoin?.editable) return 'Choisissez d’abord une taille ci-dessus.'
   return null
+}
+
+/** P98-07 — ajouter un panneau en Guidé, le jumeau de « Retirer un panneau » : grisé avec sa raison. */
+function raisonSansAjout(etat, lectureSeule) {
+  if (lectureSeule) return 'Ce calepinage est en lecture seule : la pose ne se modifie pas ici.'
+  if (!etat.besoin?.editable) return 'Choisissez d’abord une taille ci-dessus.'
+  const tiennent = etat.besoin.tiennent
+  if (tiennent != null && etat.figures.panneaux >= tiennent) return 'Aucun panneau de plus ne tient sur ce pan.'
+  return null
+}
+
+function AjouterUnPanneau({ etat, lectureSeule, g }) {
+  const raison = raisonSansAjout(etat, lectureSeule)
+  return (
+    <div>
+      <BoutonMarine disabled={!!raison} title={raison ?? undefined} data-testid="cal-panneaux-ajouter-un"
+        onClick={() => g.ajouterUnPanneau(etat.figures.panneaux ?? 0)}>
+        Ajouter un panneau
+      </BoutonMarine>
+      {raison && <p className="cal-pan-note" data-zone="ajout-impossible">{raison}</p>}
+    </div>
+  )
 }
 
 function RetirerUnPanneau({ etat, lectureSeule, g }) {
@@ -606,14 +671,16 @@ function RetirerUnPanneau({ etat, lectureSeule, g }) {
     gestes de la barre de carte, `EtapeToit.helpers.js::GESTES`) ; leur état est LU sur ces contrôles, jamais supposé.
     Lot 42 (maquette v2 : ni ces six contrôles ni « Retirer un panneau ») — UN seul contrôle, le titre repliable : le
     contenu, « Retirer un panneau » compris (T4-X7-012), n'est monté qu'ouvert (deux gestes, clavier compris). */
-function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g }) {
+function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g, sens = null }) {
   const [, relire] = useState(0)
   const [ouvert, setOuvert] = useState(false)
   const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
+  // P89-9 — sur tablette, le choix du sens de pose (`sens`) est rangé ici : le titre le nomme.
+  const titre = sens ? 'Plus : sens de pose et disposition' : 'Personnaliser la disposition'
   if (!ouvert) {
     return (
       <details className="cal-pan-section" data-testid="cal-panneaux-disposition" open={false}>
-        <summary className="cal-pan-titre" onClick={basculer}>Personnaliser la disposition</summary>
+        <summary className="cal-pan-titre" onClick={basculer}>{titre}</summary>
       </details>
     )
   }
@@ -629,7 +696,8 @@ function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g }) {
   }
   return (
     <details className="cal-pan-section" data-testid="cal-panneaux-disposition" open>
-      <summary className="cal-pan-titre" onClick={basculer}>Personnaliser la disposition</summary>
+      <summary className="cal-pan-titre" onClick={basculer}>{titre}</summary>
+      {sens}
       {modes.length > 0 && (
         <Segmente libelle="Alignement des rangées" options={modes} valeur={liste.value}
           onChange={(v) => { if (!lectureSeule) geste(() => aligner(v))() }} />
@@ -638,6 +706,7 @@ function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g }) {
         <BoutonMarine disabled={lectureSeule || !outils.annuler} onClick={geste(() => GESTES.annuler(document))}>Annuler</BoutonMarine>
         <BoutonMarine disabled={lectureSeule || !outils.retablir} onClick={geste(() => GESTES.retablir(document))}>Rétablir</BoutonMarine>
       </div>
+      <AjouterUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
     </details>
   )
@@ -699,7 +768,7 @@ function PartNonLue({ part, cote }) {
   )
 }
 
-function AlerteOmbre({ ombre, g, calepinageId = null }) {
+function AlerteOmbre({ ombre, g, calepinageId = null, lectureSeule = false }) {
   const [, relire] = useState(0)
   if (!ombre || ombreGardee(calepinageId, ombre)) return null
   const garder = () => { garderOmbre(calepinageId, ombre); relire((v) => v + 1) }
@@ -752,7 +821,7 @@ function AlerteOmbre({ ombre, g, calepinageId = null }) {
           saison && heure != null ? `, surtout en ${saison} vers ${heure} h` : ''}.` : ''}
       </p>
       <div className="cal-pan-alerte-actions">
-        <BoutonMarine onClick={g.retirerOmbre}>
+        <BoutonMarine onClick={g.retirerOmbre} disabled={lectureSeule} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined}>
           {n === 1 ? 'Retirer ce panneau' : `Retirer ces ${n} panneaux`}
         </BoutonMarine>
         <button type="button" className="cal-pan-garder" onClick={garder}>Garder</button>
@@ -764,7 +833,7 @@ function AlerteOmbre({ ombre, g, calepinageId = null }) {
 /** Rejeu 24 (ACAL2028) — la part de la bande sans valeur : un tiret, la raison courte (une ligne) et le motif replié. La raison
     vient du servi : la simulation a trouvé une autre installation (T4-X7-002), sinon la part n'est pas calculée — motif de la
     simulation (R77) ou de `couverture/?kwc=` à la taille posée ; sans motif servi, rien n'est replié. */
-function PartPuceOmise({ resultat = null, partDeLaConception = true, motif, court = null }) {
+function PartPuceOmise({ resultat = null, partDeLaConception = true, motif, court = null, postes = [] }) {
   const autre = !court && !partDeLaConception && resultat?.autoconsommation?.taux_source === 'autre_installation'
   const detail = court ? motif : autre
     ? 'La simulation de cette pose a trouvé un écart réel avec la conception du lead (autre puissance, ou batterie d’un seul côté) : la part de la conception ne vaut pas pour elle.'
@@ -772,7 +841,9 @@ function PartPuceOmise({ resultat = null, partDeLaConception = true, motif, cour
   return (
     <span className="cal-valeur-texte cal-pan-puce-omise">
       <span aria-hidden="true">—</span>
-      {detail ? <details><summary>{court ?? (autre ? 'pas pour cette pose' : 'non calculée')}</summary><span className="cal-pan-puce-motif">{detail}</span></details>
+      {detail ? <details><summary>{court ?? (autre ? 'pas pour cette pose' : 'non calculée')}</summary>{postesDuMotif(detail, postes).length
+        ? <div className="cal-pan-puce-motif"><PrixARenseigner postes={postes} testId="cal-puce-prix-manquant" /></div>
+        : <span className="cal-pan-puce-motif">{detail}</span>}</details>
         : <span className="cal-pan-puce-raison">{court ?? 'non calculée'}</span>}
     </span>
   )
@@ -797,11 +868,26 @@ function productionDeLaPuce(production) {
   return simulation ? ['Production · simulation', valeur] : ['Production · estimation', `${valeur} · hors ombres proches`]
 }
 
+/** P89-9 — sur tablette, les « ? » des chiffres de la carte sont rangés derrière ce « Plus » ; montés ouvert seulement. */
+function SourcesDesChiffres({ lus }) {
+  const [ouvert, setOuvert] = useState(false)
+  const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
+  return (
+    <details className="cal-pan-puce-phrase cal-pan-puce-sources" open={ouvert}>
+      <summary onClick={basculer}>Plus : d’où viennent ces chiffres ?</summary>
+      {ouvert && lus.filter(([, , aide]) => aide).map(([libelle, , aide]) => (
+        <p key={libelle} className="cal-pan-puce-source"><span>{libelle}</span>{aide}</p>
+      ))}
+    </details>
+  )
+}
+
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
+  const tablette = useTablette()
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
@@ -875,12 +961,13 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
-        <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
-          : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} />
-            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart}
+        <Indicateur key={libelle} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
+          : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} postes={prixManquants} />
+            : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart} postes={prixManquants}
               court={calculEnCours ? 'calcul en cours' : null} />)
             : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
+      {tablette && lus.some(([, , aide]) => aide) && <SourcesDesChiffres lus={lus} />}
       {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
       {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}
       {nonRaccordesTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-non-raccordes">{nonRaccordesTexte}</p>}
@@ -1004,7 +1091,11 @@ export default function EtapePanneaux({
 }) {
   const [lu, rafraichir] = useConstructeur()
   const site = usePoseVivante(true, builderApi)
-  const etat = { ...lu, figures: sansPuissanceNulle(lu.figures, site) } // ACAL1749
+  // Lot 73 (sol-guide-2) — calepinage AU SOL (champ posé, aucun toit) : même lecture du document que `usePoseVivante`.
+  let documentOutil = null
+  try { documentOutil = builderApi?.serializeLayout?.() ?? null } catch { documentOutil = null }
+  const etat = { ...lu, figures: sansPuissanceNulle(lu.figures, site), pan: contextePan(documentOutil) } // ACAL1749 ; M1 — le pan ouvert
+  const solPose = estCalepinageAuSol(documentOutil) ? { panneaux: site?.panneaux ?? null } : null
   // Chaque geste part au vrai contrôle, puis la lecture est refaite tout de suite (sinon elle suit 0,4 s plus tard).
   const g = Object.fromEntries(Object.entries(gestes).map(([nom, geste]) => [
     nom, (...args) => { geste(...args); rafraichir() },
@@ -1015,6 +1106,7 @@ export default function EtapePanneaux({
   const luePart = useCouvertureALaTaille(calepinageId, kwcSansPart)
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
   const poseModifiee = usePoseModifiee(calepinageId)
+  const tablette = useTablette()
   useCarteSoleilALEntree(etat.soleil.carte != null, rafraichir) // ACAL1981 — partagé avec la coque en Expert (ACAL1984)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
   const [avant, setAvant] = useState(null)
@@ -1027,12 +1119,18 @@ export default function EtapePanneaux({
     besoin: (n) => { setAvant(sensPose); g.besoin(n) },
     orientation: (v) => { setAvant(null); g.orientation(v) },
   }
+  const choixSens = (
+    <div data-testid="cal-panneaux-sens-pose">
+      <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
+        valeur={etat.orientation} raison={lectureSeule ? RAISON_LECTURE_SEULE : null} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
+    </div>
+  )
   return (
     <div className="cal-pan">
       <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
         departExplication={servi.departExplication} />
       <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi}
-        poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} />
+        poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} solPose={solPose} pompage={estAtelierPompage(contexte)} />
       <section className="cal-pan-section">
         {/* Lot 64 — le sens retenu « Au mieux » sur la ligne du titre, comme la pose actuelle. */}
         <div className="cal-pan-titre-ligne">
@@ -1043,10 +1141,10 @@ export default function EtapePanneaux({
             </p>
           )}
         </div>
-        <div data-testid="cal-panneaux-sens-pose">
-          <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
-            valeur={etat.orientation} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
-        </div>
+        {tablette && etat.orientation !== 'auto' && (
+          <p className="cal-pan-note" data-zone="sens-choisi">{libelleSens(etat.orientation)}</p>
+        )}
+        {!tablette && choixSens}
         {bascule && (
           <p className="cal-pan-note" data-zone="sens-bascule" role="status">
             {`Le sens de pose est passé de ${libelleSens(bascule.de)} à ${libelleSens(bascule.vers)} pour cette taille.`}
@@ -1054,9 +1152,11 @@ export default function EtapePanneaux({
         )}
       </section>
       {/* Lot 64 (ACAL1296 / ACAL1829) — maquette v2 : l'alerte suit « Sens de pose » ; plus bas, elle tombait sous le pli à 1440 × 900. */}
-      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} />
+      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} lectureSeule={lectureSeule} />
       {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
-      <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g} />
+      <ToitTerrasse documentOutil={documentOutil} />
+      <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g}
+        sens={tablette ? choixSens : null} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
       <SurCarte>
         {/* ACAL2138 — la carte résumé vient APRÈS la carte d'ensoleillement : à même empilement, le dernier posé est au-dessus, ses trois valeurs ne passent plus dessous. */}
@@ -1068,6 +1168,7 @@ export default function EtapePanneaux({
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
           echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}
+          prixManquants={servi.prixManquants}
           motifPart={luePart.donnees?.couverture_pct?.etat === 'omis' ? luePart.donnees?.motif : null}
           partPubliee={servi.resultat ? partDeLaPosePubliee(servi.resultat, contexte?.chiffrage) : null} chiffrage={contexte?.chiffrage ?? null} />
       </SurCarte>

@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/calepinage/calepinages/du-lead/",
-  "pourquoi": "Copilote vague 2 (B0, 19/11/2026, CALA3) — « où en est le calepinage de ce lead ? » (action `calepinage.du_lead`, carte `fiche_calepinage`) : la route `GET calepinages/?lead=` est une liste paginée et non compacte, l'action n'existait pas. Paramètre obligatoire `lead` (400 absent ou illisible ; 404 lead hors de la portée CRM de l'appelant). Lecture `calepinage_voir`. `calepinage` = le calepinage OUVERT du lead dans la forme EXACTE de `calepinage_assistant_resume.json` (même service), ou null s'il n'y en a pas. `visite` vient de `visites.selectors.releve_pour_calepinage(lead)` : `visite_id`, `validee_le`, `motif_absence` SEULEMENT (jamais les mesures ni les photos). `trace_disponible` = le lead porte un contour exploitable (≥ 3 points). `a_faire` : même ensemble FERMÉ que le résumé (creer | reprendre_visite | dessiner | simuler | corriger_electrique | retenir | faire_approuver | publier | rien), `creer` seulement quand `calepinage` est null — la suite est alors `calepinage.preparer` (confirmé). `lien` : le calepinage s'il existe, sinon la fiche du lead. Aucun prix, aucune géométrie, aucune donnée personnelle du client.",
+  "pourquoi": "Copilote vague 2 (B0, 19/11/2026, CALA3) — « où en est le calepinage de ce lead ? » (action `calepinage.du_lead`, carte `fiche_calepinage`) : la route `GET calepinages/?lead=` est une liste paginée et non compacte, l'action n'existait pas. Paramètre obligatoire `lead` (400 absent ou illisible ; 404 lead hors de la portée CRM de l'appelant). Lecture `calepinage_voir`. `calepinage` = le calepinage OUVERT du lead dans la forme EXACTE de `calepinage_assistant_resume.json` (même service), ou null s'il n'y en a pas. `visite` vient de `visites.selectors.releve_pour_calepinage(lead)` : `visite_id`, `validee_le`, `motif_absence` SEULEMENT (jamais les mesures ni les photos). `trace_disponible` = le lead porte un contour exploitable (≥ 3 points). `a_faire` : même ensemble FERMÉ que le résumé (creer | reprendre_visite | dessiner | simuler | corriger_electrique | retenir | faire_approuver | publier | rien), `creer` seulement quand `calepinage` est null — la suite est alors `calepinage.preparer` (confirmé). `lien` : le calepinage s'il existe, sinon la fiche du lead. Aucun prix, aucune géométrie, aucune donnée personnelle du client. HORS VUE (`exemple_hors_vue`, ACAL295) : si le calepinage ouvert du lead existe mais reste hors de la vue de l'appelant, le serveur ne le sert ni ne le nomme : `calepinage` null, `a_faire` `rien` (il n'est pas à l'appelant de le créer), `lien` la fiche du lead, `visite` et `trace_disponible` inchangés ; c'est la forme que lit `CalepinageNouveau.jsx` pour retirer « Créer » avant le clic.",
   "exemple": {
     "lead": 1489,
     "calepinage": {
@@ -55,6 +55,14 @@
     "trace_disponible": false,
     "a_faire": "creer",
     "lien": "/crm/leads/1637"
+  },
+  "exemple_hors_vue": {
+    "lead": 1704,
+    "calepinage": null,
+    "visite": {"visite_id": null, "validee_le": null, "motif_absence": null},
+    "trace_disponible": false,
+    "a_faire": "rien",
+    "lien": "/crm/leads/1704"
   },
   "exemple_400_lead": {
     "detail": "Paramètre `lead` obligatoire : l'identifiant entier du lead.",

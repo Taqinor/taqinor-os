@@ -85,7 +85,7 @@ __all__ = [
     'sections_declarees', 'valeur_au_chemin', 'entrees_manquantes',
     'verifier_etancheite', 'resultat_du_rapport', 'redacteur_de_section',
     'feuille_de_section',
-    'nombre_tel_que_servi', 'energie_kwh_fr', 'pourcentage_fr', 'puissance_kwc_fr',
+    'nombre_tel_que_servi', 'angle_deg_fr', 'angle_entier', 'energie_kwh_fr', 'pourcentage_fr', 'puissance_kwc_fr',
     'valeur_imprimable', 'construire_rapport',
     'contexte_de_section', 'html_de_rapport', 'html_du_rapport',
     'rendre_rapport', 'CSS_RAPPORT',
@@ -142,7 +142,7 @@ SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION = frozenset({
     'preuve'})
 
 #: Motif servi quand le calepinage n'a jamais été calculé.
-SANS_RESULTAT = ("Aucun résultat de moteur enregistré pour ce calepinage : le "
+SANS_RESULTAT = ("Aucun calcul enregistré pour ce calepinage : le "
                  "rapport d'étude ne se rend pas à partir d'un calcul qui n'a "
                  "pas eu lieu. Calculez la pose, puis lancez la simulation.")
 
@@ -205,6 +205,13 @@ def note_de_periode(resultat, langue='fr'):
     return '<p class="note">%s</p>' % escape(texte)
 
 
+def phrase_batterie_du_devis(resultat):
+    """P94-02 — la phrase SERVIE « Simulation faite sans la batterie du devis … » (échappée), ``''`` sinon.
+    Le geste servi à côté est pour l'atelier : le client peut recevoir ce rapport."""
+    servie = (resultat or {}).get('batterie_du_devis_non_simulee')
+    return escape(str(servie.get('phrase') or '')) if isinstance(servie, dict) else ''
+
+
 # ── Le pare-feu de montants, REPRIS de la note de calcul ────────────────────
 
 def verifier_etancheite(donnees, *, origine='resultat'):
@@ -258,7 +265,19 @@ def resultat_du_rapport(calepinage):
         raise RapportRefuse(str(refus),
                             champ=refus.champ or 'temperatures') from refus
     verifier_etancheite(servi)
-    return servi, stocke
+    return _sans_les_chiffres_perimes(servi), stocke
+
+
+def _sans_les_chiffres_perimes(servi):
+    """P94-02 — l'écran garde la production d'une simulation dont la batterie du devis a changé, dite périmée ; un
+    document remis n'imprime aucun chiffre périmé : ses blocs sont omis, avec le motif servi, comme pour toute
+    autre simulation périmée."""
+    if not (servi.get('simulation_perimee') and servi.get('simule')):
+        return servi
+    from ..electrique import BLOCS_LISTE, BLOCS_SIMULATION
+
+    return dict(servi, simule=False, calcule_le=None, ecart_devis=None,
+                **{cle: [] if cle in BLOCS_LISTE else None for cle in BLOCS_SIMULATION})
 
 
 def _lecture_sans_simulation(calepinage, stocke):
@@ -403,6 +422,24 @@ def _est_nombre(valeur):
     return isinstance(valeur, (int, float, Decimal)) and not isinstance(valeur, bool)
 
 
+def angle_deg_fr(valeur, langue='fr', decimales=0):
+    """Un ANGLE imprimé : à l'entier (« 270 », jamais « 270,00002384928445 »),
+    ou à ``decimales`` au plus, sans « ,0 » inutile. ``None`` s'imprime « — »."""
+    if not _est_nombre(valeur):
+        return nombre_tel_que_servi(valeur, langue)
+    texte = _arrondi_groupe(valeur, decimales, langue)
+    separateur = '.' if langue == 'en' else ','
+    return texte.rstrip('0').rstrip(separateur) if decimales else texte
+
+
+def angle_entier(valeur):
+    """Le même arrondi que ``angle_deg_fr`` en NOMBRE (cellule de tableur,
+    champ de dossier) ; une valeur absente reste absente."""
+    if not _est_nombre(valeur):
+        return valeur
+    return int(angle_deg_fr(valeur, 'en'))
+
+
 def energie_kwh_fr(valeur, langue='fr'):
     """D5 — une ÉNERGIE (kWh) s'écrit en entier, milliers groupés : « 9 609 » à toutes les pages d'un document.
     Mise en forme : la valeur servie reste celle qui est arrondie. ``None`` s'imprime « — »."""
@@ -524,9 +561,11 @@ def _section_generique(contexte):
                              langue)
              for chemin in section.get('entrees_exigees') or ()]
     if not blocs:
-        from .champs_lisibles import motif_lisible
-        avertissements = [texte_aux_nombres_lisibles(motif_lisible(str(a)))
-                          for a in resultat.get('avertissements') or () if str(a).strip()]
+        from .champs_lisibles import avertissement_pour_le_client, motif_lisible
+        avertissements = [avertissement_pour_le_client(
+            texte_aux_nombres_lisibles(motif_lisible(str(a))))
+            for a in resultat.get('avertissements') or () if str(a).strip()]
+        avertissements = [a for a in avertissements if a]
         if avertissements:
             blocs.append('<ul>%s</ul>' % ''.join(
                 '<li>%s</li>' % escape(a) for a in avertissements))
@@ -534,6 +573,7 @@ def _section_generique(contexte):
 
 
 # ── L'assemblage ────────────────────────────────────────────────────────────
+
 
 def _codes_retenus(sections, declarees):
     if sections is None:
@@ -549,11 +589,44 @@ def _codes_retenus(sections, declarees):
     return [s['code'] for s in declarees if s['code'] in demandes]
 
 
+def _reference_du_pied(calepinage, identite):
+    """« DEV-… · 22/12/2026 » : le devis lié, sinon le nom du projet, et la date.
+
+    Décision fondateur du 22/12/2026 — le rapport peut être remis au client :
+    son pied ne porte aucun numéro interne. Un projet sans titre n'y met donc
+    que la date, jamais « Calepinage #N ».
+    """
+    from ..equipements import reference_du_devis_lie
+
+    nom = (reference_du_devis_lie(calepinage)
+           or str(getattr(calepinage, 'titre', '') or '').strip())
+    return ' · '.join(t for t in (nom, (identite or {}).get('produit_le')) if t)
+
+
+#: Le « projet » de la garde quand ni titre, ni devis, ni client ne le nomment.
+PROJET_NEUTRE = {'fr': 'Étude photovoltaïque', 'en': 'Photovoltaic study'}
+
+
+def _projet_de_garde(calepinage, identite, langue):
+    """La ligne « Projet » de la garde : le titre saisi, sinon sans numéro interne.
+
+    Même décision du 22/12/2026 que le pied : à défaut de titre, la référence
+    du devis lié, sinon le nom du client (ou du lead) déjà lu pour le rapport,
+    sinon un libellé neutre.
+    """
+    from ..equipements import reference_du_devis_lie
+
+    if str(getattr(calepinage, 'titre', '') or '').strip():
+        return identite.get('projet')
+    return (reference_du_devis_lie(calepinage) or identite.get('client')
+            or PROJET_NEUTRE[langue])
+
+
 def construire_rapport(calepinage, *, langue=None, sections=None,
                        resultat=None, resultat_stocke=None, site=None,
                        identite=None, styles=None, mentions=None, etat=None,
                        fiches_sans_pdf=None, motif_schema='', photos=None,
-                       pompage=None):
+                       pompage=None, controles_bloquants=None):
     """Le rapport, prêt à mettre en page — aucune grandeur recalculée.
 
     Args:
@@ -594,12 +667,17 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
     # Reprise lot 22 — un ancien résultat sur fichier météo ne dit jamais « PVGIS » dans le rapport imprimé.
     from .champs_lisibles import sans_pvgis_pour_un_fichier
 
-    resultat = sans_pvgis_pour_un_fichier(resultat)
+    from .autoconsommation import taux_du_rapport
+
+    # R92-07 — synthèse et section lisent les mêmes taux, ceux des énergies.
+    resultat = taux_du_rapport(sans_pvgis_pour_un_fichier(resultat))
     if site is None:
         site = selectors.contexte_geographique(calepinage)
     if identite is None:
         identite = identite_du_calepinage(
             calepinage, titre_document=libelle(CODE_DOCUMENT, langue_servie))
+        identite = dict(identite, projet=_projet_de_garde(
+            calepinage, identite, langue_servie))
     if styles is None:
         styles = styles_de_societe(getattr(calepinage, 'company', None))
     if etat is None:
@@ -647,6 +725,7 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         # lue par ``provenance_document`` : jamais une clé racine.
         'provenance': _provenance_de_simulation(resultat),
         'mentions': [m for m in pied if m],
+        'reference_pied': _reference_du_pied(calepinage, identite),
         'etat': dict(etat or {}),
         'sections': lignes,
         'resultat': resultat,
@@ -655,8 +734,10 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         'fiches_sans_pdf': [str(f) for f in fiches_sans_pdf or () if f],
         'motif_schema': str(motif_schema or ''),
         'photos': list(photos or ()),
+        'company_id': getattr(calepinage, 'company_id', None),
         'pompage': pompage,
         'sans_simulation': bool(pompage and sans_sim),
+        'controles_bloquants': list(controles_bloquants or ()),
     }
 
 
@@ -676,8 +757,10 @@ def contexte_de_section(rapport, section):
         'fiches_sans_pdf': rapport.get('fiches_sans_pdf') or [],
         'motif_schema': rapport.get('motif_schema') or '',
         'photos': rapport.get('photos') or [],
+        'company_id': rapport.get('company_id'),
         'pompage': bool(rapport.get('pompage')),
         'sans_simulation': bool(rapport.get('sans_simulation')),
+        'controles_bloquants': rapport.get('controles_bloquants') or [],
         'libelle': functools.partial(libelle, langue=rapport['langue']),
     }
 
@@ -729,9 +812,12 @@ def _html_section(rapport, section):
             from .electrique import html_motif_schema
 
             corps += html_motif_schema(rapport.get('motif_schema'))
+    from .champs_lisibles import sans_jargon_interne
+
     return ('<section class="section-rapport" data-section="%s"><h2>%s</h2>'
             '%s</section>' % (escape(section['code'], quote=True),
-                              escape(section['titre']), corps))
+                              escape(section['titre']),
+                              sans_jargon_interne(corps)))
 
 
 def html_de_rapport(rapport):
@@ -755,7 +841,7 @@ def html_de_rapport(rapport):
         ''.join(corps), titre=libelle(CODE_DOCUMENT, langue),
         styles=rapport['styles'], provenance=rapport['provenance'],
         mentions=rapport['mentions'], langue=langue, css=''.join(feuilles),
-        etat=rapport.get('etat'))
+        etat=rapport.get('etat'), reference=rapport['reference_pied'])
 
 
 def html_du_rapport(calepinage, *, paginer=True, **options):
@@ -769,6 +855,18 @@ def html_du_rapport(calepinage, *, paginer=True, **options):
     """
     return _html_et_pages_du_rapport(calepinage, paginer=paginer,
                                      **options)[0]
+
+
+def _controles_bloquants(calepinage):
+    """P96-16 — les contrôles électriques que l'écran dit BLOQUANTS (``code``, ``libelle``)."""
+    try:
+        from ..pret_a_envoyer import controles_electriques
+
+        return [c for c in controles_electriques(calepinage)
+                if c['etat'] == 'bloquant' and c['code'] != 'verdict_electrique']
+    except Exception:  # la lecture ne doit jamais empêcher le rapport
+        logging.getLogger(__name__).warning('contrôles électriques illisibles', exc_info=True)
+        return []
 
 
 def _html_et_pages_du_rapport(calepinage, *, paginer=True, **options):
@@ -786,6 +884,8 @@ def _html_et_pages_du_rapport(calepinage, *, paginer=True, **options):
     if 'motif_schema' not in options:
         options['motif_schema'] = _motif_schema(
             _schema_du_calepinage(calepinage))
+    if 'controles_bloquants' not in options:  # P96-16
+        options['controles_bloquants'] = _controles_bloquants(calepinage)
     rapport = construire_rapport(calepinage, **options)
     return (html_de_rapport_pagine(rapport, avec_pages=True) if paginer
             else (html_de_rapport(rapport), None))
@@ -963,7 +1063,18 @@ def rendre_rapport(calepinage, *, company=None, **options):
 
     La société est celle du calepinage quand l'appelant ne la fournit pas —
     jamais lue d'une requête.
+
+    La publication ``GET resultat/`` (lue par plusieurs sections et par le
+    schéma) n'est calculée qu'UNE fois par rapport, puis relâchée.
     """
+    from ..electrique import une_publication_par_lecture
+
+    with une_publication_par_lecture():
+        return _octets_du_rapport(calepinage, company=company, **options)
+
+
+def _octets_du_rapport(calepinage, *, company, **options):
+    """Le corps de ``rendre_rapport``, sous la mémoire de publication."""
     from ..pack_technique import compter_pages
     from .systeme import fusionner_octets_pdf
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
 import useResource from '../../hooks/useResource'
-import { formatDate, formatDateTime } from '../../lib/format'
+import { formatDate, dateHeureMaroc } from '../../lib/format'
 import { Button, Card } from '../../ui'
 import RetourAtelier from './atelier/RetourAtelier'
 import EtatEcranAtelier from './atelier/EtatEcranAtelier'
@@ -99,7 +99,7 @@ function SourcePiece({ source }) {
   return (
     <span className="text-xs text-muted-foreground" data-testid="cal196-source">
       {libelle}
-      {source.depose_le ? ` · ${formatDateTime(source.depose_le)}` : ''}
+      {source.depose_le ? ` · ${dateHeureMaroc(source.depose_le)}` : ''}
     </span>
   )
 }
@@ -400,7 +400,7 @@ function Dossier({ dossier, calepinageId, onGenere, onEnregistre }) {
       <p className="text-xs text-muted-foreground" data-testid={`cal196-gabarit-${dossier.id}`}>
         {gabarit.present
           ? `Gabarit ${gabarit.fichier}${gabarit.version ? ` (version ${gabarit.version})` : ''}`
-            + `${gabarit.depose_le ? ` · déposé le ${formatDateTime(gabarit.depose_le)}` : ''}`
+            + `${gabarit.depose_le ? ` · déposé le ${dateHeureMaroc(gabarit.depose_le)}` : ''}`
             + `${gabarit.depose_par?.nom_complet ? ` par ${gabarit.depose_par.nom_complet}` : ''}`
           : 'Gabarit non déposé : aucun formulaire officiel n’est fabriqué sans le fichier de la société.'}
       </p>
@@ -492,7 +492,7 @@ function Dossier({ dossier, calepinageId, onGenere, onEnregistre }) {
         ))}
         <p className="text-xs text-muted-foreground">
           {dossier.genere_le
-            ? `Dernière génération : ${formatDateTime(dossier.genere_le)}`
+            ? `Dernière génération : ${dateHeureMaroc(dossier.genere_le)}`
             : 'Jamais généré : —'}
         </p>
         {/* ACAL242 — le document GED produit (id servi par le serveur). */}

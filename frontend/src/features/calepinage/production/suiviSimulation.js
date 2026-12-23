@@ -25,7 +25,8 @@ const MOTIF_PAR_DEFAUT = 'La simulation a échoué : relancez-la.'
 /* T4-V1-012 — un job en échec sur une erreur du SERVEUR (temps dépassé — champ de la fenêtre
    météo, le levier — ou erreur inattendue — aucun champ) se RELANCE : l'écran offre « Réessayer ».
    Un manque de réglage est refusé AVANT le job (409, ACAL940), jamais ici. */
-const CHAMPS_RELANCABLES = ['', 'parametres.simulation.fenetre_annees']
+// Lot 73 (P87-2) — `production` : PVGIS injoignable ; la même simulation se relance d'ici.
+const CHAMPS_RELANCABLES = ['', 'production', 'parametres.simulation.fenetre_annees']
 /* T4-V1-012 — jamais le nom ou la représentation d'une exception à l'écran (« SoftTimeLimitExceeded() »,
    « KeyError: … ») : un ancien job, ou un serveur plus ancien, peut encore en publier une. */
 const RE_EXCEPTION_BRUTE = /^[A-Za-z_][\w.]*(Error|Exception|Exceeded|Interrupt|Timeout)\b|^[A-Za-z_][\w.]*\(.*\)$/
@@ -44,7 +45,8 @@ export function refusDepuisJob(suivi, motifParDefaut = MOTIF_PAR_DEFAUT) {
   const champ = premier && typeof premier.champ === 'string' ? premier.champ : ''
   const motif = premier && typeof premier.motif === 'string' && premier.motif
     ? premier.motif : (suivi?.message_erreur || motifParDefaut)
-  return { champ, motif: motifLisible(motif, motifParDefaut), relancable: CHAMPS_RELANCABLES.includes(champ) }
+  const le = suivi?.termine_le || premier?.le // Lot 73 (P87-2) : l'heure de l'échec, servie
+  return { champ, motif: motifLisible(motif, motifParDefaut), relancable: CHAMPS_RELANCABLES.includes(champ), ...(le ? { le } : {}) }
 }
 
 /** Le refus 400 de `POST simuler/` : `{champ: [motif]}` — le champ fautif est

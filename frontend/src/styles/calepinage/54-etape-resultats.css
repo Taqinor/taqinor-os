@@ -95,6 +95,7 @@
 .cal-res-legende b { font-weight: 600; color: var(--cal-texte-1); }
 .cal-res-legende-point { width: 10px; height: 10px; border-radius: 3px; background: var(--cal-production); }
 .cal-res-legende-point-conso { width: 14px; height: 3px; border-radius: 2px; background: var(--cal-consommation); }
+.cal-res-defile { display: contents; }
 .cal-res-graphe { flex: 1; min-height: 260px; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0; }
 .cal-res-axe { position: relative; }
 .cal-res-axe > span { position: absolute; left: 0; transform: translateY(50%); font-size: 12px; color: var(--cal-texte-3); }
@@ -124,11 +125,23 @@
    ACAL1832 (rejeu 17, 1440 × 900) — la colonne tombait à 300 px (aucune place libre : `.cal-res` ne grandit qu'à son contenu) et
    « Du soleil au réseau » était coupée à « Autres pertes » : le milieu a la hauteur de la maquette, 448 px, fixe ; l'écran défile. */
 .cal-coque[data-expert='0'] .cal-coque-plein > .cal-coque-ecran-hote > .cal-res { flex: 1 0 auto; }
-@container (min-width: 861px) {  /* deux colonnes seulement : étroit, les cartes s'empilent et l'écran défile */
-  /* Lot 69 — à 1440 × 900 le milieu (448 px) passait sous le pied collé : le graphe perdait son axe des mois. Il prend la place
-     qui reste entre les tuiles et le pied (fenêtre moins 530 px : en-tête 88, tuiles 212, bandeau et écarts 74, pied 150, marge),
-     jamais moins de 340 px (le graphe garde son axe, l'écran défile) ni plus de 448. */
-  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 clamp(340px, calc(100dvh - 530px), 448px); min-height: 340px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
+/* Lot 69 — la zone qui défile (`.cal-coque-plein`, du bas de l'en-tête au haut du pied) devient le conteneur de hauteur du milieu :
+   `100cqh` est SA hauteur utile, pied « Pertes supposées » présent ou non (le pied est son frère, hors du défilement). Plus de
+   `100dvh - N` qui comptait à la main l'en-tête, le rail et le pied (et oubliait les 2 × 24 px de marge du cadre).
+   P101-12 : depuis, le seuil est 1 280 × 760 (feuille 56) ; au-dessous la colonne défile en entier, pied compris.
+   Seuil 640 px (la règle `container-type: size` est dans la feuille 56, sous le seuil de 640 px, les requêtes de largeur y étant réunies : l'hôte `.rp9-host.cal-coque` devient un cadre de 16 px de marge, hauteur
+   imposée, dont `.cal-coque-plein` est la zone `flex: 1` qui défile seule) ; au-dessous, le téléphone (≤ 639 px) garde sa zone en flux
+   libre et un confinement de taille l'effondrerait. Ce seuil couvre tout où `100cqh` sert : la requête ci-dessous (861 px de `.cal-res`)
+   ne s'applique jamais en dessous de 640 px de fenêtre, et sans conteneur de taille `100cqh` retomberait sur la hauteur de la FENÊTRE
+   (1280 × 800 : milieu à 448 px, axe des mois sous la ligne de flottaison). */
+/* 861 px : largeur de `.cal-res` (conteneur en ligne) à partir de laquelle les deux colonnes tiennent ; plus étroit, les cartes
+   s'empilent (`@container (max-width: 860px)` plus bas) et l'écran défile. */
+@container (min-width: 861px) {
+  /* Lot 69 — à 1440 × 900 le milieu (448 px) passait sous le pied collé : le graphe perdait son axe des mois (312 px restaient
+     pour 340). Il prend la hauteur utile de la zone moins ce qui le précède : tuiles 212 px, bandeau et écarts 74 px = 286 px
+     (à 900 : 598 - 286 = 312 px, mesure de l'écran). Plancher 260 px : titre 38, graphe 150, noms des mois 20, marges 52 ;
+     en dessous de cette hauteur la zone défile. Plafond 448 px, la maquette. */
+  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 clamp(260px, calc(100cqh - 286px), 448px); min-height: 260px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
   .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow-y: auto; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 32px; }

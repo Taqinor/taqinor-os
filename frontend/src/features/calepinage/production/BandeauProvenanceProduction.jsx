@@ -7,7 +7,7 @@ import useResource from '../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
-import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
+import { estProfilDepart, MENTION_PUBLIEE, referenceLisible } from '../reglages/profilDepart'
 import {
   abonnerPeremptionDatee, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
   phraseSimulationARefaire, simulationARefaire, valeurDuReglage,
@@ -107,6 +107,8 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
   const aSimulation = p50 !== null && p50 !== undefined
   // R2-06 — un P50 incomplet est une borne haute : la MÊME mention que l'onglet Production.
   const borneHaute = aSimulation ? mentionBorneHaute(data?.production?.total) : null
+  // P95-11 — un P50 servi à 0 n'est pas une production : « non calculée », jamais un zéro ni un écart (−100 %) tiré de lui.
+  const sansProduction = aSimulation && !(p50 > 0)
 
   return (
     <p className="mt-2 text-xs text-foreground" data-testid="calx65-bandeau">
@@ -126,9 +128,10 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
       )}
       {aSimulation && (
         <span data-testid="calx65-simulation">
-          {productionNulleAvecPanneaux(data) ? ` — Simulation : ${MOTIF_PRODUCTION_NULLE}` : (
-            <>{' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>
-          )}
+          {productionNulleAvecPanneaux(data) && ` — Simulation : ${MOTIF_PRODUCTION_NULLE}`}
+          {!productionNulleAvecPanneaux(data) && (sansProduction
+            ? ' — Simulation : production non calculée'
+            : <>{' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>)}
           {borneHaute && <span data-testid="calx65-borne-haute">{` (${borneHaute})`}</span>}
           {', chaîne de pertes du '}
           {data?.calcule_le ? formatDate(data.calcule_le) : 'date non publiée'}
@@ -142,11 +145,11 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
           </Link>
         </span>
       )}
-      <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} />
+      <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} sansProduction={sansProduction} />
       {/* R77 — état de lecture neutre : tant que `GET resultat/` n'a pas répondu, la taille de la pose est inconnue et la ligne
           disait « Conception du lead … » avant de changer de phrase. Rien de chiffré avant la lecture (échec : l'ancienne ligne). */}
       {!(enLecture && !data) && !annonceDansEtape && (
-        <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
+        <DevisAnnonce chiffrage={chiffrage} p50={aSimulation && !sansProduction ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
           kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
           motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
           nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
@@ -291,7 +294,7 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
    devis) et l'écart au P50 de l'étude. AUCUN calcul ici : les deux nombres
    sont affichés tels que servis ; `null` ⇒ rien.
    ========================================================================== */
-function EcartDevis({ ecart, borneHaute = null }) {
+function EcartDevis({ ecart, borneHaute = null, sansProduction = false }) {
   if (!ecart) return null
   const pct = ecart.ecart_pct
   return (
@@ -300,7 +303,8 @@ function EcartDevis({ ecart, borneHaute = null }) {
       {formatNumber(ecart.production_devis_kwh, { decimals: 0 })}
       {' kWh/an (production imprimée au client)'}
       {/* ACAL2150 — un écart arrondi à 0,0 % n'est pas un écart (le serveur n'y joint aucune mention) : « identique ». */}
-      {pct !== null && pct !== undefined && (ecartEstNul(pct)
+      {sansProduction && ' — écart non calculé'}
+      {!sansProduction && pct !== null && pct !== undefined && (ecartEstNul(pct)
         ? <>{' — identique à l’étude technique'}{borneHaute ? ` (${borneHaute})` : ''}</>
         : <>{' — écart '}{formatEcartPct(pct)}{borneHaute ? ` (${borneHaute})` : ''}</>)}
     </span>
@@ -479,7 +483,7 @@ export function ReglagesUtilises({ simulation, ouvert, onBascule }) {
           {cles.map((cle) => (
             <tr key={cle} className="border-t border-border/60" data-testid="acal52-reglage">
               <td className="py-1">{nomDuReglage(cle, registre)}</td>
-              <td className="py-1 tabular-nums" title={reglages[cle]?.reference || undefined}>
+              <td className="py-1 tabular-nums" title={referenceLisible(reglages[cle]?.reference) || undefined}>
                 {valeurDuReglage(cle.replace(/^electrique_societe\./, ''), reglages[cle]?.valeur, ligneDuRegistre(cle, registre))}
                 {estProfilDepart(reglages[cle]?.reference) && (
                   <span className="block text-muted-foreground" data-testid="acal405-publiee">

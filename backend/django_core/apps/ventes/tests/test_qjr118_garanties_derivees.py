@@ -199,6 +199,45 @@ class TestSpl162GarantiesDesFichesApresScission(SimpleTestCase):
         self.assertEqual(par_libelle['Batterie'][0], '10')
 
 
+class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
+    """P94-03 — PDF complet 25 ans, PDF une page 30 ans pour le même devis : le
+    texte libre de la fiche contredisait sa durée structurée."""
+
+    TEXTE = '12 ans produit · 30 ans performance linéaire (87,4 %)'
+
+    def _item(self, statut, mois=144, production=300):
+        from decimal import Decimal
+        from types import SimpleNamespace
+
+        from apps.ventes.quote_engine.lignes_classement import _item_du_devis
+        produit = SimpleNamespace(
+            pk=5, nom='Panneau Jinko 710W', marque='Jinko', description='',
+            garantie=self.TEXTE, garantie_mois=mois,
+            garantie_production_mois=production, fiche_technique=None)
+        ligne = SimpleNamespace(
+            designation='Panneau Jinko 710W', produit=produit,
+            quantite=Decimal('4'), prix_unitaire=Decimal('100'), remise=0,
+            taux_tva=None)
+        devis = SimpleNamespace(statut=statut, clauses_appliquees=[],
+                                etude_params={}, date_envoi=None, pk=1)
+        return _item_du_devis(ligne, Decimal('20'), devis)
+
+    def test_brouillon_le_texte_suit_la_duree_structuree(self):
+        item = self._item('brouillon')
+        self.assertEqual(item['garantie'],
+                         '12 ans produit · 25 ans performance linéaire')
+        performance = [w for w in theme.warranties_for({'items': [item]})
+                       if w[2] == 'Performance']
+        self.assertEqual(performance[0][0], '25')
+
+    def test_duree_concordante_ou_absente_texte_intact(self):
+        self.assertEqual(self._item('brouillon', production=360)['garantie'], self.TEXTE)
+        self.assertEqual(self._item('brouillon', None, None)['garantie'], self.TEXTE)
+
+    def test_devis_envoye_garde_le_texte_recu(self):
+        self.assertEqual(self._item('envoye')['garantie'], self.TEXTE)
+
+
 class TestVnt37GarantiesDeLaVente(SimpleTestCase):
     """VNT37 — ``utils/garanties.garanties_de_la_vente`` : les garanties de la
     facture sont celles de la bande du PDF devis du MÊME marché, en texte

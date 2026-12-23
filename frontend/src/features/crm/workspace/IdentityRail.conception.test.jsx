@@ -77,6 +77,33 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
     expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('8,52 kWc conçus')
   })
 
+  it('Y-3 — sans pose, la pastille dit un besoin estimé, jamais « conçus »', () => {
+    const sansPose = render(
+      <IdentityRail
+        state={makeState({
+          facture_hiver: '1500',
+          conception: { kwc: 5.72, image_url: null, calepinage: null, devis: null, estime: true },
+        })}
+        onAction={vi.fn()}
+        users={[]}
+      />,
+    )
+    const chip = screen.getByTestId('lw-chip-conception')
+    expect(chip).toHaveTextContent('Besoin estimé d’après la facture : 5,72 kWc')
+    expect(chip).not.toHaveTextContent('conçus')
+    sansPose.unmount()
+    render(
+      <IdentityRail
+        state={makeState({
+          conception: { kwc: 5.72, image_url: null, calepinage: null, devis: null, estime: true },
+        })}
+        onAction={vi.fn()}
+        users={[]}
+      />,
+    )
+    expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('Besoin estimé : 5,72 kWc')
+  })
+
   it('lot 51 — « devisés » dit les kWc du devis (4 panneaux), jamais ceux de la conception (11 panneaux)', () => {
     const pose = (devis) => render(
       <IdentityRail
@@ -163,6 +190,24 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
     expect(screen.getByTestId('lw-lien-calepinage')).toHaveTextContent('CAL-2611-0025')
     expect(screen.getByTestId('lw-lien-calepinage')).toHaveAttribute('href', '/calepinage/25')
     expect(screen.getByTestId('lw-lien-devis')).toHaveAttribute('href', '/ventes/devis?devis=71')
+  })
+
+  // Lot 69 (toit neuf) — la porte du rail dit ce qu'elle fait : un calepinage existe ⇒ « Ouvrir le calepinage », sinon « Dessiner le toit ».
+  it('Lot 69 — calepinage existant : le bouton du rail s’appelle « Ouvrir le calepinage » ; sans calepinage : « Dessiner le toit »', () => {
+    const { unmount } = render(
+      <IdentityRail state={makeState({ conception: { kwc: 5.5, image_url: null, calepinage: { id: 25, statut: 'brouillon' } } })} onAction={vi.fn()} users={[]} />,
+    )
+    expect(screen.getByRole('button', { name: /Ouvrir le calepinage/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Dessiner le toit/ })).toBeNull()
+    unmount()
+    render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
+    expect(screen.getByRole('button', { name: /Dessiner le toit/ })).toBeInTheDocument()
+  })
+
+  it('P99-03 — lead de pompage : « Dessiner le champ au sol »', () => {
+    render(<IdentityRail state={makeState({ type_installation: 'agricole' })} onAction={vi.fn()} users={[]} />)
+    expect(screen.getByRole('button', { name: /Dessiner le champ au sol/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Dessiner le toit/ })).toBeNull()
   })
 
   it('lead sans calepinage : aucune ligne Calepinage', () => {

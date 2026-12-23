@@ -6,7 +6,7 @@
    et « DXF » livrent le schéma unifilaire dessiné (`sldPdf` / `sldDxf`, ACAL1508 — jamais le plan de
    câblage de l'inventaire `documents/`) ; « ← Raccordement » rouvre l'étape Électrique. Toutes les charges utiles viennent
    des échantillons de contrat. */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
@@ -36,6 +36,7 @@ import EtapeResultats from './EtapeResultats'
 import EtapePanneaux from './EtapePanneaux'
 import { oublierLecturesServies } from './panneaux/lectures'
 import CoqueAtelier from '../CoqueAtelier'
+import { declarerSource } from '../../simulationFraiche'
 import { premierOngletEtape } from '../../parcoursGuide'
 import { coqueSurRoute } from '../../../__tests__/montageCoque'
 
@@ -769,6 +770,9 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
    étape Résultats), la feuille réelle est chargée sous jsdom, et le sélecteur LU dans la feuille doit correspondre à l'élément rendu.
    Que l'axe des mois tienne dans 1440 × 900 reste à voir à l'écran. */
 describe('Étape Résultats en Guidé — la règle de hauteur atteint l\u2019élément rendu (ACAL2077)', () => {
+  // Le gros chunk paresseux de la coque se transforme ici, pas sous le délai du test (20 s dépassées sous charge).
+  beforeAll(async () => { await import('../../panneauxAtelier') }, 240_000)
+
   it('le sélecteur de la feuille 54 qui donne `flex-grow: 1` à `.cal-res` correspond au `.cal-res` rendu par la coque', async () => {
     calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
     calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
@@ -1023,5 +1027,34 @@ describe('Étape Résultats — réponse lente de 17 s (ACAL1905)', () => {
     expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/connexion a expiré|Calcul en cours…/)
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ACAL2171 — la phrase « N points électriques restent à régler » sous le chiffre de l'étape Résultats.
+let versionDeTest = 0
+const isolerLesLectures = () => { versionDeTest += 1; for (let i = 1; i <= 12; i += 1) declarerSource(i, `pe-${versionDeTest}`) }
+const Lieu = () => { const l = useLocation(); return <p data-testid="lieu">{l.search}</p> }
+const rendrePoints = (props = {}) => render(
+  <MemoryRouter><EtapeResultats calepinageId={1} {...props} /><Lieu /></MemoryRouter>,
+)
+describe('Étape Résultats — points électriques à régler (ACAL2171)', () => {
+  beforeEach(() => {
+    isolerLesLectures(); oublierLecturesServies()
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+  })
+  it('ACAL2171 — la phrase, le bouton, le chiffre gardé ; 1 au singulier, 0 rien', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))) })
+    const manque = (nombre) => ({ parcours: { manque: [{ code: 'materiel_designe', etape: 'electrique', gravite: 'a_regler', nombre, message: 'm' }] } })
+    rendrePoints(manque(3))
+    expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('3 points électriques restent à régler : le résultat peut changer')
+    expect(screen.getAllByText(/kWh/).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByTestId('cal-res-points-electriques-aller'))
+    expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=/)
+    cleanup(); rendrePoints(manque(1))
+    expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
+    cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)
+    expect(screen.queryByTestId('cal-res-points-electriques')).toBeNull()
   })
 })

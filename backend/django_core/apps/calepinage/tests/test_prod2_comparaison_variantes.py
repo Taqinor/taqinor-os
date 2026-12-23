@@ -378,10 +378,10 @@ class VarianteRangeeAvantR69Test(unittest.TestCase):
         self.assertIsNone(production['p50_kwh'])
 
     def test_un_toit_a_la_meme_empreinte_reste_simule(self):
-        from .test_calx163_etape_thermique import OMISE_AVANT_R69
+        from .test_calx163_etape_thermique import FICHE_AVANT_R69
 
         perimee, (simulee, production, _motif) = self._juger(
-            ('Zone 1', OMISE_AVANT_R69))
+            ('Zone 1', FICHE_AVANT_R69))
         self.assertFalse(perimee)
         self.assertTrue(simulee)
         self.assertEqual(production['p50_kwh'], 13000.0)

@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
-import { formatDateTime } from '../../../lib/format'
+import { dateHeureMaroc } from '../../../lib/format'
 import { Button, Card, Spinner } from '../../../ui'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
@@ -40,7 +40,7 @@ const LIBELLE_DECISION = { approuve: 'Approuvée', refuse: 'Refusée' }
    tout contournement hors ce fichier). */
 function formaterDate(iso) {
   if (!iso) return ''
-  return formatDateTime(iso)
+  return dateHeureMaroc(iso)
 }
 
 /** Les clés d'erreur qui NE SONT PAS `decision`/`motif`/`detail` : ce sont

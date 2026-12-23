@@ -124,16 +124,18 @@ def _refus_resynchro(devis):
     Passe-outre du directeur (vague 2, 03/12/2026) — le gel par statut d'un
     devis ACTIF accepté, refusé ou expiré tombe quand le geste de CETTE
     requête l'a déjà franchi pour ce devis : une conception
-    (``modifiabilite.passe_outre_conception``, accordée à l'entrée du geste —
-    :func:`ecrire_conception_du_devis`, « Resynchroniser le devis » du
-    calepinage — jamais un devis agricole ou multi-villa) ou une taille
-    d'offre. Ce refus ne s'accorde rien lui-même : un autre geste qui
-    resynchronise en passant (« Reprendre les valeurs du lead ») garde la
-    règle de l'équipe. Sinon le refus est celui de l'équipe, marqué
-    ``passe_outre`` pour le seul Directeur (``SyncLayoutError.passe_outre``)."""
+    (``modifiabilite.passe_outre_conception``, accordée à l'entrée du geste,
+    jamais un devis multi-villa) ou une taille d'offre. Ce refus ne s'accorde
+    rien lui-même : un autre geste qui resynchronise en passant garde la règle
+    de l'équipe, marquée ``passe_outre`` pour le seul Directeur.
+    P99-15 — un devis AGRICOLE en brouillon suit la pose
+    (``pompage_resync``) ; sorti du brouillon, il garde ses lignes."""
     from apps.ventes.domain.modifiabilite import (
-        CALEPINAGE, TAILLE, apercu_en_cours, gel_par_statut,
-        marques_conception, passe_outre_deja_accorde, verdict)
+        CALEPINAGE, RAISON_LIGNES_AGRICOLE, TAILLE, _est_agricole, apercu_en_cours,
+        gel_par_statut, marques_conception, passe_outre_deja_accorde,
+        phrase_du_refus, verdict)
+    if _est_agricole(devis) and devis.statut != 'brouillon':
+        return SyncLayoutError(RAISON_LIGNES_AGRICOLE)
     v = verdict(devis, CALEPINAGE)
     if v['modifiable']:
         return None
@@ -146,9 +148,9 @@ def _refus_resynchro(devis):
     if not devis.is_active:
         detail = v['raison_non_modifiable'] + '.'
     else:
-        detail = (
+        detail = phrase_du_refus(devis, (
             'Devis « %s » : son calepinage est figé, ce document est '
-            'clos.' % devis.get_statut_display())
+            'clos.') % devis.get_statut_display())
     refus = SyncLayoutError(detail, revision_possible=v['revision_possible'])
     refus.passe_outre = marques_conception(devis)
     return refus
@@ -361,10 +363,6 @@ def _avertissements_de_depart(verrou):
     # Cohérence avec PV17 : ces deux cas y sont déclarés NON modifiables.
     agricole = (
         verrou.mode_installation == Devis.ModeInstallation.AGRICOLE)
-    if agricole:
-        avertissements.append(
-            'Devis agricole (pompage) — le calepinage de toiture ne '
-            's\'applique pas.')
     multi_villa = verrou.lignes.filter(groupe_index__gte=1).exists()
     if multi_villa:
         avertissements.append(
@@ -383,11 +381,11 @@ def _toiture_rangee(toiture, avertissements):
 
 
 def _designations(verrou, intention, layout, veut_batterie, avertissements):
-    """D-ACAL-148 / 159 — porte de :func:`creation_calepinage.appliquer_designations_a_la_resynchro`
-    (import local : ``creation_calepinage`` lit ce paquet en bas de module)."""
-    from apps.ventes.domain.creation_calepinage import appliquer_designations_a_la_resynchro
-
-    return appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batterie, avertissements)
+    """D-ACAL-148 / 159 — porte de :func:`creation_calepinage.appliquer_designations_a_la_resynchro` (import local)."""
+    from apps.ventes.domain import creation_calepinage as creation
+    rendu = creation.appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batterie, avertissements)
+    avertissements.extend([] if rendu[0] else creation.deux_options_non_portees(verrou, layout))
+    return rendu
 
 
 def _option_gardee(verrou, intention, lignes, veut_batterie, avertissements):
@@ -395,6 +393,28 @@ def _option_gardee(verrou, intention, lignes, veut_batterie, avertissements):
     from apps.ventes.domain.creation_calepinage import option_batterie_gardee
 
     return option_batterie_gardee(verrou, intention, lignes, veut_batterie, avertissements)
+
+
+def _scenario_voulu(verrou, layout, exacte=False):
+    """Lot 73 (M2) — porte de :func:`creation_calepinage.scenario_de_resynchro` : ``(veut une batterie,
+    batterie à rendre à un brouillon né « sans »)``. ``exacte`` (une taille appliquée au devis) : le document
+    vient des lignes du devis, il est suivi tel quel — le souhait du lead n'ajoute rien."""
+    from apps.ventes.domain.creation_calepinage import batterie_a_rendre, scenario_de_resynchro
+    from apps.ventes.domain.geometrie import scenario_du_layout
+
+    scenario = scenario_du_layout(layout) if exacte else scenario_de_resynchro(verrou, layout)
+    return scenario in (COMPOSITION_AVEC, COMPOSITION_LES_DEUX), not exacte and batterie_a_rendre(verrou, layout)
+
+
+def _batterie_a_retirer(verrou, intention, layout, lignes, lignes_batterie):
+    """Lot 73 — porte de :func:`creation_calepinage.batterie_a_retirer` : le dessin n'a pas changé, mais une
+    batterie au prix du catalogue doit quitter ce brouillon (jamais celle qu'un hybride désigné impose,
+    :func:`_option_gardee`)."""
+    from apps.ventes.domain.creation_calepinage import batterie_a_retirer
+
+    return (any(_est_au_prix_catalogue(li) and not _quantite_verrouillee(li) for li in lignes_batterie)
+            and batterie_a_retirer(verrou, layout)
+            and not _option_gardee(verrou, intention, lignes, False, []))
 
 
 def reconcilier(devis, intention):
@@ -538,9 +558,8 @@ def reconcilier(devis, intention):
     # QJR556 — le scénario du layout est lu par son PROPRIÉTAIRE UNIQUE
     # (``geometrie.scenario_du_layout``), plus par une copie qui ignorait
     # ``'les_deux'`` (vocabulaire émis par le serveur et renvoyé par
-    # ToitureDesign) : un layout « les deux » VEUT une batterie.
-    veut_batterie = scenario_du_layout(layout) in (
-        COMPOSITION_AVEC, COMPOSITION_LES_DEUX)
+    # ToitureDesign) : un layout « les deux » VEUT une batterie. Lu plus bas,
+    # sur le devis VERROUILLÉ (M2 : :func:`_scenario_voulu`).
 
     with transaction.atomic():
         verrou = (Devis.objects.select_for_update()
@@ -588,8 +607,15 @@ def reconcilier(devis, intention):
         if refus is not None:
             raise refus
         agricole, multi_villa, avertissements = _avertissements_de_depart(verrou)
+        if agricole:
+            from .pompage_resync import suivre_la_pose
+            resultat = suivre_la_pose(verrou, layout, toiture, nb_dessines=cible_panneaux,
+                                      empreinte=nouveau_hash, comptes_avant=comptes_avant)
+            _resynchroniser_instance_appelante(devis, verrou)
+            return resultat
         # D-ACAL-148 / 159 / 164 (relecture, A) — la MÊME décision que la création, AVANT que les
         # lignes soient lues ici : les règles PV18 ci-dessous relisent ce qu'elle a écrit.
+        veut_batterie, a_rendre = _scenario_voulu(verrou, layout, cible_exacte)
         veut_batterie, designations = _designations(verrou, intention, layout, veut_batterie, avertissements)
 
         lignes = _lignes_produit(verrou)
@@ -631,7 +657,9 @@ def reconcilier(devis, intention):
                                                   dict) else {}
         range_ok = (not (toiture and toiture.get('pans'))
                     or bool(stocke.get('_pans_geometry'))) and not designations['a_ecrire']
-        if nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok:
+        a_retirer = (not cible_exacte and not veut_batterie and not devis_deux_options
+                     and _batterie_a_retirer(verrou, intention, layout, lignes, lignes_batterie))
+        if nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok and not a_rendre and not a_retirer:
             return {
                 'inchange': True,
                 'panneaux': total_panneaux,
@@ -646,6 +674,7 @@ def reconcilier(devis, intention):
                 'lignes_modifiees': 0,
                 'lignes_ajoutees': 0,
                 'avertissements': avertissements,
+                **_a_trancher(designations),
             }
 
         lignes_modifiees = designations['modifiees']
@@ -925,10 +954,7 @@ def reconcilier(devis, intention):
             # C4 (fondateur 19/08/2026) — garde AU MÈTRE : la cible est un
             # MÉTRAGE, elle ne s'applique qu'aux lignes dont le produit se
             # vend au mètre. Une ligne ROULEAU (« (100m) ») garde sa quantité.
-            if _resynchroniser_quantite(
-                    lambda n: _is_cable_dc(n) and _est_au_metre(n),
-                    metre_cable_dc(paliers)):
-                lignes_modifiees += 1
+            # Le câble DC, lui, attend l'onduleur final (plus bas).
             if _resynchroniser_quantite(
                     lambda n: _is_cable_terre(n) and _est_au_metre(n),
                     metre_cable_terre(paliers)):
@@ -1026,21 +1052,8 @@ def reconcilier(devis, intention):
             # — prix_manuel, remise, prix ≠ catalogue, pas de prix) ou à
             # QUANTITÉ FIGÉE (D12) n'est jamais supprimée en silence ; elle
             # reste, l'écran le dit, et elle ne compte pas comme modifiée.
-            batteries_conservees = []
-            for ligne in lignes_batterie:
-                if (not _est_au_prix_catalogue(ligne)
-                        or _quantite_verrouillee(ligne)):
-                    batteries_conservees.append(ligne)
-                    avertissements.append(
-                        'Le calepinage ne prévoit plus de batterie, mais '
-                        '« %s » porte un prix ou une quantité saisis à la '
-                        'main : elle a été CONSERVÉE — retirez-la à la main '
-                        's\'il n\'a rien à y faire.'
-                        % (ligne.designation or 'ligne sans désignation'))
-                    continue
-                ligne.delete()
-                lignes_modifiees += 1
-            a_batterie = bool(batteries_conservees)
+            a_batterie, enlevees = retirer_les_batteries(verrou, lignes_batterie, avertissements)
+            lignes_modifiees += enlevees
 
         # ── L'ONDULEUR DOIT S'ACCORDER AU SCÉNARIO (batterie fantôme) ──
         #
@@ -1099,21 +1112,6 @@ def reconcilier(devis, intention):
             else:
                 lignes_hybride = conserves
 
-        def _phase_du_client(ligne):
-            """ADEV29 — raccordement DÉCLARÉ du lead, sinon la phase de
-            l'onduleur en place (le client a déjà ce raccordement)."""
-            from apps.ventes.compatibilites import (
-                PHASE_MONO, PHASE_TRI, est_triphase_produit)
-            from apps.ventes.domain.taille import phase_et_isolement_pour_composer
-            lead = getattr(verrou, 'lead', None)
-            phase = phase_et_isolement_pour_composer(lead)[0] if lead else None
-            if phase:
-                return phase
-            produit = getattr(ligne, 'produit', None)
-            if produit is None:
-                return None
-            return PHASE_TRI if est_triphase_produit(produit) else PHASE_MONO
-
         def _permuter_onduleur(ligne, predicat, role, motif_absence):
             # ADEV29 (C-ADEV-039) — la règle du composeur (≥ 0,8 × kWc, phase
             # du client), plus jamais « le moins cher de la marque préférée ».
@@ -1122,7 +1120,7 @@ def reconcilier(devis, intention):
             # COP2-V3 — un onduleur IMPOSÉ n'est jamais permuté (abstention DITE).
             if abstention_onduleur(verrou, ligne, avertissements):
                 return False
-            phase = _phase_du_client(ligne)
+            phase = phase_du_client(verrou, ligne)
             remplacant = choisir_onduleur_permutation(
                 verrou.company, predicat, kwc=kwc, phase=phase, role=role,
                 gamme=gamme)
@@ -1213,6 +1211,17 @@ def reconcilier(devis, intention):
         # 07/12/2026 — le duo Smart Meter + clé Wifi suit l'onduleur Huawei.
         lignes_modifiees += _retirer_accessoires_huawei_orphelins(
             verrou, lignes, avertissements)
+
+        # P98-08 — le câble DC par la règle de la composition (paires MPPT de
+        # l'onduleur FINALEMENT vendu), garde AU MÈTRE comprise.
+        if panneaux_ont_change and kwc > 0:
+            for variante, metres in metres_dc_du_devis(
+                    verrou, kwc=kwc, paliers=paliers, nb=total_panneaux,
+                    nb_avec=total_panneaux_avec if devis_variante else None):
+                if _resynchroniser_quantite(
+                        lambda n: _is_cable_dc(n) and _est_au_metre(n),
+                        metres, variante=variante):
+                    lignes_modifiees += 1
 
         # ``result``/``kwc`` sont déjà résolus plus haut (F8, juste après le
         # bloc panneaux) — le kit ci-dessous et l'étude plus bas les
@@ -1415,6 +1424,7 @@ def reconcilier(devis, intention):
             'lignes_modifiees': lignes_modifiees,
             'lignes_ajoutees': lignes_ajoutees,
             'avertissements': avertissements,
+            **_a_trancher(designations),
         }
 
     # PV42 — la toiture a bougé : la conception ÉLECTRIQUE la suit, par pan.
@@ -1547,6 +1557,12 @@ def _reconcilier_panneaux_par_modele(verrou, lignes_panneau, modeles,
     return modifiees, change, residuel
 
 
+def _a_trancher(designations):
+    """P98-03 — la clé INTERNE des articles gardés contre le calepinage, absente quand il n'y en a pas ; retirée
+    par ``choix_article`` avant toute réponse."""
+    return {'articles_a_trancher': designations['a_trancher']} if designations.get('a_trancher') else {}
+
+
 def sync_devis_from_layout(devis, layout, user=None, *, cible_exacte=False, designations=None):
     """PV18 — ADAPTATEUR (QJR97, bascule 5/5a).
 
@@ -1641,15 +1657,22 @@ def brouillon_production_a_reprendre(devis):
     (aucune ligne à changer) mais pas sa production : des modules posés passés hors chaîne ne
     changent pas l'empreinte imprimée, et ``selectors_calepinage.devis_a_jour`` (LE ``a_jour`` des
     écrans) dit faux. La resynchronisation refait alors ses études au lieu de répondre « rien à
-    changer ». Un devis envoyé, accepté ou signé : jamais (le client a reçu ses chiffres). Lecture seule."""
+    changer ». Un devis envoyé, accepté ou signé : jamais (le client a reçu ses chiffres). P94-01 : un devis
+    qui ne chiffre volontairement qu'une partie des surfaces n'a pas la production du calepinage entier : rien
+    à reprendre. P98-03 : un article différent n'est pas une production à reprendre. Lecture seule."""
     from apps.ventes.models import Devis
-    from apps.ventes.selectors_calepinage import calepinage_du_devis
+    from apps.ventes.selectors_calepinage import calepinage_du_devis, surfaces_chiffrees_du_devis
 
     if (getattr(devis, 'pk', None) is None or devis.statut != Devis.Statut.BROUILLON
-            or getattr(devis, 'date_envoi', None) is not None):
+            or getattr(devis, 'date_envoi', None) is not None
+            or surfaces_chiffrees_du_devis(devis) is not None):
         return False
     lie = calepinage_du_devis(devis)
-    return bool(lie) and lie.get('a_jour') is False
+    from .choix_article import phrase_des_articles
+
+    articles = (lie or {}).get('articles')
+    return (bool(lie) and lie.get('a_jour') is False
+            and not (articles and lie.get('ecart') == phrase_des_articles(articles)))
 
 
 def _relever_regles_du_brouillon(devis):
@@ -1722,8 +1745,17 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
 
     Lot 69 (version2-duree) — ``forcer_etudes`` : la V+1 d'un devis envoyé (``reviser_pour_la_conception``) ;
     ses études sont calculées ICI, forcées, une seule fois (la révision ne les refait plus au commit).
+
+    P98-03 — un brouillon dont l'onduleur ou la batterie a été changé à la main contre le calepinage n'est pas
+    mis à jour : ``SyncLayoutError`` (``choix_article``) montre les deux articles, rien n'est écrit.
     """
-    resultat = sync_devis_from_layout(devis, layout, user, designations=designations)
+    from django.db import transaction
+
+    from .choix_article import exiger_le_choix
+
+    with transaction.atomic():
+        resultat = sync_devis_from_layout(devis, layout, user, designations=designations)
+        exiger_le_choix(devis, resultat, libre=forcer_etudes)
     if isinstance(resultat, dict) and resultat.get('inchange'):
         # ACAL1709 (décision du 15/12/2026, « Passer au vert ») — un BROUILLON jamais envoyé
         # dont aucune ligne ne change passe lui aussi au niveau courant, et ses études
@@ -1806,7 +1838,7 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
     Rend le dict de la resynchro, INCHANGÉ. Aucun statut écrit (règle #4).
 
     Raises:
-        SyncLayoutError: devis figé (accepté, refusé, expiré, remplacé).
+        SyncLayoutError: devis figé (accepté, refusé, expiré, remplacé), ou agricole.
         ConceptionRefusee: refus du calepinage (statut + corps du module).
     """
     # Passe-outre du directeur (vague 2) — le geste « changer la conception »
@@ -1871,6 +1903,7 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
 # ── PONTS M3 : noms hébergés ailleurs ────────────────────────────────────────
 # Imports EN BAS DE FICHIER, visant le module qui PORTE chaque corps.
 from apps.ventes.domain.bordereau import concevoir_electrique_du_devis  # noqa: E402 — anti-cycle (D-ENF22)
+from apps.ventes.domain.cable_dc import metres_dc_du_devis  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     SOCLES_PAR_PANNEAU,
     STRUCTURES_PAR_PANNEAU,
@@ -1887,7 +1920,6 @@ from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti
     _pick_batterie,
     _pick_product,
     _plage_batterie_de_l_onduleur,
-    metre_cable_dc,
     metre_cable_terre,
 )
 from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
@@ -1899,6 +1931,7 @@ from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (an
     _v_txt,
 )
 from apps.ventes.domain.gammes import gamme_nom  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+from apps.ventes.domain.onduleur_du_client import phase_du_client  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.regles_calcul import toit_plat_ouvert  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     _cible_panneaux_du_layout,
@@ -1906,7 +1939,6 @@ from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti
     extract_roof_config,
     layout_hash,
     modeles_designes,
-    scenario_du_layout,
 )
 from apps.ventes.domain.lignes import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     _classe_ligne,
@@ -1935,6 +1967,7 @@ from apps.ventes.domain.scenario import (  # noqa: E402 — fin de module (anti-
     scenario_effectif,
     scenario_servable,
 )
+from apps.ventes.domain.resynchro_batterie import retirer_les_batteries  # noqa: E402 — fin de module
 # COP2-V3 — le marqueur de composition imposée (abstentions de la resynchro).
 from apps.ventes.domain.composition_imposee import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     abstention_onduleur,

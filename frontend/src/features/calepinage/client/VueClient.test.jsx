@@ -13,7 +13,7 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
       contrôles du constructeur ; AUCUNE requête d'écriture au chargement ni en bougeant le soleil ;
       aucun chiffre d'argent ni libellé interne dans ce qui est visible. */
 
-vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 await import('../../../test/toitureDesignHarnessCalepinage')
 const { reinitialiserBoot, apiBuilder } = await import('../../../test/toitureDesignHarness')
 const { default: calepinageApi } = await import('../../../api/calepinageApi')
@@ -114,6 +114,17 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(screen.getByTestId('client-retour-atelier')).toHaveTextContent('Retour à l’atelier')
     expect(screen.getByTestId('client-retour-atelier').getAttribute('href')).toBe('/calepinage/7')
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/MAD|DH|prix|marge/i)
+  })
+
+  it('P94-01 — toit et champ au sol : tous les panneaux posés sont comptés, et la production simulée se montre', async () => {
+    api.layout.mockResolvedValue({ data: { empreinte_document: 'e', roof_layout: {
+      zones: [ZONE], activeAreaId: 'z1', poseSurfaces: [{ id: 's1', kind: 'sol', moduleWc: 710, engine: { modules: 28 } }],
+    } } })
+    api.resultat.mockResolvedValue({ data: { ...RESULTAT, pose: { total_modules: 30, kwc: 21.3 } } })
+    rendre()
+    await waitFor(() => expect(chiffres()).toHaveLength(3))
+    expect(screen.getByTestId('client-tuile-panneaux')).toHaveTextContent('30panneaux')
+    expect(screen.getByTestId('client-tuile-kwh').textContent).toMatch(/^11.480/)
   })
 
   it('H2 / ACAL2023 — conception non servie (borne haute publiée) : ni production ni couverture devant le client ; restent panneaux et puissance', async () => {
@@ -776,6 +787,9 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
     expect(kwh.etiquette).toBe('Simulation à jour')
     expect(kwh.libelle).toBe('kWh la première année')
     expect(JSON.stringify(kwh)).not.toMatch(/estimation/i)
+    // P95-12 — des panneaux câblés absents du calcul : le même P50, jamais dit « à jour »
+    const partielle = { ...SIMULE, avertissements: ['10 panneaux du pan « Pan Sud » sont câblés mais absents de la simulation : …'] }
+    expect(tuilesClient(document, partielle, CONCEPTION).find((t) => t.cle === 'kwh').etiquette).toBe('Simulation partielle')
     // périmée ou jamais simulée : la production de la conception (jamais un troisième chiffre), dite « estimation de la pose »
     for (const avant of [PERIME, JAMAIS]) {
       const conception = tuilesClient(document, avant, CONCEPTION).find((t) => t.cle === 'kwh')
@@ -848,6 +862,15 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
     expect(couverture({ ...JAMAIS, autoconsommation: SANS_COURBE.autoconsommation })).toBeUndefined()
     expect(couverture(PERIME)).toBeUndefined()
     expect(couverture({ ...SANS_COURBE, simulation_perimee: true })).toBeUndefined()
+  })
+
+  it('P94-02 — batterie du devis non simulée : la part servie garde son chiffre et dit « sans la batterie du devis »', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const libelle = (resultat) => tuilesClient({ zones: [ZONE_POSE] }, resultat, CONCEPTION).find((t) => t.cle === 'couverture')
+    const batterie_du_devis_non_simulee = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
+    expect(libelle(SIMULE)).toEqual(expect.objectContaining({ valeur: PART_SIMULEE, libelle: 'de votre consommation' }))
+    expect(libelle({ ...SIMULE, batterie_du_devis_non_simulee })).toEqual(expect.objectContaining({
+      valeur: PART_SIMULEE, libelle: 'de votre consommation, sans la batterie du devis' }))
   })
 
   /* Lot 69 (D-ACAL-310) — UNE règle d'ordre, deux écrans : la page hôte relaie à l'outil ce que `partDeLaConsommation` dit (même

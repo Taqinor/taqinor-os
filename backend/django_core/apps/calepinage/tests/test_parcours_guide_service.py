@@ -85,13 +85,13 @@ class ManqueSansNomTechniqueTest(unittest.TestCase):
 
     def test_terre_a_cocher_dite_une_seule_fois_quand_le_controle_bloque(self):
         # Même demande, deux sources : le contrôle bloquant et l'avertissement d'information — une seule ligne.
-        info = ('prise de terre non fournie au marché : la justification de continuité de la terre existante '
-                '(NF C 15-100 §542) reste à cocher avant publication')
+        info = ('Aucune prise de terre n\'est vendue sur ce dossier : cochez « Justification de la continuité '
+                'de la terre existante » (NF C 15-100 §542) avant de publier.')
         autre = 'quelque chose de neuf'
         controle = {'code': 'terre_protections', 'etat': 'bloquant', 'libelle': 'Terre et protections',
                     'cible': {'onglet': 'electrique', 'champ': ''}, 'valeur_texte': 'à régler',
-                    'cause': 'Prise de terre non fournie au marché : la justification de continuité de la terre '
-                             'existante reste à cocher'}
+                    'cause': 'Aucune prise de terre n\'est vendue sur ce dossier : cochez « Justification de la '
+                             'continuité de la terre existante ».'}
         avec = regrouper_manque([autre, info], controles_electriques=[controle])
         self.assertEqual([ligne['code'] for ligne in avec], ['terre_protections', 'divers'])
         self.assertEqual(avec[1]['message'], autre)
@@ -350,9 +350,17 @@ class PompageDansLeRailTest(unittest.TestCase):
     """Lot 11 - un pompage n'a ni onduleur ni chaines MPPT (``controles_electriques`` rend ``[]``) : l'etape
     Electrique du rail ne reste pas « en cours » faute de verdict d'onduleur, et ne dit rien d'un onduleur absent."""
 
-    def test_pompage_sans_verdict_d_onduleur_electrique_fait(self):
-        etats = _etats(verdict='indetermine', pompage=True)
-        self.assertEqual(etats['electrique'], 'fait')
+    def test_pompage_sans_verdict_d_onduleur_electrique_fait_au_devis(self):
+        self.assertEqual(_etats(verdict='indetermine', pompage=True, devis_lie=True)['electrique'], 'fait')
+        # P99-06 - sans devis, jamais « fait ».
+        self.assertEqual(_etats(verdict='indetermine', pompage=True)['electrique'], 'a_faire')
+
+    def test_un_champ_au_sol_vaut_un_toit_dessine(self):
+        from apps.calepinage.services.parcours_guide import _porte_un_champ_au_sol
+
+        self.assertTrue(_porte_un_champ_au_sol({'zones': [], 'poseSurfaces': [{'kind': 'sol'}]}))
+        self.assertFalse(_porte_un_champ_au_sol({'poseSurfaces': [{'kind': 'ombriere'}]}))
+        self.assertFalse(_porte_un_champ_au_sol(None))
 
     def test_pompage_sans_panneau_reste_a_faire(self):
         self.assertEqual(_etats(modules=0, pompage=True)['electrique'], 'a_faire')
@@ -385,7 +393,7 @@ class PompageDansLeRailTest(unittest.TestCase):
                 pile.enter_context(patch)
             etat = parcours_guide.etat_du_parcours(calepinage)
         electrique = {e['cle']: e['etat'] for e in etat['etapes']}['electrique']
-        self.assertEqual(electrique, 'fait')
+        self.assertEqual(electrique, 'a_faire')
         self.assertEqual([m for m in etat['manque'] if m['etape'] == 'electrique'], [])
 
 

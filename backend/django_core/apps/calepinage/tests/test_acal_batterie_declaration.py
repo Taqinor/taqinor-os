@@ -8,7 +8,8 @@ doublure de la déclaration) :
   (bloc non nul — jusqu'ici : « aucune stratégie ») ;
 * le produit et les packs par défaut viennent de la ligne batterie du devis lié,
   avec leur provenance ; une saisie explicite l'emporte ;
-* sans stratégie, le bloc est OMIS en la nommant — aucune n'est supposée ;
+* sans stratégie, un produit SAISI est OMIS en la nommant ; la batterie du devis lié suit celle du devis
+  (décision du 21/12, « un seul calcul batterie ») ;
 * le mode hors réseau déclaré est lu dans l'entrée ;
 * une forme refusée NOMME son champ (``batterie.<champ>``).
 
@@ -22,9 +23,10 @@ import pathlib
 from decimal import Decimal
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.models import Calepinage
+from apps.calepinage.services import batterie_du_devis
 from apps.calepinage.services.batterie_declaration import (
     CLES_BATTERIE, valider_secours,
 )
@@ -38,6 +40,8 @@ from apps.calepinage.services.simulation import (
 )
 from apps.stock.models import FicheTechnique, Produit
 
+from . import test_calx5_simulation as calx5
+from .acal_livrables_helpers import patch_materiel
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_calx188_batterie import contexte_de_test, serie_de_test
 
@@ -82,8 +86,11 @@ class Declaration(BaseApiCalepinage):
 
     def _declaration(self, saisie, *, devis=None):
         donnees = {'batterie': saisie} if saisie is not None else {}
-        with mock.patch(CIBLE_EQUIPEMENTS,
-                        return_value={'batterie': devis}):
+        self.calepinage.devis_id = 71 if devis else None
+        with mock.patch(CIBLE_EQUIPEMENTS, return_value={'batterie': devis}), \
+                mock.patch('apps.calepinage.services.devis._devis_lie_actif', return_value=object()), \
+                mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis',
+                           return_value=[dict(devis or {}, element='batterie')]):
             return _declaration_batterie(
                 self.calepinage, donnees, {'produits': {}}, self.company)
 
@@ -125,15 +132,89 @@ class Declaration(BaseApiCalepinage):
 
     def test_sans_strategie_motif_nomme(self):
         declaration = self._declaration(
-            None, devis={'produit': self.produit.pk, 'quantite': 1.0})
+            {'produit': self.produit.pk}, devis={'produit': self.produit.pk, 'quantite': 1.0})
 
         resultat = self._bloc(declaration)
 
-        # Produit et packs viennent du devis, mais AUCUNE stratégie n'est supposée.
+        # Produit SAISI à l'étape Électrique : AUCUNE stratégie n'est supposée (D-CALX 7).
         self.assertNotIn('strategie', declaration)
         self.assertIsNone(resultat['total'])
         self.assertIn('Stratégie', resultat['motif_absence'])
         self.assertNotIn('Champ manquant', resultat['motif_absence'])
+
+    def _batterie_du_devis(self, *lignes, saisie=None, document=None):
+        """La déclaration d'un calepinage LIÉ dont le devis porte ces lignes batterie ``(quantité, variante)``
+        (troisième terme facultatif : un autre produit)."""
+        self.calepinage.devis_id = 71  # jamais enregistré : le devis lu est la doublure
+        lues = [{'element': 'batterie', 'produit': (autre or [self.produit.pk])[0], 'variante': variante,
+                 'quantite': quantite} for quantite, variante, *autre in lignes]
+        with mock.patch('apps.calepinage.services.devis._devis_lie_actif', return_value=object()), \
+                mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis', return_value=lues):
+            declaration = _declaration_batterie(self.calepinage, {'batterie': saisie} if saisie else {},
+                                                {'produits': {}}, self.company, document or {'zones': []})
+            resultat = {'batterie': self._bloc(declaration)}
+            resultat['simulation'] = batterie_du_devis.trace_simulee({'batterie': declaration}, resultat)
+            return declaration, resultat
+
+    def test_p94_02_la_batterie_du_devis_est_simulee_comme_le_devis(self):
+        """Le devis vend deux packs, l'étape Électrique ne dit rien : la simulation les compte, en autoconsommation."""
+        declaration, resultat = self._batterie_du_devis((2, ''))
+
+        self.assertEqual(declaration['strategie'], 'autoconso')
+        self.assertEqual(declaration['provenance'], {'produit': 'devis', 'packs': 'devis', 'strategie': 'devis'})
+        self.assertEqual(declaration['groupes'][0]['packs'], 2)
+        self.assertIsNotNone(resultat['batterie']['total'], resultat['batterie']['motif_absence'])
+        self.assertEqual(resultat['simulation'], {'batterie_du_devis': {'produit': self.produit.pk, 'packs': 2}})
+        # Une stratégie SAISIE l'emporte.
+        declaration, _ = self._batterie_du_devis((2, ''), saisie={'strategie': 'backup', 'reserve_backup_kwh': 2.0})
+        self.assertEqual(declaration['strategie'], 'backup')
+        self.assertNotIn('strategie', declaration['provenance'])
+        # Deux fiches : la trace nomme les deux, dans un ordre qui ne dépend pas de celui des lignes du devis.
+        lignes = [{'produit': 9, 'quantite': 1.0}, {'produit': 4, 'quantite': 3.0}]
+        self.assertEqual(batterie_du_devis._trace(lignes), batterie_du_devis._trace(lignes[::-1]))
+        self.assertEqual(batterie_du_devis._trace(lignes)['lignes'], [{'produit': 4, 'packs': 3},
+                                                                      {'produit': 9, 'packs': 1}])
+        # Le MÊME produit vendu sur deux lignes : un seul parc, comme le devis les additionne.
+        self.assertEqual(self._batterie_du_devis((1, ''), (2, ''))[0]['groupes'][0]['packs'], 3)
+
+    def test_p94_02_batterie_du_devis_que_la_simulation_ne_prend_pas(self):
+        """Une ligne SANS produit (sans fiche), la seule option « avec », ou l'installation CHOISIE sans batterie."""
+        deux_fiches = ((1, ''), (2, '', None))
+        for lignes, document in ((deux_fiches, None), (((1, 'avec'),), None),
+                                 (((1, ''),), {'scenario': 'reseau', 'scenarioSource': 'choix'})):
+            with self.subTest(lignes=lignes, document=document):
+                declaration, resultat = self._batterie_du_devis(*lignes, document=document)
+                self.assertNotIn('strategie', declaration)
+                self.assertIsNone(resultat['batterie']['total'])
+                self.assertEqual(resultat['simulation'], {})
+
+    def test_p94_02_simuler_a_la_main_compte_la_batterie_omise_et_une_seule_fois(self):
+        contexte = {'batterie': self._batterie_du_devis((2, ''))[0]}
+        refaire = batterie_du_devis.a_refaire_a_la_main
+        ancien = {'batterie': {'groupes': [], 'motif_absence': bloc.MOTIF_SANS_STRATEGIE + ' À renseigner.'}}
+        self.assertTrue(refaire(ancien, contexte))
+        self.assertFalse(refaire(ancien, {'batterie': {}}))  # le devis ne vend plus de batterie
+        self.assertFalse(refaire({'batterie': {'groupes': [{'groupe': 'G'}]}}, contexte))
+        # Omise pour une autre raison : une fois tant que le résultat ne dit pas quelle batterie il a omise.
+        muette = {'batterie': {'groupes': [], 'motif_absence': 'Fiche sans rendement.'}}
+        self.assertTrue(refaire(muette, contexte))
+        dite = dict(muette, simulation=batterie_du_devis.trace_simulee(contexte, muette))
+        self.assertFalse(refaire(dite, contexte))
+
+    def test_p94_02_la_batterie_du_devis_changee_perime_la_simulation_qui_la_compte(self):
+        resultat = self._batterie_du_devis((2, ''))[1]
+        document, motif = {'zones': []}, batterie_du_devis.motif_batterie_changee
+
+        def lire(quantite, range_=resultat):
+            lues = [{'element': 'batterie', 'produit': self.produit.pk, 'variante': '', 'quantite': quantite}]
+            with mock.patch('apps.calepinage.services.devis._devis_lie_actif', return_value=object()), \
+                    mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis', return_value=lues):
+                return motif(range_, document, self.calepinage)
+
+        self.assertEqual(lire(Decimal('2.00')), '')
+        self.assertEqual(lire(3), batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE)
+        # Rangé avant cette règle, sans trace : servi, jamais périmé en masse.
+        self.assertEqual(lire(3, {'simulation': {'hash_entree': 'x'}}), '')
 
     def test_sans_batterie_ni_devis_aucune_declaration(self):
         self.assertEqual(self._declaration(None), {})
@@ -360,6 +441,233 @@ class Declaration(BaseApiCalepinage):
         self.assertIn(CLE_ENTREE, self.calepinage.resultat)
         # La déclaration n'entre pas dans le document : layout_hash inchangé.
         self.assertNotIn('battery', self.calepinage.roof_layout)
+
+
+class LeBoutonSimulerCompteLaBatterieDuDevisTest(TestCase):
+    """P94-02 (A1) — « Simuler » au niveau 15, joué de bout en bout : la VRAIE vue, puis la VRAIE tâche avec les
+    arguments que la vue lui a donnés (seuls la météo, le lieu et le calcul du marché sont des doublures)."""
+
+    setUp = calx5.SimulationAutomatiqueTest.setUp
+    _niveau = calx5.SimulationParLeMoteurTest._niveau
+    _api = calx5.SimulationParLeMoteurTest._api
+    _cliquer_simuler = calx5.SimulationParLeMoteurTest._cliquer_simuler
+
+    def _lier_un_devis(self, packs=2):
+        """Un brouillon à ``packs`` batteries sur le lead ; la simulation rangée est celle d'AVANT la règle."""
+        from apps.calepinage.services.simulation import simuler_calepinage
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, LigneDevis
+
+        fuseau = mock.patch('apps.calepinage.services.site._fuseau_du_profil', return_value='Africa/Casablanca')
+        fuseau.start()
+        self.addCleanup(fuseau.stop)
+        self.batterie = Produit.objects.create(
+            company=self.societe, nom='Batterie lithium 10 kWh', sku='P94-B', prix_achat=Decimal('999'),
+            prix_vente=Decimal('1500'), quantite_stock=1)
+        FicheTechnique.objects.create(company=self.societe, produit=self.batterie, type_fiche='batterie', **FICHE)
+        client = Client.objects.create(company=self.societe, nom='Client', email='p94@example.com')
+        self.devis = Devis.objects.create(company=self.societe, reference='DEV-P94-02', client=client,
+                                          lead_id=self.calepinage.lead_id)
+        self.ligne = LigneDevis.objects.create(devis=self.devis, produit=self.batterie, designation=self.batterie.nom,
+                                               quantite=Decimal(packs), prix_unitaire=Decimal('1500'))
+        self.calepinage.devis_id = self.devis.pk
+        self.calepinage.roof_layout = {**calx5.LAYOUT, 'consumption': {'methode': 'courbe', 'courbe24': [1.0] * 24}}
+        self.calepinage.save()
+        with patch_materiel(), mock.patch.object(batterie_du_devis, 'completer_la_declaration',
+                                                 side_effect=lambda declaration, *_: declaration):
+            simuler_calepinage(self.calepinage, client=calx5._ClientRejoue(), materiel=calx5.MATERIEL,
+                               enregistrer=True, forcer=True)
+
+    def _servi(self):
+        """``GET resultat/`` tel que l'écran le lit."""
+        from apps.calepinage.services.electrique import resultat_calepinage
+
+        self.calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+        with patch_materiel():
+            return resultat_calepinage(self.calepinage)
+
+    def _simuler(self, *patches):
+        """Un clic : la réponse de la vue, puis (202) le job joué ; rend ``(réponse, job)``."""
+        from apps.calepinage import tasks
+        from core.models import BackgroundJob
+
+        tache = tasks.relancer_moteur_calepinage
+        with self._niveau(15), patch_materiel(), mock.patch.object(tache, 'delay') as envoi:
+            reponse = self._api().post('/api/django/calepinage/calepinages/%s/simuler/' % self.calepinage.pk, {},
+                                       format='json')
+        if reponse.status_code != 202:
+            return reponse, None
+        envoi.assert_called_once()
+        self._cliquer_simuler(*patches, mock.patch.object(tasks, 'relancer_moteur_calepinage',
+                                                          lambda **_: tache(**envoi.call_args.kwargs)))
+        return reponse, BackgroundJob.objects.get(pk=envoi.call_args.kwargs['job_id'])
+
+    def test_a1_simuler_compte_la_batterie_du_devis_une_seule_fois(self):
+        self._lier_un_devis()
+        avant = self._servi()
+        self.assertIn('relancez la simulation', avant['batterie_du_devis_non_simulee']['geste'])
+
+        reponse, job = self._simuler()
+
+        self.assertEqual((reponse.status_code, job.statut), (202, 'done'), job.message_erreur)
+        apres = self._servi()
+        self.assertEqual(apres['batterie']['groupes'][0]['packs'], 2)
+        self.assertNotIn('batterie_du_devis_non_simulee', apres)
+        self.assertFalse(apres['simulation_perimee'], apres['motif'])
+        self.assertGreater(apres['autoconsommation']['taux_couverture'], avant['autoconsommation']['taux_couverture'])
+        # Le deuxième clic n'a plus rien à refaire.
+        reponse, _job = self._simuler()
+        self.assertEqual((reponse.status_code, reponse.data.get('deja_calcule')), (200, True))
+
+    def _vendre_aussi_une_batterie_sans_fiche(self):
+        """Le devis vend en plus une batterie dont la fiche n'est pas remplie : la simulation omet le parc entier."""
+        from apps.ventes.models import LigneDevis
+
+        self._lier_un_devis()
+        produit = Produit.objects.create(company=self.societe, nom='Batterie autre 10', sku='B73-SF',
+                                         prix_vente=Decimal('1500'), quantite_stock=1)
+        ligne = LigneDevis.objects.create(devis=self.devis, produit=produit, designation=produit.nom,
+                                          quantite=Decimal(1), prix_unitaire=Decimal('1500'))
+        _reponse, job = self._simuler()
+        self.assertEqual(job.statut, 'done', job.message_erreur)
+        servi = self._servi()
+        self.assertEqual((servi['batterie']['groupes'], servi['simulation_perimee']), ([], False))
+        # Rien n'a changé : un deuxième clic ne recalcule pas en boucle.
+        reponse, _job = self._simuler()
+        self.assertEqual((reponse.status_code, reponse.data.get('deja_calcule')), (200, True))
+        return ligne
+
+    def test_b73_d1_le_devis_corrige_perime_la_simulation_sans_batterie_et_simuler_la_refait(self):
+        """Batterie sans fiche retirée, fiche remplie, ou produit remplacé : la simulation rangée sans batterie est
+        DITE périmée, aucun document ne l'imprime, et « Simuler » (sans ``forcer``) compte la batterie."""
+        from django.db import transaction
+
+        from apps.calepinage.services.rapport import resultat_du_rapport
+
+        ligne = self._vendre_aussi_une_batterie_sans_fiche()
+        omise = self._servi()['autoconsommation']['taux_couverture']
+
+        def remplir_la_fiche():
+            FicheTechnique.objects.create(company=self.societe, produit=ligne.produit, type_fiche='batterie', **FICHE)
+
+        def remplacer_le_produit():
+            ligne.produit, ligne.designation = self.batterie, self.batterie.nom
+            ligne.save()
+
+        for corriger, packs in ((ligne.delete, [2]), (remplir_la_fiche, [2, 1]), (remplacer_le_produit, [3])):
+            with self.subTest(correction=corriger.__name__), transaction.atomic():
+                corriger()
+                servi = self._servi()
+                self.assertEqual((servi['simulation_perimee'], servi['motif']),
+                                 (True, batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE))
+                self.assertEqual(servi['batterie_du_devis_non_simulee']['geste'], batterie_du_devis.GESTE_RELANCER)
+                with patch_materiel():
+                    self.assertIsNone(resultat_du_rapport(self.calepinage)[0]['production'])
+                reponse, job = self._simuler()
+                self.assertEqual((reponse.status_code, job and job.statut), (202, 'done'))
+                apres = self._servi()
+                self.assertEqual([groupe['packs'] for groupe in apres['batterie']['groupes']], packs)
+                self.assertFalse(apres['simulation_perimee'], apres['motif'])
+                self.assertGreater(apres['autoconsommation']['taux_couverture'], omise)
+                transaction.set_rollback(True)
+            ligne = type(ligne).objects.select_related('produit').get(devis=self.devis, produit__sku='B73-SF')
+
+    def test_b73_d1_une_simulation_omise_avant_cette_regle_se_refait_une_fois_a_la_main(self):
+        """Rangée sans dire QUELLE batterie elle a omise : jamais périmée d'office, mais « Simuler » la refait."""
+        self._vendre_aussi_une_batterie_sans_fiche().delete()
+        resultat = dict(self.calepinage.resultat)
+        resultat['simulation'] = {cle: valeur for cle, valeur in resultat['simulation'].items()
+                                  if not cle.startswith('batterie_du_devis')}
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat=resultat)
+        self.assertFalse(self._servi()['simulation_perimee'])
+        reponse, _job = self._simuler()
+        self.assertEqual(reponse.status_code, 202)
+        self.assertEqual(self._servi()['batterie']['groupes'][0]['packs'], 2)
+
+    def test_a1_un_prix_a_renseigner_ne_garde_pas_la_simulation_sans_batterie(self):
+        """Le marché refuse AVANT de lire la pose (prix manquant) : la simulation demandée se fait quand même."""
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.etude_ci import CODE_PRIX_A_RENSEIGNER
+        from apps.ventes.domain.taille import AutoDevisError
+
+        def prix_a_renseigner(*_args, **_options):
+            raise AutoDevisError('Prix à renseigner : Pose des modules.', code=CODE_PRIX_A_RENSEIGNER)
+
+        self._lier_un_devis()
+        _reponse, job = self._simuler(mock.patch.object(moteur, '_residentiel', prix_a_renseigner),
+                                      mock.patch.object(moteur, '_ci', prix_a_renseigner))
+        self.assertEqual(job.statut, 'done', job.message_erreur)
+        self.assertEqual(self._servi()['batterie']['groupes'][0]['packs'], 2)
+
+    def _simuler_puis_vendre_un_pack_de_plus(self):
+        self._lier_un_devis()
+        _reponse, job = self._simuler()
+        self.assertEqual(job.statut, 'done', job.message_erreur)
+        avant = self._servi()
+        self.ligne.quantite = Decimal(3)
+        self.ligne.save()
+        return avant
+
+    def test_a2_la_batterie_du_devis_change_le_resultat_reste_servi_et_dit_perime(self):
+        from apps.calepinage.selectors_devis import productible_pose_du_calepinage
+        from apps.calepinage.services.pret_a_envoyer import controles_de_porte
+        from apps.ventes.horaire.productible_pose import base_depuis_servi
+
+        avant = self._simuler_puis_vendre_un_pack_de_plus()
+        servi = self._servi()
+        self.assertEqual((servi['simule'], servi['simulation_perimee'], servi['motif']),
+                         (True, True, batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE))
+        self.assertEqual(servi['production'], avant['production'])
+
+        with patch_materiel():
+            contrat = productible_pose_du_calepinage(self.calepinage, tolerance_kwc_ratio=0.02)
+            controles = {c['code']: c for c in controles_de_porte(self.calepinage)}
+        self.assertTrue(contrat['perime'])
+        self.assertIn(batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE, contrat['motif'])
+        self.assertGreater(contrat['kwh_kwc_annuel'], 0)
+        # Le document d'essai n'a pas de kWc lisible (``kwc_document`` 0) : la couverture des surfaces est posée ici.
+        base, motif = base_depuis_servi(dict(contrat, couvre_toutes_les_surfaces=True))
+        self.assertEqual(base['kwh_kwc_annuel'], contrat['kwh_kwc_annuel'])
+        self.assertIn('la batterie du devis lié a changé', motif)
+        # L'envoi suit la règle d'une simulation périmée : le contrôle est à régler.
+        self.assertEqual(controles['simulation_fraiche']['etat'], 'a_regler')
+
+        # « Simuler » refait le calcul avec les trois packs, sans rien forcer à la main.
+        _reponse, job = self._simuler()
+        self.assertEqual(job.statut, 'done', job.message_erreur)
+        apres = self._servi()
+        self.assertEqual((apres['simulation_perimee'], apres['batterie']['groupes'][0]['packs']), (False, 3))
+
+    def test_a2_un_document_remis_n_imprime_aucun_chiffre_perime(self):
+        from apps.calepinage.services.rapport import resultat_du_rapport
+
+        self._simuler_puis_vendre_un_pack_de_plus()
+        self.calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+        with patch_materiel():
+            servi, _stocke = resultat_du_rapport(self.calepinage)
+        self.assertEqual((servi['simule'], servi['production'], servi['batterie']), (False, None, None))
+        self.assertEqual(servi['motif'], batterie_du_devis.MOTIF_BATTERIE_DU_DEVIS_CHANGEE)
+
+    def test_a3_l_assistant_et_le_comparatif_voient_la_batterie_changee(self):
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.assistant import _simulation_stockee
+        from apps.calepinage.services.comparaison import simulation_perimee_de_la_variante
+
+        def lus():
+            calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+            variante = SimpleNamespace(resultat=calepinage.resultat, roof_layout=calepinage.roof_layout,
+                                       calepinage=calepinage, company=calepinage.company)
+            with patch_materiel():
+                return (_simulation_stockee(calepinage)['simulation_perimee'],
+                        simulation_perimee_de_la_variante(variante))
+
+        self._lier_un_devis()
+        self._simuler()
+        self.assertEqual(lus(), (False, False))
+        self.ligne.quantite = Decimal(3)
+        self.ligne.save()
+        self.assertEqual(lus(), (True, True))
 
 
 class SecoursEtCommandeAdmisTest(SimpleTestCase):

@@ -117,21 +117,33 @@ def _valeur_avec(d):
 
 
 def _economie(d, o, fmt):
-    """``(valeur, base « HT » / « TTC » | None, « soit N MAD TTC » | '')`` de
-    l'économie de l'année 1 — les lectures des cartes de la couverture
-    (``options_cote.lignes_sans`` / ``lignes_avec``)."""
+    """``(valeur, base « HT » / « TTC » | None, « soit N MAD TTC / HT » | '',
+    valeur HT servie de la figure)`` de l'économie de l'année 1 — les lectures
+    des cartes de la couverture (``options_cote.lignes_sans`` /
+    ``lignes_avec``)."""
     from ..ci.mentions import economie_ttc_option_avec
+    en_ttc = ci_couverture.economie_en_avant_ttc(d, "ind")
+
+    def soit_ht(ht):  # R92-16 — la HT sous la TTC mise en avant
+        return (f"{ci_blocs.libelle(d, 'ci_soit', 'soit')} {fmt(ht)}&nbsp;MAD"
+                f"&nbsp;{ci_blocs.libelle(d, 'ci_ht', 'HT')}")
+
     if o["cle"] == "sans":
-        return (d.get("ind_economies"), d.get("ind_economie_base"),
-                ci_couverture.economie_ttc(d, "ind", fmt))
+        economie = d.get("ind_economies")
+        if en_ttc is not None and economie is not None:
+            return en_ttc, "TTC", soit_ht(economie), economie
+        return (economie, d.get("ind_economie_base"),
+                ci_couverture.economie_ttc(d, "ind", fmt), economie)
     _option, valeur = _valeur_avec(d)
     economie = _num(valeur.get("economie_annuelle_mad"))
     ttc = economie_ttc_option_avec(d) if economie else None
     if ttc and d.get("ind_economie_base") == "TTC" \
             and not d.get("regles_0411_historique"):
-        return ttc, "TTC", ""
+        return ttc, "TTC", "", ttc
+    if ttc and en_ttc is not None:
+        return ttc, "TTC", soit_ht(economie), economie
     return economie, "HT", (ci_couverture.economie_ttc(d, "ind", fmt, ttc)
-                            if ttc else "")
+                            if ttc else ""), economie
 
 
 def _retour(d, o):
@@ -208,18 +220,18 @@ def _carte(d, o, fmt, fmt_mad, L):
     option = None if o["cle"] == "sans" else "avec"
     titre, systeme = _titre_option(d, o, L)
     badge = options_cote._badge_non_rentable(d, "ind") if option else ""
-    economie, base_eco, soit_ttc = _economie(d, o, fmt)
+    economie, base_eco, soit, servie = _economie(d, o, fmt)
     if base_eco in ("HT", "TTC"):
         base_eco = L(f"ci_{base_eco.lower()}", base_eco)
     grand = ""
     if economie is not None:
         grand = (
             f'<div class="i2d-big">{fmt(economie)}<span class="i2d-u">&#160;MAD'
-            f'</span></div>{ancre("economie_annuelle", fmt(economie), option=option)}'
+            f'</span></div>{ancre("economie_annuelle", fmt(servie), option=option)}'
             '<div class="i2d-bl">'
             + L("ci_ind_economie_an1", "Économie de l'année 1")
             + (f" ({base_eco})" if base_eco else "")
-            + (f" — {soit_ttc}" if soit_ttc else "") + "</div>")
+            + (f" — {soit}" if soit else "") + "</div>")
     horizon_txt = f'{o["horizon"]:g}'
     cellules = []
     retour = _retour(d, o)

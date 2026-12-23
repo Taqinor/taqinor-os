@@ -114,37 +114,39 @@ def _angle_du_devis_lie(calepinage):
 
 
 def _kwc_retenu(calepinage):
-    """AGR125 — le kWc du champ de la variante RETENUE de ce calepinage.
+    """AGR125 — le kWc du champ arrêté (une variante RETENUE) de ce calepinage.
 
-    Même lecture que ``selectors.calepinage_retenu_pour_devis`` : résultat du
-    moteur (``resultat['pose']``), sinon résumé de l'atelier 3D
-    (``roof_layout['result']``). Aucune variante retenue ⇒ ``None``.
+    Lot 69 (D-ACAL-278) — lu sur la POSE COURANTE (``_resume_retenu``), comme
+    ``selectors.calepinage_retenu_pour_devis`` (ACAL107). Aucune variante
+    retenue ⇒ ``None``.
     """
-    return _resume_retenu(calepinage, 'kwc', 'kwc')
+    return _resume_retenu(calepinage, 'kwc')
 
 
 def _modules_retenus(calepinage):
-    """ACAL810 — modules POSÉS de la variante retenue : ``pose.total_modules``,
-    sinon ``roof_layout['result']['panels']`` ; aucune variante ⇒ ``None``."""
-    valeur = _resume_retenu(calepinage, 'total_modules', 'panels')
+    """ACAL810 — modules POSÉS de la pose courante ; aucune variante retenue ⇒ ``None``."""
+    valeur = _resume_retenu(calepinage, 'modules')
     return int(valeur) if valeur is not None else None
 
 
-def _resume_retenu(calepinage, cle_pose, cle_atelier):
-    from ..models import CalepinageVariante
+def _resume_retenu(calepinage, cle):
+    """Lot 69 (D-ACAL-278) — UN SEUL compte de panneaux : celui de la pose courante.
 
-    variante = (CalepinageVariante.objects
-                .filter(calepinage=calepinage, retenue=True).first())
-    if variante is None:
+    Retenir une variante l'écrit comme conception courante (ACAL107) : le compte se lit donc sur le document du
+    calepinage par ``mesures_du_document`` (la lecture de l'en-tête et de l'onglet Variantes), plus jamais sur le
+    ``resultat['pose']`` rangé de la variante, qui peut décrire une pose d'avant (20 modules lus contre 12 posés).
+    """
+    from ..models import CalepinageVariante
+    from ..services.asbuilt import SOURCE_CALEPINAGE, conception_du_chantier
+    from ..services.mesures import mesures_du_document
+
+    if not CalepinageVariante.objects.filter(calepinage=calepinage, retenue=True).exists():
         return None
-    resultat = variante.resultat if isinstance(variante.resultat, dict) else {}
-    pose = resultat.get('pose') if isinstance(resultat.get('pose'), dict) else {}
-    if pose.get(cle_pose) is not None:
-        return _nombre(pose.get(cle_pose))
-    layout = (variante.roof_layout
-              if isinstance(variante.roof_layout, dict) else {})
-    result = layout.get('result') if isinstance(layout.get('result'), dict) else {}
-    return _nombre(result.get(cle_atelier))
+    # Le MÊME document que le chantier (ACAL107) : l'instantané FIGÉ de la version acceptée du devis lié, sinon la
+    # pose courante. Le ``resultat`` rangé ne décrit que la pose courante : jamais lu avec un instantané figé.
+    document, source = conception_du_chantier(calepinage)
+    resultat = calepinage.resultat if source == SOURCE_CALEPINAGE and isinstance(calepinage.resultat, dict) else None
+    return _nombre(mesures_du_document(document, resultat).get(cle))
 
 
 def _salissure_societe(company):
@@ -650,7 +652,9 @@ def pompage(self, request, pk=None):
         'alertes': alertes,
     })
     reponse['enregistre'], reponse['motif_non_enregistre'] = _enregistrer_dernier(
-        calepinage, request, reponse)
+        calepinage, request, reponse,
+        # Les heures RETENUES (7 h par défaut) : panneau et rapport lisent la même valeur.
+        dict(_saisie_recue(corps), heures_pompage=heures))
     return Response(reponse)
 
 
@@ -658,7 +662,18 @@ def pompage(self, request, pk=None):
 CLE_POMPAGE_DERNIER = 'pompage_dernier'
 
 
-def _enregistrer_dernier(calepinage, request, reponse):
+#: La clé de ``Calepinage.resultat`` qui garde la SAISIE du dernier rendu enregistré.
+CLE_POMPAGE_SAISIE = 'pompage_saisie'
+
+
+def _saisie_recue(corps):
+    """Ce que l'utilisateur a saisi : les champs déclarés et renseignés, tels
+    quels (le panneau les recharge à la réouverture)."""
+    return _sans_non_fini({cle: corps[cle] for cle in _champs_corps()
+                           if corps.get(cle) not in (None, '', [])})
+
+
+def _enregistrer_dernier(calepinage, request, reponse, saisie):
     """ACAL831 — range le dernier dimensionnement COMPLET (sans ``calepinage``
     ni ``erreurs``) dans ``resultat['pompage_dernier']`` par l'écrivain unique,
     seulement pour ``calepinage_gerer`` et hors verrou ; rend
@@ -695,6 +710,7 @@ def _enregistrer_dernier(calepinage, request, reponse):
 
     def _poser(resultat):
         resultat[CLE_POMPAGE_DERNIER] = bloc
+        resultat[CLE_POMPAGE_SAISIE] = saisie
 
     modifier_resultat(calepinage, _poser)
     return True, None

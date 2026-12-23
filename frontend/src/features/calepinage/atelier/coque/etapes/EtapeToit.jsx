@@ -8,11 +8,13 @@ import useDocumentCalepinage from '../../../useDocumentCalepinage'
 import { PiedEtape, SurCarte } from '../emplacements'
 import { BoutonMarine, BoutonOr, CarteFlottante, Icone, Indicateur, SectionEtape, Segmente } from '../primitives'
 import {
-  GESTES, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
+  GESTES, aUnChampAuSol, estCalepinageAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
   selectionnerObstacle, texteBesoin, useEtatToit,
 } from './EtapeToit.helpers'
 import { jourMois } from './panneaux/formats'
 import { useCibleFactures } from './panneaux/lectures'
+import { estAtelierPompage } from '../../contexteAtelier'
+import { RAISON_LECTURE_SEULE } from '../../../conflitEcriture'
 import ValeurUnite from './panneaux/ValeurUnite'
 
 /* ============================================================================
@@ -36,6 +38,7 @@ const astuceContour = () => `Glissez un coin pour le déplacer. ${auDoigt() ? 'T
 const MOTIF_ECHELLE = 'Retracez d’abord le toit à la bonne échelle : le tracé actuel n’est pas utilisable.'
 /** Lot 70 — une forme choisie (« Plat ») sans « Créer le toit » ne pose aucun pan : l'étape Panneaux n'aurait rien où poser. */
 export const MOTIF_SANS_TOIT = 'Créez d’abord le toit'
+const ALERTE_REFUS = 'Tracé trop grand (plus de 10 hectares) : zoomez sur le toit, effacez-le et retracez-le.'
 const ALERTE_ECHELLE = 'Le tracé semble à la mauvaise échelle : une surface si grande ne tient aucune rangée. Effacez-le et retracez le toit de près.'
 // ACAL1808 — le geste réel au doigt : un toucher pose un coin, toucher le premier coin ferme (le moteur de tracé, `apps/web`),
 // et l'ajout s'annule en retouchant « Ajouter un pan » (pas de touche Échap). Le frontend ne partage aucun module avec `apps/web` : une seule fonction ici.
@@ -88,7 +91,7 @@ function Dimensions({ cotes, relire, pans = null }) {
       <SectionEtape titre="Dimensions">
         <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-toit-dimensions">
           {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', desactive, toitEntier)}
-          {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer">Créer le toit</button>}
+          {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer" disabled={cotes.desactive}>Créer le toit</button>}
         </form>
         {/* R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 (la largeur du PAN sélectionné) sans
             le dire. Réponses n° 8 et n° 2 (06/12) : les champs du haut portent le toit entier ; la ligne secondaire porte la
@@ -124,8 +127,9 @@ function penteAffichee(zone, pente, ferme) {
   return ferme ? pente : null
 }
 
-function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, enregistreLe, pente, ferme }) {
-  const doc = useDocumentCalepinage(calepinageId)
+const estExpert = () => document.querySelector('.cal-coque')?.dataset.expert === '1'
+
+function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, enregistreLe, pente, ferme, doc }) {
   const { recharger } = doc
   const [message, setMessage] = useState(null)
   const [inconnue, setInconnue] = useState(false)
@@ -187,6 +191,17 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
   const titre = !vue ? null
     : vue.plat ? 'Toit plat'
       : `${degres(vue.deg) ?? '—'}°${vue.face ? ` · face ${vue.face}` : ''}`
+  // Guidé : l'onglet « Terrain » n'est pas dans les essentiels ; un champ AU SOL (`poseSurfaces` de genre sol) y mène d'ici.
+  const champAuSol = doc.etat === 'ok' && !estExpert()
+    && aUnChampAuSol(doc.document)
+  // P99-02 — Guidé, aucun contour ni champ : l'entrée « champ au sol » est là dès l'étape 1.
+  const entreeTerrain = doc.etat === 'ok' && !estExpert() && !ferme && !aUnChampAuSol(doc.document)
+  const solSeul = !ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document)
+  const ouvrirTerrain = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, 'terrain')
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
   const aConfirmer = Boolean(vue && vue.aConfirmer) // ACAL1429 — un plat jamais confirmé l'est aussi
   return (
     <div className="cal-toit-pente" data-testid="cal-toit-pente-carte">
@@ -221,7 +236,9 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
           </div>
         </div>
       ) : (
-        <p className="cal-toit-pente-texte cal-toit-pente-vide">Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.</p>
+        <p className="cal-toit-pente-texte cal-toit-pente-vide">{solSeul
+          ? 'Champ au sol : pas de toit à tracer.'
+          : 'Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.'}</p>
       )}
       {aConfirmer && !inconnue && (
         <div className="cal-toit-pente-actions">
@@ -244,6 +261,22 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
               zoneInitiale={zone?.id ?? ''} onEnregistre={recharger} />
           )}
         </details>
+      )}
+      {champAuSol && (
+        <p className="cal-toit-pente-texte" data-testid="cal-toit-champ-sol">
+          Champ au sol : ses dimensions se règlent dans l’onglet « Terrain ».{' '}
+          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-champ-sol-ouvrir" onClick={ouvrirTerrain}>
+            Ouvrir l’onglet « Terrain »
+          </button>
+        </p>
+      )}
+      {entreeTerrain && (
+        <p className="cal-toit-pente-texte" data-testid="cal-toit-entree-terrain">
+          Pose au sol, sans toit ?{' '}
+          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-entree-terrain-ouvrir" onClick={ouvrirTerrain}>
+            Dessiner un champ au sol
+          </button>
+        </p>
       )}
     </div>
   )
@@ -273,7 +306,7 @@ function Cadran({ azimut }) {
 
 /** Les obstacles du toit (lus dans le tableau « Objets du site » du script) ; un clic sur une ligne la
     sélectionne comme ce tableau le fait. Liste à une seule tabulation (flèches + Entrée). */
-function Obstacles({ obstacles, relire }) {
+function Obstacles({ obstacles, relire, ferme = false }) {
   const [actif, setActif] = useState(0)
   const [choisi, setChoisi] = useState(null)
   // ACAL1971 — « Régler » sur « Obstacles dans leur pan » arrive avec `?champ=<id de l'obstacle fautif>` : l'état est
@@ -317,7 +350,8 @@ function Obstacles({ obstacles, relire }) {
     }
   }
   const ajouter = (
-    <button type="button" className="cal-lien-action" onClick={() => { GESTES.obstacle(document); relire() }}>
+    <button type="button" className="cal-lien-action" disabled={ferme} title={ferme ? RAISON_LECTURE_SEULE : undefined}
+      onClick={() => { GESTES.obstacle(document); relire() }}>
       + Ajouter
     </button>
   )
@@ -370,7 +404,7 @@ function useVuePlanALEntree(builderApi) {
 
 /** La barre d'outils flottante (bas, centrée) : 4 outils | annuler · rétablir | Plan · 3D. Le 2ᵉ outil dit ce
     qu'il fait : « Tracer un contour » sans toit (le tracé au clic est actif), « Ajouter un pan » avec un toit. */
-function BarreOutils({ outils, builderApi, relire, ajout, onAjout }) {
+function BarreOutils({ outils, builderApi, relire, ajout, onAjout, ferme = false }) {
   const [vueChoisie, setVueChoisie] = useState('plan')
   const vueToucheeRef = useVuePlanALEntree(builderApi)
   const geste = (nom) => () => { GESTES[nom](document); relire() }
@@ -381,21 +415,22 @@ function BarreOutils({ outils, builderApi, relire, ajout, onAjout }) {
     builderApi?.appliquerVue?.(v === '3d' ? 'trois-quarts' : 'dessus')
   }
   const avecToit = outils.ferme || Boolean(ajout)
+  const raison = ferme ? RAISON_LECTURE_SEULE : undefined // P89-3 — regarder, mesurer et changer de vue restent ouverts
   return (
     <CarteFlottante role="toolbar" aria-label="Outils du plan" className="cal-barre-outils-carte"
       data-testid="cal-barre-outils-carte">
       <Outil nom="selection" libelle="Sélectionner" presse={modeLibre && outils.ferme} onClick={geste('selection')} />
       {avecToit ? (
-        <Outil nom="trace" libelle="Ajouter un pan" presse={Boolean(ajout)} onClick={onAjout}
-          titre={ajout ? 'Annuler l’ajout du pan (Échap)' : 'Ajouter un pan : tracer un nouveau contour'} />
+        <Outil nom="trace" libelle="Ajouter un pan" presse={Boolean(ajout)} onClick={onAjout} desactive={ferme}
+          titre={raison ?? (ajout ? 'Annuler l’ajout du pan (Échap)' : 'Ajouter un pan : tracer un nouveau contour')} />
       ) : (
-        <Outil nom="trace" libelle="Tracer un contour" presse={modeLibre} onClick={geste('trace')} />
+        <Outil nom="trace" libelle="Tracer un contour" presse={modeLibre} onClick={geste('trace')} desactive={ferme} titre={raison} />
       )}
-      <Outil nom="obstacle" libelle="Ajouter un obstacle" presse={outils.obstacle} onClick={geste('obstacle')} />
+      <Outil nom="obstacle" libelle="Ajouter un obstacle" presse={outils.obstacle} onClick={geste('obstacle')} desactive={ferme} titre={raison} />
       <Outil nom="mesure" libelle="Mesurer" presse={outils.mesure} onClick={geste('mesure')} />
       <span className="cal-barre-outils-separateur" aria-hidden="true" />
-      <Outil nom="annuler" libelle="Annuler" desactive={!outils.annuler} onClick={geste('annuler')} />
-      <Outil nom="retablir" libelle="Rétablir" desactive={!outils.retablir} onClick={geste('retablir')} />
+      <Outil nom="annuler" libelle="Annuler" desactive={ferme || !outils.annuler} titre={raison} onClick={geste('annuler')} />
+      <Outil nom="retablir" libelle="Rétablir" desactive={ferme || !outils.retablir} titre={raison} onClick={geste('retablir')} />
       <span className="cal-barre-outils-separateur" aria-hidden="true" />
       <Segmente libelle="Vue" grand valeur={outils.vue ?? vueChoisie} onChange={changerVue}
         options={[{ valeur: 'plan', libelle: 'Plan' }, { valeur: '3d', libelle: '3D' }]} />
@@ -416,7 +451,7 @@ function Bulle({ titre, texte }) {
     déplacé (ACAL1445) : le moteur garde un déplacement dans son historique, `touche` est le premier instant où il le
     dit — et le reste, annuler jusqu'au début ne la ramène pas. Un tracé fait dans la séance la porte quelques
     secondes. Pendant l'ajout d'un pan, la bulle dit le geste suivant et comment l'annuler. */
-function BulleContour({ contourFerme, ferme, historique, ajout, horsEchelle = false }) {
+function BulleContour({ contourFerme, ferme, historique, ajout, horsEchelle = false, refuse = false }) {
   const [vue, setVue] = useState(0)
   const [touche, setTouche] = useState(false)
   if (touche && !ferme) setTouche(false)
@@ -426,7 +461,7 @@ function BulleContour({ contourFerme, ferme, historique, ajout, horsEchelle = fa
     const minuterie = window.setTimeout(() => setVue(contourFerme), DUREE_BULLE_MS)
     return () => window.clearTimeout(minuterie)
   }, [contourFerme])
-  if (horsEchelle) return <Bulle titre="Tracé à vérifier" texte={ALERTE_ECHELLE} />
+  if (horsEchelle) return <Bulle titre="Tracé à vérifier" texte={refuse ? ALERTE_REFUS : ALERTE_ECHELLE} />
   if (ajout) return <Bulle titre="Nouveau pan" texte={astuceAjout()} />
   // Ouvert tel quel (aucun tracé de la séance) : la bulle tient jusqu'au premier coin déplacé.
   if (!contourFerme) return ferme && !touche && !historique ? <Bulle titre="Contour tracé" texte={astuceContour()} /> : null
@@ -544,9 +579,10 @@ function ResumeCarte({ surface, pans, besoin }) {
 
 export default function EtapeToit({
   calepinageId, builderApi = null, documentVivant = null, lectureSeule = false, enregistreLe = null, contexte: servi = null, contexteEnCours = false,
-  action = null,
+  action = null, outilsFermes = false,
 }) {
   const [etat, relire] = useEtatToit()
+  const doc = useDocumentCalepinage(calepinageId) // une seule lecture : la carte de pente et le repli du formulaire de toit
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Panneaux (trois états ; le design-context de
   // l'atelier, `ecranProps.contexte`, prime — relu ici seulement sans lui, REP-995).
   const facture = useCibleFactures(calepinageId, servi, { attendre: contexteEnCours })
@@ -580,20 +616,33 @@ export default function EtapeToit({
     return () => statut?.removeAttribute('data-contredit')
   }, [horsEchelle])
   // Lot 70 — aucun pan (forme choisie sans « Créer le toit », rien tracé) : l'action suivante est désactivée, le motif DIT à côté.
-  const motifPied = horsEchelle ? MOTIF_ECHELLE : (etat.sansToit ? MOTIF_SANS_TOIT : null)
-  return (
-    <div className="cal-etape-toit">
+  const repliToit = !ajout && etat.cotes.mode === 'creer' && doc.etat === 'ok' && aUnChampAuSol(doc.document)
+  const creation = (
+    <>
       <div className="cal-toit-bloc cal-toit-bloc-forme">
         <SectionEtape titre="Forme" />
       </div>
-      <Dimensions cotes={ajout ? { ...ajout.cotes, desactive: true } : etat.cotes} relire={relire} pans={etat.pans} />
+      <Dimensions cotes={ajout || outilsFermes ? { ...(ajout ?? etat).cotes, desactive: true } : etat.cotes} relire={relire} pans={etat.pans} />
+    </>
+  )
+  const motifPied = horsEchelle ? MOTIF_ECHELLE : (etat.sansToit ? MOTIF_SANS_TOIT : null)
+  return (
+    <div className="cal-etape-toit">
+      {/* Lot 73 (sol-guide-2) — un champ AU SOL sans toit : « Créer le toit » n'est plus le geste principal (une commerciale le
+          validait par-dessus le champ) ; le formulaire reste monté, replié, le geste reste possible. */}
+      {repliToit ? (
+        <details className="cal-toit-pente-modifier" data-testid="cal-toit-creer-replie">
+          <summary>Ce calepinage est un champ au sol. Ajouter aussi un toit ?</summary>
+          {creation}
+        </details>
+      ) : creation}
       <div className="cal-toit-bloc cal-toit-bloc-pente">
-        <SectionEtape titre="Pente et orientation">
+        <SectionEtape titre={!etat.outils.ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document) ? 'Champ au sol' : 'Pente et orientation'}>
           <CartePente calepinageId={calepinageId} builderApi={builderApi} documentVivant={documentVivant}
-            lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme} />
+            lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>
       </div>
-      <Obstacles obstacles={etat.obstacles} relire={relire} />
+      <Obstacles obstacles={etat.obstacles} relire={relire} ferme={outilsFermes} />
       {motifPied && action && (
         <PiedEtape>
           <BoutonOr plein fleche disabled title={motifPied} aria-describedby="cal-toit-motif-pied" data-testid="cal-action-etape-suivante">
@@ -603,9 +652,9 @@ export default function EtapeToit({
         </PiedEtape>
       )}
       <SurCarte>
-        {!horsEchelle && <ResumeCarte surface={etat.surface} pans={etat.pans} besoin={besoinAffiche(facture)} />}
-        <BulleContour contourFerme={etat.contourFerme} ferme={etat.outils.ferme} historique={etat.outils.annuler} ajout={ajout} horsEchelle={etat.horsEchelle} />
-        <BarreOutils outils={etat.outils} builderApi={builderApi} relire={relire} ajout={ajout} onAjout={basculerAjout} />
+        {!horsEchelle && <ResumeCarte surface={etat.surface} pans={etat.pans} besoin={estAtelierPompage(servi) ? null : besoinAffiche(facture)} />}
+        <BulleContour contourFerme={etat.contourFerme} ferme={etat.outils.ferme} historique={etat.outils.annuler} ajout={ajout} horsEchelle={etat.horsEchelle} refuse={etat.traceRefuse} />
+        <BarreOutils outils={etat.outils} builderApi={builderApi} relire={relire} ajout={ajout} onAjout={basculerAjout} ferme={outilsFermes} />
         <BlocSoleil soleil={etat.soleil} />
       </SurCarte>
     </div>

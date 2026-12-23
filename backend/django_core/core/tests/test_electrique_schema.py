@@ -13,6 +13,7 @@ pans, hybride avec batterie.
 Aucune base de données : ``unittest`` pur.
 """
 
+import dataclasses
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -636,6 +637,30 @@ class LeTableauEstLaListeDesProtections(unittest.TestCase):
             for cable in resultat.cables:
                 self.assertIn(cable.repere, textes)
 
+    def test_une_longueur_inconnue_se_dit_non_calculee(self):
+        entree = dataclasses.replace(_mono_reseau(), dc_m=0.0, ac_m=0.0)
+        resultat = concevoir(entree)
+        self.assertTrue(resultat.cables)
+        quantites = [ligne[3] for ligne in lignes_tableau(resultat)]
+        self.assertEqual(quantites[-len(resultat.cables):],
+                         ["non calculée"] * len(resultat.cables))
+        self.assertNotIn("0,0 m", _textes(rendre_schema(entree, resultat)))
+
+    def test_le_parafoudre_dc_sans_longueur_est_note_a_confirmer(self):
+        texte = ("parafoudre DC : à confirmer à la visite — longueur de la "
+                 "liaison DC non relevée")
+        for dc_m, attendu in ((0.0, 1), (9.0, 0), (30.0, 0)):
+            entree = dataclasses.replace(_mono_reseau(), dc_m=dc_m)
+            resultat = concevoir(entree)
+            for standard in (False, True):
+                with self.subTest(dc_m=dc_m, standard=standard):
+                    svg = rendre_schema(entree, resultat, standard=standard)
+                    self.assertEqual(_textes(svg).count(texte), attendu)
+                    self.assertEqual(svg.count("data-note="), attendu)
+                    self.assertEqual(
+                        svg.count("<g data-cable="),
+                        0 if standard else len(resultat.cables))
+
     def test_le_tableau_a_ses_entetes(self):
         entree = _mono_reseau()
         textes = _textes(rendre_schema(entree, concevoir(entree)))
@@ -799,10 +824,15 @@ class CartoucheEtSurcharges(unittest.TestCase):
             "date": "14/08/2026", "indice": "B"})
         textes = _textes(svg)
         for attendu in ("Client", "Référence", "Puissance crête", "Date",
-                        "Indice", "Brouillon — dossier technique",
+                        "Indice", "Schéma de principe",
                         "SARL Exemple", "DEV-2026-0042", "14/08/2026", "B",
                         "4,40 kWc"):
             self.assertIn(attendu, textes)
+        # Aucune mention interne sur un document remis (R92-10) : ni ligne
+        # « Moteur », ni version, ni « Brouillon ».
+        self.assertNotIn("Moteur", textes)
+        self.assertNotIn("v%s" % concevoir(entree).version_moteur, textes)
+        self.assertNotIn("Brouillon", svg)
 
     def test_sans_cartouche_le_rendu_reste_valide(self):
         entree = _mono_reseau()
@@ -940,6 +970,23 @@ class LeDocumentSchemaElectrique(unittest.TestCase):
             self.assertEqual(_formes(doc[cle]), _formes(avec[cle]), cle)
         self.assertEqual(_formes(doc["coffret_ac"]["organes"][0]),
                          _formes(avec["coffret_ac"]["organes"][0]))
+
+    def test_le_parafoudre_dc_sans_longueur_est_dans_le_coffret(self):
+        from core.electrique.schema_electrique import rendre_schema_electrique_svg
+        for dc_m, attendu in ((0.0, "à confirmer à la visite"), (9.0, None)):
+            doc = self._doc(dataclasses.replace(_hybride_batterie(), dc_m=dc_m))
+            organes = [o for o in doc["coffret_dc"]["organes"]
+                       if o["clef"] == "parafoudre_dc"]
+            with self.subTest(dc_m=dc_m):
+                self.assertEqual([o["calibre"] for o in organes],
+                                 [attendu] if attendu else [])
+                self.assertEqual("à confirmer à la visite"
+                                 in rendre_schema_electrique_svg(doc),
+                                 bool(attendu))
+
+    def test_douze_chaines_ont_douze_couleurs_distinctes(self):
+        from core.electrique.schema_electrique import couleur_de_chaine
+        self.assertEqual(len({couleur_de_chaine(n) for n in range(1, 13)}), 12)
 
     def test_quatre_chaines_sur_deux_entrees_colorees_par_la_palette(self):
         from core.electrique.schema import PALETTE_CHAINES
@@ -1211,6 +1258,16 @@ class LeDessinDuSchemaElectrique(unittest.TestCase):
         self.assertIn("Onduleur hybride Deye", textes)
         self.assertFalse([t for t in textes if t.startswith("Deye Onduleur")])
         self.assertFalse([t for t in textes if t in ("kV", "kA", "V")])
+
+    def test_le_pdf_detaille_les_dix_chaines(self):
+        from core.electrique.schema_electrique import (
+            document_schema_electrique, rendre_schema_electrique_svg)
+        entree = _triphase_deux_pans()
+        doc = document_schema_electrique(entree, concevoir(entree), chaines=self._chaines(10))
+        textes = _textes(rendre_schema_electrique_svg(doc, "fr", detailler_les_chaines=True))
+        for numero in range(1, 11):
+            self.assertIn("Chaîne %d · 12 panneaux" % numero, textes)
+        self.assertFalse([t for t in textes if t.startswith("+ ")])
 
     def test_hauteur_bornee_et_suite_aux_vrais_totaux(self):
         """SCHEL-B4 (revue) — 8, 16 ou 30 chaînes : la planche de l'annexe garde

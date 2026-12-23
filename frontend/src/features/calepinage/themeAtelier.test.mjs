@@ -4,7 +4,10 @@
 //   node --test src/features/calepinage/themeAtelier.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync as lireBrut } from 'node:fs'
+
+// Les feuilles se lisent en fins de ligne « LF », quel que soit le poste (Windows les extrait en CRLF).
+const readFileSync = (url, codage) => lireBrut(url, codage).replace(/\r\n/g, '\n')
 
 const css = readFileSync(new URL('../../styles/roofbuilder.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -851,16 +854,16 @@ test('ACAL1982 : téléphone court, la note d’état tient sur une ligne tronqu
 })
 
 // ACAL1348 — téléphone (390 × 844) : « Enregistrer » est AU-DESSUS de « Générer le devis » (top strictement plus petit),
-// pas seulement à sa gauche sur la même rangée. L'état d'enregistrement prend toute sa rangée du bandeau ; le devis,
-// placé après lui, passe donc à la rangée suivante. La hauteur rendue se mesure au navigateur
+// pas seulement à sa gauche sur la même rangée. L'état d'enregistrement est sur la première rangée (Y-5), la cale de
+// largeur entière vient après lui et le devis après la cale : il passe donc à la rangée suivante. La hauteur rendue se mesure au navigateur
 // (`e2e/calepinage-mesures-ecran.spec.js`) : ce test garde la RÈGLE.
-test('ACAL1348 : téléphone, l’état d’enregistrement occupe sa rangée et « Générer le devis » passe dessous', () => {
+test('ACAL1348 : téléphone, l’état d’enregistrement est sur une rangée et « Générer le devis » passe dessous', () => {
   const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
   const enr = tel.filter((r) => /\.cal-barre-enregistrement$/.test(r.sel)).map((r) => declarations(r.corps)).pop()
   const devis = tel.filter((r) => /\.cal-barre-projet \.cal-bouton-devis$/.test(r.sel)).map((r) => declarations(r.corps)).pop()
   assert.ok(enr && devis, 'règles de la barre au téléphone')
-  assert.ok(Number(enr.order) < Number(devis.order), 'l’enregistrement se lit avant le devis')
-  assert.equal(enr['flex-basis'], '100%', 'l’enregistrement seul sur sa rangée : le devis passe dessous')
+  const cale = tel.filter((r) => /\.cal-barre-espace$/.test(r.sel)).map((r) => declarations(r.corps)).find((d) => d['flex-basis'])
+  assert.ok(Number(enr.order) < Number(cale.order) && Number(cale.order) < Number(devis.order), 'la cale sépare les deux rangées')
 })
 
 // Lot 52 (rejeu 21, point 4 ; dossier 1980, 390 × 664, Expert, étape Toit, tiroir ouvert) — la barre des étapes était à y 632-696,
@@ -1355,16 +1358,10 @@ const reglesDesBlocs = (src, entete) => src.replace(/\r\n/g, '\n').split(entete)
 const auTelephone = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
   '@media (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
 
-// R41-14 — 390 × 664, étape Résultats simulée : le pied est posé au pied du cadre plein, HORS du conteneur `.cal-res`, ses
-// requêtes @container ne l'atteignent pas ; la carte d'action gardait 330 px, la phrase serrée sur ~12 px étirait la rangée et
-// le bouton (330 × 390). Mutant : retirer le bloc du téléphone ⇒ échec.
+// R41-14 — 390 × 664 : le pied est HORS de `.cal-res` (ses @container ne l'atteignent pas) ; il s'empile, le bouton garde 52 px. Mutant : retirer le bloc.
 test('R41-14 : téléphone, le pied de Résultats s’empile et « Préparer les documents » garde sa hauteur de bouton (52 px)', () => {
-  assert.equal(auTelephone('.cal-res-pied')['flex-direction'], 'column')
   const cta = auTelephone('.cal-res-pied > .cal-res-cta')
-  assert.equal(cta.width, 'auto')
-  assert.equal(px(cta['min-height']), 52)
-  assert.equal(cta.flex, 'none')
-  assert.equal(auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height'], '0')
+  assert.deepEqual([auTelephone('.cal-res-pied')['flex-direction'], cta.width, px(cta['min-height']), cta.flex, auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height']], ['column', 'auto', 52, 'none', '0'])
 })
 
 // R41-19 — 1 180 × 820, étape Toit : « 21 décembre · 12 h » (122 px mesurés au rejeu, 14 px gras) dans une carte bornée à
@@ -1399,12 +1396,12 @@ test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Solei
 })
 
 // R41-25 — 390 × 664 : le titre du projet (`.cal-projet-titre`, nowrap + ellipsis dans 50-coque-atelier.css) n'avait que
-// 127 px à côté du retour et de Guidé | Expert : 250 px de nom coupés en « … ». Au téléphone il passe à la ligne, entier.
-// Mutant : retirer le bloc R41-25 de 56-coque-responsive.css ⇒ échec.
-test('R41-25 : téléphone, le titre du projet passe à la ligne au lieu d’être coupé', () => {
+// 127 px à côté du retour et de Guidé | Expert. Y-5 (bandeau de 205 px sur 844) remplace le retour à la ligne : une ligne en
+// « … », le nom entier reste dans la liste des calepinages. Mutant : retirer le bloc Y-5 de 56-coque-responsive.css ⇒ échec.
+test('Y-5 (ex R41-25) : téléphone, le titre du projet tient sur une ligne avec une ellipse propre', () => {
   const titre = auTelephone('.cal-coque .cal-projet-titre')
-  assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['normal', 'visible', 'clip'])
-  assert.equal(titre['overflow-wrap'], 'anywhere')
+  assert.deepEqual([titre['white-space'], titre.overflow, titre['text-overflow']], ['nowrap', 'hidden', 'ellipsis'])
+  assert.equal(titre['font-size'], '0.875rem')
 })
 
 // R41-26 — 390 × 664, tracé en cours : (a) la consigne (#rp9-status, 489 px de texte dans 308) était coupée en « … » par la
@@ -1833,13 +1830,13 @@ test('F29-1 : les bornes « 8 h » / « 16 h » du curseur du soleil ne se casse
 })
 
 // Lot 69 (390 × 844) — la ligne « 12 panneaux · 8,52 kWc · … » du bandeau passait sur trois lignes (quatre lignes de texte avec
-// le nom) : au téléphone elle tient sur UNE ligne en « … » ; le NOM reste entier (R41-25). Les bornes du curseur du soleil
+// le nom) : au téléphone elle tient sur UNE ligne en « … », comme le nom (Y-5). Les bornes du curseur du soleil
 // ne se touchent plus (« 5 h21 juin · 12 h19 h ») : un écart de 8 px les sépare.
-test('Lot 69 : téléphone, sous-titre du projet sur une ligne (nom entier) ; bornes du curseur du soleil espacées', () => {
+test('Lot 69 : téléphone, sous-titre et nom du projet sur une ligne ; bornes du curseur du soleil espacées', () => {
   const sous = Object.assign({}, auTelephone('.cal-coque .cal-projet-sous-titre'), auTelephoneFin('.cal-coque .cal-projet-sous-titre'))
-  // Lot 69 (constat 12) : deux lignes au plus (la puissance et son unité se lisent), plus une seule.
-  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow'], sous['-webkit-line-clamp']], ['normal', 'hidden', 'ellipsis', '2'])
-  assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'normal')
+  // Y-5 : une seule ligne (remplace les deux lignes du constat 12) ; la puissance se relit à l'étape Panneaux.
+  assert.deepEqual([sous['white-space'], sous.overflow, sous['text-overflow'], sous['-webkit-line-clamp']], ['nowrap', 'hidden', 'ellipsis', undefined])
+  assert.equal(auTelephone('.cal-coque .cal-projet-titre')['white-space'], 'nowrap')
   const tete = valeursFeuille(feuille('calepinage/52-etape-panneaux.css'), '.cal-coque .cal-pan-curseur-tete')
   assert.equal(tete.gap, '8px')
 })
@@ -2024,12 +2021,12 @@ const auTelephoneFin = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuill
   '@media all and (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
 
 // Lot 69 (parcours 390 × 844, constats 6a, 6b, 12) — le paragraphe « Site non localisé » est un enfant DIRECT du contenu du bandeau
-// (ToitureDesign.jsx) : sa borne à deux lignes vise `> p`, à toutes les étapes ; la pastille des chaînes ne rogne plus son
+// (ToitureDesign.jsx) : Y-1, il se lit en entier (ni borne ni débordement caché), à toutes les étapes ; la pastille des chaînes ne rogne plus son
 // contenu ; la barre d'actions de l'étape Électrique passe à la ligne au lieu de défiler. Mutant : retirer le bloc de fin de feuille.
-test('Lot 69 : téléphone, « Site non localisé » borné à deux lignes, pastille des chaînes entière, barre d’actions à la ligne', () => {
+test('Lot 69 : téléphone, « Site non localisé » jamais tranché, pastille des chaînes entière, barre d’actions à la ligne', () => {
   const alerte = auTelephoneFin(".cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert'])")
-  assert.equal(alerte['-webkit-line-clamp'], '2')
-  assert.equal(alerte.overflow, 'hidden')
+  assert.equal(alerte['-webkit-line-clamp'], undefined)
+  assert.equal(alerte.overflow, 'visible')
   assert.equal(alerte['line-height'], '20px')
   const pastille = auTelephoneFin(".cal-coque.cal-coque[data-etape='electrique'] .cal-coque-sur-carte .cel-pastille")
   assert.equal(pastille.height, 'auto')

@@ -87,6 +87,9 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
     // l'ANCIENNE version et va changer sans enregistrement (« 10 kW » puis « 15 kW » sur le même état) : il n'est pas chiffré.
     if (!pompage && resultat?.conception?.en_recalcul === true) return 'onduleur en recalcul'
     const texte = pompage ? '' : texteOnduleurs(resultat?.electrique?.onduleurs)
+    // Lot 69 (onduleur-sol) — pose présente, aucun onduleur retenu : le serveur le SERT (`electrique.onduleur_a_designer`,
+    // `services/electrique.py::resultat_calepinage`, contrat `calepinage_resultat.json`) ; l'en-tête ne se tait plus.
+    if (!texte && !pompage && resultat?.electrique?.onduleur_a_designer === true) return 'onduleur à désigner'
     const couple = texte ? etatCoupleServi(resultat) : null
     return couple ? `${texte} ${couple.texte}` : texte // la raison est sur la carte Électrique : l'en-tête tient sur une ligne
   }
@@ -98,18 +101,22 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
   const kwc = Number(resultat?.pose?.kwc)
   const enregistree = n > 0 && kwc > 0
     ? [mots(n), `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`, onduleurs()].filter(Boolean).join(' · ') : ''
-  // Lot 69 (parcours suite, point 4) — module changé sans enregistrer : 7 panneaux des deux côtés, mais la carte disait
-  // 4,97 kWc (pose à l'écran) et l'en-tête 5,01 kWc (pose enregistrée), sans le nommer. L'état en cours est lu sur la MÊME
-  // source que la carte (la pose vivante : panneaux ET kWc) et dit en premier ; l'enregistré, quand il diffère, est nommé
-  // « enregistré : … ». Un écart de kWc à nombre égal est un écart : il se dit comme un autre nombre de panneaux.
+  // Lot 69 (parcours suite, point 4) — l'état en cours est lu sur la MÊME source que la carte (la pose vivante : panneaux ET
+  // kWc) et dit en premier. ACAL2155 (lot 73) — la valeur enregistrée vient en second, plus discrète, et ne répète que ce qui
+  // a changé : « 6 panneaux · 4,26 kWc — enregistré : 4,29 kWc » (un seul bout de phrase, une ligne à 1440 px).
   if (vivante && Number.isFinite(vivante.panneaux)) {
     const brouillon = Math.max(0, Math.trunc(vivante.panneaux))
     const kwcVivant = brouillon > 0 && typeof vivante.kwc === 'string' ? vivante.kwc.trim() : ''
     const enCours = brouillon > 0 ? [mots(brouillon), kwcVivant].filter(Boolean).join(' · ') : 'aucun panneau'
     if (!enregistree) return brouillon > 0 ? `non enregistré : ${enCours}` : 'Aucun panneau posé'
-    const memeKwc = !kwcVivant || kwcVivant === `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`
-    if (brouillon === n && memeKwc) return enregistree
-    return `non enregistré : ${enCours} · enregistré : ${enregistree}`
+    const kwcEnregistre = `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`
+    const autrePanneaux = brouillon !== n
+    // Un kWc vivant INCONNU (`kwc: null`), à nombre de panneaux égal, n'est jamais un écart : seul un kWc lu et différent est redit.
+    const autreKwc = kwcVivant ? kwcVivant !== kwcEnregistre : autrePanneaux
+    if (!autrePanneaux && !autreKwc) return enregistree
+    const aPart = [autrePanneaux ? mots(n) : '', autreKwc ? kwcEnregistre : ''].filter(Boolean).join(' · ')
+    const onduleur = brouillon > 0 ? onduleurs() : ''
+    return `${[enCours, onduleur].filter(Boolean).join(' · ')} — enregistré : ${aPart}`
   }
   return enregistree
 }

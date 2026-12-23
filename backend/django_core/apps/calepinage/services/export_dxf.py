@@ -51,6 +51,9 @@ from __future__ import annotations
 
 import math
 
+from .feuille_surface_terrain import centres_des_tables, titre_de_surface
+from .numeros_chaines import numeros_affichage
+
 __all__ = [
     'CALQUE_TOITURE', 'CALQUE_OBSTACLES', 'CALQUE_MODULES', 'CALQUE_COTES',
     'CALQUES', 'octets_dxf', 'exporter_dxf',
@@ -266,11 +269,15 @@ def _surfaces_de_pose(document, espace, geometrie):
             espace.add_lwpolyline(
                 [place(coin) for coin in coins], close=True,
                 dxfattribs=attributs)
+        # P99-09 — chaque table porte le même repère que sur le plan de pose.
+        for repere, centre in centres_des_tables(surface['coins_tables']):
+            espace.add_text(repere, height=HAUTEUR_TEXTE_M, dxfattribs=attributs).set_placement(
+                place(centre))
         modules = surface['modules']
         espace.add_text(
-            '%s (%s) — %s module(s), repère local' % (
-                surface['libelle'],
-                LIBELLE_GENRE_SURFACE.get(surface['kind'], surface['kind']),
+            '%s — %s module(s)' % (
+                titre_de_surface(surface['libelle'],
+                                 LIBELLE_GENRE_SURFACE.get(surface['kind'], surface['kind'])),
                 modules if modules is not None else 'non publié'),
             height=HAUTEUR_TEXTE_M, dxfattribs=attributs).set_placement(
                 place((sx0, sy1 + HAUTEUR_TEXTE_M * 2.0)))
@@ -348,7 +355,7 @@ def _inserer_module(document, espace, module, blocs, attributs, *,
             rotation=math.degrees(math.atan2(by - ay, bx - ax))))
     if valeurs is None:
         valeurs = dict(zip(ATTRIBUTS_MODULE, (
-            module.get('chaine'), module.get('mppt'),
+            _chaine_ecrite(module), module.get('mppt'),
             module.get('onduleur'), module.get('rang'))))
     insert.add_auto_attribs({
         balise: '' if valeurs.get(balise) is None else str(valeurs[balise])
@@ -360,7 +367,7 @@ def _chaine_ecrite(module):
     « C<chaîne> »), ``None`` quand il n'en écrit aucune. LA seule règle : l'écriture du calque et
     l'indicateur ``dxf_porte_les_chaines`` de la liste des sorties la lisent ici toutes les deux."""
     chaine = module.get('chaine')
-    return None if chaine in (None, '') else chaine
+    return None if chaine in (None, '') else module.get('chaine_affichee', chaine)  # D-ACAL-315
 
 
 def _inserer_point_module(document, espace, centre, blocs, attributs,
@@ -445,7 +452,7 @@ def _calque_chaines(document, espace, chaines):
             espace.add_lwpolyline(list(module['coins']), close=True,
                                   dxfattribs=attributs)
         _inserer_module(document, espace, module, blocs, attributs)
-        repere = 'C%s%s' % (module['chaine'], '*' if module.get('manuel')
+        repere = 'C%s%s' % (_chaine_ecrite(module), '*' if module.get('manuel')
                             else '')
         espace.add_text(repere, height=HAUTEUR_REPERE_CHAINE_M,
                         dxfattribs=dict(attributs)).set_placement(
@@ -546,6 +553,7 @@ def _modules_numerotes(roof_layout, geometrie, affectation=None):
              if isinstance(ligne, dict)
              and isinstance(ligne.get('module'), str)}
     modules = []
+    affiches = numeros_affichage([{'chaine': chaine} for chaine in table.values()])
     for module in _modules_du_plan(roof_layout, geometrie):
         try:
             numero = int(module['module'].rsplit('#', 1)[1])
@@ -553,7 +561,8 @@ def _modules_numerotes(roof_layout, geometrie, affectation=None):
             numero = None
         modules.append(dict(module, numero=numero,
                             pan=noms.get(module['pan']) or module['pan'],
-                            chaine=table.get(module['module'])))
+                            chaine=table.get(module['module']),
+                            chaine_affichee=affiches.get(table.get(module['module']))))
     return modules
 
 
@@ -597,11 +606,13 @@ def exporter_dxf(calepinage, *, affectation=None):
     ``equipements.conception_en_recalcul``), le calque ``PROVISOIRE`` le dit.
     """
     from .equipements import MENTION_EN_RECALCUL, conception_en_recalcul
-    from .provenance_document import lignes_de_provenance
+    from .provenance_document import (
+        lignes_de_provenance, sans_les_internes)
 
     geometrie, modules = _geometrie_et_modules(calepinage, affectation)
     return octets_dxf(
-        geometrie, provenance=lignes_de_provenance(calepinage),
+        geometrie,
+        provenance=sans_les_internes(lignes_de_provenance(calepinage)),
         modules=modules,
         mention=MENTION_EN_RECALCUL if conception_en_recalcul(calepinage) else None)
 

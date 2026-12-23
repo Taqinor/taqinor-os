@@ -281,6 +281,30 @@ def _deja_remise(calepinage, code, langue, empreinte):
     return None
 
 
+def octets_de_la_version_a_jour(calepinage, code, langue=None):
+    """Les octets de la version REMISE de ``code``, si elle porte encore
+    l'empreinte des entrées d'aujourd'hui — sinon ``None`` (à rendre).
+
+    Lecture seule. Un magasin ou une empreinte illisible vaut ``None`` : la
+    pièce se rend alors comme si rien n'était rangé."""
+    try:
+        if not _attachments_du_document(calepinage, code).exists():
+            return None
+        piece = _deja_remise(
+            calepinage, code, _langue_propre(langue),
+            empreinte_courante(calepinage, code, langue))
+        if piece is None:
+            return None
+        from apps.records.storage import fetch_attachment
+
+        octets, erreur = fetch_attachment(piece.file_key)
+    except Exception:
+        logger.exception('version rangée illisible (calepinage %s, %s)',
+                         calepinage.pk, code)
+        return None
+    return None if erreur or not octets else bytes(octets)
+
+
 def enregistrer_version_document(calepinage, *, code, octets, langue=None,
                                  user=None, empreinte=None, extension='pdf',
                                  mime='application/pdf'):

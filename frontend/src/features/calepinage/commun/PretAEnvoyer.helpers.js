@@ -5,6 +5,7 @@
 
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { libelleEtat } from '../electrique/etatVerdict'
+import { heureMaroc } from '../../../lib/dateLocale'
 
 export const GROUPES = [
   { cle: 'toit', libelle: 'Toit' },
@@ -86,8 +87,8 @@ export function etatPret(controles, nARegler = null, mot = 'point') {
 export const MESSAGE_ECHEC = 'Le contrôle « Prêt à envoyer ? » n’a pas pu être lu.'
 export const MESSAGE_LENT = 'Le contrôle prend plus de temps que prévu.'
 export const estDelaiDepasse = (err) => err?.code === 'ECONNABORTED' || /timeout/i.test(String(err?.message ?? ''))
-/** L'heure d'une lecture servie, « HH:MM » (l'heure locale du poste). */
-export const heureDe = (date) => date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+/** L'heure d'une lecture servie, « HH:MM » (l'heure du Maroc, celle des documents — P94-08). */
+export const heureDe = (date) => heureMaroc(date)
 
 /** H3 — l'ordre d'une liste : bloquant, à régler, bon, puis info ; STABLE à état égal. */
 const RANG_LISTE = { bloquant: 0, a_regler: 1, ok: 2, info: 3 }
@@ -133,6 +134,13 @@ export function valeurAffichee(controle) {
   const n = nombreDePointsDuDossier(controle)
   return n > 0 ? libelleEtat('bloquant', n).libelle : texte
 }
+
+/* ACAL2154 — une ligne de chaîne « Non évaluée : chaînes non calculées » SANS cause nommée (ni matériel absent, ni fiche
+   incomplète : rien à régler ailleurs) attend l'affectation des chaînes : la ligne invite à les affecter, au panneau qui le fait. */
+const CODES_CHAINE = ['tension_froid', 'tension_chaud', 'courant_entree']
+export const CIBLE_AFFECTATION = { etape: 'panneaux', onglet: 'affectation', champ: '' }
+export const inviteAAffecter = (c) => (CODES_CHAINE.includes(c?.code) && c.etat === 'info' && !c.cause
+  && /chaînes non calculées/i.test(c.valeur_texte || '') ? CIBLE_AFFECTATION : null)
 
 /** La cible de « Régler » : celle du premier point servi quand il en porte une, sinon celle du contrôle. */
 export function cibleDuReglage(controle) {

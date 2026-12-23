@@ -3980,6 +3980,7 @@
     "statut": "failed",
     "progress_pct": 100,
     "message_erreur": "Simulation refusée : un réglage requis est absent.",
+    "termine_le": "2026-12-22T19:35:12+01:00",
     "resultat": null,
     "elements": [
       {
@@ -3998,6 +3999,7 @@
     "statut": "done",
     "progress_pct": 100,
     "message_erreur": "",
+    "termine_le": null,
     "resultat": {
       "calepinage": 1,
       "variante": null,
@@ -4055,7 +4057,7 @@
       },
       {
         "champ": "site.pin",
-        "motif": "Position du site manquante : posez l'épingle du site sur la carte ou renseignez la ville du lead. La météo se demande à une latitude et une longitude, elles ne se devinent pas.",
+        "motif": "Position du site manquante : à l'étape Toit, posez l'épingle du site sur la carte (cherchez l'adresse puis cliquez « Localiser »), ou renseignez la ville du lead (champ Ville de sa fiche). La météo se demande à une latitude et une longitude, elles ne se devinent pas.",
         "cible": null
       }
     ]
@@ -4092,5 +4094,6 @@
   },
   "refus_variante_introuvable": {
     "detail": "Introuvable."
-  }
+  },
+  "termine_le_note": "Lot 73 (P87-2) — `termine_le` (ISO 8601, `null` tant que le job n'a pas échoué) : l'heure de l'échec, dite à l'écran. `simulation_automatique.dernier_echec.le` la redit après un rechargement."
 }

@@ -37,7 +37,7 @@ describe('Task 1 — curseur de correction fine du sens de la pente', () => {
   it('le script câble le curseur : normalisation 0–359, sync chips/lecture, recompute pente', () => {
     expect(tool).toContain("rp9-facing-range");
     expect(tool).toContain("rp9-facing-value");
-    expect(tool).toContain('const facingName');
+    expect(tool).toContain('function facingName');
     // normalisation modulo 360 (jamais de rejet d'un nombre tapé)
     expect(tool).toMatch(/facingAzimuthDeg = \(\(v % 360\) \+ 360\) % 360/);
     // sur input pente fermée → re-résolution

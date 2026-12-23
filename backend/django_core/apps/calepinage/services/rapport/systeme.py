@@ -49,7 +49,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi, valeur_imprimable
+from . import angle_deg_fr, nombre_tel_que_servi, phrase_batterie_du_devis, valeur_imprimable
 
 __all__ = [
     'CSS_SECTION', 'MENTION_FICHE_NON_RENSEIGNE', 'MENTION_PDF_ABSENT',
@@ -138,22 +138,22 @@ def _table_pans(pans, langue):
         % (escape(str(pan.get('pan') or '')),
            nombre_tel_que_servi(pan.get('modules'), langue),
            nombre_tel_que_servi(pan.get('kwc'), langue),
-           nombre_tel_que_servi(pan.get('azimut_deg'), langue),
-           nombre_tel_que_servi(pan.get('inclinaison_deg'), langue))
+           angle_deg_fr(pan.get('azimut_deg'), langue),
+           angle_deg_fr(pan.get('inclinaison_deg'), langue))
         for pan in pans if isinstance(pan, dict))
     return '<table class="systeme-pans">%s%s</table>' % (entete, lignes)
 
 
-def _table_onduleurs(onduleurs, langue, verdicts=()):
+def _table_onduleurs(onduleurs, langue, verdicts=(), mot='Onduleur'):
     # Lot 22 (R62 défaut 2) — le mot vient des MÊMES verdicts que la section
     # électrique (``electrique.cellule_conformite``), jamais « oui » seul.
     from .electrique import cellule_conformite
 
     entete = (
-        '<tr><th>Onduleur</th><th class="num">Taille (kW)</th>'
+        '<tr><th>%s</th><th class="num">Taille (kW)</th>'
         '<th class="num">Nombre</th><th class="num">DC (kWc)</th>'
         '<th class="num">Ratio DC/AC</th><th class="num">Entrées MPPT</th>'
-        '<th>Conformité</th></tr>')
+        '<th>Conformité</th></tr>') % mot
     lignes = []
     for onduleur in onduleurs:
         if not isinstance(onduleur, dict):
@@ -197,7 +197,7 @@ def _bloc_batterie(batterie, langue):
             % (entete, lignes))
 
 
-def _html_annexe_equipements(equipements, langue='fr'):
+def _html_annexe_equipements(equipements, langue='fr', pompage=False):
     """L'annexe champ par champ des fiches RETENUES — pure, aucune base lue.
 
     ``equipements`` a la forme du contrat ``calepinage_equipements.json``
@@ -213,7 +213,8 @@ def _html_annexe_equipements(equipements, langue='fr'):
     if not isinstance(equipements, dict):
         return ''
     blocs = []
-    for famille in ('panneau', 'onduleur', 'batterie', 'optimiseur'):
+    for famille in ('panneau', 'onduleur', 'optimiseur') if pompage else (
+            'panneau', 'onduleur', 'batterie', 'optimiseur'):
         bloc = equipements.get(famille)
         if not isinstance(bloc, dict):
             continue
@@ -231,7 +232,7 @@ def _html_annexe_equipements(equipements, langue='fr'):
             '<tr class="manquant"><th>%s</th><td>%s</td></tr>'
             % (_libelle_champ(champ), escape(MENTION_FICHE_NON_RENSEIGNE))
             for champ in manquants)
-        titre = escape(LIBELLE_FAMILLE.get(famille, famille))
+        titre = escape('Variateur' if pompage and famille == 'onduleur' else LIBELLE_FAMILLE.get(famille, famille))
         designation = escape(str(bloc.get('designation') or ''))
         blocs.append(
             '<table class="annexe-fiche"><caption>%s — %s</caption>%s'
@@ -257,6 +258,7 @@ def html_de_section(contexte):
     langue = contexte.get('langue') or 'fr'
     pose = resultat.get('pose') or {}
     electrique = resultat.get('electrique') or {}
+    pompage = bool(contexte.get('pompage'))
 
     blocs = ['<p class="grandeur">%s modules posés — %s kWc</p>' % (
         nombre_tel_que_servi(pose.get('total_modules'), langue),
@@ -268,15 +270,21 @@ def html_de_section(contexte):
     onduleurs = [o for o in electrique.get('onduleurs') or ()
                  if isinstance(o, dict)]
     if onduleurs:
-        blocs.append('<h3>Onduleurs</h3>')
+        # En pompage il n'y a ni onduleur ni batterie : le matériel servi là est un variateur.
+        mot = 'Variateur' if pompage else 'Onduleur'
+        blocs.append('<h3>%ss</h3>' % mot)
         blocs.append(_table_onduleurs(onduleurs, langue,
-                                      electrique.get('verdicts')))
+                                      electrique.get('verdicts'), mot))
 
-    blocs.append(_bloc_batterie(resultat.get('batterie'), langue))
+    blocs.append('' if pompage else _bloc_batterie(resultat.get('batterie'), langue))
+    # P94-02 — la batterie vendue par le devis lié et que la simulation n'a pas comptée est nommée ici aussi.
+    sans_celle_du_devis = '' if pompage else phrase_batterie_du_devis(resultat)
+    if sans_celle_du_devis:
+        blocs.append('<p class="note">%s</p>' % sans_celle_du_devis)
 
     equipements = resultat.get('equipements')
     if equipements:
-        blocs.append(_html_annexe_equipements(equipements, langue))
+        blocs.append(_html_annexe_equipements(equipements, langue, pompage))
 
     # ACAL226 - une fiche retenue SANS PDF constructeur n'ajoute aucune page
     # a l'annexe : elle est DITE ici, jamais passee sous silence.
@@ -311,12 +319,17 @@ def annexes_pdf(calepinage):
     """
     from apps.stock.selectors import get_produit_scoped
 
+    from ..batterie_du_dossier import fiches_de_batterie
     from ..equipements import FAMILLES
 
     equipements = _equipements_pour_rapport(calepinage)
     company = getattr(calepinage, 'company', None)
     annexes = []
     for famille in FAMILLES:
+        if famille == 'batterie':  # P94-02 — LA décision du dossier : chaque batterie du bordereau, pas une de plus
+            annexes.extend(_entree_annexe(famille, batterie['designation'], batterie['produit'])
+                           for batterie in fiches_de_batterie(calepinage))
+            continue
         bloc = equipements.get(famille)
         if not isinstance(bloc, dict) or not bloc.get('produit'):
             continue

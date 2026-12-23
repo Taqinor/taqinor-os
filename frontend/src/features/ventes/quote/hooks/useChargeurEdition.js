@@ -103,7 +103,9 @@ export function useChargeurEdition(ctx) {
                      etude_params: etudeParamsBatteries(d.etude_params),
                      // ADEV123/ADEV125 — les suppositions DITES à la création du
                      // devis automatique (contrat devis_journal_auto.json).
-                     suppositions_auto: d.etude_params?.journal_auto?.alertes ?? [],
+                     // Lot 69 : suivies de la ville de production supposée, servie par le serveur.
+                     suppositions_auto: [...(d.etude_params?.journal_auto?.alertes ?? []),
+                                         ...(d.alerte_ville_production ? [d.alerte_ville_production] : [])],
                      layout_nb_panneaux: d.layout_nb_panneaux ?? null,
                      lineIds: (d.lignes ?? []).map(l => l.id) })
       // QJR658 — LE MAPPEUR EST UN MODULE PUR (`quote/etatDevis.js`,

@@ -108,7 +108,7 @@ import {
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } from './dom';
 import { chiffrageDeLaPose, signatureDePose, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
-import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
+import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
 import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orientationOmbre'; // ACAL552
@@ -507,14 +507,14 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const hauteurM = hauteurToitPourOmbrageM(ctx.batiments, ctx.activeArea()?.buildingId);
     const obstructions = unifiedShadeEntries(
       ctx.shadeObstructions,
-      ctx.obstacles,
+      obstaclesDuPan(ctx),
       ctx.environment,
       ctx.centroid,
       hauteurM,
     );
     const source =
       ctx.shadeObstructions.length > 0 ||
-      ctx.obstacles.some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
+      obstaclesDuPan(ctx).some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
       (ctx.environment ?? []).some((o) => typeof o.heightM === 'number' && o.heightM > 0);
     return { obstructions, source };
   }

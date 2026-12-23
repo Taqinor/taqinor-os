@@ -97,6 +97,7 @@ def creer_variante(calepinage, *, nom, roof_layout=None, resultat=None,
     from apps.ventes.services import layout_hash
 
     from ..models import CalepinageVariante
+    from .besoin_auto import document_a_ranger
 
     if calepinage is None or not getattr(calepinage, 'pk', None):
         raise VarianteRefusee(
@@ -117,6 +118,8 @@ def creer_variante(calepinage, *, nom, roof_layout=None, resultat=None,
             f"(reçu : {type(roof_layout).__name__}).", champ='roof_layout')
     _sans_caractere_interdit(roof_layout, 'roof_layout')
     _sans_caractere_interdit(resultat, 'resultat')
+    # D-ACAL-318 — « Dupliquer » renvoie le document SERVI, qui porte le besoin des pans automatiques.
+    roof_layout = document_a_ranger(None, roof_layout)
 
     with transaction.atomic():
         variante = CalepinageVariante.objects.create(
@@ -156,6 +159,7 @@ def modifier_variante(variante, *, nom=None, roof_layout=..., resultat=...,
     """
     from apps.ventes.services import layout_hash
 
+    from .besoin_auto import document_a_ranger
     from .layout import empreinte_document, garder_types_numeriques
 
     if variante is None or not getattr(variante, 'pk', None):
@@ -192,6 +196,7 @@ def modifier_variante(variante, *, nom=None, roof_layout=..., resultat=...,
         # ERR-ACAL351 — 15 reçu sur 15.0 stocké n'est pas un changement.
         roof_layout = garder_types_numeriques(variante.roof_layout,
                                               roof_layout)
+        roof_layout = document_a_ranger(variante.roof_layout, roof_layout)  # D-ACAL-318
         if (empreinte_document(roof_layout)
                 != empreinte_document(variante.roof_layout)
                 or (roof_layout is None) != (variante.roof_layout is None)):
@@ -487,7 +492,9 @@ def _resultat_de_la_copie(calepinage, lead_cible):
     choisi à la main SUR LA COPIE ensuite (autre onduleur : le marqueur devient caduc) est un choix du
     vendeur, imposé comme toute désignation."""
     from .electrique import CLE_ENTREE
-    from .equipements import materiel_de_la_conception, options_de_la_conception
+    from .equipements import (
+        _sans_onduleur_d_une_autre_taille, materiel_de_la_conception, options_de_la_conception,
+    )
 
     resultat = _resultat_du_modele(getattr(calepinage, 'resultat', None))
     entree = (resultat or {}).get(CLE_ENTREE) or {}
@@ -503,7 +510,10 @@ def _resultat_de_la_copie(calepinage, lead_cible):
                 CLE_ONDULEUR_REPRIS: {'calepinage': calepinage.pk, 'onduleur_produit': entree['onduleur_produit']}}
     if lead_cible and lead_cible == getattr(calepinage, 'lead_id', None):
         return resultat
-    onduleur = (materiel_de_la_conception(calepinage).get('produits') or {}).get('onduleur')
+    # Lot 69 (onduleur-sol) : même règle que la carte — conception d'une autre taille que la pose, onduleur non
+    # proposé, donc rien à reprendre (il reste à désigner) ; comptes égaux : lecture inchangée.
+    lu = _sans_onduleur_d_une_autre_taille(calepinage, materiel_de_la_conception(calepinage))
+    onduleur = (lu.get('produits') or {}).get('onduleur')
     if onduleur in (None, ''):
         return resultat
     options = options_de_la_conception({}, calepinage, {})

@@ -53,7 +53,7 @@ from .chaine_pertes import (
     appliquer_chaine,
     bloc_serie_horaire, completude_de_la_chaine, decision_meteo,
 )
-from . import consommation as _conso
+from . import agregation_electrique as _agr, batterie_du_devis as _bat, consommation as _conso
 from .etapes.autoconsommation import (CLE_TAUX_CONCEPTION, bloc_autoconsommation, taux_de_la_conception,
                                       motif_conso_de_la_conception_changee as conso_changee)
 from .etapes.batterie import bloc_batterie
@@ -68,8 +68,8 @@ from .pvgis_serie import (
     EntreeInvalide, PvgisIndisponible, azimut_pvgis, jambes_du_pan,
 )
 from . import irradiation_mensuelle as _irr
-from . import (etapes as _etapes, production_parties as _parties,
-               transposition as _transposition)
+from . import (devis_apercu as _devis_apercu, etapes as _etapes, production_parties as _parties,
+               periode_meteo as _periode, transposition as _transposition)
 from .a_renseigner import construire as construire_a_renseigner
 from .bifacial_sheds import CLE_HORIZONTALE_LEGALE
 from .horizon import profil_depuis_document
@@ -171,9 +171,9 @@ MOTIF_SANS_PAN_EQUIPE = (
     'devis qui porte une ligne module) avant de lancer la simulation.')
 
 MOTIF_SANS_POINT = (
-    "Position du site manquante : posez l'épingle du site sur la carte ou "
-    'renseignez la ville du lead. La météo se demande à une latitude et une '
-    'longitude, elles ne se devinent pas.')
+    "Position du site manquante : à l'étape Toit, posez l'épingle du site sur la carte (cherchez "
+    "l'adresse puis cliquez « Localiser »), ou renseignez la ville du lead (champ Ville de sa fiche). "
+    'La météo se demande à une latitude et une longitude, elles ne se devinent pas.')
 
 MOTIF_FICHIER_PLUSIEURS_PANS = (
     'La série météo déposée décrit un plan ; ce calepinage en porte '
@@ -363,7 +363,7 @@ def _site_du_calepinage(calepinage, document, imagerie):
     }
 
 
-def _declaration_batterie(calepinage, donnees, materiel, company):
+def _declaration_batterie(calepinage, donnees, materiel, company, document=None):
     """La batterie DÉCLARÉE et les specs de son pack, ou ``{}``.
 
     ACAL166 — la déclaration vit sur l'ENTRÉE électrique enregistrée
@@ -373,28 +373,22 @@ def _declaration_batterie(calepinage, donnees, materiel, company):
     la ligne batterie du devis lié — la provenance (``explicite`` | ``devis``)
     voyage dans ``provenance`` ; les grandeurs viennent de la FICHE du
     produit, résolue ici parce que ce module est le seul à avoir accès au
-    stock. AUCUNE stratégie n'est supposée : sans stratégie saisie, CALX188
-    omet le bloc et le DIT.
+    stock. Sans stratégie saisie, la batterie DU DEVIS suit celle du devis
+    (``batterie_du_devis``) ; un produit SAISI est omis en le disant.
 
     ACAL56 — l'onduleur est celui du RÉSOLVEUR (``materiel``, rendu par
     ``services/electrique.py::resoudre_materiel`` : désignation explicite,
     sinon ligne du devis lié).
     """
-    from .chaines import batterie_du_calepinage
-
-    batterie = batterie_du_calepinage(calepinage, donnees, materiel, company)
+    # P94-02 — LA décision du dossier (``batterie_du_dossier``), celle du bordereau et des schémas : un groupe par
+    # fiche vendue ; une ligne sans produit du catalogue : ``None``, et ``batterie_du_devis_non_simulee`` le dit.
+    batterie = _bat.batterie_a_simuler(calepinage, donnees, materiel, company, document)
     if batterie is None:
         return {}
     declaration = {cle: valeur for cle, valeur in batterie['saisie'].items()
                    if cle not in ('produit', 'packs') and valeur is not None}
-    nom = str(getattr(batterie['produit'], 'nom', '') or '').strip()
-    declaration['groupes'] = [{
-        'groupe': nom or 'Batterie',
-        'packs': batterie['packs'],
-        'specs': batterie['specs'],
-    }]
-    declaration['provenance'] = batterie['provenance']
-    return declaration
+    declaration.update(groupes=batterie['groupes'], provenance=batterie['provenance'])
+    return _bat.completer_la_declaration(declaration, batterie)
 
 
 def _capacites_batterie_du_stock(company):
@@ -876,7 +870,7 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
             # ACAL1608 — repli : la facture du lead (B3 : ou les kWh déclarés, dits comme tels)
             facture_lead=_conso.proposition_facture_du_lead(calepinage, dire_la_source=True)),
         'batterie': _declaration_batterie(calepinage, donnees,
-                                          materiel_resolu, company),
+                                          materiel_resolu, company, document),
         # ACAL155 — LA saisie de raccordement (cos φ imposé, plafond
         # d'injection), écrite par ``POST raccordement/`` : jamais une
         # section du document qu'aucun écrivain ne produit.
@@ -894,9 +888,8 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
     # ACAL48 — l'empreinte de SIMULATION (D-ACAL-21), plus l'empreinte
     # d'affectation : c'est elle que l'en-tête porte et que la fraîcheur
     # compare, ici, dans la vue ``simuler/`` et dans ``GET resultat/``.
-    contexte['hash_entree'], parties = empreinte_et_parties(
-        calepinage, document=document, donnees=donnees,
-        materiel=materiel_resolu, reglages=reglages)
+    contexte['hash_entree'], parties = empreinte_et_parties(calepinage, document=document, donnees=donnees,
+                                                            materiel=materiel_resolu, reglages=reglages)
 
     meta = {
         'hash_entree': contexte['hash_entree'],
@@ -907,13 +900,14 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         'document': document,
         'pose': pose,
         'plans_equipes': plans_equipes,
-        'kwc': (round(sum(plan['kwc'] or 0.0 for plan in plans), 3)
-                if non_raccordes else _nombre(pose.get('kwc'))),
+        'kwc': (round(sum(plan['kwc'] or 0.0 for plan in plans), 3) if non_raccordes else _nombre(pose.get('kwc'))),
         'non_raccordes': motif_non_raccordes,
         'avertissements': list(materiel_resolu.get('absents') or ()) + supposees,
         # CALX183 — ``{affectation, motif, avertissements}`` : POURQUOI il n'y
         # a pas de table quand il n'y en a pas.
         'affectation': rattachement,
+        'onduleur_retenu': _devis_apercu.onduleur_retenu_a_ranger(calepinage, conception, materiel_resolu, entree,
+                                                                  layout, materiel),
     }
     return contexte, meta
 
@@ -1292,7 +1286,7 @@ def empreinte_deja_calculee(porteur, empreinte):
         getattr(porteur, 'roof_layout', None), porteur)
 
 
-def motif_resultat_a_relancer(resultat, document, porteur=None):
+def motif_resultat_a_relancer(resultat, document, porteur=None, *, lie=None):
     """LA porte des résultats rangés dont l'empreinte n'a pas bougé mais
     qu'un calcul d'aujourd'hui ne rendrait plus : le motif lisible, ``''``
     s'il reste servable.
@@ -1303,14 +1297,14 @@ def motif_resultat_a_relancer(resultat, document, porteur=None):
     servie, donc ``productible_de_la_pose`` des devis),
     ``assistant._simulation_stockee`` et
     ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
-    variantes). Trois causes, ciblées, sans toucher ``VERSION_SIMULATION`` (qui périmerait tout) :
-    une période partielle publiée comme une année (R62), une chaleur de champ au sol ou d'ombrière
-    non comptée (R69), la consommation de la conception du lead changée depuis (R27-5, ``porteur``)."""
+    variantes). Causes ciblées (``VERSION_SIMULATION`` périmerait tout) : période partielle (R62), chaleur non
+    comptée (R69), panneaux absents (P95-12), conso de la conception (R27-5) ou batterie du devis changée.
+    ``lie`` : porte le devis."""
     from .etapes.thermique import motif_chaleur_non_comptee
-    from .periode_meteo import motif_range_comme_annuel
 
-    return (motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document)
-            or conso_changee(resultat, document, porteur))
+    return (_periode.motif_range_comme_annuel(resultat) or motif_chaleur_non_comptee(resultat, document, lie or porteur)
+            or _agr.motif_absents(resultat, document, lie or porteur) or conso_changee(resultat, document, porteur)
+            or _bat.motif_batterie_changee(resultat, document, lie or porteur))
 
 
 def _ajouter_avertissement(blocs, texte):
@@ -1834,18 +1828,16 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     calcule_le = _horodatage(maintenant)
     blocs[CLE_SIMULATION] = {
         'hash_entree': empreinte,
-        # ACAL447 — l'empreinte de chaque partie : une simulation périmée
-        # dit ensuite CE QUI a changé (plan de pose, matériel, site…).
+        # ACAL447 — l'empreinte de chaque partie : une simulation périmée dit ensuite CE QUI a changé (pose, matériel…).
         'parties': dict(meta.get('parties_empreinte') or {}),
         # ACAL48 — la version du modèle de simulation et les réglages FIGÉS
         # (D-ACAL-8) : le résultat dit avec quoi il a été calculé.
         'version_simulation': VERSION_SIMULATION,
         'reglages_utilises': meta['reglages_utilises'],
-        # ACAL146 — le fichier météo RETENU (identité + empreinte du
-        # contenu), ``null`` quand la source est PVGIS.
-        'meteo_fichier': ({'piece_jointe': identite.get('piece_jointe'),
-                           'sha256': identite.get('sha256')}
+        # ACAL146 — le fichier météo RETENU (identité + empreinte du contenu), ``null`` quand la source est PVGIS.
+        'meteo_fichier': ({'piece_jointe': identite.get('piece_jointe'), 'sha256': identite.get('sha256')}
                           if identite else None),
+        **meta.get('onduleur_retenu', {}), **_bat.trace_simulee(contexte, blocs),
         'version_moteur': _version_moteur(),
         'calcule_le': calcule_le,
         'duree_s': round(time.monotonic() - depart, 3),

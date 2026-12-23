@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
+import AtelierCoque from './AtelierCoque'
 
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
@@ -172,6 +173,14 @@ describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
     expect(sceneEstCourte(SCENE_COURTE_PX + 40, false, true)).toBe(false)
   })
 
+  // ACAL1807 — 390 × 664, étape Panneaux sans alerte : bandeau du projet sur trois rangées (187 px), rail (64 px) ⇒ scène de 413 px ;
+  // la carte visible (413 − 44 de ligne d'état − 96 de tiroir réduit) ne faisait que 273 px, sous les 45 % de 664 (299 px).
+  it('390 × 664 à l’étape Panneaux (scène de 413 px) : courte, le bandeau se replie ; 390 × 844 (593 px) : jamais', () => {
+    expect(sceneEstCourte(413, false, true)).toBe(true)
+    expect(sceneEstCourte(593, false, true)).toBe(false)
+    expect(sceneEstCourte(465, true, true)).toBe(true) // le bandeau resserré rend ~50 px : la scène reste courte, sans va-et-vient
+  })
+
   it('jamais courte hors téléphone, ni sans mesure (scène absente, masquée ou plein écran)', () => {
     expect(sceneEstCourte(120, false, false)).toBe(false)
     expect(sceneEstCourte(0, true, true)).toBe(false)
@@ -200,6 +209,15 @@ describe('Lot 48 — la coque porte `data-scene-courte` selon la hauteur de la s
     const regler = (h) => { boite(scene, [0, 100, 390, 100 + h]); act(() => { window.dispatchEvent(new Event('resize')) }) }
     return { coque: r.container.querySelector('.cal-coque'), regler, scene, ...r }
   }
+
+  it('téléphone : le repli du bandeau rend 130 px (scène 430 → 560) : la scène reste courte, pas de va-et-vient', () => {
+    telephone(true)
+    const t = monterScene()
+    t.regler(430)
+    expect(t.coque.getAttribute('data-scene-courte')).toBe('1')
+    t.regler(560)
+    expect(t.coque.getAttribute('data-scene-courte')).toBe('1')
+  })
 
   it('téléphone : une scène de 130 px pose le drapeau ; elle le garde jusqu’au seuil de retour, puis le retire', () => {
     telephone(true)
@@ -921,7 +939,7 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau" data-testid="cal-brouillon-bandeau">
       <p class="cal-brouillon-titre">Brouillon non enregistré du 05/12/2026 à 14:10</p><p data-testid="cal-brouillon-detail" role="status">Un brouillon…</p>
       <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
-      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon du 19/12/2026 à 10:42</button>
+      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton"><span class="cal-brouillon-bouton-libelle">Reprendre le brouillon</span> <span class="cal-brouillon-bouton-date">du 19/12/2026 à 10:42</span></button>
       <button class="cal-brouillon-bouton">Effacer ce brouillon</button></div></div></div></div></div>`
     const vu = (s) => getComputedStyle(document.querySelector(s))
     expect(vu('.cal-brouillon-bandeau').display).toBe('grid')
@@ -944,6 +962,12 @@ describe('Lot 49 — bandeau du brouillon au téléphone : titre entier, boutons
     expect(bouton.whiteSpace).toBe('normal')
     expect(bouton.minWidth).toBe('0px')
     expect(bouton.minHeight).toBe('44px')
+    // ACAL2155 — la date reste DANS le bouton : hauteur libre (jamais fixée), contenu en colonne, date d'un bloc non coupé.
+    expect(getComputedStyle(reprendre).height).not.toMatch(/px$/)
+    expect(getComputedStyle(reprendre).display).toBe('flex')
+    expect(getComputedStyle(reprendre).flexDirection).toBe('column')
+    expect(vu('.cal-brouillon-bouton-date').whiteSpace).toBe('nowrap')
+    expect(vu('.cal-brouillon-bouton-date').display).toBe('block')
   })
 
   // CI 50508888148 (ACAL1824, « Site non localisé », 390 × 664) — la carte passait sous le tiroir replié : la marge basse du
@@ -1204,23 +1228,56 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     obs.observe(document.body, { childList: true, subtree: true })
     return obs
   }
-  const monter = (recherche, { servi = {}, outil = { zones: [PAN_VIDE] }, hydratee = true, calepinageId = 1, ecran = null } = {}) => {
+  const monter = (recherche, { servi = {}, outil = { zones: [PAN_VIDE] }, hydratee = true, calepinageId = 1, ecran = null, geo = {}, sources = {} } = {}) => {
     adresses.length = 0
     refusVus.length = 0
     const api = { serializeLayout: () => (typeof outil === 'function' ? outil() : outil) }
-    const props = (h) => ({
+    const props = (h, s) => ({
       calepinageId, titre: 'Pose', retour: { to: '/calepinage', libelle: 'Calepinages' },
       enregistrement: { ...ENREGISTREMENT, hydratee: h },
-      ecranProps: ecran ?? { builderApi: api, contexte: { geometrie: { source: 'calepinage', roof_layout: servi } } },
+      ecranProps: ecran ?? { builderApi: api, contexte: { geometrie: { source: 'calepinage', roof_layout: servi, ...geo } }, ...s },
     })
-    const arbre = (h) => (
+    const arbre = (h, s = sources) => (
       <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
         <Adresse />
-        <CoqueAtelier {...props(h)} />
+        <CoqueAtelier {...props(h, s)} />
       </MemoryRouter>)
     const r = render(arbre(hydratee))
-    return { ...r, hydrater: () => r.rerender(arbre(true)) }
+    // `servir` : les sources de toit changent après le premier rendu (lecture du brouillon serveur finie, brouillon proposé).
+    return { ...r, hydrater: () => r.rerender(arbre(true)), servir: (s) => r.rerender(arbre(hydratee, s)) }
   }
+
+  // Lot 69 (onduleur-sol, relecture) — le brouillon SERVEUR se lit après le premier rendu (`useAtelierBoot`).
+  it('brouillon serveur en lecture puis proposé : la garde attend, l’étape demandée s’ouvre, aucun refus', async () => {
+    const obs = observer()
+    const { servir } = monter('?onglet=fiches', { servi: null, hydratee: false, sources: { brouillonEnLecture: true } })
+    await act(async () => { await Promise.resolve() })
+    servir({ brouillonEnLecture: false, brouillonPropose: true })
+    await act(async () => { await Promise.resolve() })
+    obs.disconnect()
+    expect(refusVus).toEqual([])
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+    expect(adresses.at(-1)).toBe('?onglet=fiches')
+  })
+
+  it('le refus tombe parce qu’un toit apparaît : l’adresse revient à l’onglet DEMANDÉ, pas au Toit', async () => {
+    const { servir } = monter('?onglet=fiches', { servi: null, hydratee: false })
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+    expect(adresses.at(-1)).not.toBe('?onglet=fiches')
+    servir({ brouillonPropose: true })
+    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux'))
+    expect(adresses.at(-1)).toBe('?onglet=fiches')
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+  })
+
+  it('lecture du brouillon finie sans brouillon, aucun toit nulle part : le refus tombe (inchangé)', async () => {
+    const { servir } = monter('?onglet=fiches', { servi: null, hydratee: false, sources: { brouillonEnLecture: true } })
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+    servir({ brouillonEnLecture: false })
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+  })
 
   it('dossier existant ouvert sur Résultats : l’hydratation ne renvoie pas au Toit, aucun refus à aucun rendu', async () => {
     const obs = observer()
@@ -1267,6 +1324,26 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     expect(adresses.at(-1)).not.toBe('?onglet=fiches') // un onglet de l'étape Toit
   })
 
+  it('calepinage neuf, outil pas encore hydraté : le refus tombe aussitôt, sans attendre l’outil (F1)', async () => {
+    monter('?onglet=fiches', { servi: null, hydratee: false })
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+    expect(adresses.at(-1)).not.toBe('?onglet=fiches')
+  })
+
+  it('contour du client servi, layout vide : l’outil hydraté tranche (pan hydraté : passage ; rien : refus) (lot 73 A)', async () => {
+    const geo = { outline: [[33.5, -7.6], [33.5001, -7.6], [33.5001, -7.5999]] }
+    for (const [outil, refus] of [[{ zones: [PAN] }, false], [{ zones: [PAN_VIDE] }, true]]) {
+      const { hydrater, unmount } = monter('?onglet=fiches', { servi: null, hydratee: false, geo, outil })
+      await act(async () => { await Promise.resolve() })
+      expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull()
+      await act(async () => { hydrater(); await Promise.resolve() })
+      if (refus) expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
+      else expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+      unmount()
+    }
+  })
+
   it('calepinage neuf : le rail refuse Panneaux, puis le toit tracé dans la session fait tomber le refus', async () => {
     let doc = { zones: [PAN_VIDE] }
     monter('?onglet=plan', { outil: () => doc })
@@ -1276,19 +1353,27 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     expect(await screen.findByTestId('cal-refus-sans-toit')).toHaveTextContent('Tracez d’abord le toit')
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
     doc = { zones: [PAN] }
-    await waitFor(() => expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull(), { timeout: 3000 })
+    await waitFor(() => expect(screen.queryByTestId('cal-refus-sans-toit')).toBeNull(), { timeout: 10_000 })
     fireEvent.click(screen.getByTestId('cal-etape-panneaux'))
-    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+    // L'étape suit l'adresse après le clic : on attend l'état (poste lent), pas la lecture synchrone qui précède le rendu.
+    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux'), { timeout: 10_000 })
   })
 
-  it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage, avant l’hydratation', async () => {
+  it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage', async () => {
     const VIDE = { geometrie: { source: 'none', roof_layout: null } }
+    const CONTOUR = [[33.5, -7.6], [33.5001, -7.6], [33.5001, -7.5999]]
     const cas = [
       { ecran: { contexte: VIDE } },
       { ecran: { builderApi: {}, contexte: VIDE } },
       { ecran: { builderApi: { serializeLayout: () => ({}) }, contexte: null } },
       { calepinageId: null },
-      { hydratee: false },
+      // Lot 73 (A) — outil pas encore hydraté MAIS une source de toit l'attend : ni refus, ni adresse remplacée.
+      { hydratee: false, geo: { source: 'lead', outline: CONTOUR } }, // contour du client servi (`roof_outline`)
+      { hydratee: false, servi: { version: 1, outline: CONTOUR } }, // ancien format v1 : contour de tête, sans `zones`
+      { hydratee: false, servi: { poseSurfaces: [SOL] } }, // surface de pose au sol servie
+      { hydratee: false, sources: { brouillonRepris: true } }, // « Reprendre le brouillon » : la scène vient de lui
+      { hydratee: false, sources: { brouillonPropose: true } }, // brouillon proposé, pas encore repris
+      { hydratee: false, sources: { chargementEchoue: true } }, // carte indisponible : l'hydratation ne viendra jamais
     ]
     for (const options of cas) {
       const obs = observer()
@@ -1299,5 +1384,167 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
       expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
       unmount()
     }
+  })
+})
+
+/* Lot 69 — tracé Expert : poser le premier coin ne change pas la place des rangées (la carte garde sa hauteur). */
+describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se gardent leur place', () => {
+  const ouvrir = (expert, toitCotesHidden, coteHidden) => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><form id="rp9-toit-cotes" ${toitCotesHidden ? 'hidden' : ''}></form>
+      <div id="rp9-trace-chips"><span id="rp9-cote" ${coteHidden ? 'hidden' : ''}></span></div></div>`
+    return (id) => getComputedStyle(document.getElementById(id))
+  }
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+
+  it('avant le premier coin : la place de la saisie du coin est tenue, invisible', () => {
+    const vu = ouvrir(1, false, true)
+    expect(vu('rp9-cote').display).toBe('inline-flex')
+    expect(vu('rp9-cote').visibility).toBe('hidden')
+    expect(vu('rp9-toit-cotes').visibility).not.toBe('hidden')
+  })
+
+  it('après le premier coin : la rangée des cotes retirée par le script garde sa place, invisible', () => {
+    const vu = ouvrir(1, true, false)
+    expect(vu('rp9-toit-cotes').display).toBe('flex')
+    expect(vu('rp9-toit-cotes').visibility).toBe('hidden')
+    expect(vu('rp9-cote').visibility).not.toBe('hidden')
+  })
+
+  it('en Guidé, rien ne change : les rangées retirées restent hors du flux', () => {
+    const vu = ouvrir(0, true, false)
+    expect(vu('rp9-toit-cotes').display).toBe('none')
+  })
+})
+
+/* Lot 73 — thème sombre : la pastille d'état sur la carte (#rp9-status, #rp9-jeu-reglages) est lisible (4,5:1 mini). */
+describe('Lot 73 — thème sombre : la pastille d’état de la carte garde un fond plein et le texte principal', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const monter = (sombre) => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="${sombre ? 'dark' : ''}"><div class="cal-coque"><div class="cal-coque-statut">
+      <p id="rp9-status">Imagerie indisponible.</p><p id="rp9-jeu-reglages">Réglages</p></div></div></div>`
+    return (sel) => getComputedStyle(document.querySelector(sel))
+  }
+  it('sombre : fond opaque (jeton carte) et texte en jeton de texte principal', () => {
+    const vu = monter(true)
+    expect(vu('.cal-coque-statut').backgroundColor).toBe('var(--card)')
+    expect(vu('#rp9-status').color).toBe('var(--foreground)')
+    expect(vu('#rp9-jeu-reglages').color).toBe('var(--foreground)')
+  })
+  it('clair : inchangé (texte atténué, fond non forcé)', () => {
+    const vu = monter(false)
+    expect(vu('.cal-coque-statut').backgroundColor).not.toBe('var(--card)')
+    expect(vu('#rp9-status').color).toBe('var(--muted-foreground)')
+  })
+})
+
+/* Lot 69, P90-8 — à 768 et 1024, « Effacer ce brouillon » passait sous « En savoir plus » ou hors de l'écran : la rangée
+   des actions ne rétrécissait pas. jsdom ne mesure rien : on prouve les règles qui l'autorisent à passer à la ligne,
+   avec les VRAIES feuilles en lice ; le recouvrement se revoit à l'écran. */
+describe('P90-8 — bandeau du brouillon hors téléphone : les deux actions restent dans la ligne', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  it('replié : le bandeau passe à la ligne et les actions peuvent rétrécir et se replier', () => {
+    for (const f of ['styles/calepinage/50-coque-atelier.css', 'styles/calepinage/56-coque-responsive.css', 'features/calepinage/atelier/coque/tablette.css']) {
+      const s = document.createElement('style')
+      s.textContent = readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
+      document.head.appendChild(s)
+    }
+    document.body.innerHTML = `<div class="cal-coque"><div class="cal-coque-alertes" data-deplie="0"><div class="cal-coque-alertes-contenu">
+      <div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon non enregistré</p><p data-testid="cal-brouillon-detail">Un brouillon…</p>
+      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton">Reprendre le brouillon</button><button class="cal-brouillon-bouton">Effacer ce brouillon</button></div>
+      </div></div></div></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-brouillon-bandeau').flexWrap).toBe('wrap')
+    const actions = vu('.cal-brouillon-actions')
+    expect(actions.flexWrap).toBe('wrap')
+    expect(actions.flexShrink).toBe('1')
+    expect(actions.minWidth).toBe('0px')
+    expect(actions.maxWidth).toBe('100%')
+    expect(vu('[data-testid="cal-brouillon-detail"]').flexBasis).toBe('200px')
+  })
+})
+
+/* Lot 69, P90-12 — à 1024 × 768, le lecteur du soleil partait à droite de la légende avec un curseur à largeur fixe : « Été »
+   passait sous le volet de l'étape. jsdom n'évalue pas `@media` : on lit la requête dans le CSSOM, puis on pose ses règles
+   sur les VRAIES feuilles ; la largeur se revoit à l'écran. */
+describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur, curseur rétrécissable', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  it('le lecteur est borné à droite, son curseur rétrécit, la légende se pose au-dessus', () => {
+    const poser = (texte) => {
+      const s = document.createElement('style')
+      s.textContent = texte
+      document.head.appendChild(s)
+      return s
+    }
+    const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
+    const feuille = poser(lire('features/calepinage/atelier/coque/tablette.css'))
+    const tablette = [...feuille.sheet.cssRules].find((r) => r.media?.mediaText.includes('1279px'))
+    expect(tablette?.media.mediaText).toContain('1024px')
+    const regles = [...tablette.cssRules].map((r) => r.cssText).join('\n')
+    poser(lire('styles/calepinage/52-etape-panneaux.css'))
+    poser(lire('styles/calepinage/56-coque-responsive.css'))
+    poser(regles)
+    document.body.innerHTML = `<div class="cal-coque"><div class="cal-carte-soleil"><div class="cal-pan-legende"></div>
+      <div class="cal-pan-lecteur"><div class="cal-pan-curseur"></div></div></div></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-pan-lecteur').left).toBe('16px')
+    expect(vu('.cal-pan-lecteur').right).toBe('16px')
+    expect(vu('.cal-pan-curseur').flexShrink).toBe('1')
+    expect(vu('.cal-pan-curseur').minWidth).toBe('0px')
+    expect(vu('.cal-pan-legende').bottom).toBe('calc(96px)')
+  })
+})
+
+/* P101-09 — jsdom n'évalue pas `@media` : on lit les règles « au doigt » dans le CSSOM. */
+describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()) })
+  it('les règles existent sous `pointer: coarse`, et la zone de 44 px vaut aussi au téléphone', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/features/calepinage/atelier/coque/tablette.css`, 'utf8')
+    document.head.appendChild(s)
+    const dans = (requete) => [...s.sheet.cssRules].filter((r) => r.media?.mediaText === requete)
+      .flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
+    const doigt = dans('(pointer: coarse)')
+    for (const cible of ['cel-avances-lien', 'cal-panneaux-disposition', 'cal-res-legende > button', 'cal-brouillon-bouton']) {
+      expect(doigt).toContain(cible)
+    }
+    expect(dans('(pointer: coarse) and (max-width: 639px)')).toContain('.cal-cible-tactile::after')
+  })
+})
+
+describe('P101-08 — tablette en hauteur : l’état « non enregistré » laisse sa place au nom', () => {
+  it('la règle existe entre 640 et 899 px', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(s)
+    const regles = [...s.sheet.cssRules].filter((r) => r.media?.mediaText === '(min-width: 640px) and (max-width: 899px)')
+      .flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
+    s.remove()
+    expect(regles).toMatch(/cal-etat-modifie\s*\{[^}]*white-space: normal/)
+  })
+})
+
+describe('Lecture seule — l’inspecteur du constructeur est inerte comme les gestes de pose (AtelierCoque)', () => {
+  const BLOCS = ['#rp9-results', '#rp9-areas-window', '#rp9-cons-window', '[data-cons-charges]']
+  const inertes = (lectureSeule) => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <AtelierCoque calepinageId={null} contexte={null} lectureSeule={lectureSeule}
+          proprietesBuilder={{}} ecranProps={{ lectureSeule, outilsFermes: lectureSeule }} />
+      </MemoryRouter>)
+    return BLOCS.map((bloc) => Boolean(document.querySelector(bloc).closest('[inert]')))
+  }
+
+  it('devis figé, compte sans passe-outre : aucun geste de l’inspecteur n’est atteignable', () => {
+    expect(inertes(true)).toEqual(BLOCS.map(() => true))
+  })
+
+  it('compte qui passe outre (l’écran n’est pas en lecture seule) : l’inspecteur reste actif', () => {
+    expect(inertes(false)).toEqual(BLOCS.map(() => false))
   })
 })

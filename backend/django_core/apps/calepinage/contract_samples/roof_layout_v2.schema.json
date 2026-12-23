@@ -77,6 +77,13 @@
         "hybride"
       ]
     },
+    "scenarioSource": {
+      "description": "Lot 73 (M2) — « choix » : `scenario` a été choisi (dans l'atelier, ou par la taille retenue à la composition du devis) et l'emporte sur le souhait de batterie du lead. Clé absente : « reseau » peut être l'ancien défaut, le souhait explicite du lead l'emporte.",
+      "type": "string",
+      "enum": [
+        "choix"
+      ]
+    },
     "panelWatt": {
       "description": "Puissance unitaire du panneau (W), telle que passée par la page. Jamais devinée.",
       "type": "number"
@@ -424,7 +431,7 @@
           "type": "boolean"
         },
         "neededPanels": {
-          "description": "Compte SOUHAITÉ (dimensionnement). À ne pas confondre avec `geometry.count`, le compte POSÉ, qui prime.",
+          "description": "Compte SOUHAITÉ (dimensionnement). À ne pas confondre avec `geometry.count`, le compte POSÉ, qui prime. Enregistré seulement s'il est CHOISI (`neededAuto` faux) : sur un pan en automatique, il est ignoré, jamais rangé, et servi égal au nombre de modules posés (D-ACAL-318).",
           "type": "number"
         },
         "neededAuto": {
@@ -2720,7 +2727,6 @@
         "pitchDeg": 15.0,
         "facingAzimuthDeg": 180.0,
         "facingManual": false,
-        "neededPanels": 12,
         "neededAuto": true,
         "geometry": {
           "azimuthDeg": 180.0,
@@ -3163,6 +3169,7 @@
         ]
       ]
     },
+    "scenarioSource": "choix",
     "pinSource": "lead",
     "siteLocalise": "lead",
     "repereAcquitte": {

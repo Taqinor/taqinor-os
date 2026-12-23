@@ -334,6 +334,12 @@ export function describeRowPitch(opts: {
   return { rowPitchM, family, flush, designElevDeg, label };
 }
 
+/** « Toit terrasse » (Guidé) lit sur `el` le pas appliqué ; rend la phrase CAL86 du même pas. */
+export function publierPas(el: HTMLElement, opts: Parameters<typeof describeRowPitch>[0]): RowPitchDisclosure {
+  el.dataset.pasM = String(opts.rowPitchM);
+  return describeRowPitch(opts);
+}
+
 /** Élévation solaire de design (midi solstice d'hiver) pour l'espacement anti-ombrage. */
 export function designSunElevationDeg(latitudeDeg: number): number {
   return Math.max(8, 90 - Math.abs(latitudeDeg) - SOLAR_DECLINATION_DEG);

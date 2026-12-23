@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import api from '../../../api/axios'
 import ventesApi from '../../../api/ventesApi'
 import crmApi from '../../../api/crmApi'
@@ -132,7 +132,7 @@ export function demanderPlanSurfaceDepuis(ctx) {
       moduleLongM: surface.moduleLongM, moduleCourtM: surface.moduleCourtM, puissanceWc: surface.moduleWc,
       modulesParTable: surface.modulesParTable, alleeM: surface.alleeM,
     }
-    const base = demandeMoteur(saisie, { contourM: sol ? surface.contourM : null })
+    const base = demandeMoteur(saisie, { contourM: sol ? surface.contourM : null, modulesDansLaPente: surface.kind === 'ombriere' })
     // Lot 25 — la demande est-elle partie TOURNÉE ? Alors la réponse rendue porte `_repereTables` : l'enregistreur de
     // l'atelier (`engineDepuisReponseMoteur`) en tire le marqueur `engine.repereTables`. Sinon, la réponse telle quelle.
     const repere = sol ? repereDeLaDemande(saisie, surface.contourM) : null
@@ -177,6 +177,9 @@ export function useAtelierBoot(ctx) {
     : calepinageApi.calepinages.designContext(calepinageId))
   const { builderApi, reducedMotion, utilisateurCourantId } = ctx
   const { setBrouillonPropose, setBuilderApiActuel, setBuilderReady, setContexte } = ctx
+  // Lot 69 (onduleur-sol, relecture) — « la lecture du brouillon est en cours » : vrai dès le boot d'un calepinage, faux quand
+  // le brouillon (local, repris ou serveur) est tranché. La garde « sans toit » de la coque l'attend (jamais un refus prématuré).
+  const [brouillonEnLecture, setBrouillonEnLecture] = useState(Boolean(estCalepinage))
   const { setCatalogueIndisponible } = ctx
   const { setContourMessage, setHashBaseBrouillon, setLead, setLoadError, setStatus } = ctx
   // ACAL85 — « la scène est hydratée » : posé par `onHydrationTerminee` dans les TROIS
@@ -441,6 +444,7 @@ export function useAtelierBoot(ctx) {
     }
 
     async function bootCalepinage() {
+      setBrouillonEnLecture(true) // lot 69 — un autre calepinage (ou utilisateur) : son brouillon reste à lire
       choisirPaletteAcces('atelier') // F6 — bleu nuit → or (maquette Panneaux) dès le boot, toute étape et Expert
       // CALX109 — le CATALOGUE DE MODULES de la société, lu EN PARALLÈLE du
       // design-context : best-effort exactement comme l'étude bancable de
@@ -457,8 +461,10 @@ export function useAtelierBoot(ctx) {
         // T4-U4-026 — l'échec est dit par la barre (« Réessayer ») : aucun toast global en plus.
         .then(() => lireAvecReprise(() => calepinageApi.calepinages.modulesDisponibles(calepinageId, { suppressErrorToast: true })))
         .then((res) => res.data)
-        .catch(() => {
-          setCatalogueIndisponible?.(true)
+        .catch((err) => {
+          // E10 — un appel INTERROMPU (requête annulée, écran quitté) n'est pas un échec du catalogue : pas de bandeau.
+          const annulee = err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError'
+          if (!cancelled && !annulee) setCatalogueIndisponible?.(true)
           return null
         })
       // CALX104/CALX403 — même porte, même discipline best-effort.
@@ -494,7 +500,7 @@ export function useAtelierBoot(ctx) {
       // (translation versionnée), puis le contexte est relu AVANT de booter le
       // constructeur — la carte s'ouvre sur la géométrie corrigée. Aucune translation
       // décidée ici ; un refus (verrou…) est DIT et l'atelier boote sur l'existant.
-      if (ctx?.geometrie?.derive?.etat === 'automatique' && ctx?.modifiable) {
+      if (ctx?.geometrie?.derive?.etat === 'automatique' && ctx?.modifiable && ctx?.permissions?.peut_modifier !== false) {
         try {
           await calepinageApi.calepinages.recentrerSurLead(calepinageId)
           const relu = await lireContexte()
@@ -619,7 +625,7 @@ export function useAtelierBoot(ctx) {
         const adresse = adresseSansDoublon(ctx?.calepinage?.client_adresse, ctx?.calepinage?.client_ville)
         if (addrEl && adresse) addrEl.value = adresse
         const titre = (ctx?.calepinage?.titre ?? '').trim()
-        setStatus(phraseCalepinageCharge(titre, calepinageId, ctx?.modifiable))
+        setStatus(phraseCalepinageCharge(titre, calepinageId, ctx?.modifiable && ctx?.permissions?.peut_modifier !== false))
       }
 
       // CALX68 — brouillon local : détecté AVANT de booter le constructeur,
@@ -645,6 +651,7 @@ export function useAtelierBoot(ctx) {
       const reprise = consommerReprise(stockageSessionLocal(), idsBrouillon)
       if (reprise) {
         setRepriseBrouillon?.(true) // la scène vient du brouillon : non enregistrée tant qu'un enregistrement n'a pas réussi
+        if (!cancelled) setBrouillonEnLecture(false)
         await poursuivreBootCalepinage(reprise.layout)
         return
       }
@@ -663,12 +670,14 @@ export function useAtelierBoot(ctx) {
           layoutServi: ctx?.geometrie?.roof_layout ?? null, // R2-04 — identique au document servi : rien à reprendre
           base: stockageBrouillonLocal(), utilisateurId: utilisateurCourantId, // Lot 21 — écrit par CE poste ⇒ jamais « d'un autre poste »
         }).then((serveur) => { if (!cancelled && serveur) setBrouillonPropose(serveur) })
+          .finally(() => { if (!cancelled) setBrouillonEnLecture(false) })
       }
       // ACAL84 — le bandeau ne BLOQUE plus le chargement (ANON-08) : l'atelier
       // boote sur la conception serveur ; « rien n'est réhydraté sans le
       // geste » reste vrai (Reprendre recharge sur le brouillon, Ignorer ne
       // fait que fermer le bandeau).
       if (!cancelled && brouillon) setBrouillonPropose(brouillon)
+      if (!cancelled && brouillon) setBrouillonEnLecture(false)
       await poursuivreBootCalepinage(undefined)
     }
 
@@ -688,4 +697,5 @@ export function useAtelierBoot(ctx) {
   // démonte, y compris à la déconnexion), changer de calepinage ou d'utilisateur l'oublie.
   useEffect(() => (calepinageId ? () => oublierIssuesDevis(calepinageId) : undefined),
     [calepinageId, utilisateurCourantId])
+  return { brouillonEnLecture }
 }

@@ -45,7 +45,8 @@ def _statut_refus_releve(refus):
     """ENF11 — le CONTENU d'une chaîne de cotes (deux cotes manquantes, valeur
     illisible) est un document libre que le schéma ne décrit pas : 409, même
     doctrine que les réglages. La forme du corps reste un 400."""
-    if refus.document_libre or (refus.champ or '').startswith('chaines['):
+    if refus.document_libre or (refus.champ or '').startswith(
+            ('chaines[', 'obstacles[')):
         return status.HTTP_409_CONFLICT
     return status.HTTP_400_BAD_REQUEST
 
@@ -60,7 +61,8 @@ class ReleveTerrainMixin:
             # ENF11 — la date est OBLIGATOIRE et s'écrit AAAA-MM-JJ (publié).
             'releve_le': DateStricte(),
             'notes': ChaineStricte(required=False, allow_blank=True),
-            'chaines': ListeJSON(element=dict, required=False)}),
+            'chaines': ListeJSON(element=dict, required=False),
+            'obstacles': ListeJSON(element=dict, required=False)}),
         responses={201: _FORME_RELEVE})
     @action(detail=True, methods=['get', 'post'], url_path='releve',
             permission_classes=[PeutLireOuReleverCalepinage])
@@ -110,7 +112,8 @@ class ReleveTerrainMixin:
             description="Identifiant du relevé terrain (sous-ressource).")],
         request=inline_serializer('CalepinageReleveModifCorps', {
             'notes': ChaineStricte(required=False, allow_blank=True),
-            'chaines': ListeJSON(element=dict, required=False)}),
+            'chaines': ListeJSON(element=dict, required=False),
+            'obstacles': ListeJSON(element=dict, required=False)}),
         responses={200: _FORME_RELEVE, 204: None})
     @action(detail=True, methods=['patch', 'delete'],
             url_path=r'releve/(?P<releve_id>[^/.]+)',

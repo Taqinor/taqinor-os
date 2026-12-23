@@ -75,8 +75,8 @@ LIBELLES = {
     'ombrage': {'fr': 'Ombrage', 'en': 'Shading'},
     'electrique': {'fr': 'Électrique', 'en': 'Electrical'},
     'nomenclature': {'fr': 'Nomenclature', 'en': 'Bill of materials'},
-    'preuve': {'fr': 'Régime de preuve et empreinte',
-               'en': 'Proof regime and fingerprint'},
+    'preuve': {'fr': 'Régime de preuve',
+               'en': 'Proof regime'},
     'validation': {'fr': 'Note de validation', 'en': 'Validation note'},
     'hypotheses': {'fr': 'Hypothèses, sources et omissions',
                    'en': 'Assumptions, sources and omissions'},
@@ -91,10 +91,6 @@ LIBELLES = {
     'garde_ville': {'fr': 'Ville', 'en': 'City'},
     'garde_produit_le': {'fr': 'Date de production',
                          'en': 'Date of issue'},
-    'garde_empreinte': {'fr': "Empreinte d'entrée",
-                        'en': 'Input fingerprint'},
-    'garde_version_moteur': {'fr': 'Version du moteur',
-                             'en': 'Engine version'},
     'non_renseigne': {'fr': 'non renseigné', 'en': 'not provided'},
 
     # ── Phrases fixes du rapport ──────────────────────────────────────────
@@ -191,10 +187,6 @@ LIBELLES = {
     'syn_volume_jour': {'fr': 'Volume pompé par jour',
                         'en': 'Pumped volume per day'},
     'syn_volume': {'fr': 'Volume pompé', 'en': 'Pumped volume'},
-    'syn_volume_jour_plat': {
-        'fr': 'Volume pompé par jour (calcul plat : débit × heures de pompage)',
-        'en': 'Pumped volume per day (flat calculation: flow × pumping hours)'},
-    'syn_m3_jour': {'fr': ' m³/jour', 'en': ' m³/day'},
     'syn_plafond_atteint': {'fr': 'plafond du forage atteint : ',
                             'en': 'borehole limit reached: '},
     'syn_renvoi_volumes': {
@@ -561,7 +553,7 @@ for _code, _fr, _en in (
          'Annual difference vs PVcalc (%)'),
         ('val_ecart_pvlib', 'Écart annuel contre pvlib (%)',
          'Annual difference vs pvlib (%)'),
-        ('val_total_moteur', 'Total du moteur (kWh)', 'Engine total (kWh)'),
+        ('val_total_moteur', 'Total de notre calcul (kWh)', 'Our calculation total (kWh)'),
         ('val_ecart_mensuel', 'Écart mensuel contre PVcalc (%)',
          'Monthly difference vs PVcalc (%)'),
         ('val_informatif',
@@ -607,7 +599,7 @@ for _code, _fr, _en in (
         ('hyp_source_societe', 'saisi par la société',
          'entered by the company'),
         ('hyp_source_noyau', 'jeu du moteur (calcul électrique)',
-         'engine default set (electrical calculation)'),
+         'default value of the electrical calculation'),
         ('hyp_sans_norme',
          "aucune norme électrique applicable : aucun coefficient de section "
          "ni de chute n'a été employé",
@@ -677,7 +669,7 @@ _ACCORD_NON_CALCULE = {
     'syn_modules': 'mp', 'syn_onduleurs': 'mp', 'syn_specifique': 'm',
     'syn_pr': 'm', 'syn_pertes': 'fp', 'syn_controles': 'mp',
     'syn_ecart': 'm', 'syn_debit': 'm', 'syn_volume_jour': 'm',
-    'syn_volume': 'm', 'syn_volume_jour_plat': 'm',
+    'syn_volume': 'm',
     'auto_taux_autoconsommation': 'm', 'auto_taux_couverture': 'm',
     'auto_taux_autonomie': 'm', 'auto_surplus': 'm', 'auto_import': 'm',
     'auto_export': 'm', 'auto_mois_import': 'm', 'auto_mois_export': 'm',
@@ -758,7 +750,5 @@ def libelles_de_garde(langue):
         'adresse': libelle('garde_adresse', langue),
         'ville': libelle('garde_ville', langue),
         'produit_le': libelle('garde_produit_le', langue),
-        'empreinte': libelle('garde_empreinte', langue),
-        'version_moteur': libelle('garde_version_moteur', langue),
         'non_renseigne': libelle('non_renseigne', langue),
     }

@@ -288,6 +288,7 @@
             "chaines": [
               {
                 "chaine": 1,
+                "chaine_affichee": 1,
                 "pan": "P1",
                 "mppt": 1,
                 "modules_mesures": 3,
@@ -325,6 +326,7 @@
               },
               {
                 "chaine": 1,
+                "chaine_affichee": 1,
                 "pan": "P2",
                 "mppt": 1,
                 "modules_mesures": 4,

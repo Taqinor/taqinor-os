@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { renderHook, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
-import { DELAI_ATTENTE_CHIFFRE_MS, accorderNote, chiffreMaxEnAttente, garderOmbre, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, useAttenteBornee, usePoseVivante } from './constructeur'
+import { DELAI_ATTENTE_CHIFFRE_MS, accorderNote, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, useAttenteBornee, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { reponseContrat } from '../../../../../../test/fixtures/contractSamples'
@@ -346,5 +346,42 @@ describe('useAttenteBornee — l’attente du chiffre se termine sur un fait ou 
     rerender({ attente: false })
     rerender({ attente: true })
     expect(result.current).toBe(true)
+  })
+})
+
+describe('M1 — contextePan : le pan ouvert et ce que portent les autres', () => {
+  const T = [[0, 0], [1, 0], [1, 1]]
+  const Z1 = { id: 'a1', label: 'Zone 1', vertices: T, geometry: { count: 8, panels: Array.from({ length: 8 }, () => ({})), moduleId: 'p-715' } }
+  const Z2 = { id: 'a2', label: 'Zone 2', vertices: T, geometry: { count: 0, panels: [] } }
+  it('pan ouvert vide, la pose est sur un autre : les deux sont nommés', () => {
+    expect(contextePan({ activeAreaId: 'a2', zones: [Z1, Z2] })).toEqual({
+      nom: 'Zone 2', designation: 'le pan Zone 2', ailleurs: '8 panneaux posés sur Zone 1',
+      autres: [{ nom: 'Zone 1', panneaux: 8, moduleId: 'p-715' }],
+    })
+  })
+  it('un pan déjà appelé « Pan … » n’est pas nommé deux fois ; un seul panneau s’accorde', () => {
+    const un = { ...Z1, geometry: { count: 1, panels: [{}] } }
+    const pan = contextePan({ activeAreaId: 'a2', zones: [un, { ...Z2, label: 'Pan nord' }] })
+    expect(pan.designation).toBe('Pan nord')
+    expect(pan.ailleurs).toBe('1 panneau posé sur Zone 1')
+  })
+  it('aucun autre pan ne porte de panneau : rien n’est dit ailleurs', () => {
+    expect(contextePan({ activeAreaId: 'a1', zones: [Z1, Z2] }).ailleurs).toBe('')
+  })
+  it('un seul pan tracé, pan sans nom, ou document illisible : null', () => {
+    expect(contextePan({ activeAreaId: 'a1', zones: [Z1, { id: 'a2', label: 'Zone 2', vertices: [] }] })).toBeNull()
+    expect(contextePan({ activeAreaId: 'a2', zones: [Z1, { ...Z2, label: ' ' }] })).toBeNull()
+    for (const d of [null, undefined, {}, { zones: 'x' }]) expect(contextePan(d)).toBeNull()
+  })
+})
+
+describe('P98-07 — « Ajouter un panneau » : le besoin du script, un de plus que la pose', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('écrit pose + 1 dans le champ ; sans pose lue, rien', () => {
+    document.body.innerHTML = '<input id="rp9-need-input" value="12">'
+    gestes.ajouterUnPanneau(9)
+    expect(document.getElementById('rp9-need-input').value).toBe('10')
+    expect(gestes.ajouterUnPanneau(undefined)).toBe(false)
   })
 })

@@ -97,6 +97,11 @@ test('CAL221: /calepinage → créer depuis un lead → variante → retenir →
   await expect(page.getByTestId('cal-atelier-panneaux')).toBeAttached()
   const calepinageId = idDansUrl(page.url())
   expect(calepinageId, 'aucun identifiant de calepinage dans l’URL').toBeTruthy()
+  // Lot 73 (toit-vide) — un toit tracé, posé par l'API puis atelier rechargé : sans toit, la garde « aucun toit tracé » ferme
+  // les étapes après le Toit en Guidé (ACAL2168) et l'onglet demandé retombe sur « pente ».
+  await poserToitParApi(page.request, calepinageId)
+  await page.reload()
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
 
   // ── 4. ENREGISTRER UNE VARIANTE (CAL21, par l'API — voir l'en-tête) ────
   // ACON26 — on ne retient qu'une variante DESSINÉE (roof_layout absent ou
@@ -598,6 +603,11 @@ test('CALX386: atelier → simulation → électrique → documents → devis �
   await expect(page.getByTestId('cal-atelier-panneaux')).toBeAttached()
   const calepinageId = idDansUrl(page.url())
   expect(calepinageId, 'aucun identifiant de calepinage dans l’URL').toBeTruthy()
+  // Lot 73 (toit-vide) — un toit tracé, posé par l'API puis atelier rechargé : sans toit, la garde « aucun toit tracé » ferme
+  // les étapes après le Toit en Guidé (ACAL2168) et l'onglet demandé retombe sur « pente ».
+  await poserToitParApi(page.request, calepinageId)
+  await page.reload()
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
 
   // ── 2. SIMULATION (onglet « Production », CALX5/CALX48) ────────────────
   await ouvrirOngletRail(page, 'production')
@@ -806,6 +816,8 @@ test('Rejeu 19: Prêt à envoyer ? — 0 px de défilement interne à 1440 × 90
   await page.locator('#cal-nouveau-nom').fill(uniq('R19 Toiture'))
   await page.getByRole('button', { name: 'Créer le calepinage' }).click()
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
+  await poserToitParApi(page.request, idDansUrl(page.url())) // Lot 73 (toit-vide) : sans toit tracé, l'étape Documents reste fermée (ACAL2168)
+  await page.reload()
 
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
   await page.getByTestId('cal-etape-documents').click()

@@ -187,15 +187,16 @@ class DevisCycleActionsMixin:
         Directeur et franchi avec l'en-tête (jamais un devis remplacé)."""
         from ..domain.modifiabilite import (
             DERIVE, LIGNES, DevisNonModifiable, exiger_modifiable,
-            marquer_refus_edition, passe_outre_edition)
+            marquer_refus_edition, passe_outre_edition, phrase_du_refus)
         try:
             exiger_modifiable(devis, LIGNES)
         except DevisNonModifiable:
             if request is not None and passe_outre_edition(
                     devis, DERIVE, request):
                 return None
-            corps = {'detail': 'Devis figé — révisez-le (reviser) pour le '
-                               'modifier.', 'code': 'devis_fige'}
+            corps = {'detail': phrase_du_refus(devis, (
+                'Devis figé — révisez-le (reviser) pour le modifier.')),
+                'code': 'devis_fige'}
             if request is not None:
                 corps = marquer_refus_edition(corps, devis, request)
             return Response(corps, status=status.HTTP_409_CONFLICT)
@@ -251,8 +252,8 @@ class DevisCycleActionsMixin:
 
         Chaque variante est un devis brouillon indépendant partageable :
           - même client / lead / mode / TVA / remise que l'original ;
-          - lignes clonées avec quantités ajustées selon le facteur de
-            dimensionnement (``scale``) passé dans le corps — ou déduit
+          - lignes clonées puis recomposées pour un nombre ENTIER de panneaux
+            selon le facteur (``scale``) passé dans le corps — ou déduit
             automatiquement : ×0.8 (−20 %) / ×1.0 (identique) / ×1.25 (+25 %) ;
           - ``version_parent`` positionné sur l'original (ou son propre parent)
             pour grouper les variantes sans créer une revision :
@@ -316,50 +317,23 @@ class DevisCycleActionsMixin:
             return f'{sign}{abs(pct)} %'
 
         created = []
-        from decimal import Decimal, ROUND_HALF_UP
-        # ── QJR407 (S5-1 / S5-2 / S5-4) — LE CLONEUR DU DOMAINE ─────────────
-        # Cette boucle réimplémentait ``Devis.objects.create(...)`` et OMETTAIT
-        # les champs que le cloneur porte depuis QJR146(a) : ``devise``,
-        # ``taux_change``, ``echeancier``, ``entite``, ``custom_data`` — une
-        # variante perdait l'échéancier NÉGOCIÉ de l'original. Elle créait en outre le devis
-        # HORS transaction avant de cloner ses lignes (S5-4). La
-        # réimplémentation est SUPPRIMÉE (règle permanente 2).
-        #
-        # L'ÉCHELLE reste propre à cette vue — c'est la seule chose que ce
-        # chemin a de particulier, et elle passe par ``remplacements``.
-        # QJR84 conservé mot pour mot : ``quantite_manuelle`` NE se recopie
-        # PAS — la quantité vient d'être mise à l'échelle, elle n'est plus
-        # celle que le commercial avait tapée. QJR202 (purge des clés dérivées
-        # + rafraîchissement FORCÉ des études sur la taille RÉELLE de la copie)
-        # est porté par le cloneur, pour les quatre chemins à la fois.
-        from ..domain.creation_clone import cloner_devis
+        # Une variante se COMPOSE pour un nombre entier de panneaux
+        # (``domain/variantes_taille``, par le cloneur du domaine) : jamais une
+        # règle de trois sur les lignes.
+        from .. import activity
+        from ..domain.variantes_taille import creer_variante_de_taille
 
         for scale in scales:
-            variant_note = _label_for(scale)
-
-            def _echelle(ligne, _scale=scale):
-                if ligne.quantite is None:
-                    # ENF11 (nocturne 15/10) — ligne sans quantité (titre,
-                    # commentaire) : rien à mettre à l'échelle (TypeError → 500).
-                    return {}
-                brute = ligne.quantite * Decimal(str(_scale))
-                qty = brute.quantize(Decimal('0.01'),
-                                     rounding=ROUND_HALF_UP)
-                return {'quantite': max(qty, Decimal('0.01')),
-                        'quantite_manuelle': False}
-
-            # ADEV32 (C-ADEV-045) — note CLIENT de la source telle quelle ;
-            # le marqueur « Variante … » va au chatter de la copie.
-            nd = cloner_devis(
-                source, user=request.user, note=None,
-                # Groupe : version_parent = racine, version incrémentée,
-                # is_active=True (alternative, pas remplacement).
+            # Groupe : version_parent = racine, version incrémentée. La note
+            # CLIENT de la source reste telle quelle (ADEV32) ; ce qui est dit
+            # au vendeur va au chatter de la copie.
+            nd, phrases = creer_variante_de_taille(
+                source, scale, user=request.user,
                 version=source.version + len(created) + 1,
-                version_parent=root,
-                remplacements=_echelle)
-            from .. import activity
+                version_parent=root)
             activity.log_devis_note(
-                nd, request.user, f'Variante {variant_note}')
+                nd, request.user,
+                '\n'.join([f'Variante {_label_for(scale)}', *phrases]))
             created.append(nd)
 
         return Response(

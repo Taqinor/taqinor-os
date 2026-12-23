@@ -1,10 +1,11 @@
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
+import { ecouterMateriel } from '../../../../api/calepinageMateriel'
 import { ErrorBoundary, SkeletonCard, SkeletonText } from '../../../../ui'
 import BarreEnregistrement from '../BarreEnregistrement'
 import {
-  abonnerIssuesDevis, cleIssueDevis, estAtelierPompage, formaterHeureBrouillon, lireIssueDevis,
+  abonnerIssuesDevis, cleIssueDevis, estAtelierPompage, formaterMomentCalcul, lireIssueDevis,
 } from '../contexteAtelier'
 import { ecouterResultat, publierPoseModifiee, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
 import { useModeExpertParAdresse } from '../modeExpert'
@@ -18,17 +19,22 @@ import {
 import {
   DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, suiteDeRelectures, useAReglerPret, useEtatLecturePret, useLecturePretInitiale,
 } from '../../commun/lecturePretAEnvoyer'
+import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
+import BandeauDevisLie from './BandeauDevisLie'
+import { simulationPartielle } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
+import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
-import { documentServiVide, estObjet, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
+import { documentServiVide, estObjet, useCalepinageAuSol, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { sousTitrePose } from './projet'
 import { ContexteCoque, ContextePresentation } from './contexteCoque'
 import PanneauEtape from './PanneauEtape'
 import { BoutonOr } from './primitives'
 import RailEtapes from './RailEtapes'
 import { useToastsHorsDuBouton } from './toastsAtelier'
+import { RAISON_LECTURE_SEULE } from '../../conflitEcriture'
 
 /* ============================================================================
    COQUE (maquettes 22/11) — L'ATELIER PLEIN ÉCRAN DU MODULE CALEPINAGE.
@@ -129,7 +135,7 @@ function useFermetureFeuille(feuille, fermer, cleLieu) {
 }
 
 const etatSimulation = (data) => (data?.calcule_le && data?.simulation_perimee === false
-  ? `Simulation à jour · ${formaterHeureBrouillon(data.calcule_le)}` : null)
+  ? `Simulation ${simulationPartielle(data) ? 'partielle' : 'à jour'} · ${formaterMomentCalcul(data.calcule_le)}` : null)
 
 /** Le résultat SERVI (`resultat/`) à toute étape : « Simulation à jour · HH:MM » à
     Résultats, et la ligne « N panneaux · x kWc (· onduleur) » du bandeau (maquettes). `null` tant qu'il n'est pas lu. */
@@ -176,11 +182,19 @@ function useResultatServi(calepinageId, actif, relecture) {
   return actif ? data : null
 }
 
-/** Le détail servi (une seule lecture) : l'heure de la dernière version (`versions.derniere_le`). T4-B4-009 : le
+/** ACAL2177 — la plus récente des deux heures SERVIES (`null` ignorée) : jamais l'horloge du navigateur. */
+const plusRecente = (a, b) => (b && (!a || Date.parse(b) > Date.parse(a)) ? b : a ?? null)
+
+/** Le détail servi : l'heure de la dernière version (`versions.derniere_le`) et celle de l'en-tête (`enteteLe`, qui
+    compte aussi `saisie_electrique_le`), relu après chaque saisie électrique. T4-B4-009 : le
     bandeau ne lit plus le nom du lead ici (il remplaçait le nom du calepinage APRÈS le chargement, puis à chaque
     relecture) — un seul nom, celui du calepinage. */
 function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
-  const [detail, setDetail] = useState({ le: null, panneaux: null, refusDevis: null, lu: false, relecture: undefined })
+  const [detail, setDetail] = useState({ le: null, enteteLe: null, panneaux: null, refusDevis: null, lu: false, relecture: undefined })
+  // ACAL2177 — une saisie électrique (publiée par le client d'API) ne crée aucune version : le détail est relu, sans
+  // effacer la lecture tenue (`relecture` inchangée).
+  const [saisies, setSaisies] = useState(0)
+  useEffect(() => ecouterMateriel(calepinageId, () => setSaisies((n) => n + 1)), [calepinageId])
   // Lot 41 — la lecture servie APRÈS laquelle la scène a été modifiée (« état d'après une lecture », posé au rendu) :
   // tant que la scène n'a pas bougé depuis la dernière lecture, cette lecture reste l'état connu.
   const [modifieeApres, setModifieeApres] = useState(false) // `false` : jamais modifiée (une relecture vaut une chaîne ou null)
@@ -193,13 +207,19 @@ function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
       .then((rep) => {
         const n = rep?.data?.layout_nb_panneaux
         if (vivant) {
-          setDetail({ le: rep?.data?.versions?.derniere_le ?? null, panneaux: Number.isInteger(n) ? n : null,
+          const le = rep?.data?.versions?.derniere_le ?? null
+          setDetail({ le, enteteLe: plusRecente(le, rep?.data?.saisie_electrique_le), panneaux: Number.isInteger(n) ? n : null,
             refusDevis: rep?.data?.devis_refus_connu || null, lu: Boolean(rep?.data), relecture })
         }
       })
-      .catch(() => { if (vivant) setDetail({ le: null, panneaux: null, refusDevis: null, lu: false, relecture }) })
+      .catch(() => {
+        if (!vivant) return
+        // Une relecture de saisie qui échoue garde la lecture déjà tenue de ce même enregistrement.
+        setDetail((p) => (p.lu && p.relecture === relecture ? p
+          : { le: null, enteteLe: null, panneaux: null, refusDevis: null, lu: false, echec: true, relecture }))
+      })
     return () => { vivant = false }
-  }, [calepinageId, relecture])
+  }, [calepinageId, relecture, saisies])
   // T4-U4-015 — l'heure lue AVANT le dernier enregistrement n'est jamais servie pour lui (aucun « 16:10 » le temps
   // que la relecture revienne) : `null` jusqu'à la relecture qui suit cet enregistrement.
   // Lot 23 / O-1 — `lu` : le serveur a relu le document APRÈS cet enregistrement ; `panneaux` : le compte de ce document
@@ -210,9 +230,9 @@ function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
   // qu'elle revienne, au lieu de reproposer « Enregistrer le calepinage ». Une scène modifiée puis enregistrée attend, elle,
   // la relecture (T4-U4-015, lot 23 / O-1).
   const garde = !courant && detail.lu && !sceneModifiee && modifieeApres !== detail.relecture
-  if (garde) return { le: detail.le, panneaux: detail.panneaux, refusDevis: detail.refusDevis, lu: true }
-  return { le: courant ? detail.le : null, panneaux: courant ? detail.panneaux : null,
-    refusDevis: courant ? detail.refusDevis : null, lu: courant && detail.lu }
+  if (garde) return { le: detail.le, enteteLe: detail.enteteLe, panneaux: detail.panneaux, refusDevis: detail.refusDevis, lu: true, echec: false }
+  return { le: courant ? detail.le : null, enteteLe: courant ? detail.enteteLe : null, panneaux: courant ? detail.panneaux : null,
+    refusDevis: courant ? detail.refusDevis : null, lu: courant && detail.lu, echec: courant && detail.echec === true }
 }
 
 /** Le vrai bouton de devis du bloc, quand il est monté et à l'écran (hors `hidden`). */
@@ -221,14 +241,26 @@ function boutonDevisVisible() {
   return bouton && !bouton.closest('[hidden]') ? bouton : null
 }
 
+/** Lot 69 (v2-reserves) — la durée MAX pendant laquelle un clic du haut attend la fin de la lecture de la fiche : au-delà, le
+    clic en attente est abandonné (jamais un « Générer le devis » parti seul bien plus tard, sans que rien ait dit qu'il attendait). */
+export const ATTENTE_LECTURE_MAX_MS = 30000
+
 /** ACAL2078 — le bouton du haut, cliqué hors de l'étape Documents : on attend que le vrai bouton y soit monté et ACTIF, puis on le
     clique UNE fois (même route que le bloc). `etat.minuterie` garde un seul lancement en attente ; s'il reste désactivé, on lui
-    donne le focus (il dit lui-même pourquoi) au lieu de rien lancer. */
-function cliquerBoutonDevisQuandPret(etat, essais = 30) {
+    donne le focus (il dit lui-même pourquoi) au lieu de rien lancer. Lot 69 — pendant la lecture de la fiche (`data-lecture`), l'attente
+    est BORNÉE (`ATTENTE_LECTURE_MAX_MS`), s'arrête dès que la lecture échoue (`etat.echec`) et se DIT (`etat.signaler(true)`). */
+function cliquerBoutonDevisQuandPret(etat, essais = 30, debut = Date.now()) {
   const bouton = boutonDevisVisible()
-  if (bouton && !bouton.disabled) { etat.minuterie = null; bouton.click(); return }
-  if (essais > 0) { etat.minuterie = window.setTimeout(() => cliquerBoutonDevisQuandPret(etat, essais - 1), 100); return }
+  if (bouton && !bouton.disabled) { etat.minuterie = null; etat.signaler?.(false); bouton.click(); return }
+  const enLecture = bouton?.dataset.lecture === 'oui'
+  const abandon = enLecture && (etat.echec === true || Date.now() - debut >= ATTENTE_LECTURE_MAX_MS)
+  if (!abandon && (essais > 0 || enLecture)) {
+    etat.signaler?.(enLecture)
+    etat.minuterie = window.setTimeout(() => cliquerBoutonDevisQuandPret(etat, essais - 1, debut), 100)
+    return
+  }
   etat.minuterie = null
+  etat.signaler?.(false)
   bouton?.focus()
 }
 
@@ -252,6 +284,11 @@ function RangeeTrace() {
   )
 }
 
+/** Lot 73 (A) — un contour servi que l'outil hydrate en pan : `geometrie.outline` (celui du layout, ou le contour du client
+    quand le layout ne décrit aucun toit) ou l'`outline` de tête d'un document v1. Un contour vide (`[]`) n'en est pas un. */
+const contourNonVide = (v) => Array.isArray(v) && v.length > 0
+const contourServi = (geo) => contourNonVide(geo?.outline) || contourNonVide(geo?.roof_layout?.outline)
+
 /** ACAL2035 (rejeu 24) — « Réviser le devis » ouvre l'atelier du brouillon : la coque le DIT, avec le lien
     (`state.versionCreee`, posé par la révision). Le devis envoyé, lui, n'est pas touché par la révision. */
 function VersionCreee({ creee }) {
@@ -266,13 +303,32 @@ function VersionCreee({ creee }) {
   )
 }
 
+/* P89-3 — en lecture seule, les contrôles du constructeur qui MODIFIENT le toit sont inertes (ni clic, ni clavier) ; mesurer et
+   régler le soleil restent ouverts : regarder n'écrit rien. Le DOM appartient au script : seul l'attribut `inert` est posé. */
+const OUTILS_DESSIN = ['#rp9-clear', '#rp9-add-area', '#rp9-parcelle', '#rp9-parcelle-clear', '#rp9-formes-toit', '#rp9-toit-cotes',
+  '#rp9-config > *'].join(', ')
+const OUTILS_LECTURE = '[data-mesure-kind], #rp9-mesure-list, #rp9-mesure-note, #rp9-sun-controls'
+function useOutilsDessinInertes(ferme) {
+  const groupe = useRef(null)
+  useEffect(() => {
+    if (!ferme) return undefined
+    const outils = [...(groupe.current?.querySelectorAll(OUTILS_DESSIN) ?? [])]
+      .filter((el) => !el.matches(OUTILS_LECTURE) && !el.querySelector(OUTILS_LECTURE))
+    // Un élément `inert` ne reçoit plus le survol : la raison se pose sur son parent.
+    outils.forEach((el) => { el.setAttribute('inert', ''); el.parentElement?.setAttribute('title', RAISON_LECTURE_SEULE) })
+    return () => outils.forEach((el) => { el.removeAttribute('inert'); el.parentElement?.removeAttribute('title') })
+  }, [ferme])
+  return groupe
+}
+
 export default function CoqueAtelier({
   calepinageId, retour, titre, sousTitre, enregistrement = null, libelleDevis, devisPossible = true, devisAJour = null,
   devisFige = null,
   carte, statut = null, groupes = {}, alertes = null, avance: contenuAvance = null,
-  ecranProps = {}, enregistreLe = null, onEtape = null, renderAtelierPanneaux = null,
+  ecranProps = {}, enregistreLe = null, onEtape = null, onReviser = null, renderAtelierPanneaux = null,
 }) {
   const presentation = useContext(ContextePresentation)
+  const groupeToit = useOutilsDessinInertes(ecranProps.outilsFermes === true)
   useToastsHorsDuBouton() // ACAL2001 : les messages ne se posent plus sur le bouton d'étape
   const tiroir = useTiroir() && !presentation
   const [deplie, setDeplie] = useState(false)
@@ -286,7 +342,8 @@ export default function CoqueAtelier({
   const lecturePret = useAReglerPret(calepinageId)
   const refusPublie = useRefusPublie(calepinageId)
   const chargementPret = useLecturePretInitiale(calepinageId)
-  const aReglerTiroir = useEtatLecturePret(calepinageId) ? 0
+  const devisSigne = ecranProps.contexte?.calepinage?.devis_lie?.statut === 'accepte' // P95-03
+  const aReglerTiroir = useEtatLecturePret(calepinageId) || devisSigne ? 0
     : totalARegler({ pret: lecturePret, refus: refusPublie, manque: parcours.manque, chargement: chargementPret })
   const cleActive = resoudreOnglet(parametres.get(PARAM_ONGLET))?.cle ?? null
   const { cleEtape } = vueParcours(cleActive, parcours.etats, expert, parcours.memorisee)
@@ -330,21 +387,48 @@ export default function CoqueAtelier({
   // et quand l'outil lui-même dit n'avoir ni pan fermé ni surface de pose (`false`, jamais `null` = inconnu). Un dossier
   // dont le serveur sert un dessin (pans, relevé, modèle, champ au sol) n'est donc jamais retenu ni renvoyé au Toit.
   const geometrieServie = ecranProps.contexte?.geometrie
+  // Lot 73 (A) — un brouillon PROPOSÉ (pas encore repris) donnera peut-être un toit au rechargement : garde inerte.
+  // Lot 69 (onduleur-sol, relecture) — de même tant que la lecture du brouillon SERVEUR est en cours (`useAtelierBoot`) :
+  // il arrive après le premier rendu, la garde l'attend au lieu de refuser puis de perdre l'étape demandée.
   const gardeArmable = !presentation && !expert && !estAtelierPompage(ecranProps.contexte) && Boolean(calepinageId)
-    && enregistrement?.hydratee === true && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout)
-  const outilADeQuoiPoser = useDocumentADeQuoiPoser(gardeArmable ? (ecranProps.builderApi ?? null) : null)
-  const sansToit = gardeArmable && outilADeQuoiPoser === false
+    && estObjet(geometrieServie) && documentServiVide(geometrieServie.roof_layout) && ecranProps.brouillonPropose !== true
+    && ecranProps.brouillonEnLecture !== true
+  // Tant que l'outil n'a pas hydraté (`hydratee === false`) rien n'a pu y être tracé : le refus tombe sans attendre l'outil
+  // (5 à 7 s d'écran interdit « Chargement… » sinon) SEULEMENT si aucune source de toit n'attend l'hydratation (lot 73 A) :
+  // ni contour servi (`geometrie.outline`, celui du client ou du format v1, que l'outil hydrate en pan), ni brouillon
+  // repris. Sinon l'outil hydraté tranche ; une hydratation qui ne viendra pas (chargement raté) ne refuse jamais.
+  const outilHydrate = enregistrement?.hydratee === true
+  const toitEnAttente = contourServi(geometrieServie) || ecranProps.brouillonRepris === true
+  const refusImmediat = enregistrement?.hydratee === false && !toitEnAttente && ecranProps.chargementEchoue !== true
+  const outilADeQuoiPoser = useDocumentADeQuoiPoser(gardeArmable && outilHydrate ? (ecranProps.builderApi ?? null) : null)
+  const champAuSol = useCalepinageAuSol(ecranProps.builderApi ?? null, // P99-02 — le titre du panneau suit la surface
+    outilHydrate && !presentation && cleEtape === 'toit', geometrieServie?.roof_layout)
+  const sansToit = gardeArmable && (refusImmediat || (outilHydrate && outilADeQuoiPoser === false))
   const [refusSansToit, setRefusSansToit] = useState(false)
   if (refusSansToit && !sansToit) setRefusSansToit(false) // de quoi poser (ou garde inerte) : le refus tombe
   const rangDeLEtape = ETAPES.findIndex((e) => e.cle === cleEtape)
   const horsToit = sansToit && rangDeLEtape > 0
   if (horsToit && !refusSansToit) setRefusSansToit(true) // arrivée par l'adresse : le refus se dit aussi
+  // Lot 69 (onduleur-sol, relecture) — l'onglet DEMANDÉ que le refus remplace par le Toit est retenu (jamais écrasé) : quand
+  // le refus tombe parce qu'un toit apparaît (brouillon proposé, toit tracé), l'adresse y revient — si elle est restée au Toit.
+  const ongletRemplace = useRef(null)
   useEffect(() => {
     if (!horsToit) return
+    const toit = premierOngletEtape('toit', false)
+    ongletRemplace.current ??= { demande: parametres.get(PARAM_ONGLET), toit }
     const suivants = new URLSearchParams(parametres)
-    suivants.set(PARAM_ONGLET, premierOngletEtape('toit', false))
+    suivants.set(PARAM_ONGLET, toit)
     setParametres(suivants, { replace: true, state: { etapeChoisie: true } })
   }, [horsToit, parametres, setParametres])
+  useEffect(() => {
+    const retenu = ongletRemplace.current
+    if (sansToit || !retenu) return
+    ongletRemplace.current = null
+    if (!retenu.demande || parametres.get(PARAM_ONGLET) !== retenu.toit) return
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, retenu.demande)
+    setParametres(suivants, { replace: true, state: { etapeChoisie: true } })
+  }, [sansToit, parametres, setParametres])
 
   const choisirEtape = (cle) => {
     const premier = premierOngletEtape(cle, expert)
@@ -454,6 +538,10 @@ export default function CoqueAtelier({
   const attenteSimulation = useSyncExternalStore(abonnerIssuesDevis, // ACAL2096 — 409 « simulation en cours » : la phrase, aussi en haut
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
   const lancementDevis = useRef({ minuterie: null })
+  const [attenteLecture, setAttenteLecture] = useState(false) // Lot 69 — un clic attend la lecture de la fiche : le haut le DIT
+  useEffect(() => { lancementDevis.current.signaler = setAttenteLecture }, [])
+  const lectureEnEchec = detailServi.echec
+  useEffect(() => { lancementDevis.current.echec = lectureEnEchec }, [lectureEnEchec])
   const onDevis = () => {
     if (devisEnCours) return
     const bouton = boutonDevisVisible()
@@ -467,6 +555,14 @@ export default function CoqueAtelier({
     if (lancementDevis.current.minuterie) return // un lancement attend déjà le bouton : deux clics, une génération
     if (cleEtape !== 'documents') allerA('documents')
     cliquerBoutonDevisQuandPret(lancementDevis.current)
+  }
+  // P95-10 — « Passer outre » du bandeau : le MÊME bouton que celui d'« Avancé » (ses contrôles, son aperçu, son dialogue).
+  const onPasserOutre = () => {
+    if (lancementDevis.current.minuterie) return
+    // Guidé : la feuille « Avancé » le montre, sauf à l'étape Documents, où seul l'Expert porte ce geste (ACAL351).
+    if (!expert && cleEtape === 'documents') basculerExpert(true)
+    if (tiroir || (!expert && cleEtape !== 'documents')) setAvanceOuvert(true)
+    cliquerBoutonDevisQuandPret(lancementDevis.current, 100)
   }
   useEffect(() => () => window.clearTimeout(lancementDevis.current.minuterie), [])
 
@@ -498,17 +594,24 @@ export default function CoqueAtelier({
   ) : null
 
   return (
+    <ContexteDevisSigne.Provider value={devisSigne}>
     <ContexteCoque.Provider value={valeurCoque}>
       <div className="rp9-host cal-coque" data-testid="cal-coque" data-etape={cleEtape} data-cadre={cadre}
-        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined}
+        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={ecranProps.outilsFermes === true ? '1' : undefined}
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
-          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} onDevis={devisPossible ? onDevis : null}
+          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} onDevis={devisPossible ? onDevis : null}
           devisFige={devisFige}
+          lienDevis={estAtelierPompage(ecranProps.contexte) && (
+            <LienDevisAgricole contexte={ecranProps.contexte} data-testid="cal-generer-devis-haut" style={undefined}
+              className="cal-bouton-marine cal-bouton-devis inline-flex items-center justify-center no-underline" />
+          )}
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
-            derniereVersionLe={derniereVersionLe} />} />
+            derniereVersionLe={detailServi.enteteLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>
+          <BandeauDevisLie contexte={ecranProps.contexte} lectureSeule={ecranProps.lectureSeule === true}
+            onReviser={onReviser} onPasserOutre={onPasserOutre} />
           <VersionCreee creee={lieu.state?.versionCreee} />
           {refusSansToit && sansToit && (
             <div className="cal-alerte-entiere" data-testid="cal-refus-sans-toit" data-ton="a-regler" role="alert">
@@ -546,7 +649,7 @@ export default function CoqueAtelier({
               <div ref={setNoeudPiedPlein} className="cal-coque-plein-pied" />
             </>)}
           </main>
-          <PanneauEtape numero={rang >= 0 ? rang + 1 : null} total={TOTAL} titre={ecran?.titre ?? null}
+          <PanneauEtape numero={rang >= 0 ? rang + 1 : null} total={TOTAL} titre={champAuSol && cleEtape === 'toit' ? 'Le champ au sol' : (ecran?.titre ?? null)}
             cache={(pleine && !avance) || !!presentation} refCorps={setNoeudPanneau} refPied={setNoeudPiedPanneau}
             pied={piedParDefaut} tiroir={tiroir} deplie={deplie} onDeplier={setDeplie} refControle={setNoeudControle} aRegler={aReglerTiroir}
             resume={resumeTiroir}
@@ -554,7 +657,7 @@ export default function CoqueAtelier({
             {/* J1 — présentation : l'écran d'étape n'est pas monté (il ne tient aucun nœud `rp9-*`, il les LIT) — sa
                 caméra d'entrée (« Plan » à l'étape Toit) ne remet jamais la vue client de dessus. */}
             {carteVisible && !presentation && ecranMonte}
-            <div className="cal-coque-groupe" data-groupe="toit" hidden={!(expert || cleEtape === 'toit')}>
+            <div ref={groupeToit} className="cal-coque-groupe" data-groupe="toit" hidden={!(expert || cleEtape === 'toit')}>
               {groupes.outils}
               {groupes.toit}
             </div>
@@ -584,5 +687,6 @@ export default function CoqueAtelier({
         })}
       </div>
     </ContexteCoque.Provider>
+    </ContexteDevisSigne.Provider>
   )
 }

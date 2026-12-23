@@ -66,6 +66,21 @@ class LeBordereauSuitLesProtections(unittest.TestCase):
         for protection in protections.protections:
             self.assertIn(protection.repere, designations)
 
+    def test_le_parafoudre_dc_sans_longueur_est_a_confirmer(self):
+        entree = _entree(dc_m=0.0)
+        chaines, protections, cables = _tout(entree)
+        resultat = nomenclature(entree, chaines, protections, cables,
+                                longueur_inconnue_sans_quantite=True)
+        (ligne,) = [item for item in resultat.lignes
+                    if item.designation.startswith("PDC1")]
+        self.assertIsNone(ligne.quantite)
+        self.assertEqual(
+            ligne.spec,
+            "à confirmer à la visite — longueur de la liaison DC non relevée")
+        # La forme du devis, elle, ne porte aucune ligne sans quantité.
+        self.assertFalse([item for item in _bordereau(entree).lignes
+                          if item.quantite is None])
+
     def test_le_calibre_et_la_source_sont_repris_en_spec(self):
         entree = _entree(dc_m=30.0)
         chaines, protections, cables = _tout(entree)
@@ -115,6 +130,27 @@ class LeBordereauSuitLesCables(unittest.TestCase):
         long_ = _lignes(_bordereau(_entree(dc_m=120.0)), "Câblage DC")[0]
         self.assertNotEqual(court.designation, long_.designation)
         self.assertGreater(long_.quantite, court.quantite)
+
+    def test_p95_13_sans_longueur_ni_metre_ni_chute_au_bordereau_et_dans_la_note(self):
+        from core.electrique.note import note_de_calcul
+
+        entree = _entree(dc_m=0.0, ac_m=0.0)
+        chaines, protections, cables = _tout(entree)
+        self.assertTrue(cables.cables)
+        bordereau = nomenclature(entree, chaines, protections, cables,
+                                 longueur_inconnue_sans_quantite=True)
+        lignes = [ligne.spec for ligne in bordereau.lignes
+                  if ligne.categorie.startswith("Câblage")]
+        lignes += [ligne for ligne in note_de_calcul(
+            entree, chaines, None, protections, cables)
+            if ligne.startswith("câble ")]
+        self.assertEqual(len(lignes), 2 * len(cables.cables))
+        for texte in lignes:
+            self.assertIn("longueur non calculée", texte)
+            self.assertIn("chute de tension non calculée : liaison non tracée",
+                          texte)
+            self.assertNotIn("0,0 m,", texte)
+            self.assertNotIn("0,00 %", texte)
 
 
 class StructureCoffretsEtStockage(unittest.TestCase):
@@ -176,6 +212,30 @@ class StructureCoffretsEtStockage(unittest.TestCase):
         avec = _bordereau(_entree(batterie=True))
         self.assertEqual(_lignes(sans, "Batterie"), [])
         self.assertTrue(_lignes(avec, "Batterie"))
+
+    def test_le_calepinage_nomme_et_compte_la_batterie(self):
+        # P96-02 — la batterie du dossier est au bordereau du calepinage, et
+        # son câble, jamais mesuré, n'y porte pas de métrage.
+        for kwh, spec in ((20.0, "capacité nominale totale 20,0 kWh"),
+                          (0.0, "")):
+            with self.subTest(kwh=kwh):
+                entree = _entree(batterie=True, batterie_unites=2,
+                                 batterie_designation="Pack 10 kWh",
+                                 batterie_kwh=kwh)
+                chaines, protections, cables = _tout(entree)
+                servi = nomenclature(entree, chaines, protections, cables,
+                                     longueur_inconnue_sans_quantite=True)
+                (batterie,) = _lignes(servi, "Stockage")
+                self.assertEqual(
+                    (batterie.designation, batterie.quantite, batterie.unite,
+                     batterie.spec), ("Pack 10 kWh", 2, "u", spec))
+                (cable,) = _lignes(servi, "Batterie")
+                self.assertIsNone(cable.quantite)
+                self.assertIn("longueur non calculée", cable.spec)
+                # Le devis garde sa forme : le câble seul, chiffré.
+                devis = nomenclature(entree, chaines, protections, cables)
+                self.assertEqual(_lignes(devis, "Stockage"), [])
+                self.assertEqual(_lignes(devis, "Batterie")[0].quantite, 6.0)
 
     def test_aucune_ligne_ne_porte_de_prix(self):
         resultat = _bordereau(_entree(batterie=True, dc_m=30.0))

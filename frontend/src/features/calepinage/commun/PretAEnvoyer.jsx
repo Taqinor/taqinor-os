@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useContext, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   LIBELLE_LECTURE_PRET, inscrireRelecteur, publierLecturePret, useEtatLecturePret,
@@ -13,8 +13,9 @@ import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { libelleEtat } from '../electrique/etatVerdict'
 import { lienManque } from '../production/lienManque'
 import Pourquoi from './Pourquoi'
+import { ContexteDevisSigne } from './devisSigne'
 import {
-  GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, estDelaiDepasse, etatPret, groupeDuControle, heureDe,
+  CIBLE_AFFECTATION, GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, inviteAAffecter, estDelaiDepasse, etatPret, groupeDuControle, heureDe,
   nombreDePointsDuDossier, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import GroupesPretAEnvoyer, { BoutonRelireCompte } from './GroupesPretAEnvoyer'
@@ -60,10 +61,10 @@ function pastille(controle) {
   return MOT[controle.etat] ? { libelle: MOT[controle.etat], ton: TON[controle.etat] } : null
 }
 
-function Ligne({ controle, onRegler }) {
-  const marque = pastille(controle)
+function Ligne({ controle, onRegler, informatif = false }) {
+  const marque = informatif ? null : pastille(controle)
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
-  const aRegler = Boolean(TON[controle.etat]) && Boolean(cible?.onglet)
+  const aRegler = !informatif && Boolean(TON[controle.etat]) && Boolean(cible?.onglet)
   const pastilleAffichee = Boolean(marque) && controle.etat !== 'ok'
   return (
     <li data-testid={`cal-pret-ligne-${controle.code}`}
@@ -80,6 +81,12 @@ function Ligne({ controle, onRegler }) {
           onClick={() => onRegler(cible)}
           className="ml-auto inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-primary hover:underline focus-ring">
           Régler
+        </button>
+      )}
+      {!informatif && inviteAAffecter(controle) && (
+        <button type="button" data-testid={`cal-pret-affecter-${controle.code}`} onClick={() => onRegler(CIBLE_AFFECTATION)}
+          className="ml-auto inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-primary hover:underline focus-ring">
+          Affecter les chaînes
         </button>
       )}
       {controle.etat !== 'ok' && controle.cause && (
@@ -122,6 +129,7 @@ export default function PretAEnvoyer({
   // ACAL1830 — avec `court` : la carte ne montre que le premier point à régler, les autres vont dans « Contrôles » (compte dit).
   unSeulPoint = false,
 }) {
+  const signe = useContext(ContexteDevisSigne) // P95-03
   const [parametres, setParametres] = useSearchParams()
   const naviguer = useNavigate()
   const { data: lue, loading, error, refetch } = useResource(
@@ -192,6 +200,26 @@ export default function PretAEnvoyer({
     if (cible.champ) suivants.set(PARAM_CHAMP, cible.champ)
     else suivants.delete(PARAM_CHAMP)
     setParametres(suivants, cible.etapeSeule ? { state: { etapeChoisie: true } } : undefined) // ACAL864 : l'étape
+  }
+
+  if (signe) {
+    // P95-03 — devis signé : ni compte « à régler », ni « Régler », ni « bloque le devis » : les points pour information.
+    const releves = enTete.filter((c) => c.etat !== 'info')
+    return (
+      <section data-testid="cal-pret-a-envoyer" aria-label="Points relevés à la signature" className="mb-3 rounded-lg border border-border bg-card p-3">
+        {avis}
+        <h3 className="text-base font-semibold">Devis signé</h3>
+        <p data-testid={testIdCompte} className="text-sm text-muted-foreground">
+          {releves.length > 0
+            ? `${releves.length} point${releves.length > 1 ? 's' : ''} relevé${releves.length > 1 ? 's' : ''} à la signature, pour information.`
+            : 'Aucun point relevé à la signature.'}
+        </p>
+        <ul className="mt-2">
+          {releves.map((c) => <Ligne key={c.code} controle={c} onRegler={regler} informatif />)}
+        </ul>
+        {pied && <div className="cdoc-pied">{pied}</div>}
+      </section>
+    )
   }
 
   if (court) {

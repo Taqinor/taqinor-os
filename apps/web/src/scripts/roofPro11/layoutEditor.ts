@@ -8,6 +8,8 @@
  * panneaux change ; le rendement par panneau et le pavage restent ceux de
  * l'optimiseur (recompute par COMPTAGE via la fenêtre de production).
  */
+import { creerCalqueCadre, styliserLasso } from './calquesCarte';
+import { rendreGlissePanneaux } from './gestesCarte'; // P101-00
 import { afficherRefusRemplir, limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
 import * as maplibregl from 'maplibre-gl';
 import {
@@ -94,7 +96,7 @@ import {
   type RectUV,
   type Vec2,
 } from '../../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode';
+import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
@@ -102,6 +104,7 @@ import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibr
 import { EVT_POSE_RELUE } from './alignementRangees'; // ACAL1521
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
 import { estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
+import { atelierEnLectureSeule } from './lectureSeule';
 
 /** Décimal à 1 chiffre, à la française (identique à l'entrée). */
 const fmt1 = (n: number): string =>
@@ -405,18 +408,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (marqueeEl) return marqueeEl;
     const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
     if (!container) return null;
-    const el = document.createElement('div');
-    el.id = 'rp9-marquee';
-    el.setAttribute('aria-hidden', 'true'); // pur retour visuel : le compte est annoncé en texte
-    el.style.cssText = [
-      'position:absolute',
-      'pointer-events:none', // ne vole jamais un événement à la carte
-      'z-index:6',
-      'display:none',
-      'border:2px dashed #e0b25c',
-      'background:rgba(224,178,92,0.18)',
-      'box-shadow:0 0 0 1px rgba(0,0,0,0.55)', // lisible aussi sur une photo satellite claire
-    ].join(';');
+    const el = creerCalqueCadre();
     container.appendChild(el);
     marqueeEl = el;
     return el;
@@ -469,10 +461,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     svg.setAttribute('aria-hidden', 'true');
     svg.style.cssText = 'position:absolute;inset:0;z-index:6;pointer-events:none;display:none;width:100%;height:100%;';
     const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon') as SVGPolygonElement;
-    poly.setAttribute('fill', 'rgba(224,178,92,0.18)');
-    poly.setAttribute('stroke', '#e0b25c');
-    poly.setAttribute('stroke-width', '2');
-    poly.setAttribute('stroke-dasharray', '4 3');
+    styliserLasso(poly);
     svg.appendChild(poly);
     container.appendChild(svg);
     lassoSvg = svg;
@@ -598,7 +587,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   /** Contexte géométrique courant du placement libre (axes, dimensions, contour,
    *  obstacles), ou null si le plan ne permet pas de décrire un panneau. */
   function freeGeom(): FreeGeom | null {
-    return freeGeomFrom(ctx.layoutPlan, ctx.obstacles ?? []);
+    return freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx));
   }
   /** État libre courant (jamais null quand `ctx.freeMode` est vrai). */
   function freeState(): FreeLayoutState | null {
@@ -1202,7 +1191,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     workshopHistory.clear();
     syncUndoRedoButtons();
   }
-  ctx.pushWorkshopHistory = pushWorkshopHistory; // auto-enregistrement — cf. commentaire ci-dessus
+  ctx.pushWorkshopHistory = pushWorkshopHistory; ctx.jeterPhotoAtelier = () => { workshopHistory.drop(); syncUndoRedoButtons(); }; // auto-enregistrement ; P101-00
 
   function layoutCap(): number {
     const fit = ctx.layoutPlan ? ctx.layoutPlan.grid.panels.length : 0;
@@ -2145,7 +2134,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
 
   document.addEventListener('keydown', (e) => {
-    if (!ctx.layoutMode || !ctx.layoutState) return;
+    if (!ctx.layoutMode || !ctx.layoutState || atelierEnLectureSeule()) return;
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     // ACAL553 — Ctrl + C / V : jamais dans un champ de saisie ; sans sélection libre, la touche reste au navigateur.
@@ -2480,8 +2469,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     scheduleFreePreviewPaint();
   }
 
-  /** PV31 — au plus UN re-rendu 3D par image pendant un glissé (les événements pointeur
-   *  arrivent bien plus vite que l'écran ne rafraîchit). */
+  /** PV31 — au plus UN re-rendu 3D par image pendant un glissé. */
   let freePreviewPending = false;
   function scheduleFreePreviewPaint() {
     if (freePreviewPending) return;
@@ -2886,6 +2874,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
 
   // — Souris —
   map.on('mousedown', (e) => {
+    if (atelierEnLectureSeule()) return;
     // PV25 — Maj + glissé = rectangle de sélection (marquee) au lieu d'un déplacement.
     // PV29 — Alt = modificateur de SUPPRESSION (un clic nu sélectionne désormais).
     // PV34 — Ctrl/⌘ = modificateur de BASCULE (ajouter/retirer un panneau du groupe). On
@@ -2901,17 +2890,14 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   // sans mode à activer (le zoom au double-clic est déjà désactivé par l'entrée). C'est le
   // geste « prendre la rangée » : ensuite un glissé (ou les flèches) l'emmène en bloc.
   map.on('dblclick', (e) => {
-    if (!ctx.layoutMode || isObstacleMode() || !ctx.layoutState) return;
+    if (!ctx.layoutMode || isObstacleMode() || !ctx.layoutState || atelierEnLectureSeule()) return;
     const hit = layoutPanelAt(e.point);
     if (hit == null) return;
     if (selectRow(hit).length) e.preventDefault();
   });
   map.on('mousemove', (e) => {
     dernierPointSurvol = e.point; // ACAL553 — centre du collage
-    if (layoutDrag || marquee || lasso) {
-      moveLayoutDrag(e.point);
-      return;
-    }
+    if (layoutDrag || marquee || lasso) { moveLayoutDrag(e.point); return; }
     // W88 — survol : surligne (or) le panneau sous le curseur en mode disposition, sinon rien.
     if (!ctx.layoutMode || isObstacleMode() || !ctx.layoutState) return;
     setPanelHighlight(layoutPanelAt(e.point));
@@ -2923,13 +2909,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!hadGesture) clearSelectionOnEmptyClick(e.point);
   });
 
-  /**
-   * PV34 — FILET DE SÉCURITÉ : `map.on('mouseup')` ne se déclenche que si le bouton est
-   * relâché AU-DESSUS de la carte. Un cadre tracé jusqu'au bord de l'écran — ou un
-   * groupe glissé hors du conteneur — laissait donc le geste COLLÉ au curseur (cadre
-   * orphelin, pan de carte encore désactivé) jusqu'au prochain clic. On termine le geste
-   * au relâchement, où qu'il ait lieu, avec le point ramené dans le repère de la carte.
-   */
+  // PV34 — FILET DE SÉCURITÉ : `map.on('mouseup')` ne se déclenche pas si le bouton est relâché
+  // hors de la carte ; le geste restait COLLÉ au curseur. On le termine où qu'il ait lieu.
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('mouseup', (ev: MouseEvent) => {
       if (!layoutDrag && !marquee && !lasso) return;
@@ -2964,12 +2945,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     renderLayoutPanel();
   }
 
-  // W80 — TOUCH : glissé-déplacer au DOIGT, miroir du chemin souris, gardé par layoutMode
-  // (via beginLayoutDrag). On ne saisit qu'à UN seul doigt (un pinch/zoom à deux doigts ne
-  // doit pas déplacer un panneau). preventDefault en touchmove neutralise le pan de la carte
-  // pendant qu'on glisse le panneau (parité avec dragPan.disable du chemin souris).
-  // W88 — un APPUI LONG (sans glissé) au doigt SUPPRIME le panneau saisi : un minuteur démarré
-  // à touchstart, annulé si le doigt bouge (glissé) ou se relève avant l'échéance (tap bref).
+  // W80 — TOUCH : glissé-déplacer au DOIGT, miroir du chemin souris (beginLayoutDrag), à UN seul
+  // doigt. W88 — un APPUI LONG sans glissé SUPPRIME le panneau saisi (minuteur annulé sinon).
   const LONG_PRESS_MS = 500;
   let longPressTimer: ReturnType<typeof setTimeout> | null = null;
   function cancelLongPress() {
@@ -2978,8 +2955,21 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       longPressTimer = null;
     }
   }
+  /** P101-00 — second doigt (ou geste coupé) : panneaux, cadre ou lasso rendus, rien n'est posé. */
+  function annulerGlisseDisposition() {
+    const d = layoutDrag;
+    if (!d && !marquee && !lasso && !emptyPress) return;
+    layoutDrag = null; marquee = null; lasso = null; emptyPress = null; latticePreviewPending = null; ctx.layoutSel = null;
+    hideMarquee(); hideLasso(); peindreSilhouette(map, null); afficherCauseGlisse(map, null);
+    rendreGlissePanneaux(d, { libres: freeState()?.panels, jeterPhoto: dropFreeHistory, repeindre: renderCustomLayout });
+    paintPreviewSelection(selection);
+    map.dragPan.enable(); map.getCanvas().style.cursor = '';
+    renderLayoutPanel();
+  }
+  map.on('touchcancel', () => { cancelLongPress(); annulerGlisseDisposition(); });
   map.on('touchstart', (e) => {
-    if (e.points && e.points.length > 1) return; // multi-touch (pinch) → pas un glissé panneau
+    if (e.points && e.points.length > 1) { cancelLongPress(); annulerGlisseDisposition(); return; } // multi-touch (pinch) → pas un glissé panneau, ni un appui long (P101-00)
+    if (atelierEnLectureSeule()) return;
     if (beginLayoutDrag(e.point)) {
       e.preventDefault();
       // W88 — appui long → suppression du panneau saisi (s'il n'a pas bougé entre-temps).
@@ -2992,12 +2982,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
           layoutDrag = null;
           map.dragPan.enable();
           map.getCanvas().style.cursor = '';
-          // PV31 — la photo prise à la saisie n'a servi à rien (le doigt n'a pas bougé) :
-          // on la retire, la suppression reprend la sienne.
+          // PV31 — la photo de la saisie n'a servi à rien : la suppression reprend la sienne.
           if (wasFreeGrab) dropFreeHistory();
-          // PV31 — en placement LIBRE, l'index saisi indexe la LISTE des panneaux libres,
-          // pas une cellule de lattice : l'appui long doit retirer le panneau LIBRE (le
-          // chemin lattice mutait silencieusement une occupation qui ne gouverne plus rien).
+          // PV31 — en placement LIBRE, l'index saisi indexe la liste des panneaux libres, pas une cellule.
           if (freeActive()) freeRemoveAt(cell);
           else removePanelInScene(cell);
         }
@@ -3005,7 +2992,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     }
   });
   map.on('touchmove', (e) => {
-    if (!layoutDrag && !marquee && !lasso) return;
+    if ((!layoutDrag && !marquee && !lasso) || (e.points?.length ?? 1) > 1) return; // P101-00
     e.preventDefault();
     moveLayoutDrag(e.point);
     if (layoutDrag?.moved) cancelLongPress(); // un glissé annule l'appui long (c'est un déplacement)

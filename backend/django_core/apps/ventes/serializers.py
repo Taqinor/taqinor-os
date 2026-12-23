@@ -785,6 +785,13 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
         from .domain.inclinaison_residentielle import phrase_ecart_revision
         return phrase_ecart_revision(obj)
 
+    # Lot 69 — INTERNE : la production de ce brouillon est estimée sur une autre ville que la sienne.
+    alerte_ville_production = serializers.SerializerMethodField()
+
+    def get_alerte_ville_production(self, obj) -> dict | None:
+        from .domain.ville_production import alerte_ville_production
+        return alerte_ville_production(obj)
+
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_superseded_by_ref(self, obj):
         return obj.superseded_by.reference if obj.superseded_by_id else None
@@ -1160,6 +1167,7 @@ class DevisListeSerializer(DevisSerializer):
 
     lignes = None
     ecart_inclinaison_revision = None  # R28-2 : écran d'édition seulement, aucune requête par ligne
+    alerte_ville_production = None  # Lot 69 : idem
     etude_resume = serializers.SerializerMethodField()
     a_plan_toiture = serializers.SerializerMethodField()
     detail_partiel = serializers.SerializerMethodField()

@@ -1,0 +1,135 @@
+/* ACAL2178 (D-ACAL-321) — le devis en brouillon et le calepinage ne portent pas les mêmes éléments : le vendeur choisit
+   lequel garder. Tout est SERVI (`GET ecarts-devis/`, contrat `calepinage_ecarts_devis.json`) : les éléments des deux
+   côtés, la phrase et ce que chaque geste fera ; rien n'est comparé ici.
+   P98-03 — deux cartes par article (devis / calepinage), puis « Garder ce choix et mettre à jour » : `POST
+   arbitrer-devis/`, puis l'hôte relance la mise à jour (`onChoisi`) — l'aperçu reste le seul chemin qui écrit le devis.
+   La route garde UN côté pour tous les articles (un seul devis) : deux côtés mêlés ne s'envoient pas.
+   `demande` `{n, detail, articles}` : le 409 `choix_article` (ou son annonce par l'aperçu) — relu et amené à l'écran,
+   jamais montré comme une erreur. `articles` : la puissance servie ailleurs (409, fiche devis). */
+import { useEffect, useId, useRef, useState } from 'react'
+import calepinageApi from '../../../api/calepinageApi'
+import { ecouterMateriel, publierMateriel } from '../../../api/calepinageMateriel'
+import { formatNumber } from '../../../lib/format'
+import { refusServeur } from './refusServeur'
+
+const MESSAGE_CHOIX_ECHOUE = 'Votre choix n’a pas été enregistré. Réessayez.'
+export const MESSAGE_UN_SEUL_COTE = 'Un seul devis est gardé : choisissez le même côté (devis ou calepinage) pour '
+  + 'chaque article.'
+
+const elementLisible = (element, cle) => {
+  if (!element) return cle === 'batterie' ? 'Aucune' : 'Aucun'
+  const nom = element.designation || 'modèle non précisé'
+  return element.quantite == null ? nom : `${element.quantite} × ${nom}`
+}
+
+export default function EcartsDevis({ calepinageId, signature = '', desactive = false, demande = null, articles = null,
+  onChoisi, onDifferences }) {
+  const [lu, setLu] = useState({ cle: null, donnees: null })
+  const [tour, setTour] = useState(0)
+  const [enCours, setEnCours] = useState(false)
+  const [refus, setRefus] = useState(null)
+  const [choisis, setChoisis] = useState({ jeton: null, cotes: {} }) // lié aux écarts VUS (jeton)
+  const titre = useId()
+  const cadre = useRef(null)
+  const numeroDemande = demande?.n ?? 0
+  const cle = `${calepinageId}|${signature}`
+  useEffect(() => {
+    if (calepinageId == null) return undefined
+    let vivant = true
+    Promise.resolve().then(() => calepinageApi.calepinages.ecartsDevis(calepinageId, { suppressErrorToast: true })).then(
+      (res) => { if (vivant) setLu({ cle, donnees: res?.data ?? null }) },
+      () => { if (vivant) setLu({ cle, donnees: null }) }, // rien n'est affirmé sans lecture
+    )
+    return () => { vivant = false }
+  }, [calepinageId, cle, tour, numeroDemande])
+  // Un onduleur ou une batterie enregistrés ne changent pas l'empreinte du dessin (`signature`) : on relit aussi là.
+  useEffect(() => ecouterMateriel(calepinageId, () => setTour((n) => n + 1)), [calepinageId])
+
+  const donnees = lu.cle === cle ? lu.donnees : null
+  const ecarts = donnees?.ecarts ?? []
+  // P98-03 — l'écran hôte apprend qu'un choix est attendu, et sur quel devis : il ne dit plus « à jour ».
+  const devisEnEcart = ecarts.length ? donnees.devis?.id ?? null : null
+  useEffect(() => { onDifferences?.(devisEnEcart) }, [devisEnEcart, onDifferences])
+  const visible = ecarts.length > 0 || (Boolean(demande?.detail) && lu.cle === cle)
+  useEffect(() => {
+    if (numeroDemande && visible) cadre.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [numeroDemande, visible])
+  if (!visible) return null
+
+  const cotes = choisis.jeton === donnees?.jeton ? choisis.cotes : {}
+  const complet = ecarts.every((e) => cotes[e.element])
+  const distincts = new Set(ecarts.map((e) => cotes[e.element]))
+  const garde = complet && distincts.size === 1 ? [...distincts][0] : null
+  const reprise = ecarts.some((e) => e.reprise_possible)
+  const bloque = desactive || enCours
+  // La puissance n'est affichée que servie, pour LE MÊME produit (jamais relue d'une désignation ici).
+  const puissance = (element, cote, produit) => [...(demande?.articles ?? []), ...(articles ?? [])]
+    .find((a) => a.element === element && a[cote]?.produit === produit)?.[cote]?.puissance_kw ?? null
+
+  const choisir = async () => {
+    if (enCours || !garde) return
+    setEnCours(true)
+    setRefus(null)
+    try {
+      const res = await calepinageApi.calepinages.arbitrerDevis(calepinageId, { garde, jeton: donnees.jeton },
+        { suppressErrorToast: true })
+      setLu({ cle, donnees: res?.data ?? null })
+      publierMateriel(calepinageId) // l'onduleur ou la batterie désignés ont pu changer
+      await onChoisi?.(garde)
+    } catch (erreur) {
+      const { message, champs } = refusServeur(erreur)
+      setRefus(message || Object.values(champs)[0] || MESSAGE_CHOIX_ECHOUE)
+      setTour((n) => n + 1) // les différences ont pu changer : elles sont relues avant un nouveau choix
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  const carte = (e, cote, nom) => {
+    const element = e[cote]
+    const kw = element ? puissance(e.element, cote, element.produit) : null
+    return (
+      <label className={`flex min-h-[44px] cursor-pointer items-start gap-2 rounded-md border p-2 ${
+        cotes[e.element] === cote ? 'border-brass-400 bg-warning/10' : 'border-border'}`}>
+        <input type="radio" name={`${titre}-${e.element}`} className="mt-1" checked={cotes[e.element] === cote}
+          disabled={bloque || (cote === 'devis' && !reprise)}
+          onChange={() => setChoisis({ jeton: donnees.jeton, cotes: { ...cotes, [e.element]: cote } })} />
+        <span>
+          <span className="block text-xs text-muted-foreground">{nom}</span>
+          <span className="block">{elementLisible(element, e.element)}</span>
+          {kw != null && <span className="block text-xs">{`Puissance : ${formatNumber(kw, { maxDecimals: 2 })} kW`}</span>}
+        </span>
+      </label>
+    )
+  }
+
+  return (
+    <section ref={cadre} className="space-y-2 rounded-md border border-border p-3 text-sm text-foreground"
+      aria-labelledby={titre} data-testid="cal-ecarts-devis">
+      <h3 id={titre} className="font-semibold">Quel matériel garder ?</h3>
+      <p role="status">{donnees?.phrase || demande?.detail}</p>
+      <ul className="space-y-2">
+        {ecarts.map((e) => (
+          <li key={e.element} data-testid={`cal-ecart-${e.element}`}>
+            <fieldset className="space-y-1">
+              <legend className="font-semibold">{e.libelle}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {carte(e, 'devis', `Devis${donnees.devis?.reference ? ` ${donnees.devis.reference}` : ''} — garder le devis`)}
+                {carte(e, 'calepinage', 'Calepinage — mettre à jour le devis')}
+              </div>
+              {e.geste && <p className="text-xs text-muted-foreground">{e.geste}</p>}
+            </fieldset>
+          </li>
+        ))}
+      </ul>
+      {complet && !garde && <p role="status">{MESSAGE_UN_SEUL_COTE}</p>}
+      {ecarts.length > 0 && (
+        <button type="button" disabled={bloque || !garde} onClick={choisir}
+          className="min-h-[44px] rounded-md border border-border px-3 text-sm font-semibold text-foreground disabled:opacity-60">
+          Garder ce choix et mettre à jour
+        </button>
+      )}
+      {refus && <p role="alert" className="text-destructive">{refus}</p>}
+    </section>
+  )
+}

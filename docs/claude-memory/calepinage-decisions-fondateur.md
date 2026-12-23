@@ -204,3 +204,17 @@ Aucune n'a été dite par le fondateur ; détail et options : `docs/audits/decis
 - Lot 69 = PR #1715 fusionnée et déployée. Lot 70 = PR #1716 fusionnée le 21/12 à 13 h 36 UTC ; déploiement lancé dans la foulée par la session du calepinage (exception du 06/12).
 - Plan : 48 tâches `[ ]` et 68 `[BLOCKED` restantes sur 1 624. Lot 71 en préparation (branches `lot69/*` relues, en attente d'assemblage).
 - Méthode : (a) à chaque retour d'agent, le PREMIER geste est de lancer son remplaçant (8 agents en permanence, 2 à 4 relecteurs sur la pile) ; (b) une passe de coches rouvre chaque preuve et refuse au moindre doute : 8 candidates sur 8 refusées le 21/12, dont 2 vrais défauts trouvés au rejeu ; (c) un fichier enregistré hors UTF-8 par une lane casse le build et trois gardes : vérifier l'encodage avant chaque commit.
+
+## 23/12/2026 : décisions prises par l'orchestrateur, à confirmer
+
+Demande du 23/12 : plus de questions pendant la campagne ; l'orchestrateur tranche avec l'option recommandée (`docs/audits/decisions.yml`).
+- Prises, à confirmer : D-ACAL-326 à 335 et D-ACAL-339 à 341.
+- OUVERTES (rien de tranché) : D-ACAL-336, 337, 338.
+- D-ACAL-324 (inscrite après coup, attribuée au fondateur par le code, libellé à confirmer) : sans batterie, le bilan de la simulation à jour fait foi (résidentiel).
+- D-ACAL-325 (idem) : sans simulation servie, la production s'estime à la pente et à l'orientation des pans dessinés.
+- D-ACAL-342 (à confirmer) : pose dessinée = nombre de panneaux du devis agricole ; 1,4 × la pompe reste la règle de départ ; écart dit, non bloquant ; question ancien / nouveau.
+- D-ACAL-343 (à confirmer) : l'aperçu de resynchronisation est une lecture (ni étude, ni météo, ni verrou) ; sinon « à confirmer par la simulation ».
+- D-ACAL-344 (à confirmer) : la liste des calepinages n'écrit jamais « à jour » : « simulation du JJ/MM » ou « périmée ».
+- D-ACAL-345 (à confirmer) : C&I non arrêté à 200 panneaux ; plafond dur 2 000 ; avertissement au-delà de 200.
+- D-ACAL-346 (OUVERTE) : inclinaison 0° sous bacs lestés ; sens par rangée d'un toit Est-Ouest (à construire).
+- D-ACAL-347 (à confirmer) : devis révisé : études copiées comparées à chaque rendu et à l'envoi, recalculées ou retirées ; branche hors du lot 73.

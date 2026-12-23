@@ -50,8 +50,12 @@ from html import escape
 
 from core.calepinage.pans_poses import POSES, pans_poses
 
+from .feuille_surface_terrain import (
+    centres_des_tables, reglages_de_terrain, titre_de_surface,
+)
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
+from .planche_mentions import _date_du_pied, _nom_d_obstacle, _par_chaine, _texte_d_orientation, _versants_est_ouest
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -61,7 +65,6 @@ __all__ = [
     'PlancheRefusee', 'geometrie_de_planche',
     'svg_de_planche', 'html_de_planche', 'rendre_planche_svg',
     'rendre_planche_pdf', 'nom_de_fichier',
-    'hash_court', 'texte_d_empreinte',
     'CONTENU_IMPLANTATION', 'CONTENU_TOITURE', 'CONTENU_MASSE',
     'CONTENU_POSE', 'CONTENUS',
     'rendre_plan_pdf', 'PlanDePoseRefuse',
@@ -423,6 +426,10 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
             'existant': zone.get('existant') is True,
             'annee_mise_en_service': _annee(zone.get('anneeMiseEnService')),
         }
+        # R92-14 — une pose est-ouest s'écrit par versant, jamais « azimut 90° ».
+        versants = _versants_est_ouest(roof_layout, zone)
+        if versants:
+            pan['versants'] = versants
         # Un pan garni n'imprime rien, même avec un motif périmé au document.
         motif = motifs.get(pan['repere'])
         message = motif.get('message') if isinstance(motif, dict) else None
@@ -448,8 +455,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
     brutes = (roof_layout or {}).get('exclusionZones')
     for rang, zone in enumerate(brutes if isinstance(brutes, (list, tuple))
                                 else [], start=1):
-        if not isinstance(zone, dict):
-            continue
+        if not isinstance(zone, dict) or zone.get('nature') == 'PREFEREE':
+            continue  # une zone préférée porte des modules : jamais « libre »
         points = [local(lat, lng)
                   for lat, lng in _points_geo(zone.get('vertices'), 'lnglat')]
         if len(points) < 3:
@@ -493,8 +500,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
 
 #: La mention gravée d'une feuille de surface : le repère est celui du
 #: moteur, en mètres, et le champ n'est pas géoréférencé (aucun nord).
-MENTION_REPERE_LOCAL = ("Repère local du moteur (m) — surface non "
-                        "géoréférencée, aucun nord dessiné.")
+MENTION_REPERE_LOCAL = ("Cotes en mètres ; le nord n’est "
+                        "pas dessiné.")
 
 #: Les libellés des genres de surface (``poseSurfaces[].kind``).
 LIBELLE_GENRE_SURFACE = {'sol': 'champ au sol', 'ombriere': 'ombrière',
@@ -578,6 +585,7 @@ def _surfaces_de_pose(roof_layout):
             # le DIT (une ligne), sans rien changer au dessin.
             'a_recalculer': est_a_recalculer(surface),
             'modules': int(modules) if modules is not None else None,
+            'reglages': reglages_de_terrain(surface),
             'etendue': (min(xs), min(ys), max(xs), max(ys)),
         })
     return surfaces
@@ -978,13 +986,19 @@ def _mention_d_echelle(echelle):
             'se reporter à la barre d\'échelle.' % denominateur)
 
 
-def _mention_d_echelle_svg(cadre, echelle):
+#: La planche imprimée DANS le devis client (page A4) : la fraction et « tirage
+#: A3 » y seraient fausses, seule la barre reste juste à toute taille.
+MENTION_ECHELLE_REDUITE = "Se reporter à la barre d'échelle."
+
+
+def _mention_d_echelle_svg(cadre, echelle, piece_client=False):
     """R3-21 — la mention d'échelle, AU-DESSUS de la barre : sous elle, les
     graduations de la barre (à 5 mm, corps 3) étaient chevauchées par cette
     mention posée à 2 mm d'écart."""
     return ('<text x="%s" y="%s" font-size="3" fill="%s">%s</text>'
             % (_n(cadre[0] + 2.0), _n(cadre[1] + cadre[3] - 8.0 - 2.5),
-               GRIS_TEXTE, escape(_mention_d_echelle(echelle))))
+               GRIS_TEXTE, escape(MENTION_ECHELLE_REDUITE if piece_client
+                                  else _mention_d_echelle(echelle))))
 
 
 #: ACAL601 — la légende d'un module dont l'orientation n'est pas enregistrée.
@@ -1060,14 +1074,14 @@ def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
     if any(o['provenance'] not in ('RELEVE', 'MESURE', '') for o in obstacles):
         entrees.append((ORANGE, '#ffffff', 'Obstacle à confirmer'))
     if geometrie.get('zones_interdites'):
-        entrees.append((ORANGE, 'none', 'Zone interdite ou réservée'))
+        entrees.append((ORANGE, 'none', 'Zone laissée libre (sans panneau)'))
         vues = []
         for zone in geometrie['zones_interdites']:
             source = zone.get('source')
             if source and source not in vues:
                 vues.append(source)
                 entrees.append((ORANGE, 'none',
-                                'Zone interdite ou réservée — %s' % source))
+                                'Zone laissée libre (sans panneau) — %s' % source))
     return tuple(entrees)
 
 
@@ -1079,32 +1093,6 @@ def _source_de_zone(zone):
         return source_de_zone(zone)
     except ValueError:
         return ''
-
-
-def _degres(valeur):
-    """« 180° » / « 15,5° » — jamais un entier forcé sur une mesure décimale."""
-    nombre = float(valeur)
-    if abs(nombre - round(nombre)) < 0.05:
-        return '%d°' % int(round(nombre))
-    return ('%.1f' % nombre).replace('.', ',') + '°'
-
-
-def _texte_d_orientation(pan):
-    """« Pan Sud — azimut 180° · inclinaison 15° », les absences OMISES.
-
-    Un pan dont l'azimut n'est pas connu n'affiche PAS « 0° » : il n'affiche
-    pas d'azimut. Le zéro d'une mesure absente est un mensonge lisible.
-    """
-    mentions = []
-    if pan.get('azimut_deg') is not None:
-        mentions.append('azimut %s' % _degres(pan['azimut_deg']))
-    if pan.get('pente_deg') is not None:
-        mentions.append('inclinaison %s' % _degres(pan['pente_deg']))
-    if not mentions:
-        return ''
-    nom = pan.get('libelle') or pan.get('repere') or ''
-    return '%s — %s' % (nom, ' · '.join(mentions)) if nom \
-        else ' · '.join(mentions)
 
 
 def _lignes_d_orientation(geometrie):
@@ -1181,68 +1169,14 @@ def _legende_svg(x, y, entrees):
     return morceaux, courant
 
 
-# ── CAL173 — l'empreinte, sur la planche elle-même ──────────────────────────
+# ── CAL173 — le pied d'une planche ─────────────────────────────────────────
 #
-# ``PlancheAO`` incrémente son indice SUR CHANGEMENT D'EMPREINTE et la fabrique
-# AO reporte un SHA-256 de contexte sur chaque pièce ; le calepinage ventes a
-# bien un ``layout_hash``, mais il ne l'imprimait NULLE PART. Une planche sans
-# provenance n'est pas rejouable : devant deux tirages du même toit, personne ne
-# peut dire lequel correspond à la conception d'aujourd'hui.
-#
-# La mention est un PIED DE PLANCHE. Chaque terme est OMIS quand sa donnée
-# manque (une version de moteur inventée serait pire que pas de version) ; la
-# date, elle, est toujours là — c'est le minimum d'un document remis.
-
-#: Longueur du hash COURT imprimé. 12 caractères hexadécimaux : assez pour
-#: distinguer deux conceptions d'un même dossier, assez court pour être recopié
-#: à la main au téléphone depuis un chantier.
-TAILLE_HASH_COURT = 12
-
-
-def hash_court(empreinte):
-    """Les ``TAILLE_HASH_COURT`` premiers caractères d'une empreinte, ou ``''``."""
-    texte = (empreinte or '').strip()
-    return texte[:TAILLE_HASH_COURT] if texte else ''
-
-
-def texte_d_empreinte(layout_hash, version_moteur, moment):
-    """« calepinage <hash court> · moteur <version> · <date> » — termes ABSENTS omis.
-
-    ``moment`` est fourni par l'appelant (jamais lu d'une horloge cachée) :
-    c'est ce qui rend deux rendus de la même conception reproductibles au
-    caractère près, donc comparables.
-    """
-    termes = []
-    court = hash_court(layout_hash)
-    if court:
-        termes.append('calepinage %s' % court)
-    version = (version_moteur or '').strip()
-    if version:
-        termes.append('moteur %s' % version)
-    if moment is not None:
-        termes.append(moment.strftime('%d/%m/%Y'))
-    return ' · '.join(termes)
-
-
-def _empreinte_du_calepinage(calepinage, *, moment=None):
-    """Le pied de planche d'un ``Calepinage``, depuis SES champs stockés.
-
-    L'empreinte n'est jamais RECALCULÉE ici : c'est
-    ``services.layout.enregistrer_layout`` (CAL13) qui la pose, par le
-    ré-export ``apps.ventes.services.layout_hash`` — une seconde façon de
-    calculer la même empreinte est une seconde vérité.
-    """
-    if moment is None:
-        from django.utils import timezone
-
-        moment = timezone.localtime(timezone.now())
-    return texte_d_empreinte(getattr(calepinage, 'layout_hash', ''),
-                             getattr(calepinage, 'version_moteur', ''),
-                             moment)
+# R92-10 : aucun plan n'imprime l'empreinte ni la version du moteur (pied =
+# date et mentions d'état, ``pied_du_calepinage``).
 
 
 def pied_du_calepinage(calepinage, *, moment=None):
-    """ACAL235 - le pied de planche : l'empreinte, puis les mentions d'ETAT.
+    """ACAL235 - le pied de planche : la date, puis les mentions d'ETAT.
 
     L'etat de la conception (verrouillee, archivee) est LU par
     ``gabarit_document.etat_de_conception`` - jamais recopie, jamais un second
@@ -1253,7 +1187,7 @@ def pied_du_calepinage(calepinage, *, moment=None):
     Un calepinage sans societe (faux d'essai pur) est courant : l'etat se lit
     en base des que ``pk`` est pose.
     """
-    lignes = [_empreinte_du_calepinage(calepinage, moment=moment)]
+    lignes = [_date_du_pied(moment)]
     if getattr(calepinage, 'company_id', None):
         from .documents.gabarit_document import (
             etat_de_conception, mentions_d_etat,
@@ -1266,7 +1200,7 @@ def pied_du_calepinage(calepinage, *, moment=None):
 def _pied_svg(texte):
     """Le pied de planche, en bas de feuille, sous la zone de dessin.
 
-    La PREMIERE ligne (l'empreinte) est la plus basse ; chaque ligne suivante
+    La PREMIERE ligne (la date) est la plus basse ; chaque ligne suivante
     (mentions d'etat, ACAL235) s'empile au-dessus.
     """
     if not texte:
@@ -1280,7 +1214,8 @@ def _pied_svg(texte):
 
 
 def svg_de_planche(geometrie, *, titre='', sous_titre='', bandeau=(), pied='',
-                   contenu=CONTENU_IMPLANTATION, interne=False):
+                   contenu=CONTENU_IMPLANTATION, interne=False,
+                   piece_client=False):
     """Compose le SVG A3 paysage de la planche. Ne recalcule aucune grandeur.
 
     ``bandeau`` est une suite de lignes de texte DÉJÀ composées par l'appelant
@@ -1304,10 +1239,12 @@ def svg_de_planche(geometrie, *, titre='', sous_titre='', bandeau=(), pied='',
     if geometrie.get('etendue') or not surfaces:
         feuilles.append(_corps_feuille_toit(
             geometrie, titre=titre, sous_titre=sous_titre, bandeau=bandeau,
-            pied=pied, contenu=contenu, interne=interne))
+            pied=pied, contenu=contenu, interne=interne,
+            piece_client=piece_client))
     for surface in surfaces:
         feuilles.append(_corps_feuille_surface(
-            surface, titre=titre, pied=pied, contenu=contenu, interne=interne))
+            surface, titre=titre, pied=pied, contenu=contenu, interne=interne,
+            piece_client=piece_client))
     if len(feuilles) == 1:
         return _svg_a3(feuilles[0])
     return _svg_empile(feuilles)
@@ -1357,7 +1294,8 @@ def _svg_empile(feuilles):
 
 
 def _corps_feuille_surface(surface, *, titre='', pied='',
-                           contenu=CONTENU_IMPLANTATION, interne=False):
+                           contenu=CONTENU_IMPLANTATION, interne=False,
+                           piece_client=False):
     """ACAL260 — la feuille DÉDIÉE d'une surface de pose : son contour, ses
     tables posées par le moteur (sauf plan de toiture), cotée, à l'échelle,
     dans le repère local du moteur — jamais projetée sur le toit."""
@@ -1383,6 +1321,10 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
                 coins, vers_feuille,
                 contour=VERT_MODULE, remplissage=VERT_MODULE_FOND,
                 trait=TRAIT_MODULE))
+        morceaux.extend(
+            '<text x="%s" y="%s" font-size="2.6" fill="%s" text-anchor="middle">%s</text>'
+            % (_n(vers_feuille(c)[0]), _n(vers_feuille(c)[1] + 0.9), NOIR, repere)
+            for repere, c in centres_des_tables(surface['coins_tables']))
     if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
         morceaux.extend(_reperes_de_poteaux(poteaux, surface['contour'], vers_feuille))
     x0, y0, x1, y1 = etendue
@@ -1391,13 +1333,14 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
     cadre = _cadre_de_dessin()
     morceaux.append(_barre_echelle_svg(cadre[0] + 2.0,
                                        cadre[1] + cadre[3] - 8.0, echelle))
-    morceaux.append(_mention_d_echelle_svg(cadre, echelle))
+    morceaux.append(_mention_d_echelle_svg(cadre, echelle, piece_client))
     modules = surface['modules']
     lignes = [
-        'Surface de pose : %s (%s)' % (surface['libelle'], genre),
-        'Modules posés (moteur) : %s' % (
+        'Surface de pose : %s' % titre_de_surface(surface['libelle'], genre),
+        'Modules posés : %s' % (
             modules if modules is not None else 'non publié'),
         'Tables posées : %d' % len(surface['tables']),
+        *surface.get('reglages', ()),
     ] + ([ligne_poteaux] if ligne_poteaux else []) + [MENTION_REPERE_LOCAL]
     if interne and surface.get('a_recalculer'):  # consigne de l'atelier, jamais sur le PDF client
         # APRÈS les lignes d'avant : aucune ne change de place.
@@ -1478,7 +1421,8 @@ TITRE_FEUILLE_SURFACE = 'Surface de pose (feuille dédiée)'
 
 
 def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
-                        pied='', contenu=CONTENU_IMPLANTATION, interne=False):
+                        pied='', contenu=CONTENU_IMPLANTATION, interne=False,
+                        piece_client=False):
     """La feuille du TOIT — le dessin d'avant ACAL260, inchangé."""
     etendue = geometrie.get('etendue')
     if not etendue:
@@ -1534,7 +1478,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
             releve = obstacle['provenance'] in ('RELEVE', 'MESURE', '')
             morceaux.append(_polygone(
                 coins, vers_feuille, contour=NOIR if releve else ORANGE,
-                remplissage='#ffffff', tirets='' if releve else '1.2 0.8'))
+                remplissage='#ffffff', tirets='' if releve else '1.2 0.8') + _nom_d_obstacle(obstacle, vers_feuille))
 
     # Les cotes d'ENCOMBREMENT, mesurées sur la géométrie projetée. ACAL603 —
     # elles mesurent le TOIT seul (contour et pans), jamais la boîte qui
@@ -1555,7 +1499,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
                                        cadre[1] + cadre[3] - 8.0, echelle))
     # CAL194 — l'échelle NOMMÉE, avec sa condition de validité. Elle ne
     # remplace jamais la barre : elle la complète.
-    morceaux.append(_mention_d_echelle_svg(cadre, echelle))
+    morceaux.append(_mention_d_echelle_svg(cadre, echelle, piece_client))
 
     morceaux.extend(_bandeau_svg(titre, sous_titre, bandeau, geometrie,
                                  contenu, interne))
@@ -1744,7 +1688,10 @@ def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
     ACAL92 — ``document=`` rend un AUTRE document que la conception courante
     (l'instantané figé d'un devis remplacé,
     ``selectors.conception_figee_du_devis``) ; l'appelant fournit alors son
-    ``pied``. ACAL248 — ``roof_layout`` : même rôle (l'instantané accepté que
+    ``pied``. ``piece_client=True`` — la planche imprimée dans le devis remis
+    au client (page A4) : ni empreinte ni version du moteur au pied, ni source
+    interne d'une zone (« note de calcul société »), ni échelle d'un tirage
+    A3. ACAL248 — ``roof_layout`` : même rôle (l'instantané accepté que
     le chantier a reçu, pour l'as-built) ; ``document`` l'emporte si les deux
     sont donnés.
     """
@@ -1760,15 +1707,22 @@ def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
         else getattr(calepinage, 'roof_layout', None),
         # D-ACAL-149 — faux pour un devis envoyé avant la coupure seulement.
         toit_plat_corrige=options.pop('toit_plat_corrige', True))
+    piece_client = options.pop('piece_client', False)
+    if piece_client:
+        geometrie = {**geometrie, 'zones_interdites': [
+            {**zone, 'source': ''}
+            for zone in geometrie.get('zones_interdites') or ()]}
     return svg_de_planche(
         geometrie,
-        titre=options.pop('titre', None) or str(calepinage),
+        titre=options.pop('titre', None) or getattr(calepinage, 'titre', ''),
         sous_titre=options.pop('sous_titre', ''),
         bandeau=options.pop('bandeau', ()),
-        pied=options.pop('pied', None)
-        or pied_du_calepinage(calepinage, moment=moment),
+        pied='' if piece_client else (
+            options.pop('pied', None)
+            or pied_du_calepinage(calepinage, moment=moment)),
         # ACAL1003 — vrai SEULEMENT pour l'atelier (views/sorties.py).
-        interne=options.pop('interne', False))
+        interne=options.pop('interne', False),
+        piece_client=piece_client)
 
 
 def planche_svg_ou_vide(calepinage, *, roof_layout=None):
@@ -1902,9 +1856,9 @@ def _lignes_de_chaines(resultat):
     lignes = []
     if chainage.get('chaines') is not None:
         lignes.append('Chaînes : %s' % chainage['chaines'])
-    if chainage.get('modules_par_chaine') is not None:
+    if (par_chaine := _par_chaine(electrique)) is not None:
         lignes.append('Modules par chaîne : %s'
-                      % chainage['modules_par_chaine'])
+                      % par_chaine)
     if chainage.get('reste'):
         lignes.append('Modules hors chaîne : %s' % chainage['reste'])
     for onduleur in electrique.get('onduleurs') or []:
@@ -1953,11 +1907,11 @@ def _lignes_de_tensions(calepinage):
             'temperature_froide_c')
         if voc is None or froid is None:
             lignes.append('Chaîne %s : tension non calculée : fiche '
-                          'incomplète' % numero)
+                          'incomplète' % servie.get('chaine_affichee', numero))
             continue
         source = _SOURCE_TEMPERATURE.get(servie.get('temperature_source'))
         lignes.append('Chaîne %s : %s V à vide maxi à froid (%s °C%s)' % (
-            numero, ('%g' % voc).replace('.', ','),
+            servie.get('chaine_affichee', numero), ('%g' % voc).replace('.', ','),
             ('%g' % froid).replace('-', '−').replace('.', ','),
             ', %s' % source if source else ''))
     consigne = _consigne_dc_de_societe(calepinage)
@@ -2007,8 +1961,10 @@ def _rendre_plan_svg(calepinage, *, contenu=CONTENU_IMPLANTATION, moment=None,
     geometrie = teinter_geometrie(calepinage, contenu, options.get('affectation'))  # ACAL1726
     if contenu == CONTENU_MASSE and not geometrie.get('parcelle'):
         raise PlancheRefusee(MOTIF_SANS_PARCELLE, champ='parcelle')
+    from .documents.gabarit_document import titre_du_dossier
+
     titre = options.pop('titre', None) or '%s — %s' % (
-        TITRE_DE_CONTENU.get(contenu, 'Plan'), calepinage)
+        TITRE_DE_CONTENU.get(contenu, 'Plan'), titre_du_dossier(calepinage))
     return svg_de_planche(
         geometrie, titre=titre,
         sous_titre=options.pop('sous_titre', ''),

@@ -478,19 +478,6 @@ def etape_commerciale_de(calepinage):
     return 'brouillon'
 
 
-def compteurs_etape(lignes):
-    """Effectifs par étape commerciale de ``lignes`` (déjà bornées société, vue et
-    filtres, sans le filtre d'étape) en UNE requête groupée."""
-    from django.db.models import Count
-
-    groupes = (annoter_etape_commerciale(lignes).order_by()
-               .values('etape_commerciale').annotate(n=Count('id')))
-    comptes = {etape: 0 for etape in ETAPES_COMMERCIALES}
-    for groupe in groupes:
-        comptes[groupe['etape_commerciale']] = groupe['n']
-    return {'tous': sum(comptes.values()), **comptes}
-
-
 #: ACAL118 — LE prédicat « actif » (non archivé), lu sur le MODÈLE
 #: (``Calepinage.archive_le``), jamais sur la corbeille que la purge vide.
 _CONDITION_ACTIF = {'archive_le__isnull': True}
@@ -937,18 +924,18 @@ def _mesures_variante(variante):
 
     ACAL112 — sans résultat (variante non simulée), ``total_modules`` et
     ``kwc`` sont LUS dans la conception de la variante
-    (``mesures_du_document`` → ``pans_du_document``) et
+    (``comparaison.mesures_de_conception``, kWc de la pose compris) et
     ``source_mesures`` vaut ``'conception'``.
 
     Lot 2 critique #30 — SIMULÉE, les blocs de simulation n'ont aucun
     ``total_modules``/``kwc`` de tête : ces deux grandeurs restent LUES dans
     la conception de la variante, les clés de la simulation s'y ajoutent."""
-    from .services.mesures import mesures_du_document
+    from .services.comparaison import mesures_de_conception
 
     document = getattr(variante, 'roof_layout', None)
     conception = {}
     if isinstance(document, dict):
-        mesures = mesures_du_document(document)
+        mesures = mesures_de_conception(variante)
         conception = {'total_modules': mesures.get('modules'),
                       'kwc': mesures.get('kwc')}
     resultat = getattr(variante, 'resultat', None)
@@ -1345,12 +1332,11 @@ def ombrage_servi(devis_id, company):
         if _conception_a_jour(devis, variante or calepinage) is False:
             return {'perime': True, 'motif': MOTIF_CONCEPTION_DIVERGENTE,
                     'par_pan': {}, 'global': None}
+    from .services.batterie_du_devis import seule_la_batterie_a_change  # P94-02 : sans effet sur l'ombrage
     servi = resultat_servi(calepinage, variante=variante)
-    if servi.get('simulation_perimee'):
-        return {'perime': True, 'motif': servi.get('motif') or '',
-                'par_pan': {}, 'global': None}
-    cascade = servi.get('cascade')
-    if not servi.get('simule') or not isinstance(cascade, dict):
+    if servi.get('simulation_perimee') and not seule_la_batterie_a_change(servi):
+        return {'perime': True, 'motif': servi.get('motif') or '', 'par_pan': {}, 'global': None}
+    if not servi.get('simule') or not isinstance(servi.get('cascade'), dict):
         return None
     par_pan = {}
     lignes = [ligne for ligne in ((servi.get('ombrage') or {}).get('par_pan') or ())
@@ -1358,7 +1344,7 @@ def ombrage_servi(devis_id, company):
     for ligne in lignes:
         par_pan[str(ligne['pan'])] = ligne.get('perte_ombrage_pct')
     return {'perime': False, 'motif': '', 'par_pan': par_pan,
-            'global': _perte_ombrage_chiffree(devis, lignes, cascade)}
+            'global': _perte_ombrage_chiffree(devis, lignes, servi['cascade'])}
 
 
 def _perte_ombrage_chiffree(devis, lignes, cascade):
@@ -2051,10 +2037,10 @@ def calepinages_a_traiter(user, *, limite=10):
     ``user`` : ``{total, limite, lignes}``, forme du contrat
     ``calepinage_assistant_a_traiter.json``. Public : lu par la route
     ``a-traiter/`` et par crm (point du matin). Lecture pure, bornée par
-    ``calepinages_visibles`` ; détail dans ``services.assistant.file_a_traiter``."""
+    ``calepinages_visibles`` ; réglages et lead lus une fois (``services.assistant.file_a_traiter``)."""
     from .services.assistant import file_a_traiter
 
-    return file_a_traiter(user, limite=limite)
+    return detail_lu_une_fois(lambda: file_a_traiter(user, limite=limite))
 
 
 #: CALA11 — au plus N lignes dans le bloc du point du matin.

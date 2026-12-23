@@ -331,6 +331,7 @@ def _infos_du_calepinage(calepinage, *, resultat=None):
     """
     from .documents.gabarit_document import client_du_calepinage
     from .mesures import mesures_du_document
+    from .rapport import angle_entier
 
     company = getattr(calepinage, 'company', None)
     layout = getattr(calepinage, 'roof_layout', None)
@@ -348,8 +349,8 @@ def _infos_du_calepinage(calepinage, *, resultat=None):
         'adresse': _adresse_du_site(calepinage),
         'puissance_kwc': mesures['kwc'],
         'nombre_modules': (mesures['modules'] or None),
-        'orientation_deg': (domine or {}).get('azimut_deg'),
-        'inclinaison_deg': (domine or {}).get('inclinaison_deg'),
+        'orientation_deg': angle_entier((domine or {}).get('azimut_deg')),
+        'inclinaison_deg': angle_entier((domine or {}).get('inclinaison_deg')),
     }
 
 
@@ -813,7 +814,7 @@ def _page_des_champs(gabarit, calepinage, lignes):
         'th{width:45%%;background:#f2f2f2}</style></head><body>'
         '<h1>%s</h1><p>%s</p><table>%s</table></body></html>'
         % (escape(getattr(gabarit, 'intitule', '') or ''),
-           escape(str(calepinage)), rangs))
+           escape(getattr(calepinage, 'titre', '') or ''), rangs))
     return render_pdf(html=html)
 
 
@@ -913,6 +914,13 @@ def construire_pack_dossier(dossier, *, created_by=None, rendus=None,
     # seulement quand l'EMPREINTE DES ENTRÉES change (gabarit compris).
     from .pack_technique import deposer_et_fusionner
 
+    if empreinte is None:
+        # AVANT le rendu : une donnée changée pendant le rendu laisse le
+        # dossier périmé, jamais un ancien PDF sous l'empreinte neuve.
+        from .empreinte_livrable import empreinte_des_entrees
+
+        empreinte = empreinte_des_entrees(calepinage, 'fr', dossier=dossier)
+
     signales = []
     if pieces_dossier is None:
         pieces_dossier = _pieces_du_dossier(dossier, company=company,
@@ -926,16 +934,14 @@ def construire_pack_dossier(dossier, *, created_by=None, rendus=None,
         raise DossierRefuse(
             "Dossier réglementaire refusé : aucune pièce à fusionner.",
             piece='pieces')
-    if empreinte is None:
-        from .empreinte_livrable import empreinte_des_entrees
 
-        empreinte = empreinte_des_entrees(calepinage, 'fr', dossier=dossier)
+    from .documents.gabarit_document import nom_de_dossier
 
     depot = deposer_et_fusionner(
         calepinage, pieces=[(code, libelle, octets, None)
                             for code, libelle, octets in pieces],
         famille='dossier_reglementaire',
-        nom='%s — %s' % (gabarit.intitule, calepinage),
+        nom=nom_de_dossier(calepinage, gabarit.intitule),
         cabinet_nom=CABINET_GED, folder_nom=DOSSIER_GED, company=company,
         created_by=created_by, ancre=getattr(dossier, 'pk', ''),
         refus=DossierRefuse, empreinte=empreinte)

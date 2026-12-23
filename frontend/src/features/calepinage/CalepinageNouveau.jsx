@@ -166,9 +166,11 @@ export default function CalepinageNouveau() {
   const [nom, setNom] = useState('')
   const [erreurs, setErreurs] = useState({})
   const [envoi, setEnvoi] = useState(false)
-  // ACAL183 — le lead choisi a-t-il déjà un calepinage OUVERT ? (lu sur la
-  // vraie liste `?lead=<id>`, ou rendu par un 409 `calepinage_existant`.)
+  // ACAL183 — le lead choisi a-t-il déjà un calepinage OUVERT et visible ? (lu sur `du-lead`, ou rendu par un 409
+  // `calepinage_existant`.)
   const [existant, setExistant] = useState(null)
+  // Un calepinage ouvert existe mais reste hors de MA vue : la liste ne le montre pas, `du-lead` le dit (sans le nommer).
+  const [existantHorsVue, setExistantHorsVue] = useState(false)
   const [retrouve, setRetrouve] = useState(null) // T4-X9-011 — le calepinage créé malgré une réponse perdue
   // La personne connectée, lue du magasin (comme « Mes calepinages » de la liste) : seul SON calepinage est « retrouvé ».
   const idMoi = useContext(ReactReduxContext)?.store?.getState?.()?.auth?.user?.id ?? null
@@ -206,19 +208,26 @@ export default function CalepinageNouveau() {
   useEffect(() => {
     if (onglet !== 'lead' || !leadId) return undefined
     let annule = false
-    Promise.resolve()
-      .then(() => calepinageApi.calepinages.list({ lead: leadId }))
-      .then((res) => {
-        if (annule) return
-        const premier = unwrapList(res)[0]
-        // Jamais d'effacement ici : `choisirLead` remet déjà l'encart à zéro
-        // au changement de lead, et une réponse tardive ne doit pas défaire
-        // un 409 `calepinage_existant` déjà reçu.
-        if (premier) {
-          setExistant({ id: premier.id, titre: premier.titre || premier.nom || '' })
-        }
-      })
-      .catch(() => {})
+    // Le signal qui retire « Créer » est celui de `du-lead` (même prédicat que le contrôle de création : ni archivé ni
+    // MODÈLE) ; la liste ne retire pas les modèles, elle ne sert qu'à nommer la fiche ouverte et visible. Un échec de l'une
+    // ou l'autre lecture ne bloque rien : le 409 du serveur fait foi.
+    Promise.allSettled([
+      Promise.resolve().then(() => calepinageApi.calepinages.duLead(leadId)),
+      Promise.resolve().then(() => calepinageApi.calepinages.list({ lead: leadId })),
+    ]).then(([resDuLead, resListe]) => {
+      if (annule || resDuLead.status !== 'fulfilled') return
+      const etat = resDuLead.value?.data
+      const ouvert = etat?.calepinage
+      // Jamais d'effacement ici : `choisirLead` remet déjà l'encart à zéro au changement de lead, et une réponse tardive
+      // ne doit pas défaire un 409 `calepinage_existant` déjà reçu.
+      if (ouvert?.calepinage != null) {
+        const ligne = resListe.status === 'fulfilled'
+          ? unwrapList(resListe.value).find((l) => String(l.id) === String(ouvert.calepinage)) : null
+        setExistant({ id: ouvert.calepinage, titre: ligne?.titre || ligne?.nom || '' })
+      } else if (etat?.calepinage == null && etat?.a_faire === 'rien') {
+        setExistantHorsVue(true)
+      }
+    })
     return () => { annule = true }
   }, [onglet, leadId])
 
@@ -247,6 +256,7 @@ export default function CalepinageNouveau() {
   const choisirLead = (valeur) => {
     setLeadId(valeur)
     setExistant(null)
+    setExistantHorsVue(false)
     setLeadChoisi((refLead.current || []).find((l) => String(l.id) === String(valeur)) || null)
     setErreurs((e) => ({ ...e, lead: undefined, global: undefined }))
   }
@@ -411,6 +421,14 @@ export default function CalepinageNouveau() {
 
             {/* Lot 70 — le lead choisi a déjà un calepinage : le dire JUSTE SOUS son champ (à toutes les largeurs), pas
                 sous six champs facultatifs. Le bouton « Ouvrir l’existant » vit dans le pied d'action collé en bas (téléphone). */}
+            {!existant && existantHorsVue && surLead ? (
+              <Card className="space-y-2 border-border p-3" data-testid="cal-nouveau-existant" role="status">
+                <p className="text-sm">
+                  Ce lead a déjà un calepinage ouvert, confié à un autre responsable : demandez-lui de vous le
+                  confier. Il ne peut pas en porter un second.
+                </p>
+              </Card>
+            ) : null}
             {existant ? (
               <Card className="space-y-2 border-border p-3" data-testid="cal-nouveau-existant" role="status">
                 <p className="text-sm">
@@ -591,7 +609,7 @@ export default function CalepinageNouveau() {
             Ouvrir l’existant
           </Button>
         ) : null}
-        {(existant && surLead) || retrouve ? null : (
+        {(existant && surLead) || (existantHorsVue && surLead) || retrouve ? null : (
           <Button type="submit" disabled={envoi}>
             <Plus size={16} aria-hidden="true" />
             Créer le calepinage

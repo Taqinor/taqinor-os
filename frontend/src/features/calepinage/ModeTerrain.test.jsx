@@ -20,6 +20,7 @@ vi.mock('../../api/calepinageApi', async () => {
 })
 
 const { default: ModeTerrain } = await import('./ModeTerrain')
+const { default: calepinageApi } = await import('../../api/calepinageApi')
 const { vueDuChamp, planVue2D, demandeMoteur, contourVersRangees } = await import('./ModeTerrain.helpers')
 const { documentSurfacePose } = await import('./surfacePose')
 const { construireChampPose } = await import('@roofpro/scene3d')
@@ -661,7 +662,9 @@ describe('ModeTerrain — la virgule décimale française (R56 n° 2)', () => {
     await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
     const { demande } = espions.pose.mock.calls[0][0]
     expect(demande.kits[0].module_long_m).toBe(2.384)
-    expect(demande.kits[0].modules_par_table).toBe(12)
+    // Douze modules côte à côte sur la rangée, un seul dans la pente (jamais une table de douze modules de haut).
+    expect(demande.kits[0].modules_par_rang).toBe(12)
+    expect(demande.kits[0].modules_par_table).toBe(1)
   })
 
   it('un texte illisible est dit sous le champ fautif ; un champ vidé reste vide', async () => {
@@ -689,5 +692,33 @@ describe('R26-9 — arrivée par le lien d’un refus : la surface NOMMÉE est c
     expect(orientation.value).toBe('')
     await waitFor(() => expect(document.activeElement).toBe(orientation))
     expect(orientation).toHaveAttribute('data-champ-vise')
+  })
+})
+
+describe('ModeTerrain — P99-04 : le module vient du panneau retenu', () => {
+  it('champ neuf : grand côté, petit côté et puissance sont ceux de la fiche', async () => {
+    espions.layout.mockResolvedValue({ data: {
+      roof_layout: { zones: [{ id: 'PAN-A', geometry: { moduleId: 'produit-1' } }] }, empreinte_document: 'E0' } })
+    calepinageApi.calepinages.modulesDisponibles = vi.fn(async () => ({ data: { modules: [
+      { module: { id: 'produit-1', pmaxWc: 715, longueurMm: 2384, largeurMm: 1303 } }] } }))
+    monter()
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-puissanceWc')).toHaveValue('715'))
+    expect(screen.getByTestId('cal-terrain-moduleLongM').value).toMatch(/^2[.,]384$/)
+    expect(screen.getByTestId('cal-terrain-moduleCourtM').value).toMatch(/^1[.,]303$/)
+    expect(screen.getByTestId('cal-terrain-rowAzimuthDeg')).toHaveValue('')
+  })
+
+  it('champ au sol seul (aucun pan de toit) : la fiche de `module_de_depart` remplit les trois cases', async () => {
+    espions.layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'E0' } })
+    calepinageApi.calepinages.modulesDisponibles = vi.fn(async () => ({ data: {
+      modules: [
+        { module: { id: 'produit-1', produitId: 1, pmaxWc: 550, longueurMm: 2278, largeurMm: 1134 } },
+        { module: { id: 'produit-2', produitId: 2, pmaxWc: 715, longueurMm: 2384, largeurMm: 1303 } }],
+      module_de_depart: { produitId: 2, origine: 'catalogue', explication: null },
+    } }))
+    monter()
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-puissanceWc')).toHaveValue('715'))
+    expect(screen.getByTestId('cal-terrain-moduleLongM').value).toMatch(/^2[.,]384$/)
+    expect(screen.getByTestId('cal-terrain-moduleCourtM').value).toMatch(/^1[.,]303$/)
   })
 })

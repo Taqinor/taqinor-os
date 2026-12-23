@@ -4,10 +4,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  entreesPompageDuLead, appliquerSaisiePompageLead,
+  entreesPompageDuLead, appliquerSaisiePompageLead, leadAvecAtelier,
 } from './entreesPompageLead.js'
 import {
-  POMPAGE_SAISIE_VIDE, poserSaisie, construireCorpsPompage, etatPompageEcran,
+  POMPAGE_SAISIE_VIDE, poserSaisie, construireCorpsPompage, etatPompageEcran, siteDuLead,
 } from '../etudePompagePreviewPur.js'
 
 const lead = (entrees) => ({ entrees_pompage: { entrees, manquants: [] } })
@@ -228,4 +228,35 @@ test('phases_supposees::test_phases_declarees_rien_de_dit', () => {
   assert.equal(dit(avecFiche({ electricite_sur_place: 'triphase' })).length, 0)
   // Tension ambiguë : rien n'est supposé, rien n'est dit.
   assert.equal(dit(entreesPompageDuLead(lead([entree('pompe_actuelle_tension_v', 300)]))).length, 0)
+})
+
+test('atelier::test_le_dimensionnement_de_l_atelier_prime_sur_la_fiche', () => {
+  const fiche = { id: 12, ...lead([
+    { colonne: 'pompe_debit_m3h', valeur: 30, provenance: 'client' },
+    { colonne: 'pompe_hmt_m', valeur: 80, provenance: 'client' },
+  ]) }
+  const contexte = {
+    calepinage: { id: 3, lead: 12 },
+    pompage_saisie: { debit_souhaite_m3h: 28, hmt_saisie: 80, heures_pompage: 6, alim: 'tri' },
+    geometrie: { roof_layout: { zones: [], poseSurfaces: [{ kind: 'ground', engine: { modules: 10 }, moduleWc: 700 }] } },
+  }
+  const res = entreesPompageDuLead(leadAvecAtelier(fiche, contexte))
+  assert.equal(res.ecran.pompeDebit, '28')
+  assert.equal(res.ecran.pompeHmt, '80')
+  const phrases = res.provenances.map((p) => p.phrase).filter(Boolean).join(' | ')
+  assert.match(phrases, /28 — saisi dans l’atelier/)
+  assert.match(phrases, /Panneaux dessinés dans l’atelier : 10/) // un champ au sol suffit
+  assert.match(phrases, /6 h par jour/)
+  // P99-12 : le compte dessiné part à l'étude, qui compose le devis dessus.
+  const corps = construireCorpsPompage(etatPompageEcran(
+    poserSaisie({ ...POMPAGE_SAISIE_VIDE, mode_pompe: 'neuve' }, 'besoin.volume_m3_jour', '60'),
+    { ...res.ecran, ...siteDuLead('Agadir', leadAvecAtelier(fiche, contexte)) }))
+  assert.equal(corps.champ.nb_panneaux_pose, 10)
+  assert.equal(siteDuLead('Agadir', fiche).panneauxPose, null)
+  // Rien de dessiné ni de calculé : l'écran le dit ; la fiche du lead reste.
+  const nu = entreesPompageDuLead(leadAvecAtelier(fiche, { calepinage: { id: 3, lead: 12 } }))
+  assert.equal(nu.ecran.pompeDebit, '30')
+  assert.match(nu.provenances.map((p) => p.phrase).join(' '), /Aucun panneau dessiné.*Aucun pompage calculé/)
+  // Le calepinage d'un autre lead ne change rien.
+  assert.equal(leadAvecAtelier(fiche, { ...contexte, calepinage: { id: 3, lead: 99 } }), fiche)
 })

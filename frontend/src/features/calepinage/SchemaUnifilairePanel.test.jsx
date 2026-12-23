@@ -10,8 +10,13 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../api/calepinageApi', () => ({
-  default: { calepinages: { schemaUnifilaire: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(), enregistrerEditionSld: vi.fn() } },
+  default: { calepinages: { schemaUnifilaire: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(), enregistrerEditionSld: vi.fn(),
+    // L'étape Documents montée entière (carte DXF, ACAL1721).
+    documents: vi.fn(), sorties: vi.fn(), pretAEnvoyer: vi.fn(), resultat: vi.fn(),
+    explications: vi.fn(() => Promise.resolve({ data: { entrees: [] } })) } },
 }))
+
+vi.mock('./documents/premierePagePdf', () => ({ default: vi.fn(() => Promise.resolve('data:image/png;base64,AAAA')) }))
 
 // CALX236 — `telechargerBlob` est le SEUL point de sortie du navigateur
 // (création de l'élément `<a>` + clic) : le mocker prouve QUOI est
@@ -28,8 +33,11 @@ import SchemaUnifilairePanel, {
 import {
   motifDuRefusDxf, corpsEdition, couperTexte, designationAffichee, ECHELLE_LISIBLE_MIN, echelleAjustee, echelleDeDepart, estHorsReseau, lignesCartouche, lignesLegende, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
 } from './SchemaUnifilairePanel.helpers'
-import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
+import { fuseauMaroc, heureMaroc } from '../../lib/dateLocale'
 import { OPTIONS_TELECHARGEMENT } from './documents/telechargement'
+import { cartesGuide, chainesDansLeDxf } from './documents/cartesGuide'
+import EtapeDocuments from './documents/EtapeDocuments'
 
 const servir = (data) => {
   calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data })
@@ -630,8 +638,9 @@ describe('PlancheSchema, légende et cartouche (ACAL1301)', () => {
       render(<PlancheSchema dessin={<svg />} largeurDessin={872} />)
       const vue = screen.getByTestId('csch-vue')
       await waitFor(() => expect(vue).toHaveAttribute('data-echelle', '0.894'))
-      expect(screen.getByTestId('csch-blocs').style.width).toBe('872px')
-      expect(screen.getByTestId('csch-blocs').style.marginLeft).toBe('-436px')
+      // P90-10 — l'échelle est portée par la taille du dessin : la boîte prend la taille DESSINÉE.
+      expect(parseFloat(screen.getByTestId('csch-blocs').style.width)).toBeCloseTo(872 * 0.894, 3)
+      expect(parseFloat(screen.getByTestId('csch-blocs').style.marginLeft)).toBeCloseTo(-436 * 0.894, 3)
       await userEvent.setup().click(screen.getByRole('button', { name: 'Zoomer' }))
       expect(Number(vue.getAttribute('data-echelle'))).toBeCloseTo(0.894 * 1.25, 3)
     })
@@ -654,6 +663,63 @@ describe('PlancheSchema, légende et cartouche (ACAL1301)', () => {
     })
   })
 
+  it('P90-1/2 — vue de tablette 500×376 : dessin 872×640 trop grand pour rester lisible, on le dit ; « Ajuster » revient à l’ouverture', async () => {
+    const haut = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(376)
+    await avecCadre(500, async () => {
+      render(<PlancheSchema dessin={<svg />} largeurDessin={872} hauteurDessin={640} />)
+      const vue = screen.getByTestId('csch-vue')
+      await waitFor(() => expect(screen.getByTestId('csch-deborde')).toHaveTextContent('faites-le glisser'))
+      expect(vue).toHaveAttribute('data-echelle', '0.75')
+      const u = userEvent.setup()
+      await u.click(screen.getByRole('button', { name: 'Dézoomer' }))
+      await u.click(screen.getByRole('button', { name: 'Dézoomer' }))
+      // 0,75 → 0,6 → l'ajustement complet (0,573), plus un 0,5 qui le sautait.
+      expect(vue).toHaveAttribute('data-echelle', '0.573')
+      vue.focus()
+      await u.keyboard('{ArrowLeft}')
+      await u.click(screen.getByRole('button', { name: 'Ajuster' }))
+      expect(vue).toHaveAttribute('data-echelle', '0.75')
+      expect(screen.getByTestId('csch-blocs').style.transform).toContain('translate(0px, 0px)')
+    })
+    haut.mockRestore()
+  })
+
+  it('P90-1 — vue assez grande : tout le dessin tient à l’ouverture, sans phrase de défilement', async () => {
+    await avecCadre(780, async () => {
+      render(<PlancheSchema dessin={<svg />} largeurDessin={872} />)
+      await waitFor(() => expect(screen.getByTestId('csch-vue')).toHaveAttribute('data-echelle', '0.894'))
+      expect(screen.queryByTestId('csch-deborde')).toBeNull()
+    })
+  })
+
+  it('P90-10 — dessin et texte suivent UNE transformation : le `viewBox` du SVG, jamais un `scale()` CSS par-dessus', async () => {
+    const plan = { ...planSchemaEnBlocs(exempleContrat('calepinage', 'calepinage_sld'), exempleContrat('calepinage', 'calepinage_resultat')), largeur: 872, hauteur: 640 }
+    await avecCadre(780, async () => {
+      render(<PlancheSchema dessin={<SchemaEnBlocs plan={plan} />} largeurDessin={872} hauteurDessin={640} />)
+      await waitFor(() => expect(screen.getByTestId('csch-vue')).toHaveAttribute('data-echelle', '0.894'))
+      const blocs = screen.getByTestId('csch-blocs')
+      const svg = blocs.querySelector('svg')
+      expect(blocs.style.transform).not.toContain('scale')
+      expect(svg.getAttribute('viewBox')).toBe('0 0 872 640')
+      expect(parseFloat(svg.style.width)).toBeCloseTo(872 * 0.894, 3)
+      expect(parseFloat(svg.style.height)).toBeCloseTo(640 * 0.894, 3)
+    })
+  })
+
+  it('P90-3 — le zoom des blocs ne suit pas dans le schéma détaillé, et se retrouve au retour', async () => {
+    const u = userEvent.setup()
+    const blocs = <PlancheSchema dessin={<svg />} largeurDessin={872} />
+    const { rerender } = render(blocs)
+    const echelle = () => screen.getByTestId('csch-vue').getAttribute('data-echelle')
+    await u.click(screen.getByRole('button', { name: 'Dézoomer' }))
+    expect(echelle()).toBe('0.8')
+    rerender(<PlancheSchema balisage={{ __html: SVG }} />)
+    expect(echelle()).toBe('1')
+    await u.click(screen.getByRole('button', { name: 'Zoomer' }))
+    rerender(blocs)
+    expect(echelle()).toBe('0.8')
+  })
+
   it('sans SVG : pas de zoom, les motifs (enfants) à la place', () => {
     render(<PlancheSchema balisage={null}><p>motif du serveur</p></PlancheSchema>)
     expect(screen.queryByRole('button', { name: 'Zoomer' })).toBeNull()
@@ -672,10 +738,10 @@ describe('PlancheSchema, légende et cartouche (ACAL1301)', () => {
   it('le cartouche lit le détail SERVI ; un champ non servi est omis (jamais une valeur inventée)', () => {
     const detail = structuredClone(exempleContrat('calepinage', 'calepinage_detail'))
     const le = detail.versions.derniere_le
-    const heure = new Date(le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    const heure = heureMaroc(le) // P94-08 — l'heure du Maroc, celle des documents
     expect(lignesCartouche(detail)).toEqual([
       { libelle: 'Projet', valeur: 'Toiture — bâtiment principal — Casablanca' },
-      { libelle: 'Date', valeur: new Date(le).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) },
+      { libelle: 'Date', valeur: new Date(le).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: fuseauMaroc(le) }) },
       { libelle: 'Version', valeur: `Enregistrée à ${heure}` }, // l'empreinte technique n'est plus montrée quand l'heure est servie
       { libelle: 'Auteur', valeur: "Utilisateur d'essai" },
     ])
@@ -1183,5 +1249,131 @@ describe('ACAL1301 — la phrase du côté réseau tient dans le dessin, entièr
     expect(dedans || dessous || !recouvre).toBe(true)
     expect(recouvre ? dedans || dessous : true).toBe(true)
     expect(lignes.map((n) => n.textContent.trim()).join(' ')).toBe(phrase)
+  })
+})
+
+describe('cartesGuide — causes et mentions de la carte DXF (ACAL1721, ACAL2154, ACAL1726)', () => {
+  const sorties = [{ code: 'dxf', disponible: true, format: 'dxf' }]
+
+  it('Lot 69 — la clé servie `dxf_porte_les_chaines` fausse : la carte dit quoi faire ; en recalcul, elle dit d’attendre', () => {
+    const sansChaine = cartesGuide([], sorties, { chainesDansLeDxf: false }).find((c) => c.cle === 'dxf')
+    expect(sansChaine.avis).toBe('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    expect(sansChaine.mention).toBeUndefined()
+    const enRecalcul = cartesGuide([], sorties, { chainesDansLeDxf: false, enRecalcul: true }).find((c) => c.cle === 'dxf')
+    expect(enRecalcul.avis).toMatch(/se recalcule/)
+    expect(enRecalcul.mention).toBe('Provisoire — conception en recalcul')
+    const avecChaine = cartesGuide([], sorties, { chainesDansLeDxf: true }).find((c) => c.cle === 'dxf')
+    expect(avecChaine.avis).toBeUndefined()
+  })
+
+  it('ACAL2154 — enregistré sans chaîne affectée : l’avis dit d’affecter les chaînes ; non enregistré : d’enregistrer', () => {
+    const avis = (cause, enRecalcul = false) => cartesGuide([], sorties, { chainesDansLeDxf: false, causeSansChaine: cause, enRecalcul })
+      .find((c) => c.cle === 'dxf').avis
+    expect(avis('sans_affectation')).toBe('Affectez les chaînes à l’étape Électrique pour que le plan les porte.')
+    expect(avis('non_enregistre')).toBe('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    expect(avis(null)).toBe('Enregistrez le calepinage pour que le plan porte les chaînes.')
+    expect(avis('sans_affectation', true)).toMatch(/se recalcule/)
+    expect(avis('en_recalcul')).toMatch(/se recalcule/)
+    expect(avis('planche_refusee')).toBe('Le plan ne peut pas être produit : la raison est donnée plus bas.')
+    // Lot 73 (E) — chaînes non calculables (onduleur absent) : la cause servie et SON geste, jamais « Affecter les chaînes ».
+    const dxf = cartesGuide([], sorties, { causeSansChaine: 'chaines_non_calculables', motifSansChaine: { cause: 'onduleur non désigné',
+      geste: 'Choisir le module et l’onduleur', cible: { onglet: 'materiel-electrique' } } }).find((c) => c.cle === 'dxf')
+    expect([dxf.avis, dxf.aAffecter, dxf.reglage]).toEqual(['Le plan ne porte pas les chaînes : onduleur non désigné', undefined,
+      { geste: 'Choisir le module et l’onduleur', onglet: 'materiel-electrique' }])
+  })
+
+  it('ACAL1726 — la carte du plan de pose ne promet « chaînes en couleur » que si un câblage existe', () => {
+    const plan = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }]
+    const carte = (chaines) => cartesGuide([], plan, { chainesDansLeDxf: chaines }).find((c) => c.cle === 'plan_pose')
+    expect(carte(true).description).toMatch(/chaînes en couleur/)
+    const sans = carte(false)
+    expect(sans.description).not.toMatch(/couleur/)
+    expect(sans.avis).toBeUndefined()
+  })
+
+  it('Lot 69 — conception en recalcul : le schéma et le DXF portent « Provisoire », pas le plan de pose ni la note', () => {
+    const toutes = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: true, format: 'pdf' },
+      ...sorties]
+    const cartes = cartesGuide([{ code: 'plan_cablage', disponible: true }], toutes, { chainesDansLeDxf: true, enRecalcul: true })
+    expect(cartes.filter((c) => c.mention).map((c) => c.cle).sort()).toEqual(['dxf', 'schema'])
+    expect(cartesGuide([{ code: 'plan_cablage', disponible: true }], toutes, { enRecalcul: false }).some((c) => c.mention)).toBe(false)
+  })
+})
+
+describe('cartesGuide — la carte Schéma ne promet pas une section absente du PDF (ACAL1723, R52)', () => {
+  const carteSchema = (documents) => cartesGuide(documents, []).find((c) => c.cle === 'schema')
+
+  it('prête ou non, la carte ne promet jamais « la section de chaque câble » : aucune clé servie ne dit que le PDF la porte', () => {
+    const prete = carteSchema([{ code: 'plan_cablage', disponible: true }]).description
+    const manque = carteSchema([{ code: 'plan_cablage', disponible: false }]).description
+    for (const description of [prete, manque]) {
+      expect(description.includes('section')).toBe(false)
+      expect(description.includes('câble')).toBe(false)
+      expect(description.endsWith('PDF.')).toBe(true)
+    }
+    expect(prete.startsWith('Des panneaux au compteur')).toBe(true)
+  })
+})
+
+describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL1721)', () => {
+  const APP = 'calepinage'
+  const NOM = 'calepinage_documents'
+  const sorties = [{ code: 'dxf', disponible: true, format: 'dxf' }]
+  const carteDxf = (documents, chaines) => cartesGuide(documents, sorties, { chainesDansLeDxf: chaines })
+    .find((c) => c.cle === 'dxf')
+  // La MÊME donnée servie que l'export : `GET resultat/` › `electrique.affectation` (le DXF lit `resultat_calepinage`).
+  const resultatServi = exempleContrat(APP, 'calepinage_resultat', 'exemple')
+  const sansAffectation = { ...resultatServi, electrique: { ...resultatServi.electrique, affectation: [] } }
+
+  it('chainesDansLeDxf : vrai seulement si l’affectation publiée donne une chaîne à un module', () => {
+    expect(chainesDansLeDxf(resultatServi)).toBe(true)
+    expect(chainesDansLeDxf(sansAffectation)).toBe(false)
+    expect(chainesDansLeDxf({ electrique: { affectation: [{ module: 'z1#1', chaine: null }] } })).toBe(false)
+    expect(chainesDansLeDxf(null)).toBe(false)
+  })
+
+  it('L66R-G1-02 — conception en recalcul : le DXF n’écrit aucune chaîne, la carte n’en promet aucune', () => {
+    expect(chainesDansLeDxf({ ...resultatServi, conception: { ...(resultatServi.conception ?? {}), en_recalcul: true } })).toBe(false)
+    expect(chainesDansLeDxf({ ...resultatServi, conception: { ...(resultatServi.conception ?? {}), en_recalcul: false } })).toBe(true)
+  })
+
+  it('avec des chaînes publiées, la carte promet le pan ET la chaîne', () => {
+    const { description } = carteDxf([{ code: 'plan_cablage', disponible: true }], true)
+    expect(description.includes('son pan et sa chaîne')).toBe(true)
+  })
+
+  it('sans chaîne publiée, la carte promet le numéro et le pan, jamais la chaîne', () => {
+    const { description } = carteDxf([{ code: 'plan_cablage', disponible: true }], false)
+    expect(description.includes('chaîne')).toBe(false)
+    expect(description.includes('avec son pan')).toBe(true)
+  })
+
+  // L62A ACAL1721 c2b — le constat : pièce `plan_cablage` pas prête, mais le câblage est publié (le DXF porte CHAINE).
+  it('plan de câblage indisponible mais chaînes publiées : la carte promet la chaîne que le fichier porte', () => {
+    const { description } = carteDxf([{ code: 'plan_cablage', disponible: false }], true)
+    expect(description.includes('son pan et sa chaîne')).toBe(true)
+  })
+
+  // L'écran monté (l'appelant réel de `cartesGuide`) : la carte lit l'affectation de `resultat/`, pas `plan_cablage`.
+  it.each([
+    [true, false, 'chaque panneau numéroté, avec son pan et sa chaîne.', true],
+    [false, true, 'chaque panneau numéroté, avec son pan.', false],
+  ])('écran guidé monté, chaînes publiées = %s (plan_cablage prêt = %s) : la carte DXF dit « %s »', async (publiees, pret, phrase, chaine) => {
+    const inventaire = exempleContrat(APP, NOM, 'exemple')
+    calepinageApi.calepinages.documents.mockResolvedValue({
+      data: { ...inventaire, documents: inventaire.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: pret } : d)) },
+    })
+    // Lot 69 — le serveur dit lui-même si le DXF porte les chaînes : la clé servie l'emporte sur la lecture de `resultat/`.
+    const sortiesServies = reponseContrat(APP, 'calepinage_sorties', 'exemple')
+    calepinageApi.calepinages.sorties.mockResolvedValue({ ...sortiesServies, data: { ...sortiesServies.data, dxf_porte_les_chaines: publiees } })
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(reponseContrat(APP, 'calepinage_pret_a_envoyer', 'exemple'))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: publiees ? resultatServi : sansAffectation })
+    render(<MemoryRouter><EtapeDocuments calepinageId={1} actionDevis={<button type="button">Générer le devis</button>} /></MemoryRouter>)
+    const liste = await screen.findByTestId('cal-docs-liste')
+    await waitFor(() => {
+      const carte = within(liste).getAllByTestId('cal-docs-carte').find((c) => c.dataset.document === 'dxf')
+      expect(carte).toHaveTextContent(phrase)
+      expect(within(carte).queryByTestId('cal-docs-avis-dxf') !== null).toBe(!chaine)
+    })
   })
 })

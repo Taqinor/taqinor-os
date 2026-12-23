@@ -83,6 +83,16 @@ describe('QJR580 — lead et client en lecture seule en Édition complète', () 
     expect(alertes).toHaveTextContent('À compléter sur la fiche')
   })
 
+  it('lot 69 — ville du lead non reconnue : l’écran dit sur quelle ville la production est estimée', async () => {
+    const alerte = {
+      code: 'ville_reference', champ_lead: 'ville',
+      message: 'Production estimée sur Oujda, ville du lead « Xyz » non reconnue : corrigez la ville de la fiche.',
+    }
+    ventesApi.getDevisById.mockResolvedValue({ data: { ...devis42().data, alerte_ville_production: alerte } })
+    renderRouteSortie(DevisGenerator, makeStore(), '/ventes/devis/nouveau?edit=42', 'APRES-ENREGISTREMENT')
+    expect(await screen.findByTestId('ldp-alertes-auto')).toHaveTextContent(alerte.message)
+  })
+
   it('un devis sans supposition rangée n’affiche aucun bloc d’alertes', async () => {
     renderRouteSortie(DevisGenerator, makeStore(), '/ventes/devis/nouveau?edit=42', 'APRES-ENREGISTREMENT')
     await screen.findByTestId('gen-lead-lecture-seule')

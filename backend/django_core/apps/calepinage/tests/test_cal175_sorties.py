@@ -44,8 +44,13 @@ def inventaire_des_sorties(calepinage):
     lisible = bool(calepinage.resultat)
     with mock.patch.object(vue_sorties, '_motif_note',
                            return_value=None if lisible else SANS_RESULTAT), \
-            mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()):
+            mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()), \
+            mock.patch(POURQUOI_SANS_CHAINE, return_value=('', '', None)):
         return vue_sorties.inventaire_des_sorties(calepinage)
+
+
+#: Lot 73 (E) — la cause des lignes de chaîne de l'étape Électrique, lue aussi par la carte DXF.
+POURQUOI_SANS_CHAINE = 'apps.calepinage.services.pret_a_envoyer.pourquoi_sans_chaine_du_calepinage'
 
 
 class FauxCalepinage:
@@ -89,6 +94,46 @@ class FormeDuContratTest(SimpleTestCase):
         with mock.patch('apps.calepinage.services.equipements.conception_en_recalcul', return_value=True):
             recalcul = vue_sorties.inventaire_des_sorties(FauxCalepinage())
         self.assertEqual(recalcul['dxf_sans_chaines_cause'], 'en_recalcul')
+
+    def test_lot73_sans_affectation_seulement_quand_l_electrique_ne_nomme_aucune_cause(self):
+        """Lot 73 (E) — onduleur absent : la carte DXF ne dit plus « sans affectation » (qui menait à « Affecter les
+        chaînes ») ; elle sert la cause et le geste des lignes de chaîne de l'étape Électrique."""
+        self.assertIsNone(self.reponse['dxf_sans_chaines_motif'])  # rien de nommé : aucune chaîne affectée
+        cible = {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''}
+        nommee = ('Onduleur non désigné', 'Choisir le module et l’onduleur', cible)
+        with mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()), \
+                mock.patch.object(vue_sorties, '_motif_note', return_value=None), \
+                mock.patch(POURQUOI_SANS_CHAINE, return_value=nommee):
+            reponse = vue_sorties.inventaire_des_sorties(FauxCalepinage())
+        self.assertEqual(reponse['dxf_sans_chaines_cause'], 'chaines_non_calculables')
+        self.assertEqual(reponse['dxf_sans_chaines_motif'],
+                         {'cause': 'Onduleur non désigné', 'geste': 'Choisir le module et l’onduleur', 'cible': cible})
+
+    def test_lot69_chaines_calculees_la_cause_ne_masque_pas_l_affectation(self):
+        """Lot 69 — l'étape Électrique ne dit la cause que sur une ligne de chaîne ABSENTE : quand le calcul SERT des
+        verdicts de chaîne, il ne manque que l'affectation, et la carte DXF garde « sans affectation » (donc
+        « Affecter les chaînes ») au lieu de « chaînes non calculables »."""
+        cible = {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''}
+        nommee = ('Onduleur non désigné', 'Choisir le module et l’onduleur', cible)
+        servi = {'electrique': {'verdicts': [{'code': 'voc_cold_under_vmax', 'conforme': True}]}}
+        with mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()), \
+                mock.patch.object(vue_sorties, '_motif_note', return_value=None), \
+                mock.patch(POURQUOI_SANS_CHAINE, return_value=nommee), \
+                mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi):
+            reponse = vue_sorties.inventaire_des_sorties(FauxCalepinage())
+        self.assertEqual(reponse['dxf_sans_chaines_cause'], 'sans_affectation')
+        self.assertIsNone(reponse['dxf_sans_chaines_motif'])
+
+    def test_lot69_la_note_d_un_pompage_est_servie_sans_objet(self):
+        from apps.calepinage.services.note_calcul import MOTIF_POMPAGE_SANS_NOTE
+
+        self.assertFalse(any(s['sans_objet'] for s in self.reponse['sorties']))
+        with mock.patch.object(vue_sorties, '_motif_note', return_value=MOTIF_POMPAGE_SANS_NOTE), \
+                mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf', return_value=()), \
+                mock.patch(POURQUOI_SANS_CHAINE, return_value=('', '', None)):
+            reponse = vue_sorties.inventaire_des_sorties(FauxCalepinage())
+        self.assertEqual([s['code'] for s in reponse['sorties'] if s['sans_objet']],
+                         ['note_calcul_pdf'])
 
     def test_les_cles_d_une_sortie_sont_celles_du_contrat(self):
         attendues = sorted(CONTRAT['exemple']['sorties'][0])
@@ -147,6 +192,16 @@ class DisponibiliteTest(SimpleTestCase):
         self.assertFalse(masse['disponible'])
         self.assertIn('parcelle', masse['motif_indisponible'])
         self.assertTrue(toiture['disponible'])
+
+    def test_champ_au_sol_seul_aucun_plan_de_toiture_le_mixte_le_garde(self):
+        champ = {'id': 'champ-1', 'kind': 'sol', 'label': 'Champ au sol 1', 'moduleWc': 550, 'engine': {'modules': 176}}
+        sol = {s['code']: s['libelle'] for s in inventaire_des_sorties(
+            FauxCalepinage(roof_layout={'zones': [], 'poseSurfaces': [champ]}))['sorties']}
+        self.assertNotIn('plan_toiture_pdf', sol)
+        self.assertNotIn('toiture', sol['image_3d'] + sol['plan_masse_pdf'])
+        mixte = [s['code'] for s in inventaire_des_sorties(
+            FauxCalepinage(roof_layout=dict(LAYOUT, poseSurfaces=[champ])))['sorties']]
+        self.assertIn('plan_toiture_pdf', mixte)
 
     def test_sans_resultat_la_note_de_calcul_tombe_seule(self):
         reponse = inventaire_des_sorties(FauxCalepinage(resultat=None))

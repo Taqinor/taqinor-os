@@ -192,16 +192,16 @@ class SurfacesCocheesSansBaseTest(SimpleTestCase):
             devis.pk, devis.company = 7, None
             with mock.patch.object(cal_selectors, 'calepinage_du_devis', return_value=calepinage), \
                     mock.patch.object(cal_selectors, 'conception_figee_du_devis', return_value=None), \
-                    mock.patch.object(cal_services, 'texte_d_empreinte', return_value='pied') as pied, \
                     mock.patch.object(cal_services, 'rendre_planche_svg', return_value='') as rendu:
                 _planche_calepinage(devis)
             document = rendu.call_args.kwargs.get('document')
+            # P94-04 — la planche du devis est la pièce CLIENT, sans pied.
+            self.assertIs(rendu.call_args.kwargs.get('piece_client'), True)
+            self.assertNotIn('pied', rendu.call_args.kwargs)
             if attendu:
                 self.assertIs(document, devis.roof_layout)
-                self.assertEqual(pied.call_args.args[0], devis.layout_hash)
             else:
                 self.assertIsNone(document)
-                self.assertEqual(pied.call_args.args[0], 'c' * 64)
 
     def test_acal968_zone_decochee_retire_le_result_racine_champ_decoche_le_garde(self):
         """ACAL968 (clause 5) — une ZONE décochée retire le ``result`` racine
@@ -271,7 +271,7 @@ class PlancheDuDevisSansPositionsSansBaseTest(SimpleTestCase):
                            return_value=None), \
                 mock.patch('apps.ventes.domain.regles_calcul.toit_plat_ouvert',
                            return_value=True):
-            svg, _empreinte = _planche_calepinage(devis)
+            svg = _planche_calepinage(devis)
         mention = ("Pan « PAN-SUD » : 12 modules. La position des panneaux "
                    "de ce pan n'est pas encore enregistrée.")
         self.assertTrue(svg)
@@ -283,7 +283,7 @@ class PlancheDuDevisSansPositionsSansBaseTest(SimpleTestCase):
 
 class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
     """ACAL1440 — le 409 ``module_substitue`` d'une surface de pose seule nomme la
-    surface et dit de changer le module du pan ; celui d'un toit garde son texte."""
+    surface et dit de corriger « Module — puissance (Wc) » de l'onglet « Terrain » ; celui d'un toit garde son texte."""
 
     LIGNES = 'apps.ventes.selectors_calepinage.lignes_produits_calepinage'
     PANNEAU = [{'designation': 'Panneau Canadien Solar 710W', 'quantite': 50}]
@@ -307,8 +307,10 @@ class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
         self.assertEqual(refus.statut, 409)
         self.assertEqual(refus.donnees['code'], 'module_substitue')
         self.assertEqual(refus.donnees['detail'], (
-            "Champ au sol 1 : son module (« 720 W ») n'est pas celui que le catalogue compose "
-            "(« Panneau Canadien Solar 710W »). Changez le module du pan, puis ré-enregistrez le contour."))
+            "Champ au sol 1 : la puissance saisie (720 W) ne correspond à aucun module du catalogue ; "
+            "le devis chiffrerait « Panneau Canadien Solar 710W ». Corrigez « Module — puissance (Wc) » : "
+            "onglet « Terrain » de l'étape Toit, en mode Expert, avec la puissance d'un module "
+            "du catalogue, puis relancez."))
 
     def test_contrat_porte_le_refus_de_surface_servi(self):
         """ACAL1700 — le contrat épingle la forme du refus de surface : mêmes clés que
@@ -328,6 +330,114 @@ class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
         detail = self._refus(doc, 35.5).donnees['detail']
         self.assertIn("Choisissez le module du catalogue dans l'atelier puis relancez.", detail)
         self.assertNotIn('Changez le module du pan', detail)
+
+
+class ModuleSubstitueSurfacesFideliteSansBaseTest(SimpleTestCase):
+    """Critique du vérificateur — la phrase du refus ne dit que le vrai : un toit résumé garde le texte d'un
+    toit, le champ en faute est le PREMIER pan dont la puissance n'est pas au catalogue (clé de pan comme
+    ``pans_poses.cle_de_surface``), un écart de compte seul n'accuse pas la puissance."""
+
+    LIGNES = 'apps.ventes.selectors_calepinage.lignes_produits_calepinage'
+    SELECTION = 'apps.ventes.domain.scenario._lignes_du_kwc'
+
+    @staticmethod
+    def _sol(identifiant, watt, nombre=10):
+        surface = {'kind': 'sol', 'label': 'Champ %s' % identifiant, 'moduleWc': watt,
+                   'engine': {'modules': nombre}}
+        if identifiant is not None:
+            surface['id'] = identifiant
+        return surface
+
+    def _refus(self, doc, nombre_compose, watt_compose=710, composition=None):
+        """``composition`` = ``[(quantité, watt)]`` d'un devis à plusieurs lignes panneau (sinon une seule)."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.devis import DevisRefuse, _garde_module_substitue
+        from apps.ventes.quote_engine.lignes_classement import kwc_lu_des_panneaux
+
+        composition = composition or [(nombre_compose, watt_compose)]
+        lignes = [SimpleNamespace(designation='Panneau Canadien Solar %sW' % w, produit=None, quantite=n,
+                                  type_ligne='produit') for n, w in composition]
+        devis = SimpleNamespace(etude_params={'puissance_kwc': kwc_lu_des_panneaux(lignes)}, lignes=object())
+        retour = [{'designation': ligne.designation, 'quantite': ligne.quantite} for ligne in lignes]
+        with mock.patch(self.LIGNES, return_value=retour), \
+                mock.patch(self.SELECTION, return_value=(lignes, lignes)):
+            with self.assertRaises(DevisRefuse) as refus:
+                _garde_module_substitue(devis, doc)
+        return refus.exception
+
+    def test_toit_resume_plus_champ_au_sol_au_catalogue_garde_le_texte_du_toit(self):
+        doc = {'schema_version': 2, 'result': {'kwc': 5.0}, 'poseSurfaces': [self._sol('s1', 710)]}
+        refus = self._refus(doc, 20)
+        self.assertEqual(refus.donnees['code'], 'module_substitue')
+        self.assertNotIn('aucun module du catalogue', refus.donnees['detail'])
+        self.assertIn("Choisissez le module du catalogue dans l'atelier", refus.donnees['detail'])
+        self.assertEqual(refus.donnees['champ'], 'zones.0.geometry.moduleId')
+
+    def test_toit_resume_plus_champ_au_sol_hors_catalogue_nomme_le_champ_et_sa_puissance(self):
+        doc = {'schema_version': 2, 'result': {'kwc': 5.0}, 'poseSurfaces': [self._sol('s1', 720)]}
+        refus = self._refus(doc, 20)
+        self.assertEqual(refus.donnees['champ'], 'poseSurfaces.0.moduleWc')
+        self.assertIn('Champ s1 : la puissance saisie (720 W)', refus.donnees['detail'])
+        self.assertNotIn("Choisissez le module du catalogue dans l'atelier", refus.donnees['detail'])
+
+    def test_deux_champs_le_second_fautif_est_le_seul_cite(self):
+        doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710), self._sol('s2', 720)]}
+        refus = self._refus(doc, 20)
+        self.assertEqual(refus.donnees['champ'], 'poseSurfaces.1.moduleWc')
+        self.assertIn('Champ s2 : la puissance saisie (720 W)', refus.donnees['detail'])
+        self.assertNotIn('710 W', refus.donnees['detail'])
+        self.assertNotIn('Champ s1', refus.donnees['detail'])
+
+    def test_id_entier_et_id_absent_retrouvent_leur_rang(self):
+        for ids in ((1, 2), ('s1', None), (None, None)):
+            with self.subTest(ids=ids):
+                doc = {'schema_version': 2, 'poseSurfaces': [self._sol(ids[0], 710), self._sol(ids[1], 720)]}
+                refus = self._refus(doc, 20)
+                self.assertEqual(refus.donnees['champ'], 'poseSurfaces.1.moduleWc')
+
+    def test_ecart_de_compte_seul_ne_met_pas_la_puissance_en_cause(self):
+        doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710, nombre=50)]}
+        refus = self._refus(doc, 48)
+        detail = refus.donnees['detail']
+        self.assertEqual(refus.donnees['code'], 'module_substitue')
+        self.assertNotIn('puissance saisie', detail)
+        self.assertNotIn('aucun module du catalogue', detail)
+        self.assertIn('50 modules posés, 48 chiffrés', detail)
+        self.assertIn('ajustez « Largeur du terrain », « Profondeur du terrain » ou « Modules par table » : '
+                      'onglet « Terrain » de l\'étape Toit, en mode Expert, puis relancez.', detail)
+        self.assertNotIn('changez le nombre de modules', detail)
+        self.assertNotIn('moduleWc', refus.donnees['champ'])
+        self.assertEqual(refus.donnees['champ'], 'poseSurfaces')
+
+    def test_meme_nombre_melange_different_ne_pretend_pas_a_un_ecart_de_nombre(self):
+        doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710, nombre=50)]}
+        refus = self._refus(doc, 0, composition=[(25, 710), (25, 720)])
+        detail = refus.donnees['detail']
+        self.assertNotIn('ne correspond pas au nombre posé', detail)
+        self.assertNotIn('puissance saisie', detail)
+        self.assertNotIn('modules posés', detail)
+        self.assertIn('25 × 710 W + 25 × 720 W (35,75 kWc) au lieu de 50 × 710 W (35,50 kWc)', detail)
+        self.assertIn('« Module — puissance (Wc) » : onglet « Terrain » de l\'étape Toit, en mode Expert)', detail)
+        self.assertEqual(refus.donnees['champ'], 'poseSurfaces.0.moduleWc')
+
+    def test_champ_du_refus_sans_zone_vise_la_premiere_surface_jamais_une_zone(self):
+        doc = {'schema_version': 2, 'poseSurfaces': [self._sol('s1', 710, nombre=50)]}
+        for refus in (self._refus(doc, 48), self._refus(doc, 0, composition=[(25, 710), (25, 720)])):
+            self.assertNotIn('zones', refus.donnees['champ'])
+            self.assertTrue(refus.champ.startswith('poseSurfaces'))
+        self.assertEqual(self._refus(doc, 0, composition=[(25, 710), (25, 720)]).champ, 'poseSurfaces.0.moduleWc')
+
+    def test_melange_dont_un_watt_est_illisible_est_un_refus_409_jamais_une_exception(self):
+        """Champ au sol 50 × 710 W ; le devis compose 25 × 710 W et 25 panneaux au watt illisible (None) :
+        nombres égaux, le refus dit les deux kWc sans détailler le mélange."""
+        from apps.calepinage.services.devis import _detail_ecart_surfaces
+
+        vendus = [{'modules': 50, 'module_wc': 710}]
+        detail = _detail_ecart_surfaces(vendus, [(25, 710), (25, None)], 35.5, 17.75, 'Panneau 710W')
+        self.assertIn('17,75 kWc au lieu de 35,50 kWc posés', detail)
+        self.assertIn('ne se lit pas dans sa désignation', detail)
+        self.assertNotIn('None', detail)
 
 
 class ModuleSubstitueArrondiSansBaseTest(SimpleTestCase):
@@ -734,6 +844,43 @@ class RecetteR2SansBaseTest(SimpleTestCase):
                     if attendues:
                         self.assertEqual(envoi.call_args.kwargs, {
                             'sender': 'calepinage.services.devis', 'devis': devis, 'user': user})
+
+
+class PretAEnvoyerPompageSansBaseTest(SimpleTestCase):
+    """Lot 69 (agricole-atelier) — le devis d'un pompage est refusé (409, ``test_lead_agricole_409``) : la porte
+    de « prêt à envoyer ? » le DIT (``devis_agricole`` bloquant, la phrase du refus), jamais « Prêt à envoyer »."""
+
+    def _controles(self, pompage, requis=None):
+        from apps.calepinage.services import pret_a_envoyer as service
+
+        simulation = {'code': 'simulation_fraiche', 'etat': 'ok'}
+        with mock.patch.object(service, '_pompage', return_value=pompage), \
+                mock.patch.object(service, 'lead_refuse_le_devis', return_value=requis), \
+                mock.patch.object(service, '_variateur_du_devis', return_value=[]), \
+                mock.patch.object(service, '_portes', return_value=[]), \
+                mock.patch.object(service, '_devis_lie', return_value=[]), \
+                mock.patch.object(service, '_simulation', return_value=simulation):
+            controles = service.agreger(mock.Mock(pk=1), [service.controles_de_porte])
+        return controles
+
+    def test_pompage_devis_agricole_bloquant_jamais_pret(self):
+        from apps.ventes.services import MESSAGE_LEAD_AGRICOLE
+
+        contrat = json.loads((Path(__file__).resolve().parent.parent / 'contract_samples'
+                              / 'calepinage_pret_a_envoyer.json').read_text(encoding='utf-8'))
+        rendu = self._controles(pompage=True)
+        self.assertFalse(rendu['pret'])
+        self.assertEqual(rendu['controles'], [contrat['exemple_pompage']['controle']])
+        self.assertEqual(rendu['controles'][0]['cause'], MESSAGE_LEAD_AGRICOLE)
+        self.assertEqual(set(contrat['codes_du_pompage']), {'devis_agricole', 'variateur_devis'})
+        self.assertNotIn('devis_agricole', contrat['codes_produits'])
+        # La fiche du lead prime sur le marché de la conception (critère du refus serveur), dans les deux sens.
+        self.assertEqual(self._controles(pompage=False, requis=True)['controles'], rendu['controles'])
+        self.assertEqual([c['code'] for c in self._controles(pompage=True, requis=False)['controles']],
+                         ['simulation_fraiche'])
+        autre = self._controles(pompage=False)
+        self.assertEqual([c['code'] for c in autre['controles']], ['simulation_fraiche'])
+        self.assertTrue(autre['pret'])
 
 
 class GenererDevisPortesTest(BaseApiCalepinage):

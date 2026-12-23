@@ -40,12 +40,13 @@ def valeurs_attendues_du_chantier(installation, *, temperature_c=None,
     for ligne in lignes:
         repere = 'CH%s' % ligne['chaine']
         reponse['chaines'].append({
-            'chaine': repere, 'modules': ligne['modules'],
+            'chaine': repere, 'chaine_affichee': ligne['chaine_affichee'],
+            'modules': ligne['modules'],
             'voc_attendu_v': ligne['voc_v' if corrigee else 'voc_stc_v'],
             'isc_attendu_a': ligne['isc_a' if corrigee else 'isc_stc_a'],
             'pmax_attendu_w': ligne['pmax_w' if corrigee else 'pmax_stc_w'],
             'sources': ligne['sources'] + ['calepinage retenu #%s : chaîne %s de %d modules'
-                                           % (bloc['id'], repere, ligne['modules'])],
+                                           % (bloc['id'], 'CH%s' % ligne['chaine_affichee'], ligne['modules'])],
             'corrigee': corrigee,
             'isc_corrige_motif': ligne.get('isc_corrige_motif'),
         })

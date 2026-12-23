@@ -349,6 +349,23 @@ class OnduleurDeLOriginalTest(SimpleTestCase):
         self.assertEqual(self._copier(self._original(), lead_cible=9, poses=20)['entree_electrique'],
                          {'onduleur_produit': 42})
 
+    def test_conception_d_une_autre_taille_que_la_pose_la_copie_ne_reprend_aucun_onduleur(self):
+        # 408 posés pour une conception de 3 calculée pour CETTE pose : l'onduleur de la conception est hors
+        # d'échelle, la copie n'inscrit ni onduleur repris ni entrée ; à compte égal, rien ne change.
+        from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS
+        conception = {**self.CONCEPTION, 'empreinte_pose': 'f' * 64}
+        conception['valeurs'] = {'A': {**self.CONCEPTION['valeurs']['A'], 'nb_panneaux': {'valeur': 3}}}
+        original = self._original(lead_id=None)
+        original.layout_hash = 'f' * 64
+        with mock.patch.object(type(self), 'CONCEPTION', conception):
+            copie = self._copier(original, lead_cible=None, poses=408)
+        self.assertNotIn(CLE_ONDULEUR_REPRIS, copie or {})
+        self.assertFalse(((copie or {}).get('entree_electrique') or {}).get('onduleur_produit'))
+        egaux = {**conception, 'valeurs': {'A': {**conception['valeurs']['A'], 'nb_panneaux': {'valeur': 408}}}}
+        with mock.patch.object(type(self), 'CONCEPTION', egaux):
+            copie = self._copier(original, lead_cible=None, poses=408)
+        self.assertEqual(copie[CLE_ONDULEUR_REPRIS], {'calepinage': 11, 'onduleur_produit': 42})
+
     def test_onduleur_designe_a_la_main_sur_l_original_est_repris_et_juge_s_il_convient(self):
         """Lot 22 (fondateur, 06/12/2026, réponse à Q-a : « oui, même contrôle ») — réécrit : un onduleur
         DÉSIGNÉ À LA MAIN sur l'original n'est plus recopié sans marqueur (il était alors imposé au devis de
@@ -1346,6 +1363,26 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual(self.api.post(url + 'entree-electrique/', designe, format='json').status_code, 200)
         self.assertEqual(self._un_onduleur_partout(), (tri15.nom, [15.0], [tri15.nom]))
         self.assertEqual(self._onduleurs_du_devis(), [tri15.nom])
+
+    def test_r92_12_generer_le_devis_garde_l_onduleur_et_les_chaines(self):
+        """R92-12 — la conception du lead ne donne pas d'onduleur : la carte propose celui que le devis prendra et
+        câble ses chaînes. « Générer le devis » ne vide rien : le même onduleur, les mêmes chaînes, celui des lignes
+        du devis. Mutant : ``equipements.materiel_retenu`` sans le devis lié ⇒ « non désigné », chaînes nulles."""
+        self._poser()
+        tri10 = self._client_triphase()
+
+        def electrique():
+            url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+            carte = self.api.get(url + 'entree-electrique/').data['materiel']['onduleur'] or {}
+            bloc = self.api.get(url + 'resultat/').data.get('electrique') or {}
+            return carte.get('designation'), [o['reference'] for o in bloc.get('onduleurs') or ()], bloc.get('chainage')
+
+        avant = electrique()
+        self.assertEqual(avant[:2], (tri10.nom, [tri10.nom]))
+        self.assertTrue(avant[2])
+        self.assertEqual(self._onduleurs_du_devis(), [tri10.nom])
+        self.assertIsNotNone(Calepinage.objects.get(pk=self.calepinage.pk).devis_id)
+        self.assertEqual(electrique(), avant)
 
     def test_r33_copie_dont_le_repris_ne_convient_pas_au_client_triphase(self):
         """Rejeu 33 (copie inadaptée) — l'onduleur repris de l'original (4 kW monophasé, il convient à la pose)

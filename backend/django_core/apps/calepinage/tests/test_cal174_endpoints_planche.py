@@ -58,8 +58,8 @@ class EndpointsPlancheTest(BaseApiCalepinage):
                       % self.calepinage.pk, reponse['Content-Disposition'])
         corps = reponse.content.decode('utf-8')
         self.assertIn('width="420mm"', corps)
-        self.assertIn('calepinage aaaaaaaaaaaa', corps)
-        self.assertIn('moteur calepinage-1.0.0', corps)
+        self.assertNotIn('aaaaaaaaaaaa', corps)  # R92-10
+        self.assertNotIn('moteur ', corps)
 
     def test_le_svg_d_une_autre_societe_est_introuvable(self):
         # 404 et non 403 : un 403 confirmerait l'existence de l'objet.

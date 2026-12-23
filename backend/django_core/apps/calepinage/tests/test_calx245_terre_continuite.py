@@ -207,3 +207,23 @@ class AucuneSaisieTest(SimpleTestCase):
 
         with self.assertRaises(TerreInvalide):
             garde_terre(checklist)
+
+
+class CibleDeLaJustificationTest(SimpleTestCase):
+    """Lot 69 — « Régler » de ``pret-a-envoyer/`` mène au MÊME champ que le 409 de
+    generer-devis (``terre.CIBLES_DES_MOTIFS``) : plus de ``champ: ''`` pour la terre."""
+
+    MOTIF = {'code': 'TERRE_JUSTIFICATION_MANQUANTE', 'statut': 'bloquant',
+             'libelle': 'Continuité de terre non justifiée', 'source': ''}
+
+    def test_ligne_terre_et_points_du_dossier_portent_la_cible_du_409(self):
+        from apps.calepinage.services import pret_a_envoyer
+        from apps.calepinage.services.terre import CIBLE_JUSTIFICATION_TERRE
+
+        ligne = pret_a_envoyer._depuis_motifs('terre_protections', 'Terre et protections', [self.MOTIF],
+                                              geste='Compléter la check-list de terre')
+        self.assertEqual(ligne['etat'], 'bloquant')
+        self.assertEqual(ligne['cible'], CIBLE_JUSTIFICATION_TERRE)
+        self.assertEqual(ligne['cible']['champ'], 'acal154-champ-justification_continuite')
+        point, = pret_a_envoyer._points_du_dossier([self.MOTIF], 'Corriger le dossier électrique')
+        self.assertEqual(point['cible'], CIBLE_JUSTIFICATION_TERRE)

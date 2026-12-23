@@ -82,6 +82,17 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
   }
   afterEach(() => { document.getElementById('rp9-reco-why')?.remove() })
 
+  it('P95-11 — P50 servi à 0 : « non calculée », ni zéro ni écart de −100 % face au devis', async () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_resultat')
+    reponse.data.production.total.p50_kwh = 0
+    reponse.data.ecart_devis = { devis: 7, reference: 'DEV-1', production_devis_kwh: 6744, ecart_pct: -100, recu: true }
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+    rendre()
+    const bandeau = await screen.findByTestId('calx65-bandeau')
+    expect(await within(bandeau).findByTestId('acal-ecart-devis')).toHaveTextContent('écart non calculé')
+    expect(bandeau).not.toHaveTextContent(/P50 0|100/)
+  })
+
   it('table par latitude ⇒ ni PVGIS ni 20 %', async () => {
     carte('(production estimée — table par latitude)')
     servir('exemple_vide')
@@ -427,6 +438,15 @@ describe('ReglagesUtilises — en mots de l’écran (ACAL1654)', () => {
     lignes.forEach((l) => {
       expect(l.textContent).not.toMatch(/texte|societe|[a-z]+_[a-z_]+|[{}"]/)
     })
+  })
+
+  it('ACAL2170 — l’infobulle d’une valeur de départ ne dit ni « fondateur » ni numéro de décision', async () => {
+    const brute = 'Profil de départ — valeur de départ supposée, acceptée par le fondateur (D-ACAL-82)'
+    render(<ReglagesUtilises simulation={{ reglages_utilises: { mismatch_fabricant_pct: { source: 'texte', valeur: 2, reference: brute } } }} />)
+    await waitFor(() => expect(ligneDe('Écarts entre panneaux')).toHaveTextContent('2 %'))
+    const titre = ligneDe('Écarts entre panneaux').querySelector('[title]').getAttribute('title')
+    expect(titre).not.toMatch(/fondateur|D-ACAL/i)
+    expect(titre).toContain('retenue')
   })
 
   it('registre illisible : les noms et les sources restent en clair, la valeur sans unité (jamais fausse)', async () => {

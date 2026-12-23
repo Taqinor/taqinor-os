@@ -182,14 +182,15 @@ def production_devis_vs_calepinage(r, devis, ctx):
 
 
 @regle('CAL_BATTERIE_NON_LUE',
-       'Brouillon : l’option avec batterie ne lit pas la batterie du calepinage',
+       'Brouillon : l’étude du devis ne lit pas la simulation du calepinage',
        gravite=GRAVITE_AVERTISSEMENT, portee=PORTEE_DEVIS)
 def batterie_non_lue(r, devis, ctx):
     """C1 (lot 69, D-ACAL-311) — le repli sur le calcul du devis n'est jamais muet :
     BROUILLON seulement (un devis envoyé garde son bilan rangé), motif rangé dans
     l'étude par ``batterie_servie.batterie_unique``, lu sans rien recalculer."""
     from apps.ventes.horaire.batterie_servie import refus_a_regler
-    refus = refus_a_regler(devis)
+    from apps.ventes.horaire.bilan_sans_batterie import refus_sans_a_regler
+    refus = refus_a_regler(devis) or refus_sans_a_regler(devis)  # D-ACAL-324 : le dossier sans batterie
     if refus is None:
         return []
     return [r.violation(devis, f'{refus["cause"][:1].upper()}{refus["cause"][1:]}. À faire : {refus["geste"]}.',

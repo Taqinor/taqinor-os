@@ -12,7 +12,7 @@ import { cotesDePavage } from '../../lib/roofPro2';
 import type { LngLat } from '../../lib/roof';
 import { phraseBesoinRefuse, texteSurDevis } from './affichageErp';
 import { STATUT_PAN_TROP_PETIT, statutSurfaceTropPetite } from './statutPanVide';
-import { autreSensDe, causeDuPanVide, estTraceTropGrand, noteSansBesoin, contourPanENU, ecrireMotifsDansDocument, mesurerPanVide, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument } from './motifPanVide';
+import { autreSensDe, brancherPoseDuPanActif, causeDuPanVide, estTraceTropGrand, motifPenteNord, noteSansBesoin, phrasePanneauxTiennent, tiennentSurPan, contourPanENU, ecrireMotifsDansDocument, mesurerPanVide, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument } from './motifPanVide';
 
 const MODULE = cotesDePavage(undefined);
 const LAT = 33.57;
@@ -338,5 +338,19 @@ describe('lot 69 — champ du besoin', () => {
     expect(texteSurDevis(4, 4, true, false, null, '', cible)).toBe('4 posés / 8 cible (Factures du lead) · 4 de moins que la cible');
     expect(texteSurDevis(8, 8, true, false, null, '', cible, true)).toBe('8 posés / 8 cible (Factures du lead)');
     expect(texteSurDevis(4, 4, true, true, 14, ' X', cible, true)).toBe('4 posés / 4 saisis à la main · cible 8 (Factures du lead) · 14 au devis X');
+  });
+});
+
+describe('Pan ouest — un pan qui porte une pose ne dit jamais « 0 » ni « trop au nord »', () => {
+  it('7 modules posés sur le pan : pas de motif, le compte affiché est la pose', () => {
+    brancherPoseDuPanActif(() => 7);
+    try {
+      expect(motifPenteNord(true, 0, 7, 271.5, 30)).toBeNull();
+      expect(tiennentSurPan(0, true)).toBe(7);
+      expect(phrasePanneauxTiennent(tiennentSurPan(0, true), true, null)).toBe('Panneaux qui tiennent : 7.');
+    } finally { brancherPoseDuPanActif(() => undefined); }
+    // Sans pose sur le pan, un pan vraiment au nord garde sa cause et son 0.
+    expect(motifPenteNord(true, 0, 7, 0, 30)?.code).toBe('orientation_nord');
+    expect(tiennentSurPan(12, true)).toBe(0);
   });
 });

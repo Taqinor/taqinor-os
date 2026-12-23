@@ -2,6 +2,7 @@
 // pages/ventes/ToitureDesign.jsx (move only : seul `export` a été ajouté).
 import { refusServeur } from '../commun/refusServeur.js'
 import { formatNumber } from '../../../lib/format.js'
+import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale.js'
 
 // Convertit un data URL PNG en Blob (upload multipart de la 3D).
 export function dataUrlToBlob(dataUrl) {
@@ -64,7 +65,9 @@ export function leadToBuilderPayload(lead) {
 // `chiffrage` du design-context (`chiffrage.marche`, lu du lead par ventes). Un outil de pose seulement : ni économies, ni
 // kWh de réseau, ni onduleur, ni batterie.
 export function estAtelierPompage(contexte) {
-  return contexte?.chiffrage?.marche === 'agricole'
+  // Le critère SERVI du refus serveur (fiche du lead) prime ; sans lead (`null`), le marché de la conception.
+  const requis = contexte?.devis_agricole_requis
+  return typeof requis === 'boolean' ? requis : contexte?.chiffrage?.marche === 'agricole'
 }
 
 // Lot 64 — les avertissements du bandeau. La phrase « Aucune géométrie de toiture connue… » vient du contexte servi au
@@ -419,9 +422,18 @@ export function stockageSessionLocal() {
 // <heure> »). Un horodatage illisible n'affiche rien plutôt qu'une heure
 // fabriquée.
 export function formaterHeureBrouillon(horodatageIso) {
-  const t = Date.parse(horodatageIso)
-  if (!Number.isFinite(t)) return ''
-  return new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return heureMaroc(Date.parse(horodatageIso)) // P94-08 — l'heure du Maroc, celle des documents
+}
+
+// P95-15 — le moment d'un calcul : l'heure seule s'il est du jour, sinon « JJ/MM/AAAA à HH:MM » (jour et heure du Maroc),
+// pour qu'un calcul d'il y a huit jours ne se lise jamais « ce matin ». '' pour un horodatage illisible.
+export function formaterMomentCalcul(horodatageIso, maintenant = new Date()) {
+  const heure = formaterHeureBrouillon(horodatageIso)
+  if (!heure) return ''
+  const jourMaroc = (instant) => todayLocalIso(instant, fuseauMaroc(instant))
+  const jour = jourMaroc(new Date(Date.parse(horodatageIso)))
+  if (jour === jourMaroc(maintenant)) return heure
+  return `${jour.slice(8)}/${jour.slice(5, 7)}/${jour.slice(0, 4)} à ${heure}`
 }
 
 // T4-U4-013 — l'état de LOCALISATION du site à l'ouverture de l'atelier (clé `siteLocalise` du
@@ -436,16 +448,20 @@ export function siteLocaliseInitial(roofLayout, sourceRepere) {
   return sourceRepere ? 'lead' : null
 }
 
-// T4-U4-013 — la phrase du bandeau quand le site n'est pas localisé : le geste à faire, et ce
-// que le calcul fera sans lui. Relecture M1 — ce « sinon » est SERVI (`calepinage.site_de_repli` :
-// libellé de la ville de référence ou de la position GPS de la fiche, `null` = refus) : l'écran
-// ne redérive jamais la ville (il lisait `client_ville`, vide pour un client sans lead).
-export function phraseSiteNonLocalise(siteDeRepli) {
+// T4-U4-013 — la phrase du bandeau quand le site n'est pas localisé : où se fait le calcul et le geste exact. Relecture M1 —
+// le lieu est SERVI (`calepinage.site_de_repli` : libellé de la ville de référence ou de la position GPS de la fiche, `null` =
+// refus) : l'écran ne redérive jamais la ville. Une ville n'est jamais présentée comme le site : « Position approximative ».
+export function phraseSiteNonLocalise(siteDeRepli, { avecLead = true } = {}) {
   const v = typeof siteDeRepli === 'string' ? siteDeRepli.trim() : ''
-  const sinon = v
-    ? `sinon le calcul se fait sur ${v}`
-    : 'sinon le calcul est refusé'
-  return `Site non localisé — carte au niveau Maroc. Cherchez l’adresse du client puis « Localiser », ou zoomez jusqu’au toit avant de le tracer : ${sinon}.`
+  const geste = '« Localiser », ou zoomez jusqu’au toit avant de le tracer'
+  if (v === 'la position GPS de la fiche') {
+    return `Site non placé sur la carte : le calcul se fait sur ${v}. Placez le repère sur le toit : ${geste}.`
+  }
+  if (v) {
+    return `Position approximative : centre de ${v.replace(/ \(ville de référence\)$/, '')}. Placez le repère sur le toit : ${geste}.`
+  }
+  const champ = avecLead ? 'Remplissez le champ Ville de la fiche du lead, ou placez' : 'Placez'
+  return `Site non localisé : le calcul est refusé. ${champ} le repère sur la carte : ${geste}.`
 }
 
 // ACAL1957 — « Générer le devis » a répondu 201 : l'atelier ouvert sur ce calepinage relit son contexte.

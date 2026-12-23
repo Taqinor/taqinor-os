@@ -1062,8 +1062,8 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
           } catch (errCi) {
             const raison = messageRefusFiche(errCi?.response?.data)
             toast.error(raison
-              ? `Produit enregistré, mais la fiche C&I a été refusée — ${raison}`
-              : 'Produit enregistré, mais la fiche C&I n\'a pas pu être enregistrée.')
+              ? `Produit enregistré, mais la fiche commerce et industrie a été refusée — ${raison}`
+              : 'Produit enregistré, mais la fiche commerce et industrie n\'a pas pu être enregistrée.')
           }
         }
       }
@@ -1528,10 +1528,10 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
               l'API ; saisie libre (step="any", jamais arrondie). Vide = non
               publié : jamais une valeur par défaut. */}
           <FormSection
-            title="Usage C&I"
+            title="Usage commerce et industrie"
             description="Rôle dans une composition commerciale ou industrielle. Laissez vide pour tout autre article."
           >
-            <FormField label="Rôle C&I" htmlFor="pf-role-ci" error={errors.role_ci}>
+            <FormField label="Rôle commerce et industrie" htmlFor="pf-role-ci" error={errors.role_ci}>
               <Select
                 value={fields.role_ci || '__none'}
                 onValueChange={v => setField('role_ci', v === '__none' ? '' : v)}

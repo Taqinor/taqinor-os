@@ -51,7 +51,7 @@
 - frontend/src/api/calepinageApi.js :: recalculerSimulations -> /api/django/calepinage/parametres/recalculer-simulations
     deja_en_file:nombre, hors_portee:nombre, jobs:inconnu, reste:inconnu, soumis:nombre, suivant:inconnu
 - frontend/src/api/calepinageApi.js :: resultat -> /api/django/calepinage/moteur/resultat/<>
-    detail:texte, elements:liste, job_id:inconnu, kind:inconnu, message_erreur:texte, progress_pct:inconnu, resultat:inconnu, statut:inconnu, variante:inconnu
+    detail:texte, elements:liste, job_id:inconnu, kind:inconnu, message_erreur:texte, progress_pct:inconnu, resultat:inconnu, statut:inconnu, termine_le:inconnu, variante:inconnu
 - frontend/src/api/calepinageApi.js :: suggestionPenteDisponible -> /api/django/calepinage/parametres/suggestion-pente
     detail:texte, disponible:inconnu, pays_couvert:inconnu, source:inconnu, source_url:inconnu, suggestions:liste
 - frontend/src/api/coreApi.js :: activer -> /api/django/core/modules/<>/activer

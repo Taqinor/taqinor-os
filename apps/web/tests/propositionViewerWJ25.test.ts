@@ -11,6 +11,7 @@ import {
   VIEWER_MAX_PANELS,
   VIEWER_SETBACK_M,
 } from '../src/lib/proposition';
+import { libellesVue3d, TEINTE_OBSTACLE } from '../src/lib/proposition/champSol';
 
 // ── Aides : un « toit » carré réaliste au Maroc (lng/lat autour de Casablanca).
 const LAT0 = 33.5;
@@ -196,8 +197,15 @@ describe('WJ25 — buildViewerModel', () => {
     expect(buildViewerModel(null)).toBeNull();
   });
 
+  it('pan automatique sans pose servie : aucun panneau dessiné (D-ACAL-318)', () => {
+    const model = buildViewerModel(parseRoofLayout(validRawLayout())!)!;
+    expect(model.zones).toHaveLength(1);
+    expect(model.totalPanels).toBe(0);
+  });
+
   it('construit zones ENU + rayon + total panneaux', () => {
-    const layout = parseRoofLayout(validRawLayout())!;
+    const saisie = (validRawLayout().zones as Array<Record<string, unknown>>).map((z) => ({ ...z, neededAuto: false }));
+    const layout = parseRoofLayout(validRawLayout({ zones: saisie }))!;
     const model = buildViewerModel(layout)!;
     expect(model).not.toBeNull();
     expect(model.zones).toHaveLength(1);
@@ -231,6 +239,13 @@ describe('WJ25 — buildViewerModel', () => {
     expect(model.zones[0].tiltDeg).toBe(25);
     expect(model.zones[1].tiltDeg).toBeGreaterThan(0); // châssis visuel (constante)
     expect(model.totalPanels).toBe(8);
+  });
+
+  it('P97-17 : dans la légende, la couleur des obstacles se distingue nettement de celle du toit', () => {
+    const rvb = (h: string): number[] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const toit = rvb(libellesVue3d(null).teinteSupport);
+    const ecart = Math.hypot(...rvb(TEINTE_OBSTACLE).map((v, i) => v - toit[i]));
+    expect(ecart).toBeGreaterThan(120); // l'ancien gris #9aa3b4 était à 47
   });
 
   it('le modèle est du JSON pur (sérialisable tel quel vers le client)', () => {

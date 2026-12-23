@@ -1,0 +1,131 @@
+// Lot 69 — mesures de hauteur de l'atelier Calepinage (suite de calepinage-mesures-ecran.spec.js, qui dépasse 2 000 lignes :
+// ces cas vivent ici). Mesure DOM (boîtes), fond de repli de carte (pas de clé MapTiler sur le runner), calepinages créés par
+// l'API. Écrit pour la CI (pas de pile locale : non lancé sur le poste de rédaction).
+//   (a) Résultats Guidé 1440 × 900 : le graphique « Mois par mois » a une hauteur, et ses noms de mois sont au-dessus du pied.
+//   (b) Tracé Expert 1440 × 900 : la carte ne bouge pas quand la rangée des cotes cède la place à la saisie du coin.
+//   (c) Téléphone 390 × 664, étape Toit : la scène (la carte) mesure au moins 299 px (SCENE_COURTE_PX).
+import { test, expect } from '@playwright/test'
+import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi } from './helpers'
+
+const CAL = `${API_DJANGO}/calepinage`
+
+// Fond de repli (ACAL377), comme calepinage-mesures-ecran.spec.js::carteRefusee.
+async function carteRefusee(context) {
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-lot69', mapboxToken: null }
+    await route.fulfill({ response: reelle, json: corps })
+  })
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
+}
+
+async function amorcerSession(page) {
+  await page.goto('/apps')
+  await expect(page.getByRole('heading', { name: 'Mes applications' })).toBeVisible({ timeout: 30_000 })
+}
+
+// Lead + calepinage par l'API ; `toit` pose un toit tracé (garde « aucun toit tracé » des étapes après le Toit).
+async function calepinageParApi(request, prefixe, { toit = false } = {}) {
+  const T = { timeout: 120_000 }
+  const lead = await lireJson(await request.post(`${API_DJANGO}/crm/leads/`, {
+    ...T,
+    data: { nom: uniq(prefixe), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800' },
+  }), 'lead')
+  const cal = await lireJson(await request.post(`${CAL}/calepinages/`, { ...T, data: { lead: lead.id, titre: uniq(prefixe) } }), 'calepinage')
+  await lireJson(await request.get(`${CAL}/calepinages/${cal.id}/design-context/`, T), 'design-context (amorce)')
+  if (toit) await poserToitParApi(request, cal.id)
+  return cal.id
+}
+
+async function ouvrirAtelier(page, id, { largeur, hauteur }) {
+  await page.setViewportSize({ width: largeur, height: hauteur })
+  await page.goto(`/calepinage/${id}`)
+  await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+  await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
+  await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+  await page.waitForLoadState('networkidle').catch(() => {})
+}
+
+// Deux images d'animation : la mise en page a rendu la main avant la mesure.
+const apresMiseEnPage = (page) => page.evaluate(() => new Promise((fin) => requestAnimationFrame(() => requestAnimationFrame(fin))))
+
+// FIXME (relecture lot 73) : aucun spec e2e ne sait obtenir le graphique « Mois par mois » (il exige une série mensuelle servie :
+// calepinage simulé AVEC panneaux posés + météo, ni exemple semé ni route bouchonnée dans le dépôt) ; un toit seul ne le monte pas.
+// Mesure laissée en `test.fixme` plutôt que de rougir au hasard ; à rebrancher quand un procédé de résultat semé existe.
+test.fixme('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa hauteur et ses noms de mois restent au-dessus du pied', async ({ page }) => {
+  test.setTimeout(900_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Lot69 Resultats', { toit: true })
+  await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await page.getByTestId('cal-etape-resultats').click()
+  await expect(page.getByTestId('cal-etape-resultats')).toHaveAttribute('aria-current', 'step')
+  // Calepinage SIMULÉ : le graphique n'existe que sur un résultat servi (`data.simule`). On lance la simulation par le bouton de l'écran.
+  const lancer = page.getByTestId('calx48-lancer-bouton')
+  if (await lancer.count() > 0 && await lancer.isEnabled()) await lancer.click()
+  const mois = page.getByTestId('cal-resultats-mois')
+  await expect(mois, 'le graphique « Mois par mois » est servi sur un calepinage simulé').toBeVisible({ timeout: 180_000 })
+  await apresMiseEnPage(page)
+  const lu = await page.evaluate(() => {
+    const boite = (el) => { const r = el.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, h: r.height } }
+    const noms = document.querySelector('[data-testid="cal-resultats-mois"] .cal-res-mois-noms')
+    const pied = document.querySelector('[data-testid="cal-resultats-pied"]')
+    return {
+      mois: boite(document.querySelector('[data-testid="cal-resultats-mois"]')),
+      noms: noms ? boite(noms) : null,
+      pied: pied ? boite(pied) : null,
+      fenetre: window.innerHeight,
+    }
+  })
+  expect(lu.mois.h, 'le conteneur « Mois par mois » ne s’effondre pas').toBeGreaterThan(0)
+  expect(lu.noms, 'les noms de mois (.cal-res-mois-noms) sont dans le graphique').not.toBeNull()
+  expect(lu.noms.bas, `bas des noms de mois (${Math.round(lu.noms.bas)}) sous la fenêtre (${lu.fenetre})`).toBeLessThanOrEqual(lu.fenetre)
+  if (lu.pied) expect(lu.noms.bas, `bas des noms de mois (${Math.round(lu.noms.bas)}) sous le haut du pied (${Math.round(lu.pied.haut)})`).toBeLessThanOrEqual(lu.pied.haut + 1)
+})
+
+// Limite assumée : aucun spec existant ne pose un coin par un clic sur la carte (le fond de repli ne place pas de point : « Surface
+// trop petite » dans calepinage-mesures-ecran.spec.js). On rejoue donc l'échange que fait le script au premier coin — la rangée
+// `#rp9-toit-cotes` reçoit `hidden`, la saisie `#rp9-cote` le perd — et on mesure la carte avant / après. Le vrai clic reste à la
+// charge du test unitaire de BandeauxCoque et de la revue visuelle.
+test('Lot 69 (b): tracé Expert 1440 × 900 — la carte garde sa place quand la saisie du coin remplace la rangée des cotes', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Lot69 Trace')
+  await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await expect(page.locator('.cal-coque[data-expert="1"]')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('#rp9-toit-cotes')).toBeAttached()
+  await expect(page.locator('#rp9-cote')).toBeAttached()
+  await apresMiseEnPage(page)
+  const carte = () => page.evaluate(() => {
+    const r = document.querySelector('#rp9-studio-scene .rp9-map-wrap:not([data-plein-ecran="1"])').getBoundingClientRect()
+    return { haut: r.top, h: r.height }
+  })
+  const avant = await carte()
+  expect(avant.h, 'la carte a une hauteur avant la pose du coin').toBeGreaterThan(0)
+  await page.evaluate(() => {
+    document.getElementById('rp9-toit-cotes').hidden = true
+    document.getElementById('rp9-cote').hidden = false
+  })
+  await apresMiseEnPage(page)
+  const apres = await carte()
+  expect(Math.abs(apres.haut - avant.haut), `haut de la carte : ${avant.haut} → ${apres.haut}`).toBeLessThanOrEqual(1)
+  expect(Math.abs(apres.h - avant.h), `hauteur de la carte : ${avant.h} → ${apres.h}`).toBeLessThanOrEqual(1)
+})
+
+test('Lot 69 (c): téléphone 390 × 664, étape Toit — la scène mesure au moins 299 px (45 % de la hauteur, SCENE_COURTE_PX)', async ({ page }) => {
+  test.setTimeout(600_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Lot69 Telephone')
+  await ouvrirAtelier(page, id, { largeur: 390, hauteur: 664 })
+  await page.getByTestId('cal-etape-toit').click()
+  await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+  await apresMiseEnPage(page)
+  const scene = await page.evaluate(() => document.querySelector('#rp9-studio-scene').getBoundingClientRect().height)
+  expect(scene, `hauteur de la scène : ${Math.round(scene)} px`).toBeGreaterThanOrEqual(299)
+})

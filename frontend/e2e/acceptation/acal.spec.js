@@ -599,7 +599,12 @@ etape('P5.1+P6.2+P8.1', ['ACAL289'], async ({ page }) => {
     await ongletOuvert(page)
 
     // P8.1 — le rapport d'étude livré ne porte plus la section décochée.
-    const pdf = await page.request.get(`${CAL}/calepinages/${cal.id}/rapport-etude.pdf`, T)
+    let pdf
+    // ACAL2174 — 202 = préparation en cours : la même route est redemandée.
+    await expect.poll(async () => {
+      pdf = await page.request.get(`${CAL}/calepinages/${cal.id}/rapport-etude.pdf`, T)
+      return pdf.status()
+    }, { timeout: 240_000, intervals: [3000] }).not.toBe(202)
     expect(pdf.ok(), `rapport-etude.pdf → ${pdf.status()}`).toBeTruthy()
     const texte = await textePdf(await pdf.body())
     const sommaire = texte.slice(texte.indexOf('Sommaire'), texte.indexOf('Sommaire') + 600)

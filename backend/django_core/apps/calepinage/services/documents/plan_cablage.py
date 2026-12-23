@@ -63,6 +63,7 @@ from core.electrique.schema_electrique import couleur_de_chaine
 
 from ..planche import PlancheRefusee
 from ..tensions_chaines import chaines_servies
+from ..numeros_chaines import numeros_affichage
 from ..chaines import COULEUR_NON_AFFECTE, PALETTE_CHAINES
 
 __all__ = [
@@ -207,13 +208,14 @@ def _plan_de_cablage(roof_layout, affectation):
     couleurs, legende = {}, []
     par_chaine = {}
     rangs = {}
+    affiches = numeros_affichage(lignes)  # D-ACAL-315
     for ligne in lignes:
         chaine = ligne.get('chaine')
         if chaine is None:
             continue
         if chaine not in couleurs:
             couleurs[chaine] = couleur_de_chaine(chaine)
-            entree = {'chaine': chaine, 'couleur': couleurs[chaine],
+            entree = {'chaine': chaine, 'chaine_affichee': affiches[chaine], 'couleur': couleurs[chaine],
                       'modules': 0, 'entrees': [], 'manuels': 0}
             par_chaine[chaine] = entree
             legende.append(entree)
@@ -237,6 +239,7 @@ def _plan_de_cablage(roof_layout, affectation):
         modules.append(dict(
             module,
             chaine=chaine,
+            chaine_affichee=affiches.get(chaine),
             onduleur=ligne.get('onduleur'),
             mppt=ligne.get('mppt'),
             rang=rangs.get(module['module']),
@@ -292,7 +295,7 @@ def _texte_tension(servie):
 
 
 def _lignes_de_chaine(entree, chaines=None):
-    titre = 'Chaîne %s — %s' % (entree['chaine'],
+    titre = 'Chaîne %s — %s' % (entree.get('chaine_affichee', entree['chaine']),
                                 _pluriel(entree['modules'], 'module'))
     lignes = [titre] + [_texte_entree(e) for e in entree['entrees']]
     if chaines is not None:
@@ -713,13 +716,14 @@ def _rendre_plan_cablage_svg(calepinage, *, moment=None, affectation=None):
     from ..planche import pied_du_calepinage
 
     from ..equipements import MENTION_EN_RECALCUL
+    from .gabarit_document import titre_du_dossier
 
     plan = _plan_du_calepinage(calepinage, affectation=affectation)
     sous_titre = 'Modules teintés par chaîne (affectation publiée)'
     if plan.get('provisoire'):
         sous_titre = '%s — %s' % (MENTION_EN_RECALCUL, sous_titre)
     return _svg_de_plan_cablage(
-        plan, titre='Plan de câblage — %s' % calepinage,
+        plan, titre='Plan de câblage — %s' % titre_du_dossier(calepinage),
         sous_titre=sous_titre,
         pied=pied_du_calepinage(calepinage, moment=moment))
 
@@ -746,11 +750,12 @@ def exporter_plan_cablage_dxf(calepinage, *, affectation=None):
     """Le DXF de pose AVEC le calque ``CHAINES`` (``export_dxf``, paramètre
     explicite ``chaines=``) — et, CALX314, le calque ``PROVENANCE``."""
     from ..export_dxf import octets_dxf
-    from ..provenance_document import lignes_de_provenance
+    from ..provenance_document import (
+        lignes_de_provenance, sans_les_internes)
 
     from ..equipements import MENTION_EN_RECALCUL
 
     plan = _plan_du_calepinage(calepinage, affectation=affectation)
     return octets_dxf(plan['geometrie'], chaines=plan['modules'],
-                      provenance=lignes_de_provenance(calepinage),
+                      provenance=sans_les_internes(lignes_de_provenance(calepinage)),
                       mention=MENTION_EN_RECALCUL if plan.get('provisoire') else None)

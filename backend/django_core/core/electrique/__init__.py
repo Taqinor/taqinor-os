@@ -132,6 +132,7 @@ def concevoir(entree):
         ratio_dc_ac=evaluation.ratio_dc_ac,
         ratio_ac_dc=evaluation.ratio_ac_dc,
         protections=resultat_protections.protections,
+        a_confirmer=resultat_protections.a_confirmer,
         cables=resultat_cables.cables,
         bom=resultat_nomenclature.lignes,
         note=note,

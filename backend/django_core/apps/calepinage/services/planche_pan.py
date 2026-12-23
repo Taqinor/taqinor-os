@@ -26,6 +26,7 @@ from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
+from .planche_mentions import _coins_d_obstacle, _nom_d_obstacle
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
     TRAIT_COTE, TRAIT_MODULE, TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
@@ -111,7 +112,8 @@ def _chaines_du_pan(modules_du_pan, modules, entrees, pans):
             'bouts': (tous[0] is lot[0] and publies[0],
                       tous[-1] is lot[-1] and publies[1]),
             'seul': len(tous) < 2,
-            'chaine': chaine, 'couleur': lot[0]['couleur'], 'modules': lot,
+            'chaine': chaine, 'chaine_affichee': lot[0].get('chaine_affichee', chaine),
+            'couleur': lot[0]['couleur'], 'modules': lot,
             'total': totaux.get(chaine), 'suite': [noms.get(c, c)
                                                    for c in autres]})
     return sortie
@@ -239,7 +241,7 @@ def _colonne_de_legende(chaines, sans_chaine):
     for chaine in chaines:
         nombre = len(chaine['modules'])
         lignes.append((chaine['couleur'], 'Chaîne %s — %d module%s sur ce pan'
-                       % (chaine['chaine'], nombre,
+                       % (chaine.get('chaine_affichee', chaine['chaine']), nombre,
                           '' if nombre < 2 else 's')))
         if chaine['suite']:
             lignes.append((None, '   suite sur %s'
@@ -605,13 +607,19 @@ def _valeur_hors_du_cadre(trace, lx, ly, nombre, tournee, numeros, segments, pol
         return '<text x="%s" y="%s"%s>' % (_n(x), _n(y), corps)
 
     trace = re.sub(r'<text x="([^"]*)" y="([^"]*)"([^>]*)>', reposer, trace, 1)
-    trace += ('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s" stroke-dasharray="0.8 0.8" />'
-              % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), NOIR, _n(TRAIT_COTE)))
+    trace += ('<line x1="%s" y1="%s" x2="%s" y2="%s"%s stroke="%s" stroke-width="%s"%s />'
+              % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), _MARQUE_RAPPEL, NOIR, _n(TRAIT_COTE),
+                 _POINTILLE_RAPPEL))
     return trace, lettre[0], lettre[3]
 
 
-_RAPPEL = re.compile(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"( stroke="[^"]*" stroke-width="[^"]*"'
-                     r' stroke-dasharray="0\.8 0\.8" />)')
+# ACAL2162 — le trait de rappel porte une marque explicite (sans effet sur le rendu) : pointillé ou plein, il se
+# retrouve sans deviner sa forme.
+_MARQUE_RAPPEL = ' data-rappel="1"'
+_POINTILLE_RAPPEL = ' stroke-dasharray="0.8 0.8"'
+_RAPPEL = re.compile(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"( data-rappel="1" stroke="[^"]*"'
+                     r' stroke-width="[^"]*")(?: stroke-dasharray="0\.8 0\.8")? />')
+_RAPPEL_LISIBLE_MM = 4.0
 
 
 def _relier_le_rappel(groupe):
@@ -627,8 +635,10 @@ def _relier_le_rappel(groupe):
     boite = _boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', valeur.group(1))), valeur.group(2))
     ancre = (float(rappel.group(1)), float(rappel.group(2)))
     bout = (min(max(ancre[0], boite[0]), boite[2]), min(max(ancre[1], boite[1]), boite[3]))
-    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s' % (
-        _n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), rappel.group(5))
+    # ACAL2162 (763) — un pointillé 0,8 / 0,8 de moins de _RAPPEL_LISIBLE_MM n'est qu'un tiret : trait plein.
+    pointille = _POINTILLE_RAPPEL if math.hypot(bout[0] - ancre[0], bout[1] - ancre[1]) >= _RAPPEL_LISIBLE_MM else ''
+    neuf = '<line x1="%s" y1="%s" x2="%s" y2="%s"%s%s />' % (
+        _n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), rappel.group(5), pointille)
     return groupe[:rappel.start()] + neuf + groupe[rappel.end():]
 
 
@@ -761,16 +771,20 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
     return morceaux + des_zones
 
 
+#: ACAL2172 — la légende écrit le sens en toutes lettres ; le dessin garde la lettre.
+SENS_EN_TOUTES_LETTRES = {'N': 'Nord', 'S': 'Sud', 'E': 'Est', 'O': 'Ouest'}
+
+
 def _lignes_de_mesures(distances, motif, zones):
     lignes = [(None, MENTION_PROJECTION)]
     if motif:
         lignes.append((None, motif))
-    lignes += [(None, '%s : %s' % (cote, texte_de_longueur(m['distance'])))
+    lignes += [(None, '%s : %s' % (SENS_EN_TOUTES_LETTRES.get(cote, cote), texte_de_longueur(m['distance'])))
                for cote, m in distances.items()]
     for zone in zones:
-        nom = zone['libelle'] or zone['repere']
-        texte = 'Zone interdite %s : %s × %s' % (
-            nom, texte_de_longueur(zone['largeur_m']),
+        # P97-03 — ni le nom d'atelier ni « interdite » sur la feuille remise.
+        texte = 'Zone laissée libre : %s × %s' % (
+            texte_de_longueur(zone['largeur_m']),
             texte_de_longueur(zone['hauteur_m']))
         if zone['recouvre']:
             texte += ' — recouvre un module'
@@ -934,7 +948,7 @@ def _pied_a4(texte):
 
 
 def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
-                    fixation=None, reperes=(), hors_pan=()):
+                    fixation=None, reperes=(), hors_pan=(), obstacles=()):
     """Le SVG A4 d'UN pan posé."""
     from .documents.plan_cablage import LEGENDE_SENS
 
@@ -958,6 +972,15 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
         _polygone(pan['points'], vers_feuille, contour=NOIR,
                   remplissage=GRIS_PAN, trait=TRAIT_PAN),
     ]
+    # P96-12 — les obstacles du pan, dessinés et nommés comme sur l'A3.
+    obstacles_du_pan = [
+        o for o in obstacles
+        if point_dans_polygone((o['x'] + o['largeur'] / 2.0,
+                                o['y'] + o['hauteur'] / 2.0), pan['points'])]
+    for obstacle in obstacles_du_pan:
+        corps.append(_polygone(_coins_d_obstacle(obstacle), vers_feuille,
+                               contour=NOIR, remplissage='#ffffff'))
+        corps.append(_nom_d_obstacle(obstacle, vers_feuille))
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
     corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
     contour = [vers_feuille(p) for p in pan['points']]
@@ -966,7 +989,8 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
     corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
                               _numeros_de_modules(modules_du_pan, vers_feuille, positions) + reserve,
                               list(zip(contour, contour[1:] + contour[:1])),
-                              [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']])
+                              [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']]
+                              + [[vers_feuille(c) for c in _coins_d_obstacle(o)] for o in obstacles_du_pan])
     for chaine in chaines:
         corps += _reperes_de_chaine(chaine, vers_feuille)
     # ACAL1719 — les numéros APRÈS les flèches (et leur fond) : aucune flèche, la leur ou celle d'une autre chaîne,
@@ -979,6 +1003,13 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
            for chaine in chaines):
         lignes.append((None, LEGENDE_SENS))
     lignes += _lignes_de_mesures(distances, motif, cotes_de_zones)
+    # P96-17/25 — les repères sont stables (panneau n°N) : une suite à trous,
+    # ou répétée d'un pan à l'autre, est annoncée.
+    numeros = sorted(_numero(m) for m in modules_du_pan)
+    if numeros and (numeros != sorted(str(i + 1) for i in range(len(numeros)))
+                    or sum(1 for p in pans if p['modules']) > 1):
+        lignes.append((None, '%d panneau%s ; repères propres à ce pan'
+                       % (len(numeros), 'x' if len(numeros) > 1 else '')))
     lignes += _encart_fixation(fixation)
     lignes += _legende_des_reperes(reperes, hors_pan)
     _verifier_absence_d_argent('\n'.join(t for _c, t in lignes))
@@ -1013,7 +1044,8 @@ def _svgs_de_pans(roof_layout, affectation, *, pied='', fixation=None):
                             geometrie.get('zones_interdites') or (),
                             (fixation or {}).get(pan['repere']),
                             par_pan.get(pan['repere'], ()),
-                            hors_pan if pan is garnis[-1] else ())
+                            hors_pan if pan is garnis[-1] else (),
+                            geometrie.get('obstacles') or ())
             for pan in garnis]
 
 

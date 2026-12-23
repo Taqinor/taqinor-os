@@ -333,6 +333,19 @@ class PlanLestagePurTest(SimpleTestCase):
             self.assertIn(attendu, svg)
         self.assertEqual(mots_d_argent(svg), [])
 
+    def test_sans_titre_saisi_aucun_numero_interne_en_titre(self):
+        from apps.calepinage.services.plan_lestage import _svg_de_plan_lestage
+        from apps.calepinage.services.planche import geometrie_de_planche
+
+        from .test_cal171_planche import LAYOUT
+
+        nu = self._nu(LAYOUT)
+        nu.titre = ''
+        svg = _svg_de_plan_lestage(nu, geometrie_de_planche(LAYOUT),
+                                   _zones_saisies())
+        self.assertIn('Plan de lestage — Étude photovoltaïque', svg)
+        self.assertNotIn('Calepinage #', svg)
+
     def _mention(self, zones):
         """La mention de source, ses lignes repliées remises bout à bout."""
         import html

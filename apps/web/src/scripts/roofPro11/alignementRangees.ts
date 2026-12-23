@@ -19,8 +19,8 @@ import {
   type FreeViolation,
   type Vec2,
 } from '../../lib/freeLayout';
-import { freeGeomFrom } from './freeMode';
-import { retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
+import { freeGeomFrom } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
+import { resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { modeExpertActif } from './orientationOmbre';
 import { rangeesDeModules } from './numerotation';
 import { type Ctx } from './context';
@@ -62,6 +62,11 @@ export function peindreMargeAppliquee(doc: Document, margin: 'keep' | 'remove', 
   if (!wrap) return;
   const retiree = margin === 'remove';
   wrap.dataset.margeRetiree = retiree ? 'oui' : 'non';
+  // « Toit terrasse » (Guidé) — les reculs que le pavage applique, lisibles sans relire les champs de saisie.
+  const applique = resolveSetbacks(retiree ? { lateralM: 0, extremityM: 0, parapetM: 0 } : retraits ?? undefined);
+  wrap.dataset.reculLateralM = String(applique.lateralM);
+  wrap.dataset.reculExtremiteM = String(applique.extremityM);
+  wrap.dataset.reculAcrotereM = String(applique.parapetM);
   for (const champ of Array.from(wrap.querySelectorAll('input'))) champ.classList.toggle('opacity-60', retiree);
   let note = doc.getElementById('rp9-setback-marge');
   if (!note) {
@@ -342,7 +347,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     const cle = panActif();
     let etat = memoire.get(cle);
     if (!etat) {
-      const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
+      const g = freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx));
       const poses = d.pose();
       etat = { courant: g && poses.length ? modeAlignementDe(g, poses, d.retraitM()) : 'gauche', origine: null };
       memoire.set(cle, etat);
@@ -362,7 +367,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
   // ACAL1521 — Ctrl+Z / Ctrl+Y / réouverture : la liste redit la pose RÉELLE, la note les modules affichés.
   document.addEventListener(EVT_POSE_RELUE, () => {
     if (enCours || !wrap.isConnected) return;
-    const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
+    const g = freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx));
     const poses = d.pose();
     if (!g || !poses.length) return;
     select.value = modeAlignementDe(g, poses, d.retraitM());
@@ -376,7 +381,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     panAffiche = panActif();
     const avant = etat.courant;
     etat.courant = mode;
-    const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
+    const g = freeGeomFrom(d.ctx.layoutPlan, obstaclesDuPan(d.ctx));
     const poses = d.pose();
     if (!g || !poses.length) {
       note.textContent = 'Aucun module posé : rien à aligner.';

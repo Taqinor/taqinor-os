@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLatitudeDuSite } from './useDocumentCalepinage'
 import calepinageApi from '../../api/calepinageApi'
 import RetourAtelier from './atelier/RetourAtelier'
@@ -75,7 +75,7 @@ const CHAMPS = [
   ['moduleLongM', 'Module — grand côté (m)'],
   ['moduleCourtM', 'Module — petit côté (m)'],
   ['puissanceWc', 'Module — puissance (Wc)'],
-  ['modulesParTable', 'Modules par table'],
+  ['modulesParTable', 'Modules par table', 'Côte à côte le long de la rangée, grand côté dans la pente.'],
   ['alleeM', 'Allée entre rangées (m)', 'Imposée par vous ; laissée vide, elle est calculée contre l’ombre d’hiver.'],
 ]
 
@@ -187,7 +187,32 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
   // enregistrement/suppression PAR id) vient de `useSurfacePose`, l'UNIQUE
   // copie partagée entre le terrain et l'ombrière.
   const pose = useSurfacePose({ idPropose, persister, documentVivant, ...POSE_TERRAIN })
-  const { calepinageId, saisie, reponse, placeur, placeurAbsent, plan, majChamp } = pose
+  const { calepinageId, saisie, reponse, placeur, placeurAbsent, plan, majChamp, proposer } = pose
+
+  // P99-04 — champ neuf : le module est celui que le serveur désigne (`module_de_depart`, qui vaut aussi pour un
+  // champ au sol sans aucun pan de toit), à défaut celui du panneau d'un pan ; sa fiche, jamais un défaut.
+  const panneauRetenu = pose.doc.document?.zones?.map((z) => z?.geometry?.moduleId).find(Boolean) ?? null
+  const champNeuf = pose.doc.etat === 'ok' && (pose.surfaces || []).length === 0
+  useEffect(() => {
+    if (!champNeuf) return undefined
+    let annule = false
+    Promise.resolve()
+      .then(() => calepinageApi.calepinages.modulesDisponibles(calepinageId))
+      .then((res) => {
+        const modules = res?.data?.modules || []
+        const depart = res?.data?.module_de_depart?.produitId ?? null
+        const fiche = (modules.find((m) => depart !== null && m.module?.produitId === depart)
+          || modules.find((m) => panneauRetenu !== null && m.module?.id === panneauRetenu))?.module
+        if (annule || !(fiche?.longueurMm > 0 && fiche?.largeurMm > 0 && fiche?.pmaxWc > 0)) return
+        proposer({
+          moduleLongM: String(Math.max(fiche.longueurMm, fiche.largeurMm) / 1000),
+          moduleCourtM: String(Math.min(fiche.longueurMm, fiche.largeurMm) / 1000),
+          puissanceWc: String(fiche.pmaxWc),
+        })
+      })
+      .catch(() => {}) // catalogue illisible : les cases restent à saisir
+    return () => { annule = true }
+  }, [calepinageId, champNeuf, panneauRetenu, proposer])
 
   // ACAL609 — la latitude de l'épingle part avec la pose (`sol`, HORS de `demande`).
   const latitude = useLatitudeDuSite(calepinageId, pose.doc.document)

@@ -381,7 +381,7 @@
 </div>
 <div class="flex flex-wrap items-center gap-2">
 <label for="rp9-overhang-input" class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mr-1">Débord (m)</label>
-<input id="rp9-overhang-input" inputmode="decimal" step="any" min="0" class="fig h-9 w-20 border border-border bg-background px-2 text-center text-base text-foreground outline-none focus:border-brass-400" type="number" value="0">
+<input id="rp9-overhang-input" inputmode="decimal" class="fig h-9 w-20 border border-border bg-background px-2 text-center text-base text-foreground outline-none focus:border-brass-400" type="text" value="0">
 </div>
 <div class="flex flex-wrap items-center gap-2">
 <label for="rp9-seuil-acces" class="text-xs font-semibold uppercase tracking-wide text-muted-foreground mr-1">Accès solaire minimal (%)</label>
@@ -520,6 +520,7 @@
 </div>
 </div>
 <div class="cal-coque-groupe" data-groupe="pose" hidden="">
+<div class="contents" data-zone="gestes-pose">
 <div id="rp9-layout-window" hidden="" class="border-t border-border bg-card p-4">
 <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
 <p class="text-xs font-semibold uppercase tracking-wide text-primary-text">Personnaliser la disposition</p>
@@ -649,6 +650,7 @@
 </div>
 </div>
 </details>
+</div>
 </div>
 </div>
 <div id="rp9-results" class="rp9-results rounded-xl border border-border bg-card mt-6 p-6">
@@ -1140,7 +1142,7 @@
 </div>
 <div class="mt-5 flex flex-wrap items-start gap-4" data-testid="cal-atelier-actions">
 <div class="space-y-2">
-<button type="button" disabled="" data-testid="cal-generer-devis" aria-describedby="_r_1_" class="inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">Générer le devis</button>
+<button type="button" disabled="" data-testid="cal-generer-devis" data-lecture="oui" aria-describedby="_r_1_" class="inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">Générer le devis</button>
 <p id="_r_1_" class="text-sm text-muted-foreground">Fiche du calepinage non chargée : le devis se génère une fois la fiche chargée.</p>
 </div>
 </div>

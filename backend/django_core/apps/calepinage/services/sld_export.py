@@ -187,6 +187,7 @@ def _dessin_et_tableau(calepinage):
         edition_sld, gabarit_de_schema,
         rendu_du_schema, resultat_et_gabarit_decides,
     )
+    from .troncons import noyau_des_longueurs_servies
 
     lecture = conception_du_calepinage(calepinage)
     conception, _materiel, donnees, _document = lecture
@@ -199,7 +200,8 @@ def _dessin_et_tableau(calepinage):
     resultat, gabarit = resultat_et_gabarit_decides(
         conception, donnees, norme, gabarit=gabarit_de_schema(norme),
         # REP-sld-export — les MÊMES réglages société que le SVG (sld.py).
-        reglages=_reglages_electrique_societe(calepinage))
+        reglages=_reglages_electrique_societe(calepinage),
+        noyau=noyau_des_longueurs_servies(calepinage, lecture, norme))
     entree = getattr(conception, 'entree', None)
     branches = branches_onduleur_de_la_conception(conception)
     dessin = rendu_du_schema(
@@ -401,7 +403,8 @@ def _html_du_schema_pdf(document, cartouche):
     from .planche import html_de_planche
 
     svg = rendre_schema_electrique_svg(document, 'fr', traits_distincts=True,
-                                       motif_cote_reseau=True)
+                                       motif_cote_reseau=True,
+                                       detailler_les_chaines=True)
     cartouche = cartouche or {}
     morceaux = ['<b>Schéma unifilaire</b>']
     for etiquette, clef in (('Client', 'client'), ('Référence', 'reference'),
@@ -411,6 +414,53 @@ def _html_du_schema_pdf(document, cartouche):
                             % (etiquette, escape(cartouche[clef])))
     entete = '<div class="cartouche">%s</div>' % ''.join(morceaux)
     return html_de_planche(entete + svg, _STYLE_PDF + _style_du_dessin(svg))
+
+
+def _document_exportable(calepinage):
+    """Le document électrique que le PDF dessine, ou le refus qui le nomme.
+
+    P94-06 — la SEULE condition d'export : ``exporter_sld_pdf`` la passe avant
+    de rendre, la carte « Schéma électrique » la lit
+    (:func:`motif_schema_non_exportable`)."""
+    from .electrique import conception_du_calepinage
+    from .sld import SldRefuse, document_electrique_du_calepinage
+
+    # UNE seule lecture de la conception : refus et document la partagent.
+    lecture = conception_du_calepinage(calepinage)
+    _refuser_si_empeche(lecture[0], lecture[2], fichier='PDF')
+    document = document_electrique_du_calepinage(calepinage, lecture=lecture)
+    if document is None:
+        # Aucun empêchement connu, et pourtant pas de document : sa construction a
+        # échoué (l'exception est journalisée par ``sld._document_electrique_tolerant``).
+        raise SldRefuse(
+            "Le schéma unifilaire n'est pas exportable : le schéma n'a pas pu être "
+            "construit (erreur interne, journalisée). Aucun fichier n'est produit ; "
+            "réessayez, et signalez-le si cela se répète.", champ='schema')
+    _refuser_sans_onduleur(document)
+    return document
+
+
+def _refuser_sans_onduleur(document):
+    from .sld import SldRefuse
+
+    if not document.get('onduleurs'):
+        raise SldRefuse(
+            "Le schéma unifilaire n'est pas exportable : aucun onduleur "
+            "n'est retenu par la conception. Aucun fichier n'est produit.",
+            champ='onduleur')
+
+
+def motif_schema_non_exportable(calepinage):
+    """P94-06 — la phrase du refus (409) que rendrait le PDF du schéma, ou
+    ``''`` quand il s'exporte : l'inventaire ``documents/`` l'annonce."""
+    from .electrique import TemperaturesInvalides
+    from .sld import SldRefuse
+
+    try:
+        _document_exportable(calepinage)
+    except (SldRefuse, TemperaturesInvalides) as refus:
+        return str(refus)
+    return ''
 
 
 def exporter_sld_pdf(calepinage, *, company=None, document=None,
@@ -427,29 +477,12 @@ def exporter_sld_pdf(calepinage, *, company=None, document=None,
     """
     from core.pdf import render_pdf
 
-    from .electrique import conception_du_calepinage
-    from .sld import (
-        SldRefuse, cartouche_du_calepinage, document_electrique_du_calepinage,
-    )
+    from .sld import cartouche_du_calepinage
 
     if document is None:
-        # UNE seule lecture de la conception : refus et document la partagent.
-        lecture = conception_du_calepinage(calepinage)
-        _refuser_si_empeche(lecture[0], lecture[2], fichier='PDF')
-        document = document_electrique_du_calepinage(calepinage, lecture=lecture)
+        document = _document_exportable(calepinage)
         cartouche = cartouche_du_calepinage(calepinage)
-        if document is None:
-            # Aucun empêchement connu, et pourtant pas de document : sa construction a
-            # échoué (l'exception est journalisée par ``sld._document_electrique_tolerant``).
-            raise SldRefuse(
-                "Le schéma unifilaire n'est pas exportable : le schéma n'a pas pu être "
-                "construit (erreur interne, journalisée). Aucun fichier n'est produit ; "
-                "réessayez, et signalez-le si cela se répète.", champ='schema')
-    if not document.get('onduleurs'):
-        raise SldRefuse(
-            "Le schéma unifilaire n'est pas exportable : aucun onduleur "
-            "n'est retenu par la conception. Aucun fichier n'est produit.",
-            champ='onduleur')
+    _refuser_sans_onduleur(document)
     return render_pdf(
         html=_html_du_schema_pdf(document, cartouche),
         company=company or getattr(calepinage, 'company', None))

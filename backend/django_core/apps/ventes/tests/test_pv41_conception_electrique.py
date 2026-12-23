@@ -14,6 +14,7 @@ Run :
     DB_NAME=erp_ventes python manage.py test \
         apps.ventes.tests.test_pv41_conception_electrique -v 2
 """
+import copy
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -23,7 +24,7 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
-from apps.stock.models import FicheTechnique, Produit
+from apps.stock.models import Categorie, FicheTechnique, Produit
 from apps.ventes import electrical_service as es
 from apps.ventes.models import Devis, LigneDevis
 from authentication.models import Company
@@ -410,6 +411,25 @@ class SurchargesTest(SimpleTestCase):
                          {"dc_m": 42.5, "ac_m": 7.0, "phases": 1,
                           "regime": "TN"})
 
+    def test_longueur_nulle_ou_illisible_vaut_non_saisie(self):
+        """Une longueur de 0 m (vide, négative, illisible) n'est pas une mesure : la règle de la
+        longueur NON SAISIE s'applique — le forfait, DIT forfait — jamais un câble de 0 m."""
+        for brut in (0, 0.0, "0", None, "", -5, "abc", "nan", "inf"):
+            for cle, forfait in (("dc_m", es.DC_M_PAR_DEFAUT), ("ac_m", es.AC_M_DEFAUT)):
+                with self.subTest(cle=cle, brut=brut):
+                    design = es.build_electrical_design(_devis_villa(), overrides={cle: brut})
+                    self.assertEqual(design["parametres"][cle], forfait)
+                    self.assertEqual(design["source_entree"]["longueurs"], es.SOURCE_DEFAUT)
+                    cables = [b for b in design["bom"] if "âble" in b["designation"]]
+                    self.assertGreaterEqual(len(cables), 2)
+                    self.assertTrue(all(b["quantite"] > 0 for b in cables), cables)
+
+    def test_une_longueur_nulle_ne_defait_pas_l_autre_saisie(self):
+        design = es.build_electrical_design(_devis_villa(), overrides={"dc_m": 0, "ac_m": 22})
+        self.assertEqual(design["parametres"]["dc_m"], es.DC_M_PAR_DEFAUT)
+        self.assertEqual(design["parametres"]["ac_m"], 22.0)
+        self.assertEqual(design["source_entree"]["longueurs"], es.SOURCE_SURCHARGE)
+
     def test_surcharge_inconnue_ignoree_sans_erreur(self):
         design = es.build_electrical_design(
             _devis_villa(), overrides={"prix_achat": 999, "n_importe": "quoi"})
@@ -709,6 +729,61 @@ class ConceptionElectriqueEndpointTest(TestCase):
         self.assertEqual(resp.data["parametres"]["ac_m"], 33.0)
         devis.refresh_from_db()
         self.assertNotEqual(devis.electrical_design_hash, empreinte)
+
+    def _cable_au_catalogue(self):
+        categorie = Categorie.objects.create(company=self.company, nom="Câbles")
+        for section in ("4", "6", "10"):
+            Produit.objects.create(
+                company=self.company, categorie=categorie, sku="PV41-CAB-%s" % section,
+                nom="Câble solaire H1Z2Z2-K %s mm² (au mètre)" % section,
+                prix_vente=Decimal("13"), prix_achat=Decimal("1"), quantite_stock=5000)
+
+    def _boq(self, devis):
+        return self.api.post("/api/django/ventes/devis/%s/ajouter-boq-electrique/" % devis.id,
+                             {}, format="json")
+
+    def test_surcharge_a_zero_aucune_ligne_de_cable_a_zero_metre(self):
+        """De la surcharge à la LIGNE du devis : le câble DC part au métrage du forfait."""
+        devis = self._make_devis(self.company)
+        self._cable_au_catalogue()
+        etude = self.api.post(self._url(devis), {"dc_m": 0}, format="json")
+        self.assertEqual(etude.status_code, 200)
+        w1 = next(c for c in etude.data["cables"] if c["repere"] == "W1")
+        self.assertEqual(self._boq(devis).status_code, 200)
+        ligne = devis.lignes.get(designation__contains="H1Z2Z2")
+        self.assertEqual(float(ligne.quantite), es.DC_M_PAR_DEFAUT * w1["nb_conducteurs"])
+
+    def test_devis_envoye_ou_accepte_garde_son_etude_et_sa_ligne_a_zero(self):
+        """Ce qui est parti ne bouge pas : étude rangée à 0 m et ligne à 0 restent telles quelles."""
+        devis = self._make_devis(self.company)
+        self._cable_au_catalogue()
+        design = copy.deepcopy(self.api.get(self._url(devis)).data)
+        design["parametres"]["dc_m"] = 0.0
+        design["source_entree"]["longueurs"] = es.SOURCE_SURCHARGE
+        cable = next(b for b in design["bom"] if "H1Z2Z2" in b["designation"])
+        cable["quantite"] = 0.0
+        ligne = LigneDevis.objects.create(
+            devis=devis, designation=cable["designation"], quantite=0, prix_unitaire=Decimal("13"),
+            produit=Produit.objects.get(company=self.company, sku="PV41-CAB-6"))
+        for statut in (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE):
+            with self.subTest(statut=statut):
+                Devis.objects.filter(pk=devis.pk).update(
+                    statut=statut, electrical_design=design, electrical_design_hash="a" * 64)
+                devis = Devis.objects.get(pk=devis.pk)
+                total = devis.total_ht
+                self.assertEqual(self.api.get(self._url(devis)).data, design)
+                es.rendre_schema_du_devis(devis)
+                boq = self._boq(devis)
+                if statut == Devis.Statut.ACCEPTE:
+                    self.assertEqual(boq.status_code, 409)
+                    self.assertEqual(self.api.post(self._url(devis), {"dc_m": 0},
+                                                   format="json").status_code, 409)
+                devis = Devis.objects.get(pk=devis.pk)
+                self.assertEqual(devis.electrical_design, design)
+                self.assertEqual(devis.electrical_design_hash, "a" * 64)
+                self.assertEqual(devis.lignes.get(pk=ligne.pk).quantite, 0)
+                self.assertEqual(devis.lignes.filter(designation__contains="H1Z2Z2").count(), 1)
+                self.assertEqual(devis.total_ht, total)
 
     def test_ne_touche_ni_statut_ni_lignes(self):
         devis = self._make_devis(self.company)

@@ -6,6 +6,7 @@ import { Button, Card, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import {
   affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules, onduleursInexistants,
+  identifiantDeNumero, numerosAffiches, renumeroter,
 } from './AffectationChaines.helpers'
 import { phrasesChaines } from '../electrique/tensionsChaines'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
@@ -115,7 +116,7 @@ function causesLisibles(causes, materiel) {
    « Déplacer l'onduleur » n'est PAS proposé : aucune position d'onduleur n'est enregistrée (D-ACAL-70). */
 export function BarreRaccordement({
   calepinageId, manuelles = false, nonEnregistre = false, lectureSeule = false, onRaccorde, onModifier, onduleur = null,
-  enregistrerAvant = null, aDesRetouches = null, onOuvrirFiches = null,
+  enregistrerAvant = null, aDesRetouches = null, onOuvrirFiches = null, sansPanneau = false, onAllerAuxPanneaux = null,
 }) {
   const [arme, setArme] = useState(false)
   const [enCours, setEnCours] = useState(false)
@@ -186,6 +187,15 @@ export function BarreRaccordement({
   }
   return (
     <div className="cel-barre" data-testid="cal-elec-actions-carte">
+      {/* Relecture 65 — sans panneau posé, la cause est celle-là : rien n'est demandé au serveur, le renvoi mène aux panneaux. */}
+      {sansPanneau && (
+        <div className="cel-barre-message" role="status">
+          <p>Aucun panneau n’est posé : posez les panneaux à l’étape Panneaux.</p>
+          {typeof onAllerAuxPanneaux === 'function' && (
+            <button type="button" className="cel-barre-texte" onClick={onAllerAuxPanneaux}>Aller à l’étape Panneaux</button>
+          )}
+        </div>
+      )}
       {aEnregistrer && (
         <div className="cel-barre-message" role="alert">
           <p className="cel-refus font-semibold">{PHRASE_ENREGISTRER_POSE}</p>
@@ -215,11 +225,11 @@ export function BarreRaccordement({
       <div role="toolbar" aria-label="Outils du raccordement" className="cel-barre-outils"
         onKeyDown={onduleur?.disponible ? (e) => toucheAnnulation(e, onduleur) : undefined}>
         <button type="button" className="cel-barre-principal" onClick={raccorder}
-          disabled={lectureSeule || enCours} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
+          disabled={lectureSeule || enCours || sansPanneau} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
           {arme ? (nonEnregistre && !manuelles ? 'Confirmer : perdre mes modifications' : 'Confirmer : effacer l’affectation manuelle') : 'Raccorder automatiquement'}
         </button>
         <span className="cel-barre-filet" aria-hidden="true" />{/* ACAL1804 — filet et crayon de la maquette v2 (Electrique.dc.html) */}
-        <button type="button" className="cel-barre-texte" onClick={onModifier}>
+        <button type="button" className="cel-barre-texte" onClick={onModifier} disabled={lectureSeule} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
             strokeLinejoin="round" aria-hidden="true"><path d="M4 17h4l10-10-4-4L4 13z" /><path d="M12 5l4 4" /></svg>
           Modifier une chaîne
@@ -245,7 +255,7 @@ function manuellesDuServeur(lignes) {
 
 /** La table AFFICHÉE = table serveur + proposition locale par-dessus. */
 function tableAffichee(lignes, proposition) {
-  return (lignes || []).map((ligne) => {
+  const table = (lignes || []).map((ligne) => {
     const impose = proposition.get(ligne.module)
     if (!impose) return ligne
     const affichee = {
@@ -260,6 +270,7 @@ function tableAffichee(lignes, proposition) {
     if (!('optimiseur' in impose)) delete affichee.optimiseur
     return affichee
   })
+  return proposition.size ? renumeroter(table) : table
 }
 
 /** Un entier strictement positif saisi, ou `null` (module décâblé). */
@@ -509,7 +520,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         const [ligne] = marquerModules(
           [{
             module,
-            chaine: base ? base.chaine : numeroChaine,
+            chaine: base ? base.chaine : numeroChaine === null ? null : identifiantDeNumero(lignes, numeroChaine),
             mppt: base ? base.mppt : numeroMppt,
             onduleur: base ? base.onduleur : numeroOnduleur,
           }], valeur)
@@ -602,7 +613,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // anticipée, `bloquants: []`), ni pendant qu'elle est en vol : l'onduleur inexistant est dit ICI, avec la phrase
   // du serveur, et bloque l'enregistrement comme un bloquant servi.
   const bloquantsVus = [...new Set([...bloquants, ...(aProposition
-    ? onduleursInexistants(lignesProposees, resultat?.electrique?.onduleurs?.[0]?.nombre) : [])])]
+    ? onduleursInexistants(lignesProposees, resultat?.electrique?.onduleurs?.[0]?.nombre, numerosAffiches(lignes)) : [])])]
   // CALX53 — les avertissements publiés AVEC le résultat (coefficients de
   // température non sourcés, exemplaire d'onduleur non nommé…).
   const avertissements = resultat?.avertissements || []
@@ -1004,7 +1015,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               Chaîne la plus faible en ombrage :
               {' '}
               <span data-testid="calx16-chaine">
-                {`chaîne ${chaineFaible.chaine} (${chaineFaible.pan})`}
+                {`chaîne ${chaineFaible.chaine_affichee ?? chaineFaible.chaine} (${chaineFaible.pan})`}
               </span>
             </p>
             <p className="text-muted-foreground" data-testid="calx16-module">

@@ -105,6 +105,28 @@ def _reference_successeur(devis):
         return None
 
 
+#: Un devis que le client a signé électroniquement n'est corrigé par
+#: PERSONNE, Directeur compris : le refus le dit à la place du statut, n'est
+#: jamais marqué ``passe_outre`` et ne se franchit pas.
+RAISON_SIGNE = ('Devis signé électroniquement : il ne peut plus être modifié '
+                'par personne, révisez-le')
+
+
+def signe_electroniquement(devis):
+    """Le devis porte-t-il la signature électronique du client ? Le prédicat
+    est celui de ``selectors_calepinage.devis_est_signe`` (ACAL2056)."""
+    from apps.ventes.selectors_calepinage import devis_est_signe
+    return devis_est_signe(devis)
+
+
+def phrase_du_refus(devis, phrase_equipe):
+    """La phrase d'un refus d'édition qu'une garde écrit elle-même :
+    ``phrase_equipe``, sauf sur un devis signé électroniquement."""
+    if signe_electroniquement(devis):
+        return RAISON_SIGNE + '.'
+    return phrase_equipe
+
+
 def revision_possible(devis):
     """D-QJR5-2 — actif ET pas brouillon (envoyé, accepté, refusé, expiré)."""
     return bool(getattr(devis, 'is_active', True)
@@ -127,10 +149,15 @@ def verdict(devis, geste=ENTETE):
                   else 'Devis archivé : il ne se modifie plus')
         return {'modifiable': False, 'raison_non_modifiable': raison,
                 'revision_possible': False}
-    if statut in GESTES[geste]:
+    agricole = geste == CALEPINAGE and _conception_agricole_figee(devis)
+    if statut in GESTES[geste] and not agricole:
         return {'modifiable': True, 'raison_non_modifiable': '',
                 'revision_possible': revisable}
-    if statut == 'accepte':
+    if signe_electroniquement(devis):
+        raison = RAISON_SIGNE
+    elif agricole:
+        raison = RAISON_CONCEPTION_AGRICOLE_ENVOYE
+    elif statut == 'accepte':
         raison = 'Devis accepté : révisez-le'
     elif statut in STATUTS_CLOS:
         raison = 'Révisez-le (nouvelle version)'
@@ -198,22 +225,49 @@ def gel_par_statut(devis):
             and getattr(devis, 'statut', None) in STATUTS_CLOS)
 
 
+#: D-AGR-16 — les statuts où la conception d'un devis AGRICOLE est en lecture
+#: seule alors que la table :data:`GESTES` l'ouvre aux autres marchés : le
+#: client a reçu le devis, et la conception ne corrige pas ses lignes.
+STATUTS_CONCEPTION_AGRICOLE_FIGEE = frozenset({_ENVOYE})
+RAISON_CONCEPTION_AGRICOLE_ENVOYE = (
+    'Devis agricole envoyé : révisez-le pour changer sa conception')
+
+
+def _est_agricole(devis):
+    from apps.ventes.models import Devis
+    return (getattr(devis, 'mode_installation', None)
+            == Devis.ModeInstallation.AGRICOLE)
+
+
+def _conception_agricole_figee(devis):
+    return (getattr(devis, 'statut', None) in STATUTS_CONCEPTION_AGRICOLE_FIGEE
+            and _est_agricole(devis))
+
+
+def gel_du_geste(devis, geste):
+    """Le refus de CE geste est-il un gel que le Directeur passe outre ? Le
+    gel par statut, plus — pour la seule conception — le devis agricole
+    ACTIF envoyé (D-AGR-16) : aucun autre geste ne change sur un envoyé.
+    Jamais sur un devis signé électroniquement : fermé pour tous. Tous les
+    passe-outre d'un devis (édition, conception, aperçu, resynchro) passent
+    par ici."""
+    gel = gel_par_statut(devis) or (
+        geste == CALEPINAGE and bool(getattr(devis, 'is_active', True))
+        and _conception_agricole_figee(devis))
+    return bool(gel) and not signe_electroniquement(devis)
+
+
 def effet_edition_passe_outre(devis):
     """La conséquence, dite au Directeur avant son oui. Lue dans le code :
     BOM du chantier, lignes de facture et actes émis sont COPIÉS à leur
     création ; le bon de commande lit les totaux du devis et le plan de
-    facturation calcule les tranches non facturées sur son TTC courant ; le
-    sceau de signature n'est jamais réécrit."""
+    facturation calcule les tranches non facturées sur son TTC courant. Un
+    devis signé électroniquement n'arrive jamais ici (:func:`gel_du_geste`)."""
     if getattr(devis, 'statut', None) == _ACCEPTE:
         effet = ('Il reste accepté, même référence. Le chantier, les factures '
                  'et les actes déjà émis ne changent pas ; le bon de commande '
                  'et les tranches non facturées suivent le nouveau total, et '
                  'la signature du client reste celle du contenu signé.')
-        signature = getattr(devis, 'signature', None)
-        if signature is not None and not signature.signed_pdf_key:
-            # ``pdf_signe._rendre_si_scelle`` : sceau rompu → rendu refusé.
-            effet += (' L’exemplaire signé n’a pas encore été produit : '
-                      'après cette modification, il ne pourra plus l’être.')
         return effet
     return (f'Il reste « {_libelle_statut(devis)} », même référence et même '
             'lien client.')
@@ -251,7 +305,7 @@ def passe_outre_edition(devis, geste, request=None):
     passe-outre est NOTÉ pour sa trace. ``False`` partout ailleurs —
     sans en-tête, pour tout autre compte, sur un devis inactif, ou dans une
     vue qui ne suit pas la trace. ``request`` : à défaut, celle du fil."""
-    if devis is None or not gel_par_statut(devis):
+    if devis is None or not gel_du_geste(devis, geste):
         return False
     from core import passe_outre
     http = _requete_http(request)
@@ -273,14 +327,15 @@ def passe_outre_edition(devis, geste, request=None):
     return True
 
 
-def marquer_refus_edition(corps, devis, request=None, effet=None):
+def marquer_refus_edition(corps, devis, request=None, effet=None, geste=None):
     """Le corps d'un refus d'édition, marqué ``passe_outre`` (et son effet)
     pour un Directeur quand le refus est un gel par statut. Inchangé pour tout
     autre compte, pour un devis inactif, et quand le passe-outre vient déjà
     d'être accordé (le refus est alors d'une autre nature). Une vue qui ne
     suit pas la trace ne marque rien : elle n'ouvre rien. ``effet`` : la
-    conséquence annoncée, à défaut :func:`effet_edition_passe_outre`."""
-    if devis is None or not gel_par_statut(devis):
+    conséquence annoncée, à défaut :func:`effet_edition_passe_outre` ;
+    ``geste`` : celui qui est refusé (voir :func:`gel_du_geste`)."""
+    if devis is None or not gel_du_geste(devis, geste):
         return corps
     from core import passe_outre
     http = _requete_http(request)
@@ -300,7 +355,7 @@ def passe_outre_deja_accorde(devis, gestes, request=None):
     profondes d'un geste franchi (la resynchronisation sous verrou d'une
     taille d'offre ou d'une conception) le relisent au lieu de redemander :
     une seule trace par geste, et rien qui s'ouvre sans lui."""
-    if devis is None or not gel_par_statut(devis):
+    if devis is None or not any(gel_du_geste(devis, g) for g in gestes):
         return False
     http = _requete_http(request)
     attente = getattr(http, _ATTENTE, None) if http is not None else None
@@ -313,16 +368,24 @@ def passe_outre_deja_accorde(devis, gestes, request=None):
 # Vague 2 (03/12/2026) — sur un devis ACTIF accepté, refusé ou expiré, le
 # Directeur change la conception : le calepinage lié s'écrit (verrou de
 # ``apps.calepinage``) et le devis se resynchronise sur place, sans V2, son
-# statut intouché. Deux refus ne sont PAS des gels par statut et restent pour
-# tous : un devis agricole (pompage) et un devis multi-villa — l'écran 3D ne
-# les conçoit pas (:func:`conception_hors_statut`).
+# statut intouché. Un seul refus n'est PAS un gel par statut et reste pour
+# tous : le devis multi-villa, que l'écran 3D ne conçoit pas
+# (:func:`conception_hors_statut`).
+#
+# D-AGR-16 — le devis AGRICOLE est lié à son calepinage comme les autres
+# marchés : sa conception s'écrit en brouillon, elle est en lecture seule une
+# fois le devis envoyé, et le Directeur passe outre. P99-15 (décision du
+# 23/12/2026) — les LIGNES d'un brouillon suivent la pose
+# (``domain.pompage_resync``) ; celles d'un devis sorti du brouillon jamais
+# (``resynchronisation._refus_resynchro``).
 
-#: Les deux raisons de lecture seule de la conception qui ne viennent pas du
-#: statut (textes de l'écran 3D, ACAL373 — repris par
+#: Le refus de resynchroniser les lignes d'un devis agricole sorti du brouillon.
+RAISON_LIGNES_AGRICOLE = (
+    'Devis agricole déjà sorti du brouillon : le calepinage ne modifie plus '
+    'ses lignes. Pour les changer, faites une nouvelle version du devis.')
+#: La raison de lecture seule de la conception qui ne vient pas du statut
+#: (texte de l'écran 3D, ACAL373 — repris par
 #: ``selectors_calepinage.raison_lecture_seule_conception``).
-RAISON_CONCEPTION_AGRICOLE = (
-    'Devis agricole (pompage) — le calepinage de toiture ne '
-    's\'applique pas.')
 RAISON_CONCEPTION_MULTI_VILLA = (
     'Devis multi-villa : chaque villa porte son propre '
     'calepinage — cet écran ne peut pas en modifier une seule.')
@@ -330,11 +393,8 @@ RAISON_CONCEPTION_MULTI_VILLA = (
 
 def conception_hors_statut(devis):
     """La raison de lecture seule de la conception qui NE vient PAS du
-    statut (agricole, multi-villa), ``''`` sinon — jamais franchissable."""
-    from apps.ventes.models import Devis, LigneDevis
-    if getattr(devis, 'mode_installation', None) == \
-            Devis.ModeInstallation.AGRICOLE:
-        return RAISON_CONCEPTION_AGRICOLE
+    statut (multi-villa), ``''`` sinon — jamais franchissable."""
+    from apps.ventes.models import LigneDevis
     if LigneDevis.objects.filter(devis_id=getattr(devis, 'pk', None),
                                  groupe_index__gte=1).exists():
         return RAISON_CONCEPTION_MULTI_VILLA
@@ -343,7 +403,12 @@ def conception_hors_statut(devis):
 
 def effet_conception_passe_outre(devis):
     """La conséquence d'un passe-outre de la conception : celle de l'édition,
-    plus la réécriture du calepinage lié et des lignes qui en suivent."""
+    plus la réécriture du calepinage lié et des lignes qui en suivent (un
+    devis agricole garde ses lignes : seule la conception est réécrite)."""
+    if _est_agricole(devis):
+        return (f'Le devis reste « {_libelle_statut(devis)} », avec ses lignes '
+                'et son total. Seule sa conception (le calepinage lié) est '
+                'réécrite.')
     return (effet_edition_passe_outre(devis)
             + ' Sa conception (le calepinage lié) est réécrite, et ses lignes '
               'suivent la nouvelle pose à la resynchronisation.')
@@ -352,9 +417,9 @@ def effet_conception_passe_outre(devis):
 def passe_outre_conception(devis, request=None):
     """``True`` quand la conception de ce devis figé est franchie par le
     Directeur (geste ``CALEPINAGE``, noté pour sa trace) — jamais pour un
-    devis inactif, agricole ou multi-villa, ni hors d'une vue qui suit la
-    trace. Déjà accordé à cette requête : relu, pas redemandé."""
-    if devis is None or not gel_par_statut(devis) \
+    devis inactif ou multi-villa, ni hors d'une vue qui suit la trace. Déjà
+    accordé à cette requête : relu, pas redemandé."""
+    if devis is None or not gel_du_geste(devis, CALEPINAGE) \
             or conception_hors_statut(devis):
         return False
     return (passe_outre_deja_accorde(devis, (CALEPINAGE,), request)
@@ -364,11 +429,11 @@ def passe_outre_conception(devis, request=None):
 def marques_conception(devis, request=None):
     """Les clés ``passe_outre`` / ``passe_outre_effet`` à AJOUTER au refus
     d'une écriture de conception (``{}`` pour tout autre compte, un devis
-    inactif, agricole ou multi-villa, ou une vue qui ne suit pas la trace)."""
-    if devis is None or not gel_par_statut(devis) \
+    inactif ou multi-villa, ou une vue qui ne suit pas la trace)."""
+    if devis is None or not gel_du_geste(devis, CALEPINAGE) \
             or conception_hors_statut(devis):
         return {}
-    marque = marquer_refus_edition({}, devis, request,
+    marque = marquer_refus_edition({}, devis, request, geste=CALEPINAGE,
                                    effet=effet_conception_passe_outre(devis))
     return {cle: marque[cle] for cle in ('passe_outre', 'passe_outre_effet')
             if cle in marque}
@@ -385,12 +450,13 @@ def apercu_conception_franchi(devis, request=None):
     n'est écrit), le gel par statut de la conception de ce devis tombe quand
     le Directeur l'a passé outre (en-tête + droit) — SANS trace : la ligne au
     journal est celle de l'écriture (``sync-devis``), jamais d'une lecture.
-    Sans l'en-tête, pour tout autre compte, un devis inactif, agricole ou
+    Sans l'en-tête, pour tout autre compte, un devis inactif ou
     multi-villa, et hors d'une requête HTTP : sans effet, le refus est celui
     de l'équipe (marqué pour le seul Directeur)."""
     from core import passe_outre
     http = _requete_http(request)
-    if (devis is None or http is None or not gel_par_statut(devis)
+    if (devis is None or http is None
+            or not gel_du_geste(devis, CALEPINAGE)
             or conception_hors_statut(devis)
             or not passe_outre.accorde(
                 request if request is not None else http)):

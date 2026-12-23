@@ -404,7 +404,7 @@ __all__ = ['CLE_REGLAGE', 'COLONNE_TEMPERATURE', 'CHAMPS_POSE',
            'PROVENANCE_FICHE', 'PROVENANCE_NOCT', 'MENTIONS', 'REFERENCE',
            'LIBELLE', 'LIBELLES_LIGNE_TABLE', 'appliquer',
            'dire_les_mentions_de_chaleur', 'textes_tels_que_ranges',
-           'motif_chaleur_non_comptee', 'socle_de_la_fiche']
+           'motif_chaleur_non_comptee', 'note_chaleur_gardee', 'socle_de_la_fiche']
 
 
 def appliquer(serie, contexte):
@@ -674,8 +674,8 @@ PHRASES_DITES = (
      "La fiche du panneau n'a ni NOCT ni coefficient d'échange Uc : la "
      "perte thermique n'est pas calculée"),
     ('La série horaire fournie ne porte aucune heure',
-     "La série ne porte aucune heure ensoleillée avec irradiance et "
-     "température : la perte thermique n'est pas calculée"),
+     "La météo ne donne pas la température de l'air (relancez la simulation "
+     "ou déposez un fichier météo) : perte thermique non calculée"),
 )
 FORFAIT_CONSERVE = ', le forfait saisi est conservé.'
 
@@ -709,55 +709,78 @@ def _champ_manquant(specs):
     uc = _nombre(specs.get('uc_w_m2k'))
     if (uc is None or uc <= 0) and _nombre(specs.get('noct_c')) is None:
         return CHAMP_COEFFICIENTS_POSE
-    return 'serie_horaire.gi_w_m2 et serie_horaire.t2m_c'
+    return CHAMP_METEO_TEMPERATURE
 
 
-# ── lot 67 (chaleur) : sans coefficient, le résultat n'est pas complet ──
+# ── lot 67 (chaleur) : sans la chaleur, le résultat n'est pas complet ──
 
 #: Le champ de la fiche du panneau sans lequel la chaleur n'est pas comptée.
 CHAMP_COEFFICIENT_PUISSANCE = 'fiche_module.temp_coeff_pmax_pct_c'
 
-#: Le motif de péremption d'un résultat RANGÉ « complet » sans ce coefficient.
+#: Le champ manquant quand la météo n'a pas de température (fiche complète).
+CHAMP_METEO_TEMPERATURE = 'serie_horaire.gi_w_m2 et serie_horaire.t2m_c'
+
+#: D-ACAL-309 puis D-ACAL-316 — les données sans lesquelles la chaleur n'est
+#: pas comptée ET le résultat n'est pas complet : le champ que le motif
+#: d'omission nomme → le fait, dit dans le motif de péremption.
+DONNEES_DE_CHALEUR = {
+    CHAMP_COEFFICIENT_PUISSANCE: (
+        "la fiche du panneau n'a pas son coefficient de température de "
+        'puissance'),
+    CHAMP_COEFFICIENTS_POSE: (
+        "la fiche du panneau n'a ni NOCT ni coefficient d'échange Uc"),
+    CHAMP_METEO_TEMPERATURE: (
+        "la météo ne donne pas la température de l'air"),
+}
+
+#: Le motif de péremption d'un résultat RANGÉ « complet » sans la chaleur.
 CHALEUR_DITE_COMPLETE = (
-    "la perte due à la chaleur n'était pas comptée (la fiche du panneau n'a "
-    "pas son coefficient de température de puissance), et le résultat se "
-    'disait complet')
+    "la perte due à la chaleur n'était pas comptée ({fait}), et le résultat "
+    'se disait complet')
 
 
-def _omise_faute_de_coefficient(etape):
-    """Vrai pour une étape « thermique » OMISE parce que la fiche du panneau
-    n'a pas son coefficient de chaleur (le champ que son motif nomme)."""
+def _donnee_de_chaleur_absente(etape):
+    """Le champ de :data:`DONNEES_DE_CHALEUR` faute duquel une étape
+    « thermique » est OMISE (celui que son motif nomme), ``None`` sinon."""
     from ..a_renseigner import FORMAT_CHAMP_MANQUANT
 
-    marque = FORMAT_CHAMP_MANQUANT.format(
-        champ=CHAMP_COEFFICIENT_PUISSANCE).strip()
-    return (isinstance(etape, dict) and etape.get('etape') == 'thermique'
-            and marque in str(etape.get('motif_omission') or ''))
+    if not isinstance(etape, dict) or etape.get('etape') != 'thermique':
+        return None
+    motif = str(etape.get('motif_omission') or '')
+    return next((champ for champ in DONNEES_DE_CHALEUR
+                 if FORMAT_CHAMP_MANQUANT.format(champ=champ).strip()
+                 in motif), None)
+
+
+def _donnees_absentes(cascades):
+    """Les champs de :data:`DONNEES_DE_CHALEUR` manquants des ``cascades``,
+    dans l'ordre de la table."""
+    absents = {_donnee_de_chaleur_absente(etape) for cascade in cascades or ()
+               if isinstance(cascade, dict)
+               for etape in cascade.get('etapes') or ()}
+    return [champ for champ in DONNEES_DE_CHALEUR if champ in absents]
 
 
 def socle_de_la_fiche(cascades):
     """Lot 67 (chaleur) — ``['thermique']`` quand une des ``cascades`` omet
-    la chaleur FAUTE du coefficient de la fiche du panneau, ``[]`` sinon.
+    la chaleur FAUTE d'une de ses données, ``[]`` sinon : le coefficient de
+    température de la fiche du panneau (D-ACAL-309), ou, même règle
+    (D-ACAL-316, 22/12/2026), ni Uc ni NOCT, ou une météo sans température.
 
     Lu par ``chaine_pertes.completude_de_la_chaine`` : comme une perte du
     socle non saisie, l'échauffement non compté fait du P50 une BORNE HAUTE
-    (mention, PR et quantiles masqués). Aucun coefficient n'est supposé à la
-    place (D-CALX 7, aucun forfait dans ce module). Une fiche qui porte son
-    coefficient n'est jamais concernée : son résultat ne bouge pas. Les
-    autres omissions (ni Uc ni NOCT, série sans température) restent comme
-    avant, des pertes listées dans ``non_renseignees``.
+    (mention, PR et quantiles masqués). Aucune valeur n'est supposée à la
+    place (D-CALX 7, aucun forfait dans ce module). Une chaleur calculée —
+    par la fiche ou par la table société — n'est jamais concernée : son
+    résultat ne bouge pas.
     """
-    for cascade in cascades or ():
-        if isinstance(cascade, dict) and any(
-                _omise_faute_de_coefficient(etape)
-                for etape in cascade.get('etapes') or ()):
-            return ['thermique']
-    return []
+    return ['thermique'] if _donnees_absentes(cascades) else []
 
 
-def _chaleur_dite_complete(resultat):
+def _chaleur_dite_complete(resultat, champs):
     """Un résultat RANGÉ dont le total ne compte pas la chaleur omise faute
-    de coefficient (rangé avant le lot 67) : son motif, ``''`` sinon."""
+    d'une des données ``champs`` (rangé avant D-ACAL-309 / D-ACAL-316) : son
+    motif, ``''`` sinon."""
     production = resultat.get('production')
     total = production.get('total') if isinstance(production, dict) else None
     if not isinstance(total, dict) or 'thermique' in (
@@ -768,9 +791,12 @@ def _chaleur_dite_complete(resultat):
     cascades = [resultat.get('cascade')] + [
         ligne.get('cascade') for ligne in lignes or ()
         if isinstance(ligne, dict)]
-    if not socle_de_la_fiche(cascades):
+    faits = [DONNEES_DE_CHALEUR[champ] for champ in _donnees_absentes(cascades)
+             if champ in champs]
+    if not faits or not socle_de_la_fiche(cascades):
         return ''
-    return DEBUT_MOTIF_CHALEUR + CHALEUR_DITE_COMPLETE + '.'
+    return (DEBUT_MOTIF_CHALEUR
+            + CHALEUR_DITE_COMPLETE.format(fait=' ; '.join(faits)) + '.')
 
 
 # ── un résultat RANGÉ avant R69 (lot 22, reprise) ──────────────────────
@@ -788,7 +814,7 @@ CHALEUR_PAR_LA_FICHE = (
     'panneau, sans le réglage « Échauffement selon la pose » de la société')
 
 
-def motif_chaleur_non_comptee(resultat, document):
+def motif_chaleur_non_comptee(resultat, document, porteur=None):
     """Lot 22 (reprise R69) — le motif de péremption d'un résultat RANGÉ
     avant que la chaleur d'un champ au sol ou d'une ombrière soit comptée,
     ``''`` sinon.
@@ -814,13 +840,59 @@ def motif_chaleur_non_comptee(resultat, document):
     Lot 67 (chaleur) — d'abord : un résultat rangé qui se dit complet alors
     que la fiche du panneau n'avait pas son coefficient de chaleur
     (:func:`_chaleur_dite_complete`) ; recalculé, il porte la chaleur dans
-    son socle manquant et n'est plus jamais dit à relancer.
+    son socle manquant et n'est plus jamais dit à relancer. D-ACAL-316 — de
+    même, EN DERNIER (la table société sert peut-être la surface : la cause
+    R69 est la plus juste), sans Uc ni NOCT ou sans température météo.
+
+    Cette seule cause ne périme JAMAIS le résultat d'un ``porteur`` dont le
+    devis est envoyé (le client a reçu ce chiffre) ou refuse la relance
+    (accepté, refusé, expiré, remplacé) : :func:`note_chaleur_gardee` le dit
+    en interne.
     """
     if not isinstance(resultat, dict):
         return ''
-    dite_complete = _chaleur_dite_complete(resultat)
-    if dite_complete or not isinstance(document, dict):
-        return dite_complete
+    return (_chaleur_a_relancer(resultat, (CHAMP_COEFFICIENT_PUISSANCE,), porteur)
+            or _motif_avant_r69(resultat, document)
+            or _chaleur_a_relancer(resultat, DONNEES_DE_CHALEUR, porteur))
+
+
+def _chaleur_a_relancer(resultat, champs, porteur):
+    """:func:`_chaleur_dite_complete`, ``''`` quand le devis lié garde le
+    résultat. Le devis n'est lu que si la chaleur manque (aucune requête de
+    plus pour un résultat sain)."""
+    from ..verrou import devis_garde_le_resultat
+
+    motif = _chaleur_dite_complete(resultat, champs)
+    return '' if motif and devis_garde_le_resultat(porteur) else motif
+
+
+#: La note INTERNE d'un résultat gardé malgré sa chaleur non comptée : jamais
+#: dans ``avertissements`` (imprimés dans les documents du client).
+NOTE_CHALEUR_GARDEE = (
+    'Fiche sans donnée de chaleur ({fait}) : perte due à la chaleur non '
+    'comptée, résultat gardé tel que le client l\'a reçu.')
+
+
+def note_chaleur_gardee(porteur):
+    """La note interne du résultat rangé sur ``porteur`` (calepinage ou
+    variante), ``''`` s'il compte la chaleur ou si son devis ne le garde pas
+    (brouillon ou aucun devis : à relancer). Lecture pure."""
+    from ..verrou import devis_garde_le_resultat
+
+    resultat = getattr(porteur, 'resultat', None)
+    if not isinstance(resultat, dict):
+        return ''
+    faits = [fait for champ, fait in DONNEES_DE_CHALEUR.items()
+             if _chaleur_dite_complete(resultat, (champ,))]
+    if not faits or not devis_garde_le_resultat(porteur):
+        return ''
+    return NOTE_CHALEUR_GARDEE.format(fait=' ; '.join(faits))
+
+
+def _motif_avant_r69(resultat, document):
+    """La part R69 de :func:`motif_chaleur_non_comptee`."""
+    if not isinstance(document, dict):
+        return ''
     simulation = resultat.get('simulation')
     figes = (simulation.get('reglages_utilises')
              if isinstance(simulation, dict) else None)

@@ -139,6 +139,32 @@ def phase_et_isolement_pour_composer(lead):
             hors_reseau)
 
 
+#: Liste des calepinages — les colonnes du LEAD que la composition à blanc depuis la pose
+#: (``creation_calepinage.composer_a_blanc_depuis_layout``) lit pour CHOISIR le matériel : marché
+#: (``_marche_du_lead``), phase et isolement (:func:`phase_et_isolement_pour_composer`, pompage
+#: compris), option batterie (``conception.autre_option.option_de_la_pose``), structure demandée
+#: (``creation._structure_demandee``), ville et site (``transport.ville_du_lead``,
+#: ``compatibilites.froid_du_lead``). Un test (calepinage ``test_calx390``, a17) échoue si la
+#: composition se met à en lire une autre.
+CHAMPS_DU_LEAD_POUR_LE_MATERIEL = (
+    'type_installation', 'raccordement', 'electricite_sur_place', 'mode_pompe', 'pompe_actuelle_phases',
+    'batterie_souhaitee', 'structure_produit_id', 'structure_pref', 'ville', 'ville_reference', 'gps_lat',
+    'gps_lng',
+)
+
+
+def empreinte_du_lead_pour_le_materiel(lead):
+    """L'empreinte courte (16 hex) de :data:`CHAMPS_DU_LEAD_POUR_LE_MATERIEL` lus sur ``lead`` (``None``
+    sans lead) : ce que la composition lit du lead pour le matériel. Lecture pure, aucune requête."""
+    import hashlib
+    import json
+
+    if lead is None:
+        return None
+    valeurs = [getattr(lead, champ, None) for champ in CHAMPS_DU_LEAD_POUR_LE_MATERIEL]
+    return hashlib.sha256(json.dumps(valeurs, default=str).encode('utf-8')).hexdigest()[:16]
+
+
 def _phase_pompage_declaree(lead):
     """T4-U3-023 — lead de POMPAGE sans « Raccordement » lisible : la phase que
     la fiche DÉCLARE ailleurs, lue seulement quand elle est sans ambiguïté —

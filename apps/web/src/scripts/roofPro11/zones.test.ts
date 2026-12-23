@@ -578,10 +578,10 @@ describe('ACAL1273 — module de départ posé dans le document', () => {
     expect(pans[0].moduleId).toBeUndefined(); // le document relu n'en porte aucun
     poserModuleDeDepart(pans, doc.zones, m710);
     expect(pans.map((p) => p.moduleId)).toEqual(['produit-7']);
-    // Un document qui DÉSIGNE déjà un module reste tel quel ; une installation existante n'est pas la nôtre.
+    // Un document qui DÉSIGNE un module le garde, et le pan sans module prend le sien (lot 73 e) ; une installation existante n'est pas la nôtre.
     const choisi = [panDeTest('area-1', { moduleId: 'produit-9' }), panDeTest('area-2')];
     poserModuleDeDepart(choisi, [{ geometry: { moduleId: 'produit-9' } }, {}], m710);
-    expect(choisi.map((p) => p.moduleId)).toEqual(['produit-9', undefined]);
+    expect(choisi.map((p) => p.moduleId)).toEqual(['produit-9', 'produit-9']);
     const existant = [panDeTest('area-1', { existant: true })];
     poserModuleDeDepart(existant, [{}], m710);
     expect(existant[0].moduleId).toBeUndefined();
@@ -2179,7 +2179,7 @@ describe('ACAL1916 — choisir un pan ne marque pas le document modifié', () =>
     const a = pan();
     expect(selectionSansChangement(a as never, vif(a), { count: 4, panels: [{ cx: 9, cy: 2 }] } as never)).toBe(false);
     expect(selectionSansChangement(a as never, { ...vif(a), pitchDeg: 22 }, a.geometrieEnregistree as never)).toBe(false);
-    expect(selectionSansChangement(a as never, { ...vif(a), neededPanels: 5 }, a.geometrieEnregistree as never)).toBe(false);
+    expect(selectionSansChangement(a as never, { ...vif(a), neededPanels: 5, neededAuto: false }, a.geometrieEnregistree as never)).toBe(false);
   });
   it('un pan sans pose enregistrée n’est jamais « inchangé »', () => {
     const a = { ...pan(), geometrieEnregistree: undefined };

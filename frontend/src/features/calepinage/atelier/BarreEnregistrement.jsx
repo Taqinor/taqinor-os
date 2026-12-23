@@ -1,4 +1,5 @@
 import { formaterHeureBrouillon } from './contexteAtelier'
+import { fuseauMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import { Icone } from './coque/primitives'
 import { LIBELLE_ENREGISTREMENT_EN_COURS } from '../BoutonDevis'
 
@@ -18,16 +19,17 @@ import { LIBELLE_ENREGISTREMENT_EN_COURS } from '../BoutonDevis'
 function texteEnregistre(iso) {
   const heure = iso ? formaterHeureBrouillon(iso) : ''
   if (!heure) return null
-  const jour = new Date(Date.parse(iso))
-  if (jour.toDateString() === new Date().toDateString()) return `Enregistré à ${heure}`
-  return `Enregistré le ${jour.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à ${heure}`
+  const jourMaroc = (instant) => todayLocalIso(instant, fuseauMaroc(instant)) // P94-08
+  const jour = jourMaroc(new Date(Date.parse(iso)))
+  if (jour === jourMaroc(new Date())) return `Enregistré à ${heure}`
+  return `Enregistré le ${jour.slice(8)}/${jour.slice(5, 7)} à ${heure}`
 }
 
 export default function BarreEnregistrement({
   libelle, enCours, desactive, onEnregistrer, modifiee, enregistreLe, statut, erreur,
   actionErreur = null, // T4-B4-002 — `{libelle, onClick}` : le geste qui lève l'erreur (jamais un message mort)
   etatPropre = null,
-  derniereVersionLe = null, // l'heure de la DERNIÈRE VERSION servie (`versions.derniere_le`), tant que la session n'a rien écrit
+  derniereVersionLe = null, // l'heure SERVIE : dernière version, ou saisie électrique plus récente (ACAL2177)
   hydratee = true, // faux tant que la scène n'est pas lue ou quand le chargement a raté : le bouton (désactivé) reste, jamais « ✓ Enregistré »
   refus = null, // T4-U4-027 — l'enregistrement REFUSÉ (409 modifié ailleurs) : la barre le dit, jamais « ✓ Enregistré »
 }) {

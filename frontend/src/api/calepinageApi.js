@@ -1,5 +1,6 @@
 import api from './axios'
 import { makeResourceFactory } from './resource'
+import { publierMateriel } from './calepinageMateriel'
 import { pivot } from './calepinage/_base'
 import { projet } from './calepinage/projet'
 import { simulation } from './calepinage/simulation'
@@ -90,6 +91,10 @@ const calepinageApi = {
     // Forme de réponse figée par contract_samples/calepinage_modeles.json (ENF15).
     modeles: () => api.get('/calepinage/calepinages/modeles/'),
 
+    // CALA3 — le calepinage OUVERT d'un lead (même prédicat que le refus 409 de création) : `calepinage` nul avec
+    // `a_faire: 'rien'` = un ouvert existe mais hors de la vue de l'appelant (jamais nommé). Lecture pure.
+    duLead: (lead) => api.get('/calepinage/calepinages/du-lead/', { params: { lead } }),
+
     // CAL18 — le document `roof_layout` (contrat v2 : CAL232,
     // `contract_samples/roof_layout_v2.schema.json`). GET relit, POST
     // enregistre ; le serveur ne touche que `roof_layout`/`layout_hash` et ne
@@ -100,7 +105,7 @@ const calepinageApi = {
     // CAL19 — l'image d'aperçu de toiture, stockée par le MÊME chemin que les
     // ventes (MinIO + URL présignée) ; aucun second chemin de stockage.
     // `corps` est un FormData : on laisse axios poser sa frontière multipart.
-    envoyerImage: (id, corps) => api.post(`${pivot(id)}roof-image/`, corps),
+    envoyerImage: (id, corps, config) => api.post(`${pivot(id)}roof-image/`, corps, config),
 
     // CAL52 — les photos de site (drone/oblique/sol), MÊME magasin que
     // `roof-image`. `corps` est un FormData (photo, genre, prise_le, legende).
@@ -186,7 +191,7 @@ const calepinageApi = {
        là seulement, qu'une affectation faite à la main est ENREGISTRÉE. */
     // ACAL1644 — `config` (ex. `{ suppressErrorToast: true }`) : l'écran qui dit le refus sous le champ coupe le toast global.
     enregistrerEntreeElectrique: (id, corps, config) =>
-      api.post(`${pivot(id)}entree-electrique/`, corps, config),
+      api.post(`${pivot(id)}entree-electrique/`, corps, config).then((res) => { publierMateriel(id); return res }),
 
     /* CAL128 — le VERDICT à chaud, sans rien persister (garde en lecture).
        CAL234 : l'atelier y envoie l'affectation PROPOSÉE sous la MÊME clé

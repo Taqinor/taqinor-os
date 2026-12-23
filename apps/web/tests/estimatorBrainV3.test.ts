@@ -17,6 +17,8 @@ import {
   evalFlatConfig,
   betterFlat,
   packFlushPlane,
+  phraseFaceDeBiais,
+  azimutFaceEgout,
   recommendPitched,
   flushPlaneYield,
   PITCH_PRESETS_DEG,
@@ -259,6 +261,31 @@ describe('V3 toit en pente — pente=inclinaison, face=azimut (imposés, non bal
     expect(rec.skippedNorth).toBe(1);
     expect(rec.totalPlacedCount).toBe(0);
     expect(rec.planes[0].skipped).toBe('north');
+  });
+
+  it('pan ouest : 270,3° et 89,7° ne sont pas « trop au nord » (tolérance de 1°), 271,5° l’est', () => {
+    const nord = (az: number) => packFlushPlane({ ring: squareRing(20), pitchDeg: 30, facingAzimuthDeg: az }).northFacing;
+    expect(nord(270.3)).toBe(false);
+    expect(nord(89.7)).toBe(false);
+    expect(nord(271.5)).toBe(true);
+    expect(nord(88.5)).toBe(true);
+  });
+
+  it('face incompatible : une face à 45° de la perpendiculaire à l’égout dit l’écart et quoi faire, sans aucun nombre de panneaux', () => {
+    // 20 m (est-ouest) × 8 m (nord-sud) ; arête 0 = côté sud (égout) ⇒ la face qui suit l'égout est le sud (180°).
+    const dLat = 8 / 111320; const dLng = 20 / (111320 * Math.cos(LAT * DEG));
+    const ring: LngLat[] = [[-7.62, LAT], [-7.62 + dLng, LAT], [-7.62 + dLng, LAT + dLat], [-7.62, LAT + dLat]];
+    expect(azimutFaceEgout(ring, 0)).toBeCloseTo(180, 3);
+    const designe = [{ index: 0, type: 'egout', manuel: true }];
+    const phrase = phraseFaceDeBiais(ring, 135, designe);
+    expect(phrase).toBe('La face du pan n’est pas perpendiculaire à l’égout (écart de 45°) : corrigez la face du pan, ou le type de l’arête.');
+    expect(phrase.match(/\d+/g)).toEqual(['45']); // le seul nombre est l'écart, mesuré sur le tracé
+    expect(phraseFaceDeBiais(ring, 0, designe)).toContain('tourne le dos à l’égout (écart de 180°)');
+    expect(phraseFaceDeBiais(ring, 190, designe)).toBe(''); // 10° d'écart : rien à dire
+    expect(phraseFaceDeBiais(ring, 195, designe)).toBe('');
+    expect(phraseFaceDeBiais(ring, 135, undefined)).toBe(''); // égout inconnu : rien d'inventé
+    expect(phraseFaceDeBiais(ring, 135, [{ index: 0, type: 'egout' }])).toBe(''); // égout déduit de l'ancienne face : muet
+    expect(phraseFaceDeBiais(ring, 90, [{ index: 0, type: 'egout' }, { index: 1, type: 'rive', manuel: true }])).toBe('');
   });
 });
 

@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
-import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type FreeGeom } from '../../lib/freeLayout';
@@ -621,6 +621,26 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     expect(refus('rp9-setback-parapet')).toMatch(/^Retrait d’acrotère : /);
   });
 
+  it('Virgule — « 0,6 » dans un retrait et dans le débord est lu 0,6 m ; « abc » garde la valeur précédente et le dit', async () => {
+    const ctx = await monterOutil();
+    const lateral = document.getElementById('rp9-setback-lateral') as HTMLInputElement;
+    expect(lateral.type).toBe('text'); // un champ nombre efface la virgule dans Chromium
+    lateral.value = '0,6'; lateral.dispatchEvent(new Event('change'));
+    expect(lateral.value).toBe('0,6');
+    expect(document.getElementById('rp9-setback-note')!.textContent).not.toMatch(/vide|illisible/);
+    const debord = document.getElementById('rp9-overhang-input') as HTMLInputElement;
+    debord.value = '0,6'; debord.dispatchEvent(new Event('input'));
+    expect(ctx.overhangM).toBe(0.6);
+    debord.value = '0.4'; debord.dispatchEvent(new Event('input')); // le point reste lu comme avant
+    expect(ctx.overhangM).toBe(0.4);
+    debord.value = 'abc'; debord.dispatchEvent(new Event('input'));
+    expect(ctx.overhangM).toBe(0.4); // jamais 0 en silence
+    expect(document.getElementById('rp9-status')!.textContent).toBe('Débord : Valeur illisible — le débord précédent est conservé.');
+    debord.value = '3,5'; debord.dispatchEvent(new Event('input'));
+    expect(ctx.overhangM).toBe(3.5);
+    expect(document.getElementById('rp9-status')!.textContent).toBe('Débord inhabituel (3.5 m) — appliqué tel quel, vérifiez la valeur.');
+  });
+
   // ACAL2072 (persistance) — la pose alignée est celle que le document enregistre, et celle qu'il rend au rechargement.
   it('ACAL2072 — Pleine rive puis Centre : le document écrit les abscisses alignées en pose libre, relues telles quelles', async () => {
     const ctx = await monterOutil();
@@ -640,5 +660,17 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     const relue = deserializeLayout(doc).find((p) => p.geometrieEnregistree)?.geometrieEnregistree;
     expect(relue?.mode).toBe('free');
     expect(relue?.panels.map((p) => p.cx)).toEqual(alignee);
+  });
+});
+
+describe('Toit terrasse (Guidé) — les reculs appliqués sont publiés sur le bloc des retraits', () => {
+  it('marge gardée : les valeurs saisies ; pleine rive : 0', () => {
+    document.body.innerHTML = '<div class="rp9-setbacks"></div>';
+    const d = () => document.querySelector<HTMLElement>('.rp9-setbacks')!.dataset;
+    peindreMargeAppliquee(document, 'keep', { lateralM: 0.6, extremityM: 0.7, parapetM: 0.8 });
+    expect([d().reculLateralM, d().reculExtremiteM, d().reculAcrotereM]).toEqual(['0.6', '0.7', '0.8']);
+    peindreMargeAppliquee(document, 'remove', { lateralM: 0.6 });
+    expect([d().reculLateralM, d().reculExtremiteM, d().reculAcrotereM]).toEqual(['0', '0', '0']);
+    document.body.innerHTML = '';
   });
 });

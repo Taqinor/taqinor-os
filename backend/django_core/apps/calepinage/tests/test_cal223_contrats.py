@@ -470,6 +470,9 @@ SANS_PRODUCTEUR_PUR = {
         'dry-run de « Resynchroniser le devis » : joue la resynchronisation réelle sur le devis en base '
         'dans un point de sauvegarde annulé — forme affirmée contre l’exemple committé par '
         'apps/calepinage/tests/test_acal_resync_annonce.py',
+    'calepinage_ecarts_devis.json':  # ACAL2178
+        'compare le calepinage au devis lié, lus en base — la forme est affirmée contre l’exemple committé '
+        'par apps/calepinage/tests/test_api_equipements.py (EcartsAvecLeDevisTest)',
     'calepinage_cible_factures.json':  # H3
         'taille tirée des factures : lit le lead et dimensionne par le moteur de devis '
         '(cible_depuis_lead) en base — la forme est affirmée contre l’exemple committé '
@@ -1076,8 +1079,8 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
         # ACAL620 — une ligne par chaîne ; null jamais 0, cause nommée.
         donnees = _charger('calepinage_evaluation_electrique.json')
         cles = sorted([
-            'chaine', 'pan', 'mppt', 'nombre_modules', 'source',
-            'voc_froid_v', 'voc_froid_limite_v', 'voc_froid_conforme',
+            'chaine', 'chaine_affichee', 'pan', 'mppt', 'nombre_modules',
+            'source', 'voc_froid_v', 'voc_froid_limite_v', 'voc_froid_conforme',
             'temperature_froide_c', 'vmp_chaud_v', 'temperature_chaude_c',
             'demarrage_v', 'demarrage_source', 'vmp_chaud_conforme', 'isc_a',
             'temperature_source', 'indetermine'])

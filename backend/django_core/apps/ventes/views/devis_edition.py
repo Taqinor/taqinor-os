@@ -191,7 +191,8 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
         raise ConflitEtat({'is_active': 'Devis accepté : il ne se désactive '
                                         'pas — révisez-le.'})
     from ..domain.modifiabilite import (
-        ENTETE, marquer_refus_edition, passe_outre_edition, verdict)
+        ENTETE, marquer_refus_edition, passe_outre_edition, phrase_du_refus,
+        verdict)
     if not verdict(instance, ENTETE)['modifiable']:
         nouveau_is_active = validated_data.get(
             'is_active', instance.is_active)
@@ -204,8 +205,8 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
                 and passe_outre_edition(instance, ENTETE, request)):
             # CI #997 — refus d'ÉTAT (corps conforme, devis figé) : 409,
             # même corps {'statut'} qu'avant (marqué pour le Directeur).
-            corps = {'statut': 'Devis figé — révisez-le (reviser) pour le '
-                               'modifier.'}
+            corps = {'statut': phrase_du_refus(instance, (
+                'Devis figé — révisez-le (reviser) pour le modifier.'))}
             if request is not None:
                 corps = marquer_refus_edition(corps, instance, request)
             raise ConflitEtat(corps)

@@ -7,6 +7,8 @@
    adopté progressivement (groupes J/P de la refonte).
    ========================================================================== */
 
+import { fuseauMaroc } from './dateLocale.js'
+
 const LOCALE = 'fr-FR'
 
 // NTI18N11 — mappe la locale du cadre i18n léger (fr/en/ar, `useI18n().
@@ -236,6 +238,12 @@ export function formatDateTime(value, { long = false, timeZone, locale } = {}) {
     day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit', ...opts,
   }).format(d)
+}
+
+/** P94-08 — `formatDateTime` à l'heure du Maroc (celle des documents), jamais celle du poste. */
+export function dateHeureMaroc(value, options = {}) {
+  const d = asDate(value)
+  return d ? formatDateTime(d, { ...options, timeZone: fuseauMaroc(d) }) : '—'
 }
 
 /**

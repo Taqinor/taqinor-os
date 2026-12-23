@@ -142,10 +142,12 @@ class InvestissementNonChiffreTest(SimpleTestCase):
         self.assertEqual(bloc['statut'], 'calcule')
         omis = _omission_investissement(bloc)
         self.assertIsNotNone(omis)
-        # AMOT85 — « non encore chiffré » (article sans prix) ou « à compléter
-        # après la visite technique » (postes hors total seulement).
+        # AMOT85 — « non encore chiffré » (total nul), « incomplet » (R92-11 :
+        # le devis porte un total) ou « à compléter après la visite
+        # technique » (postes hors total seulement).
         self.assertTrue(omis['motif'].startswith((
             'investissement non encore chiffré',
+            'investissement incomplet',
             'investissement à compléter après la visite technique')),
             omis['motif'])
         for cle in ('flux_ht', 'flux_ttc'):
@@ -181,6 +183,9 @@ class InvestissementNonChiffreTest(SimpleTestCase):
         bloc = _assembler({'ht': 1000.0, 'ttc': 1200.0}, lignes,
                           controle_lignes=True)
         self._assert_non_chiffre(bloc)
+        # R92-11 — le devis porte un total : jamais « non encore chiffré ».
+        self.assertEqual(_omission_investissement(bloc)['motif'],
+                         'investissement incomplet (aucun panneau au devis)')
 
     def test_sans_controle_des_lignes_le_meme_devis_est_chiffre(self):
         """Test-du-test : le contrôle des lignes est ce qui retient le
@@ -190,7 +195,9 @@ class InvestissementNonChiffreTest(SimpleTestCase):
         self.assertIsNone(_omission_investissement(bloc))
         self.assertIsNotNone(bloc['indicateurs']['retour_ans'])
 
-    def test_article_de_taille_a_renseigner_absent_du_devis(self):
+    def _devis_chiffre_etude_sans_prix(self, lignes=None, **reglages):
+        """Un devis de 460 000 MAD HT dont l'étude liste 4 articles « prix à
+        renseigner », aucun au devis sous le même nom."""
         from apps.ventes.tests.test_ciq210_branchement import _apercu
         apercu = _apercu('mt')
         composition = apercu['composition']
@@ -201,13 +208,116 @@ class InvestissementNonChiffreTest(SimpleTestCase):
         composition['prix_a_renseigner'].insert(0, 'Module 580 Wc')
         lignes = [_ligne('Panneau 550W générique', 400000.0, panneau=True),
                   _ligne('Onduleur réseau Huawei 50kW Triphasé', 60000.0,
-                         onduleur=True)]
-        bloc = _assembler({'ht': 460000.0, 'ttc': 552000.0}, lignes,
-                          controle_lignes=True, apercu=apercu)
+                         onduleur=True), *(lignes or [])]
+        return eco.assembler_economie_ci(
+            apercu, investissement={'ht': 460000.0, 'ttc': 552000.0},
+            lignes=lignes, mode_installation='industriel',
+            controle_lignes=True, reglages=reglages)
+
+    def test_articles_sans_prix_de_l_etude_ne_sont_pas_ceux_du_devis(self):
+        """R92-11 — « non encore chiffré (8 articles sans prix) » à côté de
+        « 253 300 MAD TTC » : les articles comptés étaient ceux de la
+        composition théorique de l'étude, pas ceux du devis."""
+        bloc = self._devis_chiffre_etude_sans_prix()
+        self.assertIsNone(_omission_investissement(bloc))
+        self.assertIsNotNone(bloc['indicateurs']['retour_ans'])
+        self.assertTrue(bloc['flux_ht']['flux'])
+
+    def test_devis_deja_envoye_garde_le_motif_recu(self):
+        """R92-11 — envoyé avant la mise en service (réglage posé par
+        ``reglages_au_niveau_du_devis``) : le motif que le client a lu."""
+        bloc = self._devis_chiffre_etude_sans_prix(sans_prix_etude=True)
         self._assert_non_chiffre(bloc)
         self.assertEqual(_omission_investissement(bloc)['motif'],
                          'investissement non encore chiffré (4 articles '
                          'sans prix)')
+
+    def test_ligne_du_devis_vraiment_sans_prix(self):
+        """R92-11 — une ligne DU devis à 0 MAD que l'étude dit sans prix, ou
+        un onduleur à 0 MAD, laisse le total incomplet : dit, jamais « non
+        chiffré ». Une prestation offerte à 0 MAD, elle, ne bloque rien."""
+        for lignes, n in (
+                ([_ligne('Module 580 Wc', 0.0)], '1 article'),
+                ([_ligne('Module 580 Wc', 0.0),
+                  _ligne('Onduleur 30 kW', 0.0, onduleur=True)], '2 articles')):
+            with self.subTest(n=n):
+                bloc = self._devis_chiffre_etude_sans_prix(lignes)
+                self._assert_non_chiffre(bloc)
+                self.assertEqual(
+                    _omission_investissement(bloc)['motif'],
+                    'investissement incomplet (%s sans prix)' % n)
+        offert = self._devis_chiffre_etude_sans_prix(
+            [_ligne('Mise en service offerte', 0.0)])
+        self.assertIsNone(_omission_investissement(offert))
+
+    def test_installation_ou_transport_a_zero_retient_le_retour(self):
+        """Lot 69 — un brouillon sans prix d'installation ou de transport imprimait un retour calculé SANS ces
+        postes, même quand l'étude ne les nomme pas ainsi. Chiffrés : le retour est servi."""
+        for noms in (('Installation',), ('Transport C&I',), ('Installation', 'Transport')):
+            with self.subTest(noms=noms):
+                bloc = self._devis_chiffre_etude_sans_prix([_ligne(nom, 0.0) for nom in noms])
+                self._assert_non_chiffre(bloc)
+                self.assertEqual(
+                    _omission_investissement(bloc)['motif'], 'investissement incomplet (%d article%s sans prix)' % (
+                        len(noms), 's' if len(noms) > 1 else ''))
+                chiffre = self._devis_chiffre_etude_sans_prix([_ligne(nom, 1000.0) for nom in noms])
+                self.assertIsNone(_omission_investissement(chiffre))
+
+    def test_onduleur_a_zero_d_un_devis_deja_envoye_garde_son_retour(self):
+        """Lot 69 — étude sans article à renseigner, onduleur du devis à 0 MAD : envoyé avant, le client garde
+        retour et flux ; un brouillon les retient."""
+        from apps.ventes.tests.test_ciq210_branchement import _apercu
+
+        def bloc(**reglages):
+            apercu = _apercu('mt')
+            apercu['composition'].update(prix_a_renseigner=[], a_chiffrer_visite=[])
+            return eco.assembler_economie_ci(
+                apercu, investissement={'ht': 400000.0, 'ttc': 480000.0}, mode_installation='industriel',
+                lignes=[_ligne('Panneau 550W générique', 400000.0, panneau=True),
+                        _ligne('Onduleur 50 kW', 0.0, onduleur=True)],
+                controle_lignes=True, reglages=reglages)
+        self._assert_non_chiffre(bloc())
+        recu = bloc(sans_prix_etude=True)
+        self.assertIsNone(_omission_investissement(recu))
+        self.assertIsNotNone(recu['indicateurs']['retour_ans'])
+
+    def test_seul_un_devis_deja_envoye_garde_les_articles_de_l_etude(self):
+        """R92-11 — brouillon et devis envoyé après la mise en service lisent
+        leurs propres lignes ; envoyé avant, il garde ce qu'il a reçu."""
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.domain import regles_calcul as rc
+        avant = datetime(2026, 12, 20, 9, 0, tzinfo=timezone.utc)
+        instant = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)
+        apres = datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc)
+        incomplete = {'etude_ci': {'composition': {
+            'prix_a_renseigner': ['Transport']}}}
+
+        def garde(etude=incomplete, **champs):
+            return 'sans_prix_etude' in self._reglages(SimpleNamespace(**dict(
+                {'date_creation': avant, 'mode_installation': 'commercial',
+                 'etude_params': etude, 'date_envoi': None,
+                 'regles_calcul': rc.REGLES_COURANTES}, **champs)))
+        with mock.patch.object(rc, 'instant_sans_prix_du_devis',
+                               return_value=instant):
+            self.assertFalse(garde(statut='brouillon'))
+            self.assertTrue(garde(statut='envoye', date_envoi=avant))
+            self.assertTrue(garde(statut='accepte'))
+            self.assertFalse(garde(statut='envoye', date_envoi=apres))
+            # Lot 69 — sans article à renseigner aussi : un onduleur à 0 MAD ne retire pas un retour déjà reçu.
+            self.assertTrue(garde({}, statut='envoye', date_envoi=avant))
+            self.assertFalse(garde({}, statut='brouillon'))
+            self.assertFalse(garde({}, statut='envoye', date_envoi=apres))
+        with mock.patch.object(rc, 'instant_sans_prix_du_devis',
+                               return_value=None):
+            self.assertTrue(garde(statut='envoye', date_envoi=apres))
+
+    def _reglages(self, devis):
+        reglages = {}
+        eco.reglages_au_niveau_du_devis(reglages, devis)
+        return reglages
 
     def test_article_de_taille_a_chiffrer_apres_visite(self):
         from apps.ventes.tests.test_ciq210_branchement import _apercu

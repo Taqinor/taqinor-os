@@ -145,6 +145,23 @@ class TableTest(unittest.TestCase):
         self.assertIn('tr.non-source td.poste{background:#f2f2f2;}',
                       CSS_SECTION)
 
+    def test_la_table_des_pertes_a_des_largeurs_fixes(self):
+        """En mise en page automatique, « anywhere » sur de longs textes
+        rendait le rapport plus lent que la coupure du serveur (120 s)."""
+        from apps.calepinage.services.rapport.pertes import CSS_SECTION
+
+        self.assertIn('.pertes-cascade{table-layout:fixed;}', CSS_SECTION)
+        # Une URL longue se coupe toujours dans sa cellule.
+        self.assertIn('overflow-wrap:anywhere;', CSS_SECTION)
+        self.assertNotIn('overflow-wrap:break-word', CSS_SECTION)
+        self.assertIn('.pertes-cascade th.kwh{width:12%;white-space:normal;}',
+                      CSS_SECTION)
+        self.assertIn('.table-iam .pertes-cascade{width:auto;'
+                      'table-layout:auto;}', CSS_SECTION)
+        # La liste plate ne reste pas sur une ligne (source hors page).
+        self.assertIn('.pertes-cascade.pertes-plates tr>:nth-child(n)'
+                      '{white-space:normal;', CSS_SECTION)
+
     def test_une_etape_omise_dit_omis_et_son_motif_jamais_zero(self):
         ligne = re.search(r'<tr[^>]*data-etape="spectral">.*?</tr>',
                           self.html).group(0)
@@ -375,7 +392,7 @@ class MotifsLisiblesTest(unittest.TestCase):
 
     def test_le_rapport_imprime_le_constat_batterie_sans_consigne(self):
         """Reprise lot 22 — la section « autoconsommation » du rapport d'étude
-        (remis au client) imprime le motif rangé tel quel : le constat, jamais
+        (remis au client) imprime le constat du motif rangé, jamais
         une consigne d'installateur (ni geste, ni champ à renseigner)."""
         from apps.calepinage.services.etapes.batterie import (
             CLE_CONTEXTE, MOTIF_SANS_DECLARATION, _omission,
@@ -388,7 +405,12 @@ class MotifsLisiblesTest(unittest.TestCase):
                          champ=f'{CLE_CONTEXTE}.groupes')
         html = html_de_section({'resultat': {'batterie': bloc},
                                 'langue': 'fr'})
-        self.assertIn(escape(MOTIF_SANS_DECLARATION.strip()), html)
+        # R92-08 (c57933de75) — le constat reste ; la phrase qui s'adresse à
+        # l'équipe (« la proposition faite au client ») ne sort plus.
+        constat, suite = MOTIF_SANS_DECLARATION.strip().split(' : la batterie', 1)
+        attendu = '%s : la batterie%s.' % (constat, suite.split('.', 1)[0])
+        self.assertIn(escape(attendu), html)
+        self.assertNotIn('proposition faite au client', html)
         for consigne in ('ajoutez', 'relancez', 'choisissez',
                          'Champ manquant', 'À renseigner', 'devis lié'):
             self.assertNotIn(consigne, html)

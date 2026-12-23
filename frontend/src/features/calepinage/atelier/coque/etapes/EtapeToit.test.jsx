@@ -686,10 +686,14 @@ describe('Étape Toit — sur la carte', () => {
       expect(getComputedStyle(vue).flexShrink).toBe('0')
       for (const b of outils) expect(ordre(vue)).toBeLessThan(ordre(b))
       expect(ordre(vue)).toBeLessThan(ordre(filets[filets.length - 1]))
-      for (const b of outils) expect(ordre(filets[filets.length - 1])).toBeLessThan(ordre(b))
+      for (const b of outils) expect(ordre(filets[filets.length - 1])).toBeLessThan(ordre(b)); expect(ordre(outils.find((b) => b.getAttribute('aria-label') === 'Annuler'))).toBeLessThan(ordre(outils[0])) // P101-03 : « Annuler » devant
     } finally { style.remove() }
   })
 
+  it('P89-3 — outils fermés : dessiner est inactif avec sa raison ; sélectionner, mesurer et changer de vue restent ouverts', () => {
+    rendre({ outilsFermes: true }, (h) => { h.querySelector('#rp9-layout-undo').disabled = false })
+    expect(within(surCarte).getAllByRole('button').filter((b) => b.disabled && /^Lecture seule/.test(b.title)).map((b) => b.getAttribute('aria-label'))).toEqual(['Ajouter un pan', 'Ajouter un obstacle', 'Annuler', 'Rétablir'])
+  })
   it('chaque outil clique le VRAI contrôle du constructeur', async () => {
     rendre()
     const barre = within(surCarte).getByRole('toolbar')
@@ -1519,7 +1523,7 @@ describe('ACAL1835 — tablette étroite (820 px) : barre d’outils, Soleil et 
       expect(prop(820, barre, 'right')).toBe('16px')
       expect(prop(820, barre, 'max-width')).toBe('calc(100% - 32px)')
       expect(prop(820, barre, 'overflow-x')).toBe('auto')
-      expect(prop(820, barre.querySelector('[role="group"]'), 'order')).toBe('-2')
+      expect(prop(820, barre.querySelector('[role="group"]'), 'order')).toBe('-3') // P101-03 : Plan / 3D, son filet (-2), Annuler / Rétablir (-1), le reste (0)
       expect(prop(820, barre.querySelector('button'), 'flex-shrink')).toBe('0')
       const soleil = hote.querySelector('.cal-toit-soleil')
       expect(prop(820, soleil, 'left')).toBe('16px')

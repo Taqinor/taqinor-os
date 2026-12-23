@@ -310,7 +310,7 @@ test('ACAL1810 : relevé terminé hors ligne, envoyé seul au retour du réseau'
   await page.getByTestId('releve-largeur').fill('8,6')
   await context.setOffline(true)
   await page.getByTestId('releve-terminer').tap()
-  await expect(page.getByTestId('releve-message')).toHaveText('Relevé gardé sur ce téléphone : il partira au retour du réseau.')
+  await expect(page.getByTestId('releve-message')).toHaveText('Relevé gardé sur cet appareil : il partira au retour du réseau.')
   await context.setOffline(false)
   await expect(page.getByTestId('releve-message')).toHaveText('Relevé envoyé.', { timeout: 15_000 })
   await expect(async () => {

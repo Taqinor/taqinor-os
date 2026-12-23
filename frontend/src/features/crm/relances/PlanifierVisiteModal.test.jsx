@@ -73,6 +73,21 @@ describe('R2-06 PlanifierVisiteModal — créneaux demandés par le client', () 
   })
 })
 
+describe('PlanifierVisiteModal — durée entière', () => {
+  it('« 6,5 » n’est jamais lu comme 65 : rien ne part', async () => {
+    monter()
+    await waitFor(() => expect(screen.getByLabelText(/Date prévue/)).toBeInTheDocument())
+    fireEvent.change(screen.getByLabelText(/Date prévue/), { target: { value: '2026-12-10' } })
+    fireEvent.change(screen.getByLabelText(/Heure de début/), { target: { value: '09:30' } })
+    const champ = screen.getByLabelText(/Durée/)
+    fireEvent.change(champ, { target: { value: '6,5' } })
+    fireEvent.blur(champ)
+    fireEvent.submit(champ.closest('form'))
+    expect(screen.getByRole('alert')).toHaveTextContent('« 6,5 » : nombre entier attendu')
+    expect(crmApi.planifierVisiteLead).not.toHaveBeenCalled()
+  })
+})
+
 describe('AVIS10 PlanifierVisiteModal — créneau', () => {
   const choisirDate = async () => {
     await waitFor(() => expect(screen.getByRole('option', { name: 'Youssef Technicien' })).toBeInTheDocument())

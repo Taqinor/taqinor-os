@@ -6,6 +6,7 @@
     "chaines": [
       {
         "chaine": "CH1",
+        "chaine_affichee": 1,
         "modules": 10,
         "voc_attendu_v": 495.0,
         "isc_attendu_a": 13.9,

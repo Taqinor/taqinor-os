@@ -31,8 +31,12 @@ test('QJR602 — plus aucun avis de palier dans DevisTab.jsx', () => {
 })
 
 test('QJR41 — le champ EZ5 « ne rejette ni n\'arrondit jamais une saisie » reste intact', () => {
-  assert.match(SRC, /ce champ ne rejette ni n'arrondit jamais une saisie/)
-  assert.match(SRC, /value=\{kwcCible\}\s*\n\s*onChange=\{\(e\) => setKwcCible\(e\.target\.value\)\}/,
+  // 373ae0850c — jamais arrondie ; illisible, la saisie le dit et retient le devis.
+  assert.match(SRC, /Jamais\s+arrondie ; illisible, elle le dit et retient le devis/)
+  assert.match(SRC, /querySelector\('#lw-devis-kwc\[data-refus\]'\)\) return/)
+  // 1ee2d72025 — décimal à la virgule ou au point : le champ est un `ChampDecimal` (garde la saisie telle quelle).
+  assert.match(SRC, /<ChampDecimal\s*\n\s*id="lw-devis-kwc"/)
+  assert.match(SRC, /value=\{kwcCible\}\s*\n\s*onValue=\{setKwcCible\}/,
     'le champ doit continuer à porter/écrire la saisie brute, sans arrondi')
 })
 

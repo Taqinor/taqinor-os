@@ -57,6 +57,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { ViewerModel, ViewerZone } from '../../lib/proposition';
+import { TEINTE_OBSTACLE } from '../../lib/proposition/champSol';
 // Drapé satellite : on RÉUTILISE la géométrie d'image pure de lib/roofConfig.ts
 // (mêmes fonctions que l'outil interne scene3d.ts — centre+zoom déterministes,
 // étendue calculée, UV Mercator). Module PUR (~200 lignes, zéro dépendance) :
@@ -508,6 +509,14 @@ function buildGroundPlane(
   disposables.push(geo, mat);
 }
 
+/** P97-01 — teinte du terrain sous un champ au sol (la légende de la page la reprend). */
+export const COULEUR_TERRAIN = 0x7d9a72;
+
+/** P97-01 — hauteur (m) du support : le toit du bâtiment, ou le terrain pour un champ au sol. */
+function hauteurPose(zone: Pick<ViewerZone, 'auSol'>): number {
+  return zone.auSol ? 0 : WALL_H_M;
+}
+
 /** Construit tous les meshes d'une zone dans `root`. Renvoie les ressources à libérer. */
 export function buildZone(
   root: THREE.Group,
@@ -523,12 +532,15 @@ export function buildZone(
   ring.forEach(([x, y], i) => (i === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)));
   shape.closePath();
 
-  // Bâtiment (mêmes teintes de lecture que le builder — valeurs dupliquées).
-  const buildingMat = new THREE.MeshStandardMaterial({ color: 0xe2e7f2, roughness: 0.85, metalness: 0 });
-  const buildingGeo = new THREE.ExtrudeGeometry(shape, { depth: WALL_H_M, bevelEnabled: false });
-  const building = new THREE.Mesh(buildingGeo, buildingMat);
-  root.add(building);
-  disposables.push(buildingGeo, buildingMat);
+  const baseM = hauteurPose(zone);
+  if (baseM > 0) {
+    // Bâtiment (mêmes teintes de lecture que le builder — valeurs dupliquées).
+    const buildingMat = new THREE.MeshStandardMaterial({ color: 0xe2e7f2, roughness: 0.85, metalness: 0 });
+    const buildingGeo = new THREE.ExtrudeGeometry(shape, { depth: baseM, bevelEnabled: false });
+    const building = new THREE.Mesh(buildingGeo, buildingMat);
+    root.add(building);
+    disposables.push(buildingGeo, buildingMat);
+  }
 
   const az = zone.azimuthDeg * DEG2RAD;
   const f: [number, number] = [Math.sin(az), Math.cos(az)];
@@ -554,9 +566,9 @@ export function buildZone(
   if (drape) setEnuUVs(deckGeo, drape.spec);
   const deckMat = drape
     ? new THREE.MeshStandardMaterial({ color: 0xffffff, map: drape.texture, roughness: 0.95, metalness: 0 })
-    : new THREE.MeshStandardMaterial({ color: 0xb9bfca, roughness: 0.95, metalness: 0 });
+    : new THREE.MeshStandardMaterial({ color: zone.auSol ? COULEUR_TERRAIN : 0xb9bfca, roughness: 0.95, metalness: 0 });
   const deck = new THREE.Mesh(deckGeo, deckMat);
-  deck.position.z = WALL_H_M + 0.02;
+  deck.position.z = baseM + 0.02;
   root.add(deck);
   disposables.push(deckGeo, deckMat);
 
@@ -582,7 +594,7 @@ export function buildZone(
       side: THREE.DoubleSide,
     });
     const skirt = new THREE.Mesh(skirtGeo, skirtMat);
-    skirt.position.z = WALL_H_M;
+    skirt.position.z = baseM;
     root.add(skirt);
     disposables.push(skirtGeo, skirtMat);
   }
@@ -590,10 +602,10 @@ export function buildZone(
   // Obstacles : boîtes discrètes (lecture seule, non manipulables).
   for (const o of zone.obstaclesENU) {
     const geo = new THREE.BoxGeometry(o.widthM, o.lengthM, 0.9);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x9aa3b4, roughness: 0.8, metalness: 0 });
+    const mat = new THREE.MeshStandardMaterial({ color: TEINTE_OBSTACLE, roughness: 0.8, metalness: 0 });
     const mesh = new THREE.Mesh(geo, mat);
     const zTop = pitched ? pitchedRiseAt(o.x, o.y, f, dEave, tiltRad) : 0;
-    mesh.position.set(o.x, o.y, WALL_H_M + zTop + 0.45);
+    mesh.position.set(o.x, o.y, baseM + zTop + 0.45);
     root.add(mesh);
     disposables.push(geo, mat);
   }
@@ -635,8 +647,8 @@ export function buildZone(
     for (let i = 0; i < zone.panels.length; i++) {
       const p = zone.panels[i];
       const zBase = pitched
-        ? WALL_H_M + 0.02 + pitchedRiseAt(p.x, p.y, f, dEave, tiltRad) + 0.06
-        : WALL_H_M + FLAT_STAND_M + rise / 2 + 0.07;
+        ? baseM + 0.02 + pitchedRiseAt(p.x, p.y, f, dEave, tiltRad) + 0.06
+        : baseM + FLAT_STAND_M + rise / 2 + 0.07 + (p.z ?? 0);
       pos.set(p.x, p.y, zBase);
       m.compose(pos, p.face === 'E' ? qDown : qUp, scl);
       im.setMatrixAt(i, m);
@@ -671,9 +683,9 @@ export const PIED_SECTION_M = 0.04;
  * (`flush`), le pan en pente, ou l'inclinaison dessinée nulle ou non numérique. Matrices unitaires (boîte de hauteur 1)
  * mises à l'échelle de chaque pied.
  */
-export function matricesPiedsChassis(zone: Pick<ViewerZone, 'flush' | 'roofType' | 'tiltDeg'>, poses: readonly THREE.Matrix4[], slopeLenM: number): THREE.Matrix4[] {
+export function matricesPiedsChassis(zone: Pick<ViewerZone, 'flush' | 'roofType' | 'tiltDeg' | 'auSol'>, poses: readonly THREE.Matrix4[], slopeLenM: number): THREE.Matrix4[] {
   if (zone.flush || zone.roofType === 'pitched' || !(Number.isFinite(zone.tiltDeg) && zone.tiltDeg > 0) || !(slopeLenM > 0)) return [];
-  const dalle = WALL_H_M + 0.02;
+  const dalle = hauteurPose(zone) + 0.02;
   const pieds: THREE.Matrix4[] = [];
   const bord = new THREE.Vector3();
   const id = new THREE.Quaternion();
@@ -700,6 +712,8 @@ export function createRoofViewer(
   if (!webglAvailable()) return null;
   if (!model || !Array.isArray(model.zones) || model.zones.length === 0) return null;
 
+  const solSeul = model.zones.every((z) => z.auSol);
+  const cibleM = solSeul ? 0 : WALL_H_M;
   const canvas = document.createElement('canvas');
   canvas.style.position = 'absolute';
   canvas.style.inset = '0';
@@ -710,7 +724,7 @@ export function createRoofViewer(
   // gestionnaire keydown ci-dessous). aria-label documente les DEUX modes.
   canvas.setAttribute(
     'aria-label',
-    'Vue 3D interactive de votre toiture — faites glisser pour tourner, pincez ou molette pour zoomer ; flèches pour tourner, + ou − pour zoomer au clavier',
+    `Vue 3D interactive ${solSeul ? 'de votre champ solaire au sol' : 'de votre toiture'} — faites glisser pour tourner, pincez ou molette pour zoomer ; flèches pour tourner, + ou − pour zoomer au clavier`,
   );
   canvas.setAttribute('role', 'img');
   canvas.tabIndex = 0;
@@ -770,7 +784,7 @@ export function createRoofViewer(
   const radius = Math.max(model.radiusM, 6);
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, radius * 40);
   camera.up.set(0, 0, 1); // Z vertical (frame ENU)
-  camera.position.set(radius * 1.2, -radius * 1.6, radius * 1.3 + WALL_H_M);
+  camera.position.set(radius * 1.2, -radius * 1.6, radius * 1.3 + cibleM);
 
   function buildRenderer(): boolean {
     try {
@@ -794,7 +808,7 @@ export function createRoofViewer(
   }
 
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 0, WALL_H_M);
+  controls.target.set(0, 0, cibleM);
   controls.enableDamping = !opts.reducedMotion;
   controls.dampingFactor = 0.08;
   controls.autoRotate = false; // jamais de rotation automatique (lecture calme)

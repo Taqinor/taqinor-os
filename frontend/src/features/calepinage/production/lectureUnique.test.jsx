@@ -1,16 +1,16 @@
 /* ACAL2075 — à l'entrée en Expert, les trois lectures de `resultat/` de l'étape Résultats (onglet Production, bandeau de
    provenance, diagramme de pertes) passent par la lecture partagée : UNE requête pour les trois, pas trois. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+import { act, configure, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { formatDate } from '../../../lib/format'
+import { formatDate, dateHeureMaroc } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
     calepinages: {
       resultat: vi.fn(), exportCsv: vi.fn(), simuler: vi.fn(), diagrammeEnergie: vi.fn(), explications: vi.fn(),
-      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(),
+      entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), designContext: vi.fn(), cibleFactures: vi.fn(), pertes: vi.fn(),
     },
     moteur: { resultat: vi.fn() },
     parametres: { get: vi.fn(), update: vi.fn(), profilDepart: vi.fn() },
@@ -24,6 +24,9 @@ import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './Pa
 import { publierConceptionRefusee } from './refusPublie'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
+import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
+import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
+import { declarerSource } from '../atelier/simulationFraiche'
 import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
 
 beforeEach(() => {
@@ -112,8 +115,8 @@ describe('Simulation périmée relancée, job en échec sur un refus de la conce
   })
 
   it('lot 70 (calepinage 798) — un prix C&I à renseigner (champ « composition ») est dit UNE fois, en alerte', async () => {
-    const motif = "Le moteur n'a pas pu recalculer cette conception : Prix à renseigner avant un devis automatique C&I : "
-      + 'Pose des modules. À régler par un administrateur dans Paramètres › Devis › Prestations C&I.'
+    const motif = "Le moteur n'a pas pu recalculer cette conception : Prix à renseigner avant un devis automatique commerce et industrie : "
+      + 'Pose des modules. À régler par un administrateur dans Paramètres › Devis › Prestations commerce et industrie.'
     calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 4, kind: 'calepinage', nature: 'simulation' } })
     calepinageApi.moteur.resultat.mockResolvedValueOnce({
       data: { job_id: 4, statut: 'failed', progress_pct: 100, resultat: null, message_erreur: motif,
@@ -372,5 +375,91 @@ describe('PanneauProduction — total des pertes partiel (lot 66)', () => {
     rendre()
     await screen.findByTestId('cal236-panneau')
     expect(screen.queryByTestId('lot66-pertes-partielles')).toBeNull()
+  })
+})
+
+/* Lot 73 (P87-4) — un refus qui nomme un champ de la fiche du lead dit où le corriger et y mène. */
+describe('Refus de la conception qui nomme un champ de la fiche (P87-4)', () => {
+  it('« (à corriger : …) Ouvrir la fiche du lead » pointe la fiche sur ce champ', async () => {
+    const { data } = reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus_champ')
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: { id: 78, lead: 12 } } })
+    render(<MemoryRouter><AlerteConceptionRefusee calepinageId={78}
+      donnees={{ conception_refusee: { champ: '', motif: `Recalcul impossible : ${data.refus}` } }} /></MemoryRouter>)
+    const correction = await screen.findByTestId('cal-correction-fiche')
+    expect(correction).toHaveTextContent(`(à corriger : ${data.refus_objet})`)
+    expect(within(correction).getByRole('link', { name: 'Ouvrir la fiche du lead' }))
+      .toHaveAttribute('href', '/crm/leads/12?champ=jours_ouverture')
+  })
+})
+
+/* Lot 73 (P87-2) — un échec dit QUAND, propose « Réessayer » (la même simulation), et un second échec se voit. */
+describe('Échec de simulation : heure et nouvel essai (P87-2)', () => {
+  it('PVGIS injoignable : heure servie, « Réessayer » relance, la nouvelle heure remplace l’ancienne', async () => {
+    const motif = 'PVGIS est injoignable ou trop lent à répondre.'
+    const echec = (le) => ({ data: { job_id: 5, statut: 'failed', progress_pct: 5, resultat: null, message_erreur: motif,
+      termine_le: le, elements: [{ statut: 'failed', champ: 'production', motif }] } })
+    const [premier, second] = ['2026-12-22T19:35:12+01:00', '2026-12-22T19:41:40+01:00']
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 5, kind: 'calepinage', nature: 'simulation' } })
+    calepinageApi.moteur.resultat.mockResolvedValueOnce(echec(premier)).mockResolvedValueOnce(echec(second))
+    render(<MemoryRouter><BoutonCalculer calepinageId={44} intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    expect(await screen.findByTestId('cal-echec-heure')).toHaveTextContent(dateHeureMaroc(premier))
+    fireEvent.click(screen.getByTestId('calx48-reessayer'))
+    await waitFor(() => expect(screen.getByTestId('cal-echec-heure')).toHaveTextContent(dateHeureMaroc(second)))
+    expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(44, { forcer: true })
+  })
+})
+
+/* D-ACAL-316 — devis envoyé ou accepté sans donnée de chaleur : la note interne servie est affichée, absente sinon. */
+describe('PanneauProduction — note interne d’un devis déjà reçu par le client (ACAL2180)', () => {
+  const rendre = (note) => {
+    const { data } = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...data, ...note } })
+    render(<MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>)
+    return screen.findByTestId('cal236-total')
+  }
+
+  it('sans note : rien ; avec note : elle est dite et le total reste affiché', async () => {
+    await rendre({ note_interne: null })
+    expect(screen.queryByTestId('cal-note-interne')).toBeNull()
+    cleanup()
+    await rendre({ note_interne: 'Fiche sans donnée de chaleur.' })
+    expect(screen.getByTestId('cal-note-interne')).toHaveTextContent('Fiche sans donnée de chaleur.')
+  })
+})
+
+/* Lot 25 (critique K, A2) — le résultat que l'étape Résultats relit n'est publié que s'il vaut pour la version COURANTE de la
+   pose (même porte que `relireResultatPartage`) : une lecture partie avant un enregistrement ne devient jamais « fraîche ». */
+describe('Étape Résultats — publication versionnée du résultat lu (critique K, A2)', () => {
+  const COMPLET = () => exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+  const rendre = () => render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+  beforeEach(() => {
+    configure({ asyncUtilTimeout: 8000 })
+    oublierLecturesServies()
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  })
+  afterEach(() => { configure({ asyncUtilTimeout: 1000 }) })
+
+  it('une réponse partie avant un enregistrement n’est pas publiée ; la lecture repart sur la version courante', async () => {
+    const { ecouterResultat } = await import('../atelier/simulationFraiche')
+    const ancienne = COMPLET()
+    ancienne.production.total.p50_kwh = 11111
+    const recente = COMPLET()
+    recente.production.total.p50_kwh = 22222
+    let rendreAncienne
+    calepinageApi.calepinages.resultat
+      .mockReturnValueOnce(new Promise((ok) => { rendreAncienne = ok }))
+      .mockResolvedValue({ data: recente })
+    declarerSource(1, '1|v1')
+    const publies = []
+    const arret = ecouterResultat(1, (r) => publies.push(r.production.total.p50_kwh))
+    rendre()
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1))
+    declarerSource(1, '1|v2') // un enregistrement survient pendant la lecture
+    rendreAncienne({ data: ancienne })
+    await waitFor(() => expect(publies).toContain(22222))
+    expect(publies).not.toContain(11111)
+    arret()
   })
 })

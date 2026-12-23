@@ -271,7 +271,7 @@ def _conception_divergente_du_devis(devis) -> bool:
 
 
 def _planche_calepinage(devis):
-    """CAL182 — la PLANCHE COTÉE du calepinage de ce devis : (svg, empreinte).
+    """CAL182 — la PLANCHE COTÉE du calepinage de ce devis (svg).
 
     Le PDF client n'emportait que l'AFFICHE du calepinage
     (``_roof_render_data_uri`` — une image sans cotes et sans cartouche) : le
@@ -285,13 +285,11 @@ def _planche_calepinage(devis):
     Imports FONCTION-LOCAUX, comme ``_sld_svg`` : le moteur vendorisé ne charge
     aucune app tierce au démarrage.
 
-    L'empreinte est composée SANS date (``moment=None``) : deux rendus de la
-    même conception produisent le même document, au caractère près. Le hash
-    court et la version du moteur sont ceux qui sont STOCKÉS sur le
-    calepinage — jamais recalculés ici (une seconde façon de calculer la même
-    empreinte serait une seconde vérité).
+    ``piece_client=True`` : la planche du devis ne porte ni empreinte, ni version
+    du moteur, ni source interne d'une zone, ni échelle d'un tirage A3 (la page
+    est un A4). Deux rendus de la même conception sont identiques.
 
-    ``('', '')`` dès que le devis n'a pas de calepinage, que la conception est
+    ``''`` dès que le devis n'a pas de calepinage, que la conception est
     trop pauvre pour être dessinée (``PlancheRefusee``) ou que le rendu échoue :
     la page est alors OMISE, jamais rendue blanche.
     """
@@ -306,7 +304,7 @@ def _planche_calepinage(devis):
         calepinage = _lire_calepinage(getattr(devis, 'pk', None),
                                       getattr(devis, 'company', None))
         if calepinage is None:
-            return "", ""
+            return ""
         # D-ACAL-149 / D-ACAL-194 — seul un devis SIGNÉ électroniquement avant la date
         # garde la pente d'un toit plat signée (la valeur du curseur) ; sinon 0.
         toit_plat = toit_plat_ouvert(devis)
@@ -317,31 +315,23 @@ def _planche_calepinage(devis):
                                        getattr(devis, 'company', None))
         if figee is not None:
             if not figee.get('roof_layout'):
-                return "", ""
-            empreinte = _calepinage_services.texte_d_empreinte(
-                figee.get('layout_hash', ''), '', None)
-            svg = _calepinage_services.rendre_planche_svg(
-                calepinage, pied=empreinte,
+                return ""
+            return _svg_planche_inline(_calepinage_services.rendre_planche_svg(
+                calepinage, piece_client=True,
                 document=figee['roof_layout'],
-                toit_plat_corrige=toit_plat) or ""
-            return _svg_planche_inline(svg), empreinte
+                toit_plat_corrige=toit_plat) or "")
         # ACAL968 (D-ACAL-37) — un devis qui ne chiffre qu'une partie des
         # surfaces imprime la planche de SA copie (les seules surfaces vendues).
         from apps.ventes.selectors_calepinage import surfaces_chiffrees_du_devis
         partiel = surfaces_chiffrees_du_devis(devis) is not None
-        empreinte = _calepinage_services.texte_d_empreinte(
-            getattr(devis if partiel else calepinage, 'layout_hash', ''),
-            getattr(calepinage, 'version_moteur', ''),
-            None)
-        svg = _calepinage_services.rendre_planche_svg(
-            calepinage, pied=empreinte,
+        return _svg_planche_inline(_calepinage_services.rendre_planche_svg(
+            calepinage, piece_client=True,
             document=devis.roof_layout if partiel else None,
-            toit_plat_corrige=toit_plat) or ""
-        return _svg_planche_inline(svg), empreinte
+            toit_plat_corrige=toit_plat) or "")
     except Exception:  # noqa: BLE001 — une planche absente ne casse pas un PDF (D-ENF22-BLE001)
         logger.warning("CAL182: planche de calepinage indisponible pour le "
                        "devis %s", getattr(devis, "pk", None))
-        return "", ""
+        return ""
 
 
 def ajouter_artefacts_rendu(data, devis, opts, pdf_options, layout_stale,
@@ -441,11 +431,10 @@ def ajouter_artefacts_rendu(data, devis, opts, pdf_options, layout_stale,
     # dégrade gracieusement — exactement comme l'étude et l'annexe : la page
     # n'est ni rendue ni comptée, jamais rendue blanche.
     if _veut_planche and not _page_retiree:
-        _planche_svg, _planche_empreinte = _planche_calepinage(devis)
+        _planche_svg = _planche_calepinage(devis)
         if _planche_svg:
             data["include_calepinage"] = True
             data["calepinage_svg"] = _planche_svg
-            data["calepinage_empreinte"] = _planche_empreinte
             # QJR666 (décision fondateur 01/10) — le gabarit résidentiel
             # n'ajoute la planche que sur une demande EXPLICITE (jamais sous
             # l'AUTO) : la clé n'existe que dans ce cas.

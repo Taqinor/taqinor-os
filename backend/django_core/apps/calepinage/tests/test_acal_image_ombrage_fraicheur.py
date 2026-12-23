@@ -67,7 +67,8 @@ class ImageOmbrageFraicheurTest(BaseApiCalepinage):
         self.calepinage.refresh_from_db()
         autonome = _html_du_rapport_ombrage(self.calepinage)
         section = section_ombrage.html_de_section(
-            {'resultat': {'calepinage': self.calepinage.pk}})
+            {'resultat': {'calepinage': self.calepinage.pk},
+             'company_id': self.calepinage.company_id})
         return autonome, section
 
     def _modifier_la_conception(self):

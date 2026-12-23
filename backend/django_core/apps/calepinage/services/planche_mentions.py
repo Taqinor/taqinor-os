@@ -1,0 +1,144 @@
+"""Mentions écrites de la planche « Plan de pose » (voisin de ``planche.py``).
+
+Les versants d'une pose est-ouest (R92-14), lus comme le devis et mis en mots,
+l'orientation d'un pan, et la date d'émission du pied de planche (R92-10).
+"""
+from __future__ import annotations
+
+from core.calepinage.pans_poses import lire_pans, orientation_du_pan
+
+#: R92-14 — les huit points cardinaux, en mots, depuis le nord (sens horaire).
+_POINTS_CARDINAUX = ('Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ouest',
+                     'Ouest', 'Nord-Ouest')
+
+
+def _versants_est_ouest(roof_layout, zone):
+    """R92-14 — les versants d'une pose est-ouest, lus comme le devis.
+
+    ``[{'nom', 'modules', 'kwc'}]``. Le compte et les kWc viennent des faces
+    DÉCLARÉES sur les panneaux (``orientation_du_pan``) et du kWc du pan
+    (``lire_pans``). Sans face déclarée, ``modules`` et ``kwc`` valent ``None``
+    (aucun partage supposé n'est imprimé).
+    """
+    faces = orientation_du_pan(zone).get('faces') or ()
+    if not faces:
+        return []
+    seul = dict(roof_layout, zones=[zone], poseSurfaces=[])
+    lus = lire_pans(seul)
+    kwc = lus[0]['kwc'] if lus else None
+    versants = []
+    for face in faces:
+        connu = not face['hypothese']
+        versants.append({
+            'nom': _POINTS_CARDINAUX[int((face['azimut_deg'] + 22.5) // 45) % 8],
+            'modules': face['modules'] if connu else None,
+            'kwc': kwc * face['part'] if connu and kwc else None,
+        })
+    return versants
+
+
+def _texte_d_un_versant(versant):
+    """« versant Est : 8 panneaux, 4,4 kWc » — les absences OMISES."""
+    chiffres = []
+    if versant.get('modules'):
+        chiffres.append('%d panneau%s' % (versant['modules'],
+                                          'x' if versant['modules'] > 1 else ''))
+    if versant.get('kwc'):
+        chiffres.append('%s kWc' % ('%.2f' % versant['kwc'])
+                        .rstrip('0').rstrip('.').replace('.', ','))
+    if not chiffres:
+        return 'versant %s' % versant['nom']
+    return 'versant %s : %s' % (versant['nom'], ', '.join(chiffres))
+
+
+def _degres(valeur):
+    """« 180° » / « 15,5° » — jamais un entier forcé sur une mesure décimale."""
+    nombre = float(valeur)
+    if abs(nombre - round(nombre)) < 0.05:
+        return '%d°' % int(round(nombre))
+    return ('%.1f' % nombre).replace('.', ',') + '°'
+
+
+def _texte_d_orientation(pan):
+    """« Pan Sud — azimut 180° · inclinaison 15° », les absences OMISES.
+
+    Un pan dont l'azimut n'est pas connu n'affiche PAS « 0° » : il n'affiche
+    pas d'azimut. Le zéro d'une mesure absente est un mensonge lisible.
+    """
+    mentions = [_texte_d_un_versant(v) for v in pan.get('versants') or ()]
+    if not mentions and pan.get('azimut_deg') is not None:
+        mentions.append('azimut %s' % _degres(pan['azimut_deg']))
+    if pan.get('pente_deg') is not None:
+        mentions.append('inclinaison %s' % _degres(pan['pente_deg']))
+    if not mentions:
+        return ''
+    nom = pan.get('libelle') or pan.get('repere') or ''
+    return '%s — %s' % (nom, ' · '.join(mentions)) if nom \
+        else ' · '.join(mentions)
+
+
+#: P96-12 — le nom d'un obstacle sur un plan (mêmes mots que l'atelier).
+NOMS_D_OBSTACLES = {
+    'cheminee': 'Cheminée', 'ventilation': 'VMC',
+    'chien_assis': 'Chien-assis', 'edicule': 'Édicule', 'antenne': 'Antenne',
+    'lanterneau': 'Lanterneau', 'exutoire': 'Exutoire',
+    'climatiseur': 'Climatiseur', 'citerne': 'Citerne',
+    'garde_corps': 'Garde-corps', 'joint_dilatation': 'Joint de dilatation',
+}
+
+
+def _coins_d_obstacle(obstacle):
+    x, y = obstacle['x'], obstacle['y']
+    x1, y1 = x + obstacle['largeur'], y + obstacle['hauteur']
+    return ((x, y), (x1, y), (x1, y1), (x, y1))
+
+
+def _nom_d_obstacle(obstacle, vers_feuille):
+    """Le nom écrit sous l'obstacle dessiné ; type inconnu : « Obstacle »."""
+    points = [vers_feuille(c) for c in _coins_d_obstacle(obstacle)]
+    return ('<text x="%.2f" y="%.2f" font-size="2.6" text-anchor="middle" '
+            'fill="#000000">%s</text>'
+            % (sum(p[0] for p in points) / 4.0,
+               max(p[1] for p in points) + 2.8,
+               NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle')))
+
+
+def _par_chaine(electrique):
+    """P96-04 — les modules par chaîne : le nombre publié, sinon la répartition
+    lue sur l'affectation (« 6 et 5 »), sinon ``None``."""
+    electrique = electrique if isinstance(electrique, dict) else {}
+    publie = (electrique.get('chainage') or {}).get('modules_par_chaine')
+    if publie is not None:
+        return publie
+    comptes = {}
+    for ligne in electrique.get('affectation') or ():
+        if ligne.get('chaine') is not None:
+            cle = (ligne.get('onduleur'), ligne['chaine'])
+            comptes[cle] = comptes.get(cle, 0) + 1
+    longueurs = [str(n) for n in sorted(set(comptes.values()), reverse=True)]
+    if not longueurs:
+        return None
+    return ' et '.join(filter(None, (', '.join(longueurs[:-1]), longueurs[-1])))
+
+
+def _chainage_lu(electrique):
+    """Le chaînage publié, sa ligne « Modules par chaîne » toujours dite
+    (« non relevé » à défaut) ; ``{}`` quand rien n'est publié."""
+    chainage = (electrique or {}).get('chainage') or {}
+    if not chainage:
+        return {}
+    lu = _par_chaine(electrique)
+    return dict(chainage, modules_par_chaine='non relevé' if lu is None else lu)
+
+
+def _date_du_pied(moment=None):
+    """R92-10 — la date d'émission, seule ligne technique d'un plan remis.
+
+    L'empreinte de la conception et la version du moteur sont INTERNES (base,
+    écrans d'administration) : aucun plan remis ne les imprime.
+    """
+    if moment is None:
+        from django.utils import timezone
+
+        moment = timezone.localtime(timezone.now())
+    return 'Émis le %s' % moment.strftime('%d/%m/%Y')

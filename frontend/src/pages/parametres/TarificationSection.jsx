@@ -582,7 +582,7 @@ const LIBELLES_CHAMPS = {
   charges_pompage_solaire: 'Charges solaires de pompage',
   regle_fda_pompage: 'Règle FDA pompage',
   // CIQ227 — études commerciales et industrielles.
-  sensibilites_ci: 'Scénarios de sensibilité C&I',
+  sensibilites_ci: 'Scénarios de sensibilité commerce et industrie',
   mention_credit_bail_source: 'Avis juridique (crédit-bail)',
 }
 

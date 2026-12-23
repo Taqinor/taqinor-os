@@ -27,7 +27,7 @@ import {
   PAS_ANGLE_DEG,
   TOLERANCE_ANGLE_DEG,
 } from './snap';
-import { DEG2M, DEG2RAD, WGS84_RADIUS } from './constants';
+import { DEG2M, DEG2RAD, MOROCCO_CENTER, WGS84_RADIUS } from './constants';
 import { lireCotes, monterToitParCotes, rectangleDepuisCotes } from './toitParCotes';
 import { geodesicAreaM2 } from '../../lib/roof';
 import { type LngLat } from '../../lib/roof';
@@ -836,6 +836,9 @@ describe('ACAL2121 — les cotes d’obstacle à l’écran (window.__rp9Etiquet
     remonterEtiquettes({ getLayer: () => undefined, moveLayer: (id) => { sans.push(id); } });
     expect(sans).toEqual([]); // couche pas encore ajoutée : rien à déplacer
     expect(REGLAGE_ECART_TEXTE['text-padding']).toBe(ECART_ETIQUETTES_PX);
+    const { REGLAGE_TEXTE_ZONE } = await import('./etiquettesEcran');
+    expect(REGLAGE_TEXTE_ZONE['text-allow-overlap']).toBe(false); // ACAL2166 : le texte de bande cède devant une cote, il ne la recouvre pas
+    expect(REGLAGE_TEXTE_ZONE['text-padding']).toBe(ECART_ETIQUETTES_PX);
   });
 });
 
@@ -872,5 +875,60 @@ describe('ACAL2121 — la cote d’un obstacle est nette en thème clair et somb
     } finally {
       globalThis.getComputedStyle = avant;
     }
+  });
+});
+
+describe('P93-01 — « Créer le toit » ne fige jamais le centre par défaut avant la position du site', () => {
+  const GPS = { lat: 33.589886, lng: -7.603869 };
+  const monter = (hydratation: unknown) => {
+    document.body.innerHTML = '<div><button id="ancre"></button></div>';
+    let centre: LngLat = MOROCCO_CENTER;
+    let zoom = 5;
+    const crees: LngLat[][] = [];
+    const statuts: string[] = [];
+    const toit = monterToitParCotes({
+      ancre: document.getElementById('ancre'), vide: () => true, centre: () => centre,
+      creer: (a) => crees.push(a), setStatus: (m) => statuts.push(m), empreinte: () => '',
+      hydratation: hydratation as never, zoom: () => zoom,
+    });
+    return {
+      toit, crees, statuts,
+      bouton: () => document.querySelector<HTMLButtonElement>('#rp9-toit-cotes button')!,
+      voler: (c: LngLat, z: number) => { centre = c; zoom = z; },
+    };
+  };
+  const milieu = (a: LngLat[]) => [a.reduce((s, p) => s + p[0], 0) / 4, a.reduce((s, p) => s + p[1], 0) / 4];
+
+  it('GPS qui arrive après le geste : rien n’est créé avant, puis le toit est posé sur le GPS', () => {
+    const t = monter({ devis: { geometrie: { roof_point: GPS } } });
+    expect(t.bouton().disabled).toBe(true);
+    expect(t.toit.creerDepuisSaisie('30', '20', '')).toBe(false);
+    expect(t.crees).toHaveLength(0);
+    expect(t.statuts.at(-1)).toContain('se charge encore');
+    t.voler([GPS.lng, GPS.lat], 19);
+    t.toit.siteCharge();
+    expect(t.bouton().disabled).toBe(false);
+    expect(t.toit.creerDepuisSaisie('30', '20', '')).toBe(true);
+    const [lng, lat] = milieu(t.crees[0]);
+    expect(lng).toBeCloseTo(GPS.lng, 5);
+    expect(lat).toBeCloseTo(GPS.lat, 5);
+  });
+
+  it('dossier sans GPS : l’écran le dit et demande de placer le toit, au chargement et à la création', () => {
+    const t = monter({ lead: { roof_point: null } });
+    t.toit.siteCharge();
+    expect(t.statuts.at(-1)).toContain('pas de position GPS');
+    expect(t.toit.creerDepuisSaisie('30', '20', '')).toBe(true);
+    expect(t.statuts.at(-1)).toContain('placez le toit');
+    t.voler([GPS.lng, GPS.lat], 19);
+    t.toit.creerDepuisSaisie('30', '20', '');
+    expect(t.statuts.at(-1)).not.toContain('placez le toit');
+  });
+
+  it('site public (aucun dossier) : inchangé, la création reste immédiate', () => {
+    const t = monter(undefined);
+    expect(t.bouton().disabled).toBe(false);
+    expect(t.toit.creerDepuisSaisie('30', '20', '')).toBe(true);
+    expect(t.crees).toHaveLength(1);
   });
 });

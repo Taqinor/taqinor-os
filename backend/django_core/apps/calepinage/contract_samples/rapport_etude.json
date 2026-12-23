@@ -2,6 +2,25 @@
   "endpoint": "GET /api/django/calepinage/calepinages/<int:pk>/rapport-etude.pdf/",
   "forme_serveur": "partielle",
   "pourquoi": "CALX292 — LE CONTRAT DES SECTIONS DU RAPPORT D'ÉTUDE, posé SEUL et EN PREMIER (PACT10). Aucun rapport d'étude n'existait : la seule pièce imprimée de grandeurs était la note de calcul, qui rend six sections écrites EN DUR dans une chaîne HTML (`services/note_calcul.py::html_de_note_calcul`) — aucune liste de sections manipulable. Ce document EST cette liste : l'assembleur du rapport (`services/rapport/__init__.py`, CALX297) la lit pour savoir QUOI imprimer et dans QUEL ORDRE, les rédacteurs de section (`services/rapport/<section>.py`, CALX298-CALX305, CALX330) la lisent pour savoir de quelles données ils dépendent, le choix des sections par la société (CALX307) la lit pour refuser un code inconnu ou le retrait d'une section obligatoire, l'inventaire des documents (CALX321) la lit pour NOMMER ce qui manque, et les libellés FR/EN (CALX296) doivent couvrir CHAQUE code d'ici.\n\nPOURQUOI L'ENDPOINT SERT UN FICHIER. La route déclarée sert un PDF, pas un JSON : il n'y a donc aucune forme de réponse à comparer (même cas que `calepinage_serie_horaire.json`, dont le seul lecteur sert un CSV), d'où `forme_serveur: partielle`. L'exemple ci-dessous n'est pas une réponse HTTP : c'est la DÉCLARATION que le rendu consomme, versionnée ici pour que les lanes file-disjointes du lot 6 ne s'inventent pas chacune leur liste.\n\nLES CLÉS D'UNE SECTION.\n* `code` — identifiant stable, jamais traduit ; c'est lui que la société coche (CALX307) et que les libellés FR/EN indexent (CALX296).\n* `titre` — le titre FRANÇAIS de référence ; la langue de sortie passe par `services/documents/libelles_document.py`.\n* `ordre` — rang d'impression, STRICTEMENT croissant d'une section à la suivante, par pas de 10 pour qu'une section future s'insère sans renuméroter.\n* `obligatoire` — une section obligatoire ne peut pas être décochée par la société (CALX307). Choix du contrat : la garde, le site et sa source météo, le système, la chaîne de pertes, la production, le régime de preuve et l'annexe des hypothèses font le rapport ; ombrage, électrique et nomenclature se retirent.\n* `entrees_exigees` — les CHEMINS, dans le contrat `calepinage_resultat.json` (la réponse de `GET calepinages/<pk>/resultat/`), sans lesquels la section n'a rien d'honnête à dire. Grammaire : `a.b.c` désigne une clé imbriquée ; le suffixe `[]` exige une LISTE NON VIDE ; une valeur `null` ou une chaîne vide est ABSENTE (jamais un zéro). Une liste vide `[]` veut dire que la section tient toujours debout : la garde (identité société et projet, hors résultat), la chaîne de pertes (deux sources légitimes, la cascade CALX141 ou la liste plate des postes déclarés, que la section départage elle-même — CALX300) et l'annexe des hypothèses (dont le rôle est justement de lister ce qui manque — CALX330).\n* `motif_si_absent` — la phrase IMPRIMÉE à la place de la section quand une entrée exigée manque : une section n'est jamais imprimée vide, et jamais masquée ; la phrase dit OÙ aller saisir.\n\nZÉRO CHIFFRE, ZÉRO MONTANT. Ce document ne porte aucun nombre de résultat et aucune clé de montant : le rapport d'étude est une pièce TECHNIQUE (D5, règle #4 — `/proposal` reste le seul PDF de devis client).",
+  "preparation": {
+    "note": "ACAL2174 — LA MÊME route sert un état : 202 tant que la préparation tourne (l'écran redemande), 200 `application/pdf` quand le fichier est prêt (tout de suite si une version remise est à jour), 409 `{champ: motif}` sur échec ou refus — seul cas où « Relancer » est offert. Une issue se lit une fois.",
+    "en_cours": {
+      "statut": 202,
+      "corps": {
+        "etat": "en_cours"
+      }
+    },
+    "pret": {
+      "statut": 200,
+      "type": "application/pdf"
+    },
+    "echec": {
+      "statut": 409,
+      "corps": {
+        "resultat": "La préparation du rapport d'étude n'a pas abouti. Relancez-la ; si cela se répète, signalez-le en donnant l'heure."
+      }
+    }
+  },
   "exemple": {
     "sections": [
       {
@@ -145,7 +164,7 @@
       },
       {
         "code": "preuve",
-        "titre": "Régime de preuve et empreinte",
+        "titre": "Régime de preuve",
         "ordre": 90,
         "obligatoire": true,
         "entrees_exigees": [

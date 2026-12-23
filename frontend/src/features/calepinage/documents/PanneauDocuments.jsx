@@ -4,19 +4,19 @@ import calepinageApi from '../../../api/calepinageApi'
 import { LECTURE_LENTE } from '../../../api/calepinage/simulation'
 import useResource from '../../../hooks/useResource'
 import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
-import { formatDateTime } from '../../../lib/format'
+import { dateHeureMaroc } from '../../../lib/format'
 import { Button, Card, Spinner } from '../../../ui'
 import { PARAM_ONGLET, ONGLETS } from '../atelier/onglets'
 import { useModeExpert } from '../atelier/modeExpert'
 import { ecouterDevisGenere } from '../atelier/contexteAtelier'
 import EntreeFichierJson from '../commun/EntreeFichierJson'
 import {
-  MINUTES_DE_DELAI, OPTIONS_TELECHARGEMENT, erreurDeTelechargement,
+  MINUTES_DE_DELAI, OPTIONS_TELECHARGEMENT, attendreLeDocument, erreurDeTelechargement,
 } from './telechargement'
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
-import { cartesGuide, chainesDansLeDxf } from './cartesGuide'
+import { attendLeCalcul, cartesGuide, chainesDansLeDxf } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte } from './ColonneDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
@@ -189,7 +189,7 @@ function LigneVersion({ code, version, etiquette }) {
       data-testid={`cal-doc-version-${code}-${version.numero}`}
     >
       <span>
-        {etiquette} v{version.numero} — {formatDateTime(version.produit_le)}
+        {etiquette} v{version.numero} — {dateHeureMaroc(version.produit_le)}
         {version.produit_par_utilisateur?.nom_complet
           ? ` · ${version.produit_par_utilisateur.nom_complet}` : ''}
         {version.perimee === true ? ' — périmée' : version.perimee === false ? ' — à jour' : ''}
@@ -491,7 +491,7 @@ function SectionImages({
       )}
       {deposeLe?.genre === 'ombrage' && (
         <p role="status" className="mt-2 text-xs text-foreground" data-testid="cal-doc-images-confirmation">
-          Carte de chaleur jointe ({formatDateTime(deposeLe.deposeLe)}).
+          Carte de chaleur jointe ({dateHeureMaroc(deposeLe.deposeLe)}).
         </p>
       )}
       <ErreursSortie erreurs={erreurs} />
@@ -499,7 +499,7 @@ function SectionImages({
         <ul className="mt-2 space-y-1 text-xs text-muted-foreground" data-testid="cal-doc-images-jointes">
           {images.map((img) => (
             <li key={`${img.genre}-${img.attachment}`} data-testid={`cal-doc-image-${img.genre}-${img.attachment}`}>
-              {LIBELLE_GENRE_IMAGE[img.genre] || img.genre} — {formatDateTime(img.depose_le)}
+              {LIBELLE_GENRE_IMAGE[img.genre] || img.genre} — {dateHeureMaroc(img.depose_le)}
               {img.perimee === true && (
                 <>
                   {' — '}
@@ -689,6 +689,16 @@ function PanneauDocumentsDuCalepinage({
     const arret = ecouterResultat(id, (r) => { if (vivant && r) setResultatServi(r) })
     return () => { vivant = false; arret() }
   }, [guide, id, enregistreLe])
+  // ACAL2155 — un changement de matériel ne change pas `enregistreLe` : les deux inventaires se relisent quand la fraîcheur
+  // servie de la simulation, ou l'état « en recalcul » de la conception, change (sinon une carte reste « Prêt »).
+  const empreinteFraicheur = resultatServi
+    ? `${resultatServi.simulation_perimee === true}|${resultatServi.conception?.en_recalcul === true}|${resultatServi.simulation_automatique?.en_cours === true}` : null
+  const derniereFraicheur = useRef(null)
+  useEffect(() => {
+    if (empreinteFraicheur === null) return
+    if (derniereFraicheur.current !== null && derniereFraicheur.current !== empreinteFraicheur) { refetch(); relireSorties() }
+    derniereFraicheur.current = empreinteFraicheur
+  }, [empreinteFraicheur, refetch, relireSorties])
   const [enCoursSortie, setEnCoursSortie] = useState(null)
   const [enRemiseSortie, setEnRemiseSortie] = useState(null)
   const [erreursSorties, setErreursSorties] = useState({})
@@ -707,11 +717,18 @@ function PanneauDocumentsDuCalepinage({
   // téléchargement relancé depuis la carte invalide celui qui tardait, POUR LA MÊME PIÈCE (`jetons`, un par code).
   const [apercuEnVol, setApercuEnVol] = useState(null)
   const jetons = useRef({})
+  const enVol = useRef({}) // code -> vrai tant que SA requête de téléchargement n'a pas fini : un second geste n'en lance pas une autre
   // Les adresses d'aperçu à révoquer : leurs minuteries sont annulées au démontage (l'adresse est alors révoquée tout de suite).
   const revocations = useRef(new Set())
   useEffect(() => () => {
     for (const { minuterie, url } of revocations.current) { clearTimeout(minuterie); URL.revokeObjectURL(url) }
     revocations.current.clear()
+  }, [])
+  // ACAL2174 — panneau démonté : l'attente d'un document « en cours » s'arrête.
+  const quitte = useRef(false)
+  useEffect(() => {
+    quitte.current = false
+    return () => { quitte.current = true }
   }, [])
   const [erreurs, setErreurs] = useState({})
   // CALX28 — export/import du document de conception : 'export' | 'import' |
@@ -770,7 +787,8 @@ function PanneauDocumentsDuCalepinage({
 
   async function telecharger(code) {
     const entree = parCode.get(code)
-    if (!entree) return
+    if (!entree || enVol.current[code]) return
+    enVol.current[code] = true
     const jeton = (jetons.current[code] ?? 0) + 1
     jetons.current[code] = jeton
     const courant = () => jeton === jetons.current[code]
@@ -785,13 +803,13 @@ function PanneauDocumentsDuCalepinage({
         const reponse = await calepinageApi.calepinages.declencherDocument(entree.endpoint)
         setResultatsPost((precedent) => ({ ...precedent, [code]: reponse.data }))
       } else {
-        const reponse = params
-          ? await calepinageApi.calepinages.telechargerDocument(
-            entree.endpoint, params, OPTIONS_TELECHARGEMENT)
-          : await calepinageApi.calepinages.telechargerDocument(
-            entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
+        // ACAL2174 — « en cours » (202) s'interroge jusqu'au fichier ; l'écran quitté, l'interrogation s'arrête.
+        const reponse = await attendreLeDocument(() => (params
+          ? calepinageApi.calepinages.telechargerDocument(entree.endpoint, params, OPTIONS_TELECHARGEMENT)
+          : calepinageApi.calepinages.telechargerDocument(entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
+        ), { abandon: () => quitte.current })
         // Cette même pièce relancée pendant que celui-ci tardait : seule la réponse du dernier appel livre un fichier.
-        if (!courant()) return
+        if (!courant() || !reponse) return
         downloadBlob(reponse.data, filenameFromResponse(reponse, nomDeRepli(code)))
       }
       await refetch()
@@ -800,6 +818,7 @@ function PanneauDocumentsDuCalepinage({
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
+      enVol.current[code] = false
       if (courant()) marquerEnCours(code, false)
     }
   }
@@ -1059,6 +1078,18 @@ function PanneauDocumentsDuCalepinage({
     }
   }
 
+  // P93-04 — la carte du schéma livre `schema-unifilaire.pdf/` : quand l'inventaire la dit en attente du calcul,
+  // on demande à la source d'Électrique > Voir si le schéma se dessine déjà.
+  const schemaEnAttente = guide && attendLeCalcul((data?.documents || []).find((d) => d.code === 'plan_cablage'))
+  const [schemaDessine, setSchemaDessine] = useState(false)
+  useEffect(() => {
+    if (!schemaEnAttente || !id) return undefined
+    let vivant = true
+    calepinageApi.calepinages.schemaUnifilaire(id)
+      .then((rep) => { if (vivant) setSchemaDessine(Boolean(rep?.data?.svg)) })
+      .catch(() => { if (vivant) setSchemaDessine(false) })
+    return () => { vivant = false }
+  }, [schemaEnAttente, id, enregistreLe])
   // ACAL942 — une relecture (après un enregistrement, une remise…) ne vide jamais la liste déjà lue : l'attente et l'erreur
   // ne remplacent l'écran que tant qu'il n'y a encore RIEN à montrer.
   if (loading && !data) return <Spinner />
@@ -1075,7 +1106,11 @@ function PanneauDocumentsDuCalepinage({
       sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
       chainesDansLeDxf: chainesServies === true,
       enRecalcul: resultatServi?.conception?.en_recalcul === true,
+      simulationEnCours: resultatServi?.simulation_automatique?.en_cours === true,
       causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
+      motifSansChaine: inventaireSorties?.dxf_sans_chaines_motif ?? null,
+      schemaDessine: schemaEnAttente && schemaDessine,
+      schemaUnifilaire: data?.schema_unifilaire ?? null, // P94-06
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 
@@ -1154,6 +1189,7 @@ function PanneauDocumentsDuCalepinage({
   return (
     <>
       <ColonneDocuments
+        calepinageId={id}
         cartes={cartes}
         enregistreLe={enregistreLe}
         enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}

@@ -84,7 +84,7 @@ class ChampSeulTest(SimpleTestCase):
         svg = svg_de_planche(self.geometrie, titre='Champ')
         self.assertNotIn(DEBUT_FEUILLE, svg)  # UNE feuille, A3
         self.assertIn(MENTION_REPERE_LOCAL, texte_des_lignes_svg(svg))
-        self.assertIn('Modules posés (moteur) : 24', svg)
+        self.assertIn('Modules posés : 24', svg)
         # Cotée : l'encombrement du champ en mètres.
         self.assertIn(texte_de_longueur(20.0), svg)
         self.assertIn(texte_de_longueur(10.0), svg)
@@ -381,11 +381,15 @@ def _empreinte_sorties(document):
 #: Les sorties produites par le code d'AVANT le lot 25 (planche.py, export_dxf.py,
 #: export_tableur.py de dd5d4f37) pour ``champ_trace(az, marqueur=False)`` —
 #: figées AVANT le correctif ; un document sans marqueur ne doit pas en bouger.
+# Refigées après 3197f33c69 (« moteur » retiré de deux mentions) : aucun autre octet ne change.
+# Refigées après ca80dd0c3b et b6e1cf7c0e : seuls des textes de la planche changent (repères « Tn », réglages de pose,
+# mention du nord) ; tracés, polylignes du DXF et ligne du tableur identiques. Valeurs de la version de numpy épinglée
+# (1.26) : numpy 2 écrit « np.float64(…) » dans le ``repr`` des points du DXF, donc une autre empreinte sur ce poste.
 EMPREINTES_AVANT_LOT25 = {
-    180: 'd3be399f8fd7806ec629cb5a4c4ee9b2ce8de47906fadc5aa9e9dc2310fe6692',
-    90: '8bfd50a6b6ecab6130d3c042434e22fc59412c91af692114bbf69560e3eb6ecf',
-    270: '65f105a1472547a73dd99ad268476bbc6a42be53417effd055f32a02f0e9f45e',
-    135: '985f2acae2d6ba1a0c6ca95661f5009f99d055bcfb6696e7c1c1c23ce457d74c',
+    180: '235abb19f8206220bc89f9d60cef8d6c8d15c6c02e4e3f8bfd18366ea406d022',
+    90: '118e006c184f9db764059fcdf99fb8314c8b79ce310153b74897c2445d9fc7fd',
+    270: '60f57ce0ac4aee99caac708a3b1244e22631363c9383a3777387ad4d9c1de301',
+    135: '3052b9e7c90e6469117523f9297dc9c7638a08c222bbb1dbbd1c1a79fcf15f9d',
 }
 
 
@@ -494,13 +498,19 @@ class ChampTraceRepereTablesTest(SimpleTestCase):
 
     def test_plein_sud_ou_azimut_absent_identite_au_bit_pres(self):
         """Plein sud (180, 540, −180) ou azimut non saisi : le marqueur ne tourne rien."""
+        from apps.calepinage.services import planche
+
         avant = EMPREINTES_AVANT_LOT25[180]
         self.assertEqual(_empreinte_sorties(champ_trace(180)), avant)
-        for az in (540, -180):
-            document = champ_trace(180)
-            document['poseSurfaces'][0]['rowAzimuthDeg'] = az
-            self.assertEqual(_empreinte_sorties(document), avant, az)
-        self.assertEqual(_empreinte_sorties(champ_trace(180, azimut_saisi=False)), avant)
+        # P99-08 : la légende écrit l'azimut SAISI (absent : aucune ligne). Hors ces seules lignes de réglages,
+        # prises au plein sud, les sorties restent celles de 180.
+        plein_sud = planche.reglages_de_terrain(champ_trace(180)['poseSurfaces'][0])
+        with mock.patch.object(planche, 'reglages_de_terrain', return_value=plein_sud):
+            for az in (540, -180):
+                document = champ_trace(180)
+                document['poseSurfaces'][0]['rowAzimuthDeg'] = az
+                self.assertEqual(_empreinte_sorties(document), avant, az)
+            self.assertEqual(_empreinte_sorties(champ_trace(180, azimut_saisi=False)), avant)
 
     def test_marqueur_seule_valeur_exacte(self):
         """Une autre valeur que ``"rangees"`` ne tourne rien (le marqueur seul fait foi)."""

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -28,6 +28,7 @@ import PretAEnvoyer from './PretAEnvoyer'
 import { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
+import { ContexteDevisSigne } from './devisSigne'
 import ApercuMaterielDevis from './ApercuMaterielDevis'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
@@ -767,6 +768,17 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/204?onglet=materiel-electrique')
   })
 
+  it('ACAL2154 : chaînes non calculées SANS cause nommée — la ligne invite à les affecter, et le bouton mène à l’affectation', async () => {
+    const sansCause = { ...SANS_CHAINE, cause: '', geste: '', cible: undefined }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([sansCause]))
+    monterRoutes(206)
+    const ligneFroid = await screen.findByTestId('cal-pret-ligne-tension_froid')
+    expect(ligneFroid).toHaveTextContent('Non évaluée : chaînes non calculées')
+    await userEvent.click(within(ligneFroid).getByRole('button', { name: 'Affecter les chaînes' }))
+    expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/206?onglet=affectation')
+    expect(ongletParCle('affectation')).not.toBeNull()
+  })
+
   it('les pertes : la page des réglages, jamais `?onglet=reglages` (qui retombait sur « Plan importé »)', async () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
       aRegler('un_seul_chiffre', { etape: 'resultats', onglet: 'reglages', champ: '' })]))
@@ -849,6 +861,20 @@ describe('PretAEnvoyer — un calepinage sans lead ne parle pas du lead (T4-U4-0
     await userEvent.click(within(ligneTaille).getByRole('button', { name: 'Pourquoi : Facture ou taille souhaitée renseignée' }))
     expect(await screen.findByText('Saisir la facture')).toBeInTheDocument()
     expect(screen.queryByTestId('cal-pret-sans-lead')).toBeNull()
+    cleanup()
+  })
+
+  it('Pourquoi : la bulle reste dans l’écran — hauteur et largeur bornées à la place libre, marge de bord', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([taille]))
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registreTaille })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { id: 207, lead: 4, client: null } })
+    monter({ calepinageId: 207, groupes: true })
+    const ligneTaille = await screen.findByTestId('cal-pret-ligne-taille_sans_facture')
+    await userEvent.click(within(ligneTaille).getByRole('button', { name: 'Pourquoi : Facture ou taille souhaitée renseignée' }))
+    const bulle = (await screen.findByText('Saisir la facture')).closest('[role="dialog"]')
+    expect(bulle.className).toContain('max-h-[var(--radix-popover-content-available-height)]')
+    expect(bulle.className).toContain('max-w-[var(--radix-popover-content-available-width)]')
+    expect(bulle.className).toContain('overflow-y-auto')
     cleanup()
   })
 })
@@ -1157,6 +1183,17 @@ describe('PretAEnvoyer — pastille de « Un seul chiffre de production » (ACAL
     expect(within(li).getByTestId('cal-pret-regler-un_seul_chiffre')).toHaveTextContent('Resynchroniser le devis')
   })
 
+  it('P95-09 — devis accepté : la ligne dit pourquoi et renvoie à « Réviser », sans bouton « Resynchroniser »', async () => {
+    const fige = { ...unSeul('info'), geste: 'Réviser le devis (nouvelle version)',
+      valeur_texte: 'Devis accepté : il garde la production standard de la ville. Pour le changer, révisez-le (nouvelle version)' }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([fige]))
+    render(<MemoryRouter><PretAEnvoyer calepinageId={203} groupes /></MemoryRouter>)
+    await screen.findByTestId('cal-pret-groupes')
+    document.querySelectorAll('details:not([open])').forEach((pli) => fireEvent.click(pli.querySelector('summary')))
+    expect(await screen.findByText(/révisez-le \(nouvelle version\)/)).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-pret-regler-un_seul_chiffre')).toBeNull()
+  })
+
   it('état ok : la pastille verte (coche)', async () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([unSeul('ok'), NON_DESIGNE]))
     render(<MemoryRouter><PretAEnvoyer calepinageId={202} groupes /></MemoryRouter>)
@@ -1238,5 +1275,21 @@ describe('Rejeu 31 (4) — « Le devis portera » en pleine largeur, sous les co
     ] } })
     render(<div data-testid="ici"><ApercuMaterielDevis calepinageId={7} /></div>)
     expect(screen.getByTestId('ici').contains(await screen.findByText('Le devis portera :'))).toBe(true)
+  })
+})
+
+describe('Prêt à envoyer ? sur un devis signé (P95-03)', () => {
+  it('les points sont relevés à la signature : ni « à régler », ni « Régler », ni « bloque le devis »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue({ data: { ...pret, controles: ELECTRIQUES, pret: false, nombre_bloquants: 1, nombre_a_regler: 1 } })
+    render(
+      <MemoryRouter>
+        <ContexteDevisSigne.Provider value><PretAEnvoyer calepinageId={958} groupes testIdCompte="compte" /></ContexteDevisSigne.Provider>
+      </MemoryRouter>,
+    )
+    const compte = await screen.findByTestId('compte')
+    expect(compte).toHaveTextContent('2 points relevés à la signature, pour information.')
+    const carte = screen.getByTestId('cal-pret-a-envoyer')
+    expect(carte).not.toHaveTextContent(/à régler|bloque/i)
+    expect(within(carte).queryByRole('button', { name: /Régler/ })).toBeNull()
   })
 })

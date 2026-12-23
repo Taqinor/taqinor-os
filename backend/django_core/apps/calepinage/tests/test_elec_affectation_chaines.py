@@ -325,8 +325,9 @@ class FormeDuResultatTest(SimpleTestCase):
     #: ``bloc_electrique`` mais par ``resultat_calepinage`` (elle a besoin du
     #: DOCUMENT, que la conception ne porte plus), et CONDITIONNELLE : sans
     #: accès solaire par module, elle est absente et son motif part dans
-    #: ``avertissements``.
-    POSEE_PAR_LE_RESULTAT = ('chaine_la_plus_faible',)
+    #: ``avertissements``. ``onduleur_a_designer`` (33576390e5) : posée par le même
+    #: ``resultat_calepinage``, l'en-tête « onduleur à désigner » la lit.
+    POSEE_PAR_LE_RESULTAT = ('chaine_la_plus_faible', 'onduleur_a_designer')
 
     def test_le_bloc_electrique_a_les_quatre_cles(self):
         bloc, _ = bloc_electrique(_conception(),
@@ -424,7 +425,8 @@ class ValeursAttenduesParChaineTest(SimpleTestCase):
 
         self.assertEqual(manquants, [])
         self.assertEqual(lignes, [{
-            'chaine': 1, 'modules': 10, 'voc_stc_v': 495.0, 'isc_stc_a': 13.9,
+            'chaine': 1, 'chaine_affichee': 1, 'modules': 10,
+            'voc_stc_v': 495.0, 'isc_stc_a': 13.9,
             'pmax_stc_w': 7100.0, 'sources': ['fiche module Module X'],
             'corrigee': False}])
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { fireEvent, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -11,11 +11,12 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
    « Passer outre » à un approbateur (droit servi par le détail).
    ========================================================================== */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { rendreDevis, reinitialiserBootMinimal } from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
+import { MESSAGE_RIEN_A_CHANGER } from '../../features/calepinage/BoutonDevis'
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const DEVIS_ID = CTX.calepinage.devis_lie.id
@@ -46,6 +47,16 @@ beforeEach(() => {
     { data: { inchange: false, version: 4, empreinte_document: 'b'.repeat(64) } })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+/** ae82388ee6 — « Resynchroniser » n'enregistre qu'une scène RETOUCHÉE : le geste (ACAL1661), puis sa retouche. */
+function scenePilotee(api = {}) {
+  const scene = vi.fn(() => ({ version: 2, zones: [] }))
+  reinitialiserBootMinimal({ serializeLayout: scene, ...api })
+  return (panneaux) => {
+    fireEvent.pointerDown(document.body)
+    scene.mockReturnValue({ version: 2, zones: [{ id: 'z1', neededAuto: false, neededPanels: panneaux }] })
+  }
+}
 
 async function enregistrer() {
   rendreDevis(DEVIS_ID)
@@ -95,9 +106,11 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     calepinageApi.calepinages.apercuResync.mockRejectedValue(
       { response: { status: 400, data: { approbation: [APPROBATION] } } })
     calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
+    const retoucher = scenePilotee()
     rendreDevis(DEVIS_ID)
     const bouton = await screen.findByTestId('cal-resynchroniser-devis', {}, { timeout: 15000 })
     await waitFor(() => expect(bouton).toBeEnabled())
+    retoucher(9)
     await userEvent.click(bouton)
     const refus = await screen.findByTestId('cal-devis-refus')
     expect(refus).toHaveTextContent(APPROBATION)
@@ -136,6 +149,74 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
+  // P95-07 — le directeur, devis ACCEPTÉ : « Passer outre : resynchroniser le devis accepté ». Sans retouche, rien n'est
+  // écrit (ni conception, ni devis) et l'écran le dit ; avec retouche, le geste va jusqu'au devis ou dit pourquoi non.
+  describe('P95-07 — passe-outre du directeur sur un devis accepté', () => {
+    const ouvrirEnDirecteur = async (api) => {
+      localStorage.setItem('calepinage.mode_expert.anonyme', '1')
+      const lie = { ...CTX.calepinage.devis_lie, statut: 'accepte', conception_franchissable: true, a_jour: false }
+      calepinageApi.calepinages.designContext.mockResolvedValue(
+        { data: { ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } } })
+      calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+        { data: { inchange: false, version: 4, empreinte_document: 'b'.repeat(64) }, config: { _passeOutre: true } })
+      calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
+      const retoucher = scenePilotee(api)
+      rendreDevis(DEVIS_ID)
+      const bouton = await screen.findByTestId('cal-resynchroniser-devis', {}, { timeout: 15000 })
+      await waitFor(() => expect(bouton).toBeEnabled())
+      expect(bouton).toHaveTextContent(/^Passer outre/)
+      return { bouton, retoucher }
+    }
+    afterEach(() => localStorage.clear())
+
+    it('sans retouche : aucune écriture (conception, image, devis), l’écran dit qu’il n’y a rien à changer', async () => {
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { inchange: true } })
+      const { bouton } = await ouvrirEnDirecteur()
+      await userEvent.click(bouton)
+      expect(await screen.findByText(MESSAGE_RIEN_A_CHANGER)).toBeInTheDocument()
+      expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).not.toHaveBeenCalled()
+      expect(calepinageApi.calepinages.envoyerImage).not.toHaveBeenCalled()
+      expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    })
+
+    it('avec retouche : la conception est rangée, l’aperçu est lu, le devis n’est corrigé qu’à la confirmation', async () => {
+      calepinageApi.calepinages.apercuResync.mockResolvedValue(reponseContrat('calepinage', 'calepinage_apercu_resync'))
+      calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
+      const { bouton, retoucher } = await ouvrirEnDirecteur()
+      retoucher(9)
+      await userEvent.click(bouton)
+      const confirmer = await screen.findByTestId('cal-devis-resync-confirmer')
+      expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1)
+      expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+      await userEvent.click(confirmer)
+      await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    })
+
+    // P95-08 — la réponse donnée à l'enregistrement vaut pour l'image du MÊME geste : envoyée d'emblée en passe-outre, elle
+    // ne revient plus en 409 marqué, donc ne rouvre plus « Passer outre en tant que directeur ? ».
+    it('P95-08 — l’image du même enregistrement part déjà passée outre : aucun second dialogue', async () => {
+      calepinageApi.calepinages.apercuResync.mockResolvedValue(reponseContrat('calepinage', 'calepinage_apercu_resync'))
+      calepinageApi.calepinages.envoyerImage.mockResolvedValue({ data: {} })
+      const { bouton, retoucher } = await ouvrirEnDirecteur({ snapshot: vi.fn(() => 'data:image/png;base64,AAAA') })
+      retoucher(9)
+      await userEvent.click(bouton)
+      await screen.findByTestId('cal-devis-resync-confirmer')
+      expect(calepinageApi.calepinages.envoyerImage).toHaveBeenCalledTimes(1)
+      expect(calepinageApi.calepinages.envoyerImage.mock.calls[0][2]).toEqual(
+        { _passeOutre: true, headers: { 'X-Taqinor-Passe-Outre': 'directeur' } })
+    })
+
+    it('avec retouche, devis refusé par le serveur : le motif est écrit, jamais un silence', async () => {
+      calepinageApi.calepinages.apercuResync.mockRejectedValue(
+        { response: { status: 400, data: { approbation: [APPROBATION] } } })
+      const { bouton, retoucher } = await ouvrirEnDirecteur()
+      retoucher(9)
+      await userEvent.click(bouton)
+      expect(await screen.findByTestId('cal-devis-refus')).toHaveTextContent(APPROBATION)
+      expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    })
+  })
+
   // D-ACAL-73 (lot 69) — devis ENVOYÉ : l'écran DIT avant d'agir qu'une version 2 sera créée et que le devis
   // envoyé ne change pas, puis seulement « Créer la version 2 » écrit (sync-devis).
   it('ACAL1320 — devis envoyé : l’aperçu annonce la version 2 avant d’agir, sync-devis seulement à la confirmation', async () => {
@@ -165,13 +246,16 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
     calepinageApi.calepinages.apercuResync.mockRejectedValue(
       { response: { status: 400, data: { approbation: [APPROBATION] } } })
+    const retoucher = scenePilotee()
     rendreDevis(DEVIS_ID)
     const bouton = await screen.findByTestId('cal-resynchroniser-devis', {}, { timeout: 15000 })
     await waitFor(() => expect(bouton).toBeEnabled())
+    retoucher(9)
     await userEvent.click(screen.getByRole('button', { name: /Enregistrer la conception/ }))
     expect(await screen.findByText(/Le devis envoyé n’est pas modifié par l’enregistrement/)).toBeInTheDocument()
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null, empreinte_document: 'b'.repeat(64) } })
+    retoucher(10)
     await userEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
     expect(await screen.findByTestId('cal-devis-refus')).toHaveTextContent(APPROBATION)
     expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(2)
@@ -221,6 +305,37 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
         CAL, { apercu_confirme: true, jeton_apercu: APERCU.jeton }, expect.anything())
       expect(lien).toHaveTextContent(SYNC.exemple_version_creee.version_creee.reference)
       expect(lien).toHaveAttribute('href', `/ventes/devis/${SYNC.exemple_version_creee.version_creee.id}`)
+    })
+
+    // Lot 69 (v2-reserves) — l'annonce rend la même carte que l'atelier : avec un verdict électrique bloquant elle doit
+    // connaître le calepinage (lien « Régler ») et le droit SERVI `peut_deroger` (l'approbateur garde le bouton).
+    describe('verdict électrique bloquant annoncé avant le clic', () => {
+      const BLOQUE = { ...APERCU, refus_confirmation: {
+        code: 'verdict_electrique_bloquant', detail: 'Le verdict électrique est bloquant : le devis n’est pas resynchronisé.',
+        derogation_possible: true,
+        bloquants: [{ code: 'ISC', libelle: 'Isc cumulé hors spécification', detail: 'MPPT 1', cible: null }],
+      } }
+      const annoncerBloque = async (peutDeroger) => {
+        calepinageApi.calepinages.syncDevis.mockRejectedValue(A_CONFIRMER)
+        calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: BLOQUE })
+        calepinageApi.calepinages.get.mockResolvedValue({ data: { id: CTX.calepinage.id, permissions: { peut_deroger: peutDeroger } } })
+        await enregistrer()
+        return screen.findByTestId('cal-devis-resync-apercu')
+      }
+
+      it('un approbateur garde « Créer la version 2 »', async () => {
+        await annoncerBloque(true)
+        expect(await screen.findByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer la version 2')
+        expect(screen.queryByTestId('cal-devis-resync-refus')).toBeNull()
+      })
+
+      it('sans le droit : la phrase du refus et un lien « Régler » qui nomme le calepinage, jamais /undefined', async () => {
+        await annoncerBloque(false)
+        expect(screen.queryByTestId('cal-devis-resync-confirmer')).toBeNull()
+        const lien = await screen.findByTestId('cal-devis-resync-regler')
+        expect(lien.getAttribute('href')).toContain(`/calepinage/${CAL}`)
+        expect(lien.getAttribute('href')).not.toContain('undefined')
+      })
     })
 
     it('« Annuler » : l’annonce se ferme, aucune confirmation n’est envoyée', async () => {

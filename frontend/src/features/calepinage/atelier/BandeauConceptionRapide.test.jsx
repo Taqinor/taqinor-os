@@ -8,11 +8,13 @@ import { readFileSync } from 'node:fs'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { get: vi.fn() } },
+  default: { calepinages: { get: vi.fn(), releve: vi.fn(), layout: vi.fn() } },
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
 import BandeauConceptionRapide from './BandeauConceptionRapide'
+import BandeauReleveToit from './BandeauReleveToit'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 
 const COMPLET = exempleContrat('calepinage', 'calepinage_detail')
 const RAPIDE = { ...COMPLET, ...exempleContrat('calepinage', 'calepinage_detail', 'exemple_rapide') }
@@ -57,6 +59,44 @@ describe('BandeauConceptionRapide', () => {
     render(<BandeauConceptionRapide calepinageId={7} onVerifier={null} rechargerLe={null} />)
     await screen.findByTestId('cal-conception-rapide')
     expect(screen.queryByTestId('cal-conception-rapide-verifier')).toBeNull()
+  })
+})
+
+/* P89-1 — le relevé 12,6 × 8,1 d'un toit dessiné 12 × 8 ne se voyait nulle part dans l'atelier. */
+describe('P89-1 — le relevé qui diffère du toit dessiné se dit, avec « Voir le relevé »', () => {
+  const M_LAT = 1 / 111320
+  const M_LNG = M_LAT / Math.cos((33.5 * Math.PI) / 180)
+  const toit = (l, w) => ({ data: { roof_layout: { zones: [{ id: 'z1',
+    vertices: [[0, 0], [l, 0], [l, w], [0, w]].map(([x, y]) => [-7.6 + x * M_LNG, 33.5 + y * M_LAT]) }] } } })
+  const chaine = (nom, valeur) => ({ nom, total_mesure: null, tolerance_m: null, cotes: [{ nom, valeur }] })
+  const releve = (...chaines) => ({ data: { releves: [{ id: 9, releve_le: '2026-12-18', chaines }], releve_courant_id: 9 } })
+  const Lieu = () => <output data-testid="lieu">{useLocation().search}</output>
+  const rendre = () => render(
+    <MemoryRouter initialEntries={['/?etape=toit']}><BandeauReleveToit calepinageId={7} rechargerLe="a" /><Lieu /></MemoryRouter>)
+
+  it('cotes différentes : la phrase et le geste ; rien n’est appliqué au toit', async () => {
+    calepinageApi.calepinages.releve.mockResolvedValue(releve(chaine('Longueur', 12.6), chaine('Largeur', 8.1)))
+    calepinageApi.calepinages.layout.mockResolvedValue(toit(12, 8))
+    rendre()
+    expect(await screen.findByTestId('cal-releve-differe'))
+      .toHaveTextContent('Relevé du 18/12 : 12,6 × 8,1 m — le toit dessiné fait 12,0 × 8,0 m (vu de dessus)')
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le relevé' }))
+    expect(screen.getByTestId('lieu')).toHaveTextContent('?etape=toit&onglet=releve')
+  })
+
+  it('mêmes cotes, ou relevé sans cote de toit : aucun bandeau', async () => {
+    calepinageApi.calepinages.releve.mockResolvedValue(releve(chaine('Longueur', 12), chaine('Largeur', 8)))
+    calepinageApi.calepinages.layout.mockResolvedValue(toit(12, 8))
+    const { unmount } = rendre()
+    await waitFor(() => expect(calepinageApi.calepinages.layout).toHaveBeenCalledWith(7))
+    await calepinageApi.calepinages.layout.mock.results[0].value
+    expect(screen.queryByTestId('cal-releve-differe')).toBeNull()
+    unmount()
+    calepinageApi.calepinages.layout.mockClear()
+    calepinageApi.calepinages.releve.mockResolvedValue(releve(chaine('Acrotère', 3)))
+    rendre()
+    await waitFor(() => expect(calepinageApi.calepinages.releve).toHaveBeenCalledTimes(2))
+    expect(calepinageApi.calepinages.layout).not.toHaveBeenCalled()
   })
 })
 

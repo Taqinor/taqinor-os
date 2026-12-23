@@ -100,7 +100,12 @@ def lire_synthese(data, mode_installation):
     try:
         from .synthese import chiffres_cles, synthese_ci
         synthese = synthese_ci(data) or {}
-        return synthese, chiffres_cles(synthese)
+        chiffres = chiffres_cles(synthese)
+        from .couverture import economie_en_avant_ttc
+        ttc = economie_en_avant_ttc(dict(data, ci_synthese=synthese), "ci")
+        if ttc is not None:  # R92-16
+            chiffres["economie_en_avant_ttc_mad"] = ttc
+        return synthese, chiffres
     except Exception:  # noqa: BLE001 — un rendu ne casse jamais ici (D-ENF22-BLE001)
         logger.warning("ci.onepage.lire_synthese : erreur ignorée (mode "
                        "dégradé)", exc_info=True)
@@ -168,6 +173,21 @@ def economie_ttc(chiffres, fnum, L):
     return ('<div style="font-size:5pt;font-weight:600;text-transform:none;'
             f'letter-spacing:0;margin-top:1px;">{L("ci_soit")} {argent(ttc, fnum)} '
             f'MAD {L("ci_ttc")}</div>')
+
+
+def economie_en_avant(chiffres, fnum, L):
+    """``(base, « soit … » en dessous, montant mis en avant)`` de la vignette
+    économies. R92-16 — statut TVA inconnu (:func:`lire_synthese`) : la TTC
+    SERVIE en grand, la HT dessous ; sinon la présentation d'avant."""
+    ttc = (chiffres or {}).get("economie_en_avant_ttc_mad")
+    valeur = chiffres["economie_annuelle_mad"]
+    if ttc is None:
+        return (chiffres.get("base_economie"),
+                economie_ttc(chiffres, fnum, L), argent(valeur, fnum))
+    soit = ('<div style="font-size:5pt;font-weight:600;text-transform:none;'
+            f'letter-spacing:0;margin-top:1px;">{L("ci_soit")} '
+            f'{argent(valeur, fnum)} MAD {L("ci_ht")}</div>')
+    return "TTC", soit, argent(ttc, fnum)
 
 
 def totaux_hors_total(totaux_html, chiffres, synthese, langue, libelles,

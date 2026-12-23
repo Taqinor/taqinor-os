@@ -348,6 +348,9 @@ CLES_IMPRIMEES = (
     # CIQ112 — le mode de pose DÉCLARÉ (toit du lead) choisit la règle de
     # pose des pans qui n'ont pas le leur : il change le calepinage chiffré.
     'modePoseDeclare',
+    # Lot 73 (M2) — « choix » : le scénario a été choisi dans l'atelier, il
+    # l'emporte sur le souhait du lead, donc change le devis composé.
+    'scenarioSource',
 )
 
 #: Les clés ajoutées par ACAL40 — hors canonique historique, présentes et non
@@ -444,20 +447,160 @@ def poser_layout_hash(devis, empreinte):
     return devis
 
 
-def scenario_du_layout(layout, lead=None):
+#: Lot 73 (M2) — valeur de ``scenarioSource`` : le scénario du document est un CHOIX de l'utilisateur, ou lu sur
+#: les lignes du devis qu'il a composé (``offres_tailles._layout_de_la_taille``).
+SCENARIO_CHOISI = 'choix'
+
+
+def scenario_ambigu(layout):
+    """Lot 73 (M2) — le document ne porte aucun CHOIX d'option : muet, ou ``'reseau'`` que l'atelier écrivait
+    par défaut dans chaque pose (indiscernable d'un choix). Un ``'reseau'`` marqué ``scenarioSource: 'choix'``,
+    ou repris d'un devis (``source: 'devis'``), n'est pas ambigu ; une batterie nommée non plus."""
+    layout = layout if isinstance(layout, dict) else {}
+    if layout.get('battery'):
+        return False
+    brut = str(layout.get('scenario') or '').strip().lower()
+    return not brut or (brut == 'reseau' and layout.get('scenarioSource') != SCENARIO_CHOISI
+                        and layout.get('source') != 'devis')
+
+
+def souhait_explicite(lead):
+    """``'avec'`` / ``'sans'`` écrit sur la fiche du lead, sinon ``None`` (« sans » ne vaut pas sur un site
+    isolé, où la batterie s'impose)."""
+    choix = (getattr(lead, 'batterie_souhaitee', '') or '').strip()
+    if choix == 'sans':
+        from apps.ventes.domain.taille import phase_et_isolement_du_lead
+        return None if phase_et_isolement_du_lead(lead)[1] else COMPOSITION_SANS
+    return COMPOSITION_AVEC if choix == 'avec' else None
+
+
+def deux_options_ecrites(lead):
+    """P93-07 — « Les deux options » ÉCRIT sur la fiche : une demande de batterie, jamais un champ vide
+    (``option_de_la_pose`` rend ``'les_deux'`` dans les deux cas)."""
+    return (getattr(lead, 'batterie_souhaitee', '') or '').strip() == COMPOSITION_LES_DEUX
+
+
+#: Site commercial ou industriel, raccordement ni sur la fiche ni au calepinage : aucun hybride choisi au hasard.
+RACCORDEMENT_NON_RENSEIGNE = 'Raccordement non renseigné sur la fiche'
+HYBRIDE_TRIPHASE_ABSENT = 'Aucun onduleur hybride triphasé au catalogue'
+
+
+def _refus_du_raccordement(lead, company):
+    """Le raccordement du ``lead`` permet-il un onduleur hybride du catalogue ? La phase DÉCLARÉE (fiche, sinon
+    calepinage), jamais le triphasé supposé d'un site commercial ou industriel : on ne propose pas une batterie
+    sur une supposition. Résidentiel sans phase : aucun triphasé supposé, les deux options restent (D-ACAL-109).
+    Monophasé : repli toléré par la composition, qui le dit. ``None`` : rien à redire (sans lead, ou site isolé,
+    jugé par ses propres règles)."""
+    from apps.ventes.compatibilites import PHASE_TRI, est_site_isole, est_triphase_produit
+    from apps.ventes.domain.etude_schema import MARCHES_CI
+    from apps.ventes.domain.taille import _phase_declaree_du_lead, phase_du_calepinage
+
+    if lead is None or est_site_isole(getattr(lead, 'raccordement', None)):
+        return None
+    phase = _phase_declaree_du_lead(lead) or phase_du_calepinage(lead)
+    if phase is None:
+        marche = (getattr(lead, 'type_installation', '') or '').strip().lower()
+        return RACCORDEMENT_NON_RENSEIGNE if marche in MARCHES_CI else None
+    if phase == PHASE_TRI and _pick_product(
+            company, _is_hybrid_inverter, role='onduleur_hybride',
+            produit_predicate=est_triphase_produit) is None:
+        return HYBRIDE_TRIPHASE_ABSENT
+    return None
+
+
+def _refus_de_l_option_batterie(lead, company):
+    """Les phrases qui disent pourquoi ``company`` ne sait pas composer l'option batterie de ``lead`` : le
+    catalogue (:func:`verifier`), puis le raccordement (:func:`_refus_du_raccordement`) ; sinon ``None``."""
+    company = company if company is not None else getattr(lead, 'company', None)
+    refus = verifier(IntentionComposition(company=company, nb_panneaux=1, scenario=COMPOSITION_AVEC))
+    if refus:
+        return refus
+    raccordement = _refus_du_raccordement(lead, company)
+    return [raccordement + '.'] if raccordement else None
+
+
+def _option_du_lead_pour_la_pose(lead, company):
+    """Lot 73 (D3) — l'option d'une pose MUETTE : ``option_de_la_pose`` (D-ACAL-109). Les DEUX options d'un
+    lead sans souhait écrit valent pour le seul marché résidentiel ; ÉCRITES sur la fiche, elles valent aussi en
+    commercial et en industriel (P93-07). Dans tous les cas seulement quand ``company`` sait composer l'option
+    batterie (:func:`verifier`) : une option non composée n'est pas proposée, le devis sort en réseau et
+    :func:`batterie_demandee_non_proposee` le dit. « Avec » seul n'est jamais retiré ici : sans batterie au
+    catalogue, il reste un refus nommé."""
+    from apps.ventes.conception.autre_option import option_de_la_pose
+    from apps.ventes.domain.etude_schema import MARCHES_CI
+
+    option = option_de_la_pose(lead)
+    if option != COMPOSITION_LES_DEUX:
+        return option
+    marche = (getattr(lead, 'type_installation', '') or '').strip().lower()
+    if (marche == 'agricole' or (marche in MARCHES_CI and not deux_options_ecrites(lead))
+            or _refus_de_l_option_batterie(lead, company)):
+        return COMPOSITION_SANS
+    return option
+
+
+#: Un pompage ne compose jamais de batterie : dit à l'écran interne quand la fiche en demande une.
+POMPAGE_SANS_BATTERIE = 'Pompage : pas de batterie dans la composition'
+
+
+def _option_par_defaut_non_proposee(lead, company):
+    """Lot 69 (D) — un lead résidentiel sans souhait écrit reçoit les deux options par défaut : quand son seul
+    raccordement les retire, l'écran interne le dit ; ``None`` sinon (catalogue sans batterie compris)."""
+    from apps.ventes.conception.autre_option import option_de_la_pose
+    from apps.ventes.domain.etude_schema import MARCHES_CI
+
+    marche = (getattr(lead, 'type_installation', '') or '').strip().lower()
+    if marche == 'agricole' or marche in MARCHES_CI or option_de_la_pose(lead) != COMPOSITION_LES_DEUX:
+        return None
+    company = company if company is not None else getattr(lead, 'company', None)
+    raccordement = _refus_du_raccordement(lead, company)
+    if not raccordement or _refus_de_l_option_batterie(lead, company) != [raccordement + '.']:
+        return None
+    return 'Option batterie non proposée : %s.' % (raccordement[:1].lower() + raccordement[1:])
+
+
+def batterie_demandee_non_proposee(layout, lead, company=None):
+    """P93-07 — la phrase INTERNE d'une fiche qui demande « Les deux options » quand le devis de ``layout`` sort
+    sans batterie parce que le catalogue ne la compose pas ; ``None`` sinon (rien de demandé, option choisie dans
+    le document, batterie composable, site isolé). Fiche agricole : :data:`POMPAGE_SANS_BATTERIE`, jamais le
+    silence."""
+    if lead is None or not scenario_ambigu(layout):
+        return None
+    if not deux_options_ecrites(lead):
+        return _option_par_defaut_non_proposee(lead, company)
+    if str(getattr(lead, 'type_installation', None) or '').strip().lower() == 'agricole':
+        return POMPAGE_SANS_BATTERIE
+    from apps.ventes.conception.autre_option import option_de_la_pose
+
+    raisons = _refus_de_l_option_batterie(lead, company) if option_de_la_pose(lead) else None
+    if not raisons:
+        return None
+    texte = ' '.join(raisons)
+    return 'Batterie demandée sur la fiche, non proposée : %s' % (texte[:1].lower() + texte[1:])
+
+
+def scenario_du_layout(layout, lead=None, company=None):
     """QJR82 — le scénario du pipeline (``'sans'``/``'avec'``/``'les_deux'``)
     lu dans un layout 3D.
 
     MÊME lecture que ``build_devis_from_layout`` — mots-clés « batterie » /
     « hybride » dans ``scenario``, ou la clé ``battery`` — plus le libellé
     ``'les_deux'`` que le calepinage sait désormais porter. Layout muet ⇒
-    l'option du ``lead`` (D-ACAL-109), sans lead ``'sans'``, le défaut d'hier.
+    l'option du ``lead`` (:func:`_option_du_lead_pour_la_pose`, jugée au catalogue de
+    ``company``), sans lead ``'sans'``, le défaut d'hier ;
+    ``'reseau'`` sans marque de choix (:func:`scenario_ambigu`) ⇒ le souhait
+    EXPLICITE du ``lead`` (« les deux options » écrites comprises, P93-07),
+    sinon le document.
     """
     brut = str((layout or {}).get('scenario') or '').lower()
     if lead is not None and not brut and not (layout or {}).get('battery'):
         # D-ACAL-109 — un layout MUET ne dit aucune option : celle du lead (la règle de la conception).
-        from apps.ventes.conception.autre_option import option_de_la_pose
-        brut = {'avec': 'batterie'}.get(option_de_la_pose(lead), option_de_la_pose(lead) or '')
+        option = _option_du_lead_pour_la_pose(lead, company)
+        brut = {'avec': 'batterie'}.get(option, option or '')
+    elif lead is not None and scenario_ambigu(layout) and souhait_explicite(lead):
+        return souhait_explicite(lead)
+    elif lead is not None and scenario_ambigu(layout) and deux_options_ecrites(lead):
+        brut = _option_du_lead_pour_la_pose(lead, company) or brut
     if brut in (COMPOSITION_LES_DEUX, 'les deux', 'les-deux'):
         return COMPOSITION_LES_DEUX
     if ('batterie' in brut or 'hybride' in brut
@@ -546,6 +689,33 @@ def pans_vendus(pans):
     « existant » (modules déjà posés, ACAL573 : ni compte, ni kWc, ni modèle,
     ni fixation). Un document sans pan existant les rend tous."""
     return [p for p in pans or () if not p.get('existant')]
+
+
+def surfaces_de_pose_orientees(layout):
+    """ACAL2159 — les surfaces de pose vendues qui portent des modules (champ au sol, ombrière,
+    façade), chacune avec le libellé du calepinage, son compte, son azimut (boussole, 180 = sud)
+    et son inclinaison saisis : ``[{libelle, modules, azimut_deg, inclinaison_deg}]``.
+    ``[]`` dès qu'un pan de toit porte des modules ou qu'une surface posée n'a pas son azimut
+    ou son inclinaison : rien n'est supposé, l'appelant garde sa lecture.
+    Les surfaces de même (azimut, inclinaison) font UN groupe (modules additionnés, libellés
+    distincts joints par « + » dans l'ordre du document) : une même orientation partage son MPPT."""
+    surfaces = {}
+    for pan in pans_vendus(pans_du_document(layout)):
+        modules = int(pan.get('modules') or 0)
+        if modules <= 0:
+            continue
+        try:
+            angles = [float(pan.get('azimut_deg')), float(pan.get('inclinaison_deg'))]
+        except (TypeError, ValueError):
+            return []
+        if pan.get('kind') == 'toit' or not all(math.isfinite(a) for a in angles):
+            return []
+        groupe = surfaces.setdefault(tuple(angles), {'libelles': [], 'modules': 0, 'azimut_deg': angles[0],
+                                                     'inclinaison_deg': angles[1]})
+        groupe['modules'] += modules
+        if pan['libelle'] not in groupe['libelles']:
+            groupe['libelles'].append(pan['libelle'])
+    return [dict(g, libelle=' + '.join(g.pop('libelles'))) for g in surfaces.values()]
 
 
 _catalogue_modules = _noyau_pans.catalogue_modules
@@ -795,7 +965,7 @@ def validate_composition_for_layout(layout, company, *, lead=None):
     erreurs = verifier(IntentionComposition(
         company=company,
         nb_panneaux=lecture.compte,
-        scenario=(COMPOSITION_AVEC if hors_reseau else scenario_du_layout(layout, lead=lead)),
+        scenario=(COMPOSITION_AVEC if hors_reseau else scenario_du_layout(layout, lead=lead, company=company)),
         phase=phase,
         hors_reseau=hors_reseau,
         # ACAL63 — un module DÉSIGNÉ non tarifé est refusé dès le pré-vol.

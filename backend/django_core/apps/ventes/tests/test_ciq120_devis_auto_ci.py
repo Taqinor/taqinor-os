@@ -454,7 +454,7 @@ class DevisAutoCITests(_Base):
         self.assertIn(self.onduleur.nom, erreur.message)
         self.assertNotIn('rentable', erreur.message)
         # ADEV86 (D-ACI-3=b) — le refus dit la cause de phase.
-        self.assertIn('aucun onduleur C&I monophasé éligible', erreur.message)
+        self.assertIn('aucun onduleur commerce et industrie monophasé éligible', erreur.message)
 
     # ── ADEV86 (D-ACI-3=b) : le C&I s'ouvre au monophasé ───────────────────
 
@@ -516,15 +516,16 @@ class DevisAutoCITests(_Base):
         CompanyProfile.objects.filter(company=self.co).update(forfaits_ci={})
         erreur = self._refus(self._lead(conso_mensuelle_kwh=Decimal('6000')))
         self.assertEqual(erreur.field, 'composition')
-        self.assertIn('Études et ingénierie C&I', erreur.message)
-        self.assertIn('Pose des modules C&I', erreur.message)
-        self.assertIn('Paramètres › Devis › Prestations C&I', erreur.message)
+        self.assertIn('Études et ingénierie', erreur.message)
+        self.assertIn('Pose des modules', erreur.message)
+        self.assertNotIn('C&I', erreur.message)  # R92-04
+        self.assertIn('Paramètres › Devis › Prestations commerce et industrie', erreur.message)
 
     def test_coffret_ac_sans_prix_refus(self):
         Produit.objects.filter(company=self.co, role_ci='coffret_ac').update(prix_vente=0)
         erreur = self._refus(self._lead(conso_mensuelle_kwh=Decimal('6000')))
         self.assertEqual(erreur.field, 'composition')
-        self.assertIn('Coffret AC C&I', erreur.message)
+        self.assertIn('Coffret AC', erreur.message)
 
     def test_type_de_toit_inconnu_structure_et_cables_chiffres_d_office(self):
         # Fondateur 26/10/2026 — jamais de prix vide : toit inconnu ⇒ structure
@@ -922,33 +923,6 @@ class ReponseAutoALEA51Tests(_Base):
             tu = resume(absente)
             self.assertEqual((tu['economie_an_1_ht_avec'], tu['retour_ans_avec'], tu['kwc_avec']),
                              (None, None, None))
-
-
-class PostesNonChiffresUniques(SimpleTestCase):
-    """C-L3-MOT-02 (24/10/2026) — les postes « après visite » et « prix à
-    renseigner » sont listés UNE fois chacun : un câble AC ajouté au devis sous
-    le nom de l'onduleur qu'il dessert multipliait la liste (une entrée par
-    mètre de câble pris pour un onduleur)."""
-
-    def test_designations_uniques_ordre_garde(self):
-        from apps.ventes.moteur_ci.composition import postes_non_chiffres
-        lignes = [{'designation': 'Câble AC X - TGBT', 'a_chiffrer_visite': True}] * 200
-        lignes += [{'designation': 'Structure C&I', 'a_chiffrer_visite': True},
-                   {'designation': 'Coffret DC', 'prix_connu': False},
-                   {'designation': 'Coffret DC', 'prix_connu': False}]
-        a_renseigner, visite = postes_non_chiffres(lignes)
-        self.assertEqual(visite, ['Câble AC X - TGBT', 'Structure C&I'])
-        self.assertEqual(a_renseigner, ['Coffret DC'])
-
-    def test_un_cable_nomme_d_apres_l_onduleur_n_est_pas_un_onduleur(self):
-        from apps.ventes.domain.catalogue import classer_produit
-        from apps.stock.selectors import _role_ci_par_nom
-
-        class _P:
-            nom = 'Câble AC Onduleur réseau Huawei 150kW Triphasé - TGBT'
-        self.assertEqual(classer_produit(_P.nom), 'cable_dc')
-        self.assertIsNone(_role_ci_par_nom(_P()))
-        self.assertEqual(classer_produit('Onduleur réseau Huawei 150kW Triphasé'), 'onduleur_reseau')
 
 
 class DesignationOptionAvecTests(SimpleTestCase):

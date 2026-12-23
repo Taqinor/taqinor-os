@@ -6,10 +6,10 @@
 
 const CARTES = [
   { cle: 'plan_pose', vignette: 'plan_pose', source: 'sortie', code: 'plan_pose_pdf', titre: 'Plan de pose pour l’équipe',
-    description: 'Place de chaque panneau, distances aux bords du toit, chaînes en couleur. PDF.',
+    description: 'La pose cotée et à l’échelle, avec les chaînes en couleur. PDF.',
     // ACAL1726 — le PDF ne peint les chaînes en couleur que si l'affectation publiée en donne (`planche_chaines`) ;
     // sans câblage, les modules restent en vert : la carte ne promet pas de couleurs.
-    descriptionSansChaine: 'Place de chaque panneau et distances aux bords du toit. PDF.' },
+    descriptionSansChaine: 'La pose cotée et à l’échelle. PDF.' },
   // ACAL1723 — l'ÉTAT de la carte (prête / il manque) est celui de la pièce `plan_cablage` servie ; ce qu'elle LIVRE est
   // le schéma unifilaire dessiné (`schema-unifilaire.pdf/`, ACAL1507), plus le plan de câblage (modules teintés).
   { cle: 'schema', vignette: 'schema', source: 'document', code: 'plan_cablage', livre: 'schema_unifilaire', titre: 'Schéma électrique',
@@ -22,10 +22,10 @@ const CARTES = [
   { cle: 'rapport_etude', vignette: 'rapport_etude', source: 'document', code: 'rapport_etude', titre: 'Rapport d’étude',
     description: 'Production mois par mois, pertes, ombres, et ce que le calcul ne prend pas en compte. PDF.' },
   { cle: 'dxf', vignette: 'dxf', source: 'sortie', code: 'dxf', titre: 'Plan au format DXF',
-    description: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne.',
+    description: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne. Au sol, les tables sont numérotées.',
     // ACAL1721 — le DXF porte N, PAN et CHAINE par module ; la chaîne n'y est écrite que si l'affectation publiée
     // (`resultat/` › `electrique.affectation`, lue par `export_dxf.affectation_pour_dxf`) en donne une au module.
-    descriptionSansChaine: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan.',
+    descriptionSansChaine: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan. Au sol, les tables sont numérotées.',
     // Lot 69 — dit en clair pourquoi le plan ne porte pas les chaînes (`export_dxf.dxf_porte_les_chaines` : faux sans
     // affectation publiée, ou tant que la conception est en recalcul) et ce qu'il y a à faire.
     avisSansChaine: 'Enregistrez le calepinage pour que le plan porte les chaînes.',
@@ -42,6 +42,7 @@ export const CARTE_PAR_DEFAUT = 'plan_pose'
     (`services/equipements.py::MENTION_EN_RECALCUL`) ; l'écran la répète sur les cartes concernées. */
 export const MENTION_EN_RECALCUL = 'Provisoire — conception en recalcul'
 const CARTES_PROVISOIRES = new Set(['schema', 'dxf'])
+const PEREMPTION = /périmée|Simulation à jour de la conception/i
 
 /** ACAL1931 — le motif d'une pièce de `sorties/` quand l'inventaire entier n'a pas pu être lu : la carte
     reste à l'écran, grisée, au lieu de disparaître en silence (aucune donnée du serveur n'est inventée). */
@@ -59,9 +60,11 @@ export function chainesDansLeDxf(resultat) {
 }
 
 /** ACAL2154 — l'avis de la carte DXF sans chaîne : recalcul, sinon la cause servie (`sorties/` › `dxf_sans_chaines_cause`). */
-function avisDeLaCarte(carte, enRecalcul, cause) {
+function avisDeLaCarte(carte, enRecalcul, cause, motif) {
   if (enRecalcul || cause === 'en_recalcul') return carte.avisSansChaineEnRecalcul
   if (cause === 'planche_refusee' && carte.avisPlanRefuse) return carte.avisPlanRefuse
+  // Lot 73 (E) — chaînes non calculables : la cause nommée, celle des lignes de chaîne de l'étape Électrique.
+  if (cause === 'chaines_non_calculables' && motif?.cause) return `Le plan ne porte pas les chaînes : ${motif.cause}`
   return cause === 'sans_affectation' && carte.avisSansAffectation ? carte.avisSansAffectation : carte.avisSansChaine
 }
 
@@ -70,9 +73,18 @@ function avisDeLaCarte(carte, enRecalcul, cause) {
     onglet) ou `null` (le DXF ne s'affiche pas : pas de bouton). `sortiesIllisibles` : l'inventaire
     `sorties/` a refusé de se lire — ses cartes restent, grisées avec MOTIF_SORTIES_ILLISIBLES. `chainesDansLeDxf` :
     `chainesDansLeDxf(resultat servi)` (ou la clé `dxf_porte_les_chaines` de `sorties/`, quand le serveur la sert) — la carte DXF ne promet la chaîne que si le fichier la porte. */
+/** La pièce n'attend QUE le calcul (simulation jamais lancée ou périmée). */
+export function attendLeCalcul(entree) {
+  return Boolean(entree) && !entree.disponible && ['resultat', 'simulation'].includes(entree.manque?.[0]?.champ)
+}
+
 export function cartesGuide(documents, sorties, {
   sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
+  motifSansChaine = null, simulationEnCours = false, schemaDessine = false, schemaUnifilaire = null,
 } = {}) {
+  // UN seul signal « en recalcul » : le flag de `resultat/` OU la cause servie par `sorties/` (relue avec les cartes) ;
+  // la mention « Provisoire » et l'avis du DXF ne peuvent plus diverger (ACAL2155).
+  const recalcul = enRecalcul || causeSansChaine === 'en_recalcul'
   return CARTES.flatMap((carteBrute) => {
     let carte = carteBrute
     const liste = carte.source === 'document' ? documents : sorties
@@ -88,14 +100,35 @@ export function cartesGuide(documents, sorties, {
         ...carte,
         description: carte.descriptionSansChaine,
         // ACAL1726 — l'avis (« enregistrez… ») est celui du DXF ; le plan de pose se contente d'un texte juste.
-        ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, enRecalcul, causeSansChaine) } : {}),
+        ...(carte.avisSansChaine ? { avis: avisDeLaCarte(carte, recalcul, causeSansChaine, motifSansChaine) } : {}),
+      }
+      // ACAL2154 — sans chaîne affectée, la carte n'est pas « Prête » en vert : elle dit le geste et y mène.
+      // Lot 73 (E) — « Affecter les chaînes » sur le seul signal `sans_affectation` ; une autre cause mène à SON geste.
+      if (carte.avis && carte.avis === carte.avisSansAffectation && !enRecalcul) carte = { ...carte, aAffecter: true }
+      else if (carte.avisSansChaine && causeSansChaine === 'chaines_non_calculables' && !enRecalcul) {
+        carte = { ...carte, reglage: { geste: motifSansChaine?.geste || '', onglet: motifSansChaine?.cible?.onglet || '' } }
       }
     }
-    if (enRecalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
+    if (recalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
+    // ACAL2155 — une pièce que le serveur refuse pour « simulation périmée » (note de calcul, rapport d'étude : même règle
+    // servie) dit où en est la simulation : en cours quand le serveur la dit en cours (`simulation_automatique.en_cours`, le signal de l'étape Résultats), à relancer sinon ; la conception du lead en recalcul est dite comme telle. Le plan de pose, qui ne
+    // dépend que de la pose, n'est jamais touché.
+    const peremption = !entree.disponible && PEREMPTION.test(`${entree.motif_indisponible || ''} ${entree.manque?.[0]?.libelle || ''}`)
+    if (peremption) carte = { ...carte, simulation: simulationEnCours ? 'en_cours' : (recalcul ? 'conception_en_recalcul' : 'a_relancer') }
     let apercu = null
     if (carte.livre === 'schema_unifilaire') apercu = 'pdf'
     else if (carte.source === 'document' && entree.apercu) apercu = 'html'
     else if (entree.format === 'pdf') apercu = 'pdf'
+    // P94-06 — la carte qui livre le schéma lit la condition servie de SON export (`documents/` › `schema_unifilaire`) :
+    // jamais « Prêt » au-dessus d'un clic que le serveur refuse. Sans la clé, l'état de la pièce suffit.
+    if (carte.livre === 'schema_unifilaire' && entree.disponible && schemaUnifilaire?.disponible === false) {
+      return [{ ...carte, entree, disponible: false, nonExportable: true, motif: schemaUnifilaire.motif_indisponible || '', apercu }]
+    }
+    // P93-04 — ce que la carte du schéma LIVRE ne demande aucune simulation : quand `schema-unifilaire/` (la source
+    // d'Électrique > Voir) le dessine, la carte est prête, même si le plan de câblage, lui, attend encore le calcul.
+    if (carte.livre === 'schema_unifilaire' && schemaDessine && attendLeCalcul(entree)) {
+      return [{ ...carte, simulation: undefined, entree, disponible: true, motif: '', apercu }]
+    }
     return [{ ...carte, entree, disponible: Boolean(entree.disponible), motif: entree.motif_indisponible || '', apercu }]
   })
 }

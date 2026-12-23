@@ -88,8 +88,10 @@ class VerdictUnique(BaseApiCalepinage):
         verdict = verdict_publiable(calepinage)
         motifs = self._motifs(verdict, CODE_AFFECTATION)
         self.assertTrue(motifs, verdict['motifs'])
+        # D-ACAL-315 — la seule chaîne de la table (identifiant 2) s'affiche
+        # « Chaîne 1 » : le motif cite le numéro que l'écran montre.
         self.assertTrue(motifs[0]['libelle'].startswith(
-            'Chaîne 2 (pan PAN-A) : 20 modules, maximum'), motifs[0])
+            'Chaîne 1 (pan PAN-A) : 20 modules, maximum'), motifs[0])
         self.assertIn(motifs[0]['statut'], REFUSANTS)
         self.assertFalse(verdict['publiable'])
         self.assertFalse(evaluation_electrique(calepinage)['publiable'])
@@ -210,6 +212,9 @@ class VerdictUnique(BaseApiCalepinage):
             self.assertEqual(ligne['alertes'][:len(attendu['alertes'])], attendu['alertes'])
             self.assertIn(ligne['verdict'], {attendu['verdict'], 'alerte'})
         self.assertEqual(servi['retenue']['produit_id'], six.pk)
+        # Lot 69 (onduleur-sol) — l'onduleur désigné dans l'entrée est servi « explicite » (forme de l'exemple).
+        self.assertEqual(sorted(servi['retenue']), sorted(echantillon['retenue']))
+        self.assertEqual(servi['retenue']['provenance'], 'explicite')
         self.assertIn(sans.pk, [f['produit_id']
                                 for f in servi['fiches_incompletes']])
         self.assertIsNone(servi['motif_vide'])

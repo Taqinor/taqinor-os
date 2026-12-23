@@ -275,6 +275,8 @@ SURFACE_PUBLIQUE = (
     "poser_layout_hash",
     "poser_puissance_kwc",
     "poser_validite_devis",
+    # Lot 73 (P87-1) — les postes sans prix que nomme un refus, en liste.
+    "postes_prix_a_renseigner",
     "premier_calcul_en_masse",  # lot 41 : « Tout recalculer » (calepinage) met en file la conception absente
     "preuve_lecture_valide",
     "preuve_lecture_valide_pour_lien",
@@ -300,6 +302,7 @@ SURFACE_PUBLIQUE = (
     "recommended_option_effective",
     "record_payment_from_link",
     "refresh_marge_snapshot",
+    "refus_choix_article",  # P98-03 — annonce, à l'aperçu, du choix demandé entre le devis et le calepinage
     "refus_tout_deja_en_place",  # ACAL2112 — « panneaux déjà en place », lu par le calepinage avant le clic
     "regler_envoi_gamme",
     "rejeter_paiement",
@@ -322,6 +325,7 @@ SURFACE_PUBLIQUE = (
     "share_link_for_bcf",
     "stocker_image_toiture",
     # ACAL299 — effacement d'un dépôt de toiture (photos de site).
+    "suivre_le_calepinage",  # P98-03 — garder le calepinage : la mise à jour posera l'article désigné
     "supprimer_fichier_toiture",
     "sync_devis_from_layout",
     "tache_qui_simule_la_pose",

@@ -58,6 +58,28 @@ def conception_courante(company, lead_id=None, *, calepinage_id=None, suivi_des_
     return None if version is None else _forme(version, suivi_des_devis=suivi_des_devis, peremption=peremption)
 
 
+def versions_courantes_des_leads(company, lead_ids):
+    """Lot 69 (liste des calepinages) — ``{str(lead_id): version}`` : la version COURANTE de chaque lead
+    de ``lead_ids`` (de ``company``) en UNE requête, la même lecture que :func:`conception_courante`
+    (``courante=True``, société jointe) pour tous les leads d'une page. Lecture seule, sans effet de
+    bord ; un lead sans version rangée n'est pas dans le dictionnaire."""
+    from .models import ConceptionLead
+    ids = list(dict.fromkeys(str(pk) for pk in lead_ids or () if pk))
+    if company is None or not ids:
+        return {}
+    return {str(version.lead_id): version for version in ConceptionLead.objects.filter(
+        company=company, lead_id__in=ids, courante=True).select_related('company')}
+
+
+def conception_de_la_version(version, *, suivi_des_devis=True, peremption=True, payback=True):
+    """Lot 69 — la forme du contrat d'une version COURANTE déjà lue (:func:`versions_courantes_des_leads`) :
+    exactement ce que :func:`conception_courante` rend pour elle, sans relire la version.
+    ``payback=False`` (le jugement « simulation à jour » d'une LISTE, qui ne lit que ``etat``, ``valeurs``
+    et ``option_retenue``) : ni devis de référence ni lignes lus, ``payback_devis`` servi ``None`` ; avec
+    ``peremption=False``, la lecture n'a plus aucun effet de bord (aucune relance en file)."""
+    return _forme(version, suivi_des_devis=suivi_des_devis, peremption=peremption, payback=payback)
+
+
 def versions_completes_anciennes(company, lead_id=None, *, calepinage_id=None, sauf_version=None):
     """Lot 59 — les versions COMPLÈTES du porteur, la plus récente d'abord, ``sauf_version`` exclue :
     ``option_retenue``, ``valeurs``, ``entrees_utilisees`` (lecture seule, itérée par paquets de 20)."""
@@ -73,13 +95,20 @@ def kwc_de_la_conception_courante(company, lead_id):
     requête de trois colonnes (la pastille de la fiche du lead n'a besoin ni du payback, ni de
     l'écart des devis, ni de « périmée » : ``conception_courante`` en coûtait plusieurs à chaque
     ouverture de fiche). ``None`` sans conception, en refus ou sans valeur — jamais supposé."""
+    return _kwc_et_source_courants(company, lead_id)[0]
+
+
+def _kwc_et_source_courants(company, lead_id):
+    """Y-3 — ``(kwc, source)`` de la même ligne, en UNE requête : ``source`` vaut ``pose`` ou
+    ``impose`` quand des panneaux posés donnent la taille, ``moteur`` pour un besoin estimé."""
     ligne = (_versions(company, lead_id, None).filter(courante=True)
              .values('etat', 'valeurs', 'option_retenue').first())
     if not ligne or ligne['etat'] != 'complet':
-        return None
+        return None, None
     valeurs = ligne['valeurs'] or {}
     option = ligne['option_retenue'] or next(iter(valeurs), None)
-    return ((valeurs.get(option) or {}).get('puissance_kwc') or {}).get('valeur')
+    puissance = (valeurs.get(option) or {}).get('puissance_kwc') or {}
+    return puissance.get('valeur'), puissance.get('source')
 
 
 def historique_conception(company, lead_id=None, *, calepinage_id=None):
@@ -121,7 +150,7 @@ def _production_nulle(lu):
     return production_nulle_lue(lu)
 
 
-def _forme(version, suivi_des_devis=True, peremption=True):
+def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
     from .conception.moteur import CLES_SORTIE
     forme = {cle: getattr(version, cle) for cle in CLES_SORTIE}
     suivi = suivi_des_devis and version.lead_id
@@ -139,7 +168,8 @@ def _forme(version, suivi_des_devis=True, peremption=True):
         production_nulle=_production_nulle(lu),
         brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
         ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
-    forme['valeurs'], forme['payback_devis'] = _payback_servi(version, forme['valeurs'])
+    forme['valeurs'], forme['payback_devis'] = (_payback_servi(version, forme['valeurs']) if payback
+                                                else (forme['valeurs'], None))
     from core.electrique.en_mots import redire  # lot 42 (S3-2, S3-3) : les phrases se disent à la lecture
     if isinstance(forme.get('refus'), dict):  # lot 42 (R42-3) : l'objet du refus en mots, jamais le nom du champ
         from .conception.societe import objet_du_refus
@@ -425,8 +455,8 @@ MOTIF_A_RECALCULER = 'conception à recalculer'
 def verdicts_pour_le_calepinage(company, conception, pose):
     """Relecture E6 M4 + m3 — ``(verdicts | None, note, a_recalculer)`` que « Prêt à
     envoyer ? » montre pour la POSE ``pose`` (``{nb_panneaux, kwc, ratio, onduleur_produit,
-    chaines}``, lue par le calepinage) face à la conception servie ``conception`` (forme du
-    contrat) :
+    onduleur_provenance, onduleur_designation, chaines}``, lue par le calepinage) face à la
+    conception servie ``conception`` (forme du contrat) :
 
     * même nombre de panneaux : le verdict RANGÉ, tel quel ;
     * nombre différent (au niveau 14 la pose n'est pas une entrée du moteur) : LA MÊME
@@ -468,8 +498,35 @@ def verdicts_pour_le_calepinage(company, conception, pose):
     notes = [] if meme_pose else ['jugé pour la pose : %d panneaux — la conception du lead en compte %s'
                                   % (posees, _compte_de_la_conception(nombre, kwc_conception))]
     if moteur:
-        notes.append('jugé pour l’onduleur désigné ; le calcul automatique aurait retenu « %s »' % moteur)
+        notes.append(_note_de_l_onduleur_juge(pose, moteur))
     return dict(jugees, non_calcule=None), ' ; '.join(notes), False
+
+
+#: Lot 69 (onduleur-sol, relecture) — d'où vient l'onduleur jugé, lu par ``calepinage`` AVANT l'aplatissement
+#: ``devis`` → ``moteur`` (``pose['onduleur_origine']``) : chaque provenance dit sa vérité.
+ORIGINES_DE_L_ONDULEUR = {
+    'designe': 'jugé pour l’onduleur désigné',
+    'repris': 'jugé pour l’onduleur repris de l’original',
+    'devis': 'jugé pour l’onduleur du devis lié',
+    'moteur': 'jugé pour l’onduleur proposé par le calcul',
+}
+
+
+def _note_de_l_onduleur_juge(pose, moteur):
+    """Lot 73 (B), lot 69 (onduleur-sol) — la phrase dit d'où vient l'onduleur jugé : désigné à la main,
+    repris de l'original, celui du devis lié ou proposé par le calcul (``onduleur_origine``) ; sans origine
+    servie, la provenance ``explicite`` dit « désigné », toute autre « proposé par le calcul ». L'onduleur de
+    la conception (« X ») ne s'ajoute que si X n'est pas le nom de l'onduleur jugé — « le calcul automatique
+    aurait retenu » sauf quand l'onduleur jugé est déjà celui du calcul : « la conception du lead porte »."""
+    origine = pose.get('onduleur_origine')
+    if origine not in ORIGINES_DE_L_ONDULEUR:
+        origine = 'designe' if pose.get('onduleur_provenance') == 'explicite' else 'moteur'
+    qui = ORIGINES_DE_L_ONDULEUR[origine]
+    if moteur == pose.get('onduleur_designation'):
+        return qui
+    if origine == 'moteur':
+        return '%s ; la conception du lead porte « %s »' % (qui, moteur)
+    return '%s ; le calcul automatique aurait retenu « %s »' % (qui, moteur)
 
 
 def _onduleur_du_moteur(onduleurs, produit):

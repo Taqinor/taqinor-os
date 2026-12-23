@@ -11,7 +11,7 @@ import HistogrammeEcretage from '../production/HistogrammeEcretage'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { messageRefus } from '../commun/refusServeur'
 import Pourquoi from '../commun/Pourquoi'
-import { formatDateTime, formatNumber } from '../../../lib/format'
+import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { estIndeterminee, phraseChaine, volts } from './tensionsChaines'
 import { libelleEtat } from './etatVerdict'
@@ -154,7 +154,7 @@ function Motif({ motif }) {
 function dateLisible(iso) {
   const d = iso ? new Date(iso) : null
   if (!d || Number.isNaN(d.getTime())) return iso || ''
-  return formatDateTime(d)
+  return dateHeureMaroc(d)
 }
 
 const phraseDerogation = (d) => `Passée outre par ${d.auteur || '—'} le ${dateLisible(d.horodatage)}`
@@ -300,7 +300,7 @@ function TableauTensions({ chaines }) {
           ]
           return (
             <li key={c.chaine} data-testid={`acal619-ligne-${c.chaine}`} className="flex flex-col gap-1 rounded-md border border-border p-2 text-sm">
-              <p className="font-semibold">{`Chaîne ${c.chaine} · ${c.nombre_modules} modules`}</p>
+              <p className="font-semibold">{`Chaîne ${c.chaine_affichee ?? c.chaine} · ${c.nombre_modules} modules`}</p>
               <dl className="flex flex-col gap-1">
                 {lignes.map(([libelle, valeur]) => (
                   <div key={libelle} className="flex flex-col">

@@ -19,7 +19,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.models import (
     Calepinage, DossierReglementaire, GabaritDossierReglementaire, PhotoSite,
@@ -32,6 +32,7 @@ from apps.crm.models import Client, Lead
 from apps.records.models import Attachment
 from apps.roles.models import Role
 from apps.stock.models import Produit
+from apps.stock.models_fiche_technique import FicheTechnique
 from apps.ventes.models import Devis, LigneDevis
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
 from authentication.models import Company
@@ -40,6 +41,24 @@ from core.models import TenantTheme
 from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
 
 User = get_user_model()
+
+
+class VersionDuRenduTest(SimpleTestCase):
+    def test_le_code_de_rendu_ne_change_pas_sans_la_version(self):
+        """Une version remise est resservie tant que l'empreinte tient : un
+        rapport mis en page autrement doit donc monter ``VERSION_RENDU``."""
+        from apps.calepinage.services import empreinte_livrable as module
+        from apps.calepinage.tests.garde_rendu import (
+            COMMANDE, _empreinte_du_rendu)
+
+        actuelle = _empreinte_du_rendu()
+        self.assertEqual(
+            module.EMPREINTE_DU_RENDU.get(module.VERSION_RENDU), actuelle,
+            "Le code de rendu du rapport d'étude a changé. Dans "
+            'services/empreinte_livrable.py : montez VERSION_RENDU d\'un cran '
+            'si le document imprimé change. Puis, dans tous les cas (fusion '
+            'de deux branches comprise), refigez la valeur depuis la racine '
+            'du dépôt : %s. Valeur attendue : %s.' % (COMMANDE, actuelle))
 
 
 class EmpreinteLivrableTest(TestCase):
@@ -102,6 +121,16 @@ class EmpreinteLivrableTest(TestCase):
     def _raccordement(self):
         self._saisie('raccordement_saisie', {'distance_m': 17})
 
+    def _pompage(self):
+        self._saisie('pompage_dernier', {'enregistre_le': '2026-12-01',
+                                         'resultat': {'debit_m3_h': 12}})
+
+    def _pompage_redimensionne(self):
+        self._pompage()
+        self._avant = self._empreinte()
+        self._saisie('pompage_dernier', {'enregistre_le': '2026-12-01',
+                                         'resultat': {'debit_m3_h': 14}})
+
     def _sld(self):
         self._saisie('sld_edition', {'notes': ['repère Q1 déplacé']})
 
@@ -145,6 +174,14 @@ class EmpreinteLivrableTest(TestCase):
             attachment=self._piece('toit.jpg'),
             prise_le=datetime.date(2026, 8, 1))
 
+    def _carte_de_chaleur(self):
+        self._piece('image__ombrage__0123456789ab__premiere.png')
+
+    def _carte_de_chaleur_remplacee(self):
+        self._carte_de_chaleur()
+        self._avant = self._empreinte()
+        self._piece('image__ombrage__0123456789ab__seconde.png')
+
     def _titre(self):
         self.calepinage.titre = 'Villa 221 bis'
         self.calepinage.save(update_fields=['titre'])
@@ -187,6 +224,10 @@ class EmpreinteLivrableTest(TestCase):
             'entree_electrique': self._entree_electrique,
             'raccordement_saisie': self._raccordement,
             'sld_edition': self._sld,
+            'carte_de_chaleur': self._carte_de_chaleur,
+            'carte_de_chaleur_remplacee': self._carte_de_chaleur_remplacee,
+            'pompage_dernier': self._pompage,
+            'pompage_redimensionne': self._pompage_redimensionne,
             'pose_reelle_saisie': self._pose_reelle,
             'pose_reelle_corrigee': self._pose_corrigee,
             'gabarit_ajoute': self._gabarit,
@@ -239,6 +280,66 @@ class EmpreinteLivrableTest(TestCase):
         quantite = self._empreinte()
         self.assertNotEqual(approuve, quantite)
         self.assertEqual(quantite, self._empreinte())
+
+    def _fiche_du_devis_lie(self):
+        """La fiche technique d'un panneau que porte le devis lié."""
+        client = Client.objects.create(company=self.societe, nom='Atlas')
+        produit = Produit.objects.create(
+            company=self.societe, nom='Panneau annexe', sku='ANNEXE-P',
+            prix_vente=Decimal('1500'), quantite_stock=1)
+        fiche = FicheTechnique.objects.create(
+            company=self.societe, produit=produit, type_fiche='module',
+            pmax_wc=Decimal('550'))
+        devis = Devis.objects.create(company=self.societe, client=client,
+                                     reference='DEV-ANNEXE-1')
+        LigneDevis.objects.create(
+            devis=devis, produit=produit, designation=produit.nom,
+            quantite=Decimal('12'), prix_unitaire=Decimal('100'),
+            type_ligne='produit')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            devis_id=devis.pk)
+        return fiche
+
+    def test_sensible_a_la_fiche_du_fabricant_annexee(self):
+        """Le rapport annexe le PDF du fabricant : déposé puis remplacé, il
+        change le document remis."""
+        fiche = self._fiche_du_devis_lie()
+        non_deposee = self._empreinte()
+        fiche.pdf_key = 'fiches/premiere.pdf'
+        fiche.save(update_fields=['pdf_key'])
+        deposee = self._empreinte()
+        fiche.pdf_key = 'fiches/seconde.pdf'
+        fiche.save(update_fields=['pdf_key'])
+        self.assertEqual(
+            len({non_deposee, deposee, self._empreinte()}), 3)
+
+    def test_sensible_au_catalogue_imprime_hors_simulation(self):
+        """La puissance du module et le matériel électrique viennent du
+        catalogue : corrigés, ils changent le rapport sans simulation."""
+        from unittest import mock
+
+        from apps.calepinage import selectors
+
+        fiche = self._fiche_du_devis_lie()
+        avant = self._empreinte()
+        fiche.pmax_wc = Decimal('560')
+        fiche.save(update_fields=['pmax_wc'])
+        corrigee = self._empreinte()
+        self.assertNotEqual(avant, corrigee)
+
+        lire = selectors.resultat_servi
+
+        def servi_avec(**champs):
+            def servi(calepinage, **options):
+                return dict(lire(calepinage, **options), **champs)
+            return mock.patch('apps.calepinage.selectors.resultat_servi',
+                              side_effect=servi)
+
+        with servi_avec(electrique={'onduleur': {'nom': 'Autre onduleur'}}):
+            self.assertNotEqual(corrigee, self._empreinte())
+        # L'avancement d'une simulation lancée seule n'est jamais imprimé.
+        with servi_avec(simulation_automatique={'etat': 'en_file'}):
+            self.assertEqual(corrigee, self._empreinte())
 
     def test_dossier_ne_hache_que_ses_saisies_et_pieces(self):
         # ACON48 — joindre une pièce au dossier B ne périme ni A ni le pack ;
@@ -298,7 +399,7 @@ class EmpreinteLivrableTest(TestCase):
             self.assertEqual((marque['logo_html'], marque['logo_garde_html']),
                              ('', ''))
         self.assertEqual(empreinte_livrable._marque(None)['logo_cle'], '')
-        self.assertEqual(empreinte_livrable.VERSION_RENDU, 2)
+        self.assertEqual(empreinte_livrable.VERSION_RENDU, 4)
 
     def test_sensible_a_la_langue_et_aux_sections(self):
         base = self._empreinte('fr', None)
@@ -332,6 +433,23 @@ class EmpreinteLivrableTest(TestCase):
             resultat['simulation'] = simulation
         modifier_resultat(self.calepinage, redater)
         self.assertEqual(avant, self._empreinte())
+
+    def test_la_phrase_d_une_simulation_perimee_ne_compte_pas_sa_date(self):
+        """La date du calcul est aussi DITE (« a changé depuis le calcul du … ») : la phrase compte, sa date non.
+        Mutant « la phrase entière » : rouge ; mutant « aucune phrase » : rouge."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import empreinte_livrable
+
+        def imprime(jour, phrase='le document a changé'):
+            porteur = SimpleNamespace(resultat={'simulation': {'calcule_le': '2026-12-%02dT09:00:00Z' % jour}})
+            motif = 'simulation périmée : %s depuis le calcul du %02d/12/2026' % (phrase, jour)
+            return empreinte_livrable._resultat_imprime(
+                {'motif': motif, 'avertissements': [motif], 'simule': False}, porteur)
+
+        self.assertEqual(imprime(3), imprime(21))
+        self.assertIn('depuis le calcul', imprime(3)['motif'])
+        self.assertNotEqual(imprime(3), imprime(3, 'un réglage de la société a changé'))
 
     # ── points de sauvegarde (un cas n'en contamine pas un autre) ───────
     @staticmethod

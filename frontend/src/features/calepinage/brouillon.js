@@ -210,10 +210,14 @@ export function creerGestionnaireBrouillon({
   // T4-U4-025 — l'empreinte de référence connue de l'appelant (le dernier document enregistré), prise par `demarrer()`
   // à la place de la scène courante : une modification faite pendant l'enregistrement reste à brouillonner.
   referenceInitiale = () => null,
+  // ACAL1661 — vrai tant que l'utilisateur n'a fait aucun geste : ce que l'outil réécrit seul devient la référence.
+  aucunGeste = () => false,
   minuteur = {
     definir: (fn, ms) => setInterval(fn, ms),
     annuler: (id) => clearInterval(id),
   },
+  // P88-Y2 — la page qui se ferme (rechargement, onglet, application quittée) : la fenêtre à écouter.
+  fenetre = typeof window === 'undefined' ? null : window,
 }) {
   const cle = construireCle({ calepinageId, utilisateurId, hashBase })
   const intervalleActif = Number.isFinite(intervalleSecondes) && intervalleSecondes > 0
@@ -244,6 +248,7 @@ export function creerGestionnaireBrouillon({
       dernierHashEcrit = h
       return false
     }
+    if (aucunGeste()) { dernierHashEcrit = h; return false }
     if (h === dernierHashEcrit) return false
     dernierHashEcrit = h
     return ecrireBrouillon(storage, cle, layout)
@@ -273,6 +278,7 @@ export function creerGestionnaireBrouillon({
       dernierHashEcrit = h
       return false
     }
+    if (aucunGeste()) { hashEnAttente = null; dernierHashEcrit = h; return false }
     if (h === dernierHashEcrit) {
       hashEnAttente = null
       return false
@@ -286,10 +292,19 @@ export function creerGestionnaireBrouillon({
     return ecrireBrouillon(storage, cle, layout)
   }
 
+  /* P88-Y2 — à la fermeture, on n'attend pas le sondage (jusqu'à 8 s avec l'anti-rebond) : ce qui a changé s'écrit
+     tout de suite dans le stockage local. Un onglet tué sans aucun évènement reste couvert par la seule minuterie. */
+  const aLaFermeture = (e) => {
+    if (e?.type === 'visibilitychange' && fenetre?.document?.visibilityState !== 'hidden') return
+    if (!enregistrementEnCours()) ecrireSiChange()
+  }
+  const EVENEMENTS_DE_FERMETURE = ['pagehide', 'beforeunload', 'visibilitychange']
+
   return {
     cle,
     demarrer() {
       if (idMinuteur != null) return
+      for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.addEventListener?.(nom, aLaFermeture)
       // ACAL84 — amorce la référence sur la scène d'ouverture (aucune écriture).
       if (dernierHashEcrit === null) {
         const reference = referenceInitiale()
@@ -304,6 +319,7 @@ export function creerGestionnaireBrouillon({
         : minuteur.definir(sonder, PERIODE_SONDAGE_REPLI_MS)
     },
     arreter() {
+      for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.removeEventListener?.(nom, aLaFermeture)
       if (idMinuteur != null) {
         minuteur.annuler(idMinuteur)
         idMinuteur = null
@@ -311,6 +327,16 @@ export function creerGestionnaireBrouillon({
     },
     notifierGeste,
     enregistrerMaintenant,
+    /* Lot 69 — consulter un pan (« Voir ») n'est pas une modification : appelée AVANT le geste, rend la suite qui prend
+       le document d'APRÈS pour référence — seulement si rien n'attendait d'être écrit. */
+    preparerConsultation() {
+      const avant = lireLayout()
+      if (avant == null || hacher(avant) !== dernierHashEcrit) return () => {}
+      return () => {
+        const apres = lireLayout()
+        if (apres != null) dernierHashEcrit = hacher(apres)
+      }
+    },
     effacer: () => effacerBrouillon(storage, cle),
     /* ACAL1248 — après un enregistrement RÉUSSI : le brouillon s'efface ET le document courant devient la
        référence. Sans cela, la minuterie de l'ANCIEN gestionnaire (encore vivante jusqu'au prochain rendu) voit « un

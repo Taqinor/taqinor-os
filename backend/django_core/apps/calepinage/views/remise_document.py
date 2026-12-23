@@ -29,6 +29,8 @@ Rattachée au ``CalepinageViewSet`` par AFFECTATION D'ATTRIBUT (patron
 """
 from __future__ import annotations
 
+import logging
+
 from django.http import QueryDict
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
@@ -39,6 +41,8 @@ from rest_framework.response import Response
 from ..permissions import PeutGererCalepinage
 from ..serializers import corps_objet
 from .calepinages import CalepinageViewSet
+
+logger = logging.getLogger(__name__)
 
 MIME_PDF = 'application/pdf'
 MIME_SVG = 'image/svg+xml'
@@ -69,6 +73,9 @@ CODES_REMISE = list(REGISTRE_REMISE)
 class _RequeteDeRendu:
     """La requête vue par le handler GET : MÊME utilisateur, MÊME requête,
     seuls les paramètres de lecture (``langue``) viennent du corps."""
+
+    #: ACAL2174 — la remise attend les octets : aucune préparation différée.
+    rendu_immediat = True
 
     def __init__(self, requete, parametres):
         self._requete = requete
@@ -150,16 +157,33 @@ def remettre_document(self, request, pk=None):
     from .sorties import porte_conception_vendue
 
     porte_conception_vendue(calepinage)  # ACON42 — avant tout rendu
-    # Le RENDU d'abord : une pièce refusée par son GET l'est ici à
-    # l'identique (même statut, même corps), avant toute lecture d'empreinte.
+    langue_version = langue
+    if langue is None and code == 'rapport_etude':
+        # Rendu dans la langue du client : la version porte CETTE langue.
+        from ..services.documents.libelles_document import resolution_langue
+
+        langue_version = resolution_langue(calepinage)['demandee']
+    # L'empreinte AVANT le rendu : une donnée changée pendant le rendu laisse
+    # la version périmée (rendue à neuf à la lecture suivante), jamais un
+    # ancien PDF rangé sous l'empreinte neuve. Une lecture d'empreinte en
+    # échec attend le rendu : une pièce refusée par son GET l'est ici à
+    # l'identique (même statut, même corps).
+    echec = empreinte = None
+    try:
+        empreinte = empreinte_courante(calepinage, code, langue_version)
+    except Exception as erreur:  # relevée telle quelle après le rendu
+        logger.warning('empreinte du document %s illisible (calepinage %s)',
+                       code, calepinage.pk, exc_info=erreur)
+        echec = erreur
     octets, refus = rendre_document(self, request, code, langue)
     if refus is not None:
         return refus
-    empreinte = empreinte_courante(calepinage, code, langue)
+    if echec is not None:
+        raise echec
     _action, extension, mime = REGISTRE_REMISE[code]
     try:
         version = enregistrer_version_document(
-            calepinage, code=code, octets=octets, langue=langue,
+            calepinage, code=code, octets=octets, langue=langue_version,
             user=getattr(request, 'user', None), empreinte=empreinte,
             extension=extension, mime=mime)
     except VersionDocumentRefuse as erreur:

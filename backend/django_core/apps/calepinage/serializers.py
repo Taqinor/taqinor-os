@@ -324,7 +324,16 @@ class _CalepinageListSerializer(serializers.ListSerializer):
                 for lead_id, lead in get_company_leads_by_ids(
                         company, ids, avec_corbeille=True).items():
                     cache[(company.pk, lead_id)] = lead
-        return [self.child.to_representation(ligne) for ligne in lignes]
+        # Lot 73 (E1) — la page ouverte : les valeurs rangées de toute la page en une fois,
+        # les réglages de la société lus une seule fois, aucune conception composée.
+        from .selectors import page_de_liste
+        from .services.lecture_liste import precharger_la_page, ranger_les_resumes
+
+        with page_de_liste():
+            precharger_la_page(lignes, company)
+            servies = [self.child.to_representation(ligne) for ligne in lignes]
+            ranger_les_resumes(lignes)
+            return servies
 
 
 @extend_schema_field({
@@ -434,8 +443,10 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
     #: (``services/lecture_liste.py``) : kWc du document, P50 déjà enregistré.
     kwc = serializers.SerializerMethodField()
     production_kwh_an = serializers.SerializerMethodField()
-    #: Lot 69 — ce que ``production_kwh_an`` est : simulation | simulation_perimee | null.
+    #: Lot 69 — ce que ``production_kwh_an`` est : simulation_non_verifiee | simulation_perimee | null.
     production_nature = serializers.SerializerMethodField()
+    #: Lot 73 — l'instant du calcul de ce P50 (l'écran ne l'écrit jamais sans sa date).
+    production_calculee_le = serializers.SerializerMethodField()
     #: ACAL1333 — le dernier verdict « Prêt à envoyer ? » RANGÉ (aucun contrôle).
     points_a_regler = serializers.SerializerMethodField()
     etape_commerciale = serializers.SerializerMethodField()
@@ -474,6 +485,7 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
             'layout_hash', 'roof_image', 'version_moteur',
             'layout_stale', 'layout_nb_panneaux',
             'kwc', 'production_kwh_an', 'production_nature',  # carte de la liste, lecture seule
+            'production_calculee_le',
             'points_a_regler', 'points_a_regler_lu_le',  # ACAL1333
             'points_a_regler_perime', 'apercu_toit',  # ACAL1335
             'etape_commerciale',  # lot 69 — pastilles de la liste
@@ -588,6 +600,12 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
         from .services.lecture_liste import production_nature
 
         return production_nature(calepinage)
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_production_calculee_le(self, calepinage):
+        from .services.lecture_liste import production_calculee_le
+
+        return production_calculee_le(calepinage)
 
     @extend_schema_field(serializers.CharField())
     def get_etape_commerciale(self, calepinage):

@@ -101,6 +101,20 @@ class ProfilHorizonPourTest(SimpleTestCase):
         self.assertIsNone(resultat['source_url'])
         self.assertTrue(resultat['detail'])
 
+    def test_epingle_au_centre_par_defaut_aucun_horizon(self):
+        # « 31.79, -7.09 » est le centre de la carte, pas le toit du client.
+        transport = TransportEnregistre(
+            _charger('printhorizon_casablanca.json'))
+        for siteLocalise in ({}, {'siteLocalise': None}):
+            calepinage = ObjetFactice(4, roof_layout=dict(
+                pin={'lat': 31.79, 'lng': -7.09}, **siteLocalise))
+            resultat = profil_horizon_pour(
+                calepinage, client=_client_horizon(transport))
+
+            self.assertEqual(resultat['points'], [])
+            self.assertIsNone(resultat['source'])
+            self.assertIn('placez le repère', resultat['detail'])
+
     def test_pvgis_injoignable_points_vides_jamais_un_horizon_plat(self):
         calepinage = ObjetFactice(
             3, roof_layout={'pin': {'lat': 33.5731, 'lng': -7.5898}})

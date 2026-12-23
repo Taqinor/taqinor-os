@@ -50,7 +50,7 @@ CLES_SUPPOSITION = {'code', 'champ', 'valeur', 'source', 'message'}
 CLES_DECLENCHEUR = {'raison', 'champs', 'origine'}
 CLES_CHAMP_MODIFIE = {'champ', 'avant', 'apres'}
 ORIGINES = {'lead_entrees_modifiees', 'pose_enregistree', 'regles',
-            'remplissage', 'manuel', 'filet'}
+            'remplissage', 'manuel', 'filet', 'calepinage_simule'}
 CLES_ECART = {'valeur', 'devis', 'conception', 'devis_ref',
               'reviser_possible', 'mise_a_jour_proposee', 'courante_refusee'}
 CLES_REFUS = {'code', 'champ', 'message'}
@@ -96,11 +96,11 @@ class ContratConceptionLeadTests(SimpleTestCase):
         super().setUpClass()
         cls.doc = json.loads(CONTRAT.read_text(encoding='utf-8'))
         cls.exemples = {k: v for k, v in cls.doc.items()
-                        if k.startswith('exemple') and v.get('etat') != 'aucune'}
+                        if k.startswith('exemple') and v.get('etat') not in {'aucune', 'en_calcul'}}
 
     def test_route_et_exemples(self):
-        self.assertEqual(self.doc['endpoint'],
-                         'GET /api/django/ventes/conception/<int:lead_id>/')
+        self.assertEqual((self.doc['endpoint'], set(self.doc['exemple_en_calcul'])),  # en calcul : de9720b88f
+                         ('GET /api/django/ventes/conception/<int:lead_id>/', {'etat', 'code', 'detail'}))
         self.assertIn('exemple', self.exemples)
         self.assertGreaterEqual(len(self.exemples), 3)
 
@@ -3392,7 +3392,7 @@ class RemplirConceptionsTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher
                 'manquants': [], 'module_produit': None}
         kwh = [150.0, 160.0, 190.0, 210.0, 230.0, 240.0, 250.0, 240.0, 210.0, 180.0, 150.0, 140.0]
 
-        def simuler(calepinage, *, materiel=None, client=None):  # ÉCRIT vraiment, sous verrou
+        def simuler(calepinage, *, materiel=None, client=None, forcer=False):  # ÉCRIT vraiment, sous verrou
             modifier_resultat(calepinage, lambda resultat: resultat.update(e6_simule=True))
             return {'complete': True}
 

@@ -77,6 +77,31 @@ class ContratConceptionAucuneTests(SimpleTestCase):
         self.assertEqual((doc['exemple_aucune']['etat'], doc['exemple_aucune']['code']),
                          ('aucune', 'conception_absente'))
 
+    def test_calcul_en_file_sert_exemple_en_calcul_sinon_aucune(self):
+        """Lot 69 — lead neuf dont le calcul de repli est en file : la vue servait `aucune` (la carte disait
+        « Pas encore de conception »). Le marqueur de la relance vivant : `exemple_en_calcul`, mot pour mot."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from rest_framework.test import APIRequestFactory, force_authenticate
+
+        from apps.ventes.views import conception as vue
+
+        doc = json.loads((Path(__file__).resolve().parent.parent / 'contract_samples'
+                          / 'conception_lead.json').read_text(encoding='utf-8'))
+        utilisateur = SimpleNamespace(is_authenticated=True, is_active=True, company=SimpleNamespace(pk=5))
+        servis = []
+        for en_file in (True, False):
+            requete = APIRequestFactory().get('/api/django/ventes/conception/3/')
+            force_authenticate(requete, user=utilisateur)
+            with mock.patch.object(vue, '_lead_visible', return_value=SimpleNamespace(pk=3)), \
+                    mock.patch('apps.ventes.selectors_conception.conception_courante', return_value=None), \
+                    mock.patch('apps.ventes.conception.receivers.relance_en_file', return_value=en_file) as lu, \
+                    mock.patch.object(vue.conception_du_lead.cls, 'permission_classes', []):
+                servis.append(vue.conception_du_lead(requete, lead_id=3).data)
+            lu.assert_called_once_with(5, lead_id=3)
+        self.assertEqual(servis, [doc['exemple_en_calcul'], doc['exemple_aucune']])  # rouge : `aucune` deux fois
+
 
 class NoteDuDernierChangementTests(_tcl._emprunt(_tcl.RelanceConceptionTests, '_relancer'),
                                    _tcl._emprunt(_tcl.FigeageDevisAutoTests, *_tcl._FABRIQUES), TestCase):

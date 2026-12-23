@@ -387,6 +387,8 @@ export const PITCH_PRESETS_DEG = [15, 22, 30] as const;
 export const FLUSH_MAINTENANCE_GAP_M = 0.15;
 /** Au-delà de cet écart au sud (deg), une face est trop au nord → pan non retenu. */
 export const NORTH_FACING_OFFSOUTH_DEG = 90;
+/** Pan ouest — tolérance (deg) du seuil : un pan tracé à 270,3° (ou 89,7°) est ouest (est), jamais « trop au nord ». */
+export const NORTH_FACING_TOLERANCE_DEG = 1;
 
 /** Un pan de toiture en pente : tracé + pente saisie + face (azimut) saisie. */
 export interface RoofPlane {
@@ -579,7 +581,7 @@ export function packFlushPlane(
   const overhangRingM2 = overhangM > 0 ? geodesicPerimeterM(ring) * overhangM + Math.PI * overhangM * overhangM : 0;
   const usableAreaM2 = Math.max(0, areaM2 + overhangRingM2 - obstructionOverlapM2(ring, obstructions, areaM2));
   const off = offSouth(facingAzimuthDeg);
-  const northFacing = Math.abs(off) > NORTH_FACING_OFFSOUTH_DEG;
+  const northFacing = Math.abs(off) > NORTH_FACING_OFFSOUTH_DEG + NORTH_FACING_TOLERANCE_DEG;
 
   const buildGrid = (orientation: AxisOrient, slopeLenM: number, rowWidthM: number, ringENU: [number, number][], obsENU: [number, number][][]): FlushGrid => {
     const panelPlanDepthM = slopeLenM * Math.cos(beta);
@@ -693,6 +695,44 @@ export interface PitchedRecommendation {
   roofLimited: boolean;
   /** Pans signalés non retenus (ex. orientés nord) — honnêteté. */
   skippedNorth: number;
+}
+
+/** Face incompatible — au-delà de cet écart (deg) entre la face choisie et la perpendiculaire à l'égout, la note de face le dit. */
+export const FACE_BIAIS_SEUIL_DEG = 20;
+
+/** Azimut (deg, [0, 360[) de la perpendiculaire à l'égout `egoutIndex` (arête ring[i] → ring[i+1]), tournée vers
+ *  l'extérieur du pan : la face qui suit l'égout. `null` si l'arête n'existe pas ou est nulle. */
+export function azimutFaceEgout(ring: LngLat[], egoutIndex: number): number | null {
+  if (ring.length < 3 || !Number.isInteger(egoutIndex) || egoutIndex < 0 || egoutIndex >= ring.length) return null;
+  const { ringENU } = projectRingENU(ring);
+  const [ax, ay] = ringENU[egoutIndex];
+  const [bx, by] = ringENU[(egoutIndex + 1) % ringENU.length];
+  const cx = ringENU.reduce((s, p) => s + p[0], 0) / ringENU.length;
+  const cy = ringENU.reduce((s, p) => s + p[1], 0) / ringENU.length;
+  let nx = by - ay;
+  let ny = -(bx - ax);
+  if (Math.hypot(nx, ny) < 1e-9) return null;
+  if (nx * ((ax + bx) / 2 - cx) + ny * ((ay + by) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+  return (((Math.atan2(nx, ny) / DEG2RAD) % 360) + 360) % 360;
+}
+
+/** Face incompatible — la phrase de la note de face quand la face choisie s'écarte de plus de `FACE_BIAIS_SEUIL_DEG` de la
+ *  perpendiculaire à l'égout : l'écart, mesuré sur le tracé, et quoi faire. Aucun nombre de panneaux : la pose réelle dépend
+ *  du module, des retraits par arête et du sens imposé, que cette fonction ne connaît pas. Seul compte un égout
+ *  DÉSIGNÉ (`manuel: true`, à l'écran ou relu du document) : un égout déduit vient de la face elle-même. Sinon, ou écart faible : ''. */
+export function phraseFaceDeBiais(
+  ring: LngLat[], facingAzimuthDeg: number, edges: readonly { index: number; type: string; manuel?: boolean }[] | null | undefined,
+): string {
+  const ecarts = (edges ?? [])
+    .filter((e) => e.type === 'egout' && e.manuel === true)
+    .map((e) => azimutFaceEgout(ring, e.index))
+    .filter((az): az is number => az != null)
+    .map((az) => Math.abs(((((facingAzimuthDeg - az) % 360) + 540) % 360) - 180));
+  if (!ecarts.length) return '';
+  const ecart = Math.min(...ecarts); // plusieurs égouts désignés : le mieux suivi
+  if (ecart <= FACE_BIAIS_SEUIL_DEG) return '';
+  const constat = ecart >= 180 - FACE_BIAIS_SEUIL_DEG ? 'tourne le dos à l’égout' : 'n’est pas perpendiculaire à l’égout';
+  return `La face du pan ${constat} (écart de ${Math.round(ecart)}°) : corrigez la face du pan, ou le type de l’arête.`;
 }
 
 /**

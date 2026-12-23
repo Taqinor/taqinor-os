@@ -37,8 +37,8 @@ from .. import logo as _logo
 from . import mentions
 from .schema import (TEXTE_COURBE_ABSENTE, courbe_svg, legende, schema_svg,
                      superposer)
-from .synthese import (CONDITION_ECONOMIES, debit_declare_sans_courbe,
-                       texte_heures_eau)
+from .synthese import (CONDITION_ECONOMIES, MOTIF_SANS_COURBE,
+                       debit_declare_sans_courbe, texte_heures_eau)
 
 NB_PAGES = 3
 
@@ -219,11 +219,37 @@ def _css(C, fonts, compact):
 
 # ── page 1 — l'eau et l'argent ──────────────────────────────────────────────
 
+def _volume_declare_sans_courbe(synthese):
+    """D-AMOT-7 = a (lot 69, M4) — pompe SANS courbe constructeur (omission
+    ``point_fonctionnement`` de la synthèse) et volume par jour DÉCLARÉ par
+    le client (provenance « déclaré ») : ce volume, tel que servi ; sinon
+    None. Jamais un m³/jour calculé."""
+    sans_courbe = any(
+        isinstance(o, dict) and o.get("bloc") == "point_fonctionnement"
+        and o.get("motif") == MOTIF_SANS_COURBE
+        for o in synthese.get("omissions") or [])
+    p = (synthese.get("provenance") or {}).get("volume_m3_jour")
+    if not sans_courbe or mentions.cle_provenance(p) != "declare":
+        return None
+    return _n(p.get("valeur"))
+
+
 def _hero(synthese, lg, declare=False):
     eau = synthese.get("eau") or {}
     m3 = _n(eau.get("m3_jour"))
     hmt = _n(eau.get("hmt_m"))
     heures = _n(eau.get("heures_pompage"))
+    vol = _volume_declare_sans_courbe(synthese) if m3 is None else None
+    if vol is not None:
+        # M4 — la page de garde dit le volume DÉCLARÉ (pastille « estimation ·
+        # débit déclaré par vous ») et la règle, plus « non calculé ».
+        return (f'<div class="ag-hero" data-volume-declare>'
+                f'<div class="ag-hero-v">{vol} <small>'
+                f'{_t(lg, "agr_hero_m3_jour")}</small></div>'
+                f'<div class="ag-hero-l">'
+                f'{_t(lg, "agr_hero_volume_declare_sans_courbe")}</div>'
+                f'<span class="ag-hero-e">{_t(lg, "estimation")} · '
+                f'{_t(lg, "lg_debit_declare_par_vous")}</span></div>')
     if m3 is None:
         return (f'<div class="ag-hero"><div class="ag-hero-v">'
                 f'{_t(lg, "agr_hero_sans_volume_titre")}</div>'

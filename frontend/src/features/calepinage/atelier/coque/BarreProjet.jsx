@@ -7,6 +7,7 @@ import {
   EtatDevisAJour, PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
 } from '../../BoutonDevis'
 import { BoutonMarine, Icone, Segmente } from './primitives'
+import useTablette from './useTablette'
 
 /* ============================================================================
    COQUE — LE BANDEAU DU PROJET (maquette v2 Main : 56 px ; au bureau il flotte sur la carte).
@@ -19,6 +20,8 @@ import { BoutonMarine, Icone, Segmente } from './primitives'
 
 // R41-11 — au plus le temps que la coque attend le bouton de l'étape Documents (3 s) : au-delà, rien n'est parti.
 const FENETRE_CLIC_MS = 5000
+// Lot 69 — un clic du haut attend que la fiche soit lue (BoutonDevis::DevisFicheNonLue) : le bouton et un statut le disent.
+const MOTIF_ATTENTE_LECTURE = 'Lecture de la fiche…'
 const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert' }]
 // R26-6 — en deçà, le nom du projet ne se lit plus : la pièce suivante passe dans « Plus » (ACAL2139 : il passe à la ligne).
 const TITRE_MIN_PX = 96
@@ -93,7 +96,7 @@ function MenuPlus({ children }) {
   )
 }
 
-/** Vrai au doigt (`pointer: coarse`) : l'entrée du bandeau est alors « Relevé », sinon « Montrer au client ». */
+/** Vrai au doigt (`pointer: coarse`) : l'entrée du bandeau est alors « Relevé » (puis « Montrer au client »), sinon « Montrer au client » seul. */
 function useAuDoigt() {
   const lire = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && !!window.matchMedia('(pointer: coarse)')?.matches
@@ -112,23 +115,24 @@ function useAuDoigt() {
     liens n'étaient qu'au fond d'« Avancé ». Seulement sur `/calepinage/:id` (jamais en mode devis ou lead). */
 function EntreeVisite({ id }) {
   const doigt = useAuDoigt()
-  const pose = doigt
-    ? { vers: 'releve', testid: 'cal-barre-releve', libelle: 'Relevé', titre: 'Relevé de visite',
-      picto: <><path d="M9 4h6a1 1 0 011 1v1H8V5a1 1 0 011-1z" /><path d="M8 6H6a1 1 0 00-1 1v13a1 1 0 001 1h12a1 1 0 001-1V7a1 1 0 00-1-1h-2" /><path d="M9 12h6M9 16h4" /></> }
-    : { vers: 'client', testid: 'cal-barre-montrer-client', libelle: 'Montrer au client', titre: 'Montrer au client',
-      picto: <><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4" /></> }
-  return (
-    <Link to={`/calepinage/${id}/${pose.vers}`} className="cal-barre-entree" data-testid={pose.testid} title={pose.titre}>
+  const releve = { vers: 'releve', testid: 'cal-barre-releve', libelle: 'Relevé', titre: 'Relevé de visite',
+    picto: <><path d="M9 4h6a1 1 0 011 1v1H8V5a1 1 0 011-1z" /><path d="M8 6H6a1 1 0 00-1 1v13a1 1 0 001 1h12a1 1 0 001-1V7a1 1 0 00-1-1h-2" /><path d="M9 12h6M9 16h4" /></> }
+  const client = { vers: 'client', testid: 'cal-barre-montrer-client', libelle: 'Montrer au client', titre: 'Montrer au client',
+    picto: <><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4" /></> }
+  // ACAL2176 — au doigt, « Montrer au client » reste atteignable d'un toucher à côté de « Relevé » : même lien, même route que
+  // celui d'« Avancé » (`AtelierPanneaux.jsx`), cible de 44 px (58-telephone.css), nom lu par les lecteurs d'écran.
+  return (doigt ? [releve, client] : [client]).map((pose) => (
+    <Link key={pose.vers} to={`/calepinage/${id}/${pose.vers}`} className="cal-barre-entree" data-testid={pose.testid} title={pose.titre}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{pose.picto}</svg>
       <span className="cal-barre-entree-texte">{pose.libelle}</span>
     </Link>
-  )
+  ))
 }
 
 export default function BarreProjet({
   retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
-  libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false, attenteSimulation = false,
+  libelleDevis = 'Générer le devis', onDevis = null, lienDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
   // R41-8 — `{id, reference}` du brouillon lié À JOUR (serveur : `devis_lie.a_jour`), scène non modifiée ; sinon `null`.
   devisAJour = null,
   // ACAL2112 — motif servi (`devis_refus_connu`) : le devis serait refusé ; bouton désactivé, motif dit à côté.
@@ -152,7 +156,7 @@ export default function BarreProjet({
     const minuterie = setTimeout(() => setClicEnAttente(false), FENETRE_CLIC_MS)
     return () => clearTimeout(minuterie)
   }, [clicEnAttente])
-  const occupe = gesteParti || clicEnAttente
+  const occupe = gesteParti || clicEnAttente || attenteLecture
   // ACAL2078 — le libellé du bouton AU REPOS fait foi pour tout le geste : après le 201 le devis est lié, `libelleDevis` passe à
   // « Resynchroniser » alors que le geste lancé était une génération (le bas dit encore « Génération du devis… »).
   const [libelleAuRepos, setLibelleAuRepos] = useState(libelleDevis)
@@ -160,8 +164,9 @@ export default function BarreProjet({
   const cliquer = () => { if (occupe) return; setClicEnAttente(true); marquerClicDevisHaut(); onDevis() }
   // R41-13 — le MÊME libellé que le bouton du bas pour le même état (`libelleDevisOccupe`, partagé).
   // Le clic du haut précède la publication du bas : la première phase du geste est l'enregistrement.
-  const libelleOccupe = libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
-    { attente: attenteSimulation, resynchro: libelleAuRepos === 'Resynchroniser le devis' })
+  const libelleOccupe = attenteLecture && !gesteParti ? MOTIF_ATTENTE_LECTURE
+    : libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
+      { attente: attenteSimulation, resynchro: libelleAuRepos === 'Resynchroniser le devis' })
   const attenteDiteEnHaut = useAttenteDiteEnHaut()
   // Lot 69 (parcours-suite) — la règle du bouton du pied (BoutonDevis, `bloqueAvant`) : un point que « Prêt à envoyer ? » sert
   // BLOQUANT refuserait le devis (409) ; sans droit de dérogation (`calepinage_approuver`, le droit que le serveur sert en
@@ -175,15 +180,19 @@ export default function BarreProjet({
   // reste à un toucher tant qu'elle tient). Le titre, le retour, l'enregistrement et le devis restent toujours dans le bandeau.
   const refBandeau = useRef(null)
   const repliables = calepinageId ? ['mode', 'visite'] : ['mode']
-  const nbReplies = useRepli(refBandeau, repliables, !cache)
-  const replie = new Set(repliables.slice(0, nbReplies))
+  // P89-9 — sur tablette, l'entrée de visite est toujours dans « Plus » ; la mesure de place ne porte que sur le mode.
+  const tablette = useTablette()
+  const mesures = tablette ? ['mode'] : repliables
+  const nbReplies = useRepli(refBandeau, mesures, !cache)
+  const replie = new Set(mesures.slice(0, nbReplies))
+  if (tablette && calepinageId) replie.add('visite')
   const entree = () => calepinageId && <EntreeVisite id={calepinageId} />
   const segmente = () => (
     <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'} onChange={(v) => onExpert(v === 'expert')} />
   )
   return (
     <header ref={refBandeau} className="cal-barre-projet" data-testid="cal-barre-projet" hidden={cache || undefined}
-      data-replie={nbReplies || undefined}>
+      data-replie={replie.size || undefined}>
       {/* « ‹ Calepinages » referme l'atelier comme le geste qui l'a ouvert (`retour.onClick`, qui
           confirme d'abord une conception non enregistrée) ; à défaut, un lien vers la liste. */}
       {retour.onClick ? (
@@ -215,7 +224,7 @@ export default function BarreProjet({
         Mode expert
       </label>
       {!replie.has('mode') && segmente()}
-      {nbReplies > 0 && (
+      {replie.size > 0 && (
         <MenuPlus>
           {replie.has('mode') && segmente()}
           {replie.has('visite') && entree()}
@@ -230,6 +239,9 @@ export default function BarreProjet({
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut" title={PHRASE_ATTENTE_SIMULATION}>
           {PHRASE_ATTENTE_SIMULATION}
         </p>
+      )}
+      {onDevis && peutDevis && attenteLecture && !gesteParti && (
+        <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-lecture-haut">{MOTIF_ATTENTE_LECTURE}</p>
       )}
       {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
         <p className="cal-barre-attente" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
@@ -250,6 +262,8 @@ export default function BarreProjet({
           {occupe ? libelleOccupe : libelleDevis}
         </BoutonMarine>
       )}
+      {/* Lot 69 — lead agricole : à la place du bouton, le renvoi vers le devis agricole (décidé par `LienDevisAgricole`). */}
+      {lienDevis}
     </header>
   )
 }

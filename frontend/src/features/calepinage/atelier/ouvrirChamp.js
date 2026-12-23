@@ -12,6 +12,9 @@ import { useEffect } from 'react'
 export const PARAM_CHAMP = 'champ'
 
 const ATTENTE_MAX_MS = 20_000
+/** R92-06 — le volet qui porte la case se déplie en animant sa hauteur (`animate-accordion-down`) : amenée pendant
+    l'animation, la case restait sous le pli. On la ramène une fois le dépliage fini, tant qu'elle garde le focus. */
+const DUREE_VOLET_MS = 400
 
 /** L62A-G3-03 — un élément plus haut que la fenêtre (une section entière de réglages) se lit depuis son début : centré, il
     ouvrait l'écran au milieu de la section, des milliers de pixels sous son titre. Un champ court reste centré. */
@@ -64,6 +67,12 @@ export function attendreElement(id, { surTrouve = null, surAbandon = null } = {}
 export function useOuvrirChamp(champ, cleOnglet) {
   useEffect(() => {
     if (!champ) return undefined
-    return attendreElement(champ, { surTrouve: (el) => { amenerDansLaVue(el); donnerLeFocus(el) } })
+    let apresVolet = null
+    const arreter = attendreElement(champ, { surTrouve: (el) => {
+      amenerDansLaVue(el)
+      donnerLeFocus(el)
+      apresVolet = window.setTimeout(() => { if (document.activeElement === el) amenerDansLaVue(el) }, DUREE_VOLET_MS)
+    } })
+    return () => { arreter(); window.clearTimeout(apresVolet) }
   }, [champ, cleOnglet])
 }

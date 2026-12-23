@@ -79,7 +79,7 @@ describe('CALX103/CALX104 câblage — le pavage évite la FORME réelle, plus l
   });
 
   it('l’entrée passe les obstacles par `anneauxObstruction` (et plus par `obstacleRing`)', () => {
-    expect(SOURCE_ENTREE).toContain('...anneauxObstruction(obstaclesSurLeToit(obstacles, pansDuToit(ctx))), // CALX103/104 câblage'); // ACAL2143 — hors du toit : ne retire rien
+    expect(SOURCE_ENTREE).toContain('...anneauxObstruction(obstaclesSurLeToit(obstaclesDuPan(ctx), pansDuToit(ctx))), // CALX103/104 câblage'); // ACAL2143 — hors du toit : ne retire rien
     expect(SOURCE_ENTREE).not.toContain('...obstacles.map(obstacleRing),');
   });
 });
@@ -247,7 +247,7 @@ describe('CALX128 câblage — le plan clavier suit l’outil réellement actif'
 
 describe('CALX99 câblage — un azimut pris sur une arête RE-POSE le pavage', () => {
   it('`redraw` appelle la même re-résolution qu’un bouton cardinal', () => {
-    expect(SOURCE_ENTREE).toContain("if (roofType === 'pitched' && closed) pitchedRecompute(); // CALX99 câblage");
+    expect(SOURCE_ENTREE).toContain("if (roofType === 'pitched' && closed) { pitchedRecompute();");
   });
 });
 
@@ -471,7 +471,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     survoler(0);
     expect(bulle.texte()).not.toMatch(/chaîne|raccordé/i);
     expect(bulle.texte()).not.toBe('');
-    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641');
+    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); brancherPoseDuPanActif(() => poseDessineeDuPanActif(ctx)); // ACAL1641');
     expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
   });
 
@@ -648,6 +648,25 @@ describe('ACAL2051 — l’avis d’ombrage publie la perte du retrait, sa saiso
     expect(bloc.dataset.ombreSaison).toBe('hiver'); // le mois le plus masqué, par la table unique mois → saison
     const heure = Number(bloc.dataset.ombreHeure);
     expect(Number.isInteger(heure) && heure >= 6 && heure < 12).toBe(true); // le matin, à l'horloge
+  });
+
+  // Lot 73 (d) — deux pans : la cheminée est sur le pan 1, le pan 2 actif n'a aucune obstruction. L'écran disait « aucune
+  // obstruction n'a été saisie » ; il dit qu'il y en a sur le reste du toit et qu'elles n'entrent pas dans le calcul de ce pan.
+  it('Lot 73 (d) — obstruction sur un autre pan : la phrase la compte et ne prétend pas qu’aucune n’a été saisie', () => {
+    const lire = (ctx: Ctx) => {
+      const { ui, bloc } = ouvrir(ctx);
+      return [bloc.textContent, document.getElementById('rp9-shade-hours')?.textContent, ui.moduleShadeTooltip(0) ?? ''];
+    };
+    const ctx = hiverLeMatin();
+    const pan2 = { id: 'z2', label: 'Pan 2', vertices: ctx.vertices, obstacles: [], buildingId: null };
+    Object.assign(ctx, { areas: [...ctx.areas, pan2], activeAreaId: 'z2', obstacles: [], activeArea: () => pan2, layoutPlan: null });
+    for (const texte of lire(ctx)) {
+      expect(texte).toContain('aucune obstruction sur ce pan ; 1 sur le reste du toit');
+      expect(texte).not.toContain('aucune obstruction n’a été saisie');
+    }
+    const vide = hiverLeMatin(); // aucune obstruction nulle part : la phrase d'origine reste
+    Object.assign(vide, { areas: [{ ...vide.areas[0], obstacles: [] }], obstacles: [], layoutPlan: null });
+    for (const texte of lire(vide)) expect(texte).toContain('aucune obstruction n’a été saisie');
   });
 
   it('ACAL2051 — persistance : rouvrir rend les mêmes clés ; le seuil retiré, le rendu suivant les efface (recalculées, jamais gardées)', () => {

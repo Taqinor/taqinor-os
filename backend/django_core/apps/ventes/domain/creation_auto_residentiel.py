@@ -289,7 +289,7 @@ def _fmt_kwc_fr(valeur):
     return texte.replace('.', ',')
 
 
-def _ajouter_alerte(journal_auto, code, texte, champ_lead=None):
+def _ajouter_alerte(journal_auto, code, texte, champ_lead=None, **marques):
     """Ajoute une phrase au vendeur dans ``journal_auto['alertes']``, à la
     MÊME forme que le C&I et l'agricole (``{code, message}`` — rendue par
     ``AlertesDevisAuto.jsx``), sans doublon. Sans effet hors dict.
@@ -300,7 +300,7 @@ def _ajouter_alerte(journal_auto, code, texte, champ_lead=None):
     alertes = journal_auto.setdefault('alertes', [])
     if all(a.get('message') != texte for a in alertes):
         alertes.append(dict({'code': code, 'message': texte},
-                            **({'champ_lead': champ_lead} if champ_lead else {})))
+                            **({'champ_lead': champ_lead} if champ_lead else {}), **marques))
 
 
 #: ADEV123 — les quatre suppositions du calcul résidentiel, dites avec le
@@ -330,12 +330,21 @@ TEXTES_INCLINAISON_FICHE = {
                            "calculée à {angle}° plein sud (supposé) — relancez le calcul du devis."),
     # ACAL2159 — l'inclinaison SAISIE au calepinage (champ au sol, ombrière…) : seule
     # l'orientation reste supposée ; ``{fiche}`` porte alors l'angle saisi non appliqué.
-    'calepinage': ('orientation', "Production calculée à {angle}° (inclinaison saisie au calepinage), orientation "
-                                  "supposée plein sud : l'orientation saisie n'est pas prise en compte par ce calcul."),
+    # Seule la simulation du calepinage lève cette supposition (la fiche du lead n'y change rien) : aucun
+    # champ de la fiche n'est donc désigné, la phrase dit le geste.
+    'calepinage': (None, "Production calculée à {angle}° (inclinaison saisie au calepinage), orientation "
+                         "supposée plein sud : relancez la simulation du calepinage puis mettez le devis à "
+                         "jour depuis l'atelier pour que l'orientation saisie soit prise en compte."),
     'supposee_pvgis_indisponible_calepinage': (
         'inclinaison_deg', "Inclinaison saisie au calepinage ({fiche}°) non appliquée : PVGIS n'a pas répondu, "
                            "production calculée à {angle}° plein sud (supposé) — relancez le calcul du devis."),
 }
+
+
+#: Pose orientée franchement hors du sud, chiffrée par le repli plein sud : dit au vendeur seul.
+TEXTE_ORIENTATION_ECARTEE = ("La pose est orientée {cote} : cette production, calculée plein sud, est "
+                             "surestimée. Relancez la simulation du calepinage puis mettez le devis à jour "
+                             "depuis l'atelier.")
 
 
 #: ADNV4 — hors de ``SUPPOSITIONS_RESIDENTIEL`` (indexé par champ, ``facture_ete`` y est pris) : les kWh
@@ -373,7 +382,8 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
         if champ == 'inclinaison_deg':
             ligne = alerte_inclinaison(plan_de_la_ligne(devis))
             if ligne:
-                _ajouter_alerte(journal_auto, ligne['code'], ligne['message'], champ_lead=ligne['champ_lead'])
+                _ajouter_alerte(journal_auto, ligne['code'], ligne['message'], champ_lead=ligne['champ_lead'],
+                                **{cle: ligne[cle] for cle in ('niveau', 'interne') if cle in ligne})
             continue
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
         _ajouter_alerte(journal_auto, code, texte, champ_lead=champ)
@@ -403,17 +413,25 @@ def plan_de_la_ligne(devis):
 def alerte_inclinaison(plan):
     """Revue du 03/12/2026 (constat 3) — LA ligne d'inclinaison du journal pour un
     plan (celui d'un bloc rangé ou d'un calcul) : ``{code, message, champ_lead}``,
-    ou ``None`` quand la pose réelle sert (rien de supposé sur l'inclinaison).
+    ou ``None`` quand la pose réelle ou dessinée sert (rien de supposé sur l'inclinaison).
     Une seule fabrique, pour la création ET chaque bloc rangé ensuite."""
-    from apps.ventes.domain.inclinaison_residentielle import SOURCE_POSE_REELLE
-    if plan['source'] == SOURCE_POSE_REELLE:
+    from apps.ventes.domain.inclinaison_residentielle import SOURCE_POSE_DESSINEE, SOURCE_POSE_REELLE
+    if plan['source'] in (SOURCE_POSE_REELLE, SOURCE_POSE_DESSINEE):
         return None
     code, texte = SUPPOSITIONS_RESIDENTIEL['inclinaison_deg']
     champ = 'inclinaison_deg'
     if plan['source'] in TEXTES_INCLINAISON_FICHE:
         champ, texte = TEXTES_INCLINAISON_FICHE[plan['source']]
-    return {'code': code, 'champ_lead': champ,
-            'message': texte.format(angle=plan['angle_deg'], fiche=plan.get('inclinaison_fiche_deg'))}
+    message = texte.format(angle=plan['angle_deg'], fiche=plan.get('inclinaison_fiche_deg'))
+    ligne = {'code': code, 'champ_lead': champ, 'message': message}
+    cote = plan.get('orientation_ecartee')
+    if cote:
+        # Constat établi : le repli suppose le plein sud et surestime une pose orientée ailleurs. Vendeur
+        # seulement (``interne``) ; jamais un chiffre : seule la direction, lue au calepinage, est dite.
+        phrase = TEXTE_ORIENTATION_ECARTEE.format(cote=cote)
+        ligne.update(message=phrase if plan['source'] == 'calepinage' else message + ' ' + phrase,
+                     niveau='alerte', interne=True)
+    return ligne
 
 
 def journal_a_jour(journal, plan):
@@ -427,7 +445,12 @@ def journal_a_jour(journal, plan):
     if index is None:
         return None
     ligne = alerte_inclinaison(plan)
-    neuves = alertes[:index] + ([dict(alertes[index], **ligne)] if ligne else []) + alertes[index + 1:]
+    # Le journal rangé ne porte pas ``niveau`` (contrat ``devis_journal_auto`` : « niveau n'est pas rangé » ; il
+    # découle de ``interne``) : la ligne neuve est mise à la MÊME forme, sinon la comparaison exacte ci-dessous
+    # ne serait jamais égale et le journal serait réécrit à chaque relecture.
+    ligne = {cle: v for cle, v in ligne.items() if cle != 'niveau'} if ligne else ligne
+    ancienne = {cle: v for cle, v in alertes[index].items() if cle not in ('niveau', 'interne')}
+    neuves = alertes[:index] + ([dict(ancienne, **ligne)] if ligne else []) + alertes[index + 1:]
     return None if neuves == alertes else dict(journal, alertes=neuves)
 
 

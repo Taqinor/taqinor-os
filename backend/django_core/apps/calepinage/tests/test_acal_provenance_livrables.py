@@ -85,9 +85,10 @@ class ProvenanceLivrablesTest(SimpleTestCase):
         self.assertEqual(provenance['version_simulation'],
                          self.entete['version_simulation'])
         pied = pied_html(provenance)
-        self.assertIn('entrée %s' % self.empreinte[:12], pied)
-        self.assertIn('simulation %s' % self.entete['version_simulation'],
-                      pied)
+        # R92-10 : la provenance reste dans l'application, pas sur le papier.
+        for interne in (self.empreinte[:12], 'entrée ', 'simulation ',
+                        'moteur '):
+            self.assertNotIn(interne, pied)
 
     def test_rapport_imprime_l_empreinte_de_la_simulation(self):
         nu = SimpleNamespace(company=None, client_id=None, lead_id=None,
@@ -97,7 +98,10 @@ class ProvenanceLivrablesTest(SimpleTestCase):
             identite=_identite("Rapport d'étude"), styles=STYLES)
         self._verifier(rapport['provenance'])
         html = html_de_rapport(rapport)
-        self.assertIn('entrée %s' % self.empreinte[:12], html)
+        # R92-08 (c57933de75) — le document remis au client n'imprime plus
+        # l'empreinte, ni sur la garde ni au pied ; ``_verifier`` prouve
+        # qu'elle reste dans la provenance du rapport.
+        self.assertNotIn(self.empreinte[:12], html)
 
     def test_manuel_et_ombrage_meme_empreinte(self):
         nu = SimpleNamespace(company=None, client_id=None, lead_id=None,

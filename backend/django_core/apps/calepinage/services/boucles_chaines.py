@@ -106,7 +106,7 @@ def alertes_de_boucles(boucles):
     """ACAL678 — les phrases d'alerte des boucles au-dessus de la limite."""
     return ["Chaîne %s : boucle de %s m², au-dessus de la limite de %s m² "
             "fixée par la société (source : %s) — rapprochez le point de "
-            "collecte du pan." % (boucle['chaine'], _m2(boucle['surface_m2']),
+            "collecte du pan." % (boucle.get('chaine_affichee', boucle['chaine']), _m2(boucle['surface_m2']),
                                   _m2(boucle['limite_m2']),
                                   boucle['limite_source'])
             for boucle in boucles if boucle.get('depasse')]
@@ -156,6 +156,7 @@ def boucles_des_chaines(table, document, cheminement, reglages=None):
                 points[cles[0]]['point_collecte'])
         boucles.append(_jugee({
             'chaine': numero, 'pan': libelle, 'nombre_modules': len(modules),
+            'chaine_affichee': modules[0].get('chaine_affichee', numero),
             'surface_m2': surface, 'base': BASE_BOUCLE, 'indetermine': manque},
             limite, source))
     return boucles

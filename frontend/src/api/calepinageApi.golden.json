@@ -84,6 +84,16 @@
       "verbe": "get"
     }
   ],
+  "calepinages.arbitrerDevis": [
+    {
+      "config": {
+        "k": 1
+      },
+      "data": 3,
+      "url": "/calepinage/calepinages/7/arbitrer-devis/",
+      "verbe": "post"
+    }
+  ],
   "calepinages.archiver": [
     {
       "config": null,
@@ -416,6 +426,18 @@
       "verbe": "get"
     }
   ],
+  "calepinages.duLead": [
+    {
+      "config": {
+        "params": {
+          "lead": 7
+        }
+      },
+      "data": null,
+      "url": "/calepinage/calepinages/du-lead/",
+      "verbe": "get"
+    }
+  ],
   "calepinages.dupliquer": [
     {
       "config": null,
@@ -449,6 +471,14 @@
       "data": 3,
       "url": "/calepinage/calepinages/7/ecart-mesures/",
       "verbe": "post"
+    }
+  ],
+  "calepinages.ecartsDevis": [
+    {
+      "config": 3,
+      "data": null,
+      "url": "/calepinage/calepinages/7/ecarts-devis/",
+      "verbe": "get"
     }
   ],
   "calepinages.effacerBrouillon": [

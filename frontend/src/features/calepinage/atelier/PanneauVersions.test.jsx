@@ -33,7 +33,7 @@ vi.mock('../../../api/calepinageApi', () => {
   return { default: doublure() }
 })
 vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
-vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 const { default: PanneauVersions } = await import('./PanneauVersions')
 const { default: AtelierPanneaux } = await import('../AtelierPanneaux')
@@ -160,7 +160,9 @@ describe('ACAL23 — restauration et rechargement de la scène', () => {
     const onRecharger = vi.fn()
     rendreAtelier(onRecharger)
 
-    fireEvent.click(await screen.findByTestId('cal-versions-restaurer-2'))
+    // Premier montage à froid de tout l'atelier (arbre lazy + Suspense) : ~2,2 s mesurées sous charge,
+    // au-delà de la seconde par défaut d'un `findBy`.
+    fireEvent.click(await screen.findByTestId('cal-versions-restaurer-2', {}, { timeout: 10000 }))
     expect(onRecharger).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByTestId('cal-versions-confirmer-2'))
 

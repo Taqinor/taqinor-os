@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
+import { toastSuccess } from '../../../lib/toast'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ErrorBoundary, Spinner } from '../../../ui'
 import { SurCarte } from '../atelier/coque/emplacements'
 import { echecBloquantServi, etatCoupleServi } from '../atelier/coque/projet'
@@ -12,6 +13,7 @@ import { publierResultat } from '../atelier/simulationFraiche'
 import OutilPosePompage from '../commun/OutilPosePompage'
 import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
+import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { PARAM_CHAMP, attendreElement } from '../atelier/ouvrirChamp'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 import {
@@ -57,9 +59,28 @@ const SECTIONS_SUR_LE_CABLAGE = ['verdict-electrique', 'cheminement-cables', 'ra
 const OUVERTURE = 'verdict-electrique'
 const nb = (v, decimals = 0) => formatNumber(v, { decimals, locale: 'fr' })
 
+// Lot 69 (refus-section-masquee) — ce que « Régler » (`?champ=`) demandait, dit en clair quand la section qui le porte est masquée.
+const GESTE_DU_CHAMP = {
+  'acal154-champ-justification_continuite': 'cochez la justification de la continuité de la terre (« Mise à la terre »)',
+}
+
+/** La vraie première étape quand le lien d'un refus mène à une section masquée (pose changée depuis le raccordement) :
+    refaire le raccordement, puis le geste demandé. Le bouton enregistre la pose et relit le raccordement. */
+export function AvisSectionMasquee({ champ, onRefaire, enCours = false, lectureSeule = false }) {
+  const suite = GESTE_DU_CHAMP[champ] || 'réglez ensuite le point demandé'
+  return (
+    <div role="alert" data-testid="cal-elec-section-masquee" className="cel-refus">
+      <p>{`La pose a changé depuis le raccordement : refaites le raccordement, puis ${suite}.`}</p>
+      <button type="button" className="cel-bouton-contour" disabled={lectureSeule || enCours} onClick={onRefaire}>
+        Enregistrer la pose et refaire le raccordement
+      </button>
+    </div>
+  )
+}
+
 /* Les props du rail (calepinageId, builderApi, onRecharger, lectureSeule, documentVivant) sont
    relayées TELLES QUELLES à chaque section avancée. */
-function Section({ cle, libelle, propsDuRail, surEnregistre, perime = false }) {
+function Section({ cle, libelle, propsDuRail, surEnregistre, perime = false, arrivee = null }) {
   const Composant = perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) ? null : ongletParCle(cle)?.composant
   return (
     <AccordionItem value={cle} data-testid={`cal-electrique-section-${cle}`}>
@@ -68,7 +89,8 @@ function Section({ cle, libelle, propsDuRail, surEnregistre, perime = false }) {
         <ErrorBoundary fallback={<p role="alert" className="text-sm text-destructive">{`La section « ${libelle} » n’a pas pu s’afficher.`}</p>}>
           <Suspense fallback={<Spinner />}>
             {Composant && <Composant {...propsDuRail} surEnregistre={surEnregistre} />}
-            {perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) && (
+            {perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) && arrivee && <AvisSectionMasquee {...arrivee} />}
+            {perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) && !arrivee && (
               <p className="cel-refus">Le câblage date d’avant le dernier changement de la pose : recalculez-le pour le lire ici.</p>
             )}
           </Suspense>
@@ -121,11 +143,15 @@ function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null,
   ].filter(Boolean).join(' · ')
 }
 
-export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false }) {
+export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false }) {
   const [comparer, setComparer] = useState(false)
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
-  const choisi = entree?.materiel?.onduleur ?? null
+  // Le modèle qui vient d'être enregistré reste affiché le temps que l'entrée soit relue (jamais l'ancien, jamais « à désigner »).
+  // Valable pour l'entrée lue AVANT l'écriture seulement : dès qu'une nouvelle entrée arrive, c'est elle qui parle.
+  const [pose, setPose] = useState(null)
+  const servi = entree?.materiel?.onduleur ?? null
+  const choisi = pose != null && pose.entree === entree ? pose.onduleur : servi
   const candidats = entree?.candidats?.onduleurs ?? []
   const designations = Object.fromEntries(ROLES.map((r) => [
     r.champ, entree?.materiel?.[r.role]?.produit_id ?? entree?.entree?.[r.champ] ?? null]))
@@ -134,13 +160,22 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
   // R73-elec — la comparaison et la ligne (panneaux, motif) sont calculées sur la pose SERVIE : muettes quand elle a changé.
   const autres = perime ? 0 : configurations.filter((c) => c.role !== 'retenue').length
   const aLaMain = choisi?.provenance === 'explicite'
+  const attenteCatalogue = !entree && entreeEtat?.enCours === true
+  // Lot 73 (C) — une lecture en échec se dit à côté, même quand l'entrée lue avant reste affichée.
+  const echecCatalogue = entreeEtat?.enCours !== true && !!entreeEtat?.erreur
+  // En attente ou en échec, l'onduleur désigné reste la valeur du sélecteur, avec sa désignation servie : celui de l'entrée,
+  // sinon (entrée pas encore lue) celui que configurations/ retient AVEC la provenance servie « explicite ». Lot 69
+  // (onduleur-sol) — un onduleur que le calcul propose n'est jamais pris pour une désignation : il est nommé à côté.
+  const designeServi = !entree && retenue?.produit_id != null && configs?.retenue?.provenance === 'explicite'
+  const proposeServi = !entree && !designeServi && retenue?.produit_id != null ? retenue.libelle || 'un onduleur' : null
+  const courant = choisi ?? (designeServi ? { produit_id: retenue.produit_id, designation: retenue.libelle } : null)
   const phraseRefus = usePhraseDuRefus(id, 'ratio_dc_ac')
   // Rejeu 31 — la provenance servie (`onduleur_provenance`) : l'onduleur venu de l'original (même produit que `choisi`),
   // ou, rien de désigné, celui que le devis prend au catalogue — nommé avec son mot servi ; rien n'est désigné par la lecture.
   const provenance = perime ? null : entree?.onduleur_provenance ?? null
   const repris = choisi && provenance?.produit_id != null && String(provenance.produit_id) === String(choisi.produit_id) ? provenance : null
   const catalogue = !choisi && provenance?.designation ? provenance : null
-  const ligne = perime ? null : catalogue ? catalogue.mot
+  const ligne = perime || proposeServi ? null : catalogue ? catalogue.mot
     : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus, mot: repris?.mot }) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
 
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
@@ -150,32 +185,48 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
     setEnCours(true)
     setRefus(null)
     calepinageApi.calepinages.enregistrerEntreeElectrique(id, { ...designations, onduleur_produit: produit })
-      .then(() => onApplique())
-      .catch((err) => {
-        const parChamp = refusParChamp(err?.response?.data)
-        setRefus(parChamp.onduleur_produit || Object.values(parChamp)[0]
-          || 'Onduleur non enregistré : le serveur a refusé ce choix.')
-      })
+      .then(() => apresChoix(produit))
+      .catch((err) => surRefus(err))
       .finally(() => setEnCours(false))
+  }
+  // Un seul chemin pour le sélecteur et pour « Appliquer » de la comparaison : l'enregistrement est ANNONCÉ (toast unique de
+  // l'application) et le modèle choisi reste affiché ; un refus est dit sous le sélecteur, le choix affiché reste l'enregistré.
+  const apresChoix = (produit) => {
+    const c = candidats.find((x) => String(x.id) === String(produit))
+    if (c) setPose({ entree, onduleur: { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } })
+    toastSuccess('Onduleur enregistré')
+    return onApplique()
+  }
+  const surRefus = (err) => {
+    const parChamp = refusParChamp(err?.response?.data)
+    setPose(null)
+    setRefus(parChamp.onduleur_produit || Object.values(parChamp)[0]
+      || 'Onduleur non enregistré : le serveur a refusé ce choix.')
   }
 
   return (
     <section className="cel-onduleur" data-testid="cal-elec-onduleur">
       <label htmlFor="cel-onduleur-choix" className="cel-libelle">Onduleur</label>
-      <div className="cel-choix" data-vide={choisi ? '0' : '1'}>
+      <div className="cel-choix" data-vide={courant ? '0' : '1'}>
         <span className="cel-choix-texte" aria-hidden="true">
           {/* L66R-G1-02 — conception en recalcul, onduleur non désigné à la main : son modèle va changer, il n'est pas nommé. */}
           <span className="cel-choix-nom">{enRecalcul && !aLaMain ? 'Onduleur en cours de calcul'
-            : choisi?.designation || catalogue?.designation || retenue?.libelle || 'Onduleur à désigner'}</span>
+            : choisi?.designation || catalogue?.designation || (proposeServi ? null : retenue?.libelle) || 'Onduleur à désigner'}</span>
           {ligne && <span className="cel-choix-ligne">{ligne}</span>}
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="cel-choix-chevron">
           <path d="M6 9l6 6 6-6" />
         </svg>
-        <select id="cel-onduleur-choix" value={choisi?.produit_id ?? ''} onChange={choisir}
+        <select id="cel-onduleur-choix" value={courant?.produit_id ?? ''} onChange={choisir}
           disabled={lectureSeule || enCours || candidats.length === 0}>
-          {!choisi && <option value="">— à désigner —</option>}
+          {/* F4 — jamais une liste vide muette : l'attente, l'échec et le catalogue vide se disent dans le sélecteur. */}
+          {!courant && <option value="">{attenteCatalogue ? 'Chargement des onduleurs…'
+            : candidats.length === 0 && entree ? 'Aucun onduleur au catalogue' : '— à désigner —'}</option>}
+          {/* Le modèle désigné reste UNE option tant qu'il n'est pas dans la liste lue (catalogue en attente, en échec ou vide) : jamais « — à désigner — » à tort, jamais deux options pour le même modèle. */}
+          {courant && !candidats.some((c) => String(c.id) === String(courant.produit_id)) && (
+            <option value={courant.produit_id}>{courant.designation || retenue?.libelle || `Onduleur ${courant.produit_id}`}</option>
+          )}
           {candidats.map((c) => (
             <option key={c.id} value={c.id} disabled={c.fiche_complete === false}>
               {c.fiche_complete === false
@@ -186,6 +237,15 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
         </select>
       </div>
       {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {proposeServi && (
+        <p role="status" data-testid="cal-elec-onduleur-propose" className="cel-devis-retenu">{`proposé par le calcul : ${proposeServi}`}</p>
+      )}
+      {echecCatalogue && (
+        <p role="alert" className="cel-refus">
+          La liste des onduleurs n’a pas pu être lue.{' '}
+          <button type="button" className="cel-lien" onClick={entreeEtat.relire}>Réessayer</button>
+        </p>
+      )}
       {/* ACAL1952 — le devis dont vient l'onduleur, nommé ici : « Repris du devis DEV-… (option …) », avec l'écart d'une saisie contraire. */}
       {entree?.devis_retenu && (
         <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart" />
@@ -208,7 +268,7 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
       )}
       {comparer && !perime && (
         <ConfigurationsOnduleur calepinageId={id} designations={designations} lectureSeule={lectureSeule}
-          ouvertDOffice donneesInitiales={configs} apresApplication={onApplique} />
+          ouvertDOffice donneesInitiales={configs} apresApplication={apresChoix} surRefus={surRefus} />
       )}
     </section>
   )
@@ -218,7 +278,8 @@ export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onA
     colore), la barre d'actions du bas. */
 function CalquesCarte({
   id, resultat, couleursDessinees, lectureSeule, nonEnregistre = false, onRaccorde, onModifier, builderApi = null,
-  enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true, atelier = {}, perime = false,
+  enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true, atelier = {}, perime = false, sansPanneau = false,
+  onAllerAuxPanneaux = null,
 }) {
   // ACAL1317 — l'onduleur posé sur la carte (document), ses gestes et la provenance du tracé de son câble.
   const onduleur = useOnduleurSurCarte({
@@ -267,7 +328,8 @@ function CalquesCarte({
         </CarteFlottante>
       )}
       <BarreRaccordement calepinageId={id} manuelles={manuelles} nonEnregistre={nonEnregistre} lectureSeule={lectureSeule}
-        onRaccorde={onRaccorde} onModifier={onModifier} onduleur={onduleur} {...atelier} />
+        onRaccorde={onRaccorde} onModifier={onModifier} onduleur={onduleur} sansPanneau={sansPanneau}
+        onAllerAuxPanneaux={onAllerAuxPanneaux} {...atelier} />
     </SurCarte>
   )
 }
@@ -295,7 +357,7 @@ export default function EtapeElectrique(props) {
     .then((r) => { if (r?.data) publierResultat(p.id, r.data); return { data: r?.data ?? null, le: p.enregistreLe } }), cle)
   const resultat = resultatLu?.data ?? null
   const resultatAJour = !resultatEnCours && String(resultatLu?.le ?? null) === String(enregistreLe ?? null)
-  const { data: entree } = useResource((p) => calepinageApi.calepinages.entreeElectrique(p.id), cle, { select: (r) => r?.data ?? null })
+  const { data: entree, loading: entreeEnCours, error: entreeErreur, refetch: relireEntree } = useResource((p) => calepinageApi.calepinages.entreeElectrique(p.id), cle, { select: (r) => r?.data ?? null })
   const { data: configs } = useResource((p) => calepinageApi.calepinages.configurationsOnduleur(p.id), cle, { select: (r) => r?.data ?? null })
 
   // Les couleurs de chaîne sont dessinées par le constructeur (`scene3d`, ACAL286) à partir de la table
@@ -356,6 +418,15 @@ export default function EtapeElectrique(props) {
     setParametres(suivants)
   }
 
+  // Relecture 65 — aucun panneau posé : la pose vivante (si elle en compte) prime, sinon le compte servi du résultat.
+  const sansPanneau = (poseVivante?.panneaux ?? resultat?.pose?.total_modules) === 0
+  const allerAuxPanneaux = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, premierOngletEtape('panneaux'))
+    suivants.delete(PARAM_CHAMP)
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
+
   const demandee = ouvert !== OUVERTURE && SECTIONS_ELECTRIQUES.some((s) => s.cle === ouvert) ? ouvert : null
   /* T4-U4-007 — « Régler » mène au point : la section demandée (par l'URL, ou par « Régler » sur « Dossier électrique »
      dont la cible est l'onglet d'OUVERTURE, que l'URL ne peut pas redemander) est dépliée sous « Réglages avancés »,
@@ -393,6 +464,7 @@ export default function EtapeElectrique(props) {
     <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} nonEnregistre={editeur && editeurModifie}
       onRaccorde={() => { setEditeur(false); setEditeurModifie(false); relire() }} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
       nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} perime={masque}
+      sansPanneau={sansPanneau} onAllerAuxPanneaux={allerAuxPanneaux}
       atelier={{ enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
   )
 
@@ -458,7 +530,7 @@ export default function EtapeElectrique(props) {
         <PretAEnvoyer key={relecture} calepinageId={id} filtre="electrique" court unSeulPoint testIdCompte="cal-electrique-synthese"
           surRegler={reglerIci} />
       )}
-      <CarteOnduleur id={id} entree={entree} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
+      <CarteOnduleur id={id} entree={entree} entreeEtat={{ enCours: entreeEnCours, erreur: entreeErreur, relire: relireEntree }} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
         onApplique={relire} perime={masque} enRecalcul={enRecalcul} />
       <section className="cel-schema" data-testid="cal-elec-schema-voir">
         <span className="cel-schema-picto" aria-hidden="true">
@@ -482,7 +554,8 @@ export default function EtapeElectrique(props) {
           <AccordionTrigger className="cel-avances-lien">Réglages avancés</AccordionTrigger>
           <AccordionContent>
             <Accordion type="multiple" value={sections} onValueChange={setSections}>
-              {SECTIONS_ELECTRIQUES.map((s) => <Section key={s.cle} {...s} propsDuRail={propsDuRail} surEnregistre={relire} perime={perime} />)}
+              {SECTIONS_ELECTRIQUES.map((s) => <Section key={s.cle} {...s} propsDuRail={propsDuRail} surEnregistre={relire} perime={perime}
+                arrivee={champArrivee && s.cle === demandee ? { champ: champArrivee, onRefaire: recalculer, enCours: recalcul.enCours, lectureSeule } : null} />)}
             </Accordion>
           </AccordionContent>
         </AccordionItem>

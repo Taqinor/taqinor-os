@@ -57,14 +57,15 @@ def troncons(self, request, pk=None):
     Les quatre clés du contrat sont TOUJOURS présentes. Un plan sans
     cheminement rend ``troncons: []`` et une omission qui NOMME le champ
     absent (``electrical.cheminements``) : un calepinage sans tracé n'a pas
-    « 0 % de chute », il n'a PAS de chute calculable.
+    « 0 % de chute », il n'a PAS de chute calculable. M3 — ses longueurs de
+    liaison SAISIES (``dc_m`` / ``ac_m``) y sont servies, d'origine « saisie ».
     """
     from ..services.electrique import TemperaturesInvalides
     from ..services.troncons import troncons_du_calepinage
 
     calepinage = self.get_object()
     try:
-        return Response(troncons_du_calepinage(calepinage))
+        return Response(troncons_du_calepinage(calepinage, longueurs_saisies=True))
     except TemperaturesInvalides as refus:
         # Une saisie de températures illisible est un refus MÉTIER qui nomme
         # son champ, jamais une erreur 500.

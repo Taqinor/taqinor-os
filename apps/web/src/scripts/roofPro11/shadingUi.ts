@@ -64,6 +64,7 @@ import {
   type PropositionOsm,
 } from './batiment'; // CALX100 — la hauteur vient du DOCUMENT, plus d'une Map locale
 import { OBSTACLE_TYPES } from './types'; // ACAL1532 — la seule définition des types d'obstacle
+import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317 — les obstacles rangés au pan actif par leur centre
 import { etiquette, registreAtelier, saisieCourante } from './numerotation'; // CALX111 câblage ; ACAL1296 (c)
 import { $, esc } from './dom';
 import { TEINTE_OMBRAGE_NON_CALCULE, phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821, ACAL1984
@@ -234,7 +235,7 @@ export function unifiedShadeEntries(
 export function signatureSourcesOmbrage(ctx: Pick<Ctx, 'shadeObstructions' | 'obstacles' | 'environment'>): string {
   return JSON.stringify({
     s: (ctx.shadeObstructions ?? []).map((o) => [o.id, o.base, o.tip, o.halfWidthM ?? null]),
-    o: (ctx.obstacles ?? [])
+    o: obstaclesDuPan(ctx)
       .filter((o) => typeof o.heightM === 'number' && o.heightM > 0)
       .map((o) => [o.id, o.centerLng, o.centerLat, o.lengthM, o.widthM, o.heightM, o.type ?? null]),
     e: ctx.environment ?? [],
@@ -253,7 +254,7 @@ export function matriceOmbrageDesSources(
   poses?: readonly { x: number; y: number }[],
 ): { factors: number[][] | null; entries: number } {
   // Lane 50-i — un obstacle hors du toit GARDE son ombre (un objet haut à côté du toit ombre réellement la pose).
-  const obstacles = ctx.obstacles ?? [];
+  const obstacles = obstaclesDuPan(ctx);
   const sources =
     (ctx.shadeObstructions ?? []).length > 0 ||
     obstacles.some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
@@ -1093,14 +1094,22 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** CAL66/CAL67 — les obstructions vues de la zone active, TOUTES sources confondues
    *  (ombres tracées + obstacles de toiture à hauteur saisie + objets d'environnement). */
   const activeShadeEntries = (): ShadeObstructionENU[] =>
-    unifiedShadeEntries(ctx.shadeObstructions, ctx.obstacles, ctx.environment, ctx.centroid, roofHeightM()); // hors du toit compris : il ombre
+    unifiedShadeEntries(ctx.shadeObstructions, obstaclesDuPan(ctx), ctx.environment, ctx.centroid, roofHeightM()); // hors du toit compris : il ombre
 
   /** CAL66/CAL67 — y a-t-il seulement quelque chose à ombrer ? (au moins une ombre tracée,
    *  un obstacle à hauteur saisie ou un objet d'environnement à hauteur saisie). */
   const hasShadeSources = (): boolean =>
     ctx.shadeObstructions.length > 0 ||
-    ctx.obstacles.some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
+    obstaclesDuPan(ctx).some((o) => typeof o.heightM === 'number' && o.heightM > 0) ||
     (ctx.environment ?? []).some((o) => typeof o.heightM === 'number' && o.heightM > 0 && o.supposeCoupe !== true); // ACAL502
+
+  /** Lot 73 (d) — sans obstruction sur le pan actif : celles des AUTRES pans sont comptées, sans prétendre qu'elles
+   *  entrent dans le calcul (`activeShadeEntries` ne lit que `obstaclesDuPan`, ceux rangés au pan actif). */
+  const sansObstructionSaisie = (): string => {
+    const n = (ctx.areas ?? []).reduce((s, a) => s + (a.id === ctx.activeAreaId ? ctx.obstacles : a.obstacles ?? []).length, 0) - obstaclesDuPan(ctx).length;
+    return n > 0 ? `aucune obstruction sur ce pan ; ${n} sur le reste du toit, non prise(s) en compte dans le calcul de ce pan`
+      : 'aucune obstruction n’a été saisie';
+  };
 
   /** Nombre d'obstructions RETENUES au dernier calcul (après retrait de la hauteur de
    *  toit) — pilote le libellé honnête de la note, cf. `renderList`. */
@@ -1399,7 +1408,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const signales = pointsPosesDuPan(ctx).filter((_, i) => s.perModule[i] < seuil);
     if (!signales.length) return [];
     const prod = ctx.prodPerKwc ?? fallbackPerKwc();
-    return ctx.obstacles.filter((o) => { // hors du toit compris : son ombre est comptée
+    return obstaclesDuPan(ctx).filter((o) => { // hors du toit compris : son ombre est comptée
       const seul = roofObstacleShadeEntries([o], ctx.centroid);
       return seul.length > 0 && signales.some((p) => pointSolarAccess(ctx.centroidLat, seul, prod, p.x, p.y) < 1 - 1e-6);
     });
@@ -1459,7 +1468,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       // retenue (plus basse que le toit, sans emprise) : la phrase dit alors cette raison, jamais « aucun module posé ».
       const posesSansOmbre = ctx.vertices.length >= 3 && pointsPosesDuPan(ctx).length > 0 && activeShadeEntries().length === 0;
       el.textContent = !hasShadeSources()
-        ? 'Accès solaire : non renseigné — aucune obstruction n’a été saisie et l’horizon lointain n’est pas modélisé. Le chiffre est volontairement ABSENT plutôt qu’estimé.'
+        ? `Accès solaire : non renseigné — ${sansObstructionSaisie()} et l’horizon lointain n’est pas modélisé. Le chiffre est volontairement ABSENT plutôt qu’estimé.`
         : posesSansOmbre
           ? 'Accès solaire : non calculé — aucune obstruction saisie n’est retenue pour ce pan (plus basse que le toit, ou sans emprise saisie).'
           : 'Accès solaire : non calculé (aucun module posé sur ce pan).';
@@ -1548,7 +1557,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!readings) {
       return teteInfoBulleModule(null, chaine) + (hasShadeSources()
         ? 'Ombrage : non calculé (aucun module posé sur ce pan).'
-        : 'Ombrage : non renseigné — aucune obstruction n’a été saisie.');
+        : `Ombrage : non renseigné — ${sansObstructionSaisie()}.`);
     }
     const r = cellIndex >= 0 && cellIndex < readings.length ? readings[cellIndex] : null;
     if (!r) return null;
@@ -1581,7 +1590,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!readings) {
       el.textContent = hasShadeSources()
         ? 'Ombrage par module : non calculé (aucun module posé sur ce pan).'
-        : 'Ombrage par module : non renseigné — aucune obstruction n’a été saisie. Le nombre d’heures est volontairement ABSENT plutôt qu’estimé à zéro.';
+        : `Ombrage par module : non renseigné — ${sansObstructionSaisie()}. Le nombre d’heures est volontairement ABSENT plutôt qu’estimé à zéro.`;
       return;
     }
     // Item 14 (T4-U1-023) — sur les panneaux POSÉS (cellules rendues), jamais toutes les cellules du pavage.
@@ -1626,7 +1635,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** Lot 65 — la signature des sources d'ombrage de CHAQUE pan (ses obstacles, les ombres et l'environnement du site) : la table
    *  d'un pan non actif se juge sur SES sources, jamais sur celles du pan actif (« Voir » un autre pan la retirait du document). */
   const signaturesParPan = (): Record<string, string> => Object.fromEntries(ctx.areas.map((a) => [a.id, signerSources(signatureSourcesOmbrage({
-    shadeObstructions: ctx.shadeObstructions, environment: ctx.environment, obstacles: a.id === ctx.activeAreaId ? ctx.obstacles : a.obstacles }))]));
+    shadeObstructions: ctx.shadeObstructions, environment: ctx.environment, obstacles: obstaclesDuPan(ctx, a.id) }))]));
 
   function setHeatmap(on: boolean) {
     heatmapOn = on;

@@ -110,9 +110,11 @@ class DxfPorteLesChainesTest(SimpleTestCase):
     def test_une_affectation_donne_la_chaine_au_dxf(self):
         affectation = [{'module': self.modules[0]['module'], 'chaine': 'CHZZ9'}]
         self.assertTrue(dxf_porte_les_chaines(self.calepinage, affectation))
-        texte = exporter_dxf(self.calepinage, affectation=affectation).decode('utf-8')
-        self.assertIn('CHZZ9', texte)
-        self.assertNotIn('CHZZ9', exporter_dxf(self.calepinage, affectation=()).decode('utf-8'))
+        # D-ACAL-315 — le fichier porte le numéro AFFICHÉ (rang 1..n), jamais l'identifiant interne.
+        octets = exporter_dxf(self.calepinage, affectation=affectation)
+        self.assertEqual(chaines_ecrites_dans(octets), [('attribut', '1')])
+        self.assertNotIn('CHZZ9', octets.decode('utf-8'))
+        self.assertEqual(chaines_ecrites_dans(exporter_dxf(self.calepinage, affectation=())), [])
 
     def test_sans_conception_lisible_l_indicateur_est_faux(self):
         self.assertFalse(dxf_porte_les_chaines(SimpleNamespace(roof_layout=None), ()))
@@ -153,10 +155,10 @@ class IndicateurAccordeAuFichierTest(SimpleTestCase):
         vide = [{'module': modules[0]['module'], 'chaine': ''}]
         self.assertEqual(chaines_ecrites_dans(exporter_dxf(calepinage, affectation=vide)), [])
         self.assertFalse(dxf_porte_les_chaines(calepinage, vide))
-        # Une chaîne : écrite dans le fichier, annoncée.
+        # Une chaîne : écrite dans le fichier sous son numéro affiché (D-ACAL-315 : rang 1..n), annoncée.
         une = [{'module': modules[0]['module'], 'chaine': 'CHZZ9'}]
         self.assertEqual(chaines_ecrites_dans(exporter_dxf(calepinage, affectation=une)),
-                         [(support, 'CHZZ9') for support in supports])
+                         [(support, '1') for support in supports])
         self.assertTrue(dxf_porte_les_chaines(calepinage, une))
 
     def test_module_a_emprise_attribut_chaine(self):

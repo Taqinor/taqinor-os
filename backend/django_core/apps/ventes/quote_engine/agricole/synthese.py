@@ -342,12 +342,16 @@ def texte_heures_eau(eau, langue, fmt):
 # code → clé i18n (le rendement non publié se dit selon la fiche en cause).
 # Toute alerte hors de cette liste reste INTERNE, jamais servie.
 CODES_NOTES_CLIENT = {
-    "ratio_champ_pompe": "agr_note_ratio_champ_pompe",
     "variateur_suivant": "agr_note_variateur_suivant",
     "site_inconnu": "agr_note_site_inconnu",
     "pvgis_indisponible": "agr_note_irradiation_repli",
     "plafond_forage": "agr_note_plafond_forage",
 }
+# Constat D7 (22/12/2026) — « Champ 0,57× la pompe : hors de la bande usuelle »
+# est une alerte de dimensionnement : elle reste à l'écran interne et ne
+# s'imprime plus. Seul un devis envoyé avant ce retrait la garde
+# (``note_ratio_champ_conservee``, ``regles_calcul.drapeau_note_ratio_conservee``).
+_NOTE_RATIO_CONSERVEE = {"ratio_champ_pompe": "agr_note_ratio_champ_pompe"}
 # AGC1 (rien d'incertain imprimé, ci-decisions-2610) — « rendement non publié
 # … borne haute / rendement prudent » reste une alerte VENDEUR : le client lit
 # seulement « estimation » sous le m³/jour (AMOT65, étiquettes du noyau). Les
@@ -363,11 +367,18 @@ def _fr_nombre(v, dec=2):
     return f"{n:.{dec}f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
-def _cle_note(alerte):
+def codes_notes_client(data):
+    """Les codes d'alerte dits au client pour CETTE charge du moteur."""
+    if _dict(data).get("note_ratio_champ_conservee"):
+        return {**_NOTE_RATIO_CONSERVEE, **CODES_NOTES_CLIENT}
+    return CODES_NOTES_CLIENT
+
+
+def _cle_note(alerte, codes):
     code = alerte.get("code")
     if code == "rendement_non_publie":
         return _NOTES_RENDEMENT.get(alerte.get("champ"))
-    return CODES_NOTES_CLIENT.get(code)
+    return codes.get(code)
 
 
 def _valeurs_note(code, etude, items, alertes):
@@ -389,7 +400,7 @@ def _valeurs_note(code, etude, items, alertes):
     return {}
 
 
-def _bloc_notes(etude, items):
+def _bloc_notes(etude, items, codes):
     """AGQ38 — ``[{code, textes{fr,en,ar}}]`` : les alertes de la liste
     blanche, dites au client en trois langues, une note par (code, fiche) ;
     ``[]`` sans alerte. Aucun recalcul : valeurs lues telles que servies."""
@@ -397,7 +408,7 @@ def _bloc_notes(etude, items):
                if isinstance(a, dict)]
     vues, notes = set(), []
     for alerte in alertes:
-        cle = _cle_note(alerte)
+        cle = _cle_note(alerte, codes)
         if cle is None or cle in vues:
             continue
         vues.add(cle)
@@ -806,7 +817,7 @@ def synthese_agricole(data):
         protections=not data.get("phrases_pdf_2511") or bool(
             _roles_des_lignes(items) & {"protection_dc", "protection_ac"}))
     # AGQ38 — les alertes client du noyau, dites au client (page 2 + page web).
-    synthese["notes"] = _bloc_notes(etude, items)
+    synthese["notes"] = _bloc_notes(etude, items, codes_notes_client(data))
 
     omissions.extend(dict(o) for o in OMISSIONS_DE_PRINCIPE)
     synthese["omissions"] = omissions

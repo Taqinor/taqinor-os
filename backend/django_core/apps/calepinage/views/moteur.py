@@ -170,6 +170,7 @@ FORME_SUIVI = inline_serializer('CalepinageMoteurResultatReponse', {
     'resultat': serializers.DictField(allow_null=True),
     'elements': serializers.ListField(child=serializers.DictField()),
     'variante': serializers.DictField(allow_null=True),
+    'termine_le': serializers.DateTimeField(allow_null=True),
 })
 
 
@@ -489,4 +490,6 @@ class MoteurResultatView(APIView):
             'resultat': charge.get('resultat'),
             'elements': charge.get('elements') or [],
             'variante': None,
+            # Lot 73 (P87-2) — QUAND le calcul a échoué (``null`` tant qu'il n'a pas échoué).
+            'termine_le': job.updated_at.isoformat() if job.statut == job.STATUT_FAILED and job.updated_at else None,
         })

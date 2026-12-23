@@ -914,7 +914,8 @@ export default function DevisList({ ficheId = null } = {}) {
     const q = query.trim().toLowerCase()
     if (fiche) return devis.filter(d => d.id === ficheId)
     return devis.filter(d => {
-      if (!showSuperseded && d.is_active === false) return false
+      // P95-04 — la recherche montre aussi le devis accepté en cours de révision (servi tant qu'il est la vente en vigueur).
+      if (!showSuperseded && d.is_active === false && !(q && d.statut === 'accepte')) return false
       if (statutFilter !== 'tous' && effStatutOf(d) !== statutFilter) return false
       if (equipeId && equipeMembreIds && !equipeMembreIds.has(d.created_by)) return false
       if (!q) return true

@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execSync } from 'node:child_process'
-import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte } from './helpers'
+import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, poserToitParApi } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BASE = join(here, 'calepinage-mesures-ecran.baseline.json')
@@ -659,9 +659,8 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
   test.setTimeout(900_000) // trois démarrages de l'atelier (240 s au plus chacun) + l'enregistrement du toit de la maquette
   await carteRefusee(page.context())
   await amorcerSession(page)
-  // Lead + calepinage par l'API (le formulaire de lead dépasse parfois 15 s sous charge : ce n'est pas ce que
-  // ce cas mesure ; le chemin par formulaire reste joué par ACAL385).
-  const id = await calepinageParApi(page.request, 'ACAL478')
+  // Lead + calepinage par l'API (le formulaire dépasse parfois 15 s sous charge : le chemin par formulaire reste joué par ACAL385).
+  const id = await calepinageParApi(page.request, 'ACAL478'); await poserToitParApi(page.request, id) // Lot 72 (ACAL2168) : sans toit tracé, les étapes après le Toit restent fermées
   await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
   await attendreAtelierPret(page)
 
@@ -694,12 +693,11 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
       `l'onglet ${cle} ne doit pas être requis avant un premier résultat`).toHaveCount(0)
   }
 
-  // ACAL1286 : le premier écran se mesure dans l'état de la maquette v2 (toit 12,4 × 8,6 m posé et enregistré), atelier
-  // ROUVERT (premier écran vrai, étape Toit), sans le bandeau d'alerte (ACAL1293, 15/12).
-  await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
+  // ACAL1286 : premier écran dans l'état de la maquette v2 (toit 12,4 × 8,6 m créé à la main puis enregistré, sur un calepinage NEUF : `id` a déjà son toit par l'API), atelier ROUVERT, sans bandeau d'alerte (ACAL1293).
+  const neuf = await calepinageParApi(page.request, 'ACAL478 Maquette'); await ouvrirAtelier(page, neuf, { largeur: 1280, hauteur: 720 })
   await attendreAtelierPret(page)
   await poserToitDeLaMaquette(page)
-  await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
+  await ouvrirAtelier(page, neuf, { largeur: 1280, hauteur: 720 })
   await attendreAtelierPret(page)
   await attendreToitFerme(page)
   await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
@@ -1253,7 +1251,7 @@ test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390
   for (const [id, toit] of [[vide, false], [avecToit, true]]) {
     for (const taille of TAILLES_LOT48.slice(1)) {
       await ouvrirAtelier(page, id, taille)
-      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: 'Site non localisé' }), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
+      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: 'Position approximative : centre de Casablanca' }), 'le bandeau du site non localisé est posé').toBeVisible({ timeout: 60_000 })
       await page.getByTestId('cal-etape-toit').click()
       await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
       fautes.push(...await mesurerScene(page, `Site non localisé${toit ? ' avec toit' : ''}`, taille, { toit }))

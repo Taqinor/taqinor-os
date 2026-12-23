@@ -27,6 +27,20 @@ def ligne_dans_option(ligne, option):
     return (getattr(ligne, 'variante', '') or '') in ('', option)
 
 
+def lignes_lues(devis):
+    """B73-D3 — les lignes que l'étude batterie lit : celles que le devis VEND (``ligne_compte_dans_totaux``, le
+    filtre des totaux). Une batterie proposée en option NON ACTIVÉE n'est pas achetée : la compter gonflait les
+    économies et raccourcissait le retour sur investissement montrés au client. Un devis envoyé avant la mise en
+    service (``regles_calcul.option_non_activee_ignoree``) garde toutes ses lignes, donc ses chiffres."""
+    from apps.ventes.domain.noyau_totaux import ligne_compte_dans_totaux
+    from apps.ventes.domain.regles_calcul import option_non_activee_ignoree
+    lignes = devis.lignes.all()
+    vendues = [ligne for ligne in lignes if ligne_compte_dans_totaux(ligne)]
+    if len(vendues) == len(lignes) or not option_non_activee_ignoree(devis):
+        return lignes
+    return vendues
+
+
 def capacite_batterie_du_devis(devis, option='avec'):
     """Capacité UTILE (kWh) réellement chiffrée sur UNE option, ou ``None``.
 
@@ -60,7 +74,7 @@ def capacite_batterie_du_devis(devis, option='avec'):
         from apps.ventes.services import classer_produit
         from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
         total = 0.0
-        for ligne in devis.lignes.all():
+        for ligne in lignes_lues(devis):
             if not ligne_dans_option(ligne, option):
                 continue
             designation = getattr(ligne, 'designation', '') or ''
@@ -140,7 +154,7 @@ def banque_batterie_du_devis(devis, option='avec'):
         capacite_totale = 0.0
         nominal_total = 0.0
         nominal_complet = True
-        for ligne in devis.lignes.all():
+        for ligne in lignes_lues(devis):
             if not ligne_dans_option(ligne, option):
                 continue
             designation = getattr(ligne, 'designation', '') or ''
@@ -416,7 +430,7 @@ def rendement_kwargs_du_devis(devis):
 def rendement_batterie_du_devis(devis):
     """:func:`rendement_batterie_des_lignes` sur les lignes d'un devis."""
     try:
-        return rendement_batterie_des_lignes(devis.lignes.all())
+        return rendement_batterie_des_lignes(lignes_lues(devis))
     except Exception:  # noqa: BLE001 — lignes illisibles ⇒ hypothèse déclarée (D-ENF22-BLE001)
         logger.warning('lignes du devis illisibles', exc_info=True)
         return {'rendement': None, 'source': RENDEMENT_SOURCE_HYPOTHESE}
@@ -425,7 +439,7 @@ def rendement_batterie_du_devis(devis):
 def puissance_batterie_du_devis(devis):
     """:func:`puissances_batterie_des_lignes` sur les lignes d'un devis."""
     try:
-        return puissances_batterie_des_lignes(devis.lignes.all(), devis=devis)
+        return puissances_batterie_des_lignes(lignes_lues(devis), devis=devis)
     except Exception:  # noqa: BLE001 — lignes illisibles ⇒ règle conservatrice (D-ENF22-BLE001)
         logger.warning('lignes du devis illisibles', exc_info=True)
         return {'decharge_kw': None, 'charge_kw': None,

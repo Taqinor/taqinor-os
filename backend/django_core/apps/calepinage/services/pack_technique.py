@@ -56,6 +56,7 @@ from __future__ import annotations
 import json
 import logging
 
+from .mesures import sans_pan_de_toit
 from .valeurs import motif_du_refus
 
 logger = logging.getLogger(__name__)
@@ -225,6 +226,8 @@ def _rendre_pieces(calepinage, *, company=None, rendus=None, spec=SPEC_PIECES):
         rendus = _rendus(calepinage, company) if spec is SPEC_PIECES else {}
     pieces, signalements = [], []
     for code, libelle, obligatoire in spec:
+        if code == 'plan_toiture' and sans_pan_de_toit(getattr(calepinage, 'roof_layout', None)):
+            continue  # aucun pan de toit : la pièce est sans objet, ni jointe ni signalée
         rendu = rendus.get(code)
         if rendu is None:
             if obligatoire:
@@ -450,6 +453,10 @@ def construire_pack(calepinage, *, company=None, created_by=None,
             "Un dossier technique se produit toujours dans une société.",
             piece='company')
 
+    if empreinte is None:  # AVANT le rendu : jamais un ancien PDF sous l'empreinte neuve
+        empreinte = _empreinte_des_dossiers(calepinage)
+    from .documents.gabarit_document import nom_de_dossier
+
     pieces, signalements = _rendre_pieces(calepinage, company=company,
                                           rendus=rendus)
     if not pieces:
@@ -459,10 +466,10 @@ def construire_pack(calepinage, *, company=None, created_by=None,
 
     depot = deposer_et_fusionner(
         calepinage, pieces=pieces, famille='pack_technique',
-        nom='Dossier technique — %s' % calepinage, folder_nom=DOSSIER,
+        nom=nom_de_dossier(calepinage, 'Dossier technique'),
+        folder_nom=DOSSIER,
         company=company, created_by=created_by,
-        empreinte=(empreinte if empreinte is not None
-                   else _empreinte_des_dossiers(calepinage)))
+        empreinte=empreinte)
     decrites = depot.get('pieces') or [(c, l, p) for c, l, _o, p in pieces]
     return {
         'document': depot['document'],
@@ -567,6 +574,10 @@ def construire_dossier_fin_chantier(calepinage, *, company=None,
             "Un dossier de fin de chantier se produit toujours dans une "
             "société.", piece='company')
 
+    if empreinte is None:  # AVANT le rendu : jamais un ancien PDF sous l'empreinte neuve
+        empreinte = _empreinte_des_dossiers(calepinage)
+    from .documents.gabarit_document import nom_de_dossier
+
     if rendus is None:
         rendus = _rendus_dossier_fin_chantier(calepinage, company)
     pieces, signalements = _rendre_pieces(
@@ -578,11 +589,10 @@ def construire_dossier_fin_chantier(calepinage, *, company=None,
 
     depot = deposer_et_fusionner(
         calepinage, pieces=pieces, famille='dossier_fin_chantier',
-        nom='Dossier de fin de chantier — %s' % calepinage,
+        nom=nom_de_dossier(calepinage, 'Dossier de fin de chantier'),
         folder_nom=DOSSIER_CHANTIER_GED, company=company,
         created_by=created_by,
-        empreinte=(empreinte if empreinte is not None
-                   else _empreinte_des_dossiers(calepinage)))
+        empreinte=empreinte)
     decrites = depot.get('pieces') or [(c, l, p) for c, l, _o, p in pieces]
     return {
         'document': depot['document'],

@@ -355,6 +355,7 @@ owners:
       - frontend/e2e/calepinage*
       - frontend/src/api/calepinage/**
       - frontend/src/api/calepinageApi*
+      - frontend/src/api/calepinageMateriel*
       - frontend/src/features/calepinage/**
       - frontend/src/features/crm/workspace/IdentityRail.conception.test.jsx
       - frontend/src/features/crm/workspace/LeadWorkspace.toiture3d.test.jsx

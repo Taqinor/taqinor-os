@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/Popover'
 import { Icone as Picto } from '../atelier/coque/primitives'
 import { ETAPES, etapeDeOnglet } from '../atelier/parcoursGuide'
 import {
-  cibleDuReglage, estNonJoue, etatPret, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
+  CIBLE_AFFECTATION, cibleDuReglage, estNonJoue, inviteAAffecter, etatPret, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import useExplications, { remplirPhrase } from './useExplications'
 import { LIBELLE_LECTURE_PRET, reessayerRelecture } from './lecturePretAEnvoyer'
@@ -153,7 +153,7 @@ function Pourquoi({ controle }) {
           <span aria-hidden="true">?</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
+      <PopoverContent collisionPadding={16} className="max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] overflow-y-auto w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
         <ContenuPourquoi controle={controle} calepinageId={calepinageId} cause={cause} entree={entree} gesteServi={gesteServi} />
       </PopoverContent>
     </Popover>
@@ -312,6 +312,10 @@ function Ligne({ controle, onRegler }) {
         ) : null}
       </span>
       <Pourquoi controle={controle} />
+      {inviteAAffecter(controle) && (
+        <button type="button" data-testid={`cal-pret-affecter-${controle.code}`} className="cdoc-regler"
+          onClick={() => onRegler(CIBLE_AFFECTATION)}>Affecter les chaînes</button>
+      )}
       {aRegler && (
         <button type="button" data-testid={`cal-pret-regler-${controle.code}`} className="cdoc-regler"
           onClick={() => onRegler(cible)}>
@@ -331,7 +335,7 @@ const CHAINES = new Set(['tension_froid', 'tension_chaud', 'courant_entree'])
 // Lot 69 — « Désigné, conception en recalcul » (`materiel_designe` en `info`) reste à l'écran : ni vert, ni point à régler.
 const estVisible = (c) => estPoint(c) || (c.code === 'compatibilite_equipements' && c.etat === 'info')
   || (c.code === 'materiel_designe' && c.etat === 'info')
-  || (CHAINES.has(c.code) && c.etat === 'info' && Boolean(c.cause))
+  || (CHAINES.has(c.code) && c.etat === 'info' && Boolean(c.cause)) || Boolean(inviteAAffecter(c))
 
 /* ACAL1725 — un groupe qui porte un point à régler reste déplié (ses points d'abord) ; un groupe SANS point se
    replie sur UNE ligne « Électrique — 4 bons » (ses contrôles restent là, un clic les ouvre) : les quinze
@@ -414,6 +418,10 @@ function LigneCourte({ c, premierARegler, onRegler }) {
         {c.valeur_texte ? <span className="cel-pret-detail">{valeurAffichee(c)}</span> : null}
       </span>
       <Pourquoi controle={c} />
+      {inviteAAffecter(c) && (
+        <button type="button" data-testid={`cal-pret-affecter-${c.code}`} className="cel-pret-regler"
+          onClick={() => onRegler(CIBLE_AFFECTATION)}>Affecter les chaînes</button>
+      )}
       {aRegler && (
         <button type="button" data-testid={`cal-pret-regler-${c.code}`} className="cel-pret-regler"
           data-recommande={c.code === premierARegler ? 'oui' : 'non'}

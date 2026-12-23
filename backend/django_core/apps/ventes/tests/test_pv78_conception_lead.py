@@ -327,8 +327,10 @@ class ConceptionSurLaFicheLeadTest(TestCase):
         resp = self.api.get('/api/django/crm/leads/%s/' % self.lead.id)
         self.assertEqual(resp.status_code, 200)
         self.assertIn('conception', resp.data)
-        self.assertEqual(set(resp.data['conception']), {'kwc', 'image_url', 'calepinage', 'devis'})
+        # Y-3 — taille « moteur » (aucune pose) : la fiche la sert comme un besoin estimé.
+        self.assertEqual(set(resp.data['conception']), {'kwc', 'image_url', 'calepinage', 'devis', 'estime'})
         self.assertEqual(resp.data['conception']['kwc'], 7.7)
+        self.assertIs(resp.data['conception']['estime'], True)
 
     def test_liste_ne_porte_pas_la_conception(self):
         resp = self.api.get('/api/django/crm/leads/')
@@ -401,7 +403,8 @@ class OnduleurDesigneJugeApresEnregistrementTest(SimpleTestCase):
         return jugement, _ratio_de_la_conception(jugement), regle
 
     def test_l_onduleur_designe_est_juge_et_le_moteur_nomme_a_part(self):
-        pose = {'nb_panneaux': 8, 'kwc': 5.68, 'ratio': 1.14, 'onduleur_produit': 5, 'chaines': []}
+        pose = {'nb_panneaux': 8, 'kwc': 5.68, 'ratio': 1.14, 'onduleur_produit': 5, 'chaines': [],
+                'onduleur_provenance': 'explicite'}
         (jugees, note, _r), controle, _regle = self._lignes(pose)
         self.assertEqual((jugees['ratio_dc_ac']['valeur'], jugees['ratio_dc_ac']['conforme']), (1.14, True))
         self.assertEqual(note, 'jugé pour l’onduleur désigné ; le calcul automatique aurait retenu '
@@ -1001,3 +1004,134 @@ class PoseGardeLesOptionsTests(*_fabriques_de_la_pose(), TestCase):
                 quantites = brouillon.lignes.filter(produit_id=option[produit]['valeur']).values_list('quantite')
                 self.assertEqual(sum(q for (q,) in quantites), option[nombre]['valeur'])
         self.assertEqual(Devis.objects.get(pk=brouillon.pk).conception_source.get('version'), version.version)
+
+
+class PoseAuSolDonneLeCompteTests(*_fabriques_de_la_pose(), TestCase):
+    """ACAL2175 (suite) — VRAI moteur, VRAIE lecture du calepinage : la conception d'un lead résidentiel
+    porte le nombre de panneaux réellement posés au sol, sans module choisi, au-delà de la borne de SAISIE
+    (``NB_PANNEAUX_MAX``, 200) qui ne vaut que pour un nombre tapé."""
+
+    def _champ(self, company, lead, poses, **surface):
+        from apps.calepinage.models import Calepinage
+
+        layout = {'version': 2, 'pin': {'lat': 33.5731, 'lng': -7.5898}, 'zones': [], 'poseSurfaces': [dict({
+            'id': 'champ-1', 'kind': 'sol', 'label': 'Champ', 'moduleWc': 550, 'tiltDeg': 20,
+            'rowAzimuthDeg': 90, 'engine': {'modules': poses}}, **surface)]}
+        return Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Champ', roof_layout=layout,
+                                         layout_hash=('%d' % poses).rjust(64, 'a'))
+
+    def _conception(self, company, lead, calepinage, **kw):
+        from apps.ventes.conception.moteur import calculer_conception
+        from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
+
+        _reglages_de_la_societe(company)
+        return calculer_conception(lead, company, calepinage_id=calepinage.pk, **kw)
+
+    def test_la_conception_porte_le_nombre_de_panneaux_poses_au_sol(self):
+        company, lead = self._cas('res_facture_dirhams')
+        for poses in (408, 150, 10):
+            with self.subTest(poses=poses):
+                resultat = self._conception(company, lead, self._champ(company, lead, poses))
+                self.assertEqual(resultat.etat, 'complet', resultat.refus)
+                self.assertEqual({v['nb_panneaux']['valeur'] for v in resultat.valeurs.values()}, {poses})
+                self.assertEqual({v['puissance_kwc']['valeur'] for v in resultat.valeurs.values()},
+                                 {round(poses * 550 / 1000, 2)})
+                self.assertEqual(resultat.entrees_utilisees['pose'], {'valeur': poses, 'source': 'calepinage'})
+
+    def test_un_nombre_tape_reste_borne_a_deux_cents(self):
+        """La borne juge toute SAISIE : tapée sans pose, ou autre que le compte posé, 201 et plus est refusé."""
+        from apps.ventes.conception.moteur import calculer_conception
+        from apps.ventes.domain.composition_imposee import preparer_imposition
+        from apps.ventes.domain.taille import AutoDevisError
+
+        company, lead = self._cas('res_facture_dirhams')
+        panneau = self._panneau(company)
+        tape = {'nb_panneaux': 201, 'panneau_produit_id': panneau.pk}
+        for pose in (None, 408):
+            with self.subTest(pose=pose), self.assertRaisesRegex(AutoDevisError, '200 panneaux au plus'):
+                preparer_imposition(company=company, lead=lead, imposes=tape, nb_de_la_pose=pose)
+        resultat = calculer_conception(lead, company, imposes=tape)
+        self.assertEqual((resultat.etat, resultat.refus['champ']), ('refus', 'nb_panneaux'))
+
+    def _panneau(self, company, watt=550):
+        from decimal import Decimal
+
+        from apps.stock.models import Produit
+
+        trouve = Produit.objects.filter(company=company, nom__contains='%dW' % watt).first()
+        return trouve or Produit.objects.create(
+            company=company, nom='Panneau Jinko %dW' % watt, sku='PAN-%d-%d' % (watt, company.pk),
+            prix_vente=Decimal('1400'), prix_achat=Decimal('1'), quantite_stock=100)
+
+    def test_le_panneau_non_choisi_suit_la_regle_en_place(self):
+        """Sans module dans la pose (toit ajusté à la main ou champ au sol) : le panneau du résolveur d'abord
+        (710 Wc ici), AVEC ou SANS facture, comme avant ; celui du moteur seulement où il ne trouve rien."""
+        company, lead = self._cas('res_facture_dirhams')
+        toit = self._pose(12, a_la_main=True, complete=False)
+
+        def modules(**kw):
+            resultat = self._calculer(company, lead, **kw)[0]
+            self.assertEqual(resultat.etat, 'complet', resultat.refus)
+            self.assertEqual({v['nb_panneaux']['valeur'] for v in resultat.valeurs.values()}, {12})
+            return {v['module_produit']['valeur'] for v in resultat.valeurs.values()}
+
+        self.assertEqual(modules(pose=toit), {self._panneau(company).pk})
+        self._panneau(company, 710)
+        self.assertEqual(modules(pose=toit), {self._panneau(company, 710).pk})
+        Lead.objects.filter(pk=lead.pk).update(facture_hiver=None, facture_ete=None, conso_mensuelle_kwh=None)
+        lead.refresh_from_db()
+        self.assertEqual(modules(pose=toit), {self._panneau(company, 710).pk})
+
+    def test_aucun_panneau_possible_le_refus_dit_ou_le_choisir(self):
+        company, lead = self._cas('res_facture_dirhams')
+        calepinage = self._champ(company, lead, 408)
+        Lead.objects.filter(pk=lead.pk).update(facture_hiver=None, facture_ete=None, conso_mensuelle_kwh=None)
+        lead.refresh_from_db()
+        refus = self._conception(company, lead, calepinage).refus
+        self.assertEqual(refus['champ'], 'panneau_produit_id')
+        self.assertIn('408 panneaux posés', refus['message'])
+        self.assertIn('choisissez le panneau du champ au sol (ou du toit) dans le calepinage', refus['message'])
+        self.assertNotIn('710', refus['message'])
+
+    def test_onduleur_designe_sur_une_pose_sans_module(self):
+        from apps.stock.models import Produit
+        company, lead = self._cas('res_facture_dirhams')
+        hybride = Produit.objects.get(company=company, nom__contains='hybride')
+        resultat = self._conception(company, lead, self._champ(company, lead, 8), souple=True,
+                                    imposes={'onduleur_produit_id': hybride.pk})
+        self.assertEqual(resultat.etat, 'complet', resultat.refus)
+        self.assertEqual(resultat.valeurs['avec']['onduleur_produit']['valeur'], hybride.pk)
+        self.assertEqual(resultat.designations_ecartees + [s for s in resultat.suppositions if s.get(
+            'code') == 'designation_ecartee'], [])
+        self.assertEqual({v['module_produit']['valeur'] for v in resultat.valeurs.values()},
+                         {self._panneau(company).pk})
+
+    def test_le_brouillon_intact_suit_le_champ_pose_les_autres_devis_figes(self):
+        """408 panneaux posés au sol : le brouillon intact les porte ; le brouillon retouché, le devis envoyé
+        et le devis accepté ne bougent pas d'un octet."""
+        from django.utils import timezone
+
+        from apps.ventes import tasks
+        from apps.ventes.conception.brouillons import _comptes, suivre_la_conception
+        from apps.ventes.services import build_devis_auto
+        from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
+        from apps.ventes.tests.test_conception_lead import _declencheur, _photo_devis
+
+        company, lead = self._cas('res_facture_dirhams')
+        _reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        with mock.patch.object(tasks.task_suivre_la_conception, 'apply_async'):
+            intact, envoye, accepte, retouche = (
+                build_devis_auto(lead=lead, user=user, company=company) for _ in range(4))
+            Devis.objects.filter(pk=envoye.pk).update(statut='envoye', date_envoi=timezone.now())
+            Devis.objects.filter(pk=accepte.pk).update(statut='accepte', date_envoi=timezone.now())
+            ligne = retouche.lignes.filter(designation__icontains='panneau').order_by('ordre', 'pk').first()
+            type(ligne).objects.filter(pk=ligne.pk).update(quantite=ligne.quantite + 2, quantite_manuelle=True)
+            figes = {d.pk: _photo_devis(d.pk) for d in (envoye, accepte, retouche)}
+            version = self._relancer(lead, company, _declencheur('pose_enregistree'), forcer=True,
+                                     calepinage_id=self._champ(company, lead, 408).pk).conception
+            self.assertEqual(version.etat, 'complet', version.refus)
+            self.assertEqual(suivre_la_conception(version), [intact.pk])
+        self.assertEqual(set(_comptes(Devis.objects.get(pk=intact.pk)).values()), {408})
+        for pk, photo in figes.items():
+            self.assertEqual(_photo_devis(pk), photo)

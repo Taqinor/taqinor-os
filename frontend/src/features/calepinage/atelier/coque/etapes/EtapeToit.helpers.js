@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../../../api/calepinageApi'
 import { messageRefus } from '../../../commun/refusServeur'
 import { lireConflit } from '../../../conflitEcriture'
+import { useGardeReleve } from '../../../gardeReleve'
 import { fmtKwc } from './panneaux/sources'
 import { formatNumber } from '../../../../../lib/format'
 
@@ -197,7 +198,11 @@ export function lireSoleil(racine) {
     CONTRADICTION elle-même (une surface sur laquelle aucune rangée ne tient, bien qu'elle dépasse 1 000 m²). Le seuil
     ne REFUSE rien : il ne sert qu'à dire « vérifiez le tracé ». `surface` = le texte de `lireSurface` (« 120 534 m² »). */
 export const SURFACE_CONTRADICTOIRE_M2 = 1000
+export function traceRefuse(racine, surface) {
+  return /^Tracé trop grand/i.test(texte(parId(racine, 'rp9-status'))) || /^refusée/i.test(String(surface ?? '').trim())
+}
 export function traceHorsEchelle(racine, surface) {
+  if (traceRefuse(racine, surface)) return true // lot 69 — plus de 10 hectares : le script REFUSE le tracé, l'écran le dit court
   if (!/trop petite pour une rang/i.test(texte(parId(racine, 'rp9-status')))) return false
   const m2 = nombre(String(surface ?? ''))
   return m2 !== null && m2 > SURFACE_CONTRADICTOIRE_M2
@@ -208,6 +213,7 @@ export function lireEtatToit(racine) {
   return {
     surface: lireSurface(racine),
     horsEchelle: traceHorsEchelle(racine, lireSurface(racine)),
+    traceRefuse: traceRefuse(racine, lireSurface(racine)),
     pans: lirePans(racine),
     // Lot 70 — le script a listé ses zones et AUCUNE n'est tracée (« Plat » choisi sans « Créer le toit ») : aucun toit.
     // Liste vide (script pas encore rendu) : rien n'est affirmé.
@@ -390,6 +396,27 @@ export function useDocumentADeQuoiPoser(api, intervalle = 500) {
   return api && lu.api === api ? lu.valeur : null
 }
 
+/** P99-02 — le calepinage est-il un champ au sol sans toit ? Le document `servi` répond tant que l'outil n'a pas été lu. L'outil
+    `api` n'est lu que si `actif` (scène hydratée, titre à l'écran), par LA garde du relevé (ACAL1347 : `serializeLayout` coûte
+    111-150 ms à 500 modules) : ni pendant un glissé, ni quand rien n'a bougé. */
+export function useCalepinageAuSol(api, actif, servi = null, intervalle = 1500) {
+  const lisible = Boolean(actif) && typeof api?.serializeLayout === 'function'
+  const [lu, setLu] = useState({ api: null, valeur: false })
+  const garde = useGardeReleve(lisible)
+  useEffect(() => {
+    if (!lisible) return undefined
+    const minuterie = window.setInterval(() => {
+      if (document.hidden || !garde.current?.aRelever()) return
+      let valeur = false
+      try { valeur = estCalepinageAuSol(api.serializeLayout()) } catch { valeur = false }
+      garde.current.noterReleve()
+      setLu((avant) => (avant.api === api && avant.valeur === valeur ? avant : { api, valeur }))
+    }, intervalle)
+    return () => window.clearInterval(minuterie)
+  }, [api, lisible, intervalle, garde])
+  return api && lu.api === api ? lu.valeur : estCalepinageAuSol(servi)
+}
+
 /**
  * L'écriture de la pente d'UN pan par la primitive de section (`layout/section/`, clé `zones`) —
  * la MÊME requête pour « Enregistrer la pente » (onglet Pente, `SaisiePente.jsx`) et « Confirmer » (carte « Pente et
@@ -473,4 +500,17 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
     // ACAL280 — le motif serveur (400 : son champ) avant tout repli.
     return { ok: false, message: conflit ? conflit.motif : messageRefus(e, 'La pente n’a pas pu être enregistrée.') }
   }
+}
+
+/** Lot 73 (sol-guide-2) — le document porte-t-il un champ AU SOL (surface de pose de genre sol) ? Le MÊME signal que la phrase
+    « Champ au sol » de l'étape Toit ; `false` sans document lisible (rien n'est supposé). */
+export function aUnChampAuSol(doc) {
+  return (Array.isArray(doc?.poseSurfaces) ? doc.poseSurfaces : []).some((s) => estObjet(s) && (s.kind ?? 'sol') === 'sol')
+}
+
+/** Lot 73 (sol-guide-2) — un calepinage AU SOL : un champ posé et aucun pan de toit (un pan sans sommet à lire compte pour
+    un toit, comme `documentServiVide`). L'outil de pose (`serializeLayout`) ou le document servi. */
+export function estCalepinageAuSol(doc) {
+  if (!aUnChampAuSol(doc)) return false
+  return !(Array.isArray(doc.zones) ? doc.zones : []).some((z) => estObjet(z) && (!Array.isArray(z.vertices) || z.vertices.length > 0))
 }

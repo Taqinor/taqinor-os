@@ -90,11 +90,12 @@ from .releve import ReleveTerrainMixin
 # CAL174 — les SOUS-RESSOURCES de sortie vivent dans leur propre module de vues, greffées ICI.
 from .sorties import SortiesMixin
 from .liste_compteurs import ListeCompteursMixin  # effectifs par statut de la liste
+from .detail_horodatages import compteur_versions, saisie_electrique_le
 from ..services.devis_retenu import memoriser_option_dessinee
 from ..services.devis import (
     DevisRefuse, generer_devis, refus_calepinage_occupe, reponses_du_corps, resynchroniser_devis,
 )
-from ..services import bornes_saisie, lecture_liste
+from ..services import besoin_auto, bornes_saisie, lecture_liste
 from ..services.approbation import LIBELLES_STATUT, statut_derive
 from ..services.layout import (
     MESSAGE_JETON_VERSION_MANQUANT,
@@ -639,9 +640,10 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         if getattr(self, 'action', None) == 'list':
             # ACAL122 — la liste ne charge JAMAIS ``resultat`` (série horaire
             # de 8 760 points par ligne) : le sérialiseur ne l'expose pas.
-            # ``roof_layout`` reste chargé (layout_stale / nb_panneaux). ACAL1343 — le
+            # ``roof_layout`` est différé aussi (``lecture_liste.annoter``) : ``precharger_la_page`` ne le relit
+            # que pour les lignes sans résumé en cache. ACAL1343 — le
             # PRODUIT de chaque ligne aussi (classement panneau : 1 requête par ligne de devis sinon).
-            queryset = lecture_liste.annoter(queryset.prefetch_related('devis__lignes__produit').defer('resultat'))
+            queryset = lecture_liste.annoter(lecture_liste.joindre_les_lignes(queryset).defer('resultat'))
         return queryset
 
     # ── Détail : l'agrégat du contrat CAL1 ─────────────────────────────────
@@ -700,7 +702,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         calepinage = self.get_object()  # borné société par get_queryset
         if request.method.lower() == 'get':
             return Response({
-                'roof_layout': calepinage.roof_layout,
+                'roof_layout': besoin_auto.document_servi(calepinage.roof_layout),
                 'layout_hash': calepinage.layout_hash or None,
                 # ACAL22 — le jeton If-Match de la prochaine écriture.
                 'empreinte_document': (
@@ -1240,7 +1242,7 @@ def _reponse_ecriture(calepinage, resultat):
     """La réponse 200 d'une écriture du document (complète ou par section)."""
     version = resultat['version']
     return {
-        'roof_layout': calepinage.roof_layout,
+        'roof_layout': besoin_auto.document_servi(calepinage.roof_layout),
         'layout_hash': resultat['layout_hash'] or None,
         'inchange': resultat['inchange'],
         'version': version.pk if version is not None else None,
@@ -1537,7 +1539,7 @@ def _geometrie(calepinage, contexte_devis, geo=None):
                 pin = geo['pin']
         return {
             'source': 'calepinage',
-            'roof_layout': layout,
+            'roof_layout': besoin_auto.document_servi(layout),
             'pin': pin,
             'outline': outline,
             'contour_client': contour_client,
@@ -1713,7 +1715,8 @@ def detail_calepinage(calepinage, request=None):
         # l'en-tête de l'atelier n'a pas de troisième vérité.
         'layout_stale': peremption['layout_stale'],
         'layout_nb_panneaux': peremption['layout_nb_panneaux'],
-        'versions': _compteur_versions(calepinage),
+        'versions': compteur_versions(calepinage),
+        'saisie_electrique_le': saisie_electrique_le(calepinage),
         'variantes': variantes,
         'image': image_apercu(calepinage),
         'contexte_geographique': cal_selectors.contexte_geographique(
@@ -1898,25 +1901,6 @@ def _schema_version(layout):
         if isinstance(valeur, int) and not isinstance(valeur, bool):
             return valeur
     return None
-
-
-def _compteur_versions(calepinage):
-    """``{total, courante_id, derniere_le}`` — ``null`` quand il n'y a rien.
-
-    Discipline du contrat : un calepinage SANS historique rend ``null``, pas
-    ``0``. Publier un zéro ferait lire « aucune version enregistrée » là où
-    rien n'a encore été mesuré.
-    """
-    from .. import selectors as cal_selectors
-
-    derniere = cal_selectors.versions(calepinage).first()
-    if derniere is None:
-        return {'total': None, 'courante_id': None, 'derniere_le': None}
-    return {
-        'total': cal_selectors.versions(calepinage).count(),
-        'courante_id': derniere.pk,
-        'derniere_le': _horodatage(derniere.created_at),
-    }
 
 
 def _compteur_variantes(calepinage):

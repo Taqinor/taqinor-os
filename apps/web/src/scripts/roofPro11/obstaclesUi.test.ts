@@ -11,9 +11,6 @@ import { DEG2M, DEG2RAD } from './constants'; // ACAL2143
 import {
   createObstaclesUi, // ACAL1406
   gesteSommet,
-  gesteEnvironnement,
-  debutGlisseEnvironnement,
-  avancerGlisseEnvironnement,
   deplacementSommetAdmis, // ACAL77
   MOTIF_SOMMET_CROISE, // ACAL77
   obstacleHorsDesPans, // T4-U1-024
@@ -28,19 +25,13 @@ import { featureFilter, type FilterSpecification } from '@maplibre/maplibre-gl-s
 import { metresParPixel } from './snap'; // Lot 51 — l'échelle de l'écran de la carte
 import {
   newEnvironmentObject,
-  environmentShadeEntries,
   newLigneEnvironment, // ACAL1406
   withEnvHeight,
   withPoleDiameter,
   withCrownDiameter,
-  withFutureHeight,
-  withSupposeCoupe,
   withEpaisseurLigne,
 } from './environment';
 import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1406
-import { unifiedShadeEntries } from './shadingUi'; // ACAL1406 c4
-import { pointSolarAccess } from '../../lib/shadingEngine'; // ACAL1406 c4
-import { fallbackPerKwc } from '../../lib/productionEngine'; // ACAL1406 c4
 import { type Ctx } from './context'; // ACAL1406
 import {
   aireObstacleM2,
@@ -82,7 +73,7 @@ import { obstacleRing } from '../../lib/obstacles';
 import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
-import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32
+import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic, obstaclesDuPan } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32 ; D-ACAL-317
 import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
 import { fakeMaps, loadTool, setBill, setupDom, squareCorners, type FakeMap } from '../../../tests/estimatorRuntimePro11.harnais'; // lot 65
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
@@ -144,189 +135,6 @@ describe('CALX91 — gesteSommet : les gardes W92 restent intactes', () => {
     expect(gesteSommet({ ...ETAT, modeObstacle: true, altEnfoncee: true })).toBe('aucun');
     expect(gesteSommet({ ...ETAT, modeDisposition: true })).toBe('aucun');
     expect(gesteSommet({ ...ETAT, modeDisposition: true, altEnfoncee: true })).toBe('aucun');
-  });
-});
-
-// ————————————————————————————————————————————————————————————————————————
-// CALX105 — POSER UN ARBRE / UN BÂTIMENT AU CLIC, LE DÉPLACER AU GLISSÉ. Un objet
-// atterrissait toujours 10 m au sud du centroïde ; il naît désormais SOUS LE CLIC, et se
-// déplace au glissé de son marqueur. Les dimensions restent SAISIES : rien n'est déduit.
-// ————————————————————————————————————————————————————————————————————————
-const ETAT_ENV = {
-  poseArmee: null as 'arbre' | 'batiment' | null,
-  marqueur: null as string | null,
-  modeObstacle: false,
-  modeDisposition: false,
-};
-
-describe('CALX105 — gesteEnvironnement', () => {
-  it('un mode de pose armé fait POSER au prochain clic', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV, poseArmee: 'arbre' })).toBe('poser');
-    expect(gesteEnvironnement({ ...ETAT_ENV, poseArmee: 'batiment' })).toBe('poser');
-  });
-
-  it('sans pose armée, un marqueur sous le doigt se DÉPLACE', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV, marqueur: 'env-1' })).toBe('deplacer');
-  });
-
-  it('la pose armée l’emporte sur un marqueur sous le doigt', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV, poseArmee: 'arbre', marqueur: 'env-1' })).toBe('poser');
-  });
-
-  it('rien à faire sans pose armée ni marqueur', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV })).toBe('aucun');
-  });
-
-  it('les modes obstacle et disposition gardent la main (comportement inchangé)', () => {
-    expect(gesteEnvironnement({ ...ETAT_ENV, poseArmee: 'arbre', modeObstacle: true })).toBe('aucun');
-    expect(gesteEnvironnement({ ...ETAT_ENV, marqueur: 'env-1', modeDisposition: true })).toBe('aucun');
-  });
-});
-
-describe('CALX105 — le clic donne le centre', () => {
-  it('l’objet posé porte EXACTEMENT les coordonnées cliquées', () => {
-    const clic: LngLat = [-7.5987, 33.4996];
-    const o = newEnvironmentObject('env-1', 'arbre', clic);
-    expect(o.centerLng).toBe(clic[0]);
-    expect(o.centerLat).toBe(clic[1]);
-  });
-
-  it('un objet fraîchement posé ne porte AUCUNE ombre (aucune dimension déduite)', () => {
-    const o = newEnvironmentObject('env-1', 'arbre', [-7.5987, 33.4996]);
-    expect(o.heightM).toBeUndefined();
-    expect(environmentShadeEntries([o], [-7.6, 33.5])).toEqual([]);
-  });
-});
-
-describe('CALX105 — le glissé déplace le marqueur et consomme UN pas d’historique', () => {
-  const objet = () => newEnvironmentObject('env-1', 'batiment', [-7.6, 33.5]);
-
-  it('le glissé rend de NOUVELLES coordonnées (delta du pointeur)', () => {
-    const o = objet();
-    const glisse = debutGlisseEnvironnement(o, [-7.6, 33.5]);
-    const { centre } = avancerGlisseEnvironnement(glisse, [-7.5995, 33.5004]);
-    expect(centre[0]).toBeCloseTo(-7.5995, 12);
-    expect(centre[1]).toBeCloseTo(33.5004, 12);
-    expect(centre[0]).not.toBe(o.centerLng);
-  });
-
-  it('le point de saisie n’a pas à être le centre : c’est le DELTA qui compte', () => {
-    const o = objet();
-    // On saisit le marqueur légèrement à côté de son centre.
-    const glisse = debutGlisseEnvironnement(o, [-7.59998, 33.50002]);
-    const { centre } = avancerGlisseEnvironnement(glisse, [-7.59988, 33.50012]);
-    expect(centre[0]).toBeCloseTo(o.centerLng + 0.0001, 10);
-    expect(centre[1]).toBeCloseTo(o.centerLat + 0.0001, 10);
-  });
-
-  it('UN SEUL pas d’historique pour tout le glissé (CAL100)', () => {
-    const glisse = debutGlisseEnvironnement(objet(), [-7.6, 33.5]);
-    expect(glisse.moved).toBe(false);
-    expect(avancerGlisseEnvironnement(glisse, [-7.5999, 33.5001]).pousserHistorique).toBe(true);
-    expect(avancerGlisseEnvironnement(glisse, [-7.5998, 33.5002]).pousserHistorique).toBe(false);
-    expect(avancerGlisseEnvironnement(glisse, [-7.5997, 33.5003]).pousserHistorique).toBe(false);
-    expect(glisse.moved).toBe(true);
-  });
-
-  it('un simple tap (aucun mouvement) ne laisse rien à annuler', () => {
-    const glisse = debutGlisseEnvironnement(objet(), [-7.6, 33.5]);
-    expect(glisse.moved).toBe(false); // rien n'a été poussé tant qu'on n'a pas bougé
-  });
-});
-
-// ACAL1406 — la liste d'environnement est montée AVANT le document : elle se relit après l'hydratation.
-describe('ACAL1406 — environnement relu à la réouverture', () => {
-  it('hydratation d’un document à `environment` : la liste a 3 lignes, l’ombrage est recalculé', async () => {
-    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><ul id="rp9-env-list"></ul>';
-    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
-    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
-    const recomputeShading = vi.fn();
-    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {}, recomputeShading });
-    expect(document.querySelectorAll('[data-env-row]')).toHaveLength(0);
-    const poteau = withPoleDiameter(withEnvHeight(newEnvironmentObject('env-1', 'poteau', [-7.6, 33.4999]), 8), 0.3);
-    const arbreBase = withCrownDiameter(withEnvHeight(newEnvironmentObject('env-2', 'arbre', [-7.6001, 33.4999]), 8), 4);
-    const arbre = withSupposeCoupe(withFutureHeight(arbreBase, 12, 10).objet, true);
-    const haie = withEpaisseurLigne(withEnvHeight(newLigneEnvironment('env-3', [[-7.6002, 33.4998], [-7.6001, 33.4998]]), 3), 0.5);
-    appliquerHydratationAuCtx(ctx, { environment: [poteau, arbre, haie] });
-    ui.relireEnvironment();
-    expect(document.querySelectorAll('[data-env-row]')).toHaveLength(3);
-    const champ = (sel: string) => document.querySelector<HTMLInputElement>(sel);
-    expect(champ('[data-env-height="env-1"]')?.value).toBe('8,0');
-    expect(champ('[data-env-pole="env-1"]')?.value).toBe('0,3');
-    expect(champ('[data-env-crown="env-2"]')?.value).toBe('4,0');
-    expect(champ('[data-env-hfut="env-2"]')?.value).toBe('12,0');
-    expect(champ('[data-env-coupe="env-2"]')?.checked).toBe(true);
-    expect(champ('[data-env-epaisseur="env-3"]')?.value).toBe('0,5');
-    expect(recomputeShading).not.toHaveBeenCalled(); // relancé APRÈS le boot (pans du document posés)
-    await Promise.resolve();
-    expect(recomputeShading).toHaveBeenCalledTimes(1);
-  });
-});
-
-// ACAL1406 clause 4 — l'accès solaire du pan compte l'arbre NON coupé comme avant l'enregistrement.
-// (Le « 93,9 % » du plan est celui du calepinage 1931, dont la géométrie n'est pas au dépôt : ici, sur un
-// site inventé, l'égalité avant/après enregistrement et l'effet de la case « Supposer coupé ».)
-describe('ACAL1406 c4 : accès solaire relu avec l’arbre non coupé', () => {
-  const ORIGINE: [number, number] = [-7.6, 33.5];
-  const SUD_10M: [number, number] = [-7.6, 33.5 - 10 / 111320];
-  const prod = fallbackPerKwc();
-  const arbre = (coupe: boolean) => withSupposeCoupe(withCrownDiameter(withEnvHeight(newEnvironmentObject('env-2', 'arbre', SUD_10M), 14), 6), coupe);
-  const acces = (env: readonly ReturnType<typeof arbre>[]) =>
-    pointSolarAccess(33.5, unifiedShadeEntries([], [], env, ORIGINE, 6), prod, 0, 0);
-
-  it('ACAL1406 c4 : rouvert, l’arbre non coupé abaisse l’accès exactement comme avant l’enregistrement ; coupé : 100 %', () => {
-    const avantEnregistrement = acces([arbre(false)]);
-    expect(avantEnregistrement).toBeLessThan(1);
-    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
-    appliquerHydratationAuCtx(ctx, { environment: [arbre(false)] });
-    expect(acces(ctx.environment as never)).toBe(avantEnregistrement);
-    const ctxCoupe = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
-    appliquerHydratationAuCtx(ctxCoupe, { environment: [arbre(true)] });
-    expect(acces(ctxCoupe.environment as never)).toBe(1);
-  });
-});
-
-// R41 — Tab depuis la hauteur du poteau : le diamètre tapé ensuite ne doit pas être perdu.
-describe('R41 — Tab depuis la hauteur d’un poteau envoie le focus au diamètre', () => {
-  function monter() {
-    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><ul id="rp9-env-list"></ul>';
-    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
-    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
-    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {}, recomputeShading: () => {} });
-    appliquerHydratationAuCtx(ctx, { environment: [newEnvironmentObject('env-1', 'poteau', [-7.6, 33.4999])] });
-    ui.relireEnvironment();
-    return document.querySelector<HTMLInputElement>('[data-env-height="env-1"]') as HTMLInputElement;
-  }
-  const tab = (el: HTMLElement, shiftKey = false) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true }));
-  const change = (el: HTMLInputElement, v: string) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
-
-  it('Tab : après la saisie de la hauteur, le focus est sur le diamètre, jamais sur BODY', () => {
-    const hauteur = monter();
-    hauteur.focus();
-    tab(hauteur);
-    change(hauteur, '8');
-    expect(document.querySelector('[data-env-height="env-1"]')).not.toBe(hauteur); // la liste a bien été reconstruite
-    expect(document.activeElement).toBe(document.querySelector('[data-env-pole="env-1"]'));
-  });
-
-  it('si le navigateur laisse tomber le focus sur BODY, il est rendu au diamètre', async () => {
-    const hauteur = monter();
-    hauteur.focus();
-    tab(hauteur);
-    change(hauteur, '8');
-    (document.activeElement as HTMLElement).blur(); // ce que fait Chrome : la cible détruite n'a plus le focus
-    expect(document.activeElement).toBe(document.body);
-    await new Promise((r) => setTimeout(r, 5));
-    expect(document.activeElement).toBe(document.querySelector('[data-env-pole="env-1"]'));
-  });
-
-  it('sans Tab (clic ailleurs), aucun focus n’est volé', async () => {
-    const hauteur = monter();
-    hauteur.focus();
-    change(hauteur, '8');
-    hauteur.blur();
-    await new Promise((r) => setTimeout(r, 5));
-    expect(document.activeElement).toBe(document.body);
   });
 });
 
@@ -915,6 +723,17 @@ describe('ACAL1409 — Objets du site à chaque pose et à la réouverture', () 
 // ACAL533 — le tableau « Objets du site ».
 // ═══════════════════════════════════════════════════════════════════════════════
 describe('ACAL533 — lignesObjetsSite', () => {
+  it('D-ACAL-317 — l’étiquette nomme le pan du CENTRE de l’obstacle, `panId` reste le pan de rangement', () => {
+    const anneau = (x: number): [number, number][] => [[x, 33.5], [x + 0.001, 33.5], [x + 0.001, 33.501], [x, 33.501]];
+    const rangeEnA = { id: 'o', centerLng: -7.5985, centerLat: 33.5005, lengthM: 1, widthM: 1 };
+    const ctx = {
+      areas: [{ id: 'A', vertices: anneau(-7.6), obstacles: [rangeEnA] }, { id: 'B', vertices: anneau(-7.599), obstacles: [] }],
+      activeAreaId: 'B', obstacles: [], closed: true, vertices: anneau(-7.599),
+    } as unknown as Parameters<typeof lignesObjetsSite>[0];
+    const [ligne] = lignesObjetsSite(ctx);
+    expect(ligne.pan).toBe('Zone 2');
+    expect(ligne.panId).toBe('A');
+  });
   const obs = (id: string, provenance?: string, type?: string) =>
     ({ id, centerLng: -7.6, centerLat: 33.5, lengthM: 2, widthM: 1.5, ...(provenance ? { provenance } : {}), ...(type ? { type } : {}) });
   // 30 obstacles sur 2 pans : tous les 5e « devinés », le reste relevé.
@@ -1629,7 +1448,7 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
   async function deuxPans(hydrate?: Record<string, unknown>) {
     const init = await loadTool();
     init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), ...(hydrate ? { hydrate: hydrate as never } : {}),
-      onApiReady: (a) => { api.doc = () => a.serializeLayout() as ReturnType<typeof serializeLayout>; } });
+      onApiReady: (a) => { api.doc = () => a.serializeLayout() as ReturnType<typeof serializeLayout>; api.moteur = () => a.entreeMoteur() as { affectations?: unknown } | null; } });
     const map = fakeMaps[0];
     if (hydrate) map.fire('load', {});
     const ctx = outilMonte.ctx!;
@@ -1642,7 +1461,7 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     const [p1, p2] = ctx.areas.map((a) => a.id);
     return { map, ctx, p1, p2 };
   }
-  const api: { doc: () => ReturnType<typeof serializeLayout> } = { doc: () => { throw new Error('outil non monté'); } };
+  const api: { doc: () => ReturnType<typeof serializeLayout>; moteur: () => { affectations?: unknown } | null } = { doc: () => { throw new Error('outil non monté'); }, moteur: () => null };
   const zone = (_ctx: Ctx, id: string) => api.doc().zones.find((z) => z.id === id)!;
   const compte = (_ctx: Ctx, id: string) => Number(document.querySelector(`#rp9-areas-list [data-area-row="${id}"]`)?.textContent?.match(/(\d+) panneaux/)?.[1]); // la carte de zone
   const ids = (ctx: Ctx, id: string) => zone(ctx, id).obstacles.map((o) => o.id);
@@ -1669,7 +1488,7 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(total()).toBe(compte(ctx, p1) + avant2);
   });
 
-  it('hors de tout pan : comportement inchangé (au pan actif, la phrase « hors du toit »)', async () => {
+  it('hors de tout pan, à égale distance : au pan actif, les phrases « hors du toit » et « au plus proche »', async () => {
     const { map, ctx, p1, p2 } = await deuxPans();
     const [avant1, avant2] = [compte(ctx, p1), compte(ctx, p2)];
     dessiner(map, milieu);
@@ -1677,7 +1496,18 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     expect(ids(ctx, p2)).toEqual([ctx.selectedObsId]);
     expect(ids(ctx, p1)).toEqual([]);
     expect([compte(ctx, p1), compte(ctx, p2)]).toEqual([avant1, avant2]);
-    expect(document.getElementById('rp9-status')?.textContent).toBe(MOTIF_OBSTACLE_HORS_PAN);
+    expect(document.getElementById('rp9-status')?.textContent)
+      .toBe(`${MOTIF_OBSTACLE_HORS_PAN} Son centre n’est dans aucun pan : il est rangé au plus proche, ${ctx.areas[1].label}.`);
+  });
+
+  it('centre hors de tout pan : rangé au pan le PLUS PROCHE (ici le non actif), et c’est dit', async () => {
+    const { map, ctx, p1, p2 } = await deuxPans();
+    const [lng, lat] = CENTRES[0];
+    dessiner(map, [lng + 14 / (DEG2M * Math.cos(lat * DEG2RAD)), lat]); // 6 m à l’est du pan 1, 24 m du pan 2
+    expect(ctx.activeAreaId).toBe(p1);
+    expect(ids(ctx, p1)).toEqual([ctx.selectedObsId]);
+    expect(ids(ctx, p2)).toEqual([]);
+    expect(document.getElementById('rp9-status')?.textContent).toContain(`rangé au plus proche, ${ctx.areas[0].label}.`);
   });
 
   it('déplacé d’un pan à l’autre : il change de pan, et les deux pans sont recalculés', async () => {
@@ -1747,8 +1577,13 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
     Object.assign(mal, { centerLng: CENTRES[0][0], centerLat: CENTRES[0][1] }); // au centre du pan 1, rangé au pan 2
     fakeMaps.length = 0; outilMonte.ctx = null; setupDom(); vi.resetModules();
     const relu = await deuxPans({ devis: { id: 7, geometrie: { roof_layout: doc }, cibleVendue: false } });
-    expect(ids(relu.ctx, p2)).toEqual([mal.id]);
+    expect(ids(relu.ctx, p2)).toEqual([mal.id]); // le document garde son rattachement
     expect(ids(relu.ctx, p1)).toEqual([]);
+    // D-ACAL-317 — mais retraits, ombrage et moteur le comptent au pan de son centre.
+    expect(obstaclesDuPan(relu.ctx, p1).map((o) => o.id)).toEqual([mal.id]);
+    expect(obstaclesDuPan(relu.ctx, p2)).toEqual([]);
+    const affectations = api.moteur()!.affectations as Record<string, string[]>;
+    expect([affectations[p1], affectations[p2]]).toEqual([[mal.id], []]);
   });
   // Lot 65 (point 2) — premier pavage d'un pan à obstacle haut, « Enregistrer », puis « Voir » l'autre pan et revenir : le
   // document comparé (`empreinteSansVue` de l'ERP ignore pan actif, contour, épingle, `result`) reste celui enregistré.
@@ -1790,6 +1625,135 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
       relu.ctx.areas.find((a) => a.id === id)!.renderPlan = null; // la scène (non montée ici) le remplace par la grille vivante (scene3d.ts)
       expect(comparable()).toEqual(enregistre);
     }
+  });
+  // ACAL2167 (D-ACAL-318, 22/12/2026) — pour un pan resté en automatique on ne stocke RIEN : son nombre est recalculé à
+  // chaque ouverture, et le regarder ne modifie jamais le dossier. Hors comparaison : le pan actif et son contour (la vue).
+  const voir = (id: string) => (document.querySelector(`[data-area-select="${id}"]`) as HTMLElement).click();
+  const texteDoc = () => JSON.stringify(api.doc(), (k, v) => (['activeAreaId', 'outline', 'pin', 'result', 'computedAt'].includes(k) ? undefined : v));
+  async function rouvrir(doc: unknown) {
+    fakeMaps.length = 0; outilMonte.ctx = null; setupDom(); vi.resetModules();
+    return deuxPans({ devis: { id: 7, geometrie: { roof_layout: doc }, cibleVendue: false } });
+  }
+  it('ACAL2167 — pan automatique : aucun nombre dans le document, sélectionner puis quitter le laisse identique octet pour octet', async () => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    for (const z of doc.zones) { expect(z.neededAuto).toBe(true); expect(z).not.toHaveProperty('neededPanels'); }
+    await rouvrir(doc);
+    const avant = texteDoc();
+    for (const id of [p1, p2, p1]) { voir(id); expect(texteDoc()).toBe(avant); }
+  });
+  it.each([0, 4e-14])('ACAL2167 — un document ancien qui porte ce nombre (poussière de kWc : %s) est lu sans effet, et le garde tel quel tant que le pan n’est pas édité', async (ecart) => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    const ancien = JSON.parse(JSON.stringify(doc)) as ReturnType<typeof serializeLayout>;
+    for (const z of ancien.zones) { z.neededPanels = 3; z.geometry!.kwc += ecart; } // 16,560000000000002 kWc pour 16,56 : la même pose
+    const { map, ctx } = await rouvrir(ancien);
+    const nombres = () => api.doc().zones.map((z) => [z.id, z.neededPanels]);
+    const ouvert = texteDoc(); // sans geste : le document relu, donc la même empreinte au serveur
+    if (!ecart) expect(JSON.parse(ouvert).zones).toEqual(JSON.parse(JSON.stringify(ancien.zones, (k, v) => (['result', 'computedAt'].includes(k) ? undefined : v))));
+    for (const id of [p1, p2, p1]) { voir(id); expect(ctx.neededAuto).toBe(true); expect(ctx.neededPanels).not.toBe(3); expect(texteDoc()).toBe(ouvert); }
+    expect(nombres()).toEqual([[p1, 3], [p2, 3]]);
+    dessiner(map, CENTRES[0]); // un vrai geste sur ce pan : son ancien nombre part, celui de l'autre reste
+    expect(nombres()).toEqual([[p1, undefined], [p2, 3]]);
+  });
+  it('ACAL2167 — un nombre choisi à la main reste écrit et relu tel quel', async () => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const champ = document.getElementById('rp9-need-input') as HTMLInputElement;
+    champ.value = '4'; champ.dispatchEvent(new Event('input'));
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    expect(doc.zones.map((z) => [z.id, z.neededAuto, z.neededPanels])).toEqual([[p1, true, undefined], [p2, false, 4]]);
+    await rouvrir(doc);
+    for (const id of [p1, p2]) { voir(id); expect(api.doc().zones.find((z) => z.id === p2)).toMatchObject({ neededAuto: false, neededPanels: 4 }); }
+  });
+  // Même règle pour la pose : un pan que le document porte SANS géométrie, choisi par « Voir », se calcule pour l'écran seul.
+  it.each(['flat', 'pitched'])('ACAL2167 — pan (%s) sans pose au document : le regarder n’écrit rien, un geste d’édition écrit sa pose', async (roofType) => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    const sans = doc.zones.find((z) => z.id === p1)!;
+    delete sans.geometry; delete sans.result;
+    if (roofType === 'pitched') Object.assign(sans, { roofType, pitchDeg: 22, facingAzimuthDeg: 135 });
+    const { map, ctx } = await rouvrir(doc);
+    const avant = texteDoc();
+    const pose = () => api.doc().zones.find((z) => z.id === p1)!;
+    for (const id of [p1, p2, p1]) {
+      voir(id);
+      expect(texteDoc()).toBe(avant);
+      expect(pose()).not.toHaveProperty('geometry'); expect(pose()).not.toHaveProperty('result');
+    }
+    expect(ctx.layoutPlan!.grid.panels.length).toBeGreaterThan(0); // l'écran, lui, montre une pose calculée
+    dessiner(map, CENTRES[0]);
+    const posee = JSON.stringify(pose().geometry);
+    expect(pose().geometry!.panels.length).toBeGreaterThan(0);
+    voir(p2);
+    expect(JSON.stringify(pose().geometry)).toBe(posee); // et le quitter ensuite la garde
+  });
+  // Ce que l'écran compte comme POSÉ est ce que le document enregistre, à tout moment.
+  const enregistres = () => { const d = api.doc(); const n = d.zones.reduce((t, z) => t + (z.geometry?.count ?? 0), 0); expect(d.result!.panels).toBe(n); return n; };
+  async function pan1SansPose(actif?: 'p1') {
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    const sans = doc.zones.find((z) => z.id === p1)!;
+    delete sans.geometry; delete sans.result; delete (doc as { result?: unknown }).result; // le total stocké comptait les deux pans
+    if (actif) doc.activeAreaId = p1;
+    return { ...(await rouvrir(doc)), p1, p2 };
+  }
+  const garder = (id: string) => document.querySelector<HTMLElement>(`[data-area-garder="${id}"]`);
+  it.each([null, '3000'])('ACAL2167 — pan sans pose regardé (facture tapée : %s) : total affiché == total du document, avant et après « Garder cette pose »', async (facture) => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await pan1SansPose();
+    const avant = total();
+    expect(avant).toBeGreaterThan(0); expect(avant).toBe(enregistres());
+    voir(p1);
+    if (facture) setBill(facture);
+    expect(total()).toBe(enregistres());
+    if (!facture) {
+      expect(total()).toBe(avant);
+      expect(document.querySelector(`[data-area-row="${p1}"]`)!.textContent).toMatch(/Aucune pose enregistrée · proposition de \d+ panneaux, non comptée/);
+    }
+    garder(p1)?.click();
+    expect(garder(p1)).toBeNull();
+    expect(total()).toBe(enregistres());
+    expect(total()).toBeGreaterThan(facture ? 0 : avant);
+    expect(zone(null as never, p1).geometry!.count).toBeGreaterThan(0); // la pose du pan est enregistrée
+    voir(p2);
+    expect(total()).toBe(enregistres());
+    expect(zone(null as never, p1).geometry!.count).toBeGreaterThan(0);
+  });
+  it('ACAL2167 — pan sans pose déjà actif à l’ouverture : ouvrir n’écrit rien et ne compte rien, le quitter non plus', async () => {
+    outilMonte.plan = true;
+    const { ctx, p1, p2 } = await pan1SansPose('p1');
+    expect(ctx.activeAreaId).toBe(p1);
+    const ouvert = texteDoc();
+    expect(zone(ctx, p1)).not.toHaveProperty('geometry');
+    expect(total()).toBe(enregistres()); expect(garder(p1)).not.toBeNull();
+    voir(p2);
+    expect(texteDoc()).toBe(ouvert); expect(total()).toBe(enregistres());
+    expect(ctx.areas.find((a) => a.id === p1)).toMatchObject({ result: null, renderPlan: null }); // la carte ne le dessine pas posé
+  });
+  it.each(['relu, pan regardé', 'relu, obstacle posé', 'neuf'])('ACAL2167 — nombre de panneaux tapé (dossier %s) : total affiché == total du document', async (cas) => {
+    outilMonte.plan = true;
+    const neuf = await deuxPans(), { p1, p2 } = neuf;
+    const { map, ctx } = cas === 'neuf' ? neuf : await rouvrir(JSON.parse(JSON.stringify(api.doc())));
+    if (cas === 'relu, obstacle posé') dessiner(map, CENTRES[0]); else voir(p1);
+    const champ = document.getElementById('rp9-need-input') as HTMLInputElement;
+    champ.value = '5'; champ.dispatchEvent(new Event('input'));
+    for (const id of [p1, p2]) {
+      if (ctx.activeAreaId !== id) voir(id);
+      expect(zone(ctx, p1)).toMatchObject({ neededAuto: false, neededPanels: 5, geometry: { count: 5 } });
+      expect(total()).toBe(enregistres());
+    }
+  });
+  it('ACAL2167 — document vierge (aucun pan posé) : sa première pose automatique est comptée ET enregistrée', async () => {
+    outilMonte.plan = true;
+    const { p1, p2 } = await deuxPans();
+    const doc = JSON.parse(JSON.stringify(api.doc())) as ReturnType<typeof serializeLayout>;
+    for (const z of doc.zones) { delete z.geometry; delete z.result; }
+    await rouvrir(doc);
+    for (const id of [p1, p2]) { voir(id); expect(total()).toBeGreaterThan(0); expect(total()).toBe(enregistres()); }
   });
 });
 

@@ -9,6 +9,7 @@ import { useDuplicateCheck } from '../../../../hooks/useDuplicateCheck'
 import { usePasteClean, parsePastedPhone } from '../../../../hooks/usePasteClean'
 import PhoneHint from '../../../../components/PhoneHint'
 import useCardPaste from '../useCardPaste'
+import ChampDecimal from '../ChampDecimal'
 
 // LW11 — Contact & site : port 1:1 des champs (recon 01 §2). Présentation pure ;
 // tout l'état de données vit dans le moteur (`state`/`setField`). La détection
@@ -229,15 +230,15 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
           </FormField>
         </div>
         <FormField label="GPS lat." htmlFor="lf-gps-lat" error={errors.gps_lat}>
-          <Input
-            id="lf-gps-lat" type="number" step="any" invalid={!!errors.gps_lat}
-            value={v('gps_lat')} disabled={piiMasked} title={piiTitle} onChange={(e) => setField('gps_lat', e.target.value)}
+          <ChampDecimal
+            id="lf-gps-lat" invalid={!!errors.gps_lat}
+            value={v('gps_lat')} disabled={piiMasked} title={piiTitle} onValue={(x) => setField('gps_lat', x)}
           />
         </FormField>
         <FormField label="GPS long." htmlFor="lf-gps-lng" error={errors.gps_lng}>
-          <Input
-            id="lf-gps-lng" type="number" step="any" invalid={!!errors.gps_lng}
-            value={v('gps_lng')} disabled={piiMasked} title={piiTitle} onChange={(e) => setField('gps_lng', e.target.value)}
+          <ChampDecimal
+            id="lf-gps-lng" invalid={!!errors.gps_lng}
+            value={v('gps_lng')} disabled={piiMasked} title={piiTitle} onValue={(x) => setField('gps_lng', x)}
           />
         </FormField>
       </div>
