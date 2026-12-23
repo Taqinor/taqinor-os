@@ -66,7 +66,9 @@ from . import (
 )
 from ..documents.libelles_document import LibelleInconnu, libelle
 from ..note_calcul import LIBELLE_SOURCE
-from .champs_lisibles import SOURCES_LISIBLES, champ_en_clair, motif_lisible
+from .champs_lisibles import (
+    SOURCES_LISIBLES, champ_en_clair, motif_lisible, motif_pour_le_client,
+)
 
 __all__ = ['CSS_SECTION', 'SOURCE_NON_RENSEIGNEE', 'html_de_section']
 
@@ -233,7 +235,8 @@ def _table_non_calcule(lignes, langue='fr'):
         libelle('hyp_grandeur', langue), libelle('hyp_motif', langue))
     corps = ''.join(
         '<tr><td>%s</td><td>%s</td></tr>' % (
-            escape(_grandeur_en_clair(chemin, langue)), escape(motif))
+            escape(_grandeur_en_clair(chemin, langue)),
+            escape(motif_pour_le_client(motif) or 'non calculé'))
         for chemin, motif in lignes) or (
             AUCUNE_LIGNE if langue != 'en' else AUCUNE_LIGNE.replace(
                 'aucune', libelle('hyp_aucune', langue)))  # ACAL1626

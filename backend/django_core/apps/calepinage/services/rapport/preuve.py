@@ -46,7 +46,7 @@ from __future__ import annotations
 from html import escape
 
 from ..etapes.vieillissement import phrase_du_motif_duree
-from .champs_lisibles import motif_lisible
+from .champs_lisibles import avertissement_pour_le_client, motif_lisible
 from . import texte_aux_nombres_lisibles
 from ..note_calcul import (
     CLES_MARGES, CLES_VERDICT, LIBELLE_MARGE, LIBELLE_VERDICT,
@@ -87,18 +87,15 @@ def _ligne(libelle, valeur):
         escape(str(libelle)), escape(str(valeur)))
 
 
-def _table_regime(verdict):
-    regime = verdict.get('regime') or {}
-    lignes = ''.join(_ligne(LIBELLE_VERDICT[cle], _valeur_verdict(
-        regime.get(cle))) for cle in CLES_VERDICT)
-    return '<table class="regime-preuve">%s</table>' % lignes
+def _table(valeurs, cles, libelles):
+    """R92-08 — les seules grandeurs MESURÉES ; aucune, aucune table."""
+    lignes = ''.join(_ligne(libelles[cle], _valeur_verdict(valeurs[cle]))
+                     for cle in cles if valeurs.get(cle) is not None)
+    return '<table class="regime-preuve">%s</table>' % lignes if lignes else ''
 
 
-def _table_marges(verdict):
-    marges = verdict.get('marges') or {}
-    lignes = ''.join(_ligne(LIBELLE_MARGE[cle], _valeur_verdict(
-        marges.get(cle))) for cle in CLES_MARGES)
-    return '<table class="regime-preuve">%s</table>' % lignes
+#: La phrase imprimée quand le résultat ne publie aucun régime de preuve.
+SANS_PREUVE = "Aucune preuve d'optimum n'est publiée pour cette pose."
 
 
 def _bloc_liste(titre, entrees):
@@ -119,16 +116,18 @@ def html_de_section(contexte):
     resultat = contexte.get('resultat') or {}
     verdict = verdict_de_preuve(resultat)
 
-    blocs = [
-        '<p class="encart-preuve">%s</p>' % escape(ENCART_OPTIMUM_PROUVE),
-        _table_regime(verdict),
-    ]
+    regime = _table(verdict.get('regime') or {}, CLES_VERDICT,
+                    LIBELLE_VERDICT)
+    # L'encart explique un régime : sans régime publié, une phrase suffit.
+    blocs = ['<p class="encart-preuve">%s</p>' % escape(ENCART_OPTIMUM_PROUVE),
+             regime] if regime else ['<p>%s</p>' % escape(SANS_PREUVE)]
     controles = [str(c) for c in verdict.get('controles') or ()
                  if str(c).strip()]
     if controles:
         blocs.append('<p class="note">Contrôles passés : %s</p>'
                      % escape(', '.join(controles)))
-    blocs.append(_table_marges(verdict))
+    blocs.append(_table(verdict.get('marges') or {}, CLES_MARGES,
+                        LIBELLE_MARGE))
     blocs.append(_bloc_liste('Cotes à confirmer',
                              verdict.get('cotes_a_confirmer')))
     blocs.append(_bloc_liste("Motifs de non-engageabilité",
@@ -138,10 +137,12 @@ def html_de_section(contexte):
     # Reprise d'ACAL1634 : « sans dégradation » se dit de la même phrase qu'au tableau pluriannuel.
     duree = (resultat.get('production') or {}).get('duree_de_vie') or {}
     avertissements = [
-        texte_aux_nombres_lisibles(motif_lisible(phrase_du_motif_duree(a, duree.get('horizon_annees'))))
+        avertissement_pour_le_client(texte_aux_nombres_lisibles(motif_lisible(
+            phrase_du_motif_duree(a, duree.get('horizon_annees')))))
         for a in resultat.get('avertissements') or () if str(a).strip()]
+    avertissements = [a for a in avertissements if a]
     if avertissements:
-        blocs.append('<p class="grandeur">Avertissements du moteur</p>'
+        blocs.append('<p class="grandeur">Points à noter</p>'
                      '<ul>%s</ul>' % ''.join(
                          '<li>%s</li>' % escape(a) for a in avertissements))
     return ''.join(bloc for bloc in blocs if bloc)

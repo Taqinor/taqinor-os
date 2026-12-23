@@ -609,3 +609,56 @@ def avec_motifs_lisibles(resultat):
             {'a_renseigner': ailleurs} if 'a_renseigner' in cascade else {}))
         resultat = dict(resultat, cascade=cascade)
     return _sans_nom_de_fiche(_servis_lisibles(resultat))
+
+
+# ── R92-08 — le rapport remis au client ─────────────────────────────────────
+# Une consigne ou un réglage d'équipe reste sur l'écran interne.
+
+_OMBRES_NON_CALCULEES = re.compile(
+    r'(accès solaire de chaque panneau n.est pas calculé) : lancez[^.]*\.')
+_CONSIGNE_EN_FIN = re.compile(
+    r'\s*[:;,—]\s*(?:lancez|relancez|saisissez|renseignez|complétez|ouvrez)\b'
+    r'[^.]*', re.IGNORECASE)
+_POUR_L_EQUIPE = re.compile(
+    r'à cocher|renseignez|saisissez|lancez|relancez|relancer|complétez|ouvrez'
+    r'|réglé par la société|non saisie?\b|conception du lead|fiche du lead'
+    r'|proposition faite au client', re.IGNORECASE)
+_FIN_DE_PHRASE = re.compile(r'(?<=[.!?])\s+(?=[A-ZÀ-Ý])')
+
+_JARGON_IMPRIME = (
+    (re.compile(r'\s*\(décision fondateur [0-9/]+\)'), ''),
+    (re.compile(r'décision fondateur [0-9/]+ — '), ''),
+    (re.compile(r'(cible|maximum|minimum) jeu du moteur'), r'\1 de calcul'),
+    (re.compile(r'jeu du moteur \(calcul électrique\)'),
+     'valeur du calcul électrique'),
+    (re.compile(r'jeu du moteur'), 'valeur de calcul'),
+    (re.compile(r' : ouvrez l.atelier et joignez l.image depuis le panneau '
+                r'Documents'), ''),
+)
+
+
+def _ombres_en_clair(phrase):
+    return _OMBRES_NON_CALCULEES.sub(
+        r'\1 : aucune ombre n’est comptée.', str(phrase or ''))
+
+
+def avertissement_pour_le_client(phrase):
+    """L'avertissement tel qu'un client le lit, ou ``''`` quand il s'adresse
+    à l'équipe."""
+    texte = _ombres_en_clair(phrase)
+    return '' if _POUR_L_EQUIPE.search(texte) else texte
+
+
+def motif_pour_le_client(motif):
+    """Un motif sans sa consigne d'atelier ; les faits restent."""
+    texte = _CONSIGNE_EN_FIN.sub('', _ombres_en_clair(motif))
+    texte = ' '.join(p for p in _FIN_DE_PHRASE.split(texte)
+                     if not _POUR_L_EQUIPE.search(p))
+    return texte.replace('Champ manquant', 'Donnée manquante').strip()
+
+
+def sans_jargon_interne(html):
+    """Le HTML d'une section, sans les mentions internes."""
+    for motif, remplacement in _JARGON_IMPRIME:
+        html = motif.sub(remplacement, html)
+    return html

@@ -269,7 +269,9 @@ def bloc_schema_unifilaire(calepinage, *, company=None, schema=None):
     if not svg:
         return None, motif_du_schema(schema)
     octets = render_pdf(
-        html=html_de_planche(svg),
+        # R92-08 — dans un rapport client, pas de mention « Brouillon ».
+        html=html_de_planche(svg.replace(
+            'Brouillon — dossier technique', 'Schéma de principe')),
         company=company or getattr(calepinage, 'company', None))
     return octets, None
 
