@@ -77,6 +77,32 @@ def _texte_d_orientation(pan):
         else ' · '.join(mentions)
 
 
+#: P96-12 — le nom d'un obstacle sur un plan (mêmes mots que l'atelier).
+NOMS_D_OBSTACLES = {
+    'cheminee': 'Cheminée', 'ventilation': 'VMC',
+    'chien_assis': 'Chien-assis', 'edicule': 'Édicule', 'antenne': 'Antenne',
+    'lanterneau': 'Lanterneau', 'exutoire': 'Exutoire',
+    'climatiseur': 'Climatiseur', 'citerne': 'Citerne',
+    'garde_corps': 'Garde-corps', 'joint_dilatation': 'Joint de dilatation',
+}
+
+
+def _coins_d_obstacle(obstacle):
+    x, y = obstacle['x'], obstacle['y']
+    x1, y1 = x + obstacle['largeur'], y + obstacle['hauteur']
+    return ((x, y), (x1, y), (x1, y1), (x, y1))
+
+
+def _nom_d_obstacle(obstacle, vers_feuille):
+    """Le nom écrit sous l'obstacle dessiné ; type inconnu : « Obstacle »."""
+    points = [vers_feuille(c) for c in _coins_d_obstacle(obstacle)]
+    return ('<text x="%.2f" y="%.2f" font-size="2.6" text-anchor="middle" '
+            'fill="#000000">%s</text>'
+            % (sum(p[0] for p in points) / 4.0,
+               max(p[1] for p in points) + 2.8,
+               NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle')))
+
+
 def _date_du_pied(moment=None):
     """R92-10 — la date d'émission, seule ligne technique d'un plan remis.
 

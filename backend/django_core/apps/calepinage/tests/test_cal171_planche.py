@@ -416,6 +416,13 @@ def _layout_avec_obstacles_hors_rive():
 
 
 class CotesDuToitSeulTest(SimpleTestCase):
+    def test_p96_12_l_obstacle_est_nomme_sur_les_deux_plans(self):
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        self.assertIn('>Cheminée</text>',
+                      svg_de_planche(geometrie_de_planche(LAYOUT)))
+        self.assertIn('>Cheminée</text>', ''.join(_svgs_de_pans(LAYOUT, [])))
+
     def test_un_obstacle_a_cheval_sur_la_rive_ne_change_pas_les_cotes(self):
         base = geometrie_de_planche(LAYOUT)
         large = geometrie_de_planche(_layout_avec_obstacles_hors_rive())

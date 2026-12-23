@@ -52,7 +52,7 @@ from core.calepinage.pans_poses import POSES, pans_poses
 
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
-from .planche_mentions import _date_du_pied, _texte_d_orientation, _versants_est_ouest
+from .planche_mentions import _date_du_pied, _nom_d_obstacle, _texte_d_orientation, _versants_est_ouest
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -1507,7 +1507,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
             releve = obstacle['provenance'] in ('RELEVE', 'MESURE', '')
             morceaux.append(_polygone(
                 coins, vers_feuille, contour=NOIR if releve else ORANGE,
-                remplissage='#ffffff', tirets='' if releve else '1.2 0.8'))
+                remplissage='#ffffff', tirets='' if releve else '1.2 0.8') + _nom_d_obstacle(obstacle, vers_feuille))
 
     # Les cotes d'ENCOMBREMENT, mesurées sur la géométrie projetée. ACAL603 —
     # elles mesurent le TOIT seul (contour et pans), jamais la boîte qui
