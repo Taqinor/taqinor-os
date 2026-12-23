@@ -1053,6 +1053,52 @@ class PoseAuSolDonneLeCompteTests(*_fabriques_de_la_pose(), TestCase):
         resultat = calculer_conception(lead, company, imposes=tape)
         self.assertEqual((resultat.etat, resultat.refus['champ']), ('refus', 'nb_panneaux'))
 
+    def test_un_compte_que_personne_n_a_tape_va_jusqu_a_deux_mille(self):
+        """P100-03 : pose de toit INCOMPLÈTE de 250 panneaux, matériel désigné. Le compte vient de la facture
+        (au-delà de 200), aucun humain ne l'a tapé : le matériel désigné est gardé et la taille est SIGNALÉE."""
+        from apps.stock.models import Produit
+
+        company, lead = self._cas('res_facture_dirhams')
+        Lead.objects.filter(pk=lead.pk).update(facture_hiver=60000)
+        hybride = Produit.objects.get(company=company, nom__contains='hybride')
+        designations = {'panneau': {'panneau_produit_id': self._panneau(company).pk},
+                        'onduleur': {'onduleur_produit_id': hybride.pk}}
+        for marche in (None, 'residentiel'):
+            Lead.objects.filter(pk=lead.pk).update(type_installation=marche)
+            lead.refresh_from_db()
+            for nom, imposes in designations.items():
+                with self.subTest(marche=marche, designe=nom):
+                    resultat = self._calculer(company, lead, pose=self._pose(250, complete=False),
+                                              imposes=imposes, souple=True)[0]
+                    self.assertEqual(resultat.etat, 'complet', resultat.refus)
+                    self.assertGreater(max(v['nb_panneaux']['valeur'] for v in resultat.valeurs.values()), 200)
+                    dits = {s['code']: s['message'] for s in resultat.suppositions}
+                    self.assertNotIn('designation_ecartee', dits)
+                    self.assertIn('recommandez une visite technique', dits['panneaux_nombreux'])
+
+    def test_l_apercu_du_devis_porte_le_compte_dessine_meme_incomplet(self):
+        """P100-03 : l'écran du devis renvoie le compte de SA pose (250, incomplète) : ce n'est pas une saisie ;
+        un autre nombre, lui, en reste une."""
+        company, lead = self._cas('res_facture_dirhams')
+        for tape, attendu in ((250, 'complet'), (251, 'refus')):
+            with self.subTest(tape=tape):
+                resultat = self._calculer(company, lead, pose=self._pose(250, complete=False), imposes={
+                    'nb_panneaux': tape, 'panneau_produit_id': self._panneau(company).pk})[0]
+                self.assertEqual(resultat.etat, attendu, resultat.refus)
+
+    def test_le_plafond_dur_de_deux_mille_juge_une_pose(self):
+        """P100-03 : 2 000 panneaux posés passent, 2 001 sont refusés en nommant le plafond (fondateur 23/10)."""
+        from apps.ventes.domain.composition_imposee import preparer_imposition
+        from apps.ventes.domain.taille import AutoDevisError
+
+        company, lead = self._cas('res_facture_dirhams')
+        imposes = {'nb_panneaux': 2000, 'panneau_produit_id': self._panneau(company).pk}
+        rendu = preparer_imposition(company=company, lead=lead, imposes=imposes, nb_de_la_pose=2000)
+        self.assertEqual(rendu[0].nb_panneaux, 2000)
+        with self.assertRaisesRegex(AutoDevisError, '2001 panneaux.*2000 panneaux au plus'):
+            preparer_imposition(company=company, lead=lead, imposes=dict(imposes, nb_panneaux=2001),
+                                nb_de_la_pose=2001)
+
     def _panneau(self, company, watt=550):
         from decimal import Decimal
 
