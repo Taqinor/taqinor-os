@@ -84,6 +84,56 @@ Rouges restants, par cause présumée (hypothèses tant que la lane n'a pas rend
   Limite : importer un export ancien dans une AUTRE conception retire ce nombre, donc son `layout_hash` diffère de celui de la source (règle D-ACAL-318).
   Hors périmètre, non corrigé : l'exemple de `contract_samples/roof_layout_v2.schema.json` contredit sa propre description (`neededPanels` présent sur un pan automatique, dit « jamais rangé »).
 
+- **Gardes de code — rien poussé, 2 rouges RESTENT** (fichier réservé et sujet du portable) :
+  - `test_acal_nombre_unique.NombreUniqueTest.test_aucune_nouvelle_copie` — **défaut du produit, fichier réservé**. `745fe2b203` (ACAL2178) ajoute `def _nombre(valeur)` dans `apps/calepinage/services/arbitrage_devis.py:55` avec son propre `float(valeur)` au lieu de `services/valeurs.nombre`. Correction proposée (essayée sur une copie jetable : `test_acal_nombre_unique` + `test_calx149_arbitrage` 18 tests OK, `test_api_equipements` 21 tests OK) ; elle change un comportement : une valeur illisible, NaN ou infinie donne `None` au lieu d'une exception ou de NaN. Non exécutés avec le patch : `test_acal_verdict_unique`, `test_calx195_validation`, `test_elec_*`.
+
+```diff
+--- /tmp/claude-0/s/435173082571/scratchpad/wt-gardes-code/backend/django_core/apps/calepinage/services/arbitrage_devis.py	2026-12-23 04:08:14.496545092 +0000
++++ apps/calepinage/services/arbitrage_devis.py	2026-12-23 04:10:58.044260494 +0000
+@@ -11,6 +11,8 @@
+ import hashlib
+ import json
+ 
++from .valeurs import nombre
++
+ GARDER_DEVIS = 'devis'
+ GARDER_CALEPINAGE = 'calepinage'
+ 
+@@ -52,11 +54,11 @@
+         self.champ = champ
+ 
+ 
+-def _nombre(valeur):
++def _compte(valeur):
+     """Un compte lisible : entier quand il l'est, ``None`` quand il n'est pas établi."""
+-    if valeur is None:
++    lu = nombre(valeur)
++    if lu is None:
+         return None
+-    lu = float(valeur)
+     return int(lu) if lu.is_integer() else lu
+ 
+ 
+@@ -89,13 +91,13 @@
+     noms = list(dict.fromkeys(ligne.get('designation') or '' for ligne in lignes))
+     return {'produit': next(iter(produits)) if len(produits) == 1 else None,
+             'designation': ' + '.join(nom for nom in noms if nom),
+-            'quantite': _nombre(sum(ligne.get('quantite') or 0 for ligne in lignes))}
++            'quantite': _compte(sum(ligne.get('quantite') or 0 for ligne in lignes))}
+ 
+ 
+ def _ecart(element, lignes, retenu):
+     """L'écart d'UN élément (``{devis, calepinage}``), ``None`` quand une option du devis concorde."""
+     calepinage = {'produit': retenu.get('produit'), 'designation': retenu.get('designation') or '',
+-                  'quantite': _nombre(retenu.get('quantite'))}
++                  'quantite': _compte(retenu.get('quantite'))}
+     portees = _portees(lignes)
+     concordantes = [option for option in portees if any(_porte(ligne, retenu) for ligne in option)]
+     if not concordantes:
+```
+
+  - `test_acal_services_sans_orphelin.ServicesSansOrphelinTest.test_aucun_module_de_services_sans_importeur_hors_tests` — le seul module orphelin est `services/garde_rendu.py` : même sujet que `empreinte_du_rendu`, laissé à la lane du portable.
+
 Environnement seulement : `core.tests.test_startapp_erp` rougissait parce qu'un `black` présent sur cette machine réécrivait les guillemets ; retiré du PATH, vert.
 
 Non exécuté : le backend hors de ces cinq labels, les tests tagués `pdf` et `slow`, la suite RLS. Le réseau sortant est filtré ici (PVGIS refusé) ; effet sur des tests non vérifié.
