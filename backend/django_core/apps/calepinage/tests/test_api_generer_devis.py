@@ -1179,6 +1179,26 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self._resynchroniser()
         self.assertEqual(self._concordance(), (True, None))
 
+    def test_sans_apercu_confirme_le_cable_du_brouillon_ne_bouge_pas(self):
+        from apps.ventes.domain.cable_dc import PHRASE_CABLE_A_CONFIRMER
+
+        self._generer()
+        depart, total = self._metres(), Devis.objects.get(pk=self.calepinage.devis_id).total_ttc
+        self._saisir(dc_m=12)
+        for empreinte in (None, ''):  # même pose, puis pose à ranger de nouveau (le court-circuit ne joue plus)
+            with self.subTest(empreinte=empreinte):
+                if empreinte is not None:
+                    Devis.objects.filter(pk=self.calepinage.devis_id).update(layout_hash=empreinte)
+                reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(self._metres(), depart)
+                self.assertEqual(Devis.objects.get(pk=self.calepinage.devis_id).total_ttc, total)
+                self.assertIn(PHRASE_CABLE_A_CONFIRMER, reponse.data['avertissements'])
+                self.assertIs(self._concordance()[0], False)
+        self.assertNotIn(PHRASE_CABLE_A_CONFIRMER, self._apercu()['avertissements'])
+        self._resynchroniser()
+        self.assertEqual(self._metres(), depart // 60 * 24)
+
     def test_resynchronisation_d_un_brouillon_porte_la_longueur_saisie_apres(self):
         self._generer()
         depart = self._metres()

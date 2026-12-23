@@ -662,10 +662,12 @@ def reconcilier(devis, intention):
         # Le câble DC suit la liaison du calepinage lié (kit résidentiel, brouillon) : elle vit hors du layout.
         liaison = (None if _kit_hors_composition_residentielle(verrou, agricole, multi_villa)
                    else liaison_dc_du_devis(verrou, layout))
+        ecarts_cable, confirme = ecarts_du_cable(
+            verrou, lignes, liaison, nb=total_panneaux, nb_avec=total_panneaux_avec if devis_variante else None,
+            kwc=kwc_vendu_du_layout(layout, toiture) or _kwc_des_panneaux(total_panneaux, watt)
+        ), apercu_confirme(intention)
         if (nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok and not a_rendre and not a_retirer
-                and not ecarts_du_cable(
-                    verrou, lignes, liaison, nb=total_panneaux, nb_avec=total_panneaux_avec if devis_variante else None,
-                    kwc=kwc_vendu_du_layout(layout, toiture) or _kwc_des_panneaux(total_panneaux, watt))):
+                and not (ecarts_cable and confirme)):
             return {
                 'inchange': True,
                 'panneaux': total_panneaux,
@@ -679,7 +681,7 @@ def reconcilier(devis, intention):
                 'batterie': a_batterie,
                 'lignes_modifiees': 0,
                 'lignes_ajoutees': 0,
-                'avertissements': avertissements,
+                'avertissements': avertissements + raisons_du_cable(ecarts_cable, liaison, False),
                 **_a_trancher(designations),
             }
 
@@ -1222,7 +1224,8 @@ def reconcilier(devis, intention):
         # l'onduleur FINALEMENT vendu), garde AU MÈTRE comprise.
         lignes_modifiees += suivre_le_cable_dc(
             verrou, lignes, liaison, _resynchroniser_quantite, avertissements, kwc=kwc, nb=total_panneaux,
-            nb_avec=total_panneaux_avec if devis_variante else None, panneaux_ont_change=panneaux_ont_change)
+            nb_avec=total_panneaux_avec if devis_variante else None, panneaux_ont_change=panneaux_ont_change,
+            confirme=confirme)
 
         # ``result``/``kwc`` sont déjà résolus plus haut (F8, juste après le
         # bloc panneaux) — le kit ci-dessous et l'étude plus bas les
@@ -1907,7 +1910,8 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
 # Imports EN BAS DE FICHIER, visant le module qui PORTE chaque corps.
 from apps.ventes.domain.bordereau import concevoir_electrique_du_devis  # noqa: E402 — anti-cycle (D-ENF22)
 from apps.ventes.domain.cable_dc import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    DEBUT_ECART_CABLE, ecarts_du_cable, liaison_dc_du_devis, suivre_le_cable_dc)
+    DEBUT_ECART_CABLE, apercu_confirme, ecarts_du_cable, liaison_dc_du_devis, raisons_du_cable,
+    suivre_le_cable_dc)
 from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     SOCLES_PAR_PANNEAU,
     STRUCTURES_PAR_PANNEAU,

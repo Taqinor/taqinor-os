@@ -17,6 +17,10 @@ from .catalogue import (
 #: Début des phrases d'écart de câble : ``brouillon_production_a_reprendre`` les reconnaît.
 DEBUT_ECART_CABLE = 'Câble DC'
 
+#: Dite à la place d'une écriture : le métré change le prix, il attend l'aperçu confirmé.
+PHRASE_CABLE_A_CONFIRMER = (
+    'Le câble DC du devis n’a pas été changé : ouvrez l’aperçu de la mise à jour et confirmez-le.')
+
 
 def _suit_les_paires(devis):
     """Un brouillon aux règles du 27/10/2026 ou plus récentes ; un devis envoyé, accepté ou né avant garde
@@ -81,17 +85,32 @@ def phrases_du_cable(ecarts, liaison):
         _en_metres(liaison['dc_m'])) for variante, au_devis, voulus in ecarts]
 
 
-def suivre_le_cable_dc(devis, lignes, liaison, porter, avertissements, *, kwc, nb, nb_avec, panneaux_ont_change):
-    """Le câble DC de la resynchronisation, quand la pose ou la longueur de liaison a changé ; la raison va aux
-    ``avertissements``. ``porter(prédicat, mètres, variante=)`` écrit la ligne. Rend le nombre de lignes portées."""
+def apercu_confirme(intention):
+    """Cette resynchronisation est-elle jouée par l'aperçu, ou confirmée sur lui ?"""
+    from .creation_calepinage import SOURCE_DESIGNATIONS_CONFIRMEES
+
+    return getattr(intention.cible, 'source', None) == SOURCE_DESIGNATIONS_CONFIRMEES
+
+
+def raisons_du_cable(ecarts, liaison, reporte):
+    """Les phrases de l'écart, plus celle du report en attente quand rien n'est écrit."""
+    return phrases_du_cable(ecarts, liaison) + ([] if reporte or not ecarts else [PHRASE_CABLE_A_CONFIRMER])
+
+
+def suivre_le_cable_dc(devis, lignes, liaison, porter, avertissements, *, kwc, nb, nb_avec, panneaux_ont_change,
+                       confirme):
+    """Le câble DC de la resynchronisation, quand les panneaux ont changé, ou la longueur de liaison sur un aperçu
+    ``confirme`` (sinon l'écart est dit, rien n'est écrit) ; les raisons vont aux ``avertissements``.
+    ``porter(prédicat, mètres, variante=)`` écrit la ligne. Rend le nombre de lignes portées."""
     if kwc <= 0:
         return 0
     ecarts = ecarts_du_cable(devis, lignes, liaison, kwc=kwc, nb=nb, nb_avec=nb_avec)
     if not (ecarts or panneaux_ont_change):
         return 0
-    raisons = phrases_du_cable(ecarts, liaison)
+    reporte = panneaux_ont_change or confirme
+    raisons = raisons_du_cable(ecarts, liaison, reporte)
     portees = 0
-    for variante, metres in metres_dc_du_devis(
+    for variante, metres in () if not reporte else metres_dc_du_devis(
             devis, kwc=kwc, paliers=max(1, _arrondi_js(kwc / 5)), nb=nb, nb_avec=nb_avec,
             longueur_m=(liaison or {}).get('dc_m')):
         portees += bool(porter(lambda nom: _is_cable_dc(nom) and _est_au_metre(nom), metres, variante=variante))
