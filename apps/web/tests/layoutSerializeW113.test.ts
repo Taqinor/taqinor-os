@@ -105,7 +105,9 @@ describe('W113 — serializeLayout / deserializeLayout (round-trip identité)', 
     expect(back[0].id).toBe('area-1');
     expect(back[0].vertices).toEqual(z1.vertices);
     expect(back[0].obstacles).toEqual(z1.obstacles);
-    expect(back[0].neededPanels).toBe(12);
+    // D-ACAL-318 : pan automatique, aucun nombre demandé rangé ; il se recalcule à l'ouverture.
+    expect(layout.zones[0]).not.toHaveProperty('neededPanels');
+    expect(back[0].neededPanels).toBe(0);
     expect(back[0].neededAuto).toBe(true);
     // Zone 2 (figée) — pente/face/manual/needed conservés.
     expect(back[1].id).toBe('area-2');
