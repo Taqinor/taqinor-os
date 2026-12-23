@@ -515,28 +515,27 @@ def verdicts_pour_le_calepinage(company, conception, pose):
 #: Lot 69 (onduleur-sol, relecture) — d'où vient l'onduleur jugé, lu par ``calepinage`` AVANT l'aplatissement
 #: ``devis`` → ``moteur`` (``pose['onduleur_origine']``) : chaque provenance dit sa vérité.
 ORIGINES_DE_L_ONDULEUR = {
-    'designe': 'jugé pour l’onduleur désigné',
-    'repris': 'jugé pour l’onduleur repris de l’original',
-    'devis': 'jugé pour l’onduleur du devis lié',
-    'moteur': 'jugé pour l’onduleur proposé par le calcul',
+    'designe': 'désigné',
+    'repris': 'repris de l’original',
+    'devis': 'celui du devis lié',
+    'moteur': 'proposé par le calcul',
 }
 
 
-def _note_de_l_onduleur_juge(pose, moteur):
-    """Lot 73 (B), lot 69 (onduleur-sol) — la phrase dit d'où vient l'onduleur jugé : désigné à la main,
-    repris de l'original, celui du devis lié ou proposé par le calcul (``onduleur_origine``) ; sans origine
-    servie, la provenance ``explicite`` dit « désigné », toute autre « proposé par le calcul ». L'onduleur de
-    la conception (« X ») ne s'ajoute que si X n'est pas le nom de l'onduleur jugé — « le calcul automatique
-    aurait retenu » sauf quand l'onduleur jugé est déjà celui du calcul : « la conception du lead porte »."""
+def _note_de_l_onduleur_juge(pose, conception):
+    """P102-04 — l'onduleur RETENU par le calepinage est le seul jugé, et la phrase le nomme comme la carte
+    Onduleur, avec son origine (``onduleur_origine`` ; sans elle, la provenance ``explicite`` dit « désigné »).
+    ``conception`` : le nom de l'onduleur de la conception du lead ; s'il est autre, l'écart est dit avec le geste
+    qui l'accorde, jamais « le calcul aurait retenu » (deux calculs semblaient se contredire)."""
     origine = pose.get('onduleur_origine')
     if origine not in ORIGINES_DE_L_ONDULEUR:
         origine = 'designe' if pose.get('onduleur_provenance') == 'explicite' else 'moteur'
-    qui = ORIGINES_DE_L_ONDULEUR[origine]
-    if moteur == pose.get('onduleur_designation'):
+    nom = pose.get('onduleur_designation')
+    qui = 'jugé pour l’onduleur retenu ici%s, %s' % (' : « %s »' % nom if nom else '', ORIGINES_DE_L_ONDULEUR[origine])
+    if conception == nom:
         return qui
-    if origine == 'moteur':
-        return '%s ; la conception du lead porte « %s »' % (qui, moteur)
-    return '%s ; le calcul automatique aurait retenu « %s »' % (qui, moteur)
+    return ('%s ; onduleur de la conception du lead : « %s » ; pour en changer : carte Onduleur de l’étape Électrique'
+            % (qui, conception))
 
 
 def _onduleur_du_moteur(onduleurs, produit):
