@@ -13,9 +13,15 @@ Run :
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest import mock
 
-from apps.calepinage.services.electrique import enregistrer_entree
+from apps.calepinage.models import Calepinage
+from apps.calepinage.services.electrique import (
+    conception_du_calepinage, enregistrer_entree, resultat_electrique_complet,
+)
+from apps.calepinage.services.sld import rendu_du_schema
 from apps.stock.models import FicheTechnique, Produit
+from apps.ventes.models import Devis, LigneDevis
 
 from .test_acal_sld_conception_reelle import (
     BaseConceptionReelle, ParametresCalepinage, url_schema,
@@ -68,3 +74,37 @@ class SchemaBatterie(BaseConceptionReelle):
                          [bloc['clef'] for bloc in avant['blocs']])
         # Une lecture de plus rend le MÊME dessin (déterministe).
         self.assertEqual(avant['svg'], self._schema()['svg'])
+
+    def _lier_un_devis_avec_batterie(self):
+        """Le devis lié vend la batterie ; rien n'est déclaré dans l'entrée électrique."""
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='DEV-P96-01')
+        LigneDevis.objects.create(
+            devis=devis, produit=self.batterie, designation=self.batterie.nom,
+            quantite=Decimal('2'), prix_unitaire=Decimal('100'), type_ligne='produit')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis_id=devis.pk)
+
+    def _conception_retenue(self, option):
+        """La conception rangée du lead retient ``option`` (seule doublure : la porte de lecture de ventes)."""
+        return mock.patch('apps.ventes.services.conception_ou_calcul',
+                          return_value=({'etat': 'complet', 'option_retenue': option, 'valeurs': {}}, False))
+
+    def test_batterie_du_devis_lie_meme_dessin_seul_et_embarque(self):
+        """P96-01 — la batterie du devis est dans le schéma seul, dans la planche et dans l'entrée du
+        moteur dont descendent le rapport et le bordereau. Option « sans » : nulle part."""
+        self._lier_un_devis_avec_batterie()
+        for option, attendue in (('avec', True), ('sans', False)):
+            with self.subTest(option=option), self._conception_retenue(option):
+                calepinage = Calepinage.objects.get(pk=self.calepinage.pk)
+                conception, _m, _d, _doc = conception_du_calepinage(calepinage)
+                embarque = rendu_du_schema(conception.entree, resultat_electrique_complet(conception))
+                seul = self._schema()
+                self.assertEqual(conception.entree.batterie, attendue)
+                self.assertEqual(seul['schema_electrique']['batterie'] is not None, attendue)
+                for dessin in (embarque, seul):
+                    blocs = [b for b in dessin['blocs'] if b['clef'] == 'batterie']
+                    self.assertEqual(len(blocs), int(attendue))
+                    self.assertEqual('Stockage' in dessin['svg'], attendue)
+                    if attendue:
+                        self.assertIn('Pack 10 kWh', blocs[0]['titre'])
+                        self.assertIn('20,0 kWh', blocs[0]['sous_titre'])  # 2 packs de 10 kWh nominaux

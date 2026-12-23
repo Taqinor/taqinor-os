@@ -1259,27 +1259,16 @@ def entree_electrique_servie(calepinage, stockee):
 
 
 def _options_batterie(calepinage, donnees, materiel):
-    """ACAL168 — le parc de stockage DÉCLARÉ, pour le dessin du schéma.
+    """ACAL168 / P96-01 — le parc de stockage du dossier, pour l'entrée du moteur : la planche, le rapport
+    et le bordereau en descendent. La décision est celle du schéma seul (``batterie_du_dossier``) : la
+    batterie déclarée, sinon celle du devis lié. Sans batterie, l'entrée reste ce qu'elle était."""
+    from .batterie_du_dossier import batterie_du_dossier
 
-    Seule une batterie DÉCLARÉE dans l'entrée (``donnees['batterie']``) et
-    résolue sur sa fiche est dessinée : un calepinage sans déclaration garde
-    son schéma tel qu'il était, octet pour octet. La résolution est celle de
-    ``chaines.batterie_du_calepinage`` — la MÊME que la simulation lit.
-    """
-    declaree = (donnees or {}).get('batterie') if isinstance(
-        donnees, dict) else None
-    if not isinstance(declaree, dict) or not declaree:
-        return {}
-    from .chaines import batterie_du_calepinage
-
-    batterie = batterie_du_calepinage(calepinage, donnees, materiel)
+    batterie, _option = batterie_du_dossier(calepinage, donnees, materiel)
     if batterie is None:
         return {}
-    return {
-        'batterie': True,
-        'batterie_designation': batterie['designation'],
-        'batterie_kwh': batterie['specs'].get('capacite_utile_kwh'),
-    }
+    return {'batterie': True, 'batterie_designation': batterie['designation'],
+            'batterie_kwh': batterie['capacite_kwh'], 'batterie_v_nominal': batterie['tension_v']}
 
 
 def _options_entree(entree):
