@@ -1348,10 +1348,16 @@ describe('ACAL891 — Remplir et la limite de modules', () => {
   };
   it('limite 2 < 3 modules visés ⇒ message et zéro pose', () => {
     const r = remplir(2);
-    expect(r.note).toBe('Au-delà de 2 modules, l’atelier n’est plus fluide : réduisez le toit ou posez par parties.');
+    expect(r.note).toBe('« Remplir automatiquement » est limité à 2 panneaux par zone et ce toit en recevrait 3 : réduisez le contour, ou tracez le toit en plusieurs zones.');
     expect(r.posés).toBe(1);
     expect(r.horsVolet).toBe(true); // visible volet replié, près du bouton
     expect(r.annonce).toBe('status'); // annoncé aux lecteurs d’écran
+  });
+  it('la limite du produit est le plafond dur de la maison (2 000), pas la taille du garde de performance', async () => {
+    const reel = await vi.importActual<typeof import('./limiteModules')>('./limiteModules');
+    expect(reel.limiteModules()).toBe(2000);
+    expect(reel.refusLimiteModules(2000, reel.limiteModules())).toBeNull();
+    expect(reel.refusLimiteModules(2001, reel.limiteModules())).not.toBeNull();
   });
   it('sous la limite, ou limite absente ⇒ inchangé (rempli)', () => {
     expect(remplir(5).posés).toBe(3);
