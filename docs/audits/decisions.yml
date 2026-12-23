@@ -8608,6 +8608,50 @@ decisions:
     date: "2026-12-23"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, lot 73), réversible ; branche hors du lot 73 tant qu'une vraie base ne l'a pas jugée"
     taches: []
+  - id: D-ACAL-348
+    question: "Quel facteur d'émission du réseau le rapport d'étude du calepinage lit-il pour le CO₂ évité ?"
+    options:
+      - cle: reglage_societe_existant
+        texte: "Le réglage de la société déjà lu par le monitoring, les chantiers et le devis C&I (`apps.parametres.selectors.facteur_co2_reseau`) ; aucune valeur par défaut ; sans valeur ou sans source, la ligne n'est pas imprimée"
+      - cle: cle_calepinage
+        texte: "Une clé propre au calepinage (`facteur_emission_reseau_kg_kwh`), comme l'écrit le texte d'ACAL765 : deux réglages pour une même valeur"
+    reponse: reglage_societe_existant
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le tri : un seul chiffre par valeur ; le motif GATED d'ACAL765 tombe (aucun facteur n'est choisi par nous)"
+    taches: [ACAL765]
+  - id: D-ACAL-349
+    question: "La clause d'ACAL1312 « toutes les @media de la coque dans la feuille 56 » couvre-t-elle `tablette.css`, `58-telephone.css` et `roofbuilder.css` ?"
+    options:
+      - cle: mise_en_page_de_la_coque
+        texte: "Toutes celles de la mise en page de la coque : les blocs @media de `atelier/coque/tablette.css` passent dans la feuille 56 ; le téléphone (`58-telephone.css`) et `roofbuilder.css` gardent les leurs"
+      - cle: toutes_sans_exception
+        texte: "Toutes sans exception, téléphone et outil de toit compris"
+    reponse: mise_en_page_de_la_coque
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par la trace docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/coque.md"
+    taches: [ACAL1312]
+  - id: D-ACAL-350
+    question: "Quel code HTTP pour une plage de plafond d'injection inversée ou qui en chevauche une autre (ACAL828, ACAL1675) ?"
+    options:
+      - cle: garder_409
+        texte: "Garder 409, comme le code et `test_calx190_autoconsommation.py` : une règle qui lie plusieurs valeurs est un conflit ; 400 reste pour un format invalide ; le texte d'ACAL828 est à corriger, pas le code"
+      - cle: passer_400
+        texte: "Passer à 400, comme l'écrit ACAL828"
+    reponse: garder_409
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; le texte d'ACAL1675 prévoit ce cas (corriger ACAL828, pas le code) ; D-ENF11-CRENEAU-400 et D-ENF11-WORKFLOW-BOUCLE-400 ne visent que leurs propres routes ; l'écran lit la clé d'erreur, pas le code"
+    taches: [ACAL1675]
+  - id: D-ACAL-351
+    question: "Après un repavage complet d'un pan, les numéros des panneaux repartent-ils de 1 à N (ACAL1720) ?"
+    options:
+      - cle: invariant_si_cable
+        texte: "Un pan câblé (ou dont la table n'a pas été lue) garde l'invariant « un numéro engagé désigne une place pour toujours » ; les autres pans repartent de 1 — état du code de la base"
+      - cle: toujours_1_a_n
+        texte: "Toujours 1…N après tout repavage complet, comme l'écrivait le texte d'origine de la tâche ; l'affectation manuelle des chaînes est alors purgée ou signalée"
+    reponse: invariant_si_cable
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; recommandation de la note du 21/12 dans la tâche ; S'ÉCARTE du « choix tranché » du texte d'origine d'ACAL1720 : un plan de pose câblé peut donc encore commencer après 1 ; aucun code changé"
+    taches: [ACAL1720]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
