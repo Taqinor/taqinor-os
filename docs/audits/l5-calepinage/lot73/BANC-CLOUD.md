@@ -46,6 +46,8 @@ Rouges restants, par cause présumée (hypothèses tant que la lane n'a pas rend
 
 - **`lot69/cloud-chaines-dxf` @ `9ac44b5efc`** — 7 rouges DXF, tous « test en retard » : `b77fab6475` fait écrire au DXF le numéro d'affichage (rang 1..n) au lieu de l'identifiant (`services/export_dxf.py:365`, `:551-560`), voulu par D-ACAL-315 (réponse `sans_trou`, 22/12/2026). Aucun code produit modifié ; tests `test_cal178_dxf.py` et `test_calx314_provenance_exports.py` mis à jour à la valeur exacte, plus un test « le DXF et l'écran numérotent la chaîne pareil ». `manage.py test test_cal178_dxf test_calx314_provenance_exports test_acal_affectation_couleurs` : 53 tests, OK.
 
+- **`lot69/cloud-imports-croises` @ `556911af68`** — plafond d'imports croisés inchangé (46, 5). Défaut du produit : un seul importeur neuf, `calepinage/views/toiture_lead.py:211` (`postes_prix_a_renseigner`, venu de `6c59f8f0ef`). Il passe maintenant par le module-pont `calepinage/services/equipements.py` ; compte ramené à 46 / 5. Aucun nom public ajouté à ventes. `manage.py test test_imports_croises_ventes test_design_context test_ciq112_mode_pose` : 65 tests, OK ; `lint-imports` 22 tenus ; `check_services_appeles` sans nouveau constat.
+
 Environnement seulement : `core.tests.test_startapp_erp` rougissait parce qu'un `black` présent sur cette machine réécrivait les guillemets ; retiré du PATH, vert.
 
 Non exécuté : le backend hors de ces cinq labels, les tests tagués `pdf` et `slow`, la suite RLS. Le réseau sortant est filtré ici (PVGIS refusé) ; effet sur des tests non vérifié.
