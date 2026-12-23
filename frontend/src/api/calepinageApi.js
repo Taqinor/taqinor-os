@@ -105,7 +105,7 @@ const calepinageApi = {
     // CAL19 — l'image d'aperçu de toiture, stockée par le MÊME chemin que les
     // ventes (MinIO + URL présignée) ; aucun second chemin de stockage.
     // `corps` est un FormData : on laisse axios poser sa frontière multipart.
-    envoyerImage: (id, corps) => api.post(`${pivot(id)}roof-image/`, corps),
+    envoyerImage: (id, corps, config) => api.post(`${pivot(id)}roof-image/`, corps, config),
 
     // CAL52 — les photos de site (drone/oblique/sol), MÊME magasin que
     // `roof-image`. `corps` est un FormData (photo, genre, prise_le, legende).

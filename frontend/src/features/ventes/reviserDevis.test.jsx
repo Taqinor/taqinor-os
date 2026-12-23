@@ -10,6 +10,7 @@ import ventesApi from '../../api/ventesApi'
 import { toast } from '../../ui'
 import { reviserEtOuvrir, conflitDevis } from './reviserDevis'
 import { documentContrat } from '../../test/fixtures/contractSamples'
+import { brancherConfirmation } from '../../lib/demandeConfirmation'
 
 const DEVIS = { id: 12, reference: 'DEV-202609-0012', chantier: null }
 
@@ -104,6 +105,45 @@ describe('QJR533 — reviserEtOuvrir', () => {
       navigate: vi.fn(),
     })
     expect(ordre).toEqual(['warning', 'appel'])
+  })
+})
+
+// P95-04 — un devis accepté et signé ne se remplace plus en un clic.
+describe('P95-04 — réviser un devis ACCEPTÉ demande confirmation', () => {
+  const ACCEPTE = { ...DEVIS, statut: 'accepte', version: 1 }
+
+  it('dit ce qui arrive au devis signé ; un renoncement ne crée rien', async () => {
+    const confirm = vi.fn().mockResolvedValue(false)
+    const debrancher = brancherConfirmation(confirm)
+    const navigate = vi.fn()
+    expect(await reviserEtOuvrir({ devis: ACCEPTE, navigate })).toEqual({ annule: true })
+    expect(confirm.mock.calls[0][0].description).toContain(
+      'Le devis accepté DEV-202609-0012 reste signé et consultable ; une version 2 en brouillon est créée.')
+    expect(ventesApi.reviserDevis).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+    debrancher()
+  })
+
+  it('confirmé : la révision part ; aucun numéro de version inventé quand il est inconnu', async () => {
+    vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const confirm = vi.fn().mockResolvedValue(true)
+    const debrancher = brancherConfirmation(confirm)
+    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 99 } })
+    await reviserEtOuvrir({ devis: { ...ACCEPTE, version: undefined }, navigate: vi.fn() })
+    expect(confirm.mock.calls[0][0].description).toContain('une nouvelle version en brouillon est créée')
+    expect(ventesApi.reviserDevis).toHaveBeenCalledWith(12)
+    debrancher()
+  })
+
+  it('un devis envoyé, refusé ou expiré se révise sans question', async () => {
+    vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const confirm = vi.fn()
+    const debrancher = brancherConfirmation(confirm)
+    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 99 } })
+    await reviserEtOuvrir({ devis: { ...DEVIS, statut: 'envoye' }, navigate: vi.fn() })
+    expect(confirm).not.toHaveBeenCalled()
+    expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1)
+    debrancher()
   })
 })
 

@@ -5,6 +5,7 @@
 import ventesApi from '../../api/ventesApi'
 import { toast } from '../../ui'
 import { chantierEnCours } from './devisStatuts'
+import { demanderConfirmation } from '../../lib/demandeConfirmation'
 
 const MESSAGE_ECHEC = 'La révision a échoué — réessayez.'
 // R5A-N1 — la requête est partie mais aucune réponse n'est revenue : le serveur a peut-être créé la version.
@@ -46,9 +47,24 @@ function annoncerVersionCreee(nouveau, navigate) {
   toast.success(`${quelle} est créée${ref}.`, options)
 }
 
+/** P95-04 — réviser un devis ACCEPTÉ se confirme : la question dit ce qui arrive au devis signé. Le numéro de la version
+    créée n'est dit que si celui du devis est connu. */
+export function questionReviserAccepte(devis) {
+  const ref = devis?.reference ? ` ${devis.reference}` : ''
+  const version = Number.isInteger(devis?.version) ? `une version ${devis.version + 1}` : 'une nouvelle version'
+  return {
+    title: `Réviser le devis accepté${ref} ?`,
+    description: `Le devis accepté${ref} reste signé et consultable ; ${version} en brouillon est créée. `
+      + 'Il reste la vente en vigueur tant que cette nouvelle version n’est pas acceptée à son tour.',
+    confirmLabel: 'Créer la nouvelle version',
+    cancelLabel: 'Annuler',
+    destructive: false,
+  }
+}
+
 /**
  * @param {object}   p
- * @param {object}   p.devis     ligne devis (id, reference, chantier?)
+ * @param {object}   p.devis     ligne devis (id, reference, statut, version?, chantier?) ; `statut` « accepte » ⇒ confirmation
  * @param {Function} p.navigate  react-router navigate
  * @param {Function} [p.onApres] appelé après une révision réussie (rechargement)
  * @param {Function} [p.onRefus] R27-3 — reçoit la phrase d'un refus qui ne nomme aucun autre devis, pour
@@ -57,7 +73,7 @@ function annoncerVersionCreee(nouveau, navigate) {
  *   serveur nomme un autre devis : l'appelant montre l'erreur sous la carte et
  *   propose « Ouvrir <ref> » (aucun toast alors)
  * @returns {Promise<object|null>} le devis V2 ; `{conflit, successeur}` sur un
- *   refus qui nomme un autre devis ; null sur tout autre échec
+ *   refus qui nomme un autre devis ; `{annule: true}` si la personne renonce ; null sur tout autre échec
  */
 export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onRefus, surLaConception = false }) {
   if (chantierEnCours(devis?.chantier)) {
@@ -65,6 +81,7 @@ export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onR
       `Le chantier ${devis.chantier.reference} lié à ${devis.reference} est en cours — sa nomenclature est gelée.`,
     )
   }
+  if (devis?.statut === 'accepte' && !(await demanderConfirmation(questionReviserAccepte(devis)))) return { annule: true }
   let nouveau
   try {
     // T4-X5-011 — l'atelier compose la V2 sur la conception courante du lead (corps `sur_la_conception`).
