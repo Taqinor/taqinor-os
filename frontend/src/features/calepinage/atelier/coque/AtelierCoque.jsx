@@ -19,7 +19,7 @@ import { devisAJourDuContexte, phraseDevisFige, sousTitreProjet, titreProjet } f
 export default function AtelierCoque({
   calepinageId, contexte, devisId, devisReference, devisLabel, calepinageTitre, lectureSeule,
   enregistrement, proprietesBuilder, enregistreLe, onEtape, ecranProps, alertes, avance, atelierPanneaux,
-  onFermer = null,
+  onFermer = null, onReviser = null,
 }) {
   const devisLie = contexte?.calepinage?.devis_lie ?? null
   // ACAL351 S-H — devis lié figé (accepté…) : le haut le DIT, et n'offre plus de le resynchroniser (même au Directeur).
@@ -53,6 +53,7 @@ export default function AtelierCoque({
       ecranProps={ecranProps}
       enregistreLe={enregistreLe}
       onEtape={onEtape}
+      onReviser={onReviser}
       renderAtelierPanneaux={atelierPanneaux ? (coque) => (
         <AtelierPanneaux calepinageId={calepinageId} contexte={contexte} {...atelierPanneaux}
           dansCoque expert={coque.expert} onBasculerExpert={coque.onBasculerExpert}

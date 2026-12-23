@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { exempleContrat } from '../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* ACAL93 (C-ACAL-115) — le bandeau « Lecture seule » de l'atelier OFFRE
    « Réviser (v2) » quand le serveur dit `revision_possible` (design-context du
@@ -20,6 +20,7 @@ import { navigateMock } from '../../test/toitureDesignHarnessNavigation'
 import { initRoofToolPro8, rendreCalepinage, reinitialiserBoot }
   from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
+import { MESSAGE_RIEN_A_CHANGER } from '../../features/calepinage/BoutonDevis'
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_ACCEPTE = exempleContrat('calepinage', 'calepinage_design_context',
@@ -29,7 +30,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   reinitialiserBoot()
 })
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear() })
 
 describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
   it('calepinage lié à un accepté : Réviser visible et appelle reviserEtOuvrir', async () => {
@@ -59,10 +60,12 @@ describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
     expect(navigateMock).toHaveBeenCalledWith('/ventes/devis/913/design')
   })
 
-  it('passe-outre : le serveur dit la conception franchissable → atelier ouvert, sans bandeau', async () => {
+  // P95-10 — le directeur garde l'atelier ouvert, mais lit le MÊME motif que le responsable et trouve « Réviser » ici.
+  it('passe-outre : conception franchissable → atelier ouvert, le bandeau dit le motif, « Réviser » et « Passer outre »', async () => {
     // Le contrat sert `conception_franchissable: false` (compte non Directeur) ;
     // l'écran lit CE booléen du serveur, jamais une règle redéduite du statut.
     expect(CTX_ACCEPTE.calepinage.devis_lie.conception_franchissable).toBe(false)
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
     calepinageApi.calepinages.designContext.mockResolvedValue({
       data: {
         ...CTX_ACCEPTE, carte: CTX.carte,
@@ -77,7 +80,18 @@ describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
     expect(await screen.findByRole('heading', { level: 1 }))
       .toHaveTextContent(CTX_ACCEPTE.calepinage.titre)
     expect(screen.queryByTestId('pv20-lecture-seule')).toBeNull()
-    expect(screen.queryByTestId('acal-reviser-lecture-seule')).toBeNull()
+    expect(screen.getByRole('button', { name: /Enregistrer le calepinage/ })).toBeInTheDocument()
+    const bandeau = await screen.findByTestId('cal-devis-fige-directeur')
+    expect(bandeau).toHaveTextContent(CTX_ACCEPTE.raison_lecture_seule)
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { inchange: true } })
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
+    await userEvent.click(within(bandeau).getByRole('button', { name: 'Passer outre : resynchroniser le devis accepté' }))
+    // Le geste passe par LE bouton d'« Avancé » : la feuille s'ouvre, l'aperçu est lu, l'écran répond.
+    expect(await screen.findByRole('dialog', { name: 'Avancé' })).toBeInTheDocument()
+    expect(await screen.findByText(MESSAGE_RIEN_A_CHANGER, {}, { timeout: 15000 })).toBeInTheDocument()
+    await userEvent.click(within(bandeau).getByTestId('acal-reviser-lecture-seule'))
+    await waitFor(() => expect(reviserMock).toHaveBeenCalledTimes(1))
+    expect(reviserMock.mock.calls[0][0].devis.id).toBe(CTX_ACCEPTE.calepinage.devis_lie.id)
   })
 
   // ACAL351 S-H — devis lié ACCEPTÉ, Directeur qui peut passer outre (`true`) ou non : « Devis accepté : lecture seule »
