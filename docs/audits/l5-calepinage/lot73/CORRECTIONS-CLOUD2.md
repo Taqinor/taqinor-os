@@ -22,11 +22,39 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | Tâche | Branche | SHA de tête | État |
 |---|---|---|---|
 | ACAL2177, heure d'en-tête | `lot69/cloud2-acal2177b` | — | en cours |
-| Tronçons et « Prêt à envoyer ? », même coupure datée | `lot69/cloud2-troncons-niveau` | — | en cours |
+| Tronçons et « Prêt à envoyer ? », même coupure datée | `lot69/cloud2-troncons-niveau` | `225f18b1` | FAIT (221 tests OK sur Postgres migré) |
+| Verdicts de variante, même coupure | `lot69/cloud2-troncons-variantes` | — | en cours (défaut à établir d'abord) |
+| ACAL2175, suite — RÉGRESSION SUR LA BASE | `lot69/cloud2-acal2175b` | — | en cours, prioritaire |
 | T6 décisions du 23/12 | `lot69/cloud2-decisions-2312` | — | NON FAITE — REFUSÉE à cette session (voir ci-dessous) |
-| T7 tri (lignes `[ ]` et `[BLOCKED…]`) | — | — | en cours |
+| T7 tri (lignes `[ ]` et `[BLOCKED…]`) | — | — | FAIT (section T7) |
 | T8 nomenclature, câble « non calculée » | `lot69/cloud2-nomenclature` | — | en cours |
 | T9 liste des calepinages (composition rangée, chargement par pages) | `lot69/cloud2-liste-rapide` | — | en cours |
+
+### ALERTE — ACAL2175 fusionnée à moitié
+
+`13d30ede` (signalée « ne pas fusionner seule ») est dans la base. Par lecture du code de `4ecaa8811b` : un champ au sol à pose incomplète est désormais REFUSÉ au-delà de 200 panneaux (`ventes/domain/composition_imposee.py:298`) ou sans module résolu (`ventes/conception/moteur.py:204-221`) au lieu d'être calculé → devis automatique bloqué pour ces leads. Correction en cours sur `lot69/cloud2-acal2175b` : la pose RÉELLE n'est plus jugée par la borne de SAISIE (qui reste à 200 pour une taille tapée ou demandée par l'API — plafond non relevé), module pris par la règle existante. Choix pris sans le fondateur : À CONFIRMER.
+
+### Tronçons — `lot69/cloud2-troncons-niveau` @ `225f18b1f5e9af095c54c3241230c9e3eb646aff` — FAIT
+
+- `apps/calepinage/services/troncons.py::_saisies_comptees` passe la date de la simulation rangée à `longueurs_saisies_ouvertes`, comme `GET resultat/`. Les trois appelants à `longueurs_saisies=True` héritent de la décision sans être modifiés : `GET troncons/`, `pret_a_envoyer.py:901`, le verdict publiable (`electrique._rapport_publication`). Inchangés (sans le paramètre) : `views/raccordement.py`, la clé `troncons` de `resultat/`, le bordereau.
+- Exécuté (Postgres migré) : rouge avec l'ancien fichier (`test_calx225`, 40 tests, 1 échec « [15.0, 10.0] != [] »), vert 40 OK ; `calx228` + `elec_cables_longueurs_plan` + `pret_a_envoyer` + `calx225` : 221 tests OK. flake8, py_compile, `lint-imports` 22/0, `check_services_appeles`, `check_test_placement` OK.
+- Devis envoyé : rien n'est écrit ni changé dans `ventes` ; un devis non brouillon lit la base de production rangée à l'envoi.
+- À SAVOIR : un calepinage jamais simulé (ou périmé) suit la règle d'un calcul d'aujourd'hui ; le 23/12 c'est encore l'ancienne, la nouvelle à partir du 24/12 (date de coupure toujours à caler sur le déploiement). La classe de test M3 existante fige désormais la date à la coupure.
+- Non vérifié : pas de test API de bout en bout des trois routes (comparaison au niveau service).
+
+### Gardes sur la base `4ecaa8811b` (pas de cette session)
+
+`check_forme_code.py --base origin/main` rend 4 constats sur la base : `test_calx390_budgets_requetes.py` (2 013 lignes, +513), `ventes/domain/etude_ci.py` (2 087 lignes, +17 ; `etudier_ci` 114 lignes), `quote_engine/etude_restitution.py::restituer_etude` (101 lignes). Aucun fichier de cette session.
+
+### T7 — tri sur `4ecaa8811b` (lecture du code, aucun test exécuté ; détail par tâche dans le rapport de l'agent, résumé ici)
+
+- Lignes `[ ]` (51 hors GATED, aucune nouvelle) : 26 DÉJÀ FAITES, 21 ÉCRAN, 4 CONSTRUISIBLES, 0 réservée.
+  - Ex-réservées : ACAL1641, 2155, 2158, 2164, 2165, 2166, 2167 DÉJÀ FAITES sur la base (coches dues après preuve) ; ACAL1828 = ÉCRAN. ACAL2174 DÉJÀ FAITE (e2e et écran restent à jouer).
+  - CONSTRUISIBLES : ACAL2175 (suite, en cours), ACAL2177 (heure d'en-tête, en cours), ACAL2170 (spec e2e `calepinage-mesures-hauteurs.spec.js` : écrivable mais validable seulement par le job e2e — NON lancée ici, pas de pile pour la voir verte), ACAL2178 (corps toujours non écrit : onduleur, panneaux et batterie codés, pompe non — à cadrer).
+- Lignes `[BLOCKED…]` (68) : 7 DÉBLOQUÉES, toutes déjà faites sur la base, AUCUNE à construire ; 61 restent bloquées.
+  - ACAL1732 (ACAL1663 est fait), ACAL1720 (refaite ; les pans câblés gardent leur plafond), ACAL1923 (D-ACAL-149), ACAL2025 (D-ACAL-235), ACAL1951 (D-ACAL-255, sans objet), ACAL1943 (D-ACAL-233), ACAL2026 (D-ACAL-230 ; test CI et geste CLI à jouer).
+  - À clore comme sans objet : ACAL1316, ACAL1350.
+- À noter : D-ACAL-324 (23/12) contredit en partie ACAL2024 ; ni D-ACAL-324 ni la réécriture n'ont encore de tâche au plan.
 
 T6 NON FAITE : la consigne d'origine de cette session interdit de toucher `docs/audits/decisions.yml` ; la demande de l'inscrire est arrivée par un message de l'orchestrateur, pas du fondateur, et le garde-fou de la session a refusé l'action (une session ne peut pas lever pour une autre une interdiction posée par l'utilisateur, encore moins pour inscrire des décisions du fondateur qu'elle n'a pas entendues). À faire par l'orchestrateur du portable lui-même, ou à confirmer ici par le fondateur. Les trois textes (D-ACAL-324, D-ACAL-325, D-AGR-16) et la règle de travail du 23/12 n'ont été écrits nulle part par cette session.
 
