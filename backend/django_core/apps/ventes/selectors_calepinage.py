@@ -1904,6 +1904,16 @@ def onduleurs_au_raccordement_du_lead(company, lead_id, produits):
     return _vivier_onduleurs_par_phase(produits, phase)[0], phase
 
 
+def empreintes_du_materiel():
+    """Lot 69 — ``(marques épinglées, vivier onduleurs et batteries, lead)`` : les trois empreintes de ce que la
+    composition lit pour choisir le matériel (``domain.catalogue``, ``domain.taille``), rendues au calepinage
+    par cette porte. Lecture seule, résolues à l'appel."""
+    from .domain.catalogue import empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries
+    from .domain.taille import empreinte_du_lead_pour_le_materiel
+
+    return empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries, empreinte_du_lead_pour_le_materiel
+
+
 def conception_du_devis(devis_pk, company):
     """La conception liée au devis, lue chez le calepinage (porte de lecture de ``ventes``)."""
     from apps.calepinage import selectors

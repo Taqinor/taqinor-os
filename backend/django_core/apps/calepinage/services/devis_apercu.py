@@ -388,20 +388,19 @@ def _empreinte_des_entrees_onduleur(calepinage, cle=None):
     batterie ; une lecture par page)."""
     import hashlib
 
-    from apps.ventes.domain.catalogue import empreinte_des_marques_preferees, empreinte_du_vivier_onduleurs_batteries
-    from apps.ventes.domain.taille import empreinte_du_lead_pour_le_materiel
-
     from .. import selectors
+    from .equipements import empreintes_du_materiel
 
+    empreinte_des_marques, empreinte_du_vivier, empreinte_du_lead = empreintes_du_materiel()
     company, lead_id = getattr(calepinage, 'company', None), getattr(calepinage, 'lead_id', None)
     lead = selectors.lead_lu(company, lead_id) if company is not None and lead_id else None
     marques = None if company is None else selectors.lu_pour_la_page(
-        ('marques_preferees', calepinage.company_id), lambda: empreinte_des_marques_preferees(company))
+        ('marques_preferees', calepinage.company_id), lambda: empreinte_des_marques(company))
     vivier = None if company is None else selectors.lu_pour_la_page(
-        ('vivier_onduleurs_batteries', calepinage.company_id), lambda: empreinte_du_vivier_onduleurs_batteries(company))
+        ('vivier_onduleurs_batteries', calepinage.company_id), lambda: empreinte_du_vivier(company))
     cle = _cle_de_l_onduleur_du_devis(calepinage) if cle is None else cle
     corbeille = str(getattr(lead, 'is_deleted', None))
-    return hashlib.sha256('|'.join((cle, str(empreinte_du_lead_pour_le_materiel(lead)), corbeille, str(marques),
+    return hashlib.sha256('|'.join((cle, str(empreinte_du_lead(lead)), corbeille, str(marques),
                                     str(vivier))).encode('utf-8')).hexdigest()
 
 
@@ -462,11 +461,10 @@ def _brouillon_de_la_page(calepinage):
     """Vrai quand un brouillon ACTIF du lead porte l'empreinte de cette pose : la question de
     ``devis._brouillon_reutilisable`` (sa propriété exceptée : la composition la tranche), posée pour TOUS les
     leads de la page en UNE requête (``ventes.selectors_calepinage.brouillons_des_leads``)."""
-    from apps.ventes.selectors_calepinage import brouillons_des_leads
-    from apps.ventes.services import layout_hash
-
     from .. import selectors
+    from .equipements import brouillons_et_empreinte_de_pose
 
+    brouillons_des_leads, layout_hash = brouillons_et_empreinte_de_pose()
     lead_id, company = getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None)
     if not lead_id or company is None:
         return False
