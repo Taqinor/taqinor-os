@@ -113,6 +113,12 @@
 /* ACHT1342 — « Ensuite » : lignes de 52 et 48 px (maquette). */
 .chantiers-v2 .ch-journee__ligne--demain { min-height: 52px; gap: 12px; padding: 0 14px 0 12px; }
 .chantiers-v2 .ch-journee__ligne--demain .ch-journee__libelle { font-size: 15px; }
+/* Lot 3 (écart 4) — la ligne « Demain … » tient sur une ligne : seul le nom se coupe. */
+.chantiers-v2 .ch-journee__demain { display: flex; min-width: 0; line-height: 20px; white-space: pre; }
+.chantiers-v2 .ch-journee__demain-fixe { flex: none; }
+.chantiers-v2 .ch-journee__demain-nom {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
 .chantiers-v2 .ch-journee__ligne--charge { min-height: 48px; gap: 12px; padding: 0 12px; }
 .chantiers-v2 .ch-journee__ligne + .ch-journee__ligne { border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-journee__ligne > svg { color: var(--ch-texte-2); }

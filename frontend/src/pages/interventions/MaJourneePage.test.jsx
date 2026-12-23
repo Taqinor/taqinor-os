@@ -498,7 +498,13 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(within(ensuite).getByText(new RegExp(data.demain.client_nom))).toBeInTheDocument()
     // ACHT1342 — « jour 2 sur 4 » (arrêt) et « jour 3 sur 4 » (demain) : rang servi.
     expect(maintenant).toHaveTextContent('pose, jour 2 sur 4')
-    expect(ensuite).toHaveTextContent('Usine Atlas Plast, jour 3 sur 4')
+    // Lot 3, écart 4 — une seule ligne : « Demain samedi 19 · Usine Atlas, jour 3 »
+    // (maquette). Le nom se coupe par « … » s'il est long, la date et le rang jamais.
+    expect(ensuite).toHaveTextContent(/Demain \S+ \d+ · Usine Atlas Plast, jour 3(?! sur)/)
+    const ligneDemain = ensuite.querySelector('.ch-journee__demain')
+    expect(ligneDemain).toHaveAttribute('title', expect.stringContaining('Usine Atlas Plast, jour 3 sur 4'))
+    expect(ligneDemain.querySelector('.ch-journee__demain-nom')).toHaveTextContent('Usine Atlas Plast')
+    expect(css.slice(css.indexOf('.ch-journee__demain-nom {')).split('}')[0]).toMatch(/text-overflow: ellipsis/)
     // ACHT1342 — heure de départ servie => affichée ; null (cas réel) => pas de ligne.
     expect(ensuite).toHaveTextContent('Départ du dépôt à 07:30')
     // ACHT1342 — « Voir la liste » mène à la route Matériel déjà ouverte au technicien.

@@ -337,6 +337,25 @@ function resumeCharge(charge) {
   return reste > 0 ? `${tete} et ${pluriel(reste, 'autre')}` : tete
 }
 
+// Lot 3 (écart 4) — « Demain samedi 19 · Usine Atlas, jour 3 » sur UNE ligne
+// (maquette) : la date et le rang ne se coupent jamais, le nom du client prend
+// la place qui reste et finit par « … » ; le texte entier (avec « sur M ») reste
+// lisible par l'info-bulle et les lecteurs d'écran.
+function LigneDemain({ demain }) {
+  const quand = `Demain ${jourLong(demain.date).replace(/ \S+$/, '')}`
+  const nom = demain.client_nom || demain.installation_reference || ''
+  const j = demain.jour_chantier
+  const rang = libelleJour(j)
+  const entier = `${quand} · ${[nom, rang].filter(Boolean).join(', ')}`
+  return (
+    <span className="ch-journee__demain" title={entier}>
+      <span className="ch-journee__demain-fixe">{quand}{nom || rang ? ' ·\u00a0' : ''}</span>
+      {nom && <span className="ch-journee__demain-nom">{nom}</span>}
+      {rang && <span className="ch-journee__demain-fixe">{nom ? ', ' : ''}jour {j.n}</span>}
+    </span>
+  )
+}
+
 // `demain` : undefined = inconnu (cache, clé non servie), null = rien demain ;
 // `a_charger` null = aucune préparation (jamais lu comme « rien à charger »).
 // ACHT1341 (lot 3, écart 1) — `aCote` : la puce de suivi GPS, posée dans le rang
@@ -354,7 +373,7 @@ function Ensuite({ demain, aCote = null }) {
           <span className="ch-journee__tuile"><CalendarDays className="size-5" aria-hidden="true" /></span>
           <span className="ch-journee__libelle">
             {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
-              : `Demain ${jourLong(demain.date).replace(/ \S+$/, '')} · ${[demain.client_nom || demain.installation_reference, libelleJour(demain.jour_chantier)].filter(Boolean).join(', ')}`}
+              : <LigneDemain demain={demain} />}
             {demain?.heure_depart_depot && (
               <span className="ch-journee__petit">Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></span>)}
           </span>
