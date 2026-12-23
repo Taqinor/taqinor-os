@@ -417,6 +417,37 @@ Rapport de la lane : `/opt/tq/reports/CHOIX-ARTICLE.md` (hors dépôt). Les quat
 Trois fusions sans conflit. `check_forme_code` OK, `check_test_placement` OK, `check_services_appeles` OK, `lint-imports`
 22 tenus, garde de rendu stable (`VERSION_RENDU 4 : 16bc6bd3…`, arbre inchangé après rejeu). Aucune suite relancée dessus.
 
+## Sixième vague (23/12 fin de soirée) — RESTES de mes propres rapports, base de référence `ffbd2de2545d`
+
+À SAVOIR : à l'ouverture de cette vague, NE SONT PAS dans la base : `cloud2-grande-toiture-serveur`, `-ecran`, `-outil`,
+`cloud2-choix-article-restes`, `cloud2-perf-grand`, `cloud2-decisions-2312`. Deux lanes partent donc de ces branches.
+
+| Lot | Branche | Coupée de | Tête | État |
+|---|---|---|---|---|
+| Batterie classée par son rôle + tests « accepté inchangé » | `lot69/cloud2-batterie-par-role` | `cloud2-choix-article-restes` | — | en cours (opus) |
+| Légende du plan de pose d'une grande toiture | `lot69/cloud2-plan-grand` | `cloud2-grande-toiture-serveur` | — | en cours |
+| Textes servis en clair | `lot69/cloud2-textes-serveur` | base | `c565ea9d1a0` | FINI |
+| Bandeau « Position approximative », reste ACAL2166 | `lot69/cloud2-bandeau-position` | base | — | en cours |
+
+### Textes servis en clair (`lot69/cloud2-textes-serveur`, tête `c565ea9d1a0`, quatre commits)
+- `f015489f1de` lestage : la mention « à saisir » dit « Surface d'un module posé » et « Masse résistante (module +
+  structure) » au lieu des clés ; 5 mentions du `contract_sample` alignées. Rouge puis vert ; vitest `PanneauMasseLestage` 20/20.
+- `f574234acf8` « calculée par le moteur » → « pas encore calculée : elle se calcule à partir de sa fiche, dès qu'une
+  entrée (facture, ville, taille souhaitée…) est enregistrée » (la lane a lu le code : « d'après le toit dessiné » aurait
+  été faux). Rouge puis 25/25.
+- `3ba79d4bcf3` avertissement « Facture ou taille … » de Documents : le serveur sert `cible.lead`, l'écran propose
+  « Saisir la facture » ou « Régler » qui ouvre la fiche du lead (`PretAEnvoyer.jsx`, `GroupesPretAEnvoyer.jsx`). Rouge puis vert.
+- `c565ea9d1a0` refus de saisie du lestage : plus de clés de paramètres, de types Python ni d'exemple JSON dans le message.
+- Attente existante changée, relue par moi : `assertEqual(cible['champ'], 'facture')` devient
+  `assertEqual((cible['champ'], cible['lead']), ('facture', 3))` — plus stricte, pas affaiblie. Aucune autre ligne de test retirée.
+- Exécuté (lane) : serveur 208 OK ; vitest 513/513 puis `PretAEnvoyer` 67/67 ; eslint, forme, placement, services appelés,
+  imports OK ; garde de rendu verte, `VERSION_RENDU` 4. flake8 (rejoué par moi, réglage par défaut 79) : une ligne de 80
+  caractères ajoutée (`lestage.py:286`) ; la base porte déjà une ligne de 86 au même fichier.
+- RESTES : sans lead, l'avertissement reste sans bouton ; le lien ouvre la fiche sans viser le champ facture ;
+  `PanneauMasseLestage.helpers.js` l.84-92 affiche encore `points_fixation_par_module` et `effort_soulevement_module` ;
+  « Paramètres admis : <clés> » (refus d'appel API) laissé.
+- Pas vérifié : écran réel, CI. Des tests ont tenté PVGIS (refusé par le réseau d'ici).
+
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
 La base de test (2 453 migrations) n'a été prête qu'après le retour des agents ; chaque branche a ensuite été rejouée par l'orchestrateur de cette session sur son clone, `python manage.py test <modules> --keepdb --parallel 2|3`.
