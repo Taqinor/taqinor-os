@@ -253,7 +253,7 @@ describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
     expect(r).toMatch(/font-size:\s*14px/)
     expect(r).toMatch(/font-family:\s*inherit/)
     // « inherit » dans le raccourci `font` annule toute la déclaration.
-    expect(sansCommentaires).not.toMatch(/font:\s*(?!inherit\s*;)[^;]*\binherit\b/)
+    expect(sansCommentaires).not.toMatch(/font:(?!\s*inherit\s*;)[^;]*\binherit\b/)
     expect(regle('.chantiers-v2 .ch-auj__bouton--or')).toMatch(/font-weight:\s*700/)
   })
 })
