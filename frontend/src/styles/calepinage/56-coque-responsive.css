@@ -1768,6 +1768,6 @@
 
 /* Lot 69 (déplacé de 54-etape-resultats.css : les requêtes de largeur sont ici, garde ACAL1312) — la zone qui défile devient le
    conteneur de hauteur du milieu de Résultats (`100cqh`, voir 54). Cette feuille se charge après la 54 : même cascade. */
-@media (min-width: 640px) {
+@media (min-width: 1280px) and (min-height: 760px) {
   .cal-coque[data-expert='0'] .cal-coque-plein:has(> .cal-coque-ecran-hote > .cal-res) { container-type: size; }
 }
