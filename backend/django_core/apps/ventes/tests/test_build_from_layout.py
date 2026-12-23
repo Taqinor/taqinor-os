@@ -165,6 +165,59 @@ class TestBuildFromLayout(TestCase):
                 demande = self._lead(batterie_souhaitee='avec')
                 self.assertIn('atterie', str(validate_composition_for_layout(layout, self.company, lead=demande)))
 
+    def test_p93_07_les_deux_options_ecrites_valent_en_commercial_et_industriel(self):
+        """P93-07 — « Les deux options » ÉCRIT sur la fiche d'un site commercial ou industriel : le devis du
+        calepinage porte les deux options, pose muette ou ``'reseau'`` d'hier ; une option CHOISIE dans le
+        document reste suivie et rien n'est annoncé. Mutant « C&I ⇒ sans » : rouge."""
+        from apps.ventes.domain import scenario as sc
+        from apps.ventes.selectors_calepinage import option_du_devis_pour_la_pose
+        base = {'result': {'panels': 12, 'kwc': 6.6}}
+        for marche in ('commercial', 'industriel', 'residentiel'):
+            for extra, option in (({}, 'les_deux'), ({'scenario': 'reseau'}, 'les_deux'),
+                                  ({'scenario': 'reseau', 'scenarioSource': 'choix'}, 'sans')):
+                with self.subTest(marche=marche, extra=extra):
+                    layout, journal = dict(base, **extra), {}
+                    lead = self._lead(batterie_souhaitee='les_deux', type_installation=marche,
+                                      raccordement='monophase')
+                    self.assertEqual(option_du_devis_pour_la_pose(self.company, lead.pk, layout), option)
+                    devis = build_devis_from_layout(layout=layout, user=self.user, company=self.company,
+                                                    lead=lead, journal=journal)
+                    desigs = [li.designation for li in devis.lignes.all()]
+                    deux = option == 'les_deux'
+                    self.assertEqual(devis.etude_params.get('scenario') == sc.SCENARIO_LES_DEUX, deux)
+                    self.assertEqual([any(mot in d for d in desigs) for mot in ('hybride', 'Batterie', 'réseau')],
+                                     [deux, deux, True], desigs)
+                    self.assertNotIn('demandée sur la fiche', str(journal['avertissements']))
+
+    def test_p93_07_batterie_demandee_non_composable_est_dite_avant_et_apres_le_devis(self):
+        """P93-07 — « Les deux options » écrit et aucune batterie chiffrable : le devis sort en réseau sans
+        refus, et la raison est dite à blanc (l'aperçu) comme à la création ; un lead sans souhait n'annonce
+        rien. Mutant « repli muet » : rouge."""
+        from apps.ventes.domain.geometrie import validate_composition_for_layout
+        from apps.ventes.services import composer_a_blanc_depuis_layout
+        Produit.objects.filter(company=self.company, nom__startswith='Batterie').delete()
+        layout = {'result': {'panels': 12, 'kwc': 6.6}}
+        for marche in ('commercial', 'industriel', 'residentiel'):
+            for souhait in ('les_deux', ''):
+                with self.subTest(marche=marche, souhait=souhait):
+                    lead = self._lead(batterie_souhaitee=souhait, type_installation=marche,
+                                      raccordement='monophase')
+                    self.assertFalse(validate_composition_for_layout(layout, self.company, lead=lead))
+                    apercu, creation = {}, {}
+                    composer_a_blanc_depuis_layout(layout=dict(layout), company=self.company, lead=lead,
+                                                   journal=apercu)
+                    devis = build_devis_from_layout(layout=dict(layout), user=self.user, company=self.company,
+                                                    lead=lead, journal=creation)
+                    self.assertFalse(any('hybride' in li.designation for li in devis.lignes.all()))
+                    phrase = apercu.get('batterie_non_proposee')
+                    if not souhait:
+                        self.assertIsNone(phrase)
+                        self.assertNotIn('demandée sur la fiche', str(creation['avertissements']))
+                        continue
+                    self.assertTrue(phrase.startswith('Batterie demandée sur la fiche, non proposée : aucune '
+                                                      'batterie disponible'), phrase)
+                    self.assertIn(phrase, creation['avertissements'])
+
     def test_lead_structure_produit_fallback_chemin_3d(self):
         # STKCAT8/STKCAT9 (bis) — sans choix explicite, le chemin 3D lit la
         # structure épinglée sur le lead : une pergola typée « structure »,
