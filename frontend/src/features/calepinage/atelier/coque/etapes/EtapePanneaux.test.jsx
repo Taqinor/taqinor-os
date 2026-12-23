@@ -24,6 +24,7 @@ import { exempleContrat, fichierContrat, reponseContrat } from '../../../../../t
 import { ContexteCoque } from '../contexteCoque'
 import { sousTitrePose } from '../projet'
 import EtapePanneaux from './EtapePanneaux'
+import { REQUETE_TABLETTE } from '../useTablette'
 import { ConfirmProvider } from '../../../../../providers/ConfirmProvider'
 import { lireConstructeur, oublierOmbresGardees, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
@@ -2265,6 +2266,25 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     expect(document.activeElement).toBe(titre); fireEvent.click(titre)
     expect(within(screen.getByTestId('cal-panneaux-disposition')).getByRole('button', { name: 'Retirer un panneau' })).toBeEnabled()
     expect(controles()).toHaveLength(9) // + Annuler, Rétablir, Retirer un panneau (pas de select d'alignement monté ici)
+  })
+
+  it('P89-9 — tablette : le sens de pose et les « ? » de la carte sont derrière un « Plus » nommé, aucun n’est perdu', async () => {
+    const avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q === REQUETE_TABLETTE, media: q, addEventListener: () => {}, removeEventListener: () => {} })
+    try {
+      monterConstructeur({ besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc' })
+      rendre()
+      await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('12 panneaux'))
+      const puce = () => within(screen.getByTestId('cal-sur-carte-resume'))
+      expect(screen.queryByTestId('cal-panneaux-sens-pose')).toBeNull()
+      expect(puce().queryAllByRole('button', { name: 'Pourquoi ce chiffre ?' })).toHaveLength(0)
+      fireEvent.click(puce().getByText('Plus : d’où viennent ces chiffres ?'))
+      expect(puce().getAllByRole('button', { name: 'Pourquoi ce chiffre ?' }).length).toBeGreaterThan(1)
+      fireEvent.click(screen.getByText('Plus : sens de pose et disposition'))
+      const disposition = within(screen.getByTestId('cal-panneaux-disposition'))
+      expect(disposition.getByTestId('cal-panneaux-sens-pose')).toHaveTextContent('Paysage')
+      expect(disposition.getByRole('button', { name: 'Retirer un panneau' })).toBeInTheDocument()
+    } finally { window.matchMedia = avant }
   })
 
   it('« le plus de panneaux » : part de la pose (9), jamais du besoin de la facture affiché (12)', () => {
