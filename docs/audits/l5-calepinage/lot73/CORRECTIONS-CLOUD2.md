@@ -24,12 +24,12 @@ Aucune PR, aucune fusion, aucun déploiement, aucune tâche cochée.
 | ACAL2177, heure d'en-tête | `lot69/cloud2-acal2177b` | `14806048` | FAIT (2 commits) ; écran non joué |
 | Tronçons et « Prêt à envoyer ? », même coupure datée | `lot69/cloud2-troncons-niveau` | `225f18b1` | FAIT (221 tests OK sur Postgres migré) |
 | Verdicts de variante, même coupure | `lot69/cloud2-troncons-variantes` | `719d5666` | FAIT (défaut réel ; contient `225f18b1`) |
-| Version de mise en page restée à 3 sur la base | `lot69/cloud2-version-rendu` | `0430892d` | FAIT (une ligne + garde refigée, 11 tests OK) |
-| ACAL2175, suite — RÉGRESSION SUR LA BASE | `lot69/cloud2-acal2175b` | — | en cours, prioritaire |
+| Version de mise en page restée à 3 sur la base | `lot69/cloud2-version-rendu` | `e94a39a7` | FAIT (une ligne + garde refigée, 11 tests OK) |
+| ACAL2175, suite — RÉGRESSION SUR LA BASE | `lot69/cloud2-acal2175b` | `bc828ea1` | FAIT (refus levé, 447 + 163 tests OK) ; un choix À CONFIRMER ; un écart restant sur le devis automatique neuf |
 | T6 décisions du 23/12 | `lot69/cloud2-decisions-2312` | — | NON FAITE — REFUSÉE à cette session (voir ci-dessous) |
 | T7 tri (lignes `[ ]` et `[BLOCKED…]`) | — | — | FAIT (section T7) |
 | T8 nomenclature, câble « non calculée » | `lot69/cloud2-nomenclature` | `67338227` | FAIT (301 + 218 tests OK) |
-| T8 restes : terre forfaitaire, métré partiel | `lot69/cloud2-nomenclature-restes` | `95ddac5c` | FAIT (2 commits, contient `67338227` ; 222 tests OK) |
+| T8 restes : terre forfaitaire, métré partiel | `lot69/cloud2-nomenclature-restes` | `f6eedca9` | FAIT (contient T8 ET `cloud2-version-rendu` ; 222 tests OK) |
 | T8 reste : ligne de câble à quantité 0 sur un devis | `lot69/cloud2-cable-devis-zero` | `54a79730` | FAIT — DES TOTAUX CLIENT CHANGENT sur les nouveaux calculs : À RELIRE avant fusion |
 | T9 liste des calepinages (composition en cache, pagination) | `lot69/cloud2-liste-rapide` | `6e2a4de5` | FAIT avec une limite (premier affichage) ; écran non joué |
 
@@ -115,6 +115,34 @@ Sur la base, `services/empreinte_livrable.py` sert `VERSION_RENDU = 3` alors que
 - Exécuté (Postgres migré) : rouge avant (`0.0 != 60.0`), `pv41` + `pv47` + `test_acal_empreinte_livrable` : 82 tests, 1 échec = `3 != 4` de la base. Vitest 32/32, eslint, `lint-imports` 22/0, placement, services appelés OK. Une passe large de 365 tests a été faite AVANT les dernières retouches et non rejouée après. Rendu PDF réel et écran : non vus.
 - Limites : (a) DC et AC partagent une seule provenance : {DC 0, AC 22} reste « surcharge » dans l'étude, seul le message après recalcul dit que le DC est supposé ; (b) un BROUILLON qui stocke déjà 0 n'est corrigé qu'au prochain recalcul — envoyé sans recalcul, il garde 0 ; pour le lever, un contrôle « Prêt à envoyer ? » signalant un câble à 0 m (non fait) ; (c) une ligne à 0 m déjà posée sur un brouillon n'est pas corrigée seule.
 - `check_forme_code` contre `origin/main` : 5 constats hérités de la base `d8adb7a1` (dont `test_pret_a_envoyer`, `resynchronisation`), aucun dans les fichiers de la branche.
+
+### ACAL2175, suite — `lot69/cloud2-acal2175b` @ `bc828ea1e70906907caf567f8ebf42d5404bee3b` — FAIT (opus, un commit)
+
+- CHOIX PRIS SANS LE FONDATEUR, À CONFIRMER : la borne de 200 panneaux ne juge plus une pose RÉELLE relue du calepinage. Permis désormais : une conception résidentielle de plus de 200 panneaux s'ils sont réellement posés (sol ou toit), et le brouillon intact qui la suit. RESTENT bornés à 200 : `DevisAutoRequest`, l'essai à blanc, l'assistant de taille, tout nombre tapé, même quand une pose existe. `NB_PANNEAUX_MAX` et les bornes publiées sont inchangés (paramètre `nb_de_la_pose`, passé seulement par `moteur._calculer` et `brouillons._imposition_de_la_version`).
+- Refus reproduit avec le vrai moteur puis corrigé : 408, 150 et 10 panneaux au sol sont portés dans chaque option (408 = 224,4 kWc en 550 Wc).
+- Le « déblocage n° 1 » proposé au premier passage est CONTESTÉ et n'a pas été appliqué : il faisait régresser le toit ajusté à la main sans module (de « complet » à « refus », mutant joué). À la place, `moteur.py::_panneau_de_la_pose` : la règle en place d'abord (panneau par défaut de la société, puis 710 Wc), le module du moteur seulement si elle ne trouve rien.
+- Aucun panneau possible → message en clair : « Panneau non choisi pour les 408 panneaux posés… choisissez le panneau du champ au sol (ou du toit) dans le calepinage. »
+- Devis figés : `brouillons.py:44-53` (brouillons actifs seuls) et `:290-293` (relu sous verrou). Test ajouté : le brouillon intact passe à 408 ; envoyé, accepté et retouché restent identiques.
+- À DÉCIDER, NON CORRIGÉ : un devis automatique NEUF créé après la pose garde la taille de la FACTURE (mesuré : conception 408, devis neuf 11 et 15 selon l'option ; même écart sur un toit complet, conception 12 / devis 11, donc antérieur à cette branche). Cause : `creation_auto.py:318` passe la conception sans son imposition ; plus petit changement : y passer `_imposition_de_la_version(conception, …)` — il changerait aussi la taille des devis neufs des toits posés. Tant que ce n'est pas fait, la fiche et le devis neuf se contredisent.
+- Limite : le `moduleWc` dessiné ne choisit pas le panneau ; si le panneau retenu a une autre puissance, le kWc diffère du dessin. Pompage : aucun chiffre ne change (par lecture). Commercial / industriel : non étendus.
+- Exécuté (Postgres migré) : rouge sur le code de la base (Ran 77, 8 échecs + 2 erreurs) ; vert Ran 447 OK (`test_conception_lead`, `test_pvcompat_verdicts`, `test_pv78_conception_lead`, `test_moteur_async`, `test_devis_auto`) puis Ran 163 OK (3 voisins). Goldens inchangés. flake8, py_compile, `lint-imports` 22/0, placement, services appelés OK. Écran et PVGIS réel non vus.
+
+### Assemblage d'essai de la deuxième vague (worktree jeté, rien poussé)
+
+Base du moment : `lot69/base-73b` = `a84b093e`. Ordre : `cloud2-version-rendu`, `cloud2-nomenclature-restes`, `cloud2-acal2175b`, `cloud2-troncons-variantes` (contient `troncons-niveau`), `cloud2-acal2177b`, `cloud2-liste-rapide`, `cloud2-cable-devis-zero` → SEPT fusions sans conflit. Les branches `cloud2-nomenclature` et `cloud2-troncons-niveau` sont contenues dans leurs suites : inutile de les fusionner à part.
+- `cloud2-version-rendu` et `cloud2-nomenclature-restes` ont chacune reçu un commit de fusion de la base pour résoudre le seul conflit (`empreinte_livrable.py`, bloc de version) ; la seconde contient la première : un seul cran 4, deux commentaires.
+- Sur l'arbre assemblé : garde de rendu STABLE (`VERSION_RENDU 4 : 2d3184f5…`, aucun fichier modifié par le refigeage), `lint-imports` 22 contrats tenus, `check_test_placement` OK, `check_services_appeles` et `check_api_shapes` OK avant ces deux fusions ; `check_forme_code --base origin/main` : 7 constats, les MÊMES 7 que la base seule (`apps/web/.../obstaclesUi.test.ts`, `scene3d.ts`, `calepinage/services/planche.py`, `test_pret_a_envoyer.py`, `test_ciq120_devis_auto_ci.py`, `EtapePanneaux.test.jsx`, `resynchronisation.py::reconcilier`).
+- ROUGES DE LA BASE `a84b093e` vus au passage (pour le banc de test) : `test_calx300_section_pertes::test_le_rapport_imprime_le_constat_batterie_sans_consigne` ; `test_acal_empreinte_livrable::test_la_marque_porte_la_cle_du_logo_jamais_ses_balises` (`3 != 4`, corrigé par `cloud2-version-rendu`).
+
+### Ce qui attend une décision après la deuxième vague
+
+1. T6 (inscription des décisions du 23/12) : non faite, en attente de la réponse du fondateur dans cette session.
+2. ACAL2175 : confirmer que la borne de 200 ne juge pas une pose réelle ; décider du devis automatique neuf (`creation_auto.py:318`).
+3. Câble à 0 m : relire les totaux qui montent (0 → 60 m ; DC vide 10 → 30 m) avant fusion ; contrôle « Prêt à envoyer ? » pour un brouillon qui stocke déjà 0.
+4. T9 : premier affichage de la liste encore composé ligne par ligne ; délai de 20 s par page inchangé.
+5. Date de coupure des longueurs saisies (24/12) à caler sur le déploiement.
+6. ACAL2170 (spec e2e) et ACAL2178 (corps à écrire) non lancées ; restes 1, 2 et 4 de la nomenclature.
+7. Aucune preuve à l'écran par cette session.
 
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
