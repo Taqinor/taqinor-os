@@ -15,6 +15,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import BandeauConceptionRapide from './BandeauConceptionRapide'
 import BandeauReleveToit from './BandeauReleveToit'
 import BandeauxAtelier from './BandeauxAtelier'
+import NoteCalepinageAuto from './NoteCalepinageAuto'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 
 const COMPLET = exempleContrat('calepinage', 'calepinage_detail')
@@ -222,5 +223,24 @@ describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', (
   it('lead sans repère : la carte au niveau Maroc est dite', () => {
     rendre({ estLead: true, lead: {} })
     expect(screen.getByTestId('pv-sans-gps')).toHaveTextContent('carte au niveau Maroc')
+  })
+})
+
+describe('NoteCalepinageAuto — la note « calepinage automatique » sortie de ToitureDesign', () => {
+  const CONTOUR = [[33.5, -7.6], [33.5, -7.5999], [33.5001, -7.5999], [33.5001, -7.6]]
+  const contexte = (roof_layout) => ({ geometrie: { contour_client: CONTOUR, roof_layout } })
+
+  it('semis estampillé « contour_client » : la note, et « Recommencer » rappelle l’outil', () => {
+    const recommencerDepuisTraceClient = vi.fn()
+    render(<NoteCalepinageAuto estCalepinage contexte={contexte({ _origine_calepinage: 'contour_client', zones: [{}] })}
+      builderApi={{ current: { recommencerDepuisTraceClient } }} chipClass="rp9-chip" />)
+    expect(screen.getByTestId('rp9-calepinage-auto-note')).toHaveTextContent('à vérifier')
+    fireEvent.click(screen.getByTestId('rp9-recommencer-trace-client'))
+    expect(recommencerDepuisTraceClient).toHaveBeenCalledTimes(1)
+  })
+
+  it('une conception avec zones, sans estampille : rien', () => {
+    render(<NoteCalepinageAuto estCalepinage contexte={contexte({ zones: [{}] })} builderApi={{ current: null }} />)
+    expect(screen.queryByTestId('rp9-calepinage-auto-note')).toBeNull()
   })
 })
