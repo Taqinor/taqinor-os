@@ -1131,3 +1131,56 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         self._saisir(dc_m=5000)
         self.assertIn(PHRASE_LONGUEUR_DC_SUPPOSEE, self._generer())
         self.assertEqual(self._metres() % 60, 0, self._metres())
+
+    def _resynchroniser(self):
+        reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_resynchronisation_d_un_brouillon_porte_la_longueur_saisie_apres(self):
+        self._generer()
+        depart = self._metres()
+        total = Devis.objects.get(pk=self.calepinage.devis_id).total_ttc
+        self._saisir(dc_m=41.2)
+        apercu = self.api.get(f'{url_detail(self.calepinage.pk)}apercu-resync/')
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        self.assertIn('Câble solaire', str(apercu.data))
+        self.assertEqual(self._metres(), depart)  # l'aperçu n'écrit rien
+        self._resynchroniser()
+        self.assertEqual(self._metres(), depart // 60 * 84)
+        self.assertGreater(Devis.objects.get(pk=self.calepinage.devis_id).total_ttc, total)
+        self.assertTrue(self._resynchroniser().get('inchange'))
+
+    def test_resynchronisation_sans_longueur_dit_la_regle_de_depart(self):
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_SUPPOSEE
+
+        self._generer()
+        depart, devis = self._metres(), Devis.objects.get(pk=self.calepinage.devis_id)
+        # Un devis en retard sur la pose : moins de panneaux et moins de câble que le calepinage.
+        devis.lignes.filter(designation__icontains='panneau').update(quantite=2, quantite_manuelle=False)
+        devis.lignes.filter(designation__startswith='Câble solaire').update(quantite=10)
+        Devis.objects.filter(pk=devis.pk).update(layout_hash='')
+        self.assertIn(PHRASE_LONGUEUR_DC_SUPPOSEE, self._resynchroniser()['avertissements'])
+        self.assertEqual(self._metres(), depart)
+
+    def test_resynchronisation_garde_la_quantite_tapee_par_le_vendeur(self):
+        self._generer()
+        Devis.objects.get(pk=self.calepinage.devis_id).lignes.filter(
+            designation__startswith='Câble solaire').update(quantite=75, quantite_manuelle=True)
+        self._saisir(dc_m=41.2)
+        self._resynchroniser()
+        self.assertEqual(self._metres(), 75)
+
+    def test_devis_envoye_ou_accepte_garde_son_cable(self):
+        from apps.ventes.domain.cable_dc import liaison_dc_du_devis
+
+        self._generer()
+        depart, devis_id = self._metres(), self.calepinage.devis_id
+        self._saisir(dc_m=41.2)
+        for statut in ('envoye', 'accepte'):
+            with self.subTest(statut=statut):
+                Devis.objects.filter(pk=devis_id).update(statut=statut)
+                devis = Devis.objects.get(pk=devis_id)
+                self.assertIsNone(liaison_dc_du_devis(devis))
+                self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+                self.assertEqual(int(devis.lignes.get(designation__startswith='Câble solaire').quantite), depart)

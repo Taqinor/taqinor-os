@@ -657,7 +657,13 @@ def reconcilier(devis, intention):
                     or bool(stocke.get('_pans_geometry'))) and not designations['a_ecrire']
         a_retirer = (not cible_exacte and not veut_batterie and not devis_deux_options
                      and _batterie_a_retirer(verrou, intention, layout, lignes, lignes_batterie))
-        if nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok and not a_rendre and not a_retirer:
+        # Le câble DC suit la liaison du calepinage lié (kit résidentiel, brouillon) : elle vit hors du layout.
+        liaison = (None if _kit_hors_composition_residentielle(verrou, agricole, multi_villa)
+                   else liaison_dc_du_devis(verrou, layout))
+        if (nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok and not a_rendre and not a_retirer
+                and not cable_dc_a_porter(
+                    verrou, lignes, liaison, nb=total_panneaux, nb_avec=total_panneaux_avec if devis_variante else None,
+                    kwc=kwc_vendu_du_layout(layout, toiture) or _kwc_des_panneaux(total_panneaux, watt))):
             return {
                 'inchange': True,
                 'panneaux': total_panneaux,
@@ -1211,14 +1217,18 @@ def reconcilier(devis, intention):
 
         # P98-08 — le câble DC par la règle de la composition (paires MPPT de
         # l'onduleur FINALEMENT vendu), garde AU MÈTRE comprise.
-        if panneaux_ont_change and kwc > 0:
+        nb_avec = total_panneaux_avec if devis_variante else None
+        if kwc > 0 and (panneaux_ont_change or cable_dc_a_porter(
+                verrou, lignes, liaison, kwc=kwc, nb=total_panneaux, nb_avec=nb_avec)):
             for variante, metres in metres_dc_du_devis(
-                    verrou, kwc=kwc, paliers=paliers, nb=total_panneaux,
-                    nb_avec=total_panneaux_avec if devis_variante else None):
+                    verrou, kwc=kwc, paliers=max(1, _arrondi_js(kwc / 5)), nb=total_panneaux,
+                    nb_avec=nb_avec, longueur_m=(liaison or {}).get('dc_m')):
                 if _resynchroniser_quantite(
                         lambda n: _is_cable_dc(n) and _est_au_metre(n),
                         metres, variante=variante):
                     lignes_modifiees += 1
+                    if liaison and not liaison['dc_m'] and PHRASE_LONGUEUR_DC_SUPPOSEE not in avertissements:
+                        avertissements.append(PHRASE_LONGUEUR_DC_SUPPOSEE)
 
         # ``result``/``kwc`` sont déjà résolus plus haut (F8, juste après le
         # bloc panneaux) — le kit ci-dessous et l'étude plus bas les
@@ -1880,8 +1890,10 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
 # ── PONTS M3 : noms hébergés ailleurs ────────────────────────────────────────
 # Imports EN BAS DE FICHIER, visant le module qui PORTE chaque corps.
 from apps.ventes.domain.bordereau import concevoir_electrique_du_devis  # noqa: E402 — anti-cycle (D-ENF22)
-from apps.ventes.domain.cable_dc import metres_dc_du_devis  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+from apps.ventes.domain.cable_dc import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+    cable_dc_a_porter, liaison_dc_du_devis, metres_dc_du_devis)
 from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+    PHRASE_LONGUEUR_DC_SUPPOSEE,
     SOCLES_PAR_PANNEAU,
     STRUCTURES_PAR_PANNEAU,
     _arrondi_js,
