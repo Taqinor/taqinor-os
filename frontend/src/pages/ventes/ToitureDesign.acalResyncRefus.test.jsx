@@ -11,11 +11,12 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
    « Passer outre » à un approbateur (droit servi par le détail).
    ========================================================================== */
 
-vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true }))
+vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useCanListAssignableUsers: () => true, useIsAdmin: () => false }))
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { rendreDevis, reinitialiserBootMinimal } from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
+import { MESSAGE_RIEN_A_CHANGER } from '../../features/calepinage/BoutonDevis'
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const DEVIS_ID = CTX.calepinage.devis_lie.id
@@ -146,6 +147,60 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1))
     expect(await screen.findByText(/Le devis accepté n’est pas modifié par l’enregistrement/)).toBeInTheDocument()
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+  })
+
+  // P95-07 — le directeur, devis ACCEPTÉ : « Passer outre : resynchroniser le devis accepté ». Sans retouche, rien n'est
+  // écrit (ni conception, ni devis) et l'écran le dit ; avec retouche, le geste va jusqu'au devis ou dit pourquoi non.
+  describe('P95-07 — passe-outre du directeur sur un devis accepté', () => {
+    const ouvrirEnDirecteur = async () => {
+      localStorage.setItem('calepinage.mode_expert.anonyme', '1')
+      const lie = { ...CTX.calepinage.devis_lie, statut: 'accepte', conception_franchissable: true, a_jour: false }
+      calepinageApi.calepinages.designContext.mockResolvedValue(
+        { data: { ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } } })
+      calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+        { data: { inchange: false, version: 4, empreinte_document: 'b'.repeat(64) }, config: { _passeOutre: true } })
+      calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
+      const retoucher = scenePilotee()
+      rendreDevis(DEVIS_ID)
+      const bouton = await screen.findByTestId('cal-resynchroniser-devis', {}, { timeout: 15000 })
+      await waitFor(() => expect(bouton).toBeEnabled())
+      expect(bouton).toHaveTextContent(/^Passer outre/)
+      return { bouton, retoucher }
+    }
+    afterEach(() => localStorage.clear())
+
+    it('sans retouche : aucune écriture (conception, image, devis), l’écran dit qu’il n’y a rien à changer', async () => {
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { inchange: true } })
+      const { bouton } = await ouvrirEnDirecteur()
+      await userEvent.click(bouton)
+      expect(await screen.findByText(MESSAGE_RIEN_A_CHANGER)).toBeInTheDocument()
+      expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).not.toHaveBeenCalled()
+      expect(calepinageApi.calepinages.envoyerImage).not.toHaveBeenCalled()
+      expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    })
+
+    it('avec retouche : la conception est rangée, l’aperçu est lu, le devis n’est corrigé qu’à la confirmation', async () => {
+      calepinageApi.calepinages.apercuResync.mockResolvedValue(reponseContrat('calepinage', 'calepinage_apercu_resync'))
+      calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
+      const { bouton, retoucher } = await ouvrirEnDirecteur()
+      retoucher(9)
+      await userEvent.click(bouton)
+      const confirmer = await screen.findByTestId('cal-devis-resync-confirmer')
+      expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1)
+      expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+      await userEvent.click(confirmer)
+      await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    })
+
+    it('avec retouche, devis refusé par le serveur : le motif est écrit, jamais un silence', async () => {
+      calepinageApi.calepinages.apercuResync.mockRejectedValue(
+        { response: { status: 400, data: { approbation: [APPROBATION] } } })
+      const { bouton, retoucher } = await ouvrirEnDirecteur()
+      retoucher(9)
+      await userEvent.click(bouton)
+      expect(await screen.findByTestId('cal-devis-refus')).toHaveTextContent(APPROBATION)
+      expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    })
   })
 
   // D-ACAL-73 (lot 69) — devis ENVOYÉ : l'écran DIT avant d'agir qu'une version 2 sera créée et que le devis
