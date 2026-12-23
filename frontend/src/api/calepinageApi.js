@@ -314,7 +314,7 @@ const calepinageApi = {
     // ACAL149 — la RELECTURE de l'entrée électrique enregistrée + le matériel
     // résolu et les candidats (contrat `calepinage_entree_electrique.json`).
     // Le POST reste `enregistrerEntreeElectrique` (au-dessus).
-    entreeElectrique: (id) => api.get(`${pivot(id)}entree-electrique/`),
+    entreeElectrique: (id, config) => api.get(`${pivot(id)}entree-electrique/`, config),
     // ACAL617 (contrat calepinage_configurations_onduleur.json) — l'onduleur retenu et ses deux voisins, évalués à chaud ; lecture pure.
     configurationsOnduleur: (id) => api.get(`${pivot(id)}configurations-onduleur/`), // ACAL
     // ACAL628 (contrat calepinage_controle_chaine.json) — le verdict d'UNE chaîne sans dessin ; rien n'est écrit.

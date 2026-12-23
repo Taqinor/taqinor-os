@@ -2115,14 +2115,14 @@ class QJR145FinitionsTests(SimpleTestCase):
     def test_d_le_badge_batterie_apparait_sur_un_document_a_deux_options(self):
         import re as _re
         html = self._html()
-        badges = _re.findall(r'margin-top:2px;">([^<]+)</div>', html)
+        badges = _re.findall(r'margin-top:[\d.]+px;">([^<]+)</div>', html)
         self.assertIn('Batterie', badges)
         self.assertIn('Onduleur', badges)
 
     def test_d_un_document_sans_batterie_n_invente_pas_le_badge(self):
         import re as _re
         html = self._html(scenario='Sans batterie')
-        badges = _re.findall(r'margin-top:2px;">([^<]+)</div>', html)
+        badges = _re.findall(r'margin-top:[\d.]+px;">([^<]+)</div>', html)
         self.assertNotIn('Batterie', badges)
 
     # (e) ------------------------------------------------------------------

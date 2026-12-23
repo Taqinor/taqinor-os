@@ -185,4 +185,9 @@ describe('Login — retour à l’adresse d’origine', () => {
   ])('une adresse externe est refusée : %j', async (next) => {
     expect(await seConnecter(next)).not.toMatch(/evil|alert/)
   })
+
+  // Adresse que `new URL` ne sait pas lire : la connexion a réussi, elle doit aboutir.
+  it.each(['//', '/\\', '//['])('une adresse illisible n’empêche pas d’entrer : %j', async (next) => {
+    expect(await seConnecter(next)).toMatch(/^\/[a-z]/)
+  })
 })
