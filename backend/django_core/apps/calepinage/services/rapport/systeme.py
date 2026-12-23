@@ -49,7 +49,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import angle_deg_fr, nombre_tel_que_servi, valeur_imprimable
+from . import angle_deg_fr, nombre_tel_que_servi, phrase_batterie_du_devis, valeur_imprimable
 
 __all__ = [
     'CSS_SECTION', 'MENTION_FICHE_NON_RENSEIGNE', 'MENTION_PDF_ABSENT',
@@ -273,6 +273,10 @@ def html_de_section(contexte):
                                       electrique.get('verdicts')))
 
     blocs.append(_bloc_batterie(resultat.get('batterie'), langue))
+    # P94-02 — la batterie vendue par le devis lié et que la simulation n'a pas comptée est nommée ici aussi.
+    sans_celle_du_devis = phrase_batterie_du_devis(resultat)
+    if sans_celle_du_devis:
+        blocs.append('<p class="note">%s</p>' % sans_celle_du_devis)
 
     equipements = resultat.get('equipements')
     if equipements:

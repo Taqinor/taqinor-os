@@ -2,6 +2,7 @@
 // pages/ventes/ToitureDesign.jsx (move only : seul `export` a été ajouté).
 import { refusServeur } from '../commun/refusServeur.js'
 import { formatNumber } from '../../../lib/format.js'
+import { heureMaroc } from '../../../lib/dateLocale.js'
 
 // Convertit un data URL PNG en Blob (upload multipart de la 3D).
 export function dataUrlToBlob(dataUrl) {
@@ -421,9 +422,7 @@ export function stockageSessionLocal() {
 // <heure> »). Un horodatage illisible n'affiche rien plutôt qu'une heure
 // fabriquée.
 export function formaterHeureBrouillon(horodatageIso) {
-  const t = Date.parse(horodatageIso)
-  if (!Number.isFinite(t)) return ''
-  return new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return heureMaroc(Date.parse(horodatageIso)) // P94-08 — l'heure du Maroc, celle des documents
 }
 
 // T4-U4-013 — l'état de LOCALISATION du site à l'ouverture de l'atelier (clé `siteLocalise` du

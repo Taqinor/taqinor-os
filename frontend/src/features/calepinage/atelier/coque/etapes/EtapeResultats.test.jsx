@@ -132,6 +132,15 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(tuiles).not.toHaveTextContent('0 %')
   })
 
+  it('P94-02 — batterie du devis lié non simulée : la jauge garde sa part, la phrase et le geste servis à côté', async () => {
+    const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
+    servir({ ...COMPLET(), batterie_du_devis_non_simulee: servie })
+    rendre()
+    const conso = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="couverture"]')
+    expect(conso.querySelector('.cal-res-tuile-valeur').textContent.replace(/\s/g, ' ')).toBe('71 %')
+    expect(conso).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
+  })
+
   it('ACAL1631 — consommation absente sans motif servi : « — » et la phrase de repli de la tuile jumelle', async () => {
     const d = COMPLET()
     d.autoconsommation.taux_couverture = null

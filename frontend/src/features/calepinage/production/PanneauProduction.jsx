@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
-import { formatDateTime, formatDate, formatNumber, formatPercent } from '../../../lib/format'
+import { dateHeureMaroc, formatDate, formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
 import RetourAtelier from '../atelier/RetourAtelier'
@@ -462,7 +462,7 @@ export function BoutonCalculer({
         <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-destructive' : 'text-sm text-destructive'}
           role="alert" data-testid="calx48-refus">
           <MotifRefus calepinageId={calepinageId} motif={refus.motif} />
-          {refus.le && <span data-testid="cal-echec-heure">{` Échec du ${formatDateTime(refus.le)}.`}</span>}
+          {refus.le && <span data-testid="cal-echec-heure">{` Échec du ${dateHeureMaroc(refus.le)}.`}</span>}
           <LienHorsReglages calepinageId={calepinageId} champ={refus.champ} cible={refus.cible} motif={refus.motif} />
           {refusRenvoieAuxReglages(refus) && (
             <>

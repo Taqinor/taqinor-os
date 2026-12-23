@@ -16,7 +16,7 @@ from __future__ import annotations
 from decimal import Decimal
 from html import escape
 
-from . import (energie_kwh_fr, nombre_tel_que_servi, pourcentage_fr, puissance_kwc_fr,
+from . import (energie_kwh_fr, nombre_tel_que_servi, phrase_batterie_du_devis, pourcentage_fr, puissance_kwc_fr,
                valeur_au_chemin)
 from ..documents.libelles_document import LIBELLES, libelle, non_calcule
 from .champs_lisibles import motif_lisible
@@ -353,6 +353,10 @@ def html_de_section(contexte):
     total = (resultat.get('production') or {}).get('total') or {}
     autoconso = resultat.get('autoconsommation')
     pertes = (resultat.get('cascade') or {}).get('total_pct')
+    couverture = _taux(autoconso, 'taux_couverture', langue)
+    sans_celle_du_devis = phrase_batterie_du_devis(resultat)  # P94-02
+    if sans_celle_du_devis:
+        couverture += '<span class="detail">%s</span>' % sans_celle_du_devis
     lignes = [
         _ligne('syn_kwc', _kwc_pose(resultat, pose, langue), langue),
         _ligne('syn_modules', _modules_poses(resultat, pose, langue), langue),
@@ -367,8 +371,7 @@ def html_de_section(contexte):
         _ligne('syn_pertes', _pertes_totales(pertes, total, langue), langue),
         _ligne('syn_controles', _controles(resultat, langue), langue),
         _ligne('syn_ecart', _ecart(resultat, langue), langue),
-        _ligne('syn_couverture', _taux(autoconso, 'taux_couverture', langue),
-               langue),
+        _ligne('syn_couverture', couverture, langue),
         _ligne('syn_autoconso',
                _taux(autoconso, 'taux_autoconsommation', langue), langue),
     ]

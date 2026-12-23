@@ -230,6 +230,7 @@
         "autres_formats": []
       }
     ],
+    "schema_unifilaire": null,
     "images": [
       {
         "genre": "ombrage",
@@ -495,6 +496,7 @@
         "autres_formats": []
       }
     ],
+    "schema_unifilaire": null,
     "images": []
   },
   "exemple_sans_calcul": {
@@ -752,7 +754,19 @@
         "autres_formats": []
       }
     ],
+    "schema_unifilaire": null,
     "images": []
+  },
+  "schema_unifilaire": {
+    "pourquoi": "P94-06 — `schema_unifilaire` (clé de premier niveau de la réponse) dit si `schema-unifilaire.pdf/` s'exporte, par la condition même de l'export. `null` : la pièce `plan_cablage` n'est pas disponible, son propre motif suffit.",
+    "exportable": {
+      "disponible": true,
+      "motif_indisponible": null
+    },
+    "refuse": {
+      "disponible": false,
+      "motif_indisponible": "Le schéma unifilaire n'est pas exportable : aucun onduleur n'est retenu par la conception. Aucun fichier n'est produit."
+    }
   },
   "publication_image": {
     "endpoint": "POST /api/django/calepinage/calepinages/<int:pk>/image-document/",

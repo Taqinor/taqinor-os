@@ -1380,7 +1380,7 @@ describe('ACAL1801 — Résultats et Documents sont en cadre plein (papier, piè
 describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement, relayé par la coque', () => {
   it('ACAL1931 — un nouvel enregistrement relit la dernière version : l’en-tête passe de 11:18 à 12:40', async () => {
     mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
-    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T11:18:00' } } })
+    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T11:18:00Z' } } })
     const arbre = (enregistreLe) => (
       <MemoryRouter initialEntries={['/calepinage/1?onglet=documents']}>
         <Routes><Route path="/calepinage/:id" element={(
@@ -1388,11 +1388,11 @@ describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement
         )} /></Routes>
       </MemoryRouter>
     )
-    const { rerender } = render(arbre('2026-11-23T11:19:30'))
+    const { rerender } = render(arbre('2026-11-23T11:19:30Z'))
     const liste = await screen.findByTestId('cal-docs-liste', {}, { timeout: DELAI_PANNEAU })
     await waitFor(() => expect(liste).toHaveTextContent(/version enregistrée à 11:18\./))
-    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T12:40:00' } } })
-    rerender(arbre('2026-11-23T12:41:30'))
+    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T12:40:00Z' } } })
+    rerender(arbre('2026-11-23T12:41:30Z'))
     await waitFor(() => expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent(/version enregistrée à 12:40\./))
     expect(screen.getByTestId('cal-docs-liste')).not.toHaveTextContent('11:18')
   }, 60_000)

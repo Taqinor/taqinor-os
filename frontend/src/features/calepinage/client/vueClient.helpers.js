@@ -76,10 +76,14 @@ export function planDessus(document, moteur = null) {
   return { pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
-/** Le nombre de panneaux POSÉS dans le document enregistré (centres des modules), ou `null`. */
+/** Le nombre de panneaux POSÉS dans le document enregistré, ou `null` : les pans du toit (centres des modules) ET les surfaces de
+    pose (champ au sol, ombrière, façade : `engine.modules`), comme le serveur (`geometrie.pans_du_document`). P94-01 : 5 panneaux
+    montrés au client pour 33 posés, et la production tue (le compte de la simulation n'était jamais celui-là). */
 export function panneauxDuDocument(document) {
   const zones = Array.isArray(document?.zones) ? document.zones : []
+  const surfaces = Array.isArray(document?.poseSurfaces) ? document.poseSurfaces : []
   const n = zones.reduce((t, z) => t + (Array.isArray(z?.geometry?.panels) ? z.geometry.panels.length : 0), 0)
+    + surfaces.reduce((t, s) => t + (Number(s?.engine?.modules) > 0 ? Math.trunc(Number(s.engine.modules)) : 0), 0)
   return n > 0 ? n : null
 }
 
@@ -218,8 +222,11 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
   }
   // Lot 23 (rejeu R89) — LA PART EST CELLE QUE L'ATELIER DIT POUR LE MÊME ÉTAT, lue par ses sélecteurs (`chiffresServis.js`) ;
   // sinon la tuile est omise, jamais un ratio. Le pourcentage s'écrit comme la tuile « De la consommation » des Résultats.
+  // P94-02 (D-ACAL-311) — la simulation n'a pas compté la batterie que le devis vend : le libellé le dit, jamais un taux muet.
+  const sansCelleDuDevis = resultat?.batterie_du_devis_non_simulee?.phrase ? ', sans la batterie du devis' : ''
   const tuileCouverture = (part) => {
-    if (part?.taux != null) tuiles.push({ cle: 'couverture', valeur: `${formatNumber(part.taux * 100, { locale: 'fr', decimals: 0 })} %`, libelle: 'de votre consommation' })
+    if (part?.taux != null) tuiles.push({ cle: 'couverture', valeur: `${formatNumber(part.taux * 100, { locale: 'fr', decimals: 0 })} %`,
+      libelle: `de votre consommation${part.source === 'simulation' ? sansCelleDuDevis : ''}` })
     else if (part?.aLancer) tuiles.push({ cle: 'couverture', valeur: '—', libelle: PART_A_SIMULER }) // lot 69 — jamais une autre grandeur sous ce libellé
     return tuiles
   }

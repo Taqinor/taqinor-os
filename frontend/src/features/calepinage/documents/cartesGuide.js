@@ -80,7 +80,7 @@ export function attendLeCalcul(entree) {
 
 export function cartesGuide(documents, sorties, {
   sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
-  motifSansChaine = null, simulationEnCours = false, schemaDessine = false,
+  motifSansChaine = null, simulationEnCours = false, schemaDessine = false, schemaUnifilaire = null,
 } = {}) {
   // UN seul signal « en recalcul » : le flag de `resultat/` OU la cause servie par `sorties/` (relue avec les cartes) ;
   // la mention « Provisoire » et l'avis du DXF ne peuvent plus diverger (ACAL2155).
@@ -119,6 +119,11 @@ export function cartesGuide(documents, sorties, {
     if (carte.livre === 'schema_unifilaire') apercu = 'pdf'
     else if (carte.source === 'document' && entree.apercu) apercu = 'html'
     else if (entree.format === 'pdf') apercu = 'pdf'
+    // P94-06 — la carte qui livre le schéma lit la condition servie de SON export (`documents/` › `schema_unifilaire`) :
+    // jamais « Prêt » au-dessus d'un clic que le serveur refuse. Sans la clé, l'état de la pièce suffit.
+    if (carte.livre === 'schema_unifilaire' && entree.disponible && schemaUnifilaire?.disponible === false) {
+      return [{ ...carte, entree, disponible: false, nonExportable: true, motif: schemaUnifilaire.motif_indisponible || '', apercu }]
+    }
     // P93-04 — ce que la carte du schéma LIVRE ne demande aucune simulation : quand `schema-unifilaire/` (la source
     // d'Électrique > Voir) le dessine, la carte est prête, même si le plan de câblage, lui, attend encore le calcul.
     if (carte.livre === 'schema_unifilaire' && schemaDessine && attendLeCalcul(entree)) {

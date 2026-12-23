@@ -1040,6 +1040,24 @@ class AutoconsommationTest(unittest.TestCase):
             total['energie']['pertes_batterie_kwh']), page)
         self.assertIn('BAT-ESSAI-1', page)
 
+    def test_p94_02_la_batterie_du_devis_non_simulee_est_nommee_jamais_aucune_batterie(self):
+        """Le devis lié vend une batterie que la simulation n'a pas comptée : les trois sections qui portent la
+        couverture ou le matériel le disent ; « Aucune batterie n'est déclarée » n'est plus imprimé à côté, et le
+        geste de l'atelier n'est jamais remis au client. Sans la clé : pages d'avant."""
+        from html import escape
+
+        from apps.calepinage.services.etapes.batterie import MOTIF_SANS_DECLARATION
+        from apps.calepinage.services.rapport import synthese, systeme
+        servie = resultat('batterie_du_devis_non_simulee')
+        res = dict(resultat(), batterie={'motif_absence': MOTIF_SANS_DECLARATION})
+        self.assertIn('Aucune batterie', self.section(res))
+        res['batterie_du_devis_non_simulee'] = servie
+        pages = [self.section(res)] + [m.html_de_section({'resultat': res}) for m in (synthese, systeme)]
+        for page in pages:
+            self.assertIn(escape(servie['phrase']), page)
+            self.assertNotIn(escape(servie['geste']), page)
+        self.assertNotIn('Aucune batterie', pages[0])
+
     def test_r92_07_les_taux_sont_ceux_des_energies_imprimees(self):
         res = resultat()
         bloc = res['autoconsommation']

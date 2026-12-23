@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../../ui'
 import { History } from 'lucide-react'
-import { formatDateTime } from '../../../lib/format'
+import { dateHeureMaroc } from '../../../lib/format'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
@@ -131,7 +131,7 @@ export default function PanneauVersions({ calepinageId: idPropose, onRecharger =
                         )}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {formatDateTime(version.cree_le)}
+                        {dateHeureMaroc(version.cree_le)}
                         {version.cree_par?.nom_complet ? ` · ${version.cree_par.nom_complet}` : ''}
                       </div>
                     </div>

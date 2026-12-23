@@ -192,16 +192,16 @@ class SurfacesCocheesSansBaseTest(SimpleTestCase):
             devis.pk, devis.company = 7, None
             with mock.patch.object(cal_selectors, 'calepinage_du_devis', return_value=calepinage), \
                     mock.patch.object(cal_selectors, 'conception_figee_du_devis', return_value=None), \
-                    mock.patch.object(cal_services, 'texte_d_empreinte', return_value='pied') as pied, \
                     mock.patch.object(cal_services, 'rendre_planche_svg', return_value='') as rendu:
                 _planche_calepinage(devis)
             document = rendu.call_args.kwargs.get('document')
+            # P94-04 — la planche du devis est la pièce CLIENT, sans pied.
+            self.assertIs(rendu.call_args.kwargs.get('piece_client'), True)
+            self.assertNotIn('pied', rendu.call_args.kwargs)
             if attendu:
                 self.assertIs(document, devis.roof_layout)
-                self.assertEqual(pied.call_args.args[0], devis.layout_hash)
             else:
                 self.assertIsNone(document)
-                self.assertEqual(pied.call_args.args[0], 'c' * 64)
 
     def test_acal968_zone_decochee_retire_le_result_racine_champ_decoche_le_garde(self):
         """ACAL968 (clause 5) — une ZONE décochée retire le ``result`` racine
@@ -271,7 +271,7 @@ class PlancheDuDevisSansPositionsSansBaseTest(SimpleTestCase):
                            return_value=None), \
                 mock.patch('apps.ventes.domain.regles_calcul.toit_plat_ouvert',
                            return_value=True):
-            svg, _empreinte = _planche_calepinage(devis)
+            svg = _planche_calepinage(devis)
         mention = ("Pan « PAN-SUD » : 12 modules. La position des panneaux "
                    "de ce pan n'est pas encore enregistrée.")
         self.assertTrue(svg)

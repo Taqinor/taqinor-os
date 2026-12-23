@@ -2,6 +2,7 @@
 import { telechargerBlob } from './exportImage'
 import { motifDuRefusBlob } from './motifRefusBlob'
 import { svgTexteEnPng } from './documents/deposerImage'
+import { fuseauMaroc, heureMaroc } from '../../lib/dateLocale'
 import { chainesServies } from './electrique/resumeRaccordement'
 // La géométrie du schéma en blocs, sa table d'organes et ses coupes appartiennent au site (`apps/web/src/lib/schemaEnBlocs.ts`,
 // alias `@rooflib`) : l'atelier, la fiche devis et la page client dessinent avec le MÊME code.
@@ -318,8 +319,7 @@ export function planDepuisDocument(doc, libelles = {}) {
   }, TEXTES, 'fr')
 }
 
-const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: fuseauMaroc(iso) })
 const lisible = (iso) => typeof iso === 'string' && !Number.isNaN(Date.parse(iso))
 
 /** `[{libelle, valeur}]` : Projet (nom servi + ville servie), Date et Version (dernière version
@@ -335,7 +335,7 @@ export function lignesCartouche(detail) {
     : (lisible(detail.modifie_le) ? detail.modifie_le : null)
   const empreinte = typeof detail.layout_hash === 'string' && detail.layout_hash ? detail.layout_hash.slice(0, 8) : ''
   // L'empreinte du document est une référence technique : elle ne sert que faute d'heure d'enregistrement.
-  const version = lisible(detail.versions?.derniere_le) ? `Enregistrée à ${heure(detail.versions.derniere_le)}` : empreinte
+  const version = lisible(detail.versions?.derniere_le) ? `Enregistrée à ${heureMaroc(detail.versions.derniere_le)}` : empreinte
   const auteur = String(detail.responsable?.nom_complet ?? detail.cree_par?.nom_complet ?? '').trim()
   return [
     { libelle: 'Projet', valeur: projet },

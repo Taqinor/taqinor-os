@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { documentContrat, exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { readFileSync } from 'node:fs'
-import { formatDateTime } from '../../../lib/format'
+import { dateHeureMaroc } from '../../../lib/format'
 import { join } from 'node:path'
 
 /* ============================================================================
@@ -564,10 +564,10 @@ describe('PanneauDocuments — joindre la carte de chaleur (CALX302)', () => {
     rendreAvecBuilder({ renderCarteAccesHd })
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-joindre-ombrage'))
 
-    // L62A-G1-03 — l'heure se lit en heure locale (formatDateTime, comme la liste dessous), jamais l'ISO brut du serveur.
+    // L62A-G1-03 — l'heure se lit en heure locale (dateHeureMaroc, comme la liste dessous), jamais l'ISO brut du serveur.
     await waitFor(() => {
       expect(screen.getByTestId('cal-doc-images-confirmation'))
-        .toHaveTextContent(`Carte de chaleur jointe (${formatDateTime('2026-09-23T10:00:00Z')}).`)
+        .toHaveTextContent(`Carte de chaleur jointe (${dateHeureMaroc('2026-09-23T10:00:00Z')}).`)
     })
     expect(screen.getByTestId('cal-doc-images-confirmation')).not.toHaveTextContent('T10:00:00Z')
     expect(renderCarteAccesHd).toHaveBeenCalledWith(2)
@@ -1173,11 +1173,11 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   it('ACAL1931 — l’en-tête dit la version enregistrée la plus récente après un nouvel enregistrement', async () => {
     servir()
     calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) })
-    const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00' })
+    const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00Z' })
     expect(await screen.findByText(/version enregistrée à 11:18\./)).toBeTruthy()
     rerender(
       <MemoryRouter>
-        <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00" actionDevis={<button type="button">Générer le devis</button>} />
+        <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00Z" actionDevis={<button type="button">Générer le devis</button>} />
       </MemoryRouter>,
     )
     expect(await screen.findByText(/version enregistrée à 12:40\./)).toBeTruthy()
@@ -1388,7 +1388,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.queryByTestId('cal-doc-empreinte')).toBeNull()
     expect(screen.queryByText(/Faits à partir de la version enregistrée/)).toBeNull()
     unmount()
-    monter({ enregistreLe: '2026-11-22T14:41:00' })
+    monter({ enregistreLe: '2026-11-22T14:41:00Z' })
     expect(await screen.findByText(/Faits à partir de la version enregistrée à 14:41\./)).toBeTruthy()
   })
 
@@ -1816,6 +1816,23 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     await waitFor(() => expect(calepinageApi.calepinages.sldPdf).toHaveBeenCalledWith(1, OPTIONS_TELECHARGEMENT))
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'calepinage-1-schema.pdf'))
     expect(calepinageApi.calepinages.telechargerDocument).not.toHaveBeenCalled()
+  })
+
+  // P94-06 — « Prêt · PDF », puis un refus « pas exportable » au clic : la carte lit la condition servie de l'export.
+  it('schéma que l’export refuserait : pas « Prêt », la raison servie, aucun téléchargement', async () => {
+    const { refuse, exportable } = documentContrat(APP, NOM).schema_unifilaire
+    servirPieceCablagePrete()
+    const inventaire = (await calepinageApi.calepinages.documents()).data
+    calepinageApi.calepinages.documents.mockResolvedValue({ data: { ...inventaire, schema_unifilaire: refuse } })
+    const { unmount } = monter()
+    const pastille = await screen.findByTestId('cal-docs-pastille-schema')
+    expect(pastille).toHaveTextContent('Pas encore prête')
+    expect(screen.getByTestId('cal-docs-motif-schema')).toHaveTextContent(refuse.motif_indisponible)
+    expect(screen.getByTestId('cal-docs-telecharger-schema')).toBeDisabled()
+    unmount()
+    calepinageApi.calepinages.documents.mockResolvedValue({ data: { ...inventaire, schema_unifilaire: exportable } })
+    monter()
+    expect(await screen.findByTestId('cal-docs-pastille-schema')).toHaveTextContent('Prêt · PDF')
   })
 
   it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {

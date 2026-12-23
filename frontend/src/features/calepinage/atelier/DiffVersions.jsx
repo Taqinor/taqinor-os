@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { GitCompare } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { EmptyState, Spinner } from '../../../ui'
-import { formatDateTime } from '../../../lib/format'
+import { dateHeureMaroc } from '../../../lib/format'
 import { PARAM_ONGLET } from './onglets'
 import { TableauNu } from '../../../ui/TableauDefilant'
 
@@ -73,7 +73,7 @@ export default function DiffVersions({ calepinageId: idPropose } = {}) {
   useEffect(() => { comparer() }, [comparer])
 
   const libelleVersion = (v) =>
-    `${v.libelle || `Version ${v.id}`} — ${formatDateTime(v.cree_le)}`
+    `${v.libelle || `Version ${v.id}`} — ${dateHeureMaroc(v.cree_le)}`
 
   return (
     <div className="mt-6" data-testid="cal-diff-versions">
